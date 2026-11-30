@@ -911,6 +911,8 @@ const settingsRefinements: Record<string, string> = {
   "Press a modifier + digit…": "Zusatztaste + Ziffer drücken…",
   Developer: "Entwickler",
   "Jump to {time}": "Zu {time} springen",
+  "Start set": "Start gesetzt",
+  "End set": "Ende gesetzt",
 };
 
 export default settingsRefinements;

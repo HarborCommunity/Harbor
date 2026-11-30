@@ -865,6 +865,8 @@ const settingsRefinements: Record<string, string> = {
   "Press a modifier + digit…": "मॉडिफ़ायर + अंक दबाएँ…",
   Developer: "डेवलपर",
   "Jump to {time}": "{time} पर जाएँ",
+  "Start set": "शुरुआत सेट",
+  "End set": "अंत सेट",
 };
 
 export default settingsRefinements;

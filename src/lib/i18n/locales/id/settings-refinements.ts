@@ -895,6 +895,8 @@ const settingsRefinements: Record<string, string> = {
   "Press a modifier + digit…": "Tekan pengubah + angka…",
   Developer: "Pengembang",
   "Jump to {time}": "Lompat ke {time}",
+  "Start set": "Awal diatur",
+  "End set": "Akhir diatur",
 };
 
 export default settingsRefinements;

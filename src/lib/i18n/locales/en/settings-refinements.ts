@@ -903,6 +903,21 @@ const settingsRefinements: Record<string, string> = {
   Chat: "Chat",
   Developer: "Developer",
   "Jump to {time}": "Jump to {time}",
+  "Next frame": "Next frame",
+  "Previous frame": "Previous frame",
+  "Aspect ratio": "Aspect ratio",
+  Zoom: "Zoom",
+  "RTX Video HDR": "RTX Video HDR",
+  "RTX Video Super Resolution": "RTX Video Super Resolution",
+  "Sleep timer": "Sleep timer",
+  "End of episode": "End of episode",
+  "Interface scale": "Interface scale",
+  "Start set": "Start set",
+  "End set": "End set",
+  Subtitles: "Subtitles",
+  On: "On",
+  Embedded: "Embedded",
+  Unknown: "Unknown",
 };
 
 export default settingsRefinements;

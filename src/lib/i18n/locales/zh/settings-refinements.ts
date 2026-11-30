@@ -837,6 +837,8 @@ const settingsRefinements: Record<string, string> = {
   "Press a modifier + digit…": "请按修饰键 + 数字…",
   Developer: "开发者",
   "Jump to {time}": "跳转到 {time}",
+  "Start set": "已设起点",
+  "End set": "已设终点",
 };
 
 export default settingsRefinements;
