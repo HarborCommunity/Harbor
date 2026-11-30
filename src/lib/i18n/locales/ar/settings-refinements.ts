@@ -906,6 +906,7 @@ const settingsRefinements: Record<string, string> = {
   "Press {key}": "اضغط {key}",
   "Press a modifier + digit…": "اضغط مفتاحًا مساعدًا + رقمًا…",
   Developer: "المطوّر",
+  "Jump to {time}": "الانتقال إلى {time}",
 };
 
 export default settingsRefinements;

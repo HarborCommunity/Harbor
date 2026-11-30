@@ -884,6 +884,7 @@ const settingsRefinements: Record<string, string> = {
   "Press {key}": "Nhấn {key}",
   "Press a modifier + digit…": "Nhấn phím bổ trợ + chữ số…",
   Developer: "Nhà phát triển",
+  "Jump to {time}": "Chuyển đến {time}",
 };
 
 export default settingsRefinements;
