@@ -197,6 +197,7 @@ export function parseStoredSettings(raw: string | null): {
   }
   try {
     const parsed = JSON.parse(raw) as Partial<Settings> & {
+      showAdultAddons?: boolean;
       topbarGlassControls?: boolean;
       _subStyleV2?: boolean;
       _subAssForceV1?: boolean;
@@ -400,6 +401,8 @@ export function parseStoredSettings(raw: string | null): {
     if (!parsed._navThemeRepairV1) {
       parsed._navThemeRepairV1 = true;
     }
+    // The content filter is authoritative for profiles with conflicting legacy switches.
+    delete parsed.showAdultAddons;
     if (!parsed._navHideMigrateV1) {
       const legacy = (parsed.hideContent ?? {}) as Record<string, unknown>;
       const carry: string[] = [];
@@ -550,6 +553,7 @@ export function parseStoredSettings(raw: string | null): {
       hideContent: {
         ...DEFAULT.hideContent,
         ...parsed.hideContent,
+        adult: parsed.hideContent?.adult !== false,
       },
       homeRows: {
         ...DEFAULT.homeRows,

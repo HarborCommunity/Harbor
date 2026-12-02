@@ -1,5 +1,11 @@
 // Newly introduced UI copy remains usable until each locale provides an override.
 const uiFallback: Record<string, string> = {
+  "Answer three questions to turn off the adult content filter.":
+    "Answer three questions to turn off the adult content filter.",
+  "Hides adult content and prevents adult addons and plugins from running. On by default.":
+    "Hides adult content and prevents adult addons and plugins from running. On by default.",
+  "Turn off Hide adult content in Settings to install this addon.":
+    "Turn off Hide adult content in Settings to install this addon.",
   "music.lyrics.providers": "Lyrics providers",
   "music.lyrics.primary": "Primary lyrics provider",
   "music.lyrics.primaryHelp": "Used first for synchronized and plain lyrics.",

@@ -37,6 +37,7 @@ export function Catalogs({ active = true }: { active?: boolean }) {
 
   useEffect(() => {
     let cancelled = false;
+    setCatalogs([]);
     setLoading(true);
     void listBrowseCatalogs(authKey, { pluginRows: settings.pluginsOutsideTab }).then((list) => {
       if (cancelled) return;
@@ -46,7 +47,7 @@ export function Catalogs({ active = true }: { active?: boolean }) {
     return () => {
       cancelled = true;
     };
-  }, [authKey, settings.pluginsOutsideTab]);
+  }, [authKey, settings.pluginsOutsideTab, settings.hideContent.adult]);
 
   // A plugin's own catalogs arrive after its runtime is up, which is later than the addons.
   useEffect(() => {
@@ -60,7 +61,7 @@ export function Catalogs({ active = true }: { active?: boolean }) {
       cancelled = true;
       stop();
     };
-  }, [authKey, settings.pluginsOutsideTab]);
+  }, [authKey, settings.pluginsOutsideTab, settings.hideContent.adult]);
 
   const pinned = settings.catalogsPinned ?? [];
   const hidden = settings.catalogsHidden ?? [];

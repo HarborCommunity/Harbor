@@ -1,3 +1,4 @@
+import { adultContentHidden } from "@/lib/addons-store/adult-filter";
 import type { MangaSummary } from "@/lib/manga/types";
 import {
   makeClient,
@@ -81,11 +82,26 @@ export async function loadSources(client: SuwayomiClient, t: Transport): Promise
     (transport) => (transport === "rest" ? restSources(client) : gqlSources(client)),
     t,
   );
-  if (list.length) {
-    sourceCache.set(client.server.base, new Map(list.map((s) => [s.id, s])));
-    for (const s of list) registerSuwayomiSourceBase(s.id, client.server.base);
-  }
+  sourceCache.set(client.server.base, new Map(list.map((s) => [s.id, s])));
+  for (const s of list) registerSuwayomiSourceBase(s.id, client.server.base);
   return list;
+}
+
+export function visibleSuwayomiSources(sources: SuwayomiSource[]): SuwayomiSource[] {
+  return adultContentHidden() ? sources.filter((source) => !source.isNsfw) : sources;
+}
+
+export async function suwayomiSourceHidden(
+  client: SuwayomiClient,
+  sourceId: string,
+): Promise<boolean> {
+  if (!sourceId || !adultContentHidden()) return false;
+  if (!sourceCache.has(client.server.base)) {
+    await loadSources(client, await pickTransport(client)).catch(() => []);
+  }
+  return (
+    adultContentHidden() && sourceCache.get(client.server.base)?.get(sourceId)?.isNsfw === true
+  );
 }
 
 export async function sourceLang(

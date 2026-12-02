@@ -315,7 +315,6 @@ export type Settings = {
   traktExpiresAt: number;
   traktUsername: string | null;
   streaming: Record<StreamingService, boolean>;
-  showAdultAddons: boolean;
   togetherRelayUrl: string;
   togetherCfToken: string;
   togetherCfAccountId: string;

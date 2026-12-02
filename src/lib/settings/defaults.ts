@@ -248,7 +248,6 @@ export const DEFAULT: Settings = {
     cw: false,
     hidive: false,
   },
-  showAdultAddons: false,
   togetherRelayUrl: "",
   togetherCfToken: "",
   togetherCfAccountId: "",

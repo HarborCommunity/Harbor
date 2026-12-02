@@ -1,3 +1,4 @@
+import { adultContentHidden } from "@/lib/addons-store/adult-filter";
 import { setItemWithRecovery } from "@/lib/storage-recovery";
 import type { MangaProvider } from "./types";
 import { aggregateProvider } from "./sources/aggregate";
@@ -67,6 +68,11 @@ export function subscribeMangaSources(cb: () => void): () => void {
 }
 
 let sourcesMemo: MangaSource[] | null = null;
+let sourcesHideAdult: boolean | undefined;
+if (typeof window !== "undefined")
+  window.addEventListener("harbor:addons-changed", () => {
+    if (sourcesHideAdult !== adultContentHidden()) notify();
+  });
 
 function notify(): void {
   sourcesMemo = null;
@@ -186,9 +192,9 @@ function writeResolved(list: MangaSource[]): void {
   }
 }
 
-function pluginSources(): MangaSource[] {
+function pluginSources(hideAdult: boolean): MangaSource[] {
   return installedPluginsSync()
-    .filter((p) => p.enabled)
+    .filter((p) => p.enabled && !(hideAdult && p.nsfw))
     .map((p) => ({
       id: p.id,
       name: p.name,
@@ -199,9 +205,9 @@ function pluginSources(): MangaSource[] {
     }));
 }
 
-function mangayomiSources(): MangaSource[] {
+function mangayomiSources(hideAdult: boolean): MangaSource[] {
   return mangayomiSourcesSync()
-    .filter((s) => s.enabled)
+    .filter((s) => s.enabled && !(hideAdult && s.isNsfw))
     .map((s) => ({
       id: s.id,
       name: s.lang && s.lang !== "all" ? `${s.name} (${s.lang})` : s.name,
@@ -213,10 +219,12 @@ function mangayomiSources(): MangaSource[] {
 }
 
 function configuredSources(): MangaSource[] {
-  if (sourcesMemo) return sourcesMemo;
+  const hideAdult = adultContentHidden();
+  if (sourcesMemo && sourcesHideAdult === hideAdult) return sourcesMemo;
+  sourcesHideAdult = hideAdult;
   const custom = readCustom();
-  const plugins = pluginSources();
-  const mangayomi = mangayomiSources();
+  const plugins = pluginSources(hideAdult);
+  const mangayomi = mangayomiSources(hideAdult);
   const cat = communityCatalog();
   if (cat.length === 0) {
     sourcesMemo = [...readResolved(), ...custom, ...plugins, ...mangayomi];

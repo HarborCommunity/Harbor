@@ -39,7 +39,15 @@ import {
   gqlPageUrls,
   gqlSetMangaInLibrary,
 } from "./graphql";
-import { loadSources, pickTransport, sourceLang, withTransportFallback } from "./transport";
+import { adultContentHidden } from "@/lib/addons-store/adult-filter";
+import {
+  loadSources,
+  pickTransport,
+  sourceLang,
+  suwayomiSourceHidden,
+  visibleSuwayomiSources,
+  withTransportFallback,
+} from "./transport";
 import { registerServerPageHeaders } from "@/lib/manga/plugins/adapter";
 import { langFilterMatches, loadMangaLangFilter } from "@/lib/manga/lang-filter";
 import { subscribeSuwayomiSourcesChanged } from "./source-events";
@@ -99,6 +107,7 @@ export function makeSuwayomiProvider(
     query: string,
     requestClient = client,
   ): Promise<MangaSummary[]> {
+    if (await suwayomiSourceHidden(requestClient, sourceId)) return [];
     const key = cursorKey(server.base, sourceId, kind, query);
     const page = nextPage(key, offset);
     if (page < 0) return [];
@@ -109,6 +118,7 @@ export function makeSuwayomiProvider(
           : restBrowse(requestClient, sourceId, kind, page)
         : gqlBrowse(requestClient, sourceId, kind, page, kind === "search" ? query : undefined),
     );
+    if (await suwayomiSourceHidden(requestClient, sourceId)) return [];
     recordPage(key, res.items.length, res.hasNextPage, page);
     return res.items
       .map((m) => mapManga(server, sourceId, m))
@@ -139,7 +149,7 @@ export function makeSuwayomiProvider(
 
   async function mergedPopular(): Promise<MangaSummary[]> {
     const filter = loadMangaLangFilter(server.base);
-    const cacheKey = `${server.base}|${[...filter].sort().join("+")}`;
+    const cacheKey = `${server.base}|${[...filter].sort().join("+")}|${adultContentHidden()}`;
     if (
       popularCache &&
       popularCache.key === cacheKey &&
@@ -148,7 +158,7 @@ export function makeSuwayomiProvider(
       return popularCache.items;
     }
     const t = await pickTransport(client);
-    const sources = (await loadSources(client, t))
+    const sources = visibleSuwayomiSources(await loadSources(client, t))
       .filter((s) => langFilterMatches(filter, s.lang))
       .slice(0, POPULAR_SOURCE_CAP);
     if (sources.length === 0) {
@@ -237,9 +247,9 @@ export function makeSuwayomiProvider(
     if (!q) return [];
     const exhaustive = opts?.exhaustive === true;
     const filter = loadMangaLangFilter(server.base);
-    const sources = (await loadSources(client, await pickTransport(client))).filter((s) =>
-      langFilterMatches(filter, s.lang),
-    );
+    const sources = visibleSuwayomiSources(
+      await loadSources(client, await pickTransport(client)),
+    ).filter((s) => langFilterMatches(filter, s.lang));
     if (!sources.length) return [];
 
     const unique = new Map<string, MangaSummary>();
@@ -274,7 +284,7 @@ export function makeSuwayomiProvider(
 
   async function detail(id: string): Promise<MangaSummary | null> {
     const parsed = decodeMangaId(id);
-    if (!parsed) return null;
+    if (!parsed || (await suwayomiSourceHidden(client, parsed.sourceId))) return null;
     const raw = await withTransportFallback(client, (t) =>
       t === "rest" ? restMangaFull(client, parsed.mangaId) : gqlManga(client, parsed.mangaId),
     );
@@ -285,7 +295,7 @@ export function makeSuwayomiProvider(
 
   async function chapters(id: string, opts?: { refresh?: boolean }): Promise<MangaChapter[]> {
     const parsed = decodeMangaId(id);
-    if (!parsed) return [];
+    if (!parsed || (await suwayomiSourceHidden(client, parsed.sourceId))) return [];
     const pending = chapterRefreshes.get(id);
     if (pending) return pending;
     const request = withTransportFallback(client, async (t) => {
@@ -325,7 +335,7 @@ export function makeSuwayomiProvider(
 
   async function pageUrls(chapterId: string): Promise<string[]> {
     const parsed = decodeChapterId(chapterId);
-    if (!parsed) return [];
+    if (!parsed || (await suwayomiSourceHidden(client, parsed.sourceId))) return [];
     const urls = await withTransportFallback(client, (t) =>
       t === "rest"
         ? restPageUrls(client, parsed.mangaId, parsed.key)
@@ -351,7 +361,7 @@ export function makeSuwayomiProvider(
       .filter((c) => c?.id != null && /^\d+$/.test(String(c.id)) && typeof c.name === "string")
       .sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0))
       .map((c) => ({ id: `${CATEGORY_TAG}${c.id}`, name: c.name, group: "Categories" }));
-    const sourceTags = (sources.status === "fulfilled" ? sources.value : [])
+    const sourceTags = visibleSuwayomiSources(sources.value)
       .filter((s) => langFilterMatches(filter, s.lang))
       .map((s) => ({
         id: s.id,
