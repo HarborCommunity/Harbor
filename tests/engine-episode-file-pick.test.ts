@@ -63,7 +63,11 @@ function engineResolver({ files: listed, remote = false }: EngineOptions) {
     return modules[name];
   }, api);
   const resolveStream = api.resolveStream as (...args: unknown[]) => Promise<any>;
-  const play = (stream: Record<string, unknown>, hint?: { season: number; episode: number }) =>
+  const play = (
+    stream: Record<string, unknown>,
+    hint?: { season: number; episode: number },
+    selection?: Record<string, unknown>,
+  ) =>
     resolveStream(
       { infoHash: "abc", sources: [], ...stream },
       [],
@@ -73,6 +77,7 @@ function engineResolver({ files: listed, remote = false }: EngineOptions) {
       hint,
       true,
       false,
+      selection,
     );
   return { play, calls };
 }
@@ -178,4 +183,178 @@ test("a season absent from the pack folders is unconfirmed", async () => {
   const result = await play({}, { season: 3, episode: 1 });
   assert.equal(result.code, "episode-unconfirmed");
   assert.deepEqual(calls.select, []);
+});
+
+const episodeSelection = (season: number, episode: number) => ({
+  mediaKind: "series",
+  scope: "episode",
+  provenance: "pack",
+  expected: { season, episode },
+});
+
+const fileSelection = (name?: string) => ({
+  mediaKind: "movie",
+  scope: "file",
+  provenance: "manual",
+  file: { infoHash: "abc", ...(name ? { name } : {}) },
+});
+
+test("an episode addon index naming another episode selects nothing without an alternate", async () => {
+  const files = [
+    { idx: 0, name: "Show.S01E05.mkv", length: 2 * GB },
+    { idx: 1, name: "Show.S01E06.mkv", length: 2 * GB },
+  ];
+  const { play, calls } = engineResolver({ files });
+  const result = await play({ fileIdx: 0 }, { season: 2, episode: 5 }, episodeSelection(2, 5));
+  assert.equal(result.ok, false);
+  assert.equal(result.code, "episode-unconfirmed");
+  assert.deepEqual(calls.select, []);
+});
+
+test("an episode selection without a hint still matches the expected coordinates", async () => {
+  const files = [
+    { idx: 0, name: "Show.S02E04.mkv", length: 2 * GB },
+    { idx: 1, name: "Show.S02E05.mkv", length: 2 * GB },
+  ];
+  const { play, calls } = engineResolver({ files });
+  const result = await play({}, undefined, episodeSelection(2, 5));
+  assert.equal(result.ok, true);
+  assert.equal(result.data.fileIdx, 1);
+  assert.deepEqual(calls.select, [1]);
+});
+
+test("file scope selects the exact declared file", async () => {
+  const files = [
+    { idx: 0, name: "Movie.Part1.mkv", length: GB },
+    { idx: 1, name: "Movie.Part2.mkv", length: 2 * GB },
+  ];
+  const { play, calls } = engineResolver({ files });
+  const result = await play({ fileIdx: 0 }, undefined, fileSelection("Movie.Part2.mkv"));
+  assert.equal(result.ok, true);
+  assert.equal(result.data.fileIdx, 1);
+  assert.deepEqual(calls.select, [1]);
+});
+
+test("file scope refuses to substitute another file", async () => {
+  const files = [
+    { idx: 0, name: "Movie.Part1.mkv", length: GB },
+    { idx: 1, name: "Movie.Part2.mkv", length: 2 * GB },
+  ];
+  const { play, calls } = engineResolver({ files });
+  const result = await play({ fileIdx: 0 }, undefined, fileSelection("Movie.Part3.mkv"));
+  assert.equal(result.ok, false);
+  assert.equal(result.code, "exact-file-unavailable");
+  assert.deepEqual(calls.select, []);
+});
+
+test("file scope refuses an out-of-range index", async () => {
+  const files = [{ idx: 0, name: "Movie.Part1.mkv", length: GB }];
+  const { play } = engineResolver({ files });
+  const result = await play({ fileIdx: 7 }, undefined, fileSelection());
+  assert.equal(result.ok, false);
+  assert.equal(result.code, "exact-file-unavailable");
+});
+
+test("file scope refuses an in-range index without a declared name", async () => {
+  const files = [{ idx: 0, name: "Movie.Part1.mkv", length: GB }];
+  const { play } = engineResolver({ files });
+  const result = await play({ fileIdx: 0 }, undefined, fileSelection());
+  assert.equal(result.ok, false);
+  assert.equal(result.code, "exact-file-unavailable");
+});
+
+test("a missing addon index still lets an explicit episode match play", async () => {
+  const files = [{ idx: 0, name: "Show.S02E05.mkv", length: 2 * GB }];
+  const { play, calls } = engineResolver({ files });
+  const result = await play({ fileIdx: 5 }, { season: 2, episode: 5 });
+  assert.equal(result.ok, true);
+  assert.equal(result.data.fileIdx, 0);
+  assert.deepEqual(calls.select, [0]);
+});
+
+test("a contextual series without request coordinates does not use the stream's release guess", async () => {
+  const files = [{ idx: 0, name: "Show.S02E05.mkv", length: 2 * GB }];
+  const { play, calls } = engineResolver({ files });
+  const result = await play({ fileIdx: 0, season: 2, episode: 5 }, undefined, {
+    mediaKind: "series",
+    scope: "episode",
+    provenance: "fallback",
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.code, "episode-unconfirmed");
+  assert.deepEqual(calls.select, []);
+});
+
+test("an indexed subtitle is not played and the real episode is selected instead", async () => {
+  const files = [
+    { idx: 0, name: "Show.S02E05.srt", length: 100 },
+    { idx: 1, name: "Show.S02E05.mkv", length: 2 * GB },
+  ];
+  const { play, calls } = engineResolver({ files });
+  const result = await play({ fileIdx: 0 }, { season: 2, episode: 5 });
+  assert.equal(result.ok, true);
+  assert.equal(result.data.fileIdx, 1);
+  assert.deepEqual(calls.select, [1]);
+});
+
+test("an episode request with only a subtitle candidate fails", async () => {
+  const files = [{ idx: 0, name: "Show.S02E05.srt", length: 100 }];
+  const { play } = engineResolver({ files });
+  const result = await play({ fileIdx: 0 }, { season: 2, episode: 5 });
+  assert.equal(result.ok, false);
+  assert.equal(result.code, "episode-unconfirmed");
+});
+
+test("an unnumbered indexed file inside an episode-named pack fails", async () => {
+  const files = [
+    { idx: 0, name: "Show.Behind.The.Scenes.mkv", length: 2 * GB },
+    { idx: 1, name: "Show.S02E01.mkv", length: 2 * GB },
+    { idx: 2, name: "Show.S02E02.mkv", length: 2 * GB },
+  ];
+  const { play, calls } = engineResolver({ files });
+  const result = await play({ fileIdx: 0 }, { season: 2, episode: 5 });
+  assert.equal(result.ok, false);
+  assert.equal(result.code, "episode-unconfirmed");
+  assert.deepEqual(calls.select, []);
+});
+
+test("a special naming another episode is refused", async () => {
+  const files = [{ idx: 0, name: "Show.S00E04.mkv", length: 2 * GB }];
+  const { play } = engineResolver({ files });
+  const result = await play({ fileIdx: 0 }, { season: 0, episode: 3 });
+  assert.equal(result.ok, false);
+  assert.equal(result.code, "episode-unconfirmed");
+});
+
+test("selection coordinates win over the stream's release guess when no hint is passed", async () => {
+  const files = [
+    { idx: 0, name: "Show.S01E01.mkv", length: 2 * GB },
+    { idx: 1, name: "Show.S02E05.mkv", length: 2 * GB },
+  ];
+  const { play, calls } = engineResolver({ files });
+  const result = await play(
+    { fileIdx: 0, season: 1, episode: 1 },
+    undefined,
+    episodeSelection(2, 5),
+  );
+  assert.equal(result.ok, true);
+  assert.equal(result.data.fileIdx, 1);
+  assert.deepEqual(calls.select, [1]);
+});
+
+test("title scope keeps the addon index instead of the largest file", async () => {
+  const files = [
+    { idx: 0, name: "Movie.Part1.mkv", length: GB },
+    { idx: 1, name: "Movie.Main.mkv", length: 8 * GB },
+    { idx: 2, name: "Movie.Part2.mkv", length: 2 * GB },
+  ];
+  const { play, calls } = engineResolver({ files });
+  const result = await play({ fileIdx: 2 }, undefined, {
+    mediaKind: "movie",
+    scope: "title",
+    provenance: "addon-index",
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.data.fileIdx, 2);
+  assert.deepEqual(calls.select, [2]);
 });

@@ -3807,6 +3807,10 @@ const uiFallback: Record<string, string> = {
   " · {n}s ahead": " · {n}s ahead",
   "−{n}s": "−{n}s",
   "+{n}s": "+{n}s",
+  "Your debrid had a problem with this torrent. Pick a different source or try again.":
+    "Your debrid had a problem with this torrent. Pick a different source or try again.",
+  "Your debrid couldn't produce a playable link for this file. Pick a different source or try again.":
+    "Your debrid couldn't produce a playable link for this file. Pick a different source or try again.",
 };
 
 export default uiFallback;
