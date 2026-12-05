@@ -41,8 +41,12 @@ export function ProfileIdentitySync() {
   useEffect(() => {
     if (isNuvio) return;
     if (!activeProfile?.hideContent) return;
-    if (!sameHideContent(settings.hideContent, activeProfile.hideContent)) {
-      update({ hideContent: activeProfile.hideContent });
+    const hideContent = {
+      ...activeProfile.hideContent,
+      adult: activeProfile.hideContent.adult !== false,
+    };
+    if (!sameHideContent(settings.hideContent, hideContent)) {
+      update({ hideContent });
     }
   }, [activeProfile?.id, activeProfile?.hideContent]);
 

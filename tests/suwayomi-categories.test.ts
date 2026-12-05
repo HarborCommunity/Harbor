@@ -1,3 +1,4 @@
+import * as adultFilter from "../src/lib/addons-store/adult-filter.ts";
 // @ts-expect-error Node test types are outside the browser tsconfig.
 import assert from "node:assert/strict";
 // @ts-expect-error Node test types are outside the browser tsconfig.
@@ -13,6 +14,7 @@ function load(path: string, mocks: Record<string, unknown>) {
   }).outputText;
   const exports: Record<string, any> = {};
   new Function("require", "exports", js)((id: string) => {
+    if (id === "@/lib/addons-store/adult-filter") return adultFilter;
     assert.ok(id in mocks, `Unexpected dependency: ${id}`);
     return mocks[id];
   }, exports);
@@ -21,11 +23,17 @@ function load(path: string, mocks: Record<string, unknown>) {
 
 function setup(
   mode: "rest" | "graphql",
-  options: { failCategories?: boolean; failCategory?: boolean; failSources?: boolean; fallback?: "rest" | "graphql" } = {},
+  options: {
+    failCategories?: boolean;
+    failCategory?: boolean;
+    failSources?: boolean;
+    fallback?: "rest" | "graphql";
+    adultSource?: boolean;
+  } = {},
 ) {
   const calls: { path: string; query?: string; variables?: any }[] = [];
   const sources = [
-    { id: "7", name: "English source", lang: "en" },
+    { id: "7", name: "English source", lang: "en", isNsfw: options.adultSource },
     { id: "9", name: "Japanese", lang: "ja" },
   ];
   const categories = [
@@ -43,7 +51,8 @@ function setup(
     async getJson(path: string) {
       calls.push({ path });
       if (mode !== "rest" && options.fallback !== "rest") return null;
-      if (path === "/api/v1/source/list") return mode === "rest" && options.failSources ? null : sources;
+      if (path === "/api/v1/source/list")
+        return mode === "rest" && options.failSources ? null : sources;
       if (path === "/api/v1/category") return options.failCategories ? null : categories;
       if (path.startsWith("/api/v1/category/"))
         return options.failCategory ? null : path.endsWith("/3") ? [] : [...manga, manga[0]];
@@ -56,9 +65,10 @@ function setup(
       if (mode !== "graphql" && options.fallback !== "graphql") return null;
       const { query, variables } = body;
       if (query.includes("aboutServer")) return { data: { aboutServer: { version: "test" } } };
-      if (query.includes("sources {")) return mode === "graphql" && options.failSources
-        ? { errors: [{ message: "source list unavailable" }] }
-        : { data: { sources: { nodes: sources } } };
+      if (query.includes("sources {"))
+        return mode === "graphql" && options.failSources
+          ? { errors: [{ message: "source list unavailable" }] }
+          : { data: { sources: { nodes: sources } } };
       if (query.includes("categories {"))
         return options.failCategories
           ? { errors: [{}] }
@@ -203,7 +213,10 @@ test("source discovery falls back from REST to GraphQL and from GraphQL to REST"
     const fallback = mode === "rest" ? "graphql" : "rest";
     const { client, transport, provider } = setup(mode, { failSources: true, fallback });
     const sources = await transport.loadSources(client, mode);
-    assert.deepEqual(sources.map((source: { id: string }) => source.id), ["7", "9"]);
+    assert.deepEqual(
+      sources.map((source: { id: string }) => source.id),
+      ["7", "9"],
+    );
     assert.ok((await provider.tags()).some((tag: { id: string }) => tag.id === "7"));
   }
 });
@@ -214,26 +227,63 @@ test("GraphQL source listing works without the optional isLocal schema field", a
     ...client,
     postJson: async (_path: string, { query }: { query: string }) => {
       assert.doesNotMatch(query, /isLocal/);
-      return { data: { sources: { nodes: [
-        { id: "0", name: "Local source", lang: "localsourcelang" },
-        { id: "7", name: "English source", lang: "en" },
-      ] } } };
+      return {
+        data: {
+          sources: {
+            nodes: [
+              { id: "0", name: "Local source", lang: "localsourcelang" },
+              { id: "7", name: "English source", lang: "en" },
+            ],
+          },
+        },
+      };
     },
   });
-  assert.deepEqual(sources.map((source: { isLocal: boolean }) => source.isLocal), [true, false]);
+  assert.deepEqual(
+    sources.map((source: { isLocal: boolean }) => source.isLocal),
+    [true, false],
+  );
 });
 
 test("malformed source responses are errors, but an explicitly empty REST list is valid", async () => {
   const { rest, graphql, client } = setup("rest");
-  await assert.rejects(rest.restSources({ ...client, getJson: async () => null }), /rest_sources_unavailable/);
-  await assert.rejects(graphql.gqlSources({ ...client, postJson: async () => ({ errors: [{ message: "failure" }] }) }),
-    /graphql_sources_unavailable/);
+  await assert.rejects(
+    rest.restSources({ ...client, getJson: async () => null }),
+    /rest_sources_unavailable/,
+  );
+  await assert.rejects(
+    graphql.gqlSources({ ...client, postJson: async () => ({ errors: [{ message: "failure" }] }) }),
+    /graphql_sources_unavailable/,
+  );
   assert.deepEqual(await rest.restSources({ ...client, getJson: async () => [] }), []);
 });
 
 test("language-filter refresh retains the last good extension filters while loading", () => {
-  const file = readFileSync(new URL("../src/views/manga/manga-browse/filters.tsx", import.meta.url), "utf8");
+  const file = readFileSync(
+    new URL("../src/views/manga/manga-browse/filters.tsx", import.meta.url),
+    "utf8",
+  );
   assert.match(file, /subscribeMangaLangFilter\(\(\) => load\(\)\)/);
   assert.match(file, /console\.warn\("\[manga\] filter list refresh failed", err\)/);
   assert.match(file, /retryTimer = window\.setTimeout\(\(\) => load\(undefined, true\), delay\)/);
+});
+
+test("the adult filter excludes marked extensions from the source picker and direct browse", async () => {
+  const { provider, transport, client, calls } = setup("rest", { adultSource: true });
+  try {
+    adultFilter.setActiveAdultFilter(true);
+    const sources = await transport.loadSources(client, "rest");
+    assert.deepEqual(
+      transport.visibleSuwayomiSources(sources).map((source: { id: string }) => source.id),
+      ["9"],
+    );
+    assert.deepEqual(await provider.popular(0, "7"), []);
+    assert.ok(!calls.some(({ path }) => path.includes("/source/7/")));
+
+    adultFilter.setActiveAdultFilter(false);
+    assert.equal((await provider.popular(0, "7")).length, 1);
+    assert.ok(calls.some(({ path }) => path.includes("/source/7/")));
+  } finally {
+    adultFilter.setActiveAdultFilter(true);
+  }
 });
