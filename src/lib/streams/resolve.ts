@@ -40,8 +40,21 @@ import {
   remoteStreamServerUrl,
 } from "@/lib/stremio-server";
 import type { ParsedStream, ScoredStream } from "./types";
-import type { SelectionContext } from "./selection";
-import { correctedEpisodeFileIndex, pickEpisodeFile, type EpisodeHint } from "./episode-file";
+import type { FileIdentity, SelectionContext } from "./selection";
+import { isSeriesHint, pickEpisodeFile, providerFileIndex, type EpisodeHint } from "./episode-file";
+
+export type AttemptStage = "select" | "provider" | "link" | "validate";
+export type AttemptDiagnostic = {
+  slug: string;
+  stage: AttemptStage;
+  code: string;
+  /** Original provider code when a later stage wrapped it (e.g. a 429 as link-failure). */
+  cause?: string;
+  status?: number;
+  raw?: unknown;
+  file?: FileIdentity;
+  verified: boolean;
+};
 
 export type ResolveResult =
   | { ok: true; data: DirectLink; via: string; readiness?: LinkReadiness }
@@ -51,7 +64,99 @@ export type ResolveResult =
       tried: Array<{ slug: string; code: string }>;
       webUrl?: string;
       selection?: SelectionContext;
+      diagnostics?: AttemptDiagnostic[];
     };
+
+/**
+ * Provider codes that are the real explanation and must not be flattened into
+ * the generic provider failure. They are not retryable outages either.
+ */
+const ACTIONABLE_PROVIDER_CODES = new Set([
+  "unauthorized",
+  "not-premium",
+  "rate-limited",
+  "traffic-limit",
+]);
+
+/**
+ * Picks the failure code that best describes what actually blocked playback.
+ * Stage precedence beats recency: a real verified link outranks an unrelated
+ * provider account error, while a rate limit that happened while fetching the
+ * link is still the link stage's answer.
+ */
+export function chooseResolveFailure(
+  diagnostics: AttemptDiagnostic[],
+  selection?: SelectionContext,
+): string {
+  const hasValidationStub = diagnostics.some(
+    (d) => d.stage === "validate" && d.code === "stub-or-error-video",
+  );
+  if (hasValidationStub) return "stub-or-error-video";
+
+  const links = diagnostics.filter((d) => d.stage === "link" && d.verified);
+  const actionableLink = links.find(
+    (d) => d.cause != null && ACTIONABLE_PROVIDER_CODES.has(d.cause),
+  );
+  const nonActionableLink = links.some(
+    (d) => d.cause == null || !ACTIONABLE_PROVIDER_CODES.has(d.cause),
+  );
+  if (nonActionableLink) return "link-failure";
+  if (actionableLink?.cause != null) return actionableLink.cause;
+
+  const hasSelectionFailure = diagnostics.some((d) => d.stage === "select");
+  if (selection?.scope === "file" && hasSelectionFailure) return "exact-file-unavailable";
+  if (
+    selection?.mediaKind === "series" &&
+    diagnostics.some((d) => d.stage === "select" && d.code === "episode-unconfirmed")
+  ) {
+    return "episode-unconfirmed";
+  }
+
+  for (let i = diagnostics.length - 1; i >= 0; i--) {
+    const d = diagnostics[i];
+    if (d.stage === "provider" && ACTIONABLE_PROVIDER_CODES.has(d.code)) return d.code;
+  }
+  return "provider-failure";
+}
+
+function providerFailureDiagnostic(
+  slug: string,
+  failure: { code: string; status?: number; raw?: unknown; cause?: string },
+  selection?: SelectionContext,
+): AttemptDiagnostic {
+  if (failure.code === "link-failure") {
+    const diagnostic: AttemptDiagnostic = {
+      slug,
+      stage: "link",
+      code: failure.code,
+      file: selection?.file,
+      verified: true,
+    };
+    if (failure.cause != null) diagnostic.cause = failure.cause;
+    if (failure.status != null) diagnostic.status = failure.status;
+    if (failure.raw !== undefined) diagnostic.raw = failure.raw;
+    return diagnostic;
+  }
+  if (failure.code === "exact-file-unavailable" || failure.code === "episode-unconfirmed") {
+    return {
+      slug,
+      stage: "select",
+      code: failure.code,
+      file: selection?.file,
+      verified: false,
+    };
+  }
+  const diagnostic: AttemptDiagnostic = {
+    slug,
+    stage: "provider",
+    code: failure.code,
+    verified: false,
+  };
+  if (failure.status != null) diagnostic.status = failure.status;
+  if (failure.raw !== undefined) diagnostic.raw = failure.raw;
+  if (selection?.file) diagnostic.file = selection.file;
+  return diagnostic;
+}
 
 export type LinkReadiness = {
   exactUrlValidated: boolean;
@@ -66,9 +171,37 @@ const VIDEO_EXT_RE =
   /\.(mkv|mp4|avi|mov|m4v|webm|ts|m3u8|mpd|flv|wmv|m2ts|mpg|mpeg|ogv|3gp)(\?|#|$)/i;
 const REMOTE_CREATE_TIMEOUT_MS = 15000;
 
-type EngineFailure = "unreachable" | "no-files" | "episode-unconfirmed" | null;
+type EngineFailure =
+  | "unreachable"
+  | "no-files"
+  | "episode-unconfirmed"
+  | "exact-file-unavailable"
+  | null;
 
-let lastEngineFailure: EngineFailure = null;
+type EngineOutcome = { ok: true; data: DirectLink } | { ok: false; failure: EngineFailure };
+
+function engineAttemptDiagnostic(
+  outcome: EngineOutcome,
+  selection?: SelectionContext,
+): AttemptDiagnostic | null {
+  if (outcome.ok) return null;
+  const failure = outcome.failure;
+  if (failure === "episode-unconfirmed" || failure === "exact-file-unavailable") {
+    return {
+      slug: "engine",
+      stage: "select",
+      code: failure,
+      file: selection?.file,
+      verified: false,
+    };
+  }
+  return {
+    slug: "engine",
+    stage: "provider",
+    code: engineFailureCode(failure),
+    verified: false,
+  };
+}
 
 async function probeIsWebPage(
   url: string,
@@ -107,8 +240,19 @@ export async function resolveStream(
   allowCompletedDownload = true,
   selection?: SelectionContext,
 ): Promise<ResolveResult> {
-  const expectedSize = stream.size ?? null;
+  // A series pack's `size` is the whole torrent; only the per-file size is evidence about the link.
+  const expectedSize =
+    stream.behaviorHints?.videoSize ??
+    (selection?.mediaKind === "series" ? null : (stream.size ?? null));
   const tried: Array<{ slug: string; code: string }> = [];
+  const diagnostics: AttemptDiagnostic[] = [];
+  let lastEngineOutcome: EngineOutcome | null = null;
+  const recordEngine = (outcome: EngineOutcome): void => {
+    if (outcome.ok) return;
+    const diagnostic = engineAttemptDiagnostic(outcome, selection);
+    if (diagnostic) diagnostics.push(diagnostic);
+  };
+  const hasDebridDiagnostics = (): boolean => diagnostics.some((d) => d.slug !== "engine");
   if (allowCompletedDownload && stream.infoHash) {
     const completed = await completedTorrentDownloadFor(stream.infoHash, stream.fileIdx, hint);
     if (completed) {
@@ -128,18 +272,34 @@ export async function resolveStream(
   }
 
   if (forceP2p && stream.infoHash && engineP2pEligible(stream)) {
-    const direct = await tryTorrentEngine(stream, signal, hint, selection);
-    if (direct) return { ok: true, data: direct, via: "p2p" };
-    if (signal.aborted) return { ok: false, code: "aborted", tried };
-    return { ok: false, code: engineFailureCode(), tried };
+    const engine = await tryTorrentEngine(stream, signal, hint, selection);
+    if (engine.ok) return { ok: true, data: engine.data, via: "p2p" };
+    if (signal.aborted) return { ok: false, code: "aborted", tried, selection, diagnostics };
+    lastEngineOutcome = engine;
+    recordEngine(engine);
+    return {
+      ok: false,
+      code: engineFailureCode(engine.failure),
+      tried,
+      selection,
+      diagnostics,
+    };
   }
 
   if (stream.infoHash && isHostedTorrentServerUrl(stream.url) && engineP2pEligible(stream)) {
-    const direct = await tryTorrentEngine(stream, signal, hint, selection);
-    if (direct) return { ok: true, data: direct, via: "p2p" };
-    if (signal.aborted) return { ok: false, code: "aborted", tried };
-    if (lastEngineFailure === "episode-unconfirmed") {
-      return { ok: false, code: "episode-unconfirmed", tried };
+    const engine = await tryTorrentEngine(stream, signal, hint, selection);
+    if (engine.ok) return { ok: true, data: engine.data, via: "p2p" };
+    if (signal.aborted) return { ok: false, code: "aborted", tried, selection, diagnostics };
+    lastEngineOutcome = engine;
+    recordEngine(engine);
+    if (engine.failure === "episode-unconfirmed" || engine.failure === "exact-file-unavailable") {
+      return {
+        ok: false,
+        code: engineFailureCode(engine.failure),
+        tried,
+        selection,
+        diagnostics,
+      };
     }
   }
 
@@ -154,7 +314,7 @@ export async function resolveStream(
       if (await probeIsWebPage(stream.url, headers, signal)) {
         return { ok: false, code: "web-page", tried: [], webUrl: stream.url };
       }
-      if (signal.aborted) return { ok: false, code: "aborted", tried };
+      if (signal.aborted) return { ok: false, code: "aborted", tried, selection, diagnostics };
     }
     const data: DirectLink = {
       url: stream.url,
@@ -169,8 +329,16 @@ export async function resolveStream(
       return { ok: true, data, via: "direct", readiness: validation.readiness };
     }
     tried.push({ slug: "direct", code: "stub-or-error-video" });
+    diagnostics.push({
+      slug: "direct",
+      stage: "validate",
+      code: "stub-or-error-video",
+      file: selection?.file,
+      // A size check on an opaque URL is not provider file identity.
+      verified: false,
+    });
     if (debrids.length === 0 || !stream.infoHash) {
-      return { ok: false, code: "stub-or-error-video", tried };
+      return { ok: false, code: "stub-or-error-video", tried, selection, diagnostics };
     }
   }
   if (stream.url === "#") {
@@ -180,13 +348,19 @@ export async function resolveStream(
     return { ok: false, code: "external-url-only", tried: [] };
   }
   if (stream.ytId) {
-    if (signal.aborted) return { ok: false, code: "aborted", tried };
+    if (signal.aborted) return { ok: false, code: "aborted", tried, selection, diagnostics };
     try {
       const data = await invoke<DirectLink>("resolve_youtube_stream", { videoId: stream.ytId });
-      if (signal.aborted) return { ok: false, code: "aborted", tried };
+      if (signal.aborted) return { ok: false, code: "aborted", tried, selection, diagnostics };
       return { ok: true, data: { ...data, subtitles: streamSubtitles(stream) }, via: "youtube" };
     } catch {
-      return { ok: false, code: signal.aborted ? "aborted" : "youtube-only", tried };
+      return {
+        ok: false,
+        code: signal.aborted ? "aborted" : "youtube-only",
+        tried,
+        selection,
+        diagnostics,
+      };
     }
   }
   if (stream.nzbUrl) {
@@ -196,11 +370,19 @@ export async function resolveStream(
     return { ok: false, code: "no-source", tried };
   }
   if (debrids.length === 0) {
-    if (!allowP2pFallback) return { ok: false, code: "no-debrid-configured", tried };
-    const direct = await tryTorrentEngine(stream, signal, hint, selection);
-    if (direct) return { ok: true, data: direct, via: "p2p" };
-    if (signal.aborted) return { ok: false, code: "aborted", tried };
-    return { ok: false, code: engineFailureCode(), tried };
+    if (!allowP2pFallback) return { ok: false, code: "no-debrid-configured", tried, selection };
+    const engine = await tryTorrentEngine(stream, signal, hint, selection);
+    if (engine.ok) return { ok: true, data: engine.data, via: "p2p" };
+    if (signal.aborted) return { ok: false, code: "aborted", tried, selection, diagnostics };
+    lastEngineOutcome = engine;
+    recordEngine(engine);
+    return {
+      ok: false,
+      code: engineFailureCode(engine.failure),
+      tried,
+      selection,
+      diagnostics,
+    };
   }
   const sorted = sortDebridsForStream(stream, debrids);
   if (!userCommitted) {
@@ -221,15 +403,17 @@ export async function resolveStream(
     hasUncachedMarker(stream) &&
     engineP2pEligible(stream)
   ) {
-    const direct = await tryTorrentEngine(stream, signal, hint, selection);
-    if (direct) return { ok: true, data: direct, via: "p2p" };
-    if (signal.aborted) return { ok: false, code: "aborted", tried };
+    const engine = await tryTorrentEngine(stream, signal, hint, selection);
+    if (engine.ok) return { ok: true, data: engine.data, via: "p2p" };
+    if (signal.aborted) return { ok: false, code: "aborted", tried, selection, diagnostics };
+    lastEngineOutcome = engine;
+    recordEngine(engine);
   }
   const magnet = magnetFromHash(stream.infoHash);
   const fileName = stream.behaviorHints?.filename ?? stream.behaviorHints?.fileName;
   for (const d of sorted) {
     if (signal.aborted) {
-      return { ok: false, code: "aborted", tried };
+      return { ok: false, code: "aborted", tried, selection, diagnostics };
     }
     const prepared = await getPreparedDebridLink(stream, d, hint, signal, selection);
     const r: DebridResult<DirectLink> = prepared
@@ -237,7 +421,9 @@ export async function resolveStream(
       : await d.playableUrl(magnet, stream.fileIdx, signal, hint, fileName, selection);
     if (!r.ok) {
       tried.push({ slug: d.slug, code: r.code });
-      if (r.code === "aborted") return { ok: false, code: "aborted", tried };
+      if (r.code === "aborted")
+        return { ok: false, code: "aborted", tried, selection, diagnostics };
+      diagnostics.push(providerFailureDiagnostic(d.slug, r, selection));
       continue;
     }
     const validation = validateLink(r.data, expectedSize);
@@ -249,14 +435,55 @@ export async function resolveStream(
       `[resolve] ${d.slug} returned suspicious link (likely error/downloading video), trying next debrid`,
     );
     tried.push({ slug: d.slug, code: "stub-or-error-video" });
+    diagnostics.push({
+      slug: d.slug,
+      stage: "validate",
+      code: "stub-or-error-video",
+      file: selection?.file,
+      verified: true,
+    });
   }
   if (allowP2pFallback && !anyCached) {
-    const direct = await tryTorrentEngine(stream, signal, hint, selection);
-    if (direct) return { ok: true, data: direct, via: "p2p" };
-    if (signal.aborted) return { ok: false, code: "aborted", tried };
-    if (directTorrentEnabled()) return { ok: false, code: engineFailureCode(), tried };
+    const engine = await tryTorrentEngine(stream, signal, hint, selection);
+    if (engine.ok) return { ok: true, data: engine.data, via: "p2p" };
+    if (signal.aborted) return { ok: false, code: "aborted", tried, selection, diagnostics };
+    lastEngineOutcome = engine;
+    recordEngine(engine);
+    if (directTorrentEnabled() && !hasDebridDiagnostics()) {
+      return {
+        ok: false,
+        code: engineFailureCode(engine.failure),
+        tried,
+        selection,
+        diagnostics,
+      };
+    }
   }
-  return { ok: false, code: tried[tried.length - 1]?.code ?? "all-debrids-failed", tried };
+  if (hasDebridDiagnostics()) {
+    return {
+      ok: false,
+      code: chooseResolveFailure(diagnostics, selection),
+      tried,
+      selection,
+      diagnostics,
+    };
+  }
+  if (lastEngineOutcome && !lastEngineOutcome.ok) {
+    return {
+      ok: false,
+      code: engineFailureCode(lastEngineOutcome.failure),
+      tried,
+      selection,
+      diagnostics,
+    };
+  }
+  return {
+    ok: false,
+    code: tried[tried.length - 1]?.code ?? "all-debrids-failed",
+    tried,
+    selection,
+    diagnostics,
+  };
 }
 
 export function shouldPreferP2pDownload(stream: ParsedStream | ScoredStream): boolean {
@@ -331,19 +558,22 @@ export async function resolveViaDebrids(
   fileName?: string,
   selection?: SelectionContext,
 ): Promise<ResolveResult> {
-  if (!hash || debrids.length === 0) return { ok: false, code: "no-debrid-configured", tried: [] };
+  if (!hash || debrids.length === 0) {
+    return { ok: false, code: "no-debrid-configured", tried: [], selection, diagnostics: [] };
+  }
   const stream = { infoHash: hash, fileIdx, cached } as unknown as ScoredStream;
   const sorted = sortDebridsForStream(stream, debrids);
   if (
     !userCommitted &&
     !sorted.some((d) => cached[d.slug] === true || inLibrary[d.slug] === true)
   ) {
-    return { ok: false, code: "uncached-not-committed", tried: [] };
+    return { ok: false, code: "uncached-not-committed", tried: [], selection, diagnostics: [] };
   }
   const magnet = magnetFromHash(hash);
   const tried: Array<{ slug: string; code: string }> = [];
+  const diagnostics: AttemptDiagnostic[] = [];
   for (const d of sorted) {
-    if (signal.aborted) return { ok: false, code: "aborted", tried };
+    if (signal.aborted) return { ok: false, code: "aborted", tried, selection, diagnostics };
     if (refreshAfterFailure) invalidatePreparedDebridLink(stream, d, hint);
     const prepared = refreshAfterFailure
       ? null
@@ -353,7 +583,9 @@ export async function resolveViaDebrids(
       : await d.playableUrl(magnet, fileIdx, signal, hint, fileName, selection);
     if (!r.ok) {
       tried.push({ slug: d.slug, code: r.code });
-      if (r.code === "aborted") return { ok: false, code: "aborted", tried };
+      if (r.code === "aborted")
+        return { ok: false, code: "aborted", tried, selection, diagnostics };
+      diagnostics.push(providerFailureDiagnostic(d.slug, r, selection));
       continue;
     }
     const validation = validateLink(r.data, null);
@@ -362,18 +594,41 @@ export async function resolveViaDebrids(
     }
     invalidatePreparedDebridLink(stream, d, hint);
     tried.push({ slug: d.slug, code: "stub-or-error-video" });
+    diagnostics.push({
+      slug: d.slug,
+      stage: "validate",
+      code: "stub-or-error-video",
+      file: selection?.file,
+      verified: true,
+    });
   }
-  return { ok: false, code: tried[tried.length - 1]?.code ?? "all-debrids-failed", tried };
+  if (diagnostics.length > 0) {
+    return {
+      ok: false,
+      code: chooseResolveFailure(diagnostics, selection),
+      tried,
+      selection,
+      diagnostics,
+    };
+  }
+  return {
+    ok: false,
+    code: tried[tried.length - 1]?.code ?? "all-debrids-failed",
+    tried,
+    selection,
+  };
 }
 
 async function tryLocalEngine(
   stream: ParsedStream | ScoredStream,
   signal: AbortSignal,
   hint?: EpisodeHint,
-  _selection?: SelectionContext,
-): Promise<DirectLink | null> {
-  if (!stream.infoHash || !localTorrentAllowed() || signal.aborted) return null;
-  if (remoteStreamServerStrict()) return null;
+  selection?: SelectionContext,
+): Promise<EngineOutcome> {
+  if (!stream.infoHash || !localTorrentAllowed() || signal.aborted) {
+    return { ok: false, failure: null };
+  }
+  if (remoteStreamServerStrict()) return { ok: false, failure: null };
   const addIdx =
     typeof stream.fileIdx === "number" && stream.fileIdx >= 0 ? stream.fileIdx : undefined;
   // A hover/focus/consent prewarm may already be adding this exact magnet. Reuse
@@ -387,32 +642,41 @@ async function tryLocalEngine(
         addIdx,
         "resolve",
       );
-  if (!added) return null;
+  if (!added) return { ok: false, failure: null };
   const releaseAbortCleanup = registerAbortCleanup(added, signal);
   let handedOff = false;
   try {
-    if (added.files.length === 0 || signal.aborted) return null;
+    if (added.files.length === 0 || signal.aborted) return { ok: false, failure: null };
     const filename = stream.behaviorHints?.filename ?? stream.behaviorHints?.fileName ?? null;
     const chosenIdx = selectEngineFileIdx(
       added.files,
-      hint?.season ?? stream.season,
-      hint?.episode ?? stream.episode,
+      hint,
+      stream.season,
+      stream.episode,
       stream.fileIdx,
+      selection,
     );
     if (chosenIdx == null) {
-      lastEngineFailure = "episode-unconfirmed";
-      return null;
+      return {
+        ok: false,
+        failure: selection?.scope === "file" ? "exact-file-unavailable" : "episode-unconfirmed",
+      };
     }
-    if (!(await torrentEngineSelect(added.info_hash, chosenIdx))) return null;
-    if (signal.aborted) return null;
+    if (!(await torrentEngineSelect(added.info_hash, chosenIdx))) {
+      return { ok: false, failure: null };
+    }
+    if (signal.aborted) return { ok: false, failure: null };
     const engineUrl = `${added.stream_base}/${added.info_hash.toLowerCase()}/${chosenIdx}`;
     handedOff = true;
     return {
-      url: engineUrl,
-      fileIdx: chosenIdx,
-      filename: filename ?? undefined,
-      notWebReady: stream.behaviorHints?.notWebReady,
-      subtitles: streamSubtitles(stream),
+      ok: true,
+      data: {
+        url: engineUrl,
+        fileIdx: chosenIdx,
+        filename: filename ?? undefined,
+        notWebReady: stream.behaviorHints?.notWebReady,
+        subtitles: streamSubtitles(stream),
+      },
     };
   } finally {
     releaseAbortCleanup();
@@ -428,12 +692,18 @@ async function tryRemoteEngine(
   signal: AbortSignal,
   base: string,
   hint?: EpisodeHint,
-  _selection?: SelectionContext,
-): Promise<DirectLink | null> {
-  if (!stream.infoHash || signal.aborted) return null;
+  selection?: SelectionContext,
+): Promise<EngineOutcome> {
+  if (!stream.infoHash || signal.aborted) return { ok: false, failure: null };
   const trackers = trackersFromSources(stream.sources);
-  const season = hint?.season ?? stream.season;
-  const episode = hint?.episode ?? stream.episode;
+  const effectiveHint = isSeriesHint(hint)
+    ? hint
+    : (selection?.expected ?? {
+        season: hint?.season ?? stream.season ?? null,
+        episode: hint?.episode ?? stream.episode ?? null,
+      });
+  const season = effectiveHint.season ?? null;
+  const episode = effectiveHint.episode ?? null;
   const created = await createAndListFiles(
     stream.infoHash,
     trackers,
@@ -441,25 +711,39 @@ async function tryRemoteEngine(
     REMOTE_CREATE_TIMEOUT_MS,
     base,
   );
-  if (!created || created.files.length === 0 || signal.aborted) return null;
-  const chosenIdx = selectEngineFileIdx(created.files, season, episode, stream.fileIdx);
+  if (!created || created.files.length === 0 || signal.aborted) {
+    return { ok: false, failure: "no-files" };
+  }
+  const chosenIdx = selectEngineFileIdx(
+    created.files,
+    hint,
+    stream.season,
+    stream.episode,
+    stream.fileIdx,
+    selection,
+  );
   if (chosenIdx == null) {
-    lastEngineFailure = "episode-unconfirmed";
-    return null;
+    return {
+      ok: false,
+      failure: selection?.scope === "file" ? "exact-file-unavailable" : "episode-unconfirmed",
+    };
   }
   const filename = stream.behaviorHints?.filename ?? stream.behaviorHints?.fileName ?? null;
   return {
-    url: buildTorrentStreamUrl({
-      infoHash: stream.infoHash,
+    ok: true,
+    data: {
+      url: buildTorrentStreamUrl({
+        infoHash: stream.infoHash,
+        fileIdx: chosenIdx,
+        trackers,
+        filename,
+        base,
+      }),
       fileIdx: chosenIdx,
-      trackers,
-      filename,
-      base,
-    }),
-    fileIdx: chosenIdx,
-    filename: filename ?? undefined,
-    notWebReady: stream.behaviorHints?.notWebReady,
-    subtitles: streamSubtitles(stream),
+      filename: filename ?? undefined,
+      notWebReady: stream.behaviorHints?.notWebReady,
+      subtitles: streamSubtitles(stream),
+    },
   };
 }
 
@@ -468,21 +752,25 @@ async function tryTorrentEngine(
   signal: AbortSignal,
   hint?: EpisodeHint,
   selection?: SelectionContext,
-): Promise<DirectLink | null> {
-  lastEngineFailure = null;
+): Promise<EngineOutcome> {
+  let fallback: EngineFailure = null;
   const remoteBase = remoteStreamServerUrl();
   if (remoteBase) {
     if (await probeStremioServer(false, remoteBase)) {
       const remote = await tryRemoteEngine(stream, signal, remoteBase, hint, selection);
-      if (remote) return remote;
+      if (remote.ok) return remote;
       // The file list is the torrent's own, so the local engine would find no episode file either.
-      if (lastEngineFailure === "episode-unconfirmed") return null;
-      lastEngineFailure = "no-files";
+      if (remote.failure === "episode-unconfirmed" || remote.failure === "exact-file-unavailable") {
+        return remote;
+      }
+      fallback = remote.failure ?? "no-files";
     } else {
-      lastEngineFailure = "unreachable";
+      fallback = "unreachable";
     }
   }
-  return tryLocalEngine(stream, signal, hint, selection);
+  const local = await tryLocalEngine(stream, signal, hint, selection);
+  if (local.ok) return local;
+  return local.failure != null ? local : { ok: false, failure: fallback };
 }
 
 function registerAbortCleanup(added: AddResult, signal: AbortSignal): () => void {
@@ -493,14 +781,15 @@ function registerAbortCleanup(added: AddResult, signal: AbortSignal): () => void
   return () => signal.removeEventListener("abort", cleanup);
 }
 
-function engineFailureCode(): string {
-  if (lastEngineFailure === "unreachable") {
+function engineFailureCode(failure: EngineFailure): string {
+  if (failure === "unreachable") {
     return remoteStreamServerStrict()
       ? "remote-server-unreachable-strict"
       : "remote-server-unreachable";
   }
-  if (lastEngineFailure === "no-files") return "engine-no-peers";
-  if (lastEngineFailure === "episode-unconfirmed") return "episode-unconfirmed";
+  if (failure === "no-files") return "engine-no-peers";
+  if (failure === "episode-unconfirmed") return "episode-unconfirmed";
+  if (failure === "exact-file-unavailable") return "exact-file-unavailable";
   if (!localTorrentAllowed()) return "direct-torrent-disabled";
   const err = lastEngineAddError();
   if (err && /metadata timed out|no peers/i.test(err)) return "engine-no-peers";
@@ -509,22 +798,59 @@ function engineFailureCode(): string {
 
 function selectEngineFileIdx(
   files: TorrentFile[],
+  hint?: EpisodeHint,
   season?: number | null,
   episode?: number | null,
   addonIdx?: number | null,
+  selection?: SelectionContext,
 ): number | null {
-  const hint = { season: season ?? null, episode: episode ?? null };
+  // An exact-file request addresses one listed file and never falls back.
+  if (selection?.scope === "file") {
+    const declaredName = selection.file?.name;
+    if (!declaredName) return null;
+    const idx = providerFileIndex(
+      files.map((f) => f.path),
+      addonIdx ?? undefined,
+      declaredName,
+    );
+    if (idx == null) return null;
+    const file = files[idx];
+    return file && isVideoFileName(file.path) ? file.idx : null;
+  }
+  // The request hint is authoritative. A contextual series request may only use
+  // request-bound coordinates: never the stream's release guess.
+  const contextualSeries = selection?.mediaKind === "series" || selection?.scope === "episode";
+  const effectiveHint = isSeriesHint(hint)
+    ? hint
+    : contextualSeries
+      ? (selection?.expected ?? undefined)
+      : (selection?.expected ?? {
+          season: season ?? null,
+          episode: episode ?? null,
+        });
+  const series = contextualSeries || isSeriesHint(effectiveHint);
+  if (series) {
+    if (!isSeriesHint(effectiveHint)) return null;
+    // A missing addon index is a discarded preference, not proof the episode is absent.
+    const pick = pickEpisodeFile(
+      files,
+      addonIdx ?? undefined,
+      effectiveHint,
+      {
+        name: (f) => f.path,
+        size: (f) => f.length,
+        isVideo: isVideoFileName,
+      },
+      undefined,
+      selection,
+    );
+    return pick.ok ? pick.file.idx : null;
+  }
   if (addonIdx != null && addonIdx >= 0) {
     const at = files.findIndex((f) => f.idx === addonIdx);
-    if (at < 0) return addonIdx;
-    const corrected = correctedEpisodeFileIndex(
-      files.map((f) => f.path),
-      at,
-      hint,
-    );
-    return files[corrected].idx;
+    return at < 0 ? addonIdx : files[at].idx;
   }
-  const pick = pickEpisodeFile(files, undefined, hint, {
+  const pick = pickEpisodeFile(files, undefined, effectiveHint, {
     name: (f) => f.path,
     size: (f) => f.length,
     isVideo: isVideoFileName,
