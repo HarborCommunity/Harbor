@@ -3870,6 +3870,10 @@ const uiFallback: Record<string, string> = {
   "Artwork behind the picker": "Artwork behind the picker",
   "Fades the title's artwork in behind the whole picker. Harbor Modern only.":
     "Fades the title's artwork in behind the whole picker. Harbor Modern only.",
+  "Your debrid had a problem with this torrent. Pick a different source or try again.":
+    "Your debrid had a problem with this torrent. Pick a different source or try again.",
+  "Your debrid couldn't produce a playable link for this file. Pick a different source or try again.":
+    "Your debrid couldn't produce a playable link for this file. Pick a different source or try again.",
 };
 
 export default uiFallback;
