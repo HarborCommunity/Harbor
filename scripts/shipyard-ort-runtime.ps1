@@ -25,6 +25,15 @@ function Stage-OrtRuntimeDlls {
     Copy-Item -LiteralPath $dll.FullName -Destination (Join-Path $ReleaseDir $dll.Name) -Force
   }
 
+  # ort-sys links its DLLs from its download cache; replace each link with a real copy Shipyard can package.
+  $linked = @(Get-ChildItem -LiteralPath $ReleaseDir -File -Filter '*.dll' |
+    Where-Object { $_.Name -match $runtimePattern -and $_.LinkType -eq 'SymbolicLink' })
+  foreach ($dll in $linked) {
+    $source = [IO.Path]::GetFullPath([IO.Path]::Combine($ReleaseDir, [string]$dll.Target))
+    Remove-Item -LiteralPath $dll.FullName -Force
+    Copy-Item -LiteralPath $source -Destination $dll.FullName -Force
+  }
+
   $runtimeDlls = @(Get-ChildItem -LiteralPath $ReleaseDir -File -Filter '*.dll' |
     Where-Object { $_.Name -match $runtimePattern })
   # The pinned ort-sys Windows archive links the 303 MB onnxruntime.lib
