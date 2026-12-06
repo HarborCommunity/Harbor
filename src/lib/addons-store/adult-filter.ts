@@ -1,3 +1,7 @@
+import type { Addon } from "@/lib/addons";
+import { readSettingsMirror } from "@/lib/metadata-policy";
+import { curatedById } from "./curated";
+
 const SUBSTRING_TERMS = [
   "porn",
   "pornhub",
@@ -228,15 +232,58 @@ export function isAdultText(...fields: Array<string | undefined | null>): boolea
   return false;
 }
 
+let activeHideAdult: boolean | undefined;
+
+export function setActiveAdultFilter(hidden: boolean): void {
+  activeHideAdult = hidden;
+}
+
 export function adultContentHidden(): boolean {
+  if (activeHideAdult !== undefined) return activeHideAdult;
   try {
-    const raw = localStorage.getItem("harbor.settings");
-    if (!raw) return true;
-    const parsed = JSON.parse(raw) as { hideContent?: { adult?: boolean } };
-    return parsed.hideContent?.adult !== false;
+    const settings = readSettingsMirror() as { hideContent?: { adult?: boolean } } | null;
+    return settings?.hideContent?.adult !== false;
   } catch {
     return true;
   }
+}
+
+export function isAdultCategory(value: string | undefined): boolean {
+  return (
+    typeof value === "string" &&
+    /^(?:adult|adult[-_ ]content|nsfw|xxx|hentai|erotica|18\+)$/i.test(value.trim())
+  );
+}
+
+export function isAdultCatalog(catalog: { type?: string; id?: string; name?: string }): boolean {
+  return [catalog.type, catalog.id, catalog.name].some(isAdultCategory);
+}
+
+export function isAdultManifest(manifest?: Addon["manifest"] | null, fallbackId = ""): boolean {
+  const id = typeof manifest?.id === "string" ? manifest.id : fallbackId;
+  const name = typeof manifest?.name === "string" ? manifest.name : undefined;
+  return (
+    manifest?.adult === true ||
+    manifest?.behaviorHints?.adult === true ||
+    curatedById(id)?.nsfw === true ||
+    (Array.isArray(manifest?.types) &&
+      manifest.types.length > 0 &&
+      manifest.types.every(isAdultCategory)) ||
+    isAdultText(id, name) ||
+    id.split(".").some(isAdultCategory) ||
+    isAdultCategory(name)
+  );
+}
+
+export function filterAdultAddons<T extends { manifest?: Addon["manifest"]; id?: string }>(
+  addons: T[],
+  hideAdult = adultContentHidden(),
+): T[] {
+  return hideAdult ? addons.filter((addon) => !isAdultManifest(addon.manifest, addon.id)) : addons;
+}
+
+export function adultMetaVisible(meta: { adult?: boolean } | null | undefined): boolean {
+  return meta?.adult !== true || !adultContentHidden();
 }
 
 const ADULT_ANIME_GENRES = new Set(["hentai", "erotica"]);

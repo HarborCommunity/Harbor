@@ -1,3 +1,4 @@
+import { isAdultCategory, isAdultManifest } from "@/lib/addons-store/adult-filter";
 import { evictLocalPrefix, idbCacheGet, idbCacheSet } from "@/lib/idb-cache";
 import { useEffect, useState } from "react";
 import { fetchCommunityAddons } from "@/lib/addons-store/community";
@@ -170,10 +171,7 @@ function applyListParams(all: SAAddon[], params: ListParams): ListResult {
     });
   }
   if (params.nsfw === "exclude") {
-    filtered = filtered.filter((a) => {
-      const bh = (a.manifest as { behaviorHints?: { adult?: boolean } } | undefined)?.behaviorHints;
-      return !bh?.adult;
-    });
+    filtered = filtered.filter((a) => !isAdultAddon(a));
   }
   if (params.sort_by === "createdAt") {
     filtered = [...filtered].sort((a, b) => (a.createdAt > b.createdAt ? -1 : 1));
@@ -198,21 +196,11 @@ function applyListParams(all: SAAddon[], params: ListParams): ListResult {
   };
 }
 
-const ADULT_RE = /porn|onlyfans|hentai|\bxxx\b|\bnsfw\b|\badult\b|camgirl|\bsex\b/i;
-
 export function isAdultAddon(a: SAAddon): boolean {
-  const m = a.manifest as
-    | { name?: string; adult?: boolean; behaviorHints?: { adult?: boolean }; types?: string[] }
-    | undefined;
-  if (m?.behaviorHints?.adult || m?.adult) return true;
-  if (a.categories?.some((c) => ADULT_RE.test(c.slug) || ADULT_RE.test(c.name))) return true;
-  if ((m?.types ?? []).some((tt) => ADULT_RE.test(tt))) return true;
-  if (m?.name && ADULT_RE.test(m.name)) return true;
-  return false;
-}
-
-function isAdult(a: SAAddon): boolean {
-  return isAdultAddon(a);
+  return (
+    isAdultManifest(a.manifest) ||
+    (a.categories ?? []).some((c) => isAdultCategory(c.slug) || isAdultCategory(c.name))
+  );
 }
 
 function matchesSearch(a: SAAddon, q: string): boolean {
@@ -228,11 +216,11 @@ function eligibleExtra(a: SAAddon, params: ListParams): boolean {
   if (params.search) {
     if (!matchesSearch(a, params.search.toLowerCase())) return false;
   }
-  if (params.nsfw === "exclude" && isAdult(a)) return false;
+  if (params.nsfw === "exclude" && isAdultAddon(a)) return false;
   if (params.category) {
     const cats = Array.isArray(params.category) ? params.category : [params.category];
     if (cats.includes("nsfw")) {
-      if (!isAdult(a)) return false;
+      if (!isAdultAddon(a)) return false;
     } else {
       return false;
     }

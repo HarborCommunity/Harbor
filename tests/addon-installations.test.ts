@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
-import { isAdultText } from "../src/lib/addons-store/adult-filter.ts";
+import { isAdultManifest } from "../src/lib/addons-store/adult-filter.ts";
 import type { Addon } from "../src/lib/addons.ts";
 
 function addon(transportUrl: string, id = "test.streams", adult = false): Addon {
@@ -26,6 +26,7 @@ async function catalog(local: Addon[], account: Addon[], adultsAllowed = false) 
   const effects: (() => unknown)[] = [];
   const mocks: Record<string, unknown> = {
     react: {
+      useMemo: (compute: () => unknown) => compute(),
       useState: (initial: unknown) => {
         const index = cursor++;
         if (!initialized) states[index] = initial;
@@ -47,7 +48,7 @@ async function catalog(local: Addon[], account: Addon[], adultsAllowed = false) 
     "@/lib/addons": { userAddons: async () => account },
     "@/lib/addon-store": { fetchInstalledAddons: async () => local },
     "@/lib/providers/stremio-addons": { listAddons: async () => ({ addons: [] }) },
-    "./adult-filter": { isAdultText },
+    "./adult-filter": { isAdultManifest },
     "./community": { fetchCommunityAddons: async () => [], fetchManifest: async () => null },
     "./curated": { CURATED_ADDONS: [] },
     "@/lib/settings": {

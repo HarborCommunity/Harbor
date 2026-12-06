@@ -35,6 +35,7 @@ export function useBpCatalog(): BpCatalog {
     settings.homeMode ?? "",
     settings.region ?? "",
     settings.homeShowAllAddonRows ? "all" : "dedup",
+    settings.hideContent.adult ? "hide-adult" : "allow-adult",
     authKey ? "auth" : "anon",
   ].join(":");
 
@@ -51,6 +52,7 @@ export function useBpCatalog(): BpCatalog {
     }
     let alive = true;
     let live = false;
+    setBuilt(EMPTY);
     setLoading(true);
     setFailed(false);
 
