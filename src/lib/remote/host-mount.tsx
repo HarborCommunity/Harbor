@@ -39,9 +39,12 @@ import {
 import {
   buildRemoteMangaState,
   dispatchMangaCommand,
+  releaseMangaDevice,
+  resetMangaDevices,
   isMangaCommand,
   subscribeRemoteManga,
 } from "./manga-session";
+import { buildRemoteMusicState, dispatchMusicCommand } from "./music-session";
 import { subscribeMangaBookmarks } from "@/lib/manga-bookmarks";
 import { installTextEntryListeners } from "./text-entry";
 import { remoteFrameAllowed } from "./remote-auth";
@@ -83,9 +86,11 @@ async function routeTrustFrame(msg: unknown, clientId: number, authed: boolean):
 }
 
 function pushSnapshot(force = false) {
+  const manga = buildRemoteMangaState();
   const snapshot = {
     ...buildRemoteSnapshot(getPlaybackPosition()),
-    manga: buildRemoteMangaState(),
+    manga,
+    music: manga ? buildRemoteMusicState() : null,
   };
   if (!force) {
     const { updatedAt: _ignored, ...rest } = snapshot;
@@ -538,7 +543,12 @@ export function RemoteHostMount() {
               return;
             }
             if (isMangaCommand(msg.command.action)) {
-              await dispatchMangaCommand(msg.command);
+              await dispatchMangaCommand(msg.command, clientId);
+              return;
+            }
+            if (msg.command.action.startsWith("music")) {
+              if (buildRemoteMangaState()) await dispatchMusicCommand(msg.command);
+              pushSnapshot();
               return;
             }
             await dispatchRemoteCommand(msg.command);
@@ -564,6 +574,7 @@ export function RemoteHostMount() {
       }
       if (e.payload?.action === "leave" && typeof e.payload.clientId === "number") {
         hostPairing().release(e.payload.clientId);
+        releaseMangaDevice(e.payload.clientId);
       }
     }).then((u) => {
       if (cancelled) u();
@@ -619,6 +630,7 @@ export function RemoteHostMount() {
     return () => {
       cancelled = true;
       window.clearInterval(timerRef.current);
+      resetMangaDevices();
       for (const u of unsubs) u();
     };
   }, [enabled]);

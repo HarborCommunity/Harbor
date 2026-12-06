@@ -1,4 +1,4 @@
-import { BookCheck, ChevronDown, Clock3, Loader2, Sparkles } from "lucide-react";
+import { ArrowDownToLine, BookCheck, ChevronDown, Clock3, Loader2, Sparkles } from "lucide-react";
 import { Search } from "@/components/icons/search-icon";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useT } from "@/lib/i18n";
@@ -14,7 +14,12 @@ import {
 import { useMangaFavorites } from "@/lib/manga-favorites";
 import { useSessionState } from "@/lib/session-state";
 import { subscribeMangaLibraryChanged } from "@/lib/manga/library-events";
-import { activeMangaSource, activeMangaSourceId, subscribeMangaSources } from "@/lib/manga/sources";
+import {
+  activeMangaSource,
+  activeMangaSourceId,
+  listMangaSources,
+  subscribeMangaSources,
+} from "@/lib/manga/sources";
 import type { SuwayomiSource } from "@/lib/manga/sources/suwayomi/provider";
 import {
   bySuwayomiSourceOrder,
@@ -41,6 +46,8 @@ import {
 } from "./manga-browse/langs";
 import { MangaCard } from "./manga-browse/manga-card";
 import { useOpenTitle } from "./use-open-title";
+import { PrivateReadingToggle } from "./private-reading-toggle";
+import { useMangaDownloadsCount } from "@/lib/manga-downloads";
 
 type Status = "loading" | "ready" | "error";
 type SortMode = "latest" | "new" | "chapters";
@@ -52,15 +59,18 @@ type SearchResultGroup = { sourceId: string; name: string; items: MangaSummary[]
 export function MangaBrowse({
   onOpen,
   onManageSources,
+  onOpenDownloads,
   onBrowseExtension,
   onOpenLibrary,
 }: {
   onOpen: (mangaId: string) => void;
   onManageSources: () => void;
+  onOpenDownloads: () => void;
   onBrowseExtension: (source: SuwayomiSource) => void;
   onOpenLibrary?: () => void;
 }) {
   const t = useT();
+  const downloadsCount = useMangaDownloadsCount();
   const [query, setQuery] = useSessionState<string>("manga.query", "");
   const [tagId, setTagId] = useSessionState<string>("manga.tag", "");
   const [sortMode, setSortMode] = useSessionState<SortMode>("manga.sort", "latest");
@@ -77,6 +87,7 @@ export function MangaBrowse({
     loadSuwayomiSourceOrder(activeMangaSource()?.baseUrl ?? ""),
   );
   const [reorderSources, setReorderSources] = useState<SuwayomiSource[]>([]);
+  const [orderRevision, setOrderRevision] = useState(0);
 
   const offsetRef = useRef(0);
   const seenRef = useRef(new Set<string>());
@@ -131,6 +142,7 @@ export function MangaBrowse({
     () =>
       subscribeMangaSources(() => {
         const id = activeMangaSourceId();
+        setOrderedIds(loadSuwayomiSourceOrder(activeMangaSource()?.baseUrl ?? ""));
         if (id === sourceRef.current) return;
         sourceRef.current = id;
         setTagId("");
@@ -146,6 +158,7 @@ export function MangaBrowse({
     () =>
       subscribeSuwayomiSourceOrder(() => {
         setOrderedIds(loadSuwayomiSourceOrder(activeMangaSource()?.baseUrl ?? ""));
+        setOrderRevision((revision) => revision + 1);
       }),
     [],
   );
@@ -178,9 +191,17 @@ export function MangaBrowse({
         void cachedSuwayomiSources(config)
           .then((all) => {
             if (id !== reqRef.current) return { okSources: 0, failedSources: 0 };
-            const filtered = all.filter((source) =>
-              langFilterMatches(loadMangaLangFilter(config.baseUrl), source.lang),
-            );
+            const filtered = all
+              .filter((source) =>
+                langFilterMatches(loadMangaLangFilter(config.baseUrl), source.lang),
+              )
+              .sort(
+                bySuwayomiSourceOrder(
+                  loadSuwayomiSourceOrder(config.baseUrl),
+                  (source) => source.id,
+                  sourceDisplayName,
+                ),
+              );
             return searchExtensions(
               config,
               filtered,
@@ -223,7 +244,10 @@ export function MangaBrowse({
             if (id === reqRef.current) setStatus("error");
           });
       }, 350);
-      return () => window.clearTimeout(timer);
+      return () => {
+        window.clearTimeout(timer);
+        if (reqRef.current === id) reqRef.current++;
+      };
     }
     setStatus("loading");
     setItems([]);
@@ -256,7 +280,10 @@ export function MangaBrowse({
       },
       query.trim() ? 350 : 0,
     );
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      if (reqRef.current === id) reqRef.current++;
+    };
   }, [query, tagId, reloadTick, fetchPageStream, allExtensionsMode, extensionsSearchMode]);
 
   useEffect(() => {
@@ -283,6 +310,34 @@ export function MangaBrowse({
           sourceId: e.sourceId,
         }));
       list = qf ? favs.filter((m) => m.title.toLowerCase().includes(qf)) : favs;
+    } else if (query.trim() && activeMangaSourceId() === "all") {
+      // Stream results immediately, then put each arriving provider's results
+      // in its configured slot without changing the provider's own ranking.
+      const sources = listMangaSources();
+      const ranks = new Map(sources.map((source, index) => [source.id, index]));
+      const extensionRanks = new Map(
+        sources
+          .filter((s) => s.kind === "suwayomi")
+          .map(
+            (s) =>
+              [
+                s.id,
+                new Map(loadSuwayomiSourceOrder(s.baseUrl).map((id, index) => [id, index])),
+              ] as const,
+          ),
+      );
+      const rank = (id: string) => ranks.get(id) ?? Number.MAX_SAFE_INTEGER;
+      list = [...items].sort((a, b) => {
+        const [aSource, aId = ""] = a.id.split("::", 2);
+        const [bSource, bId = ""] = b.id.split("::", 2);
+        const diff = rank(aSource) - rank(bSource);
+        if (diff !== 0 || aSource !== bSource) return diff;
+        const ext = extensionRanks.get(aSource);
+        return ext
+          ? (ext.get(aId.split("~", 1)[0]) ?? Number.MAX_SAFE_INTEGER) -
+              (ext.get(bId.split("~", 1)[0]) ?? Number.MAX_SAFE_INTEGER)
+          : 0;
+      });
     } else {
       const favs: MangaSummary[] = [];
       const rest: MangaSummary[] = [];
@@ -300,7 +355,7 @@ export function MangaBrowse({
       return [...list].sort((a, b) => chapterNumber(b.lastChapter) - chapterNumber(a.lastChapter));
     }
     return list;
-  }, [items, favItems, tagId, query, sortMode, statusFilter]);
+  }, [items, favItems, tagId, query, sortMode, statusFilter, orderRevision, reloadTick]);
 
   // Search results follow the arranged extension order, with sources that have
   // no custom position falling in alphabetically after the ordered ones.
@@ -363,7 +418,7 @@ export function MangaBrowse({
   return (
     <div className="flex flex-col gap-7">
       <div className="flex flex-wrap items-center gap-3 mb-1">
-        <div className="relative max-w-sm flex-1">
+        <div className="relative min-w-[160px] max-w-sm flex-1">
           <Search
             size={16}
             className="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 text-ink-subtle"
@@ -379,7 +434,24 @@ export function MangaBrowse({
         <SourceDropdown />
         <TagDropdown tagId={tagId} onSelect={setTagId} onOpenLibrary={onOpenLibrary} />
         {activeSource?.kind === "suwayomi" && <LanguageDropdown />}
-        <ManageServersButton onClick={onManageSources} className="ms-auto me-2" />
+        <div className="ms-auto flex flex-wrap items-center gap-2">
+          <PrivateReadingToggle />
+          <button
+            type="button"
+            aria-label={t("Downloads")}
+            onClick={onOpenDownloads}
+            className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg border border-edge-soft bg-elevated/40 px-3 text-[13px] text-ink transition-colors hover:bg-elevated/70"
+          >
+            <ArrowDownToLine size={16} strokeWidth={2} />
+            {t("Downloads")}
+            {downloadsCount > 0 && (
+              <span className="rounded-full bg-elevated px-2 py-0.5 text-[11.5px] font-semibold tabular-nums text-ink ring-1 ring-edge-soft">
+                {downloadsCount}
+              </span>
+            )}
+          </button>
+          <ManageServersButton onClick={onManageSources} className="shrink-0" />
+        </div>
       </div>
       <div className="-mt-3 flex flex-wrap items-center gap-2 border-b border-edge-soft/60 pb-4">
         {!allExtensionsMode ? (

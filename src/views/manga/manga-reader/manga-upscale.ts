@@ -8,6 +8,7 @@ import {
   isBestUpscalerActive,
   upscaleBestPage,
 } from "@/lib/manga/upscale/best";
+import { cachedChapterImage } from "./chapter-image-cache";
 import { fetchImageObjectUrl, IMAGE_FALLBACK_HEADERS } from "./reader-utils";
 
 const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -58,6 +59,8 @@ export async function readBlob(
   url: string,
   headers?: Record<string, string>,
 ): Promise<Blob | null> {
+  const cached = cachedChapterImage(url, headers);
+  if (cached) return cached;
   const remembered = sourceBlobs.get(url);
   if (remembered) return remembered;
   const running = blobReads.get(url);
@@ -175,6 +178,9 @@ export async function prefetchBestMangaPage(
   headers: Record<string, string> | undefined,
   key = url,
   autoDownload = false,
+  remote = false,
+  background: import("@/lib/manga/upscale/gpu-scheduler").WorkPriority = true,
+  valid = () => isBestUpscalerActive(),
 ): Promise<void> {
   if (!url) return;
   if (!isBestUpscalerActive()) return;
@@ -185,14 +191,14 @@ export async function prefetchBestMangaPage(
     const bitmap = await createImageBitmap(blob);
     let height = 0;
     try {
-      if (lastRenderedWidth && bitmap.width * MIN_STRETCH > lastRenderedWidth) return;
+      if (!remote && lastRenderedWidth && bitmap.width * MIN_STRETCH > lastRenderedWidth) return;
       if (bitmap.width * bitmap.height > MAX_GPU_PAGE_PIXELS) return;
       if (isColorBitmap(bitmap)) {
         // MangaJaNai is for black and white; color pages use the fast model.
-        await prefetchMangaPage(url, headers, key);
+        await prefetchMangaPage(url, headers, key, background, valid);
         return;
       }
-      height = chapterBestHeight(bitmap.height);
+      height = chapterBestHeight(bitmap.height, key);
     } finally {
       bitmap.close();
     }
@@ -201,7 +207,7 @@ export async function prefetchBestMangaPage(
       await downloadBestModel(height);
     }
     if (!isBestUpscalerActive()) return;
-    await upscaleBestPage(key, blob, height);
+    await upscaleBestPage(key, blob, height, background, valid);
   } catch {
     // Prefetch is best effort; the reader still runs the page pass on arrival.
   }
@@ -212,6 +218,8 @@ export async function prefetchMangaPage(
   url: string,
   headers?: Record<string, string>,
   key = url,
+  background: import("@/lib/manga/upscale/gpu-scheduler").WorkPriority = true,
+  valid = () => isMangaUpscalerActive(),
 ): Promise<void> {
   if (!url) return;
   if (!isMangaUpscalerActive()) return;
@@ -225,7 +233,7 @@ export async function prefetchMangaPage(
         bitmap.close();
         return;
       }
-      await upscaleMangaPage(key, bitmap);
+      await upscaleMangaPage(key, bitmap, background, valid);
     } catch {
       bitmap.close();
     }

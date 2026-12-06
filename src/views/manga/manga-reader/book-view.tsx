@@ -14,6 +14,8 @@ import {
 } from "./flipbook";
 import { IMAGE_FALLBACK_HEADERS, measureAspect } from "./reader-utils";
 import { chapterImageBlob } from "./chapter-image-cache";
+import { mangaPaperOptions, paperReturnProgress } from "@/lib/manga/book-physics";
+import { createBookLiveImages } from "./book-live-images";
 
 const BASE = "/flipbook";
 const NAME = "harborBook";
@@ -151,7 +153,11 @@ export function BookFlip({
   zoom = 1,
   pageHeaders,
   instantTurns = false,
+  paperPhysics = false,
   pageAspectRatio,
+  pageOverrides,
+  mappedLeaves = false,
+  decodeOverride,
   onProgress,
   onReady,
   onError,
@@ -166,8 +172,15 @@ export function BookFlip({
   zoom?: number;
   pageHeaders?: Record<string, Record<string, string>>;
   instantTurns?: boolean;
+  paperPhysics?: boolean;
+  /** Smart books crop only their rendered leaf textures. */
+  cropBorders?: boolean;
   /** Known height / width avoids probing synthetic on-demand PDF texture URLs. */
   pageAspectRatio?: number;
+  /** Remote-only, same-origin replacement images; does not rebuild the book. */
+  pageOverrides?: (string | null)[];
+  mappedLeaves?: boolean;
+  decodeOverride?: (key: string) => Promise<ImageBitmap>;
   onProgress: (page: number, spread: string) => void;
   onReady?: (api: BookApi) => void;
   onError?: (error: unknown) => void;
@@ -194,6 +207,20 @@ export function BookFlip({
   }
   hostHeadersRef.current = hostHeaders;
   const instRef = useRef<FlipInstance | null>(null);
+  const overridesRef = useRef(pageOverrides);
+  overridesRef.current = pageOverrides;
+  const liveImagesEnabled = pageOverrides !== undefined;
+  useEffect(() => {
+    if (!liveImagesEnabled) return;
+    const live = createBookLiveImages(decodeOverride);
+    const update = () => live.tick(instRef.current, pages, overridesRef.current ?? []);
+    update();
+    const timer = window.setInterval(update, 120);
+    return () => {
+      window.clearInterval(timer);
+      live.dispose();
+    };
+  }, [pages, liveImagesEnabled]);
   const wrapRef = useRef<HTMLDivElement>(null);
   const panRef = useRef({ x: 0, y: 0 });
   const zoomRef = useRef(1);
@@ -341,7 +368,7 @@ export function BookFlip({
         FB.threejsSrc = `${BASE}/js/libs/three.min.js`;
         FB.flipbookWebGlSrc = `${BASE}/js/flipbook.webgl.min.js`;
       }
-      const singlePageMode = aspect < 1.2 || aspect > 1.9;
+      const singlePageMode = !mappedLeaves && (aspect < 1.2 || aspect > 1.9);
       inst = new Ctor(ref.current, {
         name: instanceName,
         pages: pages.map((src) => ({ src })),
@@ -351,7 +378,8 @@ export function BookFlip({
         matchProtocol: false,
         viewMode: "webgl",
         singlePageMode,
-        singlePageModeIfMobile: true,
+        singlePageModeIfMobile: !mappedLeaves,
+        ...(mappedLeaves ? { responsiveView: false } : {}),
         cover: false,
         rightToLeft: rtl,
         startPage: Math.min(pages.length, Math.max(1, resumePage + 1)),
@@ -360,7 +388,14 @@ export function BookFlip({
         backgroundTransparent: true,
         assets: { flipMp3: `${BASE}/assets/mp3/turnPage.mp3` },
         mobile: { currentPage: { enabled: true } },
-        instantFlip: instantTurns,
+        instantFlip: instantTurns || (paperPhysics && prefersReducedMotion()),
+        ...(paperPhysics
+          ? mangaPaperOptions(
+              pages.length,
+              !isTauri && window.matchMedia("(pointer: coarse)").matches,
+              prefersReducedMotion(),
+            )
+          : {}),
         autoEnableOutline: false,
         autoEnableThumbnail: false,
         lightboxCloseOnBack: false,
@@ -395,8 +430,8 @@ export function BookFlip({
         const t0 = performance.now();
         const stepBack = () => {
           if (instRef.current !== local) return;
-          const k = Math.min(1, (performance.now() - t0) / SNAP_BACK_MS);
-          const eased = 1 - Math.pow(1 - k, 3);
+          const k = Math.min(1, (performance.now() - t0) / (paperPhysics ? 280 : SNAP_BACK_MS));
+          const eased = paperPhysics ? paperReturnProgress(k) : 1 - Math.pow(1 - k, 3);
           try {
             page._setAngle?.(from + (rest - from) * eased);
           } catch {
@@ -410,7 +445,7 @@ export function BookFlip({
       ready.current?.({
         goToPage: (n) => {
           try {
-            local?.goToPage?.(n);
+            local?.goToPage?.(n, mappedLeaves ? true : undefined);
           } catch {
             /* noop */
           }
@@ -512,7 +547,17 @@ export function BookFlip({
       }
       ref.current?.replaceChildren();
     };
-  }, [pages, rtl, bg, resumePage, instanceName, pageAspectRatio]);
+  }, [
+    pages,
+    rtl,
+    bg,
+    resumePage,
+    instanceName,
+    pageAspectRatio,
+    mappedLeaves,
+    paperPhysics,
+    instantTurns,
+  ]);
 
   return (
     <div

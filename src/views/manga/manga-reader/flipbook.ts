@@ -1,4 +1,5 @@
 import { pageHeadersFor } from "@/lib/manga/plugins/adapter";
+import { bookLeafLoader } from "./book-leaf-images";
 import { chapterImageBlob } from "./chapter-image-cache";
 import { isBatcaveImageUrl } from "./image-request-headers";
 import { isPdfFlipbookPageUrl, loadPdfFlipbookPageBitmap } from "@/lib/ebook/pdf-flipbook-pages";
@@ -141,34 +142,37 @@ export function guardPageLoaded(): void {
       this: FlipMainInstance,
       url: string,
     ): Promise<ImageBitmap> {
+      const leaf = bookLeafLoader(url);
       const pdfPage = isPdfFlipbookPageUrl(url);
-      if (!pdfPage && (!("__TAURI_INTERNALS__" in window) || !isBatcaveImageUrl(url)))
+      if (!leaf && !pdfPage && (!("__TAURI_INTERNALS__" in window) || !isBatcaveImageUrl(url)))
         return originalImageFetch.call(this, url);
       const cache = (this.imageCache ??= new Map<string, Promise<ImageBitmap>>());
       const existing = cache.get(url);
       if (existing) return existing;
-      const pending = pdfPage
-        ? loadPdfFlipbookPageBitmap(url)
-        : (async () => {
-            const blob = await chapterImageBlob(url, pageHeadersFor(url));
-            const options = this.options;
-            const bitmapOptions: ImageBitmapOptions = {};
-            if (options?.bitmapResizeHeight)
-              bitmapOptions.resizeHeight = options.bitmapResizeHeight;
-            const quality = options?.bitmapResizeQuality;
-            if (
-              quality === "pixelated" ||
-              quality === "low" ||
-              quality === "medium" ||
-              quality === "high"
-            ) {
-              bitmapOptions.resizeQuality = quality;
-            }
-            return createImageBitmap(
-              blob,
-              Object.keys(bitmapOptions).length ? bitmapOptions : undefined,
-            );
-          })();
+      const pending = leaf
+        ? leaf()
+        : pdfPage
+          ? loadPdfFlipbookPageBitmap(url)
+          : (async () => {
+              const blob = await chapterImageBlob(url, pageHeadersFor(url));
+              const options = this.options;
+              const bitmapOptions: ImageBitmapOptions = {};
+              if (options?.bitmapResizeHeight)
+                bitmapOptions.resizeHeight = options.bitmapResizeHeight;
+              const quality = options?.bitmapResizeQuality;
+              if (
+                quality === "pixelated" ||
+                quality === "low" ||
+                quality === "medium" ||
+                quality === "high"
+              ) {
+                bitmapOptions.resizeQuality = quality;
+              }
+              return createImageBitmap(
+                blob,
+                Object.keys(bitmapOptions).length ? bitmapOptions : undefined,
+              );
+            })();
       cache.set(url, pending);
       void pending.catch(() => {
         if (cache.get(url) === pending) cache.delete(url);
