@@ -970,8 +970,6 @@ const settingsRefinements: Record<string, string> = {
   "Open the layout editor over the video, without leaving playback.":
     "يفتح محرر التخطيط فوق الفيديو دون مغادرة التشغيل.",
   Example: "مثال",
-  "Your debrid had a problem with this torrent. Pick a different source or try again.": "واجهت خدمة debrid مشكلة في هذا التورنت. اختر مصدرًا آخر أو حاول مرة أخرى.",
-  "Your debrid couldn't produce a playable link for this file. Pick a different source or try again.": "تعذّر على خدمة debrid إنشاء رابط قابل للتشغيل لهذا الملف. اختر مصدرًا آخر أو حاول مرة أخرى.",
 };
 
 export default settingsRefinements;

@@ -952,8 +952,6 @@ const settingsRefinements: Record<string, string> = {
   "Open the layout editor over the video, without leaving playback.":
     "Mở trình chỉnh sửa bố cục ngay trên video mà không rời khỏi phát lại.",
   Example: "Ví dụ",
-  "Your debrid had a problem with this torrent. Pick a different source or try again.": "Dịch vụ debrid của bạn gặp sự cố với torrent này. Hãy chọn nguồn khác hoặc thử lại.",
-  "Your debrid couldn't produce a playable link for this file. Pick a different source or try again.": "Dịch vụ debrid của bạn không thể tạo liên kết phát được cho tệp này. Hãy chọn nguồn khác hoặc thử lại.",
 };
 
 export default settingsRefinements;

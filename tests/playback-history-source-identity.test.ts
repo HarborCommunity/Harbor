@@ -62,3 +62,53 @@ test("persisted selection identity applies the same scalar URL filtering", () =>
   assert.equal(saved.streamRef?.fileIdentity?.torrentPath, undefined);
   assert.equal(saved.streamRef?.fileIdentity?.name, "Show.S02E05.mkv");
 });
+
+test("persisted selection drops malformed enums and string coordinates", () => {
+  const saved = persistablePlaybackSource({
+    ...source,
+    streamRef: {
+      ...source.streamRef,
+      selection: {
+        mediaKind: "song",
+        scope: "chapter",
+        provenance: "guess",
+        expected: { season: "2", episode: 5 },
+        file: { infoHash: "" },
+      },
+    } as unknown as PlayerSrc["streamRef"],
+  });
+  assert.equal(saved.streamRef?.selection, undefined);
+});
+
+test("persisted selection drops negative and fractional indices and sizes", () => {
+  const saved = persistablePlaybackSource({
+    ...source,
+    streamRef: {
+      ...source.streamRef,
+      selection: { ...selection, expected: { season: 2, episode: 5, episodeEnd: -3 } },
+      fileIdentity: {
+        infoHash: "abc123",
+        fileIdx: -1,
+        sizeBytes: 2.5,
+        provider: "nope",
+        name: "Show.S02E05.mkv",
+      } as unknown as NonNullable<PlayerSrc["streamRef"]>["fileIdentity"],
+    },
+  });
+  assert.deepEqual(saved.streamRef?.selection?.expected, { season: 2, episode: 5 });
+  assert.equal(saved.streamRef?.fileIdentity?.fileIdx, undefined);
+  assert.equal(saved.streamRef?.fileIdentity?.sizeBytes, undefined);
+  assert.equal(saved.streamRef?.fileIdentity?.provider, undefined);
+  assert.equal(saved.streamRef?.fileIdentity?.name, "Show.S02E05.mkv");
+});
+
+test("persisted selection keeps file index zero", () => {
+  const saved = persistablePlaybackSource({
+    ...source,
+    streamRef: {
+      ...source.streamRef,
+      fileIdentity: { infoHash: "abc123", fileIdx: 0, name: "Show.S02E05.mkv" },
+    },
+  });
+  assert.equal(saved.streamRef?.fileIdentity?.fileIdx, 0);
+});

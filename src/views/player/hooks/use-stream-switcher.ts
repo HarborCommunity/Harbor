@@ -22,8 +22,10 @@ export function useStreamSwitcher(params: {
   src: PlayerSrc;
   snap: PlayerSnapshot;
   debrids: DebridStore[];
+  /** Shared with recovery: a new load takes ownership of the bridge. */
+  loadStateRef?: RefObject<{ token: number; switching: boolean }>;
 }) {
-  const { bridgeRef, src, snap, debrids } = params;
+  const { bridgeRef, src, snap, debrids, loadStateRef } = params;
   const snapRef = useRef(snap);
   snapRef.current = snap;
   // An in-place episode change keeps this hook mounted, so a swap reads the current episode, not the first one.
@@ -58,14 +60,16 @@ export function useStreamSwitcher(params: {
   const [liveUrl, setLiveUrl] = useState(src.url);
   const [liveHistoryUrl, setLiveHistoryUrl] = useState(src.historyUrl ?? src.url);
   const [liveStreamRef, setLiveStreamRef] = useState(src.streamRef);
+  const [liveNotWebReady, setLiveNotWebReady] = useState<boolean | undefined>(src.notWebReady);
   const swapAcRef = useRef<AbortController | null>(null);
   useEffect(() => {
     setLiveUrl(src.url);
     setLiveHistoryUrl(src.historyUrl ?? src.url);
     setLiveStreamRef(src.streamRef);
+    setLiveNotWebReady(src.notWebReady);
     swapAcRef.current?.abort();
     setSwapResolvingKey(null);
-  }, [src.url, src.historyUrl, src.streamRef]);
+  }, [src.url, src.historyUrl, src.streamRef, src.notWebReady]);
 
   const switchProxySessionRef = useRef<string | null>(null);
 
@@ -147,6 +151,12 @@ export function useStreamSwitcher(params: {
         setSwapResolvingKey(null);
         return;
       }
+      // This load owns the bridge from here: an in-flight recovery of the
+      // previous source must not write over it or claim its errors.
+      if (loadStateRef) {
+        loadStateRef.current.token += 1;
+        loadStateRef.current.switching = true;
+      }
       try {
         const current = getPlaybackPosition();
         const savedSec =
@@ -167,6 +177,7 @@ export function useStreamSwitcher(params: {
         await b.play({ reason: "stream-switch" }).catch(() => {});
       } catch (e) {
         if (nextProxySessionId) void unregisterStreamProxy(nextProxySessionId).catch(() => {});
+        if (loadStateRef) loadStateRef.current.switching = false;
         console.warn("[player] stream swap failed", e);
         setSwapResolvingKey(null);
         return;
@@ -178,6 +189,8 @@ export function useStreamSwitcher(params: {
       }
       setLiveUrl(playUrl);
       setLiveHistoryUrl(r.data.url);
+      setLiveNotWebReady(r.data.notWebReady ?? src.notWebReady);
+      if (loadStateRef) loadStateRef.current.switching = false;
       setLiveStreamRef({
         selection,
         fileIdentity: r.data.fileIdentity,
@@ -254,6 +267,7 @@ export function useStreamSwitcher(params: {
     liveUrl,
     liveHistoryUrl,
     liveStreamRef,
+    liveNotWebReady,
     pickAnother,
     onSwitchStream,
   };

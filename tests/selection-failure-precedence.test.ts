@@ -170,7 +170,7 @@ type Harness = {
 };
 
 function harness(
-  fail: { ok: false; code: string; status?: number; raw?: unknown } | null,
+  fail: { ok: false; code: string; status?: number; cause?: string; raw?: unknown } | null,
   opts: { allowP2pFallback?: boolean } = {},
 ): Harness {
   const calls = { args: [] as unknown[][] };
@@ -231,6 +231,42 @@ test("resolveStream reports a link failure after a file was selected", async () 
   assert.equal(result.diagnostics[0].stage, "link");
   assert.equal(result.diagnostics[0].verified, true);
   assert.equal(result.diagnostics[0].status, 502);
+});
+
+test("provider response text never reaches diagnostics or the result code", async () => {
+  const secret = "https://hoster.invalid/download?token=SUPERSECRET";
+  const h = harness({
+    ok: false,
+    code: secret,
+    status: 502,
+    cause: `detail: ${secret}`,
+    raw: { detail: secret },
+  });
+  const result = await h.resolve(episodeSelection, {
+    behaviorHints: { filename: "Show.S02E05.mkv" },
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.code, "http-502");
+  assert.equal(result.diagnostics[0].code, "http-502");
+  assert.equal(result.diagnostics[0].cause, undefined);
+  assert.ok(!JSON.stringify(result).includes("SUPERSECRET"));
+});
+
+test("a link-failure cause keeps a known machine code and drops provider text", async () => {
+  const secret = "https://hoster.invalid/download?token=SUPERSECRET";
+  const h = harness({
+    ok: false,
+    code: "link-failure",
+    status: 502,
+    cause: secret,
+    raw: { detail: secret },
+  });
+  const result = await h.resolve(episodeSelection, {
+    behaviorHints: { filename: "Show.S02E05.mkv" },
+  });
+  assert.equal(result.code, "link-failure");
+  assert.equal(result.diagnostics[0].cause, undefined);
+  assert.ok(!JSON.stringify(result).includes("SUPERSECRET"));
 });
 
 test("resolveStream reports exact-file-unavailable for a file-scope selection failure", async () => {

@@ -83,6 +83,54 @@ const ACTIONABLE_PROVIDER_CODES = new Set([
 ]);
 
 /**
+ * Only machine codes cross into diagnostics and resolve results. Provider
+ * adapters may surface a human-readable response `detail` as their code, and
+ * that text can quote a signed URL; anything outside this set becomes a safe
+ * status fallback so provider bodies never ride along.
+ */
+const KNOWN_PROVIDER_CODES = new Set([
+  "aborted",
+  "all-debrids-failed",
+  "delayed-error",
+  "episode-unconfirmed",
+  "error",
+  "exact-file-unavailable",
+  "link-failure",
+  "magnet-error",
+  "missing",
+  "network-error",
+  "no-id",
+  "no-link",
+  "no-result",
+  "no-video-file",
+  "not-cached",
+  "not-premium",
+  "parse-error",
+  "pm-error",
+  "provider-error",
+  "provider-failure",
+  "rate-limited",
+  "still-downloading",
+  "stub-or-error-video",
+  "timeout",
+  "traffic-limit",
+  "unauthorized",
+  "upstream-unavailable",
+  "web-page",
+]);
+
+function knownProviderCode(code: string | undefined): string | undefined {
+  if (!code) return undefined;
+  return KNOWN_PROVIDER_CODES.has(code) || /^http-\d{3}$/.test(code) ? code : undefined;
+}
+
+function safeProviderCode(code: string | undefined, status?: number): string {
+  return (
+    knownProviderCode(code) ?? (status != null && status > 0 ? `http-${status}` : "provider-error")
+  );
+}
+
+/**
  * Picks the failure code that best describes what actually blocked playback.
  * Stage precedence beats recency: a real verified link outranks an unrelated
  * provider account error, while a rate limit that happened while fetching the
@@ -144,7 +192,9 @@ function providerFailureDiagnostic(
       file: selection?.file,
       verified: true,
     };
-    if (failure.cause != null) diagnostic.cause = failure.cause;
+    // The provider's cause is a code only when it is a known machine code.
+    const cause = knownProviderCode(failure.cause);
+    if (cause != null) diagnostic.cause = cause;
     if (failure.status != null) diagnostic.status = failure.status;
     return diagnostic;
   }
@@ -160,7 +210,7 @@ function providerFailureDiagnostic(
   const diagnostic: AttemptDiagnostic = {
     slug,
     stage: "provider",
-    code: failure.code,
+    code: safeProviderCode(failure.code, failure.status),
     verified: false,
   };
   if (failure.status != null) diagnostic.status = failure.status;
@@ -439,7 +489,7 @@ export async function resolveStream(
       ? { ok: true, data: prepared }
       : await d.playableUrl(magnet, stream.fileIdx, signal, hint, fileName, selection);
     if (!r.ok) {
-      tried.push({ slug: d.slug, code: r.code });
+      tried.push({ slug: d.slug, code: safeProviderCode(r.code, r.status) });
       if (r.code === "aborted")
         return { ok: false, code: "aborted", tried, selection, diagnostics };
       diagnostics.push(providerFailureDiagnostic(d.slug, r, selection));
@@ -605,7 +655,7 @@ export async function resolveViaDebrids(
       ? { ok: true, data: prepared }
       : await d.playableUrl(magnet, fileIdx, signal, hint, fileName, selection);
     if (!r.ok) {
-      tried.push({ slug: d.slug, code: r.code });
+      tried.push({ slug: d.slug, code: safeProviderCode(r.code, r.status) });
       if (r.code === "aborted")
         return { ok: false, code: "aborted", tried, selection, diagnostics };
       diagnostics.push(providerFailureDiagnostic(d.slug, r, selection));

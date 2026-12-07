@@ -247,6 +247,9 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
   const bridgeRef = useRef<PlayerBridge | null>(null);
   // Updated to the active source after an in-place stream switch; recovery reads this.
   const activeSrcRef = useRef<PlayerSrc>(src);
+  // Shared load generation: an in-place switch bumps the token once it owns the
+  // bridge, so a recovery belonging to the previous load cannot write over it.
+  const mediaLoadRef = useRef({ token: 0, switching: false });
   // The URL actually playing (manual swap, transcode or src.url) for recovery reloads; set once the switcher is known.
   const activeUrlRef = useRef<string | null>(null);
   const selfFrameReadyRef = useRef(false);
@@ -279,49 +282,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
   );
   const dockDrag = useDockDrag(stageRef, docked, refreshDockGeometry, prepareDockMove);
   useSportsDockSurface(nativeDock && !src.pipDocked, videoMountRef);
-  const isP2pEngine =
-    (isBundledEngineUrl(src.url) || isLocalEngineUrl(src.url)) &&
-    !src.url.includes("/hlsv2/") &&
-    !!src.streamRef?.infoHash;
   const isLocalSrc = isLocalUrl(src.url);
-  const { stats: engineStats, genuineFailure } = useEngineStats({
-    url: src.url,
-    infoHash: src.streamRef?.infoHash ?? null,
-    fileIdx: src.streamRef?.fileIdx ?? null,
-    active: snap.status !== "ended" && (snap.videoWidth <= 0 || isP2pEngine),
-  });
-  useEffect(() => {
-    const isLive = src.isLive || !!src.meta.id?.startsWith("iptv:");
-    const isHls = src.url.includes("/hlsv2/");
-    setPlaybackDownloadedFromP2p(isP2pEngine);
-    if (isP2pEngine) {
-      setPlaybackDownloaded(
-        resolvePlaybackDownloadedFraction({
-          isP2pEngine,
-          streamProgress: engineStats?.streamProgress ?? 0,
-          streamLen: engineStats?.streamLen ?? 0,
-        }),
-      );
-    } else if (isLocalSrc) {
-      setPlaybackDownloaded(1);
-    } else if (!isLive && !isHls) {
-      const dur = snap.durationSec || 0;
-      setPlaybackDownloaded(dur > 0 ? Math.min(1, (snap.positionSec + snap.bufferedSec) / dur) : 0);
-    } else {
-      setPlaybackDownloaded(0);
-    }
-  }, [
-    engineStats?.streamProgress,
-    engineStats?.streamLen,
-    src.url,
-    isP2pEngine,
-    isLocalSrc,
-    src.isLive,
-    src.meta.id,
-    snap.positionSec,
-    snap.bufferedSec,
-    snap.durationSec,
-  ]);
   const shellSnapRef = useRef(snap);
   const snapRef = useRef(snap);
   snapRef.current = snap;
@@ -338,25 +299,6 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     onDetach: () => setPipDocked(true),
     onReattach: () => setPipDocked(false),
   });
-  const { slowLoad, transcodedUrl, sourceError, clearSourceError } = useAutoRetry({
-    bridgeRef,
-    src,
-    snap,
-    stremioServerTranscode: settings.stremioServerTranscode,
-    // A manually chosen stream must not be treated as an automatic pick
-    // merely because Instant Play is enabled in Settings.
-    instantPlay: src.autoFired === true,
-    inRoom: roomSnapshot.state === "joined",
-    debrids,
-    selfFrameReadyRef,
-    openPicker,
-    engineFailure: genuineFailure,
-    isP2pEngine,
-    engineStats,
-    activeUrlRef,
-    activeSrcRef,
-  });
-
   useWakeReconnect({ bridgeRef, src, snap, activeUrlRef });
 
   useEffect(() => {
@@ -538,6 +480,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     liveUrl,
     liveHistoryUrl,
     liveStreamRef,
+    liveNotWebReady,
     pickAnother,
     onSwitchStream,
   } = useStreamSwitcher({
@@ -545,16 +488,90 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     src,
     snap,
     debrids,
+    loadStateRef: mediaLoadRef,
   });
-  activeUrlRef.current = liveUrl !== src.url ? liveUrl : (transcodedUrl ?? src.url);
   const activeMediaSrc = useMemo(
     () =>
       liveUrl === src.url && liveStreamRef === src.streamRef
         ? src
-        : { ...src, url: liveUrl, historyUrl: liveHistoryUrl, streamRef: liveStreamRef },
-    [src, liveUrl, liveHistoryUrl, liveStreamRef],
+        : {
+            ...src,
+            url: liveUrl,
+            historyUrl: liveHistoryUrl,
+            streamRef: liveStreamRef,
+            notWebReady: liveNotWebReady ?? src.notWebReady,
+            // A switched source owns its transport: the original headers,
+            // continuation and server/proxy identity belong to the first load.
+            headers: undefined,
+            continuation: undefined,
+            proxySessionId: undefined,
+            homeServer: undefined,
+          },
+    [src, liveUrl, liveHistoryUrl, liveStreamRef, liveNotWebReady],
   );
   activeSrcRef.current = activeMediaSrc;
+  const isP2pEngine =
+    (isBundledEngineUrl(activeMediaSrc.url) || isLocalEngineUrl(activeMediaSrc.url)) &&
+    !activeMediaSrc.url.includes("/hlsv2/") &&
+    !!activeMediaSrc.streamRef?.infoHash;
+  const { stats: engineStats, genuineFailure } = useEngineStats({
+    url: activeMediaSrc.url,
+    infoHash: activeMediaSrc.streamRef?.infoHash ?? null,
+    fileIdx: activeMediaSrc.streamRef?.fileIdx ?? null,
+    active: snap.status !== "ended" && (snap.videoWidth <= 0 || isP2pEngine),
+  });
+  const { slowLoad, transcodedUrl, sourceError, clearSourceError } = useAutoRetry({
+    bridgeRef,
+    src,
+    snap,
+    stremioServerTranscode: settings.stremioServerTranscode,
+    // A manually chosen stream must not be treated as an automatic pick
+    // merely because Instant Play is enabled in Settings.
+    instantPlay: src.autoFired === true,
+    inRoom: roomSnapshot.state === "joined",
+    debrids,
+    selfFrameReadyRef,
+    openPicker,
+    engineFailure: genuineFailure,
+    isP2pEngine,
+    engineStats,
+    activeUrlRef,
+    activeSrcRef,
+    loadStateRef: mediaLoadRef,
+  });
+  activeUrlRef.current = liveUrl !== src.url ? liveUrl : (transcodedUrl ?? src.url);
+  useEffect(() => {
+    const isLive = src.isLive || !!src.meta.id?.startsWith("iptv:");
+    const isHls = src.url.includes("/hlsv2/");
+    setPlaybackDownloadedFromP2p(isP2pEngine);
+    if (isP2pEngine) {
+      setPlaybackDownloaded(
+        resolvePlaybackDownloadedFraction({
+          isP2pEngine,
+          streamProgress: engineStats?.streamProgress ?? 0,
+          streamLen: engineStats?.streamLen ?? 0,
+        }),
+      );
+    } else if (isLocalSrc) {
+      setPlaybackDownloaded(1);
+    } else if (!isLive && !isHls) {
+      const dur = snap.durationSec || 0;
+      setPlaybackDownloaded(dur > 0 ? Math.min(1, (snap.positionSec + snap.bufferedSec) / dur) : 0);
+    } else {
+      setPlaybackDownloaded(0);
+    }
+  }, [
+    engineStats?.streamProgress,
+    engineStats?.streamLen,
+    src.url,
+    isP2pEngine,
+    isLocalSrc,
+    src.isLive,
+    src.meta.id,
+    snap.positionSec,
+    snap.bufferedSec,
+    snap.durationSec,
+  ]);
   // Adding or saving audio works on the film on screen: another film, or closing the player,
   // cancels a running job and clears what the last one reported.
   useEffect(() => resetExternalAudio, [liveUrl]);

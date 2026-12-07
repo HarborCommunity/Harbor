@@ -904,8 +904,6 @@ const settingsRefinements: Record<string, string> = {
   "Open the layout editor over the video, without leaving playback.":
     "在视频上方打开布局编辑器，无需离开播放。",
   Example: "示例",
-  "Your debrid had a problem with this torrent. Pick a different source or try again.": "你的 debrid 服务在处理这个种子时遇到问题。请选择其他来源或重试。",
-  "Your debrid couldn't produce a playable link for this file. Pick a different source or try again.": "你的 debrid 服务无法为这个文件生成可播放的链接。请选择其他来源或重试。",
 };
 
 export default settingsRefinements;

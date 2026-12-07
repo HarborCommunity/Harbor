@@ -960,8 +960,6 @@ const settingsRefinements: Record<string, string> = {
   "Open the layout editor over the video, without leaving playback.":
     "再生を止めずに、動画の上でレイアウトエディターを開きます。",
   Example: "例",
-  "Your debrid had a problem with this torrent. Pick a different source or try again.": "debridサービスでこのトレントに問題が発生しました。別のソースを選ぶか、もう一度お試しください。",
-  "Your debrid couldn't produce a playable link for this file. Pick a different source or try again.": "debridサービスがこのファイルの再生可能なリンクを作成できませんでした。別のソースを選ぶか、もう一度お試しください。",
 };
 
 export default settingsRefinements;

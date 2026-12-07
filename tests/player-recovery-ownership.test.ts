@@ -934,3 +934,44 @@ test("an in-place switch to an exact-file source keeps its no-substitute rule", 
   assert.equal(h.pickers.length, 0);
   assert.equal(h.render().sourceError?.exhausted, true);
 });
+
+test("a pending recovery cannot write over a source a switch took over", async () => {
+  const h = recoveryHarness();
+  const loadStateRef = { current: { token: 0, switching: false } };
+  const original = { ...h.params.src, streamRef: { infoHash: "original-hash" } };
+  h.render({ src: original, debrids: [{}], loadStateRef });
+  h.fail();
+  const request = h.debridRequests[0];
+  assert.ok(request);
+  // The switch owns the bridge from here on: token moved, source replaced.
+  loadStateRef.current.token += 1;
+  loadStateRef.current.switching = true;
+  const switched = {
+    ...h.params.src,
+    url: "https://relay.test/switched",
+    streamRef: { infoHash: "switched-hash" },
+  };
+  h.render({
+    src: original,
+    activeSrcRef: { current: switched },
+    loadStateRef,
+    snap: { ...emptySnapshot, status: "loading" },
+  });
+  request.job.resolve({
+    ok: true,
+    via: "fixture",
+    data: { url: "https://debrid.test/stale", notWebReady: true },
+  });
+  await settle();
+  assert.equal(h.bridge.loads.length, 0, "the stale load never lands");
+});
+
+test("an error from the load a switch is replacing is ignored", () => {
+  const h = recoveryHarness();
+  const loadStateRef = { current: { token: 1, switching: true } };
+  h.render({ loadStateRef });
+  h.fail();
+  assert.equal(h.pickers.length, 0);
+  assert.equal(h.debridRequests.length, 0);
+  assert.equal(h.proxyRequests.length, 0);
+});

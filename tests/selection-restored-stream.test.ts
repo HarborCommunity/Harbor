@@ -1,0 +1,74 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { pickEpisodeFile } from "../src/lib/streams/episode-file.ts";
+import { selectionForRestoredStream, type SelectionContext } from "../src/lib/streams/selection.ts";
+import type { ParsedStream } from "../src/lib/streams/types.ts";
+
+type File = { name: string; size: number };
+const fields = {
+  name: (f: File) => f.name,
+  size: (f: File) => f.size,
+  isVideo: (name: string) => /\.(mkv|mp4)$/i.test(name),
+};
+
+const saved: SelectionContext = {
+  mediaKind: "series",
+  scope: "file",
+  provenance: "manual",
+  expected: { season: 2, episode: 5 },
+  file: { infoHash: "ABC", provider: "tb", fileIdx: 4, name: "Show.S02E05.mkv" },
+};
+
+const fallback: SelectionContext = {
+  mediaKind: "series",
+  scope: "episode",
+  provenance: "fallback",
+  expected: { season: 2, episode: 5 },
+};
+
+const stream = (infoHash?: string) => ({ infoHash }) as ParsedStream;
+
+test("a restored exact-file selection is reused for the torrent that issued it", () => {
+  assert.equal(selectionForRestoredStream(saved, stream("abc"), fallback), saved);
+});
+
+test("a restored exact-file selection never follows another torrent", () => {
+  assert.equal(selectionForRestoredStream(saved, stream("other"), fallback), fallback);
+});
+
+test("a saved selection without a hash cannot claim any torrent", () => {
+  const withoutHash: SelectionContext = { ...saved, file: { name: "Show.S02E05.mkv" } };
+  assert.equal(selectionForRestoredStream(withoutHash, stream("abc"), fallback), fallback);
+});
+
+test("a restored exact-file selection fails closed when the file is gone", () => {
+  const pick = pickEpisodeFile(
+    [{ name: "Show.S02E04.mkv", size: 1 }],
+    undefined,
+    { season: 2, episode: 5 },
+    fields,
+    undefined,
+    saved,
+    "tb",
+    "abc",
+  );
+  assert.deepEqual(pick, { ok: false, code: "exact-file-unavailable" });
+});
+
+test("a restored exact-file selection still plays its listed file", () => {
+  const files = [
+    { name: "Show.S02E05.mkv", size: 1 },
+    { name: "Show.S02E06.mkv", size: 1 },
+  ];
+  const pick = pickEpisodeFile(
+    files,
+    undefined,
+    { season: 2, episode: 5 },
+    fields,
+    undefined,
+    saved,
+    "tb",
+    "abc",
+  );
+  assert.deepEqual(pick, { ok: true, file: files[0] });
+});

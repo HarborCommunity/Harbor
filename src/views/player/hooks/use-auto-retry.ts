@@ -85,6 +85,8 @@ export function useAutoRetry(params: {
   activeUrlRef?: RefObject<string | null>;
   /** The source actually playing after an in-place stream switch. */
   activeSrcRef?: RefObject<PlayerSrc | null>;
+  /** Shared with the switcher: a new load owns the bridge from its token on. */
+  loadStateRef?: RefObject<{ token: number; switching: boolean }>;
 }) {
   const {
     bridgeRef,
@@ -101,10 +103,21 @@ export function useAutoRetry(params: {
     engineStats,
     activeUrlRef,
     activeSrcRef,
+    loadStateRef,
   } = params;
   // Recovery must target what is playing now: a manual switch updates the live
   // source, while `src` stays the originally opened one.
   const activeSrc = () => activeSrcRef?.current ?? src;
+  // The source this render belongs to, and the load generation that produced it.
+  const active = activeSrc();
+  const renderLoadToken = loadStateRef?.current.token ?? 0;
+  // Recovery-only budgets and timers belong to one load: a switched source must
+  // not inherit the first source's countdowns or first-frame guards.
+  const recoveryKey = JSON.stringify([
+    playerLoadIdentity(active, active.url, active.episode?.season, active.episode?.episode),
+    active.url,
+    renderLoadToken,
+  ]);
   // A same-source reload targets what is playing now (a manual swap or transcode); src headers belong to src.url only.
   const reloadTarget = () => {
     const url = activeUrlRef?.current ?? src.url;
@@ -153,7 +166,7 @@ export function useAutoRetry(params: {
     if (hasMeaningful) return;
     const t = window.setTimeout(() => setSlowLoad(true), SLOW_LOAD_MS);
     return () => window.clearTimeout(t);
-  }, [src.url, snap.firstFrameReady, hasProgress, isLocal]);
+  }, [src.url, snap.firstFrameReady, hasProgress, isLocal, recoveryKey]);
 
   const autoRetriedRef = useRef(false);
   const transcodedTriedRef = useRef(false);
@@ -268,6 +281,8 @@ export function useAutoRetry(params: {
 
   const triggerAutoRetry = useCallback(
     (reason: string, terminalFailure = false) => {
+      // A switch is loading a new source; errors from the old load are not its.
+      if (loadStateRef?.current.switching) return;
       if (autoRetriedRef.current) return;
       const src = activeSrc();
       const directContinuation = directContinuationFor(src);
@@ -365,6 +380,7 @@ export function useAutoRetry(params: {
       setSourceError,
       bridgeRef,
       src.streamRef?.selection?.scope,
+      loadStateRef,
     ],
   );
 
@@ -378,6 +394,9 @@ export function useAutoRetry(params: {
   useEffect(() => {
     if (snap.errorCode == null) return;
     if (snap.status === "ended") return;
+    // A switch owns the bridge while it loads; its predecessor's errors are stale.
+    if (loadStateRef?.current.switching) return;
+    if (loadStateRef && loadStateRef.current.token !== renderLoadToken) return;
     // Recovery belongs to the source actually playing, not the originally opened one.
     const src = activeSrc();
     const directContinuation = directContinuationFor(src);
@@ -402,9 +421,18 @@ export function useAutoRetry(params: {
     if (!recoveryBridge) return;
     const ac = new AbortController();
     // A recovery belongs to the failed load, never to a later source or bridge.
+    const recoverySrc = src;
+    const recoveryToken = loadStateRef?.current.token ?? renderLoadToken;
+    const sameRecoverySource = (a: PlayerSrc, b: PlayerSrc) =>
+      a.url === b.url &&
+      (a.historyUrl ?? null) === (b.historyUrl ?? null) &&
+      (a.streamRef?.infoHash ?? null) === (b.streamRef?.infoHash ?? null) &&
+      (a.streamRef?.fileIdx ?? null) === (b.streamRef?.fileIdx ?? null);
     const current = () =>
       !ac.signal.aborted &&
       bridgeRef.current === recoveryBridge &&
+      (!loadStateRef || loadStateRef.current.token === recoveryToken) &&
+      sameRecoverySource(activeSrc(), recoverySrc) &&
       (!src.continuation || isPlaybackActorCurrent(src.continuation.actor));
     const retry = () => {
       if (current()) triggerAutoRetry(`playback error "${snap.errorCode}"`);
@@ -614,6 +642,8 @@ export function useAutoRetry(params: {
     engineFailure,
     instantPlay,
     inRoom,
+    loadStateRef,
+    renderLoadToken,
   ]);
 
   // Distinguishes a genuine re-truncation after reload from the same EOF re-emitted:
@@ -666,12 +696,13 @@ export function useAutoRetry(params: {
     src.notWebReady,
     src.headers,
     bridgeRef,
+    recoveryKey,
   ]);
 
   const lastPosRef = useRef({ pos: 0, at: 0, started: false, urlAt: 0 });
   useEffect(() => {
     lastPosRef.current = { pos: 0, at: 0, started: false, urlAt: Date.now() };
-  }, [src.url]);
+  }, [recoveryKey]);
   useEffect(() => {
     if (snap.status !== "playing") {
       lastPosRef.current.at = Date.now();
@@ -705,14 +736,35 @@ export function useAutoRetry(params: {
       }
     }, 1000);
     return () => window.clearInterval(id);
-  }, [snap.status, triggerAutoRetry, src.url, isP2pEngine, engineFailure]);
+  }, [snap.status, triggerAutoRetry, src.url, isP2pEngine, engineFailure, recoveryKey]);
 
   const noVideoSinceRef = useRef<number | null>(null);
   const videoSeenRef = useRef(false);
   useEffect(() => {
     videoSeenRef.current = false;
     noVideoSinceRef.current = null;
-  }, [src.url]);
+  }, [recoveryKey]);
+  // A switched source is a new load: its own retry budget, timers and first-frame
+  // guards start fresh without resetting the normal open state.
+  useEffect(() => {
+    urlAtRef.current = Date.now();
+    autoRetriedRef.current = false;
+    sameUrlRetriedRef.current = false;
+    proxyRetriedRef.current = false;
+    transcodeRescueRef.current = false;
+    debridFailoverTriedRef.current = false;
+    p2pCompleteReloadedRef.current = false;
+    p2pCompleteReloadedAtRef.current = 0;
+    p2pReopenedAtRef.current = 0;
+    p2pReopenedProgressRef.current = 0;
+    truncatedReloadedRef.current = false;
+    resumedAfterTruncatedRef.current = false;
+    playedPastStartRef.current = false;
+    noVideoSinceRef.current = null;
+    videoSeenRef.current = false;
+    lastPosRef.current = { pos: 0, at: 0, started: false, urlAt: Date.now() };
+    setSourceError(null);
+  }, [recoveryKey, setSourceError]);
   useEffect(() => {
     const hasVideo = snap.videoWidth > 0 && snap.videoHeight > 0;
     if (hasVideo) {
@@ -752,6 +804,7 @@ export function useAutoRetry(params: {
     src.url,
     isP2pEngine,
     engineFailure,
+    recoveryKey,
   ]);
 
   useEffect(() => {
@@ -766,7 +819,7 @@ export function useAutoRetry(params: {
     }, STUCK_AUTORETRY_MS);
     return () => window.clearTimeout(t);
   }, [
-    src.url,
+    recoveryKey,
     snap.durationSec,
     snap.status,
     triggerAutoRetry,
@@ -796,7 +849,7 @@ export function useAutoRetry(params: {
       Math.max(0, remaining),
     );
     return () => window.clearTimeout(t);
-  }, [openingKey, directContinuation, isLive, isLocal, inRoom, isP2pEngine, setSourceError]);
+  }, [recoveryKey, directContinuation, isLive, isLocal, inRoom, isP2pEngine, setSourceError]);
 
   useEffect(() => {
     if (!sourceError) return;
@@ -831,6 +884,7 @@ export function useAutoRetry(params: {
     selfFrameReadyRef,
     isP2pEngine,
     engineFailure,
+    recoveryKey,
   ]);
 
   useEffect(() => {
@@ -905,6 +959,7 @@ export function useAutoRetry(params: {
     src.subtitles,
     src.notWebReady,
     src.headers,
+    recoveryKey,
   ]);
 
   return { slowLoad, transcodedUrl, sourceError, clearSourceError: () => setSourceError(null) };
