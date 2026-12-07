@@ -218,7 +218,7 @@ test("resolveStream keeps diagnostics on a provider failure", async () => {
   assert.equal(diag.code, "not-cached");
   assert.equal(diag.status, 404);
   assert.equal(diag.verified, false);
-  assert.deepEqual(diag.raw, { reason: "cold" });
+  assert.equal("raw" in diag, false, "diagnostics never carry raw provider bodies or URLs");
 });
 
 test("resolveStream reports a link failure after a file was selected", async () => {

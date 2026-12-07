@@ -245,6 +245,8 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
   );
   const videoMountRef = useRef<HTMLDivElement>(null);
   const bridgeRef = useRef<PlayerBridge | null>(null);
+  // Updated to the active source after an in-place stream switch; recovery reads this.
+  const activeSrcRef = useRef<PlayerSrc>(src);
   // The URL actually playing (manual swap, transcode or src.url) for recovery reloads; set once the switcher is known.
   const activeUrlRef = useRef<string | null>(null);
   const selfFrameReadyRef = useRef(false);
@@ -352,6 +354,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     isP2pEngine,
     engineStats,
     activeUrlRef,
+    activeSrcRef,
   });
 
   useWakeReconnect({ bridgeRef, src, snap, activeUrlRef });
@@ -551,6 +554,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
         : { ...src, url: liveUrl, historyUrl: liveHistoryUrl, streamRef: liveStreamRef },
     [src, liveUrl, liveHistoryUrl, liveStreamRef],
   );
+  activeSrcRef.current = activeMediaSrc;
   // Adding or saving audio works on the film on screen: another film, or closing the player,
   // cancels a running job and clears what the last one reported.
   useEffect(() => resetExternalAudio, [liveUrl]);

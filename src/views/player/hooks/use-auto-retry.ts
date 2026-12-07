@@ -83,6 +83,8 @@ export function useAutoRetry(params: {
   isP2pEngine: boolean;
   engineStats: EngineStats | null;
   activeUrlRef?: RefObject<string | null>;
+  /** The source actually playing after an in-place stream switch. */
+  activeSrcRef?: RefObject<PlayerSrc | null>;
 }) {
   const {
     bridgeRef,
@@ -98,7 +100,11 @@ export function useAutoRetry(params: {
     isP2pEngine,
     engineStats,
     activeUrlRef,
+    activeSrcRef,
   } = params;
+  // Recovery must target what is playing now: a manual switch updates the live
+  // source, while `src` stays the originally opened one.
+  const activeSrc = () => activeSrcRef?.current ?? src;
   // A same-source reload targets what is playing now (a manual swap or transcode); src headers belong to src.url only.
   const reloadTarget = () => {
     const url = activeUrlRef?.current ?? src.url;
@@ -181,16 +187,17 @@ export function useAutoRetry(params: {
     },
     [openingKey],
   );
-  const directContinuation =
-    !!src.continuation &&
-    !src.homeServer &&
-    !src.proxySessionId &&
-    !src.streamRef?.infoHash &&
-    !isLocal &&
-    !isLive &&
+  const directContinuationFor = (source: PlayerSrc) =>
+    !!source.continuation &&
+    !source.homeServer &&
+    !source.proxySessionId &&
+    !source.streamRef?.infoHash &&
+    !isLocalUrl(source.url) &&
+    !source.meta.id.startsWith("iptv:") &&
     !isP2pEngine &&
     !inRoom &&
-    /^https?:\/\//i.test(src.url);
+    /^https?:\/\//i.test(source.url);
+  const directContinuation = directContinuationFor(src);
   const continuationDecodedRef = useRef(false);
   useEffect(() => {
     continuationDecodedRef.current = false;
@@ -236,6 +243,7 @@ export function useAutoRetry(params: {
   useEffect(() => {
     if (!isLive) return;
     if (snap.errorCode == null) return;
+    const src = activeSrc();
     const maxAttempts = livePlayedRef.current ? 2 : 1;
     if (liveRetryCountRef.current >= maxAttempts) return;
     const b = bridgeRef.current;
@@ -261,6 +269,8 @@ export function useAutoRetry(params: {
   const triggerAutoRetry = useCallback(
     (reason: string, terminalFailure = false) => {
       if (autoRetriedRef.current) return;
+      const src = activeSrc();
+      const directContinuation = directContinuationFor(src);
       const continuation = src.continuation;
       if (
         continuation &&
@@ -359,13 +369,18 @@ export function useAutoRetry(params: {
   );
 
   useEffect(() => {
-    if (sourceError && directContinuation && !continuationDecodedRef.current)
+    if (!sourceError) return;
+    const src = activeSrc();
+    if (directContinuationFor(src) && !continuationDecodedRef.current)
       triggerAutoRetry("saved source could not reopen", true);
   }, [sourceError, directContinuation, triggerAutoRetry]);
 
   useEffect(() => {
     if (snap.errorCode == null) return;
     if (snap.status === "ended") return;
+    // Recovery belongs to the source actually playing, not the originally opened one.
+    const src = activeSrc();
+    const directContinuation = directContinuationFor(src);
     if (isLive) {
       console.warn(`[player] live channel: ignoring "${snap.errorCode}", mpv handles reconnection`);
       return;
@@ -616,6 +631,7 @@ export function useAutoRetry(params: {
     if (isLive) return;
     const pos = snap.positionSec > 0 ? snap.positionSec : getPlaybackPosition();
     if (!isTruncatedEnd(snap, pos)) return;
+    const src = activeSrc();
     const b = bridgeRef.current;
     if (!b) return;
     if (!truncatedReloadedRef.current) {
@@ -765,6 +781,8 @@ export function useAutoRetry(params: {
     const remaining = NEVER_STARTED_CEILING_MS - (Date.now() - urlAtRef.current);
     const t = window.setTimeout(
       () => {
+        const src = activeSrc();
+        const directContinuation = directContinuationFor(src);
         const s = snapRef.current;
         if (s.status === "ended") return;
         if (directContinuation) {
@@ -818,6 +836,7 @@ export function useAutoRetry(params: {
   useEffect(() => {
     if (!isP2pEngine || snap.status === "ended") return;
     const id = window.setInterval(() => {
+      const src = activeSrc();
       if (getPlaybackPosition() > 5) return;
       if ((src.attempt ?? 0) >= MAX_AUTORETRY_ATTEMPTS) return;
       const age = Date.now() - urlAtRef.current;

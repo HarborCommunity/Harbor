@@ -966,6 +966,8 @@ const settingsRefinements: Record<string, string> = {
   "Open the layout editor over the video, without leaving playback.":
     "Otwiera edytor układu nad wideo, bez przerywania odtwarzania.",
   Example: "Przykład",
+  "Your debrid had a problem with this torrent. Pick a different source or try again.": "Twoja usługa debrid miała problem z tym torrentem. Wybierz inne źródło lub spróbuj ponownie.",
+  "Your debrid couldn't produce a playable link for this file. Pick a different source or try again.": "Twoja usługa debrid nie mogła utworzyć odtwarzalnego linku do tego pliku. Wybierz inne źródło lub spróbuj ponownie.",
 };
 
 export default settingsRefinements;

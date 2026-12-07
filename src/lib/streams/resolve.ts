@@ -56,7 +56,6 @@ export type AttemptDiagnostic = {
   /** Original provider code when a later stage wrapped it (e.g. a 429 as link-failure). */
   cause?: string;
   status?: number;
-  raw?: unknown;
   file?: FileIdentity;
   verified: boolean;
 };
@@ -134,7 +133,7 @@ export function chooseResolveFailure(
 
 function providerFailureDiagnostic(
   slug: string,
-  failure: { code: string; status?: number; raw?: unknown; cause?: string },
+  failure: { code: string; status?: number; cause?: string },
   selection?: SelectionContext,
 ): AttemptDiagnostic {
   if (failure.code === "link-failure") {
@@ -147,7 +146,6 @@ function providerFailureDiagnostic(
     };
     if (failure.cause != null) diagnostic.cause = failure.cause;
     if (failure.status != null) diagnostic.status = failure.status;
-    if (failure.raw !== undefined) diagnostic.raw = failure.raw;
     return diagnostic;
   }
   if (failure.code === "exact-file-unavailable" || failure.code === "episode-unconfirmed") {
@@ -166,7 +164,6 @@ function providerFailureDiagnostic(
     verified: false,
   };
   if (failure.status != null) diagnostic.status = failure.status;
-  if (failure.raw !== undefined) diagnostic.raw = failure.raw;
   if (selection?.file) diagnostic.file = selection.file;
   return diagnostic;
 }
@@ -890,7 +887,13 @@ function selectEngineFileIdx(
         });
   const series = contextualSeries || isSeriesHint(effectiveHint);
   if (series) {
-    if (!isSeriesHint(effectiveHint)) return null;
+    if (!isSeriesHint(effectiveHint)) {
+      // With no request coordinates a lone video is the only choice; more than
+      // one file still fails closed rather than guessing from the release.
+      const videos = files.filter((f) => isVideoFileName(f.path));
+      if (videos.length === 1) return videos[0].idx;
+      return null;
+    }
     // A missing addon index is a discarded preference, not proof the episode is absent.
     const pick = pickEpisodeFile(
       files,

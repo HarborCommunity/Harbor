@@ -131,6 +131,18 @@ function hasEpisodeEvidence(name: string): boolean {
   );
 }
 
+/**
+ * Episode evidence that may make a release "numbered". A season-0 special
+ * (`S00E01`) is still a usable file, but an absolute-numbered batch such as
+ * `[Grp] Show - 01..12` plus `Specials/... S00E01` must stay unnumbered so the
+ * indexed `- 05` can play as season 1 episode 5.
+ */
+function hasNumberedEpisodeEvidence(name: string): boolean {
+  if (!hasEpisodeEvidence(name)) return false;
+  const explicit = explicitEpisode(name);
+  return explicit == null || explicit.season > 0;
+}
+
 export type EpisodeFileMatch = "match" | "mismatch" | "unknown";
 
 /**
@@ -219,8 +231,13 @@ export function pickEpisodeFile<T>(
     return { ok: true, file };
   }
 
-  // A series is matched by episode, never by movie-largest rules.
+  // A series with no episode coordinates still has exactly one choice when the
+  // listing has a single video: a lone video is safe to play.
   if (selection?.mediaKind === "series" && !series) {
+    const videos = files.filter((f) => fields.isVideo(fields.name(f)));
+    if (videos.length === 1) {
+      return { ok: true, file: videos[0] };
+    }
     return { ok: false, code: "episode-unconfirmed" };
   }
   // A movie keeps the addon's index when its name gives no answer; a series is matched by episode instead.
@@ -243,7 +260,7 @@ export function pickEpisodeFile<T>(
   // Absolute-numbered and single-episode releases name no season, so a lone video or
   // an entirely unnumbered release still counts. An arbitrary unnumbered file inside
   // a pack whose siblings name episodes is not evidence for this episode.
-  const numbered = videos.filter((f) => hasEpisodeEvidence(pathOf(f)));
+  const numbered = videos.filter((f) => hasNumberedEpisodeEvidence(pathOf(f)));
   const unnumberedRelease = videos.length === 1 || numbered.length === 0;
   const plausible = (f: T) => {
     const name = fields.name(f);

@@ -965,6 +965,8 @@ const settingsRefinements: Record<string, string> = {
   "Open the layout editor over the video, without leaving playback.":
     "Открывает редактор раскладки поверх видео, не прерывая воспроизведение.",
   Example: "Пример",
+  "Your debrid had a problem with this torrent. Pick a different source or try again.": "У вашего debrid-сервиса возникла проблема с этим торрентом. Выберите другой источник или повторите попытку.",
+  "Your debrid couldn't produce a playable link for this file. Pick a different source or try again.": "Ваш debrid-сервис не смог создать ссылку для воспроизведения этого файла. Выберите другой источник или повторите попытку.",
 };
 
 export default settingsRefinements;

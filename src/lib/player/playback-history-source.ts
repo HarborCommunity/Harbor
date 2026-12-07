@@ -5,6 +5,7 @@ import type { PlayerSrc } from "../view";
 import type { PlaybackSubtitleChoice } from "./subtitle-choice";
 import type { PlaybackEntry } from "../playback-history";
 import { isLocalUrl } from "./local-url";
+import type { FileIdentity, SelectionContext } from "../streams/selection";
 
 const MAX_URL_ENCODING_DEPTH = 8;
 
@@ -48,6 +49,31 @@ function fields<T extends object, K extends keyof T>(value: T, keys: readonly K[
 }
 
 export { fields as persistablePlaybackFields };
+
+const FILE_IDENTITY_KEYS = [
+  "infoHash",
+  "provider",
+  "providerFileId",
+  "torrentPath",
+  "fileIdx",
+  "sizeBytes",
+  "name",
+] as const;
+
+function persistableFileIdentity(value: FileIdentity): FileIdentity {
+  return fields(value, FILE_IDENTITY_KEYS);
+}
+
+/** Selection intent survives a restore, with the same scalar-only filtering. */
+function persistableSelection(value: SelectionContext): SelectionContext {
+  return {
+    ...fields(value, ["mediaKind", "scope", "provenance"] as const),
+    ...(value.expected
+      ? { expected: fields(value.expected, ["season", "episode", "episodeEnd"] as const) }
+      : {}),
+    ...(value.file ? { file: persistableFileIdentity(value.file) } : {}),
+  };
+}
 
 export function playbackTransportFingerprint(value: string | undefined): string | undefined {
   return value ? bytesToHex(sha256(new TextEncoder().encode(value))) : undefined;
@@ -277,6 +303,12 @@ export function persistablePlaybackSource(src: PlayerSrc): Omit<PlayerSrc, "cont
               "bingeGroup",
               "cachedSlugs",
             ]),
+            ...(src.streamRef.selection
+              ? { selection: persistableSelection(src.streamRef.selection) }
+              : {}),
+            ...(src.streamRef.fileIdentity
+              ? { fileIdentity: persistableFileIdentity(src.streamRef.fileIdentity) }
+              : {}),
             ...(src.streamRef.addonId
               ? { addonId: persistablePlaybackIdentity(src.streamRef.addonId) }
               : {}),

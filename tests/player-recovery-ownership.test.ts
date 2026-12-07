@@ -852,3 +852,85 @@ test("a source error raised during playback clears when the stream is running", 
     Date.now = realNow;
   }
 });
+
+test("an in-place switch makes debrid failover use the switched source", () => {
+  const h = recoveryHarness();
+  const original = {
+    ...h.params.src,
+    url: "https://media.test/original.mkv",
+    historyUrl: "https://original.test/file.mkv",
+    streamRef: { infoHash: "original-hash", fileIdx: 1, resolvedFilename: "Original.mkv" },
+  };
+  const switched = {
+    ...h.params.src,
+    url: "https://relay.test/switched",
+    historyUrl: "https://switched.test/file.mkv",
+    streamRef: {
+      infoHash: "switched-hash",
+      fileIdx: 4,
+      resolvedFilename: "Show.S02E05.Switched.mkv",
+      cachedSlugs: ["tb"],
+    },
+  };
+  h.render({ src: original, activeSrcRef: { current: switched }, debrids: [{}] });
+  h.fail();
+  const request = h.debridRequests[0];
+  assert.ok(request);
+  assert.equal(request.args[0], "switched-hash");
+  assert.equal(request.args[1], 4);
+  assert.deepEqual(request.args[2], { tb: true });
+  assert.equal(request.args[9], "Show.S02E05.Switched.mkv");
+});
+
+test("a startup timeout names the switched source host, not the original", () => {
+  const h = recoveryHarness();
+  const original = {
+    ...h.params.src,
+    url: "https://media.test/original.mkv",
+    historyUrl: "https://original.test/file.mkv",
+  };
+  const switched = {
+    ...h.params.src,
+    url: "https://relay.test/switched",
+    historyUrl: "https://switched.test/file.mkv",
+  };
+  h.render({
+    src: original,
+    activeSrcRef: { current: switched },
+    instantPlay: false,
+    snap: { ...emptySnapshot, status: "loading" },
+  });
+  h.runTimeouts(70000);
+  assert.equal(h.render().sourceError?.host, "switched.test");
+});
+
+test("an in-place switch to an exact-file source keeps its no-substitute rule", () => {
+  const h = recoveryHarness();
+  const original = {
+    ...h.params.src,
+    url: "https://media.test/original.mkv",
+    streamRef: { infoHash: "original-hash", fileIdx: 1 },
+  };
+  const switched = {
+    ...h.params.src,
+    url: "https://relay.test/switched",
+    streamRef: {
+      infoHash: "switched-hash",
+      selection: {
+        mediaKind: "movie" as const,
+        scope: "file" as const,
+        provenance: "manual" as const,
+        file: { infoHash: "switched-hash", name: "Movie.mkv" },
+      },
+    },
+  };
+  h.render({
+    src: original,
+    activeSrcRef: { current: switched },
+    instantPlay: true,
+    snap: { ...emptySnapshot, status: "loading" },
+  });
+  h.runTimeout(20000);
+  assert.equal(h.pickers.length, 0);
+  assert.equal(h.render().sourceError?.exhausted, true);
+});
