@@ -280,6 +280,17 @@ test("the choices write their own setting", async () => {
   }
 });
 
+test("the lightest strength has its own text, apart from the reader's Light theme", async () => {
+  const page = await harness({ playerSmartPicture: true }, async () => ready);
+  try {
+    assert.ok(!page.one('[data-choice="Light"]'), "the reader theme's text is not used");
+    await page.click('[data-choice="shaders.load.light"]');
+    assert.deepEqual(page.updates, [{ playerSmartStrength: "light" }]);
+  } finally {
+    await page.close();
+  }
+});
+
 test("Reset forgets the automatic step-downs, and rests when there are none", async () => {
   const page = await harness(
     {

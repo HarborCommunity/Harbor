@@ -45,7 +45,8 @@ export function SmartPictureSection() {
   const strengths: Array<{ id: Settings["playerSmartStrength"]; label: string; sub: string }> = [
     {
       id: "light",
-      label: t("Light"),
+      // Its own text: the plain "Light" is the reader's light theme, a colour word in many languages.
+      label: t("shaders.load.light"),
       sub: t("No neural upscaler. For laptops and older graphics cards."),
     },
     {

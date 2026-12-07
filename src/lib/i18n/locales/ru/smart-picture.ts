@@ -57,6 +57,7 @@ const smartPicture: Record<string, string> = {
   "Running lighter": "Облегчённый режим",
   "With the mpv profile Maximum quality, Smart picture uses its own scalers and deband while it runs.":
     "При профиле mpv «Максимальное качество» «Умное изображение» во время работы использует собственные фильтры масштабирования и собственный дебандинг.",
+  "shaders.load.light": "Лёгкий",
 };
 
 export default smartPicture;

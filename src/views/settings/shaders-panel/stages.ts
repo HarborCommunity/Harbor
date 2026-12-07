@@ -33,7 +33,7 @@ export const CONTENT_LABEL: Record<ShaderContent, string> = {
 };
 
 export const TIER_LABEL: Record<ShaderCatalogEntry["tier"], string> = {
-  fast: "Light",
+  fast: "shaders.load.light",
   quality: "Quality",
   heavy: "Heavy",
 };

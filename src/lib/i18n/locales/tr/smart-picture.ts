@@ -57,6 +57,7 @@ const smartPicture: Record<string, string> = {
   "Running lighter": "Daha hafif çalışıyor",
   "With the mpv profile Maximum quality, Smart picture uses its own scalers and deband while it runs.":
     "mpv profili En yüksek kalite iken Akıllı görüntü, çalıştığı sürece kendi ölçekleyicilerini ve kendi bant giderme ayarını kullanır.",
+  "shaders.load.light": "Hafif",
 };
 
 export default smartPicture;

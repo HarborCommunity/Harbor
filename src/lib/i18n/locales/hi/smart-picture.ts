@@ -54,6 +54,7 @@ const smartPicture: Record<string, string> = {
   "Running lighter": "हल्का चल रहा है",
   "With the mpv profile Maximum quality, Smart picture uses its own scalers and deband while it runs.":
     "mpv प्रोफ़ाइल अधिकतम क्वालिटी होने पर, स्मार्ट पिक्चर चलते समय अपने खुद के स्केलर और डीबैंडिंग इस्तेमाल करता है।",
+  "shaders.load.light": "हल्का",
 };
 
 export default smartPicture;
