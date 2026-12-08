@@ -20,12 +20,12 @@ TypeScript side of the games room: data loading, native command calls and view s
 ## Conventions
 
 - Access to the games room is gated by `GameAccessProvider` (`src/views/games/game-access-context.tsx`, mounted in `src/App.tsx`).
-- Map native error codes to translated text in one function per family (pattern: `minecraftInstanceError` in `minecraft-instances.ts`). `*_canceled` maps to an empty string so a user cancel shows nothing.
+- Map native error codes to i18n keys in one function per family (pattern: `minecraftInstanceError` in `minecraft-instances.ts`, which returns keys like `games.minecraft.creation.versionError`). How a user cancel shows differs per family: Minecraft maps `instance_canceled` to an empty string, `battlenet-account.ts` returns `null`; `archives.ts`, `saves.ts`, `setup.ts`, `sims.ts` keep `*_canceled` in a set of silent codes.
 - Long-running commands take the `profile` and an `operationId` (`archives.ts`, `minecraft-instances.ts`, `minecraft-java.ts`, `minecraft-launch.ts`); keep the id to cancel that operation and never reuse it for another.
 - Third-party game APIs identify as `Harbor<Name>/1.0 (+https://harborcommunity.site)` (`eve.ts`, `osrs.ts`, `key-prices.ts`).
 - The native side is the compile-time Rust feature `games` (`src-tauri/Cargo.toml`, on by default).
 
 ## Tests
 
-- One file per module: `tests/games-<topic>.test.ts` (240 files). Run the ones for your module directly, for example `node --import ./scripts/node-test-environment.mjs --experimental-loader ./scripts/node-test-loader.mjs --test tests/games-minecraft-*.test.ts`.
+- Tests are per topic, not per module: 240 `tests/games-<topic>.test.*` files cover the ~405 modules here. Run the ones for your area directly, for example `node --import ./scripts/node-test-environment.mjs --experimental-loader ./scripts/node-test-loader.mjs --test tests/games-minecraft-*.test.ts`.
 - Fixtures are in `tests/fixtures/games/`.

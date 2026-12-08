@@ -24,7 +24,7 @@ Folder notes: `src/AGENTS.md`, `src/lib/i18n/AGENTS.md`, `src/lib/games/AGENTS.m
 - Test platform-specific changes on the affected platform when possible.
 - Do not leave warnings or errors introduced by the task unresolved.
 - If a repository-wide check fails on untouched files, record the baseline and do not reformat or refactor unrelated files.
-  Current formatting baseline: only generated and vendored content is unformatted. The CI format gate (`ci.yml`) skips `.json`/`.jsonc`, `public/`, `src/assets/`, `android-extension-compat/spec/`, `src-tauri/vendor/`, `src/lib/generated/` and `.coderabbit.yaml`; other paths, including `installer/` and `flatpak/`, are checked when changed. Nothing in CI runs rustfmt.
+  Current formatting baseline: only generated and vendored content is unformatted. The CI format gate (`ci.yml`) skips `.json`/`.jsonc`, `public/`, `src/assets/`, `android-extension-compat/spec/`, `src-tauri/vendor/`, `src/lib/generated/` and `.coderabbit.yaml`. Elsewhere, including `installer/` and `flatpak/`, it formats changed `.cjs .css .html .js .jsx .md .mdx .mjs .scss .toml .ts .tsx .yaml .yml` files only. Nothing in CI runs rustfmt.
 
 ## Updates
 
@@ -80,7 +80,6 @@ tests/               flat Node test suite (see tests/AGENTS.md)
 ```
 
 - Navigation is a custom view stack in `src/lib/view.tsx` (`ViewProvider`, `useView`, `useViewActions`, `useScrollMemory`); there is no router and no React Query. Data comes through `safeFetch` (`src/lib/safe-fetch.ts`) and module stores in `src/lib/`.
-- Harbor's own backend (`harborcommunity.site`, see `src/lib/config/endpoints.ts`) receives account, social and sync data, bug reports and crowd subtitle sync. Watch activity, stats and live watching status go only while the profile's `shareActivity` is on and it is not private (`src/lib/social/watch-sharing.ts`); crash-report text passes through `scrubClient` (`src/lib/diagnostics/collect-runtime.ts`), which mirrors `src-tauri/src/log_privacy.rs`. Keep the README Privacy section in step when this changes.
 - Every HTML entry has its own boot file: `index.html` → `src/main.tsx` (desktop; also the PiP, modal, HDR overlay, DJ deck and captions windows, picked by query or window label), `index-tv.html` → `src/main-tv.tsx` (Android TV, Big Picture only), `tray.html` → `src/tray-main.tsx`, `retro-player.html` → `src/retro-main.tsx`. `main.tsx` must never import `main-tv.tsx`.
 
 Keep business logic outside React components when it can be expressed as a reusable module.
