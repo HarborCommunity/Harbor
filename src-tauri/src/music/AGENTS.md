@@ -1,0 +1,36 @@
+# src-tauri/src/music
+
+Native music player: engines and DJ decks on libmpv, Spotify (librespot and the Soloist Connect daemon), connectors, the local library database and the virtual audio cable. The UI is `src/lib/music/` (player orchestration in `player.ts`, decks in `decks.ts`), `src/components/music/`, `src/views/music/` and `src/views/dj/`.
+
+## Where to look
+
+| Area             | Files                                                                                                                                                            |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tauri commands   | `commands/` (`playback.rs`, `search.rs`, `collection.rs`, `accounts.rs`, `audio.rs`, `fx.rs`, `scratch.rs`, `cable*.rs`), `catalog_commands.rs`, `../dj_deck.rs` |
+| Engine and decks | `engine.rs`, `deck.rs`, `deck_audio.rs`, `deck_events.rs`, `broadcast.rs`                                                                                        |
+| Sidecar build    | `engine_sidecar.rs` (feature `music-sidecar`) drives `src-tauri/music-module/` over a pipe; `m3u.rs` owns that pipe                                              |
+| Spotify          | `spotify/` (`auth`, `api`, `player` = librespot, `soloist/` = Connect daemon, `devices`, `library`)                                                              |
+| Connectors       | `connectors/` (`youtube_music/`, `soundcloud/`, `subsonic/`, `plex/`, `jellyfin/`, `local/`), metadata-only `connectors/catalog/`                                |
+| Storage          | `store.rs`, `db/`, `migrations.rs`, `registry.rs`, `connector.rs` (trait)                                                                                        |
+| Virtual cable    | `cable_win/`, `cable_mac/` (CoreAudio device UID `HarborVirtualMic:0`), `commands/cable_linux.rs` + `commands/cable_pulse.rs` / `commands/cable_pipewire.rs`     |
+
+## Events
+
+- Rust emits `music://event` (playback state) and `music://lastfm` (scrobbles); `src/lib/music/player.ts` listens to both. A new state field goes into the event payload, not into a polled command.
+
+## Rules from the code
+
+- libmpv teardown resets FFmpeg's process-wide log callback: drain every owner of the outgoing context before a new one initializes (`deck.rs` `retire_session`). Never initialize a successor while old references remain.
+- The sidecar must never outlive Harbor, including on force-close and its pipe is single-threaded: one slow command stalls the rest (`m3u.rs`).
+- Stop only the Soloist process Harbor launched; a restarted daemon has a new control port, so never reuse the old socket (`spotify/soloist.rs`).
+- Do not hand a URL that failed mid-play back to mpv (`deck_events.rs`). Broadcast and DJ deck B must not double-count listening time (`m3u.rs`).
+- A failed remote pause must not block other playback (`commands/playback.rs`). Spotify playlist writes are never retried automatically (`spotify/api.rs`).
+- YouTube Music: a borrowed browser session is a fallback, never the first choice and a stream must not silently fall back to anonymous extraction (`connectors/youtube_music/`).
+- Traces carry provider identifiers only, never titles, URLs or user input (`trace.rs`).
+- Guards must not span an `.await` in commands; commands need `Send` futures (`spotify/soloist.rs`).
+
+## Features and tests
+
+- `music-sidecar` is the one opt-in music feature (defaults are in `../../AGENTS.md`); check code gated on it with `--features music-sidecar`.
+- Rust tests are inline `#[cfg(test)]` modules plus `engine_tests.rs`; YouTube Music fixtures are JSON files beside the connector. `spotify/soloist/playback_live.rs` is a live test against a stored session.
+- Frontend tests are `tests/music-*.test.ts` (~150 files).
