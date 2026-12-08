@@ -3,6 +3,7 @@ use std::sync::OnceLock;
 use regex::Regex;
 
 const REDACTED: &str = "[REDACTED]";
+const RANGE_PREFIX: &str = "content-range: bytes ";
 
 struct ScrubRules {
     network_url: Regex,
@@ -117,10 +118,11 @@ pub fn scrub(text: &str) -> String {
     r.long_token
         .replace_all(&step9, |c: &regex::Captures| {
             let value = c.get(0).unwrap();
-            // Large byte ranges can resemble tokens; retain only this HTTP field.
-            let is_range = step9[..value.start()]
-                .to_ascii_lowercase()
-                .ends_with("content-range: bytes ")
+            // Large byte ranges can resemble tokens; retain only this HTTP field, comparing just the bytes before the match.
+            let before = &step9.as_bytes()[..value.start()];
+            let is_range = before.len() >= RANGE_PREFIX.len()
+                && before[before.len() - RANGE_PREFIX.len()..]
+                    .eq_ignore_ascii_case(RANGE_PREFIX.as_bytes())
                 && value.as_str().split_once('-').is_some_and(|(start, end)| {
                     start.parse::<u64>().is_ok() && end.parse::<u64>().is_ok()
                 });
@@ -203,6 +205,24 @@ mod tests {
             assert!(out.contains(diagnostic), "{out}");
         }
         assert_eq!(scrub(&out), out);
+    }
+
+    #[test]
+    fn long_token_rule_work_grows_linearly() {
+        let line = "{\"infoHash\":\"aaaaaaaaaaaaaaaaaaaa0123456789abcdef0123\",\"note\":\"x.\"}\n";
+        // Best of three per size; 8x the input stays near 8x the time when linear, nears 64x when quadratic.
+        let time_of = |input: &str| {
+            (0..3)
+                .map(|_| {
+                    let started = std::time::Instant::now();
+                    assert!(!scrub(input).contains("0123456789abcdef0123"));
+                    started.elapsed().as_secs_f64()
+                })
+                .fold(f64::MAX, f64::min)
+        };
+        let small = time_of(&line.repeat(1000));
+        let large = time_of(&line.repeat(8000));
+        assert!(large / small.max(1e-4) < 24.0, "8x input took {:.1}x longer", large / small);
     }
 
     #[test]
