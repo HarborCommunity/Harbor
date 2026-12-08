@@ -87,8 +87,9 @@ function deferred() {
   return { promise, resolve, reject };
 }
 
-function overlappingHarness(failHash?: string) {
+function overlappingHarness(failHash?: string, deferHash?: string) {
   const loads: Array<{ args: any; job: ReturnType<typeof deferred> }> = [];
+  const resolveJobs: Array<{ hash: string; job: ReturnType<typeof deferred> }> = [];
   const saved: any[][] = [];
   const bridge = {
     load: (args: any) => {
@@ -114,14 +115,19 @@ function overlappingHarness(failHash?: string) {
         savePlayback: (...args: any[]) => saved.push(args),
       },
       "@/lib/streams/resolve": {
-        resolveStream: async (stream: any) =>
-          stream.infoHash === failHash
-            ? { ok: false, code: "not-cached", tried: [] }
-            : {
-                ok: true,
-                via: "debrid",
-                data: { url: `https://cdn.test/${stream.infoHash}.mkv` },
-              },
+        resolveStream: async (stream: any) => {
+          if (stream.infoHash === failHash) return { ok: false, code: "not-cached", tried: [] };
+          if (stream.infoHash === deferHash) {
+            const job = deferred();
+            resolveJobs.push({ hash: stream.infoHash, job });
+            return job.promise;
+          }
+          return {
+            ok: true,
+            via: "debrid",
+            data: { url: `https://cdn.test/${stream.infoHash}.mkv` },
+          };
+        },
       },
       "@/lib/stream-proxy": {
         registerStreamProxy: async () => ({ url: "", sessionId: "" }),
@@ -147,7 +153,7 @@ function overlappingHarness(failHash?: string) {
     debrids: [],
     loadStateRef,
   };
-  return { harness, params, loads, saved, loadStateRef };
+  return { harness, params, loads, resolveJobs, saved, loadStateRef };
 }
 
 test("a newer switch wins and its load is the last one issued", async () => {
@@ -214,4 +220,55 @@ test("a committed switch resets when the item or episode changes", async () => {
   });
   assert.equal(h.loadStateRef.current.committed, false);
   assert.equal(h.loadStateRef.current.switching, false);
+});
+
+test("a source that commits while a newer request resolves keeps the newer UI", async () => {
+  const h = overlappingHarness(undefined, "bbb");
+  h.harness.render(h.params);
+  let api = h.harness.render(h.params);
+  api.setSwitcherOpen(true);
+  api = h.harness.render(h.params);
+  const first = api.onSwitchStream({ addonId: "addon", infoHash: "aaa", title: "A" });
+  await flushPromises();
+  assert.equal(h.loads.length, 1);
+  const second = api.onSwitchStream({ addonId: "addon", infoHash: "bbb", title: "B" });
+  await flushPromises();
+  assert.equal(h.resolveJobs.length, 1);
+  h.loads[0].job.resolve();
+  await first;
+  api = h.harness.render(h.params);
+  assert.equal(api.swapResolvingKey, "bbb", "the newer request keeps its resolving key");
+  assert.equal(api.switcherOpen, true, "the newer request keeps the switcher open");
+  h.resolveJobs[0].job.resolve({
+    ok: true,
+    via: "debrid",
+    data: { url: "https://cdn.test/bbb.mkv" },
+  });
+  await flushPromises();
+  assert.equal(h.loads.length, 2, "the newer request is now loading");
+  h.loads[1].job.resolve();
+  await second;
+  await flushPromises();
+  api = h.harness.render(h.params);
+  assert.equal(api.swapResolvingKey, null);
+  assert.equal(api.switcherOpen, false);
+  assert.equal(h.saved.at(-1)?.[1]?.url, "https://cdn.test/bbb.mkv");
+});
+
+test("an unmounted pending switch cannot load or save", async () => {
+  const h = overlappingHarness(undefined, "bbb");
+  h.harness.render(h.params);
+  const api = h.harness.render(h.params);
+  const pending = api.onSwitchStream({ addonId: "addon", infoHash: "bbb", title: "B" });
+  await flushPromises();
+  assert.equal(h.resolveJobs.length, 1);
+  h.harness.unmount();
+  h.resolveJobs[0].job.resolve({
+    ok: true,
+    via: "debrid",
+    data: { url: "https://cdn.test/bbb.mkv" },
+  });
+  await pending;
+  assert.equal(h.loads.length, 0);
+  assert.equal(h.saved.length, 0);
 });

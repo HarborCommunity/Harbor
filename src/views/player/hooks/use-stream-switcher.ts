@@ -64,6 +64,7 @@ export function useStreamSwitcher(params: {
   const [liveSubtitles, setLiveSubtitles] = useState<PlayerSrc["subtitles"]>(src.subtitles);
   const swapAcRef = useRef<AbortController | null>(null);
   const swapRequestSeqRef = useRef(0);
+  const pendingRequestsRef = useRef<Set<AbortController>>(new Set());
   const loadChainRef = useRef<Promise<void>>(Promise.resolve());
   const loadSequenceRef = useRef(0);
   useEffect(() => {
@@ -75,6 +76,8 @@ export function useStreamSwitcher(params: {
     // A new item/episode is a committed source of its own: cancel any swap that
     // belonged to the old one and mark the new source unswitched.
     swapRequestSeqRef.current += 1;
+    for (const pending of pendingRequestsRef.current) pending.abort();
+    pendingRequestsRef.current.clear();
     swapAcRef.current?.abort();
     swapAcRef.current = null;
     setSwapResolvingKey(null);
@@ -83,6 +86,16 @@ export function useStreamSwitcher(params: {
       loadStateRef.current.committed = false;
     }
   }, [src.url, src.historyUrl, src.streamRef, src.notWebReady, loadStateRef]);
+  useEffect(() => {
+    const pending = pendingRequestsRef.current;
+    return () => {
+      // Unmount must not let a resolving switch reach load or savePlayback.
+      swapRequestSeqRef.current += 1;
+      for (const request of pending) request.abort();
+      pending.clear();
+      swapAcRef.current?.abort();
+    };
+  }, []);
 
   const switchProxySessionRef = useRef<string | null>(null);
 
@@ -109,6 +122,10 @@ export function useStreamSwitcher(params: {
       setSwapResolvingKey(key);
       const requestId = ++swapRequestSeqRef.current;
       const ac = new AbortController();
+      // A newer request cancels older resolving requests, but never an owning load.
+      for (const pending of pendingRequestsRef.current) pending.abort();
+      pendingRequestsRef.current.clear();
+      pendingRequestsRef.current.add(ac);
       // Resolution may be superseded by a newer request; a load already owning
       // the bridge is only cancelled when a newer switch is ready to load.
       const superseded = () => ac.signal.aborted || swapRequestSeqRef.current !== requestId;
@@ -133,7 +150,7 @@ export function useStreamSwitcher(params: {
       }
       if (!r.ok) {
         console.warn(`[player] stream swap failed: ${r.code}`);
-        setSwapResolvingKey(null);
+        if (swapRequestSeqRef.current === requestId) setSwapResolvingKey(null);
         return;
       }
       let playUrl = r.data.url;
@@ -176,6 +193,7 @@ export function useStreamSwitcher(params: {
       // source already loading keeps its chance to commit if this one fails.
       const previousAc = swapAcRef.current;
       swapAcRef.current = ac;
+      pendingRequestsRef.current.delete(ac);
       if (previousAc && previousAc !== ac) previousAc.abort();
       // This load owns the bridge from here: an in-flight recovery of the
       // previous source must not write over it or claim its errors.
@@ -189,7 +207,7 @@ export function useStreamSwitcher(params: {
         if (nextProxySessionId) void unregisterStreamProxy(nextProxySessionId).catch(() => {});
         if (loadStateRef && loadStateRef.current.token === loadToken)
           loadStateRef.current.switching = false;
-        if (swapAcRef.current === ac) setSwapResolvingKey(null);
+        if (swapRequestSeqRef.current === requestId) setSwapResolvingKey(null);
       };
       const sequence = ++loadSequenceRef.current;
       const runLoad = async (): Promise<boolean> => {
@@ -292,10 +310,12 @@ export function useStreamSwitcher(params: {
           src.episode?.episode,
         );
       }
-      setSwapResolvingKey(null);
-      setSwitcherOpen(false);
-      checkShownRef.current = false;
-      setStreamCheckOpen(false);
+      if (swapRequestSeqRef.current === requestId) {
+        setSwapResolvingKey(null);
+        setSwitcherOpen(false);
+        checkShownRef.current = false;
+        setStreamCheckOpen(false);
+      }
     },
     [debrids],
   );
