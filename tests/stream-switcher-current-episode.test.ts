@@ -87,7 +87,7 @@ function deferred() {
   return { promise, resolve, reject };
 }
 
-function overlappingHarness() {
+function overlappingHarness(failHash?: string) {
   const loads: Array<{ args: any; job: ReturnType<typeof deferred> }> = [];
   const saved: any[][] = [];
   const bridge = {
@@ -114,11 +114,14 @@ function overlappingHarness() {
         savePlayback: (...args: any[]) => saved.push(args),
       },
       "@/lib/streams/resolve": {
-        resolveStream: async (stream: any) => ({
-          ok: true,
-          via: "debrid",
-          data: { url: `https://cdn.test/${stream.infoHash}.mkv` },
-        }),
+        resolveStream: async (stream: any) =>
+          stream.infoHash === failHash
+            ? { ok: false, code: "not-cached", tried: [] }
+            : {
+                ok: true,
+                via: "debrid",
+                data: { url: `https://cdn.test/${stream.infoHash}.mkv` },
+              },
       },
       "@/lib/stream-proxy": {
         registerStreamProxy: async () => ({ url: "", sessionId: "" }),
@@ -131,7 +134,7 @@ function overlappingHarness() {
     },
     { window: { setTimeout: () => 0, clearTimeout() {} } },
   );
-  const loadStateRef = { current: { token: 0, switching: false } };
+  const loadStateRef = { current: { token: 0, switching: false, committed: false } };
   const params = {
     bridgeRef: { current: bridge },
     src: {
@@ -170,5 +173,45 @@ test("a newer switch wins and its load is the last one issued", async () => {
     "https://cdn.test/bbb.mkv",
     "the bridge's final load is the newer source",
   );
+  assert.equal(h.loadStateRef.current.switching, false);
+});
+
+test("a failed newer switch lets the source already loading commit", async () => {
+  const h = overlappingHarness("bbb");
+  h.harness.render(h.params);
+  const api = h.harness.render(h.params);
+  const first = api.onSwitchStream({ addonId: "addon", infoHash: "aaa", title: "A" });
+  await flushPromises();
+  assert.equal(h.loads.length, 1);
+  assert.equal(h.loadStateRef.current.switching, true);
+  const second = api.onSwitchStream({ addonId: "addon", infoHash: "bbb", title: "B" });
+  await second;
+  assert.equal(h.loads.length, 1, "the newer switch failed before taking ownership");
+  h.loads[0].job.resolve();
+  await first;
+  assert.equal(h.saved.length, 1, "the source already loading still commits");
+  assert.equal(h.saved[0][1].url, "https://cdn.test/aaa.mkv");
+  assert.equal(h.loadStateRef.current.switching, false);
+  assert.equal(h.loadStateRef.current.committed, true);
+});
+
+test("a committed switch resets when the item or episode changes", async () => {
+  const h = overlappingHarness();
+  h.harness.render(h.params);
+  const api = h.harness.render(h.params);
+  const switched = api.onSwitchStream({ addonId: "addon", infoHash: "aaa", title: "A" });
+  await flushPromises();
+  h.loads[0].job.resolve();
+  await switched;
+  assert.equal(h.loadStateRef.current.committed, true);
+  h.harness.render({
+    ...h.params,
+    src: {
+      ...h.params.src,
+      url: "https://media.test/s1e2.mkv",
+      episode: { season: 1, episode: 2 },
+    },
+  });
+  assert.equal(h.loadStateRef.current.committed, false);
   assert.equal(h.loadStateRef.current.switching, false);
 });

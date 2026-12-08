@@ -86,7 +86,7 @@ export function useAutoRetry(params: {
   /** The source actually playing after an in-place stream switch. */
   activeSrcRef?: RefObject<PlayerSrc | null>;
   /** Shared with the switcher: a new load owns the bridge from its token on. */
-  loadStateRef?: RefObject<{ token: number; switching: boolean }>;
+  loadStateRef?: RefObject<{ token: number; switching: boolean; committed: boolean }>;
 }) {
   const {
     bridgeRef,
@@ -603,7 +603,7 @@ export function useAutoRetry(params: {
         return cancel;
       }
     }
-    const switched = (loadStateRef?.current.token ?? 0) > 0;
+    const switched = loadStateRef?.current.committed === true;
     if (
       stremioServerTranscode &&
       (!isP2pEngine || engineFailure) &&

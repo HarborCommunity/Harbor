@@ -23,7 +23,7 @@ export function useStreamSwitcher(params: {
   snap: PlayerSnapshot;
   debrids: DebridStore[];
   /** Shared with recovery: a new load takes ownership of the bridge. */
-  loadStateRef?: RefObject<{ token: number; switching: boolean }>;
+  loadStateRef?: RefObject<{ token: number; switching: boolean; committed: boolean }>;
 }) {
   const { bridgeRef, src, snap, debrids, loadStateRef } = params;
   const snapRef = useRef(snap);
@@ -63,6 +63,7 @@ export function useStreamSwitcher(params: {
   const [liveNotWebReady, setLiveNotWebReady] = useState<boolean | undefined>(src.notWebReady);
   const [liveSubtitles, setLiveSubtitles] = useState<PlayerSrc["subtitles"]>(src.subtitles);
   const swapAcRef = useRef<AbortController | null>(null);
+  const swapRequestSeqRef = useRef(0);
   const loadChainRef = useRef<Promise<void>>(Promise.resolve());
   const loadSequenceRef = useRef(0);
   useEffect(() => {
@@ -71,9 +72,17 @@ export function useStreamSwitcher(params: {
     setLiveStreamRef(src.streamRef);
     setLiveNotWebReady(src.notWebReady);
     setLiveSubtitles(src.subtitles);
+    // A new item/episode is a committed source of its own: cancel any swap that
+    // belonged to the old one and mark the new source unswitched.
+    swapRequestSeqRef.current += 1;
     swapAcRef.current?.abort();
+    swapAcRef.current = null;
     setSwapResolvingKey(null);
-  }, [src.url, src.historyUrl, src.streamRef, src.notWebReady, src.subtitles]);
+    if (loadStateRef) {
+      loadStateRef.current.switching = false;
+      loadStateRef.current.committed = false;
+    }
+  }, [src.url, src.historyUrl, src.streamRef, src.notWebReady, loadStateRef]);
 
   const switchProxySessionRef = useRef<string | null>(null);
 
@@ -98,9 +107,11 @@ export function useStreamSwitcher(params: {
       const src = srcRef.current;
       const key = stream.infoHash ?? stream.url ?? `${stream.addonId}:${stream.title ?? ""}`;
       setSwapResolvingKey(key);
-      swapAcRef.current?.abort();
+      const requestId = ++swapRequestSeqRef.current;
       const ac = new AbortController();
-      swapAcRef.current = ac;
+      // Resolution may be superseded by a newer request; a load already owning
+      // the bridge is only cancelled when a newer switch is ready to load.
+      const superseded = () => ac.signal.aborted || swapRequestSeqRef.current !== requestId;
       const hint = src.episode
         ? { season: src.episode.season ?? null, episode: src.episode.episode ?? null }
         : undefined;
@@ -116,8 +127,8 @@ export function useStreamSwitcher(params: {
         true,
         selection,
       );
-      if (ac.signal.aborted) {
-        if (swapAcRef.current === ac) setSwapResolvingKey(null);
+      if (superseded()) {
+        if (swapRequestSeqRef.current === requestId) setSwapResolvingKey(null);
         return;
       }
       if (!r.ok) {
@@ -132,8 +143,8 @@ export function useStreamSwitcher(params: {
           headers: r.data.headers,
           signal: ac.signal,
         });
-        if (ac.signal.aborted) {
-          if (swapAcRef.current === ac) setSwapResolvingKey(null);
+        if (superseded()) {
+          if (swapRequestSeqRef.current === requestId) setSwapResolvingKey(null);
           return;
         }
       }
@@ -145,21 +156,27 @@ export function useStreamSwitcher(params: {
           playUrl = proxied.url;
           nextProxySessionId = proxied.sessionId;
         } catch {
-          if (swapAcRef.current === ac) setSwapResolvingKey(null);
+          if (swapRequestSeqRef.current === requestId) setSwapResolvingKey(null);
           return;
         }
       }
-      // A newer switch may have taken over while the proxy was being created.
-      if (ac.signal.aborted || swapAcRef.current !== ac) {
+      // A newer request may have superseded this one while the proxy was created.
+      if (superseded()) {
         if (nextProxySessionId) void unregisterStreamProxy(nextProxySessionId).catch(() => {});
+        if (swapRequestSeqRef.current === requestId) setSwapResolvingKey(null);
         return;
       }
       const b = bridgeRef.current;
       if (!b) {
         if (nextProxySessionId) void unregisterStreamProxy(nextProxySessionId).catch(() => {});
-        if (swapAcRef.current === ac) setSwapResolvingKey(null);
+        if (swapRequestSeqRef.current === requestId) setSwapResolvingKey(null);
         return;
       }
+      // Take ownership only when this switch is ready to load. Until then a
+      // source already loading keeps its chance to commit if this one fails.
+      const previousAc = swapAcRef.current;
+      swapAcRef.current = ac;
+      if (previousAc && previousAc !== ac) previousAc.abort();
       // This load owns the bridge from here: an in-flight recovery of the
       // previous source must not write over it or claim its errors.
       const loadToken = loadStateRef ? (loadStateRef.current.token += 1) : 0;
@@ -222,8 +239,10 @@ export function useStreamSwitcher(params: {
       setLiveHistoryUrl(r.data.url);
       setLiveNotWebReady(r.data.notWebReady ?? src.notWebReady);
       setLiveSubtitles(r.data.subtitles);
-      if (loadStateRef && loadStateRef.current.token === loadToken)
+      if (loadStateRef && loadStateRef.current.token === loadToken) {
         loadStateRef.current.switching = false;
+        loadStateRef.current.committed = true;
+      }
       setLiveStreamRef({
         selection,
         fileIdentity: r.data.fileIdentity,

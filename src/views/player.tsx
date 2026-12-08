@@ -249,7 +249,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
   const activeSrcRef = useRef<PlayerSrc>(src);
   // Shared load generation: an in-place switch bumps the token once it owns the
   // bridge, so a recovery belonging to the previous load cannot write over it.
-  const mediaLoadRef = useRef({ token: 0, switching: false });
+  const mediaLoadRef = useRef({ token: 0, switching: false, committed: false });
   // The URL actually playing (manual swap, transcode or src.url) for recovery reloads; set once the switcher is known.
   const activeUrlRef = useRef<string | null>(null);
   const selfFrameReadyRef = useRef(false);

@@ -937,7 +937,7 @@ test("an in-place switch to an exact-file source keeps its no-substitute rule", 
 
 test("a pending recovery cannot write over a source a switch took over", async () => {
   const h = recoveryHarness();
-  const loadStateRef = { current: { token: 0, switching: false } };
+  const loadStateRef = { current: { token: 0, switching: false, committed: false } };
   const original = { ...h.params.src, streamRef: { infoHash: "original-hash" } };
   h.render({ src: original, debrids: [{}], loadStateRef });
   h.fail();
@@ -968,7 +968,7 @@ test("a pending recovery cannot write over a source a switch took over", async (
 
 test("an error from the load a switch is replacing is ignored", () => {
   const h = recoveryHarness();
-  const loadStateRef = { current: { token: 1, switching: true } };
+  const loadStateRef = { current: { token: 1, switching: true, committed: false } };
   h.render({ loadStateRef });
   h.fail();
   assert.equal(h.pickers.length, 0);
@@ -980,7 +980,7 @@ test("a decode retry for a switched source loads its own transcode", async () =>
   const h = recoveryHarness();
   const original = { ...h.params.src, url: "http://127.0.0.1:11470/a" };
   const switched = { ...h.params.src, url: "http://127.0.0.1:11470/b" };
-  const loadStateRef = { current: { token: 1, switching: false } };
+  const loadStateRef = { current: { token: 1, switching: false, committed: true } };
   h.render({ src: original, activeSrcRef: { current: switched }, loadStateRef });
   h.fail();
   h.cycle();
@@ -1006,7 +1006,7 @@ test("a same-url switch keeps its own subtitles through a decode rescue", async 
     streamRef: { infoHash: "switched-hash" },
     subtitles,
   };
-  const loadStateRef = { current: { token: 1, switching: false } };
+  const loadStateRef = { current: { token: 1, switching: false, committed: true } };
   h.render({ src: original, activeSrcRef: { current: switched }, loadStateRef });
   h.fail();
   h.cycle();
@@ -1018,4 +1018,23 @@ test("a same-url switch keeps its own subtitles through a decode rescue", async 
     subtitles,
     notWebReady: true,
   });
+});
+
+test("a failed switch leaves a decode rescue on the original path", async () => {
+  const h = recoveryHarness();
+  const url = "http://127.0.0.1:11470/a";
+  const original = { ...h.params.src, url };
+  const loadStateRef = { current: { token: 1, switching: false, committed: false } };
+  h.render({ src: original, loadStateRef });
+  h.fail();
+  h.cycle();
+  assert.equal(h.probes.length, 1);
+  h.probes[0].resolve(true);
+  await settle();
+  assert.equal(h.render().transcodedUrl, `transcode:${url}`);
+  assert.equal(
+    h.bridge.loads.some((load: { url: string }) => load.url.startsWith("transcode:")),
+    false,
+    "nothing committed, so the transcode stays on the original loader",
+  );
 });
