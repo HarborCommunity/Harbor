@@ -29,7 +29,7 @@ Native side of the games room: launcher scans (Steam plus the ten `Launcher` var
 ## Tests
 
 - Sibling `*_tests.rs` files are included with `#[cfg(test)] #[path = "x_tests.rs"] mod tests;`, sometimes chained (`archives_tests.rs`, `sims_tests.rs`). Binary fixtures are loaded with `include_bytes!` from `src-tauri/tests/fixtures/` and, for two Sims packages, the repo-root `tests/fixtures/games/sims/`.
-- Always set `HARBOR_GAME_TEST_ROOT` (setup in `../../AGENTS.md`): some suites panic without it, the rest silently fall back to the system temp folder, and many fixtures delete their folder without checking where it is. A new fixture copies the `Drop` in `minecraft_launch_tests.rs` (canonicalize, `starts_with(base)`, name prefix). Parallel runs fail with `archive_busy`.
+- Always set `HARBOR_GAME_TEST_ROOT` (setup in `../../AGENTS.md`): some suites panic without it while the rest silently fall back to the system temp folder. Many fixtures also delete their folder without checking where it is. A new fixture copies the `Drop` in `minecraft_launch_tests.rs` (canonicalize, `starts_with(base)`, name prefix). Parallel runs fail with `archive_busy`.
 
 ## Anti-patterns
 
