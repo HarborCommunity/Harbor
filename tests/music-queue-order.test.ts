@@ -156,3 +156,29 @@ test("the warm preview matches the track shuffle actually advances to", () => {
     index = QUEUE.findIndex((t) => queueTrackKey(t) === queueTrackKey(actual!));
   }
 });
+
+test("a play-next pick plays before the next track in order", () => {
+  assert.equal(new MusicQueueOrder().next(QUEUE, 0, OFF, false, QUEUE[4]), QUEUE[4]);
+  assert.equal(
+    new MusicQueueOrder().next(QUEUE, 0, ON, false, QUEUE[4], () => 0),
+    QUEUE[4],
+  );
+});
+
+test("Previous skips history entries removed from the queue", () => {
+  const order = new MusicQueueOrder();
+  const first = order.next(QUEUE, 0, ON, true, null, seeded(7));
+  assert.ok(first);
+  assert.equal(order.previous([first!], 0, true), null);
+});
+
+test("queue keys separate providers and follow the collection origin", () => {
+  const local = { id: "a", connectorId: "local" } as unknown as MusicTrack;
+  assert.notEqual(queueTrackKey(local), queueTrackKey({ ...local, connectorId: "soundcloud" }));
+  const replacement = {
+    id: "replacement",
+    connectorId: "youtube",
+    collectionOrigin: { id: "a", connectorId: "local" },
+  } as unknown as MusicTrack;
+  assert.equal(queueTrackKey(replacement), queueTrackKey(local));
+});
