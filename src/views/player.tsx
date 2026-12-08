@@ -481,6 +481,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     liveHistoryUrl,
     liveStreamRef,
     liveNotWebReady,
+    liveSubtitles,
     pickAnother,
     onSwitchStream,
   } = useStreamSwitcher({
@@ -500,6 +501,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
             historyUrl: liveHistoryUrl,
             streamRef: liveStreamRef,
             notWebReady: liveNotWebReady ?? src.notWebReady,
+            subtitles: liveSubtitles,
             // A switched source owns its transport: the original headers,
             // continuation and server/proxy identity belong to the first load.
             headers: undefined,
@@ -507,7 +509,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
             proxySessionId: undefined,
             homeServer: undefined,
           },
-    [src, liveUrl, liveHistoryUrl, liveStreamRef, liveNotWebReady],
+    [src, liveUrl, liveHistoryUrl, liveStreamRef, liveNotWebReady, liveSubtitles],
   );
   activeSrcRef.current = activeMediaSrc;
   const isP2pEngine =

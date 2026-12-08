@@ -108,7 +108,6 @@ export function useAutoRetry(params: {
   // Recovery must target what is playing now: a manual switch updates the live
   // source, while `src` stays the originally opened one.
   const activeSrc = () => activeSrcRef?.current ?? src;
-  const openedUrl = src.url;
   // The source this render belongs to, and the load generation that produced it.
   const active = activeSrc();
   const renderLoadToken = loadStateRef?.current.token ?? 0;
@@ -604,7 +603,7 @@ export function useAutoRetry(params: {
         return cancel;
       }
     }
-    const switched = src.url !== openedUrl;
+    const switched = (loadStateRef?.current.token ?? 0) > 0;
     if (
       stremioServerTranscode &&
       (!isP2pEngine || engineFailure) &&
@@ -656,7 +655,6 @@ export function useAutoRetry(params: {
     inRoom,
     loadStateRef,
     renderLoadToken,
-    openedUrl,
   ]);
 
   // Distinguishes a genuine re-truncation after reload from the same EOF re-emitted:

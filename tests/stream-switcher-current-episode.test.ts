@@ -147,7 +147,7 @@ function overlappingHarness() {
   return { harness, params, loads, saved, loadStateRef };
 }
 
-test("a newer switch wins when the older load finishes last", async () => {
+test("a newer switch wins and its load is the last one issued", async () => {
   const h = overlappingHarness();
   h.harness.render(h.params);
   const api = h.harness.render(h.params);
@@ -156,13 +156,19 @@ test("a newer switch wins when the older load finishes last", async () => {
   assert.equal(h.loads.length, 1);
   const second = api.onSwitchStream({ addonId: "addon", infoHash: "bbb", title: "B" });
   await flushPromises();
-  assert.equal(h.loads.length, 2);
-  h.loads[1].job.resolve();
-  await second;
-  assert.equal(h.loadStateRef.current.switching, false);
+  assert.equal(h.loads.length, 1, "the newer load waits for the one in flight");
   h.loads[0].job.resolve();
   await first;
+  await flushPromises();
+  assert.equal(h.loads.length, 2, "the newer switch loads after the superseded one");
+  h.loads[1].job.resolve();
+  await second;
   assert.equal(h.saved.length, 1, "only the newer switch publishes");
   assert.equal(h.saved[0][1].url, "https://cdn.test/bbb.mkv");
+  assert.equal(
+    h.loads.at(-1)?.args.url,
+    "https://cdn.test/bbb.mkv",
+    "the bridge's final load is the newer source",
+  );
   assert.equal(h.loadStateRef.current.switching, false);
 });

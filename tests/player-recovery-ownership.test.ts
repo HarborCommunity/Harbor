@@ -980,7 +980,8 @@ test("a decode retry for a switched source loads its own transcode", async () =>
   const h = recoveryHarness();
   const original = { ...h.params.src, url: "http://127.0.0.1:11470/a" };
   const switched = { ...h.params.src, url: "http://127.0.0.1:11470/b" };
-  h.render({ src: original, activeSrcRef: { current: switched } });
+  const loadStateRef = { current: { token: 1, switching: false } };
+  h.render({ src: original, activeSrcRef: { current: switched }, loadStateRef });
   h.fail();
   h.cycle();
   assert.equal(h.probes.length, 1);
@@ -990,6 +991,31 @@ test("a decode retry for a switched source loads its own transcode", async () =>
   assert.deepEqual(h.bridge.loads.at(-1), {
     url: "transcode:http://127.0.0.1:11470/b",
     subtitles: [],
+    notWebReady: true,
+  });
+});
+
+test("a same-url switch keeps its own subtitles through a decode rescue", async () => {
+  const h = recoveryHarness();
+  const url = "http://127.0.0.1:11470/same";
+  const original = { ...h.params.src, url };
+  const subtitles = [{ url: "https://subs.test/switched.vtt", lang: "en" }];
+  const switched = {
+    ...h.params.src,
+    url,
+    streamRef: { infoHash: "switched-hash" },
+    subtitles,
+  };
+  const loadStateRef = { current: { token: 1, switching: false } };
+  h.render({ src: original, activeSrcRef: { current: switched }, loadStateRef });
+  h.fail();
+  h.cycle();
+  assert.equal(h.probes.length, 1, "committed ownership, not the URL, identifies the switch");
+  h.probes[0].resolve(true);
+  await settle();
+  assert.deepEqual(h.bridge.loads.at(-1), {
+    url: `transcode:${url}`,
+    subtitles,
     notWebReady: true,
   });
 });

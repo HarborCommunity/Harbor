@@ -236,28 +236,6 @@ function localFileBasename(path: string | null | undefined): string | undefined 
   return segments[segments.length - 1];
 }
 
-/** A completed download may stand in for an exact file only when its own record matches. */
-function completedDownloadVerifiesIdentity(
-  identity: FileIdentity | undefined,
-  infoHash: string,
-  completed: {
-    torrentFileIdx?: number | null;
-    path: string;
-    totalBytes?: number | null;
-    receivedBytes?: number | null;
-  },
-): boolean {
-  if (!identity) return false;
-  return (
-    compareFileIdentity(identity, {
-      infoHash,
-      fileIdx: completed.torrentFileIdx ?? undefined,
-      torrentPath: localFileBasename(completed.path),
-      sizeBytes: completed.totalBytes ?? completed.receivedBytes ?? undefined,
-    }) === "match"
-  );
-}
-
 type EngineFailure =
   | "unreachable"
   | "no-files"
@@ -344,15 +322,9 @@ export async function resolveStream(
     if (diagnostic) diagnostics.push(diagnostic);
   };
   const hasDebridDiagnostics = (): boolean => diagnostics.some((d) => d.slug !== "engine");
-  if (allowCompletedDownload && stream.infoHash) {
+  if (allowCompletedDownload && stream.infoHash && !exactFileIntent) {
     const completed = await completedTorrentDownloadFor(stream.infoHash, stream.fileIdx, hint);
-    // An exact-file request may only reuse a completed download that proves the
-    // saved identity; a hash match alone does not say which file sits on disk.
-    if (
-      completed &&
-      (!exactFileIntent ||
-        completedDownloadVerifiesIdentity(selection?.file, stream.infoHash, completed))
-    ) {
+    if (completed) {
       return {
         ok: true,
         via: "local-download",
@@ -446,7 +418,7 @@ export async function resolveStream(
   if (stream.externalUrl) {
     return { ok: false, code: "external-url-only", tried: [] };
   }
-  if (stream.ytId) {
+  if (stream.ytId && !exactFileIntent) {
     if (signal.aborted) return { ok: false, code: "aborted", tried, selection, diagnostics };
     try {
       const data = await invoke<DirectLink>("resolve_youtube_stream", { videoId: stream.ytId });

@@ -61,15 +61,19 @@ export function useStreamSwitcher(params: {
   const [liveHistoryUrl, setLiveHistoryUrl] = useState(src.historyUrl ?? src.url);
   const [liveStreamRef, setLiveStreamRef] = useState(src.streamRef);
   const [liveNotWebReady, setLiveNotWebReady] = useState<boolean | undefined>(src.notWebReady);
+  const [liveSubtitles, setLiveSubtitles] = useState<PlayerSrc["subtitles"]>(src.subtitles);
   const swapAcRef = useRef<AbortController | null>(null);
+  const loadChainRef = useRef<Promise<void>>(Promise.resolve());
+  const loadSequenceRef = useRef(0);
   useEffect(() => {
     setLiveUrl(src.url);
     setLiveHistoryUrl(src.historyUrl ?? src.url);
     setLiveStreamRef(src.streamRef);
     setLiveNotWebReady(src.notWebReady);
+    setLiveSubtitles(src.subtitles);
     swapAcRef.current?.abort();
     setSwapResolvingKey(null);
-  }, [src.url, src.historyUrl, src.streamRef, src.notWebReady]);
+  }, [src.url, src.historyUrl, src.streamRef, src.notWebReady, src.subtitles]);
 
   const switchProxySessionRef = useRef<string | null>(null);
 
@@ -170,35 +174,42 @@ export function useStreamSwitcher(params: {
           loadStateRef.current.switching = false;
         if (swapAcRef.current === ac) setSwapResolvingKey(null);
       };
-      try {
-        const current = getPlaybackPosition();
-        const savedSec =
-          readResumeMs(src.meta.id, src.episode?.season, src.episode?.episode) / 1000;
-        const curDur = snapRef.current.durationSec;
-        const currentIsStub = curDur > 0 && curDur < SHORT_PLAYBACK_SEC;
-        const resumeAt = !currentIsStub && current > 5 ? current : savedSec;
-        await b.load({
-          url: playUrl,
-          subtitles: r.data.subtitles,
-          notWebReady: r.data.notWebReady,
-          // The bridge no longer infers liveness from notWebReady, so the swap has
-          // to classify the stream it is about to load the same way the picker does.
-          isLive: isLivePlaybackSrc({ meta: src.meta, streamRef: { addonId: stream.addonId } }),
-          startAtSec: resumeAt > 5 ? resumeAt : undefined,
-          startupProfile: playbackStartupProfile(stream),
-        });
-        // The newer switch owns the bridge if it started during the load.
-        if (!ownsLoad()) {
-          releaseLoad();
-          return;
+      const sequence = ++loadSequenceRef.current;
+      const runLoad = async (): Promise<boolean> => {
+        // A newer switch may have queued in front of this load; never touch the
+        // bridge for a superseded load.
+        if (sequence !== loadSequenceRef.current || !ownsLoad()) return false;
+        try {
+          const current = getPlaybackPosition();
+          const savedSec =
+            readResumeMs(src.meta.id, src.episode?.season, src.episode?.episode) / 1000;
+          const curDur = snapRef.current.durationSec;
+          const currentIsStub = curDur > 0 && curDur < SHORT_PLAYBACK_SEC;
+          const resumeAt = !currentIsStub && current > 5 ? current : savedSec;
+          await b.load({
+            url: playUrl,
+            subtitles: r.data.subtitles,
+            notWebReady: r.data.notWebReady,
+            // The bridge no longer infers liveness from notWebReady, so the swap has
+            // to classify the stream it is about to load the same way the picker does.
+            isLive: isLivePlaybackSrc({ meta: src.meta, streamRef: { addonId: stream.addonId } }),
+            startAtSec: resumeAt > 5 ? resumeAt : undefined,
+            startupProfile: playbackStartupProfile(stream),
+          });
+          // The newer switch owns the bridge if it started during the load.
+          if (!ownsLoad()) return false;
+          await b.play({ reason: "stream-switch" }).catch(() => {});
+          return true;
+        } catch (e) {
+          console.warn("[player] stream swap failed", e);
+          return false;
         }
-        await b.play({ reason: "stream-switch" }).catch(() => {});
-      } catch (e) {
-        releaseLoad();
-        console.warn("[player] stream swap failed", e);
-        return;
-      }
-      if (!ownsLoad()) {
+      };
+      // Serialize native loads: an older switch must not issue loadfile after a
+      // newer one. A superseded queued load is skipped before touching the bridge.
+      const queued = loadChainRef.current.catch(() => {}).then(runLoad);
+      loadChainRef.current = queued.then(() => {});
+      if (!(await queued) || !ownsLoad()) {
         releaseLoad();
         return;
       }
@@ -210,6 +221,7 @@ export function useStreamSwitcher(params: {
       setLiveUrl(playUrl);
       setLiveHistoryUrl(r.data.url);
       setLiveNotWebReady(r.data.notWebReady ?? src.notWebReady);
+      setLiveSubtitles(r.data.subtitles);
       if (loadStateRef && loadStateRef.current.token === loadToken)
         loadStateRef.current.switching = false;
       setLiveStreamRef({
@@ -289,6 +301,7 @@ export function useStreamSwitcher(params: {
     liveHistoryUrl,
     liveStreamRef,
     liveNotWebReady,
+    liveSubtitles,
     pickAnother,
     onSwitchStream,
   };
