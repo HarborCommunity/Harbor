@@ -1,6 +1,6 @@
 # src/lib/games
 
-TypeScript side of the games room: data loading, native command calls and view state. Views are in `src/views/games/` (~374 files), native code in `src-tauri/src/games/` (its own AGENTS.md covers commands, error codes and the review/apply pattern).
+TypeScript side of the games room: data loading, native command calls and view state. Views are in `src/views/games/`, native code in `src-tauri/src/games/` (its own AGENTS.md covers commands, error codes and the review/apply pattern).
 
 ## Where to look
 
@@ -20,12 +20,12 @@ TypeScript side of the games room: data loading, native command calls and view s
 ## Conventions
 
 - Access to the games room is gated by `GameAccessProvider` (`src/views/games/game-access-context.tsx`, mounted in `src/App.tsx`).
-- Map native error codes to i18n keys in one function per family (pattern: `minecraftInstanceError` in `minecraft-instances.ts`, which returns keys like `games.minecraft.creation.versionError`). How a user cancel shows differs per family: Minecraft maps `instance_canceled` to an empty string, `battlenet-account.ts` returns `null`; `archives.ts`, `saves.ts`, `setup.ts`, `sims.ts` keep `*_canceled` in a set of silent codes.
+- Map native error codes to i18n keys in one function per family (pattern: `minecraftInstanceError` in `minecraft-instances.ts`, which returns keys like `games.minecraft.creation.versionError`). Most families show a short "canceled, nothing changed" message for their cancel code (`archive_canceled`, `save_canceled`, `setup_canceled`, `sims_canceled`, `stardew_canceled`); only Minecraft (`instance_canceled` maps to an empty string) and `battlenet-account.ts` (returns `null`) stay silent.
 - Long-running commands take the `profile` and an `operationId` (`archives.ts`, `minecraft-instances.ts`, `minecraft-java.ts`, `minecraft-launch.ts`); keep the id to cancel that operation and never reuse it for another.
-- Third-party game APIs identify as `Harbor<Name>/1.0 (+https://harborcommunity.site)` (`eve.ts`, `osrs.ts`, `key-prices.ts`).
+- Third-party game APIs identify as `Harbor<Name>/1.0 (+https://harborcommunity.site)`. A WebView fetch cannot set `User-Agent`, so send the API's own identity header where it has one (`X-User-Agent` in `eve.ts`, `Api-User-Agent` in `osrs.ts`) and add `User-Agent` only inside Tauri (`"__TAURI_INTERNALS__" in window`).
 - The native side is the compile-time Rust feature `games` (`src-tauri/Cargo.toml`, on by default).
 
 ## Tests
 
-- Tests are per topic, not per module: 240 `tests/games-<topic>.test.*` files cover the ~405 modules here. Run the ones for your area directly, for example `node --import ./scripts/node-test-environment.mjs --experimental-loader ./scripts/node-test-loader.mjs --test tests/games-minecraft-*.test.ts`.
+- Tests are per topic, not per module (`tests/games-<topic>.test.*`). Coverage is thin in places: Stardew has none and Minecraft has three files for its `minecraft-*.ts` modules, so add a test with your change there. Run the ones for your area directly, for example `node --import ./scripts/node-test-environment.mjs --experimental-loader ./scripts/node-test-loader.mjs --test tests/games-minecraft-*.test.ts`.
 - Fixtures are in `tests/fixtures/games/`.

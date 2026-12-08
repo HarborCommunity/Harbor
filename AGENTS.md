@@ -24,7 +24,7 @@ Folder notes: `src/AGENTS.md`, `src/lib/i18n/AGENTS.md`, `src/lib/games/AGENTS.m
 - Test platform-specific changes on the affected platform when possible.
 - Do not leave warnings or errors introduced by the task unresolved.
 - If a repository-wide check fails on untouched files, record the baseline and do not reformat or refactor unrelated files.
-  Current formatting baseline: only generated and vendored content is unformatted. The CI format gate (`ci.yml`) skips `.json`/`.jsonc`, `public/`, `src/assets/`, `android-extension-compat/spec/`, `src-tauri/vendor/`, `src/lib/generated/` and `.coderabbit.yaml`. Elsewhere, including `installer/` and `flatpak/`, it formats changed `.cjs .css .html .js .jsx .md .mdx .mjs .scss .toml .ts .tsx .yaml .yml` files only. Nothing in CI runs rustfmt.
+  Current formatting baseline: only generated and vendored content is unformatted. The CI format gate (`ci.yml`) skips `.json`/`.jsonc`, `public/`, `src/assets/`, `android-extension-compat/spec/`, `src-tauri/vendor/`, `src/lib/generated/` and `.coderabbit.yaml`. Elsewhere, including `installer/` and `flatpak/`, it formats changed `.cjs .css .html .js .jsx .md .mdx .mjs .scss .toml .ts .tsx .yaml .yml` files only. The skip list covers formatting only: lint (`vp check --no-fmt`) still runs on every changed `.cjs .js .jsx .mjs .ts .tsx` file, including those in skipped paths. Nothing in CI runs rustfmt.
 
 ## Updates
 

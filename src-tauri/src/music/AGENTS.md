@@ -6,10 +6,11 @@ Native music player: engines and DJ decks on libmpv, Spotify (librespot and the 
 
 | Area             | Files                                                                                                                                                                      |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Module root      | `../music.rs`: every `mod` line, the `music-sidecar` swap and `try_run_connector_worker`. A new file is declared here, or in `engine.rs` if it is part of the engine       |
 | Tauri commands   | `commands/` (`playback.rs`, `search.rs`, `collection.rs`, `accounts.rs`, `audio.rs`, `fx.rs`, `scratch.rs`, `cable*.rs`), `catalog_commands.rs`, `../dj_deck.rs`           |
-| Engine and decks | `engine.rs`, `deck.rs`, `deck_audio.rs`, `deck_events.rs`, `broadcast.rs`                                                                                                  |
-| Sidecar build    | `engine_sidecar.rs` (feature `music-sidecar`) drives `src-tauri/music-module/` over a pipe; `m3u.rs` owns that pipe                                                        |
-| Spotify          | `spotify/` (`auth`, `api`, `player` = librespot, `soloist/` = Connect daemon, `devices`, `library`)                                                                        |
+| Engine and decks | `engine.rs` and its `#[path]` children `deck.rs`, `deck_audio.rs`, `deck_events.rs`, `broadcast.rs`, `telemetry.rs`, `spectrum.rs`, `core_setup.rs` (macOS and Linux)      |
+| Sidecar build    | `engine_sidecar.rs` (feature `music-sidecar`, the Windows release) drives `src-tauri/music-module/` over a pipe; `m3u.rs` owns that pipe                                   |
+| Spotify          | `spotify/` (`auth`, `api`, `player` = librespot or `player_sidecar.rs` under `music-sidecar`, `soloist/` = Connect daemon, `devices`, `library`)                           |
 | Connectors       | `connectors/` (`youtube_music/`, `soundcloud/`, `subsonic/`, `plex/`, `jellyfin/`, `local/`), metadata-only `connectors/catalog/`; worker `worker.rs` + `worker_policy.rs` |
 | Storage          | `store.rs`, `db/`, `migrations.rs`, `registry.rs`, `connector.rs` (trait)                                                                                                  |
 | Virtual cable    | `cable_win/`, `cable_mac/` (CoreAudio device UID `HarborVirtualMic:0`), `commands/cable_linux.rs` + `commands/cable_pulse.rs` / `commands/cable_pipewire.rs`               |
@@ -20,7 +21,7 @@ Native music player: engines and DJ decks on libmpv, Spotify (librespot and the 
 
 ## Rules from the code
 
-- libmpv teardown resets FFmpeg's process-wide log callback: drain every owner of the outgoing context before a new one initializes (`deck.rs` `retire_session`). Never initialize a successor while old references remain.
+- libmpv teardown resets FFmpeg's process-wide log callback: drain every owner of the outgoing context before a new one initializes (`deck.rs` `retire_session`). Never initialize a successor while old references remain. This and the `deck_events.rs` rule below cover the in-process engine (macOS and Linux); on Windows mpv runs in `harbor-music-module.exe`.
 - The sidecar must never outlive Harbor, including on force-close. Its pipe is single-threaded: one slow command stalls the rest (`m3u.rs`).
 - Stop only the Soloist process Harbor launched; a restarted daemon has a new control port, so never reuse the old socket. Its endpoint is only ever `ws://127.0.0.1:<port>`, never an address read from `ws.addr` (`spotify/soloist.rs`).
 - Do not hand a URL that failed mid-play back to mpv (`deck_events.rs`). Broadcast and DJ deck B must not double-count listening time (`m3u.rs`).
@@ -32,6 +33,6 @@ Native music player: engines and DJ decks on libmpv, Spotify (librespot and the 
 
 ## Features and tests
 
-- `music-sidecar` is the one opt-in music feature (defaults are in `../../AGENTS.md`); check code gated on it with `--features music-sidecar`.
+- `music-sidecar` is what Windows ships: `scripts/build-shipyard-modules.ps1` builds with `--no-default-features` and it, so `music-legacy-metadata` and `music-legacy-spotify-player` are off there. It swaps `engine.rs` (and its children) for `engine_sidecar.rs` and librespot for `player_sidecar.rs`. PR CI (`ci.yml` Native) builds only the defaults, so mirror engine surface changes in `engine_sidecar.rs` and run `cargo check --manifest-path src-tauri/Cargo.toml --no-default-features --features games,plugins,music,music-sidecar` yourself.
 - Rust tests are inline `#[cfg(test)]` modules plus `engine_tests.rs`; YouTube Music fixtures are JSON files beside the connector. `spotify/soloist/playback_live.rs` runs only with `HARBOR_SOLOIST_LIVE=1` and a paired Soloist session, so CI never runs it.
 - Frontend tests are `tests/music-*.test.ts` (~150 files).
