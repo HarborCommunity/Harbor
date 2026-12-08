@@ -129,192 +129,200 @@ export function useStreamSwitcher(params: {
       // Resolution may be superseded by a newer request; a load already owning
       // the bridge is only cancelled when a newer switch is ready to load.
       const superseded = () => ac.signal.aborted || swapRequestSeqRef.current !== requestId;
-      const hint = src.episode
-        ? { season: src.episode.season ?? null, episode: src.episode.episode ?? null }
-        : undefined;
-      const selection = selectionContextForMetaType(src.meta.type, stream, hint);
-      const r = await resolveStream(
-        stream,
-        debrids,
-        ac.signal,
-        true,
-        false,
-        hint,
-        true,
-        true,
-        selection,
-      );
-      if (superseded()) {
-        if (swapRequestSeqRef.current === requestId) setSwapResolvingKey(null);
-        return;
-      }
-      if (!r.ok) {
-        console.warn(`[player] stream swap failed: ${r.code}`);
-        if (swapRequestSeqRef.current === requestId) setSwapResolvingKey(null);
-        return;
-      }
-      let playUrl = r.data.url;
-      if (r.via === "direct") {
-        playUrl = await resolvePlaybackRedirect({
-          url: playUrl,
-          headers: r.data.headers,
-          signal: ac.signal,
-        });
+      try {
+        const hint = src.episode
+          ? { season: src.episode.season ?? null, episode: src.episode.episode ?? null }
+          : undefined;
+        const selection = selectionContextForMetaType(src.meta.type, stream, hint);
+        const r = await resolveStream(
+          stream,
+          debrids,
+          ac.signal,
+          true,
+          false,
+          hint,
+          true,
+          true,
+          selection,
+        );
         if (superseded()) {
           if (swapRequestSeqRef.current === requestId) setSwapResolvingKey(null);
           return;
         }
-      }
-      let nextProxySessionId: string | null = null;
-      const hasProxyHeaders = !!r.data.headers && Object.keys(r.data.headers).length > 0;
-      if (hasProxyHeaders) {
-        try {
-          const proxied = await registerStreamProxy(r.data.url, r.data.headers);
-          playUrl = proxied.url;
-          nextProxySessionId = proxied.sessionId;
-        } catch {
+        if (!r.ok) {
+          console.warn(`[player] stream swap failed: ${r.code}`);
           if (swapRequestSeqRef.current === requestId) setSwapResolvingKey(null);
           return;
         }
-      }
-      // A newer request may have superseded this one while the proxy was created.
-      if (superseded()) {
-        if (nextProxySessionId) void unregisterStreamProxy(nextProxySessionId).catch(() => {});
-        if (swapRequestSeqRef.current === requestId) setSwapResolvingKey(null);
-        return;
-      }
-      const b = bridgeRef.current;
-      if (!b) {
-        if (nextProxySessionId) void unregisterStreamProxy(nextProxySessionId).catch(() => {});
-        if (swapRequestSeqRef.current === requestId) setSwapResolvingKey(null);
-        return;
-      }
-      // Take ownership only when this switch is ready to load. Until then a
-      // source already loading keeps its chance to commit if this one fails.
-      const previousAc = swapAcRef.current;
-      swapAcRef.current = ac;
-      pendingRequestsRef.current.delete(ac);
-      if (previousAc && previousAc !== ac) previousAc.abort();
-      // This load owns the bridge from here: an in-flight recovery of the
-      // previous source must not write over it or claim its errors.
-      const loadToken = loadStateRef ? (loadStateRef.current.token += 1) : 0;
-      if (loadStateRef) loadStateRef.current.switching = true;
-      const ownsLoad = () =>
-        !ac.signal.aborted &&
-        swapAcRef.current === ac &&
-        (!loadStateRef || loadStateRef.current.token === loadToken);
-      const releaseLoad = () => {
-        if (nextProxySessionId) void unregisterStreamProxy(nextProxySessionId).catch(() => {});
-        if (loadStateRef && loadStateRef.current.token === loadToken)
-          loadStateRef.current.switching = false;
-        if (swapRequestSeqRef.current === requestId) setSwapResolvingKey(null);
-      };
-      const sequence = ++loadSequenceRef.current;
-      const runLoad = async (): Promise<boolean> => {
-        // A newer switch may have queued in front of this load; never touch the
-        // bridge for a superseded load.
-        if (sequence !== loadSequenceRef.current || !ownsLoad()) return false;
-        try {
-          const current = getPlaybackPosition();
-          const savedSec =
-            readResumeMs(src.meta.id, src.episode?.season, src.episode?.episode) / 1000;
-          const curDur = snapRef.current.durationSec;
-          const currentIsStub = curDur > 0 && curDur < SHORT_PLAYBACK_SEC;
-          const resumeAt = !currentIsStub && current > 5 ? current : savedSec;
-          await b.load({
+        let playUrl = r.data.url;
+        if (r.via === "direct") {
+          playUrl = await resolvePlaybackRedirect({
             url: playUrl,
-            subtitles: r.data.subtitles,
-            notWebReady: r.data.notWebReady,
-            // The bridge no longer infers liveness from notWebReady, so the swap has
-            // to classify the stream it is about to load the same way the picker does.
-            isLive: isLivePlaybackSrc({ meta: src.meta, streamRef: { addonId: stream.addonId } }),
-            startAtSec: resumeAt > 5 ? resumeAt : undefined,
-            startupProfile: playbackStartupProfile(stream),
+            headers: r.data.headers,
+            signal: ac.signal,
           });
-          // The newer switch owns the bridge if it started during the load.
-          if (!ownsLoad()) return false;
-          await b.play({ reason: "stream-switch" }).catch(() => {});
-          return true;
-        } catch (e) {
-          console.warn("[player] stream swap failed", e);
-          return false;
+          if (superseded()) {
+            if (swapRequestSeqRef.current === requestId) setSwapResolvingKey(null);
+            return;
+          }
         }
-      };
-      // Serialize native loads: an older switch must not issue loadfile after a
-      // newer one. A superseded queued load is skipped before touching the bridge.
-      const queued = loadChainRef.current.catch(() => {}).then(runLoad);
-      loadChainRef.current = queued.then(() => {});
-      if (!(await queued) || !ownsLoad()) {
-        releaseLoad();
-        return;
-      }
-      const previousProxySessionId = switchProxySessionRef.current;
-      switchProxySessionRef.current = nextProxySessionId;
-      if (previousProxySessionId) {
-        void unregisterStreamProxy(previousProxySessionId).catch(() => {});
-      }
-      setLiveUrl(playUrl);
-      setLiveHistoryUrl(r.data.url);
-      setLiveNotWebReady(r.data.notWebReady ?? src.notWebReady);
-      setLiveSubtitles(r.data.subtitles);
-      if (loadStateRef && loadStateRef.current.token === loadToken) {
-        loadStateRef.current.switching = false;
-        loadStateRef.current.committed = true;
-      }
-      setLiveStreamRef({
-        selection,
-        fileIdentity: r.data.fileIdentity,
-        resolvedFilename:
-          r.data.filename ??
-          stream.behaviorHints?.filename ??
-          stream.behaviorHints?.fileName ??
-          null,
-        infoHash: stream.infoHash ?? null,
-        fileIdx: r.data.fileIdx ?? stream.fileIdx ?? null,
-        addonId: stream.addonId ?? null,
-        name: stream.name ?? null,
-        addonName: stream.addonName ?? null,
-        title: stream.title ?? null,
-        parsedTitle: stream.parsedTitle ?? null,
-        resolution: stream.resolution ?? null,
-        releaseGroup: stream.releaseGroupNormalized ?? null,
-        source: stream.source ?? null,
-        audioLanguages: stream.audioLanguages ?? null,
-        size: stream.size ?? null,
-        bingeGroup: stream.behaviorHints?.bingeGroup ?? null,
-        cachedSlugs: Object.entries(stream.cached ?? {})
-          .filter(([, v]) => v === true)
-          .map(([k]) => k),
-      });
-      if (src.meta.id && !src.meta.id.startsWith("iptv:")) {
-        savePlayback(
-          src.meta.id,
-          {
-            infoHash: stream.infoHash ?? null,
-            fileIdx: r.data.fileIdx ?? stream.fileIdx ?? null,
-            addonId: stream.addonId ?? null,
-            url: r.data.url,
-            title: src.meta.name,
-            parsedTitle: stream.parsedTitle ?? null,
-            resolution: stream.resolution ?? null,
-            releaseGroup: stream.releaseGroupNormalized ?? null,
-            source: stream.source ?? null,
-            audioLanguages: stream.audioLanguages ?? null,
-            size: stream.size ?? null,
-            bingeGroup: stream.behaviorHints?.bingeGroup ?? null,
-            cachedSlugs: Object.entries(stream.cached ?? {})
-              .filter(([, v]) => v === true)
-              .map(([k]) => k),
-          },
-          src.episode?.season,
-          src.episode?.episode,
-        );
-      }
-      if (swapRequestSeqRef.current === requestId) {
-        setSwapResolvingKey(null);
-        setSwitcherOpen(false);
-        checkShownRef.current = false;
-        setStreamCheckOpen(false);
+        let nextProxySessionId: string | null = null;
+        const hasProxyHeaders = !!r.data.headers && Object.keys(r.data.headers).length > 0;
+        if (hasProxyHeaders) {
+          try {
+            const proxied = await registerStreamProxy(r.data.url, r.data.headers);
+            playUrl = proxied.url;
+            nextProxySessionId = proxied.sessionId;
+          } catch {
+            if (swapRequestSeqRef.current === requestId) setSwapResolvingKey(null);
+            return;
+          }
+        }
+        // A newer request may have superseded this one while the proxy was created.
+        if (superseded()) {
+          if (nextProxySessionId) void unregisterStreamProxy(nextProxySessionId).catch(() => {});
+          if (swapRequestSeqRef.current === requestId) setSwapResolvingKey(null);
+          return;
+        }
+        const b = bridgeRef.current;
+        if (!b) {
+          if (nextProxySessionId) void unregisterStreamProxy(nextProxySessionId).catch(() => {});
+          if (swapRequestSeqRef.current === requestId) setSwapResolvingKey(null);
+          return;
+        }
+        // Take ownership only when this switch is ready to load. Until then a
+        // source already loading keeps its chance to commit if this one fails.
+        const previousAc = swapAcRef.current;
+        swapAcRef.current = ac;
+        pendingRequestsRef.current.delete(ac);
+        if (previousAc && previousAc !== ac) previousAc.abort();
+        // This load owns the bridge from here: an in-flight recovery of the
+        // previous source must not write over it or claim its errors.
+        const loadToken = loadStateRef ? (loadStateRef.current.token += 1) : 0;
+        if (loadStateRef) loadStateRef.current.switching = true;
+        const ownsLoad = () =>
+          !ac.signal.aborted &&
+          swapAcRef.current === ac &&
+          (!loadStateRef || loadStateRef.current.token === loadToken);
+        const releaseLoad = () => {
+          if (nextProxySessionId) void unregisterStreamProxy(nextProxySessionId).catch(() => {});
+          if (loadStateRef && loadStateRef.current.token === loadToken)
+            loadStateRef.current.switching = false;
+          if (swapRequestSeqRef.current === requestId) setSwapResolvingKey(null);
+        };
+        const sequence = ++loadSequenceRef.current;
+        const runLoad = async (): Promise<boolean> => {
+          // A newer switch may have queued in front of this load; never touch the
+          // bridge for a superseded load.
+          if (sequence !== loadSequenceRef.current || !ownsLoad()) return false;
+          try {
+            const current = getPlaybackPosition();
+            const savedSec =
+              readResumeMs(src.meta.id, src.episode?.season, src.episode?.episode) / 1000;
+            const curDur = snapRef.current.durationSec;
+            const currentIsStub = curDur > 0 && curDur < SHORT_PLAYBACK_SEC;
+            const resumeAt = !currentIsStub && current > 5 ? current : savedSec;
+            await b.load({
+              url: playUrl,
+              subtitles: r.data.subtitles,
+              notWebReady: r.data.notWebReady,
+              // The bridge no longer infers liveness from notWebReady, so the swap has
+              // to classify the stream it is about to load the same way the picker does.
+              isLive: isLivePlaybackSrc({ meta: src.meta, streamRef: { addonId: stream.addonId } }),
+              startAtSec: resumeAt > 5 ? resumeAt : undefined,
+              startupProfile: playbackStartupProfile(stream),
+            });
+            // The newer switch owns the bridge if it started during the load.
+            if (!ownsLoad()) return false;
+            await b.play({ reason: "stream-switch" }).catch(() => {});
+            return true;
+          } catch (e) {
+            console.warn("[player] stream swap failed", e);
+            return false;
+          }
+        };
+        // Serialize native loads: an older switch must not issue loadfile after a
+        // newer one. A superseded queued load is skipped before touching the bridge.
+        const queued = loadChainRef.current.catch(() => {}).then(runLoad);
+        loadChainRef.current = queued.then(() => {});
+        if (!(await queued) || !ownsLoad()) {
+          releaseLoad();
+          return;
+        }
+        const previousProxySessionId = switchProxySessionRef.current;
+        switchProxySessionRef.current = nextProxySessionId;
+        if (previousProxySessionId) {
+          void unregisterStreamProxy(previousProxySessionId).catch(() => {});
+        }
+        setLiveUrl(playUrl);
+        setLiveHistoryUrl(r.data.url);
+        setLiveNotWebReady(r.data.notWebReady ?? src.notWebReady);
+        setLiveSubtitles(r.data.subtitles);
+        if (loadStateRef && loadStateRef.current.token === loadToken) {
+          loadStateRef.current.switching = false;
+          loadStateRef.current.committed = true;
+        }
+        setLiveStreamRef({
+          selection,
+          fileIdentity: r.data.fileIdentity,
+          resolvedFilename:
+            r.data.filename ??
+            stream.behaviorHints?.filename ??
+            stream.behaviorHints?.fileName ??
+            null,
+          infoHash: stream.infoHash ?? null,
+          fileIdx: r.data.fileIdx ?? stream.fileIdx ?? null,
+          addonId: stream.addonId ?? null,
+          name: stream.name ?? null,
+          addonName: stream.addonName ?? null,
+          title: stream.title ?? null,
+          parsedTitle: stream.parsedTitle ?? null,
+          resolution: stream.resolution ?? null,
+          releaseGroup: stream.releaseGroupNormalized ?? null,
+          source: stream.source ?? null,
+          audioLanguages: stream.audioLanguages ?? null,
+          size: stream.size ?? null,
+          bingeGroup: stream.behaviorHints?.bingeGroup ?? null,
+          cachedSlugs: Object.entries(stream.cached ?? {})
+            .filter(([, v]) => v === true)
+            .map(([k]) => k),
+        });
+        if (src.meta.id && !src.meta.id.startsWith("iptv:")) {
+          savePlayback(
+            src.meta.id,
+            {
+              infoHash: stream.infoHash ?? null,
+              fileIdx: r.data.fileIdx ?? stream.fileIdx ?? null,
+              addonId: stream.addonId ?? null,
+              url: r.data.url,
+              title: src.meta.name,
+              parsedTitle: stream.parsedTitle ?? null,
+              resolution: stream.resolution ?? null,
+              releaseGroup: stream.releaseGroupNormalized ?? null,
+              source: stream.source ?? null,
+              audioLanguages: stream.audioLanguages ?? null,
+              size: stream.size ?? null,
+              bingeGroup: stream.behaviorHints?.bingeGroup ?? null,
+              cachedSlugs: Object.entries(stream.cached ?? {})
+                .filter(([, v]) => v === true)
+                .map(([k]) => k),
+            },
+            src.episode?.season,
+            src.episode?.episode,
+          );
+        }
+        if (swapRequestSeqRef.current === requestId) {
+          setSwapResolvingKey(null);
+          setSwitcherOpen(false);
+          checkShownRef.current = false;
+          setStreamCheckOpen(false);
+        }
+      } catch (e) {
+        // A rejected resolve/redirect must not leave the switcher spinning.
+        console.warn("[player] stream swap failed", e);
+        if (swapRequestSeqRef.current === requestId) setSwapResolvingKey(null);
+      } finally {
+        pendingRequestsRef.current.delete(ac);
       }
     },
     [debrids],

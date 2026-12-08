@@ -87,7 +87,7 @@ function deferred() {
   return { promise, resolve, reject };
 }
 
-function overlappingHarness(failHash?: string, deferHash?: string) {
+function overlappingHarness(failHash?: string, deferHash?: string, rejectHash?: string) {
   const loads: Array<{ args: any; job: ReturnType<typeof deferred> }> = [];
   const resolveJobs: Array<{ hash: string; job: ReturnType<typeof deferred> }> = [];
   const saved: any[][] = [];
@@ -116,6 +116,7 @@ function overlappingHarness(failHash?: string, deferHash?: string) {
       },
       "@/lib/streams/resolve": {
         resolveStream: async (stream: any) => {
+          if (stream.infoHash === rejectHash) throw new Error("resolve failed");
           if (stream.infoHash === failHash) return { ok: false, code: "not-cached", tried: [] };
           if (stream.infoHash === deferHash) {
             const job = deferred();
@@ -269,6 +270,20 @@ test("an unmounted pending switch cannot load or save", async () => {
     data: { url: "https://cdn.test/bbb.mkv" },
   });
   await pending;
+  assert.equal(h.loads.length, 0);
+  assert.equal(h.saved.length, 0);
+});
+
+test("a rejected resolution clears its own resolving key", async () => {
+  const h = overlappingHarness(undefined, undefined, "bbb");
+  h.harness.render(h.params);
+  let api = h.harness.render(h.params);
+  api.setSwitcherOpen(true);
+  api = h.harness.render(h.params);
+  await api.onSwitchStream({ addonId: "addon", infoHash: "bbb", title: "B" });
+  api = h.harness.render(h.params);
+  assert.equal(api.swapResolvingKey, null, "the failed request clears its spinner");
+  assert.equal(api.switcherOpen, true, "the picker stays open for another choice");
   assert.equal(h.loads.length, 0);
   assert.equal(h.saved.length, 0);
 });
