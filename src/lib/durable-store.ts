@@ -74,12 +74,25 @@ const DURABLE_KEYS = ["harbor.profiles.v1", "harbor.onboarding"];
 
 // Set once this WebView profile has been reconciled with user-data.json; without it the file's keys are restored.
 const MARKER_KEY = "harbor.durable-store.v1";
+// Reserved metadata inside user-data.json (never localStorage, never durable): the durable keys a
+// failed restore still owes, so the file wins only for them. A full localStorage cannot record
+// this list, which is why it lives in the file.
+const PENDING_RESTORE_KEY = "__harbor.pendingRestore.v1";
+// Fallback copy of that list for when the metadata write itself fails; not durable.
+const LOCAL_PENDING_KEY = "harbor.durable-store.pending.v1";
+// The roster and onboarding flags are tiny, and losing the roster is what lets a replacement
+// profile win, so they are restored before anything larger can spend the store's room.
+const RESTORE_PRIORITY = ["harbor.profiles.v1", "harbor.onboarding"];
 const WRITE_DELAY_MS = 300;
 // Some durable keys change on every autosave tick, so scheduled writes are spaced out; pagehide still flushes at once.
 const MIN_WRITE_INTERVAL_MS = 10_000;
 
 let available = false;
 let loaded = false;
+// Set when boot could not restore every key from user-data.json. The file keeps the last complete
+// copy for the rest of this session: nothing is merged back from it, new durable changes stay in
+// localStorage only, and the next boot that restores fully flushes them. The marker stays unset.
+let restoreIncomplete = false;
 let timer: ReturnType<typeof setTimeout> | null = null;
 let writeChain: Promise<void> = Promise.resolve();
 let lastWriteAt = -Infinity;
@@ -104,7 +117,7 @@ function snapshot(): Record<string, string> {
 }
 
 async function writeSnapshot(): Promise<void> {
-  if (!available) return;
+  if (!available || restoreIncomplete) return;
   const content = JSON.stringify(snapshot());
   if (content === lastContent) return;
   lastWriteAt = Date.now();
@@ -120,13 +133,14 @@ async function writeSnapshot(): Promise<void> {
 export function flushDurableStore(): Promise<void> {
   if (timer != null) clearTimeout(timer);
   timer = null;
+  if (restoreIncomplete) return writeChain;
   writeChain = writeChain.then(writeSnapshot);
   return writeChain;
 }
 
 /** Schedules a write after durable keys changed in localStorage, including direct removals. */
 export function syncDurableStore(): void {
-  if (!available || timer != null) return;
+  if (!available || restoreIncomplete || timer != null) return;
   const delay = Math.max(WRITE_DELAY_MS, lastWriteAt + MIN_WRITE_INTERVAL_MS - Date.now());
   timer = setTimeout(() => {
     timer = null;
@@ -134,10 +148,107 @@ export function syncDurableStore(): void {
   }, delay);
 }
 
+/** The eviction plan durableSetItem follows when a durable write hits the quota. */
+export type DurableQuotaRescue = {
+  /** Prunable keys; asked once per failing write. */
+  candidates(): string[];
+  /** Frees one key and says whether anything went. */
+  prune(key: string): boolean;
+};
+
+let quotaRescue: DurableQuotaRescue | null = null;
+
+/** Registered by the entry once during boot, before any durable write; importing must not do it. */
+export function setDurableQuotaRescue(rescue: DurableQuotaRescue | null): void {
+  quotaRescue = rescue;
+}
+
+/** Realm-independent: an error from another realm fails `instanceof DOMException`. */
+export function isQuotaError(error: unknown): boolean {
+  try {
+    const { name, code } = error as { name?: unknown; code?: unknown };
+    return (
+      name === "QuotaExceededError" ||
+      name === "NS_ERROR_DOM_QUOTA_REACHED" ||
+      code === 22 ||
+      code === 1014
+    );
+  } catch {
+    return false;
+  }
+}
+
+function writeWithQuotaRescue(key: string, value: string): void {
+  let firstError: unknown;
+  let hasFailed = false;
+  let pending: string[] | null = null;
+  for (;;) {
+    try {
+      localStorage.setItem(key, value);
+      return;
+    } catch (error) {
+      if (!hasFailed) {
+        hasFailed = true;
+        firstError = error;
+      }
+      if (!isQuotaError(error)) throw error;
+      const rescue = quotaRescue;
+      if (!rescue) throw firstError;
+      if (pending === null) {
+        // Asked once: the failing key is dropped so a retry cannot remove its own old value.
+        let candidates: string[] = [];
+        try {
+          candidates = rescue.candidates();
+        } catch {
+          // An unreadable enumeration is no plan; the store's first refusal stands.
+        }
+        pending = candidates.filter((candidate) => candidate !== key);
+      }
+      let freed = false;
+      while (!freed && pending.length > 0) freed = rescue.prune(pending.shift()!);
+      // Out of candidates, the store's first refusal is the one reported; later ones are noise.
+      if (!freed) throw firstError;
+    }
+  }
+}
+
 /** localStorage.setItem for a durable key; throws like setItem when storage refuses the value. */
 export function durableSetItem(key: string, value: string): void {
-  localStorage.setItem(key, value);
+  // A durable write is the user's data, so spend caches on it before failing. Without this the
+  // raw QuotaExceededError surfaces in whatever dialog asked for the write, such as the
+  // connect-home-server form, even though the store is full of caches it may evict.
+  writeWithQuotaRescue(key, value);
   syncDurableStore();
+}
+
+/** Keys a previous boot still owes: the file's metadata and the localStorage fallback, unioned.
+ *  Names without a string value in the file are stale and dropped. */
+function pendingRestoreKeys(file: Record<string, unknown>): Set<string> {
+  const pending = new Set<string>();
+  const add = (name: unknown) => {
+    if (typeof name === "string" && isDurableKey(name) && typeof file[name] === "string") {
+      pending.add(name);
+    }
+  };
+  const meta = file[PENDING_RESTORE_KEY];
+  if (Array.isArray(meta)) for (const name of meta) add(name);
+  try {
+    const raw = localStorage.getItem(LOCAL_PENDING_KEY);
+    const local: unknown = raw ? JSON.parse(raw) : null;
+    if (Array.isArray(local)) for (const name of local) add(name);
+  } catch {
+    // A corrupt local copy is empty; the file's list still counts.
+  }
+  return pending;
+}
+
+/** Priority keys first, then the rest in file order. */
+function restoreOrder(file: Record<string, unknown>): string[] {
+  const keys = Object.keys(file).filter(
+    (key) => isDurableKey(key) && typeof file[key] === "string",
+  );
+  const priority = RESTORE_PRIORITY.filter((key) => keys.includes(key));
+  return [...priority, ...keys.filter((key) => !RESTORE_PRIORITY.includes(key))];
 }
 
 /** Reconciles localStorage with user-data.json once at startup, before any reader runs. */
@@ -145,31 +256,110 @@ export async function loadDurableStore(): Promise<void> {
   if (loaded) return;
   loaded = true;
   let file: Record<string, unknown> = {};
+  let payload: string | null;
   try {
-    const raw = await invoke<string | null>("user_data_read");
+    payload = await invoke<string | null>("user_data_read");
     available = true;
-    const parsed: unknown = raw ? JSON.parse(raw) : null;
+  } catch (readError) {
+    // IO failure: without the file there is nothing to verify, and an unreadable file must never
+    // be overwritten from localStorage.
+    restoreIncomplete = true;
+    console.warn(
+      "[durable-store] user-data.json could not be read; leaving it untouched",
+      readError,
+    );
+    return;
+  }
+  try {
+    const parsed: unknown = payload ? JSON.parse(payload) : null;
     if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
       file = parsed as Record<string, unknown>;
     }
-  } catch (error) {
-    if (!available) return;
+  } catch (parseError) {
+    // Corrupt payload, not an IO failure: localStorage is the complete copy, so treat the file
+    // as empty and let the normal path below rewrite it from localStorage.
+    file = {};
     console.warn(
-      "[durable-store] user-data.json is unreadable; rewriting it from localStorage",
-      error,
+      "[durable-store] user-data.json is corrupt; rewriting it from localStorage",
+      parseError,
     );
   }
+  const pending = pendingRestoreKeys(file);
+  let restored = true;
+  let restoreError: unknown;
+  const failed = new Set<string>();
+  let reconciled = false;
   try {
     if (localStorage.getItem(MARKER_KEY) == null) {
-      for (const [key, value] of Object.entries(file)) {
-        if (isDurableKey(key) && typeof value === "string" && localStorage.getItem(key) == null) {
-          localStorage.setItem(key, value);
+      reconciled = true;
+      for (const key of restoreOrder(file)) {
+        const value = file[key] as string;
+        // The file wins only for keys a failed restore still owes. Every other key with a local
+        // value keeps it, so a stale file cannot roll a live store back.
+        if (localStorage.getItem(key) != null && !pending.has(key)) continue;
+        try {
+          writeWithQuotaRescue(key, value);
+        } catch (error) {
+          restored = false;
+          failed.add(key);
+          if (restoreError === undefined) restoreError = error;
         }
       }
-      localStorage.setItem(MARKER_KEY, "1");
     }
   } catch (error) {
-    console.warn("[durable-store] could not restore durable keys", error);
+    restored = false;
+    restoreError = error;
+    for (const key of Object.keys(file)) {
+      if (isDurableKey(key) && typeof file[key] === "string") failed.add(key);
+    }
+  }
+  if (!restored) {
+    restoreIncomplete = true;
+    // Only keys that failed this boot are recorded: names that fit again are dropped, so a later
+    // edit to them is not rolled back. The file's own content keeps every durable value; when
+    // user_data_write rejects, a localStorage copy lets the rescue spend a cache for the list.
+    const owed = [...failed];
+    let recorded = false;
+    try {
+      await invoke("user_data_write", {
+        content: JSON.stringify({ ...file, [PENDING_RESTORE_KEY]: owed }),
+      });
+      recorded = true;
+      try {
+        localStorage.removeItem(LOCAL_PENDING_KEY);
+      } catch {
+        // The stale copy only adds names; the file list is authoritative now.
+      }
+    } catch {
+      // Fall through to the local copy.
+    }
+    if (!recorded) {
+      try {
+        writeWithQuotaRescue(LOCAL_PENDING_KEY, JSON.stringify(owed));
+      } catch (error) {
+        console.warn("[durable-store] could not record the keys still pending restore", error);
+      }
+    }
+    console.warn(
+      "[durable-store] restore incomplete; user-data.json is left untouched for this session and the restore retries next boot",
+      restoreError,
+    );
+    return;
+  }
+  try {
+    localStorage.removeItem(LOCAL_PENDING_KEY);
+  } catch {
+    // The store completed its restore; a leftover local copy is harmless.
+  }
+  if (reconciled) {
+    try {
+      // The marker means the file and this store are in step. A partial restore returned above
+      // with it unset, so user-data.json is never overwritten by a partial localStorage.
+      writeWithQuotaRescue(MARKER_KEY, "1");
+    } catch (error) {
+      // Every key is back; a missing marker only makes the next boot reconcile again.
+      console.warn("[durable-store] could not write the durable-store marker", error);
+    }
   }
   await flushDurableStore();
   window.addEventListener("pagehide", () => void flushDurableStore());

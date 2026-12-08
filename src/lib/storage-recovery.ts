@@ -11,7 +11,12 @@
 // These are prefixes, and stop before any version stamp on purpose. Pinning a version means the
 // live cache silently stops being prunable the day its owner bumps it, which is how seven of
 // these were unreachable until now.
-import { isDurableKey, syncDurableStore } from "@/lib/durable-store";
+import {
+  type DurableQuotaRescue,
+  isDurableKey,
+  isQuotaError,
+  syncDurableStore,
+} from "@/lib/durable-store";
 
 const PRUNABLE_PREFIXES = [
   // Only OMDb's rating and negative-result caches are rebuildable. The daily
@@ -20,6 +25,16 @@ const PRUNABLE_PREFIXES = [
   "harbor.omdb.misses",
   "harbor.iptv.hydration.v",
   "harbor.dead-streams.v",
+  // Rebuildable mirrors of what Nuvio and Simkl already hold, plus the GitHub release list. A
+  // pull restores each of them, and the Nuvio manifest cache grows with the library. The dotted
+  // prefixes keep `v20` from matching `v2`; the legacy unscoped names are listed exactly below.
+  "harbor.nuvio.manifest_cache.v1.",
+  "harbor.simkl.cache.v2.",
+  "harbor.github.releases.v2",
+  // harbor.nuvio.watched_items. and harbor.nuvio.watch_progress. are deliberately absent: their
+  // eviction is unsafe until a failed cache write can no longer authorize Continue Watching
+  // removal (nuvio-sync.ts) and profile transfer stops rereading the cache (nuvio-profiles.ts);
+  // follow-up PR.
   "harbor.discover.events.v",
   "harbor.discover.awards.v",
   "harbor.discover.rows.v",
@@ -63,10 +78,14 @@ const PRUNABLE_PREFIXES = [
   "harbor.tvdbo.",
 ];
 
+// Exact legacy cache names that predate the profile suffix. Matching exactly keeps a future
+// `harbor.simkl.cache.v20` or `harbor.nuvio.manifest_cache.v10` out of the cache list.
+const PRUNABLE_EXACT_KEYS = ["harbor.nuvio.manifest_cache.v1", "harbor.simkl.cache.v2"];
+
 // Quota recovery frees caches only, never durable user data, even if a cache prefix covers it.
 function isPrunable(key: string): boolean {
   if (isDurableKey(key)) return false;
-  return PRUNABLE_PREFIXES.some((p) => key.startsWith(p));
+  return PRUNABLE_EXACT_KEYS.includes(key) || PRUNABLE_PREFIXES.some((p) => key.startsWith(p));
 }
 
 function prunableEntries(): Array<{ key: string; size: number }> {
@@ -82,14 +101,13 @@ function prunableEntries(): Array<{ key: string; size: number }> {
   return out;
 }
 
-function isQuotaError(e: unknown): boolean {
-  if (e instanceof DOMException) {
-    if (e.name === "QuotaExceededError") return true;
-    if (e.name === "NS_ERROR_DOM_QUOTA_REACHED") return true;
-    if (e.code === 22) return true;
-    if (e.code === 1014) return true;
-  }
-  return false;
+const REDACTED_KEY_MAX = 40;
+/** Addon URLs in cache keys can carry tokens, so log only a short stem and never the URL. */
+function redactedKey(key: string): string {
+  const stem = key.split(".").slice(0, 3).join(".");
+  const cut = stem.search(/(?:https?|[?&])/i);
+  const safe = cut >= 0 ? stem.slice(0, cut) : stem;
+  return safe.length > REDACTED_KEY_MAX ? `${safe.slice(0, REDACTED_KEY_MAX)}…` : safe;
 }
 
 function pruneOne(key: string): number {
@@ -98,7 +116,7 @@ function pruneOne(key: string): number {
     if (cur == null) return 0;
     const freed = cur.length + key.length;
     localStorage.removeItem(key);
-    console.info(`[storage] pruned "${key}" to free ${freed} chars`);
+    console.info(`[storage] pruned "${redactedKey(key)}" to free ${freed} chars`);
     return freed;
   } catch {
     return 0;
@@ -186,6 +204,13 @@ export function freeStorageSpace(): { freedBytes: number; pruned: string[] } {
   }
   return { freedBytes: freed, pruned };
 }
+
+/** The eviction step durableSetItem runs when a durable write hits the quota. Each entry registers
+ *  it with setDurableQuotaRescue at boot; importing this module must not register anything. */
+export const durableQuotaRescue: DurableQuotaRescue = {
+  candidates: () => prunableEntries().map((entry) => entry.key),
+  prune: (key) => pruneOne(key) > 0,
+};
 
 const pendingCritical = new Map<string, string>();
 let flushBound = false;
@@ -316,12 +341,11 @@ function pruneUntilUsable(): void {
   purgeDeadCaches();
   purgeOldCacheVersions();
   capLruPrefixes();
-  const entries = prunableEntries();
-  let total = 0;
-  for (const { key, size } of entries) {
-    total += size;
+  for (const { key, size } of prunableEntries()) {
     if (size > PROACTIVE_PER_KEY_THRESHOLD) pruneOne(key);
   }
+  // Measured after the per-key pruning: what is left is what a total sweep would actually free.
+  const total = prunableEntries().reduce((sum, entry) => sum + entry.size, 0);
   if (total > PROACTIVE_TOTAL_THRESHOLD) {
     const r = freeStorageSpace();
     console.info(

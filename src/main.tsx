@@ -9,7 +9,7 @@ import { getUiLanguage } from "@/lib/i18n/store";
 import { ensureUiLocale } from "@/lib/i18n/load-locale";
 import { applyOsDataset } from "@/lib/platform";
 import { loadSecrets } from "@/lib/secret-store";
-import { loadDurableStore } from "@/lib/durable-store";
+import { loadDurableStore, setDurableQuotaRescue } from "@/lib/durable-store";
 import { restoreStremioSessions } from "@/lib/stremio-session";
 import { getInstallFeatures, loadInstallFeatures } from "@/lib/features/install";
 import { initSubtitleCache } from "@/lib/subtitles/subtitle-cache";
@@ -25,7 +25,7 @@ import "@/index.css";
 import "flag-icons/css/flag-icons.min.css";
 import { startTaskbarProgress } from "@/lib/download/taskbar-progress";
 import { completeBetaReturnPreferences } from "@/lib/updater/beta-return";
-import { proactiveStorageCleanup } from "@/lib/storage-recovery";
+import { durableQuotaRescue, proactiveStorageCleanup } from "@/lib/storage-recovery";
 import { observeStoredHarborCursor } from "@/lib/harbor-cursor";
 import {
   armStalledStartupTrace,
@@ -286,6 +286,9 @@ function CompanionCursor() {
 
 async function mount() {
   startupMark("mount.start");
+  // Before the isAuxWindow branch: every window that shares this localStorage may write durable
+  // keys, and each entry registers its own rescue instead of relying on an import side effect.
+  setDurableQuotaRescue(durableQuotaRescue);
   if (!isAuxWindow) {
     observeStartupPerformance();
     armStalledStartupTrace();
