@@ -975,3 +975,21 @@ test("an error from the load a switch is replacing is ignored", () => {
   assert.equal(h.debridRequests.length, 0);
   assert.equal(h.proxyRequests.length, 0);
 });
+
+test("a decode retry for a switched source loads its own transcode", async () => {
+  const h = recoveryHarness();
+  const original = { ...h.params.src, url: "http://127.0.0.1:11470/a" };
+  const switched = { ...h.params.src, url: "http://127.0.0.1:11470/b" };
+  h.render({ src: original, activeSrcRef: { current: switched } });
+  h.fail();
+  h.cycle();
+  assert.equal(h.probes.length, 1);
+  h.probes[0].resolve(true);
+  await settle();
+  assert.equal(h.render().transcodedUrl, null, "the original source owns no transcode here");
+  assert.deepEqual(h.bridge.loads.at(-1), {
+    url: "transcode:http://127.0.0.1:11470/b",
+    subtitles: [],
+    notWebReady: true,
+  });
+});

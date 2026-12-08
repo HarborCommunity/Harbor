@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { pickEpisodeFile } from "../src/lib/streams/episode-file.ts";
+import { resolveStream } from "../src/lib/streams/resolve.ts";
 import { selectionForRestoredStream, type SelectionContext } from "../src/lib/streams/selection.ts";
+import type { DebridStore } from "../src/lib/debrid/types.ts";
 import type { ParsedStream } from "../src/lib/streams/types.ts";
 
 type File = { name: string; size: number };
@@ -71,4 +73,53 @@ test("a restored exact-file selection still plays its listed file", () => {
     "abc",
   );
   assert.deepEqual(pick, { ok: true, file: files[0] });
+});
+
+test("a restored exact-file request bypasses an otherwise playable row URL", async () => {
+  const files = [{ name: "Show.S02E04.mkv", size: 1 }];
+  const debrid = {
+    slug: "tb",
+    name: "TorBox",
+    playableUrl: async (
+      _magnet: string,
+      _fileIdx: number | undefined,
+      _signal: AbortSignal,
+      hint: { season: number | null; episode: number | null } | undefined,
+      fileName?: string,
+      selection?: SelectionContext,
+    ) => {
+      const pick = pickEpisodeFile(
+        files,
+        undefined,
+        hint,
+        fields,
+        fileName,
+        selection,
+        "tb",
+        "abc",
+      );
+      return pick.ok
+        ? { ok: true as const, data: { url: "https://cdn.test/file.mkv", filesize: 1 } }
+        : { ok: false as const, code: pick.code, status: 0 };
+    },
+  } as unknown as DebridStore;
+  const stream = {
+    infoHash: "abc",
+    cached: { tb: true },
+    url: "https://addon.invalid/whole-torrent",
+    behaviorHints: { filename: "Show.S02E05.mkv" },
+  } as ParsedStream;
+  const result = await resolveStream(
+    stream,
+    [debrid],
+    new AbortController().signal,
+    true,
+    false,
+    { season: 2, episode: 5 },
+    false,
+    false,
+    saved,
+  );
+  assert.equal(result.ok, false);
+  assert.equal(result.code, "exact-file-unavailable");
 });

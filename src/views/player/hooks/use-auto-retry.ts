@@ -108,6 +108,7 @@ export function useAutoRetry(params: {
   // Recovery must target what is playing now: a manual switch updates the live
   // source, while `src` stays the originally opened one.
   const activeSrc = () => activeSrcRef?.current ?? src;
+  const openedUrl = src.url;
   // The source this render belongs to, and the load generation that produced it.
   const active = activeSrc();
   const renderLoadToken = loadStateRef?.current.token ?? 0;
@@ -603,12 +604,13 @@ export function useAutoRetry(params: {
         return cancel;
       }
     }
+    const switched = src.url !== openedUrl;
     if (
       stremioServerTranscode &&
       (!isP2pEngine || engineFailure) &&
       !transcodedTriedRef.current &&
       snap.errorCode === "decode" &&
-      transcodedUrl == null
+      (switched || transcodedUrl == null)
     ) {
       transcodedTriedRef.current = true;
       void probeStremioServer()
@@ -616,8 +618,18 @@ export function useAutoRetry(params: {
           if (!current()) return;
           if (ok) {
             console.warn("[player] decode error — retrying via p2p transcoding");
-            // useBridgeLoad reloads this bridge once transcodedUrl changes; nothing would replace a destroyed one.
-            setTranscodedUrl(buildTranscodedUrl(src.url));
+            if (switched) {
+              // A switched source has no useBridgeLoad entry for this URL; keep
+              // its transcode on the recovery load path with its own metadata.
+              void recoveryBridge.load({
+                url: buildTranscodedUrl(src.url),
+                subtitles: src.subtitles,
+                notWebReady: true,
+              });
+            } else {
+              // useBridgeLoad reloads this bridge once transcodedUrl changes; nothing would replace a destroyed one.
+              setTranscodedUrl(buildTranscodedUrl(src.url));
+            }
           } else {
             retry();
           }
@@ -644,6 +656,7 @@ export function useAutoRetry(params: {
     inRoom,
     loadStateRef,
     renderLoadToken,
+    openedUrl,
   ]);
 
   // Distinguishes a genuine re-truncation after reload from the same EOF re-emitted:
@@ -752,6 +765,7 @@ export function useAutoRetry(params: {
     sameUrlRetriedRef.current = false;
     proxyRetriedRef.current = false;
     transcodeRescueRef.current = false;
+    transcodedTriedRef.current = false;
     debridFailoverTriedRef.current = false;
     p2pCompleteReloadedRef.current = false;
     p2pCompleteReloadedAtRef.current = 0;

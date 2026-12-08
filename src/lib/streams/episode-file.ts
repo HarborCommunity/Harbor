@@ -156,7 +156,11 @@ function hasNumberedEpisodeEvidence(name: string): boolean {
 function hasAbsoluteEpisodeEvidence(name: string, episode: number): boolean {
   if (!Number.isInteger(episode) || episode <= 0) return false;
   const base = baseName(name).replace(/\.[a-z0-9]{2,4}$/i, "");
-  return new RegExp(`(?:^|[^a-z0-9])(?:e|ep|episode)?[ ._-]*0*${episode}(?![0-9])`, "i").test(base);
+  // The number must be its own token: `Show - 05.mkv` qualifies, while
+  // `Bonus.05Extras.mkv` only happens to contain the digits.
+  return new RegExp(`(?:^|[^a-z0-9])(?:e|ep|episode)?[ ._-]*0*${episode}(?![0-9a-z])`, "i").test(
+    base,
+  );
 }
 
 export type EpisodeFileMatch = "match" | "mismatch" | "unknown";

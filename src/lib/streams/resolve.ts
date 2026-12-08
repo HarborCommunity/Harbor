@@ -85,8 +85,8 @@ const ACTIONABLE_PROVIDER_CODES = new Set([
 /**
  * Only machine codes cross into diagnostics and resolve results. Provider
  * adapters may surface a human-readable response `detail` as their code, and
- * that text can quote a signed URL; anything outside this set becomes a safe
- * status fallback so provider bodies never ride along.
+ * that text can quote a signed URL; anything outside this set becomes the
+ * generic provider failure so provider bodies never ride along.
  */
 const KNOWN_PROVIDER_CODES = new Set([
   "aborted",
@@ -120,14 +120,12 @@ const KNOWN_PROVIDER_CODES = new Set([
 ]);
 
 function knownProviderCode(code: string | undefined): string | undefined {
-  if (!code) return undefined;
-  return KNOWN_PROVIDER_CODES.has(code) || /^http-\d{3}$/.test(code) ? code : undefined;
+  return code && KNOWN_PROVIDER_CODES.has(code) ? code : undefined;
 }
 
-function safeProviderCode(code: string | undefined, status?: number): string {
-  return (
-    knownProviderCode(code) ?? (status != null && status > 0 ? `http-${status}` : "provider-error")
-  );
+/** Unknown provider text becomes the generic code the UI and retry logic know. */
+function safeProviderCode(code: string | undefined): string {
+  return knownProviderCode(code) ?? "provider-failure";
 }
 
 /**
@@ -210,7 +208,7 @@ function providerFailureDiagnostic(
   const diagnostic: AttemptDiagnostic = {
     slug,
     stage: "provider",
-    code: safeProviderCode(failure.code, failure.status),
+    code: safeProviderCode(failure.code),
     verified: false,
   };
   if (failure.status != null) diagnostic.status = failure.status;
@@ -236,6 +234,28 @@ function localFileBasename(path: string | null | undefined): string | undefined 
   if (!path) return undefined;
   const segments = path.split(/[\\/]/).filter(Boolean);
   return segments[segments.length - 1];
+}
+
+/** A completed download may stand in for an exact file only when its own record matches. */
+function completedDownloadVerifiesIdentity(
+  identity: FileIdentity | undefined,
+  infoHash: string,
+  completed: {
+    torrentFileIdx?: number | null;
+    path: string;
+    totalBytes?: number | null;
+    receivedBytes?: number | null;
+  },
+): boolean {
+  if (!identity) return false;
+  return (
+    compareFileIdentity(identity, {
+      infoHash,
+      fileIdx: completed.torrentFileIdx ?? undefined,
+      torrentPath: localFileBasename(completed.path),
+      sizeBytes: completed.totalBytes ?? completed.receivedBytes ?? undefined,
+    }) === "match"
+  );
 }
 
 type EngineFailure =
@@ -311,6 +331,10 @@ export async function resolveStream(
   const expectedSize =
     stream.behaviorHints?.videoSize ??
     (selection?.mediaKind === "series" ? null : (stream.size ?? null));
+  // Exact-file intent cannot be checked on a completed-download record or an
+  // opaque addon URL: neither proves which file it serves. Resolve through a
+  // provider that can match the saved identity instead.
+  const exactFileIntent = selection?.scope === "file";
   const tried: Array<{ slug: string; code: string }> = [];
   const diagnostics: AttemptDiagnostic[] = [];
   let lastEngineOutcome: EngineOutcome | null = null;
@@ -322,7 +346,13 @@ export async function resolveStream(
   const hasDebridDiagnostics = (): boolean => diagnostics.some((d) => d.slug !== "engine");
   if (allowCompletedDownload && stream.infoHash) {
     const completed = await completedTorrentDownloadFor(stream.infoHash, stream.fileIdx, hint);
-    if (completed) {
+    // An exact-file request may only reuse a completed download that proves the
+    // saved identity; a hash match alone does not say which file sits on disk.
+    if (
+      completed &&
+      (!exactFileIntent ||
+        completedDownloadVerifiesIdentity(selection?.file, stream.infoHash, completed))
+    ) {
       return {
         ok: true,
         via: "local-download",
@@ -372,7 +402,7 @@ export async function resolveStream(
     }
   }
 
-  if (stream.url && stream.url !== "#") {
+  if (stream.url && stream.url !== "#" && !exactFileIntent) {
     const headers = stream.behaviorHints?.proxyHeaders?.request ?? stream.behaviorHints?.headers;
     const filename = stream.behaviorHints?.filename ?? stream.behaviorHints?.fileName;
     // A manual source selection is already an explicit playback commitment.
@@ -489,7 +519,7 @@ export async function resolveStream(
       ? { ok: true, data: prepared }
       : await d.playableUrl(magnet, stream.fileIdx, signal, hint, fileName, selection);
     if (!r.ok) {
-      tried.push({ slug: d.slug, code: safeProviderCode(r.code, r.status) });
+      tried.push({ slug: d.slug, code: safeProviderCode(r.code) });
       if (r.code === "aborted")
         return { ok: false, code: "aborted", tried, selection, diagnostics };
       diagnostics.push(providerFailureDiagnostic(d.slug, r, selection));
@@ -655,7 +685,7 @@ export async function resolveViaDebrids(
       ? { ok: true, data: prepared }
       : await d.playableUrl(magnet, fileIdx, signal, hint, fileName, selection);
     if (!r.ok) {
-      tried.push({ slug: d.slug, code: safeProviderCode(r.code, r.status) });
+      tried.push({ slug: d.slug, code: safeProviderCode(r.code) });
       if (r.code === "aborted")
         return { ok: false, code: "aborted", tried, selection, diagnostics };
       diagnostics.push(providerFailureDiagnostic(d.slug, r, selection));

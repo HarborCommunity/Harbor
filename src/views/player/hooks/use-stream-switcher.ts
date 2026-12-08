@@ -141,22 +141,35 @@ export function useStreamSwitcher(params: {
           playUrl = proxied.url;
           nextProxySessionId = proxied.sessionId;
         } catch {
-          setSwapResolvingKey(null);
+          if (swapAcRef.current === ac) setSwapResolvingKey(null);
           return;
         }
+      }
+      // A newer switch may have taken over while the proxy was being created.
+      if (ac.signal.aborted || swapAcRef.current !== ac) {
+        if (nextProxySessionId) void unregisterStreamProxy(nextProxySessionId).catch(() => {});
+        return;
       }
       const b = bridgeRef.current;
       if (!b) {
         if (nextProxySessionId) void unregisterStreamProxy(nextProxySessionId).catch(() => {});
-        setSwapResolvingKey(null);
+        if (swapAcRef.current === ac) setSwapResolvingKey(null);
         return;
       }
       // This load owns the bridge from here: an in-flight recovery of the
       // previous source must not write over it or claim its errors.
-      if (loadStateRef) {
-        loadStateRef.current.token += 1;
-        loadStateRef.current.switching = true;
-      }
+      const loadToken = loadStateRef ? (loadStateRef.current.token += 1) : 0;
+      if (loadStateRef) loadStateRef.current.switching = true;
+      const ownsLoad = () =>
+        !ac.signal.aborted &&
+        swapAcRef.current === ac &&
+        (!loadStateRef || loadStateRef.current.token === loadToken);
+      const releaseLoad = () => {
+        if (nextProxySessionId) void unregisterStreamProxy(nextProxySessionId).catch(() => {});
+        if (loadStateRef && loadStateRef.current.token === loadToken)
+          loadStateRef.current.switching = false;
+        if (swapAcRef.current === ac) setSwapResolvingKey(null);
+      };
       try {
         const current = getPlaybackPosition();
         const savedSec =
@@ -174,12 +187,19 @@ export function useStreamSwitcher(params: {
           startAtSec: resumeAt > 5 ? resumeAt : undefined,
           startupProfile: playbackStartupProfile(stream),
         });
+        // The newer switch owns the bridge if it started during the load.
+        if (!ownsLoad()) {
+          releaseLoad();
+          return;
+        }
         await b.play({ reason: "stream-switch" }).catch(() => {});
       } catch (e) {
-        if (nextProxySessionId) void unregisterStreamProxy(nextProxySessionId).catch(() => {});
-        if (loadStateRef) loadStateRef.current.switching = false;
+        releaseLoad();
         console.warn("[player] stream swap failed", e);
-        setSwapResolvingKey(null);
+        return;
+      }
+      if (!ownsLoad()) {
+        releaseLoad();
         return;
       }
       const previousProxySessionId = switchProxySessionRef.current;
@@ -190,7 +210,8 @@ export function useStreamSwitcher(params: {
       setLiveUrl(playUrl);
       setLiveHistoryUrl(r.data.url);
       setLiveNotWebReady(r.data.notWebReady ?? src.notWebReady);
-      if (loadStateRef) loadStateRef.current.switching = false;
+      if (loadStateRef && loadStateRef.current.token === loadToken)
+        loadStateRef.current.switching = false;
       setLiveStreamRef({
         selection,
         fileIdentity: r.data.fileIdentity,

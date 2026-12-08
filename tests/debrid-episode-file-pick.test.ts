@@ -166,6 +166,14 @@ test("a rejected season-0 range still blocks an unrelated bonus file", () => {
   assert.deepEqual(pick(files, 1, 1, 5), { ok: false, code: "episode-unconfirmed" });
 });
 
+test("incidental digits inside a bonus name are not absolute-episode evidence", () => {
+  const files = [
+    { name: "Specials/[Grp] Show - S00E01.mkv", size: 1 },
+    { name: "Show.Bonus.05Extras.mkv", size: 1 },
+  ];
+  assert.deepEqual(pick(files, 1, 1, 5), { ok: false, code: "episode-unconfirmed" });
+});
+
 test("a single-video torrent of another episode is refused", () => {
   assert.deepEqual(pick([{ name: "Show.S01E05.mkv", size: 9 }], undefined, 2, 5), {
     ok: false,

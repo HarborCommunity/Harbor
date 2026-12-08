@@ -246,8 +246,9 @@ test("provider response text never reaches diagnostics or the result code", asyn
     behaviorHints: { filename: "Show.S02E05.mkv" },
   });
   assert.equal(result.ok, false);
-  assert.equal(result.code, "http-502");
-  assert.equal(result.diagnostics[0].code, "http-502");
+  assert.equal(result.code, "provider-failure");
+  assert.equal(result.diagnostics[0].code, "provider-failure");
+  assert.equal(result.diagnostics[0].status, 502);
   assert.equal(result.diagnostics[0].cause, undefined);
   assert.ok(!JSON.stringify(result).includes("SUPERSECRET"));
 });

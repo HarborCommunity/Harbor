@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { emptySnapshot } from "../src/lib/player/bridge.ts";
-import { hookHarness } from "./helpers/hook-harness.ts";
+import { hookHarness, flushPromises } from "./helpers/hook-harness.ts";
 
 function switcherHarness() {
   const resolved: any[] = [];
@@ -75,4 +75,94 @@ test("a stream switch after an in-place episode change resolves and saves the cu
   assert.deepEqual(h.resolved.at(-1), { season: 1, episode: 2 });
   assert.deepEqual(h.resumeReads.at(-1)?.slice(1), [1, 2]);
   assert.deepEqual(h.saved.at(-1)?.slice(2), [1, 2]);
+});
+
+function deferred() {
+  let resolve!: () => void;
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<void>((yes, no) => {
+    resolve = yes;
+    reject = no;
+  });
+  return { promise, resolve, reject };
+}
+
+function overlappingHarness() {
+  const loads: Array<{ args: any; job: ReturnType<typeof deferred> }> = [];
+  const saved: any[][] = [];
+  const bridge = {
+    load: (args: any) => {
+      const job = deferred();
+      loads.push({ args, job });
+      return job.promise;
+    },
+    play: async () => {},
+  };
+  const harness = hookHarness(
+    "src/views/player/hooks/use-stream-switcher.ts",
+    "useStreamSwitcher",
+    {
+      "@/lib/player/playback-clock": {
+        getPlaybackPosition: () => 0,
+        usePlaybackFlag: () => false,
+      },
+      "@/lib/player/live-src": { isLivePlaybackSrc: () => false },
+      "@/lib/picker-cache": { pinPickerCache() {}, unpinPickerCache() {} },
+      "@/lib/resume": { readResumeMs: () => 0 },
+      "@/lib/dead-streams": { SHORT_PLAYBACK_SEC: 180 },
+      "@/lib/playback-history": {
+        savePlayback: (...args: any[]) => saved.push(args),
+      },
+      "@/lib/streams/resolve": {
+        resolveStream: async (stream: any) => ({
+          ok: true,
+          via: "debrid",
+          data: { url: `https://cdn.test/${stream.infoHash}.mkv` },
+        }),
+      },
+      "@/lib/stream-proxy": {
+        registerStreamProxy: async () => ({ url: "", sessionId: "" }),
+        unregisterStreamProxy: async () => {},
+      },
+      "@/lib/player/startup-profile": { playbackStartupProfile: () => undefined },
+      "@/lib/streams/playback-redirect": {
+        resolvePlaybackRedirect: async ({ url }: { url: string }) => url,
+      },
+    },
+    { window: { setTimeout: () => 0, clearTimeout() {} } },
+  );
+  const loadStateRef = { current: { token: 0, switching: false } };
+  const params = {
+    bridgeRef: { current: bridge },
+    src: {
+      url: "https://media.test/show.mkv",
+      meta: { id: "tt100", type: "series", name: "Show" },
+      episode: { season: 1, episode: 1 },
+      subtitles: [],
+    },
+    snap: { ...emptySnapshot, status: "playing" },
+    debrids: [],
+    loadStateRef,
+  };
+  return { harness, params, loads, saved, loadStateRef };
+}
+
+test("a newer switch wins when the older load finishes last", async () => {
+  const h = overlappingHarness();
+  h.harness.render(h.params);
+  const api = h.harness.render(h.params);
+  const first = api.onSwitchStream({ addonId: "addon", infoHash: "aaa", title: "A" });
+  await flushPromises();
+  assert.equal(h.loads.length, 1);
+  const second = api.onSwitchStream({ addonId: "addon", infoHash: "bbb", title: "B" });
+  await flushPromises();
+  assert.equal(h.loads.length, 2);
+  h.loads[1].job.resolve();
+  await second;
+  assert.equal(h.loadStateRef.current.switching, false);
+  h.loads[0].job.resolve();
+  await first;
+  assert.equal(h.saved.length, 1, "only the newer switch publishes");
+  assert.equal(h.saved[0][1].url, "https://cdn.test/bbb.mkv");
+  assert.equal(h.loadStateRef.current.switching, false);
 });
