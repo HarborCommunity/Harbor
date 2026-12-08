@@ -9,7 +9,11 @@ import { getUiLanguage } from "@/lib/i18n/store";
 import { ensureUiLocale } from "@/lib/i18n/load-locale";
 import { applyOsDataset } from "@/lib/platform";
 import { loadSecrets } from "@/lib/secret-store";
-import { loadDurableStore, setDurableQuotaRescue } from "@/lib/durable-store";
+import {
+  durableRecoveryNeeded,
+  loadDurableStore,
+  setDurableQuotaRescue,
+} from "@/lib/durable-store";
 import { restoreStremioSessions } from "@/lib/stremio-session";
 import { getInstallFeatures, loadInstallFeatures } from "@/lib/features/install";
 import { initSubtitleCache } from "@/lib/subtitles/subtitle-cache";
@@ -367,7 +371,7 @@ async function mount() {
     "__TAURI_INTERNALS__" in window && !isAuxWindow && !isRemote
       ? import("@/lib/fs-scope").then((m) => m.allowStoredFsPaths()).catch(() => {})
       : undefined;
-  const [secrets, themes, locale, music, awards] = await Promise.all([
+  const [secrets, themes, locale, music, awards, , durable] = await Promise.all([
     secretsPromise,
     themesPromise,
     localePromise,
@@ -380,6 +384,9 @@ async function mount() {
   if (locale.timedOut || locale.failed) markBootFallback("locale");
   if (music.timedOut || music.failed) markBootFallback("music");
   if (awards.timedOut || awards.failed) markBootFallback("awards");
+  if (durable?.timedOut || durable?.failed || durableRecoveryNeeded()) {
+    markBootFallback("user-data");
+  }
   const secretsUnavailable = secrets.timedOut || secrets.failed;
   if (secretsUnavailable) startupMarkOnce("boot.secrets.unavailable");
   // Needs both the restored roster and secrets.json, so it runs after their reads and before any reader.

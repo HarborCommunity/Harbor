@@ -34,6 +34,18 @@ function installQuotaStorage(seed: Array<[string, string]>, headroom = 0) {
 
 const filler = (n: number) => "x".repeat(n);
 
+test("a roomy boot keeps a 300K expensive cache but pressure spends it", async () => {
+  const key = "harbor.simkl.cache.v2.p1";
+  const value = filler(300_000);
+  let store = installQuotaStorage([[key, value]], 2_000_000);
+  const { proactiveStorageCleanup } = await import("../src/lib/storage-recovery.ts?expensive-boot");
+  proactiveStorageCleanup();
+  assert.equal(store.get(key), value);
+  store = installQuotaStorage([[key, value]]);
+  proactiveStorageCleanup();
+  assert.equal(store.has(key), false);
+});
+
 test("a writable boot keeps oversized pressure-only mirrors", async () => {
   const key = "harbor.nuvio.watched_items.acc.slot.1";
   const value = filler(270_000);

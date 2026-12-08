@@ -145,9 +145,9 @@ test("an exhausted store rethrows the original QuotaExceededError and keeps the 
     () => fresh.durableSetItem(CONNECTIONS, "z".repeat(1000)),
     (error: unknown) => error === quotaErrors[0],
   );
-  assert.ok(quotaErrors.length >= 2);
+  assert.equal(quotaErrors.length, 1);
   assert.equal(store.get(CONNECTIONS), "value A");
-  assert.equal(store.has("harbor.omdb.v1"), false);
+  assert.equal(store.has("harbor.omdb.v1"), true);
 });
 
 test("foreign-realm quota errors retry; a SecurityError does not spend candidates", async () => {
@@ -158,7 +158,7 @@ test("foreign-realm quota errors retry; a SecurityError does not spend candidate
   ]) {
     store.clear();
     budget = Infinity;
-    store.set("harbor.omdb.v1", "cache");
+    store.set("harbor.omdb.v1", "cache".repeat(30));
     injectedErrors = [error];
     fresh.setDurableQuotaRescue(recovery.durableQuotaRescue);
     fresh.durableSetItem(CONNECTIONS, CONNECTION_VALUE);
@@ -169,7 +169,7 @@ test("foreign-realm quota errors retry; a SecurityError does not spend candidate
   store.set("harbor.omdb.v1", "cache");
   let candidateCalls = 0;
   fresh.setDurableQuotaRescue({
-    candidates: () => {
+    plan: () => {
       candidateCalls++;
       return ["harbor.omdb.v1"];
     },
@@ -243,7 +243,7 @@ test("a partial restore records failed keys without changing durable values", as
     assert.equal(localStorage.getItem("harbor.durable-store.v1"), null);
     assert.equal(localStorage.getItem(small), "small");
     assert.equal(localStorage.getItem(large), null);
-    assert.equal(pagehide.length, 0);
+    assert.equal(pagehide.length, 1);
     for (const listener of pagehide) listener();
     await fresh.flushDurableStore();
     assert.equal(writes, 1);
@@ -397,7 +397,7 @@ test("only pending keys win over local values", async () => {
   assert.equal(writes, 1);
   assert.equal(store.get("harbor.durable-store.v1"), "1");
 
-  // On failure the metadata write must not snapshot the newer local value into the file.
+  // On failure the merge retains owed data and snapshots other live values.
   store.clear();
   store.set(pending, localValue);
   store.set(other, localValue);
@@ -416,7 +416,7 @@ test("only pending keys win over local values", async () => {
   assert.equal(writes, 1);
   assert.deepEqual(JSON.parse(file), {
     [pending]: oversized,
-    [other]: fileValue,
+    [other]: localValue,
     "__harbor.pendingRestore.v1": [pending],
   });
   assert.equal(store.has("harbor.durable-store.v1"), false);
@@ -475,11 +475,11 @@ test("a rejected metadata write falls back to the localStorage pending list", as
   const first = await import("../src/lib/durable-store.ts?local-fallback-first");
   let plans = 0;
   first.setDurableQuotaRescue({
-    candidates: () => (++plans === 1 ? [] : recovery.durableQuotaRescue.candidates()),
+    plan: (needed, key) => (++plans === 1 ? [] : recovery.durableQuotaRescue.plan(needed, key)),
     prune: recovery.durableQuotaRescue.prune,
   });
   await first.loadDurableStore();
-  assert.equal(rejected, 1);
+  assert.equal(rejected, 2);
   assert.equal(store.has("harbor.omdb.v1"), false);
   assert.deepEqual(JSON.parse(store.get("harbor.durable-store.pending.v1")!), [key]);
   assert.equal(Object.hasOwn(JSON.parse(file), "__harbor.pendingRestore.v1"), false);
@@ -518,6 +518,7 @@ test("only keys that fail in this boot stay owed", async () => {
   const first = await import("../src/lib/durable-store.ts?owed-first");
   await first.loadDurableStore();
   assert.deepEqual(JSON.parse(file)["__harbor.pendingRestore.v1"], [a]);
+  file = JSON.stringify({ ...JSON.parse(file), [b]: valueB });
   store.delete(b);
   budget = size(a, valueA) + 100;
   const second = await import("../src/lib/durable-store.ts?owed-second");
@@ -565,12 +566,18 @@ test("prefix boundary excludes later cache versions", () => {
   const exact = ["harbor.simkl.cache.v2", "harbor.nuvio.manifest_cache.v1"];
   const later = ["harbor.simkl.cache.v20", "harbor.nuvio.manifest_cache.v10"];
   for (const key of [...exact, ...later]) store.set(key, "cache");
-  const candidates = recovery.durableQuotaRescue.candidates();
-  for (const key of exact) assert.ok(candidates.includes(key), key);
-  for (const key of later) assert.equal(candidates.includes(key), false, key);
+  for (const key of exact) {
+    for (const other of exact) if (other !== key) store.delete(other);
+    assert.deepEqual(recovery.durableQuotaRescue.plan(1, ""), [key]);
+    store.set(key, "cache");
+    for (const other of exact) store.set(other, "cache");
+  }
+  for (const key of exact) store.delete(key);
+  for (const key of later)
+    assert.equal(recovery.durableQuotaRescue.plan(1, "").includes(key), false, key);
 });
 
-test("a paused session does not schedule a flush", async () => {
+test("an owed session flushes live changes alongside owed values", async () => {
   store.clear();
   injectedErrors = [];
   const key = "harbor.watchlist.v1.p1";
@@ -592,22 +599,11 @@ test("a paused session does not schedule a flush", async () => {
   const fresh = await import("../src/lib/durable-store.ts?paused-session");
   await fresh.loadDurableStore();
   assert.equal(writes, 1);
-  let scheduled = 0;
-  const originalTimer = globalThis.setTimeout;
-  globalThis.setTimeout = ((..._args: Parameters<typeof setTimeout>) => {
-    scheduled++;
-    throw new Error("unexpected timer");
-  }) as typeof setTimeout;
-  try {
-    fresh.durableSetItem("harbor.onboarding", "ok");
-    fresh.syncDurableStore();
-    await fresh.flushDurableStore();
-    assert.equal(scheduled, 0);
-    assert.equal(writes, 1);
-    assert.equal(store.get("harbor.onboarding"), "ok");
-  } finally {
-    globalThis.setTimeout = originalTimer;
-  }
+  fresh.durableSetItem("harbor.onboarding", "ok");
+  assert.equal(await fresh.flushDurableStore(), "saved");
+  assert.equal(writes, 2);
+  assert.equal(JSON.parse(file)[key], "x".repeat(1000));
+  assert.equal(JSON.parse(file)["harbor.onboarding"], "ok");
 });
 
 test("marker-only quota spends a cache and flushes the restored data", async () => {
@@ -652,7 +648,7 @@ test("rescue skips the failing key and false prunes without retrying", async () 
   const pruned: string[] = [];
   const fresh = await import("../src/lib/durable-store.ts?rescue-contract");
   fresh.setDurableQuotaRescue({
-    candidates: () => {
+    plan: () => {
       calls++;
       return [CONNECTIONS, "missing1", "missing2", "cache"];
     },
@@ -680,7 +676,7 @@ test("an exhausted custom rescue and a throwing candidate enumeration preserve t
     let calls = 0;
     const pruned: string[] = [];
     fresh.setDurableQuotaRescue({
-      candidates: () => {
+      plan: () => {
         calls++;
         if (throws) throw new Error("enumeration failed");
         return [CONNECTIONS, "missing", "cache", "missing2"];
@@ -732,11 +728,175 @@ test("legacy exact cache keys are candidates but user data is not", () => {
   for (const key of protectedKeys) store.set(key, "user data");
   store.set("harbor.simkl.cache.v2", "cache");
   store.set("harbor.nuvio.manifest_cache.v1", "cache");
-  const candidates = recovery.durableQuotaRescue.candidates();
-  assert.ok(candidates.includes("harbor.simkl.cache.v2"));
-  assert.ok(candidates.includes("harbor.nuvio.manifest_cache.v1"));
+  const candidates = recovery.durableQuotaRescue.plan(1, "");
+  assert.ok(
+    candidates.includes("harbor.simkl.cache.v2") ||
+      candidates.includes("harbor.nuvio.manifest_cache.v1"),
+  );
   for (const key of protectedKeys) assert.equal(candidates.includes(key), false, key);
   assert.equal(recovery.durableQuotaRescue.prune("harbor.simkl.cache.v2"), true);
   assert.equal(store.has("harbor.simkl.cache.v2"), false);
+  assert.deepEqual(recovery.durableQuotaRescue.plan(1, ""), ["harbor.nuvio.manifest_cache.v1"]);
   for (const key of protectedKeys) assert.equal(store.get(key), "user data");
+});
+
+test("a small durable save spends the cheap cache before Simkl", () => {
+  store.clear();
+  injectedErrors = [];
+  store.set("harbor.omdb.v1", "x".repeat(200));
+  store.set("harbor.simkl.cache.v2.cheap-test", "y".repeat(1000));
+  budget = used();
+  durable.durableSetItem(CONNECTIONS, CONNECTION_VALUE);
+  assert.equal(store.get(CONNECTIONS), CONNECTION_VALUE);
+  assert.equal(store.has("harbor.omdb.v1"), false);
+  assert.equal(store.has("harbor.simkl.cache.v2.cheap-test"), true);
+});
+
+test("an unfittable owed key leaves caches intact across two boots", async () => {
+  store.clear();
+  injectedErrors = [];
+  const key = "harbor.watchlist.v1.p1";
+  const value = "x".repeat(5000);
+  store.set("harbor.omdb.v1", "a".repeat(100));
+  store.set("harbor.simkl.cache.v2.unfit", "b".repeat(200));
+  budget = used();
+  let file = JSON.stringify({ [key]: value });
+  (globalThis as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {
+    invoke: async (cmd: string, args: { content?: string }) => {
+      if (cmd === "user_data_read") return file;
+      if (cmd === "user_data_write") {
+        file = args.content!;
+        return null;
+      }
+      throw new Error(cmd);
+    },
+    transformCallback: () => 0,
+  };
+  for (const tag of ["unfit-one", "unfit-two"]) {
+    const fresh = await import(`../src/lib/durable-store.ts?${tag}`);
+    let prunes = 0;
+    fresh.setDurableQuotaRescue({
+      plan: recovery.durableQuotaRescue.plan,
+      prune: (candidate) => {
+        prunes++;
+        return recovery.durableQuotaRescue.prune(candidate);
+      },
+    });
+    await fresh.loadDurableStore();
+    assert.deepEqual([...fresh.owedDurableKeys()], [key]);
+    assert.throws(
+      () => fresh.durableSetItem(key, value),
+      (error: { name?: string }) => error.name === "QuotaExceededError",
+    );
+    assert.equal(prunes, 0);
+    assert.equal(store.has("harbor.omdb.v1"), true);
+    assert.equal(store.has("harbor.simkl.cache.v2.unfit"), true);
+  }
+});
+
+test("merge-write survives reboot", async () => {
+  store.clear();
+  injectedErrors = [];
+  const a = "harbor.watchlist.v1.p1";
+  const b = "harbor.ratings.v1.p1";
+  const c = "harbor.playback-history.v1.p1";
+  const valueA = "a".repeat(2000);
+  const valueC = "c".repeat(2500);
+  let file = JSON.stringify({ [a]: valueA, [b]: "old", [c]: valueC });
+  budget = 300;
+  (globalThis as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {
+    invoke: async (cmd: string, args: { content?: string }) => {
+      if (cmd === "user_data_read") return file;
+      if (cmd === "user_data_write") {
+        file = args.content!;
+        return null;
+      }
+      throw new Error(cmd);
+    },
+    transformCallback: () => 0,
+  };
+  const first = await import("../src/lib/durable-store.ts?merge-first");
+  await first.loadDurableStore();
+  assert.deepEqual(new Set(first.owedDurableKeys()), new Set([a, c]));
+  first.durableSetItem(b, "new");
+  first.durableRemoveItem(c);
+  first.durableSetItem("harbor.onboarding", "ok");
+  assert.equal(await first.flushDurableStore(), "saved");
+  assert.equal(JSON.parse(file)[a], valueA);
+  assert.equal(JSON.parse(file)[b], "new");
+  assert.equal(Object.hasOwn(JSON.parse(file), c), false);
+  assert.deepEqual(JSON.parse(file)["__harbor.pendingRestore.v1"], [a]);
+  budget = 10_000;
+  const second = await import("../src/lib/durable-store.ts?merge-second");
+  await second.loadDurableStore();
+  assert.equal(store.get(a), valueA);
+  assert.equal(Object.hasOwn(JSON.parse(file), "__harbor.pendingRestore.v1"), false);
+  assert.equal(Object.hasOwn(JSON.parse(file), c), false);
+});
+
+test("flushDurableStore reports failure", async () => {
+  store.clear();
+  injectedErrors = [];
+  budget = 10_000;
+  let file = JSON.stringify({ [WATCHLIST]: "old" });
+  let reject = false;
+  (globalThis as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {
+    invoke: async (cmd: string, args: { content?: string }) => {
+      if (cmd === "user_data_read") return file;
+      if (cmd === "user_data_write") {
+        if (reject) throw new Error("write rejected");
+        file = args.content!;
+        return null;
+      }
+      throw new Error(cmd);
+    },
+    transformCallback: () => 0,
+  };
+  const fresh = await import("../src/lib/durable-store.ts?flush-failure");
+  await fresh.loadDurableStore();
+  const previous = file;
+  reject = true;
+  fresh.durableSetItem(WATCHLIST, "new");
+  assert.equal(await fresh.flushDurableStore(), "failed");
+  assert.equal(file, previous);
+});
+
+test("an evicted cache stays off disk", () => {
+  store.clear();
+  injectedErrors = [];
+  const key = "harbor.simkl.cache.v2.eviction-test";
+  store.set(key, "x".repeat(500));
+  budget = used();
+  const result = durable.writeWithQuotaRescue(
+    CONNECTIONS,
+    CONNECTION_VALUE,
+    "throw",
+    recovery.durableQuotaRescue,
+  );
+  assert.equal(result.recovered, true);
+  assert.equal(recovery.wasCacheEvicted(key), true);
+  assert.equal(recovery.writeCacheBestEffort(key, "delayed"), false);
+  assert.equal(store.has(key), false);
+  assert.equal(store.get(CONNECTIONS), CONNECTION_VALUE);
+});
+
+test("a browser boot is quiet", async () => {
+  store.clear();
+  const prior = (globalThis as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
+  delete (globalThis as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
+  const warn = console.warn;
+  const warnings: unknown[][] = [];
+  console.warn = (...args: unknown[]) => {
+    warnings.push(args);
+  };
+  try {
+    const fresh = await import("../src/lib/durable-store.ts?quiet-browser");
+    await fresh.loadDurableStore();
+    assert.deepEqual(warnings, []);
+    assert.equal(fresh.durableRecoveryNeeded(), false);
+    assert.equal(await fresh.flushDurableStore(), "unavailable");
+  } finally {
+    console.warn = warn;
+    (globalThis as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = prior;
+  }
 });
