@@ -4015,6 +4015,12 @@ const uiFallback: Record<string, string> = {
   "With the mpv profile Maximum quality, Smart picture uses its own scalers and deband while it runs.":
     "With the mpv profile Maximum quality, Smart picture uses its own scalers and deband while it runs.",
   "shaders.load.light": "Light",
+  "shaders.load.quality": "Quality",
+  "shaders.load.heavy": "Heavy",
+  "shaders.strength.light": "Light",
+  "shaders.strength.balanced": "Balanced",
+  "shaders.strength.max": "Maximum",
+  "shaders.variant.light": "Light",
   "Your debrid had a problem with this torrent. Pick a different source or try again.":
     "Your debrid had a problem with this torrent. Pick a different source or try again.",
   "Your debrid couldn't produce a playable link for this file. Pick a different source or try again.":

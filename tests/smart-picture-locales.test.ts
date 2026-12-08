@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
-import ts from "typescript";
 import { LANGUAGES } from "../src/lib/i18n/languages.ts";
 import uiFallback from "../src/lib/i18n/locales/ui-fallback.ts";
+import { SHADER_CATALOG } from "../src/lib/player/shader-catalog.ts";
+import { TIER_LABEL } from "../src/views/settings/shaders-panel/stage-labels.ts";
 
 type Catalog = Record<string, string>;
 
@@ -16,41 +16,65 @@ const whole = async (lang: string) =>
 
 const TEXTS = Object.keys(await own("de"));
 
-// "Light" as a strength. The plain text Light is the reader's light theme in every catalog.
-const LIGHT = "shaders.load.light";
+// How strong Smart picture runs, how much a shader asks of the graphics card, and the lighter
+// variant of a shader. Each id took over from a plain text: Light is the reader's light theme,
+// Balanced, Maximum and Quality belong to other screens, and Heavy was read as a font weight by
+// several languages. The ids are apart from each other because each stands under another heading,
+// which many languages make it agree with.
+const STRENGTH = {
+  light: "shaders.strength.light",
+  balanced: "shaders.strength.balanced",
+  max: "shaders.strength.max",
+};
+const LOAD = {
+  light: "shaders.load.light",
+  quality: "shaders.load.quality",
+  heavy: "shaders.load.heavy",
+};
+const VARIANT = { light: "shaders.variant.light" };
+const TOOK_OVER_FROM: Record<string, string> = {
+  [STRENGTH.light]: "Light",
+  [STRENGTH.balanced]: "Balanced",
+  [STRENGTH.max]: "Maximum",
+  [LOAD.light]: "Light",
+  [LOAD.quality]: "Quality",
+  [LOAD.heavy]: "Heavy",
+  [VARIANT.light]: "Light",
+};
+const IDS = Object.keys(TOOK_OVER_FROM);
 
 test("the texts of Smart picture are the ones that wait in English", () => {
-  assert.equal(TEXTS.length, 40);
-  for (const text of TEXTS.filter((text) => text !== LIGHT)) {
+  assert.equal(TEXTS.length, 46);
+  for (const id of IDS) assert.ok(TEXTS.includes(id), id);
+  for (const text of TEXTS.filter((text) => !IDS.includes(text))) {
     assert.equal(uiFallback[text], text, text);
   }
 });
 
-test("the strength Light has its own text, and English does not show its id", async () => {
-  assert.ok(TEXTS.includes(LIGHT));
-  const english = (await whole("en"))[LIGHT];
-  assert.ok(english && english !== LIGHT);
+test("English goes on showing the plain text each id took over from", async () => {
+  const english = await whole("en");
+  for (const id of IDS) assert.equal(english[id], TOOK_OVER_FROM[id], id);
 });
 
-// stages.ts takes its icons from a module the test loader cannot read (import.meta.glob).
-function tierLabels(): Record<string, string> {
-  const source = readFileSync(
-    new URL("../src/views/settings/shaders-panel/stages.ts", import.meta.url),
-    "utf8",
-  );
-  const output = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const api: { TIER_LABEL?: Record<string, string> } = {};
-  new Function("require", "exports", output)((name: string) => {
-    assert.equal(name, "../icons");
-    return {};
-  }, api);
-  return api.TIER_LABEL!;
-}
+test("the shader library's tier pill uses the load texts", () => {
+  assert.deepEqual(TIER_LABEL, { fast: LOAD.light, quality: LOAD.quality, heavy: LOAD.heavy });
+});
 
-test("the shader library's lightest tier uses the strength's text", () => {
-  assert.equal(tierLabels().fast, LIGHT);
+test("the lighter variant of a shader uses its own text", () => {
+  const lighter = SHADER_CATALOG.flatMap((entry) => entry.variants ?? []).filter(
+    (variant) => variant.id === "light",
+  );
+  assert.ok(lighter.length > 0);
+  for (const variant of lighter) assert.equal(variant.label, VARIANT.light);
+});
+
+test("no language says the reader's Light theme with a word for a light load", async () => {
+  for (const lang of LANGS) {
+    const catalog = await whole(lang);
+    for (const id of [LOAD.light, STRENGTH.light, VARIANT.light]) {
+      assert.notEqual(catalog.Light, catalog[id], `${lang}: ${id}`);
+    }
+  }
 });
 
 test("every language says each text of Smart picture, and its catalog shows it", async () => {

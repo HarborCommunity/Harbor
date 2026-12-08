@@ -1,5 +1,7 @@
 import { Maximize2, Palette, Sparkles, Sun, Wand2, type LucideIcon } from "../icons";
-import type { ShaderCatalogEntry, ShaderContent, ShaderStage } from "@/lib/player/shader-catalog";
+import type { ShaderContent, ShaderStage } from "@/lib/player/shader-catalog";
+
+export { CONTENT_LABEL, STAGE_LABEL, TIER_LABEL, TIER_LOAD } from "./stage-labels";
 
 export const STAGE_SEQUENCE: ShaderStage[] = [
   "prescale",
@@ -9,33 +11,12 @@ export const STAGE_SEQUENCE: ShaderStage[] = [
   "tonemap",
 ];
 
-export const STAGE_LABEL: Record<ShaderStage, string> = {
-  prescale: "Upscaling",
-  restore: "Detail recovery",
-  chroma: "Color",
-  sharpen: "Sharpening",
-  tonemap: "HDR tone-mapping",
-};
-
 export const STAGE_ICON: Record<ShaderStage, LucideIcon> = {
   prescale: Maximize2,
   restore: Wand2,
   chroma: Palette,
   sharpen: Sparkles,
   tonemap: Sun,
-};
-
-export const CONTENT_LABEL: Record<ShaderContent, string> = {
-  all: "All video",
-  anime: "Anime",
-  hdr: "HDR only",
-  live: "Live action",
-};
-
-export const TIER_LABEL: Record<ShaderCatalogEntry["tier"], string> = {
-  fast: "shaders.load.light",
-  quality: "Quality",
-  heavy: "Heavy",
 };
 
 export function appliesLabel(content: ShaderContent): string {
@@ -45,15 +26,14 @@ export function appliesLabel(content: ShaderContent): string {
   return "Applies when you play something. Only visibly changes the picture when the video is being scaled.";
 }
 
-export const TIER_LOAD: Record<ShaderCatalogEntry["tier"], string> = {
-  fast: "Light on the graphics card.",
-  quality: "Moderate load on the graphics card.",
-  heavy: "Heavy on the graphics card.",
-};
+// Hangul, kana and CJK signs: each takes a full em of the control's 15px text, where a Latin
+// letter takes about half of it.
+const FULL_WIDTH = /[\u1100-\u115f\u2e80-\u9fff\uac00-\ud7a3\uf900-\ufaff\uff00-\uff60]/g;
 
 export function segmentedWide(labels: readonly string[]): boolean {
   const n = labels.length;
   if (n === 0) return false;
   const chars = labels.reduce((sum, label) => sum + label.length, 0);
-  return 8 + 2 * (n - 1) + 32 * n + 8.2 * chars * 1.3 > 320;
+  const fullWidth = labels.reduce((sum, label) => sum + (label.match(FULL_WIDTH)?.length ?? 0), 0);
+  return 8 + 2 * (n - 1) + 32 * n + 8.2 * (chars - fullWidth) * 1.3 + 15.5 * fullWidth > 320;
 }

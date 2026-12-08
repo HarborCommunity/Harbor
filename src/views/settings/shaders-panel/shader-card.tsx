@@ -180,7 +180,7 @@ export function ShaderCard({ entry }: { entry: ShaderCatalogEntry }) {
           <SettingRow
             label={t("Variant")}
             desc={t(activeVariant.sub)}
-            wide={segmentedWide(variants.map((v) => v.label))}
+            wide={segmentedWide(variants.map((v) => t(v.label)))}
           >
             <Segmented
               value={activeVariant.id}

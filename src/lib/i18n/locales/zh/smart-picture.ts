@@ -54,7 +54,13 @@ const smartPicture: Record<string, string> = {
   "Running lighter": "以较轻方式运行",
   "With the mpv profile Maximum quality, Smart picture uses its own scalers and deband while it runs.":
     "mpv 配置方案为“最高画质”时，智能画质在运行期间会使用自己的缩放器和去色带设置。",
-  "shaders.load.light": "轻量",
+  "shaders.load.light": "低负载",
+  "shaders.load.quality": "画质",
+  "shaders.load.heavy": "高负载",
+  "shaders.strength.light": "轻量",
+  "shaders.strength.balanced": "均衡",
+  "shaders.strength.max": "最高",
+  "shaders.variant.light": "轻量",
 };
 
 export default smartPicture;

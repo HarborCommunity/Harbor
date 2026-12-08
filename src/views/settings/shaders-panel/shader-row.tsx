@@ -45,7 +45,7 @@ export function ShaderRow({ entry }: { entry: ShaderCatalogEntry }) {
             label={t("Variant")}
             desc={t(activeVariant.sub)}
             icon={<SlidersHorizontal size={18} strokeWidth={2.2} />}
-            wide={segmentedWide(variants.map((v) => v.label))}
+            wide={segmentedWide(variants.map((v) => t(v.label)))}
           >
             <Segmented
               value={activeVariant.id}

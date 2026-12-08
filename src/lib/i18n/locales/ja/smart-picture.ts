@@ -57,7 +57,13 @@ const smartPicture: Record<string, string> = {
   "Running lighter": "軽めに動作中",
   "With the mpv profile Maximum quality, Smart picture uses its own scalers and deband while it runs.":
     "mpvプロファイルが「最高画質」のとき、スマートピクチャーは動作中、独自のスケーラーとデバンド設定を使います。",
-  "shaders.load.light": "軽量",
+  "shaders.load.light": "低負荷",
+  "shaders.load.quality": "画質",
+  "shaders.load.heavy": "高負荷",
+  "shaders.strength.light": "軽量",
+  "shaders.strength.balanced": "バランス",
+  "shaders.strength.max": "最大",
+  "shaders.variant.light": "軽量",
 };
 
 export default smartPicture;

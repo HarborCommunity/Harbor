@@ -59,6 +59,12 @@ const smartPicture: Record<string, string> = {
   "With the mpv profile Maximum quality, Smart picture uses its own scalers and deband while it runs.":
     "Con il profilo mpv Qualità massima, Immagine intelligente usa i propri filtri di scalatura e il proprio debanding mentre è in funzione.",
   "shaders.load.light": "Leggero",
+  "shaders.load.quality": "Qualità",
+  "shaders.load.heavy": "Pesante",
+  "shaders.strength.light": "Leggera",
+  "shaders.strength.balanced": "Bilanciata",
+  "shaders.strength.max": "Massima",
+  "shaders.variant.light": "Leggera",
 };
 
 export default smartPicture;

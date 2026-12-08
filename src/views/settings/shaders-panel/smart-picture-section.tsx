@@ -42,21 +42,22 @@ export function SmartPictureSection() {
       ),
     },
   ];
+  // Their own texts: the plain Light, Balanced and Maximum belong to other screens (the reader's
+  // light theme, the poster quality), where many languages say them in another sense or gender.
   const strengths: Array<{ id: Settings["playerSmartStrength"]; label: string; sub: string }> = [
     {
       id: "light",
-      // Its own text: the plain "Light" is the reader's light theme, a colour word in many languages.
-      label: t("shaders.load.light"),
+      label: t("shaders.strength.light"),
       sub: t("No neural upscaler. For laptops and older graphics cards."),
     },
     {
       id: "balanced",
-      label: t("Balanced"),
+      label: t("shaders.strength.balanced"),
       sub: t("A lighter neural upscaler. Runs on most graphics cards."),
     },
     {
       id: "max",
-      label: t("Maximum"),
+      label: t("shaders.strength.max"),
       sub: t("The full chain. Needs a strong graphics card."),
     },
   ];
