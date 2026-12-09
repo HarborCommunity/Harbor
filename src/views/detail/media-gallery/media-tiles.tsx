@@ -1,4 +1,4 @@
-import { Check, Download, ImagePlus, RotateCcw } from "lucide-react";
+import { Check, Download, ImagePlus, Monitor, RotateCcw, Trash2 } from "lucide-react";
 import { Play } from "@/components/icons/play-filled";
 import { HoverTooltip } from "@/components/hover-tooltip";
 import { t } from "@/lib/i18n";
@@ -11,11 +11,13 @@ function TileButton({
   icon,
   label,
   onClick,
+  tone = "default",
   className = "",
 }: {
   icon: React.ReactNode;
   label: string;
   onClick: () => void;
+  tone?: "default" | "danger";
   className?: string;
 }) {
   return (
@@ -27,7 +29,9 @@ function TileButton({
           e.stopPropagation();
           onClick();
         }}
-        className={`flex h-8 w-8 items-center justify-center rounded-full bg-canvas/80 text-ink shadow-[0_4px_14px_rgba(0,0,0,0.45)] backdrop-blur-md transition-transform hover:scale-110 active:scale-90 ${className}`}
+        className={`flex h-8 w-8 items-center justify-center rounded-full shadow-[0_4px_14px_rgba(0,0,0,0.45)] backdrop-blur-md transition-transform hover:scale-110 active:scale-90 ${
+          tone === "danger" ? "bg-red-500/90 text-white hover:bg-red-500" : "bg-canvas/80 text-ink"
+        } ${className}`}
       >
         {icon}
       </button>
@@ -64,7 +68,7 @@ export function VideoTile({
             </span>
           </span>
         </button>
-        <span className="absolute end-2 top-2 opacity-0 transition-opacity group-hover:opacity-100">
+        <span className="absolute end-2 top-2 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
           <TileButton
             icon={<Download size={15} strokeWidth={2.2} />}
             label={t("Download")}
@@ -91,6 +95,8 @@ export function ImageTile({
   posterPinned = false,
   backdropPinned = false,
   pinnable = false,
+  screensaverSaved = false,
+  onToggleScreensaver,
 }: {
   src: string;
   ratio: "landscape" | "portrait";
@@ -102,6 +108,8 @@ export function ImageTile({
   posterPinned?: boolean;
   backdropPinned?: boolean;
   pinnable?: boolean;
+  screensaverSaved?: boolean;
+  onToggleScreensaver?: () => void;
 }) {
   const aspect = ratio === "landscape" ? "aspect-video" : "aspect-[2/3]";
   const pinnedLabel = posterPinned ? t("Show poster") : backdropPinned ? t("Show backdrop") : null;
@@ -127,7 +135,7 @@ export function ImageTile({
           {pinnedLabel}
         </span>
       )}
-      <span className="absolute end-2 top-2 flex items-center gap-1.5 opacity-0 transition-opacity group-hover:opacity-100">
+      <span className="absolute end-2 top-2 flex items-center gap-1.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
         {onSetPoster && (
           <TileButton
             icon={
@@ -159,6 +167,22 @@ export function ImageTile({
             icon={<ImagePlus size={15} strokeWidth={2.2} />}
             label={t("Set as theme backdrop")}
             onClick={onSetBackdrop}
+          />
+        )}
+        {onToggleScreensaver && (
+          <TileButton
+            icon={
+              screensaverSaved ? (
+                <Trash2 size={15} strokeWidth={2.2} />
+              ) : (
+                <Monitor size={15} strokeWidth={2.2} />
+              )
+            }
+            label={
+              screensaverSaved ? t("Remove from screensaver") : t("Add to screensaver (Custom)")
+            }
+            onClick={onToggleScreensaver}
+            tone={screensaverSaved ? "danger" : "default"}
           />
         )}
         <TileButton
@@ -206,7 +230,7 @@ export function LogoTile({
           {t("Show logo")}
         </span>
       )}
-      <span className="absolute end-2 top-2 flex items-center gap-1.5 opacity-0 transition-opacity group-hover:opacity-100">
+      <span className="absolute end-2 top-2 flex items-center gap-1.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
         {onSetLogo && (
           <TileButton
             icon={

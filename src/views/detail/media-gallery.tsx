@@ -6,6 +6,7 @@ import { saveImageToDisk, saveTrailerToDisk } from "@/lib/download/save-binary";
 import { t } from "@/lib/i18n";
 import type { TmdbDetail } from "@/lib/providers/tmdb";
 import { useSettings } from "@/lib/settings";
+import { newScreensaverBackdrop } from "@/lib/screensaver/media";
 import { clearTitleBackdrop, setTitleBackdrop, useTitleBackdrop } from "@/lib/title-backdrop";
 import { clearTitleLogo, setTitleLogo, useTitleLogo } from "@/lib/title-logo";
 import { clearTitlePoster, setTitlePoster, useTitlePoster } from "@/lib/title-poster";
@@ -117,6 +118,31 @@ export function MediaGallery({
     [settings.theme, update, flash],
   );
 
+  const toggleScreensaverBackdrop = useCallback(
+    (url: string) => {
+      const existing = settings.screensaverMedia.find((media) => media.path === url);
+      if (existing) {
+        const next = settings.screensaverMedia.filter((media) => media.id !== existing.id);
+        update({
+          screensaverMedia: next,
+          screensaverMediaId:
+            settings.screensaverMediaId === existing.id
+              ? (next[0]?.id ?? null)
+              : settings.screensaverMediaId,
+        });
+        flash(t("Removed from screensaver"));
+        return;
+      }
+      const media = newScreensaverBackdrop(url, `${title} ${t("Backdrop")}`);
+      update({
+        screensaverMedia: [...settings.screensaverMedia, media],
+        screensaverMediaId: settings.screensaverMediaId ?? media.id,
+      });
+      flash(t("Added to custom screensavers"));
+    },
+    [flash, settings.screensaverMedia, settings.screensaverMediaId, title, update],
+  );
+
   const pinnedLogo = useTitleLogo(metaId);
   const setLogo = useCallback(
     (url: string) => {
@@ -223,6 +249,8 @@ export function MediaGallery({
                 onOpen={() => setLightbox({ images: backdrops, index: i, kind: "backdrops" })}
                 onDownload={() => downloadImage(src, "backdrop", i)}
                 onSetBackdrop={() => setBackdrop(src)}
+                screensaverSaved={settings.screensaverMedia.some((media) => media.path === src)}
+                onToggleScreensaver={() => toggleScreensaverBackdrop(src)}
               />
             ))}
           </MediaRail>
