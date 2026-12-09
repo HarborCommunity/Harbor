@@ -147,6 +147,7 @@ test("a transient HTTP failure does not poison image origin routing", async () =
       "@/lib/manga/upscale/page-color": {},
       "@/lib/manga/upscale/best": {},
       "./chapter-image-cache": { cachedChapterImage: () => null },
+      "@/lib/manga/sources/suwayomi/auth-registry": { isSuwayomiServerUrl: () => false },
       "./reader-utils": {
         fetchImageObjectUrl: async () => {
           nativeCalls++;
@@ -159,6 +160,39 @@ test("a transient HTTP failure does not poison image origin routing", async () =
     assert.equal((await upscale.readBlob("https://fixture.invalid/page.png")).type, "image/png");
     assert.equal(browserCalls, 2);
     assert.equal(nativeCalls, 1);
+  } finally {
+    Object.assign(globalThis, prior);
+  }
+});
+
+test("Suwayomi enhancement uses the reader queue and never bypasses its rate limit", async () => {
+  const prior = { window: globalThis.window, fetch: globalThis.fetch };
+  Object.assign(globalThis, { window: { __TAURI_INTERNALS__: {} } });
+  let queued = 0;
+  let browserCalls = 0;
+  globalThis.fetch = (async () => {
+    browserCalls++;
+    throw Error("browser fetch must not be used");
+  }) as typeof fetch;
+  try {
+    const upscale = load("src/views/manga/manga-reader/manga-upscale.ts", {
+      "@/lib/manga/upscale": {},
+      "@/lib/manga/upscale/eligibility": {},
+      "@/lib/manga/upscale/page-color": {},
+      "@/lib/manga/upscale/best": {},
+      "@/lib/manga/sources/suwayomi/auth-registry": { isSuwayomiServerUrl: () => true },
+      "./chapter-image-cache": {
+        cachedChapterImage: () => null,
+        chapterImageBlob: async () => {
+          queued++;
+          throw Error("HTTP 429");
+        },
+      },
+      "./reader-utils": { IMAGE_FALLBACK_HEADERS: {} },
+    });
+    assert.equal(await upscale.readBlob("http://localhost/page"), null);
+    assert.equal(browserCalls, 0);
+    assert.equal(queued, 1);
   } finally {
     Object.assign(globalThis, prior);
   }

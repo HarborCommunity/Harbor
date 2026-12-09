@@ -48,6 +48,7 @@ export async function warmReaderPages(
       const blob = await chapterImageBlob(page.url, page.headers, {
         priority: "near",
         timeoutMs: 15_000,
+        valid,
       });
       bytes += blob.size;
       warmed.push(page.url);

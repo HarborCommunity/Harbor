@@ -22,6 +22,7 @@ import {
 import { MANGA_PAGE_CACHED_EVENT } from "@/lib/manga/upscale/events";
 import { fetchImageObjectUrl, IMAGE_FALLBACK_HEADERS } from "./reader-utils";
 import { cachedChapterImage } from "./chapter-image-cache";
+import { ReaderImageError } from "./chapter-image-cache-core";
 import { isSuwayomiServerUrl } from "@/lib/manga/sources/suwayomi/auth-registry";
 import { isBatcaveImageUrl } from "./image-request-headers";
 import { gpuJobs, registerVisibleUpscaleDemand } from "@/lib/manga/upscale/gpu-scheduler";
@@ -75,6 +76,8 @@ export function PageImage({
   const { settings } = useSettings();
   const cacheId = cacheKey ?? url;
   const [status, setStatus] = useState<Status>("loading");
+  const [imageError, setImageError] = useState<ReaderImageError | null>(null);
+  const suwayomi = isSuwayomiServerUrl(url);
   const [bust, setBust] = useState(0);
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
   const [headerFailed, setHeaderFailed] = useState(false);
@@ -123,6 +126,7 @@ export function PageImage({
   if (prevUrl.current !== url) {
     prevUrl.current = url;
     setStatus("loading");
+    setImageError(null);
     setBust(0);
     setBlobUrl(null);
     setHeaderFailed(false);
@@ -251,20 +255,23 @@ export function PageImage({
   }, [enhanced, activeCrop]);
 
   useEffect(() => {
-    if (status !== "error" || autoRetried.current) return;
+    // Suwayomi requests already have a bounded, shared retry policy. Do not
+    // start a second retry loop or bypass a server cooldown in the renderer.
+    if (status !== "error" || autoRetried.current || suwayomi) return;
     autoRetried.current = true;
     const id = window.setTimeout(() => {
       setStatus("loading");
       setBust((b) => b + 1);
     }, 1500);
     return () => window.clearTimeout(id);
-  }, [status]);
+  }, [status, suwayomi]);
 
   useLayoutEffect(() => {
     if (!nativeFetch || (deferNativeFetch && !nearViewport)) return;
     let alive = true;
     let created: string | null = null;
     setStatus("loading");
+    setImageError(null);
     const requestHeaders = wantHeaderFetch && headers ? headers : IMAGE_FALLBACK_HEADERS;
     const warmed = bust === 0 ? cachedChapterImage(url, requestHeaders) : undefined;
     if (warmed) {
@@ -281,16 +288,19 @@ export function PageImage({
         created = obj;
         setBlobUrl(obj);
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (!alive) return;
-        if (wantHeaderFetch) failHeaders();
+        if (suwayomi) {
+          setImageError(error instanceof ReaderImageError ? error : null);
+          setStatus("error");
+        } else if (wantHeaderFetch) failHeaders();
         else setStatus("error");
       });
     return () => {
       alive = false;
       if (created) URL.revokeObjectURL(created);
     };
-  }, [url, headers, nativeFetch, wantHeaderFetch, bust, deferNativeFetch, nearViewport]);
+  }, [url, headers, nativeFetch, wantHeaderFetch, bust, deferNativeFetch, nearViewport, suwayomi]);
 
   useEffect(() => {
     setCropState(null);
@@ -337,6 +347,7 @@ export function PageImage({
 
   const handleLoad = (event: React.SyntheticEvent<HTMLImageElement>) => {
     setStatus("loaded");
+    setImageError(null);
     const img = event.currentTarget;
     imgRef.current = img;
     if (img.naturalWidth && img.naturalHeight) {
@@ -785,7 +796,10 @@ export function PageImage({
               setCropState(null);
               return;
             }
-            if (wantHeaderFetch) failHeaders();
+            if (suwayomi) {
+              setImageError(new ReaderImageError("decode"));
+              setStatus("error");
+            } else if (wantHeaderFetch) failHeaders();
             else if (isTauri && !nativeFallback) setNativeFallback(true);
             else setStatus("error");
           }}
@@ -811,6 +825,20 @@ export function PageImage({
       {status === "error" && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-canvas/60 text-center backdrop-blur-sm">
           <span className="text-[13px] font-medium text-ink-muted">{t("Page failed to load")}</span>
+          {suwayomi && imageError && (
+            <span className="max-w-full px-3 text-xs text-ink-subtle">
+              {imageError.kind === "http"
+                ? `Suwayomi: HTTP ${imageError.status}`
+                : imageError.kind === "network"
+                  ? `Suwayomi: ${t("Network error")}`
+                  : imageError.kind === "decode"
+                    ? t("manga.reader.decodeFailed")
+                    : "Suwayomi: " + t("manga.reader.invalidImage")}
+              {imageError.status === 429 && (
+                <span className="block">{t("manga.reader.rateLimited")}</span>
+              )}
+            </span>
+          )}
           <button
             type="button"
             onClick={retry}

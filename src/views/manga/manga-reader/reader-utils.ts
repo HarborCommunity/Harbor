@@ -34,7 +34,7 @@ export async function fetchImageObjectUrl(
   url: string,
   headers: Record<string, string>,
   timeoutMs = 30000,
-  options: { priority?: ImagePriority; refresh?: boolean } = {},
+  options: { priority?: ImagePriority; refresh?: boolean; valid?: () => boolean } = {},
 ): Promise<string> {
   const blob = await chapterImageBlob(url, headers, { timeoutMs, ...options });
   return URL.createObjectURL(blob);
@@ -77,7 +77,7 @@ async function aspectOfBlob(blob: Blob): Promise<number | null> {
   }
 }
 
-async function measureKnownAspect(src: string): Promise<number> {
+async function measureKnownAspect(src: string, valid?: () => boolean): Promise<number> {
   const known = knownPageAspect(src);
   if (known) return known;
   const supplied = pageHeadersFor(src);
@@ -94,6 +94,7 @@ async function measureKnownAspect(src: string): Promise<number> {
       const blob = await chapterImageBlob(src, headers, {
         priority: "near",
         timeoutMs: 15_000,
+        valid,
       });
       aspect = await aspectOfBlob(blob);
     } catch {
@@ -121,7 +122,7 @@ export async function measureSpreadAspects(
     while (valid() && next < urls.length) {
       const i = next++;
       if (aspects[i]) continue;
-      const aspect = await measureKnownAspect(urls[i]!).catch(() => 0);
+      const aspect = await measureKnownAspect(urls[i]!, valid).catch(() => 0);
       if (!valid()) return;
       aspects[i] = aspect;
       if (aspect > 0) onAspect?.(i, aspect);
