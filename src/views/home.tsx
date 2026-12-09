@@ -22,6 +22,7 @@ import {
   applyHomeRowCustomization,
   effectiveOrder,
   homeRowAddonLabel,
+  leadWithUnplacedRows,
   moveRow,
   renameRow,
   resetHomeRows,
@@ -194,16 +195,21 @@ function unrepresentedCwItems(manual: LibraryItem[], pool: LibraryItem[]): Libra
   return out;
 }
 
+const NO_SEASONAL_ROWS: HomeRow[] = [];
+
 export function Home({
   active = true,
   onReady,
   seasonalInvitation,
   seasonalInvitationPlacement = "small",
+  seasonalRows = NO_SEASONAL_ROWS,
 }: {
   active?: boolean;
   onReady?: () => void;
   seasonalInvitation?: ReactNode;
   seasonalInvitationPlacement?: "small" | "below-hero";
+  /** Rows a seasonal event adds to Home; they can be moved and hidden like any other row. */
+  seasonalRows?: HomeRow[];
 }) {
   const selfStarted = isProfilerRunning() ? performance.now() : null;
   const { authKey, user } = useAuth();
@@ -1236,6 +1242,7 @@ export function Home({
     const key = settings.homeRows.heroSource;
     if (!key) return null;
     const all = [
+      ...seasonalRows,
       ...personalRows,
       ...traktRows,
       ...simklRows,
@@ -1247,6 +1254,7 @@ export function Home({
     return hit && hit.metas.some((m) => m.background || m.poster) ? hit : null;
   }, [
     settings.homeRows.heroSource,
+    seasonalRows,
     personalRows,
     traktRows,
     simklRows,
@@ -1399,7 +1407,10 @@ export function Home({
     ? t(top10Source)
     : t("Top 10 {name}", { name: t(top10Source) });
 
-  const homeRowsCustom = settings.homeRows;
+  const homeRowsCustom = useMemo(
+    () => leadWithUnplacedRows(settings.homeRows, seasonalRows),
+    [settings.homeRows, seasonalRows],
+  );
   const newEpisodesHidden = homeRowsCustom.hidden.includes("new-episodes");
   const {
     episodes: newEpisodes,
@@ -1483,6 +1494,7 @@ export function Home({
   const pinnedRows = usePinnedRows();
   const filterableRows = useMemo(
     () => [
+      ...seasonalRows,
       ...listHomeRows,
       ...collectionHomeRows,
       ...pinnedRows,
@@ -1496,6 +1508,7 @@ export function Home({
       ...animeRows,
     ],
     [
+      seasonalRows,
       listHomeRows,
       collectionHomeRows,
       pinnedRows,

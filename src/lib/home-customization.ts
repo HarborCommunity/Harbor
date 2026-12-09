@@ -40,6 +40,19 @@ export function applyHomeRowCustomization(
   return ordered;
 }
 
+/**
+ * A saved order sends every row it has never seen to the end. Rows that are on Home only for
+ * a while lead instead, until an order that names them is saved.
+ */
+export function leadWithUnplacedRows(
+  custom: HomeRowCustomization,
+  rows: HomeRow[],
+): HomeRowCustomization {
+  if (custom.order.length === 0) return custom;
+  const unplaced = rows.map((row) => row.key).filter((key) => !custom.order.includes(key));
+  return unplaced.length > 0 ? { ...custom, order: [...unplaced, ...custom.order] } : custom;
+}
+
 export function isRowHidden(custom: HomeRowCustomization, key: string): boolean {
   return custom.hidden.includes(key);
 }
