@@ -96,11 +96,9 @@ jobs:
       - name: Test
         run: vp run test
 
-      # Stdlib-only Python tests that no other PR job runs; the macOS-only ones stay in the build workflows.
+      # Stdlib-only Python tests. A case that needs macOS skips itself with skipUnless; -v prints each skip.
       - name: Python tests
-        run: |
-          python3 tests/test_moonshine_worker.py
-          python3 tests/test_unrar_cpu_detection.py
+        run: python3 -m unittest discover -s tests -p "test_*.py" -v
 
   native:
     name: Native
