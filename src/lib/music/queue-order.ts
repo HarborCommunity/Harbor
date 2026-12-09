@@ -19,6 +19,15 @@ type Modes = { shuffle: boolean; repeat: "off" | "all" | "one" };
  * permutation the list can read ahead of. Playback and the list therefore agree by
  * construction rather than by accident.
  */
+function deal(keys: string[], random: () => number): string[] {
+  const out = [...keys];
+  for (let i = out.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
 export class MusicQueueOrder {
   private visited = new Set<string>();
   private history: string[] = [];
@@ -26,6 +35,7 @@ export class MusicQueueOrder {
   private order: string[] = [];
   // The lap dealt for after the wrap under repeat all, so the preview and the advance agree on it.
   private nextLap: string[] = [];
+  private nextLapFor: string[] | null = null;
   private signature = "";
 
   snapshot(queue: MusicTrack[], index: number, shuffle: boolean): QueueOrderSnapshot {
@@ -48,7 +58,6 @@ export class MusicQueueOrder {
     this.history = clean(value.history);
     this.forward = clean(value.forward);
     this.order = clean(value.order);
-    this.nextLap = [];
     this.signature = typeof value.signature === "string" ? value.signature : "";
   }
 
@@ -57,7 +66,6 @@ export class MusicQueueOrder {
     this.history = [];
     this.forward = [];
     this.order = [];
-    this.nextLap = [];
     this.signature = "";
   }
 
@@ -73,29 +81,27 @@ export class MusicQueueOrder {
     if (!stale) return this.order;
 
     // The track already playing keeps its place at the head, the rest are dealt behind it.
-    const rest = keys.filter((key) => key !== currentKey);
-    for (let i = rest.length - 1; i > 0; i -= 1) {
-      const j = Math.floor(random() * (i + 1));
-      [rest[i], rest[j]] = [rest[j], rest[i]];
-    }
+    const rest = deal(
+      keys.filter((key) => key !== currentKey),
+      random,
+    );
     this.order = currentKey ? [currentKey, ...rest] : rest;
-    this.nextLap = [];
     this.signature = signature;
     return this.order;
   }
 
-  /** A fresh permutation for the next lap that never opens with the track closing this one. */
+  /** A fresh permutation for the next lap; the last few songs of this lap stay out of its first few. */
   private lapAfter(order: string[], random: () => number): string[] {
-    if (this.nextLap.length === order.length) return this.nextLap;
-    const last = order[order.length - 1];
-    const rest = order.filter((key) => key !== last);
-    for (let i = rest.length - 1; i > 0; i -= 1) {
-      const j = Math.floor(random() * (i + 1));
-      [rest[i], rest[j]] = [rest[j], rest[i]];
-    }
-    rest.splice(1 + Math.floor(random() * rest.length), 0, last);
-    this.nextLap = rest;
-    return rest;
+    if (this.nextLapFor === order) return this.nextLap;
+    const gap = Math.min(3, Math.floor(order.length / 2));
+    const tail = new Set(order.slice(order.length - gap));
+    const fresh = deal(
+      order.filter((key) => !tail.has(key)),
+      random,
+    );
+    this.nextLap = [...fresh.slice(0, gap), ...deal([...fresh.slice(gap), ...tail], random)];
+    this.nextLapFor = order;
+    return this.nextLap;
   }
 
   /** The tracks that will actually play next, so a list can show the truth. */
@@ -116,7 +122,8 @@ export class MusicQueueOrder {
     const order = this.shuffledOrder(queue, index, random);
     const byKey = new Map(queue.map((track) => [queueTrackKey(track), track]));
     const currentKey = queue[index] ? queueTrackKey(queue[index]) : "";
-    const at = order.indexOf(currentKey);
+    // next() resumes from the last "play next" pick it consumes, so the walk starts there too.
+    const at = order.indexOf(this.forward.find((key) => byKey.has(key)) ?? currentKey);
     const out: MusicTrack[] = [];
     // The queued "play next" picks are consumed first, so they lead the preview too.
     for (let i = this.forward.length - 1; i >= 0 && out.length < count; i -= 1) {
@@ -208,7 +215,6 @@ export class MusicQueueOrder {
         const head = lap.find((key) => key !== currentKey && byKey.has(key));
         if (!head) break;
         this.order = lap;
-        this.nextLap = [];
         this.visited.clear();
         if (currentKey) this.visited.add(currentKey);
         return remember(byKey.get(head)!);
