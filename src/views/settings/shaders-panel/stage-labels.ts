@@ -16,8 +16,8 @@ export const CONTENT_LABEL: Record<ShaderContent, string> = {
   live: "Live action",
 };
 
-// Ids, not plain words: on other screens the plain Light is a colour theme and the plain Quality a
-// stream's quality, and several languages read the plain Heavy as a font weight.
+// Ids, not plain words: the plain Light is translated as the colour word and the plain Quality as
+// a stream's quality, and several languages read the plain Heavy as a font weight.
 export const TIER_LABEL: Record<ShaderCatalogEntry["tier"], string> = {
   fast: "shaders.load.light",
   quality: "shaders.load.quality",
@@ -29,3 +29,10 @@ export const TIER_LOAD: Record<ShaderCatalogEntry["tier"], string> = {
   quality: "Moderate load on the graphics card.",
   heavy: "Heavy on the graphics card.",
 };
+
+export function appliesLabel(content: ShaderContent): string {
+  if (content === "hdr") return "Applies only to HDR sources when you play them.";
+  if (content === "anime") return "Applies to anime when you play it.";
+  if (content === "live") return "Applies to live action when you play it.";
+  return "Applies when you play something. Only visibly changes the picture when the video is being scaled.";
+}

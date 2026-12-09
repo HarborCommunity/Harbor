@@ -37,6 +37,9 @@ const readerTools: Record<string, string> = {
   "Previous track": "前の曲",
   "Next track": "次の曲",
   "Music volume": "音楽の音量",
+  "reader.paper.dark": "ダーク",
+  "reader.paper.dim": "やや暗め",
+  "reader.paper.light": "ライト",
 };
 
 export default readerTools;

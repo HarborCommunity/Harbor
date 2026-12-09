@@ -37,6 +37,9 @@ const readerTools: Record<string, string> = {
   "Previous track": "المقطع السابق",
   "Next track": "المقطع التالي",
   "Music volume": "مستوى صوت الموسيقى",
+  "reader.paper.dark": "داكن",
+  "reader.paper.dim": "خافت",
+  "reader.paper.light": "فاتح",
 };
 
 export default readerTools;

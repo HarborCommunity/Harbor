@@ -4,7 +4,8 @@ import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
 import { Segmented, ToggleRow } from "../shared";
 import { SettingRow, Nested } from "../kit";
-import { appliesLabel, segmentedWide, TIER_LOAD } from "./stages";
+import { segmentedWide } from "../segmented-wide";
+import { appliesLabel, TIER_LOAD } from "./stage-labels";
 
 export function ShaderRow({ entry }: { entry: ShaderCatalogEntry }) {
   const { settings, update } = useSettings();
