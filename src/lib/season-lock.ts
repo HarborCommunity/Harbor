@@ -1,13 +1,20 @@
-import type { PlaybackEntry } from "./playback-history";
+import { streamMatchesSource, type PlaybackEntry } from "./playback-history";
 import {
   persistablePlaybackIdentity,
   persistablePlaybackKey,
   persistablePlaybackPreference,
 } from "./player/playback-history-source";
 
-export type SeasonLockEntry = PlaybackEntry & { seriesWide?: boolean };
+export type SeasonLockEntry = PlaybackEntry & {
+  seriesWide?: boolean;
+  /** The episode on which this source lost an automatic start to another stream. */
+  lostOn?: string;
+};
+
+type SourceStream = Parameters<typeof streamMatchesSource>[0];
 
 const STORAGE_KEY = "harbor.season-lock.v1";
+const ANIME_ID_RE = /^(kitsu|mal|anilist|anidb):/;
 const TTL_MS = 120 * 24 * 60 * 60 * 1000;
 const MAX_ENTRIES = 300;
 
@@ -18,6 +25,7 @@ function persistableLock(key: string, value: SeasonLockEntry): SeasonLockEntry {
       ? { title: "Direct stream", parsedTitle: undefined }
       : {}),
     ...(typeof value.seriesWide === "boolean" ? { seriesWide: value.seriesWide } : {}),
+    ...(typeof value.lostOn === "string" ? { lostOn: value.lostOn } : {}),
   };
 }
 
@@ -97,4 +105,52 @@ export function clearSeasonLock(metaId: string, season?: number | null): void {
   if (season != null) delete all[`${metaId}|s${season}`];
   delete all[`${metaId}|all`];
   writeAll(all);
+}
+
+/**
+ * A source the user picked for an episode becomes the one kept for its season.
+ * An anime entry keeps one source for all of its episodes, as the picker does.
+ */
+export function saveChosenSeasonSource(
+  meta: { id: string; type?: string },
+  episode: { season?: number | null } | null | undefined,
+  entry: Omit<PlaybackEntry, "savedAt">,
+): void {
+  if (!episode) return;
+  const animeId = ANIME_ID_RE.test(meta.id);
+  if (meta.type !== "series" && !animeId) return;
+  saveSeasonLock(meta.id, entry, animeId ? null : (episode.season ?? null), animeId);
+}
+
+/**
+ * Called when a stream started by itself. True when the season's kept source
+ * stays as it is. The kept source may lose the automatic start of one episode
+ * to another stream, for whatever reason: it failed, or it was not listed. When
+ * it loses a second, different episode it is let go, so a source that no longer
+ * plays cannot hold the season. A pick by the user starts the count over.
+ */
+export function keepSeasonLockOnAutomaticPlay(
+  meta: { id: string },
+  episode: { season?: number | null; episode?: number | null },
+  played: SourceStream,
+): boolean {
+  const all = readAll();
+  const id = persistablePlaybackIdentity(meta.id);
+  const animeId = ANIME_ID_RE.test(meta.id);
+  const seasonal = animeId || episode.season == null ? null : `${id}|s${episode.season}`;
+  const key = seasonal && all[seasonal] ? seasonal : `${id}|all`;
+  const kept = all[key];
+  if (!kept) return false;
+  if (streamMatchesSource(played, kept)) {
+    all[key] = { ...kept, savedAt: Date.now() };
+  } else {
+    // An anime episode can arrive with Kitsu's season or IMDb's, so only its number is compared.
+    const lostOn = animeId
+      ? `${episode.episode ?? ""}`
+      : `${episode.season ?? ""}:${episode.episode ?? ""}`;
+    if (kept.lostOn && kept.lostOn !== lostOn) return false;
+    all[key] = { ...kept, lostOn };
+  }
+  writeAll(all);
+  return true;
 }

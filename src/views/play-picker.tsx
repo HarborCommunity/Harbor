@@ -46,7 +46,7 @@ import {
   preferredSourceAddonPending,
   streamOfferedByAddon,
 } from "@/lib/playback-history";
-import { readSeasonLock } from "@/lib/season-lock";
+import { keepSeasonLockOnAutomaticPlay, readSeasonLock } from "@/lib/season-lock";
 import { continuationStream } from "@/lib/player/continue-playback";
 import { useSettings } from "@/lib/settings";
 import type { ParsedStream, ScoredStream, Tier } from "@/lib/streams/types";
@@ -788,6 +788,10 @@ export function PlayPicker({
     ],
   );
 
+  const keepSeasonLock = useCallback(
+    (stream: ScoredStream) => !!episode && keepSeasonLockOnAutomaticPlay(meta, episode, stream),
+    [meta, episode],
+  );
   const {
     onPlay,
     onCache,
@@ -812,6 +816,7 @@ export function PlayPicker({
     debrids,
     isCached,
     seasonLock,
+    keepSeasonLock,
     p2pAutoConsent,
     streamMode: settings.streamMode,
     inSession,
