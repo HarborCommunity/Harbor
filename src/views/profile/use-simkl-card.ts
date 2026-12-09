@@ -31,9 +31,10 @@ export type SimklCardController = {
 export function simklPublishSnapshot(
   state: SimklCardState,
   username: string | null,
+  previous?: SimklPublished | null,
 ): SimklPublished | null | undefined {
   if (state.kind === "disconnected") return null;
-  if (state.kind !== "ready") return undefined;
+  if (state.kind !== "ready" || state.stats.kind === "loading") return undefined;
   const s = state.stats.kind === "ready" ? state.stats.stats : null;
   return {
     username: username || null,
@@ -48,7 +49,8 @@ export function simklPublishSnapshot(
           totalCompleted: s.totalCompleted,
           lastWatchedAt: publishedLastWatched(s.lastWatchedAt),
         }
-      : null,
+      : // A failed stats call keeps the counts already published instead of erasing them.
+        (previous?.stats ?? null),
   };
 }
 

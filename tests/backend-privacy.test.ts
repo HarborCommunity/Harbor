@@ -513,6 +513,18 @@ test("crowd lookups send only what the server matches on", async () => {
   );
   const url = new URL(requests.at(-1)?.url ?? "");
   assert.deepEqual([...url.searchParams.keys()].sort(), ["mh", "sub"]);
+  requests.length = 0;
+  await lookupCrowdSync(
+    { cues, durationSec: 5400, moviehash: "/home/ann/x.mkv" } as Parameters<
+      typeof lookupCrowdSync
+    >[0],
+    { baseUrl: "https://sync.example" },
+  );
+  assert.deepEqual(
+    [...new URL(requests.at(-1)?.url ?? "").searchParams.keys()],
+    ["sub"],
+    "a value that is not a 16-hex file hash is not sent",
+  );
   assert.deepEqual(Object.keys(crowdConfigFromSettings({}) ?? {}).sort(), [
     "baseUrl",
     "optOut",
@@ -554,6 +566,13 @@ test("bug reports name the WebView engine, not the raw user agent or window size
     "WebKit",
   );
   assert.equal(bug.webviewEngine(""), "");
+  assert.equal(
+    bug.webviewEngine(
+      "Mozilla/5.0 (Linux; Android 13; SM-T870 Build/TP1A.220624.014; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.6778.39 Safari/537.36",
+    ),
+    "Chrome/131",
+    "Android WebView: engine and major only, no Android version or device model",
+  );
   const sent: FormData[] = [];
   const realFetch = globalThis.fetch;
   globalThis.fetch = (async (_url: string, init: RequestInit = {}) => {
@@ -709,6 +728,84 @@ test("the Simkl card publishes its last-watched time cut to the hour", async () 
   ]);
   assert.equal(simklPublishSnapshot({ kind: "disconnected" }, null), null);
   assert.equal(simklPublishSnapshot({ kind: "loading" }, "ann"), undefined);
+  type State = Parameters<typeof simklPublishSnapshot>[0];
+  assert.equal(
+    simklPublishSnapshot({ kind: "ready", profile, stats: { kind: "loading" } } as State, "ann"),
+    undefined,
+    "loading stats publish nothing yet",
+  );
+  const kept = { ...stats, lastWatchedAt: "2026-12-08T16:00:00.000Z" };
+  const failed = simklPublishSnapshot(
+    { kind: "ready", profile, stats: { kind: "unavailable" } } as State,
+    "ann",
+    { ...snap!, stats: kept },
+  );
+  assert.deepEqual(failed?.stats, kept, "a failed stats call keeps the published counts");
+});
+
+test("a visitor sees an hour-cut Simkl time as at least an hour ago", async () => {
+  const { readFileSync } = await import("node:fs");
+  const ts = (await import("typescript")).default;
+  const source = readFileSync(
+    new URL("../src/views/profile/simkl-card.tsx", import.meta.url),
+    "utf8",
+  );
+  const tree = ts.createSourceFile("simkl-card.tsx", source, ts.ScriptTarget.Latest, true);
+  const fn = tree.statements.find(
+    (node) => ts.isFunctionDeclaration(node) && node.name?.text === "PublishedSimklCard",
+  )!;
+  const code = ts.transpileModule(fn.getText(tree), {
+    compilerOptions: {
+      target: ts.ScriptTarget.ES2022,
+      module: ts.ModuleKind.CommonJS,
+      jsx: ts.JsxEmit.React,
+    },
+  }).outputText;
+  const { visitorLastWatched } = await import("../src/lib/simkl/profile");
+  const shown: Array<string | null> = [];
+  const React = {
+    createElement: (type: unknown, props: Record<string, unknown> | null) => {
+      if (type === "Identity") shown.push(props?.lastWatchedAt as string | null);
+      return null;
+    },
+  };
+  const exports: { PublishedSimklCard?: (props: unknown) => unknown } = {};
+  new Function(
+    "React",
+    "useT",
+    "visitorLastWatched",
+    "Identity",
+    "StatsRow",
+    "SimklMark",
+    "exports",
+    code + "\nexports.PublishedSimklCard = PublishedSimklCard;",
+  )(
+    React,
+    () => (key: string) => key,
+    visitorLastWatched,
+    "Identity",
+    "StatsRow",
+    "SimklMark",
+    exports,
+  );
+  const tenMinutesAgo = new Date(Math.floor((Date.now() - 600_000) / 3_600_000) * 3_600_000);
+  exports.PublishedSimklCard!({
+    published: {
+      username: "ann",
+      displayName: "Ann",
+      avatar: null,
+      profileUrl: null,
+      accountType: null,
+      stats: {
+        moviesCompleted: 1,
+        showsCompleted: 1,
+        totalCompleted: 2,
+        lastWatchedAt: tenMinutesAgo.toISOString(),
+      },
+    },
+  });
+  assert.equal(shown.length, 1);
+  assert.ok(Date.now() - Date.parse(shown[0]!) >= 3_600_000, `${shown[0]}`);
 });
 
 test("the published Simkl last-watched time is cut to the hour", async () => {

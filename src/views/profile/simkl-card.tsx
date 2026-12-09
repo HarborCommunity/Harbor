@@ -198,13 +198,13 @@ export function SimklCard({
   const pushedRef = useRef("");
   useEffect(() => {
     if (!isOwner) return;
-    const snap = simklPublishSnapshot(state, username);
+    const snap = simklPublishSnapshot(state, username, published);
     if (snap === undefined) return;
     const key = JSON.stringify(snap);
     if (key === pushedRef.current) return;
     pushedRef.current = key;
     void socialPatch("/social/me/profile", { simkl: snap }).catch(() => {});
-  }, [isOwner, state, username]);
+  }, [isOwner, state, username, published]);
 
   if (!isOwner) {
     if (!published || (!published.displayName && !published.username)) return null;

@@ -154,7 +154,7 @@ export async function lookupCrowdSync(
   if (cached && cached.expires > now) return cached.value;
   // The server keys lookups on `sub` and `mh` only; the duration stays in the local cache key.
   const params = new URLSearchParams({ sub });
-  if (ctx.moviehash) params.set("mh", ctx.moviehash);
+  if (ctx.moviehash && /^[0-9a-f]{16}$/.test(ctx.moviehash)) params.set("mh", ctx.moviehash);
   const res = await timedFetch(
     apiUrl(cfg.baseUrl, `/api/v1/lookup?${params.toString()}`),
     { method: "GET", headers: jsonHeaders(cfg, false) },
