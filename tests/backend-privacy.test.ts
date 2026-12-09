@@ -451,7 +451,246 @@ test("crowd sync reports leave out the IMDb id and audio fingerprint", async () 
   );
   assert.equal(ok, true);
   const sent = requests.at(-1)?.body ?? {};
-  assert.equal(sent.imdbId, undefined);
-  assert.equal(sent.chromaprint, undefined);
+  assert.deepEqual(Object.keys(sent).sort(), [
+    "confidence",
+    "durationMs",
+    "moviehash",
+    "offsetMs",
+    "ratio",
+    "subTimelineHash",
+  ]);
   assert.equal(sent.moviehash, "0123456789abcdef", "the file hash still identifies the release");
+});
+
+test("crowd feedback sends only the subtitle hash and the verdict", async () => {
+  const { reportCrowdFeedback } = await import("../src/lib/subtitles/autosync/crowd-db");
+  const cues = Array.from({ length: 12 }, (_, i) => [i * 5, i * 5 + 2] as [number, number]);
+  requests.length = 0;
+  await reportCrowdFeedback(cues, true, { baseUrl: "https://sync.example" });
+  assert.deepEqual(Object.keys(requests.at(-1)?.body ?? {}).sort(), ["good", "subTimelineHash"]);
+});
+
+test("crowd lookups send only what the server matches on", async () => {
+  const { lookupCrowdSync, crowdConfigFromSettings } =
+    await import("../src/lib/subtitles/autosync/crowd-db");
+  const cues = Array.from({ length: 12 }, (_, i) => [i * 7, i * 7 + 3] as [number, number]);
+  requests.length = 0;
+  await lookupCrowdSync(
+    { cues, durationSec: 5400, moviehash: "fedcba9876543210" } as Parameters<
+      typeof lookupCrowdSync
+    >[0],
+    { baseUrl: "https://sync.example" },
+  );
+  const url = new URL(requests.at(-1)?.url ?? "");
+  assert.deepEqual([...url.searchParams.keys()].sort(), ["mh", "sub"]);
+  assert.deepEqual(Object.keys(crowdConfigFromSettings({}) ?? {}).sort(), [
+    "baseUrl",
+    "optOut",
+    "userAgent",
+  ]);
+});
+
+test("stats pushes carry only the counts", async () => {
+  const auth = await import("../src/lib/theme-auth");
+  const { reportOwnProfileWrite } = await import("../src/lib/social/own-profile-sink");
+  const { pushStats } = await import("../src/lib/social/stats-sync");
+  auth.applyAuthResult({
+    token: "ts",
+    refresh: "rs",
+    user: { id: "us", username: "q", handle: "q" },
+  });
+  reportOwnProfileWrite({ handle: "q", isOwner: true, shareActivity: true });
+  requests.length = 0;
+  await pushStats(10, 2, 3, 4, 500);
+  const body = requests.find((r) => r.url.includes("/u/me/stats"))?.body ?? {};
+  assert.deepEqual(Object.keys(body).sort(), [
+    "episodesWatched",
+    "mangaRead",
+    "minutesWatched",
+    "moviesWatched",
+    "watched",
+  ]);
+});
+
+test("bug reports name the WebView engine, not the raw user agent or window size", async () => {
+  const bug = await import("../src/lib/bug-report");
+  const winUa =
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.2903.86";
+  assert.equal(bug.webviewEngine(winUa), "Edge/131");
+  assert.equal(
+    bug.webviewEngine(
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15 (KHTML, like Gecko)",
+    ),
+    "WebKit",
+  );
+  assert.equal(bug.webviewEngine(""), "");
+  const sent: FormData[] = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (_url: string, init: RequestInit = {}) => {
+    sent.push(init.body as FormData);
+    return new Response(JSON.stringify({ id: "r1" }), { status: 200 });
+  }) as typeof fetch;
+  try {
+    const diag = await bug.collectDiagnostics({
+      playerEngine: "mpv",
+      region: "US",
+      hasTmdb: false,
+      hasRpdb: false,
+      hasTrakt: false,
+      hasStremio: false,
+      debridCount: 0,
+      addonCount: 0,
+      iptvCount: 0,
+    });
+    await bug.submitBugReport(
+      {
+        summary: "Something broke",
+        severity: "normal",
+        steps: "",
+        expected: "",
+        actual: "",
+        reporterName: "",
+        reporterGithub: "",
+        reporterContact: "",
+        consentCredit: false,
+        files: [],
+      },
+      diag,
+    );
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  const form = sent.at(-1)!;
+  assert.deepEqual([...new Set(form.keys())].sort(), [
+    "actual",
+    "app_version",
+    "consent_credit",
+    "diagnostics",
+    "expected",
+    "locale",
+    "os",
+    "os_version",
+    "reporter_contact",
+    "reporter_github",
+    "reporter_name",
+    "severity",
+    "steps",
+    "summary",
+    "ua",
+  ]);
+  assert.equal(form.get("ua"), bug.webviewEngine(navigator.userAgent));
+  assert.ok(!String(form.get("ua")).includes("Mozilla"), "never the full user agent");
+});
+
+test("live watching shares what the profile card shows, not when the session began", async (t) => {
+  const { hookHarness } = await import("./helpers/hook-harness.ts");
+  const patches: Array<Record<string, unknown>> = [];
+  let feed: ((s: unknown) => void) | null = null;
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  const timers = { setTimeout, clearTimeout, setInterval, clearInterval };
+  Object.assign(globalThis, { window: timers });
+  const share = hookHarness("src/lib/social/watch-presence.ts", "useWatchShare", {
+    "@/lib/discord/presence": {
+      subscribeActivity: (fn: (s: unknown) => void) => {
+        feed = fn;
+        return () => (feed = null);
+      },
+    },
+    "./client": {
+      socialPatch: async (_path: string, body: Record<string, unknown>) => void patches.push(body),
+    },
+    "@/lib/theme-auth": { currentAuthor: () => ({ id: "u", handle: "h" }) },
+    "@/lib/settings": { useSettings: () => ({ settings: { shareWatchPresence: true } }) },
+    "./watch-sharing": { useSharesWatchActivity: () => true },
+  });
+  try {
+    share.render();
+    feed!({
+      party: null,
+      playback: {
+        title: "Some Show",
+        metaId: "tt1",
+        metaType: "series",
+        subtitle: "S1 E2",
+        posterUrl: "https://img.example/p.jpg",
+        paused: false,
+        durationSec: 1500,
+        positionSec: 300,
+      },
+    });
+    t.mock.timers.tick(3000);
+    const watching = patches.at(-1)?.watching as Record<string, unknown>;
+    assert.ok(watching, "a payload was sent");
+    assert.deepEqual(
+      Object.keys(watching)
+        .filter((k) => watching[k] !== undefined)
+        .sort(),
+      [
+        "durationSec",
+        "kind",
+        "metaId",
+        "metaType",
+        "positionAt",
+        "positionSec",
+        "posterUrl",
+        "sub",
+        "title",
+      ],
+    );
+  } finally {
+    share.unmount();
+    delete (globalThis as { window?: unknown }).window;
+  }
+});
+
+test("the Simkl card publishes its last-watched time cut to the hour", async () => {
+  const { simklPublishSnapshot } = await import("../src/views/profile/use-simkl-card");
+  const profile = {
+    userId: 7,
+    displayName: "Ann",
+    avatarUrl: null,
+    joinedAt: "2020-01-01T00:00:00Z",
+    bio: "private bio",
+    location: "Athens",
+    gender: null,
+    accountType: "free",
+    profileUrl: "https://simkl.com/ann",
+  };
+  const stats = {
+    moviesCompleted: 3,
+    showsCompleted: 2,
+    totalCompleted: 5,
+    lastWatchedAt: "2026-12-08T17:43:21.456Z",
+  };
+  const snap = simklPublishSnapshot(
+    { kind: "ready", profile, stats: { kind: "ready", stats } } as Parameters<
+      typeof simklPublishSnapshot
+    >[0],
+    "ann",
+  );
+  assert.equal(snap?.stats?.lastWatchedAt, "2026-12-08T17:00:00.000Z");
+  assert.deepEqual(Object.keys(snap ?? {}).sort(), [
+    "accountType",
+    "avatar",
+    "displayName",
+    "profileUrl",
+    "stats",
+    "username",
+  ]);
+  assert.equal(simklPublishSnapshot({ kind: "disconnected" }, null), null);
+  assert.equal(simklPublishSnapshot({ kind: "loading" }, "ann"), undefined);
+});
+
+test("the published Simkl last-watched time is cut to the hour", async () => {
+  const { publishedLastWatched, visitorLastWatched } = await import("../src/lib/simkl/profile");
+  assert.equal(publishedLastWatched("2026-12-08T17:43:21.456Z"), "2026-12-08T17:00:00.000Z");
+  assert.equal(publishedLastWatched(null), null);
+  assert.equal(publishedLastWatched("not a date"), null);
+  const now = Date.parse("2026-12-08T17:45:00.000Z");
+  assert.equal(
+    visitorLastWatched("2026-12-08T17:00:00.000Z", now),
+    "2026-12-08T16:45:00.000Z",
+    "an hour-cut time never reads as minutes ago",
+  );
+  assert.equal(visitorLastWatched("2026-12-07T09:00:00.000Z", now), "2026-12-07T09:00:00.000Z");
 });

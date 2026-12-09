@@ -1115,14 +1115,9 @@ export function ProfileSettings({
                         role="switch"
                         aria-checked={settings.showLetterboxdCard}
                         aria-label={t("Show your Letterboxd card")}
-                        onClick={() => {
-                          const next = !settings.showLetterboxdCard;
-                          updateSettings({ showLetterboxdCard: next });
-                          if (!next)
-                            void socialPatch("/social/me/profile", { letterboxd: null }).catch(
-                              () => {},
-                            );
-                        }}
+                        onClick={() =>
+                          updateSettings({ showLetterboxdCard: !settings.showLetterboxdCard })
+                        }
                         style={{ minHeight: 0 }}
                         className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors ${settings.showLetterboxdCard ? "bg-accent" : "bg-edge"}`}
                       >
