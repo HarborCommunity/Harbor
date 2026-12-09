@@ -51,6 +51,7 @@ export function PageImage({
   deferNativeFetch = false,
   cropBorders = false,
   preserveVerticalGaps = false,
+  onAspect,
 }: {
   url: string;
   headers?: Record<string, string>;
@@ -66,6 +67,7 @@ export function PageImage({
   deferNativeFetch?: boolean;
   cropBorders?: boolean;
   preserveVerticalGaps?: boolean;
+  onAspect?: (aspect: number) => void;
 }) {
   const t = useT();
   const { settings } = useSettings();
@@ -335,8 +337,10 @@ export function PageImage({
     setStatus("loaded");
     const img = event.currentTarget;
     imgRef.current = img;
-    if (img.naturalWidth && img.naturalHeight)
+    if (img.naturalWidth && img.naturalHeight) {
       dimensions.current = { url, width: img.naturalWidth, height: img.naturalHeight };
+      if (!activeCrop) onAspect?.(img.naturalHeight / img.naturalWidth);
+    }
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     noteRenderedPageWidth(
       (img.getBoundingClientRect().width * dpr) /

@@ -287,7 +287,11 @@ export function MangaReader({
   const paged = effMode === "paged" || double || book;
   const rtl = prefs.rtl;
   const autoNext = prefs.autoNextChapter;
-  const aspects = useSpreadAspects(
+  const {
+    aspects,
+    ready: spreadLayoutReady,
+    reportAspect,
+  } = useSpreadAspects(
     pageUrls,
     (double || book) && prefs.smartSpreads,
     loadedChapterKey === chapterKey ? preparedAspects : undefined,
@@ -297,16 +301,14 @@ export function MangaReader({
     [total, aspects, prefs.smartSpreads, prefs.singleCover],
   );
   const smartBook = book && (prefs.smartSpreads || prefs.singleCover || prefs.cropBorders);
-  const bookLayoutReady = !prefs.smartSpreads || aspects.length === total;
+  const bookLayoutReady = !prefs.smartSpreads || spreadLayoutReady;
   const widePages = useMemo(
     () => (prefs.smartSpreads ? aspects.flatMap((a, i) => (a > 0 && a <= 0.95 ? [i] : [])) : []),
     [aspects, prefs.smartSpreads],
   );
   const BookComponent = smartBook ? SmartBookFlip : BookFlip;
   const lastStart = double ? (spreads.at(-1)?.[0] ?? 0) : total - 1;
-  useEffect(() => {
-    if (double && total > 0) setCurrentPage((p) => (p >= total ? p : spreadAt(spreads, p)[0]));
-  }, [double, total, spreads]);
+  // Keep the source-page anchor when late dimensions refine a spread.
   const complete = paged && currentPage >= total && total > 0;
   const bookSpreadLast =
     book && bookSpread
@@ -1945,8 +1947,9 @@ export function MangaReader({
             ) : double ? (
               orderedSpread.map((i, slot) => (
                 <PageImage
-                  key={i}
+                  key={pageCacheKey(i)}
                   cropBorders={prefs.cropBorders}
+                  onAspect={(value) => reportAspect(i, value)}
                   inline
                   spreadSide={
                     orderedSpread.length === 2 ? (slot === 0 ? "left" : "right") : undefined
@@ -1960,6 +1963,7 @@ export function MangaReader({
               ))
             ) : (
               <PageImage
+                key={pageCacheKey(displayPage)}
                 cropBorders={prefs.cropBorders}
                 url={pages[displayPage]?.url ?? ""}
                 headers={pages[displayPage]?.headers}

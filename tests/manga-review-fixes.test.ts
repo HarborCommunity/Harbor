@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import ts from "typescript";
+import * as React from "react";
+import { JSDOM } from "jsdom";
+import { createRoot } from "react-dom/client";
 
 function load(file: string, deps: Record<string, unknown>) {
   const source = readFileSync(new URL("../" + file, import.meta.url), "utf8").replace(
@@ -158,5 +161,59 @@ test("a transient HTTP failure does not poison image origin routing", async () =
     assert.equal(nativeCalls, 1);
   } finally {
     Object.assign(globalThis, prior);
+  }
+});
+
+test("visible recovery restarts incomplete spread measurements once", async () => {
+  const dom = new JSDOM("<div id='root'></div>");
+  const prior = {
+    window: globalThis.window,
+    document: globalThis.document,
+    IS_REACT_ACT_ENVIRONMENT: (globalThis as any).IS_REACT_ACT_ENVIRONMENT,
+  };
+  Object.assign(globalThis, {
+    window: dom.window,
+    document: dom.window.document,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  });
+  const root = createRoot(dom.window.document.getElementById("root")!);
+  const remembered = new Map<string, number>();
+  const urls = ["first", "second", "wide"];
+  let passes = 0;
+  const { useSpreadAspects } = load("src/views/manga/manga-reader/hooks/use-spread-aspects.ts", {
+    react: React,
+    "../reader-utils": {
+      knownPageAspect: (url: string) => remembered.get(url) ?? 0,
+      rememberPageAspect: (url: string, value: number) => remembered.set(url, value),
+      measureSpreadAspects: async (
+        _urls: string[],
+        _valid: () => boolean,
+        report: (index: number, aspect: number) => void,
+      ) => {
+        passes++;
+        if (passes === 1) return [0, 0, 0];
+        report(1, 1.5);
+        report(2, 0.75);
+        return [1.5, 1.5, 0.75];
+      },
+    },
+  });
+  let state: ReturnType<typeof useSpreadAspects>;
+  function Fixture() {
+    state = useSpreadAspects(urls, true);
+    return null;
+  }
+  try {
+    await React.act(async () => root.render(React.createElement(Fixture)));
+    assert.deepEqual(state!.aspects, [0, 0, 0]);
+    await React.act(async () => state!.reportAspect(0, 1.5));
+    assert.deepEqual(state!.aspects, [1.5, 1.5, 0.75]);
+    assert.equal(passes, 2);
+    await React.act(async () => state!.reportAspect(1, 1.5));
+    assert.equal(passes, 2);
+  } finally {
+    await React.act(async () => root.unmount());
+    Object.assign(globalThis, prior);
+    dom.window.close();
   }
 });
