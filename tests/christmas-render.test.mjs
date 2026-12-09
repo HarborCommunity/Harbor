@@ -9,10 +9,7 @@ import { createRoot } from "react-dom/client";
 import * as christmas from "../src/lib/christmas.ts";
 import * as christmasMusic from "../src/lib/christmas-music.ts";
 
-/**
- * Evaluate a view from source with listed imports only, so a new import has to be named here.
- * `globals` stand in for globals of the same name inside that module alone, such as its clock.
- */
+/** Runs a view's source with listed imports only; `globals` apply inside that module alone. */
 function load(file, mocks, globals = {}) {
   const code = ts.transpileModule(
     readFileSync(new URL(`../src/views/${file}`, import.meta.url), "utf8"),

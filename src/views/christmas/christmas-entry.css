@@ -202,8 +202,7 @@
   }
 }
 
-/* Hero corner slot: the seasonal invitation overlays the backdrop, so it drops the
-   full-width band proportions and reads as a compact card. */
+/* Hero corner slot: over the backdrop the invitation is a compact card, not a full band. */
 [data-hero-overlay-slot="seasonal"] .christmas-invitation {
   min-height: 0;
   gap: 14px;

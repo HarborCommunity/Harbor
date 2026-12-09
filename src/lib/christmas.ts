@@ -60,7 +60,7 @@ export function adventDoorsOpen(date = new Date()): number {
   return date.getMonth() === 11 ? Math.min(date.getDate(), CHRISTMAS_ADVENT.length) : 0;
 }
 
-/** Today's door while the calendar runs, then a different classic for each remaining day. */
+/** December only: today's door while the calendar runs, then a new classic each day after. */
 export function christmasPick(date = new Date()): Meta {
   const door = adventDoorsOpen(date);
   if (door > 0 && date.getDate() === door) return CHRISTMAS_ADVENT[door - 1];

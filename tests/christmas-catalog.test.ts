@@ -11,7 +11,7 @@ import {
 import {
   applyHomeRowCustomization,
   leadWithUnplacedRows,
-  moveRow,
+  moveShownRow,
   type HomeRowCustomization,
 } from "../src/lib/home-customization.ts";
 import en from "../src/lib/i18n/locales/en/christmas.ts";
@@ -118,7 +118,8 @@ test("a seasonal row leads a rearranged Home until the person places it", () => 
 
   // Moved once, the row stays where it was put.
   const lead = leadWithUnplacedRows(rearranged, seasonal);
-  const moved = moveRow(lead, applyHomeRowCustomization(rows, lead, true), "christmas-picks", 1);
+  const shown = applyHomeRowCustomization(rows, lead, true);
+  const moved = moveShownRow(rearranged, seasonal, shown, "christmas-picks", 1);
   assert.equal(leadWithUnplacedRows(moved, seasonal), moved);
   assert.deepEqual(keys(moved), ["new", "christmas-picks", "popular", "added-later"]);
 
