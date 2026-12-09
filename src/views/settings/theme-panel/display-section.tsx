@@ -13,7 +13,6 @@ import {
   Palette,
   Sailboat,
   Play,
-  Snowflake,
   Sparkles,
   Text,
   Tv,
@@ -34,40 +33,7 @@ import { previewScreensaver } from "@/lib/screensaver/media";
 import { PosterCardSection } from "./display/poster-card-section";
 import { ScreensaverMediaManager } from "./screensaver-media";
 import { SFX } from "@/lib/sfx";
-import { isChristmasSeason } from "@/lib/christmas-season";
-import { isSpooktoberSeason } from "@/lib/spooktober-season";
-import type { Settings } from "@/lib/settings/types";
-
-type SeasonalBanner = NonNullable<Settings["spooktoberBanner"]>;
-
-function SeasonalBannerRow({
-  label,
-  desc,
-  icon,
-  value,
-  onChange,
-}: {
-  label: string;
-  desc: string;
-  icon: ReactNode;
-  value: SeasonalBanner | undefined;
-  onChange: (value: SeasonalBanner) => void;
-}) {
-  const t = useT();
-  return (
-    <SettingRow label={label} desc={desc} icon={icon}>
-      <Dropdown
-        value={value ?? "small"}
-        options={[
-          { value: "disabled", label: t("Disabled") },
-          { value: "small", label: t("seasonal.settings.small") },
-          { value: "below-hero", label: t("seasonal.settings.belowHero") },
-        ]}
-        onChange={(next) => onChange(next as SeasonalBanner)}
-      />
-    </SettingRow>
-  );
-}
+import { SeasonalEventsSection } from "./seasonal-section";
 
 export function AmbienceSection() {
   const t = useT();
@@ -223,8 +189,6 @@ export function DisplaySection() {
   const { settings, update } = useSettings();
   const features = useInstallFeatures();
   const gamesEnabled = features.games;
-  const spooktoberSeason = isSpooktoberSeason();
-  const christmasSeason = isChristmasSeason();
   const libraryAvailable = quickLibraryAvailable(features.games, features.music);
   const glassBlur = Number.isFinite(settings.defaultLiquidGlassBlur)
     ? settings.defaultLiquidGlassBlur
@@ -237,30 +201,7 @@ export function DisplaySection() {
     : 25;
   return (
     <>
-      {(spooktoberSeason || christmasSeason) && (
-        <Section title={t("seasonal.settings.title")} subtitle={t("seasonal.settings.subtitle")}>
-          <SettingGroup>
-            {spooktoberSeason && (
-              <SeasonalBannerRow
-                label={t("Spooktober banner")}
-                desc={t("seasonal.settings.bannerDescription")}
-                icon={<Moon size={18} />}
-                value={settings.spooktoberBanner}
-                onChange={(spooktoberBanner) => update({ spooktoberBanner })}
-              />
-            )}
-            {christmasSeason && (
-              <SeasonalBannerRow
-                label={t("christmas.settings.banner")}
-                desc={t("christmas.settings.bannerDescription")}
-                icon={<Snowflake size={18} />}
-                value={settings.christmasBanner}
-                onChange={(christmasBanner) => update({ christmasBanner })}
-              />
-            )}
-          </SettingGroup>
-        </Section>
-      )}
+      <SeasonalEventsSection />
       {libraryAvailable && (
         <Section title={t("music.library")}>
           <SettingGroup>

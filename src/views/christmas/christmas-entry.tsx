@@ -57,8 +57,8 @@ export function ChristmasInvitation({
           type="button"
           className="christmas-invitation-dismiss group/x"
           onClick={onDismiss}
-          aria-label={t("christmas.dismiss")}
-          title={t("christmas.dismiss")}
+          aria-label={t("christmas.shrink")}
+          title={t("christmas.shrink")}
         >
           <span className="flex h-6 w-6 items-center justify-center rounded-full bg-canvas/85 text-ink-muted ring-1 ring-white/12 backdrop-blur-sm transition-colors group-hover/x:bg-canvas group-hover/x:text-ink">
             <X size={14} strokeWidth={2} aria-hidden />

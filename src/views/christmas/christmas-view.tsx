@@ -2,11 +2,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { BackToTop } from "@/components/back-to-top";
 import { PickCard } from "@/components/pick-card";
 import { Row, ScrollRootContext, usePosterRow } from "@/components/row";
+import { useLocalDay } from "@/hooks/use-local-day";
 import { CHRISTMAS_ROWS, christmasPick, christmasRowPage } from "@/lib/christmas";
 import { useInstallFeatures, useInstallFeaturesReady } from "@/lib/features/install";
 import { useT } from "@/lib/i18n";
 import { useSectionBack } from "@/lib/section-back";
-import { nextSpooktoberDateCheck } from "@/lib/spooktober-season";
 import { useScrollMemory, useView } from "@/lib/view";
 import { SpooktoberMusicProvider } from "@/views/spooktober/spooktober-playlist";
 import { ChristmasAdvent } from "./christmas-advent";
@@ -14,29 +14,6 @@ import { ChristmasHills, ChristmasSnowfall, ChristmasTree } from "./christmas-ar
 import { ChristmasMusic, ChristmasPlaylistPage } from "./christmas-music";
 import { ChristmasPick } from "./christmas-pick";
 import "./christmas-view.css";
-
-/** The local date: read when the page is shown, at midnight and when the window comes back. */
-function useToday(active: boolean): Date {
-  const [today, setToday] = useState(() => new Date());
-  useEffect(() => {
-    if (!active) return;
-    let timer: ReturnType<typeof setTimeout>;
-    const check = () => {
-      clearTimeout(timer);
-      const now = new Date();
-      // The same day keeps the same value, so a window coming back does not redraw every row.
-      setToday((shown) => (shown.toDateString() === now.toDateString() ? shown : now));
-      timer = setTimeout(check, nextSpooktoberDateCheck(now));
-    };
-    check();
-    document.addEventListener("visibilitychange", check);
-    return () => {
-      clearTimeout(timer);
-      document.removeEventListener("visibilitychange", check);
-    };
-  }, [active]);
-  return today;
-}
 
 type ChristmasViewProps = { active: boolean; onBack: () => void };
 
@@ -56,7 +33,7 @@ export function ChristmasView(props: ChristmasViewProps) {
 function ChristmasContent({ active, onBack, music }: ChristmasViewProps & { music: boolean }) {
   const t = useT();
   const { openGrid, openMeta } = useView();
-  const today = useToday(active);
+  const today = useLocalDay(active);
   const sizing = usePosterRow(180);
   const scrollRef = useRef<HTMLElement>(null);
   const [playlist, setPlaylist] = useState<string | null>(null);

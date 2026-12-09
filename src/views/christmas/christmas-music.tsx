@@ -1,5 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { MusicCollectionControls } from "@/components/music/music-collection-controls";
+import { useMusicConnections } from "@/components/music/music-connections";
 import { useMusicNavigate } from "@/components/music/music-navigate";
 import { useMusicPlaylistPicker } from "@/components/music/music-playlist-picker";
 import { MusicTrackRow } from "@/components/music/music-track-row";
@@ -7,6 +8,7 @@ import { CHRISTMAS_PLAYLISTS, type ChristmasPlaylist } from "@/lib/christmas-mus
 import { useT } from "@/lib/i18n";
 import { requestMusicExplore } from "@/lib/music/navigation";
 import { nowPlayingMatches } from "@/lib/music/now-playing-key";
+import { hasUsableMusicSource } from "@/lib/music/source-consent";
 import { enqueueMusic } from "@/lib/music/player";
 import type { MusicTrack } from "@/lib/music/types";
 import { useMusicNowPlaying } from "@/lib/music/use-now-playing";
@@ -107,6 +109,15 @@ export function ChristmasPlaylistPage({
   const { setView } = useView();
   const navigate = useMusicNavigate();
   const { play } = useSpooktoberMusicPlayback();
+  const { connections, status, openConnections } = useMusicConnections();
+  // With no music source on yet, a press asks for one instead of starting a queue that cannot play.
+  const start = useCallback(
+    (track: MusicTrack, queue: MusicTrack[]) =>
+      status === "ready" && !hasUsableMusicSource(connections)
+        ? openConnections()
+        : play(track, queue),
+    [status, connections, openConnections, play],
+  );
   const { openPlaylistPicker } = useMusicPlaylistPicker();
   const now = useMusicNowPlaying();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -137,7 +148,7 @@ export function ChristmasPlaylistPage({
             <span aria-hidden="true">·</span>
             <span>{facts.length}</span>
           </p>
-          <MusicCollectionControls tracks={tracks} onPlay={play} />
+          <MusicCollectionControls tracks={tracks} onPlay={start} />
         </div>
         <Covers tracks={tracks} />
       </header>
@@ -151,7 +162,7 @@ export function ChristmasPlaylistPage({
                 <MusicTrackRow
                   track={track}
                   index={index + 1}
-                  onPlay={() => play(track, tracks)}
+                  onPlay={() => start(track, tracks)}
                   onAddToQueue={() => enqueueMusic(track)}
                   onAddToPlaylist={() => openPlaylistPicker(track)}
                   onGoToArtist={() => navigate.goToArtist(track.artist, track)}

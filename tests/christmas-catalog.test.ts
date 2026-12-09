@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   adventDoorsOpen,
   CHRISTMAS_ADVENT,
+  CHRISTMAS_AFTER,
   CHRISTMAS_HOME_PICKS,
   CHRISTMAS_ROWS,
   christmasPick,
@@ -14,6 +15,7 @@ import {
   moveShownRow,
   type HomeRowCustomization,
 } from "../src/lib/home-customization.ts";
+import raw from "../src/data/christmas.json" with { type: "json" };
 import en from "../src/lib/i18n/locales/en/christmas.ts";
 import { LANGUAGES } from "../src/lib/i18n/languages.ts";
 import { ensureUiLocale } from "../src/lib/i18n/load-locale.ts";
@@ -66,11 +68,20 @@ test("today's pick is the day's door, then a new classic for each day after the 
     assert.equal(christmasPick(new Date(2026, 11, day, 12)).id, CHRISTMAS_ADVENT[day - 1].id);
   const doors = new Set(CHRISTMAS_ADVENT.map((meta) => meta.id));
   const after = [25, 26, 27, 28, 29, 30, 31].map((day) => christmasPick(new Date(2026, 11, day)));
-  assert.equal(new Set(after.map((meta) => meta.id)).size, after.length);
+  // The listed seven, in day order, each a different name: two films may share a title.
+  assert.equal(CHRISTMAS_AFTER.length, raw.afterChristmas.length);
+  assert.deepEqual(
+    after.map((meta) => meta.id),
+    raw.afterChristmas,
+  );
+  assert.equal(new Set(after.map((meta) => meta.name)).size, 7);
   for (const meta of after) assert.equal(doors.has(meta.id), false, meta.name);
   const listed = new Set(CHRISTMAS_ROWS.flatMap((row) => row.metas.map((meta) => meta.id)));
   for (let day = 1; day <= 31; day++)
     assert.ok(listed.has(christmasPick(new Date(2026, 11, day, 12)).id), `December ${day}`);
+  // Any other day of the year still gets a title.
+  for (let day = 0; day < 365; day++)
+    assert.ok(christmasPick(new Date(2027, 0, 1 + day, 12)), `day ${day} of 2027`);
 });
 
 test("the Christmas row on Home is filled from the listed titles", () => {

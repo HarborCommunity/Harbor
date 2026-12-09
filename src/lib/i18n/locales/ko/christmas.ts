@@ -3,7 +3,7 @@ const christmas: Record<string, string> = {
   "christmas.tagline": "한 해 중 가장 포근한 밤을 위한 영화와 시리즈.",
   "christmas.cta.description": "포근한 밤을 위한 영화와 시리즈.",
   "christmas.enter": "안으로 들어오세요",
-  "christmas.dismiss": "크리스마스 닫기",
+  "christmas.shrink": "크리스마스 배너 축소",
   "christmas.row.classics": "크리스마스 클래식",
   "christmas.row.family": "가족과 함께하는 밤",
   "christmas.row.animated": "인기 애니메이션",

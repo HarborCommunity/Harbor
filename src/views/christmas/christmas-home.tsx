@@ -1,9 +1,10 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useLocalDay } from "@/hooks/use-local-day";
 import { CHRISTMAS_HOME_PICKS } from "@/lib/christmas";
 import { isChristmasSeason } from "@/lib/christmas-season";
+import { focusTvPageDefault } from "@/lib/keyboard-navigation";
 import { useOnboarding } from "@/lib/onboarding";
 import { useSettings } from "@/lib/settings";
-import { nextSpooktoberDateCheck } from "@/lib/spooktober-season";
 import type { HomeRow } from "@/views/home/home-types";
 import { ChristmasInvitation } from "./christmas-entry";
 
@@ -39,16 +40,16 @@ export function useChristmasSection(active: boolean): ChristmasSection {
   const { isDismissed, dismiss } = useOnboarding();
   const { settings, update } = useSettings();
   const banner = settings.christmasBanner ?? "small";
-  const [available, setAvailable] = useState(isChristmasSeason);
+  const enabled = isChristmasSeason(useLocalDay(true)) && banner !== "disabled";
   const [open, setOpen] = useState(false);
   const [opened, setOpened] = useState(false);
   const close = useCallback(() => {
     setOpen(false);
-    requestAnimationFrame(() =>
-      document
-        .querySelector<HTMLButtonElement>("[data-christmas-invitation]")
-        ?.focus({ preventScroll: true }),
-    );
+    requestAnimationFrame(() => {
+      const invitation = document.querySelector<HTMLElement>("[data-christmas-invitation]");
+      if (invitation) invitation.focus({ preventScroll: true });
+      else focusTvPageDefault();
+    });
   }, []);
   const openSection = useCallback(() => {
     setOpened(true);
@@ -57,7 +58,7 @@ export function useChristmasSection(active: boolean): ChristmasSection {
   // Stable element identity, so the memoized Home does not re-render with this hook's owner.
   const invitation = useMemo(
     () =>
-      available && banner !== "disabled" ? (
+      enabled ? (
         <ChristmasInvitation
           collapsed={banner === "small" && isDismissed("christmas")}
           onDismiss={() => {
@@ -67,35 +68,26 @@ export function useChristmasSection(active: boolean): ChristmasSection {
           onOpen={openSection}
         />
       ) : undefined,
-    [available, banner, isDismissed, dismiss, update, openSection],
+    [enabled, banner, isDismissed, dismiss, update, openSection],
   );
+  // Switched off or out of season, the page closes too: Home stays mounted under Settings.
+  // Focus moves only while the page is on screen; under Settings it stays where the user is.
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    const check = () => {
-      clearTimeout(timer);
-      const now = new Date(),
-        inSeason = isChristmasSeason(now);
-      setAvailable(inSeason);
-      if (!inSeason) setOpen(false);
-      timer = setTimeout(check, nextSpooktoberDateCheck(now));
-    };
-    check();
-    document.addEventListener("visibilitychange", check);
-    return () => {
-      clearTimeout(timer);
-      document.removeEventListener("visibilitychange", check);
-    };
-  }, []);
+    if (enabled || !open) return;
+    if (active) close();
+    else setOpen(false);
+  }, [enabled, open, active, close]);
+  // Read here as well, so the page is not drawn for one frame before the effect runs.
+  const shown = open && enabled;
   return {
-    open,
+    open: shown,
     invitation,
     placement: banner === "below-hero" ? "below-hero" : "small",
-    homeRows:
-      available && banner !== "disabled" && settings.homeMode !== "classic" ? HOME_ROWS : NO_ROWS,
+    homeRows: enabled && settings.homeMode !== "classic" ? HOME_ROWS : NO_ROWS,
     surface: opened ? (
-      <div className="christmas-surface" data-christmas-surface hidden={!open} inert={!open}>
+      <div className="christmas-surface" data-christmas-surface hidden={!shown} inert={!shown}>
         <Suspense fallback={null}>
-          <Section active={active && open} onBack={close} />
+          <Section active={active && shown} onBack={close} />
         </Suspense>
       </div>
     ) : null,

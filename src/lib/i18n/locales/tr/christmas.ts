@@ -3,7 +3,7 @@ const christmas: Record<string, string> = {
   "christmas.tagline": "Yılın en keyifli geceleri için filmler ve diziler.",
   "christmas.cta.description": "Sıcacık geceler için filmler ve diziler.",
   "christmas.enter": "İçeri gel",
-  "christmas.dismiss": "Noel’i kapat",
+  "christmas.shrink": "Noel afişini küçült",
   "christmas.row.classics": "Noel klasikleri",
   "christmas.row.family": "Aile gecesi",
   "christmas.row.animated": "Sevilen animasyonlar",

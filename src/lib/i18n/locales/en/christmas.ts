@@ -3,7 +3,7 @@ const christmas: Record<string, string> = {
   "christmas.tagline": "Films and shows for the coziest nights of the year.",
   "christmas.cta.description": "Films & shows for cozy nights.",
   "christmas.enter": "Step inside",
-  "christmas.dismiss": "Dismiss Christmas",
+  "christmas.shrink": "Shrink the Christmas banner",
   "christmas.row.classics": "Christmas classics",
   "christmas.row.family": "Family night",
   "christmas.row.animated": "Animated favorites",
