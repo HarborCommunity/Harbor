@@ -96,6 +96,12 @@ jobs:
       - name: Test
         run: vp run test
 
+      # Stdlib-only Python tests that no other PR job runs; the macOS-only ones stay in the build workflows.
+      - name: Python tests
+        run: |
+          python3 tests/test_moonshine_worker.py
+          python3 tests/test_unrar_cpu_detection.py
+
   native:
     name: Native
     runs-on: ubuntu-24.04
