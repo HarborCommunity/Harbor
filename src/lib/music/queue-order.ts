@@ -24,6 +24,8 @@ export class MusicQueueOrder {
   private history: string[] = [];
   private forward: string[] = [];
   private order: string[] = [];
+  // The lap dealt for after the wrap under repeat all, so the preview and the advance agree on it.
+  private nextLap: string[] = [];
   private signature = "";
 
   snapshot(queue: MusicTrack[], index: number, shuffle: boolean): QueueOrderSnapshot {
@@ -46,6 +48,7 @@ export class MusicQueueOrder {
     this.history = clean(value.history);
     this.forward = clean(value.forward);
     this.order = clean(value.order);
+    this.nextLap = [];
     this.signature = typeof value.signature === "string" ? value.signature : "";
   }
 
@@ -54,6 +57,7 @@ export class MusicQueueOrder {
     this.history = [];
     this.forward = [];
     this.order = [];
+    this.nextLap = [];
     this.signature = "";
   }
 
@@ -75,8 +79,23 @@ export class MusicQueueOrder {
       [rest[i], rest[j]] = [rest[j], rest[i]];
     }
     this.order = currentKey ? [currentKey, ...rest] : rest;
+    this.nextLap = [];
     this.signature = signature;
     return this.order;
+  }
+
+  /** A fresh permutation for the next lap that never opens with the track closing this one. */
+  private lapAfter(order: string[], random: () => number): string[] {
+    if (this.nextLap.length === order.length) return this.nextLap;
+    const last = order[order.length - 1];
+    const rest = order.filter((key) => key !== last);
+    for (let i = rest.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(random() * (i + 1));
+      [rest[i], rest[j]] = [rest[j], rest[i]];
+    }
+    rest.splice(1 + Math.floor(random() * rest.length), 0, last);
+    this.nextLap = rest;
+    return rest;
   }
 
   /** The tracks that will actually play next, so a list can show the truth. */
@@ -107,7 +126,10 @@ export class MusicQueueOrder {
     for (let step = 1; step <= order.length && out.length < count; step += 1) {
       const position = at + step;
       if (position >= order.length && modes.repeat !== "all") break;
-      const key = order[position % order.length];
+      const key =
+        position >= order.length
+          ? this.lapAfter(order, random)[position - order.length]
+          : order[position];
       if (key === currentKey || (modes.repeat === "off" && this.visited.has(key))) continue;
       const track = byKey.get(key);
       if (track && !out.some((item) => queueTrackKey(item) === key)) out.push(track);
@@ -181,7 +203,17 @@ export class MusicQueueOrder {
     for (let step = 1; step <= order.length; step += 1) {
       const position = at + step;
       if (position >= order.length && modes.repeat !== "all") break;
-      const key = order[position % order.length];
+      if (position >= order.length) {
+        const lap = this.lapAfter(order, random);
+        const head = lap.find((key) => key !== currentKey && byKey.has(key));
+        if (!head) break;
+        this.order = lap;
+        this.nextLap = [];
+        this.visited.clear();
+        if (currentKey) this.visited.add(currentKey);
+        return remember(byKey.get(head)!);
+      }
+      const key = order[position];
       if (key === currentKey) continue;
       const track = byKey.get(key);
       if (!track) continue;

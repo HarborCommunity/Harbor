@@ -132,6 +132,46 @@ test("repeat all keeps going past the end of the order", () => {
   assert.ok(plays > QUEUE.length, `only played ${plays}`);
 });
 
+test("repeat all with shuffle deals a fresh order for each lap", () => {
+  const order = new MusicQueueOrder();
+  const played = [QUEUE[0].id];
+  let index = 0;
+  for (let i = 1; i < QUEUE.length * 3; i += 1) {
+    const next = order.next(QUEUE, index, ON_ALL, true, null, seeded(41))!;
+    played.push(next.id);
+    index = QUEUE.findIndex((t) => queueTrackKey(t) === queueTrackKey(next));
+  }
+  const laps = [0, 1, 2].map((lap) => played.slice(lap * QUEUE.length, (lap + 1) * QUEUE.length));
+  for (const lap of laps) assert.equal(new Set(lap).size, QUEUE.length, `a lap repeated: ${lap}`);
+  assert.notDeepEqual(laps[1], laps[0]);
+  assert.notDeepEqual(laps[2], laps[1]);
+  for (let i = 1; i < played.length; i += 1) {
+    assert.notEqual(played[i], played[i - 1], `the same song twice in a row at ${i}`);
+  }
+});
+
+test("Up next across a repeat-all wrap is what then plays", () => {
+  const order = new MusicQueueOrder();
+  const previews: string[][] = [];
+  const played = ["a"];
+  let index = 0;
+  for (let i = 0; i < QUEUE.length * 3; i += 1) {
+    previews.push(
+      order.upcoming(QUEUE, index, ON_ALL, QUEUE.length, seeded(19 + i)).map((t) => t.id),
+    );
+    const next = order.next(QUEUE, index, ON_ALL, true, null, seeded(97 + i))!;
+    played.push(next.id);
+    index = QUEUE.findIndex((t) => queueTrackKey(t) === queueTrackKey(next));
+  }
+  for (let i = 0; i + QUEUE.length < played.length; i += 1) {
+    // Up next lists each song once and never the one playing, so compare against that view.
+    const ahead = played
+      .slice(i + 1, i + 1 + QUEUE.length)
+      .filter((id, at, all) => id !== played[i] && all.indexOf(id) === at);
+    assert.deepEqual(previews[i], ahead, `step ${i} previewed something that did not play`);
+  }
+});
+
 test("peeking at the previous track does not consume the history", () => {
   const order = new MusicQueueOrder();
   const first = order.next(QUEUE, 0, ON, true, null, seeded(7));
