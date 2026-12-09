@@ -314,7 +314,7 @@ export function MusicDock() {
       out.push({
         id: "lyrics",
         label: t("Lyrics"),
-        icon: <MusicGlyph name="lyrics" size={17} />,
+        icon: <MusicGlyph name="microphone" size={17} />,
         run: () => toggleLyrics("compact"),
         active: lyricsMode === "compact",
       });
@@ -1028,7 +1028,7 @@ export function MusicDock() {
               aria-expanded={queueOpen}
               aria-label={t("music.transport.openQueue")}
               data-music-tooltip=""
-              className={`${speaker.active ? "hidden @[700px]:grid" : ""} @[1050px]:hidden ${queueOpen ? ICON_BUTTON_ON : ICON_BUTTON}`}
+              className={`${speaker.active ? "hidden" : ""} @[700px]:hidden ${queueOpen ? ICON_BUTTON_ON : ICON_BUTTON}`}
             >
               <MusicGlyph name="queue" size={18} aria-hidden="true" />
             </button>
@@ -1073,14 +1073,6 @@ export function MusicDock() {
                   />
                 </button>
               )}
-              {dockParts.lyrics && (
-                <MusicDockLyricsButton
-                  mode={lyricsMode}
-                  menuOpen={lyricsMenuOpen}
-                  onMenuOpenChange={setLyricsMenuOpen}
-                  onSelect={toggleLyrics}
-                />
-              )}
               {dockParts.time && (
                 <span
                   style={MUSIC_TIME_FONT}
@@ -1091,13 +1083,21 @@ export function MusicDock() {
                   <span className="text-ink-subtle">{timeLabel(duration)}</span>
                 </span>
               )}
+              {dockParts.lyrics && (
+                <MusicDockLyricsButton
+                  mode={lyricsMode}
+                  menuOpen={lyricsMenuOpen}
+                  onMenuOpenChange={setLyricsMenuOpen}
+                  onSelect={toggleLyrics}
+                />
+              )}
               <button
                 type="button"
                 onClick={openQueue}
                 aria-expanded={queueOpen}
                 aria-label={t("music.transport.openQueue")}
                 data-music-tooltip=""
-                className={`${dockParts.queue ? "hidden @[1050px]:grid" : "hidden"} ${queueOpen ? ICON_BUTTON_ON : ICON_BUTTON}`}
+                className={`${dockParts.queue ? "hidden @[700px]:grid" : "hidden"} ${queueOpen ? ICON_BUTTON_ON : ICON_BUTTON}`}
               >
                 <MusicGlyph name="queue" size={18} aria-hidden="true" />
               </button>
