@@ -38,15 +38,15 @@ const groupNames = () =>
     .map((g) => document.getElementById(g.getAttribute("aria-labelledby") ?? "")?.textContent)
     .filter(Boolean);
 
-const anime = (file: string, languages: string[], partial = {}) =>
-  source(file, { audioLanguages: languages, ...partial });
+const anime = (file: string, dubSub: "sub" | "dub" | "dual", partial = {}) =>
+  source(file, { dubSub, ...partial });
 
 /** Two add-ons, two resolutions, one batch; sub x2, dub x1, dual x1. */
 const episodeSources = () => [
-  anime("[A] A Show - 04 (1080p).mkv", ["Japanese"]),
-  anime("[B] A Show - 04 (720p).mkv", ["Japanese"], { addonId: "comet", addonName: "Comet" }),
-  anime("[C] A Show - 04 (1080p).mkv", ["English"], { addonId: "comet", addonName: "Comet" }),
-  anime("[D] A Show (1080p).mkv", ["English", "Japanese"], { seasonPack: true }),
+  anime("[A] A Show - 04 (1080p).mkv", "sub"),
+  anime("[B] A Show - 04 (720p).mkv", "sub", { addonId: "comet", addonName: "Comet" }),
+  anime("[C] A Show - 04 (1080p).mkv", "dub", { addonId: "comet", addonName: "Comet" }),
+  anime("[D] A Show (1080p).mkv", "dual", { seasonPack: true }),
 ];
 
 // --- a row of buttons ---------------------------------------------------------------------------

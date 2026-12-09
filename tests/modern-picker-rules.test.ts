@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { streamDubSub } from "../src/components/dub-sub-pill.tsx";
+import { soundOf, streamDubSub } from "../src/components/dub-sub-pill.tsx";
 import { enhanceAnimeStreams } from "../src/lib/streams/anitomy.ts";
 import { qualityConfidence } from "../src/components/format-badge.tsx";
 import { parseStream } from "../src/lib/streams/parser/parser-stream.ts";
@@ -1419,6 +1419,34 @@ test("a technical word inside a longer one does not matter", () => {
     const title = sourceTitle(mk({ releaseGroup: group, name: "Label" }));
     assert.deepEqual(title, { kind: "group", text: group }, group);
   }
+});
+
+test("the flags beside a source's mark are the languages it says are spoken", () => {
+  const said = mk({
+    audioLanguages: ["Multi", "English", "Russian", "Japanese"],
+    dubSub: "dual",
+    soundLanguages: ["Russian", "Japanese"],
+  });
+  assert.deepEqual(soundOf(said, true), ["Russian", "Japanese"]);
+  const several = mk({ audioLanguages: ["Multi"], dubSub: "dual", soundLanguages: [] });
+  assert.deepEqual(soundOf(several, true), [], "its mark says it has several");
+});
+
+test("the flags of a source with no mark are the languages it came with, as before", () => {
+  const said = mk({
+    audioLanguages: ["Multi", "English", "Unknown", "Japanese"],
+    dubSub: "dual",
+    soundLanguages: ["Russian"],
+  });
+  assert.deepEqual(soundOf(said, false), ["Multi", "English", "Japanese"]);
+  const plain = mk({ audioLanguages: ["English", ""], dubSub: null, soundLanguages: [] });
+  assert.deepEqual(soundOf(plain, false), ["English"]);
+});
+
+test("a source that was never read shows the languages it came with", () => {
+  const old = mk({ audioLanguages: ["Multi", "English", "Unknown", "Japanese"] });
+  assert.deepEqual(soundOf(old, false), ["Multi", "English", "Japanese"]);
+  assert.deepEqual(soundOf(old, true), ["English", "Japanese"]);
 });
 
 test("a source with nothing known goes through every rule and is sorted last", () => {

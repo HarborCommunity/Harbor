@@ -711,7 +711,7 @@ test("a row of buttons that goes after the focus has left it moves none", async 
 const episode = (cached = false) => {
   const made = (partial: Partial<ScoredStream>) =>
     source("[A] A Show - 04 (1080p WEB-DL H.264).mkv", {
-      audioLanguages: ["Japanese"],
+      dubSub: "sub",
       cached: cached ? { rd: true } : {},
       ...partial,
     });
@@ -722,7 +722,7 @@ const episode = (cached = false) => {
       codec: "HEVC",
       resolution: "720p",
       hdrFormat: "HDR10",
-      audioLanguages: ["English"],
+      dubSub: "dub",
       seasonPack: true,
     }),
     made({ addonId: "comet", addonName: "Comet" }),
