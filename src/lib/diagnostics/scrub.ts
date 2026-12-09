@@ -63,7 +63,13 @@ const RULES: Rule[] = [
     "<ip>",
   ],
   // Base64 (also `_` for base64url) before path segments, unlike Rust, so `/` inside a token cannot leave its head.
-  [/[A-Za-z0-9+/_]{32,}={0,2}/g, REDACTED],
+  [
+    /[A-Za-z0-9+/_]{32,}={0,2}/g,
+    (value, offset, whole) =>
+      /^[A-Za-z]+$/.test(value) && isCodeName(value, Number(offset), String(whole))
+        ? value
+        : REDACTED,
+  ],
   [/(\/)([A-Za-z0-9_+=-]{12,})/g, `$1${REDACTED}`],
   [
     /[A-Za-z0-9_-]{20,}/g,

@@ -26,9 +26,10 @@ export function reportOwnProfileRead(summary: OwnProfileFields, startedAt: numbe
   if (startedAt === writes) sink?.(summary);
 }
 
-/** A reply to the signed-in user's own profile write is the newest state, so their reads still in flight are dropped. */
+/** A reply to the user's own write that carries sharing state is the newest state, so their reads in flight are dropped. */
 export function reportOwnProfileWrite(summary: OwnProfileFields): void {
-  if (sink?.(summary)) writes += 1;
+  const informative = summary.shareActivity !== undefined || summary.private === true;
+  if (sink?.(summary) && informative) writes += 1;
 }
 
 export function setOwnProfileSink(next: Sink | null): void {

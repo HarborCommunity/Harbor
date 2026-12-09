@@ -195,8 +195,16 @@ test("scrubber covers IPv6, encoded user folders and letter-only tokens", async 
     "    at PlayerViewContainerElement (http://tauri.localhost/assets/a.js:1:2)",
     "TypeError: Cannot read properties of null (reading 'getBoundingClientRect')",
     "Object.handleSubscriptionChanges@tauri://localhost/assets/a.js:4:5",
+    "TypeError: Cannot read properties of undefined (reading 'thumbnailOverlayTimeStatusRenderer')",
+    "at createSubtitleFpsAvailabilityController (http://tauri.localhost/assets/index-Dk2Lm.js:12:3456)",
   ]) {
     assert.equal(scrubText(kept), kept);
+  }
+  for (const [input, secret] of [
+    ["sess QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVphYmNkZWZn", "QUJDREVGR0hJ"],
+    ["note thumbnailOverlayTimeStatusRenderer here", "thumbnailOverlayTimeStatusRenderer"],
+  ]) {
+    assert.ok(!scrubText(input).includes(secret), `${input} -> ${scrubText(input)}`);
   }
 });
 
@@ -404,6 +412,28 @@ test("a read sent before a sharing write cannot undo it", async () => {
       true,
       "another account's write does not drop carol's read",
     );
+  } finally {
+    net.restore();
+  }
+});
+
+test("a write reply without sharing fields does not drop the read that has them", async () => {
+  const auth = await import("../src/lib/theme-auth");
+  const sharing = await import("../src/lib/social/watch-sharing");
+  const { reportOwnProfileWrite } = await import("../src/lib/social/own-profile-sink");
+  const net = deferredProfiles();
+  try {
+    auth.applyAuthResult({
+      token: "td",
+      refresh: "rd",
+      user: { id: "ud", username: "d", handle: "dave" },
+    });
+    const read = sharing.refreshOwnSharing();
+    await net.settle();
+    reportOwnProfileWrite({ handle: "dave", isOwner: true });
+    net.pending.at(-1)!.resolve({ handle: "dave", isOwner: true, shareActivity: true });
+    await read;
+    assert.equal(sharing.sharesWatchActivity(), true);
   } finally {
     net.restore();
   }
