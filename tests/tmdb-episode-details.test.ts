@@ -11,6 +11,7 @@ type Get = (apiKey: string, path: string, params: Record<string, string>) => Pro
 
 function load(
   get: Get,
+  language = "de",
 ): typeof import("../src/lib/providers/tmdb/tmdb-episode-details").tmdbEpisodeDetail {
   const source = readFileSync(
     new URL("../src/lib/providers/tmdb/tmdb-episode-details.ts", import.meta.url),
@@ -20,7 +21,7 @@ function load(
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   const mocks: Record<string, unknown> = {
-    "./tmdb-client": { get, effectiveTmdbLanguage: () => "de" },
+    "./tmdb-client": { get, effectiveTmdbLanguage: () => language },
     "./tmdb-image-lang": { imageLangParam: () => "de,en,null" },
   };
   const api: Record<string, unknown> = {};
@@ -86,18 +87,56 @@ test("episode details request credits, images and ids in the TMDB language", asy
   ]);
 });
 
-test("episode details merge cast and guests once each, in billing order", async () => {
-  const result = (await load(async () => RESPONSE)("key", 42, 2, 5)) as EpisodeDetail;
-  assert.deepEqual(
-    result.guestStars.map((s) => [s.id, s.order, s.profilePath]),
-    [
-      [2, 1, null],
-      [1, 2, "/lead.jpg"],
+test("episode details map every field, regulars and guests once each in billing order", async () => {
+  const response: TmdbEpisodeResponse = {
+    ...RESPONSE,
+    credits: {
+      cast: [
+        { id: 3, name: "Regular", character: "Captain", order: 0, profile_path: "/regular.jpg" },
+        { id: 1, name: "Lead", character: "Hero", order: 2, profile_path: "/lead.jpg" },
+      ],
+      guest_stars: [
+        { id: 2, name: "Guest", character: "Visitor", order: 1, profile_path: null },
+        { id: 1, name: "Lead", character: "Hero", order: 2, profile_path: "/lead.jpg" },
+      ],
+      crew: RESPONSE.credits.crew,
+    },
+    images: {
+      stills: [
+        { aspect_ratio: 1.5, file_path: "/a.jpg", height: 720, width: 1080, vote_average: 6 },
+      ],
+    },
+  };
+  assert.deepEqual(await load(async () => response)("key", 42, 2, 5), {
+    id: 123,
+    episodeNumber: 5,
+    seasonNumber: 2,
+    name: "Test Episode",
+    overview: "Test overview",
+    stillPath: "/test.jpg",
+    airDate: "2024-01-01",
+    runtime: 45,
+    voteAverage: 8.5,
+    voteCount: 100,
+    imdbId: "tt1234567",
+    guestStars: [
+      { id: 3, name: "Regular", character: "Captain", order: 0, profilePath: "/regular.jpg" },
+      { id: 2, name: "Guest", character: "Visitor", order: 1, profilePath: null },
+      { id: 1, name: "Lead", character: "Hero", order: 2, profilePath: "/lead.jpg" },
     ],
-  );
-  assert.deepEqual(result.crew, [
-    { id: 9, name: "Dir", job: "Director", department: "Directing", profilePath: null },
-  ]);
+    crew: [{ id: 9, name: "Dir", job: "Director", department: "Directing", profilePath: null }],
+    stills: [{ aspectRatio: 1.5, filePath: "/a.jpg", height: 720, width: 1080, voteAverage: 6 }],
+  });
+});
+
+test("episode details ask TMDB for English when no language is set", async () => {
+  let sent: Record<string, string> = {};
+  const detail = load(async (_key, _path, params) => {
+    sent = params;
+    return RESPONSE;
+  }, "");
+  await detail("key", 42, 2, 5);
+  assert.equal(sent.language, "en");
 });
 
 test("episode details keep at most 12 stills and default a missing vote to 0", async () => {
@@ -105,34 +144,6 @@ test("episode details keep at most 12 stills and default a missing vote to 0", a
   assert.equal(result.stills.length, 12);
   assert.equal(result.stills[0].voteAverage, 0);
   assert.equal(result.stills[11].filePath, "/still11.jpg");
-});
-
-test("episode details map the header fields and the IMDb id", async () => {
-  const result = (await load(async () => RESPONSE)("key", 42, 2, 5)) as EpisodeDetail;
-  assert.deepEqual(
-    {
-      id: result.id,
-      episodeNumber: result.episodeNumber,
-      seasonNumber: result.seasonNumber,
-      stillPath: result.stillPath,
-      airDate: result.airDate,
-      runtime: result.runtime,
-      voteAverage: result.voteAverage,
-      voteCount: result.voteCount,
-      imdbId: result.imdbId,
-    },
-    {
-      id: 123,
-      episodeNumber: 5,
-      seasonNumber: 2,
-      stillPath: "/test.jpg",
-      airDate: "2024-01-01",
-      runtime: 45,
-      voteAverage: 8.5,
-      voteCount: 100,
-      imdbId: "tt1234567",
-    },
-  );
 });
 
 test("episode details return null when TMDB has nothing or the request throws", async () => {

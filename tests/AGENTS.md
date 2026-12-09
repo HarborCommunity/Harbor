@@ -6,7 +6,6 @@ Flat `tests/<topic>.test.{ts,tsx,mjs}`, run by `pnpm test` through `scripts/node
 
 - The glob covers the top level only: a test in a subfolder never runs. `test-file-placement.test.ts` fails on any `*.test.*`/`*.spec.*` file the glob misses, in `src/`, `tests/`, `scripts/` or `harbor-core/`. `tests/helpers/` and `tests/fixtures/` are support folders; `tests/_*.ts` are stubs (`_localstorage-stub.ts`, `_indexeddb-stub.ts`) that install a global only if missing, so import them before the module under test reads `localStorage` or `indexedDB`.
 - Name a new file after the family it joins (`player-*`, `cw-*`, `games-*`, `music-*`, `hotkey-*`, `settings-*`, ...).
-- `src/lib/providers/tmdb/tmdb-episode-types.typecheck.ts` is a compile-time type check only: `pnpm typecheck` covers it and nothing runs it.
 
 ## Harnesses
 
