@@ -16,7 +16,9 @@ struct ScrubRules {
     key_value: Regex,
     email: Regex,
     user_path: Regex,
+    encoded_user_path: Regex,
     ip_addr: Regex,
+    ipv6_candidate: Regex,
     path_seg: Regex,
     base64_token: Regex,
     long_token: Regex,
@@ -25,7 +27,7 @@ struct ScrubRules {
 fn rules() -> &'static ScrubRules {
     static RULES: OnceLock<ScrubRules> = OnceLock::new();
     RULES.get_or_init(|| ScrubRules {
-        network_url: Regex::new(r#"(?i)\b(?:https?|ftp|rtsp|rtmp|smb)://[^\s\"'<>]+"#).unwrap(),
+        network_url: Regex::new(r#"(?i)\b(?:https?|ftp|rtsp|rtmp|smb|wss?|tauri|asset)://[^\s\"'<>]+"#).unwrap(),
         request_target: Regex::new(
             r"(?i)\b(GET|POST|HEAD|PUT|PATCH|DELETE|OPTIONS)\s+\S+(\s+HTTP/\d(?:\.\d)?)",
         )
@@ -51,7 +53,13 @@ fn rules() -> &'static ScrubRules {
         email: Regex::new(r"(?i)[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}").unwrap(),
         user_path: Regex::new(r#"(?i)([A-Za-z]:[\\/]+Users[\\/]+|/Users/|/home/)([^\\/\s"']+)"#)
             .unwrap(),
+        encoded_user_path: Regex::new(
+            r#"(?i)([A-Za-z]%3A(?:%5C|%2F)+Users(?:%5C|%2F)+|%2FUsers%2F|%2Fhome%2F)([^\\/\s"']+)"#,
+        )
+        .unwrap(),
         ip_addr: Regex::new(r"\b(?:\d{1,3}\.){3}\d{1,3}\b").unwrap(),
+        // No look-around in the regex crate: take any 3+ colon run, then keep only what parses as an address.
+        ipv6_candidate: Regex::new(r"[0-9A-Za-z_]*(?::[0-9A-Za-z_]*){3,7}").unwrap(),
         path_seg: Regex::new(r"(/)([A-Za-z0-9_+=\-]{12,})").unwrap(),
         base64_token: Regex::new(r"[A-Za-z0-9+/]{32,}={0,2}").unwrap(),
         long_token: Regex::new(r"[A-Za-z0-9_\-]{20,}").unwrap(),
@@ -110,7 +118,28 @@ pub fn scrub(text: &str) -> String {
     let step6 = r
         .user_path
         .replace_all(&step5, |c: &regex::Captures| format!("{}<user>", &c[1]));
+    let step6 = r
+        .encoded_user_path
+        .replace_all(&step6, |c: &regex::Captures| {
+            // The folder name ends at the next encoded separator; the rest of the path stays.
+            let name = &c[2];
+            let lower = name.to_ascii_lowercase();
+            let end = [lower.find("%2f"), lower.find("%5c")]
+                .into_iter()
+                .flatten()
+                .min()
+                .unwrap_or(name.len());
+            format!("{}<user>{}", &c[1], &name[end..])
+        });
     let step7 = r.ip_addr.replace_all(&step6, "<ip>");
+    let step7 = r.ipv6_candidate.replace_all(&step7, |c: &regex::Captures| {
+        let value = &c[0];
+        if value.parse::<std::net::Ipv6Addr>().is_ok() {
+            "<ip>".to_owned()
+        } else {
+            value.to_owned()
+        }
+    });
     let step8 = r.path_seg.replace_all(&step7, |c: &regex::Captures| {
         format!("{}{}", &c[1], REDACTED)
     });
@@ -222,7 +251,58 @@ mod tests {
         };
         let small = time_of(&line.repeat(1000));
         let large = time_of(&line.repeat(8000));
-        assert!(large / small.max(1e-4) < 24.0, "8x input took {:.1}x longer", large / small);
+        assert!(
+            large / small.max(1e-4) < 24.0,
+            "8x input took {:.1}x longer",
+            large / small
+        );
+    }
+
+    #[test]
+    fn hides_ipv6_encoded_user_folders_and_socket_urls_like_the_frontend() {
+        for (input, expected) in [
+            (
+                "http://[fe80::1c2b:3cff:fe4d:5e6f]:8096/Videos/abc/stream",
+                "http://[<ip>]:8096/[REDACTED]",
+            ),
+            (
+                "tcp: Connection to tcp://[2001:db8:85a3::8a2e:370:7334]:8096 failed",
+                "tcp: Connection to tcp://[<ip>]:8096 failed",
+            ),
+            (
+                "connect to [fe80::1c2b:3cff:fe4d:5e6f]:8080 failed",
+                "connect to [<ip>]:8080 failed",
+            ),
+            (
+                "peer 2001:db8:85a3::8a2e:370:7334 refused",
+                "peer <ip> refused",
+            ),
+            (
+                "asset://localhost/%2FUsers%2Falex%2FMovies%2Ffam.mkv",
+                "asset://localhost/[REDACTED]",
+            ),
+            (
+                "C%3A%5CUsers%5Calex%5CVideos%5Cx.mkv",
+                "C%3A%5CUsers%5C<user>%5CVideos%5Cx.mkv",
+            ),
+            (
+                "open %2Fhome%2Falex%2FMusic failed",
+                "open %2Fhome%2F<user>%2FMusic failed",
+            ),
+            (
+                "ws://192.168.1.5:9000/socket?token=abc",
+                "ws://<ip>:9000/[REDACTED]",
+            ),
+        ] {
+            assert_eq!(scrub(input), expected, "{input}");
+        }
+        for kept in [
+            "[12:34:56] [harbor::cast] renderer ready",
+            "a::b and ::1-like text stays",
+            "dropped frames: 3",
+        ] {
+            assert_eq!(scrub(kept), kept);
+        }
     }
 
     #[test]
