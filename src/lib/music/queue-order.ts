@@ -150,9 +150,14 @@ export class MusicQueueOrder {
     if (!track) return;
     const key = queueTrackKey(track);
     this.visited.add(key);
+    this.pushHistory(key);
+    this.forward = [];
+  }
+
+  // Saved queues persist the history, so it stays bounded.
+  private pushHistory(key: string) {
     this.history.push(key);
     if (this.history.length > 500) this.history.shift();
-    this.forward = [];
   }
 
   /** Where the back button would land, without consuming the history that answers it. */
@@ -191,10 +196,7 @@ export class MusicQueueOrder {
     if (!queue.length) return null;
     if (auto && modes.repeat === "one") return current ?? null;
     const remember = (next: MusicTrack | null) => {
-      if (next && current) {
-        this.history.push(queueTrackKey(current));
-        if (this.history.length > 500) this.history.shift();
-      }
+      if (next && current) this.pushHistory(queueTrackKey(current));
       return next;
     };
     if (current) this.visited.add(queueTrackKey(current));
