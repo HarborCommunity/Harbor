@@ -401,10 +401,9 @@ export function MangaReader({
           }),
       );
       setLoading(false);
-      if (prepared) {
-        setAutoLong(prepared.autoLong);
-        setPreparedAspects(prepared.aspects);
-      } else
+      if (prepared) setPreparedAspects(prepared.aspects);
+      if (prepared?.autoLong !== undefined) setAutoLong(prepared.autoLong);
+      else
         void detectWebtoon(urls).then((w) => {
           if (!cancelled) setAutoLong(w);
         });

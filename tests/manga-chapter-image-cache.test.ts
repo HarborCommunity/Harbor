@@ -6,7 +6,10 @@ const image = (size) => new Blob([new Uint8Array(size)], { type: "image/jpeg" })
 const deferred = () => {
   let resolve;
   let reject;
-  const promise = new Promise((yes, no) => { resolve = yes; reject = no; });
+  const promise = new Promise((yes, no) => {
+    resolve = yes;
+    reject = no;
+  });
   return { promise, resolve, reject };
 };
 
@@ -33,7 +36,10 @@ test("Flipbook and Long Strip share compressed image bytes and a single in-fligh
 
 test("different header values never share a cached image", async () => {
   let calls = 0;
-  const cache = createChapterImageCache(async () => { calls++; return image(50); });
+  const cache = createChapterImageCache(async () => {
+    calls++;
+    return image(50);
+  });
   const url = "https://cdn.test/image.jpg";
   await cache.fetch(url, { Referer: "https://source-one.test/" });
   await cache.fetch(url, { Referer: "https://source-two.test/" });
@@ -43,9 +49,16 @@ test("different header values never share a cached image", async () => {
 
 test("cache evicts least-recently-used bytes and keeps current page hot", async () => {
   let calls = 0;
-  const cache = createChapterImageCache(async () => { calls++; return image(4); }, {
-    maxBytes: 8, maxEntries: 4,
-  });
+  const cache = createChapterImageCache(
+    async () => {
+      calls++;
+      return image(4);
+    },
+    {
+      maxBytes: 8,
+      maxEntries: 4,
+    },
+  );
   await cache.fetch("page-1", {});
   await cache.fetch("page-2", {});
   cache.peek("page-1", {});
@@ -59,12 +72,15 @@ test("cache evicts least-recently-used bytes and keeps current page hot", async 
 test("visible requests overtake queued prefetch while concurrency stays bounded", async () => {
   const started = [];
   const gates = new Map();
-  const cache = createChapterImageCache(async (url) => {
-    started.push(url);
-    const gate = deferred();
-    gates.set(url, gate);
-    return gate.promise;
-  }, { maxConcurrent: 1 });
+  const cache = createChapterImageCache(
+    async (url) => {
+      started.push(url);
+      const gate = deferred();
+      gates.set(url, gate);
+      return gate.promise;
+    },
+    { maxConcurrent: 1 },
+  );
   const a = cache.fetch("a", {}, { priority: "near" });
   const b = cache.fetch("b", {}, { priority: "near" });
   const c = cache.fetch("c", {}, { priority: "visible" });
@@ -96,4 +112,32 @@ test("rejected requests are retryable and manual refresh bypasses a cached succe
   assert.equal(calls, 2);
   await cache.fetch("page", {}, { refresh: true });
   assert.equal(calls, 3);
+});
+
+test("background chapter probes reserve a slot for visible images", async () => {
+  const started = [];
+  const gates = new Map();
+  const cache = createChapterImageCache(
+    async (url) => {
+      started.push(url);
+      const gate = deferred();
+      gates.set(url, gate);
+      return gate.promise;
+    },
+    { maxConcurrent: 3 },
+  );
+  const a = cache.fetch("near1", {}, { priority: "near" });
+  const b = cache.fetch("near2", {}, { priority: "near" });
+  const c = cache.fetch("near3", {}, { priority: "near" });
+  await Promise.resolve();
+  assert.deepEqual(started, ["near1", "near2"]);
+  const v = cache.fetch("visible", {}, { priority: "visible" });
+  await Promise.resolve();
+  assert.deepEqual(started, ["near1", "near2", "visible"]);
+  for (const id of ["visible", "near1", "near2"]) gates.get(id).resolve(image(1));
+  await Promise.all([a, b, v]);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(started, ["near1", "near2", "visible", "near3"]);
+  gates.get("near3").resolve(image(1));
+  await c;
 });

@@ -22,6 +22,7 @@ import {
 import { MANGA_PAGE_CACHED_EVENT } from "@/lib/manga/upscale/events";
 import { fetchImageObjectUrl, IMAGE_FALLBACK_HEADERS } from "./reader-utils";
 import { cachedChapterImage } from "./chapter-image-cache";
+import { isSuwayomiServerUrl } from "@/lib/manga/sources/suwayomi/auth-registry";
 import { isBatcaveImageUrl } from "./image-request-headers";
 import { gpuJobs, registerVisibleUpscaleDemand } from "@/lib/manga/upscale/gpu-scheduler";
 import {
@@ -37,7 +38,8 @@ type Status = "loading" | "loaded" | "error";
 
 const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 const needsRecoveredImage = (url: string, headers?: Record<string, string>) =>
-  isTauri && (isBatcaveImageUrl(url) || !!cachedChapterImage(url, headers));
+  isTauri &&
+  (isSuwayomiServerUrl(url) || isBatcaveImageUrl(url) || !!cachedChapterImage(url, headers));
 
 export function PageImage({
   url,
@@ -773,7 +775,7 @@ export function PageImage({
           src={activeCrop?.objectUrl ?? src}
           data-manga-cropped={activeCrop ? "1" : undefined}
           alt=""
-          loading="lazy"
+          loading={deferNativeFetch ? "lazy" : "eager"}
           decoding="async"
           draggable={false}
           referrerPolicy="no-referrer"

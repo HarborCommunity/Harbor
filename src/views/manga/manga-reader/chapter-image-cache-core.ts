@@ -60,6 +60,9 @@ export function createChapterImageCache(
   function pump(): void {
     while (running < maxConcurrent && queue.length) {
       const index = queue.findIndex((job) => job.priority === "visible");
+      // Keep a slot for the currently visible spread. Speculative measurement
+      // and next-chapter preloads must not occupy the entire request pool.
+      if (index < 0 && running >= Math.max(1, maxConcurrent - 1)) return;
       const [job] = queue.splice(index < 0 ? 0 : index, 1);
       job.start();
     }
