@@ -525,6 +525,18 @@ test("crowd lookups send only what the server matches on", async () => {
     ["sub"],
     "a value that is not a 16-hex file hash is not sent",
   );
+  requests.length = 0;
+  await lookupCrowdSync(
+    { cues, durationSec: 5400, moviehash: "/home/ann/0123456789abcdef.mkv" } as Parameters<
+      typeof lookupCrowdSync
+    >[0],
+    { baseUrl: "https://sync.example" },
+  );
+  assert.deepEqual(
+    [...new URL(requests.at(-1)?.url ?? "").searchParams.keys()],
+    ["sub"],
+    "a path that only contains 16 hex characters is not sent either",
+  );
   assert.deepEqual(Object.keys(crowdConfigFromSettings({}) ?? {}).sort(), [
     "baseUrl",
     "optOut",
@@ -741,6 +753,90 @@ test("the Simkl card publishes its last-watched time cut to the hour", async () 
     { ...snap!, stats: kept },
   );
   assert.deepEqual(failed?.stats, kept, "a failed stats call keeps the published counts");
+  const switched = simklPublishSnapshot(
+    { kind: "ready", profile, stats: { kind: "unavailable" } } as State,
+    "bob",
+    { ...snap!, stats: kept },
+  );
+  assert.equal(switched?.stats, null, "another Simkl account's counts are not republished");
+});
+
+test("the owner's Simkl card keeps the published counts when its stats call fails", async () => {
+  const { readFileSync } = await import("node:fs");
+  const ts = (await import("typescript")).default;
+  const source = readFileSync(
+    new URL("../src/views/profile/simkl-card.tsx", import.meta.url),
+    "utf8",
+  );
+  const tree = ts.createSourceFile("simkl-card.tsx", source, ts.ScriptTarget.Latest, true);
+  const fn = tree.statements.find(
+    (node) => ts.isFunctionDeclaration(node) && node.name?.text === "SimklCard",
+  )!;
+  const code = ts.transpileModule(fn.getText(tree), {
+    compilerOptions: {
+      target: ts.ScriptTarget.ES2022,
+      module: ts.ModuleKind.CommonJS,
+      jsx: ts.JsxEmit.React,
+    },
+  }).outputText;
+  const { simklPublishSnapshot } = await import("../src/views/profile/use-simkl-card");
+  const pushed: unknown[] = [];
+  const controller = {
+    state: {
+      kind: "ready",
+      profile: {
+        userId: 7,
+        displayName: "Ann",
+        avatarUrl: null,
+        joinedAt: null,
+        bio: null,
+        location: null,
+        gender: null,
+        accountType: "free",
+        profileUrl: null,
+      },
+      stats: { kind: "unavailable" },
+    },
+    username: "ann",
+    reload: () => {},
+  };
+  const exports: { SimklCard?: (props: unknown) => unknown } = {};
+  const scope: Record<string, unknown> = {
+    React: { createElement: () => null, Fragment: "Fragment" },
+    useT: () => (key: string) => key,
+    useView: () => ({ openSettings: () => {} }),
+    useState: (initial: unknown) => [initial, () => {}],
+    useRef: (initial: unknown) => ({ current: initial }),
+    useEffect: (run: () => void) => run(),
+    useSimklCard: () => controller,
+    simklPublishSnapshot,
+    socialPatch: (_path: string, body: { simkl: unknown }) => {
+      pushed.push(body.simkl);
+      return Promise.resolve();
+    },
+    exports,
+  };
+  // Components and class names only need to exist; createElement ignores them.
+  const tags = ["PublishedSimklCard", "CENTERED", "SimklMark", "Link2", "RefreshCw", "Settings2"];
+  for (const name of [...tags, "Identity", "StatsSkeleton", "StatsRow", "SimklDeviceModal"])
+    scope[name] = name;
+  new Function(...Object.keys(scope), code)(...Object.values(scope));
+  const published = {
+    username: "ann",
+    displayName: "Ann",
+    avatar: null,
+    profileUrl: null,
+    accountType: "free",
+    stats: {
+      moviesCompleted: 3,
+      showsCompleted: 2,
+      totalCompleted: 5,
+      lastWatchedAt: "2026-12-08T16:00:00.000Z",
+    },
+  };
+  exports.SimklCard!({ isOwner: true, published });
+  assert.equal(pushed.length, 1);
+  assert.deepEqual((pushed[0] as typeof published).stats, published.stats);
 });
 
 test("a visitor sees an hour-cut Simkl time as at least an hour ago", async () => {
@@ -788,7 +884,8 @@ test("a visitor sees an hour-cut Simkl time as at least an hour ago", async () =
     "SimklMark",
     exports,
   );
-  const tenMinutesAgo = new Date(Math.floor((Date.now() - 600_000) / 3_600_000) * 3_600_000);
+  // The start of the current hour is always under an hour old, at any minute of the hour.
+  const thisHour = new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000);
   exports.PublishedSimklCard!({
     published: {
       username: "ann",
@@ -800,7 +897,7 @@ test("a visitor sees an hour-cut Simkl time as at least an hour ago", async () =
         moviesCompleted: 1,
         showsCompleted: 1,
         totalCompleted: 2,
-        lastWatchedAt: tenMinutesAgo.toISOString(),
+        lastWatchedAt: thisHour.toISOString(),
       },
     },
   });

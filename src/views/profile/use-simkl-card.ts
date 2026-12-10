@@ -49,8 +49,10 @@ export function simklPublishSnapshot(
           totalCompleted: s.totalCompleted,
           lastWatchedAt: publishedLastWatched(s.lastWatchedAt),
         }
-      : // A failed stats call keeps the counts already published instead of erasing them.
-        (previous?.stats ?? null),
+      : // A failed stats call keeps this account's published counts instead of erasing them.
+        previous && previous.username === (username || null)
+        ? previous.stats
+        : null,
   };
 }
 
