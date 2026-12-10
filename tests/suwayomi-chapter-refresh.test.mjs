@@ -9,13 +9,15 @@ function load(file, dependencies) {
     { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } },
   ).outputText;
   const module = { exports: {} };
-  new Function("require", "module", "exports", compiled)(
+  new Function("require", "module", "exports", "window", "document", compiled)(
     (id) => {
       assert.ok(id in dependencies, `Unexpected dependency ${id}`);
       return dependencies[id];
     },
     module,
     module.exports,
+    { setTimeout, clearTimeout, addEventListener() {} },
+    { addEventListener() {} },
   );
   return module.exports;
 }
@@ -132,4 +134,30 @@ test("reading progress never uses a REST index as a GraphQL chapter ID", async (
   assert.equal(requests.length, 1);
   assert.match(requests[0].url, /manga\/11354\/chapter\/61$/);
   assert.equal(requests[0].init.method, "PATCH");
+});
+
+test("same extension and chapter indexes on different servers do not overwrite progress", () => {
+  const sent = [];
+  const registered = new Map();
+  const { registerSuwayomiSourceBase, suwayomiBaseForSource, soleSuwayomiBase } =
+    load("auth-registry", {});
+  const { setSuwayomiBaseResolver, queueSuwayomiProgress, flushSuwayomiProgress } =
+    load("progress-bridge", {
+      "./sync": { pushChapterProgress: async (...args) => { sent.push(args); } },
+      "./model": { decodeChapterId: () => ({ sourceId: "same", mangaId: "11354", key: "61" }) },
+      "./auth-registry": { soleSuwayomiBase, suwayomiBaseForSource },
+    });
+  registerSuwayomiSourceBase("same", "http://one.test");
+  registerSuwayomiSourceBase("same", "http://two.test");
+  assert.equal(suwayomiBaseForSource("same"), undefined);
+  registered.set("server-one", "http://one.test");
+  registered.set("server-two", "http://two.test");
+  setSuwayomiBaseResolver(id => registered.get(id) ?? null);
+  queueSuwayomiProgress({ chapterId: "server-one::same~11354~61", page: 4, totalPages: 44 });
+  queueSuwayomiProgress({ chapterId: "server-two::same~11354~61", page: 9, totalPages: 44 });
+  queueSuwayomiProgress({ chapterId: "removed-server::same~11354~61", page: 15, totalPages: 44 });
+  flushSuwayomiProgress();
+  assert.deepEqual(sent.map(x => [x[0], x[2]]), [
+    ["http://one.test", 4], ["http://two.test", 9],
+  ]);
 });
