@@ -1,4 +1,7 @@
 const readerTools: Record<string, string> = {
+  "manga.reader.rateLimited": "リクエストが多すぎます。しばらく待ってから再試行してください。",
+  "manga.reader.invalidImage": "サーバーから無効な画像が返されました。",
+  "manga.reader.decodeFailed": "Harbor が画像をデコードできませんでした。",
   "Enhances eligible pages locally and caches the result. Page color is detected automatically.":
     "対象ページをローカルで高画質化し、結果をキャッシュします。ページの色は自動で判定されます。",
   "Adaptive enhancement": "適応型高画質化",

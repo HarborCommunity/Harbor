@@ -604,3 +604,13 @@ test("returning manually to the active karaoke anchor resumes follow only after 
     await f.dispose();
   }
 });
+
+test("lyrics use a microphone immediately before the listening queue", () => {
+  const split = readFileSync("src/components/music/music-dock-lyrics-button.tsx", "utf8");
+  assert.match(split, /<MusicGlyph name="microphone"/);
+  const dock = readFileSync("src/components/music/music-dock.tsx", "utf8");
+  assert.match(
+    dock,
+    /<MusicDockLyricsButton[\s\S]*?\)\}\s*<button\s+type="button"\s+onClick=\{openQueue\}/,
+  );
+});

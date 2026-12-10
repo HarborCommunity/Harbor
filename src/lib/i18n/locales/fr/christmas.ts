@@ -1,0 +1,42 @@
+const christmas: Record<string, string> = {
+  "christmas.title": "Noël",
+  "christmas.tagline": "Des films et des séries pour les soirées les plus douillettes de l’année.",
+  "christmas.cta.description": "Films et séries pour soirées douillettes.",
+  "christmas.enter": "Entrez",
+  "christmas.shrink": "Réduire la bannière de Noël",
+  "christmas.row.classics": "Classiques de Noël",
+  "christmas.row.family": "Soirée en famille",
+  "christmas.row.animated": "Films d’animation préférés",
+  "christmas.row.romance": "Romances de Noël",
+  "christmas.row.unusual": "Un Noël pas comme les autres",
+  "christmas.row.dark": "Noël sombre",
+  "christmas.row.series": "Séries et épisodes spéciaux",
+  "christmas.pick.eyebrow": "Le choix du jour",
+  "christmas.advent.title": "Calendrier de l’Avent",
+  "christmas.advent.subtitle": "Une porte s’ouvre chaque jour jusqu’au réveillon de Noël.",
+  "christmas.advent.locked": "Ouverture le {date}",
+  "christmas.advent.today": "Aujourd’hui",
+  "christmas.advent.door": "Porte {day} : {name}",
+  "christmas.music.title": "Musique de Noël",
+  "christmas.music.subtitle": "Trois playlists pour les fêtes.",
+  "christmas.playlist.eyebrow": "Playlist de Noël",
+  "christmas.playlist.classics.title": "Classiques de Noël",
+  "christmas.playlist.classics.description":
+    "Crooners, chants de Noël et chansons que tout le monde connaît par cœur.",
+  "christmas.playlist.pop.title": "Pop de Noël",
+  "christmas.playlist.pop.description": "Les tubes qui reviennent chaque mois de décembre.",
+  "christmas.playlist.films.title": "Musiques de films",
+  "christmas.playlist.films.description": "Chansons et musiques des films de Noël de cette page.",
+  "Christmas Picks": "Sélection de Noël",
+  "christmas.settings.banner": "Bannière de Noël",
+  "christmas.settings.bannerDescription":
+    "Masquez la bannière, gardez-la en petit dans le coin supérieur droit de l’élément principal ou affichez la bannière complète sous celui-ci. Masquer la bannière masque aussi la rangée « Sélection de Noël » de l’accueil.",
+  "seasonal.settings.title": "Événements saisonniers",
+  "seasonal.settings.subtitle": "Réglages temporaires pour la saison en cours.",
+  "seasonal.settings.bannerDescription":
+    "Masquez la bannière, gardez-la en petit dans le coin supérieur droit de l’élément principal ou affichez la bannière complète sous celui-ci.",
+  "seasonal.settings.small": "Petit - en haut à droite",
+  "seasonal.settings.belowHero": "Sous l’élément principal",
+};
+
+export default christmas;
