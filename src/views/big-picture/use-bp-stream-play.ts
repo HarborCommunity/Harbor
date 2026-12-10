@@ -169,8 +169,11 @@ export function useBpStreamPlay(params: {
   );
 
   const keepSeasonLock = useCallback(
-    (stream: ScoredStream) => !!episode && keepSeasonLockOnAutomaticPlay(meta, episode, stream),
-    [meta, episode],
+    (stream: ScoredStream) =>
+      !!episode &&
+      // A room guest's start on the host's source never tried the kept source.
+      keepSeasonLockOnAutomaticPlay(meta, episode, stream, !hostSourceForMedia),
+    [meta, episode, hostSourceForMedia],
   );
   const { onPlay, abortResolve, debridDown, resetDebridDown, p2pConfirm, confirmP2p, cancelP2p } =
     usePickHandler({

@@ -788,9 +788,19 @@ export function PlayPicker({
     ],
   );
 
+  // The stream a resume started: the episode's own file, picked without trying the kept source.
+  const resumeStartRef = useRef<ScoredStream | null>(null);
   const keepSeasonLock = useCallback(
-    (stream: ScoredStream) => !!episode && keepSeasonLockOnAutomaticPlay(meta, episode, stream),
-    [meta, episode],
+    (stream: ScoredStream) =>
+      !!episode &&
+      keepSeasonLockOnAutomaticPlay(
+        meta,
+        episode,
+        stream,
+        // Neither a resume nor a room guest's start on the host's source tried the kept source.
+        !hostSourceForMedia && stream !== resumeStartRef.current,
+      ),
+    [meta, episode, hostSourceForMedia],
   );
   const {
     onPlay,
@@ -875,6 +885,7 @@ export function PlayPicker({
   useEffect(() => {
     if (rememberedFiredRef.current || !rememberedHandledFirst || !previousMatch) return;
     rememberedFiredRef.current = true;
+    resumeStartRef.current = previousMatch;
     onPlay(previousMatch, true, false, true);
   }, [rememberedHandledFirst, previousMatch, onPlay]);
 

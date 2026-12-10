@@ -128,11 +128,13 @@ export function saveChosenSeasonSource(
  * to another stream, for whatever reason: it failed, or it was not listed. When
  * it loses a second, different episode it is let go, so a source that no longer
  * plays cannot hold the season. A pick by the user starts the count over.
+ * `countsAsLoss` is false for a start that never tried the kept source.
  */
 export function keepSeasonLockOnAutomaticPlay(
   meta: { id: string },
   episode: { season?: number | null; episode?: number | null },
   played: SourceStream,
+  countsAsLoss = true,
 ): boolean {
   const all = readAll();
   const id = persistablePlaybackIdentity(meta.id);
@@ -143,6 +145,8 @@ export function keepSeasonLockOnAutomaticPlay(
   if (!kept) return false;
   if (streamMatchesSource(played, kept)) {
     all[key] = { ...kept, savedAt: Date.now() };
+  } else if (!countsAsLoss) {
+    return true;
   } else {
     // An anime episode can arrive with Kitsu's season or IMDb's, so only its number is compared.
     const lostOn = animeId

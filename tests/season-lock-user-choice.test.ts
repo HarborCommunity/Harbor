@@ -226,6 +226,30 @@ test("an episode without its own season entry counts against the series-wide one
   assert.equal(readSeasonLock(SERIES.id, 1)?.bingeGroup, `torrentio|${SAV1OR}`);
 });
 
+test("a start that never tried the kept source does not count as a lost start", () => {
+  values.clear();
+  saveSeasonLock(SERIES.id, entryOf(episodeRows(6)[2]), 1);
+  assert.equal(keepSeasonLockOnAutomaticPlay(SERIES, EP7, episodeRows(7)[0], false), true);
+  assert.equal(keepSeasonLockOnAutomaticPlay(SERIES, EP8, episodeRows(8)[0], false), true);
+  assert.equal(readSeasonLock(SERIES.id, 1)?.lostOn, undefined);
+  assert.equal(readSeasonLock(SERIES.id, 1)?.bingeGroup, `torrentio|${SAV1OR}`);
+  // With nothing kept it may still become the season's first source, as any automatic start.
+  values.clear();
+  assert.equal(keepSeasonLockOnAutomaticPlay(SERIES, EP7, episodeRows(7)[0], false), false);
+});
+
+test("a resume of the kept source itself keeps it fresh", () => {
+  values.clear();
+  saveSeasonLock(SERIES.id, entryOf(episodeRows(6)[2]), 1);
+  const daysAgo = Date.now() - 100 * 24 * 60 * 60 * 1000;
+  values.set(
+    "harbor.season-lock.v1",
+    values.get("harbor.season-lock.v1")!.replace(/"savedAt":\d+/, `"savedAt":${daysAgo}`),
+  );
+  assert.equal(keepSeasonLockOnAutomaticPlay(SERIES, EP7, episodeRows(7)[2], false), true);
+  assert.ok(readSeasonLock(SERIES.id, 1)!.savedAt > daysAgo);
+});
+
 test("a kept source that loses the automatic start on two episodes is let go", () => {
   values.clear();
   saveSeasonLock(SERIES.id, entryOf(episodeRows(6)[2]), 1);
@@ -499,7 +523,7 @@ test("with the setting off the source page keeps nothing for the season", async 
 });
 
 /** The check Big Picture hands the play handler for episode 7. */
-function bigPictureKeepCheck() {
+function bigPictureKeepCheck(hostSourceForMedia: unknown = null) {
   let handed: { keepSeasonLock?: (stream: unknown) => boolean } = {};
   const h = hookHarness("src/views/big-picture/use-bp-stream-play.ts", "useBpStreamPlay", {
     "@/lib/profiles": { useActiveKid: () => null },
@@ -523,7 +547,11 @@ function bigPictureKeepCheck() {
       },
     },
     "@/views/play-picker/use-room-invite": {
-      useRoomInvite: () => ({ inviteKey: "", inviteSentRef: { current: null } }),
+      useRoomInvite: () => ({
+        inviteKey: "",
+        inviteSentRef: { current: null },
+        hostSourceForMedia,
+      }),
     },
   });
   const listed = episodeRows(7);
@@ -552,4 +580,17 @@ test("Big Picture protects the kept source from an automatic fallback the same w
   assert.equal(bigPictureKeepCheck()?.(sav1or), true);
   assert.equal(bigPictureKeepCheck()?.(crucible), true);
   assert.equal(readSeasonLock(SERIES.id, 1)?.lostOn, "1:7");
+});
+
+test("a room guest's start on the host's source does not count against the kept source", () => {
+  values.clear();
+  const [crucible] = episodeRows(7);
+  const hostSource = { infoHash: CRUCIBLE };
+  // With nothing kept the guest's start may become the season's source, as before.
+  assert.equal(bigPictureKeepCheck(hostSource)?.(crucible), false);
+  saveSeasonLock(SERIES.id, entryOf(episodeRows(6)[2]), 1);
+  assert.equal(bigPictureKeepCheck(hostSource)?.(crucible), true);
+  assert.equal(bigPictureKeepCheck(hostSource)?.(crucible), true);
+  assert.equal(readSeasonLock(SERIES.id, 1)?.lostOn, undefined);
+  assert.equal(readSeasonLock(SERIES.id, 1)?.bingeGroup, `torrentio|${SAV1OR}`);
 });
