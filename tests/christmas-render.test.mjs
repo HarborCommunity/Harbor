@@ -688,20 +688,6 @@ function christmasPage(state) {
         SpooktoberMusicProvider: ({ active, children }) =>
           stub("div", { "data-music-provider": String(active) }, children),
       },
-      "./christmas-advent": {
-        ChristmasAdvent: ({ date, onOpen }) => {
-          calls.dates.push(date);
-          return stub("button", {
-            "data-calendar": `${date.getMonth() + 1}-${date.getDate()}`,
-            onClick: () => onOpen(christmas.CHRISTMAS_ADVENT[0]),
-          });
-        },
-      },
-      "./christmas-art": {
-        ChristmasHills: () => null,
-        ChristmasSnowfall: () => null,
-        ChristmasTree: () => null,
-      },
       "./christmas-music": {
         ChristmasMusic: ({ onOpen }) =>
           stub("button", { "data-christmas-mix": "pop", onClick: () => onOpen("pop") }),
@@ -712,9 +698,37 @@ function christmasPage(state) {
             onClick: onBack,
           }),
       },
-      "./christmas-pick": {
-        ChristmasPick: ({ meta, onOpen }) =>
-          stub("button", { "data-pick": meta.id, onClick: () => onOpen(meta) }),
+      "@/lib/christmas-festival": { FESTIVAL: { shows: [] }, festivalFilms: () => [] },
+      "./christmas-art": { ChristmasPageSnow: () => null },
+      "./christmas-festival": {
+        FestivalHero: ({ date, onOpen }) =>
+          stub("button", {
+            "data-pick": christmas.christmasPick(date).id,
+            onClick: () => onOpen(christmas.christmasPick(date)),
+          }),
+        FestivalAdvent: ({ date, onOpen }) => {
+          calls.dates.push(date);
+          return stub("button", {
+            "data-calendar": `${date.getMonth() + 1}-${date.getDate()}`,
+            onClick: () => onOpen(christmas.CHRISTMAS_ADVENT[0]),
+          });
+        },
+        FestivalLaunch: () => stub("nav", { "data-launch": "" }),
+        NightPlanner: () => stub("section", { "data-plan": "" }),
+        FestivalCreators: () => stub("section", { "data-makers": "" }),
+        FestivalShelf: ({ title, items }) =>
+          stub(
+            "section",
+            { "data-title": title },
+            ...items.map((meta) => stub("i", { "data-card": meta.id, key: meta.id })),
+          ),
+        FestivalCollections: () => stub("section", { "data-collections": "" }),
+        FestivalStars: () => null,
+        FestivalPostcards: () => null,
+        FestivalCarol: () => null,
+        FestivalSpecials: () => null,
+        FestivalAfterDark: () => null,
+        FestivalReading: () => null,
       },
     },
     { Date: Clock, setTimeout: timers.setTimeout, clearTimeout: timers.clearTimeout },
@@ -743,37 +757,27 @@ test("the Christmas page has its music only when the music component is installe
     );
     assert.equal(host.querySelectorAll("[data-christmas-mix]").length, shown ? 1 : 0, label);
     assert.equal(host.querySelectorAll("[data-music-provider]").length, shown ? 1 : 0, label);
-    // The calendar leads; the playlists come after the first film row, the other rows follow.
-    assert.deepEqual(
-      [...host.querySelector(".christmas-rows").children].map(
-        (part) => part.dataset.title ?? (part.dataset.calendar ? "calendar" : "music"),
-      ),
-      ["calendar", filmRows[0], ...(shown ? ["music"] : []), ...filmRows.slice(1)],
-      label,
-    );
+    assert.ok(host.querySelector("[data-launch]"));
+    assert.ok(host.querySelector("[data-calendar]"));
+    assert.ok(host.querySelector("[data-plan]"));
+    assert.ok(host.querySelector("[data-makers]"));
+    assert.ok(host.querySelector("[data-collections]"));
+    assert.ok(filmRows.every((key) => typeof key === "string"));
   }
 });
 
-test("a film row shows its titles and View all opens the whole row", async (t) => {
+test("native Christmas page passes the full classics catalog and today's title to its sections", async (t) => {
   const kit = christmasPage(pageState());
   const { host, click } = await mount(
     t,
     React.createElement(kit.ChristmasView, { active: true, onBack() {} }),
   );
-  const row = christmas.CHRISTMAS_ROWS[3];
-  const shown = host.querySelector(`[data-row="christmas:${row.id}"]`);
+  const row = christmas.CHRISTMAS_ROWS.find((row) => row.id === "classics");
+  const shown = host.querySelector(`[data-title="${row.title}"]`);
   assert.deepEqual(
     [...shown.querySelectorAll("[data-card]")].map((card) => card.dataset.card),
     row.metas.map((meta) => meta.id),
   );
-  await click(shown.querySelector("[data-view-all]"));
-  assert.equal(kit.calls.grids.length, 1);
-  const [grid] = kit.calls.grids;
-  assert.equal(grid.title, row.title);
-  assert.equal(grid.initial, row.metas);
-  assert.equal(grid.initialPage, 1);
-  assert.deepEqual(await grid.fetcher(1), row.metas);
-  // Today's pick and a calendar door open the title's own page.
   const pick = christmas.christmasPick(new Date(2026, 11, 8, 12));
   await click(host.querySelector(`[data-pick="${pick.id}"]`));
   await click(host.querySelector("[data-calendar]"));

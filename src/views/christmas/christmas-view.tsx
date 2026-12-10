@@ -1,21 +1,34 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BackToTop } from "@/components/back-to-top";
-import { PickCard } from "@/components/pick-card";
-import { Row, ScrollRootContext, usePosterRow } from "@/components/row";
+import { ScrollRootContext } from "@/components/row";
 import { useLocalDay } from "@/hooks/use-local-day";
-import { CHRISTMAS_ROWS, christmasPick, christmasRowPage } from "@/lib/christmas";
+import { CHRISTMAS_ROWS } from "@/lib/christmas";
+import { FESTIVAL, festivalFilms } from "@/lib/christmas-festival";
 import { useInstallFeatures, useInstallFeaturesReady } from "@/lib/features/install";
 import { useT } from "@/lib/i18n";
 import { useSectionBack } from "@/lib/section-back";
 import { useScrollMemory, useView } from "@/lib/view";
 import { SpooktoberMusicProvider } from "@/views/spooktober/spooktober-playlist";
-import { ChristmasAdvent } from "./christmas-advent";
-import { ChristmasHills, ChristmasSnowfall, ChristmasTree } from "./christmas-art";
+import { ChristmasPageSnow } from "./christmas-art";
 import { ChristmasMusic, ChristmasPlaylistPage } from "./christmas-music";
-import { ChristmasPick } from "./christmas-pick";
+import {
+  FestivalHero,
+  FestivalLaunch,
+  FestivalAdvent,
+  NightPlanner,
+  FestivalCreators,
+  FestivalCollections,
+  FestivalStars,
+  FestivalPostcards,
+  FestivalCarol,
+  FestivalShelf,
+  FestivalSpecials,
+  FestivalAfterDark,
+  FestivalReading,
+} from "./christmas-festival";
 import "./christmas-view.css";
 
-type ChristmasViewProps = { active: boolean; onBack: () => void };
+type ChristmasViewProps = { active: boolean; onBack: () => void; entryToken?: number };
 
 export function ChristmasView(props: ChristmasViewProps) {
   const features = useInstallFeatures();
@@ -30,11 +43,15 @@ export function ChristmasView(props: ChristmasViewProps) {
   );
 }
 
-function ChristmasContent({ active, onBack, music }: ChristmasViewProps & { music: boolean }) {
+function ChristmasContent({
+  active,
+  onBack,
+  music,
+  entryToken,
+}: ChristmasViewProps & { music: boolean }) {
   const t = useT();
-  const { openGrid, openMeta } = useView();
+  const { openMeta } = useView();
   const today = useLocalDay(active);
-  const sizing = usePosterRow(180);
   const scrollRef = useRef<HTMLElement>(null);
   const [playlist, setPlaylist] = useState<string | null>(null);
   const closePlaylist = useCallback(() => {
@@ -58,26 +75,6 @@ function ChristmasContent({ active, onBack, music }: ChristmasViewProps & { musi
       scroller.focus({ preventScroll: true });
   }, [active]);
 
-  const filmRow = (row: (typeof CHRISTMAS_ROWS)[number]) => (
-    <Row
-      key={row.id}
-      title={t(row.title)}
-      {...sizing}
-      scrollKey={`christmas:${row.id}`}
-      onViewAll={() =>
-        openGrid({
-          title: t(row.title),
-          fetcher: (page) => christmasRowPage(row.id, page),
-          initial: row.metas,
-          initialPage: 1,
-        })
-      }
-    >
-      {row.metas.map((meta) => (
-        <PickCard key={meta.id} meta={meta} />
-      ))}
-    </Row>
-  );
   return (
     <>
       <main
@@ -90,29 +87,45 @@ function ChristmasContent({ active, onBack, music }: ChristmasViewProps & { musi
         inert={!!playlist}
       >
         <ScrollRootContext.Provider value={scrollRef}>
-          <header className="christmas-hero" data-tauri-drag-region>
-            <span className="christmas-hero-scene" aria-hidden="true">
-              <ChristmasSnowfall className="christmas-hero-snow" />
-              <ChristmasHills className="christmas-hero-hills" />
-            </span>
-            <div className="christmas-hero-layout" data-tauri-drag-region>
-              <div className="christmas-hero-copy">
-                <h1>{t("christmas.title")}</h1>
-                <p>{t("christmas.tagline")}</p>
+          {active && !playlist && <ChristmasPageSnow />}
+          <FestivalHero date={today} onOpen={openMeta} />
+          <div className="christmas-rows xf-rows">
+            <FestivalLaunch music={music} />
+            <FestivalAdvent date={today} onOpen={openMeta} entryToken={entryToken} />
+            <NightPlanner onOpen={openMeta} />
+            <FestivalShelf
+              id="xf-classics"
+              title={t("christmas.row.classics")}
+              items={CHRISTMAS_ROWS.find((r) => r.id === "classics")!.metas}
+              onOpen={openMeta}
+              tree
+            />
+            <FestivalCreators active={active && !playlist} onOpen={openMeta} />
+            <FestivalCollections onOpen={openMeta} />
+            <FestivalStars onOpen={openMeta} />
+            <FestivalPostcards onOpen={openMeta} />
+            <FestivalCarol onOpen={openMeta} />
+            <FestivalShelf
+              title={t("christmas.row.family")}
+              items={CHRISTMAS_ROWS.find((r) => r.id === "family")!.metas}
+              onOpen={openMeta}
+              tree
+            />
+            <FestivalShelf
+              id="xf-shows"
+              title={t("christmas.festival.shows")}
+              items={festivalFilms(FESTIVAL.shows)}
+              onOpen={openMeta}
+              icon="shows"
+            />
+            <FestivalAfterDark onOpen={openMeta} />
+            <FestivalSpecials onOpen={openMeta} />
+            <FestivalReading />
+            {music && (
+              <div id="xf-music">
+                <ChristmasMusic onOpen={setPlaylist} />
               </div>
-              <div className="christmas-hero-stage">
-                <ChristmasPick meta={christmasPick(today)} onOpen={openMeta} />
-                <ChristmasTree className="christmas-hero-tree christmas-hero-tree-far" />
-                <ChristmasTree className="christmas-hero-tree christmas-hero-tree-mid" />
-                <ChristmasTree className="christmas-hero-tree christmas-hero-tree-near" />
-              </div>
-            </div>
-          </header>
-          <div className="christmas-rows">
-            <ChristmasAdvent date={today} onOpen={openMeta} />
-            {CHRISTMAS_ROWS.slice(0, 1).map(filmRow)}
-            {music && <ChristmasMusic onOpen={setPlaylist} />}
-            {CHRISTMAS_ROWS.slice(1).map(filmRow)}
+            )}
           </div>
           <BackToTop scrollRef={scrollRef} />
         </ScrollRootContext.Provider>

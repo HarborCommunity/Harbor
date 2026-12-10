@@ -43,6 +43,7 @@ export function useChristmasSection(active: boolean): ChristmasSection {
   const enabled = isChristmasSeason(useLocalDay(true)) && banner !== "disabled";
   const [open, setOpen] = useState(false);
   const [opened, setOpened] = useState(false);
+  const [entryToken, setEntryToken] = useState(0);
   const close = useCallback(() => {
     setOpen(false);
     requestAnimationFrame(() => {
@@ -53,6 +54,7 @@ export function useChristmasSection(active: boolean): ChristmasSection {
   }, []);
   const openSection = useCallback(() => {
     setOpened(true);
+    setEntryToken((n) => n + 1);
     setOpen(true);
   }, []);
   // Stable element identity, so the memoized Home does not re-render with this hook's owner.
@@ -87,7 +89,7 @@ export function useChristmasSection(active: boolean): ChristmasSection {
     surface: opened ? (
       <div className="christmas-surface" data-christmas-surface hidden={!shown} inert={!shown}>
         <Suspense fallback={null}>
-          <Section active={active && shown} onBack={close} />
+          <Section active={active && shown} onBack={close} entryToken={entryToken} />
         </Suspense>
       </div>
     ) : null,

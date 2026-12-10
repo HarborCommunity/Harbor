@@ -73,3 +73,26 @@ export function ChristmasHills({ className }: { className?: string }) {
     </svg>
   );
 }
+
+/** A small, viewport-sized decorative layer; no timers or pointer interaction. */
+export function ChristmasPageSnow() {
+  return (
+    <div className="xf-page-snow" aria-hidden="true">
+      <div className="xf-snow-field">
+        {Array.from({ length: 28 }, (_, i) => (
+          <span
+            key={i}
+            style={{
+              left: ((i * 37 + 3) % 101) + "%",
+              width: 2 + (i % 3),
+              height: 2 + (i % 3),
+              animationDuration: 13 + ((i * 7) % 13) + "s",
+              animationDelay: -(i * 3.7) + "s",
+              opacity: 0.18 + (i % 4) * 0.07,
+            }}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
