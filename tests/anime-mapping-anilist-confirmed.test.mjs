@@ -203,3 +203,59 @@ test("an ARM miss is remembered, then asked again after the short miss window", 
     "a new cour gets its mapping within hours",
   );
 });
+
+test("an ARM miss for an AniList id is remembered, then asked again after the short miss window", async () => {
+  const clock = { now: 0 };
+  const h = harness({}, clock);
+  await h.mapping.anilistToMal(ANILIST_ID);
+  await h.mapping.anilistToMal(ANILIST_ID);
+  assert.equal(h.asked.filter((s) => s === "arm").length, 1, "a fresh miss is not asked twice");
+  clock.now = 7 * 60 * 60 * 1000;
+  await h.mapping.anilistToMal(ANILIST_ID);
+  assert.equal(h.asked.filter((s) => s === "arm").length, 2, "a miss is asked again within hours");
+});
+
+test("the MAL id resolver answers through the mapping and sends no request of its own", async () => {
+  const mutations = load("src/lib/mal/mutations.ts", {
+    "./client": { malRequest: () => assert.fail("no MAL request") },
+    "@/lib/active-profile-id": { activeProfileId: () => "profile" },
+    "./session": { getSession: () => null, subscribeSession: () => () => {} },
+    "@/lib/providers/anime-mapping": {
+      anilistToMal: async (id) => (id === ANILIST_ID ? MAL_ID : null),
+      kitsuToMal: async (id) => (id === KITSU_ID ? MAL_ID : null),
+    },
+  });
+  assert.equal(await mutations.resolveMalMediaId(`anilist:${ANILIST_ID}`), MAL_ID);
+  assert.equal(await mutations.resolveMalMediaId(`kitsu:${KITSU_ID}`), MAL_ID);
+  // A miss in the mapping is the answer; nothing else is asked.
+  assert.equal(await mutations.resolveMalMediaId("anilist:1"), null);
+  assert.equal(await mutations.resolveMalMediaId("kitsu:1"), null);
+});
+
+test("the AniList runtime prior goes through the shared client, anonymously", async () => {
+  const priors = (anilistRequest) =>
+    load("src/lib/subtitles/autosync/metadata-priors.ts", {
+      "./confidence": { DEFAULT_PRIOR: 0.5 },
+      "@/lib/safe-fetch": { safeFetch: () => assert.fail("no direct request") },
+      "@/lib/anilist/client": { anilistRequest },
+    });
+  const ref = { kind: "episode", anilistId: ANILIST_ID, isAnime: true };
+  const calls = [];
+  const ok = priors(async (_query, variables, token, skipAuth) => {
+    calls.push({ variables, token, skipAuth });
+    return { Media: { duration: 24 } };
+  });
+  const facts = await ok.resolveRuntimeFacts(ref, ok.defaultProviders({}));
+  assert.deepEqual(
+    facts.map((f) => [f.source, f.runtimeSec]),
+    [["anilist", 1440]],
+  );
+  assert.deepEqual(calls, [
+    { variables: { id: ANILIST_ID, mal: null }, token: undefined, skipAuth: true },
+  ]);
+  // A refused request (the cooldown, a 429) means no prior, not a wrong one.
+  const refused = priors(async () => {
+    throw new Error("anonymous rate limit cooldown");
+  });
+  assert.deepEqual(await refused.resolveRuntimeFacts(ref, refused.defaultProviders({})), []);
+});
