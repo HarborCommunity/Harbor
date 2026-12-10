@@ -23,7 +23,10 @@ function load(file, dependencies) {
 }
 
 const model = { isDigits: (id) => /^\d+$/.test(id), toDateIso: () => undefined };
-const { gqlChapters, gqlChapterIdForIndex } = load("graphql", { "./model": model, "./server-message": {} });
+const { gqlChapters, gqlChapterIdForIndex } = load("graphql", {
+  "./model": model,
+  "./server-message": {},
+});
 const { restChapters } = load("rest", { "./model": model });
 
 test("GraphQL refresh discovers chapters even when the server already has chapters", async () => {
@@ -32,7 +35,16 @@ test("GraphQL refresh discovers chapters even when the server already has chapte
     postJson: async (_path, { query }) => {
       calls.push(query);
       return query.includes("mutation")
-        ? { data: { fetchChapters: { chapters: [{ id: 1, sourceOrder: 1 }, { id: 2, sourceOrder: 2 }] } } }
+        ? {
+            data: {
+              fetchChapters: {
+                chapters: [
+                  { id: 1, sourceOrder: 1 },
+                  { id: 2, sourceOrder: 2 },
+                ],
+              },
+            },
+          }
         : { data: { chapters: { nodes: [{ id: 1, sourceOrder: 1 }] } } };
     },
   };
@@ -46,7 +58,8 @@ test("GraphQL refresh keeps stored chapters when the source is unavailable", asy
   for (const throws of [true, false]) {
     const client = {
       postJson: async (_path, { query }) => {
-        if (!query.includes("mutation")) return { data: { chapters: { nodes: [{ id: 1, sourceOrder: 1 }] } } };
+        if (!query.includes("mutation"))
+          return { data: { chapters: { nodes: [{ id: 1, sourceOrder: 1 }] } } };
         if (throws) throw new Error("Source offline");
         return { errors: [{ message: "Source offline" }] };
       },
@@ -113,7 +126,9 @@ test("reading progress never uses a REST index as a GraphQL chapter ID", async (
     "@/lib/safe-fetch": {
       safeFetch: async (url, init) => {
         requests.push({ url, init });
-        return new Response(JSON.stringify({ data: { updateChapter: { chapter: { id: 11370 } } } }));
+        return new Response(
+          JSON.stringify({ data: { updateChapter: { chapter: { id: 11370 } } } }),
+        );
       },
     },
     "./model": {
@@ -139,25 +154,37 @@ test("reading progress never uses a REST index as a GraphQL chapter ID", async (
 test("same extension and chapter indexes on different servers do not overwrite progress", () => {
   const sent = [];
   const registered = new Map();
-  const { registerSuwayomiSourceBase, suwayomiBaseForSource, soleSuwayomiBase } =
-    load("auth-registry", {});
-  const { setSuwayomiBaseResolver, queueSuwayomiProgress, flushSuwayomiProgress } =
-    load("progress-bridge", {
-      "./sync": { pushChapterProgress: async (...args) => { sent.push(args); } },
+  const { registerSuwayomiSourceBase, suwayomiBaseForSource, soleSuwayomiBase } = load(
+    "auth-registry",
+    {},
+  );
+  const { setSuwayomiBaseResolver, queueSuwayomiProgress, flushSuwayomiProgress } = load(
+    "progress-bridge",
+    {
+      "./sync": {
+        pushChapterProgress: async (...args) => {
+          sent.push(args);
+        },
+      },
       "./model": { decodeChapterId: () => ({ sourceId: "same", mangaId: "11354", key: "61" }) },
       "./auth-registry": { soleSuwayomiBase, suwayomiBaseForSource },
-    });
+    },
+  );
   registerSuwayomiSourceBase("same", "http://one.test");
   registerSuwayomiSourceBase("same", "http://two.test");
   assert.equal(suwayomiBaseForSource("same"), undefined);
   registered.set("server-one", "http://one.test");
   registered.set("server-two", "http://two.test");
-  setSuwayomiBaseResolver(id => registered.get(id) ?? null);
+  setSuwayomiBaseResolver((id) => registered.get(id) ?? null);
   queueSuwayomiProgress({ chapterId: "server-one::same~11354~61", page: 4, totalPages: 44 });
   queueSuwayomiProgress({ chapterId: "server-two::same~11354~61", page: 9, totalPages: 44 });
   queueSuwayomiProgress({ chapterId: "removed-server::same~11354~61", page: 15, totalPages: 44 });
   flushSuwayomiProgress();
-  assert.deepEqual(sent.map(x => [x[0], x[2]]), [
-    ["http://one.test", 4], ["http://two.test", 9],
-  ]);
+  assert.deepEqual(
+    sent.map((x) => [x[0], x[2]]),
+    [
+      ["http://one.test", 4],
+      ["http://two.test", 9],
+    ],
+  );
 });

@@ -40,7 +40,8 @@ const EDITION_WORDS = new Set([
 
 // Require an explicit multi-word release label outside brackets, so ordinary
 // titles ending in "Color" or containing a real subtitle are not truncated.
-const COLOR_SUFFIX = /\s*(?:\s[-\u2013\u2014]\s*|:\s+)(?:digital colou?red comics|official colou?r(?:ed)?|fan colou?red|colou?red edition|long strip official colou?red)\s*$/i;
+const COLOR_SUFFIX =
+  /\s*(?:\s[-\u2013\u2014]\s*|:\s+)(?:digital colou?red comics|official colou?r(?:ed)?|fan colou?red|colou?red edition|long strip official colou?red)\s*$/i;
 
 function isColorQualifier(inner: string): boolean {
   const tokens = inner

@@ -70,11 +70,18 @@ test("title matching ignores the color tag on either side", () => {
 test("colored edition qualifiers normalize for RPC and tracker matching", () => {
   const base = "JoJo's Bizarre Adventure: Part 7 Steel Ball Run";
   for (const suffix of [
-    "(Digital Colored Comics)", "(Official Color)", "[Fan Colored]",
-    "(Colored Edition)", "(Long Strip Official Colored)",
-    " - Digital Colored Comics", " \u2013 Official Color", " \u2014 Fan Colored",
-    ": Colored Edition", " - Long Strip Official Colored",
-    "(Fan Coloured)", " - Digital Coloured Comics",
+    "(Digital Colored Comics)",
+    "(Official Color)",
+    "[Fan Colored]",
+    "(Colored Edition)",
+    "(Long Strip Official Colored)",
+    " - Digital Colored Comics",
+    " \u2013 Official Color",
+    " \u2014 Fan Colored",
+    ": Colored Edition",
+    " - Long Strip Official Colored",
+    "(Fan Coloured)",
+    " - Digital Coloured Comics",
   ]) {
     const variant = base + (suffix.startsWith("(") || suffix.startsWith("[") ? " " : "") + suffix;
     assert.equal(stripColorTag(variant), base, variant);
@@ -85,9 +92,17 @@ test("colored edition qualifiers normalize for RPC and tracker matching", () => 
 
 test("edition cleanup preserves actual titles and unrelated qualifiers", () => {
   for (const title of [
-    "Digital Colored Comics", "My Color Life", "The Color of Magic",
-    "The Art of Color", "A Story - Color", "A Story: Color",
-    "A Story (Long Strip)", "A Story (Official)", "A Story (Fan Club)",
-    "A Story (Colored by Alice)", "A Story - Colored Edition Adventures",
-  ]) assert.equal(stripColorTag(title), title);
+    "Digital Colored Comics",
+    "My Color Life",
+    "The Color of Magic",
+    "The Art of Color",
+    "A Story - Color",
+    "A Story: Color",
+    "A Story (Long Strip)",
+    "A Story (Official)",
+    "A Story (Fan Club)",
+    "A Story (Colored by Alice)",
+    "A Story - Colored Edition Adventures",
+  ])
+    assert.equal(stripColorTag(title), title);
 });
