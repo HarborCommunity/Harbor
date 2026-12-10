@@ -9,6 +9,11 @@ export type SeasonLockEntry = PlaybackEntry & {
   seriesWide?: boolean;
   /** The episode on which this source lost an automatic start to another stream. */
   lostOn?: string;
+  /**
+   * The episode that a resume of another file started. Its retries never try this source, and
+   * each one runs in a new picker, so the episode is kept here for them.
+   */
+  resumedOn?: string;
 };
 
 type SourceStream = Parameters<typeof streamMatchesSource>[0];
@@ -26,6 +31,7 @@ function persistableLock(key: string, value: SeasonLockEntry): SeasonLockEntry {
       : {}),
     ...(typeof value.seriesWide === "boolean" ? { seriesWide: value.seriesWide } : {}),
     ...(typeof value.lostOn === "string" ? { lostOn: value.lostOn } : {}),
+    ...(typeof value.resumedOn === "string" ? { resumedOn: value.resumedOn } : {}),
   };
 }
 
@@ -128,13 +134,18 @@ export function saveChosenSeasonSource(
  * to another stream, for whatever reason: it failed, or it was not listed. When
  * it loses a second, different episode it is let go, so a source that no longer
  * plays cannot hold the season. A pick by the user starts the count over.
- * `countsAsLoss` is false for a start that never tried the kept source.
+ *
+ * Some starts never give the kept source its turn, so they count no loss: a
+ * room guest's start, which goes to the host's release, and a resume of the
+ * episode's own file (`resumed`) when that file is not the kept source. The
+ * fallbacks after such a resume and the retries of its episode after the player
+ * failed (`retry`) count no loss either, until the kept source itself starts.
  */
 export function keepSeasonLockOnAutomaticPlay(
   meta: { id: string },
   episode: { season?: number | null; episode?: number | null },
   played: SourceStream,
-  countsAsLoss = true,
+  start: { resumed?: SourceStream | null; retry?: boolean; roomGuest?: boolean } = {},
 ): boolean {
   const all = readAll();
   const id = persistablePlaybackIdentity(meta.id);
@@ -143,17 +154,22 @@ export function keepSeasonLockOnAutomaticPlay(
   const key = seasonal && all[seasonal] ? seasonal : `${id}|all`;
   const kept = all[key];
   if (!kept) return false;
+  // An anime episode can arrive with Kitsu's season or IMDb's, so only its number is compared.
+  const thisEpisode = animeId
+    ? `${episode.episode ?? ""}`
+    : `${episode.season ?? ""}:${episode.episode ?? ""}`;
+  const { resumedOn, ...rest } = kept;
   if (streamMatchesSource(played, kept)) {
-    all[key] = { ...kept, savedAt: Date.now() };
-  } else if (!countsAsLoss) {
+    all[key] = { ...rest, savedAt: Date.now() };
+  } else if (start.roomGuest) {
+    return true;
+  } else if (start.resumed && !streamMatchesSource(start.resumed, kept)) {
+    all[key] = { ...kept, resumedOn: thisEpisode };
+  } else if (start.retry && resumedOn === thisEpisode) {
     return true;
   } else {
-    // An anime episode can arrive with Kitsu's season or IMDb's, so only its number is compared.
-    const lostOn = animeId
-      ? `${episode.episode ?? ""}`
-      : `${episode.season ?? ""}:${episode.episode ?? ""}`;
-    if (kept.lostOn && kept.lostOn !== lostOn) return false;
-    all[key] = { ...kept, lostOn };
+    if (kept.lostOn && kept.lostOn !== thisEpisode) return false;
+    all[key] = { ...rest, lostOn: thisEpisode };
   }
   writeAll(all);
   return true;

@@ -788,19 +788,18 @@ export function PlayPicker({
     ],
   );
 
-  // The stream a resume started: the episode's own file, picked without trying the kept source.
+  // The episode's own file that a resume started with. When it fails, the fallbacks here and the
+  // player's retries (`attempt`) go on from the second candidate, past the kept source that leads.
   const resumeStartRef = useRef<ScoredStream | null>(null);
   const keepSeasonLock = useCallback(
     (stream: ScoredStream) =>
       !!episode &&
-      keepSeasonLockOnAutomaticPlay(
-        meta,
-        episode,
-        stream,
-        // Neither a resume nor a room guest's start on the host's source tried the kept source.
-        !hostSourceForMedia && stream !== resumeStartRef.current,
-      ),
-    [meta, episode, hostSourceForMedia],
+      keepSeasonLockOnAutomaticPlay(meta, episode, stream, {
+        resumed: resumeStartRef.current,
+        retry: (attempt ?? 0) > 0,
+        roomGuest: !!hostSourceForMedia,
+      }),
+    [meta, episode, attempt, hostSourceForMedia],
   );
   const {
     onPlay,

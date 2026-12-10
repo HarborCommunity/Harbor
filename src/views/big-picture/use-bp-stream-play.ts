@@ -172,7 +172,7 @@ export function useBpStreamPlay(params: {
     (stream: ScoredStream) =>
       !!episode &&
       // A room guest's start on the host's source never tried the kept source.
-      keepSeasonLockOnAutomaticPlay(meta, episode, stream, !hostSourceForMedia),
+      keepSeasonLockOnAutomaticPlay(meta, episode, stream, { roomGuest: !!hostSourceForMedia }),
     [meta, episode, hostSourceForMedia],
   );
   const { onPlay, abortResolve, debridDown, resetDebridDown, p2pConfirm, confirmP2p, cancelP2p } =

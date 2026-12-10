@@ -25,12 +25,9 @@ test("a stream picked in the episode panel becomes the season source only with t
 test("the source page hands its play handler the check that protects the kept source", () => {
   const picker = read("src/views/play-picker.tsx");
   const check = picker.match(/const keepSeasonLock = useCallback\([\s\S]*?\n {2}\);/)?.[0] ?? "";
-  // A resume of the episode's own file and a room guest's start are not lost starts.
-  assert.match(
-    check,
-    /keepSeasonLockOnAutomaticPlay\(\s*meta,\s*episode,\s*stream,[^)]*!hostSourceForMedia && stream !== resumeStartRef\.current,\s*\)/,
-  );
-  assert.match(check, /\[meta, episode, hostSourceForMedia\]/);
+  // The check itself runs in season-lock-user-choice.test.ts; here, what it is rebuilt on and
+  // where its resume comes from.
+  assert.match(check, /\[meta, episode, attempt, hostSourceForMedia\]/);
   assert.match(
     picker,
     /resumeStartRef\.current = previousMatch;\n\s*onPlay\(previousMatch, true, false, true\);/,
