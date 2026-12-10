@@ -10,15 +10,6 @@ export type QueueOrderSnapshot = {
 };
 type Modes = { shuffle: boolean; repeat: "off" | "all" | "one" };
 
-/**
- * Listening order is separate from the album's stored order.
- *
- * Shuffle used to draw a random unvisited track at the moment of advancing, which meant the
- * order did not exist until it happened and Up next could only show the stored order, so it
- * showed the wrong songs with shuffle on. The shuffled order is now decided up front, as a
- * permutation the list can read ahead of. Playback and the list therefore agree by
- * construction rather than by accident.
- */
 function deal(keys: string[], random: () => number): string[] {
   const out = [...keys];
   for (let i = out.length - 1; i > 0; i -= 1) {
@@ -28,6 +19,7 @@ function deal(keys: string[], random: () => number): string[] {
   return out;
 }
 
+/** Listening order, kept apart from the album's stored order: shuffle deals it up front so Up next reads what will play. */
 export class MusicQueueOrder {
   private visited = new Set<string>();
   private history: string[] = [];
@@ -93,7 +85,8 @@ export class MusicQueueOrder {
   /** A fresh permutation for the next lap; the last few songs of this lap stay out of its first few. */
   private lapAfter(order: string[], random: () => number): string[] {
     if (this.nextLapFor === order) return this.nextLap;
-    const gap = Math.min(3, Math.floor(order.length / 2));
+    // Under half the lap: a gap of exactly half deals the same songs into every lap's first half.
+    const gap = Math.max(1, Math.min(3, Math.floor((order.length - 1) / 2)));
     const tail = new Set(order.slice(order.length - gap));
     const fresh = deal(
       order.filter((key) => !tail.has(key)),
