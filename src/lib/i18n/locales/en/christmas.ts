@@ -1,0 +1,41 @@
+const christmas: Record<string, string> = {
+  "christmas.title": "Christmas",
+  "christmas.tagline": "Films and shows for the coziest nights of the year.",
+  "christmas.cta.description": "Films & shows for cozy nights.",
+  "christmas.enter": "Step inside",
+  "christmas.shrink": "Shrink the Christmas banner",
+  "christmas.row.classics": "Christmas classics",
+  "christmas.row.family": "Family night",
+  "christmas.row.animated": "Animated favorites",
+  "christmas.row.romance": "Christmas romance",
+  "christmas.row.unusual": "Not your usual Christmas",
+  "christmas.row.dark": "Dark Christmas",
+  "christmas.row.series": "Series and specials",
+  "christmas.pick.eyebrow": "Today's pick",
+  "christmas.advent.title": "Advent calendar",
+  "christmas.advent.subtitle": "One door opens each day until Christmas Eve.",
+  "christmas.advent.locked": "Opens on {date}",
+  "christmas.advent.today": "Today",
+  "christmas.advent.door": "Door {day}: {name}",
+  "christmas.music.title": "Christmas music",
+  "christmas.music.subtitle": "Three playlists for the season.",
+  "christmas.playlist.eyebrow": "Christmas playlist",
+  "christmas.playlist.classics.title": "Christmas Classics",
+  "christmas.playlist.classics.description":
+    "Crooners, carols and the songs everyone knows by heart.",
+  "christmas.playlist.pop.title": "Christmas Pop",
+  "christmas.playlist.pop.description": "The hits that come back every December.",
+  "christmas.playlist.films.title": "From the Films",
+  "christmas.playlist.films.description": "Songs and scores from the Christmas films on this page.",
+  "christmas.settings.banner": "Christmas banner",
+  "christmas.settings.bannerDescription":
+    "Hide the banner, keep it small in the top-right corner of the hero, or show the full banner below the hero. Hiding the banner also hides the Christmas Picks row on Home.",
+  "seasonal.settings.title": "Seasonal events",
+  "seasonal.settings.subtitle": "Temporary settings for the current season.",
+  "seasonal.settings.bannerDescription":
+    "Hide the banner, keep it small in the top-right corner of the hero, or show the full banner below the hero.",
+  "seasonal.settings.small": "Small - Top Right",
+  "seasonal.settings.belowHero": "Below hero",
+};
+
+export default christmas;

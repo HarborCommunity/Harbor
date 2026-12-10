@@ -493,6 +493,9 @@ export function parseStoredSettings(raw: string | null): {
       spooktoberBanner: ["disabled", "small", "below-hero"].includes(parsed.spooktoberBanner ?? "")
         ? parsed.spooktoberBanner
         : undefined,
+      christmasBanner: ["disabled", "small", "below-hero"].includes(parsed.christmasBanner ?? "")
+        ? parsed.christmasBanner
+        : undefined,
       togetherRelayUrl: migratePublicRelayUrl(
         typeof parsed.togetherRelayUrl === "string"
           ? parsed.togetherRelayUrl

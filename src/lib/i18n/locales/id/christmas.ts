@@ -1,0 +1,42 @@
+const christmas: Record<string, string> = {
+  "christmas.title": "Natal",
+  "christmas.tagline": "Film dan serial untuk malam-malam paling hangat sepanjang tahun.",
+  "christmas.cta.description": "Film dan serial untuk malam yang hangat.",
+  "christmas.enter": "Masuklah",
+  "christmas.shrink": "Kecilkan banner Natal",
+  "christmas.row.classics": "Film klasik Natal",
+  "christmas.row.family": "Malam keluarga",
+  "christmas.row.animated": "Animasi favorit",
+  "christmas.row.romance": "Romansa Natal",
+  "christmas.row.unusual": "Natal yang tak biasa",
+  "christmas.row.dark": "Natal yang kelam",
+  "christmas.row.series": "Serial dan episode spesial",
+  "christmas.pick.eyebrow": "Pilihan hari ini",
+  "christmas.advent.title": "Kalender Adven",
+  "christmas.advent.subtitle": "Satu pintu terbuka setiap hari hingga Malam Natal.",
+  "christmas.advent.locked": "Dibuka pada {date}",
+  "christmas.advent.today": "Hari ini",
+  "christmas.advent.door": "Pintu {day}: {name}",
+  "christmas.music.title": "Musik Natal",
+  "christmas.music.subtitle": "Tiga playlist untuk musim liburan.",
+  "christmas.playlist.eyebrow": "Playlist Natal",
+  "christmas.playlist.classics.title": "Lagu Natal Klasik",
+  "christmas.playlist.classics.description":
+    "Crooner, kidung Natal, dan lagu-lagu yang dihafal semua orang.",
+  "christmas.playlist.pop.title": "Pop Natal",
+  "christmas.playlist.pop.description": "Lagu hit yang kembali setiap bulan Desember.",
+  "christmas.playlist.films.title": "Dari Film",
+  "christmas.playlist.films.description": "Lagu dan musik latar dari film Natal di halaman ini.",
+  "Christmas Picks": "Pilihan Natal",
+  "christmas.settings.banner": "Banner Natal",
+  "christmas.settings.bannerDescription":
+    "Sembunyikan banner, tampilkan kecil di pojok kanan atas hero, atau tampilkan banner penuh di bawah hero. Menyembunyikan banner juga menyembunyikan baris “Pilihan Natal” di Beranda.",
+  "seasonal.settings.title": "Acara musiman",
+  "seasonal.settings.subtitle": "Pengaturan sementara untuk musim ini.",
+  "seasonal.settings.bannerDescription":
+    "Sembunyikan banner, tampilkan kecil di pojok kanan atas hero, atau tampilkan banner penuh di bawah hero.",
+  "seasonal.settings.small": "Kecil - kanan atas",
+  "seasonal.settings.belowHero": "Di bawah hero",
+};
+
+export default christmas;
