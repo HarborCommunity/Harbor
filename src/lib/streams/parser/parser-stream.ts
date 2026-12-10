@@ -6,7 +6,6 @@ import { mapCodec } from "./parser-codec";
 import { detectSource } from "./parser-source";
 import { parseAudio } from "./parser-audio";
 import { parseLanguages } from "./parser-language";
-import { parseSound } from "./parser-sound";
 import { parseCacheFlags } from "./parser-cache-flags";
 import { extractFilenameLine } from "./parser-filename";
 import { parseEpisodeSpan } from "@/lib/episode-span";
@@ -45,7 +44,6 @@ export function parseStream(stream: Stream): ParsedStream {
   const source = detectSource(text);
   const audio = parseAudio(text, ptt);
   const audioLanguages = parseLanguages(text);
-  const { dubSub, soundLanguages } = parseSound(stream);
   const size = parseSize(text, stream.behaviorHints?.videoSize);
   const seeders = parseSeeders(text);
   const cached = parseCacheFlags(
@@ -90,8 +88,6 @@ export function parseStream(stream: Stream): ParsedStream {
     source,
     audio,
     audioLanguages,
-    dubSub,
-    soundLanguages,
     size,
     seeders,
     cached,

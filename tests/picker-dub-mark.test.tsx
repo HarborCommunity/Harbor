@@ -67,7 +67,7 @@ async function drawn(look: (stream: ScoredStream) => React.ReactNode, stream: Sc
     await act(() => show());
     const marks = [...document.querySelectorAll("span")]
       .map((span) => span.textContent)
-      .filter((text) => text === "SUB" || text === "DUB" || text === "DUAL");
+      .filter((text) => text && /^(?:SUB|DUB|DUAL)(?: · [A-Z]{3})?$/.test(text));
     const flags = [...document.querySelectorAll("img[alt]")]
       .map((img) => img.getAttribute("alt"))
       .filter((alt) => alt && LANGUAGES.includes(alt));
@@ -99,7 +99,7 @@ const DRAWER = (stream: ScoredStream) => (
   />
 );
 
-const { "the Stremio row": _noFlags, ...FLAGGED } = LOOKS;
+const { "the Stremio row": STREMIO, ...FLAGGED } = LOOKS;
 for (const [name, look] of Object.entries(FLAGGED)) {
   test(`${name} flags beside its mark the languages the source says are spoken`, async () => {
     const russian = anime({
@@ -118,23 +118,41 @@ for (const [name, look] of Object.entries(FLAGGED)) {
 }
 
 for (const [name, look] of Object.entries({ ...FLAGGED, "the list of other sources": DRAWER })) {
-  test(`${name} flags a source with no mark as before, by the languages it came with`, async () => {
-    const plain = anime({
-      dubSub: null,
-      soundLanguages: ["Russian"],
-      audioLanguages: ["English", "Japanese"],
-    });
-    assert.deepEqual((await drawn(look, plain)).flags, ["English", "Japanese"]);
+  test(`${name} flags an anime source with no mark by what it says is spoken`, async () => {
+    const raw = anime({ dubSub: null, soundLanguages: ["Japanese"], audioLanguages: ["English"] });
+    assert.deepEqual((await drawn(look, raw)).flags, ["Japanese"]);
+    const plain = anime({ dubSub: null, soundLanguages: [], audioLanguages: ["English"] });
+    assert.deepEqual((await drawn(look, plain)).flags, [], "a size's GB is no English");
+    const old = anime({ dubSub: undefined, audioLanguages: ["English", "Japanese"] });
+    assert.deepEqual((await drawn(look, old)).flags, ["English", "Japanese"], "never read");
   });
 }
 
-test("the list of other sources, which shows no mark, flags the languages a source came with", async () => {
+test("the list of other sources, which shows no mark, flags what a source says is spoken", async () => {
   const russian = anime({
     dubSub: "dual",
     soundLanguages: ["Russian"],
     audioLanguages: ["English", "Japanese"],
   });
-  assert.deepEqual((await drawn(DRAWER, russian)).flags, ["English", "Japanese"]);
+  assert.deepEqual((await drawn(DRAWER, russian)).flags, ["Russian"]);
+});
+
+test("the Stremio row, which shows no flags, names a dub that is not English", async () => {
+  const mark = (partial: Partial<ScoredStream>) => marksOf(STREMIO, anime(partial));
+  assert.deepEqual(await mark({ dubSub: "dub", soundLanguages: ["English"] }), ["DUB"]);
+  assert.deepEqual(await mark({ dubSub: "dual", soundLanguages: ["Portuguese", "Japanese"] }), [
+    "DUAL · POR",
+  ]);
+  assert.deepEqual(
+    await mark({ dubSub: "dual", soundLanguages: ["Italian", "English", "Japanese"] }),
+    ["DUAL"],
+    "an English dub among them",
+  );
+  assert.deepEqual(await mark({ dubSub: "dub", soundLanguages: ["Spanish (Latin America)"] }), [
+    "DUB · LAT",
+  ]);
+  assert.deepEqual(await mark({ dubSub: "dub", soundLanguages: ["Ukrainian"] }), ["DUB · UKR"]);
+  assert.deepEqual(await mark({ dubSub: "dual", soundLanguages: ["Japanese"] }), ["DUAL"]);
 });
 
 for (const [name, look] of Object.entries(LOOKS)) {
@@ -149,7 +167,7 @@ for (const [name, look] of Object.entries(LOOKS)) {
       soundLanguages: ["Russian"],
       audioLanguages: ["Russian", "English", "Japanese"],
     });
-    assert.deepEqual(await marksOf(look, russian), ["DUB"]);
+    assert.deepEqual(await marksOf(look, russian), [look === STREMIO ? "DUB · RUS" : "DUB"]);
     const plain = anime({ dubSub: null, soundLanguages: [], audioLanguages: ["English"] });
     assert.deepEqual(await marksOf(look, plain), [], "a language nobody named is no dub");
   });

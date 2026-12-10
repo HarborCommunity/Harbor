@@ -27,18 +27,21 @@ export function sourceDubSub(
 }
 
 /**
- * The languages to show as flags. Beside a mark, those the source says are spoken, so that the two
- * agree; its mark already says "several". With no mark, the languages it came with, as before.
+ * The languages to show as flags: on an anime source that was read, those it says are spoken, so
+ * that flags and mark agree; elsewhere the languages it came with, as before.
  */
 export function soundOf(
   stream: Pick<ParsedStream, "audioLanguages"> & Pick<Partial<ParsedStream>, "soundLanguages">,
-  marked: boolean,
 ): string[] {
-  const languages = marked
-    ? (stream.soundLanguages ?? stream.audioLanguages)
-    : stream.audioLanguages;
-  const known = languages.filter((l) => l && l.toLowerCase() !== "unknown");
-  return marked ? known.filter((l) => l !== "Multi") : known;
+  const languages = stream.soundLanguages ?? stream.audioLanguages;
+  return languages.filter((l) => l && l.toLowerCase() !== "unknown");
+}
+
+/** "POR" for a Portuguese dub, as release names write it. An English dub shows just the mark. */
+function dubbedIn(languages: string[]): string {
+  const dubs = languages.filter((l) => l !== "Japanese");
+  if (dubs.length === 0 || dubs.includes("English")) return "";
+  return dubs[0] === "Spanish (Latin America)" ? "LAT" : dubs[0].slice(0, 3).toUpperCase();
 }
 
 const STYLE: Record<DubSub, string> = {
@@ -49,7 +52,17 @@ const STYLE: Record<DubSub, string> = {
 
 const LABEL: Record<DubSub, string> = { sub: "SUB", dub: "DUB", dual: "DUAL" };
 
-export function DubSubPill({ kind, size = "sm" }: { kind: DubSub; size?: "sm" | "md" }) {
+export function DubSubPill({
+  kind,
+  size = "sm",
+  languages = [],
+}: {
+  kind: DubSub;
+  size?: "sm" | "md";
+  /** Where no flags are shown: the languages the source says are spoken, to name a dub. */
+  languages?: string[];
+}) {
+  const language = dubbedIn(languages);
   return (
     <span
       className={`inline-flex shrink-0 items-center rounded font-bold uppercase tracking-[0.08em] ${STYLE[kind]} ${
@@ -57,6 +70,7 @@ export function DubSubPill({ kind, size = "sm" }: { kind: DubSub; size?: "sm" | 
       }`}
     >
       {LABEL[kind]}
+      {language && ` · ${language}`}
     </span>
   );
 }

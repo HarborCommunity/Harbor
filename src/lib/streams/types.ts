@@ -103,7 +103,10 @@ export type ParsedStream = Stream & {
   source: Source;
   audio: AudioInfo;
   audioLanguages: string[];
-  /** What the source says it is. Only shown: `audioLanguages` stays what ranks and filters. */
+  /**
+   * What an anime source says it is: null when it says nothing, undefined when it was never read.
+   * Only shown: `audioLanguages` stays what ranks and filters.
+   */
   dubSub?: DubSub | null;
   /** The languages the source says are spoken, without those of its subtitles. Only shown. */
   soundLanguages?: string[];

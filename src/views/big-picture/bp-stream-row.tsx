@@ -279,7 +279,7 @@ export function BpStreamRow({
   const filename = settings.pickerShowFilename ? torrentFilename(stream) : "";
   const badges = settings.showQualityBadge ? streamBadges(stream) : [];
   const dubSub = settings.showDubBadge ? sourceDubSub(stream, isAnime) : null;
-  const languages = soundOf(stream, dubSub !== null);
+  const languages = soundOf(stream);
   const detail = detailLine(rawDescription, streamSummaryParts(stream), headline);
   const external = !stream.url && !stream.infoHash && Boolean(stream.externalUrl);
   const p2p = !cached && !external && stream.infoHash != null;

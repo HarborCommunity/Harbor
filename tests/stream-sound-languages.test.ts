@@ -4,9 +4,16 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { sourceDubSub, streamDubSub } from "../src/components/dub-sub-pill.tsx";
 import { parseStream } from "../src/lib/streams/parser.ts";
+import { parseSound } from "../src/lib/streams/parser/parser-sound.ts";
+
+// The pipeline reads the sound of anime sources only, after parsing.
+const parsed = (stream: Parameters<typeof parseStream>[0]) => ({
+  ...parseStream(stream),
+  ...parseSound(stream),
+});
 
 const torrentio = (title: string, filename?: string) =>
-  parseStream({
+  parsed({
     name: "Torrentio\n1080p",
     title,
     behaviorHints: filename ? { filename } : undefined,
@@ -708,7 +715,7 @@ for (const row of [...ROWS, ...WRITTEN]) {
 }
 
 const read = (stream: Record<string, unknown>) => {
-  const { dubSub, soundLanguages } = parseStream(stream as Parameters<typeof parseStream>[0]);
+  const { dubSub, soundLanguages } = parseSound(stream as Parameters<typeof parseSound>[0]);
   return { dubSub, soundLanguages };
 };
 
@@ -788,4 +795,348 @@ test("a source that was never read falls back on its languages, by their whole n
   assert.equal(of(["Multi", "Russian", "Japanese"]), "sub");
   assert.equal(streamDubSub(["French"], true), null);
   assert.equal(streamDubSub(["eng", "jpn"], true), "dual");
+});
+
+const sound = (title: string, filename?: string) => {
+  const { dubSub, soundLanguages } = parseSound({
+    name: "Torrentio\n1080p",
+    title,
+    behaviorHints: filename ? { filename } : undefined,
+  } as Parameters<typeof parseSound>[0]);
+  return { dubSub, soundLanguages };
+};
+const STATS = "\n👤 4 💾 700 MB ⚙️ NyaaSi";
+
+test("a bare episode number ends the show's name too", () => {
+  assert.deepEqual(sound(`[Group] A Show 05 Dual Audio 1080p${STATS}`), {
+    dubSub: "dual",
+    soundLanguages: [],
+  });
+  assert.deepEqual(sound(`A Show Ep05 English Dub 1080p${STATS}`), {
+    dubSub: "dub",
+    soundLanguages: ["English"],
+  });
+  assert.deepEqual(sound(`A Show #05 ITA JPN${STATS}`), {
+    dubSub: "dual",
+    soundLanguages: ["Italian", "Japanese"],
+  });
+  assert.deepEqual(sound(`[Group] A Show - 5 ITA${STATS}`), {
+    dubSub: "dub",
+    soundLanguages: ["Italian"],
+  });
+  assert.deepEqual(sound(`[Group] A Show 4K ITA JPN${STATS}`), {
+    dubSub: "dual",
+    soundLanguages: ["Italian", "Japanese"],
+  });
+  // A number inside the show's name is no episode: "5.1" and "x264" are not either.
+  assert.deepEqual(sound(`[Group] Kaiju No 8 5.1 x264${STATS}`), {
+    dubSub: null,
+    soundLanguages: [],
+  });
+  assert.deepEqual(sound(`[Group] A Show Part 1.5 Polish Edition - 05 [1080p]${STATS}`), {
+    dubSub: null,
+    soundLanguages: [],
+  });
+  assert.deepEqual(sound(`[Group] A Show Seasons 1-3 Dual Audio${STATS}`), {
+    dubSub: "dual",
+    soundLanguages: [],
+  });
+});
+
+test("torrentio's own words of sound count where the names say none", () => {
+  assert.deepEqual(sound(`A Show Dual Audio${STATS}\nDual Audio / 🇬🇧 / 🇯🇵`), {
+    dubSub: "dual",
+    soundLanguages: ["English", "Japanese"],
+  });
+  assert.deepEqual(sound(`A Show${STATS}\nDubbed / Multi Audio / 🇬🇧 / 🇯🇵`), {
+    dubSub: "dual",
+    soundLanguages: ["English", "Japanese"],
+  });
+  assert.deepEqual(sound(`A Show${STATS}\nDubbed / 🇬🇧`), {
+    dubSub: "dub",
+    soundLanguages: ["English"],
+  });
+  // Torrentio says "Dubbed" for a Japanese dub too: the name's own words win.
+  assert.deepEqual(sound(`A Show S01 [JP-Dub] 1080p${STATS}\nDubbed / 🇬🇧`), {
+    dubSub: "sub",
+    soundLanguages: ["Japanese"],
+  });
+});
+
+test("a bracket of the show's name is no sound", () => {
+  assert.deepEqual(
+    sound(
+      `[SubsPlease] Tokidoki Bosotto Russia-go de Dereru Tonari no Alya-san (Alya Sometimes Hides Her Feelings in Russian) - 05 (1080p)${STATS}`,
+    ),
+    { dubSub: "sub", soundLanguages: [] },
+  );
+  assert.deepEqual(sound(`A Show (Polish Edition) S01E05 1080p${STATS}`), {
+    dubSub: null,
+    soundLanguages: [],
+  });
+  // Brackets of sound before the episode still count.
+  assert.deepEqual(sound(`[Group] A Show [Dual Audio] - 05 [1080p]${STATS}`), {
+    dubSub: "dual",
+    soundLanguages: [],
+  });
+  assert.deepEqual(sound(`[Group] A Show (ITA) - 05 [1080p]${STATS}`), {
+    dubSub: "dub",
+    soundLanguages: ["Italian"],
+  });
+  // A real row (mha#96): a sound inside the file, before the year.
+  assert.deepEqual(
+    sound(`My Hero Academia (ТВ-1) [TV] [13 из 13] [RUS(int)] [2016 HDTVRip] [720p]${STATS}`),
+    { dubSub: "dub", soundLanguages: ["Russian"] },
+  );
+});
+
+test("a line of a title or a file under a picture is read from its episode on", () => {
+  const of = (description: string) => {
+    const { dubSub, soundLanguages } = parseSound({
+      name: "Addon",
+      description,
+    } as Parameters<typeof parseSound>[0]);
+    return { dubSub, soundLanguages };
+  };
+  assert.deepEqual(of("🎬 The Polish Spy S01E05 1080p"), { dubSub: null, soundLanguages: [] });
+  assert.deepEqual(of("📄 The.Polish.Spy.S01E05.1080p.WEB-DL.mkv"), {
+    dubSub: null,
+    soundLanguages: [],
+  });
+  assert.deepEqual(of("📄 A.Show.S01E05.1080p.ITA.ENG.WEB-DL.mkv"), {
+    dubSub: "dual",
+    soundLanguages: ["Italian", "English"],
+  });
+});
+
+test("dual subtitles are subtitles", () => {
+  for (const words of ["Dual Subtitles", "Dual-Subbed", "CHS&ENG Dual-Subtitle"]) {
+    assert.deepEqual(sound(`A Show S01E05 1080p ${words}${STATS}`), {
+      dubSub: "sub",
+      soundLanguages: [],
+    });
+  }
+});
+
+test("short codes that are words count only in capitals or beside another language", () => {
+  assert.deepEqual(sound(`A Show S01E05 Por Favor 1080p${STATS}`), {
+    dubSub: null,
+    soundLanguages: [],
+  });
+  assert.deepEqual(sound(`A Show S01E05 Fra Martino 1080p${STATS}`), {
+    dubSub: null,
+    soundLanguages: [],
+  });
+  assert.deepEqual(sound(`A Show S01E05 1080p POR${STATS}`), {
+    dubSub: "dub",
+    soundLanguages: ["Portuguese"],
+  });
+  // FIN closes a season, MAN and HUN are groups: alone they are no language.
+  assert.deepEqual(sound(`[Group] A Show - 12 FIN [1080p]${STATS}`), {
+    dubSub: null,
+    soundLanguages: [],
+  });
+  assert.deepEqual(sound(`A Show S01E05 1080p WEB x264-MAN${STATS}`), {
+    dubSub: null,
+    soundLanguages: [],
+  });
+  assert.deepEqual(sound(`A Show S01E05 1080p HUN${STATS}`), { dubSub: null, soundLanguages: [] });
+  assert.deepEqual(sound(`A Show S01E05 1080p HUN ENG${STATS}`), {
+    dubSub: "dual",
+    soundLanguages: ["Hungarian", "English"],
+  });
+  assert.deepEqual(sound(`A Show S01E05 1080p HUN+ENG${STATS}`), {
+    dubSub: "dual",
+    soundLanguages: ["Hungarian", "English"],
+  });
+  assert.deepEqual(sound(`A Show S01E05 1080p ENG HUN${STATS}`), {
+    dubSub: "dual",
+    soundLanguages: ["English", "Hungarian"],
+  });
+  assert.deepEqual(sound(`A Show S01E05 1080p HUN DUB${STATS}`), {
+    dubSub: "dub",
+    soundLanguages: ["Hungarian"],
+  });
+});
+
+test("a release that says it has no subtitles or no dub", () => {
+  assert.deepEqual(sound(`[Group] A Show - 05 [JPN][NoSubs]${STATS}`), {
+    dubSub: null,
+    soundLanguages: ["Japanese"],
+  });
+  assert.deepEqual(sound(`[Group] A Show - 05 [JPN] [RAW]${STATS}`), {
+    dubSub: null,
+    soundLanguages: ["Japanese"],
+  });
+  assert.deepEqual(sound(`A Show - 05 No Dub JPN 1080p${STATS}`), {
+    dubSub: "sub",
+    soundLanguages: ["Japanese"],
+  });
+  // "No Subs" says nothing of the language after it: "ENG" is the sound.
+  assert.deepEqual(sound(`A Show S01E05 1080p No Subs ENG${STATS}`), {
+    dubSub: "dub",
+    soundLanguages: ["English"],
+  });
+});
+
+test("brackets of languages side by side are one list", () => {
+  const apart = sound(`[Group] A Show - 05 [1080p][ESP][LAT][ENG]${STATS}`);
+  assert.deepEqual(apart, sound(`[Group] A Show - 05 [1080p][ESP-LAT-ENG]${STATS}`));
+  assert.deepEqual(apart, { dubSub: null, soundLanguages: [] });
+  assert.deepEqual(sound(`[Group] A Show - 05 [1080p][ENG][POR-BR][SPA-LA]${STATS}`), {
+    dubSub: null,
+    soundLanguages: [],
+  });
+  // With a word of sound they are the sound.
+  assert.deepEqual(sound(`[Group] A Show - 05 [ITA-ENG-SPA] Dual Audio${STATS}`), {
+    dubSub: "dual",
+    soundLanguages: ["Italian", "English", "Spanish"],
+  });
+});
+
+test("a subtitle word stops at its bracket", () => {
+  assert.deepEqual(sound(`[Group] A Show - 05 [ENG-SUB] [JAP-DUB] [1080p]${STATS}`), {
+    dubSub: "sub",
+    soundLanguages: ["Japanese"],
+  });
+});
+
+test("french words of a dub", () => {
+  for (const word of ["TRUEFRENCH", "VF"]) {
+    assert.deepEqual(sound(`A Show S01E05 ${word} 1080p${STATS}`), {
+      dubSub: "dub",
+      soundLanguages: ["French"],
+    });
+  }
+});
+
+test("each name of a file's path is read on its own", () => {
+  assert.deepEqual(
+    sound(
+      `DAN DA DAN Season 1 1080p${"\n"}DAN.DA.DAN.S01.1080p.NF.WEB-DL-ToonsHub/DAN DA DAN - S01E05.mkv${STATS}`,
+    ),
+    { dubSub: null, soundLanguages: [] },
+  );
+});
+
+test("the trackers' letters of sound", () => {
+  for (const letters of ["A", "L", "P1", "D P A"]) {
+    assert.equal(
+      sound(`A Show [S03] (2026) WEB-DL 1080p | ${letters} | Force Media${STATS}`).dubSub,
+      "dub",
+      letters,
+    );
+  }
+});
+
+test("a dub's flags count up to three", () => {
+  assert.deepEqual(sound(`A Show S01E05 DUBBED 1080p${STATS}\n🇬🇧 / 🇪🇸 / 🇮🇹`).soundLanguages, [
+    "English",
+    "Spanish",
+    "Italian",
+  ]);
+  assert.deepEqual(
+    sound(`A Show S01E05 DUBBED 1080p${STATS}\n🇬🇧 / 🇪🇸 / 🇮🇹 / 🇫🇷`).soundLanguages,
+    [],
+  );
+});
+
+test("more ends of a show's name: E05, a second version, numbers between dots", () => {
+  for (const title of [
+    "A Show E05 Dual Audio",
+    "A Show 05v2 Dual Audio",
+    "A.Show.05.Dual.Audio.WEB",
+    "A.Show.05v2.Dual.Audio.1080p",
+  ]) {
+    assert.deepEqual(sound(`${title}${STATS}`), { dubSub: "dual", soundLanguages: [] }, title);
+  }
+});
+
+test("two languages joined by a dash are two, a region is not", () => {
+  assert.deepEqual(sound(`[Group] A Show - 05 [ENG-JP]${STATS}`), {
+    dubSub: "dual",
+    soundLanguages: ["English", "Japanese"],
+  });
+  assert.deepEqual(sound(`[Group] A Show - 05 [ITA-JP] 1080p${STATS}`), {
+    dubSub: "dual",
+    soundLanguages: ["Italian", "Japanese"],
+  });
+  assert.deepEqual(sound(`[Group] A Show - 05 [POR-BR] 1080p${STATS}`), {
+    dubSub: "dub",
+    soundLanguages: ["Portuguese"],
+  });
+});
+
+test("a locale tag is one language, and a Latin American one is Latino", () => {
+  const cases: Array<[string, string | null, string[]]> = [
+    ["[EN-GB][JA]", "dual", ["English", "Japanese"]],
+    ["[Dual Audio][EN-US][JA-JP]", "dual", ["English", "Japanese"]],
+    ["[FR-CA]", "dub", ["French"]],
+    ["[ZH-TW]", "dub", ["Chinese"]],
+    ["[ES-AR]", "dub", ["Spanish (Latin America)"]],
+    ["[ES-MX]", "dub", ["Spanish (Latin America)"]],
+    ["[SPA-LA]", "dub", ["Spanish (Latin America)"]],
+    ["[ES-419]", "dub", ["Spanish (Latin America)"]],
+    ["[ES-ES]", "dub", ["Spanish"]],
+  ];
+  for (const [tag, dubSub, soundLanguages] of cases) {
+    assert.deepEqual(
+      sound(`[Group] A Show - 05 ${tag} 1080p${STATS}`),
+      { dubSub, soundLanguages },
+      tag,
+    );
+  }
+});
+
+test("any line under a picture is read like a name when it has an episode", () => {
+  const of = (description: string) => {
+    const { dubSub, soundLanguages } = parseSound({
+      name: "Addon",
+      description,
+    } as Parameters<typeof parseSound>[0]);
+    return { dubSub, soundLanguages };
+  };
+  assert.deepEqual(of("🎞️ DAN DA DAN S01E05 1080p WEB"), { dubSub: null, soundLanguages: [] });
+  assert.deepEqual(of("🔊 ITA ENG"), { dubSub: "dual", soundLanguages: ["Italian", "English"] });
+  assert.deepEqual(of("🎬 A Show [Multi Audio] - 05"), { dubSub: "dual", soundLanguages: [] });
+});
+
+test("a picture's line that is no title is read whole, numbers and all", () => {
+  const of = (description: string) => {
+    const { dubSub, soundLanguages } = parseSound({
+      name: "Addon",
+      description,
+    } as Parameters<typeof parseSound>[0]);
+    return { dubSub, soundLanguages };
+  };
+  assert.deepEqual(of("🌐 English | Japanese 📦 1.2 GB 👥 34"), {
+    dubSub: "dual",
+    soundLanguages: ["English", "Japanese"],
+  });
+  assert.deepEqual(of("🌐 Japanese + English • 4K"), {
+    dubSub: "dual",
+    soundLanguages: ["Japanese", "English"],
+  });
+  assert.deepEqual(of("🔊 Dual Audio 📺 1080p"), { dubSub: "dual", soundLanguages: [] });
+  assert.deepEqual(of("🗣️ Dual Audio · 2 tracks"), { dubSub: "dual", soundLanguages: [] });
+});
+
+test("a Mexican or Argentine flag on a dub is Latino", () => {
+  for (const flag of ["🇲🇽", "🇦🇷"]) {
+    assert.deepEqual(sound(`A Show S01E05 Dubbed 1080p${STATS}\n${flag}`), {
+      dubSub: "dub",
+      soundLanguages: ["Spanish (Latin America)"],
+    });
+  }
+  assert.deepEqual(sound(`A Show S01E05 Dubbed 1080p${STATS}\n🇪🇸`), {
+    dubSub: "dub",
+    soundLanguages: ["Spanish"],
+  });
+});
+
+test("flags only fill in a sound the words name no language for", () => {
+  assert.deepEqual(sound(`A Show S01E05 GERMAN Dubbed 1080p${STATS}\n🇬🇧 / 🇩🇪`), {
+    dubSub: "dub",
+    soundLanguages: ["German"],
+  });
 });

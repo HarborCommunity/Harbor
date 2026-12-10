@@ -1141,7 +1141,7 @@ test("a file name is shown in full or on one line, as the setting for descriptio
 
 test("an anime row has its sub or dub mark, following the setting", async () => {
   const streams = [
-    film("[A] A Show - 04 (1080p).mkv", { dubSub: "dual", audioLanguages: ["English"] }),
+    film("[A] A Show - 04 (1080p).mkv", { audioLanguages: ["English", "Japanese"] }),
   ];
   const props = { streams, meta: SHOW, episode: EPISODE, isAnime: true };
   const on = await render(props);
@@ -1172,8 +1172,9 @@ test("an anime row shows beside its mark the flags of what the source says is sp
     }),
     anime("B", { dubSub: "sub", soundLanguages: [], audioLanguages: ["English"] }),
     anime("C", { dubSub: "dub", soundLanguages: ["German", "French", "Italian", "Spanish"] }),
-    anime("D", { dubSub: null, soundLanguages: ["Spanish"], audioLanguages: ["English"] }),
+    anime("D", { dubSub: null, soundLanguages: ["Japanese"], audioLanguages: ["English"] }),
     anime("E", { dubSub: "dual", soundLanguages: [], audioLanguages: ["Multi"] }),
+    anime("F", { dubSub: "dub", soundLanguages: ["English"], audioLanguages: ["English"] }),
   ];
   const props = { streams, meta: SHOW, episode: EPISODE, isAnime: true };
   const view = await render(props);
@@ -1182,28 +1183,30 @@ test("an anime row shows beside its mark the flags of what the source says is sp
       ["Russian", "Japanese"],
       [],
       ["German", "French", "Italian"],
-      ["English"],
+      ["Japanese"],
       [],
+      ["English"],
     ]);
     assert.deepEqual(
       rows().map((row) => cell(row, "audio")),
-      ["DUALAAC", "SUBAAC", "DUB+1 moreAAC", "AAC", "DUALAAC"],
+      ["DUALAAC", "SUBAAC", "DUB+1 moreAAC", "AAC", "DUALAAC", "DUBAAC"],
+      "beside its flags the mark names no language",
     );
   } finally {
     await view.unmount();
   }
-  // With the mark turned off, every row shows the languages it came with, as before.
+  // With the mark turned off, the flags stay what the source says: a size's "GB" is no English.
   const unmarked = await render(props, { settings: { showDubBadge: false } });
   try {
     assert.deepEqual(rows().map(flagsOf), [
       ["Russian", "Japanese"],
-      ["English"],
+      [],
+      ["German", "French", "Italian"],
+      ["Japanese"],
       [],
       ["English"],
-      [],
     ]);
-    assert.equal(cell(rows()[0], "audio"), "AACM+1 more", "Multi, Russian, Japanese, English");
-    assert.equal(cell(rows()[4], "audio"), "AACM", "several languages, none of them named");
+    assert.equal(cell(rows()[2], "audio"), "AAC+1 more");
   } finally {
     await unmarked.unmount();
   }
@@ -1211,16 +1214,8 @@ test("an anime row shows beside its mark the flags of what the source says is sp
 
 test("a film row shows the flags of the languages it came with, as before", async () => {
   const streams = [
-    film("A.Film.2020.1080p.WEB-DL.AAC-ALPHA.mkv", {
-      dubSub: null,
-      soundLanguages: [],
-      audioLanguages: ["English"],
-    }),
-    film("A.Film.2020.1080p.WEB-DL.AAC-BRAVO.mkv", {
-      dubSub: "dub",
-      soundLanguages: ["Italian"],
-      audioLanguages: ["Italian", "English"],
-    }),
+    film("A.Film.2020.1080p.WEB-DL.AAC-ALPHA.mkv", { audioLanguages: ["English"] }),
+    film("A.Film.2020.1080p.WEB-DL.AAC-BRAVO.mkv", { audioLanguages: ["Italian", "English"] }),
   ];
   const view = await render({ streams });
   try {
@@ -1236,19 +1231,17 @@ test("a film row shows the flags of the languages it came with, as before", asyn
 });
 
 test("the mark and the flags are read from the add-on's own lines", async () => {
-  const { parseStream } = await import("@/lib/streams/parser/parser-stream");
-  const said = (title: string): ScoredStream => ({
-    ...parseStream({
+  const { parseSound, parseStream } = await import("@/lib/streams/parser");
+  const said = (title: string): ScoredStream => {
+    const stream = {
       addonId: "torrentio",
       addonName: "Torrentio",
       name: "Torrentio\n1080p",
       title,
       infoHash: "a".repeat(40),
-    }),
-    score: 1,
-    reasons: [],
-    tier: "1080p",
-  });
+    };
+    return { ...parseStream(stream), ...parseSound(stream), score: 1, reasons: [], tier: "1080p" };
+  };
   const streams = [
     said(
       "Магическая битва / Jujutsu Kaisen [S03] (2026) WEB-DL 1080p от FortunaTV | D | Force Media\n[FortunaTV] Jujutsu Kaisen S3 - 05 (WEB-DL 1920x1080 x264 AAC Rus + Jap).mkv\n👤 22 💾 1.4 GB ⚙️ Rutracker\n🇷🇺",
@@ -1257,9 +1250,9 @@ test("the mark and the flags are read from the add-on's own lines", async () => 
   ];
   const view = await render({ streams, meta: SHOW, episode: EPISODE, isAnime: true });
   try {
-    assert.deepEqual(rows().map(flagsOf), [["Russian", "Japanese"], ["English"]]);
+    assert.deepEqual(rows().map(flagsOf), [["Russian", "Japanese"], []], "a size is no language");
     assert.match(cell(rows()[0], "audio")!, /^DUAL/);
-    assert.doesNotMatch(cell(rows()[1], "audio")!, /DUB|DUAL|SUB/, "a size is no language");
+    assert.doesNotMatch(cell(rows()[1], "audio")!, /DUB|DUAL|SUB/);
   } finally {
     await view.unmount();
   }
@@ -1299,10 +1292,10 @@ test("with no room for the audio column its mark stands next to the name", async
       (row) =>
         row.querySelector('[data-release] [class*="928px]/list:hidden"]')?.textContent ?? null,
     );
-  const audio = (codec: string, channels: number, dubSub: ScoredStream["dubSub"] = null) =>
+  const audio = (codec: string, channels: number, audioLanguages: string[] = []) =>
     film("A.Film.2020.1080p-ALPHA.mkv", {
       audio: { codec, channels } as ScoredStream["audio"],
-      dubSub,
+      audioLanguages,
     });
   const view = await render({
     streams: [
@@ -1318,14 +1311,20 @@ test("with no room for the audio column its mark stands next to the name", async
   } finally {
     await view.unmount();
   }
+  const portuguese = {
+    ...audio("AAC", 2),
+    dubSub: "dual" as const,
+    soundLanguages: ["Portuguese", "Japanese"],
+  };
   const anime = await render({
-    streams: [audio("AAC", 2, "sub"), audio("AAC", 2)],
+    streams: [audio("AAC", 2, ["Japanese"]), audio("AAC", 2), portuguese],
     meta: SHOW,
     episode: EPISODE,
     isAnime: true,
   });
   try {
-    assert.deepEqual(marks(), ["SUB", "AAC"]);
+    // With no flags beside it, the mark names a dub that is not English.
+    assert.deepEqual(marks(), ["SUB", "AAC", "DUAL · POR"]);
   } finally {
     await anime.unmount();
   }

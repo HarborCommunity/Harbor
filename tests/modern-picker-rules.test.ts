@@ -1421,32 +1421,24 @@ test("a technical word inside a longer one does not matter", () => {
   }
 });
 
-test("the flags beside a source's mark are the languages it says are spoken", () => {
-  const said = mk({
-    audioLanguages: ["Multi", "English", "Russian", "Japanese"],
-    dubSub: "dual",
-    soundLanguages: ["Russian", "Japanese"],
-  });
-  assert.deepEqual(soundOf(said, true), ["Russian", "Japanese"]);
-  const several = mk({ audioLanguages: ["Multi"], dubSub: "dual", soundLanguages: [] });
-  assert.deepEqual(soundOf(several, true), [], "its mark says it has several");
-});
-
-test("the flags of a source with no mark are the languages it came with, as before", () => {
+test("the flags of an anime source that was read are what it says is spoken, mark or not", () => {
   const said = mk({
     audioLanguages: ["Multi", "English", "Unknown", "Japanese"],
     dubSub: "dual",
     soundLanguages: ["Russian"],
   });
-  assert.deepEqual(soundOf(said, false), ["Multi", "English", "Japanese"]);
-  const plain = mk({ audioLanguages: ["English", ""], dubSub: null, soundLanguages: [] });
-  assert.deepEqual(soundOf(plain, false), ["English"]);
+  assert.deepEqual(soundOf(said), ["Russian"]);
+  const raw = mk({ audioLanguages: ["English"], dubSub: null, soundLanguages: ["Japanese"] });
+  assert.deepEqual(soundOf(raw), ["Japanese"]);
+  const plain = mk({ audioLanguages: ["English"], dubSub: null, soundLanguages: [] });
+  assert.deepEqual(soundOf(plain), [], "a size's GB is no English");
+  const several = mk({ audioLanguages: ["Multi"], dubSub: "dual", soundLanguages: [] });
+  assert.deepEqual(soundOf(several), [], "its mark says it has several");
 });
 
 test("a source that was never read shows the languages it came with", () => {
-  const old = mk({ audioLanguages: ["Multi", "English", "Unknown", "Japanese"] });
-  assert.deepEqual(soundOf(old, false), ["Multi", "English", "Japanese"]);
-  assert.deepEqual(soundOf(old, true), ["English", "Japanese"]);
+  const old = mk({ audioLanguages: ["Multi", "English", "Unknown", "Japanese", ""] });
+  assert.deepEqual(soundOf(old), ["Multi", "English", "Japanese"]);
 });
 
 test("a source with nothing known goes through every rule and is sorted last", () => {

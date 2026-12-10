@@ -138,7 +138,7 @@ export const ModernRow = memo(function ModernRow({
           </span>
           {dubSub ? (
             <span className={`inline-flex ${AUDIO_MARK}`}>
-              <DubSubPill kind={dubSub} size="md" />
+              <DubSubPill kind={dubSub} size="md" languages={stream.soundLanguages} />
             </span>
           ) : (
             sound && (
@@ -207,7 +207,7 @@ export const ModernRow = memo(function ModernRow({
           <>
             <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
               <DubSubPill kind={dubSub} size="md" />
-              <SoundFlags languages={soundOf(stream, true)} onPlay={play} />
+              <SoundFlags languages={soundOf(stream)} onPlay={play} />
             </div>
             <p className="mt-1 text-[12px] text-ink-muted/85 empty:hidden">{sound}</p>
           </>
@@ -406,7 +406,7 @@ function soundWords(stream: ScoredStream, withAtmos: boolean): string {
 
 function Sound({ stream, onPlay }: { stream: ScoredStream; onPlay: () => void }) {
   const words = soundWords(stream, false);
-  const languages = soundOf(stream, false);
+  const languages = soundOf(stream);
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 empty:hidden">

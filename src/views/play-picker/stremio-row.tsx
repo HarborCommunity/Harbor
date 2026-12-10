@@ -116,7 +116,7 @@ export function StremioRow({
         {(badges.length > 0 || match || stream.edition || dubSub) && (
           <div className="flex flex-wrap items-center gap-1.5">
             <HostMatchChip match={match} />
-            {dubSub && <DubSubPill kind={dubSub} size="sm" />}
+            {dubSub && <DubSubPill kind={dubSub} size="sm" languages={stream.soundLanguages} />}
             {badges.map((k) => (
               <FormatBadge key={k} kind={k} size="sm" />
             ))}

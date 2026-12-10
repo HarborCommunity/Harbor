@@ -73,7 +73,7 @@ export function PrimaryCard({
   const dubSub = settings.showDubBadge
     ? sourceDubSub(stream, /^(kitsu|mal|anilist|anidb|simkl):/.test(meta.id))
     : null;
-  const knownLanguages = soundOf(stream, dubSub !== null);
+  const knownLanguages = soundOf(stream);
   const rawTitleConfirmation = !episode ? confirmationLabel(meta, stream) : null;
   const titleConfirmation = rawTitleConfirmation
     ?.split(" · ")
