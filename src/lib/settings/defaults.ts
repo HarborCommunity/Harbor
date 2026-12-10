@@ -46,6 +46,7 @@ export const DEFAULT: Settings = {
   },
   accountProvider: "stremio",
   spooktoberBanner: undefined,
+  christmasBanner: undefined,
   soundTheme: "none",
   sfxVolume: 50,
   playerVolumeSfx: false,

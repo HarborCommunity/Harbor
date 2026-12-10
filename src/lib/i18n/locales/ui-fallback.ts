@@ -2630,12 +2630,7 @@ const uiFallback: Record<string, string> = {
   "Support Stremio, or give to any charity below, and the badge lands on your profile.":
     "Support Stremio, or give to any charity below, and the badge lands on your profile.",
   Halloween: "Halloween",
-  "Temporary seasonal settings for Spooktober.": "Temporary seasonal settings for Spooktober.",
   "Spooktober banner": "Spooktober banner",
-  "Hide the banner, keep it small in the top-right corner of the hero, or show the full banner below the hero.":
-    "Hide the banner, keep it small in the top-right corner of the hero, or show the full banner below the hero.",
-  "Small - Top Right": "Small - Top Right",
-  "Below hero": "Below hero",
   "Resize row headings, titles under poster cards, and the player title independently. You can also lead the player title with the series name instead of the episode.":
     "Resize row headings, titles under poster cards, and the player title independently. You can also lead the player title with the series name instead of the episode.",
   "Card title size": "Card title size",

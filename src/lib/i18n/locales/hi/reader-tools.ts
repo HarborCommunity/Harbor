@@ -1,4 +1,7 @@
 const readerTools: Record<string, string> = {
+  "manga.reader.rateLimited": "बहुत अधिक अनुरोध। दोबारा प्रयास करने से पहले प्रतीक्षा करें।",
+  "manga.reader.invalidImage": "सर्वर ने एक अमान्य छवि लौटाई।",
+  "manga.reader.decodeFailed": "Harbor छवि को डिकोड नहीं कर सका।",
   "Enhances eligible pages locally and caches the result. Page color is detected automatically.":
     "उपयुक्त पृष्ठों को स्थानीय रूप से बेहतर बनाता है और परिणाम कैश करता है। पृष्ठ के रंग की पहचान अपने आप होती है।",
   "Adaptive enhancement": "अनुकूली सुधार",
