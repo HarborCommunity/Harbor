@@ -5,6 +5,7 @@ import { GamesIcon } from "@/components/icons/games-icon";
 import harborCursorIcon from "@/assets/harbor-cursor.svg";
 import {
   Droplet,
+  Clock,
   Hourglass,
   Image,
   Library,
@@ -87,6 +88,7 @@ export function AmbienceSection() {
                   { value: "catBoat", label: t("Boat") },
                   { value: "halloween", label: t("Halloween") },
                   { value: "custom", label: t("Custom") },
+                  { value: "dark", label: t("Dark mode") },
                 ]}
               />
               <button type="button" className={ROW_ACTION} onClick={previewScreensaver}>
@@ -97,6 +99,17 @@ export function AmbienceSection() {
           {settings.screensaverStyle === "custom" && (
             <Nested>
               <ScreensaverMediaManager />
+            </Nested>
+          )}
+          {settings.screensaverStyle === "dark" && (
+            <Nested>
+              <ToggleRow
+                label={t("Show clock")}
+                sub={t("Show the time while the dark screensaver is active.")}
+                value={settings.screensaverDarkClock}
+                onChange={(v) => update({ screensaverDarkClock: v })}
+                leading={<Clock size={18} strokeWidth={2} />}
+              />
             </Nested>
           )}
           {settings.screensaver && (
