@@ -66,6 +66,9 @@ const readerTools: Record<string, string> = {
   "Previous track": "पिछला ट्रैक",
   "Next track": "अगला ट्रैक",
   "Music volume": "संगीत की आवाज़",
+  "reader.paper.dark": "डार्क",
+  "reader.paper.dim": "मंद",
+  "reader.paper.light": "लाइट",
 };
 
 export default readerTools;

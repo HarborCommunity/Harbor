@@ -67,6 +67,9 @@ const readerTools: Record<string, string> = {
   "Previous track": "이전 곡",
   "Next track": "다음 곡",
   "Music volume": "음악 볼륨",
+  "reader.paper.dark": "어둡게",
+  "reader.paper.dim": "조금 어둡게",
+  "reader.paper.light": "밝게",
 };
 
 export default readerTools;
