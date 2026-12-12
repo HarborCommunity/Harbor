@@ -1,0 +1,251 @@
+import type { DubSub, Stream } from "../types";
+import { isPlayableVideoPath } from "@/lib/media-file";
+import { FLAG_RX, FLAG_TO_LANGUAGE, LANG_TOKENS } from "./parser-language";
+
+// The language words of release names, longest first. VOSTFR says French subtitles, not sound.
+const WORDS: Record<string, string> = { ...LANG_TOKENS, TRUEFRENCH: "French", VF: "French" };
+const WORD = Object.keys(WORDS)
+  .filter((word) => word !== "VOSTFR")
+  .sort((a, b) => b.length - a.length)
+  .join("|");
+// Two letters name a language only where a release plainly uses them so: "[JA]", "JP-Dub", "PLSUB".
+const CODES: Record<string, string> = {
+  EN: "English",
+  JA: "Japanese",
+  JP: "Japanese",
+  ES: "Spanish",
+  FR: "French",
+  DE: "German",
+  IT: "Italian",
+  PT: "Portuguese",
+  RU: "Russian",
+  KO: "Korean",
+  ZH: "Chinese",
+  PL: "Polish",
+  NL: "Dutch",
+  TR: "Turkish",
+  HI: "Hindi",
+  AR: "Arabic",
+};
+const CODE = Object.keys(CODES).join("|");
+const COUNTRY = String.raw`(?:[a-z]{2}|419)`;
+// "EN-US", "ES-419", "POR-BR": a language and its country, where "ENG-JP" is two languages.
+const ITEM = String.raw`(?:(?:${WORD})(?:-(?!(?:${CODE})(?![a-z]))${COUNTRY})?|(?:${CODE})(?:-${COUNTRY})?)`;
+// Words that name a dubbed sound are never a language of subtitles: "[Multi-Sub][Dublado]",
+// "[ENG-SUB] [JAP-DUB]".
+const SUB_ITEM = String.raw`(?!(?:DUBLADO|VFF|VFQ)(?![a-z]))${ITEM}(?![ .-]?dub)`;
+const SUB = String.raw`sub(?:s|bed|titles?|titled|french)?`;
+const OTHER_SUB_WORDS = String.raw`subtitulad[oa]s?|subt[ií]tulos|legendad[oa]s?|legendas?|napisy|vost(?:fr|a)?`;
+// "multi" before "VOSTFR" is the sound: "MULTi.VOSTFR+FRENCH". "Dual Subs" is two of subtitles.
+const SUBTITLED = String.raw`(?:(?:multi(?:ple)?[ .-]?|dual[ .-]?|soft|hard|fan|[em])?${SUB}|${OTHER_SUB_WORDS})(?![a-z])`;
+// "ESub" and "MSubs" name their own languages, English and many: "Hindi ESub" speaks Hindi.
+const SUBTITLED_AFTER_LANGUAGE = String.raw`(?:(?:soft|hard|fan|dual[ .-]?)?${SUB}|${OTHER_SUB_WORDS})(?![a-z])`;
+// "Subs", "Multi-Subs", "ESub", "KORSUB", "PLSUB", "Legendado", "Napisy". Not "Subaru".
+const SUB_WORD_RX = new RegExp(
+  String.raw`(?:(?<![a-z])|(?<=${ITEM}))(?:${SUBTITLED})(?![a-z])`,
+  "i",
+);
+// A fansub group: "[SubsPlease]", "[PuyaSubs!]".
+const SUB_GROUP_RX = /^\[[^\]]*sub[^\]]*\]/im;
+const SAYS_NO_SUBS_RX = /\bno[ .-]?subs?\b|\[raw\]/i;
+const NO_SUBS_RX = new RegExp(SAYS_NO_SUBS_RX.source, "gi");
+// "RUS(ext)": a sound in a file of its own beside the video, which the video does not play.
+const EXTERNAL_RX = new RegExp(String.raw`(?<![a-z])${ITEM}\s*\(ext\)`, "gi");
+const listOf = (item: string) => String.raw`${item}(?:[\s,.+&/|()[\]-]{1,4}${item}(?![a-z]))*`;
+const LIST = listOf(ITEM);
+// "Sub (Rus Eng)", "Multiple Subtitle] [ENG][POR-BR]", "multisubs:eng fre": the languages after it.
+const SUBS_AFTER_RX = new RegExp(
+  String.raw`(?:${SUBTITLED})[\s:.()[\]-]*${listOf(SUB_ITEM)}(?![a-z])`,
+  "gi",
+);
+// "Eng Sub", "English Subtitles", "PT-BR Legendado": the language before it.
+const SUBS_BEFORE_RX = new RegExp(
+  String.raw`(?<![a-z])${SUB_ITEM}[ .-]?(?:${SUBTITLED_AFTER_LANGUAGE})(?![a-z])`,
+  "gi",
+);
+// "EngDub", "English Dub", "JP-Dub": a dub in that language. A Japanese one is an anime's own sound.
+const DUBBED_IN_RX = new RegExp(String.raw`(?<![a-z])(${ITEM})[ .-]?dub(?:bed|s)?(?![a-z])`, "gi");
+const DUB_RX = /(?<!\bno[ .-]?)\b(?:dub(?:bed|bing|s|lado)?|doblado|lektor|[mda]vo)\b/i;
+// The sound of Russian trackers: "| D P A", "| D |" (dub, voice-overs).
+const TRACKER_DUB_RX = /\|\s*[DPAL]\d?(?:\s+[DPAL]\d?)*\s*(?=\||$)/m;
+const DUAL_RX = /\bdual(?:[ .-]?(?:audio|dub))?\b(?![ .-]?sub)/i;
+const MULTI_RX = /\bmulti(?:[ .-]?(?:audio|dub|lang(?:uage)?s?))?\b(?![ .-]?sub)/i;
+// Codes that are also words or names count only in capitals: "Chainsaw Man", "Dan Da Dan".
+const ALSO_WORDS = new Set([
+  "MAN",
+  "DAN",
+  "FIN",
+  "ROM",
+  "RON",
+  "HUN",
+  "TAM",
+  "NOR",
+  "VIE",
+  "CHI",
+  "THA",
+  "TEL",
+  "ARA",
+  "CES",
+  "POR",
+  "FRA",
+]);
+// FIN closes a season and MAN or HUN can be a group: alone they are no language.
+const ALONE_NO_LANGUAGE = new Set(["FIN", "MAN", "HUN"]);
+const NAMED_RX = new RegExp(String.raw`(?<![a-z])(${WORD})(?![a-z])`, "gi");
+const ONLY_LANGUAGES_RX = new RegExp(String.raw`^\s*${LIST}\s*$`, "i");
+const LANGUAGE_BEFORE_RX = new RegExp(String.raw`(?<![a-z])${ITEM}[\s,.+&/|()[\]-]{1,4}$`, "i");
+const LANGUAGE_AFTER_RX = new RegExp(String.raw`^[\s,.+&/|()[\]-]{1,4}${ITEM}(?![a-z])`, "i");
+// "[ESP][LAT][ENG]" is one list, as "[ESP-LAT-ENG]" is.
+const LANGUAGE_BRACKETS_RX = new RegExp(String.raw`\[${LIST}\](?:\s?\[${LIST}\])+`, "gi");
+const ITEM_RX = new RegExp(String.raw`(?<![a-z])${ITEM}(?![a-z])`, "gi");
+// One group, with one more inside it at most: "[RUS(ext) JAP+Sub]".
+const BRACKET_RX = /[[(]((?:[^[\]()]|\([^()]*\))*)[\])]/g;
+// Where a release name's own words end: the episode, the season, the year or the resolution.
+const ANCHOR_RX =
+  /\bS\d{1,2}(?:[ .-]?E\d{1,4})?\b|\b\d{1,2}x\d{2,3}\b|\bE\d{2,4}\b|\bep\d{1,4}\b|\b(?:seasons?|saison|temporadas?|stagione|staffel|episodes?|ep|cap)\b|(?<=\s)#?\d{1,4}(?:v\d)?(?=\s|$)|(?<=\.)\d{1,4}(?:v\d)?(?=\.)|\b(?:19|20)\d{2}\b|\b\d{3,4}p\b|\b4k\b/i;
+// Torrentio's line of its own: "Dubbed / Multi Subs / 🇬🇧 / 🇮🇹".
+const ADDON_LINE_RX = /^(?:(?:Dubbed|Multi Audio|Dual Audio|Multi Subs|\p{RI}{2})(?: \/ |$))+$/u;
+const LABELLED_RX = /^\p{Extended_Pictographic}/u;
+const TITLE_PICTURE_RX = /^(?:🎬|🎞|🎥|📄|📂|📁)/u;
+const LATIN_AMERICA_RX = /-(?:LA|MX|AR|CO|CL|PE|419)$/;
+const LATIN_AMERICA_FLAGS = new Set(["MX", "AR", "CO", "CL", "PE", "VE"]);
+const LEADING_GROUP_RX = /^\s*[[(][^\])]*[\])]/;
+
+function languageOf(item: string): string | undefined {
+  const upper = item.toUpperCase();
+  const base = upper.replace(/-(?:[A-Z]{2}|419)$/, "");
+  const language = WORDS[base] ?? CODES[base];
+  return language === "Spanish" && LATIN_AMERICA_RX.test(upper)
+    ? "Spanish (Latin America)"
+    : language;
+}
+
+function flagLanguages(text: string): string[] {
+  const out = new Set<string>();
+  for (const flag of text.match(FLAG_RX) ?? []) {
+    const code = [...flag]
+      .map((letter) => String.fromCharCode(letter.codePointAt(0)! - 0x1f1e6 + 65))
+      .join("");
+    const language = LATIN_AMERICA_FLAGS.has(code)
+      ? "Spanish (Latin America)"
+      : FLAG_TO_LANGUAGE[code];
+    if (language) out.add(language);
+  }
+  return [...out];
+}
+
+/** A name from its episode on, plus its brackets of sound: a show's name can hold "Man" or "Dan". */
+function readableName(name: string): string {
+  // "[S01 E05] Chainsaw Man Season 1": a leading group is no end of the name.
+  const lead = LEADING_GROUP_RX.exec(name)?.[0].length ?? 0;
+  const anchor = ANCHOR_RX.exec(name.slice(lead));
+  const end = anchor ? lead + anchor.index : name.length;
+  // The groups of sound before the end of the name; those after it come with the rest, read in
+  // place. "(... Feelings in Russian)" or "(Polish Edition)" are the show's name.
+  const brackets = [...name.matchAll(BRACKET_RX)]
+    .filter((m) => m.index < end && speaksOfSound(m[1]))
+    .map((m) => m[0]);
+  return [...brackets, name.slice(end)].join(" ");
+}
+
+function speaksOfSound(inner: string): boolean {
+  // "[RUS(int)]": a sound inside the file.
+  const words = inner.replace(/\((?:int|ext)\)/gi, " ");
+  return [ONLY_LANGUAGES_RX, SUB_WORD_RX, DUB_RX, DUAL_RX, MULTI_RX].some((rx) => rx.test(words));
+}
+
+function readable(line: string): string {
+  // "🔊 Dual Audio 📺 1080p" is read whole; "🎬 My Show S01E05" from its episode on, like any name.
+  if (LABELLED_RX.test(line) && !TITLE_PICTURE_RX.test(line)) return line;
+  // A file's path holds several names: "My.Show.S01.FRENCH-Grp/My Show - S01E01.mkv".
+  if (isPlayableVideoPath(line)) return line.split("/").map(readableName).join(" ");
+  return readableName(line);
+}
+
+/**
+ * What a source says of its sound, for showing. Only the release's own words count: a flag is
+ * no proof, since an add-on draws the same flags for subtitles, so flags are added only to a
+ * source that speaks of dubbed or several sounds and of no subtitles.
+ */
+export function parseSound(stream: Stream): { dubSub: DubSub | null; soundLanguages: string[] } {
+  const lines = [
+    stream.title,
+    stream.description,
+    stream.name,
+    stream.behaviorHints?.filename ?? stream.behaviorHints?.fileName,
+  ]
+    .filter(Boolean)
+    .join("\n")
+    .replace(/_/g, " ")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  // Torrentio's own line ("Dubbed / Multi Subs / 🇬🇧") repeats the name's words and says "Dubbed"
+  // for a "JP-Dub" too, so its words of sound count only where the names say nothing.
+  const addon = lines.filter((line) => ADDON_LINE_RX.test(line)).join("\n");
+  const blank = (found: string) => " ".repeat(found.length);
+
+  // A word for subtitles is no show's name, so it is looked for in the whole of the names.
+  const subbed =
+    SUB_WORD_RX.test(lines.join("\n").replace(NO_SUBS_RX, blank)) ||
+    lines.some((line) => SUB_GROUP_RX.test(line));
+  const saysNoSubs = SAYS_NO_SUBS_RX.test(lines.join("\n"));
+  let text = lines
+    .map(readable)
+    .join("\n")
+    .replace(LANGUAGE_BRACKETS_RX, (run) =>
+      run.replace(/\]\s?\[/g, (gap) => " ".repeat(gap.length)),
+    )
+    .replace(NO_SUBS_RX, blank)
+    .replace(EXTERNAL_RX, blank)
+    .replace(SUBS_AFTER_RX, blank)
+    .replace(SUBS_BEFORE_RX, blank);
+
+  // Each language with where it was found, so that they come in the order the source names them.
+  const found: [number, string][] = [];
+  const name = (at: number, language: string | undefined) => {
+    if (language) found.push([at, language]);
+  };
+  let dubbedIn = false;
+  text = text.replace(DUBBED_IN_RX, (match, item: string, at: number) => {
+    const language = languageOf(item);
+    name(at, language);
+    if (language !== "Japanese") dubbedIn = true;
+    return blank(match);
+  });
+  let dual = DUAL_RX.test(text) || MULTI_RX.test(text);
+  let dubbed = dubbedIn || DUB_RX.test(text) || TRACKER_DUB_RX.test(text);
+
+  // A bracket of languages alone. Three or more without Japanese, an anime's own sound, and
+  // without a word of sound are a list of subtitles: "[ESP-LAT-ENG]".
+  text = text.replace(BRACKET_RX, (match, inner: string, at: number) => {
+    if (!ONLY_LANGUAGES_RX.test(inner)) return match;
+    const languages = (inner.match(ITEM_RX) ?? []).map(languageOf);
+    const subtitles = languages.length > 2 && !languages.includes("Japanese") && !dual && !dubbed;
+    if (!subtitles) languages.forEach((language) => name(at, language));
+    return blank(match);
+  });
+  for (const m of text.matchAll(NAMED_RX)) {
+    const word = m[1].toUpperCase();
+    if (ALSO_WORDS.has(word) && m[1] !== word) continue;
+    const beside =
+      LANGUAGE_BEFORE_RX.test(text.slice(0, m.index)) ||
+      LANGUAGE_AFTER_RX.test(text.slice(m.index + m[1].length));
+    if (!ALONE_NO_LANGUAGE.has(word) || beside) name(m.index, WORDS[word]);
+  }
+  const named = [...new Set(found.sort((a, b) => a[0] - b[0]).map(([, language]) => language))];
+  if (!dual && !dubbed && named.length === 0) {
+    dual = /\b(?:Dual|Multi) Audio\b/.test(addon);
+    dubbed = addon.includes("Dubbed");
+  }
+
+  let dubSub: DubSub | null = null;
+  if (dual || named.length > 1) dubSub = "dual";
+  else if (dubbed || named.some((language) => language !== "Japanese")) dubSub = "dub";
+  else if (subbed || (named.length > 0 && !saysNoSubs)) dubSub = "sub";
+
+  const flags = flagLanguages(addon);
+  const flagsSay =
+    !subbed && named.length === 0 && (dual || dubbed) && flags.length <= (dual ? 2 : 3);
+  return { dubSub, soundLanguages: flagsSay ? flags : named };
+}
