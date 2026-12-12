@@ -110,6 +110,11 @@ export function hookHarness(
             const mediaKind = mediaKindForMetaType(type);
             return mediaKind ? build(mediaKind, stream, hint, opts) : undefined;
           },
+          selectionForRestoredStream: (saved: any, stream: any, fallback: any) => {
+            const savedHash = saved?.file?.infoHash?.trim().toLowerCase();
+            const streamHash = stream?.infoHash?.trim().toLowerCase();
+            return saved && savedHash && streamHash && savedHash === streamHash ? saved : fallback;
+          },
         };
       }
       throw new Error(`Unexpected dependency ${name}`);

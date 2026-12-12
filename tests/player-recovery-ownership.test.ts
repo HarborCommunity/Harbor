@@ -852,3 +852,189 @@ test("a source error raised during playback clears when the stream is running", 
     Date.now = realNow;
   }
 });
+
+test("an in-place switch makes debrid failover use the switched source", () => {
+  const h = recoveryHarness();
+  const original = {
+    ...h.params.src,
+    url: "https://media.test/original.mkv",
+    historyUrl: "https://original.test/file.mkv",
+    streamRef: { infoHash: "original-hash", fileIdx: 1, resolvedFilename: "Original.mkv" },
+  };
+  const switched = {
+    ...h.params.src,
+    url: "https://relay.test/switched",
+    historyUrl: "https://switched.test/file.mkv",
+    streamRef: {
+      infoHash: "switched-hash",
+      fileIdx: 4,
+      resolvedFilename: "Show.S02E05.Switched.mkv",
+      cachedSlugs: ["tb"],
+    },
+  };
+  h.render({ src: original, activeSrcRef: { current: switched }, debrids: [{}] });
+  h.fail();
+  const request = h.debridRequests[0];
+  assert.ok(request);
+  assert.equal(request.args[0], "switched-hash");
+  assert.equal(request.args[1], 4);
+  assert.deepEqual(request.args[2], { tb: true });
+  assert.equal(request.args[9], "Show.S02E05.Switched.mkv");
+});
+
+test("a startup timeout names the switched source host, not the original", () => {
+  const h = recoveryHarness();
+  const original = {
+    ...h.params.src,
+    url: "https://media.test/original.mkv",
+    historyUrl: "https://original.test/file.mkv",
+  };
+  const switched = {
+    ...h.params.src,
+    url: "https://relay.test/switched",
+    historyUrl: "https://switched.test/file.mkv",
+  };
+  h.render({
+    src: original,
+    activeSrcRef: { current: switched },
+    instantPlay: false,
+    snap: { ...emptySnapshot, status: "loading" },
+  });
+  h.runTimeouts(70000);
+  assert.equal(h.render().sourceError?.host, "switched.test");
+});
+
+test("an in-place switch to an exact-file source keeps its no-substitute rule", () => {
+  const h = recoveryHarness();
+  const original = {
+    ...h.params.src,
+    url: "https://media.test/original.mkv",
+    streamRef: { infoHash: "original-hash", fileIdx: 1 },
+  };
+  const switched = {
+    ...h.params.src,
+    url: "https://relay.test/switched",
+    streamRef: {
+      infoHash: "switched-hash",
+      selection: {
+        mediaKind: "movie" as const,
+        scope: "file" as const,
+        provenance: "manual" as const,
+        file: { infoHash: "switched-hash", name: "Movie.mkv" },
+      },
+    },
+  };
+  h.render({
+    src: original,
+    activeSrcRef: { current: switched },
+    instantPlay: true,
+    snap: { ...emptySnapshot, status: "loading" },
+  });
+  h.runTimeout(20000);
+  assert.equal(h.pickers.length, 0);
+  assert.equal(h.render().sourceError?.exhausted, true);
+});
+
+test("a pending recovery cannot write over a source a switch took over", async () => {
+  const h = recoveryHarness();
+  const loadStateRef = { current: { token: 0, switching: false, committed: false } };
+  const original = { ...h.params.src, streamRef: { infoHash: "original-hash" } };
+  h.render({ src: original, debrids: [{}], loadStateRef });
+  h.fail();
+  const request = h.debridRequests[0];
+  assert.ok(request);
+  // The switch owns the bridge from here on: token moved, source replaced.
+  loadStateRef.current.token += 1;
+  loadStateRef.current.switching = true;
+  const switched = {
+    ...h.params.src,
+    url: "https://relay.test/switched",
+    streamRef: { infoHash: "switched-hash" },
+  };
+  h.render({
+    src: original,
+    activeSrcRef: { current: switched },
+    loadStateRef,
+    snap: { ...emptySnapshot, status: "loading" },
+  });
+  request.job.resolve({
+    ok: true,
+    via: "fixture",
+    data: { url: "https://debrid.test/stale", notWebReady: true },
+  });
+  await settle();
+  assert.equal(h.bridge.loads.length, 0, "the stale load never lands");
+});
+
+test("an error from the load a switch is replacing is ignored", () => {
+  const h = recoveryHarness();
+  const loadStateRef = { current: { token: 1, switching: true, committed: false } };
+  h.render({ loadStateRef });
+  h.fail();
+  assert.equal(h.pickers.length, 0);
+  assert.equal(h.debridRequests.length, 0);
+  assert.equal(h.proxyRequests.length, 0);
+});
+
+test("a decode retry for a switched source loads its own transcode", async () => {
+  const h = recoveryHarness();
+  const original = { ...h.params.src, url: "http://127.0.0.1:11470/a" };
+  const switched = { ...h.params.src, url: "http://127.0.0.1:11470/b" };
+  const loadStateRef = { current: { token: 1, switching: false, committed: true } };
+  h.render({ src: original, activeSrcRef: { current: switched }, loadStateRef });
+  h.fail();
+  h.cycle();
+  assert.equal(h.probes.length, 1);
+  h.probes[0].resolve(true);
+  await settle();
+  assert.equal(h.render().transcodedUrl, null, "the original source owns no transcode here");
+  assert.deepEqual(h.bridge.loads.at(-1), {
+    url: "transcode:http://127.0.0.1:11470/b",
+    subtitles: [],
+    notWebReady: true,
+  });
+});
+
+test("a same-url switch keeps its own subtitles through a decode rescue", async () => {
+  const h = recoveryHarness();
+  const url = "http://127.0.0.1:11470/same";
+  const original = { ...h.params.src, url };
+  const subtitles = [{ url: "https://subs.test/switched.vtt", lang: "en" }];
+  const switched = {
+    ...h.params.src,
+    url,
+    streamRef: { infoHash: "switched-hash" },
+    subtitles,
+  };
+  const loadStateRef = { current: { token: 1, switching: false, committed: true } };
+  h.render({ src: original, activeSrcRef: { current: switched }, loadStateRef });
+  h.fail();
+  h.cycle();
+  assert.equal(h.probes.length, 1, "committed ownership, not the URL, identifies the switch");
+  h.probes[0].resolve(true);
+  await settle();
+  assert.deepEqual(h.bridge.loads.at(-1), {
+    url: `transcode:${url}`,
+    subtitles,
+    notWebReady: true,
+  });
+});
+
+test("a failed switch leaves a decode rescue on the original path", async () => {
+  const h = recoveryHarness();
+  const url = "http://127.0.0.1:11470/a";
+  const original = { ...h.params.src, url };
+  const loadStateRef = { current: { token: 1, switching: false, committed: false } };
+  h.render({ src: original, loadStateRef });
+  h.fail();
+  h.cycle();
+  assert.equal(h.probes.length, 1);
+  h.probes[0].resolve(true);
+  await settle();
+  assert.equal(h.render().transcodedUrl, `transcode:${url}`);
+  assert.equal(
+    h.bridge.loads.some((load: { url: string }) => load.url.startsWith("transcode:")),
+    false,
+    "nothing committed, so the transcode stays on the original loader",
+  );
+});

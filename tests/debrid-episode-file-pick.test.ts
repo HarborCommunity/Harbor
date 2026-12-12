@@ -112,6 +112,76 @@ test("a single-video torrent naming no episode still plays", () => {
   assert.deepEqual(pick(files, undefined, 2, 5), { ok: true, file: files[0] });
 });
 
+test("a series with no episode coordinates plays its only video", () => {
+  const files = [{ name: "Show.The.Pilot.mkv", size: 9 }];
+  assert.deepEqual(pickWithSelection(files, undefined, undefined, seriesEpisode()), {
+    ok: true,
+    file: files[0],
+  });
+});
+
+test("a series with no episode coordinates refuses multiple videos", () => {
+  const files = [
+    { name: "Show.Part.One.mkv", size: 9 },
+    { name: "Show.Part.Two.mkv", size: 9 },
+  ];
+  assert.deepEqual(pickWithSelection(files, undefined, undefined, seriesEpisode()), {
+    ok: false,
+    code: "episode-unconfirmed",
+  });
+});
+
+test("a season-0 special does not make an absolute-numbered batch numbered", () => {
+  const files = [
+    ...Array.from({ length: 12 }, (_, i) => ({
+      name: `[Grp] Show - ${String(i + 1).padStart(2, "0")}.mkv`,
+      size: 1,
+    })),
+    { name: "Specials/[Grp] Show - S00E01.mkv", size: 1 },
+  ];
+  assert.deepEqual(pick(files, 4, 1, 5), { ok: true, file: files[4] });
+});
+
+test("a season-0 special remains usable as a file", () => {
+  const files = [
+    { name: "[Grp] Show - 01.mkv", size: 1 },
+    { name: "Specials/[Grp] Show - S00E01.mkv", size: 1 },
+  ];
+  assert.deepEqual(pick(files, 1, 0, 1), { ok: true, file: files[1] });
+});
+
+test("a season-0 special does not let an unrelated bonus file play", () => {
+  const files = [
+    { name: "Specials/[Grp] Show - S00E01.mkv", size: 1 },
+    { name: "Bonus.mkv", size: 1 },
+  ];
+  assert.deepEqual(pick(files, 1, 1, 5), { ok: false, code: "episode-unconfirmed" });
+});
+
+test("a rejected season-0 range still blocks an unrelated bonus file", () => {
+  const files = [
+    { name: "Specials/[Grp] Show - S00E01-S01E02.mkv", size: 1 },
+    { name: "Bonus.mkv", size: 1 },
+  ];
+  assert.deepEqual(pick(files, 1, 1, 5), { ok: false, code: "episode-unconfirmed" });
+});
+
+test("incidental digits inside a bonus name are not absolute-episode evidence", () => {
+  const files = [
+    { name: "Specials/[Grp] Show - S00E01.mkv", size: 1 },
+    { name: "Show.Bonus.05Extras.mkv", size: 1 },
+  ];
+  assert.deepEqual(pick(files, 1, 1, 5), { ok: false, code: "episode-unconfirmed" });
+});
+
+test("a parenthesised number in a bonus name is not episode syntax", () => {
+  const files = [
+    { name: "Specials/[Grp] Show - S00E01.mkv", size: 1 },
+    { name: "Show.Bonus.(05).mkv", size: 1 },
+  ];
+  assert.deepEqual(pick(files, 1, 1, 5), { ok: false, code: "episode-unconfirmed" });
+});
+
 test("a single-video torrent of another episode is refused", () => {
   assert.deepEqual(pick([{ name: "Show.S01E05.mkv", size: 9 }], undefined, 2, 5), {
     ok: false,
