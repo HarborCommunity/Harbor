@@ -67,6 +67,16 @@ const readerTools: Record<string, string> = {
   "Previous track": "Piste précédente",
   "Next track": "Piste suivante",
   "Music volume": "Volume de la musique",
+  "Night reading": "Lecture nocturne",
+  "Page brightness": "Luminosité des pages",
+  "Color warmth": "Chaleur des couleurs",
+  "Invert colors": "Inverser les couleurs",
+  "Start time": "Heure de début",
+  "End time": "Heure de fin",
+  "Only the displayed pages change. Downloads and cached images stay original.":
+    "Seules les pages affichées changent. Les téléchargements et les images en cache restent intacts.",
+  "Toggle night reading while reading manga.":
+    "Activer ou désactiver la lecture nocturne des mangas.",
 };
 
 export default readerTools;

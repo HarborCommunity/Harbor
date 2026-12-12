@@ -67,6 +67,15 @@ const readerTools: Record<string, string> = {
   "Previous track": "Önceki parça",
   "Next track": "Sonraki parça",
   "Music volume": "Müzik ses düzeyi",
+  "Night reading": "Gece okuma",
+  "Page brightness": "Sayfa parlaklığı",
+  "Color warmth": "Renk sıcaklığı",
+  "Invert colors": "Renkleri ters çevir",
+  "Start time": "Başlangıç saati",
+  "End time": "Bitiş saati",
+  "Only the displayed pages change. Downloads and cached images stay original.":
+    "Yalnızca görüntülenen sayfalar değişir. İndirilen ve önbellekteki görseller aynı kalır.",
+  "Toggle night reading while reading manga.": "Manga okurken gece okuma modunu değiştir.",
 };
 
 export default readerTools;

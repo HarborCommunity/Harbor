@@ -52,6 +52,7 @@ import {
   isBindingSet,
 } from "@/lib/hotkeys";
 import { useSettings } from "@/lib/settings";
+import { useNightReading } from "@/lib/manga/use-night-reading";
 import {
   toggleWindowFullscreen,
   enterWindowFullscreen,
@@ -169,6 +170,7 @@ export function MangaReader({
   const [failed, setFailed] = useState(false);
   const [reloadTick, setReloadTick] = useState(0);
   const [prefs, setPrefs] = useState<ReaderPrefs>(() => loadPrefs(prefsKey));
+  const night = useNightReading(prefsKey + ".nightReading");
   const privateReading = usePrivateReading(prefsKey);
   const persistenceDisabled = disableMangaPersistence || privateReading;
   const privateRef = useRef(privateReading);
@@ -831,6 +833,11 @@ export function MangaReader({
         const action = findHotkeyMatch(e, settings.hotkeys, "Manga");
         if (action === "mangaFullscreen") {
           toggleFullscreen();
+        } else if (action === "mangaNightReading") {
+          if (!e.repeat && !settingsOpen && !bookmarksOpen && !pickBookmark && !matchQueue.length) {
+            e.preventDefault();
+            night.toggle();
+          }
         } else if (action === "mangaMatch") {
           e.preventDefault();
           if (manga.title && !privateRef.current) enqueueMatchWith(connectedTrackers());
@@ -1842,6 +1849,7 @@ export function MangaReader({
   return createPortal(
     <div
       data-harbor-manga-reader
+      style={night.style}
       data-reader-keyboard-active={
         !settingsOpen && !bookmarksOpen && !pickBookmark && matchQueue.length === 0
           ? "true"
@@ -2110,6 +2118,8 @@ export function MangaReader({
           onToggleFlipSound={() => patchPrefs({ flipSound: !prefs.flipSound })}
           privateReading={privateReading}
           onTogglePrivateReading={() => patchPrefs({ privateReading: !privateReading })}
+          nightReading={night.active}
+          onToggleNightReading={night.toggle}
         />
       </div>
 
@@ -2121,6 +2131,7 @@ export function MangaReader({
             patchPrefs(patch);
           }}
           onClose={() => setSettingsOpen(false)}
+          night={night}
           backgroundControls={readerBackground.controls}
           backgroundError={readerBackground.error}
         />

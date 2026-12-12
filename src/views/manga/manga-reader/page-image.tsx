@@ -784,6 +784,7 @@ export function PageImage({
           ref={imageTarget}
           key={src}
           src={activeCrop?.objectUrl ?? src}
+          data-manga-night-artwork
           data-manga-cropped={activeCrop ? "1" : undefined}
           alt=""
           loading={deferNativeFetch ? "lazy" : "eager"}
@@ -810,6 +811,7 @@ export function PageImage({
       {enhanced && (
         <canvas
           ref={canvasRef}
+          data-manga-night-artwork
           aria-hidden
           className={`${className ?? ""} pointer-events-none absolute [overflow-anchor:none] ${spreadSide ? "inset-0" : "left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"}`}
           style={

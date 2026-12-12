@@ -65,6 +65,15 @@ const readerTools: Record<string, string> = {
   "Previous track": "上一首",
   "Next track": "下一首",
   "Music volume": "音乐音量",
+  "Night reading": "夜间阅读",
+  "Page brightness": "页面亮度",
+  "Color warmth": "色彩暖度",
+  "Invert colors": "反转颜色",
+  "Start time": "开始时间",
+  "End time": "结束时间",
+  "Only the displayed pages change. Downloads and cached images stay original.":
+    "仅显示的页面会改变。下载和缓存的图像保持原样。",
+  "Toggle night reading while reading manga.": "阅读漫画时切换夜间阅读。",
 };
 
 export default readerTools;

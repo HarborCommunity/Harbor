@@ -67,6 +67,15 @@ const readerTools: Record<string, string> = {
   "Previous track": "Bài trước",
   "Next track": "Bài tiếp theo",
   "Music volume": "Âm lượng nhạc",
+  "Night reading": "Đọc ban đêm",
+  "Page brightness": "Độ sáng trang",
+  "Color warmth": "Độ ấm màu",
+  "Invert colors": "Đảo màu",
+  "Start time": "Giờ bắt đầu",
+  "End time": "Giờ kết thúc",
+  "Only the displayed pages change. Downloads and cached images stay original.":
+    "Chỉ các trang đang hiển thị thay đổi. Ảnh tải xuống và lưu trong bộ nhớ đệm vẫn giữ nguyên.",
+  "Toggle night reading while reading manga.": "Bật hoặc tắt chế độ đọc ban đêm khi đọc manga.",
 };
 
 export default readerTools;

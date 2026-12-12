@@ -77,7 +77,8 @@ export type HotkeyId =
   | "playerChatCompose"
   | "playerJumpDigits"
   | "mangaFullscreen"
-  | "mangaMatch";
+  | "mangaMatch"
+  | "mangaNightReading";
 
 export type HotkeyDef = {
   id: HotkeyId;
@@ -714,6 +715,14 @@ export const HOTKEYS: HotkeyDef[] = [
     label: "Toggle fullscreen",
     description: "Enter or exit fullscreen while reading.",
     defaultBinding: "f",
+  },
+  {
+    id: "mangaNightReading",
+    scope: "Manga",
+    group: "Reader",
+    label: "Night reading",
+    description: "Toggle night reading while reading manga.",
+    defaultBinding: "n",
   },
   {
     id: "mangaMatch",
