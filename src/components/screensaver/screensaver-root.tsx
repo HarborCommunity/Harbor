@@ -177,12 +177,14 @@ export function ScreensaverRoot() {
           visible={visible}
           onDismiss={dismissAll}
           showClock={settings.screensaverDarkClock}
+          hideUnderlyingApp
         />
       ) : customMedia ? (
         <CustomMediaOverlay
           media={customMedia}
           playlist={customPlaylist}
           rotationSeconds={settings.screensaverRotationSec}
+          shuffle={settings.screensaverShuffle}
           visible={visible}
           onDismiss={dismissAll}
           onFail={(id) => setFailedIds((ids) => (ids.has(id) ? ids : new Set(ids).add(id)))}

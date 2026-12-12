@@ -267,6 +267,7 @@ export type Settings = {
   screensaverMediaId: string | null;
   /** Seconds between custom screensaver media; 0 keeps the selected item fixed. */
   screensaverRotationSec: ScreensaverRotationSec;
+  screensaverShuffle: boolean;
   screensaverDarkClock: boolean;
   screensaverDelayMin: number;
   resumePrompt: boolean;

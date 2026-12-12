@@ -165,6 +165,7 @@ export const DEFAULT: Settings = {
   screensaverMedia: [],
   screensaverMediaId: null,
   screensaverRotationSec: 0,
+  screensaverShuffle: false,
   screensaverDarkClock: false,
   screensaverDelayMin: 5,
   resumePrompt: false,

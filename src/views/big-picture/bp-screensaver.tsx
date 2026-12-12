@@ -8,6 +8,10 @@ const AmbientOverlay = lazy(() =>
   import("@/components/screensaver/ambient-overlay").then((m) => ({ default: m.AmbientOverlay })),
 );
 
+const DarkOverlay = lazy(() =>
+  import("@/components/screensaver/dark-overlay").then((m) => ({ default: m.DarkOverlay })),
+);
+
 const EXIT_MS = 460;
 const SETTLE_MS = 1200;
 const SWALLOW = ["keydown", "pointerdown", "click", "wheel", "touchstart"];
@@ -32,10 +36,12 @@ function BpGamepadWake({ onWake }: { onWake: () => void }) {
 
 export function BpScreensaver({ blocked }: { blocked: boolean }) {
   const { active, items, wake } = useBpScreensaver(blocked);
+  const { settings } = useSettings();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [mounted, setMounted] = useState(false);
   const [visible, setVisible] = useState(false);
-  const show = active && items.length > 0;
+  const dark = settings.screensaverStyle === "dark";
+  const show = active && (dark || items.length > 0);
 
   const reduce = useMemo(
     () =>
@@ -101,13 +107,21 @@ export function BpScreensaver({ blocked }: { blocked: boolean }) {
             style={{ pointerEvents: visible ? "auto" : "none" }}
           >
             <Suspense fallback={null}>
-              <AmbientOverlay
-                items={items}
-                reduce={reduce}
-                visible={visible}
-                onDismiss={wake}
-                neverDeep
-              />
+              {dark ? (
+                <DarkOverlay
+                  visible={visible}
+                  onDismiss={wake}
+                  showClock={settings.screensaverDarkClock}
+                />
+              ) : (
+                <AmbientOverlay
+                  items={items}
+                  reduce={reduce}
+                  visible={visible}
+                  onDismiss={wake}
+                  neverDeep
+                />
+              )}
             </Suspense>
           </div>,
           document.body,

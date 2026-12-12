@@ -76,7 +76,7 @@ import gameDetails from "./en/game-details";
 import gameAchievements from "./en/game-achievements";
 import contextActionsFallback from "./context-actions-fallback";
 import uiFallback from "./ui-fallback";
-import screensaver from "./screensaver";
+import screensaver from "./en/screensaver";
 
 import settingsRefinements from "./en/settings-refinements";
 

@@ -72,9 +72,9 @@ export function AmbienceSection() {
           />
           <SettingRow
             label={t("Screensaver style")}
-            desc={t(
+            desc={`${t(
               "Default drifts through backdrops from what's trending. Boat plays a hand drawn illustration. Custom plays your own videos, GIFs, or images.",
-            )}
+            )} ${t("Black screen keeps the display dark while Harbor is idle.")}`}
             icon={<Sailboat size={18} strokeWidth={2} />}
           >
             <div className="flex items-center gap-2">
@@ -88,7 +88,7 @@ export function AmbienceSection() {
                   { value: "catBoat", label: t("Boat") },
                   { value: "halloween", label: t("Halloween") },
                   { value: "custom", label: t("Custom") },
-                  { value: "dark", label: t("Dark mode") },
+                  { value: "dark", label: t("Black screen") },
                 ]}
               />
               <button type="button" className={ROW_ACTION} onClick={previewScreensaver}>

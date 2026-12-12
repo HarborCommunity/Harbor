@@ -45,7 +45,9 @@ export function screensaverMediaSrc(path: string): string {
 
 /** Converts local paths for display but preserves a remote provider's thumbnail rendition. */
 export function screensaverThumbnailSrc(path: string): string {
-  if (/^https?:\/\//i.test(path)) return path;
+  if (/^https?:\/\//i.test(path)) {
+    return path.replace(/(image\.tmdb\.org\/t\/p)\/w780\//i, "$1/w300/");
+  }
   if (!isTauri()) return path;
   try {
     return convertFileSrc(path);

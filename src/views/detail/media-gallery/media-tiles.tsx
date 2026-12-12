@@ -1,4 +1,4 @@
-import { Check, Download, ImagePlus, Monitor, RotateCcw, Trash2 } from "lucide-react";
+import { Check, Download, ImagePlus, MonitorCheck, MonitorX, RotateCcw } from "lucide-react";
 import { Play } from "@/components/icons/play-filled";
 import { HoverTooltip } from "@/components/hover-tooltip";
 import { t } from "@/lib/i18n";
@@ -135,6 +135,12 @@ export function ImageTile({
           {pinnedLabel}
         </span>
       )}
+      {screensaverSaved && (
+        <span className="pointer-events-none absolute bottom-2 start-2 flex h-5 items-center gap-1 rounded-full bg-accent/15 px-1.5 text-[9.5px] font-bold uppercase tracking-[0.14em] text-accent ring-1 ring-accent/30 backdrop-blur-sm">
+          <MonitorCheck size={10} strokeWidth={2.4} />
+          {t("Screensaver")}
+        </span>
+      )}
       <span className="absolute end-2 top-2 flex items-center gap-1.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
         {onSetPoster && (
           <TileButton
@@ -173,16 +179,15 @@ export function ImageTile({
           <TileButton
             icon={
               screensaverSaved ? (
-                <Trash2 size={15} strokeWidth={2.2} />
+                <MonitorX size={15} strokeWidth={2.2} />
               ) : (
-                <Monitor size={15} strokeWidth={2.2} />
+                <MonitorCheck size={15} strokeWidth={2.2} />
               )
             }
             label={
               screensaverSaved ? t("Remove from screensaver") : t("Add to screensaver (Custom)")
             }
             onClick={onToggleScreensaver}
-            tone={screensaverSaved ? "danger" : "default"}
           />
         )}
         <TileButton

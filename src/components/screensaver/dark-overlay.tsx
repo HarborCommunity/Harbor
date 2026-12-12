@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { useEffect, useState, type CSSProperties } from "react";
 import { ScreensaverClockFace, useScreensaverClock } from "./screensaver-clock";
 
 const CLOCK_OFFSETS = [
@@ -8,16 +9,39 @@ const CLOCK_OFFSETS = [
   { x: -4, y: -7 },
 ] as const;
 
+const CLOCK_ANCHORS: CSSProperties[] = [
+  { bottom: "3rem", insetInlineEnd: "3rem" },
+  { top: "3rem", insetInlineEnd: "3rem" },
+  { top: "3rem", insetInlineStart: "3rem" },
+  { bottom: "3rem", insetInlineStart: "3rem" },
+];
+const CLOCK_ORBIT_MS = 60_000;
+const CLOCK_MOVE_MS = 5 * 60_000;
+const DESKTOP_DIM_MS = 1200;
+
 export function DarkOverlay({
   visible,
   onDismiss,
   showClock,
+  hideUnderlyingApp = false,
 }: {
   visible: boolean;
   onDismiss: () => void;
   showClock: boolean;
+  hideUnderlyingApp?: boolean;
 }) {
-  return (
+  useEffect(() => {
+    if (!visible || !hideUnderlyingApp) return;
+    const style = document.createElement("style");
+    style.textContent = "#root{visibility:hidden}";
+    const timer = window.setTimeout(() => document.head.appendChild(style), DESKTOP_DIM_MS);
+    return () => {
+      window.clearTimeout(timer);
+      style.remove();
+    };
+  }, [visible, hideUnderlyingApp]);
+
+  const overlay = (
     <div
       role="presentation"
       aria-hidden
@@ -37,32 +61,50 @@ export function DarkOverlay({
       {showClock && <DarkClock />}
     </div>
   );
+  return hideUnderlyingApp ? createPortal(overlay, document.body) : overlay;
 }
 
 function DarkClock() {
   const { time, date } = useScreensaverClock();
-  const [position, setPosition] = useState(
+  const [orbitPosition, setOrbitPosition] = useState(
     () => Math.floor(Date.now() / 60_000) % CLOCK_OFFSETS.length,
+  );
+  const [anchorPosition, setAnchorPosition] = useState(
+    () => Math.floor(Date.now() / CLOCK_MOVE_MS) % CLOCK_ANCHORS.length,
   );
 
   useEffect(() => {
     const id = window.setInterval(
-      () => setPosition((current) => (current + 1) % CLOCK_OFFSETS.length),
-      60_000,
+      () => setOrbitPosition((current) => (current + 1) % CLOCK_OFFSETS.length),
+      CLOCK_ORBIT_MS,
     );
     return () => window.clearInterval(id);
   }, []);
 
-  const offset = CLOCK_OFFSETS[position];
+  useEffect(() => {
+    const id = window.setInterval(
+      () => setAnchorPosition((current) => (current + 1) % CLOCK_ANCHORS.length),
+      CLOCK_MOVE_MS,
+    );
+    return () => window.clearInterval(id);
+  }, []);
+
+  const offset = CLOCK_OFFSETS[orbitPosition];
   return (
     <div
-      className="absolute bottom-12 end-12"
+      className="absolute"
       style={{
+        ...CLOCK_ANCHORS[anchorPosition],
         transform: `translate3d(${offset.x}px, ${offset.y}px, 0)`,
-        transition: "transform 28s ease-in-out",
+        transition: "inset 2s ease-in-out, transform 28s ease-in-out",
       }}
     >
-      <ScreensaverClockFace time={time} date={date} />
+      <ScreensaverClockFace
+        time={time}
+        date={date}
+        timeClassName="text-white/55"
+        dateClassName="text-white/30"
+      />
     </div>
   );
 }

@@ -7,6 +7,7 @@ export function CustomMediaOverlay({
   media,
   playlist,
   rotationSeconds,
+  shuffle = false,
   visible,
   onDismiss,
   onFail,
@@ -14,6 +15,7 @@ export function CustomMediaOverlay({
   media: ScreensaverMedia;
   playlist: ScreensaverMedia[];
   rotationSeconds: number;
+  shuffle?: boolean;
   visible: boolean;
   onDismiss: () => void;
   onFail: (id: string) => void;
@@ -29,6 +31,11 @@ export function CustomMediaOverlay({
   );
   const current = playlist[currentIndex] ?? media;
   const [displayed, setDisplayed] = useState(current);
+  const [outgoing, setOutgoing] = useState<ScreensaverMedia | null>(null);
+  const [crossfading, setCrossfading] = useState(false);
+  const [firstShown, setFirstShown] = useState(false);
+  const [rotationReady, setRotationReady] = useState(false);
+  const [videoEnded, setVideoEnded] = useState(false);
   const src = screensaverMediaSrc(displayed.path);
   const mediaRef = useRef<HTMLVideoElement | null>(null);
 
@@ -46,23 +53,67 @@ export function CustomMediaOverlay({
         playlist.findIndex((item) => item.id === media.id),
       ),
     );
-  }, [media.id, playlistIds]);
+  }, [media.id]);
 
   useEffect(() => {
-    if (!visible || rotationSeconds === 0 || playlist.length < 2) return;
-    const id = window.setInterval(
-      () => setCurrentIndex((index) => (index + 1) % playlist.length),
-      rotationSeconds * 1000,
-    );
-    return () => window.clearInterval(id);
-  }, [visible, rotationSeconds, playlist.length]);
+    // A failed item leaves the playlist. Preserve the position so its successor
+    // is selected instead of jumping back to the initially selected item.
+    setCurrentIndex((index) => (playlist.length > 0 ? index % playlist.length : 0));
+  }, [playlist.length, playlistIds]);
+
+  useEffect(() => {
+    setRotationReady(false);
+    setVideoEnded(displayed.kind !== "video");
+    if (!visible || !firstShown || rotationSeconds === 0 || playlist.length < 2) return;
+    // Start the interval after the current item is on screen. A free-running
+    // interval can cancel a slow preload before it has a chance to display.
+    const id = window.setTimeout(() => setRotationReady(true), rotationSeconds * 1000);
+    return () => window.clearTimeout(id);
+  }, [visible, firstShown, rotationSeconds, playlist.length, displayed.id, displayed.kind]);
+
+  useEffect(() => {
+    if (
+      !visible ||
+      !firstShown ||
+      !rotationReady ||
+      rotationSeconds === 0 ||
+      playlist.length < 2 ||
+      (displayed.kind === "video" && !videoEnded)
+    )
+      return;
+    setCurrentIndex((index) => {
+      if (!shuffle) return (index + 1) % playlist.length;
+      const offset = 1 + Math.floor(Math.random() * (playlist.length - 1));
+      return (index + offset) % playlist.length;
+    });
+  }, [
+    visible,
+    firstShown,
+    rotationReady,
+    rotationSeconds,
+    playlist.length,
+    displayed.kind,
+    videoEnded,
+    shuffle,
+  ]);
 
   useEffect(() => {
     if (current.id === displayed.id) return;
     const nextSrc = screensaverMediaSrc(current.path);
     let cancelled = false;
+    const deadline = window.setTimeout(
+      () => {
+        if (!cancelled) onFailRef.current(current.id);
+      },
+      Math.max(15, rotationSeconds) * 1000,
+    );
     const showWhenReady = () => {
-      if (!cancelled) setDisplayed(current);
+      if (!cancelled) {
+        window.clearTimeout(deadline);
+        setOutgoing(displayed);
+        setCrossfading(false);
+        setDisplayed(current);
+      }
     };
 
     if (current.kind === "video") {
@@ -72,7 +123,10 @@ export function CustomMediaOverlay({
       markAmbientVideo(video);
       video.oncanplay = showWhenReady;
       video.onerror = () => {
-        if (!cancelled) onFailRef.current(current.id);
+        if (!cancelled) {
+          window.clearTimeout(deadline);
+          onFailRef.current(current.id);
+        }
       };
       video.src = nextSrc;
       video.load();
@@ -80,6 +134,7 @@ export function CustomMediaOverlay({
         cancelled = true;
         video.oncanplay = null;
         video.onerror = null;
+        window.clearTimeout(deadline);
         video.removeAttribute("src");
         video.load();
       };
@@ -88,15 +143,29 @@ export function CustomMediaOverlay({
     const image = new Image();
     image.onload = showWhenReady;
     image.onerror = () => {
-      if (!cancelled) onFailRef.current(current.id);
+      if (!cancelled) {
+        window.clearTimeout(deadline);
+        onFailRef.current(current.id);
+      }
     };
     image.src = nextSrc;
     return () => {
       cancelled = true;
       image.onload = null;
       image.onerror = null;
+      window.clearTimeout(deadline);
     };
-  }, [current, displayed.id]);
+  }, [current, displayed.id, rotationSeconds]);
+
+  useEffect(() => {
+    if (!outgoing) return;
+    const frame = requestAnimationFrame(() => setCrossfading(true));
+    const clear = window.setTimeout(() => setOutgoing(null), 900);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(clear);
+    };
+  }, [outgoing]);
 
   return (
     <div
@@ -110,40 +179,71 @@ export function CustomMediaOverlay({
         visible ? "" : "pointer-events-none"
       }`}
       style={{
-        // Never hide the screensaver while a new image is loading. Doing so
-        // briefly exposed the page underneath and made rotations look blank.
-        opacity: visible ? 1 : 0,
+        opacity: visible && firstShown ? 1 : 0,
         transition: `opacity ${visible ? 900 : 420}ms ease-out`,
         willChange: "opacity",
       }}
     >
-      {displayed.kind === "video" ? (
-        <video
-          {...ambientVideoProps}
-          key={src}
-          ref={(el) => {
-            mediaRef.current = el;
-            if (el) el.muted = true;
-          }}
-          src={src}
-          autoPlay
-          loop
-          muted
-          playsInline
-          disablePictureInPicture
-          onError={() => onFailRef.current(displayed.id)}
-          className="h-full w-full object-cover"
-        />
-      ) : (
-        <img
-          key={src}
-          src={src}
-          alt=""
-          draggable={false}
-          onError={() => onFailRef.current(displayed.id)}
-          className="h-full w-full object-cover"
-        />
+      {outgoing && (
+        <div
+          className={`absolute inset-0 transition-opacity duration-[900ms] ${
+            crossfading ? "opacity-0" : "opacity-100"
+          }`}
+        >
+          {outgoing.kind === "video" ? (
+            <video
+              {...ambientVideoProps}
+              src={screensaverMediaSrc(outgoing.path)}
+              autoPlay
+              muted
+              playsInline
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <div
+              aria-hidden
+              className="h-full w-full bg-cover bg-center"
+              style={{ backgroundImage: `url(${screensaverMediaSrc(outgoing.path)})` }}
+            />
+          )}
+        </div>
       )}
+      <div
+        className={`h-full w-full transition-opacity duration-[900ms] ${
+          outgoing && !crossfading ? "opacity-0" : "opacity-100"
+        }`}
+      >
+        {displayed.kind === "video" ? (
+          <video
+            {...ambientVideoProps}
+            key={src}
+            ref={(el) => {
+              mediaRef.current = el;
+              if (el) el.muted = true;
+            }}
+            src={src}
+            autoPlay
+            loop={rotationSeconds === 0 || playlist.length < 2}
+            muted
+            playsInline
+            disablePictureInPicture
+            onError={() => onFailRef.current(displayed.id)}
+            onLoadedData={() => setFirstShown(true)}
+            onEnded={() => setVideoEnded(true)}
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          <img
+            key={src}
+            src={src}
+            alt=""
+            draggable={false}
+            onError={() => onFailRef.current(displayed.id)}
+            onLoad={() => setFirstShown(true)}
+            className="h-full w-full object-cover"
+          />
+        )}
+      </div>
     </div>
   );
 }

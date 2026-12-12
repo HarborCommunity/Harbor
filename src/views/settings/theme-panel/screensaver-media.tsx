@@ -82,19 +82,32 @@ export function ScreensaverMediaManager() {
       <div className="flex w-full flex-col gap-2.5">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] bg-elevated px-3 py-2.5 ring-1 ring-edge-soft">
           <span className="text-[14.5px] font-medium text-ink">{t("Change interval")}</span>
-          <Dropdown
-            value={String(settings.screensaverRotationSec)}
-            disabled={list.length < 2}
-            onChange={(value) =>
-              update({
-                screensaverRotationSec: Number(value) as typeof settings.screensaverRotationSec,
-              })
-            }
-            options={SCREENSAVER_ROTATION_OPTIONS.map((seconds) => ({
-              value: String(seconds),
-              label: seconds === 0 ? t("Static (no rotation)") : formatDuration(seconds),
-            }))}
-          />
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              aria-pressed={settings.screensaverShuffle}
+              disabled={list.length < 2}
+              onClick={() => update({ screensaverShuffle: !settings.screensaverShuffle })}
+              className={`${ROW_ACTION} disabled:cursor-not-allowed disabled:opacity-30 ${
+                settings.screensaverShuffle ? "!bg-accent !text-white" : ""
+              }`}
+            >
+              {t("Shuffle")}
+            </button>
+            <Dropdown
+              value={String(settings.screensaverRotationSec)}
+              disabled={list.length < 2}
+              onChange={(value) =>
+                update({
+                  screensaverRotationSec: Number(value) as typeof settings.screensaverRotationSec,
+                })
+              }
+              options={SCREENSAVER_ROTATION_OPTIONS.map((seconds) => ({
+                value: String(seconds),
+                label: seconds === 0 ? t("Static (no rotation)") : formatDuration(seconds, t),
+              }))}
+            />
+          </div>
         </div>
         {list.length === 0 && (
           <p className="text-[14.5px] text-ink-subtle">
@@ -183,6 +196,7 @@ function MediaRow({
           <img
             src={src}
             alt=""
+            loading="lazy"
             draggable={false}
             onError={() => setThumbnailFailed(true)}
             className="h-full w-full object-cover"
@@ -241,8 +255,6 @@ function MediaRow({
   );
 }
 
-function formatDuration(seconds: number): string {
-  const minutes = Math.floor(seconds / 60);
-  const remainingSeconds = seconds % 60;
-  return `${String(minutes).padStart(2, "0")}:${String(remainingSeconds).padStart(2, "0")}`;
+function formatDuration(seconds: number, t: ReturnType<typeof useT>): string {
+  return seconds >= 60 ? t("{n} min", { n: seconds / 60 }) : t("{n} sec", { n: seconds });
 }

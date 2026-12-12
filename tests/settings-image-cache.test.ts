@@ -8,6 +8,7 @@ import {
   newScreensaverBackdrop,
   sanitizeScreensaverMedia,
   screensaverMediaSrc,
+  screensaverThumbnailSrc,
 } from "../src/lib/screensaver/media.ts";
 import * as controllerCursor from "../src/lib/gamepad/cursor.ts";
 import * as monitors from "../src/lib/monitors.ts";
@@ -146,6 +147,21 @@ test("remote artwork can be saved as an image screensaver without a file URL con
   assert.equal(screensaverMediaSrc(path), "https://image.tmdb.org/t/p/original/example.jpg");
 });
 
+test("screensaver thumbnails request TMDB's small rendition only", () => {
+  assert.equal(
+    screensaverThumbnailSrc("https://image.tmdb.org/t/p/w780/backdrop.jpg"),
+    "https://image.tmdb.org/t/p/w300/backdrop.jpg",
+  );
+  assert.equal(
+    screensaverThumbnailSrc("https://image.tmdb.org/t/p/w500/backdrop.jpg"),
+    "https://image.tmdb.org/t/p/w500/backdrop.jpg",
+  );
+  assert.equal(
+    screensaverThumbnailSrc("https://cdn.example.test/backdrop.jpg"),
+    "https://cdn.example.test/backdrop.jpg",
+  );
+});
+
 test("screensaver media ignores duplicate or malformed stored entries", () => {
   const media = sanitizeScreensaverMedia([
     { id: "one", path: "C:/media/one.jpg", kind: "image", name: "One" },
@@ -189,6 +205,14 @@ test("custom screensaver rotation accepts only the supported intervals", () => {
     f.data.set("harbor.settings", f.complete({ screensaverRotationSec: value }));
     assert.equal(f.settings.loadStoredSettings().screensaverRotationSec, 0);
   }
+});
+
+test("custom screensaver shuffle accepts only booleans", () => {
+  const f = fixture();
+  f.data.set("harbor.settings", f.complete({ screensaverShuffle: true }));
+  assert.equal(f.settings.loadStoredSettings().screensaverShuffle, true);
+  f.data.set("harbor.settings", f.complete({ screensaverShuffle: "yes" }));
+  assert.equal(f.settings.loadStoredSettings().screensaverShuffle, false);
 });
 
 test("stored local subtitle pop-up positions preserve supported values and default to top", () => {
