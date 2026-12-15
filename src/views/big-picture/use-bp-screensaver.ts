@@ -34,6 +34,7 @@ export function useBpScreensaver(blocked: boolean): {
   const { settings } = useSettings();
   const { player, picker, topKind } = useView();
   const enabled = settings.screensaver;
+  const dark = settings.screensaverStyle === "dark";
   const delayMs = Math.max(1, settings.screensaverDelayMin || 5) * 60000;
   const suppressed = blocked || !!player || !!picker || topKind === "live" || topKind === "vod";
 
@@ -79,7 +80,7 @@ export function useBpScreensaver(blocked: boolean): {
   }, [enabled, suppressed, delayMs, wake]);
 
   useEffect(() => {
-    if (!active) return;
+    if (!active || dark) return;
     const source = settings.heroFeed === "classic" ? "trending" : settings.heroFeed;
     if (fetchedRef.current === source) return;
     fetchedRef.current = source;
@@ -107,7 +108,7 @@ export function useBpScreensaver(blocked: boolean): {
     return () => {
       cancelled = true;
     };
-  }, [active, settings.heroFeed]);
+  }, [active, dark, settings.heroFeed]);
 
   return { active, items, wake };
 }
