@@ -21,7 +21,7 @@ import {
 } from "@/lib/subtitles/title-search";
 import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
-import { useSubtitleContext } from "./subtitle-context-store";
+import { playingSubtitleQuery, useSubtitleContext } from "./subtitle-context-store";
 import type { SubtitleMenuProps } from "./types";
 import { isVeryNewRelease } from "./utils";
 import { FilterChip, LangGroup } from "./search-results";
@@ -143,7 +143,9 @@ export function SearchSection(
   const resultStreamHints = useMemo<StreamHints>(
     () => ({
       release:
-        (isPlayingTarget(target, playingTarget) ? playbackContext?.filename : null) ?? target.title,
+        (isPlayingTarget(target, playingTarget)
+          ? (playbackContext?.release ?? playbackContext?.filename)
+          : null) ?? target.title,
       season: target.season ?? null,
       episode: target.episode ?? null,
     }),
@@ -177,7 +179,11 @@ export function SearchSection(
       filename,
       scope: cacheScope(tgt),
       contentIds: isPlayingTarget(tgt, playingTarget)
-        ? [playbackContext?.stremioId ?? "", ...(playbackContext?.candidateIds ?? [])]
+        ? [
+            playbackContext?.stremioId ?? "",
+            ...(playbackContext?.candidateIds ?? []),
+            playbackContext?.videoHash ?? "",
+          ]
         : [],
     });
 
@@ -247,9 +253,7 @@ export function SearchSection(
         season: tgt.season ?? undefined,
         episode: tgt.episode ?? undefined,
         langs: settings.preferredSubLangs ?? [],
-        candidateIds: playing?.candidateIds,
-        stremioId: playing?.stremioId ?? undefined,
-        filename: playing?.filename ?? undefined,
+        ...playingSubtitleQuery(playing),
       };
       const searchOpts: SearchOptions = {
         ...MANUAL_SUBTITLE_TIMEOUTS,
