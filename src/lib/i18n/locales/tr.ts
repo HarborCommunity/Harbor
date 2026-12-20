@@ -448,9 +448,11 @@ const tr: Record<string, string> = {
     "Refract izleme listesi değişikliğini doğrulayamadı. Tekrar dene.",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...themeHarbor,
 };
 
 export default tr;
 import videoCast from "./tr/video-cast";
 import castStudio from "./tr/cast-studio";
 import externalAudio from "./tr/external-audio";
+import themeHarbor from "./tr/theme-harbor";

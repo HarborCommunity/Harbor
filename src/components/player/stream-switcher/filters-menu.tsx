@@ -359,7 +359,7 @@ function ToggleRow({
         className={`relative h-4 w-7 shrink-0 rounded-full transition-colors ${on ? "bg-accent" : "bg-edge"}`}
       >
         <span
-          className={`absolute top-0.5 h-3 w-3 rounded-full bg-white transition-all ${on ? "start-3.5" : "start-0.5"}`}
+          className={`absolute top-0.5 h-3 w-3 rounded-full ${on ? "bg-on-accent" : "bg-white"} transition-all ${on ? "start-3.5" : "start-0.5"}`}
         />
       </span>
     </button>

@@ -436,9 +436,11 @@ const zh: Record<string, string> = {
     "Refract 无法确认观看列表的更改，请重试。",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...themeHarbor,
 };
 
 export default zh;
 import videoCast from "./zh/video-cast";
 import castStudio from "./zh/cast-studio";
 import externalAudio from "./zh/external-audio";
+import themeHarbor from "./zh/theme-harbor";

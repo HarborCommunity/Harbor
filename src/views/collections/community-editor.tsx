@@ -602,7 +602,7 @@ export function CommunityCollectionEditor({
                 }`}
               >
                 <span
-                  className={`h-4 w-4 rounded-full bg-white transition-transform ${
+                  className={`h-4 w-4 rounded-full ${collection.numbered ? "bg-on-accent" : "bg-white"} transition-transform ${
                     collection.numbered ? "translate-x-4" : ""
                   }`}
                 />
@@ -699,7 +699,7 @@ export function CommunityCollectionEditor({
                         <span
                           className={`absolute end-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full backdrop-blur-md transition-colors ${
                             inSet
-                              ? "bg-accent text-white"
+                              ? "bg-accent text-on-accent"
                               : "bg-black/45 text-white/80 group-hover/hit:bg-black/65"
                           }`}
                         >

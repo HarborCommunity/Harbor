@@ -488,9 +488,11 @@ const ja: Record<string, string> = {
     "Refract はウォッチリストの変更を確認できませんでした。再試行してください。",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...themeHarbor,
 };
 
 export default ja;
 import videoCast from "./ja/video-cast";
 import castStudio from "./ja/cast-studio";
 import externalAudio from "./ja/external-audio";
+import themeHarbor from "./ja/theme-harbor";

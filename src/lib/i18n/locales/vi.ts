@@ -488,9 +488,11 @@ const vi: Record<string, string> = {
     "Refract không thể xác nhận thay đổi danh sách muốn xem. Hãy thử lại.",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...themeHarbor,
 };
 
 export default vi;
 import videoCast from "./vi/video-cast";
 import castStudio from "./vi/cast-studio";
 import externalAudio from "./vi/external-audio";
+import themeHarbor from "./vi/theme-harbor";

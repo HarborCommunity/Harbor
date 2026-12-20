@@ -494,9 +494,11 @@ const de: Record<string, string> = {
     "Refract konnte die Änderung der Merkliste nicht bestätigen. Versuche es erneut.",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...themeHarbor,
 };
 
 export default de;
 import videoCast from "./de/video-cast";
 import castStudio from "./de/cast-studio";
 import externalAudio from "./de/external-audio";
+import themeHarbor from "./de/theme-harbor";

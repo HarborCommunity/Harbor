@@ -30,7 +30,7 @@ export function ChatHistoryToggle() {
         }`}
       >
         <span
-          className={`block h-4 w-4 rounded-full bg-white shadow-sm ${
+          className={`block h-4 w-4 rounded-full ${on ? "bg-on-accent" : "bg-white"} shadow-sm ${
             on ? "translate-x-4 rtl:-translate-x-4" : "translate-x-0"
           } ${knob}`}
         />

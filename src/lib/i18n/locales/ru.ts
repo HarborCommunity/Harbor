@@ -500,9 +500,11 @@ const ru: Record<string, string> = {
     "Refract не удалось подтвердить изменение списка просмотра. Повторите попытку.",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...themeHarbor,
 };
 
 export default ru;
 import videoCast from "./ru/video-cast";
 import castStudio from "./ru/cast-studio";
 import externalAudio from "./ru/external-audio";
+import themeHarbor from "./ru/theme-harbor";

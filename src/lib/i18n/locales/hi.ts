@@ -431,9 +431,11 @@ const hi: Record<string, string> = {
     "Refract वॉचलिस्ट में बदलाव की पुष्टि नहीं कर सका। फिर कोशिश करें।",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...themeHarbor,
 };
 
 export default hi;
 import videoCast from "./hi/video-cast";
 import castStudio from "./hi/cast-studio";
 import externalAudio from "./hi/external-audio";
+import themeHarbor from "./hi/theme-harbor";

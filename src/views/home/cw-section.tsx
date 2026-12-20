@@ -184,7 +184,7 @@ export function CWSection({
             <button
               type="button"
               onClick={() => setShowAuth(true)}
-              className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-accent-hover"
+              className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-on-accent shadow-sm transition hover:bg-accent-hover"
             >
               <img src={nuvioLogo} alt="Nuvio" className="h-4 w-4 object-contain rounded-sm" />
               <span>{t("Sign in to Nuvio")}</span>

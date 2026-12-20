@@ -134,7 +134,9 @@ export function SurpriseMe({ pool }: { pool: Meta[] }) {
           >
             <span
               className={
-                "absolute top-[3px] h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform " +
+                "absolute top-[3px] h-3.5 w-3.5 rounded-full " +
+                (excludeWatched ? "bg-on-accent" : "bg-white") +
+                " shadow-sm transition-transform " +
                 (excludeWatched ? "translate-x-[19px]" : "translate-x-[3px]")
               }
             />

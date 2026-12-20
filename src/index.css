@@ -34,6 +34,14 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: "Inter Tight";
+  src: url("./assets/fonts/InterTight-Variable.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 @theme {
   --color-canvas: oklch(0.18 0.004 260);
   --color-surface: oklch(0.22 0.004 260);
@@ -46,6 +54,7 @@
   --color-edge-soft: oklch(0.36 0.004 260 / 0.25);
   --color-accent: oklch(0.78 0.13 60);
   --color-accent-soft: oklch(0.78 0.13 60 / 0.18);
+  --color-on-accent: #ffffff;
   --color-danger: oklch(0.55 0.18 25);
   --color-success: oklch(0.68 0.15 150);
 

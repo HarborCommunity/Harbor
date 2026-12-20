@@ -483,9 +483,11 @@ const es: Record<string, string> = {
     "Refract no pudo confirmar el cambio en la lista. Inténtalo de nuevo.",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...themeHarbor,
 };
 
 export default es;
 import videoCast from "./es/video-cast";
 import castStudio from "./es/cast-studio";
 import externalAudio from "./es/external-audio";
+import themeHarbor from "./es/theme-harbor";

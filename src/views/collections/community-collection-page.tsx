@@ -290,7 +290,7 @@ export function CommunityCollectionPage({
             <button
               type="button"
               onClick={() => onEdit(id)}
-              className="mt-1 inline-flex h-11 items-center gap-2 rounded-full bg-accent px-6 text-[14px] font-semibold text-white transition-transform hover:scale-[1.03]"
+              className="mt-1 inline-flex h-11 items-center gap-2 rounded-full bg-accent px-6 text-[14px] font-semibold text-on-accent transition-transform hover:scale-[1.03]"
             >
               <Pencil size={15} strokeWidth={2.2} />
               {t("Add titles")}

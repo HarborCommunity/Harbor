@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
-import { activeLayout } from "@/lib/theme";
+import { activeLayout, DEFAULT_THEME } from "@/lib/theme";
 import { useView } from "@/lib/view";
 import {
   matchesSettingsSearch,
@@ -11869,7 +11869,8 @@ export function SettingsNav({
     playerLayout: null,
     controllers: settings.controllerSupportEnabled ? "on" : null,
     theme:
-      settings.theme.preset === "cool-grey" && settings.theme.fontPair === "sentient-switzer"
+      settings.theme.preset === DEFAULT_THEME.preset &&
+      settings.theme.fontPair === DEFAULT_THEME.fontPair
         ? null
         : "•",
     badges: null,

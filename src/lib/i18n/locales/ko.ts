@@ -447,9 +447,11 @@ const ko: Record<string, string> = {
     "Refract가 시청 목록 변경을 확인하지 못했습니다. 다시 시도하세요.",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...themeHarbor,
 };
 
 export default ko;
 import videoCast from "./ko/video-cast";
 import castStudio from "./ko/cast-studio";
 import externalAudio from "./ko/external-audio";
+import themeHarbor from "./ko/theme-harbor";

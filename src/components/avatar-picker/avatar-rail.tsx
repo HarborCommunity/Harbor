@@ -136,7 +136,7 @@ function RailItem({
           {label}
         </span>
         {badge ? (
-          <span className="ms-auto grid h-[18px] min-w-[18px] place-items-center rounded-full bg-accent px-1.5 text-[10.5px] font-bold tabular-nums leading-none text-white shadow-sm motion-safe:animate-in motion-safe:zoom-in-75">
+          <span className="ms-auto grid h-[18px] min-w-[18px] place-items-center rounded-full bg-accent px-1.5 text-[10.5px] font-bold tabular-nums leading-none text-on-accent shadow-sm motion-safe:animate-in motion-safe:zoom-in-75">
             {badge > 99 ? "99+" : badge}
           </span>
         ) : (

@@ -25,6 +25,7 @@ function escapeGeneratedHtml(value: string): string {
 }
 
 export type ThemePresetId =
+  | "harbor"
   | "cool-grey"
   | "nord"
   | "stremio"
@@ -54,6 +55,7 @@ export type ActiveThemeId = ThemePresetId | "midnight" | "custom" | `user:${stri
 
 export type FontPairId =
   | "sentient-switzer"
+  | "inter-tight"
   | "fraunces-inter"
   | "general-sans"
   | "cabinet-switzer"
@@ -119,6 +121,8 @@ export type ThemePreset = {
   };
   previewImage?: string;
   fontPair?: FontPairId;
+  /** Text and icon colour on solid `--color-accent` fills; white when unset. */
+  onAccent?: string;
   css?: string;
   js?: string;
   html?: string;
@@ -133,10 +137,37 @@ export type FontPair = {
 };
 
 export const THEME_PRESETS: Record<ThemePresetId, ThemePreset> = {
+  harbor: {
+    id: "harbor",
+    name: "Harbor",
+    blurb: "Harbor's own look. Near black, clear type, quiet chrome.",
+    credit: { name: "giinyu" },
+    swatch: ["#060607", "#141416", "#ececf0"],
+    tokens: {
+      "--color-canvas": "#060607",
+      "--color-surface": "#0d0d0f",
+      "--color-elevated": "#141416",
+      "--color-raised": "#1c1c1f",
+      "--color-ink": "#f3f3f5",
+      "--color-ink-muted": "#b4b4ba",
+      "--color-ink-subtle": "#7c7c84",
+      "--color-edge": "#ffffff22",
+      "--color-edge-soft": "#ffffff10",
+      "--color-accent": "#ececf0",
+      "--color-accent-soft": "#ececf026",
+      "--color-danger": "#ff6b6b",
+    },
+    layout: "sidebar",
+    cardStyle: "flat",
+    buttonStyle: "flat",
+    bokeh: false,
+    fontPair: "inter-tight",
+    onAccent: "#0a0a0b",
+  },
   "cool-grey": {
     id: "cool-grey",
-    name: "Harbor default",
-    blurb: "What ships out of the box.",
+    name: "Harbor Classic",
+    blurb: "Harbor's first look. Cool grey with a warm accent.",
     previewImage: harborPreview,
     swatch: ["#2c2e36", "#3a3d47", "#dcdde4"],
     tokens: {
@@ -1932,6 +1963,13 @@ export const FONT_PAIRS: Record<FontPairId, FontPair> = {
     display: '"Sentient", "Iowan Old Style", "Georgia", serif',
     sans: '"Switzer", "Inter", system-ui, sans-serif',
   },
+  "inter-tight": {
+    id: "inter-tight",
+    name: "Inter Tight + Inter",
+    blurb: "Harbor's own. Tight headings, clear text.",
+    display: '"Inter Tight", "Inter", system-ui, sans-serif',
+    sans: '"Inter", system-ui, sans-serif',
+  },
   "fraunces-inter": {
     id: "fraunces-inter",
     name: "Fraunces + Inter",
@@ -2012,7 +2050,7 @@ export const DEFAULT_CUSTOM_COLORS: CustomColors = {
 };
 
 export const DEFAULT_THEME: ThemeSettings = {
-  preset: "cool-grey",
+  preset: "harbor",
   backgroundImage: null,
   backgroundDim: 0.65,
   fontPair: "sentient-switzer",
@@ -2085,7 +2123,12 @@ export function resolveTokens(theme: ThemeSettings): Record<string, string> {
     const found = getThemeById(theme.preset);
     if (found) return found.tokens;
   }
-  return THEME_PRESETS["cool-grey"].tokens;
+  return fallbackPreset().tokens;
+}
+
+// The default's own preset, for custom without colours and for presets that are gone.
+function fallbackPreset(): ThemePreset {
+  return THEME_PRESETS[DEFAULT_THEME.preset as ThemePresetId];
 }
 
 export function isLightColor(value: string | undefined): boolean {
@@ -2123,6 +2166,11 @@ export function applyTheme(theme: ThemeSettings): void {
   // color-scheme it always resolves dark, so light themes got an invisible tint.
   root.style.colorScheme = root.dataset.themeMode;
   const preset = theme.preset !== "custom" ? getThemeById(theme.preset) : null;
+  // Always written, so a light-accent theme's dark value never outlives a switch. It follows
+  // the same fallback as resolveTokens: a lost preset gets the default's colours and text.
+  const tokenSource =
+    theme.preset === "custom" && theme.customColors ? null : (preset ?? fallbackPreset());
+  root.style.setProperty("--color-on-accent", tokenSource?.onAccent ?? "#ffffff");
   const fontPairId = preset?.fontPair ?? theme.fontPair;
   const pair = FONT_PAIRS[fontPairId] ?? FONT_PAIRS["sentient-switzer"];
   if (theme.customFontId) {

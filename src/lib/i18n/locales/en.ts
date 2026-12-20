@@ -510,7 +510,9 @@ const en: Record<string, string> = {
   ...playOrders,
   ...ebookPdf,
   ...readerTools,
+  ...themeHarbor,
 };
 
 export default en;
 import videoCast from "./en/video-cast";
+import themeHarbor from "./en/theme-harbor";

@@ -502,9 +502,11 @@ const ar: Record<string, string> = {
     "تعذر على Refract تأكيد تغيير قائمة المشاهدة. حاول مجددًا.",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...themeHarbor,
 };
 
 export default ar;
 import videoCast from "./ar/video-cast";
 import castStudio from "./ar/cast-studio";
 import externalAudio from "./ar/external-audio";
+import themeHarbor from "./ar/theme-harbor";

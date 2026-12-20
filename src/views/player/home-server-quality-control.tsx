@@ -73,7 +73,7 @@ export function HomeServerQualityControl({
                   setOpen(false);
                   void switchQuality(quality.id);
                 }}
-                className={`flex h-9 w-full items-center justify-between rounded px-3 text-start text-[12.5px] transition-colors ${active ? "bg-accent text-white" : "text-ink-muted hover:bg-white/10 hover:text-ink"}`}
+                className={`flex h-9 w-full items-center justify-between rounded px-3 text-start text-[12.5px] transition-colors ${active ? "bg-accent text-on-accent" : "text-ink-muted hover:bg-white/10 hover:text-ink"}`}
               >
                 <span>{quality.label}</span>
                 {active && <Check size={14} />}

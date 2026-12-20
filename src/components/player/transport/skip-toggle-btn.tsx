@@ -22,7 +22,7 @@ function Switch({ on }: { on: boolean }) {
         on ? "justify-end bg-accent" : "justify-start bg-canvas/70"
       }`}
     >
-      <span className="h-4 w-4 rounded-full bg-white" />
+      <span className={`h-4 w-4 rounded-full ${on ? "bg-on-accent" : "bg-white"}`} />
     </span>
   );
 }
