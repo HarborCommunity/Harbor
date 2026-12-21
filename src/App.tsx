@@ -1862,6 +1862,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
           }
         }}
         data-kids={kidsTop || kid ? "on" : undefined}
+        data-row-cards={settings.rowCardStyle}
         className="relative flex h-full"
       >
         <div data-harbor-native-backdrop className="relative flex h-full min-w-0 flex-1">

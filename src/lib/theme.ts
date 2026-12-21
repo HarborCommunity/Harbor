@@ -48,7 +48,16 @@ export type ThemeLayout =
   | "cinematic"
   | "custom"
   | "midnight";
-export type ThemeCardStyle = "flat" | "glass" | "stremio" | "minui" | "crunch" | "noir" | "custom";
+// "harbor" belongs to the built-in Harbor theme: theme files and Theme Studio do not offer it.
+export type ThemeCardStyle =
+  | "flat"
+  | "glass"
+  | "stremio"
+  | "minui"
+  | "crunch"
+  | "noir"
+  | "custom"
+  | "harbor";
 export type ThemeButtonStyle = "flat" | "glossy" | "minui" | "crunch" | "noir" | "custom";
 
 export type ActiveThemeId = ThemePresetId | "midnight" | "custom" | `user:${string}`;
@@ -158,7 +167,7 @@ export const THEME_PRESETS: Record<ThemePresetId, ThemePreset> = {
       "--color-danger": "#ff6b6b",
     },
     layout: "sidebar",
-    cardStyle: "flat",
+    cardStyle: "harbor",
     buttonStyle: "flat",
     bokeh: false,
     fontPair: "inter-tight",

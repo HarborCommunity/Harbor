@@ -1,6 +1,6 @@
 import { Check, Plus, TrendingUp } from "lucide-react";
 import { Play } from "@/components/icons/play-filled";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useArtFallback } from "./anime-hero-art-fallback";
 import { NavArrow } from "@/components/nav-arrow";
 import { PopIcon } from "@/components/pop-icon";
@@ -24,6 +24,8 @@ import { useHeroLogos } from "./anime-hero/use-hero-logos";
 import { MalLogo } from "./icons/mal-logo";
 import { PickCard } from "./pick-card";
 import { Row } from "./row";
+import { useHarborSpotlight, withSpotlight } from "@/themes/harbor/spotlight-row";
+import { useHarborRows } from "@/themes/harbor/use-harbor-rows";
 
 const ROTATE_MS = 14000;
 const FADE_MS = 700;
@@ -42,6 +44,8 @@ export function AnimeHero({
   const { openMeta } = useView();
   const { settings } = useSettings();
   const t = useT();
+  const harborRows = useHarborRows();
+  const spotlight = useHarborSpotlight({ personal: true });
   useAwardMasterVersion();
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -220,7 +224,15 @@ export function AnimeHero({
 
       <div className="relative z-10 flex flex-col gap-5 px-12 pb-12" data-saved={savedTick}>
         <div className="flex items-end justify-between gap-4">
-          <h2 className="text-[20px] font-medium tracking-tight text-ink">
+          <h2
+            className="harbor-picks-heading text-[20px] font-medium tracking-tight text-ink"
+            style={
+              // Harbor sizes this heading like a row name, with the "Row titles" scale.
+              harborRows
+                ? ({ "--row-title-scale": settings.rowTitleScale } as CSSProperties)
+                : undefined
+            }
+          >
             {t("Top Picks for You")}
           </h2>
           <div className="flex flex-col items-end gap-2.5">
@@ -235,7 +247,7 @@ export function AnimeHero({
         </div>
         {topPicks.length > 0 ? (
           <Row scrollKey="anime:topPicks">
-            {topPicks.map((m) => (
+            {withSpotlight(spotlight, topPicks, (m) => (
               <PickCard key={m.id} meta={m} />
             ))}
           </Row>

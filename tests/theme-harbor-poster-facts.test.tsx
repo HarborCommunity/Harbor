@@ -1,0 +1,382 @@
+// @ts-expect-error Node test types are intentionally outside the browser-only tsconfig.
+import assert from "node:assert/strict";
+// @ts-expect-error Node test types are intentionally outside the browser-only tsconfig.
+import test from "node:test";
+import * as React from "react";
+import { evaluateModule, withDomPage } from "./helpers/module-dom.ts";
+
+const h = React.createElement;
+const t = (key: string) => `[${key}]`;
+const stub =
+  (attr: string) =>
+  ({ children }: { children?: React.ReactNode } = {}) =>
+    h("span", { [attr]: "" }, children);
+
+function factsModule() {
+  return evaluateModule("src/themes/harbor/poster-facts.tsx", {
+    "lucide-react": { Star: stub("data-star"), Trophy: stub("data-cup") },
+    "@/components/card-award": { labelFor: (win: { type: string }) => `${win.type}-label` },
+    "@/lib/anime-awards": { awardSourceMeta: () => ({ name: "Crunchyroll" }) },
+    "@/lib/i18n": { useT: () => t },
+  });
+}
+
+test("the facts line shows score, New, Dub and the award year with its title", async () => {
+  const { PosterFacts } = factsModule();
+  await withDomPage(async ({ document, render }) => {
+    await render(
+      h(PosterFacts, {
+        score: "8.4",
+        isNew: true,
+        dub: true,
+        awardYear: "2026",
+        awardTitle: "Crunchyroll · Best Director (2026)",
+      }),
+    );
+    const line = document.querySelector("[data-poster-facts]");
+    assert.ok(line);
+    const text = line.textContent ?? "";
+    assert.match(text, /8\.4/);
+    assert.match(text, /\[New\]/);
+    assert.match(text, /\[Dub\]/);
+    assert.match(text, /2026/);
+    const award = [...line.querySelectorAll("[title]")].find((el) =>
+      el.textContent?.includes("2026"),
+    );
+    assert.equal(award?.getAttribute("title"), "Crunchyroll · Best Director (2026)");
+    // Digits keep their order in right-to-left pages.
+    assert.equal(
+      [...line.querySelectorAll("[dir]")].every((el) => el.getAttribute("dir") === "ltr"),
+      true,
+    );
+    assert.equal(line.querySelectorAll("[dir='ltr']").length, 2);
+  });
+});
+
+test("the facts line shows a rerun or in-cinema mark where New would be", async () => {
+  const { PosterFacts } = factsModule();
+  await withDomPage(async ({ document, render }) => {
+    await render(h(PosterFacts, { status: "rerun", statusYear: "1999" }));
+    const line = document.querySelector("[data-poster-facts]");
+    assert.match(line?.textContent ?? "", /\[Rerun\] · 1999/);
+    await render(h(PosterFacts, { status: "cinema" }));
+    assert.match(document.querySelector("[data-poster-facts]")?.textContent ?? "", /\[In Cinema\]/);
+  });
+});
+
+test("the facts line renders nothing when there is no fact", async () => {
+  const { PosterFacts } = factsModule();
+  await withDomPage(async ({ document, render }) => {
+    await render(h("div", { id: "box" }, h(PosterFacts, {})));
+    assert.equal(document.getElementById("box")?.childElementCount, 0);
+    await render(h("div", { id: "box" }, h(PosterFacts, { details: ["", "  "] })));
+    assert.equal(document.getElementById("box")?.childElementCount, 0);
+  });
+});
+
+test("facts follow the card's own state and the settings that hide badges", () => {
+  const { posterFactsFrom } = factsModule();
+  const anime = { year: 2024, source: "crunchyroll", categoryName: "Anime of the Year" };
+  const base = {
+    badges: [
+      { kind: "rating", source: "mal", value: "8.5" },
+      { kind: "rt", value: 90 },
+    ],
+    isNew: true,
+    rerun: false,
+    inCinema: false,
+    year: "2024",
+    showCardBadges: true,
+    hasDub: true,
+    awardDisplay: "badge",
+    animeWin: anime,
+    classicWin: null,
+  };
+  assert.deepEqual(posterFactsFrom(base), {
+    score: "8.5",
+    isNew: true,
+    dub: true,
+    awardYear: "2024",
+    awardTitle: "Crunchyroll · Anime of the Year (2024)",
+  });
+  // The movie marks the poster would have carried as badges: a rerun (with its year), in cinemas.
+  const rerun = posterFactsFrom({ ...base, isNew: false, rerun: true, year: "1999" });
+  assert.equal(rerun.status, "rerun");
+  assert.equal(rerun.statusYear, "1999");
+  assert.equal(posterFactsFrom({ ...base, isNew: false, inCinema: true }).status, "cinema");
+  assert.equal(posterFactsFrom({ ...base, rerun: true, showCardBadges: false }).status, undefined);
+  // No rating source switched on, no score; badges off, no New; awards off, no award.
+  const hidden = posterFactsFrom({
+    ...base,
+    badges: [],
+    showCardBadges: false,
+    awardDisplay: "none",
+  });
+  assert.equal(hidden.score, undefined);
+  assert.equal(hidden.isNew, false);
+  assert.equal(hidden.awardYear, undefined);
+  // The first badge is the one the rating pill shows first, without its logo.
+  assert.equal(posterFactsFrom({ ...base, badges: [{ kind: "rt", value: 87 }] }).score, "87%");
+  assert.equal(
+    posterFactsFrom({ ...base, badges: [{ kind: "letterboxd", value: 7.6 }] }).score,
+    "3.8",
+  );
+  const classic = posterFactsFrom({
+    ...base,
+    animeWin: null,
+    classicWin: { type: "oscar", wins: 2 },
+  });
+  assert.equal(classic.awardYear, "oscar-label");
+});
+
+// PosterCard as Harbor rows draw it and as every other theme does, from the same card state.
+type CardSetup = {
+  harbor: boolean;
+  settings?: Record<string, unknown>;
+  badges?: unknown[];
+  shared?: Record<string, unknown>;
+};
+
+async function renderPoster(setup: CardSetup, check: (root: HTMLElement) => void) {
+  const settings = {
+    tmdbKey: "",
+    rpdbKey: "",
+    posterBaseUrl: "",
+    posterFocusedCard: false,
+    hoverPreviewEnabled: false,
+    cardHoverStyle: "default",
+    showPosterFriendRatings: false,
+    showCardBadges: true,
+    top10RibbonSide: "left",
+    cardAwardDisplay: "badge",
+    awardTabPosition: "bottom",
+    watchlistBadge: "topEnd",
+    badgePlacement: "bottom",
+    showWatchedBadge: true,
+    showLocalLibraryBadge: true,
+    cardBadgeLimit: 3,
+    cardTitleScale: 1,
+    hidePosterTitles: false,
+    cardHoverShine: false,
+    animeCardRating: "mal",
+    showMalBadge: true,
+    addonOnlyMetadata: false,
+    animeTitleLanguage: "english",
+    customHoverId: null,
+    rowCardStyle: "poster",
+    ...setup.settings,
+  };
+  const win = { year: 2024, source: "crunchyroll", categoryName: "Anime of the Year" };
+  const noop = () => {};
+  const facts = factsModule();
+  const { PickCard } = evaluateModule("src/components/pick-card.tsx", {
+    "./card-score-stack": {
+      ScoreStack: ({ badges }: { badges: unknown[] }) =>
+        h("span", { "data-score-stack": "" }, String(badges.length)),
+    },
+    "lucide-react": { Bookmark: () => null, Check: () => null },
+    "@/components/top-ten-ribbon": { TopTenRibbon: stub("data-top10") },
+    "@/lib/cinemeta": { meta: async () => null, narrowMediaType: (x: string) => x },
+    "@/lib/context-menu": { useContextMenu: () => ({ open: noop }) },
+    "@/lib/i18n": { useT: () => t },
+    "@/lib/meta-resource": { preferredMeta: async () => null },
+    "@/lib/hover-preview/store": {
+      hoverPreviewBlur: noop,
+      hoverPreviewEnter: noop,
+      hoverPreviewFocus: noop,
+      hoverPreviewLeave: noop,
+    },
+    "@/lib/safe-fetch": { safeFetch: async () => ({ ok: false }) },
+    "@/lib/providers/anime-kitsu-addon": { animeKitsuMeta: async () => null },
+    "@/components/use-card-score-state": {
+      useCardScoreState: () => ({
+        cardRating: "8.5",
+        cardBadges: setup.badges ?? [{ kind: "rating", source: "mal", value: "8.5" }],
+      }),
+    },
+    "@/lib/providers/rpdb": {
+      needsImdbForPoster: () => false,
+      needsTmdbForPoster: () => false,
+      rpdbPoster: (_key: string, _id: string, base: string) => base,
+    },
+    "@/lib/title-poster": { useTitlePoster: () => undefined },
+    "@/lib/providers/anime-mapping": {
+      externalToKitsu: async () => null,
+      kitsuToImdb: async () => null,
+      kitsuToTvdb: async () => null,
+    },
+    "@/lib/providers/tmdb": { useTmdbIdFromImdb: () => undefined, useTmdbImdbId: () => null },
+    "@/lib/settings": { useSettings: () => ({ settings }) },
+    "@/lib/simkl/title-detail": { simklTitleDetail: async () => null },
+    "@/lib/simkl/activities": { getLocalCache: () => null },
+    "@/lib/providers/anizip": { aniZipByKitsu: async () => null, aniZipByMal: async () => null },
+    "@/lib/view": {
+      useViewActions: () => ({ openMeta: noop, openPicker: noop, openManga: noop }),
+    },
+    "@/components/tv-card": { TvCard: stub("data-tv-card") },
+    "@/lib/use-tilt": {
+      useTilt: () => ({
+        ref: undefined,
+        onPointerEnter: noop,
+        onPointerMove: noop,
+        onPointerLeave: noop,
+      }),
+    },
+    "@/lib/visibility": { observe: () => noop, observeSettled: () => noop },
+    "@/lib/request-scheduler": {
+      createRequestScheduler: () => ({ schedule: async () => null }),
+    },
+    "@/components/local-badge": { LocalDot: stub("data-local-dot") },
+    "./poster": {
+      Poster: ({ children }: { children?: React.ReactNode }) =>
+        h("div", { "data-poster": "" }, children),
+      useLocalizedPoster: () => ({ url: undefined, localizing: false }),
+    },
+    "./row": { RowCardWidthContext: React.createContext(null) },
+    "@/components/ratings/poster-friend-ratings": { PosterFriendRatings: () => null },
+    "@/components/ratings/friend-review-badges": { FriendReviewBadges: () => null },
+    "@/lib/social/hover-rating-prefetch": { useHoverRatingPrefetch: noop },
+    "./profiled": { useProfiledEffect: noop },
+    "./listing-badge-strip": { ListingBadgeStrip: () => null },
+    "./pick-card/card-hover": { CardHoverOverlay: () => null, cardHoverPosterClass: () => "" },
+    "./pick-card/custom-hover": {
+      CustomHoverOverlay: () => null,
+      customHoverPosterProps: () => null,
+    },
+    "./pick-card/use-anime-card-ids": { useAnimeCardIds: () => ({}) },
+    "./pick-card/use-expanding-card": {
+      ExpandingCardArtwork: () => null,
+      useExpandingCard: () => ({
+        artwork: undefined,
+        onArtworkReady: noop,
+        onArtworkError: noop,
+        enabled: false,
+        expanded: false,
+        focusEnabled: false,
+        onFocus: noop,
+        onBlur: noop,
+      }),
+    },
+    "@/lib/custom-hover": { getCustomHover: () => null },
+    "./card-award": {
+      ClassicAwardBadge: stub("data-award-badge"),
+      ClassicAwardTab: stub("data-award-tab"),
+      useClassicAwardWin: () => null,
+      AnimeAwardBadge: stub("data-award-badge"),
+      AnimeAwardTab: stub("data-award-tab"),
+    },
+    "@/components/use-card-shared-state": {
+      useCardSharedState: () => ({
+        hasDub: true,
+        showTop10: true,
+        inCinema: false,
+        rerun: false,
+        newBadge: { label: "New" },
+        watched: true,
+        inWatchlist: true,
+        inLocalLibrary: true,
+        ...setup.shared,
+      }),
+    },
+    "@/components/card-status-badges": {
+      CinemaBadge: stub("data-cinema-badge"),
+      RerunBadge: stub("data-rerun-badge"),
+      StatusBadge: ({ label }: { label: string }) => h("span", { "data-status-badge": "" }, label),
+      KidsStarBadge: stub("data-kids-star"),
+      stackTop: () => "top-2",
+    },
+    "@/lib/anime-awards": { findTopAward: () => win, parseAwardYear: () => 2024 },
+    "@/lib/card-anime": { isCardAnimeId: (id: string) => id.startsWith("mal:") },
+    "@/themes/harbor/use-harbor-rows": { useHarborRows: () => setup.harbor },
+    "@/themes/harbor/poster-facts": facts,
+  });
+  await withDomPage(async ({ document, render }) => {
+    await render(
+      h(PickCard, { meta: { id: "mal:1", type: "series", name: "Frieren", poster: "p.jpg" } }),
+    );
+    check(document.querySelector("button[data-media-card]") as HTMLElement);
+  });
+}
+
+const dubPill = (root: HTMLElement) =>
+  [...root.querySelectorAll("span")].find((el) => el.textContent === "DUB");
+
+test("off: the poster keeps today's overlays and gets no facts line", async () => {
+  await renderPoster({ harbor: false }, (root) => {
+    assert.ok(dubPill(root), "DUB pill");
+    assert.ok(root.querySelector("[data-score-stack]"), "rating pill");
+    assert.ok(root.querySelector("[data-status-badge]"), "New badge");
+    assert.ok(root.querySelector("[data-top10]"), "Top 10 ribbon");
+    assert.ok(root.querySelector("[data-award-badge]"), "award badge");
+    assert.equal(!!root.querySelector("[data-poster-facts]"), false);
+    const title = root.querySelector("[data-poster-card-caption] p") as HTMLElement;
+    assert.equal(title.style.fontSize, "13px");
+    assert.match(title.className, /font-medium/);
+  });
+});
+
+test("on: only state marks stay on the poster and the facts move under the title", async () => {
+  await renderPoster({ harbor: true }, (root) => {
+    assert.equal(!!dubPill(root), false);
+    assert.equal(!!root.querySelector("[data-score-stack]"), false);
+    assert.equal(!!root.querySelector("[data-status-badge]"), false);
+    assert.equal(!!root.querySelector("[data-top10]"), false);
+    assert.equal(!!root.querySelector("[data-award-badge]"), false);
+    assert.equal(!!root.querySelector("[data-award-tab]"), false);
+    assert.ok(root.querySelector("[aria-label='[In library]']"), "bookmark stays");
+    assert.ok(root.querySelector("[aria-label='[Watched]']"), "watched check stays");
+    assert.ok(root.querySelector("[data-local-dot]"), "local dot stays");
+    const facts = root.querySelector("[data-poster-card-caption] [data-poster-facts]");
+    assert.ok(facts);
+    assert.match(facts.textContent ?? "", /8\.5/);
+    assert.match(facts.textContent ?? "", /\[New\]/);
+    assert.match(facts.textContent ?? "", /\[Dub\]/);
+    assert.match(facts.textContent ?? "", /2024/);
+    const title = root.querySelector("[data-poster-card-caption] p") as HTMLElement;
+    assert.equal(title.style.fontSize, "13.5px");
+    assert.match(title.className, /font-semibold/);
+  });
+});
+
+test("on: award tabs are not drawn on the poster either", async () => {
+  await renderPoster({ harbor: true, settings: { cardAwardDisplay: "tabs" } }, (root) => {
+    assert.equal(!!root.querySelector("[data-award-tab]"), false);
+    assert.match(root.querySelector("[data-poster-facts]")?.textContent ?? "", /2024/);
+  });
+});
+
+test("on: a rerun or a film in cinemas keeps its mark, under the title", async () => {
+  const film = { newBadge: null, rerun: true, inCinema: true };
+  await renderPoster({ harbor: false, shared: film }, (root) => {
+    assert.ok(root.querySelector("[data-rerun-badge]"), "today: the rerun badge");
+  });
+  await renderPoster({ harbor: true, shared: film }, (root) => {
+    assert.equal(!!root.querySelector("[data-rerun-badge]"), false);
+    assert.match(root.querySelector("[data-poster-facts]")?.textContent ?? "", /\[Rerun\]/);
+  });
+  await renderPoster({ harbor: true, shared: { newBadge: null, inCinema: true } }, (root) => {
+    assert.equal(!!root.querySelector("[data-cinema-badge]"), false);
+    assert.match(root.querySelector("[data-poster-facts]")?.textContent ?? "", /\[In Cinema\]/);
+  });
+});
+
+test("on: the settings that hide badges and titles hide their facts", async () => {
+  await renderPoster(
+    {
+      harbor: true,
+      badges: [],
+      settings: { showCardBadges: false, cardAwardDisplay: "none", cardTitleScale: 1.2 },
+    },
+    (root) => {
+      const text = root.querySelector("[data-poster-facts]")?.textContent ?? "";
+      assert.doesNotMatch(text, /8\.5|\[New\]|2024/);
+      assert.match(text, /\[Dub\]/);
+      const title = root.querySelector("[data-poster-card-caption] p") as HTMLElement;
+      assert.equal(title.style.fontSize, `${13.5 * 1.2}px`);
+    },
+  );
+  await renderPoster({ harbor: true, settings: { hidePosterTitles: true } }, (root) => {
+    assert.equal(!!root.querySelector("[data-poster-facts]"), false);
+    assert.equal(!!root.querySelector("[data-poster-card-caption]"), false);
+  });
+});

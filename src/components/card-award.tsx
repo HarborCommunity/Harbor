@@ -39,7 +39,7 @@ const NOUN: Record<string, string> = {
 
 export type ClassicWin = { type: string; wins: number };
 
-function labelFor(win: ClassicWin): string {
+export function labelFor(win: ClassicWin): string {
   const noun = NOUN[win.type] ?? "Award";
   if (win.wins > 1) return `${win.wins} ${noun.endsWith("s") ? noun : `${noun}s`}`;
   return noun;

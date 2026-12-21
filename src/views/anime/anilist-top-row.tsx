@@ -3,6 +3,7 @@ import { PinHomeButton } from "@/components/pin-home-button";
 import { Row } from "@/components/row";
 import { useT } from "@/lib/i18n";
 import { useAnilistBrowseState } from "@/lib/use-anilist-top";
+import { useHarborSpotlight, withSpotlight } from "@/themes/harbor/spotlight-row";
 import { AnimeRowStatus } from "./anime-row-status";
 
 export function AnilistTrendingRow({
@@ -11,6 +12,7 @@ export function AnilistTrendingRow({
   browse: ReturnType<typeof useAnilistBrowseState>;
 }) {
   const t = useT();
+  const spotlight = useHarborSpotlight({ featured: true });
   const { metas, loading, error, retry } = browse;
   if (metas.length === 0)
     return loading || error ? (
@@ -32,7 +34,7 @@ export function AnilistTrendingRow({
         }
         scrollKey="anime:anilist-trending"
       >
-        {metas.map((m, i) => (
+        {withSpotlight(spotlight, metas, (m, i) => (
           <PickCard key={`${m.id}-${i}`} meta={m} />
         ))}
       </Row>

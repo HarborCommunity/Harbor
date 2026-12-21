@@ -1016,8 +1016,16 @@ export function Row({
             <div className="flex min-w-0 flex-col gap-1">
               <div className="flex min-w-0 items-center gap-2">
                 <h3
-                  className={`truncate font-medium tracking-tight ${titleClassName}`}
-                  style={{ fontSize: `${Math.round(17 * settings.rowTitleScale * titleScale)}px` }}
+                  className={`harbor-row-title truncate font-medium tracking-tight ${titleClassName}`}
+                  style={
+                    {
+                      // A theme may set --row-title-size from the scale; without one the heading
+                      // keeps the whole pixel size it always had.
+                      "--row-title-px": `${Math.round(17 * settings.rowTitleScale * titleScale)}px`,
+                      "--row-title-scale": settings.rowTitleScale * titleScale,
+                      fontSize: "var(--row-title-size, var(--row-title-px))",
+                    } as React.CSSProperties
+                  }
                 >
                   {title}
                 </h3>

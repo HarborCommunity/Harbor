@@ -1,0 +1,75 @@
+/* Harbor theme: rows and posters. Keyed on the private card style, never in Big Picture.
+   Markup that differs (posters, chart and spotlight cards) is chosen by useHarborRows().
+   Row names change only in a shell that is not a kid shell and has no TV-style cards, and never
+   inside the kids page, which keeps its own look (it stays mounted while parked). */
+
+html[data-theme-card="harbor"]:not([data-big-picture="true"]) {
+  --harbor-page-accent: var(--color-ink);
+}
+
+/* Every page that marks itself carries its own accent (the Anime page's pink). */
+html[data-theme-card="harbor"]:not([data-big-picture="true"]) [data-harbor-page="anime"] {
+  --harbor-page-accent: #e684ac;
+}
+
+/* Row names: large and close to their row. Row writes --row-title-scale on its heading. */
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  [data-harbor-shell]:not([data-kids="on"]):not([data-row-cards="tv"])
+  .harbor-row-shell:not([data-kids="on"] *) {
+  row-gap: 16px;
+}
+
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  [data-harbor-shell]:not([data-kids="on"]):not([data-row-cards="tv"])
+  .harbor-row-title:not([data-kids="on"] *),
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  [data-harbor-shell]:not([data-kids="on"]):not([data-row-cards="tv"])
+  .harbor-picks-heading:not([data-kids="on"] *) {
+  --row-title-size: calc(26px * var(--row-title-scale, 1));
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+/* The picks heading is not a Row heading: it takes the size directly. */
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  [data-harbor-shell]:not([data-kids="on"]):not([data-row-cards="tv"])
+  .harbor-picks-heading:not([data-kids="on"] *) {
+  font-size: var(--row-title-size);
+}
+
+/* Chart cards: the place as a large outlined number at the start side, behind the poster's
+   start edge. Sized to the card (a container), smaller for two and three digits. No mask. */
+html[data-theme-card="harbor"]:not([data-big-picture="true"]) .harbor-chart-number {
+  font-family: var(--font-display);
+  font-weight: 800;
+  line-height: 0.76;
+  letter-spacing: -0.06em;
+  color: #111114;
+  -webkit-text-stroke: 2px #ffffff5c;
+  font-size: 60cqw;
+}
+
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  .harbor-chart-number[data-place-digits="2"] {
+  font-size: 38cqw;
+}
+
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  .harbor-chart-number[data-place-digits="3"] {
+  font-size: 27cqw;
+}
+
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  .harbor-chart-number[data-place-first] {
+  -webkit-text-stroke-color: var(--harbor-page-accent);
+}
+
+/* The spotlight's cell takes the full height of its row (poster and caption), as in the
+   mock-up; the other cells keep the track's start alignment. */
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  .harbor-row-track
+  > :has(> [data-harbor-spotlight]) {
+  align-self: stretch;
+}

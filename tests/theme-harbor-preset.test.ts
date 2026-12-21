@@ -56,7 +56,7 @@ test("harbor is the first built-in preset and carries VOID's colours", () => {
   assert.deepEqual(p.swatch, ["#060607", "#141416", "#ececf0"]);
   assert.deepEqual(p.tokens, HARBOR_TOKENS);
   assert.equal(p.layout, "sidebar");
-  assert.equal(p.cardStyle, "flat");
+  assert.equal(p.cardStyle, "harbor");
   assert.equal(p.buttonStyle, "flat");
   assert.equal(p.fontPair, "inter-tight");
   assert.equal(p.bokeh, false);

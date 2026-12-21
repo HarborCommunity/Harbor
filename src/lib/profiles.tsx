@@ -628,6 +628,18 @@ function migrateLegacyStremioAuth(profiles: Profile[]): void {
 }
 
 const Ctx = createContext<ProfilesValue | null>(null);
+// The kid flag alone, for readers on every card: a boolean changes far less often than the
+// profiles value (picker, roster, unlocks), and only its change re-renders them.
+const KidProfileCtx = createContext(false);
+
+function ProfilesContexts({ value, children }: { value: ProfilesValue; children: ReactNode }) {
+  // The same flag the app shell turns into data-kids (App.tsx reads activeProfile?.kid).
+  return (
+    <Ctx.Provider value={value}>
+      <KidProfileCtx.Provider value={!!value.activeProfile?.kid}>{children}</KidProfileCtx.Provider>
+    </Ctx.Provider>
+  );
+}
 
 // Auxiliary player windows follow the selected profile. They must never run the
 // application's launch selection, migration or roster persistence a second time.
@@ -689,7 +701,7 @@ export function CompanionProfilesProvider({ children }: { children: ReactNode })
       clearSessionUnlocks: mainWindowOnly,
     };
   }, [state]);
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  return <ProfilesContexts value={value}>{children}</ProfilesContexts>;
 }
 
 export function ProfilesProvider({ children }: { children: ReactNode }) {
@@ -1183,7 +1195,16 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
     ],
   );
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  return <ProfilesContexts value={value}>{children}</ProfilesContexts>;
+}
+
+/**
+ * Whether the active profile is a kid profile, the same answer the app shell uses for
+ * `data-kids` (a Nuvio profile's `is_kids` included). False outside the provider, never throws.
+ * Reads only the flag, so a change elsewhere in the profiles value does not re-render a card.
+ */
+export function useActiveProfileIsKid(): boolean {
+  return useContext(KidProfileCtx);
 }
 
 export function useProfiles(): ProfilesValue {

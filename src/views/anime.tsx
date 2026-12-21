@@ -20,6 +20,9 @@ import { dismissCw, isCwDismissed, useCwDismissVersion } from "@/lib/cw-dismiss"
 import { PickCard } from "@/components/pick-card";
 import { Row, ScrollRootContext } from "@/components/row";
 import { AnimeRankCard } from "@/components/top-rank-card";
+import { HARBOR_CHART_MIN, HarborRankCard } from "@/themes/harbor/harbor-rank-card";
+import { harborRowShape } from "@/themes/harbor/row-shape";
+import { useHarborRows } from "@/themes/harbor/use-harbor-rows";
 import { useAuth } from "@/lib/auth";
 import { anyProfileSharesStremioWith, useProfiles } from "@/lib/profiles";
 import {
@@ -139,6 +142,8 @@ function cleanMeta(m: Meta): Meta {
 export function AnimeView({ active = true }: { active?: boolean }) {
   const t = useT();
   const { settings, update } = useSettings();
+  const harborRows = useHarborRows();
+  const chartRows = harborRows && harborRowShape({ ranked: true }) === "chart";
   const { activeProfile, profiles } = useProfiles();
   const hideSharedCw =
     settings.cwPerProfile && anyProfileSharesStremioWith(activeProfile, profiles);
@@ -900,7 +905,11 @@ export function AnimeView({ active = true }: { active?: boolean }) {
   }, []);
 
   return (
-    <main ref={scrollCb} className="flex-1 overflow-y-auto overflow-x-hidden px-12 pt-28 pb-14">
+    <main
+      ref={scrollCb}
+      data-harbor-page={harborRows ? "anime" : undefined}
+      className="flex-1 overflow-y-auto overflow-x-hidden px-12 pt-28 pb-14"
+    >
       <ScrollRootContext.Provider value={scrollEl}>
         <div {...contentDrag} className="flex flex-col gap-12">
           {announcement ? (
@@ -1087,14 +1096,20 @@ export function AnimeView({ active = true }: { active?: boolean }) {
                 ) : spec.rank && r.metas.length >= 10 ? (
                   <Row
                     title={rankName}
-                    min={180}
+                    min={chartRows ? HARBOR_CHART_MIN : 180}
                     shape="rank"
                     scrollKey={`anime:${spec.key}`}
                     onViewAll={viewAll}
                   >
-                    {r.metas.slice(0, 10).map((m, i) => (
-                      <AnimeRankCard key={m.id} meta={m} rank={i + 1} />
-                    ))}
+                    {r.metas
+                      .slice(0, 10)
+                      .map((m, i) =>
+                        chartRows ? (
+                          <HarborRankCard key={m.id} meta={m} place={i + 1} />
+                        ) : (
+                          <AnimeRankCard key={m.id} meta={m} rank={i + 1} />
+                        ),
+                      )}
                   </Row>
                 ) : (
                   <Row
