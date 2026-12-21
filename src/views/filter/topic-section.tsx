@@ -125,7 +125,9 @@ export function TopicSection({ topic, mediaType }: { topic: Topic; mediaType: "m
 
   const title = (
     <span className="flex flex-col">
-      <span className="text-[20px] font-medium tracking-tight text-ink">{t(topic.title)}</span>
+      <span className="harbor-row-heading text-[20px] font-medium tracking-tight text-ink">
+        {t(topic.title)}
+      </span>
       <span className="text-[12px] font-medium uppercase tracking-[0.18em] text-ink-subtle">
         {t(topic.kicker)}
       </span>

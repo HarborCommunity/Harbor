@@ -301,7 +301,11 @@ export const RowSkeletonCard = memo(function RowSkeletonCard({ shape }: { shape:
   }
   if (shape === "rank") {
     return (
-      <div className="aspect-[228/246] w-full bg-elevated/30" style={{ borderRadius: radius }} />
+      <div
+        data-row-skeleton-art="rank"
+        className="aspect-[228/246] w-full bg-elevated/30"
+        style={{ borderRadius: radius }}
+      />
     );
   }
   if (shape === "tile") {
@@ -315,9 +319,13 @@ export const RowSkeletonCard = memo(function RowSkeletonCard({ shape }: { shape:
   const hideText = shape === "landscape" || (shape === "portrait" && settings.hidePosterTitles);
   return (
     <div className="flex w-full min-w-0 flex-col gap-2.5">
-      <div className={`${aspect} bg-elevated/40`} style={{ borderRadius: radius }} />
+      <div
+        data-row-skeleton-art={shape}
+        className={`${aspect} bg-elevated/40`}
+        style={{ borderRadius: radius }}
+      />
       {!hideText && (
-        <div className="flex flex-col gap-1.5 h-9">
+        <div data-row-skeleton-caption="" className="flex flex-col gap-1.5 h-9">
           <div className="h-3 w-3/5 rounded bg-elevated/35" />
           <div className="h-3 w-2/5 rounded bg-elevated/25" />
         </div>

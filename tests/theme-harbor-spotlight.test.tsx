@@ -26,11 +26,12 @@ async function renderSpotlight(
   meta: Record<string, unknown>,
   run: (page: DomPage, root: HTMLElement, calls: Calls) => Promise<void>,
   wide?: string,
+  extra: Record<string, unknown> = {},
 ) {
-  const calls: Calls = { opened: [], saved: [], menus: [] };
+  const calls: Calls = { opened: [], saved: [], menus: [], priorities: [] };
   const { HarborSpotlightCard } = spotlightModule(calls, wide);
   await withDomPage(async (page) => {
-    await page.render(h(HarborSpotlightCard, { meta, style: { gridColumn: "span 3" } }));
+    await page.render(h(HarborSpotlightCard, { meta, style: { gridColumn: "span 3" }, ...extra }));
     await page.act(async () => {
       await Promise.resolve();
     });
@@ -163,4 +164,102 @@ test("Enter and Start watching open the pick once each, Save only saves", async 
   });
   // Anime picks open their exact entry, as a poster card does.
   assert.deepEqual(calls.opened[0], [FULL, { exact: true }]);
+});
+
+const MOVIE = {
+  id: "tt0816692",
+  type: "movie",
+  name: "Interstellar",
+  poster: "poster.jpg",
+  releaseInfo: "2014",
+};
+
+test("a page's own actions: its labels, its handlers, Enter on the card only opens", async () => {
+  const done: string[] = [];
+  const actions = {
+    primaryLabel: "[Play]",
+    onPrimary: () => done.push("primary"),
+    saved: false,
+    saveLabel: "[Save to library]",
+    onToggleSave: () => done.push("save"),
+  };
+  const calls = await renderSpotlight(
+    MOVIE,
+    async (page, root, seen) => {
+      const [start, save] = inner(root);
+      assert.match(start.textContent ?? "", /\[Play\]/);
+      assert.doesNotMatch(root.textContent ?? "", /Start Watching/);
+      assert.equal(save.getAttribute("aria-label"), "[Save to library]");
+      assert.equal(save.getAttribute("aria-pressed"), "false");
+      assert.equal(!!root.querySelector("[aria-label='[Save for later]']"), false);
+      await page.act(() => start.click());
+      assert.deepEqual(done, ["primary"]);
+      assert.equal(seen.opened.length, 0);
+      await page.act(() => save.click());
+      assert.deepEqual(done, ["primary", "save"]);
+      assert.deepEqual(seen.saved, [], "the feed's saved list is not touched");
+      assert.equal(seen.opened.length, 0);
+      await page.act(() => {
+        root.dispatchEvent(
+          new page.window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+        );
+      });
+      assert.deepEqual(done, ["primary", "save"], "Enter calls neither handler");
+      assert.equal(seen.opened.length, 1);
+    },
+    undefined,
+    { actions },
+  );
+  // Enter opens the title exactly as a poster card does (no `exact` for a non-anime id).
+  assert.deepEqual(calls.opened[0], [MOVIE, undefined]);
+});
+
+test("a page's saved state shows on the save button", async () => {
+  const actions = {
+    primaryLabel: "[Play]",
+    onPrimary: () => {},
+    saved: true,
+    saveLabel: "[In library]",
+    onToggleSave: () => {},
+  };
+  await renderSpotlight(
+    MOVIE,
+    async (_page, root) => {
+      const save = inner(root)[1];
+      assert.equal(save.getAttribute("aria-label"), "[In library]");
+      assert.equal(save.getAttribute("aria-pressed"), "true");
+    },
+    undefined,
+    { actions },
+  );
+});
+
+test("the save button names its action for the mouse too", async () => {
+  await renderSpotlight(FULL, async (page, root) => {
+    const save = inner(root)[1];
+    assert.equal(save.getAttribute("title"), "[Save for later]");
+    await page.act(() => save.click());
+    assert.equal(save.getAttribute("title"), "[Remove from saved]");
+  });
+  await renderSpotlight(
+    MOVIE,
+    async (_page, root) => {
+      assert.equal(inner(root)[1].getAttribute("title"), "[Save to library]");
+    },
+    undefined,
+    {
+      actions: {
+        primaryLabel: "[Play]",
+        onPrimary: () => {},
+        saved: false,
+        saveLabel: "[Save to library]",
+        onToggleSave: () => {},
+      },
+    },
+  );
+});
+
+test("the wide picture is asked for at the priority of posters on screen, not above them", async () => {
+  const calls = await renderSpotlight(FULL, async () => {}, "wide.jpg");
+  assert.deepEqual(calls.priorities, ["auto"]);
 });

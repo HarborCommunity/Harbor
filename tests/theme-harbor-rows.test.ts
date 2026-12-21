@@ -9,7 +9,7 @@ import { applyTheme, DEFAULT_THEME, THEME_PRESETS } from "../src/lib/theme.ts";
 import * as rowShape from "../src/themes/harbor/row-shape.ts";
 import { hookHarness } from "./helpers/hook-harness.ts";
 
-const { harborRowShape, harborRowsActive } = rowShape;
+const { harborHomeRowShape, harborRowShape, harborRowsActive } = rowShape;
 
 test("shape: picks and featured rows open large, ranked rows a chart, the rest a shelf", () => {
   assert.equal(harborRowShape({ personal: true }), "spotlight");
@@ -18,6 +18,37 @@ test("shape: picks and featured rows open large, ranked rows a chart, the rest a
   assert.equal(harborRowShape({ personal: true, ranked: true }), "spotlight");
   assert.equal(harborRowShape({ featured: true, ranked: true }), "spotlight");
   assert.equal(harborRowShape({}), "shelf");
+});
+
+test("home: the main rows open with a spotlight, numbered rows are charts, the rest shelves", () => {
+  for (const key of [
+    "tmdb-trending-movies",
+    "tmdb-trending-tv",
+    "cm-popular",
+    "cm-trending-tv",
+    "simkl-trending",
+    "pinned:anilist:trending",
+    "trakt-recs-movies",
+    "trakt-recs-shows",
+  ]) {
+    assert.equal(harborHomeRowShape(key), "spotlight", key);
+    assert.equal(harborHomeRowShape(key, { numerals: true }), "chart", key);
+  }
+  for (const key of [
+    "cm-action",
+    "tmdb-popular-movies",
+    "anime-airing",
+    "harbor-watchlist",
+    "trakt-watchlist",
+    "pinned:anilist:top100",
+    "list-abc",
+    "",
+    "TMDB-TRENDING-MOVIES",
+  ]) {
+    assert.equal(harborHomeRowShape(key), "shelf", key);
+  }
+  assert.equal(harborHomeRowShape("cm-action", { numerals: true }), "chart");
+  assert.equal(harborHomeRowShape("cm-trending-tv", { numerals: false }), "spotlight");
 });
 
 test("harbor rows are on only for the harbor look, off for kids and TV cards", () => {

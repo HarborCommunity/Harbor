@@ -35,6 +35,12 @@ function loadRows() {
     "./row-controls": { RowControls: empty },
     "@/lib/watched-title": { collapseWatchedKeys: (keys) => keys },
     "@/lib/settings": { useSettings: () => ({ settings: { hideUnreleased: false } }) },
+    // Harbor's row shapes off: these rows render as in every other theme.
+    "@/themes/harbor/home-rows": {
+      useHarborHomeRow: () => ({ spotlight: false, numberCard: false }),
+      withHomeSpotlight: (_on, metas, card) => metas.map(card),
+    },
+    "@/themes/harbor/harbor-rank-card": {},
   };
   const code = ts.transpileModule(
     readFileSync(new URL("../src/views/home/customizable-rows.tsx", import.meta.url), "utf8"),

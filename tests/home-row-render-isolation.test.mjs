@@ -56,6 +56,12 @@ test("Home builds cards only for activated rows and preserves unchanged row subt
     "./row-controls": {},
     "@/lib/watched-title": { collapseWatchedKeys: (keys) => keys },
     "@/lib/settings": { useSettings: () => ({ settings }) },
+    // Harbor's row shapes off: these rows render as in every other theme.
+    "@/themes/harbor/home-rows": {
+      useHarborHomeRow: () => ({ spotlight: false, numberCard: false }),
+      withHomeSpotlight: (_on, metas, card) => metas.map(card),
+    },
+    "@/themes/harbor/harbor-rank-card": {},
   };
   const code = ts.transpileModule(
     readFileSync(new URL("../src/views/home/customizable-rows.tsx", import.meta.url), "utf8"),

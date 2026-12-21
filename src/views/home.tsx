@@ -30,6 +30,8 @@ import { useCollectionRowsForPage } from "@/lib/page-collection-rows";
 import { useHideAnimeRows, useHideAnimeSlides } from "@/lib/anime-hide";
 import { StreamingRail } from "@/components/streaming-rail";
 import { TopRankCard } from "@/components/top-rank-card";
+import { HARBOR_CHART_MIN, HarborRankCard } from "@/themes/harbor/harbor-rank-card";
+import { useHarborRows } from "@/themes/harbor/use-harbor-rows";
 import { setTop10Metas } from "@/lib/top10-set";
 import { fetchHeroFeed } from "@/lib/feed/hero-pool";
 import { hasTmdbProviderAddon, loadAddonRows, cachedUserAddons, type AddonRow } from "@/lib/addons";
@@ -206,6 +208,7 @@ export function Home({
   const { authKey, user } = useAuth();
   const { activeProfile, profiles } = useProfiles();
   const { settings, update } = useSettings();
+  const harborRows = useHarborRows();
   const isNuvioProvider = settings.accountProvider === "nuvio";
   const hideSharedCw =
     !isNuvioProvider &&
@@ -1792,12 +1795,16 @@ export function Home({
                       )}
                     />
                   }
-                  min={180}
+                  min={harborRows ? HARBOR_CHART_MIN : 180}
                   shape="rank"
                 >
-                  {top10.map((m, i) => (
-                    <TopRankCard key={m.id} meta={m} rank={i + 1} />
-                  ))}
+                  {top10.map((m, i) =>
+                    harborRows ? (
+                      <HarborRankCard key={m.id} meta={m} place={i + 1} />
+                    ) : (
+                      <TopRankCard key={m.id} meta={m} rank={i + 1} />
+                    ),
+                  )}
                 </Row>
               </div>
             )}

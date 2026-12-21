@@ -16,6 +16,27 @@ export function harborRowShape(row: {
   return "shelf";
 }
 
+// Home's main rows, by key (never by their English name): the trending rows and the personal picks.
+const HOME_MAIN_ROWS: ReadonlySet<string> = new Set([
+  "tmdb-trending-movies",
+  "tmdb-trending-tv",
+  "cm-popular",
+  "cm-trending-tv",
+  "simkl-trending",
+  "pinned:anilist:trending",
+  "trakt-recs-movies",
+  "trakt-recs-shows",
+]);
+
+/**
+ * A Home row's shape: a row the user numbered stays numbered, the main rows open with one large
+ * title, every other row is a shelf.
+ */
+export function harborHomeRowShape(key: string, opts?: { numerals?: boolean }): HarborRowShape {
+  if (opts?.numerals) return "chart";
+  return HOME_MAIN_ROWS.has(key) ? "spotlight" : "shelf";
+}
+
 /**
  * Harbor's own rows and cards. Off for kids, for TV-style cards and for every theme whose
  * card style is not "harbor" (a lost preset falls back to "flat", as `applyTheme` does).

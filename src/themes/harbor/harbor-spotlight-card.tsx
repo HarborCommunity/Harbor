@@ -30,7 +30,9 @@ function useWidePicture(meta: Meta, tmdbKey: string): string | undefined {
   useEffect(() => {
     let cancelled = false;
     const current = metaRef.current;
-    void prepareExpandingCardArtwork(current, tmdbKey, "high")
+    // Normal priority, as TvCard asks: the card mounts before its row is on screen, and its
+    // picture must not go ahead of the posters the user is looking at.
+    void prepareExpandingCardArtwork(current, tmdbKey)
       .then((url) => {
         if (!cancelled && url && url !== current.poster) setFound({ key, url });
       })
@@ -43,15 +45,29 @@ function useWidePicture(meta: Meta, tmdbKey: string): string | undefined {
 }
 
 /**
+ * A page's own primary and save actions (Home: the hero's Play and library save). Without them
+ * the card starts the title and saves to the feed's saved list, as the Anime page does.
+ */
+export type HarborSpotlightActions = {
+  primaryLabel: string;
+  onPrimary: () => void;
+  saved: boolean;
+  saveLabel: string;
+  onToggleSave: () => void;
+};
+
+/**
  * Harbor's spotlight: the first pick shown large across three columns. One focus stop that opens
  * the title like a poster card; its two buttons are for the mouse only.
  */
 export const HarborSpotlightCard = memo(function HarborSpotlightCard({
   meta,
+  actions,
 }: {
   meta: Meta;
   /** Read by Row for the cell's span; the cell carries it. */
   style?: CSSProperties;
+  actions?: HarborSpotlightActions;
 }) {
   const { openMeta, openManga } = useViewActions();
   const { open: openContextMenu } = useContextMenu();
@@ -69,12 +85,24 @@ export const HarborSpotlightCard = memo(function HarborSpotlightCard({
   const wideShown = !!wide && wideLoaded === wide;
   const { facts } = useHarborCardFacts(meta, ref);
   const [, setSavedTick] = useState(0);
-  const saved = isSaved(meta.id);
+  const saved = actions ? actions.saved : isSaved(meta.id);
+  const saveLabel = actions
+    ? actions.saveLabel
+    : saved
+      ? t("Remove from saved")
+      : t("Save for later");
   const details = [meta.releaseInfo ?? "", ...(meta.genres ?? []).slice(0, 2)];
   const open = () => {
     if (meta.type === "manga") openManga(meta.id);
     else openMeta(meta, isCardAnimeId(meta.id) ? { exact: true } : undefined);
   };
+  const onPrimary = actions ? actions.onPrimary : open;
+  const onToggleSave = actions
+    ? actions.onToggleSave
+    : () => {
+        toggleSaved(meta.id);
+        setSavedTick((n) => n + 1);
+      };
   return (
     <div
       ref={ref}
@@ -159,12 +187,12 @@ export const HarborSpotlightCard = memo(function HarborSpotlightCard({
               data-tv-skip
               onClick={(e) => {
                 e.stopPropagation();
-                open();
+                onPrimary();
               }}
               className="inline-flex h-10 items-center gap-2 rounded-full bg-ink px-[18px] text-[13.5px] font-semibold text-canvas transition-transform duration-200 hover:scale-[1.03]"
             >
               <Play size={12} fill="currentColor" />
-              {t("Start Watching")}
+              {actions ? actions.primaryLabel : t("Start Watching")}
             </button>
             <button
               type="button"
@@ -172,10 +200,10 @@ export const HarborSpotlightCard = memo(function HarborSpotlightCard({
               data-tv-skip
               onClick={(e) => {
                 e.stopPropagation();
-                toggleSaved(meta.id);
-                setSavedTick((n) => n + 1);
+                onToggleSave();
               }}
-              aria-label={saved ? t("Remove from saved") : t("Save for later")}
+              aria-label={saveLabel}
+              title={saveLabel}
               aria-pressed={saved}
               className="flex h-10 w-10 items-center justify-center rounded-full border border-edge bg-[#0606078c] text-ink transition-transform duration-200 hover:scale-[1.05]"
             >

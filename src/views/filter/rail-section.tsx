@@ -106,7 +106,9 @@ export function RailSection({ filter, rail }: { filter: MetaFilter; rail: Standa
 
   const title = (
     <span className="flex flex-col">
-      <span className="text-[20px] font-medium tracking-tight text-ink">{t(rail.title)}</span>
+      <span className="harbor-row-heading text-[20px] font-medium tracking-tight text-ink">
+        {t(rail.title)}
+      </span>
       <span className="text-[12px] font-medium uppercase tracking-[0.18em] text-ink-subtle">
         {t(rail.kicker)}
       </span>

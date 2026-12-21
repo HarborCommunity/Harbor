@@ -1,7 +1,13 @@
 import * as React from "react";
 import { evaluateModule } from "./module-dom.ts";
 
-export type SpotlightCalls = { opened: unknown[]; saved: string[]; menus: unknown[] };
+export type SpotlightCalls = {
+  opened: unknown[];
+  saved: string[];
+  menus: unknown[];
+  /** The priority each wide picture lookup asked for. */
+  priorities?: unknown[];
+};
 
 const noop = () => {};
 
@@ -22,7 +28,10 @@ export function spotlightModule(calls: SpotlightCalls, wide?: string) {
     },
     "@/lib/expanding-card-artwork": {
       expandingCardArtworkKey: (meta: { id: string }) => meta.id,
-      prepareExpandingCardArtwork: () => artwork,
+      prepareExpandingCardArtwork: (_meta: unknown, _key: unknown, priority?: unknown) => {
+        calls.priorities?.push(priority ?? "auto");
+        return artwork;
+      },
     },
     "@/lib/feed": {
       isSaved: (id: string) => saved.has(id),

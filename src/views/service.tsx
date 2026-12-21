@@ -11,11 +11,14 @@ import { useServiceCatalog } from "@/lib/providers/use-service-catalog";
 import { useSettings, type StreamingService } from "@/lib/settings";
 import { useScrollMemory } from "@/lib/view";
 import { useT } from "@/lib/i18n";
+import { HARBOR_CHART_MIN, HarborRankCard } from "@/themes/harbor/harbor-rank-card";
+import { useHarborRows } from "@/themes/harbor/use-harbor-rows";
 
 export function ServiceView({ service }: { service: StreamingService }) {
   const t = useT();
   const { settings } = useSettings();
   const sizing = usePosterRow();
+  const harborRows = useHarborRows();
   const minCardWidth = Math.max(72, Math.round(sizing.min * settings.posterScale));
   const meta = SERVICES[service];
   const [category, setCategory] = useState<Category>(CATEGORIES[0]);
@@ -91,12 +94,18 @@ export function ServiceView({ service }: { service: StreamingService }) {
                   <>
                     <Row
                       title={t("Top 10 Movies on {name}", { name: meta.name })}
-                      min={180}
+                      min={harborRows ? HARBOR_CHART_MIN : 180}
                       shape="rank"
                     >
-                      {bucket.movies.slice(0, 10).map((m, i) => (
-                        <TopRankCard key={m.id} meta={m} rank={i + 1} />
-                      ))}
+                      {bucket.movies
+                        .slice(0, 10)
+                        .map((m, i) =>
+                          harborRows ? (
+                            <HarborRankCard key={m.id} meta={m} place={i + 1} />
+                          ) : (
+                            <TopRankCard key={m.id} meta={m} rank={i + 1} />
+                          ),
+                        )}
                     </Row>
                     {bucket.movies.length > 10 && (
                       <Row title={t("More Movies")}>
@@ -117,12 +126,18 @@ export function ServiceView({ service }: { service: StreamingService }) {
                   <>
                     <Row
                       title={t("Top 10 Series on {name}", { name: meta.name })}
-                      min={180}
+                      min={harborRows ? HARBOR_CHART_MIN : 180}
                       shape="rank"
                     >
-                      {bucket.series.slice(0, 10).map((m, i) => (
-                        <TopRankCard key={m.id} meta={m} rank={i + 1} />
-                      ))}
+                      {bucket.series
+                        .slice(0, 10)
+                        .map((m, i) =>
+                          harborRows ? (
+                            <HarborRankCard key={m.id} meta={m} place={i + 1} />
+                          ) : (
+                            <TopRankCard key={m.id} meta={m} rank={i + 1} />
+                          ),
+                        )}
                     </Row>
                     {bucket.series.length > 10 && (
                       <Row title={t("More Series")}>

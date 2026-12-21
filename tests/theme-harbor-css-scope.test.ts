@@ -35,11 +35,14 @@ function rules(text: string): Rule[] {
 }
 
 const all = rules(css);
-// Row names: the heading, the gap of the row, the picks heading, and the size variable.
+// Row names: the heading, the gap of the row, the picks heading, the headings that callers draw
+// themselves (harbor-row-heading), and the size variable.
 const rowNameRules = all.filter(
   (rule) =>
     /--row-title-size/.test(rule.body) ||
-    rule.selectors.some((s) => /harbor-row-title|harbor-row-shell|harbor-picks-heading/.test(s)),
+    rule.selectors.some((s) =>
+      /harbor-row-title|harbor-row-shell|harbor-picks-heading|harbor-row-heading/.test(s),
+    ),
 );
 
 test("the stylesheet is plain rules the scan can read", () => {
@@ -55,7 +58,12 @@ test("every rule is scoped to the Harbor theme outside Big Picture", () => {
 });
 
 test("row names change only in grown-up shells without TV-style cards", () => {
-  for (const kind of ["harbor-row-title", "harbor-row-shell", "harbor-picks-heading"]) {
+  for (const kind of [
+    "harbor-row-title",
+    "harbor-row-shell",
+    "harbor-picks-heading",
+    "harbor-row-heading",
+  ]) {
     assert.ok(
       rowNameRules.some((rule) => rule.selectors.some((s) => s.includes(kind))),
       `a rule for ${kind}`,
@@ -66,6 +74,65 @@ test("row names change only in grown-up shells without TV-style cards", () => {
     .flatMap((rule) => rule.selectors)
     .filter((s) => !s.startsWith(`${ROOT} ${SHELL} `) || !s.includes(NOT_IN_KIDS_PAGE));
   assert.deepEqual(unscoped, []);
+});
+
+test("the heading classes take Harbor's size, not only its variable", () => {
+  for (const kind of ["harbor-picks-heading", "harbor-row-heading"]) {
+    assert.ok(
+      all.some(
+        (rule) =>
+          rule.selectors.some((s) => s.includes(kind)) &&
+          /(^|[;\s])font-size\s*:\s*var\(--row-title-size\)/.test(rule.body),
+      ),
+      `${kind} sets font-size`,
+    );
+  }
+});
+
+const ART = "[data-row-skeleton-art]";
+const POSTER_ART = '[data-row-skeleton-art="portrait"]';
+const RANK_ART = '[data-row-skeleton-art="rank"]';
+const CAPTION = "[data-row-skeleton-caption]";
+const bodyOf = (pick: (s: string) => boolean) =>
+  all.filter((rule) => rule.selectors.some(pick)).map((rule) => rule.body.replace(/\s+/g, " "));
+
+test("a placeholder in a cell wider than one column is never taller than a poster", () => {
+  // Every poster-like placeholder (not the number row's), inside a row's track.
+  const selectors = all
+    .flatMap((rule) => rule.selectors)
+    .filter((s) => s.includes(`.harbor-row-track ${ART}:not(${RANK_ART})`));
+  assert.ok(selectors.length > 0, "a rule for the placeholder's poster box");
+  for (const s of selectors) assert.ok(s.startsWith(`${ROOT} `), s);
+  const bodies = bodyOf((s) => s.includes(`${ART}:not(${RANK_ART})`));
+  assert.ok(
+    bodies.some(
+      (b) => /aspect-ratio: auto/.test(b) && /height: var\(--row-poster-height\)/.test(b),
+    ),
+  );
+});
+
+test("in grown-up shells a placeholder reserves the room of a Harbor card under its poster", () => {
+  const isRank = (s: string) => s.includes(RANK_ART) && !s.includes(`:not(${RANK_ART})`);
+  const selectors = all
+    .flatMap((rule) => rule.selectors)
+    .filter((s) => s.includes(`${POSTER_ART} + ${CAPTION}`) || isRank(s));
+  assert.ok(
+    selectors.some((s) => s.includes(`${POSTER_ART} + ${CAPTION}`)),
+    "shelf caption rule",
+  );
+  assert.ok(selectors.some(isRank), "number row rule");
+  // Kid shells, TV-style cards and the kids page keep TopRankCard and today's poster cards.
+  for (const s of selectors) {
+    assert.ok(s.startsWith(`${ROOT} ${SHELL} `), s);
+    assert.ok(s.includes(NOT_IN_KIDS_PAGE), s);
+  }
+  const caption = bodyOf((s) => s.includes(`${POSTER_ART} + ${CAPTION}`)).join(" ");
+  assert.match(caption, /height: calc\(/);
+  assert.match(caption, /var\(--card-title-scale, 1\)/);
+  const rank = bodyOf(isRank).join(" ");
+  assert.match(rank, /aspect-ratio: auto/);
+  assert.match(rank, /var\(--row-poster-height\)/);
+  assert.match(rank, /var\(--card-title-scale, 1\)/);
 });
 
 test("no rule asks a :has() question of the whole page", () => {

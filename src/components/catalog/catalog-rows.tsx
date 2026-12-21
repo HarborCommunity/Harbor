@@ -17,6 +17,8 @@ import {
   type PageRowCustomization,
 } from "@/lib/page-rows";
 import { useViewActions } from "@/lib/view";
+import { HARBOR_CHART_MIN, HarborRankCard } from "@/themes/harbor/harbor-rank-card";
+import { useHarborRows } from "@/themes/harbor/use-harbor-rows";
 
 export type CatalogRow = {
   key: string;
@@ -146,6 +148,7 @@ export const CatalogRows = memo(function CatalogRows({
   const { openGrid } = useViewActions();
   const shown = useHideAnimeRows(rows);
   const posterRow = usePosterRow(148, kids);
+  const harborRows = useHarborRows({ kids });
   const allKeys = useMemo(() => shown.map((r) => r.key), [shown]);
   const display = useMemo(() => applyPageRows(shown, custom, editMode), [shown, custom, editMode]);
   const orderKeys = useMemo(() => orderedRowKeys(allKeys, custom), [allKeys, custom]);
@@ -167,15 +170,21 @@ export const CatalogRows = memo(function CatalogRows({
               title={<RowTitle row={row} title={title} kids={kids} />}
               titleClassName={kids ? "text-[#0e3a43]" : "text-ink"}
               titleScale={kids ? 1.28 : 1}
-              min={216}
+              min={harborRows ? HARBOR_CHART_MIN : 216}
               shape="rank"
               scrollKey={`${scrollPrefix}:${row.key}`}
               onViewAll={viewAll}
               viewAllClassName={kids ? "text-[#0e3a43]/70 hover:text-[#1f8f88]" : undefined}
             >
-              {row.metas.slice(0, 10).map((m, ri) => (
-                <TopRankCard key={m.id} meta={m} rank={ri + 1} />
-              ))}
+              {row.metas
+                .slice(0, 10)
+                .map((m, ri) =>
+                  harborRows ? (
+                    <HarborRankCard key={m.id} meta={m} place={ri + 1} />
+                  ) : (
+                    <TopRankCard key={m.id} meta={m} rank={ri + 1} />
+                  ),
+                )}
             </Row>
           ) : (
             <Row
