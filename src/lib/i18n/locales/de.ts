@@ -1,3 +1,4 @@
+import discoverWords from "./de/discover-words";
 import readerTools from "./de/reader-tools";
 import seekSteps from "./de/seek-steps";
 import searchShortcuts from "./de/search-shortcuts";
@@ -502,6 +503,7 @@ const de: Record<string, string> = {
     "Refract konnte die Änderung der Merkliste nicht bestätigen. Versuche es erneut.",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...discoverWords,
 };
 
 export default de;

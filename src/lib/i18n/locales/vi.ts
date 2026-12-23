@@ -1,3 +1,4 @@
+import discoverWords from "./vi/discover-words";
 import readerTools from "./vi/reader-tools";
 import seekSteps from "./vi/seek-steps";
 import searchShortcuts from "./vi/search-shortcuts";
@@ -496,6 +497,7 @@ const vi: Record<string, string> = {
     "Refract không thể xác nhận thay đổi danh sách muốn xem. Hãy thử lại.",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...discoverWords,
 };
 
 export default vi;

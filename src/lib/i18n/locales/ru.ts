@@ -1,3 +1,4 @@
+import discoverWords from "./ru/discover-words";
 import readerTools from "./ru/reader-tools";
 import seekSteps from "./ru/seek-steps";
 import searchShortcuts from "./ru/search-shortcuts";
@@ -508,6 +509,7 @@ const ru: Record<string, string> = {
     "Refract не удалось подтвердить изменение списка просмотра. Повторите попытку.",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...discoverWords,
 };
 
 export default ru;

@@ -1,3 +1,4 @@
+import discoverWords from "./id/discover-words";
 import readerTools from "./id/reader-tools";
 import seekSteps from "./id/seek-steps";
 import searchShortcuts from "./id/search-shortcuts";
@@ -458,6 +459,7 @@ const id: Record<string, string> = {
     "Refract tidak dapat mengonfirmasi perubahan daftar tontonan. Coba lagi.",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...discoverWords,
 };
 
 export default id;

@@ -1,3 +1,4 @@
+import discoverWords from "./tr/discover-words";
 import readerTools from "./tr/reader-tools";
 import seekSteps from "./tr/seek-steps";
 import searchShortcuts from "./tr/search-shortcuts";
@@ -456,6 +457,7 @@ const tr: Record<string, string> = {
     "Refract izleme listesi değişikliğini doğrulayamadı. Tekrar dene.",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...discoverWords,
 };
 
 export default tr;

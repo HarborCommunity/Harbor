@@ -1,3 +1,4 @@
+import discoverWords from "./ar/discover-words";
 import readerTools from "./ar/reader-tools";
 import seekSteps from "./ar/seek-steps";
 import searchShortcuts from "./ar/search-shortcuts";
@@ -510,6 +511,7 @@ const ar: Record<string, string> = {
     "تعذر على Refract تأكيد تغيير قائمة المشاهدة. حاول مجددًا.",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...discoverWords,
 };
 
 export default ar;

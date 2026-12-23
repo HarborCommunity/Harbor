@@ -1,3 +1,4 @@
+import discoverWords from "./pt/discover-words";
 import readerTools from "./pt/reader-tools";
 import seekSteps from "./pt/seek-steps";
 import searchShortcuts from "./pt/search-shortcuts";
@@ -504,6 +505,7 @@ const pt: Record<string, string> = {
     "O Refract não conseguiu confirmar a alteração na lista. Tente novamente.",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...discoverWords,
 };
 
 export default pt;

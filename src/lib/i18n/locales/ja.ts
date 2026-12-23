@@ -1,3 +1,4 @@
+import discoverWords from "./ja/discover-words";
 import readerTools from "./ja/reader-tools";
 import seekSteps from "./ja/seek-steps";
 import searchShortcuts from "./ja/search-shortcuts";
@@ -496,6 +497,7 @@ const ja: Record<string, string> = {
     "Refract はウォッチリストの変更を確認できませんでした。再試行してください。",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...discoverWords,
 };
 
 export default ja;

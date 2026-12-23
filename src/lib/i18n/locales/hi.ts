@@ -1,3 +1,4 @@
+import discoverWords from "./hi/discover-words";
 import readerTools from "./hi/reader-tools";
 import seekSteps from "./hi/seek-steps";
 import searchShortcuts from "./hi/search-shortcuts";
@@ -439,6 +440,7 @@ const hi: Record<string, string> = {
     "Refract वॉचलिस्ट में बदलाव की पुष्टि नहीं कर सका। फिर कोशिश करें।",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...discoverWords,
 };
 
 export default hi;
