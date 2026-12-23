@@ -140,16 +140,21 @@ test("other themes, Big Picture and kids keep today's plate", () => {
 });
 
 test("hidden spoilers blur a picture, not the number that stands in for one", () => {
-  const blurred = (picture, html = 'data-theme-card="harbor"') => {
+  const cover = (picture, html = 'data-theme-card="harbor"') => {
     const { document } = new JSDOM(
       `<html ${html}><body><div data-harbor-shell><div class="${SPOILER_THUMB_CLASS}">${picture}</div></div></body></html>`,
     ).window;
-    const cover = document.querySelector("[data-harbor-shell] > div");
-    return !rules.some(
-      (rule) => /filter: none/.test(rule.body) && rule.selectors.some((s) => cover.matches(s)),
-    );
+    const box = document.querySelector("[data-harbor-shell] > div");
+    const lifts = (name) =>
+      rules.some(
+        (rule) =>
+          new RegExp(`\\b${name}: none`).test(rule.body) &&
+          rule.selectors.some((s) => box.matches(s)),
+      );
+    return { blurred: !lifts("filter"), enlarged: !lifts("scale") };
   };
-  assert.equal(blurred(TILE), false);
-  assert.equal(blurred('<div class="harbor-poster"><img></div>'), true, "a real picture");
-  assert.equal(blurred(TILE, ""), true, "another theme");
+  const hidden = { blurred: true, enlarged: true };
+  assert.deepEqual(cover(TILE), { blurred: false, enlarged: false });
+  assert.deepEqual(cover('<div class="harbor-poster"><img></div>'), hidden, "a real picture");
+  assert.deepEqual(cover(TILE, ""), hidden, "another theme");
 });

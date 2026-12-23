@@ -135,6 +135,18 @@ test("a page that takes the place of a scrolled one starts with its picture free
   });
 });
 
+test("no page is watched once the fade is gone, nor in another theme", async () => {
+  await withTopbar({}, async ({ watched, go }) => {
+    assert.equal(watched.size, 1);
+    await go("picker", 0);
+    assert.equal(watched.size, 0);
+  });
+  const settings = { topbarScrollBlur: true, topbarAppearance: "glass" };
+  await withTopbar({ preset: "cool-grey", settings }, async ({ watched }) => {
+    assert.equal(watched.size, 0);
+  });
+});
+
 test("the blur a user chose takes its place", async () => {
   const blur = { topbarScrollBlur: true, topbarAppearance: "glass" };
   await withTopbar({ settings: blur }, async ({ document, fade, scroll }) => {
