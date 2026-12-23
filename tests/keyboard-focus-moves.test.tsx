@@ -52,7 +52,7 @@ shape.getClientRects = function (this: HTMLElement) {
 
 // Load after the DOM globals exist; both touch them on import.
 const { createRoot } = await import("react-dom/client");
-const { focusTvPageDefault, useKeyboardNavigation } =
+const { focusTvPageDefault, turnTvPage, useKeyboardNavigation } =
   await import("../src/lib/keyboard-navigation.ts");
 
 let root: Root | null = null;
@@ -280,10 +280,12 @@ test("coming back to a page leads to the button one left it from", async () => {
   const turnTo = async (props: React.ComponentProps<typeof Layers>, resume: boolean) => {
     await act(async () => go(props));
     (document.activeElement as HTMLElement).blur();
-    focusTvPageDefault({ resume });
+    turnTvPage(props.open === "list" ? 1 : 2, resume);
+    focusTvPageDefault();
     return document.activeElement?.id;
   };
 
+  turnTvPage(1, false);
   press("ArrowDown");
   assert.equal(press("ArrowDown"), "list-second");
   assert.equal(await turnTo({ open: "title" }, false), "title-first");
@@ -299,6 +301,42 @@ test("coming back to a page leads to the button one left it from", async () => {
     "list-first",
     "the button is gone",
   );
+});
+
+test("a page drawn anew gives back the same tile, or one that is on screen", async () => {
+  // The page has been scrolled: its top is above the window. It is thrown away as a whole.
+  const page = (key: string, tiles: string[]) => (
+    <div className="harbor-layer-active" key={key}>
+      <div>
+        <button id={`${key}-top`} data-at="0 -900 100 40" />
+        {tiles.map((name, i) => (
+          <button key={name} id={`${key}-${name}`} data-at={`${i * 300} 500 200 100`}>
+            {name}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+  let go: (next: React.ReactNode) => void;
+  function Shell() {
+    const [now, set] = React.useState<React.ReactNode>(page("a", ["Comedy", "Thriller"]));
+    go = set;
+    return now;
+  }
+  await show(<Shell />);
+  const back = async (key: string, tiles: string[], wait = false) => {
+    await act(async () => go(page(key, tiles)));
+    turnTvPage(1, true);
+    focusTvPageDefault({ wait });
+    return document.activeElement?.id;
+  };
+  turnTvPage(1, false);
+  document.getElementById("a-Comedy")!.focus();
+  assert.equal(press("ArrowRight"), "a-Thriller");
+  assert.equal(await back("b", ["Drama", "Comedy", "Thriller"]), "b-Thriller");
+  assert.equal(await back("c", [], true), "", "its row is not there yet");
+  assert.equal(await back("d", ["Drama", "Thriller"], true), "d-Thriller");
+  assert.equal(await back("e", ["Drama", "Comedy", "War"]), "e-Comedy");
 });
 
 test("a short row between two wide ones is not skipped", async () => {

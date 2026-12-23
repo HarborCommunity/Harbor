@@ -201,6 +201,7 @@ import {
   useKeyboardNavigation,
   tvFocus,
   focusTvPageDefault,
+  turnTvPage,
   isVisible,
 } from "@/lib/keyboard-navigation";
 import { enterBigPicture, useBigPicture } from "@/lib/big-picture";
@@ -1147,10 +1148,15 @@ function Shell({ onReady }: { onReady?: () => void }) {
     onBackToNav: handleTvBackToNav,
   });
 
-  const lastNavDepth = useRef(navDepth);
+  const page = `${topKind} ${meta?.id ?? ""}`;
+  const lastPage = useRef({ page, navDepth });
   useEffect(() => {
-    const resume = navDepth < lastNavDepth.current;
-    lastNavDepth.current = navDepth;
+    const last = lastPage.current;
+    lastPage.current = { page, navDepth };
+    turnTvPage(
+      navDepth,
+      navDepth < last.navDepth || (navDepth === last.navDepth && page === last.page),
+    );
     if (!settings.tvNavigation || searchOpen || topKind === "player" || picker || bigPicture)
       return;
     const active = document.activeElement;
@@ -1166,11 +1172,12 @@ function Shell({ onReady }: { onReady?: () => void }) {
       if (current instanceof HTMLElement && current !== document.body && isVisible(current)) {
         return;
       }
-      focusTvPageDefault({ resume });
+      // A page drawn anew needs a moment until it stands where it was scrolled to.
+      focusTvPageDefault({ wait: attempts < 15 });
       const after = document.activeElement;
       if (
         (!after || after === document.body || !isVisible(after as HTMLElement)) &&
-        attempts++ < 10
+        attempts++ < 25
       ) {
         timerId = window.setTimeout(tryFocus, 100);
       }
@@ -1181,7 +1188,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
       if (frameId !== null) window.cancelAnimationFrame(frameId);
       if (timerId !== null) window.clearTimeout(timerId);
     };
-  }, [settings.tvNavigation, topKind, navDepth, meta?.id, searchOpen, picker, bigPicture]);
+  }, [settings.tvNavigation, topKind, navDepth, page, searchOpen, picker, bigPicture]);
 
   useEffect(() => {
     SFX.setTheme(settings.soundTheme);

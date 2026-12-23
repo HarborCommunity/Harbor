@@ -558,14 +558,59 @@ export function focusNavChrome() {
   }
 }
 
-/** Focus the page's primary control (Play, etc.) or first content focusable. */
 const LAYER_SELECTOR = ".harbor-layer-active";
 
-/** The button each page was left from. A page under another one stays mounted. */
-const leftFrom = new WeakMap<Element, HTMLElement>();
+type Left = { el: HTMLElement; name: string; cx: number; cy: number };
 
-/** `resume`: the page was open before and one comes back to it, so its last button is wanted. */
-export function focusTvPageDefault({ resume = false }: { resume?: boolean } = {}): void {
+/** The button each open page was left from, by how deep the page lies. A page that waits under
+ *  another one is thrown away after a while and drawn anew, so the button's name and its place
+ *  on the page are kept as well. */
+const leftFrom = new Map<number, Left>();
+let pageDepth = 0;
+
+/** Tells which page the keys are on. One that opens anew has nothing to come back to yet. */
+export function turnTvPage(depth: number, resume: boolean): void {
+  pageDepth = depth;
+  if (!resume) leftFrom.delete(depth);
+}
+
+function leftOf(el: HTMLElement): Left {
+  const { cx, cy } = getRect(el);
+  const name = (el.getAttribute("aria-label") ?? el.textContent ?? "").trim();
+  return { el, name, cx, cy: cy + (el.closest("main")?.scrollTop ?? 0) };
+}
+
+/** The button one left from, or the same one drawn anew. */
+function findReturn(layer: Element, left: Left): HTMLElement | null {
+  if (layer.contains(left.el) && isVisible(left.el)) return left.el;
+  if (!left.name) return null;
+  return (
+    getFocusable(layer).find((el) => {
+      const now = leftOf(el);
+      return now.name === left.name && Math.abs(now.cy - left.cy) < window.innerHeight;
+    }) ?? null
+  );
+}
+
+/** What stands nearest to the middle of the window, where the keys had their button. */
+function nearestOnScreen(layer: Element, left: Left): HTMLElement | null {
+  const off = (el: HTMLElement) => {
+    const { cx, cy } = getRect(el);
+    return Math.abs(cy - window.innerHeight / 2) * 10 + Math.abs(cx - left.cx);
+  };
+  return getFocusable(layer)
+    .filter((el) => {
+      const { cy } = getRect(el);
+      return cy > 0 && cy < window.innerHeight;
+    })
+    .reduce<HTMLElement | null>((best, el) => (best && off(best) <= off(el) ? best : el), null);
+}
+
+/**
+ * Focus the button the page was left from, else its primary control (Play, etc.) or first content
+ * focusable. With `wait` nothing happens while a page that is being drawn anew lacks that button.
+ */
+export function focusTvPageDefault({ wait = false }: { wait?: boolean } = {}): void {
   if (!hasTvNavigationIntent) return;
   ensureFocusStyles();
   const scope = getTopFocusScope();
@@ -575,11 +620,16 @@ export function focusTvPageDefault({ resume = false }: { resume?: boolean } = {}
     if (first) focusElement(first);
     return;
   }
-  const layer = resume ? document.querySelector(LAYER_SELECTOR) : null;
-  const last = layer && leftFrom.get(layer);
-  if (last && layer.contains(last) && isVisible(last)) {
-    focusElement(last, "nearest");
-    return;
+  const layer = document.querySelector(LAYER_SELECTOR);
+  const left = leftFrom.get(pageDepth);
+  if (layer && left) {
+    const same = findReturn(layer, left);
+    if (!same && wait) return;
+    const back = same ?? nearestOnScreen(layer, left);
+    if (back) {
+      focusElement(back, "nearest");
+      return;
+    }
   }
   const marked = document.querySelector<HTMLElement>("[data-tv-initial-focus]");
   if (marked && isVisible(marked)) {
@@ -807,8 +857,7 @@ function focusElement(el: HTMLElement, scroll: "center" | "nearest" | "none" = "
     borrowRadius(el);
   }
   lastFocusedEl = el;
-  const layer = el.closest(LAYER_SELECTOR);
-  if (layer) leftFrom.set(layer, el);
+  if (el.closest(LAYER_SELECTOR)) leftFrom.set(pageDepth, leftOf(el));
 
   if (el.hasAttribute("data-focused-card")) {
     document.getElementById("root")?.setAttribute("data-card-focus-active", "");
