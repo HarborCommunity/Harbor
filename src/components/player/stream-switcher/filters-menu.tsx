@@ -346,6 +346,8 @@ function ToggleRow({
 }) {
   return (
     <button
+      role="switch"
+      aria-checked={on}
       onClick={onClick}
       className="flex w-full items-center justify-between gap-3 rounded-md px-2 py-1.5 text-start transition-colors hover:bg-raised"
     >

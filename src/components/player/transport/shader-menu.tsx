@@ -147,6 +147,8 @@ export function ShaderMenu({
                     return (
                       <button
                         key={e.id}
+                        role="switch"
+                        aria-checked={on}
                         onClick={() => toggleShader(e.id)}
                         className={`flex min-h-9 w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-start text-[13.5px] transition-colors ${
                           on

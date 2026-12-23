@@ -141,6 +141,8 @@ export function AdvancedMenu() {
               </Row>
               <div className="my-1.5 h-px bg-edge-soft" />
               <button
+                role="switch"
+                aria-checked={overrideOn}
                 onClick={() => {
                   const next = flipAssOverride(settings.subAssOverride, assModeBeforeOverride);
                   assModeBeforeOverride = next.before;
