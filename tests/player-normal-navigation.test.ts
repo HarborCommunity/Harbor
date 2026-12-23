@@ -228,7 +228,7 @@ test("Back on a main page is left to the navigation, and used where there is som
   const press = async () => {
     let used: boolean | undefined;
     await React.act(() => {
-      used = stepBack(view.canGoBack, view.goBack);
+      used = stepBack(view.canGoBack, view.goBack, new EventTarget());
     });
     return used;
   };

@@ -102,6 +102,7 @@ function loadHub() {
     "lucide-react": icons,
     "@/components/ui-icon": { UiIcon: empty },
     "@/lib/i18n": { useT: () => (text: string) => text },
+    "@/lib/section-back": { useSectionBack: () => {} },
     "@/lib/view": {
       useScrollMemory: empty,
       useView: () => ({ openMeta: unexpected, openManga: unexpected }),

@@ -1,0 +1,108 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import * as React from "react";
+import { stepBack } from "../src/lib/app-back.ts";
+import { consumeBack, pushBackHandler } from "../src/lib/back-intercept.ts";
+import * as sectionBack from "../src/lib/section-back.ts";
+import { evaluateModule, withDomPage } from "./helpers/module-dom.ts";
+
+test("Back on the keyboard reaches a page that closes its own inner page", () => {
+  const events = new EventTarget();
+  let inner = true;
+  let left = 0;
+  events.addEventListener("harbor:local-back", (event) => {
+    if (!inner) return;
+    event.preventDefault();
+    inner = false;
+  });
+  const back = (canGoBack: boolean) => stepBack(canGoBack, () => left++, events);
+
+  assert.equal(back(true), true);
+  assert.equal(inner, false);
+  assert.equal(left, 0, "the inner page closes, the page itself stays");
+  assert.equal(back(true), true);
+  assert.equal(left, 1);
+  assert.equal(back(false), false, "a main page leaves Back to the menu");
+});
+
+test("something open over the page takes Back before the page does", () => {
+  const events = new EventTarget();
+  let asked = 0;
+  let closed = 0;
+  events.addEventListener("harbor:local-back", (event) => {
+    asked++;
+    event.preventDefault();
+  });
+  const remove = pushBackHandler(() => {
+    closed++;
+    return true;
+  });
+  try {
+    assert.equal(
+      stepBack(true, () => assert.equal(consumeBack(), true), events),
+      true,
+    );
+  } finally {
+    remove();
+  }
+  assert.equal(closed, 1);
+  assert.equal(asked, 0);
+});
+
+const blank = new Proxy({}, { get: () => () => null }) as Record<string, unknown>;
+const LISTS = [{ id: "one", items: [], lists: [] }];
+const PAGES = {
+  "a list in the Library": () =>
+    evaluateModule("src/views/library/my-lists-tab.tsx", {
+      "lucide-react": blank,
+      "@/lib/custom-lists": { MAX_LISTS: 9, sharedLists: { useLists: () => LISTS } },
+      "@/lib/i18n": { useT: () => (text: string) => text },
+      "@/lib/section-back": sectionBack,
+      "@/components/lists/create-list-modal": blank,
+      "@/components/lists/list-card": {
+        ListCard: ({ onOpen }: { onOpen: (id: string) => void }) => (
+          <div className="grid">
+            <button onClick={() => onOpen("one")} />
+          </div>
+        ),
+      },
+      "./list-detail": { ListDetail: () => <p id="inner" /> },
+    }).MyListsTab,
+  "a group in the Library": () =>
+    evaluateModule("src/views/library/my-groups-tab.tsx", {
+      "lucide-react": blank,
+      "@/components/icons/harbor-mark": blank,
+      "@/lib/settings": {
+        useSettings: () => ({ settings: { libraryGroups: LISTS }, update: () => {} }),
+      },
+      "@/lib/i18n": { useT: () => (text: string) => text },
+      "@/lib/section-back": sectionBack,
+      "@/lib/uuid": blank,
+      "@/lib/library-groups": blank,
+      "./groups/group-editor": blank,
+      "./groups/group-detail": { GroupDetail: () => <p id="inner" /> },
+      "./groups/group-sections": blank,
+    }).MyGroupsTab,
+};
+
+for (const [name, load] of Object.entries(PAGES)) {
+  test(`Back closes ${name}, and only while the Library is on screen`, async () => {
+    await withDomPage(async ({ document, window, render, act }) => {
+      Object.assign(globalThis, { sessionStorage: window.sessionStorage });
+      const Page = load();
+      const inner = () => !!document.getElementById("inner");
+      await render(<Page active />);
+      assert.equal(consumeBack(), false);
+      await act(() => document.querySelector<HTMLElement>(".grid button")!.click());
+      assert.equal(inner(), true);
+
+      await render(<Page active={false} />);
+      await act(() => assert.equal(consumeBack(), false));
+      assert.equal(inner(), true);
+
+      await render(<Page active />);
+      await act(() => assert.equal(consumeBack(), true));
+      assert.equal(inner(), false);
+    });
+  });
+}
