@@ -1,5 +1,6 @@
 import { Info } from "lucide-react";
 import type { TmdbDetail } from "@/lib/providers/tmdb/tmdb-details";
+import { ratingWithVotes } from "@/lib/rating-with-votes";
 import { SFX } from "@/lib/sfx";
 import { useBpT } from "./bp-i18n";
 import { BP_DETAIL_HEADING, BP_DETAIL_TRACK, bpShortDate } from "./detail/bp-detail-chrome";
@@ -58,14 +59,7 @@ export function bpFactRows(detail: TmdbDetail, t: BpTranslate): BpFactRow[] {
   }
   push(t("Budget"), money(detail.budget));
   push(t("Box office"), money(detail.revenue));
-  if (detail.rating) {
-    push(
-      t("Rating"),
-      detail.voteCount > 0
-        ? `${detail.rating} · ${t("{n} votes", { n: detail.voteCount.toLocaleString() })}`
-        : detail.rating,
-    );
-  }
+  push(t("Rating"), ratingWithVotes(detail, t) ?? "");
 
   return rows;
 }
