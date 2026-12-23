@@ -11,6 +11,7 @@ import {
 } from "@/lib/providers/stremio-addons";
 import { useSettings } from "@/lib/settings";
 import { fetchManifestAt, installAddon, manifestToConfigureUrl } from "@/lib/addon-store";
+import { useAddonBackground } from "@/lib/addons-store/addon-background";
 import { rememberPendingAddon } from "@/lib/addons-store/pending-detail";
 import { openInstallerViewport } from "@/components/installer-viewport";
 import { openUrl } from "@/lib/window";
@@ -222,7 +223,7 @@ function CommunityCard({
   const name = m?.name ?? addon.slug;
   const description = m?.description ?? "";
   const logo = m?.logo;
-  const background = m?.background;
+  const { background, onBackgroundError } = useAddonBackground(m);
   const types = useMemo(() => {
     const list = Array.isArray(m?.types) ? m!.types! : [];
     return list.slice(0, 3);
@@ -273,6 +274,7 @@ function CommunityCard({
             src={background}
             alt=""
             draggable={false}
+            onError={onBackgroundError}
             loading="lazy"
             decoding="async"
             className="absolute inset-0 h-full w-full scale-[1.03] object-cover transition-transform duration-500 ease-out group-hover:will-change-transform [backface-visibility:hidden] group-hover:scale-[1.09] motion-reduce:transform-none"
