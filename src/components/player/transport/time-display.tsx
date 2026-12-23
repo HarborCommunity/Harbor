@@ -9,7 +9,11 @@ import { useT } from "@/lib/i18n";
 import { fmtTime } from "./transport-utils";
 import type { TimeFormat } from "@/lib/player-chrome";
 
-const TIME_FONT = { fontFamily: '"Plus Jakarta Sans", "Inter", system-ui, sans-serif' } as const;
+/** The shadow keeps the times readable over a white film. */
+const TIME_STYLE = {
+  fontFamily: '"Plus Jakarta Sans", "Inter", system-ui, sans-serif',
+  textShadow: "0 0 2px #000, 0 0 5px rgb(0 0 0 / 0.9), 0 0 12px rgb(0 0 0 / 0.9)",
+} as const;
 
 /**
  * P2P cache state next to the time: orange while the engine is still filling the
@@ -132,8 +136,8 @@ export function TimeStart({
   if (tight) return null;
   return (
     <span
-      style={TIME_FONT}
-      className="shrink-0 text-[15px] font-semibold tabular-nums text-white/90 drop-shadow-[0_1px_3px_rgba(0,0,0,0.7)]"
+      style={TIME_STYLE}
+      className="shrink-0 text-[15px] font-semibold tabular-nums text-white/90"
     >
       {fmtTime(positionSec)}
     </span>
@@ -164,15 +168,15 @@ export function TimeEnd({
   const text =
     fmt === "remaining" ? `-${fmtTime(Math.max(0, duration - positionSec))}` : fmtTime(duration);
   const cls =
-    "inline-flex shrink-0 items-center text-[15px] font-semibold tabular-nums text-white/55 drop-shadow-[0_1px_3px_rgba(0,0,0,0.7)]";
+    "inline-flex shrink-0 items-center text-[15px] font-semibold tabular-nums text-white/85";
   if (onCycle) {
     return (
       <button
         type="button"
         onClick={onCycle}
         title={t(cycleTitle(fmt))}
-        style={TIME_FONT}
-        className={`${cls} pointer-events-auto cursor-pointer transition-colors hover:text-white/95`}
+        style={TIME_STYLE}
+        className={`${cls} pointer-events-auto cursor-pointer transition-colors hover:text-white`}
       >
         {text}
         <CachedDot active={active} />
@@ -180,7 +184,7 @@ export function TimeEnd({
     );
   }
   return (
-    <span className={cls} style={TIME_FONT}>
+    <span className={cls} style={TIME_STYLE}>
       {text}
       <CachedDot active={active} />
     </span>
