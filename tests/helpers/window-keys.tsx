@@ -1,6 +1,22 @@
 import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
 import { useState, type ReactNode } from "react";
 import { act, renderElement } from "./picker-dom.tsx";
+
+// Two modules that only Vite can load. No window needs what is in them to be opened or closed.
+const EMPTY: [end: string, source: string][] = [
+  ["/gifenc.js", "export const GIFEncoder = null, quantize = null, applyPalette = null;"],
+  [
+    "/settings/set-icon.tsx",
+    "export const SetIcon = () => null; export const setIconComponent = () => SetIcon;",
+  ],
+];
+registerHooks({
+  load(url, context, next) {
+    const empty = EMPTY.find(([end]) => url.endsWith(end));
+    return empty ? { format: "module", shortCircuit: true, source: empty[1] } : next(url, context);
+  },
+});
 
 // Parts of these windows draw on a canvas while they are loaded, and jsdom has none.
 const { HTMLInputElement, HTMLSelectElement, HTMLTextAreaElement } = window;
@@ -21,7 +37,7 @@ own.getClientRects = function (this: Element) {
 own.scrollIntoView = () => {};
 own.scrollTo = (() => {}) as never;
 document.hasFocus = () => true;
-document.head.innerHTML = "<style>.hidden, .invisible { display: none }</style>";
+document.head.innerHTML = `<style>.hidden:not([class*="sm:"]), .invisible { display: none }</style>`;
 
 export const settle = () => act(async () => new Promise((done) => setTimeout(done, 40)));
 

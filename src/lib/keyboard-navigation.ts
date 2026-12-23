@@ -1709,7 +1709,12 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
         event?.stopPropagation();
         return true;
       };
-      if (closeTopFocusScope()) return swallow();
+      // One press closes one window, also where that window listens for Escape itself.
+      const closed = () => {
+        event?.stopImmediatePropagation();
+        return swallow();
+      };
+      if (closeTopFocusScope()) return closed();
       const modal = getActiveModal(
         document.activeElement instanceof HTMLElement ? document.activeElement : null,
       );
@@ -1717,7 +1722,7 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
         const closer = modal.querySelector<HTMLElement>(MODAL_CLOSE_SELECTOR);
         if (closer) {
           closer.click();
-          return swallow();
+          return closed();
         }
         // Dialog without an explicit closer (e.g. search before TvModalClose) —
         // fall through to onBack so App can dismiss it.
