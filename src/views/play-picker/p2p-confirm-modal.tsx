@@ -4,6 +4,7 @@ import { TvMenuKeys } from "@/components/tv-modal-close";
 import type { Meta } from "@/lib/cinemeta";
 import { useT } from "@/lib/i18n";
 import { abandonPrewarmedStream, prewarmP2pStream } from "@/lib/streams/p2p-prewarm";
+import { oncePerPress } from "./picker-keys";
 import { formatSize, streamSummaryParts } from "./picker-utils";
 import type { ScoredStream } from "@/lib/streams/types";
 
@@ -44,7 +45,11 @@ export function P2pConfirmModal({
   const title = stream.parsedTitle || stream.title || stream.name || t("This source");
   const summary = streamSummaryParts(stream).filter((p) => !/seed/i.test(p));
   return (
-    <main data-tv-focus-scope className="fixed inset-0 z-[120] overflow-hidden bg-black">
+    <main
+      data-tv-focus-scope
+      onKeyDownCapture={oncePerPress}
+      className="fixed inset-0 z-[120] overflow-hidden bg-black"
+    >
       <TvMenuKeys onClose={onCancel} />
       {backdrop && (
         <img

@@ -215,6 +215,40 @@ for (const [what, open, buttons] of [
   });
 }
 
+test("Enter still held from the list does not say yes to peer-to-peer", async () => {
+  let yes = 0;
+  const view = await show(
+    <P2pConfirmModal
+      meta={FILM}
+      stream={source("A.Film.2020.1080p.WEB.x264-AB.mkv", { url: "http://x.invalid/a.mkv" })}
+      onConfirm={() => yes++}
+      onCancel={none}
+    />,
+  );
+  // What a browser does with Enter on a button, and jsdom does not.
+  const enter = (repeat: boolean) =>
+    act(async () => {
+      const at = document.querySelector<HTMLElement>("[data-tv-initial-focus]")!;
+      const event = new KeyboardEvent("keydown", {
+        key: "Enter",
+        code: "Enter",
+        bubbles: true,
+        cancelable: true,
+        repeat,
+      });
+      at.focus();
+      if (at.dispatchEvent(event)) at.click();
+    });
+  try {
+    await enter(true);
+    assert.equal(yes, 0);
+    await enter(false);
+    assert.equal(yes, 1);
+  } finally {
+    await view.unmount();
+  }
+});
+
 test("the window says that nothing played only when something was tried", async () => {
   const said = [];
   for (const [tried, found] of [
