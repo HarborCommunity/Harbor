@@ -128,3 +128,42 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"])
   > :has(> [data-harbor-spotlight]) {
   align-self: stretch;
 }
+
+/* A switch that is off: an empty shape with a clear edge and a grey knob. On stays filled, so the
+   two differ without colour. By class because thirty files draw their own switch in the same few
+   ways; switches with a look of their own (games, the kids' switch, buttons with a tick) keep it. */
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  [role="switch"][aria-checked="false"]:is(
+    .rounded-full:is(.bg-edge, .bg-raised, .bg-edge\/70, .w-12.bg-elevated, .w-9.bg-ink\/20),
+    .ebook-source-switch
+  ):not([data-kids="on"] *),
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  [role="switch"][aria-checked="false"]
+  .rounded-full.transition-colors:is(.bg-edge, .bg-raised, .w-12.bg-elevated):not(
+    [data-kids="on"] *
+  ) {
+  background-color: transparent;
+  border-color: var(--color-ink-subtle);
+  box-shadow:
+    inset 0 0 0 2px var(--color-ink-subtle),
+    var(--tw-ring-shadow, 0 0 #0000);
+}
+
+/* These have a border already, a clear one, and the knob fills the room inside it. */
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  [role="switch"][aria-checked="false"].rounded-full.border-2.bg-edge:not([data-kids="on"] *) {
+  box-shadow: var(--tw-ring-shadow, 0 0 #0000);
+}
+
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  [role="switch"][aria-checked="false"]:is(
+    .rounded-full:is(.bg-edge, .bg-raised, .bg-edge\/70, .w-12.bg-elevated, .w-9.bg-ink\/20),
+    .ebook-source-switch
+  )
+  > :is(.rounded-full, .ebook-source-switch-knob):not([data-kids="on"] *),
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  [role="switch"][aria-checked="false"]
+  .rounded-full.transition-colors:is(.bg-edge, .bg-raised, .w-12.bg-elevated)
+  > .rounded-full:not([data-kids="on"] *) {
+  background-color: var(--color-ink-muted);
+}
