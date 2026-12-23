@@ -246,7 +246,7 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"])
 html[data-theme-card="harbor"]:not([data-big-picture="true"])
   aside[data-harbor-menu]
   :is([data-harbor-nav], [data-harbor-sidebar-footer] [data-focusable]):hover {
-  background-color: #ffffff0d;
+  background-color: #ffffff0a;
   color: var(--color-ink);
 }
 
@@ -332,7 +332,7 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"])
   inset-inline: 12px;
   height: calc(var(--harbor-menu-place) - 2px);
   border-radius: 13px;
-  background-color: #1c1c1f;
+  background-color: #2c2c31;
   transform: translateY(var(--harbor-menu-y));
   pointer-events: none;
 }

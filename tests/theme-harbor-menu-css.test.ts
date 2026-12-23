@@ -295,6 +295,44 @@ test("right to left the panel and its shadow are mirrored", () => {
   assert.match(shade[1], /to left/);
 });
 
+type Rgb = [number, number, number];
+/** A colour written as #rrggbb or #rrggbbaa, laid over another. */
+function over(colour: string, below: Rgb): Rgb {
+  const part = (at: number) => Number.parseInt(colour.slice(at, at + 2) || "ff", 16);
+  const alpha = part(7) / 255;
+  return [1, 3, 5].map((at, i) => part(at) * alpha + below[i] * (1 - alpha)) as Rgb;
+}
+function contrast(a: Rgb, b: Rgb) {
+  const light = (rgb: Rgb) => {
+    const [r, g, blue] = rgb.map((v) => {
+      const s = v / 255;
+      return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * blue;
+  };
+  const [dark, bright] = [light(a), light(b)].sort((x, y) => x - y);
+  return (bright + 0.05) / (dark + 0.05);
+}
+const colourOf = (pick: (selector: string) => boolean) => valuesOf("background-color", pick)[0];
+
+test("the chosen place stands out from the panel and from the place under the mouse", () => {
+  const panel = over(
+    colourOf((s) => s === `${ALWAYS} ${HIDDEN}`),
+    [0, 0, 0],
+  );
+  const chosen = over(
+    colourOf((s) => s.endsWith(" [data-harbor-menu-plate]")),
+    panel,
+  );
+  const underMouse = over(
+    colourOf((s) => s.endsWith("[data-focusable]):hover")),
+    panel,
+  );
+  assert.ok(contrast(chosen, panel) >= 1.4, `panel ${contrast(chosen, panel)}`);
+  assert.ok(contrast(chosen, underMouse) >= 1.3, `under the mouse ${contrast(chosen, underMouse)}`);
+  assert.ok(contrast(underMouse, panel) > 1.05, `mouse ${contrast(underMouse, panel)}`);
+});
+
 test("the page colours wait for their switch", () => {
   const coloured = all.filter((rule) =>
     declarations(rule.body).some(
