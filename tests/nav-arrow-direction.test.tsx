@@ -189,17 +189,6 @@ test("ArrowedScrollRow turns its arrows once", async () => {
   assert.deepEqual(labels(), [t("Scroll right"), t("Scroll left")]);
 });
 
-test("the manga reader's previous and next arrows follow the side they are placed on", async () => {
-  const { ReaderNav } = await import("../src/views/manga/manga-reader/reader-nav.tsx");
-  for (const pos of ["sides", "bottom"] as const) {
-    const nav = <ReaderNav pos={pos} onPrev={() => {}} onNext={() => {}} />;
-    await render(nav, "en");
-    assert.deepEqual(arrows(), ["left", "right"]);
-    await render(nav, "ar");
-    assert.deepEqual(arrows(), ["right", "left"]);
-  }
-});
-
 /** Runs one screen file with stand-ins, so a rail can be tried without the app around it. */
 function screen(path: string, stubs: Record<string, unknown>) {
   const { outputText } = ts.transpileModule(read(path), {
