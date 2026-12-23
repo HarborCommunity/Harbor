@@ -315,9 +315,10 @@ export function isVisible(el: HTMLElement) {
   return true;
 }
 
+const SIDEBAR_SELECTOR = "[data-harbor-sidebar], [data-tv-nav-zone], aside";
 function isInSidebar(el: HTMLElement): boolean {
   if (el.closest("[data-tv-top-chrome]")) return false;
-  return !!el.closest("[data-harbor-sidebar], [data-tv-nav-zone], aside");
+  return !!el.closest(SIDEBAR_SELECTOR);
 }
 
 /** Horizontal top chrome (TopDock / Royal / etc.) — not the left sidebar. */
@@ -1081,15 +1082,30 @@ function notPast(
   return findBest(from, between, dir) ?? best;
 }
 
+/**
+ * Where a button of the side menu stands for one that does not scroll with it: a line that is
+ * scrolled out of sight waits at the edge of its list, in its order.
+ */
+function menuRect(el: HTMLElement, other: HTMLElement): ReturnType<typeof getRect> {
+  const rect = getRect(el);
+  const menu = isInSidebar(el) ? el.closest<HTMLElement>(SIDEBAR_SELECTOR) : null;
+  const list = menu && scrollerIn(menu, el);
+  if (!list || list.contains(other)) return rect;
+  const box = list.getBoundingClientRect();
+  const past = Math.max(0, rect.bottom - box.bottom) || Math.min(0, rect.top - box.top);
+  const up = past * 0.999;
+  return { ...rect, top: rect.top - up, bottom: rect.bottom - up, cy: rect.cy - up };
+}
+
 function findBest(focused: HTMLElement, candidates: HTMLElement[], dir: Dir): HTMLElement | null {
-  const src = getRect(focused);
   let best: HTMLElement | null = null;
   let bestScore = Number.POSITIVE_INFINITY;
   const horizontal = dir === "left" || dir === "right";
 
   for (const el of candidates) {
     if (el === focused) continue;
-    const dst = getRect(el);
+    const src = menuRect(focused, el);
+    const dst = menuRect(el, focused);
 
     if (dir === "right" && dst.cx <= src.cx + AXIS_TOLERANCE) continue;
     if (dir === "left" && dst.cx >= src.cx - AXIS_TOLERANCE) continue;
@@ -1120,7 +1136,9 @@ function findBest(focused: HTMLElement, candidates: HTMLElement[], dir: Dir): HT
       best = el;
     }
   }
-  return best && !horizontal ? notPast(focused, best, candidates, dir) : best;
+  return best && !horizontal && !isInSidebar(focused)
+    ? notPast(focused, best, candidates, dir)
+    : best;
 }
 
 /** Whether `el` hangs in the window, over a page that scrolls away under it with `active`. */

@@ -758,3 +758,27 @@ test("a menu opened with the mouse leaves the keys where they are", async () => 
   await settle();
   assert.equal(document.querySelectorAll("#first:focus, #second:focus").length, 0);
 });
+
+/** The side menu: a list that scrolls, and buttons that always stand below it. */
+const SideMenu = () => (
+  <aside>
+    <div style={{ overflowY: "auto" }} data-at="0 80 80 320">
+      <button id="n1" data-at="16 100 40 56" />
+      <button id="n2" data-at="16 340 40 56" />
+      <button id="n3" data-at="16 420 40 56" />
+      <button id="n4" data-at="16 500 40 56" />
+    </div>
+    <button id="expand" data-at="18 440 36 36" />
+    <button id="account" data-at="8 480 56 68" />
+  </aside>
+);
+
+test("the buttons below a scrolled menu follow its last line, wherever that line hides", async () => {
+  await show(<SideMenu />);
+  document.getElementById("account")!.focus();
+  assert.equal(press("ArrowUp"), "expand");
+  assert.equal(press("ArrowDown"), "account", "not a line that is hidden below the edge");
+  press("ArrowUp");
+  assert.equal(press("ArrowUp"), "n4", "the last line, not the last one in sight");
+  assert.equal(press("ArrowDown"), "expand", "also while the menu is still scrolling");
+});
