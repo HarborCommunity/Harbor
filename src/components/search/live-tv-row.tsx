@@ -18,15 +18,15 @@ export function LiveTvRow({ items, onClose }: { items: LiveTvHit[]; onClose: () 
       poster: hit.logo ?? undefined,
       logo: hit.logo ?? undefined,
       background: hit.logo ?? undefined,
-      description: hit.group ? `Live channel · ${hit.group}` : "Live channel",
-      releaseInfo: "Live",
+      description: hit.group ? t("Live channel: {group}", { group: hit.group }) : t("Live channel"),
+      releaseInfo: t("Live"),
     };
     onClose();
     openPlayer({
       meta,
       url: hit.url,
       title: hit.name,
-      subtitle: hit.group ?? "Live",
+      subtitle: hit.group ?? t("Live"),
       notWebReady: true,
     });
   };
@@ -35,7 +35,7 @@ export function LiveTvRow({ items, onClose }: { items: LiveTvHit[]; onClose: () 
     <section>
       <h3 className="mb-3 flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.2em] text-ink-subtle">
         <Radio size={11} strokeWidth={2.2} />
-        Live TV
+        {t("Live TV")}
       </h3>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {items.map((hit, ix) => (
