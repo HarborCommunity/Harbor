@@ -189,8 +189,8 @@ export function LibraryView({ active }: { active: boolean }) {
           {tab === "local" && <LocalTab scrollRef={scrollRef} />}
           {tab === "media-servers" && <MediaServersTab scrollRef={scrollRef} />}
           {tab === "torbox" && <TorboxTab />}
-          {tab === "lists" && <MyListsTab />}
-          {tab === "groups" && <MyGroupsTab />}
+          {tab === "lists" && <MyListsTab active={active} />}
+          {tab === "groups" && <MyGroupsTab active={active} />}
           {tab === "favorites" && <FavoritesTab />}
           {tab === "trakt" && traktConnected && <TraktTab />}
           {tab === "anilist" && anilistConnected && <AnilistTab />}

@@ -43,6 +43,7 @@ import { CuratedListTiles } from "@/components/curated-list-tiles";
 import { REGISTRY_LATEST_LIST_ID } from "@/lib/film-registry/inductions";
 import { LetterboxdRowMenu } from "@/components/letterboxd/letterboxd-row-menu";
 import { Rail } from "./discover/discover-rail";
+import { rowCanBeOpened } from "./discover/keyed-rows";
 import { useDedupedRows } from "./discover/use-deduped-rows";
 import { ANCHOR_AWARDS, ANCHOR_TOP_RATED } from "@/lib/feed/daily-rows-anchors";
 import type { HomeRow } from "./home/home-types";
@@ -477,6 +478,7 @@ export function Discover({ active = true }: { active?: boolean }) {
   );
 
   const renderRow = (item: RowItem) => {
+    if (!rowCanBeOpened(item.key, settings.tmdbKey)) return null;
     const renamed = item.key in pageRows.custom.renamed ? item.title : undefined;
     switch (item.key) {
       case "special:genres":
@@ -494,19 +496,19 @@ export function Discover({ active = true }: { active?: boolean }) {
       case "special:languages":
         return <LanguageTiles title={renamed} />;
       case "special:collections":
-        return settings.tmdbKey ? <CollectionsRow title={renamed} /> : null;
+        return <CollectionsRow title={renamed} />;
       case "special:critics":
         return criticsPick && !(hideAnime && metaLooksAnime(criticsPick)) ? (
           <CriticsPick meta={criticsPick} title={renamed} />
         ) : null;
       case "special:studios":
-        return settings.tmdbKey ? <BrandTiles kind="studio" title={renamed} /> : null;
+        return <BrandTiles kind="studio" title={renamed} />;
       case "special:awards":
         return <AwardTiles title={renamed} />;
       case "special:countries":
-        return settings.tmdbKey ? <CountryTiles title={renamed} /> : null;
+        return <CountryTiles title={renamed} />;
       case "special:networks":
-        return settings.tmdbKey ? <BrandTiles kind="network" title={renamed} /> : null;
+        return <BrandTiles kind="network" title={renamed} />;
       case "special:people":
         return <TopPeopleCta title={renamed} />;
       default:

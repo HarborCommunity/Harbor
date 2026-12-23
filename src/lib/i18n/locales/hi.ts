@@ -1,3 +1,4 @@
+import discoverWords from "./hi/discover-words";
 import readerTools from "./hi/reader-tools";
 import seekSteps from "./hi/seek-steps";
 import searchShortcuts from "./hi/search-shortcuts";
@@ -440,6 +441,7 @@ const hi: Record<string, string> = {
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
   ...themeHarbor,
+  ...discoverWords,
 };
 
 export default hi;

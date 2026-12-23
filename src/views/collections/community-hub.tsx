@@ -12,6 +12,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { UiIcon } from "@/components/ui-icon";
 import { useT } from "@/lib/i18n";
+import { useSectionBack } from "@/lib/section-back";
 import { useScrollMemory, useView } from "@/lib/view";
 import { BackToTop } from "@/components/back-to-top";
 import { posterPlate } from "@/components/poster";
@@ -58,6 +59,7 @@ export function CommunityCollectionsView({ active }: { active: boolean }) {
     setScreen(next);
   };
   const back = () => setScreen({ kind: "grid" });
+  useSectionBack(back, active && screen.kind !== "grid", true);
   useEffect(() => {
     if (!active || screen.kind !== "grid" || !returnFocus.current) return;
     const frame = requestAnimationFrame(() => {

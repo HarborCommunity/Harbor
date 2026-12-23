@@ -125,6 +125,7 @@ async function fixture(
     "@/components/hover-tooltip": { HoverTooltip: unused },
   });
   dependencies["@/lib/i18n"].sourceTranslationKey = (key: string) => key;
+  add("@/lib/back-intercept", "lib/back-intercept.ts");
   add("@/lib/keyboard-navigation", "lib/keyboard-navigation.ts");
   const shared = add("@/views/settings/shared", "views/settings/shared.tsx");
   dependencies["./shared"] = dependencies["../../../shared"] = shared;

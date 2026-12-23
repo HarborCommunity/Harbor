@@ -1,3 +1,4 @@
+import { TvMenuKeys } from "@/components/tv-modal-close";
 import { ArrowDownToLine, Check, MoreHorizontal, RotateCw, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
@@ -171,6 +172,7 @@ export function HeroActionOverflow({
         createPortal(
           <div
             role="menu"
+            data-tv-focus-scope
             style={{ left: menu.x, top: menu.y }}
             onMouseDown={(e) => e.stopPropagation()}
             className="fixed z-[320] flex max-h-[min(70vh,480px)] w-[224px] flex-col overflow-y-auto rounded-xl border border-edge bg-elevated p-1 shadow-[0_18px_50px_-15px_rgba(0,0,0,0.7)] animate-popover-in"
@@ -297,6 +299,7 @@ export function HeroActionOverflow({
                 }}
               />
             )}
+            <TvMenuKeys onClose={() => setMenu(null)} />
           </div>,
           document.body,
         )}

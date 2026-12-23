@@ -219,6 +219,7 @@ async function withBack(
   function Shell() {
     useKeyboardNavigation({
       wrap: false,
+      windowsFirst: true,
       onBack: () => {
         if (given.canLeave === false) return false;
         left += 1;
@@ -358,6 +359,32 @@ test("what lies over the menu goes first", async () => {
     assert.deepEqual([closed, shut(), active(), page.left()], [1, false, "account", 0]);
     key("Escape")();
     assert.deepEqual([closed, shut(), page.left()], [1, true, 0]);
+  });
+});
+
+test("a small menu that closes itself goes before the menu it was opened from", async () => {
+  await withBack((page) => {
+    stand("account");
+    const account = el("account");
+    account.setAttribute("aria-haspopup", "menu");
+    account.setAttribute("aria-expanded", "true");
+    const close = (e: Event) => {
+      if ((e as KeyboardEvent).key === "Escape") account.setAttribute("aria-expanded", "false");
+    };
+    w.addEventListener("keydown", close);
+    try {
+      key("Escape")();
+      assert.deepEqual(
+        [account.getAttribute("aria-expanded"), shut(), page.left()],
+        ["false", false, 0],
+      );
+      key("Escape")();
+      assert.deepEqual([shut(), page.left()], [true, 0]);
+    } finally {
+      w.removeEventListener("keydown", close);
+      account.removeAttribute("aria-haspopup");
+      account.removeAttribute("aria-expanded");
+    }
   });
 });
 

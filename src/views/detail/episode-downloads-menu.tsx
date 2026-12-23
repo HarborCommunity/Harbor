@@ -1,3 +1,4 @@
+import { TvMenuKeys } from "@/components/tv-modal-close";
 import { ArrowDownToLine, CalendarClock, Check, Download, SlidersHorizontal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -82,6 +83,7 @@ export function EpisodeDownloadsMenu({ meta, episodes }: { meta: Meta; episodes:
         createPortal(
           <div
             role="menu"
+            data-tv-focus-scope
             style={{ left: menu.x, top: menu.y }}
             onMouseDown={(e) => e.stopPropagation()}
             className="fixed z-[320] flex w-[236px] flex-col rounded-xl border border-edge bg-elevated p-1 shadow-[0_18px_50px_-15px_rgba(0,0,0,0.7)] animate-popover-in"
@@ -123,6 +125,7 @@ export function EpisodeDownloadsMenu({ meta, episodes }: { meta: Meta; episodes:
                 }}
               />
             )}
+            <TvMenuKeys onClose={() => setMenu(null)} />
           </div>,
           document.body,
         )}

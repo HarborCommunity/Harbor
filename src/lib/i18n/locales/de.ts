@@ -1,3 +1,4 @@
+import discoverWords from "./de/discover-words";
 import readerTools from "./de/reader-tools";
 import seekSteps from "./de/seek-steps";
 import searchShortcuts from "./de/search-shortcuts";
@@ -503,6 +504,7 @@ const de: Record<string, string> = {
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
   ...themeHarbor,
+  ...discoverWords,
 };
 
 export default de;

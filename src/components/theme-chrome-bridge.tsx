@@ -167,6 +167,7 @@ function StatusPickerFloating() {
             setStatus(s);
             setAnchor(null);
           }}
+          onClose={() => setAnchor(null)}
         />
       </div>
     </div>,

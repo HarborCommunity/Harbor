@@ -1,3 +1,4 @@
+import discoverWords from "./vi/discover-words";
 import readerTools from "./vi/reader-tools";
 import seekSteps from "./vi/seek-steps";
 import searchShortcuts from "./vi/search-shortcuts";
@@ -497,6 +498,7 @@ const vi: Record<string, string> = {
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
   ...themeHarbor,
+  ...discoverWords,
 };
 
 export default vi;

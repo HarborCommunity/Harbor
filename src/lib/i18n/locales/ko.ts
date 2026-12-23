@@ -1,3 +1,4 @@
+import discoverWords from "./ko/discover-words";
 import readerTools from "./ko/reader-tools";
 import seekSteps from "./ko/seek-steps";
 import searchShortcuts from "./ko/search-shortcuts";
@@ -456,6 +457,7 @@ const ko: Record<string, string> = {
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
   ...themeHarbor,
+  ...discoverWords,
 };
 
 export default ko;

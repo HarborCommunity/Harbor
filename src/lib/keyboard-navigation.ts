@@ -1,5 +1,6 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { shouldHandleGlobalKeyboardEvent } from "@/lib/hotkeys";
+import { hasBackHandlers } from "@/lib/back-intercept";
 import { SFX } from "@/lib/sfx";
 import { isModalOverlayOpen, modalOverlayClose } from "@/lib/modal-overlay";
 import { stableCardNavigationRect } from "@/lib/poster-backdrop-expansion";
@@ -9,6 +10,7 @@ export type Dir = "up" | "down" | "left" | "right";
 
 const SELECTOR = [
   "a[href]",
+  "details > summary",
   "button:not([disabled])",
   'input:not([disabled]):not([type="hidden"])',
   "select:not([disabled])",
@@ -78,6 +80,16 @@ const LOCAL_KEYBOARD_SELECTOR = [
   '[role="tree"]',
   '[role="tablist"]',
 ].join(", ");
+
+/** Fields without text, whose value the browser changes with the arrow keys. */
+const ARROW_FIELD_SELECTOR = ["range", "radio", "checkbox", "number", "color", "date", "time"]
+  .map((type) => `input[type="${type}"]:not([disabled])`)
+  .join(", ");
+/** Left and right set the value, or move inside the field. */
+const SIDEWAYS_FIELD_SELECTOR = 'input[type="range"], input[type="date"], input[type="time"]';
+
+/** Focusable only so that they can be scrolled or carry a menu; Enter does nothing on them. */
+const BOX_SELECTOR = '[role="tabpanel"], [role="region"], [role="group"]';
 
 const AXIS_TOLERANCE = 24;
 
@@ -265,15 +277,40 @@ export function isSearchLikeField(el: HTMLElement | null) {
   );
 }
 
+/** Unseen until the mouse is near; index.css shows it while the focus is on it. */
+const WAITS_FOR_MOUSE = '.opacity-0[class*="group-hover"][class*=":opacity-100"]';
+
+/** Whether a button that waits for the mouse lies on another stop, as "Remove" does on a card. */
+function liesOnAnother(el: HTMLElement): boolean {
+  if (!el.matches(WAITS_FOR_MOUSE)) return false;
+  const { left, top, width, height } = el.getBoundingClientRect();
+  const x = left + width / 2;
+  const y = top + height / 2;
+  const group = el.closest(".group, [class*='group/']");
+  return Array.from(group?.querySelectorAll<HTMLElement>(SELECTOR) ?? []).some((other) => {
+    if (other === el) return false;
+    const box = other.getBoundingClientRect();
+    return x > box.left && x < box.right && y > box.top && y < box.bottom;
+  });
+}
+
 export function isVisible(el: HTMLElement) {
   if (!el.isConnected) return false;
   if (
     el.closest(
-      "[hidden], [inert], [aria-hidden='true'], [data-layer-inactive], [data-tv-skip='true'], [data-tv-skip], .hidden, .invisible, [class*='content-visibility']",
+      "[hidden], [inert], [aria-hidden='true'], [data-layer-inactive], [data-tv-skip='true'], [data-tv-skip], [class*='content-visibility']",
     )
   ) {
     return false;
   }
+
+  // What a closed fold-out hides still has a size, but cannot take the focus.
+  for (
+    let fold = el.closest("details");
+    fold;
+    fold = fold.parentElement?.closest("details") ?? null
+  )
+    if (!fold.open && !fold.querySelector(":scope > summary")?.contains(el)) return false;
 
   // Skip brand/logo buttons in TV navigation
   if (el.matches("button, a")) {
@@ -292,7 +329,7 @@ export function isVisible(el: HTMLElement) {
   if (
     style.display === "none" ||
     style.visibility === "hidden" ||
-    parseFloat(style.opacity) === 0
+    (parseFloat(style.opacity) === 0 && !el.matches(WAITS_FOR_MOUSE))
   ) {
     return false;
   }
@@ -306,7 +343,11 @@ export function isVisible(el: HTMLElement) {
 
 function isInSidebar(el: HTMLElement): boolean {
   if (el.closest("[data-tv-top-chrome]")) return false;
-  return !!el.closest("[data-harbor-sidebar], [data-tv-nav-zone], aside");
+  return !!sideMenuOf(el);
+}
+
+function sideMenuOf(el: HTMLElement): HTMLElement | null {
+  return el.closest<HTMLElement>("[data-harbor-sidebar], [data-tv-nav-zone], aside");
 }
 
 /** Horizontal top chrome (TopDock / Royal / etc.) — not the left sidebar. */
@@ -360,10 +401,32 @@ function getTopFocusScope(): HTMLElement | null {
   return scopes.length ? scopes[scopes.length - 1]! : null;
 }
 
+/** The dark ground behind an open window closes it on a click; Back does that for the keys. */
+function fillsWindow(el: HTMLElement): boolean {
+  const { left, top, right, bottom } = el.getBoundingClientRect();
+  return left <= 0 && top <= 0 && right >= window.innerWidth && bottom >= window.innerHeight;
+}
+
+/** What scrolls around `el` in an open window. The page behind it stays where it is. */
+function scrollerIn(root: HTMLElement, el: HTMLElement): HTMLElement | null {
+  for (let box: HTMLElement | null = el; box && root.contains(box); box = box.parentElement) {
+    const style = window.getComputedStyle(box);
+    if (/auto|scroll/.test(style.overflowY || style.overflow)) return box;
+  }
+  return null;
+}
+
 export function getFocusable(root: ParentNode = getTopFocusScope() ?? document): HTMLElement[] {
   const all = Array.from(root.querySelectorAll<HTMLElement>(SELECTOR)).filter(isVisible);
   const set = new Set(all);
-  return all.filter((el) => {
+  // As the only stop such a box would hide every button in it. An empty one stays a stop.
+  for (const el of all) {
+    if (el.matches(BOX_SELECTOR) && all.some((other) => other !== el && el.contains(other)))
+      set.delete(el);
+  }
+  return [...set].filter((el) => {
+    if (el.tagName === "BUTTON" && fillsWindow(el)) return false;
+    if (liesOnAnother(el)) return false;
     for (let p = el.parentElement; p; p = p.parentElement) {
       if (set.has(p)) return false;
     }
@@ -390,6 +453,14 @@ function getRect(el: HTMLElement) {
 
 function overlap(aStart: number, aEnd: number, bStart: number, bEnd: number) {
   return Math.max(0, Math.min(aEnd, bEnd) - Math.max(aStart, bStart));
+}
+
+/** Whether two things stand on one line, whichever of them is the taller one. */
+function shareLine(a: ReturnType<typeof getRect>, b: ReturnType<typeof getRect>): boolean {
+  return (
+    Math.abs(b.cy - a.cy) < Math.max(24, (a.bottom - a.top) * 0.6) ||
+    overlap(a.top, a.bottom, b.top, b.bottom) > 0
+  );
 }
 
 function findClosestByY(from: HTMLElement, candidates: HTMLElement[]): HTMLElement | null {
@@ -439,11 +510,10 @@ function hasHorizontalNeighborInRow(
 ): boolean {
   const src = getRect(active);
   const all = getFocusable(root).filter((el) => el !== active && !isInNav(el));
-  const rowSlop = Math.max(24, src.height * 0.6);
 
   return all.some((el) => {
     const dst = getRect(el);
-    if (Math.abs(dst.cy - src.cy) >= rowSlop) return false;
+    if (!shareLine(src, dst)) return false;
     return dir === "left" ? dst.cx < src.cx - 8 : dst.cx > src.cx + 8;
   });
 }
@@ -467,8 +537,19 @@ function getActiveModal(target: HTMLElement | null): HTMLElement | null {
   return visible[visible.length - 1] ?? null;
 }
 
-function isLocallyManaged(target: HTMLElement | null): boolean {
-  return !!target?.closest(LOCAL_KEYBOARD_SELECTOR);
+function isLocallyManaged(target: HTMLElement | null, dir: Dir | null = null): boolean {
+  const owner = target?.closest(LOCAL_KEYBOARD_SELECTOR);
+  if (!owner) return false;
+  if (owner.matches('[role="menu"][data-tv-focus-scope]')) return false;
+  if (!dir || !owner.matches('[role="tablist"]')) return true;
+  // Tabs lie side by side: up and down leave them, and so does the way out at either end.
+  // A row that moves between its tabs itself keeps the others out of the tab order.
+  if (!target || dir === "up" || dir === "down") return false;
+  const tabs = [...owner.querySelectorAll<HTMLElement>('[role="tab"]')];
+  return (
+    tabs.some((tab) => tab.tabIndex < 0) &&
+    tabs.some((tab) => isTargetInHorizontalDirection(target, tab, dir))
+  );
 }
 
 function getDirection(e: KeyboardEvent): Dir | null {
@@ -526,8 +607,59 @@ export function focusNavChrome() {
   }
 }
 
-/** Focus the page's primary control (Play, etc.) or first content focusable. */
-export function focusTvPageDefault(): void {
+const LAYER_SELECTOR = ".harbor-layer-active";
+
+type Left = { el: HTMLElement; name: string; cx: number; cy: number };
+
+/** The button each open page was left from, by how deep the page lies. A page that waits under
+ *  another one is thrown away after a while and drawn anew, so the button's name and its place
+ *  on the page are kept as well. */
+const leftFrom = new Map<number, Left>();
+let pageDepth = 0;
+
+/** Tells which page the keys are on. One that opens anew has nothing to come back to yet. */
+export function turnTvPage(depth: number, resume: boolean): void {
+  pageDepth = depth;
+  if (!resume) leftFrom.delete(depth);
+}
+
+function leftOf(el: HTMLElement): Left {
+  const { cx, cy } = getRect(el);
+  const name = (el.getAttribute("aria-label") ?? el.textContent ?? "").trim();
+  return { el, name, cx, cy: cy + (el.closest("main")?.scrollTop ?? 0) };
+}
+
+/** The button one left from, or the same one drawn anew. */
+function findReturn(layer: Element, left: Left): HTMLElement | null {
+  if (layer.contains(left.el) && isVisible(left.el)) return left.el;
+  if (!left.name) return null;
+  return (
+    getFocusable(layer).find((el) => {
+      const now = leftOf(el);
+      return now.name === left.name && Math.abs(now.cy - left.cy) < window.innerHeight;
+    }) ?? null
+  );
+}
+
+/** What stands nearest to the middle of the window, where the keys had their button. */
+function nearestOnScreen(layer: Element, left: Left): HTMLElement | null {
+  const off = (el: HTMLElement) => {
+    const { cx, cy } = getRect(el);
+    return Math.abs(cy - window.innerHeight / 2) * 10 + Math.abs(cx - left.cx);
+  };
+  return getFocusable(layer)
+    .filter((el) => {
+      const { cy } = getRect(el);
+      return cy > 0 && cy < window.innerHeight;
+    })
+    .reduce<HTMLElement | null>((best, el) => (best && off(best) <= off(el) ? best : el), null);
+}
+
+/**
+ * Focus the button the page was left from, else its primary control (Play, etc.) or first content
+ * focusable. With `wait` nothing happens while a page that is being drawn anew lacks that button.
+ */
+export function focusTvPageDefault({ wait = false }: { wait?: boolean } = {}): void {
   if (!hasTvNavigationIntent) return;
   ensureFocusStyles();
   const scope = getTopFocusScope();
@@ -536,6 +668,17 @@ export function focusTvPageDefault(): void {
     const first = getInitialFocus(scoped);
     if (first) focusElement(first);
     return;
+  }
+  const layer = document.querySelector(LAYER_SELECTOR);
+  const left = leftFrom.get(pageDepth);
+  if (layer && left) {
+    const same = findReturn(layer, left);
+    if (!same && wait) return;
+    const back = same ?? nearestOnScreen(layer, left);
+    if (back) {
+      focusElement(back, "nearest");
+      return;
+    }
   }
   const marked = document.querySelector<HTMLElement>("[data-tv-initial-focus]");
   if (marked && isVisible(marked)) {
@@ -557,6 +700,58 @@ export function focusTvPageDefault(): void {
 const MODAL_CLOSE_SELECTOR = "[data-tv-modal-close]";
 
 /** Close the top TV focus-scoped modal via its close control, if any. */
+const POPUP_SELECTOR = '[role="menu"], [role="listbox"], [data-dropdown-menu]';
+/** Long enough for a window's way out. */
+const CLOSING_MS = 400;
+
+/** The button each open window was entered from. */
+const enteredFrom = new WeakMap<HTMLElement, HTMLElement>();
+/** Windows that did nothing when they were asked to close. */
+const deaf = new WeakSet<HTMLElement>();
+let passingEscape = false;
+
+function openWindow(): HTMLElement | null {
+  const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const modal = getActiveModal(active);
+  if (modal && !modal.closest("[data-harbor-player]")) return modal;
+  const popup = active?.closest<HTMLElement>(POPUP_SELECTOR);
+  if (popup) return popup;
+  return active?.matches('[aria-haspopup][aria-expanded="true"]') ? active : null;
+}
+
+/**
+ * Most windows and menus close themselves on Escape and register nowhere, so Back has to be
+ * offered to them before it means the page. False when nothing is open that would answer.
+ */
+function offerBackToWindow(event?: KeyboardEvent): boolean {
+  const open = openWindow();
+  if (!open || deaf.has(open)) return false;
+  const before = open.outerHTML;
+  window.setTimeout(() => {
+    if (open.isConnected && isVisible(open)) {
+      if (open.outerHTML === before) deaf.add(open);
+      return;
+    }
+    const button = enteredFrom.get(open);
+    if (button?.isConnected && document.activeElement === document.body)
+      focusElement(button, "nearest");
+  }, CLOSING_MS);
+  if (event?.key === "Escape") return true;
+  event?.preventDefault();
+  event?.stopPropagation();
+  passingEscape = true;
+  (document.activeElement ?? document.body).dispatchEvent(
+    new KeyboardEvent("keydown", {
+      key: "Escape",
+      code: "Escape",
+      bubbles: true,
+      cancelable: true,
+    }),
+  );
+  passingEscape = false;
+  return true;
+}
+
 function closeTopFocusScope(): boolean {
   if (isModalOverlayOpen()) {
     void modalOverlayClose();
@@ -583,12 +778,28 @@ function ensureFocusStyles() {
   // TV rings are keyboard/remote affordances. Pointer modality (mouse/touch)
   // keeps native focus visuals, so every ring rule is scoped to non-pointer.
   style.textContent = `
+    /*
+     * Lifts what has no place of its own. In a layer below the utilities, because
+     * outside the layers it would beat an absolute or fixed place: the button would
+     * leave its corner, push its neighbours, or shrink to nothing and get lost.
+     */
+    @layer base {
+      html:not([data-input-modality="pointer"])
+        :is(
+          [data-tv-focused="true"],
+          [data-tv-search-nav-focused="true"],
+          [data-tv-search-editing-focused="true"],
+          [data-search-editing="true"]
+        ) {
+        z-index: 20;
+        position: relative;
+      }
+    }
+
     html:not([data-input-modality="pointer"]) [data-tv-focused="true"] {
       outline: none !important;
       box-shadow: inset 0 0 0 2px var(--color-accent) !important;
       transition: box-shadow 120ms ease;
-      z-index: 20;
-      position: relative;
     }
 
     /*
@@ -599,8 +810,6 @@ function ensureFocusStyles() {
       outline: none !important;
       box-shadow: inset 0 0 0 2px var(--color-accent) !important;
       transition: box-shadow 120ms ease;
-      z-index: 20;
-      position: relative;
     }
 
     html:not([data-input-modality="pointer"]) [data-tv-search-nav-focused="true"] [data-tv-focused="true"] {
@@ -613,8 +822,6 @@ function ensureFocusStyles() {
       outline: none !important;
       box-shadow: inset 0 0 0 2px var(--color-accent) !important;
       transition: box-shadow 120ms ease;
-      z-index: 20;
-      position: relative;
     }
 
     /*
@@ -751,6 +958,7 @@ function focusElement(el: HTMLElement, scroll: "center" | "nearest" | "none" = "
     borrowRadius(el);
   }
   lastFocusedEl = el;
+  if (el.closest(LAYER_SELECTOR)) leftFrom.set(pageDepth, leftOf(el));
 
   if (el.hasAttribute("data-focused-card")) {
     document.getElementById("root")?.setAttribute("data-card-focus-active", "");
@@ -777,8 +985,12 @@ function focusElement(el: HTMLElement, scroll: "center" | "nearest" | "none" = "
   if (suppressFocusScroll) return;
 
   if (isInHero(el)) {
-    window.scrollTo({ top: 0, left: 0, behavior: "smooth" });
-    return;
+    // The page scrolls in its own box, not in the window.
+    const page = el.closest("main");
+    if (!page || getRect(el).bottom + page.scrollTop <= page.clientHeight) {
+      (page ?? window).scrollTo({ top: 0, left: 0, behavior: "smooth" });
+      return;
+    }
   }
   // Fixed top chrome must not scroll the page.
   if (isInTopChrome(el)) return;
@@ -875,16 +1087,56 @@ function exitSearchEditMode() {
   focusElement(el);
 }
 
+/**
+ * Something wide shares so much width with everything above and below it that it wins from any
+ * distance. What lies on the way there comes first, or a short row of choices is skipped. The
+ * other way round, something wide that lies between two small ones is not skipped either.
+ */
+function notPast(
+  from: HTMLElement,
+  best: HTMLElement,
+  candidates: HTMLElement[],
+  dir: Dir,
+): HTMLElement {
+  const src = getRect(from);
+  const dst = getRect(best);
+  const wide = window.innerWidth / 4;
+  const [upper, lower] = dir === "down" ? [src, dst] : [dst, src];
+  const between = candidates.filter((el) => {
+    if (el === from || el === best) return false;
+    const mid = getRect(el);
+    if (mid.top < upper.bottom - 1 || mid.bottom > lower.top + 1) return false;
+    if (dst.right - dst.left >= wide) return true;
+    return mid.right - mid.left >= wide && overlap(src.left, src.right, mid.left, mid.right) > 0;
+  });
+  return findBest(from, between, dir) ?? best;
+}
+
+/**
+ * Where a button of the side menu stands for one that does not scroll with it: a line that is
+ * scrolled out of sight waits at the edge of its list, in its order.
+ */
+function menuRect(el: HTMLElement, other: HTMLElement): ReturnType<typeof getRect> {
+  const rect = getRect(el);
+  const menu = sideMenuOf(el);
+  const list = menu && scrollerIn(menu, el);
+  if (!list || list.contains(other)) return rect;
+  const box = list.getBoundingClientRect();
+  const past = Math.max(0, rect.bottom - box.bottom) || Math.min(0, rect.top - box.top);
+  const up = past * 0.999;
+  return { ...rect, top: rect.top - up, bottom: rect.bottom - up, cy: rect.cy - up };
+}
+
 function findBest(focused: HTMLElement, candidates: HTMLElement[], dir: Dir): HTMLElement | null {
-  const src = getRect(focused);
   let best: HTMLElement | null = null;
   let bestScore = Number.POSITIVE_INFINITY;
   const horizontal = dir === "left" || dir === "right";
-  const rowSlop = Math.max(24, src.height * 0.6);
+  const still = isInSidebar(focused) ? null : getRect(focused);
 
   for (const el of candidates) {
     if (el === focused) continue;
-    const dst = getRect(el);
+    const src = still ?? menuRect(focused, el);
+    const dst = still ? getRect(el) : menuRect(el, focused);
 
     if (dir === "right" && dst.cx <= src.cx + AXIS_TOLERANCE) continue;
     if (dir === "left" && dst.cx >= src.cx - AXIS_TOLERANCE) continue;
@@ -892,7 +1144,7 @@ function findBest(focused: HTMLElement, candidates: HTMLElement[], dir: Dir): HT
     if (dir === "up" && dst.cy >= src.cy - AXIS_TOLERANCE) continue;
 
     // Shelves: Left/Right stay on the current row — never hop to the next shelf.
-    if (horizontal && Math.abs(dst.cy - src.cy) >= rowSlop) continue;
+    if (horizontal && !shareLine(src, dst)) continue;
 
     const primary =
       dir === "right"
@@ -915,7 +1167,14 @@ function findBest(focused: HTMLElement, candidates: HTMLElement[], dir: Dir): HT
       best = el;
     }
   }
-  return best;
+  return best && !horizontal && still ? notPast(focused, best, candidates, dir) : best;
+}
+
+/** Whether `el` hangs in the window, over a page that scrolls away under it with `active`. */
+function floatsOver(el: HTMLElement, active: HTMLElement): boolean {
+  for (let p: HTMLElement | null = el; p; p = p.parentElement)
+    if (window.getComputedStyle(p).position === "fixed") return !p.contains(active);
+  return false;
 }
 
 function getSpatialOrder(list: HTMLElement[]) {
@@ -938,7 +1197,9 @@ export function moveFocus(dir: Dir, wrap: boolean = true): void {
     isVisible(rawActive)
       ? rawActive
       : null;
-  const root = getActiveModal(active) ?? getTopFocusScope() ?? document;
+  const modal = getActiveModal(active);
+  if (modal && active && !modal.contains(active)) enteredFrom.set(modal, active);
+  const root = modal ?? getTopFocusScope() ?? document;
   const scroll = dir === "left" || dir === "right" ? "nearest" : "center";
   const horizontalDir = dir === "left" || dir === "right" ? dir : null;
 
@@ -1045,6 +1306,15 @@ export function moveFocus(dir: Dir, wrap: boolean = true): void {
   }
 
   if (!active || !all.includes(active)) {
+    // The button in use is gone, or its page is still being drawn: carry on where one was.
+    const left = leftFrom.get(pageDepth);
+    const layer = left && root === document ? document.querySelector(LAYER_SELECTOR) : null;
+    const near = left && layer ? nearestOnScreen(layer, left) : null;
+    if (near) {
+      SFX.navigate(dir, getSoundType(near));
+      focusElement(near, "nearest");
+      return;
+    }
     // Prefer page primary CTA over DOM-order (avoids sidebar collapse).
     if (zone === "content") {
       const marked = document.querySelector<HTMLElement>("[data-tv-initial-focus]");
@@ -1069,6 +1339,12 @@ export function moveFocus(dir: Dir, wrap: boolean = true): void {
   }
 
   if (zone === "hero" && (dir === "up" || dir === "down")) {
+    const inside = findBest(active, all, dir);
+    if (inside) {
+      SFX.navigate(dir, getSoundType(inside));
+      focusElement(inside, scroll);
+      return;
+    }
     if (dir === "down") {
       const contentItems = getFocusableInZone("content", root);
       const target = findClosestByX(active, contentItems) ?? getInitialFocus(contentItems);
@@ -1111,7 +1387,17 @@ export function moveFocus(dir: Dir, wrap: boolean = true): void {
     }
   }
 
-  const best = findBest(active, all, dir);
+  // A floating button ("Back to top") lies between two rows wherever the page stands. Only
+  // the end of the page leads to it, or it would catch the keys on their way down.
+  let onPage = all;
+  let floating: HTMLElement | null = null;
+  let best = findBest(active, onPage, dir);
+  while (best && zone === "content" && !horizontalDir && floatsOver(best, active)) {
+    const over = best;
+    floating ??= over;
+    onPage = onPage.filter((el) => el !== over);
+    best = findBest(active, onPage, dir);
+  }
   if (best) {
     SFX.navigate(dir, getSoundType(best));
     focusElement(best, scroll);
@@ -1145,9 +1431,9 @@ export function moveFocus(dir: Dir, wrap: boolean = true): void {
   // Content with nowhere below: try finding any focusable item below active, or scroll
   if (dir === "down" && zone === "content") {
     const src = getRect(active);
-    const below = all.filter((el) => {
+    const below = onPage.filter((el) => {
       const dst = getRect(el);
-      return dst.top >= src.bottom - AXIS_TOLERANCE || dst.cy > src.cy + AXIS_TOLERANCE;
+      return dst.cy > src.cy + 8 && dst.top >= src.bottom - AXIS_TOLERANCE;
     });
     if (below.length > 0) {
       const target = findClosestByX(active, below) ?? below[0];
@@ -1157,11 +1443,20 @@ export function moveFocus(dir: Dir, wrap: boolean = true): void {
         return;
       }
     }
-    const scroller = document.querySelector<HTMLElement>("main") ?? document.documentElement;
+    const scroller =
+      root instanceof HTMLElement
+        ? scrollerIn(root, active)
+        : (document.querySelector<HTMLElement>("main") ?? document.documentElement);
     if (scroller && scroller.scrollHeight > scroller.scrollTop + scroller.clientHeight + 40) {
       scroller.scrollBy({ top: 340, behavior: "smooth" });
       return;
     }
+  }
+
+  if (floating) {
+    SFX.navigate(dir, getSoundType(floating));
+    focusElement(floating, "none");
+    return;
   }
 
   if (wrap) {
@@ -1215,6 +1510,8 @@ function closeHiddenMenu(): boolean {
 type TVNavigationOptions = {
   enabled?: boolean;
   wrap?: boolean;
+  /** Back is offered to an open window or menu before it means the page. */
+  windowsFirst?: boolean;
   arrows?: boolean;
   onBack?: () => boolean;
   onBackToNav?: () => void;
@@ -1253,8 +1550,29 @@ export function useTvFocusScope(open: boolean, rootRef: RefObject<HTMLElement | 
   }, [open, rootRef]);
 }
 
+/** Hands the keys to a menu that was opened with them, and back to its button afterwards. */
+export function holdTvMenu(menu: HTMLElement): () => void {
+  const opener = document.activeElement;
+  if (!navEnabled || inputModality === "pointer") return () => {};
+  // A list under a text field belongs to the typing.
+  if (!(opener instanceof HTMLElement) || isEditable(opener)) return () => {};
+  const id = window.requestAnimationFrame(() => {
+    if (menu.contains(document.activeElement)) return;
+    const first = getInitialFocus(getFocusable(menu));
+    if (first) focusElement(first, "nearest");
+  });
+  return () => {
+    window.cancelAnimationFrame(id);
+    const active = document.activeElement;
+    const lost = !active || active === document.body || menu.contains(active);
+    if (lost && opener.isConnected) focusElement(opener, "nearest");
+  };
+}
+
 export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
   const { enabled = true, wrap = true, arrows = true, onBack, onBackToNav } = options;
+  const windowsFirstRef = useRef(false);
+  windowsFirstRef.current = options.windowsFirst ?? false;
   const onBackRef = useRef(onBack);
   const onBackToNavRef = useRef(onBackToNav);
   const wrapRef = useRef(wrap);
@@ -1312,9 +1630,15 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
     if (!enabled) return;
     const owner = {};
 
-    const runBack = () => {
+    const runBack = (event?: KeyboardEvent) => {
       SFX.close();
-      if (closeTopFocusScope()) return true;
+      const swallow = () => {
+        // Always swallow Back/Escape so WebView/OS never treat it as close-app.
+        event?.preventDefault();
+        event?.stopPropagation();
+        return true;
+      };
+      if (closeTopFocusScope()) return swallow();
       const modal = getActiveModal(
         document.activeElement instanceof HTMLElement ? document.activeElement : null,
       );
@@ -1322,11 +1646,14 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
         const closer = modal.querySelector<HTMLElement>(MODAL_CLOSE_SELECTOR);
         if (closer) {
           closer.click();
-          return true;
+          return swallow();
         }
         // Dialog without an explicit closer (e.g. search before TvModalClose) —
         // fall through to onBack so App can dismiss it.
-      } else if (closeHiddenMenu()) return true;
+      }
+      if (windowsFirstRef.current && !hasBackHandlers() && offerBackToWindow(event)) return true;
+      swallow();
+      if (!modal && closeHiddenMenu()) return true;
       const handled = onBackRef.current ? onBackRef.current() : false;
       // The navigation lies behind a window that has no closer of its own.
       if (!handled && !modal?.matches('[aria-modal="true"]')) {
@@ -1353,7 +1680,7 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
     remoteBackOwner = owner;
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented) return;
+      if (e.defaultPrevented || passingEscape) return;
       if (e.altKey || e.ctrlKey || e.metaKey) return;
       // These portals own their nearest-layer Back behavior. App's capture
       // listener mounts first, so even Escape must reach the owning surface.
@@ -1391,8 +1718,21 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
       /*
        * Search Overlay is a direct typing surface, not a TV navigation surface.
        * Keep the global Back/Escape behavior, but pass every other key directly
-       * to the input, including arrows, text, Enter and Backspace.
+       * to the input, including text, Enter, Backspace, left and right. Up and down
+       * do nothing in a field of one line: they lead to the results.
        */
+      const leaving = e.isComposing || e.key === "Process" ? null : getDirection(e);
+      if (isSearchOverlayAutoText && (leaving === "up" || leaving === "down")) {
+        if (!arrowsRef.current) return;
+        e.preventDefault();
+        e.stopPropagation();
+        active.removeAttribute("data-search-editing");
+        activeSearchEditEl = null;
+        clearSearchVisualFocus();
+        moveFocus(leaving, wrapRef.current);
+        return;
+      }
+
       if (isSearchOverlayAutoText) {
         clearSearchNavMode(active);
         activeSearchEditEl = active;
@@ -1421,22 +1761,20 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
       }
 
       if (isBackKey(e)) {
-        // Always swallow Back/Escape so WebView/OS never treat it as close-app.
-        e.preventDefault();
-        e.stopPropagation();
         // A held key repeats keydown. Once the first press closes the top layer
         // (e.g. player chat history), a repeat would fall through to leaving
         // the player. The player's own shortcut handler ignores repeats too.
-        if (e.repeat) return;
-        runBack();
+        if (e.repeat) {
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
+        runBack(e);
         return;
       }
 
-      const targetIsRange =
-        target instanceof HTMLInputElement &&
-        target.type === "range" &&
-        !target.disabled &&
-        document.activeElement === target;
+      const targetIsArrowField =
+        !!target?.matches(ARROW_FIELD_SELECTOR) && document.activeElement === target;
 
       const targetIsSelect =
         target instanceof HTMLSelectElement &&
@@ -1454,16 +1792,16 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
         !document.querySelector(
           '[data-reader-panel],[data-reader-keyboard-overlay],[data-dropdown-menu],dialog[open],[aria-modal="true"]',
         ) &&
-        !targetIsRange &&
+        !targetIsArrowField &&
         !targetIsSelect &&
         !isEditable(target) &&
         !isLocallyManaged(target)
       )
         return;
 
-      if (dir && (targetIsRange || targetIsSelect)) {
+      if (dir && (targetIsArrowField || targetIsSelect)) {
         if (!arrowsRef.current) return;
-        if (targetIsRange && (dir === "left" || dir === "right")) return;
+        if ((dir === "left" || dir === "right") && target?.matches(SIDEWAYS_FIELD_SELECTOR)) return;
         e.preventDefault();
         e.stopPropagation();
         moveFocus(dir, wrapRef.current);
@@ -1478,8 +1816,15 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
         return;
       }
 
+      if (e.key === "Enter" && target?.matches('input[type="radio"], input[type="checkbox"]')) {
+        e.preventDefault();
+        e.stopPropagation();
+        target.click();
+        return;
+      }
+
       if (!isNavigatingSearch && !shouldHandleGlobalKeyboardEvent(e)) return;
-      if (isLocallyManaged(target)) return;
+      if (isLocallyManaged(target, dir)) return;
       if (activeIsSearch && isEditingSearch) return;
       if (isEditable(target) && !isSearchLikeField(target)) return;
 
@@ -1533,8 +1878,9 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
       const nativeClickable = currentActive.matches(
         'button, a[href], input[type="button"], input[type="submit"], input[type="checkbox"], input[type="radio"]',
       );
-      if (e.key === " " && nativeClickable) return;
-      if (e.key === "Enter" && nativeClickable) return;
+      // Inside a card that is a button too, the card would take the same press for itself.
+      const inCard = !!currentActive.parentElement?.closest('[role="button"]');
+      if (nativeClickable && !inCard) return;
 
       e.preventDefault();
       e.stopPropagation();

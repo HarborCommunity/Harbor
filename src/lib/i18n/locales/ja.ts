@@ -1,3 +1,4 @@
+import discoverWords from "./ja/discover-words";
 import readerTools from "./ja/reader-tools";
 import seekSteps from "./ja/seek-steps";
 import searchShortcuts from "./ja/search-shortcuts";
@@ -497,6 +498,7 @@ const ja: Record<string, string> = {
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
   ...themeHarbor,
+  ...discoverWords,
 };
 
 export default ja;

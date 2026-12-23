@@ -1,3 +1,4 @@
+import { TvMenuKeys } from "@/components/tv-modal-close";
 import { DmUnreadBadge } from "@/components/dm/dm-unread-badge";
 import { useEffect, useState } from "react";
 import {
@@ -144,6 +145,7 @@ export function AccountMenuPanel({
   return (
     <>
       <div
+        data-tv-focus-scope
         className={`harbor-profile-dropdown absolute z-40 overflow-hidden rounded-md bg-elevated ring-1 ring-edge shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)] ${positionClass}`}
       >
         {showHeader && (
@@ -376,6 +378,7 @@ export function AccountMenuPanel({
             ) : null}
           </div>
         )}
+        <TvMenuKeys onClose={() => setMenuOpen(false)} />
       </div>
     </>
   );

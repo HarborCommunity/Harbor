@@ -202,6 +202,7 @@ import {
   useKeyboardNavigation,
   tvFocus,
   focusTvPageDefault,
+  turnTvPage,
   isVisible,
 } from "@/lib/keyboard-navigation";
 import { enterBigPicture, useBigPicture } from "@/lib/big-picture";
@@ -1035,6 +1036,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
     player,
     setView,
     openSettings,
+    navDepth,
     canGoBack,
     goBack,
     canGoForward,
@@ -1140,11 +1142,20 @@ function Shell({ onReady }: { onReady?: () => void }) {
   useKeyboardNavigation({
     enabled: settings.tvNavigation && !player && !picker && !bigPicture,
     wrap: false,
+    windowsFirst: true,
     onBack: handleTvBack,
     onBackToNav: handleTvBackToNav,
   });
 
+  const page = `${topKind} ${meta?.id ?? ""}`;
+  const lastPage = useRef({ page, navDepth });
   useEffect(() => {
+    const last = lastPage.current;
+    lastPage.current = { page, navDepth };
+    turnTvPage(
+      navDepth,
+      navDepth < last.navDepth || (navDepth === last.navDepth && page === last.page),
+    );
     if (!settings.tvNavigation || searchOpen || topKind === "player" || picker || bigPicture)
       return;
     const active = document.activeElement;
@@ -1160,11 +1171,12 @@ function Shell({ onReady }: { onReady?: () => void }) {
       if (current instanceof HTMLElement && current !== document.body && isVisible(current)) {
         return;
       }
-      focusTvPageDefault();
+      // A page drawn anew needs a moment until it stands where it was scrolled to.
+      focusTvPageDefault({ wait: attempts < 15 });
       const after = document.activeElement;
       if (
         (!after || after === document.body || !isVisible(after as HTMLElement)) &&
-        attempts++ < 10
+        attempts++ < 25
       ) {
         timerId = window.setTimeout(tryFocus, 100);
       }
@@ -1175,7 +1187,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
       if (frameId !== null) window.cancelAnimationFrame(frameId);
       if (timerId !== null) window.clearTimeout(timerId);
     };
-  }, [settings.tvNavigation, topKind, meta?.id, searchOpen, picker, bigPicture]);
+  }, [settings.tvNavigation, topKind, navDepth, page, searchOpen, picker, bigPicture]);
 
   useEffect(() => {
     SFX.setTheme(settings.soundTheme);
