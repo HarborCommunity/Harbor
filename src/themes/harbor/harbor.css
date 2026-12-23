@@ -19,6 +19,34 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"])
   row-gap: 16px;
 }
 
+/* One left edge: a row starts where the page's own headings do. The browser cuts a row at its box, so
+   the box reaches 9px past the cards on both sides instead of the cards standing 9px in. */
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  [data-harbor-shell]:not([data-kids="on"]):not([data-row-cards="tv"])
+  .harbor-row-shell:not([data-kids="on"] *):not(.games-view *) {
+  padding-inline: 9px;
+  margin-inline: -9px;
+}
+
+/* Sections that stand in to line up with the rows. */
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  [data-harbor-shell]:not([data-kids="on"]):not([data-row-cards="tv"])
+  .ps-\[9px\]:not(.harbor-row-shell):not([data-kids="on"] *),
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  [data-harbor-shell]:not([data-kids="on"]):not([data-row-cards="tv"])
+  .christmas-advent:not([data-kids="on"] *),
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  [data-harbor-shell]:not([data-kids="on"]):not([data-row-cards="tv"])
+  .christmas-music:not([data-kids="on"] *) {
+  padding-inline-start: 0;
+}
+
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  [data-harbor-shell]:not([data-kids="on"]):not([data-row-cards="tv"])
+  .christmas-hero:not([data-kids="on"] *) {
+  padding-inline-start: 48px;
+}
+
 html[data-theme-card="harbor"]:not([data-big-picture="true"])
   [data-harbor-shell]:not([data-kids="on"]):not([data-row-cards="tv"])
   .harbor-row-title:not([data-kids="on"] *),
