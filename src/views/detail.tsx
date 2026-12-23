@@ -163,6 +163,7 @@ import { orderByReason, useGraphReasons } from "./detail/use-graph-reasons";
 import { MediaGallery } from "./detail/media-gallery";
 import { useTitleBackdrop } from "@/lib/title-backdrop";
 import { anilistAnimeEntry } from "@/lib/anilist/entry";
+import { htmlToText } from "@/lib/html-text";
 import { useTitleLogo } from "@/lib/title-logo";
 import { useStableAsset, toHiResBackdrop } from "@/lib/use-stable-asset";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
@@ -1596,9 +1597,8 @@ function DetailContent({
         setAnimeCatalog({
           id: meta.id,
           description: entry.description
-            ?.replace(/<[^>]+>/g, " ")
-            .replace(/\s+/g, " ")
-            .trim(),
+            ? htmlToText(entry.description).replace(/\s+/g, " ")
+            : undefined,
           background: entry.bannerImage ?? undefined,
         });
       })

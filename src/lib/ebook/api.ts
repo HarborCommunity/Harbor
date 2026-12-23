@@ -1,5 +1,6 @@
 import { anilistRequest } from "@/lib/anilist/client";
 import { animeRelations } from "@/lib/anilist/relations";
+import { htmlToText } from "@/lib/html-text";
 import { getUiLanguage } from "@/lib/i18n";
 import { safeFetch } from "@/lib/safe-fetch";
 import { setItemWithRecovery } from "@/lib/storage-recovery";
@@ -431,11 +432,7 @@ function cacheMetadataForSources(sources: EBook[], metadata: EBook[], complete =
 }
 
 function clean(text: string | null): string {
-  return (text ?? "")
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<[^>]+>/g, "")
-    .replace(/\n\s*\n+/g, "\n")
-    .trim();
+  return htmlToText((text ?? "").replace(/<br\s*\/?>/gi, "\n")).replace(/\n\s*\n+/g, "\n");
 }
 
 function fuzzyDate(value: RawEBook["startDate"]): string | undefined {
