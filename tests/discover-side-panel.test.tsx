@@ -113,5 +113,6 @@ test("three pictures and no picture of the title's own leave no empty field", as
 test("a title without any picture keeps an empty field", async () => {
   await show([], {});
   assert.deepEqual(names(), []);
+  assert.equal(host.querySelectorAll('[class*="bg-elevated/45"]').length, 1);
   assert.equal(host.querySelectorAll("button").length, 0);
 });
