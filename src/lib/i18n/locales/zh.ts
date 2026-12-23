@@ -1,4 +1,5 @@
 import discoverWords from "./zh/discover-words";
+import playerWords from "./zh/player-words";
 import readerTools from "./zh/reader-tools";
 import seekSteps from "./zh/seek-steps";
 import searchShortcuts from "./zh/search-shortcuts";
@@ -446,6 +447,7 @@ const zh: Record<string, string> = {
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
   ...discoverWords,
+  ...playerWords,
 };
 
 export default zh;

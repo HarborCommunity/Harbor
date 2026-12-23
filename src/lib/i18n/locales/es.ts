@@ -1,4 +1,5 @@
 import discoverWords from "./es/discover-words";
+import playerWords from "./es/player-words";
 import readerTools from "./es/reader-tools";
 import seekSteps from "./es/seek-steps";
 import searchShortcuts from "./es/search-shortcuts";
@@ -493,6 +494,7 @@ const es: Record<string, string> = {
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
   ...discoverWords,
+  ...playerWords,
 };
 
 export default es;
