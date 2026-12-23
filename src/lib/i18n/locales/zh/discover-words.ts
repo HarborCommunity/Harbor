@@ -20,6 +20,8 @@ const discoverWords: Record<string, string> = {
     "每年 12 月，美国国会图书馆都会选出二十五部具有文化、历史或美学意义的影片并加以保存。每部影片都附有图书馆关于入选理由的说明。",
   "Add a TMDB key in Settings to see the artists behind this award.":
     "在设置中添加 TMDB 密钥，即可查看该奖项的相关艺人。",
+  "More from {name}": "{name} 的更多作品",
+  "Starring {name}": "{name} 主演",
 };
 
 export default discoverWords;

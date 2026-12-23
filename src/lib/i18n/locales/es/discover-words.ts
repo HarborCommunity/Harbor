@@ -20,6 +20,8 @@ const discoverWords: Record<string, string> = {
     "Cada diciembre, la Biblioteca del Congreso elige veinticinco películas por su importancia cultural, histórica o estética, y las conserva. Cada una lleva la nota de la propia Biblioteca sobre por qué fue elegida.",
   "Add a TMDB key in Settings to see the artists behind this award.":
     "Agrega una clave de TMDB en Configuración para ver a los artistas detrás de este premio.",
+  "More from {name}": "Más de {name}",
+  "Starring {name}": "Con {name}",
 };
 
 export default discoverWords;

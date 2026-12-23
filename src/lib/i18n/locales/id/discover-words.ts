@@ -20,6 +20,8 @@ const discoverWords: Record<string, string> = {
     "Setiap Desember, Library of Congress memilih dua puluh lima film yang penting secara budaya, sejarah, atau estetika, lalu melestarikannya. Setiap film disertai catatan dari Library tentang alasan film itu dipilih.",
   "Add a TMDB key in Settings to see the artists behind this award.":
     "Tambahkan kunci TMDB di Pengaturan untuk melihat para seniman di balik penghargaan ini.",
+  "More from {name}": "Lainnya dari {name}",
+  "Starring {name}": "Dibintangi {name}",
 };
 
 export default discoverWords;

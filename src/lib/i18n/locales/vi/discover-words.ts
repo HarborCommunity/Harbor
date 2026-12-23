@@ -20,6 +20,8 @@ const discoverWords: Record<string, string> = {
     "Mỗi tháng 12, Thư viện Quốc hội Hoa Kỳ chọn hai mươi lăm phim có ý nghĩa về văn hóa, lịch sử hoặc thẩm mỹ và bảo tồn chúng. Mỗi phim đều có ghi chú của Thư viện về lý do được chọn.",
   "Add a TMDB key in Settings to see the artists behind this award.":
     "Thêm khóa TMDB trong Cài đặt để xem các nghệ sĩ đứng sau giải thưởng này.",
+  "More from {name}": "Thêm phim của {name}",
+  "Starring {name}": "Có sự tham gia của {name}",
 };
 
 export default discoverWords;

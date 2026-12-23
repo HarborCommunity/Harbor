@@ -12,6 +12,8 @@ const discoverWords: Record<string, string> = {
   "Critically acclaimed, all time": "Critically acclaimed, all time",
   "Add a TMDB key in Settings to see the artists behind this award.":
     "Add a TMDB key in Settings to see the artists behind this award.",
+  "More from {name}": "More from {name}",
+  "Starring {name}": "Starring {name}",
 };
 
 export default discoverWords;

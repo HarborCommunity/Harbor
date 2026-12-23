@@ -20,6 +20,8 @@ const discoverWords: Record<string, string> = {
     "हर दिसंबर लाइब्रेरी ऑफ़ कांग्रेस सांस्कृतिक, ऐतिहासिक या कलात्मक महत्व वाली पच्चीस फ़िल्में चुनकर उन्हें सहेजती है। हर फ़िल्म के साथ लाइब्रेरी की अपनी टिप्पणी होती है कि उसे क्यों चुना गया।",
   "Add a TMDB key in Settings to see the artists behind this award.":
     "इस पुरस्कार से जुड़े कलाकारों को देखने के लिए सेटिंग्स में TMDB कुंजी जोड़ें।",
+  "More from {name}": "{name} की और फ़िल्में",
+  "Starring {name}": "{name} अभिनीत",
 };
 
 export default discoverWords;
