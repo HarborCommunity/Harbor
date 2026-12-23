@@ -100,19 +100,24 @@ for (const name of [
   known[`./manga-reader/${name.replace(/\.tsx?$/, "")}`] = await import(
     `../src/views/manga/manga-reader/${name}`
   );
-const { outputText } = ts.transpileModule(
-  readFileSync(new URL("../src/views/manga/manga-reader.tsx", import.meta.url), "utf8"),
-  {
-    compilerOptions: {
-      target: ts.ScriptTarget.ES2022,
-      module: ts.ModuleKind.CommonJS,
-      jsx: ts.JsxEmit.ReactJSX,
+/** Runs a screen file with the modules above; every other import does nothing. */
+function screen(path: string, stubs: Record<string, unknown> = {}) {
+  const { outputText } = ts.transpileModule(
+    readFileSync(new URL(`../src/views/${path}`, import.meta.url), "utf8"),
+    {
+      compilerOptions: {
+        target: ts.ScriptTarget.ES2022,
+        module: ts.ModuleKind.CommonJS,
+        jsx: ts.JsxEmit.ReactJSX,
+      },
     },
-  },
-);
-const exports = {} as { MangaReader: React.ComponentType<Record<string, unknown>> };
-new Function("require", "exports", outputText)((name: string) => known[name] ?? standIn(), exports);
-const { MangaReader } = exports;
+  );
+  const exports = {} as Record<string, React.ComponentType<Record<string, unknown>>>;
+  const all: Record<string, unknown> = { ...known, ...stubs };
+  new Function("require", "exports", outputText)((name: string) => all[name] ?? standIn(), exports);
+  return exports;
+}
+const { MangaReader } = screen("manga/manga-reader.tsx");
 
 const WAYS = { prev: "Previous page", next: "Next page" } as const;
 const CHAPTERS = { prevChapter: "Previous chapter", nextChapter: "Next chapter" } as const;
@@ -123,31 +128,33 @@ let chapterTurns: number[] = [];
 
 type Case = { language: "en" | "ar"; rtl: boolean; mode: string; navPos?: string };
 
-async function open({ language, ...prefs }: Case, startPage = 3) {
+async function draw(language: Case["language"], element: React.ReactNode) {
   await close();
   setUiLanguage(language);
   document.documentElement.dir = language === "ar" ? "rtl" : "ltr";
+  root = createRoot(document.querySelector("#app")!);
+  await React.act(async () => root!.render(element));
+}
+async function open({ language, ...prefs }: Case, startPage = 3) {
   localStorage.setItem(
     "prefs",
     JSON.stringify({ navPos: "sides", autoNextChapter: false, ...prefs }),
   );
   bookTurns.length = 0;
   chapterTurns = [];
-  root = createRoot(document.querySelector("#app")!);
-  await React.act(async () =>
-    root!.render(
-      <MangaReader
-        chapters={chapters}
-        index={1}
-        manga={{ id: "m", title: "M" }}
-        startPage={startPage}
-        pagesOverride={pages}
-        prefsKey="prefs"
-        disableMangaPersistence
-        onExit={nothing}
-        onChangeIndex={(i: number) => chapterTurns.push(i)}
-      />,
-    ),
+  await draw(
+    language,
+    <MangaReader
+      chapters={chapters}
+      index={1}
+      manga={{ id: "m", title: "M" }}
+      startPage={startPage}
+      pagesOverride={pages}
+      prefsKey="prefs"
+      disableMangaPersistence
+      onExit={nothing}
+      onChangeIndex={(i: number) => chapterTurns.push(i)}
+    />,
   );
 }
 async function close() {
@@ -191,7 +198,7 @@ const fromLeft = (names: Record<string, string>, inFooter: boolean) =>
 
 function points(el: Element): string {
   const svg = el.querySelector("svg")!;
-  const icon = /lucide-(?:chevron|skip)-(\w+)/.exec(svg.getAttribute("class")!)?.[1];
+  const icon = /lucide-(?:chevrons?|skip)-(\w+)/.exec(svg.getAttribute("class")!)?.[1];
   if (icon) return { back: "left", forward: "right" }[icon] ?? icon;
   const turned = /(?:rotate:\s*|rotate\()(-?\d+)deg/.exec(svg.getAttribute("style")!)![1];
   const way = { "0": "right", "180": "left", "90": "down", "-90": "up" }[turned]!;
@@ -297,3 +304,74 @@ test("the next chapter's arrow at the end of a chapter points where the pages go
     assert.equal(points(next), reading.rtl ? "left" : "right");
   }
 });
+
+const phoneRemote = (rtl: boolean, mode: string, sent: unknown[]) => ({
+  connected: true,
+  sendCommand: (command: { action: string; index: number }) =>
+    command.action === "mangaJumpChapter" && sent.push(command.index),
+  snapshot: {
+    target: {},
+    manga: {
+      chapters: [],
+      open: true,
+      mangaId: "m",
+      chapterId: "2",
+      chapterIndex: 1,
+      pageIndex: 3,
+      pageCount: 8,
+      pageUrls: pages.map((p) => p.url),
+      hasPrev: true,
+      hasNext: true,
+      mode,
+      rtl,
+    },
+  },
+});
+const readerDock = await import("../src/views/mobile/manga-read/reader-dock.tsx");
+const localReaderTypes = await import("../src/views/mobile/manga-read/local-reader-types.ts");
+const localPager = await import("../src/views/mobile/manga-read/hooks/use-local-pager.ts");
+const PHONE = {
+  "the remote": { file: "mobile/manga-remote/manga-remote.tsx", name: "MangaRemote" },
+  "the phone's own reader": {
+    file: "mobile/manga-read/manga-local-reader.tsx",
+    name: "MangaLocalReader",
+  },
+};
+for (const [where, { file, name }] of Object.entries(PHONE))
+  test(`${where} places its chapter buttons like the reader`, async () => {
+    for (const reading of READING)
+      for (const [layout, mode] of [
+        ["tap", "paged"],
+        ["swipe", "book"],
+        ["strip-h", "long-h"],
+        ["strip", "long"],
+      ]) {
+        const sent: number[] = [];
+        const remote = phoneRemote(reading.rtl, mode, sent);
+        const Screen = screen(file, {
+          "../mobile-remote": { useMobileRemote: () => remote },
+          "./use-remote-layout": {
+            useRemoteLayout: () => [layout, nothing],
+            useStripPreview: () => [true, nothing],
+          },
+          "./use-optimistic-page": { useOptimisticPage: () => ({ page: 3 }) },
+          "../manga-read/hooks/use-reader-fullscreen": { useReaderFullscreen: () => ({}) },
+          "./hooks/use-reader-fullscreen": { useReaderFullscreen: () => ({}) },
+          "./reader-dock": readerDock,
+          "./local-reader-types": localReaderTypes,
+          "./hooks/use-local-pager": localPager,
+        })[name];
+        await draw(reading.language, <Screen />);
+        const nextLeft = layout === "strip" ? reading.language === "ar" : reading.rtl;
+        const order = fromLeft(CHAPTERS, false) as Array<keyof typeof CHAPTERS>;
+        assert.deepEqual(
+          order,
+          nextLeft ? ["nextChapter", "prevChapter"] : ["prevChapter", "nextChapter"],
+          layout,
+        );
+        const buttons = order.map((way) => button(CHAPTERS[way], false));
+        assert.deepEqual(buttons.map(points), ["left", "right"]);
+        await React.act(async () => buttons[0].click());
+        assert.deepEqual(sent, [nextLeft ? 2 : 0]);
+      }
+  });
