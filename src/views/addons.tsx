@@ -496,6 +496,7 @@ export function AddonsView({ active = true }: { active?: boolean }) {
           </div>
         ) : tab === "discover" ? (
           <DiscoverPane
+            active={active}
             installedIds={installedIds}
             onOpen={openAddonDetail}
             onCategorySelect={goToCategory}
