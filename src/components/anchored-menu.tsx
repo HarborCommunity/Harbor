@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
+import { TvMenuKeys } from "@/components/tv-modal-close";
 
 const GAP = 6;
 const EDGE = 8;
@@ -127,6 +128,7 @@ export function AnchoredMenu({
       {backdrop && <div className="fixed inset-0 z-[300]" onMouseDown={onClose} />}
       <div
         ref={menuRef}
+        data-tv-focus-scope
         data-anchored-up={pos?.up || undefined}
         className={`fixed z-[310] flex flex-col ${fitContent ? "overflow-y-auto" : ""}`}
         style={{
@@ -139,6 +141,7 @@ export function AnchoredMenu({
         }}
       >
         {children}
+        <TvMenuKeys onClose={onClose} />
       </div>
     </>,
     document.body,

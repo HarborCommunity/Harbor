@@ -26,6 +26,8 @@ Object.assign(globalThis, {
   KeyboardEvent: dom.window.KeyboardEvent,
   CustomEvent: dom.window.CustomEvent,
   getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
+  requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),
+  cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window),
   ResizeObserver: class {
     observe() {}
     disconnect() {}
@@ -692,4 +694,67 @@ test("a window that does not answer Back cannot lock anybody in", async () => {
   await settle();
   press("Escape");
   assert.equal(pagesLeft, 1);
+});
+
+const { AnchoredMenu } = await import("../src/components/anchored-menu.tsx");
+const { TvMenuKeys } = await import("../src/components/tv-modal-close.tsx");
+
+/** A button that opens a small menu; "own" is a menu that is not built on AnchoredMenu. */
+function MenuPage({ own = false }: { own?: boolean }) {
+  const anchor = React.useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = React.useState(false);
+  const close = () => setOpen(false);
+  const items = (
+    <>
+      <button id="first" data-at="100 160 200 40" />
+      <button id="second" data-at="100 200 200 40" />
+    </>
+  );
+  return (
+    <>
+      <button id="opener" ref={anchor} data-at="100 100 40 40" onClick={() => setOpen(true)} />
+      <button id="behind" data-at="100 180 200 40" />
+      {own ? (
+        open && (
+          <div role="menu" data-tv-focus-scope>
+            {items}
+            <TvMenuKeys onClose={close} />
+          </div>
+        )
+      ) : (
+        <AnchoredMenu anchorRef={anchor} open={open} onClose={close}>
+          {items}
+        </AnchoredMenu>
+      )}
+    </>
+  );
+}
+
+for (const own of [false, true]) {
+  test(`the arrows go into a small menu and Back closes it (${own ? "own" : "anchored"})`, async () => {
+    await show(<MenuPage own={own} />);
+    document.getElementById("behind")!.focus();
+    assert.equal(press("ArrowUp"), "opener");
+    await act(async () => document.getElementById("opener")!.click());
+    await settle();
+    assert.equal(document.activeElement?.id, "first");
+    assert.equal(press("ArrowDown"), "second");
+    assert.equal(press("ArrowDown"), "second", "the page behind the menu is out of reach");
+    press("Escape");
+    await settle();
+    assert.equal(document.querySelectorAll("#first").length, 0);
+    assert.equal(document.activeElement?.id, "opener");
+    assert.equal(pagesLeft, 0);
+  });
+}
+
+test("a menu opened with the mouse leaves the keys where they are", async () => {
+  await show(<MenuPage />);
+  act(() => {
+    window.dispatchEvent(new dom.window.MouseEvent("pointerdown", { bubbles: true }));
+    document.getElementById("opener")!.focus();
+    document.getElementById("opener")!.click();
+  });
+  await settle();
+  assert.equal(document.querySelectorAll("#first:focus, #second:focus").length, 0);
 });

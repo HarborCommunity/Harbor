@@ -1,4 +1,5 @@
 import { Check } from "lucide-react";
+import { TvMenuKeys } from "@/components/tv-modal-close";
 import { useT } from "@/lib/i18n";
 import { PRESENCE_META, PRESENCE_ORDER, type PresenceStatus } from "@/lib/social/presence";
 
@@ -35,12 +36,14 @@ export function StatusPicker({
   placement = "up",
   align = "stretch",
   onPick,
+  onClose,
 }: {
   current: PresenceStatus;
   collapsed?: boolean;
   placement?: "up" | "down";
   align?: "stretch" | "end" | "start";
   onPick: (s: PresenceStatus) => void;
+  onClose: () => void;
 }) {
   const t = useT();
   const vpos = placement === "down" ? "top-full mt-2" : "bottom-full mb-2";
@@ -53,6 +56,7 @@ export function StatusPicker({
         : "start-2 end-2 lg:start-4 lg:end-4";
   return (
     <div
+      data-tv-focus-scope
       className={`absolute z-10 overflow-hidden rounded-xl border border-edge bg-elevated shadow-[0_20px_40px_-10px_rgba(0,0,0,0.6)] ${vpos} ${hpos}`}
     >
       <div className="px-3.5 pb-1 pt-2.5 text-[10.5px] font-bold uppercase tracking-[0.16em] text-ink-subtle">
@@ -78,6 +82,7 @@ export function StatusPicker({
           );
         })}
       </div>
+      <TvMenuKeys onClose={onClose} />
     </div>
   );
 }

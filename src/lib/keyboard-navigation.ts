@@ -509,6 +509,7 @@ function getActiveModal(target: HTMLElement | null): HTMLElement | null {
 function isLocallyManaged(target: HTMLElement | null, dir: Dir | null = null): boolean {
   const owner = target?.closest(LOCAL_KEYBOARD_SELECTOR);
   if (!owner) return false;
+  if (owner.matches('[role="menu"][data-tv-focus-scope]')) return false;
   if (!dir || !owner.matches('[role="tablist"]')) return true;
   // Tabs lie side by side: up and down leave them, and so does the way out at either end.
   // A row that moves between its tabs itself keeps the others out of the tab order.
@@ -1457,6 +1458,25 @@ export function useTvFocusScope(open: boolean, rootRef: RefObject<HTMLElement | 
     });
     return () => window.cancelAnimationFrame(id);
   }, [open, rootRef]);
+}
+
+/** Hands the keys to a menu that was opened with them, and back to its button afterwards. */
+export function holdTvMenu(menu: HTMLElement): () => void {
+  const opener = document.activeElement;
+  if (!navEnabled || inputModality === "pointer") return () => {};
+  // A list under a text field belongs to the typing.
+  if (!(opener instanceof HTMLElement) || isEditable(opener)) return () => {};
+  const id = window.requestAnimationFrame(() => {
+    if (menu.contains(document.activeElement)) return;
+    const first = getInitialFocus(getFocusable(menu));
+    if (first) focusElement(first, "nearest");
+  });
+  return () => {
+    window.cancelAnimationFrame(id);
+    const active = document.activeElement;
+    const lost = !active || active === document.body || menu.contains(active);
+    if (lost && opener.isConnected) focusElement(opener, "nearest");
+  };
 }
 
 export function useKeyboardNavigation(options: TVNavigationOptions = {}) {

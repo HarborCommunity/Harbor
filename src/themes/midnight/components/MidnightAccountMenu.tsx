@@ -205,7 +205,13 @@ export function MidnightAccountMenu({
 
       {/* Status Picker popover */}
       {statusOpen && showStatus && (
-        <StatusPicker current={status} placement="down" align="end" onPick={pickStatus} />
+        <StatusPicker
+          current={status}
+          placement="down"
+          align="end"
+          onPick={pickStatus}
+          onClose={toggleStatus}
+        />
       )}
 
       {/* Glass Popover Menu */}

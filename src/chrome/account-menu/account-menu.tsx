@@ -204,6 +204,7 @@ export function AccountMenu({
           placement={placement}
           align={align}
           onPick={pickStatus}
+          onClose={toggleStatus}
         />
       )}
 
