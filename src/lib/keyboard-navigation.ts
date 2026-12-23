@@ -79,6 +79,9 @@ const LOCAL_KEYBOARD_SELECTOR = [
   '[role="tablist"]',
 ].join(", ");
 
+/** Focusable only so that they can be scrolled or carry a menu; Enter does nothing on them. */
+const BOX_SELECTOR = '[role="tabpanel"], [role="region"], [role="group"]';
+
 const AXIS_TOLERANCE = 24;
 
 let activeSearchEditEl: HTMLElement | null = null;
@@ -363,7 +366,12 @@ function getTopFocusScope(): HTMLElement | null {
 export function getFocusable(root: ParentNode = getTopFocusScope() ?? document): HTMLElement[] {
   const all = Array.from(root.querySelectorAll<HTMLElement>(SELECTOR)).filter(isVisible);
   const set = new Set(all);
-  return all.filter((el) => {
+  // As the only stop such a box would hide every button in it. An empty one stays a stop.
+  for (const el of all) {
+    if (el.matches(BOX_SELECTOR) && all.some((other) => other !== el && el.contains(other)))
+      set.delete(el);
+  }
+  return [...set].filter((el) => {
     for (let p = el.parentElement; p; p = p.parentElement) {
       if (set.has(p)) return false;
     }

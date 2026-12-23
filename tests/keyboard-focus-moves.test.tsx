@@ -153,3 +153,34 @@ test("left and right stay with the tabs only where the row moves between them it
   assert.equal(press("ArrowRight"), "beside");
   assert.equal(press("ArrowRight"), "tab-2");
 });
+
+for (const role of ["tabpanel", "region", "group"]) {
+  test(`the keys go into a ${role} that can be scrolled, not only onto it`, async () => {
+    await show(
+      <>
+        <button id="above" data-at="0 0 100 40" />
+        <div id="box" role={role} tabIndex={0} data-at="0 100 1600 800">
+          <button id="first" data-at="0 100 100 40" />
+          <div id="card" role="button" tabIndex={0} data-at="0 200 100 40">
+            <button id="inside" data-at="0 200 20 20" />
+          </div>
+        </div>
+      </>,
+    );
+    assert.equal(press("ArrowDown"), "above");
+    assert.equal(press("ArrowDown"), "first");
+    assert.equal(press("ArrowDown"), "card", "a card is one stop, with what lies in it");
+    assert.equal(press("ArrowDown"), "card");
+  });
+}
+
+test("a box with nothing to press in it is a stop of its own, so that it can be read", async () => {
+  await show(
+    <>
+      <button id="above" data-at="0 0 100 40" />
+      <div id="box" role="region" tabIndex={0} data-at="0 100 1600 800" />
+    </>,
+  );
+  assert.equal(press("ArrowDown"), "above");
+  assert.equal(press("ArrowDown"), "box");
+});
