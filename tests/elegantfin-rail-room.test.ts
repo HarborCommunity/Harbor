@@ -115,6 +115,7 @@ const COLLAPSED_ON_HOME: State = {
   sidebarRoom: "strip",
   room: "strip",
   harborMenu: false,
+  underTitleBar: false,
   held: false,
   chromeHidden: false,
   liveHasSources: true,

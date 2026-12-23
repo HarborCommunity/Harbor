@@ -12,6 +12,8 @@ export type SidebarPage = MenuPage & {
   /** Places this installation does not offer, on top of Plugins (needs a plugin) and Sports. */
   without?: string[];
   contextMenu?: { target: { kind: string }; phase: "open" | "closing" } | null;
+  /** The real app in full screen or not; needs a page with a window. */
+  fullscreen?: boolean;
   /** Another source text for `Sidebar`, to compare it with. */
   source?: string;
 };
@@ -104,6 +106,11 @@ export function sidebarPage(page: SidebarPage = {}) {
       },
     },
   });
+  if (page.fullscreen !== undefined)
+    mocks["./use-hybrid-title-bar"] = evaluateModule("src/chrome/use-hybrid-title-bar.ts", {
+      ...mocks,
+      "@/lib/use-window-fullscreen": { useWindowFullscreen: () => page.fullscreen },
+    });
   mocks["@/chrome/sidebar/big-picture-entry"] = evaluateModule(
     "src/chrome/sidebar/big-picture-entry.tsx",
     anyOther,

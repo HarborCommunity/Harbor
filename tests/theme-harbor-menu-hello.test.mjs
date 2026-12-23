@@ -26,6 +26,7 @@ async function withMenu(t, given, run) {
     for (const name of ["setTimeout", "clearTimeout", "setInterval", "clearInterval"])
       window[name] = (...args) => globalThis[name](...args);
     Object.defineProperty(document, "visibilityState", { value: "visible", writable: true });
+    document.hasFocus = () => true;
     let over = null;
     document.elementFromPoint = (x, y) => over?.(x, y) ?? document.querySelector("main");
 
@@ -181,6 +182,8 @@ test("it waits while the page is too busy to slide", async (t) => {
 test("it waits while the window is away, a right-click menu is up or the menu cannot be seen", async (t) => {
   const away = {
     window: [(d) => (d.visibilityState = "hidden"), (d) => (d.visibilityState = "visible")],
+    // Behind another window, minimised or in the tray the app still calls its page visible.
+    "window behind others": [(d) => (d.hasFocus = () => false), (d) => (d.hasFocus = () => true)],
     "right-click menu": [
       (d) => d.body.insertAdjacentHTML("beforeend", "<i data-harbor-context-layer></i>"),
       (d) => d.querySelector("i").remove(),

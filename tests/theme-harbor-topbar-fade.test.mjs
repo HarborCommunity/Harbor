@@ -32,11 +32,37 @@ async function withTopbar(given, run) {
   await withDomPage(async ({ document, window, render, act }) => {
     globalThis.requestAnimationFrame = (fn) => window.setTimeout(fn, 0);
     globalThis.cancelAnimationFrame = (id) => window.clearTimeout(id);
+    // JSDOM lays nothing out: a page is 700px tall while it is on the screen.
+    Object.defineProperty(window.HTMLElement.prototype, "clientHeight", {
+      get() {
+        return this.isConnected && !this.closest("[hidden]") ? 700 : 0;
+      },
+    });
+    const watched = new Map();
+    globalThis.ResizeObserver = class {
+      constructor(tell) {
+        this.tell = tell;
+      }
+      observe(el) {
+        watched.set(el, { tell: this.tell, height: el.clientHeight });
+      }
+      disconnect() {
+        for (const [el, seen] of watched) if (seen.tell === this.tell) watched.delete(el);
+      }
+    };
     const page = document.createElement("div");
     page.innerHTML = "<div class='harbor-layer-active'><main></main></div>";
     document.body.append(page);
     const main = page.querySelector("main");
-    const settle = () => act(() => new Promise((done) => window.setTimeout(done, 10)));
+    const settle = () =>
+      act(async () => {
+        for (const [el, seen] of watched) {
+          if (el.clientHeight === seen.height) continue;
+          seen.height = el.clientHeight;
+          seen.tell();
+        }
+        await new Promise((done) => window.setTimeout(done, 10));
+      });
     const draw = async () => {
       await render(h(Topbar, { key: "bar" }));
       await settle();
@@ -44,6 +70,9 @@ async function withTopbar(given, run) {
     await draw();
     await run({
       document,
+      main,
+      settle,
+      watched,
       fade: () => document.querySelector(FADE),
       scroll: async (top) => {
         main.scrollTop = top;
@@ -73,6 +102,48 @@ test("the fade comes once the page is scrolled and goes with it", async () => {
     // A page that comes back scrolled has it from the start.
     await go("meta", 500);
     assert.equal(fade().style.opacity, "1");
+  });
+});
+
+test("a page that takes the place of a scrolled one starts with its picture free", async () => {
+  // One title leads to the next: the same kind of page, with a new scroller.
+  await withTopbar({}, async ({ document, main, fade, scroll, settle, watched }) => {
+    await scroll(300);
+    const next = document.createElement("main");
+    main.replaceWith(next);
+    await settle();
+    assert.equal(fade().style.opacity, "0");
+    assert.equal(watched.has(main), false, "the page that has gone is let go");
+  });
+  // Manga keeps its first page mounted and hides it under the others.
+  await withTopbar({}, async ({ document, main, fade, scroll, settle }) => {
+    await scroll(300);
+    const inner = document.createElement("main");
+    main.hidden = true;
+    main.after(inner);
+    await settle();
+    assert.equal(fade().style.opacity, "0");
+    inner.scrollTop = 300;
+    inner.dispatchEvent(new document.defaultView.Event("scroll"));
+    await settle();
+    assert.equal(fade().style.opacity, "1");
+    main.hidden = false;
+    main.scrollTop = 0;
+    inner.remove();
+    await settle();
+    assert.equal(fade().style.opacity, "0");
+  });
+});
+
+test("no page is watched once the fade is gone, nor in another theme", async () => {
+  await withTopbar({}, async ({ watched, go }) => {
+    assert.equal(watched.size, 1);
+    await go("picker", 0);
+    assert.equal(watched.size, 0);
+  });
+  const settings = { topbarScrollBlur: true, topbarAppearance: "glass" };
+  await withTopbar({ preset: "cool-grey", settings }, async ({ watched }) => {
+    assert.equal(watched.size, 0);
   });
 });
 

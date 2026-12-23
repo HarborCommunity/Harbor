@@ -6,6 +6,7 @@ import { JSDOM } from "jsdom";
 import { createContext, createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import * as imgSize from "../src/lib/img-size.ts";
+import { SPOILER_THUMB_CLASS } from "../src/lib/spoilers.ts";
 import { cssRules } from "./helpers/css-rules.ts";
 import { evaluateModule, withDomPage } from "./helpers/module-dom.ts";
 
@@ -136,4 +137,24 @@ test("other themes, Big Picture and kids keep today's plate", () => {
     { shell: 'data-kids="on"' },
   ])
     assert.deepEqual(tile(at), { box: "", number: "" });
+});
+
+test("hidden spoilers blur a picture, not the number that stands in for one", () => {
+  const cover = (picture, html = 'data-theme-card="harbor"') => {
+    const { document } = new JSDOM(
+      `<html ${html}><body><div data-harbor-shell><div class="${SPOILER_THUMB_CLASS}">${picture}</div></div></body></html>`,
+    ).window;
+    const box = document.querySelector("[data-harbor-shell] > div");
+    const lifts = (name) =>
+      rules.some(
+        (rule) =>
+          new RegExp(`\\b${name}: none`).test(rule.body) &&
+          rule.selectors.some((s) => box.matches(s)),
+      );
+    return { blurred: !lifts("filter"), enlarged: !lifts("scale") };
+  };
+  const hidden = { blurred: true, enlarged: true };
+  assert.deepEqual(cover(TILE), { blurred: false, enlarged: false });
+  assert.deepEqual(cover('<div class="harbor-poster"><img></div>'), hidden, "a real picture");
+  assert.deepEqual(cover(TILE, ""), hidden, "another theme");
 });

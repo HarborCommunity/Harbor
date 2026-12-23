@@ -115,6 +115,46 @@ test("pinned: the same menu beside the page, without an edge zone", () => {
   assert.equal(narrow("[data-harbor-menu-edge]").length, 1);
 });
 
+test("under the mixed title bar the menu keeps its head and says that the bar is there", async () => {
+  await withDomPage(async ({ window }) => {
+    window.__TAURI_INTERNALS__ = {};
+    const look = (page) => {
+      const $ = draw({ fullscreen: false, ...page });
+      const head = $("[data-harbor-sidebar-brand]");
+      return {
+        mark: head.find("[data-harbor-sidebar-mark]").length === 1,
+        word: head.find("[data-harbor-sidebar-label]").text(),
+        tall: head.is(".h-20"),
+        underBar: $("aside").attr("data-harbor-menu-under-bar") !== undefined,
+      };
+    };
+    const mixed = { hybridTitleBar: true, useNativeTitleBar: false };
+    const whole = { mark: true, word: "Harbor", tall: true };
+    for (const harborMenuPinned of [false, true]) {
+      const settings = { ...mixed, harborMenuPinned };
+      assert.deepEqual(look({ settings }), { ...whole, underBar: true });
+      // In full screen the title bar goes.
+      assert.deepEqual(look({ settings, fullscreen: true }), { ...whole, underBar: false });
+    }
+    assert.deepEqual(look({ settings: { ...mixed, hybridTitleBar: false } }), {
+      ...whole,
+      underBar: false,
+    });
+    assert.deepEqual(look({ settings: { ...mixed, useNativeTitleBar: true } }), {
+      ...whole,
+      underBar: false,
+    });
+    // Everybody else keeps the short, empty head.
+    for (const other of [{ preset: "cool-grey" }, { kid: true }])
+      assert.deepEqual(look({ ...other, settings: mixed }), {
+        mark: false,
+        word: "",
+        tall: false,
+        underBar: false,
+      });
+  });
+});
+
 test("a right-click menu of the navigation holds the panel, any other or a closing one does not", () => {
   const held = (contextMenu, page = {}) =>
     draw({ ...page, contextMenu })("aside").attr("data-harbor-menu-hold") !== undefined;

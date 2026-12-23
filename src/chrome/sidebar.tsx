@@ -18,6 +18,7 @@ import type { NavItemId } from "@/chrome/nav-items";
 import { NavHiddenTray, NavEditableItem, useNavDrag } from "@/chrome/nav-edit";
 import { useNavEditMode } from "@/chrome/nav-edit-mode";
 import { useSidebarNavigation } from "./context-page-navigation";
+import { useHybridTitleBar } from "./use-hybrid-title-bar";
 import { menuKindStarts } from "@/themes/harbor/menu-kinds";
 import { useMenuHello } from "@/themes/harbor/use-menu-hello";
 import { useMenuPlate } from "@/themes/harbor/use-menu-plate";
@@ -44,7 +45,10 @@ export function Sidebar() {
   const { state: contextMenu } = useContextMenu();
   const held = contextMenu?.phase === "open" && contextMenu.target.kind === "nav";
   const retainLabels = (settings.theme.preset as string) === "elegantfin" && !kid;
-  const hybridBar =
+  const underTitleBar = useHybridTitleBar();
+  // The mixed title bar has the mark, so the head stays empty. Harbor's menu has its pin in the head.
+  const emptyHead =
+    !harborMenu &&
     typeof window !== "undefined" &&
     "__TAURI_INTERNALS__" in window &&
     !settings.useNativeTitleBar &&
@@ -60,6 +64,7 @@ export function Sidebar() {
         data-collapsed={collapsed ? "true" : "false"}
         data-harbor-menu={harborMenu ? (room === "open" ? "pinned" : "hidden") : undefined}
         data-harbor-menu-hold={harborMenu && held ? "" : undefined}
+        data-harbor-menu-under-bar={harborMenu && underTitleBar ? "" : undefined}
         className={`relative z-[60] flex w-[72px] shrink-0 flex-col border-e border-edge-soft bg-canvas transition-[opacity,transform,width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
           collapsed ? "" : "lg:w-60"
         } ${
@@ -74,9 +79,9 @@ export function Sidebar() {
           data-harbor-sidebar-brand
           className={`flex shrink-0 items-center justify-center gap-0.5 px-3 text-ink ${
             collapsed ? "" : "lg:justify-start lg:px-7"
-          } ${hybridBar ? "h-12" : "h-20"}`}
+          } ${emptyHead ? "h-12" : "h-20"}`}
         >
-          {!hybridBar && (
+          {!emptyHead && (
             <span data-harbor-sidebar-mark className="inline-flex shrink-0">
               {customMark ? (
                 <img
@@ -90,7 +95,7 @@ export function Sidebar() {
               )}
             </span>
           )}
-          {!hybridBar &&
+          {!emptyHead &&
             (!collapsed || retainLabels) &&
             (customWordmark ? (
               <img
