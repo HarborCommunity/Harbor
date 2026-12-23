@@ -324,10 +324,13 @@ export function isVisible(el: HTMLElement) {
   return true;
 }
 
-const SIDEBAR_SELECTOR = "[data-harbor-sidebar], [data-tv-nav-zone], aside";
 function isInSidebar(el: HTMLElement): boolean {
   if (el.closest("[data-tv-top-chrome]")) return false;
-  return !!el.closest(SIDEBAR_SELECTOR);
+  return !!sideMenuOf(el);
+}
+
+function sideMenuOf(el: HTMLElement): HTMLElement | null {
+  return el.closest<HTMLElement>("[data-harbor-sidebar], [data-tv-nav-zone], aside");
 }
 
 /** Horizontal top chrome (TopDock / Royal / etc.) — not the left sidebar. */
@@ -1097,7 +1100,7 @@ function notPast(
  */
 function menuRect(el: HTMLElement, other: HTMLElement): ReturnType<typeof getRect> {
   const rect = getRect(el);
-  const menu = el.closest<HTMLElement>(SIDEBAR_SELECTOR);
+  const menu = sideMenuOf(el);
   const list = menu && scrollerIn(menu, el);
   if (!list || list.contains(other)) return rect;
   const box = list.getBoundingClientRect();
