@@ -120,6 +120,7 @@ function fixture({
       "@/lib/maintenance": { registerEvictable() {} },
       "@/lib/addons-store/adult-filter": { adultContentHidden: () => false },
       "@/lib/episode-text-language": { episodeTextLanguage: () => "en" },
+      "@/lib/html-text": { decodeEntities: (text) => text },
     });
     const no = async () => null;
     const detail = load("providers/anime-detail", {
