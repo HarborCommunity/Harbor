@@ -88,7 +88,8 @@ export function AnchoredMenu({
     };
     const observer = fitContent && menuRef.current ? new ResizeObserver(follow) : null;
     if (observer) observer.observe(menuRef.current!);
-    const onScroll = () => {
+    const onScroll = (event: Event) => {
+      if (menuRef.current?.contains(event.target as Node)) return;
       if (position) {
         onClose();
         return;
