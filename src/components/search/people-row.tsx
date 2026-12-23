@@ -120,7 +120,7 @@ export function PeopleRow({
               <div className="relative h-[84px] w-[84px] overflow-hidden rounded-full ring-1 ring-edge-soft transition-all duration-200 group-hover:ring-2 group-hover:ring-ink/40 group-active:scale-[0.97]">
                 {p.profile ? (
                   <img
-                    src={`https://image.tmdb.org/t/p/h632${p.profile}`}
+                    src={`https://image.tmdb.org/t/p/w185${p.profile}`}
                     alt={p.name}
                     loading="lazy"
                     decoding="async"
