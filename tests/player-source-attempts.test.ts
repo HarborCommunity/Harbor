@@ -42,7 +42,9 @@ function openPlayer(options: {
   const next: number[] = [];
   const { url = "https://debrid.test/1", ...streamRef } = options.source ?? direct(1);
   const src = {
-    url,
+    // Some sources play through Harbor's own address; the list only knows theirs.
+    url: "http://127.0.0.1:1/play",
+    historyUrl: url,
     meta: { id: "tt1" },
     attempt: options.attempt,
     autoFired: options.autoFired ?? true,
@@ -88,7 +90,8 @@ function run(
   for (let round = 0; round < 30; round++) {
     // The picker opens, with the sources that are not marked dead.
     const listed = sources.filter((s) => !deadStreams.isStreamDead(s));
-    if (listed.length === 0) return { tried, end: "list has nothing left" };
+    const listDone = options.listDone?.(attempt ?? 0) ?? true;
+    if (listed.length === 0 && listDone) return { tried, end: "list has nothing left" };
     const picker = hookHarness(
       "src/views/play-picker/use-auto-fire.ts",
       "useAutoFire",
@@ -123,7 +126,7 @@ function run(
         resolving: null,
         autoAttemptIdx,
         autoSettleReady: true,
-        pipelineDone: options.listDone?.(attempt ?? 0) ?? true,
+        pipelineDone: listDone,
         firstResultAt: 0,
         isCached: () => true,
         p2pAutoConsent: false,
@@ -199,6 +202,11 @@ for (const [kind, make] of [
     deadStreams.clearDeadStreams();
     assert.equal(run(many(make, 6), { works: 5, how }).end, "plays");
   });
+
+  test(`${kind}: one that failed is not picked by itself the next time`, () => {
+    run(many(make, 2), { works: 2 });
+    assert.deepEqual(run(many(make, 2), { works: 2 }).tried, [2]);
+  });
 }
 
 test("direct links and torrents in one list are each tried once", () => {
@@ -233,11 +241,6 @@ test("a room takes its last source again, as it did", () => {
   autoPosition.autoStart(0);
   autoPosition.rememberAutoPick(1, direct(2) as never);
   assert.equal(run(many(direct, 2), { inRoom: true, startAttempt: 1, works: 2 }).end, "plays");
-});
-
-test("a torrent that failed is not picked by itself the next time", () => {
-  run([torrent(1), torrent(2)], { works: 2 });
-  assert.deepEqual(run([torrent(1), torrent(2)], { works: 2 }).tried, [2]);
 });
 
 test("a source that already played is not replaced", () => {
