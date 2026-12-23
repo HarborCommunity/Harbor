@@ -203,7 +203,7 @@ export function SpeedMenu({
         >
           <PlayerMenuKeys onClose={() => setOpen(false)} />
           <div className={`grid ${sleep ? "grid-cols-2" : "grid-cols-1"}`}>
-            <Section title={t("Playback speed")} hotkeys={["playerSpeedDown", "playerSpeedUp"]}>
+            <Section title={t("Speed")} hotkeys={["playerSpeedDown", "playerSpeedUp"]}>
               {speedList.map((s) => {
                 const isDefault = Math.abs(s.value - (settings.defaultPlaybackSpeed ?? 1)) < 0.01;
                 return (
@@ -312,8 +312,8 @@ function Section({
 }) {
   return (
     <div className={`p-2 ${leftBorder ? "border-s border-edge-soft" : ""}`}>
-      <div className="flex items-center justify-between gap-3 px-3 pb-1.5 pt-1">
-        <span className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-ink-subtle">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 pb-1.5 pt-1">
+        <span className="whitespace-nowrap text-[10.5px] font-semibold uppercase tracking-[0.18em] text-ink-subtle">
           {title}
         </span>
         {hotkeys && <KeyChips ids={hotkeys} />}
@@ -378,7 +378,7 @@ function Row({
           }}
           aria-label={makeDefaultLabel}
           title={makeDefaultLabel}
-          className="absolute end-2 grid h-7 w-7 place-items-center rounded-md text-ink-subtle/50 opacity-70 transition-colors hover:bg-canvas/55 hover:text-ink group-hover:opacity-100"
+          className="absolute end-2 grid h-7 w-7 place-items-center rounded-md text-ink-muted transition-colors hover:bg-canvas/55 hover:text-ink"
         >
           <Pin size={14} strokeWidth={2.2} className="rotate-45" />
         </button>
