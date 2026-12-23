@@ -370,6 +370,21 @@ function getTopFocusScope(): HTMLElement | null {
   return scopes.length ? scopes[scopes.length - 1]! : null;
 }
 
+/** The dark ground behind an open window closes it on a click; Back does that for the keys. */
+function fillsWindow(el: HTMLElement): boolean {
+  const { left, top, right, bottom } = el.getBoundingClientRect();
+  return left <= 0 && top <= 0 && right >= window.innerWidth && bottom >= window.innerHeight;
+}
+
+/** What scrolls around `el` in an open window. The page behind it stays where it is. */
+function scrollerIn(root: HTMLElement, el: HTMLElement): HTMLElement | null {
+  for (let box: HTMLElement | null = el; box && root.contains(box); box = box.parentElement) {
+    const style = window.getComputedStyle(box);
+    if (/auto|scroll/.test(style.overflowY || style.overflow)) return box;
+  }
+  return null;
+}
+
 export function getFocusable(root: ParentNode = getTopFocusScope() ?? document): HTMLElement[] {
   const all = Array.from(root.querySelectorAll<HTMLElement>(SELECTOR)).filter(isVisible);
   const set = new Set(all);
@@ -379,6 +394,7 @@ export function getFocusable(root: ParentNode = getTopFocusScope() ?? document):
       set.delete(el);
   }
   return [...set].filter((el) => {
+    if (el.tagName === "BUTTON" && fillsWindow(el)) return false;
     for (let p = el.parentElement; p; p = p.parentElement) {
       if (set.has(p)) return false;
     }
@@ -1315,7 +1331,10 @@ export function moveFocus(dir: Dir, wrap: boolean = true): void {
         return;
       }
     }
-    const scroller = document.querySelector<HTMLElement>("main") ?? document.documentElement;
+    const scroller =
+      root instanceof HTMLElement
+        ? scrollerIn(root, active)
+        : (document.querySelector<HTMLElement>("main") ?? document.documentElement);
     if (scroller && scroller.scrollHeight > scroller.scrollTop + scroller.clientHeight + 40) {
       scroller.scrollBy({ top: 340, behavior: "smooth" });
       return;

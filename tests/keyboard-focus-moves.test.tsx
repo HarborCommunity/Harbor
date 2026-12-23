@@ -609,3 +609,33 @@ test("Down leads from the search window's field to what it offers, and Up back t
   field.dispatchEvent(typed);
   assert.equal(typed.defaultPrevented, false, "letters go into the field at once");
 });
+
+test("in a window over the page the keys pass its backdrop and scroll what is in it", async () => {
+  await show(
+    <div role="dialog" aria-modal="true">
+      <button id="backdrop" data-at="-20 -20 2000 2000" />
+      <div id="text" style={{ overflowY: "auto" }}>
+        <button id="done" data-at="300 300 100 40" />
+      </div>
+    </div>,
+  );
+  const moved: string[] = [];
+  const main = document.getElementById("root")!;
+  const text = document.getElementById("text")!;
+  for (const box of [main, text]) {
+    Object.defineProperties(box, {
+      scrollHeight: { value: 5000, configurable: true },
+      clientHeight: { value: 1000, configurable: true },
+      scrollBy: { value: () => moved.push(box.id), configurable: true },
+    });
+  }
+  try {
+    document.getElementById("done")!.focus();
+    assert.equal(press("ArrowUp"), "done");
+    assert.equal(press("ArrowDown"), "done");
+    assert.deepEqual(moved, ["text"]);
+  } finally {
+    for (const key of ["scrollHeight", "clientHeight", "scrollBy"])
+      Reflect.deleteProperty(main, key);
+  }
+});
