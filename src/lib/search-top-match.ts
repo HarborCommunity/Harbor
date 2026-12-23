@@ -6,13 +6,18 @@ import { metadataAddonKey, orderedMetadataAddons } from "./metadata-addons";
 import { normalizeSearchQuery } from "./search-query";
 
 // Compare titles without punctuation: "Bleach: Thousand-Year Blood War" and
-// "Bleach Thousand Year Blood War" are the same result.
-function titleKey(value: string): string {
-  return value
+// "Bleach Thousand Year Blood War" are the same result. Accents and Arabic vowel marks are often
+// left out when typing. Other marks stay, since in Hindi, Thai or Japanese they make another letter.
+export function titleKey(value: string): string {
+  const letters = value
     .normalize("NFKC")
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f\u0640\u064b-\u065f\u0670'’‘`]/g, "")
+    .normalize("NFC")
+    .replace(/[^\p{L}\p{N}\p{M}]+/gu, " ")
     .trim();
+  return letters || value.trim();
 }
 
 export function sameSearchTitle(name: string | null | undefined, query: string): boolean {

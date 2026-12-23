@@ -37,6 +37,7 @@ import {
   isMusicVideo,
   prioritizedTopMatch,
   sameSearchTitle,
+  titleKey,
 } from "@/lib/search-top-match";
 import { searchManga } from "@/lib/manga/api";
 import type { MangaSummary } from "@/lib/manga/model";
@@ -110,13 +111,8 @@ type TitledMeta = { name?: string; releaseInfo?: string };
 function dedupeByTitle<T extends TitledMeta>(list: T[]): T[] {
   const seen = new Map<string, T[]>();
   const out: T[] = [];
-  const norm = (s: string) =>
-    s
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, " ")
-      .trim();
   for (const m of list) {
-    const key = norm(m.name ?? "");
+    const key = titleKey(m.name ?? "");
     if (!key) {
       out.push(m);
       continue;
@@ -153,13 +149,6 @@ function upsertAddonQuery(list: AddonQuery[], q: AddonQuery): AddonQuery[] {
   const next = list.slice();
   next[at] = q;
   return next;
-}
-
-function normShow(s: string): string {
-  return s
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
 }
 
 function loadRecent(): string[] {
@@ -424,10 +413,10 @@ export function SearchProvider({ children }: { children: ReactNode }) {
           intent: null,
         };
         const animeTitleSet = new Set(
-          acc.anime.filter((a) => !isMusicVideo(a)).map((a) => normShow(a.name)),
+          acc.anime.filter((a) => !isMusicVideo(a)).map((a) => titleKey(a.name)),
         );
         const notAnimeDupe = (m: { name?: string }) =>
-          animeTitleSet.size === 0 || !animeTitleSet.has(normShow(m.name ?? ""));
+          animeTitleSet.size === 0 || !animeTitleSet.has(titleKey(m.name ?? ""));
         const dropAnime = <T extends { id: string }>(list: T[]): T[] =>
           settings.hideContent.anime ? list.filter((m) => !metaLooksAnime(m)) : list;
         const foundMovies = dedupeByTitle(

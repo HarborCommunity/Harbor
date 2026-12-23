@@ -490,6 +490,51 @@ test("a title of the typed name from TMDB stays before the anime of that name", 
   }
 });
 
+test("an anime hides no film that only shares its script or its number", async (t) => {
+  for (const [typed, own, films] of [
+    ["дюна", "進撃の巨人", ["Дюна", "Дюна 2", "Брат 2", "كثيب"]],
+    ["2", "進撃の巨人 2", ["Дюна 2", "Брат 2"]],
+    ["???", "!!!", ["???"]],
+  ]) {
+    await t.test(own, async (t) => {
+      const search = await mountSearch(t);
+      await search.installation({});
+      await search.search(typed);
+      await search.answer("anime", [anime(own)]);
+      await search.answer("cinemeta", titles(...films.map((name, i) => film(`tt${i}`, name))));
+      assert.deepEqual(
+        search.results().movies.map((m) => m.name),
+        films,
+      );
+    });
+  }
+});
+
+test("an anime hides the film of its name, with or without the accent", async (t) => {
+  const search = await mountSearch(t);
+  await search.installation({});
+  await search.search("pokemon");
+  await search.answer("anime", [anime("Pokémon")]);
+  await search.answer("cinemeta", titles(film("tt1", "Pokemon"), film("tt2", "Pokémon 2")));
+  assert.deepEqual(
+    search.results().movies.map((m) => m.id),
+    ["tt2"],
+  );
+});
+
+test("the same film in another script is shown once", async (t) => {
+  const search = await mountSearch(t);
+  await search.installation({});
+  await search.search("дюна");
+  const from = (id, releaseInfo) => ({ ...film(id, "Дюна"), releaseInfo });
+  await search.answer("cinemeta", titles(from("tt1", "2021")));
+  await search.answer("addons", titles(from("tt1160419", "2021"), from("tt2", "1984")));
+  assert.deepEqual(
+    search.results().movies.map((m) => m.releaseInfo),
+    ["2021", "1984"],
+  );
+});
+
 test("an anime that gave the first place to the film of its name does not take it back", async (t) => {
   const naruto = { ...film("tt0409591", "Naruto"), type: "series" };
   const other = film("tt0988824", "Naruto Shippuden");
