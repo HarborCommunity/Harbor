@@ -1,6 +1,8 @@
 import readerTools from "./ru/reader-tools";
 import seekSteps from "./ru/seek-steps";
 import searchShortcuts from "./ru/search-shortcuts";
+import torboxLibrary from "./ru/torbox-library";
+import noSources from "./ru/no-sources";
 import libraryDetails from "./ru/library-details";
 import episodeHeatmap from "./ru/episode-heatmap";
 import reviews from "./ru/reviews";
@@ -150,6 +152,8 @@ const ru: Record<string, string> = {
   ...gameCommunity,
   ...episodeHeatmap,
   ...searchShortcuts,
+  ...torboxLibrary,
+  ...noSources,
   ...libraryDetails,
   ...torrentDialog,
   "nav.games": "Игры",

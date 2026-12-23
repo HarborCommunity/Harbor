@@ -1,6 +1,8 @@
 import readerTools from "./zh/reader-tools";
 import seekSteps from "./zh/seek-steps";
 import searchShortcuts from "./zh/search-shortcuts";
+import torboxLibrary from "./zh/torbox-library";
+import noSources from "./zh/no-sources";
 import libraryDetails from "./zh/library-details";
 import episodeHeatmap from "./zh/episode-heatmap";
 import reviews from "./zh/reviews";
@@ -125,6 +127,8 @@ const zh: Record<string, string> = {
   ...gameCommunity,
   ...episodeHeatmap,
   ...searchShortcuts,
+  ...torboxLibrary,
+  ...noSources,
   ...libraryDetails,
   ...torrentDialog,
   "nav.games": "游戏",

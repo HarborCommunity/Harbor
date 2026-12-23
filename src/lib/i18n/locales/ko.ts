@@ -1,6 +1,8 @@
 import readerTools from "./ko/reader-tools";
 import seekSteps from "./ko/seek-steps";
 import searchShortcuts from "./ko/search-shortcuts";
+import torboxLibrary from "./ko/torbox-library";
+import noSources from "./ko/no-sources";
 import libraryDetails from "./ko/library-details";
 import episodeHeatmap from "./ko/episode-heatmap";
 import reviews from "./ko/reviews";
@@ -124,6 +126,8 @@ const ko: Record<string, string> = {
   ...gameCommunity,
   ...episodeHeatmap,
   ...searchShortcuts,
+  ...torboxLibrary,
+  ...noSources,
   ...libraryDetails,
   ...torrentDialog,
   "nav.games": "게임",

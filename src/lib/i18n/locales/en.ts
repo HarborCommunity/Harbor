@@ -1,6 +1,8 @@
 import readerTools from "./en/reader-tools";
 import ebookPdf from "./en/ebook-pdf";
 import searchShortcuts from "./en/search-shortcuts";
+import torboxLibrary from "./en/torbox-library";
+import noSources from "./en/no-sources";
 import libraryDetails from "./en/library-details";
 import playOrders from "./en/play-orders";
 import gameRomLibrary from "./en/game-rom-library";
@@ -99,6 +101,8 @@ const en: Record<string, string> = {
   "collections.feed.error": "Couldn't load collections. Try again.",
   ...gamePokemon,
   ...searchShortcuts,
+  ...torboxLibrary,
+  ...noSources,
   ...libraryDetails,
   ...torrentDialog,
   ...gameAudience,

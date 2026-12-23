@@ -1,6 +1,8 @@
 import readerTools from "./ar/reader-tools";
 import seekSteps from "./ar/seek-steps";
 import searchShortcuts from "./ar/search-shortcuts";
+import torboxLibrary from "./ar/torbox-library";
+import noSources from "./ar/no-sources";
 import libraryDetails from "./ar/library-details";
 import episodeHeatmap from "./ar/episode-heatmap";
 import reviews from "./ar/reviews";
@@ -154,6 +156,8 @@ const ar: Record<string, string> = {
   ...gameCommunity,
   ...episodeHeatmap,
   ...searchShortcuts,
+  ...torboxLibrary,
+  ...noSources,
   ...libraryDetails,
   ...torrentDialog,
   "nav.games": "الألعاب",

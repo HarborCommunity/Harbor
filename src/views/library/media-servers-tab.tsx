@@ -31,6 +31,7 @@ import {
 } from "@/lib/media-server/index-store";
 import { dedupePhysicalEpisodeItems, groupMediaServerTitles } from "@/lib/media-server/selectors";
 import { filterMediaServerCollections } from "@/lib/media-server/collection-search";
+import { playMethod } from "@/lib/media-server/playback";
 import {
   currentMediaServerSyncProgress,
   mediaServerAdapter,
@@ -1049,7 +1050,7 @@ const ServerCard = memo(function ServerCard({
             trustedSource: true,
           })),
           title: card.meta.name,
-          subtitle: `${connection.name} · ${source.direct ? "Direct play" : "Transcode"}`,
+          subtitle: `${connection.name} · ${playMethod(source.direct)}`,
           notWebReady: true,
           resume: (item.progress?.positionMs ?? 0) > 0,
           homeServer: {

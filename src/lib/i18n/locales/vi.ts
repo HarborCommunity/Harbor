@@ -1,6 +1,8 @@
 import readerTools from "./vi/reader-tools";
 import seekSteps from "./vi/seek-steps";
 import searchShortcuts from "./vi/search-shortcuts";
+import torboxLibrary from "./vi/torbox-library";
+import noSources from "./vi/no-sources";
 import libraryDetails from "./vi/library-details";
 import episodeHeatmap from "./vi/episode-heatmap";
 import reviews from "./vi/reviews";
@@ -144,6 +146,8 @@ const vi: Record<string, string> = {
   ...gameCommunity,
   ...episodeHeatmap,
   ...searchShortcuts,
+  ...torboxLibrary,
+  ...noSources,
   ...libraryDetails,
   ...torrentDialog,
   "nav.games": "Trò chơi",

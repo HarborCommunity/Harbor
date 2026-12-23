@@ -1,6 +1,8 @@
 import readerTools from "./es/reader-tools";
 import seekSteps from "./es/seek-steps";
 import searchShortcuts from "./es/search-shortcuts";
+import torboxLibrary from "./es/torbox-library";
+import noSources from "./es/no-sources";
 import libraryDetails from "./es/library-details";
 import episodeHeatmap from "./es/episode-heatmap";
 import reviews from "./es/reviews";
@@ -139,6 +141,8 @@ const es: Record<string, string> = {
   ...gameCommunity,
   ...episodeHeatmap,
   ...searchShortcuts,
+  ...torboxLibrary,
+  ...noSources,
   ...libraryDetails,
   ...gamePokemon,
   ...torrentDialog,
