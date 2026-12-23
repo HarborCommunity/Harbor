@@ -23,7 +23,6 @@ import { useSkipSegments, useAdSegments } from "@/lib/skip-intro";
 import { withinAdWindow } from "@/lib/ad-report/window";
 import { isLocalUrl } from "@/lib/player/local-url";
 import { isLivePlaybackSrc } from "@/lib/player/live-src";
-import { hasPlaybackStartedForStallCheck, stallWaitMs } from "@/lib/player/stall-wait";
 import { useAuth } from "@/lib/auth";
 import { embedFlags } from "./player/player-utils";
 import { HdrAutoScope } from "./player/hdr-auto-scope";
@@ -105,6 +104,7 @@ import {
 } from "@/lib/playback-history";
 import { useRemotePlaybackBinding } from "@/lib/remote/use-remote-playback-binding";
 import { usePlaybackPresence } from "./player/hooks/use-playback-presence";
+import { useNextSource } from "./player/hooks/use-next-source";
 import { usePlayerExit } from "./player/hooks/use-player-exit";
 import { usePendingSeekApply } from "./player/hooks/use-pending-seek-apply";
 import { usePlayerHotkeys } from "./player/hooks/use-player-hotkeys";
@@ -133,7 +133,6 @@ import { useEndScreen } from "./player/hooks/use-end-screen";
 import { LeaveConfirmModal } from "@/components/player/leave-confirm-modal";
 import { HdrStageBridge } from "./player/hdr-stage-bridge";
 import { setSkipSegmentsView } from "@/lib/skip-intro/segment-store";
-import { markStreamDead, STUB_TTL_MS } from "@/lib/dead-streams";
 import type { VolumeIndicatorState } from "@/components/player/volume-indicator";
 import type { SpeedIndicatorState } from "@/components/player/speed-indicator";
 import type { ToastInfo } from "@/views/addons/addons-types";
@@ -751,79 +750,16 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     },
   });
 
-  const autoAdvancedRef = useRef(false);
-  const playbackStartedRef = useRef(false);
-  useEffect(() => {
-    autoAdvancedRef.current = false;
-    playbackStartedRef.current = false;
-  }, [src.url]);
-  if (
-    hasPlaybackStartedForStallCheck({
-      status: snap.status,
-      positionSec: getPlaybackPosition(),
-      videoWidth: snap.videoWidth,
-      videoHeight: snap.videoHeight,
-    })
-  ) {
-    playbackStartedRef.current = true;
-  }
-  useEffect(() => {
-    if (snap.status !== "error" || autoAdvancedRef.current) return;
-    if (!src.autoFired || playbackStartedRef.current || src.isLive || inRoom) return;
-    autoAdvancedRef.current = true;
-    if (src.streamRef) markStreamDead(src.streamRef, "load-failed", STUB_TTL_MS);
-    exitPlayback();
-    openPicker(src.meta, src.episode, {
-      autoPlay: true,
-      attempt: (src.attempt ?? 0) + 1,
-      resume: src.resume,
-      queueItemId: src.queueItemId,
-    });
-  }, [snap.status, src, inRoom, exitPlayback, openPicker]);
-
-  // Opt-in: advance to the next stream if this pick hasn't started playing within
-  // 10s (dead addon / stalled source). First-load only — a hard error is already
-  // handled above, and mid-playback buffering is left untouched.
-  const stallSrcRef = useRef(src);
-  stallSrcRef.current = src;
-  useEffect(() => {
-    if (!settings.autoNextStreamOnStall || !src.autoFired || src.isLive || inRoom) return;
-    const timer = window.setTimeout(() => {
-      const currentSnap = snapRef.current;
-      if (
-        autoAdvancedRef.current ||
-        playbackStartedRef.current ||
-        hasPlaybackStartedForStallCheck({
-          status: currentSnap.status,
-          positionSec: getPlaybackPosition(),
-          videoWidth: currentSnap.videoWidth,
-          videoHeight: currentSnap.videoHeight,
-        })
-      ) {
-        return;
-      }
-      const s = stallSrcRef.current;
-      autoAdvancedRef.current = true;
-      if (s.streamRef) markStreamDead(s.streamRef, "load-failed", STUB_TTL_MS);
-      exitPlayback();
-      openPicker(s.meta, s.episode, {
-        autoPlay: true,
-        attempt: (s.attempt ?? 0) + 1,
-        resume: s.resume,
-        queueItemId: s.queueItemId,
-      });
-    }, stallWaitMs(settings.autoNextStreamOnStallSec));
-    return () => window.clearTimeout(timer);
-  }, [
-    src.url,
-    src.isLive,
-    src.autoFired,
-    settings.autoNextStreamOnStall,
-    settings.autoNextStreamOnStallSec,
+  useNextSource({
+    src,
+    snap,
+    snapRef,
     inRoom,
+    nextOnStall: settings.autoNextStreamOnStall,
+    stallWaitSec: settings.autoNextStreamOnStallSec,
     exitPlayback,
     openPicker,
-  ]);
+  });
 
   const [dvrOpen, setDvrOpen] = useState(false);
   const pickAnotherOrGuide = useCallback(() => {
