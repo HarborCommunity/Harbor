@@ -1,0 +1,32 @@
+import { useEffect, useState, type KeyboardEvent } from "react";
+import { takeUpTvFocus } from "@/lib/keyboard-navigation";
+
+/** How long the keys wait for a better source once there is one. */
+const WAIT_MS = 2000;
+
+/**
+ * Puts the keys on the source Harbor would take, or back on the one they left. Not on the first
+ * one that comes in: the focus would move under the finger with every add-on that answers.
+ */
+export function usePickerKeys(listed: boolean, settled: boolean): void {
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    if (!listed) return;
+    const id = window.setTimeout(() => setWaited(true), WAIT_MS);
+    return () => {
+      window.clearTimeout(id);
+      setWaited(false);
+    };
+  }, [listed]);
+  const ready = listed && (settled || waited);
+  useEffect(() => {
+    if (!ready) return;
+    const id = window.requestAnimationFrame(takeUpTvFocus);
+    return () => window.cancelAnimationFrame(id);
+  }, [ready]);
+}
+
+/** A key that is held down presses a button again and again. */
+export function oncePerPress(event: KeyboardEvent): void {
+  if (event.key === "Enter" && event.repeat) event.preventDefault();
+}

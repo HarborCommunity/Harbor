@@ -14,6 +14,7 @@ import { sortStreams } from "@/lib/streams/source-sort";
 import type { ScoredStream } from "@/lib/streams/types";
 import type { PlayEpisode } from "@/lib/view";
 import { EditionChip } from "./edition-chip";
+import { sourceKeys } from "./source-keys";
 import { SourceSortMenu } from "./source-sort-menu";
 import {
   addonInstanceKey,
@@ -69,6 +70,7 @@ export function SourceDrawer({
       addonFilter === "all" ? streams : streams.filter((s) => addonInstanceKey(s) === addonFilter);
     return sortStreams(filtered, sourceSort);
   }, [streams, addonFilter, sourceSort]);
+  const rowKeys = useMemo(() => sourceKeys(shown), [shown]);
   useEffect(() => {
     if (addonFilter !== "all" && !addonOptions.some((o) => o.id === addonFilter))
       setAddonFilter("all");
@@ -132,7 +134,7 @@ export function SourceDrawer({
         <ul className="overflow-hidden rounded-2xl border border-edge-soft/60 bg-canvas/80">
           {shown.slice(0, 80).map((s, i) => (
             <SourceRow
-              key={`${s.addonId}-${s.infoHash ?? s.url ?? i}`}
+              key={rowKeys[i]}
               stream={s}
               playedLast={s === lastPlayedStream}
               debrids={debrids}
@@ -229,6 +231,7 @@ function SourceRow({
   return (
     <li className={divider ? "border-t border-edge-soft/30" : ""}>
       <button
+        data-tv-holds-stops=""
         onClick={onPlay}
         disabled={resolving}
         className={`group flex w-full items-start gap-4 px-5 py-4 text-start transition-colors hover:bg-ink/5 disabled:cursor-wait disabled:opacity-60 ${playedLast ? "bg-accent/10 ring-1 ring-inset ring-accent/70" : ""}`}

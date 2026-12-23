@@ -428,7 +428,8 @@ export function getFocusable(root: ParentNode = getTopFocusScope() ?? document):
     if (el.tagName === "BUTTON" && fillsWindow(el)) return false;
     if (liesOnAnother(el)) return false;
     for (let p = el.parentElement; p; p = p.parentElement) {
-      if (set.has(p)) return false;
+      // A line that is a button itself hides what lies in it, unless it says that it does not.
+      if (set.has(p) && !p.hasAttribute("data-tv-holds-stops")) return false;
     }
     return true;
   });
@@ -633,12 +634,16 @@ function leftOf(el: HTMLElement): Left {
 function findReturn(layer: Element, left: Left): HTMLElement | null {
   if (layer.contains(left.el) && isVisible(left.el)) return left.el;
   if (!left.name) return null;
-  return (
-    getFocusable(layer).find((el) => {
-      const now = leftOf(el);
-      return now.name === left.name && Math.abs(now.cy - left.cy) < window.innerHeight;
-    }) ?? null
-  );
+  let best: HTMLElement | null = null;
+  let bestOff = window.innerHeight;
+  for (const el of getFocusable(layer)) {
+    const now = leftOf(el);
+    const off = Math.abs(now.cy - left.cy);
+    if (now.name !== left.name || off >= bestOff) continue;
+    best = el;
+    bestOff = off;
+  }
+  return best;
 }
 
 /** What stands nearest to the middle of the window, where the keys had their button. */
@@ -695,6 +700,16 @@ export function focusTvPageDefault({ wait = false }: { wait?: boolean } = {}): v
   if (nav && isVisible(nav)) {
     focusElement(nav, isInTopChrome(nav) ? "none" : "center");
   }
+}
+
+/** Gives the keys their place on a page that has just been filled. A mouse needs none. */
+export function takeUpTvFocus(): void {
+  if (!navEnabled || inputModality !== "keys") return;
+  const active = document.activeElement;
+  const lost = !(active instanceof HTMLElement) || active === document.body || !isVisible(active);
+  if (!lost && !active.matches(":disabled")) return;
+  hasTvNavigationIntent = true;
+  focusTvPageDefault();
 }
 
 const MODAL_CLOSE_SELECTOR = "[data-tv-modal-close]";
@@ -1145,6 +1160,7 @@ function findBest(focused: HTMLElement, candidates: HTMLElement[], dir: Dir): HT
 
     // Shelves: Left/Right stay on the current row — never hop to the next shelf.
     if (horizontal && !shareLine(src, dst)) continue;
+    if (!horizontal && (el.contains(focused) || focused.contains(el))) continue;
 
     const primary =
       dir === "right"
@@ -1168,6 +1184,21 @@ function findBest(focused: HTMLElement, candidates: HTMLElement[], dir: Dir): HT
     }
   }
   return best && !horizontal && still ? notPast(focused, best, candidates, dir) : best;
+}
+
+/** Who comes to a list from outside wants what a line is for, not the small link beside it. */
+function mainOfLine(el: HTMLElement, from: HTMLElement): HTMLElement {
+  const line = el.closest("[data-tv-nav-line]");
+  if (!line || from.closest("[data-tv-nav-line]")) return el;
+  return line.querySelector<HTMLElement>("[data-tv-line-main]:not(:disabled)") ?? el;
+}
+
+/** The last step up or down on a page that wants the way back to end where it began. */
+let lastStep: { from: HTMLElement; to: HTMLElement; dir: Dir } | null = null;
+
+function wayBack(active: HTMLElement, candidates: HTMLElement[], dir: Dir): HTMLElement | null {
+  if (lastStep?.to !== active || lastStep.dir !== (dir === "up" ? "down" : "up")) return null;
+  return candidates.includes(lastStep.from) ? lastStep.from : null;
 }
 
 /** Whether `el` hangs in the window, over a page that scrolls away under it with `active`. */
@@ -1390,6 +1421,10 @@ export function moveFocus(dir: Dir, wrap: boolean = true): void {
     best = findBest(active, onPage, dir);
   }
   if (best) {
+    if (!horizontalDir) {
+      best = wayBack(active, onPage, dir) ?? mainOfLine(best, active);
+      lastStep = active.closest("[data-tv-way-back]") ? { from: active, to: best, dir } : null;
+    }
     SFX.navigate(dir, getSoundType(best));
     focusElement(best, scroll);
     return;

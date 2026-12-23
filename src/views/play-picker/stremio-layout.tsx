@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { addonLogoSrc, resolveAddonLogo } from "@/components/addon-logo";
 import type { Addon } from "@/lib/addons";
 import type { ScoredStream } from "@/lib/streams/types";
+import { sourceKeys } from "./source-keys";
 import { StremioRow } from "./stremio-row";
 import { FACET_DIMS, facetOptions, matchesFacets, type FacetState } from "./stream-facets";
 import { addonInstanceKey, buildAddonOptions, needsDownload } from "./picker-utils";
@@ -28,6 +29,7 @@ export function StremioLayout({
   failedStreams,
   preserveOrder,
   matchFor,
+  pick = null,
   onPlay,
   download = false,
   downloadStateFor,
@@ -41,6 +43,8 @@ export function StremioLayout({
   failedStreams: Set<ScoredStream>;
   preserveOrder?: boolean;
   matchFor?: (s: ScoredStream) => "same" | "close" | null;
+  /** The source Harbor would take: the keys start there. */
+  pick?: ScoredStream | null;
   onPlay: (stream: ScoredStream) => void;
   download?: boolean;
   downloadStateFor?: (stream: ScoredStream) => "idle" | "preparing" | "queued";
@@ -122,6 +126,7 @@ export function StremioLayout({
       return 0;
     });
   }, [addonFiltered, facet, filter, addonRank, preserveOrder, sourceSort]);
+  const rowKeys = useMemo(() => sourceKeys(visibleStreams), [visibleStreams]);
   const filterLabel =
     filter === "all" ? t("All") : (addonOptions.find((o) => o.id === filter)?.name ?? t("All"));
   const filterLogo = filter === "all" ? null : (addonLogoMap.get(filter) ?? null);
@@ -206,8 +211,9 @@ export function StremioLayout({
       <div className="flex flex-col gap-2">
         {visibleStreams.map((s, i) => (
           <StremioRow
-            key={`${s.url ?? s.infoHash ?? s.title}-${i}`}
+            key={rowKeys[i]}
             stream={s}
+            pick={s === pick}
             playedLast={s === lastPlayedStream}
             failed={failedStreams.has(s)}
             addonLogo={addonLogoMap.get(s.addonUrl ?? "") ?? addonLogoMap.get(s.addonId) ?? null}

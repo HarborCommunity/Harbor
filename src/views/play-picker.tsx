@@ -102,6 +102,7 @@ import { useAnimeAltTitles } from "./play-picker/use-anime-alt-titles";
 import { useImdbId } from "./play-picker/use-imdb-id";
 import { usePipelineResult } from "./play-picker/use-pipeline-result";
 import { animeAbsoluteFromStreamIds } from "@/lib/streams/anime-identity";
+import { oncePerPress, usePickerKeys } from "./play-picker/picker-keys";
 import { useStreamIds } from "./play-picker/use-stream-ids";
 import { findLocalEpisodeVersions, findLocalMovieVersions } from "@/lib/local-library/versions";
 import { localPlayerSrc } from "@/lib/local-library/player-src";
@@ -1095,6 +1096,14 @@ export function PlayPicker({
   }, [attempt, episode, meta.id]);
   useScrollMemory(pickerScrollKey, mainRef, !showAutoTransition);
 
+  const condensed = settings.pickerLayout === "condensed" && !isDownload;
+  usePickerKeys(
+    allCount > 0 &&
+      !(condensed && loading) &&
+      !(pendingPreselect || p2pConfirm || showAutoTransition || debridDown || autoExhausted),
+    pipelineDone,
+  );
+
   const noSourcesConfigured = addons !== null && addons.length === 0 && debrids.length === 0;
 
   if (pendingPreselect) {
@@ -1182,7 +1191,12 @@ export function PlayPicker({
   );
 
   return (
-    <main ref={setMainRef} className="absolute inset-0 z-60 overflow-y-auto bg-canvas">
+    <main
+      ref={setMainRef}
+      data-tv-way-back=""
+      onKeyDownCapture={oncePerPress}
+      className="absolute inset-0 z-60 overflow-y-auto bg-canvas"
+    >
       {(!modern || settings.pickerModernBackdrop) && <BackdropLayer src={backdropSrc} />}
 
       <div
@@ -1441,6 +1455,7 @@ export function PlayPicker({
             failedStreams={failedStreams}
             preserveOrder={addonOrderMode || !!hostMatch}
             matchFor={hostMatch ? matchFor : undefined}
+            pick={currentPick}
             onPlay={playManually}
             download={isDownload}
             downloadStateFor={(stream) =>

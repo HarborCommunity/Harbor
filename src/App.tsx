@@ -1054,6 +1054,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
     openSportsEvent,
     stackKinds,
     chromeHidden,
+    exitPickerToDetail,
   } = useView();
   const { settings, update } = useSettings();
   const searchOpen = useSearchOpen();
@@ -1102,7 +1103,15 @@ function Shell({ onReady }: { onReady?: () => void }) {
     onReady?.();
   }, [onReady, topKind]);
 
-  const handleTvBack = useCallback(() => stepBack(canGoBack, goBack), [goBack, canGoBack]);
+  const handleTvBack = useCallback(
+    () =>
+      stepBack(canGoBack, () => {
+        // As "Back" in the source list, which ends on the title and not where playback began.
+        if (picker && !hasBackHandlers()) exitPickerToDetail(picker.meta);
+        else goBack();
+      }),
+    [goBack, canGoBack, picker, exitPickerToDetail],
+  );
 
   const handleTvBackToNav = useCallback(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "smooth" });
@@ -1142,7 +1151,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
   }, [settings.bigPictureAutoStart, settings.bigPictureDisplay, kid]);
 
   useKeyboardNavigation({
-    enabled: settings.tvNavigation && !player && !picker && !bigPicture,
+    enabled: settings.tvNavigation && !player && !bigPicture,
     wrap: false,
     windowsFirst: true,
     onBack: handleTvBack,
