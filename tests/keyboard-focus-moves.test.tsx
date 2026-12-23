@@ -26,6 +26,10 @@ Object.assign(globalThis, {
   KeyboardEvent: dom.window.KeyboardEvent,
   CustomEvent: dom.window.CustomEvent,
   getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
+  ResizeObserver: class {
+    observe() {}
+    disconnect() {}
+  },
   IS_REACT_ACT_ENVIRONMENT: true,
 });
 document.hasFocus = () => true;
@@ -437,3 +441,26 @@ test("the big picture is on screen again when the keys come back to it", async (
     Reflect.deleteProperty(main, "clientHeight");
   }
 });
+
+for (const name of ["MediaRail", "RailChevron"]) {
+  test(`the unseen arrow at the end of a rail is no stop (${name})`, async () => {
+    const card = <button id="card" data-at="1000 100 200 300" />;
+    if (name === "MediaRail") {
+      const { MediaRail } = await import("../src/views/detail/media-gallery/media-rail.tsx");
+      await show(<MediaRail>{card}</MediaRail>);
+    } else {
+      const { RailChevron } = await import("../src/components/nav-arrow.tsx");
+      await show(
+        <>
+          {card}
+          <RailChevron side="right" visible onClick={() => {}} />
+        </>,
+      );
+    }
+    const arrow = document.querySelector<HTMLElement>('button[aria-label="Scroll right"]')!;
+    arrow.id = "arrow";
+    arrow.dataset.at = "1220 100 64 300";
+    document.getElementById("card")!.focus();
+    assert.equal(press("ArrowRight"), "card");
+  });
+}
