@@ -6,6 +6,7 @@ import { cssRules } from "./helpers/css-rules.ts";
 import { evaluateModule, withDomPage } from "./helpers/module-dom.ts";
 import { kawaiiCss } from "../src/lib/theme-kawaii.ts";
 import * as filters from "../src/lib/streams/custom-filters.ts";
+import * as sharing from "../src/lib/social/watch-sharing.ts";
 
 const h = React.createElement;
 const t = (key) => key;
@@ -273,6 +274,7 @@ const SWITCHES = {
           "@/lib/profiles": { useProfiles: () => ({}) },
           "@/lib/social/dm-preferences": { useDmPrefs: () => ({}) },
           "@/lib/social/profile-audio": { audioTimes: () => ({}), parseProfileAudio: () => null },
+          "@/lib/social/watch-sharing": { ...sharing, useSharesWatchActivity: () => true },
           "./shown-badges-picker": { pickableBadges: () => [] },
         }).ProfileSettings,
         {
