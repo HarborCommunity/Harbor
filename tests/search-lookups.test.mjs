@@ -457,3 +457,51 @@ test("a music video does not take the film of the same name out of the list", as
   await search.answer("anime", [anime("Dune")]);
   assert.deepEqual(search.results().movies, []);
 });
+
+const OUTSIDE = { music: "Dune Theme", ebooks: "Dune Messiah", sports: "Dune Cup" };
+
+test("music, eBooks and sports take the place of the loading rows", async (t) => {
+  for (const [name, title] of Object.entries(OUTSIDE)) {
+    await t.test(name, async (t) => {
+      const search = await mountSearch(t);
+      await search.installation({});
+      await search.search("dune");
+      await search.answer(name, []);
+      assert.ok(search.loadingRows(), "nothing to show yet");
+      const again = await mountSearch(t);
+      await again.installation({});
+      await again.search("dune");
+      await again.answer(name, [{ id: "1", title }]);
+      assert.equal(again.results()?.[name][0].title, title);
+    });
+  }
+});
+
+test("a search with nothing yet is not over before music, eBooks and sports have answered", async (t) => {
+  for (const [name, title] of Object.entries(OUTSIDE)) {
+    await t.test(name, async (t) => {
+      const search = await mountSearch(t);
+      await search.installation({});
+      await search.search("dune");
+      for (const other of search.asked()) if (other !== name) await search.answer(other);
+      assert.equal(search.status(), "loading");
+      assert.ok(search.loadingRows());
+      await search.answer(name, [{ id: "1", title }]);
+      assert.equal(search.status(), "done");
+      assert.equal(search.results()?.[name][0].title, title);
+    });
+  }
+});
+
+test("a search that found something does not wait for music, eBooks and sports", async (t) => {
+  const search = await mountSearch(t);
+  await search.installation({});
+  await search.search("dune");
+  for (const name of search.asked()) {
+    if (Object.hasOwn(OUTSIDE, name)) continue;
+    await search.answer(name, name === "cinemeta" ? DUNE : undefined);
+  }
+  assert.equal(search.status(), "done");
+  await search.answer("music", [{ id: "1", title: OUTSIDE.music }]);
+  assert.equal(search.results()?.music.length, 1);
+});

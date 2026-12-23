@@ -341,7 +341,7 @@ export function useBpSearch(filter: BpSearchFilter): BpSearchState {
   const t = useBpT();
   const lang = useUiLanguage();
   const { query, setQuery, results, addonQueries, status, clear, setAiHold, retry } = useSearch();
-  const { currentResults, hasResults, tmdbUnavailable } = getSearchDisplayState(
+  const { currentResults, hasTitleResults, tmdbUnavailable } = getSearchDisplayState(
     results,
     query,
     status,
@@ -461,7 +461,7 @@ export function useBpSearch(filter: BpSearchFilter): BpSearchState {
   const total = bpDistinctCount(sections);
 
   const anyAddonHit = addonQueries.some((q) => q.metas.length > 0);
-  const anything = hasResults || anyAddonHit;
+  const anything = hasTitleResults || anyAddonHit;
 
   return {
     query,

@@ -16,6 +16,9 @@ function results(query: string, tmdbUnavailable = false): SearchResults {
     liveTv: [],
     anime: [],
     manga: [],
+    music: [],
+    ebooks: [],
+    sports: [],
     characters: [],
     addonGroups: [],
     addons: [],
@@ -45,6 +48,22 @@ test("shows no matches only after a complete successful search", () => {
 
   assert.equal(state.tmdbUnavailable, false);
   assert.equal(state.noResults, true);
+});
+
+test("every kind of result the panel draws counts as a match", () => {
+  const empty = results("Dune");
+  const lists = Object.keys(empty).filter((key) =>
+    Array.isArray(empty[key as keyof SearchResults]),
+  );
+  assert.ok(lists.length === 12);
+  for (const list of lists) {
+    const state = getSearchDisplayState({ ...empty, [list]: [{ id: "1" }] }, "dune", "done");
+    assert.equal(state.hasResults, true, list);
+    assert.equal(state.noResults, false, list);
+    // Big Picture has no rows for these three.
+    const elsewhere = ["music", "ebooks", "sports"].includes(list);
+    assert.equal(state.hasTitleResults, !elsewhere, list);
+  }
 });
 
 test("ignores results for a superseded query", () => {

@@ -401,6 +401,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
         groups: [] as Awaited<typeof addonGroupsPromise>,
       };
       let settled = false;
+      let found = false;
       const filmsPending = new Set(["tmdb", "cinemeta"]);
       let animeFirst: SearchResults["topMatch"] = null;
       let firstPlace: SearchResults["topMatch"] = null;
@@ -518,6 +519,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
         // The first result takes the loading rows off the screen, so while lookups are pending it
         // has to have something to show. A source that is not queried answers before all others.
         const { hasResults, tmdbUnavailable } = getSearchDisplayState(next, trimmed, "loading");
+        found = hasResults;
         if (!settled && !hasResults && !tmdbUnavailable && !next.intent) return;
         setResults(next);
       };
@@ -580,12 +582,15 @@ export function SearchProvider({ children }: { children: ReactNode }) {
         addonPromise,
         cinemetaPromise,
         addonGroupsPromise,
-      ]).then(() => {
-        if (signal.aborted) return;
-        settled = true;
-        publish();
-        setStatus("done");
-      });
+      ])
+        // Nothing waits for these three, except the word that there are no matches.
+        .then(() => (found ? null : Promise.all([musicPromise, ebookPromise, sportsPromise])))
+        .then(() => {
+          if (signal.aborted) return;
+          settled = true;
+          publish();
+          setStatus("done");
+        });
     }, 180);
 
     return () => {
