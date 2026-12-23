@@ -544,11 +544,20 @@ function isTargetInHorizontalDirection(
 
 function getActiveModal(target: HTMLElement | null): HTMLElement | null {
   const owned = target?.closest<HTMLElement>(MODAL_SELECTOR);
-  if (owned && isVisible(owned)) return owned;
   const visible = Array.from(document.querySelectorAll<HTMLElement>(MODAL_SELECTOR)).filter(
     isVisible,
   );
-  return visible[visible.length - 1] ?? null;
+  if (!owned || !isVisible(owned)) return visible[visible.length - 1] ?? null;
+  // A window that came up over the one in use has the keys, wherever they still stand.
+  const over = visible.filter(
+    (el) => el.matches('[aria-modal="true"]') && comesAfter(owned, el) && el !== owned,
+  );
+  return over[over.length - 1] ?? owned;
+}
+
+/** Later in the page, which for windows means on top. What stands inside comes after, too. */
+function comesAfter(first: HTMLElement, second: HTMLElement): boolean {
+  return !!(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
 }
 
 function isLocallyManaged(target: HTMLElement | null, dir: Dir | null = null): boolean {
@@ -798,6 +807,10 @@ function closeTopFocusScope(): boolean {
   );
   const scope = scopes[scopes.length - 1] ?? null;
   if (!scope) return false;
+  const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const over = getActiveModal(active);
+  if (over?.matches('[aria-modal="true"]') && over !== scope && !comesAfter(over, scope))
+    return false;
   const closer = scope.querySelector<HTMLElement>(MODAL_CLOSE_SELECTOR);
   if (!closer) return false;
   closer.click();
@@ -1598,7 +1611,9 @@ export function useTvFocusScope(open: boolean, rootRef: RefObject<HTMLElement | 
 
 /** Hands the keys to a menu that was opened with them, and back to its button afterwards. */
 export function holdTvMenu(menu: HTMLElement): () => void {
-  const opener = document.activeElement;
+  const active = document.activeElement;
+  // A field that takes the keys by itself had them before this ran.
+  const opener = menu.contains(active) ? enteredFrom.get(menu) : active;
   if (!navEnabled || inputModality === "pointer") return () => {};
   // A list under a text field belongs to the typing.
   if (!(opener instanceof HTMLElement) || isEditable(opener)) return () => {};
@@ -1944,6 +1959,10 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
     const onFocusIn = (e: FocusEvent) => {
       const field = e.target instanceof HTMLElement ? e.target : null;
       if (inputModality !== "keys" || !field) return;
+      const entered = field.closest<HTMLElement>("[data-tv-focus-scope]");
+      const from = e.relatedTarget;
+      if (entered && from instanceof HTMLElement && !entered.contains(from))
+        enteredFrom.set(entered, from);
       if (field.matches("[data-tv-text-auto]") || activeSearchEditEl === field) return;
 
       if (!isSearchLikeField(field) || !field.closest("[data-tv-text-field]")) {

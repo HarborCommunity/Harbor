@@ -809,6 +809,7 @@ test("a window that answers every Back is never taken for a deaf one", async () 
 
 const { AnchoredMenu } = await import("../src/components/anchored-menu.tsx");
 const { TvMenuKeys } = await import("../src/components/tv-modal-close.tsx");
+const shell = await import("../src/components/modal-shell.tsx");
 
 /** A button that opens a small menu; "own" is a menu that is not built on AnchoredMenu. */
 function MenuPage({ own = false }: { own?: boolean }) {
@@ -868,6 +869,88 @@ test("a menu opened with the mouse leaves the keys where they are", async () => 
   });
   await settle();
   assert.equal(document.querySelectorAll("#first:focus, #second:focus").length, 0);
+});
+
+/** A window that closes by its hidden button, and a second one that may come up over it. */
+function TwoWindows({ first = "plain" }: { first?: "plain" | "field" }) {
+  const [open, setOpen] = React.useState(0);
+  const [menu, setMenu] = React.useState(false);
+  shell.useEscape(() => setOpen(1), open === 2);
+  return (
+    <>
+      <button id="opener" data-at="100 100 40 40" onClick={() => setOpen(1)} />
+      {open > 0 && (
+        <div id="lower" role="dialog" aria-modal="true" data-tv-focus-scope>
+          <TvMenuKeys onClose={() => setOpen(0)} />
+          {first === "field" && <input id="field" autoFocus data-at="100 200 200 40" />}
+          <button id="more" data-at="100 260 200 40" onClick={() => setOpen(2)} />
+          <button id="menu" data-at="100 300 200 40" onClick={() => setMenu(true)} />
+        </div>
+      )}
+      {menu && (
+        <div role="menu" data-tv-focus-scope>
+          <TvMenuKeys onClose={() => setMenu(false)} />
+          <button id="choice" data-at="100 340 200 40" />
+        </div>
+      )}
+      {open > 1 && (
+        <div id="upper" role="dialog" aria-modal="true">
+          <button id="yes" data-at="100 300 200 40" />
+        </div>
+      )}
+    </>
+  );
+}
+
+test("the window on top has the keys, and Back closes it and not the one below", async () => {
+  await show(<TwoWindows />);
+  document.getElementById("opener")!.focus();
+  press("ArrowDown");
+  await act(async () => document.getElementById("opener")!.click());
+  await settle();
+  assert.equal(document.activeElement?.id, "more");
+  await act(async () => document.getElementById("more")!.click());
+  assert.equal(press("ArrowDown"), "yes");
+  press("Escape");
+  await settle();
+  assert.equal(document.querySelectorAll("#upper").length, 0);
+  assert.equal(document.querySelectorAll("#lower").length, 1);
+  assert.equal(document.activeElement?.id, "more");
+  press("Escape");
+  await settle();
+  assert.equal(document.querySelectorAll("#lower").length, 0);
+  assert.equal(document.activeElement?.id, "opener");
+  assert.equal(pagesLeft, 0);
+});
+
+test("Back closes the small menu of a window and leaves the window open", async () => {
+  await show(<TwoWindows />);
+  document.getElementById("opener")!.focus();
+  press("ArrowDown");
+  await act(async () => document.getElementById("opener")!.click());
+  await settle();
+  assert.equal(press("ArrowDown"), "menu");
+  await act(async () => document.getElementById("menu")!.click());
+  await settle();
+  assert.equal(document.activeElement?.id, "choice");
+  press("Escape");
+  await settle();
+  assert.equal(document.querySelectorAll("#choice").length, 0);
+  assert.equal(document.querySelectorAll("#lower").length, 1);
+  assert.equal(document.activeElement?.id, "menu");
+});
+
+test("a window that puts the keys into a field itself gives them back to its button too", async () => {
+  await show(<TwoWindows first="field" />);
+  document.getElementById("opener")!.focus();
+  press("ArrowUp");
+  await act(async () => document.getElementById("opener")!.click());
+  await settle();
+  assert.equal(document.activeElement?.id, "field");
+  press("Escape");
+  await settle();
+  assert.equal(document.querySelectorAll("#lower").length, 0);
+  assert.equal(document.activeElement?.id, "opener");
 });
 
 /** The side menu: a list that scrolls, and buttons that always stand below it. */
