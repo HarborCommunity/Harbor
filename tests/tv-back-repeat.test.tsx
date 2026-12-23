@@ -87,3 +87,30 @@ test("holding Escape in TV navigation closes chat history without leaving playba
     await act(async () => root.unmount());
   }
 });
+
+test("Back goes to the navigation when nothing uses it, but never behind a window that is open", async () => {
+  let toNav = 0;
+  function Page({ open }: { open: boolean }) {
+    useKeyboardNavigation({ onBack: () => false, onBackToNav: () => toNav++ });
+    return open ? <div role="dialog" aria-modal="true" /> : null;
+  }
+  const root = createRoot(document.getElementById("root")!);
+  // Without a layout every element counts as hidden.
+  const shape = dom.window.HTMLElement.prototype;
+  const box = { width: 9, height: 9 } as DOMRect;
+  shape.getBoundingClientRect = () => box;
+  shape.getClientRects = () => [box] as unknown as DOMRectList;
+  try {
+    await act(async () => root.render(<Page open={false} />));
+    pressEscape(false);
+    assert.equal(toNav, 1);
+    await act(async () => root.render(<Page open />));
+    pressEscape(false);
+    assert.equal(toNav, 1);
+    assert.deepEqual(pageErrors, []);
+  } finally {
+    Reflect.deleteProperty(shape, "getBoundingClientRect");
+    Reflect.deleteProperty(shape, "getClientRects");
+    await act(async () => root.unmount());
+  }
+});

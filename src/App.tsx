@@ -26,7 +26,7 @@ import {
 } from "react";
 import { lazyView as lazy, preloadableView } from "@/lib/lazy-view";
 import { startIdleAway } from "@/lib/social/idle-away";
-import { requestAppBack } from "@/lib/app-back";
+import { requestAppBack, stepBack } from "@/lib/app-back";
 import { FloatingBack } from "@/chrome/floating-back";
 import { ensureStaticHeroArt } from "@/lib/providers/anime-hero-art-static";
 import { ensureCuratedLogos } from "@/lib/curated-logos";
@@ -1100,13 +1100,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
     onReady?.();
   }, [onReady, topKind]);
 
-  const handleTvBack = useCallback(() => {
-    if (canGoBack || topKind !== "home" || hasBackHandlers()) {
-      goBack();
-      return true;
-    }
-    return false;
-  }, [goBack, canGoBack, topKind]);
+  const handleTvBack = useCallback(() => stepBack(canGoBack, goBack), [goBack, canGoBack]);
 
   const handleTvBackToNav = useCallback(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "smooth" });

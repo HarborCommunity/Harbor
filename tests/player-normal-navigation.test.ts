@@ -9,6 +9,7 @@ import * as icons from "lucide-react";
 import { createRoot } from "react-dom/client";
 import * as leave from "../src/lib/player/leave-confirm";
 import * as playbackEnd from "../src/lib/player/playback-end";
+import { stepBack } from "../src/lib/app-back";
 import * as back from "../src/lib/back-intercept";
 import * as pickerReturn from "../src/lib/picker-return";
 import * as dockedNavigation from "../src/lib/player/docked-navigation";
@@ -211,6 +212,51 @@ test("card and row actions stay stable across navigation while view consumers up
     assert.equal(renders, before, "navigation must not wake every card and row");
     actions.rememberRowScroll("fixture-row", 456);
     assert.equal(actions.recallRowScroll("fixture-row"), 456);
+  } finally {
+    await h.dispose();
+  }
+});
+
+test("Back on a main page is left to the navigation, and used where there is something to go back to", async () => {
+  const h = harness();
+  const { ViewProvider, useView } = h.load("src/lib/view.tsx");
+  let view: any;
+  function Probe() {
+    view = useView();
+    return null;
+  }
+  const press = async () => {
+    let used: boolean | undefined;
+    await React.act(() => {
+      used = stepBack(view.canGoBack, view.goBack);
+    });
+    return used;
+  };
+  try {
+    await React.act(() => h.root.render(jsx.jsx(ViewProvider, { children: jsx.jsx(Probe, {}) })));
+    for (const page of ["home", "movies", "library", "games", "live", "kids"]) {
+      await React.act(() => view.setView(page));
+      assert.equal(await press(), false, page);
+      assert.equal(view.topKind, page);
+
+      await React.act(() => view.openMeta({ id: "tt1", name: "Fixture", type: "movie" }));
+      assert.equal(await press(), true, `a title over ${page}`);
+      assert.equal(view.topKind, page);
+
+      await React.act(() => view.openSettings("player"));
+      assert.equal(await press(), true, `the settings over ${page}`);
+      assert.equal(view.topKind, page);
+    }
+
+    let closed = 0;
+    const remove = back.pushBackHandler(() => {
+      closed++;
+      return true;
+    });
+    assert.equal(await press(), true, "a menu that is open on the page");
+    assert.equal(closed, 1);
+    remove();
+    assert.equal(await press(), false);
   } finally {
     await h.dispose();
   }
