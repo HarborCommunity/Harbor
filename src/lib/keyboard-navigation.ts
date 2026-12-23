@@ -945,6 +945,13 @@ function findBest(focused: HTMLElement, candidates: HTMLElement[], dir: Dir): HT
   return best;
 }
 
+/** Whether `el` hangs in the window, over a page that scrolls away under it with `active`. */
+function floatsOver(el: HTMLElement, active: HTMLElement): boolean {
+  for (let p: HTMLElement | null = el; p; p = p.parentElement)
+    if (window.getComputedStyle(p).position === "fixed") return !p.contains(active);
+  return false;
+}
+
 function getSpatialOrder(list: HTMLElement[]) {
   return [...list].sort((a, b) => {
     const ra = getRect(a);
@@ -1129,7 +1136,17 @@ export function moveFocus(dir: Dir, wrap: boolean = true): void {
     }
   }
 
-  const best = findBest(active, all, dir);
+  // A floating button ("Back to top") lies between two rows wherever the page stands. Only
+  // the end of the page leads to it, or it would catch the keys on their way down.
+  let onPage = all;
+  let floating: HTMLElement | null = null;
+  let best = findBest(active, onPage, dir);
+  while (best && zone === "content" && !horizontalDir && floatsOver(best, active)) {
+    const over = best;
+    floating ??= over;
+    onPage = onPage.filter((el) => el !== over);
+    best = findBest(active, onPage, dir);
+  }
   if (best) {
     SFX.navigate(dir, getSoundType(best));
     focusElement(best, scroll);
@@ -1163,7 +1180,7 @@ export function moveFocus(dir: Dir, wrap: boolean = true): void {
   // Content with nowhere below: try finding any focusable item below active, or scroll
   if (dir === "down" && zone === "content") {
     const src = getRect(active);
-    const below = all.filter((el) => {
+    const below = onPage.filter((el) => {
       const dst = getRect(el);
       return dst.top >= src.bottom - AXIS_TOLERANCE || dst.cy > src.cy + AXIS_TOLERANCE;
     });
@@ -1180,6 +1197,12 @@ export function moveFocus(dir: Dir, wrap: boolean = true): void {
       scroller.scrollBy({ top: 340, behavior: "smooth" });
       return;
     }
+  }
+
+  if (floating) {
+    SFX.navigate(dir, getSoundType(floating));
+    focusElement(floating, "none");
+    return;
   }
 
   if (wrap) {

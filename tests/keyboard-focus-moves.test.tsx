@@ -184,3 +184,52 @@ test("a box with nothing to press in it is a stop of its own, so that it can be 
   assert.equal(press("ArrowDown"), "above");
   assert.equal(press("ArrowDown"), "box");
 });
+
+test("a button that floats over the page comes after everything on the page", async () => {
+  const page = (rest: React.ReactNode) => (
+    <>
+      <button id="card-1" data-at="0 100 100 200" />
+      <div style={{ position: "fixed" }}>
+        <button id="to-top" data-at="900 700 36 36" />
+      </div>
+      {rest}
+    </>
+  );
+  await show(page(<button id="card-2" data-at="0 800 100 200" />));
+  assert.equal(press("ArrowDown"), "card-1");
+  assert.equal(press("ArrowDown"), "card-2");
+  assert.equal(press("ArrowUp"), "card-1");
+  await act(async () => root!.unmount());
+
+  await show(page(null));
+  assert.equal(press("ArrowDown"), "card-1");
+  assert.equal(press("ArrowDown"), "to-top", "at the end of the page it is reached");
+  assert.equal(press("ArrowUp"), "card-1");
+});
+
+test("the page scrolls on before the keys go to a floating button", async () => {
+  await show(
+    <>
+      <button id="card-1" data-at="0 100 100 200" />
+      <button id="to-top" style={{ position: "fixed" }} data-at="900 700 36 36" />
+    </>,
+  );
+  const main = document.getElementById("root")!;
+  const scrolled: number[] = [];
+  Object.defineProperties(main, {
+    scrollHeight: { value: 5000, configurable: true },
+    clientHeight: { value: 1000, configurable: true },
+    scrollBy: {
+      value: (to: ScrollToOptions) => scrolled.push(to.top ?? 0),
+      configurable: true,
+    },
+  });
+  try {
+    assert.equal(press("ArrowDown"), "card-1");
+    assert.equal(press("ArrowDown"), "card-1");
+    assert.equal(scrolled.length, 1);
+  } finally {
+    for (const key of ["scrollHeight", "clientHeight", "scrollBy"])
+      Reflect.deleteProperty(main, key);
+  }
+});
