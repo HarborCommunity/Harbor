@@ -498,3 +498,21 @@ test("down and up do not jump over a wide line that lies in the way", async () =
   document.getElementById("b-picture")!.focus();
   assert.equal(press("ArrowUp"), "a-why");
 });
+
+test("what is only hidden on a narrow window is a stop on a wide one", async () => {
+  await show(
+    <>
+      <style>{".hidden { display: none } .wide-flex { display: flex }"}</style>
+      <button id="name" data-at="100 100 200 40" />
+      <div className="hidden wide-flex">
+        <button id="poster" data-at="400 100 50 40" />
+      </div>
+      <div className="hidden">
+        <button id="unseen" data-at="500 100 0 0" />
+      </div>
+    </>,
+  );
+  document.getElementById("name")!.focus();
+  assert.equal(press("ArrowRight"), "poster");
+  assert.equal(press("ArrowRight"), "poster");
+});
