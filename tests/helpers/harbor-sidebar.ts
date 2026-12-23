@@ -78,6 +78,7 @@ export function sidebarPage(page: SidebarPage = {}) {
     ),
     "@/views/big-picture/bp-logic": { shouldOfferBigPicture: () => !page.kid },
     "@/themes/harbor/menu-kinds": kinds,
+    "@/themes/harbor/use-menu-hello": evaluateModule("src/themes/harbor/use-menu-hello.ts", mocks),
     "@/themes/harbor/use-menu-plate": evaluateModule("src/themes/harbor/use-menu-plate.ts", {}),
     "./context-page-navigation": {
       useSidebarNavigation: () => {

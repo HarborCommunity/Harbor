@@ -19,6 +19,7 @@ import { NavHiddenTray, NavEditableItem, useNavDrag } from "@/chrome/nav-edit";
 import { useNavEditMode } from "@/chrome/nav-edit-mode";
 import { useSidebarNavigation } from "./context-page-navigation";
 import { menuKindStarts } from "@/themes/harbor/menu-kinds";
+import { useMenuHello } from "@/themes/harbor/use-menu-hello";
 import { useMenuPlate } from "@/themes/harbor/use-menu-plate";
 
 export function Sidebar() {
@@ -33,6 +34,8 @@ export function Sidebar() {
   const { mark: customMark, wordmark: customWordmark } = useHarborLogo();
   const { room, harborMenu } = useSidebarRoom();
   const collapsed = room === "strip";
+  const aside = useRef<HTMLElement>(null);
+  useMenuHello(aside, harborMenu && room === "none");
   const { entries, customization } = useSidebarNavigation();
   // Harbor's menu keeps Settings in reach at the bottom, unless the user put it somewhere else.
   const last = entries.at(-1);
@@ -50,6 +53,7 @@ export function Sidebar() {
   return (
     <>
       <aside
+        ref={aside}
         data-tv-focus-scope={editing || undefined}
         aria-hidden={chromeHidden}
         data-harbor-sidebar

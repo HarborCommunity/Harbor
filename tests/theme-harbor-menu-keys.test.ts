@@ -397,3 +397,16 @@ test("a menu that is out of sight with the window's frame does not take the pres
     }
   });
 });
+
+test("a menu that shows itself takes no press from the page", async () => {
+  await withBack((page) => {
+    stand("home");
+    aside.setAttribute("data-harbor-menu-hello", "");
+    try {
+      key("Escape")();
+      assert.equal(page.left(), 1);
+    } finally {
+      aside.removeAttribute("data-harbor-menu-hello");
+    }
+  });
+});

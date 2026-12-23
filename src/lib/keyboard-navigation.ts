@@ -1183,7 +1183,10 @@ export function moveFocus(dir: Dir, wrap: boolean = true): void {
  * before that. False when there is nothing to shut.
  */
 function closeHiddenMenu(): boolean {
-  const menu = document.querySelector<HTMLElement>('aside[data-harbor-menu="hidden"]');
+  // A menu that shows itself (themes/harbor/use-menu-hello.ts) ends with any key and takes none.
+  const menu = document.querySelector<HTMLElement>(
+    'aside[data-harbor-menu="hidden"]:not([data-harbor-menu-hello])',
+  );
   // Only the stylesheet opens the menu (themes/harbor/menu.css), so only it knows that it is open.
   if (
     !menu ||
