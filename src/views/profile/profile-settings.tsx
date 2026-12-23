@@ -935,7 +935,7 @@ export function ProfileSettings({
                         className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors ${form.private ? "bg-accent" : "bg-edge"}`}
                       >
                         <span
-                          className={`block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 ${form.private ? "translate-x-5" : "translate-x-0"}`}
+                          className={`block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 ${form.private ? "translate-x-5 rtl:-translate-x-5" : "translate-x-0"}`}
                         />
                       </button>
                     </div>
@@ -961,7 +961,9 @@ export function ProfileSettings({
                         <span
                           className={
                             "block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 " +
-                            (form.showJoinDate !== false ? "translate-x-5" : "translate-x-0")
+                            (form.showJoinDate !== false
+                              ? "translate-x-5 rtl:-translate-x-5"
+                              : "translate-x-0")
                           }
                         />
                       </button>
@@ -1020,7 +1022,7 @@ export function ProfileSettings({
                         className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors ${form.shareActivity ? "bg-accent" : "bg-edge"}`}
                       >
                         <span
-                          className={`block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 ${form.shareActivity ? "translate-x-5" : "translate-x-0"}`}
+                          className={`block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 ${form.shareActivity ? "translate-x-5 rtl:-translate-x-5" : "translate-x-0"}`}
                         />
                       </button>
                     </div>
@@ -1055,7 +1057,7 @@ export function ProfileSettings({
                         className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors disabled:opacity-50 ${settings.shareWatchPresence && liveWatchingAvailable ? "bg-accent" : "bg-edge"}`}
                       >
                         <span
-                          className={`block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 ${settings.shareWatchPresence && liveWatchingAvailable ? "translate-x-5" : "translate-x-0"}`}
+                          className={`block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 ${settings.shareWatchPresence && liveWatchingAvailable ? "translate-x-5 rtl:-translate-x-5" : "translate-x-0"}`}
                         />
                       </button>
                     </div>
@@ -1086,7 +1088,7 @@ export function ProfileSettings({
                         className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors ${settings.showSimklCard ? "bg-accent" : "bg-edge"}`}
                       >
                         <span
-                          className={`block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 ${settings.showSimklCard ? "translate-x-5" : "translate-x-0"}`}
+                          className={`block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 ${settings.showSimklCard ? "translate-x-5 rtl:-translate-x-5" : "translate-x-0"}`}
                         />
                       </button>
                     </div>
@@ -1119,7 +1121,7 @@ export function ProfileSettings({
                         className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors ${settings.showLetterboxdCard ? "bg-accent" : "bg-edge"}`}
                       >
                         <span
-                          className={`block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 ${settings.showLetterboxdCard ? "translate-x-5" : "translate-x-0"}`}
+                          className={`block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 ${settings.showLetterboxdCard ? "translate-x-5 rtl:-translate-x-5" : "translate-x-0"}`}
                         />
                       </button>
                     </div>

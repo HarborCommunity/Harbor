@@ -44,7 +44,7 @@ function EnableSwitch({ name, on, onToggle }: { name: string; on: boolean; onTog
       >
         <span
           className={`absolute start-[2px] top-0.5 h-5 w-5 rounded-full bg-canvas transition-transform ${
-            on ? "translate-x-4" : "translate-x-0"
+            on ? "translate-x-4 rtl:-translate-x-4" : "translate-x-0"
           }`}
         />
       </span>

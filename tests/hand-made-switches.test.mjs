@@ -291,6 +291,22 @@ const SWITCHES = {
     clickText("Privacy"),
     (button) => button.getAttribute("aria-label") === LIVE,
   ],
+  "the next episode's download": [
+    1,
+    (on) =>
+      h(
+        load("src/components/player/episode-panel/pre-download-next.tsx", {
+          ...settings({ autoPreDownloadNextEpisode: on }),
+          "@/lib/download/downloads-store": { downloadsSnapshot: () => [] },
+          "./pre-download-retry": { isManuallyStoppedForAutoPreDownload: () => true },
+        }).PreDownloadNextEpisode,
+        {
+          meta: { id: "tt1", type: "series", name: "Dark" },
+          episode: { season: 1, episode: 2 },
+          onToast() {},
+        },
+      ),
+  ],
   "a kids profile": [
     1,
     (on) =>
@@ -400,7 +416,7 @@ function place(track, rtl) {
 }
 
 test("the knob of a switch goes to the end of the line when it is on, in Arabic to the left", async (t) => {
-  for (const name of ["customization of a group"]) {
+  for (const name of Object.keys(SWITCHES)) {
     await t.test(name, async () => {
       const at = (track) => [place(track, false), place(track, true)];
       const off = await read(name, false, at);
