@@ -1144,6 +1144,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
   useKeyboardNavigation({
     enabled: settings.tvNavigation && !player && !picker && !bigPicture,
     wrap: false,
+    windowsFirst: true,
     onBack: handleTvBack,
     onBackToNav: handleTvBackToNav,
   });

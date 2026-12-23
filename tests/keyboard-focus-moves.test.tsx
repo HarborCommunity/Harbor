@@ -52,14 +52,24 @@ shape.getClientRects = function (this: HTMLElement) {
 
 // Load after the DOM globals exist; both touch them on import.
 const { createRoot } = await import("react-dom/client");
-const { focusTvPageDefault, turnTvPage, useKeyboardNavigation } =
+const { dispatchTvNav, focusTvPageDefault, turnTvPage, useKeyboardNavigation } =
   await import("../src/lib/keyboard-navigation.ts");
 
 let root: Root | null = null;
 
+let pagesLeft = 0;
+
 async function show(page: React.ReactNode) {
+  pagesLeft = 0;
   function Shell() {
-    useKeyboardNavigation({ wrap: false, onBack: () => true });
+    useKeyboardNavigation({
+      wrap: false,
+      windowsFirst: true,
+      onBack: () => {
+        pagesLeft++;
+        return true;
+      },
+    });
     return page;
   }
   root = createRoot(document.getElementById("root")!);
@@ -571,7 +581,7 @@ test("when the button in use goes away, the keys carry on beside it", async () =
   document.getElementById("next")!.focus();
   assert.equal(press("ArrowLeft"), "dismiss");
   await act(async () => document.getElementById("dismiss")!.click());
-  assert.equal(document.activeElement, document.body);
+  assert.ok(document.activeElement === document.body);
   assert.equal(press("ArrowDown"), "next");
 });
 
@@ -638,4 +648,48 @@ test("in a window over the page the keys pass its backdrop and scroll what is in
     for (const key of ["scrollHeight", "clientHeight", "scrollBy"])
       Reflect.deleteProperty(main, key);
   }
+});
+
+/** A window as most of them are made: it listens for Escape itself and tells nobody. */
+function Window({ steps = 1, deaf = false }: { steps?: number; deaf?: boolean }) {
+  const [left, setLeft] = React.useState(steps);
+  React.useEffect(() => {
+    if (deaf) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setLeft((n) => n - 1);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [deaf]);
+  if (left <= 0) return null;
+  return (
+    <div role="dialog" aria-modal="true" id="window">
+      {left}
+    </div>
+  );
+}
+const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 450)));
+
+for (const way of ["key", "remote"]) {
+  test(`Back closes the window over a page and leaves the page alone (${way})`, async () => {
+    const back = () => (way === "key" ? press("Escape") : act(() => dispatchTvNav("back")));
+    await show(<Window steps={2} />);
+    back();
+    assert.equal(document.getElementById("window")?.textContent, "1", "one step in the window");
+    await settle();
+    back();
+    assert.equal(document.querySelectorAll("#window").length, 0);
+    assert.equal(pagesLeft, 0);
+    await settle();
+    back();
+    assert.equal(pagesLeft, 1);
+  });
+}
+
+test("a window that does not answer Back cannot lock anybody in", async () => {
+  await show(<Window deaf />);
+  press("Escape");
+  press("Escape");
+  assert.equal(pagesLeft, 0, "a second press in a hurry waits for the window to close");
+  await settle();
+  press("Escape");
+  assert.equal(pagesLeft, 1);
 });

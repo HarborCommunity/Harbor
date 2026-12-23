@@ -1,5 +1,6 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { shouldHandleGlobalKeyboardEvent } from "@/lib/hotkeys";
+import { hasBackHandlers } from "@/lib/back-intercept";
 import { SFX } from "@/lib/sfx";
 import { isModalOverlayOpen, modalOverlayClose } from "@/lib/modal-overlay";
 import { stableCardNavigationRect } from "@/lib/poster-backdrop-expansion";
@@ -667,6 +668,58 @@ export function focusTvPageDefault({ wait = false }: { wait?: boolean } = {}): v
 const MODAL_CLOSE_SELECTOR = "[data-tv-modal-close]";
 
 /** Close the top TV focus-scoped modal via its close control, if any. */
+const POPUP_SELECTOR = '[role="menu"], [role="listbox"], [data-dropdown-menu]';
+/** Long enough for a window's way out. */
+const CLOSING_MS = 400;
+
+let closing: HTMLElement | null = null;
+/** Windows that did nothing when they were asked to close. */
+const deaf = new WeakSet<HTMLElement>();
+let passingEscape = false;
+
+function openWindow(): HTMLElement | null {
+  const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const modal = getActiveModal(active);
+  if (modal && !modal.closest("[data-harbor-player]")) return modal;
+  const popup = active?.closest<HTMLElement>(POPUP_SELECTOR);
+  if (popup) return popup;
+  return active?.matches('[aria-haspopup][aria-expanded="true"]') ? active : null;
+}
+
+/**
+ * Most windows and menus close themselves on Escape and register nowhere, so Back has to be
+ * offered to them before it means the page. False when nothing is open that would answer.
+ */
+function offerBackToWindow(event?: KeyboardEvent): boolean {
+  const open = openWindow();
+  if (!open || deaf.has(open)) return false;
+  if (open === closing) {
+    event?.preventDefault();
+    event?.stopPropagation();
+    return true;
+  }
+  const before = open.outerHTML;
+  closing = open;
+  window.setTimeout(() => {
+    closing = null;
+    if (isVisible(open) && open.outerHTML === before) deaf.add(open);
+  }, CLOSING_MS);
+  if (event?.key === "Escape") return true;
+  event?.preventDefault();
+  event?.stopPropagation();
+  passingEscape = true;
+  (document.activeElement ?? document.body).dispatchEvent(
+    new KeyboardEvent("keydown", {
+      key: "Escape",
+      code: "Escape",
+      bubbles: true,
+      cancelable: true,
+    }),
+  );
+  passingEscape = false;
+  return true;
+}
+
 function closeTopFocusScope(): boolean {
   if (isModalOverlayOpen()) {
     void modalOverlayClose();
@@ -1366,6 +1419,8 @@ export function moveFocus(dir: Dir, wrap: boolean = true): void {
 type TVNavigationOptions = {
   enabled?: boolean;
   wrap?: boolean;
+  /** Back is offered to an open window or menu before it means the page. */
+  windowsFirst?: boolean;
   arrows?: boolean;
   onBack?: () => boolean;
   onBackToNav?: () => void;
@@ -1406,6 +1461,8 @@ export function useTvFocusScope(open: boolean, rootRef: RefObject<HTMLElement | 
 
 export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
   const { enabled = true, wrap = true, arrows = true, onBack, onBackToNav } = options;
+  const windowsFirstRef = useRef(false);
+  windowsFirstRef.current = options.windowsFirst ?? false;
   const onBackRef = useRef(onBack);
   const onBackToNavRef = useRef(onBackToNav);
   const wrapRef = useRef(wrap);
@@ -1463,9 +1520,15 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
     if (!enabled) return;
     const owner = {};
 
-    const runBack = () => {
+    const runBack = (event?: KeyboardEvent) => {
       SFX.close();
-      if (closeTopFocusScope()) return true;
+      const swallow = () => {
+        // Always swallow Back/Escape so WebView/OS never treat it as close-app.
+        event?.preventDefault();
+        event?.stopPropagation();
+        return true;
+      };
+      if (closeTopFocusScope()) return swallow();
       const modal = getActiveModal(
         document.activeElement instanceof HTMLElement ? document.activeElement : null,
       );
@@ -1473,11 +1536,13 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
         const closer = modal.querySelector<HTMLElement>(MODAL_CLOSE_SELECTOR);
         if (closer) {
           closer.click();
-          return true;
+          return swallow();
         }
         // Dialog without an explicit closer (e.g. search before TvModalClose) —
         // fall through to onBack so App can dismiss it.
       }
+      if (windowsFirstRef.current && !hasBackHandlers() && offerBackToWindow(event)) return true;
+      swallow();
       const handled = onBackRef.current ? onBackRef.current() : false;
       // The navigation lies behind a window that has no closer of its own.
       if (!handled && !modal?.matches('[aria-modal="true"]')) {
@@ -1504,7 +1569,7 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
     remoteBackOwner = owner;
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented) return;
+      if (e.defaultPrevented || passingEscape) return;
       if (e.altKey || e.ctrlKey || e.metaKey) return;
       // These portals own their nearest-layer Back behavior. App's capture
       // listener mounts first, so even Escape must reach the owning surface.
@@ -1585,14 +1650,15 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
       }
 
       if (isBackKey(e)) {
-        // Always swallow Back/Escape so WebView/OS never treat it as close-app.
-        e.preventDefault();
-        e.stopPropagation();
         // A held key repeats keydown. Once the first press closes the top layer
         // (e.g. player chat history), a repeat would fall through to leaving
         // the player. The player's own shortcut handler ignores repeats too.
-        if (e.repeat) return;
-        runBack();
+        if (e.repeat) {
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
+        runBack(e);
         return;
       }
 
