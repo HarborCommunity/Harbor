@@ -128,7 +128,7 @@ function QualityDisclaimer() {
       onFocus={() => setOpen(true)}
       onBlur={() => setOpen(false)}
       tabIndex={0}
-      className="inline-flex shrink-0 items-center text-ink-muted transition-colors hover:text-ink-muted cursor-help outline-none"
+      className="inline-flex shrink-0 items-center text-ink-muted transition-colors hover:text-ink cursor-help outline-none"
     >
       <Info size={13} strokeWidth={2.2} />
       {open &&
