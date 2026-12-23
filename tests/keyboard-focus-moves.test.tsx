@@ -836,3 +836,43 @@ test("a line that folds out is reached, and what it hides only once it is open",
   act(() => document.querySelector("details")!.setAttribute("open", ""));
   assert.equal(press("ArrowUp"), "folded");
 });
+
+/** A button that the mouse uncovers, and that index.css shows while the focus is on it. */
+const Waiting = ({ id, at }: { id: string; at: string }) => (
+  <button
+    id={id}
+    data-at={at}
+    className="opacity-0 group-hover:opacity-100"
+    style={{ opacity: 0 }}
+  />
+);
+
+test("a button that waits for the mouse beside its line is reached with the keys", async () => {
+  await show(
+    <div className="group">
+      <button id="song" data-at="100 100 400 40" />
+      <Waiting id="queue" at="600 100 40 40" />
+      <button id="more" data-at="700 100 40 40" />
+    </div>,
+  );
+  document.getElementById("song")!.focus();
+  assert.equal(press("ArrowRight"), "queue");
+  assert.equal(press("ArrowRight"), "more");
+  assert.equal(press("ArrowLeft"), "queue");
+});
+
+test("a button that waits for the mouse on top of a card is no second stop for every card", async () => {
+  await show(
+    <>
+      {[100, 400].map((left) => (
+        <div className="group" key={left}>
+          <button id={`card-${left}`} data-at={`${left} 100 200 300`} />
+          <Waiting id={`remove-${left}`} at={`${left + 150} 110 30 30`} />
+        </div>
+      ))}
+    </>,
+  );
+  document.getElementById("card-100")!.focus();
+  assert.equal(press("ArrowRight"), "card-400");
+  assert.equal(press("ArrowUp"), "card-400");
+});

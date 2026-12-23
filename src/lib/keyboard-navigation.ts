@@ -277,6 +277,23 @@ export function isSearchLikeField(el: HTMLElement | null) {
   );
 }
 
+/** Unseen until the mouse is near; index.css shows it while the focus is on it. */
+const WAITS_FOR_MOUSE = '.opacity-0[class*="group-hover"][class*=":opacity-100"]';
+
+/** Whether a button that waits for the mouse lies on another stop, as "Remove" does on a card. */
+function liesOnAnother(el: HTMLElement): boolean {
+  if (!el.matches(WAITS_FOR_MOUSE)) return false;
+  const { left, top, width, height } = el.getBoundingClientRect();
+  const x = left + width / 2;
+  const y = top + height / 2;
+  const group = el.closest(".group, [class*='group/']");
+  return Array.from(group?.querySelectorAll<HTMLElement>(SELECTOR) ?? []).some((other) => {
+    if (other === el) return false;
+    const box = other.getBoundingClientRect();
+    return x > box.left && x < box.right && y > box.top && y < box.bottom;
+  });
+}
+
 export function isVisible(el: HTMLElement) {
   if (!el.isConnected) return false;
   if (
@@ -312,7 +329,7 @@ export function isVisible(el: HTMLElement) {
   if (
     style.display === "none" ||
     style.visibility === "hidden" ||
-    parseFloat(style.opacity) === 0
+    (parseFloat(style.opacity) === 0 && !el.matches(WAITS_FOR_MOUSE))
   ) {
     return false;
   }
@@ -409,6 +426,7 @@ export function getFocusable(root: ParentNode = getTopFocusScope() ?? document):
   }
   return [...set].filter((el) => {
     if (el.tagName === "BUTTON" && fillsWindow(el)) return false;
+    if (liesOnAnother(el)) return false;
     for (let p = el.parentElement; p; p = p.parentElement) {
       if (set.has(p)) return false;
     }
