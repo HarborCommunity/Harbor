@@ -70,6 +70,10 @@ export function SourceDrawer({
       addonFilter === "all" ? streams : streams.filter((s) => addonInstanceKey(s) === addonFilter);
     return sortStreams(filtered, sourceSort);
   }, [streams, addonFilter, sourceSort]);
+  const twins = useMemo(() => {
+    const names = shown.map((s) => displayTitle(s, showName, episode, absoluteEpisode));
+    return new Set(names.filter((name, i) => names.indexOf(name) !== i));
+  }, [shown, showName, episode, absoluteEpisode]);
   const rowKeys = useMemo(() => sourceKeys(shown), [shown]);
   useEffect(() => {
     if (addonFilter !== "all" && !addonOptions.some((o) => o.id === addonFilter))
@@ -87,11 +91,11 @@ export function SourceDrawer({
           className={`transition-transform duration-300 ${open ? "rotate-180" : ""}`}
         />
         <span>{open ? t("Hide all sources") : t("All sources")}</span>
-        <span className="text-ink-subtle/80">{count}</span>
+        <span className="text-ink-muted">{count}</span>
         {usedAddons.length > 0 && (
           <span className="flex items-center gap-2">
             <AddonLogoStack addons={usedAddons} size="sm" max={5} />
-            <span className="text-ink-subtle/80">
+            <span className="text-ink-muted">
               {addonCount === 1 ? t("1 addon") : t("{n} addons", { n: addonCount })}
             </span>
           </span>
@@ -136,6 +140,7 @@ export function SourceDrawer({
             <SourceRow
               key={rowKeys[i]}
               stream={s}
+              twins={twins}
               playedLast={s === lastPlayedStream}
               debrids={debrids}
               addonLogo={getAddonLogo(s.addonId)}
@@ -175,13 +180,14 @@ function AddonPill({
       }`}
     >
       <span className="max-w-[180px] truncate">{label}</span>
-      <span className={active ? "text-canvas/70" : "text-ink-subtle/80"}>{count}</span>
+      <span className={active ? "text-canvas/70" : "text-ink-muted"}>{count}</span>
     </button>
   );
 }
 
 function SourceRow({
   stream,
+  twins,
   debrids,
   addonLogo,
   match,
@@ -194,6 +200,8 @@ function SourceRow({
   absoluteEpisode,
 }: {
   stream: ScoredStream;
+  /** Names that more than one row has. */
+  twins: ReadonlySet<string>;
   debrids: ReturnType<typeof useDebridClients>;
   addonLogo: string | null;
   playedLast: boolean;
@@ -217,7 +225,7 @@ function SourceRow({
   );
   const link = resolveStreamLink(stream);
   const title = displayTitle(stream, showName, episode, absoluteEpisode);
-  const fname = settings.pickerShowFilename ? torrentFilename(stream) : "";
+  const fname = settings.pickerShowFilename || twins.has(title) ? torrentFilename(stream) : "";
   const contributor =
     !stream.contributors || stream.contributors.length <= 1
       ? stream.addonName
@@ -243,11 +251,11 @@ function SourceRow({
             <EditionChip stream={stream} />
           </div>
           {fname && fname !== title && (
-            <p className="min-w-0 break-all font-mono text-[11px] leading-snug text-ink-subtle/75 line-clamp-2">
+            <p className="min-w-0 break-all font-mono text-[11px] leading-snug text-ink-muted line-clamp-2">
               {fname}
             </p>
           )}
-          <p className="flex items-center gap-2 truncate text-[12px] font-semibold uppercase tracking-[0.14em] text-ink-subtle">
+          <p className="flex items-center gap-2 truncate text-[12px] font-semibold uppercase tracking-[0.14em] text-ink-muted">
             <AddonLogo
               addonId={stream.addonId}
               addonName={stream.addonName}
@@ -257,7 +265,7 @@ function SourceRow({
             <span className="truncate">
               {contributor}
               {summary.length > 0 && (
-                <span className="text-ink-subtle/60"> · {summary.join(" · ")}</span>
+                <span className="text-ink-muted"> · {summary.join(" · ")}</span>
               )}
             </span>
           </p>
@@ -293,12 +301,12 @@ function SourceRow({
                 {t("Cached")}
               </span>
             ) : !stream.url && !stream.infoHash && stream.externalUrl ? (
-              <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.14em] text-ink-subtle">
+              <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.14em] text-ink-muted">
                 <ExternalLink size={11} strokeWidth={2.2} />
                 {t("External")}
               </span>
             ) : !stream.url ? (
-              <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.14em] text-ink-subtle">
+              <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.14em] text-ink-muted">
                 <Download size={11} strokeWidth={2.2} />
                 {debrids.length === 0 && stream.infoHash ? t("Stream") : t("Cache")}
               </span>

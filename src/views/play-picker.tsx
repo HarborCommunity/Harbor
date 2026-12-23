@@ -1472,7 +1472,7 @@ export function PlayPicker({
           />
         ) : (
           <>
-            {!loading && result && <SourceDiagnostic result={result} debrids={debrids} />}
+            {!loading && result && <SourceDiagnostic result={result} />}
 
             {!loading && currentPick && (
               <PrimaryCard
