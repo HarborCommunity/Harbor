@@ -371,20 +371,26 @@ test("every switch drawn by hand says that it is one, what it switches and wheth
   }
 });
 
-test("Kawaii paints the switch itself, not the row around it", async (t) => {
-  const paints = cssRules(kawaiiCss).filter(({ selectors }) => selectors.includes(".hset-switch"));
-  assert.equal(paints.length, 1);
-  const painted = paints[0].selectors.filter((s) => s.includes('[role="switch"]')).join(", ");
+test("Kawaii paints the switch and its knob, not the row around it", async (t) => {
+  // Four rules: the track and its knob, and each of them once more for on.
+  const paints = cssRules(kawaiiCss)
+    .map((rule) => rule.selectors)
+    .filter((all) => all.some((s) => /\.hset-switch( > span)?$/.test(s) && !s.includes(":focus")));
+  assert.equal(paints.length, 4);
   for (const name of Object.keys(SWITCHES)) {
     await t.test(name, async () => {
-      const seen = await read(name, true, (track) => ({
-        track: track.matches(painted),
-        row: track.tagName !== "BUTTON" && track.closest("button").matches(painted),
-        text: [...track.closest("button").querySelectorAll("*")].some(
-          (el) => el !== track && el.matches(painted),
-        ),
-      }));
-      for (const one of seen) assert.deepEqual(one, { track: true, row: false, text: false });
+      for (const selectors of paints) {
+        const onKnob = selectors.every((s) => s.endsWith(" > span"));
+        const painted = selectors.filter((s) => s.includes('[role="switch"]')).join(", ");
+        const seen = await read(name, true, (track) => {
+          const button = track.closest("button");
+          const drawn = [button, ...button.querySelectorAll("*")].filter((el) =>
+            el.matches(painted),
+          );
+          return drawn.length === 1 && drawn[0] === (onKnob ? track.firstElementChild : track);
+        });
+        assert.ok(seen.length > 0 && seen.every(Boolean), painted);
+      }
     });
   }
 });
