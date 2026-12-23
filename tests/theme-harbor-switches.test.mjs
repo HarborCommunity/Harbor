@@ -12,7 +12,7 @@ import { evaluateModule } from "./helpers/module-dom.ts";
 const rules = cssRules(
   readFileSync(new URL("../src/themes/harbor/harbor.css", import.meta.url), "utf8"),
 );
-const { tokens } = getThemeById("harbor");
+const { tokens, onAccent } = getThemeById("harbor");
 
 /** Relative luminance and contrast, as WCAG counts them. */
 const light = (hex) =>
@@ -133,4 +133,28 @@ test("other themes, Big Picture and kid shells keep their switches", () => {
     { shell: 'data-kids="on"' },
   ])
     for (const markup of Object.values(OFF)) assert.equal(look(markup, at).parts, 0);
+});
+
+test("the knob of an add-on's switch stands out from the filled track", () => {
+  const pane = {
+    "@/lib/addon-store": { isAddonEnabled: () => true },
+    "./addons-utils": {
+      addonKey: () => "one",
+      idOf: () => "one",
+      nameOf: () => "One",
+      subtitleFromManifest: () => "",
+    },
+    "@/components/addon-logo": { AddonLogo: () => null, resolveAddonLogo: () => undefined },
+  };
+  const { InstalledPane } = evaluateModule(
+    "src/views/addons/installed-pane.tsx",
+    new Proxy(pane, { has: () => true, get: (all, name) => all[name] ?? parts[name] }),
+  );
+  const html = renderToStaticMarkup(h(InstalledPane, { installed: [{}], onOpen() {} }));
+  const track = new JSDOM(html).window.document.querySelector("[role='switch']");
+  const theme = { ...tokens, "--color-on-accent": onAccent, "--color-white": "#ffffff" };
+  const filled = (el) =>
+    [...el.classList].map((name) => theme[name.replace(/^bg-/, "--color-")]).find(Boolean);
+  assert.equal(filled(track), tokens["--color-accent"]);
+  assert.ok(contrast(filled(track.firstElementChild), filled(track)) >= 3);
 });
