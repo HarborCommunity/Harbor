@@ -106,6 +106,28 @@ export function animeTopMatch(
   };
 }
 
+/** The title of exactly the typed name, the better placed one, and a film before a series. */
+export function exactTopMatch(
+  movies: Meta[],
+  series: Meta[],
+  query: string,
+): SearchResults["topMatch"] {
+  const placeIn = (list: Meta[]) => {
+    const at = list.findIndex((m) => sameSearchTitle(m.name, query));
+    return at < 0 ? Infinity : at;
+  };
+  const isMovie = placeIn(movies) <= placeIn(series);
+  const meta = isMovie ? movies[placeIn(movies)] : series[placeIn(series)];
+  if (!meta) return null;
+  return {
+    kind: isMovie ? "movie" : "series",
+    meta,
+    popularity: 0,
+    backdrop: meta.background,
+    overview: meta.description,
+  };
+}
+
 export function addonsBeforeTmdb(addons: Addon[], chain: string[]): Addon[] {
   const tmdbAt = chain.indexOf("tmdb");
   if (tmdbAt <= 0) return [];

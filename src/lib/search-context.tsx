@@ -34,6 +34,7 @@ import {
   addonsBeforeTmdb,
   addonTopMatch,
   animeTopMatch,
+  exactTopMatch,
   isMusicVideo,
   prioritizedTopMatch,
   sameSearchTitle,
@@ -281,9 +282,11 @@ export function SearchProvider({ children }: { children: ReactNode }) {
         ? explicitSearchChain
         : ["__default_search_addons__", "tmdb"];
       let searchAddons: Addon[] = [];
+      let hasMetadataAddon: boolean | null = null;
       const addonsP = ensureAddons().then((addons) => {
         signal.throwIfAborted();
         const metadata = orderedMetadataAddons(addons, metadataOrder);
+        hasMetadataAddon = metadata.length > 0;
         const keys = new Set(metadata.map((addon) => addon.transportUrl));
         searchAddons = [...metadata, ...addons.filter((addon) => !keys.has(addon.transportUrl))];
         return searchAddons;
@@ -392,6 +395,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
       let settled = false;
       let found = false;
       const filmsPending = new Set(["tmdb", "cinemeta"]);
+      let animePending = true;
       let animeFirst: SearchResults["topMatch"] = null;
       let firstPlace: SearchResults["topMatch"] = null;
       const publish = () => {
@@ -489,6 +493,12 @@ export function SearchProvider({ children }: { children: ReactNode }) {
           if (free) animeFirst = animeTop;
           topMatch = free ? animeTop : firstPlace;
         }
+        // A guest has nobody who ranks the titles. The typed name itself decides then, once it is
+        // known that no anime and no add-on will.
+        const nobodyRanks = !settings.tmdbKey && hasMetadataAddon === false;
+        if (!topMatch && nobodyRanks && !animePending) {
+          topMatch = exactTopMatch(dropAnime(acc.cine.movies), dropAnime(acc.cine.series), trimmed);
+        }
         firstPlace = topMatch;
         const next: SearchResults = {
           ...base,
@@ -522,6 +532,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
       });
       void animePromise.then((a) => {
         acc.anime = a;
+        animePending = false;
         publish();
       });
       void mangaPromise.then((m) => {
