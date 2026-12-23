@@ -142,8 +142,8 @@ test("titles are compared by their letters in every script", () => {
 
   for (const [name, typed] of [
     // A vowel sign or a voicing mark is another letter, not an ornament.
-    ["हिन्दी", "हन्दा"],
-    ["ที่รัก", "ทารก"],
+    ["दिन", "दान"],
+    ["กิน", "กัน"],
     ["ガラス", "カラス"],
     ["1984", "1985"],
     ["???", "!!!"],
@@ -151,5 +151,7 @@ test("titles are compared by their letters in every script", () => {
     assert.equal(sameSearchTitle(name, typed), false, `${name} / ${typed}`);
 
   assert.equal(animeTopMatch([hit("Pokémon", 1, "1997")], "pokemo")?.meta.id, "kitsu:1");
+  // Two letters are too few for a beginning, although each is written with several strokes.
+  assert.equal(animeTopMatch([hit("나루토", 1, "2002")], "나루"), null);
   assert.equal(animeTopMatch([hit("Spider Riders", 1, "2006")], "spider", [["Spîder-Man"]]), null);
 });
