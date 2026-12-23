@@ -30,8 +30,11 @@ async function show(
   meta: Record<string, unknown>,
   videos: Record<string, unknown>[],
   props: Record<string, unknown> = {},
-): Promise<{ seen: Seen[]; lines: string[] }> {
+  /** What happens next on the same page; each step ends in a new render with its props. */
+  then: (() => Record<string, unknown>)[] = [],
+): Promise<{ seen: Seen[]; lines: string[]; reads: number }> {
   const seen: Seen[] = [];
+  let reads = 0;
   const Card = ({ g, progress }: any) => {
     seen.push({ number: g.number, ratio: progress.ratio, watched: progress.watched });
     return null;
@@ -54,7 +57,10 @@ async function show(
     "@/lib/local-library/use-series-play": { useLocalAwareSeriesPlay: () => nothing },
     "@/lib/i18n": { useT: () => (key: string) => key },
     "@/lib/episode-progress": {
-      createEpisodeProgressSnapshot,
+      createEpisodeProgressSnapshot: () => {
+        reads += 1;
+        return createEpisodeProgressSnapshot();
+      },
       getEpisodeProgress,
       resumeDefaultSeason: () => 1,
     },
@@ -87,20 +93,20 @@ async function show(
   });
   let lines: string[] = [];
   await withDomPage(async ({ render, document }) => {
-    await render(
-      React.createElement(CinemetaEpisodes, {
-        meta: { type: "series", name: "Show", ...meta },
-        videos,
-        scrollRef: { current: null },
-        ...props,
-      }),
-    );
+    const fixed = {
+      meta: { type: "series", name: "Show", ...meta },
+      videos,
+      scrollRef: { current: null },
+    };
+    await render(React.createElement(CinemetaEpisodes, { ...fixed, ...props }));
+    for (const step of then)
+      await render(React.createElement(CinemetaEpisodes, { ...fixed, ...props, ...step() }));
     lines = [...document.querySelectorAll<HTMLElement>("[data-episode-progress]")].map(
       (line) => line.style.width,
     );
   });
   // Effects may draw the cards twice; the last round is what stands there.
-  return { seen: seen.slice(-videos.length), lines };
+  return { seen: seen.slice(-videos.length), lines, reads };
 }
 
 const three = [1, 2, 3].map((episode) => ({ season: 1, episode, name: `Part ${episode}` }));
@@ -159,6 +165,34 @@ test("the list draws the line for the unfinished episode only", async () => {
     stremioWatched: new Set(["1:1"]),
   });
   assert.deepEqual(lines, ["25%"]);
+});
+
+test("the saved positions are read once, and again when the page comes back", async () => {
+  const meta = { id: "tt17", runtime: "48 min" };
+  const same = () => ({ pageActive: true });
+  const still = await show("grid", meta, three, { pageActive: true }, [same, same, same]);
+  assert.equal(still.reads, 1);
+
+  const { seen } = await show("grid", meta, three, { pageActive: true }, [
+    () => ({ pageActive: false }),
+    () => {
+      // The player saves without a signal and closes.
+      saveResumeMs("tt17", 24 * MIN, 1, 2);
+      return { pageActive: true };
+    },
+  ]);
+  assert.equal(seen[1].ratio, 0.5);
+});
+
+test("marking an episode as seen reads them again", async () => {
+  const meta = { id: "tt18", runtime: "48 min" };
+  const { reads } = await show("grid", meta, three, {}, [
+    () => {
+      manualWatched.setManualWatched("tt18", 1, 1, true);
+      return {};
+    },
+  ]);
+  assert.equal(reads, 2);
 });
 
 // The Play button of a film.

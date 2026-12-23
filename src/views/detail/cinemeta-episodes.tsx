@@ -67,6 +67,7 @@ type Translator = (key: string, vars?: Record<string, string | number>) => strin
 
 export function CinemetaEpisodes({
   meta,
+  pageActive,
   runtime,
   videos,
   stremioWatched,
@@ -84,6 +85,8 @@ export function CinemetaEpisodes({
   scrollRef,
 }: {
   meta: Meta;
+  /** Whether the page lies in front; it stays standing behind the player. */
+  pageActive?: boolean;
   /** The show's own episode length as the page shows it. */
   runtime?: string | number | null;
   videos: NonNullable<Meta["videos"]>;
@@ -324,7 +327,8 @@ export function CinemetaEpisodes({
 
   // Addons rarely give an episode its own length, so the show's stands in.
   const showRuntime = runtimeMinutes(runtime ?? meta.runtime);
-  const local = createEpisodeProgressSnapshot();
+  // Saving a position sends no signal, so the way back from the player reads them again.
+  const local = useMemo(createEpisodeProgressSnapshot, [mwVersion, pageActive]);
   const progressOf = (season: number, number: number, runtime?: number | null): Progress => {
     const { ratio, startedAt } = getEpisodeProgress(
       meta.id,

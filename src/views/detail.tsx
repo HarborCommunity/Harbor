@@ -3503,6 +3503,7 @@ function DetailContent({
             <FadeInUp>
               <CinemetaEpisodes
                 meta={playMeta}
+                pageActive={active}
                 runtime={runtime}
                 tmdbTvId={
                   detail?.tmdbTvId ??
