@@ -34,6 +34,7 @@ import {
   addonsBeforeTmdb,
   addonTopMatch,
   animeTopMatch,
+  isMusicVideo,
   prioritizedTopMatch,
   sameSearchTitle,
 } from "@/lib/search-top-match";
@@ -400,6 +401,9 @@ export function SearchProvider({ children }: { children: ReactNode }) {
         groups: [] as Awaited<typeof addonGroupsPromise>,
       };
       let settled = false;
+      const filmsPending = new Set(["tmdb", "cinemeta"]);
+      let animeFirst: SearchResults["topMatch"] = null;
+      let firstPlace: SearchResults["topMatch"] = null;
       const publish = () => {
         if (signal.aborted) return;
         const base: SearchResults = tmdbResult ?? {
@@ -419,31 +423,31 @@ export function SearchProvider({ children }: { children: ReactNode }) {
           addons: [],
           intent: null,
         };
-        const animeTitleSet = new Set(acc.anime.map((a) => normShow(a.name)));
+        const animeTitleSet = new Set(
+          acc.anime.filter((a) => !isMusicVideo(a)).map((a) => normShow(a.name)),
+        );
         const notAnimeDupe = (m: { name?: string }) =>
           animeTitleSet.size === 0 || !animeTitleSet.has(normShow(m.name ?? ""));
         const dropAnime = <T extends { id: string }>(list: T[]): T[] =>
           settings.hideContent.anime ? list.filter((m) => !metaLooksAnime(m)) : list;
-        const mergedMovies = dropAnime(
-          dedupeByTitle(
-            mergeMetas(
-              settings.addonOnlyMetadata
-                ? mergeMetas(acc.addon.movies, base.movies)
-                : mergeMetas(base.movies, acc.addon.movies),
-              acc.cine.movies,
-            ),
-          ).filter(notAnimeDupe),
+        const foundMovies = dedupeByTitle(
+          mergeMetas(
+            settings.addonOnlyMetadata
+              ? mergeMetas(acc.addon.movies, base.movies)
+              : mergeMetas(base.movies, acc.addon.movies),
+            acc.cine.movies,
+          ),
         );
-        const mergedSeries = dropAnime(
-          dedupeByTitle(
-            mergeMetas(
-              settings.addonOnlyMetadata
-                ? mergeMetas(acc.addon.series, base.series)
-                : mergeMetas(base.series, acc.addon.series),
-              acc.cine.series,
-            ),
-          ).filter(notAnimeDupe),
+        const foundSeries = dedupeByTitle(
+          mergeMetas(
+            settings.addonOnlyMetadata
+              ? mergeMetas(acc.addon.series, base.series)
+              : mergeMetas(base.series, acc.addon.series),
+            acc.cine.series,
+          ),
         );
+        const mergedMovies = dropAnime(foundMovies.filter(notAnimeDupe));
+        const mergedSeries = dropAnime(foundSeries.filter(notAnimeDupe));
         const shown = new Set<string>([...mergedMovies, ...mergedSeries].map((m) => m.id));
         const dedupedGroups = acc.groups
           .map((g) => ({ ...g, metas: dropAnime(g.metas.filter((m) => !shown.has(m.id))) }))
@@ -479,11 +483,20 @@ export function SearchProvider({ children }: { children: ReactNode }) {
         // TMDB models a later anime cour as a season of the franchise, so its
         // top-level match is the older series. Prefer an exact anime title when
         // the configured top match is a different title.
-        const exactAnimeTop = animeTopMatch(acc.anime, trimmed);
-        const topMatch =
-          exactAnimeTop && !sameSearchTitle(configuredTop?.meta.name, trimmed)
-            ? exactAnimeTop
-            : configuredTop;
+        const films = [foundMovies, foundSeries].map((list) => list.map((m) => m.name));
+        const animeTop = animeFirst ?? animeTopMatch(acc.anime, trimmed, films);
+        let topMatch = configuredTop;
+        if (animeTop && !sameSearchTitle(configuredTop?.meta.name, trimmed)) {
+          // A film can still take the place from an anime that would lose it to one with the typed
+          // name. Until the film lists are here the first place stays as it is, and an anime that
+          // got it keeps it, so that it changes once at most.
+          const certain =
+            filmsPending.size === 0 ||
+            animeTopMatch(acc.anime, trimmed, [[trimmed]])?.meta.id === animeTop.meta.id;
+          if (certain) animeFirst = animeTop;
+          topMatch = certain ? animeTop : firstPlace;
+        }
+        firstPlace = topMatch;
         const next: SearchResults = {
           ...base,
           topMatch:
@@ -510,6 +523,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
       };
       void tmdbPromise.then((r) => {
         tmdbResult = r;
+        filmsPending.delete("tmdb");
         publish();
       });
       void animePromise.then((a) => {
@@ -548,6 +562,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
       });
       void cinemetaPromise.then((c) => {
         acc.cine = c;
+        filmsPending.delete("cinemeta");
         publish();
       });
       void addonGroupsPromise.then((g) => {
