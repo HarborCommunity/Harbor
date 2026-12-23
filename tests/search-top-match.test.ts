@@ -68,3 +68,56 @@ test("an exact title beats a partial person name while person queries still work
   assert.equal(matchPersonForQuery([actor], "keanu re"), actor);
   assert.equal(matchPersonForQuery([actor], "Keanu Reeves"), actor);
 });
+
+test("an anime that only starts with the typed words leaves the first place to a film that does too", () => {
+  const spider = [hit("Spider Riders", 2619, "2006")];
+  assert.equal(animeTopMatch(spider, "spider", [["Spider-Man: No Way Home"], []]), null);
+  assert.equal(animeTopMatch(spider, "spider", [[], ["Tarantula", "Spider-Noir"]]), null);
+  assert.equal(animeTopMatch(spider, "spider rid", [["Spider-Man"]])?.meta.name, "Spider Riders");
+  assert.equal(
+    animeTopMatch(spider, "spider", [["The Amazing Spider-Man"]])?.meta.id,
+    "kitsu:2619",
+  );
+  // It holds the typed words too, which must not let it in again.
+  const man = [hit("Spider-Man Junior", 1, "2006")];
+  assert.equal(animeTopMatch(man, "spider man", [["Spider-Man: Homecoming"]]), null);
+});
+
+test("a film named after the anime takes nothing from it", () => {
+  const slayer = [hit("Demon Slayer: Kimetsu no Yaiba", 41370, "2019")];
+  const own = "Demon Slayer: Kimetsu no Yaiba - Tsuzumi Mansion Arc";
+  const first = (films: string[], anime = slayer) =>
+    animeTopMatch(anime, "demon slayer", [films])?.meta.id;
+  assert.equal(first([own]), "kitsu:41370");
+  // The sources put the best known title first, so what follows it is no rival.
+  assert.equal(first(["Yaiba", own, "Demon Slayer: Pillar Training"]), "kitsu:41370");
+  assert.equal(first(["Demon Slayer: Pillar Training", own]), undefined);
+  assert.equal(first([own, "Demon Slayer"]), undefined);
+
+  assert.equal(first([own], [...slayer, hit("Demon Slayer: Kimetsu", 1, "2001")]), "kitsu:1");
+  const short = [...slayer, hit("Demon Slayer P", 1, "2001")];
+  assert.equal(first(["Demon Slayer: Pillar Training"], short), undefined);
+  const dark = [hit("Dark", 1, "2008"), hit("Dark Knight Tale", 2, "2001")];
+  assert.equal(animeTopMatch(dark, "dark knight", [["Dark Knight Rises"]]), null);
+});
+
+test("a music video leaves the first place to a film of the same name", () => {
+  // AniList, Jikan and Kitsu each write the format their own way.
+  for (const format of ["MUSIC", "Music", "music"]) {
+    const dune = [{ ...hit("DUNE", 36173, "2017"), format }];
+    assert.equal(animeTopMatch(dune, "dune", [["Arrival"], ["Arrival", "Dune"]]), null, format);
+    assert.equal(
+      animeTopMatch(dune, "dune", [["Dune: Part Two"]])?.meta.name,
+      "DUNE",
+      "the name is exactly the typed word",
+    );
+  }
+  const video = { ...hit("DUNE", 1, "2017"), format: "MUSIC" };
+  assert.equal(
+    animeTopMatch([video, hit("Dune!", 2, "2018")], "dune", [["Dune"]])?.meta.id,
+    "kitsu:2",
+  );
+  const song = [hit("Dune Song", 2, "2001"), video];
+  assert.equal(animeTopMatch(song, "dune", [["Dune"]]), null);
+  assert.equal(animeTopMatch(song, "dune", [[]])?.meta.id, "kitsu:1");
+});

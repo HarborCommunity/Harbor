@@ -39,10 +39,30 @@ function animeYear(hit: AnimeHit): number {
   return Number.isFinite(year) && year > 0 ? year : Number.POSITIVE_INFINITY;
 }
 
-export function animeTopMatch(anime: AnimeHit[], query: string): SearchResults["topMatch"] {
+/** AniList says "MUSIC", Jikan "Music" and Kitsu "music". */
+export function isMusicVideo(hit: AnimeHit): boolean {
+  return hit.format?.toLowerCase() === "music";
+}
+
+/** `films` are the names in each list of films or series that was found, the best hit first. */
+export function animeTopMatch(
+  anime: AnimeHit[],
+  query: string,
+  films: (string | undefined)[][] = [],
+): SearchResults["topMatch"] {
   const wanted = titleKey(query);
   if (!wanted) return null;
-  const exact = anime.find((a) => titleKey(a.name) === wanted);
+  const filmKeys = films.map((list) => list.map((name) => titleKey(name ?? "")));
+  const sameFilm = filmKeys.some((list) => list.includes(wanted));
+  const exact = anime.find((a) => titleKey(a.name) === wanted && !(sameFilm && isMusicVideo(a)));
+  const animeKeys = anime.map((a) => titleKey(a.name)).filter((name) => name.startsWith(wanted));
+  // The best hit tells whose word it is: Spider-Man for "spider", but for "demon slayer" the anime
+  // itself or a film named after it, whatever else follows further down.
+  const filmLeads = filmKeys.some((list) => {
+    const best = list.find((name) => name.startsWith(wanted));
+    return !!best && !animeKeys.some((own) => `${best} `.startsWith(`${own} `));
+  });
+  if (!exact && (sameFilm || filmLeads)) return null;
   const prefix = anime.filter((a) => wanted.length >= 4 && titleKey(a.name).startsWith(wanted));
   // A franchise prefix like "rascal does not dream of" matches several entries;
   // use the oldest, which is the franchise's base series, not the newest cour.
