@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 // @ts-expect-error Node test types are intentionally outside the browser-only tsconfig.
 import test from "node:test";
 import * as React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import * as captionSizes from "@/themes/harbor/card-caption";
 import { evaluateModule, withDomPage } from "./helpers/module-dom.ts";
 
 const h = React.createElement;
@@ -46,6 +48,7 @@ function rankCard(calls: { opened: unknown[]; menus: unknown[] }, settings = {})
         openMeta: (...args: unknown[]) => calls.opened.push(args),
       }),
     },
+    "./card-caption": captionSizes,
     "./poster-facts": {
       PosterFacts: ({ score }: { score?: string }) =>
         score ? h("div", { "data-poster-facts": "" }, score) : null,
@@ -93,9 +96,12 @@ test("a chart card shows its own place, also past ten", async () => {
   });
 });
 
-test("the place reads left to right and only the first place is marked", async () => {
+test("the place stands on the page's start side and only the first place is marked", async () => {
   await renderPlace(1, (button) => {
-    assert.equal(number(button).getAttribute("dir"), "ltr");
+    // A direction of its own would pin the logical inset to the left: in a right-to-left page
+    // the number then lies under the poster.
+    assert.equal(number(button).classList.contains("start-0"), true);
+    assert.equal(number(button).closest("[dir]") === null, true);
     assert.equal(number(button).hasAttribute("data-place-first"), true);
   });
   await renderPlace(2, (button) => {
@@ -119,6 +125,26 @@ test("the whole card is one button that opens the title and its menu", async () 
   assert.deepEqual(calls.menus, [
     { kind: "meta", meta: { id: "anilist:1", type: "series", name: "Blue Box", poster: "p.jpg" } },
   ]);
+});
+
+test("the number card's poster and caption take the sizes of the shared module", () => {
+  const { CARD_CAPTION, NUMBER_CARD } = captionSizes;
+  const render = (settings: Record<string, unknown>): string =>
+    renderToStaticMarkup(
+      h(rankCard({ opened: [], menus: [] }, settings).HarborRankCard, { meta: BLUE_BOX, place: 1 }),
+    );
+  const html = render({ cardTitleScale: 1.2 });
+  // Poster and caption start after the same share of the card, the place's room.
+  const start = `padding-inline-start:${Math.round(100 - NUMBER_CARD.posterShare * 100)}%`;
+  assert.equal(html.split(start).length - 1, 2);
+  assert.ok(html.includes(`margin-top:${NUMBER_CARD.captionGap}px`));
+  assert.ok(
+    html.includes(
+      `font-size:${CARD_CAPTION.titleSize * 1.2}px;line-height:${CARD_CAPTION.titleLineHeight}`,
+    ),
+  );
+  assert.ok(html.includes(`line-clamp-${CARD_CAPTION.titleLines} `));
+  assert.equal(render({ hidePosterTitles: true }).includes("margin-top"), false);
 });
 
 test("place 10 reads 10", async () => {

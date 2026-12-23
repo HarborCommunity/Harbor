@@ -341,14 +341,6 @@ export function SettingsProvider({
     document.documentElement.style.setProperty("--poster-radius", `${settings.posterRadius}px`);
   }, [settings.posterRadius]);
 
-  // Read by Harbor's row placeholders, which reserve the room of a card's title in CSS.
-  useEffect(() => {
-    document.documentElement.style.setProperty(
-      "--card-title-scale",
-      String(settings.cardTitleScale),
-    );
-  }, [settings.cardTitleScale]);
-
   useEffect(() => {
     const scale = settings.uiScale > 0 ? settings.uiScale : 1;
     const root = document.getElementById("root") as

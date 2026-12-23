@@ -43,6 +43,8 @@ function CaptionCard({ title, caption }: { title: BrandTitle; caption: string })
     </div>
   );
 }
+// Its row reserves the room of a poster card.
+CaptionCard.isPosterCard = true;
 
 export function BoxOfficeRail({ stats }: { stats: BrandStats }) {
   const t = useT();

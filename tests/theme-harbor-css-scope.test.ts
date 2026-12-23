@@ -111,6 +111,29 @@ test("a placeholder in a cell wider than one column is never taller than a poste
   );
 });
 
+// Row marks the track of a row that holds poster cards; rows of people, manga or games do not
+// have a Harbor caption and keep Row's own placeholder.
+test("only a row of poster cards reserves the room of a Harbor caption", () => {
+  const captions = all.flatMap((rule) => rule.selectors).filter((s) => s.includes(CAPTION));
+  assert.ok(captions.length > 0);
+  const unmarked = captions.filter(
+    (s) => !s.includes(" .harbor-row-track[data-row-poster-cards] "),
+  );
+  assert.deepEqual(unmarked, []);
+});
+
+test("a number placeholder without a caption is as tall as the number card's poster", () => {
+  const bare = `${RANK_ART}[data-row-skeleton-bare]`;
+  const selectors = all.flatMap((rule) => rule.selectors).filter((s) => s.includes(bare));
+  assert.equal(selectors.length, 1);
+  assert.ok(selectors[0].startsWith(`${ROOT} ${SHELL} .harbor-row-track `), selectors[0]);
+  assert.ok(selectors[0].includes(NOT_IN_KIDS_PAGE), selectors[0]);
+  // It has to win over the rule with the caption: more specific, and nothing else sets a height.
+  const [body] = bodyOf((s) => s.includes(bare));
+  assert.match(body, /height: calc\(var\(--row-poster-height\) \* [\d.]+\)/);
+  assert.doesNotMatch(body, /--card-title-scale/);
+});
+
 test("in grown-up shells a placeholder reserves the room of a Harbor card under its poster", () => {
   const isRank = (s: string) => s.includes(RANK_ART) && !s.includes(`:not(${RANK_ART})`);
   const selectors = all

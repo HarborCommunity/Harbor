@@ -13,11 +13,16 @@ import {
 import { useT } from "@/lib/i18n";
 import { useSettings } from "@/lib/settings";
 import { useViewActions } from "@/lib/view";
+import { captionTitleStyle, NUMBER_CARD } from "./card-caption";
 import { PosterFacts } from "./poster-facts";
 import { useHarborCardFacts } from "./use-card-facts";
 
 /** Cell width of a chart row: the poster takes two thirds of it, the place the rest. */
 export const HARBOR_CHART_MIN = 192;
+
+// The place's room: poster and caption start after it.
+const AFTER_PLACE = { paddingInlineStart: `${Math.round(100 - NUMBER_CARD.posterShare * 100)}%` };
+const CAPTION = { ...AFTER_PLACE, marginTop: NUMBER_CARD.captionGap };
 
 /**
  * Harbor's chart card: the place as a large number at the start side, the poster over its end,
@@ -54,10 +59,9 @@ export const HarborRankCard = memo(function HarborRankCard({
       onBlur={(e) => hoverPreviewBlur(e.currentTarget)}
       className="group relative flex w-full min-w-0 flex-col text-start [container-type:inline-size]"
     >
-      <div className="relative w-full ps-[34%]">
+      <div className="relative w-full" style={AFTER_PLACE}>
         <span
           aria-hidden
-          dir="ltr"
           data-place-digits={String(digits)}
           data-place-first={place === 1 ? "" : undefined}
           className="harbor-chart-number pointer-events-none absolute start-0 bottom-[-4px] w-1/2 select-none text-center"
@@ -101,10 +105,10 @@ export const HarborRankCard = memo(function HarborRankCard({
         </div>
       </div>
       {!settings.hidePosterTitles && (
-        <div className="mt-3 min-w-0 ps-[34%]">
+        <div className="min-w-0" style={CAPTION}>
           <p
-            style={{ fontSize: `${13.5 * settings.cardTitleScale}px` }}
-            className="line-clamp-2 font-semibold leading-[1.35] text-ink"
+            style={captionTitleStyle(settings.cardTitleScale)}
+            className="line-clamp-2 font-semibold text-ink"
           >
             {meta.name}
           </p>

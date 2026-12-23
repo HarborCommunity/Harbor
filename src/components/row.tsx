@@ -93,6 +93,20 @@ function holdsPosterCards(children: React.ReactNode): boolean {
   return (first.props as { kids?: boolean; meta?: { type?: string } }).kids !== true;
 }
 
+// True at the first poster card or poster placeholder, wherever it stands: a row can open with a
+// card of another kind (a theme's large title), and a plain element can hold a card and its badge.
+// Asked on every render, so it stops at the first and looks only one level into plain elements.
+function showsPosterCards(children: ReactNode, wrapped = false): boolean {
+  if (Array.isArray(children)) return children.some((child) => showsPosterCards(child, wrapped));
+  if (!isValidElement<{ children?: ReactNode }>(children)) return false;
+  if (typeof children.type === "string")
+    return !wrapped && showsPosterCards(children.props.children, true);
+  return (
+    children.type === RowSkeletonCard ||
+    (children.type as { isPosterCard?: boolean }).isPosterCard === true
+  );
+}
+
 export function usePosterRow(min = 144, kids = false): { min: number; shape: RowShape } {
   const { settings } = useSettings();
   return settings.rowCardStyle === "tv" && !kids
@@ -303,6 +317,7 @@ export const RowSkeletonCard = memo(function RowSkeletonCard({ shape }: { shape:
     return (
       <div
         data-row-skeleton-art="rank"
+        data-row-skeleton-bare={settings.hidePosterTitles ? "" : undefined}
         className="aspect-[228/246] w-full bg-elevated/30"
         style={{ borderRadius: radius }}
       />
@@ -1067,6 +1082,7 @@ export function Row({
         <RowTrackContext.Provider value={trackEl}>
           <div
             ref={trackCb}
+            data-row-poster-cards={showsPosterCards(children) ? "" : undefined}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={(event) => {
@@ -1092,6 +1108,7 @@ export function Row({
             style={
               {
                 "--row-poster-height": `${(cellWidth ?? effMin) * posterHeightRatio}px`,
+                "--card-title-scale": settings.cardTitleScale,
                 ...(expandingCards
                   ? {}
                   : { gridAutoColumns: cellWidth != null ? `${cellWidth}px` : `${effMin}px` }),

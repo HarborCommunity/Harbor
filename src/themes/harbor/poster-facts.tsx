@@ -1,8 +1,10 @@
 import { Star, Trophy } from "lucide-react";
+import type { ReactNode } from "react";
 import { labelFor as classicAwardLabel, type ClassicWin } from "@/components/card-award";
 import type { CardBadge } from "@/components/card-score-stack";
 import { awardSourceMeta, type AwardWin } from "@/lib/anime-awards";
 import { useT } from "@/lib/i18n";
+import { FACTS_LINE_STYLE } from "./card-caption";
 
 export type PosterFactsProps = {
   score?: string;
@@ -15,10 +17,29 @@ export type PosterFactsProps = {
   awardTitle?: string;
   /** Plain facts after the score, such as the year on the spotlight card. */
   details?: readonly string[];
-  className?: string;
 };
 
-/** The facts line under a poster's title: what Harbor rows no longer lay on the poster. */
+const shownDetails = (details?: readonly string[]) =>
+  details?.filter((d) => d.trim().length > 0) ?? [];
+
+/** Whether the facts line has a fact to show. */
+export function hasPosterFacts(facts: PosterFactsProps): boolean {
+  return !!(
+    facts.score ||
+    facts.isNew ||
+    facts.status ||
+    facts.dub ||
+    facts.awardYear ||
+    shownDetails(facts.details).length > 0
+  );
+}
+
+/**
+ * The facts line under a poster's title: what Harbor rows no longer lay on the poster. It takes
+ * the caption's sizes; `className` replaces them with a card's own. `end` is the line's last item.
+ * With an `end` and no fact the line has no gap above it, so an `end` that shows nothing costs
+ * no height, and the item keeps its place in the tree when the facts arrive.
+ */
 export function PosterFacts({
   score,
   isNew,
@@ -28,15 +49,18 @@ export function PosterFacts({
   awardYear,
   awardTitle,
   details,
-  className = "mt-1.5 text-[12px] text-ink-subtle",
-}: PosterFactsProps) {
+  className,
+  end,
+}: PosterFactsProps & { className?: string; end?: ReactNode }) {
   const t = useT();
-  const more = details?.filter((d) => d.trim().length > 0) ?? [];
-  if (!score && !isNew && !status && !dub && !awardYear && more.length === 0) return null;
+  const more = shownDetails(details);
+  const any = hasPosterFacts({ score, isNew, status, dub, awardYear, details });
+  if (!any && !end) return null;
   return (
     <div
       data-poster-facts
-      className={`flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 leading-snug ${className}`}
+      className={`flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 leading-snug ${className ?? "text-ink-subtle"}`}
+      style={any && className === undefined ? FACTS_LINE_STYLE : undefined}
     >
       {score && (
         <span
@@ -68,6 +92,7 @@ export function PosterFacts({
           <span dir="ltr">{awardYear}</span>
         </span>
       )}
+      {end}
     </div>
   );
 }

@@ -62,7 +62,13 @@ import {
 import { findTopAward, parseAwardYear } from "@/lib/anime-awards";
 import { isCardAnimeId } from "@/lib/card-anime";
 import { useHarborRows } from "@/themes/harbor/use-harbor-rows";
-import { PosterFacts, posterFactsFrom } from "@/themes/harbor/poster-facts";
+import { hasPosterFacts, PosterFacts, posterFactsFrom } from "@/themes/harbor/poster-facts";
+import {
+  CARD_CAPTION,
+  captionTitleStyle,
+  FRIENDS_ALONE,
+  FRIENDS_IN_FACTS,
+} from "@/themes/harbor/card-caption";
 
 const animeTitleRequests = createRequestScheduler({ concurrency: 2 });
 
@@ -229,6 +235,9 @@ const PosterCard = memo(function PosterCard({
         classicWin: isAnimeCardId ? null : classicWin,
       })
     : null;
+  // In Harbor rows friends' faces end the facts line; with titles hidden there is no such line.
+  const friendsInFacts =
+    harborRows && settings.showPosterFriendRatings && !settings.hidePosterTitles;
   const tilt = useTilt<HTMLDivElement>();
   const tiltable = !activeCustom;
   const bookmarkTopEnd = inWatchlist && settings.watchlistBadge === "topEnd";
@@ -711,7 +720,8 @@ const PosterCard = memo(function PosterCard({
       {(!settings.hidePosterTitles || (!kids && settings.showPosterFriendRatings)) && (
         <div
           data-poster-card-caption
-          className={`flex min-w-0 flex-col gap-1${harborRows ? " mt-0.5" : ""}`}
+          className="flex min-w-0 flex-col gap-1"
+          style={harborRows ? { marginTop: CARD_CAPTION.top } : undefined}
         >
           {!settings.hidePosterTitles && (
             <div
@@ -723,14 +733,16 @@ const PosterCard = memo(function PosterCard({
               }
             >
               <p
-                style={{
-                  fontSize: `${(kids ? 15 : harborRows ? 13.5 : 13) * settings.cardTitleScale}px`,
-                }}
+                style={
+                  harborRows
+                    ? captionTitleStyle(settings.cardTitleScale)
+                    : { fontSize: `${(kids ? 15 : 13) * settings.cardTitleScale}px` }
+                }
                 className={
                   kids
                     ? "line-clamp-2 text-[15px] font-bold leading-snug text-[#0e3a43]"
                     : harborRows
-                      ? `${reason ? "line-clamp-1" : "line-clamp-2"} font-semibold leading-[1.35] text-ink`
+                      ? `${reason ? "line-clamp-1" : "line-clamp-2"} font-semibold text-ink`
                       : `${reason && !kids ? "line-clamp-1" : "line-clamp-2"} text-[13px] font-medium leading-snug text-ink`
                 }
               >
@@ -744,10 +756,23 @@ const PosterCard = memo(function PosterCard({
                   {reason}
                 </p>
               )}
-              {facts && <PosterFacts {...facts} />}
+              {facts && (
+                <PosterFacts
+                  {...facts}
+                  end={
+                    friendsInFacts && (
+                      <PosterFriendRatings
+                        metaId={meta.id}
+                        kind={meta.type}
+                        inline={hasPosterFacts(facts) ? FRIENDS_IN_FACTS : FRIENDS_ALONE}
+                      />
+                    )
+                  }
+                />
+              )}
             </div>
           )}
-          {!kids && settings.showPosterFriendRatings && (
+          {!kids && settings.showPosterFriendRatings && !friendsInFacts && (
             <PosterFriendRatings metaId={meta.id} kind={meta.type} />
           )}
         </div>

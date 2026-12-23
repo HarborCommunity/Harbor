@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 // @ts-expect-error Node test types are intentionally outside the browser-only tsconfig.
 import test from "node:test";
 import * as React from "react";
+import * as captionSizes from "@/themes/harbor/card-caption";
 import { evaluateModule, withDomPage } from "./helpers/module-dom.ts";
 
 const h = React.createElement;
@@ -18,8 +19,44 @@ function factsModule() {
     "@/components/card-award": { labelFor: (win: { type: string }) => `${win.type}-label` },
     "@/lib/anime-awards": { awardSourceMeta: () => ({ name: "Crunchyroll" }) },
     "@/lib/i18n": { useT: () => t },
+    "./card-caption": captionSizes,
   });
 }
+
+test("the facts line takes the caption's sizes unless the card brings its own", async () => {
+  const { PosterFacts } = factsModule();
+  const { CARD_CAPTION } = captionSizes;
+  await withDomPage(async ({ document, render }) => {
+    await render(h(PosterFacts, { score: "8.4" }));
+    const line = document.querySelector("[data-poster-facts]") as HTMLElement;
+    assert.equal(line.style.marginTop, `${CARD_CAPTION.factsGap}px`);
+    assert.equal(line.style.fontSize, `${CARD_CAPTION.factsSize}px`);
+    assert.equal(line.style.lineHeight, String(CARD_CAPTION.factsLineHeight));
+    // The spotlight's line has larger text, set by its own classes.
+    await render(h(PosterFacts, { score: "8.4", className: "mt-2.5 text-[12.5px]" }));
+    const own = document.querySelector("[data-poster-facts]") as HTMLElement;
+    assert.deepEqual([own.style.marginTop, own.style.fontSize, own.style.lineHeight], ["", "", ""]);
+  });
+});
+
+test("the line's last item stays mounted when the facts arrive, and needs no fact", async () => {
+  const { PosterFacts } = factsModule();
+  await withDomPage(async ({ document, render }) => {
+    const end = h("i", { id: "end" });
+    await render(h("div", null, h(PosterFacts, { end })));
+    const item = document.getElementById("end");
+    const line = document.querySelector("[data-poster-facts]") as HTMLElement;
+    assert.equal(item?.parentElement === line, true);
+    // No fact, no gap above the line: with nothing to show in it, it has no height.
+    assert.equal(line.style.marginTop, "");
+    await render(h("div", null, h(PosterFacts, { end, score: "8.4", dub: true })));
+    assert.equal(document.getElementById("end") === item, true);
+    assert.equal(document.querySelector("[data-poster-facts]")?.lastElementChild === item, true);
+    // Without the item an empty line is not drawn at all, as before.
+    await render(h("div", { id: "box" }, h(PosterFacts, { end: false })));
+    assert.equal(document.getElementById("box")?.childElementCount, 0);
+  });
+});
 
 test("the facts line shows score, New, Dub and the award year with its title", async () => {
   const { PosterFacts } = factsModule();
@@ -135,7 +172,10 @@ type CardSetup = {
   settings?: Record<string, unknown>;
   badges?: unknown[];
   shared?: Record<string, unknown>;
+  kids?: boolean;
 };
+
+type FriendsProps = { metaId: string; inline?: Record<string, unknown> };
 
 async function renderPoster(setup: CardSetup, check: (root: HTMLElement) => void) {
   const settings = {
@@ -233,7 +273,10 @@ async function renderPoster(setup: CardSetup, check: (root: HTMLElement) => void
       useLocalizedPoster: () => ({ url: undefined, localizing: false }),
     },
     "./row": { RowCardWidthContext: React.createContext(null) },
-    "@/components/ratings/poster-friend-ratings": { PosterFriendRatings: () => null },
+    "@/components/ratings/poster-friend-ratings": {
+      PosterFriendRatings: ({ metaId, inline }: FriendsProps) =>
+        h("span", { "data-friends": metaId, "data-inline": inline && JSON.stringify(inline) }),
+    },
     "@/components/ratings/friend-review-badges": { FriendReviewBadges: () => null },
     "@/lib/social/hover-rating-prefetch": { useHoverRatingPrefetch: noop },
     "./profiled": { useProfiledEffect: noop },
@@ -287,12 +330,18 @@ async function renderPoster(setup: CardSetup, check: (root: HTMLElement) => void
     },
     "@/lib/anime-awards": { findTopAward: () => win, parseAwardYear: () => 2024 },
     "@/lib/card-anime": { isCardAnimeId: (id: string) => id.startsWith("mal:") },
-    "@/themes/harbor/use-harbor-rows": { useHarborRows: () => setup.harbor },
+    "@/themes/harbor/use-harbor-rows": {
+      useHarborRows: (opts?: { kids?: boolean }) => setup.harbor && !opts?.kids,
+    },
     "@/themes/harbor/poster-facts": facts,
+    "@/themes/harbor/card-caption": captionSizes,
   });
   await withDomPage(async ({ document, render }) => {
     await render(
-      h(PickCard, { meta: { id: "mal:1", type: "series", name: "Frieren", poster: "p.jpg" } }),
+      h(PickCard, {
+        meta: { id: "mal:1", type: "series", name: "Frieren", poster: "p.jpg" },
+        kids: setup.kids,
+      }),
     );
     check(document.querySelector("button[data-media-card]") as HTMLElement);
   });
@@ -378,5 +427,72 @@ test("on: the settings that hide badges and titles hide their facts", async () =
   await renderPoster({ harbor: true, settings: { hidePosterTitles: true } }, (root) => {
     assert.equal(!!root.querySelector("[data-poster-facts]"), false);
     assert.equal(!!root.querySelector("[data-poster-card-caption]"), false);
+  });
+});
+
+test("on: the poster card's caption takes the sizes of the shared module", async () => {
+  const { CARD_CAPTION } = captionSizes;
+  await renderPoster({ harbor: true, settings: { cardTitleScale: 1.2 } }, (root) => {
+    const caption = root.querySelector("[data-poster-card-caption]") as HTMLElement;
+    assert.equal(caption.style.marginTop, `${CARD_CAPTION.top}px`);
+    const title = caption.querySelector("p") as HTMLElement;
+    assert.equal(title.style.fontSize, `${CARD_CAPTION.titleSize * 1.2}px`);
+    assert.equal(title.style.lineHeight, String(CARD_CAPTION.titleLineHeight));
+    assert.ok(title.classList.contains(`line-clamp-${CARD_CAPTION.titleLines}`));
+  });
+});
+
+const friends = (root: HTMLElement) => [...root.querySelectorAll("[data-friends]")];
+const FRIENDS_ON = { showPosterFriendRatings: true };
+
+test("on: friends' faces are the last item of the facts line, not a line of their own", async () => {
+  const { CARD_CAPTION } = captionSizes;
+  await renderPoster({ harbor: true, settings: FRIENDS_ON }, (root) => {
+    assert.equal(friends(root).length, 1);
+    const line = root.querySelector("[data-poster-facts]");
+    assert.equal(line?.lastElementChild === friends(root)[0], true);
+    const inline = JSON.parse(friends(root)[0].getAttribute("data-inline") ?? "null");
+    // As tall as the line's text, so the faces do not make it taller.
+    assert.equal(inline.height, CARD_CAPTION.factsSize * CARD_CAPTION.factsLineHeight);
+    assert.equal(inline.face, 16);
+    assert.ok(inline.face <= inline.height);
+    assert.equal("marginTop" in inline, false);
+    // Without a rating they leave the flow: the card has to hold them, or their box is as wide as
+    // the row and counts as on screen for every card in it.
+    const holder = friends(root)[0].closest(".relative");
+    assert.equal(!!holder && root.contains(holder), true);
+  });
+});
+
+test("on: a title without facts lets the faces stand alone, with the line's gap", async () => {
+  const none = { hasDub: false, newBadge: null };
+  const settings = { ...FRIENDS_ON, cardAwardDisplay: "none" };
+  await renderPoster({ harbor: true, badges: [], shared: none, settings }, (root) => {
+    const line = root.querySelector("[data-poster-facts]") as HTMLElement;
+    assert.equal(line.childElementCount, 1);
+    assert.equal(line.style.marginTop, "");
+    const inline = JSON.parse(friends(root)[0].getAttribute("data-inline") ?? "null");
+    assert.equal(inline.marginTop, captionSizes.CARD_CAPTION.factsGap);
+  });
+});
+
+test("friends' faces keep their own line with titles hidden, in other themes and for kids", async () => {
+  const hidden = { ...FRIENDS_ON, hidePosterTitles: true };
+  for (const setup of [
+    { harbor: true, settings: hidden },
+    { harbor: false, settings: FRIENDS_ON },
+  ]) {
+    await renderPoster(setup, (root) => {
+      assert.equal(friends(root).length, 1);
+      assert.equal(friends(root)[0].hasAttribute("data-inline"), false);
+      const caption = root.querySelector("[data-poster-card-caption]");
+      assert.equal(caption?.lastElementChild === friends(root)[0], true);
+    });
+  }
+  await renderPoster({ harbor: true, kids: true, settings: FRIENDS_ON }, (root) => {
+    assert.equal(friends(root).length, 0);
+  });
+  await renderPoster({ harbor: true }, (root) => {
+    assert.equal(friends(root).length, 0);
   });
 });
