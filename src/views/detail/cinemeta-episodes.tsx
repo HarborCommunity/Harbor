@@ -587,6 +587,7 @@ export function CinemetaEpisodeRow({
             <Poster
               src={ep.thumbnail}
               seed={ep.id ?? `${meta.id}-${ep.season}-${epNumber}`}
+              episodeNumber={epNumber}
               ratio="landscape"
               lazy
             />

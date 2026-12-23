@@ -119,6 +119,7 @@ export function EpisodeRow({
             <Poster
               src={still}
               seed={String(ep.id)}
+              episodeNumber={ep.episodeNumber}
               ratio="landscape"
               lazy
               onError={() => setImgIdx((i) => Math.min(i + 1, Math.max(0, candidates.length - 1)))}
