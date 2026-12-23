@@ -13,6 +13,7 @@ import {
   UserRound,
   Users,
 } from "lucide-react";
+import { avatarLetters } from "@/lib/avatar-letters";
 import { useT } from "@/lib/i18n";
 import { useSettings } from "@/lib/settings";
 import { getSecondaryPrivileges } from "@/lib/profiles/privileges";
@@ -175,7 +176,7 @@ export function AccountMenuPanel({
                 >
                   <span className="relative inline-flex shrink-0">
                     <span
-                      className="flex h-7 w-7 items-center justify-center overflow-hidden rounded-full text-xs font-semibold text-white shadow-sm ring-1 ring-edge"
+                      className={`flex h-7 w-7 items-center justify-center overflow-hidden rounded-full text-xs font-semibold ${avatarLetters(color)} shadow-sm ring-1 ring-edge`}
                       style={{ backgroundColor: color }}
                     >
                       {avatarUrl ? (

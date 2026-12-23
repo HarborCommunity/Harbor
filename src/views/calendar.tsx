@@ -280,9 +280,7 @@ export function CalendarView({
               aria-label={t("Previous month")}
             >
               {source === "games" ? (
-                <span className="dir-icon">
-                  <NavChevron dir="left" size={16} />
-                </span>
+                <NavChevron dir="left" size={16} />
               ) : (
                 <ChevronLeft size={16} strokeWidth={2.2} className="dir-icon" />
               )}
@@ -303,9 +301,7 @@ export function CalendarView({
               aria-label={t("Next month")}
             >
               {source === "games" ? (
-                <span className="dir-icon">
-                  <NavChevron dir="right" size={16} />
-                </span>
+                <NavChevron dir="right" size={16} />
               ) : (
                 <ChevronRight size={16} strokeWidth={2.2} className="dir-icon" />
               )}

@@ -9,6 +9,7 @@ import { createRoot } from "react-dom/client";
 import * as icons from "lucide-react";
 import ts from "typescript";
 import { AvatarImage } from "../src/components/avatar-image.tsx";
+import * as avatarLetters from "../src/lib/avatar-letters.ts";
 
 function load(file: string, dependencies: Record<string, any>) {
   const output = ts.transpileModule(
@@ -98,6 +99,7 @@ async function fixture(harborSignedIn = false, stremioSignedIn = false, kid = fa
         throw new Error("Unexpected account request");
       },
     },
+    "@/lib/avatar-letters": avatarLetters,
     "@/lib/i18n": { useT: () => (key: string) => translations[key] ?? key },
     "@/lib/auth": {
       useAuth: () => ({

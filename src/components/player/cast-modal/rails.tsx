@@ -88,6 +88,7 @@ function RailArrow({ dir, onClick }: { dir: "left" | "right"; onClick: () => voi
   const t = useT();
   return (
     <NavArrow
+      physical
       dir={dir}
       onClick={onClick}
       label={dir === "left" ? t("Scroll left") : t("Scroll right")}

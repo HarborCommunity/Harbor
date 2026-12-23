@@ -250,6 +250,7 @@ export function RomHero({
       {games.length > 1 && (
         <>
           <NavArrow
+            physical
             dir="left"
             size={32}
             label={t("Previous")}
@@ -257,6 +258,7 @@ export function RomHero({
             onClick={() => setIndex((value) => (value - 1 + games.length) % games.length)}
           />
           <NavArrow
+            physical
             dir="right"
             size={32}
             label={t("Next")}
