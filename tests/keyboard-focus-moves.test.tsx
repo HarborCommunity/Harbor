@@ -923,6 +923,29 @@ test("the window on top has the keys, and Back closes it and not the one below",
   assert.equal(pagesLeft, 0);
 });
 
+test("the Enter that opens a window does not press what is in it while it is held", async () => {
+  await show(<TwoWindows />);
+  document.getElementById("opener")!.focus();
+  press("ArrowDown");
+  await act(async () => document.getElementById("opener")!.click());
+  await settle();
+  const enter = (type: string, repeat = false) => {
+    const event = new dom.window.KeyboardEvent(type, {
+      key: "Enter",
+      repeat,
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => void document.getElementById("more")!.dispatchEvent(event));
+    return event.defaultPrevented;
+  };
+  assert.equal(enter("keydown", true), true);
+  assert.equal(enter("keydown", true), true);
+  enter("keyup");
+  assert.equal(enter("keydown"), false);
+  assert.equal(enter("keydown", true), false);
+});
+
 test("Back closes the small menu of a window and leaves the window open", async () => {
   await show(<TwoWindows />);
   document.getElementById("opener")!.focus();

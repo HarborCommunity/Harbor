@@ -1622,8 +1622,18 @@ export function holdTvMenu(menu: HTMLElement): () => void {
     const first = getInitialFocus(getFocusable(menu));
     if (first) focusElement(first, "nearest");
   });
+  // The press that opened it may still be held, and would answer what has the keys now.
+  const held = (e: KeyboardEvent) => {
+    if (!e.repeat || (e.key !== "Enter" && e.key !== " ")) return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  const letGo = () => menu.removeEventListener("keydown", held, true);
+  menu.addEventListener("keydown", held, true);
+  window.addEventListener("keyup", letGo, { capture: true, once: true });
   return () => {
     window.cancelAnimationFrame(id);
+    window.removeEventListener("keyup", letGo, true);
     const active = document.activeElement;
     const lost = !active || active === document.body || menu.contains(active);
     if (lost && opener.isConnected && opener !== document.body) focusElement(opener, "nearest");
