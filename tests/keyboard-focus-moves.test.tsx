@@ -704,6 +704,59 @@ test("a window that does not answer Back cannot lock anybody in", async () => {
   assert.equal(pagesLeft, 1);
 });
 
+/** Changes by itself, as a clock or a progress bar does, and does not listen for Escape. */
+function Ticking() {
+  const clock = React.useRef<HTMLParagraphElement>(null);
+  React.useEffect(() => {
+    let n = 0;
+    const id = setInterval(() => (clock.current!.textContent = `${++n} / 15 s`), 100);
+    return () => clearInterval(id);
+  }, []);
+  return (
+    <div role="dialog" aria-modal="true" id="window">
+      <p ref={clock} />
+    </div>
+  );
+}
+
+test("nor can one that changes by itself", async () => {
+  await show(<Ticking />);
+  for (let i = 0; i < 5; i++) {
+    press("Escape");
+    await settle();
+  }
+  assert.equal(pagesLeft, 0, "it gets a few presses to answer");
+  press("Escape");
+  assert.equal(pagesLeft, 1);
+});
+
+/** One walks into it and back again, as often as one likes. */
+function Browser() {
+  const [inside, setInside] = React.useState(false);
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setInside(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  return (
+    <div role="dialog" aria-modal="true" id="window">
+      <button id="in" data-at="100 100 40 40" onClick={() => setInside(true)} />
+      {inside && <p id="inside" />}
+    </div>
+  );
+}
+
+test("a window that answers every Back is never taken for a deaf one", async () => {
+  await show(<Browser />);
+  for (let i = 0; i < 7; i++) {
+    await act(async () => document.getElementById("in")!.click());
+    press("Escape");
+    assert.equal(document.querySelectorAll("#inside").length, 0);
+    await settle();
+  }
+  assert.equal(pagesLeft, 0);
+});
+
 const { AnchoredMenu } = await import("../src/components/anchored-menu.tsx");
 const { TvMenuKeys } = await import("../src/components/tv-modal-close.tsx");
 

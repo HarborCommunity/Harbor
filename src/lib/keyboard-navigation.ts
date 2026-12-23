@@ -720,8 +720,10 @@ const CLOSING_MS = 400;
 
 /** The button each open window was entered from. */
 const enteredFrom = new WeakMap<HTMLElement, HTMLElement>();
-/** Windows that did nothing when they were asked to close. */
-const deaf = new WeakSet<HTMLElement>();
+/** How often in a row a window was asked to close and did nothing. */
+const unanswered = new WeakMap<HTMLElement, number>();
+/** A window that changes by itself may be answering, so it is asked more than once. */
+const ASKED_ENOUGH = 5;
 let passingEscape = false;
 
 function openWindow(): HTMLElement | null {
@@ -739,11 +741,16 @@ function openWindow(): HTMLElement | null {
  */
 function offerBackToWindow(event?: KeyboardEvent): boolean {
   const open = openWindow();
-  if (!open || deaf.has(open)) return false;
+  if (!open || (unanswered.get(open) ?? 0) >= ASKED_ENOUGH) return false;
   const before = open.outerHTML;
+  const parts = [...open.querySelectorAll("*")];
   window.setTimeout(() => {
     if (open.isConnected && isVisible(open)) {
-      if (open.outerHTML === before) deaf.add(open);
+      const now = open.querySelectorAll("*");
+      // A clock changes what stands in the window, a step changes what it is made of.
+      const same = now.length === parts.length && parts.every((el, i) => el === now[i]);
+      const times = open.outerHTML === before ? ASKED_ENOUGH : (unanswered.get(open) ?? 0) + 1;
+      unanswered.set(open, same ? times : 0);
       return;
     }
     const button = enteredFrom.get(open);
