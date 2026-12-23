@@ -87,7 +87,13 @@ function look(markup, { html = 'data-theme-card="harbor"', shell = "" } = {}) {
     knobIsInTrack: drawn.length === 2 && drawn[1][0].parentElement === drawn[0][0],
   };
 }
-const token = (body) => /var\((--color-[a-z-]+)\)/.exec(body)?.[1];
+/** The colours a rule draws with, all of them solid. */
+function colours(body) {
+  const found = [...body.matchAll(/var\((--color-[a-z-]+)\)/g)].map((match) => tokens[match[1]]);
+  assert.ok(found.length > 0, body);
+  for (const colour of found) assert.match(colour, /^#[0-9a-f]{6}$/i);
+  return found;
+}
 
 test("the edge and the knob of a switch that is off stand out from every surface", () => {
   for (const [name, markup] of Object.entries(OFF)) {
@@ -97,8 +103,10 @@ test("the edge and the knob of a switch that is off stand out from every surface
     assert.match(track, /background-color: transparent/, `${name}: off is empty, on is filled`);
     for (const surface of ["canvas", "surface", "elevated", "raised"]) {
       const under = tokens[`--color-${surface}`];
-      assert.ok(contrast(tokens[token(track)], under) >= 3, `${name}: edge on ${surface}`);
-      assert.ok(contrast(tokens[token(dot)], under) >= 3, `${name}: knob on ${surface}`);
+      for (const edge of colours(track))
+        assert.ok(contrast(edge, under) >= 3, `${name}: edge on ${surface}`);
+      for (const fill of colours(dot))
+        assert.ok(contrast(fill, under) >= 3, `${name}: knob on ${surface}`);
     }
   }
 });
