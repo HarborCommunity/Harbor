@@ -464,3 +464,37 @@ for (const name of ["MediaRail", "RailChevron"]) {
     assert.equal(press("ArrowRight"), "card");
   });
 }
+
+/** One line of the ranking of people: a picture, a name, posters, and a line to open under them. */
+function Ranked({ id, top }: { id: string; top: number }) {
+  return (
+    <>
+      <button id={`${id}-picture`} data-at={`300 ${top} 70 100`} />
+      <button id={`${id}-name`} data-at={`400 ${top + 14} 700 20`} />
+      <button id={`${id}-poster`} data-at={`1120 ${top + 25} 44 66`} />
+      <button id={`${id}-why`} data-at={`270 ${top + 112} 1230 40`} />
+    </>
+  );
+}
+
+test("left and right go along a line of things that differ in height", async () => {
+  await show(<Ranked id="a" top={100} />);
+  document.getElementById("a-picture")!.focus();
+  assert.equal(press("ArrowRight"), "a-name");
+  assert.equal(press("ArrowRight"), "a-poster");
+  assert.equal(press("ArrowLeft"), "a-name");
+  assert.equal(press("ArrowLeft"), "a-picture");
+});
+
+test("down and up do not jump over a wide line that lies in the way", async () => {
+  await show(
+    <>
+      <Ranked id="a" top={100} />
+      <Ranked id="b" top={300} />
+    </>,
+  );
+  document.getElementById("a-picture")!.focus();
+  assert.equal(press("ArrowDown"), "a-why");
+  document.getElementById("b-picture")!.focus();
+  assert.equal(press("ArrowUp"), "a-why");
+});

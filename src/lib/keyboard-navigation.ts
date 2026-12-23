@@ -407,6 +407,14 @@ function overlap(aStart: number, aEnd: number, bStart: number, bEnd: number) {
   return Math.max(0, Math.min(aEnd, bEnd) - Math.max(aStart, bStart));
 }
 
+/** Whether two things stand on one line, whichever of them is the taller one. */
+function shareLine(a: ReturnType<typeof getRect>, b: ReturnType<typeof getRect>): boolean {
+  return (
+    Math.abs(b.cy - a.cy) < Math.max(24, (a.bottom - a.top) * 0.6) ||
+    overlap(a.top, a.bottom, b.top, b.bottom) > 0
+  );
+}
+
 function findClosestByY(from: HTMLElement, candidates: HTMLElement[]): HTMLElement | null {
   const src = getRect(from);
   let best: HTMLElement | null = null;
@@ -454,11 +462,10 @@ function hasHorizontalNeighborInRow(
 ): boolean {
   const src = getRect(active);
   const all = getFocusable(root).filter((el) => el !== active && !isInNav(el));
-  const rowSlop = Math.max(24, src.height * 0.6);
 
   return all.some((el) => {
     const dst = getRect(el);
-    if (Math.abs(dst.cy - src.cy) >= rowSlop) return false;
+    if (!shareLine(src, dst)) return false;
     return dir === "left" ? dst.cx < src.cx - 8 : dst.cx > src.cx + 8;
   });
 }
@@ -932,7 +939,8 @@ function exitSearchEditMode() {
 
 /**
  * Something wide shares so much width with everything above and below it that it wins from any
- * distance. What lies on the way there comes first, or a short row of choices is skipped.
+ * distance. What lies on the way there comes first, or a short row of choices is skipped. The
+ * other way round, something wide that lies between two small ones is not skipped either.
  */
 function notPast(
   from: HTMLElement,
@@ -942,12 +950,14 @@ function notPast(
 ): HTMLElement {
   const src = getRect(from);
   const dst = getRect(best);
-  if (dst.right - dst.left < window.innerWidth / 4) return best;
+  const wide = window.innerWidth / 4;
   const [upper, lower] = dir === "down" ? [src, dst] : [dst, src];
   const between = candidates.filter((el) => {
     if (el === from || el === best) return false;
     const mid = getRect(el);
-    return mid.top >= upper.bottom - 1 && mid.bottom <= lower.top + 1;
+    if (mid.top < upper.bottom - 1 || mid.bottom > lower.top + 1) return false;
+    if (dst.right - dst.left >= wide) return true;
+    return mid.right - mid.left >= wide && overlap(src.left, src.right, mid.left, mid.right) > 0;
   });
   return findBest(from, between, dir) ?? best;
 }
@@ -957,7 +967,6 @@ function findBest(focused: HTMLElement, candidates: HTMLElement[], dir: Dir): HT
   let best: HTMLElement | null = null;
   let bestScore = Number.POSITIVE_INFINITY;
   const horizontal = dir === "left" || dir === "right";
-  const rowSlop = Math.max(24, src.height * 0.6);
 
   for (const el of candidates) {
     if (el === focused) continue;
@@ -969,7 +978,7 @@ function findBest(focused: HTMLElement, candidates: HTMLElement[], dir: Dir): HT
     if (dir === "up" && dst.cy >= src.cy - AXIS_TOLERANCE) continue;
 
     // Shelves: Left/Right stay on the current row — never hop to the next shelf.
-    if (horizontal && Math.abs(dst.cy - src.cy) >= rowSlop) continue;
+    if (horizontal && !shareLine(src, dst)) continue;
 
     const primary =
       dir === "right"
