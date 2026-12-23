@@ -18,6 +18,8 @@ const discoverWords: Record<string, string> = {
     "Filmy dodane przez Bibliotekę Kongresu podczas ostatniego grudniowego wyboru.",
   "Every December the Library of Congress selects twenty-five films as culturally, historically or aesthetically significant, and preserves them. Each entry carries the Library's own note on why the film was chosen.":
     "Co roku w grudniu Biblioteka Kongresu wybiera dwadzieścia pięć filmów ważnych kulturowo, historycznie lub estetycznie i dba o ich zachowanie. Każdemu towarzyszy notatka Biblioteki wyjaśniająca, dlaczego go wybrano.",
+  "Add a TMDB key in Settings to see the artists behind this award.":
+    "Dodaj klucz TMDB w Ustawieniach, aby zobaczyć twórców związanych z tą nagrodą.",
 };
 
 export default discoverWords;

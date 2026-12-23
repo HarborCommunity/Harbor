@@ -18,6 +18,8 @@ const discoverWords: Record<string, string> = {
     "美国国会图书馆在最近一次 12 月评选中新增的影片。",
   "Every December the Library of Congress selects twenty-five films as culturally, historically or aesthetically significant, and preserves them. Each entry carries the Library's own note on why the film was chosen.":
     "每年 12 月，美国国会图书馆都会选出二十五部具有文化、历史或美学意义的影片并加以保存。每部影片都附有图书馆关于入选理由的说明。",
+  "Add a TMDB key in Settings to see the artists behind this award.":
+    "在设置中添加 TMDB 密钥，即可查看该奖项的相关艺人。",
 };
 
 export default discoverWords;

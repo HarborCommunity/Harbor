@@ -10,6 +10,8 @@ const discoverWords: Record<string, string> = {
   "Recently Released": "Recently Released",
   "Last 90 days": "Last 90 days",
   "Critically acclaimed, all time": "Critically acclaimed, all time",
+  "Add a TMDB key in Settings to see the artists behind this award.":
+    "Add a TMDB key in Settings to see the artists behind this award.",
 };
 
 export default discoverWords;

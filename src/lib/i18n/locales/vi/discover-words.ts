@@ -18,6 +18,8 @@ const discoverWords: Record<string, string> = {
     "Những phim được Thư viện Quốc hội Hoa Kỳ bổ sung trong đợt chọn tháng 12 gần nhất.",
   "Every December the Library of Congress selects twenty-five films as culturally, historically or aesthetically significant, and preserves them. Each entry carries the Library's own note on why the film was chosen.":
     "Mỗi tháng 12, Thư viện Quốc hội Hoa Kỳ chọn hai mươi lăm phim có ý nghĩa về văn hóa, lịch sử hoặc thẩm mỹ và bảo tồn chúng. Mỗi phim đều có ghi chú của Thư viện về lý do được chọn.",
+  "Add a TMDB key in Settings to see the artists behind this award.":
+    "Thêm khóa TMDB trong Cài đặt để xem các nghệ sĩ đứng sau giải thưởng này.",
 };
 
 export default discoverWords;

@@ -18,6 +18,8 @@ const discoverWords: Record<string, string> = {
     "Kongre Kütüphanesi'nin en son aralık seçiminde eklediği filmler.",
   "Every December the Library of Congress selects twenty-five films as culturally, historically or aesthetically significant, and preserves them. Each entry carries the Library's own note on why the film was chosen.":
     "Kongre Kütüphanesi her aralık ayında kültürel, tarihi veya estetik açıdan önemli yirmi beş film seçer ve bunları korur. Her filmde, neden seçildiğini anlatan kütüphane notu yer alır.",
+  "Add a TMDB key in Settings to see the artists behind this award.":
+    "Bu ödülle ilişkili sanatçıları görmek için Ayarlar'a bir TMDB anahtarı ekleyin.",
 };
 
 export default discoverWords;

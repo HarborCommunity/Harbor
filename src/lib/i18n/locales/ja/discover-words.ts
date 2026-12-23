@@ -18,6 +18,8 @@ const discoverWords: Record<string, string> = {
     "アメリカ議会図書館が直近の12月の選定で加えた作品です。",
   "Every December the Library of Congress selects twenty-five films as culturally, historically or aesthetically significant, and preserves them. Each entry carries the Library's own note on why the film was chosen.":
     "アメリカ議会図書館は毎年12月、文化的・歴史的・美的に重要な映画を25本選び、保存しています。各作品には、選ばれた理由を記した図書館の解説が付いています。",
+  "Add a TMDB key in Settings to see the artists behind this award.":
+    "設定でTMDBキーを追加すると、この賞に関わるアーティストを表示できます。",
 };
 
 export default discoverWords;
