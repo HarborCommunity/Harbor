@@ -957,14 +957,21 @@ export function moveFocus(dir: Dir, wrap: boolean = true): void {
   }
 
   if (active && horizontalDir && isInSidebar(active)) {
+    // Harbor's hidden menu slides in over the page: what it covers still lies further in.
+    const inward = document.documentElement.dir === "rtl" ? "left" : "right";
+    const overPage =
+      horizontalDir === inward && active.closest('aside[data-harbor-menu="hidden"]') !== null;
     const contentItems = getFocusable(root).filter(
       (el) =>
         !isInSidebar(el) &&
         !isInTopChrome(el) &&
-        isTargetInHorizontalDirection(active, el, horizontalDir),
+        (overPage || isTargetInHorizontalDirection(active, el, horizontalDir)),
     );
     const targetContent = findClosestByY(active, contentItems);
-    if (targetContent && isTargetInHorizontalDirection(active, targetContent, horizontalDir)) {
+    if (
+      (overPage && targetContent) ||
+      (targetContent && isTargetInHorizontalDirection(active, targetContent, horizontalDir))
+    ) {
       SFX.navigate(horizontalDir, getSoundType(targetContent));
       focusElement(targetContent, "center");
       return;
