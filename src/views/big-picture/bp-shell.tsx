@@ -452,7 +452,12 @@ export function BigPictureShell() {
               {route.kind === "search" && <BpSearch onSelect={openDetail} />}
               {route.kind === "library" && <BpLibrary onSelect={openDetail} />}
               {route.kind === "detail" && (
-                <BpDetail metaId={route.metaId} onSelect={openDetail} onSources={openSources} />
+                <BpDetail
+                  metaId={route.metaId}
+                  pageActive={!playing}
+                  onSelect={openDetail}
+                  onSources={openSources}
+                />
               )}
               {route.kind === "person" && (
                 <BpPerson personId={route.personId} name={route.name} onSelect={openDetail} />

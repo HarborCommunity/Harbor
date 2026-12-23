@@ -97,6 +97,8 @@ type Loaded = {
 };
 
 export type BpAnimeDetailOptions = {
+  /** False while the player lies over the page. */
+  pageActive: boolean;
   /**
    * Where the user came from, when that carries a season. Only a season of 2 or
    * more counts, and only as a tiebreak: it outranks the progress-derived
@@ -105,9 +107,9 @@ export type BpAnimeDetailOptions = {
   episodeHint?: { season: number; episode: number };
 };
 
-export function useBpAnimeDetail(meta: Meta | null, opts?: BpAnimeDetailOptions): BpAnimeDetail {
+export function useBpAnimeDetail(meta: Meta | null, opts: BpAnimeDetailOptions): BpAnimeDetail {
   const { settings, update } = useSettings();
-  const hintSeason = opts?.episodeHint?.season ?? 0;
+  const hintSeason = opts.episodeHint?.season ?? 0;
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
   const metaRef = useRef(meta);
@@ -327,6 +329,7 @@ export function useBpAnimeDetail(meta: Meta | null, opts?: BpAnimeDetailOptions)
     pmdbWatched,
     simklBySource,
     mwVersion,
+    pageActive: opts.pageActive,
     settings,
   });
 

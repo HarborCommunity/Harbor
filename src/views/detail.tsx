@@ -3407,6 +3407,7 @@ function DetailContent({
             <FadeInUp>
               <AnimeEpisodes
                 meta={playMeta}
+                pageActive={active}
                 episodes={animeEpisodes}
                 franchise={franchise}
                 currentId={currentFranchiseId}
@@ -3462,6 +3463,7 @@ function DetailContent({
           <FadeInUp>
             <SeriesEpisodes
               meta={playMeta}
+              pageActive={active}
               tvId={episodeListTvId}
               imdbId={episodeListImdbId}
               seasons={episodeSeasons}

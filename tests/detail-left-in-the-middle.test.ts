@@ -8,8 +8,11 @@ import * as episodeAbsolute from "../src/lib/episode-absolute.ts";
 import * as manualWatched from "../src/lib/manual-watched.ts";
 import { clearResume, readResumeEntry, saveResumeMs } from "../src/lib/resume.ts";
 import * as spoilers from "../src/lib/spoilers.ts";
+import * as threshold from "../src/lib/watched-threshold.ts";
+import * as seasonKey from "../src/views/detail/anime-episodes/anime-season-key.ts";
 import * as groups from "../src/views/detail/episode-groups.ts";
 import { runtimeMinutes } from "../src/views/detail/episode-heatmap-utils.ts";
+import * as helpers from "../src/views/detail/helpers.ts";
 import { startsInTheMiddle } from "../src/views/detail/left-in-the-middle.ts";
 import { evaluateModule, withDomPage } from "./helpers/module-dom.ts";
 
@@ -194,6 +197,118 @@ test("marking an episode as seen reads them again", async () => {
   ]);
   assert.equal(reads, 2);
 });
+
+const progressModules = {
+  "@/lib/episode-progress": { createEpisodeProgressSnapshot, getEpisodeProgress },
+  "@/lib/spoilers": spoilers,
+  "@/lib/watched-threshold": threshold,
+};
+
+/** What a list shows of episode 1 before the player, behind it, and when the page is back. */
+async function aroundThePlayer(
+  id: string,
+  ratioOf: (pageActive: boolean) => number,
+): Promise<number[]> {
+  const ratios: number[] = [];
+  const List = ({ pageActive }: { pageActive: boolean }) => {
+    ratios.push(ratioOf(pageActive));
+    return null;
+  };
+  saveResumeMs(id, 6 * MIN, 1, 1);
+  await withDomPage(async ({ render }) => {
+    await render(React.createElement(List, { pageActive: true }));
+    await render(React.createElement(List, { pageActive: false }));
+    saveResumeMs(id, 12 * MIN, 1, 1);
+    await render(React.createElement(List, { pageActive: true }));
+  });
+  return ratios;
+}
+
+test("going on with an episode moves its line in the list of a series", async () => {
+  const { useEpisodeProgressMap } = evaluateModule(
+    "src/views/detail/series-episodes/use-episode-progress-map.ts",
+    { ...progressModules, "../helpers": helpers },
+  );
+  const fixed = {
+    episodes: [{ seasonNumber: 1, episodeNumber: 1, runtime: 24, airDate: "2020-01-01" }],
+    metaId: "tt30",
+    traktKey: "tt30",
+    traktWatched: new Set(),
+    mwVersion: 0,
+    settings: {},
+  };
+  const ratios = await aroundThePlayer(
+    "tt30",
+    (pageActive) => useEpisodeProgressMap({ ...fixed, pageActive }).progressByEp.get(1).ratio,
+  );
+  assert.deepEqual(ratios, [0.25, 0.25, 0.5]);
+});
+
+test("going on with an episode moves its line in the list of an anime", async () => {
+  const { useAnimeProgressMap } = evaluateModule(
+    "src/views/detail/anime-episodes/use-anime-progress-map.ts",
+    { ...progressModules, "../helpers": helpers, "./anime-season-key": seasonKey },
+  );
+  const episode = { id: 1, number: 1, seasonNumber: 1, length: 24, airdate: "2020-01-01" };
+  const fixed = {
+    episodes: [episode],
+    displayEpisodes: [episode],
+    metaId: "kitsu:30",
+    traktWatched: new Set(),
+    mwVersion: 0,
+    settings: {},
+  };
+  const ratios = await aroundThePlayer(
+    "kitsu:30",
+    (pageActive) => useAnimeProgressMap({ ...fixed, pageActive }).progressFor(episode).ratio,
+  );
+  assert.deepEqual(ratios, [0.25, 0.25, 0.5]);
+});
+
+for (const layout of ["grid", "list"] as const) {
+  test(`${layout}: a series in another order moves the line too`, async () => {
+    const seen: number[] = [];
+    const { OrderedEpisodes } = evaluateModule(
+      "src/views/detail/series-episodes/ordered-episodes.tsx",
+      {
+        ...progressModules,
+        "@/lib/manual-watched": manualWatched,
+        "@/lib/settings": { useSettings: () => ({ settings: { episodeLayout: layout } }) },
+        "../episode-grid-skeleton": { EpisodeGridSkeleton: nothing },
+        "../series-episode-row": {
+          EpisodeRow: ({ progress }: any) => (seen.push(progress.ratio), null),
+        },
+        "../episode-strip": {
+          EpisodeStrip: ({ episodes, progressFor }: any) => (
+            seen.push(progressFor(episodes[0]).ratio),
+            null
+          ),
+        },
+      },
+    );
+    const id = `tt31-${layout}`;
+    const fixed = {
+      meta: { id },
+      episodes: [{ id: 1, seasonNumber: 1, episodeNumber: 1, runtime: 24 }],
+      loading: false,
+      traktKey: id,
+      traktWatched: new Set(),
+      simklWatched: new Set(),
+      onContextMenu: nothing,
+      showSeason: false,
+    };
+    saveResumeMs(id, 6 * MIN, 1, 1);
+    await withDomPage(async ({ render }) => {
+      const draw = (pageActive: boolean) =>
+        render(React.createElement(OrderedEpisodes, { ...fixed, pageActive }));
+      await draw(true);
+      await draw(false);
+      saveResumeMs(id, 12 * MIN, 1, 1);
+      await draw(true);
+    });
+    assert.deepEqual(seen, [0.25, 0.25, 0.5]);
+  });
+}
 
 // The Play button of a film.
 const ON = { resumePlayback: true, resumePrompt: false };

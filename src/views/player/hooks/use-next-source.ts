@@ -41,7 +41,11 @@ export function useNextSource(params: {
     // The last one stays: useAutoRetry goes on with it and then says that nothing started.
     if ((s.attempt ?? 0) >= MAX_AUTORETRY_ATTEMPTS) return;
     advancedRef.current = true;
-    if (s.streamRef) markStreamDead(s.streamRef, "load-failed", STUB_TTL_MS);
+    if (s.streamRef) {
+      // The list knows a source without a torrent by its own address, not by the one that plays.
+      const source = { ...s.streamRef, url: s.historyUrl ?? s.url };
+      markStreamDead(source, "load-failed", STUB_TTL_MS);
+    }
     exitPlayback();
     openPicker(s.meta, s.episode, {
       autoPlay: true,
