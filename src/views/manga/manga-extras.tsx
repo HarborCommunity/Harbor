@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Play } from "@/components/icons/play-filled";
 import { t, useT } from "@/lib/i18n";
+import { horizontalScrollState } from "@/lib/horizontal-scroll";
 import { useSettings } from "@/lib/settings";
 import { resolveLogo } from "@/lib/logo";
 import { UiIcon } from "@/components/ui-icon";
@@ -243,8 +244,12 @@ export function MangaRecommendedRail({
   }, [title, mangaId]);
 
   const scrollRef = useRef<HTMLDivElement>(null);
-  const nudge = (dir: number) =>
-    scrollRef.current?.scrollBy({ left: dir * 420, behavior: "smooth" });
+  const nudge = (dir: number) => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const { rtl } = horizontalScrollState(el);
+    el.scrollBy({ left: (rtl ? -dir : dir) * 420, behavior: "smooth" });
+  };
 
   if (items && items.length === 0) return null;
 

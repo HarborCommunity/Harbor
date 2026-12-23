@@ -1156,7 +1156,8 @@ function EdgeArrow({
 }) {
   const t = useT();
   const { settings } = useSettings();
-  const label = t(side === "left" ? "Scroll left" : "Scroll right");
+  const rtl = checkRtl(useUiLanguage());
+  const label = t((side === "left") !== rtl ? "Scroll left" : "Scroll right");
   if (settings.liquidGlass) {
     const sideClass = side === "left" ? "start-0 justify-start" : "end-0 justify-end";
     return (

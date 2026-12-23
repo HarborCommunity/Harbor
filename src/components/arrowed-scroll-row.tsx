@@ -151,12 +151,11 @@ function Arrow({
   onClick: () => void;
 }) {
   const t = useT();
-  const direction = rtl ? (side === "left" ? "right" : "left") : side;
   return (
     <NavArrow
-      dir={direction}
+      dir={side}
       onClick={onClick}
-      label={t(direction === "left" ? "Scroll left" : "Scroll right")}
+      label={t((side === "left") !== rtl ? "Scroll left" : "Scroll right")}
       tabIndex={visible ? 0 : -1}
       size={28}
       className={`absolute top-1/2 z-20 h-11 w-11 -translate-y-1/2 transition-opacity ${
