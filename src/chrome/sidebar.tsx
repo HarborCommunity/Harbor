@@ -255,7 +255,7 @@ function ScrollableNav({
   const primary = entries.filter((entry) => entry.primary);
   const collections = entries.filter((entry) => !entry.primary);
   const ref = useRef<HTMLDivElement>(null);
-  useMenuPlate(ref, harborMenu, [view, ...ids].join(" "));
+  useMenuPlate(ref, harborMenu, view, ids.join(" "));
   const [overflow, setOverflow] = useState<{ top: boolean; bottom: boolean }>({
     top: false,
     bottom: false,

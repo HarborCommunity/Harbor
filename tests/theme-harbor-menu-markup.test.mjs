@@ -204,6 +204,71 @@ test("the plate follows the active place, and no place is drawn twice for it", a
   });
 });
 
+test("the chosen place is in view after a change of page, and only then", async () => {
+  await withDomPage(async ({ document, window, render, act }) => {
+    layOut(window);
+    window.ResizeObserver = globalThis.ResizeObserver = class {
+      observe() {}
+      disconnect() {}
+    };
+    // A window of 200 px over the list; 48 px at both ends lie under the fades and arrows.
+    Object.defineProperties(window.HTMLElement.prototype, {
+      offsetHeight: { configurable: true, get: () => 44 },
+      clientHeight: { configurable: true, get: () => 200 },
+    });
+    const seen = async (page) => {
+      await render(h(page.Sidebar));
+      return document.querySelector("[data-harbor-menu-plate]")?.parentElement;
+    };
+    const page = sidebarPage({});
+    const scroller = await seen(page);
+    assert.equal(scroller.scrollTop, 0);
+    await act(() => page.go("movies"));
+    assert.equal(scroller.scrollTop, 132 + 44 + 48 - 200, "just far enough down");
+    await act(() => page.go("shows"));
+    await act(() => page.go("movies"));
+    assert.equal(scroller.scrollTop, 176 + 44 + 48 - 200, "a place in view moves nothing");
+    // Scrolled away by hand: it stays there until the page changes.
+    scroller.scrollTop = 300;
+    await render(h(page.Sidebar, { again: true }));
+    assert.equal(scroller.scrollTop, 300);
+    await act(() => page.go("shows"));
+    assert.equal(scroller.scrollTop, 176 - 48, "just far enough up");
+    await act(() => page.go("settings"));
+    assert.equal(scroller.scrollTop, 176 - 48, "a place outside the list moves nothing");
+    await act(() => page.go("home"));
+    assert.equal(scroller.scrollTop, 0);
+  });
+});
+
+test("moving places about in the edit mode, and every other theme, scrolls nothing", async () => {
+  await withDomPage(async ({ document, window, render, act }) => {
+    layOut(window);
+    window.ResizeObserver = globalThis.ResizeObserver = class {
+      observe() {}
+      disconnect() {}
+    };
+    Object.defineProperties(window.HTMLElement.prototype, {
+      offsetHeight: { configurable: true, get: () => 44 },
+      clientHeight: { configurable: true, get: () => 200 },
+    });
+    const page = sidebarPage({ view: "movies" });
+    await render(h(page.Sidebar));
+    const scroller = document.querySelector("[data-harbor-menu-plate]").parentElement;
+    scroller.scrollTop = 300;
+    page.settings.navCustomization = { order: ["movies", "home"], hidden: [], renamed: {} };
+    await render(h(page.Sidebar, { again: true }));
+    assert.equal(document.querySelector("aside [data-harbor-nav]").dataset.harborNav, "movies");
+    assert.equal(scroller.scrollTop, 300);
+
+    const classic = sidebarPage({ preset: "harbor-classic" });
+    await render(h(classic.Sidebar));
+    const list = document.querySelector("[data-harbor-nav='home']").parentElement.parentElement;
+    await act(() => classic.go("downloads"));
+    assert.equal(list.scrollTop, 0);
+  });
+});
+
 // The button of the account menu says itself that it is open (aria-expanded), the status dot not.
 const accountMenu = (open, harborMenu) => {
   const closed = [];
