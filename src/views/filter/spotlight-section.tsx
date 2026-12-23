@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { PickCard } from "@/components/pick-card";
-import { Row, usePosterRow } from "@/components/row";
+import { Row, RowSkeletonCard, usePosterRow } from "@/components/row";
 import type { Meta } from "@/lib/cinemeta";
 import { type Spotlight } from "@/lib/feed/genre-spotlights";
 import { useT } from "@/lib/i18n";
@@ -235,10 +235,7 @@ export function SpotlightSection({
       {items
         ? items.map((m) => <PickCard key={m.id} meta={m} />)
         : Array.from({ length: 8 }).map((_, i) => (
-            <div
-              key={i}
-              className={`${posterRow.shape === "landscape" ? "aspect-[16/9]" : "aspect-[2/3]"} animate-pulse rounded-xl bg-elevated/40`}
-            />
+            <RowSkeletonCard key={i} shape={posterRow.shape} />
           ))}
     </Row>
   );

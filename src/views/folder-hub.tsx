@@ -11,7 +11,7 @@ import { fetchTraktList } from "@/lib/trakt/lists";
 import { hydrateTraktItems } from "@/lib/trakt/hydrate";
 import { BackToTop } from "@/components/back-to-top";
 import { PickCard } from "@/components/pick-card";
-import { Row, usePosterRow, TV_CARD_MIN } from "@/components/row";
+import { Row, RowSkeletonCard, usePosterRow, TV_CARD_MIN } from "@/components/row";
 import {
   folderLayout,
   tmdbSourceParams,
@@ -195,12 +195,7 @@ function FolderHubRow({ source, scrollKey }: { source: HubSource; scrollKey: str
       <div ref={containerRef}>
         <Row {...sizing} title={source.title} scrollKey={scrollKey} alwaysActive>
           {Array.from({ length: 6 }).map((_, i) => (
-            <div
-              key={i}
-              className={`${
-                sizing.shape === "landscape" ? "aspect-[16/9]" : "aspect-[2/3]"
-              } rounded-xl bg-elevated/35 animate-pulse`}
-            />
+            <RowSkeletonCard key={i} shape={sizing.shape} />
           ))}
         </Row>
       </div>
