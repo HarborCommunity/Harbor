@@ -14,6 +14,9 @@ const css: string = existsSync(FILE) ? readFileSync(FILE, "utf8") : "";
 const index: string = readFileSync(new URL("../src/index.css", import.meta.url), "utf8");
 
 const ROOT = 'html[data-theme-card="harbor"]:not([data-big-picture="true"])';
+// The hidden menu lies outside the window from its first frame on, when the page does not name the
+// theme yet, and also under Big Picture. Only Harbor's menu carries the mark.
+const ALWAYS = "html";
 const HIDDEN = 'aside[data-harbor-menu="hidden"]';
 const all = cssRules(css);
 
@@ -40,11 +43,13 @@ type Page = {
   shell?: string;
   aside?: string;
   inside?: string;
+  menu?: "hidden" | "pinned" | "none";
 };
 type Box = { transform: string; opacity: string; visibility: string; pointerEvents: string };
 
 /** The panel between the shell and the page, with the stylesheet and stand-ins for the utilities. */
-function page({ html = "", shell = "", aside = "", inside = "" }: Page) {
+function page({ html = "", shell = "", aside = "", inside = "", menu = "hidden" }: Page) {
+  const mark = menu === "none" ? "" : `data-harbor-menu="${menu}"`;
   const card = /data-theme-card/.test(html) ? "" : 'data-theme-card="harbor"';
   const dom = new JSDOM(
     `<!doctype html><html ${card} ${html}><head><style>
@@ -52,7 +57,7 @@ function page({ html = "", shell = "", aside = "", inside = "" }: Page) {
       :where(aside[aria-hidden="true"]) { opacity: 0; pointer-events: none; }
       ${css}
     </style></head><body><div data-harbor-shell ${shell}><div data-harbor-native-backdrop>
-      <aside ${/data-harbor-menu=/.test(aside) ? "" : `data-harbor-menu="hidden"`} ${aside}>
+      <aside ${mark} ${aside}>
         <button id="place">Home</button>${inside}<span data-harbor-menu-edge></span>
       </aside><main><button id="card" aria-expanded="true">Card</button></main>
     </div></div></body></html>`,
@@ -83,7 +88,7 @@ test("every rule is scoped to Harbor's menu outside Big Picture", () => {
   const outside = all
     .flatMap((rule) => rule.selectors)
     .filter((s) => !s.startsWith(ROOT) || !reaches.test(s.slice(ROOT.length)));
-  assert.deepEqual(outside, []);
+  assert.deepEqual(outside, [`${ALWAYS} ${HIDDEN}`, `${ALWAYS}[dir="rtl"] ${HIDDEN}`]);
 });
 
 test("no rule asks a :has() question outside the menu", () => {
@@ -192,7 +197,7 @@ test("three times are written once and everything that waits is worked out from 
     "var(--harbor-menu-wait-close)",
     "var(--harbor-menu-wait-open)",
   ]);
-  const [panel] = valuesOf("transition", (s) => s === `${ROOT} ${HIDDEN}`);
+  const [panel] = valuesOf("transition", (s) => s === `${ALWAYS} ${HIDDEN}`);
   assert.ok(
     listItems(panel).includes(
       "transform var(--harbor-menu-slide) cubic-bezier(0.2, 0.85, 0.25, 1) var(--harbor-menu-wait)",
@@ -227,17 +232,46 @@ test("while the window's frame is hidden the panel stays unseen, open or not", (
   }
 });
 
-test("another theme and Big Picture get none of it", () => {
-  for (const html of ['data-theme-card="default"', 'data-big-picture="true"']) {
-    const { transform, position } = page({ html }).panel() as Box & { position: string };
-    assert.notEqual(transform, "translateX(-100%)");
-    assert.equal(position, "relative");
-  }
+test("another theme's menu gets none of it", () => {
+  const { transform, position } = page({
+    html: 'data-theme-card="default"',
+    aside: "data-harbor-sidebar",
+    menu: "none",
+  }).panel() as Box & { position: string };
+  assert.notEqual(transform, "translateX(-100%)");
+  assert.equal(position, "relative");
+});
+
+// The theme's name reaches the page after the first frame. A menu that stood in the page until
+// then would slide out of it at every start.
+test("before the page names its theme the hidden menu is already out of sight", () => {
+  const { transform, position } = page({ html: 'data-theme-card=""' }).panel() as Box & {
+    position: string;
+  };
+  assert.equal(transform, "translateX(-100%)");
+  assert.equal(position, "absolute");
+});
+
+// Otherwise the menu stands in the page under Big Picture, and leaving it slides the menu out of
+// a page that is already in sight.
+test("under Big Picture the hidden menu stays where it is and does not open", () => {
+  const p = page({
+    html: 'data-big-picture="true"',
+    inside: '<button aria-expanded="true"></button>',
+  });
+  p.focus("#place");
+  const { transform, position } = p.panel() as Box & { position: string };
+  assert.equal(transform, "translateX(-100%)");
+  assert.equal(position, "absolute");
+  assert.equal(
+    page({ html: 'data-big-picture="true" dir="rtl"' }).panel().transform,
+    "translateX(100%)",
+  );
 });
 
 test("a pinned menu stands in the page and does not move", () => {
   const { transform, position } = page({
-    aside: 'data-harbor-menu="pinned"',
+    menu: "pinned",
   }).panel() as Box & { position: string };
   assert.equal(position, "relative");
   assert.notEqual(transform, "translateX(-100%)");

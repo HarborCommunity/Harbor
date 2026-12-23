@@ -16,7 +16,11 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"]) aside[data-harbor-
   width: 240px;
 }
 
-html[data-theme-card="harbor"]:not([data-big-picture="true"]) aside[data-harbor-menu="hidden"] {
+/*
+ * Out of sight in every state of the page: at the start the page does not name its theme yet, and
+ * Big Picture lies over it. A menu that stood in the page then would be seen leaving it.
+ */
+html aside[data-harbor-menu="hidden"] {
   --harbor-menu-wait-open: 60ms;
   --harbor-menu-wait-close: 240ms;
   --harbor-menu-slide: 260ms;
@@ -36,8 +40,7 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"]) aside[data-harbor-
     opacity 300ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-html[data-theme-card="harbor"]:not([data-big-picture="true"])[dir="rtl"]
-  aside[data-harbor-menu="hidden"] {
+html[dir="rtl"] aside[data-harbor-menu="hidden"] {
   transform: translateX(100%);
 }
 
