@@ -293,7 +293,7 @@ export function BpTenFootLayer({ p }: { p: PlayerOverlayLayersProps }) {
       setDrawMode: (v) => p.setDrawMode(() => v),
       closePlayer: p.closePlayer,
       playerEscExitsFullscreen: false,
-      playerConfirmLeave: settings.playerConfirmLeave,
+      playerConfirmLeave: settings.playerConfirmLeave && !p.sourceFailed,
       onRememberConfirmLeave: () => update({ playerConfirmLeave: false }),
     });
   };

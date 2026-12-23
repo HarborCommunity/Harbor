@@ -1290,6 +1290,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     drawMode,
     setDrawMode,
     closePlayer,
+    sourceFailed: sourceError != null,
     returnToPreview: src.sportsDocked === false ? backFromPlayer : undefined,
     playPauseToggle,
     seekStep,
@@ -1510,6 +1511,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     slowLoad,
     inRoom,
     streamCheckOpen,
+    sourceFailed: sourceError != null,
   });
 
   const playStreamRef = liveStreamRef ?? src.streamRef;
@@ -2071,6 +2073,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
             clearSourceError();
             openPicker(src.meta, src.episode, { autoPlay: true, queueItemId: src.queueItemId });
           }}
+          onLeave={() => void closePlayer()}
         />
       )}
       {!tenFoot && <LeaveConfirmModal />}
