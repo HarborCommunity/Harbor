@@ -138,6 +138,7 @@ function useEpisodeArtwork(
 
 export const AnimeEpisodes = memo(function AnimeEpisodes({
   meta,
+  pageActive,
   episodes,
   franchise,
   currentId,
@@ -156,6 +157,7 @@ export const AnimeEpisodes = memo(function AnimeEpisodes({
   heatmapJump,
 }: {
   meta: Meta;
+  pageActive: boolean;
   episodes: KitsuEpisode[];
   franchise: FranchiseEntry[];
   currentId: string;
@@ -887,6 +889,7 @@ export const AnimeEpisodes = memo(function AnimeEpisodes({
     entryMalBySource: multiEntryWatched.mal,
     simklBySource,
     mwVersion,
+    pageActive,
     settings,
   });
   const markSeason = (watched: boolean) =>
