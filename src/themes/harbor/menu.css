@@ -55,8 +55,11 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"])
     visibility 0s linear var(--harbor-menu-unseen, 220ms);
 }
 
-/* Open. A click with the mouse leaves the focus on a place, which is no reason to stay. */
-html[data-theme-card="harbor"]:not([data-big-picture="true"])
+/*
+ * Open. A click with the mouse leaves the focus on a place, which is no reason to stay; nor is a
+ * mouse that lies there unused while the keys walk the page.
+ */
+html[data-theme-card="harbor"]:not([data-big-picture="true"]):not([data-input-modality="keys"])
   aside[data-harbor-menu="hidden"]:hover,
 html[data-theme-card="harbor"]:not([data-big-picture="true"]):not([data-input-modality="pointer"])
   aside[data-harbor-menu="hidden"]:has(:focus-visible),
@@ -122,7 +125,7 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"])
   width: 3px;
   height: 64px;
   border-radius: 3px;
-  background-color: #ffffff4d;
+  background-color: #ffffff66;
   opacity: var(--harbor-menu-shut);
   /* It fades with the panel's start on the way in, and after the panel has gone on the way out. */
   transition:
@@ -243,7 +246,7 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"])
 html[data-theme-card="harbor"]:not([data-big-picture="true"])
   aside[data-harbor-menu]
   :is([data-harbor-nav], [data-harbor-sidebar-footer] [data-focusable]):hover {
-  background-color: #ffffff0d;
+  background-color: #ffffff0a;
   color: var(--color-ink);
 }
 
@@ -329,7 +332,7 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"])
   inset-inline: 12px;
   height: calc(var(--harbor-menu-place) - 2px);
   border-radius: 13px;
-  background-color: #1c1c1f;
+  background-color: #2c2c31;
   transform: translateY(var(--harbor-menu-y));
   pointer-events: none;
 }
@@ -346,6 +349,31 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"])
   [data-plate="glide"]
   > [data-harbor-menu-plate] {
   transition: transform 320ms cubic-bezier(0.2, 0.85, 0.25, 1);
+}
+
+/* The arrows over and under a list that scrolls: the only sign that it has more places. */
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  aside[data-harbor-menu]
+  [data-tv-skip] {
+  inset-inline: auto 12px;
+  width: 28px;
+  height: 28px;
+  translate: none;
+  color: var(--color-ink-muted);
+}
+
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  aside[data-harbor-menu]
+  [data-tv-skip]:hover {
+  color: var(--color-ink);
+}
+
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  aside[data-harbor-menu]
+  [data-tv-skip]
+  > svg {
+  width: 18px;
+  height: 18px;
 }
 
 /* The foot: not positioned, so that the pin button can stand in the panel's corner. */

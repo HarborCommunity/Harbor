@@ -47,7 +47,10 @@ type Page = {
 };
 type Box = { transform: string; opacity: string; visibility: string; pointerEvents: string };
 
-/** The panel between the shell and the page, with the stylesheet and stand-ins for the utilities. */
+/**
+ * The panel between the shell and the page, with the stylesheet and stand-ins for the utilities.
+ * JSDOM has no mouse: `data-under-mouse` stands for `:hover`.
+ */
 function page({ html = "", shell = "", aside = "", inside = "", menu = "hidden" }: Page) {
   const mark = menu === "none" ? "" : `data-harbor-menu="${menu}"`;
   const card = /data-theme-card/.test(html) ? "" : 'data-theme-card="harbor"';
@@ -55,7 +58,8 @@ function page({ html = "", shell = "", aside = "", inside = "", menu = "hidden" 
     `<!doctype html><html ${card} ${html}><head><style>
       :where(aside) { position: relative; }
       :where(aside[aria-hidden="true"]) { opacity: 0; pointer-events: none; }
-      ${css}
+      :where([data-tv-skip]) { width: 28px; height: 16px; }
+      ${css.replaceAll(":hover", "[data-under-mouse]")}
     </style></head><body><div data-harbor-shell ${shell}><div data-harbor-native-backdrop>
       <aside ${mark} ${aside}>
         <button id="place">Home</button>${inside}<span data-harbor-menu-edge></span>
@@ -70,6 +74,8 @@ function page({ html = "", shell = "", aside = "", inside = "", menu = "hidden" 
     focus: (selector: string) => document.querySelector(selector).focus(),
     panel: () => box("aside"),
     edge: () => box("[data-harbor-menu-edge]"),
+    plate: () => box("[data-harbor-menu-plate]") as unknown as { display: string },
+    more: () => box("[data-tv-skip]") as unknown as { width: string; height: string },
   };
 }
 
@@ -136,6 +142,8 @@ const OPENS: [string, Page, ((p: ReturnType<typeof page>) => void)?][] = [
   ["an open right-click menu", { aside: "data-harbor-menu-hold" }],
   ["the edit mode", { html: 'data-nav-editing="true"' }],
   ["the Games page's menu button", { shell: "data-games-library data-games-navigation" }],
+  ["the mouse on it before any key", { aside: "data-under-mouse" }],
+  ["the mouse on it", { html: 'data-input-modality="pointer"', aside: "data-under-mouse" }],
 ];
 
 for (const [name, given, act] of OPENS) {
@@ -158,6 +166,8 @@ test("the panel stays shut for everything else", () => {
 
   for (const given of [
     { inside: '<button aria-expanded="false"></button>' },
+    // The mouse lies where the menu slides in while the arrow keys are used.
+    { html: 'data-input-modality="keys"', aside: "data-under-mouse" },
     { shell: "data-games-library" },
     { shell: "data-sidebar-rail" },
   ]) {
@@ -176,7 +186,7 @@ test("the mouse opens it too, and there is no other way", () => {
   assert.deepEqual(
     [...opened[0].selectors].sort(),
     [
-      `${ROOT} ${HIDDEN}:hover`,
+      `${ROOT}:not([data-input-modality="keys"]) ${HIDDEN}:hover`,
       `${ROOT}:not([data-input-modality="pointer"]) ${HIDDEN}:has(:focus-visible)`,
       `${ROOT} ${HIDDEN}:has([aria-expanded="true"])`,
       `${ROOT} ${HIDDEN}:has([data-harbor-menu-hold])`,
@@ -218,6 +228,43 @@ test("the edge zone goes and comes back only after the panel has stopped", () =>
   );
   // Nothing here may give the mouse back to a zone the panel itself has given up.
   assert.deepEqual(valuesOf("pointer-events", isEdge), []);
+});
+
+test("the edge zone meets the panel, stays off the window's corner and is narrow", () => {
+  const isEdge = (s: string) => s.endsWith("[data-harbor-menu-edge]");
+  // One pixel on the panel: a gap between the two would shut the menu under the mouse.
+  assert.deepEqual(valuesOf("inset-inline-start", isEdge), ["calc(100% - 1px)"]);
+  assert.deepEqual(valuesOf("width", isEdge), ["17px"]);
+  assert.deepEqual(valuesOf("inset-block", isEdge), ["64px 0"]);
+});
+
+test("the shadow on the page and the plate behind a place let clicks through", () => {
+  const isShadow = (s: string) => s.endsWith(`${HIDDEN}::after`);
+  const isPlate = (s: string) => s.endsWith(" [data-harbor-menu-plate]");
+  assert.deepEqual(valuesOf("pointer-events", isShadow), ["none"]);
+  assert.deepEqual(valuesOf("pointer-events", isPlate), ["none"]);
+});
+
+test("the plate is there only once its place is known", () => {
+  const plate = (mark: string) =>
+    page({ inside: `<div ${mark}><span data-harbor-menu-plate></span></div>` }).plate().display;
+  assert.equal(plate(""), "none");
+  assert.equal(plate('data-plate="still"'), "block");
+  assert.equal(plate('data-plate="glide"'), "block");
+});
+
+test("the keyboard's place has a ring, also against the app's own rules", () => {
+  const rings = valuesOf("outline", (s) =>
+    s.includes(':is(:focus-visible, [data-tv-focused="true"])'),
+  );
+  assert.deepEqual(rings, ["2px solid var(--harbor-menu-active) !important"]);
+});
+
+test("the pin is not offered in a window too narrow for it", () => {
+  const narrow = all.filter((rule) => rule.media === "(width < 1024px)");
+  assert.equal(narrow.length, 1);
+  assert.ok(narrow[0].selectors.every((s) => s.endsWith(" [data-harbor-sidebar-toggle]")));
+  assert.deepEqual(declarations(narrow[0].body), [{ name: "display", value: "none" }]);
 });
 
 test("while the window's frame is hidden the panel stays unseen, open or not", () => {
@@ -286,6 +333,62 @@ test("right to left the panel and its shadow are mirrored", () => {
   assert.equal(shade.length, 2);
   assert.match(shade[0], /to right/);
   assert.match(shade[1], /to left/);
+});
+
+type Rgb = [number, number, number];
+/** A colour written as #rrggbb or #rrggbbaa, laid over another. */
+function over(colour: string, below: Rgb): Rgb {
+  const part = (at: number) => Number.parseInt(colour.slice(at, at + 2) || "ff", 16);
+  const alpha = part(7) / 255;
+  return [1, 3, 5].map((at, i) => part(at) * alpha + below[i] * (1 - alpha)) as Rgb;
+}
+function contrast(a: Rgb, b: Rgb) {
+  const light = (rgb: Rgb) => {
+    const [r, g, blue] = rgb.map((v) => {
+      const s = v / 255;
+      return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * blue;
+  };
+  const [dark, bright] = [light(a), light(b)].sort((x, y) => x - y);
+  return (bright + 0.05) / (dark + 0.05);
+}
+const colourOf = (pick: (selector: string) => boolean) => valuesOf("background-color", pick)[0];
+
+test("the chosen place stands out from the panel and from the place under the mouse", () => {
+  const panel = over(
+    colourOf((s) => s === `${ALWAYS} ${HIDDEN}`),
+    [0, 0, 0],
+  );
+  const chosen = over(
+    colourOf((s) => s.endsWith(" [data-harbor-menu-plate]")),
+    panel,
+  );
+  const underMouse = over(
+    colourOf((s) => s.endsWith("[data-focusable]):hover")),
+    panel,
+  );
+  assert.ok(contrast(chosen, panel) >= 1.4, `panel ${contrast(chosen, panel)}`);
+  assert.ok(contrast(chosen, underMouse) >= 1.3, `under the mouse ${contrast(chosen, underMouse)}`);
+  assert.ok(contrast(underMouse, panel) > 1.05, `mouse ${contrast(underMouse, panel)}`);
+});
+
+test("the mark at the window's edge can be told from a black page", () => {
+  const mark = over(
+    colourOf((s) => s.endsWith("[data-harbor-menu-edge]::before")),
+    [0, 0, 0],
+  );
+  assert.ok(contrast(mark, [0, 0, 0]) >= 3, String(contrast(mark, [0, 0, 0])));
+});
+
+test("the arrow that says there are more places is easy to see and to hit", () => {
+  const { width, height } = page({ inside: '<button data-tv-skip=""></button>' }).more();
+  assert.ok(Number.parseFloat(width) >= 24, width);
+  assert.ok(Number.parseFloat(height) >= 24, height);
+  assert.deepEqual(
+    valuesOf("color", (s) => s.endsWith(" [data-tv-skip]")),
+    ["var(--color-ink-muted)"],
+  );
 });
 
 test("the page colours wait for their switch", () => {

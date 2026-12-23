@@ -135,9 +135,19 @@ for (const [reading, inward, outward] of [
     assert.deepEqual(seen, ["addons", "card1", "card2"]);
   });
 
-  test(`${reading}: away from the page the menu does what it does in every theme`, () => {
-    stand("addons", at);
-    assert.equal(press(outward), "play");
+  test(`${reading}: one press too many into the hidden menu stays on its place`, () => {
+    stand("card1", at);
+    assert.deepEqual(
+      [outward, outward, outward, inward].map((dir) => press(dir)),
+      ["addons", "addons", "addons", "card1"],
+    );
+  });
+
+  test(`${reading}: away from the page every other menu does what it did`, () => {
+    for (const kind of ["pinned", "none"] as const) {
+      stand("addons", { ...at, menu: kind });
+      assert.equal(press(outward), "play", kind);
+    }
   });
 
   test(`${reading}: without a card in reach the menu leads to the hero`, () => {
