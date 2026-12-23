@@ -93,6 +93,7 @@ import {
 import { useAnnouncement } from "@/lib/announcements";
 import { AnnouncementHero } from "@/components/announcement-hero";
 import { useAnilistBrowseState } from "@/lib/use-anilist-top";
+import { useSectionBack } from "@/lib/section-back";
 import { useSettings } from "@/lib/settings";
 import { useCollectionRowsForPage } from "@/lib/page-collection-rows";
 import { useContentDrag } from "@/lib/window-drag";
@@ -148,6 +149,7 @@ export function AnimeView({ active = true }: { active?: boolean }) {
   const hideSharedCw =
     settings.cwPerProfile && anyProfileSharesStremioWith(activeProfile, profiles);
   const [editMode, setEditMode] = useState(false);
+  useSectionBack(() => setEditMode(false), active && editMode, true);
   const contentDrag = useContentDrag();
   const [rowsByKey, setRowsByKey] = useState<Record<string, RowState>>(() => {
     const init: Record<string, RowState> = {};

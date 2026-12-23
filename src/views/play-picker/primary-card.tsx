@@ -163,25 +163,25 @@ export function PrimaryCard({
                     return d ? <DubSubPill kind={d} size="md" /> : null;
                   })()}
                 {knownLanguages.length > 6 && (
-                  <span className="text-[13px] font-semibold tracking-[0.04em] text-ink-subtle">
+                  <span className="text-[13px] font-semibold tracking-[0.04em] text-ink-muted">
                     {t("+{n} more", { n: knownLanguages.length - 6 })}
                   </span>
                 )}
               </div>
             ) : (
-              <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-edge-soft/70 bg-canvas/60 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-ink-subtle">
+              <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-edge-soft/70 bg-canvas/60 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-ink-muted">
                 {t("Audio not labeled")}
               </span>
             )}
             {titleConfirmation && (
-              <p className="text-[12px] font-bold uppercase tracking-[0.28em] text-ink-subtle">
+              <p className="text-[12px] font-bold uppercase tracking-[0.28em] text-ink-muted">
                 {titleConfirmation}
               </p>
             )}
             <HostMatchChip match={match} long />
             <p className="break-all font-mono text-[15.5px] leading-relaxed text-ink">{title}</p>
             {fname && fname !== title && (
-              <p className="break-all font-mono text-[12.5px] leading-relaxed text-ink-subtle/80">
+              <p className="break-all font-mono text-[12.5px] leading-relaxed text-ink-muted">
                 {fname}
               </p>
             )}
@@ -232,7 +232,7 @@ export function PrimaryCard({
                     {t("Queued on {provider}", { provider: queueTarget?.name ?? t("debrid") })}
                   </span>
                 ) : debrids.length > 0 && !stream.url ? (
-                  <span className="inline-flex items-center gap-1.5 text-[12.5px] font-medium tracking-[0.04em] text-ink-subtle">
+                  <span className="inline-flex items-center gap-1.5 text-[12.5px] font-medium tracking-[0.04em] text-ink-muted">
                     <Download size={12} strokeWidth={2.2} />
                     {t("Not cached yet")}
                   </span>

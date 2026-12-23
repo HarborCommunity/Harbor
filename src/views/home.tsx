@@ -49,6 +49,7 @@ import { useAuth } from "@/lib/auth";
 import { anyProfileSharesStremioWith, useProfiles } from "@/lib/profiles";
 import { type Meta } from "@/lib/cinemeta";
 import { t, useT, useUiLanguage } from "@/lib/i18n";
+import { useSectionBack } from "@/lib/section-back";
 import { useSettings, type StreamingService } from "@/lib/settings";
 import { startupMarkOnce } from "@/lib/startup-trace";
 import { useContentDrag } from "@/lib/window-drag";
@@ -219,6 +220,7 @@ export function Home({
   const t = useT();
   const uiLang = useUiLanguage();
   const [editMode, setEditMode] = useState(false);
+  useSectionBack(() => setEditMode(false), active && editMode, true);
   const [isAddSourceModalOpen, setAddSourceModalOpen] = useState(false);
   const [rows, setRows] = useState<HomeRow[]>([]);
   const [animeRows, setAnimeRows] = useState<HomeRow[]>([]);

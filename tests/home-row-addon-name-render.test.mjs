@@ -137,6 +137,7 @@ function loadBar() {
     "lucide-react": { ListPlus: empty, RotateCcw: empty, Plus: empty, SlidersHorizontal: empty },
     "@/components/icons/pencil-outline": { PencilOutlineIcon: empty },
     "@/lib/i18n": { useT: () => (key) => key },
+    "@/lib/section-back": { useSectionBack: empty },
   };
   const code = ts.transpileModule(
     readFileSync(new URL("../src/views/home/customize-bar.tsx", import.meta.url), "utf8"),

@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Captions, CaptionsOff, Check, Languages, Loader2 } from "lucide-react";
 import { Play } from "@/components/icons/play-filled";
 import { Flag } from "@/components/flag";
+import { TvModalClose } from "@/components/tv-modal-close";
 import { useContextMenu } from "@/lib/context-menu";
+import { takeUpTvFocus } from "@/lib/keyboard-navigation";
 import { languageName } from "@/lib/subtitles/language";
 import { subtitleLoadMetadataOf } from "@/lib/subtitles/provider-label";
 import { saveSubtitleToDisk } from "@/lib/subtitles/save-to-disk";
@@ -56,6 +58,12 @@ export function SubtitleSelectStep({
     return () => window.removeEventListener("keydown", onKey);
   }, [onCancel]);
 
+  useEffect(() => {
+    if (loading) return;
+    const id = window.requestAnimationFrame(takeUpTvFocus);
+    return () => window.cancelAnimationFrame(id);
+  }, [loading]);
+
   const start = () => {
     if (selected === "off") {
       onStart({ ...src, subtitlePreselect: { off: true } });
@@ -86,7 +94,11 @@ export function SubtitleSelectStep({
   const total = results?.length ?? 0;
 
   return (
-    <main className="absolute inset-0 z-50 flex flex-col overflow-hidden bg-canvas">
+    <main
+      data-tv-focus-scope
+      className="absolute inset-0 z-50 flex flex-col overflow-hidden bg-canvas"
+    >
+      <TvModalClose onClose={onCancel} label={t("Back")} />
       <BackdropLayer src={src.episode?.still || src.meta.background || src.meta.poster} />
       <div
         aria-hidden
@@ -94,7 +106,7 @@ export function SubtitleSelectStep({
         className="absolute inset-x-0 top-0 z-10 h-20"
       />
 
-      <div className="relative mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col gap-6 px-10 pb-10 pt-24">
+      <div className="relative mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col gap-6 px-10 pb-10 pt-24">
         <header className="flex items-start gap-4">
           <button
             type="button"
@@ -120,7 +132,7 @@ export function SubtitleSelectStep({
             <LoadingSkeleton />
           ) : (
             <>
-              <aside className="flex w-[190px] shrink-0 flex-col gap-1 overflow-y-auto border-e border-edge-soft bg-canvas/30 p-3">
+              <aside className="flex w-[250px] shrink-0 flex-col gap-1 overflow-y-auto border-e border-edge-soft bg-canvas/30 p-3">
                 <SidebarItem
                   active={activeLang === "all"}
                   onClick={() => setActiveLang("all")}
@@ -196,6 +208,7 @@ export function SubtitleSelectStep({
           </button>
           <button
             type="button"
+            data-tv-initial-focus
             onClick={start}
             disabled={loading}
             className="flex h-12 items-center gap-2.5 rounded-full bg-accent px-8 text-[16px] font-bold text-canvas shadow-[0_16px_40px_-12px_var(--color-accent)] transition-transform duration-150 hover:scale-[1.03] active:scale-[0.98] disabled:opacity-50"
@@ -253,7 +266,7 @@ function SidebarItem({
       }`}
     >
       {icon}
-      <span className="min-w-0 flex-1 truncate font-medium">{label}</span>
+      <span className="min-w-0 flex-1 py-1 font-medium [overflow-wrap:anywhere]">{label}</span>
       {dot && <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />}
       <span className="shrink-0 text-[11.5px] tabular-nums text-ink-subtle">{count}</span>
     </button>
@@ -325,7 +338,7 @@ function TrackRow({
       <SelectDot selected={selected} />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="flex items-center gap-2">
-          <span className="truncate text-[14.5px] text-ink">{title}</span>
+          <span className="min-w-0 text-[14.5px] text-ink [overflow-wrap:anywhere]">{title}</span>
           {isBest && (
             <span className="shrink-0 rounded-full bg-accent/18 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-accent">
               {t("Best match")}
@@ -376,7 +389,7 @@ function LoadingSkeleton() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex flex-1">
-        <div className="flex w-[190px] shrink-0 flex-col gap-1.5 border-e border-edge-soft bg-canvas/30 p-3">
+        <div className="flex w-[250px] shrink-0 flex-col gap-1.5 border-e border-edge-soft bg-canvas/30 p-3">
           {[0, 1, 2, 3, 4].map((i) => (
             <div
               key={i}

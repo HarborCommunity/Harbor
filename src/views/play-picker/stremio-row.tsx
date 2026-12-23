@@ -19,6 +19,7 @@ export function StremioRow({
   failed,
   addonLogo,
   match = null,
+  pick = false,
   playedLast = false,
   onPlay,
   onIntent,
@@ -30,6 +31,7 @@ export function StremioRow({
   stream: ScoredStream;
   failed: boolean;
   addonLogo: string | null;
+  pick?: boolean;
   playedLast?: boolean;
   match?: "same" | "close" | null;
   onPlay: () => void;
@@ -88,6 +90,7 @@ export function StremioRow({
       : t("Download");
   return (
     <div
+      data-tv-nav-line=""
       onPointerEnter={onIntent ? intentSoon : undefined}
       onPointerLeave={onIntent ? cancelIntent : undefined}
       onFocus={onIntent ? intentSoon : undefined}
@@ -132,6 +135,8 @@ export function StremioRow({
         {link && <CopyLinkButton url={link} size={16} className="h-9 w-9" />}
         <button
           type="button"
+          data-tv-line-main=""
+          data-tv-initial-focus={pick ? "" : undefined}
           onClick={() => {
             if (!preparing && !queued) onPlay();
           }}

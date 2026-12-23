@@ -102,6 +102,8 @@ import { useAnimeAltTitles } from "./play-picker/use-anime-alt-titles";
 import { useImdbId } from "./play-picker/use-imdb-id";
 import { usePipelineResult } from "./play-picker/use-pipeline-result";
 import { animeAbsoluteFromStreamIds } from "@/lib/streams/anime-identity";
+import { oncePerPress, usePickerKeys } from "./play-picker/picker-keys";
+import { useSilentAddons } from "./play-picker/use-silent-addons";
 import { useStreamIds } from "./play-picker/use-stream-ids";
 import { findLocalEpisodeVersions, findLocalMovieVersions } from "@/lib/local-library/versions";
 import { localPlayerSrc } from "@/lib/local-library/player-src";
@@ -116,6 +118,7 @@ import { isLivePlaybackSrc } from "@/lib/player/live-src";
 
 const TIER_ORDER: Tier[] = ["4K_DV", "4K_HDR", "4K", "1080p_HDR", "1080p", "720p", "SD", "ROUGH"];
 
+const NO_STREAMS: ScoredStream[] = [];
 const RESOLVE_TIMEOUT_MS = 150_000;
 
 const TORRENTS_BANNER_DISMISS_KEY = "harbor.stream-picker.torrents-disabled.dismissed.v1";
@@ -162,7 +165,7 @@ export function PlayPicker({
   const t = useT();
   const isDownload = intent === "download";
   const isSeasonDownload = isDownload && (seasonEpisodes?.length ?? 0) > 0;
-  const { openPlayer, openSettings, exitPickerToDetail } = useView();
+  const { goBack, openPlayer, openSettings, exitPickerToDetail } = useView();
   const backToDetail = () => {
     if (playerActive) void exitWindowFullscreen();
     exitPickerToDetail(meta);
@@ -989,6 +992,7 @@ export function PlayPicker({
     return () => window.clearTimeout(t);
   }, [streamIds]);
   const addonsSettled = pipelineDone || maxWaitElapsed;
+  const silentAddons = useSilentAddons(addons, addonQuorum, pipelineStartedAt, pipelineDone);
 
   const noStreamIds = addonsSettled && (!streamIds || streamIds.length === 0);
   const noDebrids = addonsSettled && !!streamIds && streamIds.length > 0 && debrids.length === 0;
@@ -1095,6 +1099,14 @@ export function PlayPicker({
   }, [attempt, episode, meta.id]);
   useScrollMemory(pickerScrollKey, mainRef, !showAutoTransition);
 
+  const condensed = settings.pickerLayout === "condensed" && !isDownload;
+  usePickerKeys(
+    (allCount > 0 || pipelineDone) &&
+      !(condensed && loading) &&
+      !(pendingPreselect || p2pConfirm || showAutoTransition || debridDown || autoExhausted),
+    pipelineDone,
+  );
+
   const noSourcesConfigured = addons !== null && addons.length === 0 && debrids.length === 0;
 
   if (pendingPreselect) {
@@ -1164,7 +1176,9 @@ export function PlayPicker({
         meta={meta}
         episode={episode}
         absoluteEpisode={animeAbsoluteEpisode}
-        triedCount={autoCandidates.length}
+        tried={autoCandidates.length}
+        found={allCount}
+        onBack={goBack}
         onBrowseManually={() => {
           setAutoCancelled(true);
           setAutoExhausted(false);
@@ -1182,7 +1196,12 @@ export function PlayPicker({
   );
 
   return (
-    <main ref={setMainRef} className="absolute inset-0 z-60 overflow-y-auto bg-canvas">
+    <main
+      ref={setMainRef}
+      data-tv-way-back=""
+      onKeyDownCapture={oncePerPress}
+      className="absolute inset-0 z-60 overflow-y-auto bg-canvas"
+    >
       {(!modern || settings.pickerModernBackdrop) && <BackdropLayer src={backdropSrc} />}
 
       <div
@@ -1268,8 +1287,9 @@ export function PlayPicker({
         {torrentsDisabled() && !hideTorrentsBanner && (
           <div className="flex items-center justify-between gap-3 rounded-2xl border border-amber-300/30 bg-amber-400/10 px-5 py-3.5 text-[13px] text-amber-100">
             <span className="min-w-0 flex-1">
-              Torrents are disabled in settings. Uncached streams will not play unless they come
-              from a debrid service or a direct link.
+              {t(
+                "Torrents are disabled in settings. Uncached streams will not play unless they come from a debrid service or a direct link.",
+              )}
             </span>
             <div className="flex shrink-0 items-center gap-2">
               <button
@@ -1277,7 +1297,7 @@ export function PlayPicker({
                 onClick={() => openSettings("p2p", "engine", "P2P streaming")}
                 className="rounded-md border border-amber-300/40 px-3 py-1 text-[12px] font-semibold text-amber-100 transition-colors hover:bg-amber-300/10"
               >
-                Open Settings
+                {t("Open Settings")}
               </button>
               <button
                 type="button"
@@ -1299,7 +1319,7 @@ export function PlayPicker({
         )}
 
         {!addonsSettled && (!filteredPicker || filteredPicker.all.length === 0) && (
-          <CinematicLoader meta={metaForDisplay} />
+          <CinematicLoader meta={metaForDisplay} silent={silentAddons} />
         )}
 
         {result?.debridErrors && result.debridErrors.length > 0 && (
@@ -1365,7 +1385,10 @@ export function PlayPicker({
           !filteredPicker?.noneCached && (
             <PickerEmptyLadder
               meta={meta}
+              otherTitles={animeTitles}
               result={result}
+              streams={filteredPicker?.all ?? NO_STREAMS}
+              silent={silentAddons}
               addonsSettled={addonsSettled}
               pipelineDone={pipelineDone}
               streamIds={streamIds}
@@ -1441,6 +1464,7 @@ export function PlayPicker({
             failedStreams={failedStreams}
             preserveOrder={addonOrderMode || !!hostMatch}
             matchFor={hostMatch ? matchFor : undefined}
+            pick={currentPick}
             onPlay={playManually}
             download={isDownload}
             downloadStateFor={(stream) =>
@@ -1454,7 +1478,12 @@ export function PlayPicker({
           />
         ) : (
           <>
-            {!loading && result && <SourceDiagnostic result={result} debrids={debrids} />}
+            {!loading && result && <SourceDiagnostic result={result} />}
+            {allCount > 0 && silentAddons.length > 0 && (
+              <p role="status" className="text-[12.5px] text-ink-muted">
+                {t("Still waiting for {names}", { names: silentAddons.join(", ") })}
+              </p>
+            )}
 
             {!loading && currentPick && (
               <PrimaryCard

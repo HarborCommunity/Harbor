@@ -1,5 +1,6 @@
 import discoverWords from "./fr/discover-words";
 import playerWords from "./fr/player-words";
+import pickerWords from "./fr/picker-words";
 import readerTools from "./fr/reader-tools";
 import seekSteps from "./fr/seek-steps";
 import searchShortcuts from "./fr/search-shortcuts";
@@ -501,6 +502,7 @@ const fr: Record<string, string> = {
   ...themeHarbor,
   ...discoverWords,
   ...playerWords,
+  ...pickerWords,
 };
 
 export default fr;

@@ -346,8 +346,21 @@ function isInSidebar(el: HTMLElement): boolean {
   return !!sideMenuOf(el);
 }
 
+/** An aside is Harbor's menu, or a theme's own, only when it holds the ways to the pages. */
+const SIDE_MENU_SELECTOR =
+  "[data-harbor-sidebar], [data-tv-nav-zone], aside:has([data-harbor-nav])";
+
 function sideMenuOf(el: HTMLElement): HTMLElement | null {
-  return el.closest<HTMLElement>("[data-harbor-sidebar], [data-tv-nav-zone], aside");
+  return el.closest<HTMLElement>(SIDE_MENU_SELECTOR);
+}
+
+/** A box beside the rest of a page or window. Left and Right reach it from any line. */
+function sideBoxOf(el: HTMLElement): HTMLElement | null {
+  return isInNav(el) ? null : el.closest("aside");
+}
+
+function standsBeside(box: HTMLElement, el: HTMLElement): boolean {
+  return shareLine(getRect(box), getRect(el));
 }
 
 /** Horizontal top chrome (TopDock / Royal / etc.) — not the left sidebar. */
@@ -357,7 +370,7 @@ function isInTopChrome(el: HTMLElement): boolean {
 
 function isInNav(el: HTMLElement): boolean {
   if (isInTopChrome(el)) return false;
-  return !!el.closest("[data-tv-nav-zone], [data-harbor-sidebar], [data-harbor-nav], aside");
+  return !!el.closest(`${SIDE_MENU_SELECTOR}, [data-harbor-nav]`);
 }
 
 function isInHero(el: HTMLElement): boolean {
@@ -428,7 +441,8 @@ export function getFocusable(root: ParentNode = getTopFocusScope() ?? document):
     if (el.tagName === "BUTTON" && fillsWindow(el)) return false;
     if (liesOnAnother(el)) return false;
     for (let p = el.parentElement; p; p = p.parentElement) {
-      if (set.has(p)) return false;
+      // A line that is a button itself hides what lies in it, unless it says that it does not.
+      if (set.has(p) && !p.hasAttribute("data-tv-holds-stops")) return false;
     }
     return true;
   });
@@ -633,12 +647,16 @@ function leftOf(el: HTMLElement): Left {
 function findReturn(layer: Element, left: Left): HTMLElement | null {
   if (layer.contains(left.el) && isVisible(left.el)) return left.el;
   if (!left.name) return null;
-  return (
-    getFocusable(layer).find((el) => {
-      const now = leftOf(el);
-      return now.name === left.name && Math.abs(now.cy - left.cy) < window.innerHeight;
-    }) ?? null
-  );
+  let best: HTMLElement | null = null;
+  let bestOff = window.innerHeight;
+  for (const el of getFocusable(layer)) {
+    const now = leftOf(el);
+    const off = Math.abs(now.cy - left.cy);
+    if (now.name !== left.name || off >= bestOff) continue;
+    best = el;
+    bestOff = off;
+  }
+  return best;
 }
 
 /** What stands nearest to the middle of the window, where the keys had their button. */
@@ -697,17 +715,28 @@ export function focusTvPageDefault({ wait = false }: { wait?: boolean } = {}): v
   }
 }
 
+/** Gives the keys their place on a page that has just been filled. A mouse needs none. */
+export function takeUpTvFocus(): void {
+  if (!navEnabled || inputModality !== "keys") return;
+  const active = document.activeElement;
+  const lost = !(active instanceof HTMLElement) || active === document.body || !isVisible(active);
+  if (!lost && !active.matches(":disabled")) return;
+  hasTvNavigationIntent = true;
+  focusTvPageDefault();
+}
+
 const MODAL_CLOSE_SELECTOR = "[data-tv-modal-close]";
 
-/** Close the top TV focus-scoped modal via its close control, if any. */
 const POPUP_SELECTOR = '[role="menu"], [role="listbox"], [data-dropdown-menu]';
 /** Long enough for a window's way out. */
 const CLOSING_MS = 400;
 
 /** The button each open window was entered from. */
 const enteredFrom = new WeakMap<HTMLElement, HTMLElement>();
-/** Windows that did nothing when they were asked to close. */
-const deaf = new WeakSet<HTMLElement>();
+/** How often in a row a window was asked to close and did nothing. */
+const unanswered = new WeakMap<HTMLElement, number>();
+/** A window that changes by itself may be answering, so it is asked more than once. */
+const ASKED_ENOUGH = 5;
 let passingEscape = false;
 
 function openWindow(): HTMLElement | null {
@@ -725,11 +754,16 @@ function openWindow(): HTMLElement | null {
  */
 function offerBackToWindow(event?: KeyboardEvent): boolean {
   const open = openWindow();
-  if (!open || deaf.has(open)) return false;
+  if (!open || (unanswered.get(open) ?? 0) >= ASKED_ENOUGH) return false;
   const before = open.outerHTML;
+  const parts = [...open.querySelectorAll("*")];
   window.setTimeout(() => {
     if (open.isConnected && isVisible(open)) {
-      if (open.outerHTML === before) deaf.add(open);
+      const now = open.querySelectorAll("*");
+      // A clock changes what stands in the window, a step changes what it is made of.
+      const same = now.length === parts.length && parts.every((el, i) => el === now[i]);
+      const times = open.outerHTML === before ? ASKED_ENOUGH : (unanswered.get(open) ?? 0) + 1;
+      unanswered.set(open, same ? times : 0);
       return;
     }
     const button = enteredFrom.get(open);
@@ -752,6 +786,7 @@ function offerBackToWindow(event?: KeyboardEvent): boolean {
   return true;
 }
 
+/** Close the top TV focus-scoped modal via its close control, if any. */
 function closeTopFocusScope(): boolean {
   if (isModalOverlayOpen()) {
     void modalOverlayClose();
@@ -958,7 +993,9 @@ function focusElement(el: HTMLElement, scroll: "center" | "nearest" | "none" = "
     borrowRadius(el);
   }
   lastFocusedEl = el;
-  if (el.closest(LAYER_SELECTOR)) leftFrom.set(pageDepth, leftOf(el));
+  // A menu or window goes again; the keys come back to the page, and where they were on it.
+  if (el.closest(LAYER_SELECTOR) && !el.closest("[data-tv-focus-scope]"))
+    leftFrom.set(pageDepth, leftOf(el));
 
   if (el.hasAttribute("data-focused-card")) {
     document.getElementById("root")?.setAttribute("data-card-focus-active", "");
@@ -1145,6 +1182,7 @@ function findBest(focused: HTMLElement, candidates: HTMLElement[], dir: Dir): HT
 
     // Shelves: Left/Right stay on the current row — never hop to the next shelf.
     if (horizontal && !shareLine(src, dst)) continue;
+    if (!horizontal && (el.contains(focused) || focused.contains(el))) continue;
 
     const primary =
       dir === "right"
@@ -1170,11 +1208,42 @@ function findBest(focused: HTMLElement, candidates: HTMLElement[], dir: Dir): HT
   return best && !horizontal && still ? notPast(focused, best, candidates, dir) : best;
 }
 
+/** Who comes to a list from outside wants what a line is for, not the small link beside it. */
+function mainOfLine(el: HTMLElement, from: HTMLElement): HTMLElement {
+  const line = el.closest("[data-tv-nav-line]");
+  if (!line || from.closest("[data-tv-nav-line]")) return el;
+  return line.querySelector<HTMLElement>("[data-tv-line-main]:not(:disabled)") ?? el;
+}
+
+/** The last step up or down on a page that wants the way back to end where it began. */
+let lastStep: { from: HTMLElement; to: HTMLElement; dir: Dir } | null = null;
+
+function wayBack(active: HTMLElement, candidates: HTMLElement[], dir: Dir): HTMLElement | null {
+  if (lastStep?.to !== active || lastStep.dir !== (dir === "up" ? "down" : "up")) return null;
+  return candidates.includes(lastStep.from) ? lastStep.from : null;
+}
+
 /** Whether `el` hangs in the window, over a page that scrolls away under it with `active`. */
 function floatsOver(el: HTMLElement, active: HTMLElement): boolean {
   for (let p: HTMLElement | null = el; p; p = p.parentElement)
     if (window.getComputedStyle(p).position === "fixed") return !p.contains(active);
   return false;
+}
+
+/** What stands in for a row until it has something to go to. */
+const WAITING_SELECTOR = '.harbor-skel, [aria-busy="true"], .harbor-lazy-cull[aria-hidden="true"]';
+/** From here a row that is drawn late starts to be drawn; see LazyMount. */
+const DRAWN_FROM_PX = 1200;
+/** The bar at the top lies over the page. */
+const TOP_BAR_PX = 96;
+
+/** Whether the page is about to have something below `y`, so that the keys can wait for it. */
+function waitsBelow(page: HTMLElement, y: number): boolean {
+  return [...page.querySelectorAll<HTMLElement>(WAITING_SELECTOR)].some((el) => {
+    const { top } = el.getBoundingClientRect();
+    if (top < y || !el.getClientRects().length) return false;
+    return !el.matches(".harbor-lazy-cull") || top < window.innerHeight + DRAWN_FROM_PX;
+  });
 }
 
 function getSpatialOrder(list: HTMLElement[]) {
@@ -1205,10 +1274,22 @@ export function moveFocus(dir: Dir, wrap: boolean = true): void {
 
   if (active && horizontalDir && !isInSidebar(active) && !isInTopChrome(active)) {
     if (!hasHorizontalNeighborInRow(active, horizontalDir, root)) {
-      const sidebarItems = getFocusable(root).filter(
-        (el) => isInSidebar(el) && isTargetInHorizontalDirection(active, el, horizontalDir),
+      const box = sideBoxOf(active);
+      const that = getFocusable(root).filter((el) =>
+        isTargetInHorizontalDirection(active, el, horizontalDir),
       );
-      const targetNav = findClosestByY(active, sidebarItems);
+      const besideBox = box
+        ? that.filter(
+            (el) => zoneOf(el) === "content" && !box.contains(el) && standsBeside(box, el),
+          )
+        : that.filter((el) => {
+            const other = sideBoxOf(el);
+            return !!other && standsBeside(other, active);
+          });
+      const menu = that.filter(isInSidebar);
+      const targetNav = box
+        ? (findClosestByY(active, besideBox) ?? findClosestByY(active, menu))
+        : findClosestByY(active, [...menu, ...besideBox]);
       if (targetNav && isTargetInHorizontalDirection(active, targetNav, horizontalDir)) {
         SFX.navigate(horizontalDir, getSoundType(targetNav));
         focusElement(targetNav, "none");
@@ -1399,6 +1480,10 @@ export function moveFocus(dir: Dir, wrap: boolean = true): void {
     best = findBest(active, onPage, dir);
   }
   if (best) {
+    if (!horizontalDir) {
+      best = wayBack(active, onPage, dir) ?? mainOfLine(best, active);
+      lastStep = active.closest("[data-tv-way-back]") ? { from: active, to: best, dir } : null;
+    }
     SFX.navigate(dir, getSoundType(best));
     focusElement(best, scroll);
     return;
@@ -1448,7 +1533,9 @@ export function moveFocus(dir: Dir, wrap: boolean = true): void {
         ? scrollerIn(root, active)
         : (document.querySelector<HTMLElement>("main") ?? document.documentElement);
     if (scroller && scroller.scrollHeight > scroller.scrollTop + scroller.clientHeight + 40) {
-      scroller.scrollBy({ top: 340, behavior: "smooth" });
+      const room = src.top - scroller.getBoundingClientRect().top - TOP_BAR_PX;
+      const top = waitsBelow(scroller, src.bottom) ? Math.min(340, room) : 340;
+      if (top > 0) scroller.scrollBy({ top, behavior: "smooth" });
       return;
     }
   }
@@ -1565,7 +1652,7 @@ export function holdTvMenu(menu: HTMLElement): () => void {
     window.cancelAnimationFrame(id);
     const active = document.activeElement;
     const lost = !active || active === document.body || menu.contains(active);
-    if (lost && opener.isConnected) focusElement(opener, "nearest");
+    if (lost && opener.isConnected && opener !== document.body) focusElement(opener, "nearest");
   };
 }
 

@@ -117,6 +117,7 @@ export function HeroActionOverflow({
   const { openPicker } = useView();
   useDownloads();
   const btnRef = useRef<HTMLButtonElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [listMenu, setListMenu] = useState(false);
 
@@ -132,13 +133,16 @@ export function HeroActionOverflow({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") close();
     };
+    const onScroll = (e: Event) => {
+      if (!menuRef.current?.contains(e.target as Node)) close();
+    };
     window.addEventListener("mousedown", close);
     window.addEventListener("keydown", onKey);
-    window.addEventListener("scroll", close, true);
+    window.addEventListener("scroll", onScroll, true);
     return () => {
       window.removeEventListener("mousedown", close);
       window.removeEventListener("keydown", onKey);
-      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("scroll", onScroll, true);
     };
   }, [menu]);
 
@@ -171,6 +175,7 @@ export function HeroActionOverflow({
       {menu &&
         createPortal(
           <div
+            ref={menuRef}
             role="menu"
             data-tv-focus-scope
             style={{ left: menu.x, top: menu.y }}

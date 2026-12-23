@@ -1,5 +1,6 @@
 import discoverWords from "./pl/discover-words";
 import playerWords from "./pl/player-words";
+import pickerWords from "./pl/picker-words";
 import readerTools from "./pl/reader-tools";
 import seekSteps from "./pl/seek-steps";
 import searchShortcuts from "./pl/search-shortcuts";
@@ -468,6 +469,7 @@ const pl: Record<string, string> = {
   ...themeHarbor,
   ...discoverWords,
   ...playerWords,
+  ...pickerWords,
 };
 
 export default pl;
