@@ -316,3 +316,49 @@ test("from a card the keys go to the next row of cards, not to the small button 
   assert.equal(press("ArrowDown"), "card");
   assert.equal(press("ArrowDown"), "next");
 });
+
+for (const type of ["radio", "checkbox", "number", "color"]) {
+  test(`the arrows leave a field of the type ${type} and do not change it`, async () => {
+    await show(
+      <>
+        <button id="above" data-at="0 0 200 40" />
+        <button id="before" data-at="0 100 40 40" />
+        <input id="field" type={type} name="field" data-at="100 100 40 40" />
+        <button id="after" data-at="200 100 40 40" />
+        <button id="below" data-at="0 200 200 40" />
+      </>,
+    );
+    const field = document.getElementById("field")!;
+    for (const [key, to] of [
+      ["ArrowDown", "below"],
+      ["ArrowUp", "above"],
+      ["ArrowLeft", "before"],
+      ["ArrowRight", "after"],
+    ]) {
+      field.focus();
+      const event = new dom.window.KeyboardEvent("keydown", {
+        key,
+        bubbles: true,
+        cancelable: true,
+      });
+      act(() => void field.dispatchEvent(event));
+      assert.equal(document.activeElement?.id, to);
+      assert.equal(event.defaultPrevented, true, "the browser would change the value");
+    }
+  });
+}
+
+test("Enter picks a choice, as it presses a button", async () => {
+  await show(
+    <>
+      <input id="one" type="radio" name="choice" data-at="0 0 20 20" />
+      <input id="two" type="checkbox" data-at="0 100 20 20" />
+    </>,
+  );
+  for (const id of ["one", "two"]) {
+    const field = document.getElementById(id) as HTMLInputElement;
+    field.focus();
+    press("Enter");
+    assert.equal(field.checked, true);
+  }
+});

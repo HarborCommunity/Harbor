@@ -79,6 +79,13 @@ const LOCAL_KEYBOARD_SELECTOR = [
   '[role="tablist"]',
 ].join(", ");
 
+/** Fields without text, whose value the browser changes with the arrow keys. */
+const ARROW_FIELD_SELECTOR = ["range", "radio", "checkbox", "number", "color", "date", "time"]
+  .map((type) => `input[type="${type}"]:not([disabled])`)
+  .join(", ");
+/** Left and right set the value, or move inside the field. */
+const SIDEWAYS_FIELD_SELECTOR = 'input[type="range"], input[type="date"], input[type="time"]';
+
 /** Focusable only so that they can be scrolled or carry a menu; Enter does nothing on them. */
 const BOX_SELECTOR = '[role="tabpanel"], [role="region"], [role="group"]';
 
@@ -1481,11 +1488,8 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
         return;
       }
 
-      const targetIsRange =
-        target instanceof HTMLInputElement &&
-        target.type === "range" &&
-        !target.disabled &&
-        document.activeElement === target;
+      const targetIsArrowField =
+        !!target?.matches(ARROW_FIELD_SELECTOR) && document.activeElement === target;
 
       const targetIsSelect =
         target instanceof HTMLSelectElement &&
@@ -1503,16 +1507,16 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
         !document.querySelector(
           '[data-reader-panel],[data-reader-keyboard-overlay],[data-dropdown-menu],dialog[open],[aria-modal="true"]',
         ) &&
-        !targetIsRange &&
+        !targetIsArrowField &&
         !targetIsSelect &&
         !isEditable(target) &&
         !isLocallyManaged(target)
       )
         return;
 
-      if (dir && (targetIsRange || targetIsSelect)) {
+      if (dir && (targetIsArrowField || targetIsSelect)) {
         if (!arrowsRef.current) return;
-        if (targetIsRange && (dir === "left" || dir === "right")) return;
+        if ((dir === "left" || dir === "right") && target?.matches(SIDEWAYS_FIELD_SELECTOR)) return;
         e.preventDefault();
         e.stopPropagation();
         moveFocus(dir, wrapRef.current);
@@ -1524,6 +1528,13 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
         e.preventDefault();
         e.stopPropagation();
         moveFocus(dir, wrapRef.current);
+        return;
+      }
+
+      if (e.key === "Enter" && target?.matches('input[type="radio"], input[type="checkbox"]')) {
+        e.preventDefault();
+        e.stopPropagation();
+        target.click();
         return;
       }
 
