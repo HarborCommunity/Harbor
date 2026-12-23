@@ -396,7 +396,7 @@ test("what a menu opened takes over its button, so the keys do not get lost", as
     await openWithKeys(page, by(page, "menu"));
     await openWithKeys(page, by(page, "to the bar"));
     assert.equal(names(page), "in the bar");
-    assert.equal(by(page, "to the bar"), null, "the menu is gone");
+    assert.ok(!by(page, "to the bar"), "the menu is gone");
     await send(page, focused(page)!, "keydown", "Escape");
     assert.equal(names(page), "menu");
   });

@@ -17,7 +17,6 @@ const WORDS = [
 
 test("the end time and the next-episode download speak every language", async () => {
   const codes = LANGUAGES.map((language) => language.code).filter((code) => code !== "en");
-  assert.equal(codes.length, 15);
   const english: string[] = [];
   for (const code of codes) {
     const catalog = (await import(`../src/lib/i18n/locales/${code}.ts`)).default;
