@@ -65,7 +65,10 @@ const NOTHING = {
 
 // The real provider on the real installation store. Every source is a promise the test settles,
 // and the typing pause is a timer the test fires.
-async function mountSearch(t, { settings = {}, hiddenTabs = {}, localAddons = [] } = {}) {
+async function mountSearch(
+  t,
+  { settings = {}, hiddenTabs = {}, localAddons = [], addons = [] } = {},
+) {
   const dom = new JSDOM("<!doctype html><div id='app'></div>");
   Object.assign(globalThis, {
     window: dom.window,
@@ -102,7 +105,7 @@ async function mountSearch(t, { settings = {}, hiddenTabs = {}, localAddons = []
       react: React,
       "react/jsx-runtime": require("react/jsx-runtime"),
       "./search-context-state": load("src/lib/search-context-state.ts", { react: React }),
-      "@/lib/addons": { gatherCatalogAddons: async () => [] },
+      "@/lib/addons": { gatherCatalogAddons: async () => addons },
       "@/lib/anilist/character": { anilistCharacterSearch: source("characters") },
       "@/lib/anime-detect": { metaLooksAnime: () => false },
       "@/lib/auth": { useAuth: () => ({ authKey: null }) },
@@ -504,4 +507,37 @@ test("a search that found something does not wait for music, eBooks and sports",
   assert.equal(search.status(), "done");
   await search.answer("music", [{ id: "1", title: OUTSIDE.music }]);
   assert.equal(search.results()?.music.length, 1);
+});
+
+test("an anime hides no film that only shares its script or its number", async (t) => {
+  for (const [typed, own, films] of [
+    ["дюна", "進撃の巨人", ["Дюна", "Дюна 2", "Брат 2", "كثيب"]],
+    ["2", "進撃の巨人 2", ["Дюна 2", "Брат 2"]],
+    ["???", "!!!", ["???"]],
+  ]) {
+    await t.test(own, async (t) => {
+      const search = await mountSearch(t);
+      await search.installation({});
+      await search.search(typed);
+      await search.answer("anime", [anime(own)]);
+      await search.answer("cinemeta", titles(...films.map((name, i) => film(`tt${i}`, name))));
+      assert.deepEqual(
+        search.results().movies.map((m) => m.name),
+        films,
+      );
+    });
+  }
+});
+
+test("the same film in another script is shown once", async (t) => {
+  const search = await mountSearch(t);
+  await search.installation({});
+  await search.search("дюна");
+  const from = (id, releaseInfo) => ({ ...film(id, "Дюна"), releaseInfo });
+  await search.answer("cinemeta", titles(from("tt1", "2021")));
+  await search.answer("addons", titles(from("tt1160419", "2021"), from("tt2", "1984")));
+  assert.deepEqual(
+    search.results().movies.map((m) => m.releaseInfo),
+    ["2021", "1984"],
+  );
 });

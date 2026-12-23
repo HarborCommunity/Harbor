@@ -121,3 +121,35 @@ test("a music video leaves the first place to a film of the same name", () => {
   assert.equal(animeTopMatch(song, "dune", [["Dune"]]), null);
   assert.equal(animeTopMatch(song, "dune", [[]])?.meta.id, "kitsu:1");
 });
+
+test("titles are compared by their letters in every script", () => {
+  for (const [name, typed] of [
+    ["Pokémon", "pokemon"],
+    ["Pokemon", "pokémon"],
+    ["İstanbul", "istanbul"],
+    ["Howl's Moving Castle", "howls moving castle"],
+    ["Howl’s Moving Castle", "howl's moving castle"],
+    ["Ёлки", "елки"],
+    ["進撃の巨人", "進撃の巨人"],
+    ["ﾅﾙﾄ", "ナルト"],
+    ["Ｎａｒｕｔｏ", "naruto"],
+    ["الرِّسَالَة", "الرسالة"],
+    ["Se7en", "se7en"],
+    ["86―EIGHTY-SIX", "86 eighty six"],
+    ["???", "???"],
+  ])
+    assert.equal(sameSearchTitle(name, typed), true, `${name} / ${typed}`);
+
+  for (const [name, typed] of [
+    // A vowel sign or a voicing mark is another letter, not an ornament.
+    ["हिन्दी", "हन्दा"],
+    ["ที่รัก", "ทารก"],
+    ["ガラス", "カラス"],
+    ["1984", "1985"],
+    ["???", "!!!"],
+  ])
+    assert.equal(sameSearchTitle(name, typed), false, `${name} / ${typed}`);
+
+  assert.equal(animeTopMatch([hit("Pokémon", 1, "1997")], "pokemo")?.meta.id, "kitsu:1");
+  assert.equal(animeTopMatch([hit("Spider Riders", 1, "2006")], "spider", [["Spîder-Man"]]), null);
+});
