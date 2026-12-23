@@ -46,6 +46,7 @@ function harness() {
     "@/lib/manual-watched": {
       manualWatchedState,
       createManualWatchedReader: () => manualWatchedState,
+      lastUnwatchedAt: () => 0,
     },
     "@/lib/publicmetadb/watched-order": watchedOrder,
     "@/lib/resume": {
