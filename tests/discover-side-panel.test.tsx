@@ -104,6 +104,12 @@ test("fewer than four different pictures give one large picture", async () => {
   assert.deepEqual(names(), ["a"]);
 });
 
+test("three pictures and no picture of the title's own leave no empty field", async () => {
+  await show(own("a", "b", "c"), {});
+  assert.deepEqual(names(), ["a"]);
+  assert.equal(host.querySelectorAll("button").length, 1);
+});
+
 test("a title without any picture keeps an empty field", async () => {
   await show([], {});
   assert.deepEqual(names(), []);

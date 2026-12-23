@@ -59,7 +59,8 @@ export function SidePanel({
     if (stills.length > 4) return pickRandom(stills, 4, Date.now() ^ stills.length);
     // Compared at one size, because the title's own picture is often one of the stills.
     const seen = new Set<string | undefined>();
-    const different = [...stills, fallbackBackdrop].filter((src) => {
+    const different = [...stills, fallbackBackdrop].filter((src, i) => {
+      if (!src && i > 0) return false;
       const picture = artAtWidth(src, 200);
       return !seen.has(picture) && seen.add(picture);
     });
