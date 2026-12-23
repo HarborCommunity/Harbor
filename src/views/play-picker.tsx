@@ -163,7 +163,7 @@ export function PlayPicker({
   const t = useT();
   const isDownload = intent === "download";
   const isSeasonDownload = isDownload && (seasonEpisodes?.length ?? 0) > 0;
-  const { openPlayer, openSettings, exitPickerToDetail } = useView();
+  const { goBack, openPlayer, openSettings, exitPickerToDetail } = useView();
   const backToDetail = () => {
     if (playerActive) void exitWindowFullscreen();
     exitPickerToDetail(meta);
@@ -1098,7 +1098,7 @@ export function PlayPicker({
 
   const condensed = settings.pickerLayout === "condensed" && !isDownload;
   usePickerKeys(
-    allCount > 0 &&
+    (allCount > 0 || pipelineDone) &&
       !(condensed && loading) &&
       !(pendingPreselect || p2pConfirm || showAutoTransition || debridDown || autoExhausted),
     pipelineDone,
@@ -1173,7 +1173,9 @@ export function PlayPicker({
         meta={meta}
         episode={episode}
         absoluteEpisode={animeAbsoluteEpisode}
-        triedCount={autoCandidates.length}
+        tried={autoCandidates.length}
+        found={allCount}
+        onBack={goBack}
         onBrowseManually={() => {
           setAutoCancelled(true);
           setAutoExhausted(false);

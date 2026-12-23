@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Captions, CaptionsOff, Check, Languages, Loader2 } from "lucide-react";
 import { Play } from "@/components/icons/play-filled";
 import { Flag } from "@/components/flag";
+import { TvModalClose } from "@/components/tv-modal-close";
 import { useContextMenu } from "@/lib/context-menu";
+import { takeUpTvFocus } from "@/lib/keyboard-navigation";
 import { languageName } from "@/lib/subtitles/language";
 import { subtitleLoadMetadataOf } from "@/lib/subtitles/provider-label";
 import { saveSubtitleToDisk } from "@/lib/subtitles/save-to-disk";
@@ -56,6 +58,12 @@ export function SubtitleSelectStep({
     return () => window.removeEventListener("keydown", onKey);
   }, [onCancel]);
 
+  useEffect(() => {
+    if (loading) return;
+    const id = window.requestAnimationFrame(takeUpTvFocus);
+    return () => window.cancelAnimationFrame(id);
+  }, [loading]);
+
   const start = () => {
     if (selected === "off") {
       onStart({ ...src, subtitlePreselect: { off: true } });
@@ -86,7 +94,11 @@ export function SubtitleSelectStep({
   const total = results?.length ?? 0;
 
   return (
-    <main className="absolute inset-0 z-50 flex flex-col overflow-hidden bg-canvas">
+    <main
+      data-tv-focus-scope
+      className="absolute inset-0 z-50 flex flex-col overflow-hidden bg-canvas"
+    >
+      <TvModalClose onClose={onCancel} label={t("Back")} />
       <BackdropLayer src={src.episode?.still || src.meta.background || src.meta.poster} />
       <div
         aria-hidden
@@ -196,6 +208,7 @@ export function SubtitleSelectStep({
           </button>
           <button
             type="button"
+            data-tv-initial-focus
             onClick={start}
             disabled={loading}
             className="flex h-12 items-center gap-2.5 rounded-full bg-accent px-8 text-[16px] font-bold text-canvas shadow-[0_16px_40px_-12px_var(--color-accent)] transition-transform duration-150 hover:scale-[1.03] active:scale-[0.98] disabled:opacity-50"

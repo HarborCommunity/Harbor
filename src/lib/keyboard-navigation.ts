@@ -1559,7 +1559,7 @@ export function holdTvMenu(menu: HTMLElement): () => void {
     window.cancelAnimationFrame(id);
     const active = document.activeElement;
     const lost = !active || active === document.body || menu.contains(active);
-    if (lost && opener.isConnected) focusElement(opener, "nearest");
+    if (lost && opener.isConnected && opener !== document.body) focusElement(opener, "nearest");
   };
 }
 

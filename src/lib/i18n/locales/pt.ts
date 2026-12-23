@@ -1,4 +1,5 @@
 import discoverWords from "./pt/discover-words";
+import pickerWords from "./pt/picker-words";
 import readerTools from "./pt/reader-tools";
 import seekSteps from "./pt/seek-steps";
 import searchShortcuts from "./pt/search-shortcuts";
@@ -506,6 +507,7 @@ const pt: Record<string, string> = {
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
   ...discoverWords,
+  ...pickerWords,
 };
 
 export default pt;

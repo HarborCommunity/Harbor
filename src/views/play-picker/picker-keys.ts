@@ -1,5 +1,5 @@
 import { useEffect, useState, type KeyboardEvent } from "react";
-import { takeUpTvFocus } from "@/lib/keyboard-navigation";
+import { dispatchTvNav, takeUpTvFocus } from "@/lib/keyboard-navigation";
 
 /** How long the keys wait for a better source once there is one. */
 const WAIT_MS = 2000;
@@ -18,6 +18,21 @@ export function usePickerKeys(listed: boolean, settled: boolean): void {
       setWaited(false);
     };
   }, [listed]);
+  useEffect(() => {
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Backspace" || event.repeat || event.defaultPrevented) return;
+      const at = event.target;
+      if (
+        at instanceof HTMLElement &&
+        (at.isContentEditable || at.matches("input, textarea, select"))
+      )
+        return;
+      event.preventDefault();
+      dispatchTvNav("back");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const ready = listed && (settled || waited);
   useEffect(() => {
     if (!ready) return;

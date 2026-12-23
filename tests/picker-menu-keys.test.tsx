@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { useState } from "react";
 import type { FacetRowEntry } from "@/views/play-picker/facet-menu-row";
-import { act, FILM, renderElement } from "./helpers/picker-dom.tsx";
+import { act, FILM, renderElement, source } from "./helpers/picker-dom.tsx";
 
 // The turning wheel draws on a canvas while it is loaded, and jsdom has none.
 const { HTMLInputElement, HTMLSelectElement, HTMLTextAreaElement } = window;
@@ -12,6 +13,9 @@ const { useKeyboardNavigation } = await import("@/lib/keyboard-navigation");
 const { CompanionProfilesProvider } = await import("@/lib/profiles");
 const { AddonMenu } = await import("@/views/play-picker/addon-menu");
 const { FacetMenuRow } = await import("@/views/play-picker/facet-menu-row");
+const { AutoExhaustedModal } = await import("@/views/play-picker/auto-exhausted-modal");
+const { DebridDownModal } = await import("@/views/play-picker/debrid-down-modal");
+const { P2pConfirmModal } = await import("@/views/play-picker/p2p-confirm-modal");
 const { AutoPlayTransition } = await import("@/views/play-picker/auto-play-transition");
 
 // jsdom has no layout: everything gets a place of its own, in the order of the page.
@@ -58,6 +62,14 @@ async function press(key: string) {
 async function show(page: React.ReactNode) {
   left = 0;
   return renderElement(<Page>{page}</Page>);
+}
+
+/** A window comes up in a page that is already there. */
+let comeUp = () => {};
+function Later({ children }: { children: React.ReactNode }) {
+  const [up, setUp] = useState(false);
+  comeUp = () => setUp(true);
+  return up ? children : null;
 }
 
 const none = () => {};
@@ -156,4 +168,71 @@ test("while Harbor connects, Escape cancels and another Enter does nothing", asy
   } finally {
     await view.unmount();
   }
+});
+
+for (const [what, open, buttons] of [
+  [
+    "that nothing played",
+    (leave: () => void) => (
+      <AutoExhaustedModal meta={FILM} tried={3} found={3} onBrowseManually={none} onBack={leave} />
+    ),
+    3,
+  ],
+  [
+    "that the debrid service is down",
+    (leave: () => void) => <DebridDownModal meta={FILM} onTryAgain={none} onBack={leave} />,
+    2,
+  ],
+  [
+    "about peer-to-peer",
+    (leave: () => void) => (
+      <P2pConfirmModal
+        meta={FILM}
+        stream={source("A.Film.2020.1080p.WEB.x264-AB.mkv", { url: "http://x.invalid/a.mkv" })}
+        onConfirm={none}
+        onCancel={leave}
+      />
+    ),
+    2,
+  ],
+] as const) {
+  test(`the window ${what} takes the keys, and Escape goes back`, async () => {
+    let closed = 0;
+    const view = await show(<Later>{open(() => closed++)}</Later>);
+    try {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab" }));
+      await act(async () => comeUp());
+      await settle();
+      const [first, ...rest] = [...document.querySelectorAll<HTMLElement>("button:not(.hidden)")];
+      assert.equal(rest.length, buttons - 1);
+      assert.ok(document.activeElement === first, `the keys are on "${named()}"`);
+      await press("Escape");
+      assert.equal(closed, 1);
+      assert.equal(left, 0);
+    } finally {
+      await view.unmount();
+    }
+  });
+}
+
+test("the window says that nothing played only when something was tried", async () => {
+  const said = [];
+  for (const [tried, found] of [
+    [3, 3],
+    [0, 3],
+    [0, 0],
+  ]) {
+    const view = await show(
+      <AutoExhaustedModal
+        meta={FILM}
+        tried={tried}
+        found={found}
+        onBrowseManually={none}
+        onBack={none}
+      />,
+    );
+    said.push(document.querySelector("h2")!.textContent);
+    await view.unmount();
+  }
+  assert.equal(new Set(said).size, 3);
 });

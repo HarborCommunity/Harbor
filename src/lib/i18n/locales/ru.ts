@@ -1,4 +1,5 @@
 import discoverWords from "./ru/discover-words";
+import pickerWords from "./ru/picker-words";
 import readerTools from "./ru/reader-tools";
 import seekSteps from "./ru/seek-steps";
 import searchShortcuts from "./ru/search-shortcuts";
@@ -510,6 +511,7 @@ const ru: Record<string, string> = {
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
   ...discoverWords,
+  ...pickerWords,
 };
 
 export default ru;

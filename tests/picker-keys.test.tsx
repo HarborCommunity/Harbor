@@ -55,11 +55,13 @@ const { oncePerPress, usePickerKeys } = await import("../src/views/play-picker/p
 
 let root: Root | null = null;
 let played: string[] = [];
+let left = 0;
 
 afterEach(async () => {
   await act(async () => root?.unmount());
   root = null;
   played = [];
+  left = 0;
   turnTvPage(1, false);
   assert.deepEqual(pageErrors, []);
 });
@@ -90,7 +92,7 @@ function List({ rows, settled }: { rows: number; settled: boolean }) {
 }
 
 function Shell(props: { rows: number; settled: boolean }) {
-  useKeyboardNavigation({ wrap: false });
+  useKeyboardNavigation({ wrap: false, onBack: () => !!++left });
   return <List {...props} />;
 }
 
@@ -125,6 +127,19 @@ test("a list opened with keys has them on the source Harbor would take, once it 
   assert.equal(focused(), "", "not on Back while the sources are looked for");
   await draw(4, true);
   assert.equal(focused(), "row-1");
+});
+
+test("Backspace goes back as Escape does, but not out of a text field", async () => {
+  await draw(4, true);
+  await act(async () => press("Backspace"));
+  assert.equal(left, 1);
+  await act(async () => press("Backspace", true));
+  assert.equal(left, 1, "a held key leaves once");
+  const field = document.body.appendChild(document.createElement("input"));
+  field.focus();
+  await act(async () => press("Backspace"));
+  field.remove();
+  assert.equal(left, 1);
 });
 
 test("a list whose last add-on is silent gets the keys after a moment", async () => {
