@@ -235,3 +235,10 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"])
   letter-spacing: -0.03em;
   color: var(--color-ink-subtle);
 }
+
+/* Hidden spoilers blur the picture. Here there is none, and a blurred number is only a smudge. */
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  .blur-\[14px\]:has(> .harbor-poster[data-missing-episode]):not([data-kids="on"] *) {
+  filter: none;
+  scale: none;
+}
