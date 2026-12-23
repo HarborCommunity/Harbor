@@ -486,10 +486,13 @@ function isLocallyManaged(target: HTMLElement | null, dir: Dir | null = null): b
   const owner = target?.closest(LOCAL_KEYBOARD_SELECTOR);
   if (!owner) return false;
   if (!dir || !owner.matches('[role="tablist"]')) return true;
-  // Tabs lie side by side: up and down leave them. A row that moves between its tabs
-  // itself keeps the others out of the tab order; without that nobody else would do it.
+  // Tabs lie side by side: up and down leave them, and so does the way out at either end.
+  // A row that moves between its tabs itself keeps the others out of the tab order.
+  if (!target || dir === "up" || dir === "down") return false;
+  const tabs = [...owner.querySelectorAll<HTMLElement>('[role="tab"]')];
   return (
-    (dir === "left" || dir === "right") && !!owner.querySelector('[role="tab"][tabindex="-1"]')
+    tabs.some((tab) => tab.tabIndex < 0) &&
+    tabs.some((tab) => isTargetInHorizontalDirection(target, tab, dir))
   );
 }
 
