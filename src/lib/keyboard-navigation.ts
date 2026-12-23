@@ -1178,6 +1178,15 @@ export function moveFocus(dir: Dir, wrap: boolean = true): void {
   }
 
   if (!active || !all.includes(active)) {
+    // The button in use is gone, or its page is still being drawn: carry on where one was.
+    const left = leftFrom.get(pageDepth);
+    const layer = left && root === document ? document.querySelector(LAYER_SELECTOR) : null;
+    const near = left && layer ? nearestOnScreen(layer, left) : null;
+    if (near) {
+      SFX.navigate(dir, getSoundType(near));
+      focusElement(near, "nearest");
+      return;
+    }
     // Prefer page primary CTA over DOM-order (avoids sidebar collapse).
     if (zone === "content") {
       const marked = document.querySelector<HTMLElement>("[data-tv-initial-focus]");

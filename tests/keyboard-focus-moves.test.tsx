@@ -554,3 +554,23 @@ test("what is only hidden on a narrow window is a stop on a wide one", async () 
   assert.equal(press("ArrowRight"), "poster");
   assert.equal(press("ArrowRight"), "poster");
 });
+
+test("when the button in use goes away, the keys carry on beside it", async () => {
+  function Page() {
+    const [shown, setShown] = React.useState(true);
+    return (
+      <div className="harbor-layer-active">
+        <button id="top" data-at="0 -900 100 40" />
+        {shown && <button id="dismiss" data-at="400 450 100 40" onClick={() => setShown(false)} />}
+        <button id="next" data-at="600 450 100 40" />
+      </div>
+    );
+  }
+  turnTvPage(1, false);
+  await show(<Page />);
+  document.getElementById("next")!.focus();
+  assert.equal(press("ArrowLeft"), "dismiss");
+  await act(async () => document.getElementById("dismiss")!.click());
+  assert.equal(document.activeElement, document.body);
+  assert.equal(press("ArrowDown"), "next");
+});
