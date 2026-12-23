@@ -876,3 +876,31 @@ test("a button that waits for the mouse on top of a card is no second stop for e
   assert.equal(press("ArrowRight"), "card-400");
   assert.equal(press("ArrowUp"), "card-400");
 });
+
+test("a button inside a card does its own work on Enter and leaves the card shut", async () => {
+  const done: string[] = [];
+  await show(
+    <div
+      role="button"
+      tabIndex={0}
+      id="card"
+      onClick={() => done.push("card")}
+      onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && done.push("card")}
+    >
+      <button
+        id="install"
+        onClick={(e) => {
+          e.stopPropagation();
+          done.push("install");
+        }}
+      />
+    </div>,
+  );
+  document.getElementById("install")!.focus();
+  press("Enter");
+  press(" ");
+  assert.deepEqual(done, ["install", "install"]);
+  document.getElementById("card")!.focus();
+  press("Enter");
+  assert.deepEqual(done, ["install", "install", "card"]);
+});

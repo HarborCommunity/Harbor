@@ -1836,8 +1836,9 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
       const nativeClickable = currentActive.matches(
         'button, a[href], input[type="button"], input[type="submit"], input[type="checkbox"], input[type="radio"]',
       );
-      if (e.key === " " && nativeClickable) return;
-      if (e.key === "Enter" && nativeClickable) return;
+      // Inside a card that is a button too, the card would take the same press for itself.
+      const inCard = !!currentActive.parentElement?.closest('[role="button"]');
+      if (nativeClickable && !inCard) return;
 
       e.preventDefault();
       e.stopPropagation();
