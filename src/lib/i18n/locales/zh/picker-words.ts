@@ -42,6 +42,12 @@ const pickerWords: Record<string, string> = {
   "So Harbor cannot tell whether this title has sources. Try again in a moment.":
     "因此 Harbor 无法确定此条目是否有来源。请稍后重试。",
   "Still waiting for {names}": "仍在等待 {names}",
+  "wrong title": "条目不符",
+  "Cam Recording": "影院偷录",
+  "Standard Def": "标清",
+  "Theater Capture": "影院录制",
+  "Show {language} only": "只显示 {language}",
+  "{language} only · +{n}": "仅 {language} · +{n}",
 };
 
 export default pickerWords;

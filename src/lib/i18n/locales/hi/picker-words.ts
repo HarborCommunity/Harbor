@@ -42,6 +42,12 @@ const pickerWords: Record<string, string> = {
   "So Harbor cannot tell whether this title has sources. Try again in a moment.":
     "इसलिए Harbor नहीं बता सकता कि इस शीर्षक के स्रोत हैं या नहीं। थोड़ी देर में फिर कोशिश करें।",
   "Still waiting for {names}": "अभी भी इनका इंतज़ार है: {names}",
+  "wrong title": "गलत शीर्षक",
+  "Cam Recording": "सिनेमाघर की रिकॉर्डिंग",
+  "Standard Def": "सामान्य क्वालिटी",
+  "Theater Capture": "सिनेमाघर में रिकॉर्ड",
+  "Show {language} only": "सिर्फ़ {language} दिखाएँ",
+  "{language} only · +{n}": "सिर्फ़ {language} · +{n}",
 };
 
 export default pickerWords;

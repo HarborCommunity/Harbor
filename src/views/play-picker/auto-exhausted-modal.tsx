@@ -120,7 +120,7 @@ export function AutoExhaustedModal({
           </button>
           <button
             onClick={onBack}
-            className="mt-1 text-[12.5px] text-ink-subtle transition-colors hover:text-ink-muted"
+            className="mt-1 text-[12.5px] text-ink-muted transition-colors hover:text-ink"
           >
             {t("Back")}
           </button>

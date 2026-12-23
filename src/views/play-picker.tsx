@@ -1284,8 +1284,9 @@ export function PlayPicker({
         {torrentsDisabled() && !hideTorrentsBanner && (
           <div className="flex items-center justify-between gap-3 rounded-2xl border border-amber-300/30 bg-amber-400/10 px-5 py-3.5 text-[13px] text-amber-100">
             <span className="min-w-0 flex-1">
-              Torrents are disabled in settings. Uncached streams will not play unless they come
-              from a debrid service or a direct link.
+              {t(
+                "Torrents are disabled in settings. Uncached streams will not play unless they come from a debrid service or a direct link.",
+              )}
             </span>
             <div className="flex shrink-0 items-center gap-2">
               <button
@@ -1293,7 +1294,7 @@ export function PlayPicker({
                 onClick={() => openSettings("p2p", "engine", "P2P streaming")}
                 className="rounded-md border border-amber-300/40 px-3 py-1 text-[12px] font-semibold text-amber-100 transition-colors hover:bg-amber-300/10"
               >
-                Open Settings
+                {t("Open Settings")}
               </button>
               <button
                 type="button"

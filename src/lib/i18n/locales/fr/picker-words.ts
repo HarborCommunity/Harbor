@@ -44,6 +44,12 @@ const pickerWords: Record<string, string> = {
   "So Harbor cannot tell whether this title has sources. Try again in a moment.":
     "Harbor ne peut donc pas savoir si ce titre a des sources. Réessayez dans un instant.",
   "Still waiting for {names}": "Encore en attente de {names}",
+  "wrong title": "mauvais titre",
+  "Cam Recording": "Enregistrement en salle",
+  "Standard Def": "Définition standard",
+  "Theater Capture": "Capture en salle",
+  "Show {language} only": "Afficher seulement {language}",
+  "{language} only · +{n}": "{language} seulement · +{n}",
 };
 
 export default pickerWords;
