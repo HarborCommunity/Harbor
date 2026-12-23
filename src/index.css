@@ -3223,6 +3223,12 @@ html:not([data-input-modality="pointer"])
   transform: none;
 }
 
+/* Buttons that wait for the mouse show too while the keys stand on them, or inside their group. */
+html:not([data-input-modality="pointer"])
+  .opacity-0[class*="group-hover"][class*=":opacity-100"]:focus-within {
+  opacity: 1;
+}
+
 .harbor-lazy-cull {
   contain-intrinsic-size: auto var(--harbor-cull-min, 240px);
 }
