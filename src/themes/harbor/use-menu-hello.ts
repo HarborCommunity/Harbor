@@ -14,6 +14,8 @@ const LISTEN = { capture: true, passive: true };
 function pageIsFree(menu: HTMLElement): boolean {
   if (
     document.visibilityState !== "visible" ||
+    // A window that is minimised, in the tray or behind others still calls its page visible.
+    !document.hasFocus() ||
     document.documentElement.dataset.bigPicture === "true" ||
     menu.getAttribute("aria-hidden") === "true" ||
     getComputedStyle(menu).visibility !== "visible" ||
