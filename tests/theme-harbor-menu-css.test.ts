@@ -255,6 +255,17 @@ test("the plate is there only once its place is known", () => {
   assert.equal(plate('data-plate="glide"'), "block");
 });
 
+test("the account's menu is as wide as its longest line and stays on the panel", () => {
+  const isList = (s: string) => s.endsWith(" .harbor-profile-dropdown");
+  assert.deepEqual(valuesOf("width", isList), ["max-content"]);
+  assert.deepEqual(valuesOf("min-width", isList), ["100%"]);
+  assert.deepEqual(valuesOf("inset-inline", isList), ["0 auto"]);
+  // It starts 12px from the window's edge, the padding of the row it belongs to.
+  const [most] = valuesOf("max-width", isList);
+  const [panel] = valuesOf("width", (s) => s === `${ALWAYS} ${HIDDEN}`);
+  assert.ok(Number.parseFloat(most) + 12 <= Number.parseFloat(panel), `${most} on ${panel}`);
+});
+
 test("the keyboard's place has a ring, also against the app's own rules", () => {
   const rings = valuesOf("outline", (s) =>
     s.includes(':is(:focus-visible, [data-tv-focused="true"])'),
