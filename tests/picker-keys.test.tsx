@@ -66,7 +66,7 @@ afterEach(async () => {
   assert.deepEqual(pageErrors, []);
 });
 
-const settle = (ms = 40) => act(async () => new Promise((done) => setTimeout(done, ms)));
+const settle = (ms = 80) => act(async () => new Promise((done) => setTimeout(done, ms)));
 const focused = () => (document.activeElement as HTMLElement).id;
 
 function List({ rows, settled }: { rows: number; settled: boolean }) {
@@ -328,4 +328,32 @@ test("after a window in between the keys are on the source they left", async () 
   await act(async () => root!.render(<Between />));
   await act(async () => takeUpTvFocus());
   assert.equal(focused(), "src-2");
+});
+
+test("the source is shown after the page has put its old scroll position back", async () => {
+  const seen: string[] = [];
+  /** Position memory puts a page back once it is laid out: at the end of its first frame. */
+  function Reopened() {
+    useKeyboardNavigation({ wrap: false });
+    React.useEffect(() => {
+      requestAnimationFrame(() => setTimeout(() => seen.push("put back"), 0));
+    }, []);
+    usePickerKeys(true, true);
+    return (
+      <main className="harbor-layer-active">
+        <button id="best" data-tv-initial-focus="" data-at="100 1200 900 150" />
+      </main>
+    );
+  }
+  press("ArrowDown");
+  shape.scrollIntoView = () => void seen.push("shown");
+  try {
+    root = createRoot(document.getElementById("root")!);
+    await act(async () => root!.render(<Reopened />));
+    await settle(120);
+  } finally {
+    shape.scrollIntoView = () => {};
+  }
+  assert.equal(focused(), "best");
+  assert.deepEqual(seen, ["put back", "shown"]);
 });

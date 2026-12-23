@@ -36,7 +36,10 @@ export function usePickerKeys(listed: boolean, settled: boolean): void {
   const ready = listed && (settled || waited);
   useEffect(() => {
     if (!ready) return;
-    const id = window.requestAnimationFrame(takeUpTvFocus);
+    // A list opened again gets its old scroll position back at the end of the first frame.
+    let id = window.requestAnimationFrame(() => {
+      id = window.requestAnimationFrame(takeUpTvFocus);
+    });
     return () => window.cancelAnimationFrame(id);
   }, [ready]);
 }
