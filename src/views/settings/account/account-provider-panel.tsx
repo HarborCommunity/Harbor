@@ -96,9 +96,6 @@ export function AccountProviderPanel() {
         {/* Stremio Card */}
         <div
           onClick={() => selectProvider("stremio")}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && selectProvider("stremio")}
           className={`relative flex flex-col justify-between rounded-2xl border p-5 transition-all cursor-pointer ${
             activeProvider === "stremio"
               ? "border-accent bg-elevated/80 shadow-[0_0_25px_-5px_rgba(var(--color-accent-rgb),0.3)] ring-1 ring-accent"
@@ -214,9 +211,6 @@ export function AccountProviderPanel() {
         {/* Nuvio Card */}
         <div
           onClick={() => selectProvider("nuvio")}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && selectProvider("nuvio")}
           className={`relative flex flex-col justify-between rounded-2xl border p-5 transition-all cursor-pointer ${
             activeProvider === "nuvio"
               ? "border-accent bg-elevated/80 shadow-[0_0_25px_-5px_rgba(var(--color-accent-rgb),0.3)] ring-1 ring-accent"
