@@ -9,7 +9,15 @@
 html[data-theme-card="harbor"]:not([data-big-picture="true"]) aside[data-harbor-menu] {
   --harbor-menu-place: clamp(38px, calc((100cqh - 226px) / 18), 46px);
   --harbor-menu-active: var(--color-ink);
+  --harbor-menu-top: 0px;
   container-type: size;
+  padding-block-start: var(--harbor-menu-top);
+}
+
+/* The mixed title bar lies over the page's first 36px (h-9 in chrome/hybrid-title-bar.tsx). */
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  aside[data-harbor-menu][data-harbor-menu-under-bar] {
+  --harbor-menu-top: 36px;
 }
 
 html[data-theme-card="harbor"]:not([data-big-picture="true"]) aside[data-harbor-menu="pinned"] {
@@ -175,19 +183,13 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"])
   [data-harbor-sidebar-toggle] {
   position: absolute;
   z-index: 1;
-  inset-block-start: 22px;
+  inset-block-start: calc(22px + var(--harbor-menu-top));
   inset-inline-end: 14px;
   width: 36px;
   height: 36px;
   justify-content: center;
   padding: 0;
   border-radius: 10px;
-}
-
-html[data-theme-card="harbor"]:not([data-big-picture="true"])
-  aside[data-harbor-menu]:has(> .h-12[data-harbor-sidebar-brand])
-  [data-harbor-sidebar-toggle] {
-  inset-block-start: 6px;
 }
 
 html[data-theme-card="harbor"]:not([data-big-picture="true"])

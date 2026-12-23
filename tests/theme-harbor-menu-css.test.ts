@@ -7,6 +7,8 @@ import test from "node:test";
 // @ts-expect-error jsdom has no types in this project.
 import { JSDOM } from "jsdom";
 import { cssRules } from "./helpers/css-rules.ts";
+import { blank } from "./helpers/harbor-menu.ts";
+import { evaluateModule } from "./helpers/module-dom.ts";
 import { pageLevelHasSelectors } from "./helpers/page-level-has.ts";
 
 const FILE = new URL("../src/themes/harbor/menu.css", import.meta.url);
@@ -75,6 +77,21 @@ function page({ html = "", shell = "", aside = "", inside = "", menu = "hidden" 
     panel: () => box("aside"),
     edge: () => box("[data-harbor-menu-edge]"),
     plate: () => box("[data-harbor-menu-plate]") as unknown as { display: string },
+    /** Where the panel's content and the pin start, in pixels from the window's top. */
+    tops: () => {
+      const style = (selector: string) =>
+        dom.window.getComputedStyle(document.querySelector(selector));
+      const top = style("aside").getPropertyValue("--harbor-menu-top").trim();
+      const px = (value: string) =>
+        value
+          .replace("var(--harbor-menu-top)", top)
+          .match(/\d+(?=px)/g)!
+          .reduce((sum, part) => sum + Number(part), 0);
+      return {
+        panel: px(style("aside").paddingBlockStart),
+        pin: px(style("[data-harbor-sidebar-toggle]").insetBlockStart),
+      };
+    },
     more: () => box("[data-tv-skip]") as unknown as { width: string; height: string },
   };
 }
@@ -278,6 +295,29 @@ test("the pin is not offered in a window too narrow for it", () => {
   assert.equal(narrow.length, 1);
   assert.ok(narrow[0].selectors.every((s) => s.endsWith(" [data-harbor-sidebar-toggle]")));
   assert.deepEqual(declarations(narrow[0].body), [{ name: "display", value: "none" }]);
+});
+
+test("under the mixed title bar everything in the menu starts below the bar", () => {
+  const bar = evaluateModule(
+    "src/chrome/hybrid-title-bar.tsx",
+    new Proxy(blank, {
+      has: () => true,
+      get: (_none, name) =>
+        name === "./use-hybrid-title-bar" ? { useHybridTitleBar: () => true } : blank,
+    }),
+  ).HybridTitleBar({}).props.className as string;
+  const barHeight = Number(/\bh-(\d+)\b/.exec(bar)?.[1]) * 4;
+  assert.ok(barHeight > 0, bar);
+  for (const menu of ["hidden", "pinned"] as const) {
+    const pin = `<div data-harbor-sidebar-footer><button data-harbor-sidebar-toggle></button></div>`;
+    const tops = (aside: string) => page({ menu, aside, inside: pin }).tops();
+    assert.deepEqual(tops(""), { panel: 0, pin: 22 }, menu);
+    assert.deepEqual(
+      tops("data-harbor-menu-under-bar"),
+      { panel: barHeight, pin: barHeight + 22 },
+      menu,
+    );
+  }
 });
 
 test("while the window's frame is hidden the panel stays unseen, open or not", () => {
