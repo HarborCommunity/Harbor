@@ -98,7 +98,7 @@ export function XrayBrowser({
         <span className="flex shrink-0 items-center gap-1.5 text-[12px] font-bold uppercase tracking-[0.24em] text-white">
           <UiIcon name="xray" className="h-[15px] w-[15px] text-accent" /> {t("X-Ray")}
         </span>
-        <nav className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none]">
+        <nav className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto overflow-y-hidden pb-0.5 [scrollbar-width:none]">
           {tabs.map((tb) => (
             <button
               key={tb.id}
