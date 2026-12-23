@@ -125,7 +125,7 @@ export function FeedHero({
             {meta.runtime && (
               <>
                 <Dot />
-                <span>{meta.runtime}</span>
+                <bdi>{meta.runtime}</bdi>
               </>
             )}
             {live.value && (
@@ -153,7 +153,10 @@ export function FeedHero({
             )}
           </div>
           {description && (
-            <p className="harbor-feed-desc max-w-[68ch] text-[15.5px] leading-[1.55] text-ink/80 line-clamp-2">
+            <p
+              dir="auto"
+              className="harbor-feed-desc max-w-[68ch] text-[15.5px] leading-[1.55] text-ink/80 line-clamp-2"
+            >
               {description}
             </p>
           )}

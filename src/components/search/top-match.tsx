@@ -76,7 +76,10 @@ export function TopMatch({
             )}
           </div>
           {synopsis && (
-            <p className="mt-2 line-clamp-2 max-w-[64ch] text-[13px] leading-relaxed text-ink-muted">
+            <p
+              dir="auto"
+              className="mt-2 line-clamp-2 max-w-[64ch] text-[13px] leading-relaxed text-ink-muted"
+            >
               {synopsis}
             </p>
           )}

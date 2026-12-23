@@ -400,7 +400,10 @@ export const Hero = memo(function Hero({
             }}
           />
           {description && (
-            <p className="mt-6 line-clamp-3 max-w-xl text-[16px] leading-relaxed text-ink-muted">
+            <p
+              dir="auto"
+              className="mt-6 line-clamp-3 max-w-xl text-[16px] leading-relaxed text-ink-muted"
+            >
               {description}
             </p>
           )}
@@ -533,7 +536,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   return (
     <span>
       <span className="text-ink-subtle">{label}: </span>
-      <span className="text-ink">{value}</span>
+      <bdi className="text-ink">{value}</bdi>
     </span>
   );
 }
