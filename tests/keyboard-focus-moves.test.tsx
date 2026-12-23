@@ -382,3 +382,14 @@ test("Enter picks a choice, as it presses a button", async () => {
     assert.equal(field.checked, true);
   }
 });
+
+test("Down stays on the last line instead of going to and fro on it", async () => {
+  await show(
+    <>
+      <button id="family" data-at="100 100 43 22" />
+      <button id="sci-fi" data-at="160 100 38 22" />
+    </>,
+  );
+  assert.equal(press("ArrowDown"), "family");
+  assert.equal(press("ArrowDown"), "family");
+});

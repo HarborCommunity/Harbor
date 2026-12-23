@@ -1228,7 +1228,7 @@ export function moveFocus(dir: Dir, wrap: boolean = true): void {
     const src = getRect(active);
     const below = onPage.filter((el) => {
       const dst = getRect(el);
-      return dst.top >= src.bottom - AXIS_TOLERANCE || dst.cy > src.cy + AXIS_TOLERANCE;
+      return dst.cy > src.cy + 8 && dst.top >= src.bottom - AXIS_TOLERANCE;
     });
     if (below.length > 0) {
       const target = findClosestByX(active, below) ?? below[0];
