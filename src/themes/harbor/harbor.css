@@ -167,9 +167,13 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"])
   ):not([data-kids="on"] *),
 html[data-theme-card="harbor"]:not([data-big-picture="true"])
   [role="switch"][aria-checked="false"]
-  .rounded-full.transition-colors:is(.bg-edge, .bg-raised, .w-12.bg-elevated, .w-9.bg-ink\/20):not(
-    [data-kids="on"] *
-  ) {
+  .rounded-full.transition-colors:is(
+    .bg-edge,
+    .bg-raised,
+    .w-12.bg-elevated,
+    .w-9.bg-ink\/20,
+    .bg-canvas\/70
+  ):not([data-kids="on"] *) {
   background-color: transparent;
   border-color: var(--color-ink-subtle);
   box-shadow:
@@ -191,7 +195,13 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"])
   > :is(.rounded-full, .ebook-source-switch-knob):not([data-kids="on"] *),
 html[data-theme-card="harbor"]:not([data-big-picture="true"])
   [role="switch"][aria-checked="false"]
-  .rounded-full.transition-colors:is(.bg-edge, .bg-raised, .w-12.bg-elevated, .w-9.bg-ink\/20)
+  .rounded-full.transition-colors:is(
+    .bg-edge,
+    .bg-raised,
+    .w-12.bg-elevated,
+    .w-9.bg-ink\/20,
+    .bg-canvas\/70
+  )
   > .rounded-full:not([data-kids="on"] *) {
   background-color: var(--color-ink-muted);
 }
@@ -234,6 +244,13 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"])
   line-height: 1;
   letter-spacing: -0.03em;
   color: var(--color-ink-subtle);
+}
+
+/* The large number says it already, so the small one in the corner goes. */
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  :is(.harbor-poster[data-missing-episode], div:has(> .harbor-poster[data-missing-episode]))
+  ~ .start-2.top-2.bg-canvas\/95:not([data-kids="on"] *) {
+  display: none;
 }
 
 /* Hidden spoilers blur the picture. Here there is none, and a blurred number is only a smudge. */

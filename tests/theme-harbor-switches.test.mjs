@@ -7,12 +7,12 @@ import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { getThemeById } from "../src/lib/theme.ts";
 import { cssRules } from "./helpers/css-rules.ts";
-import { evaluateModule } from "./helpers/module-dom.ts";
+import { evaluateModule, withDomPage } from "./helpers/module-dom.ts";
 
 const rules = cssRules(
   readFileSync(new URL("../src/themes/harbor/harbor.css", import.meta.url), "utf8"),
 );
-const { tokens } = getThemeById("harbor");
+const { tokens, onAccent } = getThemeById("harbor");
 
 /** Relative luminance and contrast, as WCAG counts them. */
 const light = (hex) =>
@@ -66,6 +66,37 @@ const OFF = {
   casting: inside("bg-raised ring-1 ring-inset ring-edge", "bg-white"),
   books: `<button role="switch" aria-checked="false" class="ebook-source-switch"><span class="ebook-source-switch-knob"></span></button>`,
 };
+
+// The rows of two menus in the player. A menu opens on a click, so it is drawn in a page.
+const menus = {
+  "@/lib/i18n": parts["@/lib/i18n"],
+  "@/lib/settings": {
+    useSettings: () => ({ settings: { playerShaders: { one: { dir: "shaders" } } } }),
+  },
+  "@/lib/player/anime4k-modes": { ANIME4K_MODES: [] },
+  "@/lib/player/overlay-dismiss": { watchOutsideMouseDown: () => () => {} },
+  "@/lib/player/shader-catalog": { SHADER_CATALOG: [{ id: "one", name: "One" }] },
+  "@/views/player/hooks/use-anime4k": { smartPictureOn: () => false },
+  "../menu-side": { useMenuSide: () => ({ measure() {} }) },
+};
+const inMenu = new Proxy(menus, { has: () => true, get: (all, name) => all[name] ?? parts[name] });
+for (const [name, file, component] of [
+  ["auto-skip", "skip-toggle-btn", "AutoSkipMenu"],
+  ["shader list", "shader-menu", "ShaderMenu"],
+]) {
+  const Menu = evaluateModule(`src/components/player/transport/${file}.tsx`, inMenu)[component];
+  await withDomPage(async ({ document, render, act }) => {
+    await render(h(Menu, { mode: "off", onMode() {} }));
+    await act(() => document.querySelector("button").click());
+    const row = [...document.querySelectorAll("button")].find((el) =>
+      el.querySelector(".rounded-full > .rounded-full"),
+    );
+    // Set here too, so the look is tested whether or not the row says already that it is a switch.
+    row.setAttribute("role", "switch");
+    row.setAttribute("aria-checked", "false");
+    OFF[name] = row.outerHTML;
+  });
+}
 
 /** What Harbor's stylesheet says about the switch in this markup, and about its knob. */
 function look(markup, { html = 'data-theme-card="harbor"', shell = "" } = {}) {
@@ -133,4 +164,28 @@ test("other themes, Big Picture and kid shells keep their switches", () => {
     { shell: 'data-kids="on"' },
   ])
     for (const markup of Object.values(OFF)) assert.equal(look(markup, at).parts, 0);
+});
+
+test("the knob of an add-on's switch stands out from the filled track", () => {
+  const pane = {
+    "@/lib/addon-store": { isAddonEnabled: () => true },
+    "./addons-utils": {
+      addonKey: () => "one",
+      idOf: () => "one",
+      nameOf: () => "One",
+      subtitleFromManifest: () => "",
+    },
+    "@/components/addon-logo": { AddonLogo: () => null, resolveAddonLogo: () => undefined },
+  };
+  const { InstalledPane } = evaluateModule(
+    "src/views/addons/installed-pane.tsx",
+    new Proxy(pane, { has: () => true, get: (all, name) => all[name] ?? parts[name] }),
+  );
+  const html = renderToStaticMarkup(h(InstalledPane, { installed: [{}], onOpen() {} }));
+  const track = new JSDOM(html).window.document.querySelector("[role='switch']");
+  const theme = { ...tokens, "--color-on-accent": onAccent, "--color-white": "#ffffff" };
+  const filled = (el) =>
+    [...el.classList].map((name) => theme[name.replace(/^bg-/, "--color-")]).find(Boolean);
+  assert.equal(filled(track), tokens["--color-accent"]);
+  assert.ok(contrast(filled(track.firstElementChild), filled(track)) >= 3);
 });
