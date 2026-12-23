@@ -236,6 +236,13 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"])
   color: var(--color-ink-subtle);
 }
 
+/* The large number says it already, so the small one in the corner goes. */
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  :is(.harbor-poster[data-missing-episode], div:has(> .harbor-poster[data-missing-episode]))
+  ~ .start-2.top-2.bg-canvas\/95:not([data-kids="on"] *) {
+  display: none;
+}
+
 /* Hidden spoilers blur the picture. Here there is none, and a blurred number is only a smudge. */
 html[data-theme-card="harbor"]:not([data-big-picture="true"])
   .blur-\[14px\]:has(> .harbor-poster[data-missing-episode]):not([data-kids="on"] *) {

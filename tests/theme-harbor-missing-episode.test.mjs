@@ -58,7 +58,8 @@ test("an episode whose picture is missing says its number, and only then", async
 // Every way a title page draws an episode, with a stand-in that shows what the picture was told.
 const episodes = withKnown({
   "@/components/poster": {
-    Poster: ({ episodeNumber }) => h("i", { "data-told": String(episodeNumber) }),
+    Poster: ({ episodeNumber }) =>
+      h("div", { className: "harbor-poster", "data-missing-episode": String(episodeNumber) }),
   },
   "@/components/drag-strip": { DragStrip: ({ children }) => children },
   "@/components/hover-tooltip": { HoverTooltip: ({ children }) => children ?? null },
@@ -70,16 +71,15 @@ const episodes = withKnown({
 const meta = { id: "tt1", type: "series", name: "Show" };
 const progress = { ratio: 0, watched: false, startedAt: 0 };
 const spoiler = { thumb: false, title: false, desc: false };
-const told = (file, name, props) => {
+const drawn = (file, name, props) => {
   const Shown = evaluateModule(`src/views/detail/${file}.tsx`, episodes)[name];
-  const html = renderToStaticMarkup(h(Shown, { meta, progress, spoiler, ...props }));
-  return [...html.matchAll(/data-told="([^"]*)"/g)].map((match) => match[1]);
+  return renderToStaticMarkup(h(Shown, { meta, progress, spoiler, ...props }));
 };
-
-test("every list of episodes tells the picture which episode it is", () => {
+const lists = (more = {}) => {
+  const told = (file, name, props) => drawn(file, name, { ...props, ...more });
   const ep = { id: 7, number: 11, episodeNumber: 11, episode: 11, seasonNumber: 1, season: 1 };
   const g = { key: "7", number: 11, season: 1, stills: [], title: "Eleven", play() {} };
-  const shown = {
+  return {
     "anime row": told("anime-episodes/episode-row", "AnimeEpisodeRow", { ep }),
     "anime strip": told("anime-episode-strip", "AnimeEpisodeStrip", {
       episodes: [ep],
@@ -96,7 +96,13 @@ test("every list of episodes tells the picture which episode it is", () => {
     row: told("series-episode-row", "EpisodeRow", { ep }),
     "search result": told("series-episodes/episode-result-row", "EpisodeResultRow", { video: ep }),
   };
-  for (const [name, numbers] of Object.entries(shown)) assert.deepEqual(numbers, ["11"], name);
+};
+
+test("every list of episodes tells the picture which episode it is", () => {
+  for (const [name, html] of Object.entries(lists())) {
+    const told = [...html.matchAll(/data-missing-episode="([^"]*)"/g)].map((match) => match[1]);
+    assert.deepEqual(told, ["11"], name);
+  }
 });
 
 const rules = cssRules(
@@ -157,4 +163,25 @@ test("hidden spoilers blur a picture, not the number that stands in for one", ()
   assert.deepEqual(cover(TILE), { blurred: false, enlarged: false });
   assert.deepEqual(cover('<div class="harbor-poster"><img></div>'), hidden, "a real picture");
   assert.deepEqual(cover(TILE, ""), hidden, "another theme");
+});
+
+test("a dark tile says its number once, a picture keeps the small one", () => {
+  /** The small numbers on the picture of an episode that are still to be seen. */
+  const small = (html, theme = 'data-theme-card="harbor"') => {
+    const { document } = new JSDOM(
+      `<html ${theme}><body><div data-harbor-shell>${html}</div></body></html>`,
+    ).window;
+    const hides = rules.filter((rule) => /display: none/.test(rule.body));
+    return [...document.querySelectorAll("span.absolute")]
+      .filter((el) => el.textContent === "11")
+      .filter((el) => !hides.some((rule) => rule.selectors.some((s) => el.matches(s)))).length;
+  };
+  for (const thumb of [false, true])
+    for (const [name, html] of Object.entries(lists({ spoiler: { ...spoiler, thumb } }))) {
+      const numbers = name === "search result" ? 0 : 1;
+      assert.equal(small(html), 0, `${name}, no picture`);
+      const picture = html.replace(/ data-missing-episode="11"/, "");
+      assert.equal(small(picture), numbers, `${name}, a picture`);
+      assert.equal(small(html, ""), numbers, `${name}, another theme`);
+    }
 });
