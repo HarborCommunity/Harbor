@@ -1,5 +1,6 @@
 import readerTools from "./ar/reader-tools";
 import seekSteps from "./ar/seek-steps";
+import searchShortcuts from "./ar/search-shortcuts";
 import episodeHeatmap from "./ar/episode-heatmap";
 import reviews from "./ar/reviews";
 import playOrders from "./ar/play-orders";
@@ -151,6 +152,7 @@ const ar: Record<string, string> = {
     "التصنيف العمري وملاحظات المحتوى عند بدء التشغيل.",
   ...gameCommunity,
   ...episodeHeatmap,
+  ...searchShortcuts,
   ...torrentDialog,
   "nav.games": "الألعاب",
   "games.explore": "استكشف",

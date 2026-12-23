@@ -1,5 +1,6 @@
 import readerTools from "./id/reader-tools";
 import seekSteps from "./id/seek-steps";
+import searchShortcuts from "./id/search-shortcuts";
 import episodeHeatmap from "./id/episode-heatmap";
 import reviews from "./id/reviews";
 import playOrders from "./id/play-orders";
@@ -122,6 +123,7 @@ const id: Record<string, string> = {
     "Batas usia dan keterangan konten saat pemutaran dimulai.",
   ...gameCommunity,
   ...episodeHeatmap,
+  ...searchShortcuts,
   ...torrentDialog,
   "nav.games": "Game",
   "games.explore": "Jelajahi",

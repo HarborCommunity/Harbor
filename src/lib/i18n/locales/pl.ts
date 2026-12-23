@@ -1,5 +1,6 @@
 import readerTools from "./pl/reader-tools";
 import seekSteps from "./pl/seek-steps";
+import searchShortcuts from "./pl/search-shortcuts";
 import episodeHeatmap from "./pl/episode-heatmap";
 import reviews from "./pl/reviews";
 import playOrders from "./pl/play-orders";
@@ -124,6 +125,7 @@ const pl: Record<string, string> = {
     "Ograniczenia wiekowe i informacje o treści na początku odtwarzania.",
   ...gameCommunity,
   ...episodeHeatmap,
+  ...searchShortcuts,
   ...torrentDialog,
   "nav.games": "Gry",
   "games.explore": "Odkrywaj",

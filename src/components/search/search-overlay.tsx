@@ -7,6 +7,7 @@ import { TvModalClose } from "@/components/tv-modal-close";
 import { tvFocus } from "@/lib/keyboard-navigation";
 import { useT } from "@/lib/i18n";
 import type { Meta } from "@/lib/cinemeta";
+import type { SearchIntent } from "@/lib/search";
 import { useSearch } from "@/lib/search-context";
 import { matchPersonForQuery } from "@/lib/search-top-match";
 import { useView } from "@/lib/view";
@@ -294,6 +295,14 @@ export function SearchOverlay() {
     status,
   );
 
+  const intentLabel = (intent: NonNullable<SearchIntent>) => {
+    if (intent.kind === "year") return t("Movies from {year}", { year: intent.year });
+    const genre = t(intent.genre);
+    return intent.mediaType === "movie"
+      ? t("{genre} movies", { genre })
+      : t("{genre} shows", { genre });
+  };
+
   const onIntent = () => {
     const intent = currentResults?.intent;
     if (!intent) return;
@@ -557,7 +566,7 @@ export function SearchOverlay() {
                         {t("Browse")}
                       </span>
                       <span className="text-[15px] font-semibold text-ink">
-                        {currentResults.intent.label}
+                        {intentLabel(currentResults.intent)}
                       </span>
                     </span>
                     <CornerDownLeft size={15} className="ms-auto text-ink-subtle" />

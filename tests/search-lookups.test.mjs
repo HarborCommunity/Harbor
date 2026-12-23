@@ -303,7 +303,7 @@ test("a search that finds nothing keeps the loading rows to the end", async (t) 
 
 test("everything the panel can show takes the place of the loading rows", async (t) => {
   for (const [what, part] of [
-    ["intent", { intent: { kind: "year", year: 1984, label: "Movies from 1984" } }],
+    ["intent", { intent: { kind: "year", year: 1984 } }],
     ["tmdbUnavailable", { tmdbUnavailable: true }],
     ["people", { people: [{ id: 1, name: "Denis Villeneuve" }] }],
   ]) {

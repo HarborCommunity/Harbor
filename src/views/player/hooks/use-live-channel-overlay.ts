@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePlaylists } from "@/lib/iptv/playlists-store";
+import { describeLiveChannel } from "@/lib/iptv/playback-source";
 import { headersFromChannel } from "@/lib/iptv/channel-headers";
 import type { IptvChannel, IptvPlaylistSource } from "@/lib/iptv/types";
 import type { Meta } from "@/lib/cinemeta";
@@ -110,7 +111,7 @@ export function useLiveChannelOverlay(params: {
         poster: channel.logo ?? undefined,
         logo: channel.logo ?? undefined,
         background: channel.logo ?? undefined,
-        description: channel.group ? `Live channel: ${channel.group}` : "Live channel",
+        description: describeLiveChannel(channel),
         releaseInfo: "Live",
       };
       const newSrc: PlayerSrc = {

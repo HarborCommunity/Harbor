@@ -1,5 +1,6 @@
 import readerTools from "./fr/reader-tools";
 import seekSteps from "./fr/seek-steps";
+import searchShortcuts from "./fr/search-shortcuts";
 import episodeHeatmap from "./fr/episode-heatmap";
 import reviews from "./fr/reviews";
 import playOrders from "./fr/play-orders";
@@ -139,6 +140,7 @@ const fr: Record<string, string> = {
     "Âge conseillé et avertissements au début de la lecture.",
   ...gameCommunity,
   ...episodeHeatmap,
+  ...searchShortcuts,
   ...gamePokemon,
   ...torrentDialog,
   "nav.games": "Jeux",

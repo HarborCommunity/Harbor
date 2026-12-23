@@ -1,5 +1,6 @@
 import readerTools from "./vi/reader-tools";
 import seekSteps from "./vi/seek-steps";
+import searchShortcuts from "./vi/search-shortcuts";
 import episodeHeatmap from "./vi/episode-heatmap";
 import reviews from "./vi/reviews";
 import playOrders from "./vi/play-orders";
@@ -141,6 +142,7 @@ const vi: Record<string, string> = {
     "Phân loại độ tuổi và lưu ý về nội dung khi bắt đầu phát.",
   ...gameCommunity,
   ...episodeHeatmap,
+  ...searchShortcuts,
   ...torrentDialog,
   "nav.games": "Trò chơi",
   "games.explore": "Khám phá",

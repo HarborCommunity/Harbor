@@ -1,5 +1,6 @@
 import readerTools from "./en/reader-tools";
 import ebookPdf from "./en/ebook-pdf";
+import searchShortcuts from "./en/search-shortcuts";
 import playOrders from "./en/play-orders";
 import gameRomLibrary from "./en/game-rom-library";
 import gameNotes from "./en/game-notes";
@@ -96,6 +97,7 @@ const en: Record<string, string> = {
   "collections.feed.more": "Load more collections",
   "collections.feed.error": "Couldn't load collections. Try again.",
   ...gamePokemon,
+  ...searchShortcuts,
   ...torrentDialog,
   ...gameAudience,
   ...gameUnifiedLibrary,
