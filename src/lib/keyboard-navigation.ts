@@ -916,6 +916,32 @@ function exitSearchEditMode() {
   focusElement(el);
 }
 
+/**
+ * Between two things as wide as a third of the window the shared width decides the score, however
+ * far apart they are. What lies between them comes first, or a short row of choices is skipped.
+ */
+function notPast(
+  from: HTMLElement,
+  best: HTMLElement,
+  candidates: HTMLElement[],
+  dir: Dir,
+): HTMLElement {
+  const src = getRect(from);
+  const dst = getRect(best);
+  if (overlap(src.left, src.right, dst.left, dst.right) < window.innerWidth / 3) return best;
+  const [upper, lower] = dir === "down" ? [src, dst] : [dst, src];
+  const between = candidates.filter((el) => {
+    if (el === from || el === best) return false;
+    const mid = getRect(el);
+    return (
+      mid.top >= upper.bottom - 1 &&
+      mid.bottom <= lower.top + 1 &&
+      overlap(src.left, src.right, mid.left, mid.right) > 0
+    );
+  });
+  return findBest(from, between, dir) ?? best;
+}
+
 function findBest(focused: HTMLElement, candidates: HTMLElement[], dir: Dir): HTMLElement | null {
   const src = getRect(focused);
   let best: HTMLElement | null = null;
@@ -956,7 +982,7 @@ function findBest(focused: HTMLElement, candidates: HTMLElement[], dir: Dir): HT
       best = el;
     }
   }
-  return best;
+  return best && !horizontal ? notPast(focused, best, candidates, dir) : best;
 }
 
 /** Whether `el` hangs in the window, over a page that scrolls away under it with `active`. */

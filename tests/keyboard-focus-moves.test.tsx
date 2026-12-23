@@ -3,7 +3,7 @@ import test, { afterEach } from "node:test";
 import { JSDOM, VirtualConsole } from "jsdom";
 import * as React from "react";
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import type { Root } from "react-dom/client";
 
 const pageErrors: unknown[] = [];
 const virtualConsole = new VirtualConsole();
@@ -41,7 +41,8 @@ shape.getClientRects = function (this: HTMLElement) {
   return [this.getBoundingClientRect()] as unknown as DOMRectList;
 };
 
-// Load after the DOM globals exist; the navigation module touches them on import.
+// Load after the DOM globals exist; both touch them on import.
+const { createRoot } = await import("react-dom/client");
 const { focusTvPageDefault, useKeyboardNavigation } =
   await import("../src/lib/keyboard-navigation.ts");
 
@@ -282,4 +283,36 @@ test("coming back to a page leads to the button one left it from", async () => {
     "list-first",
     "the button is gone",
   );
+});
+
+test("a short row between two wide ones is not skipped", async () => {
+  await show(
+    <>
+      <button id="above" data-at="300 100 1000 100" />
+      <button id="off" data-at="310 230 50 40" />
+      <button id="on" data-at="370 230 50 40" />
+      <button id="below" data-at="350 320 950 40" />
+      <button id="end" data-at="350 400 950 40" />
+    </>,
+  );
+  assert.equal(press("ArrowDown"), "above");
+  assert.equal(press("ArrowDown"), "on");
+  assert.equal(press("ArrowLeft"), "off");
+  assert.equal(press("ArrowDown"), "below");
+  assert.equal(press("ArrowDown"), "end");
+  assert.equal(press("ArrowUp"), "below");
+  assert.equal(press("ArrowUp"), "on");
+  assert.equal(press("ArrowUp"), "above");
+});
+
+test("from a card the keys go to the next row of cards, not to the small button above it", async () => {
+  await show(
+    <>
+      <button id="card" data-at="1300 100 200 300" />
+      <button id="view-all" data-at="1400 450 90 30" />
+      <button id="next" data-at="1300 500 200 300" />
+    </>,
+  );
+  assert.equal(press("ArrowDown"), "card");
+  assert.equal(press("ArrowDown"), "next");
 });
