@@ -40,6 +40,8 @@ let panelEl: HTMLElement | null = null;
 let insideAnchor = false;
 let insidePanel = false;
 let graceTimer = 0;
+/** The card a pointer rests on while the keys are in use. */
+let resting: { meta: Meta; el: HTMLElement } | null = null;
 
 function emit(): void {
   for (const fn of subs) fn();
@@ -268,7 +270,28 @@ function armMorph(meta: Meta, el: HTMLElement): void {
   m.settleTimer = window.setTimeout(() => commitMorph(m), MORPH_SETTLE_MS);
 }
 
+function keysInUse(): boolean {
+  return document.documentElement.getAttribute("data-input-modality") === "keys";
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("harbor:input-modality", () => {
+    const card = resting ?? open ?? pending;
+    resting = null;
+    if (keysInUse()) {
+      cancelEverything();
+      resting = card;
+    } else if (card?.el.matches(":hover")) hoverPreviewEnter(card.meta, card.el);
+  });
+}
+
 export function hoverPreviewEnter(meta: Meta, el: HTMLElement, buttons = 0): void {
+  // Closing the big card puts its poster under the pointer again, which counts as an enter.
+  if (keysInUse()) resting = { meta, el };
+  else enter(meta, el, buttons);
+}
+
+function enter(meta: Meta, el: HTMLElement, buttons: number): void {
   if (!gatesPass() || buttons !== 0) return;
   // A card that slides under a still pointer while the page scrolls did not earn
   // a dwell: the pointer did not move, the page did. Starting the intent fetch
@@ -306,7 +329,7 @@ export function hoverPreviewLeave(el: HTMLElement): void {
 export function hoverPreviewFocus(meta: Meta, cardEl: HTMLElement): void {
   if (!cardEl.matches(":focus-visible")) return;
   const anchor = cardEl.querySelector<HTMLElement>("[data-preview-anchor]") ?? cardEl;
-  hoverPreviewEnter(meta, anchor, 0);
+  enter(meta, anchor, 0);
 }
 
 export function hoverPreviewBlur(cardEl: HTMLElement): void {

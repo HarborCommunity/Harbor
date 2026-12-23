@@ -181,6 +181,7 @@ function setKeysModality() {
   if (inputModality === "keys") return;
   inputModality = "keys";
   reflectModalityAttr();
+  window.dispatchEvent(new Event("harbor:input-modality"));
 }
 
 function setPointerModality() {
@@ -200,6 +201,7 @@ function setPointerModality() {
   // replace the inset TV ring with the regular outer keyboard outline.
   const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   if (active && !isEditable(active) && !isLocallyManaged(active)) active.blur();
+  window.dispatchEvent(new Event("harbor:input-modality"));
 }
 
 export function advanceFocus(el: HTMLElement, dir?: Dir) {
