@@ -574,3 +574,38 @@ test("when the button in use goes away, the keys carry on beside it", async () =
   assert.equal(document.activeElement, document.body);
   assert.equal(press("ArrowDown"), "next");
 });
+
+test("Down leads from the search window's field to what it offers, and Up back to typing", async () => {
+  await show(
+    <div data-search-overlay role="dialog">
+      <input type="search" id="field" data-tv-text-auto="" data-at="0 0 900 60" />
+      <button id="genre" data-at="0 100 100 40" />
+    </div>,
+  );
+  const field = document.getElementById("field")!;
+  field.focus();
+  assert.equal(press("ArrowRight"), "field", "the caret keeps left and right");
+  // While Japanese or Chinese is being typed the arrows choose among the suggestions.
+  act(() => {
+    field.dispatchEvent(
+      new dom.window.KeyboardEvent("keydown", {
+        key: "Process",
+        code: "ArrowDown",
+        isComposing: true,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  });
+  assert.equal(document.activeElement?.id, "field");
+  assert.equal(press("ArrowDown"), "genre");
+  assert.equal(field.hasAttribute("data-search-editing"), false);
+  assert.equal(press("ArrowUp"), "field");
+  const typed = new dom.window.KeyboardEvent("keydown", {
+    key: "a",
+    bubbles: true,
+    cancelable: true,
+  });
+  field.dispatchEvent(typed);
+  assert.equal(typed.defaultPrevented, false, "letters go into the field at once");
+});

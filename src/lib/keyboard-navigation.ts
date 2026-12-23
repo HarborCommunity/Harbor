@@ -1523,8 +1523,21 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
       /*
        * Search Overlay is a direct typing surface, not a TV navigation surface.
        * Keep the global Back/Escape behavior, but pass every other key directly
-       * to the input, including arrows, text, Enter and Backspace.
+       * to the input, including text, Enter, Backspace, left and right. Up and down
+       * do nothing in a field of one line: they lead to the results.
        */
+      const leaving = e.isComposing || e.key === "Process" ? null : getDirection(e);
+      if (isSearchOverlayAutoText && (leaving === "up" || leaving === "down")) {
+        if (!arrowsRef.current) return;
+        e.preventDefault();
+        e.stopPropagation();
+        active.removeAttribute("data-search-editing");
+        activeSearchEditEl = null;
+        clearSearchVisualFocus();
+        moveFocus(leaving, wrapRef.current);
+        return;
+      }
+
       if (isSearchOverlayAutoText) {
         clearSearchNavMode(active);
         activeSearchEditEl = active;
