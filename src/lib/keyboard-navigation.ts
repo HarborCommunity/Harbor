@@ -714,7 +714,6 @@ export function takeUpTvFocus(): void {
 
 const MODAL_CLOSE_SELECTOR = "[data-tv-modal-close]";
 
-/** Close the top TV focus-scoped modal via its close control, if any. */
 const POPUP_SELECTOR = '[role="menu"], [role="listbox"], [data-dropdown-menu]';
 /** Long enough for a window's way out. */
 const CLOSING_MS = 400;
@@ -767,6 +766,7 @@ function offerBackToWindow(event?: KeyboardEvent): boolean {
   return true;
 }
 
+/** Close the top TV focus-scoped modal via its close control, if any. */
 function closeTopFocusScope(): boolean {
   if (isModalOverlayOpen()) {
     void modalOverlayClose();
