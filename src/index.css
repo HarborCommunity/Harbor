@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "./harbor-cursor.css";
 @import "./themes/harbor/harbor.css";
+@import "./themes/harbor/menu.css";
 @source not "../tests";
 
 @utility cursor-default {

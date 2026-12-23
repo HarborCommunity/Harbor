@@ -1,0 +1,270 @@
+// @ts-expect-error Node test types are intentionally outside the browser-only tsconfig.
+import assert from "node:assert/strict";
+// @ts-expect-error Node test types are intentionally outside the browser-only tsconfig.
+import { existsSync, readFileSync } from "node:fs";
+// @ts-expect-error Node test types are intentionally outside the browser-only tsconfig.
+import test from "node:test";
+// @ts-expect-error jsdom has no types in this project.
+import { JSDOM } from "jsdom";
+import { cssRules } from "./helpers/css-rules.ts";
+import { pageLevelHasSelectors } from "./helpers/page-level-has.ts";
+
+const FILE = new URL("../src/themes/harbor/menu.css", import.meta.url);
+const css: string = existsSync(FILE) ? readFileSync(FILE, "utf8") : "";
+const index: string = readFileSync(new URL("../src/index.css", import.meta.url), "utf8");
+
+const ROOT = 'html[data-theme-card="harbor"]:not([data-big-picture="true"])';
+const HIDDEN = 'aside[data-harbor-menu="hidden"]';
+const all = cssRules(css);
+
+const declarations = (body: string) =>
+  body
+    .split(";")
+    .map((line) => line.replace(/\s+/g, " ").trim())
+    .filter(Boolean)
+    .map((line) => {
+      const colon = line.indexOf(":");
+      return { name: line.slice(0, colon).trim(), value: line.slice(colon + 1).trim() };
+    });
+/** Commas between transitions, not those of cubic-bezier() or calc(). */
+const listItems = (value: string) => value.split(/,(?![^(]*\))/).map((item) => item.trim());
+const valuesOf = (name: string, pick: (selector: string) => boolean) =>
+  all
+    .filter((rule) => rule.selectors.some(pick))
+    .flatMap((rule) => declarations(rule.body))
+    .filter((d) => d.name === name)
+    .map((d) => d.value);
+
+type Page = {
+  html?: string;
+  shell?: string;
+  aside?: string;
+  inside?: string;
+};
+type Box = { transform: string; opacity: string; visibility: string; pointerEvents: string };
+
+/** The panel between the shell and the page, with the stylesheet and stand-ins for the utilities. */
+function page({ html = "", shell = "", aside = "", inside = "" }: Page) {
+  const card = /data-theme-card/.test(html) ? "" : 'data-theme-card="harbor"';
+  const dom = new JSDOM(
+    `<!doctype html><html ${card} ${html}><head><style>
+      :where(aside) { position: relative; }
+      :where(aside[aria-hidden="true"]) { opacity: 0; pointer-events: none; }
+      ${css}
+    </style></head><body><div data-harbor-shell ${shell}><div data-harbor-native-backdrop>
+      <aside ${/data-harbor-menu=/.test(aside) ? "" : `data-harbor-menu="hidden"`} ${aside}>
+        <button id="place">Home</button>${inside}<span data-harbor-menu-edge></span>
+      </aside><main><button id="card" aria-expanded="true">Card</button></main>
+    </div></div></body></html>`,
+    { pretendToBeVisual: true },
+  );
+  const document = dom.window.document;
+  const box = (selector: string): Box & { position: string } =>
+    dom.window.getComputedStyle(document.querySelector(selector));
+  return {
+    focus: (selector: string) => document.querySelector(selector).focus(),
+    panel: () => box("aside"),
+    edge: () => box("[data-harbor-menu-edge]"),
+  };
+}
+
+test("the stylesheet is loaded right after Harbor's own", () => {
+  assert.match(
+    index,
+    /@import "\.\/themes\/harbor\/harbor\.css";\r?\n@import "\.\/themes\/harbor\/menu\.css";/,
+  );
+  assert.ok(all.length > 10);
+});
+
+test("every rule is scoped to Harbor's menu outside Big Picture", () => {
+  const marks = String.raw`(?:\[[^\]]+\]|:not\(\[[^\]]+\]\))*`;
+  const games = String.raw`(?:\[data-games-(?:library|navigation)\] )?`;
+  const reaches = new RegExp(`^${marks} ${games}aside\\[data-harbor-menu`);
+  const outside = all
+    .flatMap((rule) => rule.selectors)
+    .filter((s) => !s.startsWith(ROOT) || !reaches.test(s.slice(ROOT.length)));
+  assert.deepEqual(outside, []);
+});
+
+test("no rule asks a :has() question outside the menu", () => {
+  assert.deepEqual(pageLevelHasSelectors(css), []);
+  const early = all
+    .flatMap((rule) => rule.selectors)
+    .filter((s) => s.includes(":has(") && s.indexOf(":has(") < s.indexOf("aside["));
+  assert.deepEqual(early, []);
+});
+
+test("only the cheap properties ever move, and nothing is blurred", () => {
+  const moved = new Set<string>();
+  for (const rule of all) {
+    // The Games page moves the panel with `translate`; its own list is kept there.
+    const games = rule.selectors.every((s) => s.includes("[data-games-library] "));
+    for (const { name, value } of declarations(rule.body)) {
+      assert.ok(!/^(?:animation|backdrop-filter|filter)/.test(name), name);
+      if (name === "transition-property") for (const p of value.split(",")) moved.add(p.trim());
+      if (name !== "transition" || value === "none") continue;
+      for (const item of listItems(value)) {
+        const property = item.split(" ")[0];
+        if (!(games && property === "translate")) moved.add(property);
+      }
+    }
+  }
+  assert.ok(moved.has("transform"));
+  const allowed = ["transform", "opacity", "visibility", "background-color", "color"];
+  assert.deepEqual(
+    [...moved].filter((property) => !allowed.includes(property)),
+    [],
+  );
+});
+
+test("at rest the panel is out of sight but its places can still be reached", () => {
+  const { transform, visibility, position } = page({}).panel() as Box & { position: string };
+  assert.equal(transform, "translateX(-100%)");
+  assert.equal(position, "absolute");
+  assert.notEqual(visibility, "hidden");
+});
+
+const OPENS: [string, Page, ((p: ReturnType<typeof page>) => void)?][] = [
+  ["the keyboard's focus in it", {}, (p) => p.focus("#place")],
+  ["an open account menu", { inside: '<button aria-expanded="true"></button>' }],
+  ["an open status list", { inside: "<div data-harbor-menu-hold></div>" }],
+  ["an open right-click menu", { aside: "data-harbor-menu-hold" }],
+  ["the edit mode", { html: 'data-nav-editing="true"' }],
+  ["the Games page's menu button", { shell: "data-games-library data-games-navigation" }],
+];
+
+for (const [name, given, act] of OPENS) {
+  test(`the panel opens for ${name}`, () => {
+    assert.equal(page({}).panel().transform, "translateX(-100%)");
+    const p = page(given);
+    act?.(p);
+    assert.equal(p.panel().transform, "none");
+  });
+}
+
+test("the panel stays shut for everything else", () => {
+  const focusAfterClick = page({ html: 'data-input-modality="pointer"' });
+  focusAfterClick.focus("#place");
+  assert.equal(focusAfterClick.panel().transform, "translateX(-100%)");
+
+  const focusInPage = page({ html: 'data-input-modality="keys"' });
+  focusInPage.focus("#card");
+  assert.equal(focusInPage.panel().transform, "translateX(-100%)");
+
+  for (const given of [
+    { inside: '<button aria-expanded="false"></button>' },
+    { shell: "data-games-library" },
+    { shell: "data-sidebar-rail" },
+  ]) {
+    assert.equal(page(given).panel().transform, "translateX(-100%)");
+  }
+});
+
+test("the mouse opens it too, and there is no other way", () => {
+  const opened = all.filter(
+    (rule) =>
+      rule.selectors.some((s) => s.includes(HIDDEN)) &&
+      declarations(rule.body).some((d) => d.name === "transform" && d.value === "none") &&
+      rule.selectors.every((s) => /aside\[data-harbor-menu="hidden"\]\S*$/.test(s)),
+  );
+  assert.equal(opened.length, 1);
+  assert.deepEqual(
+    [...opened[0].selectors].sort(),
+    [
+      `${ROOT} ${HIDDEN}:hover`,
+      `${ROOT}:not([data-input-modality="pointer"]) ${HIDDEN}:has(:focus-visible)`,
+      `${ROOT} ${HIDDEN}:has([aria-expanded="true"])`,
+      `${ROOT} ${HIDDEN}:has([data-harbor-menu-hold])`,
+      `${ROOT} ${HIDDEN}[data-harbor-menu-hold]`,
+      `${ROOT}[data-nav-editing="true"] ${HIDDEN}`,
+      `${ROOT} [data-games-navigation] ${HIDDEN}`,
+    ].sort(),
+  );
+});
+
+test("three times are written once and everything that waits is worked out from them", () => {
+  const time = (name: string) => valuesOf(name, () => true);
+  assert.deepEqual(time("--harbor-menu-wait-open"), ["60ms"]);
+  assert.deepEqual(time("--harbor-menu-wait-close"), ["240ms"]);
+  assert.deepEqual(time("--harbor-menu-slide"), ["260ms"]);
+  // One wait, of the state the panel is going to; the open rule turns it.
+  assert.deepEqual(time("--harbor-menu-wait"), [
+    "var(--harbor-menu-wait-close)",
+    "var(--harbor-menu-wait-open)",
+  ]);
+  const [panel] = valuesOf("transition", (s) => s === `${ROOT} ${HIDDEN}`);
+  assert.ok(
+    listItems(panel).includes(
+      "transform var(--harbor-menu-slide) cubic-bezier(0.2, 0.85, 0.25, 1) var(--harbor-menu-wait)",
+    ),
+    panel,
+  );
+});
+
+test("the edge zone goes and comes back only after the panel has stopped", () => {
+  const isEdge = (s: string) => s.endsWith("[data-harbor-menu-edge]");
+  assert.deepEqual(valuesOf("transition", isEdge), [
+    "visibility 0s linear calc(var(--harbor-menu-wait) + var(--harbor-menu-slide))",
+  ]);
+  assert.deepEqual(valuesOf("visibility", isEdge), ["var(--harbor-menu-edge, inherit)"]);
+  assert.deepEqual(
+    valuesOf("--harbor-menu-edge", () => true),
+    ["hidden"],
+  );
+  // Nothing here may give the mouse back to a zone the panel itself has given up.
+  assert.deepEqual(valuesOf("pointer-events", isEdge), []);
+});
+
+test("while the window's frame is hidden the panel stays unseen, open or not", () => {
+  for (const given of [
+    { aside: 'aria-hidden="true"' },
+    { aside: 'aria-hidden="true"', inside: '<button aria-expanded="true"></button>' },
+    { aside: 'aria-hidden="true"', shell: "data-games-library data-games-navigation" },
+  ]) {
+    const { opacity, pointerEvents } = page(given).panel();
+    assert.equal(opacity, "0");
+    assert.equal(pointerEvents, "none");
+  }
+});
+
+test("another theme and Big Picture get none of it", () => {
+  for (const html of ['data-theme-card="default"', 'data-big-picture="true"']) {
+    const { transform, position } = page({ html }).panel() as Box & { position: string };
+    assert.notEqual(transform, "translateX(-100%)");
+    assert.equal(position, "relative");
+  }
+});
+
+test("a pinned menu stands in the page and does not move", () => {
+  const { transform, position } = page({
+    aside: 'data-harbor-menu="pinned"',
+  }).panel() as Box & { position: string };
+  assert.equal(position, "relative");
+  assert.notEqual(transform, "translateX(-100%)");
+});
+
+test("right to left the panel and its shadow are mirrored", () => {
+  assert.equal(page({ html: 'dir="rtl"' }).panel().transform, "translateX(100%)");
+  const p = page({ html: 'dir="rtl"' });
+  p.focus("#place");
+  assert.equal(p.panel().transform, "none");
+  const shade = valuesOf("background-image", (s) => s.endsWith("::after") && s.includes(HIDDEN));
+  assert.equal(shade.length, 2);
+  assert.match(shade[0], /to right/);
+  assert.match(shade[1], /to left/);
+});
+
+test("the page colours wait for their switch", () => {
+  const coloured = all.filter((rule) =>
+    declarations(rule.body).some(
+      (d) => d.name === "--harbor-menu-active" && d.value.startsWith("rgb"),
+    ),
+  );
+  assert.ok(coloured.length >= 11);
+  assert.deepEqual(
+    coloured
+      .flatMap((rule) => rule.selectors)
+      .filter((s) => !s.includes("[data-harbor-menu-colours] ")),
+    [],
+  );
+});

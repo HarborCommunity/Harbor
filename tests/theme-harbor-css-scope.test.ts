@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 // @ts-expect-error Node test types are intentionally outside the browser-only tsconfig.
 import test from "node:test";
+import { cssRules } from "./helpers/css-rules.ts";
 import { pageLevelHasSelectors } from "./helpers/page-level-has.ts";
 
 // Harbor's stylesheet may only reach the Harbor theme outside Big Picture, and its row names only
@@ -17,24 +18,7 @@ const ROOT = 'html[data-theme-card="harbor"]:not([data-big-picture="true"])';
 const SHELL = '[data-harbor-shell]:not([data-kids="on"]):not([data-row-cards="tv"])';
 const NOT_IN_KIDS_PAGE = ':not([data-kids="on"] *)';
 
-type Rule = { selectors: string[]; body: string };
-
-function rules(text: string): Rule[] {
-  const plain = text.replace(/\/\*[\s\S]*?\*\//g, "");
-  const found: Rule[] = [];
-  for (const match of plain.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    found.push({
-      selectors: match[1]
-        .split(",")
-        .map((s) => s.replace(/\s+/g, " ").trim())
-        .filter(Boolean),
-      body: match[2],
-    });
-  }
-  return found;
-}
-
-const all = rules(css);
+const all = cssRules(css);
 // Row names: the heading, the gap of the row, the picks heading, the headings that callers draw
 // themselves (harbor-row-heading), and the size variable.
 const rowNameRules = all.filter(

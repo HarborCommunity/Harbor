@@ -142,7 +142,9 @@ export function AccountMenu({
             aria-expanded={menuOpen}
             className="absolute inset-0 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
           />
-          <span className="pointer-events-none relative shrink-0">{avatar("lg")}</span>
+          <span className="pointer-events-none relative shrink-0">
+            {avatar(harborMenu ? "md" : "lg")}
+          </span>
           <div
             data-harbor-sidebar-label
             aria-hidden={collapsed || undefined}
