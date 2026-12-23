@@ -715,12 +715,37 @@ export function useTrackAutoload(params: {
 
     // Let native preload apply embedded selections; fall back to track restoration after the first frame.
     if (!snap.firstFrameReady) return;
+    const scheduleRestoreCheck = (delayMs: number) => {
+      const dueAt = Date.now() + Math.max(0, delayMs);
+      const current = subRestoreTimerRef.current;
+      if (current != null && current.dueAt <= dueAt) return;
+      if (current != null) window.clearTimeout(current.id);
+      const id = window.setTimeout(
+        () => {
+          subRestoreTimerRef.current = null;
+          setSubRestoreTick((tick) => tick + 1);
+        },
+        Math.max(0, delayMs),
+      );
+      subRestoreTimerRef.current = { id, dueAt };
+    };
+
     if (rememberedSession?.subtitle?.external && !remembered.source) {
       const track = selectPlaybackSubtitle(snap.subtitleTracks, rememberedSession.subtitle);
       if (track) {
         if (!track.selected) bridge.setSubtitleTrack(track.id, "restore");
         autoSubIdRef.current = track.id;
-      } else if (snap.firstFrameReady && subRestoreLogRef.current !== "unavailable-subtitle") {
+        subRestoreWaitRef.current = null;
+        return;
+      }
+      // Its download starts with the first frame, so it is lost only once that had its time.
+      const waitKey = `${src.url}|unavailable-subtitle`;
+      if (subRestoreWaitRef.current?.key !== waitKey)
+        subRestoreWaitRef.current = { key: waitKey, startedAt: Date.now() };
+      const waited = Date.now() - subRestoreWaitRef.current.startedAt;
+      if (waited <= 12_000) {
+        scheduleRestoreCheck(12_000 - waited + 1);
+      } else if (subRestoreLogRef.current !== "unavailable-subtitle") {
         subRestoreLogRef.current = "unavailable-subtitle";
         emitListToast(t("The saved subtitle could not be restored. Choose a subtitle."), "error");
       }
@@ -737,20 +762,6 @@ export function useTrackAutoload(params: {
         remembered.release ?? "",
         source,
       ].join("|");
-      const scheduleRestoreCheck = (delayMs: number) => {
-        const dueAt = Date.now() + Math.max(0, delayMs);
-        const current = subRestoreTimerRef.current;
-        if (current != null && current.dueAt <= dueAt) return;
-        if (current != null) window.clearTimeout(current.id);
-        const id = window.setTimeout(
-          () => {
-            subRestoreTimerRef.current = null;
-            setSubRestoreTick((tick) => tick + 1);
-          },
-          Math.max(0, delayMs),
-        );
-        subRestoreTimerRef.current = { id, dueAt };
-      };
       const norm = (v?: string | null) => normalizeLang(v ?? "");
       const bySubId = () =>
         remembered.subId && !rememberedSubtitleIsLocal(remembered)
