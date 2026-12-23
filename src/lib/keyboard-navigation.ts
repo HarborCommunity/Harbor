@@ -675,6 +675,8 @@ const POPUP_SELECTOR = '[role="menu"], [role="listbox"], [data-dropdown-menu]';
 const CLOSING_MS = 400;
 
 let closing: HTMLElement | null = null;
+/** The button each open window was entered from. */
+const enteredFrom = new WeakMap<HTMLElement, HTMLElement>();
 /** Windows that did nothing when they were asked to close. */
 const deaf = new WeakSet<HTMLElement>();
 let passingEscape = false;
@@ -704,7 +706,13 @@ function offerBackToWindow(event?: KeyboardEvent): boolean {
   closing = open;
   window.setTimeout(() => {
     closing = null;
-    if (isVisible(open) && open.outerHTML === before) deaf.add(open);
+    if (open.isConnected && isVisible(open)) {
+      if (open.outerHTML === before) deaf.add(open);
+      return;
+    }
+    const button = enteredFrom.get(open);
+    if (button?.isConnected && document.activeElement === document.body)
+      focusElement(button, "nearest");
   }, CLOSING_MS);
   if (event?.key === "Escape") return true;
   event?.preventDefault();
@@ -1088,7 +1096,7 @@ function notPast(
  */
 function menuRect(el: HTMLElement, other: HTMLElement): ReturnType<typeof getRect> {
   const rect = getRect(el);
-  const menu = isInSidebar(el) ? el.closest<HTMLElement>(SIDEBAR_SELECTOR) : null;
+  const menu = el.closest<HTMLElement>(SIDEBAR_SELECTOR);
   const list = menu && scrollerIn(menu, el);
   if (!list || list.contains(other)) return rect;
   const box = list.getBoundingClientRect();
@@ -1101,11 +1109,12 @@ function findBest(focused: HTMLElement, candidates: HTMLElement[], dir: Dir): HT
   let best: HTMLElement | null = null;
   let bestScore = Number.POSITIVE_INFINITY;
   const horizontal = dir === "left" || dir === "right";
+  const still = isInSidebar(focused) ? null : getRect(focused);
 
   for (const el of candidates) {
     if (el === focused) continue;
-    const src = menuRect(focused, el);
-    const dst = menuRect(el, focused);
+    const src = still ?? menuRect(focused, el);
+    const dst = still ? getRect(el) : menuRect(el, focused);
 
     if (dir === "right" && dst.cx <= src.cx + AXIS_TOLERANCE) continue;
     if (dir === "left" && dst.cx >= src.cx - AXIS_TOLERANCE) continue;
@@ -1136,9 +1145,7 @@ function findBest(focused: HTMLElement, candidates: HTMLElement[], dir: Dir): HT
       best = el;
     }
   }
-  return best && !horizontal && !isInSidebar(focused)
-    ? notPast(focused, best, candidates, dir)
-    : best;
+  return best && !horizontal && still ? notPast(focused, best, candidates, dir) : best;
 }
 
 /** Whether `el` hangs in the window, over a page that scrolls away under it with `active`. */
@@ -1168,7 +1175,9 @@ export function moveFocus(dir: Dir, wrap: boolean = true): void {
     isVisible(rawActive)
       ? rawActive
       : null;
-  const root = getActiveModal(active) ?? getTopFocusScope() ?? document;
+  const modal = getActiveModal(active);
+  if (modal && active && !modal.contains(active)) enteredFrom.set(modal, active);
+  const root = modal ?? getTopFocusScope() ?? document;
   const scroll = dir === "left" || dir === "right" ? "nearest" : "center";
   const horizontalDir = dir === "left" || dir === "right" ? dir : null;
 

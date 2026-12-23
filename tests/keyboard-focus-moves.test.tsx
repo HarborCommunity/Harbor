@@ -782,3 +782,31 @@ test("the buttons below a scrolled menu follow its last line, wherever that line
   assert.equal(press("ArrowUp"), "n4", "the last line, not the last one in sight");
   assert.equal(press("ArrowDown"), "expand", "also while the menu is still scrolling");
 });
+
+test("the keys go back to the button a window was opened from", async () => {
+  function Page() {
+    const [shown, setShown] = React.useState(false);
+    React.useEffect(() => {
+      const onKey = (e: KeyboardEvent) => e.key === "Escape" && setShown(false);
+      window.addEventListener("keydown", onKey);
+      return () => window.removeEventListener("keydown", onKey);
+    }, []);
+    return (
+      <>
+        <button id="opens" data-at="1500 20 40 40" onClick={() => setShown(true)} />
+        {shown && (
+          <div role="dialog" aria-label="Together">
+            <button id="within" data-at="1300 100 200 40" />
+          </div>
+        )}
+      </>
+    );
+  }
+  await show(<Page />);
+  document.getElementById("opens")!.focus();
+  await act(async () => document.getElementById("opens")!.click());
+  assert.equal(press("ArrowDown"), "within");
+  press("Escape");
+  await settle();
+  assert.equal(document.activeElement?.id, "opens");
+});
