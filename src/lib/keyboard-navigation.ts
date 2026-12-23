@@ -346,8 +346,21 @@ function isInSidebar(el: HTMLElement): boolean {
   return !!sideMenuOf(el);
 }
 
+/** An aside is Harbor's menu, or a theme's own, only when it holds the ways to the pages. */
+const SIDE_MENU_SELECTOR =
+  "[data-harbor-sidebar], [data-tv-nav-zone], aside:has([data-harbor-nav])";
+
 function sideMenuOf(el: HTMLElement): HTMLElement | null {
-  return el.closest<HTMLElement>("[data-harbor-sidebar], [data-tv-nav-zone], aside");
+  return el.closest<HTMLElement>(SIDE_MENU_SELECTOR);
+}
+
+/** A box beside the rest of a page or window. Left and Right reach it from any line. */
+function sideBoxOf(el: HTMLElement): HTMLElement | null {
+  return isInNav(el) ? null : el.closest("aside");
+}
+
+function standsBeside(box: HTMLElement, el: HTMLElement): boolean {
+  return shareLine(getRect(box), getRect(el));
 }
 
 /** Horizontal top chrome (TopDock / Royal / etc.) — not the left sidebar. */
@@ -357,7 +370,7 @@ function isInTopChrome(el: HTMLElement): boolean {
 
 function isInNav(el: HTMLElement): boolean {
   if (isInTopChrome(el)) return false;
-  return !!el.closest("[data-tv-nav-zone], [data-harbor-sidebar], [data-harbor-nav], aside");
+  return !!el.closest(`${SIDE_MENU_SELECTOR}, [data-harbor-nav]`);
 }
 
 function isInHero(el: HTMLElement): boolean {
@@ -1245,10 +1258,22 @@ export function moveFocus(dir: Dir, wrap: boolean = true): void {
 
   if (active && horizontalDir && !isInSidebar(active) && !isInTopChrome(active)) {
     if (!hasHorizontalNeighborInRow(active, horizontalDir, root)) {
-      const sidebarItems = getFocusable(root).filter(
-        (el) => isInSidebar(el) && isTargetInHorizontalDirection(active, el, horizontalDir),
+      const box = sideBoxOf(active);
+      const that = getFocusable(root).filter((el) =>
+        isTargetInHorizontalDirection(active, el, horizontalDir),
       );
-      const targetNav = findClosestByY(active, sidebarItems);
+      const besideBox = box
+        ? that.filter(
+            (el) => zoneOf(el) === "content" && !box.contains(el) && standsBeside(box, el),
+          )
+        : that.filter((el) => {
+            const other = sideBoxOf(el);
+            return !!other && standsBeside(other, active);
+          });
+      const menu = that.filter(isInSidebar);
+      const targetNav = box
+        ? (findClosestByY(active, besideBox) ?? findClosestByY(active, menu))
+        : findClosestByY(active, [...menu, ...besideBox]);
       if (targetNav && isTargetInHorizontalDirection(active, targetNav, horizontalDir)) {
         SFX.navigate(horizontalDir, getSoundType(targetNav));
         focusElement(targetNav, "none");

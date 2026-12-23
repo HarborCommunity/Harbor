@@ -822,7 +822,7 @@ test("a menu opened with the mouse leaves the keys where they are", async () => 
 
 /** The side menu: a list that scrolls, and buttons that always stand below it. */
 const SideMenu = () => (
-  <aside>
+  <aside data-harbor-sidebar>
     <div style={{ overflowY: "auto" }} data-at="0 80 80 320">
       <button id="n1" data-at="16 100 40 56" />
       <button id="n2" data-at="16 340 40 56" />
@@ -842,6 +842,87 @@ test("the buttons below a scrolled menu follow its last line, wherever that line
   press("ArrowUp");
   assert.equal(press("ArrowUp"), "n4", "the last line, not the last one in sight");
   assert.equal(press("ArrowDown"), "expand", "also while the menu is still scrolling");
+});
+
+/** A menu on the left, and a page with a box at its side, as Discover and Live TV have one. */
+function BesideTheMenu({ box = 100 }: { box?: number }) {
+  return (
+    <>
+      <aside>
+        <button id="home" data-harbor-nav="home" data-at="16 100 40 56" />
+        <button id="movies" data-harbor-nav="movies" data-at="16 160 40 56" />
+      </aside>
+      <div data-tv-top-chrome="">
+        <button id="top" data-at="1500 20 40 40" />
+      </div>
+      <aside data-at={`80 ${box - 20} 240 80`}>
+        <button id="a1" data-at={`100 ${box} 80 40`} />
+        <button id="a2" data-at={`200 ${box} 80 40`} />
+      </aside>
+      <button id="p1" data-at={`400 ${box} 200 40`} />
+      <button id="p2" data-at="400 600 200 40" />
+      <button id="p3" data-at="80 800 40 40" />
+    </>
+  );
+}
+
+test("up from the menu leads to the bar above, not to a box of the page that is far away", async () => {
+  await show(<BesideTheMenu box={-5096} />);
+  document.getElementById("movies")!.focus();
+  assert.equal(press("ArrowUp"), "home");
+  assert.equal(press("ArrowUp"), "top");
+});
+
+test("left and right go through a box at the side, and on into the menu", async () => {
+  await show(<BesideTheMenu />);
+  document.getElementById("p1")!.focus();
+  assert.equal(press("ArrowLeft"), "a2");
+  assert.equal(press("ArrowLeft"), "a1");
+  assert.equal(press("ArrowLeft"), "home");
+  assert.equal(press("ArrowRight"), "a1");
+  assert.equal(press("ArrowRight"), "a2");
+  assert.equal(press("ArrowRight"), "p1");
+});
+
+/** A long list beside a short one, as languages and subtitles or channels and groups. */
+const TwoLists = () => (
+  <>
+    <aside data-at="80 80 240 600">
+      <button id="g1" data-at="100 100 200 40" />
+      <button id="g2" data-at="100 150 200 40" />
+      <button id="g3" data-at="100 600 200 40" />
+    </aside>
+    <button id="c1" data-at="400 100 200 40" />
+    <button id="c2" data-at="400 400 200 40" />
+  </>
+);
+
+test("a box at the side is reached and left where nothing stands on the same line", async () => {
+  await show(<TwoLists />);
+  document.getElementById("c2")!.focus();
+  assert.equal(press("ArrowLeft"), "g3");
+  assert.equal(press("ArrowRight"), "c2");
+});
+
+test("a box is beside a line only where it stands, not anywhere up the page", async () => {
+  await show(<BesideTheMenu box={-5096} />);
+  document.getElementById("p2")!.focus();
+  assert.equal(press("ArrowLeft"), "movies");
+  document.getElementById("p3")!.focus();
+  assert.equal(press("ArrowRight"), "p3");
+  await act(async () => root?.unmount());
+  await show(<BesideTheMenu box={-900} />);
+  document.getElementById("a2")!.focus();
+  assert.equal(press("ArrowRight"), "p1");
+  document.querySelector<HTMLButtonElement>("#p1")!.disabled = true;
+  document.getElementById("a2")!.focus();
+  assert.equal(press("ArrowRight"), "a2");
+});
+
+test("up and down go from a box at the side to what lies above and below it", async () => {
+  await show(<BesideTheMenu box={300} />);
+  document.getElementById("a2")!.focus();
+  assert.equal(press("ArrowDown"), "p2");
 });
 
 test("the keys go back to the button a window was opened from", async () => {
