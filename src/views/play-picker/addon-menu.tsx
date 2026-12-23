@@ -72,7 +72,7 @@ export function AddonMenu({
             >
               <CircleLogo addonId={null} addonName={t("All")} logo={null} />
               <span className="flex-1 truncate">{t("All sources")}</span>
-              <span className="text-[12px] text-ink-subtle">{total}</span>
+              <span className="text-[12px] text-ink-muted">{total}</span>
             </button>
             {addonOptions.map((opt) => (
               <button
@@ -93,7 +93,7 @@ export function AddonMenu({
                   logo={addonLogoMap.get(opt.id) ?? null}
                 />
                 <span className="flex-1 truncate">{opt.name}</span>
-                <span className="text-[12px] text-ink-subtle">{opt.count}</span>
+                <span className="text-[12px] text-ink-muted">{opt.count}</span>
               </button>
             ))}
           </div>

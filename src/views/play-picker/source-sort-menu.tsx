@@ -55,7 +55,7 @@ export function SourceSortMenu({
           size={12}
           strokeWidth={2.4}
           className={`transition-transform duration-150 ${open ? "rotate-180" : ""} ${
-            active ? "text-canvas/70" : "text-ink-subtle"
+            active ? "text-canvas/70" : "text-ink-muted"
           }`}
         />
       </button>
