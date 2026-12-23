@@ -714,6 +714,7 @@ export const DEFAULT: Settings = {
   iptvForceProxy: false,
   iptvEpgOffsetHours: 0,
   sidebarCollapsed: false,
+  harborMenuPinned: false,
   showQuickGameLibrary: false,
   gamesOpenInLibrary: false,
   wrappedButton: true,

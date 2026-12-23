@@ -12,6 +12,7 @@ import { useActiveKid } from "@/lib/profiles";
 import { useView, type View } from "@/lib/view";
 import { KidsSidebarDoodles } from "./kids-sidebar-doodles";
 import { CollapseToggle } from "@/chrome/sidebar/collapse-toggle";
+import { useSidebarRoom } from "@/chrome/sidebar/use-sidebar-room";
 import { SidebarBigPictureEntry } from "@/chrome/sidebar/big-picture-entry";
 import type { NavItemId } from "@/chrome/nav-items";
 import { NavHiddenTray, NavEditableItem, useNavDrag } from "@/chrome/nav-edit";
@@ -28,7 +29,8 @@ export function Sidebar() {
   const [pendingPinView, setPendingPinView] = useState<View | null>(null);
 
   const { mark: customMark, wordmark: customWordmark } = useHarborLogo();
-  const collapsed = settings.sidebarCollapsed;
+  const { room } = useSidebarRoom();
+  const collapsed = room === "strip";
   const retainLabels = (settings.theme.preset as string) === "elegantfin" && !kid;
   const hybridBar =
     typeof window !== "undefined" &&

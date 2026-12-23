@@ -935,6 +935,8 @@ export type Settings = {
   iptvForceProxy: boolean;
   iptvEpgOffsetHours: number;
   sidebarCollapsed: boolean;
+  /** The Harbor theme's side menu stays open beside the page. Its own setting: see useSidebarRoom. */
+  harborMenuPinned: boolean;
   showQuickGameLibrary: boolean;
   gamesOpenInLibrary: boolean;
   wrappedButton: boolean;

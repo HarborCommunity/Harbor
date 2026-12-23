@@ -5,6 +5,7 @@ import { UiIcon } from "@/components/ui-icon";
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { BackChrome } from "@/chrome/back-chrome";
+import { useSidebarRoom } from "@/chrome/sidebar/use-sidebar-room";
 import { HarborMark } from "@/components/icons/harbor-mark";
 import { TogetherPopover, TogetherModalShell } from "@/components/together-modal";
 import { DownloadsButton } from "@/components/downloads-popover";
@@ -79,6 +80,7 @@ export function Topbar({ connecting = false }: { connecting?: boolean } = {}) {
   const t = useT();
   const [closeConfirm, setCloseConfirm] = useState(false);
   const preview = useThemePreview();
+  const { room } = useSidebarRoom();
   const fullscreen = useWindowFullscreen();
   const maxed = useMaximized();
   const blurRef = useRef<HTMLDivElement>(null);
@@ -129,12 +131,17 @@ export function Topbar({ connecting = false }: { connecting?: boolean } = {}) {
     connecting ||
     topKind === "picker" ||
     inSettings;
+  // The Games page has a column of its own there, as wide as today's sidebar.
+  const gamesColumn = settings.sidebarCollapsed ? "strip" : "open";
+  const besideMenu = topKind === "games" ? gamesColumn : room;
   const sidebarOffset =
     layout === "stremio"
       ? "ps-[80px]"
-      : settings.sidebarCollapsed
-        ? "ps-[84px]"
-        : "ps-[84px] lg:ps-[260px]";
+      : besideMenu === "none"
+        ? "ps-3"
+        : besideMenu === "strip"
+          ? "ps-[84px]"
+          : "ps-[84px] lg:ps-[260px]";
   const searchWidth = canGoBack
     ? "w-[14rem] sm:w-[18rem] lg:w-[22rem] xl:w-[24rem]"
     : "w-[14rem] sm:w-[20rem] lg:w-[24rem] xl:w-[28rem] hover:w-[18rem] sm:hover:w-[24rem] lg:hover:w-[28rem] xl:hover:w-[34rem] focus-within:w-[18rem] sm:focus-within:w-[24rem] lg:focus-within:w-[28rem] xl:focus-within:w-[34rem]";

@@ -1,6 +1,6 @@
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useT } from "@/lib/i18n";
-import { useSettings } from "@/lib/settings";
+import { useSidebarRoom } from "@/chrome/sidebar/use-sidebar-room";
 
 export function CollapseToggle({
   collapsed,
@@ -9,14 +9,14 @@ export function CollapseToggle({
   collapsed: boolean;
   retainLabels?: boolean;
 }) {
-  const { update } = useSettings();
+  const { toggle } = useSidebarRoom();
   const t = useT();
   const label = collapsed ? t("Expand sidebar") : t("Collapse sidebar");
   return (
     <button
       type="button"
       data-harbor-sidebar-toggle
-      onClick={() => update({ sidebarCollapsed: !collapsed })}
+      onClick={toggle}
       aria-label={label}
       aria-pressed={collapsed}
       title={label}

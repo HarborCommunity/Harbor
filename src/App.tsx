@@ -36,6 +36,7 @@ import { HybridTitleBar } from "@/chrome/hybrid-title-bar";
 import { WindowResizeEdges } from "@/chrome/window-resize-edges";
 import { MinUIDock } from "@/chrome/minui-dock";
 import { Sidebar } from "@/chrome/sidebar";
+import { useSidebarRoom } from "@/chrome/sidebar/use-sidebar-room";
 import { DraculaSidebar } from "@/chrome/dracula-sidebar";
 import { NordSidebar } from "@/chrome/nord-sidebar";
 import { ForestSidebar } from "@/chrome/forest-sidebar";
@@ -1087,6 +1088,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
     [preview, settings.theme],
   );
   const layout = kid ? "sidebar" : baseLayout;
+  const { room: sidebarRoom } = useSidebarRoom();
   const themeHasTopbar =
     layout === "sidebar" ||
     layout === "dracula" ||
@@ -1838,7 +1840,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
       <div
         data-harbor-shell
         data-sidebar-rail={
-          sidebarShown && settings.sidebarCollapsed && !chromeHidden ? "" : undefined
+          sidebarShown && sidebarRoom === "strip" && !chromeHidden ? "" : undefined
         }
         data-games-library={gamesTop ? "" : undefined}
         data-games-layout={gamesTop ? layout : undefined}
