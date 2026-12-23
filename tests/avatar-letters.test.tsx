@@ -12,6 +12,7 @@ import { contrastRatio } from "../src/lib/tray-menu-state.ts";
 const nothing = () => {};
 const profile = { id: "1", name: "Guest 1234", avatar: null, color: "" };
 const nuvio = { activeProfileIndex: 2, profiles: [{ profile_index: 1, name: "Guest 1234" }] };
+const phone: { profile: typeof profile | null } = { profile: null };
 const modules: Record<string, unknown> = {
   react: React,
   "react/jsx-runtime": jsx,
@@ -23,6 +24,9 @@ const modules: Record<string, unknown> = {
   "@/lib/profiles": { useProfiles: () => ({}) },
   "@/lib/profiles/privileges": { getSecondaryPrivileges: () => ({}) },
   "@/lib/nuvio/nuvio-client": { loadNuvioState: () => nuvio, isNuvioSignedIn: () => true },
+  "@/lib/auth": { useAuth: () => ({}) },
+  "./mobile-remote": { useMobileRemote: () => ({ snapshot: phone }) },
+  "./mobile-sheet-lock": { useSheetLock: () => ({}) },
   "../appearance": { useAppearance: () => ({ palette: "x" }), PALETTE_NAME: { x: {} } },
   "../hero-style": { useHero: () => ({ style: "x" }), HERO_STYLE_NAME: { x: {} } },
   "../runtime": { useRuntime: () => ({}) },
@@ -63,6 +67,9 @@ const NuvioProfilesTab = component(
   "views/settings/account/nuvio-profiles-tab.tsx",
   "NuvioProfilesTab",
 );
+const BottomTabBar = component("views/mobile/bottom-tab-bar.tsx", "BottomTabBar");
+const MobileProfile = component("views/mobile/mobile-profile.tsx", "MobileProfile");
+const ProfileTile = component("views/mobile/mobile-whos-watching.tsx", "ProfileTile");
 
 const menu = { ctrl: { profiles: [] } };
 const places: Record<string, (color: string) => React.ReactNode> = {
@@ -73,6 +80,9 @@ const places: Record<string, (color: string) => React.ReactNode> = {
   "the account menu": () => <AccountMenuPanel {...menu} />,
   "Midnight's account menu": () => <MidnightAccountPanel {...menu} />,
   "the profile settings": () => <NuvioProfilesTab />,
+  "the phone's tab bar": () => <BottomTabBar />,
+  "the phone's profile page": () => <MobileProfile />,
+  "the phone's profile picker": (color) => <ProfileTile profile={{ ...profile, color }} />,
 };
 
 const rgb = (hex: string) => ({
@@ -85,6 +95,7 @@ const LETTERS = { "text-white": "#ffffff", "text-black": "#000000" };
 /** The letters' colour on the avatar a place draws. */
 function lettersOn(place: string, color: string): string {
   Object.assign(nuvio.profiles[0], { avatar_color_hex: color });
+  phone.profile = { ...profile, color };
   const { document } = new JSDOM(renderToStaticMarkup(places[place](color))).window;
   const { r, g, b } = rgb(color);
   const [avatar] = [...document.querySelectorAll<HTMLElement>("[style]")]
@@ -106,6 +117,13 @@ for (const place of Object.keys(places)) {
       assert.equal(lettersOn(place, dark), "#ffffff", dark);
   });
 }
+
+test("a phone without a profile shows its letter in black on the light default colour", () => {
+  phone.profile = null;
+  const { document } = new JSDOM(renderToStaticMarkup(<MobileProfile />)).window;
+  const avatar = [...document.querySelectorAll("span")].find((el) => el.textContent === "G");
+  assert.equal(avatar?.classList.contains("text-black"), true);
+});
 
 test("letters reach 3 to 1 on every colour, and white ones stay wherever they do", () => {
   const steps = Array.from({ length: 16 }, (_, i) => (i * 17).toString(16).padStart(2, "0"));

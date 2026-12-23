@@ -1,6 +1,7 @@
 import { Bookmark, Home, MonitorSmartphone, User } from "lucide-react";
 import { Search } from "@/components/icons/search-icon";
 import type { ComponentType } from "react";
+import { avatarLetters } from "@/lib/avatar-letters";
 import { useProfiles } from "@/lib/profiles";
 import { useT } from "@/lib/i18n";
 import { useMobileRemote } from "./mobile-remote";
@@ -80,7 +81,7 @@ export function BottomTabBar({
               >
                 {t.id === "profile" ? (
                   <span
-                    className="flex h-[23px] w-[23px] items-center justify-center overflow-hidden rounded-full text-[10px] font-bold text-white ring-1 ring-black/10"
+                    className={`flex h-[23px] w-[23px] items-center justify-center overflow-hidden rounded-full text-[10px] font-bold ${avatarLetters(color)} ring-1 ring-black/10`}
                     style={{ background: avatar ? undefined : color }}
                   >
                     {avatar ? (
