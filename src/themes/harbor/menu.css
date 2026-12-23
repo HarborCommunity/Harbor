@@ -125,7 +125,7 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"])
   width: 3px;
   height: 64px;
   border-radius: 3px;
-  background-color: #ffffff4d;
+  background-color: #ffffff66;
   opacity: var(--harbor-menu-shut);
   /* It fades with the panel's start on the way in, and after the panel has gone on the way out. */
   transition:

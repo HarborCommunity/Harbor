@@ -333,6 +333,14 @@ test("the chosen place stands out from the panel and from the place under the mo
   assert.ok(contrast(underMouse, panel) > 1.05, `mouse ${contrast(underMouse, panel)}`);
 });
 
+test("the mark at the window's edge can be told from a black page", () => {
+  const mark = over(
+    colourOf((s) => s.endsWith("[data-harbor-menu-edge]::before")),
+    [0, 0, 0],
+  );
+  assert.ok(contrast(mark, [0, 0, 0]) >= 3, String(contrast(mark, [0, 0, 0])));
+});
+
 test("the page colours wait for their switch", () => {
   const coloured = all.filter((rule) =>
     declarations(rule.body).some(
