@@ -12,6 +12,8 @@ import { useT } from "@/lib/i18n";
 
 const P2P_SEARCHING_DELAY_MS = 6000;
 const P2P_SLOW_DELAY_MS = 25000;
+/** Most add-ons answer sooner, and then these words would only flash. */
+const WAITING_DELAY_MS = 800;
 
 export function AutoPlayTransition({
   meta,
@@ -21,7 +23,7 @@ export function AutoPlayTransition({
   attemptIdx,
   onCancel,
   download = false,
-  waitingFor = null,
+  waitingFor: wantedFrom = null,
 }: {
   meta: Meta;
   episode?: PlayEpisode;
@@ -37,6 +39,16 @@ export function AutoPlayTransition({
   const backdrop = episode?.still || meta.background || meta.poster;
   const [stubNotice, setStubNotice] = useState<string | null>(null);
   const [p2pStage, setP2pStage] = useState<0 | 1 | 2>(0);
+  const [waitedFor, setWaitedFor] = useState<string | null>(null);
+  const waitingFor = wantedFrom && waitedFor === wantedFrom ? wantedFrom : null;
+  useEffect(() => {
+    if (!wantedFrom) return;
+    const timer = window.setTimeout(() => setWaitedFor(wantedFrom), WAITING_DELAY_MS);
+    return () => {
+      window.clearTimeout(timer);
+      setWaitedFor(null);
+    };
+  }, [wantedFrom]);
   useEffect(() => {
     const ev = consumeRecentStubEvent(8000);
     if (!ev) return;

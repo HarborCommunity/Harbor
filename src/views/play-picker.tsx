@@ -103,6 +103,7 @@ import { useImdbId } from "./play-picker/use-imdb-id";
 import { usePipelineResult } from "./play-picker/use-pipeline-result";
 import { animeAbsoluteFromStreamIds } from "@/lib/streams/anime-identity";
 import { oncePerPress, usePickerKeys } from "./play-picker/picker-keys";
+import { useSilentAddons } from "./play-picker/use-silent-addons";
 import { useStreamIds } from "./play-picker/use-stream-ids";
 import { findLocalEpisodeVersions, findLocalMovieVersions } from "@/lib/local-library/versions";
 import { localPlayerSrc } from "@/lib/local-library/player-src";
@@ -117,6 +118,7 @@ import { isLivePlaybackSrc } from "@/lib/player/live-src";
 
 const TIER_ORDER: Tier[] = ["4K_DV", "4K_HDR", "4K", "1080p_HDR", "1080p", "720p", "SD", "ROUGH"];
 
+const NO_STREAMS: ScoredStream[] = [];
 const RESOLVE_TIMEOUT_MS = 150_000;
 
 const TORRENTS_BANNER_DISMISS_KEY = "harbor.stream-picker.torrents-disabled.dismissed.v1";
@@ -990,6 +992,7 @@ export function PlayPicker({
     return () => window.clearTimeout(t);
   }, [streamIds]);
   const addonsSettled = pipelineDone || maxWaitElapsed;
+  const silentAddons = useSilentAddons(addons, addonQuorum, pipelineStartedAt, pipelineDone);
 
   const noStreamIds = addonsSettled && (!streamIds || streamIds.length === 0);
   const noDebrids = addonsSettled && !!streamIds && streamIds.length > 0 && debrids.length === 0;
@@ -1316,7 +1319,7 @@ export function PlayPicker({
         )}
 
         {!addonsSettled && (!filteredPicker || filteredPicker.all.length === 0) && (
-          <CinematicLoader meta={metaForDisplay} />
+          <CinematicLoader meta={metaForDisplay} silent={silentAddons} />
         )}
 
         {result?.debridErrors && result.debridErrors.length > 0 && (
@@ -1382,7 +1385,10 @@ export function PlayPicker({
           !filteredPicker?.noneCached && (
             <PickerEmptyLadder
               meta={meta}
+              otherTitles={animeTitles}
               result={result}
+              streams={filteredPicker?.all ?? NO_STREAMS}
+              silent={silentAddons}
               addonsSettled={addonsSettled}
               pipelineDone={pipelineDone}
               streamIds={streamIds}
@@ -1473,6 +1479,11 @@ export function PlayPicker({
         ) : (
           <>
             {!loading && result && <SourceDiagnostic result={result} />}
+            {allCount > 0 && silentAddons.length > 0 && (
+              <p role="status" className="text-[12.5px] text-ink-muted">
+                {t("Still waiting for {names}", { names: silentAddons.join(", ") })}
+              </p>
+            )}
 
             {!loading && currentPick && (
               <PrimaryCard
