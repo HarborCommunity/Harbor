@@ -683,7 +683,6 @@ const POPUP_SELECTOR = '[role="menu"], [role="listbox"], [data-dropdown-menu]';
 /** Long enough for a window's way out. */
 const CLOSING_MS = 400;
 
-let closing: HTMLElement | null = null;
 /** The button each open window was entered from. */
 const enteredFrom = new WeakMap<HTMLElement, HTMLElement>();
 /** Windows that did nothing when they were asked to close. */
@@ -706,15 +705,8 @@ function openWindow(): HTMLElement | null {
 function offerBackToWindow(event?: KeyboardEvent): boolean {
   const open = openWindow();
   if (!open || deaf.has(open)) return false;
-  if (open === closing) {
-    event?.preventDefault();
-    event?.stopPropagation();
-    return true;
-  }
   const before = open.outerHTML;
-  closing = open;
   window.setTimeout(() => {
-    closing = null;
     if (open.isConnected && isVisible(open)) {
       if (open.outerHTML === before) deaf.add(open);
       return;

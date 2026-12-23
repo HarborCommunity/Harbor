@@ -686,6 +686,14 @@ for (const way of ["key", "remote"]) {
   });
 }
 
+test("two quick presses of Back take two steps in a window", async () => {
+  await show(<Window steps={2} />);
+  press("Escape");
+  press("Escape");
+  assert.equal(document.querySelectorAll("#window").length, 0);
+  assert.equal(pagesLeft, 0);
+});
+
 test("a window that does not answer Back cannot lock anybody in", async () => {
   await show(<Window deaf />);
   press("Escape");
