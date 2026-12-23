@@ -542,7 +542,16 @@ export function usePickHandler({
     void resolveAndOpen(stream, committed, effectiveForceP2p);
   };
 
-  const onPlay = (stream: ScoredStream, committed = true, skipP2pConfirm = false, auto = false) => {
+  const onPlay = (
+    stream: ScoredStream | null,
+    committed = true,
+    skipP2pConfirm = false,
+    auto = false,
+  ) => {
+    if (!stream) {
+      setAutoExhausted(true);
+      return;
+    }
     if (continuation && !isPlaybackActorCurrent(continuation.actor)) {
       setResolveError(playError("The active profile changed. Open the menu again."));
       return;

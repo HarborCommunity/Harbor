@@ -1,4 +1,5 @@
 import discoverWords from "./ko/discover-words";
+import playerWords from "./ko/player-words";
 import readerTools from "./ko/reader-tools";
 import seekSteps from "./ko/seek-steps";
 import searchShortcuts from "./ko/search-shortcuts";
@@ -458,6 +459,7 @@ const ko: Record<string, string> = {
   ...readerTools,
   ...themeHarbor,
   ...discoverWords,
+  ...playerWords,
 };
 
 export default ko;

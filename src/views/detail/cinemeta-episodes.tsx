@@ -3,6 +3,7 @@ import {
   scrollToHeatmapEpisode,
   type HeatmapJump,
 } from "./episode-heatmap-jump";
+import { runtimeMinutes } from "./episode-heatmap-utils";
 import { getViewedSeason, setViewedSeason } from "@/lib/season-view-pref";
 import type { Season } from "@/lib/providers/tmdb";
 import { EpisodeReleaseCountdown } from "@/components/episode-release-countdown";
@@ -32,7 +33,11 @@ import { useLocalAwareSeriesPlay } from "@/lib/local-library/use-series-play";
 import { useT } from "@/lib/i18n";
 import { EpisodeDownloadButton } from "./episode-download-button";
 import { EpisodeReviewsButton } from "./episode-reviews-dialog";
-import { resumeDefaultSeason } from "@/lib/episode-progress";
+import {
+  createEpisodeProgressSnapshot,
+  getEpisodeProgress,
+  resumeDefaultSeason,
+} from "@/lib/episode-progress";
 import { absoluteNumberFor, distinctAbsolute, seasonOffsets } from "@/lib/episode-absolute";
 import { DragStrip } from "@/components/drag-strip";
 import { EpisodeGrid } from "./episode-grid";
@@ -56,10 +61,14 @@ import {
   type CinemetaVideo,
 } from "./episode-groups";
 
+const NO_WATCHED: Set<string> = new Set();
+
 type Translator = (key: string, vars?: Record<string, string | number>) => string;
 
 export function CinemetaEpisodes({
   meta,
+  pageActive,
+  runtime,
   videos,
   stremioWatched,
   resumeSeason,
@@ -76,6 +85,10 @@ export function CinemetaEpisodes({
   scrollRef,
 }: {
   meta: Meta;
+  /** Whether the page lies in front; it stays standing behind the player. */
+  pageActive?: boolean;
+  /** The show's own episode length as the page shows it. */
+  runtime?: string | number | null;
   videos: NonNullable<Meta["videos"]>;
   stremioWatched?: Set<string>;
   resumeSeason?: number;
@@ -312,11 +325,31 @@ export function CinemetaEpisodes({
     });
   }, [grouped, seasons, seasonPosters, t]);
 
-  const progressFor = (g: GridEpisode): Progress => ({
-    ratio: 0,
-    watched: watchedAt(g.season, g.number),
-    startedAt: 0,
-  });
+  // Addons rarely give an episode its own length, so the show's stands in.
+  const showRuntime = runtimeMinutes(runtime ?? meta.runtime);
+  // Saving a position sends no signal, so the way back from the player reads them again.
+  const local = useMemo(createEpisodeProgressSnapshot, [mwVersion, pageActive]);
+  const progressOf = (season: number, number: number, runtime?: number | null): Progress => {
+    const { ratio, startedAt } = getEpisodeProgress(
+      meta.id,
+      season,
+      number,
+      runtime || showRuntime,
+      imdbId ?? null,
+      NO_WATCHED,
+      combinedWatched,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      local,
+    );
+    return { ratio, watched: watchedAt(season, number), startedAt };
+  };
+  const progressFor = (g: GridEpisode) => progressOf(g.season, g.number, g.runtime);
 
   // The grid and the strip read the same model; only the list walks the raw videos, because it
   // shows a description the card layouts would clip away.
@@ -498,6 +531,7 @@ export function CinemetaEpisodes({
                   reviewsImdbId={reviewsImdbId}
                   flatIndex={ep.season == null ? i + 1 : undefined}
                   watched={watchedAt(season, epNumber)}
+                  ratio={progressOf(season, epNumber, ep.runtime).ratio}
                   spoiler={spoilerFor(gridEpisodes[i])}
                   onContextMenu={openWatchedMenu}
                 />
@@ -533,6 +567,7 @@ export function CinemetaEpisodeRow({
   absoluteNumber,
   reviewsImdbId,
   watched = false,
+  ratio = 0,
   spoiler,
   onContextMenu,
 }: {
@@ -543,6 +578,8 @@ export function CinemetaEpisodeRow({
   absoluteNumber?: number;
   reviewsImdbId?: string | null;
   watched?: boolean;
+  /** How much of the episode was seen, 0 to 1. */
+  ratio?: number;
   spoiler: SpoilerMask;
   onContextMenu?: (e: React.MouseEvent, season: number, episode: number, watched: boolean) => void;
 }) {
@@ -611,6 +648,15 @@ export function CinemetaEpisodeRow({
             <span className="absolute end-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-accent text-canvas shadow-[0_2px_8px_rgba(0,0,0,0.4)]">
               <Check size={13} strokeWidth={3} />
             </span>
+          )}
+          {!watched && ratio > 0.01 && (
+            <div className="absolute inset-x-0 bottom-0 h-[3px] bg-black/55">
+              <div
+                data-episode-progress
+                className="h-full bg-accent"
+                style={{ width: `${Math.max(2, ratio * 100)}%` }}
+              />
+            </div>
           )}
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">

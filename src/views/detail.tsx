@@ -215,6 +215,7 @@ import { notifyTrackerStatusChanged } from "@/lib/tracker-status-events";
 import { SeriesEpisodes } from "./detail/series-episodes";
 import { nextEpisodeAfter } from "@/lib/series-episodes";
 import { CinemetaEpisodes } from "./detail/cinemeta-episodes";
+import { startsInTheMiddle } from "./detail/left-in-the-middle";
 import { AnimeEpisodes } from "./detail/anime-episodes";
 import { animeSeasonKey } from "./detail/anime-episodes/anime-season-key";
 import { EpisodeHeatmap, type EpisodeHeatmapEpisodeInfo } from "./detail/episode-heatmap";
@@ -2764,7 +2765,9 @@ function DetailContent({
               lastPlay.season,
             e: animeResumeTarget?.imdbEpisode ?? lastPlay.episode,
           })
-        : t("Play");
+        : !isSeries && startsInTheMiddle(readResumeEntry(meta.id), settings)
+          ? t("Resume")
+          : t("Play");
 
   const isDroppableSeries =
     !liveContext &&
@@ -3500,6 +3503,8 @@ function DetailContent({
             <FadeInUp>
               <CinemetaEpisodes
                 meta={playMeta}
+                pageActive={active}
+                runtime={runtime}
                 tmdbTvId={
                   detail?.tmdbTvId ??
                   (detail?.kind === "tv" && detail.id > 0 ? detail.id : undefined)

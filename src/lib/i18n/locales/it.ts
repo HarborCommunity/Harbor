@@ -1,4 +1,5 @@
 import discoverWords from "./it/discover-words";
+import playerWords from "./it/player-words";
 import readerTools from "./it/reader-tools";
 import seekSteps from "./it/seek-steps";
 import searchShortcuts from "./it/search-shortcuts";
@@ -456,6 +457,7 @@ const it: Record<string, string> = {
   ...readerTools,
   ...themeHarbor,
   ...discoverWords,
+  ...playerWords,
 };
 
 export default it;

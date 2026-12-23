@@ -40,6 +40,7 @@ function loadExtras(
     },
     "@/lib/hotkeys": hotkeys,
     "@/lib/player/overlay-dismiss": { watchOutsideMouseDown: () => () => {} },
+    "../menu-keys": { PlayerMenuKeys: () => null },
     "@/lib/settings": { useSettings: () => ({ settings: { hotkeys: {}, ...settings }, update }) },
     "@/lib/settings/defaults": { DEFAULT: { clipLengthSec: 30 } },
     "@/lib/seek-step": seekStep,

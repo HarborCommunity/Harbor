@@ -1,4 +1,5 @@
 import discoverWords from "./en/discover-words";
+import playerWords from "./en/player-words";
 import readerTools from "./en/reader-tools";
 import ebookPdf from "./en/ebook-pdf";
 import searchShortcuts from "./en/search-shortcuts";
@@ -521,6 +522,7 @@ const en: Record<string, string> = {
   ...readerTools,
   ...themeHarbor,
   ...discoverWords,
+  ...playerWords,
 };
 
 export default en;

@@ -1,4 +1,5 @@
 import discoverWords from "./ar/discover-words";
+import playerWords from "./ar/player-words";
 import readerTools from "./ar/reader-tools";
 import seekSteps from "./ar/seek-steps";
 import searchShortcuts from "./ar/search-shortcuts";
@@ -513,6 +514,7 @@ const ar: Record<string, string> = {
   ...readerTools,
   ...themeHarbor,
   ...discoverWords,
+  ...playerWords,
 };
 
 export default ar;

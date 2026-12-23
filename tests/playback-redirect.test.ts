@@ -166,7 +166,8 @@ function pickerHarness(
 ) {
   const opened: any[] = [],
     history: any[] = [],
-    downloads: any[] = [];
+    downloads: any[] = [],
+    exhausted: boolean[] = [];
   let lookups = 0;
   let redirect = async () => finalUrl;
   const h = hookHarness("src/views/play-picker/use-pick-handler.ts", "usePickHandler", {
@@ -245,7 +246,7 @@ function pickerHarness(
     autoCandidatesLength: 1,
     autoFiredRef: { current: false },
     setAutoAttemptIdx: noop,
-    setAutoExhausted: noop,
+    setAutoExhausted: (value: boolean) => exhausted.push(value),
     setFailedStreams: noop,
     setResolveError: noop,
     setResolving: noop,
@@ -256,6 +257,7 @@ function pickerHarness(
     opened,
     history,
     downloads,
+    exhausted,
     get lookups() {
       return lookups;
     },
@@ -274,6 +276,14 @@ test("manual selection loads the final URL and preserves the original source in 
   assert.equal(h.opened[0].historyUrl, original);
   assert.equal(h.history[0].url, original);
   assert.equal(h.opened[0].autoFired, false);
+});
+
+test("autoplay with every source tried says so and opens nothing", async () => {
+  const h = pickerHarness();
+  h.api.onPlay(null, false, false, true);
+  await flushPromises();
+  assert.deepEqual(h.exhausted, [true]);
+  assert.equal(h.opened.length, 0);
 });
 
 test("manual Torrentio selection supersedes a pending AIOStreams resolution", async () => {
