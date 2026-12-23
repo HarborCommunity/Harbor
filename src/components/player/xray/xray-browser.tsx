@@ -1,9 +1,10 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type RefObject } from "react";
 import { X } from "lucide-react";
 import { UiIcon } from "@/components/ui-icon";
 import type { Meta } from "@/lib/cinemeta";
 import type { CrewEntry, TmdbDetail } from "@/lib/providers/tmdb";
 import { useT } from "@/lib/i18n";
+import { PlayerMenuKeys } from "../menu-keys";
 import { XrayTile, type XrayPerson } from "./xray-actor-card";
 import { XrayAbout } from "./xray-about";
 import { XrayScene } from "./xray-scene";
@@ -67,6 +68,7 @@ export function XrayBrowser({
   onPlayVideo,
   onOpenPerson,
   onClose,
+  returnTo,
 }: {
   meta: Meta;
   details: TmdbDetail | null;
@@ -74,6 +76,7 @@ export function XrayBrowser({
   onOpenPerson: (person: XrayPerson) => void;
   onPlayVideo?: (ytId: string, name: string) => void;
   onClose: () => void;
+  returnTo: RefObject<HTMLElement | null>;
 }) {
   const t = useT();
   const cast = useMemo(() => castPeople(details), [details]);
@@ -93,7 +96,11 @@ export function XrayBrowser({
   );
 
   return (
-    <div className="pointer-events-auto absolute inset-0 z-50 flex flex-col bg-black/85 backdrop-blur-2xl animate-xray-open motion-reduce:animate-none">
+    <div
+      data-tv-focus-scope
+      className="pointer-events-auto absolute inset-0 z-50 flex flex-col bg-black/85 backdrop-blur-2xl animate-xray-open motion-reduce:animate-none"
+    >
+      <PlayerMenuKeys onClose={onClose} returnTo={returnTo} />
       <header className="flex items-center gap-5 px-6 pt-14 sm:px-9">
         <span className="flex shrink-0 items-center gap-1.5 text-[12px] font-bold uppercase tracking-[0.24em] text-white">
           <UiIcon name="xray" className="h-[15px] w-[15px] text-accent" /> {t("X-Ray")}

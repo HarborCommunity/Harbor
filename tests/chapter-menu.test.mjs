@@ -65,6 +65,7 @@ function harness(chapters, positionSec = 0) {
     },
     "./transport-utils": { fmtTime: (value) => `${value}s` },
     "./tooltip": { Tooltip: ({ children }) => children },
+    "../menu-keys": { PlayerMenuKeys: "menu-keys" },
     // The shared helper also notes the dismissal so the player underneath does
     // not read the closing click as a tap. Seeing it here is the parity claim.
     "@/lib/player/overlay-dismiss": {
@@ -110,18 +111,19 @@ function harness(chapters, positionSec = 0) {
     tree = api.ChapterMenu(props);
     effects.splice(0).forEach((fn) => fn());
   };
-  const buttons = () => {
+  const all = (type) => {
     const result = [];
     const visit = (node) => {
       if (Array.isArray(node)) node.forEach(visit);
       else if (node?.props) {
-        if (node.type === "button") result.push(node);
+        if (node.type === type) result.push(node);
         visit(node.props.children);
       }
     };
     visit(tree);
     return result;
   };
+  const buttons = () => all("button");
   render();
   return {
     render,
@@ -131,6 +133,8 @@ function harness(chapters, positionSec = 0) {
     dismissals,
     events,
     empty: () => tree === null,
+    // How Escape reaches the menu is in player-menu-keys.test.ts.
+    escape: () => all("menu-keys")[0].props.onClose(),
     toggle() {
       buttons()[0].props.onClick();
       render();
@@ -183,7 +187,7 @@ test("Escape and outside clicks close chapters and remove listeners", () => {
   h.events.get("mousedown")({ target: "inside" });
   assert.equal(h.changes.at(-1), true);
   assert.equal(h.dismissals.length, 1);
-  h.events.get("keydown")({ key: "Escape" });
+  h.escape();
   h.render();
   assert.equal(h.events.size, 0);
   h.toggle();

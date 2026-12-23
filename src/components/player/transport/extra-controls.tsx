@@ -30,6 +30,7 @@ import { DEFAULT } from "@/lib/settings/defaults";
 import { jumpTargets, setJumpMarksPinned } from "@/lib/player/jump-marks";
 import { subscribeThumbnails, thumbCacheGet } from "@/lib/trickplay";
 import { watchOutsideMouseDown } from "@/lib/player/overlay-dismiss";
+import { PlayerMenuKeys } from "../menu-keys";
 import { useSettings } from "@/lib/settings";
 import { fmtTime } from "./transport-utils";
 import type { PlayerControlId } from "@/lib/player-chrome";
@@ -218,21 +219,9 @@ function AbLoopButton({ ctx }: { ctx: ExtraControlCtx }) {
   }, [open, onMenuOpenChange]);
   useEffect(() => {
     if (!open) return;
-    const stopOutside = watchOutsideMouseDown((e) => {
+    return watchOutsideMouseDown((e) => {
       if (!wrap.current?.contains(e.target as Node)) setOpen(false);
     });
-    // Capture and stop Escape so closing the menu never also reaches the player's close key.
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      setOpen(false);
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => {
-      stopOutside();
-      window.removeEventListener("keydown", onKey, true);
-    };
   }, [open]);
   const a = loop?.a ?? null;
   const b = loop?.b ?? null;
@@ -275,9 +264,11 @@ function AbLoopButton({ ctx }: { ctx: ExtraControlCtx }) {
       </Tooltip>
       {open && (
         <div
+          data-tv-focus-scope
           role="menu"
           className="absolute bottom-[calc(100%+12px)] left-1/2 z-30 w-60 -translate-x-1/2 rounded-md bg-elevated p-1.5 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)] animate-menu-pop"
         >
+          <PlayerMenuKeys onClose={() => setOpen(false)} />
           <div className="px-2.5 pb-1.5 pt-1">
             <div className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-ink-subtle">
               {t("A-B loop")}
@@ -327,20 +318,9 @@ function ClipButton({ ctx }: { ctx: ExtraControlCtx }) {
   }, [open, onMenuOpenChange]);
   useEffect(() => {
     if (!open) return;
-    const stopOutside = watchOutsideMouseDown((e) => {
+    return watchOutsideMouseDown((e) => {
       if (!wrap.current?.contains(e.target as Node)) setOpen(false);
     });
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      setOpen(false);
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => {
-      stopOutside();
-      window.removeEventListener("keydown", onKey, true);
-    };
   }, [open]);
   useEffect(
     () => () => {
@@ -405,9 +385,11 @@ function ClipButton({ ctx }: { ctx: ExtraControlCtx }) {
       </Tooltip>
       {open && (
         <div
+          data-tv-focus-scope
           role="menu"
           className="absolute bottom-[calc(100%+12px)] left-1/2 z-30 w-60 -translate-x-1/2 rounded-md bg-elevated p-1.5 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)] animate-menu-pop"
         >
+          <PlayerMenuKeys onClose={() => setOpen(false)} />
           <div className="px-2.5 pb-1 pt-1 text-[10.5px] font-semibold uppercase tracking-[0.2em] text-ink-subtle">
             {t("Save video clip")}
           </div>
@@ -496,20 +478,9 @@ function JumpDigits({ ctx }: { ctx: ExtraControlCtx }) {
   }, [open, onMenuOpenChange]);
   useEffect(() => {
     if (!open) return;
-    const stopOutside = watchOutsideMouseDown((e) => {
+    return watchOutsideMouseDown((e) => {
       if (!wrap.current?.contains(e.target as Node)) setOpen(false);
     });
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      setOpen(false);
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => {
-      stopOutside();
-      window.removeEventListener("keydown", onKey, true);
-    };
   }, [open]);
   const showMarks = hovered && !open && !!jump && dur > 0;
   useEffect(() => {
@@ -550,9 +521,11 @@ function JumpDigits({ ctx }: { ctx: ExtraControlCtx }) {
       </Tooltip>
       {open && jump && (
         <div
+          data-tv-focus-scope
           role="menu"
           className="absolute bottom-[calc(100%+6px)] left-1/2 z-30 flex max-h-[min(80vh,calc(100vh-48px))] w-[min(14rem,33vw)] -translate-x-1/2 flex-col overflow-hidden rounded-md bg-elevated p-2.5 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)] animate-menu-pop"
         >
+          <PlayerMenuKeys onClose={() => setOpen(false)} />
           <div className="shrink-0 px-1 pb-2 text-[10.5px] font-semibold uppercase tracking-[0.2em] text-ink-subtle">
             {t("Jump through video 0-9")}
           </div>

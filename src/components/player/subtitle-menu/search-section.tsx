@@ -21,6 +21,7 @@ import {
 } from "@/lib/subtitles/title-search";
 import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
+import { PlayerMenuKeys } from "../menu-keys";
 import { useSubtitleContext } from "./subtitle-context-store";
 import type { SubtitleMenuProps } from "./types";
 import { isVeryNewRelease } from "./utils";
@@ -502,6 +503,9 @@ export function SearchSection(
             >
               <X size={13} strokeWidth={2.4} />
             </button>
+          )}
+          {suggestOpen && (suggestLoading || suggestions.length > 0) && (
+            <PlayerMenuKeys nested onClose={() => setSuggestOpen(false)} />
           )}
           {suggestOpen && (
             <TitleSuggestDropdown

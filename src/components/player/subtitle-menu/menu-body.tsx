@@ -225,6 +225,7 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
         {/* Language sidebar */}
         <aside className="flex w-[128px] shrink-0 flex-col gap-0.5 overflow-y-auto border-e border-edge-soft bg-canvas/30 p-2">
           <button
+            data-tv-initial-focus
             onClick={() => {
               if (offSelected) return;
               onSelect(null);
@@ -275,6 +276,7 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
           )}
           {groups.length > 1 && (
             <button
+              data-tv-initial-focus={allLangs || undefined}
               onClick={() => {
                 setActiveLang(ALL_LANGS);
                 setSearchFocusLang(null);
@@ -299,6 +301,7 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
             return (
               <button
                 key={g.langKey}
+                data-tv-initial-focus={isActive || undefined}
                 onClick={() => {
                   setActiveLang(g.langKey);
                   setSearchFocusLang(null);
