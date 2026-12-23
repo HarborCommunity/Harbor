@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { TvMenuKeys } from "@/components/tv-modal-close";
 import snip404 from "@/assets/snip404.svg";
 import { HarborMark } from "@/components/icons/harbor-mark";
 import { submitErrorReport } from "@/lib/bug-report";
@@ -174,9 +175,18 @@ export function ErrorView() {
 
   return (
     <div
+      role="dialog"
+      aria-label={t("Oops..")}
+      data-tv-focus-scope
       className="fixed inset-0 z-[200] flex flex-col items-stretch overflow-y-auto bg-canvas lg:flex-row lg:items-center lg:overflow-hidden"
       style={{ animation: "harbor-fade-in 280ms cubic-bezier(0.32, 0.72, 0.24, 1) both" }}
     >
+      <TvMenuKeys
+        onClose={() => {
+          if (error.fatal) window.location.reload();
+          else setError(null);
+        }}
+      />
       <div
         data-tauri-drag-region
         className="pointer-events-none absolute start-5 top-4 z-10 flex select-none items-center gap-1 text-ink sm:start-7 sm:top-5"

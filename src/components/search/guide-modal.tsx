@@ -1,6 +1,7 @@
 import { Loader2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
+import { TvMenuKeys } from "@/components/tv-modal-close";
 import type { Meta } from "@/lib/cinemeta";
 import { getCachedPlaylist } from "@/lib/iptv/store";
 import { usePlaylists } from "@/lib/iptv/playlists-store";
@@ -73,7 +74,13 @@ export function GuideModal({ onClose }: { onClose: () => void }) {
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[260] flex flex-col bg-canvas/95 backdrop-blur-xl">
+    <div
+      role="dialog"
+      aria-label={t("TV Guide")}
+      data-tv-focus-scope
+      className="fixed inset-0 z-[260] flex flex-col bg-canvas/95 backdrop-blur-xl"
+    >
+      <TvMenuKeys onClose={onClose} />
       <header className="flex shrink-0 items-center justify-between gap-4 border-b border-edge-soft/40 px-8 py-5">
         <div className="flex items-center gap-4">
           <h2 className="font-display text-[22px] font-medium tracking-tight text-ink">
