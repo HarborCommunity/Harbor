@@ -61,7 +61,7 @@ const OFF = {
   reader: onItself("bg-raised", "bg-canvas"),
   addons: onItself("bg-edge/70 ring-1 ring-inset ring-edge-soft", "bg-ink"),
   "next episode": onItself("w-12 bg-elevated ring-1 ring-edge-soft", "bg-white"),
-  surprise: onItself("w-9 bg-ink/20", "bg-white"),
+  surprise: inside("w-9 bg-ink/20", "bg-white"),
   shaders: onItself("border-2 border-transparent bg-edge", "bg-canvas"),
   casting: inside("bg-raised ring-1 ring-inset ring-edge", "bg-white"),
   books: `<button role="switch" aria-checked="false" class="ebook-source-switch"><span class="ebook-source-switch-knob"></span></button>`,
