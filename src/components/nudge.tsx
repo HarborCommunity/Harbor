@@ -7,13 +7,19 @@ import { useView } from "@/lib/view";
 
 const KEY = "tmdb-nudge";
 
-export function TmdbNudge({ suppress }: { suppress?: boolean } = {}) {
+export function useTmdbNudgeShown(suppress = false): boolean {
   const { settings } = useSettings();
-  const { isDismissed, dismiss } = useOnboarding();
+  const { isDismissed } = useOnboarding();
+  return !settings.tmdbKey && !isDismissed(KEY) && !suppress;
+}
+
+export function TmdbNudge() {
+  const shown = useTmdbNudgeShown();
+  const { dismiss } = useOnboarding();
   const { openSettings } = useView();
   const t = useT();
 
-  if (settings.tmdbKey || isDismissed(KEY) || suppress) return null;
+  if (!shown) return null;
 
   return (
     <div className="group animate-nudge-in flex items-center gap-4 rounded-2xl border border-edge-soft bg-elevated/95 px-5 py-4 backdrop-blur-md shadow-[0_18px_50px_-20px_rgba(0,0,0,0.6)]">

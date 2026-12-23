@@ -1,5 +1,9 @@
 import readerTools from "./id/reader-tools";
 import seekSteps from "./id/seek-steps";
+import searchShortcuts from "./id/search-shortcuts";
+import torboxLibrary from "./id/torbox-library";
+import noSources from "./id/no-sources";
+import libraryDetails from "./id/library-details";
 import episodeHeatmap from "./id/episode-heatmap";
 import reviews from "./id/reviews";
 import playOrders from "./id/play-orders";
@@ -122,6 +126,10 @@ const id: Record<string, string> = {
     "Batas usia dan keterangan konten saat pemutaran dimulai.",
   ...gameCommunity,
   ...episodeHeatmap,
+  ...searchShortcuts,
+  ...torboxLibrary,
+  ...noSources,
+  ...libraryDetails,
   ...torrentDialog,
   "nav.games": "Game",
   "games.explore": "Jelajahi",

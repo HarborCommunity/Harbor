@@ -34,9 +34,11 @@ import {
   addonsBeforeTmdb,
   addonTopMatch,
   animeTopMatch,
+  exactTopMatch,
   isMusicVideo,
   prioritizedTopMatch,
   sameSearchTitle,
+  titleKey,
 } from "@/lib/search-top-match";
 import { searchManga } from "@/lib/manga/api";
 import type { MangaSummary } from "@/lib/manga/model";
@@ -110,13 +112,8 @@ type TitledMeta = { name?: string; releaseInfo?: string };
 function dedupeByTitle<T extends TitledMeta>(list: T[]): T[] {
   const seen = new Map<string, T[]>();
   const out: T[] = [];
-  const norm = (s: string) =>
-    s
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, " ")
-      .trim();
   for (const m of list) {
-    const key = norm(m.name ?? "");
+    const key = titleKey(m.name ?? "");
     if (!key) {
       out.push(m);
       continue;
@@ -153,13 +150,6 @@ function upsertAddonQuery(list: AddonQuery[], q: AddonQuery): AddonQuery[] {
   const next = list.slice();
   next[at] = q;
   return next;
-}
-
-function normShow(s: string): string {
-  return s
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
 }
 
 function loadRecent(): string[] {
@@ -292,9 +282,11 @@ export function SearchProvider({ children }: { children: ReactNode }) {
         ? explicitSearchChain
         : ["__default_search_addons__", "tmdb"];
       let searchAddons: Addon[] = [];
+      let hasMetadataAddon: boolean | null = null;
       const addonsP = ensureAddons().then((addons) => {
         signal.throwIfAborted();
         const metadata = orderedMetadataAddons(addons, metadataOrder);
+        hasMetadataAddon = metadata.length > 0;
         const keys = new Set(metadata.map((addon) => addon.transportUrl));
         searchAddons = [...metadata, ...addons.filter((addon) => !keys.has(addon.transportUrl))];
         return searchAddons;
@@ -403,6 +395,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
       let settled = false;
       let found = false;
       const filmsPending = new Set(["tmdb", "cinemeta"]);
+      let animePending = true;
       let animeFirst: SearchResults["topMatch"] = null;
       let firstPlace: SearchResults["topMatch"] = null;
       const publish = () => {
@@ -425,10 +418,10 @@ export function SearchProvider({ children }: { children: ReactNode }) {
           intent: null,
         };
         const animeTitleSet = new Set(
-          acc.anime.filter((a) => !isMusicVideo(a)).map((a) => normShow(a.name)),
+          acc.anime.filter((a) => !isMusicVideo(a)).map((a) => titleKey(a.name)),
         );
         const notAnimeDupe = (m: { name?: string }) =>
-          animeTitleSet.size === 0 || !animeTitleSet.has(normShow(m.name ?? ""));
+          animeTitleSet.size === 0 || !animeTitleSet.has(titleKey(m.name ?? ""));
         const dropAnime = <T extends { id: string }>(list: T[]): T[] =>
           settings.hideContent.anime ? list.filter((m) => !metaLooksAnime(m)) : list;
         const foundMovies = dedupeByTitle(
@@ -494,8 +487,17 @@ export function SearchProvider({ children }: { children: ReactNode }) {
           const certain =
             filmsPending.size === 0 ||
             animeTopMatch(acc.anime, trimmed, [[trimmed]])?.meta.id === animeTop.meta.id;
-          if (certain) animeFirst = animeTop;
-          topMatch = certain ? animeTop : firstPlace;
+          // A title of exactly the typed name keeps it as well, so when the best hit changes after
+          // one took the place from the anime, the anime does not come back.
+          const free = certain && !sameSearchTitle(firstPlace?.meta.name, trimmed);
+          if (free) animeFirst = animeTop;
+          topMatch = free ? animeTop : firstPlace;
+        }
+        // A guest has nobody who ranks the titles. The typed name itself decides then, once it is
+        // known that no anime and no add-on will.
+        const nobodyRanks = !settings.tmdbKey && hasMetadataAddon === false;
+        if (!topMatch && nobodyRanks && !animePending) {
+          topMatch = exactTopMatch(dropAnime(acc.cine.movies), dropAnime(acc.cine.series), trimmed);
         }
         firstPlace = topMatch;
         const next: SearchResults = {
@@ -530,6 +532,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
       });
       void animePromise.then((a) => {
         acc.anime = a;
+        animePending = false;
         publish();
       });
       void mangaPromise.then((m) => {

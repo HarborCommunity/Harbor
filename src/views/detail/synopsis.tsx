@@ -57,6 +57,7 @@ export function Synopsis({ text, stableHeight = false }: { text: string; stableH
     <div className="max-w-3xl">
       <p
         ref={ref}
+        dir="auto"
         data-tauri-drag-region="false"
         tabIndex={scrollable ? 0 : undefined}
         role={scrollable ? "region" : undefined}

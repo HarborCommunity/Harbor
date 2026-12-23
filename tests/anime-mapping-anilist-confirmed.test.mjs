@@ -108,6 +108,7 @@ function harness({ arm = null, anizip = null, kitsu = null }, clock = { now: 0 }
       "@/lib/safe-fetch": { safeFetch },
       "@/lib/addons-store/adult-filter": { adultContentHidden: () => false },
       "@/lib/episode-text-language": { episodeTextLanguage: () => "en" },
+      "@/lib/html-text": { decodeEntities: (text) => text },
       "@/lib/request-scheduler": { createRequestScheduler },
       "@/lib/media-cache": memoryMediaCache(),
       "./source-fingerprint": { sourceFingerprint: (value) => JSON.stringify(value) },

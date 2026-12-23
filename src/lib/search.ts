@@ -105,8 +105,8 @@ export type SearchResults = {
 };
 
 export type SearchIntent =
-  | { kind: "year"; year: number; label: string }
-  | { kind: "genre"; genre: string; mediaType: "movie" | "tv"; label: string }
+  | { kind: "year"; year: number }
+  | { kind: "genre"; genre: string; mediaType: "movie" | "tv" }
   | null;
 
 export function searchLiveTvChannels(
@@ -571,18 +571,18 @@ export function detectIntent(query: string): SearchIntent {
   const yearMatch = q.match(/^(19|20)\d{2}$/);
   if (yearMatch) {
     const year = parseInt(q, 10);
-    return { kind: "year", year, label: `Movies from ${year}` };
+    return { kind: "year", year };
   }
 
   const lower = q.toLowerCase();
   for (const [name] of Object.entries(MOVIE_GENRES)) {
     if (lower === name.toLowerCase() || lower === `${name.toLowerCase()} movies`) {
-      return { kind: "genre", genre: name, mediaType: "movie", label: `${name} movies` };
+      return { kind: "genre", genre: name, mediaType: "movie" };
     }
   }
   for (const [name] of Object.entries(TV_GENRES)) {
     if (lower === name.toLowerCase() || lower === `${name.toLowerCase()} shows`) {
-      return { kind: "genre", genre: name, mediaType: "tv", label: `${name} shows` };
+      return { kind: "genre", genre: name, mediaType: "tv" };
     }
   }
 

@@ -65,7 +65,10 @@ const NOTHING = {
 
 // The real provider on the real installation store. Every source is a promise the test settles,
 // and the typing pause is a timer the test fires.
-async function mountSearch(t, { settings = {}, hiddenTabs = {}, localAddons = [] } = {}) {
+async function mountSearch(
+  t,
+  { settings = {}, hiddenTabs = {}, localAddons = [], addons = [] } = {},
+) {
   const dom = new JSDOM("<!doctype html><div id='app'></div>");
   Object.assign(globalThis, {
     window: dom.window,
@@ -102,7 +105,7 @@ async function mountSearch(t, { settings = {}, hiddenTabs = {}, localAddons = []
       react: React,
       "react/jsx-runtime": require("react/jsx-runtime"),
       "./search-context-state": load("src/lib/search-context-state.ts", { react: React }),
-      "@/lib/addons": { gatherCatalogAddons: async () => [] },
+      "@/lib/addons": { gatherCatalogAddons: async () => addons },
       "@/lib/anilist/character": { anilistCharacterSearch: source("characters") },
       "@/lib/anime-detect": { metaLooksAnime: () => false },
       "@/lib/auth": { useAuth: () => ({ authKey: null }) },
@@ -300,7 +303,7 @@ test("a search that finds nothing keeps the loading rows to the end", async (t) 
 
 test("everything the panel can show takes the place of the loading rows", async (t) => {
   for (const [what, part] of [
-    ["intent", { intent: { kind: "year", year: 1984, label: "Movies from 1984" } }],
+    ["intent", { intent: { kind: "year", year: 1984 } }],
     ["tmdbUnavailable", { tmdbUnavailable: true }],
     ["people", { people: [{ id: 1, name: "Denis Villeneuve" }] }],
   ]) {
@@ -504,4 +507,208 @@ test("a search that found something does not wait for music, eBooks and sports",
   assert.equal(search.status(), "done");
   await search.answer("music", [{ id: "1", title: OUTSIDE.music }]);
   assert.equal(search.results()?.music.length, 1);
+});
+
+test("an anime hides no film that only shares its script or its number", async (t) => {
+  for (const [typed, own, films] of [
+    ["дюна", "進撃の巨人", ["Дюна", "Дюна 2", "Брат 2", "كثيب"]],
+    ["2", "進撃の巨人 2", ["Дюна 2", "Брат 2"]],
+    ["???", "!!!", ["???"]],
+  ]) {
+    await t.test(own, async (t) => {
+      const search = await mountSearch(t);
+      await search.installation({});
+      await search.search(typed);
+      await search.answer("anime", [anime(own)]);
+      await search.answer("cinemeta", titles(...films.map((name, i) => film(`tt${i}`, name))));
+      assert.deepEqual(
+        search.results().movies.map((m) => m.name),
+        films,
+      );
+    });
+  }
+});
+
+test("the same film in another script is shown once", async (t) => {
+  const search = await mountSearch(t);
+  await search.installation({});
+  await search.search("дюна");
+  const from = (id, releaseInfo) => ({ ...film(id, "Дюна"), releaseInfo });
+  await search.answer("cinemeta", titles(from("tt1", "2021")));
+  await search.answer("addons", titles(from("tt1160419", "2021"), from("tt2", "1984")));
+  assert.deepEqual(
+    search.results().movies.map((m) => m.releaseInfo),
+    ["2021", "1984"],
+  );
+});
+
+test("an anime that gave the first place to the film of its name does not take it back", async (t) => {
+  const naruto = { ...film("tt0409591", "Naruto"), type: "series" };
+  const other = film("tt0988824", "Naruto Shippuden");
+  const addon = { manifest: { id: "one", resources: ["meta"] }, transportUrl: "one" };
+  const answers = {
+    anime: [anime("Naruto")],
+    tmdb: { ...tmdb(other), query: "naruto" },
+    addons: { movies: [], series: [{ ...naruto, addonOrigin: { id: "one" } }] },
+  };
+  for (const order of orders(["tmdb", "anime", "cinemeta", "addons"])) {
+    const search = await mountSearch(t, {
+      settings: { searchTmdbTopMatch: true },
+      addons: [addon],
+    });
+    await search.installation({});
+    await search.search("naruto");
+    const seen = [];
+    for (const name of order) {
+      await search.answer(name, answers[name]);
+      const id = search.results()?.topMatch?.meta.id;
+      if (id && id !== seen.at(-1)) seen.push(id);
+    }
+    assert.equal(new Set(seen).size, seen.length, `${order.join(", ")}: ${seen.join(", ")}`);
+    assert.notEqual(seen.at(-1), other.id, order.join(", "));
+  }
+});
+
+test("film sources that never answer do not keep the anime waiting for ever", async (t) => {
+  const search = await mountSearch(t);
+  await search.installation({});
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  await search.search("demon slayer");
+  await search.answer("anime", [anime("Demon Slayer: Kimetsu no Yaiba")]);
+  assert.equal(search.results()?.topMatch, null);
+  await React.act(async () => t.mock.timers.tick(8000));
+  assert.equal(search.results()?.topMatch?.meta.name, "Demon Slayer: Kimetsu no Yaiba");
+  assert.equal(search.status(), "done");
+});
+
+test("the first place without anime is the best hit of what is asked", async (t) => {
+  const spider = film("tt1", "Spider-Man");
+  for (const options of [
+    { hiddenTabs: { anime: true } },
+    { settings: { hideContent: { anime: true } } },
+    { settings: { addonOnlyMetadata: true } },
+  ]) {
+    const search = await mountSearch(t, {
+      ...options,
+      settings: { searchTmdbTopMatch: true, ...options.settings },
+    });
+    await search.installation({});
+    await search.search("spider");
+    assert.ok(!search.asked().includes("anime"));
+    await search.answer("tmdb", { ...tmdb(spider), query: "spider" });
+    assert.equal(search.results()?.topMatch?.meta.name, "Spider-Man");
+  }
+});
+
+test("a first place does not follow into the next typed word", async (t) => {
+  const search = await mountSearch(t);
+  await search.installation({});
+  await search.search("naruto");
+  await search.answer("anime", [anime("Naruto")]);
+  assert.equal(search.results()?.topMatch?.meta.name, "Naruto");
+  await search.search("naruto the");
+  assert.equal(search.results(), null);
+  await search.answer("cinemeta", titles(film("tt1", "Naruto the Movie")));
+  await search.answer("tmdb");
+  assert.equal(search.results()?.topMatch, null);
+});
+
+const show = (id, name) => ({ id, type: "series", name });
+const TITLE_SOURCES = ["tmdb", "anime", "cinemeta", "addons"];
+
+/** Every id that stood in first place, in turn, and what had answered when the first one came. */
+async function guestPlaces(t, query, answers, order, { settings = {}, addons = [] } = {}) {
+  const search = await mountSearch(t, {
+    settings: { tmdbKey: "", searchTmdbTopMatch: true, ...settings },
+    addons,
+  });
+  await search.installation({});
+  await search.search(query);
+  const seen = [];
+  let answered = null;
+  for (const [i, name] of order.entries()) {
+    await search.answer(name, name === "tmdb" ? { ...NOTHING.tmdb, query } : answers[name]);
+    const id = search.results()?.topMatch?.meta.id ?? null;
+    if (id) answered ??= order.slice(0, i + 1);
+    if (id !== (seen.at(-1) ?? null)) seen.push(id);
+  }
+  return { seen, answered, topMatch: search.results()?.topMatch };
+}
+
+test("a guest who types an exact name gets that title in the first place", async (t) => {
+  const other = film("tt9", "Dune: Part Two");
+  for (const [what, query, answers, wanted] of [
+    [
+      "the better placed film of that name",
+      "dune",
+      { cinemeta: titles(other, film("tt1", "Dune"), film("tt2", "DUNE")) },
+      "tt1",
+    ],
+    [
+      "a series no film shares its name with",
+      "breaking bad",
+      { cinemeta: { movies: [film("tt3", "El Camino")], series: [show("tt4", "Breaking Bad")] } },
+      "tt4",
+    ],
+    [
+      "the film when both stand equally high",
+      "fargo",
+      { cinemeta: { movies: [film("tt5", "Fargo")], series: [show("tt6", "Fargo")] } },
+      "tt5",
+    ],
+    [
+      "the series when it stands higher",
+      "fargo",
+      { cinemeta: { movies: [other, film("tt5", "Fargo")], series: [show("tt6", "Fargo")] } },
+      "tt6",
+    ],
+    [
+      "the film and not the music video",
+      "dune",
+      { cinemeta: titles(film("tt1", "Dune")), anime: [anime("DUNE", "MUSIC")] },
+      "tt1",
+    ],
+    [
+      "the anime of that name",
+      "naruto",
+      { cinemeta: titles(film("tt7", "Naruto")), anime: [anime("Naruto")] },
+      "mal:1",
+    ],
+    ["nothing when no name is the same", "dun", { cinemeta: titles(film("tt1", "Dune")) }, null],
+  ]) {
+    await t.test(what, async (t) => {
+      for (const order of orders(TITLE_SOURCES)) {
+        const { seen, answered, topMatch } = await guestPlaces(t, query, answers, order);
+        assert.deepEqual(seen, wanted ? [wanted] : [], order.join(", "));
+        if (!wanted?.startsWith("tt")) continue;
+        assert.equal(topMatch.kind, topMatch.meta.type);
+        for (const name of ["cinemeta", "anime"])
+          assert.ok(answered.includes(name), `${order.join(", ")}: before ${name}`);
+      }
+    });
+  }
+});
+
+test("the exact name decides nothing with a key or with a metadata add-on", async (t) => {
+  const answers = { cinemeta: titles(film("tt1", "Dune")) };
+  const addon = { manifest: { id: "one", resources: ["meta"] }, transportUrl: "one" };
+  for (const order of orders(TITLE_SOURCES)) {
+    for (const options of [{ settings: { tmdbKey: "key" } }, { addons: [addon] }]) {
+      const { seen } = await guestPlaces(t, "dune", answers, order, options);
+      assert.deepEqual(seen, [], order.join(", "));
+    }
+  }
+});
+
+test("the exact name waits until it is known which add-ons there are", async (t) => {
+  const list = Promise.withResolvers();
+  const search = await mountSearch(t, { settings: { tmdbKey: "" }, addons: list.promise });
+  await search.installation({});
+  await search.search("dune");
+  await search.answer("anime");
+  await search.answer("cinemeta", DUNE);
+  assert.equal(search.results().topMatch, null);
+  await React.act(async () => list.resolve([]));
+  await search.answer("addons");
+  assert.equal(search.results().topMatch?.meta.name, "Dune");
 });

@@ -15,7 +15,7 @@ import { HeroCarousel, type Slide } from "@/components/hero-carousel";
 import { Profiled } from "@/components/profiled";
 import { isProfilerRunning, recordRender } from "@/lib/memory-profiler";
 import { CollectionsRow } from "@/components/collections-row";
-import { TmdbNudge } from "@/components/nudge";
+import { TmdbNudge, useTmdbNudgeShown } from "@/components/nudge";
 import { Row, ScrollRootContext } from "@/components/row";
 import {
   applyHomeRowCustomization,
@@ -1361,9 +1361,7 @@ export function Home({
   const shownRows = useHideAnimeRows(rows);
   const shownHeroSlides = useHideAnimeSlides(heroSlides);
   const showHero = !heroReady || shownHeroSlides.length > 0 || editMode;
-  const tmdbNudgePosition = showHero
-    ? "pointer-events-none absolute inset-x-0 top-0 z-30"
-    : "relative z-30";
+  const tmdbNudge = useTmdbNudgeShown(tmdbProvidedByAddon || settings.homeMode === "classic");
 
   const displayed = useMemo(() => {
     const FIRST_PAGE = 20;
@@ -1579,6 +1577,20 @@ export function Home({
 
   const cwHidden = homeRowsCustom.hidden.includes("cw");
   const cwTop = !!homeRowsCustom.cwTop;
+  const heroShown =
+    settings.homeMode !== "classic" && !homeRowsCustom.hidden.includes("hero") && showHero;
+  const nudgeOnHero = tmdbNudge && heroShown && !cwTop;
+  const seasonalCorner = (position: string) =>
+    seasonalInvitation &&
+    seasonalInvitationPlacement === "small" && (
+      <div
+        data-hero-overlay-slot="seasonal"
+        data-tv-hero-zone
+        className={`pointer-events-none z-20 flex w-[min(360px,42%)] justify-end [&>*]:pointer-events-auto ${position}`}
+      >
+        {seasonalInvitation}
+      </div>
+    );
 
   useLayoutEffect(() => {
     if (cwHidden || nuvioProfileSwitching) return;
@@ -1670,11 +1682,18 @@ export function Home({
     >
       <ScrollRootContext.Provider value={scrollEl}>
         <div {...contentDrag} className="relative flex flex-col gap-12">
-          <div className={tmdbNudgePosition}>
-            <div className="pointer-events-auto">
-              <TmdbNudge suppress={tmdbProvidedByAddon || settings.homeMode === "classic"} />
+          {tmdbNudge && (
+            <div
+              className={
+                nudgeOnHero ? "pointer-events-none absolute inset-x-0 top-0 z-30" : "relative z-30"
+              }
+            >
+              <div className="pointer-events-auto">
+                <TmdbNudge />
+              </div>
+              {nudgeOnHero && seasonalCorner("ms-auto me-5 mt-3")}
             </div>
-          </div>
+          )}
           {editMode && (
             <div className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4">
               <div className="pointer-events-auto rounded-xl border border-edge-soft bg-canvas/95 px-3 py-2 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.75)] backdrop-blur-md">
@@ -1695,52 +1714,43 @@ export function Home({
             </div>
           )}
           {cwTop && cwBlock}
-          {settings.homeMode !== "classic" &&
-            !homeRowsCustom.hidden.includes("hero") &&
-            showHero && (
-              <div
-                data-scroll-anchor="hero"
-                data-tv-hero-zone
-                className={`relative ${heroFull ? `${cwTop ? "" : "-mt-24 lg:-mt-28"} -mb-12 harbor-hero-full` : ""}`}
-              >
-                {editMode && (
-                  <PinnedRowControls
-                    label={t("Featured hero")}
-                    hidden={false}
-                    onToggleHidden={() => handleToggleHidden("hero")}
+          {heroShown && (
+            <div
+              data-scroll-anchor="hero"
+              data-tv-hero-zone
+              className={`relative ${heroFull ? `${cwTop ? "" : "-mt-24 lg:-mt-28"} -mb-12 harbor-hero-full` : ""}`}
+            >
+              {editMode && (
+                <PinnedRowControls
+                  label={t("Featured hero")}
+                  hidden={false}
+                  onToggleHidden={() => handleToggleHidden("hero")}
+                />
+              )}
+              <Profiled id="home.hero">
+                <HeroCarousel
+                  slides={shownHeroSlides}
+                  full={heroFull}
+                  fullQuality={settings.heroFullQuality}
+                  playTrailers={settings.heroTrailers}
+                  bottomAlign
+                  playSquare={!!homeRowsCustom.playButtonSquare}
+                  moreInfo={!!homeRowsCustom.secondaryMoreInfo}
+                />
+              </Profiled>
+              {!editMode && (
+                <div className="pointer-events-none absolute -bottom-3 end-5 z-20 flex justify-end [&>*]:pointer-events-auto">
+                  <CustomizeBar
+                    editMode={editMode}
+                    customization={homeRowsCustom}
+                    onToggleEdit={() => setEditMode((v) => !v)}
+                    onReset={() => mutateHomeRows(resetHomeRows())}
                   />
-                )}
-                <Profiled id="home.hero">
-                  <HeroCarousel
-                    slides={shownHeroSlides}
-                    full={heroFull}
-                    fullQuality={settings.heroFullQuality}
-                    playTrailers={settings.heroTrailers}
-                    bottomAlign
-                    playSquare={!!homeRowsCustom.playButtonSquare}
-                    moreInfo={!!homeRowsCustom.secondaryMoreInfo}
-                  />
-                </Profiled>
-                {!editMode && (
-                  <div className="pointer-events-none absolute -bottom-3 end-5 z-20 flex justify-end [&>*]:pointer-events-auto">
-                    <CustomizeBar
-                      editMode={editMode}
-                      customization={homeRowsCustom}
-                      onToggleEdit={() => setEditMode((v) => !v)}
-                      onReset={() => mutateHomeRows(resetHomeRows())}
-                    />
-                  </div>
-                )}
-                {seasonalInvitation && seasonalInvitationPlacement === "small" && (
-                  <div
-                    data-hero-overlay-slot="seasonal"
-                    className="pointer-events-none absolute end-5 top-5 z-20 flex w-[min(360px,42%)] justify-end [&>*]:pointer-events-auto"
-                  >
-                    {seasonalInvitation}
-                  </div>
-                )}
-              </div>
-            )}
+                </div>
+              )}
+              {!nudgeOnHero && seasonalCorner("absolute end-5 top-5")}
+            </div>
+          )}
           {editMode && homeRowsCustom.hidden.includes("hero") && (
             <PinnedRowControls
               label={t("Featured hero")}
@@ -1760,11 +1770,7 @@ export function Home({
                 />
               </div>
             )}
-          {(seasonalInvitationPlacement === "below-hero" ||
-            settings.homeMode === "classic" ||
-            homeRowsCustom.hidden.includes("hero") ||
-            !showHero) &&
-            seasonalInvitation}
+          {(seasonalInvitationPlacement === "below-hero" || !heroShown) && seasonalInvitation}
           {!cwTop && cwBlock}
           {settings.homeMode !== "classic" && (
             <div data-scroll-anchor="streaming">

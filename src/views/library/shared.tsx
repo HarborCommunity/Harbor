@@ -356,16 +356,27 @@ const GroupedWatchlistCard = memo(function GroupedWatchlistCard({
   );
 });
 
-export function EmptyWatchlist({ connected }: { connected: boolean }) {
+export function EmptyWatchlist({
+  mode,
+  connected,
+}: {
+  mode: "library" | "watchlist";
+  connected: boolean;
+}) {
   const t = useT();
+  const isLibrary = mode === "library";
   return (
     <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-edge-soft bg-canvas/30 px-8 py-16 text-center">
       <Bookmark size={28} strokeWidth={1.6} className="text-ink-subtle" />
-      <h2 className="text-[16px] font-semibold text-ink">{t("Your watchlist is empty")}</h2>
+      <h2 className="text-[16px] font-semibold text-ink">
+        {isLibrary ? t("Your library is empty") : t("Your watchlist is empty")}
+      </h2>
       <p className="max-w-md text-[13px] leading-relaxed text-ink-muted">
-        {t(
-          'Right-click any title in Harbor or hit "Save to library" on its detail page to add it here.',
-        )}
+        {isLibrary
+          ? t("Save a movie or a show and it stays here, even after you have watched it.")
+          : t(
+              'Right-click any title in Harbor or hit "Save to library" on its detail page to add it here.',
+            )}
         {connected
           ? t(" Anything you save also syncs to your Trakt account.")
           : t(" Connect Trakt in Settings to sync this list across devices.")}

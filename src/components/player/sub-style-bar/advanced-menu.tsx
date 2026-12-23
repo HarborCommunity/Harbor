@@ -141,6 +141,8 @@ export function AdvancedMenu() {
               </Row>
               <div className="my-1.5 h-px bg-edge-soft" />
               <button
+                role="switch"
+                aria-checked={overrideOn}
                 onClick={() => {
                   const next = flipAssOverride(settings.subAssOverride, assModeBeforeOverride);
                   assModeBeforeOverride = next.before;
@@ -163,7 +165,7 @@ export function AdvancedMenu() {
                   }`}
                 >
                   <span
-                    className={`h-4 w-4 rounded-full ${overrideOn ? "bg-on-accent" : "bg-white"} transition-transform ${overrideOn ? "translate-x-4" : ""}`}
+                    className={`h-4 w-4 rounded-full ${overrideOn ? "bg-on-accent" : "bg-white"} transition-transform ${overrideOn ? "translate-x-4 rtl:-translate-x-4" : ""}`}
                   />
                 </span>
               </button>

@@ -32,6 +32,7 @@ import { useContentDrag } from "@/lib/window-drag";
 import { useT } from "@/lib/i18n";
 import { watchlistHas } from "@/lib/watchlist";
 import { useLetterboxd } from "@/lib/stremboxd/provider";
+import { LIBRARY_ACTIVITY } from "./library/activity";
 import { AnilistTab } from "./library/anilist-tab";
 import { HistoryTab } from "./library/history-tab";
 import { LocalTab } from "./library/local-tab";
@@ -147,23 +148,7 @@ export function LibraryView({ active }: { active: boolean }) {
 
   useEffect(() => {
     if (!active) return;
-    const label =
-      tab === "watchlist"
-        ? "Browsing their watchlist"
-        : tab === "history"
-          ? "Browsing their watch history"
-          : tab === "lists"
-            ? "Browsing their lists"
-            : tab === "trakt"
-              ? "Browsing their Trakt library"
-              : tab === "simkl"
-                ? "Browsing their Simkl library"
-                : tab === "letterboxd"
-                  ? "Browsing their Letterboxd library"
-                  : tab === "mal"
-                    ? "Browsing their MyAnimeList library"
-                    : "Browsing their Stremio library";
-    return pushActivityHint({ details: label, state: "Library" });
+    return pushActivityHint({ details: LIBRARY_ACTIVITY[tab], state: "Library" });
   }, [active, tab]);
 
   return (

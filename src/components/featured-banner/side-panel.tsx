@@ -105,7 +105,9 @@ export function SidePanel({
         ))}
       </div>
       {description && (
-        <p className="text-[12.5px] leading-snug text-ink-muted line-clamp-3">{description}</p>
+        <p dir="auto" className="text-[12.5px] leading-snug text-ink-muted line-clamp-3">
+          {description}
+        </p>
       )}
       {live.value && (
         <div className="mt-auto flex items-center gap-1.5 rounded-full border border-edge-soft bg-canvas/40 px-2.5 py-1 text-[12px] font-semibold text-ink self-start">

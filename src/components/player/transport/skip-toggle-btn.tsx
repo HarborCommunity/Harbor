@@ -99,6 +99,8 @@ export function AutoSkipMenu({
               {t("Auto-skip")}
             </div>
             <button
+              role="switch"
+              aria-checked={allOn}
               onClick={() => setAll(!allOn)}
               className="mb-1 flex h-9 w-full items-center justify-between gap-3 rounded-lg border-b border-edge-soft/60 px-3 text-start text-[13.5px] font-medium text-ink transition-colors hover:bg-canvas/55"
             >
@@ -111,6 +113,8 @@ export function AutoSkipMenu({
                 return (
                   <button
                     key={o.key}
+                    role="switch"
+                    aria-checked={on}
                     onClick={() => update({ [o.key]: !on } as Partial<Settings>)}
                     className={`flex h-9 w-full items-center justify-between gap-3 rounded-lg px-3 text-start text-[13.5px] transition-colors ${
                       on

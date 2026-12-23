@@ -1,6 +1,7 @@
 import { addonOnlyMetadata } from "@/lib/metadata-policy";
 import { lruGet, lruSet } from "@/lib/cache";
 import type { Meta } from "@/lib/cinemeta";
+import { decodeEntities } from "@/lib/html-text";
 import { registerEvictable } from "@/lib/maintenance";
 import { safeFetch } from "@/lib/safe-fetch";
 import { adultContentHidden } from "@/lib/addons-store/adult-filter";
@@ -357,7 +358,7 @@ export async function kitsuAnime(
     slug: a.slug ?? "",
     title: a.titles?.en || a.canonicalTitle || a.titles?.en_jp || "Unknown",
     altTitles: kitsuTitles(a),
-    synopsis: a.synopsis || a.description || "",
+    synopsis: storyText(a),
     poster: pickPoster(a.posterImage),
     backdrop: pickImg(a.coverImage),
     rating: ratingToTen(a.averageRating),
@@ -379,6 +380,11 @@ export async function kitsuAnime(
   };
 }
 
+/** Plain text with a few HTML codes in it, so a "<" is a letter here and no tag. */
+function storyText(a: { synopsis?: string; description?: string }): string {
+  return decodeEntities(a.synopsis || a.description || "");
+}
+
 function kitsuTitles(a: KitsuAnimeAttrs): string[] {
   return [
     ...new Set(
@@ -397,7 +403,7 @@ function attrsToMeta(id: string, a: KitsuAnimeAttrs): Meta {
     alternateTitles: kitsuTitles(a),
     poster: pickPoster(a.posterImage),
     background: pickImg(a.coverImage),
-    description: a.synopsis || a.description || "",
+    description: storyText(a),
     releaseInfo: a.startDate ? a.startDate.slice(0, 4) : undefined,
     imdbRating: ratingToTen(a.averageRating),
   };
@@ -536,7 +542,7 @@ export async function kitsuEpisodes(
         number: a.number ?? 0,
         seasonNumber: a.seasonNumber ?? 1,
         title: a.canonicalTitle || `Episode ${a.number ?? "?"}`,
-        synopsis: a.synopsis || a.description || "",
+        synopsis: storyText(a),
         titleLanguage: episodeTextLanguage(a.canonicalTitle, "en"),
         synopsisLanguage: episodeTextLanguage(a.synopsis || a.description, "en"),
         thumbnail: pickImg(a.thumbnail) ?? null,

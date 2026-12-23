@@ -190,7 +190,7 @@ function animeAwardLookupName(
 import { Pill } from "./detail/pill";
 import { Credit } from "./detail/credit";
 import { TitlePlate } from "./detail/title-plate";
-import { PlayModeHint } from "./detail/play-mode-hint";
+import { PlayModeHint, PlayModeTip } from "./detail/play-mode-hint";
 import { usePlayOnTrigger } from "@/components/play-on-trigger";
 import { UpcomingCta } from "./detail/upcoming-cta";
 import { MovieReleaseCountdowns } from "./detail/movie-release-countdowns";
@@ -3366,6 +3366,7 @@ function DetailContent({
                   />
                 )}
               </div>
+              {!upcoming && <PlayModeTip />}
             </div>
           </div>
         </div>

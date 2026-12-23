@@ -20,7 +20,7 @@ import { BackToTop } from "@/components/back-to-top";
 import { Synopsis } from "@/views/detail/synopsis";
 import { TitlePlate } from "@/views/detail/title-plate";
 import { Pill } from "@/views/detail/pill";
-import { PlayModeHint } from "@/views/detail/play-mode-hint";
+import { PlayModeHint, PlayModeTip } from "@/views/detail/play-mode-hint";
 import { TraktComments } from "@/views/detail/trakt-comments";
 import { stremioIdToTraktTarget } from "@/lib/trakt/ids";
 
@@ -312,6 +312,7 @@ export function EpisodeDetailView({
                   </button>
                 )}
               </div>
+              <PlayModeTip />
             </div>
           </div>
         </div>

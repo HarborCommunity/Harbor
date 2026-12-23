@@ -10,9 +10,10 @@ export function ChatHistoryToggle() {
   const knob = useKnobAnim(on);
   return (
     <button
+      role="switch"
+      aria-checked={on}
       onClick={() => update({ togetherChatHistoryOpen: !on })}
       className="flex h-12 items-center justify-between gap-2 rounded-lg border border-edge px-3 text-[12.5px] text-ink-muted transition-colors hover:bg-elevated hover:text-ink"
-      aria-pressed={on}
     >
       <span className="flex min-w-0 items-center gap-2">
         <History size={13} strokeWidth={1.9} className="shrink-0" />

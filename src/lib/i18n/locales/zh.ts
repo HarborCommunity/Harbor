@@ -1,5 +1,9 @@
 import readerTools from "./zh/reader-tools";
 import seekSteps from "./zh/seek-steps";
+import searchShortcuts from "./zh/search-shortcuts";
+import torboxLibrary from "./zh/torbox-library";
+import noSources from "./zh/no-sources";
+import libraryDetails from "./zh/library-details";
 import episodeHeatmap from "./zh/episode-heatmap";
 import reviews from "./zh/reviews";
 import playOrders from "./zh/play-orders";
@@ -122,6 +126,10 @@ const zh: Record<string, string> = {
   "Age ratings and content notes when playback starts.": "在播放开始时显示年龄分级和内容提示。",
   ...gameCommunity,
   ...episodeHeatmap,
+  ...searchShortcuts,
+  ...torboxLibrary,
+  ...noSources,
+  ...libraryDetails,
   ...torrentDialog,
   "nav.games": "游戏",
   "games.explore": "探索",

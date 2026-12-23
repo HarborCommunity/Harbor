@@ -1328,7 +1328,8 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
         // fall through to onBack so App can dismiss it.
       } else if (closeHiddenMenu()) return true;
       const handled = onBackRef.current ? onBackRef.current() : false;
-      if (!handled) {
+      // The navigation lies behind a window that has no closer of its own.
+      if (!handled && !modal?.matches('[aria-modal="true"]')) {
         if (onBackToNavRef.current) {
           onBackToNavRef.current();
 

@@ -1,5 +1,9 @@
 import readerTools from "./vi/reader-tools";
 import seekSteps from "./vi/seek-steps";
+import searchShortcuts from "./vi/search-shortcuts";
+import torboxLibrary from "./vi/torbox-library";
+import noSources from "./vi/no-sources";
+import libraryDetails from "./vi/library-details";
 import episodeHeatmap from "./vi/episode-heatmap";
 import reviews from "./vi/reviews";
 import playOrders from "./vi/play-orders";
@@ -141,6 +145,10 @@ const vi: Record<string, string> = {
     "Phân loại độ tuổi và lưu ý về nội dung khi bắt đầu phát.",
   ...gameCommunity,
   ...episodeHeatmap,
+  ...searchShortcuts,
+  ...torboxLibrary,
+  ...noSources,
+  ...libraryDetails,
   ...torrentDialog,
   "nav.games": "Trò chơi",
   "games.explore": "Khám phá",

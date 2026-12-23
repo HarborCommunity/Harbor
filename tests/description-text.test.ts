@@ -9,6 +9,7 @@ import { anilistFranchise } from "../src/lib/anilist/relations.ts";
 import { anilistMediaToMeta } from "../src/lib/anilist/to-meta.ts";
 import { ebookDetail } from "../src/lib/ebook/api.ts";
 import { decodeEntities } from "../src/lib/html-text.ts";
+import { kitsuAnime, kitsuEpisodes, kitsuSimilarByGenres } from "../src/lib/providers/kitsu.ts";
 import { tvmazeEpisodes } from "../src/lib/providers/tvmaze.ts";
 import { searchAnime } from "../src/lib/search.ts";
 
@@ -35,19 +36,17 @@ globalThis.fetch = async (input, init) => {
   let body = {};
   if (url.includes("tvmaze"))
     body = [{ season: 1, number: 1, airdate: "2026-01-01", summary: RAW }];
-  else if (url.includes("kitsu.io"))
-    body = {
-      data: [
-        {
-          id: "7",
-          attributes: {
-            canonicalTitle: "Danmachi",
-            synopsis: "Bell &amp; Hestia play <Orario>.\n\nIt&rsquo;s late.",
-          },
-        },
-      ],
+  else if (url.includes("kitsu.io")) {
+    const one = {
+      id: "7",
+      attributes: {
+        canonicalTitle: "Danmachi",
+        synopsis: "Bell &amp; Hestia play <Orario>.\n\nIt&rsquo;s late.",
+      },
     };
-  else if (query.includes("airingSchedules"))
+    // Only the question for one title is answered with one, every other with a list.
+    body = { data: /\/anime\/\d+\?/.test(url) ? one : [one] };
+  } else if (query.includes("airingSchedules"))
     body = {
       data: {
         Page: {
@@ -87,10 +86,18 @@ for (const [place, read] of Object.entries(places)) {
   });
 }
 
-test("a story from Kitsu shows letters too, and keeps its plain text", async () => {
-  const found = (await searchAnime("spider")).find((hit) => hit.kitsuId === 7);
-  assert.equal(found?.overview, "Bell & Hestia play <Orario>.\n\nIt’s late.");
-});
+const kitsuPlaces = {
+  "the search": async () =>
+    (await searchAnime("spider")).find((hit) => hit.kitsuId === 7)?.overview,
+  "the page of a title": async () => (await kitsuAnime(7))?.synopsis,
+  "similar titles": async () => (await kitsuSimilarByGenres(["action"], 1))[0]?.description,
+  "an episode": async () => (await kitsuEpisodes(7))[0]?.synopsis,
+};
+for (const [place, read] of Object.entries(kitsuPlaces)) {
+  test(`a story from Kitsu shows letters too, and keeps its plain text: ${place}`, async () => {
+    assert.equal(await read(), "Bell & Hestia play <Orario>.\n\nIt’s late.");
+  });
+}
 
 test("a code that names no letter stays as it is", () => {
   for (const code of ["&#x110000;", "&#xyz;", "&unknown;", "&amp", "AT&T; & co"])

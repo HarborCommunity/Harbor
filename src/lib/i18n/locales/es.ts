@@ -1,5 +1,9 @@
 import readerTools from "./es/reader-tools";
 import seekSteps from "./es/seek-steps";
+import searchShortcuts from "./es/search-shortcuts";
+import torboxLibrary from "./es/torbox-library";
+import noSources from "./es/no-sources";
+import libraryDetails from "./es/library-details";
 import episodeHeatmap from "./es/episode-heatmap";
 import reviews from "./es/reviews";
 import playOrders from "./es/play-orders";
@@ -136,6 +140,10 @@ const es: Record<string, string> = {
     "Clasificaciones por edad y avisos de contenido al iniciar la reproducción.",
   ...gameCommunity,
   ...episodeHeatmap,
+  ...searchShortcuts,
+  ...torboxLibrary,
+  ...noSources,
+  ...libraryDetails,
   ...gamePokemon,
   ...torrentDialog,
   "nav.games": "Juegos",

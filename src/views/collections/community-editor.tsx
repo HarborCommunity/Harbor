@@ -603,7 +603,7 @@ export function CommunityCollectionEditor({
               >
                 <span
                   className={`h-4 w-4 rounded-full ${collection.numbered ? "bg-on-accent" : "bg-white"} transition-transform ${
-                    collection.numbered ? "translate-x-4" : ""
+                    collection.numbered ? "translate-x-4 rtl:-translate-x-4" : ""
                   }`}
                 />
               </span>

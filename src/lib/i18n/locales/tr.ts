@@ -1,5 +1,9 @@
 import readerTools from "./tr/reader-tools";
 import seekSteps from "./tr/seek-steps";
+import searchShortcuts from "./tr/search-shortcuts";
+import torboxLibrary from "./tr/torbox-library";
+import noSources from "./tr/no-sources";
+import libraryDetails from "./tr/library-details";
 import episodeHeatmap from "./tr/episode-heatmap";
 import reviews from "./tr/reviews";
 import playOrders from "./tr/play-orders";
@@ -121,6 +125,10 @@ const tr: Record<string, string> = {
     "Oynatma başladığında yaş sınırları ve içerik uyarıları.",
   ...gameCommunity,
   ...episodeHeatmap,
+  ...searchShortcuts,
+  ...torboxLibrary,
+  ...noSources,
+  ...libraryDetails,
   ...torrentDialog,
   "nav.games": "Oyunlar",
   "games.explore": "Keşfet",

@@ -154,6 +154,8 @@ export function CustomizeBar({
 function OptionToggle({ label, on, onClick }: { label: string; on: boolean; onClick: () => void }) {
   return (
     <button
+      role="switch"
+      aria-checked={on}
       onClick={onClick}
       className="flex min-h-[44px] w-full items-center justify-between gap-3 rounded-md px-2.5 text-start text-[12.5px] font-medium text-ink-muted transition-colors hover:bg-elevated hover:text-ink"
     >
