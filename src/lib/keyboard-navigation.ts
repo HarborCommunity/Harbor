@@ -924,8 +924,8 @@ function exitSearchEditMode() {
 }
 
 /**
- * Between two things as wide as a third of the window the shared width decides the score, however
- * far apart they are. What lies between them comes first, or a short row of choices is skipped.
+ * Something wide shares so much width with everything above and below it that it wins from any
+ * distance. What lies on the way there comes first, or a short row of choices is skipped.
  */
 function notPast(
   from: HTMLElement,
@@ -935,16 +935,12 @@ function notPast(
 ): HTMLElement {
   const src = getRect(from);
   const dst = getRect(best);
-  if (overlap(src.left, src.right, dst.left, dst.right) < window.innerWidth / 3) return best;
+  if (dst.right - dst.left < window.innerWidth / 4) return best;
   const [upper, lower] = dir === "down" ? [src, dst] : [dst, src];
   const between = candidates.filter((el) => {
     if (el === from || el === best) return false;
     const mid = getRect(el);
-    return (
-      mid.top >= upper.bottom - 1 &&
-      mid.bottom <= lower.top + 1 &&
-      overlap(src.left, src.right, mid.left, mid.right) > 0
-    );
+    return mid.top >= upper.bottom - 1 && mid.bottom <= lower.top + 1;
   });
   return findBest(from, between, dir) ?? best;
 }

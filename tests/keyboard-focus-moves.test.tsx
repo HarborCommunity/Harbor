@@ -305,6 +305,19 @@ test("a short row between two wide ones is not skipped", async () => {
   assert.equal(press("ArrowUp"), "above");
 });
 
+test("a choice at the end of its line is not skipped on the way to a wide one", async () => {
+  await show(
+    <>
+      <button id="profile" data-at="0 100 130 140" />
+      <button id="shared" data-at="800 300 80 40" />
+      <button id="allow" data-at="0 400 900 80" />
+    </>,
+  );
+  assert.equal(press("ArrowDown"), "profile");
+  assert.equal(press("ArrowDown"), "shared");
+  assert.equal(press("ArrowDown"), "allow");
+});
+
 test("from a card the keys go to the next row of cards, not to the small button above it", async () => {
   await show(
     <>
