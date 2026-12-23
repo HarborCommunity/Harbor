@@ -301,7 +301,10 @@ test("an explicit retry refreshes a failed provider load without waiting out the
 
 test("the place on the popularity list is not shown as a number of votes", async () => {
   const { detail } = await fixture().loadDetail();
-  assert.equal(ratingWithVotes(detail, (key, { n }) => key.replace("{n}", n)), "8.2");
+  assert.equal(
+    ratingWithVotes(detail, (key, { n }) => key.replace("{n}", n)),
+    "8.2",
+  );
 });
 
 test("a TV entry with no episode rows is unavailable", async () => {
