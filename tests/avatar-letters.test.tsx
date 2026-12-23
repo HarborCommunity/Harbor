@@ -10,6 +10,7 @@ import * as letters from "../src/lib/avatar-letters.ts";
 import { contrastRatio } from "../src/lib/tray-menu-state.ts";
 
 const nothing = () => {};
+Object.assign(globalThis, { window: { innerWidth: 100, innerHeight: 100 } });
 const profile = { id: "1", name: "Guest 1234", avatar: null, color: "" };
 const nuvio = { activeProfileIndex: 2, profiles: [{ profile_index: 1, name: "Guest 1234" }] };
 const phone: { profile: typeof profile | null } = { profile: null };
@@ -70,6 +71,7 @@ const NuvioProfilesTab = component(
 const BottomTabBar = component("views/mobile/bottom-tab-bar.tsx", "BottomTabBar");
 const MobileProfile = component("views/mobile/mobile-profile.tsx", "MobileProfile");
 const ProfileTile = component("views/mobile/mobile-whos-watching.tsx", "ProfileTile");
+const RemotePointer = component("components/together-cursors.tsx", "RemotePointer");
 
 const menu = { ctrl: { profiles: [] } };
 const places: Record<string, (color: string) => React.ReactNode> = {
@@ -123,6 +125,22 @@ test("a phone without a profile shows its letter in black on the light default c
   const { document } = new JSDOM(renderToStaticMarkup(<MobileProfile />)).window;
   const avatar = [...document.querySelectorAll("span")].find((el) => el.textContent === "G");
   assert.equal(avatar?.classList.contains("text-black"), true);
+});
+
+test("the name at a Watch Together cursor can be read on its colour", () => {
+  const nameOn = (peerColor: string | null) => {
+    const pointer = (
+      <RemotePointer cursor={{ name: "Ada", x: 0, y: 0 }} main={null} peerColor={peerColor} />
+    );
+    const { document } = new JSDOM(renderToStaticMarkup(pointer)).window;
+    const name = [...document.querySelectorAll("span")].find((el) => el.textContent === "Ada")!;
+    return Object.keys(LETTERS).filter((letter) => name.classList.contains(letter));
+  };
+  for (const light of ["#7dd3fc", "#fbbf24", "#ffffff"])
+    assert.deepEqual(nameOn(light), ["text-black"], light);
+  for (const dark of ["#1e88e5", "#3949ab", "#000000"])
+    assert.deepEqual(nameOn(dark), ["text-white"], dark);
+  assert.deepEqual(nameOn(null), ["text-black"], "the light colour made from the name");
 });
 
 test("letters reach 3 to 1 on every colour, and white ones stay wherever they do", () => {

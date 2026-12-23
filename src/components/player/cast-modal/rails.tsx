@@ -8,6 +8,7 @@ import { useTmdbImdbId } from "@/lib/providers/tmdb/tmdb-imdb-resolve";
 import { useMetaWatched } from "@/lib/watched-flag";
 import { ImdbIcon } from "@/components/icons/imdb-icon";
 import { useT } from "@/lib/i18n";
+import { horizontalScrollState } from "@/lib/horizontal-scroll";
 import { useCardImdb } from "./use-card-imdb";
 import { useCardPoster } from "./use-card-poster";
 
@@ -46,8 +47,10 @@ function ScrollRail({ children }: { children: React.ReactNode }) {
   const update = () => {
     const el = ref.current;
     if (!el) return;
-    setCanLeft(el.scrollLeft > 4);
-    setCanRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+    const { rtl, position, max } = horizontalScrollState(el);
+    const fromLeft = rtl ? max - position : position;
+    setCanLeft(fromLeft > 4);
+    setCanRight(fromLeft < max - 4);
     const inner = el.clientWidth - RAIL_PAD;
     if (inner <= 0) return;
     const perView = Math.max(2, Math.floor((inner + RAIL_GAP) / (RAIL_MIN_CELL + RAIL_GAP)));

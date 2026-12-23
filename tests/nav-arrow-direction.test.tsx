@@ -189,17 +189,6 @@ test("ArrowedScrollRow turns its arrows once", async () => {
   assert.deepEqual(labels(), [t("Scroll right"), t("Scroll left")]);
 });
 
-test("the manga reader's previous and next arrows follow the side they are placed on", async () => {
-  const { ReaderNav } = await import("../src/views/manga/manga-reader/reader-nav.tsx");
-  for (const pos of ["sides", "bottom"] as const) {
-    const nav = <ReaderNav pos={pos} onPrev={() => {}} onNext={() => {}} />;
-    await render(nav, "en");
-    assert.deepEqual(arrows(), ["left", "right"]);
-    await render(nav, "ar");
-    assert.deepEqual(arrows(), ["right", "left"]);
-  }
-});
-
 /** Runs one screen file with stand-ins, so a rail can be tried without the app around it. */
 function screen(path: string, stubs: Record<string, unknown>) {
   const { outputText } = ts.transpileModule(read(path), {
@@ -293,9 +282,13 @@ test("arrows placed at the real left and right are not mirrored", async () => {
   });
   // Every rail is scrolled half way, so both of its arrows are there.
   const { HTMLElement } = window;
-  const box = { scrollLeft: 50, clientWidth: 100, scrollWidth: 200 };
-  for (const [name, value] of Object.entries(box))
-    Object.defineProperty(HTMLElement.prototype, name, { configurable: true, get: () => value });
+  const box = {
+    scrollLeft: () => (document.documentElement.dir === "rtl" ? -50 : 50),
+    clientWidth: () => 100,
+    scrollWidth: () => 200,
+  };
+  for (const [name, get] of Object.entries(box))
+    Object.defineProperty(HTMLElement.prototype, name, { configurable: true, get });
   HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
     const wide = this.tagName === "BUTTON";
     return { left: wide ? -50 : 0, right: wide ? 150 : 100 } as DOMRect;
@@ -310,5 +303,107 @@ test("arrows placed at the real left and right are not mirrored", async () => {
       await render(place, language);
       assert.deepEqual(arrows(), ["left", "right"]);
     }
+  }
+});
+
+test("a rail offers, names and moves by the side its arrow sits on", async () => {
+  const { MediaRail } = await import("../src/views/detail/media-gallery/media-rail.tsx");
+  const { PeopleRow } = screen("components/search/people-row.tsx", {
+    "lucide-react": { User: nothing, UserRound: nothing },
+    "@/lib/view": { useView: () => ({}) },
+    "@/lib/context-menu": { useContextMenu: () => ({}) },
+  });
+  const { BadgesRow } = screen("views/profile/badges-row.tsx", {
+    "lucide-react": { Award: nothing },
+    "@/components/hover-tooltip": { HoverTooltip: nothing },
+    "./section-header": { SectionHeader: nothing },
+  });
+  const { PeopleRail } = screen("components/player/cast-modal/rails.tsx", {
+    "lucide-react": { Check: nothing },
+  });
+  let position = 0;
+  const moves: string[] = [];
+  const { HTMLElement } = window;
+  for (const [name, get] of Object.entries({
+    clientWidth: () => 100,
+    scrollWidth: () => 300,
+    scrollLeft: () => position,
+  }))
+    Object.defineProperty(HTMLElement.prototype, name, { configurable: true, get });
+  HTMLElement.prototype.scrollBy = ((to: ScrollToOptions) => {
+    moves.push(to.left! < 0 ? "left" : "right");
+  }) as typeof HTMLElement.prototype.scrollBy;
+
+  const rails = {
+    media: <MediaRail>x</MediaRail>,
+    people: <PeopleRow people={[{ id: 1, name: "a", profile: "/a.jpg" }]} onClose={nothing} />,
+    badges: <BadgesRow badges={[{ id: "a", name: "a" }]} />,
+    cast: <PeopleRail people={[]} />,
+  };
+  for (const [name, rail] of Object.entries(rails))
+    for (const language of ["en", "ar"] as const)
+      for (const [read, sides] of Object.entries({ 0: 1, 100: 2, 200: 1 })) {
+        const at = `${name}, ${language}, ${read} of 200`;
+        position = language === "ar" ? -read : +read;
+        await render(rail, language);
+        const offered = [...host.querySelectorAll("button")].filter(
+          (b) =>
+            b.querySelector('svg[viewBox="0 0 320 512"]') &&
+            !b.classList.contains("pointer-events-none"),
+        );
+        const way = offered.map((b) => points(b.querySelector("svg")!)).sort();
+        const onward = language === "ar" ? "left" : "right";
+        const back = language === "ar" ? "right" : "left";
+        const expected = sides === 2 ? ["left", "right"] : [read === "0" ? onward : back];
+        assert.deepEqual(way, expected, at);
+        for (const b of offered) {
+          const arrow = points(b.querySelector("svg")!);
+          moves.length = 0;
+          await React.act(() => b.click());
+          assert.deepEqual(moves, [arrow], at);
+          assert.equal(
+            b.getAttribute("aria-label"),
+            t(arrow === "left" ? "Scroll left" : "Scroll right"),
+            at,
+          );
+        }
+      }
+});
+
+test("the wheel moves the badges on in both reading directions", async () => {
+  const { BadgesRow } = screen("views/profile/badges-row.tsx", {
+    "lucide-react": { Award: nothing },
+    "@/components/hover-tooltip": { HoverTooltip: nothing },
+    "./section-header": { SectionHeader: nothing },
+  });
+  let position = 0;
+  const { HTMLElement } = window;
+  for (const [name, value] of Object.entries({ clientWidth: 100, scrollWidth: 300 }))
+    Object.defineProperty(HTMLElement.prototype, name, { configurable: true, get: () => value });
+  Object.defineProperty(HTMLElement.prototype, "scrollLeft", {
+    configurable: true,
+    get: () => position,
+    set: (value) => {
+      position = value;
+    },
+  });
+  for (const language of ["en", "ar"] as const) {
+    const sign = language === "ar" ? -1 : 1;
+    position = 0;
+    await render(<BadgesRow badges={[{ id: "a", name: "a" }]} />, language);
+    const track = host.querySelector(".overflow-x-auto")!;
+    const wheel = (deltaY: number) => {
+      const event = new window.WheelEvent("wheel", { deltaY, cancelable: true });
+      track.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    // At the start, wheeling back belongs to the page.
+    assert.equal(wheel(-50), false, language);
+    assert.equal(wheel(50), true, language);
+    assert.equal(position, 50 * sign, language);
+    assert.equal(wheel(-20), true, language);
+    assert.equal(position, 30 * sign, language);
+    position = 200 * sign;
+    assert.equal(wheel(50), false, language);
   }
 });

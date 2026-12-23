@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 // @ts-expect-error Node test types are intentionally outside the browser-only tsconfig.
 import test from "node:test";
 import ts from "typescript";
+import * as htmlText from "../src/lib/html-text.ts";
 
 class FakeAniListError extends Error {
   status: number;
@@ -57,6 +58,7 @@ function calendar(request: AiringRequest) {
         anonymous: boolean,
       ) => request(variables, anonymous),
     },
+    "@/lib/html-text": htmlText,
     "@/lib/calendar-time": {
       toLocalDateISO: (date: Date) => date.toISOString().slice(0, 10),
       toLocalTimeLabel: () => "12:00 PM",

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 import ts from "typescript";
+import * as htmlText from "../src/lib/html-text.ts";
 import * as cache from "../src/lib/cache.ts";
 import * as scheduler from "../src/lib/request-scheduler.ts";
 import * as language from "../src/lib/episode-text-language.ts";
@@ -824,6 +825,7 @@ test("concurrent franchise traversals share AniList relation reads and expire th
           return { Media: { relations: { edges: [] } } };
         },
       },
+      "@/lib/html-text": htmlText,
       "@/lib/providers/anime-mapping": { kitsuToAnilist: async () => 1 },
     },
     { Date: { now: () => now } },
