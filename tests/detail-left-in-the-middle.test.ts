@@ -310,6 +310,51 @@ for (const layout of ["grid", "list"] as const) {
   });
 }
 
+// An episode that was marked as unwatched, to be seen again.
+const MARKED = Date.parse("2026-01-01T10:00:00Z");
+for (const [what, id, imdb, mark, order] of [
+  ["a series", "tt40", null, ["tt40", 1, 1], []],
+  ["a series marked under its IMDb number", "addon:41", "tt41", ["tt41", 1, 1], []],
+  ["an anime", "kitsu:42", "tt42", ["kitsu:42", 1, 1], []],
+  ["an anime marked in the show's own order", "kitsu:43", "tt43", ["tt43", 3, 1], [3, 1]],
+] as const) {
+  const shown = () => {
+    const [season, episode] = order;
+    const { ratio, watched } = getEpisodeProgress(
+      ...([id, 1, 1, 48, imdb, new Set<string>()] as const),
+      ...([undefined, undefined, undefined, undefined] as const),
+      season,
+      episode,
+    );
+    return { ratio, watched };
+  };
+
+  test(`${what}: how far it was seen before the mark is not shown`, (t) => {
+    t.mock.timers.enable({ apis: ["Date"], now: MARKED - MIN });
+    saveResumeMs(id, 40 * MIN, 1, 1);
+    t.mock.timers.setTime(MARKED);
+    manualWatched.setManualWatched(...mark, false);
+    assert.deepEqual(shown(), { ratio: 0, watched: false });
+  });
+
+  test(`${what}: how far it was seen after the mark is shown`, (t) => {
+    t.mock.timers.enable({ apis: ["Date"], now: MARKED });
+    manualWatched.setManualWatched(...mark, false);
+    t.mock.timers.setTime(MARKED + MIN);
+    saveResumeMs(id, 12 * MIN, 1, 1);
+    assert.deepEqual(shown(), { ratio: 0.25, watched: false });
+  });
+}
+
+test("an old mark without a time goes on hiding what was seen", () => {
+  manualWatched.setManualWatched("tt44", 1, 1, false);
+  for (const name of kept.keys()) if (name.includes("unwatched.at")) kept.delete(name);
+  manualWatched.resetManualWatchedCache();
+  saveResumeMs("tt44", 12 * MIN, 1, 1);
+  assert.equal(manualWatched.manualWatchedState("tt44", 1, 1), false);
+  assert.equal(getEpisodeProgress("tt44", 1, 1, 48, null, new Set()).ratio, 0);
+});
+
 // The Play button of a film.
 const ON = { resumePlayback: true, resumePrompt: false };
 
