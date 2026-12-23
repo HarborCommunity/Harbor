@@ -47,7 +47,10 @@ type Page = {
 };
 type Box = { transform: string; opacity: string; visibility: string; pointerEvents: string };
 
-/** The panel between the shell and the page, with the stylesheet and stand-ins for the utilities. */
+/**
+ * The panel between the shell and the page, with the stylesheet and stand-ins for the utilities.
+ * JSDOM has no mouse: `data-under-mouse` stands for `:hover`.
+ */
 function page({ html = "", shell = "", aside = "", inside = "", menu = "hidden" }: Page) {
   const mark = menu === "none" ? "" : `data-harbor-menu="${menu}"`;
   const card = /data-theme-card/.test(html) ? "" : 'data-theme-card="harbor"';
@@ -55,7 +58,7 @@ function page({ html = "", shell = "", aside = "", inside = "", menu = "hidden" 
     `<!doctype html><html ${card} ${html}><head><style>
       :where(aside) { position: relative; }
       :where(aside[aria-hidden="true"]) { opacity: 0; pointer-events: none; }
-      ${css}
+      ${css.replaceAll(":hover", "[data-under-mouse]")}
     </style></head><body><div data-harbor-shell ${shell}><div data-harbor-native-backdrop>
       <aside ${mark} ${aside}>
         <button id="place">Home</button>${inside}<span data-harbor-menu-edge></span>
@@ -136,6 +139,8 @@ const OPENS: [string, Page, ((p: ReturnType<typeof page>) => void)?][] = [
   ["an open right-click menu", { aside: "data-harbor-menu-hold" }],
   ["the edit mode", { html: 'data-nav-editing="true"' }],
   ["the Games page's menu button", { shell: "data-games-library data-games-navigation" }],
+  ["the mouse on it before any key", { aside: "data-under-mouse" }],
+  ["the mouse on it", { html: 'data-input-modality="pointer"', aside: "data-under-mouse" }],
 ];
 
 for (const [name, given, act] of OPENS) {
@@ -158,6 +163,8 @@ test("the panel stays shut for everything else", () => {
 
   for (const given of [
     { inside: '<button aria-expanded="false"></button>' },
+    // The mouse lies where the menu slides in while the arrow keys are used.
+    { html: 'data-input-modality="keys"', aside: "data-under-mouse" },
     { shell: "data-games-library" },
     { shell: "data-sidebar-rail" },
   ]) {
@@ -176,7 +183,7 @@ test("the mouse opens it too, and there is no other way", () => {
   assert.deepEqual(
     [...opened[0].selectors].sort(),
     [
-      `${ROOT} ${HIDDEN}:hover`,
+      `${ROOT}:not([data-input-modality="keys"]) ${HIDDEN}:hover`,
       `${ROOT}:not([data-input-modality="pointer"]) ${HIDDEN}:has(:focus-visible)`,
       `${ROOT} ${HIDDEN}:has([aria-expanded="true"])`,
       `${ROOT} ${HIDDEN}:has([data-harbor-menu-hold])`,

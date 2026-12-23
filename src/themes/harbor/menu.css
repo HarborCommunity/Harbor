@@ -55,8 +55,11 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"])
     visibility 0s linear var(--harbor-menu-unseen, 220ms);
 }
 
-/* Open. A click with the mouse leaves the focus on a place, which is no reason to stay. */
-html[data-theme-card="harbor"]:not([data-big-picture="true"])
+/*
+ * Open. A click with the mouse leaves the focus on a place, which is no reason to stay; nor is a
+ * mouse that lies there unused while the keys walk the page.
+ */
+html[data-theme-card="harbor"]:not([data-big-picture="true"]):not([data-input-modality="keys"])
   aside[data-harbor-menu="hidden"]:hover,
 html[data-theme-card="harbor"]:not([data-big-picture="true"]):not([data-input-modality="pointer"])
   aside[data-harbor-menu="hidden"]:has(:focus-visible),
