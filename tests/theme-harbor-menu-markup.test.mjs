@@ -78,7 +78,7 @@ test("Settings sits between Big Picture and the account while it is the last pla
   const buttons = $(`${footer} button`)
     .toArray()
     .map((el) => $(el).attr("data-harbor-nav") ?? $(el).attr("aria-label"));
-  assert.deepEqual(buttons, ["Big Picture", "settings", "Expand sidebar"]);
+  assert.deepEqual(buttons, ["Big Picture", "settings", "Keep menu open"]);
   // Moved somewhere else by the user: it stays there.
   const moved = draw({ settings: order("home", "settings", "library") });
   assert.deepEqual(views(moved, `${footer} [data-harbor-nav]`), []);
@@ -88,12 +88,26 @@ test("Settings sits between Big Picture and the account while it is the last pla
   assert.deepEqual(views(ends, `${footer} [data-harbor-nav]`), ["settings"]);
 });
 
+test("the button of every other theme still says what it will do, and pressed is collapsed", () => {
+  const button = (sidebarCollapsed) => {
+    const $ = draw({ preset: "harbor-classic", settings: { sidebarCollapsed } });
+    return $("[data-harbor-sidebar-toggle]");
+  };
+  assert.notEqual(button(true).attr("aria-label"), button(false).attr("aria-label"));
+  assert.equal(button(true).attr("aria-pressed"), "true");
+  assert.equal(button(false).attr("aria-pressed"), "false");
+});
+
 test("pinned: the same menu beside the page, without an edge zone", () => {
   const $ = draw({ settings: { harborMenuPinned: true } });
   assert.equal($("aside").attr("data-harbor-menu"), "pinned");
   assert.equal($("[data-harbor-menu-edge]").length, 0);
-  assert.equal($("[data-harbor-sidebar-toggle]").attr("aria-label"), "Collapse sidebar");
-  assert.equal($("[data-harbor-sidebar-toggle]").attr("aria-pressed"), "false");
+  const pin = (at) => at("[data-harbor-sidebar-toggle]");
+  const hidden = pin(draw({}));
+  assert.equal(pin($).attr("aria-pressed"), "true");
+  assert.equal(hidden.attr("aria-pressed"), "false");
+  for (const name of ["aria-label", "title"])
+    assert.equal(pin($).attr(name), hidden.attr(name), "the state is said by pressed alone");
   assert.deepEqual(views($, "[data-harbor-menu-gap]"), ["movies", "manga", "calendar"]);
   // Pinned in a window too narrow for it: hidden again.
   const narrow = draw({ settings: { harborMenuPinned: true }, wide: false });
