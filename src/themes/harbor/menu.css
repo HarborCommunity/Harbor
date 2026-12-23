@@ -351,6 +351,31 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"])
   transition: transform 320ms cubic-bezier(0.2, 0.85, 0.25, 1);
 }
 
+/* The arrows over and under a list that scrolls: the only sign that it has more places. */
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  aside[data-harbor-menu]
+  [data-tv-skip] {
+  inset-inline: auto 12px;
+  width: 28px;
+  height: 28px;
+  translate: none;
+  color: var(--color-ink-muted);
+}
+
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  aside[data-harbor-menu]
+  [data-tv-skip]:hover {
+  color: var(--color-ink);
+}
+
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  aside[data-harbor-menu]
+  [data-tv-skip]
+  > svg {
+  width: 18px;
+  height: 18px;
+}
+
 /* The foot: not positioned, so that the pin button can stand in the panel's corner. */
 html[data-theme-card="harbor"]:not([data-big-picture="true"])
   aside[data-harbor-menu]

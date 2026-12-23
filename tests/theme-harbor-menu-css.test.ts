@@ -58,6 +58,7 @@ function page({ html = "", shell = "", aside = "", inside = "", menu = "hidden" 
     `<!doctype html><html ${card} ${html}><head><style>
       :where(aside) { position: relative; }
       :where(aside[aria-hidden="true"]) { opacity: 0; pointer-events: none; }
+      :where([data-tv-skip]) { width: 28px; height: 16px; }
       ${css.replaceAll(":hover", "[data-under-mouse]")}
     </style></head><body><div data-harbor-shell ${shell}><div data-harbor-native-backdrop>
       <aside ${mark} ${aside}>
@@ -73,6 +74,7 @@ function page({ html = "", shell = "", aside = "", inside = "", menu = "hidden" 
     focus: (selector: string) => document.querySelector(selector).focus(),
     panel: () => box("aside"),
     edge: () => box("[data-harbor-menu-edge]"),
+    more: () => box("[data-tv-skip]") as unknown as { width: string; height: string },
   };
 }
 
@@ -339,6 +341,16 @@ test("the mark at the window's edge can be told from a black page", () => {
     [0, 0, 0],
   );
   assert.ok(contrast(mark, [0, 0, 0]) >= 3, String(contrast(mark, [0, 0, 0])));
+});
+
+test("the arrow that says there are more places is easy to see and to hit", () => {
+  const { width, height } = page({ inside: '<button data-tv-skip=""></button>' }).more();
+  assert.ok(Number.parseFloat(width) >= 24, width);
+  assert.ok(Number.parseFloat(height) >= 24, height);
+  assert.deepEqual(
+    valuesOf("color", (s) => s.endsWith(" [data-tv-skip]")),
+    ["var(--color-ink-muted)"],
+  );
 });
 
 test("the page colours wait for their switch", () => {
