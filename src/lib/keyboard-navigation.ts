@@ -1230,6 +1230,22 @@ function floatsOver(el: HTMLElement, active: HTMLElement): boolean {
   return false;
 }
 
+/** What stands in for a row until it has something to go to. */
+const WAITING_SELECTOR = '.harbor-skel, [aria-busy="true"], .harbor-lazy-cull[aria-hidden="true"]';
+/** From here a row that is drawn late starts to be drawn; see LazyMount. */
+const DRAWN_FROM_PX = 1200;
+/** The bar at the top lies over the page. */
+const TOP_BAR_PX = 96;
+
+/** Whether the page is about to have something below `y`, so that the keys can wait for it. */
+function waitsBelow(page: HTMLElement, y: number): boolean {
+  return [...page.querySelectorAll<HTMLElement>(WAITING_SELECTOR)].some((el) => {
+    const { top } = el.getBoundingClientRect();
+    if (top < y || !el.getClientRects().length) return false;
+    return !el.matches(".harbor-lazy-cull") || top < window.innerHeight + DRAWN_FROM_PX;
+  });
+}
+
 function getSpatialOrder(list: HTMLElement[]) {
   return [...list].sort((a, b) => {
     const ra = getRect(a);
@@ -1508,7 +1524,9 @@ export function moveFocus(dir: Dir, wrap: boolean = true): void {
         ? scrollerIn(root, active)
         : (document.querySelector<HTMLElement>("main") ?? document.documentElement);
     if (scroller && scroller.scrollHeight > scroller.scrollTop + scroller.clientHeight + 40) {
-      scroller.scrollBy({ top: 340, behavior: "smooth" });
+      const room = src.top - scroller.getBoundingClientRect().top - TOP_BAR_PX;
+      const top = waitsBelow(scroller, src.bottom) ? Math.min(340, room) : 340;
+      if (top > 0) scroller.scrollBy({ top, behavior: "smooth" });
       return;
     }
   }

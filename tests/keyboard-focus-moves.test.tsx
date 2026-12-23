@@ -652,6 +652,56 @@ test("in a window over the page the keys pass its backdrop and scroll what is in
   }
 });
 
+for (const [what, below, steps] of [
+  ["a row still being drawn", <div className="harbor-skel" data-at="100 900 800 200" />, [340, 164]],
+  ["a list that says it is busy", <div aria-busy data-at="100 900 800 200" />, [340, 164]],
+  [
+    "a row that is drawn when it comes near",
+    <div className="harbor-lazy-cull" aria-hidden data-at="100 1900 800 340" />,
+    [340, 164],
+  ],
+  [
+    "a row that nothing calls yet",
+    <div className="harbor-lazy-cull" aria-hidden data-at="100 9000 800 340" />,
+    [340, 340, 340],
+  ],
+  ["only text", <p data-at="100 900 800 2000" />, [340, 340, 340]],
+  ["a row above", <div className="harbor-skel" data-at="100 100 800 200" />, [340, 340, 340]],
+] as const) {
+  test(`down scrolls the page with ${what} below, or keeps the keys in sight`, async () => {
+    await show(
+      <>
+        <button id="poster" data-at="100 600 150 220" />
+        {below}
+      </>,
+    );
+    const main = document.getElementById("root")!;
+    const poster = document.getElementById("poster")!;
+    const moved: number[] = [];
+    let at = 600;
+    Object.defineProperties(main, {
+      scrollHeight: { value: 9000, configurable: true },
+      clientHeight: { value: 1000, configurable: true },
+      scrollBy: {
+        value: ({ top }: { top: number }) => {
+          moved.push(top);
+          at -= top;
+          poster.dataset.at = `100 ${at} 150 220`;
+        },
+        configurable: true,
+      },
+    });
+    try {
+      poster.focus();
+      for (let i = 0; i < 3; i++) assert.equal(press("ArrowDown"), "poster");
+      assert.deepEqual(moved, steps);
+    } finally {
+      for (const key of ["scrollHeight", "clientHeight", "scrollBy"])
+        Reflect.deleteProperty(main, key);
+    }
+  });
+}
+
 /** A window as most of them are made: it listens for Escape itself and tells nobody. */
 function Window({ steps = 1, deaf = false }: { steps?: number; deaf?: boolean }) {
   const [left, setLeft] = React.useState(steps);
