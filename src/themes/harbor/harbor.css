@@ -167,3 +167,20 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"])
   > .rounded-full:not([data-kids="on"] *) {
   background-color: var(--color-ink-muted);
 }
+
+/* Behind the top bar once the page is scrolled (Topbar turns the opacity): the page's own colour as
+   far as the bar's letters reach, then softly to nothing. No taller than the bar, because tabs that
+   stick to the top of a page start right below it. */
+html[data-theme-card="harbor"]:not([data-big-picture="true"]) [data-harbor-topbar-fade] {
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(
+    to bottom,
+    var(--color-canvas) 74%,
+    color-mix(in srgb, var(--color-canvas) 72%, transparent) 83%,
+    color-mix(in srgb, var(--color-canvas) 28%, transparent) 92%,
+    transparent
+  );
+  pointer-events: none;
+  transition: opacity 200ms ease-out;
+}

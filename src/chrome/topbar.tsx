@@ -80,18 +80,23 @@ export function Topbar({ connecting = false }: { connecting?: boolean } = {}) {
   const t = useT();
   const [closeConfirm, setCloseConfirm] = useState(false);
   const preview = useThemePreview();
-  const { room } = useSidebarRoom();
+  const { room, harborMenu } = useSidebarRoom();
   const fullscreen = useWindowFullscreen();
   const maxed = useMaximized();
-  const blurRef = useRef<HTMLDivElement>(null);
+  const behindRef = useRef<HTMLDivElement>(null);
   const scrollBlur =
     !chromeHidden &&
     view !== "settings" &&
     settings.topbarScrollBlur &&
     settings.topbarAppearance !== "transparent";
+  // The Harbor theme keeps the page's letters from running through the bar's, unless the user
+  // chose the blur. The pages left out have a head of their own there.
+  const scrollFade =
+    harborMenu && !scrollBlur && !chromeHidden && view !== "settings" && topKind !== "picker";
+  const drawsBehind = scrollBlur || scrollFade;
   useEffect(() => {
-    const blur = blurRef.current;
-    if (!scrollBlur || !blur) return;
+    const behind = behindRef.current;
+    if (!drawsBehind || !behind) return;
     let frame = 0;
     let main: HTMLElement | null = document.querySelector(".harbor-layer-active main");
     let scrolled = false;
@@ -100,7 +105,7 @@ export function Topbar({ connecting = false }: { connecting?: boolean } = {}) {
       const next = (main?.scrollTop ?? 0) > 40;
       if (next === scrolled) return;
       scrolled = next;
-      blur.style.opacity = next ? "1" : "0";
+      behind.style.opacity = next ? "1" : "0";
     };
     const onScroll = (event: Event) => {
       const target = event.target;
@@ -111,14 +116,14 @@ export function Topbar({ connecting = false }: { connecting?: boolean } = {}) {
       }
       if (!frame) frame = requestAnimationFrame(update);
     };
-    blur.style.opacity = "0";
+    behind.style.opacity = "0";
     frame = requestAnimationFrame(update);
     document.addEventListener("scroll", onScroll, { capture: true, passive: true });
     return () => {
       cancelAnimationFrame(frame);
       document.removeEventListener("scroll", onScroll, true);
     };
-  }, [scrollBlur, topKind]);
+  }, [drawsBehind, topKind]);
   if (chromeHidden && !connecting) return null;
   const layout = kid ? "sidebar" : preview ? preview.layout : activeLayout(settings.theme);
   const onLiveRoot = topKind === "live" && liveHasSources;
@@ -155,7 +160,7 @@ export function Topbar({ connecting = false }: { connecting?: boolean } = {}) {
     >
       {scrollBlur && (
         <div
-          ref={blurRef}
+          ref={behindRef}
           aria-hidden
           className="pointer-events-none absolute inset-0 transition-opacity duration-[350ms] ease-out"
           style={{
@@ -167,6 +172,9 @@ export function Topbar({ connecting = false }: { connecting?: boolean } = {}) {
             WebkitMaskImage: "linear-gradient(to bottom, #000 0%, #000 62%, transparent 100%)",
           }}
         />
+      )}
+      {scrollFade && (
+        <div ref={behindRef} aria-hidden data-harbor-topbar-fade style={{ opacity: 0 }} />
       )}
       <div
         {...dragProps}
