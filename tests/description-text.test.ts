@@ -10,6 +10,7 @@ import { anilistMediaToMeta } from "../src/lib/anilist/to-meta.ts";
 import { ebookDetail } from "../src/lib/ebook/api.ts";
 import { decodeEntities } from "../src/lib/html-text.ts";
 import { tvmazeEpisodes } from "../src/lib/providers/tvmaze.ts";
+import { searchAnime } from "../src/lib/search.ts";
 
 const RAW =
   "<i>They</i> are called &ldquo;Spider Riders&rdquo;.<br><br>The spy &lt;Twilight&gt; &amp; Ky&#333;ko&#039;s cat &#x2014; &amp;lt;3 &unknown;";
@@ -34,6 +35,18 @@ globalThis.fetch = async (input, init) => {
   let body = {};
   if (url.includes("tvmaze"))
     body = [{ season: 1, number: 1, airdate: "2026-01-01", summary: RAW }];
+  else if (url.includes("kitsu.io"))
+    body = {
+      data: [
+        {
+          id: "7",
+          attributes: {
+            canonicalTitle: "Danmachi",
+            synopsis: "Bell &amp; Hestia play <Orario>.\n\nIt&rsquo;s late.",
+          },
+        },
+      ],
+    };
   else if (query.includes("airingSchedules"))
     body = {
       data: {
@@ -73,6 +86,11 @@ for (const [place, read] of Object.entries(places)) {
     assert.equal((await read()).replace(/\s+/g, " "), TEXT);
   });
 }
+
+test("a story from Kitsu shows letters too, and keeps its plain text", async () => {
+  const found = (await searchAnime("spider")).find((hit) => hit.kitsuId === 7);
+  assert.equal(found?.overview, "Bell & Hestia play <Orario>.\n\nIt’s late.");
+});
 
 test("a code that names no letter stays as it is", () => {
   for (const code of ["&#x110000;", "&#xyz;", "&unknown;", "&amp", "AT&T; & co"])
