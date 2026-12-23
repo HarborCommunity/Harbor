@@ -356,6 +356,19 @@ test("remaining minutes rounds and never goes negative", () => {
   assert.equal(remainingMinutes(0, 0), null);
 });
 
+test("down from the last row finds nothing beside the card, only below it", () => {
+  // The focused card grows by 3 % from its lower edge, which lifts its centre above its neighbours'.
+  const grown = (r: BpRect) => rect(r.x - r.w * 0.015, r.y - r.h * 0.03, r.w * 1.03, r.h * 1.03);
+  const row = [poster(0, 0), poster(1, 0), poster(2, 0)];
+  row.forEach((card, at) => {
+    const others = row.filter((_, i) => i !== at);
+    assert.equal(pickIndexInDirection(grown(card), others, "down"), -1);
+    assert.equal(pickIndexInDirection(grown(card), [...others, poster(5, 1)], "down"), 2);
+  });
+  const button = rect(400, 460, 120, 44);
+  assert.notEqual(directionScore(grown(row[0]), button, "down"), null, "low beside a tall card");
+});
+
 test("a full-width neighbour whose centre lines up is still reachable", () => {
   const card = rect(48, 300, 136, 204);
   const banner = rect(0, 520, 1920, 96);
