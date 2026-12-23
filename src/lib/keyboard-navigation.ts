@@ -828,8 +828,12 @@ function focusElement(el: HTMLElement, scroll: "center" | "nearest" | "none" = "
   if (suppressFocusScroll) return;
 
   if (isInHero(el)) {
-    window.scrollTo({ top: 0, left: 0, behavior: "smooth" });
-    return;
+    // The page scrolls in its own box, not in the window.
+    const page = el.closest("main");
+    if (!page || getRect(el).bottom + page.scrollTop <= page.clientHeight) {
+      (page ?? window).scrollTo({ top: 0, left: 0, behavior: "smooth" });
+      return;
+    }
   }
   // Fixed top chrome must not scroll the page.
   if (isInTopChrome(el)) return;
@@ -1140,6 +1144,12 @@ export function moveFocus(dir: Dir, wrap: boolean = true): void {
   }
 
   if (zone === "hero" && (dir === "up" || dir === "down")) {
+    const inside = findBest(active, all, dir);
+    if (inside) {
+      SFX.navigate(dir, getSoundType(inside));
+      focusElement(inside, scroll);
+      return;
+    }
     if (dir === "down") {
       const contentItems = getFocusableInZone("content", root);
       const target = findClosestByX(active, contentItems) ?? getInitialFocus(contentItems);

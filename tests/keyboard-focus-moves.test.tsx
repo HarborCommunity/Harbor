@@ -33,6 +33,11 @@ document.hasFocus = () => true;
 // jsdom has no layout: an element's place is what its `data-at="left top width height"` says.
 const shape = dom.window.HTMLElement.prototype;
 shape.scrollIntoView = () => {};
+const scrolledTo: { id: string; top?: number }[] = [];
+shape.scrollTo = function (this: HTMLElement, to?: ScrollToOptions | number) {
+  scrolledTo.push({ id: this.id, top: typeof to === "object" ? to.top : to });
+};
+dom.window.scrollTo = () => {};
 shape.getBoundingClientRect = function (this: HTMLElement) {
   const [left, top, width, height] = (this.dataset.at ?? "0 0 1600 1000").split(" ").map(Number);
   return { left, top, width, height, right: left + width, bottom: top + height } as DOMRect;
@@ -392,4 +397,43 @@ test("Down stays on the last line instead of going to and fro on it", async () =
   );
   assert.equal(press("ArrowDown"), "family");
   assert.equal(press("ArrowDown"), "family");
+});
+
+test("up and down reach every line of the big picture before they leave it", async () => {
+  await show(
+    <>
+      <div data-tv-hero-zone="">
+        <button id="year" data-at="100 100 60 30" />
+        <button id="play" data-at="100 200 100 50" />
+      </div>
+      <button id="card" data-at="100 400 200 300" />
+    </>,
+  );
+  document.getElementById("play")!.focus();
+  assert.equal(press("ArrowUp"), "year");
+  assert.equal(press("ArrowDown"), "play");
+  assert.equal(press("ArrowDown"), "card");
+});
+
+test("the big picture is on screen again when the keys come back to it", async () => {
+  await show(
+    <>
+      <div data-tv-hero-zone="">
+        <button id="play" data-at="100 -300 100 50" />
+      </div>
+      <button id="card" data-at="100 400 200 300" />
+    </>,
+  );
+  const main = document.getElementById("root")!;
+  Object.defineProperty(main, "clientHeight", { value: 1000, configurable: true });
+  main.scrollTop = 500;
+  scrolledTo.length = 0;
+  document.getElementById("card")!.focus();
+  try {
+    assert.equal(press("ArrowUp"), "play");
+    assert.deepEqual(scrolledTo, [{ id: "root", top: 0 }]);
+  } finally {
+    main.scrollTop = 0;
+    Reflect.deleteProperty(main, "clientHeight");
+  }
 });
