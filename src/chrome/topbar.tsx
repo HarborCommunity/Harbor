@@ -107,23 +107,40 @@ export function Topbar({ connecting = false }: { connecting?: boolean } = {}) {
       scrolled = next;
       behind.style.opacity = next ? "1" : "0";
     };
+    // One title that leads to another, or a page inside Manga, takes the scroller's place without a
+    // scroll: the old one loses its size then.
+    const swaps = harborMenu
+      ? new ResizeObserver(() => {
+          if (main?.clientHeight) return;
+          const mains = document.querySelectorAll<HTMLElement>(".harbor-layer-active main");
+          follow([...mains].find((el) => el.clientHeight > 0) ?? null);
+          update();
+        })
+      : null;
+    const follow = (next: HTMLElement | null) => {
+      main = next;
+      swaps?.disconnect();
+      if (next) swaps?.observe(next);
+    };
     const onScroll = (event: Event) => {
       const target = event.target;
       if (!(target instanceof HTMLElement) || target.tagName !== "MAIN") return;
       if (target !== main) {
         if (!target.closest(".harbor-layer-active")) return;
-        main = target;
+        follow(target);
       }
       if (!frame) frame = requestAnimationFrame(update);
     };
     behind.style.opacity = "0";
+    follow(main);
     frame = requestAnimationFrame(update);
     document.addEventListener("scroll", onScroll, { capture: true, passive: true });
     return () => {
       cancelAnimationFrame(frame);
+      swaps?.disconnect();
       document.removeEventListener("scroll", onScroll, true);
     };
-  }, [drawsBehind, topKind]);
+  }, [drawsBehind, harborMenu, topKind]);
   if (chromeHidden && !connecting) return null;
   const layout = kid ? "sidebar" : preview ? preview.layout : activeLayout(settings.theme);
   const onLiveRoot = topKind === "live" && liveHasSources;
