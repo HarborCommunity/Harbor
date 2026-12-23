@@ -20,6 +20,7 @@ import {
   UserRound,
   Users,
 } from "lucide-react";
+import { avatarLetters } from "@/lib/avatar-letters";
 import { useT } from "@/lib/i18n";
 import { useSettings } from "@/lib/settings";
 import { useView } from "@/lib/view";
@@ -787,7 +788,7 @@ function MidnightAccountPanel({
               >
                 <span className="relative inline-flex shrink-0">
                   <span
-                    className="flex h-6 w-6 items-center justify-center overflow-hidden rounded-full text-xs font-semibold text-white shadow-sm ring-1 ring-edge"
+                    className={`flex h-6 w-6 items-center justify-center overflow-hidden rounded-full text-xs font-semibold ${avatarLetters(color)} shadow-sm ring-1 ring-edge`}
                     style={{ backgroundColor: color }}
                   >
                     {avatarUrl ? (

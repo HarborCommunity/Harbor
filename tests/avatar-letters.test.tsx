@@ -1,0 +1,123 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { JSDOM } from "jsdom";
+import * as React from "react";
+import * as jsx from "react/jsx-runtime";
+import { renderToStaticMarkup } from "react-dom/server";
+import ts from "typescript";
+import * as letters from "../src/lib/avatar-letters.ts";
+import { contrastRatio } from "../src/lib/tray-menu-state.ts";
+
+const nothing = () => {};
+const profile = { id: "1", name: "Guest 1234", avatar: null, color: "" };
+const nuvio = { activeProfileIndex: 2, profiles: [{ profile_index: 1, name: "Guest 1234" }] };
+const modules: Record<string, unknown> = {
+  react: React,
+  "react/jsx-runtime": jsx,
+  "@/lib/avatar-letters": letters,
+  "@/lib/i18n": { useT: () => (key: string) => key },
+  "@/lib/settings": {
+    useSettings: () => ({ settings: { accountProvider: "nuvio", uiLanguage: "en" } }),
+  },
+  "@/lib/profiles": { useProfiles: () => ({}) },
+  "@/lib/profiles/privileges": { getSecondaryPrivileges: () => ({}) },
+  "@/lib/nuvio/nuvio-client": { loadNuvioState: () => nuvio, isNuvioSignedIn: () => true },
+  "../appearance": { useAppearance: () => ({ palette: "x" }), PALETTE_NAME: { x: {} } },
+  "../hero-style": { useHero: () => ({ style: "x" }), HERO_STYLE_NAME: { x: {} } },
+  "../runtime": { useRuntime: () => ({}) },
+  "../shared": { Section: ({ children }: React.PropsWithChildren) => children },
+  "../kit": { SettingGroup: ({ children }: React.PropsWithChildren) => children },
+};
+const idle = new Proxy({}, { get: (_, name) => (name === "__esModule" ? true : nothing) });
+/** Takes one component out of a screen file; what the file imports beyond the modules above draws
+ *  and does nothing. */
+function component(path: string, name: string): React.ComponentType<Record<string, unknown>> {
+  const source = readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
+  const { outputText } = ts.transpileModule(source, {
+    compilerOptions: {
+      target: ts.ScriptTarget.ES2022,
+      module: ts.ModuleKind.CommonJS,
+      jsx: ts.JsxEmit.ReactJSX,
+    },
+  });
+  return new Function("require", "exports", `${outputText}\nreturn ${name};`)(
+    (id: string) => modules[id] ?? idle,
+    {},
+  );
+}
+const ProfileAvatar = component("chrome/account-menu/account-menu-parts.tsx", "ProfileAvatar");
+const AccountMenuPanel = component(
+  "chrome/account-menu/account-menu-panel.tsx",
+  "AccountMenuPanel",
+);
+const MidnightAccountPanel = component(
+  "themes/midnight/components/MidnightAccountMenu.tsx",
+  "MidnightAccountPanel",
+);
+const NuvioAvatarDisplay = component(
+  "components/profile-picker/picker-modal.tsx",
+  "NuvioAvatarDisplay",
+);
+const NuvioProfilesTab = component(
+  "views/settings/account/nuvio-profiles-tab.tsx",
+  "NuvioProfilesTab",
+);
+
+const menu = { ctrl: { profiles: [] } };
+const places: Record<string, (color: string) => React.ReactNode> = {
+  "the account button": (color) => (
+    <ProfileAvatar profile={{ ...profile, color }} user={null} fallbackAvatar={null} />
+  ),
+  "the profile picker": (color) => <NuvioAvatarDisplay url={null} color={color} name="Guest" />,
+  "the account menu": () => <AccountMenuPanel {...menu} />,
+  "Midnight's account menu": () => <MidnightAccountPanel {...menu} />,
+  "the profile settings": () => <NuvioProfilesTab />,
+};
+
+const rgb = (hex: string) => ({
+  r: parseInt(hex.slice(1, 3), 16),
+  g: parseInt(hex.slice(3, 5), 16),
+  b: parseInt(hex.slice(5, 7), 16),
+});
+const LETTERS = { "text-white": "#ffffff", "text-black": "#000000" };
+
+/** The letters' colour on the avatar a place draws. */
+function lettersOn(place: string, color: string): string {
+  Object.assign(nuvio.profiles[0], { avatar_color_hex: color });
+  const { document } = new JSDOM(renderToStaticMarkup(places[place](color))).window;
+  const { r, g, b } = rgb(color);
+  const [avatar] = [...document.querySelectorAll<HTMLElement>("[style]")]
+    .reverse()
+    .filter(
+      (el) =>
+        el.style.backgroundColor === `rgb(${r}, ${g}, ${b})` &&
+        /^GU?$/i.test(el.textContent!.trim()),
+    );
+  const name = Object.keys(LETTERS).find((letter) => avatar?.classList.contains(letter));
+  return name ? LETTERS[name as keyof typeof LETTERS] : "no letters found";
+}
+
+for (const place of Object.keys(places)) {
+  test(`letters in ${place} can be read on light colours and stay white on others`, () => {
+    for (const light of ["#7dd3fc", "#fbbf24", "#ffffff"])
+      assert.equal(lettersOn(place, light), "#000000", light);
+    for (const dark of ["#1e88e5", "#3949ab", "#000000"])
+      assert.equal(lettersOn(place, dark), "#ffffff", dark);
+  });
+}
+
+test("letters reach 3 to 1 on every colour, and white ones stay wherever they do", () => {
+  const steps = Array.from({ length: 16 }, (_, i) => (i * 17).toString(16).padStart(2, "0"));
+  const wrong: string[] = [];
+  for (const r of steps)
+    for (const g of steps)
+      for (const b of steps) {
+        const color = `#${r}${g}${b}`;
+        const chosen = LETTERS[letters.avatarLetters(color)];
+        const white = contrastRatio(rgb(color), rgb("#ffffff"));
+        const reached = contrastRatio(rgb(color), rgb(chosen));
+        if (reached < 3 || (white >= 3 && chosen !== "#ffffff")) wrong.push(color);
+      }
+  assert.equal(wrong.length, 0, `${wrong.length} colours, ${wrong[0]} for one`);
+});

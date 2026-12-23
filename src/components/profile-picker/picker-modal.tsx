@@ -4,6 +4,7 @@ import { loadPickerBg } from "@/lib/theme-storage";
 import { KawaiiBunny } from "./kawaii-bunny";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { avatarLetters } from "@/lib/avatar-letters";
 import { useT } from "@/lib/i18n";
 import { useProfiles, useActiveKid } from "@/lib/profiles";
 import { useSettings } from "@/lib/settings";
@@ -714,7 +715,7 @@ function NuvioAvatarDisplay({
   if (!url || error) {
     return (
       <span
-        className={`flex h-full w-full items-center justify-center font-bold text-white ${fontSizeClass}`}
+        className={`flex h-full w-full items-center justify-center font-bold ${avatarLetters(color)} ${fontSizeClass}`}
         style={{ backgroundColor: color }}
       >
         {name.slice(0, 2).toUpperCase() || "P"}
