@@ -2,7 +2,11 @@
 import assert from "node:assert/strict";
 // @ts-expect-error Node test types are intentionally outside the browser-only tsconfig.
 import test from "node:test";
+// @ts-expect-error Node test types are intentionally outside the browser-only tsconfig.
+import { readFileSync } from "node:fs";
 import { JSDOM } from "jsdom";
+import { act, createElement } from "react";
+import { createRoot } from "react-dom/client";
 
 // The shell's own focus engine with Harbor's hidden menu beside a page. JSDOM has no layout, so
 // every element gets the box it has in a 1600 x 1000 window: the menu lies left of the window until
@@ -32,6 +36,9 @@ Object.assign(globalThis, {
   window: w,
   document: w.document,
   HTMLElement: w.HTMLElement,
+  HTMLInputElement: w.HTMLInputElement,
+  HTMLTextAreaElement: w.HTMLTextAreaElement,
+  HTMLSelectElement: w.HTMLSelectElement,
   Element: w.Element,
   Node: w.Node,
   Event: w.Event,
@@ -96,7 +103,8 @@ Object.defineProperty(w, "innerWidth", { value: WINDOW, configurable: true });
 Object.defineProperty(w, "innerHeight", { value: 1000, configurable: true });
 
 // The engine reads the page when it loads, so it comes after it.
-const { moveFocus } = await import("../src/lib/keyboard-navigation.ts");
+const { dispatchTvNav, moveFocus, useKeyboardNavigation } =
+  await import("../src/lib/keyboard-navigation.ts");
 
 function stand(on: string, given: { menu?: Menu; rtl?: boolean; cards?: boolean } = {}) {
   menu = given.menu ?? "hidden";
@@ -185,4 +193,207 @@ test("another theme's menu that lies over the page keeps today's rule", () => {
   } finally {
     PAGE.card1 = beside;
   }
+});
+
+// Back. Only the stylesheet knows whether the menu is open, so the page gets the real one here.
+// JSDOM has no mouse and keeps `:has(:focus-visible)` as it first was: `data-under-mouse` stands
+// for `:hover` and `data-on` for the focus.
+const sheet = w.document.createElement("style");
+sheet.textContent = readFileSync(new URL("../src/themes/harbor/menu.css", import.meta.url), "utf8")
+  .replaceAll(":hover", "[data-under-mouse]")
+  .replaceAll(":focus-visible", "[data-on]");
+const html = w.document.documentElement;
+for (const [move, on] of [
+  ["focusin", true],
+  ["focusout", false],
+] as const)
+  w.addEventListener(move, (e) => (e.target as Element).toggleAttribute("data-on", on), true);
+
+/** What Back did to the page itself: how often it left, and how often it went to the menu. */
+async function withBack(
+  run: (page: { left: () => number; toMenu: () => number }) => void,
+  given: { canLeave?: boolean } = {},
+) {
+  let left = 0;
+  let toMenu = 0;
+  function Shell() {
+    useKeyboardNavigation({
+      wrap: false,
+      onBack: () => {
+        if (given.canLeave === false) return false;
+        left += 1;
+        return true;
+      },
+      onBackToNav: () => {
+        toMenu += 1;
+        el("home").focus();
+      },
+    });
+    return null;
+  }
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  const root = createRoot(w.document.createElement("div"));
+  w.document.head.append(sheet);
+  html.dataset.themeCard = "harbor";
+  html.dataset.inputModality = "keys";
+  await act(() => root.render(createElement(Shell)));
+  try {
+    run({ left: () => left, toMenu: () => toMenu });
+  } finally {
+    await act(() => root.unmount());
+    sheet.remove();
+    delete html.dataset.themeCard;
+    delete html.dataset.inputModality;
+    delete html.dataset.navEditing;
+    delete aside.dataset.underMouse;
+    aside.removeAttribute("data-tv-focus-scope");
+    for (const extra of aside.querySelectorAll("[data-extra]")) extra.remove();
+  }
+}
+const shut = () => w.getComputedStyle(aside).transform !== "none";
+const key = (name: string) => () =>
+  (w.document.activeElement ?? w).dispatchEvent(
+    new w.KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }),
+  );
+const BACKS: [string, () => void][] = [
+  ...["Escape", "Esc", "BrowserBack", "GoBack", "Back"].map(
+    (name) => [name, key(name)] as [string, () => void],
+  ),
+  ["the remote", () => dispatchTvNav("back")],
+];
+
+for (const [name, back] of BACKS) {
+  test(`Back (${name}) shuts the open menu, and only the next one leaves the page`, async () => {
+    await withBack((page) => {
+      stand("card1");
+      assert.equal(press("left"), "addons");
+      assert.equal(shut(), false);
+      back();
+      assert.deepEqual([shut(), active(), page.left()], [true, "card1", 0]);
+      back();
+      assert.deepEqual([shut(), active(), page.left()], [true, "card1", 1]);
+    });
+  });
+}
+
+test("Back leads right to left to the same card", async () => {
+  await withBack((page) => {
+    stand("card1", { rtl: true });
+    assert.equal(press("right"), "addons");
+    key("Escape")();
+    assert.deepEqual([shut(), active(), page.left()], [true, "card1", 0]);
+  });
+});
+
+test("Back shuts the menu under a mouse that rests on it", async () => {
+  await withBack((page) => {
+    stand("card1");
+    el("card1").blur();
+    html.dataset.inputModality = "pointer";
+    w.dispatchEvent(new w.MouseEvent("pointerdown"));
+    aside.dataset.underMouse = "";
+    assert.equal(shut(), false);
+    key("Escape")();
+    assert.deepEqual([shut(), page.left()], [true, 0]);
+    key("Escape")();
+    assert.equal(page.left(), 1);
+  });
+});
+
+test("Back leaves the page where it is when the mouse opened the menu", async () => {
+  await withBack((page) => {
+    stand("addons");
+    w.dispatchEvent(new w.MouseEvent("pointerdown"));
+    el("addons").focus();
+    aside.dataset.underMouse = "";
+    key("Escape")();
+    assert.deepEqual([shut(), active(), page.left()], [true, "", 0]);
+  });
+});
+
+test("on Home Back opens the menu and shuts it in turn", async () => {
+  await withBack(
+    (page) => {
+      stand("card1");
+      const seen = [0, 1, 2].map(() => {
+        key("Escape")();
+        return shut();
+      });
+      assert.deepEqual(seen, [false, true, false]);
+      assert.equal(page.toMenu(), 2);
+    },
+    { canLeave: false },
+  );
+});
+
+test("without a page to go to Back still shuts the menu", async () => {
+  await withBack((page) => {
+    stand("addons", { cards: false });
+    el("play").hidden = true;
+    try {
+      key("Escape")();
+      assert.deepEqual([shut(), page.left()], [true, 0]);
+    } finally {
+      el("play").hidden = false;
+    }
+  });
+});
+
+test("what lies over the menu goes first", async () => {
+  await withBack((page) => {
+    stand("account");
+    let closed = 0;
+    const list = w.document.createElement("div");
+    list.dataset.extra = "";
+    list.dataset.harborMenuHold = "";
+    const closer = w.document.createElement("button");
+    closer.dataset.tvModalClose = "";
+    closer.addEventListener("click", () => {
+      closed += 1;
+      list.remove();
+    });
+    list.append(closer);
+    aside.append(list);
+    key("Escape")();
+    assert.deepEqual([closed, shut(), active(), page.left()], [1, false, "account", 0]);
+    key("Escape")();
+    assert.deepEqual([closed, shut(), page.left()], [1, true, 0]);
+  });
+});
+
+test("the Games page shuts the menu it opened by itself", async () => {
+  await withBack((page) => {
+    const shell = el("shell");
+    shell.dataset.gamesNavigation = "";
+    try {
+      stand("home");
+      key("Escape")();
+      assert.equal(page.left(), 1);
+    } finally {
+      delete shell.dataset.gamesNavigation;
+    }
+  });
+});
+
+test("pinned and in another theme Back leaves the page at once", async () => {
+  await withBack((page) => {
+    for (const [i, kind] of (["pinned", "none"] as const).entries()) {
+      stand("addons", { menu: kind });
+      key("Escape")();
+      assert.deepEqual([page.left(), active()], [i + 1, "addons"], kind);
+    }
+  });
+});
+
+test("a menu that is out of sight with the window's frame does not take the press", async () => {
+  await withBack((page) => {
+    stand("home");
+    aside.setAttribute("aria-hidden", "true");
+    try {
+      key("Escape")();
+      assert.equal(page.left(), 1);
+    } finally {
+      aside.removeAttribute("aria-hidden");
+    }
+  });
 });

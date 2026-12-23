@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import "./_localstorage-stub.ts";
 import { load } from "cheerio";
-import { createElement as h } from "react";
+import { createElement as h, useRef } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { TvModalClose } from "../src/components/tv-modal-close.tsx";
 import { blank } from "./helpers/harbor-menu.ts";
 import { sidebarPage } from "./helpers/harbor-sidebar.ts";
 import { evaluateModule, withDomPage } from "./helpers/module-dom.ts";
@@ -190,39 +191,76 @@ test("the plate follows the active place, and no place is drawn twice for it", a
 });
 
 // The button of the account menu says itself that it is open (aria-expanded), the status dot not.
+const accountMenu = (open, harborMenu) => {
+  const closed = [];
+  const { AccountMenu } = evaluateModule("src/chrome/account-menu/account-menu.tsx", {
+    ...Object.fromEntries(
+      [
+        "@/components/dm/dm-unread-badge",
+        "@/views/account/harbor-account-dialog",
+        "@/components/parental-pin-modal",
+        "@/lib/nuvio/nuvio-client",
+        "@/lib/profile-password",
+        "./account-menu-panel",
+        "./account-menu-parts",
+        "@/lib/profiles",
+        "@/lib/social/dm-store",
+      ].map((name) => [name, blank]),
+    ),
+    "@/components/tv-modal-close": { TvModalClose },
+    "@/lib/i18n": { useT: () => (key) => key },
+    "@/lib/settings": { useSettings: () => ({ settings: {} }) },
+    "./use-account-menu": {
+      useAccountMenu: () => ({
+        ref: useRef(null),
+        author: {},
+        activeProfile: { name: "Ada" },
+        status: "online",
+        authReturnFocus: {},
+        setMenuOpen: (now) => closed.push(["menu", now]),
+        setStatusOpen: (now) => closed.push(["status", now]),
+        ...open,
+      }),
+    },
+    "@/chrome/sidebar/status-control": {
+      StatusDot: () => null,
+      StatusPicker: () => h("button", { id: "status" }, "list"),
+    },
+  });
+  return { closed, menu: h(AccountMenu, { trigger: "row", harborMenu }) };
+};
+
+test("Back finds the way to close what the account opened in Harbor's menu", async () => {
+  const closer = (open, harborMenu) =>
+    renderToStaticMarkup(accountMenu(open, harborMenu).menu).includes("data-tv-modal-close");
+  assert.equal(closer({ statusOpen: true }, true), true);
+  assert.equal(closer({ menuOpen: true }, true), true);
+  assert.equal(closer({}, true), false);
+  assert.equal(closer({ statusOpen: true }, false), false);
+  assert.equal(closer({ menuOpen: true }, false), false);
+
+  await withDomPage(async ({ document, render, act }) => {
+    const { menu, closed } = accountMenu({ statusOpen: true }, true);
+    await render(menu);
+    const opener = document.querySelector("[aria-haspopup='menu']");
+    // The list goes and takes the focus with it: the account keeps it, or the menu would shut too.
+    document.getElementById("status").focus();
+    await act(() => document.querySelector("[data-tv-modal-close]").click());
+    assert.deepEqual(closed, [
+      ["menu", false],
+      ["status", false],
+    ]);
+    assert.equal(document.activeElement === opener, true);
+    // A mouse user's focus is elsewhere and stays there.
+    opener.blur();
+    await act(() => document.querySelector("[data-tv-modal-close]").click());
+    assert.equal(document.activeElement === document.body, true);
+  });
+});
+
 test("the open status list holds Harbor's menu, and leaves no mark in another one", () => {
   const mark = (open, harborMenu) => {
-    const mocks = {
-      "@/lib/settings": { useSettings: () => ({ settings: {} }) },
-      "./use-account-menu": {
-        useAccountMenu: () => ({
-          author: {},
-          activeProfile: { name: "Ada" },
-          status: "online",
-          authReturnFocus: {},
-          ...open,
-        }),
-      },
-      "@/chrome/sidebar/status-control": { StatusDot: () => null, StatusPicker: () => "list" },
-    };
-    const { AccountMenu } = evaluateModule("src/chrome/account-menu/account-menu.tsx", {
-      ...Object.fromEntries(
-        [
-          "@/components/dm/dm-unread-badge",
-          "@/views/account/harbor-account-dialog",
-          "@/components/parental-pin-modal",
-          "@/lib/nuvio/nuvio-client",
-          "@/lib/profile-password",
-          "./account-menu-panel",
-          "./account-menu-parts",
-          "@/lib/profiles",
-          "@/lib/social/dm-store",
-        ].map((name) => [name, blank]),
-      ),
-      "@/lib/i18n": { useT: () => (key) => key },
-      ...mocks,
-    });
-    const html = renderToStaticMarkup(h(AccountMenu, { trigger: "row", harborMenu }));
+    const html = renderToStaticMarkup(accountMenu(open, harborMenu).menu);
     assert.equal(html.includes("list"), !!open.statusOpen);
     return html.includes("data-harbor-menu-hold");
   };

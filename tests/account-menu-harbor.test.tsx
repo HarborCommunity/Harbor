@@ -9,6 +9,7 @@ import { createRoot } from "react-dom/client";
 import * as icons from "lucide-react";
 import ts from "typescript";
 import { AvatarImage } from "../src/components/avatar-image.tsx";
+import { TvModalClose } from "../src/components/tv-modal-close.tsx";
 
 function load(file: string, dependencies: Record<string, any>) {
   const output = ts.transpileModule(
@@ -192,6 +193,7 @@ async function fixture(harborSignedIn = false, stremioSignedIn = false, kid = fa
       },
     },
     "@/components/parental-pin-modal": { ParentalPinModal: () => null },
+    "@/components/tv-modal-close": { TvModalClose },
     "@/lib/profile-password": { verifyProfilePassword: async () => true },
     "@/chrome/sidebar/status-control": { StatusDot: () => null, StatusPicker: () => null },
   };
