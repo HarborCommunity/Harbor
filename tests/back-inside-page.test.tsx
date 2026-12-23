@@ -106,3 +106,52 @@ for (const [name, load] of Object.entries(PAGES)) {
     });
   });
 }
+
+const myLists = () => ({
+  "lucide-react": blank,
+  "@/lib/custom-lists": { MAX_LISTS: 9, sharedLists: {} },
+  "@/lib/i18n": { useT: () => (text: string) => text },
+  "@/lib/section-back": sectionBack,
+  "@/components/lists/create-list-modal": blank,
+  "@/components/lists/list-card": {
+    ListCard: ({ onOpen }: { onOpen: (id: string) => void }) => (
+      <div className="grid">
+        <button onClick={() => onOpen("one")} />
+      </div>
+    ),
+  },
+  "./list-detail": { ListDetail: () => <p id="inner" /> },
+});
+
+test("Back closes a list in the manga library, and only while Manga is on screen", async () => {
+  await withDomPage(async ({ document, window, render, act }) => {
+    Object.assign(globalThis, { sessionStorage: window.sessionStorage });
+    let topKind = "manga";
+    const { MangaLibrary } = evaluateModule("src/views/manga/manga-library.tsx", {
+      "lucide-react": blank,
+      "@/lib/i18n": { useT: () => (text: string) => text },
+      "@/lib/view": { useView: () => ({ topKind }) },
+      "@/lib/manga-favorites": { useMangaFavorites: () => ({ items: new Map() }) },
+      "@/lib/manga-progress": { useMangaProgressList: () => [] },
+      "@/lib/manga-lists": { mangaLists: { useLists: () => LISTS } },
+      "../library/my-lists-tab": evaluateModule("src/views/library/my-lists-tab.tsx", myLists()),
+      "@/components/virtual-grid": blank,
+      "@/lib/use-manga-context": blank,
+      "@/lib/visibility": blank,
+      "@/lib/remote-image-proxy": blank,
+      "./use-open-title": { useOpenTitle: () => ({ open: () => {}, missing: new Set() }) },
+    });
+    const page = () => <MangaLibrary scrollRef={{ current: document.body }} />;
+    const inner = () => !!document.getElementById("inner");
+    await render(page());
+    await act(() => document.querySelector<HTMLElement>(".grid button")!.click());
+    assert.equal(inner(), true);
+    topKind = "home";
+    await render(page());
+    await act(() => assert.equal(consumeBack(), false));
+    topKind = "manga";
+    await render(page());
+    await act(() => assert.equal(consumeBack(), true));
+    assert.equal(inner(), false);
+  });
+});
