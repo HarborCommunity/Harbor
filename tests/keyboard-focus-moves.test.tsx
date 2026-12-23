@@ -114,3 +114,42 @@ test("the focus ring never takes a button out of its place", async () => {
     );
   }
 });
+
+function Tabs({ own }: { own: boolean }) {
+  return (
+    <>
+      <button id="above" data-at="0 0 100 40" />
+      <div
+        role="tablist"
+        onKeyDown={(event) => {
+          if (own && event.key === "ArrowRight") document.getElementById("tab-2")!.focus();
+        }}
+      >
+        <button role="tab" id="tab-1" data-at="0 100 100 40" />
+        <button role="tab" id="tab-2" tabIndex={own ? -1 : 0} data-at="200 100 100 40" />
+      </div>
+      <button id="beside" data-at="100 100 40 40" />
+      <button id="below" data-at="0 200 100 40" />
+    </>
+  );
+}
+
+test("up and down leave a row of tabs", async () => {
+  await show(<Tabs own />);
+  document.getElementById("tab-1")!.focus();
+  assert.equal(press("ArrowDown"), "below");
+  document.getElementById("tab-1")!.focus();
+  assert.equal(press("ArrowUp"), "above");
+});
+
+test("left and right stay with the tabs only where the row moves between them itself", async () => {
+  await show(<Tabs own />);
+  document.getElementById("tab-1")!.focus();
+  assert.equal(press("ArrowRight"), "tab-2");
+  await act(async () => root!.unmount());
+
+  await show(<Tabs own={false} />);
+  document.getElementById("tab-1")!.focus();
+  assert.equal(press("ArrowRight"), "beside");
+  assert.equal(press("ArrowRight"), "tab-2");
+});

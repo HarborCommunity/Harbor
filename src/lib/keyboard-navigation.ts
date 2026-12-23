@@ -467,8 +467,15 @@ function getActiveModal(target: HTMLElement | null): HTMLElement | null {
   return visible[visible.length - 1] ?? null;
 }
 
-function isLocallyManaged(target: HTMLElement | null): boolean {
-  return !!target?.closest(LOCAL_KEYBOARD_SELECTOR);
+function isLocallyManaged(target: HTMLElement | null, dir: Dir | null = null): boolean {
+  const owner = target?.closest(LOCAL_KEYBOARD_SELECTOR);
+  if (!owner) return false;
+  if (!dir || !owner.matches('[role="tablist"]')) return true;
+  // Tabs lie side by side: up and down leave them. A row that moves between its tabs
+  // itself keeps the others out of the tab order; without that nobody else would do it.
+  return (
+    (dir === "left" || dir === "right") && !!owner.querySelector('[role="tab"][tabindex="-1"]')
+  );
 }
 
 function getDirection(e: KeyboardEvent): Dir | null {
@@ -1450,7 +1457,7 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
       }
 
       if (!isNavigatingSearch && !shouldHandleGlobalKeyboardEvent(e)) return;
-      if (isLocallyManaged(target)) return;
+      if (isLocallyManaged(target, dir)) return;
       if (activeIsSearch && isEditingSearch) return;
       if (isEditable(target) && !isSearchLikeField(target)) return;
 
