@@ -8,6 +8,7 @@ import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { DEFAULT } from "../src/lib/settings/defaults.ts";
 import { parseStoredSettings } from "../src/lib/settings/load.ts";
+import { menuKindStarts } from "../src/themes/harbor/menu-kinds.ts";
 import { harborMenuActive, sidebarRoom } from "../src/themes/harbor/menu-state.ts";
 import { blank, menuPage, themeOf, type MenuPage } from "./helpers/harbor-menu.ts";
 import { evaluateModule, withDomPage } from "./helpers/module-dom.ts";
@@ -137,4 +138,16 @@ test("on the Games page the top bar follows the Games column, not Harbor's menu"
   assert.deepEqual(leading({}, "games"), open);
   const strip = { sidebarCollapsed: true, harborMenuPinned: true };
   assert.deepEqual(leading({ settings: strip }, "games"), ["ps-[84px]"]);
+});
+
+test("a kind of place opens with its first shown place, unless the user ordered them", () => {
+  const starts = (ids: string[], ownOrder = false) => [...menuKindStarts(ids, ownOrder)];
+  const ids = ["home", "discover", "movies", "anime", "manga", "library"];
+  assert.deepEqual(starts(ids), ["movies", "manga", "library"]);
+  assert.deepEqual(starts(ids.filter((id) => id !== "movies")), ["anime", "manga", "library"]);
+  assert.deepEqual(starts(ids, true), []);
+  // Never above the first place, and a place nobody knows opens nothing.
+  assert.deepEqual(starts(["movies", "shows", "music"]), ["music"]);
+  assert.deepEqual(starts(["home", "something-new", "catalogs", "movies"]), ["movies"]);
+  assert.deepEqual(starts([]), []);
 });

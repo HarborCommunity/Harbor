@@ -114,6 +114,8 @@ const COLLAPSED_ON_HOME: State = {
   settings: {},
   sidebarRoom: "strip",
   room: "strip",
+  harborMenu: false,
+  held: false,
   chromeHidden: false,
   liveHasSources: true,
   installFeatures: { games: true },

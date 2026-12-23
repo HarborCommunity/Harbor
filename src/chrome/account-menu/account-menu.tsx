@@ -23,6 +23,7 @@ export function AccountMenu({
   onOpenSettings,
   settingsActive = false,
   triggerClassName,
+  harborMenu = false,
 }: {
   trigger?: TriggerKind;
   placement?: "up" | "down";
@@ -32,6 +33,8 @@ export function AccountMenu({
   onOpenSettings?: () => void;
   settingsActive?: boolean;
   triggerClassName?: string;
+  /** It sits in Harbor's hidden side menu, which has to stay while the status list is open. */
+  harborMenu?: boolean;
 }) {
   const t = useT();
   const { settings } = useSettings();
@@ -119,7 +122,11 @@ export function AccountMenu({
   );
 
   return (
-    <div ref={ref} className="relative">
+    <div
+      ref={ref}
+      data-harbor-menu-hold={harborMenu && statusOpen ? "" : undefined}
+      className="relative"
+    >
       {trigger === "row" ? (
         <div
           className={`relative ${

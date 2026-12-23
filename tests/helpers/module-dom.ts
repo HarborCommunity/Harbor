@@ -9,8 +9,12 @@ import { createRoot, type Root } from "react-dom/client";
  * Evaluates one source module with the imports a test lists (React is given). Any other import
  * fails loudly, so a new dependency of the module shows up here instead of as `undefined`.
  */
-export function evaluateModule(file: string, mocks: Record<string, unknown>): Record<string, any> {
-  const code = ts.transpileModule(readFileSync(file, "utf8"), {
+export function evaluateModule(
+  file: string,
+  mocks: Record<string, unknown>,
+  source: string = readFileSync(file, "utf8"),
+): Record<string, any> {
+  const code = ts.transpileModule(source, {
     compilerOptions: {
       module: ts.ModuleKind.CommonJS,
       target: ts.ScriptTarget.ES2022,
