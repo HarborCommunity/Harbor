@@ -541,3 +541,74 @@ test("the same film in another script is shown once", async (t) => {
     ["2021", "1984"],
   );
 });
+
+test("an anime that gave the first place to the film of its name does not take it back", async (t) => {
+  const naruto = { ...film("tt0409591", "Naruto"), type: "series" };
+  const other = film("tt0988824", "Naruto Shippuden");
+  const addon = { manifest: { id: "one", resources: ["meta"] }, transportUrl: "one" };
+  const answers = {
+    anime: [anime("Naruto")],
+    tmdb: { ...tmdb(other), query: "naruto" },
+    addons: { movies: [], series: [{ ...naruto, addonOrigin: { id: "one" } }] },
+  };
+  for (const order of orders(["tmdb", "anime", "cinemeta", "addons"])) {
+    const search = await mountSearch(t, {
+      settings: { searchTmdbTopMatch: true },
+      addons: [addon],
+    });
+    await search.installation({});
+    await search.search("naruto");
+    const seen = [];
+    for (const name of order) {
+      await search.answer(name, answers[name]);
+      const id = search.results()?.topMatch?.meta.id;
+      if (id && id !== seen.at(-1)) seen.push(id);
+    }
+    assert.equal(new Set(seen).size, seen.length, `${order.join(", ")}: ${seen.join(", ")}`);
+    assert.notEqual(seen.at(-1), other.id, order.join(", "));
+  }
+});
+
+test("film sources that never answer do not keep the anime waiting for ever", async (t) => {
+  const search = await mountSearch(t);
+  await search.installation({});
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  await search.search("demon slayer");
+  await search.answer("anime", [anime("Demon Slayer: Kimetsu no Yaiba")]);
+  assert.equal(search.results()?.topMatch, null);
+  await React.act(async () => t.mock.timers.tick(8000));
+  assert.equal(search.results()?.topMatch?.meta.name, "Demon Slayer: Kimetsu no Yaiba");
+  assert.equal(search.status(), "done");
+});
+
+test("the first place without anime is the best hit of what is asked", async (t) => {
+  const spider = film("tt1", "Spider-Man");
+  for (const options of [
+    { hiddenTabs: { anime: true } },
+    { settings: { hideContent: { anime: true } } },
+    { settings: { addonOnlyMetadata: true } },
+  ]) {
+    const search = await mountSearch(t, {
+      ...options,
+      settings: { searchTmdbTopMatch: true, ...options.settings },
+    });
+    await search.installation({});
+    await search.search("spider");
+    assert.ok(!search.asked().includes("anime"));
+    await search.answer("tmdb", { ...tmdb(spider), query: "spider" });
+    assert.equal(search.results()?.topMatch?.meta.name, "Spider-Man");
+  }
+});
+
+test("a first place does not follow into the next typed word", async (t) => {
+  const search = await mountSearch(t);
+  await search.installation({});
+  await search.search("naruto");
+  await search.answer("anime", [anime("Naruto")]);
+  assert.equal(search.results()?.topMatch?.meta.name, "Naruto");
+  await search.search("naruto the");
+  assert.equal(search.results(), null);
+  await search.answer("cinemeta", titles(film("tt1", "Naruto the Movie")));
+  await search.answer("tmdb");
+  assert.equal(search.results()?.topMatch, null);
+});

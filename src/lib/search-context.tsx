@@ -483,8 +483,12 @@ export function SearchProvider({ children }: { children: ReactNode }) {
           const certain =
             filmsPending.size === 0 ||
             animeTopMatch(acc.anime, trimmed, [[trimmed]])?.meta.id === animeTop.meta.id;
-          if (certain) animeFirst = animeTop;
-          topMatch = certain ? animeTop : firstPlace;
+          // A title of exactly that name can still take it over. When the best hit then changes to
+          // another title, the anime does not come back.
+          const taken =
+            firstPlace !== animeFirst && sameSearchTitle(firstPlace?.meta.name, trimmed);
+          if (certain && !taken) animeFirst = animeTop;
+          topMatch = certain && !taken ? animeTop : firstPlace;
         }
         firstPlace = topMatch;
         const next: SearchResults = {
