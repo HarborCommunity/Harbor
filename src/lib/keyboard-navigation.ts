@@ -973,7 +973,9 @@ function focusElement(el: HTMLElement, scroll: "center" | "nearest" | "none" = "
     borrowRadius(el);
   }
   lastFocusedEl = el;
-  if (el.closest(LAYER_SELECTOR)) leftFrom.set(pageDepth, leftOf(el));
+  // A menu or window goes again; the keys come back to the page, and where they were on it.
+  if (el.closest(LAYER_SELECTOR) && !el.closest("[data-tv-focus-scope]"))
+    leftFrom.set(pageDepth, leftOf(el));
 
   if (el.hasAttribute("data-focused-card")) {
     document.getElementById("root")?.setAttribute("data-card-focus-active", "");

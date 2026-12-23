@@ -50,7 +50,7 @@ shape.getClientRects = function (this: HTMLElement) {
 
 // Load after the DOM globals exist; both touch them on import.
 const { createRoot } = await import("react-dom/client");
-const { turnTvPage, useKeyboardNavigation } = await import("../src/lib/keyboard-navigation.ts");
+const { takeUpTvFocus, turnTvPage, useKeyboardNavigation } = await import("../src/lib/keyboard-navigation.ts");
 const { oncePerPress, usePickerKeys } = await import("../src/views/play-picker/picker-keys.ts");
 
 let root: Root | null = null;
@@ -296,4 +296,36 @@ test("one step up and one down again ends where it began", async () => {
   await act(async () => root!.render(<Card gone />));
   await act(async () => press("ArrowDown"));
   assert.equal(focused(), "tile-0", "what is gone is not gone back to");
+});
+
+/** A window that takes the place of the list for a while, as "Choose subtitles" does. */
+function Between({ asked = false }) {
+  useKeyboardNavigation({ wrap: false });
+  return (
+    <main className="harbor-layer-active">
+      {asked ? (
+        <div data-tv-focus-scope="">
+          <button id="ask-0" data-at="100 100 200 40" />
+          <button id="ask-1" data-at="100 200 200 40" />
+        </div>
+      ) : (
+        [0, 1, 2].map((i) => <button key={i} id={`src-${i}`} aria-label="Play" data-at={`100 ${100 + i * 200} 900 150`} />)
+      )}
+    </main>
+  );
+}
+
+test("after a window in between the keys are on the source they left", async () => {
+  root = createRoot(document.getElementById("root")!);
+  await act(async () => root!.render(<Between />));
+  document.getElementById("src-1")!.focus();
+  await act(async () => press("ArrowDown"));
+  assert.equal(focused(), "src-2");
+  await act(async () => root!.render(<Between asked />));
+  document.getElementById("ask-1")!.focus();
+  await act(async () => press("ArrowUp"));
+  assert.equal(focused(), "ask-0");
+  await act(async () => root!.render(<Between />));
+  await act(async () => takeUpTvFocus());
+  assert.equal(focused(), "src-2");
 });
