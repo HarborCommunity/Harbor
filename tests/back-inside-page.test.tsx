@@ -155,3 +155,66 @@ test("Back closes a list in the manga library, and only while Manga is on screen
     assert.equal(inner(), false);
   });
 });
+
+test("Back ends the layout editor of a title page as its Done does", async () => {
+  await withDomPage(async ({ document, render, act }) => {
+    let topKind = "meta";
+    const { DetailLayoutEditor } = evaluateModule("src/views/detail/layout-editor.tsx", {
+      "lucide-react": blank,
+      "@/components/icons/pencil-outline": blank,
+      "@/lib/detail-customization": {
+        loadDetailCustomization: () => ({ order: [], hidden: [] }),
+      },
+      "@/lib/i18n": { useT: () => (text: string) => text },
+      "@/lib/section-back": sectionBack,
+      "@/lib/use-reduced-motion": { useReducedMotion: () => true },
+      "@/lib/view": { useView: () => ({ topKind }) },
+      "./content-rails": { ContentRails: () => null },
+      "./layout-editor.css": {},
+    });
+    const state = () => document.querySelector("[data-state]")!.getAttribute("data-state");
+    await render(<DetailLayoutEditor sections={[]} />);
+    await act(() => assert.equal(consumeBack(), false));
+    await act(() => document.querySelector<HTMLElement>("[data-state]")!.click());
+    assert.equal(state(), "editing");
+    topKind = "person";
+    await render(<DetailLayoutEditor sections={[]} />);
+    await act(() => assert.equal(consumeBack(), false, "another page lies over it"));
+    topKind = "meta";
+    await render(<DetailLayoutEditor sections={[]} />);
+    await act(() => assert.equal(consumeBack(), true));
+    assert.equal(state(), "finished");
+  });
+});
+
+test("Back closes the small lists of the Customize bar before it ends Customize", async () => {
+  await withDomPage(async ({ document, render, act }) => {
+    const { CustomizeBar } = evaluateModule("src/views/home/customize-bar.tsx", {
+      "lucide-react": blank,
+      "@/components/icons/pencil-outline": blank,
+      "@/lib/i18n": { useT: () => (text: string) => text },
+      "@/lib/section-back": sectionBack,
+    });
+    await render(
+      <CustomizeBar
+        editMode
+        customization={{ order: [], hidden: [], renamed: {} }}
+        onToggleEdit={() => {}}
+        onReset={() => {}}
+        availableListRows={[{ id: "one", name: "One" }]}
+        onAddListRow={() => {}}
+        onTogglePlaySquare={() => {}}
+        onToggleMoreInfo={() => {}}
+      />,
+    );
+    const buttons = () => document.querySelectorAll<HTMLElement>("button");
+    const closed = buttons().length;
+    for (const which of [0, 1]) {
+      await act(() => buttons()[which].click());
+      assert.ok(buttons().length > closed);
+      await act(() => assert.equal(consumeBack(), true));
+      assert.equal(buttons().length, closed);
+      assert.equal(consumeBack(), false);
+    }
+  });
+});
