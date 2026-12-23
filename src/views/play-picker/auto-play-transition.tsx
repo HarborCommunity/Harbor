@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { HarborLoader } from "@/components/harbor-loader";
+import { TvModalClose } from "@/components/tv-modal-close";
 import type { Meta } from "@/lib/cinemeta";
 import { consumeRecentStubEvent } from "@/lib/dead-streams";
 import { useActiveKid } from "@/lib/profiles";
@@ -79,8 +80,10 @@ export function AutoPlayTransition({
       : null;
   return (
     <main
+      data-tv-focus-scope
       className={`harbor-connecting fixed inset-0 z-[120] overflow-hidden ${kid ? "bg-[#0c4a6e]" : "bg-black"}`}
     >
+      <TvModalClose onClose={onCancel} label={t("Cancel")} />
       <div data-tauri-drag-region className="absolute inset-x-0 top-0 z-20 h-16" />
       {backdrop && (
         <img
