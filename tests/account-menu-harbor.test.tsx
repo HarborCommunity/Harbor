@@ -317,16 +317,15 @@ for (const harborSignedIn of [false, true]) {
         assert.ok(!panel.textContent!.includes("Sign out of Stremio"));
         await f.click(f.button(harborSignedIn ? "Sign out of Harbor" : "Sign in to Harbor"));
         assert.deepEqual(f.navigation, []);
-        assert.equal(
-          document.querySelector(".harbor-profile-dropdown"),
-          null,
+        assert.ok(
+          !document.querySelector(".harbor-profile-dropdown"),
           "the account action closes the menu",
         );
         assert.equal(f.signOuts(), 0);
         if (harborSignedIn) {
           assert.equal(f.auth.currentAuthor(), null);
           assert.equal(f.accountRequests.length, 1);
-          assert.equal(document.querySelector("[role='dialog']"), null);
+          assert.ok(!document.querySelector("[role='dialog']"));
         } else {
           assert.equal(
             document.querySelector("[role='dialog']")!.getAttribute("aria-label"),
@@ -378,7 +377,7 @@ test("Harbor account access preserves local profile identity, avatar and profile
     await f.click(f.button("Manage profiles"));
     await f.click(f.button("Edit this profile"));
     assert.deepEqual(f.picker, [{ kind: "edit", profileId: "local" }]);
-    assert.equal(document.querySelector(".harbor-profile-dropdown"), null);
+    assert.ok(!document.querySelector(".harbor-profile-dropdown"));
     await f.open();
     await f.click(f.button("Manage profiles"));
     await f.click(f.button("New profile"));
@@ -396,9 +395,8 @@ test("the signed-out subtitle opens Harbor authentication separately from the pr
     const profileTrigger = document.querySelector<HTMLButtonElement>(
       "button[aria-haspopup='menu']",
     )!;
-    assert.equal(
-      signin.closest("button button"),
-      null,
+    assert.ok(
+      !signin.closest("button button"),
       "the action is not nested inside the profile button",
     );
     await React.act(() => signin.focus());
@@ -408,13 +406,13 @@ test("the signed-out subtitle opens Harbor authentication separately from the pr
       "authentication can remove the subtitle, so focus returns to the permanent profile trigger",
     );
     assert.equal(document.querySelectorAll("[role='dialog']").length, 1);
-    assert.equal(document.querySelector(".harbor-profile-dropdown"), null);
+    assert.ok(!document.querySelector(".harbor-profile-dropdown"));
     assert.deepEqual(f.navigation, []);
     await f.click(f.button("Close"));
-    assert.equal(document.querySelector("[role='dialog']"), null);
+    assert.ok(!document.querySelector("[role='dialog']"));
     await f.open();
     assert.ok(document.querySelector(".harbor-profile-dropdown"));
-    assert.equal(document.querySelector("[role='dialog']"), null);
+    assert.ok(!document.querySelector("[role='dialog']"));
     assert.equal(f.signOuts(), 0);
   } finally {
     await f.close();
@@ -446,7 +444,7 @@ test("a Harbor popup closes on profile switch without changing either profile's 
     assert.ok(document.querySelector("[role='dialog']"));
     await f.switchProfile(1);
     await f.render();
-    assert.equal(document.querySelector("[role='dialog']"), null);
+    assert.ok(!document.querySelector("[role='dialog']"));
     assert.equal(f.auth.currentAuthor()?.id, "second");
     assert.equal(f.signOuts(), 0);
     assert.equal(f.accountRequests.length, 0);
@@ -458,14 +456,14 @@ test("a Harbor popup closes on profile switch without changing either profile's 
 test("child profiles do not expose an account action through the subtitle or dropdown", async () => {
   const f = await fixture(false, true, true);
   try {
-    assert.equal(document.querySelector('[aria-label="Sign in to Harbor"]'), null);
+    assert.ok(!document.querySelector('[aria-label="Sign in to Harbor"]'));
     await f.open();
     assert.ok(
       !document
         .querySelector(".harbor-profile-dropdown")!
         .textContent!.includes("Sign in to Harbor"),
     );
-    assert.equal(document.querySelector("[role='dialog']"), null);
+    assert.ok(!document.querySelector("[role='dialog']"));
   } finally {
     await f.close();
   }
@@ -477,7 +475,7 @@ test("floating account menu opens Harbor authentication and closes itself", asyn
     await f.renderFloating();
     await f.openFloating();
     await f.click(f.button("Sign in to Harbor"));
-    assert.equal(document.querySelector(".harbor-profile-dropdown"), null);
+    assert.ok(!document.querySelector(".harbor-profile-dropdown"));
     assert.equal(
       document.querySelector("[role='dialog']")!.getAttribute("aria-label"),
       "Harbor account",
@@ -493,7 +491,7 @@ test("collapsed profile rows retain sign-in access through the dropdown", async 
   const f = await fixture(false, false);
   try {
     await f.render("row", true);
-    assert.equal(document.querySelector('[aria-label="Sign in to Harbor"]'), null);
+    assert.ok(!document.querySelector('[aria-label="Sign in to Harbor"]'));
     await f.open();
     await f.click(f.button("Sign in to Harbor"));
     assert.ok(document.querySelector("[role='dialog']"));

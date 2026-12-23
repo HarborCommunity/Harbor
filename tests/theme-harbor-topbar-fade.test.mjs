@@ -150,7 +150,7 @@ test("no page is watched once the fade is gone, nor in another theme", async () 
 test("the blur a user chose takes its place", async () => {
   const blur = { topbarScrollBlur: true, topbarAppearance: "glass" };
   await withTopbar({ settings: blur }, async ({ document, fade, scroll }) => {
-    assert.equal(fade(), null);
+    assert.ok(!fade());
     await scroll(300);
     const behind = document.querySelector("header > [aria-hidden]");
     assert.equal(behind.style.opacity, "1");
@@ -169,7 +169,7 @@ test("Settings has no letters under the bar, and every other theme no fade", asy
     { studio: true },
   ])
     await withTopbar(given, async ({ document }) => {
-      assert.equal(document.querySelector("header > [aria-hidden]"), null, JSON.stringify(given));
+      assert.ok(!document.querySelector("header > [aria-hidden]"), JSON.stringify(given));
     });
 });
 
