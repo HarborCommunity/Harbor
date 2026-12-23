@@ -1178,6 +1178,38 @@ export function moveFocus(dir: Dir, wrap: boolean = true): void {
   }
 }
 
+/**
+ * Back shuts Harbor's hidden side menu before it leaves the page, and what lies over the menu
+ * before that. False when there is nothing to shut.
+ */
+function closeHiddenMenu(): boolean {
+  // A menu that shows itself (themes/harbor/use-menu-hello.ts) ends with any key and takes none.
+  const menu = document.querySelector<HTMLElement>(
+    'aside[data-harbor-menu="hidden"]:not([data-harbor-menu-hello])',
+  );
+  // Only the stylesheet opens the menu (themes/harbor/menu.css), so only it knows that it is open.
+  if (
+    !menu ||
+    menu.getAttribute("aria-hidden") === "true" ||
+    getComputedStyle(menu).getPropertyValue("--harbor-menu-shut").trim() !== "0"
+  )
+    return false;
+  const over = menu.querySelector<HTMLElement>(MODAL_CLOSE_SELECTOR);
+  if (over) {
+    over.click();
+    return true;
+  }
+  // The Games page opened it with a button of its own and shuts it by itself.
+  if (menu.closest("[data-games-navigation]")) return false;
+  const byMouse = inputModality === "pointer";
+  // A mouse that rests on the menu holds it only while the mouse is in use.
+  setKeysModality();
+  const inMenu = () => menu.contains(document.activeElement);
+  if (inMenu() && !byMouse) moveFocus(document.documentElement.dir === "rtl" ? "left" : "right");
+  if (inMenu()) (document.activeElement as HTMLElement).blur();
+  return true;
+}
+
 type TVNavigationOptions = {
   enabled?: boolean;
   wrap?: boolean;
@@ -1292,7 +1324,7 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
         }
         // Dialog without an explicit closer (e.g. search before TvModalClose) —
         // fall through to onBack so App can dismiss it.
-      }
+      } else if (closeHiddenMenu()) return true;
       const handled = onBackRef.current ? onBackRef.current() : false;
       if (!handled) {
         if (onBackToNavRef.current) {

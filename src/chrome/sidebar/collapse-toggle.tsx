@@ -9,16 +9,21 @@ export function CollapseToggle({
   collapsed: boolean;
   retainLabels?: boolean;
 }) {
-  const { toggle } = useSidebarRoom();
+  const { toggle, harborMenu } = useSidebarRoom();
   const t = useT();
-  const label = collapsed ? t("Expand sidebar") : t("Collapse sidebar");
+  // Harbor's menu is a menu that can be pinned: one name, and "pressed" says that it is.
+  const label = harborMenu
+    ? t("Keep menu open")
+    : collapsed
+      ? t("Expand sidebar")
+      : t("Collapse sidebar");
   return (
     <button
       type="button"
       data-harbor-sidebar-toggle
       onClick={toggle}
       aria-label={label}
-      aria-pressed={collapsed}
+      aria-pressed={harborMenu ? !collapsed : collapsed}
       title={label}
       className={`flex h-9 items-center justify-center gap-2.5 rounded-lg text-ink-subtle transition-colors hover:bg-elevated/60 hover:text-ink-muted ${
         collapsed ? "w-9" : "w-full lg:justify-start lg:px-3"

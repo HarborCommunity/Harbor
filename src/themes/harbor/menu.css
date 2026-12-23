@@ -69,6 +69,8 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"])
   aside[data-harbor-menu="hidden"]:has([data-harbor-menu-hold]),
 html[data-theme-card="harbor"]:not([data-big-picture="true"])
   aside[data-harbor-menu="hidden"][data-harbor-menu-hold],
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  aside[data-harbor-menu="hidden"][data-harbor-menu-hello],
 html[data-theme-card="harbor"]:not([data-big-picture="true"])[data-nav-editing="true"]
   aside[data-harbor-menu="hidden"],
 html[data-theme-card="harbor"]:not([data-big-picture="true"])
@@ -426,6 +428,16 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"])
   .h-12:has(+ [data-harbor-sidebar-label]) {
   width: 36px;
   height: 36px;
+}
+
+/* The account's menu grows with its longest line, so "Manage profiles" does not break in two. */
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  aside[data-harbor-menu]
+  .harbor-profile-dropdown {
+  inset-inline: 0 auto;
+  width: max-content;
+  min-width: 100%;
+  max-width: 244px;
 }
 
 /* One colour for each kind of page, on the active icon and the focus. Off until it is switched on. */

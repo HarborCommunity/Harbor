@@ -140,6 +140,7 @@ const OPENS: [string, Page, ((p: ReturnType<typeof page>) => void)?][] = [
   ["an open account menu", { inside: '<button aria-expanded="true"></button>' }],
   ["an open status list", { inside: "<div data-harbor-menu-hold></div>" }],
   ["an open right-click menu", { aside: "data-harbor-menu-hold" }],
+  ["the menu that shows itself", { aside: "data-harbor-menu-hello" }],
   ["the edit mode", { html: 'data-nav-editing="true"' }],
   ["the Games page's menu button", { shell: "data-games-library data-games-navigation" }],
   ["the mouse on it before any key", { aside: "data-under-mouse" }],
@@ -191,6 +192,7 @@ test("the mouse opens it too, and there is no other way", () => {
       `${ROOT} ${HIDDEN}:has([aria-expanded="true"])`,
       `${ROOT} ${HIDDEN}:has([data-harbor-menu-hold])`,
       `${ROOT} ${HIDDEN}[data-harbor-menu-hold]`,
+      `${ROOT} ${HIDDEN}[data-harbor-menu-hello]`,
       `${ROOT}[data-nav-editing="true"] ${HIDDEN}`,
       `${ROOT} [data-games-navigation] ${HIDDEN}`,
     ].sort(),
@@ -251,6 +253,17 @@ test("the plate is there only once its place is known", () => {
   assert.equal(plate(""), "none");
   assert.equal(plate('data-plate="still"'), "block");
   assert.equal(plate('data-plate="glide"'), "block");
+});
+
+test("the account's menu is as wide as its longest line and stays on the panel", () => {
+  const isList = (s: string) => s.endsWith(" .harbor-profile-dropdown");
+  assert.deepEqual(valuesOf("width", isList), ["max-content"]);
+  assert.deepEqual(valuesOf("min-width", isList), ["100%"]);
+  assert.deepEqual(valuesOf("inset-inline", isList), ["0 auto"]);
+  // It starts 12px from the window's edge, the padding of the row it belongs to.
+  const [most] = valuesOf("max-width", isList);
+  const [panel] = valuesOf("width", (s) => s === `${ALWAYS} ${HIDDEN}`);
+  assert.ok(Number.parseFloat(most) + 12 <= Number.parseFloat(panel), `${most} on ${panel}`);
 });
 
 test("the keyboard's place has a ring, also against the app's own rules", () => {

@@ -19,6 +19,34 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"])
   row-gap: 16px;
 }
 
+/* One left edge: a row starts where the page's own headings do. The browser cuts a row at its box, so
+   the box reaches 9px past the cards on both sides instead of the cards standing 9px in. */
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  [data-harbor-shell]:not([data-kids="on"]):not([data-row-cards="tv"])
+  .harbor-row-shell:not([data-kids="on"] *):not(.games-view *) {
+  padding-inline: 9px;
+  margin-inline: -9px;
+}
+
+/* Sections that stand in to line up with the rows. */
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  [data-harbor-shell]:not([data-kids="on"]):not([data-row-cards="tv"])
+  .ps-\[9px\]:not(.harbor-row-shell):not([data-kids="on"] *),
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  [data-harbor-shell]:not([data-kids="on"]):not([data-row-cards="tv"])
+  .christmas-advent:not([data-kids="on"] *),
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  [data-harbor-shell]:not([data-kids="on"]):not([data-row-cards="tv"])
+  .christmas-music:not([data-kids="on"] *) {
+  padding-inline-start: 0;
+}
+
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  [data-harbor-shell]:not([data-kids="on"]):not([data-row-cards="tv"])
+  .christmas-hero:not([data-kids="on"] *) {
+  padding-inline-start: 48px;
+}
+
 html[data-theme-card="harbor"]:not([data-big-picture="true"])
   [data-harbor-shell]:not([data-kids="on"]):not([data-row-cards="tv"])
   .harbor-row-title:not([data-kids="on"] *),
@@ -127,4 +155,83 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"])
   .harbor-row-track
   > :has(> [data-harbor-spotlight]) {
   align-self: stretch;
+}
+
+/* A switch that is off: an empty shape with a clear edge and a grey knob. On stays filled, so the
+   two differ without colour. By class because thirty files draw their own switch in the same few
+   ways; switches with a look of their own (games, the kids' switch, buttons with a tick) keep it. */
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  [role="switch"][aria-checked="false"]:is(
+    .rounded-full:is(.bg-edge, .bg-raised, .bg-edge\/70, .w-12.bg-elevated, .w-9.bg-ink\/20),
+    .ebook-source-switch
+  ):not([data-kids="on"] *),
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  [role="switch"][aria-checked="false"]
+  .rounded-full.transition-colors:is(.bg-edge, .bg-raised, .w-12.bg-elevated):not(
+    [data-kids="on"] *
+  ) {
+  background-color: transparent;
+  border-color: var(--color-ink-subtle);
+  box-shadow:
+    inset 0 0 0 2px var(--color-ink-subtle),
+    var(--tw-ring-shadow, 0 0 #0000);
+}
+
+/* These have a border already, a clear one, and the knob fills the room inside it. */
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  [role="switch"][aria-checked="false"].rounded-full.border-2.bg-edge:not([data-kids="on"] *) {
+  box-shadow: var(--tw-ring-shadow, 0 0 #0000);
+}
+
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  [role="switch"][aria-checked="false"]:is(
+    .rounded-full:is(.bg-edge, .bg-raised, .bg-edge\/70, .w-12.bg-elevated, .w-9.bg-ink\/20),
+    .ebook-source-switch
+  )
+  > :is(.rounded-full, .ebook-source-switch-knob):not([data-kids="on"] *),
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  [role="switch"][aria-checked="false"]
+  .rounded-full.transition-colors:is(.bg-edge, .bg-raised, .w-12.bg-elevated)
+  > .rounded-full:not([data-kids="on"] *) {
+  background-color: var(--color-ink-muted);
+}
+
+/* Behind the top bar once the page is scrolled (Topbar turns the opacity): the page's own colour as
+   far as the bar's letters reach, then softly to nothing. No taller than the bar, because tabs that
+   stick to the top of a page start right below it. */
+html[data-theme-card="harbor"]:not([data-big-picture="true"]) [data-harbor-topbar-fade] {
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(
+    to bottom,
+    var(--color-canvas) 74%,
+    color-mix(in srgb, var(--color-canvas) 72%, transparent) 83%,
+    color-mix(in srgb, var(--color-canvas) 28%, transparent) 92%,
+    transparent
+  );
+  pointer-events: none;
+  transition: opacity 200ms ease-out;
+}
+
+/* An episode without a picture: a quiet dark tile with its number instead of the coloured wash,
+   which Poster writes as an inline style. The number is sized to the tile. */
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  .harbor-poster[data-missing-episode]:not([data-kids="on"] *) {
+  container-type: inline-size;
+  background: var(--color-raised) !important;
+}
+
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  .harbor-poster[data-missing-episode]:not([data-kids="on"] *)::after {
+  content: attr(data-missing-episode);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-size: 24cqw;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--color-ink-subtle);
 }

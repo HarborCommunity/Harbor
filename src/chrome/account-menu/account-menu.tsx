@@ -1,6 +1,7 @@
 import { DmUnreadBadge } from "@/components/dm/dm-unread-badge";
 import { HarborAccountDialog } from "@/views/account/harbor-account-dialog";
 import { ParentalPinModal } from "@/components/parental-pin-modal";
+import { TvModalClose } from "@/components/tv-modal-close";
 import { useT } from "@/lib/i18n";
 import { useSettings } from "@/lib/settings";
 import { isNuvioProviderActive } from "@/lib/nuvio/nuvio-client";
@@ -48,6 +49,7 @@ export function AccountMenu({
     menuOpen,
     setMenuOpen,
     statusOpen,
+    setStatusOpen,
     toggleStatus,
     pickStatus,
     pendingSwitch,
@@ -90,6 +92,13 @@ export function AccountMenu({
           : align === "start"
             ? "start-0 w-64"
             : "start-0 end-0";
+  /** Back in Harbor's hidden menu: what is open here goes first, and a focus in it returns. */
+  const closeOnBack = () => {
+    setMenuOpen(false);
+    setStatusOpen(false);
+    if (ref.current?.contains(document.activeElement))
+      ref.current.querySelector<HTMLElement>("[aria-haspopup='menu']")?.focus();
+  };
   const positionClass = `${vpos} ${hpos}`;
 
   const avatar = (size: "md" | "lg") => (
@@ -225,6 +234,10 @@ export function AccountMenu({
           onOpenSettings={onOpenSettings}
           settingsActive={settingsActive}
         />
+      )}
+
+      {harborMenu && (menuOpen || statusOpen) && (
+        <TvModalClose onClose={closeOnBack} label={t("Close menu")} />
       )}
 
       {ctrl.authOpen && (

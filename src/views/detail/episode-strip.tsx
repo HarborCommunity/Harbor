@@ -298,6 +298,7 @@ function EpisodeStripCard({
           <Poster
             src={still}
             seed={String(ep.id)}
+            episodeNumber={ep.episodeNumber}
             ratio="landscape"
             className=""
             lazy

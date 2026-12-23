@@ -504,6 +504,7 @@ export function parseStoredSettings(raw: string | null): {
       ...posterCards,
       animePreferImdbStreams: parsed.animePreferImdbStreams !== false,
       harborMenuPinned: parsed.harborMenuPinned === true,
+      harborMenuKnown: parsed.harborMenuKnown === true,
       showQuickGameLibrary: parsed.showQuickGameLibrary === true,
       topbarAppearance: sanitizeTopbarAppearance(
         parsed.topbarAppearance,
