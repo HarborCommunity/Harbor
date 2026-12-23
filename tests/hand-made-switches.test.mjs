@@ -372,3 +372,44 @@ test("Kawaii paints the switch itself, not the row around it", async (t) => {
     });
   }
 });
+
+const PX = /^-?\[?([\d.]+)(px)?\]?$/;
+const px = (value) => {
+  const [, number, unit] = PX.exec(value);
+  return Number(number) * (unit ? 1 : 4);
+};
+/** Where the knob stands, in px to the right of the side where a line of text begins. */
+function place(track, rtl) {
+  const knob = track.firstElementChild;
+  // A button centres what has no place of its own, so there the knob needs a side to start from.
+  if (track.tagName === "BUTTON" && !track.classList.contains("inline-flex"))
+    assert.match(knob.className, /(^| )(start|left)-/);
+  const toEnd = rtl ? -1 : 1;
+  let x = track.classList.contains("justify-end") ? 16 * toEnd : 0;
+  const move = {};
+  for (const name of knob.classList) {
+    const [, variant, minus, side, value] =
+      /^(rtl:)?(-?)(translate-x|start|left)-(.+)$/.exec(name) ?? [];
+    if (!side || (variant && !rtl)) continue;
+    const by = px(value) * (minus ? -1 : 1);
+    if (side === "start") x += by * toEnd;
+    else if (side === "left") x += by;
+    else if (variant || !("rtl" in move)) move[variant ? "rtl" : "all"] = by;
+  }
+  return x + (move.rtl ?? move.all ?? 0);
+}
+
+test("the knob of a switch goes to the end of the line when it is on, in Arabic to the left", async (t) => {
+  for (const name of ["customization of a group"]) {
+    await t.test(name, async () => {
+      const at = (track) => [place(track, false), place(track, true)];
+      const off = await read(name, false, at);
+      const on = await read(name, true, at);
+      off.forEach(([ltr, rtl], i) => {
+        const right = on[i][0] - ltr;
+        assert.ok(right > 0, `${name} ${i}: ${right}`);
+        assert.equal(on[i][1] - rtl, -right, `${name} ${i} in Arabic`);
+      });
+    });
+  }
+});
