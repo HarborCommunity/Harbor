@@ -74,6 +74,7 @@ function page({ html = "", shell = "", aside = "", inside = "", menu = "hidden" 
     focus: (selector: string) => document.querySelector(selector).focus(),
     panel: () => box("aside"),
     edge: () => box("[data-harbor-menu-edge]"),
+    plate: () => box("[data-harbor-menu-plate]") as unknown as { display: string },
     more: () => box("[data-tv-skip]") as unknown as { width: string; height: string },
   };
 }
@@ -227,6 +228,43 @@ test("the edge zone goes and comes back only after the panel has stopped", () =>
   );
   // Nothing here may give the mouse back to a zone the panel itself has given up.
   assert.deepEqual(valuesOf("pointer-events", isEdge), []);
+});
+
+test("the edge zone meets the panel, stays off the window's corner and is narrow", () => {
+  const isEdge = (s: string) => s.endsWith("[data-harbor-menu-edge]");
+  // One pixel on the panel: a gap between the two would shut the menu under the mouse.
+  assert.deepEqual(valuesOf("inset-inline-start", isEdge), ["calc(100% - 1px)"]);
+  assert.deepEqual(valuesOf("width", isEdge), ["17px"]);
+  assert.deepEqual(valuesOf("inset-block", isEdge), ["64px 0"]);
+});
+
+test("the shadow on the page and the plate behind a place let clicks through", () => {
+  const isShadow = (s: string) => s.endsWith(`${HIDDEN}::after`);
+  const isPlate = (s: string) => s.endsWith(" [data-harbor-menu-plate]");
+  assert.deepEqual(valuesOf("pointer-events", isShadow), ["none"]);
+  assert.deepEqual(valuesOf("pointer-events", isPlate), ["none"]);
+});
+
+test("the plate is there only once its place is known", () => {
+  const plate = (mark: string) =>
+    page({ inside: `<div ${mark}><span data-harbor-menu-plate></span></div>` }).plate().display;
+  assert.equal(plate(""), "none");
+  assert.equal(plate('data-plate="still"'), "block");
+  assert.equal(plate('data-plate="glide"'), "block");
+});
+
+test("the keyboard's place has a ring, also against the app's own rules", () => {
+  const rings = valuesOf("outline", (s) =>
+    s.includes(':is(:focus-visible, [data-tv-focused="true"])'),
+  );
+  assert.deepEqual(rings, ["2px solid var(--harbor-menu-active) !important"]);
+});
+
+test("the pin is not offered in a window too narrow for it", () => {
+  const narrow = all.filter((rule) => rule.media === "(width < 1024px)");
+  assert.equal(narrow.length, 1);
+  assert.ok(narrow[0].selectors.every((s) => s.endsWith(" [data-harbor-sidebar-toggle]")));
+  assert.deepEqual(declarations(narrow[0].body), [{ name: "display", value: "none" }]);
 });
 
 test("while the window's frame is hidden the panel stays unseen, open or not", () => {
