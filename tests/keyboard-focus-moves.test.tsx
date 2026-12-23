@@ -810,3 +810,21 @@ test("the keys go back to the button a window was opened from", async () => {
   await settle();
   assert.equal(document.activeElement?.id, "opens");
 });
+
+test("a line that folds out is reached, and what it hides only once it is open", async () => {
+  await show(
+    <>
+      <button id="above" data-at="100 100 200 40" />
+      <details>
+        <summary id="how" data-at="100 160 200 40" />
+        <button id="folded" data-at="100 220 200 40" />
+      </details>
+      <button id="below" data-at="100 280 200 40" />
+    </>,
+  );
+  document.getElementById("above")!.focus();
+  assert.equal(press("ArrowDown"), "how");
+  assert.equal(press("ArrowDown"), "below");
+  act(() => document.querySelector("details")!.setAttribute("open", ""));
+  assert.equal(press("ArrowUp"), "folded");
+});

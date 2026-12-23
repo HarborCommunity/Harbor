@@ -10,6 +10,7 @@ export type Dir = "up" | "down" | "left" | "right";
 
 const SELECTOR = [
   "a[href]",
+  "details > summary",
   "button:not([disabled])",
   'input:not([disabled]):not([type="hidden"])',
   "select:not([disabled])",
@@ -285,6 +286,14 @@ export function isVisible(el: HTMLElement) {
   ) {
     return false;
   }
+
+  // What a closed fold-out hides still has a size, but cannot take the focus.
+  for (
+    let fold = el.closest("details");
+    fold;
+    fold = fold.parentElement?.closest("details") ?? null
+  )
+    if (!fold.open && !fold.querySelector(":scope > summary")?.contains(el)) return false;
 
   // Skip brand/logo buttons in TV navigation
   if (el.matches("button, a")) {
