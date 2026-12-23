@@ -4382,6 +4382,7 @@ html:not([data-input-modality="pointer"])
       [data-profile-picker][role="dialog"][tabindex="-1"],
       [data-harbor-player][tabindex="-1"],
       .hset-title[tabindex="-1"],
+      [role="dialog"] h2[tabindex="-1"],
       .music-library-playlist-hero[tabindex="-1"],
       [data-search-overlay] input,
       [data-settings-search-field] input,
