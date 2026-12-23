@@ -42,7 +42,8 @@ shape.getClientRects = function (this: HTMLElement) {
 };
 
 // Load after the DOM globals exist; the navigation module touches them on import.
-const { useKeyboardNavigation } = await import("../src/lib/keyboard-navigation.ts");
+const { focusTvPageDefault, useKeyboardNavigation } =
+  await import("../src/lib/keyboard-navigation.ts");
 
 let root: Root | null = null;
 
@@ -232,4 +233,53 @@ test("the page scrolls on before the keys go to a floating button", async () => 
     for (const key of ["scrollHeight", "clientHeight", "scrollBy"])
       Reflect.deleteProperty(main, key);
   }
+});
+
+function Layers({ open, rows = true }: { open: "list" | "title"; rows?: boolean }) {
+  const layer = (top: boolean) =>
+    top ? { className: "harbor-layer-active" } : { className: "hidden", "data-layer-inactive": "" };
+  return (
+    <>
+      <div {...layer(open === "list")}>
+        <button id="list-first" data-at="0 0 100 40" />
+        {rows && <button id="list-second" data-at="0 100 100 40" />}
+      </div>
+      <div {...layer(open === "title")}>
+        <button id="title-first" data-at="0 0 100 40" />
+        <button id="title-second" data-at="0 100 100 40" />
+      </div>
+    </>
+  );
+}
+
+test("coming back to a page leads to the button one left it from", async () => {
+  let go: (props: React.ComponentProps<typeof Layers>) => void = () => {};
+  function Shell() {
+    const [props, set] = React.useState<React.ComponentProps<typeof Layers>>({ open: "list" });
+    go = set;
+    return <Layers {...props} />;
+  }
+  await show(<Shell />);
+  const turnTo = async (props: React.ComponentProps<typeof Layers>, resume: boolean) => {
+    await act(async () => go(props));
+    (document.activeElement as HTMLElement).blur();
+    focusTvPageDefault({ resume });
+    return document.activeElement?.id;
+  };
+
+  press("ArrowDown");
+  assert.equal(press("ArrowDown"), "list-second");
+  assert.equal(await turnTo({ open: "title" }, false), "title-first");
+  assert.equal(press("ArrowDown"), "title-second");
+  assert.equal(await turnTo({ open: "list" }, true), "list-second");
+  assert.equal(
+    await turnTo({ open: "title" }, false),
+    "title-first",
+    "a page opened anew starts at its top",
+  );
+  assert.equal(
+    await turnTo({ open: "list", rows: false }, true),
+    "list-first",
+    "the button is gone",
+  );
 });

@@ -542,7 +542,13 @@ export function focusNavChrome() {
 }
 
 /** Focus the page's primary control (Play, etc.) or first content focusable. */
-export function focusTvPageDefault(): void {
+const LAYER_SELECTOR = ".harbor-layer-active";
+
+/** The button each page was left from. A page under another one stays mounted. */
+const leftFrom = new WeakMap<Element, HTMLElement>();
+
+/** `resume`: the page was open before and one comes back to it, so its last button is wanted. */
+export function focusTvPageDefault({ resume = false }: { resume?: boolean } = {}): void {
   if (!hasTvNavigationIntent) return;
   ensureFocusStyles();
   const scope = getTopFocusScope();
@@ -550,6 +556,12 @@ export function focusTvPageDefault(): void {
     const scoped = getFocusable(scope);
     const first = getInitialFocus(scoped);
     if (first) focusElement(first);
+    return;
+  }
+  const layer = resume ? document.querySelector(LAYER_SELECTOR) : null;
+  const last = layer && leftFrom.get(layer);
+  if (last && layer.contains(last) && isVisible(last)) {
+    focusElement(last, "nearest");
     return;
   }
   const marked = document.querySelector<HTMLElement>("[data-tv-initial-focus]");
@@ -778,6 +790,8 @@ function focusElement(el: HTMLElement, scroll: "center" | "nearest" | "none" = "
     borrowRadius(el);
   }
   lastFocusedEl = el;
+  const layer = el.closest(LAYER_SELECTOR);
+  if (layer) leftFrom.set(layer, el);
 
   if (el.hasAttribute("data-focused-card")) {
     document.getElementById("root")?.setAttribute("data-card-focus-active", "");

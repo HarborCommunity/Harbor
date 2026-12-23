@@ -1038,6 +1038,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
     player,
     setView,
     openSettings,
+    navDepth,
     canGoBack,
     goBack,
     canGoForward,
@@ -1146,7 +1147,10 @@ function Shell({ onReady }: { onReady?: () => void }) {
     onBackToNav: handleTvBackToNav,
   });
 
+  const lastNavDepth = useRef(navDepth);
   useEffect(() => {
+    const resume = navDepth < lastNavDepth.current;
+    lastNavDepth.current = navDepth;
     if (!settings.tvNavigation || searchOpen || topKind === "player" || picker || bigPicture)
       return;
     const active = document.activeElement;
@@ -1162,7 +1166,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
       if (current instanceof HTMLElement && current !== document.body && isVisible(current)) {
         return;
       }
-      focusTvPageDefault();
+      focusTvPageDefault({ resume });
       const after = document.activeElement;
       if (
         (!after || after === document.body || !isVisible(after as HTMLElement)) &&
@@ -1177,7 +1181,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
       if (frameId !== null) window.cancelAnimationFrame(frameId);
       if (timerId !== null) window.clearTimeout(timerId);
     };
-  }, [settings.tvNavigation, topKind, meta?.id, searchOpen, picker, bigPicture]);
+  }, [settings.tvNavigation, topKind, navDepth, meta?.id, searchOpen, picker, bigPicture]);
 
   useEffect(() => {
     SFX.setTheme(settings.soundTheme);
