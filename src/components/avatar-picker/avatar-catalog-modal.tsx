@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Info, X } from "lucide-react";
 import { Search } from "@/components/icons/search-icon";
+import { TvMenuKeys } from "@/components/tv-modal-close";
 import { AVATAR_CATALOG, avatarUrl } from "@/lib/avatars/catalog";
 import {
   deleteAvatarPack,
@@ -201,6 +202,10 @@ export function AvatarCatalogModal({
       }}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("Choose an avatar")}
+        data-tv-focus-scope
         onMouseDown={(e) => e.stopPropagation()}
         onDragEnter={onDragEnter}
         onDragOver={(e) => e.preventDefault()}
@@ -208,6 +213,7 @@ export function AvatarCatalogModal({
         onDrop={onDrop}
         className="animate-dialog-in relative flex h-[86vh] max-h-[760px] w-full max-w-[1040px] flex-col overflow-hidden rounded-md bg-surface shadow-[0_30px_90px_-24px_rgba(0,0,0,0.85)]"
       >
+        <TvMenuKeys onClose={onClose} />
         <div className="flex items-center gap-4 px-6 pb-4 pt-5">
           <div className="flex min-w-0 flex-1 items-baseline gap-2.5">
             <h2 className="font-display text-[19px] font-medium tracking-tight text-ink">
