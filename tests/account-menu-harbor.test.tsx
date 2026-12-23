@@ -194,6 +194,7 @@ async function fixture(harborSignedIn = false, stremioSignedIn = false, kid = fa
       },
     },
     "@/components/parental-pin-modal": { ParentalPinModal: () => null },
+    "@/components/tv-modal-close": { TvMenuKeys: () => null },
     "@/lib/profile-password": { verifyProfilePassword: async () => true },
     "@/chrome/sidebar/status-control": { StatusDot: () => null, StatusPicker: () => null },
   };
