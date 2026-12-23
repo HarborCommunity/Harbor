@@ -583,12 +583,28 @@ function ensureFocusStyles() {
   // TV rings are keyboard/remote affordances. Pointer modality (mouse/touch)
   // keeps native focus visuals, so every ring rule is scoped to non-pointer.
   style.textContent = `
+    /*
+     * Lifts what has no place of its own. In a layer below the utilities, because
+     * outside the layers it would beat an absolute or fixed place: the button would
+     * leave its corner, push its neighbours, or shrink to nothing and get lost.
+     */
+    @layer base {
+      html:not([data-input-modality="pointer"])
+        :is(
+          [data-tv-focused="true"],
+          [data-tv-search-nav-focused="true"],
+          [data-tv-search-editing-focused="true"],
+          [data-search-editing="true"]
+        ) {
+        z-index: 20;
+        position: relative;
+      }
+    }
+
     html:not([data-input-modality="pointer"]) [data-tv-focused="true"] {
       outline: none !important;
       box-shadow: inset 0 0 0 2px var(--color-accent) !important;
       transition: box-shadow 120ms ease;
-      z-index: 20;
-      position: relative;
     }
 
     /*
@@ -599,8 +615,6 @@ function ensureFocusStyles() {
       outline: none !important;
       box-shadow: inset 0 0 0 2px var(--color-accent) !important;
       transition: box-shadow 120ms ease;
-      z-index: 20;
-      position: relative;
     }
 
     html:not([data-input-modality="pointer"]) [data-tv-search-nav-focused="true"] [data-tv-focused="true"] {
@@ -613,8 +627,6 @@ function ensureFocusStyles() {
       outline: none !important;
       box-shadow: inset 0 0 0 2px var(--color-accent) !important;
       transition: box-shadow 120ms ease;
-      z-index: 20;
-      position: relative;
     }
 
     /*

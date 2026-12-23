@@ -1,0 +1,116 @@
+import assert from "node:assert/strict";
+import test, { afterEach } from "node:test";
+import { JSDOM, VirtualConsole } from "jsdom";
+import * as React from "react";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+
+const pageErrors: unknown[] = [];
+const virtualConsole = new VirtualConsole();
+virtualConsole.on("jsdomError", (error) => pageErrors.push(error));
+const dom = new JSDOM('<main id="root"></main>', {
+  url: "https://fixture.invalid",
+  pretendToBeVisual: true,
+  virtualConsole,
+});
+Object.assign(globalThis, {
+  window: dom.window,
+  document: dom.window.document,
+  Element: dom.window.Element,
+  Node: dom.window.Node,
+  HTMLElement: dom.window.HTMLElement,
+  HTMLInputElement: dom.window.HTMLInputElement,
+  HTMLSelectElement: dom.window.HTMLSelectElement,
+  HTMLTextAreaElement: dom.window.HTMLTextAreaElement,
+  Event: dom.window.Event,
+  KeyboardEvent: dom.window.KeyboardEvent,
+  CustomEvent: dom.window.CustomEvent,
+  getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
+  IS_REACT_ACT_ENVIRONMENT: true,
+});
+document.hasFocus = () => true;
+
+// jsdom has no layout: an element's place is what its `data-at="left top width height"` says.
+const shape = dom.window.HTMLElement.prototype;
+shape.scrollIntoView = () => {};
+shape.getBoundingClientRect = function (this: HTMLElement) {
+  const [left, top, width, height] = (this.dataset.at ?? "0 0 1600 1000").split(" ").map(Number);
+  return { left, top, width, height, right: left + width, bottom: top + height } as DOMRect;
+};
+shape.getClientRects = function (this: HTMLElement) {
+  return [this.getBoundingClientRect()] as unknown as DOMRectList;
+};
+
+// Load after the DOM globals exist; the navigation module touches them on import.
+const { useKeyboardNavigation } = await import("../src/lib/keyboard-navigation.ts");
+
+let root: Root | null = null;
+
+async function show(page: React.ReactNode) {
+  function Shell() {
+    useKeyboardNavigation({ wrap: false, onBack: () => true });
+    return page;
+  }
+  root = createRoot(document.getElementById("root")!);
+  await act(async () => root!.render(<Shell />));
+}
+
+function press(key: string) {
+  act(() => {
+    (document.activeElement ?? document.body).dispatchEvent(
+      new dom.window.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+    );
+  });
+  return document.activeElement?.id;
+}
+
+afterEach(async () => {
+  await act(async () => root?.unmount());
+  root = null;
+  assert.deepEqual(pageErrors.splice(0).map(String), []);
+});
+
+/** Splits a style sheet into its rules, each with the cascade layer it stands in. */
+function rulesOf(css: string, layer = ""): { layer: string; selector: string; body: string }[] {
+  const text = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  const rules: { layer: string; selector: string; body: string }[] = [];
+  for (let at = 0; ;) {
+    const open = text.indexOf("{", at);
+    if (open < 0) return rules;
+    let depth = 1;
+    let end = open + 1;
+    for (; depth > 0 && end < text.length; end++) {
+      if (text[end] === "{") depth++;
+      if (text[end] === "}") depth--;
+    }
+    const selector = text.slice(at, open).trim();
+    const body = text.slice(open + 1, end - 1);
+    if (selector.startsWith("@layer")) rules.push(...rulesOf(body, selector.slice(6).trim()));
+    else rules.push({ layer, selector, body });
+    at = end;
+  }
+}
+
+test("the focus ring never takes a button out of its place", async () => {
+  await show(<button id="only" data-at="0 0 100 40" />);
+  assert.equal(press("ArrowDown"), "only");
+
+  const css = document.querySelector("style[data-tv-focus-styles]")?.textContent ?? "";
+  const placing = rulesOf(css).filter((rule) => /(^|[\s;])(position|z-index)\s*:/.test(rule.body));
+  // A rule outside the layers beats Tailwind's `absolute` and `fixed`, whatever its selector.
+  assert.deepEqual(
+    placing.filter((rule) => rule.layer !== "base").map((rule) => rule.selector),
+    [],
+  );
+  for (const marker of [
+    "data-tv-focused",
+    "data-tv-search-nav-focused",
+    "data-tv-search-editing-focused",
+    "data-search-editing",
+  ]) {
+    assert.ok(
+      placing.some((rule) => rule.selector.includes(`[${marker}="true"]`)),
+      `${marker} still lifts what has no place of its own`,
+    );
+  }
+});
