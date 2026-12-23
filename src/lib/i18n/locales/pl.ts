@@ -1,6 +1,7 @@
 import readerTools from "./pl/reader-tools";
 import seekSteps from "./pl/seek-steps";
 import searchShortcuts from "./pl/search-shortcuts";
+import libraryDetails from "./pl/library-details";
 import episodeHeatmap from "./pl/episode-heatmap";
 import reviews from "./pl/reviews";
 import playOrders from "./pl/play-orders";
@@ -126,6 +127,7 @@ const pl: Record<string, string> = {
   ...gameCommunity,
   ...episodeHeatmap,
   ...searchShortcuts,
+  ...libraryDetails,
   ...torrentDialog,
   "nav.games": "Gry",
   "games.explore": "Odkrywaj",

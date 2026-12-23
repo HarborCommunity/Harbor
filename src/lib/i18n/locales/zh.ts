@@ -1,6 +1,7 @@
 import readerTools from "./zh/reader-tools";
 import seekSteps from "./zh/seek-steps";
 import searchShortcuts from "./zh/search-shortcuts";
+import libraryDetails from "./zh/library-details";
 import episodeHeatmap from "./zh/episode-heatmap";
 import reviews from "./zh/reviews";
 import playOrders from "./zh/play-orders";
@@ -124,6 +125,7 @@ const zh: Record<string, string> = {
   ...gameCommunity,
   ...episodeHeatmap,
   ...searchShortcuts,
+  ...libraryDetails,
   ...torrentDialog,
   "nav.games": "游戏",
   "games.explore": "探索",

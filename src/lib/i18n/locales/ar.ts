@@ -1,6 +1,7 @@
 import readerTools from "./ar/reader-tools";
 import seekSteps from "./ar/seek-steps";
 import searchShortcuts from "./ar/search-shortcuts";
+import libraryDetails from "./ar/library-details";
 import episodeHeatmap from "./ar/episode-heatmap";
 import reviews from "./ar/reviews";
 import playOrders from "./ar/play-orders";
@@ -153,6 +154,7 @@ const ar: Record<string, string> = {
   ...gameCommunity,
   ...episodeHeatmap,
   ...searchShortcuts,
+  ...libraryDetails,
   ...torrentDialog,
   "nav.games": "الألعاب",
   "games.explore": "استكشف",

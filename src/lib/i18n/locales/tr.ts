@@ -1,6 +1,7 @@
 import readerTools from "./tr/reader-tools";
 import seekSteps from "./tr/seek-steps";
 import searchShortcuts from "./tr/search-shortcuts";
+import libraryDetails from "./tr/library-details";
 import episodeHeatmap from "./tr/episode-heatmap";
 import reviews from "./tr/reviews";
 import playOrders from "./tr/play-orders";
@@ -123,6 +124,7 @@ const tr: Record<string, string> = {
   ...gameCommunity,
   ...episodeHeatmap,
   ...searchShortcuts,
+  ...libraryDetails,
   ...torrentDialog,
   "nav.games": "Oyunlar",
   "games.explore": "Keşfet",

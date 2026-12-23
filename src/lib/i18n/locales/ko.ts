@@ -1,6 +1,7 @@
 import readerTools from "./ko/reader-tools";
 import seekSteps from "./ko/seek-steps";
 import searchShortcuts from "./ko/search-shortcuts";
+import libraryDetails from "./ko/library-details";
 import episodeHeatmap from "./ko/episode-heatmap";
 import reviews from "./ko/reviews";
 import playOrders from "./ko/play-orders";
@@ -123,6 +124,7 @@ const ko: Record<string, string> = {
   ...gameCommunity,
   ...episodeHeatmap,
   ...searchShortcuts,
+  ...libraryDetails,
   ...torrentDialog,
   "nav.games": "게임",
   "games.explore": "둘러보기",

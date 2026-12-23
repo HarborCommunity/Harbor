@@ -1,6 +1,7 @@
 import readerTools from "./hi/reader-tools";
 import seekSteps from "./hi/seek-steps";
 import searchShortcuts from "./hi/search-shortcuts";
+import libraryDetails from "./hi/library-details";
 import episodeHeatmap from "./hi/episode-heatmap";
 import reviews from "./hi/reviews";
 import playOrders from "./hi/play-orders";
@@ -118,6 +119,7 @@ const hi: Record<string, string> = {
   ...gameCommunity,
   ...episodeHeatmap,
   ...searchShortcuts,
+  ...libraryDetails,
   ...torrentDialog,
   "nav.games": "गेम",
   "games.explore": "खोजें",

@@ -1,6 +1,7 @@
 import readerTools from "./ja/reader-tools";
 import seekSteps from "./ja/seek-steps";
 import searchShortcuts from "./ja/search-shortcuts";
+import libraryDetails from "./ja/library-details";
 import episodeHeatmap from "./ja/episode-heatmap";
 import reviews from "./ja/reviews";
 import playOrders from "./ja/play-orders";
@@ -142,6 +143,7 @@ const ja: Record<string, string> = {
   ...gameCommunity,
   ...episodeHeatmap,
   ...searchShortcuts,
+  ...libraryDetails,
   ...gamePokemon,
   ...torrentDialog,
   "nav.games": "ゲーム",

@@ -1,6 +1,7 @@
 import readerTools from "./id/reader-tools";
 import seekSteps from "./id/seek-steps";
 import searchShortcuts from "./id/search-shortcuts";
+import libraryDetails from "./id/library-details";
 import episodeHeatmap from "./id/episode-heatmap";
 import reviews from "./id/reviews";
 import playOrders from "./id/play-orders";
@@ -124,6 +125,7 @@ const id: Record<string, string> = {
   ...gameCommunity,
   ...episodeHeatmap,
   ...searchShortcuts,
+  ...libraryDetails,
   ...torrentDialog,
   "nav.games": "Game",
   "games.explore": "Jelajahi",
