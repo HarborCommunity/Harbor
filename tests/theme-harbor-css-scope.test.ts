@@ -170,7 +170,9 @@ test("a placeholder stands out about as much as a card", () => {
     <div class="animate-pulse">
       <i data-fill="100" class="bg-elevated"></i><i data-fill="40" class="bg-elevated/40"></i>
     </div>
+    <div data-fill="55" class="harbor-shimmer relative"></div>
     <div data-card class="bg-elevated"></div>
+    <span data-card class="harbor-shimmer absolute inset-0"></span>
     <button data-card class="bg-elevated/40"></button>
   </body></html>`).window;
   const rules = all.filter((rule) => /--color-elevated\s*:/.test(rule.body));
