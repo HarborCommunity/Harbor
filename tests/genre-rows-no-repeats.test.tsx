@@ -9,7 +9,7 @@ type Title = { id: string; type: string; name: string; background?: string };
 type PageRow = { key: string; metas: Title[]; fetcher?: (page: number) => Promise<Title[]> };
 
 const titles = (from: number, to: number): Title[] =>
-  Array.from({ length: to - from + 1 }, (_, i) => ({
+  Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => ({
     id: `tt${from + i}`,
     type: "title",
     name: `Title ${from + i}`,
@@ -30,22 +30,57 @@ const none = () => [];
 
 type Module = Record<string, any>;
 
-/** Draws a page for a guest without a TMDB key and answers with the rows it hands on. */
+type Guest = {
+  /** Rows the person has hidden before the page opens. */
+  hidden?: string[];
+  /** Rows the person hides while the page is open. */
+  hideLater?: string[];
+  /** With a TMDB key: the lists the page then asks for. */
+  specs?: { key: string; title: string; fetcher: () => Promise<Title[]> }[];
+};
+
+/** Draws a page, for a guest without a TMDB key, and answers with the rows it hands on. */
 async function guestRows(
   file: string,
   pageOf: (module: Module, show: (rows: PageRow[]) => void) => React.ComponentType,
+  { hidden: hiddenBefore = [], hideLater, specs }: Guest = {},
 ): Promise<PageRow[]> {
+  let hidden = hiddenBefore;
+  let hide = (_keys: string[]) => {};
   let rows: PageRow[] = [];
+  const addRail = (key: string, metas: Title[]) => void rows.push({ key, metas });
   const show = (next: PageRow[]) => void (rows = next);
   const chart = async (genre?: string) => CHARTS[genre ?? "top"] ?? [];
-  const movieSpecs = { HERO_POOL_TARGET: 6, rotateDaily: (pool: Title[]) => pool.slice(0, 6) };
+  const movieSpecs = {
+    HERO_POOL_TARGET: 6,
+    rotateDaily: (pool: Title[]) => pool.slice(0, 6),
+    movieSpecs: () => specs,
+    buildMovieHero: async () => [],
+  };
   const known: Record<string, unknown> = {
     "@/lib/cinemeta": { topSeries: chart, topMovies: chart },
     "@/lib/list-pager": { listPager },
     "@/lib/progressive-rows": progressiveRows,
     "@/components/catalog/catalog-rows": {
       CatalogRows: (props: { rows: PageRow[] }) => {
-        show(props.rows);
+        // Drawn by the real one as well: a hidden row stays in the list and shows nothing.
+        show(props.rows.filter((row) => !hidden.includes(row.key)));
+        return null;
+      },
+    },
+    "./mobile-hero": {
+      MobileHero: () => {
+        rows = [];
+        return null;
+      },
+    },
+    "./mobile-rail": {
+      MobileRankRail: (props: { title: string; metas: Title[] }) => {
+        addRail(props.title, props.metas.slice(0, 10));
+        return null;
+      },
+      MobileRail: (props: { title: string; metas: Title[] }) => {
+        addRail(props.title, props.metas);
         return null;
       },
     },
@@ -53,7 +88,7 @@ async function guestRows(
       Row: nothing,
       ScrollRootContext: React.createContext<HTMLElement | null>(null),
     },
-    "@/lib/settings": { useSettings: () => ({ settings: { tmdbKey: "" } }) },
+    "@/lib/settings": { useSettings: () => ({ settings: { tmdbKey: specs ? "key" : "" } }) },
     "@/lib/auth": { useAuth: () => ({ authKey: null }) },
     "@/lib/profiles": {
       useProfiles: () => ({ activeProfile: null, profiles: [] }),
@@ -66,11 +101,18 @@ async function guestRows(
     "@/lib/i18n": { useT: () => (text: string) => text },
     "@/lib/view": { useScrollMemory: noop, useView: () => ({ openGrid: noop }) },
     "@/lib/page-rows": {
-      applyPageRows: (all: PageRow[]) => all,
-      loadPageRows: () => ({ renamed: {} }),
+      applyPageRows: (all: PageRow[]) => all.filter((row) => !hidden.includes(row.key)),
+      loadPageRows: () => ({ hidden, renamed: {} }),
       hasPageRowChanges: () => false,
       resetPageRows: noop,
-      usePageRows: () => ({ editMode: false, custom: {}, persist: noop, setEditMode: noop }),
+      usePageRows: () => {
+        const [custom, setCustom] = React.useState({ hidden });
+        hide = (keys) => {
+          hidden = keys;
+          setCustom({ hidden });
+        };
+        return { editMode: false, custom, persist: noop, setEditMode: noop };
+      },
     },
     "@/lib/page-collection-rows": { useCollectionRowsForPage: none },
     "./home/hooks/use-pinned-rows": { usePinnedCatalogRows: none },
@@ -106,23 +148,28 @@ async function guestRows(
     await act(async () => {
       for (let i = 0; i < 8; i++) await Promise.resolve();
     });
+    if (hideLater) await act(() => hide(hideLater));
   });
   return rows;
 }
 
 const PAGES = {
-  Shows: () => guestRows("src/views/shows.tsx", (module) => module.Shows),
-  Movies: () => guestRows("src/views/movies.tsx", (module) => module.Movies),
-  "Shows in Big Picture": () => bigPictureRows("shows"),
-  "Movies in Big Picture": () => bigPictureRows("movies"),
+  Shows: (guest?: Guest) => guestRows("src/views/shows.tsx", (page) => page.Shows, guest),
+  Movies: (guest?: Guest) => guestRows("src/views/movies.tsx", (page) => page.Movies, guest),
+  "Shows in Big Picture": (guest?: Guest) => bigPictureRows("shows", guest),
+  "Movies in Big Picture": (guest?: Guest) => bigPictureRows("movies", guest),
 };
 
-function bigPictureRows(kind: string): Promise<PageRow[]> {
-  return guestRows("src/views/big-picture/use-bp-shows.ts", (module, show) => () => {
+function bigPictureRows(kind: string, guest?: Guest): Promise<PageRow[]> {
+  const page = (module: Module, show: (rows: PageRow[]) => void) => () => {
     show(module.useBpCatalogPage(kind).rows);
     return null;
-  });
+  };
+  return guestRows("src/views/big-picture/use-bp-shows.ts", page, guest);
 }
+
+// The big picture above the rows of Shows and Movies shows the first six titles already.
+const firstLeft = (page: string) => (page.includes("Big Picture") ? 1 : 7);
 
 for (const [page, rowsOf] of Object.entries(PAGES)) {
   test(`${page}: a title stands in one row only, and every genre keeps its row`, async () => {
@@ -130,10 +177,15 @@ for (const [page, rowsOf] of Object.entries(PAGES)) {
     const byKey = new Map(rows.map((row) => [row.key, row]));
     const ids = rows.flatMap((row) => row.metas.map((m) => m.id));
     assert.equal(ids.length, new Set(ids).size, "no title comes twice");
-    // The first row takes the titles 1 to 30: what is left of the drama list starts at 31.
+    const first = firstLeft(page);
+    assert.deepEqual(
+      byKey.get("cinemeta-top")?.metas.map((m) => m.id),
+      titles(first, first + 29).map((m) => m.id),
+    );
+    // The drama list goes on where the first row ends: with 31 and 32, or with 101.
     assert.deepEqual(
       byKey.get("cinemeta-genre-drama")?.metas.map((m) => m.id),
-      [...titles(31, 32), ...titles(101, 118)].map((m) => m.id),
+      [...titles(first + 30, 32), ...titles(101, 118)].map((m) => m.id),
     );
     assert.deepEqual(
       byKey.get("cinemeta-genre-comedy")?.metas.map((m) => m.id),
@@ -149,3 +201,67 @@ for (const page of ["Shows", "Movies", "Movies in Big Picture"] as const) {
     assert.deepEqual(all, CHARTS.Drama);
   });
 }
+
+for (const [page, rowsOf] of Object.entries(PAGES)) {
+  test(`${page}: what a hidden row holds goes to the rows that are shown`, async () => {
+    const rows = await rowsOf({ hidden: ["cinemeta-top"] });
+    assert.ok(!rows.some((row) => row.key === "cinemeta-top"));
+    const ids = rows.flatMap((row) => row.metas.map((m) => m.id));
+    assert.equal(ids.length, new Set(ids).size, "still no title comes twice");
+    const drama = rows.find((row) => row.key === "cinemeta-genre-drama");
+    assert.deepEqual(
+      drama?.metas.map((m) => m.id),
+      [...titles(firstLeft(page), 32), ...titles(101, 118)].slice(0, 30).map((m) => m.id),
+    );
+  });
+}
+
+for (const [file, name, top] of [
+  ["mobile-shows", "MobileShows", "Top 10 Series Today"],
+  ["mobile-movies", "MobileMovies", "Top 10 Movies Today"],
+]) {
+  test(`${name}: a title stands in one row only, and only the ten that are shown count`, async () => {
+    const rows = await guestRows(`src/views/mobile/${file}.tsx`, (module) => module[name]);
+    const ids = rows.flatMap((row) => row.metas.map((m) => m.id));
+    assert.equal(ids.length, new Set(ids).size, "no title comes twice");
+    const row = (key: string) => rows.find((r) => r.key === key)?.metas.map((m) => m.id);
+    const idsOf = (list: Title[]) => list.map((m) => m.id);
+    assert.deepEqual(row(top), idsOf(titles(1, 10)));
+    assert.deepEqual(row("Top Drama"), idsOf(titles(11, 28)));
+    assert.deepEqual(row("Top Comedy"), idsOf([...titles(101, 110), ...titles(201, 208)]));
+  });
+}
+
+for (const page of ["Shows", "Movies"] as const) {
+  test(`${page}: hiding a row while the page is open gives its titles to the others`, async () => {
+    const shown = async (guest: Guest) =>
+      (await PAGES[page](guest)).map((row) => [row.key, row.metas]);
+    const hiddenBefore = await shown({ hidden: ["cinemeta-top"] });
+    assert.deepEqual(await shown({ hideLater: ["cinemeta-top"] }), hiddenBefore);
+  });
+}
+
+test("Movies with a TMDB key: the ten of a hidden Top 10 stay in the other rows", async () => {
+  const list = (key: string, metas: Title[]) => ({ key, title: key, fetcher: async () => metas });
+  const specs = [list("trending", titles(1, 12)), list("critics-acclaim", titles(1, 20))];
+  const acclaim = async (hidden: string[]) =>
+    (await PAGES.Movies({ specs, hidden })).find((row) => row.key === "critics-acclaim")?.metas;
+  assert.deepEqual(await acclaim([]), titles(11, 20));
+  assert.deepEqual(await acclaim(["top10"]), titles(1, 20));
+});
+
+test("a row with fewer than four titles left is dropped and takes none of them along", () => {
+  const rows = [
+    { key: "a", metas: titles(1, 5) },
+    { key: "b", metas: [...titles(1, 5), ...titles(6, 8)] },
+    { key: "c", metas: [...titles(6, 9), ...titles(9, 9)] },
+  ];
+  const kept = progressiveRows.withoutRepeats(rows, [], titles(1, 1));
+  assert.deepEqual(
+    kept.map((row) => [row.key, row.metas]),
+    [
+      ["a", titles(2, 5)],
+      ["c", titles(6, 9)],
+    ],
+  );
+});

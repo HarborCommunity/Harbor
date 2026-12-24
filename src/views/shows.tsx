@@ -61,6 +61,7 @@ type ShowRow = {
   key: string;
   title: string;
   metas: Meta[];
+  limit?: number;
   page: number;
   hasMore: boolean;
   fetcher?: (page: number) => Promise<Meta[]>;
@@ -161,23 +162,24 @@ export function Shows({ active = true }: { active?: boolean }) {
         ]);
         if (cancelled) return;
         setHero(top.filter((m) => m.background).slice(0, HERO_POOL_TARGET));
-        const [topRow, ...genreRows] = withoutRepeats([top, ...byGenre], MAX_PER_ROW);
         const built: ShowRow[] = [
           {
             key: "cinemeta-top",
             title: "Top Series",
-            metas: topRow,
+            metas: top,
+            limit: MAX_PER_ROW,
             page: 1,
             hasMore: false,
             fetcher: listPager(top),
           },
         ];
         for (let i = 0; i < genreList.length; i++) {
-          if (genreRows[i].length === 0) continue;
+          if (byGenre[i].length === 0) continue;
           built.push({
             key: `cinemeta-genre-${genreList[i].toLowerCase().replace(/[^a-z]/g, "")}`,
             title: `Top ${genreList[i]}`,
-            metas: genreRows[i],
+            metas: byGenre[i],
+            limit: MAX_PER_ROW,
             page: 1,
             hasMore: false,
             fetcher: listPager(byGenre[i]),
@@ -275,6 +277,7 @@ export function Shows({ active = true }: { active?: boolean }) {
   const top10 = useMemo(() => shownTrending.slice(0, 10), [shownTrending]);
 
   const restRows = useMemo(() => {
+    if (rows[0]?.limit) return withoutRepeats(rows, pageRows.custom.hidden, hero);
     const seen = new Set<string>();
     for (const m of hero) seen.add(m.id);
     return rows
@@ -284,7 +287,7 @@ export function Shows({ active = true }: { active?: boolean }) {
         metas: r.metas.filter((m) => !seen.has(m.id)),
       }))
       .filter((r) => r.metas.length >= 4);
-  }, [rows, hero, top10.length]);
+  }, [rows, hero, top10.length, pageRows.custom]);
 
   const showCollections = useCollectionRowsForPage("shows");
   const collectionRows = useMemo<ShowRow[]>(
