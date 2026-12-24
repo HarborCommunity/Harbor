@@ -432,6 +432,22 @@ test("choices that go on in a second line are not left from the first", async ()
   assert.equal(press("ArrowDown"), "sort");
 });
 
+test("a button of another group, off to the side, does not catch the key on its way down", async () => {
+  await show(
+    <>
+      <div>
+        <button id="all" data-at="30 100 90 40" />
+      </div>
+      <div>
+        <button id="share" data-at="600 200 90 40" />
+      </div>
+      <button id="first" data-at="30 300 90 40" />
+    </>,
+  );
+  document.getElementById("all")!.focus();
+  assert.equal(press("ArrowDown"), "first");
+});
+
 test("from a card the keys go to the next row of cards, not to the small button above it", async () => {
   await show(
     <>
