@@ -587,6 +587,7 @@ export function AnimeView({ active = true }: { active?: boolean }) {
     heroMetas,
     watchHistoryRecs,
     favoriteGenres,
+    active,
   });
   const [picksEnriched, setPicksEnriched] = useState<Meta[]>([]);
   useEffect(() => {
