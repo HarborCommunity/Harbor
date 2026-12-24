@@ -1,6 +1,6 @@
 import type { Meta } from "@/lib/cinemeta";
 import type { SearchResults } from "@/lib/search";
-import { animeHitMeta } from "@/lib/search-top-match";
+import { animeHitMeta, isMusicVideo } from "@/lib/search-top-match";
 
 /** One of each list in turn, no title twice. */
 export function interleave(...lists: Meta[][]): Meta[] {
@@ -28,7 +28,7 @@ export function mobileResults({
   const found = interleave(
     movies,
     series,
-    anime.flatMap((hit) => animeHitMeta(hit) ?? []),
+    anime.flatMap((hit) => (isMusicVideo(hit) ? [] : (animeHitMeta(hit) ?? []))),
   );
   const top = topMatch?.meta;
   if (!top || [...movies, ...series].some((m) => m.id === top.id)) return found;
