@@ -120,7 +120,8 @@ export async function tmdbDefaultPoster(key: string, metaId: string): Promise<st
   const data = await get<RawImages>(key, `${kind}/${id}/images`, {
     include_image_language: "en,null",
   }).catch(() => null);
-  const posters = data?.posters ?? [];
+  if (!data) return undefined;
+  const posters = data.posters ?? [];
   const rank = (iso?: string | null) => (iso === "en" ? 2 : iso == null || iso === "" ? 1 : 0);
   const best = [...posters].sort(
     (a, b) =>

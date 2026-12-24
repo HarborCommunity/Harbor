@@ -180,10 +180,14 @@ export function resolveTrailerCandidates(
         return id ? tmdbTrailerVideos(tmdbKey, id) : [];
       })().catch(() => []),
     ]);
-    // A title opened by a link is only an id: its details say what to look for.
+    // A title opened by a link is only an id: its details say what to look for, or its page does.
     const wanted: TrailerIdentity = identity.title
       ? identity
-      : { ...identity, title: full?.name ?? "", year: identity.year ?? releaseYear(full) };
+      : {
+          ...identity,
+          title: full?.name ?? options.aliases?.at(-1) ?? "",
+          year: identity.year ?? releaseYear(full),
+        };
     const trusted = typed
       .filter(
         (video) =>

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 // @ts-expect-error Node test types are intentionally outside the browser-only tsconfig.
 import test from "node:test";
 import {
+  animeHitMeta,
   animeTopMatch,
   matchPersonForQuery,
   sameSearchTitle,
@@ -38,6 +39,28 @@ test("an exact or prefix anime title becomes the top match", () => {
     animeTopMatch(hits, "bleach thousand")?.meta.name,
     "Bleach: Thousand-Year Blood War",
   );
+});
+
+test("an anime result opens with everything its source knows", () => {
+  const found = { ...hit("Frieren", 7, "2023"), malId: 5, anilistId: 9, overview: "An elf." };
+  assert.deepEqual(animeHitMeta({ ...found, poster: "poster.jpg" }), {
+    id: "kitsu:7",
+    type: "anime",
+    name: "Frieren",
+    poster: "poster.jpg",
+    background: "poster.jpg",
+    description: "An elf.",
+    releaseInfo: "2023",
+    imdbRating: "8.5",
+    malId: 5,
+    animeFormat: "TV",
+  });
+  const open = (more: Partial<AnimeHit>) => animeHitMeta({ ...found, ...more });
+  assert.equal(open({ poster: "poster.jpg", background: "wide.jpg" })?.background, "wide.jpg");
+  assert.equal(open({ score: 0 })?.imdbRating, undefined);
+  assert.equal(open({ kitsuId: undefined })?.id, "mal:5");
+  assert.equal(open({ kitsuId: undefined, malId: 0 })?.id, "anilist:9");
+  assert.equal(open({ kitsuId: undefined, malId: 0, anilistId: undefined }), null);
 });
 
 test("an exact top match keeps its source", () => {
