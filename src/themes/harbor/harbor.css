@@ -164,6 +164,9 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"])
   :is(.animate-pulse, .harbor-skel, .animate-pulse *).bg-elevated {
   --color-elevated: var(--color-raised);
 }
+html[data-theme-card="harbor"]:not([data-big-picture="true"]) .games-skeleton {
+  --color-surface: var(--color-raised);
+}
 
 /* A cell that has not mounted its card shows Row's placeholder at the cell's width. In a cell
    wider than one column (the spotlight's three) a 2:3 box would be three columns wide and about
