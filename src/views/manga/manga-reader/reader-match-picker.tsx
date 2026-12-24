@@ -118,10 +118,14 @@ export function ReaderMatchPicker({
     <>
       <div
         aria-hidden
-        onClick={dismiss}
         className="animate-fade-in fixed inset-0 z-[97] bg-black/45 backdrop-blur-[2px]"
       />
-      <div className="animate-fade-in fixed inset-0 z-[98] grid place-items-center px-4">
+      <div
+        onClick={(e) => {
+          if (e.target === e.currentTarget) dismiss();
+        }}
+        className="animate-fade-in fixed inset-0 z-[98] grid place-items-center px-4"
+      >
         <div
           role="dialog"
           aria-modal="true"

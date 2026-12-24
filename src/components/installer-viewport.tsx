@@ -403,6 +403,7 @@ function InstallerViewport({
           className="flex items-center gap-2"
         >
           <input
+            data-tv-initial-focus
             type="text"
             value={pasteValue}
             onChange={(e) => setPasteValue(e.target.value)}

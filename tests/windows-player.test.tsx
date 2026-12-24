@@ -108,10 +108,13 @@ test("Back in the player's library closes an open list first, then the library",
     const list = [...document.querySelectorAll<HTMLElement>('[role="dialog"] button')].find((b) =>
       b.textContent?.includes("Rainy days"),
     );
-    await act(() => list!.click());
+    await act(() => list!.focus());
+    await press("Enter");
     assert.ok(button("Back to lists"));
+    assert.equal(named(), "Back to lists");
     await press("Escape");
     assert.ok(!button("Back to lists") && button("My lists"), "the list is closed");
+    assert.match(named(), /Rainy days/, "the keys are on the list that was open");
     await press("Escape");
     assert.ok(!button("My lists") && button("Library"), "the library is closed");
     assert.equal(view.times(), 0);

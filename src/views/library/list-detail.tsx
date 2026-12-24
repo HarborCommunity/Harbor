@@ -30,12 +30,14 @@ export function ListDetail({
   store = sharedLists,
   showSearch = true,
   initialSettingsAction,
+  backRef,
 }: {
   listId: string;
   onBack: () => void;
   store?: ListStore;
   showSearch?: boolean;
   initialSettingsAction?: "rename" | "delete";
+  backRef?: React.Ref<HTMLButtonElement>;
 }) {
   const t = useT();
   const list = store.useList(listId);
@@ -201,6 +203,7 @@ export function ListDetail({
   return (
     <section className="flex flex-col gap-6">
       <button
+        ref={backRef}
         type="button"
         data-tv-modal-close
         onClick={onBack}
