@@ -151,6 +151,7 @@ export function PeekHero({ slides }: { slides: Meta[] }) {
           );
         })}
       </div>
+      {slides.length === 0 && <div className="box-content h-1.5 pt-1" />}
       {slides.length > 1 && (
         <div className="flex justify-center gap-2 pt-1">
           {slides.map((_, i) => (
@@ -257,7 +258,7 @@ function PeekSlide({
       <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent" />
       {active && <MetaAwardsCorner meta={meta} imdbId={resolvedImdb} />}
       <div className="absolute inset-x-0 bottom-0 flex flex-col gap-3.5 px-9 pb-9">
-        <div className="flex min-h-[68px] items-end">
+        <div className="flex min-h-[80px] items-end">
           {logo ? (
             <img
               src={logo}

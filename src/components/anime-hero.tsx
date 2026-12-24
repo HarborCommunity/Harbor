@@ -151,7 +151,10 @@ export function AnimeHero({
             trendingByMetaId?.[current.id] && (
               <TrendingBadge source={trendingByMetaId[current.id]} />
             )}
-          <HeroLogo title={current.name} logo={logo} />
+          {/* As high as a logo can be: it comes later than the text and would push what is above it. */}
+          <div className="flex min-h-[120px] items-end">
+            <HeroLogo title={current.name} logo={logo} />
+          </div>
           <HeroTags meta={current} />
           {current.description && (
             <p className="line-clamp-3 text-[14.5px] leading-relaxed text-ink-muted">
