@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 // @ts-expect-error Node test types are intentionally outside the browser-only tsconfig.
 import test from "node:test";
-import { CARD_CAPTION, NUMBER_CARD } from "@/themes/harbor/card-caption";
+import { CARD_CAPTION, captionRoom, NUMBER_CARD } from "@/themes/harbor/card-caption";
 
 // The placeholder rules of harbor.css repeat the sizes the Harbor cards draw with. Each rule's
 // height is worked out here from the numbers in the stylesheet and from the cards' module.
@@ -49,6 +49,10 @@ const CASES = [
   [216, 1.3],
   [216, 0.8],
 ] as const;
+
+test("the room a card keeps under its poster holds the longest title and the facts line", () => {
+  for (const [, scale] of CASES) same(captionRoom(scale), titleAndFacts(scale), `title × ${scale}`);
+});
 
 test("a poster placeholder's caption is as tall as the poster card's caption", () => {
   const height = heightOf('[data-row-skeleton-art="portrait"] + [data-row-skeleton-caption]');

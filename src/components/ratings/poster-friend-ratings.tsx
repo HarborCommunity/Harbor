@@ -61,7 +61,7 @@ export function PosterFriendRatings({
   const place = !inline
     ? "flex h-5 min-w-0 items-center"
     : shown.length > 0
-      ? "ms-auto flex min-w-0 items-center"
+      ? "ms-auto flex shrink-0 items-center"
       : "pointer-events-none absolute inset-x-0 h-px";
   return (
     <span

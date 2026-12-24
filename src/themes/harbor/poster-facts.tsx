@@ -4,10 +4,12 @@ import { labelFor as classicAwardLabel, type ClassicWin } from "@/components/car
 import type { CardBadge } from "@/components/card-score-stack";
 import { awardSourceMeta, type AwardWin } from "@/lib/anime-awards";
 import { useT } from "@/lib/i18n";
-import { FACTS_LINE_STYLE } from "./card-caption";
+import { FACTS_BOX_STYLE, FACTS_LINE_STYLE } from "./card-caption";
 
 export type PosterFactsProps = {
   score?: string;
+  /** The score is still looked up: its place is kept, so the other facts stay where they are. */
+  scorePending?: boolean;
   isNew?: boolean;
   /** A film's own mark: a rerun (with its year) or in cinemas. Never together with New. */
   status?: "rerun" | "cinema";
@@ -22,10 +24,11 @@ export type PosterFactsProps = {
 const shownDetails = (details?: readonly string[]) =>
   details?.filter((d) => d.trim().length > 0) ?? [];
 
-/** Whether the facts line has a fact to show. */
+/** Whether the facts line has a fact to show, or keeps a place for one. */
 export function hasPosterFacts(facts: PosterFactsProps): boolean {
   return !!(
     facts.score ||
+    facts.scorePending ||
     facts.isNew ||
     facts.status ||
     facts.dub ||
@@ -36,12 +39,15 @@ export function hasPosterFacts(facts: PosterFactsProps): boolean {
 
 /**
  * The facts line under a poster's title: what Harbor rows no longer lay on the poster. It takes
- * the caption's sizes; `className` replaces them with a card's own. `end` is the line's last item.
+ * the caption's sizes and leaves out what does not fit beside the rest, the last fact first;
+ * with a `className` it has a card's own sizes and as many lines as it needs. `end` is the
+ * line's last item and always shown.
  * With an `end` and no fact the line has no gap above it, so an `end` that shows nothing costs
  * no height, and the item keeps its place in the tree when the facts arrive.
  */
 export function PosterFacts({
   score,
+  scorePending,
   isNew,
   status,
   statusYear,
@@ -54,21 +60,25 @@ export function PosterFacts({
 }: PosterFactsProps & { className?: string; end?: ReactNode }) {
   const t = useT();
   const more = shownDetails(details);
-  const any = hasPosterFacts({ score, isNew, status, dub, awardYear, details });
+  const any = hasPosterFacts({
+    score,
+    scorePending,
+    isNew,
+    status,
+    dub,
+    awardYear,
+    details,
+  });
   if (!any && !end) return null;
-  return (
-    <div
-      data-poster-facts
-      className={`flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 leading-snug ${className ?? "text-ink-subtle"}`}
-      style={any && className === undefined ? FACTS_LINE_STYLE : undefined}
-    >
-      {score && (
+  const facts = (
+    <>
+      {(score || scorePending) && (
         <span
           dir="ltr"
-          className="inline-flex items-center gap-1 font-semibold tabular-nums text-ink-muted"
+          className={`inline-flex items-center gap-1 font-semibold tabular-nums text-ink-muted ${score ? "" : "invisible"}`}
         >
           <Star size={11} strokeWidth={0} fill="currentColor" aria-hidden />
-          {score}
+          {score || "0.0"}
         </span>
       )}
       {more.map((d, i) => (
@@ -91,6 +101,33 @@ export function PosterFacts({
           <Trophy size={11} strokeWidth={2.4} aria-hidden />
           <span dir="ltr">{awardYear}</span>
         </span>
+      )}
+    </>
+  );
+  if (className !== undefined) {
+    return (
+      <div
+        data-poster-facts
+        className={`flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 leading-snug ${className}`}
+      >
+        {facts}
+        {end}
+      </div>
+    );
+  }
+  return (
+    <div
+      data-poster-facts
+      className="flex min-w-0 items-center gap-x-3 text-ink-subtle"
+      style={any ? FACTS_LINE_STYLE : undefined}
+    >
+      {any && (
+        <div
+          className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 overflow-hidden"
+          style={FACTS_BOX_STYLE}
+        >
+          {facts}
+        </div>
       )}
       {end}
     </div>
@@ -127,7 +164,7 @@ export function cardBadgeText(badge: CardBadge): string {
  */
 export function posterFactsFrom(state: {
   badges: readonly CardBadge[];
-  /** The rating that will lead the badges is not known yet: no score until it is. */
+  /** The rating that will lead the badges is not known yet: only its place is kept. */
   ratingPending: boolean;
   isNew: boolean;
   rerun: boolean;
@@ -165,6 +202,7 @@ export function posterFactsFrom(state: {
         : null;
   return {
     score: first ? cardBadgeText(first) : undefined,
+    scorePending: state.ratingPending,
     isNew: state.showCardBadges && state.isNew,
     ...status,
     dub: state.hasDub,

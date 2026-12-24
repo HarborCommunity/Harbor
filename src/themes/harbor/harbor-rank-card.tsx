@@ -13,7 +13,7 @@ import {
 import { useT } from "@/lib/i18n";
 import { useSettings } from "@/lib/settings";
 import { useViewActions } from "@/lib/view";
-import { captionTitleStyle, NUMBER_CARD } from "./card-caption";
+import { captionRoom, captionTitleStyle, NUMBER_CARD } from "./card-caption";
 import { PosterFacts } from "./poster-facts";
 import { useHarborCardFacts } from "./use-card-facts";
 
@@ -105,7 +105,10 @@ export const HarborRankCard = memo(function HarborRankCard({
         </div>
       </div>
       {!settings.hidePosterTitles && (
-        <div className="min-w-0" style={CAPTION}>
+        <div
+          className="min-w-0"
+          style={{ ...CAPTION, minHeight: captionRoom(settings.cardTitleScale) }}
+        >
           <p
             style={captionTitleStyle(settings.cardTitleScale)}
             className="line-clamp-2 font-semibold text-ink"

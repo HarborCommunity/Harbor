@@ -47,6 +47,13 @@ export function tmdbImdbCached(metaId?: string): string | null | undefined {
   return imdbCache.has(metaId) ? (imdbCache.get(metaId) ?? null) : undefined;
 }
 
+const TMDB_TITLE = /^tmdb:(movie|tv):(\d+)$/;
+
+/** Whether TMDB has yet to say which IMDb id this title has. */
+export function tmdbImdbPending(key: string, metaId: string): boolean {
+  return !!key && TMDB_TITLE.test(metaId) && tmdbImdbCached(metaId) === undefined;
+}
+
 export function subscribeTmdbImdb(metaId: string, fn: () => void): () => void {
   let set = imdbSubs.get(metaId);
   if (!set) {
@@ -75,7 +82,7 @@ export function useTmdbImdbId(metaId?: string): string | null | undefined {
 export async function tmdbImdbId(key: string, metaId: string): Promise<string | null> {
   if (metaId.startsWith("tt")) return metaId;
   if (!key) return null;
-  const match = metaId.match(/^tmdb:(movie|tv):(\d+)$/);
+  const match = metaId.match(TMDB_TITLE);
   if (!match) return null;
   const [, kind, id] = match;
   loadImdbCache();

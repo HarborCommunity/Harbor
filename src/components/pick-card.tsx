@@ -65,6 +65,7 @@ import { useHarborRows } from "@/themes/harbor/use-harbor-rows";
 import { hasPosterFacts, PosterFacts, posterFactsFrom } from "@/themes/harbor/poster-facts";
 import {
   CARD_CAPTION,
+  captionRoom,
   captionTitleStyle,
   FRIENDS_ALONE,
   FRIENDS_IN_FACTS,
@@ -728,9 +729,11 @@ const PosterCard = memo(function PosterCard({
             <div
               className={harborRows ? "flex flex-col" : "flex min-h-9 flex-col justify-end"}
               style={
-                !kids && !harborRows && settings.showPosterFriendRatings
-                  ? { height: Math.max(36, 26 * settings.cardTitleScale * 1.375) }
-                  : undefined
+                harborRows
+                  ? { minHeight: captionRoom(settings.cardTitleScale) }
+                  : !kids && settings.showPosterFriendRatings
+                    ? { height: Math.max(36, 26 * settings.cardTitleScale * 1.375) }
+                    : undefined
               }
             >
               <p

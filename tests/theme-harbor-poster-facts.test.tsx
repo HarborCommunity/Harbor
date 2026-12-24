@@ -39,6 +39,24 @@ test("the facts line takes the caption's sizes unless the card brings its own", 
   });
 });
 
+test("facts that do not fit beside the others are left out, not put on a second line", async () => {
+  const { PosterFacts } = factsModule();
+  const { factsSize, factsLineHeight } = captionSizes.CARD_CAPTION;
+  await withDomPage(async ({ document, render }) => {
+    const facts = () => document.querySelector("[data-poster-facts] > *") as HTMLElement;
+    const end = h("i", { id: "end" });
+    await render(h(PosterFacts, { score: "8.4", isNew: true, dub: true, awardYear: "2024", end }));
+    assert.equal(facts().textContent, "8.4[New][Dub]2024");
+    assert.equal(facts().style.height, `${factsSize * factsLineHeight}px`);
+    assert.ok(facts().classList.contains("overflow-hidden"));
+    // Friends' faces stand beside the facts, so they are never the ones left out.
+    assert.ok(facts().nextElementSibling === document.getElementById("end"));
+    // The spotlight has room for more than one line.
+    await render(h(PosterFacts, { score: "8.4", dub: true, className: "mt-2.5" }));
+    assert.ok(!document.querySelector("[data-poster-facts] .overflow-hidden"));
+  });
+});
+
 test("the line's last item stays mounted when the facts arrive, and needs no fact", async () => {
   const { PosterFacts } = factsModule();
   await withDomPage(async ({ document, render }) => {
@@ -55,6 +73,26 @@ test("the line's last item stays mounted when the facts arrive, and needs no fac
     // Without the item an empty line is not drawn at all, as before.
     await render(h("div", { id: "box" }, h(PosterFacts, { end: false })));
     assert.equal(document.getElementById("box")?.childElementCount, 0);
+  });
+});
+
+test("a score that is still looked up keeps its place on the line", async () => {
+  const { PosterFacts, hasPosterFacts } = factsModule();
+  assert.equal(hasPosterFacts({ scorePending: true }), true);
+  await withDomPage(async ({ document, render }) => {
+    const first = () => document.querySelector("[data-poster-facts] span");
+    await render(h(PosterFacts, { scorePending: true, dub: true }));
+    const held = first();
+    assert.ok(held?.classList.contains("invisible"));
+    // One digit, a point, one digit: as wide as the score that will stand there.
+    assert.match(held?.textContent ?? "", /^\d\.\d$/);
+    assert.equal(held?.nextElementSibling?.textContent, "[Dub]");
+    await render(h(PosterFacts, { score: "8.4", dub: true }));
+    assert.ok(first() === held);
+    assert.ok(!held?.classList.contains("invisible"));
+    assert.equal(held?.textContent, "8.4");
+    await render(h(PosterFacts, { dub: true }));
+    assert.equal(first()?.textContent, "[Dub]");
   });
 });
 
@@ -132,6 +170,7 @@ test("facts follow the card's own state and the settings that hide badges", () =
   };
   assert.deepEqual(posterFactsFrom(base), {
     score: "8.5",
+    scorePending: false,
     isNew: true,
     dub: true,
     awardYear: "2024",
@@ -162,7 +201,8 @@ test("facts follow the card's own state and the settings that hide badges", () =
   // Simkl counts to ten like the star's other sources, so its number keeps its decimal here.
   assert.equal(posterFactsFrom({ ...base, badges: [{ kind: "simkl", value: 7.36 }] }).score, "7.4");
   // No number that the IMDb rating would replace a moment later.
-  assert.equal(posterFactsFrom({ ...base, ratingPending: true }).score, undefined);
+  const waiting = posterFactsFrom({ ...base, ratingPending: true });
+  assert.deepEqual([waiting.score, waiting.scorePending], [undefined, true]);
   const classic = posterFactsFrom({
     ...base,
     animeWin: null,
@@ -394,9 +434,11 @@ test("on: only state marks stay on the poster and the facts move under the title
   });
 });
 
-test("on: no score is shown while the card's rating is looked up", async () => {
+test("on: no score is seen while the card's rating is looked up", async () => {
   await renderPoster({ harbor: true, ratingPending: true }, (root) => {
-    assert.ok(!root.querySelector("[data-poster-facts] [data-star]"));
+    const score = root.querySelector("[data-poster-facts] span");
+    assert.ok(score?.classList.contains("invisible"));
+    assert.ok(!root.textContent?.includes("8.5"));
   });
 });
 
@@ -452,6 +494,13 @@ test("on: the poster card's caption takes the sizes of the shared module", async
     assert.equal(title.style.fontSize, `${CARD_CAPTION.titleSize * 1.2}px`);
     assert.equal(title.style.lineHeight, String(CARD_CAPTION.titleLineHeight));
     assert.ok(title.classList.contains(`line-clamp-${CARD_CAPTION.titleLines}`));
+    // The room is there from the first frame, so a fact that comes later moves nothing.
+    const room = title.parentElement as HTMLElement;
+    assert.equal(room.style.minHeight, `${captionSizes.captionRoom(1.2)}px`);
+  });
+  await renderPoster({ harbor: false, settings: { cardTitleScale: 1.2 } }, (root) => {
+    const title = root.querySelector("[data-poster-card-caption] p") as HTMLElement;
+    assert.equal(title.parentElement?.style.minHeight, "");
   });
 });
 
