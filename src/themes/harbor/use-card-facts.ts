@@ -28,7 +28,7 @@ export function useHarborCardFacts(
   const shared = useCardSharedState({ meta, settings, imdbId, cardRef });
   // These cards draw their poster through usePosterChain, so only the rating needs the IMDb id.
   const { animeImdb } = useAnimeCardIds(meta.id, isAnime && settings.animeCardRating === "imdb");
-  const { cardBadges, ratingPending } = useCardScoreState({
+  const { cardBadges, ratingPending, ratingMissing } = useCardScoreState({
     meta,
     settings,
     imdbId,
@@ -47,6 +47,7 @@ export function useHarborCardFacts(
     facts: posterFactsFrom({
       badges: cardBadges,
       ratingPending,
+      ratingMissing,
       isNew: !!shared.newBadge,
       rerun: shared.rerun,
       inCinema: shared.inCinema && !shared.rerun,

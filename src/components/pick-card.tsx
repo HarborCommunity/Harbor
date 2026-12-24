@@ -213,7 +213,7 @@ const PosterCard = memo(function PosterCard({
       ? meta.imdbRating
       : undefined
     : undefined;
-  const { cardRating, cardBadges, ratingPending } = useCardScoreState({
+  const { cardRating, cardBadges, ratingPending, ratingMissing } = useCardScoreState({
     meta,
     settings,
     imdbId,
@@ -226,6 +226,7 @@ const PosterCard = memo(function PosterCard({
     ? posterFactsFrom({
         badges: cardBadges,
         ratingPending,
+        ratingMissing,
         isNew: !!newBadge,
         rerun,
         inCinema: showCinema,

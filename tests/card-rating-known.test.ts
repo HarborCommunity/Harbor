@@ -8,6 +8,7 @@ import { evaluateModule, withDomPage } from "./helpers/module-dom.ts";
 type Shown = {
   cardBadges: { kind: string; source?: string; value: string | number }[];
   ratingPending: boolean;
+  ratingMissing: boolean;
 };
 type Card = {
   meta?: Record<string, unknown>;
@@ -16,7 +17,10 @@ type Card = {
   known?: Record<string, number | null>;
   answer?: () => Promise<number | null>;
   simkl?: number;
-  cinemeta?: string;
+  /** Cinemeta's rating, null (as when it is left out) for none, undefined before its answer. */
+  cinemeta?: string | null;
+  /** Holds the look-ups back, to be run by the test: the queue is full. */
+  queue?: (() => void)[];
   /** Whether TMDB still has to be asked for the title's IMDb id. */
   idPending?: boolean;
   imdbId?: string;
@@ -33,7 +37,8 @@ async function card(given: Card, run: (c: ReturnType<typeof tools>) => Promise<v
   const { useCardScoreState } = evaluateModule("src/components/use-card-score-state.ts", {
     "@/lib/providers/omdb": { useOmdbScores: () => null, omdbPrefetch: async () => null },
     "@/lib/providers/cinemeta-rating": {
-      useCinemetaRating: (tt?: string) => (tt ? given.cinemeta : undefined),
+      useCinemetaRating: (tt?: string) =>
+        tt ? ("cinemeta" in given ? given.cinemeta : null) : undefined,
       cinemetaRatingPrefetch: () => {},
     },
     "@/lib/providers/mdblist-batch": {
@@ -73,7 +78,8 @@ async function card(given: Card, run: (c: ReturnType<typeof tools>) => Promise<v
     },
     "@/lib/request-scheduler": {
       createRequestScheduler: () => ({
-        schedule: (_key: string, task: () => Promise<unknown>) => task(),
+        schedule: (_key: string, task: () => Promise<unknown>) =>
+          given.queue ? new Promise((done) => given.queue!.push(() => done(task()))) : task(),
       }),
     },
     "@/lib/scroll-activity": { runAfterScroll: (task: () => void) => task() },
@@ -87,6 +93,7 @@ async function card(given: Card, run: (c: ReturnType<typeof tools>) => Promise<v
     ...given.settings,
   };
   const meta = { id: "tmdb:movie:1", type: "movie", name: "Dune", ...given.meta };
+  let cards = 1;
   function Card() {
     const cardRef = React.useRef<HTMLDivElement>(null);
     const [, setDrawn] = React.useState(0);
@@ -96,19 +103,32 @@ async function card(given: Card, run: (c: ReturnType<typeof tools>) => Promise<v
     shown.push(useCardScoreState({ meta, settings, imdbId, animeImdbId, animeRating, cardRef }));
     return React.createElement("div", { ref: cardRef });
   }
-  const tools = (act: (run: () => void | Promise<void>) => Promise<void>) => ({
+  const Cards = () =>
+    Array.from({ length: cards }, (_, i) => React.createElement(Card, { key: i }));
+  const tools = (
+    act: (run: () => void | Promise<void>) => Promise<void>,
+    render: (element: React.ReactElement) => Promise<void>,
+  ) => ({
     shown,
     asked,
     score: () => shown.at(-1)?.cardBadges[0]?.value,
     pending: () => shown.at(-1)?.ratingPending,
+    missing: () => shown.at(-1)?.ratingMissing,
+    /** How many cards of this title the page shows. */
+    show: async (count: number) => {
+      cards = count;
+      await render(React.createElement(Cards));
+    },
+    /** The queue gets to the look-ups that wait in it. */
+    next: () => act(async () => given.queue?.splice(0).forEach((run) => run())),
     /** The card has come to rest in the window: its look-ups start. */
     settle: () => act(async () => settled.splice(0).forEach((task) => task())),
     /** Draws the card again for another reason than an answer to its look-up. */
     redraw: () => act(() => redraw()),
   });
   await withDomPage(async ({ render, act }) => {
-    await render(React.createElement(Card));
-    await run(tools(act));
+    await render(React.createElement(Cards));
+    await run(tools(act, render));
   });
 }
 
@@ -262,5 +282,57 @@ test("nothing is pending when no look-up will be made", async () => {
 test("an IMDb rating from another source ends the wait", async () => {
   await card({ simkl: 7.4, cinemeta: "8.4" }, (c) => {
     assert.deepEqual([c.score(), c.pending()], ["8.4", false]);
+  });
+});
+
+test("a title without a rating of Harbor's waits for Cinemeta's too", async () => {
+  for (const [cinemeta, score] of [
+    ["6.1", "6.1"],
+    [null, 7.4],
+  ] as const) {
+    const given: Card = { simkl: 7.4, known: { tt1: null }, cinemeta: undefined };
+    await card(given, async (c) => {
+      assert.equal(c.pending(), true);
+      given.cinemeta = cinemeta;
+      await c.redraw();
+      assert.deepEqual([c.score(), c.pending()], [score, false]);
+    });
+  }
+});
+
+test("the card says when a rating was looked for and none was found", async () => {
+  await card({ answer: async () => null }, async (c) => {
+    assert.deepEqual([c.pending(), c.missing()], [true, false]);
+    await c.settle();
+    assert.deepEqual([c.pending(), c.missing()], [false, true]);
+  });
+  const found: Card[] = [
+    { known: { tt1: 8.5 } },
+    { known: { tt1: null }, simkl: 7.4 },
+    { known: { tt1: null }, cinemeta: "6.1" },
+    // Not looked for: the badge is off, or an anime has none where its rating comes from.
+    { settings: { showImdbBadge: false } },
+    { meta: { id: "kitsu:1", type: "series" }, imdbId: undefined },
+  ];
+  for (const given of found) {
+    await card(given, (c) => assert.deepEqual([c.pending(), c.missing()], [false, false]));
+  }
+});
+
+test("a rating that no card waits for any more is not looked up", async () => {
+  await card({ queue: [], answer: async () => 8 }, async (c) => {
+    await c.settle();
+    await c.show(0);
+    await c.next();
+    assert.deepEqual(c.asked, []);
+  });
+  // One of two cards of the same title is gone: the other one still waits.
+  await card({ queue: [], answer: async () => 8 }, async (c) => {
+    await c.show(2);
+    await c.settle();
+    await c.show(1);
+    await c.next();
+    assert.ok(c.asked.length > 0);
+    assert.deepEqual([c.score(), c.pending()], ["8.0", false]);
   });
 });
