@@ -85,6 +85,7 @@ const SWITCHES = {
         load("src/components/together-modal.tsx", {
           ...settings({ togetherShareCursors: on }),
           "@/lib/knob-anim": { useKnobAnim: () => "" },
+          "@/lib/profiles": { useProfiles: () => ({}) },
           "@/lib/together/provider": {
             useTogether: () => ({
               enabled: true,

@@ -25,6 +25,7 @@ import { openDmConversation } from "@/lib/social/dm-store";
 import { requestOpenDm, useDmState } from "@/lib/social/dm-store";
 import { PRESENCE_META, useMyPresence } from "@/lib/social/presence";
 import { useT } from "@/lib/i18n";
+import { OWN_PROFILE } from "@/lib/social/open-profile";
 import { useView } from "@/lib/view";
 import { useContextMenu } from "@/lib/context-menu";
 import {
@@ -102,8 +103,15 @@ export function ProfileHero({
       }),
     [p.handle],
   );
-  const openUserContext = (event: React.MouseEvent) =>
-    openContext(event, userContextTarget(p.handle, friendContextActions(p.handle, relationship)));
+  // Without a Harbor account there is no name to show and no page to share.
+  const isPublic = p.handle !== OWN_PROFILE;
+  const openUserContext = isPublic
+    ? (event: React.MouseEvent) =>
+        openContext(
+          event,
+          userContextTarget(p.handle, friendContextActions(p.handle, relationship)),
+        )
+    : undefined;
   const nameFont = userFont ? { fontFamily: `"${userFont}", var(--font-display)` } : undefined;
   const nameBadges = orderShownBadges(badges ?? [], p.shownBadges)
     .filter((b) => b.iconUrl)
@@ -208,9 +216,11 @@ export function ProfileHero({
               {p.featured && <FeaturedBadge />}
             </div>
             <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-ink-subtle">
-              <span onContextMenu={openUserContext} className="text-ink-muted">
-                @{p.handle}
-              </span>
+              {isPublic && (
+                <span onContextMenu={openUserContext} className="text-ink-muted">
+                  @{p.handle}
+                </span>
+              )}
               {p.pronouns && <span>{p.pronouns}</span>}
               <span className={presenceText}>{presenceLabel}</span>
               {p.location && (
@@ -245,12 +255,14 @@ export function ProfileHero({
                 >
                   <Activity size={18} /> {t("Activity")}
                 </button>
-                <button
-                  onClick={() => setSharing(true)}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-md bg-surface px-4 text-[14px] font-medium text-ink ring-1 ring-edge transition-colors hover:bg-raised"
-                >
-                  <Share2 size={18} /> {t("Share")}
-                </button>
+                {isPublic && (
+                  <button
+                    onClick={() => setSharing(true)}
+                    className="inline-flex min-h-11 items-center gap-2 rounded-md bg-surface px-4 text-[14px] font-medium text-ink ring-1 ring-edge transition-colors hover:bg-raised"
+                  >
+                    <Share2 size={18} /> {t("Share")}
+                  </button>
+                )}
                 <EditProfileHint enabled={p.isOwner}>
                   <button
                     onClick={onEdit}

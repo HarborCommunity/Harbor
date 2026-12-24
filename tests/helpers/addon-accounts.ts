@@ -20,7 +20,7 @@ const { readCachedNuvioAddons, writeCachedNuvioAddons } =
 
 export const url = (id: string) => `https://${id}.example/manifest.json`;
 const manifest = (id: string) => ({ id, name: id, types: ["movie"], resources: ["stream"] });
-const addon = (id: string) => ({ transportUrl: url(id), manifest: manifest(id) });
+export const addon = (id: string) => ({ transportUrl: url(id), manifest: manifest(id) });
 
 /** Somebody signed in to a Stremio account that holds the add-ons `held`. */
 export function signedIn(...held: string[]) {
@@ -90,10 +90,10 @@ export function inNuvio(held: string[], known: string[]) {
   localStorage.setItem("harbor.account-provider", "nuvio");
   withNuvio();
   writeCachedNuvioAddons(1, items(known));
-  const manifests = globalThis.fetch;
+  const others = globalThis.fetch;
   globalThis.fetch = (async (input: string, init?: RequestInit) => {
     const address = String(input);
-    if (/^https:\/\/.+\.example\//.test(address)) return manifests(input, init);
+    if (/^https:\/\/(.+\.example|api\.strem\.io)\//.test(address)) return others(input, init);
     // Its other requests are not what is looked at here.
     const hiccup = address.includes("/rest/v1/addons?") && !init?.method ? account.hiccup : null;
     if (hiccup) {

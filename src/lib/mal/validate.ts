@@ -30,9 +30,13 @@ async function run(): Promise<void> {
     // This signs out by itself when the account does not renew the sign-in any more.
     if (res.status === 401) await ensureRefreshed();
     if (!res.ok) return;
-    const { picture } = (await res.json()) as { picture?: string };
-    if (getSession() !== session || picture === session.avatar) return;
-    const next = { ...session, avatar: picture };
+    const { name = session.userName, picture } = (await res.json()) as {
+      name?: string;
+      picture?: string;
+    };
+    if (getSession() !== session) return;
+    if (name === session.userName && picture === session.avatar) return;
+    const next = { ...session, userName: name, avatar: picture };
     inheritMalSessionOwner(session, next);
     setSession(next);
   } catch {

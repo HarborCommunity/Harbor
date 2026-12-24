@@ -459,20 +459,25 @@ async function cachedManifest(transportUrl: string): Promise<Addon["manifest"]> 
   return manifest;
 }
 
-export async function gatherCatalogAddons(authKey: string | null): Promise<Addon[]> {
-  const isNuvio = isNuvioProviderActive();
-  let nuvioAddonMode = "separate";
+/** Whether the add-ons of the Stremio and of the Nuvio account are used together. */
+export function addonsOfBothAccounts(): boolean {
   try {
     // An empty `harbor.settings` string falls through to the shared mirror, as before.
-    const parsed = localStorage.getItem("harbor.settings")
+    const settings = localStorage.getItem("harbor.settings")
       ? readSettingsMirror("harbor.settings")
       : readSettingsMirror("harbor.settings.shared");
-    if (parsed?.nuvioAddonMode) nuvioAddonMode = parsed.nuvioAddonMode as string;
-  } catch {}
+    return settings?.nuvioAddonMode === "combined";
+  } catch {
+    return false;
+  }
+}
 
-  const shouldStremio = !isNuvio || nuvioAddonMode === "combined";
+export async function gatherCatalogAddons(authKey: string | null): Promise<Addon[]> {
+  const isNuvio = isNuvioProviderActive();
+  const both = addonsOfBothAccounts();
+  const shouldStremio = !isNuvio || both;
   const loadNuvio = async (): Promise<Addon[]> => {
-    if (!isNuvio && nuvioAddonMode !== "combined") return [];
+    if (!isNuvio && !both) return [];
     try {
       const { isNuvioSignedIn: checkSignedIn } = await import("@/lib/nuvio/nuvio-client");
       const { fetchNuvioAddons: getNuvioAddons } = await import("@/lib/nuvio/nuvio-sync");

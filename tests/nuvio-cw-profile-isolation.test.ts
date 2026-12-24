@@ -81,7 +81,7 @@ test("New episodes row dismissal isolates by profile scopeKey", () => {
   assert.equal(isDismissed("tt0903747:1:3", slot2), false);
 });
 
-test("openMyProfile in Nuvio mode resolves primary profile handle directly", async () => {
+test("openMyProfile in Nuvio mode without a Harbor account opens the page that stands in for it", async () => {
   localStorage.clear();
   localStorage.setItem("harbor.account-provider", "nuvio");
   saveNuvioState({
@@ -110,8 +110,8 @@ test("openMyProfile in Nuvio mode resolves primary profile handle directly", asy
   unsub();
 
   assert.equal(ok, true);
-  // Must strictly open the PRIMARY profile handle ("heisenberg"), not the secondary profile
-  assert.equal(openedHandle, "heisenberg");
+  // Never the name of a profile: on Harbor's server that may be somebody else.
+  assert.equal(openedHandle, "me");
 });
 
 test("signOutNuvio purges all nuvio cache, resets provider to stremio, and dispatches change events", async () => {
@@ -285,7 +285,7 @@ test("openMyProfile prioritizes Harbor-authorized handle over profile name in Nu
   assert.equal(openedHandle, "walter_harbor");
   assert.equal(isMyProfileOpt, true);
 
-  // 2. Without Harbor session, handle falls back to primary profile name ("heisenberg")
+  // 2. Without Harbor session
   localStorage.removeItem("harbor.theme-session.nuvio");
   reloadSession(true);
 
@@ -298,7 +298,7 @@ test("openMyProfile prioritizes Harbor-authorized handle over profile name in Nu
   unsub();
 
   assert.equal(ok, true);
-  assert.equal(openedHandle, "heisenberg");
+  assert.equal(openedHandle, "me");
   assert.equal(isMyProfileOpt, true);
 });
 

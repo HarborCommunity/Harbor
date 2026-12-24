@@ -3,6 +3,7 @@ import { markAnimeWatching, syncAnimeProgress } from "@/lib/anilist/sync";
 import { markMalWatching, syncMalProgress } from "@/lib/mal/sync";
 import { getSession as getAnilistSession } from "@/lib/anilist/session";
 import { getSession as getMalSession } from "@/lib/mal/session";
+import { sameMalSession } from "@/lib/mal/session-owner";
 import {
   activeProfileId,
   activeProfileIsPrimary,
@@ -431,7 +432,7 @@ export function useResumeAutosave(params: ResumeAutosaveParams) {
           );
         else void markAnimeWatching(aliases?.anilist ?? tid, s.meta.name);
       }
-      if (malAutoSyncRef.current && getMalSession() === malSession) {
+      if (malAutoSyncRef.current && sameMalSession(malSession, getMalSession())) {
         if (syncReady)
           void syncMalProgress(
             aliases?.mal ?? tid,

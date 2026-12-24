@@ -9,6 +9,7 @@ import {
 import { playerLoadIdentity } from "../../src/lib/player/load-identity.ts";
 import { animeTrackerTarget } from "../../src/lib/tracker-progress.ts";
 import { nativeLiveProgressTargets } from "../../src/lib/identity/live-scrobble.ts";
+import { inheritMalSessionOwner, sameMalSession } from "../../src/lib/mal/session-owner.ts";
 import { parseRefractHistoryId, refractMappedEpisodes } from "../../src/lib/refract/identity.ts";
 
 export function playbackPersistenceHarness(kind: "local" | "cloud" = "local") {
@@ -75,6 +76,7 @@ export function playbackPersistenceHarness(kind: "local" | "cloud" = "local") {
       refractThreshold !== null && position >= refractThreshold,
     recordRefractWatch: (...args: any[]) => refractWatches.push(args),
     getSession: () => trackerSession,
+    sameMalSession,
     animeIdentityEligible: () => false,
     resolveAnimeIdentity: async () => null,
     resolveTrackerAnimeEntry: async () => null,
@@ -218,6 +220,12 @@ export function playbackPersistenceHarness(kind: "local" | "cloud" = "local") {
     },
     switchTrackerSession() {
       trackerSession = {};
+    },
+    /** The sign-in is written anew, for the same person. */
+    renewMalSession() {
+      const next = {};
+      inheritMalSessionOwner(trackerSession, next);
+      trackerSession = next;
     },
     enableAnimeSync(watchedThreshold: number | null = null) {
       dependencies.useSettings = () => ({
