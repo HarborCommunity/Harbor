@@ -186,7 +186,7 @@ export function PeopleHeroSkeleton({ scored }: { scored: boolean }) {
     <section aria-hidden className={SIZE}>
       <div className={ROOM}>
         <div className="flex flex-col gap-4 rounded-md">
-          <div className="harbor-shimmer h-[17px] w-28" />
+          <div className="harbor-shimmer h-[16.5px] w-28" />
           <div className="flex items-end gap-6 rounded-lg">
             <div className="harbor-shimmer h-[188px] w-[128px] shrink-0" />
             <div className="flex min-w-0 flex-1 flex-col gap-3 rounded-md pb-1">
@@ -196,7 +196,7 @@ export function PeopleHeroSkeleton({ scored }: { scored: boolean }) {
             </div>
           </div>
           {scored && (
-            <div className="harbor-shimmer h-[calc(clamp(40px,4vw,60px)+46px)] w-64 max-w-full" />
+            <div className="harbor-shimmer h-[calc(clamp(40px,4vw,60px)+45.5px)] w-64 max-w-full" />
           )}
           <div className="flex gap-2 overflow-hidden rounded-md py-1.5">
             {Array.from({ length: 6 }, (_, i) => (
