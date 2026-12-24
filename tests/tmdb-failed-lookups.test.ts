@@ -175,6 +175,8 @@ test("what TMDB does not know is asked for once", async () => {
     mock.timers.tick(MINUTE);
   }
   assert.deepEqual(asked, ["movie/22/external_ids", "find/tt22", "search/person"]);
+  assert.equal(ids.tmdbImdbCached("tmdb:movie:22"), null);
+  assert.equal(ids.tmdbFromImdbCached("tt22"), null);
 });
 
 test("a country, which has no logo, is asked about once", async () => {
@@ -204,8 +206,8 @@ test("after a restart the ids are still known, and every none is asked for again
   assert.equal(await people.tmdbPersonIdByName("key", "Lost Name"), 106);
 });
 
-/** What a hook returned in each frame. */
-async function frames<T>(hook: () => T, run: (shown: T[]) => Promise<void>) {
+/** What a hook returned in each frame, up to its answer. Undefined is what it shows until then. */
+async function frames<T>(hook: () => T, run: () => Promise<void> = async () => {}) {
   const shown: T[] = [];
   await withDomPage(async ({ render, act }) => {
     await render(
@@ -214,7 +216,10 @@ async function frames<T>(hook: () => T, run: (shown: T[]) => Promise<void>) {
         return null;
       }),
     );
-    await act(() => run(shown));
+    await act(run);
+    for (let turn = 0; turn < 1000 && shown.at(-1) === undefined; turn++) {
+      await act(() => new Promise((resolve) => setImmediate(resolve)));
+    }
   });
   return shown;
 }
@@ -228,18 +233,18 @@ test("a poster waits for a title's id until TMDB fails to answer, and never agai
   const failToo = async () => void (await ids.tmdbIdFromImdb("key", "tt23"));
   assert.deepEqual(await frames(tmdbId, failToo), [undefined, null]);
   mock.timers.tick(MINUTE);
-  assert.deepEqual(await frames(imdb, async () => {}), [null]);
-  assert.deepEqual(await frames(tmdbId, async () => {}), [null]);
+  assert.deepEqual(await frames(imdb), [null]);
+  assert.deepEqual(await frames(tmdbId), [null]);
 });
 
 test("TMDB's own score of a title without an answer is asked for by the next card", async () => {
   const card = () => useTmdbVote("tt24", "movie", "key");
   tmdb = null;
-  assert.equal((await frames(card, async () => {})).at(-1), null);
+  assert.equal((await frames(card)).at(-1), null);
   tmdb = {
     "find/tt24": { movie_results: [{ id: 24 }] },
     "movie/24": { vote_average: 7.1, vote_count: 9 },
   };
   mock.timers.tick(MINUTE);
-  assert.equal((await frames(card, async () => {})).at(-1), "7.1");
+  assert.equal((await frames(card)).at(-1), "7.1");
 });
