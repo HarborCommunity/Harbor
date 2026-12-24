@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import test from "node:test";
 import ts from "typescript";
+import { recentFailures } from "../src/lib/recent-failures.ts";
 
 function load(file, dependencies, globals = {}) {
   const module = { exports: {} };
@@ -93,6 +94,7 @@ function fixture({ only = true, addons = [], results = {}, order = [] } = {}) {
       "./addon-store": { filterEnabled: (items) => items, loadInstalled: () => addons },
       "./auth": { readActiveStremioAuthKey: () => null },
       "./cache": { lruSet: (cache, key, value) => cache.set(key, value) },
+      "./recent-failures": { recentFailures },
     },
     { localStorage: storage },
   );
