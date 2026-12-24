@@ -33,3 +33,51 @@ export const cacheParts = {
 
 /** More than the minute a failure counts for. */
 export const LATER = 61_000;
+
+/** A failure in each shape a request can fail in. */
+export const FAILURES: [name: string, reply: Reply][] = [
+  ["no connection", new Error("offline")],
+  ["a 503", down()],
+];
+
+/**
+ * A window with a disk (`localStorage`) and timers that run when the test says so, for modules
+ * that write a moment after they change. Taken away again after the test.
+ */
+export function browser(t: { after: (fn: () => void) => void }, disk: Record<string, unknown> = {}) {
+  const items = new Map(Object.entries(disk).map(([k, v]) => [k, JSON.stringify(v)]));
+  const localStorage = {
+    getItem: (key: string) => items.get(key) ?? null,
+    setItem: (key: string, value: string) => void items.set(key, value),
+    removeItem: (key: string) => void items.delete(key),
+  };
+  let timers: (() => void)[] = [];
+  const window = {
+    localStorage,
+    setTimeout: (fn: () => void) => timers.push(fn),
+    clearTimeout: (id: number) => void (timers[id - 1] = () => {}),
+    addEventListener: () => {},
+  };
+  const g = globalThis as Record<string, unknown>;
+  const was = { window: g.window, localStorage: g.localStorage };
+  Object.assign(g, { window, localStorage });
+  t.after(() => Object.assign(g, was));
+  return {
+    disk: (key: string) => JSON.parse(items.get(key) ?? "null"),
+    runTimers: () => {
+      const due = timers;
+      timers = [];
+      for (const fn of due) fn();
+    },
+  };
+}
+
+/** A request scheduler that lets everything through at once. */
+export const schedulerPart = {
+  "@/lib/request-scheduler": {
+    createRequestScheduler: () => ({
+      schedule: (_key: string, task: () => Promise<unknown>) => task(),
+      pauseFor: () => {},
+    }),
+  },
+};
