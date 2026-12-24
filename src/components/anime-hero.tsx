@@ -65,12 +65,6 @@ export function AnimeHero({
     [slides, windowIdx],
   );
   const logos = useHeroLogos(windowSlides, settings);
-  const nearLogos = windowSlides.map((m) => logos[m.id] ?? m.logo ?? "").join("\n");
-
-  // Like the pictures: a title's logo is there when its slide comes.
-  useEffect(() => {
-    for (const url of nearLogos.split("\n")) if (url) new Image().src = url;
-  }, [nearLogos]);
 
   useEffect(() => {
     if (slides.length === 0) return;
@@ -146,6 +140,13 @@ export function AnimeHero({
           }}
         />
       </div>
+
+      {/* Loaded ahead like the pictures above. Some hosts forbid the browser to keep a logo, so it
+          has to stay on the page until its slide comes. */}
+      {windowSlides.map((m) => {
+        const src = logos[m.id] ?? m.logo;
+        return src ? <img key={m.id} src={src} alt="" hidden /> : null;
+      })}
 
       <div className="relative z-10 flex min-h-[520px] items-end px-20 pt-24 pb-10">
         <div
