@@ -26,11 +26,11 @@ export function WrappedView({ active }: { active: boolean }) {
   const { isConnected: traktConnected } = useTrakt();
   const [stats, setStats] = useState<WrappedStats | null>(null);
   const [loading, setLoading] = useState(true);
-  const loadedRef = useRef(false);
+  /** Whether Trakt was connected when the shown numbers were counted, null while there are none. */
+  const loadedRef = useRef<boolean | null>(null);
 
   useEffect(() => {
-    if (!active || loadedRef.current) return;
-    loadedRef.current = true;
+    if (!active || loadedRef.current === traktConnected) return;
     let cancelled = false;
     void (async () => {
       try {
@@ -63,7 +63,10 @@ export function WrappedView({ active }: { active: boolean }) {
       } catch {
         if (!cancelled) setStats(null);
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          loadedRef.current = traktConnected;
+          setLoading(false);
+        }
       }
     })();
     return () => {
