@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { isPageVisible, onPageVisibleChange } from "@/lib/visibility";
 
 export function useHeroMotion(active: boolean, ready: boolean, enabled: boolean) {
   const root = useRef<HTMLElement>(null);
@@ -16,7 +17,7 @@ export function useHeroMotion(active: boolean, ready: boolean, enabled: boolean)
     const el = root.current;
     if (!el || !ready) return;
     let inView = false;
-    const update = () => setVisible(inView && !document.hidden);
+    const update = () => setVisible(inView && isPageVisible());
     const observer = new IntersectionObserver(
       (entries) => {
         inView = entries[0].isIntersecting;
@@ -25,10 +26,10 @@ export function useHeroMotion(active: boolean, ready: boolean, enabled: boolean)
       { threshold: 0.08 },
     );
     observer.observe(el);
-    document.addEventListener("visibilitychange", update);
+    const stopPageVisible = onPageVisibleChange(update);
     return () => {
       observer.disconnect();
-      document.removeEventListener("visibilitychange", update);
+      stopPageVisible();
     };
   }, [ready]);
   useEffect(() => {

@@ -16,6 +16,7 @@ import { GameArt } from "./game-art";
 import { GameSkeleton } from "./game-loading";
 import { useGameAccess } from "./game-access";
 import { useHackVideo } from "./game-hack-video";
+import { isPageVisible, onPageVisibleChange } from "@/lib/visibility";
 
 const scene = (game: AtlasGame) => game.hero || game.screenshots[0] || game.capsule;
 const HERO_INDICATOR_LIMIT = 5;
@@ -69,7 +70,7 @@ export function RomHero({
     [focused, setFocused] = useState(false),
     [visible, setVisible] = useState(false);
   const [reduced, setReduced] = useState(false),
-    [foreground, setForeground] = useState(!document.hidden);
+    [foreground, setForeground] = useState(isPageVisible);
   const selection = games[Math.min(index, games.length - 1)],
     ids = games.map((game) => game.igdbId).join(",");
   useEffect(() => setIndex(0), [platform, active]);
@@ -77,17 +78,17 @@ export function RomHero({
   useEffect(() => {
     const media = matchMedia("(prefers-reduced-motion: reduce)"),
       update = () => setReduced(media.matches),
-      visibility = () => setForeground(!document.hidden);
+      visibility = () => setForeground(isPageVisible());
     update();
     media.addEventListener("change", update);
-    document.addEventListener("visibilitychange", visibility);
+    const stopPageVisible = onPageVisibleChange(visibility);
     const observer = new IntersectionObserver((entries) =>
       setVisible(entries.some((entry) => entry.isIntersecting)),
     );
     if (root.current) observer.observe(root.current);
     return () => {
       media.removeEventListener("change", update);
-      document.removeEventListener("visibilitychange", visibility);
+      stopPageVisible();
       observer.disconnect();
     };
   }, []);

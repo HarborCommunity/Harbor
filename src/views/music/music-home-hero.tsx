@@ -25,6 +25,7 @@ import { MusicHomeHeroSkeleton } from "@/components/music/music-skeletons";
 import { useT } from "@/lib/i18n";
 import type { MusicCatalogItem, MusicCatalogRow, MusicTrack } from "@/lib/music/types";
 import "./music-home.css";
+import { isPageVisible, onPageVisibleChange } from "@/lib/visibility";
 
 export function MusicHomeHero({
   rows,
@@ -58,7 +59,7 @@ export function MusicHomeHero({
   const [heroFocus, setHeroFocus] = useState(false);
   const [paused, setPaused] = useState(false);
   const [visible, setVisible] = useState(false);
-  const [pageVisible, setPageVisible] = useState(!document.hidden);
+  const [pageVisible, setPageVisible] = useState(isPageVisible);
   const local = rows.filter((row) => row.source === "local").flatMap((row) => row.items);
   const charts = rows.filter(
     (row) => row.source !== "local" && classifyHomeRow(row, []) === "charts",
@@ -111,11 +112,11 @@ export function MusicHomeHero({
       threshold: 0.2,
     });
     observer.observe(el);
-    const visibility = () => setPageVisible(!document.hidden);
-    document.addEventListener("visibilitychange", visibility);
+    const visibility = () => setPageVisible(isPageVisible());
+    const stopPageVisible = onPageVisibleChange(visibility);
     return () => {
       observer.disconnect();
-      document.removeEventListener("visibilitychange", visibility);
+      stopPageVisible();
     };
   }, []);
   useEffect(() => {
