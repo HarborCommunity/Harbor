@@ -18,7 +18,10 @@ const CACHE_MAX = 600;
 
 export type HeroArt = { background?: string; logo?: string };
 
-const cache = new Map<string, HeroArt>();
+// Art with a part missing may be the work of a service that was down.
+const INCOMPLETE_FOR_MS = 60 * 1000;
+
+const cache = new Map<string, { art: HeroArt; until: number }>();
 const inflight = new Map<string, Promise<HeroArt>>();
 
 registerCache("anime:heroart", () => cache.size);
@@ -33,21 +36,24 @@ export async function resolveHeroArt(tmdbKey: string, meta: Meta): Promise<HeroA
   const kind = animeArtworkKind(meta);
   const key = `${kind}:${meta.id}`;
   const hit = cache.get(key);
-  if (hit) return hit;
+  if (hit && Date.now() < hit.until) return hit.art;
   const existing = inflight.get(key);
   if (existing) return existing;
   const p = (async (): Promise<HeroArt> => {
     const stat = await staticHeroArt(meta.id, kind).catch(() => undefined);
-    const art: HeroArt = stat?.bg
-      ? { background: stat.bg, logo: stat.logo ?? meta.logo }
-      : await computeArt(tmdbKey, meta).then((c) => ({
-          background: c.background,
-          logo: stat?.logo ?? c.logo,
-        }));
-    lruSet(cache, key, art, CACHE_MAX);
-    inflight.delete(key);
+    if (stat?.bg) {
+      const art = { background: stat.bg, logo: stat.logo ?? meta.logo };
+      lruSet(cache, key, { art, until: Infinity }, CACHE_MAX);
+      return art;
+    }
+    const found = await computeArt(tmdbKey, meta);
+    const logo = stat?.logo ?? found.logo;
+    const whole = found.background && (logo || isDerivedAnimeFormat(meta.animeFormat));
+    const art = { background: found.background ?? meta.background ?? meta.poster, logo };
+    const until = whole ? Infinity : Date.now() + INCOMPLETE_FOR_MS;
+    lruSet(cache, key, { art, until }, CACHE_MAX);
     return art;
-  })();
+  })().finally(() => inflight.delete(key));
   inflight.set(key, p);
   return p;
 }
@@ -120,7 +126,7 @@ async function computeArt(tmdbKey: string, meta: Meta): Promise<HeroArt> {
     if (anilistId != null) {
       const art = await anilistArtById(anilistId).catch(() => null);
       if (art?.banner) return art.banner;
-      if (kind === "movie") return akm?.background ?? meta.background ?? meta.poster;
+      if (kind === "movie") return akm?.background;
       const fam = await anilistFranchise(anilistId).catch(() => []);
       const rooted = fam
         .filter((n) => !n.upcoming)
@@ -134,7 +140,7 @@ async function computeArt(tmdbKey: string, meta: Meta): Promise<HeroArt> {
         if (rootMeta?.background) return rootMeta.background;
       }
     }
-    return meta.background ?? meta.poster;
+    return undefined;
   })();
 
   if (!logo && tmdbKey && (akm?.name || names[0])) {
