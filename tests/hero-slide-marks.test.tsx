@@ -106,3 +106,12 @@ for (const [file, part, props] of rows) {
     });
   });
 }
+
+test("the marks on Anime lie over the row below, which reaches up to them", async () => {
+  const { HeroPips } = evaluateModule("src/components/anime-hero/hero-pips.tsx", imports);
+  await withDomPage(async (dom) => {
+    await dom.render(<HeroPips total={4} active={0} onSelect={noop} />);
+    const row = dom.document.querySelector("button")!.parentElement!;
+    assert.ok(["relative", "z-10"].every((name) => row.classList.contains(name)));
+  });
+});
