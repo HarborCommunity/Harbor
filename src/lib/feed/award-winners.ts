@@ -10,6 +10,8 @@ const CACHE_KEY = "harbor.discover.awards.v1";
 const MAX_TITLES = 150;
 const PER_PAGE = 24;
 const BATCH = 12;
+const FEWEST_KEPT = 20;
+const AGAIN_AFTER_MS = 60 * 1000;
 
 const SOURCES: Array<[AwardType, AwardCategory]> = [
   ["oscar", { key: "best_picture", name: "Best Picture" }],
@@ -67,10 +69,11 @@ function readCache(): Meta[] | null {
 }
 
 let memo: Meta[] | null = null;
+let memoUntil = Number.POSITIVE_INFINITY;
 let inflight: Promise<Meta[]> | null = null;
 
 async function resolveAll(tmdbKey: string): Promise<Meta[]> {
-  if (memo) return memo;
+  if (memo && Date.now() < memoUntil) return memo;
   const cached = readCache();
   if (cached) {
     memo = cached;
@@ -91,7 +94,10 @@ async function resolveAll(tmdbKey: string): Promise<Meta[]> {
       metas.push(m);
     }
     memo = metas;
-    if (metas.length >= 20) {
+    // So few of 150 titles means that TMDB did not answer.
+    memoUntil = Number.POSITIVE_INFINITY;
+    if (metas.length < FEWEST_KEPT) memoUntil = Date.now() + AGAIN_AFTER_MS;
+    else {
       try {
         localStorage.setItem(CACHE_KEY, JSON.stringify(metas));
       } catch {}
@@ -107,22 +113,27 @@ async function resolveAll(tmdbKey: string): Promise<Meta[]> {
 
 const HOSTED_URL = `${HARBOR_API_BASE}/feed/award-winners.json`;
 let hostedMemo: Meta[] | null = null;
-let hostedTried = false;
+let hostedAgainAt = 0;
+let hostedInflight: Promise<Meta[] | null> | null = null;
+
+async function fetchHosted(): Promise<Meta[] | null> {
+  const res = await safeFetch(HOSTED_URL);
+  if (!res.ok) return null;
+  const arr = (await res.json()) as unknown;
+  return Array.isArray(arr) && arr.length >= FEWEST_KEPT ? (arr as Meta[]) : null;
+}
 
 async function resolveHosted(): Promise<Meta[] | null> {
-  if (hostedMemo) return hostedMemo;
-  if (hostedTried) return null;
-  hostedTried = true;
-  try {
-    const res = await safeFetch(HOSTED_URL);
-    if (!res.ok) return null;
-    const arr = (await res.json()) as unknown;
-    if (Array.isArray(arr) && arr.length >= 20) {
-      hostedMemo = arr as Meta[];
-      return hostedMemo;
-    }
-  } catch {}
-  return null;
+  if (hostedMemo || Date.now() < hostedAgainAt) return hostedMemo;
+  hostedInflight ??= fetchHosted()
+    .catch(() => null)
+    .then((metas) => {
+      hostedMemo = metas;
+      if (!metas) hostedAgainAt = Date.now() + AGAIN_AFTER_MS;
+      hostedInflight = null;
+      return metas;
+    });
+  return hostedInflight;
 }
 
 export async function fetchAwardWinners(tmdbKey: string, page = 1): Promise<Meta[]> {

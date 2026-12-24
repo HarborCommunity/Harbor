@@ -15,12 +15,18 @@ const TAG_ACCLAIMED = "Acclaimed";
 const TAG_CULT = "Cult Classic";
 const TAG_SERIES = "Series";
 
-let poolCache: { date: number; key: string; items: FeedItem[] } | null = null;
+const EMPTY_FOR_MS = 60 * 1000;
+let poolCache: { date: number; key: string; items: FeedItem[]; until: number } | null = null;
 let poolInflight: { date: number; key: string; promise: Promise<FeedItem[]> } | null = null;
 
 export async function getPool(tmdbKey: string): Promise<FeedItem[]> {
   const today = dailySeed();
-  if (poolCache && poolCache.date === today && poolCache.key === tmdbKey) {
+  if (
+    poolCache &&
+    poolCache.date === today &&
+    poolCache.key === tmdbKey &&
+    Date.now() < poolCache.until
+  ) {
     return poolCache.items;
   }
   if (poolInflight && poolInflight.date === today && poolInflight.key === tmdbKey) {
@@ -30,7 +36,8 @@ export async function getPool(tmdbKey: string): Promise<FeedItem[]> {
   poolInflight = { date: today, key: tmdbKey, promise };
   void promise
     .then((items) => {
-      poolCache = { date: today, key: tmdbKey, items };
+      const until = items.length > 0 ? Infinity : Date.now() + EMPTY_FOR_MS;
+      poolCache = { date: today, key: tmdbKey, items, until };
     })
     .catch(() => {})
     .finally(() => {
