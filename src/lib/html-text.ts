@@ -46,5 +46,5 @@ export function decodeEntities(text: string): string {
 
 /** The words of a short HTML text. They can hold "<" again, so never put them into a page as HTML. */
 export function htmlToText(html: string): string {
-  return decodeEntities(html.replace(/<br\s*\/?>/gi, " ").replace(/<[^>]*>/g, "")).trim();
+  return decodeEntities(html.replace(/<br\s*\/?>|<\/p>/gi, " ").replace(/<[^>]*>/g, "")).trim();
 }
