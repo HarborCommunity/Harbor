@@ -2,6 +2,7 @@ import { lruSet } from "@/lib/cache";
 import { registerCache } from "@/lib/memory-profiler";
 import { loadStoredSettings } from "@/lib/settings/load";
 import { get } from "./tmdb-client";
+import { noteOtherLogos } from "@/lib/logo-look-memory";
 import { tmdbBackdropUrl, tmdbLogoUrl, tmdbPosterUrl } from "./tmdb-image-rungs";
 import { imageLangParam, imageLangPriority, imageLangRank } from "./tmdb-image-lang";
 
@@ -64,8 +65,17 @@ export const pickLogo = (logos: LogoEntry[], originalLang?: string | null): stri
     const isPng = l.file_path?.toLowerCase().endsWith(".png") ? 5 : 0;
     return base + isPng + (l.vote_average ?? 0);
   };
-  const best = [...logos].sort((a, b) => score(b) - score(a))[0];
-  return tmdbLogoUrl(best?.file_path);
+  const [best, ...rest] = [...logos].sort((a, b) => score(b) - score(a));
+  const url = tmdbLogoUrl(best.file_path);
+  if (url) {
+    noteOtherLogos(
+      url,
+      rest
+        .filter((l) => (l.iso_639_1 || null) === (best.iso_639_1 || null))
+        .flatMap((l) => tmdbLogoUrl(l.file_path) ?? []),
+    );
+  }
+  return url;
 };
 
 export async function tmdbLocalizedPoster(

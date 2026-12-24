@@ -245,6 +245,7 @@ test("mapped anime films use the textless TMDB backdrop and keep their localized
   const logos = [{ file_path: "/localized-logo.png", iso_639_1: "en" }];
   const images = load("src/lib/providers/tmdb/tmdb-images.ts", {
     "@/lib/cache": cache,
+    "@/lib/logo-look-memory": { noteOtherLogos() {} },
     "@/lib/memory-profiler": { registerCache() {} },
     "@/lib/settings/load": { loadStoredSettings: () => ({}) },
     "./tmdb-client": { get: async () => ({ backdrops, logos }) },
