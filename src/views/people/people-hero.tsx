@@ -24,7 +24,7 @@ const EYEBROW: Record<RankSource, string> = {
 };
 
 const SIZE =
-  "harbor-people-hero relative isolate min-h-[360px] overflow-hidden sm:min-h-[440px] lg:min-h-[560px]";
+  "harbor-people-hero relative isolate min-h-[360px] overflow-clip sm:min-h-[440px] lg:min-h-[560px]";
 const ROOM = "hero-reveal relative max-w-[46rem] px-12 pb-10 pt-40";
 /**
  * A name of two lines, with what stands under it, is higher than the photo from a width of 1240px.

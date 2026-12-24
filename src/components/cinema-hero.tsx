@@ -20,6 +20,7 @@ import {
 import { useT } from "@/lib/i18n";
 import { useView } from "@/lib/view";
 import { useHeroContext } from "@/lib/context-menu";
+import { keysAreIn } from "@/lib/keyboard-navigation/geometry";
 import { observe, usePageVisible } from "@/lib/visibility";
 import { useTrailerVideo } from "@/lib/use-trailer-video";
 import { resolveTrailerCandidates } from "@/lib/trailer-resolver";
@@ -68,7 +69,9 @@ export function CinemaHero({
 
   useEffect(() => {
     if (paused || dragging || !inViewport || !pageVisible || slides.length < 2) return;
-    const id = setInterval(() => setActive((a) => (a + 1) % slides.length), ROTATE_MS);
+    const id = setInterval(() => {
+      if (!keysAreIn(ref.current)) setActive((a) => (a + 1) % slides.length);
+    }, ROTATE_MS);
     return () => clearInterval(id);
   }, [paused, dragging, inViewport, pageVisible, slides.length]);
 
@@ -177,7 +180,7 @@ export function CinemaHero({
             const distance = Math.abs(i - active);
             const shouldMount = distance <= 1 || dragging;
             return (
-              <div key={m.id} className="relative h-full w-full shrink-0">
+              <div key={m.id} inert={i !== active} className="relative h-full w-full shrink-0">
                 {shouldMount ? (
                   <CinemaSlide
                     meta={m}

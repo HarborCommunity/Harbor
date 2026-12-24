@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { keysAreIn } from "@/lib/keyboard-navigation/geometry";
 import { observe, usePageVisible } from "@/lib/visibility";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { isRtl, useT, useUiLanguage } from "@/lib/i18n";
@@ -85,7 +86,9 @@ export function HeroCarousel({
     if (paused || dragging || !inViewport || !pageVisible || slides.length < 2) return;
     if (settings.heroTrailerAudio) return;
     const id = setInterval(
-      () => setActive((a) => (a + 1) % slides.length),
+      () => {
+        if (!keysAreIn(viewportRef.current)) setActive((a) => (a + 1) % slides.length);
+      },
       billboard ? BILLBOARD_ROTATE_MS : ROTATE_MS,
     );
     return () => clearInterval(id);
@@ -288,6 +291,7 @@ export function HeroCarousel({
                 key={`${s.meta.id}-${i}`}
                 dir={rtl ? "rtl" : "ltr"}
                 aria-hidden={!isActive}
+                inert={!isActive}
                 className={`w-full shrink-0 ${billboard ? "[grid-area:1/1]" : ""}`}
                 style={slideStyle(isActive, distance)}
               >

@@ -27,6 +27,7 @@ import { useSettings } from "@/lib/settings";
 import { getTitleLogo, useTitleLogo } from "@/lib/title-logo";
 import { useView } from "@/lib/view";
 import { useHeroContext } from "@/lib/context-menu";
+import { keysAreIn } from "@/lib/keyboard-navigation/geometry";
 import { observe, usePageVisible } from "@/lib/visibility";
 import { useHeroLogos } from "./anime-hero/use-hero-logos";
 import { MalLogo } from "./icons/mal-logo";
@@ -83,7 +84,10 @@ export function AnimeHero({
 
   useEffect(() => {
     if (paused || !inView || !visible || slides.length < 2) return;
-    const id = setInterval(() => setActive((i) => (i + 1) % slides.length), ROTATE_MS);
+    const id = setInterval(() => {
+      if (keysAreIn(document.getElementById("anime-hero-section"))) return;
+      setActive((i) => (i + 1) % slides.length);
+    }, ROTATE_MS);
     return () => clearInterval(id);
   }, [paused, inView, visible, slides.length]);
 

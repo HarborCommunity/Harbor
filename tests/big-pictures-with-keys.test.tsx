@@ -1,0 +1,212 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import * as reactDom from "react-dom";
+import type { ComponentType, ReactNode } from "react";
+import { keysAreIn } from "../src/lib/keyboard-navigation/geometry.ts";
+import { evaluateModule, withDomPage, type DomPage } from "./helpers/module-dom.ts";
+
+const noop = () => {};
+const nothing = () => null;
+const quiet = new Proxy({}, { get: () => nothing, has: () => true });
+const button = ({ active }: { active: unknown }) => <button>{String(active)}</button>;
+const everywhere: Record<string, unknown> = {
+  "react-dom": reactDom,
+  "@/lib/i18n": { useT: () => (text: string) => text, isRtl: () => false, useUiLanguage: nothing },
+  "@/lib/view": { useView: () => ({ openMeta: noop, openPicker: noop }) },
+  "@/lib/visibility": { observe: () => noop, usePageVisible: () => true },
+  "@/lib/profiles": { useProfiles: () => ({}) },
+  "@/lib/settings": { useSettings: () => ({ settings: { aiSearchKey: "", aiGroqKey: "" } }) },
+  "@/lib/search-context": { useSearch: () => ({ open: true, query: "", setAiHold: noop }) },
+  "@/lib/search-display-state": { getSearchDisplayState: () => ({}) },
+  "@/lib/use-exit-presence": { useExitPresence: () => ({ mounted: true, closing: false }) },
+  "@/lib/use-trailer-video": { useTrailerVideo: () => ({ slot: null, ready: false }) },
+  "@/lib/manga-favorites": {
+    useMangaFavorites: () => ({ toggle: noop }),
+    useIsMangaFavorite: noop,
+  },
+  "@/lib/use-manga-context": { useMangaContext: () => ({ ref: noop }) },
+  "@/lib/context-menu": { useContextTarget: () => noop, useHeroContext: nothing },
+  "./anime-hero-art-fallback": { useArtFallback: () => ({}) },
+  "./anime-hero/use-hero-logos": { useHeroLogos: () => ({}) },
+  "./featured-banner/big-card-stack": { BigCardStack: button },
+  "@/lib/keyboard-navigation/geometry": { keysAreIn },
+  "./hero": { Hero: button },
+};
+/** The listed stand-ins; everything else a module imports draws and does nothing. */
+const imports = new Proxy(everywhere, {
+  get: (known, name: string) => known[name] ?? quiet,
+  has: () => true,
+});
+
+/** One part of a source file, exported by it or not. */
+function component(file: string, name: string, props: object) {
+  const source = `${readFileSync(`src/${file}`, "utf8")}\nexport { ${name} as Part };`;
+  const Part: ComponentType<object> = evaluateModule(`src/${file}`, imports, source).Part;
+  return <Part {...props} />;
+}
+
+const films = Array.from({ length: 4 }, (_, i) => ({
+  id: `tt000000${i}`,
+  type: "movie",
+  name: `Title ${i}`,
+  title: `Title ${i}`,
+  logo: "https://art.test/logo.png",
+  background: "https://art.test/back.jpg",
+  authors: [],
+  genres: [],
+}));
+
+const pictures: [file: string, part: string, props: Record<string, unknown>][] = [
+  ["components/anime-hero.tsx", "AnimeHero", { slides: films, topPicks: films }],
+  ["components/cinema-hero.tsx", "CinemaHero", { slides: films, eyebrow: "" }],
+  ["components/featured-banner.tsx", "FeaturedBanner", { items: films }],
+  ["components/hero-carousel.tsx", "HeroCarousel", { slides: films.map((meta) => ({ meta })) }],
+  ["components/peek-hero.tsx", "PeekHero", { slides: films }],
+  [
+    "views/live/live-home/live-hero.tsx",
+    "LiveHero",
+    {
+      items: films.map((channel) => ({ channel, current: null, progress: null })),
+      hydrations: new Map(),
+      nowMs: 0,
+      onPlay: noop,
+    },
+  ],
+  ["views/ebook.tsx", "EBookLibraryHero", { ebooks: films, onOpen: noop }],
+  ["views/manga/manga-hero.tsx", "MangaHero", { featured: films, onOpen: noop }],
+];
+/** Longer than any of them shows one picture. */
+const A_TURN = 30_000;
+
+const g = globalThis as Record<string, unknown>;
+test.before(() => (g.Image = class {}));
+test.after(() => delete g.Image);
+
+/** A picture with a button in it, and whether the keys are in the picture. */
+const withPicture = (run: (page: DomPage & { play: HTMLElement; held: () => boolean }) => void) =>
+  withDomPage(async (page) => {
+    await page.render(
+      <section>
+        <button>Play</button>
+      </section>,
+    );
+    const picture = page.document.querySelector("section")!;
+    run({ ...page, play: picture.querySelector("button")!, held: () => keysAreIn(picture) });
+  });
+
+test("the keys are in a picture as long as one of its buttons has their focus", () =>
+  withPicture(({ held, play }) => {
+    assert.equal(held(), false);
+    play.focus();
+    assert.equal(held(), true);
+    play.remove();
+    assert.equal(held(), false);
+  }));
+
+test("a press of the mouse on its button does not hold a picture", () =>
+  withPicture(({ held, play }) => {
+    play.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    play.focus();
+    assert.ok(document.activeElement === play);
+    assert.equal(held(), false);
+    // A gamepad on the same button: Harbor marks it, the browser still sees the mouse.
+    play.setAttribute("data-tv-focused", "true");
+    assert.equal(held(), true);
+  }));
+
+test("the keys let go of a picture when the mouse is used again", () =>
+  withPicture(({ held, play }) => {
+    play.focus();
+    document.documentElement.setAttribute("data-input-modality", "pointer");
+    assert.equal(held(), false);
+    document.documentElement.setAttribute("data-input-modality", "keys");
+    assert.equal(held(), true);
+  }));
+
+for (const [file, part, props] of pictures)
+  test(`${file}: the picture waits while the keys are in it`, (t) =>
+    withDomPage(async ({ act, document, render, window }) => {
+      t.mock.timers.enable({ apis: ["setInterval", "setTimeout"] });
+      Object.assign(window, { setInterval, clearInterval, setTimeout, clearTimeout });
+      await render(component(file, part, props));
+      const page = document.getElementById("root")!;
+      const wait = () => act(() => t.mock.timers.tick(A_TURN));
+
+      await act(() => page.querySelector("button")!.focus());
+      const before = page.innerHTML;
+      await wait();
+      assert.ok(page.innerHTML === before, "it turned under the keys");
+
+      await act(() => (document.activeElement as HTMLElement).blur());
+      await wait();
+      assert.ok(page.innerHTML !== before, "it did not turn on when the keys had left");
+    }));
+
+const SLIDERS = ["components/cinema-hero.tsx", "components/hero-carousel.tsx"];
+for (const [file, part, props] of pictures.filter(([name]) => SLIDERS.includes(name)))
+  test(`${file}: the Tab key reaches only the slide that is shown`, () =>
+    withDomPage(async ({ act, document, render, window }) => {
+      await render(component(file, part, props));
+      const slides = [...document.querySelectorAll("[aria-hidden]")].filter((el) =>
+        el.querySelector("button"),
+      );
+      const reached = () => slides.map((slide) => !slide.closest("[inert]"));
+      assert.deepEqual(reached(), [true, false]);
+      // A press must still end on the button where it began.
+      const press = new window.PointerEvent("pointerdown", { bubbles: true });
+      await act(() => void slides[0]!.querySelector("button")!.dispatchEvent(press));
+      assert.deepEqual(reached(), [true, false]);
+    }));
+
+// A frame that hides what sticks out of it can still be scrolled: a key that goes to a button at
+// its edge pushes the picture away, and no wheel brings it back. A frame that clips cannot.
+const UTILITIES = ".overflow-hidden { overflow: hidden } .overflow-clip { overflow: clip }";
+const styles = (file: string) => readFileSync(`src/views/${file}`, "utf8");
+const star = { id: 1, name: "Somebody", department: "Acting", score: null, avgRating: null };
+const frames: [name: string, css: string, frame: string, part: () => ReactNode][] = [
+  [
+    "the picture on People",
+    UTILITIES,
+    "section",
+    () => component("views/people/people-hero.tsx", "PeopleHero", { person: star, total: 1 }),
+  ],
+  [
+    "the search box",
+    UTILITIES,
+    "[role=dialog]",
+    () => component("components/search/search-overlay.tsx", "SearchOverlay", {}),
+  ],
+  [
+    "the picture on Games",
+    styles("games/games.css"),
+    ".games-showcase",
+    () => <section className="games-showcase" />,
+  ],
+  [
+    "the season on Games",
+    styles("games/games-discovery-refinement.css"),
+    ".games-season-event",
+    () => (
+      <div className="games-seasonal">
+        <div className="games-season-event" />
+      </div>
+    ),
+  ],
+  [
+    "the picture on Music",
+    styles("music/music-home.css"),
+    ".music-home-feature",
+    () => <div className="music-home-feature" />,
+  ],
+];
+for (const [name, css, frame, part] of frames)
+  test(`no key can push ${name} out of its frame`, () =>
+    withDomPage(async ({ document, render, window }) => {
+      const style = document.createElement("style");
+      style.textContent = css;
+      document.head.append(style);
+      await render(part());
+      const { overflow } = window.getComputedStyle(document.querySelector(frame)!);
+      assert.equal(overflow, "clip");
+    }));
