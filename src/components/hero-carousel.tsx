@@ -114,10 +114,18 @@ export function HeroCarousel({
   }, [safeActive]);
 
   if (slides.length === 0) {
-    return (
+    const stage = (
       <div
         className={`harbor-hero-stage animate-pulse border border-edge-soft bg-elevated/30 ${full ? "min-h-[max(78vh,640px)] rounded-none" : "min-h-[560px] rounded-2xl"}`}
       />
+    );
+    if (full) return stage;
+    // With the room of the dots, so that the rows below stay where they are when the slides come.
+    return (
+      <div className="flex flex-col gap-5">
+        {stage}
+        <div className="h-1.5 box-content pt-1" />
+      </div>
     );
   }
 
