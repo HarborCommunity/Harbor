@@ -46,6 +46,7 @@ const loadQueue = (data, state) =>
       "./active-profile-id": {
         isNuvioProviderActive: () => state.nuvio,
       },
+      "./stremio-item-lock": { withItemLock: (_id, fn) => fn() },
     },
     storageFrom(data),
   );

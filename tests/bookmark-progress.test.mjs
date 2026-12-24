@@ -60,6 +60,7 @@ for (const remote of [
         "./active-profile-id": {
           isNuvioProviderActive: () => false,
         },
+        "./stremio-item-lock": { withItemLock: (_id, fn) => fn() },
       },
       { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v) },
     );

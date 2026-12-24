@@ -7,7 +7,11 @@ import test from "node:test";
 import ts from "typescript";
 import { dedupeCwItems } from "../src/lib/cw-dedupe";
 import { flattenCwSourceMembers } from "../src/lib/cw-members.ts";
-import { resolvedEpisodeCoords as realEpisodeCoords, type LibraryItem } from "../src/lib/stremio";
+import {
+  CLOUD_OK,
+  resolvedEpisodeCoords as realEpisodeCoords,
+  type LibraryItem,
+} from "../src/lib/stremio";
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
@@ -97,6 +101,7 @@ function harness(seed?: string, onChange = () => {}, options: { nuvio?: boolean 
       setItemWithRecovery: (k: string, v: string) => data.set(k, v),
     },
     "./stremio": {
+      CLOUD_OK,
       episodeFromVideoId: (id?: string) => {
         const parts = id?.split(":") ?? [];
         if (parts.length < 3) return null;
@@ -106,7 +111,7 @@ function harness(seed?: string, onChange = () => {}, options: { nuvio?: boolean 
       },
     },
     "./stremio-write-queue": {
-      cloudLibraryPut: (...args: unknown[]) => {
+      cloudClearPosition: (...args: unknown[]) => {
         cloudWrites.push(args);
         return Promise.resolve(true);
       },
@@ -595,9 +600,9 @@ test("a grouped dismissal writes the Stremio library checkpoint once for a mixed
 
   assert.equal(h.resume.size, 0);
   assert.equal(h.cloudWrites.length, 1);
-  const [, written] = h.cloudWrites[0] as [string, LibraryItem];
-  assert.equal(written.state?.timeOffset, 0);
-  assert.equal(written.state?.video_id, "tt100:1:3");
+  const [, cleared] = h.cloudWrites[0] as [string, LibraryItem];
+  assert.equal(cleared._id, "tt100");
+  assert.equal(cleared.state?.video_id, "tt100:1:3");
 });
 
 test("a grouped dismissal clears local Continue Watching for local members", () => {

@@ -79,6 +79,9 @@ function harness() {
               cloudLibraryPut: async () => {
                 cloudWrites++;
               },
+              cloudClearPosition: async () => {
+                cloudWrites++;
+              },
             };
           if (name.endsWith("/i18n") || name.endsWith("/i18n/index")) {
             const t = (key: string) => key;

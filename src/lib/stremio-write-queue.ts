@@ -1,9 +1,20 @@
-import { libraryGetOneStrict, libraryPut, type LibraryItem } from "@/lib/stremio";
+import {
+  libraryGetOneStrict,
+  libraryPut,
+  resolvedEpisodeCoords,
+  type LibraryItem,
+} from "@/lib/stremio";
 import { isNuvioProviderActive } from "./active-profile-id";
+import { withItemLock } from "./stremio-item-lock";
 
 const KEY = "harbor.stremio.write-queue.v1";
 
-type Pending = { authKey: string; item: LibraryItem };
+type Pending = {
+  authKey: string;
+  item: LibraryItem;
+  /** Only the resume point is to go: the rest of `item` is an old copy. */
+  positionOnly?: boolean;
+};
 
 const queue = new Map<string, Pending>();
 const activeWrites = new Map<string, symbol>();
@@ -50,11 +61,48 @@ export function queuedWatched(
 ): { watched: string | null; flaggedWatched: number; mtime: number } | undefined {
   load();
   const p = queue.get(queueKey(authKey, id));
-  if (!p) return undefined;
+  if (!p || p.positionOnly) return undefined;
   const s = (p.item.state ?? {}) as Record<string, unknown>;
   const watched = typeof s.watched === "string" && s.watched.length > 0 ? s.watched : null;
   const flaggedWatched = typeof s.flaggedWatched === "number" ? s.flaggedWatched : 0;
   return { watched, flaggedWatched, mtime: mtimeMs(p.item) };
+}
+
+function enqueue(key: string, change: Pending, acknowledged = false): void {
+  const existing = queue.get(key);
+  queue.set(key, change);
+  try {
+    persist(acknowledged);
+  } catch (error) {
+    if (existing) queue.set(key, existing);
+    else queue.delete(key);
+    throw error;
+  }
+}
+
+function withoutPosition(item: LibraryItem, at: string): LibraryItem {
+  return { ...item, state: { duration: 0, ...item.state, timeOffset: 0 }, _mtime: at };
+}
+
+/** Whether `item` stands at a later episode than `card`. */
+function isAhead(item: LibraryItem, card: LibraryItem): boolean {
+  const there = resolvedEpisodeCoords(item);
+  const here = resolvedEpisodeCoords(card);
+  if (!there || !here) return false;
+  return (there.season - here.season || there.episode - here.episode) > 0;
+}
+
+/** What a waiting change makes of the title as the account has it now, null for nothing. */
+function applied(pending: Pending, remote: LibraryItem | null): LibraryItem | null {
+  const { item, positionOnly } = pending;
+  if (positionOnly) {
+    if (!remote?.state || isAhead(remote, item)) return null;
+    return withoutPosition(remote, item._mtime);
+  }
+  // Queued playback progress must preserve the current explicit bookmark state.
+  const removed = remote ? remote.removed === true : true;
+  const temp = removed || (remote ? remote.temp === true : true);
+  return { ...item, removed, temp };
 }
 
 export type CloudLibraryPutResult = { ok: boolean; sealed: boolean };
@@ -95,14 +143,7 @@ export async function cloudLibraryPutDetailed(
     }
     const existing = queue.get(key);
     if (!existing || mtimeMs(item) >= mtimeMs(existing.item)) {
-      queue.set(key, { authKey, item });
-      try {
-        persist(options.acknowledged);
-      } catch (error) {
-        if (existing) queue.set(key, existing);
-        else queue.delete(key);
-        throw error;
-      }
+      enqueue(key, { authKey, item }, options.acknowledged);
     }
     return { ok: false, sealed: false };
   } finally {
@@ -118,6 +159,42 @@ export async function cloudLibraryPut(
   return (await cloudLibraryPutDetailed(authKey, item, options)).ok;
 }
 
+/**
+ * Takes the resume point of a removed card out of the account. The card itself is never written: a
+ * page can show an old copy, and the episodes that were ticked since then would go with it.
+ */
+export async function cloudClearPosition(
+  authKey: string,
+  card: LibraryItem,
+  at: string,
+  options: { acknowledged?: boolean } = {},
+): Promise<boolean> {
+  if (isNuvioProviderActive()) return true;
+  return withItemLock(card._id, async () => {
+    load();
+    const key = queueKey(authKey, card._id);
+    const change = { authKey, item: withoutPosition(card, at), positionOnly: true };
+    let remote: LibraryItem | null = null;
+    let answered = true;
+    try {
+      remote = await libraryGetOneStrict(authKey, card._id);
+    } catch {
+      answered = false;
+    }
+    // Progress that still waits to be sent is newer than what the account has.
+    const waiting = queue.get(key);
+    const progress =
+      waiting && !waiting.positionOnly && mtimeMs(waiting.item) > (remote ? mtimeMs(remote) : 0)
+        ? applied(waiting, remote)
+        : null;
+    const cleared = applied(change, progress ?? remote);
+    if (answered) return cleared ? cloudLibraryPut(authKey, cleared, options) : true;
+    if (!progress) enqueue(key, change, options.acknowledged);
+    else if (cleared) enqueue(key, { authKey, item: cleared }, options.acknowledged);
+    return false;
+  });
+}
+
 export async function flushWriteQueue(): Promise<void> {
   // Nuvio mode seals Stremio writes, but the queue must survive so unsynced
   // changes replay when the Stremio provider is active again.
@@ -127,31 +204,21 @@ export async function flushWriteQueue(): Promise<void> {
   // Snapshot this pass: writes queued during an awaited request belong to the next pass.
   // eslint-disable-next-line unicorn/no-useless-spread
   for (const [key, pending] of [...queue.entries()]) {
-    try {
-      let remote: LibraryItem | null;
-      try {
-        remote = await libraryGetOneStrict(pending.authKey, pending.item._id);
-      } catch {
-        continue;
-      }
-      if (queue.get(key) !== pending) continue;
-      const remoteSec = Math.floor((remote ? mtimeMs(remote) : 0) / 1000);
-      const queuedSec = Math.floor(mtimeMs(pending.item) / 1000);
-      const drop = () => {
-        if (queue.get(key) === pending) queue.delete(key);
-      };
-      if (remoteSec >= queuedSec) {
-        drop();
-        continue;
-      }
-      // Queued playback progress must preserve the current explicit bookmark state.
-      const removed = remote ? remote.removed === true : true;
-      const temp = removed || (remote ? remote.temp === true : true);
-      await libraryPut(pending.authKey, { ...pending.item, removed, temp });
-      drop();
-    } catch {}
+    await withItemLock(pending.item._id, () => send(key, pending)).catch(() => {});
   }
   persist();
+}
+
+async function send(key: string, pending: Pending): Promise<void> {
+  const remote = await libraryGetOneStrict(pending.authKey, pending.item._id);
+  if (queue.get(key) !== pending) return;
+  const remoteSec = Math.floor((remote ? mtimeMs(remote) : 0) / 1000);
+  const queuedSec = Math.floor(mtimeMs(pending.item) / 1000);
+  if (remoteSec < queuedSec) {
+    const item = applied(pending, remote);
+    if (item) await libraryPut(pending.authKey, item);
+  }
+  if (queue.get(key) === pending) queue.delete(key);
 }
 
 export function startWriteQueueFlusher(): void {
