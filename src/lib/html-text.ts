@@ -14,6 +14,23 @@ const ENTITIES: Record<string, string> = {
   hellip: "…",
 };
 
+const MARKS: Record<string, string> = {
+  grave: "\u0300",
+  acute: "\u0301",
+  circ: "\u0302",
+  tilde: "\u0303",
+  uml: "\u0308",
+  ring: "\u030a",
+  cedil: "\u0327",
+};
+
+/** "&eacute;" names a letter and the mark on it. Undefined when there is no such letter. */
+function markedLetter(code: string): string | undefined {
+  const mark = MARKS[code.slice(1)];
+  const letter = mark && (code[0] + mark).normalize("NFC");
+  return letter?.length === 1 ? letter : undefined;
+}
+
 /** Turns each code such as "&ldquo;" or "&#039;" into its letter, once. */
 export function decodeEntities(text: string): string {
   return text.replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (match, code: string) => {
@@ -22,7 +39,8 @@ export function decodeEntities(text: string): string {
       const value = parseInt(code.slice(hex ? 2 : 1), hex ? 16 : 10);
       return value <= 0x10ffff ? String.fromCodePoint(value) : match;
     }
-    return ENTITIES[code.toLowerCase()] ?? match;
+    const name = code.toLowerCase();
+    return Object.hasOwn(ENTITIES, name) ? ENTITIES[name] : (markedLetter(code) ?? match);
   });
 }
 

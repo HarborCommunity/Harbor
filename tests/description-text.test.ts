@@ -14,7 +14,7 @@ import { tvmazeEpisodes } from "../src/lib/providers/tvmaze.ts";
 import { searchAnime } from "../src/lib/search.ts";
 
 const RAW =
-  "<i>They</i> are called &ldquo;Spider Riders&rdquo;.<br><br>The spy &lt;Twilight&gt; &amp; Ky&#333;ko&#039;s cat &#x2014; &amp;lt;3 &unknown;";
+  "<br>\n<i>They</i> are called &ldquo;Spider Riders&rdquo;.<br><br>The spy &lt;Twilight&gt; &amp; Ky&#333;ko&#039;s cat &#x2014; &amp;lt;3 &unknown;";
 const TEXT = "They are called “Spider Riders”. The spy <Twilight> & Kyōko's cat — &lt;3 &unknown;";
 
 const media = {
@@ -99,7 +99,30 @@ for (const [place, read] of Object.entries(kitsuPlaces)) {
   });
 }
 
+test("the description of an eBook keeps its paragraphs", async () => {
+  assert.match(await places["an eBook"](), /”\.\nThe spy/);
+});
+
+test("every code turns into its letter", () => {
+  const letters = {
+    "&amp;&lt;&gt;&quot;&apos;": "&<>\"'",
+    "a&nbsp;b": "a b",
+    "&ldquo;&rdquo;&lsquo;&rsquo;&ndash;&mdash;&hellip;": "“”‘’–—…",
+    "&AMP;&#X27;&#x27;&#39;": "&'''",
+    "&auml;&Ouml;&eacute;&Egrave;&ntilde;&ccedil;&ocirc;&Aring;": "äÖéÈñçôÅ",
+  };
+  for (const [codes, text] of Object.entries(letters)) assert.equal(decodeEntities(codes), text);
+});
+
 test("a code that names no letter stays as it is", () => {
-  for (const code of ["&#x110000;", "&#xyz;", "&unknown;", "&amp", "AT&T; & co"])
+  for (const code of [
+    "&#x110000;",
+    "&#xyz;",
+    "&unknown;",
+    "&constructor;",
+    "&quml;",
+    "&amp",
+    "AT&T; & co",
+  ])
     assert.equal(decodeEntities(code), code);
 });
