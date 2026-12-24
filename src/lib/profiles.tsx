@@ -318,12 +318,14 @@ function generateGuestName(): string {
 
 const PLACEHOLDER_NAMES = new Set(["Me", "You", "Profile"]);
 
+const isGuestName = (name: string) => /^Guest \d+$/.test(name.trim());
+
 export function isPlaceholderName(name: string | null | undefined): boolean {
   if (!name) return true;
   const trimmed = name.trim();
   if (!trimmed) return true;
   if (PLACEHOLDER_NAMES.has(trimmed)) return true;
-  return /^Guest \d+$/.test(trimmed);
+  return isGuestName(trimmed);
 }
 
 function defaultPrimaryName(): string {
@@ -520,7 +522,8 @@ function readState(): ProfilesState {
     }
     const primaryId = parsed.profiles[primaryIndex]?.id ?? null;
 
-    const fallbackName = defaultPrimaryName();
+    // The name for watch parties is that of whoever was here last.
+    const fallbackName = parsed.activeId === primaryId ? defaultPrimaryName() : generateGuestName();
     const identity = readSettingsIdentity();
     const legacyParental = readLegacyParental();
     const migrated = parsed.profiles.map((p, idx) => {
@@ -550,31 +553,14 @@ function readState(): ProfilesState {
         };
       }
       if (isThisPrimary) {
-        if (isPlaceholderName(p.name)) {
-          next.name = fallbackName;
-        } else {
-          try {
-            const nuvio = loadNuvioState();
-            const matchesNuvio = nuvio.profiles.some(
-              (np) => np.name && np.name.trim().toLowerCase() === p.name.trim().toLowerCase(),
-            );
-            if (matchesNuvio) {
-              const existingTogether = localStorage.getItem(TOGETHER_NAME_KEY)?.trim();
-              if (
-                !existingTogether ||
-                existingTogether.toLowerCase() === p.name.trim().toLowerCase()
-              ) {
-                localStorage.removeItem(TOGETHER_NAME_KEY);
-                next.name = fallbackName;
-              }
-            }
-          } catch {}
-        }
-        if (identity.color) next.color = identity.color;
+        if (isPlaceholderName(p.name) && !isGuestName(p.name)) next.name = fallbackName;
+        if (!p.color && identity.color) next.color = identity.color;
         if (
           p.avatar == null &&
           identity.avatar != null &&
-          !identity.avatar.startsWith("/kids/avatars/")
+          !identity.avatar.startsWith("/kids/avatars/") &&
+          // Older versions kept the picture of whoever was here last.
+          !parsed.profiles.some((other) => other.avatar === identity.avatar)
         ) {
           next.avatar = identity.avatar;
         }

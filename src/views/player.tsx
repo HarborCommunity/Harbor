@@ -70,6 +70,7 @@ import { useHostSource } from "./player/hooks/use-host-source";
 import { useLobbyGate } from "./player/hooks/use-lobby-gate";
 import type { RoomSyncPillNotice } from "./player/room-sync-pill";
 import { hostSourceMatchesMedia } from "@/lib/together/room-derive";
+import { useSelfIdentity } from "@/lib/together/use-self-identity";
 import { useLiveChannelOverlay } from "./player/hooks/use-live-channel-overlay";
 import { useStreamSwitcher } from "./player/hooks/use-stream-switcher";
 import { useMpvEmbed } from "./player/hooks/use-mpv-embed";
@@ -379,7 +380,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     () => roomSnapshot.participants.find((p) => p.id === clientId)?.name ?? "You",
     [roomSnapshot.participants, clientId],
   );
-  const selfColor = settings.harborColor || nameColor(selfName);
+  const selfColor = useSelfIdentity().color ?? nameColor(selfName);
   const playing = snap.status === "playing";
 
   const {

@@ -2,8 +2,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { HarborMark } from "@/components/icons/harbor-mark";
 import uploadGlyph from "@/assets/nav-icons/download.svg?raw";
 import { resizeAvatar } from "./account/avatar-utils";
-import { pushAvatarToEcosystem } from "@/lib/account/avatar-sync";
-import { updateNuvioProfile } from "@/lib/nuvio/nuvio-profiles";
 import { isNuvioProviderActive } from "@/lib/active-profile-id";
 import { ProfileAvatar, SubtitleText } from "@/chrome/account-menu/account-menu-parts";
 import { useAuth } from "@/lib/auth";
@@ -130,24 +128,15 @@ function RailAccount() {
   const { activeProfile, updateProfile } = useProfiles();
   const [author, setAuthor] = useState(currentAuthor);
   useEffect(() => subscribeAuthor(() => setAuthor(currentAuthor())), []);
-  const { settings, update } = useSettings();
+  const { settings } = useSettings();
   const isNuvio = settings.accountProvider === "nuvio" || isNuvioProviderActive();
-  const harborAvatar =
-    isNuvio || settings.harborAvatar?.startsWith("/kids/avatars/") ? null : settings.harborAvatar;
   const onPickAvatar = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
     try {
       const dataUrl = await resizeAvatar(file, 320);
-      void pushAvatarToEcosystem(dataUrl);
-      if (isNuvio) {
-        const slot = activeProfile ? parseInt(activeProfile.id.replace(/\D/g, ""), 10) || 1 : 1;
-        void updateNuvioProfile(slot, { avatarUrl: dataUrl });
-      } else {
-        update({ harborAvatar: dataUrl });
-        if (activeProfile) updateProfile(activeProfile.id, { avatar: dataUrl });
-      }
+      if (activeProfile) updateProfile(activeProfile.id, { avatar: dataUrl });
     } catch (err) {
       console.warn("[avatar] resize failed", err);
     }
@@ -167,12 +156,7 @@ function RailAccount() {
         aria-label={t("Change your picture")}
         className="hset-rail-me-avatar"
       >
-        <ProfileAvatar
-          profile={activeProfile}
-          user={isNuvio ? null : user}
-          fallbackAvatar={isNuvio ? null : harborAvatar}
-          size="lg"
-        />
+        <ProfileAvatar profile={activeProfile} user={isNuvio ? null : user} size="lg" />
         <span
           aria-hidden
           className="hset-rail-me-swap"

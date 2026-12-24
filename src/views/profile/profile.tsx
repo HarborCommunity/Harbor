@@ -237,11 +237,7 @@ export function ProfileView({
     summary.isOwner || isNuvioPrimaryMatch
       ? isNuvio
         ? resolveNuvioAvatar(primaryNuvioProfile) || undefined
-        : activeProfile?.avatar ||
-          settings.harborAvatar ||
-          user?.avatar ||
-          currentAuthor()?.avatar ||
-          undefined
+        : activeProfile?.avatar || user?.avatar || currentAuthor()?.avatar || undefined
       : undefined;
   const heroAvatar =
     summary.isOwner || isNuvioPrimaryMatch

@@ -223,7 +223,7 @@ export function AccountMenuPanel({
                 className="flex items-center gap-2.5 rounded-md px-2 py-1.5 text-start transition-colors duration-150 ease-[var(--ease-out)] hover:bg-raised active:scale-[0.98]"
               >
                 <span className="relative inline-flex shrink-0">
-                  <ProfileAvatar profile={p} user={null} fallbackAvatar={null} size="sm" />
+                  <ProfileAvatar profile={p} user={null} size="sm" />
                   {p.passwordHash && (
                     <span className="absolute -bottom-0.5 -end-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-canvas text-ink ring-1 ring-edge">
                       <Lock size={8} strokeWidth={2.6} />
