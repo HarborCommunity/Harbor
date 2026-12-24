@@ -56,3 +56,9 @@ test("the picker does not remember a missed answer as an account without add-ons
   });
   assert.deepEqual(missed.recorded, []);
 });
+
+test("the picker's log says that a debrid key is set, not what it is", async () => {
+  const { log } = await openPicker(async () => []);
+  assert.match(log, /tbKey=set/);
+  assert.doesNotMatch(log, /a-secret/);
+});
