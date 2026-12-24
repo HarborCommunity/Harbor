@@ -108,6 +108,7 @@ async function fixture(harborSignedIn = false, stremioSignedIn = false, kid = fa
     },
     "@/lib/avatar-letters": avatarLetters,
     "@/lib/i18n": { useT: () => (key: string) => translations[key] ?? key },
+    "@/lib/section-back": { useSectionBack: () => {} },
     "@/lib/auth": {
       useAuth: () => ({
         user: stremioSignedIn
