@@ -390,6 +390,13 @@ export function findHostnameMatch(transportUrl: string): InstalledAddon | null {
   return loadInstalled().find((a) => transportBaseKey(a.transportUrl) === base) ?? null;
 }
 
+/** The installed add-on that lives where `url`, such as its maker's configure page, does. */
+export function installedAtHostOf(url: string): InstalledAddon | null {
+  const hostOf = (u: string) => transportBaseKey(u)?.split("/")[0];
+  const host = hostOf(url);
+  return loadInstalled().find((a) => host && hostOf(a.transportUrl) === host) ?? null;
+}
+
 export type AddonUrlParse = { kind: "ok"; url: string } | { kind: "error"; message: string };
 
 export function parseAddonUrl(input: string): AddonUrlParse {
