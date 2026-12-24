@@ -46,6 +46,7 @@ const MISS_TTL_MS = 24 * 60 * 60 * 1000;
 const PREFETCH_THRESHOLD = 0.9;
 const CERTIFIED_FRESH_MIN_VOTES = 50000;
 const DEFAULT_LIMIT = 1000;
+const LIMIT_REACHED = /limit|exceeded|daily|reached/i;
 
 const cache = new Map<string, OmdbScores>();
 const misses = new Map<string, number>();
@@ -190,6 +191,13 @@ function markKeyInvalid() {
   notifyBudget();
 }
 
+/** OMDb answers 401 for a wrong key and also for a good one that is used up for today. */
+async function markRefused(res: Response) {
+  const refusal = (await res.json().catch(() => null)) as { Error?: string } | null;
+  if (LIMIT_REACHED.test(refusal?.Error ?? "")) markExhausted();
+  else markKeyInvalid();
+}
+
 function markKeyValid() {
   if (!budget.keyInvalid && !budget.exhausted) return;
   budget = { ...budget, keyInvalid: false, exhausted: false };
@@ -323,7 +331,7 @@ async function performFetch(
     if (type) url += `&type=${encodeURIComponent(type)}`;
     const res = await safeFetch(url);
     if (res.status === 401) {
-      markKeyInvalid();
+      await markRefused(res);
       return null;
     }
     if (!res.ok) return null;
@@ -334,7 +342,7 @@ async function performFetch(
         markKeyInvalid();
         return null;
       }
-      if (/limit|exceeded|daily|reached/i.test(err)) {
+      if (LIMIT_REACHED.test(err)) {
         markExhausted();
         return null;
       }
@@ -434,7 +442,7 @@ async function performSeasonFetch(
     const url = `https://www.omdbapi.com/?i=${encodeURIComponent(imdbId)}&Season=${season}&apikey=${encodeURIComponent(key)}`;
     const res = await safeFetch(url);
     if (res.status === 401) {
-      markKeyInvalid();
+      await markRefused(res);
       return out;
     }
     if (!res.ok) return out;
@@ -445,7 +453,7 @@ async function performSeasonFetch(
         markKeyInvalid();
         return out;
       }
-      if (/limit|exceeded|daily|reached/i.test(err)) {
+      if (LIMIT_REACHED.test(err)) {
         markExhausted();
         return out;
       }
