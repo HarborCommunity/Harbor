@@ -28,7 +28,12 @@ function listsOf({ window }: DomPage): Lists {
   const virtual = { "@tanstack/react-virtual": reactVirtual };
   const known = {
     ...virtual,
-    "@/lib/visibility": { observeWithin: () => () => {} },
+    "@/lib/visibility": {
+      observeWithin: (_: Element, __: string, seen: (entry: object) => void) => {
+        seen({ isIntersecting: true });
+        return () => {};
+      },
+    },
     "@/lib/page-virtualizer": evaluateModule("src/lib/page-virtualizer.ts", virtual),
   };
   const { VirtualGrid } = evaluateModule("src/components/virtual-grid.tsx", known);
@@ -43,6 +48,10 @@ function listsOf({ window }: DomPage): Lists {
       "@/lib/i18n": { t: (text: string) => text, useT: () => (text: string) => text },
       "@/lib/manga/chapter-identity": { chapterGroupKey: ({ id }: { id: string }) => id },
       "@/lib/manga/sources": { listMangaSources: () => [], activeMangaSourceId: () => "" },
+      "@/lib/manga-downloads": {
+        useMangaDownloadBatch: () => null,
+        useMangaDownloadGroup: () => ({ status: "idle" }),
+      },
       "@/lib/manga-progress": {
         useMangaProgressEntry: () => null,
         useReadMangaChapterIds: () => new Set(),
@@ -103,4 +112,71 @@ for (const name of [
         assert.equal(main().scrollTop, 1500);
       }));
   }
+}
+
+for (const [name, rowHeight] of [
+  ["the posters of My Library", 255],
+  ["the chapters of a manga", 70],
+] as const) {
+  test(`Back finds the same rows in ${name} when they are lower than the list believes`, () =>
+    withDomPage(async (page) => {
+      const { useScrollMemory, scrollTo } = scrollMemory(page.window);
+      const list = listsOf(page)[name];
+      const View = () => {
+        const scrollRef = React.useRef<HTMLElement>(null);
+        const [, draw] = React.useReducer((n: number) => n + 1, 0);
+        React.useEffect(draw, []);
+        useScrollMemory("page", scrollRef);
+        return <main ref={scrollRef}>{list(scrollRef)}</main>;
+      };
+      const main = () => page.document.querySelector("main")!;
+      // The browser tells the height of a row right after it is drawn, and when it changes.
+      const measureAgain: Array<() => void> = [];
+      let covered = false;
+      class Measured extends NoResize {
+        constructor(private tell: (entries: object[]) => void) {
+          super();
+        }
+        observe(target?: HTMLElement) {
+          if (!target?.dataset.index) return;
+          const measure = () => this.tell([{ target }]);
+          measureAgain.push(measure);
+          queueMicrotask(measure);
+        }
+      }
+      Object.assign(page.window, { ResizeObserver: Measured });
+      const proto = page.window.HTMLElement.prototype;
+      Object.defineProperty(proto, "offsetHeight", {
+        configurable: true,
+        get: () => (covered ? 0 : 800),
+      });
+      proto.getBoundingClientRect = function (this: HTMLElement) {
+        const height = covered ? 0 : this.dataset.index ? rowHeight : 800;
+        return { top: this === main() ? 0 : -main().scrollTop, height } as DOMRect;
+      };
+      // Where the rows stand in the window, by the words in them.
+      const inSight = () =>
+        [...main().querySelectorAll<HTMLElement>("[data-index]")]
+          .map((row) => {
+            const start = Number(/translateY\((.+)px\)/.exec(row.style.transform)![1]);
+            return [row.dataset.index, start - main().scrollTop] as const;
+          })
+          .filter(([, top]) => top > -rowHeight && top < 800);
+      await page.render(<View />);
+      for (let top = 0; top <= 3000; top += 300)
+        await page.act(() => {
+          scrollTo(main(), top);
+          main().dispatchEvent(new page.window.Event("scroll"));
+        });
+      const before = inSight();
+      assert.ok(before.length > 2);
+      // A title covers the page, which is hidden first and thrown away ten seconds later.
+      covered = true;
+      await page.act(() => measureAgain.forEach((measure) => measure()));
+      await page.render(<p>a title</p>);
+      covered = false;
+      await page.render(<View />);
+      await page.act(() => void main().dispatchEvent(new page.window.Event("scroll")));
+      assert.deepEqual(inSight(), before);
+    }));
 }

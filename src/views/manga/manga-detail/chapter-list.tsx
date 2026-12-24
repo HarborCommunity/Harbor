@@ -663,6 +663,7 @@ export function ChapterList({
   const useVirtual = view === "list" && ordered.length > VIRTUALIZE_AT && scrollRoot != null;
   const renderSource = useVirtual ? ordered : visible;
   const listVirtualizer = usePageVirtualizer({
+    listName: `chapters:${mangaId ?? ""}`,
     count: useVirtual ? ordered.length : 0,
     getScrollElement: () => scrollRoot?.current ?? null,
     estimateSize: () => 92,
