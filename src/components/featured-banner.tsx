@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Meta } from "@/lib/cinemeta";
 import { useT } from "@/lib/i18n";
+import { keysAreIn } from "@/lib/keyboard-navigation/geometry";
 import { observe, usePageVisible } from "@/lib/visibility";
 import { BigCardStack } from "./featured-banner/big-card-stack";
 import { Lightbox } from "./featured-banner/lightbox";
@@ -29,7 +30,9 @@ export function FeaturedBanner({ items }: { items: Meta[] }) {
 
   useEffect(() => {
     if (paused || lightbox || !inView || !visible || items.length < 2) return;
-    const id = setInterval(() => setActive((i) => (i + 1) % items.length), ROTATE_MS);
+    const id = setInterval(() => {
+      if (!keysAreIn(ref.current)) setActive((i) => (i + 1) % items.length);
+    }, ROTATE_MS);
     return () => clearInterval(id);
   }, [paused, lightbox, inView, visible, items.length]);
 

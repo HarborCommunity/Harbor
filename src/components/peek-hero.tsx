@@ -11,6 +11,7 @@ import { useTitleLogo } from "@/lib/title-logo";
 import { smartPlayEpisode } from "@/lib/smart-play";
 import { useView } from "@/lib/view";
 import { useHeroContext } from "@/lib/context-menu";
+import { keysAreIn } from "@/lib/keyboard-navigation/geometry";
 import { observe, usePageVisible } from "@/lib/visibility";
 
 const ROTATE_MS = 9500;
@@ -45,7 +46,9 @@ export function PeekHero({ slides }: { slides: Meta[] }) {
 
   useEffect(() => {
     if (paused || dragging || !inViewport || !pageVisible || slides.length < 2) return;
-    const id = setInterval(() => setActive((a) => (a + 1) % slides.length), ROTATE_MS);
+    const id = setInterval(() => {
+      if (!keysAreIn(ref.current)) setActive((a) => (a + 1) % slides.length);
+    }, ROTATE_MS);
     return () => clearInterval(id);
   }, [paused, dragging, inViewport, pageVisible, slides.length]);
 

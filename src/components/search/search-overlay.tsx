@@ -351,7 +351,7 @@ export function SearchOverlay() {
   return createPortal(
     <div
       ref={panelRef}
-      className={`fixed inset-0 z-[200] flex flex-col overflow-hidden ${closing ? "pointer-events-none" : ""}`}
+      className={`fixed inset-0 z-[200] flex flex-col overflow-clip ${closing ? "pointer-events-none" : ""}`}
       role="dialog"
       aria-modal="true"
       aria-label={t("Search")}
