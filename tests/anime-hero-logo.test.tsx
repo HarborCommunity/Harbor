@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as React from "react";
 import "./_localstorage-stub.ts";
+import { cacheParts } from "./helpers/flaky-service.ts";
 import { evaluateModule, withDomPage } from "./helpers/module-dom.ts";
 
 type Slide = { id: string; type: string; name: string; background: string; logo?: string };
@@ -177,6 +178,7 @@ function logoLookups(list: Slide[]) {
   const asked: string[] = [];
   const answers = new Map<string, (url?: string) => void>();
   const { useHeroLogos } = evaluateModule("src/components/anime-hero/use-hero-logos.ts", {
+    ...cacheParts,
     "@/lib/logo": {
       resolveLogo: (_key: string, m: Slide) => {
         asked.push(m.id);
@@ -230,19 +232,19 @@ test("a title without a logo is asked for again once there is a key", async () =
   });
 });
 
-test("the next start of Harbor asks again too, but only when a key has come since", async () => {
-  const visit = async (tmdbKey: string) => {
+test("the next start of Harbor asks again for a logo that was not found, not for a found one", async () => {
+  const visit = async (tmdbKey: string, logo?: string) => {
     const { asked, answers, Window } = logoLookups(slides(1));
     await withDomPage(async ({ render, act }) => {
       await render(<Window from={0} tmdbKey={tmdbKey} />);
-      await act(() => answers.get("kitsu:0")?.());
+      await act(() => answers.get("kitsu:0")?.(logo));
     });
     return asked.length;
   };
   assert.equal(await visit(""), 1);
-  assert.equal(await visit(""), 0, "nothing has changed");
-  assert.equal(await visit("a key"), 1);
-  assert.equal(await visit("a key"), 0, "now it is known with a key");
+  assert.equal(await visit(""), 1, "nobody may have answered the last time");
+  assert.equal(await visit("a key", logoOf(0)), 1);
+  assert.equal(await visit("a key"), 0, "now it is known");
   assert.equal(await visit(""), 0);
 });
 
