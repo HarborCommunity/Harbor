@@ -282,7 +282,7 @@ function PeekSlide({
         </div>
         {active && (
           <>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] uppercase tracking-[0.18em] text-white/70">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] uppercase tracking-[0.18em] text-white/90">
               {meta.releaseInfo && <span>{meta.releaseInfo}</span>}
               {imdbRating && (
                 <span className="flex items-center gap-1.5 normal-case tracking-normal">

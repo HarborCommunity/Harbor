@@ -77,7 +77,7 @@ export function CollectionView({ collectionId }: { collectionId: number }) {
               />
             )}
             <div className="min-w-0 max-w-3xl">
-              <p className="text-[12px] font-semibold uppercase tracking-[0.22em] text-ink-subtle">
+              <p className="text-[12px] font-semibold uppercase tracking-[0.22em] text-ink-muted">
                 {t("Collection")}
               </p>
               <h1 className="mt-2 font-display text-[clamp(34px,4.4vw,56px)] font-medium leading-[1.03] tracking-tight text-ink">

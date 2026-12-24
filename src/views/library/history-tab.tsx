@@ -21,6 +21,7 @@ import {
   Grid,
   groupByDate,
   GroupedGrid,
+  GroupName,
   RefreshButton,
   SortControl,
   sortedGroups,
@@ -393,9 +394,7 @@ function EpisodesGrid({
     <div className="flex flex-col gap-7">
       {groups.map((g) => (
         <div key={g.label} className="flex flex-col gap-3">
-          <h3 className="text-[11px] font-bold uppercase tracking-[0.24em] text-ink-subtle">
-            {t(g.label)} <span className="ms-1 text-ink-subtle/70">{g.items.length}</span>
-          </h3>
+          <GroupName label={t(g.label)} count={g.items.length} />
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-4">
             {g.items.map((it) => (
               <HistoryEpisodeCard key={it.key} entry={it} onRemove={onRemove} />

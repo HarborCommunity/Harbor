@@ -85,13 +85,13 @@ export function HeroAwardsCorner({
       <div className="flex min-w-0 flex-col gap-1">
         <span
           data-harbor-award-line
-          className={`truncate font-semibold uppercase tracking-[0.18em] ${onDark ? "text-white/55" : "text-ink/55"} ${compact ? "text-[9.5px]" : "text-[10.5px]"}`}
+          className={`truncate font-semibold uppercase tracking-[0.18em] ${onDark ? "text-white/90" : "text-ink/90"} ${compact ? "text-[9.5px]" : "text-[10.5px]"}`}
         >
           {headline}
         </span>
         {detailed && (
           <div
-            className={`flex flex-col gap-0.5 text-[13px] font-medium leading-snug ${onDark ? "text-white/75" : "text-ink/70"}`}
+            className={`flex flex-col gap-0.5 text-[13px] font-medium leading-snug ${onDark ? "text-white/90" : "text-ink/90"}`}
           >
             {lines.map((l) => (
               <span key={l} className="truncate">
