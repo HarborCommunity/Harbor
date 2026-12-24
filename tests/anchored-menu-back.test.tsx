@@ -86,6 +86,44 @@ test("the press of the mouse's Back button beside a menu leaves the closing to B
     assert.deepEqual(shown(), [false, false], "any other press beside it closes it");
   }));
 
+const { Dropdown } = evaluateModule("src/components/dropdown.tsx", {
+  "react-dom": { createPortal: (children: ReactNode) => children },
+  "lucide-react": { Check: () => null, ChevronDown: () => null },
+  "@/lib/keyboard-navigation": { advanceFocus: (el: HTMLElement) => el.focus() },
+  "@/lib/keyboard-navigation/geometry": { getDirection: () => null, isBackKey: () => false },
+  "@/lib/back-intercept": intercept,
+});
+
+test("the mouse's Back button beside an open drop-down list closes the list, not the page", () =>
+  withDomPage(async ({ document, window, render, act }) => {
+    Object.assign(globalThis, {
+      requestAnimationFrame: window.requestAnimationFrame.bind(window),
+      cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+      getComputedStyle: window.getComputedStyle.bind(window),
+    });
+    Object.assign(window, { matchMedia: () => ({ matches: true }) });
+    const options = ["a", "b"].map((value) => ({ value, label: value }));
+    await render(<Dropdown value="a" options={options} onChange={() => {}} />);
+    const trigger = document.querySelector("button")!;
+    const isOpen = () => document.querySelectorAll("button").length > 1;
+    const pointer = (button: number) =>
+      act(() => {
+        for (const type of ["pointerdown", "mousedown"])
+          document.body.dispatchEvent(new window.MouseEvent(type, { button, bubbles: true }));
+      });
+    await act(() => trigger.click());
+    assert.equal(isOpen(), true);
+    await pointer(3);
+    assert.equal(intercept.hasBackHandlers(), true, "the list is there still for the Back");
+    await act(() => {
+      assert.equal(intercept.consumeBack(), true);
+    });
+    assert.equal(isOpen(), false);
+    await act(() => trigger.click());
+    await pointer(0);
+    assert.equal(isOpen(), false, "any other press beside it closes it");
+  }));
+
 test("a menu left open on a page that is out of sight does not eat the Back", () =>
   withMenus(true, async ({ document, back, shown, press }) => {
     await press("button");
