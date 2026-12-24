@@ -103,7 +103,7 @@ export function PersonRankRow({
             <button
               type="button"
               onClick={() => onOpenPerson(person.id)}
-              className={`truncate text-start font-display font-medium leading-tight text-ink underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+              className={`text-start font-display font-medium leading-tight text-ink break-words underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                 tier === "featured" ? "text-[20px]" : "text-[16px]"
               }`}
             >
@@ -144,8 +144,9 @@ export function PersonRankRow({
             )}
           </div>
 
+          {/* By the card's own width: the side menu and the zoom take room the window knows nothing of. */}
           {ranked && (
-            <div className={`hidden shrink-0 flex-col gap-2.5 md:flex md:w-[212px] lg:w-[248px]`}>
+            <div className="hidden shrink-0 flex-col gap-2.5 @[672px]:flex @[672px]:w-[184px] @[750px]:w-[248px] @max-[750px]:[&_button:nth-child(4)]:hidden">
               <RankLedger person={person} mode="micro" onOpenMeta={onOpenMeta} />
               <PersonKnownStrip
                 titles={person.topTitles}
@@ -214,22 +215,23 @@ export function PersonRankRow({
 
 function RationaleLine({ person }: { person: HarborRankExplanation }) {
   const t = useT();
-  const dot = <span className="text-ink-subtle">&middot;</span>;
+  // The dot stands in the gap before its fact. At the start of a line that gap lies outside the
+  // paragraph and is cut off, so no line begins or ends with a dot.
+  const dot =
+    "relative before:absolute before:-start-4 before:w-4 before:text-center before:text-ink-subtle before:content-['·']";
   return (
-    <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12.5px] text-ink-muted">
+    <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-0.5 overflow-x-clip text-[12.5px] text-ink-muted">
       <span>
         <span className="tabular-nums">{person.acclaimedCount8}</span> {t("acclaimed titles")}
       </span>
-      {dot}
       {person.awardsDataMissing ? (
-        <span className="text-ink-subtle">{t("Awards data unavailable")}</span>
+        <span className={`${dot} text-ink-subtle`}>{t("Awards data unavailable")}</span>
       ) : (
-        <span>
+        <span className={dot}>
           <span className="tabular-nums">{person.majorAwardWins}</span> {t("major awards")}
         </span>
       )}
-      {dot}
-      <span>
+      <span className={dot}>
         <span className="tabular-nums">{person.leadRoles}</span> {t("lead roles")}
       </span>
     </p>
