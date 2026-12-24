@@ -63,6 +63,14 @@ test("a new picture is still the same sign-in", async () => {
   assert.ok(sameMalSession(held, getSession()));
 });
 
+test("a name that did not come at the sign-in comes at the next start", async () => {
+  const signedIn = { ...held, userName: "unknown", avatar: "old.png" };
+  setSession(signedIn);
+  await open(wearing("old.png"));
+  assert.equal(getSession()?.userName, "one");
+  assert.ok(sameMalSession(signedIn, getSession()));
+});
+
 test("the picture stays when MyAnimeList is down, or has nothing new", async () => {
   const signedIn = { ...held, avatar: "old.png" };
   setSession(signedIn);
