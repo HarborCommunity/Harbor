@@ -7,7 +7,8 @@ import type { InstalledStreamPlugin, StreamPluginRequest } from "./types";
 
 const MAP_KEY = "harbor.plugins.tmdb.v1";
 const MAP_MAX = 500;
-const MISS_TTL_MS = 10 * 60_000;
+// A miss is also what an outage of TMDB and Cinemeta looks like.
+const MISS_TTL_MS = 60_000;
 const misses = new Map<string, number>();
 
 type TmdbRef = { id: number; kind: "movie" | "tv" };
