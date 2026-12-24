@@ -104,7 +104,7 @@ export async function harborImdbTitle(tt: string): Promise<number | null> {
 
 async function fetchTitleRating(tt: string): Promise<number | null> {
   try {
-    const res = await fetch(`${BASE}/title/${tt}`);
+    const res = await fetch(`${BASE}/title/${tt}`, { signal: AbortSignal.timeout(5000) });
     if (!res.ok) {
       titleCache.set(tt, null);
       return null;

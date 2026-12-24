@@ -138,6 +138,7 @@ test("the number card's poster and caption take the sizes of the shared module",
   const start = `padding-inline-start:${Math.round(100 - NUMBER_CARD.posterShare * 100)}%`;
   assert.equal(html.split(start).length - 1, 2);
   assert.ok(html.includes(`margin-top:${NUMBER_CARD.captionGap}px`));
+  assert.ok(html.includes(`min-height:${captionSizes.captionRoom(1.2)}px`));
   assert.ok(
     html.includes(
       `font-size:${CARD_CAPTION.titleSize * 1.2}px;line-height:${CARD_CAPTION.titleLineHeight}`,

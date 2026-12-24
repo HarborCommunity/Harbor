@@ -114,8 +114,8 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"])
 }
 
 /* In a row of poster cards (Row marks its track) the placeholder is as tall as a Harbor poster
-   card with a two-line title and one line of facts, so such a row does not grow when its cards
-   mount, apart from a line a card adds itself or facts that wrap. Rows of people, manga, eBooks
+   card, which keeps the room of a two-line title and one line of facts, so such a row does not
+   grow when its cards mount, apart from a line a card adds itself. Rows of people, manga, eBooks
    and games have no Harbor caption and keep Row's own placeholder. The numbers are those of card-caption.ts, which the cards draw with (a test
    compares them): the caption's 2 px margin, the title (13.5 px times the card title scale, line
    height 1.35) and the facts line (6 px above it, 12 px text, line height 1.375); the 10 px

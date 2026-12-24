@@ -4,7 +4,7 @@ import type { Settings } from "@/lib/settings/types";
 import { useOmdbScores, omdbPrefetch } from "@/lib/providers/omdb";
 import { useCinemetaRating, cinemetaRatingPrefetch } from "@/lib/providers/cinemeta-rating";
 import { useMdblistCardScores, mdblistCardPrefetch } from "@/lib/providers/mdblist-batch";
-import { tmdbIdFromImdb, tmdbImdbId, useTmdbVote } from "@/lib/providers/tmdb";
+import { tmdbIdFromImdb, tmdbImdbId, tmdbImdbPending, useTmdbVote } from "@/lib/providers/tmdb";
 import { needsImdbForPoster, needsTmdbForPoster } from "@/lib/providers/rpdb";
 import { useSimklCardScores, useSimklCardScoresByAnimeId } from "@/lib/simkl/ratings";
 import type { CardBadge } from "@/components/card-score-stack";
@@ -60,7 +60,9 @@ export function useCardScoreState<T extends HTMLElement>({
   const wantHarborRating = isAnime ? wantAnimeImdb : settings.showImdbBadge && !hasInlineImdb;
   const lookupId = isAnime ? animeImdbId : imdbId;
   const ratingTt = wantHarborRating && lookupId?.startsWith("tt") ? lookupId : undefined;
-  const [harborRating, setHarborRating] = useState(() => knownRating(ratingTt));
+  const [answer, setAnswer] = useState(() => knownRating(ratingTt));
+  // The card hears of an answer after the scroll in which it came; one drawn before that has it too.
+  const harborRating = answer === undefined ? knownRating(ratingTt) : answer;
   const wantBatchScores =
     settings.showPopcornBadge ||
     settings.showMetacriticBadge ||
@@ -90,7 +92,7 @@ export function useCardScoreState<T extends HTMLElement>({
   useProfiledEffect(
     "card.rating",
     () => {
-      setHarborRating(knownRating(ratingTt));
+      setAnswer(knownRating(ratingTt));
       if (!ratingTt || harborImdbTitleCached(ratingTt) !== undefined) return;
       const element = cardRef.current;
       if (!element) return;
@@ -102,7 +104,7 @@ export function useCardScoreState<T extends HTMLElement>({
           .then((rating) => {
             if (cancelled) return;
             runAfterScroll(() => {
-              if (!cancelled) startTransition(() => setHarborRating(ratingText(rating)));
+              if (!cancelled) startTransition(() => setAnswer(ratingText(rating)));
             });
           });
       });
@@ -195,11 +197,13 @@ export function useCardScoreState<T extends HTMLElement>({
     : animeRating;
   const resolvedAnimeSource: "imdb" | "mal" =
     wantAnimeImdb && (harborRating || animeOmdb?.imdbRating || animeCinemeta) ? "imdb" : "mal";
-  // Another source's number leads the badges until the IMDb rating is there.
+  // Another source's number leads the badges until the IMDb rating is there. A TMDB title's look-up
+  // has to wait for its IMDb id, which is asked for when the card comes to rest.
   const ratingPending =
-    !!ratingTt &&
-    harborRating === undefined &&
-    !(isAnime ? resolvedAnimeSource === "imdb" : cardImdbValue);
+    !isAnime &&
+    wantHarborRating &&
+    !cardImdbValue &&
+    (ratingTt ? harborRating === undefined : tmdbImdbPending(settings.tmdbKey, meta.id));
   const cardRating = isAnime
     ? settings.showMalBadge
       ? resolvedAnimeRating

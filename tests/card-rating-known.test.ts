@@ -17,6 +17,8 @@ type Card = {
   answer?: () => Promise<number | null>;
   simkl?: number;
   cinemeta?: string;
+  /** Whether TMDB still has to be asked for the title's IMDb id. */
+  idPending?: boolean;
   imdbId?: string;
   animeImdbId?: string;
   animeRating?: string;
@@ -27,6 +29,7 @@ async function card(given: Card, run: (c: ReturnType<typeof tools>) => Promise<v
   const shown: Shown[] = [];
   const asked: string[] = [];
   const settled: (() => void)[] = [];
+  let redraw = () => {};
   const { useCardScoreState } = evaluateModule("src/components/use-card-score-state.ts", {
     "@/lib/providers/omdb": { useOmdbScores: () => null, omdbPrefetch: async () => null },
     "@/lib/providers/cinemeta-rating": {
@@ -40,6 +43,8 @@ async function card(given: Card, run: (c: ReturnType<typeof tools>) => Promise<v
     "@/lib/providers/tmdb": {
       tmdbIdFromImdb: async () => null,
       tmdbImdbId: async () => null,
+      tmdbImdbPending: (key: string, id: string) =>
+        given.idPending === true && key === "key" && id === "tmdb:movie:1",
       useTmdbVote: () => undefined,
     },
     "@/lib/providers/rpdb": { needsImdbForPoster: () => false, needsTmdbForPoster: () => false },
@@ -78,11 +83,14 @@ async function card(given: Card, run: (c: ReturnType<typeof tools>) => Promise<v
     showMalBadge: true,
     showSimklBadge: true,
     animeCardRating: "mal",
+    tmdbKey: "key",
     ...given.settings,
   };
   const meta = { id: "tmdb:movie:1", type: "movie", name: "Dune", ...given.meta };
   function Card() {
     const cardRef = React.useRef<HTMLDivElement>(null);
+    const [, setDrawn] = React.useState(0);
+    redraw = () => setDrawn((n) => n + 1);
     const imdbId = "imdbId" in given ? given.imdbId : "tt1";
     const { animeImdbId, animeRating } = given;
     shown.push(useCardScoreState({ meta, settings, imdbId, animeImdbId, animeRating, cardRef }));
@@ -95,6 +103,8 @@ async function card(given: Card, run: (c: ReturnType<typeof tools>) => Promise<v
     pending: () => shown.at(-1)?.ratingPending,
     /** The card has come to rest in the window: its look-ups start. */
     settle: () => act(async () => settled.splice(0).forEach((task) => task())),
+    /** Draws the card again for another reason than an answer to its look-up. */
+    redraw: () => act(() => redraw()),
   });
   await withDomPage(async ({ render, act }) => {
     await render(React.createElement(Card));
@@ -174,6 +184,51 @@ test("the card says when its IMDb rating is still being looked up", async () => 
   });
 });
 
+test("an answer that waits for a scroll to end counts as soon as the card is drawn", async () => {
+  const given: Card = { known: {} };
+  await card(given, async (c) => {
+    assert.equal(c.pending(), true);
+    given.known = { tt1: 9.4 };
+    given.cinemeta = "7.9";
+    await c.redraw();
+    assert.deepEqual([c.score(), c.pending()], ["9.4", false]);
+  });
+});
+
+test("the wait for a rating includes the wait for the title's IMDb id", async () => {
+  const unknown = { imdbId: undefined, idPending: true };
+  await card(unknown, (c) => assert.equal(c.pending(), true));
+  const off = { settings: { showImdbBadge: false } };
+  await card({ ...unknown, ...off }, (c) => assert.equal(c.pending(), false));
+});
+
+test("a title's IMDb id is pending until TMDB has answered, also when it has none", async () => {
+  await withDomPage(async () => {
+    const { tmdbImdbId, tmdbImdbPending } = evaluateModule(
+      "src/lib/providers/tmdb/tmdb-imdb-resolve.ts",
+      {
+        "../../cache": {
+          lruSet: (map: Map<string, unknown>, id: string, value: unknown) => map.set(id, value),
+        },
+        "./tmdb-client": {
+          get: async (_key: string, path: string) =>
+            path.startsWith("movie/1/") ? { imdb_id: "tt1" } : null,
+        },
+      },
+    );
+    for (const id of ["tmdb:movie:1", "tmdb:tv:2"]) {
+      assert.equal(tmdbImdbPending("key", id), true, id);
+      await tmdbImdbId("key", id);
+      assert.equal(tmdbImdbPending("key", id), false, id);
+    }
+    // Without a key nobody can ask, and only TMDB's own titles have an id to look up.
+    assert.equal(tmdbImdbPending("", "tmdb:movie:3"), false);
+    for (const id of ["tt3", "kitsu:3", "tmdb:person:3"]) {
+      assert.equal(tmdbImdbPending("key", id), false, id);
+    }
+  });
+});
+
 test("the look-up is over when it brings no rating, or fails", async () => {
   for (const answer of [async () => null, async () => Promise.reject(new Error("offline"))]) {
     await card({ simkl: 7.4, answer }, async (c) => {
@@ -192,6 +247,12 @@ test("nothing is pending when no look-up will be made", async () => {
     { imdbId: undefined },
     { meta: { id: "tt1", imdbRating: "7.9" } },
     { meta: { id: "kitsu:1", type: "series" }, animeImdbId: "tt2", animeRating: "8.1" },
+    // An anime card shows the rating it came with until IMDb's replaces it.
+    {
+      meta: { id: "kitsu:1", type: "series", imdbRating: "8.1" },
+      animeImdbId: "tt2",
+      settings: { animeCardRating: "imdb" },
+    },
   ];
   for (const given of cases) {
     await card({ simkl: 7.4, ...given }, (c) => assert.equal(c.pending(), false));
@@ -202,13 +263,4 @@ test("an IMDb rating from another source ends the wait", async () => {
   await card({ simkl: 7.4, cinemeta: "8.4" }, (c) => {
     assert.deepEqual([c.score(), c.pending()], ["8.4", false]);
   });
-  const anime = { meta: { id: "kitsu:1", type: "series", imdbRating: "8.1" }, animeImdbId: "tt2" };
-  const settings = { animeCardRating: "imdb" };
-  await card({ ...anime, settings, cinemeta: "8.4" }, (c) => {
-    assert.deepEqual([c.score(), c.pending()], ["8.4", false]);
-  });
-  // The MAL rating the anime came with is not the one that was asked for.
-  await card({ ...anime, settings }, (c) =>
-    assert.deepEqual([c.score(), c.pending()], ["8.1", true]),
-  );
 });
