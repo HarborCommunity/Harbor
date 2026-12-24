@@ -105,6 +105,7 @@ test("the description of an eBook keeps its paragraphs", async () => {
 
 test("two paragraphs do not stick together", () => {
   assert.equal(htmlToText("<p>The end.</p><p>Next week.</p>"), "The end. Next week.");
+  assert.equal(htmlToText("The end.<BR>Next week.</P>Then."), "The end. Next week. Then.");
 });
 
 test("every code turns into its letter", () => {
