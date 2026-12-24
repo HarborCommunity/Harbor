@@ -7,7 +7,7 @@ import { useSettings } from "@/lib/settings";
 /** The score where this session knows it; undefined while it has yet to be looked up. */
 function knownScore(id: string): string | null | undefined {
   const tt = tmdbImdbCached(id);
-  const rating = tt == null ? tt : harborImdbTitleCached(tt);
+  const rating = tt ? harborImdbTitleCached(tt) : undefined;
   return rating == null ? rating : rating.toFixed(1);
 }
 

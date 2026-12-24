@@ -36,7 +36,7 @@ async function castWindow(
       "@/lib/safe-fetch": {},
       "@/lib/providers/csm": {},
     });
-    const known = new Map<string, string>();
+    const known = new Map<string, string | null>();
     const { useCardImdb } = evaluateModule("src/components/player/cast-modal/use-card-imdb.ts", {
       "@/lib/providers/harbor-imdb": ratings,
       "@/lib/providers/tmdb": {
@@ -44,7 +44,7 @@ async function castWindow(
         tmdbImdbId: async (_key: string, id: string) => {
           if (id.startsWith("tt")) return id;
           const answer = given.ids!.shift()!;
-          if (answer) known.set(id, answer);
+          known.set(id, answer);
           return answer;
         },
       },
