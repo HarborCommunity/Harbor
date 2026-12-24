@@ -3604,7 +3604,7 @@ function DetailContent({
               key: "cast",
               label: t("Cast"),
               minHeight: 240,
-              node: <DetailCastRail cast={detailCast} />,
+              node: <DetailCastRail cast={detailCast} scrollKey={`meta:${meta.id}:cast`} />,
             });
           }
           if (capstanMeta && capstanMeta.cast.length > 0 && detailCast.length === 0) {
@@ -3612,7 +3612,12 @@ function DetailContent({
               key: "cast",
               label: t("Cast"),
               minHeight: 240,
-              node: <DetailProviderCastRail cast={capstanMeta.cast} />,
+              node: (
+                <DetailProviderCastRail
+                  cast={capstanMeta.cast}
+                  scrollKey={`meta:${meta.id}:cast`}
+                />
+              ),
             });
           }
           if (isAnime && animeCharacters.length > 0) {
@@ -3620,7 +3625,12 @@ function DetailContent({
               key: "animeCharacters",
               label: t("Characters"),
               minHeight: 240,
-              node: <DetailCharacterRail characters={animeCharacters} />,
+              node: (
+                <DetailCharacterRail
+                  characters={animeCharacters}
+                  scrollKey={`meta:${meta.id}:characters`}
+                />
+              ),
             });
           }
 
@@ -3651,6 +3661,7 @@ function DetailContent({
               node: (
                 <DetailRecommendationRail
                   title={t("More Like This")}
+                  scrollKey={`meta:${meta.id}:more`}
                   items={reasonedRecommendations}
                   reasons={graphReasons}
                 />
@@ -3668,6 +3679,7 @@ function DetailContent({
               node: (
                 <DetailRecommendationRail
                   title={t("More Like This")}
+                  scrollKey={`meta:${meta.id}:more`}
                   items={capstanMeta.recommendations}
                 />
               ),
@@ -3680,6 +3692,7 @@ function DetailContent({
               node: (
                 <DetailRecommendationRail
                   title={t("You Might Also Like")}
+                  scrollKey={`meta:${meta.id}:similar`}
                   items={reasonedSimilar}
                   reasons={graphReasons}
                 />

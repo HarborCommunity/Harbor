@@ -681,7 +681,8 @@ function SearchGroupSection({
         </h3>
       </button>
       <div className={open ? "" : "hidden"}>
-        <Row min={140}>
+        {/* Another search shows other titles, and its row begins at the left end. */}
+        <Row min={140} scrollKey={`manga:search:${name}`} scrollAnchorKey={items[0]?.id ?? ""}>
           {items.map((manga) => (
             <MangaCard key={manga.id} manga={manga} onOpen={onOpen} />
           ))}

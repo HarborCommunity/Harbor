@@ -7,6 +7,7 @@ import { useClaimSeenIds, useDedupOnSeenIds } from "@/lib/feed/seen-ids";
 import { tmdbDiscover } from "@/lib/providers/tmdb";
 import { useSettings } from "@/lib/settings";
 import type { MetaFilter } from "@/lib/view";
+import { filterKey } from "./filter-key";
 import type { StandardRail } from "./rails-config";
 import { MAX_PAGES, MIN_INITIAL_FILL, SpotlightGateContext } from "./spotlight-gate";
 
@@ -116,7 +117,13 @@ export function RailSection({ filter, rail }: { filter: MetaFilter; rail: Standa
   );
 
   return (
-    <Row {...posterRow} title={title} onEndReached={onEndReached}>
+    <Row
+      {...posterRow}
+      title={title}
+      // The loading boxes would use the remembered place up before the titles are there.
+      scrollKey={visible ? `${filterKey(filter)}:${rail.id}` : undefined}
+      onEndReached={onEndReached}
+    >
       {visible
         ? visible.map((m) => <PickCard key={m.id} meta={m} />)
         : Array.from({ length: 8 }).map((_, i) => (

@@ -16,11 +16,13 @@ export function AwardChips({
   imdbId,
   limit = 4,
   size = "md",
+  onOpen,
 }: {
   meta: Meta;
   imdbId?: string | null;
   limit?: number;
   size?: "sm" | "md";
+  onOpen?: () => void;
 }) {
   const isAnime = meta.id.startsWith("kitsu:") || meta.id.startsWith("mal:");
   const live = useAwards(isAnime ? undefined : (imdbId ?? undefined), meta.type === "series");
@@ -49,9 +51,9 @@ export function AwardChips({
           <button
             key={c.type}
             type="button"
-            onClick={(e) => {
-              e.stopPropagation();
+            onClick={() => {
               openAward(c.type);
+              onOpen?.();
             }}
             title={
               c.wins > 0

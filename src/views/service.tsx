@@ -94,6 +94,7 @@ export function ServiceView({ service }: { service: StreamingService }) {
                   <>
                     <Row
                       title={t("Top 10 Movies on {name}", { name: meta.name })}
+                      scrollKey={`service:${service}:top-movies`}
                       min={harborRows ? HARBOR_CHART_MIN : 180}
                       shape="rank"
                     >
@@ -108,7 +109,7 @@ export function ServiceView({ service }: { service: StreamingService }) {
                         )}
                     </Row>
                     {bucket.movies.length > 10 && (
-                      <Row title={t("More Movies")}>
+                      <Row title={t("More Movies")} scrollKey={`service:${service}:more-movies`}>
                         {bucket.movies.slice(10).map((m) => (
                           <PickCard key={m.id} meta={m} />
                         ))}
@@ -116,7 +117,10 @@ export function ServiceView({ service }: { service: StreamingService }) {
                     )}
                   </>
                 ) : bucket.movies.length > 0 ? (
-                  <Row title={t("Movies on {name}", { name: meta.name })}>
+                  <Row
+                    title={t("Movies on {name}", { name: meta.name })}
+                    scrollKey={`service:${service}:movies`}
+                  >
                     {bucket.movies.map((m) => (
                       <PickCard key={m.id} meta={m} />
                     ))}
@@ -126,6 +130,7 @@ export function ServiceView({ service }: { service: StreamingService }) {
                   <>
                     <Row
                       title={t("Top 10 Series on {name}", { name: meta.name })}
+                      scrollKey={`service:${service}:top-series`}
                       min={harborRows ? HARBOR_CHART_MIN : 180}
                       shape="rank"
                     >
@@ -140,7 +145,7 @@ export function ServiceView({ service }: { service: StreamingService }) {
                         )}
                     </Row>
                     {bucket.series.length > 10 && (
-                      <Row title={t("More Series")}>
+                      <Row title={t("More Series")} scrollKey={`service:${service}:more-series`}>
                         {bucket.series.slice(10).map((m) => (
                           <PickCard key={m.id} meta={m} />
                         ))}
@@ -148,7 +153,10 @@ export function ServiceView({ service }: { service: StreamingService }) {
                     )}
                   </>
                 ) : bucket.series.length > 0 ? (
-                  <Row title={t("Series on {name}", { name: meta.name })}>
+                  <Row
+                    title={t("Series on {name}", { name: meta.name })}
+                    scrollKey={`service:${service}:series`}
+                  >
                     {bucket.series.map((m) => (
                       <PickCard key={m.id} meta={m} />
                     ))}
@@ -182,6 +190,9 @@ export function ServiceView({ service }: { service: StreamingService }) {
     </main>
   );
 }
+
+/** Room for the arrow at either end, as in the strip's scroll padding. */
+const STRIP_EDGE = 24;
 
 function CategoryPills({
   active,
@@ -227,9 +238,14 @@ function CategoryPills({
     const el = trackRef.current;
     if (!el) return;
     const target = el.querySelector<HTMLButtonElement>(`button[data-cat="${active.id}"]`);
-    if (target) {
-      target.scrollIntoView({ inline: "nearest", block: "nearest", behavior: "smooth" });
-    }
+    if (!target) return;
+    // Scroll this strip only: scrollIntoView also moves the page, away from where Back has put it.
+    const strip = el.getBoundingClientRect();
+    const pill = target.getBoundingClientRect();
+    const left = strip.left + STRIP_EDGE;
+    const right = strip.right - STRIP_EDGE;
+    const delta = pill.left < left ? pill.left - left : pill.right > right ? pill.right - right : 0;
+    if (delta !== 0) el.scrollBy({ left: delta, behavior: "smooth" });
   }, [active.id]);
 
   const page = (dir: -1 | 1) => {

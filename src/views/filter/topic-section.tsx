@@ -9,7 +9,15 @@ import { tmdbDiscover, tmdbResolveKeywordIds } from "@/lib/providers/tmdb";
 import { useSettings } from "@/lib/settings";
 import { MAX_PAGES, MIN_INITIAL_FILL, SpotlightGateContext } from "./spotlight-gate";
 
-export function TopicSection({ topic, mediaType }: { topic: Topic; mediaType: "movie" | "tv" }) {
+export function TopicSection({
+  topic,
+  mediaType,
+  scrollKey,
+}: {
+  topic: Topic;
+  mediaType: "movie" | "tv";
+  scrollKey: string;
+}) {
   const t = useT();
   const posterRow = usePosterRow();
   const { settings } = useSettings();
@@ -135,7 +143,12 @@ export function TopicSection({ topic, mediaType }: { topic: Topic; mediaType: "m
   );
 
   return (
-    <Row {...posterRow} title={title} onEndReached={onEndReached}>
+    <Row
+      {...posterRow}
+      title={title}
+      scrollKey={items ? scrollKey : undefined}
+      onEndReached={onEndReached}
+    >
       {items
         ? items.map((m) => <PickCard key={m.id} meta={m} />)
         : Array.from({ length: 8 }).map((_, i) => (
