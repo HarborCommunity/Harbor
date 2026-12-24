@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { useT } from "@/lib/i18n";
+import { useProfiles } from "@/lib/profiles";
 import { useSettings } from "@/lib/settings";
 import { useView } from "@/lib/view";
 import { useTrakt } from "@/lib/trakt/provider";
@@ -20,6 +21,12 @@ import {
 } from "./wrapped/cards";
 
 export function WrappedView({ active }: { active: boolean }) {
+  const { activeId } = useProfiles();
+  // The key lets every profile count its own from the start.
+  return <Stats key={activeId} active={active} />;
+}
+
+function Stats({ active }: { active: boolean }) {
   const t = useT();
   const { settings } = useSettings();
   const { setView, openMeta, canGoBack, goBack } = useView();
