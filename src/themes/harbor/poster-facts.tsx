@@ -97,7 +97,10 @@ export function PosterFacts({
   );
 }
 
-/** The value a rating pill shows for its first badge, without the source's logo. */
+/**
+ * The value a rating pill shows for its first badge, without the source's logo. Simkl's keeps the
+ * decimal its pill drops: here it stands where other cards have IMDb's.
+ */
 export function cardBadgeText(badge: CardBadge): string {
   switch (badge.kind) {
     case "rating":
@@ -109,9 +112,10 @@ export function cardBadgeText(badge: CardBadge): string {
       return `${Math.round(badge.value)}%`;
     case "letterboxd":
       return (badge.value / 2).toFixed(1);
+    case "simkl":
+      return badge.value.toFixed(1);
     case "metacritic":
     case "mdblist":
-    case "simkl":
       return String(Math.round(badge.value));
   }
 }
@@ -123,6 +127,8 @@ export function cardBadgeText(badge: CardBadge): string {
  */
 export function posterFactsFrom(state: {
   badges: readonly CardBadge[];
+  /** The rating that will lead the badges is not known yet: no score until it is. */
+  ratingPending: boolean;
   isNew: boolean;
   rerun: boolean;
   inCinema: boolean;
@@ -134,7 +140,7 @@ export function posterFactsFrom(state: {
   animeWin?: AwardWin | null;
   classicWin?: ClassicWin | null;
 }): PosterFactsProps {
-  const first = state.badges[0];
+  const first = state.ratingPending ? undefined : state.badges[0];
   const award =
     state.awardDisplay === "none"
       ? null
