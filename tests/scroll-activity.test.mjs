@@ -87,7 +87,7 @@ test("a page that moves by itself still counts as moving for everything else", (
 // useScrollMemory on a page of the given height, with the saved position it opens at.
 function openPage(saved) {
   const source = readSource("src/lib/view.tsx");
-  const start = source.indexOf("function anchorOffsetIn(");
+  const start = source.indexOf("function entranceShift(");
   const end = source.indexOf("\n}", source.indexOf("export function useScrollMemory", start));
   assert.ok(start >= 0 && end > start);
   const listeners = new Map();

@@ -439,8 +439,15 @@ const Ctx = createContext<ViewValue | null>(null);
 // whole home feed — measured at ~110ms per click, which was most of the click block.
 const HomeResetContext = createContext(0);
 
-export function useHomeResetTick(): number {
-  return useContext(HomeResetContext);
+// Pressing Home while on Home goes to the top. Home that is built anew after Back has its place to find.
+export function useHomeReset(ref: RefObject<HTMLElement | null>) {
+  const tick = useContext(HomeResetContext);
+  const seen = useRef(tick);
+  useEffect(() => {
+    if (seen.current === tick) return;
+    seen.current = tick;
+    ref.current?.scrollTo({ top: 0, behavior: "auto" });
+  }, [tick, ref]);
 }
 
 // Stable navigation actions for repeated children. A card reads these instead of the whole view
@@ -1803,9 +1810,18 @@ export function useView() {
   return v;
 }
 
+// How far a section still is from its place while it slides in.
+function entranceShift(anchor: HTMLElement): number {
+  if (anchor.getAnimations().length === 0) return 0;
+  return new DOMMatrix(getComputedStyle(anchor).transform).m42;
+}
+
 function anchorOffsetIn(scrollEl: HTMLElement, anchor: HTMLElement): number {
   return (
-    anchor.getBoundingClientRect().top - scrollEl.getBoundingClientRect().top + scrollEl.scrollTop
+    anchor.getBoundingClientRect().top -
+    entranceShift(anchor) -
+    scrollEl.getBoundingClientRect().top +
+    scrollEl.scrollTop
   );
 }
 
@@ -1844,6 +1860,8 @@ function targetForSnap(el: HTMLElement, snap: ScrollSnapshot, allowFallback = tr
 // hold the new page's cards back to one per frame.
 const OPENING_MS = 1000;
 const SCROLL_INPUT = ["wheel", "pointerdown", "touchstart"] as const;
+// Pages fill in steps, and on a slow PC a second lies between two of them.
+const PAGE_AT_REST_MS = 1500;
 
 export function useScrollMemory(
   key: string,
@@ -1879,11 +1897,13 @@ export function useScrollMemory(
     const initialHeight = initialSnap && !startsAtTop ? el.clientHeight : undefined;
     let restoring = initialSnap != null;
     let gesturesFrom = restoring && !startsAtTop ? performance.now() + OPENING_MS : 0;
-    let following = followLayout && restoring && !startsAtTop;
+    let following = restoring && !startsAtTop;
+    const openedAt = following ? performance.now() : 0;
+    let placedAt: number | null = null;
     const previousOverflowAnchor = following ? el.style.overflowAnchor : "";
     let followSettleId: number | undefined;
     let followDeadline: number | undefined;
-    const observedContent = following ? el.firstElementChild?.nextElementSibling : null;
+    const observedContent: Element[] = [];
     let settleId: number | null = null;
     let saveTimer: number | null = null;
     let revealId: number | null = null;
@@ -1926,6 +1946,7 @@ export function useScrollMemory(
     const armSettle = () => {
       cancelSettle();
       settleId = window.setTimeout(() => {
+        stopFollowing();
         restoring = false;
         settleId = null;
         reveal();
@@ -1937,15 +1958,17 @@ export function useScrollMemory(
       following = false;
       clearTimeout(followSettleId);
       clearTimeout(followDeadline);
-      if (observedContent) ro.unobserve(observedContent);
+      for (const child of observedContent) ro.unobserve(child);
       el.style.overflowAnchor = previousOverflowAnchor;
       el.removeEventListener("wheel", cancelFollow);
       el.removeEventListener("pointerdown", cancelFollow);
       el.removeEventListener("touchstart", cancelFollow);
-      window.removeEventListener("keydown", cancelFollow);
+      window.removeEventListener("keydown", cancelFollow, true);
     };
 
-    const cancelFollow = () => {
+    const cancelFollow = (event?: Event) => {
+      // The key that went back, still on its way or held down, is not meant for this page.
+      if (event && (event.timeStamp < openedAt || (event as KeyboardEvent).repeat)) return;
       gesturesFrom = 0;
       stopFollowing();
       restoring = false;
@@ -1958,6 +1981,7 @@ export function useScrollMemory(
       if (!restoring) return;
       const snap = recallScroll(key);
       if (!snap) {
+        stopFollowing();
         restoring = false;
         cancelSettle();
         cancelRetry();
@@ -1981,7 +2005,9 @@ export function useScrollMemory(
         return;
       }
       const target =
-        measuredTarget === undefined ? targetForSnap(el, snap, !following) : measuredTarget;
+        measuredTarget === undefined
+          ? targetForSnap(el, snap, !(following && followLayout))
+          : measuredTarget;
       if (target === null) {
         if (following) return;
         restoring = false;
@@ -1991,16 +2017,28 @@ export function useScrollMemory(
         return;
       }
       const max = target === 0 ? 0 : el.scrollHeight - viewportHeight;
-      if (max < target - 4 && !clamp) return;
+      if (max < target - 4 && !clamp) {
+        if (!following || followLayout) return;
+        // Too short: the browser may have moved the page by itself, and the rest has yet to come.
+        clearTimeout(followSettleId);
+        if (placedAt !== null) placedAt = el.scrollTop;
+        if (targetForSnap(el, snap, false) === null) return;
+      }
       const offset = Math.min(target, max);
       if (following) {
+        placedAt = offset;
         if (Math.abs(el.scrollTop - offset) > 0.5) el.scrollTop = offset;
         reveal();
         clearTimeout(followSettleId);
-        followSettleId = window.setTimeout(() => {
-          stopFollowing();
-          tryRestore(true);
-        }, 450);
+        // The saved section is not there yet: stay at the saved pixels until it comes.
+        if (snap.anchor && targetForSnap(el, snap, false) === null) return;
+        followSettleId = window.setTimeout(
+          () => {
+            stopFollowing();
+            tryRestore(true);
+          },
+          followLayout ? 450 : PAGE_AT_REST_MS,
+        );
         return;
       }
       el.scrollTop = offset;
@@ -2066,8 +2104,16 @@ export function useScrollMemory(
       window.removeEventListener("keydown", endOpening, true);
     };
 
+    // A focused card or code scrolls without an input. A page that got shorter only hits its end.
+    const movedAway = (place: number) => {
+      const top = el.scrollTop;
+      if (Math.abs(top - place) <= 2) return false;
+      return top > place || top < el.scrollHeight - el.clientHeight - 2;
+    };
+
     const onScroll = () => {
       noteScrollActivity(performance.now() >= gesturesFrom);
+      if (following && !followLayout && placedAt !== null && movedAway(placedAt)) cancelFollow();
       if (restoring || parked) return;
       lastScrollAt = performance.now();
       saveTimer ??= window.setTimeout(saveAfterScroll, 200);
@@ -2089,15 +2135,23 @@ export function useScrollMemory(
       // Let sections replace their loading placeholders without WebView picking
       // a different scroll anchor. Release the viewport on input or after layout settles.
       el.style.overflowAnchor = "none";
-      if (observedContent) ro.observe(observedContent);
-      followDeadline = window.setTimeout(() => {
-        stopFollowing();
-        tryRestore(true);
-      }, 2200);
+      // The rows of some pages stand beside a hero, not inside the first child.
+      let child = el.firstElementChild?.nextElementSibling;
+      for (; child; child = child.nextElementSibling) {
+        observedContent.push(child);
+        ro.observe(child);
+      }
+      if (followLayout) {
+        followDeadline = window.setTimeout(() => {
+          stopFollowing();
+          tryRestore(true);
+        }, 2200);
+      }
       el.addEventListener("wheel", cancelFollow, { passive: true });
       el.addEventListener("pointerdown", cancelFollow, { passive: true });
       el.addEventListener("touchstart", cancelFollow, { passive: true });
-      window.addEventListener("keydown", cancelFollow);
+      // On the way down, because the navigation by arrow keys ends its events there.
+      window.addEventListener("keydown", cancelFollow, true);
     }
     if (initialSnap) {
       armSettle();
