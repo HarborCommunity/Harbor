@@ -3,7 +3,11 @@ import assert from "node:assert/strict";
 // @ts-expect-error Node test types are intentionally outside the browser-only tsconfig.
 import test from "node:test";
 import * as React from "react";
-import { spotlightModule, type SpotlightCalls } from "./helpers/harbor-spotlight.ts";
+import {
+  spotlightModule,
+  type SpotlightCalls,
+  type SpotlightWide,
+} from "./helpers/harbor-spotlight.ts";
 import { withDomPage, type DomPage } from "./helpers/module-dom.ts";
 
 const h = React.createElement;
@@ -25,7 +29,7 @@ const BARE = { id: "mal:1", type: "series", name: "Bare", poster: "poster.jpg" }
 async function renderSpotlight(
   meta: Record<string, unknown>,
   run: (page: DomPage, root: HTMLElement, calls: Calls) => Promise<void>,
-  wide?: string,
+  wide?: SpotlightWide,
   extra: Record<string, unknown> = {},
 ) {
   const calls: Calls = { opened: [], saved: [], menus: [], priorities: [] };
@@ -71,7 +75,7 @@ test("a bare pick: no empty description, no genres, no undefined, the poster sta
     assert.equal(!!root.querySelector("[data-spotlight-description]"), false);
     assert.doesNotMatch(root.textContent ?? "", /Adventure|undefined|null/);
     assert.doesNotMatch(root.innerHTML, /undefined/);
-    assert.ok(root.querySelector("img[data-spotlight-poster]"), "sharp poster at the start");
+    assert.ok(root.querySelector("img[data-spotlight-poster]"), "sharp poster");
     assert.ok(root.querySelector("img[data-spotlight-blur]"), "blurred poster behind");
     assert.match(root.textContent ?? "", /Bare/);
   });
@@ -96,7 +100,7 @@ test("an AniList Trending item: its banner, its description, no genres and no ga
       await page.act(() => {
         wide.dispatchEvent(new page.window.Event("load"));
       });
-      assert.equal(!!root.querySelector("img[data-spotlight-poster]"), false);
+      assert.equal(wide.style.opacity, "1");
       assert.ok(root.querySelector("[data-spotlight-description]"));
       // Score and year only: nothing empty where the genres would be.
       assert.equal(root.querySelector("[data-poster-facts]")?.textContent, "9.0 2025");
@@ -106,21 +110,103 @@ test("an AniList Trending item: its banner, its description, no genres and no ga
   );
 });
 
-test("the wide picture replaces the stand-in once it has loaded", async () => {
+const picture = (root: HTMLElement, kind: string) =>
+  root.querySelector(`img[data-spotlight-${kind}]`) as HTMLImageElement | null;
+
+test("the wide picture fades in over the poster, which leaves only after that", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   await renderSpotlight(
     FULL,
     async (page, root) => {
-      const wide = root.querySelector("img[data-spotlight-wide]") as HTMLImageElement;
-      assert.ok(wide);
-      assert.equal(wide.getAttribute("src"), "wide.jpg");
-      assert.ok(root.querySelector("img[data-spotlight-poster]"), "kept while loading");
+      const wide = picture(root, "wide");
+      assert.equal(wide?.getAttribute("src"), "wide.jpg");
+      assert.equal(wide?.style.opacity, "0");
+      await page.act(() => t.mock.timers.tick(5000));
+      assert.ok(picture(root, "poster"), "kept while loading, however long that takes");
       await page.act(() => {
-        wide.dispatchEvent(new page.window.Event("load"));
+        wide?.dispatchEvent(new page.window.Event("load"));
       });
-      assert.equal(!!root.querySelector("img[data-spotlight-poster]"), false);
+      assert.equal(wide?.style.opacity, "1");
+      assert.ok(picture(root, "poster") && picture(root, "blur"), "kept while it fades in");
+      await page.act(() => t.mock.timers.tick(1000));
+      assert.ok(!picture(root, "poster") && !picture(root, "blur"), "gone after the fade");
+      assert.ok(picture(root, "wide"));
     },
     "wide.jpg",
   );
+});
+
+test("the text keeps its place while the picture behind it changes", async () => {
+  let answer: (url: string | undefined) => void = () => {};
+  const later = new Promise<string | undefined>((resolve) => {
+    answer = resolve;
+  });
+  await renderSpotlight(
+    FULL,
+    async (page, root) => {
+      const text = root.lastElementChild as HTMLElement;
+      assert.match(text.textContent ?? "", /Frieren/);
+      assert.ok(!text.querySelector("img"));
+      const before = text.outerHTML;
+      await page.act(async () => {
+        answer("wide.jpg");
+        await later;
+      });
+      assert.equal(text.outerHTML, before, "with a picture on its way");
+      await page.act(() => {
+        picture(root, "wide")?.dispatchEvent(new page.window.Event("load"));
+      });
+      assert.ok(root.lastElementChild === text);
+      assert.equal(text.outerHTML, before, "with the picture there");
+    },
+    later,
+  );
+});
+
+test("no picture ever stands in front of the text", async () => {
+  await renderSpotlight(
+    FULL,
+    async (_page, root) => {
+      const pictures = [...root.querySelectorAll("img")];
+      assert.equal(pictures.length, 3);
+      for (const img of pictures)
+        assert.ok(img.closest("[aria-hidden]") === root.firstElementChild);
+    },
+    "wide.jpg",
+  );
+});
+
+test("a title whose data grows keeps its wide picture until the next one is there", async () => {
+  const calls: Calls = { opened: [], saved: [], menus: [] };
+  let answer: (url: string | undefined) => void = () => {};
+  const later = new Promise<string | undefined>((resolve) => {
+    answer = resolve;
+  });
+  const { HarborSpotlightCard } = spotlightModule(calls, (meta) =>
+    meta.background ? later : Promise.resolve("wide.jpg"),
+  );
+  await withDomPage(async (page) => {
+    const show = async (meta: Record<string, unknown>) => {
+      await page.render(h(HarborSpotlightCard, { meta }));
+      await page.act(async () => {
+        await Promise.resolve();
+      });
+      return page.document.querySelector("[data-harbor-spotlight]") as HTMLElement;
+    };
+    const root = await show(FULL);
+    await page.act(() => {
+      picture(root, "wide")?.dispatchEvent(new page.window.Event("load"));
+    });
+    await show({ ...FULL, background: "better.jpg" });
+    assert.equal(picture(root, "wide")?.getAttribute("src"), "wide.jpg");
+    assert.equal(picture(root, "wide")?.style.opacity, "1");
+    await page.act(async () => {
+      answer("better.jpg");
+      await later;
+    });
+    assert.equal(picture(root, "wide")?.getAttribute("src"), "better.jpg");
+    assert.equal(picture(root, "wide")?.style.opacity, "1", "no second fade");
+  });
 });
 
 test("Enter on a focused Save button is the button's own: it saves and does not open", async () => {
