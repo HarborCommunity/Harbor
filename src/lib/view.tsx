@@ -1104,34 +1104,34 @@ export function ViewProvider({ children }: { children: ReactNode }) {
         });
         return;
       }
-      const push = (target: Meta, seasonEntryId?: string) => {
-        setNavStack((cur) => {
-          const t = cur[cur.length - 1];
-          if (t.kind === "meta" && t.meta.id === target.id) return cur;
-          const returningToSeries =
-            t.kind === "episode-detail" && (t.seriesMeta?.id ?? t.seriesId) === target.id;
-          if (returningToSeries) {
-            // The episode's series link returns to its parent, not another history entry.
-            for (let i = cur.length - 2; i >= 0; i--) {
-              const frame = cur[i];
-              if (frame.kind === "meta" && frame.meta.id === target.id) return cur.slice(0, i + 1);
-            }
+      const target = (cur: Frame[]): Frame[] => {
+        const t = cur[cur.length - 1];
+        if (t.kind === "meta" && t.meta.id === m.id) return cur;
+        const returningToSeries =
+          t.kind === "episode-detail" && (t.seriesMeta?.id ?? t.seriesId) === m.id;
+        if (returningToSeries) {
+          // The episode's series link returns to its parent, not another history entry.
+          for (let i = cur.length - 2; i >= 0; i--) {
+            const frame = cur[i];
+            if (frame.kind === "meta" && frame.meta.id === m.id) return cur.slice(0, i + 1);
           }
-          trackEvent(target.id, "open", profileFromMeta(target));
-          return pushFrame(returningToSeries ? cur.slice(0, -1) : cur, {
-            kind: "meta",
-            meta: target,
-            liveContext: opts?.liveContext,
-            episodeHint: opts?.episodeHint,
-            seasonEntryId: seasonEntryId ?? opts?.seasonEntryId,
-            seasonScrollTop: opts?.seasonScrollTop,
-          });
+        }
+        return pushFrame(returningToSeries ? cur.slice(0, -1) : cur, {
+          kind: "meta",
+          meta: m,
+          liveContext: opts?.liveContext,
+          episodeHint: opts?.episodeHint,
+          seasonEntryId: opts?.seasonEntryId,
+          seasonScrollTop: opts?.seasonScrollTop,
         });
       };
       if (opts?.seasonScrollTop != null) {
         rememberScroll(`meta:${m.id}`, { delta: 0, fallback: opts.seasonScrollTop });
       }
-      push(m);
+      // React may run the step below twice, so the title is noted beside it.
+      const pages = previewPageStack(stackRef.current);
+      if (!pages.includes(target(pages).at(-1)!)) trackEvent(m.id, "open", profileFromMeta(m));
+      setNavStack(target);
     },
     [setNavStack],
   );

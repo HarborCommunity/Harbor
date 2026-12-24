@@ -54,7 +54,10 @@ function fixture(initial: any[]) {
     useCallback: (fn: any) => fn,
     consumeBack: () => false,
     setStack: (value: any) => {
-      stackRef.current = typeof value === "function" ? value(stackRef.current) : value;
+      if (typeof value !== "function") return void (stackRef.current = value);
+      // React may work out a step twice, and does while Harbor is developed.
+      value(stackRef.current);
+      stackRef.current = value(stackRef.current);
     },
     setForwardStack: (value: any[]) => {
       forwardStackRef.current = value;
@@ -179,4 +182,18 @@ test("the same canonical episode opened from another source retains that source"
   h.openEpisodeDetail("tt1", 3, 13, series, a);
   h.openEpisodeDetail("tt1", 3, 13, series, b);
   assert.equal(h.stackRef.current.at(-1).playback, b);
+});
+
+test("opening a title is noted once, and not when it is open already", () => {
+  const film = { id: "tt2", type: "movie" };
+  const dock = { kind: "player", src: { pipDocked: true, url: "fixture-stream" } };
+  for (const over of [[], [dock]]) {
+    const h = fixture([home, parent, ...over]);
+    h.openMeta(series);
+    assert.equal(h.events.length, 0, "it is the page one sees");
+    h.openMeta(film);
+    assert.deepEqual(h.events, [["tt2", "open", {}]]);
+    h.openMeta(film);
+    assert.equal(h.events.length, 1);
+  }
 });
