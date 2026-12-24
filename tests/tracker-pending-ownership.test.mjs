@@ -35,22 +35,22 @@ for (const [service, queue, record, list, clear, flush] of [
           recordWatched: async () => true,
         }),
   });
-  test(`${service}: pending watches stay with their profile and keep newest 50`, () => {
+  test(`${service}: pending watches stay with their profile and keep newest 500`, () => {
     localStorage.clear();
     profile("first");
-    for (let i = 0; i < 51; i++) record(`tt${i}`);
-    assert.equal(list().length, 50);
-    assert.equal(list()[0].metaId, "tt50");
+    for (let i = 0; i < 501; i++) record(`tt${i}`);
+    assert.equal(list().length, 500);
+    assert.equal(list()[0].metaId, "tt500");
     assert.equal(
       list().some((item) => item.metaId === "tt0"),
       false,
     );
     profile("second");
     assert.deepEqual(list(), []);
-    record("tt900");
+    record("tt9000");
     clear();
     profile("first");
-    assert.equal(list().length, 50);
+    assert.equal(list().length, 500);
     localStorage.clear();
   });
   test(`${service}: a profile switch during replay stops the remaining requests`, async () => {

@@ -18,7 +18,8 @@ export function clearPendingStops(): void {
     /* ignore unavailable storage */
   }
 }
-const MAX = 50;
+// Room for weeks without a connection; past that the oldest go.
+const MAX = 500;
 const DEFAULT_WATCHED_PCT = 70;
 
 export type PendingStop = {

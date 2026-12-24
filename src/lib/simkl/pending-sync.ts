@@ -14,7 +14,8 @@ export function clearPendingWatches(): void {
     /* ignore unavailable storage */
   }
 }
-const MAX = 50;
+// Room for weeks without a connection; past that the oldest go.
+const MAX = 500;
 
 export type PendingEpisode = {
   season: number;
