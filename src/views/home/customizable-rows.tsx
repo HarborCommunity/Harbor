@@ -192,7 +192,7 @@ type CustomizableRowsProps = {
   onRename: (key: string, label: string) => void;
   onToggleNumerals: (key: string) => void;
   onToggleHero?: (key: string) => void;
-  onLoadMore: (key: string) => void;
+  onLoadMore: (key: string) => Promise<unknown> | undefined;
   onDeleteCustomSource?: (key: string) => void;
   onEditFolderImages?: (
     sourceId: string,

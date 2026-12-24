@@ -23,7 +23,7 @@ export const Rail = memo(function Rail({
   railId: string;
   allRails: RailDef[];
   items: Meta[] | null;
-  loadMore: (id: string) => void;
+  loadMore: (id: string) => Promise<unknown> | undefined;
   ensureLoaded?: (id: string) => void;
   titleOverride?: string;
 }) {

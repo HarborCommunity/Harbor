@@ -33,6 +33,8 @@ function columnSpan(value?: string): number {
 }
 const NEAR_MARGIN = "300px";
 const PAGE_MARGIN = "800px 0px";
+/** The keys stay at the end of a row for its next titles, but not for ones that never come. */
+const KEYS_WAIT_MS = 10_000;
 const FAR_RELEASE_MS = 15000;
 const RESIZE_SETTLE_MS = 150;
 // Mounts and artwork updates compete for the same scroll frame. At rest the queue
@@ -393,7 +395,8 @@ export function Row({
   /** Resets the row to its start when the head item changes. */
   scrollAnchorKey?: string;
   children: React.ReactNode;
-  onEndReached?: () => void;
+  /** Asks for more. The keys stay at the last card until a promise given back is settled. */
+  onEndReached?: () => Promise<unknown> | undefined;
   onViewAll?: () => void;
   viewAllLabel?: string;
   viewAllClassName?: string;
@@ -532,6 +535,19 @@ export function Row({
     el.scrollLeft = rtl ? -pos : pos;
   };
 
+  const comingRef = useRef<Promise<unknown> | null>(null);
+  const holdKeys = (track: HTMLElement, more: Promise<unknown> | undefined) => {
+    if (!more || comingRef.current === more) return;
+    comingRef.current = more;
+    track.setAttribute("data-row-more-coming", "");
+    const release = () => {
+      window.clearTimeout(timer);
+      if (comingRef.current === more) track.removeAttribute("data-row-more-coming");
+    };
+    const timer = window.setTimeout(release, KEYS_WAIT_MS);
+    more.then(release, release);
+  };
+
   const measureScroll = () => {
     const el = trackRef.current;
     if (!el) return;
@@ -543,7 +559,7 @@ export function Row({
       setCanNext(remaining > 1);
     });
     if (width > 0 && remaining < 800 && (alwaysActive || nearRef.current)) {
-      onEndRef.current?.();
+      holdKeys(el, onEndRef.current?.());
     }
   };
 

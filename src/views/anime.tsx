@@ -157,7 +157,7 @@ export function AnimeView({ active = true }: { active?: boolean }) {
     return init;
   });
   const rowsRef = useRef(rowsByKey);
-  const loadingRef = useRef<Set<string>>(new Set());
+  const loadingRef = useRef(new Map<string, Promise<void>>());
 
   useEffect(() => {
     rowsRef.current = rowsByKey;
@@ -207,13 +207,13 @@ export function AnimeView({ active = true }: { active?: boolean }) {
   }, []);
 
   const loadMore = useCallback((key: string) => {
-    if (loadingRef.current.has(key)) return;
+    const loading = loadingRef.current.get(key);
+    if (loading) return loading;
     const spec = SPECS.find((s) => s.key === key);
     const row = rowsRef.current[key];
     if (!spec || !row || !row.hasMore || row.metas.length >= 80) return;
-    loadingRef.current.add(key);
     const next = row.page + 1;
-    spec
+    const more = spec
       .fetcher(next)
       .then((more) => {
         setRowsByKey((prev) => {
@@ -237,6 +237,8 @@ export function AnimeView({ active = true }: { active?: boolean }) {
       .finally(() => {
         loadingRef.current.delete(key);
       });
+    loadingRef.current.set(key, more);
+    return more;
   }, []);
 
   const retryRow = useCallback(
@@ -246,12 +248,11 @@ export function AnimeView({ active = true }: { active?: boolean }) {
       const row = rowsRef.current[key];
       if (!spec || !row) return;
       if (row.metas.length > 0) {
-        loadMore(key);
+        void loadMore(key);
         return;
       }
-      loadingRef.current.add(key);
       setRowsByKey((prev) => ({ ...prev, [key]: { ...prev[key], ready: false, failed: false } }));
-      spec
+      const first = spec
         .fetcher(1)
         .then((metas) => {
           setRowsByKey((prev) => ({
@@ -262,7 +263,8 @@ export function AnimeView({ active = true }: { active?: boolean }) {
         .catch(() => {
           setRowsByKey((prev) => ({ ...prev, [key]: { ...prev[key], ready: true, failed: true } }));
         })
-        .finally(() => loadingRef.current.delete(key));
+        .finally(() => void loadingRef.current.delete(key));
+      loadingRef.current.set(key, first);
     },
     [loadMore],
   );
@@ -830,7 +832,7 @@ export function AnimeView({ active = true }: { active?: boolean }) {
       if (!raw?.ready || raw.failed || !raw.hasMore || raw.page >= ROW_MAX_PAGES) continue;
       const shown = filteredRowsByKey[spec.key];
       if (!shown || shown.metas.length >= ROW_MIN_VISIBLE) continue;
-      loadMore(spec.key);
+      void loadMore(spec.key);
     }
   }, [active, rowsByKey, filteredRowsByKey, loadMore]);
 
