@@ -5,6 +5,7 @@ import ts from "typescript";
 import { emptySnapshot } from "../src/lib/player/bridge.ts";
 import { continuationAppliesToSource } from "../src/lib/player/continue-playback";
 import { playbackSourceKey } from "../src/lib/playback-history";
+import { isTruncatedEnd } from "../src/lib/player/playback-end.ts";
 import { openNextSource } from "../src/views/player/next-source.ts";
 import { playerLoadIdentity } from "../src/lib/player/load-identity";
 
@@ -84,7 +85,7 @@ function recoveryHarness() {
       return () => onClock.delete(cb);
     },
     isLocalUrl: (url: string) => url.startsWith("file:"),
-    isTruncatedEnd: (snap: any) => snap.status === "ended",
+    isTruncatedEnd,
     markSourceDead: (src: any) => marked.push(src),
     openNextSource,
     clearOnePickerCache: (...args: any[]) => cleared.push(args),
@@ -927,6 +928,73 @@ test("a place that was asked for but never seen is no break in the middle", () =
   assert.equal(h.render().sourceError, null);
 });
 
+test("the old file's clock is not the place of the episode that follows it", () => {
+  const h = running();
+  // It goes on while the new one's start place is looked up.
+  h.render({ src: { ...h.params.src, url: "https://media.test/b.mkv" } });
+  h.clock(43);
+  h.render({ snap: { ...h.params.snap, status: "paused" } });
+  h.clock(0);
+  h.render({ snap: { ...emptySnapshot, status: "loading" } });
+  h.render({ snap: noLongerThere });
+  assert.equal(h.pickers.length, 1, "the usual way on, no window about a break");
+  assert.equal(h.pickers[0][2].startPositionMs, undefined);
+});
+
+test("the episode that follows in the same player has a place of its own", () => {
+  const h = running();
+  h.render({ src: { ...h.params.src, url: "https://media.test/b.mkv" } });
+  const film = h.params.snap;
+  h.render({ snap: { ...emptySnapshot, status: "loading" } });
+  h.render({ snap: film });
+  h.clock(20);
+  h.render({ snap: brokenOff });
+  assert.equal(h.render().sourceError?.brokeOff, true);
+  assert.equal(h.render().placeMs, 20_000);
+});
+
+test("a stream that breaks off and never comes back when opened again is given up", () => {
+  const h = running({ instantPlay: false });
+  h.runTimeouts(75000);
+  h.render({ snap: early });
+  h.clock(0);
+  h.render({ snap: { ...emptySnapshot, status: "loading" } });
+  assert.equal(h.render().sourceError, null);
+  h.runTimeouts(75000);
+  assert.ok(h.render().sourceError);
+  assert.equal(h.render().placeMs, 42_000);
+});
+
+test("a stream that comes back after a break may go on", () => {
+  const h = running({ instantPlay: false });
+  h.render({ snap: early });
+  h.render({ snap: { ...emptySnapshot, status: "loading" } });
+  h.render({
+    snap: { ...emptySnapshot, status: "playing", firstFrameReady: true, durationSec: 900 },
+  });
+  h.runTimeouts(75000);
+  assert.equal(h.render().sourceError, null);
+});
+
+test("opened again and over at once, without a length, is a second break", () => {
+  const h = running({ instantPlay: false });
+  h.render({ snap: early });
+  h.render({ snap: { ...emptySnapshot, status: "loading" } });
+  h.render({ snap: { ...emptySnapshot, status: "ended" } });
+  assert.equal(h.render().sourceError?.brokeOff, true);
+});
+
+test("a source is marked when it is refused in the middle or breaks off twice, not at a first break", () => {
+  const marked = (...snaps: any[]) => {
+    const h = running({ instantPlay: false });
+    for (const snap of snaps) h.render({ snap });
+    return h.marked.length;
+  };
+  assert.equal(marked(brokenOff), 0);
+  assert.equal(marked(noLongerThere), 1);
+  assert.equal(marked(early, { ...emptySnapshot, status: "loading" }, early), 1);
+});
+
 test("the place belongs to one opening", () => {
   const h = running();
   h.next();
@@ -998,6 +1066,14 @@ test("a link the provider no longer has is not tried in other ways first", () =>
     assert.equal(h.pickers.length, instantPlay ? 1 : 0);
     if (!instantPlay) assert.equal(h.render().sourceError?.status, 404);
   }
+});
+
+test("a refusal that is told before the start is still known when time runs out", () => {
+  const h = recoveryHarness();
+  h.render({ instantPlay: false });
+  h.render({ snap: { ...emptySnapshot, status: "loading", errorHttpStatus: 403 } });
+  h.runTimeouts(75000);
+  assert.equal(h.render().sourceError?.status, 403);
 });
 
 test("another debrid is still asked for a file that one no longer has", () => {
