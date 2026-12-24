@@ -94,16 +94,19 @@ function isAnimationGenre(genres: string[] | undefined): boolean {
   });
 }
 
+/** `order` says which item is worked on when. The results stand where their items do. */
 async function mapLimit<T, R>(
   items: T[],
   limit: number,
   fn: (item: T) => Promise<R>,
   onProgress?: (results: R[]) => void,
+  order = [...items.keys()],
 ): Promise<R[]> {
   const out: R[] = [];
-  for (let i = 0; i < items.length; i += limit) {
-    out.push(...(await Promise.all(items.slice(i, i + limit).map(fn))));
-    onProgress?.([...out]);
+  const work = async (at: number) => void (out[at] = await fn(items[at]));
+  for (let i = 0; i < order.length; i += limit) {
+    await Promise.all(order.slice(i, i + limit).map(work));
+    onProgress?.(out.filter(() => true));
   }
   return out;
 }
@@ -146,6 +149,16 @@ type Ask = <T>(service: Service, question: () => Promise<T | null>) => Promise<T
  * that the last one was not asked.
  */
 type Asked = { none: boolean; skipped: boolean };
+
+/**
+ * The first group shows whether a service is up, so it comes from all over the list: the newest
+ * titles are often too new to be known. The ones that have missed before are asked last.
+ */
+function askingOrder(keys: string[]): number[] {
+  const scattered = (at: number) => (at * 0.618034) % 1;
+  const missed = (at: number) => Number(unanswered.missed(keys[at]));
+  return [...keys.keys()].sort((a, b) => missed(a) - missed(b) || scattered(a) - scattered(b));
+}
 
 /** The questions of one look at the calendar. */
 function questions(firstGroup: number) {
@@ -607,6 +620,10 @@ async function resolveCached<T>(
   return value;
 }
 
+const seriesKey = (c: SavedCandidate, tmdbKey: string, year: number, month: number) =>
+  `${c.id}:${year}-${month}:${!!tmdbKey}`;
+const movieKey = (c: SavedCandidate, tmdbKey: string) => `${c.id}:${!!tmdbKey}`;
+
 async function resolveSeriesCached(
   c: SavedCandidate,
   tmdbKey: string,
@@ -614,7 +631,7 @@ async function resolveSeriesCached(
   month: number,
   asking: ReturnType<typeof questions>,
 ): Promise<ResolvedSeries | null> {
-  const cacheKey = `${c.id}:${year}-${month}:${!!tmdbKey}`;
+  const cacheKey = seriesKey(c, tmdbKey, year, month);
   return resolveCached(seriesCache, cacheKey, asking, NO_EPISODES, (ask) =>
     seriesUpcoming(c, wideWindow(), tmdbKey, year, month, ask),
   );
@@ -625,7 +642,7 @@ async function resolveMovieCached(
   tmdbKey: string,
   asking: ReturnType<typeof questions>,
 ): Promise<ResolvedMovie | null> {
-  return resolveCached(movieCache, `${c.id}:${!!tmdbKey}`, asking, "outside", (ask) =>
+  return resolveCached(movieCache, movieKey(c, tmdbKey), asking, "outside", (ask) =>
     movieRelease(c, wideWindow(), tmdbKey, ask),
   );
 }
@@ -771,6 +788,7 @@ export async function resolveSavedCalendar(
         seriesResults = rows;
         emitProgress();
       },
+      askingOrder(series.map((c) => seriesKey(c, opts.tmdbKey, year, month))),
     ),
     mapLimit(
       movies,
@@ -785,6 +803,7 @@ export async function resolveSavedCalendar(
         movieResults = rows;
         emitProgress();
       },
+      askingOrder(movies.map((c) => movieKey(c, opts.tmdbKey))),
     ),
   ]);
 

@@ -24,6 +24,8 @@ export function recentFailures(
       const pause = PAUSES_MS[Math.min(times, PAUSES_MS.length - 1)];
       lruSet(failed, key, { until: Date.now() + pause, times: times + 1 }, max);
     },
+    /** Its last question had no answer, also when the pause is over. */
+    missed: (key: string): boolean => failed.has(key),
     /** A real answer came: the next failure begins with the short pause again. */
     answered: (key: string): void => void failed.delete(key),
     clear,
