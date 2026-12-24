@@ -104,6 +104,7 @@ type MpvEvent =
       data: unknown;
     }
   | { event: "end-file"; reason?: string }
+  | { event: "start-file" }
   | { event: "playback-restart" }
   | { event: "file-loaded" }
   | { event: string; [k: string]: unknown };
@@ -349,7 +350,9 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
   // Timestamp of the last user-issued seek, so an in-flight output reload does
   // not re-seek (and rewind) after the viewer's own seek.
   let lastUserSeekAt = 0;
-  let suppressEndFileUntil = 0;
+  // True from the moment a file is replaced until mpv starts the next one. mpv reports in order,
+  // so an end that comes in between can only belong to the outgoing file.
+  let outgoingFile = false;
   let svpFilterFailed = false;
   let secondarySid: string | null = null;
   let primarySubtitleOff = false;
@@ -1136,7 +1139,7 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
     } else if (raw.event === "end-file") {
       const reason = (raw as { reason?: string }).reason?.toLowerCase();
       if (reason === "stop" || reason === "quit" || reason === "redirect") return;
-      if (Date.now() < suppressEndFileUntil) return;
+      if (outgoingFile) return;
       clearAudioDeviceReload();
       if (reason && reason !== "eof") {
         snap.status = "error";
@@ -1146,12 +1149,12 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
         snap.status = "ended";
       }
       emit();
+    } else if (raw.event === "start-file") {
+      outgoingFile = false;
     } else if (raw.event === "file-loaded") {
       awaitingMediaClock = false;
       incomingClockPathConfirmed = false;
-      // The new file is now loaded. Its own early EOF must not be swallowed
-      // by the outgoing-file stop suppression window.
-      suppressEndFileUntil = 0;
+      outgoingFile = false;
       markPlaybackTrace(activeTraceId, "file-loaded");
       snap.status = observedPaused === true ? "paused" : "playing";
       snap.errorCode = null;
@@ -1304,6 +1307,7 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
         appliedHdrToSdr = null;
       }
       awaitingMediaClock = activeLoadId > 1 || adoptedRetainedSession;
+      outgoingFile = mpvStarted;
       incomingClockPathConfirmed = false;
       expectedMediaPath = src.url;
       loadedMediaHeaders = src.headers;
@@ -1359,7 +1363,6 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
         if (mpvStarted) {
           try {
             markPlaybackTrace(loadTraceId, "reuse-prepare-start");
-            suppressEndFileUntil = Date.now() + 1500;
             await invoke("mpv_command", { cmd: ["stop"] });
             secondarySid = null;
             await Promise.all([
@@ -1402,6 +1405,7 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
         }
         retainedMpv = null;
         appliedHdrToSdr = null;
+        outgoingFile = false;
         markPlaybackTrace(loadTraceId, "mpv-start-requested");
         await invoke("mpv_start", {
           args: {

@@ -3198,6 +3198,7 @@ fn event_to_payload(event: Event) -> Option<Value> {
             };
             Some(json!({ "event": "end-file", "reason": reason }))
         }
+        Event::StartFile => Some(json!({ "event": "start-file" })),
         Event::FileLoaded => Some(json!({ "event": "file-loaded" })),
         Event::PlaybackRestart => Some(json!({ "event": "playback-restart" })),
         Event::Seek => Some(json!({ "event": "seek" })),
@@ -6355,6 +6356,23 @@ mod geometry_tests {
             let _ = DestroyWindow(parent);
             result.unwrap();
         }
+    }
+}
+
+#[cfg(test)]
+mod event_payload_tests {
+    use super::*;
+
+    #[test]
+    fn the_page_is_told_when_mpv_starts_and_ends_a_file() {
+        assert_eq!(
+            event_to_payload(Event::StartFile),
+            Some(json!({ "event": "start-file" }))
+        );
+        assert_eq!(
+            event_to_payload(Event::EndFile(0)),
+            Some(json!({ "event": "end-file", "reason": "eof" }))
+        );
     }
 }
 
