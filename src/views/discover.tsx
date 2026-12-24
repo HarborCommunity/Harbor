@@ -562,7 +562,7 @@ export function Discover({ active = true }: { active?: boolean }) {
                   }
                 />
                 <div className={hiddenSurprise ? "pointer-events-none opacity-40" : ""}>
-                  <SurpriseMe pool={shownSurprisePool} />
+                  <SurpriseMe pool={shownSurprisePool} loading={!featReady} />
                 </div>
               </div>
             </div>
@@ -571,7 +571,7 @@ export function Discover({ active = true }: { active?: boolean }) {
               <div
                 className={`flex flex-wrap items-stretch gap-x-6 gap-y-4 ${!hiddenFeatured ? "-mt-8" : ""}`}
               >
-                {!hiddenSurprise && <SurpriseMe pool={shownSurprisePool} />}
+                {!hiddenSurprise && <SurpriseMe pool={shownSurprisePool} loading={!featReady} />}
               </div>
             )
           )}

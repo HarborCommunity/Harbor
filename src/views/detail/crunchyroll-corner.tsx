@@ -55,7 +55,7 @@ export function CrunchyrollAwardsCorner({
           className={`h-10 shrink-0 ${
             top.source === "animation_kobe"
               ? `w-10 ${customLogo ? "" : "brightness-0 invert"}`
-              : "w-auto max-w-[120px]"
+              : "w-auto min-w-10 max-w-[120px]"
           }`}
           draggable={false}
         />

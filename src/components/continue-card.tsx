@@ -121,6 +121,11 @@ type Props = {
   ) => void | Promise<void>;
 };
 
+// Titles looked up before, so that a card that comes back has its title from the start.
+const knownEpisodeTitles = new Map<string, string>();
+// How long an episode's title may take before the card shows the time left in its place.
+const TITLE_WAIT_MS = 2500;
+
 export const ContinueCard = memo(function ContinueCard({
   item,
   watched = false,
@@ -219,6 +224,7 @@ export const ContinueCard = memo(function ContinueCard({
   const [observedKey, setObservedKey] = useState<string | null>(null);
   const [absoluteNumber, setAbsoluteNumber] = useState<number | null>(null);
   const [epTitle, setEpTitle] = useState<string | null>(null);
+  const [titleSettledFor, setTitleSettledFor] = useState("");
   const [epStill, setEpStill] = useState<string | null>(null);
   const [translated, setTranslated] = useState<{
     key: string;
@@ -569,6 +575,7 @@ export const ContinueCard = memo(function ContinueCard({
     sourceIdentity,
   ]);
 
+  const titleSlot = `${item._id}|${ep?.season ?? ""}|${ep?.episode ?? ""}|${item.state?.video_id ?? ""}`;
   useEffect(() => {
     setEpTitle(null);
     setEpStill(null);
@@ -581,18 +588,37 @@ export const ContinueCard = memo(function ContinueCard({
       .then((eps) => {
         if (cancelled) return;
         const found = eps.find((e) => e.episode === ep.episode);
-        if (found?.name) setEpTitle(found.name);
+        if (found?.name) {
+          setEpTitle(found.name);
+          knownEpisodeTitles.set(titleSlot, found.name);
+        }
         if (found?.still) setEpStill(found.still);
         if (found?.airDate) setEpAirDate(found.airDate);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setTitleSettledFor(titleSlot);
+      });
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item._id, ep?.season, ep?.episode, kitsuThreeSeg]);
 
-  const episodeTitle = epTitle ?? effectiveKitsuVideo?.title ?? null;
+  const animeTitle = effectiveKitsuVideo?.title;
+  const episodeTitle = epTitle ?? animeTitle ?? knownEpisodeTitles.get(titleSlot) ?? null;
+  useEffect(() => {
+    if (animeTitle) knownEpisodeTitles.set(titleSlot, animeTitle);
+  }, [animeTitle, titleSlot]);
+  // The title takes the place of the time left. While it is being looked up neither is shown, so
+  // that the words do not change while one reads them.
+  const titlePending =
+    (ep != null || animeEp != null) && !episodeTitle && titleSettledFor !== titleSlot;
+  useEffect(() => {
+    if (!titlePending) return;
+    const timer = window.setTimeout(() => setTitleSettledFor(titleSlot), TITLE_WAIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [titlePending, titleSlot]);
 
   const isAnimeItem = /^(kitsu|mal|anilist|anidb):/.test(item._id);
   const cardKitsuId =
@@ -1106,7 +1132,8 @@ export const ContinueCard = memo(function ContinueCard({
                   <span className="min-w-0 truncate text-ink-muted">{episodeTitle}</span>
                 </>
               ) : (
-                remaining && (
+                remaining &&
+                !titlePending && (
                   <>
                     {sub && <span className="shrink-0 text-ink-subtle">·</span>}
                     <span className="shrink-0 text-ink-muted">{remaining}</span>
