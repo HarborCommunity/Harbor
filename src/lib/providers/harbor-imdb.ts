@@ -15,6 +15,7 @@ const titleInflight = new Map<string, Promise<number | null>>();
 const titleFailures = recentFailures();
 const parentalCache = new Map<string, ParentalCategory[]>();
 const parentalInflight = new Map<string, Promise<ParentalCategory[]>>();
+const emptyParental = recentFailures();
 const EPISODE_RATINGS_TTL_MS = 60 * 60_000;
 const emptyEpisodes = recentFailures();
 const episodeCache = new Map<string, { ratings: Map<string, number>; expiresAt: number }>();
@@ -158,6 +159,7 @@ export async function harborImdbParental(rawTt: string): Promise<ParentalCategor
   if (addonOnlyMetadata() || !tt.startsWith("tt")) return [];
   const cached = parentalCache.get(tt);
   if (cached) return cached;
+  if (emptyParental.has(tt)) return [];
   const pending = parentalInflight.get(tt);
   if (pending) return pending;
   const p = (async () => {
@@ -202,7 +204,8 @@ export async function harborImdbParental(rawTt: string): Promise<ParentalCategor
       // Fallback failed.
     }
 
-    lruSet(parentalCache, tt, [], 200);
+    // Nothing found is also what an outage of these services looks like.
+    emptyParental.add(tt);
     return [];
   })().finally(() => {
     parentalInflight.delete(tt);

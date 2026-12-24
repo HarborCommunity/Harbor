@@ -73,3 +73,17 @@ test("the ratings of a season are asked for less and less often", async (t) => {
   const minutes = await minutesAsked(t, server, () => harborImdbEpisodes("tt1"));
   assert.deepEqual(minutes, [0, 1, 6, 21, 36]);
 });
+
+test("the advice for parents comes back after a failure", async (t) => {
+  const advice = [{ category: "Violence", severity: "Mild" }];
+  let up = false;
+  const server = flaky(() => (up ? json({ categories: advice }) : down()));
+  const { harborImdbParental } = harbor(t, server);
+  assert.deepEqual(await harborImdbParental("tt1"), []);
+  const asked = server.asked.length;
+  assert.deepEqual(await harborImdbParental("tt1"), []);
+  assert.equal(server.asked.length, asked, "not again within the minute");
+  up = true;
+  t.mock.timers.tick(LATER);
+  assert.deepEqual(await harborImdbParental("tt1"), advice);
+});
