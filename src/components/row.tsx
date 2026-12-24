@@ -279,6 +279,7 @@ function LazyChild({
             ? { gridColumn: span }
             : undefined
       }
+      aria-busy={eager || visible ? undefined : true}
     >
       {eager || visible ? (
         <RowCardWidthContext.Provider value={cardWidth}>

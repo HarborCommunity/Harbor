@@ -137,6 +137,7 @@ async function fixture(
   add("@/lib/account/identity", "lib/account/identity.ts");
   add("@/lib/account/error-messages", "lib/account/error-messages.ts");
   add("@/components/icons/harbor-mark", "components/icons/harbor-mark.tsx");
+  add("./window-away", "lib/window-away.ts");
   add("@/lib/visibility", "lib/visibility.ts");
   add("./harbor-social-art", "views/account/harbor-social-art.tsx");
   add("./harbor-social-cover", "views/account/harbor-social-cover.tsx");

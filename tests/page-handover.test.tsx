@@ -28,6 +28,8 @@ async function pages(
       wait: (ms: number) => Promise<void>;
       /** What lies over the page in front, if anything. */
       over: () => string | null;
+      /** The room of the pages gets another width. */
+      resize: (width: number) => void;
     },
   ) => Promise<void>,
   reducedMotion = false,
@@ -35,7 +37,15 @@ async function pages(
   const g = globalThis as Record<string, any>;
   let before: Array<readonly [string, unknown]> = [];
   await withDomPage(async (page) => {
+    let resized = (_: unknown[]) => {};
     const mine = {
+      ResizeObserver: class {
+        constructor(callback: typeof resized) {
+          resized = callback;
+        }
+        observe() {}
+        disconnect() {}
+      },
       requestAnimationFrame: page.window.requestAnimationFrame.bind(page.window),
       cancelAnimationFrame: page.window.cancelAnimationFrame.bind(page.window),
       MutationObserver: (page.window as any).MutationObserver,
@@ -60,6 +70,7 @@ async function pages(
     await run({
       ...page,
       wait,
+      resize: (width) => resized([{ contentRect: { width, height: 900 } }]),
       show: (top, layers, allowed) =>
         page.render(<Pages top={top} layers={layers} allowed={allowed} />),
       over: () => page.document.querySelector("[data-page-leaving]")?.textContent ?? null,
@@ -157,13 +168,63 @@ test("a page that was here before is let in at once", () =>
     assert.equal(document.getElementById("home")?.getAttribute("data-page-arriving"), "shown");
   }));
 
-test("changing again before the next page came into sight keeps the one that was in sight", () =>
-  pages(async ({ document, show, over }) => {
+test("parts and rows that are not built yet count as unfinished", () =>
+  pages(async ({ show, wait, over }) => {
     const home = text("Home");
+    const parts = {
+      part: <div className="harbor-lazy-cull" aria-hidden="true" />,
+      place: <div aria-busy="true" />,
+    };
+    for (const [name, notBuilt] of Object.entries(parts)) {
+      const page = (more: ReactNode) => (
+        <div>
+          <h1>{name}</h1>
+          {more}
+        </div>
+      );
+      await show("home", { home });
+      await show(name, { home, [name]: page(notBuilt) });
+      await wait(120);
+      assert.equal(over(), "Home", name);
+      await show(name, { home, [name]: page(<p>Built</p>) });
+      await wait(60);
+      assert.notEqual(over(), null, "it fades, it does not wait");
+      await wait(200);
+      assert.equal(over(), null);
+    }
+  }));
+
+test("a page that was here before but still looks for its scroll place is waited for", () =>
+  pages(async ({ document, show, wait }) => {
+    const at = (id: string) => document.getElementById(id)?.getAttribute("data-page-arriving");
+    const layers = { home: text("Home"), shows: text("Shows") };
+    await show("home", layers);
+    await show("shows", layers);
+    await wait(250);
+    const home = document.querySelector<HTMLElement>("#home > p")!;
+    home.style.opacity = "0";
+    await show("home", layers);
+    await wait(60);
+    assert.equal(at("home"), "waiting");
+    home.style.opacity = "";
+    await wait(60);
+    assert.equal(at("home"), "shown");
+  }));
+
+test("changing again before the next page came into sight keeps the one that was in sight", () =>
+  pages(async ({ document, show, over, resize }) => {
+    const home = text("Home");
+    const width = () =>
+      document
+        .querySelector<HTMLElement>("[data-page-leaving]")
+        ?.style.getPropertyValue("--page-width");
     await show("home", { home });
+    resize(1600);
     await show("shows", { home, shows: null });
+    resize(1900);
     await show("movies", { home, shows: null, movies: null });
     assert.equal(over(), "Home");
+    assert.equal(width(), "1600px", "though the page between them had more room");
     assert.equal(document.querySelectorAll("[data-page-leaving]").length, 1);
     await show("home", { home, shows: null, movies: null });
     assert.equal(over(), null, "and going back to it needs no change at all");

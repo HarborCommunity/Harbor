@@ -717,6 +717,18 @@ test("an exact-file startup timeout surfaces without opening a picker", () => {
   assert.equal(result.sourceError?.exhausted, true);
 });
 
+test("a link that holds no video says so in the window", async () => {
+  const h = recoveryHarness();
+  h.render({ instantPlay: false });
+  const snap = { ...emptySnapshot, status: "error" as const, errorCode: "decode" as const };
+  h.render({ snap: { ...snap, errorNoVideo: true } });
+  h.render({ snap: { ...emptySnapshot, status: "loading" } });
+  h.render({ snap });
+  h.proxyRequests[0].job.reject(new Error("relay unavailable"));
+  await settle();
+  assert.equal(h.render().sourceError?.noVideo, true);
+});
+
 test("a restored source merges its file identity into the fallback selection", () => {
   const h = recoveryHarness();
   const fileIdentity = {

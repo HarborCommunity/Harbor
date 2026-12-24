@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { activeProfileId } from "@/lib/active-profile-id";
+import { adultContentHidden, isAdultAnime } from "@/lib/addons-store/adult-filter";
 import type { Meta } from "@/lib/cinemeta";
 import { subscribe as subscribeTaste } from "@/lib/discover/store";
 import { getDownvotedIds, getUpvotedIds, subscribePrefs } from "@/lib/feed/preferences";
@@ -32,6 +34,8 @@ const CAP = 24;
 const SEQUEL_ROLES = new Set(["sequel", "side_story", "parent_story", "spinoff", "spin_off"]);
 const VISIT_KEY = "harbor.anime.toppicks.visit.v1";
 const CACHE_KEY = "harbor.anime.toppicks.cache.v2";
+/** Longer than a page that was left can still be in sight. */
+const AWAY_MS = 2_000;
 
 function nextVisit(): number {
   try {
@@ -48,13 +52,14 @@ function readCachedPicks(): Meta[] {
   try {
     const raw = localStorage.getItem(CACHE_KEY);
     if (!raw) return [];
-    const arr = JSON.parse(raw) as Meta[];
-    if (!Array.isArray(arr)) return [];
+    const { profile, picks } = JSON.parse(raw) as { profile?: string; picks?: Meta[] };
+    if (profile !== activeProfileId() || !Array.isArray(picks)) return [];
     const watched = recentlyPlayed();
     const blocked = new Set<string>([...getDownvotedIds(), ...getUpvotedIds()]);
-    return arr
+    const hideAdult = adultContentHidden();
+    return picks
       .filter((m) => m && typeof m.id === "string" && typeof m.name === "string")
-      .filter((m) => !blocked.has(m.id))
+      .filter((m) => !blocked.has(m.id) && !(hideAdult && isAdultAnime(m)))
       .filter((m) => !watched.ids.has(m.id) && !watched.titles.has(watchTitleKey(m.name)))
       .slice(0, CAP);
   } catch {
@@ -64,8 +69,13 @@ function readCachedPicks(): Meta[] {
 
 function writeCachedPicks(metas: Meta[]): void {
   try {
-    localStorage.setItem(CACHE_KEY, JSON.stringify(metas.slice(0, CAP)));
+    const picks = metas.slice(0, CAP);
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ profile: activeProfileId(), picks }));
   } catch {}
+}
+
+function recordShown(metas: Meta[]): void {
+  recordShownPicks(metas.map((m) => animeFranchiseKey(m.name)));
 }
 
 function cleanName(m: Meta): Meta {
@@ -91,19 +101,41 @@ async function sequelMetas(seeds: LibraryItem[]): Promise<Meta[]> {
   return lists.flat();
 }
 
+/**
+ * The picks a page shows stay as they are while it is in front: a fresh ranking only fills missing
+ * places at the end. It takes over once the page was left, or with the next visit.
+ */
 export function useAnimeTopPicks(input: {
   libItems: LibraryItem[];
   continueWatching: LibraryItem[];
   heroMetas: Meta[];
   watchHistoryRecs: Meta[];
   favoriteGenres: number[];
+  active?: boolean;
 }): Meta[] {
   const { libItems, continueWatching, heroMetas, watchHistoryRecs, favoriteGenres } = input;
+  const { active = true } = input;
   const [picks, setPicks] = useState<Meta[]>(() => readCachedPicks());
   const [version, setVersion] = useState(0);
   const seedRef = useRef<number>(dayIndex() * 1000 + nextVisit());
   const picksRef = useRef(picks);
   picksRef.current = picks;
+  // A ranking that waits for the page to be left.
+  const [fresher, setFresher] = useState(false);
+
+  useEffect(() => recordShown(picksRef.current), []);
+
+  useEffect(() => {
+    if (active || !fresher) return;
+    const timer = window.setTimeout(() => {
+      const next = readCachedPicks();
+      setFresher(false);
+      if (next.length === 0) return;
+      setPicks(next);
+      recordShown(next);
+    }, AWAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [active, fresher]);
 
   useEffect(() => {
     let timer = 0;
@@ -144,7 +176,9 @@ export function useAnimeTopPicks(input: {
     .join(",");
   const cwKey = continueWatching.map((i) => i._id).join(",");
   const recsKey = watchHistoryRecs.map((m) => m.id).join(",");
-  const genreKey = favoriteGenres.join(",");
+  // Other genres or another profile: what was picked for the last ones goes at once.
+  const personKey = `${activeProfileId()}|${favoriteGenres.join(",")}`;
+  const pickedFor = useRef(personKey);
 
   useEffect(() => {
     let cancelled = false;
@@ -182,17 +216,19 @@ export function useAnimeTopPicks(input: {
       for (const m of fresh) add(m, "new");
       for (const m of airing) add(m, "airing");
 
-      if (picksRef.current.length === 0 && byFranchise.size > 0) {
-        setPicks(rankPicks(byFranchise, seed, CAP));
-      }
+      const showFirst = () => {
+        if (picksRef.current.length > 0 || byFranchise.size === 0) return;
+        const first = rankPicks(byFranchise, seed, CAP);
+        setPicks(first);
+        recordShown(first);
+      };
+      showFirst();
 
       const sequels = await sequelMetas(seeds);
       if (cancelled) return;
       for (let i = 0; i < sequels.length; i++) add(sequels[i], "sequel");
 
-      if (picksRef.current.length === 0 && byFranchise.size > 0) {
-        setPicks(rankPicks(byFranchise, seed, CAP));
-      }
+      showFirst();
 
       let page = 2;
       while (byFranchise.size < CAP && page <= 5) {
@@ -221,16 +257,23 @@ export function useAnimeTopPicks(input: {
       }
 
       const ranked = rankPicks(byFranchise, seed, CAP);
-      recordShownPicks(ranked.map((m) => animeFranchiseKey(m.name)));
-      if (!cancelled) {
-        setPicks(ranked);
-        writeCachedPicks(ranked);
-      }
+      if (cancelled || ranked.length === 0) return;
+      writeCachedPicks(ranked);
+      const shown = pickedFor.current === personKey ? picksRef.current : [];
+      pickedFor.current = personKey;
+      const there = new Set(shown.map((m) => animeFranchiseKey(m.name)));
+      const added = ranked
+        .filter((m) => !there.has(animeFranchiseKey(m.name)))
+        .slice(0, CAP - shown.length);
+      setFresher(shown.length > 0);
+      if (added.length === 0) return;
+      setPicks([...shown, ...added]);
+      recordShown(added);
     })();
     return () => {
       cancelled = true;
     };
-  }, [version, finishedKey, cwKey, recsKey, genreKey]);
+  }, [version, finishedKey, cwKey, recsKey, personKey]);
 
   return picks;
 }

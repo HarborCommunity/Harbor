@@ -14,6 +14,7 @@ function harness(
     settings?: Record<string, unknown>;
     item?: Record<string, unknown>;
     seasonEpisodes?: unknown[];
+    animeMeta?: Promise<unknown>;
     localCw?: Record<string, unknown>;
   } = {},
 ) {
@@ -75,7 +76,9 @@ function harness(
       canReuseRecentRemotePlayback: () => false,
     },
     "@/lib/resume": { readResumeEntry: () => null },
-    "@/lib/providers/anime-kitsu-addon": { animeKitsuMeta: async () => null },
+    "@/lib/providers/anime-kitsu-addon": {
+      animeKitsuMeta: async () => opts.animeMeta ?? null,
+    },
     "@/lib/providers/anime-franchise-root": { isSplitFranchiseKitsu: () => false },
     "@/lib/providers/kitsu": {
       parseKitsuId: (id: string) => {
@@ -1108,5 +1111,58 @@ test("a card that comes back shows the title it already knows", async () => {
     assert.ok(pill().includes("Pilot"), "known before the lookup answers again");
   } finally {
     await h.dispose();
+  }
+});
+
+test("an anime episode without a title shows the time left as soon as that is known", async () => {
+  let answer: (meta: unknown) => void = () => {};
+  const h = harness(null, {
+    item: {
+      _id: "kitsu:901",
+      type: "series",
+      name: "Anime",
+      state: { video_id: "kitsu:901:4", duration: 600000, timeOffset: 90000 },
+    },
+    animeMeta: new Promise((resolve) => (answer = resolve)),
+  });
+  try {
+    await h.render();
+    await h.intersect();
+    assert.ok(!pill().includes("m left"), "the title is still being looked up");
+    await React.act(async () => answer({ name: "Anime", videos: [] }));
+    await h.flush();
+    assert.ok(pill().includes("m left"));
+  } finally {
+    await h.dispose();
+  }
+});
+
+test("a title in another language is not taken for the one that is known", async () => {
+  const opts = {
+    item: {
+      _id: "translated",
+      type: "series",
+      name: "Translated",
+      state: { season: 1, episode: 1, duration: 600000, timeOffset: 90000 },
+    },
+    settings: { tmdbLanguage: "en" },
+    seasonEpisodes: [{ episode: 1, name: "The Fly" }] as unknown,
+  };
+  const first = harness(null, opts as Parameters<typeof harness>[1]);
+  try {
+    await first.render();
+    await first.flush();
+    assert.ok(pill().includes("The Fly"));
+    const other = { ...opts.item, _id: "elsewhere" };
+    first.setItem(other);
+    await first.render();
+    await first.flush();
+    opts.settings = { tmdbLanguage: "de" };
+    opts.seasonEpisodes = new Promise(() => {});
+    first.setItem(opts.item);
+    await first.render();
+    assert.ok(!pill().includes("The Fly"));
+  } finally {
+    await first.dispose();
   }
 });

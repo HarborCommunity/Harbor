@@ -84,6 +84,19 @@ test("a file that is gone gets other words than one that was refused or never an
   assert.equal(words.size, 3);
 });
 
+test("a link without a video in it is not called one that did not answer", async () => {
+  const titles = new Set<string>();
+  for (const noVideo of [true, false])
+    await withCard(
+      async (page) => {
+        titles.add(page.document.getElementById("source-error-title")!.textContent!);
+        assert.equal(page.document.body.textContent!.includes("No response"), !noVideo);
+      },
+      { status: 0, host: "example", noVideo },
+    );
+  assert.equal(titles.size, 2);
+});
+
 test("a stream that broke off gets its own words, and no answer nobody gave", async () => {
   const titles = new Set<string>();
   for (const brokeOff of [true, false])
