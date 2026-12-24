@@ -106,7 +106,7 @@ export function MangaView() {
   const isBrowse = mode.screen === "browse";
   const isDetail = mode.screen === "detail";
   useScrollMemory("manga", browseScrollRef, isBrowse);
-  useScrollMemory("manga-detail", detailScrollRef, isDetail);
+  useScrollMemory(`manga:${isDetail ? mode.mangaId : ""}`, detailScrollRef, isDetail);
 
   const openMangaItem = (item: MangaSummary) => {
     setMode({ screen: "detail", mangaId: item.id });
@@ -415,6 +415,7 @@ export function MangaView() {
 
       {isDetail && (
         <main
+          key={mode.mangaId}
           ref={detailScrollRef}
           className="flex-1 overflow-y-auto overflow-x-hidden px-12 pb-16 pt-24"
         >
