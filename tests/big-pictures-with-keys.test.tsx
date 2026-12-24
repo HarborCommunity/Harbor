@@ -8,6 +8,9 @@ import { evaluateModule, withDomPage, type DomPage } from "./helpers/module-dom.
 
 const noop = () => {};
 const nothing = () => null;
+/** What a picture hands to the menu of the right mouse button. */
+const menus = new Set<Element>();
+const forMenu = (el: Element | null) => void (el && menus.add(el));
 const quiet = new Proxy({}, { get: () => nothing, has: () => true });
 const button = ({ active }: { active: unknown }) => <button>{String(active)}</button>;
 const everywhere: Record<string, unknown> = {
@@ -25,8 +28,8 @@ const everywhere: Record<string, unknown> = {
     useMangaFavorites: () => ({ toggle: noop }),
     useIsMangaFavorite: noop,
   },
-  "@/lib/use-manga-context": { useMangaContext: () => ({ ref: noop }) },
-  "@/lib/context-menu": { useContextTarget: () => noop, useHeroContext: nothing },
+  "@/lib/use-manga-context": { useMangaContext: () => ({ ref: forMenu }) },
+  "@/lib/context-menu": { useContextTarget: () => forMenu, useHeroContext: nothing },
   "./anime-hero-art-fallback": { useArtFallback: () => ({}) },
   "./anime-hero/use-hero-logos": { useHeroLogos: () => ({}) },
   "./featured-banner/big-card-stack": { BigCardStack: button },
@@ -143,6 +146,16 @@ for (const [file, part, props] of pictures)
       assert.ok(page.innerHTML !== before, "it did not turn on when the keys had left");
     }));
 
+const WITH_MENU = ["views/ebook.tsx", "views/manga/manga-hero.tsx"];
+for (const [file, part, props] of pictures.filter(([name]) => WITH_MENU.includes(name)))
+  test(`${file}: the menu of the right mouse button still knows the picture`, () =>
+    withDomPage(async ({ document, render }) => {
+      menus.clear();
+      await render(component(file, part, props));
+      const button = document.querySelector("button")!;
+      assert.ok([...menus].some((picture) => picture.contains(button)));
+    }));
+
 const SLIDERS = ["components/cinema-hero.tsx", "components/hero-carousel.tsx"];
 for (const [file, part, props] of pictures.filter(([name]) => SLIDERS.includes(name)))
   test(`${file}: the Tab key reaches only the slide that is shown`, () =>
@@ -163,6 +176,13 @@ for (const [file, part, props] of pictures.filter(([name]) => SLIDERS.includes(n
 // its edge pushes the picture away, and no wheel brings it back. A frame that clips cannot.
 const UTILITIES = ".overflow-hidden { overflow: hidden } .overflow-clip { overflow: clip }";
 const styles = (file: string) => readFileSync(`src/views/${file}`, "utf8");
+const SEASON =
+  styles("games/games-discovery-refinement.css") + styles("games/game-explore-polish.css");
+const season = (look: string) => (
+  <div className={`games-seasonal ${look}`}>
+    <div className="games-season-event" />
+  </div>
+);
 const star = { id: 1, name: "Somebody", department: "Acting", score: null, avgRating: null };
 const frames: [name: string, css: string, frame: string, part: () => ReactNode][] = [
   [
@@ -183,16 +203,8 @@ const frames: [name: string, css: string, frame: string, part: () => ReactNode][
     ".games-showcase",
     () => <section className="games-showcase" />,
   ],
-  [
-    "the season on Games",
-    styles("games/games-discovery-refinement.css"),
-    ".games-season-event",
-    () => (
-      <div className="games-seasonal">
-        <div className="games-season-event" />
-      </div>
-    ),
-  ],
+  ["the season on Games", SEASON, ".games-season-event", () => season("")],
+  ["the season on Games at Halloween", SEASON, ".games-season-event", () => season("is-halloween")],
   [
     "the picture on Music",
     styles("music/music-home.css"),
