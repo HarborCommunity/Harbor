@@ -64,6 +64,18 @@ async function withMenu(t, given, run) {
       },
       send: (type) =>
         act(() => document.body.dispatchEvent(new window.Event(type, { bubbles: true }))),
+      // JSDOM knows no pointer events of its own.
+      mouse: (type, clientX, pointerType = "mouse") =>
+        act(() => {
+          const e = new window.MouseEvent(type, { bubbles: true, clientX });
+          document.body.dispatchEvent(Object.assign(e, { pointerType }));
+        }),
+      // Nor does it lay anything out: the menu's place while it is open.
+      place: (offsetLeft) =>
+        Object.defineProperties(aside, {
+          offsetLeft: { value: offsetLeft },
+          offsetWidth: { value: 256 },
+        }),
     });
   });
 }
@@ -158,6 +170,34 @@ test("it waits for a window or a note over the page, wherever that lies", async 
     });
     t.mock.timers.reset();
   }
+});
+
+test("it does not slide in under a resting mouse, whose next click it would take", async (t) => {
+  const places = { "from the left": [0, 120, 300], "from the right": [768, 900, 500] };
+  for (const [name, [left, under, beside]] of Object.entries(places)) {
+    await withMenu(t, {}, async ({ open, wait, mouse, place }) => {
+      place(left);
+      await mouse("pointermove", under);
+      await wait(10_000);
+      assert.equal(open(), false, name);
+      await mouse("pointermove", beside);
+      await wait(1000);
+      assert.equal(open(), true, name);
+    });
+    t.mock.timers.reset();
+  }
+});
+
+test("a mouse that lay there before the page came counts as well, a finger does not", async (t) => {
+  await withMenu(t, {}, async ({ open, wait, mouse, place }) => {
+    place(0);
+    await mouse("pointerover", 120);
+    await wait(10_000);
+    assert.equal(open(), false);
+    await mouse("pointerover", 120, "touch");
+    await wait(1000);
+    assert.equal(open(), true);
+  });
 });
 
 test("it waits while the page is too busy to slide", async (t) => {
