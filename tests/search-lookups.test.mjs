@@ -202,6 +202,7 @@ async function mountSearch(
   return {
     asked: () => [...asked].sort(),
     addonsAsked: () => addonsAsked.at(-1),
+    settle: act,
     event: (name) => act(() => listeners.get(name)?.forEach((run) => run())),
     forget: () => asked.splice(0),
     results: () => data.results,
@@ -853,3 +854,20 @@ for (const event of ["harbor:addons-changed", "harbor:active-profile-changed"])
     await search.search("alien");
     assert.deepEqual(search.addonsAsked(), installed, "and the next ones");
   });
+
+test("a late answer about the add-ons of before is not kept for the next words", async (t) => {
+  const answers = [];
+  const search = await mountSearch(t, {
+    addons: () => new Promise((resolve) => void answers.push(resolve)),
+  });
+  const addon = (name) => ({ transportUrl: `https://${name}.example`, manifest: { id: name } });
+  await search.search("dune");
+  await search.event("harbor:active-profile-changed");
+  await search.pauseTyping();
+  assert.equal(answers.length, 2);
+  await search.settle(() => answers[1]([addon("second")]));
+  await search.settle(() => answers[0]([addon("first")]));
+  await search.search("alien");
+  assert.deepEqual(search.addonsAsked(), [addon("second")]);
+  assert.equal(answers.length, 2, "and they are not asked for again");
+});

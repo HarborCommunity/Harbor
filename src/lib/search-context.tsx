@@ -207,12 +207,12 @@ export function SearchProvider({ children }: { children: ReactNode }) {
   const cinemetaCacheRef = useRef<SearchCache<Awaited<ReturnType<typeof searchCinemeta>>>>(
     new Map(),
   );
-  const addonsRef = useRef<{ key: string | null; addons: Addon[] } | null>(null);
-  const ensureAddons = useCallback(async (): Promise<Addon[]> => {
-    if (addonsRef.current && addonsRef.current.key === authKey) return addonsRef.current.addons;
-    const a = await gatherCatalogAddons(authKey).catch(() => [] as Addon[]);
-    addonsRef.current = { key: authKey, addons: a };
-    return a;
+  const addonsRef = useRef<{ key: string | null; addons: Promise<Addon[]> } | null>(null);
+  const ensureAddons = useCallback((): Promise<Addon[]> => {
+    if (addonsRef.current?.key === authKey) return addonsRef.current.addons;
+    const addons = gatherCatalogAddons(authKey).catch(() => [] as Addon[]);
+    addonsRef.current = { key: authKey, addons };
+    return addons;
   }, [authKey]);
 
   useEffect(
