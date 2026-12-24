@@ -1035,3 +1035,78 @@ test("a private scope does not accept a checkpoint that only the shared store ho
     await h.dispose();
   }
 });
+
+const pill = () => document.querySelector("#app")!.textContent ?? "";
+
+test("the time left never turns into the title of the episode in front of the user", async () => {
+  let answer: (episodes: unknown[]) => void = () => {};
+  const waiting = new Promise<unknown[]>((resolve) => (answer = resolve));
+  const h = harness(null, { seasonEpisodes: waiting as unknown as unknown[] });
+  try {
+    await h.render();
+    assert.ok(!pill().includes("m left"), "the title is still being looked up");
+    await React.act(async () => answer([{ episode: 3, name: "The Fly" }]));
+    await h.flush();
+    assert.ok(pill().includes("The Fly"));
+    assert.ok(!pill().includes("m left"));
+  } finally {
+    await h.dispose();
+  }
+});
+
+test("an episode without a title shows the time left once that is known", async () => {
+  const h = harness(null, { seasonEpisodes: [{ episode: 3 }] });
+  try {
+    await h.render();
+    await h.flush();
+    assert.ok(pill().includes("m left"));
+  } finally {
+    await h.dispose();
+  }
+});
+
+test("a film shows the time left at once", async () => {
+  const h = harness(null, {
+    item: {
+      _id: "film",
+      type: "movie",
+      name: "Film",
+      state: { duration: 600000, timeOffset: 90000 },
+    },
+    seasonEpisodes: new Promise(() => {}) as unknown as unknown[],
+  });
+  try {
+    await h.render();
+    assert.ok(pill().includes("m left"));
+  } finally {
+    await h.dispose();
+  }
+});
+
+test("a card that comes back shows the title it already knows", async () => {
+  const item = {
+    _id: "returning",
+    type: "series",
+    name: "Returning",
+    state: { season: 1, episode: 1, duration: 600000, timeOffset: 90000 },
+  };
+  const answers: { item: typeof item; seasonEpisodes: unknown } = {
+    item,
+    seasonEpisodes: [{ episode: 1, name: "Pilot" }],
+  };
+  const h = harness(null, answers as Parameters<typeof harness>[1]);
+  try {
+    await h.render();
+    await h.flush();
+    answers.seasonEpisodes = new Promise(() => {});
+    h.setItem({ ...item, _id: "other" });
+    await h.render();
+    await h.flush();
+    assert.ok(!pill().includes("Pilot"), "another card does not get this title");
+    h.setItem(item);
+    await h.render();
+    assert.ok(pill().includes("Pilot"), "known before the lookup answers again");
+  } finally {
+    await h.dispose();
+  }
+});
