@@ -127,7 +127,10 @@ export function MobileMovies() {
     const [first, ...below] = shownRows.map((r) => ({ ...r, metas: dedupeMetas(r.metas) }));
     const ranked = first?.metas.length >= 6 ? first.metas.slice(0, 10) : [];
     // Without a TMDB key the rows are one chart, cut by genre.
-    return { ranked, rails: below[0]?.limit ? withoutRepeats(below, [], ranked) : below };
+    const rails = below[0]?.limit
+      ? withoutRepeats(below, { order: [], hidden: [] }, ranked)
+      : below;
+    return { ranked, rails };
   }, [shownRows]);
 
   if (loading && rows.length === 0) {

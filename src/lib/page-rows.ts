@@ -32,7 +32,10 @@ export function savePageRows(page: string, c: PageRowCustomization): void {
   }
 }
 
-export function orderedRowKeys(available: string[], c: PageRowCustomization): string[] {
+export function orderedRowKeys(
+  available: string[],
+  c: Pick<PageRowCustomization, "order">,
+): string[] {
   const set = new Set(available);
   const out: string[] = [];
   for (const k of c.order) if (set.has(k)) out.push(k);

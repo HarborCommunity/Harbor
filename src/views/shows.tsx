@@ -277,7 +277,7 @@ export function Shows({ active = true }: { active?: boolean }) {
   const top10 = useMemo(() => shownTrending.slice(0, 10), [shownTrending]);
 
   const restRows = useMemo(() => {
-    if (rows[0]?.limit) return withoutRepeats(rows, pageRows.custom.hidden, hero);
+    if (rows[0]?.limit) return withoutRepeats(rows, pageRows.custom, hero);
     const seen = new Set<string>();
     for (const m of hero) seen.add(m.id);
     return rows

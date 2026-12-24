@@ -2,11 +2,17 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as React from "react";
 import { listPager } from "../src/lib/list-pager.ts";
+import * as pageRows from "../src/lib/page-rows.ts";
 import * as progressiveRows from "../src/lib/progressive-rows.ts";
 import { evaluateModule, withDomPage } from "./helpers/module-dom.ts";
 
 type Title = { id: string; type: string; name: string; background?: string };
-type PageRow = { key: string; metas: Title[]; fetcher?: (page: number) => Promise<Title[]> };
+type PageRow = {
+  key: string;
+  title: string;
+  metas: Title[];
+  fetcher?: (page: number) => Promise<Title[]>;
+};
 
 const titles = (from: number, to: number): Title[] =>
   Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => ({
@@ -17,10 +23,12 @@ const titles = (from: number, to: number): Title[] =>
   }));
 
 // What Cinemeta answers without a TMDB key: fifty titles per list, every genre list the same
-// chart cut by genre. The drama list opens with the very titles the first row shows.
+// chart cut by genre. The drama list opens with the very titles the first row shows, and drama and
+// action together hold all of its fifty.
 const CHARTS: Record<string, Title[]> = {
   top: titles(1, 50),
   Drama: [...titles(1, 32), ...titles(101, 118)],
+  Action: titles(33, 50),
   Comedy: [...titles(101, 110), ...titles(201, 240)],
 };
 
@@ -31,8 +39,9 @@ const none = () => [];
 type Module = Record<string, any>;
 
 type Guest = {
-  /** Rows the person has hidden before the page opens. */
+  /** Rows the person has hidden before the page opens, and the order they gave them. */
   hidden?: string[];
+  order?: string[];
   /** Rows the person hides while the page is open. */
   hideLater?: string[];
   /** With a TMDB key: the lists the page then asks for. */
@@ -43,12 +52,12 @@ type Guest = {
 async function guestRows(
   file: string,
   pageOf: (module: Module, show: (rows: PageRow[]) => void) => React.ComponentType,
-  { hidden: hiddenBefore = [], hideLater, specs }: Guest = {},
+  { hidden = [], order = [], hideLater, specs }: Guest = {},
 ): Promise<PageRow[]> {
-  let hidden = hiddenBefore;
+  let custom: pageRows.PageRowCustomization = { order, hidden, renamed: {} };
   let hide = (_keys: string[]) => {};
   let rows: PageRow[] = [];
-  const addRail = (key: string, metas: Title[]) => void rows.push({ key, metas });
+  const addRail = (key: string, metas: Title[]) => void rows.push({ key, title: key, metas });
   const show = (next: PageRow[]) => void (rows = next);
   const chart = async (genre?: string) => CHARTS[genre ?? "top"] ?? [];
   const movieSpecs = {
@@ -63,8 +72,7 @@ async function guestRows(
     "@/lib/progressive-rows": progressiveRows,
     "@/components/catalog/catalog-rows": {
       CatalogRows: (props: { rows: PageRow[] }) => {
-        // Drawn by the real one as well: a hidden row stays in the list and shows nothing.
-        show(props.rows.filter((row) => !hidden.includes(row.key)));
+        show(pageRows.applyPageRows(props.rows, custom, false));
         return null;
       },
     },
@@ -101,17 +109,12 @@ async function guestRows(
     "@/lib/i18n": { useT: () => (text: string) => text },
     "@/lib/view": { useScrollMemory: noop, useView: () => ({ openGrid: noop }) },
     "@/lib/page-rows": {
-      applyPageRows: (all: PageRow[]) => all.filter((row) => !hidden.includes(row.key)),
-      loadPageRows: () => ({ hidden, renamed: {} }),
-      hasPageRowChanges: () => false,
-      resetPageRows: noop,
+      ...pageRows,
+      loadPageRows: () => custom,
       usePageRows: () => {
-        const [custom, setCustom] = React.useState({ hidden });
-        hide = (keys) => {
-          hidden = keys;
-          setCustom({ hidden });
-        };
-        return { editMode: false, custom, persist: noop, setEditMode: noop };
+        const [now, setNow] = React.useState(custom);
+        hide = (keys) => setNow((custom = { ...custom, hidden: keys }));
+        return { editMode: false, custom: now, persist: noop, setEditMode: noop };
       },
     },
     "@/lib/page-collection-rows": { useCollectionRowsForPage: none },
@@ -216,6 +219,30 @@ for (const [page, rowsOf] of Object.entries(PAGES)) {
   });
 }
 
+for (const [page, rowsOf] of Object.entries(PAGES)) {
+  test(`${page}: a row moved to the top opens with the first titles of its list`, async () => {
+    const below = ["cinemeta-top", "cinemeta-genre-drama", "cinemeta-genre-action"];
+    const rows = await rowsOf({ order: ["cinemeta-genre-comedy", ...below] });
+    assert.deepEqual(
+      rows.map((row) => row.key),
+      ["cinemeta-genre-comedy", ...below],
+    );
+    assert.deepEqual(rows[0].metas, CHARTS.Comedy.slice(0, 30));
+    const ids = rows.flatMap((row) => row.metas.map((m) => m.id));
+    assert.equal(ids.length, new Set(ids).size, "still no title comes twice");
+  });
+
+  test(`${page}: a row moved below all of its titles keeps its list and does not go away`, async () => {
+    const above = ["cinemeta-genre-drama", "cinemeta-genre-action", "cinemeta-genre-comedy"];
+    const rows = await rowsOf({ order: [...above, "cinemeta-top"] });
+    assert.deepEqual(
+      rows.map((row) => row.key),
+      [...above, "cinemeta-top"],
+    );
+    assert.deepEqual(rows[3].metas, titles(1, 30));
+  });
+}
+
 for (const [file, name, top] of [
   ["mobile-shows", "MobileShows", "Top 10 Series Today"],
   ["mobile-movies", "MobileMovies", "Top 10 Movies Today"],
@@ -250,18 +277,20 @@ test("Movies with a TMDB key: the ten of a hidden Top 10 stay in the other rows"
   assert.deepEqual(await acclaim(["top10"]), titles(1, 20));
 });
 
-test("a row with fewer than four titles left is dropped and takes none of them along", () => {
+test("a row with fewer than four titles left shows its own list, a list of three is no row", () => {
   const rows = [
     { key: "a", metas: titles(1, 5) },
-    { key: "b", metas: [...titles(1, 5), ...titles(6, 8)] },
-    { key: "c", metas: [...titles(6, 9), ...titles(9, 9)] },
+    { key: "b", metas: titles(1, 8) },
+    { key: "c", metas: [...titles(6, 12), ...titles(12, 12)] },
+    { key: "d", metas: titles(20, 22) },
   ];
-  const kept = progressiveRows.withoutRepeats(rows, [], titles(1, 1));
+  const kept = progressiveRows.withoutRepeats(rows, { order: [], hidden: [] }, titles(1, 1));
   assert.deepEqual(
     kept.map((row) => [row.key, row.metas]),
     [
       ["a", titles(2, 5)],
-      ["c", titles(6, 9)],
+      ["b", titles(1, 8)],
+      ["c", titles(9, 12)],
     ],
   );
 });

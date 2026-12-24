@@ -289,7 +289,7 @@ export function useBpCatalogPage(kind: BpCatalogKind): BpCatalogPage {
   const rows = useMemo(() => {
     const specRows = withoutRepeats(
       built.rows.filter((row) => row.key !== "trending" || ranked.length === 0),
-      custom.hidden,
+      custom,
       ranked,
     );
     const titled = [...pinnedRows, ...collectionRows, ...specRows].map((r) => ({
