@@ -66,6 +66,7 @@ function kitsuFixture(fetch) {
         "@/lib/safe-fetch": { safeFetch: fetch },
         "@/lib/addons-store/adult-filter": { adultContentHidden: () => false },
         "@/lib/episode-text-language": language,
+        "@/lib/html-text": { decodeEntities: (text) => text },
         "./source-fingerprint": { sourceFingerprint: (value) => JSON.stringify(value) },
       },
       { Date: { now: () => now } },
@@ -405,8 +406,8 @@ function detailFixture(options = {}) {
         return new Map([["2:1", 8.2]]);
       },
     },
-      // Airing dates have an isolated suite; keep cache/performance fixtures offline.
-      "@/lib/anilist/next-airing": { fetchAnilistAiringSchedule: async () => null },
+    // Airing dates have an isolated suite; keep cache/performance fixtures offline.
+    "@/lib/anilist/next-airing": { fetchAnilistAiringSchedule: async () => null },
     "@/lib/providers/anizip": { aniZipByKitsu: async () => ({ mappings: { imdb_id: "tt1" } }) },
     "@/lib/providers/anime-episode-build": {
       buildKitsuEpisodes: () => episodes.map((ep) => ({ ...ep })),

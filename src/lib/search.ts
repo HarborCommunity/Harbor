@@ -17,6 +17,7 @@ import type { StoredPlaylist } from "@/lib/iptv/playlists-store";
 import { arabicAwareMatch } from "@/lib/iptv/rtl";
 import { loadStoredSettings } from "@/lib/settings/load";
 import { safeFetch } from "@/lib/safe-fetch";
+import { decodeEntities } from "@/lib/html-text";
 import { anilistAnimeSearch } from "@/lib/anilist/browse";
 import { settleSearchSource } from "./search-request-guard";
 import type { MangaSummary } from "@/lib/manga/model";
@@ -220,7 +221,8 @@ async function kitsuAnimeSearch(
         year: at.startDate ? at.startDate.slice(0, 4) : null,
         poster: at.posterImage?.medium ?? at.posterImage?.large ?? null,
         background: at.coverImage?.large ?? null,
-        overview: at.synopsis ?? "",
+        // Plain text with a few HTML codes in it, so a "<" is a letter here and no tag.
+        overview: decodeEntities(at.synopsis ?? ""),
         score: at.averageRating ? Number(at.averageRating) / 10 : 0,
       };
     });

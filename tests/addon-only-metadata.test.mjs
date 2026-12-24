@@ -215,6 +215,7 @@ test("search distinguishes addon-only mode from an actual TMDB outage with a sav
     "@/lib/iptv/rtl": {},
     "@/lib/settings/load": { loadStoredSettings: () => ({ translateTitles: false }) },
     "@/lib/safe-fetch": {},
+    "@/lib/html-text": {},
     "@/lib/anilist/browse": {},
   });
   const disabled = await search.searchAll("saved-key", "Batman");
@@ -261,6 +262,7 @@ test("translated TMDB search starts both language lookups before either can fini
     "@/lib/iptv/rtl": {},
     "@/lib/settings/load": { loadStoredSettings: () => ({ translateTitles: true }) },
     "@/lib/safe-fetch": {},
+    "@/lib/html-text": {},
     "@/lib/anilist/browse": {},
   });
   const pending = search.searchAll("fixture", "Batman");

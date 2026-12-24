@@ -9,7 +9,9 @@ import { anilistFranchise } from "../src/lib/anilist/relations.ts";
 import { anilistMediaToMeta } from "../src/lib/anilist/to-meta.ts";
 import { ebookDetail } from "../src/lib/ebook/api.ts";
 import { decodeEntities } from "../src/lib/html-text.ts";
+import { kitsuAnime, kitsuEpisodes, kitsuSimilarByGenres } from "../src/lib/providers/kitsu.ts";
 import { tvmazeEpisodes } from "../src/lib/providers/tvmaze.ts";
+import { searchAnime } from "../src/lib/search.ts";
 
 const RAW =
   "<br>\n<i>They</i> are called &ldquo;Spider Riders&rdquo;.<br><br>The spy &lt;Twilight&gt; &amp; Ky&#333;ko&#039;s cat &#x2014; &amp;lt;3 &unknown;";
@@ -34,7 +36,17 @@ globalThis.fetch = async (input, init) => {
   let body = {};
   if (url.includes("tvmaze"))
     body = [{ season: 1, number: 1, airdate: "2026-01-01", summary: RAW }];
-  else if (query.includes("airingSchedules"))
+  else if (url.includes("kitsu.io")) {
+    const one = {
+      id: "7",
+      attributes: {
+        canonicalTitle: "Danmachi",
+        synopsis: "Bell &amp; Hestia play <Orario>.\n\nIt&rsquo;s late.",
+      },
+    };
+    // Only the question for one title is answered with one, every other with a list.
+    body = { data: /\/anime\/\d+\?/.test(url) ? one : [one] };
+  } else if (query.includes("airingSchedules"))
     body = {
       data: {
         Page: {
@@ -71,6 +83,19 @@ for (const [place, read] of Object.entries(places)) {
   test(`a description in ${place} shows letters, not the codes for them`, async () => {
     // Where a line ends is each place's own choice.
     assert.equal((await read()).replace(/\s+/g, " "), TEXT);
+  });
+}
+
+const kitsuPlaces = {
+  "the search": async () =>
+    (await searchAnime("spider")).find((hit) => hit.kitsuId === 7)?.overview,
+  "the page of a title": async () => (await kitsuAnime(7))?.synopsis,
+  "similar titles": async () => (await kitsuSimilarByGenres(["action"], 1))[0]?.description,
+  "an episode": async () => (await kitsuEpisodes(7))[0]?.synopsis,
+};
+for (const [place, read] of Object.entries(kitsuPlaces)) {
+  test(`a story from Kitsu shows letters too, and keeps its plain text: ${place}`, async () => {
+    assert.equal(await read(), "Bell & Hestia play <Orario>.\n\nIt’s late.");
   });
 }
 
