@@ -21,7 +21,8 @@ function loadPersonNameCache() {
     const raw = localStorage.getItem(PERSON_NAME_KEY);
     if (raw) {
       const obj = JSON.parse(raw) as Record<string, number | null>;
-      for (const [k, v] of Object.entries(obj)) personNameCache.set(k, v);
+      // "None" is asked for again after a restart: TMDB may know the name by now.
+      for (const [k, v] of Object.entries(obj)) if (v) personNameCache.set(k, v);
     }
   } catch {
     /* ignore */
@@ -67,7 +68,8 @@ export async function tmdbPersonIdByName(
         known_for_department?: string;
       }>;
     }>(key, "search/person", { query: name, include_adult: "false" });
-    const all = data?.results ?? [];
+    if (!data) return null;
+    const all = data.results ?? [];
     const ranked = [...all].sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0));
     let chosen = ranked[0];
     if (preferDept) {
