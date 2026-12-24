@@ -56,81 +56,62 @@ function animeHero(logos: Record<string, string>) {
   }>;
 }
 
-/** Runs with an `Image` that writes down what is fetched ahead. */
-async function withFetchedAhead(run: (fetched: string[]) => Promise<void>) {
-  const g = globalThis as Record<string, unknown>;
-  const previous = g.Image;
-  const fetched: string[] = [];
-  g.Image = class {
-    set src(url: string) {
-      fetched.push(url);
-    }
-  };
-  try {
-    await run(fetched);
-  } finally {
-    g.Image = previous;
-  }
-}
-
 test("the logo of one anime does not stand over the next one", async () => {
   const list = slides(3);
   const AnimeHero = animeHero(Object.fromEntries(list.map((m, i) => [m.id, logoOf(i)])));
-  await withFetchedAhead(() =>
-    withDomPage(async ({ document, window, render, act }) => {
-      await render(<AnimeHero slides={list} topPicks={[]} />);
-      const shown = () => document.querySelector<HTMLImageElement>('img[alt^="Anime"]');
-      const loaded = (img: HTMLImageElement) =>
-        act(() => void img.dispatchEvent(new window.Event("load")));
+  await withDomPage(async ({ document, window, render, act }) => {
+    await render(<AnimeHero slides={list} topPicks={[]} />);
+    const shown = () => document.querySelector<HTMLImageElement>('img[alt^="Anime"]');
+    const loaded = (img: HTMLImageElement) =>
+      act(() => void img.dispatchEvent(new window.Event("load")));
 
-      const first = shown();
-      assert.ok(first, "the first title has a logo");
-      await loaded(first);
-      assert.equal(first.style.opacity, "1");
+    const first = shown();
+    assert.ok(first, "the first title has a logo");
+    await loaded(first);
+    assert.equal(first.style.opacity, "1");
 
-      await act(() => document.querySelector<HTMLButtonElement>('[data-turn="right"]')?.click());
-      const second = shown();
-      assert.ok(second);
-      assert.equal(second.alt, "Anime 1");
-      assert.equal(second.style.opacity, "0", "nothing shows until the new logo has arrived");
-      await loaded(second);
-      assert.equal(second.style.opacity, "1");
-    }),
-  );
+    await act(() => document.querySelector<HTMLButtonElement>('[data-turn="right"]')?.click());
+    const second = shown();
+    assert.ok(second);
+    assert.equal(second.alt, "Anime 1");
+    assert.equal(second.style.opacity, "0", "nothing shows until the new logo has arrived");
+    await loaded(second);
+    assert.equal(second.style.opacity, "1");
+  });
 });
 
 test("a title keeps its logo on screen while a better one for it loads", async () => {
   const [only] = slides(1);
   const logos: Record<string, string> = { [only.id]: logoOf(0) };
   const AnimeHero = animeHero(logos);
-  await withFetchedAhead(() =>
-    withDomPage(async ({ document, window, render, act }) => {
-      await render(<AnimeHero slides={[only]} topPicks={[]} />);
-      const logo = document.querySelector<HTMLImageElement>('img[alt="Anime 0"]');
-      assert.ok(logo);
-      await act(() => void logo.dispatchEvent(new window.Event("load")));
+  await withDomPage(async ({ document, window, render, act }) => {
+    await render(<AnimeHero slides={[only]} topPicks={[]} />);
+    const logo = document.querySelector<HTMLImageElement>('img[alt="Anime 0"]');
+    assert.ok(logo);
+    await act(() => void logo.dispatchEvent(new window.Event("load")));
 
-      logos[only.id] = logoOf(9);
-      await render(<AnimeHero slides={[{ ...only }]} topPicks={[]} />);
-      const after = document.querySelector<HTMLImageElement>('img[alt="Anime 0"]');
-      assert.equal(after?.getAttribute("src"), logoOf(9));
-      assert.equal(after?.style.opacity, "1");
-    }),
-  );
+    logos[only.id] = logoOf(9);
+    await render(<AnimeHero slides={[{ ...only }]} topPicks={[]} />);
+    const after = document.querySelector<HTMLImageElement>('img[alt="Anime 0"]');
+    assert.equal(after?.getAttribute("src"), logoOf(9));
+    assert.equal(after?.style.opacity, "1");
+  });
 });
 
 test("the logos of the next titles are fetched before their slide comes", async () => {
   const list = slides(9);
   const AnimeHero = animeHero(Object.fromEntries(list.map((m, i) => [m.id, logoOf(i)])));
-  await withFetchedAhead((fetched) =>
-    withDomPage(async ({ document, render, act }) => {
-      await render(<AnimeHero slides={list} topPicks={[]} />);
-      const near = new Set(fetched);
-      for (const i of [1, 2, 3]) assert.ok(near.has(logoOf(i)), `title ${i} comes soon`);
-      assert.ok(!near.has(logoOf(6)), "a title far away waits");
+  await withDomPage(async ({ document, render, act }) => {
+    await render(<AnimeHero slides={list} topPicks={[]} />);
+    // Hidden elements, not `new Image()`: some hosts forbid the browser to keep the file, so
+    // only an element that stays on the page saves the second download.
+    const ahead = (i: number) => document.querySelector(`img[hidden][src="${logoOf(i)}"]`);
+    for (const i of [1, 2, 3]) assert.ok(ahead(i), `title ${i} comes soon`);
+    assert.ok(!ahead(6), "a title far away waits");
 
-      await act(() => document.querySelector<HTMLButtonElement>('[data-turn="right"]')?.click());
-      assert.ok(fetched.includes(logoOf(4)));
-    }),
-  );
+    const third = ahead(3);
+    await act(() => document.querySelector<HTMLButtonElement>('[data-turn="right"]')?.click());
+    assert.ok(ahead(4));
+    assert.ok(ahead(3) === third, "what is loaded stays when the slides move on");
+  });
 });
