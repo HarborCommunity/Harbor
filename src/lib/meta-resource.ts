@@ -5,6 +5,7 @@ import { addonAccepts, gatherCatalogAddons, cachedUserAddons, type Addon } from 
 import { filterEnabled, loadInstalled } from "./addon-store";
 import { readActiveStremioAuthKey } from "./auth";
 import { lruSet } from "./cache";
+import { recentFailures } from "./recent-failures";
 import { addonOnlyMetadata } from "./metadata-policy";
 import {
   orderedMetadataAddons,
@@ -23,8 +24,12 @@ export const PREFERRED_TEXT_SCORE = 1000;
 export type PreferredVideo = NonNullable<Meta["videos"]>[number];
 
 const preferredCache = new Map<string, Promise<Meta | null>>();
+const preferredMisses = recentFailures(PREFERRED_CACHE_MAX);
 if (typeof window !== "undefined") {
-  window.addEventListener("harbor:addons-changed", () => preferredCache.clear());
+  window.addEventListener("harbor:addons-changed", () => {
+    preferredCache.clear();
+    preferredMisses.clear();
+  });
 }
 
 export function preferCustomMeta(): boolean {
@@ -135,9 +140,18 @@ export function preferredMeta(type: "movie" | "series", id: string): Promise<Met
   const key = JSON.stringify([authKey, addonOnlyMetadata(), readMetadataAddonOrder(), type, id]);
   const cached = preferredCache.get(key);
   if (cached) return cached;
+  if (preferredMisses.has(key)) return Promise.resolve(null);
   const pending = resolveMeta(authKey, type, id)
     .then((full) => (full?.addonOrigin ? full : null))
-    .catch(() => null);
+    .catch(() => null)
+    .then((full) => {
+      // An add-on that did not answer reads the same as one without this title.
+      if (!full && preferredCache.get(key) === pending) {
+        preferredCache.delete(key);
+        preferredMisses.add(key);
+      }
+      return full;
+    });
   lruSet(preferredCache, key, pending, PREFERRED_CACHE_MAX);
   return pending;
 }

@@ -1,4 +1,5 @@
 import * as addonUrl from "../src/lib/addon-url.ts";
+import { recentFailures } from "../src/lib/recent-failures.ts";
 // @ts-expect-error Node-only tests
 import assert from "node:assert/strict";
 // @ts-expect-error Node-only tests
@@ -83,6 +84,7 @@ function resolver() {
     "./cache": {
       lruSet: (map: Map<string, unknown>, key: string, value: unknown) => map.set(key, value),
     },
+    "./recent-failures": { recentFailures },
   };
   const code = ts.transpileModule(readFileSync("src/lib/meta-resource.ts", "utf8"), {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
