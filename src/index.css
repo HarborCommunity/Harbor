@@ -3550,7 +3550,23 @@ html[data-theme-layout="minui"] .harbor-together-pill {
   opacity: 1;
 }
 /* A change of page (src/lib/page-handover.ts): the old page lies over the new one until that has
-   something to show. A page of its own size, so that nothing in it moves. */
+   something to show. A page of its own size, so that nothing in it moves. The sizes are not handed
+   down: everything in the page would be styled anew for them. */
+@property --page-left {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --page-width {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 100%;
+}
+@property --page-height {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 100%;
+}
 [data-page-leaving] {
   display: flex !important;
   flex-direction: column;
@@ -3568,12 +3584,18 @@ html[data-theme-layout="minui"] .harbor-together-pill {
   opacity: 0;
   transition: opacity 140ms ease-in;
 }
-/* The second click of a double click is not for a page nobody sees yet. */
-[data-page-arriving="waiting"] > * {
+[data-page-part="waiting"] {
   opacity: 0 !important;
-  pointer-events: none !important;
 }
-[data-page-arriving="shown"] > * {
+/* The second click of a double click is not for a page nobody sees yet. A sheet over it and not
+   pointer-events: everything in the page would inherit that, and be styled anew when it is shown. */
+[data-page-arriving="waiting"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+}
+[data-page-part="shown"] {
   animation: harbor-page-arrive 90ms ease-out;
 }
 @keyframes harbor-page-arrive {
