@@ -6,7 +6,7 @@ import { LATER, cacheParts, flaky } from "./helpers/flaky-service.ts";
 const NOW = Date.UTC(2026, 9, 10);
 const day = "2026-10-12";
 const title = (id: string, type: string) => ({ id, type, name: id, mtime: 0, temp: false });
-const setUp = (t: any, parts: Record<string, unknown>) => {
+const load = (t: any, parts: Record<string, unknown>) => {
   t.mock.timers.enable({ apis: ["Date"], now: NOW });
   const { resolveSavedCalendar } = evaluateModule(
     "src/lib/calendar-library.ts",
@@ -16,6 +16,10 @@ const setUp = (t: any, parts: Record<string, unknown>) => {
       ...parts,
     }),
   );
+  return resolveSavedCalendar;
+};
+const setUp = (t: any, parts: Record<string, unknown>) => {
+  const resolveSavedCalendar = load(t, parts);
   return async (id: string, type: string) => {
     let unanswered = 0;
     const onUnanswered = () => (unanswered += 1);
@@ -49,6 +53,92 @@ test("a film TMDB did not answer for comes back a minute later", async (t) => {
   assert.equal(tmdb.asked.length, 1, "not again within the minute");
   t.mock.timers.tick(LATER);
   assert.deepEqual(await look("tmdb:movie:5", "movie"), [1, 0]);
+});
+
+const list = (type: string, ids: string[]) => ids.map((id) => title(id, type));
+const ids = (make: (i: number) => string) => Array.from({ length: 80 }, (_, i) => make(i + 1));
+
+test("a large library does not ask a dead TMDB for every title", async (t) => {
+  let up = false;
+  let asked = 0;
+  const answer = (value: object) => async (_key: string, id: number) => {
+    asked += 1;
+    return up ? { ...value, name: `Title ${id}` } : null;
+  };
+  const episodes = [{ season: 1, number: 1, name: "", airDate: day }];
+  const resolve = load(t, {
+    "./providers/tmdb/tmdb-calendar": {
+      tmdbMovieRelease: answer({ releaseDate: day }),
+      tmdbTvUpcoming: answer({ episodes }),
+    },
+  });
+  const all = [
+    ...list(
+      "movie",
+      ids((i) => `tmdb:movie:${i}`),
+    ),
+    ...list(
+      "series",
+      ids((i) => `tmdb:tv:${i}`),
+    ),
+  ];
+  const look = async () => {
+    let unanswered = 0;
+    const onUnanswered = () => (unanswered += 1);
+    const items = await resolve(all, 2026, 9, { tmdbKey: "key", onUnanswered });
+    return [items.length, unanswered];
+  };
+  assert.deepEqual(await look(), [0, 160], "each title counts as missing");
+  assert.ok(asked <= 12, `${asked} questions, 12 at once`);
+  up = true;
+  t.mock.timers.tick(LATER);
+  assert.deepEqual(await look(), [160, 0]);
+});
+
+test("titles nobody knows do not keep the rest of the library out for good", async (t) => {
+  const resolve = load(t, {
+    "./providers/tmdb/tmdb-calendar": {
+      tmdbMovieRelease: async (_key: string, id: number) =>
+        id > 78 ? { name: `Film ${id}`, releaseDate: day } : null,
+    },
+  });
+  const all = list(
+    "movie",
+    ids((i) => `tmdb:movie:${i}`),
+  );
+  let found = 0;
+  for (let visit = 0; visit < 14 && !found; visit += 1)
+    found = (await resolve(all, 2026, 9, { tmdbKey: "key" })).length;
+  assert.equal(found, 2);
+});
+
+test("a TMDB that answered once is asked for the whole library", async (t) => {
+  const resolve = load(t, {
+    "./providers/tmdb/tmdb-calendar": {
+      tmdbMovieRelease: async (_key: string, id: number) =>
+        id === 1 || id > 78 ? { name: `Film ${id}`, releaseDate: day } : null,
+    },
+  });
+  const all = list(
+    "movie",
+    ids((i) => `tmdb:movie:${i}`),
+  );
+  assert.equal((await resolve(all, 2026, 9, { tmdbKey: "key" })).length, 3);
+});
+
+test("a dead TMDB does not keep the titles away that Cinemeta knows", async (t) => {
+  const videos = [{ season: 1, episode: 1, released: day }];
+  const resolve = load(t, {
+    "./cinemeta": {
+      meta: async (_type: string, id: string) => (id > "tt40" ? { name: id, videos } : null),
+    },
+    "./providers/tmdb/tmdb-calendar": { tmdbFindByImdb: async () => ({ tvId: null }) },
+  });
+  const all = list("series", ["tt11", "tt12", "tt13", "tt14", "tt15", "tt16", "tt41", "tt42"]);
+  let found = 0;
+  for (let visit = 0; visit < 2 && found < 2; visit += 1)
+    found = (await resolve(all, 2026, 9, { tmdbKey: "key" })).length;
+  assert.equal(found, 2);
 });
 
 test("a film that is long out is not asked for every minute", async (t) => {

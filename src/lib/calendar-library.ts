@@ -136,18 +136,41 @@ export function applyAnilistCalendarDates(
   }
 }
 
+type Service = "anizip" | "cinemeta" | "tmdb" | "tvmaze";
+/** One question to a service: `null`, also for a failure, is no answer. */
+type Ask = <T>(service: Service, question: () => Promise<T | null>) => Promise<T | null>;
+
+/** The questions of one look at the calendar. `skipped`: the last one for a title was not asked. */
+function questions(firstGroup: number) {
+  const silent = new Map<Service, number>();
+  const alive = new Set<Service>();
+  return (title: { skipped: boolean }): Ask =>
+    async (service, question) => {
+      // A service that answers nothing in the first group is down: the rest is not asked.
+      title.skipped = !alive.has(service) && (silent.get(service) ?? 0) >= firstGroup;
+      if (title.skipped) return null;
+      const answer = await question().catch(() => null);
+      if (answer === null) silent.set(service, (silent.get(service) ?? 0) + 1);
+      else alive.add(service);
+      return answer;
+    };
+}
+
 async function animeUpcoming(
   id: string,
   inWindow: (date: string) => boolean,
   tmdbKey: string,
+  ask: Ask,
 ): Promise<ResolvedSeries | null> {
   const numId = animeNumericId(id);
   if (numId == null) return null;
-  const mapping = id.startsWith("kitsu:")
-    ? await aniZipByKitsu(numId)
-    : id.startsWith("mal:")
-      ? await aniZipByMal(numId)
-      : await aniZipByAnilist(numId);
+  const mapping = await ask("anizip", () =>
+    id.startsWith("kitsu:")
+      ? aniZipByKitsu(numId)
+      : id.startsWith("mal:")
+        ? aniZipByMal(numId)
+        : aniZipByAnilist(numId),
+  );
   if (!mapping?.episodes) return null;
   const episodes: ResolvedEpisode[] = [];
   for (const [k, ep] of Object.entries(mapping.episodes)) {
@@ -185,7 +208,7 @@ async function animeUpcoming(
   const tmdbId = mapping.mappings?.themoviedb_id;
   const numTmdbId = typeof tmdbId === "string" ? Number(tmdbId) : tmdbId;
   if (tmdbKey && numTmdbId != null && Number.isFinite(numTmdbId)) {
-    poster = await tmdbTvPoster(tmdbKey, numTmdbId).catch(() => null);
+    poster = await ask("tmdb", () => tmdbTvPoster(tmdbKey, numTmdbId));
   }
   return {
     name: mapping.titles?.en ?? mapping.titles?.["x-jat"] ?? "",
@@ -199,21 +222,32 @@ async function tmdbSeries(
   id: string,
   inWindow: (date: string) => boolean,
   tmdbKey: string,
+  ask: Ask,
 ): Promise<ResolvedSeries | null> {
   let tvId: number | null = null;
   if (id.startsWith("tmdb:tv:")) tvId = Number(id.split(":")[2]);
-  else if (id.startsWith("tt")) tvId = (await tmdbFindByImdb(tmdbKey, id.split(":")[0])).tvId;
+  else if (id.startsWith("tt"))
+    tvId = (await findByImdb(tmdbKey, id.split(":")[0], ask))?.tvId ?? null;
   if (tvId == null || !Number.isFinite(tvId)) return null;
-  return tmdbTvUpcoming(tmdbKey, tvId, inWindow);
+  const known = tvId;
+  return ask("tmdb", () => tmdbTvUpcoming(tmdbKey, known, inWindow));
+}
+
+function findByImdb(tmdbKey: string, imdb: string, ask: Ask) {
+  return ask("tmdb", async () => {
+    const found = await tmdbFindByImdb(tmdbKey, imdb);
+    return found.tvId == null && found.movieId == null ? null : found;
+  });
 }
 
 async function cinemetaSeriesUpcoming(
   id: string,
   inWindow: (date: string) => boolean,
+  ask: Ask,
 ): Promise<ResolvedSeries | null> {
   const imdb = id.startsWith("tt") ? id.split(":")[0] : null;
   if (!imdb) return null;
-  const m = await cinemetaMeta("series", imdb).catch(() => null);
+  const m = await ask("cinemeta", () => cinemetaMeta("series", imdb));
   if (!m?.videos) return null;
   const episodes: ResolvedEpisode[] = [];
   for (const v of m.videos) {
@@ -288,17 +322,18 @@ async function seriesUpcoming(
   tmdbKey: string,
   year: number,
   month: number,
+  ask: Ask,
 ): Promise<ResolvedSeries | null> {
-  if (isAnimeId(c.id)) return animeUpcoming(c.id, inWindow, tmdbKey);
+  if (isAnimeId(c.id)) return animeUpcoming(c.id, inWindow, tmdbKey, ask);
   if (c.id.startsWith("tt")) {
-    const cm = await cinemetaSeriesUpcoming(c.id, inWindow);
+    const cm = await cinemetaSeriesUpcoming(c.id, inWindow, ask);
     if (cm) return correctCatalogAnimeAirings(c.id, cm, year, month);
   }
   if (tmdbKey) {
-    const t = await tmdbSeries(c.id, inWindow, tmdbKey).catch(() => null);
+    const t = await tmdbSeries(c.id, inWindow, tmdbKey, ask);
     if (t) return correctCatalogAnimeAirings(c.id, t, year, month);
   } else if (c.id.startsWith("tt")) {
-    const up = await tvmazeUpcoming(c.id.split(":")[0], inWindow).catch(() => null);
+    const up = await ask("tvmaze", () => tvmazeUpcoming(c.id.split(":")[0], inWindow));
     if (up) {
       return correctCatalogAnimeAirings(
         c.id,
@@ -328,14 +363,16 @@ async function movieRelease(
   c: Candidate,
   inWindow: (date: string) => boolean,
   tmdbKey: string,
+  ask: Ask,
 ): Promise<ResolvedMovie | null> {
   const imdb = c.id.startsWith("tt") ? c.id.split(":")[0] : null;
   let movieId: number | null = null;
   if (c.id.startsWith("tmdb:movie:")) movieId = Number(c.id.split(":")[2]);
-  else if (imdb && tmdbKey) movieId = (await tmdbFindByImdb(tmdbKey, imdb)).movieId;
+  else if (imdb && tmdbKey) movieId = (await findByImdb(tmdbKey, imdb, ask))?.movieId ?? null;
 
   if (movieId != null && Number.isFinite(movieId) && tmdbKey) {
-    const m = await tmdbMovieRelease(tmdbKey, movieId);
+    const known = movieId;
+    const m = await ask("tmdb", () => tmdbMovieRelease(tmdbKey, known));
     if (!m) return null;
     if (!inWindow(m.releaseDate)) return "outside";
     return {
@@ -352,7 +389,7 @@ async function movieRelease(
     };
   }
   if (imdb) {
-    const m = await cinemetaMeta("movie", imdb);
+    const m = await ask("cinemeta", () => cinemetaMeta("movie", imdb));
     if (!m) return null;
     const date = (m.releaseDate ?? "").slice(0, 10);
     if (!inWindow(date)) return "outside";
@@ -541,14 +578,17 @@ export async function fetchLibraryCalendar(
 async function resolveCached<T>(
   cache: Map<string, { until: number; value: T }>,
   key: string,
-  resolve: () => Promise<T | null>,
+  asking: ReturnType<typeof questions>,
+  resolve: (ask: Ask) => Promise<T | null>,
 ): Promise<T | null> {
   const hit = cache.get(key);
   if (hit && Date.now() < hit.until) return hit.value;
   if (unanswered.has(key)) return null;
-  const value = await resolve().catch(() => null);
+  const title = { skipped: false };
+  const value = await resolve(asking(title)).catch(() => null);
   if (value === null) {
-    unanswered.add(key);
+    // A title that was not asked for has not missed: it is free at the next look.
+    if (!title.skipped) unanswered.add(key);
     return null;
   }
   unanswered.answered(key);
@@ -561,18 +601,22 @@ async function resolveSeriesCached(
   tmdbKey: string,
   year: number,
   month: number,
+  asking: ReturnType<typeof questions>,
 ): Promise<ResolvedSeries | null> {
   const cacheKey = `${c.id}:${year}-${month}`;
-  return resolveCached(seriesCache, cacheKey, () =>
-    seriesUpcoming(c, wideWindow(), tmdbKey, year, month),
+  return resolveCached(seriesCache, cacheKey, asking, (ask) =>
+    seriesUpcoming(c, wideWindow(), tmdbKey, year, month, ask),
   );
 }
 
 async function resolveMovieCached(
   c: SavedCandidate,
   tmdbKey: string,
+  asking: ReturnType<typeof questions>,
 ): Promise<ResolvedMovie | null> {
-  return resolveCached(movieCache, c.id, () => movieRelease(c, wideWindow(), tmdbKey));
+  return resolveCached(movieCache, c.id, asking, (ask) =>
+    movieRelease(c, wideWindow(), tmdbKey, ask),
+  );
 }
 
 type SeriesResolution = { c: SavedCandidate; r: ResolvedSeries | null };
@@ -701,12 +745,13 @@ export async function resolveSavedCalendar(
   opts.onCount?.(0, total);
 
   const seriesConc = opts.tmdbKey ? TMDB_CONCURRENCY : TVMAZE_CONCURRENCY;
+  const asking = questions(TMDB_CONCURRENCY);
   const [finalSeries, finalMovies] = await Promise.all([
     mapLimit(
       series,
       seriesConc,
       async (c) => {
-        const r = await resolveSeriesCached(c, opts.tmdbKey, year, month);
+        const r = await resolveSeriesCached(c, opts.tmdbKey, year, month, asking);
         if (r === null) opts.onUnanswered?.();
         step();
         return { c, r };
@@ -720,7 +765,7 @@ export async function resolveSavedCalendar(
       movies,
       TMDB_CONCURRENCY,
       async (c) => {
-        const r = await resolveMovieCached(c, opts.tmdbKey);
+        const r = await resolveMovieCached(c, opts.tmdbKey, asking);
         if (r === null) opts.onUnanswered?.();
         step();
         return r === "outside" ? null : r;

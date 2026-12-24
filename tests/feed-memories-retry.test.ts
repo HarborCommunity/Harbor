@@ -22,6 +22,7 @@ for (const [how, failure] of FAILURES)
     const { fetchAwardWinners } = evaluateModule(
       "src/lib/feed/award-winners.ts",
       quietImports({
+        ...cacheParts,
         "@/lib/config/endpoints": { HARBOR_API_BASE: "" },
         "@/lib/safe-fetch": { safeFetch: harbor.fetch },
       }),
@@ -43,6 +44,7 @@ test("award winners TMDB did not answer for are looked up again", async (t) => {
   const { fetchAwardWinners } = evaluateModule(
     "src/lib/feed/award-winners.ts",
     quietImports({
+      ...cacheParts,
       "@/lib/awards-history": {
         bundledAwardsVersion: () => 1,
         readAwardHistory: () => [{ entries }],
@@ -61,7 +63,7 @@ test("award winners TMDB did not answer for are looked up again", async (t) => {
   assert.equal(await count(), 0);
   up = true;
   assert.equal(await count(), 0);
-  assert.equal(asked, 24, "not again within the minute");
+  assert.equal(asked, 12, "the first group only, and not again within the minute");
   t.mock.timers.tick(LATER);
   assert.equal(await count(), 24);
 });

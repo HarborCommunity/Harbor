@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
+import { recentFailures } from "../src/lib/recent-failures.ts";
 
 function load(path, mocks = {}, globals = {}) {
   const source = readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -44,6 +45,7 @@ function winnersFeed() {
     {
       "@/lib/awards-history": awards,
       "@/lib/config/endpoints": { HARBOR_API_BASE: "https://hosted.invalid" },
+      "@/lib/recent-failures": { recentFailures },
       "@/lib/providers/tmdb": {
         tmdbSearchMovie: async (_key, title) => {
           lookups.push(title);
