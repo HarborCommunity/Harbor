@@ -554,8 +554,12 @@ function getActiveModal(target: HTMLElement | null): HTMLElement | null {
   );
   if (!owned || !isVisible(owned)) return visible[visible.length - 1] ?? null;
   // A window that came up over the one in use has the keys, wherever they still stand.
+  // One that fills the screen says so with a scope alone.
   const over = visible.filter(
-    (el) => el.matches('[aria-modal="true"]') && comesAfter(owned, el) && el !== owned,
+    (el) =>
+      el.matches('[aria-modal="true"], [data-tv-focus-scope]') &&
+      comesAfter(owned, el) &&
+      el !== owned,
   );
   return over[over.length - 1] ?? owned;
 }
