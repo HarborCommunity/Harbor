@@ -117,7 +117,7 @@ export function MobileFeatured({ items, onOpen }: { items: Meta[]; onOpen: (m: M
               type="button"
               aria-label={t("Go to featured item {n}", { n: i + 1 })}
               onClick={() => goTo(i)}
-              className={`h-1.5 rounded-full transition-all duration-300 ${
+              className={`relative h-1.5 rounded-full transition-all duration-300 before:absolute before:-inset-x-0.75 before:-inset-y-2.5 ${
                 i === active ? "w-5 bg-accent" : "w-1.5 bg-ink/20"
               }`}
             />

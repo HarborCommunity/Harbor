@@ -339,7 +339,7 @@ function AnimeHeroMobile({
                   setActive(i);
                   pausedUntil.current = Date.now() + 12000;
                 }}
-                className={`h-1.5 rounded-full transition-all duration-300 ${i === active ? "w-5 bg-accent" : "w-1.5 bg-ink/25"}`}
+                className={`relative h-1.5 rounded-full transition-all duration-300 before:absolute before:-inset-x-0.75 before:-inset-y-2.5 ${i === active ? "w-5 bg-accent" : "w-1.5 bg-ink/25"}`}
               />
             ))}
           </div>
