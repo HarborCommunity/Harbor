@@ -1194,3 +1194,22 @@ test("a button inside a card does its own work on Enter and leaves the card shut
   press("Enter");
   assert.deepEqual(done, ["install", "install", "card"]);
 });
+
+test("the keys start on what is just fading in, but not on what is not to be seen", async () => {
+  const own = { getAnimations: () => [{ playState: "running" }] };
+  await show(
+    <>
+      <button id="unseen" style={{ opacity: 0 }} data-at="100 100 80 40" />
+      <button
+        id="fades"
+        style={{ opacity: 0 }}
+        data-at="200 100 80 40"
+        ref={(button) => {
+          if (button) Object.assign(button, own);
+        }}
+      />
+      <button id="there" data-at="300 100 80 40" />
+    </>,
+  );
+  assert.equal(press("ArrowDown"), "fades");
+});

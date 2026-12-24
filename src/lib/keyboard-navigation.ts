@@ -294,6 +294,11 @@ function liesOnAnother(el: HTMLElement): boolean {
   });
 }
 
+/** What fades in is there from its first picture on, which is when a window gives out the keys. */
+function isFading(el: HTMLElement) {
+  return !!el.getAnimations?.().some((animation) => animation.playState === "running");
+}
+
 export function isVisible(el: HTMLElement) {
   if (!el.isConnected) return false;
   if (
@@ -329,7 +334,7 @@ export function isVisible(el: HTMLElement) {
   if (
     style.display === "none" ||
     style.visibility === "hidden" ||
-    (parseFloat(style.opacity) === 0 && !el.matches(WAITS_FOR_MOUSE))
+    (parseFloat(style.opacity) === 0 && !el.matches(WAITS_FOR_MOUSE) && !isFading(el))
   ) {
     return false;
   }
