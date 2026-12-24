@@ -146,12 +146,13 @@ export async function readOwnedCollectionMirror(token: string): Promise<Collecti
     data.isOwner !== true ||
     !("handle" in data) ||
     typeof data.handle !== "string" ||
-    data.handle.toLowerCase() !== handle.toLowerCase() ||
-    !("collections" in data) ||
-    !Array.isArray(data.collections)
+    data.handle.toLowerCase() !== handle.toLowerCase()
   )
     throw new Error("The server did not confirm access to your complete account collections.");
-  const raw = data.collections;
+  // An account that never published has no list at all in its otherwise complete answer.
+  const raw = "collections" in data ? data.collections : [];
+  if (!Array.isArray(raw))
+    throw new Error("The server did not confirm access to your complete account collections.");
   const collections = extractCollections(data);
   if (
     collections.length !== raw.length ||
@@ -296,6 +297,34 @@ export async function publishCollectionSnapshot(
   return echoed;
 }
 
+/** Publishing replaces the whole list of the account, which other PCs publish to as well: what only
+ *  the account knows is kept, and of two copies the newer one, except for `changedId`.
+ *  Only call while holding queueCollectionPublication. */
+export async function publishOverAccount(
+  local: Collection[],
+  token: string,
+  changedId?: string,
+): Promise<Collection[]> {
+  const account = await readOwnedCollectionMirror(token);
+  if (local.length === 0) return account;
+  const localIds = new Set(local.map((entry) => entry.id));
+  const merged = [
+    ...local.map((entry) => {
+      const stored = account.find((candidate) => candidate.id === entry.id);
+      return stored && entry.id !== changedId && stored.updatedAt > (entry.updatedAt ?? 0)
+        ? stored
+        : entry;
+    }),
+    ...account.filter((entry) => !localIds.has(entry.id)),
+  ];
+  if (
+    merged.length > MAX_COLLECTIONS ||
+    merged.some((entry) => entry.items.length > MAX_COLLECTION_ITEMS)
+  )
+    throw new Error("The collections exceed the publication limit. No collections were published.");
+  return publishCollectionSnapshot(merged, token);
+}
+
 /** Editor synchronization must read after the queue lock, never retain a stale full-array payload. */
 export function publishCollections(): Promise<Collection[]> {
   const profile = captureMembershipProfile();
@@ -307,18 +336,7 @@ export function publishCollections(): Promise<Collection[]> {
       throw new Error(
         "Could not read saved collections safely. Resolve pending storage changes and try again.",
       );
-    if (
-      snapshot.containers.length > MAX_COLLECTIONS ||
-      snapshot.containers.some((entry) => entry.items.length > MAX_COLLECTION_ITEMS)
-    )
-      throw new Error(
-        "The collections exceed the publication limit. No collections were published.",
-      );
-    const result = await publishCollectionSnapshot(
-      snapshot.containers as unknown as Collection[],
-      token,
-      snapshot.containers.length === 0,
-    );
+    const result = await publishOverAccount(snapshot.containers as unknown as Collection[], token);
     if (!isMembershipProfileCurrent(profile) || authToken() !== token)
       throw new Error(
         "The server accepted the collection changes, but the local profile or account changed. Reopen the collection to reconcile its state.",
