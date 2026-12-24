@@ -119,8 +119,9 @@ async function fetchTitleRating(tt: string): Promise<number | null> {
   }
 }
 
+/** What harborImdbTitle would answer now; undefined while nobody has asked for this title. */
 export function harborImdbTitleCached(tt: string): number | null | undefined {
-  return titleCache.get(tt);
+  return addonOnlyMetadata() ? null : titleCache.get(tt);
 }
 
 async function resolveTitleForParental(
