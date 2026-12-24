@@ -1,14 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { act } from "./helpers/picker-dom.tsx";
-import {
-  keepsTheKeys,
-  left,
-  named,
-  onTop,
-  openWindow,
-  press,
-} from "./helpers/window-keys.tsx";
+import { keepsTheKeys, left, named, onTop, openWindow, press } from "./helpers/window-keys.tsx";
 
 const none = () => {};
 globalThis.fetch = () => new Promise(() => {});
@@ -25,13 +18,14 @@ const { LocalFolderTutorial } = await import("@/views/manga/manga-sources-panel/
 const { CleanupConfirmation, Preview } = await import("@/views/manga/manga-individual-pages");
 
 test("the help for a folder of manga keeps the keys and starts on choosing one", () =>
-  keepsTheKeys((close) => <LocalFolderTutorial onChoose={none} onClose={close} />, "Choose folder"));
+  keepsTheKeys(
+    (close) => <LocalFolderTutorial onChoose={none} onClose={close} />,
+    "Choose folder",
+  ));
 
 test("finding the match of a manga keeps the keys and starts on the field", () =>
   keepsTheKeys(
-    (close) => (
-      <ReaderMatchPicker title="Saga" pid="p" trackers={["anilist"]} onClose={close} />
-    ),
+    (close) => <ReaderMatchPicker title="Saga" pid="p" trackers={["anilist"]} onClose={close} />,
     /^Search title/,
   ));
 

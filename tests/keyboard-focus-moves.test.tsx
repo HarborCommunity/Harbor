@@ -684,7 +684,11 @@ test("in a window over the page the keys pass its backdrop and scroll what is in
 });
 
 for (const [what, below, steps] of [
-  ["a row still being drawn", <div className="harbor-skel" data-at="100 900 800 200" />, [340, 164]],
+  [
+    "a row still being drawn",
+    <div className="harbor-skel" data-at="100 900 800 200" />,
+    [340, 164],
+  ],
   ["a list that says it is busy", <div aria-busy data-at="100 900 800 200" />, [340, 164]],
   [
     "a row that is drawn when it comes near",

@@ -23,7 +23,10 @@ const { CommunityDetail } =
   await import("@/views/settings/theme-panel/custom-themes-section/community-detail");
 
 test("choosing the leagues keeps the keys and starts on the groups", () =>
-  keepsTheKeys((close) => <SportsCustomizeModal selected={[]} onSave={none} onClose={close} />, /All/));
+  keepsTheKeys(
+    (close) => <SportsCustomizeModal selected={[]} onSave={none} onClose={close} />,
+    /All/,
+  ));
 
 test("choosing the teams keeps the keys and starts on the search", () =>
   keepsTheKeys(
@@ -37,16 +40,20 @@ test("choosing the teams keeps the keys and starts on the search", () =>
 
 const source = (id: string) => ({ id, name: `List ${id}`, url: "" });
 const channels = (close: () => void) => (
-  <ProfilesProvider><FavoritesProvider><ChannelPicker
-    slot={0}
-    channels={[]}
-    epg={null}
-    sources={[source("a"), source("b")] as never}
-    playlists={new Map()}
-    loading={false}
-    onPick={none}
-    onClose={close}
-  /></FavoritesProvider></ProfilesProvider>
+  <ProfilesProvider>
+    <FavoritesProvider>
+      <ChannelPicker
+        slot={0}
+        channels={[]}
+        epg={null}
+        sources={[source("a"), source("b")] as never}
+        playlists={new Map()}
+        loading={false}
+        onPick={none}
+        onClose={close}
+      />
+    </FavoritesProvider>
+  </ProfilesProvider>
 );
 
 test("choosing a channel for a tile keeps the keys, and Back closes its list of playlists first", async () => {
@@ -56,7 +63,9 @@ test("choosing a channel for a tile keeps the keys, and Back closes its list of 
     assert.ok(box?.getAttribute("aria-label"));
     assert.equal(document.activeElement?.tagName, "INPUT");
     await press("ArrowUp");
-    const list = [...box.querySelectorAll("button")].find((b) => b.textContent === "All playlists")!;
+    const list = [...box.querySelectorAll("button")].find(
+      (b) => b.textContent === "All playlists",
+    )!;
     await act(() => list.focus());
     await press("Enter");
     assert.match(named(), /^All playlists./);

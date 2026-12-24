@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { ReactNode } from "react";
 import { act } from "./helpers/picker-dom.tsx";
 import { keepsTheKeys, left, named, openWindow, press, settle } from "./helpers/window-keys.tsx";
 
