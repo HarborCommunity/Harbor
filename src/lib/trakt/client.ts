@@ -22,6 +22,9 @@ export class TraktApiError extends Error {
   }
 }
 
+/** As long as `safeFetch` waits. Every request waits for the same new token, so one that hangs holds them all. */
+const TIMEOUT_MS = 30_000;
+
 function baseHeaders(): HeadersInit {
   return {
     "Content-Type": "application/json",
@@ -51,6 +54,7 @@ async function refreshAccessToken(): Promise<TraktSession | null> {
         refresh_token: current.refreshToken,
         grant_type: "refresh_token",
       }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
     });
   } catch {
     // A transport failure says nothing about the grant, so the stored session stays.
@@ -110,6 +114,7 @@ async function doFetch(path: string, opts: TraktRequestOptions): Promise<Respons
     method: opts.method ?? "GET",
     headers,
     body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   };
   return fetch(`${TRAKT_API_BASE}${path}`, init);
 }
