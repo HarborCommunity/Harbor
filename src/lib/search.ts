@@ -101,6 +101,8 @@ export type SearchResults = {
   addons: AddonHit[];
   intent: SearchIntent;
   tmdbUnavailable?: boolean;
+  /** Nobody has the first place yet, and a source that can give it has not answered. */
+  topMatchPending?: boolean;
 };
 
 export type SearchIntent =

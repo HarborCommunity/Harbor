@@ -27,6 +27,7 @@ import { ExplorePane, type ExploreFrame } from "./explore-pane";
 import { PersonTopMatch } from "./person-top-match";
 import { PeopleRow } from "./people-row";
 import { collectionForTitle, useCollectionHits } from "./use-collection-hits";
+import { useHeldResults } from "./use-held-results";
 import { MetaList } from "./meta-list";
 import { SearchFilterBar, type SearchFilter, type SearchFilterKey } from "./search-filter-bar";
 import { requestMusicSearch } from "@/lib/music/navigation";
@@ -56,13 +57,17 @@ export function SearchOverlay() {
     setOpen,
     query,
     setQuery,
-    results,
+    results: found,
     status,
     clear,
     closeForNavigation,
     recordRecent,
     setAiHold,
   } = useSearch();
+  const results = useHeldResults(
+    found,
+    !!found && !!matchPersonForQuery(found.people, found.query, found.topMatch),
+  );
   const inputRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const resultsBodyRef = useRef<HTMLDivElement>(null);
@@ -595,6 +600,9 @@ export function SearchOverlay() {
                         value={mediaFilter}
                         onChange={setMediaFilter}
                       />
+                      {mediaFilter === "all" && !personMatch && currentResults.topMatchPending && (
+                        <TopMatchRoom />
+                      )}
                       {mediaFilter === "all" && personMatch ? (
                         <PersonTopMatch
                           person={personMatch}
@@ -731,10 +739,20 @@ export function SearchOverlay() {
   );
 }
 
+/** As high as the large first place, so that the lists do not move when somebody gets it. */
+function TopMatchRoom() {
+  return (
+    <div
+      aria-hidden
+      className="h-[190px] shrink-0 animate-pulse rounded-2xl bg-raised/50 ring-1 ring-edge-soft/40"
+    />
+  );
+}
+
 function LoadingRows() {
   return (
     <div className="harbor-search-section flex flex-col gap-3">
-      <div className="h-[128px] animate-pulse rounded-2xl bg-raised/50 ring-1 ring-edge-soft/40" />
+      <TopMatchRoom />
       {[0, 1, 2, 3].map((i) => (
         <div
           key={i}

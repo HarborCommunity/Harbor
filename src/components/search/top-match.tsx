@@ -80,33 +80,33 @@ export function TopMatch({
               {synopsis}
             </p>
           )}
-          <div className="mt-2.5">
+          <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2">
             <AwardChips
               meta={match.meta}
               imdbId={match.meta.id.startsWith("tt") ? match.meta.id : null}
               limit={4}
               size="sm"
             />
+            {collection && (
+              <span
+                role="button"
+                tabIndex={0}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  collection.onOpen();
+                }}
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter" && e.key !== " ") return;
+                  e.stopPropagation();
+                  collection.onOpen();
+                }}
+                className="inline-flex w-fit items-center gap-1 text-[12.5px] font-semibold text-accent transition-colors hover:text-accent/80"
+              >
+                {t("Part of {name}", { name: collection.name })}
+                <span aria-hidden>›</span>
+              </span>
+            )}
           </div>
-          {collection && (
-            <span
-              role="button"
-              tabIndex={0}
-              onClick={(e) => {
-                e.stopPropagation();
-                collection.onOpen();
-              }}
-              onKeyDown={(e) => {
-                if (e.key !== "Enter" && e.key !== " ") return;
-                e.stopPropagation();
-                collection.onOpen();
-              }}
-              className="mt-2 inline-flex w-fit items-center gap-1 text-[12.5px] font-semibold text-accent transition-colors hover:text-accent/80"
-            >
-              {t("Part of {name}", { name: collection.name })}
-              <span aria-hidden>›</span>
-            </span>
-          )}
         </div>
 
         <div className="me-1 inline-flex h-10 shrink-0 items-center gap-2 self-center rounded-full bg-ink px-5 text-[13.5px] font-semibold text-canvas transition-opacity group-hover:opacity-90">
