@@ -2446,7 +2446,14 @@ async function scrollFixture({ reducedMotion = false } = {}) {
       return job.promise;
     },
   });
-  const visibility = load("src/lib/visibility.ts", { react: React }, globals);
+  const visibility = load(
+    "src/lib/visibility.ts",
+    {
+      react: React,
+      "./window-away": { isWindowAway: () => false, onWindowAwayChange: () => () => {} },
+    },
+    globals,
+  );
   const coordinates = load("src/lib/horizontal-scroll.ts", {}, globals);
   const SeasonExplorer = seasonExplorerComponent({
     artworkHook: provider.hook.useSeasonExplorerArtwork,
