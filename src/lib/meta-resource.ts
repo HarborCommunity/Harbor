@@ -50,6 +50,7 @@ export async function resolveMeta(
     requireVideos?: boolean;
     preferAddons?: boolean;
     accept?: (meta: Meta) => boolean;
+    onAddonAnswer?: (answered: boolean) => void;
   } = {},
 ): Promise<Meta | null> {
   const addonOnly = addonOnlyMetadata();
@@ -83,7 +84,9 @@ export async function resolveMeta(
   for (const addon of candidates) {
     for (const candidateId of candidateIds) {
       if (!addonAccepts(addon, "meta", type, candidateId)) continue;
-      const found = accepted(await fetchAddonMeta(addon, type, candidateId));
+      const answer = await fetchAddonMeta(addon, type, candidateId);
+      options.onAddonAnswer?.(answer !== undefined);
+      const found = accepted(answer ?? null);
       if (!found) continue;
       const tagged = withOrigin(found, addon);
       result = result ? fillMissingMetadata(result, tagged) : tagged;
@@ -141,12 +144,14 @@ export function preferredMeta(type: "movie" | "series", id: string): Promise<Met
   const cached = preferredCache.get(key);
   if (cached) return cached;
   if (preferredMisses.has(key)) return Promise.resolve(null);
-  const pending = resolveMeta(authKey, type, id)
+  const answers: boolean[] = [];
+  const onAddonAnswer = (answered: boolean) => answers.push(answered);
+  const pending = resolveMeta(authKey, type, id, { onAddonAnswer })
     .then((full) => (full?.addonOrigin ? full : null))
     .catch(() => null)
     .then((full) => {
-      // An add-on that did not answer reads the same as one without this title.
-      if (!full && preferredCache.get(key) === pending) {
+      const nobodyHasIt = answers.length > 0 && answers.every(Boolean);
+      if (!full && !nobodyHasIt && preferredCache.get(key) === pending) {
         preferredCache.delete(key);
         preferredMisses.add(key);
       }
@@ -209,21 +214,27 @@ function isCinemeta(addon: Addon): boolean {
   return id.includes("cinemeta") || url.includes("v3-cinemeta") || url.includes("cinemeta.strem");
 }
 
-async function fetchAddonMeta(addon: Addon, type: string, id: string): Promise<Meta | null> {
+/** Gives null when the add-on does not have the title, and undefined when it did not answer. */
+async function fetchAddonMeta(
+  addon: Addon,
+  type: string,
+  id: string,
+): Promise<Meta | null | undefined> {
   const base = addonBaseUrl(addon.transportUrl);
   const url = addonResourceUrl(base, `meta/${type}/${id}.json`);
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), ADDON_TIMEOUT_MS);
   try {
     const res = await fetch(url, { signal: ac.signal });
-    if (!res.ok) return null;
+    if (res.status === 404) return null;
+    if (!res.ok) return undefined;
     const json = (await res.json()) as { meta?: Meta };
     const value = json.meta;
     return value && typeof value.id === "string" && value.id && typeof value.name === "string"
       ? value
       : null;
   } catch {
-    return null;
+    return undefined;
   } finally {
     clearTimeout(timer);
   }

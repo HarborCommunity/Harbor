@@ -26,6 +26,7 @@ const ANILIST_ID = 21450;
 const MAL_ID = 21451;
 const DOWN = Symbol("network failure");
 const HTTP_500 = Symbol("server error");
+const HTTP_404 = Symbol("not found");
 const UNREADABLE = Symbol("answer that cannot be read");
 
 const json = (body, status = 200) => ({
@@ -37,6 +38,7 @@ const json = (body, status = 200) => ({
 function armAnswer(arm) {
   if (arm === DOWN) throw new Error("socket hang up");
   if (arm === HTTP_500) return json({}, 500);
+  if (arm === HTTP_404) return json({}, 404);
   // ARM answers 200 with null for an id it does not know; it names the MAL id `myanimelist`.
   return json(
     arm == null ? null : { anidb: 1, anilist: arm, myanimelist: MAL_ID, kitsu: KITSU_ID },
@@ -150,6 +152,13 @@ test("null is a verdict only when every service answered and none knows an id", 
   const h = harness({});
   assert.equal(await h.confirmed(), null);
   assert.deepEqual(h.asked, ["arm", "anizip", "kitsu"]);
+});
+
+test("a 404 of the first service is an answer, and is remembered", async () => {
+  const h = harness({ arm: HTTP_404 });
+  assert.equal(await h.confirmed(), null);
+  assert.equal(await h.confirmed(), null);
+  assert.equal(h.asked.filter((service) => service === "arm").length, 1);
 });
 
 for (const failure of [DOWN, HTTP_500]) {

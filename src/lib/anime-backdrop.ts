@@ -48,7 +48,8 @@ export async function resolveHeroArt(tmdbKey: string, meta: Meta): Promise<HeroA
     }
     const found = await computeArt(tmdbKey, meta);
     const logo = stat?.logo ?? found.logo;
-    const whole = !!found.background && (!!logo || isDerivedAnimeFormat(meta.animeFormat));
+    const logoKnown = !!logo || found.noLogo || isDerivedAnimeFormat(meta.animeFormat);
+    const whole = !!found.background && logoKnown;
     const art = { background: found.background ?? meta.background ?? meta.poster, logo };
     if (!whole) incomplete.add(key);
     lruSet(cache, key, { art, whole }, CACHE_MAX);
@@ -65,7 +66,8 @@ export async function resolveHeroBackdrop(
   return (await resolveHeroArt(tmdbKey, meta)).background;
 }
 
-async function computeArt(tmdbKey: string, meta: Meta): Promise<HeroArt> {
+/** `noLogo`: every service that could have a logo answered, and none has one. */
+async function computeArt(tmdbKey: string, meta: Meta): Promise<HeroArt & { noLogo: boolean }> {
   const akm = await animeKitsuMeta(meta.id).catch(() => null);
   const kind = animeArtworkKind(meta);
   const year = akm?.releaseInfo ?? meta.releaseInfo;
@@ -89,6 +91,7 @@ async function computeArt(tmdbKey: string, meta: Meta): Promise<HeroArt> {
   const derived = isDerivedAnimeFormat(meta.animeFormat);
   const tvdbArt = await fetchTvdbArtwork({ kind, kitsuId }).catch(() => null);
   let logo = derived ? undefined : (tvdbArt?.clearLogos[0] ?? akm?.logo ?? undefined);
+  let tmdbAnswered = !tmdbKey;
 
   const background = await (async (): Promise<string | undefined> => {
     if (tvdbArt?.backgrounds[0]) return tvdbArt.backgrounds[0];
@@ -150,7 +153,10 @@ async function computeArt(tmdbKey: string, meta: Meta): Promise<HeroArt> {
           exact: kind === "movie",
         }).catch(() => null);
     if (hit?.logo) logo = hit.logo;
+    // A picture means that TMDB's list of pictures came, and with it any logo.
+    tmdbAnswered = !!hit?.backdrop;
   }
 
-  return { background, logo };
+  const noLogo = !logo && !!akm && !!tvdbArt && !tvdbArt.unanswered && tmdbAnswered;
+  return { background, logo, noLogo };
 }

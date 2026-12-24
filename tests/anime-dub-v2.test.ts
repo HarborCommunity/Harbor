@@ -121,9 +121,11 @@ function loadDubProvider(results = { mal: [900, 900], anilist: [700, 700] }) {
           mappingCalls++;
           return next(results.mal);
         },
-        kitsuToAnilist: async () => {
+        kitsuToAnilistConfirmed: async () => {
           mappingCalls++;
-          return next(results.anilist);
+          const id = next(results.anilist);
+          if (id == null) throw new Error("anime mapping unavailable");
+          return id;
         },
       };
     throw new Error(`Unexpected import: ${id}`);

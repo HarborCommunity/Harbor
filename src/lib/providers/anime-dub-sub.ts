@@ -10,6 +10,7 @@ let inflight: Promise<void> | null = null;
 const failures = recentFailures(5000);
 const subs = new Set<() => void>();
 const DUB_KITSU_HIT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const DUB_KITSU_NONE_TTL_MS = 6 * 60 * 60 * 1000;
 
 export type DubSetSnapshot = { ready: boolean; version: number };
 let snapshot: DubSetSnapshot = { ready: false, version: 0 };
@@ -99,19 +100,26 @@ export function ensureDubForAnimeId(metaId: string | number | undefined): void {
   const kitsuId = Number(match[1]);
   if (!Number.isSafeInteger(kitsuId)) return;
   const cached = resolvedKitsuIds.get(kitsuId);
-  if (cached && Date.now() - cached.at < DUB_KITSU_HIT_TTL_MS) return;
+  if (cached) {
+    const hasMapping = cached.mal != null || cached.anilist != null;
+    const ttl = hasMapping ? DUB_KITSU_HIT_TTL_MS : DUB_KITSU_NONE_TTL_MS;
+    if (Date.now() - cached.at < ttl) return;
+  }
   if (failures.has(metaId)) return;
   const existing = resolvingKitsuIds.get(kitsuId);
   if (existing) return;
   const task = (async () => {
     try {
-      const { kitsuToAnilist, kitsuToMal } = await import("@/lib/providers/anime-mapping");
+      const { kitsuToAnilistConfirmed, kitsuToMal } = await import("@/lib/providers/anime-mapping");
+      let unheard = false;
       const [mal, anilist] = await Promise.all([
         kitsuToMal(kitsuId).catch(() => null),
-        kitsuToAnilist(kitsuId).catch(() => null),
+        kitsuToAnilistConfirmed(kitsuId).catch(() => {
+          unheard = true;
+          return null;
+        }),
       ]);
-      // No id is also what an outage of the id services looks like.
-      if (mal == null && anilist == null) failures.add(metaId);
+      if (unheard && mal == null) failures.add(metaId);
       else resolvedKitsuIds.set(kitsuId, { mal, anilist, at: Date.now() });
     } catch {
       failures.add(metaId);

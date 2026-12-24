@@ -3,12 +3,35 @@ import test from "node:test";
 import { evaluateModule } from "./helpers/module-dom.ts";
 import { FAILURES, LATER, cacheParts, flaky, json, turns } from "./helpers/flaky-service.ts";
 
-const dubs = (service: ReturnType<typeof flaky>, kitsuToMal: () => Promise<number | null>) =>
+const unheard = async () => {
+  throw new Error("anime mapping unavailable");
+};
+const dubs = (
+  service: ReturnType<typeof flaky>,
+  kitsuToMal: () => Promise<number | null>,
+  kitsuToAnilistConfirmed: () => Promise<number | null> = unheard,
+) =>
   evaluateModule("src/lib/providers/anime-dub-sub.ts", {
     ...cacheParts,
     "@/lib/safe-fetch": { safeFetch: service.fetch },
-    "@/lib/providers/anime-mapping": { kitsuToMal, kitsuToAnilist: async () => null },
+    "@/lib/providers/anime-mapping": { kitsuToMal, kitsuToAnilistConfirmed },
   });
+
+test("an anime the id services do not know is not looked up again all the time", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1_000 });
+  const ids = flaky(null);
+  const d = dubs(
+    flaky(json([{ idMal: 5 }])),
+    () => ids.fetch("kitsu"),
+    async () => null,
+  );
+  for (let minute = 0; minute < 60; minute += 1) {
+    d.ensureDubForAnimeId("kitsu:1");
+    await turns();
+    t.mock.timers.tick(LATER);
+  }
+  assert.equal(ids.asked.length, 1);
+});
 
 for (const [name, failure] of FAILURES) {
   test(`the dub badges come back after ${name}`, async (t) => {

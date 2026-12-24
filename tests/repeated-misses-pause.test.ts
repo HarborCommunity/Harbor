@@ -94,7 +94,12 @@ const PLACES: [what: string, reply: unknown, use: (s: Service) => () => unknown]
     (s) => {
       const { ensureDubForAnimeId } = load("src/lib/providers/anime-dub-sub.ts", {
         "@/lib/safe-fetch": { safeFetch: async () => Response.json([]) },
-        "@/lib/providers/anime-mapping": { kitsuToMal: s.fetch, kitsuToAnilist: none },
+        "@/lib/providers/anime-mapping": {
+          kitsuToMal: s.fetch,
+          kitsuToAnilistConfirmed: async () => {
+            throw new Error("anime mapping unavailable");
+          },
+        },
       });
       return () => ensureDubForAnimeId("kitsu:1");
     },

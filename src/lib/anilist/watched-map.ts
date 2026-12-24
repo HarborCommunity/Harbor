@@ -1,6 +1,6 @@
 import { getSession, subscribeSession } from "./session";
 import { fetchMediaListCollection } from "./lists";
-import { kitsuToAnilist, kitsuToMal } from "@/lib/providers/anime-mapping";
+import { kitsuToAnilistConfirmed, kitsuToMal } from "@/lib/providers/anime-mapping";
 import { recentFailures } from "@/lib/recent-failures";
 
 type Entry = { count: number };
@@ -75,6 +75,7 @@ const malByKitsu = new Map<number, Promise<number | null>>();
 const noAnilist = recentFailures(5000);
 const noMal = recentFailures(5000);
 
+/** `load` gives null when there is no id, and rejects when a service was not heard. */
 function memo(
   store: Map<number, Promise<number | null>>,
   misses: ReturnType<typeof recentFailures>,
@@ -84,18 +85,21 @@ function memo(
   const known = store.get(kitsuId);
   if (known) return known;
   if (misses.has(String(kitsuId))) return Promise.resolve(null);
-  const p = load(kitsuId)
-    .catch(() => null)
-    .then((id) => {
-      if (id === null) {
-        // No id is also what an outage of the id services looks like.
-        store.delete(kitsuId);
-        misses.add(String(kitsuId));
-      }
-      return id;
-    });
+  const p = load(kitsuId).catch(() => {
+    store.delete(kitsuId);
+    misses.add(String(kitsuId));
+    return null;
+  });
   store.set(kitsuId, p);
   return p;
+}
+
+/** Without a known AniList id the same services were asked, so that none there is none here. */
+async function malOf(kitsuId: number): Promise<number | null> {
+  const mal = await kitsuToMal(kitsuId);
+  if (mal === null && (await anilistByKitsu.get(kitsuId)) !== null)
+    throw new Error("anime mapping unavailable");
+  return mal;
 }
 
 const MAP_CONCURRENCY = 8;
@@ -129,10 +133,10 @@ export async function loadAnilistWatchedMap(
     while (at < pending.length) {
       const [id, k] = pending[at++];
       let hit: Entry | undefined;
-      const a = await memo(anilistByKitsu, noAnilist, k, kitsuToAnilist);
+      const a = await memo(anilistByKitsu, noAnilist, k, kitsuToAnilistConfirmed);
       if (a != null) hit = byAnilist.get(a);
       if (!hit) {
-        const m = await memo(malByKitsu, noMal, k, kitsuToMal);
+        const m = await memo(malByKitsu, noMal, k, malOf);
         if (m != null) hit = byMal.get(m);
       }
       if (hit) out.set(id, keysFor(hit.count));

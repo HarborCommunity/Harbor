@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as React from "react";
 import { evaluateModule, quietImports, withDomPage } from "./helpers/module-dom.ts";
-import { LATER, cacheParts, flaky, turns } from "./helpers/flaky-service.ts";
+import { LATER, cacheParts, down, flaky, json, turns } from "./helpers/flaky-service.ts";
 
 const none = async () => null;
 const backdrop = (cover: ReturnType<typeof flaky>, over: Record<string, unknown> = {}) =>
@@ -52,6 +52,72 @@ test("an anime whose picture broke off with an error can be asked for again", as
   const anime = { id: "mal:1", name: "Frieren", poster: "poster.jpg" };
   await assert.rejects(load("", anime));
   assert.equal(await load("", anime), "wide.jpg");
+});
+
+const logoless = (parts: Record<string, unknown>) =>
+  backdrop(flaky(null), {
+    "@/lib/providers/anime-kitsu-addon": { animeKitsuMeta: async () => ({ name: "Frieren" }) },
+    "@/lib/providers/anime-format": {
+      animeArtworkKind: () => "tv",
+      isDerivedAnimeFormat: () => false,
+    },
+    ...parts,
+  });
+const noArt = { backgrounds: [], clearLogos: [], posters: [] };
+const tmdbWide = async () => ({ backdrop: "wide.jpg", tmdbId: 1 });
+
+for (const [what, tvdb, tmdb, looks] of [
+  ["that has none is not looked for again", noArt, tmdbWide, 1],
+  ["TVDB did not answer for is looked for again", { ...noArt, unanswered: true }, tmdbWide, 2],
+  ["TMDB did not answer for is looked for again", { ...noArt, backgrounds: ["w"] }, none, 2],
+] as const)
+  test(`a logo of an anime ${what}`, async (t) => {
+    t.mock.timers.enable({ apis: ["Date"], now: 1_000 });
+    const art = flaky(tvdb);
+    const load = logoless({
+      "@/lib/providers/tvdb-proxy": { fetchTvdbArtwork: () => art.fetch("tvdb") },
+      "@/lib/providers/tmdb": { tmdbAnimeLogo: tmdb },
+    });
+    const anime = { id: "kitsu:1", name: "Frieren", poster: "poster.jpg" };
+    await load("key", anime);
+    t.mock.timers.tick(LATER);
+    await load("key", anime);
+    assert.equal(art.asked.length, looks);
+  });
+
+test("artwork from TVDB says when nobody answered", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1_000 });
+  const tvdb = flaky(down(), json({ backgrounds: ["wide.jpg"] }));
+  const { fetchTvdbArtwork } = evaluateModule(
+    "src/lib/providers/tvdb-proxy.ts",
+    quietImports({
+      ...cacheParts,
+      "@/lib/config/endpoints": { HARBOR_TVDB_BASE: "" },
+      "@/lib/safe-fetch": { safeFetch: tvdb.fetch },
+      "./anime-mapping": { kitsuToTvdb: async (id: number) => (id === 1 ? 5 : null) },
+    }),
+  );
+  const unanswered = async (kitsuId: number) =>
+    !!(await fetchTvdbArtwork({ kind: "tv", kitsuId })).unanswered;
+  assert.equal(await unanswered(2), true, "its number may only not have come");
+  assert.equal(await unanswered(1), true);
+  assert.equal(await unanswered(1), false);
+});
+
+test("a logo is looked for again when the Kitsu add-on did not answer", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1_000 });
+  const kitsu = flaky(null, { name: "Frieren" });
+  const load = logoless({
+    "@/lib/providers/anime-kitsu-addon": { animeKitsuMeta: kitsu.fetch },
+    "@/lib/providers/tvdb-proxy": { fetchTvdbArtwork: async () => noArt },
+    "@/lib/providers/tmdb": { tmdbAnimeLogo: tmdbWide },
+  });
+  const anime = { id: "kitsu:1", name: "Frieren", poster: "poster.jpg" };
+  for (let minute = 0; minute < 3; minute += 1) {
+    await load("key", anime);
+    t.mock.timers.tick(LATER);
+  }
+  assert.equal(kitsu.asked.length, 2);
 });
 
 function heroLogos(logo: ReturnType<typeof flaky>) {
