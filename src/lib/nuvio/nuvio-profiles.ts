@@ -25,6 +25,7 @@ import {
   remapPendingChangesProfileId,
 } from "./nuvio-sync";
 import { getPlaybackItemsKey } from "./nuvio-playback";
+import { clearNuvioSlot } from "./nuvio-slot";
 import { hashProfilePassword } from "@/lib/profile-password";
 import type {
   NuvioProfile,
@@ -145,6 +146,7 @@ export function resolveNuvioAvatar(
 export async function pullNuvioProfiles(): Promise<NuvioProfile[]> {
   if (!isNuvioSignedIn()) return [];
 
+  const asked = new Set(loadNuvioState().profiles.map((p) => p.id));
   try {
     const res = await nuvioFetch("/rest/v1/rpc/sync_pull_profiles", {
       method: "POST",
@@ -188,7 +190,14 @@ export async function pullNuvioProfiles(): Promise<NuvioProfile[]> {
         activeProfileIndex: activeIdx,
         lastSyncedAt: Date.now(),
       });
+      // Removed on another device. Whoever was made here since the question, or is still on the
+      // way to the cloud, cannot be in this answer.
+      for (const { id, profile_index } of merged.length > 0 ? state.profiles : []) {
+        if (merged.some((p) => p.profile_index === profile_index)) continue;
+        if (asked.has(id) && !id.startsWith("temp-")) clearNuvioSlot(profile_index);
+      }
       window.dispatchEvent(new CustomEvent("harbor:nuvio-profiles-updated", { detail: merged }));
+      if (activeIdx !== state.activeProfileIndex) readAddonsOf(activeIdx);
       return merged;
     }
     return [];
@@ -498,6 +507,8 @@ export async function createNuvioProfile(opts: {
     nextIndex++;
   }
   if (nextIndex > MAX_NUVIO_PROFILES) return false;
+  // With no profile known at all, this one may be in the cloud already.
+  if (existing.length > 0) clearNuvioSlot(nextIndex);
 
   let avatarUrl = opts.avatarUrl?.trim() || null;
   let avatarId = opts.avatarId ?? null;
@@ -956,6 +967,7 @@ export async function transferPrimaryNuvioProfile(
     "harbor.manualunwatched.v1.nuvio.v2.",
     "harbor.watchlist.v1.nuvio.",
     "harbor.cw.dismissed.private.v1.nuvio-",
+    "harbor.search.recent.nuvio-",
     "harbor.installed-addons.nuvio-",
     "harbor.nuvio.playback_items.slot.",
     "harbor.nuvio.watch_progress.slot.",
@@ -1418,15 +1430,15 @@ export async function deleteNuvioProfile(profileIndex: number): Promise<boolean>
 
   saveNuvioState({ ...state, profiles: remaining, activeProfileIndex: active });
   forgetNuvioPin(profileIndex);
+  clearNuvioSlot(profileIndex);
 
   try {
-    localStorage.removeItem(`harbor.nuvio.kid.${profileIndex}`);
-    localStorage.removeItem(`harbor.nuvio.locked-tabs.${profileIndex}`);
     sessionStorage.removeItem(`harbor.nuvio.unlocked.${profileIndex}`);
   } catch {}
 
   window.dispatchEvent(new CustomEvent("harbor:nuvio-profiles-updated", { detail: remaining }));
   window.dispatchEvent(new CustomEvent("harbor:nuvio-profile-changed"));
+  if (active !== state.activeProfileIndex) readAddonsOf(active);
 
   if (!isNuvioSignedIn()) {
     return true;
@@ -1716,6 +1728,12 @@ export function refuseNuvioProfileSelect(
   return !unlockedIndices.has(target.profile_index);
 }
 
+function readAddonsOf(profileIndex: number): void {
+  void fetchNuvioAddons(profileIndex).then(() => {
+    window.dispatchEvent(new CustomEvent("harbor:nuvio-addons-changed"));
+  });
+}
+
 /**
  * Sets the active Nuvio profile index (1..6).
  * Gated by PIN verification if profile has pin_enabled.
@@ -1747,9 +1765,7 @@ export function setActiveNuvioProfile(
   window.dispatchEvent(
     new CustomEvent("harbor:nuvio-profile-changed", { detail: { profileIndex: bounded } }),
   );
-  void fetchNuvioAddons(bounded).then(() => {
-    window.dispatchEvent(new CustomEvent("harbor:nuvio-addons-changed"));
-  });
+  readAddonsOf(bounded);
   return true;
 }
 

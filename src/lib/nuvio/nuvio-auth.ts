@@ -399,6 +399,7 @@ export async function signOutNuvio(): Promise<void> {
         k.startsWith("harbor.resume.private.v1.nuvio-") ||
         k.startsWith("harbor.installed-addons.nuvio-") ||
         k.startsWith("harbor.cw.dismissed.private.v1.nuvio-") ||
+        k.startsWith("harbor.search.recent.nuvio-") ||
         k.startsWith("harbor.theme-session.nuvio")
       ) {
         keysToRemove.push(k);

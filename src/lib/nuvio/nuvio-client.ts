@@ -55,7 +55,8 @@ export function saveNuvioState(state: NuvioAccountState, options?: { silent?: bo
               if (
                 k &&
                 (k.startsWith("harbor.installed-addons.nuvio-") ||
-                  k.startsWith("harbor.cw.dismissed.private.v1.nuvio-"))
+                  k.startsWith("harbor.cw.dismissed.private.v1.nuvio-") ||
+                  k.startsWith("harbor.search.recent.nuvio-"))
               ) {
                 keysToRemove.push(k);
               }

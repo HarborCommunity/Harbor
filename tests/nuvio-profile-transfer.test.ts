@@ -311,12 +311,16 @@ test("transferPrimaryNuvioProfile execution swaps account-scoped and legacy cach
   localStorage.setItem("harbor.nuvio.playback_items.slot.1", legacy1);
   localStorage.setItem("harbor.nuvio.playback_items.slot.2", legacy2);
 
+  localStorage.setItem("harbor.search.recent.nuvio-2", '["heat"]');
+
   const originalFetch = globalThis.fetch;
   globalThis.fetch = nuvioSnapshotFetch();
 
   try {
     const ok = await transferPrimaryNuvioProfile(2);
     assert.equal(ok, true, "transfer must succeed when all cloud operations succeed");
+    assert.equal(localStorage.getItem("harbor.search.recent.nuvio-1"), '["heat"]');
+    assert.equal(localStorage.getItem("harbor.search.recent.nuvio-2"), null);
 
     // Verify account-scoped playback items were swapped
     assert.equal(
