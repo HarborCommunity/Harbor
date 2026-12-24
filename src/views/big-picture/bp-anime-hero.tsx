@@ -148,7 +148,7 @@ export function BpAnimeHero({
           buttons and the availability line overflowed upward past the box top and
           the logo hid behind the nav. At 58.3vh the same stack clears the nav at
           every size and the copy uses the width the anime hero has to spend. */}
-      <div className="flex h-full flex-col justify-end px-[var(--bp-gutter)] pb-[clamp(27px,3.8vh,52px)]">
+      <div className="flex h-full flex-col justify-end px-[var(--bp-gutter)] pb-[clamp(13px,3.8vh-14px,38px)]">
         <div data-bp-xfade className={fade}>
           <BpHeroMark meta={hero ?? subject} />
           <BpHeroLogo title={hero?.name ?? subject?.name ?? ""} logo={logo} />
