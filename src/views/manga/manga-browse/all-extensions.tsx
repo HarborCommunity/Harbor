@@ -105,7 +105,7 @@ function FeedRail({
         // Each feed is a single page, so eager-render every card: the Row would
         // otherwise virtualize items past EAGER_COUNT into blank skeletons that
         // look like missing manga until scrolled into view.
-        <Row min={140} alwaysActive>
+        <Row min={140} scrollKey={`manga:feed:${sourceId}:${mode}`} alwaysActive>
           {items.map((m) => (
             <MangaCard key={m.id} manga={m} onOpen={onOpen} />
           ))}
@@ -255,7 +255,7 @@ export function AllExtensionsView({
   return (
     <div className="flex flex-col gap-9">
       {favList.length > 0 && (
-        <Row title={t("Library")} min={140}>
+        <Row title={t("Library")} min={140} scrollKey="manga:library">
           {favList.map((m) => (
             <MangaCard
               key={m.id}

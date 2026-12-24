@@ -19,12 +19,10 @@ export function CountryBody({ filter }: { filter: CountryFilter }) {
       <BrandFacts filter={filter} details={details} stats={stats} loading={loading} />
       <CountryCanon name={filter.name} mediaType={filter.mediaType} titles={canon} />
       <Rails filter={filter} />
-      {stats && filter.mediaType === "movie" && <BoxOfficeRail stats={stats} />}
-      {stats && <FranchisesRail stats={stats} name={filter.name} />}
-      {stats && filter.mediaType === "tv" && (
-        <LongestRunningRail stats={stats} name={filter.name} />
-      )}
-      <CountryPeopleRails name={filter.name} people={people} />
+      {stats && filter.mediaType === "movie" && <BoxOfficeRail filter={filter} stats={stats} />}
+      {stats && <FranchisesRail filter={filter} stats={stats} />}
+      {stats && filter.mediaType === "tv" && <LongestRunningRail filter={filter} stats={stats} />}
+      <CountryPeopleRails filter={filter} people={people} />
       {stats && <DecadesSection filter={filter} stats={stats} />}
       <BrandBrowse filter={filter} />
     </>

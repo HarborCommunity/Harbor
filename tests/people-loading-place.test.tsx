@@ -44,6 +44,7 @@ function peoplePage(status: string, source: string, query = "") {
         usePeopleRankings: () => ({ status, people: status === "ready" ? [somebody] : [] }),
       },
       "./people/people-tier-band": { PeopleJumpIndex: nothing, presentBands: () => [] },
+      "./people/use-tabs-place": evaluateModule("src/views/people/use-tabs-place.ts", {}),
       "./people/people-hero": evaluateModule(
         "src/views/people/people-hero.tsx",
         page({

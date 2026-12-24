@@ -14,6 +14,7 @@ import {
   LongestRunningRail,
 } from "./filter/brand-rails";
 import { CountryBody } from "./filter/country-body";
+import { filterKey } from "./filter/filter-key";
 import { Rails } from "./filter/rails";
 import { YearTopTen } from "./filter/year-top-ten";
 import {
@@ -76,21 +77,12 @@ function BrandedBody({
     <>
       <BrandFacts filter={filter} details={details} stats={stats} loading={loading} />
       <Rails filter={filter} />
-      {stats && filter.mediaType === "movie" && <BoxOfficeRail stats={stats} />}
-      {stats && <FranchisesRail stats={stats} name={filter.name} />}
-      {stats && filter.mediaType === "tv" && (
-        <LongestRunningRail stats={stats} name={filter.name} />
-      )}
+      {stats && filter.mediaType === "movie" && <BoxOfficeRail filter={filter} stats={stats} />}
+      {stats && <FranchisesRail filter={filter} stats={stats} />}
+      {stats && filter.mediaType === "tv" && <LongestRunningRail filter={filter} stats={stats} />}
       <BrandPeople filter={filter} stats={stats} />
       {stats && <DecadesSection filter={filter} stats={stats} />}
       <BrandBrowse filter={filter} />
     </>
   );
-}
-
-function filterKey(f: MetaFilter): string {
-  if (f.kind === "year" || f.kind === "runtime") {
-    return `filter:${f.kind}:${f.mediaType}:${f.value}`;
-  }
-  return `filter:${f.kind}:${f.mediaType}:${f.name}`;
 }

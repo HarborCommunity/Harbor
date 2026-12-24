@@ -1,4 +1,5 @@
-import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
+import { defaultRangeExtractor } from "@tanstack/react-virtual";
+import { usePageVirtualizer } from "@/lib/page-virtualizer";
 import { observeWithin } from "@/lib/visibility";
 import {
   useCallback,
@@ -82,7 +83,9 @@ export function VirtualGrid<T>({
   }, [scrollRef, paused]);
 
   const rowCount = Math.max(1, Math.ceil(items.length / cols));
-  const rowVirtualizer = useVirtualizer({
+  const rowVirtualizer = usePageVirtualizer({
+    // Rows of the same kind of card are as good as equally high, whichever grid they are in.
+    listName: `grid:${minColumnWidth}:${estimateRowHeight}:${gapY}`,
     enabled: !paused,
     // Several date groups share one scroller. Flushing each grid synchronously
     // from its scroll listener interleaves React commits with layout reads.

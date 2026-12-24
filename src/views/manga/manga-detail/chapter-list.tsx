@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { useVirtualizer } from "@tanstack/react-virtual";
+import { usePageVirtualizer } from "@/lib/page-virtualizer";
 import {
   BookOpen,
   Check,
@@ -662,7 +662,8 @@ export function ChapterList({
   const remaining = ordered.length - visible.length;
   const useVirtual = view === "list" && ordered.length > VIRTUALIZE_AT && scrollRoot != null;
   const renderSource = useVirtual ? ordered : visible;
-  const listVirtualizer = useVirtualizer({
+  const listVirtualizer = usePageVirtualizer({
+    listName: `chapters:${mangaId ?? ""}`,
     count: useVirtual ? ordered.length : 0,
     getScrollElement: () => scrollRoot?.current ?? null,
     estimateSize: () => 92,

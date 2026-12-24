@@ -1,4 +1,5 @@
-import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
+import { defaultRangeExtractor } from "@tanstack/react-virtual";
+import { usePageVirtualizer } from "@/lib/page-virtualizer";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 /** Keep long playlists in the page's existing scroller, with the full queue in memory. */
@@ -32,7 +33,7 @@ export function MusicVirtualTrackList({
     [focusedIndex],
   );
   const rowHeight = compact ? 48 : 68;
-  const virtual = useVirtualizer<HTMLElement, HTMLDivElement>({
+  const virtual = usePageVirtualizer<HTMLElement, HTMLDivElement>({
     count: keys.length,
     getScrollElement: () => host.current?.closest("main") ?? null,
     estimateSize: () => rowHeight,

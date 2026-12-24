@@ -1802,6 +1802,7 @@ export function Home({
                   }
                   min={harborRows ? HARBOR_CHART_MIN : 180}
                   shape="rank"
+                  scrollKey="home:top10"
                 >
                   {top10.map((m, i) =>
                     harborRows ? (

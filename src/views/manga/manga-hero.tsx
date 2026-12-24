@@ -1,6 +1,7 @@
 import { BookOpen, Star } from "lucide-react";
 import { CoverImg } from "@/components/cover-img";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { keysAreIn } from "@/lib/keyboard-navigation/geometry";
 import { usePageVisible } from "@/lib/visibility";
 import { useT } from "@/lib/i18n";
 import { useMangaContext } from "@/lib/use-manga-context";
@@ -40,12 +41,15 @@ export function MangaHero({
   const [shown, setShown] = useState(0);
   const [visible, setVisible] = useState(true);
   const [paused, setPaused] = useState(false);
+  const picture = useRef<HTMLElement | null>(null);
   const { toggle } = useMangaFavorites();
 
   const pageVisible = usePageVisible();
   useEffect(() => {
     if (paused || featured.length < 2 || !pageVisible) return;
-    const id = window.setInterval(() => setActive((i) => (i + 1) % featured.length), ROTATE_MS);
+    const id = window.setInterval(() => {
+      if (!keysAreIn(picture.current)) setActive((i) => (i + 1) % featured.length);
+    }, ROTATE_MS);
     return () => window.clearInterval(id);
   }, [paused, featured.length, pageVisible]);
 
@@ -89,7 +93,10 @@ export function MangaHero({
 
   return (
     <section
-      ref={current ? context.ref : undefined}
+      ref={(node) => {
+        picture.current = node;
+        if (current) context.ref(node);
+      }}
       className="group relative harbor-hero-bleed harbor-hero-bleed-top overflow-hidden"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}

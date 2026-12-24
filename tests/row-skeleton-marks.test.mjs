@@ -246,9 +246,10 @@ test("a row marks its track for poster cards that sit in a wrapper", async () =>
           "@/lib/i18n": i18n,
           "@/lib/providers/tmdb/browse-kind": {},
           "./browsed": {},
+          "./filter-key": { filterKey: () => "studio" },
           "./rail-section": {},
         })[name],
-        { stats, name: "Studio" },
+        { stats, filter: { name: "Studio" } },
       ),
     );
   assert.equal(await rail("BoxOfficeRail"), true);

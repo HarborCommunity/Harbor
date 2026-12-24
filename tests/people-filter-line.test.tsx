@@ -59,7 +59,10 @@ const { PeopleView } = evaluateModule("src/views/people.tsx", {
       return <div data-part="list" />;
     },
   },
-  "./people/people-hero": { PeopleHero: part("picture") },
+  "./people/people-hero": {
+    PeopleHero: part("picture"),
+    PeopleHeroSkeleton: part("place of the picture"),
+  },
   "./people/people-tier-band": { PeopleJumpIndex: part("jumps"), presentBands: () => [] },
   "./people/use-tabs-place": evaluateModule("src/views/people/use-tabs-place.ts", {}),
   "./people/how-harbor-rank-works": { HowHarborRankWorks: part("explanation") },

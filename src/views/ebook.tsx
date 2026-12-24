@@ -129,6 +129,7 @@ import {
 import { useScrollMemory, useView } from "@/lib/view";
 import { useSessionState } from "@/lib/session-state";
 import { useProfiles } from "@/lib/profiles";
+import { keysAreIn } from "@/lib/keyboard-navigation/geometry";
 import { usePageVisible } from "@/lib/visibility";
 import { openUrl } from "@/lib/window";
 import { EBookSourcesView } from "./ebook/ebook-sources-panel";
@@ -1571,6 +1572,7 @@ function EBookLibraryHero({
   const pageVisible = usePageVisible();
   const current = ebooks[shown];
   const contextTarget = useEBookCardTarget(current, onOpen);
+  const picture = useRef<HTMLElement | null>(null);
   const loading = ebooks.length === 0;
   const currentTitle = current ? ebookTitleForLanguage(current, titleLanguage) : "";
   const authors = current?.authors.filter(Boolean).slice(0, 2).join(", ") ?? "";
@@ -1596,10 +1598,9 @@ function EBookLibraryHero({
 
   useEffect(() => {
     if (paused || ebooks.length < 2 || !pageVisible) return;
-    const id = window.setInterval(
-      () => setActive((index) => (index + 1) % ebooks.length),
-      EBOOK_HERO_ROTATE_MS,
-    );
+    const id = window.setInterval(() => {
+      if (!keysAreIn(picture.current)) setActive((index) => (index + 1) % ebooks.length);
+    }, EBOOK_HERO_ROTATE_MS);
     return () => window.clearInterval(id);
   }, [paused, ebooks.length, pageVisible]);
 
@@ -1630,7 +1631,10 @@ function EBookLibraryHero({
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onContextMenu={(event) => current && openMenu(current, event)}
-      ref={contextTarget}
+      ref={(node) => {
+        picture.current = node;
+        contextTarget(node);
+      }}
     >
       <div className="ebook-hero-library-photo" aria-hidden="true">
         <img src="/ebook-hero-open-books.png" alt="" draggable={false} decoding="async" />
