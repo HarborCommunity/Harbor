@@ -1,5 +1,5 @@
 import { activeProfileId } from "@/lib/active-profile-id";
-import { getSession } from "./session";
+import { getSession, subscribeSession } from "./session";
 import { resolveForMeta } from "@/lib/tracker-resolve";
 import { currentActivitiesAll } from "./activities/gate";
 import { simklRequest } from "./client";
@@ -71,6 +71,8 @@ export function invalidateHistoryCache(): void {
   historyCache = null;
 }
 
+subscribeSession(invalidateHistoryCache);
+
 async function loadHistory(): Promise<SimklHistoryItem[]> {
   const all = await currentActivitiesAll();
   const hit = historyCache;
@@ -78,10 +80,11 @@ async function loadHistory(): Promise<SimklHistoryItem[]> {
     if (all !== null && !hit.failed && all === hit.marker) return hit.val;
     if ((all === null || hit.failed) && Date.now() - hit.at < HISTORY_TTL_MS) return hit.val;
   }
+  const owner = getSession();
   const val = pullHistory().catch((error) => {
     // Kept as failed: the marker only says that nothing changed since, not that the list came.
     next.failed = true;
-    if (hit) return hit.val;
+    if (hit && getSession() === owner) return hit.val;
     throw error;
   });
   const next: HistoryList = { at: Date.now(), marker: all, val };

@@ -2,6 +2,7 @@ import { currentActivitiesAll } from "./activities/gate";
 import { simklRequest } from "./client";
 import { simklTargetIds } from "./ids";
 import { readSimklStateStrict } from "./list-status";
+import { getSession, subscribeSession } from "./session";
 import type { SimklIds, SimklItem, SimklTarget } from "./types";
 
 export type RawIds = {
@@ -49,6 +50,8 @@ export function invalidateWatchlistCache(): void {
   statusCache.clear();
 }
 
+subscribeSession(invalidateWatchlistCache);
+
 async function fetchByStatus(status: string): Promise<SimklItem[]> {
   const all = await currentActivitiesAll();
   const hit = statusCache.get(status);
@@ -56,10 +59,11 @@ async function fetchByStatus(status: string): Promise<SimklItem[]> {
     if (all !== null && !hit.failed && all === hit.marker) return hit.val;
     if ((all === null || hit.failed) && Date.now() - hit.at < WATCHLIST_TTL_MS) return hit.val;
   }
+  const owner = getSession();
   const val = fetchByStatusRaw(status).catch((error) => {
     // Kept as failed: the marker only says that nothing changed since, not that the list came.
     next.failed = true;
-    if (hit) return hit.val;
+    if (hit && getSession() === owner) return hit.val;
     throw error;
   });
   const next: StatusList = { at: Date.now(), marker: all, val };
