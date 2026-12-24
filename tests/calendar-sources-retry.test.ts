@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { evaluateModule } from "./helpers/module-dom.ts";
-import { LATER, flaky, turns } from "./helpers/flaky-service.ts";
+import { LATER, cacheParts, flaky, turns } from "./helpers/flaky-service.ts";
 
 const episode = (id: string) => ({ id, name: id, releaseDate: "2026-10-05" });
 const setUp = (t: any, mocks: Record<string, unknown>) => {
   t.mock.timers.enable({ apis: ["Date"], now: 1_000 });
   return evaluateModule("src/lib/calendar-sources.ts", {
+    "./recent-failures": cacheParts["@/lib/recent-failures"],
     "./calendar-time": {
       toLocalDateISO: (date: Date) => date.toISOString().slice(0, 10),
       toLocalTimeLabel: () => "",
@@ -76,6 +77,6 @@ test("the Simkl calendar is asked again when a list or a title did not come", as
   assert.equal(plan.asked.length, 1, "not again within the minute");
   t.mock.timers.tick(LATER);
   assert.equal(await count(), 0);
-  t.mock.timers.tick(LATER);
+  t.mock.timers.tick(5 * LATER);
   assert.equal(await count(), 1);
 });

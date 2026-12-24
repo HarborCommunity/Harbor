@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { evaluateModule, quietImports } from "./helpers/module-dom.ts";
-import { FAILURES, LATER, browser, flaky, json, turns } from "./helpers/flaky-service.ts";
+import {
+  FAILURES,
+  LATER,
+  browser,
+  cacheParts,
+  flaky,
+  json,
+  turns,
+} from "./helpers/flaky-service.ts";
 
 const film = (i: number) => ({ id: `tt${i}`, name: `Film ${i}`, poster: "p" });
 const films = Array.from({ length: 24 }, (_, i) => film(i));
@@ -63,6 +71,7 @@ test("a feed that came empty is filled a minute later, not tomorrow", async (t) 
   const trending = flaky([], [], [], [film(1)]);
   const nothing = async () => [];
   const { getPool } = evaluateModule("src/lib/feed/pool.ts", {
+    ...cacheParts,
     "@/lib/cinemeta": {},
     "@/lib/providers/tmdb": {
       tmdbTrending: trending.fetch,
@@ -89,6 +98,7 @@ test("a feed that came empty is filled a minute later, not tomorrow", async (t) 
 
 const pool = (trending: ReturnType<typeof flaky>) => {
   const { getPool } = evaluateModule("src/lib/feed/pool.ts", {
+    ...cacheParts,
     "@/lib/cinemeta": {},
     "@/lib/providers/tmdb": {
       tmdbTrending: trending.fetch,

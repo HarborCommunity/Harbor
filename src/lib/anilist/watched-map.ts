@@ -9,10 +9,12 @@ type Index = { byAnilist: Map<number, Entry>; byMal: Map<number, Entry> };
 let cache: Promise<Index> | null = null;
 let cachedAt = 0;
 const TTL = 120000;
-const FAILED_TTL = 60000;
+const LIST = "list";
+const failures = recentFailures(1);
 
 subscribeSession(() => {
   cache = null;
+  failures.clear();
 });
 
 async function buildIndex(): Promise<Index> {
@@ -37,12 +39,21 @@ async function buildIndex(): Promise<Index> {
 }
 
 function loadIndex(): Promise<Index> {
-  if (!cache || Date.now() - cachedAt > TTL) {
+  if (!cache || (Date.now() - cachedAt > TTL && !failures.has(LIST))) {
     const last = cache;
-    const next: Promise<Index> = buildIndex().catch(() => {
-      if (cache === next) cachedAt = Date.now() - TTL + FAILED_TTL;
-      return last ?? { byAnilist: new Map(), byMal: new Map() };
-    });
+    const next: Promise<Index> = buildIndex().then(
+      (index) => {
+        if (cache === next) failures.answered(LIST);
+        return index;
+      },
+      () => {
+        if (cache === next) {
+          failures.add(LIST);
+          cachedAt = -Infinity;
+        }
+        return last ?? { byAnilist: new Map(), byMal: new Map() };
+      },
+    );
     cache = next;
     cachedAt = Date.now();
   }

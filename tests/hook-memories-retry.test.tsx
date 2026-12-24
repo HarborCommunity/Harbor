@@ -148,6 +148,17 @@ for (const [what, failure, good, use] of HOOKS)
     });
   });
 
+test("a programme nobody knows is asked for less and less often", (t) => {
+  const service = flaky(null);
+  return visits(t, HOOKS[0][3](service), async (visit) => {
+    for (let minute = 0; minute < 40; minute += 1) {
+      await visit();
+      t.mock.timers.tick(LATER);
+    }
+    assert.equal(service.asked.length, 5);
+  });
+});
+
 test("an author without a profile is not asked for again", (t) => {
   const service = flaky(new ProfileNotFound());
   const use = HOOKS.at(-1)![3](service);

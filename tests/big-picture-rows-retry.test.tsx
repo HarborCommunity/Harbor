@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as progressive from "../src/lib/progressive-rows.ts";
 import { evaluateModule, quietImports, withDomPage } from "./helpers/module-dom.ts";
-import { LATER, flaky, stopClock, turns } from "./helpers/flaky-service.ts";
+import { LATER, cacheParts, flaky, stopClock, turns } from "./helpers/flaky-service.ts";
 
 type Page = { rows: { key: string }[]; hero: unknown[]; loading: boolean; failed: boolean };
 const film = (id: string) => ({ id, name: id, poster: id, background: id });
@@ -25,6 +25,7 @@ const visits = (
     const module = evaluateModule(
       file,
       quietImports({
+        ...cacheParts,
         "@/lib/settings": { useSettings: () => ({ settings }) },
         "@/lib/auth": { useAuth: () => ({ authKey: null }) },
         "@/lib/anime-hide": { useHideAnimeRows: same, useHideAnimeMetas: same },
@@ -223,6 +224,31 @@ test("Movies built from Cinemeta in place of TMDB goes back to TMDB", (t) =>
     t.mock.timers.tick(LATER);
     assert.equal(await visit(), "a");
   }));
+
+/** How often `asked` grew when the page is opened once a minute for forty minutes. */
+const tries = async (t: any, visit: () => Promise<string>, asked: string[]) => {
+  let count = 0;
+  for (let minute = 0; minute < 40; minute += 1) {
+    const before = asked.length;
+    await visit();
+    if (asked.length > before) count += 1;
+    t.mock.timers.tick(LATER);
+  }
+  return count;
+};
+
+test("Home and Movies ask less and less often for a row that never comes", async (t) => {
+  await t.test("Home", (t) => {
+    const tmdb = flaky(built(["a"], 1));
+    return home(t, tmdb, {}, async (visit) => assert.equal(await tries(t, visit, tmdb.asked), 5));
+  });
+  await t.test("Movies", (t) => {
+    const b = flaky([]);
+    return movies(t, { a: flaky(films(1)), b }, flaky([]), async (visit) =>
+      assert.equal(await tries(t, visit, b.asked), 5),
+    );
+  });
+});
 
 test("Movies that found nothing is not kept as an empty page", (t) => {
   const cinemeta = flaky(...Array(GENRES + 1).fill(new Error("offline")), films(9));

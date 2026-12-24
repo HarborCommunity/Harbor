@@ -13,15 +13,15 @@ import { kitsuCoverImage, parseKitsuId } from "@/lib/providers/kitsu";
 import { staticHeroArt } from "@/lib/providers/anime-hero-art-static";
 import { tmdbAnimeLogo } from "@/lib/providers/tmdb";
 import { fetchTvdbArtwork } from "@/lib/providers/tvdb-proxy";
+import { recentFailures } from "@/lib/recent-failures";
 
 const CACHE_MAX = 600;
 
 export type HeroArt = { background?: string; logo?: string };
 
+const cache = new Map<string, { art: HeroArt; whole: boolean }>();
 // Art with a part missing may be the work of a service that was down.
-const INCOMPLETE_FOR_MS = 60 * 1000;
-
-const cache = new Map<string, { art: HeroArt; until: number }>();
+const incomplete = recentFailures(CACHE_MAX);
 const inflight = new Map<string, Promise<HeroArt>>();
 
 registerCache("anime:heroart", () => cache.size);
@@ -36,22 +36,22 @@ export async function resolveHeroArt(tmdbKey: string, meta: Meta): Promise<HeroA
   const kind = animeArtworkKind(meta);
   const key = `${kind}:${meta.id}`;
   const hit = cache.get(key);
-  if (hit && Date.now() < hit.until) return hit.art;
+  if (hit && (hit.whole || incomplete.has(key))) return hit.art;
   const existing = inflight.get(key);
   if (existing) return existing;
   const p = (async (): Promise<HeroArt> => {
     const stat = await staticHeroArt(meta.id, kind).catch(() => undefined);
     if (stat?.bg) {
       const art = { background: stat.bg, logo: stat.logo ?? meta.logo };
-      lruSet(cache, key, { art, until: Infinity }, CACHE_MAX);
+      lruSet(cache, key, { art, whole: true }, CACHE_MAX);
       return art;
     }
     const found = await computeArt(tmdbKey, meta);
     const logo = stat?.logo ?? found.logo;
-    const whole = found.background && (logo || isDerivedAnimeFormat(meta.animeFormat));
+    const whole = !!found.background && (!!logo || isDerivedAnimeFormat(meta.animeFormat));
     const art = { background: found.background ?? meta.background ?? meta.poster, logo };
-    const until = whole ? Infinity : Date.now() + INCOMPLETE_FOR_MS;
-    lruSet(cache, key, { art, until }, CACHE_MAX);
+    if (!whole) incomplete.add(key);
+    lruSet(cache, key, { art, whole }, CACHE_MAX);
     return art;
   })().finally(() => inflight.delete(key));
   inflight.set(key, p);

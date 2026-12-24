@@ -1,3 +1,4 @@
+import { recentFailures } from "@/lib/recent-failures";
 import { safeFetch } from "@/lib/safe-fetch";
 
 const FEED_URL =
@@ -6,11 +7,8 @@ const FEED_URL =
 let byMal: Set<number> | null = null;
 let byAnilist: Set<number> | null = null;
 let inflight: Promise<void> | null = null;
-let retryAt = 0;
+const failures = recentFailures(5000);
 const subs = new Set<() => void>();
-const FAILED_FOR_MS = 60 * 1000;
-// A miss is also what an outage of the id services looks like.
-const DUB_KITSU_MISS_TTL_MS = FAILED_FOR_MS;
 const DUB_KITSU_HIT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 export type DubSetSnapshot = { ready: boolean; version: number };
@@ -60,12 +58,12 @@ export async function fetchDubSchedule(): Promise<DubFeedEntry[]> {
 function load(): Promise<void> {
   if (byMal) return Promise.resolve();
   if (inflight) return inflight;
-  if (Date.now() < retryAt) return Promise.resolve();
+  if (failures.has(FEED_URL)) return Promise.resolve();
   inflight = (async () => {
     try {
       const arr = await fetchDubSchedule();
       if (!feedCache) {
-        retryAt = Date.now() + FAILED_FOR_MS;
+        failures.add(FEED_URL);
         return;
       }
       const mal = new Set<number>();
@@ -101,12 +99,8 @@ export function ensureDubForAnimeId(metaId: string | number | undefined): void {
   const kitsuId = Number(match[1]);
   if (!Number.isSafeInteger(kitsuId)) return;
   const cached = resolvedKitsuIds.get(kitsuId);
-  if (cached) {
-    const hasMapping = cached.mal != null || cached.anilist != null;
-    const ttl = hasMapping ? DUB_KITSU_HIT_TTL_MS : DUB_KITSU_MISS_TTL_MS;
-    if (Date.now() - cached.at < ttl) return;
-    resolvedKitsuIds.delete(kitsuId);
-  }
+  if (cached && Date.now() - cached.at < DUB_KITSU_HIT_TTL_MS) return;
+  if (failures.has(metaId)) return;
   const existing = resolvingKitsuIds.get(kitsuId);
   if (existing) return;
   const task = (async () => {
@@ -116,9 +110,11 @@ export function ensureDubForAnimeId(metaId: string | number | undefined): void {
         kitsuToMal(kitsuId).catch(() => null),
         kitsuToAnilist(kitsuId).catch(() => null),
       ]);
-      resolvedKitsuIds.set(kitsuId, { mal, anilist, at: Date.now() });
+      // No id is also what an outage of the id services looks like.
+      if (mal == null && anilist == null) failures.add(metaId);
+      else resolvedKitsuIds.set(kitsuId, { mal, anilist, at: Date.now() });
     } catch {
-      resolvedKitsuIds.set(kitsuId, { mal: null, anilist: null, at: Date.now() });
+      failures.add(metaId);
     } finally {
       resolvingKitsuIds.delete(kitsuId);
       notifySubscribers();

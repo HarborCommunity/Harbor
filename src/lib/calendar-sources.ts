@@ -1,23 +1,24 @@
 import type { CalendarItem } from "./calendar-core";
 import { toLocalDateISO, toLocalTimeLabel, localDateTimeFromIso } from "./calendar-time";
 import type { CountReporter, SavedCandidate } from "./calendar-library";
+import { recentFailures } from "./recent-failures";
 
 /** `complete` is false when a service did not answer for all of it. */
 type Fetched = { items: CalendarItem[]; complete: boolean };
 type CacheEntry = Fetched & { until: number };
 
+const incomplete = recentFailures();
 const calendarCache = new Map<string, CacheEntry>();
 const calendarInFlight = new Map<string, Promise<CalendarItem[]>>();
 const CACHE_STALE_MS = 30 * 60 * 1000;
-const INCOMPLETE_STALE_MS = 60 * 1000;
 
 function store(cacheKey: string, fetched: Fetched): CalendarItem[] {
   const held = calendarCache.get(cacheKey);
   const kept = !fetched.complete && held?.complete ? held : fetched;
-  calendarCache.set(cacheKey, {
-    ...kept,
-    until: Date.now() + (fetched.complete ? CACHE_STALE_MS : INCOMPLETE_STALE_MS),
-  });
+  if (fetched.complete) incomplete.answered(cacheKey);
+  else incomplete.add(cacheKey);
+  const until = fetched.complete ? Date.now() + CACHE_STALE_MS : 0;
+  calendarCache.set(cacheKey, { ...kept, until });
   return kept.items;
 }
 
@@ -26,7 +27,7 @@ function withCalendarCache(
   fetcher: () => Promise<Fetched>,
 ): Promise<CalendarItem[]> {
   const cached = calendarCache.get(cacheKey);
-  const stale = !!cached && Date.now() >= cached.until;
+  const stale = !!cached && Date.now() >= cached.until && !incomplete.has(cacheKey);
 
   // An empty month that may only be a failure is waited for, instead of shown once more.
   if (cached && (!stale || cached.complete || cached.items.length > 0)) {
@@ -57,6 +58,7 @@ function withCalendarCache(
 
 export function clearCalendarSourceCache() {
   calendarCache.clear();
+  incomplete.clear();
   calendarInFlight.clear();
 }
 

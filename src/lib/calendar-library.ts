@@ -19,6 +19,7 @@ import { resolveTrackerAnimeEntry } from "./anime-tracker-entry";
 import { franchiseRoot } from "./providers/anime-franchise-root";
 import type { CalendarItem } from "./calendar-core";
 import { localDateTimeFromIso } from "./calendar-time";
+import { recentFailures } from "./recent-failures";
 
 const SERIES_LIMIT = 80;
 const MOVIE_LIMIT = 80;
@@ -56,12 +57,11 @@ type ResolvedSeries = {
 };
 
 const CACHE_TTL_MS = 30 * 60 * 1000;
-const UNANSWERED_TTL_MS = 60 * 1000;
-/** `null` is a title no service answered for, `"outside"` a film outside the window. */
-const seriesCache = new Map<string, { until: number; series: ResolvedSeries | null }>();
-const movieCache = new Map<string, { until: number; movie: CalendarItem | "outside" | null }>();
-const cacheUntil = (answered: boolean) =>
-  Date.now() + (answered ? CACHE_TTL_MS : UNANSWERED_TTL_MS);
+/** `"outside"` is a film outside the window. */
+type ResolvedMovie = CalendarItem | "outside";
+const seriesCache = new Map<string, { until: number; value: ResolvedSeries }>();
+const movieCache = new Map<string, { until: number; value: ResolvedMovie }>();
+const unanswered = recentFailures(1000);
 
 function wideWindow(): (iso: string) => boolean {
   const lo = Date.now() - 31 * 864e5;
@@ -328,7 +328,7 @@ async function movieRelease(
   c: Candidate,
   inWindow: (date: string) => boolean,
   tmdbKey: string,
-): Promise<CalendarItem | "outside" | null> {
+): Promise<ResolvedMovie | null> {
   const imdb = c.id.startsWith("tt") ? c.id.split(":")[0] : null;
   let movieId: number | null = null;
   if (c.id.startsWith("tmdb:movie:")) movieId = Number(c.id.split(":")[2]);
@@ -537,6 +537,25 @@ export async function fetchLibraryCalendar(
   });
 }
 
+/** Gives `null`, for now, when no service answered. */
+async function resolveCached<T>(
+  cache: Map<string, { until: number; value: T }>,
+  key: string,
+  resolve: () => Promise<T | null>,
+): Promise<T | null> {
+  const hit = cache.get(key);
+  if (hit && Date.now() < hit.until) return hit.value;
+  if (unanswered.has(key)) return null;
+  const value = await resolve().catch(() => null);
+  if (value === null) {
+    unanswered.add(key);
+    return null;
+  }
+  unanswered.answered(key);
+  cache.set(key, { until: Date.now() + CACHE_TTL_MS, value });
+  return value;
+}
+
 async function resolveSeriesCached(
   c: SavedCandidate,
   tmdbKey: string,
@@ -544,22 +563,16 @@ async function resolveSeriesCached(
   month: number,
 ): Promise<ResolvedSeries | null> {
   const cacheKey = `${c.id}:${year}-${month}`;
-  const hit = seriesCache.get(cacheKey);
-  if (hit && Date.now() < hit.until) return hit.series;
-  const series = await seriesUpcoming(c, wideWindow(), tmdbKey, year, month).catch(() => null);
-  seriesCache.set(cacheKey, { until: cacheUntil(series !== null), series });
-  return series;
+  return resolveCached(seriesCache, cacheKey, () =>
+    seriesUpcoming(c, wideWindow(), tmdbKey, year, month),
+  );
 }
 
 async function resolveMovieCached(
   c: SavedCandidate,
   tmdbKey: string,
-): Promise<CalendarItem | "outside" | null> {
-  const hit = movieCache.get(c.id);
-  if (hit && Date.now() < hit.until) return hit.movie;
-  const movie = await movieRelease(c, wideWindow(), tmdbKey).catch(() => null);
-  movieCache.set(c.id, { until: cacheUntil(movie !== null), movie });
-  return movie;
+): Promise<ResolvedMovie | null> {
+  return resolveCached(movieCache, c.id, () => movieRelease(c, wideWindow(), tmdbKey));
 }
 
 type SeriesResolution = { c: SavedCandidate; r: ResolvedSeries | null };

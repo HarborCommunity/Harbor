@@ -1,5 +1,6 @@
 import { topMovies, topSeries, type Meta } from "@/lib/cinemeta";
 import { tmdbDiscover, tmdbMovieRow, tmdbSeriesRow, tmdbTrending } from "@/lib/providers/tmdb";
+import { recentFailures } from "@/lib/recent-failures";
 import { DECADES, LANGUAGES, MOVIE_GENRES, dailySeed, pickRandom, shuffle } from "./tags";
 
 export type FeedItem = {
@@ -15,21 +16,22 @@ const TAG_ACCLAIMED = "Acclaimed";
 const TAG_CULT = "Cult Classic";
 const TAG_SERIES = "Series";
 
-const INCOMPLETE_FOR_MS = 60 * 1000;
-let poolCache: { date: number; key: string; items: FeedItem[]; until: number } | null = null;
+const incomplete = recentFailures();
+let poolCache: { date: number; key: string; items: FeedItem[]; complete: boolean } | null = null;
 let poolInflight: { date: number; key: string; promise: Promise<FeedItem[]> } | null = null;
 
 export async function getPool(tmdbKey: string): Promise<FeedItem[]> {
   const today = dailySeed();
   const last = poolCache?.date === today && poolCache.key === tmdbKey ? poolCache : null;
-  if (last && Date.now() < last.until) return last.items;
+  const attempt = `${today}:${tmdbKey}`;
+  if (last && (last.complete || incomplete.has(attempt))) return last.items;
   let promise = poolInflight?.promise;
   if (!promise || poolInflight?.date !== today || poolInflight.key !== tmdbKey) {
     promise = buildPool(tmdbKey).then(({ items, complete }) => {
       // The queue keeps its order for as long as it gets the same list.
       const best = last && last.items.length >= items.length ? last.items : items;
-      const until = complete ? Infinity : Date.now() + INCOMPLETE_FOR_MS;
-      poolCache = { date: today, key: tmdbKey, items: best, until };
+      if (!complete) incomplete.add(attempt);
+      poolCache = { date: today, key: tmdbKey, items: best, complete };
       return best;
     });
     const started = promise;

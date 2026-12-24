@@ -11,6 +11,7 @@ test("the text of a hover card comes a minute after it could not be read", async
     {
       "../cache": cacheParts["@/lib/cache"],
       "../memory-profiler": cacheParts["@/lib/memory-profiler"],
+      "../recent-failures": cacheParts["@/lib/recent-failures"],
       "../cinemeta": { meta: cinemeta.fetch, narrowMediaType: (type: string) => type },
     },
   );

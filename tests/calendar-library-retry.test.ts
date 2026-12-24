@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { evaluateModule, quietImports } from "./helpers/module-dom.ts";
-import { LATER, flaky } from "./helpers/flaky-service.ts";
+import { LATER, cacheParts, flaky } from "./helpers/flaky-service.ts";
 
 const NOW = Date.UTC(2026, 9, 10);
 const day = "2026-10-12";
@@ -12,6 +12,7 @@ const setUp = (t: any, parts: Record<string, unknown>) => {
     "src/lib/calendar-library.ts",
     quietImports({
       "./calendar-time": { localDateTimeFromIso: (iso?: string) => ({ date: iso ?? "" }) },
+      "./recent-failures": cacheParts["@/lib/recent-failures"],
       ...parts,
     }),
   );

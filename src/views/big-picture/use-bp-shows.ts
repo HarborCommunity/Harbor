@@ -14,6 +14,7 @@ import {
   withTimeout,
 } from "@/lib/progressive-rows";
 import { recentlyPlayed } from "@/lib/playback-history";
+import { recentFailures } from "@/lib/recent-failures";
 import { useSettings } from "@/lib/settings";
 import { useBpTop10Feed } from "./bp-top10-feed";
 import { buildShowHero } from "@/views/shows/hero-curation";
@@ -55,12 +56,13 @@ type Built = { rows: (HomeRow & { limit?: number })[]; hero: Meta[] };
 
 const EMPTY: Built = { rows: [], hero: [] };
 const NO_METAS: Meta[] = [];
-const PARTIAL_FOR_MS = 60 * 1000;
+/** The keys of pages that miss something, for as long as they are kept before a new try. */
+const partial = recentFailures();
 /**
- * A page that misses something is kept until `until`, then drawn once more while the missing rows
- * are asked for. `standIn` is a page from Cinemeta in place of TMDB's.
+ * A page that is not `whole` is drawn once more while the missing rows are asked for. `standIn` is
+ * a page from Cinemeta in place of TMDB's.
  */
-type Kept = { built: Built; until: number; standIn: boolean };
+type Kept = { built: Built; whole: boolean; standIn: boolean };
 const cache = new Map<string, Kept>();
 
 const FALLBACK_GENRES: Record<BpCatalogKind, string[]> = {
@@ -186,17 +188,16 @@ function useBuiltCatalog(kind: BpCatalogKind): {
     setBuilt(hit?.built ?? EMPTY);
     setLoading(!hit);
     setFailed(false);
-    if (hit && Date.now() < hit.until) return;
+    if (hit && (hit.whole || partial.has(cacheKey))) return;
     let cancelled = false;
     let acc: Built = hit && !hit.standIn ? hit.built : EMPTY;
     let settled = false;
 
-    const keep = (next: Built, whole: boolean, standIn = false) =>
-      cache.set(cacheKey, {
-        built: next,
-        until: whole ? Infinity : Date.now() + PARTIAL_FOR_MS,
-        standIn,
-      });
+    const keep = (next: Built, whole: boolean, standIn = false) => {
+      if (whole) partial.answered(cacheKey);
+      else partial.add(cacheKey);
+      cache.set(cacheKey, { built: next, whole, standIn });
+    };
 
     (async () => {
       if (tmdbKey) {

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { Meta } from "@/lib/cinemeta";
 import { tmdbSearchTitle } from "@/lib/providers/tmdb/tmdb-catalogs";
 import { tmdbDetails, type CastEntry } from "@/lib/providers/tmdb/tmdb-details";
+import { recentFailures } from "@/lib/recent-failures";
 
 export type ProgramMeta = {
   meta: Meta;
@@ -48,8 +49,8 @@ function worthLooking(query: string): boolean {
 /** `whole` is false when a part was not found, which is also what an outage looks like. */
 type Found = { value: ProgramMeta | null; whole: boolean };
 
-const PARTIAL_FOR_MS = 60 * 1000;
-const cache = new Map<string, { value: ProgramMeta | null; until: number }>();
+const partial = recentFailures();
+const cache = new Map<string, Found>();
 const inflight = new Map<string, Promise<ProgramMeta | null>>();
 
 async function resolve(key: string, title: string): Promise<Found> {
@@ -76,7 +77,7 @@ async function resolve(key: string, title: string): Promise<Found> {
 
 function known(cacheKey: string): ProgramMeta | null | undefined {
   const hit = cache.get(cacheKey);
-  return hit && Date.now() < hit.until ? hit.value : undefined;
+  return hit && (hit.whole || partial.has(cacheKey)) ? hit.value : undefined;
 }
 
 export function programMetaCached(title: string): ProgramMeta | null | undefined {
@@ -99,10 +100,11 @@ export function useProgramMeta(title: string, apiKey: string | null | undefined,
     if (!job) {
       job = resolve(apiKey, title)
         .catch((): Found => ({ value: null, whole: false }))
-        .then(({ value: r, whole }) => {
-          cache.set(cacheKey, { value: r, until: whole ? Infinity : Date.now() + PARTIAL_FOR_MS });
+        .then((found) => {
+          cache.set(cacheKey, found);
+          if (!found.whole) partial.add(cacheKey);
           inflight.delete(cacheKey);
-          return r;
+          return found.value;
         });
       inflight.set(cacheKey, job);
     }

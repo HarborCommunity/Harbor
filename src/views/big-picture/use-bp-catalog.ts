@@ -16,6 +16,7 @@ import { useBpTop10Base } from "./bp-top10-feed";
 import { useAuth } from "@/lib/auth";
 import { useSettings } from "@/lib/settings";
 import { useHideAnimeRows } from "@/lib/anime-hide";
+import { recentFailures } from "@/lib/recent-failures";
 
 export type BpCatalog = { rows: HomeRow[]; hero: Meta[]; loading: boolean; failed: boolean };
 
@@ -23,12 +24,13 @@ type Built = { rows: HomeRow[]; hero: Meta[] };
 
 const EMPTY: Built = { rows: [], hero: [] };
 const NO_METAS: Meta[] = [];
-const PARTIAL_FOR_MS = 60 * 1000;
+/** The keys of Homes that miss something, for as long as they are kept before a new try. */
+const partial = recentFailures();
 /**
- * A Home that misses something is kept until `until`, then drawn once more while it is rebuilt.
+ * A Home that is not `whole` is drawn once more while it is rebuilt.
  * `own` counts its rows without the add-ons', `standIn` is one from Cinemeta in place of TMDB's.
  */
-type Kept = { key: string; built: Built; own: number; standIn: boolean; until: number };
+type Kept = { key: string; built: Built; own: number; standIn: boolean; whole: boolean };
 let cache: Kept | null = null;
 
 export function useBpCatalog(): BpCatalog {
@@ -54,7 +56,7 @@ export function useBpCatalog(): BpCatalog {
     if (held) {
       setBuilt(held.built);
       setLoading(false);
-      if (Date.now() < held.until) return;
+      if (held.whole || partial.has(key)) return;
     }
     let alive = true;
     let live = !!held;
@@ -86,11 +88,12 @@ export function useBpCatalog(): BpCatalog {
         if (!alive) return;
 
         // A row that is empty at the second try as well is taken for empty.
-        let partial = fellBack || base.failed > 0 || (!!base.missing && !held);
+        let whole = !fellBack && base.failed === 0 && (!base.missing || !!held);
         const keep = (next: Built) => {
           live = true;
-          const until = partial ? Date.now() + PARTIAL_FOR_MS : Infinity;
-          cache = { key, built: next, own: base.rows.length, standIn: fellBack, until };
+          if (whole) partial.answered(key);
+          else partial.add(key);
+          cache = { key, built: next, own: base.rows.length, standIn: fellBack, whole };
           setBuilt(next);
           void bpHomeCacheSave(key, next);
         };
@@ -111,10 +114,10 @@ export function useBpCatalog(): BpCatalog {
         const addons = poorer ? null : await loadAddonRows(authKey, { dedup }).catch(() => null);
         if (!alive) return;
         if (held && !addons) {
-          cache = { ...held, until: Date.now() + PARTIAL_FOR_MS };
+          partial.add(key);
           return;
         }
-        partial ||= !addons;
+        whole &&= !!addons;
         const usable = classic
           ? (addons ?? [])
           : (addons ?? []).filter((a) => !isAnimeRow(a) && !isStreamingServiceRow(a.name));
