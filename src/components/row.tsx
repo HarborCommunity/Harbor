@@ -107,6 +107,17 @@ function trackColumn(track: HTMLElement | null, cellWidth: number): number | nul
   return /^[\d.]+px$/.test(own) ? parseFloat(own) : null;
 }
 
+/** The width a card gets when as many as fit fill the row. */
+function fittingWidth(available: number, min: number): number {
+  const fits = Math.max(1, Math.floor((available + GAP) / (min + GAP)));
+  const raw = (available - (fits - 1) * GAP) / fits;
+  return (Math.ceil(raw * 64) + 1) / 64;
+}
+
+// Rows of a page are equally wide, and so are most pages. A new row starts out as wide as the last
+// one measured, so that its cards do not get wider and move in front of the user.
+let lastMeasured = { window: 0, available: 0 };
+
 const RowTrackContext = createContext<HTMLDivElement | null>(null);
 /** Width a card has in its row, for a card the row shows. Known before the row is on screen. */
 export const RowCardWidthContext = createContext<number | null>(null);
@@ -388,6 +399,11 @@ export function Row({
     setTrackEl(el);
   }, []);
   const [cellWidth, setCellWidth] = useState<number | null>(null);
+  const drawnWidth =
+    cellWidth ??
+    (lastMeasured.window === window.innerWidth
+      ? fittingWidth(lastMeasured.available, effMin)
+      : effMin);
   const [canPrev, setCanPrev] = useState(false);
   const [canNext, setCanNext] = useState(false);
   const [expandedCard, setExpandedCard] = useState<{
@@ -454,9 +470,8 @@ export function Row({
     const previous = measuredRef.current;
     if (Math.abs(available - previous.width) < 0.5 && effMin === previous.effMin) return;
     measuredRef.current = { width: available, effMin };
-    const fits = Math.max(1, Math.floor((available + GAP) / (effMin + GAP)));
-    const raw = (available - (fits - 1) * GAP) / fits;
-    const next = (Math.ceil(raw * 64) + 1) / 64;
+    lastMeasured = { window: window.innerWidth, available };
+    const next = fittingWidth(available, effMin);
     batchWrite(() => {
       cellWidthRef.current = next;
       setCellWidth(next);
@@ -544,7 +559,7 @@ export function Row({
   const expandRowCard = useCallback(
     (index: number, width: number) => {
       if (!expandingCards) return;
-      const baseWidth = cellWidth ?? effMin;
+      const baseWidth = drawnWidth;
       const widthScale = Math.max(1, width / baseWidth);
       setExpandedCard((current) => {
         if (current?.index === index && Math.abs(current.widthScale - widthScale) < 0.005) {
@@ -553,7 +568,7 @@ export function Row({
         return { index, widthScale };
       });
     },
-    [cellWidth, effMin, expandingCards],
+    [drawnWidth, expandingCards],
   );
   const collapseRowCard = useCallback((index: number) => {
     setExpandedCard((current) => (current?.index === index ? null : current));
@@ -797,7 +812,7 @@ export function Row({
 
   const rafId = useRef<number | null>(null);
   const strideRef = useRef(effMin + GAP);
-  strideRef.current = (cellWidth ?? effMin) + GAP;
+  strideRef.current = drawnWidth + GAP;
 
   const dockFrameRef = useRef<number | null>(null);
   const dockPointerXRef = useRef<number | null>(null);
@@ -816,13 +831,13 @@ export function Row({
     updatePosterDock({
       track,
       pointerX,
-      cellWidth: cellWidth ?? effMin,
+      cellWidth: drawnWidth,
       gap: GAP,
       scrollPosition: rtl ? -track.scrollLeft : track.scrollLeft,
       rtl,
       transitionMs: settings.posterDockTransitionMs,
     });
-  }, [cellWidth, dockEnabled, effMin, resetPosterDock, rtl, settings.posterDockTransitionMs]);
+  }, [drawnWidth, dockEnabled, resetPosterDock, rtl, settings.posterDockTransitionMs]);
   const schedulePosterDock = useCallback(
     (clientX: number) => {
       dockPointerXRef.current = clientX;
@@ -967,7 +982,7 @@ export function Row({
     const projection = -((v * Math.abs(v)) / (2 * friction));
     const projectedRaw = el.scrollLeft + projection;
     const projected = rtl ? -projectedRaw : projectedRaw;
-    const stride = (cellWidth ?? effMin) + GAP;
+    const stride = drawnWidth + GAP;
     const max = el.scrollWidth - el.clientWidth;
     const targetIdx = Math.round(projected / stride);
     const target = Math.max(0, Math.min(targetIdx * stride, max));
@@ -1075,10 +1090,8 @@ export function Row({
             }`}
             style={
               {
-                "--row-poster-height": `${(cellWidth ?? effMin) * posterHeightRatio}px`,
-                ...(expandingCards
-                  ? {}
-                  : { gridAutoColumns: cellWidth != null ? `${cellWidth}px` : `${effMin}px` }),
+                "--row-poster-height": `${drawnWidth * posterHeightRatio}px`,
+                ...(expandingCards ? {} : { gridAutoColumns: `${drawnWidth}px` }),
                 transform: near ? "translateZ(0)" : undefined,
                 contain: expandingCards ? "style" : "layout style",
               } as React.CSSProperties
@@ -1091,12 +1104,10 @@ export function Row({
               const spanCount = columnSpan(span);
               const column = nextColumn;
               nextColumn += spanCount;
-              const baseWidth = (cellWidth ?? effMin) * spanCount + GAP * (spanCount - 1);
+              const baseWidth = drawnWidth * spanCount + GAP * (spanCount - 1);
               const expanded = expandedCard?.index === i;
               const desiredExpandedWidth =
-                expanded && expandedCard
-                  ? (cellWidth ?? effMin) * expandedCard.widthScale
-                  : undefined;
+                expanded && expandedCard ? drawnWidth * expandedCard.widthScale : undefined;
               const viewportLimit = Math.max(
                 baseWidth,
                 (observedWidthRef.current || measuredRef.current.width || baseWidth) - GAP * 2,
