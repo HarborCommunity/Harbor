@@ -651,6 +651,9 @@
   color: var(--color-ink);
 }
 .games-section-heading {
+  /* Over the room a row below keeps above its cards, like the heading of a row itself. */
+  position: relative;
+  z-index: 20;
   display: flex;
   align-items: center;
   justify-content: space-between;
