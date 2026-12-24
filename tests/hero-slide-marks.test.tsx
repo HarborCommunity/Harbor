@@ -21,7 +21,7 @@ const everywhere: Record<string, unknown> = {
     useMangaFavorites: () => ({ toggle: noop }),
     useIsMangaFavorite: noop,
   },
-  "@/lib/use-manga-context": { useMangaContext: () => ({}) },
+  "@/lib/use-manga-context": { useMangaContext: () => ({ ref: noop }) },
   "@/components/anime-hero/use-hero-logos": { useHeroLogos: () => ({}) },
   "./anime-hero-art-fallback": { useArtFallback: () => ({}) },
   "@/views/home/hooks/use-pinned-rows": { usePinnedCatalogRows: () => [] },
