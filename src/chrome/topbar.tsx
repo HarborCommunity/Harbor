@@ -4,6 +4,7 @@ import { Search } from "@/components/icons/search-icon";
 import { UiIcon } from "@/components/ui-icon";
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { TvMenuKeys } from "@/components/tv-modal-close";
 import { BackChrome } from "@/chrome/back-chrome";
 import { useSidebarRoom } from "@/chrome/sidebar/use-sidebar-room";
 import { HarborMark } from "@/components/icons/harbor-mark";
@@ -294,7 +295,14 @@ function CloseConfirmKids({
         if (e.target === e.currentTarget) onCancel();
       }}
     >
-      <div className="relative w-full max-w-md overflow-hidden rounded-2xl bg-gradient-to-b from-[#3aa6c4] via-[#1c789f] to-[#0c4a6e] p-8 text-center text-white shadow-[0_30px_80px_-20px_rgba(0,0,0,0.7)]">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("Close Harbor?")}
+        data-tv-focus-scope
+        className="relative w-full max-w-md overflow-hidden rounded-2xl bg-gradient-to-b from-[#3aa6c4] via-[#1c789f] to-[#0c4a6e] p-8 text-center text-white shadow-[0_30px_80px_-20px_rgba(0,0,0,0.7)]"
+      >
+        <TvMenuKeys onClose={onCancel} />
         <img
           src="/kids/doodles/lilbluewhale.png"
           alt=""

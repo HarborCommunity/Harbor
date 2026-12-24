@@ -9,6 +9,7 @@ import {
   parseAddonUrl,
 } from "@/lib/addon-store";
 import { openInstallerViewport } from "@/components/installer-viewport";
+import { TvMenuKeys } from "@/components/tv-modal-close";
 import { isWeb } from "@/lib/platform";
 import { useT } from "@/lib/i18n";
 import type { Addon } from "@/lib/addons";
@@ -148,7 +149,14 @@ export function AddonInstallModal({
         if (!installStage && !done && e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="flex max-h-[90vh] w-[min(92vw,560px)] flex-col overflow-hidden rounded-2xl border border-edge bg-elevated/97 shadow-[0_28px_72px_-20px_rgba(0,0,0,0.85)] animate-in zoom-in-95 fade-in duration-150 backdrop-blur-xl">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={mode.kind === "manage" ? t("Manage addon") : t("Install addon")}
+        data-tv-focus-scope
+        className="flex max-h-[90vh] w-[min(92vw,560px)] flex-col overflow-hidden rounded-2xl border border-edge bg-elevated/97 shadow-[0_28px_72px_-20px_rgba(0,0,0,0.85)] animate-in zoom-in-95 fade-in duration-150 backdrop-blur-xl"
+      >
+        <TvMenuKeys key={done ? "done" : "ask"} onClose={onClose} />
         <header className="flex items-center justify-between gap-4 border-b border-edge-soft px-6 py-4">
           <div className="flex min-w-0 flex-1 items-center gap-3">
             {mode.kind === "manage" && (
@@ -325,6 +333,7 @@ function ManageStep1({
       </p>
       <button
         type="button"
+        data-tv-initial-focus
         onClick={onOpenSetup}
         className="ms-7 flex h-9 w-fit items-center gap-1.5 rounded-full bg-raised px-3.5 text-[12px] font-semibold text-ink-muted transition-colors hover:bg-elevated hover:text-ink"
       >
@@ -373,6 +382,7 @@ function PasteRow({
         <div className="flex items-center gap-2 rounded-xl border border-edge-soft bg-canvas/40 px-3.5 py-2.5 ring-1 ring-transparent focus-within:border-ink-subtle focus-within:ring-edge">
           <input
             ref={inputRef}
+            data-tv-initial-focus={!managing || undefined}
             type="text"
             value={value}
             onChange={(e) => onChange(e.target.value)}
@@ -563,6 +573,7 @@ function SuccessPane({
       </div>
       <button
         type="button"
+        data-tv-initial-focus
         onClick={onClose}
         className="mt-2 flex h-10 items-center gap-1.5 rounded-full bg-ink px-5 text-[13px] font-semibold text-canvas transition-opacity hover:opacity-90"
       >

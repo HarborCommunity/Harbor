@@ -1,6 +1,7 @@
 import { Mail, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { TvMenuKeys } from "@/components/tv-modal-close";
 import { useT } from "@/lib/i18n";
 import { openUrl } from "@/lib/window";
 import { CopyRow } from "./share-modal/copy-row";
@@ -54,9 +55,14 @@ export function ShareModal({ target, onClose }: { target: ShareTarget; onClose: 
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={target.heading}
+        data-tv-focus-scope
         onClick={(ev) => ev.stopPropagation()}
         className="animate-modal-in flex w-[min(94vw,440px)] flex-col rounded-xl bg-surface shadow-[0_30px_80px_-20px_rgba(0,0,0,0.6)] ring-1 ring-edge-soft"
       >
+        <TvMenuKeys onClose={onClose} />
         <div className="flex items-center justify-between gap-3 border-b border-edge-soft px-5 py-4">
           <h2 className="font-display text-[19px] text-ink">{target.heading}</h2>
           <button
@@ -132,6 +138,7 @@ function TabButton({
   return (
     <button
       type="button"
+      data-tv-initial-focus={active || undefined}
       onClick={onClick}
       className={`min-h-9 rounded-md px-3 text-[13px] font-medium transition-colors ${
         active ? "bg-elevated text-ink ring-1 ring-edge-soft" : "text-ink-muted hover:text-ink"

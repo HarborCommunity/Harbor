@@ -11,6 +11,7 @@ import { SubtitlesStep } from "@/components/onboarding/subtitles-step";
 import { TasteStep, TASTE_MAX } from "@/components/onboarding/taste-step";
 import { TmdbStep } from "@/components/onboarding/tmdb-step";
 import { WelcomeStep } from "@/components/onboarding/welcome-step";
+import { TvMenuKeys } from "@/components/tv-modal-close";
 import { useBigPicture } from "@/lib/big-picture";
 import type { Meta } from "@/lib/cinemeta";
 import { setVote } from "@/lib/feed/preferences";
@@ -91,10 +92,15 @@ export function OnboardingModal() {
       }`}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("Set up Harbor")}
+        data-tv-focus-scope
         className={`relative flex flex-col overflow-hidden rounded-2xl border border-edge-soft bg-elevated/95 shadow-[0_40px_80px_-20px_rgba(0,0,0,0.6)] ${
           isTaste ? "w-[min(93vw,640px)]" : "w-[min(92vw,580px)]"
         } transition-[width] duration-300 ${closing ? "scale-[0.97] opacity-0 !transition-all !duration-300" : "animate-modal-in"}`}
       >
+        <TvMenuKeys key={step} onClose={() => stepIdx > 1 && !closing && back()} />
         {!isSplash && (
           <button
             onClick={finish}
@@ -155,6 +161,7 @@ export function OnboardingModal() {
                 )}
                 {stepIdx < STEPS.length - 1 ? (
                   <button
+                    data-tv-initial-focus
                     onClick={next}
                     className="flex h-11 items-center gap-2 rounded-full bg-ink px-6 text-[14px] font-semibold text-canvas transition-transform hover:scale-[1.03] active:scale-[0.97]"
                   >
@@ -163,6 +170,7 @@ export function OnboardingModal() {
                   </button>
                 ) : (
                   <button
+                    data-tv-initial-focus
                     onClick={finish}
                     className="flex h-11 items-center gap-2 rounded-full bg-ink px-6 text-[14px] font-semibold text-canvas transition-transform hover:scale-[1.03] active:scale-[0.97]"
                   >

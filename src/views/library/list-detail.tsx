@@ -202,6 +202,7 @@ export function ListDetail({
     <section className="flex flex-col gap-6">
       <button
         type="button"
+        data-tv-modal-close
         onClick={onBack}
         className="flex items-center gap-1.5 self-start text-[13px] font-semibold text-ink-muted transition-colors hover:text-ink"
       >

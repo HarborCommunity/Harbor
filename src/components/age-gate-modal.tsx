@@ -1,5 +1,6 @@
 import { createPortal } from "react-dom";
 import { useEffect, useMemo, useState } from "react";
+import { TvMenuKeys } from "@/components/tv-modal-close";
 import { useT, useUiLanguage } from "@/lib/i18n";
 
 type Question = {
@@ -559,7 +560,14 @@ export function AgeGateModal({
         <VerifiedSplash t={t} />
       ) : (
         <div className="relative w-full max-w-xl animate-modal-in">
-          <div className="flex max-h-[90vh] w-full flex-col overflow-hidden rounded-3xl border border-edge bg-canvas shadow-[0_30px_80px_-20px_rgba(0,0,0,0.7)]">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("Quick age check")}
+            data-tv-focus-scope
+            className="flex max-h-[90vh] w-full flex-col overflow-hidden rounded-3xl border border-edge bg-canvas shadow-[0_30px_80px_-20px_rgba(0,0,0,0.7)]"
+          >
+            <TvMenuKeys onClose={onClose} />
             <header className="relative shrink-0 overflow-hidden border-b border-edge-soft bg-gradient-to-b from-elevated/35 to-canvas px-7 py-6">
               <div className="relative flex flex-col gap-1.5">
                 <h2 className="font-display text-[28px] font-medium leading-tight tracking-tight text-ink">

@@ -944,6 +944,7 @@ button.group:not([data-no-card-ring]):hover .harbor-card-ring::after {
 }
 
 
+/* A window marked data-own-ground paints no paper: its white words stand on its own dark ground. */
 .modal-panel .text-white:not([class*="bg-"]),
 .animate-dialog-in .text-white:not([class*="bg-"]),
 .animate-dialog-out .text-white:not([class*="bg-"]),
@@ -951,7 +952,7 @@ button.group:not([data-no-card-ring]):hover .harbor-card-ring::after {
 .animate-popover-in .text-white:not([class*="bg-"]),
 [role="menu"] .text-white:not([class*="bg-"]),
 [role="listbox"] .text-white:not([class*="bg-"]),
-[role="dialog"] .text-white:not([class*="bg-"]):not([class*="bp-"]) {
+[role="dialog"] .text-white:not([class*="bg-"]):not([class*="bp-"]):not(:where([data-own-ground] *)) {
   color: #7a5c4f !important;
 }
 

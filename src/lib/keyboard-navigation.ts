@@ -294,6 +294,11 @@ function liesOnAnother(el: HTMLElement): boolean {
   });
 }
 
+/** What fades in is there from its first picture on, which is when a window gives out the keys. */
+function isFading(el: HTMLElement) {
+  return !!el.getAnimations?.().some((animation) => animation.playState === "running");
+}
+
 export function isVisible(el: HTMLElement) {
   if (!el.isConnected) return false;
   if (
@@ -329,7 +334,7 @@ export function isVisible(el: HTMLElement) {
   if (
     style.display === "none" ||
     style.visibility === "hidden" ||
-    (parseFloat(style.opacity) === 0 && !el.matches(WAITS_FOR_MOUSE))
+    (parseFloat(style.opacity) === 0 && !el.matches(WAITS_FOR_MOUSE) && !isFading(el))
   ) {
     return false;
   }
@@ -544,11 +549,24 @@ function isTargetInHorizontalDirection(
 
 function getActiveModal(target: HTMLElement | null): HTMLElement | null {
   const owned = target?.closest<HTMLElement>(MODAL_SELECTOR);
-  if (owned && isVisible(owned)) return owned;
   const visible = Array.from(document.querySelectorAll<HTMLElement>(MODAL_SELECTOR)).filter(
     isVisible,
   );
-  return visible[visible.length - 1] ?? null;
+  if (!owned || !isVisible(owned)) return visible[visible.length - 1] ?? null;
+  // A window that came up over the one in use has the keys, wherever they still stand.
+  // One that fills the screen says so with a scope alone.
+  const over = visible.filter(
+    (el) =>
+      el.matches('[aria-modal="true"], [data-tv-focus-scope]') &&
+      comesAfter(owned, el) &&
+      el !== owned,
+  );
+  return over[over.length - 1] ?? owned;
+}
+
+/** Later in the page, which for windows means on top. What stands inside comes after, too. */
+function comesAfter(first: HTMLElement, second: HTMLElement): boolean {
+  return !!(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
 }
 
 function isLocallyManaged(target: HTMLElement | null, dir: Dir | null = null): boolean {
@@ -673,6 +691,12 @@ function nearestOnScreen(layer: Element, left: Left): HTMLElement | null {
     .reduce<HTMLElement | null>((best, el) => (best && off(best) <= off(el) ? best : el), null);
 }
 
+/** A page opens at its top, and stays there unless its first place lies out of sight. */
+function focusFirstPlace(el: HTMLElement) {
+  const { top, bottom } = getRect(el);
+  focusElement(el, top >= 0 && bottom <= window.innerHeight ? "none" : "center");
+}
+
 /**
  * Focus the button the page was left from, else its primary control (Play, etc.) or first content
  * focusable. With `wait` nothing happens while a page that is being drawn anew lacks that button.
@@ -700,13 +724,13 @@ export function focusTvPageDefault({ wait = false }: { wait?: boolean } = {}): v
   }
   const marked = document.querySelector<HTMLElement>("[data-tv-initial-focus]");
   if (marked && isVisible(marked)) {
-    focusElement(marked);
+    focusFirstPlace(marked);
     return;
   }
   const content = getFocusableInZone("content");
   const first = getInitialFocus(content);
   if (first) {
-    focusElement(first);
+    focusFirstPlace(first);
     return;
   }
   const nav = getNavFocusTarget();
@@ -798,6 +822,10 @@ function closeTopFocusScope(): boolean {
   );
   const scope = scopes[scopes.length - 1] ?? null;
   if (!scope) return false;
+  const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const over = getActiveModal(active);
+  if (over?.matches('[aria-modal="true"]') && over !== scope && !comesAfter(over, scope))
+    return false;
   const closer = scope.querySelector<HTMLElement>(MODAL_CLOSE_SELECTOR);
   if (!closer) return false;
   closer.click();
@@ -1639,7 +1667,11 @@ export function useTvFocusScope(open: boolean, rootRef: RefObject<HTMLElement | 
 
 /** Hands the keys to a menu that was opened with them, and back to its button afterwards. */
 export function holdTvMenu(menu: HTMLElement): () => void {
-  const opener = document.activeElement;
+  const active = document.activeElement;
+  // A field that takes the keys by itself had them before this ran.
+  // A button that is switched off while it waits has lost them, but was the last to have them.
+  const outside = active === document.body && lastFocusedEl?.isConnected ? lastFocusedEl : active;
+  const opener = menu.contains(active) ? enteredFrom.get(menu) : outside;
   if (!navEnabled || inputModality === "pointer") return () => {};
   // A list under a text field belongs to the typing.
   if (!(opener instanceof HTMLElement) || isEditable(opener)) return () => {};
@@ -1648,11 +1680,25 @@ export function holdTvMenu(menu: HTMLElement): () => void {
     const first = getInitialFocus(getFocusable(menu));
     if (first) focusElement(first, "nearest");
   });
+  // The press that opened it may still be held, and would answer what has the keys now.
+  const held = (e: KeyboardEvent) => {
+    if (!e.repeat || (e.key !== "Enter" && e.key !== " ")) return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  const letGo = () => menu.removeEventListener("keydown", held, true);
+  menu.addEventListener("keydown", held, true);
+  window.addEventListener("keyup", letGo, { capture: true, once: true });
   return () => {
     window.cancelAnimationFrame(id);
+    window.removeEventListener("keyup", letGo, true);
     const active = document.activeElement;
     const lost = !active || active === document.body || menu.contains(active);
-    if (lost && opener.isConnected && opener !== document.body) focusElement(opener, "nearest");
+    if (!opener.isConnected || opener === document.body) return;
+    if (lost) focusElement(opener, "nearest");
+    // Its line has opened a window with a field, which had the keys at once: they go on from there.
+    const next = active?.closest<HTMLElement>("[data-tv-focus-scope]");
+    if (next && !lost && !next.contains(opener)) enteredFrom.set(next, opener);
   };
 }
 
@@ -1725,7 +1771,12 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
         event?.stopPropagation();
         return true;
       };
-      if (closeTopFocusScope()) return swallow();
+      // One press closes one window, also where that window listens for Escape itself.
+      const closed = () => {
+        event?.stopImmediatePropagation();
+        return swallow();
+      };
+      if (closeTopFocusScope()) return closed();
       const modal = getActiveModal(
         document.activeElement instanceof HTMLElement ? document.activeElement : null,
       );
@@ -1733,7 +1784,7 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
         const closer = modal.querySelector<HTMLElement>(MODAL_CLOSE_SELECTOR);
         if (closer) {
           closer.click();
-          return swallow();
+          return closed();
         }
         // Dialog without an explicit closer (e.g. search before TvModalClose) —
         // fall through to onBack so App can dismiss it.
@@ -1986,6 +2037,10 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
     const onFocusIn = (e: FocusEvent) => {
       const field = e.target instanceof HTMLElement ? e.target : null;
       if (inputModality !== "keys" || !field) return;
+      const entered = field.closest<HTMLElement>("[data-tv-focus-scope]");
+      const from = e.relatedTarget;
+      if (entered && from instanceof HTMLElement && !entered.contains(from))
+        enteredFrom.set(entered, from);
       if (field.matches("[data-tv-text-auto]") || activeSearchEditEl === field) return;
 
       if (!isSearchLikeField(field) || !field.closest("[data-tv-text-field]")) {

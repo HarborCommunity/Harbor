@@ -315,6 +315,37 @@ test("coming back to a page leads to the button one left it from", async () => {
   );
 });
 
+test("a page that opens stays where it is while its first place is wholly in sight", async () => {
+  const brought: (string | undefined)[] = [];
+  const before = shape.scrollIntoView;
+  shape.scrollIntoView = (to) => void brought.push(typeof to === "object" ? to.block : "start");
+  try {
+    for (const [at, marked, moves] of [
+      ["300 660 200 50", true, []],
+      ["300 660 200 50", undefined, []],
+      ["300 980 200 50", true, ["center"]],
+      ["300 -20 200 50", undefined, ["center"]],
+      ["300 1400 200 50", undefined, ["center"]],
+    ] as const) {
+      await show(
+        <div className="harbor-layer-active">
+          <button id="play" data-at={at} data-tv-initial-focus={marked} />
+        </div>,
+      );
+      (document.activeElement as HTMLElement).blur();
+      turnTvPage(1, false);
+      brought.length = 0;
+      focusTvPageDefault();
+      assert.equal(document.activeElement?.id, "play");
+      assert.deepEqual(brought, moves, at);
+      await act(async () => root?.unmount());
+      root = null;
+    }
+  } finally {
+    shape.scrollIntoView = before;
+  }
+});
+
 test("a page drawn anew gives back the same tile, or one that is on screen", async () => {
   // The page has been scrolled: its top is above the window. It is thrown away as a whole.
   const page = (key: string, tiles: string[]) => (
@@ -653,7 +684,11 @@ test("in a window over the page the keys pass its backdrop and scroll what is in
 });
 
 for (const [what, below, steps] of [
-  ["a row still being drawn", <div className="harbor-skel" data-at="100 900 800 200" />, [340, 164]],
+  [
+    "a row still being drawn",
+    <div className="harbor-skel" data-at="100 900 800 200" />,
+    [340, 164],
+  ],
   ["a list that says it is busy", <div aria-busy data-at="100 900 800 200" />, [340, 164]],
   [
     "a row that is drawn when it comes near",
@@ -809,6 +844,7 @@ test("a window that answers every Back is never taken for a deaf one", async () 
 
 const { AnchoredMenu } = await import("../src/components/anchored-menu.tsx");
 const { TvMenuKeys } = await import("../src/components/tv-modal-close.tsx");
+const shell = await import("../src/components/modal-shell.tsx");
 
 /** A button that opens a small menu; "own" is a menu that is not built on AnchoredMenu. */
 function MenuPage({ own = false }: { own?: boolean }) {
@@ -868,6 +904,140 @@ test("a menu opened with the mouse leaves the keys where they are", async () => 
   });
   await settle();
   assert.equal(document.querySelectorAll("#first:focus, #second:focus").length, 0);
+});
+
+/** A window that closes by its hidden button, and a second one that may come up over it. */
+function TwoWindows({ first = "plain" }: { first?: "plain" | "field" }) {
+  const [open, setOpen] = React.useState(0);
+  const [menu, setMenu] = React.useState(false);
+  shell.useEscape(() => setOpen(1), open === 2);
+  return (
+    <>
+      <button id="opener" data-at="100 100 40 40" onClick={() => setOpen(1)} />
+      {open > 0 && (
+        <div id="lower" role="dialog" aria-modal="true" data-tv-focus-scope>
+          <TvMenuKeys onClose={() => setOpen(0)} />
+          {first === "field" && <input id="field" autoFocus data-at="100 200 200 40" />}
+          <button id="more" data-at="100 260 200 40" onClick={() => setOpen(2)} />
+          <button id="menu" data-at="100 300 200 40" onClick={() => setMenu(true)} />
+        </div>
+      )}
+      {menu && (
+        <div role="menu" data-tv-focus-scope>
+          <TvMenuKeys onClose={() => setMenu(false)} />
+          <button id="choice" data-at="100 340 200 40" />
+        </div>
+      )}
+      {open > 1 && (
+        <div id="upper" role="dialog" aria-modal="true">
+          <button id="yes" data-at="100 300 200 40" />
+        </div>
+      )}
+    </>
+  );
+}
+
+test("the window on top has the keys, and Back closes it and not the one below", async () => {
+  await show(<TwoWindows />);
+  document.getElementById("opener")!.focus();
+  press("ArrowDown");
+  await act(async () => document.getElementById("opener")!.click());
+  await settle();
+  assert.equal(document.activeElement?.id, "more");
+  await act(async () => document.getElementById("more")!.click());
+  assert.equal(press("ArrowDown"), "yes");
+  press("Escape");
+  await settle();
+  assert.equal(document.querySelectorAll("#upper").length, 0);
+  assert.equal(document.querySelectorAll("#lower").length, 1);
+  assert.equal(document.activeElement?.id, "more");
+  press("Escape");
+  await settle();
+  assert.equal(document.querySelectorAll("#lower").length, 0);
+  assert.equal(document.activeElement?.id, "opener");
+  assert.equal(pagesLeft, 0);
+});
+
+test("the Enter that opens a window does not press what is in it while it is held", async () => {
+  await show(<TwoWindows />);
+  document.getElementById("opener")!.focus();
+  press("ArrowDown");
+  await act(async () => document.getElementById("opener")!.click());
+  await settle();
+  const enter = (type: string, repeat = false) => {
+    const event = new dom.window.KeyboardEvent(type, {
+      key: "Enter",
+      repeat,
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => void document.getElementById("more")!.dispatchEvent(event));
+    return event.defaultPrevented;
+  };
+  assert.equal(enter("keydown", true), true);
+  assert.equal(enter("keydown", true), true);
+  enter("keyup");
+  assert.equal(enter("keydown"), false);
+  assert.equal(enter("keydown", true), false);
+});
+
+test("Back closes the small menu of a window and leaves the window open", async () => {
+  await show(<TwoWindows />);
+  document.getElementById("opener")!.focus();
+  press("ArrowDown");
+  await act(async () => document.getElementById("opener")!.click());
+  await settle();
+  assert.equal(press("ArrowDown"), "menu");
+  await act(async () => document.getElementById("menu")!.click());
+  await settle();
+  assert.equal(document.activeElement?.id, "choice");
+  press("Escape");
+  await settle();
+  assert.equal(document.querySelectorAll("#choice").length, 0);
+  assert.equal(document.querySelectorAll("#lower").length, 1);
+  assert.equal(document.activeElement?.id, "menu");
+});
+
+test("a window that puts the keys into a field itself gives them back to its button too", async () => {
+  await show(<TwoWindows first="field" />);
+  document.getElementById("opener")!.focus();
+  press("ArrowUp");
+  await act(async () => document.getElementById("opener")!.click());
+  await settle();
+  assert.equal(document.activeElement?.id, "field");
+  press("Escape");
+  await settle();
+  assert.equal(document.querySelectorAll("#lower").length, 0);
+  assert.equal(document.activeElement?.id, "opener");
+});
+
+test("a window that opens after a wait gives the keys back to its button", async () => {
+  function Page() {
+    const [shown, setShown] = React.useState(false);
+    return (
+      <>
+        <button id="above" data-at="100 20 80 40" />
+        <button id="opens" data-at="100 100 80 40" onClick={() => setShown(true)} />
+        {shown && (
+          <div role="dialog" aria-modal="true" aria-label="Note" data-tv-focus-scope>
+            <TvMenuKeys onClose={() => setShown(false)} />
+            <button id="fine" data-at="100 300 80 40" />
+          </div>
+        )}
+      </>
+    );
+  }
+  await show(<Page />);
+  document.getElementById("above")!.focus();
+  assert.equal(press("ArrowDown"), "opens");
+  // While it waits a button is switched off, and a browser takes the keys away from it.
+  document.getElementById("opens")!.blur();
+  await act(async () => document.getElementById("opens")!.click());
+  await settle();
+  assert.equal(document.activeElement?.id, "fine");
+  press("Escape");
+  await settle();
+  assert.equal(document.activeElement?.id, "opens");
 });
 
 /** The side menu: a list that scrolls, and buttons that always stand below it. */
@@ -1087,4 +1257,23 @@ test("a button inside a card does its own work on Enter and leaves the card shut
   document.getElementById("card")!.focus();
   press("Enter");
   assert.deepEqual(done, ["install", "install", "card"]);
+});
+
+test("the keys start on what is just fading in, but not on what is not to be seen", async () => {
+  const own = { getAnimations: () => [{ playState: "running" }] };
+  await show(
+    <>
+      <button id="unseen" style={{ opacity: 0 }} data-at="100 100 80 40" />
+      <button
+        id="fades"
+        style={{ opacity: 0 }}
+        data-at="200 100 80 40"
+        ref={(button) => {
+          if (button) Object.assign(button, own);
+        }}
+      />
+      <button id="there" data-at="300 100 80 40" />
+    </>,
+  );
+  assert.equal(press("ArrowDown"), "fades");
 });

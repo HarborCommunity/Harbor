@@ -63,6 +63,7 @@ export function BubblePop() {
             <button
               key={`${salt}-${b.n}`}
               type="button"
+              data-tv-initial-focus={b.n === nextUp || undefined}
               onClick={() => pop(b.n)}
               disabled={popped}
               aria-label={`Bubble ${b.n}`}
@@ -86,7 +87,11 @@ export function BubblePop() {
           );
         })}
         {done && (
-          <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#0a2a3f]/60 animate-in fade-in duration-200">
+          <div
+            role="dialog"
+            aria-label={`You counted to ${count}!`}
+            className="fixed inset-0 z-30 flex items-center justify-center bg-[#0a2a3f]/60 animate-in fade-in duration-200"
+          >
             <div className="kids-card flex flex-col items-center gap-4 rounded-2xl border-4 border-[#ffd166] bg-white/95 px-12 py-10 text-center">
               <PartyPopper size={44} className="text-[#e08900]" strokeWidth={2} />
               <p className="font-display text-[30px] font-medium text-[#123a52]">
@@ -95,6 +100,7 @@ export function BubblePop() {
               <div className="flex items-center gap-3">
                 <button
                   type="button"
+                  autoFocus
                   onClick={() => startLevel(levelIdx)}
                   className="flex h-14 items-center rounded-full border-4 border-[#bcdcea] bg-white px-7 text-[17px] font-bold text-[#123a52] transition-transform duration-150 hover:scale-[1.04] active:scale-95"
                 >

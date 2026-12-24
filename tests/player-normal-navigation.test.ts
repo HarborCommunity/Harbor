@@ -418,6 +418,7 @@ test("cast browser retains its independent original details confirmation and rem
   const empty = () => null;
   Object.assign(h.dependencies, {
     "@/components/icons/search-icon": { Search: empty },
+    "@/components/tv-modal-close": { TvMenuKeys: empty, TvModalClose: empty },
     "@/components/ui-icon": { UiIcon: empty },
     "@/lib/queue": { useQueue: () => [] },
     "./cast-modal/episode-picker": { EpisodePicker: empty },
