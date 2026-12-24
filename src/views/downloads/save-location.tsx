@@ -7,20 +7,25 @@ import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
 import { ToggleRow } from "@/views/settings/shared";
 
+// Asked for once and before the page opens: the name comes late otherwise, and it is wider than the
+// words that stand in for it, so the buttons beside it moved.
+let knownDefault = "";
+const askedDefault = systemDownloadDir()
+  .then((dir) => (knownDefault = dir))
+  .catch(() => "");
+
 export function SaveLocationChip() {
   const t = useT();
   const { settings, update } = useSettings();
-  const [systemDefault, setSystemDefault] = useState("");
+  const [systemDefault, setSystemDefault] = useState(knownDefault);
   const [menuOpen, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let cancelled = false;
-    systemDownloadDir()
-      .then((d) => {
-        if (!cancelled) setSystemDefault(d);
-      })
-      .catch(() => {});
+    void askedDefault.then((dir) => {
+      if (!cancelled) setSystemDefault(dir);
+    });
     return () => {
       cancelled = true;
     };
