@@ -427,7 +427,7 @@ function Header({
           )}
         </div>
       </div>
-      <div className="flex items-center gap-1 overflow-x-auto border-b border-edge-soft [&>button]:shrink-0">
+      <div className="flex flex-wrap items-center gap-1 border-b border-edge-soft">
         {tabs
           .filter((entry) => isLibraryTabShown(entry.id, hidden, tab))
           .map((entry) => (
