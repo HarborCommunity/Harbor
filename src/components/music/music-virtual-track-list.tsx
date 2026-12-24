@@ -1,6 +1,7 @@
 import { defaultRangeExtractor } from "@tanstack/react-virtual";
 import { usePageVirtualizer } from "@/lib/page-virtualizer";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useScrollMargin } from "@/lib/scroll-margin";
 
 /** Keep long playlists in the page's existing scroller, with the full queue in memory. */
 export function MusicVirtualTrackList({
@@ -15,7 +16,7 @@ export function MusicVirtualTrackList({
   "use no memo";
   const host = useRef<HTMLDivElement>(null);
   const focusFrame = useRef(0);
-  const [scrollMargin, setScrollMargin] = useState(0);
+  const scrollMargin = useScrollMargin(host, () => host.current?.closest("main") ?? null);
   const [focusedKey, setFocusedKey] = useState<string | null>(null);
   const focusedIndex = useMemo(
     () => (focusedKey === null ? -1 : keys.indexOf(focusedKey)),
@@ -46,29 +47,7 @@ export function MusicVirtualTrackList({
     overscan: 6,
   });
 
-  useLayoutEffect(() => {
-    const element = host.current;
-    const scroller = element?.closest("main");
-    if (!element || !scroller) return;
-    const measure = () =>
-      setScrollMargin(
-        element.getBoundingClientRect().top -
-          scroller.getBoundingClientRect().top +
-          scroller.scrollTop -
-          scroller.clientTop,
-      );
-    measure();
-    const observer = new ResizeObserver(measure);
-    // The hero/toolbar above us can resize without changing the viewport.
-    for (let node: HTMLElement | null = element; node; node = node.parentElement) {
-      observer.observe(node);
-      if (node === scroller) break;
-    }
-    return () => {
-      observer.disconnect();
-      cancelAnimationFrame(focusFrame.current);
-    };
-  }, []);
+  useLayoutEffect(() => () => cancelAnimationFrame(focusFrame.current), []);
   useLayoutEffect(() => {
     virtual.measure();
   }, [virtual, rowHeight]);

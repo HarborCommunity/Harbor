@@ -18,7 +18,7 @@ export function AnimeRelatedRail({
   return (
     <section className="flex min-w-0 flex-col">
       <h3 className="mb-3 text-[15px] font-semibold text-ink">{title}</h3>
-      <ArrowedScrollRow className="-mx-1 pb-1">
+      <ArrowedScrollRow className="-mx-1 pb-1" scrollKey={`related:${title}:${nodes[0].anilistId}`}>
         {nodes.map((node) => (
           <RelatedCard
             key={node.anilistId}

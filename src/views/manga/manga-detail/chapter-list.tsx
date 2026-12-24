@@ -33,6 +33,7 @@ import {
   useMangaDownloadGroup,
   type MangaDownloadInfo,
 } from "@/lib/manga-downloads";
+import { useScrollMargin } from "@/lib/scroll-margin";
 import { activeMangaSourceId, listMangaSources, sourceIconUrl } from "@/lib/manga/sources";
 import { chapterGroupKey } from "@/lib/manga/chapter-identity";
 import { useMangaChapterContext } from "@/lib/use-manga-chapter-context";
@@ -662,10 +663,14 @@ export function ChapterList({
   const remaining = ordered.length - visible.length;
   const useVirtual = view === "list" && ordered.length > VIRTUALIZE_AT && scrollRoot != null;
   const renderSource = useVirtual ? ordered : visible;
+  const listRef = useRef<HTMLDivElement>(null);
+  const drawn = useVirtual && ordered.length > 0;
+  const scrollMargin = useScrollMargin(listRef, () => scrollRoot?.current ?? null, drawn);
   const listVirtualizer = usePageVirtualizer({
     listName: `chapters:${mangaId ?? ""}`,
     count: useVirtual ? ordered.length : 0,
     getScrollElement: () => scrollRoot?.current ?? null,
+    scrollMargin,
     estimateSize: () => 92,
     measureElement: (el) => el.getBoundingClientRect().height,
     overscan: 8,
@@ -989,7 +994,11 @@ export function ChapterList({
       ) : view === "list" ? (
         <div className="overflow-hidden rounded-2xl border border-edge-soft bg-surface/40">
           {useVirtual ? (
-            <div className="relative w-full" style={{ height: listVirtualizer.getTotalSize() }}>
+            <div
+              ref={listRef}
+              className="relative w-full"
+              style={{ height: listVirtualizer.getTotalSize() }}
+            >
               {listVirtualizer.getVirtualItems().map((v) => {
                 const c = ordered[v.index];
                 if (!c) return null;
@@ -999,7 +1008,7 @@ export function ChapterList({
                     data-index={v.index}
                     ref={listVirtualizer.measureElement}
                     className="absolute start-0 top-0 w-full"
-                    style={{ transform: `translateY(${v.start}px)` }}
+                    style={{ transform: `translateY(${v.start - scrollMargin}px)` }}
                   >
                     {renderListRow(c, v.index, ordered, v.index === ordered.length - 1)}
                   </div>

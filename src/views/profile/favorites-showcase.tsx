@@ -158,7 +158,7 @@ export function FavoritesRow({
 }) {
   const circular = kind === "music";
   return (
-    <ArrowedScrollRow className="-mx-5 px-4">
+    <ArrowedScrollRow className="-mx-5 px-4" scrollKey={`profile:${kind}:${items[0]?.id}`}>
       {items.map((item) =>
         circular ? (
           <ArtistTile key={item.id} item={item} />

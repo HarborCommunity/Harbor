@@ -35,6 +35,7 @@ function listsOf({ window }: DomPage): Lists {
       },
     },
     "@/lib/page-virtualizer": evaluateModule("src/lib/page-virtualizer.ts", virtual),
+    "@/lib/scroll-margin": evaluateModule("src/lib/scroll-margin.ts", {}),
   };
   const { VirtualGrid } = evaluateModule("src/components/virtual-grid.tsx", known);
   const { MusicVirtualTrackList } = evaluateModule(

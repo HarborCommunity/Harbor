@@ -83,7 +83,10 @@ export function RatingsCard({
               {count === 1 ? t("rating") : t("ratings")}
             </span>
           </div>
-          <ArrowedScrollRow className="-mx-5 px-4">
+          <ArrowedScrollRow
+            className="-mx-5 px-4"
+            scrollKey={`profile:ratings:${ratings.recent[0]?.itemKey}`}
+          >
             {ratings.recent.map((r) => (
               <RatingTile key={r.itemKey} r={r} onOpenMeta={onOpenMeta} />
             ))}

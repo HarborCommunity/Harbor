@@ -235,10 +235,15 @@ export function PersonView({ personId }: { personId: number }) {
         )}
 
         {knownFor.length > 0 && (
-          <FilmRow title={t("Known For")} credits={knownFor} showRole={false} />
+          <FilmRow
+            scrollKey={`person:${personId}:known`}
+            title={t("Known For")}
+            credits={knownFor}
+            showRole={false}
+          />
         )}
         {!loading && ranked && ranked.titles.length > 0 && (
-          <Row title={t("Known For")}>
+          <Row scrollKey={`person:${personId}:ranked`} title={t("Known For")}>
             {ranked.titles.map((meta) => (
               <PickCard key={meta.id} meta={meta} />
             ))}
@@ -246,9 +251,9 @@ export function PersonView({ personId }: { personId: number }) {
         )}
         {!settings.tmdbKey && <TmdbNudge />}
         {topPerformances.length >= TOP_PERFORMANCE_MIN && (
-          <TopPerformancesRow credits={topPerformances} />
+          <TopPerformancesRow scrollKey={`person:${personId}:top`} credits={topPerformances} />
         )}
-        <CollaboratorRail people={collaborators} />
+        <CollaboratorRail scrollKey={`person:${personId}:collaborators`} people={collaborators} />
 
         {film.total > 0 && (
           <div className="flex flex-col gap-14">
@@ -262,6 +267,7 @@ export function PersonView({ personId }: { personId: number }) {
             />
             {film.movies.length > 0 && (
               <FilmRow
+                scrollKey={`person:${personId}:movies`}
                 title={t("Movies · {n}", { n: film.movies.length })}
                 credits={film.movies}
                 showRole
@@ -269,34 +275,75 @@ export function PersonView({ personId }: { personId: number }) {
             )}
             {film.shows.length > 0 && (
               <FilmRow
+                scrollKey={`person:${personId}:shows`}
                 title={t("TV Shows · {n}", { n: film.shows.length })}
                 credits={film.shows}
                 showRole
               />
             )}
             {film.directing.length > 0 && (
-              <FilmRow title={t("Directing")} credits={film.directing} showRole />
+              <FilmRow
+                scrollKey={`person:${personId}:directing`}
+                title={t("Directing")}
+                credits={film.directing}
+                showRole
+              />
             )}
             {film.writing.length > 0 && (
-              <FilmRow title={t("Writing")} credits={film.writing} showRole />
+              <FilmRow
+                scrollKey={`person:${personId}:writing`}
+                title={t("Writing")}
+                credits={film.writing}
+                showRole
+              />
             )}
             {film.producing.length > 0 && (
-              <FilmRow title={t("Producing")} credits={film.producing} showRole />
+              <FilmRow
+                scrollKey={`person:${personId}:producing`}
+                title={t("Producing")}
+                credits={film.producing}
+                showRole
+              />
             )}
             {film.cinematography.length > 0 && (
-              <FilmRow title={t("Cinematography")} credits={film.cinematography} showRole />
+              <FilmRow
+                scrollKey={`person:${personId}:cinematography`}
+                title={t("Cinematography")}
+                credits={film.cinematography}
+                showRole
+              />
             )}
             {film.editing.length > 0 && (
-              <FilmRow title={t("Editing")} credits={film.editing} showRole />
+              <FilmRow
+                scrollKey={`person:${personId}:editing`}
+                title={t("Editing")}
+                credits={film.editing}
+                showRole
+              />
             )}
             {film.productionDesign.length > 0 && (
-              <FilmRow title={t("Production Design")} credits={film.productionDesign} showRole />
+              <FilmRow
+                scrollKey={`person:${personId}:production-design`}
+                title={t("Production Design")}
+                credits={film.productionDesign}
+                showRole
+              />
             )}
             {film.costume.length > 0 && (
-              <FilmRow title={t("Costume Design")} credits={film.costume} showRole />
+              <FilmRow
+                scrollKey={`person:${personId}:costume`}
+                title={t("Costume Design")}
+                credits={film.costume}
+                showRole
+              />
             )}
             {film.otherCrew.length > 0 && (
-              <FilmRow title={t("Other Work")} credits={film.otherCrew} showRole />
+              <FilmRow
+                scrollKey={`person:${personId}:other`}
+                title={t("Other Work")}
+                credits={film.otherCrew}
+                showRole
+              />
             )}
             {film.shownTotal === 0 && (
               <div className="rounded-2xl border border-dashed border-edge px-6 py-12 text-center text-[14px] text-ink-muted">

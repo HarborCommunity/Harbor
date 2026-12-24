@@ -10,6 +10,7 @@ import noSources from "./fr/no-sources";
 import libraryDetails from "./fr/library-details";
 import episodeHeatmap from "./fr/episode-heatmap";
 import reviews from "./fr/reviews";
+import personWords from "./fr/person-words";
 import playOrders from "./fr/play-orders";
 import pickerModern from "./fr/picker-modern";
 import hdrAuto from "./fr/hdr-auto";
@@ -438,6 +439,7 @@ const fr: Record<string, string> = {
   ...pickerModern,
   ...hdrAuto,
   ...reviews,
+  ...personWords,
   ...queueBasket,
   ...smartPicture,
   ...liveWeb,

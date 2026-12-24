@@ -786,10 +786,15 @@ function SeasonDropdown({
           <div
             ref={menuRef}
             onMouseDown={(e) => e.stopPropagation()}
-            style={{ right: menu.right, top: menu.top, bottom: menu.bottom }}
-            className="animate-fade-in fixed z-[200] w-72 overflow-hidden rounded-lg border border-edge bg-elevated py-1.5 shadow-[0_18px_44px_-12px_rgba(0,0,0,0.6)]"
+            style={{
+              right: menu.right,
+              top: menu.top,
+              bottom: menu.bottom,
+              maxHeight: menu.maxH,
+            }}
+            className="animate-fade-in fixed z-[200] flex w-72 flex-col overflow-hidden rounded-lg border border-edge bg-elevated py-1.5 shadow-[0_18px_44px_-12px_rgba(0,0,0,0.6)]"
           >
-            <div className="overflow-y-auto" style={{ maxHeight: menu.maxH }}>
+            <div className="min-h-0 overflow-y-auto">
               {seasons.map((s) => {
                 const isActive = s === active;
                 const item = items.find((entry) => entry.key === String(s));
