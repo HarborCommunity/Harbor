@@ -167,7 +167,7 @@ async function renderService(ServiceView, run) {
   };
   try {
     await withPage(async (page) => {
-      globalThis.window.HTMLElement.prototype.scrollIntoView = () => {};
+      globalThis.window.HTMLElement.prototype.scrollBy = () => {};
       await page.render(h(ServiceView, { service: "netflix" }));
       await run(page);
     });
