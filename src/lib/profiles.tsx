@@ -812,9 +812,16 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
     if (!pickerOpen) setPickerOverCurfew(false);
   }, [pickerOpen]);
 
+  const announcedId = useRef(state.activeId);
   useEffect(() => {
     writeState(state);
     window.dispatchEvent(new CustomEvent("harbor:profiles-updated"));
+    // The open profile was removed, here or on another device, and the first one took over.
+    if (state.activeId === announcedId.current) return;
+    announcedId.current = state.activeId;
+    window.dispatchEvent(
+      new CustomEvent("harbor:active-profile-changed", { detail: { id: state.activeId } }),
+    );
   }, [state]);
 
   const [nuvioState, setNuvioState] = useState(() => loadNuvioState());
@@ -950,6 +957,7 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
       }
     } catch {}
+    announcedId.current = id;
     window.dispatchEvent(new CustomEvent("harbor:active-profile-changed", { detail: { id } }));
     setState((s) => ({ ...s, activeId: id }));
     setPickerOpen(false);

@@ -2,7 +2,21 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { evaluateModule, quietImports, withDomPage } from "./helpers/module-dom.ts";
 
-test("what a profile has searched and watched on Trakt goes with the profile", async () => {
+type Profiles = {
+  deleteProfile: (id: string) => void;
+  selectProfile: (id: string) => void;
+  updateProfile: (id: string, change: { name: string }) => void;
+};
+
+/** Harbor with two profiles, the first one its own, and `open` the one that is in use. */
+async function withTwoProfiles(
+  open: string,
+  run: (page: {
+    window: Window;
+    profiles: () => Profiles;
+    act: (work: () => void) => Promise<void>;
+  }) => Promise<void>,
+) {
   await withDomPage(async ({ window, render, act }) => {
     const g = globalThis as Record<string, unknown>;
     const before = { localStorage: g.localStorage, CustomEvent: g.CustomEvent };
@@ -12,26 +26,27 @@ test("what a profile has searched and watched on Trakt goes with the profile", a
       window.localStorage.setItem(
         "harbor.profiles.v1",
         JSON.stringify({
-          activeId: "first",
+          activeId: open,
           profiles: [
             { ...profile, id: "first", name: "First", isPrimary: true },
             { ...profile, id: "second", name: "Second", isPrimary: false },
           ],
         }),
       );
-      const lists = ["harbor.search.recent.", "harbor.trakt.watched.v1."];
-      for (const list of lists)
-        for (const id of ["first", "second"]) window.localStorage.setItem(list + id, "[]");
       const { ProfilesProvider, useProfiles } = evaluateModule(
         "src/lib/profiles.tsx",
         quietImports({
           "./active-profile-id": evaluateModule("src/lib/active-profile-id.ts", {}),
           "./nuvio/nuvio-client": { loadNuvioState: () => ({ profiles: [] }) },
+          "./storage-recovery": {
+            persistCritical: (key: string, value: string) =>
+              window.localStorage.setItem(key, value),
+          },
         }),
       );
-      let deleteProfile: (id: string) => void = () => {};
+      let now: Profiles;
       const Reader = () => {
-        ({ deleteProfile } = useProfiles());
+        now = useProfiles();
         return null;
       };
       await render(
@@ -39,13 +54,41 @@ test("what a profile has searched and watched on Trakt goes with the profile", a
           <Reader />
         </ProfilesProvider>,
       );
-      await act(() => deleteProfile("second"));
-      const left = lists.flatMap((list) =>
-        ["first", "second"].filter((id) => window.localStorage.getItem(list + id)),
-      );
-      assert.deepEqual(left, ["first", "first"]);
+      await run({ window, profiles: () => now, act });
     } finally {
       Object.assign(g, before);
     }
+  });
+}
+
+test("what a profile has searched and watched on Trakt goes with the profile", async () => {
+  await withTwoProfiles("first", async ({ window, profiles, act }) => {
+    const lists = ["harbor.search.recent.", "harbor.trakt.watched.v1."];
+    for (const list of lists)
+      for (const id of ["first", "second"]) window.localStorage.setItem(list + id, "[]");
+    await act(() => profiles().deleteProfile("second"));
+    const left = lists.flatMap((list) =>
+      ["first", "second"].filter((id) => window.localStorage.getItem(list + id)),
+    );
+    assert.deepEqual(left, ["first", "first"]);
+  });
+});
+
+test("Harbor hears once who is open now, also when the open profile was removed", async () => {
+  await withTwoProfiles("second", async ({ window, profiles, act }) => {
+    const heard: unknown[] = [];
+    window.addEventListener("harbor:active-profile-changed", (event) => {
+      const stored = JSON.parse(window.localStorage.getItem("harbor.profiles.v1")!).activeId;
+      heard.push([(event as CustomEvent).detail.id, stored]);
+    });
+    await act(() => profiles().selectProfile("first"));
+    await act(() => profiles().selectProfile("second"));
+    assert.deepEqual(heard.splice(0), [
+      ["first", "first"],
+      ["second", "second"],
+    ]);
+    await act(() => profiles().deleteProfile("second"));
+    await act(() => profiles().updateProfile("first", { name: "Alone" }));
+    assert.deepEqual(heard, [["first", "first"]]);
   });
 });
