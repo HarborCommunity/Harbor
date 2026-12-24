@@ -37,10 +37,13 @@ export function mapIds(ids: RawIds | undefined): SimklIds {
 }
 
 const WATCHLIST_TTL_MS = 25000;
-const statusCache = new Map<
-  string,
-  { at: number; marker: string | null; val: Promise<SimklItem[]> }
->();
+type StatusList = {
+  at: number;
+  marker: string | null;
+  val: Promise<SimklItem[]>;
+  failed?: boolean;
+};
+const statusCache = new Map<string, StatusList>();
 
 export function invalidateWatchlistCache(): void {
   statusCache.clear();
@@ -50,18 +53,24 @@ async function fetchByStatus(status: string): Promise<SimklItem[]> {
   const all = await currentActivitiesAll();
   const hit = statusCache.get(status);
   if (hit) {
-    if (all !== null && all === hit.marker) return hit.val;
-    if (all === null && Date.now() - hit.at < WATCHLIST_TTL_MS) return hit.val;
+    if (all !== null && !hit.failed && all === hit.marker) return hit.val;
+    if ((all === null || hit.failed) && Date.now() - hit.at < WATCHLIST_TTL_MS) return hit.val;
   }
-  const val = fetchByStatusRaw(status);
-  statusCache.set(status, { at: Date.now(), marker: all, val });
+  const val = fetchByStatusRaw(status).catch((error) => {
+    // Kept as failed: the marker only says that nothing changed since, not that the list came.
+    next.failed = true;
+    if (hit) return hit.val;
+    throw error;
+  });
+  const next: StatusList = { at: Date.now(), marker: all, val };
+  statusCache.set(status, next);
   return val;
 }
 
 async function fetchByStatusRaw(status: string): Promise<SimklItem[]> {
-  const data = await simklRequest<RawAllItems>(`/sync/all-items/all/${status}?extended=full`).catch(
-    () => ({}) as RawAllItems,
-  );
+  const data: RawAllItems =
+    (await simklRequest<RawAllItems | undefined>(`/sync/all-items/all/${status}?extended=full`)) ??
+    {};
   const out: SimklItem[] = [];
   for (const e of data.movies ?? []) {
     const m = e.movie;
