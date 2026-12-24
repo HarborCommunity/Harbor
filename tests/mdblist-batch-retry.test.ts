@@ -16,6 +16,7 @@ function cards(service: ReturnType<typeof flaky>) {
 
 for (const [name, failure] of [
   ["no connection", new Error("offline")],
+  ["a 503", down()],
   ["an answer that is not a list", json({ error: "busy" })],
 ] as const) {
   test(`the scores on cards come back a minute after ${name}`, async (t) => {
