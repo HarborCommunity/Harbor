@@ -1,13 +1,11 @@
-type NumeralSize = "hero" | "featured" | "dense";
+type NumeralSize = "featured" | "dense";
 
 const STROKE: Record<NumeralSize, string> = {
-  hero: "2px",
   featured: "2px",
   dense: "1.5px",
 };
 
 function fontSize(size: NumeralSize, digits: number): string {
-  if (size === "hero") return "clamp(120px, 20vw, 240px)";
   if (size === "featured") {
     if (digits <= 1) return "clamp(56px, 7cqi, 92px)";
     if (digits === 2) return "clamp(44px, 5.5cqi, 72px)";
