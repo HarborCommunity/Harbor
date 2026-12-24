@@ -238,6 +238,19 @@ test("a row that is still missing leaves the page at the saved pixels until it c
   assert.equal(page.scroller.scrollTop, 1530);
 });
 
+test("a page without marked sections waits for a slow list too", () => {
+  const list = block({ height: 1000 });
+  const page = openPage({ delta: 0, fallback: 3000 }, [list]);
+  assert.equal(page.scroller.scrollTop, 200, "as far as the loading boxes reach");
+  for (const height of [2400, 5000]) {
+    page.wait(5000);
+    page.change(list, () => (list.sections[0].height = height));
+  }
+  assert.equal(page.scroller.scrollTop, 3000);
+  page.wait(1600);
+  assert.equal(page.timers.size, 0);
+});
+
 test("the place is found without the way a section slides in", () => {
   const hero = { key: "hero", height: 838, shift: 16 };
   const page = openPage({ anchor: "hero", delta: 788, fallback: 788 }, [
