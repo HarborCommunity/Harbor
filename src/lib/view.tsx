@@ -202,6 +202,12 @@ export type MetaFilter =
   | { kind: "language"; mediaType: "movie" | "tv"; name: string; iso: string }
   | { kind: "network"; mediaType: "movie" | "tv"; name: string; id: number };
 
+/** The names under which these pages keep their place. A click opens them at their top. */
+export const gridKey = (grid: GridSpec) => `grid:${grid.title}`;
+export const brandsKey = (brand: "studio" | "network") => `brands:${brand}`;
+export const filterKey = (f: MetaFilter) =>
+  `filter:${f.kind}:${f.mediaType}:${"name" in f ? f.name : f.value}`;
+
 export type Frame =
   | { kind: "home" }
   | { kind: "settings" }
@@ -1441,6 +1447,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
         ) {
           return cur;
         }
+        scrollMem.current.delete(filterKey(f));
         return pushFrame(cur, { kind: "filter", filter: f });
       });
     },
@@ -1452,6 +1459,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
       setNavStack((cur) => {
         const t = cur[cur.length - 1];
         if (t.kind === "brands" && t.brand === brand) return cur;
+        scrollMem.current.delete(brandsKey(brand));
         return pushFrame(cur, { kind: "brands", brand });
       });
     },
@@ -1463,6 +1471,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
       setNavStack((cur) => {
         const t = cur[cur.length - 1];
         if (t.kind === "grid" && t.grid.title === g.title) return cur;
+        scrollMem.current.delete(gridKey(g));
         return pushFrame(cur, { kind: "grid", grid: g });
       });
     },

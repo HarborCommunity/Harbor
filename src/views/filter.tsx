@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BackToTop } from "@/components/back-to-top";
 import { selectSpotlights } from "@/lib/feed/genre-spotlights";
 import { SeenIdsProvider } from "@/lib/feed/seen-ids";
-import { useScrollMemory, type MetaFilter } from "@/lib/view";
+import { filterKey, useScrollMemory, type MetaFilter } from "@/lib/view";
 import { Header } from "./filter/header";
 import { BrandBrowse } from "./filter/brand-browse";
 import { BrandFacts, useBrandStats } from "./filter/brand-facts";
@@ -86,11 +86,4 @@ function BrandedBody({
       <BrandBrowse filter={filter} />
     </>
   );
-}
-
-function filterKey(f: MetaFilter): string {
-  if (f.kind === "year" || f.kind === "runtime") {
-    return `filter:${f.kind}:${f.mediaType}:${f.value}`;
-  }
-  return `filter:${f.kind}:${f.mediaType}:${f.name}`;
 }

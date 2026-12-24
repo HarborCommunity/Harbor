@@ -7,7 +7,7 @@ import type { Meta } from "@/lib/cinemeta";
 import { useT } from "@/lib/i18n";
 import { layoutHasGlobalBack } from "@/lib/theme";
 import { useSettings } from "@/lib/settings";
-import { useScrollMemory, useView, type GridSpec } from "@/lib/view";
+import { gridKey, useScrollMemory, useView, type GridSpec } from "@/lib/view";
 
 const PAGE_CAP = 40;
 
@@ -25,7 +25,7 @@ export function GridView({ grid }: { grid: GridSpec }) {
   // including duplicates, rather than the number of visible cards.
   const loadedRef = useRef(initialPage === 0 ? 0 : (grid.initial?.length ?? 0));
   const loadingRef = useRef(false);
-  useScrollMemory(`grid:${grid.title}`, scrollRef);
+  useScrollMemory(gridKey(grid), scrollRef);
 
   useEffect(() => {
     if (done) return;

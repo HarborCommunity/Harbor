@@ -176,6 +176,40 @@ test("Settings and ordinary routes use the existing view stack without a player 
   }
 });
 
+test("a page opened again by a click starts at its top, and Forward still finds its place", async () => {
+  const h = harness();
+  const { ViewProvider, useView, gridKey, filterKey, brandsKey } = h.load("src/lib/view.tsx");
+  let view: any;
+  function Probe() {
+    view = useView();
+    return null;
+  }
+  try {
+    await React.act(() => h.root.render(jsx.jsx(ViewProvider, { children: jsx.jsx(Probe, {}) })));
+    const list = { title: "Popular", fetcher: async () => [] };
+    const genre = { kind: "genre", mediaType: "movie", name: "Drama", id: 18 };
+    const place = { delta: 0, fallback: 6000 };
+    for (const [kind, key, open] of [
+      ["grid", gridKey(list), () => view.openGrid(list)],
+      ["filter", filterKey(genre), () => view.openFilter(genre)],
+      ["brands", brandsKey("studio"), () => view.openBrands("studio")],
+    ]) {
+      await React.act(open);
+      view.rememberScroll(key, place);
+      await React.act(() => view.goBack());
+      await React.act(() => view.goForward());
+      assert.equal(view.topKind, kind);
+      assert.deepEqual(view.recallScroll(key), place, kind);
+      await React.act(() => view.goBack());
+      await React.act(open);
+      assert.equal(view.recallScroll(key), null, kind);
+      await React.act(() => view.goBack());
+    }
+  } finally {
+    await h.dispose();
+  }
+});
+
 test("card and row actions stay stable across navigation while view consumers update", async () => {
   const h = harness();
   try {
