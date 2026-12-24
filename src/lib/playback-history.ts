@@ -1013,16 +1013,18 @@ export function useWatchedCount(): number {
 
 export function playbackEntries(): Array<{
   metaId: string;
+  episode: boolean;
   savedAt: number;
   title?: string;
   parsedTitle?: string;
 }> {
-  const out: Array<{ metaId: string; savedAt: number; title?: string; parsedTitle?: string }> = [];
+  const out: ReturnType<typeof playbackEntries> = [];
   for (const [key, entry] of Object.entries(readAll())) {
-    const metaId = key.split("|")[0];
+    const [metaId, episode] = key.split("|");
     if (!metaId || typeof entry.savedAt !== "number") continue;
     out.push({
       metaId,
+      episode: episode !== undefined,
       savedAt: entry.savedAt,
       title: entry.title ?? undefined,
       parsedTitle: entry.parsedTitle ?? undefined,
