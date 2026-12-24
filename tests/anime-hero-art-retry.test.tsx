@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as React from "react";
 import { evaluateModule, quietImports, withDomPage } from "./helpers/module-dom.ts";
-import { LATER, cacheParts, flaky } from "./helpers/flaky-service.ts";
+import { LATER, cacheParts, flaky, turns } from "./helpers/flaky-service.ts";
 
 const none = async () => null;
 const backdrop = (cover: ReturnType<typeof flaky>, over: Record<string, unknown> = {}) =>
@@ -72,10 +72,11 @@ test("a logo that could not be fetched is asked for again when the page is opene
   t.mock.timers.enable({ apis: ["Date"], now: 1_000 });
   const logo = flaky(undefined, "logo.png");
   const Page = heroLogos(logo);
-  await withDomPage(async ({ document, window, render }) => {
+  await withDomPage(async ({ document, window, render, act }) => {
     Object.assign(globalThis, { localStorage: window.localStorage });
     const open = async (key: string) => {
       await render(<Page key={key} />);
+      await act(turns);
       return document.querySelector("p")!.textContent;
     };
     assert.equal(await open("first"), "-");
@@ -92,10 +93,12 @@ test("a logo that could not be fetched is asked for again when the page is opene
 test("a logo looked for without a key is looked for again as soon as there is one", async () => {
   const logo = flaky(undefined, "logo.png");
   const Page = heroLogos(logo);
-  await withDomPage(async ({ document, window, render }) => {
+  await withDomPage(async ({ document, window, render, act }) => {
     Object.assign(globalThis, { localStorage: window.localStorage });
     await render(<Page tmdbKey="" />);
+    await act(turns);
     await render(<Page tmdbKey="key" />);
+    await act(turns);
     assert.equal(document.querySelector("p")!.textContent, "logo.png");
   });
 });

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as React from "react";
 import { evaluateModule, withDomPage } from "./helpers/module-dom.ts";
-import { LATER, cacheParts, flaky } from "./helpers/flaky-service.ts";
+import { LATER, cacheParts, flaky, turns } from "./helpers/flaky-service.ts";
 
 const credits = { cast: [], crew: [{ job: "Director", name: "Fritz Lang" }] };
 
@@ -26,9 +26,10 @@ for (const [name, ids, answers] of [
       const made = usePortCredits(film, "key");
       return <p>{made === undefined ? "waiting" : (made?.director ?? "none")}</p>;
     };
-    await withDomPage(async ({ document, render }) => {
+    await withDomPage(async ({ document, render, act }) => {
       const open = async (key: string) => {
         await render(<Port key={key} />);
+        await act(turns);
         return document.querySelector("p")!.textContent;
       };
       assert.equal(await open("first"), "none", "nobody waits for good");

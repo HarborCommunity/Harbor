@@ -38,15 +38,16 @@ async function withLimits(
     AbortSignal.timeout = was.timeout;
   }
 }
+/** Turns of the event loop, until `done` or for long enough to say that nothing comes. */
+const turns = async (done = () => false) => {
+  for (let turn = 0; turn < 100 && !done(); turn += 1) await new Promise((r) => setImmediate(r));
+};
 const settled = async (promise: Promise<unknown>) => {
   const outcome = promise.then(
     () => "answered",
     (error) => (error as Error).name,
   );
-  return Promise.race([
-    outcome,
-    new Promise((done) => setTimeout(() => done("still waiting"), 50)),
-  ]);
+  return Promise.race([outcome, turns().then(() => "still waiting")]);
 };
 
 test("a request to Trakt gives up when no answer comes", () =>
@@ -66,7 +67,8 @@ test("a new token that never comes does not hold up the requests that wait for i
       url.startsWith("https://token") ? silent(url, init) : new Response("{}", { status: 401 }),
     async (client, limits) => {
       const requests = [client.traktRequest("/a"), client.traktRequest("/b")];
-      await new Promise((done) => setTimeout(done, 10));
+      await turns(() => limits.length === 3);
+      assert.equal(limits.length, 3, "two requests and one new token");
       limits.forEach((limit) => limit.end());
       for (const request of requests) assert.equal(await settled(request), "Error");
     },

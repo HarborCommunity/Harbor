@@ -1,15 +1,14 @@
 import assert from "node:assert/strict";
-import { setTimeout as wait } from "node:timers/promises";
 import test from "node:test";
 import { evaluateModule, withDomPage } from "./helpers/module-dom.ts";
-import { LATER, flaky } from "./helpers/flaky-service.ts";
+import { LATER, flaky, stopClock, turns } from "./helpers/flaky-service.ts";
 
 const KEY = "harbor.anime_awards.metas.v6";
 const found = { id: "mal:1", type: "series", name: "Show", poster: "p" };
 
 test("an award winner that could not be looked up is looked up again", (t) =>
   withDomPage(async ({ render, act, window }) => {
-    t.mock.timers.enable({ apis: ["Date"], now: 1_000 });
+    stopClock(t, window);
     Object.assign(window, { requestIdleCallback: (run: () => void) => window.setTimeout(run, 0) });
     const g = globalThis as Record<string, unknown>;
     const was = g.localStorage;
@@ -40,7 +39,8 @@ test("an award winner that could not be looked up is looked up again", (t) =>
     let visits = 0;
     const visit = async () => {
       await render(<Page key={(visits += 1)} />);
-      await act(() => wait(30));
+      await act(() => t.mock.timers.tick(1_000));
+      await act(turns);
       return shown;
     };
     assert.equal(await visit(), 0);

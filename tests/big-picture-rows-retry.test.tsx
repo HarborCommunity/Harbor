@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
-import { setTimeout as wait } from "node:timers/promises";
 import test from "node:test";
 import * as progressive from "../src/lib/progressive-rows.ts";
 import { evaluateModule, quietImports, withDomPage } from "./helpers/module-dom.ts";
-import { LATER, flaky } from "./helpers/flaky-service.ts";
+import { LATER, flaky, stopClock, turns } from "./helpers/flaky-service.ts";
 
 type Page = { rows: { key: string }[]; hero: unknown[]; loading: boolean; failed: boolean };
 const film = (id: string) => ({ id, name: id, poster: id, background: id });
@@ -20,8 +19,8 @@ const visits = (
   mocks: Record<string, unknown>,
   look: (visit: () => Promise<string>) => Promise<void>,
 ) =>
-  withDomPage(async ({ render, act }) => {
-    t.mock.timers.enable({ apis: ["Date"], now: 1_000 });
+  withDomPage(async ({ render, act, window }) => {
+    stopClock(t, window);
     const same = (list: unknown[]) => list;
     const module = evaluateModule(
       file,
@@ -40,7 +39,7 @@ const visits = (
     let count = 0;
     await look(async () => {
       await render(<View key={(count += 1)} />);
-      await act(() => wait(20));
+      await act(turns);
       if (page!.rows.length > 0) return page!.rows.map((r) => r.key).join(" ");
       return page!.loading ? "loading" : page!.failed ? "failed" : "empty";
     });

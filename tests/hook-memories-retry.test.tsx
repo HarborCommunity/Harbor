@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { setTimeout as wait } from "node:timers/promises";
-import test from "node:test";
+import test, { type TestContext } from "node:test";
 import { evaluateModule, quietImports, withDomPage } from "./helpers/module-dom.ts";
-import { LATER, cacheParts, flaky } from "./helpers/flaky-service.ts";
+import { LATER, cacheParts, flaky, stopClock, turns } from "./helpers/flaky-service.ts";
 
 class ProfileNotFound extends Error {}
 const offline = () => new Error("offline");
@@ -113,8 +112,13 @@ const HOOKS: [what: string, failure: unknown, good: unknown, use: (s: Service) =
   ];
 
 /** Opens the place that uses the hook anew, waits for it, and gives what it shows. */
-const visits = (use: () => unknown, look: (visit: () => Promise<unknown>) => Promise<void>) =>
-  withDomPage(async ({ render, act }) => {
+const visits = (
+  t: TestContext,
+  use: () => unknown,
+  look: (visit: () => Promise<unknown>) => Promise<void>,
+) =>
+  withDomPage(async ({ render, act, window }) => {
+    stopClock(t, window);
     let shown: unknown;
     const Page = () => {
       shown = use();
@@ -123,16 +127,16 @@ const visits = (use: () => unknown, look: (visit: () => Promise<unknown>) => Pro
     let count = 0;
     await look(async () => {
       await render(<Page key={(count += 1)} />);
-      await act(() => wait(220));
+      await act(() => t.mock.timers.tick(1_000));
+      await act(turns);
       return shown;
     });
   });
 
 for (const [what, failure, good, use] of HOOKS)
   test(`${what} is there again a minute after a failure`, (t) => {
-    t.mock.timers.enable({ apis: ["Date"], now: 1_000 });
     const service = flaky(failure, good);
-    return visits(use(service), async (visit) => {
+    return visits(t, use(service), async (visit) => {
       assert.equal(await visit(), null);
       assert.equal(await visit(), null, "none for now, not still loading");
       assert.equal(service.asked.length, 1, "not again within the minute");
@@ -145,10 +149,9 @@ for (const [what, failure, good, use] of HOOKS)
   });
 
 test("an author without a profile is not asked for again", (t) => {
-  t.mock.timers.enable({ apis: ["Date"], now: 1_000 });
   const service = flaky(new ProfileNotFound());
   const use = HOOKS.at(-1)![3](service);
-  return visits(use, async (visit) => {
+  return visits(t, use, async (visit) => {
     await visit();
     t.mock.timers.tick(LATER);
     await visit();

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { type TestContext } from "node:test";
 import { evaluateModule, quietImports, withDomPage } from "./helpers/module-dom.ts";
 
 const game = {
@@ -12,6 +12,7 @@ const game = {
 };
 
 async function card(
+  t: TestContext,
   shown: object,
   answer: () => Promise<unknown>,
   look: (body: HTMLElement) => void,
@@ -27,6 +28,8 @@ async function card(
     }),
   );
   await withDomPage(async ({ document, window, render, act }) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    Object.assign(window, { setTimeout, clearTimeout });
     await render(
       <SportsHoverPreview game={shown}>
         <b />
@@ -37,14 +40,16 @@ async function card(
         .querySelector("b")!
         .dispatchEvent(new window.MouseEvent("mouseover", { bubbles: true }));
     });
-    await act(() => new Promise((done) => setTimeout(done, 450)));
+    await act(() => t.mock.timers.tick(1_000));
+    await act(() => new Promise((done) => setImmediate(done)));
     look(document.body);
   });
 }
 
-test("the card over a game stops waiting when the score server does not answer", async () => {
+test("the card over a game stops waiting when the score server does not answer", async (t) => {
   let asked = 0;
   await card(
+    t,
     game,
     () => {
       asked += 1;
@@ -58,8 +63,9 @@ test("the card over a game stops waiting when the score server does not answer",
   );
 });
 
-test("a game that has not begun has no score on its card", async () => {
+test("a game that has not begun has no score on its card", async (t) => {
   await card(
+    t,
     {
       ...game,
       state: "pre",
@@ -68,6 +74,9 @@ test("a game that has not begun has no score on its card", async () => {
       away: { name: "Away" },
     },
     async () => null,
-    (body) => assert.doesNotMatch(body.textContent!, /\d/),
+    (body) => {
+      assert.match(body.textContent!, /Home.*Away/, "the card is open");
+      assert.doesNotMatch(body.textContent!, /\d/);
+    },
   );
 });

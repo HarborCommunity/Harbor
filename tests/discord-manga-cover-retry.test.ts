@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { setImmediate as settle } from "node:timers/promises";
 import { evaluateModule } from "./helpers/module-dom.ts";
-import { LATER, cacheParts, flaky } from "./helpers/flaky-service.ts";
+import { LATER, cacheParts, flaky, turns } from "./helpers/flaky-service.ts";
 
 const covers = (anilist: ReturnType<typeof flaky>) => {
   const { mangaDiscordCover } = evaluateModule("src/lib/discord/manga-cover.ts", {
@@ -14,7 +13,7 @@ const covers = (anilist: ReturnType<typeof flaky>) => {
   });
   return async () => {
     mangaDiscordCover(null, "Berserk");
-    await settle();
+    await turns();
     return mangaDiscordCover(null, "Berserk");
   };
 };

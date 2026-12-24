@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { evaluateModule, withDomPage } from "./helpers/module-dom.ts";
-import { down, json } from "./helpers/flaky-service.ts";
+import { down, json, turns } from "./helpers/flaky-service.ts";
 
 const person = (id: number) => ({
   id,
@@ -42,8 +42,11 @@ const ranking = (up: (page: number, turn: number) => boolean, look: (open: any) 
         <Page />
       </RankingsProvider>,
     );
-    await act(async () => {});
-    const wait = () => act(async () => timers.shift()![0]());
+    await act(turns);
+    const wait = async () => {
+      timers.shift()![0]();
+      await act(turns);
+    };
     await look({ shown, lists, timers, asked, wait });
   });
 

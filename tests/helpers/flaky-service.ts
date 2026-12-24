@@ -23,6 +23,27 @@ export function flaky(...replies: Reply[]) {
   return { fetch, asked };
 }
 
+/**
+ * Lets answers that are under way arrive: turns of the event loop, no real time. A `Response` takes
+ * several of them. In a page: `await act(turns)`.
+ */
+export async function turns(): Promise<void> {
+  for (let turn = 0; turn < 50; turn += 1) await new Promise((done) => setImmediate(done));
+}
+
+type Clock = {
+  mock: { timers: { enable: (options: object) => void; tick: (ms: number) => void } };
+};
+
+/** Date and the timers of a page stand still until the test moves them with `t.mock.timers.tick`. */
+export function stopClock(t: Clock, window: object): void {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 1_000 });
+  Object.assign(window, {
+    setTimeout: globalThis.setTimeout,
+    clearTimeout: globalThis.clearTimeout,
+  });
+}
+
 /** The small modules most caches are built from, as they are. */
 export const cacheParts = {
   "@/lib/cache": { lruGet, lruSet },

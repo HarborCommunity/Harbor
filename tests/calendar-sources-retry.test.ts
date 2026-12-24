@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { setImmediate as settle } from "node:timers/promises";
 import { evaluateModule } from "./helpers/module-dom.ts";
-import { LATER, flaky } from "./helpers/flaky-service.ts";
+import { LATER, flaky, turns } from "./helpers/flaky-service.ts";
 
 const episode = (id: string) => ({ id, name: id, releaseDate: "2026-10-05" });
 const setUp = (t: any, mocks: Record<string, unknown>) => {
@@ -42,7 +41,7 @@ test("a half month of premieres is made whole, and a whole one is not halved", a
   });
   const look = async () => {
     const count = (await fetchSimklPremieresCalendar(2026, 9)).length;
-    await settle();
+    await turns();
     return count;
   };
   assert.equal(await look(), 1);

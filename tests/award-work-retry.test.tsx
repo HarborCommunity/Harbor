@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import * as React from "react";
 import { evaluateModule, quietImports, withDomPage } from "./helpers/module-dom.ts";
-import { FAILURES, LATER, cacheParts, flaky, json } from "./helpers/flaky-service.ts";
+import { FAILURES, LATER, cacheParts, flaky, json, turns } from "./helpers/flaky-service.ts";
 
 const FILE = "src/components/award-detail-modal.tsx";
 
@@ -24,9 +24,10 @@ for (const [name, failure] of FAILURES) {
       `${readFileSync(FILE, "utf8")}\nexport { useWorkMeta };`,
     );
     const Work = () => <p>{useWorkMeta({ workTitle: "Metropolis" }, false)?.name ?? "-"}</p>;
-    await withDomPage(async ({ document, render }) => {
+    await withDomPage(async ({ document, render, act }) => {
       const open = async (key: string) => {
         await render(<Work key={key} />);
+        await act(turns);
         return document.querySelector("p")!.textContent;
       };
       assert.equal(await open("first"), "-");
