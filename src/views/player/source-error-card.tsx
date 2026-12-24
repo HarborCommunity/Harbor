@@ -33,7 +33,7 @@ function describe(error: SourceError): { title: string; detail: string; offline:
         "Every source Harbor tried failed to start. Pick a different one, or try again in a moment.",
       offline: false,
     };
-  if (status === 0 && !error.local)
+  if (status === 0 && !error.local && !error.noVideo)
     return {
       title: "This source didn't respond",
       detail:
@@ -98,7 +98,8 @@ export function SourceErrorCard({
   }, []);
   const info = describe(error);
   const codeLabel = error.status === 0 ? t("No response") : `HTTP ${error.status}`;
-  const told = !error.exhausted && !error.local && (!error.brokeOff || error.status > 0);
+  const told =
+    !error.exhausted && !error.local && (error.status > 0 || !(error.brokeOff || error.noVideo));
   const statusName = STATUS_TEXT[error.status];
 
   return (

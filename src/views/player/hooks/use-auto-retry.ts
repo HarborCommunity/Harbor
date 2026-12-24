@@ -51,6 +51,8 @@ export type SourceError = {
   brokeOff?: boolean;
   /** A file on this computer: no provider to blame. */
   local?: boolean;
+  /** It opened, but there was no video in it. */
+  noVideo?: boolean;
 };
 
 function hostOf(url: string): string {
@@ -143,7 +145,10 @@ export function useAutoRetry(params: {
   }
   // The provider's own answer: the tries that follow go through Harbor and say something else.
   const refusedWithRef = useRef<{ key: string; status: number } | null>(null);
-  if (snap.firstFrameReady && snap.status === "playing") refusedWithRef.current = null;
+  const noVideoRef = useRef<string | null>(null);
+  if (snap.firstFrameReady && snap.status === "playing")
+    refusedWithRef.current = noVideoRef.current = null;
+  if (snap.errorNoVideo && !isP2pEngine) noVideoRef.current = openingKey;
   if (snap.errorHttpStatus && !isP2pEngine && refusedWithRef.current?.key !== openingKey)
     refusedWithRef.current = { key: openingKey, status: snap.errorHttpStatus };
   const refusedWith = () =>
@@ -256,6 +261,7 @@ export function useAutoRetry(params: {
     status: refusedWith(),
     host: sourceHost(src),
     ...(isLocal && { local: true }),
+    ...(noVideoRef.current === openingKey && { noVideo: true }),
     ...(brokeOff() ? { brokeOff: true } : exhausted && { exhausted }),
   });
   useEffect(() => {

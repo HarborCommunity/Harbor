@@ -300,6 +300,8 @@ function normalizeMediaPath(path: string): string {
   return path.replace(/\\/g, "/");
 }
 
+/** mpv's "nothing to play" and "unknown format". */
+const NO_VIDEO_CODES = [-16, -17];
 const REFUSAL_MAX_AGE_MS = 2_000;
 
 export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
@@ -1154,6 +1156,7 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
         snap.errorMessage = `mpv ended playback: ${reason}`;
         snap.errorHttpStatus =
           refusal && Date.now() - refusal.at < REFUSAL_MAX_AGE_MS ? refusal.status : null;
+        snap.errorNoVideo = NO_VIDEO_CODES.includes((raw as { code?: number }).code ?? 0);
       } else {
         snap.status = "ended";
       }
@@ -1321,6 +1324,7 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
       outgoingFile = mpvStarted;
       refusal = null;
       snap.errorHttpStatus = null;
+      snap.errorNoVideo = false;
       incomingClockPathConfirmed = false;
       expectedMediaPath = src.url;
       loadedMediaHeaders = src.headers;

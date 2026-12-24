@@ -59,6 +59,22 @@ test("what the server answered comes along with the failure", async () => {
   assert.equal(h.snapshot().errorHttpStatus, 404);
 });
 
+test("a link that opens but holds no video is told apart from one that never answered", async () => {
+  for (const [code, noVideo] of [
+    [-17, true],
+    [-16, true],
+    [-13, false],
+  ] as const) {
+    const h = await second("page.html");
+    await h.loading;
+    h.emitEvent({ event: "start-file" });
+    h.emitEvent({ ...gone, code });
+    assert.equal(h.snapshot().errorNoVideo, noVideo, String(code));
+    await h.bridge.load({ url: "next.mkv" });
+    assert.equal(h.snapshot().errorNoVideo, false, "it belongs to that link");
+  }
+});
+
 test("the answer of an earlier link is not told for a later one", async () => {
   const h = await second("dead.mkv");
   await h.loading;
