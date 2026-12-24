@@ -6,6 +6,7 @@ import { useT, useUiLanguage } from "@/lib/i18n";
 import { browseDiscoverKey } from "@/lib/providers/tmdb/browse-kind";
 import type { BrandStats, BrandTitle } from "@/lib/providers/tmdb/tmdb-brands";
 import { browsedId, type Browsed } from "./browsed";
+import { filterKey } from "./filter-key";
 import { RailSection } from "./rail-section";
 import type { StandardRail } from "./rails-config";
 
@@ -46,7 +47,7 @@ function CaptionCard({ title, caption }: { title: BrandTitle; caption: string })
 // Its row reserves the room of a poster card.
 CaptionCard.isPosterCard = true;
 
-export function BoxOfficeRail({ stats }: { stats: BrandStats }) {
+export function BoxOfficeRail({ filter, stats }: { filter: Browsed; stats: BrandStats }) {
   const t = useT();
   const lang = useUiLanguage();
   const posterRow = usePosterRow();
@@ -55,6 +56,7 @@ export function BoxOfficeRail({ stats }: { stats: BrandStats }) {
     <Row
       {...posterRow}
       title={<RailHeading title={t("Top grossing")} kicker={t("Box office champions")} />}
+      scrollKey={`${filterKey(filter)}:grossing`}
     >
       {stats.grossing.map((x, i) => (
         <CaptionCard
@@ -67,15 +69,19 @@ export function BoxOfficeRail({ stats }: { stats: BrandStats }) {
   );
 }
 
-export function FranchisesRail({ stats, name }: { stats: BrandStats; name: string }) {
+export function FranchisesRail({ filter, stats }: { filter: Browsed; stats: BrandStats }) {
   const t = useT();
   if (stats.franchises.length < 2) return null;
   return (
     <Row
       title={
-        <RailHeading title={t("Franchises")} kicker={t("The universes {name} built", { name })} />
+        <RailHeading
+          title={t("Franchises")}
+          kicker={t("The universes {name} built", { name: filter.name })}
+        />
       }
       min={250}
+      scrollKey={`${filterKey(filter)}:franchises`}
       shape="landscape"
     >
       {stats.franchises.map((f) => (
@@ -85,7 +91,7 @@ export function FranchisesRail({ stats, name }: { stats: BrandStats; name: strin
   );
 }
 
-export function LongestRunningRail({ stats, name }: { stats: BrandStats; name: string }) {
+export function LongestRunningRail({ filter, stats }: { filter: Browsed; stats: BrandStats }) {
   const t = useT();
   const posterRow = usePosterRow();
   if (stats.longest.length < 3) return null;
@@ -95,9 +101,10 @@ export function LongestRunningRail({ stats, name }: { stats: BrandStats; name: s
       title={
         <RailHeading
           title={t("Marathon material")}
-          kicker={t("The longest-running shows on {name}", { name })}
+          kicker={t("The longest-running shows on {name}", { name: filter.name })}
         />
       }
+      scrollKey={`${filterKey(filter)}:longest`}
     >
       {stats.longest.map((x) => (
         <CaptionCard

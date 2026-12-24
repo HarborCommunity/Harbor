@@ -159,18 +159,21 @@ export function AwardView({ awardType }: { awardType: AwardType }) {
                 <PeopleRail
                   title={t("Celebrated actors")}
                   people={people.actors}
+                  scrollKey={`award:${awardType}:actors`}
                   loading={loadingPeople}
                   tint={tint}
                 />
                 <PeopleRail
                   title={t("Acclaimed directors")}
                   people={people.directors}
+                  scrollKey={`award:${awardType}:directors`}
                   loading={loadingPeople}
                   tint={tint}
                 />
                 <PeopleRail
                   title={t("Honored writers")}
                   people={people.writers}
+                  scrollKey={`award:${awardType}:writers`}
                   loading={loadingPeople}
                   tint={tint}
                 />

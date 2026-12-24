@@ -94,6 +94,7 @@ export function ServiceView({ service }: { service: StreamingService }) {
                   <>
                     <Row
                       title={t("Top 10 Movies on {name}", { name: meta.name })}
+                      scrollKey={`service:${service}:top-movies`}
                       min={harborRows ? HARBOR_CHART_MIN : 180}
                       shape="rank"
                     >
@@ -108,7 +109,7 @@ export function ServiceView({ service }: { service: StreamingService }) {
                         )}
                     </Row>
                     {bucket.movies.length > 10 && (
-                      <Row title={t("More Movies")}>
+                      <Row title={t("More Movies")} scrollKey={`service:${service}:more-movies`}>
                         {bucket.movies.slice(10).map((m) => (
                           <PickCard key={m.id} meta={m} />
                         ))}
@@ -116,7 +117,10 @@ export function ServiceView({ service }: { service: StreamingService }) {
                     )}
                   </>
                 ) : bucket.movies.length > 0 ? (
-                  <Row title={t("Movies on {name}", { name: meta.name })}>
+                  <Row
+                    title={t("Movies on {name}", { name: meta.name })}
+                    scrollKey={`service:${service}:movies`}
+                  >
                     {bucket.movies.map((m) => (
                       <PickCard key={m.id} meta={m} />
                     ))}
@@ -126,6 +130,7 @@ export function ServiceView({ service }: { service: StreamingService }) {
                   <>
                     <Row
                       title={t("Top 10 Series on {name}", { name: meta.name })}
+                      scrollKey={`service:${service}:top-series`}
                       min={harborRows ? HARBOR_CHART_MIN : 180}
                       shape="rank"
                     >
@@ -140,7 +145,7 @@ export function ServiceView({ service }: { service: StreamingService }) {
                         )}
                     </Row>
                     {bucket.series.length > 10 && (
-                      <Row title={t("More Series")}>
+                      <Row title={t("More Series")} scrollKey={`service:${service}:more-series`}>
                         {bucket.series.slice(10).map((m) => (
                           <PickCard key={m.id} meta={m} />
                         ))}
@@ -148,7 +153,10 @@ export function ServiceView({ service }: { service: StreamingService }) {
                     )}
                   </>
                 ) : bucket.series.length > 0 ? (
-                  <Row title={t("Series on {name}", { name: meta.name })}>
+                  <Row
+                    title={t("Series on {name}", { name: meta.name })}
+                    scrollKey={`service:${service}:series`}
+                  >
                     {bucket.series.map((m) => (
                       <PickCard key={m.id} meta={m} />
                     ))}

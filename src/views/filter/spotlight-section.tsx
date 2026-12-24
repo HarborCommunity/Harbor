@@ -92,9 +92,11 @@ function isCameo(c: PersonCredit): boolean {
 export function SpotlightSection({
   spotlight,
   genreId,
+  scrollKey,
 }: {
   spotlight: Spotlight;
   genreId: number;
+  scrollKey: string;
 }) {
   const t = useT();
   const posterRow = usePosterRow();
@@ -195,7 +197,7 @@ export function SpotlightSection({
   );
 
   return (
-    <Row {...posterRow} title={title}>
+    <Row {...posterRow} title={title} scrollKey={items ? scrollKey : undefined}>
       <button
         type="button"
         onClick={() => personId != null && openPerson(personId)}

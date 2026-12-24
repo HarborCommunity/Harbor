@@ -325,7 +325,11 @@ export function EpisodeDetailView({
 
         {episodeData.guestStars && episodeData.guestStars.length > 0 && (
           <section>
-            <Row title={t("Guest Stars · {n}", { n: episodeData.guestStars.length })} min={128}>
+            <Row
+              title={t("Guest Stars · {n}", { n: episodeData.guestStars.length })}
+              min={128}
+              scrollKey={`episode:${episodeKey}:guests`}
+            >
               {episodeData.guestStars.map((star, i) => (
                 <CastCard
                   key={`${star.id}-${i}`}

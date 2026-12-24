@@ -987,6 +987,7 @@ export function AnimeView({ active = true }: { active?: boolean }) {
                     title={nm}
                     min={260}
                     shape="landscape"
+                    scrollKey="anime:cw"
                     scrollAnchorKey={cwItems[0]?._id ?? ""}
                   >
                     {cwItems.map((item) => (
@@ -1173,6 +1174,7 @@ export function AnimeView({ active = true }: { active?: boolean }) {
                 node: (
                   <Row
                     title={nm}
+                    scrollKey={`anime:${row.key}`}
                     onViewAll={
                       row.fetcher
                         ? () => openGrid({ title: nm, fetcher: row.fetcher!, initial: row.metas })
@@ -1195,7 +1197,7 @@ export function AnimeView({ active = true }: { active?: boolean }) {
                 name: nm,
                 defer: true,
                 node: (
-                  <Row title={nm}>
+                  <Row title={nm} scrollKey={`anime:${key}`}>
                     {c.items.map((it, i) => (
                       <PickCard
                         key={`${it.id}-${i}`}

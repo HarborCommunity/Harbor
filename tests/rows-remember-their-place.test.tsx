@@ -1,0 +1,135 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import type { ReactElement } from "react";
+import ts from "typescript";
+import { evaluateModule, withDomPage, type DomPage } from "./helpers/module-dom";
+import { withEmptyParts } from "./helpers/scroll-page";
+
+/** Rows that begin at their left end again on purpose, or that nobody can leave by a card. */
+const WITHOUT: Record<string, string> = {
+  "src/components/anime-hero.tsx": "loading boxes",
+  "src/components/feed-shelf.tsx": "loading boxes",
+  "src/views/manga/manga-browse/all-extensions.tsx": "loading boxes",
+  "src/views/person.tsx": "still to do",
+  "src/views/person/collaborator-rail.tsx": "still to do",
+  "src/views/person/film-row.tsx": "still to do",
+};
+
+test("every row of cards remembers how far it was moved sideways", () => {
+  const without = new Map<string, number>();
+  for (const folder of ["src/components", "src/views"]) {
+    for (const name of readdirSync(folder, { recursive: true }) as string[]) {
+      if (!name.endsWith(".tsx")) continue;
+      const file = `${folder}/${name.replaceAll("\\", "/")}`;
+      const text = readFileSync(file, "utf8");
+      if (!/import \{[^}]*\bRow\b[^}]*\} from "(@\/components|\.)\/row"/.test(text)) continue;
+      const visit = (node: ts.Node) => {
+        if (
+          (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
+          node.tagName.getText() === "Row" &&
+          !node.attributes.properties.some((prop) => prop.name?.getText() === "scrollKey")
+        ) {
+          without.set(file, (without.get(file) ?? 0) + 1);
+        }
+        ts.forEachChild(node, visit);
+      };
+      visit(ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX));
+    }
+  }
+  assert.deepEqual(
+    [...without].sort(),
+    Object.keys(WITHOUT)
+      .sort()
+      .map((file) => [file, 1]),
+  );
+});
+
+const TITLES = Array.from({ length: 20 }, (_, i) => ({
+  id: `tmdb:${i}`,
+  name: `${i}`,
+  poster: "p",
+}));
+const STUDIO = { kind: "studio", mediaType: "movie", id: 174, name: "Warner Bros. Pictures" };
+
+/** Draws a part of a page and gives back the keys its rows had, one after the other. */
+async function keysOf(file: string, draw: (part: Record<string, any>) => ReactElement[]) {
+  const keys: unknown[] = [];
+  await withDomPage(async (page: DomPage) => {
+    const part = evaluateModule(
+      file,
+      withEmptyParts({
+        "@/components/row": {
+          usePosterRow: () => ({ shape: "portrait" }),
+          Row: ({ scrollKey }: { scrollKey?: string }) => {
+            if (keys.at(-1) !== scrollKey || keys.length === 0) keys.push(scrollKey);
+            return null;
+          },
+        },
+        "@/lib/feed/seen-ids": {
+          useDedupOnSeenIds: () => same,
+          useClaimSeenIds: () => same,
+        },
+        "@/lib/i18n": { useT: () => (text: string) => text, useUiLanguage: () => "en" },
+        "@/lib/providers/tmdb": {
+          tmdbDiscover: async () => TITLES,
+          tmdbResolveKeywordIds: async () => [7],
+          tmdbPersonIdByName: async () => 1,
+          tmdbPerson: async () => ({ profilePath: null }),
+        },
+        "@/lib/settings": { useSettings: () => settings },
+        "@/lib/view": { useView: () => ({}) },
+        "./filter-key": evaluateModule("src/views/filter/filter-key.ts", {}),
+        "./spotlight-gate": evaluateModule("src/views/filter/spotlight-gate.ts", {}),
+      }),
+    );
+    for (const element of draw(part)) await page.render(element);
+  });
+  return keys;
+}
+const same = <T,>(titles: T) => titles;
+const settings = { settings: { tmdbKey: "a key" } };
+
+test("a row begins to remember with its titles, the loading boxes do not use the place up", async () => {
+  const rail = { kind: "standard", id: "popular", title: "", kicker: "", params: {} };
+  assert.deepEqual(
+    await keysOf("src/views/filter/rail-section.tsx", ({ RailSection }) => [
+      <RailSection filter={STUDIO} rail={rail} />,
+    ]),
+    [undefined, "filter:studio:movie:Warner Bros. Pictures:popular"],
+  );
+  const topic = { id: "heists", title: "", kicker: "", keywords: [] };
+  assert.deepEqual(
+    await keysOf("src/views/filter/topic-section.tsx", ({ TopicSection }) => [
+      <TopicSection topic={topic} mediaType="movie" scrollKey="crime:heists" />,
+    ]),
+    [undefined, "crime:heists"],
+  );
+  const people = [{ id: 1, name: "One" }];
+  assert.deepEqual(
+    await keysOf("src/views/award/people-rail.tsx", ({ PeopleRail }) => [
+      <PeopleRail title="" people={[]} loading tint="" scrollKey="award:oscar:actors" />,
+      <PeopleRail
+        title=""
+        people={people}
+        loading={false}
+        tint=""
+        scrollKey="award:oscar:actors"
+      />,
+    ]),
+    [undefined, "award:oscar:actors"],
+  );
+});
+
+test("each studio has places of its own", async () => {
+  const stats = { grossing: TITLES, franchises: TITLES, longest: TITLES };
+  const keys = await keysOf("src/views/filter/brand-rails.tsx", (rails) =>
+    [STUDIO, { ...STUDIO, name: "A24" }].flatMap((filter) =>
+      [rails.BoxOfficeRail, rails.FranchisesRail, rails.LongestRunningRail].map((Rail, i) => (
+        <Rail key={`${filter.name}${i}`} filter={filter} stats={stats} />
+      )),
+    ),
+  );
+  assert.equal(new Set(keys).size, 6);
+  assert.ok(!keys.includes(undefined));
+});
