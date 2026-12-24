@@ -117,6 +117,8 @@ test("Cinemeta episode grids restore the saved season after recreation", () => {
 test("TMDB season picker restores and persists selections across detail recreation", () => {
   const SeasonArcPicker = () => null;
   const pmdbWatched = new Set(["1:1"]);
+  let ordering = null;
+  let target;
   const react = {
     useState: (initial) => [typeof initial === "function" ? initial() : initial, () => {}],
     useEffect: () => {},
@@ -158,7 +160,10 @@ test("TMDB season picker restores and persists selections across detail recreati
       manualWatchedVersion: () => 0,
       subscribeManualWatched: () => () => {},
     },
-    "@/lib/episode-progress": { resumeDefaultSeason: () => 1 },
+    "@/lib/episode-progress": {
+      resumeDefaultSeason: () => 1,
+      getEpisodeProgress: (_id, season) => ({ watched: season === 1 }),
+    },
     "@/lib/episode-search": { episodeSearchVideos: () => [] },
     "@/lib/ai-models": { providerForModel: () => null },
     "@/lib/hidden-episodes": { useHiddenEpisodes: () => new Set() },
@@ -200,7 +205,8 @@ test("TMDB season picker restores and persists selections across detail recreati
     "./series-episodes/use-arc-groups": {
       useArcGroups: () => ({ hasArcs: false, arcs: [], episodes: [], loading: false }),
     },
-    "./series-episodes/use-episode-order": { useEpisodeOrder: () => null },
+    "./series-episodes/use-episode-order": { useEpisodeOrder: () => ordering },
+    "./series-episodes/ordered-episodes": { OrderedEpisodes: () => null },
     "./series-episodes/use-tvdb-season-types": { useTvdbSeasonTypes: () => [] },
     "./series-episodes/use-episode-progress-map": {
       useEpisodeProgressMap: (args) => {
@@ -211,7 +217,12 @@ test("TMDB season picker restores and persists selections across detail recreati
     "./series-episodes/use-mark-season": { useMarkSeason: () => () => {} },
     "./series-episodes/season-arc-picker": { SeasonArcPicker },
     "./season-stepper": { SeasonStepper: () => null, pickerStepKeys: () => [] },
-    "./use-episode-auto-scroll": { useEpisodeAutoScroll: () => () => {} },
+    "./use-episode-auto-scroll": {
+      useEpisodeAutoScroll: (options) => {
+        target = options.target;
+        return () => {};
+      },
+    },
     "./helpers": { isNewSeason: () => false },
     "./episode-groups": {},
   };
@@ -219,7 +230,10 @@ test("TMDB season picker restores and persists selections across detail recreati
     react,
     "../helpers": { isNewSeason: () => false },
     "@/lib/season-view-pref": { getViewedSeason, setViewedSeason },
-    "@/lib/providers/tvdb-order": { seasonDateRange: () => ({ from: "", to: "" }) },
+    "@/lib/providers/tvdb-order": {
+      seasonDateRange: () => ({ from: "", to: "" }),
+      isGenericTvdbSeasonName: () => false,
+    },
   });
   mocks["./series-episodes/use-season-arc-picker"] = { useSeasonArcPicker };
   const { SeriesEpisodes } = load("src/views/detail/series-episodes.tsx", mocks);
@@ -253,4 +267,17 @@ test("TMDB season picker restores and persists selections across detail recreati
   firstPicker.props.onSelect("2");
   assert.equal(getViewedSeason("series-1", seasons), 2);
   assert.equal(findPicker(render()).props.activeKey, "2");
+
+  const mixed = [1, 2].map((seasonNumber) => ({
+    id: seasonNumber,
+    seasonNumber,
+    episodeNumber: 1,
+  }));
+  ordering = {
+    seasons: [{ seasonNumber: 1 }],
+    bySeason: new Map([[1, mixed]]),
+    absByEpId: new Map(),
+  };
+  render();
+  assert.deepEqual(target, { season: 2, episode: 1, first: false }, "not the first of season 1");
 });
