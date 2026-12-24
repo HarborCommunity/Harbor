@@ -73,3 +73,21 @@ test(
     assert.deepEqual([...ids()], ["tt2"]);
   }),
 );
+
+test(
+  "an answer that comes after another profile has opened is kept for neither",
+  withPage(async ({ ids, ask, answers, open }) => {
+    open("second");
+    const own = ask();
+    answers[0](["imdb:tt2"]);
+    await own;
+    open("first");
+    const late = ask();
+    open("second");
+    answers[1](["imdb:tt1"]);
+    await late;
+    assert.deepEqual([...ids()], ["tt2"]);
+    open("first");
+    assert.deepEqual([...ids()], []);
+  }),
+);
