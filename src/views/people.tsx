@@ -62,7 +62,6 @@ export function PeopleView({ init }: { init: PeopleInit }) {
   const [sources, setSources] = useState<RankSource[] | null>(null);
   const [manifest, setManifest] = useState<RankManifest | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
-  const [solid, setSolid] = useState(false);
 
   const active = topKind === "people";
   useScrollMemory("people", scrollRef, active);
@@ -103,15 +102,6 @@ export function PeopleView({ init }: { init: PeopleInit }) {
     setExpandedId(null);
     scrollRef.current?.scrollTo({ top: 0 });
   }, [source, dept, country, genre]);
-
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const onScroll = () => setSolid(el.scrollTop > 4);
-    onScroll();
-    el.addEventListener("scroll", onScroll, { passive: true });
-    return () => el.removeEventListener("scroll", onScroll);
-  }, []);
 
   const countryEntry = useMemo(
     () => (country ? countries.find((c) => c.iso === country) : undefined),
@@ -202,53 +192,50 @@ export function PeopleView({ init }: { init: PeopleInit }) {
           <BornToday manifest={manifest} onOpenPerson={openPerson} />
         </div>
 
-        <div className="px-12 pb-6 pt-6">
-          <PeopleRankList
-            key={`${source}:${dept}:${country ?? "all"}:${genre ?? "all"}`}
-            status={status}
-            people={filtered}
-            source={source}
-            topScore={topScore}
-            heroId={heroShown && heroCandidate ? heroCandidate.id : null}
-            heroEligible={heroEligible}
-            expandedId={expandedId}
-            onToggleExpand={(id) => setExpandedId((cur) => (cur === id ? null : id))}
-            onOpenPerson={openPerson}
-            onOpenMeta={openMeta}
-            onClearFilters={() => {
-              setQuery("");
-              setCountry(null);
-              setGenre(null);
-            }}
-            onOpenSettings={() => openSettings("library", "providers", "Metadata providers")}
-            onRetry={() => setReloadNonce((n) => n + 1)}
-          />
-        </div>
-
-        <div className="sticky bottom-0 z-30 px-12 pb-4 pt-3">
-          <div
-            className={`rounded-2xl px-5 transition-colors duration-250 ease-out motion-reduce:transition-none ${
-              solid
-                ? "bg-canvas/95 shadow-[0_-8px_28px_-16px_rgba(0,0,0,0.55)] ring-1 ring-edge-soft backdrop-blur"
-                : "bg-transparent"
-            }`}
-          >
-            <PeopleFilterBar
-              dept={dept}
-              onDept={setDept}
-              country={country}
-              onCountry={setCountry}
-              genre={genre}
-              onGenre={setGenre}
-              query={query}
-              onQuery={setQuery}
-              countries={countries}
-              resultCount={
-                query.trim() || genre || country
-                  ? { shown: filtered.length, total: people.length }
-                  : null
-              }
+        {/* A sticky line cannot leave its parent: this box keeps it off the picture and the tabs. */}
+        <div>
+          <div className="px-12 pb-6 pt-6">
+            <PeopleRankList
+              key={`${source}:${dept}:${country ?? "all"}:${genre ?? "all"}`}
+              status={status}
+              people={filtered}
+              source={source}
+              topScore={topScore}
+              heroId={heroShown && heroCandidate ? heroCandidate.id : null}
+              heroEligible={heroEligible}
+              expandedId={expandedId}
+              onToggleExpand={(id) => setExpandedId((cur) => (cur === id ? null : id))}
+              onOpenPerson={openPerson}
+              onOpenMeta={openMeta}
+              onClearFilters={() => {
+                setQuery("");
+                setCountry(null);
+                setGenre(null);
+              }}
+              onOpenSettings={() => openSettings("library", "providers", "Metadata providers")}
+              onRetry={() => setReloadNonce((n) => n + 1)}
             />
+          </div>
+
+          <div className="sticky bottom-0 z-30 px-12 pb-4 pt-3">
+            <div className="rounded-2xl bg-canvas/95 px-5 shadow-[0_-8px_28px_-16px_rgba(0,0,0,0.55)] ring-1 ring-edge-soft backdrop-blur">
+              <PeopleFilterBar
+                dept={dept}
+                onDept={setDept}
+                country={country}
+                onCountry={setCountry}
+                genre={genre}
+                onGenre={setGenre}
+                query={query}
+                onQuery={setQuery}
+                countries={countries}
+                resultCount={
+                  query.trim() || genre || country
+                    ? { shown: filtered.length, total: people.length }
+                    : null
+                }
+              />
+            </div>
           </div>
         </div>
       </div>
