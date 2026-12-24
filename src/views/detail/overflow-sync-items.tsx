@@ -33,6 +33,7 @@ import {
   type WatchlistStatus,
 } from "@/lib/simkl/list-status";
 import { useSimkl } from "@/lib/simkl/provider";
+import { confirmSimklRemoval } from "@/lib/simkl/removal-question";
 import type { SimklTarget } from "@/lib/simkl/types";
 import traktLogo from "@/assets/trakt.png";
 import publicmetadbLogo from "@/assets/publicmetadb.svg";
@@ -209,7 +210,9 @@ export function SimklMenuItems({
             label={t("Remove from list")}
             danger
             onClick={() => {
-              void clearSimklStatus(target).catch(() => {});
+              void confirmSimklRemoval(t)
+                .then((confirmed) => (confirmed ? clearSimklStatus(target) : undefined))
+                .catch(() => {});
               onAction();
             }}
           />

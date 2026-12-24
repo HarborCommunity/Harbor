@@ -11,6 +11,7 @@ import libraryDetails from "./tr/library-details";
 import episodeHeatmap from "./tr/episode-heatmap";
 import reviews from "./tr/reviews";
 import personWords from "./tr/person-words";
+import simklRemoval from "./tr/simkl-removal";
 import playOrders from "./tr/play-orders";
 import pickerModern from "./tr/picker-modern";
 import hdrAuto from "./tr/hdr-auto";
@@ -401,6 +402,7 @@ const tr: Record<string, string> = {
   ...hdrAuto,
   ...reviews,
   ...personWords,
+  ...simklRemoval,
   ...queueBasket,
   ...smartPicture,
   ...liveWeb,

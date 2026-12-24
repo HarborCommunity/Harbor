@@ -6,6 +6,7 @@ import { HoverTooltip } from "@/components/hover-tooltip";
 import { SimklApiError } from "@/lib/simkl/client";
 import { resolveSimklTarget } from "@/lib/simkl/ids";
 import { useSimkl } from "@/lib/simkl/provider";
+import { confirmSimklRemoval } from "@/lib/simkl/removal-question";
 import {
   clearSimklStatus,
   loadSimklStatusMap,
@@ -117,11 +118,12 @@ export function AddToSimklButton({
   };
 
   const remove = async () => {
+    setMenuOpen(false);
+    if (!(await confirmSimklRemoval(t))) return;
     setBusy(true);
     setError(null);
     const prev = status;
     setStatus(null);
-    setMenuOpen(false);
     try {
       await clearSimklStatus(target);
       notifyTrackerStatusChanged();

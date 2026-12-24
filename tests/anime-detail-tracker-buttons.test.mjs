@@ -79,6 +79,7 @@ const cases = [
         resolveSimklTarget: async () => ({ kind: "anime", ids: { mal: null } }),
       },
       "@/lib/simkl/provider": { useSimkl: () => ({ isConnected: true }) },
+      "@/lib/simkl/removal-question": { confirmSimklRemoval: async () => false },
       "@/lib/settings": { useSettings: () => ({ settings: { simklEnableUserRatings: false } }) },
       "@/lib/simkl/list-status": {
         loadSimklStatusMap: async () => new Map([...status].map(([id, s]) => [id, s.simkl])),

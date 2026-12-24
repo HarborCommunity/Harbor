@@ -1,7 +1,8 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Trash2 } from "lucide-react";
 import { SFX } from "@/lib/sfx";
 import { pushBpBack } from "./bp-back";
+import { BpConfirm } from "./bp-confirm";
 import type { BpTracker } from "./use-bp-trackers";
 import { useBpT } from "./bp-i18n";
 import { currentBpFocus, setBpFocus } from "./use-bp-focus";
@@ -15,6 +16,13 @@ const CHOICE_SCOPE = {
 export function BpStatusDialog({ tracker, onClose }: { tracker: BpTracker; onClose: () => void }) {
   const t = useBpT();
   const seedRef = useRef<HTMLButtonElement | null>(null);
+  const [asking, setAsking] = useState(false);
+  const stopAsking = useCallback(() => setAsking(false), []);
+  const question = tracker.removeQuestion;
+  const remove = () => {
+    tracker.remove?.();
+    onClose();
+  };
 
   useEffect(() => {
     const prev = currentBpFocus(document.querySelector<HTMLElement>("[data-bp-root]"));
@@ -117,8 +125,8 @@ export function BpStatusDialog({ tracker, onClose }: { tracker: BpTracker; onClo
               data-bp-chip
               onClick={() => {
                 SFX.click();
-                tracker.remove?.();
-                onClose();
+                if (question) setAsking(true);
+                else remove();
               }}
               className="flex h-[clamp(48px,5.6vh,66px)] flex-1 items-center justify-center gap-[clamp(7px,0.7vw,13px)] rounded-[var(--bp-r-xs)] border border-[var(--bp-edge-2)] text-[clamp(14px,1.95vh,22px)] font-bold text-ink"
             >
@@ -128,6 +136,16 @@ export function BpStatusDialog({ tracker, onClose }: { tracker: BpTracker; onClo
           )}
         </div>
       </div>
+      {asking && question && (
+        <BpConfirm
+          title={question.title}
+          body={question.message}
+          cancelLabel={t("Cancel")}
+          confirmLabel={question.confirmLabel}
+          onCancel={stopAsking}
+          onConfirm={remove}
+        />
+      )}
     </div>
   );
 }

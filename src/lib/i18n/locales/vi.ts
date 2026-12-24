@@ -11,6 +11,7 @@ import libraryDetails from "./vi/library-details";
 import episodeHeatmap from "./vi/episode-heatmap";
 import reviews from "./vi/reviews";
 import personWords from "./vi/person-words";
+import simklRemoval from "./vi/simkl-removal";
 import playOrders from "./vi/play-orders";
 import pickerModern from "./vi/picker-modern";
 import hdrAuto from "./vi/hdr-auto";
@@ -441,6 +442,7 @@ const vi: Record<string, string> = {
   ...hdrAuto,
   ...reviews,
   ...personWords,
+  ...simklRemoval,
   ...queueBasket,
   ...smartPicture,
   ...liveWeb,

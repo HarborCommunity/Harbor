@@ -11,6 +11,7 @@ import libraryDetails from "./ja/library-details";
 import episodeHeatmap from "./ja/episode-heatmap";
 import reviews from "./ja/reviews";
 import personWords from "./ja/person-words";
+import simklRemoval from "./ja/simkl-removal";
 import playOrders from "./ja/play-orders";
 import pickerModern from "./ja/picker-modern";
 import hdrAuto from "./ja/hdr-auto";
@@ -441,6 +442,7 @@ const ja: Record<string, string> = {
   ...hdrAuto,
   ...reviews,
   ...personWords,
+  ...simklRemoval,
   ...queueBasket,
   ...smartPicture,
   ...liveWeb,
