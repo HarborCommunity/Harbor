@@ -24,6 +24,8 @@ const MARKS: Record<string, string> = {
   cedil: "\u0327",
 };
 
+const windows = new TextDecoder("windows-1252");
+
 /** "&eacute;" names a letter and the mark on it. Undefined when there is no such letter. */
 function markedLetter(code: string): string | undefined {
   const mark = MARKS[code.slice(1)];
@@ -37,6 +39,8 @@ export function decodeEntities(text: string): string {
     if (code[0] === "#") {
       const hex = code[1]?.toLowerCase() === "x";
       const value = parseInt(code.slice(hex ? 2 : 1), hex ? 16 : 10);
+      // Old texts number the signs from 128 to 159 as Windows does.
+      if (value >= 128 && value < 160) return windows.decode(Uint8Array.of(value));
       return value <= 0x10ffff ? String.fromCodePoint(value) : match;
     }
     const name = code.toLowerCase();
