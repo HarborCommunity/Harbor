@@ -522,7 +522,6 @@
   color: #fff;
 }
 .games-seasonal.is-halloween .games-season-event {
-  overflow: hidden;
   border-radius: 8px;
 }
 @media (prefers-reduced-motion: reduce) {
