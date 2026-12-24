@@ -346,6 +346,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     inRoom: roomSnapshot.state === "joined",
     debrids,
     selfFrameReadyRef,
+    exitPlayback,
     openPicker,
     engineFailure: genuineFailure,
     isP2pEngine,

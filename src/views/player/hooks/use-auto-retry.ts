@@ -29,6 +29,7 @@ import type { PlayerSrc, PlayEpisode, PickerOptions } from "@/lib/view";
 import { isPlaybackActorCurrent } from "@/lib/playback-history";
 import { continuationAppliesToSource } from "@/lib/player/continue-playback";
 import { playerLoadIdentity } from "@/lib/player/load-identity";
+import { markSourceDead, openNextSource } from "../next-source";
 import {
   BLACK_SCREEN_GRACE_MS,
   MAX_AUTORETRY_ATTEMPTS,
@@ -78,6 +79,7 @@ export function useAutoRetry(params: {
   inRoom: boolean;
   debrids: DebridStore[];
   selfFrameReadyRef: RefObject<boolean>;
+  exitPlayback: () => void;
   openPicker: OpenPicker;
   engineFailure: boolean;
   isP2pEngine: boolean;
@@ -93,6 +95,7 @@ export function useAutoRetry(params: {
     inRoom,
     debrids,
     selfFrameReadyRef,
+    exitPlayback,
     openPicker,
     engineFailure,
     isP2pEngine,
@@ -265,6 +268,12 @@ export function useAutoRetry(params: {
     return () => window.clearTimeout(timer);
   }, [isLive, snap.errorCode, src.url, src.subtitles, src.notWebReady, bridgeRef]);
 
+  /** Not after "Switch stream": what failed then is not the source this player was opened with. */
+  const markFailed = () => {
+    const playing = activeUrlRef?.current ?? src.url;
+    if (playing === src.url || playing === transcodedUrl) markSourceDead(src);
+  };
+
   const triggerAutoRetry = useCallback(
     (reason: string, terminalFailure = false) => {
       if (autoRetriedRef.current) return;
@@ -315,9 +324,12 @@ export function useAutoRetry(params: {
       // or a genuine mpv error own the visible failure state.
       if (!instantPlay && !inRoom) {
         console.warn(`[player] manual source failed (${reason})`);
+        // A slow start is no proof against a source somebody chose.
+        if (snap.errorCode != null) markFailed();
         setSourceError((prev) => prev ?? { status: refusedWith, host: sourceHost(src) });
         return;
       }
+      if (!inRoom) markFailed();
       const currentAttempt = src.attempt ?? 0;
       if (currentAttempt >= MAX_AUTORETRY_ATTEMPTS) {
         console.warn(`[player] giving up after ${currentAttempt} attempts (${reason})`);
@@ -336,17 +348,16 @@ export function useAutoRetry(params: {
       if (nextAttempt >= 2) {
         clearOnePickerCache(src.meta, src.episode);
       }
-      openPicker(
-        src.meta,
-        src.episode,
-        instantPlay || inRoom ? { autoPlay: true, attempt: nextAttempt } : { autoPlay: false },
-      );
+      if (inRoom) openPicker(src.meta, src.episode, { autoPlay: true, attempt: nextAttempt });
+      else openNextSource(src, exitPlayback, openPicker);
     },
     [
       src.attempt,
       src.meta,
       src.episode,
+      exitPlayback,
       openPicker,
+      transcodedUrl,
       instantPlay,
       isLocal,
       isLive,

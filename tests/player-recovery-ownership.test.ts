@@ -5,6 +5,7 @@ import ts from "typescript";
 import { emptySnapshot } from "../src/lib/player/bridge.ts";
 import { continuationAppliesToSource } from "../src/lib/player/continue-playback";
 import { playbackSourceKey } from "../src/lib/playback-history";
+import { openNextSource } from "../src/views/player/next-source.ts";
 import { playerLoadIdentity } from "../src/lib/player/load-identity";
 
 function deferred<T = any>() {
@@ -71,13 +72,16 @@ function recoveryHarness() {
   const debridRequests: Array<{ args: any[]; job: ReturnType<typeof deferred> }> = [];
   const probes: Array<ReturnType<typeof deferred>> = [],
     pickers: any[][] = [],
-    cleared: any[][] = [];
+    cleared: any[][] = [],
+    marked: any[] = [];
   const dependencies = {
     getPlaybackPosition: () => position,
     getPlaybackBuffered: () => 0,
     usePlaybackFlag: (read: () => boolean) => read(),
     isLocalUrl: () => false,
     isTruncatedEnd: () => false,
+    markSourceDead: (src: any) => marked.push(src),
+    openNextSource,
     clearOnePickerCache: (...args: any[]) => cleared.push(args),
     isPlaybackActorCurrent: () => actorCurrent,
     continuationAppliesToSource,
@@ -150,6 +154,7 @@ function recoveryHarness() {
     inRoom: false,
     debrids: [],
     selfFrameReadyRef: { current: false },
+    exitPlayback() {},
     openPicker: (...args: any[]) => pickers.push(args),
     engineFailure: false,
     isP2pEngine: false,
@@ -183,6 +188,7 @@ function recoveryHarness() {
     probes,
     pickers,
     cleared,
+    marked,
     actorCurrent: (current: boolean) => {
       actorCurrent = current;
     },
@@ -847,6 +853,7 @@ test("a source error raised during playback clears when the stream is running", 
     now += 20_000;
     h.render({ src: { ...h.params.src, subtitles: [] }, snap: { ...playing } });
     assert.equal(h.render().sourceError?.status, 0);
+    assert.equal(h.marked.length, 0, "a slow start is no proof against a source somebody chose");
     assert.equal(h.render().sourceError, null);
   } finally {
     Date.now = realNow;
@@ -898,6 +905,19 @@ test("an answer Harbor got around is not told when a later stream fails", () => 
   h.render({ snap: { ...emptySnapshot, status: "playing", firstFrameReady: true } });
   h.render({ snap: noLongerThere });
   assert.equal(h.render().sourceError?.status, 404);
+});
+
+test("only the source this player was opened with is marked, not a stream switched to by hand", () => {
+  for (const [playing, marked] of [
+    ["https://media.test/a.mkv", 1],
+    ["https://other.test/b.mkv", 0],
+  ] as const) {
+    const h = recoveryHarness();
+    h.render({ activeUrlRef: { current: playing } });
+    h.render({ snap: noLongerThere });
+    assert.equal(h.pickers.length, 1);
+    assert.equal(h.marked.length, marked);
+  }
 });
 
 test("a later source does not get the answer of the one before", async () => {
