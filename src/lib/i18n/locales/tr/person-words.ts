@@ -1,4 +1,4 @@
-// What a person does, and the year they were born.
+// What a person does, the year they were born, and what counts for their rank.
 export default {
   Acting: "Oyunculuk",
   Art: "Sanat",
@@ -10,4 +10,10 @@ export default {
   Sound: "Ses",
   "Visual Effects": "Görsel efektler",
   "Born {year}": "Doğum yılı: {year}",
+  "{n} acclaimed title": "{n} övgü alan yapım",
+  "{n} acclaimed titles": "{n} övgü alan yapım",
+  "{n} major award": "{n} önemli ödül",
+  "{n} major awards": "{n} önemli ödül",
+  "{n} lead role": "{n} başrol",
+  "{n} lead roles": "{n} başrol",
 };
