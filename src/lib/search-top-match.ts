@@ -49,6 +49,30 @@ export function isMusicVideo(hit: AnimeHit): boolean {
   return hit.format?.toLowerCase() === "music";
 }
 
+/** The title an anime result opens, or null where nothing names one. */
+export function animeHitMeta(hit: AnimeHit): Meta | null {
+  const id = hit.kitsuId
+    ? `kitsu:${hit.kitsuId}`
+    : hit.malId
+      ? `mal:${hit.malId}`
+      : hit.anilistId
+        ? `anilist:${hit.anilistId}`
+        : null;
+  if (!id) return null;
+  return {
+    id,
+    type: "anime",
+    name: hit.name,
+    poster: hit.poster ?? undefined,
+    background: hit.background ?? hit.poster ?? undefined,
+    description: hit.overview,
+    releaseInfo: hit.year ?? undefined,
+    imdbRating: hit.score > 0 ? hit.score.toFixed(1) : undefined,
+    malId: hit.malId || undefined,
+    animeFormat: hit.format ?? undefined,
+  } as Meta;
+}
+
 /** `films` are the names in each list of films or series that was found, the best hit first. */
 export function animeTopMatch(
   anime: AnimeHit[],
@@ -75,27 +99,8 @@ export function animeTopMatch(
   const contains =
     wanted.split(" ").length >= 2 ? anime.filter((a) => titleKey(a.name).includes(wanted)) : [];
   const hit = exact ?? earliest ?? (contains.length === 1 ? contains[0] : undefined);
-  if (!hit) return null;
-  const id = hit.kitsuId
-    ? `kitsu:${hit.kitsuId}`
-    : hit.malId
-      ? `mal:${hit.malId}`
-      : hit.anilistId
-        ? `anilist:${hit.anilistId}`
-        : null;
-  if (!id) return null;
-  const meta = {
-    id,
-    type: "anime",
-    name: hit.name,
-    poster: hit.poster ?? undefined,
-    background: hit.background ?? hit.poster ?? undefined,
-    description: hit.overview,
-    releaseInfo: hit.year ?? undefined,
-    imdbRating: hit.score > 0 ? hit.score.toFixed(1) : undefined,
-    malId: hit.malId || undefined,
-    animeFormat: hit.format ?? undefined,
-  } as Meta;
+  const meta = hit && animeHitMeta(hit);
+  if (!meta) return null;
   return {
     kind: "series",
     meta,
