@@ -13,6 +13,8 @@ export type PreviewMeta = {
 
 const CAP = 200;
 const TTL_MS = 6 * 60 * 60 * 1000;
+/** Cinemeta gives nothing both for an unknown title and for a failed answer. */
+const NONE_TTL_MS = 60 * 1000;
 const cache = new Map<string, { v: PreviewMeta | null; t: number }>();
 const inflight = new Map<string, Promise<PreviewMeta | null>>();
 let chain: Promise<unknown> = Promise.resolve();
@@ -41,7 +43,7 @@ function prune(full: Meta): PreviewMeta {
 
 export function previewMetaCached(id: string): PreviewMeta | null | undefined {
   const hit = cache.get(id);
-  if (hit && Date.now() - hit.t < TTL_MS) return hit.v;
+  if (hit && Date.now() - hit.t < (hit.v ? TTL_MS : NONE_TTL_MS)) return hit.v;
   return undefined;
 }
 
