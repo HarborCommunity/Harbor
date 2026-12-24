@@ -87,7 +87,7 @@ export function AccountMenu({
           : align === "start"
             ? "start-0 w-64"
             : "start-0 end-0";
-  const positionClass = `${vpos} ${hpos}`;
+  const positionClass = `absolute ${vpos} ${hpos}`;
 
   const avatar = (size: "md" | "lg") => (
     <span className="relative inline-flex shrink-0">
