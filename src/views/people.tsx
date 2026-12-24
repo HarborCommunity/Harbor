@@ -18,6 +18,7 @@ import { PeopleFilterBar } from "./people/people-filter-bar";
 import { PeopleRankList } from "./people/people-rank-list";
 import { PeopleHero, PeopleHeroSkeleton } from "./people/people-hero";
 import { PeopleJumpIndex, presentBands } from "./people/people-tier-band";
+import { useTabsPlace } from "./people/use-tabs-place";
 import { HowHarborRankWorks } from "./people/how-harbor-rank-works";
 
 type Country = {
@@ -100,7 +101,6 @@ export function PeopleView({ init }: { init: PeopleInit }) {
     if (lastFilterKeyRef.current === key) return;
     lastFilterKeyRef.current = key;
     setExpandedId(null);
-    scrollRef.current?.scrollTo({ top: 0 });
   }, [source, dept, country, genre]);
 
   const countryEntry = useMemo(
@@ -115,6 +115,18 @@ export function PeopleView({ init }: { init: PeopleInit }) {
     country: source === "harbor" ? serverCountry : null,
     nonce: reloadNonce,
   });
+  const { tabsRef, hold, whenScrolled } = useTabsPlace(scrollRef, {
+    list: `${source}\u0000${dept}\u0000${source === "harbor" ? serverCountry : ""}`,
+    people,
+    loading: status === "loading",
+  });
+  const choose =
+    <T,>(now: T, set: (next: T) => void) =>
+    (next: T) => {
+      if (next === now) return;
+      hold();
+      set(next);
+    };
 
   const filtered = useMemo<Person[]>(() => {
     const q = query.trim().toLowerCase();
@@ -157,7 +169,11 @@ export function PeopleView({ init }: { init: PeopleInit }) {
   }, [filtered, source, heroShown, heroCandidate]);
 
   return (
-    <main ref={scrollRef} className="absolute inset-0 z-40 overflow-y-auto bg-canvas">
+    <main
+      ref={scrollRef}
+      {...whenScrolled}
+      className="absolute inset-0 z-40 overflow-y-auto bg-canvas"
+    >
       <div className="relative isolate">
         {heroShown && heroCandidate ? (
           <>
@@ -184,11 +200,11 @@ export function PeopleView({ init }: { init: PeopleInit }) {
           </header>
         )}
 
-        <div className="flex flex-wrap items-start justify-between gap-3 px-12">
+        <div ref={tabsRef} className="flex flex-wrap items-start justify-between gap-3 px-12">
           <PeopleSourceSwitch
             source={source}
             sources={sources}
-            onSource={setSource}
+            onSource={choose(source, setSource)}
             onExplain={() => setExplainOpen(true)}
           />
           <PeopleJumpIndex bands={bands} scrollRef={scrollRef} />
@@ -213,6 +229,7 @@ export function PeopleView({ init }: { init: PeopleInit }) {
               onOpenPerson={openPerson}
               onOpenMeta={openMeta}
               onClearFilters={() => {
+                if (country || genre) hold();
                 setQuery("");
                 setCountry(null);
                 setGenre(null);
@@ -226,11 +243,11 @@ export function PeopleView({ init }: { init: PeopleInit }) {
             <div className="rounded-2xl bg-canvas/95 px-5 shadow-[0_-8px_28px_-16px_rgba(0,0,0,0.55)] ring-1 ring-edge-soft backdrop-blur">
               <PeopleFilterBar
                 dept={dept}
-                onDept={setDept}
+                onDept={choose(dept, setDept)}
                 country={country}
-                onCountry={setCountry}
+                onCountry={choose(country, setCountry)}
                 genre={genre}
-                onGenre={setGenre}
+                onGenre={choose(genre, setGenre)}
                 query={query}
                 onQuery={setQuery}
                 countries={countries}
