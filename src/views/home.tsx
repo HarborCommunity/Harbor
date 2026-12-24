@@ -296,7 +296,7 @@ export function Home({
     if (row.metas.length >= MAX_PER_ROW) return;
     loadingRef.current.set(rowKey, row.fetcher);
     const next = row.page + 1;
-    row
+    return row
       .fetcher(next)
       .then((more) => {
         setRows((rs) =>

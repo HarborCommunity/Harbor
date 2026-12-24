@@ -105,13 +105,13 @@ export function GroupView({
               onJoin={() => void g.join()}
               onLeave={() => void g.leave()}
               onInvite={() => setInviting(true)}
-              onPhoto={(blob) => void g.changePhoto(blob)}
+              onPhoto={(file) => void g.changePhoto(file)}
               onOpenProfile={onOpenProfile}
             />
 
             {g.error && (
               <p className="mt-4 rounded-md bg-danger/15 px-3 py-2 text-[12.5px] text-danger">
-                {g.error}
+                {t(g.error)}
               </p>
             )}
 

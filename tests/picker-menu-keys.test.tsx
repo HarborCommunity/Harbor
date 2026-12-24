@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { useState } from "react";
 import type { FacetRowEntry } from "@/views/play-picker/facet-menu-row";
+import { pass, stopPage } from "./helpers/flaky-service.ts";
 import { act, FILM, renderElement, source } from "./helpers/picker-dom.tsx";
 
 // The turning wheel draws on a canvas while it is loaded, and jsdom has none.
@@ -31,6 +32,8 @@ own.scrollIntoView = () => {};
 document.hasFocus = () => true;
 document.head.innerHTML = "<style>.hidden, .invisible { display: none }</style>";
 
+stopPage(window);
+
 let left = 0;
 
 function Page({ children }: { children: React.ReactNode }) {
@@ -44,7 +47,7 @@ function Page({ children }: { children: React.ReactNode }) {
   return children;
 }
 
-const settle = () => act(async () => new Promise((done) => setTimeout(done, 40)));
+const settle = () => act(() => pass(40));
 const named = () => {
   const at = document.activeElement!;
   return at === document.body ? "" : (at.getAttribute("aria-label") ?? at.textContent);

@@ -1,4 +1,4 @@
-// What a person does, and the year they were born.
+// What a person does, the year they were born, and what counts for their rank.
 export default {
   Acting: "التمثيل",
   Art: "الإخراج الفني",
@@ -10,4 +10,13 @@ export default {
   Sound: "الصوت",
   "Visual Effects": "المؤثرات البصرية",
   "Born {year}": "مواليد {year}",
+  "{n} acclaimed title": "{n} عنوان نال إشادة",
+  "{n} acclaimed titles": "{n} عنوان نال إشادة",
+  "{n} acclaimed titles#few": "{n} عناوين نالت إشادة",
+  "{n} major award": "{n} جائزة كبرى",
+  "{n} major awards": "{n} جائزة كبرى",
+  "{n} major awards#few": "{n} جوائز كبرى",
+  "{n} lead role": "{n} دور بطولة",
+  "{n} lead roles": "{n} دور بطولة",
+  "{n} lead roles#few": "{n} أدوار بطولة",
 };

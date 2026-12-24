@@ -18,7 +18,7 @@ export function FeedShelf({
 }: {
   shelf: ShelfMeta;
   items: Meta[] | null;
-  onEndReached?: () => void;
+  onEndReached?: () => void | Promise<unknown>;
   flagRerun?: boolean;
   scrollKey?: string;
   onViewAll?: () => void;

@@ -211,24 +211,29 @@ export function PersonRankRow({
 
 function RationaleLine({ person }: { person: HarborRankExplanation }) {
   const t = useT();
+  const { acclaimedCount8: titles, majorAwardWins: awards, leadRoles: roles } = person;
   // The dot stands in the gap before its fact. At the start of a line that gap lies outside the
   // paragraph and is cut off, so no line begins or ends with a dot.
   const dot =
     "relative before:absolute before:-start-4 before:w-4 before:text-center before:text-ink-subtle before:content-['·']";
   return (
-    <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-0.5 overflow-x-clip text-[12.5px] text-ink-muted">
+    <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-0.5 overflow-x-clip text-[12.5px] tabular-nums text-ink-muted">
       <span>
-        <span className="tabular-nums">{person.acclaimedCount8}</span> {t("acclaimed titles")}
+        {titles === 1
+          ? t("{n} acclaimed title", { n: titles })
+          : t("{n} acclaimed titles", { n: titles })}
       </span>
       {person.awardsDataMissing ? (
         <span className={`${dot} text-ink-subtle`}>{t("Awards data unavailable")}</span>
       ) : (
         <span className={dot}>
-          <span className="tabular-nums">{person.majorAwardWins}</span> {t("major awards")}
+          {awards === 1
+            ? t("{n} major award", { n: awards })
+            : t("{n} major awards", { n: awards })}
         </span>
       )}
       <span className={dot}>
-        <span className="tabular-nums">{person.leadRoles}</span> {t("lead roles")}
+        {roles === 1 ? t("{n} lead role", { n: roles }) : t("{n} lead roles", { n: roles })}
       </span>
     </p>
   );

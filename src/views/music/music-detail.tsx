@@ -106,7 +106,7 @@ export function MusicDetail({
   onOpen: (item: MusicCatalogItem, siblings: MusicCatalogItem[]) => void;
   onRetry: () => void;
   onLoadMore: () => void;
-  onLoadMoreReleases: () => void;
+  onLoadMoreReleases: () => void | Promise<unknown>;
   onWatch: (track: MusicTrack) => void;
   onVideo: (track: MusicTrack, queue: MusicTrack[]) => void;
   onArtistSearch: (name: string, track?: MusicTrack) => void;

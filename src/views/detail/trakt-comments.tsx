@@ -197,16 +197,12 @@ function CommentCard({
     if (liking || !connected) return;
     setLiking(true);
     const wasLiked = likes !== comment.likes;
-    if (wasLiked) {
-      setLikes((l) => l - 1);
-      await unlikeComment(comment.id);
-    } else {
-      setLikes((l) => l + 1);
-      try {
-        await likeComment(comment.id);
-      } catch {
-        setLikes((l) => l - 1);
-      }
+    const step = wasLiked ? -1 : 1;
+    setLikes((l) => l + step);
+    try {
+      await (wasLiked ? unlikeComment(comment.id) : likeComment(comment.id));
+    } catch {
+      setLikes((l) => l - step);
     }
     setLiking(false);
   }, [liking, connected, likes, comment.id, comment.likes]);

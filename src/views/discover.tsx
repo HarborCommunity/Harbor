@@ -363,7 +363,7 @@ export function Discover({ active = true }: { active?: boolean }) {
       const next = cur + 1;
       const myEpoch = epoch;
       railLoadingRef.current[railId] = true;
-      def
+      return def
         .fetch(next)
         .then((list) => {
           if (epochRef.current !== myEpoch) return;

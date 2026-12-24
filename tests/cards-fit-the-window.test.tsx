@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { cacheParts } from "./helpers/flaky-service.ts";
 import { evaluateModule, withDomPage } from "./helpers/module-dom.ts";
 
 const nothing = () => null;
@@ -13,6 +14,7 @@ const WINDOW = { width: 1280, height: 800 };
 
 const { AwardDetailModal } = evaluateModule("src/components/award-detail-modal.tsx", {
   ...shared,
+  ...cacheParts,
   "@/components/icons/award-logo": blank,
   "@/components/icons/laurel": blank,
   "@/lib/cinemeta": blank,

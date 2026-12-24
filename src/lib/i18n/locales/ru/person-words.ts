@@ -1,4 +1,4 @@
-// What a person does, and the year they were born.
+// What a person does, the year they were born, and what counts for their rank.
 export default {
   Acting: "Актёрская игра",
   Art: "Работа художника",
@@ -10,4 +10,16 @@ export default {
   Sound: "Звук",
   "Visual Effects": "Визуальные эффекты",
   "Born {year}": "Год рождения: {year}",
+  "{n} acclaimed title": "{n} признанное название",
+  "{n} acclaimed titles": "{n} признанных названий",
+  "{n} acclaimed titles#one": "{n} признанное название",
+  "{n} acclaimed titles#few": "{n} признанных названия",
+  "{n} major award": "{n} крупная премия",
+  "{n} major awards": "{n} крупных премий",
+  "{n} major awards#one": "{n} крупная премия",
+  "{n} major awards#few": "{n} крупные премии",
+  "{n} lead role": "{n} главная роль",
+  "{n} lead roles": "{n} главных ролей",
+  "{n} lead roles#one": "{n} главная роль",
+  "{n} lead roles#few": "{n} главные роли",
 };

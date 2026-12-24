@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 // @ts-expect-error Node test types are intentionally outside the browser-only tsconfig.
 import test from "node:test";
 import * as React from "react";
+import { LATER, cacheParts } from "./helpers/flaky-service.ts";
 import { evaluateModule, withDomPage } from "./helpers/module-dom.ts";
 
 type Answer = () => Promise<{ ok: boolean; json: () => Promise<{ rating: number }> }>;
@@ -29,8 +30,7 @@ async function withScores(
   try {
     const ratings = evaluateModule("src/lib/providers/harbor-imdb.ts", {
       "@/lib/metadata-policy": { addonOnlyMetadata: () => false },
-      "@/lib/cache": {},
-      "@/lib/maintenance": { registerEvictable: () => {} },
+      ...cacheParts,
       "@/lib/config/endpoints": { HARBOR_API_BASE: "https://harbor.test" },
       "@/lib/safe-fetch": {},
       "@/lib/providers/csm": {},
@@ -178,9 +178,12 @@ async function genreList(
   }
 }
 
-test("a rating that did not arrive in time is asked for again by the next card", async () => {
+test("a rating that did not arrive in time is asked for again a minute later", async (t: any) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1_000 });
   await castWindow({ ratings: [timeOut, rated(8.5)] }, async ({ card, asked }) => {
     assert.equal((await card("tt1")).at(-1), null);
+    assert.equal((await card("tt1")).at(-1), null);
+    t.mock.timers.tick(LATER);
     assert.equal((await card("tt1")).at(-1), "8.5");
     assert.deepEqual(asked, ["tt1", "tt1"]);
   });

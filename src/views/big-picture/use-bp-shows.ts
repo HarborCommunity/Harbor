@@ -14,6 +14,7 @@ import {
   withTimeout,
 } from "@/lib/progressive-rows";
 import { recentlyPlayed } from "@/lib/playback-history";
+import { recentFailures } from "@/lib/recent-failures";
 import { useSettings } from "@/lib/settings";
 import { useBpTop10Feed } from "./bp-top10-feed";
 import { buildShowHero } from "@/views/shows/hero-curation";
@@ -55,7 +56,14 @@ type Built = { rows: (HomeRow & { limit?: number })[]; hero: Meta[] };
 
 const EMPTY: Built = { rows: [], hero: [] };
 const NO_METAS: Meta[] = [];
-const cache = new Map<string, Built>();
+/** The keys of pages that miss something, for as long as they are kept before a new try. */
+const partial = recentFailures();
+/**
+ * A page that is not `whole` is drawn once more while the missing rows are asked for. `standIn` is
+ * a page from Cinemeta in place of TMDB's.
+ */
+type Kept = { built: Built; whole: boolean; standIn: boolean };
+const cache = new Map<string, Kept>();
 
 const FALLBACK_GENRES: Record<BpCatalogKind, string[]> = {
   shows: [
@@ -169,7 +177,7 @@ function useBuiltCatalog(kind: BpCatalogKind): {
   const tmdbKey = settings.tmdbKey;
   const region = settings.region;
   const cacheKey = `${kind}:${tmdbKey}:${kind === "movies" ? region : ""}`;
-  const primed = cache.get(cacheKey) ?? null;
+  const primed = cache.get(cacheKey)?.built ?? null;
   const [built, setBuilt] = useState<Built>(primed ?? EMPTY);
   const [loading, setLoading] = useState(!primed);
   const [failed, setFailed] = useState(false);
@@ -177,59 +185,71 @@ function useBuiltCatalog(kind: BpCatalogKind): {
 
   useEffect(() => {
     const hit = cache.get(cacheKey);
-    if (hit) {
-      setBuilt(hit);
-      setLoading(false);
-      setFailed(false);
-      return;
-    }
-    let cancelled = false;
-    let acc: Built = EMPTY;
-    let settled = false;
-    setBuilt(EMPTY);
-    setLoading(true);
+    setBuilt(hit?.built ?? EMPTY);
+    setLoading(!hit);
     setFailed(false);
+    if (hit && (hit.whole || partial.has(cacheKey))) return;
+    let cancelled = false;
+    let acc: Built = hit && !hit.standIn ? hit.built : EMPTY;
+    let settled = false;
 
-    const commit = (next: Built) => {
-      acc = next;
-      setBuilt(next);
-      if (settled) cache.set(cacheKey, next);
+    const keep = (next: Built, whole: boolean, standIn = false) => {
+      if (whole) partial.answered(cacheKey);
+      else partial.add(cacheKey);
+      cache.set(cacheKey, { built: next, whole, standIn });
     };
 
     (async () => {
       if (tmdbKey) {
         const specs = specsFor(kind, tmdbKey, region);
         const order = specs.map((spec) => spec.key);
-        void withTimeout(heroFor(kind, tmdbKey), CATALOG_REQUEST_TIMEOUT_MS)
-          .then((hero) => {
-            if (!cancelled) commit({ ...acc, hero });
-          })
-          .catch(() => {});
-        const results = await Promise.allSettled(
-          specs.map(async (spec) => {
-            const metas = await withTimeout(spec.fetcher(1), CATALOG_REQUEST_TIMEOUT_MS);
-            if (cancelled || metas.length === 0) return false;
-            commit({ ...acc, rows: upsertOrdered(acc.rows, specRow(kind, spec, metas), order) });
-            return true;
-          }),
+        const keepSpecs = () => keep(acc, acc.hero.length > 0 && acc.rows.length === specs.length);
+        const commit = (next: Built) => {
+          acc = next;
+          // The stand-in stays until there is a row to put in its place.
+          if (next.rows.length > 0 || !hit) setBuilt(next);
+          if (settled) keepSpecs();
+        };
+        if (acc.hero.length === 0) {
+          void withTimeout(heroFor(kind, tmdbKey), CATALOG_REQUEST_TIMEOUT_MS)
+            .then((hero) => {
+              if (!cancelled && hero.length > 0) commit({ ...acc, hero });
+            })
+            .catch(() => {});
+        }
+        const there = new Set(acc.rows.map((row) => row.key));
+        await Promise.allSettled(
+          specs
+            .filter((spec) => !there.has(spec.key))
+            .map(async (spec) => {
+              const metas = await withTimeout(spec.fetcher(1), CATALOG_REQUEST_TIMEOUT_MS);
+              if (cancelled || metas.length === 0) return;
+              commit({ ...acc, rows: upsertOrdered(acc.rows, specRow(kind, spec, metas), order) });
+            }),
         );
         if (cancelled) return;
-        if (results.some((r) => r.status === "fulfilled" && r.value)) {
+        if (acc.rows.length > 0) {
           settled = true;
-          cache.set(cacheKey, acc);
+          keepSpecs();
           setLoading(false);
           return;
         }
       }
       const fallback = await buildFallback(kind);
       if (cancelled) return;
-      settled = true;
+      // TMDB's hero, still on its way, would take these rows away.
+      cancelled = true;
+      setLoading(false);
       // A build with nothing in it is not an answer. Caching it would pin the
       // failure screen for the rest of the session.
-      if (fallback.rows.length > 0) cache.set(cacheKey, fallback);
-      commit(fallback);
-      setFailed(fallback.rows.length === 0);
-      setLoading(false);
+      if (fallback.rows.length === 0) {
+        if (hit) keep(hit.built, false, hit.standIn);
+        setFailed(!hit);
+        return;
+      }
+      const whole = !tmdbKey && fallback.rows.length === FALLBACK_GENRES[kind].length + 1;
+      keep(fallback, whole, !!tmdbKey);
+      setBuilt(fallback);
     })().catch(() => {
       if (cancelled) return;
       setFailed(true);

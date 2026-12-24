@@ -75,6 +75,8 @@ export function Dropdown({
       return true;
     });
     const onDown = (e: Event) => {
+      // The mouse's Back button: the list has to be there still when the press becomes a Back.
+      if ((e as MouseEvent).button === 3) return;
       const t = e.target as Node;
       if (ref.current?.contains(t) || listRef.current?.contains(t)) return;
       close(false);

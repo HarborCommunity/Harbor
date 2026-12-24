@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { besideAnchor } from "../src/lib/beside-anchor.ts";
+import { stopClock } from "./helpers/flaky-service.ts";
 import { evaluateModule, quietImports, withDomPage, type DomPage } from "./helpers/module-dom.ts";
 
 const shared = {
@@ -134,15 +135,16 @@ for (const [name, { height, gap: apart = 10, open }] of Object.entries(cards))
         });
     });
 
-test("the small card of a person stays while it is scrolled, and goes when the page is", () =>
+test("the small card of a person stays while it is scrolled, and goes when the page is", (t) =>
   withDomPage(async (page) => {
     const { document, window, act, render } = page;
+    stopClock(t, window);
     await render(<PersonLink id={1} name="A name" onClick={() => {}} />);
     const card = () => document.querySelector(".fixed");
-    await act(async () => {
+    await act(() => {
       const over = new window.MouseEvent("mouseover", { bubbles: true });
       document.querySelector("button")!.dispatchEvent(over);
-      await new Promise((done) => setTimeout(done, 450));
+      t.mock.timers.tick(450);
     });
     assert.ok(card(), "the card is open");
     await act(() => void card()!.dispatchEvent(new window.Event("scroll")));

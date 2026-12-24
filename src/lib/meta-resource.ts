@@ -5,6 +5,7 @@ import { addonAccepts, gatherCatalogAddons, cachedUserAddons, type Addon } from 
 import { filterEnabled, loadInstalled } from "./addon-store";
 import { readActiveStremioAuthKey } from "./auth";
 import { lruSet } from "./cache";
+import { recentFailures } from "./recent-failures";
 import { addonOnlyMetadata } from "./metadata-policy";
 import {
   orderedMetadataAddons,
@@ -23,8 +24,12 @@ export const PREFERRED_TEXT_SCORE = 1000;
 export type PreferredVideo = NonNullable<Meta["videos"]>[number];
 
 const preferredCache = new Map<string, Promise<Meta | null>>();
+const preferredMisses = recentFailures(PREFERRED_CACHE_MAX);
 if (typeof window !== "undefined") {
-  window.addEventListener("harbor:addons-changed", () => preferredCache.clear());
+  window.addEventListener("harbor:addons-changed", () => {
+    preferredCache.clear();
+    preferredMisses.clear();
+  });
 }
 
 export function preferCustomMeta(): boolean {
@@ -45,6 +50,7 @@ export async function resolveMeta(
     requireVideos?: boolean;
     preferAddons?: boolean;
     accept?: (meta: Meta) => boolean;
+    onAddonAnswer?: (answered: boolean) => void;
   } = {},
 ): Promise<Meta | null> {
   const addonOnly = addonOnlyMetadata();
@@ -78,7 +84,9 @@ export async function resolveMeta(
   for (const addon of candidates) {
     for (const candidateId of candidateIds) {
       if (!addonAccepts(addon, "meta", type, candidateId)) continue;
-      const found = accepted(await fetchAddonMeta(addon, type, candidateId));
+      const answer = await fetchAddonMeta(addon, type, candidateId);
+      options.onAddonAnswer?.(answer !== undefined);
+      const found = accepted(answer ?? null);
       if (!found) continue;
       const tagged = withOrigin(found, addon);
       result = result ? fillMissingMetadata(result, tagged) : tagged;
@@ -135,9 +143,20 @@ export function preferredMeta(type: "movie" | "series", id: string): Promise<Met
   const key = JSON.stringify([authKey, addonOnlyMetadata(), readMetadataAddonOrder(), type, id]);
   const cached = preferredCache.get(key);
   if (cached) return cached;
-  const pending = resolveMeta(authKey, type, id)
+  if (preferredMisses.has(key)) return Promise.resolve(null);
+  const answers: boolean[] = [];
+  const onAddonAnswer = (answered: boolean) => answers.push(answered);
+  const pending = resolveMeta(authKey, type, id, { onAddonAnswer })
     .then((full) => (full?.addonOrigin ? full : null))
-    .catch(() => null);
+    .catch(() => null)
+    .then((full) => {
+      const nobodyHasIt = answers.length > 0 && answers.every(Boolean);
+      if (!full && !nobodyHasIt && preferredCache.get(key) === pending) {
+        preferredCache.delete(key);
+        preferredMisses.add(key);
+      }
+      return full;
+    });
   lruSet(preferredCache, key, pending, PREFERRED_CACHE_MAX);
   return pending;
 }
@@ -195,21 +214,27 @@ function isCinemeta(addon: Addon): boolean {
   return id.includes("cinemeta") || url.includes("v3-cinemeta") || url.includes("cinemeta.strem");
 }
 
-async function fetchAddonMeta(addon: Addon, type: string, id: string): Promise<Meta | null> {
+/** Gives null when the add-on does not have the title, and undefined when it did not answer. */
+async function fetchAddonMeta(
+  addon: Addon,
+  type: string,
+  id: string,
+): Promise<Meta | null | undefined> {
   const base = addonBaseUrl(addon.transportUrl);
   const url = addonResourceUrl(base, `meta/${type}/${id}.json`);
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), ADDON_TIMEOUT_MS);
   try {
     const res = await fetch(url, { signal: ac.signal });
-    if (!res.ok) return null;
+    if (res.status === 404) return null;
+    if (!res.ok) return undefined;
     const json = (await res.json()) as { meta?: Meta };
     const value = json.meta;
     return value && typeof value.id === "string" && value.id && typeof value.name === "string"
       ? value
       : null;
   } catch {
-    return null;
+    return undefined;
   } finally {
     clearTimeout(timer);
   }

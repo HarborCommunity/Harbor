@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 // @ts-expect-error Node test types are outside the browser tsconfig.
 import test from "node:test";
 import ts from "typescript";
+import { recentFailures } from "../src/lib/recent-failures.ts";
 
 type AniMedia = {
   title: { romaji: string | null; english: string | null; native: string | null } | null;
@@ -55,6 +56,7 @@ function load(mocks: Mocks) {
       };
     }
     if (id === "@/lib/manga/title") return titleModule;
+    if (id === "@/lib/recent-failures") return { recentFailures };
     if (id === "@/lib/manga/api") return { mangaDetail: async () => mocks.detail };
     throw new Error(`Unexpected dependency: ${id}`);
   });

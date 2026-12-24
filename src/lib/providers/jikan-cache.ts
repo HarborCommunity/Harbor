@@ -1,6 +1,7 @@
 import { evictLocalPrefix, idbCacheGet, idbCacheSet } from "@/lib/idb-cache";
 import type { Meta } from "@/lib/cinemeta";
 import { registerEvictable } from "@/lib/maintenance";
+import { recentFailures } from "@/lib/recent-failures";
 import { createRequestScheduler } from "@/lib/request-scheduler";
 import { safeFetch } from "@/lib/safe-fetch";
 
@@ -10,16 +11,18 @@ const ARM_KEY = "harbor.armcache";
 // 30 days, and it must stay there. A warm armcache is what keeps a full page of
 // per-card relations.yuna.moe lookups off every profile that is not brand new.
 const ARM_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-const ARM_NEG_TTL_MS = 24 * 60 * 60 * 1000;
+
 const ARM_TIMEOUT_MS = 3500;
 const ARM_CONCURRENCY = 8;
 
-type ArmEntry = { kitsu?: number; anilist?: number; t: number; neg?: boolean };
+type ArmEntry = { kitsu?: number; anilist?: number; t: number };
 type ArmCache = Record<string, ArmEntry>;
 
 function readCache(): ArmCache {
   try {
-    return JSON.parse(localStorage.getItem(ARM_KEY) ?? "{}");
+    const saved = JSON.parse(localStorage.getItem(ARM_KEY) ?? "{}") as ArmCache;
+    // Relations gain ids later on, so an entry without one is asked for again after a start.
+    return Object.fromEntries(Object.entries(saved).filter(([, entry]) => entry?.kitsu));
   } catch {
     return {};
   }
@@ -35,6 +38,7 @@ function writeCache(cache: ArmCache) {
 
 const armMem: ArmCache = readCache();
 const armRequests = createRequestScheduler({ concurrency: ARM_CONCURRENCY });
+const armFailures = recentFailures();
 let armFlushTimer = 0;
 
 function armRemember(malId: number, entry: ArmEntry) {
@@ -45,25 +49,20 @@ function armRemember(malId: number, entry: ArmEntry) {
 
 async function armLookup(malId: number): Promise<ArmEntry | null> {
   const hit = armMem[malId];
-  if (hit) {
-    const age = Date.now() - hit.t;
-    if (hit.neg ? age < ARM_NEG_TTL_MS : age < ARM_TTL_MS) return hit.neg ? null : hit;
-  }
+  if (hit && Date.now() - hit.t < ARM_TTL_MS) return hit;
+  if (armFailures.has(String(malId))) return null;
   return armRequests.schedule(String(malId), async () => {
     const ac = new AbortController();
     const timer = setTimeout(() => ac.abort(), ARM_TIMEOUT_MS);
     try {
       const r = await safeFetch(`${ARM}?source=myanimelist&id=${malId}`, { signal: ac.signal });
-      if (!r.ok) {
-        armRemember(malId, { t: Date.now(), neg: true });
-        return null;
-      }
-      const j = await r.json();
+      if (!r.ok && r.status !== 404) throw new Error("relations unavailable");
+      const j = r.ok ? await r.json() : null;
       const entry: ArmEntry = { kitsu: j?.kitsu, anilist: j?.anilist, t: Date.now() };
       armRemember(malId, entry);
       return entry;
     } catch {
-      armRemember(malId, { t: Date.now(), neg: true });
+      armFailures.add(String(malId));
       return null;
     } finally {
       clearTimeout(timer);

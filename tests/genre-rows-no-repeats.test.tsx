@@ -4,6 +4,7 @@ import * as React from "react";
 import { listPager } from "../src/lib/list-pager.ts";
 import * as pageRows from "../src/lib/page-rows.ts";
 import * as progressiveRows from "../src/lib/progressive-rows.ts";
+import { recentFailures } from "../src/lib/recent-failures.ts";
 import { evaluateModule, withDomPage } from "./helpers/module-dom.ts";
 
 type Title = { id: string; type: string; name: string; background?: string };
@@ -134,6 +135,7 @@ async function guestRows(
       subscribeManualWatched: () => noop,
     },
     "@/lib/playback-history": { recentlyPlayed: () => new Set() },
+    "@/lib/recent-failures": { recentFailures },
     "@/lib/black-and-white": { blackAndWhitePage: async () => [] },
     "@/lib/stremboxd/provider": { useLetterboxd: () => ({ isActive: false }) },
     "./movies/movie-specs": movieSpecs,

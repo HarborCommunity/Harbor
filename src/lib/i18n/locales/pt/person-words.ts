@@ -1,4 +1,4 @@
-// What a person does, and the year they were born.
+// What a person does, the year they were born, and what counts for their rank.
 export default {
   Acting: "Atuação",
   Art: "Arte",
@@ -10,4 +10,13 @@ export default {
   Sound: "Som",
   "Visual Effects": "Efeitos visuais",
   "Born {year}": "Nascimento em {year}",
+  "{n} acclaimed title": "{n} título aclamado",
+  "{n} acclaimed titles": "{n} títulos aclamados",
+  "{n} acclaimed titles#one": "{n} título aclamado",
+  "{n} major award": "{n} grande prêmio",
+  "{n} major awards": "{n} grandes prêmios",
+  "{n} major awards#one": "{n} grande prêmio",
+  "{n} lead role": "{n} papel principal",
+  "{n} lead roles": "{n} papéis principais",
+  "{n} lead roles#one": "{n} papel principal",
 };

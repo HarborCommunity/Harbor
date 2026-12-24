@@ -8,6 +8,7 @@ import { useT } from "@/lib/i18n";
 import type { AwardEntry, AwardType } from "@/lib/providers/wikidata";
 import { useView } from "@/lib/view";
 import { meta as cinemetaMeta, type Meta } from "@/lib/cinemeta";
+import { recentFailures } from "@/lib/recent-failures";
 import { safeFetch } from "@/lib/safe-fetch";
 
 const TOOLTIP_WIDTH = 360;
@@ -297,7 +298,8 @@ function AwardRow({
 }
 
 const CINEMETA = "https://v3-cinemeta.strem.io";
-const workCache = new Map<string, Meta | null>();
+const workCache = new Map<string, Meta>();
+const workMisses = recentFailures();
 const workInflight = new Map<string, Promise<Meta | null>>();
 
 function workKey(entry: WorkLike): string {
@@ -377,8 +379,9 @@ function useWorkMeta(entry: WorkLike, preferSeries: boolean): Meta | null {
   entryRef.current = entry;
   const [v, setV] = useState<Meta | null>(() => workCache.get(key) ?? null);
   useEffect(() => {
-    if (workCache.has(key)) {
-      setV(workCache.get(key) ?? null);
+    const known = workCache.get(key);
+    if (known || workMisses.has(key)) {
+      setV(known ?? null);
       return;
     }
     if (!entryRef.current.workImdb && !entryRef.current.workTitle) {
@@ -393,7 +396,9 @@ function useWorkMeta(entry: WorkLike, preferSeries: boolean): Meta | null {
       void p.finally(() => workInflight.delete(key));
     }
     void p.then((m) => {
-      workCache.set(key, m);
+      // null is also what an outage looks like, so it is asked again later.
+      if (m) workCache.set(key, m);
+      else workMisses.add(key);
       if (!cancelled) setV(m);
     });
     return () => {

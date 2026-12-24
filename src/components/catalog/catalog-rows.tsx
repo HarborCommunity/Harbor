@@ -136,7 +136,7 @@ export const CatalogRows = memo(function CatalogRows({
   custom: PageRowCustomization;
   onPersist: (next: PageRowCustomization) => void;
   scrollPrefix: string;
-  onLoadMore: (key: string) => void;
+  onLoadMore: (key: string) => void | Promise<unknown>;
   flagRerunKeys?: string[];
   kids?: boolean;
   injectAfter?: number;

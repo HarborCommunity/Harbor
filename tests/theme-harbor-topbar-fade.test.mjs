@@ -4,6 +4,7 @@ import test from "node:test";
 import "./_localstorage-stub.ts";
 import { createElement as h } from "react";
 import { cssRules } from "./helpers/css-rules.ts";
+import { turns } from "./helpers/flaky-service.ts";
 import { blank, menuPage } from "./helpers/harbor-menu.ts";
 import { evaluateModule, withDomPage } from "./helpers/module-dom.ts";
 
@@ -30,8 +31,8 @@ async function withTopbar(given, run) {
     ),
   );
   await withDomPage(async ({ document, window, render, act }) => {
-    globalThis.requestAnimationFrame = (fn) => window.setTimeout(fn, 0);
-    globalThis.cancelAnimationFrame = (id) => window.clearTimeout(id);
+    globalThis.requestAnimationFrame = setImmediate;
+    globalThis.cancelAnimationFrame = clearImmediate;
     // JSDOM lays nothing out: a page is 700px tall while it is on the screen.
     Object.defineProperty(window.HTMLElement.prototype, "clientHeight", {
       get() {
@@ -61,7 +62,7 @@ async function withTopbar(given, run) {
           seen.height = el.clientHeight;
           seen.tell();
         }
-        await new Promise((done) => window.setTimeout(done, 10));
+        await turns();
       });
     const draw = async () => {
       await render(h(Topbar, { key: "bar" }));

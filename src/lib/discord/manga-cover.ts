@@ -20,6 +20,7 @@ import { anilistRequest } from "@/lib/anilist/client";
 import { mangaDetail } from "@/lib/manga/api";
 import { readArt, writeArt } from "@/lib/manga/art-cache";
 import { stripColorTag } from "@/lib/manga/title";
+import { recentFailures } from "@/lib/recent-failures";
 
 const QUERY = `query ($s: String) {
   m: Page(perPage: 8) {
@@ -48,6 +49,7 @@ const ART_NS = "discordcover";
 // Cache key -> resolved AniList cover, or null when the lookup ran and found
 // nothing (so a title is never re-queried for the rest of the session).
 const cache = new Map<string, string | null>();
+const failures = recentFailures();
 const inflight = new Set<string>();
 let notify: (() => void) | null = null;
 
@@ -176,23 +178,23 @@ async function lookup(title: string, mangaId?: string): Promise<string | null> {
       /* fall back to title-only matching */
     }
   }
-  try {
-    const data = await anilistRequest<Resp>(QUERY, { s: q }, undefined, true);
-    const media = (data?.m?.media ?? []).filter((m): m is AniMedia => !!m);
-    return pickBest(media, queryNorm, author, year)?.coverImage?.extraLarge ?? null;
-  } catch {
-    return null;
-  }
+  const data = await anilistRequest<Resp>(QUERY, { s: q }, undefined, true);
+  const media = (data?.m?.media ?? []).filter((m): m is AniMedia => !!m);
+  return pickBest(media, queryNorm, author, year)?.coverImage?.extraLarge ?? null;
 }
 
 function resolve(title: string, mangaId?: string): void {
   const key = keyFor(title, mangaId);
-  if (!key || cache.has(key) || inflight.has(key)) return;
+  if (!key || cache.has(key) || inflight.has(key) || failures.has(key)) return;
   inflight.add(key);
   void (async () => {
-    const url = await lookup(title, mangaId);
-    cache.set(key, url);
-    if (url) writeArt(ART_NS, key, url);
+    try {
+      const url = await lookup(title, mangaId);
+      cache.set(key, url);
+      if (url) writeArt(ART_NS, key, url);
+    } catch {
+      failures.add(key);
+    }
     inflight.delete(key);
     notify?.();
   })();

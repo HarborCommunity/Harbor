@@ -236,7 +236,7 @@ export function GameFranchiseWorlds({
         scrollKey="games:worlds"
         onEndReached={() => {
           if (!worlds.busy && !worlds.failed && worlds.nextOffset !== null)
-            void worlds.more(worlds.games.length + 10);
+            return worlds.more(worlds.games.length + 10);
         }}
       >
         {[
@@ -325,7 +325,7 @@ export function GameFranchiseWorlds({
         scrollKey={`games:world:${members.key}`}
         onEndReached={() => {
           if (!members.busy && !members.failed && members.nextOffset !== null)
-            void members.more(members.games.length + 12);
+            return members.more(members.games.length + 12);
         }}
       >
         {memberGames.map((game) => (

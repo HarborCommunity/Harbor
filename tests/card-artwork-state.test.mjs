@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
 import { animeArtworkKind } from "../src/lib/providers/anime-format.ts";
+import { recentFailures } from "../src/lib/recent-failures.ts";
 
 function load(file, mocks) {
   const source = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
@@ -263,6 +264,7 @@ function metadataFixture(remote = async () => [], local = []) {
       addonAccepts: (a, resource) => a.manifest.resources.includes(resource),
     },
     "./addon-store": { loadInstalled: () => local, filterEnabled: (items) => items },
+    "./recent-failures": { recentFailures },
   });
 }
 

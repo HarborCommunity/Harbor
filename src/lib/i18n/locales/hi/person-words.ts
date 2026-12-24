@@ -1,4 +1,4 @@
-// What a person does, and the year they were born.
+// What a person does, the year they were born, and what counts for their rank.
 export default {
   Acting: "अभिनय",
   Art: "कला",
@@ -10,4 +10,13 @@ export default {
   Sound: "ध्वनि",
   "Visual Effects": "विज़ुअल इफ़ेक्ट्स",
   "Born {year}": "जन्म: {year}",
+  "{n} acclaimed title": "{n} प्रशंसित शीर्षक",
+  "{n} acclaimed titles": "{n} प्रशंसित शीर्षक",
+  "{n} acclaimed titles#one": "{n} प्रशंसित शीर्षक",
+  "{n} major award": "{n} प्रमुख पुरस्कार",
+  "{n} major awards": "{n} प्रमुख पुरस्कार",
+  "{n} major awards#one": "{n} प्रमुख पुरस्कार",
+  "{n} lead role": "{n} मुख्य भूमिका",
+  "{n} lead roles": "{n} मुख्य भूमिकाएँ",
+  "{n} lead roles#one": "{n} मुख्य भूमिका",
 };

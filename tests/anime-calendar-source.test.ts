@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
 import * as htmlText from "../src/lib/html-text.ts";
+import { recentFailures } from "../src/lib/recent-failures.ts";
 
 class FakeAniListError extends Error {
   status: number;
@@ -123,6 +124,7 @@ test("rate limits and later-page errors are not mistaken for empty months", asyn
 test("a failed AniList calendar fetch is retried instead of cached as empty", async () => {
   let calls = 0;
   const api = load("src/lib/calendar-sources.ts", {
+    "./recent-failures": { recentFailures },
     "./calendar-time": {
       localDateTimeFromIso: () => ({ date: "" }),
       toLocalDateISO: () => "",

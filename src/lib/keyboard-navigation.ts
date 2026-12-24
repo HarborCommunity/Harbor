@@ -537,6 +537,20 @@ function hasHorizontalNeighborInRow(
   });
 }
 
+/** Whether a row has no card to go to that way yet, but is about to have one. */
+function rowIsLoading(active: HTMLElement, dir: "left" | "right"): boolean {
+  const track = active.closest<HTMLElement>(".harbor-row-track");
+  const cell = track && [...track.children].find((child) => child.contains(active));
+  if (!cell) return false;
+  const onward = dir === (document.documentElement.dir === "rtl" ? "left" : "right");
+  const next = onward ? cell.nextElementSibling : cell.previousElementSibling;
+  const loading =
+    next?.matches('[aria-busy="true"]') || (onward && track.hasAttribute("data-row-more-coming"));
+  return (
+    loading && !getFocusable(track).some((el) => isTargetInHorizontalDirection(active, el, dir))
+  );
+}
+
 function isTargetInHorizontalDirection(
   from: HTMLElement,
   target: HTMLElement,
@@ -1304,6 +1318,7 @@ export function moveFocus(dir: Dir, wrap: boolean = true): void {
   const horizontalDir = dir === "left" || dir === "right" ? dir : null;
 
   if (active && horizontalDir && !isInSidebar(active) && !isInTopChrome(active)) {
+    if (rowIsLoading(active, horizontalDir)) return;
     if (!hasHorizontalNeighborInRow(active, horizontalDir, root)) {
       const box = sideBoxOf(active);
       const that = getFocusable(root).filter((el) =>

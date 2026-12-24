@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import type { ReactElement } from "react";
 import ts from "typescript";
+import { turns } from "./helpers/flaky-service.ts";
 import { evaluateModule, withDomPage, type DomPage } from "./helpers/module-dom";
 import { withEmptyParts } from "./helpers/scroll-page";
 
@@ -95,7 +96,7 @@ test("a row begins to remember with its titles, the loading boxes do not use the
     await keysOf("src/views/filter/rail-section.tsx", ({ RailSection }) => [
       <RailSection filter={STUDIO} rail={rail} />,
     ]),
-    [undefined, "filter:studio:movie:Warner Bros. Pictures:popular"],
+    [undefined, `filter:studio:movie:${STUDIO.id}:popular`],
   );
   const topic = { id: "heists", title: "", kicker: "", keywords: [] };
   assert.deepEqual(
@@ -123,7 +124,7 @@ test("a row begins to remember with its titles, the loading boxes do not use the
 test("each studio has places of its own", async () => {
   const stats = { grossing: TITLES, franchises: TITLES, longest: TITLES };
   const keys = await keysOf("src/views/filter/brand-rails.tsx", (rails) =>
-    [STUDIO, { ...STUDIO, name: "A24" }].flatMap((filter) =>
+    [STUDIO, { ...STUDIO, name: "A24", id: 41077 }].flatMap((filter) =>
       [rails.BoxOfficeRail, rails.FranchisesRail, rails.LongestRunningRail].map((Rail, i) => (
         <Rail key={`${filter.name}${i}`} filter={filter} stats={stats} />
       )),
@@ -241,8 +242,8 @@ const withRow = (
 ) =>
   withDomPage(async (page) => {
     Object.assign(globalThis, {
-      requestAnimationFrame: (run: () => void) => setTimeout(run, 0),
-      cancelAnimationFrame: clearTimeout,
+      requestAnimationFrame: setImmediate,
+      cancelAnimationFrame: clearImmediate,
     });
     const proto = page.window.HTMLElement.prototype;
     // A track is as wide as its cards, and the browser holds the row within it.
@@ -285,7 +286,7 @@ const withRow = (
           ))}
         </Row>,
       );
-      await page.act(() => new Promise((done) => setTimeout(done, 20)));
+      await page.act(turns);
     };
     const track = () => page.document.querySelector<HTMLElement>(".harbor-row-track")!;
     const reset = () =>
@@ -294,7 +295,7 @@ const withRow = (
         page.window.dispatchEvent(
           new page.window.CustomEvent("harbor:reset-row-scrolls", { detail }),
         );
-        await new Promise((done) => setTimeout(done, 20));
+        await turns();
       });
     const move = (left: number) =>
       page.act(() => {

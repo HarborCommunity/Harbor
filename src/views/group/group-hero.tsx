@@ -3,7 +3,6 @@ import { Camera, Globe, Loader2, Lock, LogOut, UserPlus } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { groupPerms, type GroupDetail } from "@/lib/social/groups";
 import { Avatar, timeAgo } from "@/views/profile/profile-bits";
-import { fileToWebp } from "@/views/profile/group-image-utils";
 
 export function GroupHero({
   detail,
@@ -19,7 +18,7 @@ export function GroupHero({
   onJoin: () => void;
   onLeave: () => void;
   onInvite: () => void;
-  onPhoto: (blob: Blob) => void;
+  onPhoto: (file: File) => void;
   onOpenProfile?: (handle: string) => void;
 }) {
   const t = useT();
@@ -51,7 +50,7 @@ export function GroupHero({
                 onChange={(e) => {
                   const file = e.target.files?.[0];
                   e.target.value = "";
-                  if (file) void fileToWebp(file, 512).then(onPhoto);
+                  if (file) onPhoto(file);
                 }}
               />
             </>
