@@ -272,6 +272,7 @@ export function AddonsView({ active = true }: { active?: boolean }) {
       });
     } catch (e) {
       console.warn("[addons] uninstall failed", e);
+      refetch();
       showToast("error", t("Couldn't remove. Try again."));
     }
   };

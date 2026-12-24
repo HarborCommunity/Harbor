@@ -2904,6 +2904,22 @@ export function clearCachedNuvioAddons(): void {
   } catch {}
 }
 
+/** The add-ons the account has now, or null when it does not say. */
+async function askNuvioAddons(slot: number): Promise<NuvioAddonItem[] | null> {
+  try {
+    const res = await nuvioFetch(`/rest/v1/addons?profile_id=eq.${slot}&order=sort_order.asc`);
+    const list = res.ok ? ((await res.json()) as NuvioAddonItem[]) : null;
+    if (Array.isArray(list)) {
+      writeCachedNuvioAddons(slot, list);
+      return list;
+    }
+    console.warn(`[nuvio] failed to pull addons (status ${res.status}) for profile ${slot}`);
+  } catch (err) {
+    console.warn("[nuvio] failed to pull addons", err);
+  }
+  return null;
+}
+
 /**
  * Pulls addons for the specified profile from Nuvio.
  * If uses_primary_addons is enabled on this profile, pulls profile 1's addons.
@@ -2912,29 +2928,8 @@ export async function pullAddonsFromNuvio(
   harborProfileId?: string | number,
 ): Promise<NuvioAddonItem[]> {
   if (!isNuvioSignedIn()) return [];
-
-  const profileIndex = resolveEffectiveNuvioAddonSlot(harborProfileId);
-
-  try {
-    const res = await nuvioFetch(
-      `/rest/v1/addons?profile_id=eq.${profileIndex}&order=sort_order.asc`,
-    );
-
-    if (!res.ok) {
-      console.warn(
-        `[nuvio] failed to pull addons (status ${res.status}) for profile ${profileIndex}`,
-      );
-      return readCachedNuvioAddons(profileIndex);
-    }
-
-    const list = (await res.json()) as NuvioAddonItem[];
-    const safeList = Array.isArray(list) ? list : [];
-    writeCachedNuvioAddons(profileIndex, safeList);
-    return safeList;
-  } catch (err) {
-    console.warn("[nuvio] failed to pull addons", err);
-    return readCachedNuvioAddons(profileIndex);
-  }
+  const slot = resolveEffectiveNuvioAddonSlot(harborProfileId);
+  return (await askNuvioAddons(slot)) ?? readCachedNuvioAddons(slot);
 }
 
 const NUVIO_MANIFEST_CACHE_PREFIX = "harbor.nuvio.manifest_cache.v1.";
@@ -3028,17 +3023,10 @@ export function fetchNuvioAddons(harborProfileId?: string | number): Promise<Add
 }
 
 /**
- * Pushes installed addons to Nuvio using the `sync_push_addons` RPC
+ * Pushes installed addons to Nuvio using the `sync_push_addons` RPC. They take the place of the whole
+ * list there, so they must come from `askNuvioAddons`: the copy on this PC may be old, or empty.
  */
-export async function pushAddonsToNuvio(
-  harborProfileId: string | number,
-  addons: NuvioAddonItem[],
-): Promise<boolean> {
-  if (!isNuvioSignedIn()) return false;
-
-  const profileIndex = resolveEffectiveNuvioAddonSlot(harborProfileId);
-  writeCachedNuvioAddons(profileIndex, addons);
-
+async function pushAddonsToNuvio(profileIndex: number, addons: NuvioAddonItem[]): Promise<boolean> {
   try {
     const clientId = getOrCreateSyncClientId();
     const res = await nuvioFetch("/rest/v1/rpc/sync_push_addons", {
@@ -3054,6 +3042,7 @@ export async function pushAddonsToNuvio(
     });
 
     if (res.ok) {
+      writeCachedNuvioAddons(profileIndex, addons);
       console.info(
         `[nuvio-sync] addons pushed via RPC for profile ${profileIndex} (${addons.length} addons)`,
       );
@@ -3067,7 +3056,8 @@ export async function pushAddonsToNuvio(
 }
 
 /**
- * Adds an addon URL to the effective Nuvio profile's collection and syncs to Nuvio cloud.
+ * Adds an addon URL to the effective Nuvio profile's collection and syncs to Nuvio cloud. Without an
+ * answer from there only the copy on this PC gets it.
  */
 export async function addAddonToNuvio(
   harborProfileId: string | number,
@@ -3075,7 +3065,8 @@ export async function addAddonToNuvio(
 ): Promise<boolean> {
   if (!isNuvioSignedIn()) return false;
   const slot = resolveEffectiveNuvioAddonSlot(harborProfileId);
-  const current = readCachedNuvioAddons(slot);
+  const answer = await askNuvioAddons(slot);
+  const current = answer ?? readCachedNuvioAddons(slot);
   const existingIdx = current.findIndex((a) => a.url === item.url);
   const updated = [...current];
   if (existingIdx >= 0) {
@@ -3093,23 +3084,43 @@ export async function addAddonToNuvio(
     });
   }
   writeCachedNuvioAddons(slot, updated);
-  return pushAddonsToNuvio(slot, updated);
+  return answer ? pushAddonsToNuvio(slot, updated) : false;
+}
+
+/**
+ * Switches an addon of the effective Nuvio profile's collection on or off. One that is not in it, such
+ * as an addon of Stremio, changes nothing there.
+ */
+export async function switchNuvioAddon(
+  harborProfileId: string | number,
+  url: string,
+  enabled: boolean,
+): Promise<boolean> {
+  if (!isNuvioSignedIn()) return false;
+  const slot = resolveEffectiveNuvioAddonSlot(harborProfileId);
+  const answer = await askNuvioAddons(slot);
+  const current = answer ?? readCachedNuvioAddons(slot);
+  if (!current.some((a) => a.url === url && (a.enabled !== false) !== enabled)) return !!answer;
+  const updated = current.map((a) => (a.url === url ? { ...a, enabled } : a));
+  writeCachedNuvioAddons(slot, updated);
+  return answer ? pushAddonsToNuvio(slot, updated) : false;
 }
 
 /**
  * Deletes an addon URL from the effective Nuvio profile's collection and syncs deletion to Nuvio cloud.
+ * Gives false when an account may still have it.
  */
 export async function deleteAddonFromNuvio(
   harborProfileId: string | number,
   manifestUrl: string,
 ): Promise<boolean> {
-  if (!isNuvioSignedIn()) return false;
+  if (!isNuvioSignedIn()) return true;
   const slot = resolveEffectiveNuvioAddonSlot(harborProfileId);
-  const current = readCachedNuvioAddons(slot);
+  const current = await askNuvioAddons(slot);
+  if (!current) return false;
   const remaining = current.filter(
     (a) => a.url !== manifestUrl && !a.url.endsWith(manifestUrl) && !manifestUrl.endsWith(a.url),
   );
-  writeCachedNuvioAddons(slot, remaining);
 
   try {
     // Delete directly from Supabase addons table if permissible

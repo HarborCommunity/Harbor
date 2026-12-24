@@ -157,13 +157,11 @@ async function call<T>(path: string, body: object): Promise<T | null> {
   }
 }
 
+/** Rejects when the account does not answer: whoever changes the list writes it back whole. */
 export async function userAddons(authKey: string): Promise<Addon[]> {
-  const result = await call<{ addons: Addon[] }>("addonCollectionGet", {
-    authKey,
-    type: "user",
-    update: false,
-  });
-  return result?.addons ?? [];
+  const list = await getUserAddonsRaw(authKey);
+  if (!list) throw new Error("The account did not give its list of add-ons.");
+  return list;
 }
 
 // Home, the anime page, detail, meta lookups and the play picker each read the
@@ -195,21 +193,10 @@ export function cachedUserAddons(authKey: string): Promise<Addon[]> {
   const pending = userAddonsInflight.get(authKey);
   if (pending) return pending.then((list) => list.slice());
   const generation = userAddonsGeneration;
-  const request = call<{ addons: Addon[] }>("addonCollectionGet", {
-    authKey,
-    type: "user",
-    update: false,
-  })
-    .then((result) => {
-      const list = result?.addons ?? [];
-      // A failed call is not remembered, and a write that landed while this
-      // read was in flight makes its result stale.
-      if (
-        result &&
-        Array.isArray(result.addons) &&
-        generation === userAddonsGeneration &&
-        userAddonsWrites === 0
-      ) {
+  const request = userAddons(authKey)
+    .then((list) => {
+      // A write that landed while this read was in flight makes its result stale.
+      if (generation === userAddonsGeneration && userAddonsWrites === 0) {
         userAddonsMemo.set(authKey, { at: Date.now(), list });
       }
       return list;

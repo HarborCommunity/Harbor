@@ -57,7 +57,10 @@ if (typeof window === "undefined") {
   };
 }
 
-(globalThis as any).fetch = async (url: string, _opts?: any) => {
+/** The add-ons that the made-up cloud holds for each profile. */
+const cloud = new Map<number, any[]>();
+
+(globalThis as any).fetch = async (url: string, opts?: any) => {
   if (url.includes("/manifest.json")) {
     return {
       ok: true,
@@ -73,10 +76,15 @@ if (typeof window === "undefined") {
       text: async () => JSON.stringify({ id: "com.test.nuvioaddon", name: "Test Nuvio Addon" }),
     };
   }
+  if (url.includes("/rpc/sync_push_addons")) {
+    const { p_profile_id, p_addons } = JSON.parse(opts.body);
+    cloud.set(p_profile_id, p_addons);
+  }
+  const asked = /\/addons\?profile_id=eq\.(\d)/.exec(url);
   return {
     ok: true,
     status: 200,
-    json: async () => [],
+    json: async () => (asked && cloud.get(Number(asked[1]))) || [],
     text: async () => "ok",
   };
 };
@@ -168,6 +176,8 @@ test("Nuvio multi-profile addon isolation and syncing", async (t) => {
         sort_order: 0,
       },
     ]);
+
+    for (const slot of [1, 2]) cloud.set(slot, readCachedNuvioAddons(slot));
 
     // Check slot 1 cached addons
     const p1Addons = readCachedNuvioAddons(1);
