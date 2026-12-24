@@ -208,7 +208,9 @@ async function putWithState(
       _ctime: base?._ctime ?? now,
       _mtime: now,
     };
-    const ok = await cloudLibraryPut(authKey, item as unknown as LibraryItem);
+    const ok = await cloudLibraryPut(authKey, item as unknown as LibraryItem, {
+      ticksBefore: prev.watched,
+    });
     if (ok && state.watched != null) setFresh(canonicalId, state.watched, Date.parse(now));
     return ok;
   });

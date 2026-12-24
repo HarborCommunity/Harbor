@@ -14,6 +14,14 @@ type Pending = {
   item: LibraryItem;
   /** Only the resume point is to go: the rest of `item` is an old copy. */
   positionOnly?: boolean;
+  /** The episode ticks the account had before this change. Missing in entries of older versions. */
+  ticksBefore?: string | null;
+};
+
+type PutOptions = {
+  acknowledged?: boolean;
+  /** For a change of the episode ticks: what the account had. Left out, the ticks are only a copy. */
+  ticksBefore?: string | null;
 };
 
 const queue = new Map<string, Pending>();
@@ -68,8 +76,17 @@ export function queuedWatched(
   return { watched, flaggedWatched, mtime: mtimeMs(p.item) };
 }
 
+function ticksOf(item: LibraryItem | null): string | null {
+  return item?.state?.watched || null;
+}
+
 function enqueue(key: string, change: Pending, acknowledged = false): void {
   const existing = queue.get(key);
+  const waiting = existing && !existing.positionOnly ? existing : undefined;
+  // Progress carries on a tick that already waits, so it also keeps what that tick started from.
+  if (!change.positionOnly && change.ticksBefore === undefined) {
+    change.ticksBefore = waiting ? waiting.ticksBefore : ticksOf(change.item);
+  }
   queue.set(key, change);
   try {
     persist(acknowledged);
@@ -92,6 +109,14 @@ function isAhead(item: LibraryItem, card: LibraryItem): boolean {
   return (there.season - here.season || there.episode - here.episode) > 0;
 }
 
+/** The ticks after a waiting change: another device may have ticked episodes in the meantime. */
+function ticksAfter(pending: Pending, remote: LibraryItem | null): string | null {
+  const here = ticksOf(pending.item);
+  const there = ticksOf(remote);
+  if (!there || pending.ticksBefore === undefined) return here;
+  return there === pending.ticksBefore ? here : there;
+}
+
 /** What a waiting change makes of the title as the account has it now, null for nothing. */
 function applied(pending: Pending, remote: LibraryItem | null): LibraryItem | null {
   const { item, positionOnly } = pending;
@@ -102,7 +127,8 @@ function applied(pending: Pending, remote: LibraryItem | null): LibraryItem | nu
   // Queued playback progress must preserve the current explicit bookmark state.
   const removed = remote ? remote.removed === true : true;
   const temp = removed || (remote ? remote.temp === true : true);
-  return { ...item, removed, temp };
+  const state = { ...item.state, watched: ticksAfter(pending, remote) } as LibraryItem["state"];
+  return { ...item, state, removed, temp };
 }
 
 export type CloudLibraryPutResult = { ok: boolean; sealed: boolean };
@@ -114,7 +140,7 @@ export type CloudLibraryPutResult = { ok: boolean; sealed: boolean };
 export async function cloudLibraryPutDetailed(
   authKey: string,
   item: LibraryItem,
-  options: { acknowledged?: boolean } = {},
+  options: PutOptions = {},
 ): Promise<CloudLibraryPutResult> {
   if (isNuvioProviderActive()) return { ok: true, sealed: true };
   load();
@@ -143,7 +169,7 @@ export async function cloudLibraryPutDetailed(
     }
     const existing = queue.get(key);
     if (!existing || mtimeMs(item) >= mtimeMs(existing.item)) {
-      enqueue(key, { authKey, item }, options.acknowledged);
+      enqueue(key, { authKey, item, ticksBefore: options.ticksBefore }, options.acknowledged);
     }
     return { ok: false, sealed: false };
   } finally {
@@ -154,7 +180,7 @@ export async function cloudLibraryPutDetailed(
 export async function cloudLibraryPut(
   authKey: string,
   item: LibraryItem,
-  options: { acknowledged?: boolean } = {},
+  options: PutOptions = {},
 ): Promise<boolean> {
   return (await cloudLibraryPutDetailed(authKey, item, options)).ok;
 }
