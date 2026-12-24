@@ -1,5 +1,6 @@
 import discoverWords from "./fr/discover-words";
 import playerWords from "./fr/player-words";
+import sourceFailure from "./fr/source-failure";
 import readerTools from "./fr/reader-tools";
 import seekSteps from "./fr/seek-steps";
 import searchShortcuts from "./fr/search-shortcuts";
@@ -500,6 +501,7 @@ const fr: Record<string, string> = {
   ...readerTools,
   ...discoverWords,
   ...playerWords,
+  ...sourceFailure,
 };
 
 export default fr;

@@ -300,6 +300,8 @@ function normalizeMediaPath(path: string): string {
   return path.replace(/\\/g, "/");
 }
 
+const REFUSAL_MAX_AGE_MS = 2_000;
+
 export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
   let host: HTMLElement | null = null;
   let snap: PlayerSnapshot = initialPlayerSnapshot();
@@ -353,6 +355,9 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
   // True from the moment a file is replaced until mpv starts the next one. mpv reports in order,
   // so an end that comes in between can only belong to the outgoing file.
   let outgoingFile = false;
+  // mpv tells an HTTP refusal only in its log, just before it gives the file up. An older one
+  // belongs to something else, such as a subtitle.
+  let refusal: { status: number; at: number } | null = null;
   let svpFilterFailed = false;
   let secondarySid: string | null = null;
   let primarySubtitleOff = false;
@@ -997,6 +1002,8 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
       const prefix = String((raw as { prefix?: unknown }).prefix ?? "");
       const level = String((raw as { level?: unknown }).level ?? "");
       const text = String((raw as { text?: unknown }).text ?? "");
+      const answer = /HTTP error (\d{3})/i.exec(text);
+      if (answer) refusal = { status: Number(answer[1]), at: Date.now() };
       if (
         text.includes("Creating filter 'vapoursynth' failed") ||
         (prefix.includes("vapoursynth") && (level === "fatal" || level === "error"))
@@ -1145,12 +1152,15 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
         snap.status = "error";
         snap.errorCode = "decode";
         snap.errorMessage = `mpv ended playback: ${reason}`;
+        snap.errorHttpStatus =
+          refusal && Date.now() - refusal.at < REFUSAL_MAX_AGE_MS ? refusal.status : null;
       } else {
         snap.status = "ended";
       }
       emit();
     } else if (raw.event === "start-file") {
       outgoingFile = false;
+      refusal = null;
     } else if (raw.event === "file-loaded") {
       awaitingMediaClock = false;
       incomingClockPathConfirmed = false;
@@ -1172,6 +1182,7 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
       snap.status = observedPaused === true ? "paused" : "playing";
       snap.buffering = false; // Playback recovered, including when the user remains paused.
       if (snap.status === "playing" && pendingAudioDeviceReload) scheduleAudioDeviceReload();
+      refusal = null;
       if (!snap.firstFrameReady) seedFirstFrameAt = Date.now();
       snap.firstFrameReady = true;
       if (currentIsLive === false && currentStartupProfile && steadyBufferLoadId !== mediaLoadId) {
@@ -1308,6 +1319,8 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
       }
       awaitingMediaClock = activeLoadId > 1 || adoptedRetainedSession;
       outgoingFile = mpvStarted;
+      refusal = null;
+      snap.errorHttpStatus = null;
       incomingClockPathConfirmed = false;
       expectedMediaPath = src.url;
       loadedMediaHeaders = src.headers;

@@ -34,6 +34,12 @@ function describe(error: SourceError): { title: string; detail: string; offline:
         "The provider's server could not be reached. It may be offline, or you have no connection.",
       offline: true,
     };
+  if (status === 404 || status === 410)
+    return {
+      title: "This link no longer works",
+      detail: "The provider no longer has this file. Pick another source.",
+      offline: false,
+    };
   if (status >= 500)
     return {
       title: "This source is down",

@@ -47,3 +47,51 @@ for (const reason of ["eof", "error"])
     h.emitEvent({ event: "file-loaded" });
     assert.equal(h.snapshot().status, "playing");
   });
+
+const says = (text: string) => ({ event: "log", prefix: "ffmpeg", level: "error", text });
+
+test("what the server answered comes along with the failure", async () => {
+  const h = await second("dead.mkv");
+  await h.loading;
+  h.emitEvent({ event: "start-file" });
+  h.emitEvent(says("curl: HTTP error 404"));
+  h.emitEvent(gone);
+  assert.equal(h.snapshot().errorHttpStatus, 404);
+});
+
+test("the answer of an earlier link is not told for a later one", async () => {
+  const h = await second("dead.mkv");
+  await h.loading;
+  h.emitEvent({ event: "start-file" });
+  h.emitEvent(says("https: HTTP error 404 Not Found"));
+  h.emitEvent(gone);
+  await h.bridge.load({ url: "nobody-there.mkv" });
+  assert.equal(h.snapshot().errorHttpStatus, null);
+  h.emitEvent({ event: "start-file" });
+  h.emitEvent(gone);
+  assert.equal(h.snapshot().errorHttpStatus, null);
+});
+
+test("a subtitle that was refused minutes ago is not taken for the film's own answer", async (t) => {
+  const h = await second("film.mkv");
+  await h.loading;
+  h.emitEvent({ event: "start-file" });
+  h.emitEvent({ event: "file-loaded" });
+  h.emitEvent({ event: "playback-restart" });
+  h.emitEvent(says("curl: HTTP error 404"));
+  const now = Date.now();
+  t.mock.method(Date, "now", () => now + 60_000);
+  h.emitEvent(gone);
+  assert.equal(h.snapshot().errorHttpStatus, null);
+});
+
+test("an answer that mpv got over is not told when the film breaks off later", async () => {
+  const h = await second("shaky.mkv");
+  await h.loading;
+  h.emitEvent({ event: "start-file" });
+  h.emitEvent(says("http: HTTP error 503"));
+  h.emitEvent({ event: "file-loaded" });
+  h.emitEvent({ event: "playback-restart" });
+  h.emitEvent(gone);
+  assert.equal(h.snapshot().errorHttpStatus, null);
+});

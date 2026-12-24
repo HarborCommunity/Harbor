@@ -1,5 +1,6 @@
 import discoverWords from "./ar/discover-words";
 import playerWords from "./ar/player-words";
+import sourceFailure from "./ar/source-failure";
 import readerTools from "./ar/reader-tools";
 import seekSteps from "./ar/seek-steps";
 import searchShortcuts from "./ar/search-shortcuts";
@@ -514,6 +515,7 @@ const ar: Record<string, string> = {
   ...readerTools,
   ...discoverWords,
   ...playerWords,
+  ...sourceFailure,
 };
 
 export default ar;

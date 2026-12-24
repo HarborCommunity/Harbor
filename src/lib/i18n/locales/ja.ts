@@ -1,5 +1,6 @@
 import discoverWords from "./ja/discover-words";
 import playerWords from "./ja/player-words";
+import sourceFailure from "./ja/source-failure";
 import readerTools from "./ja/reader-tools";
 import seekSteps from "./ja/seek-steps";
 import searchShortcuts from "./ja/search-shortcuts";
@@ -500,6 +501,7 @@ const ja: Record<string, string> = {
   ...readerTools,
   ...discoverWords,
   ...playerWords,
+  ...sourceFailure,
 };
 
 export default ja;

@@ -1,5 +1,6 @@
 import discoverWords from "./pl/discover-words";
 import playerWords from "./pl/player-words";
+import sourceFailure from "./pl/source-failure";
 import readerTools from "./pl/reader-tools";
 import seekSteps from "./pl/seek-steps";
 import searchShortcuts from "./pl/search-shortcuts";
@@ -467,6 +468,7 @@ const pl: Record<string, string> = {
   ...readerTools,
   ...discoverWords,
   ...playerWords,
+  ...sourceFailure,
 };
 
 export default pl;

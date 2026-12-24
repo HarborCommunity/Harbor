@@ -852,3 +852,62 @@ test("a source error raised during playback clears when the stream is running", 
     Date.now = realNow;
   }
 });
+
+const noLongerThere = {
+  ...emptySnapshot,
+  status: "error",
+  errorCode: "decode",
+  errorHttpStatus: 404,
+};
+
+test("a link the provider no longer has is not tried in other ways first", () => {
+  for (const instantPlay of [false, true]) {
+    const h = recoveryHarness();
+    h.render({ instantPlay });
+    h.render({ snap: noLongerThere });
+    assert.equal(h.bridge.loads.length, 0, "no same-URL reload");
+    assert.equal(h.proxyRequests.length, 0, "no proxy retry");
+    assert.equal(h.pickers.length, instantPlay ? 1 : 0);
+    if (!instantPlay) assert.equal(h.render().sourceError?.status, 404);
+  }
+});
+
+test("another debrid is still asked for a file that one no longer has", () => {
+  const h = recoveryHarness();
+  h.render({ src: { ...h.params.src, streamRef: { infoHash: "fixture-hash" } }, debrids: [{}] });
+  h.render({ snap: noLongerThere });
+  assert.equal(h.debridRequests.length, 1);
+  assert.equal(h.pickers.length, 0);
+});
+
+test("the window tells the provider's own answer, not that of Harbor's later tries", async () => {
+  const h = recoveryHarness();
+  h.render({ instantPlay: false });
+  h.render({ snap: { ...noLongerThere, errorHttpStatus: 403 } });
+  h.render({ snap: { ...emptySnapshot, status: "loading" } });
+  h.render({ snap: { ...noLongerThere, errorHttpStatus: 502 } });
+  h.proxyRequests[0].job.reject(new Error("fixture proxy unavailable"));
+  await settle();
+  assert.equal(h.render().sourceError?.status, 403);
+});
+
+test("an answer Harbor got around is not told when a later stream fails", () => {
+  const h = recoveryHarness();
+  h.render({ instantPlay: false });
+  h.render({ snap: { ...noLongerThere, errorHttpStatus: 403 } });
+  h.render({ snap: { ...emptySnapshot, status: "playing", firstFrameReady: true } });
+  h.render({ snap: noLongerThere });
+  assert.equal(h.render().sourceError?.status, 404);
+});
+
+test("a later source does not get the answer of the one before", async () => {
+  const h = recoveryHarness();
+  h.render({ instantPlay: false });
+  h.render({ snap: noLongerThere });
+  h.next();
+  h.fail();
+  h.cycle();
+  h.proxyRequests[0].job.reject(new Error("fixture proxy unavailable"));
+  await settle();
+  assert.equal(h.render().sourceError?.status, 0);
+});

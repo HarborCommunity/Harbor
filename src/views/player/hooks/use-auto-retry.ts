@@ -129,6 +129,13 @@ export function useAutoRetry(params: {
     currentOpeningRef.current = openingKey;
     urlAtRef.current = Date.now();
   }
+  // The provider's own answer: the tries that follow go through Harbor and say something else.
+  const refusedWithRef = useRef<{ key: string; status: number } | null>(null);
+  if (snap.firstFrameReady && snap.status === "playing") refusedWithRef.current = null;
+  if (snap.errorHttpStatus && !isP2pEngine && refusedWithRef.current?.key !== openingKey)
+    refusedWithRef.current = { key: openingKey, status: snap.errorHttpStatus };
+  const refusedWith =
+    refusedWithRef.current?.key === openingKey ? refusedWithRef.current.status : 0;
   const snapRef = useRef(snap);
   snapRef.current = snap;
   const engineStatsRef = useRef(engineStats);
@@ -308,7 +315,7 @@ export function useAutoRetry(params: {
       // or a genuine mpv error own the visible failure state.
       if (!instantPlay && !inRoom) {
         console.warn(`[player] manual source failed (${reason})`);
-        setSourceError((prev) => prev ?? { status: 0, host: sourceHost(src) });
+        setSourceError((prev) => prev ?? { status: refusedWith, host: sourceHost(src) });
         return;
       }
       const currentAttempt = src.attempt ?? 0;
@@ -352,6 +359,7 @@ export function useAutoRetry(params: {
       src.queueItemId,
       directContinuation,
       snap.errorCode,
+      refusedWith,
       setSourceError,
       bridgeRef,
       src.streamRef?.selection?.scope,
@@ -500,6 +508,10 @@ export function useAutoRetry(params: {
           }
         });
       return cancel;
+    }
+    if (refusedWith === 404 || refusedWith === 410) {
+      triggerAutoRetry(`the provider answered ${refusedWith}`);
+      return;
     }
     if (reopenSlowSwarm()) return;
     if (!sameUrlRetriedRef.current) {

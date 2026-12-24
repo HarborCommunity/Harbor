@@ -1,5 +1,6 @@
 import discoverWords from "./hi/discover-words";
 import playerWords from "./hi/player-words";
+import sourceFailure from "./hi/source-failure";
 import readerTools from "./hi/reader-tools";
 import seekSteps from "./hi/seek-steps";
 import searchShortcuts from "./hi/search-shortcuts";
@@ -443,6 +444,7 @@ const hi: Record<string, string> = {
   ...readerTools,
   ...discoverWords,
   ...playerWords,
+  ...sourceFailure,
 };
 
 export default hi;
