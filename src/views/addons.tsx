@@ -207,11 +207,6 @@ export function AddonsView({ active = true }: { active?: boolean }) {
         manifest?.id ?? r.manifest?.id ?? r.curated?.id ?? "",
         r.transportUrl,
       );
-      window.dispatchEvent(
-        new CustomEvent("harbor:addons-changed", {
-          detail: { id: addon.manifest.id, installed: true },
-        }),
-      );
       refetch();
       showToast("ok", t("Installed"), {
         id: addon.manifest.id,
@@ -227,11 +222,6 @@ export function AddonsView({ active = true }: { active?: boolean }) {
   const onInstallUrl = async (rawUrl: string): Promise<string | null> => {
     try {
       const result = await installFromUrl(rawUrl);
-      window.dispatchEvent(
-        new CustomEvent("harbor:addons-changed", {
-          detail: { id: result.addon.manifest.id, installed: true },
-        }),
-      );
       refetch();
       showToast(
         "ok",
@@ -259,11 +249,6 @@ export function AddonsView({ active = true }: { active?: boolean }) {
     if (!id) return;
     try {
       await uninstallAddon(id, r.transportUrl);
-      window.dispatchEvent(
-        new CustomEvent("harbor:addons-changed", {
-          detail: { id, installed: false },
-        }),
-      );
       refetch();
       showToast("ok", t("Removed"), {
         id,

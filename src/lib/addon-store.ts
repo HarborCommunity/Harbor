@@ -276,6 +276,14 @@ export function subscribeInstalledAddons(onChange: () => void): () => void {
   };
 }
 
+/** Said here, so that no page misses it whichever button brought or removed an add-on. */
+function tellAddonChange(id: string, installed?: boolean): void {
+  if (isNuvioProviderActive()) {
+    window.dispatchEvent(new CustomEvent("harbor:nuvio-addons-changed"));
+  }
+  window.dispatchEvent(new CustomEvent("harbor:addons-changed", { detail: { id, installed } }));
+}
+
 function saveInstalled(list: InstalledAddon[]) {
   const slim = list.map((a) => ({ ...a, manifest: slimManifest(a.manifest) }));
   try {
@@ -517,10 +525,10 @@ export async function installAddon(id: string, transportUrl: string): Promise<Ad
     const slot = resolveEffectiveNuvioAddonSlot();
     const item = { url: transportUrl, name: manifest.name || canonicalId };
     await inTurn(() => addAddonToNuvio(slot, item));
-    window.dispatchEvent(new CustomEvent("harbor:nuvio-addons-changed"));
   } else {
     await pushToStremio(addon, "install", replacedUrls);
   }
+  tellAddonChange(canonicalId, true);
   return addon;
 }
 
@@ -564,10 +572,10 @@ export async function installFromUrl(
     const slot = resolveEffectiveNuvioAddonSlot();
     const item = { url: parsed.url, name: manifest.name || id };
     synced = await inTurn(() => addAddonToNuvio(slot, item));
-    window.dispatchEvent(new CustomEvent("harbor:nuvio-addons-changed"));
   } else {
     synced = await pushToStremio(addon, "install", replacedUrls);
   }
+  tellAddonChange(id, true);
   return { addon, syncedToStremio: synced, replaced: replaced.length > 0 };
 }
 
@@ -594,7 +602,6 @@ export async function uninstallAddon(id: string, transportUrl?: string): Promise
         await import("@/lib/nuvio/nuvio-sync");
       const slot = resolveEffectiveNuvioAddonSlot();
       gone = await inTurn(() => deleteAddonFromNuvio(slot, targetUrl));
-      window.dispatchEvent(new CustomEvent("harbor:nuvio-addons-changed"));
     }
   } else {
     const authKey = readAuthKey();
@@ -608,6 +615,7 @@ export async function uninstallAddon(id: string, transportUrl?: string): Promise
       }).catch(() => false);
     }
   }
+  tellAddonChange(id, gone ? false : undefined);
   if (!gone) throw new Error("The account still has the add-on.");
 }
 
