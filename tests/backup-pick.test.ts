@@ -16,6 +16,8 @@ function loadBackup(overrides: Record<string, unknown>): BackupModule {
     "@/lib/download-text": empty,
     "@/lib/profile-sync/backup-payload": { buildSyncBackup: () => ({}) },
     "@/lib/theme-storage": empty,
+    "@/lib/custom-themes": empty,
+    "@/lib/font-storage": empty,
     "@/lib/profiles": { readAllProfilesIdentity: () => [] },
     "@/lib/active-profile-id": { activeProfileId: () => "local" },
     "@/lib/secret-store": empty,
@@ -125,6 +127,9 @@ function historyFixture(failKey?: string) {
     "@/lib/secret-store": {
       getAllSecrets: () => ({}),
       isSecretKey: () => false,
+      isMusicSignInKey: () => false,
+      readMusicSignIns: async () => ({}),
+      restoreMusicSignIns: async () => {},
       flushSecrets: async () => {},
     },
     "@/lib/storage-recovery": {
@@ -252,6 +257,9 @@ function fullStorage(room: number, held: Record<string, string>) {
       isSecretKey: (key: string) => key.startsWith("harbor.trakt.session"),
       secretKeyForProfile: (key: string) => key,
       setSecret: (key: string) => signIns.push(key),
+      isMusicSignInKey: () => false,
+      readMusicSignIns: async () => ({}),
+      restoreMusicSignIns: async () => {},
       flushSecrets: async () => {},
     },
     "@/lib/storage-recovery": {

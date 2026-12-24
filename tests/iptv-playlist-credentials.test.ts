@@ -213,6 +213,8 @@ async function loadBackup(): Promise<typeof import("../src/lib/backup.ts")> {
     "@/lib/download-text": {},
     "@/lib/profile-sync/backup-payload": { buildSyncBackup: () => ({}) },
     "@/lib/theme-storage": { loadBgImage: async () => null, saveBgImage: async () => {} },
+    "@/lib/custom-themes": { backupCustomThemes: async () => "[]" },
+    "@/lib/font-storage": { loadAllFontData: async () => ({}) },
     "@/lib/profiles": { readAllProfilesIdentity: () => [] },
     "@/lib/active-profile-id": { activeProfileId: () => "p_ab_cd" },
     "@/lib/secret-store": secretStore,

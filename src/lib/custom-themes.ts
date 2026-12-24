@@ -127,6 +127,44 @@ function writeRaw(themes: CustomTheme[]): boolean {
   return ok || !idbUnreadable;
 }
 
+/** Every self-made theme as it is stored, for a backup. Rejects when the storage does not answer:
+ *  a backup without them would say nothing about it. */
+export async function backupCustomThemes(): Promise<string> {
+  await hydrateCustomThemes();
+  if (idbUnreadable) throw new Error("The themes could not be read.");
+  return JSON.stringify(getCustomThemes());
+}
+
+const sameTheme = (a: CustomTheme, b: CustomTheme) =>
+  JSON.stringify({ ...a, previewImage: "" }) === JSON.stringify({ ...b, previewImage: "" });
+
+/** Adds the themes of a backup and says whether they are stored. A theme that was changed since
+ *  gives its id to the one from the backup, as the settings in there mean that one, and stays
+ *  beside it. */
+export async function restoreCustomThemes(raw: string): Promise<boolean> {
+  await hydrateCustomThemes();
+  if (idbUnreadable) return false;
+  const restored = parseThemesArray(raw);
+  const next = [...getCustomThemes()];
+  for (const theme of restored) {
+    const at = next.findIndex((t) => t.id === theme.id);
+    if (at < 0) {
+      next.push(theme);
+    } else if (!sameTheme(next[at], theme)) {
+      const id = `${theme.id}-${Date.now().toString(36)}`;
+      next.push({ ...next[at], id, name: `${next[at].name} (2)` });
+      next[at] = theme;
+    }
+  }
+  const text = JSON.stringify(next);
+  if (!(idbReady && (await themeKvPut(IDB_KEY, text))) && !setItemWithRecovery(STORAGE_KEY, text))
+    return false;
+  for (const theme of restored) removedIds.delete(theme.id);
+  cache = next;
+  emit();
+  return true;
+}
+
 function isCustomTheme(t: unknown): t is CustomTheme {
   if (!t || typeof t !== "object") return false;
   const o = t as Partial<CustomTheme>;

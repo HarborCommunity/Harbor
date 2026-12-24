@@ -23,6 +23,31 @@ const SECRET_PREFIXES = [
   SETTINGS_SECRETS_PREFIX,
 ];
 
+// Sign-ins that only the native side changes: the page knows them as they were when it started, and
+// what it writes for them does not count (NATIVE_SECRETS in settings_store.rs).
+const MUSIC_SIGN_IN_PREFIXES = ["harbor.spotify.", "harbor.subsonic."];
+
+export function isMusicSignInKey(key: string): boolean {
+  return MUSIC_SIGN_IN_PREFIXES.some((prefix) => key.startsWith(prefix));
+}
+
+const musicSignInsOf = (items: Record<string, string>) =>
+  Object.fromEntries(Object.entries(items).filter(([key]) => isMusicSignInKey(key)));
+
+/** The music sign-ins as they are now, for a backup. */
+export async function readMusicSignIns(): Promise<Record<string, string>> {
+  if (!rustAvailable) return {};
+  const raw = await invoke<string | null>("secrets_read");
+  return musicSignInsOf(raw ? (JSON.parse(raw) as Record<string, string>) : {});
+}
+
+/** Hands the music sign-ins of a backup to the native side, which keeps one that is there now. */
+export async function restoreMusicSignIns(items: Record<string, string>): Promise<void> {
+  const signIns = musicSignInsOf(items);
+  if (!rustAvailable || Object.keys(signIns).length === 0) return;
+  await invoke("secrets_restore", { items: signIns });
+}
+
 let store: Record<string, string> = {};
 let rustAvailable = false;
 let loaded = false;
@@ -245,6 +270,8 @@ export async function loadSecrets(): Promise<void> {
   try {
     for (let i = localStorage.length - 1; i >= 0; i -= 1) {
       const key = localStorage.key(i);
+      // Left by a restore of an older version, in a place where nothing reads them.
+      if (key && isMusicSignInKey(key)) localStorage.removeItem(key);
       if (!key || !isSecretKey(key)) continue;
       const val = localStorage.getItem(key);
       // setSecret clears this copy when secrets.json takes the value, so one that is still here is

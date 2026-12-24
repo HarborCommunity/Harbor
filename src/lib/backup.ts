@@ -1,12 +1,17 @@
 import { downloadText } from "@/lib/download-text";
 import { buildSyncBackup, type SyncBackup } from "@/lib/profile-sync/backup-payload";
 import { loadBgImage, saveBgImage } from "@/lib/theme-storage";
+import { backupCustomThemes, restoreCustomThemes } from "@/lib/custom-themes";
+import { loadAllFontData, loadFontData, saveFontData } from "@/lib/font-storage";
 import { readAllProfilesIdentity } from "@/lib/profiles";
 import { activeProfileId } from "@/lib/active-profile-id";
 import {
   flushSecrets,
   getAllSecrets,
+  isMusicSignInKey,
   isSecretKey,
+  readMusicSignIns,
+  restoreMusicSignIns,
   secretKeyForProfile,
   setSecret,
   STREMIO_SESSION_SECRET_PREFIX,
@@ -22,6 +27,9 @@ declare const __APP_VERSION__: string;
 
 const FORMAT = "harbor-backup";
 const VERSION = 1;
+// Stored in IndexedDB. The key is from when they were in localStorage, so older versions of Harbor
+// can restore them as well.
+const THEMES_KEY = "harbor.custom-themes.v1";
 
 export type BackupSectionKey =
   | "theme"
@@ -59,7 +67,7 @@ export const BACKUP_SECTIONS: readonly BackupSection[] = [
     description: "Your chosen theme, custom themes, uploaded fonts, and the background image.",
     patterns: [
       "harbor.theme",
-      "harbor.custom-themes.v1",
+      THEMES_KEY,
       "harbor.theme-uploads.v1",
       "harbor.theme-client-id",
       "harbor.theme-unseen.v1",
@@ -106,7 +114,8 @@ export const BACKUP_SECTIONS: readonly BackupSection[] = [
   {
     key: "sessions",
     label: "Service sign-ins",
-    description: "Your saved Trakt, Simkl, MAL, AniList, and Letterboxd logins.",
+    description:
+      "Your saved Trakt, Simkl, MAL, AniList, Letterboxd, Spotify, and Navidrome logins.",
     warning: true,
     patterns: [
       "harbor.trakt.session.v1",
@@ -114,6 +123,8 @@ export const BACKUP_SECTIONS: readonly BackupSection[] = [
       "harbor.mal.session.v1",
       "harbor.anilist.session.v1",
       "harbor.letterboxd.session.v1",
+      "harbor.spotify.",
+      "harbor.subsonic.",
     ],
   },
   {
@@ -264,6 +275,8 @@ export type Backup = {
   /** Which sections this backup contains. Absent on legacy files (= everything). */
   sections?: BackupSectionKey[];
   bgImages?: Record<string, string>;
+  /** Uploaded fonts by id. */
+  fonts?: Record<string, string>;
   /** @deprecated legacy single-image field from before per-profile backgrounds; still read on restore */
   bgImage?: string | null;
   /**
@@ -291,16 +304,17 @@ export async function buildBackup(selected?: BackupSectionKey[]): Promise<Backup
   const data: Record<string, string> = {};
   for (let i = 0; i < localStorage.length; i++) {
     const key = localStorage.key(i);
-    if (!key || !isPortable(key)) continue;
+    if (!key || !isPortable(key) || isMusicSignInKey(key)) continue;
     if (sectionSet && !sectionSet.has(sectionOf(key))) continue;
     const value = localStorage.getItem(key);
     if (value != null) data[key] = value;
   }
   for (const [key, value] of Object.entries(getAllSecrets())) {
-    if (!isPortable(key)) continue;
+    if (!isPortable(key) || isMusicSignInKey(key)) continue;
     if (sectionSet && !sectionSet.has(sectionOf(key))) continue;
     if (data[key] == null) data[key] = value;
   }
+  if (!sectionSet || sectionSet.has("sessions")) Object.assign(data, await readMusicSignIns());
   if (!sectionSet || sectionSet.has("watchlist")) {
     await localLibraryReady();
     data["harbor.library.local.v1"] = JSON.stringify(readLocalLibrary());
@@ -331,9 +345,11 @@ export async function buildBackup(selected?: BackupSectionKey[]): Promise<Backup
       }
     }
   }
-  const includeBg = !sectionSet || sectionSet.has("theme");
   const bgImages: Record<string, string> = {};
-  if (includeBg) {
+  let fonts: Record<string, string> = {};
+  if (!sectionSet || sectionSet.has("theme")) {
+    data[THEMES_KEY] = await backupCustomThemes();
+    fonts = await loadAllFontData();
     for (const { id } of readAllProfilesIdentity()) {
       const image = await loadBgImage(id);
       if (image) bgImages[id] = image;
@@ -350,6 +366,7 @@ export async function buildBackup(selected?: BackupSectionKey[]): Promise<Backup
       ? (ALL_SECTION_KEYS.filter((k) => sectionSet.has(k)) as BackupSectionKey[])
       : [...ALL_SECTION_KEYS],
     ...(Object.keys(bgImages).length > 0 ? { bgImages } : {}),
+    ...(Object.keys(fonts).length > 0 ? { fonts } : {}),
   };
 }
 
@@ -416,12 +433,14 @@ export function parseBackup(text: string): ParsedBackup {
   const sections = Array.isArray(b.sections)
     ? (b.sections.filter(isSectionKey) as BackupSectionKey[])
     : undefined;
-  const bgImages: Record<string, string> = {};
-  if (b.bgImages && typeof b.bgImages === "object") {
-    for (const [id, value] of Object.entries(b.bgImages)) {
-      if (typeof value === "string") bgImages[id] = value;
-    }
-  }
+  const texts = (value: unknown): Record<string, string> =>
+    Object.fromEntries(
+      Object.entries(value && typeof value === "object" ? value : {}).filter(
+        ([, text]) => typeof text === "string",
+      ),
+    );
+  const bgImages = texts(b.bgImages);
+  const fonts = texts(b.fonts);
   return {
     ok: true,
     backup: {
@@ -432,6 +451,7 @@ export function parseBackup(text: string): ParsedBackup {
       data,
       ...(sections && sections.length > 0 ? { sections } : {}),
       ...(Object.keys(bgImages).length > 0 ? { bgImages } : {}),
+      ...(Object.keys(fonts).length > 0 ? { fonts } : {}),
       ...(typeof b.bgImage === "string" || b.bgImage === null ? { bgImage: b.bgImage } : {}),
     },
   };
@@ -572,6 +592,8 @@ export async function applyBackup(backup: Backup): Promise<void> {
     restoreLocalLibrary(localLibrary);
     delete data["harbor.library.local.v1"];
   }
+  const customThemes = data[THEMES_KEY];
+  delete data[THEMES_KEY];
 
   // Whole-domain wiping is reserved for legacy full backups (no sections
   // field): there, "restore everything" must also clear items the source
@@ -590,7 +612,8 @@ export async function applyBackup(backup: Backup): Promise<void> {
     const stale: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
-      if (!key || !isPortable(key)) continue;
+      // Themes made here are not in the way of the restored ones.
+      if (!key || !isPortable(key) || key === THEMES_KEY) continue;
       if (!wipeSections.has(sectionOf(key))) continue;
       // What the backup replaces stays until the replacement has been written.
       const historyBase = MANGA_HISTORY_BUCKET.exec(key)?.[1] ?? key;
@@ -600,7 +623,7 @@ export async function applyBackup(backup: Backup): Promise<void> {
     }
     for (const key of stale) localStorage.removeItem(key);
     for (const key of Object.keys(getAllSecrets())) {
-      if (!isPortable(key)) continue;
+      if (!isPortable(key) || isMusicSignInKey(key)) continue;
       if (!wipeSections.has(sectionOf(key))) continue;
       if (data[key] == null) setSecret(key, null);
     }
@@ -610,7 +633,7 @@ export async function applyBackup(backup: Backup): Promise<void> {
   // before bulky recomputable caches so a full storage degrades by dropping
   // caches instead of user data; recovery prunes quotas and retries.
   const entries = Object.entries(data)
-    .filter(([k]) => isPortable(k) && !isSecretKey(k))
+    .filter(([k]) => isPortable(k) && !isSecretKey(k) && !isMusicSignInKey(k))
     .sort(([, a], [, b]) => a.length - b.length);
   const refused = writeEntries(entries);
   for (const [k] of entries) {
@@ -633,9 +656,19 @@ export async function applyBackup(backup: Backup): Promise<void> {
       /* keep restoring the rest even if one entry is rejected */
     }
   }
+  const lost = refused.filter((k) => !isRebuildable(k));
+  await restoreMusicSignIns(backup.data).catch((e: unknown) => {
+    console.warn("[backup] failed to restore the music sign-ins", e);
+    lost.push(...Object.keys(backup.data).filter(isMusicSignInKey));
+  });
   const restoresTheme =
     backup.sections == null || backup.sections.length === 0 || backup.sections.includes("theme");
   if (restoresTheme) {
+    if (customThemes != null && !(await restoreCustomThemes(customThemes))) lost.push(THEMES_KEY);
+    for (const [id, font] of Object.entries(backup.fonts ?? {})) {
+      if (await loadFontData(id)) continue;
+      await saveFontData(id, font).catch(() => lost.push(`font ${id}`));
+    }
     if (backup.bgImages) {
       for (const [id, image] of Object.entries(backup.bgImages)) {
         try {
@@ -655,6 +688,5 @@ export async function applyBackup(backup: Backup): Promise<void> {
   await flushSecrets();
   await flushDurableStore();
   await restoreSettingsBackup(backup.data);
-  const lost = refused.filter((k) => !isRebuildable(k));
-  if (lost.length > 0) throw new Error(`The storage is full. Not restored: ${lost.join(", ")}`);
+  if (lost.length > 0) throw new Error(`Not restored: ${lost.join(", ")}`);
 }

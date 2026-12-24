@@ -31,6 +31,18 @@ class FakeObjectStore {
     return req;
   }
 
+  openCursor() {
+    const rows = [...this.data];
+    type Cursor = { key: string; value: unknown; continue: () => void };
+    const req = new FakeRequest<Cursor | null>();
+    const next = () => {
+      const row = rows.shift();
+      req.succeed(row ? { key: row[0], value: row[1], continue: next } : null);
+    };
+    next();
+    return req;
+  }
+
   put(value: unknown, key: string): FakeRequest<string> {
     const req = new FakeRequest<string>();
     // As a browser does it: a function anywhere in the value is refused.

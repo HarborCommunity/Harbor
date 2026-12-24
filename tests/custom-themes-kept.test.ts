@@ -226,3 +226,22 @@ test("a start with nothing to move writes nothing", async () => {
   await start();
   assert.equal(puts, 0);
 });
+
+for (const kind of ["read", "open"] as const) {
+  test(`a backup neither forgets nor replaces themes it cannot reach (${kind})`, async () => {
+    trouble = kind;
+    const themes = await start();
+    await assert.rejects(themes.backupCustomThemes());
+    assert.equal(await themes.restoreCustomThemes(JSON.stringify([theme("mine", "old")])), false);
+    trouble = "none";
+    assert.deepEqual(await afterRestart(), ["mine", "second"]);
+  });
+}
+
+test("restored themes that no storage takes are not in the list either", async () => {
+  const themes = await start();
+  trouble = "commit";
+  localFull = true;
+  assert.equal(await themes.restoreCustomThemes(JSON.stringify([theme("new")])), false);
+  assert.deepEqual(names(themes.getCustomThemes()), ["mine", "second"]);
+});
