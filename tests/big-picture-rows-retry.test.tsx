@@ -149,6 +149,28 @@ test("the rows of the add-ons come back too, and are not lost to a later failure
   });
 });
 
+test("a poorer answer never takes the place of a fuller Home", (t) => {
+  const seven = ["a", "b", "c", "d", "e", "f", "g"];
+  const tmdb = flaky(
+    built(seven, 0, 1),
+    built(["a"], 0, 7),
+    new Error("offline"),
+    built([...seven, "h"]),
+  );
+  return home(t, tmdb, { cinemeta: built(["cinemeta"]) }, async (visit, saved) => {
+    const onDisk = () => (saved.at(-1) as Page).rows.length;
+    for (const opening of ["half down", "all down"]) {
+      assert.equal(await visit(), seven.join(" "), opening);
+      t.mock.timers.tick(6 * LATER);
+    }
+    assert.equal(await visit(), seven.join(" "));
+    assert.equal(onDisk(), 7);
+    t.mock.timers.tick(16 * LATER);
+    assert.equal(await visit(), [...seven, "h"].join(" "));
+    assert.equal(onDisk(), 8);
+  });
+});
+
 const GENRES = 13;
 const movies = (
   t: any,

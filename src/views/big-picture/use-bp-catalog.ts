@@ -24,8 +24,12 @@ type Built = { rows: HomeRow[]; hero: Meta[] };
 const EMPTY: Built = { rows: [], hero: [] };
 const NO_METAS: Meta[] = [];
 const PARTIAL_FOR_MS = 60 * 1000;
-/** A Home that misses something is kept until `until`, then drawn once more while it is rebuilt. */
-let cache: { key: string; built: Built; until: number } | null = null;
+/**
+ * A Home that misses something is kept until `until`, then drawn once more while it is rebuilt.
+ * `own` counts its rows without the add-ons', `standIn` is one from Cinemeta in place of TMDB's.
+ */
+type Kept = { key: string; built: Built; own: number; standIn: boolean; until: number };
+let cache: Kept | null = null;
 
 export function useBpCatalog(): BpCatalog {
   const { authKey } = useAuth();
@@ -85,7 +89,8 @@ export function useBpCatalog(): BpCatalog {
         let partial = fellBack || base.failed > 0 || (!!base.missing && !held);
         const keep = (next: Built) => {
           live = true;
-          cache = { key, built: next, until: partial ? Date.now() + PARTIAL_FOR_MS : Infinity };
+          const until = partial ? Date.now() + PARTIAL_FOR_MS : Infinity;
+          cache = { key, built: next, own: base.rows.length, standIn: fellBack, until };
           setBuilt(next);
           void bpHomeCacheSave(key, next);
         };
@@ -96,11 +101,16 @@ export function useBpCatalog(): BpCatalog {
         setFailed(empty);
         setLoading(false);
 
+        // What is on screen is worth more than a poorer Home, or one without its add-ons.
+        const poorer =
+          held &&
+          (empty ||
+            (fellBack && !held.standIn) ||
+            (fellBack === held.standIn && base.rows.length < held.own));
         const dedup = classic ? false : !settings.homeShowAllAddonRows;
-        const addons = await loadAddonRows(authKey, { dedup }).catch(() => null);
+        const addons = poorer ? null : await loadAddonRows(authKey, { dedup }).catch(() => null);
         if (!alive) return;
-        // What is on screen is worth more than a Home without its own rows or its add-ons.
-        if (held && (empty || !addons)) {
+        if (held && !addons) {
           cache = { ...held, until: Date.now() + PARTIAL_FOR_MS };
           return;
         }
