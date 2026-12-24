@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Settings2, Trophy } from "lucide-react";
 import { useT, useUiLanguage } from "@/lib/i18n";
+import { keysAreIn } from "@/lib/keyboard-navigation/geometry";
 import { liveCount, getLeagueLabel, type LeagueDef, type SportsGame } from "@/lib/sports/espn";
 import { SportsCard } from "./sports-card";
 import { SportsCustomizeModal } from "./sports-customize-modal";
@@ -100,7 +101,7 @@ export function SportsMarquee({
     if (reduce || games.length <= 3) return;
     const id = window.setInterval(() => {
       const el = trackRef.current;
-      if (!el || pausedRef.current) return;
+      if (!el || pausedRef.current || keysAreIn(el.parentElement)) return;
       const max = el.scrollWidth - el.clientWidth;
       if (el.scrollLeft >= max - 4) el.scrollTo({ left: 0, behavior: "smooth" });
       else el.scrollBy({ left: 276, behavior: "smooth" });
