@@ -50,7 +50,7 @@ export function CurfewGuard() {
         saveCurfew(profileId, next);
         setRec(next);
       }}
-      onSwitch={() => openPicker({ kind: "list" })}
+      onSwitch={() => openPicker({ kind: "list" }, { overCurfew: true })}
     />
   );
 }
@@ -86,7 +86,8 @@ export function CurfewLockdown({
     // surface in the app that must be topmost on every entry: at z-[300] it painted
     // UNDERNEATH Big Picture, so on the television shell it would have been mounted,
     // running and completely invisible, which is the appearance of child safety without
-    // any of it.
+    // any of it. Only the list its own "Switch profile" opens lies above it (z-[1010]),
+    // and closing that list leads back here.
     <div
       role="dialog"
       aria-label={t("Time's up!")}

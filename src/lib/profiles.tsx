@@ -246,7 +246,9 @@ type ProfilesValue = {
   activeProfile: Profile | null;
   pickerOpen: boolean;
   pickerView: PickerView;
-  openPicker: (view?: PickerView) => void;
+  /** The list was asked for on the time's-up page, and has to lie on top of it. */
+  pickerOverCurfew: boolean;
+  openPicker: (view?: PickerView, opts?: { overCurfew?: boolean }) => void;
   setPickerView: (view: PickerView) => void;
   closePicker: () => void;
   /** False when the profile is locked and this call did not prove the PIN. */
@@ -676,6 +678,7 @@ export function CompanionProfilesProvider({ children }: { children: ReactNode })
       activeProfile: effectiveActiveProfile,
       pickerOpen: false,
       pickerView: { kind: "list" },
+      pickerOverCurfew: false,
       sessionUnlockedIds: new Set(),
       openPicker: mainWindowOnly,
       setPickerView: mainWindowOnly,
@@ -790,6 +793,10 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
     return Date.now() - readLastProfileSelectAt() >= intervalMinutes(interval) * 60000;
   });
   const [pickerView, setPickerViewState] = useState<PickerView>({ kind: "list" });
+  const [pickerOverCurfew, setPickerOverCurfew] = useState(false);
+  useEffect(() => {
+    if (!pickerOpen) setPickerOverCurfew(false);
+  }, [pickerOpen]);
 
   useEffect(() => {
     writeState(state);
@@ -975,12 +982,15 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("focus", onFocus);
   }, [state.activeId, state.profiles.length, pickerOpen]);
 
-  const openPicker = useCallback((view: PickerView = { kind: "list" }) => {
+  const openPicker = useCallback<ProfilesValue["openPicker"]>((view = { kind: "list" }, opts) => {
     setPickerViewState(view);
+    setPickerOverCurfew(opts?.overCurfew === true);
     setPickerOpen(true);
   }, []);
   const setPickerView = useCallback((view: PickerView) => setPickerViewState(view), []);
   const closePicker = useCallback(() => {
+    // Also when the list itself has to stay: then it lies under the time's-up page again.
+    setPickerOverCurfew(false);
     if (isCurrentProfileLocked()) {
       return;
     }
@@ -1151,6 +1161,7 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
       activeProfile: effectiveActiveProfile,
       pickerOpen,
       pickerView,
+      pickerOverCurfew,
       openPicker,
       setPickerView,
       closePicker,
@@ -1169,6 +1180,7 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
       effectiveActiveProfile,
       pickerOpen,
       pickerView,
+      pickerOverCurfew,
       sessionUnlockedIds,
       openPicker,
       setPickerView,
