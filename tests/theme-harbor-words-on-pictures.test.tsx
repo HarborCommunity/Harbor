@@ -215,3 +215,65 @@ test("Anime: the way to the manga has a ground of its own, and no count of the s
     assert.equal(says(count, "display"), undefined);
   });
 });
+
+const oscar = { type: "oscar", wins: 1, nominations: 2 };
+const awardCorners: [string, () => ReactElement][] = [
+  [
+    "a large picture",
+    () => {
+      const wikidata = {
+        useAwards: () => [],
+        awardSummary: () => [],
+        pickHeroAwards: () => [oscar],
+      };
+      const { MetaAwardsCorner } = evaluateModule(
+        "src/components/meta-awards-corner.tsx",
+        page({ "@/lib/providers/wikidata": wikidata }),
+      );
+      return <MetaAwardsCorner meta={film(1)} imdbId="tt0000001" />;
+    },
+  ],
+  [
+    "a title page",
+    () => {
+      const { HeroAwardsCorner } = evaluateModule(
+        "src/views/detail/hero-awards.tsx",
+        page({
+          "@/lib/i18n": {
+            useT: () => (text: string, fill?: { award: string }) =>
+              text.replace("{award}", fill?.award ?? ""),
+            bidiIsolate: (text: string) => text,
+          },
+        }),
+      );
+      return <HeroAwardsCorner summary={[oscar]} inline />;
+    },
+  ],
+];
+
+for (const [place, draw] of awardCorners) {
+  test(`what a title has won can be read on ${place}`, async () => {
+    await withDomPage(async (dom) => {
+      Object.assign(globalThis, {
+        ResizeObserver: class {
+          observe() {}
+          unobserve() {}
+          disconnect() {}
+        },
+      });
+      await dom.render(draw());
+      const label = [...dom.document.querySelectorAll("span.uppercase")].find((el) =>
+        el.textContent?.includes("Winner"),
+      );
+      assert.ok(label, "the line is drawn");
+      wear(dom, "harbor");
+      assert.ok(parseFloat(says(label, "font-size") ?? "0") >= 11, "large enough");
+      assert.match(
+        says(label, "color") ?? "",
+        /^color-mix\(in srgb, var\(--color-ink\) 9\d%, transparent\)$/,
+      );
+      wear(dom, "cool-grey");
+      assert.equal(says(label, "color"), undefined);
+    });
+  });
+}

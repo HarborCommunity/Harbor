@@ -84,6 +84,7 @@ export function HeroAwardsCorner({
       </span>
       <div className="flex min-w-0 flex-col gap-1">
         <span
+          data-harbor-award-line
           className={`truncate font-semibold uppercase tracking-[0.18em] ${onDark ? "text-white/55" : "text-ink/55"} ${compact ? "text-[9.5px]" : "text-[10.5px]"}`}
         >
           {headline}
