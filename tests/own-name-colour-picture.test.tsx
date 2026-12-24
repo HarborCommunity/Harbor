@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { act } from "./helpers/picker-dom.tsx";
 import { click, settle } from "./helpers/window-keys.tsx";
-import { openHarbor, pickPhoto } from "./helpers/harbor-page.tsx";
+import { openHarbor, openWithNuvio, pickPhoto, typeInto } from "./helpers/harbor-page.tsx";
 
 const { AnilistAvatarSync } = await import("@/components/anilist/anilist-avatar-sync");
 const { HarborAvatarSync } = await import("@/components/harbor-avatar-sync");
@@ -12,10 +12,13 @@ const { useAnilist } = await import("@/lib/anilist/provider");
 const { setSession } = await import("@/lib/anilist/session");
 const { ProfileIdentitySync } = await import("@/lib/profile-identity-sync");
 const { useProfiles } = await import("@/lib/profiles");
+const { useSettings } = await import("@/lib/settings");
 const { loadNuvioState, saveNuvioState } = await import("@/lib/nuvio/nuvio-client");
 const { reloadSession } = await import("@/lib/theme-auth");
+const { useTogether } = await import("@/lib/together/provider");
 const { useSelfIdentity } = await import("@/lib/together/use-self-identity");
 const { AccountMenu } = await import("@/chrome/account-menu/account-menu");
+const { TogetherPopover } = await import("@/components/together-modal");
 const { ProfileMedia } = await import("@/views/profile/profile-media");
 const { useSelfAvatar } = await import("@/views/profile/use-self-avatar");
 const { IdentityTab } = await import("@/views/settings/account/identity-tab");
@@ -64,8 +67,9 @@ async function twoPeople(
     // A picture stands in the settings that the profiles share. An older Harbor may have left the
     // one of whoever was here last.
     const harborAvatar = profiles[0].avatar ?? profiles[1].avatar;
+    const settings = { harborAvatar, profilePromptInterval: "never" };
     for (const name of ["harbor.settings", "harbor.settings.shared"])
-      localStorage.setItem(name, JSON.stringify({ harborAvatar, profilePromptInterval: "never" }));
+      localStorage.setItem(name, JSON.stringify(settings));
     const session = { token: "made-up", user: { id: open, username: open } };
     localStorage.setItem(`harbor.theme-session.${open}`, JSON.stringify(session));
     reloadSession(true);
@@ -230,6 +234,59 @@ test("who has no name yet becomes a guest, not the one who was here last", async
   } finally {
     await unmount();
   }
+});
+
+/** The window in which somebody starts a watch party. */
+function Party() {
+  const { update } = useSettings();
+  const { displayName } = useTogether();
+  useEffect(() => update({ togetherRelayUrl: "wss://relay.test" }), [update]);
+  return (
+    <>
+      <ProfileIdentitySync />
+      <TogetherPopover />
+      <output>{displayName}</output>
+    </>
+  );
+}
+
+async function joinAs(name: string) {
+  const field = document.querySelector<HTMLInputElement>('input[maxlength="32"]')!;
+  await typeInto(field, name);
+  await act(() => field.dispatchEvent(new Event("focusout", { bubbles: true })));
+  await settle();
+  assert.equal(document.querySelector("output")!.textContent, name.trim());
+}
+
+for (const [open, names] of [
+  ["one", ["Robin", "Two"]],
+  ["two", ["One", "Robin"]],
+] as const)
+  test(`the name that ${open} types for a watch party is theirs everywhere`, async () => {
+    const { now, unmount } = await twoPeople(open, <Party />);
+    try {
+      await joinAs(" Robin ");
+      assert.deepEqual(
+        now().profiles.profiles.map((p) => p.name),
+        names,
+      );
+    } finally {
+      await unmount();
+    }
+  });
+
+test("for a child and with Nuvio such a name counts for the party only", async () => {
+  const { now, unmount } = await twoPeople("two", <Party />);
+  const kid = { age: 7, curfewMinutes: null, parentPinHash: null };
+  await act(() => now().profiles.updateProfile("two", { kid }));
+  await joinAs("Robin");
+  assert.equal(now().profiles.activeProfile?.name, "Two");
+  await unmount();
+
+  const { family, unmount: leave } = await openWithNuvio(<Party />);
+  await joinAs("Robin");
+  assert.deepEqual(family.names, { 1: "One", 2: "Two" });
+  await leave();
 });
 
 const words = new Proxy({}, { get: () => ({ label: "", sub: "" }) }) as never;
