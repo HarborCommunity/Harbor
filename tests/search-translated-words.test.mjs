@@ -82,6 +82,7 @@ function overlay(query, intent) {
     "@/lib/feed/tags": { MOVIE_GENRES, TV_GENRES },
     "@/lib/anime-detect": { warmAnimeResolution() {} },
     "./use-collection-hits": { useCollectionHits: () => none, collectionForTitle: () => null },
+    "./use-held-results": { useHeldResults: (results) => results },
     "@/lib/music/navigation": {},
     "@/lib/ai-models": { providerTabFor: () => null },
     "@/lib/search-display-state": {

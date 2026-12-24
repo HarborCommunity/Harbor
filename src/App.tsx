@@ -65,6 +65,7 @@ import { synchronizeMediaServer } from "@/lib/media-server/sync";
 import { setNativeMemoryActive } from "@/lib/native-memory";
 import { notifyTrackerStatusChanged } from "@/lib/tracker-status-events";
 import { useOverlayPinned } from "@/lib/overlay-pin";
+import { usePageHandover } from "@/lib/page-handover";
 import { isMobileWeb, isRemoteRoute } from "@/lib/platform";
 import { makeSafeTauriUnlisten } from "@/lib/tauri-unlisten";
 import { activeLayout } from "@/lib/theme";
@@ -1723,6 +1724,9 @@ function Shell({ onReady }: { onReady?: () => void }) {
     });
   }, [topKind]);
 
+  const pagesRef = useRef<HTMLDivElement>(null);
+  usePageHandover(pagesRef, !playerActive && !pickerTop && !bigPicture && !immersive);
+
   const layer = (top: boolean) => (top ? "contents harbor-layer-active" : "hidden");
   const parkLayer = (top: boolean) =>
     top
@@ -1972,6 +1976,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
           {!playerActive && !pickerTop && !immersive && !chromeHidden && <QueueBasket />}
           <HybridTitleBar suppressed={playerActive || immersive || chromeHidden} />
           <div
+            ref={pagesRef}
             className={`relative flex min-h-0 min-w-0 flex-1 flex-col ${playerActive ? "invisible" : ""}`}
           >
             {homeAlive && (
@@ -2452,7 +2457,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
             {!immersive && !settingsTop && (
               <div
                 aria-hidden
-                className="pointer-events-none absolute inset-x-0 top-0 z-30 h-24 bg-gradient-to-b from-canvas/85 via-canvas/40 to-transparent"
+                className="pointer-events-none absolute inset-x-0 top-0 z-[31] h-24 bg-gradient-to-b from-canvas/85 via-canvas/40 to-transparent"
               />
             )}
             {!immersive &&

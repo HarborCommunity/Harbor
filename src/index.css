@@ -3547,6 +3547,47 @@ html[data-theme-layout="minui"] .harbor-together-pill {
 .harbor-layer-active > * {
   opacity: 1;
 }
+/* A change of page (src/lib/page-handover.ts): the old page lies over the new one until that has
+   something to show. A page of its own size, so that nothing in it moves. */
+[data-page-leaving] {
+  display: flex !important;
+  flex-direction: column;
+  position: absolute !important;
+  inset: 0 auto auto var(--page-left, 0px) !important;
+  width: var(--page-width, 100%);
+  height: var(--page-height, 100%);
+  z-index: 31;
+  overflow: hidden;
+  visibility: visible !important;
+  content-visibility: visible !important;
+  pointer-events: none;
+}
+[data-page-leaving="fading"] {
+  opacity: 0;
+  transition: opacity 140ms ease-in;
+}
+/* The second click of a double click is not for a page nobody sees yet. */
+[data-page-arriving="waiting"] > * {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+[data-page-arriving="shown"] > * {
+  animation: harbor-page-arrive 90ms ease-out;
+}
+@keyframes harbor-page-arrive {
+  from {
+    opacity: 0;
+  }
+}
+[data-page-arriving]:not([data-layer-inactive], [data-page-arriving="shown"]) .harbor-detail-enter {
+  animation: none;
+}
+/* Put into the document again, everything would come in anew. */
+[data-page-removed] * {
+  animation-duration: 0s !important;
+  animation-delay: 0s !important;
+  transition: none !important;
+}
 @keyframes queue-in-right {
   from {
     opacity: 0;
