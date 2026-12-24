@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { activeProfileId } from "@/lib/active-profile-id";
+import { activeScopedProfileId } from "@/lib/active-profile-id";
 import { adultContentHidden, isAdultAnime } from "@/lib/addons-store/adult-filter";
 import type { Meta } from "@/lib/cinemeta";
 import { subscribe as subscribeTaste } from "@/lib/discover/store";
@@ -36,6 +36,8 @@ const VISIT_KEY = "harbor.anime.toppicks.visit.v1";
 const CACHE_KEY = "harbor.anime.toppicks.cache.v2";
 /** Longer than a page that was left can still be in sight. */
 const AWAY_MS = 2_000;
+/** The library and the recommendations may come this much later than the first picks. */
+const SETTLE_MS = 15_000;
 
 function nextVisit(): number {
   try {
@@ -53,7 +55,7 @@ function readCachedPicks(): Meta[] {
     const raw = localStorage.getItem(CACHE_KEY);
     if (!raw) return [];
     const { profile, picks } = JSON.parse(raw) as { profile?: string; picks?: Meta[] };
-    if (profile !== activeProfileId() || !Array.isArray(picks)) return [];
+    if (profile !== activeScopedProfileId() || !Array.isArray(picks)) return [];
     const watched = recentlyPlayed();
     const blocked = new Set<string>([...getDownvotedIds(), ...getUpvotedIds()]);
     const hideAdult = adultContentHidden();
@@ -70,7 +72,7 @@ function readCachedPicks(): Meta[] {
 function writeCachedPicks(metas: Meta[]): void {
   try {
     const picks = metas.slice(0, CAP);
-    localStorage.setItem(CACHE_KEY, JSON.stringify({ profile: activeProfileId(), picks }));
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ profile: activeScopedProfileId(), picks }));
   } catch {}
 }
 
@@ -177,12 +179,26 @@ export function useAnimeTopPicks(input: {
   const cwKey = continueWatching.map((i) => i._id).join(",");
   const recsKey = watchHistoryRecs.map((m) => m.id).join(",");
   // Other genres or another profile: what was picked for the last ones goes at once.
-  const personKey = `${activeProfileId()}|${favoriteGenres.join(",")}`;
+  const profile = activeScopedProfileId();
+  const personKey = `${profile}|${favoriteGenres.join(",")}`;
   const pickedFor = useRef(personKey);
+  const listsKey = `${finishedKey}|${recsKey}`;
+  const pickedFrom = useRef(listsKey);
+  const settledAt = useRef<number | null>(null);
+  settledAt.current ??= picks.length > 0 ? 0 : performance.now() + SETTLE_MS;
+
+  const shownTo = useRef(profile);
+  useEffect(() => {
+    if (shownTo.current === profile) return;
+    shownTo.current = profile;
+    settledAt.current = performance.now() + SETTLE_MS;
+    setPicks(readCachedPicks());
+  }, [profile]);
 
   useEffect(() => {
     let cancelled = false;
     const seed = seedRef.current;
+    const early = performance.now() < settledAt.current!;
     (async () => {
       const genres = animeSeedGenres(favoriteGenres);
       const { seeds } = finishedFranchises(libItems);
@@ -219,6 +235,8 @@ export function useAnimeTopPicks(input: {
       const showFirst = () => {
         if (picksRef.current.length > 0 || byFranchise.size === 0) return;
         const first = rankPicks(byFranchise, seed, CAP);
+        pickedFor.current = personKey;
+        pickedFrom.current = listsKey;
         setPicks(first);
         recordShown(first);
       };
@@ -259,8 +277,10 @@ export function useAnimeTopPicks(input: {
       const ranked = rankPicks(byFranchise, seed, CAP);
       if (cancelled || ranked.length === 0) return;
       writeCachedPicks(ranked);
-      const shown = pickedFor.current === personKey ? picksRef.current : [];
+      const other = pickedFor.current !== personKey || (early && pickedFrom.current !== listsKey);
+      const shown = other ? [] : picksRef.current;
       pickedFor.current = personKey;
+      pickedFrom.current = listsKey;
       const there = new Set(shown.map((m) => animeFranchiseKey(m.name)));
       const added = ranked
         .filter((m) => !there.has(animeFranchiseKey(m.name)))

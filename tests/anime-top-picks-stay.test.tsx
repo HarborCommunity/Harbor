@@ -15,7 +15,7 @@ type Shelf = {
   row: () => string;
   /** Ranks again, and this is what it finds. */
   rank: (found: Meta[]) => Promise<void>;
-  show: (props: { active?: boolean; genres?: number[] }) => Promise<void>;
+  show: (props: { active?: boolean; genres?: number[]; recs?: Meta[] }) => Promise<void>;
   wait: (ms: number) => Promise<void>;
   watch: (id: string) => Promise<void>;
   vote: (id: string) => Promise<void>;
@@ -35,7 +35,7 @@ async function shelf(run: (it: Shelf) => Promise<void>) {
     let found: Meta[] = [];
     let ranked = false;
     let profile = "one";
-    let props = { active: true, genres: [] as number[] };
+    let props = { active: true, genres: [] as number[], recs: [] as Meta[] };
     let picks: Meta[] = [];
     const watched = new Set<string>();
     const voted = new Set<string>();
@@ -48,7 +48,7 @@ async function shelf(run: (it: Shelf) => Promise<void>) {
     };
     const none = async () => [];
     const { useAnimeTopPicks } = evaluateModule("src/lib/use-anime-top-picks.ts", {
-      "@/lib/active-profile-id": { activeProfileId: () => profile },
+      "@/lib/active-profile-id": { activeScopedProfileId: () => profile },
       "@/lib/addons-store/adult-filter": {
         adultContentHidden: () => true,
         isAdultAnime: (m: Meta) => m.name.startsWith("adult"),
@@ -92,7 +92,7 @@ async function shelf(run: (it: Shelf) => Promise<void>) {
         libItems: [],
         continueWatching: [],
         heroMetas: [],
-        watchHistoryRecs: [],
+        watchHistoryRecs: props.recs,
         favoriteGenres: props.genres,
         active: props.active,
       });
@@ -222,6 +222,49 @@ test("the next visit starts with the fresh ranking, and with nothing hidden or o
     await show({});
     assert.match(row(), /^second0 /);
     await leaveApp();
+    await rank([]);
+    await switchProfile("two");
+    assert.equal(row(), "");
+  }));
+
+test("picks made before the own library is there give way to the right ones", () =>
+  shelf(async ({ row, rank, show, switchProfile }) => {
+    await rank(titles("anyone", CAP));
+    await show({ recs: titles("mine", 2) });
+    assert.match(row(), /^mine0 mine1 anyone0 /);
+    // The library of the last profile is still there for a moment.
+    await switchProfile("two");
+    await show({ recs: titles("theirs", 2) });
+    assert.match(row(), /^theirs0 theirs1 anyone0 /);
+  }));
+
+test("later on, new recommendations wait like any other ranking", (t) =>
+  shelf(async ({ row, rank, show, switchProfile }) => {
+    const first = titles("first", CAP);
+    await rank(first);
+    const now = performance.now();
+    t.mock.method(performance, "now", () => now + 20_000);
+    await show({ recs: titles("mine", 2) });
+    assert.equal(row(), names(first));
+    // Another profile has its own time to settle.
+    await switchProfile("two");
+    await show({ recs: titles("theirs", 2) });
+    assert.match(row(), /^theirs0 theirs1 /);
+  }));
+
+test("what the last visit left stays when the library arrives", () =>
+  shelf(async ({ row, rank, show, leaveApp }) => {
+    const first = titles("first", CAP);
+    await rank(first);
+    await leaveApp();
+    await show({});
+    await show({ recs: titles("mine", 2) });
+    assert.equal(row(), names(first));
+  }));
+
+test("another profile never sees the picks of the last one, not even without internet", () =>
+  shelf(async ({ row, rank, switchProfile }) => {
+    await rank(titles("first", CAP));
     await rank([]);
     await switchProfile("two");
     assert.equal(row(), "");
