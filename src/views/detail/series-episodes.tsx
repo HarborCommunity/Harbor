@@ -676,7 +676,11 @@ export function SeriesEpisodes({
         : ep.episodeNumber === nextUpEp,
     );
     if (idx < 0) return null;
-    return { episode: list[idx].episodeNumber, first: idx === 0 };
+    return {
+      episode: list[idx].episodeNumber,
+      season: altActive ? list[idx].seasonNumber : undefined,
+      first: idx === 0,
+    };
   }, [
     altActive,
     visibleOrderedEps,
