@@ -26,8 +26,9 @@ export function FeedShelf({
   const sizing = usePosterRow();
 
   if (items === null) {
+    // No scrollKey yet: a row puts its saved place back once, and the loading boxes are too short for it.
     return (
-      <Row {...sizing} title={<ShelfTitle shelf={shelf} />} scrollKey={scrollKey} alwaysActive>
+      <Row {...sizing} title={<ShelfTitle shelf={shelf} />} alwaysActive>
         {Array.from({ length: 6 }, (_, i) => (
           <RowSkeletonCard key={i} shape={sizing.shape} />
         ))}

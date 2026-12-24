@@ -121,7 +121,7 @@ test("Back to Top checks a final scroll event inside its throttle window", () =>
 
 test("scroll memory saves the outgoing anchor before navigation parks the layer", () => {
   const source = readSource("src/lib/view.tsx");
-  const start = source.indexOf("function anchorOffsetIn(");
+  const start = source.indexOf("function entranceShift(");
   const end = source.indexOf("\n}", source.indexOf("export function useScrollMemory", start));
   assert.ok(start >= 0 && end > start);
   const listeners = new Map();
@@ -140,6 +140,7 @@ test("scroll memory saves the outgoing anchor before navigation parks the layer"
   let nextId = 0;
   const anchor = {
     dataset: { scrollAnchor: "row-3" },
+    getAnimations: () => [],
     getClientRects: () => [{}],
     getBoundingClientRect: () => ({ top: anchorTop - position, height: 300 }),
   };

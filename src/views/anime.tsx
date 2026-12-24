@@ -859,25 +859,6 @@ export function AnimeView({ active = true }: { active?: boolean }) {
   const animeCollections = useCollectionRowsForPage("anime");
   const pinnedRows = usePinnedCatalogRows("anime");
 
-  const prevActiveRef = useRef(active);
-  useEffect(() => {
-    if (active && !prevActiveRef.current) {
-      const fire = () =>
-        window.dispatchEvent(
-          new CustomEvent("harbor:reset-row-scrolls", { detail: { prefix: "anime:" } }),
-        );
-      fire();
-      const r1 = requestAnimationFrame(fire);
-      const r2 = window.setTimeout(fire, 80);
-      prevActiveRef.current = active;
-      return () => {
-        cancelAnimationFrame(r1);
-        window.clearTimeout(r2);
-      };
-    }
-    prevActiveRef.current = active;
-  }, [active]);
-
   useEffect(() => {
     if (!active) {
       heroActivateRef.current = false;

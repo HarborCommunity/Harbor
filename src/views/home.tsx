@@ -141,7 +141,7 @@ import { useLetterboxd } from "@/lib/stremboxd/provider";
 import { buildLetterboxdHomeRows } from "@/lib/stremboxd/home-rails";
 import { useMediaFavorites, type MediaEntry } from "@/lib/media-favorites";
 import { useLocalWatchlist } from "@/lib/local-watchlist";
-import { useScrollMemory, useHomeResetTick } from "@/lib/view";
+import { useScrollMemory, useHomeReset } from "@/lib/view";
 import { CustomizableRows, RowAddonTag } from "./home/customizable-rows";
 import { CustomizeBar } from "./home/customize-bar";
 import { CWSection } from "./home/cw-section";
@@ -1355,10 +1355,7 @@ export function Home({
   }, []);
   useScrollMemory("home", scrollRef, active);
 
-  const homeResetTick = useHomeResetTick();
-  useEffect(() => {
-    scrollRef.current?.scrollTo({ top: 0, behavior: "auto" });
-  }, [homeResetTick]);
+  useHomeReset(scrollRef);
 
   const shownRows = useHideAnimeRows(rows);
   const shownHeroSlides = useHideAnimeSlides(heroSlides);
