@@ -133,8 +133,8 @@ function activeResumeProfileId(ownerId?: string): string {
       profiles?: Array<{ id?: string; isPrimary?: boolean }>;
     } | null;
     cachedProfileRosterRaw = raw;
-    cachedProfileRosterId = roster?.activeId ??
-      roster?.profiles?.find((profile) => profile?.isPrimary)?.id ?? "";
+    cachedProfileRosterId =
+      roster?.activeId ?? roster?.profiles?.find((profile) => profile?.isPrimary)?.id ?? "";
     return cachedProfileRosterId;
   } catch {
     // A transient storage failure must not pin a stale profile identity.
@@ -216,6 +216,24 @@ export function saveResumeMs(
     all[entryKey(id, season, episode)] = entry;
     writeAll(all, key);
   }
+}
+
+/**
+ * Takes over a place from an account unless a newer one is here. It keeps its own time: with
+ * today's it would outrank whatever was decided since, such as "unwatched".
+ */
+export function adoptRemoteResume(
+  id: string,
+  ms: number,
+  at: number,
+  season?: number,
+  episode?: number,
+): boolean {
+  const local = readResumeEntry(id, season, episode);
+  if (local && !(at > local.t)) return false;
+  const time = Number.isFinite(at) && at > 0 ? at : 1;
+  saveResumeMs(id, ms, season, episode, undefined, undefined, undefined, undefined, time);
+  return true;
 }
 
 export function saveResumeBatch(
@@ -312,7 +330,8 @@ export function clearAllNuvioResume(): void {
       localStorage.removeItem(k);
       parsedResume.delete(k);
     }
-  } catch {} finally {
+  } catch {
+  } finally {
     mergedResumeCache.clear();
   }
 }
@@ -326,7 +345,8 @@ export function clearAllResumeForProfile(profileId?: string): void {
     }
     localStorage.removeItem(KEY);
     parsedResume.delete(KEY);
-  } catch {} finally {
+  } catch {
+  } finally {
     mergedResumeCache.clear();
   }
 }

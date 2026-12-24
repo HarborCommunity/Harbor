@@ -16,7 +16,7 @@ import {
   cwKeepsCaughtUpForTimer,
 } from "@/lib/nuvio/nuvio-sync";
 import { saveLocalCw, clearLocalCw, localCwEntry } from "@/lib/local-cw";
-import { saveResumeMs, readResumeMs } from "@/lib/resume";
+import { readResumeEntry, readResumeMs, saveResumeMs } from "@/lib/resume";
 import { airedOnly } from "../helpers";
 
 export function useMarkSeason({
@@ -173,6 +173,9 @@ export function useMarkSeason({
                 ? existingCw.positionMs
                 : resumePos;
 
+            const placeTime =
+              readResumeEntry(meta.id, active, targetEpisode, `nuvio-${slot}`)?.t ?? existingCw?.t;
+
             const resetCw = {
               id: meta.id,
               type: "series" as const,
@@ -197,6 +200,8 @@ export function useMarkSeason({
               0,
               "nuvio",
               `nuvio-${slot}`,
+              // The place is as old as it was; with a new time it would undo "unwatched".
+              targetPos > 0 ? (placeTime ?? 1) : undefined,
             );
             window.dispatchEvent(new CustomEvent("harbor:continue-watching-updated"));
             window.dispatchEvent(new CustomEvent("harbor:watched-changed"));
