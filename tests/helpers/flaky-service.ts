@@ -44,7 +44,10 @@ export const FAILURES: [name: string, reply: Reply][] = [
  * A window with a disk (`localStorage`) and timers that run when the test says so, for modules
  * that write a moment after they change. Taken away again after the test.
  */
-export function browser(t: { after: (fn: () => void) => void }, disk: Record<string, unknown> = {}) {
+export function browser(
+  t: { after: (fn: () => void) => void },
+  disk: Record<string, unknown> = {},
+) {
   const items = new Map(Object.entries(disk).map(([k, v]) => [k, JSON.stringify(v)]));
   const localStorage = {
     getItem: (key: string) => items.get(key) ?? null,

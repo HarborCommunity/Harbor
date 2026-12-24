@@ -8,7 +8,10 @@ const prequel = (id: number) => [
   { role: "prequel", meta: { id: `kitsu:${id}`, type: "series", releaseInfo: "2010" } },
 ];
 
-const roots = (related: ReturnType<typeof flaky>, imdbToKitsu = async () => null as number | null) =>
+const roots = (
+  related: ReturnType<typeof flaky>,
+  imdbToKitsu = async () => null as number | null,
+) =>
   evaluateModule("src/lib/providers/anime-franchise-root.ts", {
     ...cacheParts,
     "@/lib/anime-cw-ids": { getAnimeCwId: () => null },
