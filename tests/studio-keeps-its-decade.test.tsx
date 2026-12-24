@@ -16,7 +16,7 @@ const open = (page: DomPage, name: string, mediaType: string) =>
   page.render(
     <DecadesSection
       key={name + mediaType}
-      filter={{ kind: "studio", name, mediaType, id: 1 }}
+      filter={{ kind: "studio", name, mediaType, id: name.length }}
       stats={{ first: { year: 1923 } }}
     />,
   );

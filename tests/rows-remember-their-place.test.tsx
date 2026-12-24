@@ -96,7 +96,7 @@ test("a row begins to remember with its titles, the loading boxes do not use the
     await keysOf("src/views/filter/rail-section.tsx", ({ RailSection }) => [
       <RailSection filter={STUDIO} rail={rail} />,
     ]),
-    [undefined, "filter:studio:movie:Warner Bros. Pictures:popular"],
+    [undefined, `filter:studio:movie:${STUDIO.id}:popular`],
   );
   const topic = { id: "heists", title: "", kicker: "", keywords: [] };
   assert.deepEqual(
@@ -124,7 +124,7 @@ test("a row begins to remember with its titles, the loading boxes do not use the
 test("each studio has places of its own", async () => {
   const stats = { grossing: TITLES, franchises: TITLES, longest: TITLES };
   const keys = await keysOf("src/views/filter/brand-rails.tsx", (rails) =>
-    [STUDIO, { ...STUDIO, name: "A24" }].flatMap((filter) =>
+    [STUDIO, { ...STUDIO, name: "A24", id: 41077 }].flatMap((filter) =>
       [rails.BoxOfficeRail, rails.FranchisesRail, rails.LongestRunningRail].map((Rail, i) => (
         <Rail key={`${filter.name}${i}`} filter={filter} stats={stats} />
       )),

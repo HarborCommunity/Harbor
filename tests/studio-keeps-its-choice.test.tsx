@@ -24,9 +24,9 @@ const { BrandBrowse } = evaluateModule(
 );
 const chosen = (page: DomPage) =>
   [...page.document.querySelectorAll(".is-on")].map((chip) => chip.textContent);
-const open = (page: DomPage, name: string, mediaType = "movie") =>
+const open = (page: DomPage, name: string, mediaType = "movie", id = name.length) =>
   page.render(
-    <BrandBrowse key={name + mediaType} filter={{ kind: "studio", name, mediaType, id: 1 }} />,
+    <BrandBrowse key={name + mediaType + id} filter={{ kind: "studio", name, mediaType, id }} />,
   );
 
 test("everything from a studio is still ordered and filtered as one left it", () =>
@@ -47,6 +47,8 @@ test("everything from a studio is still ordered and filtered as one left it", ()
     }
     await open(page, "A24");
     assert.deepEqual(chosen(page), ["Popular"], "another studio has its own");
+    await open(page, "Warner", "movie", 99);
+    assert.deepEqual(chosen(page), ["Popular"], "also one with the same name");
     await open(page, "Warner", "series");
     assert.deepEqual(chosen(page), ["Popular"], "the series too");
 
