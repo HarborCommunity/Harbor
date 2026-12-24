@@ -93,6 +93,25 @@ for (const crewFirst of [false, true])
     assert.equal(later.crew.length, 1);
   });
 
+test("half an answer does not wait another day when nothing could be asked", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1_000 });
+  browser(t);
+  let slow = isCrew;
+  const service = flaky((url: string) =>
+    slow(url) ? down() : isCrew(url) ? rows(film) : rows(book),
+  );
+  const load = graph(service);
+  await load("tt1");
+  t.mock.timers.tick(LATER);
+  await load("tt1");
+  slow = () => true;
+  t.mock.timers.tick(DAY);
+  assert.ok((await load("tt1")).family, "what was known stays");
+  slow = () => false;
+  t.mock.timers.tick(LATER);
+  assert.equal((await load("tt1")).crew.length, 1);
+});
+
 test("a dead Wikidata is asked less and less often for a title", async (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: 1_000 });
   browser(t);
