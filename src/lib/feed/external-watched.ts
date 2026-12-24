@@ -1,21 +1,32 @@
+import { activeProfileId } from "@/lib/active-profile-id";
 import { fetchWatchedKeySet } from "@/lib/trakt/history";
 import { fetchWatchedHistory } from "@/lib/simkl/history";
 
-const STORAGE_KEY = "harbor.feed.external-watched.v1";
+const STORAGE_PREFIX = "harbor.feed.external-watched.v2.";
+/** v1 was one list for all profiles. */
+const SHARED_KEY = "harbor.feed.external-watched.v1";
 
-let cache: Set<string> | null = null;
-let inflight: Promise<void> | null = null;
+let cache: { profile: string; ids: Set<string> } | null = null;
+let inflight: { profile: string; run: Promise<void> } | null = null;
 const listeners = new Set<() => void>();
 
 function load(): Set<string> {
-  if (cache) return cache;
+  const profile = activeProfileId();
+  if (cache?.profile === profile) return cache.ids;
+  let ids = new Set<string>();
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    cache = new Set<string>(raw ? (JSON.parse(raw) as string[]) : []);
-  } catch {
-    cache = new Set<string>();
-  }
-  return cache;
+    const raw = localStorage.getItem(STORAGE_PREFIX + profile);
+    if (raw) ids = new Set(JSON.parse(raw) as string[]);
+  } catch {}
+  cache = { profile, ids };
+  return ids;
+}
+
+if (typeof window !== "undefined") {
+  try {
+    localStorage.removeItem(SHARED_KEY);
+  } catch {}
+  window.addEventListener("harbor:active-profile-changed", () => listeners.forEach((l) => l()));
 }
 
 export function externalWatchedIds(): Set<string> {
@@ -46,13 +57,15 @@ function fromTrakt(out: Set<string>, keys: Set<string>) {
   }
 }
 
-export async function prewarmExternalWatched(): Promise<void> {
-  if (inflight) return inflight;
-  inflight = (async () => {
+export function prewarmExternalWatched(): Promise<void> {
+  const profile = activeProfileId();
+  if (inflight?.profile === profile) return inflight.run;
+  const run = (async () => {
     const [traktKeys, simkl] = await Promise.all([
       fetchWatchedKeySet().catch(() => new Set<string>()),
       fetchWatchedHistory(400).catch(() => []),
     ]);
+    if (activeProfileId() !== profile) return;
     const out = new Set<string>(load());
     fromTrakt(out, traktKeys);
     for (const it of simkl) {
@@ -61,13 +74,14 @@ export async function prewarmExternalWatched(): Promise<void> {
       if (it.type === "movie") addMovie(out, it.tmdb);
       addTv(out, it.showTmdb);
     }
-    cache = out;
+    cache = { profile, ids: out };
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify([...out]));
+      localStorage.setItem(STORAGE_PREFIX + profile, JSON.stringify([...out]));
     } catch {}
     listeners.forEach((l) => l());
   })().finally(() => {
-    inflight = null;
+    if (inflight?.run === run) inflight = null;
   });
-  return inflight;
+  inflight = { profile, run };
+  return run;
 }
