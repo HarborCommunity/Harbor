@@ -1,6 +1,14 @@
-import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { createPortal } from "react-dom";
 import { TvMenuKeys } from "@/components/tv-modal-close";
+import { pushBackHandler } from "@/lib/back-intercept";
 
 const GAP = 6;
 const EDGE = 8;
@@ -42,6 +50,19 @@ export function AnchoredMenu({
     up: boolean;
   } | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+
+  // Back on a mouse asks nobody else, and would leave the page under the open menu.
+  useEffect(() => {
+    if (!open) return;
+    return pushBackHandler(() => {
+      const anchor = anchorRef.current;
+      close.current();
+      // The menu of a page left by a hotkey must not take the Back of the next page.
+      return !(anchor instanceof Element && anchor.checkVisibility?.() === false);
+    });
+  }, [open, anchorRef]);
 
   useLayoutEffect(() => {
     if (!open) {
@@ -118,6 +139,8 @@ export function AnchoredMenu({
       if (e.key === "Escape") onClose();
     };
     const onPointer = (event: PointerEvent) => {
+      // The mouse's Back button: the menu has to be there still when the press becomes a Back.
+      if (event.button === 3) return;
       const target = event.target as Node | null;
       if (target && !anchorRef.current?.contains?.(target) && !menuRef.current?.contains(target))
         onClose();

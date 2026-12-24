@@ -7,6 +7,7 @@ const blank = new Proxy({}, { get: () => () => null }) as Record<string, unknown
 const { AnchoredMenu } = evaluateModule("src/components/anchored-menu.tsx", {
   "react-dom": { createPortal: (children: React.ReactNode) => children },
   "@/components/tv-modal-close": blank,
+  "@/lib/back-intercept": { pushBackHandler: () => () => {} },
 });
 
 function Page() {

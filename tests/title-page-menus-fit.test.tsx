@@ -12,6 +12,7 @@ const anchored = () =>
   evaluateModule("src/components/anchored-menu.tsx", {
     "react-dom": portal,
     "@/components/tv-modal-close": blank,
+    "@/lib/back-intercept": { pushBackHandler: () => () => {} },
   });
 
 const MENUS: Record<string, () => React.ReactElement> = {
@@ -23,6 +24,7 @@ const MENUS: Record<string, () => React.ReactElement> = {
       "@/components/hover-tooltip": tooltip,
       "@/components/lists/add-to-list-menu": blank,
       "@/components/tv-modal-close": blank,
+      "@/lib/back-intercept": { pushBackHandler: () => () => {} },
       "@/components/ui-icon": blank,
       "@/lib/download/downloads-store": { useDownloads: () => {}, activeDownloadFor: () => null },
       "@/lib/i18n": i18n,
@@ -38,6 +40,7 @@ const MENUS: Record<string, () => React.ReactElement> = {
       "@/components/anchored-menu": anchored(),
       "@/components/hover-tooltip": tooltip,
       "@/components/tv-modal-close": blank,
+      "@/lib/back-intercept": { pushBackHandler: () => () => {} },
       "@/lib/auto-download": { useIsAutoDownloaded: () => true },
       "@/lib/download/downloads-store": { useDownloads: () => {} },
       "@/lib/download/season-download": { pendingSeasonEpisodes: () => [{}] },

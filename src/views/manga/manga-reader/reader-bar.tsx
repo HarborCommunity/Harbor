@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { Tooltip } from "@/views/detail/tooltip";
 import { t, useT } from "@/lib/i18n";
+import { useListDismiss } from "@/lib/use-list-dismiss";
 import { listMangaSources } from "@/lib/manga/sources";
 import {
   chapterSourceOf,
@@ -209,6 +210,7 @@ function ChapterMenu({
   const [shown, setShown] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const activeRef = useRef<HTMLButtonElement>(null);
+  useListDismiss(open, () => setOpen(false), ref);
 
   useEffect(() => {
     if (!open) {
@@ -219,17 +221,15 @@ function ChapterMenu({
       setShown(true);
       activeRef.current?.scrollIntoView({ block: "center" });
     });
-    const onDown = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key !== "Escape") return;
+      // The reader closes on an Escape nobody took.
+      e.preventDefault();
+      setOpen(false);
     };
-    document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
     return () => {
       cancelAnimationFrame(raf);
-      document.removeEventListener("mousedown", onDown);
       document.removeEventListener("keydown", onKey);
     };
   }, [open]);

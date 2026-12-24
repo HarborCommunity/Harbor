@@ -11,7 +11,7 @@ import { evaluateModule, quietImports, withDomPage, type DomPage } from "./helpe
 const imports = (known: Record<string, unknown> = {}) =>
   quietImports({
     "lucide-react": new Proxy({}, { get: () => () => null }),
-    "@/lib/i18n": { useT: () => (key: string) => key },
+    "@/lib/i18n": { useT: () => (key: string) => key, t: (key: string) => key },
     "@/lib/keyboard-navigation": keyboard,
     "@/lib/use-list-dismiss": listDismiss,
     ...known,
@@ -131,6 +131,14 @@ const LISTS: Record<string, () => React.ReactElement> = {
     );
     return <SourceMenu sources={two} total={3} active="a" onPick={nothing} />;
   },
+  "the chapters in the manga reader": () => {
+    Object.assign(globalThis, { requestAnimationFrame: nothing, cancelAnimationFrame: nothing });
+    const List = inside("src/views/manga/manga-reader/reader-bar.tsx", "ChapterMenu", {
+      "@/lib/manga/sources": { listMangaSources: () => [] },
+      "./reader-source-menu": { chapterSourceOf: () => "", loadChapterSource: () => "all" },
+    });
+    return <List chapters={two} index={0} onJump={nothing} />;
+  },
   "the plugin on the plugins' page": () => {
     const { PluginPicker } = evaluateModule("src/views/plugins/plugin-picker.tsx", imports());
     return <PluginPicker plugins={two} value="One" onChange={nothing} />;
@@ -163,7 +171,9 @@ for (const name of Object.keys(LISTS)) {
   test(`Back closes the open list and stays on the page: ${name}`, async () => {
     await withDomPage(async (page) => {
       const { closed, trigger } = await opened(page, name);
-      const choice = buttons(page).find((b) => b !== trigger && trigger.nextSibling?.contains(b))!;
+      const choice = buttons(page).find(
+        (b) => b !== trigger && trigger.parentElement!.contains(b),
+      )!;
       choice.focus();
       let taken = false;
       await page.act(() => {

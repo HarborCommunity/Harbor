@@ -47,6 +47,7 @@ async function withThemeChrome(high: number, run: (page: Page) => Promise<void>)
     const anchored = evaluateModule("src/components/anchored-menu.tsx", {
       "react-dom": portal,
       "@/components/tv-modal-close": blank,
+      "@/lib/back-intercept": { pushBackHandler: () => () => {} },
     });
     const { AccountMenuFloating } = evaluateModule(
       "src/chrome/account-menu/account-menu-floating.tsx",
