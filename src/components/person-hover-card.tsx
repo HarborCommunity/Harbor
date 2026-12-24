@@ -3,9 +3,11 @@ import { createPortal } from "react-dom";
 import { AwardLogo, laurelColorFor } from "@/components/icons/award-logo";
 import { Laurel } from "@/components/icons/laurel";
 import { besideAnchor } from "@/lib/beside-anchor";
+import { useT } from "@/lib/i18n";
 import { useSettings } from "@/lib/settings";
 import { IMG } from "@/lib/providers/tmdb/tmdb-client";
 import {
+  tmdbDepartmentLabelKey,
   tmdbPerson,
   tmdbPersonCached,
   type PersonCredit,
@@ -27,6 +29,7 @@ export function PersonHoverCard({
   onEnter: () => void;
   onLeave: () => void;
 }) {
+  const t = useT();
   const { settings } = useSettings();
   const [person, setPerson] = useState<PersonDetail | null>(
     () => tmdbPersonCached(personId) ?? null,
@@ -50,6 +53,7 @@ export function PersonHoverCard({
   const chips = useMemo(() => awardSummary(liveAwards ?? []).slice(0, 4), [liveAwards]);
   const knownFor = useMemo(() => topKnownFor(person), [person]);
 
+  const departmentKey = tmdbDepartmentLabelKey(person?.knownForDepartment ?? "");
   const place = besideAnchor(anchor, { first: "below", enough: CARD_H });
   const left = Math.max(12, Math.min(anchor.left - 8, window.innerWidth - CARD_W - 12));
 
@@ -81,10 +85,10 @@ export function PersonHoverCard({
           </span>
           {person?.knownForDepartment && (
             <span className="text-[11px] font-medium uppercase tracking-[0.16em] text-accent">
-              {roleLabel(person.knownForDepartment)}
+              {departmentKey ? t(departmentKey) : person.knownForDepartment}
             </span>
           )}
-          {person && <span className="text-[12px] text-ink-subtle">{lifeLine(person)}</span>}
+          {person && <span className="text-[12px] text-ink-subtle">{lifeLine(person, t)}</span>}
         </div>
       </div>
 
@@ -97,7 +101,7 @@ export function PersonHoverCard({
       {knownFor.length > 0 && (
         <div className="flex items-baseline gap-1.5 px-4 pt-2 pb-1 text-[11.5px]">
           <span className="shrink-0 font-medium uppercase tracking-[0.14em] text-ink-subtle">
-            Known for
+            {t("Known for")}
           </span>
           <span className="truncate text-ink-muted">{knownFor.join(" · ")}</span>
         </div>
@@ -138,25 +142,14 @@ function topKnownFor(person: PersonDetail | null): string[] {
     .map((c) => c.title);
 }
 
-function roleLabel(dept: string): string {
-  const d = dept.toLowerCase();
-  if (d === "acting") return "Actor";
-  if (d === "directing") return "Director";
-  if (d === "writing") return "Writer";
-  if (d === "production") return "Producer";
-  if (d === "sound") return "Composer";
-  if (d === "camera") return "Cinematographer";
-  return dept;
-}
-
-function lifeLine(person: PersonDetail): string {
+function lifeLine(person: PersonDetail, t: ReturnType<typeof useT>): string {
   const birthYear = person.birthday ? Number(person.birthday.slice(0, 4)) : null;
   const place = person.placeOfBirth?.split(",").pop()?.trim();
   if (birthYear && person.deathday) {
     return `${birthYear} – ${Number(person.deathday.slice(0, 4))}`;
   }
   const parts: string[] = [];
-  if (birthYear) parts.push(`Born ${birthYear}`);
+  if (birthYear) parts.push(t("Born {year}", { year: String(birthYear) }));
   if (place) parts.push(place);
   return parts.join(" · ");
 }

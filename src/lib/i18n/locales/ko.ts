@@ -2,6 +2,7 @@ import readerTools from "./ko/reader-tools";
 import seekSteps from "./ko/seek-steps";
 import episodeHeatmap from "./ko/episode-heatmap";
 import reviews from "./ko/reviews";
+import personWords from "./ko/person-words";
 import playOrders from "./ko/play-orders";
 import pickerModern from "./ko/picker-modern";
 import hdrAuto from "./ko/hdr-auto";
@@ -386,6 +387,7 @@ const ko: Record<string, string> = {
   ...pickerModern,
   ...hdrAuto,
   ...reviews,
+  ...personWords,
   ...queueBasket,
   ...smartPicture,
   ...liveWeb,

@@ -2,6 +2,7 @@ import readerTools from "./tr/reader-tools";
 import seekSteps from "./tr/seek-steps";
 import episodeHeatmap from "./tr/episode-heatmap";
 import reviews from "./tr/reviews";
+import personWords from "./tr/person-words";
 import playOrders from "./tr/play-orders";
 import pickerModern from "./tr/picker-modern";
 import hdrAuto from "./tr/hdr-auto";
@@ -387,6 +388,7 @@ const tr: Record<string, string> = {
   ...pickerModern,
   ...hdrAuto,
   ...reviews,
+  ...personWords,
   ...queueBasket,
   ...smartPicture,
   ...liveWeb,

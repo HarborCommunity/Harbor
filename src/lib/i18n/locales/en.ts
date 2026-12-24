@@ -87,6 +87,7 @@ import personCraft from "./en/person-craft";
 import country from "./en/country";
 import adaptation from "./en/adaptation";
 import production from "./en/production";
+import personWords from "./en/person-words";
 import criticism from "./en/criticism";
 import soundtrack from "./en/soundtrack";
 
@@ -464,6 +465,7 @@ const en: Record<string, string> = {
   ...filmRegistry,
   ...adaptation,
   ...production,
+  ...personWords,
   ...criticism,
   ...soundtrack,
   ...country,
