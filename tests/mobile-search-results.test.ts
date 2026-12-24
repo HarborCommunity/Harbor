@@ -55,6 +55,15 @@ test("a music video is no card, unless it has the first place", () => {
   assert.deepEqual(ids({ ...found, topMatch: first("kitsu:1") }), ["kitsu:1", "m1", "kitsu:2"]);
 });
 
+test("music videos are cards when nothing else was found", () => {
+  const videos = [
+    { ...anime(1), format: "Music" },
+    { ...anime(2), format: "Music" },
+  ];
+  assert.deepEqual(ids({ anime: videos }), ["kitsu:1", "kitsu:2"]);
+  assert.deepEqual(ids({ anime: videos, topMatch: first("kitsu:2") }), ["kitsu:2", "kitsu:1"]);
+});
+
 test("an anime without an id is left out, since nothing could open it", () => {
   assert.deepEqual(ids({ anime: [anime(undefined), anime(3)] }), ["kitsu:3"]);
 });
