@@ -53,7 +53,7 @@ export function AddonCollectionView({ meta }: { meta: Meta }) {
   const [heroBg, setHeroBg] = useState<string | undefined>(meta.background);
   const [heroDesc, setHeroDesc] = useState<string | undefined>(meta.description);
   const scrollRef = useRef<HTMLDivElement>(null);
-  useScrollMemory(`addon-collection-${meta.id}`, scrollRef);
+  useScrollMemory(`addon-collection:${meta.id}`, scrollRef);
 
   useEffect(() => {
     let cancelled = false;

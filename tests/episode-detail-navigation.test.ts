@@ -34,6 +34,9 @@ function fixture(initial: any[]) {
   const events: unknown[] = [];
   const names = [
     "STACK_MAX",
+    "frameKey",
+    "lowerPlaces",
+    "beginAtTop",
     "pushFrame",
     "saveScrollBeforeNavigation",
     "pop",
@@ -48,10 +51,13 @@ function fixture(initial: any[]) {
   const scope = {
     stackRef,
     forwardStackRef,
+    scrollMem: { current: new Map() },
+    rowScrollMem: { current: new Map() },
     scrollSavers: { current: new Set() },
     navigateUnderPreview,
     previewPageStack,
     useCallback: (fn: any) => fn,
+    useRef: (current: any) => ({ current }),
     consumeBack: () => false,
     setStack: (value: any) => {
       if (typeof value !== "function") return void (stackRef.current = value);

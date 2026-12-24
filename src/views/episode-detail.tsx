@@ -72,7 +72,7 @@ export function EpisodeDetailView({
   }, [imdbId, season, episode]);
   // The scroller is only there once the episode is, and the memory has to start with it.
   const ready = !error && !loading && !!episodeData && !!seriesMeta;
-  useScrollMemory(`episode:${seriesId}:${season}:${episode}`, scrollRef, ready);
+  useScrollMemory(`episode-detail:${seriesId}:${season}:${episode}`, scrollRef, ready);
 
   // Trigger OMDB fetch for episode IMDb ID (useOmdbScores only watches cache, doesn't fetch)
   useEffect(() => {
@@ -328,7 +328,7 @@ export function EpisodeDetailView({
             <Row
               title={t("Guest Stars · {n}", { n: episodeData.guestStars.length })}
               min={128}
-              scrollKey={`episode:${episodeKey}:guests`}
+              scrollKey={`episode-detail:${episodeKey}:guests`}
             >
               {episodeData.guestStars.map((star, i) => (
                 <CastCard
