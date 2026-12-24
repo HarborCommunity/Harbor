@@ -101,6 +101,18 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"])
   -webkit-text-stroke-color: var(--harbor-page-accent);
 }
 
+/* Placeholders are drawn in a third to a half of the elevated grey. On this nearly black ground that
+   can hardly be seen, and a page that loads looks empty. A brighter grey makes such a box about as
+   bright as a card. A few are drawn in the full grey: the raised one is enough for them. */
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  :is(.animate-pulse, .harbor-skel, [data-row-skeleton-art], [data-row-skeleton-caption]) {
+  --color-elevated: color-mix(in srgb, var(--color-raised) 94%, var(--color-ink));
+}
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  :is(.animate-pulse, .harbor-skel, .animate-pulse *).bg-elevated {
+  --color-elevated: var(--color-raised);
+}
+
 /* A cell that has not mounted its card shows Row's placeholder at the cell's width. In a cell
    wider than one column (the spotlight's three) a 2:3 box would be three columns wide and about
    three times too tall; keep every placeholder poster-high. A one-column placeholder is exactly
