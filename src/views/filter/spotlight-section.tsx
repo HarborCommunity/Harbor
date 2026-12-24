@@ -207,6 +207,7 @@ export function SpotlightSection({
           <img
             src={profileUrl}
             alt={spotlight.name}
+            onError={() => setProfileUrl(null)}
             loading="lazy"
             decoding="async"
             className="harbor-spot-art absolute inset-0 h-full w-full object-cover"
