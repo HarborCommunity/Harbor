@@ -4,8 +4,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 // @ts-expect-error Node test types are intentionally outside the browser-only tsconfig.
 import test from "node:test";
+// @ts-expect-error jsdom has no types in this project.
+import { JSDOM } from "jsdom";
 import { cssRules } from "./helpers/css-rules.ts";
 import { pageLevelHasSelectors } from "./helpers/page-level-has.ts";
+import { THEME_PRESETS } from "../src/lib/theme.ts";
 
 // Harbor's stylesheet may only reach the Harbor theme outside Big Picture, and its row names only
 // shells that are neither a kid shell nor one with TV-style cards. These are selector checks.
@@ -19,6 +22,7 @@ const SHELL = '[data-harbor-shell]:not([data-kids="on"]):not([data-row-cards="tv
 const NOT_IN_KIDS_PAGE = ':not([data-kids="on"] *)';
 
 const all = cssRules(css);
+const tokens = THEME_PRESETS.harbor.tokens as Record<string, string>;
 // Row names: the heading, the gap of the row, the picks heading, the headings that callers draw
 // themselves (harbor-row-heading), and the size variable.
 const rowNameRules = all.filter(
@@ -98,7 +102,10 @@ test("a placeholder in a cell wider than one column is never taller than a poste
 // Row marks the track of a row that holds poster cards; rows of people, manga or games do not
 // have a Harbor caption and keep Row's own placeholder.
 test("only a row of poster cards reserves the room of a Harbor caption", () => {
-  const captions = all.flatMap((rule) => rule.selectors).filter((s) => s.includes(CAPTION));
+  const captions = all
+    .filter((rule) => /(^|[;\s])height\s*:/.test(rule.body))
+    .flatMap((rule) => rule.selectors)
+    .filter((s) => s.includes(CAPTION));
   assert.ok(captions.length > 0);
   const unmarked = captions.filter(
     (s) => !s.includes(" .harbor-row-track[data-row-poster-cards] "),
@@ -140,6 +147,59 @@ test("in grown-up shells a placeholder reserves the room of a Harbor card under 
   assert.match(rank, /aspect-ratio: auto/);
   assert.match(rank, /var\(--row-poster-height\)/);
   assert.match(rank, /var\(--card-title-scale, 1\)/);
+});
+
+// Harbor's ground is nearly black: a third to a half of a card's grey cannot be seen on it.
+test("a placeholder stands out about as much as a card", () => {
+  const grey = (name: string) => parseInt(tokens[name].slice(1, 3), 16);
+  const mixed = /^color-mix\(in srgb, var\((--[\w-]+)\) (\d+)%, var\((--[\w-]+)\)\)$/;
+  const valueOf = (text: string) => {
+    const mix = mixed.exec(text);
+    if (!mix) return grey(text.slice("var(".length, -1));
+    return (grey(mix[1]) * Number(mix[2]) + grey(mix[3]) * (100 - Number(mix[2]))) / 100;
+  };
+  const { document } = new JSDOM(`<!doctype html><html data-theme-card="harbor"><body>
+    <div data-fill="40" class="animate-pulse bg-elevated/40"></div>
+    <div data-fill="30" class="animate-pulse bg-elevated/30"></div>
+    <div data-fill="50" class="harbor-skel bg-elevated/50"></div>
+    <div data-fill="40" class="bg-elevated/40" data-row-skeleton-art="portrait"></div>
+    <div data-fill="30" class="bg-elevated/30" data-row-skeleton-art="rank"></div>
+    <div data-row-skeleton-caption=""><i data-fill="35" class="bg-elevated/35"></i></div>
+    <div data-fill="100" class="animate-pulse bg-elevated"></div>
+    <div data-fill="100" class="harbor-skel bg-elevated"></div>
+    <div class="animate-pulse">
+      <i data-fill="100" class="bg-elevated"></i><i data-fill="40" class="bg-elevated/40"></i>
+    </div>
+    <div data-card class="bg-elevated"></div>
+    <button data-card class="bg-elevated/40"></button>
+  </body></html>`).window;
+  const rules = all.filter((rule) => /--color-elevated\s*:/.test(rule.body));
+  /** The grey a box draws with: the last rule on it or on what it stands in. */
+  const drawnWith = (box: Element | null): string => {
+    if (!box) return "var(--color-elevated)";
+    const own = rules.filter((rule) => rule.selectors.some((selector) => box.matches(selector)));
+    const last = own.at(-1)?.body.replace(/\s+/g, " ").split("--color-elevated:")[1];
+    return last ? last.split(";")[0].trim() : drawnWith(box.parentElement);
+  };
+  const ground = grey("--color-canvas");
+  const card = grey("--color-elevated") - ground;
+  for (const box of document.querySelectorAll("[data-fill]")) {
+    const share = Number(box.getAttribute("data-fill")) / 100;
+    const step = ((valueOf(drawnWith(box)) - ground) * share) / card;
+    assert.ok(step > 0.6 && step < 1.7, `${step.toFixed(2)} of a card's: ${box.outerHTML}`);
+  }
+  for (const box of document.querySelectorAll("[data-card]"))
+    assert.equal(drawnWith(box), "var(--color-elevated)", box.outerHTML);
+
+  for (const [name, value] of [
+    ["data-theme-card", "cool-grey"],
+    ["data-big-picture", "true"],
+  ]) {
+    document.documentElement.setAttribute("data-theme-card", "harbor");
+    document.documentElement.setAttribute(name, value);
+    for (const box of document.querySelectorAll("[data-fill]"))
+      assert.equal(drawnWith(box), "var(--color-elevated)", `${name}=${value}`);
+  }
 });
 
 test("no rule asks a :has() question of the whole page", () => {
