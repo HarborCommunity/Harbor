@@ -344,6 +344,7 @@ body {
 }
 
 [data-kids="on"] [data-harbor-sidebar] {
+  --color-canvas: #e5f5f5;
   background-color: #e5f5f5;
 }
 
