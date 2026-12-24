@@ -44,6 +44,29 @@ test("duplicate cards share an in-flight title rating and cache the result", asy
   assert.equal(requests, 1);
 });
 
+test("a rating the server never answers with does not keep its card waiting", async (t) => {
+  const limit = new AbortController();
+  const limits = [];
+  t.mock.method(AbortSignal, "timeout", (ms) => {
+    limits.push(ms);
+    return limit.signal;
+  });
+  const { harborImdbTitle, harborImdbTitleCached } = provider(
+    (_url, init) =>
+      new Promise((_resolve, reject) =>
+        init?.signal?.addEventListener("abort", () => reject(init.signal.reason)),
+      ),
+  );
+  let answer = "none yet";
+  const asked = harborImdbTitle("tt123").then((rating) => (answer = rating));
+  assert.deepEqual(limits, [5000]);
+  limit.abort();
+  await asked;
+  assert.equal(answer, null);
+  // Nothing is known about the title, so the next card asks again.
+  assert.equal(harborImdbTitleCached("tt123"), undefined);
+});
+
 test("a cached rating is not handed out while only add-ons may give metadata", async () => {
   let addonOnly = false;
   const { harborImdbTitle, harborImdbTitleCached } = provider(
