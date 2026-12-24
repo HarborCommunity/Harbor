@@ -25,7 +25,6 @@ export function PeopleRankList({
   source,
   topScore,
   heroId,
-  heroEligible,
   expandedId,
   onToggleExpand,
   onOpenPerson,
@@ -39,7 +38,6 @@ export function PeopleRankList({
   source: RankSource;
   topScore: number | null;
   heroId: number | null;
-  heroEligible: boolean;
   expandedId: number | null;
   onToggleExpand: (id: number) => void;
   onOpenPerson: (id: number) => void;
@@ -79,7 +77,7 @@ export function PeopleRankList({
     return () => obs.disconnect();
   }, [visibleCount, total]);
 
-  if (status === "loading") return <LoadingState hero={heroEligible} />;
+  if (status === "loading") return <LoadingState />;
   if (status === "no-key") return <NoKeyState onOpenSettings={onOpenSettings} />;
   if (status === "error") return <ErrorState onRetry={onRetry} />;
   if (people.length === 0) return <EmptyFiltersState onClear={onClearFilters} />;

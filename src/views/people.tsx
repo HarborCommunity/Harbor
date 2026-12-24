@@ -16,7 +16,7 @@ import { BornToday } from "./people/born-today";
 import { PeopleSourceSwitch } from "./people/people-source-switch";
 import { PeopleFilterBar } from "./people/people-filter-bar";
 import { PeopleRankList } from "./people/people-rank-list";
-import { PeopleHero } from "./people/people-hero";
+import { PeopleHero, PeopleHeroSkeleton } from "./people/people-hero";
 import { PeopleJumpIndex, presentBands } from "./people/people-tier-band";
 import { HowHarborRankWorks } from "./people/how-harbor-rank-works";
 
@@ -140,6 +140,7 @@ export function PeopleView({ init }: { init: PeopleInit }) {
   const heroCandidate = filtered[0];
   const heroEligible = (status === "ready" || status === "offline") && query.trim() === "";
   const heroShown = heroEligible && !!heroCandidate && heroHasArt(heroCandidate, source);
+  const heroWaiting = status === "loading" && query.trim() === "";
 
   const topScore = useMemo(() => {
     if (source !== "harbor") return null;
@@ -169,6 +170,11 @@ export function PeopleView({ init }: { init: PeopleInit }) {
               onOpenMeta={openMeta}
               onExplain={() => setExplainOpen(true)}
             />
+          </>
+        ) : heroWaiting ? (
+          <>
+            <h1 className="sr-only">{t("Top People")}</h1>
+            <PeopleHeroSkeleton scored={source === "harbor"} />
           </>
         ) : (
           <header className="flex flex-col justify-end px-12 pb-6 pt-28">
@@ -202,7 +208,6 @@ export function PeopleView({ init }: { init: PeopleInit }) {
               source={source}
               topScore={topScore}
               heroId={heroShown && heroCandidate ? heroCandidate.id : null}
-              heroEligible={heroEligible}
               expandedId={expandedId}
               onToggleExpand={(id) => setExpandedId((cur) => (cur === id ? null : id))}
               onOpenPerson={openPerson}
