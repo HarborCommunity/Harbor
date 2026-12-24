@@ -21,13 +21,14 @@ export function AnchoredMenu({
   onClose: () => void;
   width?: number;
   fitContent?: boolean;
-  align?: "start" | "center";
+  align?: "start" | "center" | "end";
   position?: { x: number; y: number } | null;
   backdrop?: boolean;
   children: ReactNode;
 }) {
   const [pos, setPos] = useState<{
-    top: number;
+    top?: number;
+    bottom?: number;
     left: number;
     width: number;
     maxHeight: number;
@@ -52,7 +53,13 @@ export function AnchoredMenu({
         maxWidth,
         fitContent ? Math.max(naturalWidth, width ?? 0) : Math.max(r.width, width ?? 0),
       );
-      const anchorLeft = !position && align === "center" ? r.left + (r.width - w) / 2 : r.left;
+      const anchorLeft = position
+        ? r.left
+        : align === "center"
+          ? r.left + (r.width - w) / 2
+          : align === "end"
+            ? r.right - w
+            : r.left;
       const left = Math.max(EDGE, Math.min(anchorLeft, window.innerWidth - w - EDGE));
       const menuH = menuRef.current?.offsetHeight ?? 0;
       if (position) {
@@ -68,8 +75,9 @@ export function AnchoredMenu({
       const below = window.innerHeight - r.bottom - GAP - EDGE;
       const up = menuH > below && above > below;
       const maxHeight = Math.max(MIN_HEIGHT, up ? above : below);
-      const top = up ? Math.max(EDGE, r.top - GAP - Math.min(menuH, maxHeight)) : r.bottom + GAP;
-      setPos({ top, left, width: w, maxHeight, up });
+      // Upwards it hangs from its lower edge: a list unfolded in it must not push it off the screen.
+      const place = up ? { bottom: window.innerHeight - r.top + GAP } : { top: r.bottom + GAP };
+      setPos({ ...place, left, width: w, maxHeight, up });
     };
     place();
     let raf: number | null = requestAnimationFrame(() => {
@@ -130,7 +138,8 @@ export function AnchoredMenu({
         data-anchored-up={pos?.up || undefined}
         className={`fixed z-[310] flex flex-col ${fitContent ? "overflow-y-auto" : ""}`}
         style={{
-          top: pos?.top ?? 0,
+          top: pos ? pos.top : 0,
+          bottom: pos?.bottom,
           left: pos?.left ?? 0,
           width: fitContent ? "max-content" : pos?.width,
           maxWidth: fitContent ? `calc(100vw - ${EDGE * 2}px)` : undefined,
