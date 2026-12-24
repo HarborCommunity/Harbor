@@ -51,6 +51,8 @@ async function withApp(
     keep: (drawn: boolean) => void;
     /** The rows get more titles. */
     more: () => Promise<void>;
+    /** Rows that are built from now on begin with their first titles again. */
+    fewer: () => void;
     /** Every wait that is still running ends. */
     wait: () => Promise<void>;
     /** Rows that are built from now on are not laid out, like those far below the window. */
@@ -72,6 +74,7 @@ async function withApp(
     "requestAnimationFrame",
     "cancelAnimationFrame",
     "IS_REACT_ACT_ENVIRONMENT",
+    "ResizeObserver",
   ];
   const all = globalThis as any;
   const before = Object.fromEntries(names.map((name) => [name, all[name]]));
@@ -83,6 +86,10 @@ async function withApp(
     requestAnimationFrame: (step: (now: number) => void) => setImmediate(() => step(clock)),
     cancelAnimationFrame: clearImmediate,
     IS_REACT_ACT_ENVIRONMENT: true,
+    ResizeObserver: class {
+      observe() {}
+      disconnect() {}
+    },
   });
   // Time stands still until a test lets it pass.
   let clock = 1000;
@@ -173,6 +180,31 @@ async function withApp(
     "lucide-react": { ChevronLeft: () => null, ChevronRight: () => null },
     "./nav-arrow": { NavChevron: () => null },
   });
+  const { ArrowedScrollRow } = load("src/components/arrowed-scroll-row.tsx", {
+    "@/lib/horizontal-scroll": {
+      horizontalScrollState: (el: HTMLElement) => ({
+        rtl,
+        max: el.scrollWidth - el.clientWidth,
+        position: Math.abs(el.scrollLeft),
+      }),
+    },
+    "@/lib/i18n": {
+      useT: () => (text: string) => text,
+      useUiLanguage: () => "en",
+      isRtl: () => rtl,
+    },
+    "@/lib/view": navigation,
+    "./nav-arrow": { NavArrow: () => null },
+  });
+  const arrowed = (name: string) => (
+    <section key={name} data-row={name}>
+      <ArrowedScrollRow scrollKey={name}>
+        {Array.from({ length: titles }, (_, i) => (
+          <button key={i}>{i}</button>
+        ))}
+      </ArrowedScrollRow>
+    </section>
+  );
   const cards = (name: string) => (
     <section key={name} data-row={name}>
       <Row alwaysActive scrollKey={name}>
@@ -203,7 +235,10 @@ async function withApp(
         {layer(
           topKind === "person",
           drawn("person", personId !== null) && (
-            <div key={personId}>{rows(`person:${personId}`)}</div>
+            <div key={personId}>
+              {rows(`person:${personId}`)}
+              {arrowed(`person:${personId}:arrows`)}
+            </div>
           ),
         )}
         {layer(
@@ -234,7 +269,7 @@ async function withApp(
   };
   const row = (name: string) => {
     const track = dom.window.document.querySelector<HTMLElement>(
-      `[data-row="${name}"] .harbor-row-track`,
+      `[data-row="${name}"] :is(.harbor-row-track, .overflow-x-auto)`,
     );
     assert.ok(track, `${name} is not on the page`);
     return track;
@@ -264,6 +299,7 @@ async function withApp(
           titles += 20;
           redraw();
         }),
+      fewer: () => void (titles = 20),
       wait: () =>
         settled(() => {
           clock += 10_000;
@@ -560,4 +596,74 @@ test("rows find their place from right to left as well", () =>
     await go(goBack);
     await go(goBack);
     assert.equal(at("person:5:one"), 900);
+  }));
+
+for (const [alive, rtl] of [
+  [true, false],
+  [true, true],
+  [false, false],
+])
+  test(`a row with arrows finds its place the same way (${alive ? "drawn" : "built anew"}${rtl ? ", right to left" : ""})`, () =>
+    withApp({ alive, rtl }, async ({ go, at, move }) => {
+      const arrows = "person:5:arrows";
+      await go(person);
+      await move(arrows, 900);
+      await go(film);
+      await go(person);
+      assert.equal(at(arrows), 0);
+      await move(arrows, 300);
+      await go(goBack);
+      await go(goBack);
+      assert.equal(at(arrows), 900);
+      await go(goForward);
+      await go(goForward);
+      assert.equal(at(arrows), 300);
+    }));
+
+test("a row with arrows on a covered page keeps its place", () =>
+  withApp({ alive: true }, async ({ go, at, move, row, window }) => {
+    const arrows = "person:5:arrows";
+    await go(person);
+    await move(arrows, 900);
+    await go(film);
+    // It says 0 now, and is told to move.
+    await go(() => row(arrows).dispatchEvent(new window.Event("scroll")));
+    await go(goBack);
+    await go(film);
+    await go(goBack);
+    assert.equal(at(arrows), 900);
+  }));
+
+test("a row that waits for more titles to reach its place is left with that place", () =>
+  withApp({ alive: false }, async ({ go, at, fewer, more, move, wait }) => {
+    await go(person);
+    await more();
+    await move("person:5:one", 4000);
+    fewer();
+    await go(film);
+    await go(goBack);
+    assert.equal(at("person:5:one"), 2400);
+    await wait();
+    await go(film);
+    await go(goBack);
+    await more();
+    assert.equal(at("person:5:one"), 4000);
+  }));
+
+test("a row that waits for more titles stays at its start when its page is opened again", () =>
+  withApp({ alive: false }, async ({ go, at, fewer, keep, more, move }) => {
+    await go(person);
+    await more();
+    await move("person:5:one", 4000);
+    fewer();
+    await go(film);
+    await go(goBack);
+    keep(true);
+    await go(film);
+    await go(person);
+    await more();
+    assert.equal(at("person:5:one"), 0);
+    await go(goBack);
+    await go(goBack);
+    assert.equal(at("person:5:one"), 4000);
   }));

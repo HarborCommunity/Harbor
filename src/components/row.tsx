@@ -28,7 +28,7 @@ import { RowCardExpansionProvider } from "@/components/row-card-expansion";
 const GAP = 20;
 
 // Not every covered page has the mark. Those that have it need no look at the styles.
-const isCovered = (track: Element) =>
+export const isCovered = (track: Element) =>
   track.closest("[data-layer-inactive]") !== null || track.checkVisibility?.() === false;
 
 function columnSpan(value?: string): number {
@@ -684,6 +684,17 @@ export function Row({
   const restoredRef = useRef(false);
   // The saved place lies beyond the cards that are here: `at` is as far as they reach.
   const beyondRef = useRef<{ place: number; at: number } | null>(null);
+  const goTo = (track: HTMLDivElement, place: number) => {
+    const target = Math.min(place, Math.max(0, track.scrollWidth - track.clientWidth));
+    writePos(track, target);
+    beyondRef.current = target < place ? { place, at: target } : null;
+  };
+  /** Where the row stands, or where it still wants to go when more cards have come. */
+  const ownPlace = () => {
+    const beyond = beyondRef.current;
+    const waits = beyond && Math.abs(lastScrollPosRef.current - beyond.at) < strideRef.current / 2;
+    return waits ? beyond.place : lastScrollPosRef.current;
+  };
   const userInteractedRef = useRef(false);
   useEffect(() => {
     scheduleMeasure();
@@ -709,26 +720,19 @@ export function Row({
     if (!trackEl || cellWidth == null) return;
     // Without a name it shows loading boxes. Titles can go back to them, and come again.
     if (!memoryKey) restoredRef.current = false;
-    const goTo = (place: number) => {
-      const target = Math.min(place, Math.max(0, trackEl.scrollWidth - trackEl.clientWidth));
-      writePos(trackEl, target);
-      beyondRef.current = target < place ? { place, at: target } : null;
-    };
     if (memoryKey && !restoredRef.current && childCount > 0) {
       const n = recallRowScroll(memoryKey);
       // A fresh track is already at zero. Only a saved nonzero position needs
       // synchronous geometry before paint; reading every new track forces layout.
-      if (n != null && n > 0) goTo(n);
+      if (n != null && n > 0) goTo(trackEl, n);
       restoredRef.current = true;
       // A restored position is intentional even if another page of cards arrives later.
       userInteractedRef.current = n != null && n > 0;
       return;
     }
-    const beyond = beyondRef.current;
-    if (beyond) {
+    if (beyondRef.current) {
       // More cards have come. Whoever has moved the row since then keeps the place they chose.
-      if (Math.abs(lastScrollPosRef.current - beyond.at) < strideRef.current / 2)
-        goTo(beyond.place);
+      if (ownPlace() === beyondRef.current.place) goTo(trackEl, beyondRef.current.place);
       else beyondRef.current = null;
       return;
     }
@@ -777,7 +781,7 @@ export function Row({
     };
     const savePlace = () => {
       cancelSave();
-      if (memoryKey) rememberRowScroll(memoryKey, lastScrollPosRef.current);
+      if (memoryKey) rememberRowScroll(memoryKey, ownPlace());
     };
     const onScroll = () => {
       readPos(track);
@@ -819,16 +823,16 @@ export function Row({
     const onKeepPlaces = (e: Event) => {
       if (!memoryKey || !hasPlace()) return;
       savePlace();
-      (e as CustomEvent<Map<string, number>>).detail.set(memoryKey, lastScrollPosRef.current);
+      (e as CustomEvent<Map<string, number>>).detail.set(memoryKey, ownPlace());
     };
     const onFindPlaces = () => {
       if (!memoryKey || !hasPlace()) return;
       const place = recallRowScroll(memoryKey) ?? 0;
-      if (Math.abs(place - lastScrollPosRef.current) < 1) return;
+      if (Math.abs(place - ownPlace()) < 1) return;
       cancelGlide();
       track.style.scrollSnapType = "";
       track.style.scrollBehavior = "";
-      writePos(track, place);
+      goTo(track, place);
       userInteractedRef.current = place > 0;
     };
     window.addEventListener(KEEP_ROW_PLACES, onKeepPlaces);

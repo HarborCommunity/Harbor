@@ -8,8 +8,9 @@ import {
 } from "react";
 import { isRtl, useT, useUiLanguage } from "@/lib/i18n";
 import { horizontalScrollState } from "@/lib/horizontal-scroll";
-import { useViewActions } from "@/lib/view";
+import { FIND_ROW_PLACES, KEEP_ROW_PLACES, useViewActions } from "@/lib/view";
 import { NavArrow } from "./nav-arrow";
+import { isCovered } from "./row";
 
 type DragState = {
   active: boolean;
@@ -49,8 +50,24 @@ export function ArrowedScrollRow({
   useLayoutEffect(() => {
     const el = trackRef.current;
     if (!el) return;
-    const place = recallRowScroll(scrollKey) ?? 0;
-    el.scrollLeft = place && horizontalScrollState(el).rtl ? -place : place;
+    const find = () => {
+      if (isCovered(el)) return;
+      const place = recallRowScroll(scrollKey) ?? 0;
+      const { position, rtl } = horizontalScrollState(el);
+      if (Math.abs(place - position) >= 1) el.scrollLeft = place && rtl ? -place : place;
+    };
+    const keep = (e: Event) => {
+      if (isCovered(el)) return;
+      const place = horizontalScrollState(el).position;
+      (e as CustomEvent<Map<string, number>>).detail.set(scrollKey, place);
+    };
+    find();
+    window.addEventListener(FIND_ROW_PLACES, find);
+    window.addEventListener(KEEP_ROW_PLACES, keep);
+    return () => {
+      window.removeEventListener(FIND_ROW_PLACES, find);
+      window.removeEventListener(KEEP_ROW_PLACES, keep);
+    };
   }, [scrollKey, recallRowScroll]);
 
   useEffect(() => {
@@ -62,6 +79,7 @@ export function ArrowedScrollRow({
       setCanNext(max - position > 2);
     };
     const onScroll = () => {
+      if (isCovered(el)) return;
       update();
       rememberRowScroll(scrollKey, horizontalScrollState(el).position);
     };

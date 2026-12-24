@@ -183,6 +183,7 @@ test("a rail's arrows are named after the side they sit on", async () => {
 test("ArrowedScrollRow turns its arrows once", async () => {
   const { ArrowedScrollRow } = screen("components/arrowed-scroll-row.tsx", {
     "./nav-arrow": navArrow,
+    "./row": { isCovered: () => false },
     "@/lib/view": {
       useViewActions: () => ({ rememberRowScroll: nothing, recallRowScroll: () => null }),
     },
