@@ -1,3 +1,4 @@
+import { TitleLogo } from "@/components/title-logo";
 import { useEffect, useRef, useState } from "react";
 import { ScreensaverBrand, ScreensaverClockFace, useScreensaverClock } from "./screensaver-clock";
 
@@ -46,13 +47,14 @@ function AmbientMark({ logo, title }: { logo: string; title: string }) {
     );
   }
   return (
-    <img
+    <TitleLogo
       src={logo}
       alt={title}
       draggable={false}
       decoding="async"
       onError={() => setBroken(true)}
-      className="mt-1 max-h-[120px] w-auto max-w-full object-contain drop-shadow-[0_4px_18px_rgba(0,0,0,0.75)]"
+      className="mt-1 max-h-[120px] w-auto max-w-full object-contain object-right rtl:object-left drop-shadow-[0_4px_18px_rgba(0,0,0,0.75)]"
+      onDark
     />
   );
 }

@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useHeroLogos } from "@/components/anime-hero/use-hero-logos";
+import { TitleLogo } from "@/components/title-logo";
 import type { Meta } from "@/lib/cinemeta";
 import { useProxiedImageSrc } from "@/lib/remote-image-proxy";
 import { useSettings } from "@/lib/settings";
@@ -43,12 +44,8 @@ function BpHeroMark({ meta }: { meta: Meta | null }) {
 }
 
 function BpHeroLogo({ title, logo }: { title: string; logo?: string }) {
-  const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
-  const imgRef = useRef<HTMLImageElement | null>(null);
   useEffect(() => {
-    const el = imgRef.current;
-    setLoaded(Boolean(el?.complete && el.naturalWidth > 0));
     setFailed(false);
   }, [logo]);
 
@@ -64,16 +61,14 @@ function BpHeroLogo({ title, logo }: { title: string; logo?: string }) {
     );
   }
   return (
-    <img
-      ref={imgRef}
+    <TitleLogo
       src={logo}
       alt={title}
       decoding="async"
-      onLoad={() => setLoaded(true)}
       onError={() => setFailed(true)}
-      style={{ opacity: loaded ? 1 : 0 }}
+      fade="var(--bp-dur-slow) var(--bp-ease)"
       data-bp-anime-logo
-      className={`block w-auto object-contain object-left drop-shadow-[0_5px_22px_color-mix(in_oklab,var(--bp-void)_72%,transparent)] transition-opacity duration-[var(--bp-dur-slow)] ease-[var(--bp-ease)] motion-reduce:transition-none rtl:object-right ${LOGO_BOX}`}
+      className={`block w-auto object-contain object-left drop-shadow-[0_5px_22px_color-mix(in_oklab,var(--bp-void)_72%,transparent)] motion-reduce:transition-none! rtl:object-right ${LOGO_BOX}`}
     />
   );
 }

@@ -1,3 +1,4 @@
+import { TitleLogo } from "@/components/title-logo";
 import { ChevronLeft, ChevronRight, Loader2, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { usePageVisible } from "@/lib/visibility";
@@ -174,10 +175,12 @@ function UniverseCard({
       )}
       <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-black/30" />
       {logo ? (
-        <img
+        <TitleLogo
           src={logo}
           alt={universe.name}
           className="absolute left-1/2 top-1/2 max-h-[46%] w-[74%] -translate-x-1/2 -translate-y-1/2 object-contain drop-shadow-[0_3px_14px_rgba(0,0,0,0.85)]"
+          onDark
+          grow={false}
         />
       ) : (
         <span

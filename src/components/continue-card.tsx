@@ -1,3 +1,4 @@
+import { TitleLogo } from "@/components/title-logo";
 import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   isPlaybackRedirectCandidate,
@@ -1098,12 +1099,14 @@ export const ContinueCard = memo(function ContinueCard({
           )}
           {logo && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-6">
-              <img
+              <TitleLogo
+                keep
                 src={logo}
                 alt=""
                 loading="lazy"
                 decoding="async"
                 className="max-h-[55%] w-auto max-w-[78%] object-contain opacity-80 transition-opacity duration-[220ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] group-hover:opacity-25"
+                onDark
               />
             </div>
           )}

@@ -1,3 +1,4 @@
+import { TitleLogo } from "@/components/title-logo";
 import { useState } from "react";
 import { useBpT } from "../bp-i18n";
 import type { BpPlayback } from "./use-bp-playback";
@@ -32,11 +33,11 @@ export function BpPlayerIdentity({ playback }: { playback: BpPlayback }) {
   return (
     <div className="flex min-w-0 max-w-[min(58ch,62vw)] flex-col gap-[clamp(5px,0.7vh,11px)]">
       {logo ? (
-        <img
+        <TitleLogo
           src={logo}
           alt={playback.title}
           onError={() => setLogoFailed(true)}
-          className="max-h-[clamp(44px,7.4vh,104px)] w-auto max-w-full self-start object-contain object-left drop-shadow-[0_4px_18px_rgba(0,0,0,0.75)]"
+          className="max-h-[clamp(44px,7.4vh,104px)] w-auto max-w-full self-start object-contain object-left rtl:object-right drop-shadow-[0_4px_18px_rgba(0,0,0,0.75)]"
         />
       ) : (
         <h2 className="line-clamp-2 font-display text-[clamp(22px,3.4vh,46px)] font-semibold leading-[1.05] tracking-[-0.02em] text-ink">

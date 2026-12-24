@@ -1,3 +1,4 @@
+import { TitleLogo } from "@/components/title-logo";
 import { ChevronRight, Info } from "lucide-react";
 import { Play } from "@/components/icons/play-filled";
 import { useEffect, useRef, useState } from "react";
@@ -232,7 +233,6 @@ function CinemaSlide({
   const [logoState, setLogo] = useState<string | undefined>(meta.logo);
   const pinnedLogo = useTitleLogo(meta.id);
   const logo = pinnedLogo ?? logoState;
-  const [logoLoaded, setLogoLoaded] = useState(false);
   const [logoResolved, setLogoResolved] = useState<boolean>(!!meta.logo);
   const [trailerCandidates, setTrailerCandidates] = useState<string[]>([]);
   const trailerQuality = resolveTrailerQuality(settings.autoplayTrailerQuality);
@@ -340,9 +340,7 @@ function CinemaSlide({
           <CinemaTitlePlate
             name={meta.name}
             logo={logo}
-            loaded={logoLoaded}
             resolved={logoResolved}
-            onLoad={() => setLogoLoaded(true)}
             onError={() => {
               setLogo(undefined);
               setLogoResolved(true);
@@ -400,32 +398,25 @@ function CinemaSlide({
 function CinemaTitlePlate({
   name,
   logo,
-  loaded,
   resolved,
-  onLoad,
   onError,
 }: {
   name: string;
   logo?: string;
-  loaded: boolean;
   resolved: boolean;
-  onLoad: () => void;
   onError: () => void;
 }) {
   return (
     <div className="relative flex min-h-[140px] items-end">
       {logo ? (
-        <img
+        <TitleLogo
+          keep
           src={logo}
           alt={name}
           decoding="async"
-          onLoad={onLoad}
           onError={onError}
           className="max-h-[140px] w-auto max-w-[520px] object-contain object-left rtl:object-right drop-shadow-[0_8px_28px_rgba(0,0,0,0.55)]"
-          style={{
-            opacity: loaded ? 1 : 0,
-            transition: "opacity 360ms cubic-bezier(0.32, 0.72, 0.24, 1)",
-          }}
+          fade="360ms cubic-bezier(0.32, 0.72, 0.24, 1)"
         />
       ) : resolved ? (
         <h2

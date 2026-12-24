@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { evaluateModule, withDomPage, type DomPage } from "./helpers/module-dom.ts";
+import { NoSizes, titleLogoParts } from "./helpers/title-logo.ts";
+
+Object.assign(globalThis, { ResizeObserver: NoSizes });
 
 const words = { useT: () => (text: string) => text, useUiLanguage: () => "en" };
 const later = <T,>() => {
@@ -46,7 +49,7 @@ function heroPage(tmdbKey: string) {
     "@/lib/i18n": words,
     "@/lib/settings": { useSettings: () => ({ settings: { tmdbKey } }) },
     "@/lib/providers/tmdb": { tmdbCompanyArt: () => answer.promise },
-    "@/lib/logo-tone": { useLogoTone: (src: string | null) => (src ? "light" : null) },
+    ...titleLogoParts(),
   });
   function Page() {
     const found = hero.useBrandArt(174, "movie", "studio");

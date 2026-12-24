@@ -1,3 +1,4 @@
+import { TitleLogo } from "@/components/title-logo";
 import { CustomArtwork } from "@/components/custom-artwork";
 import {
   useCallback,
@@ -48,7 +49,7 @@ function BpConnectMark({ logo, title }: { logo: string | null; title: string }) 
     );
   }
   return (
-    <img
+    <TitleLogo
       src={logo}
       alt={title}
       draggable={false}

@@ -1,3 +1,4 @@
+import { TitleLogo } from "@/components/title-logo";
 import animeCatIcon from "@/assets/category/anime.svg";
 import adultCatIcon from "@/assets/category/adult.svg";
 import { Download, HardDrive, Minus, Plus } from "../icons";
@@ -161,7 +162,7 @@ function ArtworkSwatch({ ratio }: { ratio: "portrait" | "landscape" | "logo" }) 
     return (
       <div className="flex h-14 w-full items-center justify-center rounded-[10px] bg-elevated px-3">
         {art.logo ? (
-          <img
+          <TitleLogo
             src={art.logo}
             alt=""
             draggable={false}

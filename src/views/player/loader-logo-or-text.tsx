@@ -1,3 +1,4 @@
+import { TitleLogo } from "@/components/title-logo";
 import { useState } from "react";
 
 export function LoaderLogoOrText({
@@ -16,11 +17,12 @@ export function LoaderLogoOrText({
     );
   }
   return (
-    <img
+    <TitleLogo
       src={logo}
       alt={fallbackText}
       onError={() => setFailed(true)}
       className="max-h-44 w-auto max-w-[72%] animate-loader-pulse object-contain drop-shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+      onDark
     />
   );
 }

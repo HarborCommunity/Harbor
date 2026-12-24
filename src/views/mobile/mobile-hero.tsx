@@ -1,3 +1,4 @@
+import { TitleLogo } from "@/components/title-logo";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Info, Plus, TrendingUp } from "lucide-react";
 import { Play } from "@/components/icons/play-filled";
@@ -192,10 +193,11 @@ export function MobileHero({
               {badge}
             </span>
             {logo ? (
-              <img
+              <TitleLogo
                 src={logo}
                 alt={current.name}
-                className="max-h-[62px] max-w-[74%] object-contain object-left drop-shadow-[0_2px_12px_rgba(0,0,0,0.7)]"
+                className="max-h-[62px] max-w-[74%] object-contain object-left rtl:object-right drop-shadow-[0_2px_12px_rgba(0,0,0,0.7)]"
+                onDark
               />
             ) : (
               <h2 className="font-display text-[30px] font-medium leading-[1.02] tracking-tight text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.7)]">

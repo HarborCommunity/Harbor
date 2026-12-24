@@ -6628,11 +6628,8 @@ html:not([data-input-modality="pointer"]) [data-settings-search-field]:has(input
   max-inline-size: min(460px, 100%);
   object-fit: contain;
   object-position: left center;
-  filter: drop-shadow(0 4px 18px rgb(0 0 0 / 0.55));
-}
-
-.brand-hero-logo.is-dark {
-  filter: grayscale(1) invert(1) contrast(1.15) drop-shadow(0 4px 18px rgb(0 0 0 / 0.55));
+  --tw-drop-shadow: drop-shadow(0 4px 18px rgb(0 0 0 / 0.55));
+  filter: var(--tw-drop-shadow);
 }
 
 .brand-hero-title {

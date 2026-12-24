@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useHeroLogos } from "@/components/anime-hero/use-hero-logos";
+import { TitleLogo } from "@/components/title-logo";
 import { useProxiedImageSrc } from "@/lib/remote-image-proxy";
 import { useSettings } from "@/lib/settings";
 import { useTitleLogo } from "@/lib/title-logo";
@@ -11,24 +12,21 @@ export const BP_QUEUE_TITLE =
   "font-display text-[clamp(28px,5vh,74px)] font-semibold leading-[1.02] tracking-[-0.025em] text-ink drop-shadow-[0_3px_20px_rgba(0,0,0,0.65)]";
 
 function BpQueueLogo({ title, logo }: { title: string; logo?: string }) {
-  const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    setLoaded(false);
     setFailed(false);
   }, [logo]);
 
   if (!logo || failed) return <h1 className={BP_QUEUE_TITLE}>{title}</h1>;
 
   return (
-    <img
+    <TitleLogo
       src={logo}
       alt={title}
       decoding="async"
-      onLoad={() => setLoaded(true)}
       onError={() => setFailed(true)}
-      style={{ opacity: loaded ? 1 : 0, transition: "opacity var(--bp-dur-slow) var(--bp-ease)" }}
+      fade="var(--bp-dur-slow) var(--bp-ease)"
       className="max-h-[clamp(56px,11vh,180px)] w-auto max-w-[min(42vw,700px)] object-contain object-left drop-shadow-[0_6px_26px_rgba(0,0,0,0.7)] rtl:object-right"
     />
   );

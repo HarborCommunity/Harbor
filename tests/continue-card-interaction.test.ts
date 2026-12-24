@@ -3,10 +3,13 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import ts from "typescript";
 import { JSDOM } from "jsdom";
+import { NoSizes, titleLogoParts } from "./helpers/title-logo.ts";
 import * as React from "react";
 import * as jsx from "react/jsx-runtime";
 import * as icons from "lucide-react";
 import { createRoot } from "react-dom/client";
+
+Object.assign(globalThis, { ResizeObserver: NoSizes });
 
 function harness(
   actual: unknown = null,
@@ -61,6 +64,7 @@ function harness(
   const t = (key: string) => key;
   let profile = "fixture-a";
   const deps: Record<string, any> = {
+    ...titleLogoParts(),
     react: React,
     "react/jsx-runtime": jsx,
     "lucide-react": icons,

@@ -3,7 +3,8 @@ import { tmdbCompanyArt, type CompanyArt } from "@/lib/providers/tmdb";
 import type { BrowseId, BrowseKind } from "@/lib/providers/tmdb/tmdb-brands";
 import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
-import { useLogoTone } from "@/lib/logo-tone";
+import { TitleLogo } from "@/components/title-logo";
+import { useSettledLogo } from "@/lib/use-settled-logo";
 
 /** `held`: a picture can still come, so its room is kept from the start. */
 type BrandArt = CompanyArt & { held: boolean; loading: boolean };
@@ -65,10 +66,10 @@ export function BrandHero({
   children?: React.ReactNode;
 }) {
   const t = useT();
-  const tone = useLogoTone(art.logo);
   const lit = usePicture(art.backdrop) === "there";
   const logo = usePicture(art.logo);
-  const showsLogo = logo === "there" && tone !== null;
+  const settled = useSettledLogo(art.logo, logo === "there");
+  const showsLogo = logo === "there" && !!settled;
   // A logo is higher than the name it replaces, so the word above them comes when that is settled.
   const waiting = art.loading || logo === "loading" || (logo === "there" && !showsLogo);
 
@@ -91,12 +92,7 @@ export function BrandHero({
       <div className="brand-hero-body">
         <span className={`brand-hero-kicker ${waiting ? "is-waiting" : ""}`}>{kicker}</span>
         {art.logo && showsLogo ? (
-          <img
-            src={art.logo}
-            alt={title}
-            className={`brand-hero-logo is-${tone}`}
-            draggable={false}
-          />
+          <TitleLogo src={art.logo} alt={title} className="brand-hero-logo" draggable={false} />
         ) : (
           <h1 className="brand-hero-title">{title}</h1>
         )}

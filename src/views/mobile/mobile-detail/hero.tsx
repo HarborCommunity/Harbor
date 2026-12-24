@@ -1,3 +1,4 @@
+import { TitleLogo } from "@/components/title-logo";
 import { ChevronLeft, Star } from "lucide-react";
 import { narrowMediaType, type Meta } from "@/lib/cinemeta";
 import { Poster, usePosterChain } from "@/components/poster";
@@ -87,10 +88,10 @@ export function Hero({
         <HeroPoster meta={meta} detail={detail} />
         <div className="flex min-w-0 flex-1 flex-col gap-2.5 pb-1">
           {logo ? (
-            <img
+            <TitleLogo
               src={logo}
               alt={title}
-              className="max-h-[54px] max-w-[86%] object-contain object-left drop-shadow-[0_2px_10px_rgba(0,0,0,0.6)]"
+              className="max-h-[54px] max-w-[86%] object-contain object-left rtl:object-right drop-shadow-[0_2px_10px_rgba(0,0,0,0.6)]"
             />
           ) : (
             <h1 className="font-display text-[24px] font-medium leading-[1.05] tracking-tight text-ink">

@@ -1,3 +1,4 @@
+import { TitleLogo } from "@/components/title-logo";
 import { useMemo, useRef, useState } from "react";
 import type { Meta } from "@/lib/cinemeta";
 import { pushBigPicture } from "@/lib/big-picture";
@@ -193,14 +194,14 @@ export function BpCwCard({
         <span className="flex items-end justify-between gap-[clamp(8px,0.8vw,14px)]">
           <span className="flex min-w-0 flex-1 flex-col items-start gap-[clamp(4px,0.6vh,8px)]">
             {logo ? (
-              <img
+              <TitleLogo
                 src={logo}
                 alt=""
                 decoding="async"
                 loading="lazy"
                 onError={() => setBadLogo(card.logo ?? null)}
                 data-bp-cw-logo
-                className="max-h-[clamp(24px,3.8vh,52px)] w-auto max-w-[76%] object-contain drop-shadow-[0_2px_10px_rgba(0,0,0,0.6)]"
+                className="max-h-[clamp(24px,3.8vh,52px)] w-auto max-w-[76%] object-contain object-left rtl:object-right drop-shadow-[0_2px_10px_rgba(0,0,0,0.6)]"
               />
             ) : (
               <span

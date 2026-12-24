@@ -1,3 +1,4 @@
+import { TitleLogo } from "@/components/title-logo";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { X } from "lucide-react";
 import { Play } from "@/components/icons/play-filled";
@@ -433,12 +434,13 @@ function MobileCwCard({
           <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/5 to-black/15" />
           {logo && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-5 pb-7">
-              <img
+              <TitleLogo
                 src={logo}
                 alt=""
                 loading="lazy"
                 decoding="async"
                 className="max-h-[50%] w-auto max-w-[76%] object-contain drop-shadow-[0_2px_10px_rgba(0,0,0,0.6)]"
+                onDark
               />
             </div>
           )}

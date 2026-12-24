@@ -1,3 +1,4 @@
+import { TitleLogo } from "@/components/title-logo";
 import { Check, Plus, TrendingUp } from "lucide-react";
 import { Play } from "@/components/icons/play-filled";
 import {
@@ -488,21 +489,19 @@ function HeroLogoImage({
           {title}
         </span>
       )}
-      <img
+      <TitleLogo
+        keep
         src={art.src}
         alt={title}
         decoding="async"
-        onLoad={(e) => {
-          art.onLoad();
-          height.current = e.currentTarget.offsetHeight;
+        onArrive={art.onLoad}
+        onLoad={(img) => {
+          height.current = img.offsetHeight;
           setShown(true);
         }}
         onError={art.onError}
         className="shrink-0 max-h-[120px] w-auto max-w-[420px] object-contain object-left rtl:object-right drop-shadow-[0_6px_24px_rgba(0,0,0,0.55)]"
-        style={{
-          opacity: shown ? 1 : 0,
-          transition: "opacity 420ms cubic-bezier(0.32, 0.72, 0.24, 1)",
-        }}
+        fade="420ms cubic-bezier(0.32, 0.72, 0.24, 1)"
       />
     </div>
   );

@@ -4,6 +4,9 @@ import * as React from "react";
 import "./_localstorage-stub.ts";
 import { cacheParts } from "./helpers/flaky-service.ts";
 import { evaluateModule, withDomPage } from "./helpers/module-dom.ts";
+import { NoSizes, titleLogoParts } from "./helpers/title-logo.ts";
+
+Object.assign(globalThis, { ResizeObserver: NoSizes });
 
 type Slide = { id: string; type: string; name: string; background: string; logo?: string };
 
@@ -28,6 +31,7 @@ function animeHero(logos: Record<string, string>, picked: Record<string, string>
     },
   });
   const known: Record<string, unknown> = {
+    ...titleLogoParts(),
     "./anime-hero-art-fallback": artFallback,
     "./anime-hero/use-hero-logos": { useHeroLogos: () => logos },
     "@/components/nav-arrow": {
