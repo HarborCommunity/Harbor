@@ -5,6 +5,7 @@ import { t } from "@/lib/i18n";
 
 type Args = {
   source: Settings["calendarSource"];
+  profileId: string | null;
   authKey: string | null;
   traktConnected: boolean;
   simklConnected: boolean;
@@ -16,6 +17,7 @@ type Args = {
 
 export function useCalendarData({
   source,
+  profileId,
   authKey,
   traktConnected,
   simklConnected,
@@ -28,10 +30,11 @@ export function useCalendarData({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
-  const prevSourceRef = useRef(source);
+  const shown = `${profileId}:${source}`;
+  const prevShownRef = useRef(shown);
 
-  if (prevSourceRef.current !== source) {
-    prevSourceRef.current = source;
+  if (prevShownRef.current !== shown) {
+    prevShownRef.current = shown;
     setItems([]);
     setLoading(true);
     setError(null);
@@ -175,6 +178,7 @@ export function useCalendarData({
     };
   }, [
     source,
+    profileId,
     authKey,
     traktConnected,
     simklConnected,

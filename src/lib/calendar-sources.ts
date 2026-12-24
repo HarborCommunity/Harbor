@@ -138,12 +138,13 @@ export async function fetchSimklCalendar(
   month: number,
   opts: { tmdbKey: string; onProgress?: (items: CalendarItem[]) => void; onCount?: CountReporter },
 ): Promise<CalendarItem[]> {
-  const [{ isAuthenticated }, { fetchWatchlist, fetchWatchingItems }] = await Promise.all([
+  const [{ getSession }, { fetchWatchlist, fetchWatchingItems }] = await Promise.all([
     import("./simkl/session"),
     import("./simkl/watchlist"),
   ]);
-  if (!isAuthenticated()) return [];
-  const cacheKey = `simkl-calendar:${year}-${month}`;
+  const account = getSession()?.accessToken;
+  if (!account) return [];
+  const cacheKey = `simkl-calendar:${account}:${year}-${month}`;
   return withCalendarCache(cacheKey, async () => {
     let complete = true;
     const unanswered = () => {
