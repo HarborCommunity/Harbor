@@ -68,6 +68,7 @@ import { rememberRenderedEpisodeRuntimes } from "./episode-runtime-registry";
 
 export function SeriesEpisodes({
   meta,
+  pageActive,
   tvId,
   imdbId,
   seasons,
@@ -84,6 +85,7 @@ export function SeriesEpisodes({
   synopsisOrder,
 }: {
   meta: Meta;
+  pageActive: boolean;
   tvId: number;
   imdbId: string | null;
   seasons: Season[];
@@ -647,6 +649,7 @@ export function SeriesEpisodes({
     simklWatched,
     pmdbWatched,
     mwVersion,
+    pageActive,
     settings,
   });
   const autoScrollTarget = useMemo<AutoScrollTarget>(() => {
@@ -945,6 +948,7 @@ export function SeriesEpisodes({
                 orderActive && selectedRatingSeasons.lazy ? onRatingSeasonVisible : undefined
               }
               showSeason={showOrderedSeason}
+              pageActive={pageActive}
             />
           )}
 

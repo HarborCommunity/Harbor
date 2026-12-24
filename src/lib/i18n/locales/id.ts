@@ -1,5 +1,6 @@
 import discoverWords from "./id/discover-words";
 import pickerWords from "./id/picker-words";
+import playerWords from "./id/player-words";
 import readerTools from "./id/reader-tools";
 import seekSteps from "./id/seek-steps";
 import searchShortcuts from "./id/search-shortcuts";
@@ -462,6 +463,7 @@ const id: Record<string, string> = {
   ...readerTools,
   ...discoverWords,
   ...pickerWords,
+  ...playerWords,
 };
 
 export default id;

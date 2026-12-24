@@ -4,6 +4,7 @@ import { ANIME4K_MODES } from "@/lib/player/anime4k-modes";
 import { smartPictureOn, type Anime4kChoice } from "@/views/player/hooks/use-anime4k";
 import { useT } from "@/lib/i18n";
 import { useSettings } from "@/lib/settings";
+import { PlayerMenuKeys } from "../menu-keys";
 import { useMenuSide } from "../menu-side";
 import { SmartPictureMenu, useSmartPictureRunning } from "./smart-picture-menu";
 import { Tooltip } from "./tooltip";
@@ -85,7 +86,8 @@ export function Anime4kMenu({
         </button>
       </Tooltip>
       {open && smartOn && (
-        <div className={POPUP}>
+        <div data-tv-focus-scope className={POPUP}>
+          <PlayerMenuKeys onClose={() => setOpen(false)} />
           <div className="p-2">
             <SmartPictureMenu
               mode={mode}
@@ -98,7 +100,8 @@ export function Anime4kMenu({
         </div>
       )}
       {open && !smartOn && (
-        <div className={POPUP}>
+        <div data-tv-focus-scope className={POPUP}>
+          <PlayerMenuKeys onClose={() => setOpen(false)} />
           <div className="p-2">
             <div className="flex items-center justify-between gap-2 px-3 pt-1 text-[10.5px] font-semibold uppercase tracking-[0.18em] text-ink-subtle">
               <span>{t("Anime4K")}</span>

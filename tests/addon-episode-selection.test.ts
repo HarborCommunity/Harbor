@@ -75,7 +75,10 @@ function harness(layout: "list" | "grid" | "strip", videos: NonNullable<Meta["vi
     "@/lib/i18n": { useT: () => (key: string) => key },
     "./episode-download-button": { EpisodeDownloadButton: "EpisodeDownloadButton" },
     "./episode-reviews-dialog": { EpisodeReviewsButton: "EpisodeReviewsButton" },
+    "./episode-heatmap-utils": { runtimeMinutes: () => null },
     "@/lib/episode-progress": {
+      createEpisodeProgressSnapshot: () => ({}),
+      getEpisodeProgress: () => ({ ratio: 0, watched: false, startedAt: 0 }),
       resumeDefaultSeason: (_id: any, stats: any) => stats[0]?.seasonNumber ?? 0,
     },
     "@/components/drag-strip": { DragStrip: "DragStrip" },

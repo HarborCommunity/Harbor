@@ -52,10 +52,12 @@ import { BpWatchOnRow } from "./detail/bp-watch-on-row";
 
 export function BpDetail({
   metaId,
+  pageActive,
   onSelect,
   onSources,
 }: {
   metaId: string;
+  pageActive: boolean;
   onSelect: (m: Meta) => void;
   onSources: (
     meta: Meta,
@@ -77,7 +79,7 @@ export function BpDetail({
   const t = useBpT();
   // A kitsu id resolves to nothing on TMDB, so anime detail comes from the
   // provider chain the desktop uses and stands in for the TMDB record entirely.
-  const anime = useBpAnimeDetail(meta);
+  const anime = useBpAnimeDetail(meta, { pageActive });
   // The anime chain resolves the full stream mapping itself, so the id index is
   // only paid for on the path it does not own: a tt or tmdb shell whose videos
   // are Kitsu addon stream ids, and a kitsu title whose provider chain came back

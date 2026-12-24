@@ -80,7 +80,12 @@ function loadCinemeta(captured) {
     "@/lib/local-library/use-series-play": { useLocalAwareSeriesPlay: () => stub },
     "./episode-download-button": { EpisodeDownloadButton: stub },
     "./episode-reviews-dialog": { EpisodeReviewsButton: stub },
-    "@/lib/episode-progress": { resumeDefaultSeason: () => 1 },
+    "./episode-heatmap-utils": { runtimeMinutes: () => null },
+    "@/lib/episode-progress": {
+      createEpisodeProgressSnapshot: () => ({}),
+      getEpisodeProgress: () => ({ ratio: 0, watched: false, startedAt: 0 }),
+      resumeDefaultSeason: () => 1,
+    },
     "@/components/drag-strip": { DragStrip: ({ children }) => children },
     "./episode-grid": {
       EpisodeGrid: ({ episodes, spoilerFor, progressFor }) =>

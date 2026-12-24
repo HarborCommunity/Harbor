@@ -1,5 +1,6 @@
 import discoverWords from "./vi/discover-words";
 import pickerWords from "./vi/picker-words";
+import playerWords from "./vi/player-words";
 import readerTools from "./vi/reader-tools";
 import seekSteps from "./vi/seek-steps";
 import searchShortcuts from "./vi/search-shortcuts";
@@ -500,6 +501,7 @@ const vi: Record<string, string> = {
   ...readerTools,
   ...discoverWords,
   ...pickerWords,
+  ...playerWords,
 };
 
 export default vi;

@@ -8114,11 +8114,10 @@ button.hset-rail-me:hover,
 }
 
 /* Eased scrims keep player titles and controls legible over bright frames. */
-.player-scrim-top,
-.player-scrim-bottom {
+.player-scrim-top {
   --scrim: 0.8;
   background: linear-gradient(
-    var(--scrim-dir),
+    to bottom,
     rgb(0 0 0 / calc(var(--scrim) * 1)) 0%,
     rgb(0 0 0 / calc(var(--scrim) * 0.74)) 16%,
     rgb(0 0 0 / calc(var(--scrim) * 0.54)) 30%,
@@ -8130,12 +8129,21 @@ button.hset-rail-me:hover,
     rgb(0 0 0 / 0) 100%
   );
 }
-.player-scrim-top {
-  --scrim-dir: to bottom;
-}
 .player-scrim-bottom {
-  --scrim-dir: to top;
+  /* Fuller in the middle than the top one: the times stand there, over a white film as well. */
   --scrim: 0.86;
+  background: linear-gradient(
+    to top,
+    rgb(0 0 0 / calc(var(--scrim) * 1)) 0%,
+    rgb(0 0 0 / calc(var(--scrim) * 0.82)) 16%,
+    rgb(0 0 0 / calc(var(--scrim) * 0.69)) 30%,
+    rgb(0 0 0 / calc(var(--scrim) * 0.58)) 43%,
+    rgb(0 0 0 / calc(var(--scrim) * 0.47)) 55%,
+    rgb(0 0 0 / calc(var(--scrim) * 0.31)) 66%,
+    rgb(0 0 0 / calc(var(--scrim) * 0.16)) 77%,
+    rgb(0 0 0 / calc(var(--scrim) * 0.06)) 87%,
+    rgb(0 0 0 / 0) 100%
+  );
 }
 .player-legible {
   text-shadow:
