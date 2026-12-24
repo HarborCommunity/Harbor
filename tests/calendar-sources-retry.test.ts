@@ -82,24 +82,29 @@ test("the Simkl calendar is asked again when a list or a title did not come", as
 });
 
 test("each profile sees the Simkl calendar of its own account", async (t) => {
-  let account = "anna";
+  let account: string | null = "anna";
   let arrive = () => {};
   const slow = new Promise<void>((done) => (arrive = done));
   const { fetchSimklCalendar } = setUp(t, {
-    "./simkl/session": { getSession: () => ({ accessToken: account, username: null }) },
+    "./simkl/session": {
+      getSession: () => account && { accessToken: account, username: null },
+    },
     "./simkl/watchlist": {
-      fetchWatchlist: async () => [{ type: "show", title: account, ids: { imdb: account } }],
+      fetchWatchlist: async () => {
+        const id = account ?? "nobody";
+        return [{ type: "show", title: id, ids: { imdb: id } }];
+      },
       fetchWatchingItems: async () => [],
     },
     "./calendar-library": {
-      resolveSavedCalendar: async ([show]: { id: string }[]) => {
+      resolveSavedCalendar: async ([show]: { id: string }[], _year: number, month: number) => {
         if (show.id === "anna") await slow;
-        return [episode(show.id)];
+        return [episode(`${show.id} ${month}`)];
       },
     },
   });
-  const look = async (): Promise<string[]> => {
-    const items = await fetchSimklCalendar(2026, 9, { tmdbKey: "" });
+  const look = async (month = 9): Promise<string[]> => {
+    const items = await fetchSimklCalendar(2026, month, { tmdbKey: "" });
     return items.map((item: { id: string }) => item.id);
   };
   const first = look();
@@ -108,9 +113,12 @@ test("each profile sees the Simkl calendar of its own account", async (t) => {
   const second = look();
   await turns();
   arrive();
-  assert.deepEqual(await first, ["anna"]);
-  assert.deepEqual(await second, ["ben"], "while the other one is still loading");
-  assert.deepEqual(await look(), ["ben"]);
+  assert.deepEqual(await first, ["anna 9"]);
+  assert.deepEqual(await second, ["ben 9"], "while the other one is still loading");
+  assert.deepEqual(await look(), ["ben 9"]);
   account = "anna";
-  assert.deepEqual(await look(), ["anna"]);
+  assert.deepEqual(await look(), ["anna 9"]);
+  assert.deepEqual(await look(10), ["anna 10"]);
+  account = null;
+  assert.deepEqual(await look(), [], "nobody is signed in");
 });

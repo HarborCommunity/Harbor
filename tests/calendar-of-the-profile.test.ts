@@ -14,34 +14,48 @@ const args = {
   animeDub: false,
 };
 
-for (const source of ["library", "simkl", "trakt"] as const)
-  test(`an open calendar goes along to the next profile (${source})`, async () => {
-    let profile = "anna";
-    const month = async () => [{ id: profile }];
-    const mocks = {
-      "@/lib/calendar-core": {},
-      "@/lib/i18n": { t: (text: string) => text },
-      "@/lib/calendar-library": { fetchLibraryCalendar: month },
-      "@/lib/calendar-sources": { fetchSimklCalendar: month, fetchTraktCalendar: month },
-    };
-    const page = { setTimeout: () => 0, clearTimeout: () => {} };
-    const h = hookHarness("src/views/calendar/use-calendar-data.ts", "useCalendarData", mocks, {
-      window: page,
-    });
-    const look = () => {
-      h.render({ ...args, source, profileId: profile });
-      const { items, loading } = h.render({ ...args, source, profileId: profile });
-      return { ids: items.map((item: { id: string }) => item.id), loading };
-    };
-    try {
-      look();
-      await turns();
-      assert.deepEqual(look(), { ids: ["anna"], loading: false });
-      profile = "ben";
-      assert.deepEqual(look(), { ids: [], loading: true });
-      await turns();
-      assert.deepEqual(look(), { ids: ["ben"], loading: false });
-    } finally {
-      h.unmount();
-    }
+/** The open calendar page, asked for what stands on it as one profile with one source. */
+function calendar(t: any) {
+  let profile = "";
+  const month = (source: string) => async () => [{ id: `${profile} ${source}` }];
+  const mocks = {
+    "@/lib/calendar-core": {},
+    "@/lib/i18n": { t: (text: string) => text },
+    "@/lib/calendar-library": { fetchLibraryCalendar: month("library") },
+    "@/lib/calendar-sources": {
+      fetchSimklCalendar: month("simkl"),
+      fetchTraktCalendar: month("trakt"),
+    },
+  };
+  const page = { setTimeout: () => 0, clearTimeout: () => {} };
+  const h = hookHarness("src/views/calendar/use-calendar-data.ts", "useCalendarData", mocks, {
+    window: page,
   });
+  t.after(h.unmount);
+  return (profileId: string, source: string) => {
+    profile = profileId;
+    h.render({ ...args, source, profileId });
+    const { items, loading } = h.render({ ...args, source, profileId });
+    return { ids: items.map((item: { id: string }) => item.id), loading };
+  };
+}
+
+for (const source of ["library", "simkl", "trakt"])
+  test(`an open calendar goes along to the next profile (${source})`, async (t) => {
+    const look = calendar(t);
+    look("anna", source);
+    await turns();
+    assert.deepEqual(look("anna", source), { ids: [`anna ${source}`], loading: false });
+    assert.deepEqual(look("ben", source), { ids: [], loading: true });
+    await turns();
+    assert.deepEqual(look("ben", source), { ids: [`ben ${source}`], loading: false });
+  });
+
+test("a calendar with another source does not begin with the things of the last one", async (t) => {
+  const look = calendar(t);
+  look("anna", "simkl");
+  await turns();
+  assert.deepEqual(look("anna", "trakt"), { ids: [], loading: true });
+  await turns();
+  assert.deepEqual(look("anna", "trakt"), { ids: ["anna trakt"], loading: false });
+});
