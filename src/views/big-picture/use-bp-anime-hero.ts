@@ -241,7 +241,7 @@ export function useBpAnimeTopPicks(params: {
   const { libItems, continueWatching, heroMetas, hosted, filterOpts } = params;
   const { settings } = useSettings();
   const watchHistoryRecs = useWatchHistoryRecommendations(continueWatching);
-  const raw = useAnimeTopPicks({
+  const { picks: raw } = useAnimeTopPicks({
     libItems,
     continueWatching,
     heroMetas,

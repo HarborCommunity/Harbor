@@ -23,7 +23,7 @@ import { observe, usePageVisible } from "@/lib/visibility";
 import { useHeroLogos } from "./anime-hero/use-hero-logos";
 import { MalLogo } from "./icons/mal-logo";
 import { PickCard } from "./pick-card";
-import { Row } from "./row";
+import { Row, RowSkeletonCard } from "./row";
 import { useHarborSpotlight, withSpotlight } from "@/themes/harbor/spotlight-row";
 import { useHarborRows } from "@/themes/harbor/use-harbor-rows";
 
@@ -262,17 +262,23 @@ export function AnimeHero({
             ))}
           </Row>
         ) : (
-          <div className="flex gap-4 overflow-hidden">
-            {Array.from({ length: 7 }).map((_, i) => (
-              <div
-                key={i}
-                className="aspect-[2/3] w-36 shrink-0 animate-pulse rounded-xl bg-elevated/35"
-              />
-            ))}
-          </div>
+          <PicksSkeleton />
         )}
       </div>
     </section>
+  );
+}
+
+/** As high as the row that comes. */
+function PicksSkeleton() {
+  return (
+    <div className="animate-pulse" aria-hidden>
+      <Row>
+        {Array.from({ length: 12 }, (_, i) => (
+          <RowSkeletonCard key={i} shape="portrait" />
+        ))}
+      </Row>
+    </div>
   );
 }
 
@@ -307,15 +313,11 @@ export function AnimeHeroSkeleton() {
         </div>
       </div>
       <div className="relative z-10 flex flex-col gap-5 px-12 pb-12">
-        <div className="h-5 w-44 animate-pulse rounded-full bg-elevated/45" />
-        <div className="flex gap-4 overflow-hidden">
-          {Array.from({ length: 7 }).map((_, i) => (
-            <div
-              key={i}
-              className="aspect-[2/3] w-36 shrink-0 animate-pulse rounded-xl bg-elevated/35"
-            />
-          ))}
+        {/* The heading's line holds the badges and the dots too. */}
+        <div className="flex h-[74px] items-end">
+          <div className="h-5 w-44 animate-pulse rounded-full bg-elevated/45" />
         </div>
+        <PicksSkeleton />
       </div>
     </section>
   );
