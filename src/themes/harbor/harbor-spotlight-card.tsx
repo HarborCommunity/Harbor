@@ -131,7 +131,9 @@ export const HarborSpotlightCard = memo(function HarborSpotlightCard({
       className="group relative isolate flex w-full cursor-pointer items-end overflow-hidden rounded-[14px] bg-elevated text-start [container-type:size]"
       style={CARD_SIZE}
     >
-      <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden">
+      {/* 0.999 makes the picture and its shades one piece that is cut round once. Cut one by one, a
+          light picture shines through the shade as a thin line along the corner. */}
+      <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden opacity-[0.999]">
         {/* Until there is a wide picture: the poster at the end side, melting into its own blur,
             behind the text, so that the text keeps one place in every state. */}
         {poster.src && posterGone !== meta.id && (
