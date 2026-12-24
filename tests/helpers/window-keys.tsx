@@ -134,6 +134,17 @@ export async function openWindow(draw: (close: () => void) => ReactNode) {
   return { unmount: view.unmount, opener, times: () => closed };
 }
 
+/** Presses the button that has this name, or this text. */
+export async function click(name: string | RegExp) {
+  const button = [...document.querySelectorAll("button")].find((b) => {
+    const label = b.getAttribute("aria-label") || b.textContent || "";
+    return typeof name === "string" ? label === name : name.test(label);
+  });
+  assert.ok(button, `no button ${name}`);
+  await act(() => button.click());
+  await settle();
+}
+
 export const onTop = () =>
   [...document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]')].at(-1);
 

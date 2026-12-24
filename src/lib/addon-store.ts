@@ -3,6 +3,7 @@ import { isLocalNetworkUrl } from "@/lib/local-network";
 import { readActiveStremioAuthKey } from "./auth";
 import { setUserAddons, userAddons, type Addon } from "./addons";
 import { durableSetItem } from "./durable-store";
+import { takingTurns } from "./in-turn";
 import {
   applyOrderToItems,
   loadDisplayOrder,
@@ -143,15 +144,8 @@ function readAuthKey(): string | null {
   return readActiveStremioAuthKey();
 }
 
-// The account takes a new list in place of the whole old one, so each change waits for the one before
-// it: two that start from the same list would lose one of them.
-let accountChange: Promise<unknown> = Promise.resolve();
-
-function inTurn<T>(change: () => Promise<T>): Promise<T> {
-  const turn = accountChange.then(change);
-  accountChange = turn.catch(() => {});
-  return turn;
-}
+// The account takes a new list in place of the whole old one.
+const inTurn = takingTurns();
 
 async function pushToStremio(
   addon: Addon,

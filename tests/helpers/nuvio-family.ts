@@ -1,16 +1,26 @@
 import { loadNuvioState, saveNuvioState } from "../../src/lib/nuvio/nuvio-client.ts";
-import { inNuvio } from "./addon-accounts";
+import { ACCOUNT, inNuvio } from "./addon-accounts";
 
 type Row = { content_id: string; season: number | null; episode: number | null };
 type Mark = Row & { content_type: string; title: string; watched_at: number };
 type Stop = Row & { position: number; duration: number; last_watched: number };
+type Person = {
+  name: string;
+  avatar_color_hex: string;
+  avatar_id: string | null;
+  avatar_url: string | null;
+  uses_primary_addons: boolean;
+  uses_primary_plugins: boolean;
+};
 type Profile = {
+  about: Person;
   marks: Map<string, Mark>;
   stops: Map<string, Stop>;
   removed: Map<string, number>;
   pin: string | null;
 };
 
+const webFetch = globalThis.fetch;
 const MINUTE = 60_000;
 const DURATION = 100 * MINUTE;
 
@@ -56,31 +66,76 @@ const refused = (message: string) => Response.json({ message }, { status: 400 })
  */
 export function nuvioFamily(pins: { one?: string; two?: string } = {}) {
   inNuvio([], []);
-  const empty = (pin?: string): Profile => ({
+  const empty = (name: string, pin?: string): Profile => ({
+    about: {
+      name,
+      avatar_color_hex: "#1E88E5",
+      avatar_id: null,
+      avatar_url: null,
+      uses_primary_addons: false,
+      uses_primary_plugins: false,
+    },
     marks: new Map(),
     stops: new Map(),
     removed: new Map(),
     pin: pin ?? null,
   });
-  const profiles: Record<number, Profile> = { 1: empty(pins.one), 2: empty(pins.two) };
-  const names: Record<number, string> = { 1: "One", 2: "Two" };
+  const profiles: Record<number, Profile> = {
+    1: empty("One", pins.one),
+    2: empty("Two", pins.two),
+  };
   const people = () =>
-    [1, 2].map((profile_index) => ({
-      id: `id-${profile_index}`,
-      profile_index,
-      name: names[profile_index],
-      avatar_color_hex: "#1E88E5",
-      pin_enabled: profiles[profile_index].pin !== null,
+    Object.entries(profiles).map(([place, { about, pin }]) => ({
+      ...about,
+      id: `id-${place}`,
+      user_id: account,
+      profile_index: Number(place),
+      pin_enabled: pin !== null,
     }));
+  let account = ACCOUNT;
   saveNuvioState({ ...loadNuvioState(), profiles: people() } as never);
+  let key: string | null = "made-up";
+  let renewedBy: string | null = "made-up";
 
   const asked: string[] = [];
+  const pictures: string[] = [];
   const family = {
     /** Every request so far, by the name of its command. */
     asked,
-    /** Whether the server answers a request, counted from 1. */
-    answers: (_request: number, _command: string) => true,
-    names,
+    /** What was in every picture that the account's storage took. */
+    pictures,
+    /** Whether the server answers a request, counted from 1; "lost" is done all the same. */
+    answers: (_request: number, _command: string): boolean | "lost" => true,
+    /** Who has which place in the account. */
+    get names() {
+      return Object.fromEntries(people().map(({ profile_index, name }) => [profile_index, name]));
+    },
+    about: (place: number) => profiles[place].about,
+    /** Somebody makes a profile on another device. */
+    join(place: number, name: string) {
+      profiles[place] = empty(name);
+    },
+    /** Somebody removes one there. */
+    leave(place: number) {
+      delete profiles[place];
+    },
+    /** The sign-in that this PC has runs out. */
+    anHourLater() {
+      const state = loadNuvioState();
+      saveNuvioState({ ...state, session: { ...state.session, expires_at: 1 } } as never);
+      key = null;
+    },
+    /** It runs out for good: the server takes the key of this PC no more. */
+    endSignIn() {
+      family.anHourLater();
+      renewedBy = null;
+    },
+    /** From now on the server is asked by somebody with another account. */
+    changeAccount(id: string) {
+      account = id;
+    },
+    /** Whether this PC has the newest key to renew its sign-in; an older one soon signs it out. */
+    knowsThisPc: () => loadNuvioState().session?.refresh_token === renewedBy,
     pin: (place: number) => profiles[place].pin,
     tick(place: number, name: string, hoursAgo: number) {
       const watched_at = Date.now() - hoursAgo * 60 * MINUTE;
@@ -110,7 +165,7 @@ export function nuvioFamily(pins: { one?: string; two?: string } = {}) {
   };
 
   const others = globalThis.fetch;
-  globalThis.fetch = (async (input: string, init?: RequestInit) => {
+  const server = async (input: string, init?: RequestInit) => {
     const { pathname, searchParams } = new URL(String(input), "http://localhost");
     const command = pathname.split("/").at(-1)!;
     const body = typeof init?.body === "string" ? JSON.parse(init.body) : {};
@@ -119,14 +174,38 @@ export function nuvioFamily(pins: { one?: string; two?: string } = {}) {
     const rows = (of: Map<string, Row>) =>
       [...of].map(([progress_key, row]) => ({ ...row, progress_key, profile_id: place }));
 
-    asked.push(command);
-    if (!family.answers(asked.length, command)) return new Response("", { status: 503 });
-
     switch (command) {
+      case "token":
+        if (!body.password && renewedBy === null) return refused("Already Used");
+        // For two minutes the key before it is as good, and gets the same answer.
+        if (body.password || body.refresh_token === renewedBy) renewedBy = `${renewedBy} again`;
+        key = renewedBy;
+        return Response.json({
+          access_token: key,
+          refresh_token: key,
+          expires_in: 3600,
+          user: { id: account },
+        });
       case "sync_pull_profiles":
         return Response.json(people());
+      case "profiles":
+        return Response.json(people().map((p) => ({ ...p, pin_hash: "a hash of the PIN" })));
       case "sync_push_profiles":
-        for (const { profile_index, name } of body.p_profiles) names[profile_index] = name;
+        for (const { profile_index, ...sent } of body.p_profiles) {
+          profiles[profile_index] ??= empty("");
+          const avatar_url = sent.avatar_url || null;
+          profiles[profile_index].about = {
+            name: sent.name ?? "",
+            avatar_color_hex: sent.avatar_color_hex ?? "#1E88E5",
+            avatar_url,
+            avatar_id: avatar_url ? null : (sent.avatar_id ?? null),
+            uses_primary_addons: profile_index !== 1 && Boolean(sent.uses_primary_addons),
+            uses_primary_plugins: profile_index !== 1 && Boolean(sent.uses_primary_plugins),
+          };
+        }
+        return done();
+      case "sync_delete_profile_data":
+        delete profiles[place];
         return done();
       case "set_profile_pin":
       case "clear_profile_pin":
@@ -175,6 +254,23 @@ export function nuvioFamily(pins: { one?: string; two?: string } = {}) {
       }
     }
     return others(input, init);
+  };
+  globalThis.fetch = (async (input: string, init?: RequestInit) => {
+    const address = String(input);
+    if (address.startsWith("data:")) return webFetch(address);
+    const picture = address.includes("/storage/v1/object/avatars/");
+    if (!picture && /\/avatars\/.+\.webp$/.test(address))
+      return new Response("built in", { headers: { "Content-Type": "image/webp" } });
+    const command = picture ? "picture" : new URL(address).pathname.split("/").at(-1)!;
+    asked.push(command);
+    const answers = family.answers(asked.length, command);
+    if (!answers) return new Response("", { status: 503 });
+    const signedIn = new Headers(init?.headers).get("Authorization") === `Bearer ${key}`;
+    if (!signedIn && command !== "token") return new Response("", { status: 401 });
+    if (picture) pictures.push(await (init!.body as Blob).text());
+    const answer = picture ? Response.json({}) : await server(address, init);
+    if (answers === "lost") throw new TypeError("Failed to fetch");
+    return answer;
   }) as typeof fetch;
   return family;
 }

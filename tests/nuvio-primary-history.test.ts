@@ -7,6 +7,7 @@ localStorage.setItem("harbor.tmdb.imdb.v1", JSON.stringify({ "tmdb:603": "tt0133
 
 const { transferPrimaryNuvioProfile, markNuvioProfileUnlocked, clearNuvioSessionUnlocks } =
   await import("../src/lib/nuvio/nuvio-profiles.ts");
+const { loadNuvioState } = await import("../src/lib/nuvio/nuvio-client.ts");
 const { readCachedWatchedItems } = await import("../src/lib/nuvio/nuvio-sync.ts");
 
 const quiet = (t: TestContext) => {
@@ -148,13 +149,14 @@ test("a request that fails leaves both profiles whole", async (t) => {
     assert.equal(await change(), true);
     assert.deepEqual([person(whole, 2), person(whole, 1)], people);
 
-    for (let failing = 1; failing <= whole.asked.length; failing++) {
-      const family = watchedByBoth(pins);
-      family.answers = (request) => request !== failing;
-      const [one, two] = (await change()) ? [2, 1] : [1, 2];
-      const at = `${JSON.stringify(pins)}, request ${failing}, ${family.asked[failing - 1]}`;
-      assert.deepEqual([person(family, one), person(family, two)], people, at);
-    }
+    for (const answer of [false, "lost"] as const)
+      for (let failing = 1; failing <= whole.asked.length; failing++) {
+        const family = watchedByBoth(pins);
+        family.answers = (request) => request !== failing || answer;
+        const [one, two] = (await change()) ? [2, 1] : [1, 2];
+        const at = `${JSON.stringify(pins)}, request ${failing}, ${family.asked[failing - 1]}`;
+        assert.deepEqual([person(family, one), person(family, two)], people, `${at}, ${answer}`);
+      }
   }
 });
 
@@ -189,6 +191,45 @@ test("a connection that is lost on the way takes nothing out of the account", as
         );
     }
   }
+});
+
+test("a change of places that the account could not confirm is taken back", async (t) => {
+  quiet(t);
+  const family = nuvioFamily();
+  let pushed = 0;
+  // Its answer gets lost, and the account does not say either who is where now.
+  family.answers = (_, command) => {
+    if (command === "sync_push_profiles") return ++pushed > 1 || "lost";
+    return command !== "sync_pull_profiles" || pushed !== 1;
+  };
+  assert.equal(await transferPrimaryNuvioProfile(2), false);
+  assert.deepEqual(family.names, { 1: "One", 2: "Two" });
+});
+
+test("a change of places that fails leaves what another device did meanwhile", async (t) => {
+  quiet(t);
+  const family = watchedByBoth();
+  family.join(3, "Three");
+  family.answers = (_, command) => {
+    if (!command.startsWith("sync_push_watch")) return true;
+    family.about(3).name = "Trois";
+    return false;
+  };
+  assert.equal(await transferPrimaryNuvioProfile(2), false);
+  assert.deepEqual(family.names, { 1: "One", 2: "Two", 3: "Trois" });
+});
+
+test("nobody is seen under another name while the change of places ends", async () => {
+  const family = watchedByBoth();
+  let seen: unknown;
+  family.answers = (_, command) => {
+    const { profiles, activeProfileIndex } = loadNuvioState();
+    if (command.startsWith("sync_delete"))
+      seen ??= [profiles.map((p) => p.name), activeProfileIndex];
+    return true;
+  };
+  assert.equal(await transferPrimaryNuvioProfile(2), true);
+  assert.deepEqual(seen, [["Two", "One"], 2]);
 });
 
 test("a storage that is full on this PC leaves the histories where they were", async (t) => {

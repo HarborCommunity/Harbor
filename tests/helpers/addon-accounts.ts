@@ -1,14 +1,17 @@
 import { JSDOM } from "jsdom";
 
-// The page comes first: the modules below listen to it as soon as they load.
-const dom = new JSDOM("<div id='root'></div>", { url: "http://localhost" });
-Object.assign(globalThis, {
-  window: dom.window,
-  document: dom.window.document,
-  localStorage: dom.window.localStorage,
-  CustomEvent: dom.window.CustomEvent,
-  StorageEvent: dom.window.StorageEvent,
-});
+// The page comes first: the modules below listen to it as soon as they load. A test that draws
+// has one already.
+if (!("document" in globalThis)) {
+  const dom = new JSDOM("<div id='root'></div>", { url: "http://localhost" });
+  Object.assign(globalThis, {
+    window: dom.window,
+    document: dom.window.document,
+    localStorage: dom.window.localStorage,
+    CustomEvent: dom.window.CustomEvent,
+    StorageEvent: dom.window.StorageEvent,
+  });
+}
 const { invalidateUserAddons } = await import("../../src/lib/addons.ts");
 const { stremioSessionKey } = await import("../../src/lib/stremio-session.ts");
 const { saveNuvioState } = await import("../../src/lib/nuvio/nuvio-client.ts");
@@ -59,6 +62,8 @@ export function signedOut() {
   localStorage.removeItem(stremioSessionKey("one"));
 }
 
+export const ACCOUNT = "11111111-1111-4111-8111-111111111111";
+
 /** The same person has a Nuvio account too. */
 export const withNuvio = () =>
   saveNuvioState({
@@ -68,7 +73,7 @@ export const withNuvio = () =>
       token_type: "bearer",
       expires_in: 3600,
       refresh_token: "made-up",
-      user: { id: "11111111-1111-4111-8111-111111111111", email: "" },
+      user: { id: ACCOUNT, email: "" },
     },
     profiles: [{ profile_index: 1, name: "One", avatar_color_hex: "#1E88E5" }],
     lastSyncedAt: Date.now(),

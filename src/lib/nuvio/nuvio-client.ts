@@ -80,6 +80,14 @@ export function saveNuvioState(state: NuvioAccountState, options?: { silent?: bo
 }
 
 /**
+ * Writes only what is named. The sign-in stands in the same record and is renewed at any time, so
+ * nobody may write back a whole state that was read before waiting for something.
+ */
+export function updateNuvioState(change: Partial<NuvioAccountState>): void {
+  saveNuvioState({ ...loadNuvioState(), ...change });
+}
+
+/**
  * Maps a Harbor profile ID to a Nuvio profile index (1..6)
  */
 export function getNuvioProfileIndexForHarborProfile(harborProfileId: string): number {

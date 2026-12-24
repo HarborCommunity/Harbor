@@ -142,6 +142,7 @@ async function mountSearch(
           "./addons": {},
           "./durable-store": {},
           "./addons-store/reorder": {},
+          "./in-turn": { takingTurns: () => (job) => job() },
         },
         globals,
       ),

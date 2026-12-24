@@ -5,23 +5,22 @@ import { JSDOM } from "jsdom";
 const ACCOUNT = "11111111-2222-4333-8444-555555555555";
 const OTHER_ACCOUNT = "99999999-8888-4777-8666-555555555555";
 
-const profile = (place: number, id = `p${place}`) => ({
-  id,
+const profile = (place: number) => ({
+  id: `p${place}`,
   user_id: ACCOUNT,
   profile_index: place,
   name: `${place}`,
   uses_primary_addons: false,
 });
+type Profile = ReturnType<typeof profile>;
 const searches = (place: number) => `harbor.search.recent.nuvio-${place}`;
 const settled = () => new Promise((done) => setTimeout(done, 20));
 
 /** Harbor's own modules in a page of their own; the cloud knows the profiles and the add-ons of 2. */
 async function nuvio() {
   const { window } = new JSDOM("", { url: "http://localhost/" });
-  const here = () =>
-    JSON.parse(localStorage.getItem("harbor.nuvio.state.v1")!).profiles as unknown[];
   const cloud = {
-    roster: here,
+    people: [profile(1), profile(2)],
     addons: [{ url: "https://addon.test/manifest.json", name: "Theirs" }],
   };
   Object.assign(globalThis, {
@@ -30,10 +29,14 @@ async function nuvio() {
     sessionStorage: window.sessionStorage,
     CustomEvent: window.CustomEvent,
     StorageEvent: window.StorageEvent,
-    fetch: async (url: string) => {
+    fetch: async (url: string, init?: RequestInit) => {
       const asks = (path: string) => String(url).includes(path);
+      const sent = typeof init?.body === "string" ? JSON.parse(init.body) : {};
+      if (asks("sync_push_profiles")) cloud.people = sent.p_profiles;
+      if (asks("sync_delete_profile_data"))
+        cloud.people = cloud.people.filter((p) => p.profile_index !== sent.p_profile_id);
       const answer = asks("sync_pull_profiles")
-        ? cloud.roster()
+        ? cloud.people
         : asks("/addons?profile_id=eq.2")
           ? cloud.addons
           : [];
@@ -50,12 +53,11 @@ async function nuvio() {
       token_type: "bearer",
       user: { id: ACCOUNT },
     },
-    profiles: [profile(1), profile(2)],
+    profiles: cloud.people,
     activeProfileIndex: 2,
     lastSyncedAt: Date.now(),
   } as never);
   return {
-    here,
     cloud,
     client,
     sync: await import("../src/lib/nuvio/nuvio-sync.ts"),
@@ -71,21 +73,23 @@ async function nuvio() {
 
 const harbor = nuvio();
 
-/** Asks the cloud for the profiles while 2 is open; `meanwhile` is who is here when it answers. */
-async function pull(now: unknown[], answer: unknown[], meanwhile = now) {
-  const { here, cloud, client, profiles } = await harbor;
-  const have = (roster: unknown[]) =>
-    client.saveNuvioState({ ...client.loadNuvioState(), profiles: roster } as never);
-  client.saveNuvioState({ ...client.loadNuvioState(), activeProfileIndex: 2 });
-  have(now);
+/** These profiles are here, the second one open, and those are in the account. */
+async function have(here: Profile[], there = here) {
+  const { cloud, client } = await harbor;
+  client.updateNuvioState({ profiles: here as never, activeProfileIndex: 2 });
+  cloud.people = there;
+}
+
+/** Asks the account who is in it. */
+async function pull(here: Profile[], there: Profile[]) {
+  const { profiles } = await harbor;
+  await have(here, there);
   for (const place of [1, 2]) localStorage.setItem(searches(place), "[]");
   let addonsRead = 0;
   const hear = () => (addonsRead += 1);
   window.addEventListener("harbor:nuvio-addons-changed", hear);
-  cloud.roster = () => (have(meanwhile), answer);
   await profiles.pullNuvioProfiles();
   await settled();
-  cloud.roster = here;
   window.removeEventListener("harbor:nuvio-addons-changed", hear);
   return { kept: [1, 2].filter((place) => localStorage.getItem(searches(place))), addonsRead };
 }
@@ -175,47 +179,65 @@ test("a Nuvio profile that was removed on another device leaves nothing here eit
   assert.deepEqual(await pull(both, both), { kept: [1, 2], addonsRead: 0 });
 });
 
+test("the add-ons are read again when another device changed whose the open profile uses", async () => {
+  const both = [profile(1), profile(2)];
+  const shared = [both[0], { ...both[1], uses_primary_addons: true }];
+  assert.deepEqual(await pull(both, shared), { kept: [1, 2], addonsRead: 1 });
+});
+
 test("a Nuvio profile the cloud's answer cannot know keeps what it has", async () => {
-  const one = [profile(1)];
-  const two = [profile(1), profile(2)];
-  assert.deepEqual(
-    (await pull([profile(1), profile(2, "temp-2")], one)).kept,
-    [1, 2],
-    "on its way",
-  );
-  assert.deepEqual((await pull(one, one, two)).kept, [1, 2], "it came after the question");
-  assert.deepEqual((await pull(two, [])).kept, [1, 2], "nobody at all is no answer");
+  const { client, profiles } = await harbor;
+  assert.deepEqual((await pull([profile(1), profile(2)], [])).kept, [1, 2], "that is no answer");
+
+  await have([profile(1)]);
+  const answers = globalThis.fetch;
+  let arrive = () => {};
+  globalThis.fetch = async (...question) => {
+    const answer = await answers(...question);
+    await new Promise<void>((arrived) => (arrive = arrived));
+    return answer;
+  };
+  const pulled = profiles.pullNuvioProfiles();
+  globalThis.fetch = answers;
+  assert.equal(await profiles.createNuvioProfile({ name: "New" }), 2);
+  localStorage.setItem(searches(2), "[]");
+  arrive();
+  await pulled;
+  assert.ok(localStorage.getItem(searches(2)), "it was made after the question");
+  assert.equal(client.loadNuvioState().profiles.length, 2);
 });
 
 test("making the first Nuvio profile takes nothing away while the others are unknown", async () => {
-  const { client, profiles } = await harbor;
-  client.saveNuvioState({ ...client.loadNuvioState(), profiles: [] });
+  const { profiles } = await harbor;
+  await have([]);
   localStorage.setItem(searches(1), "[]");
   await profiles.createNuvioProfile({ name: "One", profileIndex: 1 });
   assert.ok(localStorage.getItem(searches(1)));
 });
 
 test("two Nuvio profiles that change places take their lists along", async () => {
-  const { client, profiles } = await harbor;
+  const { profiles } = await harbor;
   const { all, use, seen } = await lists();
-  client.saveNuvioState({
-    ...client.loadNuvioState(),
-    profiles: [profile(1), profile(2)],
-    activeProfileIndex: 1,
-  } as never);
+  await have([profile(1), profile(2)]);
+  profiles.setActiveNuvioProfile(1);
   localStorage.setItem("harbor.nuvio.library.cursor.of.slot.1", "7");
   const link = "harbor.nuvio.manifest_cache.v1.https://addon.test/v1.2";
   localStorage.setItem(link, "{}");
   use(1);
   profiles.setActiveNuvioProfile(2);
+  await settled();
   use(2);
   localStorage.setItem("harbor.mangaread.v1.nuvio-2.bucket.7", "[]");
   const waits = (place: number) => `harbor.nuvio.pending-sync.v1.${ACCOUNT}.slot.${place}`;
   localStorage.setItem(waits(2), '[{"row":{"profile_id":2}}]');
 
+  // Looked at in the moment that shows it: this cloud knows no progress and soon takes that back.
+  let found: unknown;
+  const look = () => (found = [seen(2), seen(1)]);
+  window.addEventListener("harbor:nuvio-state-changed", look, { once: true });
   assert.equal(await profiles.transferPrimaryNuvioProfile(2), true);
   assert.equal(profiles.getActiveNuvioProfile()?.profile_index, 1);
-  assert.deepEqual([seen(2), seen(1)], [all, []]);
+  assert.deepEqual(found, [all, []]);
   assert.ok(localStorage.getItem("harbor.mangaread.v1.nuvio-1.bucket.7"));
   assert.equal(localStorage.getItem("harbor.mangaread.v1.nuvio-2.bucket.7"), null);
   assert.equal(localStorage.getItem(waits(1)), '[{"row":{"profile_id":1}}]');

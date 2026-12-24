@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { useState } from "react";
 import { act, renderElement } from "./helpers/picker-dom.tsx";
-import { left, named, openWindow, press, settle } from "./helpers/window-keys.tsx";
+import { click, left, named, openWindow, press, settle } from "./helpers/window-keys.tsx";
 
 Object.assign(globalThis, { __APP_VERSION__: "0.0.0", self: window });
 const { CurfewGuard } = await import("@/components/curfew-guard");
@@ -60,17 +60,6 @@ function seen(): string {
   const top = boxes.reduce((best, box) => (height(box) >= height(best) ? box : best));
   return top.getAttribute("aria-label")!;
 }
-const button = (name: string | RegExp) =>
-  [...document.querySelectorAll<HTMLElement>("button")].find((b) => {
-    const label = b.getAttribute("aria-label") || b.textContent || "";
-    return typeof name === "string" ? label === name : name.test(label);
-  });
-const click = async (name: string | RegExp) => {
-  const found = button(name);
-  assert.ok(found, `no button ${name}`);
-  await act(() => found.click());
-  await settle();
-};
 
 test("the list of profiles opened from the time's-up page lies on top of it, with the keys", async () => {
   const view = await timesUp();

@@ -20,10 +20,18 @@ const editorView = read("../src/components/profile-picker/editor-view.tsx");
 const nuvioSnapshotFetch = (
   custom?: (url: string, opts?: any) => Response | null,
 ): ((url: any, opts?: any) => Promise<Response>) => {
+  // The account begins with the profiles that this PC knows.
+  let { profiles } = JSON.parse(localStorage.getItem("harbor.nuvio.state.v1")!);
   return async (url: any, opts?: any) => {
     const u = String(url);
     const handled = custom?.(u, opts);
     if (handled) return handled;
+    if (u.includes("sync_push_profiles"))
+      profiles = JSON.parse(opts.body).p_profiles.map((sent: any, i: number) => ({
+        ...profiles[i],
+        ...sent,
+      }));
+    if (u.includes("sync_pull_profiles")) return Response.json(profiles);
     if (u.includes("sync_pull_watched_items") || u.includes("sync_pull_watch_progress")) {
       return new Response("[]", { status: 200 });
     }
@@ -156,12 +164,18 @@ test("transferPrimaryNuvioProfile execution rejects if credentials unavailable",
   markNuvioProfileUnlocked(1);
   markNuvioProfileUnlocked(2);
 
-  const ok = await transferPrimaryNuvioProfile(2);
-  assert.equal(
-    ok,
-    false,
-    "must return false when slot 1 has pin_enabled but no plaintext PIN available",
-  );
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = nuvioSnapshotFetch();
+  try {
+    const ok = await transferPrimaryNuvioProfile(2);
+    assert.equal(
+      ok,
+      false,
+      "must return false when slot 1 has pin_enabled but no plaintext PIN available",
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 test("transferPrimaryNuvioProfile execution rolls back caches on server-side PIN rejection", async () => {
@@ -454,21 +468,13 @@ test("transfer aborts before mutating state when a cloud snapshot is incomplete"
 
   let profilePushes = 0;
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (url: any) => {
-    const u = String(url);
-    if (u.includes("sync_pull_watched_items")) return new Response("[]", { status: 200 });
-    if (u.includes("/rest/v1/watched_items?")) {
-      return new Response("[]", {
-        status: 200,
-        headers: new Headers({ "Content-Range": "*/0" }),
-      });
-    }
+  globalThis.fetch = nuvioSnapshotFetch((u) => {
+    if (u.includes("sync_push_profiles")) profilePushes++;
     if (u.includes("sync_pull_watch_progress") || u.includes("/rest/v1/watch_progress?")) {
       return new Response("snapshot unavailable", { status: 500 });
     }
-    if (u.includes("sync_push_profiles")) profilePushes++;
-    return new Response(JSON.stringify({ ok: true }), { status: 200 });
-  };
+    return null;
+  });
 
   try {
     const ok = await transferPrimaryNuvioProfile(2);

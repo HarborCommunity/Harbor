@@ -25,7 +25,6 @@ export type NuvioProfile = {
   avatar_url?: string | null;
   profile_background_id?: string | null;
   profile_background_url?: string | null;
-  is_kids?: boolean;
   uses_primary_addons?: boolean;
   uses_primary_plugins?: boolean;
   pin_enabled?: boolean;
