@@ -141,6 +141,40 @@ test("a dead TMDB does not keep the titles away that Cinemeta knows", async (t) 
   assert.equal(found, 2);
 });
 
+test("a title there is no question for does not count as missing", async (t) => {
+  const aniZip = flaky({ mappings: {} });
+  const resolve = load(t, { "./providers/anizip": { aniZipByKitsu: aniZip.fetch } });
+  const all = [
+    title("tmdb:tv:5", "series"),
+    title("tmdb:movie:5", "movie"),
+    title("mal:5", "movie"),
+    title("kitsu:5", "series"),
+  ];
+  let unanswered = 0;
+  const onUnanswered = () => (unanswered += 1);
+  const look = () => resolve(all, 2026, 9, { tmdbKey: "", onUnanswered });
+  assert.deepEqual(await look(), []);
+  t.mock.timers.tick(LATER);
+  await look();
+  assert.equal(unanswered, 0);
+  assert.equal(aniZip.asked.length, 1, "an anime without episodes is an answer");
+});
+
+test("a TMDB key that was added later is used at once", async (t) => {
+  const look = load(t, {
+    "./providers/tmdb/tmdb-calendar": {
+      tmdbMovieRelease: async () => ({ name: "Film", releaseDate: day }),
+      tmdbTvUpcoming: async () => ({
+        name: "Show",
+        episodes: [{ season: 1, number: 1, name: "", airDate: day }],
+      }),
+    },
+  });
+  const all = [title("tmdb:tv:5", "series"), title("tmdb:movie:5", "movie")];
+  assert.equal((await look(all, 2026, 9, { tmdbKey: "" })).length, 0);
+  assert.equal((await look(all, 2026, 9, { tmdbKey: "key" })).length, 2);
+});
+
 test("a film that is long out is not asked for every minute", async (t) => {
   const tmdb = flaky({ name: "Film", releaseDate: "1999-01-01" });
   const look = setUp(t, { "./providers/tmdb/tmdb-calendar": { tmdbMovieRelease: tmdb.fetch } });

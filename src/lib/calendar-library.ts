@@ -57,6 +57,7 @@ type ResolvedSeries = {
 };
 
 const CACHE_TTL_MS = 30 * 60 * 1000;
+const NO_EPISODES: ResolvedSeries = { name: "", poster: null, isAnime: false, episodes: [] };
 /** `"outside"` is a film outside the window. */
 type ResolvedMovie = CalendarItem | "outside";
 const seriesCache = new Map<string, { until: number; value: ResolvedSeries }>();
@@ -140,12 +141,19 @@ type Service = "anizip" | "cinemeta" | "tmdb" | "tvmaze";
 /** One question to a service: `null`, also for a failure, is no answer. */
 type Ask = <T>(service: Service, question: () => Promise<T | null>) => Promise<T | null>;
 
-/** The questions of one look at the calendar. `skipped`: the last one for a title was not asked. */
+/**
+ * What became of the questions about a title: `none` means there was nothing to ask, `skipped`
+ * that the last one was not asked.
+ */
+type Asked = { none: boolean; skipped: boolean };
+
+/** The questions of one look at the calendar. */
 function questions(firstGroup: number) {
   const silent = new Map<Service, number>();
   const alive = new Set<Service>();
-  return (title: { skipped: boolean }): Ask =>
+  return (title: Asked): Ask =>
     async (service, question) => {
+      title.none = false;
       // A service that answers nothing in the first group is down: the rest is not asked.
       title.skipped = !alive.has(service) && (silent.get(service) ?? 0) >= firstGroup;
       if (title.skipped) return null;
@@ -171,7 +179,8 @@ async function animeUpcoming(
         ? aniZipByMal(numId)
         : aniZipByAnilist(numId),
   );
-  if (!mapping?.episodes) return null;
+  if (!mapping) return null;
+  if (!mapping.episodes) return NO_EPISODES;
   const episodes: ResolvedEpisode[] = [];
   for (const [k, ep] of Object.entries(mapping.episodes)) {
     const { date, time, atMs } = localDateTimeFromIso(ep.airDateUtc ?? ep.airDate ?? ep.airdate);
@@ -579,13 +588,15 @@ async function resolveCached<T>(
   cache: Map<string, { until: number; value: T }>,
   key: string,
   asking: ReturnType<typeof questions>,
+  nothing: T,
   resolve: (ask: Ask) => Promise<T | null>,
 ): Promise<T | null> {
   const hit = cache.get(key);
   if (hit && Date.now() < hit.until) return hit.value;
   if (unanswered.has(key)) return null;
-  const title = { skipped: false };
-  const value = await resolve(asking(title)).catch(() => null);
+  const title: Asked = { none: true, skipped: false };
+  const answer = await resolve(asking(title)).catch(() => null);
+  const value = answer ?? (title.none ? nothing : null);
   if (value === null) {
     // A title that was not asked for has not missed: it is free at the next look.
     if (!title.skipped) unanswered.add(key);
@@ -603,8 +614,8 @@ async function resolveSeriesCached(
   month: number,
   asking: ReturnType<typeof questions>,
 ): Promise<ResolvedSeries | null> {
-  const cacheKey = `${c.id}:${year}-${month}`;
-  return resolveCached(seriesCache, cacheKey, asking, (ask) =>
+  const cacheKey = `${c.id}:${year}-${month}:${!!tmdbKey}`;
+  return resolveCached(seriesCache, cacheKey, asking, NO_EPISODES, (ask) =>
     seriesUpcoming(c, wideWindow(), tmdbKey, year, month, ask),
   );
 }
@@ -614,7 +625,7 @@ async function resolveMovieCached(
   tmdbKey: string,
   asking: ReturnType<typeof questions>,
 ): Promise<ResolvedMovie | null> {
-  return resolveCached(movieCache, c.id, asking, (ask) =>
+  return resolveCached(movieCache, `${c.id}:${!!tmdbKey}`, asking, "outside", (ask) =>
     movieRelease(c, wideWindow(), tmdbKey, ask),
   );
 }
