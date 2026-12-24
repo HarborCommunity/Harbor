@@ -51,6 +51,7 @@ import {
 } from "@/lib/profile-import";
 import { useT } from "@/lib/i18n";
 import { hashProfilePassword, verifyProfilePassword } from "@/lib/profile-password";
+import { rememberServiceAvatar } from "@/lib/account/service-avatar";
 import { fetchTraktAvatar } from "@/lib/trakt/profile";
 import { useTrakt } from "@/lib/trakt/provider";
 import { fetchAnilistAvatar } from "@/lib/anilist/profile";
@@ -108,10 +109,14 @@ export function EditorView({
     selectProfile,
     setPrimary,
   } = useProfiles();
-  const { isConnected: traktConnected } = useTrakt();
-  const { isConnected: anilistConnected, avatar: anilistAvatar } = useAnilist();
-  const { isConnected: simklConnected } = useSimkl();
-  const { settings, update } = useSettings();
+  const { isConnected: traktConnected, username: traktName } = useTrakt();
+  const {
+    isConnected: anilistConnected,
+    avatar: anilistAvatar,
+    userName: anilistName,
+  } = useAnilist();
+  const { isConnected: simklConnected, username: simklName } = useSimkl();
+  const { settings } = useSettings();
   const t = useT();
   const [loadingTraktAvatar, setLoadingTraktAvatar] = useState(false);
   const [traktAvatarError, setTraktAvatarError] = useState<string | null>(null);
@@ -162,9 +167,6 @@ export function EditorView({
   const [tempOldPin, setTempOldPin] = useState<string | null>(null);
   const [name, setName] = useState(editing?.name ?? "");
   const [avatar, setAvatar] = useState<string | null>(editing?.avatar ?? null);
-  const [avatarSource, setAvatarSource] = useState<
-    "trakt" | "anilist" | "simkl" | "upload" | "builtin" | "removed" | null
-  >(null);
   const [color, setColor] = useState<ProfileColor>(editing?.color ?? nextProfileColor(profiles));
   const [opened] = useState({ name, avatar, color, usesPrimaryAddons });
   const [shareWith, setShareWith] = useState<string | null>(
@@ -351,7 +353,6 @@ export function EditorView({
     try {
       const dataUrl = await resizeAvatar(file, 320);
       setAvatar(dataUrl);
-      setAvatarSource("upload");
     } catch (err) {
       console.warn("[profile] avatar resize failed", err);
     }
@@ -368,7 +369,7 @@ export function EditorView({
         return;
       }
       setAvatar(url);
-      setAvatarSource("trakt");
+      rememberServiceAvatar("trakt", traktName, url);
     } catch {
       setTraktAvatarError(t("Couldn't reach Trakt."));
       setTimeout(() => setTraktAvatarError(null), 4000);
@@ -388,7 +389,7 @@ export function EditorView({
         return;
       }
       setAvatar(url);
-      setAvatarSource("anilist");
+      rememberServiceAvatar("anilist", anilistName, url);
     } catch {
       setAnilistAvatarError(t("Couldn't reach AniList."));
       setTimeout(() => setAnilistAvatarError(null), 4000);
@@ -408,7 +409,7 @@ export function EditorView({
         return;
       }
       setAvatar(url);
-      setAvatarSource("simkl");
+      rememberServiceAvatar("simkl", simklName, url);
     } catch {
       setSimklAvatarError(t("Couldn't reach Simkl."));
       setTimeout(() => setSimklAvatarError(null), 4000);
@@ -484,13 +485,6 @@ export function EditorView({
             fail(`${t("No PIN set.")} ${tryAgain}`);
           selectProfile(`nuvio-${slot}`, { unlocked: true });
         }
-        if (avatarSource && (isOwnProfile || mode.kind === "create")) {
-          update({
-            useAnilistAvatar: avatarSource === "anilist",
-            useTraktAvatar: avatarSource === "trakt",
-            useSimklAvatar: avatarSource === "simkl",
-          });
-        }
         window.dispatchEvent(new CustomEvent("harbor:nuvio-profiles-updated"));
         onDone();
         return;
@@ -526,13 +520,6 @@ export function EditorView({
         // unlocked: the user set this PIN seconds ago in this very form. Without the flag
         // selectProfile refuses the profile they just created and Save appears to fail.
         selectProfile(p.id, { unlocked: true });
-      }
-      if (avatarSource && (isOwnProfile || mode.kind === "create")) {
-        update({
-          useAnilistAvatar: avatarSource === "anilist",
-          useTraktAvatar: avatarSource === "trakt",
-          useSimklAvatar: avatarSource === "simkl",
-        });
       }
       onDone();
     } finally {
@@ -819,10 +806,7 @@ export function EditorView({
               {avatar && (
                 <button
                   type="button"
-                  onClick={() => {
-                    setAvatar(null);
-                    setAvatarSource("removed");
-                  }}
+                  onClick={() => setAvatar(null)}
                   className="h-8 rounded-lg border border-edge-soft px-2.5 text-[14px] font-medium text-ink-subtle transition-colors hover:border-danger/40 hover:text-danger"
                 >
                   {t("common.remove")}
@@ -832,10 +816,7 @@ export function EditorView({
             <AvatarFan
               label={t("Choose an avatar")}
               onClick={() => setAvatarPickerOpen(true)}
-              onRandomize={(value) => {
-                setAvatar(value);
-                setAvatarSource("builtin");
-              }}
+              onRandomize={setAvatar}
             />
             {traktAvatarError && (
               <p className="text-[14px] text-amber-200/85">{traktAvatarError}</p>
@@ -1403,7 +1384,6 @@ export function EditorView({
           current={avatar}
           onPick={(value) => {
             setAvatar(value);
-            setAvatarSource("builtin");
             setAvatarPickerOpen(false);
           }}
           onClose={() => setAvatarPickerOpen(false)}
