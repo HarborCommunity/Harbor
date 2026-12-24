@@ -3142,7 +3142,7 @@ fn spawn_event_loop(
                             error_backoff.consecutive, e
                         );
                     }
-                    if matches!(e, libmpv2::Error::Raw(-13 | -16)) {
+                    if ended_a_file(&e) {
                         let _ = app.emit(
                             "mpv://event",
                             json!({ "event": "end-file", "reason": "error" }),
@@ -3172,6 +3172,12 @@ fn spawn_event_loop(
         }
         drop(mpv_keepalive);
     });
+}
+
+/// The library hands over a file that ended with an error as that error alone: it could not be
+/// opened, has no output to play to, holds nothing to play or is no video at all.
+fn ended_a_file(error: &libmpv2::Error) -> bool {
+    matches!(error, libmpv2::Error::Raw(-17..=-13))
 }
 
 fn event_to_payload(event: Event) -> Option<Value> {
@@ -6373,6 +6379,14 @@ mod event_payload_tests {
             event_to_payload(Event::EndFile(0)),
             Some(json!({ "event": "end-file", "reason": "eof" }))
         );
+    }
+
+    #[test]
+    fn a_link_that_holds_no_video_ends_its_file() {
+        use libmpv2::Error::Raw;
+        assert!([-13, -16, -17].into_iter().all(|code| ended_a_file(&Raw(code))));
+        // A property that is not there yet says nothing about the file.
+        assert!([-8, -10, -12].into_iter().all(|code| !ended_a_file(&Raw(code))));
     }
 }
 
