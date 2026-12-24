@@ -124,7 +124,8 @@ test("addon-only mode does not query built-in TMDB and concurrent searches coale
 const linked = { id: fixture.id, type: fixture.type, name: "" };
 test("a title opened by a link is looked up by the name and year of its details", async () => {
   const r = resolver([], [], false, [], undefined, fixture);
-  assert.deepEqual(await r.resolve(linked, "key"), [promo]);
+  const page = { aliases: ["Bob l'éponge"] };
+  assert.deepEqual(await r.resolve(linked, "key", page), [promo]);
   assert.deepEqual(r.calls, ["tmdb", "search_trailer_videos"]);
 });
 test("the name from the details also vouches for an addon's trailer", async () => {
@@ -137,6 +138,14 @@ test("a title without a name still gets the trailers TMDB lists for it", async (
   const r = resolver([typed], [], false, [], undefined, null);
   assert.deepEqual(await r.resolve({ ...linked, id: "tmdb:tv:387" }, "key"), [typed.key]);
   assert.deepEqual(r.calls, ["tmdb"]);
+});
+test("a title that only its page can name is looked up by the name shown there", async () => {
+  const page = { aliases: ["Bob l'éponge", fixture.name], year: "1999" };
+  for (const details of [null, { name: "" }]) {
+    const r = resolver([], [], false, [], undefined, details);
+    assert.deepEqual(await r.resolve({ ...linked, id: "tmdb:tv:387" }, "key", page), [promo]);
+    assert.deepEqual(r.calls, ["tmdb", "search_trailer_videos"]);
+  }
 });
 test("a title that nobody can name starts no search", async () => {
   const r = resolver([], [], false, [], () => [], null);
