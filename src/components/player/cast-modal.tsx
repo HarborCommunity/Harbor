@@ -7,7 +7,7 @@ import { useT } from "@/lib/i18n";
 import { useQueue } from "@/lib/queue";
 import { TvModalClose } from "@/components/tv-modal-close";
 import { captureFocusReturn } from "@/lib/keyboard-navigation";
-import { isBackKey } from "@/lib/keyboard-navigation/geometry";
+import { isBackKey, isVisible } from "@/lib/keyboard-navigation/geometry";
 import type { PlayEpisode } from "@/lib/view";
 import { EpisodePicker } from "./cast-modal/episode-picker";
 import { ExitConfirm, SKIP_EXIT_CONFIRM_KEY } from "./cast-modal/exit-confirm";
@@ -30,6 +30,17 @@ type StackView =
   | { kind: "library" }
   | { kind: "episodes"; meta: Meta; imdbId: string | null }
   | { kind: "genre"; name: string; genreId?: number; mediaType: "movie" | "tv" };
+
+/** Such a window is built at the end of the page, after this one and outside its layer. */
+function liesUnderWindow(box: HTMLElement): boolean {
+  const layer = box.parentElement;
+  return Array.from(document.querySelectorAll<HTMLElement>('[aria-modal="true"]')).some(
+    (other) =>
+      !layer?.contains(other) &&
+      isVisible(other) &&
+      box.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+}
 
 export function CastModal({
   open,
@@ -59,6 +70,7 @@ export function CastModal({
   );
   const [stack, setStack] = useState<StackView[]>(initialStack);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -136,6 +148,8 @@ export function CastModal({
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
       if (!isBackKey(e)) return;
+      // A window opened from here, such as the one for a new list, closes first.
+      if (dialogRef.current && liesUnderWindow(dialogRef.current)) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       stepBack();
@@ -180,6 +194,7 @@ export function CastModal({
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         data-tv-focus-scope

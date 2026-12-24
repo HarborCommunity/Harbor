@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { act } from "./helpers/picker-dom.tsx";
+import { act, renderElement } from "./helpers/picker-dom.tsx";
 import { keepsTheKeys, left, named, openWindow, press, settle } from "./helpers/window-keys.tsx";
 
 const none = () => {};
@@ -125,3 +125,33 @@ test("Back in the player's library closes an open list first, then the library",
     await view.unmount();
   }
 });
+
+for (const keys of [true, false])
+  test(`Back closes only the window for a new list over the library, arrow keys ${keys ? "on" : "off"}`, async () => {
+    const button = (name: string) =>
+      [...document.querySelectorAll<HTMLElement>('[role="dialog"] button')].find(
+        (b) => (b.getAttribute("aria-label") || b.textContent) === name,
+      );
+    let closed = 0;
+    const cast = () =>
+      inApp(<CastModal open onClose={() => closed++} meta={meta} tmdbKey={null} />);
+    const view = keys ? await openWindow(cast) : await renderElement(cast());
+    const isOpen = () => !!document.querySelector('[aria-label="New list"]');
+    try {
+      await act(() => button("Library")!.click());
+      await settle();
+      await act(() => button("My lists")!.click());
+      await act(() => (button("New list") ?? button("Create new list"))!.click());
+      await settle();
+      assert.ok(isOpen());
+      await press("Escape");
+      assert.ok(!isOpen(), "the window is closed");
+      assert.ok(button("My lists"), "the library stays");
+      await press("Escape");
+      assert.ok(!button("My lists"), "then the library closes");
+      assert.equal(closed, 0);
+      assert.equal(left, 0);
+    } finally {
+      await view.unmount();
+    }
+  });
