@@ -134,7 +134,7 @@ export function LiveHero({
                 setIdx(i);
               }}
               aria-label={t("Spotlight {n}", { n: i + 1 })}
-              className={`h-1.5 rounded-full transition-all duration-300 ${
+              className={`relative h-1.5 rounded-full transition-all duration-300 before:absolute before:-inset-x-1 before:-inset-y-2.5 ${
                 i === activeIdx ? "w-8 bg-ink" : "w-4 bg-ink-muted/60 hover:bg-ink-muted"
               }`}
             />
