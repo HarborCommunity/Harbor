@@ -1618,7 +1618,9 @@ export function useTvFocusScope(open: boolean, rootRef: RefObject<HTMLElement | 
 export function holdTvMenu(menu: HTMLElement): () => void {
   const active = document.activeElement;
   // A field that takes the keys by itself had them before this ran.
-  const opener = menu.contains(active) ? enteredFrom.get(menu) : active;
+  // A button that is switched off while it waits has lost them, but was the last to have them.
+  const outside = active === document.body && lastFocusedEl?.isConnected ? lastFocusedEl : active;
+  const opener = menu.contains(active) ? enteredFrom.get(menu) : outside;
   if (!navEnabled || inputModality === "pointer") return () => {};
   // A list under a text field belongs to the typing.
   if (!(opener instanceof HTMLElement) || isEditable(opener)) return () => {};

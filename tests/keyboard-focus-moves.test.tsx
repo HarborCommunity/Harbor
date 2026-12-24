@@ -976,6 +976,35 @@ test("a window that puts the keys into a field itself gives them back to its but
   assert.equal(document.activeElement?.id, "opener");
 });
 
+test("a window that opens after a wait gives the keys back to its button", async () => {
+  function Page() {
+    const [shown, setShown] = React.useState(false);
+    return (
+      <>
+        <button id="above" data-at="100 20 80 40" />
+        <button id="opens" data-at="100 100 80 40" onClick={() => setShown(true)} />
+        {shown && (
+          <div role="dialog" aria-modal="true" aria-label="Note" data-tv-focus-scope>
+            <TvMenuKeys onClose={() => setShown(false)} />
+            <button id="fine" data-at="100 300 80 40" />
+          </div>
+        )}
+      </>
+    );
+  }
+  await show(<Page />);
+  document.getElementById("above")!.focus();
+  assert.equal(press("ArrowDown"), "opens");
+  // While it waits a button is switched off, and a browser takes the keys away from it.
+  document.getElementById("opens")!.blur();
+  await act(async () => document.getElementById("opens")!.click());
+  await settle();
+  assert.equal(document.activeElement?.id, "fine");
+  press("Escape");
+  await settle();
+  assert.equal(document.activeElement?.id, "opens");
+});
+
 /** The side menu: a list that scrolls, and buttons that always stand below it. */
 const SideMenu = () => (
   <aside data-harbor-sidebar>
