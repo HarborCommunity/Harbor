@@ -30,6 +30,7 @@ function recoveryHarness() {
     timer = 0,
     actorCurrent = true;
   let pending: Array<{ i: number; deps?: unknown[]; run: () => any }> = [];
+  const onClock = new Set<() => void>();
   const timeouts = new Map<number, { run: () => void; delay: number }>();
   const same = (a?: unknown[], b?: unknown[]) =>
     !!a && !!b && a.length === b.length && a.every((v, i) => Object.is(v, b[i]));
@@ -78,8 +79,12 @@ function recoveryHarness() {
     getPlaybackPosition: () => position,
     getPlaybackBuffered: () => 0,
     usePlaybackFlag: (read: () => boolean) => read(),
-    isLocalUrl: () => false,
-    isTruncatedEnd: () => false,
+    subscribePlaybackClock: (cb: () => void) => {
+      onClock.add(cb);
+      return () => onClock.delete(cb);
+    },
+    isLocalUrl: (url: string) => url.startsWith("file:"),
+    isTruncatedEnd: (snap: any) => snap.status === "ended",
     markSourceDead: (src: any) => marked.push(src),
     openNextSource,
     clearOnePickerCache: (...args: any[]) => cleared.push(args),
@@ -212,6 +217,7 @@ function recoveryHarness() {
     },
     clock: (pos: number) => {
       position = pos;
+      for (const tell of onClock) tell();
     },
     next: (url = "https://media.test/b.mkv") =>
       render({
@@ -810,6 +816,121 @@ test("a failure after playback started is not auto-retried", () => {
   assert.equal(h.bridge.loads.length, 0, "no same-URL reload");
   assert.equal(h.proxyRequests.length, 0, "no proxy retry");
   assert.equal(h.pickers.length, 0, "no source switch");
+});
+
+/** A film that ran to this second, as the player sees it. */
+function running(patch: any = {}, at = 42) {
+  const h = recoveryHarness();
+  h.render(patch);
+  h.render({
+    snap: { ...emptySnapshot, status: "playing", firstFrameReady: true, durationSec: 900 },
+  });
+  h.clock(at);
+  return h;
+}
+const brokenOff = { ...emptySnapshot, status: "error", errorCode: "decode", firstFrameReady: true };
+const early = { ...emptySnapshot, status: "ended", firstFrameReady: true, durationSec: 900 };
+
+for (const [who, patch] of [
+  ["picked by Harbor", { instantPlay: true }],
+  ["picked by hand", { instantPlay: false }],
+  ["in a room", { inRoom: true, instantPlay: false }],
+] as const)
+  test(`a source ${who} that breaks off in the middle says so and knows the place`, () => {
+    const h = running(patch);
+    // mpv has put its clock back by the time the failure is told.
+    h.clock(0);
+    h.render({ snap: brokenOff });
+    const { sourceError, placeMs } = h.render();
+    assert.equal(sourceError?.brokeOff, true);
+    assert.equal(placeMs, 42_000);
+    assert.equal(h.pickers.length, 0);
+    h.render({ snap: { ...brokenOff, status: "paused" } });
+    assert.ok(h.render().sourceError, "a pause does not take the window away");
+  });
+
+test("a source that ends too early again goes on with the next one, from the same place", () => {
+  const h = running();
+  h.render({ snap: early });
+  assert.equal(h.bridge.loads[0].startAtSec, 42);
+  h.render({ snap: { ...emptySnapshot, status: "loading" } });
+  h.render({ snap: early });
+  assert.equal(h.pickers.length, 1);
+  assert.equal(h.pickers[0][2].startPositionMs, 42_000);
+});
+
+test("a source that is gone when it is opened again leads on from the same place", () => {
+  const h = running();
+  h.render({ snap: early });
+  h.render({ snap: { ...emptySnapshot, status: "loading" } });
+  h.render({ snap: noLongerThere });
+  assert.equal(h.pickers[0]?.[2].startPositionMs, 42_000);
+});
+
+test("picked by hand, a source that ends too early twice ends in the window", () => {
+  const h = running({ instantPlay: false });
+  h.render({ snap: early });
+  h.render({ snap: { ...emptySnapshot, status: "loading" } });
+  h.render({ snap: early });
+  h.render();
+  assert.equal(h.render().sourceError?.brokeOff, true);
+  assert.equal(h.render().placeMs, 42_000);
+});
+
+test("the last source of a try that breaks off ends in the window, not in black", () => {
+  const h = running();
+  h.render({ src: { ...h.params.src, attempt: 4 } });
+  h.render({ snap: early });
+  h.render({ snap: { ...emptySnapshot, status: "loading" } });
+  h.render({ snap: early });
+  assert.equal(h.pickers.length, 0);
+  h.render();
+  assert.ok(h.render().sourceError);
+});
+
+test("a file of one's own that cannot be read says so, at the start and in the middle", () => {
+  const src = { url: "file:///film.mkv", meta: { id: "tt100", type: "movie" }, subtitles: [] };
+  const middle = running({ src });
+  middle.render({ snap: early });
+  assert.equal(middle.render().sourceError?.brokeOff, true);
+  assert.equal(middle.bridge.loads.length, 0);
+  const start = recoveryHarness();
+  start.render({ src, instantPlay: false, stremioServerTranscode: false });
+  start.fail();
+  start.cycle();
+  assert.ok(start.render().sourceError);
+});
+
+test("a download Harbor picked that cannot be opened still leads to the list", () => {
+  const h = recoveryHarness();
+  const src = { url: "file:///film.mkv", meta: { id: "tt100", type: "movie" }, subtitles: [] };
+  h.render({ src, stremioServerTranscode: false });
+  h.fail();
+  h.cycle();
+  assert.equal(h.pickers[0]?.[2].attempt, 1);
+});
+
+test("a place handed over is handed on when the next source does not start", () => {
+  const h = recoveryHarness();
+  h.render({ src: { ...h.params.src, startPositionMs: 42_000 } });
+  assert.equal(h.render().placeMs, 42_000);
+  h.render({ snap: noLongerThere });
+  assert.equal(h.pickers[0][2].startPositionMs, 42_000);
+});
+
+test("a place that was asked for but never seen is no break in the middle", () => {
+  const h = recoveryHarness();
+  h.clock(45);
+  h.clock(0);
+  h.fail();
+  assert.equal(h.bridge.loads.length, 1, "the usual tries go on");
+  assert.equal(h.render().sourceError, null);
+});
+
+test("the place belongs to one opening", () => {
+  const h = running();
+  h.next();
+  assert.equal(h.render().placeMs, undefined);
 });
 
 test("slow first frames before playback starts are not reported as a dead source", () => {

@@ -84,6 +84,19 @@ test("a file that is gone gets other words than one that was refused or never an
   assert.equal(words.size, 3);
 });
 
+test("a stream that broke off gets its own words, and no answer nobody gave", async () => {
+  const titles = new Set<string>();
+  for (const brokeOff of [true, false])
+    await withCard(
+      async (page) => {
+        titles.add(page.document.getElementById("source-error-title")!.textContent!);
+        assert.equal(page.document.body.textContent!.includes("No response"), !brokeOff);
+      },
+      { status: 0, host: "example", brokeOff },
+    );
+  assert.equal(titles.size, 2);
+});
+
 test("Tab stays in the failure window, both ways and from outside", async () => {
   await withCard(async (page) => {
     assert.equal(await tab(page), "browser", "from the first to the second button");

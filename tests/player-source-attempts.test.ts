@@ -66,6 +66,7 @@ function openPlayer(options: {
       "@/lib/player/playback-clock": {
         getPlaybackPosition: () => 0,
         getPlaybackBuffered: () => 0,
+        subscribePlaybackClock: () => () => {},
         usePlaybackFlag: (read: () => boolean) => read(),
       },
       "@/lib/player/playback-end": playbackEnd,

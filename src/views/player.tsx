@@ -335,7 +335,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     onDetach: () => setPipDocked(true),
     onReattach: () => setPipDocked(false),
   });
-  const { slowLoad, transcodedUrl, sourceError, clearSourceError } = useAutoRetry({
+  const { slowLoad, transcodedUrl, sourceError, placeMs, clearSourceError } = useAutoRetry({
     bridgeRef,
     src,
     snap,
@@ -2068,11 +2068,19 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
           error={sourceError}
           onChoose={() => {
             clearSourceError();
-            openPicker(src.meta, src.episode, { autoPlay: false, queueItemId: src.queueItemId });
+            openPicker(src.meta, src.episode, {
+              autoPlay: false,
+              queueItemId: src.queueItemId,
+              startPositionMs: placeMs,
+            });
           }}
           onRetry={() => {
             clearSourceError();
-            openPicker(src.meta, src.episode, { autoPlay: true, queueItemId: src.queueItemId });
+            openPicker(src.meta, src.episode, {
+              autoPlay: true,
+              queueItemId: src.queueItemId,
+              startPositionMs: placeMs,
+            });
           }}
           onLeave={() => void closePlayer()}
         />

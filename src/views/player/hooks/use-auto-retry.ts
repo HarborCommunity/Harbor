@@ -15,6 +15,7 @@ import type { PlayerBridge, PlayerSnapshot } from "@/lib/player/bridge";
 import {
   getPlaybackBuffered,
   getPlaybackPosition,
+  subscribePlaybackClock,
   usePlaybackFlag,
 } from "@/lib/player/playback-clock";
 import { isTruncatedEnd } from "@/lib/player/playback-end";
@@ -42,7 +43,15 @@ import { GENUINE_FAILURE_WINDOW_MS, type EngineStats } from "@/lib/torrent/engin
 
 type OpenPicker = (meta: Meta, episode?: PlayEpisode, opts?: PickerOptions) => void;
 
-export type SourceError = { status: number; host: string; exhausted?: boolean };
+export type SourceError = {
+  status: number;
+  host: string;
+  exhausted?: boolean;
+  /** It had played already. */
+  brokeOff?: boolean;
+  /** A file on this computer: no provider to blame. */
+  local?: boolean;
+};
 
 function hostOf(url: string): string {
   try {
@@ -219,6 +228,25 @@ export function useAutoRetry(params: {
   useEffect(() => {
     if (snap.positionSec > 5 || getPlaybackPosition() > 5) playedPastStartRef.current = true;
   }, [snap.positionSec, snap.status]);
+  // The last place that was really seen, for the same reason: every way on starts there.
+  const placeRef = useRef(0);
+  useEffect(() => {
+    placeRef.current = 0;
+    return subscribePlaybackClock(() => {
+      const position = getPlaybackPosition();
+      if (position > 0 && snapRef.current.firstFrameReady) placeRef.current = position;
+    });
+  }, [openingKey]);
+  const placeMs = () =>
+    placeRef.current > 0 ? Math.round(placeRef.current * 1000) : src.startPositionMs;
+  const stopped = () => snapRef.current.status === "error" || snapRef.current.status === "ended";
+  const brokeOff = () => stopped() && (playedPastStartRef.current || placeRef.current > 5);
+  const failure = (exhausted = false): SourceError => ({
+    status: refusedWith,
+    host: sourceHost(src),
+    ...(isLocal && { local: true }),
+    ...(brokeOff() ? { brokeOff: true } : exhausted && { exhausted }),
+  });
   useEffect(() => {
     setSourceError(null);
     autoRetriedRef.current = false;
@@ -288,7 +316,7 @@ export function useAutoRetry(params: {
       if (src.streamRef?.selection?.scope === "file") {
         autoRetriedRef.current = true;
         console.warn(`[player] exact-file source failed: ${reason}; not switching source`);
-        setSourceError((prev) => prev ?? { status: 0, host: sourceHost(src), exhausted: true });
+        setSourceError((prev) => prev ?? failure(true));
         return;
       }
       if (
@@ -309,8 +337,9 @@ export function useAutoRetry(params: {
         });
         return;
       }
-      if (isLocal) {
+      if (isLocal && (!stopped() || brokeOff() || (!instantPlay && !inRoom))) {
         console.warn(`[player] local file: skipping auto-retry (${reason})`);
+        if (stopped()) setSourceError((prev) => prev ?? failure());
         return;
       }
       if (isLive) {
@@ -326,16 +355,15 @@ export function useAutoRetry(params: {
         console.warn(`[player] manual source failed (${reason})`);
         // A slow start is no proof against a source somebody chose.
         if (snap.errorCode != null) markFailed();
-        setSourceError((prev) => prev ?? { status: refusedWith, host: sourceHost(src) });
+        setSourceError((prev) => prev ?? failure());
         return;
       }
       if (!inRoom) markFailed();
       const currentAttempt = src.attempt ?? 0;
       if (currentAttempt >= MAX_AUTORETRY_ATTEMPTS) {
         console.warn(`[player] giving up after ${currentAttempt} attempts (${reason})`);
-        if (!isP2pEngine && getPlaybackPosition() < 0.5) {
-          setSourceError((prev) => prev ?? { status: 0, host: sourceHost(src), exhausted: true });
-        }
+        if (stopped() || (!isP2pEngine && getPlaybackPosition() < 0.5))
+          setSourceError((prev) => prev ?? failure(true));
         return;
       }
       autoRetriedRef.current = true;
@@ -348,8 +376,13 @@ export function useAutoRetry(params: {
       if (nextAttempt >= 2) {
         clearOnePickerCache(src.meta, src.episode);
       }
-      if (inRoom) openPicker(src.meta, src.episode, { autoPlay: true, attempt: nextAttempt });
-      else openNextSource(src, exitPlayback, openPicker);
+      if (inRoom)
+        openPicker(src.meta, src.episode, {
+          autoPlay: true,
+          attempt: nextAttempt,
+          startPositionMs: placeMs(),
+        });
+      else openNextSource(src, exitPlayback, openPicker, placeMs());
     },
     [
       src.attempt,
@@ -399,7 +432,15 @@ export function useAutoRetry(params: {
       triggerAutoRetry("saved source failed before playback");
       return;
     }
-    if (playedPastStartRef.current || getPlaybackPosition() > 5) return;
+    if (playedPastStartRef.current || placeRef.current > 5 || getPlaybackPosition() > 5) {
+      if (truncatedReloadedRef.current)
+        triggerAutoRetry("the stream that broke off could not be opened again");
+      else {
+        console.warn(`[player] error "${snap.errorCode}" in the middle of playback`);
+        setSourceError((prev) => prev ?? failure());
+      }
+      return;
+    }
     if (isP2pEngine && !engineFailure && Date.now() - urlAtRef.current < ENGINE_LOAD_ERROR_GRACE_MS)
       return;
     const recoveryBridge = bridgeRef.current;
@@ -474,7 +515,7 @@ export function useAutoRetry(params: {
         : (src.streamRef?.resolvedFilename ?? undefined);
       const surfaceExactFileFailure = () => {
         if (!current()) return;
-        setSourceError((prev) => prev ?? { status: 0, host: sourceHost(src), exhausted: true });
+        setSourceError((prev) => prev ?? failure(true));
       };
       void resolveViaDebrids(
         failoverHash,
@@ -635,10 +676,13 @@ export function useAutoRetry(params: {
   // and only escalate to candidate retry if the reloaded stream also dies.
   useEffect(() => {
     if (snap.status !== "ended") return;
-    if (isLocal) return;
     if (isLive) return;
     const pos = snap.positionSec > 0 ? snap.positionSec : getPlaybackPosition();
     if (!isTruncatedEnd(snap, pos)) return;
+    if (isLocal) {
+      triggerAutoRetry("the file ended prematurely");
+      return;
+    }
     const b = bridgeRef.current;
     if (!b) return;
     if (!truncatedReloadedRef.current) {
@@ -796,7 +840,7 @@ export function useAutoRetry(params: {
           return;
         }
         console.warn(`[player] source never started within ${NEVER_STARTED_CEILING_MS}ms`);
-        setSourceError((prev) => prev ?? { status: 0, host: sourceHost(src) });
+        setSourceError((prev) => prev ?? failure());
       },
       Math.max(0, remaining),
     );
@@ -807,9 +851,13 @@ export function useAutoRetry(params: {
     if (!sourceError) return;
     // Startup heuristics can fire while the stream is already coming up (mpv
     // reports a live clock before the first frame). Never leave that card on
-    // top of playback that is actually running.
-    if (snap.firstFrameReady || startedPlaying) setSourceError(null);
-  }, [sourceError, snap.firstFrameReady, startedPlaying]);
+    // top of playback that is actually running. After a break the last picture and place are
+    // still there: only a new load takes that card away.
+    const running = sourceError.brokeOff
+      ? snap.status === "loading"
+      : !stopped() && (snap.firstFrameReady || startedPlaying);
+    if (running) setSourceError(null);
+  }, [sourceError, snap.status, snap.firstFrameReady, startedPlaying]);
 
   useEffect(() => {
     if (!inRoom || isLocal || isLive) return;
@@ -911,5 +959,11 @@ export function useAutoRetry(params: {
     src.headers,
   ]);
 
-  return { slowLoad, transcodedUrl, sourceError, clearSourceError: () => setSourceError(null) };
+  return {
+    slowLoad,
+    transcodedUrl,
+    sourceError,
+    placeMs: placeMs(),
+    clearSourceError: () => setSourceError(null),
+  };
 }

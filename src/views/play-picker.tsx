@@ -146,6 +146,7 @@ export function PlayPicker({
   seasonEpisodes,
   resume,
   continuation,
+  startPositionMs,
   playerActive,
 }: {
   meta: Meta;
@@ -157,6 +158,7 @@ export function PlayPicker({
   seasonEpisodes?: PlayEpisode[];
   resume?: boolean;
   continuation?: import("@/lib/playback-history").PlaybackContinuation;
+  startPositionMs?: number;
   playerActive?: boolean;
 }) {
   const t = useT();
@@ -759,9 +761,12 @@ export function PlayPicker({
   const [pendingPreselect, setPendingPreselect] = useState<PlayerSrc | null>(null);
   const openPlayerGated = useCallback(
     (s: PlayerSrc) => {
-      const source = queueItemId
-        ? { ...s, meta: metaForDisplay, episode, queueItemId }
-        : { ...s, queueItemId: undefined };
+      const source = {
+        ...s,
+        ...(queueItemId && { meta: metaForDisplay, episode }),
+        queueItemId: queueItemId || undefined,
+        startPositionMs: startPositionMs ?? s.startPositionMs,
+      };
       const applicable =
         settings.subtitlePreselect &&
         !isDownload &&

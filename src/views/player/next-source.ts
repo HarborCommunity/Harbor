@@ -16,6 +16,7 @@ export function openNextSource(
   src: PlayerSrc,
   exitPlayback: () => void,
   openPicker: OpenPicker,
+  startPositionMs = src.startPositionMs,
 ): void {
   exitPlayback();
   openPicker(src.meta, src.episode, {
@@ -23,5 +24,6 @@ export function openNextSource(
     attempt: (src.attempt ?? 0) + 1,
     resume: src.resume,
     queueItemId: src.queueItemId,
+    startPositionMs,
   });
 }
