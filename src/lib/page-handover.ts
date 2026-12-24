@@ -8,7 +8,8 @@ export const HANDOVER_FADE_MS = 140;
 
 const FRONT = ":scope > .harbor-layer-active";
 const CONTENT = "h1, h2, h3, p, img, button, input";
-const UNFINISHED = ".animate-pulse, [aria-busy='true']";
+// Also parts of a page (LazyMount) and places in a row (Row) that are not built yet.
+const UNFINISHED = ".animate-pulse, [aria-busy='true'], .harbor-lazy-cull[aria-hidden='true']";
 
 type State = "empty" | "unfinished" | "drawn";
 
@@ -19,11 +20,15 @@ function inWindow(el: Element): boolean {
   );
 }
 
+/** The page is still looking for its scroll place (useScrollMemory). */
+function isPlacing(page: Element): boolean {
+  return (page as HTMLElement).style.opacity === "0";
+}
+
 function stateOf(layer: Element): State {
   const page = layer.firstElementChild;
   if (!page || !(page.matches(CONTENT) || page.querySelector(CONTENT))) return "empty";
-  // The page is still looking for its scroll place (useScrollMemory).
-  if ((page as HTMLElement).style.opacity === "0") return "unfinished";
+  if (isPlacing(page)) return "unfinished";
   for (const el of page.querySelectorAll(UNFINISHED)) if (inWindow(el)) return "unfinished";
   for (const img of page.querySelectorAll("img"))
     if (!img.complete && inWindow(img)) return "unfinished";
@@ -46,7 +51,12 @@ export function createPageHandover(host: HTMLElement) {
       scrolled.set(target, { top: target.scrollTop, left: target.scrollLeft });
   };
   host.addEventListener("scroll", onScroll, { capture: true, passive: true });
-  let running: { old: HTMLElement; waiting: boolean; end: (keep?: boolean) => void } | null = null;
+  let running: {
+    old: HTMLElement;
+    size: typeof size;
+    waiting: boolean;
+    end: (keep?: boolean) => void;
+  } | null = null;
   const measured =
     typeof ResizeObserver === "undefined"
       ? null
@@ -93,6 +103,8 @@ export function createPageHandover(host: HTMLElement) {
     if (page && !running?.waiting) seen.add(page);
     // A page that never came into sight is not what one leaves.
     const stillThere = running?.waiting && next && allowed ? running.old : null;
+    // The page between them may have had more room, or less.
+    const from = stillThere ? running!.size : size;
     running?.end(stillThere !== null && stillThere !== next);
     const old = !next || !allowed || stillThere === next ? null : (stillThere ?? keepOld(next));
     const known = !!next?.firstElementChild && seen.has(next.firstElementChild);
@@ -101,7 +113,7 @@ export function createPageHandover(host: HTMLElement) {
 
     old.setAttribute("data-page-leaving", "");
     // Settings and others take the side menu away: the old page keeps the place it had.
-    const { width, height, left } = size;
+    const { width, height, left } = from;
     old.style.setProperty("--page-width", width ? `${width}px` : "100%");
     old.style.setProperty("--page-height", height ? `${height}px` : "100%");
     const place = () => {
@@ -127,7 +139,7 @@ export function createPageHandover(host: HTMLElement) {
       old.style.removeProperty("--page-left");
       if (!keep && old.hasAttribute("data-page-removed")) old.remove();
     };
-    running = { old, waiting: true, end: done };
+    running = { old, size: from, waiting: true, end: done };
     const release = () => {
       cancelAnimationFrame(frame);
       clearTimeout(timer);
@@ -146,9 +158,10 @@ export function createPageHandover(host: HTMLElement) {
     };
     // A window that is not drawn gets no frames.
     timer = window.setTimeout(release, EMPTY_HOLD_MS + 100);
-    // One that was here before is shown as it is: Back must not wait.
-    if (known) release();
-    frame = requestAnimationFrame(known ? place : look);
+    // One that was here before is shown as it is: Back must not wait, unless for the scroll place.
+    const ready = known && !isPlacing(next.firstElementChild!);
+    if (ready) release();
+    frame = requestAnimationFrame(ready ? place : look);
   };
 
   return {
@@ -170,18 +183,21 @@ export function usePageHandover(host: RefObject<HTMLElement | null>, allowed: bo
     if (!host.current) return;
     handover.current ??= createPageHandover(host.current);
     handover.current.update(allowed && wasAllowed.current);
-    wasAllowed.current = allowed;
   };
   // Before any layout effect: one that measures would let the browser see the old page gone, and
   // everything in it that fades in would do so again.
   useInsertionEffect(update);
+  // Once more here: the first page has no element before, and React does not promise that the
+  // pages have changed by the time an insertion effect runs.
   useLayoutEffect(() => {
-    // The first page: only now is there an element to look at.
     update();
-    return () => {
+    wasAllowed.current = allowed;
+  });
+  useLayoutEffect(
+    () => () => {
       handover.current?.stop();
       handover.current = null;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    },
+    [],
+  );
 }
