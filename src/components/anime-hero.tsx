@@ -61,6 +61,12 @@ export function AnimeHero({
     [slides, windowIdx],
   );
   const logos = useHeroLogos(windowSlides, settings);
+  const nearLogos = windowSlides.map((m) => logos[m.id] ?? m.logo ?? "").join("\n");
+
+  // Like the pictures: a title's logo is there when its slide comes.
+  useEffect(() => {
+    for (const url of nearLogos.split("\n")) if (url) new Image().src = url;
+  }, [nearLogos]);
 
   useEffect(() => {
     if (slides.length === 0) return;
@@ -151,7 +157,7 @@ export function AnimeHero({
             trendingByMetaId?.[current.id] && (
               <TrendingBadge source={trendingByMetaId[current.id]} />
             )}
-          <HeroLogo title={current.name} logo={logo} />
+          <HeroLogo key={current.id} title={current.name} logo={logo} />
           <HeroTags meta={current} />
           {current.description && (
             <p className="line-clamp-3 text-[14.5px] leading-relaxed text-ink-muted">
