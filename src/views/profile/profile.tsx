@@ -26,7 +26,7 @@ import { useCustomLists } from "@/lib/custom-lists";
 import { currentAuthor } from "@/lib/theme-auth";
 import { useScrollMemory, useView } from "@/lib/view";
 import { pushBackHandler } from "@/lib/back-intercept";
-import { consumeProfileEditIntent } from "@/lib/social/open-profile";
+import { consumeProfileEditIntent, OWN_PROFILE } from "@/lib/social/open-profile";
 import { loadNuvioState } from "@/lib/nuvio/nuvio-client";
 import { resolveNuvioAvatar } from "@/lib/nuvio/nuvio-profiles";
 import { pullWatchProgressFromNuvio } from "@/lib/nuvio/nuvio-sync";
@@ -86,20 +86,8 @@ export function ProfileView({
     : null;
 
   const nuvioEmail = nuvioState.session?.user?.email;
-  const author = currentAuthor();
-  const primaryHandle = (
-    author?.handle ||
-    (primaryNuvioProfile
-      ? primaryNuvioProfile.name?.toLowerCase().replace(/\s+/g, "") ||
-        nuvioEmail?.split("@")[0] ||
-        "nuvio"
-      : "nuvio")
-  ).toLowerCase();
   const isNuvioPrimaryMatch =
-    isNuvio &&
-    (handle.toLowerCase() === primaryHandle ||
-      (author?.handle && handle.toLowerCase() === author.handle.toLowerCase()) ||
-      handle.toLowerCase() === "me");
+    isNuvio && handle.toLowerCase() === (currentAuthor()?.handle?.toLowerCase() || OWN_PROFILE);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const [editing, setEditing] = useState(false);
@@ -406,17 +394,11 @@ export function ProfileView({
   const presentCards = CARD_ORDER_DEFAULT.filter((k) => cardNodes[k] != null);
   const orderedCards = effectiveOrder(layout, presentCards);
 
-  const resolvedHandle =
-    (author?.handle && (summary.isOwner || isNuvioPrimaryMatch) ? author.handle : null) ||
-    (summary?.handle && summary.handle !== "me" ? summary.handle : null) ||
-    primaryHandle;
-
   const heroSummary =
     isNuvio && (summary.isOwner || isNuvioPrimaryMatch)
       ? {
           ...summary,
           alias: primaryNuvioProfile?.name || nuvioEmail?.split("@")[0] || summary.alias,
-          handle: resolvedHandle,
           counts: {
             ...summary.counts,
             watched: Math.max(summary.counts.watched ?? 0, nuvioStats.episodes + nuvioStats.movies),

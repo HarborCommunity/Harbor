@@ -19,11 +19,15 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { registerProfileDestination, subscribeOpenProfile } from "@/lib/social/open-profile";
+import {
+  OWN_PROFILE,
+  registerProfileDestination,
+  subscribeOpenProfile,
+} from "@/lib/social/open-profile";
 import { subscribeOpenGroup } from "@/lib/social/open-group";
 import { requestOpenUserDiscovery } from "@/lib/social/user-discovery-open";
-import { currentAuthor } from "@/lib/theme-auth";
-import { isNuvioProviderActive, loadNuvioState } from "@/lib/nuvio/nuvio-client";
+import { currentAuthor, subscribeAuthor } from "@/lib/theme-auth";
+import { isNuvioProviderActive } from "@/lib/nuvio/nuvio-client";
 import { useBigPicture } from "@/lib/big-picture";
 import type { Meta } from "./cinemeta";
 import type { PeopleDept, RankSource } from "./harbor-rank";
@@ -1206,22 +1210,9 @@ export function ViewProvider({ children }: { children: ReactNode }) {
       const detail = (e as CustomEvent<{ provider?: string }>).detail;
       const nextProvider = detail?.provider || (isNuvioProviderActive() ? "nuvio" : "stremio");
 
-      let nextHandle = "";
-      if (nextProvider === "nuvio") {
-        const author = currentAuthor();
-        const ns = loadNuvioState();
-        const primary = ns.profiles.find((p) => p.profile_index === 1) || ns.profiles[0];
-        nextHandle = (
-          author?.handle ||
-          primary?.name?.toLowerCase().replace(/\s+/g, "") ||
-          ns.session?.user?.email?.split("@")[0] ||
-          "nuvio"
-        )
-          .trim()
-          .toLowerCase();
-      } else {
-        nextHandle = (currentAuthor()?.handle || "").trim().toLowerCase();
-      }
+      const nextHandle =
+        currentAuthor()?.handle?.trim().toLowerCase() ||
+        (nextProvider === "nuvio" ? OWN_PROFILE : "");
 
       setNavStack((cur) => {
         let changed = false;
@@ -1250,6 +1241,19 @@ export function ViewProvider({ children }: { children: ReactNode }) {
     window.addEventListener("harbor:account-provider-changed", onProviderChange);
     return () => window.removeEventListener("harbor:account-provider-changed", onProviderChange);
   }, [setNavStack]);
+  // Who signs in to Harbor on My profile goes on with the page of that account.
+  useEffect(
+    () =>
+      subscribeAuthor(() => {
+        const handle = currentAuthor()?.handle?.trim().toLowerCase();
+        if (!handle) return;
+        const standsIn = (f: Frame) => f.kind === "profile" && f.handle === OWN_PROFILE;
+        setNavStack((cur) =>
+          cur.some(standsIn) ? cur.map((f) => (standsIn(f) ? { ...f, handle } : f)) : cur,
+        );
+      }),
+    [setNavStack],
+  );
   useLayoutEffect(
     () => registerProfileDestination(() => (top.kind === "profile" ? top.handle : null)),
     [top],

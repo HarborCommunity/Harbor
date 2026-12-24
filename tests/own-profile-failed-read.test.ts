@@ -14,12 +14,19 @@ const { useProfile } = evaluateModule("src/views/profile/use-profile.ts", {
   "@/lib/active-profile-id": await import("../src/lib/active-profile-id.ts"),
   "@/lib/nuvio/nuvio-client": await import("../src/lib/nuvio/nuvio-client.ts"),
   "@/lib/nuvio/nuvio-profiles": await import("../src/lib/nuvio/nuvio-profiles.ts"),
+  "@/lib/social/open-profile": await import("../src/lib/social/open-profile.ts"),
   "./profile-api": await import("../src/views/profile/profile-api.ts"),
 });
 
-/** What the page of `handle` shows, with Nuvio in use, when Harbor's server answers `answer`. */
-async function openProfile(handle: string, answer: () => Response, signedIn: boolean) {
+/** What the page of `handle` shows when Harbor's server answers `answer`. */
+async function openProfile(
+  handle: string,
+  answer: () => Response,
+  signedIn: boolean,
+  provider = "nuvio",
+) {
   inNuvio([], []);
+  localStorage.setItem("harbor.account-provider", provider);
   if (signedIn) {
     const user = { id: "me", username: "me", handle: "me-and-myself" };
     localStorage.setItem("harbor.theme-session.nuvio", JSON.stringify({ token: "made-up", user }));
@@ -47,14 +54,20 @@ for (const kind of ["an answer 503", "no connection", "half an answer"]) {
   });
 }
 
-test("a profile that is gone is not shown as an empty one either", async () => {
-  const gone = () => new Response("", { status: 404 });
-  const { state, summary } = await openProfile("me-and-myself", gone, true);
-  assert.deepEqual([state, summary], ["empty", null]);
-});
+const gone = () => new Response("", { status: 404 });
+
+for (const handle of ["me-and-myself", "me"])
+  test(`a profile that is gone is not shown as an empty one either, as "${handle}"`, async () => {
+    const { state, summary } = await openProfile(handle, gone, true);
+    assert.deepEqual([state, summary], ["empty", null]);
+  });
 
 test("without a Harbor account the Nuvio profile stands in for it", async () => {
-  const gone = () => new Response("", { status: 404 });
-  const { state, summary } = await openProfile("one", gone, false);
+  const { state, summary } = await openProfile("me", gone, false);
   assert.deepEqual([state, summary?.alias, summary?.isOwner], ["ready", "One", true]);
+});
+
+test("without Nuvio nothing stands in for it", async () => {
+  const { state, summary } = await openProfile("me", gone, false, "stremio");
+  assert.deepEqual([state, summary], ["empty", null]);
 });
