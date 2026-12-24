@@ -44,6 +44,20 @@ test("a real answer sets the steps back to the start", (t) => {
   assert.equal(minutes(t, failures, "a"), 1);
 });
 
+test("a failure long after the last one is a new hiccup, with the short pause first", (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1_000 });
+  const failures = recentFailures();
+  failures.add("a");
+  minutes(t, failures, "a");
+  t.mock.timers.tick(59 * MINUTE);
+  failures.add("a");
+  assert.equal(minutes(t, failures, "a"), 5);
+  t.mock.timers.tick(60 * MINUTE);
+  assert.equal(failures.missed("a"), true);
+  failures.add("a");
+  assert.equal(minutes(t, failures, "a"), 1);
+});
+
 test("with the connection back, everything may be asked at once", (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: 1_000 });
   const page = new EventTarget();

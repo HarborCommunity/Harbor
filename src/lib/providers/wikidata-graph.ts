@@ -55,7 +55,7 @@ type Answers = {
 
 /**
  * `partial` misses an answer. It is asked for once more; an entry that stays half after that is
- * `settled`, since one of the questions may be too slow for Wikidata every time.
+ * `settled` for a day, since one of the questions may be too slow for Wikidata every time.
  */
 type Entry = GraphFacts & { partial?: true; settled?: true; answers?: Answers };
 
@@ -300,12 +300,15 @@ export async function fetchGraph(imdbId: string): Promise<Entry> {
     if (!crew || !sources || !siblings) {
       entry.partial = true;
       entry.answers = { crew, sources, siblings };
-      const wasHalf = last?.answers && Object.values(last.answers).some(Boolean);
-      if (last?.settled || wasHalf) entry.settled = true;
-      else failures.add(imdbId);
+      const secondTry = !last?.settled && Object.values(last?.answers ?? {}).some(Boolean);
+      if (secondTry) entry.settled = true;
     }
     lruSet(cache, imdbId, entry, CACHE_MAX);
-    if (!entry.partial || entry.settled) persistSoon();
+    if (entry.partial && !entry.settled) failures.add(imdbId);
+    else {
+      failures.answered(imdbId);
+      persistSoon();
+    }
     notify();
     return entry;
   })().finally(() => inflight.delete(imdbId));

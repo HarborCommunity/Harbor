@@ -61,7 +61,7 @@ test("the Simkl calendar is asked again when a list or a title did not come", as
   const plan = flaky(new Error("offline"), [{ type: "show", title: "Show", ids: { imdb: "tt1" } }]);
   const titles = flaky([], [episode("a")]);
   const { fetchSimklCalendar } = setUp(t, {
-    "./simkl/session": { isAuthenticated: () => true },
+    "./simkl/session": { getSession: () => ({ accessToken: "a", username: null }) },
     "./simkl/watchlist": { fetchWatchlist: plan.fetch, fetchWatchingItems: async () => [] },
     "./calendar-library": {
       resolveSavedCalendar: async (_c: unknown, _y: number, _m: number, opts: any) => {
@@ -79,4 +79,38 @@ test("the Simkl calendar is asked again when a list or a title did not come", as
   assert.equal(await count(), 0);
   t.mock.timers.tick(5 * LATER);
   assert.equal(await count(), 1);
+});
+
+test("each profile sees the Simkl calendar of its own account", async (t) => {
+  let account = "anna";
+  let arrive = () => {};
+  const slow = new Promise<void>((done) => (arrive = done));
+  const { fetchSimklCalendar } = setUp(t, {
+    "./simkl/session": { getSession: () => ({ accessToken: account, username: null }) },
+    "./simkl/watchlist": {
+      fetchWatchlist: async () => [{ type: "show", title: account, ids: { imdb: account } }],
+      fetchWatchingItems: async () => [],
+    },
+    "./calendar-library": {
+      resolveSavedCalendar: async ([show]: { id: string }[]) => {
+        if (show.id === "anna") await slow;
+        return [episode(show.id)];
+      },
+    },
+  });
+  const look = async (): Promise<string[]> => {
+    const items = await fetchSimklCalendar(2026, 9, { tmdbKey: "" });
+    return items.map((item: { id: string }) => item.id);
+  };
+  const first = look();
+  await turns();
+  account = "ben";
+  const second = look();
+  await turns();
+  arrive();
+  assert.deepEqual(await first, ["anna"]);
+  assert.deepEqual(await second, ["ben"], "while the other one is still loading");
+  assert.deepEqual(await look(), ["ben"]);
+  account = "anna";
+  assert.deepEqual(await look(), ["anna"]);
 });

@@ -95,6 +95,50 @@ test("a large library does not ask a dead TMDB for every title", async (t) => {
   assert.deepEqual(await look(), [160, 0]);
 });
 
+test("of a show that is in the library twice the upper one is shown", async (t) => {
+  const videos = [{ season: 1, episode: 1, released: day }];
+  const resolve = load(t, {
+    "./cinemeta": { meta: async (_type: string, id: string) => ({ name: id.slice(0, 3), videos }) },
+  });
+  const shown: string[][] = [];
+  const onProgress = (items: { id: string }[]) => shown.push(items.map((item) => item.id));
+  const all = list("series", ["tt1", "tt2a", "tt2b", "tt3", "tt4", "tt5"]);
+  const items = await resolve(all, 2026, 9, { tmdbKey: "", onProgress });
+  const expected = ["tt1", "tt2a", "tt3", "tt4", "tt5"].map((id) => `${id}:1:1`);
+  assert.deepEqual(
+    items.map((item: { id: string }) => item.id),
+    expected,
+  );
+  assert.deepEqual(shown.at(-1), expected);
+});
+
+const HALF_AN_HOUR = 30 * 60_000;
+
+test("the newest titles, that no service knows yet, do not make a service look dead", async (t) => {
+  const videos = [{ season: 1, episode: 1, released: day }];
+  const resolve = load(t, {
+    "./cinemeta": {
+      meta: async (_type: string, id: string) => (id > "tt106" ? { name: id, videos } : null),
+    },
+    "./providers/anizip": {
+      pickEpisodeTitle: () => null,
+      aniZipByKitsu: async (id: number) =>
+        id > 6 ? { titles: { en: `Anime ${id}` }, episodes: { 1: { airDate: day } } } : null,
+    },
+    "./providers/anime-mapping": { kitsuToAnilist: async () => null },
+  });
+  const shows = list("series", ["tt101", "tt102", "tt103", "tt104", "tt105", "tt106", "tt107"]);
+  const anime = list(
+    "series",
+    ids((i) => `kitsu:${i}`),
+  ).slice(0, 40);
+  const look = async (all: unknown[]) => (await resolve(all, 2026, 9, { tmdbKey: "" })).length;
+  assert.equal(await look(shows), 1);
+  assert.equal(await look([...anime, ...shows]), 35);
+  t.mock.timers.tick(HALF_AN_HOUR + 1);
+  assert.equal(await look([...anime, ...shows]), 35);
+});
+
 test("titles nobody knows do not keep the rest of the library out for good", async (t) => {
   const resolve = load(t, {
     "./providers/tmdb/tmdb-calendar": {
@@ -107,8 +151,11 @@ test("titles nobody knows do not keep the rest of the library out for good", asy
     ids((i) => `tmdb:movie:${i}`),
   );
   let found = 0;
-  for (let visit = 0; visit < 14 && !found; visit += 1)
+  for (let visit = 0; visit < 14 && !found; visit += 1) {
     found = (await resolve(all, 2026, 9, { tmdbKey: "key" })).length;
+    // As far apart as the looks for new episodes: every pause is over by then.
+    t.mock.timers.tick(HALF_AN_HOUR);
+  }
   assert.equal(found, 2);
 });
 

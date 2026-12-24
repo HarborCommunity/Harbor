@@ -19,6 +19,7 @@ import { CalendarConfigRail } from "./calendar/config/config-rail";
 import { buildActiveCount } from "./calendar/config/rail-sources";
 import { useCalendarData } from "./calendar/use-calendar-data";
 import { useAuth } from "@/lib/auth";
+import { useProfiles } from "@/lib/profiles";
 import { library, type LibraryItem } from "@/lib/stremio";
 import { useSettings } from "@/lib/settings";
 import { useTrakt } from "@/lib/trakt/provider";
@@ -56,6 +57,7 @@ export function CalendarView({
   const t = useT();
   const { settings, update } = useSettings();
   const { authKey } = useAuth();
+  const { activeId } = useProfiles();
   const [showAuth, setShowAuth] = useState(false);
   const { openSettings, openMeta } = useView();
   const today = useMemo(() => new Date(), []);
@@ -110,6 +112,7 @@ export function CalendarView({
 
   const { items, loading, error, progress } = useCalendarData({
     source,
+    profileId: activeId,
     authKey,
     traktConnected,
     simklConnected,
