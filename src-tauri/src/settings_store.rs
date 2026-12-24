@@ -1,3 +1,5 @@
+use serde_json::{Map, Value};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use tauri::Manager;
 
 fn settings_path(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
@@ -42,19 +44,75 @@ fn secrets_path(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
     Ok(dir.join("secrets.json"))
 }
 
-#[tauri::command]
-pub fn secrets_read(app: tauri::AppHandle) -> Result<Option<String>, String> {
-    let path = secrets_path(&app)?;
-    match std::fs::read_to_string(&path) {
+// Sign-ins the music connectors write themselves. The page sends its whole store and only knows these
+// as they were when it started, so what the file holds counts.
+const NATIVE_SECRETS: [&str; 2] = ["harbor.spotify.", "harbor.subsonic."];
+
+// Held from reading secrets.json to writing it, as the page and the connectors both change it.
+static SECRETS_LOCK: Mutex<()> = Mutex::new(());
+
+fn lock_secrets() -> MutexGuard<'static, ()> {
+    SECRETS_LOCK.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn is_native_secret(key: &str) -> bool {
+    NATIVE_SECRETS.iter().any(|prefix| key.starts_with(prefix))
+}
+
+fn read_secrets_file(path: &std::path::Path) -> Result<Option<String>, String> {
+    match std::fs::read_to_string(path) {
         Ok(s) => Ok(Some(s)),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(e.to_string()),
     }
 }
 
+fn parse_secrets(content: &str) -> Result<Map<String, Value>, String> {
+    if content.trim().is_empty() {
+        return Ok(Map::new());
+    }
+    serde_json::from_str(content).map_err(|e| format!("The saved sign-ins are not readable: {e}"))
+}
+
+fn write_page_secrets(path: &std::path::Path, content: &str) -> Result<(), String> {
+    let _guard = lock_secrets();
+    let Some(held) = read_secrets_file(path)?.and_then(|held| parse_secrets(&held).ok()) else {
+        return write_atomic(path, content);
+    };
+    let mut items = parse_secrets(content)?;
+    items.retain(|key, _| !is_native_secret(key));
+    items.extend(held.into_iter().filter(|(key, _)| is_native_secret(key)));
+    write_atomic(path, &Value::Object(items).to_string())
+}
+
+#[cfg(any(test, all(desktop, feature = "music")))]
+fn change_secrets_file(
+    path: &std::path::Path,
+    change: impl FnOnce(&mut Map<String, Value>),
+) -> Result<(), String> {
+    let _guard = lock_secrets();
+    let mut items = parse_secrets(&read_secrets_file(path)?.unwrap_or_default())?;
+    change(&mut items);
+    write_atomic(path, &Value::Object(items).to_string())
+}
+
+/// Changes sign-ins of the music connectors. Their keys must be listed in `NATIVE_SECRETS`.
+#[cfg(all(desktop, feature = "music"))]
+pub(crate) fn change_secrets(
+    app: &tauri::AppHandle,
+    change: impl FnOnce(&mut Map<String, Value>),
+) -> Result<(), String> {
+    change_secrets_file(&secrets_path(app)?, change)
+}
+
+#[tauri::command]
+pub fn secrets_read(app: tauri::AppHandle) -> Result<Option<String>, String> {
+    read_secrets_file(&secrets_path(&app)?)
+}
+
 #[tauri::command]
 pub fn secrets_write(app: tauri::AppHandle, content: String) -> Result<(), String> {
-    write_atomic(&secrets_path(&app)?, &content)
+    write_page_secrets(&secrets_path(&app)?, &content)
 }
 
 // Dev builds keep their own WebView storage, so they mirror it into their own file.
@@ -147,7 +205,8 @@ fn parse_bool_flag(json: &str, key: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{read_user_data_file, write_atomic};
+    use super::{change_secrets_file, read_user_data_file, write_atomic, write_page_secrets};
+    use serde_json::{json, Value};
 
     fn temp_dir(name: &str) -> std::path::PathBuf {
         let base = std::env::var_os("HARBOR_TEST_ROOT")
@@ -157,6 +216,83 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    const SPOTIFY: &str = "harbor.spotify.v1.credentials";
+    const NAVIDROME: &str = "harbor.subsonic.v1.token";
+    const TRAKT: &str = "harbor.trakt.session.v1";
+
+    fn stored(path: &std::path::Path) -> Value {
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn the_page_does_not_write_its_old_copy_over_a_music_sign_in() {
+        let dir = temp_dir("secrets-page");
+        let path = dir.join("secrets.json");
+        write_page_secrets(
+            &path,
+            &json!({ TRAKT: "old", NAVIDROME: "first" }).to_string(),
+        )
+        .unwrap();
+        // Signed in to Spotify and out of Navidrome after the page had read the file.
+        change_secrets_file(&path, |items| {
+            items.insert(SPOTIFY.into(), json!("made up"));
+            items.remove(NAVIDROME);
+        })
+        .unwrap();
+
+        let page = json!({ TRAKT: "renewed", NAVIDROME: "first", SPOTIFY: "older" }).to_string();
+        write_page_secrets(&path, &page).unwrap();
+        assert_eq!(
+            stored(&path),
+            json!({ TRAKT: "renewed", SPOTIFY: "made up" })
+        );
+
+        write_page_secrets(&path, "{}").unwrap();
+        assert_eq!(stored(&path), json!({ SPOTIFY: "made up" }));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_music_sign_in_does_not_replace_a_file_it_cannot_understand() {
+        let dir = temp_dir("secrets-broken");
+        let path = dir.join("secrets.json");
+        let add = |items: &mut serde_json::Map<String, Value>| {
+            items.insert(SPOTIFY.into(), json!("made up"));
+        };
+        std::fs::write(&path, r#"{"harbor.trakt"#).unwrap();
+        assert!(change_secrets_file(&path, add).is_err());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), r#"{"harbor.trakt"#);
+        for nothing in ["", "{}"] {
+            std::fs::write(&path, nothing).unwrap();
+            change_secrets_file(&path, add).unwrap();
+            assert_eq!(stored(&path), json!({ SPOTIFY: "made up" }));
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn writers_at_the_same_time_keep_each_others_sign_ins() {
+        let dir = temp_dir("secrets-both");
+        let path = dir.join("secrets.json");
+        std::thread::scope(|scope| {
+            for writer in 0..4 {
+                let path = &path;
+                scope.spawn(move || {
+                    for turn in 0..10 {
+                        let page = json!({ TRAKT: turn }).to_string();
+                        write_page_secrets(path, &page).unwrap();
+                        change_secrets_file(path, |items| {
+                            items.insert(format!("{SPOTIFY}.{writer}.{turn}"), json!(turn));
+                        })
+                        .unwrap();
+                    }
+                });
+            }
+        });
+        assert_eq!(stored(&path).as_object().unwrap().len(), 41);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
