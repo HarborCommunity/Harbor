@@ -4439,6 +4439,7 @@ html:not([data-input-modality="pointer"])
       .music-library-playlist-hero[tabindex="-1"],
       [data-search-overlay] input,
       [data-settings-search-field] input,
+      [data-tv-text-auto],
       .music-genre-search input,
       [data-plugins-search] input
     )
