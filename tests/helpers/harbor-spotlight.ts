@@ -9,15 +9,21 @@ export type SpotlightCalls = {
   priorities?: unknown[];
 };
 
+/** The wide picture's address, now or later, or an answer per title. */
+export type SpotlightWide =
+  | string
+  | Promise<string | undefined>
+  | ((meta: { background?: string }) => Promise<string | undefined>);
+
 const noop = () => {};
 
 /**
  * Harbor's real spotlight card with its imports replaced: opening, saving and the context menu
  * are recorded in `calls`; the wide picture lookup answers `wide`; text is `[key]`.
  */
-export function spotlightModule(calls: SpotlightCalls, wide?: string) {
+export function spotlightModule(calls: SpotlightCalls, wide?: SpotlightWide) {
   const saved = new Set<string>();
-  const artwork = Promise.resolve(wide);
+  const artwork = typeof wide === "function" ? wide : () => Promise.resolve(wide);
   return evaluateModule("src/themes/harbor/harbor-spotlight-card.tsx", {
     "lucide-react": { Check: () => null, Plus: () => null },
     "@/components/icons/play-filled": { Play: () => null },
@@ -27,10 +33,15 @@ export function spotlightModule(calls: SpotlightCalls, wide?: string) {
       useContextMenu: () => ({ open: (_e: unknown, target: unknown) => calls.menus.push(target) }),
     },
     "@/lib/expanding-card-artwork": {
-      expandingCardArtworkKey: (meta: { id: string }) => meta.id,
-      prepareExpandingCardArtwork: (_meta: unknown, _key: unknown, priority?: unknown) => {
+      expandingCardArtworkKey: (meta: { id: string; background?: string }) =>
+        `${meta.id}|${meta.background ?? ""}`,
+      prepareExpandingCardArtwork: (
+        meta: { background?: string },
+        _key: unknown,
+        priority?: unknown,
+      ) => {
         calls.priorities?.push(priority ?? "auto");
-        return artwork;
+        return artwork(meta);
       },
     },
     "@/lib/feed": {

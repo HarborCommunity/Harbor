@@ -13,17 +13,16 @@ import { useViewActions } from "@/lib/view";
 import { PosterFacts } from "./poster-facts";
 import { useHarborCardFacts } from "./use-card-facts";
 
-// Room the sharp poster takes at the start side while there is no wide picture: the card is a
-// size container, and the poster fills its height less two 14 px insets.
-const POSTER_ROOM = "calc(14px + (100cqh - 28px) * 2 / 3 + 20px)";
+// The wide picture's fade, and a moment more, before the poster behind it is taken away.
+const POSTER_LEAVES_MS = 600;
 // As tall as its row (Harbor's stylesheet stretches the cell to poster plus caption); never
-// lower than a poster.
+// lower than a poster. As a size container it never makes the row taller with its own text.
 const CARD_SIZE = { height: "100%", minHeight: "var(--row-poster-height)" } as const;
 
 /** A wide picture for one title, or nothing until one is ready (the poster stands in). */
 function useWidePicture(meta: Meta, tmdbKey: string): string | undefined {
   const key = expandingCardArtworkKey(meta, tmdbKey);
-  const [found, setFound] = useState<{ key: string; url: string } | null>(null);
+  const [found, setFound] = useState<{ id: string; url: string } | null>(null);
   // The key names every field the lookup reads; an equal meta in a new object asks nothing new.
   const metaRef = useRef(meta);
   metaRef.current = meta;
@@ -34,14 +33,15 @@ function useWidePicture(meta: Meta, tmdbKey: string): string | undefined {
     // picture must not go ahead of the posters the user is looking at.
     void prepareExpandingCardArtwork(current, tmdbKey)
       .then((url) => {
-        if (!cancelled && url && url !== current.poster) setFound({ key, url });
+        if (!cancelled && url && url !== current.poster) setFound({ id: current.id, url });
       })
       .catch(() => {});
     return () => {
       cancelled = true;
     };
   }, [key, tmdbKey]);
-  return found?.key === key ? found.url : undefined;
+  // By title, not by key: when its data grows, the picture it has stays until the next is ready.
+  return found?.id === meta.id ? found.url : undefined;
 }
 
 /**
@@ -81,8 +81,15 @@ export const HarborSpotlightCard = memo(function HarborSpotlightCard({
     meta.type === "series" ? "series" : "movie",
   );
   const wide = useWidePicture(meta, settings.tmdbKey);
+  // Both hold the title they are true for.
   const [wideLoaded, setWideLoaded] = useState<string | null>(null);
-  const wideShown = !!wide && wideLoaded === wide;
+  const [posterGone, setPosterGone] = useState<string | null>(null);
+  const wideShown = !!wide && wideLoaded === meta.id;
+  useEffect(() => {
+    if (!wideShown) return;
+    const timer = setTimeout(() => setPosterGone(meta.id), POSTER_LEAVES_MS);
+    return () => clearTimeout(timer);
+  }, [wideShown, meta.id]);
   const { facts } = useHarborCardFacts(meta, ref);
   const [, setSavedTick] = useState(0);
   const saved = actions ? actions.saved : isSaved(meta.id);
@@ -125,14 +132,26 @@ export const HarborSpotlightCard = memo(function HarborSpotlightCard({
       style={CARD_SIZE}
     >
       <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden">
-        {poster.src && !wideShown && (
-          <img
-            data-spotlight-blur
-            src={poster.src}
-            alt=""
-            decoding="async"
-            className="absolute inset-0 h-full w-full scale-[1.3] object-cover [filter:blur(18px)_saturate(1.2)]"
-          />
+        {/* Until there is a wide picture: the poster at the end side, melting into its own blur,
+            behind the text, so that the text keeps one place in every state. */}
+        {poster.src && posterGone !== meta.id && (
+          <>
+            <img
+              data-spotlight-blur
+              src={poster.src}
+              alt=""
+              decoding="async"
+              className="absolute inset-0 h-full w-full scale-[1.3] object-cover [filter:blur(18px)_saturate(1.2)]"
+            />
+            <img
+              data-spotlight-poster
+              src={poster.src}
+              alt=""
+              decoding="async"
+              onError={poster.onError}
+              className="absolute inset-y-0 end-0 aspect-[2/3] h-full object-cover [mask-image:linear-gradient(to_right,transparent,#000_55%)] rtl:[mask-image:linear-gradient(to_left,transparent,#000_55%)]"
+            />
+          </>
         )}
         {wide && (
           <img
@@ -140,7 +159,7 @@ export const HarborSpotlightCard = memo(function HarborSpotlightCard({
             src={wide}
             alt=""
             decoding="async"
-            onLoad={() => setWideLoaded(wide)}
+            onLoad={() => setWideLoaded(meta.id)}
             className="absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ease-out motion-reduce:transition-none"
             style={{ opacity: wideShown ? 1 : 0 }}
           />
@@ -149,20 +168,7 @@ export const HarborSpotlightCard = memo(function HarborSpotlightCard({
         <div className="absolute inset-0 bg-[linear-gradient(to_top,#060607f5_0%,#060607cc_38%,#06060766_62%,#06060700_88%)]" />
         <div className="absolute inset-0 bg-[linear-gradient(to_right,#060607b3_0%,#06060700_62%)] rtl:bg-[linear-gradient(to_left,#060607b3_0%,#06060700_62%)]" />
       </div>
-      {poster.src && !wideShown && (
-        <img
-          data-spotlight-poster
-          src={poster.src}
-          alt=""
-          decoding="async"
-          onError={poster.onError}
-          className="absolute start-3.5 top-3.5 bottom-3.5 z-[1] aspect-[2/3] rounded-md object-cover shadow-[0_6px_18px_#000a]"
-        />
-      )}
-      <div
-        className="relative z-[1] min-w-0 flex-1 py-[22px] pe-6 ps-6"
-        style={wideShown || !poster.src ? undefined : { paddingInlineStart: POSTER_ROOM }}
-      >
+      <div className="relative z-[1] min-w-0 flex-1 px-6 py-[22px]">
         <div className="flex max-w-[46ch] flex-col">
           <p className="line-clamp-2 font-display text-[30px] font-bold leading-[1.08] tracking-[-0.025em] text-ink">
             {meta.name}
