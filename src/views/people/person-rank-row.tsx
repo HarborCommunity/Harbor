@@ -67,10 +67,8 @@ export function PersonRankRow({
       style={{ containerType: "inline-size" }}
     >
       <div className="flex items-center gap-4 md:gap-5">
-        <div className="relative flex shrink-0 items-center">
-          <span className={`flex justify-end ${tier === "featured" ? "w-16" : "w-11"}`}>
-            <RankNumeral rank={person.rank} size={tier} />
-          </span>
+        <div className="relative flex shrink-0 items-center gap-2.5">
+          <RankNumeral rank={person.rank} size={tier} />
           <button
             type="button"
             onClick={() => onOpenPerson(person.id)}
@@ -78,7 +76,7 @@ export function PersonRankRow({
               name: person.name,
               rank: String(person.rank),
             })}
-            className={`relative z-10 -ms-3 shrink-0 overflow-hidden rounded-lg bg-elevated/60 ring-1 ring-edge-soft/60 no-press transition-[scale,box-shadow] duration-250 ease-out motion-safe:group-hover:scale-[1.04] motion-safe:group-hover:shadow-[0_18px_40px_-14px_rgba(0,0,0,0.55)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${faceSize}`}
+            className={`relative z-10 shrink-0 overflow-hidden rounded-lg bg-elevated/60 ring-1 ring-edge-soft/60 no-press transition-[scale,box-shadow] duration-250 ease-out motion-safe:group-hover:scale-[1.04] motion-safe:group-hover:shadow-[0_18px_40px_-14px_rgba(0,0,0,0.55)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${faceSize}`}
           >
             {photo ? (
               <img
