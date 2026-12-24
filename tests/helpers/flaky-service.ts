@@ -1,3 +1,4 @@
+import { mock } from "node:test";
 import { recentFailures } from "../../src/lib/recent-failures.ts";
 import { lruGet, lruSet } from "../../src/lib/cache.ts";
 
@@ -31,17 +32,38 @@ export async function turns(): Promise<void> {
   for (let turn = 0; turn < 50; turn += 1) await new Promise((done) => setImmediate(done));
 }
 
+const FRAME = 16;
+
 type Clock = {
   mock: { timers: { enable: (options: object) => void; tick: (ms: number) => void } };
 };
 
 /** Date and the timers of a page stand still until the test moves them with `t.mock.timers.tick`. */
-export function stopClock(t: Clock, window: object): void {
-  t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 1_000 });
+export function stopClock(t: Clock, window: object, now = 1_000): void {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"], now });
   Object.assign(window, {
     setTimeout: globalThis.setTimeout,
     clearTimeout: globalThis.clearTimeout,
   });
+}
+
+/** Stops the clock for a whole test file, and the pictures the page draws with it. */
+export function stopPage(window: object): void {
+  stopClock({ mock }, window, Date.UTC(2026, 0, 1));
+  const frames = {
+    requestAnimationFrame: (run: FrameRequestCallback) => setTimeout(() => run(Date.now()), FRAME),
+    cancelAnimationFrame: (id: number) => clearTimeout(id),
+  };
+  Object.assign(window, frames);
+  Object.assign(globalThis, frames);
+}
+
+/** Moves the clock of `stopPage` on, a picture at a time: one timer may set the next. */
+export async function pass(ms: number): Promise<void> {
+  for (let left = ms; left > 0; left -= FRAME) {
+    mock.timers.tick(Math.min(left, FRAME));
+    await turns();
+  }
 }
 
 /** The small modules most caches are built from, as they are. */

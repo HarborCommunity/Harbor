@@ -4,6 +4,7 @@ import { registerHooks } from "node:module";
 import { fileURLToPath } from "node:url";
 import { useState, type ReactNode } from "react";
 import ts from "typescript";
+import { pass, stopPage } from "./flaky-service.ts";
 import { act, renderElement } from "./picker-dom.tsx";
 
 // Modules that Node cannot load by itself. No window needs what is in them to be opened or closed.
@@ -61,7 +62,8 @@ own.scrollTo = (() => {}) as never;
 document.hasFocus = () => true;
 document.head.innerHTML = `<style>.hidden:not([class*="sm:"]), .invisible { display: none }</style>`;
 
-export const settle = () => act(async () => new Promise((done) => setTimeout(done, 40)));
+stopPage(window);
+export const settle = (ms = 40) => act(() => pass(ms));
 
 /** What the keys are on: its name, its text, what stands in the empty field, or what it is. */
 export function named(): string {

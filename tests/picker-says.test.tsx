@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { ScoredStream } from "@/lib/streams/types";
+import { stopClock } from "./helpers/flaky-service.ts";
 import { act, FILM, renderElement, source } from "./helpers/picker-dom.tsx";
 
 // The turning wheel draws on a canvas while it is loaded, and jsdom has none.
@@ -30,7 +31,11 @@ const film = (name: string, partial: Partial<ScoredStream> = {}) =>
   source(`Dune.2021.1080p.WEB.x264-${name}.mkv`, { size: 3e9, ...partial });
 const ready = film("READY", { infoHash: null, url: "http://x.invalid/1.mkv" } as never);
 const cached = film("CACHED", { cached: { torbox: true } } as never);
-const waits = film("WAITS", { infoHash: null, url: "http://x.invalid/2.mkv", name: "[TB download] A" } as never);
+const waits = film("WAITS", {
+  infoHash: null,
+  url: "http://x.invalid/2.mkv",
+  name: "[TB download] A",
+} as never);
 const torrent = film("TORRENT");
 const rejected = (...reasons: string[]) =>
   reasons.map((reason) => ({ stream: torrent, reason })) as never[];
@@ -78,7 +83,10 @@ test("a quiet line says how many sources are hidden and why, and can show them",
   assert.match(said, /3 hidden/);
   assert.match(said, /2 wrong title/);
   assert.equal(all, 1);
-  assert.equal(await shown(<HiddenSources rejected={rejected("addon-status-card")} onShowAll={none} />, words), "");
+  assert.equal(
+    await shown(<HiddenSources rejected={rejected("addon-status-card")} onShowAll={none} />, words),
+    "",
+  );
 });
 
 test("the small look counts as ready what starts at once", async () => {
@@ -98,7 +106,10 @@ test("a tile says Instant only when its source starts at once", async () => {
       byTier={{ "4K_HDR": ready, "1080p": waits, "720p": torrent } as never}
       debrids={[]}
     />,
-    () => [...document.querySelectorAll("button")].map((tile) => /Instant|Cached|Cache/.exec(tile.textContent!)?.[0]),
+    () =>
+      [...document.querySelectorAll("button")].map(
+        (tile) => /Instant|Cached|Cache/.exec(tile.textContent!)?.[0],
+      ),
   );
   assert.deepEqual(said, ["Instant", "Cache", "Cache"]);
 });
@@ -119,7 +130,10 @@ test("rows of the small look with one name show the file that tells them apart",
       resolvingId={null}
       showName="Dune"
     />,
-    () => [...document.querySelectorAll("li")].map((row) => /-(ONE|TWO|THREE)\.mkv/.test(row.textContent!)),
+    () =>
+      [...document.querySelectorAll("li")].map((row) =>
+        /-(ONE|TWO|THREE)\.mkv/.test(row.textContent!),
+      ),
   );
   assert.deepEqual(said, [true, true, false]);
 });
@@ -153,9 +167,15 @@ const ladder = (more: object) => (
 test("a single source is doubted only when its name is not the title's", async () => {
   assert.equal(await shown(ladder({}), words), "");
   const other = source("Arrakis.Rising.2019.1080p.WEB.x264-AB.mkv");
-  assert.match(await shown(ladder({ streams: [other], result: result([other]) }), words), /may not match/);
+  assert.match(
+    await shown(ladder({ streams: [other], result: result([other]) }), words),
+    /may not match/,
+  );
   assert.equal(
-    await shown(ladder({ streams: [other], result: result([other]), otherTitles: ["Arrakis Rising"] }), words),
+    await shown(
+      ladder({ streams: [other], result: result([other]), otherTitles: ["Arrakis Rising"] }),
+      words,
+    ),
     "",
   );
 });
@@ -164,26 +184,34 @@ test("with an add-on that is down or silent, nothing says that there are no sour
   const nothing = { allCount: 0, rawCount: 0, streams: [] };
   for (const debridCount of [0, 1]) {
     const down = await shown(
-      ladder({ ...nothing, debridCount, result: result([], { addonErrors: [{ name: "Torrentio", code: "http" }] }) }),
+      ladder({
+        ...nothing,
+        debridCount,
+        result: result([], { addonErrors: [{ name: "Torrentio", code: "http" }] }),
+      }),
       words,
     );
     assert.match(down, /Torrentio could not be reached/);
     assert.doesNotMatch(down, /got nothing back|No playable streams/);
-    const silent = await shown(ladder({ ...nothing, debridCount, result: result([]), silent: ["Comet"] }), words);
+    const silent = await shown(
+      ladder({ ...nothing, debridCount, result: result([]), silent: ["Comet"] }),
+      words,
+    );
     assert.match(silent, /Still waiting for Comet/);
     assert.doesNotMatch(silent, /got nothing back|No playable streams/);
   }
   assert.match(await shown(ladder({ ...nothing, result: result([]) }), words), /got nothing back/);
 });
 
-test("that Harbor waits for an add-on is said only after a moment", async () => {
+test("that Harbor waits for an add-on is said only after a moment", async (t) => {
+  stopClock(t, window);
   await shown(
     <CompanionProfilesProvider>
       <AutoPlayTransition meta={FILM} resolving={false} waitingFor="Comet" onCancel={none} />
     </CompanionProfilesProvider>,
     async () => {
       assert.doesNotMatch(words(), /Comet|Keeping/);
-      await act(() => new Promise((done) => setTimeout(done, 900)));
+      await act(() => t.mock.timers.tick(900));
       assert.match(words(), /Comet/);
       assert.match(words(), /Keeping the source/);
     },

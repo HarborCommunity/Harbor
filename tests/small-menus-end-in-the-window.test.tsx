@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { stopClock } from "./helpers/flaky-service.ts";
 import { evaluateModule, quietImports, withDomPage } from "./helpers/module-dom.ts";
 
 const nothing = () => {};
@@ -39,8 +40,9 @@ test("the menu of a channel list ends in a low window", () =>
     assert.match(className, /max-h-\[calc\(100vh-12px\)\].*overflow-y-auto/);
   }));
 
-test("the card of an episode in a strip ends in the window, however high it is", () =>
+test("the card of an episode in a strip ends in the window, however high it is", (t) =>
   withDomPage(async ({ document, window, act, render }) => {
+    stopClock(t, window);
     const Card = part("src/views/detail/episode-strip.tsx", "EpisodeStripCard", {
       "@/lib/settings": { useSettings: () => ({ settings: {} }) },
       "@/lib/view": { useView: () => ({ openEpisodeDetail: nothing }) },
@@ -55,9 +57,9 @@ test("the card of an episode in a strip ends in the window, however high it is",
     );
     const card = document.querySelector<HTMLElement>("[data-ep]")!;
     card.getBoundingClientRect = () => at(420, 230, 320);
-    await act(async () => {
+    await act(() => {
       card.dispatchEvent(new window.MouseEvent("mouseover", { bubbles: true }));
-      await new Promise((done) => setTimeout(done, 280));
+      t.mock.timers.tick(280);
     });
     const { style, className } = document.querySelector<HTMLElement>("#root .fixed")!;
     Object.defineProperty(window.HTMLElement.prototype, "offsetHeight", own);

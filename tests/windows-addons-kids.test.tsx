@@ -188,7 +188,7 @@ test("the first start takes the keys after its picture, and Back goes one step b
     assert.ok(onTop()?.getAttribute("aria-label"));
     await press("Escape");
     assert.equal(left, 0);
-    await act(() => new Promise((done) => setTimeout(done, 2700)));
+    await settle(2700);
     await settle();
     assert.equal(named(), "Continue");
     await press("Escape");

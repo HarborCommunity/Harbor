@@ -4,6 +4,7 @@ import { JSDOM, VirtualConsole } from "jsdom";
 import * as React from "react";
 import { act } from "react";
 import type { Root } from "react-dom/client";
+import { pass, stopPage } from "./helpers/flaky-service.ts";
 
 const pageErrors: unknown[] = [];
 const virtualConsole = new VirtualConsole();
@@ -56,6 +57,8 @@ shape.getClientRects = function (this: HTMLElement) {
 const { createRoot } = await import("react-dom/client");
 const { dispatchTvNav, focusTvPageDefault, turnTvPage, useKeyboardNavigation } =
   await import("../src/lib/keyboard-navigation.ts");
+
+stopPage(dom.window);
 
 let root: Root | null = null;
 
@@ -786,7 +789,7 @@ function Window({ steps = 1, deaf = false }: { steps?: number; deaf?: boolean })
     </div>
   );
 }
-const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 450)));
+const settle = () => act(() => pass(450));
 
 for (const way of ["key", "remote"]) {
   test(`Back closes the window over a page and leaves the page alone (${way})`, async () => {
@@ -827,8 +830,13 @@ function Ticking() {
   const clock = React.useRef<HTMLParagraphElement>(null);
   React.useEffect(() => {
     let n = 0;
-    const id = setInterval(() => (clock.current!.textContent = `${++n} / 15 s`), 100);
-    return () => clearInterval(id);
+    let id = 0;
+    const tick = () => {
+      clock.current!.textContent = `${++n} / 15 s`;
+      id = window.setTimeout(tick, 100);
+    };
+    tick();
+    return () => window.clearTimeout(id);
   }, []);
   return (
     <div role="dialog" aria-modal="true" id="window">
