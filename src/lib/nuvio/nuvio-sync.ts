@@ -2938,6 +2938,8 @@ export async function pullAddonsFromNuvio(
 }
 
 const NUVIO_MANIFEST_CACHE_PREFIX = "harbor.nuvio.manifest_cache.v1.";
+const NUVIO_MANIFEST_REFRESH_MS = 10 * 60_000;
+const manifestCheckedAt = new Map<string, number>();
 const inflightAddonFetch = new Map<string, Promise<Addon[]>>();
 
 function getCachedNuvioManifest(url: string): Addon["manifest"] | null {
@@ -2952,12 +2954,34 @@ function getCachedNuvioManifest(url: string): Addon["manifest"] | null {
   }
 }
 
-function setCachedNuvioManifest(url: string, manifest: Addon["manifest"]): void {
+export function setCachedNuvioManifest(url: string, manifest: Addon["manifest"]): void {
+  manifestCheckedAt.set(url, Date.now());
   try {
     if (typeof localStorage !== "undefined") {
       localStorage.setItem(`${NUVIO_MANIFEST_CACHE_PREFIX}${url}`, JSON.stringify(manifest));
     }
   } catch {}
+}
+
+/** Replaces saved manifests that changed at the same address and announces them together. */
+async function refreshNuvioManifests(addons: Addon[]): Promise<void> {
+  const now = Date.now();
+  const due = addons.filter(
+    (a) => now - (manifestCheckedAt.get(a.transportUrl) ?? 0) >= NUVIO_MANIFEST_REFRESH_MS,
+  );
+  for (const a of due) manifestCheckedAt.set(a.transportUrl, now);
+  const changed = await Promise.all(
+    due.map(async ({ transportUrl, manifest }) => {
+      const fresh = await fetchManifestAt(transportUrl).catch(() => null);
+      if (!fresh || JSON.stringify(fresh) === JSON.stringify(manifest)) return false;
+      setCachedNuvioManifest(transportUrl, fresh);
+      return true;
+    }),
+  );
+  if (!changed.includes(true)) return;
+  // A list still loading may hold the old manifests, so the reload must not share it.
+  inflightAddonFetch.clear();
+  window.dispatchEvent(new CustomEvent("harbor:nuvio-addons-changed"));
 }
 
 /**
@@ -2990,14 +3014,14 @@ export function fetchNuvioAddons(harborProfileId?: string | number): Promise<Add
     const activeItems = items.filter((n) => n.enabled !== false);
     if (activeItems.length === 0) return [];
 
+    const saved: Addon[] = [];
     const addons: Addon[] = await Promise.all(
       activeItems.map(async (n): Promise<Addon> => {
         const cached = getCachedNuvioManifest(n.url);
         if (cached) {
-          return {
-            transportUrl: n.url,
-            manifest: cached,
-          };
+          const addon = { transportUrl: n.url, manifest: cached };
+          saved.push(addon);
+          return addon;
         }
         let manifest: Addon["manifest"] = {
           id: n.url,
@@ -3018,6 +3042,7 @@ export function fetchNuvioAddons(harborProfileId?: string | number): Promise<Add
     );
 
     recordNuvioAddons(addons);
+    void refreshNuvioManifests(saved);
     return addons;
   })();
   const tracked = run.finally(() => {
