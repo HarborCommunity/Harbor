@@ -59,7 +59,8 @@ export function BrandBrowse({ filter }: { filter: Browsed }) {
   const [items, setItems] = useState<Meta[] | null>(null);
   const [page, setPage] = useState(1);
   const [done, setDone] = useState(false);
-  const busy = useRef(false);
+  /** The filters whose films are on their way: an answer to any others comes too late. */
+  const busy = useRef<Record<string, string> | null>(null);
   const sentinel = useRef<HTMLDivElement>(null);
 
   const key = browseDiscoverKey(filter.kind);
@@ -92,10 +93,11 @@ export function BrandBrowse({ filter }: { filter: Browsed }) {
 
   const load = useCallback(
     (next: number) => {
-      if (!settings.tmdbKey || busy.current || done) return;
-      busy.current = true;
+      if (!settings.tmdbKey || busy.current === params || done) return;
+      busy.current = params;
       void tmdbDiscover(settings.tmdbKey, mediaType, { ...params, page: String(next) })
         .then((res) => {
+          if (busy.current !== params) return;
           setItems((prev) => {
             const seen = new Set((prev ?? []).map((m) => m.id));
             return [...(prev ?? []), ...res.filter((m) => !seen.has(m.id))];
@@ -103,9 +105,11 @@ export function BrandBrowse({ filter }: { filter: Browsed }) {
           setPage(next);
           if (res.length < 20) setDone(true);
         })
-        .catch(() => setDone(true))
+        .catch(() => {
+          if (busy.current === params) setDone(true);
+        })
         .finally(() => {
-          busy.current = false;
+          if (busy.current === params) busy.current = null;
         });
     },
     [settings.tmdbKey, mediaType, params, done],
