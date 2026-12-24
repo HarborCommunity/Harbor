@@ -85,7 +85,7 @@ export function PeopleRankList({
   const row = (person: Person, index: number): ReactNode => (
     <li
       key={person.id}
-      className="animate-in fade-in slide-in-from-bottom-1 duration-250 motion-reduce:animate-none"
+      className="scroll-mt-40 animate-in fade-in slide-in-from-bottom-1 duration-250 motion-reduce:animate-none"
       style={{ animationDelay: `${Math.min(index % BATCH, STAGGER_CAP) * STAGGER_STEP}ms` }}
     >
       <PersonRankRow
