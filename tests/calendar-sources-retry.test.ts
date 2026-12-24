@@ -81,7 +81,7 @@ test("the Simkl calendar is asked again when a list or a title did not come", as
   assert.equal(await count(), 1);
 });
 
-test("each profile sees the Simkl calendar of its own account", async (t) => {
+test("whoever connects another Simkl account does not see the calendar of the last one", async (t) => {
   let account: string | null = "anna";
   let arrive = () => {};
   const slow = new Promise<void>((done) => (arrive = done));
