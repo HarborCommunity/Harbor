@@ -240,7 +240,8 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"])
   border-block: 1px solid transparent;
   border-radius: 14px;
   background-clip: padding-box;
-  transition-property: background-color, color;
+  /* The mouse crosses one place after the other: their fades kept a slow PC busy all the way. */
+  transition: none;
   color: var(--color-ink-muted);
   font-size: 15px;
   font-weight: 500;

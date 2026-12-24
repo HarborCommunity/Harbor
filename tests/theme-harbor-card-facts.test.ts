@@ -26,7 +26,8 @@ function setup(settingsPatch: Record<string, unknown> = {}, sharedPatch = {}) {
     "@/components/use-card-score-state": {
       useCardScoreState: (args: Record<string, unknown>) => {
         seen.score.push(args);
-        return { cardBadges: [{ kind: "rating", source: "mal", value: "8.1" }] };
+        const cardBadges = [{ kind: "rating", source: "mal", value: "8.1" }];
+        return { cardBadges, ratingPending: "asked" };
       },
     },
     "@/components/use-card-shared-state": {
@@ -86,6 +87,7 @@ test("the state the facts are built from: anime award, film award, rerun, marks"
   assert.equal(a.facts.state.animeWin.categoryName, "Best Score");
   assert.equal(a.facts.state.classicWin, null);
   assert.equal(a.facts.state.hasDub, true);
+  assert.equal(a.facts.state.ratingPending, "asked");
   assert.deepEqual(a.marks, { watched: true, inWatchlist: false, inLocalLibrary: false });
 
   const f = setup({}, { rerun: true, inCinema: true }).hook.render(film);

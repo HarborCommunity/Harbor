@@ -119,6 +119,7 @@ test("facts follow the card's own state and the settings that hide badges", () =
       { kind: "rating", source: "mal", value: "8.5" },
       { kind: "rt", value: 90 },
     ],
+    ratingPending: false,
     isNew: true,
     rerun: false,
     inCinema: false,
@@ -158,6 +159,10 @@ test("facts follow the card's own state and the settings that hide badges", () =
     posterFactsFrom({ ...base, badges: [{ kind: "letterboxd", value: 7.6 }] }).score,
     "3.8",
   );
+  // Simkl counts to ten like the star's other sources, so its number keeps its decimal here.
+  assert.equal(posterFactsFrom({ ...base, badges: [{ kind: "simkl", value: 7.36 }] }).score, "7.4");
+  // No number that the IMDb rating would replace a moment later.
+  assert.equal(posterFactsFrom({ ...base, ratingPending: true }).score, undefined);
   const classic = posterFactsFrom({
     ...base,
     animeWin: null,
@@ -171,6 +176,7 @@ type CardSetup = {
   harbor: boolean;
   settings?: Record<string, unknown>;
   badges?: unknown[];
+  ratingPending?: boolean;
   shared?: Record<string, unknown>;
   kids?: boolean;
 };
@@ -232,6 +238,7 @@ async function renderPoster(setup: CardSetup, check: (root: HTMLElement) => void
       useCardScoreState: () => ({
         cardRating: "8.5",
         cardBadges: setup.badges ?? [{ kind: "rating", source: "mal", value: "8.5" }],
+        ratingPending: setup.ratingPending ?? false,
       }),
     },
     "@/lib/providers/rpdb": {
@@ -384,6 +391,12 @@ test("on: only state marks stay on the poster and the facts move under the title
     const title = root.querySelector("[data-poster-card-caption] p") as HTMLElement;
     assert.equal(title.style.fontSize, "13.5px");
     assert.match(title.className, /font-semibold/);
+  });
+});
+
+test("on: no score is shown while the card's rating is looked up", async () => {
+  await renderPoster({ harbor: true, ratingPending: true }, (root) => {
+    assert.ok(!root.querySelector("[data-poster-facts] [data-star]"));
   });
 });
 

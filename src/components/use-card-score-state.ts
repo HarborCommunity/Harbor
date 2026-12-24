@@ -8,7 +8,7 @@ import { tmdbIdFromImdb, tmdbImdbId, useTmdbVote } from "@/lib/providers/tmdb";
 import { needsImdbForPoster, needsTmdbForPoster } from "@/lib/providers/rpdb";
 import { useSimklCardScores, useSimklCardScoresByAnimeId } from "@/lib/simkl/ratings";
 import type { CardBadge } from "@/components/card-score-stack";
-import { harborImdbTitle } from "@/lib/providers/harbor-imdb";
+import { harborImdbTitle, harborImdbTitleCached } from "@/lib/providers/harbor-imdb";
 import { isCardAnimeId } from "@/lib/card-anime";
 import { observe, observeSettled } from "@/lib/visibility";
 import { useProfiledEffect } from "@/components/profiled";
@@ -19,6 +19,17 @@ import { runAfterScroll } from "@/lib/scroll-activity";
 // useful but not urgent, so keep its bursts serialized instead of firing one
 // request per card at once.
 const ratingLookups = createRequestScheduler({ concurrency: 4 });
+
+/** Harbor's own rating: undefined until its look-up has answered, null when it has none. */
+type HarborRating = string | null | undefined;
+
+const ratingText = (rating: number | null) => rating?.toFixed(1) ?? null;
+
+/** What an earlier look-up answered, so a card that comes back does not wait for it again. */
+function knownRating(tt: string | undefined): HarborRating {
+  const known = tt ? harborImdbTitleCached(tt) : undefined;
+  return known === undefined ? undefined : ratingText(known);
+}
 
 export function useCardScoreState<T extends HTMLElement>({
   meta,
@@ -43,8 +54,13 @@ export function useCardScoreState<T extends HTMLElement>({
   const wantCinemetaRating = settings.showImdbBadge && !isAnime && !hasInlineImdb;
   const wantAnimeImdb =
     isAnime && settings.showMalBadge && settings.animeCardRating === "imdb" && !!animeImdbId;
-  const ratingTt = isAnime ? (wantAnimeImdb ? animeImdbId : undefined) : imdbId;
-  const [harborRating, setHarborRating] = useState<string>();
+  // A Cinemeta card (`tt` id) displays its own inline rating, so the Harbor
+  // request adds nothing. A TMDB/addon card can carry an imdbRating it cannot
+  // display; skipping the fallback there left the IMDb badge empty.
+  const wantHarborRating = isAnime ? wantAnimeImdb : settings.showImdbBadge && !hasInlineImdb;
+  const lookupId = isAnime ? animeImdbId : imdbId;
+  const ratingTt = wantHarborRating && lookupId?.startsWith("tt") ? lookupId : undefined;
+  const [harborRating, setHarborRating] = useState(() => knownRating(ratingTt));
   const wantBatchScores =
     settings.showPopcornBadge ||
     settings.showMetacriticBadge ||
@@ -74,34 +90,28 @@ export function useCardScoreState<T extends HTMLElement>({
   useProfiledEffect(
     "card.rating",
     () => {
-      setHarborRating(undefined);
-      if (!ratingTt?.startsWith("tt")) return;
-      if (isAnime ? !settings.showMalBadge : !settings.showImdbBadge) return;
-      // A Cinemeta card (`tt` id) displays its own inline rating, so the Harbor
-      // request adds nothing. A TMDB/addon card can carry an imdbRating it cannot
-      // display; skipping the fallback there left the IMDb badge empty.
-      if (!isAnime && hasInlineImdb) return;
+      setHarborRating(knownRating(ratingTt));
+      if (!ratingTt || harborImdbTitleCached(ratingTt) !== undefined) return;
       const element = cardRef.current;
       if (!element) return;
       let cancelled = false;
       const off = observeSettled(element, () => {
         ratingLookups
           .schedule(ratingTt, () => harborImdbTitle(ratingTt))
+          .catch(() => null)
           .then((rating) => {
-            if (!cancelled && rating != null) {
-              runAfterScroll(() => {
-                if (!cancelled) startTransition(() => setHarborRating(rating.toFixed(1)));
-              });
-            }
-          })
-          .catch(() => {});
+            if (cancelled) return;
+            runAfterScroll(() => {
+              if (!cancelled) startTransition(() => setHarborRating(ratingText(rating)));
+            });
+          });
       });
       return () => {
         cancelled = true;
         off();
       };
     },
-    [ratingTt, isAnime, settings.showImdbBadge, settings.showMalBadge, cardRef, meta.imdbRating],
+    [ratingTt, cardRef],
   );
 
   useEffect(() => {
@@ -185,6 +195,11 @@ export function useCardScoreState<T extends HTMLElement>({
     : animeRating;
   const resolvedAnimeSource: "imdb" | "mal" =
     wantAnimeImdb && (harborRating || animeOmdb?.imdbRating || animeCinemeta) ? "imdb" : "mal";
+  // Another source's number leads the badges until the IMDb rating is there.
+  const ratingPending =
+    !!ratingTt &&
+    harborRating === undefined &&
+    !(isAnime ? resolvedAnimeSource === "imdb" : cardImdbValue);
   const cardRating = isAnime
     ? settings.showMalBadge
       ? resolvedAnimeRating
@@ -220,5 +235,5 @@ export function useCardScoreState<T extends HTMLElement>({
   if (settings.showTraktBadge && cardScores?.trakt != null)
     cardBadges.push({ kind: "trakt", value: cardScores.trakt });
 
-  return { cardRating, cardBadges };
+  return { cardRating, cardBadges, ratingPending };
 }
