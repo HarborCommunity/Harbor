@@ -733,7 +733,8 @@ export function Row({
     };
     track.addEventListener("wheel", onWheel, { passive: true });
     track.addEventListener("pointerdown", markInteracted);
-    track.addEventListener("keydown", markInteracted);
+    // Not keydown: the app takes the arrow keys before they get here, and a gamepad sends none.
+    track.addEventListener("focusin", markInteracted);
     let resetRaf: number | null = null;
     const onReset = (e: Event) => {
       const detail = (e as CustomEvent<{ prefix?: string }>).detail;
@@ -766,7 +767,7 @@ export function Row({
       track.removeEventListener("scroll", onScroll);
       track.removeEventListener("wheel", onWheel);
       track.removeEventListener("pointerdown", markInteracted);
-      track.removeEventListener("keydown", markInteracted);
+      track.removeEventListener("focusin", markInteracted);
       window.removeEventListener("harbor:reset-row-scrolls", onReset);
       if (saveTimer != null) window.clearTimeout(saveTimer);
       if (wheelSettle != null) window.clearTimeout(wheelSettle);
