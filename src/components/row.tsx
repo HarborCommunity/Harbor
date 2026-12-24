@@ -20,12 +20,16 @@ import { ThreeLiquidGlassSurface } from "@/components/ThreeLiquidGlassSurface";
 import { NavChevron } from "./nav-arrow";
 import { useT, useUiLanguage, isRtl as checkRtl } from "@/lib/i18n";
 import { useSettings } from "@/lib/settings";
-import { useViewActions } from "@/lib/view";
+import { FIND_ROW_PLACES, KEEP_ROW_PLACES, useViewActions } from "@/lib/view";
 import { resetPosterDock as resetPosterDockItems, updatePosterDock } from "@/lib/poster-dock";
 import { scrollDeltaToRevealCard } from "@/lib/poster-backdrop-expansion";
 import { RowCardExpansionProvider } from "@/components/row-card-expansion";
 
 const GAP = 20;
+
+// Not every covered page has the mark. Those that have it need no look at the styles.
+const isCovered = (track: Element) =>
+  track.closest("[data-layer-inactive]") !== null || track.checkVisibility?.() === false;
 
 function columnSpan(value?: string): number {
   const span = value?.match(/span\s+(\d+)/)?.[1];
@@ -485,6 +489,9 @@ export function Row({
   }, []);
   const readPos = (el: HTMLDivElement) => {
     const pos = rtl ? -el.scrollLeft : el.scrollLeft;
+    // A row on a covered page has no layout and says 0. It still stands where it stood.
+    if (pos === 0 && lastScrollPosRef.current !== 0 && isCovered(el))
+      return lastScrollPosRef.current;
     lastScrollPosRef.current = pos;
     return pos;
   };
@@ -693,15 +700,20 @@ export function Row({
       scheduleMeasure();
     });
     let saveTimer: number | null = null;
+    const cancelSave = () => {
+      if (saveTimer != null) window.clearTimeout(saveTimer);
+      saveTimer = null;
+    };
+    const savePlace = () => {
+      cancelSave();
+      if (memoryKey) rememberRowScroll(memoryKey, lastScrollPosRef.current);
+    };
     const onScroll = () => {
       readPos(track);
       scheduleMeasure();
       if (!memoryKey) return;
-      if (saveTimer != null) window.clearTimeout(saveTimer);
-      saveTimer = window.setTimeout(() => {
-        saveTimer = null;
-        rememberRowScroll(memoryKey, readPos(track));
-      }, 200);
+      cancelSave();
+      saveTimer = window.setTimeout(savePlace, 200);
     };
     track.addEventListener("scroll", onScroll, { passive: true });
     const markInteracted = () => {
@@ -731,6 +743,25 @@ export function Row({
         glideTo(track, target, true);
       }, 200);
     };
+    // A row that has not looked for its place yet has none to tell and still looks by itself.
+    const hasPlace = () => restoredRef.current && !isCovered(track);
+    const onKeepPlaces = (e: Event) => {
+      if (!memoryKey || !hasPlace()) return;
+      savePlace();
+      (e as CustomEvent<Map<string, number>>).detail.set(memoryKey, lastScrollPosRef.current);
+    };
+    const onFindPlaces = () => {
+      if (!memoryKey || !hasPlace()) return;
+      const place = recallRowScroll(memoryKey) ?? 0;
+      if (Math.abs(place - lastScrollPosRef.current) < 1) return;
+      cancelGlide();
+      track.style.scrollSnapType = "";
+      track.style.scrollBehavior = "";
+      writePos(track, place);
+      userInteractedRef.current = place > 0;
+    };
+    window.addEventListener(KEEP_ROW_PLACES, onKeepPlaces);
+    window.addEventListener(FIND_ROW_PLACES, onFindPlaces);
     track.addEventListener("wheel", onWheel, { passive: true });
     track.addEventListener("pointerdown", markInteracted);
     track.addEventListener("keydown", markInteracted);
@@ -747,10 +778,7 @@ export function Row({
       if (resetRaf != null) return;
       resetRaf = requestAnimationFrame(() => {
         resetRaf = null;
-        if (saveTimer != null) {
-          window.clearTimeout(saveTimer);
-          saveTimer = null;
-        }
+        cancelSave();
         writePos(track, 0);
         if (memoryKey) rememberRowScroll(memoryKey, 0);
         userInteractedRef.current = false;
@@ -768,14 +796,13 @@ export function Row({
       track.removeEventListener("pointerdown", markInteracted);
       track.removeEventListener("keydown", markInteracted);
       window.removeEventListener("harbor:reset-row-scrolls", onReset);
-      if (saveTimer != null) window.clearTimeout(saveTimer);
+      window.removeEventListener(KEEP_ROW_PLACES, onKeepPlaces);
+      window.removeEventListener(FIND_ROW_PLACES, onFindPlaces);
       if (wheelSettle != null) window.clearTimeout(wheelSettle);
       if (rafId.current != null) cancelAnimationFrame(rafId.current);
-      if (memoryKey && lastScrollPosRef.current > 0) {
-        rememberRowScroll(memoryKey, lastScrollPosRef.current);
-      }
+      if (saveTimer != null) savePlace();
     };
-  }, [scrollKey, memoryKey, rememberRowScroll, scheduleMeasure]);
+  }, [scrollKey, memoryKey, recallRowScroll, rememberRowScroll, scheduleMeasure]);
 
   const scroll = (dir: -1 | 1) => {
     const el = trackRef.current;
