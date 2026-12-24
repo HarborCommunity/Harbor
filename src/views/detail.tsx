@@ -2881,43 +2881,6 @@ function DetailContent({
           </HoverTooltip>
         );
       })}
-      <HeroRatings
-        rating={rating}
-        isAnime={isAnime}
-        scores={scores}
-        mdblist={mdblist}
-        imdbId={detail?.imdbId ?? (meta.id.startsWith("tt") ? meta.id : null)}
-        mediaType={meta.type === "movie" ? "movie" : "show"}
-        ratingChain={ratingChain}
-        ratingSource={primaryRating.source}
-        animeImdbRating={harborImdbRating}
-        onOpenUrl={openUrl}
-      />
-      {runtime && (
-        <HoverTooltip
-          label={t("Average time")}
-          align="center"
-          disabled={detail?.kind === "movie" || (!isSeries && !isAnime)}
-          className="shrink-0"
-        >
-          <Pill
-            onClick={() => {
-              if (isSeries) {
-                document
-                  .querySelector("[data-episodes], [data-anime-episodes]")
-                  ?.scrollIntoView({ behavior: "smooth", block: "start" });
-                return;
-              }
-              const minutes = parseInt(String(runtime), 10);
-              if (Number.isFinite(minutes)) {
-                openFilter({ kind: "runtime", mediaType: "movie", value: minutes });
-              }
-            }}
-          >
-            {runtime}
-          </Pill>
-        </HoverTooltip>
-      )}
       {meta.addonOrigin ? (
         <span className="flex items-center gap-2 rounded-full bg-canvas/80 py-1 ps-1.5 pe-3 text-[12.5px] font-medium text-ink-muted">
           {meta.addonOrigin.logo ? (
@@ -2960,6 +2923,46 @@ function DetailContent({
           })}
         </div>
       )}
+      {/* What comes last stands last: the length and the ratings are looked up after the page is there,
+          and before the genres they pushed them aside while one was reading. */}
+      {runtime && (
+        <HoverTooltip
+          label={t("Average time")}
+          align="center"
+          disabled={detail?.kind === "movie" || (!isSeries && !isAnime)}
+          className="shrink-0"
+        >
+          <Pill
+            onClick={() => {
+              if (isSeries) {
+                document
+                  .querySelector("[data-episodes], [data-anime-episodes]")
+                  ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                return;
+              }
+              const minutes = parseInt(String(runtime), 10);
+              if (Number.isFinite(minutes)) {
+                openFilter({ kind: "runtime", mediaType: "movie", value: minutes });
+              }
+            }}
+          >
+            {runtime}
+          </Pill>
+        </HoverTooltip>
+      )}
+      {!runtime && loading && <span aria-hidden className="w-[63px]" />}
+      <HeroRatings
+        rating={rating}
+        isAnime={isAnime}
+        scores={scores}
+        mdblist={mdblist}
+        imdbId={detail?.imdbId ?? (meta.id.startsWith("tt") ? meta.id : null)}
+        mediaType={meta.type === "movie" ? "movie" : "show"}
+        ratingChain={ratingChain}
+        ratingSource={primaryRating.source}
+        animeImdbRating={harborImdbRating}
+        onOpenUrl={openUrl}
+      />
       {heroAccolades}
     </>
   );
