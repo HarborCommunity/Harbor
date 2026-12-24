@@ -129,14 +129,18 @@ test("titles are compared by their letters in every script", () => {
     ["İstanbul", "istanbul"],
     ["Howl's Moving Castle", "howls moving castle"],
     ["Howl’s Moving Castle", "howl's moving castle"],
+    ["Howl‘s Moving Castle", "howl`s moving castle"],
     ["Ёлки", "елки"],
     ["進撃の巨人", "進撃の巨人"],
     ["ﾅﾙﾄ", "ナルト"],
     ["Ｎａｒｕｔｏ", "naruto"],
     ["الرِّسَالَة", "الرسالة"],
+    // A stretched letter and a small alef.
+    ["كـــتاب", "كتاب"],
+    ["هٰذا", "هذا"],
     ["Se7en", "se7en"],
     ["86―EIGHTY-SIX", "86 eighty six"],
-    ["???", "???"],
+    ["??? ", "???"],
   ])
     assert.equal(sameSearchTitle(name, typed), true, `${name} / ${typed}`);
 
@@ -146,6 +150,7 @@ test("titles are compared by their letters in every script", () => {
     ["กิน", "กัน"],
     ["ガラス", "カラス"],
     ["1984", "1985"],
+    ["Blade Runner 2049", "Blade Runner"],
     ["???", "!!!"],
   ])
     assert.equal(sameSearchTitle(name, typed), false, `${name} / ${typed}`);
