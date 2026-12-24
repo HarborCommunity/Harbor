@@ -20,11 +20,13 @@ test("every row of cards remembers how far it was moved sideways", () => {
       if (!name.endsWith(".tsx")) continue;
       const file = `${folder}/${name.replaceAll("\\", "/")}`;
       const text = readFileSync(file, "utf8");
-      if (!/import \{[^}]*\bRow\b[^}]*\} from "(@\/components|\.)\/row"/.test(text)) continue;
+      const known = ["FilmRow", "ArrowedScrollRow"];
+      if (/import \{[^}]*\bRow\b[^}]*\} from "(@\/components|\.)\/row"/.test(text))
+        known.push("Row");
       const visit = (node: ts.Node) => {
         if (
           (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
-          node.tagName.getText() === "Row" &&
+          known.includes(node.tagName.getText()) &&
           !node.attributes.properties.some((prop) => prop.name?.getText() === "scrollKey")
         ) {
           without.set(file, (without.get(file) ?? 0) + 1);
