@@ -1,4 +1,5 @@
 import type { SportsGame } from "./sports/espn";
+import { filterKey } from "@/views/filter/filter-key";
 import type { SectionId } from "@/views/settings/shared";
 import type { EsportsMatch } from "./sports/esports-feeds";
 import {
@@ -559,7 +560,7 @@ function frameKey(f: Frame): string {
     case "collections-hub":
       return "collections-hub";
     case "filter":
-      return `filter:${f.filter.kind}:${f.filter.mediaType}:${"name" in f.filter ? f.filter.name : f.filter.value}`;
+      return filterKey(f.filter);
     case "brands":
       return `brands:${f.brand}`;
     case "grid":
@@ -1460,16 +1461,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
     (f: MetaFilter) => {
       setNavStack((cur) => {
         const t = cur[cur.length - 1];
-        if (
-          t.kind === "filter" &&
-          t.filter.kind === f.kind &&
-          t.filter.mediaType === f.mediaType &&
-          ("name" in f && "name" in t.filter
-            ? t.filter.name === f.name
-            : (t.filter as any).value === (f as any).value)
-        ) {
-          return cur;
-        }
+        if (t.kind === "filter" && filterKey(t.filter) === filterKey(f)) return cur;
         return pushFrame(cur, { kind: "filter", filter: f });
       });
     },

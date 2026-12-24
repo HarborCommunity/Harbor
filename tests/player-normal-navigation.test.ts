@@ -15,6 +15,7 @@ import * as pickerReturn from "../src/lib/picker-return";
 import * as dockedNavigation from "../src/lib/player/docked-navigation";
 import { isBackKey } from "../src/lib/keyboard-navigation/geometry";
 import { findHotkeyMatch, shouldHandleGlobalKeyboardEvent } from "../src/lib/hotkeys";
+import * as filterNames from "../src/views/filter/filter-key";
 
 function harness() {
   const dom = new JSDOM("<body><div id='app'></div>", {
@@ -58,6 +59,7 @@ function harness() {
     "@/lib/big-picture": { useBigPicture: () => ({ active: false }) },
     "@/lib/profiles": { useProfiles: () => ({ activeProfile: { id: "fixture-profile" } }) },
     "./picker-return": pickerReturn,
+    "@/views/filter/filter-key": filterNames,
     "./player/docked-navigation": dockedNavigation,
     "@/lib/keyboard-navigation": { captureFocusReturn: () => () => {} },
     "@/lib/keyboard-navigation/geometry": { isBackKey },
@@ -242,7 +244,7 @@ test("a page one opens begins at its top, Back and Forward find its place", asyn
 });
 
 // Draws a page up to where it asks for its place, and gives back the name it asks under.
-function placeName(load: (path: string) => any, file: string, view: string, props: object): string {
+function placeName(file: string, view: string, props: object): string {
   let name = "";
   const anything: any = new Proxy(() => anything, {
     get: (_, part) => (part === Symbol.toPrimitive ? () => "" : anything),
@@ -266,7 +268,7 @@ function placeName(load: (path: string) => any, file: string, view: string, prop
         throw new Error("far enough");
       },
     },
-    "./filter/filter-key": load("src/views/filter/filter-key.ts"),
+    "./filter/filter-key": filterNames,
     "@/lib/sports/hub-cache": {
       gameKey: (game: any) => `${game.source ?? "espn"}:${game.league}:${game.id}`,
     },
@@ -301,6 +303,7 @@ test("a page keeps its place under the name that a click forgets", async () => {
     const folder = { id: "folder", name: "Folder", items: [], sources: [] };
     const filter = { kind: "genre", mediaType: "movie", name: "Drama", id: 18 };
     const year = { kind: "year", mediaType: "tv", value: 2008 };
+    const studio = { kind: "studio", mediaType: "movie", name: "Studio", id: 7 };
     const grid = { title: "Popular", fetcher: async () => [] };
     const game = { source: "espn", league: "nba", id: "7" };
     const list = { id: "addon:list", type: "movie", name: "List", isCollection: true };
@@ -308,6 +311,7 @@ test("a page keeps its place under the name that a click forgets", async () => {
       [{ kind: "person", id: 287 }, "person.tsx", "PersonView", { personId: 287 }],
       [{ kind: "filter", filter }, "filter.tsx", "FilterView", { filter }],
       [{ kind: "filter", filter: year }, "filter.tsx", "FilterView", { filter: year }],
+      [{ kind: "filter", filter: studio }, "filter.tsx", "FilterView", { filter: studio }],
       [{ kind: "grid", grid }, "grid.tsx", "GridView", { grid }],
       [{ kind: "brands", brand: "studio" }, "brands.tsx", "BrandsView", { brand: "studio" }],
       [{ kind: "award", awardType: "oscar" }, "award.tsx", "AwardView", { awardType: "oscar" }],
@@ -364,7 +368,7 @@ test("a page keeps its place under the name that a click forgets", async () => {
         { game, games: [game] },
       ],
     ] as [object, string, string, object][])
-      assert.equal(placeName(h.load, file, view, props), frameKey(frame), file);
+      assert.equal(placeName(file, view, props), frameKey(frame), file);
   } finally {
     await h.dispose();
   }
@@ -384,6 +388,24 @@ test("a title and the streams to pick from open where one left them", async () =
       assert.deepEqual(now().recallScroll(key), place(6000), key);
       await React.act(() => now().goBack());
     }
+  } finally {
+    await h.dispose();
+  }
+});
+
+test("two studios of one name are two pages", async () => {
+  const h = harness();
+  try {
+    const now = await openApp(h);
+    const studio = (id: number) => ({ kind: "studio", mediaType: "movie", name: "Studio", id });
+    await React.act(() => now().openFilter(studio(7)));
+    const first = now().topPath;
+    await React.act(() => now().openFilter(studio(7)));
+    assert.equal(now().topPath, first);
+    await React.act(() => now().openFilter(studio(8)));
+    assert.notEqual(now().topPath, first);
+    await React.act(() => now().goBack());
+    assert.equal(now().topPath, first);
   } finally {
     await h.dispose();
   }
