@@ -136,7 +136,7 @@ export function Topbar({ connecting = false }: { connecting?: boolean } = {}) {
         ? "ps-[84px]"
         : "ps-[84px] lg:ps-[260px]";
   const searchWidth = canGoBack
-    ? "w-[14rem] sm:w-[18rem] lg:w-[22rem] xl:w-[24rem]"
+    ? "w-[14rem] sm:w-[18rem] lg:w-[22rem] xl:w-[28rem]"
     : "w-[14rem] sm:w-[20rem] lg:w-[24rem] xl:w-[28rem] hover:w-[18rem] sm:hover:w-[24rem] lg:hover:w-[28rem] xl:hover:w-[34rem] focus-within:w-[18rem] sm:focus-within:w-[24rem] lg:focus-within:w-[28rem] xl:focus-within:w-[34rem]";
   const dragProps = IS_TAURI && !fullscreen ? { "data-tauri-drag-region": true } : {};
   const hybridBar =
