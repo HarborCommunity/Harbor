@@ -23,7 +23,12 @@ import { useHideAnimeMetas } from "@/lib/anime-hide";
 import { useT } from "@/lib/i18n";
 import { publishResumeStates } from "@/lib/hover-preview/store";
 import { listPager } from "@/lib/list-pager";
-import { CATALOG_REQUEST_TIMEOUT_MS, upsertOrdered, withTimeout } from "@/lib/progressive-rows";
+import {
+  CATALOG_REQUEST_TIMEOUT_MS,
+  upsertOrdered,
+  withoutRepeats,
+  withTimeout,
+} from "@/lib/progressive-rows";
 import { hasPageRowChanges, resetPageRows, usePageRows } from "@/lib/page-rows";
 import { useSettings } from "@/lib/settings";
 import {
@@ -156,26 +161,26 @@ export function Shows({ active = true }: { active?: boolean }) {
         ]);
         if (cancelled) return;
         setHero(top.filter((m) => m.background).slice(0, HERO_POOL_TARGET));
+        const [topRow, ...genreRows] = withoutRepeats([top, ...byGenre], MAX_PER_ROW);
         const built: ShowRow[] = [
           {
             key: "cinemeta-top",
             title: "Top Series",
-            metas: top.slice(0, 30),
+            metas: topRow,
             page: 1,
             hasMore: false,
             fetcher: listPager(top),
           },
         ];
         for (let i = 0; i < genreList.length; i++) {
-          const list = byGenre[i] ?? [];
-          if (list.length === 0) continue;
+          if (genreRows[i].length === 0) continue;
           built.push({
             key: `cinemeta-genre-${genreList[i].toLowerCase().replace(/[^a-z]/g, "")}`,
             title: `Top ${genreList[i]}`,
-            metas: list.slice(0, 30),
+            metas: genreRows[i],
             page: 1,
             hasMore: false,
-            fetcher: listPager(list),
+            fetcher: listPager(byGenre[i]),
           });
         }
         startTransition(() => setRows(built));

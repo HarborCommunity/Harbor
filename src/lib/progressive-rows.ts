@@ -15,6 +15,16 @@ export function upsertOrdered<T extends { key: string }>(
   return next;
 }
 
+/** Rows cut from one chart, top row first: each shows what the rows above it left over. */
+export function withoutRepeats<T extends { id: string }>(charts: readonly T[][], perRow: number) {
+  const shown = new Set<string>();
+  return charts.map((chart) => {
+    const row = chart.filter((item) => !shown.has(item.id)).slice(0, perRow);
+    for (const item of row) shown.add(item.id);
+    return row;
+  });
+}
+
 export function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error("Catalog request timed out")), timeoutMs);

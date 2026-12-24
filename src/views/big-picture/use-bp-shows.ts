@@ -7,7 +7,12 @@ import { useHideAnimeMetas, useHideAnimeRows } from "@/lib/anime-hide";
 import { listPager } from "@/lib/list-pager";
 import { useCollectionRowsForPage } from "@/lib/page-collection-rows";
 import { applyPageRows, loadPageRows } from "@/lib/page-rows";
-import { CATALOG_REQUEST_TIMEOUT_MS, upsertOrdered, withTimeout } from "@/lib/progressive-rows";
+import {
+  CATALOG_REQUEST_TIMEOUT_MS,
+  upsertOrdered,
+  withoutRepeats,
+  withTimeout,
+} from "@/lib/progressive-rows";
 import { recentlyPlayed } from "@/lib/playback-history";
 import { useSettings } from "@/lib/settings";
 import { useBpTop10Feed } from "./bp-top10-feed";
@@ -121,29 +126,29 @@ async function buildFallback(kind: BpCatalogKind): Promise<Built> {
   ]);
   const type = metaType(kind);
   const paged = (list: Meta[]) => (kind === "movies" ? listPager(list) : undefined);
+  const [topRow, ...genreRows] = withoutRepeats([top, ...byGenre], FALLBACK_ROW_CAP);
   const rows: HomeRow[] = [];
   if (top.length > 0) {
     rows.push({
       key: "cinemeta-top",
       type,
       name: kind === "shows" ? "Top Series" : "Top Movies",
-      metas: top.slice(0, FALLBACK_ROW_CAP),
+      metas: topRow,
       page: 1,
       hasMore: false,
       fetcher: paged(top),
     });
   }
   for (let i = 0; i < genres.length; i++) {
-    const list = byGenre[i] ?? [];
-    if (list.length === 0) continue;
+    if (genreRows[i].length === 0) continue;
     rows.push({
       key: `cinemeta-genre-${genres[i].toLowerCase().replace(/[^a-z]/g, "")}`,
       type,
       name: `Top ${genres[i]}`,
-      metas: list.slice(0, FALLBACK_ROW_CAP),
+      metas: genreRows[i],
       page: 1,
       hasMore: false,
-      fetcher: paged(list),
+      fetcher: paged(byGenre[i]),
     });
   }
   const withArt = top.filter((m) => m.background);
