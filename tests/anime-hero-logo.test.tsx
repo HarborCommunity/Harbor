@@ -115,3 +115,49 @@ test("the logos of the next titles are fetched before their slide comes", async 
     assert.ok(ahead(3) === third, "what is loaded stays when the slides move on");
   });
 });
+
+/** The hook alone: the titles in the window, every lookup answered by hand. */
+function logoLookups(list: Slide[]) {
+  const asked: string[] = [];
+  const answers = new Map<string, (url?: string) => void>();
+  const { useHeroLogos } = evaluateModule("src/components/anime-hero/use-hero-logos.ts", {
+    "@/lib/logo": {
+      resolveLogo: (_key: string, m: Slide) => {
+        asked.push(m.id);
+        return new Promise((tell) => answers.set(m.id, tell));
+      },
+    },
+    "@/lib/providers/anime-format": { animeArtworkKind: noop },
+    "@/lib/providers/anime-hero-art-static": { staticHeroArt: async () => undefined },
+    "@/lib/providers/tmdb/tmdb-image-lang": { imageLangParam: () => "en" },
+  });
+  const found: Record<string, string> = {};
+  function Window({ from }: { from: number }) {
+    const shown = React.useMemo(() => list.slice(from, from + 5), [from]);
+    Object.assign(found, useHeroLogos(shown, { tmdbKey: "", fanartKey: "" }));
+    return null;
+  }
+  return { asked, answers, found, Window };
+}
+
+test("a logo that arrives after one has paged on is kept", async () => {
+  const { answers, found, Window } = logoLookups(slides(9));
+  await withDomPage(async ({ render, act }) => {
+    await render(<Window from={0} />);
+    await render(<Window from={1} />);
+    await act(() => answers.get("kitsu:2")?.(logoOf(2)));
+    assert.equal(found["kitsu:2"], logoOf(2));
+  });
+});
+
+test("paging on asks for the titles that were still waiting, and for none twice", async () => {
+  const { asked, answers, Window } = logoLookups(slides(9));
+  await withDomPage(async ({ render, act }) => {
+    await render(<Window from={0} />);
+    assert.deepEqual(asked, ["kitsu:0", "kitsu:1", "kitsu:2", "kitsu:3"], "four at a time");
+    await render(<Window from={1} />);
+    assert.deepEqual(asked.slice(4), ["kitsu:4", "kitsu:5"]);
+    await act(() => answers.get("kitsu:0")?.());
+    assert.equal(asked.length, 6, "the round before takes no more titles");
+  });
+});
