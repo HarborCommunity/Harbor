@@ -15,38 +15,43 @@ const TAG_ACCLAIMED = "Acclaimed";
 const TAG_CULT = "Cult Classic";
 const TAG_SERIES = "Series";
 
-const EMPTY_FOR_MS = 60 * 1000;
+const INCOMPLETE_FOR_MS = 60 * 1000;
 let poolCache: { date: number; key: string; items: FeedItem[]; until: number } | null = null;
 let poolInflight: { date: number; key: string; promise: Promise<FeedItem[]> } | null = null;
 
 export async function getPool(tmdbKey: string): Promise<FeedItem[]> {
   const today = dailySeed();
-  if (
-    poolCache &&
-    poolCache.date === today &&
-    poolCache.key === tmdbKey &&
-    Date.now() < poolCache.until
-  ) {
-    return poolCache.items;
-  }
-  if (poolInflight && poolInflight.date === today && poolInflight.key === tmdbKey) {
-    return poolInflight.promise;
-  }
-  const promise = buildPool(tmdbKey);
-  poolInflight = { date: today, key: tmdbKey, promise };
-  void promise
-    .then((items) => {
-      const until = items.length > 0 ? Infinity : Date.now() + EMPTY_FOR_MS;
-      poolCache = { date: today, key: tmdbKey, items, until };
-    })
-    .catch(() => {})
-    .finally(() => {
-      if (poolInflight?.promise === promise) poolInflight = null;
+  const last = poolCache?.date === today && poolCache.key === tmdbKey ? poolCache : null;
+  if (last && Date.now() < last.until) return last.items;
+  let promise = poolInflight?.promise;
+  if (!promise || poolInflight?.date !== today || poolInflight.key !== tmdbKey) {
+    promise = buildPool(tmdbKey).then(({ items, complete }) => {
+      // The queue keeps its order for as long as it gets the same list.
+      const best = last && last.items.length >= items.length ? last.items : items;
+      const until = complete ? Infinity : Date.now() + INCOMPLETE_FOR_MS;
+      poolCache = { date: today, key: tmdbKey, items: best, until };
+      return best;
     });
-  return promise;
+    const started = promise;
+    poolInflight = { date: today, key: tmdbKey, promise };
+    void promise
+      .catch(() => {})
+      .finally(() => {
+        if (poolInflight?.promise === started) poolInflight = null;
+      });
+  }
+  // What came the first time is shown at once; the rest is there at the next opening.
+  return last && last.items.length > 0 ? last.items : promise;
 }
 
-export async function buildPool(tmdbKey: string): Promise<FeedItem[]> {
+type Pool = { items: FeedItem[]; complete: boolean };
+
+/** Every list a pool is made of is a long one, so an empty one means that nobody answered. */
+function toPool(lists: FeedItem[][], seed: number): Pool {
+  return { items: finalize(lists.flat(), seed), complete: lists.every((list) => list.length > 0) };
+}
+
+export async function buildPool(tmdbKey: string): Promise<Pool> {
   if (!tmdbKey) return buildFallbackPool();
   return buildTmdbPool(tmdbKey);
 }
@@ -89,7 +94,7 @@ export async function extendPool(tmdbKey: string, page: number): Promise<FeedIte
   return finalize(merged, seed);
 }
 
-async function buildTmdbPool(key: string): Promise<FeedItem[]> {
+async function buildTmdbPool(key: string): Promise<Pool> {
   const seed = dailySeed();
 
   const genres = pickRandom(Object.keys(MOVIE_GENRES), 4, seed);
@@ -135,24 +140,17 @@ async function buildTmdbPool(key: string): Promise<FeedItem[]> {
     ),
   ];
 
-  const batches = await Promise.all(queries);
-  const merged: FeedItem[] = [];
-  for (const b of batches) merged.push(...b);
-
-  return finalize(merged, seed);
+  return toPool(await Promise.all(queries), seed);
 }
 
-async function buildFallbackPool(): Promise<FeedItem[]> {
+async function buildFallbackPool(): Promise<Pool> {
   const genres = ["Drama", "Comedy", "Action", "Crime", "Sci-Fi", "Thriller"];
   const queries: Array<Promise<FeedItem[]>> = [
     topMovies().then((m) => label(m, TAG_TRENDING, "cinemeta_top_movies")),
     topSeries().then((m) => label(m, TAG_SERIES, "cinemeta_top_series")),
     ...genres.map((g) => topMovies(g).then((m) => label(m, g, `cinemeta_genre_${g}`))),
   ];
-  const batches = await Promise.all(queries);
-  const merged: FeedItem[] = [];
-  for (const b of batches) merged.push(...b);
-  return finalize(merged, dailySeed());
+  return toPool(await Promise.all(queries), dailySeed());
 }
 
 function label(metas: Meta[], tag: string, category: string): FeedItem[] {
