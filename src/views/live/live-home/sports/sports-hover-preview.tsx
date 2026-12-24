@@ -31,11 +31,13 @@ export function SportsHoverPreview({
     let active = true;
     timerRef.current = window.setTimeout(() => {
       setLoading(true);
-      fetchMatchSummary(game.league, game.id).then((res) => {
-        if (!active) return;
-        if (res) setDetail(res);
-        setLoading(false);
-      });
+      fetchMatchSummary(game.league, game.id)
+        .catch(() => null)
+        .then((res) => {
+          if (!active) return;
+          if (res) setDetail(res);
+          setLoading(false);
+        });
     }, 400); // 400ms hover delay before fetching
 
     return () => {
@@ -126,7 +128,7 @@ function PreviewPortal({
           <span className="text-[12px] font-bold">{game.home.abbr || game.home.name}</span>
         </div>
         <div className="text-[22px] font-black tracking-tight">
-          {game.home.score || "0"} - {game.away.score || "0"}
+          {game.state === "pre" ? t("vs") : `${game.home.score || "0"} - ${game.away.score || "0"}`}
         </div>
         <div className="flex flex-col items-center gap-2">
           {game.away.logo ? (
