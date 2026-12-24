@@ -124,7 +124,8 @@ test("addon-only mode does not query built-in TMDB and concurrent searches coale
 const linked = { id: fixture.id, type: fixture.type, name: "" };
 test("a title opened by a link is looked up by the name and year of its details", async () => {
   const r = resolver([], [], false, [], undefined, fixture);
-  assert.deepEqual(await r.resolve(linked, "key"), [promo]);
+  const page = { aliases: ["Bob l'éponge"] };
+  assert.deepEqual(await r.resolve(linked, "key", page), [promo]);
   assert.deepEqual(r.calls, ["tmdb", "search_trailer_videos"]);
 });
 test("the name from the details also vouches for an addon's trailer", async () => {
