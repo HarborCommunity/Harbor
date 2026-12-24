@@ -1501,8 +1501,21 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     }
     bridgeRef.current?.destroy();
     bridgeRef.current = null;
-    openPicker(src.meta, src.episode, { autoPlay: false, queueItemId: src.queueItemId });
-  }, [bridgeRef, closePlayer, isLocalSrc, openPicker, src.episode, src.meta, src.queueItemId]);
+    openPicker(src.meta, src.episode, {
+      autoPlay: false,
+      queueItemId: src.queueItemId,
+      startPositionMs: src.startPositionMs,
+    });
+  }, [
+    bridgeRef,
+    closePlayer,
+    isLocalSrc,
+    openPicker,
+    src.episode,
+    src.meta,
+    src.queueItemId,
+    src.startPositionMs,
+  ]);
   const { variant: streamPillVariant, dismiss: dismissStreamPill } = useStreamPill({
     srcUrl: src.url,
     snap,
