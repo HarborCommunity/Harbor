@@ -26,11 +26,13 @@ function CollectionSwitch({
     const btn = btnRefs.current.get(active);
     const bar = barRef.current;
     if (!btn || !bar) return;
-    const mark = () => {
-      const b = bar.getBoundingClientRect();
-      const r = btn.getBoundingClientRect();
-      setLine({ left: r.left - b.left, top: r.bottom - b.top + 8, width: r.width });
-    };
+    // Not getBoundingClientRect: the window is still growing in at the first measurement.
+    const mark = () =>
+      setLine({
+        left: btn.offsetLeft,
+        top: btn.offsetTop + btn.offsetHeight + 8,
+        width: btn.offsetWidth,
+      });
     mark();
     // A tab can go to another line when the window changes.
     const observer = new ResizeObserver(mark);
