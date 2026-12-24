@@ -1,5 +1,5 @@
 import { measureLogo, type LogoLook, type LogoRepair } from "@/lib/logo-look";
-import { readLogoPixels } from "@/lib/logo-pixels";
+import { logoBytes, readLogoPixels } from "@/lib/logo-pixels";
 import { isPinnedLogo } from "@/lib/title-logo";
 
 const STORAGE_KEY = "harbor:logo-looks";
@@ -69,22 +69,31 @@ function save(): void {
   }, SAVE_AFTER_MS);
 }
 
+/** They come side by side but are measured one after the other, so that a page full of logos never does two in a frame. */
 async function measure(src: string): Promise<LogoLook | null> {
-  const pixels = await readLogoPixels(src).catch(() => null);
-  const look = pixels && measureLogo(pixels.data, pixels.width, pixels.height, pixels.natural);
+  let look: LogoLook | null = null;
+  try {
+    const bytes = await logoBytes(src);
+    const turn = queue.then(async () => {
+      const pixels = await readLogoPixels(bytes);
+      return pixels && measureLogo(pixels.data, pixels.width, pixels.height, pixels.natural);
+    });
+    queue = turn.catch(() => {});
+    look = await turn;
+  } catch {
+    /* it is shown as it comes */
+  }
   known().set(src, look);
   if (look) save();
   return look;
 }
 
-/** One after the other, so that a page full of logos never measures two in the same frame. */
 function lookOf(src: string): LogoLook | null | Promise<LogoLook | null> {
   const look = known().get(src);
   if (look !== undefined) return look;
   let job = running.get(src);
   if (!job) {
-    job = queue.then(() => measure(src)).finally(() => running.delete(src));
-    queue = job;
+    job = measure(src).finally(() => running.delete(src));
     running.set(src, job);
   }
   return job;

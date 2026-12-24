@@ -21,9 +21,15 @@ function open(
   {
     pinned = [],
     disk = new Map<string, string>(),
-  }: { pinned?: string[]; disk?: Map<string, string> } = {},
+    slow = {},
+  }: {
+    pinned?: string[];
+    disk?: Map<string, string>;
+    slow?: Record<string, Promise<void>>;
+  } = {},
 ) {
   const read: string[] = [];
+  const atOnce = { now: 0, most: 0 };
   const g = globalThis as Record<string, unknown>;
   g.localStorage = {
     getItem: (key: string) => disk.get(key) ?? null,
@@ -33,8 +39,15 @@ function open(
     "@/lib/logo-look": look,
     "@/lib/title-logo": { isPinnedLogo: (src: string) => pinned.includes(src) },
     "@/lib/logo-pixels": {
-      readLogoPixels: async (src: string) => {
+      logoBytes: async (src: string) => {
         read.push(src);
+        await slow[src];
+        return src;
+      },
+      readLogoPixels: async (src: string) => {
+        atOnce.most = Math.max(atOnce.most, ++atOnce.now);
+        await Promise.resolve();
+        atOnce.now--;
         const color = pictures[src];
         if (!color) return null;
         const data = new Uint8ClampedArray(W * H * 4);
@@ -43,7 +56,7 @@ function open(
       },
     },
   }) as Memory;
-  return { memory, read, disk };
+  return { memory, read, disk, atOnce };
 }
 
 test("a logo is measured once, also when two pages ask at the same time", async (t) => {
@@ -150,4 +163,26 @@ test("on a light ground a dark logo is neither swapped nor repaired", async (t) 
     undefined,
     "on the dark one the next logo is still to be measured",
   );
+});
+
+test("a logo that is slow to come does not hold up the others", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let arrive = () => {};
+  const slow = { late: new Promise<void>((done) => (arrive = done)) };
+  const { memory } = open({ late: WHITE, a: WHITE }, { slow });
+  const late = memory.settleLogo("late");
+  const winner = await Promise.race([
+    memory.settleLogo("a").then(() => "measured"),
+    new Promise((done) => setImmediate(() => done("still waiting"))),
+  ]);
+  assert.equal(winner, "measured");
+  arrive();
+  assert.ok((await late).look);
+});
+
+test("logos that come together are measured one after the other", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { memory, atOnce } = open({ a: WHITE, b: WHITE, c: WHITE });
+  await Promise.all(["a", "b", "c"].map((src) => memory.settleLogo(src)));
+  assert.equal(atOnce.most, 1);
 });

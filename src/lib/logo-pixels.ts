@@ -4,20 +4,22 @@ const WIDEST = 400;
 const PATIENCE_MS = 15_000;
 
 /**
- * The logo server sometimes sends its cross-origin header twice, and then no page may read the picture.
- * The page's own request comes first: it is answered from the picture that was just shown.
+ * A page may not read every picture it shows: the logo server sometimes sends its cross-origin header twice, and
+ * TMDB sends none for a plain <img>, whose answer then lies in the cache. Those are fetched once more.
  */
-async function bytesOf(src: string): Promise<Blob | null> {
+export async function logoBytes(src: string): Promise<Blob> {
+  const signal = () => AbortSignal.timeout(PATIENCE_MS);
+  let answer: Response;
   try {
-    const own = await fetch(src, { signal: AbortSignal.timeout(PATIENCE_MS) });
-    if (own.ok) return await own.blob();
+    answer = await fetch(src, { signal: signal() });
   } catch {
-    /* not allowed from the page */
+    answer =
+      "__TAURI_INTERNALS__" in window
+        ? await safeFetchBytes(src, undefined, PATIENCE_MS)
+        : await fetch(src, { signal: signal(), cache: "reload" });
   }
-  if (!/^https?:/.test(src)) return null;
-  const res = await safeFetchBytes(src, undefined, PATIENCE_MS);
-  if (!res.ok) return null;
-  return new Blob([await res.arrayBuffer()], { type: res.headers.get("content-type") ?? "" });
+  if (!answer.ok) throw new Error(`no logo: ${answer.status}`);
+  return answer.blob();
 }
 
 export type LogoPixels = {
@@ -27,11 +29,9 @@ export type LogoPixels = {
   natural: { width: number; height: number };
 };
 
-/** The points of a small copy of the picture, or null when it cannot be read. */
-export async function readLogoPixels(src: string): Promise<LogoPixels | null> {
-  const blob = await bytesOf(src);
-  if (!blob) return null;
-  const url = URL.createObjectURL(blob);
+/** The points of a small copy of the picture; null for one without a size. */
+export async function readLogoPixels(bytes: Blob): Promise<LogoPixels | null> {
+  const url = URL.createObjectURL(bytes);
   try {
     const picture = new Image();
     picture.src = url;
