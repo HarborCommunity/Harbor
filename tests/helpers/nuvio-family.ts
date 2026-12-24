@@ -17,6 +17,7 @@ type Profile = {
   marks: Map<string, Mark>;
   stops: Map<string, Stop>;
   removed: Map<string, number>;
+  listed: Map<string, object>;
   pin: string | null;
 };
 
@@ -78,6 +79,7 @@ export function nuvioFamily(pins: { one?: string; two?: string } = {}) {
     marks: new Map(),
     stops: new Map(),
     removed: new Map(),
+    listed: new Map(),
     pin: pin ?? null,
   });
   const profiles: Record<number, Profile> = {
@@ -147,6 +149,11 @@ export function nuvioFamily(pins: { one?: string; two?: string } = {}) {
       const row = { ...rowOf(name), position: minute * MINUTE, duration: DURATION, last_watched };
       profiles[place].stops.set(name, row);
     },
+    /** Somebody has a title in the watchlist. */
+    list(place: number, content_id: string) {
+      profiles[place].listed.set(content_id, { content_id, content_type: "movie" });
+    },
+    listed: (place: number) => [...profiles[place].listed.keys()].sort(),
     remove(place: number, name: string, hoursAgo: number) {
       profiles[place].removed.set(name, Date.now() - hoursAgo * 60 * MINUTE);
     },
@@ -231,6 +238,14 @@ export function nuvioFamily(pins: { one?: string; two?: string } = {}) {
       case "sync_delete_watch_progress":
         for (const name of body.p_keys)
           if (profile.stops.delete(name)) profile.removed.set(name, Date.now());
+        return done();
+      case "sync_pull_library":
+        return Response.json(body.p_offset ? [] : [...profile.listed.values()]);
+      case "sync_push_library_items":
+        for (const item of body.p_items) profile.listed.set(item.content_id, item);
+        return done();
+      case "sync_delete_library_items":
+        for (const { content_id } of body.p_keys) profile.listed.delete(content_id);
         return done();
       case "watched_items":
       case "watch_progress": {

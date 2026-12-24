@@ -154,7 +154,7 @@ function harness() {
       stremioSourceProfileId: (active: any) => active?.id ?? null,
     },
     "@/lib/auth": { readActiveStremioAuthKey: () => null },
-    "@/lib/active-profile-id": { getNuvioActiveSlot: () => 1 },
+    "@/lib/active-profile-id": { getNuvioActiveSlot: () => 1, nuvioAccountId: () => null },
     "@/lib/simkl/session": { getSession: () => session, subscribeSession: () => () => {} },
     "@/lib/simkl/list-status": {
       loadSimklProgress: async () => {

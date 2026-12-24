@@ -791,10 +791,18 @@ export async function flushNuvioLibraryMutations(slot: number): Promise<boolean>
   return success;
 }
 
+/** Whether changes of this profile's library have not reached the account yet. */
+export const nuvioLibraryWaits = (slot: number): boolean =>
+  readPendingDeletes(slot).length > 0 || readPendingUpserts(slot).length > 0;
+
 /**
  * Schedules a background sync of pending mutations to Supabase (200ms debounce).
  */
 function scheduleMutationPush(slot: number): void {
+  // What does not get there at once is tried again (`startNuvioMutationRetry`).
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("harbor:nuvio-mutations-pending"));
+  }
   const existing = debounceTimers.get(slot);
   if (existing) clearTimeout(existing);
 

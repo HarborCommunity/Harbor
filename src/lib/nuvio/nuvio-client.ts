@@ -4,7 +4,10 @@
  */
 
 import { safeFetch as fetch } from "@/lib/safe-fetch";
-export { isNuvioProviderActive } from "@/lib/active-profile-id";
+export {
+  isNuvioProviderActive,
+  nuvioAccountId as getNuvioAccountId,
+} from "@/lib/active-profile-id";
 import type { NuvioAccountState, NuvioSession } from "./nuvio-types";
 
 export const NUVIO_DEFAULT_API = "https://api.nuvio.tv";
@@ -117,13 +120,9 @@ export function setNuvioProfileIndexForHarborProfile(harborProfileId: string, in
 }
 
 /**
- * Checks whether Nuvio is currently signed in
+ * Whether the account can be asked now. What happens without that is kept under
+ * `getNuvioAccountId()` and waits for the next sign-in.
  */
-export function getNuvioAccountId(): string | null {
-  const state = loadNuvioState();
-  return state.session?.user?.id ?? null;
-}
-
 export function isNuvioSignedIn(): boolean {
   const state = loadNuvioState();
   return (

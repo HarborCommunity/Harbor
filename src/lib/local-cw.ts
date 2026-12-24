@@ -1,5 +1,5 @@
 import { cwProfileScope, privateCwProfileId } from "./cw-profile";
-import { isNuvioProviderActive, getNuvioActiveSlot } from "./active-profile-id";
+import { isNuvioProviderActive, getNuvioActiveSlot, nuvioAccountId } from "./active-profile-id";
 import { durableSetItem, syncDurableStore } from "./durable-store";
 
 const KEY_PREFIX = "harbor.localcw.v1.";
@@ -49,17 +49,7 @@ const subs = new Set<() => void>();
 let version = 0;
 const cache = new Map<string, Record<string, LocalCwEntry>>();
 
-function nuvioAccountId(): string {
-  try {
-    const raw =
-      localStorage.getItem("harbor.nuvio.state.v1") ?? localStorage.getItem("harbor.nuvio.state");
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed?.session?.user?.id) return String(parsed.session.user.id);
-    }
-  } catch {}
-  return "anon";
-}
+const nuvioOwner = () => nuvioAccountId() ?? "anon";
 
 function isNuvioMode(): boolean {
   return isNuvioProviderActive();
@@ -92,13 +82,13 @@ function primaryProfileId(): string {
 function storeKey(privateOnly = false, ownerId?: string): string {
   const eff = effectiveOwner(ownerId);
   if (isNuvioProviderActive() || (eff && eff.startsWith("nuvio-"))) {
-    const acc = nuvioAccountId();
+    const acc = nuvioOwner();
     const pid = eff || `nuvio-${getNuvioActiveSlot()}`;
     return `${KEY_PREFIX}${acc}.${pid}`;
   }
   const scope = cwProfileScope(ownerId);
   if (scope.profileId.startsWith("nuvio-")) {
-    const acc = nuvioAccountId();
+    const acc = nuvioOwner();
     return `${KEY_PREFIX}${acc}.${scope.profileId}`;
   }
   if (privateOnly) return PRIVATE_PREFIX + scope.profileId;
@@ -519,7 +509,7 @@ export function localCwVersion(): number {
 if (typeof window !== "undefined") {
   const identity = () => {
     const s = cwProfileScope();
-    const acc = isNuvioMode() || s.profileId.startsWith("nuvio-") ? nuvioAccountId() : "";
+    const acc = isNuvioMode() || s.profileId.startsWith("nuvio-") ? nuvioOwner() : "";
     return `${acc}|${s.profileId}|${s.sharedId}`;
   };
   let lastProfile = identity();

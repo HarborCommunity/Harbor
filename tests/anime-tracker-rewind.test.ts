@@ -42,7 +42,7 @@ function routing(calls: unknown[][]) {
         useSettings: () => ({ settings: { anilistAutoSync: true, malAutoSync: true } }),
       },
       "@/lib/nuvio/nuvio-client": {
-        isNuvioSignedIn: () => false,
+        getNuvioAccountId: () => null,
         isNuvioProviderActive: () => false,
       },
       "@/lib/nuvio/nuvio-sync": {},

@@ -1,30 +1,15 @@
 import type { ExternalCwSource } from "@/lib/stremio";
 import { privateCwProfileId } from "./cw-profile";
-import { isNuvioProviderActive as isNuvioMode, getNuvioActiveSlot } from "./active-profile-id";
+import {
+  isNuvioProviderActive as isNuvioMode,
+  getNuvioActiveSlot,
+  nuvioAccountId,
+} from "./active-profile-id";
 
 const KEY = "harbor.resume";
 const PRIVATE_PREFIX = "harbor.resume.private.v1.";
 
-let cachedNuvioAccountRaw: string | null = null;
-let cachedNuvioAccountId = "anon";
-
-function nuvioAccountId(): string {
-  try {
-    const raw =
-      localStorage.getItem("harbor.nuvio.state.v1") ?? localStorage.getItem("harbor.nuvio.state");
-    if (raw === cachedNuvioAccountRaw) return cachedNuvioAccountId;
-    cachedNuvioAccountRaw = raw;
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed?.session?.user?.id) {
-        cachedNuvioAccountId = String(parsed.session.user.id);
-        return cachedNuvioAccountId;
-      }
-    }
-  } catch {}
-  cachedNuvioAccountId = "anon";
-  return "anon";
-}
+const nuvioOwner = () => nuvioAccountId() ?? "anon";
 
 function effectiveOwner(ownerId?: string): string | undefined {
   if (ownerId && ownerId.startsWith("nuvio-")) return ownerId;
@@ -37,7 +22,7 @@ function effectiveOwner(ownerId?: string): string | undefined {
 function resumeTargetKeys(rawOwner?: string): string[] {
   const eff = effectiveOwner(rawOwner);
   if (eff && eff.startsWith("nuvio-")) {
-    const acc = nuvioAccountId();
+    const acc = nuvioOwner();
     return [`${PRIVATE_PREFIX}${acc}.${eff}`];
   }
   if (eff) return [KEY, PRIVATE_PREFIX + eff];
@@ -47,13 +32,13 @@ function resumeTargetKeys(rawOwner?: string): string[] {
 function readKey(ownerId?: string): string {
   const eff = effectiveOwner(ownerId);
   if (eff && eff.startsWith("nuvio-")) {
-    const acc = nuvioAccountId();
+    const acc = nuvioOwner();
     return `${PRIVATE_PREFIX}${acc}.${eff}`;
   }
   const profileId = privateCwProfileId();
   if (!profileId) return KEY;
   if (profileId.startsWith("nuvio-")) {
-    const acc = nuvioAccountId();
+    const acc = nuvioOwner();
     return `${PRIVATE_PREFIX}${acc}.${profileId}`;
   }
   return PRIVATE_PREFIX + profileId;
@@ -111,7 +96,7 @@ function writeAll(all: Record<string, Entry>, key: string, acknowledged = false)
 function mergedReadKeys(ownerId?: string): string[] {
   const eff = effectiveOwner(ownerId);
   if (eff && eff.startsWith("nuvio-")) {
-    return [`${PRIVATE_PREFIX}${nuvioAccountId()}.${eff}`];
+    return [`${PRIVATE_PREFIX}${nuvioOwner()}.${eff}`];
   }
   const privateId = privateCwProfileId();
   if (privateId) return [PRIVATE_PREFIX + privateId];
@@ -204,7 +189,7 @@ export function saveResumeMs(
   const eff = effectiveOwner(ownerId);
   const targetKeys: string[] = [];
   if (eff && eff.startsWith("nuvio-")) {
-    const acc = nuvioAccountId();
+    const acc = nuvioOwner();
     targetKeys.push(`${PRIVATE_PREFIX}${acc}.${eff}`);
   } else if (eff) {
     targetKeys.push(KEY, PRIVATE_PREFIX + eff);
@@ -250,7 +235,7 @@ export function saveResumeBatch(
 ): void {
   if (entries.length === 0) return;
   const eff = effectiveOwner(ownerId);
-  const key = eff && eff.startsWith("nuvio-") ? `${PRIVATE_PREFIX}${nuvioAccountId()}.${eff}` : KEY;
+  const key = eff && eff.startsWith("nuvio-") ? `${PRIVATE_PREFIX}${nuvioOwner()}.${eff}` : KEY;
   const all = readAll(key);
   const now = Date.now();
   for (const e of entries) {

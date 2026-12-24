@@ -55,7 +55,7 @@ const { useAnimeWatchedRouting } = load(
     react: { useMemo: (fn) => fn() },
     "@/lib/manual-watched": manual,
     "@/lib/nuvio/nuvio-client": {
-      isNuvioSignedIn: () => false,
+      getNuvioAccountId: () => null,
       isNuvioProviderActive: () => false,
     },
     "@/lib/nuvio/nuvio-sync": {},

@@ -78,7 +78,7 @@ function harness() {
     // media-provider-actions gained the Nuvio/local-CW/resume writers after this
     // harness was written; stubbing them keeps the module boundary assert honest
     // without pretending the Trakt pagination paths touch them.
-    "./nuvio/nuvio-client": { isNuvioSignedIn: () => false, isNuvioProviderActive: () => false },
+    "./nuvio/nuvio-client": { getNuvioAccountId: () => null, isNuvioProviderActive: () => false },
     "./nuvio/nuvio-sync": {},
     "./nuvio/nuvio-library": {},
     "./nuvio/nuvio-playback": {},
