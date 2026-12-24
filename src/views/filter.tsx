@@ -71,10 +71,10 @@ function BrandedBody({
 }: {
   filter: MetaFilter & { kind: "studio" | "network"; id: number; name: string };
 }) {
-  const { details, stats } = useBrandStats(filter);
+  const { details, stats, loading } = useBrandStats(filter);
   return (
     <>
-      <BrandFacts filter={filter} details={details} stats={stats} />
+      <BrandFacts filter={filter} details={details} stats={stats} loading={loading} />
       <Rails filter={filter} />
       {stats && filter.mediaType === "movie" && <BoxOfficeRail stats={stats} />}
       {stats && <FranchisesRail stats={stats} name={filter.name} />}

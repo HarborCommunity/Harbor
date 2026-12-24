@@ -344,6 +344,7 @@ body {
 }
 
 [data-kids="on"] [data-harbor-sidebar] {
+  --color-canvas: #e5f5f5;
   background-color: #e5f5f5;
 }
 
@@ -6523,8 +6524,13 @@ html:not([data-input-modality="pointer"]) [data-settings-search-field]:has(input
   overflow: hidden;
 }
 
-.brand-hero.has-art {
-  min-block-size: 400px;
+/* As high as its fullest state from the first picture on, with the words at its foot: a logo that
+   comes later moves only what stands above it. */
+.brand-hero.is-held {
+  display: flex;
+  min-block-size: 468px;
+  flex-direction: column;
+  justify-content: flex-end;
   padding-block-end: 40px;
 }
 
@@ -6581,6 +6587,12 @@ html:not([data-input-modality="pointer"]) [data-settings-search-field]:has(input
   letter-spacing: 0.22em;
   text-transform: uppercase;
   color: var(--color-ink-subtle);
+  transition: opacity 0.2s ease;
+}
+
+.brand-hero-kicker.is-waiting {
+  opacity: 0;
+  transition: none;
 }
 
 .brand-hero-logo {
@@ -6589,10 +6601,6 @@ html:not([data-input-modality="pointer"]) [data-settings-search-field]:has(input
   object-fit: contain;
   object-position: left center;
   filter: drop-shadow(0 4px 18px rgb(0 0 0 / 0.55));
-}
-
-.brand-hero-logo.is-measuring {
-  visibility: hidden;
 }
 
 .brand-hero-logo.is-dark {
@@ -6609,6 +6617,7 @@ html:not([data-input-modality="pointer"]) [data-settings-search-field]:has(input
 }
 
 .brand-hero-facts {
+  min-block-size: 1lh;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
   color: var(--color-ink-subtle);
@@ -6625,6 +6634,11 @@ html:not([data-input-modality="pointer"]) [data-settings-search-field]:has(input
   .brand-hero {
     min-block-size: 320px;
     padding: 92px 24px 32px;
+  }
+
+  .brand-hero.is-held {
+    min-block-size: 420px;
+    padding-block-end: 32px;
   }
 
   .brand-hero-logo {

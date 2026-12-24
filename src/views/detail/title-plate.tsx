@@ -31,6 +31,9 @@ function LogoLayer({
   );
 }
 
+/** So long the name waits for the logo that usually takes its place. */
+const SLOW_MS = 2000;
+
 export function TitlePlate({
   title,
   logo,
@@ -45,11 +48,17 @@ export function TitlePlate({
   const [layers, setLayers] = useState<{ id: number; url: string }[]>([]);
   const nextId = useRef(0);
   const [settled, setSettled] = useState(false);
+  const [slow, setSlow] = useState(false);
 
   useEffect(() => {
     setSettled(false);
+    setSlow(false);
     const timer = setTimeout(() => setSettled(true), 700);
-    return () => clearTimeout(timer);
+    const slowTimer = setTimeout(() => setSlow(true), SLOW_MS);
+    return () => {
+      clearTimeout(timer);
+      clearTimeout(slowTimer);
+    };
   }, [title]);
 
   useEffect(() => {
@@ -71,7 +80,7 @@ export function TitlePlate({
 
   const hasLogo = layers.length > 0;
 
-  if (loading && !hasLogo) return <div className="min-h-[120px]" />;
+  if (loading && !slow && !hasLogo) return <div className="min-h-[120px]" />;
 
   return (
     <div className="relative flex min-h-[120px] flex-col justify-end">

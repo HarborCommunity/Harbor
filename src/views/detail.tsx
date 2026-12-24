@@ -204,6 +204,7 @@ import {
 import { UiIcon } from "@/components/ui-icon";
 import { HeroActionOverflow, useHeroActionOverflow } from "./detail/hero-action-overflow";
 import { useTvdbCastFallback } from "./detail/use-tvdb-cast-fallback";
+import { HeroPillRow } from "./detail/hero-pill-row";
 import { HeroRatings } from "./detail/hero-ratings";
 import { TrailerOverlay } from "./detail/trailer-overlay";
 import { DetailHeroTrailer } from "./detail/detail-hero-trailer";
@@ -2923,8 +2924,12 @@ function DetailContent({
           })}
         </div>
       )}
-      {/* What comes last stands last: the length and the ratings are looked up after the page is there,
-          and before the genres they pushed them aside while one was reading. */}
+    </>
+  );
+  // What comes last stands last: the length and the ratings are looked up after the page is there,
+  // and before the genres they pushed them aside while one was reading.
+  const lateHeroPills = (
+    <>
       {runtime && (
         <HoverTooltip
           label={t("Average time")}
@@ -3061,23 +3066,22 @@ function DetailContent({
               {awardsInDescription ? (
                 <div className="mt-6 flex flex-wrap items-center gap-3 text-[13px] font-medium text-ink-muted">
                   {heroPills}
+                  {lateHeroPills}
                 </div>
               ) : (
-                <div className="relative mt-6">
-                  <div
-                    className={`flex flex-wrap items-center gap-3 text-[13px] font-medium text-ink-muted ${
-                      heroAwardsCorner || mangaAwardCorner ? "pe-[240px]" : "max-w-3xl"
-                    }`}
-                  >
-                    {heroPills}
-                  </div>
-                  {(heroAwardsCorner || mangaAwardCorner) && (
-                    <div className="absolute end-0 bottom-0 flex translate-y-4 flex-col items-end gap-1.5">
-                      {mangaAwardCorner}
-                      {heroAwardsCorner}
-                    </div>
-                  )}
-                </div>
+                <HeroPillRow
+                  late={lateHeroPills}
+                  awards={
+                    (heroAwardsCorner || mangaAwardCorner) && (
+                      <>
+                        {mangaAwardCorner}
+                        {heroAwardsCorner}
+                      </>
+                    )
+                  }
+                >
+                  {heroPills}
+                </HeroPillRow>
               )}
               <MovieReleaseCountdowns detail={detail} />
               <div
