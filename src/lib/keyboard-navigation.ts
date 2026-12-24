@@ -544,9 +544,8 @@ function rowIsLoading(active: HTMLElement, dir: "left" | "right"): boolean {
   if (!cell) return false;
   const onward = dir === (document.documentElement.dir === "rtl" ? "left" : "right");
   const next = onward ? cell.nextElementSibling : cell.previousElementSibling;
-  const loading = next
-    ? next.matches('[aria-busy="true"]')
-    : onward && track.hasAttribute("data-row-more-coming");
+  const loading =
+    next?.matches('[aria-busy="true"]') || (onward && track.hasAttribute("data-row-more-coming"));
   return (
     loading && !getFocusable(track).some((el) => isTargetInHorizontalDirection(active, el, dir))
   );

@@ -198,7 +198,7 @@ export function MusicCatalogRow({
   viewAllLabel?: string;
   titleLogo?: ReactNode;
   grid?: boolean;
-  onEndReached?: () => void;
+  onEndReached?: () => void | Promise<unknown>;
   className?: string;
 }) {
   const t = useT();

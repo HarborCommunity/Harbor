@@ -396,7 +396,7 @@ export function Row({
   scrollAnchorKey?: string;
   children: React.ReactNode;
   /** Asks for more. The keys stay at the last card until a promise given back is settled. */
-  onEndReached?: () => Promise<unknown> | undefined;
+  onEndReached?: () => void | Promise<unknown>;
   onViewAll?: () => void;
   viewAllLabel?: string;
   viewAllClassName?: string;
@@ -535,14 +535,17 @@ export function Row({
     el.scrollLeft = rtl ? -pos : pos;
   };
 
-  const comingRef = useRef<Promise<unknown> | null>(null);
-  const holdKeys = (track: HTMLElement, more: Promise<unknown> | undefined) => {
-    if (!more || comingRef.current === more) return;
-    comingRef.current = more;
+  const askedRef = useRef(new WeakSet<Promise<unknown>>());
+  const comingRef = useRef(new Set<Promise<unknown>>());
+  const holdKeys = (track: HTMLElement, more: void | Promise<unknown>) => {
+    if (!more || askedRef.current.has(more)) return;
+    askedRef.current.add(more);
+    comingRef.current.add(more);
     track.setAttribute("data-row-more-coming", "");
     const release = () => {
       window.clearTimeout(timer);
-      if (comingRef.current === more) track.removeAttribute("data-row-more-coming");
+      comingRef.current.delete(more);
+      if (!comingRef.current.size) track.removeAttribute("data-row-more-coming");
     };
     const timer = window.setTimeout(release, KEYS_WAIT_MS);
     more.then(release, release);

@@ -22,7 +22,11 @@ const OWN = [
 ];
 
 type Page = {
-  draw: (cards: number, onEndReached?: () => void | Promise<unknown>) => Promise<void>;
+  draw: (
+    cards: number,
+    onEndReached?: () => void | Promise<unknown>,
+    placeholder?: boolean,
+  ) => Promise<void>;
   stand: (id: string) => void;
   go: (dir: Dir, by?: "keys" | "gamepad") => string | undefined;
   /** Whether the row draws the cards from now on, or holds their place with a box. */
@@ -96,7 +100,7 @@ async function rowPage(t: TestContext, rtl: boolean, look: (page: Page) => Promi
       "lucide-react": { ChevronLeft: () => null, ChevronRight: () => null },
       "./nav-arrow": { NavChevron: () => null },
     });
-    function Shell({ cards, onEndReached }: any) {
+    function Shell({ cards, onEndReached, placeholder }: any) {
       useKeyboardNavigation({ wrap: false });
       return (
         <main>
@@ -104,6 +108,7 @@ async function rowPage(t: TestContext, rtl: boolean, look: (page: Page) => Promi
             {Array.from({ length: cards }, (_, i) => (
               <button key={i} id={String(i)} />
             ))}
+            {placeholder && <i key="placeholder" />}
           </Row>
           <aside data-harbor-menu="">
             <button id="edge" />
@@ -112,8 +117,8 @@ async function rowPage(t: TestContext, rtl: boolean, look: (page: Page) => Promi
       );
     }
     await look({
-      draw: async (cards, onEndReached) => {
-        await render(<Shell cards={cards} onEndReached={onEndReached} />);
+      draw: async (cards, onEndReached, placeholder) => {
+        await render(<Shell cards={cards} onEndReached={onEndReached} placeholder={placeholder} />);
         await act(turns);
       },
       stand: (id) => document.getElementById(id)!.focus(),
@@ -163,6 +168,16 @@ for (const by of ["keys", "gamepad"] as const)
         assert.equal(go(on, by), "3", "and on it goes when they are there");
       }));
   }
+
+test("a box at the end of the row does not end the wait, nor does a second question", (t) =>
+  rowPage(t, false, async ({ draw, stand, go }) => {
+    const answers = [new Promise(() => {}), Promise.resolve()];
+    await draw(3, () => answers.shift(), true);
+    await draw(4, () => answers.shift(), true);
+    assert.equal(answers.length, 0, "it has asked twice");
+    stand("3");
+    assert.equal(go("right"), "3");
+  }));
 
 test("a row whose titles never come lets go", (t) =>
   rowPage(t, false, async ({ draw, stand, go, settle }) => {

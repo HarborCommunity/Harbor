@@ -82,7 +82,7 @@ export function RailSection({ filter, rail }: { filter: MetaFilter; rail: Standa
     if (page >= MAX_PAGES) return;
     const next = page + 1;
     loadingRef.current = true;
-    tmdbDiscover(settings.tmdbKey, mediaType, { ...rail.params, page: String(next) })
+    return tmdbDiscover(settings.tmdbKey, mediaType, { ...rail.params, page: String(next) })
       .then((res) => {
         const filtered = res.filter((m) => m.poster);
         let fresh: typeof filtered;

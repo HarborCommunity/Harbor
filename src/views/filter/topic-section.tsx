@@ -116,7 +116,7 @@ export function TopicSection({
     if (!keywordIds || keywordIds.length === 0) return;
     const next = page + 1;
     loadingRef.current = true;
-    tmdbDiscover(settings.tmdbKey, mediaType, { ...baseParams, page: String(next) })
+    return tmdbDiscover(settings.tmdbKey, mediaType, { ...baseParams, page: String(next) })
       .then((res) => {
         const fresh = dedup(res.filter((m) => m.poster));
         setItems((prev) => [...(prev ?? []), ...fresh]);
