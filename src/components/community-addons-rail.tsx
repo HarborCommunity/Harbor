@@ -139,6 +139,7 @@ export function CommunityAddonsRail({
           installedIds={installedIds}
           onChange={onChange}
           onOpen={onOpen}
+          scrollKey={`addons:community:${sortMode}`}
         />
       )}
     </section>
@@ -174,14 +175,16 @@ function RailScroller({
   installedIds,
   onChange,
   onOpen,
+  scrollKey,
 }: {
   items: SAAddon[];
   installedIds: Set<string>;
+  scrollKey: string;
   onChange?: () => void;
   onOpen?: (manifestId: string) => void;
 }) {
   return (
-    <ArrowedScrollRow className="-mx-1">
+    <ArrowedScrollRow className="-mx-1" scrollKey={scrollKey}>
       {items.map((a, i) => (
         <div
           key={a.uuid}

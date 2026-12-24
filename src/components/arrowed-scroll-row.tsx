@@ -1,6 +1,14 @@
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type PointerEvent,
+  type ReactNode,
+} from "react";
 import { isRtl, useT, useUiLanguage } from "@/lib/i18n";
 import { horizontalScrollState } from "@/lib/horizontal-scroll";
+import { useViewActions } from "@/lib/view";
 import { NavArrow } from "./nav-arrow";
 
 type DragState = {
@@ -15,9 +23,12 @@ const DRAG_THRESHOLD = 6;
 
 export function ArrowedScrollRow({
   children,
+  scrollKey,
   className = "",
 }: {
   children: ReactNode;
+  /** The name under which the app remembers how far the row was moved sideways. */
+  scrollKey: string;
   className?: string;
 }) {
   const trackRef = useRef<HTMLDivElement>(null);
@@ -33,6 +44,14 @@ export function ArrowedScrollRow({
   const [grabbing, setGrabbing] = useState(false);
   const language = useUiLanguage();
   const rtl = isRtl(language);
+  const { rememberRowScroll, recallRowScroll } = useViewActions();
+
+  useLayoutEffect(() => {
+    const el = trackRef.current;
+    if (!el) return;
+    const place = recallRowScroll(scrollKey) ?? 0;
+    el.scrollLeft = place && horizontalScrollState(el).rtl ? -place : place;
+  }, [scrollKey, recallRowScroll]);
 
   useEffect(() => {
     const el = trackRef.current;
@@ -42,15 +61,19 @@ export function ArrowedScrollRow({
       setCanPrev(position > 2);
       setCanNext(max - position > 2);
     };
+    const onScroll = () => {
+      update();
+      rememberRowScroll(scrollKey, horizontalScrollState(el).position);
+    };
     update();
-    el.addEventListener("scroll", update, { passive: true });
+    el.addEventListener("scroll", onScroll, { passive: true });
     const ro = new ResizeObserver(update);
     ro.observe(el);
     return () => {
-      el.removeEventListener("scroll", update);
+      el.removeEventListener("scroll", onScroll);
       ro.disconnect();
     };
-  }, [language]);
+  }, [language, scrollKey, rememberRowScroll]);
 
   const scroll = (dir: -1 | 1) => {
     const el = trackRef.current;

@@ -11,9 +11,6 @@ const WITHOUT: Record<string, string> = {
   "src/components/anime-hero.tsx": "loading boxes",
   "src/components/feed-shelf.tsx": "loading boxes",
   "src/views/manga/manga-browse/all-extensions.tsx": "loading boxes",
-  "src/views/person.tsx": "still to do",
-  "src/views/person/collaborator-rail.tsx": "still to do",
-  "src/views/person/film-row.tsx": "still to do",
 };
 
 test("every row of cards remembers how far it was moved sideways", () => {
@@ -133,6 +130,62 @@ test("each studio has places of its own", async () => {
   assert.equal(new Set(keys).size, 6);
   assert.ok(!keys.includes(undefined));
 });
+
+test("each row on a person's page has a place of its own", () => {
+  const page = readFileSync("src/views/person.tsx", "utf8");
+  const rows = page.match(/<(FilmRow|Row|TopPerformancesRow|CollaboratorRail)\s/g)!;
+  const keys = [...page.matchAll(/scrollKey=\{`person:\$\{personId\}:([a-z-]+)`\}/g)];
+  assert.equal(rows.length, 14);
+  assert.equal(new Set(keys.map(([, name]) => name)).size, rows.length);
+});
+
+test("a row with arrows of its own is found where it was left, in both directions", () =>
+  withDomPage(async (page) => {
+    const places = new Map<string, number>();
+    const proto = page.window.HTMLElement.prototype;
+    Object.defineProperties(proto, {
+      clientWidth: { configurable: true, get: () => 600 },
+      scrollWidth: { configurable: true, get: () => 2400 },
+    });
+    Object.assign(globalThis, {
+      getComputedStyle: page.window.getComputedStyle.bind(page.window),
+      ResizeObserver: class {
+        observe() {}
+        disconnect() {}
+      },
+    });
+    const view = {
+      rememberRowScroll: (key: string, left: number) => void places.set(key, left),
+      recallRowScroll: (key: string) => places.get(key) ?? null,
+    };
+    const { ArrowedScrollRow } = evaluateModule(
+      "src/components/arrowed-scroll-row.tsx",
+      withEmptyParts({
+        "@/lib/horizontal-scroll": evaluateModule("src/lib/horizontal-scroll.ts", {}),
+        "@/lib/i18n": { useT: () => (text: string) => text, useUiLanguage: () => "en" },
+        "@/lib/view": { useViewActions: () => view },
+      }),
+    );
+    const track = () => page.document.querySelector<HTMLElement>(".overflow-x-auto")!;
+    const open = (scrollKey: string) =>
+      page.render(<ArrowedScrollRow scrollKey={scrollKey}>{null}</ArrowedScrollRow>);
+    for (const direction of ["ltr", "rtl"]) {
+      places.clear();
+      page.document.documentElement.dir = direction;
+      page.document.body.style.direction = direction;
+      const left = direction === "rtl" ? -450 : 450;
+      await open("ratings");
+      assert.equal(track().scrollLeft, 0);
+      track().scrollLeft = left;
+      await page.act(() => void track().dispatchEvent(new page.window.Event("scroll")));
+      await page.render(<p>a title</p>);
+      await open("ratings");
+      assert.equal(track().scrollLeft, left, direction);
+      await open("films");
+      assert.equal(track().scrollLeft, 0, "another row in its place begins at its beginning");
+      await page.render(<p>a title</p>);
+    }
+  }));
 
 test("titles that come, go and come again find the row where it was left", () =>
   withDomPage(async (page) => {

@@ -181,10 +181,15 @@ test("a rail's arrows are named after the side they sit on", async () => {
 });
 
 test("ArrowedScrollRow turns its arrows once", async () => {
-  const { ArrowedScrollRow } = await import("../src/components/arrowed-scroll-row.tsx");
-  await render(<ArrowedScrollRow>x</ArrowedScrollRow>, "en");
+  const { ArrowedScrollRow } = screen("components/arrowed-scroll-row.tsx", {
+    "./nav-arrow": navArrow,
+    "@/lib/view": {
+      useViewActions: () => ({ rememberRowScroll: nothing, recallRowScroll: () => null }),
+    },
+  });
+  await render(<ArrowedScrollRow scrollKey="x">x</ArrowedScrollRow>, "en");
   assert.deepEqual(arrows(), ["left", "right"]);
-  await render(<ArrowedScrollRow>x</ArrowedScrollRow>, "ar");
+  await render(<ArrowedScrollRow scrollKey="x">x</ArrowedScrollRow>, "ar");
   assert.deepEqual(arrows(), ["right", "left"]);
   assert.deepEqual(labels(), [t("Scroll right"), t("Scroll left")]);
 });
