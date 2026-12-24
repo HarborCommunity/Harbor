@@ -348,6 +348,18 @@ test("a click sends the rows to their start, too: their names begin with the pag
         "FolderHubView",
         { folder, sourceId: "source" },
       ],
+      [
+        { kind: "profile", handle: "somebody" },
+        "profile/ratings-card.tsx",
+        "RatingsCard",
+        { handle: "somebody", ratings: { count: 1, avg: 8, recent: [] } },
+      ],
+      [
+        { kind: "profile", handle: "somebody" },
+        "profile/favorites-showcase.tsx",
+        "FavoritesRow",
+        { handle: "somebody", kind: "game", items: [] },
+      ],
     ] as [object, string, string, object, unknown?][]) {
       const names = rowNames(draw(file, view, props, () => {}, state).drawn);
       assert.equal(names.length, 1, file);

@@ -310,6 +310,7 @@ export function ProfileView({
     ),
     ratings: (
       <RatingsCard
+        handle={handle}
         ratings={summary.ratings}
         isOwner={summary.isOwner}
         mutualHandle={mutualHandle}
@@ -351,6 +352,7 @@ export function ProfileView({
     favgames:
       summary.isOwner || (summary.favorites?.game?.length ?? 0) > 0 ? (
         <FavoritesCard
+          handle={handle}
           kind="game"
           items={summary.favorites?.game ?? []}
           isOwner={summary.isOwner}
@@ -361,6 +363,7 @@ export function ProfileView({
     favbooks:
       summary.isOwner || (summary.favorites?.book?.length ?? 0) > 0 ? (
         <FavoritesCard
+          handle={handle}
           kind="book"
           items={summary.favorites?.book ?? []}
           isOwner={summary.isOwner}
@@ -371,6 +374,7 @@ export function ProfileView({
     favmusic:
       summary.isOwner || (summary.favorites?.music?.length ?? 0) > 0 ? (
         <FavoritesCard
+          handle={handle}
           kind="music"
           items={summary.favorites?.music ?? []}
           isOwner={summary.isOwner}
