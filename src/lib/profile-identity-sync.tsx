@@ -16,7 +16,7 @@ export function ProfileIdentitySync() {
 
   useEffect(() => {
     if (isNuvio) return;
-    if (!activeProfile || activeProfile.kid) return;
+    if (!activeProfile || activeProfile.kid || !activeProfile.isPrimary) return;
     if (settings.harborColor !== activeProfile.color) {
       update({ harborColor: activeProfile.color });
     }

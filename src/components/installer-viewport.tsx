@@ -185,11 +185,7 @@ function InstallerViewport({
         const result = await installFromUrl(normalized, { replaceUrl });
         const name = result.addon.manifest.name ?? t("Addon");
         const logo = result.addon.manifest.logo ?? null;
-        const id = result.addon.manifest.id;
         setPhase({ kind: "success", name, logo });
-        window.dispatchEvent(
-          new CustomEvent("harbor:addons-changed", { detail: { id, installed: true } }),
-        );
         successTimerRef.current = window.setTimeout(() => {
           onClose();
         }, 2000);

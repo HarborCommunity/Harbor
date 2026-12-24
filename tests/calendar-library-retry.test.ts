@@ -188,6 +188,36 @@ test("a dead TMDB does not keep the titles away that Cinemeta knows", async (t) 
   assert.equal(found, 2);
 });
 
+for (const [when, pause] of [
+  ["at once", 0],
+  ["much later", HALF_AN_HOUR + 1],
+] as const)
+  test(`a show that Cinemeta was not asked about is there from the next look on, ${when}`, async (t) => {
+    const resolve = load(t, {
+      "./cinemeta": {
+        meta: async (_type: string, id: string) =>
+          id === "tt7" ? { name: id, videos: [{ season: 1, episode: 1, released: day }] } : null,
+      },
+      "./providers/tmdb/tmdb-calendar": {
+        tmdbFindByImdb: async (_key: string, id: string) => ({
+          tvId: id === "tt7" ? null : Number(id.slice(2)),
+        }),
+        tmdbTvUpcoming: async (_key: string, id: number) => ({
+          name: `Show ${id}`,
+          episodes: [{ season: 1, number: 1, name: "", airDate: day }],
+        }),
+      },
+    });
+    // The first six that are asked about are unknown to Cinemeta, which makes it look dead.
+    const all = list("series", ["tt1", "tt2", "tt3", "tt7", "tt4", "tt5", "tt6"]);
+    const look = async () => (await resolve(all, 2026, 9, { tmdbKey: "key" })).length;
+    assert.equal(await look(), 6);
+    t.mock.timers.tick(pause);
+    assert.equal(await look(), 7);
+    t.mock.timers.tick(HALF_AN_HOUR + 1);
+    assert.equal(await look(), 7);
+  });
+
 test("a title there is no question for does not count as missing", async (t) => {
   const aniZip = flaky({ mappings: {} });
   const resolve = load(t, { "./providers/anizip": { aniZipByKitsu: aniZip.fetch } });

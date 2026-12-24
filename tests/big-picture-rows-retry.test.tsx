@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import "./_indexeddb-stub.ts";
 import * as progressive from "../src/lib/progressive-rows.ts";
+import { bpHomeCacheLoad, bpHomeCacheSave } from "../src/views/big-picture/bp-home-cache.ts";
 import { evaluateModule, quietImports, withDomPage } from "./helpers/module-dom.ts";
 import { LATER, cacheParts, flaky, stopClock, turns } from "./helpers/flaky-service.ts";
 
@@ -11,49 +13,113 @@ const row = (key: string) => ({ key, type: "movie", name: key, metas: [film(key)
 const settings = { tmdbKey: "key", region: "US", homeMode: "", homeRows: {} };
 const none = { rows: [], hero: [] };
 
-/** Opens the page anew, lets it load, and gives what it shows: its rows, or how it stands. */
+/** What stands on the page: its rows, or how far it is. */
+const shown = (page: Page) =>
+  page.rows.map((r) => r.key).join(" ") ||
+  (page.loading ? "loading" : page.failed ? "failed" : "empty");
+
+type Visits = {
+  /** Opens the page anew, lets it load, and gives what it shows. */
+  visit: () => Promise<string>;
+  /** Everything the page draws while `happens` and what follows it take place. */
+  during: (happens: () => void) => Promise<string[]>;
+  close: () => Promise<void>;
+  /** Harbor is started again: nothing is left in memory. */
+  restart: () => void;
+};
+
 const visits = (
   t: any,
   file: string,
   use: (module: Record<string, any>) => Page,
   mocks: Record<string, unknown>,
-  look: (visit: () => Promise<string>) => Promise<void>,
+  look: (visit: Visits["visit"], more: Visits) => Promise<void>,
 ) =>
   withDomPage(async ({ render, act, window }) => {
     stopClock(t, window);
     const same = (list: unknown[]) => list;
-    const module = evaluateModule(
-      file,
-      quietImports({
-        ...cacheParts,
-        "@/lib/settings": { useSettings: () => ({ settings }) },
-        "@/lib/auth": { useAuth: () => ({ authKey: null }) },
-        "@/lib/anime-hide": { useHideAnimeRows: same, useHideAnimeMetas: same },
-        ...mocks,
-      }),
-    );
-    let page: Page | undefined;
+    const start = () =>
+      evaluateModule(
+        file,
+        quietImports({
+          ...cacheParts,
+          "@/lib/settings": { useSettings: () => ({ settings }) },
+          "@/lib/auth": { useAuth: () => ({ authKey: null }) },
+          "@/lib/anime-hide": { useHideAnimeRows: same, useHideAnimeMetas: same },
+          ...mocks,
+        }),
+      );
+    let module = start();
+    let drawn: string[] = [];
     const View = () => {
-      page = use(module);
+      drawn.push(shown(use(module)));
       return null;
     };
     let count = 0;
-    await look(async () => {
+    const visit = async () => {
       await render(<View key={(count += 1)} />);
       await act(turns);
-      if (page!.rows.length > 0) return page!.rows.map((r) => r.key).join(" ");
-      return page!.loading ? "loading" : page!.failed ? "failed" : "empty";
+      return drawn.at(-1)!;
+    };
+    await look(visit, {
+      visit,
+      during: async (happens) => {
+        drawn = [];
+        await act(async () => {
+          happens();
+          await turns();
+        });
+        return drawn;
+      },
+      close: () => render(<></>),
+      restart: () => {
+        module = start();
+      },
     });
   });
+
+/** Who is in front of the television, and whether Harbor was told that their add-ons changed. */
+const household = (first: string) => {
+  const ears = new Set<() => void>();
+  const tell = () => ears.forEach((hear) => hear());
+  const house = {
+    account: null as string | null,
+    tell,
+    comes: (person: string) => {
+      owner = person;
+      tell();
+    },
+    mocks: {
+      "@/lib/auth": {
+        useAuth: () => ({ user: house.account && { _id: house.account }, authKey: house.account }),
+      },
+      "@/lib/addon-store": {
+        installedAddonsOwner: () => owner,
+        subscribeInstalledAddons: (hear: () => void) => {
+          ears.add(hear);
+          return () => ears.delete(hear);
+        },
+      },
+    },
+  };
+  let owner = first;
+  return house;
+};
 
 const home = (
   t: any,
   tmdb: ReturnType<typeof flaky>,
-  more: { cinemeta?: unknown; addons?: ReturnType<typeof flaky>; lastTime?: unknown },
-  look: (visit: () => Promise<string>, saved: unknown[]) => Promise<void>,
+  more: {
+    cinemeta?: unknown;
+    addons?: ReturnType<typeof flaky>;
+    lastTime?: unknown;
+    house?: ReturnType<typeof household>;
+  },
+  look: (visit: Visits["visit"], saved: unknown[], page: Visits) => Promise<void>,
 ) => {
   const saved: unknown[] = [];
   const mocks = {
+    ...(more.house ?? household("one")).mocks,
     "@/views/home/home-rows": {
       buildTmdbRows: tmdb.fetch,
       buildCinemetaRows: async () => more.cinemeta ?? none,
@@ -61,10 +127,17 @@ const home = (
       mergeRows: (base: unknown[], addons: unknown[]) => [...base, ...addons],
     },
     "@/views/anime": { isAnimeRow: () => false },
-    "@/lib/addons": { loadAddonRows: more.addons?.fetch ?? (async () => []) },
+    "@/lib/addons": {
+      // As the real one it never rejects: it says how many did not answer.
+      loadAddonRows: async (_: unknown, opts: { onFailed?: (failed: number) => void }) => {
+        const rows = (await more.addons?.fetch("add-ons")) ?? [];
+        opts.onFailed?.(rows.failed ?? 0);
+        return rows;
+      },
+    },
     "@/lib/home-customization": { applyHomeRowCustomization: (rows: unknown[]) => rows },
     "./bp-home-cache": {
-      bpHomeCacheLoad: async () => more.lastTime ?? null,
+      bpHomeCacheLoad: async () => saved.at(-1) ?? more.lastTime ?? null,
       bpHomeCacheSave: async (_key: string, built: unknown) => void saved.push(built),
     },
     "./use-bp-extra-rows": { useBpExtraRows: () => ({ before: [], after: [] }) },
@@ -74,9 +147,11 @@ const home = (
     "src/views/big-picture/use-bp-catalog.ts",
     (module) => module.useBpCatalog(),
     mocks,
-    (visit) => look(visit, saved),
+    (visit, page) => look(visit, saved, page),
   );
 };
+/** What the add-ons gave when one more of them did not answer. */
+const failing = (...rows: unknown[]) => Object.assign(rows, { failed: 1 });
 const built = (keys: string[], failed = 0, missing = 0) => ({
   rows: keys.map(row),
   hero: [],
@@ -100,7 +175,7 @@ test("Home keeps the rows of last time when nothing answers", (t) =>
   home(
     t,
     flaky(built([])),
-    { lastTime: { rows: [row("old")], hero: [] } },
+    { lastTime: { rows: [row("old")], hero: [], own: 1, who: "somebody else" } },
     async (visit, saved) => {
       assert.equal(await visit(), "old");
       assert.deepEqual(saved, []);
@@ -139,14 +214,34 @@ test("Home built from Cinemeta in place of TMDB goes back to TMDB", (t) => {
 });
 
 test("the rows of the add-ons come back too, and are not lost to a later failure", (t) => {
-  const addons = flaky(new Error("offline"), [row("addon")], new Error("offline"));
+  const addons = flaky(failing(row("x")), [row("x"), row("y")], failing());
   const tmdb = flaky(built(["a"]), built(["a"], 1), built(["a", "b"]));
   return home(t, tmdb, { addons }, async (visit) => {
+    assert.equal(await visit(), "a x");
+    assert.equal(await visit(), "a x");
+    assert.equal(addons.asked.length, 1, "not again within the minute");
+    t.mock.timers.tick(LATER);
+    assert.equal(await visit(), "a x y");
+    t.mock.timers.tick(6 * LATER);
+    assert.equal(await visit(), "a x y");
+    assert.equal(addons.asked.length, 3);
+  });
+});
+
+test("a Home that is left before its add-ons have answered gets their rows next time", (t) => {
+  const addons = flaky(() => new Promise(() => {}), [row("x")]);
+  return home(t, flaky(built(["a"])), { addons }, async (visit) => {
     assert.equal(await visit(), "a");
-    t.mock.timers.tick(LATER);
-    assert.equal(await visit(), "a addon");
-    t.mock.timers.tick(LATER);
-    assert.equal(await visit(), "a addon");
+    assert.equal(await visit(), "a x");
+  });
+});
+
+test("an add-on that is removed goes, also when another one does not answer just then", (t) => {
+  const house = household("she");
+  const addons = flaky([row("x"), row("y")], failing());
+  return home(t, flaky(built(["a"])), { addons, house }, async (visit, _saved, page) => {
+    assert.equal(await visit(), "a x y");
+    assert.equal((await page.during(house.tell)).at(-1), "a");
   });
 });
 
@@ -156,20 +251,106 @@ test("a poorer answer never takes the place of a fuller Home", (t) => {
     built(seven, 0, 1),
     built(["a"], 0, 7),
     new Error("offline"),
+    new Error("offline"),
     built([...seven, "h"]),
   );
-  return home(t, tmdb, { cinemeta: built(["cinemeta"]) }, async (visit, saved) => {
+  const cinemeta = built(["c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8"]);
+  return home(t, tmdb, { cinemeta }, async (visit, saved) => {
     const onDisk = () => (saved.at(-1) as Page).rows.length;
-    for (const opening of ["half down", "all down"]) {
+    for (const opening of ["first", "half down", "all down"]) {
       assert.equal(await visit(), seven.join(" "), opening);
-      t.mock.timers.tick(6 * LATER);
+      t.mock.timers.tick(16 * LATER);
     }
     assert.equal(await visit(), seven.join(" "));
     assert.equal(onDisk(), 7);
     t.mock.timers.tick(16 * LATER);
     assert.equal(await visit(), [...seven, "h"].join(" "));
+    t.mock.timers.tick(LATER);
     assert.equal(onDisk(), 8);
   });
+});
+
+test("another person gets the general rows at once, and the rows of their own add-ons", (t) => {
+  const house = household("she");
+  const addons = flaky([row("hers")], [row("his")], [row("hers")]);
+  return home(t, flaky(built(["a"])), { addons, house }, async (visit, _saved, page) => {
+    assert.equal(await visit(), "a hers");
+    const drawn = await page.during(() => house.comes("he"));
+    assert.deepEqual([...new Set(drawn)], ["a", "a his"]);
+    await page.close();
+    house.comes("she");
+    assert.equal(await visit(), "a hers");
+  });
+});
+
+test("another account brings the rows of its add-ons at once, and takes them along", (t) => {
+  const house = household("she");
+  const addons = flaky(failing(row("first")), [row("second")], [row("third")], failing());
+  return home(t, flaky(built(["a"])), { addons, house }, async (visit) => {
+    for (const account of ["first", "second", "third"]) {
+      house.account = account;
+      assert.equal(await visit(), `a ${account}`);
+    }
+    house.account = "fourth";
+    assert.equal(await visit(), "a");
+  });
+});
+
+test("an add-on that is removed takes its rows along, also while Home is closed", (t) => {
+  const house = household("she");
+  const addons = flaky([row("x"), row("y")], [row("y")], []);
+  return home(t, flaky(built(["a"])), { addons, house }, async (visit, _saved, page) => {
+    assert.equal(await visit(), "a x y");
+    const drawn = await page.during(house.tell);
+    assert.deepEqual([...new Set(drawn)], ["a x y", "a y"], "in one step, with nothing gone");
+    await page.close();
+    house.tell();
+    assert.equal(await visit(), "a");
+  });
+});
+
+test("a changed add-on is asked for at once, also when a row has just failed", (t) => {
+  const house = household("she");
+  const addons = flaky(failing(), [row("new")]);
+  return home(t, flaky(built(["a"])), { addons, house }, async (visit, _saved, page) => {
+    assert.equal(await visit(), "a");
+    assert.equal((await page.during(house.tell)).at(-1), "a new");
+  });
+});
+
+test("at the next start each person sees only what is theirs of the Home of last time", (t) => {
+  const house = household("she");
+  const tmdb = flaky(built(["a"]), new Error("offline"));
+  const addons = flaky([row("hers")], failing());
+  return home(t, tmdb, { addons, house }, async (visit, _saved, page) => {
+    assert.equal(await visit(), "a hers");
+    t.mock.timers.tick(LATER);
+    page.restart();
+    assert.equal(await visit(), "a hers");
+    house.comes("he");
+    page.restart();
+    assert.equal(await visit(), "a");
+  });
+});
+
+test("a Home of last time that has nothing for this person is not drawn", (t) => {
+  const lastTime = { rows: [row("hers")], hero: [], own: 0, who: "she" };
+  const tmdb = flaky(() => new Promise(() => {}));
+  return home(t, tmdb, { lastTime, house: household("he") }, async (visit) => {
+    assert.equal(await visit(), "loading");
+  });
+});
+
+test("the Home of last time is kept although its rows can fetch more", async () => {
+  const more = { ...row("a"), page: 1, hasMore: true, fetcher: async () => [film("b")] };
+  await bpHomeCacheSave("key", { rows: [more], hero: [], own: 1, who: "she" } as never);
+  const last = await bpHomeCacheLoad("key");
+  assert.deepEqual(
+    last?.rows.map((r) => r.key),
+    ["a"],
+  );
+  assert.deepEqual([last?.own, last?.who], [1, "she"]);
+  assert.equal(await bpHomeCacheLoad("another key"), null);
 });
 
 const GENRES = 13;

@@ -8,14 +8,8 @@ import {
   type ReactNode,
 } from "react";
 import { useSettings } from "@/lib/settings";
-import {
-  loginLetterboxd,
-  StremboxdLoginError,
-  updateLetterboxdPreferences,
-  type LetterboxdPreferences,
-} from "./client";
+import { loginLetterboxd, StremboxdLoginError } from "./client";
 import { buildStremboxdConfig } from "./settings-helper";
-import { invalidateLetterboxdCache } from "./cache";
 import { getLetterboxdSession, setLetterboxdSession, subscribeLetterboxdSession } from "./session";
 import type { LetterboxdSession } from "./types";
 
@@ -44,29 +38,6 @@ type Value = {
 };
 
 const Ctx = createContext<Value | null>(null);
-
-// Map our user-facing catalog toggles to the server-side preferences shape.
-function buildServerPreferences(
-  selectedCatalogs: string[],
-  listRefs: Array<{ id: string; name: string; owner?: string; filmCount?: number }>,
-): LetterboxdPreferences {
-  const sel = new Set(selectedCatalogs);
-  return {
-    catalogs: {
-      watchlist: sel.has("letterboxd-watchlist"),
-      diary: sel.has("letterboxd-diary"),
-      friends: sel.has("letterboxd-friends"),
-      popular: sel.has("letterboxd-popular"),
-      top250: sel.has("letterboxd-top250"),
-      likedFilms: sel.has("letterboxd-liked"),
-      recommended: sel.has("letterboxd-recommended"),
-    },
-    ownLists: listRefs.map((r) => r.id),
-    externalLists: [],
-    showActions: true,
-    showRatings: true,
-  };
-}
 
 export function LetterboxdProvider({ children }: { children: ReactNode }) {
   const { settings, update } = useSettings();
@@ -106,16 +77,6 @@ export function LetterboxdProvider({ children }: { children: ReactNode }) {
           letterboxd: { ...updatedSettings, encodedConfig: buildStremboxdConfig(updatedSettings) },
         });
 
-        // Sync preferences so the server enables the catalogs the user selected.
-        // Without this, the server may default watchlist/recommended to off.
-        try {
-          const prefs = buildServerPreferences(lb.selectedCatalogs, lb.listRefs);
-          await updateLetterboxdPreferences(next.userToken, prefs);
-          invalidateLetterboxdCache();
-        } catch {
-          /* non-fatal — catalogs may still work via direct requests */
-        }
-
         return { kind: "success", session: next };
       } catch (e) {
         if (e instanceof StremboxdLoginError) {
@@ -131,17 +92,6 @@ export function LetterboxdProvider({ children }: { children: ReactNode }) {
     },
     [lb, update],
   );
-
-  // Sync preferences whenever the selected catalogs or lists change while
-  // connected in full mode. This keeps the server-side manifest in sync with
-  // the user's Harbor settings.
-  useEffect(() => {
-    if (!session || lb.mode !== "full") return;
-    const prefs = buildServerPreferences(lb.selectedCatalogs, lb.listRefs);
-    updateLetterboxdPreferences(session.userToken, prefs)
-      .then(() => invalidateLetterboxdCache())
-      .catch(() => {});
-  }, [session, lb.mode, lb.selectedCatalogs, lb.listRefs]);
 
   const disconnect = useCallback(() => {
     setLetterboxdSession(null);

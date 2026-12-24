@@ -6,26 +6,32 @@
 import {
   nuvioFetch,
   loadNuvioState,
-  saveNuvioState,
+  updateNuvioState,
   isNuvioSignedIn,
   getNuvioAccountId,
 } from "./nuvio-client";
 import { safeFetch } from "@/lib/safe-fetch";
 import { pushAvatarToEcosystem } from "@/lib/account/avatar-sync";
 import {
-  fetchNuvioAddons,
-  swapNuvioProfileCloudData,
+  MAX_NUVIO_PROFILES,
+  askNuvioProfiles,
+  changeNuvioProfiles,
+  keepLocalPicture,
+  localPictureOf,
+  pullNuvioProfiles,
+  readAddonsOf,
+  saveNuvioProfiles,
+  tellNuvio,
+  type ProfilesChange,
+} from "./nuvio-profile-list";
+import {
+  shareNuvioHistories,
   pullWatchedItemsFromNuvio,
   pullWatchProgressSnapshotFromNuvio,
-  getWatchProgressKey,
-  getWatchedItemsKey,
-  getDismissedNextUpStorageKey,
-  getNuvioAddonsCacheKey,
-  getPendingSyncKey,
-  remapPendingChangesProfileId,
 } from "./nuvio-sync";
-import { getPlaybackItemsKey } from "./nuvio-playback";
+import { changeOfNuvioSlots, clearNuvioSlot } from "./nuvio-slot";
 import { hashProfilePassword } from "@/lib/profile-password";
+import type { KidConfig } from "@/lib/profiles";
 import type {
   NuvioProfile,
   ProfilePushPayload,
@@ -33,7 +39,8 @@ import type {
   AvatarCatalogItem,
 } from "./nuvio-types";
 
-export const MAX_NUVIO_PROFILES = 6;
+export { MAX_NUVIO_PROFILES, pullNuvioProfiles };
+const NUVIO_SLOTS = Array.from({ length: MAX_NUVIO_PROFILES }, (_, i) => i + 1);
 
 import DEFAULT_AVATAR_CATALOG from "./nuvio-avatar-catalog-data.json";
 
@@ -96,6 +103,16 @@ export function getNuvioAvatarUrl(storagePathOrUrl: string | null | undefined): 
   return `https://api.nuvio.tv/storage/v1/object/public/avatars/${cleaned}`;
 }
 
+/** A child's settings on a Nuvio profile. The account has no place for them: they are on this PC. */
+export function nuvioKidOf(profileIndex: number): KidConfig | null {
+  if (profileIndex === 1) return null;
+  try {
+    return JSON.parse(localStorage.getItem(`harbor.nuvio.kid.${profileIndex}`) ?? "null");
+  } catch {
+    return null;
+  }
+}
+
 export function resolveNuvioAvatar(
   profile: NuvioProfile | null | undefined,
   catalog?: AvatarCatalogItem[],
@@ -132,164 +149,7 @@ export function resolveNuvioAvatar(
     }
     return getNuvioAvatarUrl(avatarId);
   }
-  try {
-    const local = localStorage.getItem(`harbor.nuvio.local-avatar.${profile.profile_index}`);
-    if (local?.trim()) return local.trim();
-  } catch {}
-  return null;
-}
-
-/**
- * Pulls all profiles for the authenticated Nuvio user from Supabase.
- */
-export async function pullNuvioProfiles(): Promise<NuvioProfile[]> {
-  if (!isNuvioSignedIn()) return [];
-
-  try {
-    const res = await nuvioFetch("/rest/v1/rpc/sync_pull_profiles", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({}),
-    });
-
-    if (!res.ok) {
-      console.warn("[nuvio] sync_pull_profiles returned status", res.status);
-      return loadNuvioState().profiles;
-    }
-
-    const data = (await res.json()) as NuvioProfile[];
-    if (Array.isArray(data)) {
-      const sorted = [...data].sort((a, b) => a.profile_index - b.profile_index);
-      const merged = sorted.map((p) => {
-        if (!p.avatar_url && !p.avatar_id) {
-          try {
-            const local = localStorage.getItem(`harbor.nuvio.local-avatar.${p.profile_index}`);
-            if (local?.trim()) return { ...p, avatar_url: local.trim() };
-          } catch {}
-        } else if (p.avatar_url?.trim()) {
-          try {
-            localStorage.setItem(
-              `harbor.nuvio.local-avatar.${p.profile_index}`,
-              p.avatar_url.trim(),
-            );
-          } catch {}
-        }
-        return p;
-      });
-      const state = loadNuvioState();
-      // Ensure activeProfileIndex is valid
-      const activeIdx = merged.some((p) => p.profile_index === state.activeProfileIndex)
-        ? state.activeProfileIndex
-        : (merged[0]?.profile_index ?? 1);
-
-      saveNuvioState({
-        ...state,
-        profiles: merged,
-        activeProfileIndex: activeIdx,
-        lastSyncedAt: Date.now(),
-      });
-      window.dispatchEvent(new CustomEvent("harbor:nuvio-profiles-updated", { detail: merged }));
-      return merged;
-    }
-    return [];
-  } catch (err) {
-    console.error("[nuvio] failed to pull profiles", err);
-    return loadNuvioState().profiles;
-  }
-}
-
-/**
- * Pushes updated profile payload list to Nuvio using `sync_push_profiles`.
- */
-export async function pushNuvioProfiles(payloads: ProfilePushPayload[]): Promise<boolean> {
-  if (!isNuvioSignedIn()) {
-    console.warn("[nuvio] pushNuvioProfiles: user is not signed in to Nuvio");
-    return false;
-  }
-  if (!payloads || payloads.length === 0) {
-    console.warn("[nuvio] pushNuvioProfiles: payloads array is empty");
-    return false;
-  }
-
-  const cleanPayloads = payloads.map((p) => {
-    let avatarUrl = (p.avatar_url ?? p.avatarUrl)?.trim() || null;
-    if (
-      avatarUrl &&
-      (avatarUrl.startsWith("data:") || avatarUrl.length > 2048 || !avatarUrl.startsWith("http"))
-    ) {
-      avatarUrl = null;
-    }
-    let avatarId = (p.avatar_id ?? p.avatarId)?.trim() || null;
-    if (avatarUrl) {
-      avatarId = null;
-    }
-    const color = p.avatar_color_hex ?? p.avatarColorHex ?? "#1E88E5";
-
-    return {
-      profile_index: p.profile_index,
-      name: (p.name || `Profile ${p.profile_index}`).trim(),
-      avatar_color_hex: color,
-      uses_primary_addons: Boolean(p.uses_primary_addons),
-      uses_primary_plugins: Boolean(p.uses_primary_plugins),
-      avatar_id: avatarId,
-      avatar_url: avatarUrl,
-      profile_background_id: p.profile_background_id || null,
-      profile_background_url: p.profile_background_url || null,
-      pin_enabled: Boolean(p.pin_enabled),
-    };
-  });
-
-  const clientId = "harbor-desktop-sync-client-01";
-
-  try {
-    // 1. Try standard Nuvio signature (p_client_max_profiles, p_profiles, p_origin_client_id)
-    let res = await nuvioFetch("/rest/v1/rpc/sync_push_profiles", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        p_client_max_profiles: MAX_NUVIO_PROFILES,
-        p_profiles: cleanPayloads,
-        p_origin_client_id: clientId,
-      }),
-    });
-
-    // 2. If 404 or 400 (function not found with p_origin_client_id in PostgREST), try without origin client id
-    if (!res.ok && (res.status === 404 || res.status === 400)) {
-      console.warn(
-        "[nuvio] sync_push_profiles returned status",
-        res.status,
-        ", retrying without p_origin_client_id...",
-      );
-      res = await nuvioFetch("/rest/v1/rpc/sync_push_profiles", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          p_client_max_profiles: MAX_NUVIO_PROFILES,
-          p_profiles: cleanPayloads,
-        }),
-      });
-    }
-
-    if (res.ok) {
-      await pullNuvioProfiles();
-      return true;
-    }
-
-    const errJson = await res.json().catch(() => null);
-    const errText =
-      errJson?.message || errJson?.hint || errJson?.details || (await res.text().catch(() => ""));
-    console.error(
-      "[nuvio] sync_push_profiles failed:",
-      res.status,
-      errText,
-      "Payload sent:",
-      cleanPayloads,
-    );
-    return false;
-  } catch (err) {
-    console.error("[nuvio] failed to push profiles", err);
-    return false;
-  }
+  return localPictureOf(profile.profile_index);
 }
 
 const NUVIO_AVATAR_MAX_BYTES = 2 * 1024 * 1024;
@@ -465,332 +325,103 @@ export async function uploadNuvioCustomAvatar(
   return uploadAvatarToPublicHost(blob, filename);
 }
 
+/** The address of a picture for the account, or the picture itself when no server takes it. */
+async function addressOf(picture: string, profileIndex: number, account: string): Promise<string> {
+  // Not while the account is silent: what its own storage does not take goes to a public one.
+  if (/^https?:/.test(picture) || !(await askNuvioProfiles(account))) return picture;
+  return (await uploadNuvioCustomAvatar(picture, profileIndex)) ?? picture;
+}
+
+/** Everybody in the Nuvio account has the same Harbor account. It wears the first one's picture. */
+function sharePrimaryAvatar(profileIndex: number, picture: string | null | undefined): void {
+  if (profileIndex === 1 && picture !== undefined) void pushAvatarToEcosystem(picture);
+}
+
 /**
- * Creates a new Nuvio profile slot (up to MAX_NUVIO_PROFILES).
+ * Creates a new Nuvio profile slot (up to MAX_NUVIO_PROFILES). Resolves to the slot, which is
+ * another one when the account already has somebody there, or to null when the account does not
+ * hold the new profile.
  */
 export async function createNuvioProfile(opts: {
   name: string;
   avatarColorHex?: string;
-  avatarId?: string | null;
   avatarUrl?: string | null;
   usesPrimaryAddons?: boolean;
   profileIndex?: number;
-}): Promise<boolean> {
-  let state = loadNuvioState();
-  if (!state.profiles || state.profiles.length === 0) {
-    await pullNuvioProfiles();
-    state = loadNuvioState();
-  }
-  const existing = state.profiles;
-  if (existing.length >= MAX_NUVIO_PROFILES) {
-    return false;
-  }
-
-  const existingIndices = new Set(existing.map((p) => p.profile_index));
-  let nextIndex =
-    opts.profileIndex &&
-    !existingIndices.has(opts.profileIndex) &&
-    opts.profileIndex >= 1 &&
-    opts.profileIndex <= MAX_NUVIO_PROFILES
-      ? opts.profileIndex
-      : 1;
-  while (nextIndex <= MAX_NUVIO_PROFILES && existingIndices.has(nextIndex)) {
-    nextIndex++;
-  }
-  if (nextIndex > MAX_NUVIO_PROFILES) return false;
-
-  let avatarUrl = opts.avatarUrl?.trim() || null;
-  let avatarId = opts.avatarId ?? null;
-  if (avatarUrl) {
-    try {
-      localStorage.setItem(`harbor.nuvio.local-avatar.${nextIndex}`, avatarUrl);
-    } catch {}
-  }
-  if (avatarUrl && (avatarUrl.startsWith("data:") || avatarUrl.startsWith("/"))) {
-    const uploaded = await uploadNuvioCustomAvatar(avatarUrl, nextIndex);
-    if (uploaded) {
-      avatarUrl = uploaded;
-      avatarId = null;
-      try {
-        localStorage.setItem(`harbor.nuvio.local-avatar.${nextIndex}`, uploaded);
-      } catch {}
-    }
-    if (nextIndex === 1 && avatarUrl) {
-      void pushAvatarToEcosystem(avatarUrl);
-    }
-  }
-
-  const payloads: ProfilePushPayload[] = existing.map((p) => ({
-    profile_index: p.profile_index,
-    name: p.name,
-    avatar_color_hex: p.avatar_color_hex || "#1E88E5",
-    uses_primary_addons: Boolean(p.uses_primary_addons),
-    uses_primary_plugins: Boolean(p.uses_primary_plugins),
-    avatar_id: p.avatar_id ?? null,
-    avatar_url: p.avatar_url ?? null,
-    profile_background_id: p.profile_background_id ?? null,
-    profile_background_url: p.profile_background_url ?? null,
-  }));
-
-  payloads.push({
-    profile_index: nextIndex,
-    name: opts.name.trim() || `Profile ${nextIndex}`,
-    avatar_color_hex:
-      opts.avatarColorHex || NUVIO_PROFILE_COLORS[(nextIndex - 1) % NUVIO_PROFILE_COLORS.length],
-    uses_primary_addons: Boolean(opts.usesPrimaryAddons),
-    uses_primary_plugins: false,
-    avatar_id: avatarId,
-    avatar_url: avatarUrl,
+}): Promise<number | null> {
+  const picture = opts.avatarUrl?.trim() || null;
+  let slot = 0;
+  const created = await changeNuvioProfiles(async (account) => {
+    const avatarUrl = picture && (await addressOf(picture, opts.profileIndex ?? 0, account));
+    const held = await askNuvioProfiles(account);
+    if (!held) return null;
+    const taken = new Set(held.map((p) => p.profile_index));
+    const free = NUVIO_SLOTS.filter((place) => !taken.has(place));
+    if (free.length === 0) return null;
+    slot = free.find((place) => place === opts.profileIndex) ?? free[0];
+    // Nobody at all is no answer: somebody may have this slot all the same.
+    if (held.length > 0) clearNuvioSlot(slot);
+    const profile: NuvioProfile = {
+      id: `temp-${slot}`,
+      user_id: account,
+      profile_index: slot,
+      name: opts.name.trim() || `Profile ${slot}`,
+      avatar_color_hex:
+        opts.avatarColorHex || NUVIO_PROFILE_COLORS[(slot - 1) % NUVIO_PROFILE_COLORS.length],
+      uses_primary_addons: Boolean(opts.usesPrimaryAddons),
+      avatar_url: avatarUrl,
+    };
+    const change: ProfilesChange = (profiles) =>
+      [...profiles.filter((p) => p.profile_index !== slot), profile].sort(
+        (a, b) => a.profile_index - b.profile_index,
+      );
+    const saved = await saveNuvioProfiles(held, change, account);
+    if (saved) keepLocalPicture(slot, avatarUrl);
+    return saved;
   });
-
-  // OPTIMISTIC LOCAL UPDATE: Immediately add to local state for 0ms latency
-  const newProfile: NuvioProfile = {
-    id: `temp-${nextIndex}`,
-    user_id: state.session?.user?.id || existing[0]?.user_id || "",
-    profile_index: nextIndex,
-    name: opts.name.trim() || `Profile ${nextIndex}`,
-    avatar_color_hex:
-      opts.avatarColorHex || NUVIO_PROFILE_COLORS[(nextIndex - 1) % NUVIO_PROFILE_COLORS.length],
-    uses_primary_addons: Boolean(opts.usesPrimaryAddons),
-    uses_primary_plugins: false,
-    avatar_id: avatarId,
-    avatar_url: avatarUrl,
-    pin_enabled: false,
-    is_kids: false,
-    created_at: new Date().toISOString(),
-  };
-  const updatedProfiles = [...existing.filter((p) => p.profile_index !== nextIndex), newProfile];
-  updatedProfiles.sort((a, b) => a.profile_index - b.profile_index);
-  saveNuvioState({ ...state, profiles: updatedProfiles });
-  window.dispatchEvent(
-    new CustomEvent("harbor:nuvio-profiles-updated", { detail: updatedProfiles }),
-  );
-  window.dispatchEvent(new CustomEvent("harbor:nuvio-profile-changed"));
-
-  return pushNuvioProfiles(payloads);
+  if (!created) return null;
+  sharePrimaryAvatar(slot, picture);
+  return slot;
 }
 
 /**
- * Updates a specific Nuvio profile.
+ * Updates a specific Nuvio profile. The change shows at once. When the account does not hold it
+ * in the end, what was there before comes back and the answer is false. With `insteadOf` that is
+ * also so when somebody chose another picture for the profile on another device.
  */
 export async function updateNuvioProfile(
   profileIndex: number,
   updates: Partial<ProfilePushPayload>,
+  { insteadOf }: { insteadOf?: string } = {},
 ): Promise<boolean> {
-  let state = loadNuvioState();
-  if (!state.profiles || state.profiles.length === 0) {
-    await pullNuvioProfiles();
-    state = loadNuvioState();
-  }
-  const existing = state.profiles;
+  const { name, avatar_color_hex = updates.avatarColorHex, uses_primary_addons } = updates;
+  const given = updates.avatar_url !== undefined ? updates.avatar_url : updates.avatarUrl;
+  const picture = given === undefined ? undefined : given?.trim() || null;
+  const fields: Partial<NuvioProfile> = {};
+  if (name !== undefined) fields.name = name.trim() || `Profile ${profileIndex}`;
+  if (avatar_color_hex) fields.avatar_color_hex = avatar_color_hex;
+  if (uses_primary_addons !== undefined) fields.uses_primary_addons = uses_primary_addons;
+  if (picture !== undefined) Object.assign(fields, { avatar_url: picture, avatar_id: null });
+  if (Object.keys(fields).length === 0) return true;
 
-  let resolvedAvatarUrl: string | null | undefined = undefined;
-  let resolvedAvatarId: string | null | undefined = undefined;
+  if (!getNuvioAccountId()) return false;
+  const local = picture === null ? localPictureOf(profileIndex) : null;
+  if (local) keepLocalPicture(profileIndex, null);
 
-  const rawAvatarUrl = updates.avatar_url !== undefined ? updates.avatar_url : updates.avatarUrl;
-  if (rawAvatarUrl !== undefined) {
-    if (rawAvatarUrl === null || rawAvatarUrl === "") {
-      resolvedAvatarUrl = null;
-      resolvedAvatarId = null;
-      try {
-        localStorage.removeItem(`harbor.nuvio.local-avatar.${profileIndex}`);
-      } catch {}
-      const optimisticProfiles = existing.map((p) =>
-        p.profile_index === profileIndex ? { ...p, avatar_url: null, avatar_id: null } : p,
-      );
-      saveNuvioState({ ...state, profiles: optimisticProfiles });
-      window.dispatchEvent(
-        new CustomEvent("harbor:nuvio-profiles-updated", { detail: optimisticProfiles }),
-      );
-      window.dispatchEvent(new CustomEvent("harbor:nuvio-profile-changed"));
-    } else if (typeof rawAvatarUrl === "string") {
-      const trimmed = rawAvatarUrl.trim();
-      if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
-        resolvedAvatarUrl = trimmed;
-        resolvedAvatarId = null;
-        try {
-          localStorage.setItem(`harbor.nuvio.local-avatar.${profileIndex}`, trimmed);
-        } catch {}
-        const optimisticProfiles = existing.map((p) =>
-          p.profile_index === profileIndex ? { ...p, avatar_url: trimmed, avatar_id: null } : p,
-        );
-        saveNuvioState({ ...state, profiles: optimisticProfiles });
-        window.dispatchEvent(
-          new CustomEvent("harbor:nuvio-profiles-updated", { detail: optimisticProfiles }),
-        );
-        window.dispatchEvent(new CustomEvent("harbor:nuvio-profile-changed"));
-      } else if (trimmed.startsWith("/kids/avatars/")) {
-        resolvedAvatarUrl = trimmed;
-        resolvedAvatarId = null;
-        try {
-          localStorage.setItem(`harbor.nuvio.local-avatar.${profileIndex}`, trimmed);
-        } catch {}
-        const optimisticProfiles = existing.map((p) =>
-          p.profile_index === profileIndex ? { ...p, avatar_url: trimmed, avatar_id: null } : p,
-        );
-        saveNuvioState({ ...state, profiles: optimisticProfiles });
-        window.dispatchEvent(
-          new CustomEvent("harbor:nuvio-profiles-updated", { detail: optimisticProfiles }),
-        );
-        window.dispatchEvent(new CustomEvent("harbor:nuvio-profile-changed"));
-        // Attempt upload in background to get permanent HTTPS URL for cloud
-        void uploadNuvioCustomAvatar(trimmed, profileIndex).then((uploadedUrl) => {
-          if (uploadedUrl) {
-            try {
-              localStorage.setItem(`harbor.nuvio.local-avatar.${profileIndex}`, uploadedUrl);
-            } catch {}
-            const currentProfiles = loadNuvioState().profiles.map((p) =>
-              p.profile_index === profileIndex
-                ? { ...p, avatar_url: uploadedUrl, avatar_id: null }
-                : p,
-            );
-            saveNuvioState({ ...loadNuvioState(), profiles: currentProfiles });
-            const payloads: ProfilePushPayload[] = currentProfiles.map((p) => ({
-              profile_index: p.profile_index,
-              name: p.name,
-              avatar_color_hex: p.avatar_color_hex || "#1E88E5",
-              uses_primary_addons: Boolean(p.uses_primary_addons),
-              uses_primary_plugins: Boolean(p.uses_primary_plugins),
-              avatar_id: null,
-              avatar_url: p.avatar_url,
-            }));
-            void pushNuvioProfiles(payloads);
-          }
-        });
-      } else if (trimmed.startsWith("data:") || trimmed.startsWith("/")) {
-        // Optimistically apply local dataUrl or path to state so UI updates instantly (0ms)
-        try {
-          localStorage.setItem(`harbor.nuvio.local-avatar.${profileIndex}`, trimmed);
-        } catch {}
-        const optimisticProfiles = existing.map((p) =>
-          p.profile_index === profileIndex ? { ...p, avatar_url: trimmed, avatar_id: null } : p,
-        );
-        saveNuvioState({ ...state, profiles: optimisticProfiles });
-        window.dispatchEvent(
-          new CustomEvent("harbor:nuvio-profiles-updated", { detail: optimisticProfiles }),
-        );
-        window.dispatchEvent(new CustomEvent("harbor:nuvio-profile-changed"));
-
-        // If primary profile (slot 1), also push to Harbor ecosystem pfp
-        if (profileIndex === 1) {
-          void pushAvatarToEcosystem(trimmed);
-        }
-
-        // Upload to obtain public HTTPS URL for Nuvio Cloud
-        const uploadedUrl = await uploadNuvioCustomAvatar(trimmed, profileIndex);
-        if (uploadedUrl) {
-          resolvedAvatarUrl = uploadedUrl;
-          resolvedAvatarId = null;
-          try {
-            localStorage.setItem(`harbor.nuvio.local-avatar.${profileIndex}`, uploadedUrl);
-          } catch {}
-          const updatedWithRemoteUrl = loadNuvioState().profiles.map((p) =>
-            p.profile_index === profileIndex
-              ? { ...p, avatar_url: uploadedUrl, avatar_id: null }
-              : p,
-          );
-          saveNuvioState({ ...loadNuvioState(), profiles: updatedWithRemoteUrl });
-          window.dispatchEvent(
-            new CustomEvent("harbor:nuvio-profiles-updated", { detail: updatedWithRemoteUrl }),
-          );
-          window.dispatchEvent(new CustomEvent("harbor:nuvio-profile-changed"));
-          if (profileIndex === 1) {
-            void pushAvatarToEcosystem(uploadedUrl);
-          }
-        } else {
-          // Keep local dataUrl in Harbor so Harbor never loses the pfp!
-          resolvedAvatarUrl = trimmed;
-        }
-      }
-    }
-  }
-
-  const payloads: ProfilePushPayload[] = existing.map((p) => {
-    if (p.profile_index === profileIndex) {
-      const finalAvatarUrl =
-        resolvedAvatarUrl !== undefined
-          ? resolvedAvatarUrl
-          : updates.avatar_url !== undefined
-            ? updates.avatar_url
-            : updates.avatarUrl !== undefined
-              ? updates.avatarUrl
-              : (p.avatar_url ?? null);
-
-      const finalAvatarId =
-        resolvedAvatarId !== undefined
-          ? resolvedAvatarId
-          : updates.avatar_id !== undefined
-            ? updates.avatar_id
-            : updates.avatarId !== undefined
-              ? updates.avatarId
-              : (p.avatar_id ?? null);
-
-      return {
-        profile_index: profileIndex,
-        name: updates.name !== undefined ? updates.name.trim() : p.name,
-        avatar_color_hex:
-          updates.avatar_color_hex ?? updates.avatarColorHex ?? p.avatar_color_hex ?? "#1E88E5",
-        uses_primary_addons:
-          updates.uses_primary_addons !== undefined
-            ? updates.uses_primary_addons
-            : Boolean(p.uses_primary_addons),
-        uses_primary_plugins: Boolean(p.uses_primary_plugins),
-        avatar_id: finalAvatarUrl ? null : finalAvatarId,
-        avatar_url: finalAvatarUrl,
-        profile_background_id: p.profile_background_id ?? null,
-        profile_background_url: p.profile_background_url ?? null,
-      };
-    }
-    return {
-      profile_index: p.profile_index,
-      name: p.name,
-      avatar_color_hex: p.avatar_color_hex || "#1E88E5",
-      uses_primary_addons: Boolean(p.uses_primary_addons),
-      uses_primary_plugins: Boolean(p.uses_primary_plugins),
-      avatar_id: p.avatar_id ?? null,
-      avatar_url: p.avatar_url ?? null,
-      profile_background_id: p.profile_background_id ?? null,
-      profile_background_url: p.profile_background_url ?? null,
-    };
-  });
-
-  const chosenAvatarUrl =
-    resolvedAvatarUrl !== undefined
-      ? resolvedAvatarUrl
-      : updates.avatar_url !== undefined
-        ? updates.avatar_url
-        : updates.avatarUrl !== undefined
-          ? updates.avatarUrl
-          : undefined;
-
-  // OPTIMISTIC LOCAL UPDATE: Apply updates immediately to local state for 0ms lag
-  const optimisticProfiles: NuvioProfile[] = existing.map((p) => {
-    if (p.profile_index === profileIndex) {
-      return {
-        ...p,
-        name: updates.name !== undefined ? updates.name.trim() : p.name,
-        avatar_color_hex:
-          updates.avatar_color_hex ?? updates.avatarColorHex ?? p.avatar_color_hex ?? "#1E88E5",
-        uses_primary_addons:
-          updates.uses_primary_addons !== undefined
-            ? updates.uses_primary_addons
-            : Boolean(p.uses_primary_addons),
-        avatar_url: chosenAvatarUrl !== undefined ? chosenAvatarUrl : p.avatar_url,
-      };
-    }
-    return p;
-  });
-  saveNuvioState({ ...state, profiles: optimisticProfiles });
-  window.dispatchEvent(
-    new CustomEvent("harbor:nuvio-profiles-updated", { detail: optimisticProfiles }),
-  );
-  window.dispatchEvent(new CustomEvent("harbor:nuvio-profile-changed"));
-
-  const ok = await pushNuvioProfiles(payloads);
-  if (ok) {
-    window.dispatchEvent(new CustomEvent("harbor:nuvio-profiles-updated"));
-  }
-  return ok;
+  const change: ProfilesChange = (profiles) =>
+    profiles.map((p) => (p.profile_index === profileIndex ? { ...p, ...fields } : p));
+  const updated = await changeNuvioProfiles(async (account) => {
+    if (picture) fields.avatar_url = await addressOf(picture, profileIndex, account);
+    const held = await askNuvioProfiles(account);
+    const one = held?.find((p) => p.profile_index === profileIndex);
+    const fits = one && (!insteadOf || one.avatar_url === insteadOf);
+    const saved = held && fits ? await saveNuvioProfiles(held, change, account) : null;
+    if (saved && picture !== undefined) keepLocalPicture(profileIndex, fields.avatar_url ?? null);
+    if (!saved && local && !localPictureOf(profileIndex)) keepLocalPicture(profileIndex, local);
+    return saved;
+  }, change);
+  if (updated) sharePrimaryAvatar(profileIndex, picture);
+  return updated;
 }
 
 const nuvioSessionUnlockedIndices = new Set<number>();
@@ -813,15 +444,32 @@ export async function transferPrimaryNuvioProfile(
     return false;
   }
   // A child profile cannot become the primary profile
-  try {
-    const rawKid = localStorage.getItem(`harbor.nuvio.kid.${targetSlotIndex}`);
-    if (rawKid && JSON.parse(rawKid)) return false;
-  } catch {}
+  if (nuvioKidOf(targetSlotIndex)) return false;
 
-  const state = loadNuvioState();
-  const slot1 = state.profiles.find((p) => p.profile_index === 1);
-  const targetSlot = state.profiles.find((p) => p.profile_index === targetSlotIndex);
-  if (!slot1 || !targetSlot) return false;
+  const moved = await changeNuvioProfiles((accountId) =>
+    exchangeWithPrimary(accountId, targetSlotIndex, options),
+  );
+  if (moved)
+    for (const event of [
+      "harbor:nuvio-profile-changed",
+      "harbor:active-profile-changed",
+      "harbor:secondary-privileges-changed",
+      "harbor:nuvio-playback-updated",
+      "harbor:local-cw-changed",
+    ])
+      window.dispatchEvent(new CustomEvent(event));
+  return moved;
+}
+
+async function exchangeWithPrimary(
+  accountId: string,
+  targetSlotIndex: number,
+  options?: { sourcePin?: string; targetPin?: string },
+): Promise<ProfilesChange | null> {
+  const held = await askNuvioProfiles(accountId);
+  const slot1 = held?.find((p) => p.profile_index === 1);
+  const targetSlot = held?.find((p) => p.profile_index === targetSlotIndex);
+  if (!held || !slot1 || !targetSlot) return null;
 
   // Resolve PIN credentials. A supplied PIN is verified here, so the transfer no
   // longer depends on the target profile having been unlocked earlier this session.
@@ -835,13 +483,13 @@ export async function transferPrimaryNuvioProfile(
       console.warn(
         `[nuvio] Primary profile transfer aborted: Slot 1 has PIN enabled but plaintext credentials are not available.`,
       );
-      return false;
+      return null;
     }
     if (!isNuvioProfileUnlocked(1)) {
       const verified = await verifyNuvioPin(1, pinPlain1, { skipProfilePull: true });
       if (!verified.unlocked) {
         console.warn("[nuvio] Primary profile transfer aborted: Slot 1 PIN was rejected.");
-        return false;
+        return null;
       }
     }
   }
@@ -850,7 +498,7 @@ export async function transferPrimaryNuvioProfile(
       console.warn(
         `[nuvio] Primary profile transfer aborted: Slot ${targetSlotIndex} has PIN enabled but plaintext credentials are not available.`,
       );
-      return false;
+      return null;
     }
     if (!isNuvioProfileUnlocked(targetSlotIndex)) {
       const verified = await verifyNuvioPin(targetSlotIndex, pinPlainTarget, {
@@ -860,57 +508,30 @@ export async function transferPrimaryNuvioProfile(
         console.warn(
           `[nuvio] Primary profile transfer aborted: Slot ${targetSlotIndex} PIN was rejected.`,
         );
-        return false;
+        return null;
       }
     }
   }
 
-  // Build the push payload for the backend
-  const payloads: ProfilePushPayload[] = state.profiles.map((p) => {
-    if (p.profile_index === 1) {
-      return {
-        profile_index: 1,
-        name: targetSlot.name,
-        avatar_id: targetSlot.avatar_id,
-        avatar_url: targetSlot.avatar_url,
-        avatar_color_hex: targetSlot.avatar_color_hex || "#1E88E5",
-        uses_primary_addons: false,
-        uses_primary_plugins: Boolean(targetSlot.uses_primary_plugins),
-        profile_background_id: targetSlot.profile_background_id || null,
-        profile_background_url: targetSlot.profile_background_url || null,
-        pin_enabled: Boolean(targetSlot.pin_enabled),
-      };
-    }
-    if (p.profile_index === targetSlotIndex) {
-      return {
-        profile_index: targetSlotIndex,
-        name: slot1.name,
-        avatar_id: slot1.avatar_id,
-        avatar_url: slot1.avatar_url,
-        avatar_color_hex: slot1.avatar_color_hex || "#1E88E5",
-        uses_primary_addons: slot1.uses_primary_addons ?? true,
-        uses_primary_plugins: Boolean(slot1.uses_primary_plugins),
-        profile_background_id: slot1.profile_background_id || null,
-        profile_background_url: slot1.profile_background_url || null,
-        pin_enabled: Boolean(slot1.pin_enabled),
-      };
-    }
-    return {
-      profile_index: p.profile_index,
-      name: p.name,
-      avatar_id: p.avatar_id,
-      avatar_url: p.avatar_url,
-      avatar_color_hex: p.avatar_color_hex || "#1E88E5",
-      uses_primary_addons: Boolean(p.uses_primary_addons),
-      uses_primary_plugins: Boolean(p.uses_primary_plugins),
-      profile_background_id: p.profile_background_id || null,
-      profile_background_url: p.profile_background_url || null,
-      pin_enabled: Boolean(p.pin_enabled),
-    };
-  });
-
-  const accountId = getNuvioAccountId();
-  if (!accountId) return false;
+  const inSlots =
+    (primary: NuvioProfile, other: NuvioProfile): ProfilesChange =>
+    (profiles) =>
+      profiles.map((p) => {
+        if (p.profile_index === 1) return { ...primary, profile_index: 1 };
+        if (p.profile_index === targetSlotIndex)
+          return { ...other, profile_index: targetSlotIndex };
+        return p;
+      });
+  const exchanged = inSlots(
+    { ...targetSlot, uses_primary_addons: false },
+    { ...slot1, uses_primary_addons: slot1.uses_primary_addons ?? true },
+  );
+  const takeBack = async () =>
+    saveNuvioProfiles(
+      (await askNuvioProfiles(accountId)) ?? held,
+      inSlots(slot1, targetSlot),
+      accountId,
+    );
 
   // 1. HYDRATE BOTH SLOTS FROM THE CLOUD BEFORE TOUCHING ANYTHING.
   // A transfer must never migrate stale local caches: the target slot may
@@ -931,102 +552,38 @@ export async function transferPrimaryNuvioProfile(
       console.warn(
         "[nuvio] Primary profile transfer aborted: could not read a complete cloud snapshot for both profiles",
       );
-      return false;
+      return null;
     }
   } catch (err) {
     console.warn("[nuvio] Primary profile transfer aborted: cloud hydration failed", err);
-    return false;
+    return null;
   }
 
   // 2. COORDINATE WITH BACKEND FIRST: Confirm cloud write succeeds before mutating local data
-  const pushOk = await pushNuvioProfiles(payloads);
-  if (!pushOk) {
+  if (!(await saveNuvioProfiles(held, exchanged, accountId))) {
     console.warn("[nuvio] Primary profile transfer aborted: backend rejected sync_push_profiles");
-    return false;
+    // It may have done it all the same, and could not say so.
+    await takeBack();
+    return null;
   }
 
-  // 3. BACKUP SNAPSHOT FOR ROLLBACK IN CASE CLOUD DATA MIGRATION FAILS
-  const slotKeyPrefixes = [
-    "harbor.localcw.v1.nuvio-",
-    "harbor.localcw.private.v1.nuvio-",
-    "harbor.resume.private.v1.nuvio-",
-    "harbor.manualwatched.v1.nuvio.",
-    "harbor.manualwatched.v1.nuvio.v2.",
-    "harbor.manualunwatched.v1.nuvio.",
-    "harbor.manualunwatched.v1.nuvio.v2.",
-    "harbor.watchlist.v1.nuvio.",
-    "harbor.cw.dismissed.private.v1.nuvio-",
-    "harbor.installed-addons.nuvio-",
-    "harbor.nuvio.playback_items.slot.",
-    "harbor.nuvio.watch_progress.slot.",
-    "harbor.nuvio.watched_items.slot.",
-    "harbor.nuvio.addons.v1.slot.",
-    "harbor.nuvio.dismissedNextUp.v1.",
-    "harbor.nuvio.local_progress.",
-    "harbor.moviewatched.nuvio.",
-    "harbor.watchedFlag.nuvio.",
-    "harbor.nuvio.local-avatar.",
-    "harbor.nuvio.locked-tabs.",
-  ];
-
-  const keyPairs: Array<[string, string]> = [];
-  for (const prefix of slotKeyPrefixes) {
-    keyPairs.push([`${prefix}1`, `${prefix}${targetSlotIndex}`]);
-  }
-
-  // Account-scoped keys strictly for the authenticated account
-  keyPairs.push([
-    getPlaybackItemsKey(1, accountId),
-    getPlaybackItemsKey(targetSlotIndex, accountId),
-  ]);
-  keyPairs.push([
-    getWatchProgressKey(1, accountId),
-    getWatchProgressKey(targetSlotIndex, accountId),
-  ]);
-  keyPairs.push([getWatchedItemsKey(1, accountId), getWatchedItemsKey(targetSlotIndex, accountId)]);
-  keyPairs.push([
-    getDismissedNextUpStorageKey(1, accountId),
-    getDismissedNextUpStorageKey(targetSlotIndex, accountId),
-  ]);
-  keyPairs.push([
-    getNuvioAddonsCacheKey(1, accountId),
-    getNuvioAddonsCacheKey(targetSlotIndex, accountId),
-  ]);
-  keyPairs.push([getPinCacheKey(1, accountId), getPinCacheKey(targetSlotIndex, accountId)]);
-
-  const storageBackup = new Map<string, string | null>();
-  for (const [k1, kTarget] of keyPairs) {
-    storageBackup.set(k1, localStorage.getItem(k1));
-    storageBackup.set(kTarget, localStorage.getItem(kTarget));
-  }
-
-  // Pending sync mutations for authenticated account
-  const pendingKey1 = getPendingSyncKey(1, accountId);
-  const pendingKeyTarget = getPendingSyncKey(targetSlotIndex, accountId);
-  storageBackup.set(pendingKey1, localStorage.getItem(pendingKey1));
-  storageBackup.set(pendingKeyTarget, localStorage.getItem(pendingKeyTarget));
+  // 3. WHAT THIS PC KEEPS FOR BOTH, READ BEFORE THE CLOUD'S PART WRITES HERE
+  const kept = changeOfNuvioSlots(1, targetSlotIndex);
 
   const key1 = getPinCacheKey(1, accountId);
   const keyTarget = getPinCacheKey(targetSlotIndex, accountId);
   const pin1 = localStorage.getItem(key1);
   const pinTarget = localStorage.getItem(keyTarget);
 
-  let cloudDataSwapped = false;
+  let histories: Awaited<ReturnType<typeof shareNuvioHistories>> = null;
   let pinMigratedStage: "none" | "half" | "done" = "none";
 
   try {
-    // 4. MIGRATE CLOUD WATCH HISTORY, PROGRESS, AND DATA BETWEEN SLOTS
-    const swapCloudOk = await swapNuvioProfileCloudData(1, targetSlotIndex);
-    if (!swapCloudOk) {
-      throw new Error(
-        `swapNuvioProfileCloudData failed to migrate cloud watch progress and history`,
-      );
-    }
-    cloudDataSwapped = true;
-
-    // 5. MIGRATE SERVER-SIDE PIN CREDENTIALS
+    // 4. MIGRATE SERVER-SIDE PIN CREDENTIALS
     // We verify each operation succeeded. Both setNuvioPin and clearNuvioPin return { unlocked: boolean, message?: string }.
     // If backend rejects or fails, abort immediately and rollback to prevent credential mismatch.
+    // A command that failed counts as half done: only its answer may have got lost.
+    if (slot1.pin_enabled || targetSlot.pin_enabled) pinMigratedStage = "half";
     if (slot1.pin_enabled && !targetSlot.pin_enabled) {
       const setRes = await setNuvioPin(targetSlotIndex, pinPlain1!);
       if (!setRes.unlocked) {
@@ -1034,7 +591,6 @@ export async function transferPrimaryNuvioProfile(
           `Failed to set PIN on slot ${targetSlotIndex}: ${setRes.message || "rejected"}`,
         );
       }
-      pinMigratedStage = "half";
       const clearRes = await clearNuvioPin(1, pinPlain1);
       if (!clearRes.unlocked) {
         throw new Error(`Failed to clear PIN on slot 1: ${clearRes.message || "rejected"}`);
@@ -1045,7 +601,6 @@ export async function transferPrimaryNuvioProfile(
       if (!setRes.unlocked) {
         throw new Error(`Failed to set PIN on slot 1: ${setRes.message || "rejected"}`);
       }
-      pinMigratedStage = "half";
       const clearRes = await clearNuvioPin(targetSlotIndex, pinPlainTarget);
       if (!clearRes.unlocked) {
         throw new Error(
@@ -1058,7 +613,6 @@ export async function transferPrimaryNuvioProfile(
       if (!set1Res.unlocked) {
         throw new Error(`Failed to set PIN on slot 1: ${set1Res.message || "rejected"}`);
       }
-      pinMigratedStage = "half";
       const setTargetRes = await setNuvioPin(targetSlotIndex, pinPlain1!, pinPlainTarget);
       if (!setTargetRes.unlocked) {
         throw new Error(
@@ -1067,6 +621,11 @@ export async function transferPrimaryNuvioProfile(
       }
       pinMigratedStage = "done";
     }
+
+    // 5. GIVE EACH THE OTHER'S CLOUD WATCH HISTORY AND PROGRESS
+    // The last cloud step that can fail, because it cannot be put back with its exact dates.
+    histories = await shareNuvioHistories(1, targetSlotIndex);
+    if (!histories) throw new Error("The watch histories could not change places");
 
     // 6. SWAP LOCAL STORAGE AND PIN CACHES
     if (pinTarget) localStorage.setItem(key1, pinTarget);
@@ -1088,116 +647,49 @@ export async function transferPrimaryNuvioProfile(
     if (un1) nuvioSessionUnlockedIndices.add(targetSlotIndex);
     else nuvioSessionUnlockedIndices.delete(targetSlotIndex);
 
+    kept.move();
     localStorage.removeItem("harbor.nuvio.kid.1");
     localStorage.removeItem(`harbor.nuvio.kid.${targetSlotIndex}`);
 
-    for (const [k1, kTarget] of keyPairs) {
-      const v1 = storageBackup.get(k1);
-      const vTarget = storageBackup.get(kTarget);
-      if (vTarget !== null && vTarget !== undefined) localStorage.setItem(k1, vTarget);
-      else localStorage.removeItem(k1);
-      if (v1 !== null && v1 !== undefined) localStorage.setItem(kTarget, v1);
-      else localStorage.removeItem(kTarget);
-    }
-
-    // Swap and remap pending sync mutations so embedded profile_id matches destination slot
-    const rawPending1 = storageBackup.get(pendingKey1);
-    const rawPendingTarget = storageBackup.get(pendingKeyTarget);
-
-    if (rawPendingTarget !== null && rawPendingTarget !== undefined) {
-      const remapped = remapPendingChangesProfileId(rawPendingTarget, 1);
-      localStorage.setItem(pendingKey1, remapped ?? rawPendingTarget);
-    } else {
-      localStorage.removeItem(pendingKey1);
-    }
-
-    if (rawPending1 !== null && rawPending1 !== undefined) {
-      const remapped = remapPendingChangesProfileId(rawPending1, targetSlotIndex);
-      localStorage.setItem(pendingKeyTarget, remapped ?? rawPending1);
-    } else {
-      localStorage.removeItem(pendingKeyTarget);
-    }
-
-    // 7. UPDATE LOCAL PROFILE STATE
-    const newSlot1: NuvioProfile = {
-      ...targetSlot,
-      profile_index: 1,
-      uses_primary_addons: false,
-    };
-    const newTarget: NuvioProfile = {
-      ...slot1,
-      profile_index: targetSlotIndex,
-      uses_primary_addons: slot1.uses_primary_addons ?? true,
-    };
-    const updatedProfiles = state.profiles.map((p) => {
-      if (p.profile_index === 1) return newSlot1;
-      if (p.profile_index === targetSlotIndex) return newTarget;
-      return p;
+    // 7. SHOW IT IN THE SAME MOMENT: whoever is open keeps finding what is their own
+    const { profiles, activeProfileIndex } = loadNuvioState();
+    const nextActive = { 1: targetSlotIndex, [targetSlotIndex]: 1 }[activeProfileIndex];
+    updateNuvioState({
+      profiles: exchanged(profiles),
+      activeProfileIndex: nextActive ?? activeProfileIndex,
     });
 
-    let nextActive = state.activeProfileIndex;
-    if (state.activeProfileIndex === targetSlotIndex) {
-      nextActive = 1;
-    } else if (state.activeProfileIndex === 1) {
-      nextActive = targetSlotIndex;
-    }
+    // 8. NOW EACH CAN GIVE UP WHAT ONLY THE OTHER ONE WATCHED
+    await histories.finish();
 
-    saveNuvioState({
-      ...state,
-      profiles: updatedProfiles,
-      activeProfileIndex: nextActive,
-    });
-
-    await pullNuvioProfiles();
-
-    // 8. DISPATCH SYNC EVENTS
-    if (typeof window !== "undefined") {
-      window.dispatchEvent(
-        new CustomEvent("harbor:nuvio-profiles-updated", { detail: updatedProfiles }),
-      );
-      window.dispatchEvent(new CustomEvent("harbor:nuvio-profile-changed"));
-      window.dispatchEvent(new CustomEvent("harbor:active-profile-changed"));
-      window.dispatchEvent(new CustomEvent("harbor:secondary-privileges-changed"));
-      window.dispatchEvent(new CustomEvent("harbor:nuvio-playback-updated"));
-      window.dispatchEvent(new CustomEvent("harbor:local-cw-changed"));
-    }
-
-    return true;
+    return exchanged;
   } catch (err) {
     console.error("[nuvio] Primary profile transfer failed, rolling back:", err);
 
+    await histories?.undo();
+
     // ROLLBACK LOCAL STORAGE
-    for (const [k, v] of storageBackup) {
-      if (v !== null) localStorage.setItem(k, v);
-      else localStorage.removeItem(k);
-    }
+    kept.undo();
     if (pin1) localStorage.setItem(key1, pin1);
     else localStorage.removeItem(key1);
     if (pinTarget) localStorage.setItem(keyTarget, pinTarget);
     else localStorage.removeItem(keyTarget);
-    saveNuvioState(state);
-
-    // Rollback cloud data if it was swapped
-    if (cloudDataSwapped) {
-      try {
-        await swapNuvioProfileCloudData(1, targetSlotIndex);
-      } catch (rbCloudErr) {
-        console.error("[nuvio] Failed to rollback cloud data swap:", rbCloudErr);
-      }
-    }
 
     // Rollback server-side PINs if partially migrated
     if (pinMigratedStage === "half" || pinMigratedStage === "done") {
+      // The server changes a PIN only for somebody who knows the one the slot has by then.
+      const now1 = targetSlot.pin_enabled ? pinPlainTarget : pinPlain1;
+      const nowTarget = slot1.pin_enabled ? pinPlain1 : pinPlainTarget;
       try {
         if (slot1.pin_enabled && pinPlain1) {
-          await setNuvioPin(1, pinPlain1).catch(() => {});
+          await setNuvioPin(1, pinPlain1, now1).catch(() => {});
         } else {
-          await clearNuvioPin(1).catch(() => {});
+          await clearNuvioPin(1, now1).catch(() => {});
         }
         if (targetSlot.pin_enabled && pinPlainTarget) {
-          await setNuvioPin(targetSlotIndex, pinPlainTarget).catch(() => {});
+          await setNuvioPin(targetSlotIndex, pinPlainTarget, nowTarget).catch(() => {});
         } else {
-          await clearNuvioPin(targetSlotIndex).catch(() => {});
+          await clearNuvioPin(targetSlotIndex, nowTarget).catch(() => {});
         }
       } catch (rbPinErr) {
         console.error("[nuvio] Failed to rollback server-side PINs:", rbPinErr);
@@ -1205,26 +697,14 @@ export async function transferPrimaryNuvioProfile(
     }
 
     // Rollback profiles in cloud
-    const rollbackPayloads: ProfilePushPayload[] = state.profiles.map((p) => ({
-      profile_index: p.profile_index,
-      name: p.name,
-      avatar_id: p.avatar_id,
-      avatar_url: p.avatar_url,
-      avatar_color_hex: p.avatar_color_hex || "#1E88E5",
-      uses_primary_addons: Boolean(p.uses_primary_addons),
-      uses_primary_plugins: Boolean(p.uses_primary_plugins),
-      profile_background_id: p.profile_background_id || null,
-      profile_background_url: p.profile_background_url || null,
-      pin_enabled: Boolean(p.pin_enabled),
-    }));
-    await pushNuvioProfiles(rollbackPayloads).catch(() => {});
+    await takeBack();
 
     if (typeof window !== "undefined") {
       window.dispatchEvent(new CustomEvent("harbor:nuvio-playback-updated"));
       window.dispatchEvent(new CustomEvent("harbor:local-cw-changed"));
     }
 
-    return false;
+    return null;
   }
 }
 
@@ -1401,80 +881,24 @@ export async function verifyNuvioPinLocally(profileIndex: number, pin: string): 
 }
 
 /**
- * Deletes a Nuvio profile slot via `sync_delete_profile_data` and propagates the update.
- * Operates optimistically: immediately expunges from local state and UI, and executes
- * cloud sync and push in the background for a snappy user experience.
+ * Deletes a Nuvio profile slot via `sync_delete_profile_data`. What this PC keeps for it goes
+ * once the account has let go of the profile, not before.
  */
 export async function deleteNuvioProfile(profileIndex: number): Promise<boolean> {
   if (profileIndex === 1) return false; // Primary profile cannot be deleted
-
-  // 1. OPTIMISTIC LOCAL UPDATE: Disappear immediately from UI and state!
-  const state = loadNuvioState();
-  const remaining = state.profiles.filter((p) => p.profile_index !== profileIndex);
-  const active =
-    state.activeProfileIndex === profileIndex
-      ? (remaining[0]?.profile_index ?? 1)
-      : state.activeProfileIndex;
-
-  saveNuvioState({ ...state, profiles: remaining, activeProfileIndex: active });
-  forgetNuvioPin(profileIndex);
-
-  try {
-    localStorage.removeItem(`harbor.nuvio.kid.${profileIndex}`);
-    localStorage.removeItem(`harbor.nuvio.locked-tabs.${profileIndex}`);
-    sessionStorage.removeItem(`harbor.nuvio.unlocked.${profileIndex}`);
-  } catch {}
-
-  window.dispatchEvent(new CustomEvent("harbor:nuvio-profiles-updated", { detail: remaining }));
-  window.dispatchEvent(new CustomEvent("harbor:nuvio-profile-changed"));
-
-  if (!isNuvioSignedIn()) {
-    return true;
+  const deleted = await changeNuvioProfiles(async (account) => {
+    const without: ProfilesChange = (profiles) =>
+      profiles.filter((p) => p.profile_index !== profileIndex);
+    const command = { p_profile_id: profileIndex };
+    if (await tellNuvio("sync_delete_profile_data", command, account)) return without;
+    const held = await askNuvioProfiles(account);
+    return held?.length && without(held).length === held.length ? without : null;
+  });
+  if (deleted) {
+    nuvioSessionUnlockedIndices.delete(profileIndex);
+    sessionPlaintextPins.delete(profileIndex);
   }
-
-  // 2. BACKGROUND CLOUD SYNC: Propagate deletion to Supabase and other devices asynchronously
-  const clientId = "harbor-desktop-sync-client-01";
-  (async () => {
-    try {
-      let res = await nuvioFetch("/rest/v1/rpc/sync_delete_profile_data", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          p_profile_id: profileIndex,
-          p_origin_client_id: clientId,
-        }),
-      });
-
-      if (!res.ok && (res.status === 404 || res.status === 400)) {
-        res = await nuvioFetch("/rest/v1/rpc/sync_delete_profile_data", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            p_profile_id: profileIndex,
-          }),
-        });
-      }
-
-      // Push remaining roster to ensure the profile slot is expunged across all other devices
-      const remainingPayloads: ProfilePushPayload[] = remaining.map((p) => ({
-        profile_index: p.profile_index,
-        name: p.name,
-        avatar_color_hex: p.avatar_color_hex || "#1E88E5",
-        uses_primary_addons: Boolean(p.uses_primary_addons),
-        uses_primary_plugins: Boolean(p.uses_primary_plugins),
-        avatar_id: p.avatar_id ?? null,
-        avatar_url: p.avatar_url ?? null,
-        profile_background_id: p.profile_background_id ?? null,
-        profile_background_url: p.profile_background_url ?? null,
-      }));
-      await pushNuvioProfiles(remainingPayloads);
-      await pullNuvioProfiles();
-    } catch (err) {
-      console.warn("[nuvio] background profile deletion sync failed", err);
-    }
-  })();
-
-  return true;
+  return deleted;
 }
 
 /**
@@ -1645,11 +1069,10 @@ export async function clearNuvioPin(
     nuvioSessionUnlockedIndices.delete(profileIndex);
 
     // Update local state directly so UI updates instantly without waiting
-    const state = loadNuvioState();
-    const updatedProfiles = state.profiles.map((p) =>
+    const profiles = loadNuvioState().profiles.map((p) =>
       p.profile_index === profileIndex ? { ...p, pin_enabled: false } : p,
     );
-    saveNuvioState({ ...state, profiles: updatedProfiles });
+    updateNuvioState({ profiles });
 
     await pullNuvioProfiles();
     if (typeof window !== "undefined") {
@@ -1743,13 +1166,11 @@ export function setActiveNuvioProfile(
 
   if (state.activeProfileIndex === bounded) return true;
 
-  saveNuvioState({ ...state, activeProfileIndex: bounded });
+  updateNuvioState({ activeProfileIndex: bounded });
   window.dispatchEvent(
     new CustomEvent("harbor:nuvio-profile-changed", { detail: { profileIndex: bounded } }),
   );
-  void fetchNuvioAddons(bounded).then(() => {
-    window.dispatchEvent(new CustomEvent("harbor:nuvio-addons-changed"));
-  });
+  readAddonsOf(bounded);
   return true;
 }
 

@@ -317,10 +317,6 @@ export type Settings = {
   malCountRewatches: boolean;
   anilistBlurComments: boolean;
   showAnilistComments: boolean;
-  useAnilistAvatar: boolean;
-  useTraktAvatar: boolean;
-  useSimklAvatar: boolean;
-  useMalAvatar: boolean;
   traktClientId: string;
   traktClientSecret: string;
   traktAccessToken: string | null;

@@ -2,7 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { evaluateModule, quietImports, withDomPage } from "./helpers/module-dom.ts";
 
-for (const event of ["harbor:addons-changed", "harbor:active-profile-changed"])
+for (const event of [
+  "harbor:addons-changed",
+  "harbor:active-profile-changed",
+  "harbor:nuvio-addons-changed",
+  "harbor:account-provider-changed",
+])
   test(`the open Catalogs page lists again after ${event}`, async () => {
     await withDomPage(async (page) => {
       const answers: Array<(names: string[]) => void> = [];

@@ -62,9 +62,6 @@ export function AccountMenu({
     settings.accountProvider === "nuvio" ||
     (typeof isNuvioProviderActive === "function" ? isNuvioProviderActive() : false);
   const kid = !!activeProfile?.kid;
-  const harborAvatar = settings.harborAvatar?.startsWith("/kids/avatars/")
-    ? null
-    : settings.harborAvatar;
   const isPlaceholder =
     typeof isPlaceholderName === "function" ? isPlaceholderName(activeProfile?.name) : false;
   const dmUnreadCount = useDmUnreadBadgeCount();
@@ -119,12 +116,7 @@ export function AccountMenu({
 
   const avatar = (size: "md" | "lg") => (
     <span className="relative inline-flex shrink-0">
-      <ProfileAvatar
-        profile={activeProfile}
-        user={isNuvio ? null : user}
-        fallbackAvatar={isNuvio ? null : harborAvatar}
-        size={size}
-      />
+      <ProfileAvatar profile={activeProfile} user={isNuvio ? null : user} size={size} />
       {showStatus && (
         <span className="pointer-events-auto">
           <StatusDot

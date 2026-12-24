@@ -159,14 +159,7 @@ export function ThemeChromeBridge() {
   const { activeProfile } = useProfiles();
   const { user } = useAuth();
   const isNuvio = settings.accountProvider === "nuvio" || isNuvioProviderActive();
-  const harborAvatar = isNuvio
-    ? null
-    : settings.harborAvatar?.startsWith("/kids/avatars/")
-      ? null
-      : settings.harborAvatar;
-  const avatarUrl = isNuvio
-    ? (activeProfile?.avatar ?? null)
-    : (activeProfile?.avatar ?? harborAvatar ?? user?.avatar ?? null);
+  const avatarUrl = activeProfile?.avatar ?? (isNuvio ? null : (user?.avatar ?? null));
   const avatarRef = useRef(avatarUrl);
   avatarRef.current = avatarUrl;
   const bpOffer = useBigPictureEntry().offer;

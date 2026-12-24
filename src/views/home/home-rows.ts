@@ -5,6 +5,7 @@ import {
   type AddonRow,
 } from "@/lib/addons";
 import { topMovies, topSeries, type Meta } from "@/lib/cinemeta";
+import { addonOnlyMetadata } from "@/lib/metadata-policy";
 import {
   jikanNewReleases,
   jikanTopAiring,
@@ -163,7 +164,7 @@ export async function buildCinemetaRows() {
     page: 1,
     hasMore: false,
   });
-  const rows: HomeRow[] = [
+  const made: HomeRow[] = [
     make("cm-top-movies", "movie", "Top 10 on Stremio", movies.slice(0, 10)),
     make("cm-popular", "movie", "Popular Movies", movies.slice(10, 40)),
     make("cm-drama", "movie", "Top 10 Drama", mDrama.slice(0, 10)),
@@ -182,7 +183,8 @@ export async function buildCinemetaRows() {
     make("cm-drama-tv", "series", "Drama Series", sDrama.slice(0, 30)),
     make("cm-comedy-tv", "series", "Comedy Series", sComedy.slice(0, 30)),
     make("cm-crime-tv", "series", "Crime Series", sCrime.slice(0, 30)),
-  ].filter((r) => r.metas.length > 0);
+  ];
+  const rows = made.filter((r) => r.metas.length > 0);
   const heroRows = [
     "cm-top-movies",
     "cm-trending-tv",
@@ -194,7 +196,8 @@ export async function buildCinemetaRows() {
   const hero = [movies[0], series[0], mDrama[0], mComedy[0], mAction[0], mScifi[0]].filter(
     Boolean,
   ) as Meta[];
-  return { rows, hero, heroRows, failed };
+  const missing = addonOnlyMetadata() ? 0 : made.length - rows.length;
+  return { rows, hero, heroRows, failed, missing };
 }
 
 export async function buildAnimeHomeRows(): Promise<HomeRow[]> {

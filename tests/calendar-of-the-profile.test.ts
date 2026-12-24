@@ -14,10 +14,17 @@ const args = {
   animeDub: false,
 };
 
-/** The open calendar page, asked for what stands on it as one profile with one source. */
+/**
+ * The open calendar page, asked for what stands on it as one profile with one source. The accounts
+ * of Trakt and Simkl belong to everybody on this PC.
+ */
 function calendar(t: any) {
   let profile = "";
-  const month = (source: string) => async () => [{ id: `${profile} ${source}` }];
+  const asked: string[] = [];
+  const month = (source: string) => async () => {
+    asked.push(source);
+    return [{ id: source === "library" ? `${source} of ${profile}` : source }];
+  };
   const mocks = {
     "@/lib/calendar-core": {},
     "@/lib/i18n": { t: (text: string) => text },
@@ -32,30 +39,40 @@ function calendar(t: any) {
     window: page,
   });
   t.after(h.unmount);
-  return (profileId: string, source: string) => {
+  const look = (profileId: string, source: string) => {
     profile = profileId;
     h.render({ ...args, source, profileId });
     const { items, loading } = h.render({ ...args, source, profileId });
     return { ids: items.map((item: { id: string }) => item.id), loading };
   };
+  return { look, asked };
 }
 
-for (const source of ["library", "simkl", "trakt"])
-  test(`an open calendar goes along to the next profile (${source})`, async (t) => {
-    const look = calendar(t);
+test("an open calendar of the library goes along to the next profile", async (t) => {
+  const { look } = calendar(t);
+  look("anna", "library");
+  await turns();
+  assert.deepEqual(look("anna", "library"), { ids: ["library of anna"], loading: false });
+  assert.deepEqual(look("ben", "library"), { ids: [], loading: true });
+  await turns();
+  assert.deepEqual(look("ben", "library"), { ids: ["library of ben"], loading: false });
+});
+
+for (const source of ["simkl", "trakt"])
+  test(`the calendar of an account that all share stands still (${source})`, async (t) => {
+    const { look, asked } = calendar(t);
     look("anna", source);
     await turns();
-    assert.deepEqual(look("anna", source), { ids: [`anna ${source}`], loading: false });
-    assert.deepEqual(look("ben", source), { ids: [], loading: true });
+    assert.deepEqual(look("ben", source), { ids: [source], loading: false });
     await turns();
-    assert.deepEqual(look("ben", source), { ids: [`ben ${source}`], loading: false });
+    assert.deepEqual(asked, [source]);
   });
 
 test("a calendar with another source does not begin with the things of the last one", async (t) => {
-  const look = calendar(t);
+  const { look } = calendar(t);
   look("anna", "simkl");
   await turns();
   assert.deepEqual(look("anna", "trakt"), { ids: [], loading: true });
   await turns();
-  assert.deepEqual(look("anna", "trakt"), { ids: ["anna trakt"], loading: false });
+  assert.deepEqual(look("anna", "trakt"), { ids: ["trakt"], loading: false });
 });

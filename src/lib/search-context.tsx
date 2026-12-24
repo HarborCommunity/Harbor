@@ -159,12 +159,13 @@ function upsertAddonQuery(list: AddonQuery[], q: AddonQuery): AddonQuery[] {
 function loadRecent(profile: Profile | null): string[] {
   if (!profile) return [];
   try {
+    const own = RECENT_PREFIX + profile.id;
     const shared = profile.isPrimary ? localStorage.getItem(SHARED_RECENT_KEY) : null;
     if (shared) {
-      localStorage.setItem(RECENT_PREFIX + profile.id, shared);
+      if (!localStorage.getItem(own)) localStorage.setItem(own, shared);
       localStorage.removeItem(SHARED_RECENT_KEY);
     }
-    const raw = localStorage.getItem(RECENT_PREFIX + profile.id);
+    const raw = localStorage.getItem(own);
     if (!raw) return [];
     const arr = JSON.parse(raw);
     if (!Array.isArray(arr)) return [];

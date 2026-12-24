@@ -157,13 +157,25 @@ async function call<T>(path: string, body: object): Promise<T | null> {
   }
 }
 
+/** Accounts that gave no list when last asked: the pages that wanted it went on without its add-ons. */
+const unanswered = new Set<string>();
+
+export const userAddonsMissing = (): boolean => unanswered.size > 0;
+
+const announce = (event: string): void => {
+  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(event));
+};
+
+/** Rejects when the account does not answer: whoever changes the list writes it back whole. */
 export async function userAddons(authKey: string): Promise<Addon[]> {
-  const result = await call<{ addons: Addon[] }>("addonCollectionGet", {
-    authKey,
-    type: "user",
-    update: false,
-  });
-  return result?.addons ?? [];
+  const list = await getUserAddonsRaw(authKey);
+  if (!list) {
+    unanswered.add(authKey);
+    announce("harbor:account-addons-missing");
+    throw new Error("The account did not give its list of add-ons.");
+  }
+  if (unanswered.delete(authKey)) announce("harbor:account-addons-arrived");
+  return list;
 }
 
 // Home, the anime page, detail, meta lookups and the play picker each read the
@@ -187,6 +199,8 @@ export function invalidateUserAddons(): void {
 
 if (typeof window !== "undefined") {
   window.addEventListener("harbor:addons-changed", invalidateUserAddons);
+  // Every page asks anew for the next person.
+  window.addEventListener("harbor:active-profile-changed", () => unanswered.clear());
 }
 
 export function cachedUserAddons(authKey: string): Promise<Addon[]> {
@@ -195,21 +209,10 @@ export function cachedUserAddons(authKey: string): Promise<Addon[]> {
   const pending = userAddonsInflight.get(authKey);
   if (pending) return pending.then((list) => list.slice());
   const generation = userAddonsGeneration;
-  const request = call<{ addons: Addon[] }>("addonCollectionGet", {
-    authKey,
-    type: "user",
-    update: false,
-  })
-    .then((result) => {
-      const list = result?.addons ?? [];
-      // A failed call is not remembered, and a write that landed while this
-      // read was in flight makes its result stale.
-      if (
-        result &&
-        Array.isArray(result.addons) &&
-        generation === userAddonsGeneration &&
-        userAddonsWrites === 0
-      ) {
+  const request = userAddons(authKey)
+    .then((list) => {
+      // A write that landed while this read was in flight makes its result stale.
+      if (generation === userAddonsGeneration && userAddonsWrites === 0) {
         userAddonsMemo.set(authKey, { at: Date.now(), list });
       }
       return list;

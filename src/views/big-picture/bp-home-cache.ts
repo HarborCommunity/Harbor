@@ -25,7 +25,11 @@ const TINT_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 // this holds a full home screen plus what a few sessions of browsing added.
 const MAX_TINTS = 1200;
 
-export type BpHomeSnapshot = { rows: HomeRow[]; hero: Meta[] };
+/**
+ * Home as it was put together: first the rows everyone gets (`own` of them), behind them those of
+ * the add-ons of `who`.
+ */
+export type BpHomeSnapshot = { rows: HomeRow[]; hero: Meta[]; own: number; who: string };
 
 type Stored = BpHomeSnapshot & { key: string; at: number };
 
@@ -86,7 +90,8 @@ export async function bpHomeCacheLoad(key: string): Promise<BpHomeSnapshot | nul
     if (!value || value.key !== key) return null;
     if (Date.now() - value.at > MAX_AGE_MS) return null;
     if (!Array.isArray(value.rows) || value.rows.length === 0) return null;
-    return { rows: value.rows, hero: Array.isArray(value.hero) ? value.hero : [] };
+    const { rows, hero, own = 0, who = "" } = value;
+    return { rows, hero: Array.isArray(hero) ? hero : [], own, who };
   } catch {
     return null;
   }
@@ -99,8 +104,9 @@ export async function bpHomeCacheSave(key: string, snap: BpHomeSnapshot): Promis
   // scrolled to costs the same as drawing three hundred.
   const rows = snap.rows
     .slice(0, MAX_ROWS)
-    .map((r) => ({ ...r, metas: r.metas.slice(0, MAX_PER_ROW) }));
-  const payload: Stored = { key, at: Date.now(), rows, hero: snap.hero.slice(0, 12) };
+    // Without its fetcher: the store refuses the whole Home for one function in it.
+    .map(({ fetcher: _live, ...r }) => ({ ...r, metas: r.metas.slice(0, MAX_PER_ROW) }));
+  const payload: Stored = { ...snap, key, at: Date.now(), rows, hero: snap.hero.slice(0, 12) };
   try {
     await writeSlot(SLOT, payload);
   } catch {

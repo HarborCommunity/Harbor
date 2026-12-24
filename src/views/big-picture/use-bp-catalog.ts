@@ -8,9 +8,10 @@ import {
   mergeRows,
 } from "@/views/home/home-rows";
 import { isAnimeRow } from "@/views/anime";
+import { installedAddonsOwner, subscribeInstalledAddons } from "@/lib/addon-store";
 import { loadAddonRows } from "@/lib/addons";
 import { applyHomeRowCustomization } from "@/lib/home-customization";
-import { bpHomeCacheLoad, bpHomeCacheSave } from "./bp-home-cache";
+import { bpHomeCacheLoad, bpHomeCacheSave, type BpHomeSnapshot } from "./bp-home-cache";
 import { useBpExtraRows } from "./use-bp-extra-rows";
 import { useBpTop10Base } from "./bp-top10-feed";
 import { useAuth } from "@/lib/auth";
@@ -22,19 +23,47 @@ export type BpCatalog = { rows: HomeRow[]; hero: Meta[]; loading: boolean; faile
 
 type Built = { rows: HomeRow[]; hero: Meta[] };
 
-const EMPTY: Built = { rows: [], hero: [] };
+const EMPTY: BpHomeSnapshot = { rows: [], hero: [], own: 0, who: "" };
 const NO_METAS: Meta[] = [];
 /** The keys of Homes that miss something, for as long as they are kept before a new try. */
 const partial = recentFailures();
 /**
  * A Home that is not `whole` is drawn once more while it is rebuilt.
- * `own` counts its rows without the add-ons', `standIn` is one from Cinemeta in place of TMDB's.
+ * `standIn` is one from Cinemeta in place of TMDB's, `outdated` one of other add-ons.
  */
-type Kept = { key: string; built: Built; own: number; standIn: boolean; whole: boolean };
+type Kept = {
+  key: string;
+  home: BpHomeSnapshot;
+  standIn: boolean;
+  whole: boolean;
+  outdated?: boolean;
+};
 let cache: Kept | null = null;
 
+// Also while no Home is open, which would find the rows of add-ons that are gone.
+subscribeInstalledAddons(() => {
+  if (cache) cache = { ...cache, whole: false, outdated: true };
+  partial.clear();
+});
+
+/** The rows everyone gets, without those of the add-ons. */
+const general = ({ rows, hero, own }: BpHomeSnapshot): Built => ({
+  rows: rows.slice(0, own),
+  hero,
+});
+
+/** For the next start. Once Home stands: it is a lot to write, and three parts of the shell ask. */
+const SAVE_AFTER_MS = 5_000;
+let saving: ReturnType<typeof setTimeout> | undefined;
+function saveSoon(): void {
+  clearTimeout(saving);
+  saving = setTimeout(() => {
+    if (cache) void bpHomeCacheSave(cache.key, cache.home);
+  }, SAVE_AFTER_MS);
+}
+
 export function useBpCatalog(): BpCatalog {
-  const { authKey } = useAuth();
+  const { user, authKey } = useAuth();
   const { settings } = useSettings();
   const extra = useBpExtraRows();
 
@@ -43,20 +72,26 @@ export function useBpCatalog(): BpCatalog {
     settings.homeMode ?? "",
     settings.region ?? "",
     settings.homeShowAllAddonRows ? "all" : "dedup",
-    authKey ? "auth" : "anon",
   ].join(":");
 
-  const primed = cache?.key === key ? cache.built : null;
-  const [built, setBuilt] = useState<Built>(primed ?? EMPTY);
+  const [changes, setChanges] = useState(0);
+  useEffect(() => subscribeInstalledAddons(() => setChanges((n) => n + 1)), []);
+  // Whose add-ons: those of the profile, and those of its account.
+  const who = useMemo(() => `${installedAddonsOwner()}:${user?._id ?? ""}`, [changes, user?._id]);
+
+  const primed = cache?.key === key ? cache.home : null;
+  const [home, setHome] = useState<BpHomeSnapshot>(primed ?? EMPTY);
+  const built = useMemo(() => (home.who === who ? home : general(home)), [home, who]);
   const [loading, setLoading] = useState(!primed);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
+    const attempt = `${key}:${who}`;
     const held = cache?.key === key ? cache : null;
     if (held) {
-      setBuilt(held.built);
+      setHome(held.home);
       setLoading(false);
-      if (held.whole || partial.has(key)) return;
+      if ((held.whole && held.home.who === who) || partial.has(attempt)) return;
     }
     let alive = true;
     let live = !!held;
@@ -70,9 +105,9 @@ export function useBpCatalog(): BpCatalog {
     // watch an empty screen for twenty seconds. Never allowed to land on top
     // of a live build that already finished.
     void bpHomeCacheLoad(key).then((snap) => {
-      if (!alive || live || !snap) return;
+      if (!alive || live || !snap || (snap.who !== who && !snap.own)) return;
       drawn = true;
-      setBuilt(snap);
+      setHome(snap);
       setLoading(false);
     });
 
@@ -87,45 +122,54 @@ export function useBpCatalog(): BpCatalog {
         if (base.rows.length === 0) base = await buildCinemetaRows().catch(() => nothing);
         if (!alive) return;
 
-        // A row that is empty at the second try as well is taken for empty.
-        let whole = !fellBack && base.failed === 0 && (!base.missing || !!held);
-        const keep = (next: Built) => {
-          live = true;
-          if (whole) partial.answered(key);
-          else partial.add(key);
-          cache = { key, built: next, own: base.rows.length, standIn: fellBack, whole };
-          setBuilt(next);
-          void bpHomeCacheSave(key, next);
-        };
-        const merged = { rows: mergeRows(base.rows, []), hero: base.hero };
-        const empty = merged.rows.length === 0;
-        if (empty && !drawn) setBuilt(EMPTY);
-        else if (!empty && !held) keep(merged);
-        setFailed(empty);
-        setLoading(false);
-
-        // What is on screen is worth more than a poorer Home, or one without its add-ons.
-        const poorer =
+        const empty = base.rows.length === 0;
+        // What is on screen is worth more than a poorer Home.
+        const richer =
           held &&
           (empty ||
             (fellBack && !held.standIn) ||
-            (fellBack === held.standIn && base.rows.length < held.own));
+            (fellBack === held.standIn && base.rows.length < held.home.own))
+            ? held
+            : null;
+        const { rows: own, hero } = richer ? general(richer.home) : base;
+        const homeWith = (rows: HomeRow[]) => ({ rows, hero, own: own.length, who });
+        const keep = (rows: HomeRow[], whole: boolean) => {
+          live = true;
+          cache = { key, home: homeWith(rows), standIn: richer?.standIn ?? fellBack, whole };
+          setHome(cache.home);
+          saveSoon();
+        };
+        if (empty && !drawn) setHome(EMPTY);
+        // Whoever leaves before the add-ons have answered gets their rows next time.
+        else if (!empty && !held) keep(own, false);
+        setFailed(empty);
+        setLoading(false);
+
         const dedup = classic ? false : !settings.homeShowAllAddonRows;
-        const addons = poorer ? null : await loadAddonRows(authKey, { dedup }).catch(() => null);
+        let unanswered = 0;
+        const addons = await loadAddonRows(authKey, {
+          dedup,
+          onFailed: (count) => {
+            unanswered = count;
+          },
+        }).catch(() => null);
         if (!alive) return;
-        if (held && !addons) {
-          partial.add(key);
-          return;
-        }
-        whole &&= !!addons;
+        const complete = !!addons && unanswered === 0;
+        // A row that is empty at the second try as well is taken for empty.
+        const whole =
+          complete && !richer && !fellBack && base.failed === 0 && (!base.missing || !!held);
+        if (whole) partial.answered(attempt);
+        else partial.add(attempt);
+        // Nor is it given up for one that lacks some of its add-ons.
+        if (!complete && held?.home.who === who && !held.outdated) return;
         const usable = classic
           ? (addons ?? [])
           : (addons ?? []).filter((a) => !isAnimeRow(a) && !isStreamingServiceRow(a.name));
-        const withAddons = { rows: mergeRows(base.rows, usable, { dedup }), hero: base.hero };
-        if (!empty) keep(withAddons);
+        const rows = mergeRows(own, usable, { dedup });
+        if (own.length > 0) keep(rows, whole);
         else if (!drawn && usable.length > 0) {
           live = true;
-          setBuilt(withAddons);
+          setHome(homeWith(rows));
         }
       } catch {
         if (alive) {
@@ -138,7 +182,7 @@ export function useBpCatalog(): BpCatalog {
     return () => {
       alive = false;
     };
-  }, [key, authKey]);
+  }, [key, who, changes]);
 
   const ordered = useMemo(() => {
     const seen = new Set<string>();

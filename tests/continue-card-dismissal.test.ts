@@ -3,9 +3,10 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import ts from "typescript";
 import * as playbackHistorySource from "../src/lib/player/playback-history-source";
-import { resolvedEpisodeCoords as realEpisodeCoords } from "../src/lib/stremio.ts";
+import { CLOUD_OK, resolvedEpisodeCoords as realEpisodeCoords } from "../src/lib/stremio.ts";
 
-function harness() {
+/** `held`: the titles that the Stremio account has. */
+function harness(held: any[] = [entry()]) {
   const data = new Map<string, string>();
   const writes: any[] = [];
   let failKey = "";
@@ -66,6 +67,7 @@ function harness() {
       };
     if (file === "stremio")
       return {
+        CLOUD_OK,
         episodeFromVideoId: (id?: string) => {
           const match = id?.match(/:(\d+):(\d+)$/);
           return match ? { season: +match[1], episode: +match[2] } : null;
@@ -81,7 +83,10 @@ function harness() {
           if (!online) throw new Error("Offline");
           writes.push({ auth, item });
         },
-        libraryGetOneStrict: async () => null,
+        libraryGetOneStrict: async (_auth: string, id: string) => {
+          if (!online) throw new Error("Offline");
+          return held.find((item) => item._id === id) ?? null;
+        },
       };
     if (file === "storage-recovery")
       return {
@@ -434,7 +439,6 @@ test("an old failure cannot resurrect a queue entry after the newer request comp
 });
 
 test("repaired display proxy dismisses its real source only and stays dismissed after restart", async () => {
-  const h = harness();
   const original = {
     ...entry(),
     _id: "mal:14719",
@@ -446,6 +450,7 @@ test("repaired display proxy dismisses its real source only and stays dismissed 
       lastWatched: "2026-11-19T10:00:00Z",
     },
   };
+  const h = harness([original]);
   const repaired = {
     ...original,
     _id: "kitsu:49847",
@@ -480,7 +485,6 @@ test("repaired display proxy dismisses its real source only and stays dismissed 
 });
 
 test("when a real native sibling is merged, dismissal clears both genuine source records", async () => {
-  const h = harness();
   const original = {
     ...entry(), _id: "mal:14719",
     state: { ...entry().state, season: 6, episode: 1, video_id: "kitsu:49847:1" },
@@ -489,6 +493,7 @@ test("when a real native sibling is merged, dismissal clears both genuine source
     ...entry(), _id: "kitsu:49847",
     state: { ...entry().state, season: 6, episode: 1, video_id: "kitsu:49847:1" },
   };
+  const h = harness([original, native]);
   const repaired = {
     ...original, _id: "kitsu:49847",
     cwRepairSourceId: original._id,

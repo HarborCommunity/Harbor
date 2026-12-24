@@ -1,7 +1,7 @@
 import { lruSet } from "./cache";
 
 /** How long a failed answer reads as "none for now": the first time, the second, and from then on. */
-const PAUSES_MS = [60_000, 5 * 60_000, 15 * 60_000];
+export const PAUSES_MS = [60_000, 5 * 60_000, 15 * 60_000];
 /** A failure this long after the last pause is a new hiccup. */
 const OVER_MS = 60 * 60_000;
 

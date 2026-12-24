@@ -38,8 +38,10 @@ import type {
 //  3. Full mode. Full mode is NOT encoded in the config. It is established by
 //     POST /auth/login {username,password,totp?}, which returns a `userToken`
 //     (JWT) and `user.id` (32-hex). Diary / friends / recommended catalogs live
-//     on /stremio/:userId/catalog/* (server-side preferences). Film relationship
-//     reads (rating/liked/watched/inWatchlist) live on /v1/film-rating and take
+//     on /stremio/:userId/catalog/*, whatever the account's preferences say.
+//     Never save those: a save replaces all that the person set up on
+//     stremboxd.com, for Stremio too. Film relationship reads
+//     (rating/liked/watched/inWatchlist) live on /v1/film-rating and take
 //     `Authorization: Bearer <userToken>`.
 //
 //  4. Quick-action writes (rate/like/watched). The only write endpoints are
@@ -563,39 +565,6 @@ export async function fetchLetterboxdFriendsReviews(
 
   console.log(`[Letterboxd] parsed ${reviews.length} friends reviews`);
   return reviews;
-}
-
-// Update server-side preferences (which catalogs are enabled, etc.)
-// This controls what appears in the dynamic manifest.
-export type LetterboxdPreferences = {
-  catalogs: {
-    watchlist: boolean;
-    diary: boolean;
-    friends: boolean;
-    popular: boolean;
-    top250: boolean;
-    likedFilms: boolean;
-    recommended: boolean;
-  };
-  ownLists: string[];
-  externalLists: Array<{ id: string; name: string; owner: string; filmCount: number }>;
-  externalWatchlists?: Array<{ username: string; displayName: string }>;
-  contributors?: Array<{ t: "d" | "a" | "s"; id: string; name: string }>;
-  showActions?: boolean;
-  showRatings?: boolean;
-  showReviews?: boolean;
-  hideUnreleased?: boolean;
-  search?: boolean;
-  catalogNames?: Record<string, string>;
-  catalogOrder?: string[];
-  sortVariants?: Record<string, string[]>;
-};
-
-export async function updateLetterboxdPreferences(
-  userToken: string,
-  preferences: LetterboxdPreferences,
-): Promise<void> {
-  await postJson<{ success: boolean }>("/auth/preferences", { userToken, preferences });
 }
 
 export type ManifestValidation =

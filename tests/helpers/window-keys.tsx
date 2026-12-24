@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
+import { mock } from "node:test";
 import { fileURLToPath } from "node:url";
 import { useState, type ReactNode } from "react";
 import ts from "typescript";
-import { pass, stopPage } from "./flaky-service.ts";
+import { pass, stopPage, turns } from "./flaky-service.ts";
 import { act, renderElement } from "./picker-dom.tsx";
 
 // Modules that Node cannot load by itself. No window needs what is in them to be opened or closed.
@@ -64,6 +65,15 @@ document.head.innerHTML = `<style>.hidden:not([class*="sm:"]), .invisible { disp
 
 stopPage(window);
 export const settle = (ms = 40) => act(() => pass(ms));
+
+/** A longer time, `step` seconds at once. Each is drawn, since that may start the next timer. */
+export async function later(seconds: number, step = 1) {
+  for (let at = 0; at < seconds; at += step)
+    await act(async () => {
+      mock.timers.tick(step * 1_000);
+      await turns();
+    });
+}
 
 /** What the keys are on: its name, its text, what stands in the empty field, or what it is. */
 export function named(): string {
@@ -132,6 +142,17 @@ export async function openWindow(draw: (close: () => void) => ReactNode) {
   opener.focus();
   await press("Enter");
   return { unmount: view.unmount, opener, times: () => closed };
+}
+
+/** Presses the button that has this name, or this text. */
+export async function click(name: string | RegExp) {
+  const button = [...document.querySelectorAll("button")].find((b) => {
+    const label = b.getAttribute("aria-label") || b.textContent || "";
+    return typeof name === "string" ? label === name : name.test(label);
+  });
+  assert.ok(button, `no button ${name}`);
+  await act(() => button.click());
+  await settle();
 }
 
 export const onTop = () =>

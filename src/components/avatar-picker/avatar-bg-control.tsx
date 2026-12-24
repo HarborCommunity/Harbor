@@ -1,7 +1,7 @@
 import { Star } from "lucide-react";
 import { ColorPopoverTrigger } from "@/views/settings/color-picker";
-import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
+import { useProfiles } from "@/lib/profiles";
 
 const PRESETS = [
   "#e4e7ec",
@@ -23,8 +23,7 @@ export function AvatarBgControl({
   onChange: (color: string) => void;
 }) {
   const t = useT();
-  const { settings } = useSettings();
-  const harborColor = settings.harborColor;
+  const harborColor = useProfiles().activeProfile?.color;
   const usingHarbor = !!harborColor && value.toLowerCase() === harborColor.toLowerCase();
   const isPreset = PRESETS.includes(value.toLowerCase());
   return (

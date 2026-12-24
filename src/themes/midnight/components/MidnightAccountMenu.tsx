@@ -85,7 +85,6 @@ export function MidnightAccountMenu({
   settingsActive?: boolean;
 }) {
   const t = useT();
-  const { settings } = useSettings();
   const { view, openFeed, openGroups } = useView();
   const ctrl = useAccountMenu();
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -107,9 +106,6 @@ export function MidnightAccountMenu({
   } = ctrl;
 
   const kid = !!activeProfile?.kid;
-  const harborAvatar = settings.harborAvatar?.startsWith("/kids/avatars/")
-    ? null
-    : settings.harborAvatar;
   const name =
     activeProfile?.name ?? user?.fullname ?? user?.email?.split("@")[0] ?? t("profile.fallback");
   const showStatus = !!author && !kid;
@@ -173,12 +169,7 @@ export function MidnightAccountMenu({
             : "text-ink-muted hover:text-ink"
         }`}
       >
-        <ProfileAvatar
-          profile={activeProfile}
-          user={user}
-          fallbackAvatar={harborAvatar}
-          size="md"
-        />
+        <ProfileAvatar profile={activeProfile} user={user} size="md" />
       </button>
 
       {/* Status Dot: absolute sibling to avoid nested interactive button inside trigger */}
@@ -424,12 +415,7 @@ function MidnightAccountPanel({
     >
       {/* 1. Header: Avatar, Display Name, Presence Status */}
       <div className="flex items-center gap-3 px-2 py-2">
-        <ProfileAvatar
-          profile={activeProfile}
-          user={user}
-          fallbackAvatar={settings.harborAvatar}
-          size="md"
-        />
+        <ProfileAvatar profile={activeProfile} user={user} size="md" />
         <div className="min-w-0 flex-1">
           <div className="truncate text-[13.5px] font-semibold text-ink">{name}</div>
           {author && !kid ? (
@@ -834,7 +820,7 @@ function MidnightAccountPanel({
               className="flex items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-start transition-colors duration-150 hover:bg-white/10 active:scale-[0.98]"
             >
               <span className="relative inline-flex shrink-0">
-                <ProfileAvatar profile={p} user={null} fallbackAvatar={null} size="sm" />
+                <ProfileAvatar profile={p} user={null} size="sm" />
                 {p.passwordHash && (
                   <span className="absolute -bottom-0.5 -end-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-canvas text-ink ring-1 ring-edge">
                     <Lock size={7} strokeWidth={2.6} />

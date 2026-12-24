@@ -1,5 +1,5 @@
 import { t } from "@/lib/i18n";
-import { setRatingsLocalBulk } from "@/lib/ratings/store";
+import { readRatings, setRatingsLocalBulk } from "@/lib/ratings/store";
 import { socialPost } from "@/lib/social/client";
 import { upsertRating } from "@/lib/social/ratings-api";
 import type { MyRating, RatingMediaType, RatingTarget } from "@/lib/ratings/types";
@@ -27,6 +27,7 @@ type Wire = {
   mediaType: RatingMediaType;
   score: number;
   review?: string;
+  spoiler?: boolean;
   title: string;
   poster?: string;
 };
@@ -79,6 +80,19 @@ function prepare(items: BulkRatingItem[]): { wire: Wire[]; rejected: number } {
     byKey.set(w.itemKey, w);
   }
   return { wire: [...byKey.values()], rejected };
+}
+
+/** A list from elsewhere seldom brings reviews: one written here stays with the new score. */
+function withOwnReviews(wire: Wire[]): { plain: Wire[]; reviewed: Wire[] } {
+  const mine = new Map(readRatings().map((r) => [r.itemKey, r]));
+  const plain: Wire[] = [];
+  const reviewed: Wire[] = [];
+  for (const w of wire) {
+    const own = w.review ? undefined : mine.get(w.itemKey);
+    if (own?.review) reviewed.push({ ...w, review: own.review, spoiler: own.spoiler });
+    else plain.push(w);
+  }
+  return { plain, reviewed };
 }
 
 function toLocal(w: Wire, at: number): MyRating {
@@ -168,13 +182,12 @@ async function sendOne(w: Wire): Promise<"ok" | "rejected" | "unreachable"> {
 
 async function singlePhase(
   list: Wire[],
-  from: number,
   acc: Acc,
   report: () => void,
   signal?: AbortSignal,
 ): Promise<void> {
   let dead = 0;
-  for (let i = from; i < list.length; i += 1) {
+  for (let i = 0; i < list.length; i += 1) {
     if (signal?.aborted) return;
     const outcome = await sendOne(list[i]);
     if (outcome === "ok") acc.written += 1;
@@ -205,16 +218,19 @@ export async function importRatingsBulk(
   }
 
   const at = Date.now();
-  const persisted = setRatingsLocalBulk(wire.map((w) => toLocal(w, at)));
+  const { plain, reviewed } = withOwnReviews(wire);
+  const persisted = setRatingsLocalBulk([...plain, ...reviewed].map((w) => toLocal(w, at)));
   if (!persisted)
     addNote(acc, t("Local storage is full, these ratings live on your account only."));
   report();
 
-  const phase = await bulkPhase(wire, acc, report, signal);
+  const phase = await bulkPhase(plain, acc, report, signal);
   if (phase.fallback) {
     addNote(acc, t("Bulk upload is not live yet, sending one rating per second."));
     report();
-    await singlePhase(wire, phase.next, acc, report, signal);
   }
+  // The bulk request has no field for a spoiler mark: what has a review goes one by one.
+  const singles = phase.fallback ? plain.slice(phase.next) : [];
+  await singlePhase([...singles, ...reviewed], acc, report, signal);
   return { written: acc.written, failed: acc.failed };
 }

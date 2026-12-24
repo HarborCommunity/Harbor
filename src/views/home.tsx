@@ -36,6 +36,7 @@ import { setTop10Metas } from "@/lib/top10-set";
 import { fetchHeroFeed } from "@/lib/feed/hero-pool";
 import { subscribeInstalledAddons } from "@/lib/addon-store";
 import { hasTmdbProviderAddon, loadAddonRows, cachedUserAddons, type AddonRow } from "@/lib/addons";
+import { PAUSES_MS } from "@/lib/recent-failures";
 import { isAnimeRow } from "@/views/anime";
 import { buildArabicHomeRows } from "@/lib/arabic/home-rows";
 import { buildRussianHomeRows } from "@/lib/russian/home-rows";
@@ -160,7 +161,7 @@ import {
   mergeRows,
 } from "./home/home-rows";
 import type { HomeRow } from "./home/home-types";
-import { mergeLoadedHomeRows } from "./home/merge-loaded-rows";
+import { addMissingRows, mergeLoadedHomeRows } from "./home/merge-loaded-rows";
 import { RowSkeleton } from "./home/row-skeleton";
 import { AddSourceModal } from "@/components/add-source-modal";
 import type { SourceRow } from "@/lib/custom-sources";
@@ -191,6 +192,12 @@ function unrepresentedCwItems(manual: LibraryItem[], pool: LibraryItem[]): Libra
 }
 
 const NO_SEASONAL_ROWS: HomeRow[] = [];
+
+type BuiltRows = Awaited<ReturnType<typeof buildCinemetaRows>>;
+const NO_ROWS: BuiltRows = { rows: [], hero: [], heroRows: [], failed: 0, missing: 0 };
+const FAILED_ROWS: BuiltRows = { ...NO_ROWS, failed: 1, missing: 1 };
+/** When a Home that has nothing, or none of its own rows, is built again. */
+const REBUILD_AFTER_MS = [1500, 3000, 6000, ...PAUSES_MS];
 
 export function Home({
   active = true,
@@ -332,34 +339,21 @@ export function Home({
       startupMarkOnce("home.build-start");
       const isClassic = settings.homeMode === "classic";
 
-      let built: { rows: HomeRow[]; hero: Meta[]; heroRows?: string[]; failed?: number } = {
-        rows: [],
-        hero: [],
-      };
-      if (!isClassic) {
-        built = settings.tmdbKey
-          ? await buildTmdbRows(settings).catch(() => ({
-              rows: [] as HomeRow[],
-              hero: [] as Meta[],
-              failed: 1,
-            }))
-          : await buildCinemetaRows().catch(() => ({
-              rows: [] as HomeRow[],
-              hero: [] as Meta[],
-              failed: 1,
-            }));
-        if (built.rows.length === 0) {
-          built = await buildCinemetaRows().catch(() => ({
-            rows: [] as HomeRow[],
-            hero: [] as Meta[],
-            failed: 1,
-          }));
-        }
+      let source: () => Promise<BuiltRows> = isClassic
+        ? async () => NO_ROWS
+        : settings.tmdbKey
+          ? () => buildTmdbRows(settings)
+          : buildCinemetaRows;
+      let built = await source().catch(() => FAILED_ROWS);
+      if (!isClassic && built.rows.length === 0) {
+        source = buildCinemetaRows;
+        built = await source().catch(() => FAILED_ROWS);
       }
       if (cancelled) return;
       startupMarkOnce("home.build-done");
       startupMarkOnce("home.data-ready");
-      let degraded = (built.failed ?? 0) > 0;
+      const ownMissing = built.rows.length === 0 && built.missing > 0;
+      let degraded = built.failed > 0 || ownMissing;
       const commitRows = (next: HomeRow[]) =>
         startTransition(() =>
           setRows((prev) =>
@@ -371,7 +365,7 @@ export function Home({
       commitRows(mergeRows(built.rows, []));
       if (!degraded || built.hero.length > 0) {
         setHeroPool(built.hero);
-        setHeroRows(built.heroRows ?? []);
+        setHeroRows(built.heroRows);
       }
       setHeroReady(true);
       if (settings.heroFeed && settings.heroFeed !== "classic") {
@@ -383,49 +377,72 @@ export function Home({
       }
 
       const dedupRows = isClassic ? false : !settings.homeShowAllAddonRows;
-      const addons = await loadAddonRows(authKey, {
-        dedup: dedupRows,
-        onFailed: (n) => {
-          if (n > 0) degraded = true;
-        },
-      }).catch(() => {
-        degraded = true;
-        return [] as AddonRow[];
-      });
+      let unanswered = 0;
+      const withAddons = async (own: HomeRow[]) => {
+        const addons = await loadAddonRows(authKey, {
+          dedup: dedupRows,
+          onFailed: (n) => {
+            unanswered = n;
+          },
+        }).catch(() => {
+          unanswered = 1;
+          return [] as AddonRow[];
+        });
+        const classicSource = settings.classicCatalogSource;
+        const classicFiltered =
+          classicSource === "all"
+            ? addons
+            : classicSource === "nuvio"
+              ? addons.filter((a) => {
+                  const o = resolveAddonOrigin(a.more?.base || a.key);
+                  return o === "nuvio" || o === "both";
+                })
+              : addons.filter((a) => {
+                  const o = resolveAddonOrigin(a.more?.base || a.key);
+                  return o === "stremio" || o === "both";
+                });
+        const usable = isClassic
+          ? classicFiltered
+          : addons.filter((a) => !isAnimeRow(a) && !isStreamingServiceRow(a.name));
+        return mergeRows(own, usable, { dedup: dedupRows });
+      };
+      const nextRows = await withAddons(built.rows);
       if (cancelled) return;
-      const classicSource = settings.classicCatalogSource;
-      const classicFiltered =
-        classicSource === "all"
-          ? addons
-          : classicSource === "nuvio"
-            ? addons.filter((a) => {
-                const o = resolveAddonOrigin(a.more?.base || a.key);
-                return o === "nuvio" || o === "both";
-              })
-            : addons.filter((a) => {
-                const o = resolveAddonOrigin(a.more?.base || a.key);
-                return o === "stremio" || o === "both";
-              });
-      const usable = isClassic
-        ? classicFiltered
-        : addons.filter((a) => !isAnimeRow(a) && !isStreamingServiceRow(a.name));
-      const nextRows = mergeRows(built.rows, usable, { dedup: dedupRows });
+      if (unanswered > 0) degraded = true;
       startTransition(() => {
         commitRows(nextRows);
       });
-      const halfMissing = nextRows.length === 0 || (!isClassic && built.rows.length === 0);
+      const halfMissing = nextRows.length === 0 || ownMissing;
       if (!degraded || !halfMissing) {
         buildRetryRef.current = 0;
-      } else if (buildRetryRef.current < 3) {
-        const attempt = buildRetryRef.current;
-        buildRetryRef.current = attempt + 1;
-        retryTimer = window.setTimeout(() => setBuildTick((n) => n + 1), 1500 * 2 ** attempt);
+      } else if (buildRetryRef.current < REBUILD_AFTER_MS.length) {
+        const pause = REBUILD_AFTER_MS[buildRetryRef.current];
+        buildRetryRef.current += 1;
+        retryTimer = window.setTimeout(() => setBuildTick((n) => n + 1), pause);
       }
 
       if (authKey) {
         const installed = await cachedUserAddons(authKey).catch(() => []);
         if (cancelled) return;
         setTmdbProvidedByAddon(hasTmdbProviderAddon(installed));
+      }
+
+      if (halfMissing) return;
+      // One source that sleeps now would otherwise be missing until Harbor is closed.
+      let own = built;
+      for (const pause of PAUSES_MS) {
+        const ownWhole = own.failed === 0 && own.missing === 0;
+        if (ownWhole && unanswered === 0) return;
+        await new Promise((done) => {
+          retryTimer = window.setTimeout(done, pause);
+        });
+        if (!ownWhole) {
+          const again = await source().catch(() => FAILED_ROWS);
+          own = { ...again, rows: addMissingRows(own.rows, again.rows) };
+        }
+        const late = await withAddons(own.rows);
+        if (cancelled) return;
+        startTransition(() => setRows((prev) => addMissingRows(prev, late)));
       }
     })().catch(console.error);
     return () => {

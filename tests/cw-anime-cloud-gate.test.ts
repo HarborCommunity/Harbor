@@ -183,7 +183,7 @@ test("grouped dismissals delegate to per-source cleanup while single-item behavi
     "grouped rows must clean up each source",
   );
   assert.match(dismiss, /clearResumeForItem\(item, options\)/);
-  assert.match(dismiss, /cloudLibraryPut\(/);
+  assert.match(dismiss, /cloudClearPosition\(/);
   assert.match(dismiss, /clearLocalCw\(id, options\)/);
 
   const homeDismiss = home.match(

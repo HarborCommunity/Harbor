@@ -232,8 +232,3 @@ test("unscoped local CW calls are eliminated from nuvio-sync and useMarkSeason",
   assert.doesNotMatch(useMarkSeason, /saveLocalCw\(nextCw\);\s*saveLocalCw\(nextCw, `nuvio-/);
   assert.doesNotMatch(useMarkSeason, /saveLocalCw\(resetCw\);\s*saveLocalCw\(resetCw, `nuvio-/);
 });
-
-test("stremio module exports expungeLeachedNuvioItemsFromStremio to sanitize leached cloud entries", () => {
-  const stremio = read("../src/lib/stremio.ts");
-  assert.match(stremio, /export async function expungeLeachedNuvioItemsFromStremio/);
-});

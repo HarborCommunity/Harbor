@@ -707,7 +707,7 @@ export async function flushNuvioLibraryMutations(slot: number): Promise<boolean>
     }
   }
 
-  // 2. Process upserts: try sync_push_library_items RPC, sync_push_library RPC, then direct table upsert
+  // 2. Process upserts: try sync_push_library_items RPC, then direct table upsert
   if (!isCurrentAccount()) return false;
   const pendingUpserts = readPendingUpserts(slot, startingAccountId);
   const validUpserts = pendingUpserts.filter(
@@ -749,25 +749,7 @@ export async function flushNuvioLibraryMutations(slot: number): Promise<boolean>
         if (res.ok) upOk = true;
       } catch {}
 
-      // Try 2: sync_push_library RPC
-      if (!upOk) {
-        if (!isCurrentAccount()) return false;
-        try {
-          const res = await nuvioFetch("/rest/v1/rpc/sync_push_library", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              p_profile_id: slot,
-              p_items: sanitized,
-              p_origin_client_id: clientId,
-            }),
-          });
-          if (!isCurrentAccount()) return false;
-          if (res.ok) upOk = true;
-        } catch {}
-      }
-
-      // Try 3: Direct table upsert fallback
+      // Try 2: Direct table upsert fallback. (The older sync_push_library deletes what it is not given.)
       if (!upOk) {
         if (!isCurrentAccount()) return false;
         try {

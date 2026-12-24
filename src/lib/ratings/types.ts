@@ -9,6 +9,8 @@ export type MyRating = {
   title: string;
   poster?: string;
   updatedAt: number;
+  /** Changed on this PC, and the account has not confirmed it. */
+  unsent?: boolean;
 };
 
 export type RatingTarget = {

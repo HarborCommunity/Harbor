@@ -51,6 +51,7 @@ function coerce(raw: unknown): MyRating | null {
     title: typeof e.title === "string" ? e.title : "",
     poster: typeof e.poster === "string" ? e.poster : undefined,
     updatedAt: typeof e.updatedAt === "number" ? e.updatedAt : 0,
+    unsent: e.unsent === true || undefined,
   };
 }
 
@@ -141,15 +142,18 @@ export function removeRatingLocal(itemKey: string): void {
   write(map);
 }
 
-export function mergeServerRatings(list: MyRating[]): { localOnly: MyRating[] } {
+/** The account's copy wins, except over a later change of this PC that it has not got yet. */
+export function mergeServerRatings(list: MyRating[]): { toSend: MyRating[] } {
   const local = read();
-  const serverKeys = new Set(list.map((r) => r.itemKey));
-  const localOnly = Object.values(local).filter((r) => !serverKeys.has(r.itemKey));
+  const server = new Map(list.map((r) => [r.itemKey, r]));
+  const toSend = Object.values(local).filter((mine) => {
+    const theirs = server.get(mine.itemKey);
+    return !theirs || (mine.unsent && mine.updatedAt > theirs.updatedAt);
+  });
   const next: RatingMap = {};
-  for (const r of localOnly) next[r.itemKey] = r;
-  for (const r of list) next[r.itemKey] = r;
+  for (const r of [...list, ...toSend]) next[r.itemKey] = r;
   write(next);
-  return { localOnly };
+  return { toSend };
 }
 
 export function useMyRatings(): MyRating[] {

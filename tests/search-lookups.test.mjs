@@ -142,6 +142,7 @@ async function mountSearch(
           "./addons": {},
           "./durable-store": {},
           "./addons-store/reorder": {},
+          "./in-turn": { takingTurns: () => (job) => job() },
         },
         globals,
       ),
@@ -918,6 +919,15 @@ test("every profile has its own searches, and the first one keeps the list all h
   await search.open(SECOND);
   await search.open(FIRST);
   assert.deepEqual(search.recent(), []);
+});
+
+test("a list that an older Harbor wrote meanwhile does not replace the own one", async (t) => {
+  const stored = new Map([
+    ["harbor.search.recent", JSON.stringify(["horror"])],
+    ["harbor.search.recent.first", JSON.stringify(["alien"])],
+  ]);
+  const search = await mountSearch(t, { stored, profile: FIRST });
+  assert.deepEqual(search.recent(), ["alien"]);
 });
 
 test("the words one profile has typed are gone when another one opens, and only then", async (t) => {

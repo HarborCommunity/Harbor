@@ -2904,6 +2904,22 @@ export function clearCachedNuvioAddons(): void {
   } catch {}
 }
 
+/** The add-ons the account has now, or null when it does not say. */
+async function askNuvioAddons(slot: number): Promise<NuvioAddonItem[] | null> {
+  try {
+    const res = await nuvioFetch(`/rest/v1/addons?profile_id=eq.${slot}&order=sort_order.asc`);
+    const list = res.ok ? ((await res.json()) as NuvioAddonItem[]) : null;
+    if (Array.isArray(list)) {
+      writeCachedNuvioAddons(slot, list);
+      return list;
+    }
+    console.warn(`[nuvio] failed to pull addons (status ${res.status}) for profile ${slot}`);
+  } catch (err) {
+    console.warn("[nuvio] failed to pull addons", err);
+  }
+  return null;
+}
+
 /**
  * Pulls addons for the specified profile from Nuvio.
  * If uses_primary_addons is enabled on this profile, pulls profile 1's addons.
@@ -2912,29 +2928,8 @@ export async function pullAddonsFromNuvio(
   harborProfileId?: string | number,
 ): Promise<NuvioAddonItem[]> {
   if (!isNuvioSignedIn()) return [];
-
-  const profileIndex = resolveEffectiveNuvioAddonSlot(harborProfileId);
-
-  try {
-    const res = await nuvioFetch(
-      `/rest/v1/addons?profile_id=eq.${profileIndex}&order=sort_order.asc`,
-    );
-
-    if (!res.ok) {
-      console.warn(
-        `[nuvio] failed to pull addons (status ${res.status}) for profile ${profileIndex}`,
-      );
-      return readCachedNuvioAddons(profileIndex);
-    }
-
-    const list = (await res.json()) as NuvioAddonItem[];
-    const safeList = Array.isArray(list) ? list : [];
-    writeCachedNuvioAddons(profileIndex, safeList);
-    return safeList;
-  } catch (err) {
-    console.warn("[nuvio] failed to pull addons", err);
-    return readCachedNuvioAddons(profileIndex);
-  }
+  const slot = resolveEffectiveNuvioAddonSlot(harborProfileId);
+  return (await askNuvioAddons(slot)) ?? readCachedNuvioAddons(slot);
 }
 
 const NUVIO_MANIFEST_CACHE_PREFIX = "harbor.nuvio.manifest_cache.v1.";
@@ -3028,17 +3023,10 @@ export function fetchNuvioAddons(harborProfileId?: string | number): Promise<Add
 }
 
 /**
- * Pushes installed addons to Nuvio using the `sync_push_addons` RPC
+ * Pushes installed addons to Nuvio using the `sync_push_addons` RPC. They take the place of the whole
+ * list there, so they must come from `askNuvioAddons`: the copy on this PC may be old, or empty.
  */
-export async function pushAddonsToNuvio(
-  harborProfileId: string | number,
-  addons: NuvioAddonItem[],
-): Promise<boolean> {
-  if (!isNuvioSignedIn()) return false;
-
-  const profileIndex = resolveEffectiveNuvioAddonSlot(harborProfileId);
-  writeCachedNuvioAddons(profileIndex, addons);
-
+async function pushAddonsToNuvio(profileIndex: number, addons: NuvioAddonItem[]): Promise<boolean> {
   try {
     const clientId = getOrCreateSyncClientId();
     const res = await nuvioFetch("/rest/v1/rpc/sync_push_addons", {
@@ -3054,6 +3042,7 @@ export async function pushAddonsToNuvio(
     });
 
     if (res.ok) {
+      writeCachedNuvioAddons(profileIndex, addons);
       console.info(
         `[nuvio-sync] addons pushed via RPC for profile ${profileIndex} (${addons.length} addons)`,
       );
@@ -3067,7 +3056,8 @@ export async function pushAddonsToNuvio(
 }
 
 /**
- * Adds an addon URL to the effective Nuvio profile's collection and syncs to Nuvio cloud.
+ * Adds an addon URL to the effective Nuvio profile's collection and syncs to Nuvio cloud. Without an
+ * answer from there only the copy on this PC gets it.
  */
 export async function addAddonToNuvio(
   harborProfileId: string | number,
@@ -3075,7 +3065,8 @@ export async function addAddonToNuvio(
 ): Promise<boolean> {
   if (!isNuvioSignedIn()) return false;
   const slot = resolveEffectiveNuvioAddonSlot(harborProfileId);
-  const current = readCachedNuvioAddons(slot);
+  const answer = await askNuvioAddons(slot);
+  const current = answer ?? readCachedNuvioAddons(slot);
   const existingIdx = current.findIndex((a) => a.url === item.url);
   const updated = [...current];
   if (existingIdx >= 0) {
@@ -3093,23 +3084,43 @@ export async function addAddonToNuvio(
     });
   }
   writeCachedNuvioAddons(slot, updated);
-  return pushAddonsToNuvio(slot, updated);
+  return answer ? pushAddonsToNuvio(slot, updated) : false;
+}
+
+/**
+ * Switches an addon of the effective Nuvio profile's collection on or off. One that is not in it, such
+ * as an addon of Stremio, changes nothing there.
+ */
+export async function switchNuvioAddon(
+  harborProfileId: string | number,
+  url: string,
+  enabled: boolean,
+): Promise<boolean> {
+  if (!isNuvioSignedIn()) return false;
+  const slot = resolveEffectiveNuvioAddonSlot(harborProfileId);
+  const answer = await askNuvioAddons(slot);
+  const current = answer ?? readCachedNuvioAddons(slot);
+  if (!current.some((a) => a.url === url && (a.enabled !== false) !== enabled)) return !!answer;
+  const updated = current.map((a) => (a.url === url ? { ...a, enabled } : a));
+  writeCachedNuvioAddons(slot, updated);
+  return answer ? pushAddonsToNuvio(slot, updated) : false;
 }
 
 /**
  * Deletes an addon URL from the effective Nuvio profile's collection and syncs deletion to Nuvio cloud.
+ * Gives false when an account may still have it.
  */
 export async function deleteAddonFromNuvio(
   harborProfileId: string | number,
   manifestUrl: string,
 ): Promise<boolean> {
-  if (!isNuvioSignedIn()) return false;
+  if (!isNuvioSignedIn()) return true;
   const slot = resolveEffectiveNuvioAddonSlot(harborProfileId);
-  const current = readCachedNuvioAddons(slot);
+  const current = await askNuvioAddons(slot);
+  if (!current) return false;
   const remaining = current.filter(
     (a) => a.url !== manifestUrl && !a.url.endsWith(manifestUrl) && !manifestUrl.endsWith(a.url),
   );
-  writeCachedNuvioAddons(slot, remaining);
 
   try {
     // Delete directly from Supabase addons table if permissible
@@ -3158,343 +3169,169 @@ export function remapPendingChangesProfileId(
   }
 }
 
-async function migrateCloudPushWatched(
-  targetSlot: number,
-  items: NuvioWatchedItem[],
+/** `position` in milliseconds. */
+type StoredProgress = NuvioCoordinate & {
+  progress_key: string;
+  position: number;
+  last_watched: number;
+};
+/** What a profile has watched, in the rows of Nuvio's own tables. */
+type CloudHistory = { watched: NuvioWatchedItem[]; progress: StoredProgress[] };
+
+async function readCloudHistory(slot: number, accountId: string): Promise<CloudHistory | null> {
+  const stillCurrent = () =>
+    isNuvioSignedIn() && isNuvioProviderActive() && getNuvioAccountId() === accountId;
+  const read = <T extends NuvioCoordinate>(table: "watched_items" | "watch_progress") =>
+    readTableSnapshot<T>(table, slot, accountId, stillCurrent, true).catch(() => null);
+  const [watched, progress] = await Promise.all([
+    read<NuvioWatchedItem>("watched_items"),
+    read<StoredProgress>("watch_progress"),
+  ]);
+  return watched && progress && { watched, progress };
+}
+
+async function sendRows(
+  command: string,
+  slot: number,
+  argument: string,
+  rows: unknown[],
 ): Promise<boolean> {
-  if (!items.length) return true;
-  const clientId = getOrCreateSyncClientId();
-  const payloads = items.map((w) => {
-    const episode = w.season != null && w.episode != null;
-    const normId = normalizeNuvioContentId(w.content_id);
-    return {
-      content_id: normId,
-      content_type: w.content_type || (episode ? "series" : "movie"),
-      title: w.title || "",
-      season: w.season ?? null,
-      episode: w.episode ?? null,
-      watched_at: typeof w.watched_at === "number" ? w.watched_at : Date.now(),
-    };
-  });
+  if (!rows.length) return true;
   try {
-    const rpcRes = await nuvioFetch("/rest/v1/rpc/sync_push_watched_items", {
+    const res = await nuvioFetch(`/rest/v1/rpc/${command}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        p_profile_id: targetSlot,
-        p_items: payloads,
-        p_origin_client_id: clientId,
+        p_profile_id: slot,
+        [argument]: rows,
+        p_origin_client_id: getOrCreateSyncClientId(),
       }),
     });
-    if (rpcRes.ok) return true;
-  } catch {}
-
-  try {
-    const tableRes = await nuvioFetch("/rest/v1/watched_items", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Prefer: "resolution=merge-duplicates" },
-      body: JSON.stringify(payloads.map((p) => ({ profile_id: targetSlot, ...p }))),
-    });
-    return tableRes.ok;
+    return res.ok;
   } catch {
     return false;
   }
 }
 
-async function migrateCloudPushProgress(
-  targetSlot: number,
-  items: NuvioWatchProgress[],
-): Promise<boolean> {
-  if (!items.length) return true;
-  const clientId = getOrCreateSyncClientId();
-  const payloads = items.map((p) => {
-    const episode = p.season != null && p.episode != null;
-    const normId = normalizeNuvioContentId(p.content_id);
-    return {
-      content_id: normId,
-      content_type: episode ? "series" : "movie",
-      video_id: episode ? `${normId}:${p.season}:${p.episode}` : normId,
-      season: p.season ?? null,
-      episode: p.episode ?? null,
-      progress_key: p.progress_key || (episode ? `${normId}_s${p.season}e${p.episode}` : normId),
-      position: Math.round(p.progress_seconds * 1000),
-      duration: Math.round(p.duration_seconds * 1000),
-      last_watched: p.last_watched || Date.now(),
-    };
-  });
-  try {
-    const rpcRes = await nuvioFetch("/rest/v1/rpc/sync_push_watch_progress", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        p_profile_id: targetSlot,
-        p_entries: payloads,
-        p_origin_client_id: clientId,
-      }),
-    });
-    if (rpcRes.ok) return true;
-  } catch {}
+/** The ticks go last: a finished resume point makes Nuvio tick the title with a date of its own. */
+const addToCloudHistory = async (slot: number, { watched, progress }: CloudHistory) =>
+  (await sendRows("sync_push_watch_progress", slot, "p_entries", progress)) &&
+  (await sendRows("sync_push_watched_items", slot, "p_items", watched));
 
-  try {
-    const tableRes = await nuvioFetch("/rest/v1/watch_progress", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Prefer: "resolution=merge-duplicates" },
-      body: JSON.stringify(payloads.map((p) => ({ profile_id: targetSlot, ...p }))),
-    });
-    return tableRes.ok;
-  } catch {
-    return false;
-  }
-}
+/** Nuvio does not store a resume point that moved by less. */
+const SMALLEST_MOVE_MS = 15_000;
 
-async function migrateCloudDeleteWatched(
-  sourceSlot: number,
-  items: NuvioWatchedItem[],
-): Promise<boolean> {
-  if (!items.length) return true;
-  const clientId = getOrCreateSyncClientId();
-  const targets = items.map((w) => ({
-    content_id: normalizeNuvioContentId(w.content_id),
-    season: w.season ?? null,
-    episode: w.episode ?? null,
-  }));
-  try {
-    const rpcRes = await nuvioFetch("/rest/v1/rpc/sync_delete_watched_items", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        p_profile_id: sourceSlot,
-        p_keys: targets,
-        p_origin_client_id: clientId,
-      }),
-    });
-    if (rpcRes.ok) return true;
-  } catch {}
-
-  try {
-    let allOk = true;
-    for (const target of targets) {
-      let url = `/rest/v1/watched_items?profile_id=eq.${sourceSlot}&content_id=eq.${encodeURIComponent(target.content_id)}`;
-      if (target.season != null && target.episode != null) {
-        url += `&season=eq.${target.season}&episode=eq.${target.episode}`;
-      } else {
-        url += `&season=is.null&episode=is.null`;
-      }
-      const res = await nuvioFetch(url, { method: "DELETE" });
-      if (!res.ok) allOk = false;
-    }
-    return allOk;
-  } catch {
-    return false;
-  }
-}
-
-async function migrateCloudDeleteProgress(
-  sourceSlot: number,
-  items: NuvioWatchProgress[],
-): Promise<boolean> {
-  if (!items.length) return true;
-  const clientId = getOrCreateSyncClientId();
-  const keys = new Set<string>();
-  for (const item of items) {
-    const normId = normalizeNuvioContentId(item.content_id);
-    const variants = getNuvioContentIdVariants(item.content_id);
-    if (item.progress_key) keys.add(item.progress_key);
-    for (const v of [normId, ...variants]) {
-      if (item.season != null && item.episode != null) {
-        keys.add(`${v}_s${item.season}e${item.episode}`);
-        keys.add(`${v}:${item.season}:${item.episode}`);
-      } else {
-        keys.add(v);
-      }
-    }
-  }
-  try {
-    const rpcRes = await nuvioFetch("/rest/v1/rpc/sync_delete_watch_progress", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        p_profile_id: sourceSlot,
-        p_keys: Array.from(keys),
-        p_origin_client_id: clientId,
-      }),
-    });
-    if (rpcRes.ok) return true;
-  } catch {}
-
-  try {
-    let allOk = true;
-    for (const item of items) {
-      let url = `/rest/v1/watch_progress?profile_id=eq.${sourceSlot}&content_id=eq.${encodeURIComponent(item.content_id)}`;
-      if (item.season != null && item.episode != null) {
-        url += `&season=eq.${item.season}&episode=eq.${item.episode}`;
-      } else {
-        url += `&season=is.null&episode=is.null`;
-      }
-      const res = await nuvioFetch(url, { method: "DELETE" });
-      if (!res.ok) allOk = false;
-    }
-    return allOk;
-  } catch {
-    return false;
-  }
+/** The same resume points, still in the order in which they were watched. */
+function asWatchedNow(progress: StoredProgress[]): StoredProgress[] {
+  const first = Date.now() - progress.length;
+  return [...progress]
+    .sort((a, b) => a.last_watched - b.last_watched)
+    .map((row, i) => ({ ...row, last_watched: first + i + 1 }));
 }
 
 /**
- * Migrates and swaps cloud watch progress, watched items, and cached data between two profile slots.
- * Ensures consistent history on the backend during primary profile transfers.
+ * Adds a history to a profile. Resolves to what the profile then has of it, or to null when
+ * something did not arrive.
+ *
+ * Nuvio silently skips a resume point when the profile watched, finished or removed the title
+ * after it. Such a point is sent again as if it was watched now, unless its own history finished
+ * the title later: then nobody needs it any more.
  */
-export async function swapNuvioProfileCloudData(slotA: number, slotB: number): Promise<boolean> {
-  if (!isNuvioSignedIn() || slotA === slotB) return false;
-  const accountId = getNuvioAccountId();
-  if (!accountId) return false;
-
-  try {
-    const progressA = readCachedWatchProgress(slotA, accountId);
-    const progressB = readCachedWatchProgress(slotB, accountId);
-    const watchedA = readCachedWatchedItems(slotA, accountId);
-    const watchedB = readCachedWatchedItems(slotB, accountId);
-    const dismissedA = readCachedDismissedNextUpKeys(slotA, accountId);
-    const dismissedB = readCachedDismissedNextUpKeys(slotB, accountId);
-
-    // Track writes to destinations so we can recover / rollback if any write fails
-    let pushedWatchedAtoB = false;
-    let pushedWatchedBtoA = false;
-    let pushedProgAtoB = false;
-    let pushedProgBtoA = false;
-
-    // Helper for cleaning up destination writes if an error occurs before confirmation
-    const rollbackDestinationWrites = async () => {
-      try {
-        if (pushedWatchedAtoB) await migrateCloudDeleteWatched(slotB, watchedA).catch(() => {});
-        if (pushedWatchedBtoA) await migrateCloudDeleteWatched(slotA, watchedB).catch(() => {});
-        if (pushedProgAtoB) await migrateCloudDeleteProgress(slotB, progressA).catch(() => {});
-        if (pushedProgBtoA) await migrateCloudDeleteProgress(slotA, progressB).catch(() => {});
-      } catch (rbErr) {
-        console.error("[nuvio-sync] rollbackDestinationWrites error:", rbErr);
-      }
+async function giveCloudHistory(
+  slot: number,
+  accountId: string,
+  history: CloudHistory,
+): Promise<CloudHistory | null> {
+  const finished = new Map(history.watched.map((row) => [coordinate(row), watchedTime(row)]));
+  const isOpen = (row: StoredProgress) => (finished.get(coordinate(row)) ?? -1) < row.last_watched;
+  const missing = async (): Promise<CloudHistory | null> => {
+    const held = await readCloudHistory(slot, accountId);
+    if (!held) return null;
+    const ticked = new Map(held.watched.map((row) => [coordinate(row), watchedTime(row)]));
+    const stopped = new Map(held.progress.map((row) => [coordinate(row), row.position]));
+    return {
+      watched: history.watched.filter((row) => ticked.get(coordinate(row)) !== watchedTime(row)),
+      progress: history.progress.filter((row) => {
+        const position = stopped.get(coordinate(row)) ?? Infinity;
+        return Math.abs(position - row.position) >= SMALLEST_MOVE_MS;
+      }),
     };
+  };
 
-    // Once Phase 2 starts deleting source rows, a failure must restore the
-    // originals. Remove destination copies first, then re-push every source row
-    // so overlapping coordinates end up owned by the correct slot again.
-    const restoreOriginalCloudData = async () => {
-      await rollbackDestinationWrites();
-      try {
-        await migrateCloudPushWatched(slotA, watchedA);
-        await migrateCloudPushWatched(slotB, watchedB);
-        await migrateCloudPushProgress(slotA, progressA);
-        await migrateCloudPushProgress(slotB, progressB);
-      } catch (restoreErr) {
-        console.error("[nuvio-sync] restoreOriginalCloudData error:", restoreErr);
-      }
-    };
-
-    // Phase 1: Write all items to destination profiles first via explicit profile migration.
-    // Verify each operation succeeded before deleting anything from source profiles.
-    if (watchedA.length > 0) {
-      const ok = await migrateCloudPushWatched(slotB, watchedA);
-      if (!ok) {
-        console.error(
-          `[nuvio-sync] Failed to push watched items from slot ${slotA} to slot ${slotB}`,
-        );
-        await rollbackDestinationWrites();
-        return false;
-      }
-      pushedWatchedAtoB = true;
-    }
-
-    if (watchedB.length > 0) {
-      const ok = await migrateCloudPushWatched(slotA, watchedB);
-      if (!ok) {
-        console.error(
-          `[nuvio-sync] Failed to push watched items from slot ${slotB} to slot ${slotA}`,
-        );
-        await rollbackDestinationWrites();
-        return false;
-      }
-      pushedWatchedBtoA = true;
-    }
-
-    if (progressA.length > 0) {
-      const ok = await migrateCloudPushProgress(slotB, progressA);
-      if (!ok) {
-        console.error(
-          `[nuvio-sync] Failed to push watch progress from slot ${slotA} to slot ${slotB}`,
-        );
-        await rollbackDestinationWrites();
-        return false;
-      }
-      pushedProgAtoB = true;
-    }
-
-    if (progressB.length > 0) {
-      const ok = await migrateCloudPushProgress(slotA, progressB);
-      if (!ok) {
-        console.error(
-          `[nuvio-sync] Failed to push watch progress from slot ${slotB} to slot ${slotA}`,
-        );
-        await rollbackDestinationWrites();
-        return false;
-      }
-      pushedProgBtoA = true;
-    }
-
-    // Phase 2: All destination writes confirmed! Now delete exact records from source profiles.
-    // Verify every single deletion result and restore the originals on any failure.
-    try {
-      if (watchedA.length > 0) {
-        const delOk = await migrateCloudDeleteWatched(slotA, watchedA);
-        if (!delOk) {
-          console.error(`[nuvio-sync] Failed to delete source watched items from slot ${slotA}`);
-          await restoreOriginalCloudData();
-          return false;
-        }
-      }
-      if (watchedB.length > 0) {
-        const delOk = await migrateCloudDeleteWatched(slotB, watchedB);
-        if (!delOk) {
-          console.error(`[nuvio-sync] Failed to delete source watched items from slot ${slotB}`);
-          await restoreOriginalCloudData();
-          return false;
-        }
-      }
-      if (progressA.length > 0) {
-        const delOk = await migrateCloudDeleteProgress(slotA, progressA);
-        if (!delOk) {
-          console.error(`[nuvio-sync] Failed to delete source watch progress from slot ${slotA}`);
-          await restoreOriginalCloudData();
-          return false;
-        }
-      }
-      if (progressB.length > 0) {
-        const delOk = await migrateCloudDeleteProgress(slotB, progressB);
-        if (!delOk) {
-          console.error(`[nuvio-sync] Failed to delete source watch progress from slot ${slotB}`);
-          await restoreOriginalCloudData();
-          return false;
-        }
-      }
-    } catch (deleteErr) {
-      console.error(
-        "[nuvio-sync] source deletion failed; restoring original cloud data",
-        deleteErr,
-      );
-      await restoreOriginalCloudData();
-      return false;
-    }
-
-    // Phase 3: Update local caches in nuvio-sync
-    writeCachedWatchProgress(slotA, progressB, accountId);
-    writeCachedWatchProgress(slotB, progressA, accountId);
-    writeCachedWatchedItems(slotA, watchedB, accountId);
-    writeCachedWatchedItems(slotB, watchedA, accountId);
-    writeCachedDismissedNextUpKeys(slotA, dismissedB, accountId);
-    writeCachedDismissedNextUpKeys(slotB, dismissedA, accountId);
-
-    return true;
-  } catch (err) {
-    console.error("[nuvio-sync] swapNuvioProfileCloudData error:", err);
-    return false;
+  let late = await missing();
+  if (!late || !(await addToCloudHistory(slot, late))) return null;
+  late = await missing();
+  const again = asWatchedNow(late?.progress.filter(isOpen) ?? []);
+  if (again.length) {
+    if (!(await addToCloudHistory(slot, { watched: [], progress: again }))) return null;
+    late = await missing();
   }
+  if (!late || late.watched.length || late.progress.some(isOpen)) return null;
+  const leftOut = new Set(late.progress);
+  return { ...history, progress: history.progress.filter((row) => !leftOut.has(row)) };
+}
+
+const DELETE_PAUSES_MS = [0, 1000, 4000];
+
+/** Removes what the other profile has watched from this one, except what is its own as well. */
+async function takeCloudHistory(
+  slot: number,
+  others: CloudHistory,
+  own: CloudHistory,
+): Promise<void> {
+  const notOwn = <T extends NuvioCoordinate>(rows: T[], ownRows: T[]) => {
+    const kept = new Set(ownRows.map(coordinate));
+    return rows.filter((row) => !kept.has(coordinate(row)));
+  };
+  const stops = notOwn(others.progress, own.progress).map((row) => row.progress_key);
+  const ticks = notOwn(others.watched, own.watched);
+  for (const pause of DELETE_PAUSES_MS) {
+    if (pause) await new Promise((resolve) => setTimeout(resolve, pause));
+    if (
+      (await sendRows("sync_delete_watch_progress", slot, "p_keys", stops)) &&
+      (await sendRows("sync_delete_watched_items", slot, "p_keys", ticks))
+    )
+      return;
+  }
+  console.error(`[nuvio-sync] slot ${slot} still has the other profile's history as well`);
+}
+
+/**
+ * The first half of a swap: two profiles get each other's history and keep their own, so nothing
+ * is lost whatever happens next. `finish` then takes the old history from each, `undo` the new
+ * one. Resolves to null, with each as it was, when something did not arrive.
+ *
+ * After `finish` it is too late for `undo`: Nuvio does not take back what was just deleted.
+ */
+export async function shareNuvioHistories(
+  slotA: number,
+  slotB: number,
+): Promise<{ finish: () => Promise<void>; undo: () => Promise<void> } | null> {
+  const accountId = getNuvioAccountId();
+  if (!isNuvioSignedIn() || !accountId || slotA === slotB) return null;
+  const [a, b] = await Promise.all([
+    readCloudHistory(slotA, accountId),
+    readCloudHistory(slotB, accountId),
+  ]);
+  if (!a || !b) return null;
+
+  const give = async (forA: CloudHistory, forB: CloudHistory) => {
+    const [inA, inB] = await Promise.all([
+      giveCloudHistory(slotA, accountId, forA),
+      giveCloudHistory(slotB, accountId, forB),
+    ]);
+    if (!inA || !inB) return null;
+    return async () => {
+      await Promise.all([takeCloudHistory(slotA, forB, inA), takeCloudHistory(slotB, forA, inB)]);
+    };
+  };
+  const undo = async () => {
+    const takeBack = await give(a, b);
+    if (takeBack) await takeBack();
+    else console.error("[nuvio-sync] two profiles may have each other's history as well");
+  };
+  const finish = await give(b, a);
+  if (finish) return { finish, undo };
+  await undo();
+  return null;
 }

@@ -84,17 +84,18 @@ export function useAddons(
       const nuvioAddonMode = settings.nuvioAddonMode ?? "separate";
 
       const stremioKey = resolveEffectiveStremioAuthKey(authKey);
-      const stremioAddons =
+      const answer =
         (!isNuvio || nuvioAddonMode === "combined") && stremioKey
-          ? filterEnabled(await cachedUserAddons(stremioKey).catch(() => []))
+          ? await cachedUserAddons(stremioKey).catch(() => null)
           : [];
+      const stremioAddons = filterEnabled(answer ?? []);
       const nuvioAddons =
         (isNuvio || nuvioAddonMode === "combined") && isNuvioSignedIn()
           ? filterEnabled(await fetchNuvioAddons().catch(() => []))
           : [];
       const installed = filterEnabled(await fetchInstalledAddons().catch(() => []));
       if (cancelled) return;
-      if (!isNuvio || nuvioAddonMode === "combined") {
+      if (answer && (!isNuvio || nuvioAddonMode === "combined")) {
         recordStremioAddons(stremioAddons);
       }
       if (nuvioAddons.length > 0) recordNuvioAddons(nuvioAddons);
@@ -131,7 +132,7 @@ export function useAddons(
       setUserHasStreamAddons(userStreamCount > 0);
       const list = withDebridKeys(merged, debridKeys);
       console.info(
-        `[picker] authKey=${authKey ? "yes" : "no"} tbKey=${settings.tbKey ? `set(${settings.tbKey.slice(0, 8)}…)` : "EMPTY"} stremioAddons=${stremioAddons.length} installed=${installed.length} merged=${merged.length} userStreamCount=${userStreamCount}`,
+        `[picker] authKey=${authKey ? "yes" : "no"} tbKey=${settings.tbKey ? "set" : "EMPTY"} stremioAddons=${stremioAddons.length} installed=${installed.length} merged=${merged.length} userStreamCount=${userStreamCount}`,
       );
       // The store is read even while the switch keeps the extensions back: an item that names the
       // plugin that listed it is still that plugin's to answer, and answering needs the installed

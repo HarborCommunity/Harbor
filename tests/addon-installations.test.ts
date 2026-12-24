@@ -19,7 +19,16 @@ function addon(transportUrl: string, id = "test.streams", adult = false): Addon 
   } as Addon;
 }
 
-async function catalog(local: Addon[], account: Addon[], adultsAllowed = false) {
+/** `account` is what the account answers, null for no answer, and `late` what it says the next time. */
+async function catalog(
+  local: Addon[],
+  account: Addon[] | null,
+  adultsAllowed = false,
+  late?: Addon[],
+) {
+  const page = new EventTarget();
+  const recorded: number[] = [];
+  let asked = 0;
   const states: unknown[] = [];
   let cursor = 0;
   let initialized = false;
@@ -37,14 +46,20 @@ async function catalog(local: Addon[], account: Addon[], adultsAllowed = false) 
         ];
       },
       useEffect: (fn: () => unknown) => {
-        if (!initialized) effects.push(fn);
+        effects.push(fn);
       },
     },
     "@/lib/auth": {
       useAuth: () => ({ authKey: "fixture" }),
       resolveEffectiveStremioAuthKey: () => "fixture",
     },
-    "@/lib/addons": { userAddons: async () => account },
+    "@/lib/addons": {
+      userAddons: async () => {
+        const list = asked++ && late ? late : account;
+        if (!list) throw new Error("no answer");
+        return list;
+      },
+    },
     "@/lib/addon-store": { fetchInstalledAddons: async () => local },
     "@/lib/providers/stremio-addons": { listAddons: async () => ({ addons: [] }) },
     "./adult-filter": { isAdultText },
@@ -61,7 +76,7 @@ async function catalog(local: Addon[], account: Addon[], adultsAllowed = false) 
     },
     "@/lib/nuvio/nuvio-sync": { fetchNuvioAddons: async () => [] },
     "@/lib/nuvio/nuvio-addon-registry": {
-      recordStremioAddons: () => {},
+      recordStremioAddons: (list: Addon[]) => recorded.push(list.length),
       recordNuvioAddons: () => {},
     },
   };
@@ -78,17 +93,29 @@ async function catalog(local: Addon[], account: Addon[], adultsAllowed = false) 
       return mocks[id];
     },
     exports,
-    { addEventListener() {}, removeEventListener() {} },
+    page,
   );
-  exports.useAddonsCatalog(adultsAllowed);
-  initialized = true;
-  const cleanup = effects.map((fn) => fn());
-  await new Promise((resolve) => setImmediate(resolve));
+  const draw = async () => {
+    cursor = 0;
+    exports.useAddonsCatalog(adultsAllowed);
+    initialized = true;
+    const stops = effects.splice(0).map((fn) => fn());
+    await new Promise((resolve) => setImmediate(resolve));
+    return () => stops.forEach((stop) => typeof stop === "function" && stop());
+  };
+  let leave = await draw();
+  if (late) {
+    const before = [...states];
+    page.dispatchEvent(new Event("harbor:account-addons-arrived"));
+    assert.notDeepEqual(states, before, "the page reads its list again");
+    leave();
+    leave = await draw();
+  }
   cursor = 0;
   const result = exports.useAddonsCatalog(adultsAllowed);
-  for (const stop of cleanup) if (typeof stop === "function") stop();
+  leave();
   assert.equal(result.loading, false);
-  return result;
+  return { ...result, recorded };
 }
 
 test("same manifest with different configurations remains individually removable", async () => {
@@ -101,6 +128,17 @@ test("same manifest with different configurations remains individually removable
     [one.transportUrl, two.transportUrl],
   );
   assert.equal(result.installedAddons[0].source, "stremio-user");
+});
+
+test("the account's add-ons join the installed ones when they come late", async () => {
+  const here = addon("https://here.invalid/manifest.json", "here");
+  const there = addon("https://there.invalid/manifest.json", "there");
+  const result = await catalog([here], null, false, [there]);
+  assert.deepEqual(result.recorded, [1], "a missed answer is not remembered as an empty account");
+  assert.deepEqual(
+    result.installedAddons.map((a) => a.transportUrl),
+    [there.transportUrl, here.transportUrl],
+  );
 });
 
 test("case-sensitive configuration paths remain distinct while host case is normalized", async () => {

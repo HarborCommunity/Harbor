@@ -30,7 +30,9 @@ export function useCalendarData({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
-  const shown = `${profileId}:${source}`;
+  // The accounts of Trakt and Simkl belong to all profiles, the library to one.
+  const owner = source === "library" ? profileId : null;
+  const shown = `${owner}:${source}`;
   const prevShownRef = useRef(shown);
 
   if (prevShownRef.current !== shown) {
@@ -178,7 +180,7 @@ export function useCalendarData({
     };
   }, [
     source,
-    profileId,
+    owner,
     authKey,
     traktConnected,
     simklConnected,

@@ -4,6 +4,13 @@ import { GamepadRunner } from "@/components/gamepad-runner";
 import { TogetherLeaveForLiveModal } from "@/components/together-leave-for-live-modal";
 import { HarborAvatarSync } from "@/components/harbor-avatar-sync";
 import { HarborNameSync } from "@/components/harbor-name-sync";
+import { ListToastHost } from "@/components/lists/list-toast";
+import { startAddonListRepair } from "@/lib/account/late-addon-list";
+import { startSessionRefresh } from "@/lib/account/session-refresh-runner";
+import { startNuvioMutationRetry } from "@/lib/nuvio/nuvio-sync";
+import { useNuvioSyncLoop } from "@/lib/nuvio/nuvio-sync-runtime";
+import { useRatingsSync } from "@/lib/social/use-ratings-sync";
+import { WatchlistSync } from "@/lib/watchlist-sync";
 import { ProfileIdentitySync } from "@/lib/profile-identity-sync";
 import { ProfileSyncRunner } from "@/lib/profile-sync";
 import { SettingsProfileBridge } from "@/lib/settings-profile-bridge";
@@ -103,6 +110,14 @@ function BpTvRoot() {
     enterBigPicture();
   }, [active]);
 
+  // As in the window. Without these, what an account did not take at once is never sent, and
+  // nothing that happens elsewhere shows up until the television is switched off.
+  useEffect(startSessionRefresh, []);
+  useEffect(startAddonListRepair, []);
+  useEffect(startNuvioMutationRetry, []);
+  useNuvioSyncLoop(!player);
+  useRatingsSync();
+
   return (
     <>
       <BpTvSound />
@@ -117,6 +132,8 @@ function BpTvRoot() {
       <SettingsProfileBridge />
       <TrackerProfileBridge />
       <ProfileSyncRunner />
+      <WatchlistSync />
+      <ListToastHost />
       {player && (
         <Suspense fallback={null}>
           <PlayerView
