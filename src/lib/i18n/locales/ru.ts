@@ -10,6 +10,7 @@ import noSources from "./ru/no-sources";
 import libraryDetails from "./ru/library-details";
 import episodeHeatmap from "./ru/episode-heatmap";
 import reviews from "./ru/reviews";
+import personWords from "./ru/person-words";
 import playOrders from "./ru/play-orders";
 import pickerModern from "./ru/picker-modern";
 import hdrAuto from "./ru/hdr-auto";
@@ -451,6 +452,7 @@ const ru: Record<string, string> = {
   ...pickerModern,
   ...hdrAuto,
   ...reviews,
+  ...personWords,
   ...queueBasket,
   ...smartPicture,
   ...liveWeb,

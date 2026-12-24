@@ -28,13 +28,16 @@ export function AdvancedMenu() {
   const [open, setOpen] = useState(false);
   const btnRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const [pos, setPos] = useState<{ top: number; left: number; maxHeight: number } | null>(null);
 
   useEffect(() => {
     if (!open) return;
     const place = () => {
       const r = btnRef.current?.getBoundingClientRect();
-      if (r) setPos({ top: r.bottom + 8, left: Math.min(r.left, window.innerWidth - 276) });
+      if (!r) return;
+      const top = r.bottom + 8;
+      const left = Math.min(r.left, window.innerWidth - 276);
+      setPos({ top, left, maxHeight: window.innerHeight - top - 8 });
     };
     place();
     const onDown = (e: MouseEvent) => {
@@ -81,8 +84,8 @@ export function AdvancedMenu() {
             <div
               ref={menuRef}
               data-tv-focus-scope
-              className="fixed z-[320] w-[260px] rounded-md bg-elevated p-2 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)]"
-              style={{ top: pos.top, left: pos.left }}
+              className="fixed z-[320] w-[260px] overflow-y-auto rounded-md bg-elevated p-2 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)]"
+              style={pos}
             >
               <PlayerMenuKeys nested onClose={() => setOpen(false)} />
               <Row label={t("Edge")}>

@@ -10,6 +10,7 @@ import noSources from "./vi/no-sources";
 import libraryDetails from "./vi/library-details";
 import episodeHeatmap from "./vi/episode-heatmap";
 import reviews from "./vi/reviews";
+import personWords from "./vi/person-words";
 import playOrders from "./vi/play-orders";
 import pickerModern from "./vi/picker-modern";
 import hdrAuto from "./vi/hdr-auto";
@@ -439,6 +440,7 @@ const vi: Record<string, string> = {
   ...pickerModern,
   ...hdrAuto,
   ...reviews,
+  ...personWords,
   ...queueBasket,
   ...smartPicture,
   ...liveWeb,

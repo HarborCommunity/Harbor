@@ -10,6 +10,7 @@ import noSources from "./ar/no-sources";
 import libraryDetails from "./ar/library-details";
 import episodeHeatmap from "./ar/episode-heatmap";
 import reviews from "./ar/reviews";
+import personWords from "./ar/person-words";
 import playOrders from "./ar/play-orders";
 import pickerModern from "./ar/picker-modern";
 import hdrAuto from "./ar/hdr-auto";
@@ -455,6 +456,7 @@ const ar: Record<string, string> = {
   ...hdrAuto,
   ...contextActions,
   ...reviews,
+  ...personWords,
   ...queueBasket,
   ...smartPicture,
   ...liveWeb,

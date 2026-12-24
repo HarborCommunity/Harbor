@@ -1,3 +1,4 @@
+import { useLayoutEffect, useState, type CSSProperties } from "react";
 import { DmUnreadBadge } from "@/components/dm/dm-unread-badge";
 import { HarborAccountDialog } from "@/views/account/harbor-account-dialog";
 import { ParentalPinModal } from "@/components/parental-pin-modal";
@@ -81,7 +82,22 @@ export function AccountMenu({
   const showStatus = !!author && !kid;
   const dmUnread = author ? dmUnreadCount : 0;
 
-  const vpos = placement === "up" ? "bottom-full mb-1.5" : "top-full mt-2";
+  const [room, setRoom] = useState(0);
+  const anyOpen = menuOpen || statusOpen;
+  useLayoutEffect(() => {
+    if (!anyOpen) return;
+    const measure = () => {
+      const row = ref.current?.getBoundingClientRect();
+      // 16: 8 between the row and its menu, 8 between the menu and the edge of the window.
+      if (row) setRoom((placement === "up" ? row.top : window.innerHeight - row.bottom) - 16);
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [anyOpen, placement, ref]);
+
+  const side = placement === "up" ? "bottom-full mb-1.5" : "top-full mt-2";
+  const vpos = `${side} max-h-(--menu-room) overflow-y-auto`;
   const hpos =
     trigger === "row" && !collapsed && align === "stretch"
       ? "start-2 end-2 lg:start-4 lg:end-4"
@@ -134,6 +150,7 @@ export function AccountMenu({
     <div
       ref={ref}
       data-harbor-menu-hold={harborMenu && statusOpen ? "" : undefined}
+      style={{ "--menu-room": `${room}px` } as CSSProperties}
       className="relative"
     >
       {trigger === "row" ? (

@@ -10,6 +10,7 @@ import noSources from "./zh/no-sources";
 import libraryDetails from "./zh/library-details";
 import episodeHeatmap from "./zh/episode-heatmap";
 import reviews from "./zh/reviews";
+import personWords from "./zh/person-words";
 import playOrders from "./zh/play-orders";
 import pickerModern from "./zh/picker-modern";
 import hdrAuto from "./zh/hdr-auto";
@@ -392,6 +393,7 @@ const zh: Record<string, string> = {
   ...pickerModern,
   ...hdrAuto,
   ...reviews,
+  ...personWords,
   ...queueBasket,
   ...smartPicture,
   ...liveWeb,
