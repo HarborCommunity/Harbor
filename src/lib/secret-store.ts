@@ -247,7 +247,9 @@ export async function loadSecrets(): Promise<void> {
       const key = localStorage.key(i);
       if (!key || !isSecretKey(key)) continue;
       const val = localStorage.getItem(key);
-      if (val != null && store[key] == null) {
+      // setSecret clears this copy when secrets.json takes the value, so one that is still here is
+      // newer: from an older version, or from a run in which the file could not be read.
+      if (val != null && store[key] !== val) {
         store[key] = val;
         dirtyVersion += 1;
         migrated = true;
