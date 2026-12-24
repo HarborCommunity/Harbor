@@ -634,6 +634,7 @@ export function Settings({ visible = true }: { visible?: boolean }) {
               <SettingsSidebar
                 active={active}
                 activeTab={subReg?.value ?? null}
+                shown={visible && (!compact || browseOpen)}
                 meta={SECTION_META}
                 query={query}
                 onSelect={selectFromRail}
