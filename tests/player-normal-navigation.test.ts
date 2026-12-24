@@ -179,6 +179,7 @@ test("Settings and ordinary routes use the existing view stack without a player 
   }
 });
 
+// In strict mode like the app: React hands every change of the stack over twice there.
 async function openApp(h: ReturnType<typeof harness>) {
   const { ViewProvider, useView } = h.load("src/lib/view.tsx");
   let view: any;
@@ -186,7 +187,13 @@ async function openApp(h: ReturnType<typeof harness>) {
     view = useView();
     return null;
   }
-  await React.act(() => h.root.render(jsx.jsx(ViewProvider, { children: jsx.jsx(Probe, {}) })));
+  await React.act(() =>
+    h.root.render(
+      jsx.jsx(React.StrictMode, {
+        children: jsx.jsx(ViewProvider, { children: jsx.jsx(Probe, {}) }),
+      }),
+    ),
+  );
   return () => view;
 }
 
