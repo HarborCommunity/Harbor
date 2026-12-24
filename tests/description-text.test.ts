@@ -8,7 +8,7 @@ import { anilistCharacterSearch } from "../src/lib/anilist/character.ts";
 import { anilistFranchise } from "../src/lib/anilist/relations.ts";
 import { anilistMediaToMeta } from "../src/lib/anilist/to-meta.ts";
 import { ebookDetail } from "../src/lib/ebook/api.ts";
-import { decodeEntities } from "../src/lib/html-text.ts";
+import { decodeEntities, htmlToText } from "../src/lib/html-text.ts";
 import { kitsuAnime, kitsuEpisodes, kitsuSimilarByGenres } from "../src/lib/providers/kitsu.ts";
 import { tvmazeEpisodes } from "../src/lib/providers/tvmaze.ts";
 import { searchAnime } from "../src/lib/search.ts";
@@ -101,6 +101,11 @@ for (const [place, read] of Object.entries(kitsuPlaces)) {
 
 test("the description of an eBook keeps its paragraphs", async () => {
   assert.match(await places["an eBook"](), /”\.\nThe spy/);
+});
+
+test("two paragraphs do not stick together", () => {
+  assert.equal(htmlToText("<p>The end.</p><p>Next week.</p>"), "The end. Next week.");
+  assert.equal(htmlToText("The end.<BR>Next week.</P>Then."), "The end. Next week. Then.");
 });
 
 test("every code turns into its letter", () => {
