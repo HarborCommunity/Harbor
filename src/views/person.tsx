@@ -55,7 +55,10 @@ export function PersonView({ personId }: { personId: number }) {
   const initialCached = tmdbPersonCached(personId);
   const [person, setPerson] = useState<PersonDetail | null>(initialCached ?? null);
   const [loading, setLoading] = useState(!initialCached && !!settings.tmdbKey);
-  const ranked = useMemo(() => (person ? null : rankedPerson(personId)), [person, personId]);
+  const ranked = useMemo(
+    () => (person ? null : rankedPerson(personId, settings.tmdbKey)),
+    [person, personId, settings.tmdbKey],
+  );
   const name = person?.name ?? ranked?.name;
   const department = person ? person.knownForDepartment : ranked?.department;
   const departmentKey = department ? tmdbDepartmentLabelKey(department) : undefined;
