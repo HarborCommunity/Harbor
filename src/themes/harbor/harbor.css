@@ -129,9 +129,16 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"]) [data-harbor-slide
 
 /* Placeholders are drawn in a third to a half of the elevated grey. On this nearly black ground that
    can hardly be seen, and a page that loads looks empty. A brighter grey makes such a box about as
-   bright as a card. A few are drawn in the full grey: the raised one is enough for them. */
+   bright as a card. A few are drawn in the full grey: the raised one is enough for them. A shimmer
+   that covers a picture while it loads keeps the grey of the box it lies in. */
 html[data-theme-card="harbor"]:not([data-big-picture="true"])
-  :is(.animate-pulse, .harbor-skel, [data-row-skeleton-art], [data-row-skeleton-caption]) {
+  :is(
+    .animate-pulse,
+    .harbor-skel,
+    .harbor-shimmer:not(.absolute),
+    [data-row-skeleton-art],
+    [data-row-skeleton-caption]
+  ) {
   --color-elevated: color-mix(in srgb, var(--color-raised) 94%, var(--color-ink));
 }
 html[data-theme-card="harbor"]:not([data-big-picture="true"])
