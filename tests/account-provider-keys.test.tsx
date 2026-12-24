@@ -23,7 +23,6 @@ test("the buttons on an account card are not shut inside another button", async 
         "@/assets/nuvio.png": "",
         "@/lib/nuvio/nuvio-client": { isNuvioSignedIn: () => false, loadNuvioState: () => ({}) },
         "@/lib/local-cw": { sanitizeStremioLocalCw: () => {} },
-        "@/lib/stremio": { expungeLeachedNuvioItemsFromStremio: () => {} },
         "@/components/auth-modal": { AuthModal: () => <p id="stremio-sign-in" /> },
         "@/components/nuvio-auth-modal": { NuvioAuthModal: () => <p id="nuvio-sign-in" /> },
         "../shared": { Section: ({ children }: React.PropsWithChildren) => <div>{children}</div> },

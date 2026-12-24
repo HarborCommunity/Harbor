@@ -2,8 +2,6 @@ import { safeFetch as fetch } from "@/lib/safe-fetch";
 import { readResumeEntry, readResumeSource } from "@/lib/resume";
 import { isDetectedAnime } from "./anime-detect";
 import { isNuvioProviderActive } from "@/lib/active-profile-id";
-import { collectAllNuvioItemIds } from "@/lib/nuvio/nuvio-client";
-import { sanitizeStremioLocalCw } from "@/lib/local-cw";
 import { manualWatchedState } from "@/lib/manual-watched";
 
 const API = "https://api.strem.io/api";
@@ -414,50 +412,8 @@ export async function libraryGetOneStrict(
   return items?.find((it) => it._id === id) ?? null;
 }
 
-function readPrimaryStremioAuthKey(): string | null {
-  try {
-    const raw = localStorage.getItem("harbor.profiles.v1");
-    if (raw) {
-      const state = JSON.parse(raw) as { profiles?: any[]; activeId?: string | null };
-      const profiles = Array.isArray(state.profiles) ? state.profiles : [];
-      const active =
-        profiles.find((p) => p.id === state.activeId) ??
-        profiles.find((p) => p.isPrimary) ??
-        profiles[0] ??
-        null;
-      const sourceId = active?.shareStremioWith || active?.id || "default";
-      const sessRaw =
-        localStorage.getItem(`harbor.auth.${sourceId}`) ||
-        localStorage.getItem("harbor.auth.default");
-      if (sessRaw) {
-        const sess = JSON.parse(sessRaw);
-        if (sess?.authKey) return sess.authKey;
-      }
-      for (const p of profiles) {
-        const pSessRaw = localStorage.getItem(`harbor.auth.${p.id}`);
-        if (pSessRaw) {
-          const sess = JSON.parse(pSessRaw);
-          if (sess?.authKey) return sess.authKey;
-        }
-      }
-    }
-    const def = localStorage.getItem("harbor.auth.default");
-    if (def) {
-      const sess = JSON.parse(def);
-      if (sess?.authKey) return sess.authKey;
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-export async function libraryPut(
-  authKey: string,
-  item: LibraryItem,
-  forceAllow = false,
-): Promise<void> {
-  if (isNuvioProviderActive() && !forceAllow) return;
+export async function libraryPut(authKey: string, item: LibraryItem): Promise<void> {
+  if (isNuvioProviderActive()) return;
   if (ANIME_CLOUD_ID.test(item._id) && item.removed !== true) return;
   await call<unknown>("datastorePut", {
     authKey,
@@ -466,136 +422,10 @@ export async function libraryPut(
   });
 }
 
-export async function removeStremioLibraryItem(
-  authKey: string,
-  id: string,
-  forceAllow = false,
-): Promise<void> {
-  const items = await call<LibraryItem[]>("datastoreGet", {
-    authKey,
-    collection: "libraryItem",
-    ids: [id],
-    all: false,
-  });
-  const item = items?.find((it) => it._id === id);
-  if (!item) return;
-  await libraryPut(
-    authKey,
-    {
-      ...item,
-      removed: true,
-      temp: false,
-      _mtime: new Date().toISOString(),
-      state: {
-        duration: item.state?.duration ?? 0,
-        ...item.state,
-        timeOffset: 0,
-        video_id: undefined,
-        flaggedWatched: 0,
-      },
-    },
-    forceAllow,
-  );
-}
-
-const EXPUNGE_TARGETS_KEY = "harbor.stremio.expunge-targets.v1";
-
-function readExpungeTargets(): Set<string> {
-  try {
-    const raw = JSON.parse(localStorage.getItem(EXPUNGE_TARGETS_KEY) ?? "[]");
-    return new Set(
-      Array.isArray(raw) ? raw.filter((id): id is string => typeof id === "string") : [],
-    );
-  } catch {
-    return new Set();
-  }
-}
-
-function writeExpungeTargets(ids: Set<string>): void {
-  try {
-    if (ids.size === 0) localStorage.removeItem(EXPUNGE_TARGETS_KEY);
-    else localStorage.setItem(EXPUNGE_TARGETS_KEY, JSON.stringify([...ids]));
-  } catch {}
-}
-
-function purgeQueuedWritesFor(targetIds: Set<string>): void {
-  if (targetIds.size === 0) return;
-  try {
-    const rawQ = localStorage.getItem("harbor.stremio.write-queue.v1");
-    if (!rawQ) return;
-    const q = JSON.parse(rawQ);
-    if (!Array.isArray(q)) return;
-    const filtered = q.filter((entry: any) => !targetIds.has(entry?.item?._id));
-    localStorage.setItem("harbor.stremio.write-queue.v1", JSON.stringify(filtered));
-  } catch {}
-}
-
-export async function expungeLeachedNuvioItemsFromStremio(
-  authKey?: string | null,
-  leachedIds: string[] = [],
-): Promise<void> {
-  const nuvioActive = isNuvioProviderActive();
-  const targetIds = new Set<string>(leachedIds);
-
-  if (nuvioActive) {
-    try {
-      for (const id of collectAllNuvioItemIds()) {
-        targetIds.add(id);
-      }
-    } catch {}
-  }
-
-  try {
-    sanitizeStremioLocalCw();
-  } catch {}
-
-  if (nuvioActive) {
-    // Stremio cloud writes are sealed during a Nuvio session, so record the
-    // targets and delete them once the Stremio provider is active again.
-    if (targetIds.size > 0) {
-      const queued = readExpungeTargets();
-      let changed = false;
-      for (const id of targetIds) {
-        if (queued.has(id)) continue;
-        queued.add(id);
-        changed = true;
-      }
-      if (changed) writeExpungeTargets(queued);
-    }
-    purgeQueuedWritesFor(targetIds);
-    invalidateLibraryCache();
-    return;
-  }
-
-  const queued = readExpungeTargets();
-  for (const id of targetIds) queued.add(id);
-  if (queued.size === 0) {
-    invalidateLibraryCache();
-    return;
-  }
-
-  const ak = authKey || readPrimaryStremioAuthKey();
-  if (!ak) {
-    writeExpungeTargets(queued);
-    invalidateLibraryCache();
-    return;
-  }
-
-  const failed = new Set<string>();
-  for (const id of queued) {
-    if (isNuvioProviderActive()) {
-      failed.add(id);
-      continue;
-    }
-    try {
-      await removeStremioLibraryItem(ak, id, false);
-    } catch {
-      failed.add(id);
-    }
-  }
-  writeExpungeTargets(failed);
-  invalidateLibraryCache();
-}
+try {
+  // Older versions kept a list here of titles that were to be deleted from the account.
+  localStorage.removeItem("harbor.stremio.expunge-targets.v1");
+} catch {}
 
 export const CLOUD_OK = /^(tt\d|kitsu:|mal:|anilist:|anidb:|tmdb:)/;
 
@@ -672,7 +502,6 @@ export async function removeStremioBookmark(
     ...existing,
     removed: true,
     // Removing a bookmark keeps playback/history, like a title watched without saving it.
-    // Explicit History removal still uses removeStremioLibraryItem's full tombstone.
     temp: true,
     _mtime: new Date().toISOString(),
   });

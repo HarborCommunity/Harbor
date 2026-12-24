@@ -81,7 +81,6 @@ function fixture(initial: LibraryItem | null) {
       failedRead = true;
     },
     removeBookmark: () => api.removeStremioBookmark("fixture-auth", "tt1"),
-    removeHistory: () => api.removeStremioLibraryItem("fixture-auth", "tt1"),
   };
 }
 
@@ -120,16 +119,6 @@ test("unplayed bookmarks do not acquire history or Continue Watching", async () 
   await f.removeBookmark();
   assert.equal(f.history.filterHistory([f.stored()]).length, 0);
   assert.equal(f.api.isCwMember(f.stored()), false);
-});
-
-test("explicit History removal still hides an unbookmarked watched entry", async () => {
-  const f = fixture(item());
-  await f.removeBookmark();
-  assert.equal(f.history.filterHistory([f.stored()]).length, 1);
-  await f.removeHistory();
-  assert.equal(f.history.filterHistory([f.stored()]).length, 0);
-  assert.equal(f.api.isCwMember(f.stored()), false);
-  assert.equal(f.stored().state?.timesWatched, 1);
 });
 
 test("repeated bookmark removal cannot resurrect intentionally removed history", async () => {
@@ -197,7 +186,6 @@ test("Library tab removal uses the bookmark operation and preserves History", as
     setRefreshSeq() {},
     stremioIdToTraktTarget: () => ({ ok: false }),
     simklConnected: () => false,
-    removeStremioLibraryItem: f.api.removeStremioLibraryItem,
     removeStremioBookmark: f.api.removeStremioBookmark,
     removeFromWatchlist() {},
     prepareRefractLibraryRemoval: () => () => {

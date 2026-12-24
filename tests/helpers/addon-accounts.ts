@@ -59,15 +59,8 @@ export function signedOut() {
   localStorage.removeItem(stremioSessionKey("one"));
 }
 
-type Item = { url: string; name: string; enabled: boolean; sort_order: number };
-
-/** Somebody signed in to Nuvio: the account holds `held`, the copy on this PC only `known`. */
-export function inNuvio(held: string[], known: string[]) {
-  const account = signedIn();
-  const items = (ids: string[]): Item[] =>
-    ids.map((id, i) => ({ url: url(id), name: id, enabled: true, sort_order: i }));
-  let list = items(held);
-  localStorage.setItem("harbor.account-provider", "nuvio");
+/** The same person has a Nuvio account too. */
+export const withNuvio = () =>
   saveNuvioState({
     activeProfileIndex: 1,
     session: {
@@ -80,6 +73,17 @@ export function inNuvio(held: string[], known: string[]) {
     profiles: [{ profile_index: 1, name: "One", avatar_color_hex: "#1E88E5" }],
     lastSyncedAt: Date.now(),
   } as never);
+
+type Item = { url: string; name: string; enabled: boolean; sort_order: number };
+
+/** Somebody signed in to Nuvio: the account holds `held`, the copy on this PC only `known`. */
+export function inNuvio(held: string[], known: string[]) {
+  const account = signedIn();
+  const items = (ids: string[]): Item[] =>
+    ids.map((id, i) => ({ url: url(id), name: id, enabled: true, sort_order: i }));
+  let list = items(held);
+  localStorage.setItem("harbor.account-provider", "nuvio");
+  withNuvio();
   writeCachedNuvioAddons(1, items(known));
   const manifests = globalThis.fetch;
   globalThis.fetch = (async (input: string, init?: RequestInit) => {

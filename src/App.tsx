@@ -54,7 +54,6 @@ import { exitWindowFullscreenOnPlayerClose, toggleWindowFullscreen } from "@/lib
 import { flushCloudSync } from "@/views/player/hooks/use-stremio-sync";
 import { flushDurableStore } from "@/lib/durable-store";
 import { startWriteQueueFlusher } from "@/lib/stremio-write-queue";
-import { expungeLeachedNuvioItemsFromStremio } from "@/lib/stremio";
 import {
   mediaServerConnections,
   mediaServerRefreshIntervalMs,
@@ -623,7 +622,6 @@ export function App({ onReady }: { onReady?: () => void }) {
                                                         <IdleAwayRunner />
                                                         <SessionRefreshRunner />
                                                         <AddonListRepairRunner />
-                                                        <StremioLeachedExpungeRunner />
                                                         <NuvioSyncLoopRunner />
                                                         <RemoteHostMount />
                                                         <RemoteOpenBridge />
@@ -844,13 +842,6 @@ function SessionRefreshRunner() {
 
 function AddonListRepairRunner() {
   useEffect(startAddonListRepair, []);
-  return null;
-}
-
-function StremioLeachedExpungeRunner() {
-  useEffect(() => {
-    void expungeLeachedNuvioItemsFromStremio().catch(() => {});
-  }, []);
   return null;
 }
 
