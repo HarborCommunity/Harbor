@@ -4,6 +4,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useInsertionEffect,
   useMemo,
   useRef,
   useState,
@@ -333,11 +334,22 @@ export function SettingsProvider({
     return () => window.clearTimeout(t);
   }, [settings.tmdbImageLangs]);
 
+  // The first time before the layout effects: a part that measures itself there would do so in the
+  // wrong look, and the browser would lay out the whole window twice. Later ones wait until a
+  // window that shows a theme has put the old one back while it closed.
+  const themeOnPage = useRef<Settings["theme"] | null>(null);
+  useInsertionEffect(() => {
+    if (themeOnPage.current) return;
+    themeOnPage.current = settings.theme;
+    applyTheme(settings.theme);
+  }, [settings.theme]);
   useEffect(() => {
+    if (themeOnPage.current === settings.theme) return;
+    themeOnPage.current = settings.theme;
     applyTheme(settings.theme);
   }, [settings.theme]);
 
-  useEffect(() => {
+  useInsertionEffect(() => {
     document.documentElement.style.setProperty("--poster-radius", `${settings.posterRadius}px`);
   }, [settings.posterRadius]);
 

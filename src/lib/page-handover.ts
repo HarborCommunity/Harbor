@@ -55,6 +55,7 @@ export function createPageHandover(host: HTMLElement) {
     old: HTMLElement;
     size: typeof size;
     waiting: boolean;
+    mark: () => void;
     end: (keep?: boolean) => void;
   } | null = null;
   const measured =
@@ -70,6 +71,7 @@ export function createPageHandover(host: HTMLElement) {
   // the next change was then taken away by that change.
   const swapped = new MutationObserver(() => {
     page = front?.firstElementChild ?? page;
+    running?.mark();
   });
 
   const remember = (layer: Element | null) => {
@@ -93,8 +95,6 @@ export function createPageHandover(host: HTMLElement) {
     shell.append(...removed);
     for (const film of shell.querySelectorAll("iframe, video, audio")) film.remove();
     host.insertBefore(shell, next);
-    for (const [el, at] of scrolled)
-      if (shell.contains(el)) el.scrollTo({ ...at, behavior: "instant" });
     return shell;
   };
 
@@ -108,6 +108,7 @@ export function createPageHandover(host: HTMLElement) {
     running?.end(stillThere !== null && stillThere !== next);
     const old = !next || !allowed || stillThere === next ? null : (stillThere ?? keepOld(next));
     const known = !!next?.firstElementChild && seen.has(next.firstElementChild);
+    const places = [...scrolled];
     remember(next);
     if (!next || !old) return;
 
@@ -123,7 +124,20 @@ export function createPageHandover(host: HTMLElement) {
     };
     const madeInert = !old.inert;
     old.inert = true;
-    next.setAttribute("data-page-arriving", "waiting");
+    // On the page as well as on its layer: a rule for the layer's children would have the browser
+    // style everything in the page anew at each step.
+    const step = (state: "waiting" | "shown" | "done") => {
+      next.setAttribute("data-page-arriving", state);
+      for (const part of next.children)
+        if (state === "done") part.removeAttribute("data-page-part");
+        else if (part.getAttribute("data-page-part") !== state)
+          part.setAttribute("data-page-part", state);
+    };
+    step("waiting");
+    // Last: it lays both pages out, and what changes their look later would do that again.
+    if (old.hasAttribute("data-page-removed"))
+      for (const [el, at] of places)
+        if (old.contains(el)) el.scrollTo({ ...at, behavior: "instant" });
     const started = performance.now();
     let frame = 0;
     let timer = 0;
@@ -131,7 +145,7 @@ export function createPageHandover(host: HTMLElement) {
       running = null;
       cancelAnimationFrame(frame);
       clearTimeout(timer);
-      next.setAttribute("data-page-arriving", "done");
+      step("done");
       if (madeInert) old.inert = false;
       old.removeAttribute("data-page-leaving");
       old.style.removeProperty("--page-width");
@@ -139,12 +153,13 @@ export function createPageHandover(host: HTMLElement) {
       old.style.removeProperty("--page-left");
       if (!keep && old.hasAttribute("data-page-removed")) old.remove();
     };
-    running = { old, size: from, waiting: true, end: done };
+    const mark = () => step(running?.waiting ? "waiting" : "shown");
+    running = { old, size: from, waiting: true, mark, end: done };
     const release = () => {
       cancelAnimationFrame(frame);
       clearTimeout(timer);
       if (running) running.waiting = false;
-      next.setAttribute("data-page-arriving", "shown");
+      step("shown");
       if (matchMedia("(prefers-reduced-motion: reduce)").matches) return done();
       old.setAttribute("data-page-leaving", "fading");
       timer = window.setTimeout(() => done(), HANDOVER_FADE_MS);

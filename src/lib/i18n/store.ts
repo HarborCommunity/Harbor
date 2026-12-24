@@ -5,8 +5,10 @@ import { resolveUiRegion } from "./regional-labels";
 function applyDocument(lang: UiLanguage) {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
-  root.dir = isRtl(lang) ? "rtl" : "ltr";
-  root.lang = lang;
+  const dir = isRtl(lang) ? "rtl" : "ltr";
+  // Written again, even with the value it has, either makes the browser style every element anew.
+  if (root.dir !== dir) root.dir = dir;
+  if (root.lang !== lang) root.lang = lang;
 }
 
 function runtimeLocale(): string {

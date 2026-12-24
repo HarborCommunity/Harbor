@@ -1,8 +1,14 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { useRef, useState, type ReactNode } from "react";
 import { usePageHandover } from "../src/lib/page-handover.ts";
 import { withDomPage, type DomPage } from "./helpers/module-dom.ts";
+import { cssRules, cssValue } from "./helpers/css-rules.ts";
+
+const PAGE_RULES = cssRules(readFileSync(new URL("../src/index.css", import.meta.url), "utf8"))
+  .map((rule) => ({ ...rule, selectors: rule.selectors.filter((s) => s.includes("[data-page-")) }))
+  .filter(({ selectors }) => selectors.length > 0 && !selectors.some((s) => s.includes("::")));
 
 const LOADING = <div className="animate-pulse" />;
 
@@ -143,6 +149,80 @@ test("a page that React takes away stays too, where it was scrolled to and witho
     await show("home", { home: null });
     assert.equal(over(), "DockGames", "the whole layer, when that goes");
   }));
+
+// A size asked for, and scrolling is that too, makes the browser work out both pages at once. What
+// changes how they look afterwards makes it do so again.
+test("a page put back is scrolled once both pages look the way they stay", () =>
+  pages(async ({ document, window, show }) => {
+    const { prototype } = (window as any).Element;
+    const scrollTo = prototype.scrollTo;
+    const looks: Array<[string, string]> = [];
+    const outside = (el: Element | null) => {
+      const copy = el!.cloneNode(false) as Element;
+      return copy.outerHTML;
+    };
+    const both = () =>
+      [document.querySelector("[data-page-removed]"), document.getElementById("home")]
+        .map(outside)
+        .join(" ");
+    prototype.scrollTo = function (at: { top: number }) {
+      looks.push([both(), String(at.top)]);
+      scrollTo.call(this, at);
+    };
+    const shows = (
+      <main>
+        <p>Shows</p>
+      </main>
+    );
+    await show("shows", { shows });
+    const main = document.querySelector("main")!;
+    main.scrollTop = 700;
+    main.dispatchEvent(new window.Event("scroll"));
+    await show("home", { shows: null, home: null });
+    assert.equal(looks.length, 1);
+    assert.deepEqual(looks[0], [both().replace(/ ?--page-left: 0px;/, ""), "700"]);
+  }));
+
+test("a page that waits is not seen, nor what comes in its place meanwhile", () =>
+  pages(async ({ document, show, wait, act }) => {
+    const hidden = () =>
+      [...document.querySelectorAll("#shows > *")].map(
+        (el) => cssValue(PAGE_RULES, el, "opacity") === "0 !important",
+      );
+    // The page's own code comes later: App.tsx is not drawn again for it.
+    let arrive!: () => void;
+    function Late() {
+      const [here, setHere] = useState(false);
+      arrive = () => setHere(true);
+      return here ? (
+        <main>
+          {LOADING}
+          <p>Shows</p>
+        </main>
+      ) : (
+        LOADING
+      );
+    }
+    const home = text("Home");
+    await show("home", { home });
+    await show("shows", { home, shows: <Late /> });
+    assert.deepEqual(hidden(), [true]);
+    await act(() => arrive());
+    assert.equal(document.querySelectorAll("#shows > main").length, 1);
+    assert.deepEqual(hidden(), [true]);
+    await wait(500);
+    assert.deepEqual(hidden(), [false]);
+    assert.equal(document.querySelectorAll("[data-page-part]").length, 0);
+  }));
+
+// A rule that ends in "> *" is for the page alone, but the browser cannot tell from the attribute
+// which elements that is: it styles all of them anew, each time the attribute changes.
+test("no change of an arriving page's state is a change for everything in it", () => {
+  const all = PAGE_RULES.flatMap(({ selectors }) => selectors).filter((selector) =>
+    /\[data-page-arriving[^\]]*\].*[\s>]\*(::?[\w-]+)*$/.test(selector),
+  );
+  assert.deepEqual(all, []);
+});
 
 test("a page whose own code came later is known by what it shows now", () =>
   pages(async ({ show, over, act }) => {
