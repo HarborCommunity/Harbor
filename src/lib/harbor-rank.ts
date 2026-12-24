@@ -236,6 +236,16 @@ export function peekRankSnapshot(
   return null;
 }
 
+/** The person's entry in every ranking that is in memory. */
+export function rankedPeople(id: number): Array<HarborRankExplanation | PersonRankEntry> {
+  const found: Array<HarborRankExplanation | PersonRankEntry> = [];
+  for (const { result } of listMem.values()) {
+    const entry = result.list.find((person) => person.id === id);
+    if (entry) found.push(entry);
+  }
+  return found;
+}
+
 const warming = new Set<string>();
 
 function warmRankSnapshot(source: RankSource, dept: PeopleDept, country: string | null): void {
