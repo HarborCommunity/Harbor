@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
-import { mock, test } from "node:test";
+import test from "node:test";
 import { useState } from "react";
-import { settle } from "./helpers/window-keys.tsx";
+import { later, settle } from "./helpers/window-keys.tsx";
 import { said } from "./helpers/harbor-page.tsx";
 import { signedIn } from "./helpers/addon-accounts";
-import { turns } from "./helpers/flaky-service.ts";
 import { nuvioFamily } from "./helpers/nuvio-family.ts";
 import { act, renderElement } from "./helpers/picker-dom.tsx";
 import { stremioLibrary } from "./helpers/stremio-library.ts";
@@ -40,14 +39,6 @@ async function television(t: test.TestContext) {
   t.after(unmount);
   await settle(200);
 }
-
-const later = (seconds: number) =>
-  act(async () => {
-    for (let i = 0; i < seconds; i += 1) {
-      mock.timers.tick(1_000);
-      await turns();
-    }
-  });
 
 /** The answers of one address, where the test wants others. */
 function instead(at: string, answer: (init?: RequestInit) => Response | null) {

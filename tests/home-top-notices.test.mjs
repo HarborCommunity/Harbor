@@ -3,6 +3,7 @@ import test from "node:test";
 import "./_localstorage-stub.ts";
 import { createContext, createElement as h } from "react";
 import * as customization from "../src/lib/home-customization.ts";
+import * as failures from "../src/lib/recent-failures.ts";
 import { DEFAULT } from "../src/lib/settings/defaults.ts";
 import { evaluateModule, withDomPage } from "./helpers/module-dom.ts";
 
@@ -44,6 +45,7 @@ const { Home } = evaluateModule(
   known({
     ...shared,
     "@/lib/home-customization": customization,
+    "@/lib/recent-failures": failures,
     "@/lib/anime-hide": { useHideAnimeRows: (rows) => rows, useHideAnimeSlides: (all) => all },
     "@/components/nudge": evaluateModule("src/components/nudge.tsx", known(shared)),
     "@/components/row": { Row: () => null, ScrollRootContext: createContext(null) },
