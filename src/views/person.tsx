@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { BackToTop } from "@/components/back-to-top";
+import { TmdbNudge } from "@/components/nudge";
+import { PickCard } from "@/components/pick-card";
 import { Poster } from "@/components/poster";
+import { Row } from "@/components/row";
 import { movieWatchedVersion, subscribeMovieWatched } from "@/lib/movie-watched";
 import {
   creditToMeta,
@@ -33,6 +36,7 @@ import { buildFilmography, signatureFilms } from "./person/filmography-groups";
 import { filmographyCompletion } from "./person/filmography-completion";
 import { TopPerformancesRow } from "./person/top-performances-row";
 import { BirthdayLink, PlaceLink } from "./person/person-meta-links";
+import { rankedPerson } from "./person/ranked-person";
 import {
   calcAge,
   dedupe,
@@ -50,21 +54,18 @@ export function PersonView({ personId }: { personId: number }) {
   const { open: openTopRank } = useTopRankModal();
   const initialCached = tmdbPersonCached(personId);
   const [person, setPerson] = useState<PersonDetail | null>(initialCached ?? null);
-  const [loading, setLoading] = useState(!initialCached);
-  const departmentKey = person?.knownForDepartment
-    ? tmdbDepartmentLabelKey(person.knownForDepartment)
-    : undefined;
-  const departmentLabel = person?.knownForDepartment
-    ? departmentKey
-      ? t(departmentKey)
-      : person.knownForDepartment
-    : null;
+  const [loading, setLoading] = useState(!initialCached && !!settings.tmdbKey);
+  const ranked = useMemo(() => (person ? null : rankedPerson(personId)), [person, personId]);
+  const name = person?.name ?? ranked?.name;
+  const department = person ? person.knownForDepartment : ranked?.department;
+  const departmentKey = department ? tmdbDepartmentLabelKey(department) : undefined;
+  const departmentLabel = department ? (departmentKey ? t(departmentKey) : department) : null;
   const scrollRef = useRef<HTMLElement>(null);
-  const personRank = rank(personId, person?.knownForDepartment ?? "Acting");
+  const personRank = rank(personId, department ?? "Acting");
   const liveAwards = useAwards(person?.imdbId ?? undefined);
   const awardEntries = useMemo(
-    () => mergeBundledPersonAwards(liveAwards, person?.name),
-    [liveAwards, person?.name],
+    () => mergeBundledPersonAwards(liveAwards, name),
+    [liveAwards, name],
   );
   const awardChips = useMemo(() => awardSummary(awardEntries), [awardEntries]);
   const [openAward, setOpenAward] = useState<{ type: AwardType; anchor: DOMRect } | null>(null);
@@ -85,7 +86,8 @@ export function PersonView({ personId }: { personId: number }) {
       return;
     }
     setPerson(null);
-    setLoading(true);
+    setLoading(!!settings.tmdbKey);
+    if (!settings.tmdbKey) return;
     tmdbPerson(settings.tmdbKey, personId).then((p) => {
       if (cancelled) return;
       setPerson(p);
@@ -141,9 +143,8 @@ export function PersonView({ personId }: { personId: number }) {
     [person?.knownForDepartment, sortedCast, sortedCrew, watchedVersion],
   );
 
-  const photo = person?.profilePath
-    ? `https://image.tmdb.org/t/p/h632${person.profilePath}`
-    : undefined;
+  const profilePath = person ? person.profilePath : ranked?.profilePath;
+  const photo = profilePath ? `https://image.tmdb.org/t/p/h632${profilePath}` : undefined;
   const backdrop = knownFor.find((c) => c.background)?.background;
 
   const age = person?.birthday ? calcAge(person.birthday, person.deathday) : null;
@@ -179,7 +180,7 @@ export function PersonView({ personId }: { personId: number }) {
 
           <div className="flex min-w-0 flex-1 flex-col gap-5 pb-2">
             <div className="flex items-center gap-3">
-              {person?.knownForDepartment && (
+              {departmentLabel && (
                 <span className="text-[12.5px] font-medium uppercase tracking-[0.22em] text-ink-subtle">
                   {departmentLabel}
                 </span>
@@ -187,9 +188,7 @@ export function PersonView({ personId }: { personId: number }) {
               {personRank && (
                 <button
                   type="button"
-                  onClick={() =>
-                    openTopRank((person?.knownForDepartment as TopRankDept) ?? "Acting")
-                  }
+                  onClick={() => openTopRank((department as TopRankDept) ?? "Acting")}
                   className="flex items-center gap-1 rounded-md border border-accent/30 bg-accent/10 px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.14em] text-accent transition-all hover:scale-105 hover:border-accent/60 hover:bg-accent/20"
                   title={t("Open Top 100 {dept}", { dept: departmentLabel ?? t("Actors") })}
                 >
@@ -198,7 +197,7 @@ export function PersonView({ personId }: { personId: number }) {
               )}
             </div>
             <h1 className="font-display text-[88px] font-medium leading-[0.95] tracking-tight text-ink">
-              {person?.name ?? (loading ? "" : t("Unknown"))}
+              {name ?? (loading ? "" : t("Unknown"))}
             </h1>
 
             <div className="flex flex-wrap gap-x-6 gap-y-2 text-[14px] text-ink-muted">
@@ -235,6 +234,14 @@ export function PersonView({ personId }: { personId: number }) {
         {knownFor.length > 0 && (
           <FilmRow title={t("Known For")} credits={knownFor} showRole={false} />
         )}
+        {!loading && ranked && ranked.titles.length > 0 && (
+          <Row title={t("Known For")}>
+            {ranked.titles.map((meta) => (
+              <PickCard key={meta.id} meta={meta} />
+            ))}
+          </Row>
+        )}
+        {!settings.tmdbKey && <TmdbNudge />}
         {topPerformances.length >= TOP_PERFORMANCE_MIN && (
           <TopPerformancesRow credits={topPerformances} />
         )}
