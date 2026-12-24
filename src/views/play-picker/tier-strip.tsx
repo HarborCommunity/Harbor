@@ -2,6 +2,7 @@ import { Info, Zap } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { FormatBadge } from "@/components/format-badge";
+import { besideAnchor, type BesidePlace } from "@/lib/beside-anchor";
 import { useDebridClients } from "@/lib/debrid/registry";
 import type { ScoredStream, Tier } from "@/lib/streams/types";
 import {
@@ -87,9 +88,7 @@ export function TierStrip({
 function QualityDisclaimer() {
   const wrapRef = useRef<HTMLSpanElement>(null);
   const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState<{ top: number; left: number; place: "above" | "below" } | null>(
-    null,
-  );
+  const [pos, setPos] = useState<(BesidePlace & { left: number }) | null>(null);
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -97,13 +96,11 @@ function QualityDisclaimer() {
     if (!el) return;
     const rect = el.getBoundingClientRect();
     const vw = window.innerWidth;
-    const desiredHeight = 168;
-    const place: "above" | "below" = rect.top - desiredHeight - 10 > 12 ? "above" : "below";
+    const place = besideAnchor(rect, { first: "above", enough: 168 });
     const width = 320;
-    const top = place === "above" ? rect.top - 10 - desiredHeight : rect.bottom + 10;
     let left = rect.left + rect.width / 2 - width / 2;
     left = Math.max(12, Math.min(left, vw - width - 12));
-    setPos({ top, left, place });
+    setPos({ ...place, left });
   }, [open]);
 
   useEffect(() => {
@@ -128,7 +125,7 @@ function QualityDisclaimer() {
         pos &&
         createPortal(
           <div
-            style={{ top: pos.top, left: pos.left, width: 320 }}
+            style={{ ...pos, width: 320 }}
             className="pointer-events-none fixed z-[145] flex flex-col gap-2 rounded-xl border border-edge bg-elevated/97 px-4 py-3.5 text-start shadow-[0_18px_50px_-15px_rgba(0,0,0,0.7)] animate-popover-in"
           >
             <span className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.18em] text-accent">

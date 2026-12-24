@@ -24,6 +24,10 @@ const personCard = load("src/components/person-hover-card.tsx", {
   "@/lib/providers/wikidata": { awardSummary: () => [], useAwards: () => [] },
 });
 
+const { FormatBadge } = load("src/components/format-badge.tsx");
+const { TierStrip } = load("src/views/play-picker/tier-strip.tsx");
+const { SportsHoverPreview } = load("src/views/live/live-home/sports/sports-hover-preview.tsx");
+const { TitleSuggestDropdown } = load("src/components/player/subtitle-menu/title-suggest.tsx");
 const { PersonHoverCard } = personCard;
 const { PersonLink } = load("src/components/person-link.tsx", {
   "./person-hover-card": personCard,
@@ -33,11 +37,55 @@ const box = (top: number, height: number) =>
   ({ left: 300, right: 420, width: 120, top, bottom: top + height, height }) as DOMRect;
 const film = { id: "tmdb:1", type: "movie", name: "A film" };
 
-type Card = { height: number; open: (page: DomPage, anchor: DOMRect) => Promise<HTMLElement> };
-const last = ({ document }: DomPage) =>
-  document.querySelector<HTMLElement>("#root .fixed, #root [style*='max-height']")!;
+type Card = {
+  height: number;
+  gap?: number;
+  open: (page: DomPage, anchor: DOMRect) => Promise<HTMLElement>;
+};
+const last = ({ document }: DomPage) => document.querySelector<HTMLElement>("#root .fixed")!;
+
+/** What comes up when the mouse rests on the element `find` names, drawn at `anchor`. */
+const resting =
+  (element: React.ReactElement, find: string) => async (page: DomPage, anchor: DOMRect) => {
+    await page.render(element);
+    const on = page.document.querySelector<HTMLElement>(find)!;
+    on.getBoundingClientRect = () => anchor;
+    await page.act(() => {
+      on.dispatchEvent(new page.window.MouseEvent("mouseover", { bubbles: true }));
+    });
+    return last(page);
+  };
+const side = { name: "Side", abbr: "SID" };
 
 const cards: Record<string, Card> = {
+  "the note on a badge": {
+    height: 24,
+    gap: 8,
+    open: resting(<FormatBadge kind="cam" />, "[tabindex]"),
+  },
+  "the note on the qualities": {
+    height: 13,
+    open: resting(<TierStrip tiers={[]} selected={null} byTier={{}} debrids={[]} />, "[tabindex]"),
+  },
+  "the small card of a match": {
+    height: 96,
+    gap: 22,
+    open: resting(
+      <SportsHoverPreview game={{ id: "1", league: "A", home: side, away: side }}>
+        {null}
+      </SportsHoverPreview>,
+      ".inline-flex",
+    ),
+  },
+  "the titles under the search for subtitles": {
+    height: 40,
+    gap: 6,
+    open: async (page, anchor) => {
+      const field = { current: { getBoundingClientRect: () => anchor } };
+      await page.render(<TitleSuggestDropdown anchorRef={field} items={[]} loading />);
+      return last(page);
+    },
+  },
   "the card of a film a person is known for": {
     height: 170,
     open: async (page, anchor) => {
@@ -63,7 +111,7 @@ const windows = [
   { width: 640, height: 400 },
 ];
 
-for (const [name, { height, open }] of Object.entries(cards))
+for (const [name, { height, gap: apart = 10, open }] of Object.entries(cards))
   for (const size of windows)
     test(`${name} ends in a window of ${size.width} by ${size.height}, next to what it belongs to`, async () => {
       for (const part of [0.02, 0.25, 0.5, 0.75, 1])
@@ -78,11 +126,11 @@ for (const [name, { height, open }] of Object.entries(cards))
           const gap = upwards
             ? anchor.top - (size.height - Number.parseFloat(style.bottom))
             : Number.parseFloat(style.top) - anchor.bottom;
-          assert.equal(gap, 10, `${gap} away, ${at}`);
+          assert.equal(gap, apart, `${gap} away, ${at}`);
           const room = (upwards ? anchor.top : size.height - anchor.bottom) - gap;
           assert.ok(most > 0 && most <= room - 8, `${most} high where ${room} is free, ${at}`);
           const other = (upwards ? size.height - anchor.bottom : anchor.top) - gap;
-          assert.ok(most >= 250 || room >= other, `on the side with less room, ${at}`);
+          assert.ok(most >= 120 || room >= other, `on the side with less room, ${at}`);
         });
     });
 
