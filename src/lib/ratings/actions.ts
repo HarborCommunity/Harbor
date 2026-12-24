@@ -28,8 +28,10 @@ export async function rate(
 ): Promise<void> {
   const version = nextRatingWrite(target.itemKey);
   const prev = getRating(target.itemKey);
-  const review = extra?.review?.trim() || undefined;
-  const spoiler = extra?.spoiler || undefined;
+  // A new score alone does not take back what was written.
+  const words = extra ?? prev;
+  const review = words?.review?.trim() || undefined;
+  const spoiler = words?.spoiler || undefined;
   const optimistic: MyRating = {
     itemKey: target.itemKey,
     mediaType: target.mediaType,
@@ -39,6 +41,7 @@ export async function rate(
     title: target.title,
     poster: target.poster,
     updatedAt: Date.now(),
+    unsent: true,
   };
   setRatingLocal(optimistic);
   try {
