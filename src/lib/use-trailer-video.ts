@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
+import { useSearchOpen } from "@/lib/search-context";
 import { claimTrailerVideo, releaseTrailerVideo, trailerVideoHeldBy } from "@/lib/trailer-video";
 
 const SRC_DELAY_MS = 120;
@@ -21,7 +22,6 @@ export function useTrailerVideo(opts: {
   const {
     src,
     active,
-    playing,
     muted,
     volume = 1,
     className,
@@ -29,6 +29,9 @@ export function useTrailerVideo(opts: {
     onEnded,
     onAutoplayMuted,
   } = opts;
+  // Behind the search a trailer is only a blur, and one that has to be worked out for each frame.
+  const searchOpen = useSearchOpen();
+  const playing = opts.playing && !searchOpen;
   const slot = useRef<HTMLDivElement | null>(null);
   const video = useRef<HTMLVideoElement | null>(null);
   const token = useRef<object>({});
