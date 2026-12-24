@@ -176,6 +176,395 @@ test("Settings and ordinary routes use the existing view stack without a player 
   }
 });
 
+// In strict mode like the app: React hands every change of the stack over twice there.
+async function openApp(h: ReturnType<typeof harness>) {
+  const { ViewProvider, useView } = h.load("src/lib/view.tsx");
+  let view: any;
+  function Probe() {
+    view = useView();
+    return null;
+  }
+  await React.act(() =>
+    h.root.render(
+      jsx.jsx(React.StrictMode, {
+        children: jsx.jsx(ViewProvider, { children: jsx.jsx(Probe, {}) }),
+      }),
+    ),
+  );
+  return () => view;
+}
+
+const place = (fallback: number) => ({ delta: 0, fallback });
+const person = () => (view: any) => view.openPerson(287);
+const genre = () => (view: any) =>
+  view.openFilter({ kind: "genre", mediaType: "movie", name: "Drama", id: 18 });
+const dockedPlayer = () => ({
+  url: "http://a/b",
+  meta: { id: "x", type: "movie" },
+  pipDocked: true,
+});
+
+test("a page one opens begins at its top, Back and Forward find its place", async () => {
+  const h = harness();
+  try {
+    const now = await openApp(h);
+    const pages: ((view: any) => void)[] = [
+      person(),
+      genre(),
+      (view) => view.openFilter({ kind: "year", mediaType: "tv", value: 2008 }),
+      (view) => view.openGrid({ title: "Popular", fetcher: async () => [] }),
+      (view) => view.openBrands("studio"),
+      (view) => view.openAward("oscar"),
+      (view) => view.openAnimeAward("crunchyroll"),
+      (view) => view.openCuratedList("criterion"),
+      (view) => view.openCollection(10),
+      (view) =>
+        view.openMeta({ id: "addon:list", type: "movie", name: "List", isCollection: true }),
+      (view) => view.openCollections(),
+      (view) => view.openService("netflix"),
+      (view) => view.openFolderHub({ id: "folder" }, "source"),
+      (view) => view.openEpisodeDetail("tt0903747", 3, 7),
+      (view) => view.openPeople(),
+      (view) => view.openProfile("somebody"),
+      (view) => view.setView("downloads"),
+    ];
+    now().rememberRowScroll("home:popular", 560);
+    for (const open of pages) {
+      await React.act(() => open(now()));
+      const key = now().topPath;
+      now().rememberScroll(key, place(6000));
+      now().rememberRowScroll(`${key}:first`, 900);
+      await React.act(() => now().goBack());
+      assert.equal(now().topPath, "home");
+      await React.act(() => now().goForward());
+      assert.equal(now().topPath, key);
+      assert.deepEqual(now().recallScroll(key), place(6000), key);
+      assert.equal(now().recallRowScroll(`${key}:first`), 900, key);
+      await React.act(() => now().goBack());
+      await React.act(() => open(now()));
+      assert.equal(now().recallScroll(key), null, key);
+      assert.equal(now().recallRowScroll(`${key}:first`), null, key);
+      await React.act(() => now().goBack());
+    }
+    assert.equal(now().recallRowScroll("home:popular"), 560);
+  } finally {
+    await h.dispose();
+  }
+});
+
+// Draws a view with stand-ins for all it imports. onPlace hears the name it keeps its place under.
+function draw(
+  file: string,
+  view: string,
+  props: object,
+  onPlace: (name: string) => void,
+  state: unknown = null,
+) {
+  const anything: any = new Proxy(() => anything, {
+    get: (_, part) => (part === Symbol.toPrimitive ? () => "" : anything),
+  });
+  const parts: Record<string, unknown> = {
+    react: {
+      ...React,
+      useRef: (current: unknown) => ({ current }),
+      useState: (first: any) => [
+        (typeof first === "function" ? first() : first) ?? state,
+        () => {},
+      ],
+      useMemo: (make: () => unknown) => make(),
+      useCallback: (run: unknown) => run,
+      useContext: () => anything,
+      useEffect: () => {},
+      useLayoutEffect: () => {},
+    },
+    "react/jsx-runtime": jsx,
+    "@/lib/view": { useView: () => anything, useScrollMemory: onPlace },
+    "@/lib/sports/hub-cache": {
+      gameKey: (game: any) => `${game.source ?? "espn"}:${game.league}:${game.id}`,
+    },
+    "@/lib/sports/legacy-esports-match": { legacyEsportsMatch: () => null },
+  };
+  const module = { exports: {} as any };
+  new Function(
+    "require",
+    "module",
+    "exports",
+    ts.transpileModule(readFileSync(new URL(`../src/views/${file}`, import.meta.url), "utf8"), {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2022,
+        jsx: ts.JsxEmit.ReactJSX,
+      },
+    }).outputText,
+  )((id: string) => parts[id] ?? anything, module, module.exports);
+  const drawn = module.exports[view](props);
+  return { drawn, further: () => drawn.type(drawn.props) };
+}
+
+function placeName(file: string, view: string, props: object): string {
+  let name = "";
+  const heard = (key: string) => {
+    name = key;
+    throw new Error("far enough");
+  };
+  try {
+    draw(file, view, props, heard).further();
+  } catch (error) {
+    if (!name) throw error;
+  }
+  return name;
+}
+
+function rowNames(node: any): string[] {
+  if (Array.isArray(node)) return node.flatMap(rowNames);
+  if (!node || typeof node !== "object") return [];
+  const { scrollKey, children } = node.props;
+  return [...(scrollKey ? [scrollKey] : []), ...rowNames(children)];
+}
+
+test("a click sends the rows to their start, too: their names begin with the page's", async () => {
+  const h = harness();
+  try {
+    const { frameKey } = h.load("src/lib/view.tsx");
+    const france = { kind: "country", mediaType: "movie", name: "France", iso: "FR" };
+    const year = { kind: "year", mediaType: "movie", value: 2008 };
+    const folder = { id: "folder", title: "Folder", catalogSources: [{ catalogId: "one" }] };
+    for (const [frame, file, view, props, state] of [
+      [
+        { kind: "filter", filter: france },
+        "filter/country-canon.tsx",
+        "CountryCanon",
+        { name: "France", mediaType: "movie", titles: null },
+      ],
+      [
+        { kind: "filter", filter: year },
+        "filter/year-top-ten.tsx",
+        "YearTopTen",
+        { year: 2008 },
+        Array.from({ length: 5 }, () => ({ awardYear: 2008 })),
+      ],
+      [
+        { kind: "folder-hub", folder, sourceId: "source" },
+        "folder-hub.tsx",
+        "FolderHubView",
+        { folder, sourceId: "source" },
+      ],
+    ] as [object, string, string, object, unknown?][]) {
+      const names = rowNames(draw(file, view, props, () => {}, state).drawn);
+      assert.equal(names.length, 1, file);
+      assert.ok(names[0].startsWith(`${frameKey(frame)}:`), names[0]);
+    }
+  } finally {
+    await h.dispose();
+  }
+});
+
+test("a page keeps its place under the name that a click forgets", async () => {
+  const h = harness();
+  try {
+    const { frameKey } = h.load("src/lib/view.tsx");
+    const folder = { id: "folder", name: "Folder", items: [], sources: [] };
+    const filter = { kind: "genre", mediaType: "movie", name: "Drama", id: 18 };
+    const year = { kind: "year", mediaType: "tv", value: 2008 };
+    const grid = { title: "Popular", fetcher: async () => [] };
+    const game = { source: "espn", league: "nba", id: "7" };
+    const list = { id: "addon:list", type: "movie", name: "List", isCollection: true };
+    for (const [frame, file, view, props] of [
+      [{ kind: "person", id: 287 }, "person.tsx", "PersonView", { personId: 287 }],
+      [{ kind: "filter", filter }, "filter.tsx", "FilterView", { filter }],
+      [{ kind: "filter", filter: year }, "filter.tsx", "FilterView", { filter: year }],
+      [{ kind: "grid", grid }, "grid.tsx", "GridView", { grid }],
+      [{ kind: "brands", brand: "studio" }, "brands.tsx", "BrandsView", { brand: "studio" }],
+      [{ kind: "award", awardType: "oscar" }, "award.tsx", "AwardView", { awardType: "oscar" }],
+      [
+        { kind: "curated-list", listId: "criterion" },
+        "curated-list.tsx",
+        "CuratedListView",
+        { listId: "criterion" },
+      ],
+      [{ kind: "collection", id: 10 }, "collection.tsx", "CollectionView", { collectionId: 10 }],
+      [
+        { kind: "addon-collection", meta: list },
+        "addon-collection.tsx",
+        "AddonCollectionView",
+        { meta: list },
+      ],
+      [{ kind: "collections" }, "collections.tsx", "CollectionsView", {}],
+      [
+        { kind: "service", service: "netflix" },
+        "service.tsx",
+        "ServiceView",
+        { service: "netflix" },
+      ],
+      [
+        { kind: "folder-hub", folder, sourceId: "source" },
+        "folder-hub.tsx",
+        "FolderHubView",
+        { folder, sourceId: "source" },
+      ],
+      [
+        { kind: "episode-detail", seriesId: "tt1", season: 3, episode: 7 },
+        "episode-detail.tsx",
+        "EpisodeDetailView",
+        { seriesId: "tt1", season: 3, episode: 7 },
+      ],
+      [{ kind: "people", nonce: 1 }, "people.tsx", "PeopleView", {}],
+      [
+        { kind: "profile", handle: "somebody" },
+        "profile/profile.tsx",
+        "ProfileView",
+        { handle: "somebody" },
+      ],
+      [{ kind: "downloads" }, "downloads.tsx", "DownloadsView", {}],
+      [
+        { kind: "match-detail", game, eventGames: [game] },
+        "sports/hub-event-page.tsx",
+        "HubEventPage",
+        { game, games: [game] },
+      ],
+    ] as [object, string, string, object][])
+      assert.equal(placeName(file, view, props), frameKey(frame), file);
+  } finally {
+    await h.dispose();
+  }
+});
+
+test("a title and the streams to pick from open where one left them", async () => {
+  const h = harness();
+  try {
+    const now = await openApp(h);
+    const title = { id: "tt0133093", type: "movie", name: "The Matrix" };
+    for (const open of [() => now().openMeta(title), () => now().openPicker(title)]) {
+      await React.act(open);
+      const key = now().topPath;
+      now().rememberScroll(key, place(6000));
+      await React.act(() => now().goBack());
+      await React.act(open);
+      assert.deepEqual(now().recallScroll(key), place(6000), key);
+      await React.act(() => now().goBack());
+    }
+  } finally {
+    await h.dispose();
+  }
+});
+
+test("a page is where it was once the player over it is closed", async () => {
+  const h = harness();
+  try {
+    const now = await openApp(h);
+    await React.act(() => genre()(now()));
+    const key = now().topPath;
+    now().rememberScroll(key, place(6000));
+    await React.act(() =>
+      now().openPlayer({ url: "http://a/b", meta: { id: "x", type: "movie" } }),
+    );
+    await React.act(() => now().exitPlayer());
+    assert.equal(now().topPath, key);
+    assert.deepEqual(now().recallScroll(key), place(6000));
+  } finally {
+    await h.dispose();
+  }
+});
+
+test("a page that is open twice has a place for each time", async () => {
+  const h = harness();
+  try {
+    const now = await openApp(h);
+    await React.act(() => genre()(now()));
+    const key = now().topPath;
+    now().rememberScroll(key, place(6000));
+    await React.act(() => person()(now()));
+    for (const second of [300, 400]) {
+      await React.act(() => genre()(now()));
+      assert.equal(now().recallScroll(key), null);
+      now().rememberScroll(key, place(second));
+      await React.act(() => now().goBack());
+    }
+    await React.act(() => now().goBack());
+    assert.equal(now().topPath, key);
+    assert.deepEqual(now().recallScroll(key), place(6000));
+    now().rememberScroll(key, place(6500));
+    await React.act(() => person()(now()));
+    await React.act(() => now().goBack());
+    assert.deepEqual(now().recallScroll(key), place(6500));
+  } finally {
+    await h.dispose();
+  }
+});
+
+for (const docked of [false, true])
+  test(`Forward finds the second of two equal pages where it was${docked ? ", a player beside it" : ""}`, async () => {
+    const h = harness();
+    try {
+      const now = await openApp(h);
+      await React.act(() => genre()(now()));
+      const key = now().topPath;
+      now().rememberScroll(key, place(6000));
+      await React.act(() => person()(now()));
+      await React.act(() => genre()(now()));
+      now().rememberScroll(key, place(300));
+      if (docked) await React.act(() => now().openPlayer(dockedPlayer()));
+      const go = async (way: "goBack" | "goForward") => {
+        await React.act(() => now()[way]());
+        await React.act(() => now()[way]());
+        assert.equal(now().topPath, key);
+      };
+      await go("goBack");
+      assert.deepEqual(now().recallScroll(key), place(6000));
+      now().rememberScroll(key, place(6500));
+      await go("goForward");
+      assert.deepEqual(now().recallScroll(key), place(300));
+      now().rememberScroll(key, place(450));
+      await go("goBack");
+      assert.deepEqual(now().recallScroll(key), place(6500));
+      await go("goForward");
+      assert.deepEqual(now().recallScroll(key), place(450));
+    } finally {
+      await h.dispose();
+    }
+  });
+
+test("the way back from a book finds the books where one left them", async () => {
+  const h = harness();
+  try {
+    const now = await openApp(h);
+    await React.act(() => now().setView("ebook"));
+    now().rememberScroll("ebook", place(2000));
+    now().rememberRowScroll("ebook:first", 640);
+    await React.act(() => now().openEBook("dune"));
+    const book = now().topPath;
+    assert.notEqual(book, "ebook");
+    now().rememberScroll(book, place(900));
+    await React.act(() => now().openEBook());
+    assert.equal(now().topPath, "ebook");
+    assert.deepEqual(now().recallScroll("ebook"), place(2000));
+    assert.equal(now().recallRowScroll("ebook:first"), 640);
+    await React.act(() => now().openEBook("dune"));
+    assert.equal(now().recallScroll(book), null);
+  } finally {
+    await h.dispose();
+  }
+});
+
+test("a page opened under a docked player begins at its top too", async () => {
+  const h = harness();
+  try {
+    const now = await openApp(h);
+    await React.act(() => genre()(now()));
+    const key = now().topPath;
+    await React.act(() => now().goBack());
+    await React.act(() => now().openPlayer(dockedPlayer()));
+    now().rememberScroll("home", place(700));
+    now().rememberScroll(key, place(6000));
+    await React.act(() => genre()(now()));
+    assert.equal(now().topPath, key);
+    assert.equal(now().recallScroll(key), null);
+    assert.deepEqual(now().recallScroll("home"), place(700));
+  } finally {
+    await h.dispose();
+  }
+});
+
 test("card and row actions stay stable across navigation while view consumers update", async () => {
   const h = harness();
   try {

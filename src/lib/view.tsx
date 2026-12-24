@@ -475,6 +475,7 @@ function pushFrame(cur: Frame[], next: Frame): Frame[] {
   return [out[0], ...out.slice(out.length - STACK_MAX + 1)];
 }
 
+/** A page keeps its place under this name, and its rows keep theirs under names that begin with it. */
 function frameKey(f: Frame): string {
   switch (f.kind) {
     case "match-detail":
@@ -629,8 +630,17 @@ export function ViewProvider({ children }: { children: ReactNode }) {
       savers.delete(save);
     };
   }, []);
+  // A page can be open twice under one name, so every page on the way keeps its own place as well.
+  const places = useRef(new WeakMap<Frame, ScrollSnapshot>());
   const saveScrollBeforeNavigation = useCallback(() => {
     for (const save of scrollSavers.current) save();
+    const page = previewPageStack(stackRef.current).at(-1)!;
+    const place = scrollMem.current.get(frameKey(page));
+    if (place) places.current.set(page, place);
+  }, []);
+  const returnTo = useCallback((page: Frame) => {
+    const place = places.current.get(page);
+    if (place) scrollMem.current.set(frameKey(page), place);
   }, []);
   const rememberRowScroll = useCallback((k: string, scrollLeft: number) => {
     rowScrollMem.current.set(k, scrollLeft);
@@ -656,6 +666,18 @@ export function ViewProvider({ children }: { children: ReactNode }) {
     m.delete(k);
     m.set(k, v);
     return v;
+  }, []);
+
+  // A page one opens begins at its top, like the pages in the menu. Only Back and Forward go to the
+  // place one left. A title has a setting for that, and the streams of one are looked through again.
+  const beginAtTop = useCallback((page: Frame) => {
+    if (page.kind === "meta" || page.kind === "picker" || page.kind === "player") return;
+    // Not opened: the way back from a book puts the books in its place.
+    if (page.kind === "ebook" && !page.ebookId) return;
+    const key = frameKey(page);
+    scrollMem.current.delete(key);
+    for (const row of rowScrollMem.current.keys())
+      if (row.startsWith(`${key}:`)) rowScrollMem.current.delete(row);
   }, []);
 
   const playbackTop = stack[stack.length - 1];
@@ -804,11 +826,12 @@ export function ViewProvider({ children }: { children: ReactNode }) {
     saveScrollBeforeNavigation();
     const nextStack = navigateUnderPreview(cur, (frames) => frames.slice(0, -1));
     const nextForwardStack = pushFrame(forwardStackRef.current, pages[pages.length - 1]);
+    returnTo(previewPageStack(nextStack).at(-1)!);
     stackRef.current = nextStack;
     forwardStackRef.current = nextForwardStack;
     setStack(nextStack);
     setForwardStack(nextForwardStack);
-  }, [saveScrollBeforeNavigation]);
+  }, [returnTo, saveScrollBeforeNavigation]);
 
   const goForward = useCallback(() => {
     const curForward = forwardStackRef.current;
@@ -819,11 +842,12 @@ export function ViewProvider({ children }: { children: ReactNode }) {
     const nextStack = navigateUnderPreview(stackRef.current, (frames) =>
       pushFrame(frames, nextFrame),
     );
+    returnTo(nextFrame);
     stackRef.current = nextStack;
     forwardStackRef.current = nextForwardStack;
     setStack(nextStack);
     setForwardStack(nextForwardStack);
-  }, [saveScrollBeforeNavigation]);
+  }, [returnTo, saveScrollBeforeNavigation]);
 
   const clearForwardStack = useCallback(() => {
     if (forwardStackRef.current.length === 0) return;
@@ -835,11 +859,15 @@ export function ViewProvider({ children }: { children: ReactNode }) {
     (updater: (s: Frame[]) => Frame[], preserveDock = true) => {
       saveScrollBeforeNavigation();
       clearForwardStack();
-      setStack((current) =>
-        preserveDock ? navigateUnderPreview(current, updater) : updater(current),
-      );
+      setStack((current) => {
+        const next = preserveDock ? navigateUnderPreview(current, updater) : updater(current);
+        const pages = previewPageStack(current);
+        const page = previewPageStack(next).at(-1)!;
+        if (!pages.includes(page)) beginAtTop(page);
+        return next;
+      });
     },
-    [clearForwardStack, saveScrollBeforeNavigation],
+    [beginAtTop, clearForwardStack, saveScrollBeforeNavigation],
   );
 
   const exitPlayback = useCallback(() => {
@@ -2074,6 +2102,8 @@ export function useScrollMemory(
       }
       if (!hidden && parked) {
         parked = false;
+        // Nobody knows its place any more: it was opened again, not gone back to.
+        if (!recallScroll(key)) el.scrollTop = 0;
         restoring = true;
         armSettle();
         tryRestore(everVisible, height);
