@@ -64,7 +64,7 @@ const PRUNABLE_PREFIXES = [
 ];
 
 // Quota recovery frees caches only, never durable user data, even if a cache prefix covers it.
-function isPrunable(key: string): boolean {
+export function isRebuildable(key: string): boolean {
   if (isDurableKey(key)) return false;
   return PRUNABLE_PREFIXES.some((p) => key.startsWith(p));
 }
@@ -73,7 +73,7 @@ function prunableEntries(): Array<{ key: string; size: number }> {
   const out: Array<{ key: string; size: number }> = [];
   for (let i = 0; i < localStorage.length; i++) {
     const key = localStorage.key(i);
-    if (!key || !isPrunable(key)) continue;
+    if (!key || !isRebuildable(key)) continue;
     const v = localStorage.getItem(key);
     if (v == null) continue;
     out.push({ key, size: v.length + key.length });

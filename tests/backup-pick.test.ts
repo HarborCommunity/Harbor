@@ -239,3 +239,88 @@ test("failed history replacement preserves destination shards even during legacy
     h.cleanup();
   }
 });
+
+/** The browser storage of a PC with room for `room` characters. */
+function fullStorage(room: number, held: Record<string, string>) {
+  const h = historyFixture();
+  for (const [key, value] of Object.entries(held)) h.storage.set(key, value);
+  const signIns: string[] = [];
+  const backup = loadBackup({
+    "@/lib/active-profile-id": { activeProfileId: () => "p_target_test" },
+    "@/lib/secret-store": {
+      getAllSecrets: () => ({}),
+      isSecretKey: (key: string) => key.startsWith("harbor.trakt.session"),
+      secretKeyForProfile: (key: string) => key,
+      setSecret: (key: string) => signIns.push(key),
+      flushSecrets: async () => {},
+    },
+    "@/lib/storage-recovery": {
+      isRebuildable: (key: string) => key.startsWith("harbor.discover.rows."),
+      setItemWithRecovery: (key: string, value: string) => {
+        const others = [...h.storage].filter(([k]) => k !== key);
+        const used = others.reduce((sum, [k, v]) => sum + k.length + v.length, 0);
+        if (used + key.length + value.length > room) return false;
+        h.storage.set(key, value);
+        return true;
+      },
+    },
+  });
+  return { ...h, backup, signIns };
+}
+const oldFullBackup = (data: Record<string, string>) => ({
+  ...mangaBackup(data),
+  sections: undefined,
+});
+
+test("a full backup that does not fit keeps what is there and says so", async () => {
+  const mine = '["mine"]';
+  const h = fullStorage(200, { "harbor.queue.v1": mine, "harbor.reminders.v1": "old" });
+  try {
+    await assert.rejects(
+      h.backup.applyBackup(
+        oldFullBackup({
+          "harbor.queue.v1": "x".repeat(400),
+          "harbor.reminders.v1": "new",
+          "harbor.trakt.session.v1": "made-up",
+        }),
+      ),
+      /harbor\.queue\.v1/,
+    );
+    assert.equal(h.storage.get("harbor.queue.v1"), mine);
+    assert.equal(h.storage.get("harbor.reminders.v1"), "new", "what fits is restored");
+    assert.deepEqual(h.signIns, ["harbor.trakt.session.v1"]);
+  } finally {
+    h.cleanup();
+  }
+});
+
+test("a full backup that fits once the old entries are replaced is restored whole", async () => {
+  const h = fullStorage(200, {
+    "harbor.queue.v1": "x".repeat(130),
+    "harbor.reminders.v1": "old",
+    "harbor.voyage.v1": "gone in the backup",
+  });
+  try {
+    await h.backup.applyBackup(
+      oldFullBackup({ "harbor.queue.v1": "y".repeat(80), "harbor.reminders.v1": "z".repeat(70) }),
+    );
+    assert.deepEqual(Object.fromEntries(h.storage), {
+      "harbor.queue.v1": "y".repeat(80),
+      "harbor.reminders.v1": "z".repeat(70),
+    });
+  } finally {
+    h.cleanup();
+  }
+});
+
+test("a cache that does not fit is left out without a word", async () => {
+  const h = fullStorage(100, {});
+  try {
+    await h.backup.applyBackup(
+      oldFullBackup({ "harbor.discover.rows.v2": "x".repeat(400), "harbor.reminders.v1": "new" }),
+    );
+    assert.deepEqual([...h.storage], [["harbor.reminders.v1", "new"]]);
+  } finally {
+    h.cleanup();
+  }
+});

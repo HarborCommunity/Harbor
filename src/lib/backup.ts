@@ -11,7 +11,7 @@ import {
   setSecret,
   STREMIO_SESSION_SECRET_PREFIX,
 } from "@/lib/secret-store";
-import { setItemWithRecovery } from "@/lib/storage-recovery";
+import { isRebuildable, setItemWithRecovery } from "@/lib/storage-recovery";
 import { flushDurableStore } from "@/lib/durable-store";
 import { isSettingsBackupBlob, restoreSettingsBackup } from "@/lib/settings/backup-restore";
 import { isSettingsSecretsKey } from "@/lib/settings/secret-fields";
@@ -541,6 +541,26 @@ function retargetProfileKeys(data: Record<string, string>): Record<string, strin
   return out;
 }
 
+/** Writes the entries and returns the keys the storage refused; those keep what they had. */
+function writeEntries(entries: Array<[string, string]>): string[] {
+  let waiting = entries;
+  while (waiting.length > 0) {
+    const refused = waiting.filter(([key, value]) => {
+      try {
+        return !setItemWithRecovery(key, value);
+      } catch (e) {
+        console.warn(`[backup] failed to restore "${key}"`, e);
+        return true;
+      }
+    });
+    // Each one replaces its old value in place, so the next round may have more room.
+    if (refused.length === waiting.length) break;
+    waiting = refused;
+  }
+  return waiting.map(([key]) => key);
+}
+
+/** Rejects when something of the backup could not be restored, after restoring the rest. */
 export async function applyBackup(backup: Backup): Promise<void> {
   const portable = Object.fromEntries(
     Object.entries(backup.data).filter(([key]) => !isSettingsBackupBlob(key)),
@@ -572,8 +592,9 @@ export async function applyBackup(backup: Backup): Promise<void> {
       const key = localStorage.key(i);
       if (!key || !isPortable(key)) continue;
       if (!wipeSections.has(sectionOf(key))) continue;
-      // Keep the prior history until the replacement base has been written.
+      // What the backup replaces stays until the replacement has been written.
       const historyBase = MANGA_HISTORY_BUCKET.exec(key)?.[1] ?? key;
+      if (data[key] != null) continue;
       if (MANGA_HISTORY_BASE.test(historyBase) && data[historyBase] != null) continue;
       stale.push(key);
     }
@@ -591,21 +612,15 @@ export async function applyBackup(backup: Backup): Promise<void> {
   const entries = Object.entries(data)
     .filter(([k]) => isPortable(k) && !isSecretKey(k))
     .sort(([, a], [, b]) => a.length - b.length);
-  for (const [k, v] of entries) {
-    try {
-      if (!setItemWithRecovery(k, v)) {
-        if (k === PROFILES_STATE_KEY) throw new Error("Could not restore profile roster");
-        if (MANGA_HISTORY_BASE.test(k)) throw new Error(`Could not restore manga history: ${k}`);
-        console.warn(`[backup] storage refused "${k}" during restore`);
-      } else if (MANGA_HISTORY_BASE.test(k)) {
-        // The complete portable value is now authoritative. Remove obsolete shards.
-        for (let i = 0; i < 32; i++) localStorage.removeItem(`${k}.bucket.${i}`);
-      }
-    } catch (e) {
-      if (k === PROFILES_STATE_KEY || MANGA_HISTORY_BASE.test(k)) throw e;
-      console.warn(`[backup] failed to restore "${k}"`, e);
-    }
+  const refused = writeEntries(entries);
+  for (const [k] of entries) {
+    if (!MANGA_HISTORY_BASE.test(k) || refused.includes(k)) continue;
+    // The complete portable value is now authoritative. Remove obsolete shards.
+    for (let i = 0; i < 32; i++) localStorage.removeItem(`${k}.bucket.${i}`);
   }
+  if (refused.includes(PROFILES_STATE_KEY)) throw new Error("Could not restore profile roster");
+  const history = refused.find((k) => MANGA_HISTORY_BASE.test(k));
+  if (history) throw new Error(`Could not restore manga history: ${history}`);
   // Sign-ins are stored per profile; place them on the profile that is active
   // after this restore so they come back regardless of where the backup was made.
   const targetProfile = activeProfileId();
@@ -640,4 +655,6 @@ export async function applyBackup(backup: Backup): Promise<void> {
   await flushSecrets();
   await flushDurableStore();
   await restoreSettingsBackup(backup.data);
+  const lost = refused.filter((k) => !isRebuildable(k));
+  if (lost.length > 0) throw new Error(`The storage is full. Not restored: ${lost.join(", ")}`);
 }
