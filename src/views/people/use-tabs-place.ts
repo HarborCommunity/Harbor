@@ -33,7 +33,8 @@ export function useTabsPlace(
     const tabs = tabsRef.current;
     if (!choice.current || !page || !tabs) return;
     page.scrollTop += tabs.getBoundingClientRect().top - choice.current.top;
-    const waits = list !== choice.current.list && (loading || people === choice.current.people);
+    // A list is on its way, or was asked for and the loading has not begun yet.
+    const waits = loading || (list !== choice.current.list && people === choice.current.people);
     if (!waits) choice.current = null;
   });
 

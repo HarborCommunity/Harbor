@@ -139,6 +139,22 @@ for (const [what, choose] of [
   });
 }
 
+for (const [what, choose] of [
+  ["genre", () => filters.onGenre("Comedy")],
+  ["country", () => filters.onCountry("SE")],
+] as const) {
+  test(`a ${what} chosen while the list still loads leaves the tabs in view as well`, async () => {
+    // The large picture only comes back if somebody in the new list fits the second choice.
+    const fitting = PEOPLE.map((person) => ({ ...person, genres: ["Comedy"], country: "SE" }));
+    await scrolledPage(3000, async (tabsTop, act) => {
+      await act(() => filters.onDept("Directing"));
+      await act(choose);
+      await act(() => answer({ status: "ready", people: fitting }));
+      assert.equal(tabsTop(), 80);
+    });
+  });
+}
+
 test("clearing the filters brings the tabs back into view as well", async () => {
   await scrolledPage(300, async (tabsTop, act, page) => {
     await act(() => filters.onGenre("Comedy"));
