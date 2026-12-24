@@ -33,7 +33,9 @@ function fixture(initial: any[]) {
   const rowScrollMem = { current: new Map([["home:popular", 560]]) };
   const names = [
     "STACK_MAX",
+    "KEEP_ROW_PLACES",
     "frameKey",
+    "rowsNamedAfter",
     "places",
     "returnTo",
     "beginAtTop",

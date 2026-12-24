@@ -264,8 +264,9 @@ function draw(
   file: string,
   view: string,
   props: object,
-  onPlace: (name: string) => void,
+  onPlace: (name: string, ref?: unknown, active?: boolean) => void,
   state: unknown = null,
+  known: Record<string, unknown> = {},
 ) {
   const anything: any = new Proxy(() => anything, {
     get: (_, part) => (part === Symbol.toPrimitive ? () => "" : anything),
@@ -281,6 +282,8 @@ function draw(
       useMemo: (make: () => unknown) => make(),
       useCallback: (run: unknown) => run,
       useContext: () => anything,
+      useId: () => "id",
+      useSyncExternalStore: (_: unknown, now: () => unknown) => now(),
       useEffect: () => {},
       useLayoutEffect: () => {},
     },
@@ -291,6 +294,7 @@ function draw(
       gameKey: (game: any) => `${game.source ?? "espn"}:${game.league}:${game.id}`,
     },
     "@/lib/sports/legacy-esports-match": { legacyEsportsMatch: () => null },
+    ...known,
   };
   const module = { exports: {} as any };
   new Function(
@@ -309,14 +313,33 @@ function draw(
   return { drawn, further: () => drawn.type(drawn.props) };
 }
 
-function placeName(file: string, view: string, props: object): string {
+/** A part of a view that is drawn from its own file as well, not by a stand-in. */
+const real = (
+  file: string,
+  view: string,
+  onPlace: Parameters<typeof draw>[3],
+  known?: Record<string, unknown>,
+) => ({
+  [view]: (props: object) => {
+    const { drawn, further } = draw(file, view, props, onPlace, null, known);
+    return typeof drawn.type === "function" ? further() : drawn;
+  },
+});
+
+function placeName(
+  file: string,
+  view: string,
+  props: object,
+  known: (heard: Parameters<typeof draw>[3]) => Record<string, unknown> = () => ({}),
+): string {
   let name = "";
-  const heard = (key: string) => {
+  const heard = (key: string, _ref?: unknown, active = true) => {
     name = key;
-    throw new Error("far enough");
+    // A view with several pages in it goes on to the one that is open.
+    if (active) throw new Error("far enough");
   };
   try {
-    draw(file, view, props, heard).further();
+    draw(file, view, props, heard, null, known(heard)).further();
   } catch (error) {
     if (!name) throw error;
   }
@@ -389,8 +412,11 @@ test("a page keeps its place under the name that a click forgets", async () => {
     const studio = { kind: "studio", mediaType: "movie", name: "Studio", id: 7 };
     const grid = { title: "Popular", fetcher: async () => [] };
     const game = { source: "espn", league: "nba", id: "7" };
+    const on = (view: object) => (heard: unknown) => ({
+      "@/lib/view": { useView: () => view, useScrollMemory: heard },
+    });
     const list = { id: "addon:list", type: "movie", name: "List", isCollection: true };
-    for (const [frame, file, view, props] of [
+    for (const [frame, file, view, props, known] of [
       [{ kind: "person", id: 287 }, "person.tsx", "PersonView", { personId: 287 }],
       [{ kind: "filter", filter }, "filter.tsx", "FilterView", { filter }],
       [{ kind: "filter", filter: year }, "filter.tsx", "FilterView", { filter: year }],
@@ -450,8 +476,47 @@ test("a page keeps its place under the name that a click forgets", async () => {
         "HubEventPage",
         { game, games: [game] },
       ],
-    ] as [object, string, string, object][])
-      assert.equal(placeName(file, view, props), frameKey(frame), file);
+      [
+        { kind: "match-detail", game, eventGames: [game] },
+        "sports/hub-event-page.tsx",
+        "HubEventPage",
+        { game, games: [game] },
+        (heard) => {
+          // The feed knows the match under a name of its own.
+          const legacy = {
+            "@/lib/sports/legacy-esports-match": {
+              legacyEsportsMatch: () => ({ game: "dota2", id: "7" }),
+            },
+          };
+          return {
+            ...legacy,
+            "./legacy-esports-event": real(
+              "sports/legacy-esports-event.tsx",
+              "LegacyEsportsEvent",
+              heard,
+              {
+                ...legacy,
+                "./esports-match": real("sports/esports-match.tsx", "EsportsMatchView", heard),
+              },
+            ),
+          };
+        },
+      ],
+      [
+        { kind: "manga", mangaId: "one" },
+        "manga.tsx",
+        "MangaView",
+        {},
+        on({ mangaId: "one", topKind: "manga" }),
+      ],
+      [
+        { kind: "picker", meta: list, episode: { season: 3, episode: 7 }, attempt: 2 },
+        "play-picker.tsx",
+        "PlayPicker",
+        { meta: list, episode: { season: 3, episode: 7 }, attempt: 2 },
+      ],
+    ] as [object, string, string, object, Parameters<typeof placeName>[3]?][])
+      assert.equal(placeName(file, view, props, known), frameKey(frame), file);
   } finally {
     await h.dispose();
   }

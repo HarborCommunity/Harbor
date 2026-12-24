@@ -34,7 +34,9 @@ function fixture(initial: any[]) {
   const events: unknown[] = [];
   const names = [
     "STACK_MAX",
+    "KEEP_ROW_PLACES",
     "frameKey",
+    "rowsNamedAfter",
     "places",
     "returnTo",
     "beginAtTop",
@@ -71,6 +73,8 @@ function fixture(initial: any[]) {
     },
     trackEvent: (...args: unknown[]) => events.push(args),
     profileFromMeta: () => ({}),
+    window: { dispatchEvent() {} },
+    CustomEvent: class {},
   };
   const nav = new Function(
     ...Object.keys(scope),

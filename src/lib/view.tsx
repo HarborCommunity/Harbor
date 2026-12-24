@@ -475,6 +475,11 @@ export function useViewActions(): ViewActions {
   return actions;
 }
 
+/** Every row on the page writes its name and its place into `detail`, a `Map<string, number>`. */
+export const KEEP_ROW_PLACES = "harbor:keep-row-places";
+/** Every row on the page goes to the place that is kept for it, or to its start. */
+export const FIND_ROW_PLACES = "harbor:find-row-places";
+
 const STACK_MAX = 30;
 const SCROLL_MEM_MAX = 200;
 
@@ -588,6 +593,10 @@ function frameKey(f: Frame): string {
   }
 }
 
+function rowsNamedAfter(page: string, rows: Map<string, number>) {
+  return [...rows].filter(([row]) => row.startsWith(`${page}:`));
+}
+
 function syncFrameKey(f: Frame): string {
   if (f.kind === "player") {
     const id = f.src.meta.id || `local:${f.src.url.slice(-32)}`;
@@ -639,17 +648,26 @@ export function ViewProvider({ children }: { children: ReactNode }) {
       savers.delete(save);
     };
   }, []);
-  // A page can be open twice under one name, so every page on the way keeps its own place as well.
-  const places = useRef(new WeakMap<Frame, ScrollSnapshot>());
+  // A page can be open twice under one name, so every page on the way keeps its own place and those
+  // of its rows as well.
+  const places = useRef(new WeakMap<Frame, { page?: ScrollSnapshot; rows: Map<string, number> }>());
   const saveScrollBeforeNavigation = useCallback(() => {
     for (const save of scrollSavers.current) save();
     const page = previewPageStack(stackRef.current).at(-1)!;
-    const place = scrollMem.current.get(frameKey(page));
-    if (place) places.current.set(page, place);
+    const key = frameKey(page);
+    const shown = new Map<string, number>();
+    window.dispatchEvent(new CustomEvent(KEEP_ROW_PLACES, { detail: shown }));
+    const rows = new Map([...rowsNamedAfter(key, rowScrollMem.current), ...shown]);
+    places.current.set(page, { page: scrollMem.current.get(key), rows });
   }, []);
   const returnTo = useCallback((page: Frame) => {
     const place = places.current.get(page);
-    if (place) scrollMem.current.set(frameKey(page), place);
+    if (!place) return;
+    const key = frameKey(page);
+    if (place.page) scrollMem.current.set(key, place.page);
+    const rows = rowScrollMem.current;
+    for (const [row] of rowsNamedAfter(key, rows)) rows.delete(row);
+    for (const [row, left] of place.rows) rows.set(row, left);
   }, []);
   const rememberRowScroll = useCallback((k: string, scrollLeft: number) => {
     rowScrollMem.current.set(k, scrollLeft);
@@ -685,8 +703,8 @@ export function ViewProvider({ children }: { children: ReactNode }) {
     if (page.kind === "ebook" && !page.ebookId) return;
     const key = frameKey(page);
     scrollMem.current.delete(key);
-    for (const row of rowScrollMem.current.keys())
-      if (row.startsWith(`${key}:`)) rowScrollMem.current.delete(row);
+    const rows = rowScrollMem.current;
+    for (const [row] of rowsNamedAfter(key, rows)) rows.delete(row);
   }, []);
 
   const playbackTop = stack[stack.length - 1];
@@ -697,6 +715,11 @@ export function ViewProvider({ children }: { children: ReactNode }) {
       ? withoutTrailingPlayers(stack).at(-1)!
       : playbackTop;
   const rootFrame = stack[0];
+  // The rows of a page that is still drawn read their places when they were built. By now the
+  // places are those of the page one came to, whichever way that was.
+  useLayoutEffect(() => {
+    window.dispatchEvent(new CustomEvent(FIND_ROW_PLACES));
+  }, [top]);
 
   const view: View = (() => {
     for (let i = stack.length - 1; i >= 0; i--) {
@@ -873,11 +896,15 @@ export function ViewProvider({ children }: { children: ReactNode }) {
         const next = preserveDock ? navigateUnderPreview(current, updater) : updater(current);
         const pages = previewPageStack(current);
         const page = previewPageStack(next).at(-1)!;
-        if (!pages.includes(page)) beginAtTop(page);
+        const left = pages.at(-1)!;
+        // The page one is on stays as it is, also when it gets a new frame, like one's own profile.
+        if (frameKey(page) === frameKey(left)) return next;
+        if (pages.includes(page)) returnTo(page);
+        else beginAtTop(page);
         return next;
       });
     },
-    [beginAtTop, clearForwardStack, saveScrollBeforeNavigation],
+    [beginAtTop, clearForwardStack, returnTo, saveScrollBeforeNavigation],
   );
 
   const exitPlayback = useCallback(() => {
