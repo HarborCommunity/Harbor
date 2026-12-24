@@ -99,7 +99,7 @@ export function AccountMenu({
     if (ref.current?.contains(document.activeElement))
       ref.current.querySelector<HTMLElement>("[aria-haspopup='menu']")?.focus();
   };
-  const positionClass = `${vpos} ${hpos}`;
+  const positionClass = `absolute ${vpos} ${hpos}`;
 
   const avatar = (size: "md" | "lg") => (
     <span className="relative inline-flex shrink-0">

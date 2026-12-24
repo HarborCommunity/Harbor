@@ -143,7 +143,7 @@ export function PersonRankRow({
           )}
         </div>
 
-        {/* By the card's own width: the side menu and the zoom take room the window knows nothing of. */}
+        {/* By the card's own width: the window does not know what the side menu takes of it. */}
         {ranked && (
           <div className="hidden shrink-0 flex-col gap-2.5 @[672px]:flex @[672px]:w-[184px] @[750px]:w-[248px] @max-[750px]:[&_button:nth-child(4)]:hidden">
             <RankLedger person={person} mode="micro" onOpenMeta={onOpenMeta} />

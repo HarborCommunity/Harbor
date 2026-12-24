@@ -1,17 +1,13 @@
-import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccountMenuFloating } from "@/chrome/account-menu/account-menu-floating";
 import { StatusPicker } from "@/chrome/sidebar/status-control";
+import { AnchoredMenu, type MenuAnchor } from "@/components/anchored-menu";
 import { NotificationCenter } from "@/components/notification-center/notification-center";
 import { useAuth } from "@/lib/auth";
 import { useActiveKid, useProfiles } from "@/lib/profiles";
 import { useSettings } from "@/lib/settings";
 import { isNuvioProviderActive } from "@/lib/nuvio/nuvio-client";
-import {
-  anchorFromElement,
-  openAccountMenu,
-  type AccountMenuAnchor,
-} from "@/lib/social/account-menu-open";
+import { anchorFromElement, openAccountMenu } from "@/lib/social/account-menu-open";
 import { openNotificationCenter } from "@/lib/social/notification-open";
 import {
   currentStatus,
@@ -121,57 +117,38 @@ function harborApi(): HarborApi | undefined {
 }
 
 function StatusPickerFloating() {
-  const [anchor, setAnchor] = useState<AccountMenuAnchor | null>(null);
+  const [anchor, setAnchor] = useState<MenuAnchor | null>(null);
+  const anchorRef = useMemo(() => ({ current: anchor }), [anchor]);
   const [current, setCurrent] = useState<PresenceStatus>(currentStatus);
-  const wrapRef = useRef<HTMLDivElement>(null);
+  const close = useCallback(() => setAnchor(null), []);
 
   useEffect(() => subscribeStatus(() => setCurrent(currentStatus())), []);
 
   useEffect(() => {
-    const onOpen = (e: Event) => {
-      const detail = (e as CustomEvent<AccountMenuAnchor>).detail;
-      setAnchor(detail ?? { bottom: 76, right: window.innerWidth - 18 });
-    };
+    const onOpen = (e: Event) => setAnchor(anchorFromElement((e as CustomEvent).detail));
     window.addEventListener(STATUS_EVENT, onOpen);
     return () => window.removeEventListener(STATUS_EVENT, onOpen);
   }, []);
 
-  useEffect(() => {
-    if (!anchor) return;
-    const onDown = (e: MouseEvent) => {
-      if (!wrapRef.current?.contains(e.target as Node)) setAnchor(null);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setAnchor(null);
-    };
-    document.addEventListener("mousedown", onDown);
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [anchor]);
-
-  if (!anchor) return null;
-  const top = Math.min(anchor.bottom + 6, window.innerHeight - 120);
-  const end = Math.max(12, window.innerWidth - anchor.right);
-
-  return createPortal(
-    <div ref={wrapRef} className="fixed z-[165] w-64" style={{ top, insetInlineEnd: end }}>
-      <div className="relative">
-        <StatusPicker
-          current={current}
-          placement="down"
-          align="end"
-          onPick={(s) => {
-            setStatus(s);
-            setAnchor(null);
-          }}
-          onClose={() => setAnchor(null)}
-        />
-      </div>
-    </div>,
-    document.body,
+  return (
+    <AnchoredMenu
+      anchorRef={anchorRef}
+      open={anchor !== null}
+      onClose={close}
+      width={256}
+      align="end"
+      backdrop={false}
+    >
+      <StatusPicker
+        current={current}
+        placement="flow"
+        onPick={(s) => {
+          setStatus(s);
+          close();
+        }}
+        onClose={close}
+      />
+    </AnchoredMenu>
   );
 }
 
@@ -241,9 +218,7 @@ export function ThemeChromeBridge() {
       if (statusDot) {
         e.preventDefault();
         e.stopPropagation();
-        window.dispatchEvent(
-          new CustomEvent(STATUS_EVENT, { detail: anchorFromElement(statusDot) }),
-        );
+        window.dispatchEvent(new CustomEvent(STATUS_EVENT, { detail: statusDot }));
         return;
       }
       const bell = t.closest("[data-harbor-notifications]");

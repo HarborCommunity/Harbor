@@ -69,7 +69,7 @@ test("a name is shown whole, and the card's own width decides what stands beside
     const beside = document.querySelector("[data-part='titles']")!.parentElement!;
     const conditions = [...beside.classList].filter((name) => name.includes(":"));
     assert.ok(conditions.length > 0);
-    // The window says nothing about the room: the side menu and the zoom take some of it.
+    // The window says nothing about the room: the side menu takes some of it.
     for (const condition of conditions) assert.ok(condition.startsWith("@"), condition);
   }
 });
