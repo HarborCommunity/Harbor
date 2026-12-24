@@ -1,4 +1,4 @@
-import { lruSet } from "./cache.ts";
+import { lruSet } from "./cache";
 
 /** How long a failed answer reads as "none for now" before the service is asked again. */
 const FAILED_FOR_MS = 60_000;
