@@ -269,6 +269,8 @@ export function subscribeInstalledAddons(onChange: () => void): () => void {
     // A Nuvio profile says so itself, once its list is there.
     "harbor:nuvio-addons-changed",
     "harbor:account-provider-changed",
+    // The account did not answer when it was asked first.
+    "harbor:account-addons-arrived",
   ];
   for (const event of events) window.addEventListener(event, onChange);
   return () => {

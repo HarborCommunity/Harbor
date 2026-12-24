@@ -157,10 +157,24 @@ async function call<T>(path: string, body: object): Promise<T | null> {
   }
 }
 
+/** Accounts that gave no list when last asked: the pages that wanted it went on without its add-ons. */
+const unanswered = new Set<string>();
+
+export const userAddonsMissing = (): boolean => unanswered.size > 0;
+
+const announce = (event: string): void => {
+  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(event));
+};
+
 /** Rejects when the account does not answer: whoever changes the list writes it back whole. */
 export async function userAddons(authKey: string): Promise<Addon[]> {
   const list = await getUserAddonsRaw(authKey);
-  if (!list) throw new Error("The account did not give its list of add-ons.");
+  if (!list) {
+    unanswered.add(authKey);
+    announce("harbor:account-addons-missing");
+    throw new Error("The account did not give its list of add-ons.");
+  }
+  if (unanswered.delete(authKey)) announce("harbor:account-addons-arrived");
   return list;
 }
 
@@ -185,6 +199,8 @@ export function invalidateUserAddons(): void {
 
 if (typeof window !== "undefined") {
   window.addEventListener("harbor:addons-changed", invalidateUserAddons);
+  // Every page asks anew for the next person.
+  window.addEventListener("harbor:active-profile-changed", () => unanswered.clear());
 }
 
 export function cachedUserAddons(authKey: string): Promise<Addon[]> {

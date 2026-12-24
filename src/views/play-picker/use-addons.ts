@@ -84,17 +84,18 @@ export function useAddons(
       const nuvioAddonMode = settings.nuvioAddonMode ?? "separate";
 
       const stremioKey = resolveEffectiveStremioAuthKey(authKey);
-      const stremioAddons =
+      const answer =
         (!isNuvio || nuvioAddonMode === "combined") && stremioKey
-          ? filterEnabled(await cachedUserAddons(stremioKey).catch(() => []))
+          ? await cachedUserAddons(stremioKey).catch(() => null)
           : [];
+      const stremioAddons = filterEnabled(answer ?? []);
       const nuvioAddons =
         (isNuvio || nuvioAddonMode === "combined") && isNuvioSignedIn()
           ? filterEnabled(await fetchNuvioAddons().catch(() => []))
           : [];
       const installed = filterEnabled(await fetchInstalledAddons().catch(() => []));
       if (cancelled) return;
-      if (!isNuvio || nuvioAddonMode === "combined") {
+      if (answer && (!isNuvio || nuvioAddonMode === "combined")) {
         recordStremioAddons(stremioAddons);
       }
       if (nuvioAddons.length > 0) recordNuvioAddons(nuvioAddons);

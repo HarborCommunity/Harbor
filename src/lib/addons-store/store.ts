@@ -62,17 +62,18 @@ export function useAddonsCatalog(adultsAllowed: boolean): {
 
       const local = await fetchInstalledAddons().catch(() => [] as Addon[]);
       const stremioKey = resolveEffectiveStremioAuthKey(authKey);
-      const stremio =
+      const answer =
         (!isNuvio || nuvioAddonMode === "combined") && stremioKey
-          ? await userAddons(stremioKey).catch(() => [] as Addon[])
+          ? await userAddons(stremioKey).catch(() => null)
           : [];
+      const stremio = answer ?? [];
       const nuvio =
         (isNuvio || nuvioAddonMode === "combined") && isNuvioSignedIn()
           ? await fetchNuvioAddons().catch(() => [] as Addon[])
           : [];
 
-      if (!isNuvio || nuvioAddonMode === "combined") {
-        recordStremioAddons(stremio);
+      if (answer && (!isNuvio || nuvioAddonMode === "combined")) {
+        recordStremioAddons(answer);
       }
       if (nuvio.length > 0) recordNuvioAddons(nuvio);
 
@@ -324,12 +325,14 @@ export function useAddonsCatalog(adultsAllowed: boolean): {
     window.addEventListener("harbor:nuvio-state-changed", onProfileChanged);
     window.addEventListener("harbor:nuvio-addons-changed", onProfileChanged);
     window.addEventListener("harbor:account-provider-changed", onProfileChanged);
+    window.addEventListener("harbor:account-addons-arrived", onProfileChanged);
     return () => {
       window.removeEventListener("harbor:active-profile-changed", onProfileChanged);
       window.removeEventListener("harbor:nuvio-profile-changed", onProfileChanged);
       window.removeEventListener("harbor:nuvio-state-changed", onProfileChanged);
       window.removeEventListener("harbor:nuvio-addons-changed", onProfileChanged);
       window.removeEventListener("harbor:account-provider-changed", onProfileChanged);
+      window.removeEventListener("harbor:account-addons-arrived", onProfileChanged);
     };
   }, []);
 

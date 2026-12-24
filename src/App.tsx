@@ -122,6 +122,7 @@ import { useFeaturedListsSync } from "@/lib/social/use-featured-sync";
 import { useRatingsSync } from "@/lib/social/use-ratings-sync";
 import { useActivitySync } from "@/lib/social/use-activity-sync";
 import { authToken, currentAuthor } from "@/lib/theme-auth";
+import { startAddonListRepair } from "@/lib/account/late-addon-list";
 import { startSessionRefresh } from "@/lib/account/session-refresh-runner";
 import { useAutoDownloadRunner } from "@/lib/auto-download/runner";
 import { RemindersRunner } from "@/lib/reminders-runner";
@@ -621,6 +622,7 @@ export function App({ onReady }: { onReady?: () => void }) {
                                                         <TogetherLocationPublisher />
                                                         <IdleAwayRunner />
                                                         <SessionRefreshRunner />
+                                                        <AddonListRepairRunner />
                                                         <StremioLeachedExpungeRunner />
                                                         <NuvioSyncLoopRunner />
                                                         <RemoteHostMount />
@@ -837,6 +839,11 @@ function MediaServerSyncRunner() {
 
 function SessionRefreshRunner() {
   useEffect(startSessionRefresh, []);
+  return null;
+}
+
+function AddonListRepairRunner() {
+  useEffect(startAddonListRepair, []);
   return null;
 }
 
