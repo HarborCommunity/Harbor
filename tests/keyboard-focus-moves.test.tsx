@@ -415,6 +415,23 @@ test("a choice at the end of its line is not skipped on the way to a wide one", 
   assert.equal(press("ArrowDown"), "allow");
 });
 
+test("choices that go on in a second line are not left from the first", async () => {
+  await show(
+    <>
+      <div>
+        <button id="all" data-at="30 100 90 40" />
+        <button id="history" data-at="130 100 90 40" />
+        <button id="stats" data-at="230 100 90 40" />
+        <button id="favorites" data-at="30 150 100 40" />
+      </div>
+      <button id="sort" data-at="230 220 90 40" />
+    </>,
+  );
+  document.getElementById("stats")!.focus();
+  assert.equal(press("ArrowDown"), "favorites");
+  assert.equal(press("ArrowDown"), "sort");
+});
+
 test("from a card the keys go to the next row of cards, not to the small button above it", async () => {
   await show(
     <>

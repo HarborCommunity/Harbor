@@ -1171,6 +1171,9 @@ function notPast(
     if (el === from || el === best) return false;
     const mid = getRect(el);
     if (mid.top < upper.bottom - 1 || mid.bottom > lower.top + 1) return false;
+    // Choices that go on in a second line: that line comes before what stands below them.
+    const alike = Math.abs(mid.bottom - mid.top - (src.bottom - src.top)) < 2;
+    if (alike && el.parentElement === from.parentElement) return true;
     if (dst.right - dst.left >= wide) return true;
     return mid.right - mid.left >= wide && overlap(src.left, src.right, mid.left, mid.right) > 0;
   });
