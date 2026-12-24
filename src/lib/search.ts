@@ -280,9 +280,13 @@ export async function searchAnime(
 export async function searchCinemeta(
   query: string,
   signal?: AbortSignal,
+  onUnanswered?: () => void,
 ): Promise<{ movies: Meta[]; series: Meta[] }> {
   signal?.throwIfAborted();
-  if (addonOnlyMetadata()) return { movies: [], series: [] };
+  if (addonOnlyMetadata()) {
+    onUnanswered?.();
+    return { movies: [], series: [] };
+  }
   const q = query.trim();
   if (q.length < 2) return { movies: [], series: [] };
   const fetchKind = async (type: "movie" | "series"): Promise<Meta[]> => {
@@ -290,8 +294,10 @@ export async function searchCinemeta(
     const res = await safeFetch(url, { headers: { Accept: "application/json" }, signal }).catch(
       () => null,
     );
-    if (!res || !res.ok) return [];
-    const data = (await res.json().catch(() => null)) as { metas?: Meta[] } | null;
+    const data = res?.ok
+      ? ((await res.json().catch(() => null)) as { metas?: Meta[] } | null)
+      : null;
+    if (!data) onUnanswered?.();
     return (data?.metas ?? []).slice(0, 12);
   };
   const [movies, series] = await Promise.all([fetchKind("movie"), fetchKind("series")]);
