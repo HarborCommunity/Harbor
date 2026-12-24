@@ -38,7 +38,8 @@ export function StatusPicker({
 }: {
   current: PresenceStatus;
   collapsed?: boolean;
-  placement?: "up" | "down";
+  /** "flow": where the box around it puts it, and it scrolls when that is too low. */
+  placement?: "up" | "down" | "flow";
   align?: "stretch" | "end" | "start";
   onPick: (s: PresenceStatus) => void;
 }) {
@@ -51,9 +52,10 @@ export function StatusPicker({
       : align === "start"
         ? "start-0 w-64"
         : "start-2 end-2 lg:start-4 lg:end-4";
+  const place = placement === "flow" ? "overflow-y-auto" : `absolute z-10 ${vpos} ${hpos}`;
   return (
     <div
-      className={`absolute z-10 overflow-hidden rounded-xl border border-edge bg-elevated shadow-[0_20px_40px_-10px_rgba(0,0,0,0.6)] ${vpos} ${hpos}`}
+      className={`overflow-hidden rounded-xl border border-edge bg-elevated shadow-[0_20px_40px_-10px_rgba(0,0,0,0.6)] ${place}`}
     >
       <div className="px-3.5 pb-1 pt-2.5 text-[10.5px] font-bold uppercase tracking-[0.16em] text-ink-subtle">
         {t("Set status")}

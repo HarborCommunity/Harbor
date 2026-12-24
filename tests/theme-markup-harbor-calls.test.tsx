@@ -124,6 +124,7 @@ async function fixture(markup: string) {
     "react/jsx-runtime": jsxRuntime,
     "@/chrome/account-menu/account-menu-floating": { AccountMenuFloating: nothing },
     "@/chrome/sidebar/status-control": { StatusPicker: nothing },
+    "@/components/anchored-menu": { AnchoredMenu: nothing },
     "@/components/notification-center/notification-center": { NotificationCenter: nothing },
     "@/lib/auth": { useAuth: () => ({ user: null }) },
     "@/lib/profiles": { useActiveKid: () => null, useProfiles: () => ({ activeProfile: null }) },

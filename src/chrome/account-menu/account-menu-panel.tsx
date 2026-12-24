@@ -143,7 +143,7 @@ export function AccountMenuPanel({
   return (
     <>
       <div
-        className={`harbor-profile-dropdown absolute z-40 overflow-hidden rounded-md bg-elevated ring-1 ring-edge shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)] ${positionClass}`}
+        className={`harbor-profile-dropdown z-40 overflow-hidden rounded-md bg-elevated ring-1 ring-edge shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)] ${positionClass}`}
       >
         {showHeader && (
           <div className="border-b border-edge-soft px-4 py-2.5">
@@ -258,7 +258,13 @@ export function AccountMenuPanel({
               </button>
             )}
             {author && (
-              <button onClick={() => requestOpenDm()} className={ITEM}>
+              <button
+                onClick={() => {
+                  requestOpenDm();
+                  setMenuOpen(false);
+                }}
+                className={ITEM}
+              >
                 <MessageSquare size={14} strokeWidth={2.2} />
                 {t("Messages")}
                 {dmUnread > 0 && <DmUnreadBadge count={dmUnread} className="ms-auto" />}

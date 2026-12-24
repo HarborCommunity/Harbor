@@ -30,12 +30,17 @@ function load(file: string, dependencies: Record<string, any>) {
 }
 
 async function fixture(harborSignedIn = false, stremioSignedIn = false, kid = false) {
-  const dom = new JSDOM("<div id='root'></div>", { url: "https://fixture.invalid" });
+  const dom = new JSDOM("<div id='root'></div>", {
+    url: "https://fixture.invalid",
+    pretendToBeVisual: true,
+  });
   Object.assign(globalThis, {
     window: dom.window,
     document: dom.window.document,
     localStorage: dom.window.localStorage,
     HTMLElement: dom.window.HTMLElement,
+    requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),
+    cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window),
     IS_REACT_ACT_ENVIRONMENT: true,
   });
   const profiles = [
@@ -77,6 +82,7 @@ async function fixture(harborSignedIn = false, stremioSignedIn = false, kid = fa
   const accountRequests: string[] = [];
   let dialogReturnFocus: HTMLElement | null | undefined;
   let signOuts = 0;
+  let openedMessages = 0;
   const dependencies: Record<string, any> = {
     react: React,
     "react/jsx-runtime": jsxRuntime,
@@ -165,7 +171,10 @@ async function fixture(harborSignedIn = false, stremioSignedIn = false, kid = fa
     },
     "@/lib/social/open-my-profile": { openMyProfile: async () => false },
     "@/lib/social/notification-open": { openNotificationCenter() {} },
-    "@/lib/social/dm-store": { requestOpenDm() {}, useDmUnreadBadgeCount: () => 0 },
+    "@/lib/social/dm-store": {
+      requestOpenDm: () => openedMessages++,
+      useDmUnreadBadgeCount: () => 0,
+    },
     "@/lib/window": {
       openUrl() {
         throw new Error("Unexpected external sign-in");
@@ -203,6 +212,7 @@ async function fixture(harborSignedIn = false, stremioSignedIn = false, kid = fa
   dependencies["@/lib/theme-auth"] = auth;
   const menuEvents = load("lib/social/account-menu-open.ts", dependencies);
   dependencies["@/lib/social/account-menu-open"] = menuEvents;
+  dependencies["@/components/anchored-menu"] = load("components/anchored-menu.tsx", dependencies);
   dependencies["./account-menu-parts"] = load(
     "chrome/account-menu/account-menu-parts.tsx",
     dependencies,
@@ -275,12 +285,10 @@ async function fixture(harborSignedIn = false, stremioSignedIn = false, kid = fa
     button,
     click,
     renderFloating: () => React.act(() => root.render(React.createElement(AccountMenuFloating))),
-    openFloating: (opener?: HTMLElement) =>
-      React.act(() =>
-        menuEvents.openAccountMenu(opener ? { bottom: 40, right: 40, opener } : null),
-      ),
+    openFloating: (opener?: HTMLElement) => React.act(() => menuEvents.openAccountMenu(opener)),
     dialogReturnFocus: () => dialogReturnFocus,
     signOuts: () => signOuts,
+    openedMessages: () => openedMessages,
     open: () => click(document.querySelector<HTMLButtonElement>("button")!),
     switchProfile: (index: number) =>
       React.act(() => {
@@ -543,6 +551,19 @@ test("a Harbor profile destination requiring authentication uses the same popup 
     assert.ok(document.querySelector("[aria-label='Harbor account'][role='dialog']"));
     assert.ok(f.dialogReturnFocus() === trigger, "the fallback retains its profile trigger");
     assert.equal(f.signOuts(), 0);
+  } finally {
+    await f.close();
+  }
+});
+
+test("Messages closes the menu it is opened from, as every other entry does", async () => {
+  const f = await fixture(true, false);
+  try {
+    await f.renderFloating();
+    await f.openFloating();
+    await f.click(f.button("Messages"));
+    assert.equal(f.openedMessages(), 1);
+    assert.ok(!document.querySelector(".harbor-profile-dropdown"));
   } finally {
     await f.close();
   }
