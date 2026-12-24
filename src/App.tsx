@@ -2469,7 +2469,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
             {!immersive && layout === "rail" && !settingsTop && (
               <div
                 aria-hidden
-                className="pointer-events-none absolute inset-x-0 top-0 z-10 h-20 bg-gradient-to-b from-canvas/90 via-canvas/40 to-transparent"
+                className="pointer-events-none absolute inset-x-0 top-0 z-[31] h-20 bg-gradient-to-b from-canvas/90 via-canvas/40 to-transparent"
               />
             )}
           </div>
