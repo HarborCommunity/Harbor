@@ -9,7 +9,7 @@ import { isScopedSplitFranchiseRoot } from "@/lib/streams/anime-identity-core";
 const MAX_WALK = 8;
 const rootCache = new Map<string, string>();
 const inflight = new Map<string, Promise<string>>();
-// The best root so far of a title whose walk was cut off. Never saved, asked again after a minute.
+// The best root so far of a title whose walk was cut off. Never saved, asked again later.
 const guesses = new Map<string, string>();
 const unfinished = recentFailures();
 

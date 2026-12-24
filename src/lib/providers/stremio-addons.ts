@@ -68,8 +68,11 @@ async function storedGet(key: string): Promise<{ at: number; data: unknown } | n
   return entry;
 }
 
+const failures = recentFailures();
+
 function writeCache(key: string, data: unknown): void {
   const entry = { at: Date.now(), data };
+  failures.answered(key);
   cache.delete(key);
   cache.set(key, entry);
   while (cache.size > MAX_CACHE_ENTRIES) {
@@ -81,10 +84,9 @@ function writeCache(key: string, data: unknown): void {
 }
 
 const revalidating = new Set<string>();
-const failures = recentFailures();
 const standIns = new Map<string, unknown>();
 
-/** `standIn` is shown while the store does not answer: never saved, and only for a minute. */
+/** `standIn` is shown while the store does not answer: never saved, and only for a short time. */
 async function cachedFetch<T>(
   key: string,
   fetcher: () => Promise<T>,

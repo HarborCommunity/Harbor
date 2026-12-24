@@ -396,7 +396,7 @@ function useWorkMeta(entry: WorkLike, preferSeries: boolean): Meta | null {
       void p.finally(() => workInflight.delete(key));
     }
     void p.then((m) => {
-      // null is also what an outage looks like, so it is asked again after a minute.
+      // null is also what an outage looks like, so it is asked again later.
       if (m) workCache.set(key, m);
       else workMisses.add(key);
       if (!cancelled) setV(m);

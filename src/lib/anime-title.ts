@@ -64,6 +64,7 @@ async function kitsuTitles(kitsuId: number): Promise<Record<string, string> | nu
       : null;
     if (kitsuTitlesCache.size >= KITSU_TITLES_MAX) kitsuTitlesCache.clear();
     kitsuTitlesCache.set(kitsuId, { v: titles, t: Date.now() });
+    kitsuTitlesFailures.answered(String(kitsuId));
     return titles;
   } catch {
     kitsuTitlesFailures.add(String(kitsuId));

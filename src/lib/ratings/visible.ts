@@ -24,6 +24,7 @@ export function ratingsVisible(handle: string): Promise<boolean> {
   const p = fetchUserRatings(handle)
     .then((page) => {
       const visible = page.items.length > 0;
+      failures.answered(key);
       cache.set(key, { at: Date.now(), value: visible });
       return visible;
     })

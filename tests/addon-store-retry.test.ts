@@ -47,6 +47,26 @@ for (const [name, failure] of FAILURES) {
   });
 }
 
+test("each hiccup of the store is over after a minute, also when there was one before", async (t) => {
+  t.mock.method(console, "warn", () => {});
+  t.mock.timers.enable({ apis: ["Date"], now: HOUR });
+  const service = flaky(down(), json(good), down(), json(good));
+  const { listAddons } = store(service);
+  const visit = async () => {
+    await listAddons();
+    await settled();
+  };
+  await visit();
+  t.mock.timers.tick(LATER);
+  await visit();
+  t.mock.timers.tick(24 * HOUR);
+  await visit();
+  assert.equal(service.asked.length, 3);
+  t.mock.timers.tick(LATER);
+  await visit();
+  assert.equal(service.asked.length, 4);
+});
+
 test("a failed refresh does not put the spare list over the real one", async (t) => {
   t.mock.method(console, "warn", () => {});
   t.mock.timers.enable({ apis: ["Date"], now: 10 * HOUR });

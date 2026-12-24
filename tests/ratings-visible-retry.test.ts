@@ -23,6 +23,19 @@ for (const status of [503, 429]) {
   });
 }
 
+test("each hiccup is over after a minute, also when there was one before", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1_000 });
+  const service = flaky(refused(503), { items: [1] }, refused(503), { items: [] });
+  const ask = visible(service);
+  await ask("ann");
+  t.mock.timers.tick(LATER);
+  await ask("ann");
+  t.mock.timers.tick(6 * LATER);
+  assert.equal(await ask("ann"), true);
+  t.mock.timers.tick(LATER);
+  assert.equal(await ask("ann"), false);
+});
+
 test("a refusal still counts as hidden", async (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: 1_000 });
   const service = flaky(refused(403));
