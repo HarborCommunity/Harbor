@@ -984,12 +984,12 @@ test("the episode that follows in the same player has a place of its own", () =>
 
 test("a stream that breaks off and never comes back when opened again is given up", () => {
   const h = running({ instantPlay: false });
-  h.runTimeouts(75000);
+  h.runTimeouts(70000);
   h.render({ snap: early });
   h.clock(0);
   h.render({ snap: { ...emptySnapshot, status: "loading" } });
   assert.equal(h.render().sourceError, null);
-  h.runTimeouts(75000);
+  h.runTimeouts(70000);
   assert.ok(h.render().sourceError);
   assert.equal(h.render().placeMs, 42_000);
 });
@@ -1001,7 +1001,7 @@ test("a stream that comes back after a break may go on", () => {
   h.render({
     snap: { ...emptySnapshot, status: "playing", firstFrameReady: true, durationSec: 900 },
   });
-  h.runTimeouts(75000);
+  h.runTimeouts(70000);
   assert.equal(h.render().sourceError, null);
 });
 
@@ -1101,7 +1101,7 @@ test("a refusal that is told before the start is still known when time runs out"
   const h = recoveryHarness();
   h.render({ instantPlay: false });
   h.render({ snap: { ...emptySnapshot, status: "loading", errorHttpStatus: 403 } });
-  h.runTimeouts(75000);
+  h.runTimeouts(70000);
   assert.equal(h.render().sourceError?.status, 403);
 });
 
