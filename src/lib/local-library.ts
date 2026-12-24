@@ -34,6 +34,7 @@ export type LocalEntry = {
   episode?: number | null;
   episodeEnd?: number | null;
   addedAt: number;
+  /** true: the scan was unsure. false: somebody chose the title by hand, and no scan replaces it. */
   needsReview?: boolean;
   isAnime?: boolean;
   source?: "tmdb" | "nfo";
@@ -212,6 +213,42 @@ export function findLocalEpisode(
   );
 }
 
+const hasTitleId = (entry: LocalEntry) => entry.tmdbId != null || entry.imdbId != null;
+
+const isSameTitle = (a: LocalEntry, b: LocalEntry) =>
+  a.tmdbId != null && b.tmdbId != null
+    ? a.tmdbId === b.tmdbId
+    : a.imdbId != null && a.imdbId === b.imdbId;
+
+/** A scan that finds a known file again never knows less about its title than before: a lookup
+ *  that failed looks just like a title that does not exist. */
+function rescanned(known: LocalEntry | undefined, found: LocalEntry): LocalEntry {
+  if (!known) return found;
+  const file = {
+    filename: found.filename,
+    resolution: found.resolution,
+    size: found.size,
+    folder: found.folder ?? known.folder,
+    subtitlePaths: found.subtitlePaths,
+  };
+  if (known.needsReview === false) return { ...known, ...file };
+  if (!hasTitleId(known)) return found;
+  if (!hasTitleId(found)) {
+    return { ...known, ...file, localArt: found.localArt ?? known.localArt };
+  }
+  if (!isSameTitle(known, found)) return found;
+  return {
+    ...found,
+    tmdbId: found.tmdbId ?? known.tmdbId,
+    imdbId: found.imdbId ?? known.imdbId,
+    poster: found.poster ?? known.poster,
+    rating: found.rating ?? known.rating,
+    runtime: found.runtime ?? known.runtime,
+    genres: found.genres ?? known.genres,
+    isAnime: found.isAnime ?? known.isAnime,
+  };
+}
+
 export function addLocalEntries(entries: LocalEntry[], restoreRemoved = false): number {
   if (entries.length === 0) return 0;
   let added = 0;
@@ -223,7 +260,7 @@ export function addLocalEntries(entries: LocalEntry[], restoreRemoved = false): 
     added = accepted.length;
     if (!added) return existing;
     const byPath = new Map(existing.map((e) => [e.path, e]));
-    for (const e of accepted) byPath.set(e.path, e);
+    for (const e of accepted) byPath.set(e.path, rescanned(byPath.get(e.path), e));
     return Array.from(byPath.values()).sort((a, b) => b.addedAt - a.addedAt);
   });
   return added;
