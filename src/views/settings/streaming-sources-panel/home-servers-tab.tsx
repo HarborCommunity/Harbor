@@ -601,7 +601,7 @@ function TokenHelpButton({ open, setOpen }: { open: boolean; setOpen: (open: boo
               width: Math.min(340, window.innerWidth - 24),
               ...(box.below
                 ? { top: box.top, maxHeight: Math.max(120, window.innerHeight - box.top - 12) }
-                : { bottom: Math.max(12, window.innerHeight - box.top) }),
+                : { bottom: window.innerHeight - box.top, maxHeight: box.top - 12 }),
             }}
             className={`z-[10000] overflow-y-auto animate-menu-in rounded-[10px] bg-elevated p-4 text-[15.5px] leading-[22px] text-ink-muted ring-1 ring-edge ${
               box.below ? "origin-top" : "origin-bottom"
