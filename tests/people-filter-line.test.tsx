@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { evaluateModule, withDomPage } from "./helpers/module-dom.ts";
 
 const part = (name: string) => () => <div data-part={name} />;
@@ -49,7 +50,7 @@ const { PeopleView } = evaluateModule("src/views/people.tsx", {
   "./people/people-filter-bar": {
     PeopleFilterBar: (props: typeof filters) => {
       filters = props;
-      return <div data-part="filters" />;
+      return <div data-part="filters">{createPortal(<div data-part="menu" />, document.body)}</div>;
     },
   },
   "./people/people-rank-list": {
@@ -164,15 +165,43 @@ test("after the list has come the page is the person's own to scroll", async () 
   });
 });
 
-test("whoever scrolls on while the list loads is not pulled back", async () => {
-  await scrolledPage(3000, async (_tabsTop, act, page) => {
+const inWindow = (type: string) => new (globalThis as any).window.Event(type, { bubbles: true });
+
+for (const [how, move] of [
+  [
+    "the wheel over the list",
+    (page) => page.querySelector('[data-part="list"]')!.dispatchEvent(inWindow("wheel")),
+  ],
+  [
+    "a finger on the list",
+    (page) => page.querySelector('[data-part="list"]')!.dispatchEvent(inWindow("touchmove")),
+  ],
+  // A press on the scroll bar is a press on the page itself.
+  ["the scroll bar", (page) => page.dispatchEvent(inWindow("pointerdown"))],
+] as [string, (page: HTMLElement) => void][]) {
+  test(`whoever scrolls on with ${how} while the list loads is not pulled back`, async () => {
+    await scrolledPage(3000, async (_tabsTop, act, page) => {
+      await act(() => filters.onDept("Directing"));
+      await act(() => move(page));
+      page.scrollTop = 1500;
+      await act(() => answer({ status: "ready", people: [...PEOPLE] }));
+      assert.equal(page.scrollTop, 1500);
+    });
+  });
+}
+
+test("opening the next filter while the list loads leaves the tabs in view", async () => {
+  await scrolledPage(3000, async (tabsTop, act, page) => {
     await act(() => filters.onDept("Directing"));
     await act(
       () =>
-        void page.dispatchEvent(new (globalThis as any).window.Event("wheel", { bubbles: true })),
+        void page.querySelector('[data-part="filters"]')!.dispatchEvent(inWindow("pointerdown")),
     );
-    page.scrollTop = 1500;
+    // Its menu hangs on the window, but React passes the wheel in it on to the page.
+    await act(
+      () => void document.querySelector('[data-part="menu"]')!.dispatchEvent(inWindow("wheel")),
+    );
     await act(() => answer({ status: "ready", people: [...PEOPLE] }));
-    assert.equal(page.scrollTop, 1500);
+    assert.equal(tabsTop(), 80);
   });
 });

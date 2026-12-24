@@ -1,4 +1,4 @@
-import { type RefObject, useLayoutEffect, useRef } from "react";
+import { type RefObject, type SyntheticEvent, useLayoutEffect, useRef } from "react";
 
 /** The tabs come to stand here, right below the search bar that lies over every page. */
 const BELOW_SEARCH = 80;
@@ -19,6 +19,14 @@ export function useTabsPlace(
 ) {
   const tabsRef = useRef<HTMLDivElement>(null);
   const choice = useRef<Choice | null>(null);
+  // Only for scrolling on the page itself: a press in it may be on the next filter, and the menus of
+  // the filters lie outside of it, though React passes their events on. The page's own scroll bar is
+  // no element, a press on it names the page.
+  const letGo = ({ type, target, currentTarget }: SyntheticEvent<HTMLElement>) => {
+    const scrolls =
+      type === "pointerdown" ? target === currentTarget : currentTarget.contains(target as Node);
+    if (scrolls) choice.current = null;
+  };
 
   useLayoutEffect(() => {
     const page = scrollRef.current;
@@ -36,8 +44,7 @@ export function useTabsPlace(
       const top = tabsRef.current?.getBoundingClientRect().top ?? BELOW_SEARCH;
       choice.current = { top: Math.max(top, BELOW_SEARCH), list, people };
     },
-    letGo: () => {
-      choice.current = null;
-    },
+    /** For the page: whoever scrolls it meanwhile is not pulled back. */
+    whenScrolled: { onWheel: letGo, onTouchMove: letGo, onPointerDown: letGo },
   };
 }

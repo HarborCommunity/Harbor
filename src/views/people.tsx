@@ -115,7 +115,7 @@ export function PeopleView({ init }: { init: PeopleInit }) {
     country: source === "harbor" ? serverCountry : null,
     nonce: reloadNonce,
   });
-  const { tabsRef, hold, letGo } = useTabsPlace(scrollRef, {
+  const { tabsRef, hold, whenScrolled } = useTabsPlace(scrollRef, {
     list: `${source}\u0000${dept}\u0000${source === "harbor" ? serverCountry : ""}`,
     people,
     loading: status === "loading",
@@ -170,7 +170,7 @@ export function PeopleView({ init }: { init: PeopleInit }) {
   return (
     <main
       ref={scrollRef}
-      onWheel={letGo}
+      {...whenScrolled}
       className="absolute inset-0 z-40 overflow-y-auto bg-canvas"
     >
       <div className="relative isolate">
