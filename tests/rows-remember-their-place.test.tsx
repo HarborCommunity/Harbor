@@ -133,13 +133,53 @@ test("each studio has places of its own", async () => {
   assert.ok(!keys.includes(undefined));
 });
 
-test("each row on a person's page has a place of its own", () => {
-  const page = readFileSync("src/views/person.tsx", "utf8");
-  const rows = page.match(/<(FilmRow|Row|TopPerformancesRow|CollaboratorRail)\s/g)!;
-  const keys = [...page.matchAll(/scrollKey=\{`person:\$\{personId\}:([a-z-]+)`\}/g)];
-  assert.equal(rows.length, 14);
-  assert.equal(new Set(keys.map(([, name]) => name)).size, rows.length);
-});
+test("each row on a person's page has a place of its own", () =>
+  withDomPage(async (page) => {
+    const groups = ["movies", "shows", "directing", "writing", "producing", "cinematography"];
+    groups.push("editing", "productionDesign", "costume", "otherCrew");
+    const film = Object.fromEntries(groups.map((group) => [group, [{}]]));
+    const person = { knownForDepartment: "Acting", cast: [{}], crew: [] };
+    const keys: string[] = [];
+    const row = ({ scrollKey }: { scrollKey: string }) => {
+      keys.push(scrollKey);
+      return null;
+    };
+    const { PersonView } = evaluateModule(
+      "src/views/person.tsx",
+      withEmptyParts({
+        "@/components/row": { Row: row },
+        "./person/film-row": { FilmRow: row },
+        "./person/collaborator-rail": { CollaboratorRail: row },
+        "./person/top-performances-row": { TopPerformancesRow: row },
+        "./person/ranked-person": { rankedPerson: () => ({ titles: TITLES }) },
+        "./person/filmography-rank": { TOP_PERFORMANCE_MIN: 1, rankByRating: () => [{}] },
+        "./person/filmography-groups": {
+          buildFilmography: () => ({ ...film, total: 1, shownTotal: 1 }),
+          signatureFilms: () => [],
+        },
+        "./person/person-utils": { dedupe: same, dedupeByMedia: same },
+        "@/lib/awards-history": { mergeBundledPersonAwards: () => [] },
+        "@/lib/i18n": { useT: () => (text: string) => text },
+        "@/lib/movie-watched": { subscribeMovieWatched: () => () => {} },
+        "@/lib/providers/tmdb": { tmdbPersonCached: (id: number) => (id > 8 ? null : person) },
+        "@/lib/providers/wikidata": { awardSummary: () => [] },
+        "@/lib/rankings": { useRankings: () => ({ rank: () => null }) },
+        "@/lib/tmdb-page-settings": { useTmdbPageSettings: () => ({ tmdbKey: "" }) },
+        "@/lib/top-rank-modal": { useTopRankModal: () => ({}) },
+        "@/lib/view": { useScrollMemory: () => {}, useView: () => ({}) },
+      }),
+    );
+    // Two people of TMDB with every kind of row, and two that only a ranking knows.
+    const seen = [];
+    for (const id of [7, 8, 9, 10]) {
+      keys.length = 0;
+      await page.render(<PersonView key={id} personId={id} />);
+      seen.push(...new Set(keys));
+      assert.ok(!keys.includes(undefined as never));
+    }
+    assert.equal(seen.length, 4 * 13);
+    assert.equal(new Set(seen).size, seen.length);
+  }));
 
 test("a row with arrows of its own is found where it was left, in both directions", () =>
   withDomPage(async (page) => {
