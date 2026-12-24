@@ -11,23 +11,22 @@ let imdbLoaded = false;
 let imdbSaveTimer: number | null = null;
 
 const RETRY_MS = 60_000;
-/** Ids TMDB gave no answer about. They count as "none" for a minute, so that nothing waits for them. */
-const unanswered = new Map<string, { key: string; until: number }>();
+/** Ids TMDB gave no answer about. They count as "none", so that nothing on screen waits for them. */
+const unanswered = new Map<string, { key: string; retryAt: number }>();
 
-function known(
-  ids: Map<string, string | null>,
-  id: string,
-  key?: string,
-): string | null | undefined {
+function known(ids: Map<string, string | null>, id: string): string | null | undefined {
   const value = ids.get(id);
-  if (value !== undefined) return value;
+  return value === undefined && unanswered.has(id) ? null : value;
+}
+
+/** Whether TMDB just failed to answer about this id. Another key may well get the answer. */
+function failedLately(id: string, key: string): boolean {
   const miss = unanswered.get(id);
-  // Another key may well get the answer, so whoever asks with one does not wait.
-  return miss && miss.until > Date.now() && (!key || key === miss.key) ? null : undefined;
+  return miss?.key === key && miss.retryAt > Date.now();
 }
 
 function noAnswer(id: string, key: string, notify: (id: string) => void): null {
-  lruSet(unanswered, id, { key, until: Date.now() + RETRY_MS }, IMDB_CACHE_MAX);
+  lruSet(unanswered, id, { key, retryAt: Date.now() + RETRY_MS }, IMDB_CACHE_MAX);
   notify(id);
   return null;
 }
@@ -102,8 +101,8 @@ export async function tmdbImdbId(key: string, metaId: string): Promise<string | 
   if (!match) return null;
   const [, kind, id] = match;
   loadImdbCache();
-  const cached = known(imdbCache, metaId, key);
-  if (cached !== undefined) return cached;
+  const cached = imdbCache.get(metaId);
+  if (cached !== undefined || failedLately(metaId, key)) return cached ?? null;
   if (inflightImdb.has(metaId)) return inflightImdb.get(metaId)!;
   const p = (async () => {
     const data = await get<{ imdb_id?: string | null }>(key, `${kind}/${id}/external_ids`);
@@ -209,8 +208,8 @@ export async function tmdbIdFromImdb(
 ): Promise<string | null> {
   if (!imdbId.startsWith("tt") || !key) return null;
   loadTmdbCache();
-  const cached = known(tmdbCache, imdbId, key);
-  if (cached !== undefined) return cached;
+  const cached = tmdbCache.get(imdbId);
+  if (cached !== undefined || failedLately(imdbId, key)) return cached ?? null;
   if (inflightTmdb.has(imdbId)) return inflightTmdb.get(imdbId)!;
   const p = (async () => {
     const data = await get<{
