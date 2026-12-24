@@ -5,27 +5,50 @@ import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
 import { useLogoTone } from "@/lib/logo-tone";
 
+/** `held`: a picture can still come, so its room is kept from the start. */
+type BrandArt = CompanyArt & { held: boolean; loading: boolean };
+
 const EMPTY: CompanyArt = { logo: null, backdrop: null, count: 0, span: "" };
 
-export function useBrandArt(
-  id: BrowseId,
-  mediaType: "movie" | "tv",
-  brand: BrowseKind,
-): CompanyArt {
+export function useBrandArt(id: BrowseId, mediaType: "movie" | "tv", brand: BrowseKind): BrandArt {
   const { settings } = useSettings();
   const [art, setArt] = useState<CompanyArt>(EMPTY);
+  const held = !!settings.tmdbKey && !!id;
+  const [loading, setLoading] = useState(held);
   useEffect(() => {
     setArt(EMPTY);
+    setLoading(held);
     if (!settings.tmdbKey || !id) return;
     let alive = true;
-    void tmdbCompanyArt(settings.tmdbKey, id, mediaType, brand).then((a) => {
-      if (alive) setArt(a);
-    });
+    void tmdbCompanyArt(settings.tmdbKey, id, mediaType, brand)
+      .then((a) => {
+        if (alive) setArt(a);
+      })
+      .finally(() => {
+        if (alive) setLoading(false);
+      });
     return () => {
       alive = false;
     };
-  }, [settings.tmdbKey, id, mediaType, brand]);
-  return art;
+  }, [settings.tmdbKey, id, mediaType, brand, held]);
+  return { ...art, held, loading };
+}
+
+function usePicture(src: string | null): "none" | "loading" | "there" | "failed" {
+  const [done, setDone] = useState<{ src: string; end: "there" | "failed" } | null>(null);
+  useEffect(() => {
+    if (!src) return;
+    const img = new Image();
+    img.onload = () => setDone({ src, end: "there" });
+    img.onerror = () => setDone({ src, end: "failed" });
+    img.src = src;
+    return () => {
+      img.onload = null;
+      img.onerror = null;
+    };
+  }, [src]);
+  if (!src) return "none";
+  return done?.src === src ? done.end : "loading";
 }
 
 export function BrandHero({
@@ -35,7 +58,7 @@ export function BrandHero({
   subtitle,
   children,
 }: {
-  art: CompanyArt;
+  art: BrandArt;
   kicker: string;
   title: string;
   subtitle: string;
@@ -43,16 +66,11 @@ export function BrandHero({
 }) {
   const t = useT();
   const tone = useLogoTone(art.logo);
-  const [lit, setLit] = useState(false);
-  useEffect(() => {
-    if (!art.backdrop) return;
-    const img = new Image();
-    img.onload = () => setLit(true);
-    img.src = art.backdrop;
-    return () => {
-      img.onload = null;
-    };
-  }, [art.backdrop]);
+  const lit = usePicture(art.backdrop) === "there";
+  const logo = usePicture(art.logo);
+  const showsLogo = logo === "there" && tone !== null;
+  // A logo is higher than the name it replaces, so the word above them comes when that is settled.
+  const waiting = art.loading || logo === "loading" || (logo === "there" && !showsLogo);
 
   const facts = [
     art.count > 0 ? t("{n} titles", { n: art.count.toLocaleString() }) : "",
@@ -60,7 +78,7 @@ export function BrandHero({
   ].filter(Boolean);
 
   return (
-    <div className={`brand-hero ${art.backdrop ? "has-art" : ""}`}>
+    <div className={`brand-hero ${art.held ? "is-held" : ""}`}>
       {art.backdrop && (
         <div
           aria-hidden
@@ -71,18 +89,20 @@ export function BrandHero({
       <div aria-hidden className="brand-hero-scrim" />
       <div aria-hidden className="brand-hero-side" />
       <div className="brand-hero-body">
-        <span className="brand-hero-kicker">{kicker}</span>
-        {art.logo ? (
+        <span className={`brand-hero-kicker ${waiting ? "is-waiting" : ""}`}>{kicker}</span>
+        {art.logo && showsLogo ? (
           <img
             src={art.logo}
             alt={title}
-            className={`brand-hero-logo ${tone ? `is-${tone}` : "is-measuring"}`}
+            className={`brand-hero-logo is-${tone}`}
             draggable={false}
           />
         ) : (
           <h1 className="brand-hero-title">{title}</h1>
         )}
-        {facts.length > 0 && <span className="brand-hero-facts">{facts.join(" · ")}</span>}
+        {(art.held || facts.length > 0) && (
+          <span className="brand-hero-facts">{facts.join(" · ")}</span>
+        )}
         <p className="brand-hero-sub">{subtitle}</p>
         {children}
       </div>

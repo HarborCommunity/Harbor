@@ -11,12 +11,12 @@ import { Rails } from "./rails";
 type CountryFilter = MetaFilter & { kind: "country" };
 
 export function CountryBody({ filter }: { filter: CountryFilter }) {
-  const { details, stats } = useBrandStats(filter);
+  const { details, stats, loading } = useBrandStats(filter);
   const canon = useCountryCanon(filter.iso, filter.mediaType);
   const people = useCountryPeople(filter.iso);
   return (
     <>
-      <BrandFacts filter={filter} details={details} stats={stats} />
+      <BrandFacts filter={filter} details={details} stats={stats} loading={loading} />
       <CountryCanon name={filter.name} mediaType={filter.mediaType} titles={canon} />
       <Rails filter={filter} />
       {stats && filter.mediaType === "movie" && <BoxOfficeRail stats={stats} />}
