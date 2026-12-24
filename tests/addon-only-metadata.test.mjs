@@ -395,6 +395,7 @@ test("addon Top Match follows metadata priority and matches the configured insta
   const { addonsBeforeTmdb, addonTopMatch, prioritizedTopMatch } = load("search-top-match.ts", {
     "./addon-configuration-key": { addonConfigurationKey: key },
     "./metadata-addons": metadata,
+    "./music/search-normalize": {},
     "./search-query": { normalizeSearchQuery: (q) => q.trim().toLowerCase() },
   });
   const first = metaAddon("first"),
