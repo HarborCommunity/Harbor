@@ -3,12 +3,16 @@ import { registerHooks } from "node:module";
 import { useState, type ReactNode } from "react";
 import { act, renderElement } from "./picker-dom.tsx";
 
-// Two modules that only Vite can load. No window needs what is in them to be opened or closed.
+// Modules that Node cannot load by itself. No window needs what is in them to be opened or closed.
 const EMPTY: [end: string, source: string][] = [
   ["/gifenc.js", "export const GIFEncoder = null, quantize = null, applyPalette = null;"],
   [
     "/settings/set-icon.tsx",
     "export const SetIcon = () => null; export const setIconComponent = () => SetIcon;",
+  ],
+  [
+    "/lib/mal/client.ts",
+    "export class MalApiError extends Error {} export const malRequest = () => new Promise(() => {});",
   ],
 ];
 registerHooks({

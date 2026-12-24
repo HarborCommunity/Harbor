@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { House, Search, Star, X } from "lucide-react";
+import { TvMenuKeys } from "@/components/tv-modal-close";
 import { useT, useUiLanguage } from "@/lib/i18n";
 import { useSettings } from "@/lib/settings";
 import { DEFAULT_SPORTS_LEAGUES, getLeagueLabel } from "@/lib/sports/espn";
@@ -118,7 +119,14 @@ export function TeamPicker({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="animate-modal-in flex max-h-[86vh] w-full max-w-[1120px] flex-col overflow-hidden rounded-lg border border-edge-soft bg-elevated shadow-[0_24px_60px_-18px_rgba(0,0,0,0.7)]">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("Your teams")}
+        data-tv-focus-scope
+        className="animate-modal-in flex max-h-[86vh] w-full max-w-[1120px] flex-col overflow-hidden rounded-lg border border-edge-soft bg-elevated shadow-[0_24px_60px_-18px_rgba(0,0,0,0.7)]"
+      >
+        <TvMenuKeys onClose={onClose} />
         <div className="flex items-center justify-between gap-3 px-5 pb-3 pt-4">
           <div className="flex flex-col gap-0.5">
             <h2 className="text-[14px] font-semibold tracking-tight text-ink">{t("Your teams")}</h2>
@@ -145,6 +153,7 @@ export function TeamPicker({
               className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-ink-subtle"
             />
             <input
+              data-tv-initial-focus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t("Search teams")}
