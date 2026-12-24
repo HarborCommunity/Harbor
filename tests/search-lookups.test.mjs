@@ -712,3 +712,46 @@ test("the exact name waits until it is known which add-ons there are", async (t)
   await search.answer("addons");
   assert.equal(search.results().topMatch?.meta.name, "Dune");
 });
+
+test("results say whether the first place can still be taken", async (t) => {
+  await t.test("until the films, the anime and the add-ons have answered", async (t) => {
+    const search = await mountSearch(t, {
+      addons: [{ transportUrl: "https://titles.example", manifest: { id: "titles" } }],
+    });
+    await search.installation({});
+    await search.search("arrakis");
+    await search.answer("cinemeta", DUNE);
+    assert.equal(search.results().topMatchPending, true);
+    await search.answer("tmdb", { ...NOTHING.tmdb, query: "arrakis" });
+    await search.answer("anime");
+    assert.equal(search.results().topMatchPending, true, "an add-on ranks titles as well");
+    await search.answer("addons");
+    assert.equal(search.results().topMatchPending, false);
+    assert.equal(search.results().topMatch, null);
+  });
+  await t.test("not for an add-on that only has lists", async (t) => {
+    const search = await mountSearch(t);
+    await search.installation({});
+    await search.search("arrakis");
+    await search.answer("cinemeta", DUNE);
+    await search.answer("tmdb", { ...NOTHING.tmdb, query: "arrakis" });
+    assert.equal(search.results().topMatchPending, true, "an anime can get it");
+    await search.answer("anime");
+    assert.equal(search.results().topMatchPending, false);
+  });
+  await t.test("while the films are out, though the anime have answered", async (t) => {
+    const search = await mountSearch(t);
+    await search.installation({});
+    await search.search("arrakis");
+    await search.answer("cinemeta", DUNE);
+    await search.answer("anime");
+    assert.equal(search.results().topMatchPending, true);
+  });
+  await t.test("no longer when a title has it", async (t) => {
+    const search = await mountSearch(t, { settings: { searchTmdbTopMatch: true } });
+    await search.installation({});
+    await search.search("dune");
+    await search.answer("tmdb", tmdb(film("tt4", "Dune")));
+    assert.equal(search.results().topMatchPending, false);
+  });
+});

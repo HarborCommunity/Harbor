@@ -396,6 +396,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
       let found = false;
       const filmsPending = new Set(["tmdb", "cinemeta"]);
       let animePending = true;
+      let addonsPending = true;
       let animeFirst: SearchResults["topMatch"] = null;
       let firstPlace: SearchResults["topMatch"] = null;
       const publish = () => {
@@ -500,12 +501,16 @@ export function SearchProvider({ children }: { children: ReactNode }) {
           topMatch = exactTopMatch(dropAnime(acc.cine.movies), dropAnime(acc.cine.series), trimmed);
         }
         firstPlace = topMatch;
+        const topMatchPending =
+          !topMatch &&
+          (filmsPending.size > 0 || animePending || (addonsPending && hasMetadataAddon !== false));
         const next: SearchResults = {
           ...base,
           topMatch:
             settings.hideContent.anime && topMatch && metaLooksAnime(topMatch.meta)
               ? null
               : topMatch,
+          topMatchPending,
           movies: mergedMovies,
           series: mergedSeries,
           liveTv,
@@ -563,6 +568,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
       });
       void addonPromise.then((a) => {
         acc.addon = a;
+        addonsPending = false;
         publish();
       });
       void cinemetaPromise.then((c) => {
