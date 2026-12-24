@@ -656,6 +656,8 @@ export function Row({
   const prevAnchorRef = useRef(scrollAnchorKey);
   const prevMemoryRef = useRef(memoryKey);
   const restoredRef = useRef(false);
+  // The saved place lies beyond the cards that are here: `at` is as far as they reach.
+  const beyondRef = useRef<{ place: number; at: number } | null>(null);
   const userInteractedRef = useRef(false);
   useEffect(() => {
     scheduleMeasure();
@@ -681,18 +683,27 @@ export function Row({
     if (!trackEl || cellWidth == null) return;
     // Without a name it shows loading boxes. Titles can go back to them, and come again.
     if (!memoryKey) restoredRef.current = false;
+    const goTo = (place: number) => {
+      const target = Math.min(place, Math.max(0, trackEl.scrollWidth - trackEl.clientWidth));
+      writePos(trackEl, target);
+      beyondRef.current = target < place ? { place, at: target } : null;
+    };
     if (memoryKey && !restoredRef.current && childCount > 0) {
       const n = recallRowScroll(memoryKey);
       // A fresh track is already at zero. Only a saved nonzero position needs
       // synchronous geometry before paint; reading every new track forces layout.
-      if (n != null && n > 0) {
-        const max = trackEl.scrollWidth - trackEl.clientWidth;
-        const target = max > 0 ? Math.min(n, max) : 0;
-        writePos(trackEl, target);
-      }
+      if (n != null && n > 0) goTo(n);
       restoredRef.current = true;
       // A restored position is intentional even if another page of cards arrives later.
       userInteractedRef.current = n != null && n > 0;
+      return;
+    }
+    const beyond = beyondRef.current;
+    if (beyond) {
+      // More cards have come. Whoever has moved the row since then keeps the place they chose.
+      if (Math.abs(lastScrollPosRef.current - beyond.at) < strideRef.current / 2)
+        goTo(beyond.place);
+      else beyondRef.current = null;
       return;
     }
     if (!userInteractedRef.current && lastScrollPosRef.current !== 0) {
@@ -795,6 +806,7 @@ export function Row({
         writePos(track, 0);
         if (memoryKey) rememberRowScroll(memoryKey, 0);
         userInteractedRef.current = false;
+        beyondRef.current = null;
       });
     };
     window.addEventListener("harbor:reset-row-scrolls", onReset);
@@ -935,6 +947,7 @@ export function Row({
     }
     if (memoryKey) rememberRowScroll(memoryKey, 0);
     userInteractedRef.current = false;
+    beyondRef.current = null;
   }, [scrollAnchorKey, memoryKey, rememberRowScroll]);
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {

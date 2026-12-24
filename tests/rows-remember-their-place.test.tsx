@@ -229,9 +229,17 @@ test("a row with arrows of its own is found where it was left, in both direction
     }
   }));
 
-test("titles that come, go and come again find the row where it was left", () =>
+/** A real row whose track is as wide as its cards; `draw` gives it cards, `place` is what is kept. */
+const withRow = (
+  sideways: number,
+  run: (row: {
+    draw: (cards: number, scrollKey?: string) => Promise<void>;
+    track: () => HTMLElement;
+    move: (left: number) => Promise<void>;
+    reset: () => Promise<void>;
+  }) => Promise<void>,
+) =>
   withDomPage(async (page) => {
-    let sideways = 337;
     Object.assign(globalThis, {
       requestAnimationFrame: (run: () => void) => setTimeout(run, 0),
       cancelAnimationFrame: clearTimeout,
@@ -280,6 +288,24 @@ test("titles that come, go and come again find the row where it was left", () =>
       await page.act(() => new Promise((done) => setTimeout(done, 20)));
     };
     const track = () => page.document.querySelector<HTMLElement>(".harbor-row-track")!;
+    const reset = () =>
+      page.act(async () => {
+        const detail = { prefix: "genre" };
+        page.window.dispatchEvent(
+          new page.window.CustomEvent("harbor:reset-row-scrolls", { detail }),
+        );
+        await new Promise((done) => setTimeout(done, 20));
+      });
+    const move = (left: number) =>
+      page.act(() => {
+        track().scrollLeft = left;
+        track().dispatchEvent(new page.window.Event("scroll"));
+      });
+    await run({ draw, track, move, reset });
+  });
+
+test("titles that come, go and come again find the row where it was left", () =>
+  withRow(337, async ({ draw, track }) => {
     await draw(5);
     await draw(20, "genre:trending");
     assert.equal(track().scrollLeft, 337);
@@ -287,4 +313,38 @@ test("titles that come, go and come again find the row where it was left", () =>
     track().scrollLeft = 0;
     await draw(28, "genre:trending");
     assert.equal(track().scrollLeft, 337);
+  }));
+
+test("a row that loads more as one moves it comes back to a place beyond its first titles", () =>
+  withRow(5000, async ({ draw, track }) => {
+    await draw(20, "genre:trending");
+    assert.equal(track().scrollLeft, 2400, "as far as the first titles reach");
+    await draw(30, "genre:trending");
+    assert.equal(track().scrollLeft, 4100);
+    await draw(40, "genre:trending");
+    assert.equal(track().scrollLeft, 5000, "and then where it was left");
+    await draw(50, "genre:trending");
+    assert.equal(track().scrollLeft, 5000);
+  }));
+
+test("a row one has moved oneself does not run on when more titles come", () =>
+  withRow(5000, async ({ draw, move, track }) => {
+    await draw(20, "genre:trending");
+    await move(1700);
+    await draw(40, "genre:trending");
+    assert.equal(track().scrollLeft, 1700);
+    await move(2400);
+    await draw(50, "genre:trending");
+    assert.equal(track().scrollLeft, 2400, "nor later, from the place it had stood at");
+  }));
+
+test("a page that begins anew lets go of the place its rows still wanted to reach", () =>
+  withRow(5000, async ({ draw, reset, track }) => {
+    await draw(4, "genre:trending");
+    assert.equal(track().scrollLeft, 0, "four titles do not fill the row");
+    await reset();
+    // A press that moves nothing, such as the one that opens a title.
+    track().dispatchEvent(new Event("pointerdown"));
+    await draw(50, "genre:trending");
+    assert.equal(track().scrollLeft, 0);
   }));
