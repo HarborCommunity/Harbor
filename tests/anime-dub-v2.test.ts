@@ -39,10 +39,8 @@ function loadCalendarMapper(entries: unknown[]) {
     "toLocalTimeLabel",
     `${compiled}\nexports.mapDubFeedToCalendar = mapDubFeedToCalendar;`,
   )(mockRequire, exports, toLocalDateISO, toLocalTimeLabel);
-  return exports.mapDubFeedToCalendar as (
-    year: number,
-    month: number,
-  ) => Promise<Array<Record<string, any>>>;
+  return async (year: number, month: number): Promise<Array<Record<string, any>>> =>
+    (await exports.mapDubFeedToCalendar(year, month)).items;
 }
 
 test("AniSchedule v2 schedule nodes map to local calendar episodes with stable IDs", async () => {

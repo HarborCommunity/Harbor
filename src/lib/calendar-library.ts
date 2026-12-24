@@ -56,8 +56,12 @@ type ResolvedSeries = {
 };
 
 const CACHE_TTL_MS = 30 * 60 * 1000;
-const seriesCache = new Map<string, { at: number; series: ResolvedSeries | null }>();
-const movieCache = new Map<string, { at: number; movie: CalendarItem | null }>();
+const UNANSWERED_TTL_MS = 60 * 1000;
+/** `null` is a title no service answered for, `"outside"` a film outside the window. */
+const seriesCache = new Map<string, { until: number; series: ResolvedSeries | null }>();
+const movieCache = new Map<string, { until: number; movie: CalendarItem | "outside" | null }>();
+const cacheUntil = (answered: boolean) =>
+  Date.now() + (answered ? CACHE_TTL_MS : UNANSWERED_TTL_MS);
 
 function wideWindow(): (iso: string) => boolean {
   const lo = Date.now() - 31 * 864e5;
@@ -324,7 +328,7 @@ async function movieRelease(
   c: Candidate,
   inWindow: (date: string) => boolean,
   tmdbKey: string,
-): Promise<CalendarItem | null> {
+): Promise<CalendarItem | "outside" | null> {
   const imdb = c.id.startsWith("tt") ? c.id.split(":")[0] : null;
   let movieId: number | null = null;
   if (c.id.startsWith("tmdb:movie:")) movieId = Number(c.id.split(":")[2]);
@@ -332,7 +336,8 @@ async function movieRelease(
 
   if (movieId != null && Number.isFinite(movieId) && tmdbKey) {
     const m = await tmdbMovieRelease(tmdbKey, movieId);
-    if (!m || !inWindow(m.releaseDate)) return null;
+    if (!m) return null;
+    if (!inWindow(m.releaseDate)) return "outside";
     return {
       id: c.id,
       imdbId: imdb,
@@ -350,7 +355,7 @@ async function movieRelease(
     const m = await cinemetaMeta("movie", imdb);
     if (!m) return null;
     const date = (m.releaseDate ?? "").slice(0, 10);
-    if (!inWindow(date)) return null;
+    if (!inWindow(date)) return "outside";
     return {
       id: m.id,
       imdbId: imdb,
@@ -540,20 +545,20 @@ async function resolveSeriesCached(
 ): Promise<ResolvedSeries | null> {
   const cacheKey = `${c.id}:${year}-${month}`;
   const hit = seriesCache.get(cacheKey);
-  if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.series;
+  if (hit && Date.now() < hit.until) return hit.series;
   const series = await seriesUpcoming(c, wideWindow(), tmdbKey, year, month).catch(() => null);
-  seriesCache.set(cacheKey, { at: Date.now(), series });
+  seriesCache.set(cacheKey, { until: cacheUntil(series !== null), series });
   return series;
 }
 
 async function resolveMovieCached(
   c: SavedCandidate,
   tmdbKey: string,
-): Promise<CalendarItem | null> {
+): Promise<CalendarItem | "outside" | null> {
   const hit = movieCache.get(c.id);
-  if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.movie;
+  if (hit && Date.now() < hit.until) return hit.movie;
   const movie = await movieRelease(c, wideWindow(), tmdbKey).catch(() => null);
-  movieCache.set(c.id, { at: Date.now(), movie });
+  movieCache.set(c.id, { until: cacheUntil(movie !== null), movie });
   return movie;
 }
 
@@ -658,6 +663,7 @@ export async function resolveSavedCalendar(
     tmdbKey: string;
     onProgress?: (items: CalendarItem[]) => void;
     onCount?: CountReporter;
+    onUnanswered?: () => void;
   },
 ): Promise<CalendarItem[]> {
   const inMonth = inMonthFactory(year, month);
@@ -688,6 +694,7 @@ export async function resolveSavedCalendar(
       seriesConc,
       async (c) => {
         const r = await resolveSeriesCached(c, opts.tmdbKey, year, month);
+        if (r === null) opts.onUnanswered?.();
         step();
         return { c, r };
       },
@@ -701,8 +708,9 @@ export async function resolveSavedCalendar(
       TMDB_CONCURRENCY,
       async (c) => {
         const r = await resolveMovieCached(c, opts.tmdbKey);
+        if (r === null) opts.onUnanswered?.();
         step();
-        return r;
+        return r === "outside" ? null : r;
       },
       (rows) => {
         movieResults = rows;
