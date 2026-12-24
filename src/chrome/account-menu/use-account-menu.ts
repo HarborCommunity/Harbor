@@ -3,6 +3,7 @@ import { useAuth } from "@/lib/auth";
 import { useProfiles, useActiveKid, type Profile } from "@/lib/profiles";
 import type { NuvioProfile } from "@/lib/nuvio/nuvio-types";
 import { setActiveNuvioProfile } from "@/lib/nuvio/nuvio-profiles";
+import { useSectionBack } from "@/lib/section-back";
 import { currentAuthor, logoutAuthor, subscribeAuthor, type Author } from "@/lib/theme-auth";
 import {
   currentStatus,
@@ -57,6 +58,16 @@ export function useAccountMenu() {
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
   }, [menuOpen, statusOpen]);
+
+  // The keys and a gamepad close the open part itself; Back on a mouse asks only here.
+  useSectionBack(
+    () => {
+      setMenuOpen(false);
+      setStatusOpen(false);
+    },
+    menuOpen || statusOpen,
+    true,
+  );
 
   const doSwitch = (p: Profile) => {
     if (p.passwordHash) openPicker({ kind: "unlock", profileId: p.id });

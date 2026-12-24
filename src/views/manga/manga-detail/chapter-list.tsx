@@ -17,6 +17,7 @@ import {
 import { Play } from "@/components/icons/play-filled";
 import { Search } from "@/components/icons/search-icon";
 import { t, useT } from "@/lib/i18n";
+import { useListDismiss } from "@/lib/use-list-dismiss";
 import { Flag, flagSrc } from "@/components/flag";
 import { languageName, type MangaChapter } from "@/lib/manga/model";
 import {
@@ -140,14 +141,7 @@ function LangDropdown({
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
-    };
-    window.addEventListener("mousedown", onDown);
-    return () => window.removeEventListener("mousedown", onDown);
-  }, [open]);
+  useListDismiss(open, () => setOpen(false), rootRef);
 
   const active = langs.find((l) => l.code === selected);
 
@@ -392,14 +386,7 @@ function SourceFilterDropdown({
 }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
-    };
-    window.addEventListener("mousedown", onDown);
-    return () => window.removeEventListener("mousedown", onDown);
-  }, [open]);
+  useListDismiss(open, () => setOpen(false), rootRef);
   const t = useT();
   const active = options.find((o) => o.id === selected);
   return (

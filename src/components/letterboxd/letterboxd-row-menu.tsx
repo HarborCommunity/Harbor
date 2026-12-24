@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, Eye, EyeOff, Pencil } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useT } from "@/lib/i18n";
+import { useListDismiss } from "@/lib/use-list-dismiss";
 
 export function LetterboxdRowMenu({
   canMoveUp,
@@ -21,14 +22,7 @@ export function LetterboxdRowMenu({
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
-  }, [open]);
+  useListDismiss(open, () => setOpen(false), ref);
 
   return (
     <div ref={ref} className="relative inline-flex" onClick={(e) => e.stopPropagation()}>
