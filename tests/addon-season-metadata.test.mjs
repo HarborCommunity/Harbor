@@ -114,6 +114,7 @@ test("addon-only permits a configured TMDB season synopsis request", async () =>
     "@/lib/request-scheduler": {
       createRequestScheduler: () => ({ schedule: (_key, work) => work(), pauseFor() {} }),
     },
+    "./refused-key": { noteTmdbAnswer() {} },
     "./tmdb-catalog-cache": {
       createCatalogCache: () => ({ get: () => undefined, set() {} }),
       isCatalogPath: () => false,

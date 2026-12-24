@@ -20,7 +20,7 @@ import {
   withTimeout,
 } from "@/lib/progressive-rows";
 import { hasPageRowChanges, resetPageRows, usePageRows } from "@/lib/page-rows";
-import { useSettings } from "@/lib/settings";
+import { useTmdbPageSettings } from "@/lib/tmdb-page-settings";
 import { useScrollMemory, useView } from "@/lib/view";
 import { useLetterboxd } from "@/lib/stremboxd/provider";
 import { buildLetterboxdHomeRows } from "@/lib/stremboxd/home-rails";
@@ -46,7 +46,7 @@ type MovieRow = {
 };
 
 export function Movies({ active = true }: { active?: boolean }) {
-  const { settings } = useSettings();
+  const settings = useTmdbPageSettings();
   const { openGrid } = useView();
   const t = useT();
   const letterboxd = useLetterboxd();

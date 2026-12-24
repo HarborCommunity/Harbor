@@ -57,7 +57,7 @@ function personPage(options: { key?: string; lists?: unknown[]; answer?: Promise
     "src/views/person.tsx",
     page({
       "@/lib/i18n": { useT: () => (text: string) => text },
-      "@/lib/settings": { useSettings: () => ({ settings: { tmdbKey: options.key ?? "" } }) },
+      "@/lib/tmdb-page-settings": { useTmdbPageSettings: () => ({ tmdbKey: options.key ?? "" }) },
       "@/lib/rankings": { useRankings: () => ({ rank: noop }) },
       "@/lib/view": { useScrollMemory: noop, useView: () => ({ openMeta: noop }) },
       "@/lib/top-rank-modal": { useTopRankModal: () => ({ open: noop }) },

@@ -16,7 +16,7 @@ import { AwardDetailModal } from "@/components/award-detail-modal";
 import { awardSummary, type AwardType, useAwards } from "@/lib/providers/wikidata";
 import { mergeBundledPersonAwards } from "@/lib/awards-history";
 import { useRankings } from "@/lib/rankings";
-import { useSettings } from "@/lib/settings";
+import { useTmdbPageSettings } from "@/lib/tmdb-page-settings";
 import { useTopRankModal, type TopRankDept } from "@/lib/top-rank-modal";
 import { useScrollMemory, useView } from "@/lib/view";
 import { useT } from "@/lib/i18n";
@@ -48,7 +48,7 @@ import {
 
 export function PersonView({ personId }: { personId: number }) {
   const t = useT();
-  const { settings } = useSettings();
+  const settings = useTmdbPageSettings();
   const { rank } = useRankings();
   const { openMeta } = useView();
   const { open: openTopRank } = useTopRankModal();

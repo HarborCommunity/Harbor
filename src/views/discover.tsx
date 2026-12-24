@@ -33,7 +33,7 @@ import { prewarmExternalWatched, subscribeExternalWatched } from "@/lib/feed/ext
 import { getStore, subscribe as subscribeTaste } from "@/lib/discover/store";
 import { getDownvotedIds, getUpvotedIds, subscribePrefs } from "@/lib/feed/preferences";
 import { recentlyPlayed, subscribePlayback, watchTitleKey } from "@/lib/playback-history";
-import { useSettings } from "@/lib/settings";
+import { useTmdbPageSettings } from "@/lib/tmdb-page-settings";
 import { useContentDrag } from "@/lib/window-drag";
 import { useScrollMemory } from "@/lib/view";
 import { useLetterboxd } from "@/lib/stremboxd/provider";
@@ -98,7 +98,7 @@ export function Discover({ active = true }: { active?: boolean }) {
   }, []);
   useScrollMemory("discover", scrollRef, active);
 
-  const { settings } = useSettings();
+  const settings = useTmdbPageSettings();
   const contentDrag = useContentDrag();
   const letterboxd = useLetterboxd();
   const t = useT();

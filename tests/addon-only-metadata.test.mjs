@@ -182,6 +182,7 @@ test("addon-only mode allows a configured TMDB key but blocks an empty one", asy
     "@/lib/metadata-policy": { addonOnlyMetadata: () => true },
     "@/lib/safe-fetch": { safeFetch: unexpected },
     "@/lib/request-scheduler": { createRequestScheduler: () => ({ schedule: unexpected }) },
+    "./refused-key": { noteTmdbAnswer() {} },
     "./tmdb-catalog-cache": {
       createCatalogCache: () => ({ get: unexpected }),
       isCatalogPath: unexpected,
@@ -301,6 +302,7 @@ test("a cancelled queued TMDB search does not send a request or cancel a repeat 
             }),
         }),
       },
+      "./refused-key": { noteTmdbAnswer() {} },
       "./tmdb-catalog-cache": { createCatalogCache: () => ({}) },
       "@/lib/cache": {},
       "@/lib/media-cache": {},
@@ -531,6 +533,7 @@ test("a configured TMDB key reaches the network in addon-only mode", async () =>
       "@/lib/request-scheduler": {
         createRequestScheduler: () => ({ schedule: (_key, work) => work() }),
       },
+      "./refused-key": { noteTmdbAnswer() {} },
       "./tmdb-catalog-cache": { createCatalogCache: () => ({}), isCatalogPath: () => false },
       "@/lib/cache": { lruSet() {} },
       "@/lib/media-cache": { cachedMedia: (_kind, _key, work) => work() },

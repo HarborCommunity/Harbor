@@ -30,7 +30,7 @@ import {
   withTimeout,
 } from "@/lib/progressive-rows";
 import { hasPageRowChanges, resetPageRows, usePageRows } from "@/lib/page-rows";
-import { useSettings } from "@/lib/settings";
+import { useTmdbPageSettings } from "@/lib/tmdb-page-settings";
 import {
   ANIME_CLOUD_ID,
   isAnimeCwItem,
@@ -69,7 +69,7 @@ type ShowRow = {
 };
 
 export function Shows({ active = true }: { active?: boolean }) {
-  const { settings } = useSettings();
+  const settings = useTmdbPageSettings();
   const { authKey } = useAuth();
   const { activeProfile, profiles } = useProfiles();
   const hideSharedCw =
