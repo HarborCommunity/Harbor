@@ -17,6 +17,7 @@ const CACHE_KEY = "harbor.anime_awards.metas.v6";
 // runs after the page has settled and can never take more than a handful.
 const CRAWL_BUDGET = 12;
 const CRAWL_IDLE_TIMEOUT_MS = 15000;
+const CRAWL_AGAIN_AFTER_MS = 60 * 1000;
 
 function awardMetaYear(m: Meta): number {
   const n = Number.parseInt(String(m.releaseInfo ?? "").slice(0, 4), 10);
@@ -37,7 +38,9 @@ function loadCache(): Record<string, CacheValue> {
   }
   try {
     const raw = localStorage.getItem(CACHE_KEY);
-    memCache = raw ? JSON.parse(raw) : {};
+    const stored = raw ? (JSON.parse(raw) as Record<string, CacheValue>) : {};
+    // A none counts for this run only: jikan adds titles later, and it may have been a failure.
+    memCache = Object.fromEntries(Object.entries(stored).filter(([, meta]) => meta));
   } catch {
     memCache = {};
   }
@@ -83,12 +86,14 @@ function bundledMeta(win: AwardWin): Meta | null {
 }
 
 let crawlPromise: Promise<void> | null = null;
+let crawlAgainAt = Number.POSITIVE_INFINITY;
 
 async function crawlMisses(
   misses: Array<[string, AwardWin]>,
   onProgress: () => void,
 ): Promise<void> {
-  if (crawlPromise) return crawlPromise;
+  if (crawlPromise && Date.now() < crawlAgainAt) return crawlPromise;
+  crawlAgainAt = Number.POSITIVE_INFINITY;
   crawlPromise = (async () => {
     const cache = loadCache();
     let spent = 0;
@@ -105,7 +110,8 @@ async function crawlMisses(
         const earliest = [...matches].sort((a, b) => awardMetaYear(a) - awardMetaYear(b))[0];
         cache[fk] = exact ?? earliest ?? null;
       } catch {
-        cache[fk] = null;
+        crawlAgainAt = Date.now() + CRAWL_AGAIN_AFTER_MS;
+        continue;
       }
       scheduleSave();
       invalidateAnimeAwardSynonyms();
