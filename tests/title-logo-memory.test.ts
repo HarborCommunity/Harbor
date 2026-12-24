@@ -34,6 +34,11 @@ function open(
   g.localStorage = {
     getItem: (key: string) => disk.get(key) ?? null,
     setItem: (key: string, value: string) => void disk.set(key, value),
+    removeItem: (key: string) => void disk.delete(key),
+    key: (at: number) => [...disk.keys()][at] ?? null,
+    get length() {
+      return disk.size;
+    },
   };
   const memory = evaluateModule("src/lib/logo-look-memory.ts", {
     "@/lib/logo-look": look,
@@ -178,6 +183,18 @@ test("a logo that is slow to come does not hold up the others", async (t) => {
   assert.equal(winner, "measured");
   arrive();
   assert.ok((await late).look);
+});
+
+test("a full storage takes what is known of logos before it refuses something else", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { memory, disk } = open({ a: WHITE });
+  await memory.settleLogo("a");
+  t.mock.timers.tick(2000);
+  assert.ok(disk.has(KEY));
+  disk.set("harbor.profiles.v1", "{}");
+  const { freeStorageSpace } = await import("../src/lib/storage-recovery.ts");
+  freeStorageSpace();
+  assert.deepEqual([...disk.keys()], ["harbor.profiles.v1"]);
 });
 
 test("logos that come together are measured one after the other", async (t) => {

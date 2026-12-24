@@ -61,6 +61,7 @@ const PRUNABLE_PREFIXES = [
   "harbor.ebook.openlibrary.v",
   "harbor.sports.board.v",
   "harbor.tvdbo.",
+  "harbor:logo-looks",
 ];
 
 // Quota recovery frees caches only, never durable user data, even if a cache prefix covers it.
