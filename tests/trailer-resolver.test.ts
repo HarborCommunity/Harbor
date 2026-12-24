@@ -138,6 +138,12 @@ test("a title without a name still gets the trailers TMDB lists for it", async (
   assert.deepEqual(await r.resolve({ ...linked, id: "tmdb:tv:387" }, "key"), [typed.key]);
   assert.deepEqual(r.calls, ["tmdb"]);
 });
+test("a title that only its page can name is looked up by the name shown there", async () => {
+  const r = resolver([], [], false, [], undefined, null);
+  const page = { aliases: ["Bob l'éponge", fixture.name], year: "1999" };
+  assert.deepEqual(await r.resolve({ ...linked, id: "tmdb:tv:387" }, "key", page), [promo]);
+  assert.deepEqual(r.calls, ["tmdb", "search_trailer_videos"]);
+});
 test("a title that nobody can name starts no search", async () => {
   const r = resolver([], [], false, [], () => [], null);
   assert.deepEqual(await r.resolve(linked, "key"), []);
