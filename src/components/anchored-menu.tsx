@@ -5,6 +5,12 @@ const GAP = 6;
 const EDGE = 8;
 const MIN_HEIGHT = 120;
 
+/** What the menu hangs on: an element, or something that says where one would be. */
+export type MenuAnchor = {
+  getBoundingClientRect: () => Pick<DOMRect, "left" | "right" | "top" | "bottom" | "width">;
+  contains?: (node: Node | null) => boolean;
+};
+
 export function AnchoredMenu({
   anchorRef,
   open,
@@ -16,7 +22,7 @@ export function AnchoredMenu({
   backdrop = true,
   children,
 }: {
-  anchorRef: RefObject<HTMLElement | null>;
+  anchorRef: RefObject<MenuAnchor | null>;
   open: boolean;
   onClose: () => void;
   width?: number;
@@ -111,7 +117,7 @@ export function AnchoredMenu({
     };
     const onPointer = (event: PointerEvent) => {
       const target = event.target as Node | null;
-      if (target && !anchorRef.current?.contains(target) && !menuRef.current?.contains(target))
+      if (target && !anchorRef.current?.contains?.(target) && !menuRef.current?.contains(target))
         onClose();
     };
     if (!backdrop) document.addEventListener("pointerdown", onPointer, true);
