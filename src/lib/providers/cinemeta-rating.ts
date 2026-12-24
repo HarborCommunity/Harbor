@@ -1,15 +1,19 @@
 import { useEffect, useState } from "react";
 import { meta as fetchMeta } from "@/lib/cinemeta";
+import { recentFailures } from "@/lib/recent-failures";
 import { createRequestScheduler } from "@/lib/request-scheduler";
 
 type Kind = "movie" | "series";
-/** Undefined until Cinemeta has answered, null when it has no rating. */
+/** Undefined until Cinemeta has answered, null when it has no rating or did not answer. */
 type Rating = string | null | undefined;
 
 /** Cards keep a place for the rating while they wait, but not longer than this. */
 const PATIENCE_MS = 5000;
 
 const cache = new Map<string, string | null>();
+/** Titles whose null in the cache is a failed answer, and those that failed a moment ago. */
+const unread = new Set<string>();
+const failures = recentFailures();
 const inflight = new Map<string, Promise<void>>();
 const subs = new Map<string, Set<() => void>>();
 const requests = createRequestScheduler({ concurrency: 3 });
@@ -24,16 +28,21 @@ function answer(imdbId: string, rating: string | null): void {
 }
 
 export function cinemetaRatingPrefetch(imdbId: string, kind: Kind): void {
-  if (!imdbId.startsWith("tt") || cache.has(imdbId) || inflight.has(imdbId)) return;
+  if (!imdbId.startsWith("tt") || inflight.has(imdbId)) return;
+  if (cache.has(imdbId) && (!unread.has(imdbId) || failures.has(imdbId))) return;
   const patience = setTimeout(() => answer(imdbId, null), PATIENCE_MS);
   const p = requests
     .schedule(imdbId, () => fetchMeta(kind, imdbId))
-    .then((m) => m?.imdbRating || null)
     .catch(() => null)
-    .then((rating) => {
+    .then((m) => {
       clearTimeout(patience);
       inflight.delete(imdbId);
-      answer(imdbId, rating);
+      if (m) unread.delete(imdbId);
+      else {
+        unread.add(imdbId);
+        failures.add(imdbId);
+      }
+      answer(imdbId, m?.imdbRating || null);
     });
   inflight.set(imdbId, p);
 }

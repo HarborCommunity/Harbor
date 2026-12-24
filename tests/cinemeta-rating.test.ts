@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 // @ts-expect-error Node test types are intentionally outside the browser-only tsconfig.
 import test from "node:test";
 import * as React from "react";
+import { cacheParts } from "./helpers/flaky-service.ts";
 import { evaluateModule, withDomPage } from "./helpers/module-dom.ts";
 
 type Answer = { imdbRating?: string } | null;
@@ -12,6 +13,7 @@ function cinemeta() {
   const waiting = new Map<string, { answer: (meta: Answer) => void; fail: () => void }>();
   const asked: string[] = [];
   const module = evaluateModule("src/lib/providers/cinemeta-rating.ts", {
+    ...cacheParts,
     "@/lib/cinemeta": {
       meta: (_kind: string, id: string) =>
         new Promise<Answer>((answer, fail) => {
@@ -98,4 +100,35 @@ test("an answer in time is not taken back when the five seconds are over", async
     await act(() => t.mock.timers.tick(10_000));
     assert.equal(seen.at(-1), "7.9");
   });
+});
+
+test("a rating that could not be read is asked for again after a minute", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1_000 });
+  for (const failed of ["no connection", "no answer"]) {
+    const c = cinemeta();
+    c.cinemetaRatingPrefetch("tt1", "movie");
+    if (failed === "no connection") c.waiting.get("tt1")!.fail();
+    else c.waiting.get("tt1")!.answer(null);
+    await new Promise((done) => setImmediate(done));
+    c.cinemetaRatingPrefetch("tt1", "movie");
+    assert.equal(c.asked.length, 1, "forty cards of a title ask a dead server once a minute");
+    assert.equal(c.cinemetaRatingCached("tt1"), null);
+    t.mock.timers.tick(61_000);
+    c.cinemetaRatingPrefetch("tt1", "movie");
+    assert.equal(c.cinemetaRatingCached("tt1"), null, "a card does not go back to waiting");
+    c.waiting.get("tt1")!.answer({ imdbRating: "8.3" });
+    await new Promise((done) => setImmediate(done));
+    assert.equal(c.cinemetaRatingCached("tt1"), "8.3");
+  }
+});
+
+test("a title without a rating is not asked for again", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1_000 });
+  const c = cinemeta();
+  c.cinemetaRatingPrefetch("tt1", "movie");
+  c.waiting.get("tt1")!.answer({});
+  await new Promise((done) => setImmediate(done));
+  t.mock.timers.tick(61_000);
+  c.cinemetaRatingPrefetch("tt1", "movie");
+  assert.equal(c.asked.length, 1);
 });
