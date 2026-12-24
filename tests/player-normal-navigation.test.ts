@@ -326,9 +326,9 @@ function placeName(
 ): string {
   let name = "";
   const heard = (key: string, _ref?: unknown, active = true) => {
-    if (!active) return;
     name = key;
-    throw new Error("far enough");
+    // A view with several pages in it goes on to the one that is open.
+    if (active) throw new Error("far enough");
   };
   try {
     draw(file, view, props, heard, null, known(heard)).further();
@@ -434,14 +434,14 @@ test("a page keeps its place under the name that a click forgets", async () => {
         "EpisodeDetailView",
         { seriesId: "tt1", season: 3, episode: 7 },
       ],
-      [{ kind: "people", nonce: 1 }, "people.tsx", "PeopleView", {}, on({ topKind: "people" })],
+      [{ kind: "people", nonce: 1 }, "people.tsx", "PeopleView", {}],
       [
         { kind: "profile", handle: "somebody" },
         "profile/profile.tsx",
         "ProfileView",
         { handle: "somebody" },
       ],
-      [{ kind: "downloads" }, "downloads.tsx", "DownloadsView", { active: true }],
+      [{ kind: "downloads" }, "downloads.tsx", "DownloadsView", {}],
       [
         { kind: "match-detail", game, eventGames: [game] },
         "sports/hub-event-page.tsx",
