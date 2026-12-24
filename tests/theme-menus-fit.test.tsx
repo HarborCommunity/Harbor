@@ -12,6 +12,7 @@ const WINDOW = { width: 1067, height: 667 };
 const WIDTH = 256;
 /** Where Harbor's own theme builder puts the button in its side rail. */
 const IN_THE_RAIL = { left: 110, right: 148, top: 603, bottom: 641, width: 38, height: 38 };
+const HIDDEN = { left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 0 };
 const ACCOUNT = "[data-harbor-account]";
 const STATUS = "[data-harbor-status]";
 
@@ -19,6 +20,7 @@ type Page = {
   open: (selector: string) => Promise<void>;
   openWithoutElement: () => Promise<void>;
   press: (target: Element) => Promise<void>;
+  hideButtons: () => Promise<void>;
   menu: (selector: string) => HTMLElement | null;
 };
 
@@ -100,6 +102,12 @@ async function withThemeChrome(high: number, run: (page: Page) => Promise<void>)
           for (const type of ["pointerdown", "mousedown"])
             target.dispatchEvent(new window.MouseEvent(type, { bubbles: true }));
         }),
+      hideButtons: () =>
+        act(() => {
+          for (const button of chrome.children)
+            button.getBoundingClientRect = () => HIDDEN as DOMRect;
+          window.dispatchEvent(new window.Event("resize"));
+        }),
       menu: (selector) => document.querySelector<HTMLElement>(shown[selector]!),
     });
   });
@@ -138,6 +146,14 @@ for (const [name, button] of [
       assert.ok(menu(button));
       await press(document.body);
       assert.ok(!menu(button));
+    }));
+
+  test(`${name} stays where it opened when the theme hides its button`, () =>
+    withThemeChrome(181, async ({ open, hideButtons, menu }) => {
+      await open(button);
+      const before = edges(menu(button)!, 181);
+      await hideButtons();
+      assert.deepEqual(edges(menu(button)!, 181), before);
     }));
 }
 

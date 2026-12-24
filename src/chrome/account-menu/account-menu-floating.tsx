@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AnchoredMenu, type MenuAnchor } from "@/components/anchored-menu";
+import { AnchoredMenu } from "@/components/anchored-menu";
 import { HarborAccountDialog } from "@/views/account/harbor-account-dialog";
 import { ParentalPinModal } from "@/components/parental-pin-modal";
 import { verifyProfilePassword } from "@/lib/profile-password";
-import { subscribeAccountMenuOpen } from "@/lib/social/account-menu-open";
+import { subscribeAccountMenuOpen, type AccountMenuAnchor } from "@/lib/social/account-menu-open";
 import { useView } from "@/lib/view";
 import { AccountMenuPanel } from "./account-menu-panel";
 import { useAccountMenu } from "./use-account-menu";
@@ -11,7 +11,7 @@ import { useAccountMenu } from "./use-account-menu";
 export function AccountMenuFloating() {
   const ctrl = useAccountMenu();
   const { setView } = useView();
-  const [anchor, setAnchor] = useState<MenuAnchor | null>(null);
+  const [anchor, setAnchor] = useState<AccountMenuAnchor | null>(null);
   const anchorRef = useMemo(() => ({ current: anchor }), [anchor]);
   const {
     menuOpen,
@@ -26,8 +26,9 @@ export function AccountMenuFloating() {
   useEffect(
     () =>
       subscribeAccountMenuOpen((a) => {
-        const opener = a instanceof HTMLElement ? a : document.activeElement;
-        authReturnFocus.current = opener instanceof HTMLElement ? opener : null;
+        authReturnFocus.current =
+          a.opener ??
+          (document.activeElement instanceof HTMLElement ? document.activeElement : null);
         setAnchor(a);
         setMenuOpen(true);
       }),

@@ -289,7 +289,12 @@ async function fixture(harborSignedIn = false, stremioSignedIn = false, kid = fa
     button,
     click,
     renderFloating: () => React.act(() => root.render(React.createElement(AccountMenuFloating))),
-    openFloating: (opener?: HTMLElement) => React.act(() => menuEvents.openAccountMenu(opener)),
+    openFloating: (opener?: HTMLElement) =>
+      React.act(() =>
+        menuEvents.openAccountMenu(
+          opener && { getBoundingClientRect: () => opener.getBoundingClientRect(), opener },
+        ),
+      ),
     dialogReturnFocus: () => dialogReturnFocus,
     signOuts: () => signOuts,
     openedMessages: () => openedMessages,
@@ -558,7 +563,7 @@ test("a Harbor profile destination requiring authentication uses the same popup 
   }
 });
 
-test("Messages closes the menu it is opened from, as every other entry does", async () => {
+test("Messages closes the menu it is opened from", async () => {
   const f = await fixture(true, false);
   try {
     await f.renderFloating();
