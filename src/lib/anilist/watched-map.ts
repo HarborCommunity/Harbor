@@ -1,6 +1,7 @@
 import { getSession, subscribeSession } from "./session";
 import { fetchMediaListCollection } from "./lists";
 import { kitsuToAnilist, kitsuToMal } from "@/lib/providers/anime-mapping";
+import { recentFailures } from "@/lib/recent-failures";
 
 type Entry = { count: number };
 type Index = { byAnilist: Map<number, Entry>; byMal: Map<number, Entry> };
@@ -8,6 +9,7 @@ type Index = { byAnilist: Map<number, Entry>; byMal: Map<number, Entry> };
 let cache: Promise<Index> | null = null;
 let cachedAt = 0;
 const TTL = 120000;
+const FAILED_TTL = 60000;
 
 subscribeSession(() => {
   cache = null;
@@ -18,7 +20,7 @@ async function buildIndex(): Promise<Index> {
   const byMal = new Map<number, Entry>();
   const session = getSession();
   if (!session) return { byAnilist, byMal };
-  const groups = await fetchMediaListCollection(session.userId).catch(() => []);
+  const groups = await fetchMediaListCollection(session.userId);
   for (const group of groups) {
     for (const e of group.entries) {
       if (e.media.format === "MOVIE") continue;
@@ -36,7 +38,12 @@ async function buildIndex(): Promise<Index> {
 
 function loadIndex(): Promise<Index> {
   if (!cache || Date.now() - cachedAt > TTL) {
-    cache = buildIndex();
+    const last = cache;
+    const next: Promise<Index> = buildIndex().catch(() => {
+      if (cache === next) cachedAt = Date.now() - TTL + FAILED_TTL;
+      return last ?? { byAnilist: new Map(), byMal: new Map() };
+    });
+    cache = next;
     cachedAt = Date.now();
   }
   return cache;
@@ -54,17 +61,29 @@ function keysFor(count: number): Set<string> {
 // re-reads and re-parses the whole arm cache out of localStorage per id.
 const anilistByKitsu = new Map<number, Promise<number | null>>();
 const malByKitsu = new Map<number, Promise<number | null>>();
+const noAnilist = recentFailures(5000);
+const noMal = recentFailures(5000);
 
 function memo(
   store: Map<number, Promise<number | null>>,
+  misses: ReturnType<typeof recentFailures>,
   kitsuId: number,
   load: (id: number) => Promise<number | null>,
 ): Promise<number | null> {
-  let p = store.get(kitsuId);
-  if (!p) {
-    p = load(kitsuId).catch(() => null);
-    store.set(kitsuId, p);
-  }
+  const known = store.get(kitsuId);
+  if (known) return known;
+  if (misses.has(String(kitsuId))) return Promise.resolve(null);
+  const p = load(kitsuId)
+    .catch(() => null)
+    .then((id) => {
+      if (id === null) {
+        // No id is also what an outage of the id services looks like.
+        store.delete(kitsuId);
+        misses.add(String(kitsuId));
+      }
+      return id;
+    });
+  store.set(kitsuId, p);
   return p;
 }
 
@@ -99,10 +118,10 @@ export async function loadAnilistWatchedMap(
     while (at < pending.length) {
       const [id, k] = pending[at++];
       let hit: Entry | undefined;
-      const a = await memo(anilistByKitsu, k, kitsuToAnilist);
+      const a = await memo(anilistByKitsu, noAnilist, k, kitsuToAnilist);
       if (a != null) hit = byAnilist.get(a);
       if (!hit) {
-        const m = await memo(malByKitsu, k, kitsuToMal);
+        const m = await memo(malByKitsu, noMal, k, kitsuToMal);
         if (m != null) hit = byMal.get(m);
       }
       if (hit) out.set(id, keysFor(hit.count));
