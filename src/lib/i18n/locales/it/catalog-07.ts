@@ -811,6 +811,10 @@ const catalog07: Record<string, string> = {
   "Share an icon pack": "Condividi un pacchetto di icone",
   "Share collection": "Condividi raccolta",
   "Share list": "Condividi lista",
+  "Needs Share watch activity on and a public profile.":
+    "Richiede «Condividi l'attività di visione» attivo e un profilo pubblico.",
+  "Save your profile to apply the Share watch activity change.":
+    "Salva il profilo per applicare la modifica a «Condividi l'attività di visione».",
   "Share live watching status": "Condividi lo stato di visione in tempo reale",
   "Share profile": "Condividi profilo",
   "Share something with {group}": "Condividi qualcosa con {group}",

@@ -1,4 +1,11 @@
 const settingsRefinements: Record<string, string> = {
+  "Lock controls": "Kunci kontrol",
+  "Change these in Settings.": "Ubah ini di Pengaturan.",
+  "Hide shortcut in tooltip": "Sembunyikan pintasan di tooltip",
+  "Show shortcut in tooltip": "Tampilkan pintasan di tooltip",
+  "Show player shortcuts in tooltips": "Tampilkan pintasan pemutar di tooltip",
+  "Display player shortcuts in tooltips throughout the player.":
+    "Tampilkan pintasan pemutar di semua tooltip dalam pemutar.",
   "Prefer IMDb IDs for anime": "Utamakan ID IMDb untuk anime",
   "Use IMDb IDs for anime stream searches when a verified mapping is available. Otherwise, use the usual anime IDs.":
     "Gunakan ID IMDb untuk mencari streaming anime jika pemetaan terverifikasi tersedia. Jika tidak, gunakan ID anime biasanya.",
@@ -87,7 +94,6 @@ const settingsRefinements: Record<string, string> = {
   "Browse pages": "Jelajahi halaman",
   "Browse your anime lists in Harbor and update your episode progress as you watch. Sign in to AniList to connect.":
     "Jelajahi daftar anime di Harbor dan perbarui progres episode sambil menonton. Masuk ke AniList untuk menghubungkan.",
-  "Browser details": "Detail browser",
   "Build a named filter once, then apply it in the source picker to trim a noisy stream list down to exactly what you want.":
     "Buat filter bernama sekali, lalu terapkan di pemilih sumber untuk menyaring daftar stream yang ramai sesuai keinginan Anda.",
   "Buster Keaton sets off to recover his stolen locomotive.":
@@ -510,6 +516,10 @@ const settingsRefinements: Record<string, string> = {
   "Saving {name}…": "Menyimpan {name}…",
   "Search SUBDL for subtitles in multiple languages. Requires an API key.":
     "Cari subtitle dalam berbagai bahasa di SUBDL. Memerlukan kunci API.",
+  "Wyzie API key": "Kunci API Wyzie",
+  "Paste your Wyzie API key": "Tempel kunci API Wyzie Anda",
+  "Wyzie returns nothing until a key is saved here.":
+    "Wyzie tidak akan menampilkan hasil sampai kunci disimpan di sini.",
   "Search the Subsource community database. Requires an API key.":
     "Cari di basis data komunitas Subsource. Memerlukan kunci API.",
   "Secondary copy sits here": "Teks pendukung ada di sini",

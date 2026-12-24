@@ -1,4 +1,11 @@
 const settingsRefinements: Record<string, string> = {
+  "Lock controls": "コントロールをロック",
+  "Change these in Settings.": "設定で変更できます。",
+  "Hide shortcut in tooltip": "ツールチップでショートカットを非表示",
+  "Show shortcut in tooltip": "ツールチップでショートカットを表示",
+  "Show player shortcuts in tooltips": "プレーヤーのツールチップにショートカットを表示",
+  "Display player shortcuts in tooltips throughout the player.":
+    "プレーヤー内のすべてのツールチップにショートカットを表示します。",
   "Prefer IMDb IDs for anime": "アニメでIMDb IDを優先する",
   "Use IMDb IDs for anime stream searches when a verified mapping is available. Otherwise, use the usual anime IDs.":
     "確認済みの対応情報がある場合、アニメのストリーム検索にIMDb IDを使用します。それ以外は通常のアニメIDを使用します。",
@@ -85,7 +92,6 @@ const settingsRefinements: Record<string, string> = {
   "Browse pages": "ページを表示",
   "Browse your anime lists in Harbor and update your episode progress as you watch. Sign in to AniList to connect.":
     "Harborでアニメのリストを閲覧し、視聴に合わせて進捗を更新します。接続するにはAniListにサインインしてください。",
-  "Browser details": "ブラウザーの詳細",
   "Build a named filter once, then apply it in the source picker to trim a noisy stream list down to exactly what you want.":
     "名前付きフィルターを作成し、ソース選択画面で適用すると、多数のストリームから希望するものだけに絞り込めます。",
   "Buster Keaton sets off to recover his stolen locomotive.":
@@ -509,6 +515,10 @@ const settingsRefinements: Record<string, string> = {
   "Saving {name}…": "{name}を保存中…",
   "Search SUBDL for subtitles in multiple languages. Requires an API key.":
     "SUBDL で多言語の字幕を検索します。API キーが必要です。",
+  "Wyzie API key": "Wyzie API キー",
+  "Paste your Wyzie API key": "Wyzie API キーを貼り付け",
+  "Wyzie returns nothing until a key is saved here.":
+    "ここにキーを保存するまで、Wyzie は結果を返しません。",
   "Search the Subsource community database. Requires an API key.":
     "Subsource のコミュニティデータベースを検索します。API キーが必要です。",
   "Secondary copy sits here": "補足のテキストはここに表示",

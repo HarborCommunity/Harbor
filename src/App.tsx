@@ -115,6 +115,7 @@ import { AuthProvider, useAuth } from "@/lib/auth";
 import { listMangaProgress } from "@/lib/manga-progress";
 import { ProfilesProvider, useProfiles } from "@/lib/profiles";
 import { syncProfileStats } from "@/lib/social/stats-sync";
+import { useSharesWatchActivity } from "@/lib/social/watch-sharing";
 import { useFeaturedListsSync } from "@/lib/social/use-featured-sync";
 import { useRatingsSync } from "@/lib/social/use-ratings-sync";
 import { useActivitySync } from "@/lib/social/use-activity-sync";
@@ -861,8 +862,9 @@ const STATS_SYNC_MIN_GAP_MS = 120000;
 function StatsSyncRunner() {
   const { authKey } = useAuth();
   const { activeId } = useProfiles();
+  const sharing = useSharesWatchActivity();
   useEffect(() => {
-    if (!authToken()) return;
+    if (!authToken() || !sharing) return;
     const pid = activeId ?? "default";
     let last = 0;
     let alive = true;
@@ -883,7 +885,7 @@ function StatsSyncRunner() {
       window.clearInterval(every);
       window.removeEventListener("focus", onFocus);
     };
-  }, [authKey, activeId]);
+  }, [authKey, activeId, sharing]);
   return null;
 }
 

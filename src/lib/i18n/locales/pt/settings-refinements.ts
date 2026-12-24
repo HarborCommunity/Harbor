@@ -1,4 +1,11 @@
 const settingsRefinements: Record<string, string> = {
+  "Lock controls": "Bloquear controles",
+  "Change these in Settings.": "Pode alterar isto nas Definições.",
+  "Hide shortcut in tooltip": "Ocultar atalho na dica",
+  "Show shortcut in tooltip": "Mostrar atalho na dica",
+  "Show player shortcuts in tooltips": "Mostrar atalhos do reprodutor nas dicas",
+  "Display player shortcuts in tooltips throughout the player.":
+    "Mostrar atalhos do reprodutor em todas as dicas do reprodutor.",
   "Prefer IMDb IDs for anime": "Preferir IDs do IMDb para anime",
   "Use IMDb IDs for anime stream searches when a verified mapping is available. Otherwise, use the usual anime IDs.":
     "Usa IDs do IMDb na busca de fontes de anime quando houver um mapeamento verificado. Caso contrário, usa os IDs de anime habituais.",
@@ -88,7 +95,6 @@ const settingsRefinements: Record<string, string> = {
   "Browse pages": "Explorar páginas",
   "Browse your anime lists in Harbor and update your episode progress as you watch. Sign in to AniList to connect.":
     "Veja suas listas de animes no Harbor e atualize seu progresso enquanto assiste. Entre no AniList para conectar.",
-  "Browser details": "Detalhes do navegador",
   "Build a named filter once, then apply it in the source picker to trim a noisy stream list down to exactly what you want.":
     "Crie um filtro com nome e aplique no seletor de fontes para reduzir a lista de streams ao que você procura.",
   "Buster Keaton sets off to recover his stolen locomotive.":
@@ -511,6 +517,10 @@ const settingsRefinements: Record<string, string> = {
   "Saving {name}…": "Salvando {name}…",
   "Search SUBDL for subtitles in multiple languages. Requires an API key.":
     "Busque legendas em vários idiomas no SUBDL. Requer uma chave de API.",
+  "Wyzie API key": "Chave de API do Wyzie",
+  "Paste your Wyzie API key": "Cole sua chave de API do Wyzie",
+  "Wyzie returns nothing until a key is saved here.":
+    "O Wyzie não retornará resultados até que uma chave seja salva aqui.",
   "Search the Subsource community database. Requires an API key.":
     "Busque na base da comunidade Subsource. Requer uma chave de API.",
   "Secondary copy sits here": "O texto secundário fica aqui",

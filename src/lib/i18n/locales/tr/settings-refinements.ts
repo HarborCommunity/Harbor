@@ -1,4 +1,11 @@
 const settingsRefinements: Record<string, string> = {
+  "Lock controls": "Kontrolleri kilitle",
+  "Change these in Settings.": "Bunu Ayarlar'dan değiştirebilirsiniz.",
+  "Hide shortcut in tooltip": "Kısayolu araç ipucunda gizle",
+  "Show shortcut in tooltip": "Kısayolu araç ipucunda göster",
+  "Show player shortcuts in tooltips": "Oynatıcı kısayollarını araç ipuçlarında göster",
+  "Display player shortcuts in tooltips throughout the player.":
+    "Oynatıcının tüm araç ipuçlarında kısayolları göster.",
   "Prefer IMDb IDs for anime": "Anime için IMDb kimliklerini tercih et",
   "Use IMDb IDs for anime stream searches when a verified mapping is available. Otherwise, use the usual anime IDs.":
     "Doğrulanmış bir eşleme mevcutsa anime yayın aramalarında IMDb kimliklerini kullan. Aksi takdirde normal anime kimliklerini kullan.",
@@ -86,7 +93,6 @@ const settingsRefinements: Record<string, string> = {
   "Browse pages": "Sayfalara göz at",
   "Browse your anime lists in Harbor and update your episode progress as you watch. Sign in to AniList to connect.":
     "Anime listelerinize Harbor'da göz atın ve izlerken bölüm ilerlemenizi güncelleyin. Bağlanmak için AniList'te oturum açın.",
-  "Browser details": "Tarayıcı ayrıntıları",
   "Build a named filter once, then apply it in the source picker to trim a noisy stream list down to exactly what you want.":
     "Bir kez adlandırılmış filtre oluşturun, ardından kalabalık yayın listesini tam istediğiniz hâle getirmek için kaynak seçicide uygulayın.",
   "Buster Keaton sets off to recover his stolen locomotive.":
@@ -512,6 +518,10 @@ const settingsRefinements: Record<string, string> = {
   "Saving {name}…": "{name} kaydediliyor…",
   "Search SUBDL for subtitles in multiple languages. Requires an API key.":
     "SUBDL'de birden fazla dilde altyazı arayın. API anahtarı gerekir.",
+  "Wyzie API key": "Wyzie API anahtarı",
+  "Paste your Wyzie API key": "Wyzie API anahtarınızı yapıştırın",
+  "Wyzie returns nothing until a key is saved here.":
+    "Buraya bir anahtar kaydedilene kadar Wyzie sonuç döndürmez.",
   "Search the Subsource community database. Requires an API key.":
     "Subsource topluluk veritabanında arayın. API anahtarı gerekir.",
   "Secondary copy sits here": "Yardımcı metin burada yer alır",

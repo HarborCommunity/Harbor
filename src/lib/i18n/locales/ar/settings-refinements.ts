@@ -1,4 +1,11 @@
 const settingsRefinements: Record<string, string> = {
+  "Lock controls": "قفل عناصر التحكم",
+  "Change these in Settings.": "يمكنك تغيير ذلك من الإعدادات.",
+  "Hide shortcut in tooltip": "إخفاء الاختصار في التلميح",
+  "Show shortcut in tooltip": "إظهار الاختصار في التلميح",
+  "Show player shortcuts in tooltips": "إظهار اختصارات مشغل الفيديو في التلميحات",
+  "Display player shortcuts in tooltips throughout the player.":
+    "اعرض اختصارات مشغل الفيديو في التلميحات في جميع أنحاء مشغل الفيديو.",
   "Prefer IMDb IDs for anime": "تفضيل معرّفات IMDb للأنمي",
   "Use IMDb IDs for anime stream searches when a verified mapping is available. Otherwise, use the usual anime IDs.":
     "استخدم معرّفات IMDb للبحث عن بث الأنمي عند توفر ربط موثّق. وإلا، استخدم معرّفات الأنمي المعتادة.",
@@ -86,7 +93,6 @@ const settingsRefinements: Record<string, string> = {
   "Browse pages": "تصفح الصفحات",
   "Browse your anime lists in Harbor and update your episode progress as you watch. Sign in to AniList to connect.":
     "تصفّح قوائم الأنمي في Harbor وحدّث تقدّم الحلقات أثناء المشاهدة. سجّل الدخول إلى AniList للربط.",
-  "Browser details": "تفاصيل المتصفح",
   "Build a named filter once, then apply it in the source picker to trim a noisy stream list down to exactly what you want.":
     "أنشئ فلترًا باسم، ثم طبّقه في منتقي المصادر لتقتصر قائمة البث على ما تريده.",
   "Buster Keaton sets off to recover his stolen locomotive.":
@@ -495,6 +501,9 @@ const settingsRefinements: Record<string, string> = {
   "Saving {name}…": "جارٍ حفظ {name}…",
   "Search SUBDL for subtitles in multiple languages. Requires an API key.":
     "ابحث في SUBDL عن ترجمات بلغات متعددة. يتطلب مفتاح API.",
+  "Wyzie API key": "مفتاح API لـWyzie",
+  "Paste your Wyzie API key": "أدخل مفتاح API الخاص بـWyzie",
+  "Wyzie returns nothing until a key is saved here.": "لن يعرض Wyzie نتائج حتى تحفظ مفتاحًا هنا.",
   "Search the Subsource community database. Requires an API key.":
     "ابحث في قاعدة بيانات مجتمع Subsource. يتطلب مفتاح API.",
   "Secondary copy sits here": "يظهر النص الثانوي هنا",

@@ -1,4 +1,11 @@
 const settingsRefinements: Record<string, string> = {
+  "Lock controls": "नियंत्रण लॉक करें",
+  "Change these in Settings.": "इसे सेटिंग में बदलें।",
+  "Hide shortcut in tooltip": "टूलटिप में शॉर्टकट छिपाएँ",
+  "Show shortcut in tooltip": "टूलटिप में शॉर्टकट दिखाएँ",
+  "Show player shortcuts in tooltips": "प्लेयर के टूलटिप में शॉर्टकट दिखाएँ",
+  "Display player shortcuts in tooltips throughout the player.":
+    "पूरे प्लेयर में टूलटिप के अंदर शॉर्टकट दिखाएँ।",
   "Prefer IMDb IDs for anime": "एनीमे के लिए IMDb आईडी को प्राथमिकता दें",
   "Use IMDb IDs for anime stream searches when a verified mapping is available. Otherwise, use the usual anime IDs.":
     "सत्यापित मैपिंग उपलब्ध होने पर एनीमे स्ट्रीम खोज के लिए IMDb आईडी का उपयोग करें। अन्यथा, सामान्य एनीमे आईडी का उपयोग करें।",
@@ -85,7 +92,6 @@ const settingsRefinements: Record<string, string> = {
   "Browse pages": "पृष्ठ ब्राउज़ करें",
   "Browse your anime lists in Harbor and update your episode progress as you watch. Sign in to AniList to connect.":
     "Harbor में अपनी एनीमे सूचियाँ ब्राउज़ करें और देखते समय एपिसोड की प्रगति अपडेट करें। जोड़ने के लिए AniList में साइन इन करें।",
-  "Browser details": "ब्राउज़र विवरण",
   "Build a named filter once, then apply it in the source picker to trim a noisy stream list down to exactly what you want.":
     "एक बार नाम वाला फ़िल्टर बनाएँ, फिर स्रोत चुनते समय उसे लागू करके लंबी स्ट्रीम सूची में सिर्फ़ मनचाहे परिणाम रखें।",
   "Buster Keaton sets off to recover his stolen locomotive.":
@@ -495,6 +501,9 @@ const settingsRefinements: Record<string, string> = {
   "Saving {name}…": "{name} सहेजा जा रहा है…",
   "Search SUBDL for subtitles in multiple languages. Requires an API key.":
     "SUBDL पर कई भाषाओं में उपशीर्षक खोजें। API कुंजी चाहिए।",
+  "Wyzie API key": "Wyzie API कुंजी",
+  "Paste your Wyzie API key": "अपनी Wyzie API कुंजी पेस्ट करें",
+  "Wyzie returns nothing until a key is saved here.": "यहाँ कुंजी सहेजने तक Wyzie कोई परिणाम नहीं देगा।",
   "Search the Subsource community database. Requires an API key.":
     "Subsource के सामुदायिक डेटाबेस में खोजें। API कुंजी चाहिए।",
   "Secondary copy sits here": "सहायक टेक्स्ट यहाँ दिखता है",

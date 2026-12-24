@@ -1,4 +1,11 @@
 const settingsRefinements: Record<string, string> = {
+  "Lock controls": "Заблокировать управление",
+  "Change these in Settings.": "Измените это в настройках.",
+  "Hide shortcut in tooltip": "Скрыть сочетание клавиш в подсказке",
+  "Show shortcut in tooltip": "Показать сочетание клавиш в подсказке",
+  "Show player shortcuts in tooltips": "Показывать сочетания клавиш плеера в подсказках",
+  "Display player shortcuts in tooltips throughout the player.":
+    "Показывать сочетания клавиш во всех подсказках плеера.",
   "Prefer IMDb IDs for anime": "Предпочитать ID IMDb для аниме",
   "Use IMDb IDs for anime stream searches when a verified mapping is available. Otherwise, use the usual anime IDs.":
     "Использовать ID IMDb для поиска потоков аниме при наличии проверенного сопоставления. Иначе использовать обычные ID аниме.",
@@ -87,7 +94,6 @@ const settingsRefinements: Record<string, string> = {
   "Browse pages": "Обзор страниц",
   "Browse your anime lists in Harbor and update your episode progress as you watch. Sign in to AniList to connect.":
     "Просматривайте списки аниме в Harbor и обновляйте прогресс по мере просмотра. Для подключения войдите в AniList.",
-  "Browser details": "Сведения о браузере",
   "Build a named filter once, then apply it in the source picker to trim a noisy stream list down to exactly what you want.":
     "Создайте именованный фильтр и применяйте его при выборе источника, чтобы сократить длинный список потоков до нужных вариантов.",
   "Buster Keaton sets off to recover his stolen locomotive.":
@@ -509,6 +515,10 @@ const settingsRefinements: Record<string, string> = {
   "Saving {name}…": "Сохранение: {name}…",
   "Search SUBDL for subtitles in multiple languages. Requires an API key.":
     "Ищите субтитры на разных языках в SUBDL. Нужен ключ API.",
+  "Wyzie API key": "Ключ API Wyzie",
+  "Paste your Wyzie API key": "Вставьте ключ API Wyzie",
+  "Wyzie returns nothing until a key is saved here.":
+    "Wyzie не вернёт результаты, пока вы не сохраните ключ здесь.",
   "Search the Subsource community database. Requires an API key.":
     "Ищите в базе сообщества Subsource. Нужен ключ API.",
   "Secondary copy sits here": "Здесь находится дополнительный текст",

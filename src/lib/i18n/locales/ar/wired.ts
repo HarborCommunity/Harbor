@@ -1129,6 +1129,10 @@ const wired: Record<string, string> = {
   "Share a theme": "مشاركة سمة",
   "Share an icon pack": "مشاركة حزمة أيقونات",
   "Share diagnostics": "مشاركة بيانات التشخيص",
+  "Needs Share watch activity on and a public profile.":
+    "يتطلب تشغيل «مشاركة نشاط المشاهدة» وملفًا شخصيًا عامًا.",
+  "Save your profile to apply the Share watch activity change.":
+    "احفظ ملفك الشخصي لتطبيق تغيير «مشاركة نشاط المشاهدة».",
   "Share live watching status": "مشاركة حالة المشاهدة المباشرة",
   "Share watch activity": "مشاركة نشاط المشاهدة",
   "Share what you think. [b]bold[/b], [img]https://...[/img], and links welcome.":
@@ -1400,7 +1404,6 @@ const wired: Record<string, string> = {
   "View identifiers": "عرض المعرّفات",
   "View {title}": "عرض {title}",
   "View {type}": "عرض {type}",
-  Viewport: "إطار العرض",
   Voice: "الصوت",
   "Voice languages": "لغات الصوت",
   "Voice search": "البحث الصوتي",

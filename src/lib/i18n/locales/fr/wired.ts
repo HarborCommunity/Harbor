@@ -1244,6 +1244,10 @@ const wired: Record<string, string> = {
   "Share a theme": "Partager un thème",
   "Share an icon pack": "Partager un pack d’icônes",
   "Share diagnostics": "Partager les diagnostics",
+  "Needs Share watch activity on and a public profile.":
+    "Nécessite « Partager votre activité de visionnage » activé et un profil public.",
+  "Save your profile to apply the Share watch activity change.":
+    "Enregistrez votre profil pour appliquer le changement de « Partager votre activité de visionnage ».",
   "Share live watching status": "Partager en direct ce que vous regardez",
   "Share watch activity": "Partager votre activité de visionnage",
   "Share what you think. [b]bold[/b], [img]https://...[/img], and links welcome.":
@@ -1547,7 +1551,6 @@ const wired: Record<string, string> = {
   "View identifiers": "Afficher les identifiants",
   "View {title}": "Voir {title}",
   "View {type}": "Afficher {type}",
-  Viewport: "Zone d’affichage",
   Voice: "Voix",
   "Voice languages": "Langues des voix",
   "Voice search": "Recherche vocale",

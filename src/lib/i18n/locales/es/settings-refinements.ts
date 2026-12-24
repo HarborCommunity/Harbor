@@ -1,4 +1,11 @@
 const settingsRefinements: Record<string, string> = {
+  "Lock controls": "Bloquear controles",
+  "Change these in Settings.": "Puedes cambiar esto en Ajustes.",
+  "Hide shortcut in tooltip": "Ocultar el atajo en la ayuda emergente",
+  "Show shortcut in tooltip": "Mostrar el atajo en la ayuda emergente",
+  "Show player shortcuts in tooltips": "Mostrar los atajos del reproductor en la ayuda emergente",
+  "Display player shortcuts in tooltips throughout the player.":
+    "Mostrar los atajos del reproductor en las ayudas emergentes de todo el reproductor.",
   "Prefer IMDb IDs for anime": "Preferir IDs de IMDb para anime",
   "Use IMDb IDs for anime stream searches when a verified mapping is available. Otherwise, use the usual anime IDs.":
     "Usa IDs de IMDb para buscar fuentes de anime cuando exista una correspondencia verificada. De lo contrario, usa los IDs de anime habituales.",
@@ -88,7 +95,6 @@ const settingsRefinements: Record<string, string> = {
   "Browse pages": "Explorar páginas",
   "Browse your anime lists in Harbor and update your episode progress as you watch. Sign in to AniList to connect.":
     "Explora tus listas de anime en Harbor y actualiza tu progreso mientras miras. Inicia sesión en AniList para conectar.",
-  "Browser details": "Detalles del navegador",
   "Build a named filter once, then apply it in the source picker to trim a noisy stream list down to exactly what you want.":
     "Crea un filtro con nombre y aplícalo en el selector de fuentes para reducir la lista de streams a lo que buscas.",
   "Buster Keaton sets off to recover his stolen locomotive.":
@@ -513,6 +519,10 @@ const settingsRefinements: Record<string, string> = {
   "Saving {name}…": "Guardando {name}…",
   "Search SUBDL for subtitles in multiple languages. Requires an API key.":
     "Busca subtítulos en varios idiomas en SUBDL. Requiere una clave de API.",
+  "Wyzie API key": "Clave API de Wyzie",
+  "Paste your Wyzie API key": "Pega tu clave API de Wyzie",
+  "Wyzie returns nothing until a key is saved here.":
+    "Wyzie no mostrará resultados hasta que guardes una clave aquí.",
   "Search the Subsource community database. Requires an API key.":
     "Busca en la base de datos de la comunidad Subsource. Requiere una clave de API.",
   "Secondary copy sits here": "El texto secundario va aquí",
