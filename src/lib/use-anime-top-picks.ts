@@ -37,6 +37,8 @@ const VISIT_KEY = "harbor.anime.toppicks.visit.v1";
 const CACHE_KEY = "harbor.anime.toppicks.cache.v2";
 /** The library and the recommendations may come this much later than the first picks. */
 const SETTLE_MS = 15_000;
+/** What else is on the page does not wait longer than this for the picks. */
+const PATIENCE_MS = 2_000;
 
 function nextVisit(): number {
   try {
@@ -125,6 +127,8 @@ export function useAnimeTopPicks(input: {
   picks: Meta[];
   /** The first ranking is over: what is missing now does not come. */
   ended: boolean;
+  /** The picks may still come soon, so that rows which leave them out can wait. */
+  pending: boolean;
 } {
   const { libItems, continueWatching, heroMetas, watchHistoryRecs, favoriteGenres } = input;
   const { returning = false } = input;
@@ -136,6 +140,11 @@ export function useAnimeTopPicks(input: {
     return row.length > 0 ? row : readCachedPicks();
   });
   const [endedFor, setEndedFor] = useState<string | null>(null);
+  const [patient, setPatient] = useState(true);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setPatient(false), PATIENCE_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
   const [version, setVersion] = useState(0);
   const seedRef = useRef<number>(dayIndex() * 1000 + nextVisit());
   const picksRef = useRef(picks);
@@ -299,11 +308,14 @@ export function useAnimeTopPicks(input: {
       if (added.length === 0) return;
       setPicks([...shown, ...added]);
       recordShown(added);
-    })();
+    })().catch(() => {
+      if (!cancelled) setEndedFor(personKey);
+    });
     return () => {
       cancelled = true;
     };
   }, [version, finishedKey, cwKey, recsKey, personKey]);
 
-  return { picks, ended: endedFor === personKey };
+  const ended = endedFor === personKey;
+  return { picks, ended, pending: patient && !ended };
 }

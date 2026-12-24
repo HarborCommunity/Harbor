@@ -25,6 +25,11 @@ type Shelf = {
   askCountries: () => () => Promise<void>;
   /** What the page was told at each drawing. */
   ended: boolean[];
+  /** Do the rows below still wait for the picks? */
+  pending: () => boolean;
+  /** From now on every question fails. */
+  breakDown: () => void;
+  wait: (ms: number) => Promise<void>;
   watch: (id: string) => Promise<void>;
   markWatched: (id: string) => void;
   vote: (id: string) => Promise<void>;
@@ -41,6 +46,8 @@ async function shelf(run: (it: Shelf) => Promise<void>) {
       writable: true,
     });
     let found: Meta[] = [];
+    let broken = false;
+    let pending = false;
     let ranked = false;
     let profile = "one";
     let props = { returning: false, genres: [] as number[], recs: [] as Meta[] };
@@ -84,7 +91,10 @@ async function shelf(run: (it: Shelf) => Promise<void>) {
         animeFranchiseKey: (name: string) => name,
         jikanByGenre: none,
         jikanNewReleases: none,
-        jikanTopAiring: async () => found,
+        jikanTopAiring: () => {
+          if (broken) throw new Error("down");
+          return Promise.resolve(found);
+        },
         jikanTopAnime: none,
         jikanTopPopular: none,
         stripFranchiseSuffix: (name: string) => name,
@@ -114,6 +124,7 @@ async function shelf(run: (it: Shelf) => Promise<void>) {
       });
       picks = shown.picks;
       ended.push(shown.ended);
+      pending = shown.pending;
       return null;
     }
     const wait = (ms: number) => page.act(() => new Promise((done) => setTimeout(done, ms)));
@@ -151,6 +162,11 @@ async function shelf(run: (it: Shelf) => Promise<void>) {
         back: (person) => mount(true, person),
         visit: () => mount(false),
         ended,
+        pending: () => pending,
+        breakDown: () => {
+          broken = true;
+        },
+        wait,
         countries: () => new Set(picks.map((m) => m.country)),
         askCountries: () => {
           let answer = () => {};
@@ -250,6 +266,26 @@ test("it is told when the first ranking is over, also when it found nothing", ()
     assert.equal(row(), "");
     assert.equal(ended[0], false);
     assert.equal(ended.at(-1), true);
+  }));
+
+test("the rows below wait for the picks, but not for long", () =>
+  shelf(async ({ rank, askCountries, pending, ended, wait }) => {
+    const answer = askCountries();
+    await rank(titles("first", CAP));
+    assert.equal(pending(), true);
+    await wait(2100);
+    assert.equal(pending(), false);
+    assert.equal(ended.at(-1), false);
+    await answer();
+    assert.equal(ended.at(-1), true);
+  }));
+
+test("a ranking that breaks down is over too", () =>
+  shelf(async ({ rank, breakDown, pending, ended }) => {
+    breakDown();
+    await rank([]);
+    assert.equal(ended.at(-1), true);
+    assert.equal(pending(), false);
   }));
 
 test("a watched or a voted title leaves at once and its place is filled at the end", () =>

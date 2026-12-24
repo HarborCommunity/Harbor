@@ -583,7 +583,11 @@ export function AnimeView({ active = true }: { active?: boolean }) {
 
   const watchHistoryRecs = useWatchHistoryRecommendations(continueWatching);
 
-  const { picks: topPicksRaw, ended: picksEnded } = useAnimeTopPicks({
+  const {
+    picks: topPicksRaw,
+    ended: picksEnded,
+    pending,
+  } = useAnimeTopPicks({
     libItems,
     continueWatching,
     heroMetas,
@@ -776,8 +780,8 @@ export function AnimeView({ active = true }: { active?: boolean }) {
     return out;
   }, [awardWinnersRaw]);
 
-  // The rows below leave out what the picks show, so they wait for them.
-  const picksPending = topPicks.length === 0 && !picksEnded;
+  // The rows below leave out what the picks show, so they wait for them for a moment.
+  const picksPending = topPicks.length === 0 && pending;
   const filteredRowsByKey = useMemo<Record<string, RowState>>(() => {
     const heroSeen = new Set<string>();
     for (const m of heroMetas) heroSeen.add(animeFranchiseKey(m.name));
