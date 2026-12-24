@@ -171,17 +171,23 @@ test("a placeholder stands out about as much as a card", () => {
       <i data-fill="100" class="bg-elevated"></i><i data-fill="40" class="bg-elevated/40"></i>
     </div>
     <div data-fill="55" class="harbor-shimmer relative"></div>
+    <span data-fill="65" data-grey="--color-surface" class="games-skeleton"></span>
+    <span data-fill="100" data-grey="--color-surface" class="games-skeleton"></span>
     <div data-card class="bg-elevated"></div>
     <span data-card class="harbor-shimmer absolute inset-0"></span>
     <button data-card class="bg-elevated/40"></button>
   </body></html>`).window;
-  const rules = all.filter((rule) => /--color-elevated\s*:/.test(rule.body));
+  /** Games draws its boxes in the page's second darkest grey, and they breathe down to 65 %. */
+  const greyOf = (box: Element | null) => box?.getAttribute("data-grey") ?? "--color-elevated";
   /** The grey a box draws with: the last rule on it or on what it stands in. */
-  const drawnWith = (box: Element | null): string => {
-    if (!box) return "var(--color-elevated)";
-    const own = rules.filter((rule) => rule.selectors.some((selector) => box.matches(selector)));
-    const last = own.at(-1)?.body.replace(/\s+/g, " ").split("--color-elevated:")[1];
-    return last ? last.split(";")[0].trim() : drawnWith(box.parentElement);
+  const drawnWith = (box: Element | null, name = greyOf(box)): string => {
+    if (!box) return `var(${name})`;
+    const own = all.filter(
+      (rule) =>
+        rule.body.includes(`${name}:`) && rule.selectors.some((selector) => box.matches(selector)),
+    );
+    const last = own.at(-1)?.body.replace(/\s+/g, " ").split(`${name}:`)[1];
+    return last ? last.split(";")[0].trim() : drawnWith(box.parentElement, name);
   };
   const ground = grey("--color-canvas");
   const card = grey("--color-elevated") - ground;
@@ -200,7 +206,7 @@ test("a placeholder stands out about as much as a card", () => {
     document.documentElement.setAttribute("data-theme-card", "harbor");
     document.documentElement.setAttribute(name, value);
     for (const box of document.querySelectorAll("[data-fill]"))
-      assert.equal(drawnWith(box), "var(--color-elevated)", `${name}=${value}`);
+      assert.equal(drawnWith(box), `var(${greyOf(box)})`, `${name}=${value}`);
   }
 });
 
