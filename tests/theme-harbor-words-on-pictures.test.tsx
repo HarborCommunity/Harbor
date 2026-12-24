@@ -277,3 +277,39 @@ for (const [place, draw] of awardCorners) {
     });
   });
 }
+
+test("Games: the ways over the picture have a ground of their own", async () => {
+  const { GameNavigation } = evaluateModule(
+    "src/views/games/game-navigation.tsx",
+    page({
+      ...everywhere,
+      "@/lib/games/mods-availability": { MODS_UI_ENABLED: false },
+      "@/lib/games/mod-workspace": { MOD_GAMES: [] },
+      "@/lib/games/rom-discovery": { ROM_PLATFORMS: [] },
+      "@/components/hover-tooltip": {
+        HoverTooltip: ({ children }: { children: ReactNode }) => children,
+      },
+    }),
+  );
+  await withDomPage(async (dom) => {
+    const ways = (place: string) => (
+      <div className={place}>
+        <header className="games-mast">
+          <GameNavigation tab="explore" navigate={noop} openHacks={noop} />
+        </header>
+      </div>
+    );
+    await dom.render(ways("games-browser games-browser-home"));
+    const nav = dom.document.querySelector("nav");
+    assert.ok(nav && nav.querySelectorAll("button:not([aria-current])").length >= 3);
+    wear(dom, "harbor");
+    assert.match(says(nav, "background") ?? "", /var\(--color-canvas\)/);
+    assert.match(says(nav, "--color-ink-muted") ?? "", /var\(--color-ink\) 9\d%/);
+    wear(dom, "cool-grey");
+    assert.equal(says(nav, "background"), undefined);
+    // Every other page of Games is dark already.
+    await dom.render(ways("games-browser"));
+    wear(dom, "harbor");
+    assert.equal(says(dom.document.querySelector("nav")!, "background"), undefined);
+  });
+});
