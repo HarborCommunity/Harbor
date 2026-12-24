@@ -160,6 +160,7 @@ export function OceanFacts() {
       </div>
       <button
         type="button"
+        data-tv-initial-focus
         onClick={() => setIdx((i) => i + 1)}
         className="flex h-16 items-center gap-3 rounded-full bg-[#ffd166] px-9 text-[20px] font-bold text-[#4a3200] shadow-[0_12px_30px_-8px_rgba(0,20,40,0.5)] transition-transform duration-150 hover:scale-[1.04] active:scale-95"
       >

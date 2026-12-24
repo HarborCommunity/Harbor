@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { HarborMark } from "@/components/icons/harbor-mark";
+import { TvMenuKeys } from "@/components/tv-modal-close";
 import { loadCurfew, saveCurfew, type CurfewRecord } from "@/lib/curfew";
 import { useT } from "@/lib/i18n";
 import { verifyProfilePassword } from "@/lib/profile-password";
@@ -54,7 +55,7 @@ export function CurfewGuard() {
   );
 }
 
-function CurfewLockdown({
+export function CurfewLockdown({
   profile,
   onUnlock,
   onSwitch,
@@ -86,7 +87,14 @@ function CurfewLockdown({
     // UNDERNEATH Big Picture, so on the television shell it would have been mounted,
     // running and completely invisible, which is the appearance of child safety without
     // any of it.
-    <div className="fixed inset-0 z-[1000] flex flex-col items-center justify-center overflow-hidden bg-gradient-to-b from-[#3aa6c4] via-[#1c789f] to-[#0a3d5c] px-8 text-center text-white">
+    <div
+      role="dialog"
+      aria-label={t("Time's up!")}
+      data-tv-focus-scope
+      className="fixed inset-0 z-[1000] flex flex-col items-center justify-center overflow-hidden bg-gradient-to-b from-[#3aa6c4] via-[#1c789f] to-[#0a3d5c] px-8 text-center text-white"
+    >
+      {/* A window that Back does not close: only the PIN or another profile does. */}
+      <TvMenuKeys onClose={() => {}} />
       <Bubbles />
       <div className="curfew-bob pointer-events-none absolute bottom-[14%] left-[8%]">
         <img
