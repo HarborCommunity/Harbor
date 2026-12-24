@@ -199,3 +199,21 @@ test("the knob of an add-on's switch stands out from the filled track", () => {
     assert.ok(seen >= (preset === "harbor" ? 3 : 1.9), `${preset}: ${seen.toFixed(2)}`);
   }
 });
+
+test("the pencil on a folder stays in sight when the mouse turns its ground into the accent", () => {
+  const { SourceFolderCard } = evaluateModule("src/components/source-folder-card.tsx", parts);
+  const card = { folder: { title: "One" }, editMode: true, sourceId: "a", onEditFolderImages() {} };
+  const { document } = new JSDOM(renderToStaticMarkup(h(SourceFolderCard, card))).window;
+  Object.assign(globalThis, { document });
+  const pencil = document.querySelector("svg").parentElement;
+  const underMouse = (kind) => {
+    const name = [...pencil.classList].find((one) => one.startsWith(`hover:${kind}-`));
+    return (
+      name &&
+      document.documentElement.style.getPropertyValue(name.replace(`hover:${kind}-`, "--color-"))
+    );
+  };
+  applyTheme({ ...DEFAULT_THEME, preset: "harbor" });
+  assert.equal(underMouse("bg"), tokens["--color-accent"]);
+  assert.ok(contrast(underMouse("text") ?? "#ffffff", underMouse("bg")) >= 3);
+});

@@ -204,7 +204,7 @@ export function SourceFolderCard({
               setIsEditModalOpen(true);
             }}
           >
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-md transition-colors hover:bg-accent">
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-md transition-colors hover:bg-accent hover:text-on-accent">
               <Pencil className="h-4 w-4" />
             </div>
           </div>
