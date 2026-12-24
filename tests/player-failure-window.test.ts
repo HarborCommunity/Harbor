@@ -11,7 +11,10 @@ import { evaluateModule, withDomPage, type DomPage } from "./helpers/module-dom.
 const h = React.createElement;
 const Nothing = () => null;
 
-async function withCard(run: (page: DomPage, calls: string[]) => Promise<void>) {
+async function withCard(
+  run: (page: DomPage, calls: string[]) => Promise<void>,
+  error: object = { status: 0, host: "example" },
+) {
   await withDomPage(async (page) => {
     const { SourceErrorCard } = evaluateModule("src/views/player/source-error-card.tsx", {
       "lucide-react": {
@@ -32,7 +35,7 @@ async function withCard(run: (page: DomPage, calls: string[]) => Promise<void>) 
         null,
         h("button", null, "behind"),
         h(SourceErrorCard, {
-          error: { status: 0, host: "example" },
+          error,
           onRetry: () => calls.push("retry"),
           onChoose: () => calls.push("choose"),
           onLeave: () => calls.push("leave"),
@@ -66,6 +69,32 @@ test("the failure window has the keys, on its first button, and says what it is"
     assert.equal(text("aria-labelledby"), "This source didn't respond");
     assert.ok(text("aria-describedby")!.length > 0);
   });
+});
+
+test("a file that is gone gets other words than one that was refused or never answered", async () => {
+  const words = new Set<string>();
+  for (const status of [404, 403, 0])
+    await withCard(
+      async (page) => {
+        words.add(page.document.getElementById("source-error-title")!.textContent!);
+        if (status) assert.match(page.document.body.textContent!, new RegExp(`HTTP ${status}`));
+      },
+      { status, host: "example" },
+    );
+  assert.equal(words.size, 3);
+});
+
+test("a stream that broke off gets its own words, and no answer nobody gave", async () => {
+  const titles = new Set<string>();
+  for (const brokeOff of [true, false])
+    await withCard(
+      async (page) => {
+        titles.add(page.document.getElementById("source-error-title")!.textContent!);
+        assert.equal(page.document.body.textContent!.includes("No response"), !brokeOff);
+      },
+      { status: 0, host: "example", brokeOff },
+    );
+  assert.equal(titles.size, 2);
 });
 
 test("Tab stays in the failure window, both ways and from outside", async () => {

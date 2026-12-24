@@ -2438,6 +2438,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
                     seasonEpisodes={picker.seasonEpisodes}
                     resume={picker.resume}
                     continuation={picker.continuation}
+                    startPositionMs={picker.startPositionMs}
                     playerActive={playerActive}
                   />
                 </Suspense>

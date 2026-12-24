@@ -3142,7 +3142,7 @@ fn spawn_event_loop(
                             error_backoff.consecutive, e
                         );
                     }
-                    if matches!(e, libmpv2::Error::Raw(-13 | -16)) {
+                    if ended_a_file(&e) {
                         let _ = app.emit(
                             "mpv://event",
                             json!({ "event": "end-file", "reason": "error" }),
@@ -3174,6 +3174,12 @@ fn spawn_event_loop(
     });
 }
 
+/// The library hands over a file that ended with an error as that error alone: it could not be
+/// opened, has no output to play to, holds nothing to play or is no video at all.
+fn ended_a_file(error: &libmpv2::Error) -> bool {
+    matches!(error, libmpv2::Error::Raw(-17..=-13))
+}
+
 fn event_to_payload(event: Event) -> Option<Value> {
     match event {
         Event::PropertyChange { name, change, .. } => {
@@ -3198,6 +3204,7 @@ fn event_to_payload(event: Event) -> Option<Value> {
             };
             Some(json!({ "event": "end-file", "reason": reason }))
         }
+        Event::StartFile => Some(json!({ "event": "start-file" })),
         Event::FileLoaded => Some(json!({ "event": "file-loaded" })),
         Event::PlaybackRestart => Some(json!({ "event": "playback-restart" })),
         Event::Seek => Some(json!({ "event": "seek" })),
@@ -6355,6 +6362,31 @@ mod geometry_tests {
             let _ = DestroyWindow(parent);
             result.unwrap();
         }
+    }
+}
+
+#[cfg(test)]
+mod event_payload_tests {
+    use super::*;
+
+    #[test]
+    fn the_page_is_told_when_mpv_starts_and_ends_a_file() {
+        assert_eq!(
+            event_to_payload(Event::StartFile),
+            Some(json!({ "event": "start-file" }))
+        );
+        assert_eq!(
+            event_to_payload(Event::EndFile(0)),
+            Some(json!({ "event": "end-file", "reason": "eof" }))
+        );
+    }
+
+    #[test]
+    fn a_link_that_holds_no_video_ends_its_file() {
+        use libmpv2::Error::Raw;
+        assert!([-13, -16, -17].into_iter().all(|code| ended_a_file(&Raw(code))));
+        // A property that is not there yet says nothing about the file.
+        assert!([-8, -10, -12].into_iter().all(|code| !ended_a_file(&Raw(code))));
     }
 }
 

@@ -1,6 +1,7 @@
 import discoverWords from "./zh/discover-words";
 import playerWords from "./zh/player-words";
 import pickerWords from "./zh/picker-words";
+import sourceFailure from "./zh/source-failure";
 import readerTools from "./zh/reader-tools";
 import seekSteps from "./zh/seek-steps";
 import searchShortcuts from "./zh/search-shortcuts";
@@ -451,6 +452,7 @@ const zh: Record<string, string> = {
   ...discoverWords,
   ...playerWords,
   ...pickerWords,
+  ...sourceFailure,
 };
 
 export default zh;

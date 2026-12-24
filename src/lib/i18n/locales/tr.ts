@@ -1,6 +1,7 @@
 import discoverWords from "./tr/discover-words";
 import playerWords from "./tr/player-words";
 import pickerWords from "./tr/picker-words";
+import sourceFailure from "./tr/source-failure";
 import readerTools from "./tr/reader-tools";
 import seekSteps from "./tr/seek-steps";
 import searchShortcuts from "./tr/search-shortcuts";
@@ -463,6 +464,7 @@ const tr: Record<string, string> = {
   ...discoverWords,
   ...playerWords,
   ...pickerWords,
+  ...sourceFailure,
 };
 
 export default tr;

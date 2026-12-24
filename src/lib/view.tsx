@@ -182,6 +182,8 @@ export type PickerOptions = {
   contextRequestId?: string;
   continuation?: import("./playback-history").PlaybackContinuation;
   queueItemId?: string;
+  /** Whatever is picked starts here, as it takes over from a source that broke off. */
+  startPositionMs?: number;
 };
 
 export type GridSpec = {
@@ -276,6 +278,7 @@ export type Frame =
       returnTo?: "previous";
       contextRequestId?: string;
       continuation?: import("./playback-history").PlaybackContinuation;
+      startPositionMs?: number;
     }
   | { kind: "player"; src: PlayerSrc }
   | { kind: "match-detail"; game: SportsGame; eventGames?: SportsGame[] };
@@ -404,6 +407,7 @@ type ViewValue = {
     returnTo?: "previous";
     contextRequestId?: string;
     continuation?: import("./playback-history").PlaybackContinuation;
+    startPositionMs?: number;
   } | null;
   openPicker: (meta: Meta, episode?: PlayEpisode, opts?: PickerOptions) => void;
   player: PlayerSrc | null;
@@ -783,6 +787,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
           returnTo: top.returnTo,
           contextRequestId: top.contextRequestId,
           continuation: top.continuation,
+          startPositionMs: top.startPositionMs,
         }
       : null;
   const player = playbackTop.kind === "player" ? playbackTop.src : null;
@@ -1515,6 +1520,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
           returnTo: opts?.returnTo,
           contextRequestId: opts?.contextRequestId,
           continuation: opts?.continuation,
+          startPositionMs: opts?.startPositionMs,
         });
       });
     },

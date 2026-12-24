@@ -161,16 +161,18 @@ export function usePlayerExit(params: {
       return;
     }
     if (nextAttempt >= 2) clearOnePickerCache(src.meta, src.episode);
-    openPicker(
-      src.meta,
-      src.episode,
-      instantPlay || inRoom ? { autoPlay: true, attempt: nextAttempt } : { autoPlay: false },
-    );
+    openPicker(src.meta, src.episode, {
+      ...(instantPlay || inRoom ? { autoPlay: true, attempt: nextAttempt } : { autoPlay: false }),
+      startPositionMs: src.startPositionMs,
+      queueItemId: src.queueItemId,
+    });
   }, [
     src.attempt,
     src.meta,
     src.episode,
     src.streamRef,
+    src.startPositionMs,
+    src.queueItemId,
     season,
     episode,
     openPicker,

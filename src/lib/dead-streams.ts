@@ -12,6 +12,8 @@ type StreamLike = {
 const STORAGE_KEY = "harbor.dead-streams.v1";
 const DEFAULT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export const STUB_TTL_MS = 4 * 60 * 60 * 1000;
+/** For a failure that can pass by itself: a network that broke off, a provider that is too busy. */
+export const PASSING_TTL_MS = 10 * 60 * 1000;
 export const SHORT_PLAYBACK_SEC = 180;
 const SHORT_RUNTIME_FLOOR_SEC = 90;
 
@@ -72,6 +74,16 @@ export function markStreamDead(s: StreamLike, reason: string, ttlMs?: number): v
   // Links change all the time, so nobody asks for an old one again and it has to go here.
   const m = Object.fromEntries(Object.entries(load()).filter(([, e]) => e && !expired(e)));
   m[id] = { ts: Date.now(), reason, ttl: ttlMs };
+  save(m);
+}
+
+export function forgetDeadStreams(streams: StreamLike[]): void {
+  const m = load();
+  for (const s of streams) {
+    const id = streamFingerprint(s);
+    if (id) delete m[id];
+    if (s.infoHash) delete m[`h:${s.infoHash.toLowerCase()}:`];
+  }
   save(m);
 }
 

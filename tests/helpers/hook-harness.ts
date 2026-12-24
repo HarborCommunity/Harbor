@@ -131,6 +131,8 @@ export function hookHarness(
       for (const layout of [true, false]) {
         for (const effect of effects) if (!!effect?.layout === layout) effect?.cleanup?.();
       }
+      // The next render mounts it anew.
+      refs.length = states.length = memos.length = effects.length = 0;
     },
   };
 }

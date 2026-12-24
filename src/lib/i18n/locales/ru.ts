@@ -1,6 +1,7 @@
 import discoverWords from "./ru/discover-words";
 import playerWords from "./ru/player-words";
 import pickerWords from "./ru/picker-words";
+import sourceFailure from "./ru/source-failure";
 import readerTools from "./ru/reader-tools";
 import seekSteps from "./ru/seek-steps";
 import searchShortcuts from "./ru/search-shortcuts";
@@ -515,6 +516,7 @@ const ru: Record<string, string> = {
   ...discoverWords,
   ...playerWords,
   ...pickerWords,
+  ...sourceFailure,
 };
 
 export default ru;

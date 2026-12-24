@@ -55,7 +55,7 @@ import { resolveMeta } from "@/lib/meta-resource";
 import { useMetadataSourceValues } from "@/hooks/use-metadata-source-values";
 import { useEpisodeSource } from "@/hooks/use-episode-source";
 import { useMdblistScores } from "@/lib/providers/mdblist";
-import { lastPlayedEpisode, readResumeEntry, saveResumeMs } from "@/lib/resume";
+import { adoptRemoteResume, lastPlayedEpisode, readResumeEntry } from "@/lib/resume";
 import { advancePastFinished } from "@/lib/detail-resume-advance";
 import { localCwEntry, localCwVersion, subscribeLocalCw } from "@/lib/local-cw";
 import { omdbPrefetch, omdbScores, type OmdbScores } from "@/lib/providers/omdb";
@@ -1261,15 +1261,16 @@ function DetailContent({
             }
             if (latest) {
               const offsetMs = Math.max(0, (latest.progress_seconds || 0) * 1000);
+              const at = latest.updated_at ? Date.parse(latest.updated_at) : NaN;
               if (latest.season != null && latest.episode != null) {
-                saveResumeMs(meta.id, offsetMs, latest.season, latest.episode);
+                adoptRemoteResume(meta.id, offsetMs, at, latest.season, latest.episode);
                 setNuvioEpisodeProgress({
                   season: latest.season,
                   episode: latest.episode,
                   t: latest.updated_at ? Date.parse(latest.updated_at) : Date.now(),
                 });
               } else {
-                saveResumeMs(meta.id, offsetMs);
+                adoptRemoteResume(meta.id, offsetMs, at);
               }
             }
           }
@@ -1341,9 +1342,7 @@ function DetailContent({
     const stremioT = typeof rawMt === "number" ? rawMt : Date.parse(String(rawMt ?? ""));
     if (!Number.isFinite(stremioT)) return;
     if (libraryItem.type === "movie") {
-      const local = readResumeEntry(meta.id);
-      if (!local || stremioT > local.t) {
-        saveResumeMs(meta.id, st.timeOffset);
+      if (adoptRemoteResume(meta.id, st.timeOffset, stremioT)) {
         if (import.meta.env.DEV)
           console.info(
             `[stremio-resume] movie ${meta.id}: synced ${st.timeOffset}ms from Stremio (mtime=${libraryItem._mtime})`,
@@ -1355,9 +1354,7 @@ function DetailContent({
     const season = st.season ?? se?.season;
     const episode = st.episode ?? se?.episode;
     if (!isAnime && libraryItem.type === "series" && season && episode) {
-      const local = readResumeEntry(meta.id, season, episode);
-      if (!local || stremioT > local.t) {
-        saveResumeMs(meta.id, st.timeOffset, season, episode);
+      if (adoptRemoteResume(meta.id, st.timeOffset, stremioT, season, episode)) {
         if (import.meta.env.DEV)
           console.info(
             `[stremio-resume] series ${meta.id} S${season}E${episode}: synced ${st.timeOffset}ms from Stremio (mtime=${libraryItem._mtime})`,

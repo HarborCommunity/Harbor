@@ -335,7 +335,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     onDetach: () => setPipDocked(true),
     onReattach: () => setPipDocked(false),
   });
-  const { slowLoad, transcodedUrl, sourceError, clearSourceError } = useAutoRetry({
+  const { slowLoad, transcodedUrl, sourceError, placeMs, clearSourceError } = useAutoRetry({
     bridgeRef,
     src,
     snap,
@@ -346,6 +346,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     inRoom: roomSnapshot.state === "joined",
     debrids,
     selfFrameReadyRef,
+    exitPlayback,
     openPicker,
     engineFailure: genuineFailure,
     isP2pEngine,
@@ -1500,8 +1501,21 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     }
     bridgeRef.current?.destroy();
     bridgeRef.current = null;
-    openPicker(src.meta, src.episode, { autoPlay: false, queueItemId: src.queueItemId });
-  }, [bridgeRef, closePlayer, isLocalSrc, openPicker, src.episode, src.meta, src.queueItemId]);
+    openPicker(src.meta, src.episode, {
+      autoPlay: false,
+      queueItemId: src.queueItemId,
+      startPositionMs: src.startPositionMs,
+    });
+  }, [
+    bridgeRef,
+    closePlayer,
+    isLocalSrc,
+    openPicker,
+    src.episode,
+    src.meta,
+    src.queueItemId,
+    src.startPositionMs,
+  ]);
   const { variant: streamPillVariant, dismiss: dismissStreamPill } = useStreamPill({
     srcUrl: src.url,
     snap,
@@ -2067,11 +2081,19 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
           error={sourceError}
           onChoose={() => {
             clearSourceError();
-            openPicker(src.meta, src.episode, { autoPlay: false, queueItemId: src.queueItemId });
+            openPicker(src.meta, src.episode, {
+              autoPlay: false,
+              queueItemId: src.queueItemId,
+              startPositionMs: placeMs,
+            });
           }}
           onRetry={() => {
             clearSourceError();
-            openPicker(src.meta, src.episode, { autoPlay: true, queueItemId: src.queueItemId });
+            openPicker(src.meta, src.episode, {
+              autoPlay: true,
+              queueItemId: src.queueItemId,
+              startPositionMs: placeMs,
+            });
           }}
           onLeave={() => void closePlayer()}
         />

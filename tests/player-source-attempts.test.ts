@@ -2,9 +2,24 @@ import "./_localstorage-stub.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as deadStreams from "../src/lib/dead-streams.ts";
+import * as loadIdentity from "../src/lib/player/load-identity.ts";
+import * as playbackEnd from "../src/lib/player/playback-end.ts";
 import * as stallWait from "../src/lib/player/stall-wait.ts";
 import * as autoPosition from "../src/views/play-picker/auto-position.ts";
+import * as nextSource from "../src/views/player/next-source.ts";
+import { emptySnapshot, type PlayerSnapshot } from "../src/lib/player/bridge.ts";
 import { hookHarness } from "./helpers/hook-harness.ts";
+
+/** What mpv tells of its own empty window before any file is open. */
+const EMPTY_WINDOW = { videoWidth: 960, videoHeight: 540 };
+const PLAYER_UTILS = {
+  BLACK_SCREEN_GRACE_MS: 1,
+  MAX_AUTORETRY_ATTEMPTS: 5,
+  NEVER_STARTED_CEILING_MS: 1,
+  ROOM_STALL_MS: 1,
+  SLOW_LOAD_MS: 1,
+  STUCK_AUTORETRY_MS: 1,
+};
 
 type Source = { url?: string; infoHash?: string; addonId: string; title: string };
 type End = "plays" | "list has nothing left" | "player stays on it" | "still trying";
@@ -32,42 +47,131 @@ function openPlayer(options: {
     "src/views/player/hooks/use-next-source.ts",
     "useNextSource",
     {
-      "@/lib/dead-streams": deadStreams,
       "@/lib/player/playback-clock": { getPlaybackPosition: () => 0 },
       "@/lib/player/stall-wait": stallWait,
-      "../player-utils": { MAX_AUTORETRY_ATTEMPTS: 5 },
+      "../next-source": nextSource,
+      "../player-utils": PLAYER_UTILS,
     },
-    { window: { setTimeout: (fn: () => void) => ((stalled = fn), 1), clearTimeout() {} } },
+    {
+      window: {
+        setTimeout: (fn: () => void) => ((stalled = fn), 1),
+        clearTimeout: () => (stalled = undefined),
+      },
+    },
   );
+  const recovery = hookHarness(
+    "src/views/player/hooks/use-auto-retry.ts",
+    "useAutoRetry",
+    {
+      "@/lib/player/playback-clock": {
+        getPlaybackPosition: () => 0,
+        getPlaybackBuffered: () => 0,
+        subscribePlaybackClock: () => () => {},
+        usePlaybackFlag: (read: () => boolean) => read(),
+      },
+      "@/lib/player/playback-end": playbackEnd,
+      "@/lib/player/local-url": { isLocalUrl: () => false },
+      "@/lib/picker-cache": { clearOnePickerCache() {} },
+      "@/lib/streams/resolve": {},
+      "@/lib/stream-proxy": {},
+      "@/lib/stremio-server": {},
+      "@/lib/playback-history": {},
+      "@/lib/player/continue-playback": {},
+      "@/lib/player/load-identity": loadIdentity,
+      "@/lib/torrent/engine-stats": { GENUINE_FAILURE_WINDOW_MS: 1 },
+      "../next-source": nextSource,
+      "../player-utils": PLAYER_UTILS,
+    },
+    {
+      window: { setTimeout: () => 1, clearTimeout() {}, setInterval: () => 1, clearInterval() {} },
+      console: { warn() {} },
+    },
+  );
+  const bridgeRef = { current: { load: async () => {}, destroy() {} } };
   const next: number[] = [];
   const { url = "https://debrid.test/1", ...streamRef } = options.source ?? direct(1);
   const src = {
     // Some sources play through Harbor's own address; the list only knows theirs.
     url: "http://127.0.0.1:1/play",
     historyUrl: url,
-    meta: { id: "tt1" },
+    meta: { id: options.isLive ? "iptv:1" : "tt1", type: "movie" },
     attempt: options.attempt,
     autoFired: options.autoFired ?? true,
     isLive: options.isLive ?? false,
     streamRef,
   };
-  const snapRef = { current: { status: "loading", videoWidth: 0, videoHeight: 0 } };
-  const show = (change: Partial<typeof snapRef.current> = {}) => {
+  const snapRef = { current: { ...emptySnapshot, status: "loading", ...EMPTY_WINDOW } };
+  const show = (change: Partial<PlayerSnapshot> = {}) => {
     snapRef.current = { ...snapRef.current, ...change };
-    hook.render({
+    const both = {
       src,
       snap: snapRef.current,
-      snapRef,
       inRoom: options.inRoom ?? false,
-      nextOnStall: options.stall ?? false,
-      stallWaitSec: 10,
       exitPlayback() {},
-      openPicker: (_meta: unknown, _episode: unknown, o: { attempt: number }) =>
-        next.push(o.attempt),
+      openPicker(_meta: unknown, _episode: unknown, o: { attempt: number }) {
+        next.push(o.attempt);
+        // The list takes the player's place.
+        hook.unmount();
+        recovery.unmount();
+      },
+    };
+    recovery.render({
+      ...both,
+      bridgeRef,
+      stremioServerTranscode: false,
+      instantPlay: src.autoFired,
+      debrids: [],
+      selfFrameReadyRef: { current: false },
+      engineFailure: false,
+      isP2pEngine: false,
+      engineStats: null,
     });
+    if (next.length === 0)
+      hook.render({
+        ...both,
+        snapRef,
+        nextOnStall: options.stall ?? false,
+        stallWaitSec: 10,
+      });
   };
   show();
-  return { next, show, wait: () => stalled?.() };
+  return {
+    next,
+    show,
+    /** mpv gives the link up; Harbor loads it once more, and mpv gives it up again. */
+    fail(answer: Partial<PlayerSnapshot> = {}) {
+      for (let i = 0; i < 2 && next.length === 0; i++) {
+        show({ status: "loading", errorCode: null });
+        show({ status: "error", errorCode: "decode", ...answer });
+      }
+    },
+    wait: () => stalled?.(),
+  };
+}
+
+/** What the list offers autoplay, in the order it was found. */
+function offered(sources: Source[], lastResort: boolean): Source[] {
+  const list = hookHarness("src/views/play-picker/use-auto-candidates.ts", "useAutoCandidates", {
+    "@/lib/dead-streams": deadStreams,
+    "@/lib/torrent/stremio-stream": { engineP2pEligible: () => true },
+    "@/lib/playback-history": {},
+    "@/lib/together/source-match": {},
+    "@/lib/together/host-stream": {},
+    "./picker-utils": {
+      hasInstantMarker: () => true,
+      isWatchHub: () => false,
+      needsDownload: () => false,
+    },
+    "@/lib/streams/trust": {},
+    "@/lib/episode-span": {},
+  });
+  return list.render({
+    filteredPicker: { all: sources, allRaw: sources, primary: null },
+    isCached: () => true,
+    preferredLangs: [],
+    filterDisabled: true,
+    lastResort,
+  });
 }
 
 /** One title from the click on Play until it plays or Harbor gives up; the picker and the player take turns as in the app. */
@@ -89,8 +193,8 @@ function run(
   let attempt: number | null = options.startAttempt ?? 0;
   for (let round = 0; round < 30; round++) {
     // The picker opens, with the sources that are not marked dead.
-    const listed = sources.filter((s) => !deadStreams.isStreamDead(s));
     const listDone = options.listDone?.(attempt ?? 0) ?? true;
+    const listed = offered(sources, listDone && !attempt);
     if (listed.length === 0 && listDone) return { tried, end: "list has nothing left" };
     const picker = hookHarness(
       "src/views/play-picker/use-auto-fire.ts",
@@ -158,7 +262,7 @@ function run(
 
     const player = openPlayer({ source: picked, attempt, inRoom, isLive, stall: how === "stall" });
     if (how === "stall") player.wait();
-    else player.show({ status: "error" });
+    else player.fail();
     const next = player.next[0];
     if (next == null) return { tried, end: "player stays on it" };
     attempt = next;
@@ -230,11 +334,53 @@ test("a failed download still leads to the one source in the list", () => {
   assert.deepEqual(run(many(direct, 1), { startAttempt: 1, works: 1 }).end, "plays");
 });
 
-test("in a room and on live TV the player leaves a failed source alone", () => {
-  for (const how of ["error", "stall"] as const) {
-    assert.deepEqual(run(many(direct, 3), { inRoom: true, how }).tried, [1]);
-    assert.deepEqual(run(many(direct, 3), { isLive: true, how }).tried, [1]);
+test("with every source marked dead a new click still tries each of them once", () => {
+  run(many(direct, 3));
+  assert.deepEqual(run(many(direct, 3)), { tried: [1, 2, 3], end: "list has nothing left" });
+  assert.deepEqual(run(many(direct, 3), { works: 2 }), { tried: [1, 2], end: "plays" });
+});
+
+test("while the list fills, marked sources wait for the ones still to come", () => {
+  run(many(direct, 2));
+  assert.deepEqual(run(many(direct, 2), { listDone: () => false }).tried, []);
+});
+
+test("only a provider that refuses keeps a source away for hours", (t) => {
+  const MIN = 60_000;
+  const away = (failure: Partial<PlayerSnapshot>, minutes: number) => {
+    deadStreams.clearDeadStreams();
+    openPlayer({ source: direct(1) }).fail(failure);
+    t.mock.timers.tick(minutes * MIN);
+    return deadStreams.isStreamDead(direct(1));
+  };
+  t.mock.timers.enable({ apis: ["Date"] });
+  for (const refusal of [403, 404, 410]) {
+    assert.equal(away({ errorHttpStatus: refusal }, 60), true, `${refusal}`);
+    assert.equal(away({ errorHttpStatus: refusal }, 5 * 60), false, `${refusal}, much later`);
   }
+  // No answer at all, too busy, or broken for now.
+  for (const passing of [undefined, 408, 429, 503]) {
+    assert.equal(away({ errorHttpStatus: passing }, 5), true, `${passing}`);
+    assert.equal(away({ errorHttpStatus: passing }, 15), false, `${passing}, a little later`);
+  }
+});
+
+test("without a network nothing is said about the source", (t) => {
+  Object.defineProperty(navigator, "onLine", { value: false, configurable: true });
+  t.after(() => delete (navigator as { onLine?: boolean }).onLine);
+  openPlayer({ source: direct(1) }).fail();
+  assert.equal(deadStreams.isStreamDead(direct(1)), false);
+});
+
+test("on live TV the player leaves a failed source alone", () => {
+  for (const how of ["error", "stall"] as const)
+    assert.deepEqual(run(many(direct, 3), { isLive: true, how }).tried, [1]);
+});
+
+test("in a room only a failure leads on, and nothing is marked for later", () => {
+  assert.deepEqual(run(many(direct, 3), { inRoom: true, how: "stall" }).tried, [1]);
+  assert.deepEqual(run(many(direct, 3), { inRoom: true }).tried.slice(0, 3), [1, 2, 3]);
+  assert.ok(many(direct, 3).every((s) => !deadStreams.isStreamDead(s)));
 });
 
 test("a room takes its last source again, as it did", () => {
@@ -245,22 +391,31 @@ test("a room takes its last source again, as it did", () => {
 
 test("a source that already played is not replaced", () => {
   const player = openPlayer({ stall: true });
-  player.show({ status: "playing", videoWidth: 1920, videoHeight: 1080 });
-  player.show({ status: "error", videoWidth: 0, videoHeight: 0 });
+  player.show({ status: "playing", durationSec: 60, firstFrameReady: true });
   player.wait();
   assert.deepEqual(player.next, []);
 });
 
 test("a source somebody picked by hand is not replaced", () => {
   const player = openPlayer({ autoFired: false, stall: true });
-  player.show({ status: "error" });
+  player.fail();
   player.wait();
   assert.deepEqual(player.next, []);
 });
 
+test("a source picked by hand that failed is not the first one of the next try", () => {
+  openPlayer({ source: direct(1), autoFired: false }).fail();
+  assert.deepEqual(run(many(direct, 2), { works: 2 }).tried, [2]);
+});
+
+test("the last source of a try that gave up is not the first one of the next", () => {
+  openPlayer({ source: direct(1), attempt: 5 }).fail();
+  assert.ok(deadStreams.isStreamDead(direct(1)));
+});
+
 test("a failure and the end of the waiting time open the list once", () => {
   const player = openPlayer({ stall: true });
-  player.show({ status: "error" });
+  player.fail();
   player.wait();
   assert.deepEqual(player.next, [1]);
 });

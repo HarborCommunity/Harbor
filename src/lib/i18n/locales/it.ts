@@ -1,6 +1,7 @@
 import discoverWords from "./it/discover-words";
 import playerWords from "./it/player-words";
 import pickerWords from "./it/picker-words";
+import sourceFailure from "./it/source-failure";
 import readerTools from "./it/reader-tools";
 import seekSteps from "./it/seek-steps";
 import searchShortcuts from "./it/search-shortcuts";
@@ -460,6 +461,7 @@ const it: Record<string, string> = {
   ...discoverWords,
   ...playerWords,
   ...pickerWords,
+  ...sourceFailure,
 };
 
 export default it;

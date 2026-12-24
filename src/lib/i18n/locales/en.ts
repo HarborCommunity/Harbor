@@ -1,6 +1,7 @@
 import discoverWords from "./en/discover-words";
 import playerWords from "./en/player-words";
 import pickerWords from "./en/picker-words";
+import sourceFailure from "./en/source-failure";
 import readerTools from "./en/reader-tools";
 import ebookPdf from "./en/ebook-pdf";
 import searchShortcuts from "./en/search-shortcuts";
@@ -525,6 +526,7 @@ const en: Record<string, string> = {
   ...discoverWords,
   ...playerWords,
   ...pickerWords,
+  ...sourceFailure,
 };
 
 export default en;

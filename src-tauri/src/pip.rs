@@ -183,9 +183,10 @@ pub async fn window_pip_enter(app: AppHandle, state: State<'_, PipState>) -> Res
         .ok_or_else(|| "main window missing".to_string())?;
 
     let scale = main.scale_factor().unwrap_or(1.0);
+    // The way back uses set_size, which takes the inner size.
     let size = main
-        .outer_size()
-        .map_err(|e| format!("outer_size: {}", e))?
+        .inner_size()
+        .map_err(|e| format!("inner_size: {}", e))?
         .to_logical::<f64>(scale);
     let pos = main
         .outer_position()

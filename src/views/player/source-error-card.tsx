@@ -20,6 +20,12 @@ const STATUS_TEXT: Record<number, string> = {
 
 function describe(error: SourceError): { title: string; detail: string; offline: boolean } {
   const status = error.status;
+  if (error.brokeOff && status !== 404 && status !== 410)
+    return {
+      title: "The stream broke off",
+      detail: "It stopped before the end. Your place is kept, so you can go on from there.",
+      offline: false,
+    };
   if (error.exhausted)
     return {
       title: "Harbor couldn't start any source",
@@ -27,12 +33,18 @@ function describe(error: SourceError): { title: string; detail: string; offline:
         "Every source Harbor tried failed to start. Pick a different one, or try again in a moment.",
       offline: false,
     };
-  if (status === 0)
+  if (status === 0 && !error.local)
     return {
       title: "This source didn't respond",
       detail:
         "The provider's server could not be reached. It may be offline, or you have no connection.",
       offline: true,
+    };
+  if (status === 404 || status === 410)
+    return {
+      title: "This link no longer works",
+      detail: "The provider no longer has this file. Pick another source.",
+      offline: false,
     };
   if (status >= 500)
     return {
@@ -86,6 +98,7 @@ export function SourceErrorCard({
   }, []);
   const info = describe(error);
   const codeLabel = error.status === 0 ? t("No response") : `HTTP ${error.status}`;
+  const told = !error.exhausted && !error.local && (!error.brokeOff || error.status > 0);
   const statusName = STATUS_TEXT[error.status];
 
   return (
@@ -113,13 +126,13 @@ export function SourceErrorCard({
             {t(info.detail)}
           </p>
         </div>
-        {(!error.exhausted || !!error.host) && (
+        {(told || !!error.host) && (
           <div className="flex w-full flex-col gap-1 rounded-xl border border-edge-soft bg-canvas/50 px-4 py-3">
             <div className="flex items-center justify-between gap-3">
               <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-subtle">
-                {error.exhausted ? t("Last source tried") : t("Source said")}
+                {told ? t("Source said") : t("Last source tried")}
               </span>
-              {!error.exhausted && (
+              {told && (
                 <span className="font-mono text-[13px] font-semibold text-rose-300">
                   {codeLabel}
                   {statusName ? ` ${statusName}` : ""}

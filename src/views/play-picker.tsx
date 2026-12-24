@@ -28,7 +28,7 @@ import { HostSourceBanner } from "@/components/host-source-banner";
 import { HoverTooltip } from "@/components/hover-tooltip";
 import { StreamModeToggle } from "@/components/stream-mode-toggle";
 import { filterStreamsByMode } from "@/lib/streams/mode";
-import { consumeRecentStubEvent } from "@/lib/dead-streams";
+import { consumeRecentStubEvent, isStreamDead } from "@/lib/dead-streams";
 import { peekCachedLogo, resolveLogo } from "@/lib/logo";
 import {
   readPlayback,
@@ -149,6 +149,7 @@ export function PlayPicker({
   seasonEpisodes,
   resume,
   continuation,
+  startPositionMs,
   playerActive,
 }: {
   meta: Meta;
@@ -160,6 +161,7 @@ export function PlayPicker({
   seasonEpisodes?: PlayEpisode[];
   resume?: boolean;
   continuation?: import("@/lib/playback-history").PlaybackContinuation;
+  startPositionMs?: number;
   playerActive?: boolean;
 }) {
   const t = useT();
@@ -600,6 +602,7 @@ export function PlayPicker({
     expectedTitles: animeTitles,
     isAnime: isAnimeRequest,
     filterDisabled,
+    lastResort: !!autoPlay && pipelineDone && (attempt ?? 0) === 0,
   });
 
   const autoFiredRef = useRef(false);
@@ -762,9 +765,12 @@ export function PlayPicker({
   const [pendingPreselect, setPendingPreselect] = useState<PlayerSrc | null>(null);
   const openPlayerGated = useCallback(
     (s: PlayerSrc) => {
-      const source = queueItemId
-        ? { ...s, meta: metaForDisplay, episode, queueItemId }
-        : { ...s, queueItemId: undefined };
+      const source = {
+        ...s,
+        ...(queueItemId && { meta: metaForDisplay, episode }),
+        queueItemId: queueItemId || undefined,
+        startPositionMs: startPositionMs ?? s.startPositionMs,
+      };
       const applicable =
         settings.subtitlePreselect &&
         !isDownload &&
@@ -858,9 +864,14 @@ export function PlayPicker({
   const rememberedInstant =
     !!previousMatch && (isCached(previousMatch) || !!previousMatch.url || p2pAutoConsent);
   const rememberedFiredRef = useRef(false);
+  const rememberedDead = useMemo(
+    () => !!previousMatch && isStreamDead(previousMatch),
+    [previousMatch],
+  );
   const rememberedHandledFirst =
     !autoCancelled &&
     !!previousMatch &&
+    !rememberedDead &&
     !!resume &&
     !wasInvitedTo(inviteKey) &&
     !isDownload &&

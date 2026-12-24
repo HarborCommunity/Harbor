@@ -44,6 +44,7 @@ export function samePickerRequest(
     Boolean(frame.seasonEpisodes?.length) === Boolean(options?.seasonEpisodes?.length) &&
     frame.queueItemId === options?.queueItemId &&
     frame.contextRequestId === options?.contextRequestId &&
-    frame.continuation?.id === options?.continuation?.id
+    frame.continuation?.id === options?.continuation?.id &&
+    frame.startPositionMs === options?.startPositionMs
   );
 }

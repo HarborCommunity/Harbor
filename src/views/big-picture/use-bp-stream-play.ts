@@ -146,6 +146,7 @@ export function useBpStreamPlay(params: {
     expectedTitles: s.animeTitles,
     isAnime: s.isAnimeRequest,
     filterDisabled: s.filterDisabled,
+    lastResort: !!autoPlay && s.done,
   });
 
   const openPlayerGated = useCallback(
