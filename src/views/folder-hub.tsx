@@ -134,7 +134,7 @@ function FolderHubTabs({
   onChange: (id: string) => void;
 }) {
   return (
-    <div className="flex w-full items-center gap-6 overflow-x-auto border-b border-edge-soft pb-2">
+    <div className="flex w-full flex-wrap items-center gap-x-6 gap-y-2 border-b border-edge-soft pb-2">
       {options.map((o) => (
         <button
           key={o.id}
