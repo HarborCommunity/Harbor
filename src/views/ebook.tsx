@@ -58,6 +58,7 @@ import {
 } from "@/lib/ebook/use-nyt";
 import { useAnilist } from "@/lib/anilist/provider";
 import { useT, useUiLanguage } from "@/lib/i18n";
+import { useListDismiss } from "@/lib/use-list-dismiss";
 import {
   EBOOK_CATEGORIES,
   browsePopularEBooks,
@@ -1471,14 +1472,7 @@ function EBookBrowseDropdown({
   const ref = useRef<HTMLDivElement>(null);
   const active = options.find((option) => option.id === value) ?? options[0];
 
-  useEffect(() => {
-    if (!open) return;
-    const close = (event: MouseEvent) => {
-      if (ref.current && !ref.current.contains(event.target as Node)) setOpen(false);
-    };
-    window.addEventListener("mousedown", close);
-    return () => window.removeEventListener("mousedown", close);
-  }, [open]);
+  useListDismiss(open, () => setOpen(false), ref);
 
   return (
     <div ref={ref} className="relative">
@@ -1779,14 +1773,7 @@ function EBookDetailDropdown({
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const active = options.find((option) => option.id === selected) ?? options[0];
-  useEffect(() => {
-    if (!open) return;
-    const close = (event: MouseEvent) => {
-      if (ref.current && !ref.current.contains(event.target as Node)) setOpen(false);
-    };
-    window.addEventListener("mousedown", close);
-    return () => window.removeEventListener("mousedown", close);
-  }, [open]);
+  useListDismiss(open, () => setOpen(false), ref);
   return (
     <div ref={ref} className="relative">
       <button

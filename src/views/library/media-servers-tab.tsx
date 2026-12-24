@@ -47,6 +47,7 @@ import type {
 import { activeProfileId } from "@/lib/active-profile-id";
 import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
+import { useListDismiss } from "@/lib/use-list-dismiss";
 import { useView } from "@/lib/view";
 import { hydrateLibraryMeta } from "./hydrate-meta";
 import { FilterBar, type TypeKey } from "./shared";
@@ -956,14 +957,7 @@ function FilterSelect({
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (event: MouseEvent) => {
-      if (!ref.current?.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
-  }, [open]);
+  useListDismiss(open, () => setOpen(false), ref);
   const selected = options.find((option) => option.value === value) ?? options[0];
   return (
     <div ref={ref} className="relative">

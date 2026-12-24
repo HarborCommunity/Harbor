@@ -35,6 +35,7 @@ const everywhere: Record<string, unknown> = {
   "./featured-banner/big-card-stack": { BigCardStack: button },
   "@/lib/keyboard-navigation/geometry": { keysAreIn },
   "./hero": { Hero: button },
+  "./sports-card": { SportsCard: () => <button data-game /> },
 };
 /** The listed stand-ins; everything else a module imports draws and does nothing. */
 const imports = new Proxy(everywhere, {
@@ -145,6 +146,41 @@ for (const [file, part, props] of pictures)
       await wait();
       assert.ok(page.innerHTML !== before, "it did not turn on when the keys had left");
     }));
+
+test("the row of games on Live TV waits while the keys are in it", (t) =>
+  withDomPage(async ({ act, document, render, window }) => {
+    t.mock.timers.enable({ apis: ["setInterval"] });
+    Object.assign(window, { setInterval, clearInterval });
+    g.ResizeObserver = class {
+      observe() {}
+      disconnect() {}
+    };
+    t.after(() => delete g.ResizeObserver);
+    let moves = 0;
+    const move = () => void moves++;
+    Object.assign(window.HTMLElement.prototype, { scrollBy: move, scrollTo: move });
+    await render(
+      component("views/live/live-home/sports/sports-marquee.tsx", "SportsMarquee", {
+        games: films,
+        leagues: [],
+        selected: "all",
+        selectedLeagues: [],
+      }),
+    );
+    const wait = () => act(() => t.mock.timers.tick(A_TURN));
+    const card = document.querySelector<HTMLElement>("[data-game]")!;
+    await wait();
+    assert.ok(moves > 0, "it moves by itself");
+
+    await act(() => card.focus());
+    moves = 0;
+    await wait();
+    assert.equal(moves, 0, "it moved away under the keys");
+
+    await act(() => card.blur());
+    await wait();
+    assert.ok(moves > 0, "it did not go on when the keys had left");
+  }));
 
 const WITH_MENU = ["views/ebook.tsx", "views/manga/manga-hero.tsx"];
 for (const [file, part, props] of pictures.filter(([name]) => WITH_MENU.includes(name)))

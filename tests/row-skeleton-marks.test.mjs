@@ -240,6 +240,7 @@ test("a row marks its track for poster cards that sit in a wrapper", async () =>
     marked((row) =>
       h(
         evaluateModule("src/views/filter/brand-rails.tsx", {
+          "@/lib/session-state": {},
           "@/components/collection-card": { CollectionCard: Other },
           "@/components/pick-card": { PickCard: PosterLike },
           "@/components/row": row,

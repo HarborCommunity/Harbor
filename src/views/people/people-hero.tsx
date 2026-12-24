@@ -4,7 +4,6 @@ import { Poster } from "@/components/poster";
 import type { HarborRankExplanation, PersonRankEntry, RankSource } from "@/lib/harbor-rank";
 import type { Meta } from "@/lib/cinemeta";
 import { isHarborExplanation } from "@/lib/people-rankings";
-import { RankNumeral } from "./rank-numeral";
 import { PersonScore } from "./person-score";
 import { PersonMedals } from "./person-medals";
 import { PersonKnownStrip } from "./person-known-strip";
@@ -66,6 +65,8 @@ export function PeopleHero({
       ? t("{v} avg", { v: person.avgRating.toFixed(1) })
       : undefined,
   ].filter(Boolean);
+  // The sentence under the name says it, and so do the words of "Consensus #1".
+  const saysFirst = ranked || source === "consensus";
   const showSecondary = source === "harbor" || source === "consensus";
 
   return (
@@ -73,18 +74,13 @@ export function PeopleHero({
       <PeopleHeroBackdrop stills={person.stills ?? []} fallback={bg} seed={String(person.id)} />
 
       <div data-harbor-over-art className={ROOM}>
-        <span
-          aria-hidden
-          className="pointer-events-none absolute -bottom-4 start-6 -z-10 opacity-90"
-        >
-          <RankNumeral rank={1} size="hero" />
-        </span>
-
         <div className="relative flex flex-col gap-4">
           <span
             className={`text-[11px] uppercase tracking-[0.2em] text-ink-subtle ${REVEAL}`}
             style={revealAt(0)}
           >
+            {!saysFirst && <span dir="ltr">#1</span>}
+            {!saysFirst && " · "}
             {t(EYEBROW[source])}
           </span>
 

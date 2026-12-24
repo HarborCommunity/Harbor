@@ -387,7 +387,11 @@ main[data-kids="on"]::-webkit-scrollbar-thumb:hover {
   background-color: #4fb3b9;
 }
 
+/* The fade lies in a room of its own, beside the cards: the margin takes it back outside. */
 [data-kids="on"] .harbor-row-track {
+  padding-inline: 24px;
+  margin-inline: -24px;
+  scroll-padding-inline: 24px;
   -webkit-mask-image: linear-gradient(
     to right,
     transparent 0,

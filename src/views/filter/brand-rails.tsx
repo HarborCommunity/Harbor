@@ -1,10 +1,11 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { CollectionCard } from "@/components/collection-card";
 import { PickCard } from "@/components/pick-card";
 import { Row, usePosterRow } from "@/components/row";
 import { useT, useUiLanguage } from "@/lib/i18n";
 import { browseDiscoverKey } from "@/lib/providers/tmdb/browse-kind";
 import type { BrandStats, BrandTitle } from "@/lib/providers/tmdb/tmdb-brands";
+import { useSessionState } from "@/lib/session-state";
 import { browsedId, type Browsed } from "./browsed";
 import { filterKey } from "./filter-key";
 import { RailSection } from "./rail-section";
@@ -128,7 +129,7 @@ export function DecadesSection({ filter, stats }: { filter: Browsed; stats: Bran
     for (let d = start; d <= end; d += 10) out.push(d);
     return out;
   }, [firstYear]);
-  const [picked, setPicked] = useState<number | null>(null);
+  const [picked, setPicked] = useSessionState<number | null>(`${filterKey(filter)}:decade`, null);
   const active = picked ?? decades[0] ?? null;
   const browseId = browsedId(filter);
   const rail = useMemo<StandardRail | null>(() => {

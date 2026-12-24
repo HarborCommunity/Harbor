@@ -11,7 +11,8 @@ const NEG_TTL = 24 * 60 * 60 * 1000;
 const CAP = 300;
 const CONCURRENCY = 4;
 
-type Entry = { u: string | null; t: number };
+/** `bare`: no logo was found, and there was no TMDB key to look with. */
+type Entry = { u: string | null; t: number; bare?: true };
 
 function load(): Record<string, Entry> {
   try {
@@ -55,12 +56,14 @@ export function useHeroLogos(slides: Meta[], settings: LogoSettings): Record<str
   const languageKey = imageLangParam();
 
   useEffect(() => {
+    const keyOf = (m: Meta) => `${m.id}::${languageKey}`;
+    const tryOf = (m: Meta) => `${keyOf(m)}::${tmdbKey ? "k" : "n"}`;
     const pending = slides.filter((m) => {
-      const key = `${m.id}::${languageKey}`;
-      return !(key in cacheRef.current) && !triedRef.current.has(key);
+      const known = cacheRef.current[keyOf(m)];
+      return (!known || (known.bare && tmdbKey)) && !triedRef.current.has(tryOf(m));
     });
     if (pending.length === 0) return;
-    for (const m of pending) triedRef.current.add(`${m.id}::${languageKey}`);
+    for (const m of pending) triedRef.current.add(tryOf(m));
     let movedOn = false;
     const queue = [...pending];
     const runNext = async (): Promise<void> => {
@@ -72,7 +75,11 @@ export function useHeroLogos(slides: Meta[], settings: LogoSettings): Record<str
           resolved ?? (await staticHeroArt(m.id, animeArtworkKind(m)).catch(() => undefined))?.logo;
         // Also when the slides have moved on: this title is not asked for again.
         setCache((prev) => {
-          const next = { ...prev, [`${m.id}::${languageKey}`]: { u: url ?? null, t: Date.now() } };
+          // A lookup without the key can end after the one with it.
+          if (!url && !tmdbKey && prev[keyOf(m)]) return prev;
+          const entry: Entry = { u: url ?? null, t: Date.now() };
+          if (!url && !tmdbKey) entry.bare = true;
+          const next = { ...prev, [keyOf(m)]: entry };
           persist(next);
           return next;
         });
@@ -81,7 +88,7 @@ export function useHeroLogos(slides: Meta[], settings: LogoSettings): Record<str
     void Promise.all(Array.from({ length: Math.min(CONCURRENCY, queue.length) }, runNext));
     return () => {
       movedOn = true;
-      for (const m of queue) triedRef.current.delete(`${m.id}::${languageKey}`);
+      for (const m of queue) triedRef.current.delete(tryOf(m));
     };
   }, [slides, tmdbKey, languageKey]);
 
