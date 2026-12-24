@@ -38,4 +38,9 @@ for (const { file, name, gap } of MENUS)
       // A button that has left the window does not take its menu along.
       assert.ok(at(900).bottom >= 12);
       assert.ok(at(-300).top >= 12);
+
+      // In a very low window it keeps a height one can read, and moves over the button for it.
+      Object.assign(window, { innerHeight: 200 });
+      const low = at(80);
+      assert.ok(low.maxHeight >= 120 && low.top + low.maxHeight <= 200);
     }));
