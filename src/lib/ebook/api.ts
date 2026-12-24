@@ -2396,7 +2396,7 @@ export function ebookAdaptations(ebook: EBook): Promise<EBookAdaptations> {
       return value;
     };
   }
-  const request = (async () => {
+  const load = async (): Promise<EBookAdaptations> => {
     const result: EBookAdaptations = { manga: [], anime: [], liveAction: [] };
     const add = (
       kind: EBookAdaptationKind,
@@ -2691,9 +2691,9 @@ SELECT DISTINCT ?adaptation ?label ?description ?image WHERE {
     }
     if (!complete) entry.until = Date.now() + EBOOK_ADAPTATIONS_AGAIN_AFTER_MS;
     return result;
-  })();
+  };
 
-  const entry = { request, until: Number.POSITIVE_INFINITY };
+  const entry = { request: load(), until: Number.POSITIVE_INFINITY };
   ebookAdaptationCache.set(cacheKey, entry);
-  return request;
+  return entry.request;
 }
