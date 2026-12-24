@@ -5,14 +5,14 @@ import "./_localstorage-stub.ts";
 import { JSDOM } from "jsdom";
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { getThemeById } from "../src/lib/theme.ts";
+import { applyTheme, DEFAULT_THEME, getThemeById, THEME_PRESETS } from "../src/lib/theme.ts";
 import { cssRules } from "./helpers/css-rules.ts";
 import { evaluateModule, withDomPage } from "./helpers/module-dom.ts";
 
 const rules = cssRules(
   readFileSync(new URL("../src/themes/harbor/harbor.css", import.meta.url), "utf8"),
 );
-const { tokens, onAccent } = getThemeById("harbor");
+const { tokens } = getThemeById("harbor");
 
 /** Relative luminance and contrast, as WCAG counts them. */
 const light = (hex) =>
@@ -182,10 +182,20 @@ test("the knob of an add-on's switch stands out from the filled track", () => {
     new Proxy(pane, { has: () => true, get: (all, name) => all[name] ?? parts[name] }),
   );
   const html = renderToStaticMarkup(h(InstalledPane, { installed: [{}], onOpen() {} }));
-  const track = new JSDOM(html).window.document.querySelector("[role='switch']");
-  const theme = { ...tokens, "--color-on-accent": onAccent, "--color-white": "#ffffff" };
+  const { document } = new JSDOM(html).window;
+  Object.assign(globalThis, { document });
+  const track = document.querySelector("[role='switch']");
   const filled = (el) =>
-    [...el.classList].map((name) => theme[name.replace(/^bg-/, "--color-")]).find(Boolean);
-  assert.equal(filled(track), tokens["--color-accent"]);
-  assert.ok(contrast(filled(track.firstElementChild), filled(track)) >= 3);
+    [...el.classList]
+      .map((name) => name.replace(/^bg-/, "--color-"))
+      .map((name) => document.documentElement.style.getPropertyValue(name))
+      .find(Boolean);
+  for (const [preset, { tokens: own }] of Object.entries(THEME_PRESETS)) {
+    // The two looks whose accent is written as oklch have a middle one, as Nord and Dracula do.
+    if (!own["--color-accent"].startsWith("#")) continue;
+    applyTheme({ ...DEFAULT_THEME, preset });
+    assert.equal(filled(track), own["--color-accent"], preset);
+    const seen = contrast(filled(track.firstElementChild), filled(track));
+    assert.ok(seen >= (preset === "harbor" ? 3 : 1.9), `${preset}: ${seen.toFixed(2)}`);
+  }
 });

@@ -123,3 +123,31 @@ test("the root names the harbor card style only while harbor is the theme", () =
   applyTheme({ ...DEFAULT_THEME, preset: "user:gone" });
   assert.equal(card(), "flat");
 });
+
+// Phones, and the desktop app's remote page, draw pages of their own (App's MobileShell). Harbor's
+// rows and rules are made for the others.
+test("phone pages take harbor's colours, not its cards; other themes are as before", () => {
+  const dom = new JSDOM("<!doctype html><html><body></body></html>");
+  Object.assign(globalThis, { document: dom.window.document });
+  const root = document.documentElement;
+  const at = (url: string) => {
+    Object.assign(globalThis, { location: new URL(url, "http://192.0.2.7:11470") });
+  };
+  const previous = globalThis.location;
+  try {
+    for (const url of ["/remote", "/?remote=1", "/setup"]) {
+      at(url);
+      applyTheme({ ...DEFAULT_THEME, preset: "harbor" });
+      assert.equal(root.dataset.themeCard, "flat", url);
+      const { "--color-canvas": canvas } = THEME_PRESETS.harbor.tokens;
+      assert.equal(root.style.getPropertyValue("--color-canvas"), canvas);
+      applyTheme({ ...DEFAULT_THEME, preset: "crunch" });
+      assert.equal(root.dataset.themeCard, THEME_PRESETS.crunch.cardStyle, url);
+    }
+    at("/");
+    applyTheme({ ...DEFAULT_THEME, preset: "harbor" });
+    assert.equal(root.dataset.themeCard, "harbor");
+  } finally {
+    Object.assign(globalThis, { location: previous });
+  }
+});

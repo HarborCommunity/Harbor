@@ -126,6 +126,11 @@ export function isMobileWeb(): boolean {
   return mobileWebCache;
 }
 
+/** Whether the app draws its phone pages (MobileShell) instead of the desktop ones. */
+export function drawsPhonePages(): boolean {
+  return isMobileWeb() || isRemoteRoute();
+}
+
 export function isSetupRoute(): boolean {
   try {
     const path = window.location.pathname.replace(/\/+$/, "") || "/";

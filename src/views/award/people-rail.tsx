@@ -63,7 +63,7 @@ function PersonCard({ person, tint }: { person: AwardPerson; tint: string }) {
 
 function PersonSkeleton() {
   return (
-    <div className="flex w-full flex-col gap-2.5">
+    <div data-loading-boxes className="flex w-full flex-col gap-2.5">
       <div className="aspect-[2/3] animate-pulse rounded-xl bg-elevated/40" />
       <div className="flex flex-col gap-1.5">
         <div className="h-3 w-3/4 rounded bg-elevated/35" />

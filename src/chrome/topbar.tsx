@@ -197,7 +197,7 @@ export function Topbar({ connecting = false }: { connecting?: boolean } = {}) {
       <div
         {...dragProps}
         data-harbor-topbar-content
-        className={`relative z-10 grid h-full grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 sm:px-8 ${
+        className={`relative z-10 grid h-full grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center gap-3 px-4 sm:px-8 ${
           hybridBar ? "pt-11" : ""
         }`}
       >

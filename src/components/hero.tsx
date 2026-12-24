@@ -402,12 +402,16 @@ export const Hero = memo(function Hero({
           {description && (
             <p
               dir="auto"
+              data-harbor-over-art
               className="mt-6 line-clamp-3 max-w-xl text-[16px] leading-relaxed text-ink-muted"
             >
               {description}
             </p>
           )}
-          <div className="mt-6 flex flex-wrap items-center gap-x-8 gap-y-2 text-[14px]">
+          <div
+            data-harbor-over-art
+            className="mt-6 flex flex-wrap items-center gap-x-8 gap-y-2 text-[14px]"
+          >
             {meta.releaseInfo && <Stat label={t("Year")} value={meta.releaseInfo} />}
             {settings.showImdbBadge && imdbRating && (
               <span className="flex items-center gap-2">

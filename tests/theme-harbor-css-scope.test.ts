@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 // @ts-expect-error jsdom has no types in this project.
 import { JSDOM } from "jsdom";
-import { cssRules } from "./helpers/css-rules.ts";
+import { cssRules, cssValue } from "./helpers/css-rules.ts";
 import { pageLevelHasSelectors } from "./helpers/page-level-has.ts";
 import { THEME_PRESETS } from "../src/lib/theme.ts";
 
@@ -153,10 +153,12 @@ test("in grown-up shells a placeholder reserves the room of a Harbor card under 
 test("a placeholder stands out about as much as a card", () => {
   const grey = (name: string) => parseInt(tokens[name].slice(1, 3), 16);
   const mixed = /^color-mix\(in srgb, var\((--[\w-]+)\) (\d+)%, var\((--[\w-]+)\)\)$/;
-  const valueOf = (text: string) => {
+  const valueOf = (text: string): number => {
     const mix = mixed.exec(text);
-    if (!mix) return grey(text.slice("var(".length, -1));
-    return (grey(mix[1]) * Number(mix[2]) + grey(mix[3]) * (100 - Number(mix[2]))) / 100;
+    if (mix) return (grey(mix[1]) * Number(mix[2]) + grey(mix[3]) * (100 - Number(mix[2]))) / 100;
+    const name = text.slice("var(".length, -1);
+    if (name in tokens) return grey(name);
+    return valueOf(cssValue(all, document.documentElement, name) ?? "");
   };
   const { document } = new JSDOM(`<!doctype html><html data-theme-card="harbor"><body>
     <div data-fill="40" class="animate-pulse bg-elevated/40"></div>
@@ -171,13 +173,18 @@ test("a placeholder stands out about as much as a card", () => {
       <i data-fill="100" class="bg-elevated"></i><i data-fill="40" class="bg-elevated/40"></i>
     </div>
     <div data-fill="55" class="harbor-shimmer relative"></div>
+    <div data-loading-boxes="">
+      <i data-fill="25" class="bg-elevated/25"></i><i data-fill="60" class="bg-elevated/60"></i>
+      <i data-fill="40" data-grey="--color-raised" class="bg-raised/40"></i>
+    </div>
+    <span data-fill="100" class="games-skeleton"></span>
     <span data-fill="65" data-grey="--color-surface" class="games-skeleton"></span>
     <span data-fill="100" data-grey="--color-surface" class="games-skeleton"></span>
     <div data-card class="bg-elevated"></div>
     <span data-card class="harbor-shimmer absolute inset-0"></span>
     <button data-card class="bg-elevated/40"></button>
   </body></html>`).window;
-  /** Games draws its boxes in the page's second darkest grey, and they breathe down to 65 %. */
+  /** Games draws most of its boxes in the second darkest grey, and they breathe down to 65 %. */
   const greyOf = (box: Element | null) => box?.getAttribute("data-grey") ?? "--color-elevated";
   /** The grey a box draws with: the last rule on it or on what it stands in. */
   const drawnWith = (box: Element | null, name = greyOf(box)): string => {

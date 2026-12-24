@@ -256,7 +256,7 @@ export function AnimeHero({
             {t("Top Picks for You")}
           </h2>
           <div data-harbor-over-art className="flex flex-col items-end gap-2.5">
-            <div className="flex min-h-[48px] items-center gap-3">
+            <div data-harbor-reading-line className="flex min-h-[48px] items-center gap-3">
               <HeroMangaAdaptation meta={current} />
               <HeroSlideBadges meta={current} />
             </div>

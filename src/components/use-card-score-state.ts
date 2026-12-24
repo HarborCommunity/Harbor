@@ -20,6 +20,15 @@ import { runAfterScroll } from "@/lib/scroll-activity";
 // request per card at once.
 const ratingLookups = createRequestScheduler({ concurrency: 4 });
 
+/** How many cards want a title's rating: a look-up whose cards are gone is not made any more. */
+const wanted = new Map<string, number>();
+
+function countWanted(tt: string, change: 1 | -1): void {
+  const count = (wanted.get(tt) ?? 0) + change;
+  if (count > 0) wanted.set(tt, count);
+  else wanted.delete(tt);
+}
+
 /** Harbor's own rating: undefined until its look-up has answered, null when it has none. */
 type HarborRating = string | null | undefined;
 
@@ -97,9 +106,12 @@ export function useCardScoreState<T extends HTMLElement>({
       const element = cardRef.current;
       if (!element) return;
       let cancelled = false;
+      let counted = false;
       const off = observeSettled(element, () => {
+        counted = true;
+        countWanted(ratingTt, 1);
         ratingLookups
-          .schedule(ratingTt, () => harborImdbTitle(ratingTt))
+          .schedule(ratingTt, async () => (wanted.has(ratingTt) ? harborImdbTitle(ratingTt) : null))
           .catch(() => null)
           .then((rating) => {
             if (cancelled) return;
@@ -111,6 +123,7 @@ export function useCardScoreState<T extends HTMLElement>({
       return () => {
         cancelled = true;
         off();
+        if (counted) countWanted(ratingTt, -1);
       };
     },
     [ratingTt, cardRef],
@@ -197,13 +210,16 @@ export function useCardScoreState<T extends HTMLElement>({
     : animeRating;
   const resolvedAnimeSource: "imdb" | "mal" =
     wantAnimeImdb && (harborRating || animeOmdb?.imdbRating || animeCinemeta) ? "imdb" : "mal";
-  // Another source's number leads the badges until the IMDb rating is there. A TMDB title's look-up
-  // has to wait for its IMDb id, which is asked for when the card comes to rest.
+  // Another source's number leads the badges until the IMDb rating is there, Harbor's own or
+  // Cinemeta's. A TMDB title's look-up has to wait for its IMDb id, which is asked for when the
+  // card comes to rest.
+  const wantsRating = !isAnime && wantHarborRating;
   const ratingPending =
-    !isAnime &&
-    wantHarborRating &&
+    wantsRating &&
     !cardImdbValue &&
-    (ratingTt ? harborRating === undefined : tmdbImdbPending(settings.tmdbKey, meta.id));
+    (ratingTt
+      ? harborRating === undefined || cinemetaRating === undefined
+      : tmdbImdbPending(settings.tmdbKey, meta.id));
   const cardRating = isAnime
     ? settings.showMalBadge
       ? resolvedAnimeRating
@@ -239,5 +255,8 @@ export function useCardScoreState<T extends HTMLElement>({
   if (settings.showTraktBadge && cardScores?.trakt != null)
     cardBadges.push({ kind: "trakt", value: cardScores.trakt });
 
-  return { cardRating, cardBadges, ratingPending };
+  /** The IMDb rating was looked for, and neither it nor another source's number is there. */
+  const ratingMissing = wantsRating && !ratingPending && cardBadges.length === 0;
+
+  return { cardRating, cardBadges, ratingPending, ratingMissing };
 }
