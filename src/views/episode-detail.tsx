@@ -70,7 +70,7 @@ export function EpisodeDetailView({
       cancelled = true;
     };
   }, [imdbId, season, episode]);
-  useScrollMemory(`episode:${seriesId}:${season}:${episode}`, scrollRef);
+  useScrollMemory(`episode-detail:${seriesId}:${season}:${episode}`, scrollRef);
 
   // Trigger OMDB fetch for episode IMDb ID (useOmdbScores only watches cache, doesn't fetch)
   useEffect(() => {

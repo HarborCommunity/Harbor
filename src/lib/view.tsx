@@ -475,6 +475,7 @@ function pushFrame(cur: Frame[], next: Frame): Frame[] {
   return [out[0], ...out.slice(out.length - STACK_MAX + 1)];
 }
 
+/** A page keeps its place under this name, and its rows keep theirs under names that begin with it. */
 function frameKey(f: Frame): string {
   switch (f.kind) {
     case "match-detail":
@@ -658,6 +659,21 @@ export function ViewProvider({ children }: { children: ReactNode }) {
     return v;
   }, []);
 
+  // A page can be open twice. This is where the lower one stands, for when the upper one is gone.
+  const lowerPlaces = useRef(new WeakMap<Frame, ScrollSnapshot>());
+  // A page one opens begins at its top, like the pages in the menu. Only Back and Forward go to the
+  // place one left. A title has a setting for that, and the streams of one are looked through again.
+  const beginAtTop = useCallback((below: Frame[], page: Frame) => {
+    if (page.kind === "meta" || page.kind === "picker" || page.kind === "player") return;
+    const key = frameKey(page);
+    const place = scrollMem.current.get(key);
+    const lower = below.filter((f) => frameKey(f) === key).at(-1);
+    if (lower && place && !lowerPlaces.current.has(lower)) lowerPlaces.current.set(lower, place);
+    scrollMem.current.delete(key);
+    for (const row of rowScrollMem.current.keys())
+      if (row.startsWith(`${key}:`)) rowScrollMem.current.delete(row);
+  }, []);
+
   const playbackTop = stack[stack.length - 1];
   const top =
     playbackTop.kind === "player" &&
@@ -804,6 +820,10 @@ export function ViewProvider({ children }: { children: ReactNode }) {
     saveScrollBeforeNavigation();
     const nextStack = navigateUnderPreview(cur, (frames) => frames.slice(0, -1));
     const nextForwardStack = pushFrame(forwardStackRef.current, pages[pages.length - 1]);
+    const shown = previewPageStack(nextStack).at(-1)!;
+    const place = lowerPlaces.current.get(shown);
+    if (place) scrollMem.current.set(frameKey(shown), place);
+    lowerPlaces.current.delete(shown);
     stackRef.current = nextStack;
     forwardStackRef.current = nextForwardStack;
     setStack(nextStack);
@@ -835,11 +855,15 @@ export function ViewProvider({ children }: { children: ReactNode }) {
     (updater: (s: Frame[]) => Frame[], preserveDock = true) => {
       saveScrollBeforeNavigation();
       clearForwardStack();
-      setStack((current) =>
-        preserveDock ? navigateUnderPreview(current, updater) : updater(current),
-      );
+      setStack((current) => {
+        const next = preserveDock ? navigateUnderPreview(current, updater) : updater(current);
+        const pages = previewPageStack(current);
+        const page = previewPageStack(next).at(-1)!;
+        if (!pages.includes(page)) beginAtTop(pages, page);
+        return next;
+      });
     },
-    [clearForwardStack, saveScrollBeforeNavigation],
+    [beginAtTop, clearForwardStack, saveScrollBeforeNavigation],
   );
 
   const exitPlayback = useCallback(() => {
@@ -2074,6 +2098,8 @@ export function useScrollMemory(
       }
       if (!hidden && parked) {
         parked = false;
+        // Nobody knows its place any more: it was opened again, not gone back to.
+        if (!recallScroll(key)) el.scrollTop = 0;
         restoring = true;
         armSettle();
         tryRestore(everVisible, height);

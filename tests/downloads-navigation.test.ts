@@ -33,6 +33,9 @@ function fixture(initial: any[]) {
   const rowScrollMem = { current: new Map([["home:popular", 560]]) };
   const names = [
     "STACK_MAX",
+    "frameKey",
+    "lowerPlaces",
+    "beginAtTop",
     "saveScrollBeforeNavigation",
     "pushFrame",
     "pop",
@@ -53,6 +56,7 @@ function fixture(initial: any[]) {
     navigateUnderPreview,
     previewPageStack,
     useCallback: (fn: any) => fn,
+    useRef: (current: any) => ({ current }),
     consumeBack: () => false,
     setStack: (value: any) => {
       stackRef.current = typeof value === "function" ? value(stackRef.current) : value;
