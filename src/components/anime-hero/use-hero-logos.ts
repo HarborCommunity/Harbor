@@ -61,16 +61,16 @@ export function useHeroLogos(slides: Meta[], settings: LogoSettings): Record<str
     });
     if (pending.length === 0) return;
     for (const m of pending) triedRef.current.add(`${m.id}::${languageKey}`);
-    let cancelled = false;
+    let movedOn = false;
     const queue = [...pending];
     const runNext = async (): Promise<void> => {
-      while (!cancelled) {
+      while (!movedOn) {
         const m = queue.shift();
         if (!m) return;
         const resolved = await resolveLogo(tmdbKey, m, { preferOwn: true }).catch(() => undefined);
         const url =
           resolved ?? (await staticHeroArt(m.id, animeArtworkKind(m)).catch(() => undefined))?.logo;
-        if (cancelled) return;
+        // Also when the slides have moved on: this title is not asked for again.
         setCache((prev) => {
           const next = { ...prev, [`${m.id}::${languageKey}`]: { u: url ?? null, t: Date.now() } };
           persist(next);
@@ -80,7 +80,8 @@ export function useHeroLogos(slides: Meta[], settings: LogoSettings): Record<str
     };
     void Promise.all(Array.from({ length: Math.min(CONCURRENCY, queue.length) }, runNext));
     return () => {
-      cancelled = true;
+      movedOn = true;
+      for (const m of queue) triedRef.current.delete(`${m.id}::${languageKey}`);
     };
   }, [slides, tmdbKey, languageKey]);
 
