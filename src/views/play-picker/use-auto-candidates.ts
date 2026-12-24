@@ -1,5 +1,5 @@
-import { useMemo } from "react";
-import { isStreamDead } from "@/lib/dead-streams";
+import { useEffect, useMemo } from "react";
+import { forgetDeadStreams, isStreamDead } from "@/lib/dead-streams";
 import { engineP2pEligible } from "@/lib/torrent/stremio-stream";
 import type { ScoredStream } from "@/lib/streams/types";
 import {
@@ -47,6 +47,8 @@ export function useAutoCandidates(args: {
   expectedTitles?: string[] | null;
   isAnime?: boolean;
   filterDisabled?: boolean;
+  /** Nothing more is coming and nothing was tried yet: sources marked dead get another chance. */
+  lastResort?: boolean;
 }): ScoredStream[] {
   const {
     filteredPicker,
@@ -69,14 +71,16 @@ export function useAutoCandidates(args: {
     expectedTitles,
     isAnime,
     filterDisabled,
+    lastResort,
   } = args;
-  return useMemo(() => {
+  const { candidates, revived } = useMemo(() => {
+    const only = (candidates: ScoredStream[], revived = false) => ({ candidates, revived });
     const hostFallback = (): ScoredStream[] => {
       if (!hostSource) return [];
       const hs = hostSourceStream(hostSource);
       return hs ? [hs] : [];
     };
-    if (!filteredPicker) return hostFallback();
+    if (!filteredPicker) return only(hostFallback());
     const key = (s: ScoredStream) => s.url ?? s.infoHash ?? `${s.addonId}:${s.title ?? ""}`;
     const episodeConflict = (s: ScoredStream) => {
       if (episode == null || s.episode == null) return false;
@@ -173,10 +177,10 @@ export function useAutoCandidates(args: {
     });
     const out: ScoredStream[] = [];
     const seen = new Set<string>();
-    const push = (s: ScoredStream | null | undefined) => {
+    const push = (s: ScoredStream | null | undefined, evenDead = false) => {
       if (!s) return;
       s.nameAbsent = !nameKnown(s);
-      if (isStreamDead(s)) return;
+      if (!evenDead && isStreamDead(s)) return;
       if (isWatchHub(s)) return;
       if (episodeConflict(s)) return;
       if (!isCached(s) && !s.url && !engineP2pEligible(s)) return;
@@ -228,14 +232,18 @@ export function useAutoCandidates(args: {
       if (sourceEntryFirst && instantPlayable(previousMatch)) push(previousMatch);
     }
     for (const s of sorted) push(s);
-    if (out.length > 0) return out;
+    if (out.length > 0) return only(out);
     const synthetic = hostFallback();
-    if (synthetic.length > 0) return synthetic;
+    if (synthetic.length > 0) return only(synthetic);
+    if (lastResort) {
+      for (const s of sorted) push(s, true);
+      if (out.length > 0) return only(out, true);
+    }
     if (hostSource) {
       const ownBest = sorted.find((s) => !isStreamDead(s) && !isWatchHub(s) && !episodeConflict(s));
-      if (ownBest) return [ownBest];
+      if (ownBest) return only([ownBest]);
     }
-    return [];
+    return only([]);
   }, [
     filteredPicker,
     previousPlayback,
@@ -257,5 +265,11 @@ export function useAutoCandidates(args: {
     expectedTitles,
     isAnime,
     filterDisabled,
+    lastResort,
   ]);
+  // Without the old marks they are tried one after another, like any other list.
+  useEffect(() => {
+    if (revived) forgetDeadStreams(candidates);
+  }, [revived, candidates]);
+  return candidates;
 }

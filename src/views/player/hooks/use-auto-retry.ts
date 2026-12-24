@@ -299,7 +299,7 @@ export function useAutoRetry(params: {
   /** Not after "Switch stream": what failed then is not the source this player was opened with. */
   const markFailed = () => {
     const playing = activeUrlRef?.current ?? src.url;
-    if (playing === src.url || playing === transcodedUrl) markSourceDead(src);
+    if (playing === src.url || playing === transcodedUrl) markSourceDead(src, refusedWith);
   };
 
   const triggerAutoRetry = useCallback(

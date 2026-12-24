@@ -139,14 +139,39 @@ function openPlayer(options: {
     next,
     show,
     /** mpv gives the link up; Harbor loads it once more, and mpv gives it up again. */
-    fail() {
+    fail(answer: Partial<PlayerSnapshot> = {}) {
       for (let i = 0; i < 2 && next.length === 0; i++) {
         show({ status: "loading", errorCode: null });
-        show({ status: "error", errorCode: "decode" });
+        show({ status: "error", errorCode: "decode", ...answer });
       }
     },
     wait: () => stalled?.(),
   };
+}
+
+/** What the list offers autoplay, in the order it was found. */
+function offered(sources: Source[], lastResort: boolean): Source[] {
+  const list = hookHarness("src/views/play-picker/use-auto-candidates.ts", "useAutoCandidates", {
+    "@/lib/dead-streams": deadStreams,
+    "@/lib/torrent/stremio-stream": { engineP2pEligible: () => true },
+    "@/lib/playback-history": {},
+    "@/lib/together/source-match": {},
+    "@/lib/together/host-stream": {},
+    "./picker-utils": {
+      hasInstantMarker: () => true,
+      isWatchHub: () => false,
+      needsDownload: () => false,
+    },
+    "@/lib/streams/trust": {},
+    "@/lib/episode-span": {},
+  });
+  return list.render({
+    filteredPicker: { all: sources, allRaw: sources, primary: null },
+    isCached: () => true,
+    preferredLangs: [],
+    filterDisabled: true,
+    lastResort,
+  });
 }
 
 /** One title from the click on Play until it plays or Harbor gives up; the picker and the player take turns as in the app. */
@@ -168,8 +193,8 @@ function run(
   let attempt: number | null = options.startAttempt ?? 0;
   for (let round = 0; round < 30; round++) {
     // The picker opens, with the sources that are not marked dead.
-    const listed = sources.filter((s) => !deadStreams.isStreamDead(s));
     const listDone = options.listDone?.(attempt ?? 0) ?? true;
+    const listed = offered(sources, listDone && !attempt);
     if (listed.length === 0 && listDone) return { tried, end: "list has nothing left" };
     const picker = hookHarness(
       "src/views/play-picker/use-auto-fire.ts",
@@ -307,6 +332,44 @@ test("a failed download still leads to the one source in the list", () => {
   run([direct(8), direct(9)], { works: 1 });
   autoPosition.autoStart(0);
   assert.deepEqual(run(many(direct, 1), { startAttempt: 1, works: 1 }).end, "plays");
+});
+
+test("with every source marked dead a new click still tries each of them once", () => {
+  run(many(direct, 3));
+  assert.deepEqual(run(many(direct, 3)), { tried: [1, 2, 3], end: "list has nothing left" });
+  assert.deepEqual(run(many(direct, 3), { works: 2 }), { tried: [1, 2], end: "plays" });
+});
+
+test("while the list fills, marked sources wait for the ones still to come", () => {
+  run(many(direct, 2));
+  assert.deepEqual(run(many(direct, 2), { listDone: () => false }).tried, []);
+});
+
+test("only a provider that refuses keeps a source away for hours", (t) => {
+  const MIN = 60_000;
+  const away = (failure: Partial<PlayerSnapshot>, minutes: number) => {
+    deadStreams.clearDeadStreams();
+    openPlayer({ source: direct(1) }).fail(failure);
+    t.mock.timers.tick(minutes * MIN);
+    return deadStreams.isStreamDead(direct(1));
+  };
+  t.mock.timers.enable({ apis: ["Date"] });
+  for (const refusal of [403, 404, 410]) {
+    assert.equal(away({ errorHttpStatus: refusal }, 60), true, `${refusal}`);
+    assert.equal(away({ errorHttpStatus: refusal }, 5 * 60), false, `${refusal}, much later`);
+  }
+  // No answer at all, too busy, or broken for now.
+  for (const passing of [undefined, 408, 429, 503]) {
+    assert.equal(away({ errorHttpStatus: passing }, 5), true, `${passing}`);
+    assert.equal(away({ errorHttpStatus: passing }, 15), false, `${passing}, a little later`);
+  }
+});
+
+test("without a network nothing is said about the source", (t) => {
+  Object.defineProperty(navigator, "onLine", { value: false, configurable: true });
+  t.after(() => delete (navigator as { onLine?: boolean }).onLine);
+  openPlayer({ source: direct(1) }).fail();
+  assert.equal(deadStreams.isStreamDead(direct(1)), false);
 });
 
 test("on live TV the player leaves a failed source alone", () => {
