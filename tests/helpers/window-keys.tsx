@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
+import { fileURLToPath } from "node:url";
 import { useState, type ReactNode } from "react";
+import ts from "typescript";
 import { act, renderElement } from "./picker-dom.tsx";
 
 // Modules that Node cannot load by itself. No window needs what is in them to be opened or closed.
@@ -10,15 +13,19 @@ const EMPTY: [end: string, source: string][] = [
     "/settings/set-icon.tsx",
     "export const SetIcon = () => null; export const setIconComponent = () => SetIcon;",
   ],
-  [
-    "/lib/mal/client.ts",
-    "export class MalApiError extends Error {} export const malRequest = () => new Promise(() => {});",
-  ],
 ];
+// Node only strips types, so it cannot load a class that names its fields in the constructor.
+const FIELDS = /constructor\(\s*(?:public|private|readonly) /;
 registerHooks({
   load(url, context, next) {
     const empty = EMPTY.find(([end]) => url.endsWith(end));
-    return empty ? { format: "module", shortCircuit: true, source: empty[1] } : next(url, context);
+    if (empty) return { format: "module", shortCircuit: true, source: empty[1] };
+    const written = /\/src\/.*\.ts$/.test(url) ? readFileSync(fileURLToPath(url), "utf8") : "";
+    if (!FIELDS.test(written)) return next(url, context);
+    const { outputText } = ts.transpileModule(written, {
+      compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+    });
+    return { format: "module", shortCircuit: true, source: outputText };
   },
 });
 

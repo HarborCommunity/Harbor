@@ -24,12 +24,7 @@ const { CurfewLockdown } = await import("@/components/curfew-guard");
 const { LeaveForLive } = await import("@/components/together-leave-for-live-modal");
 const { OnboardingModal } = await import("@/components/onboarding");
 const { OnboardingProvider } = await import("@/lib/onboarding");
-const { ProfilesProvider } = await import("@/lib/profiles");
-const { AuthProvider } = await import("@/lib/auth");
-const { ParentalProvider } = await import("@/lib/parental");
-const { TogetherProvider } = await import("@/lib/together/provider");
-const { ViewProvider } = await import("@/lib/view");
-const { SearchProvider } = await import("@/lib/search-context");
+const { inApp } = await import("./helpers/in-app.tsx");
 const { SettingsProvider } = await import("@/lib/settings");
 
 const over = () => document.querySelector<HTMLElement>('[role="dialog"]')!;
@@ -82,7 +77,7 @@ const closed = (view: Awaited<ReturnType<typeof openWindow>>) => {
 
 test("the order of the add-ons keeps the keys, and Back closes its backups first", async () => {
   const view = await wholePage(
-    (close) => <SettingsProvider><ProfilesProvider><AuthProvider><ParentalProvider><TogetherProvider><ViewProvider><SearchProvider><OrganizeAddonsPage authKey="key" onSaved={none} onClose={close} /></SearchProvider></ViewProvider></TogetherProvider></ParentalProvider></AuthProvider></ProfilesProvider></SettingsProvider>,
+    (close) => inApp(<OrganizeAddonsPage authKey="key" onSaved={none} onClose={close} />),
     /^Back to addons$/,
   );
   try {
