@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Building2, Calendar, ChevronDown, Clock, Globe, Languages, Tag, Tv } from "lucide-react";
 import { useT } from "@/lib/i18n";
+import { useListDismiss } from "@/lib/use-list-dismiss";
 import { MOVIE_GENRES } from "@/lib/feed/tags";
 import { useView, type MetaFilter } from "@/lib/view";
 import { runtimeRange } from "./rails-config";
@@ -83,14 +84,7 @@ function GenreSwitcher({
   const { openFilter } = useView();
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
-    };
-    window.addEventListener("mousedown", onDown);
-    return () => window.removeEventListener("mousedown", onDown);
-  }, [open]);
+  useListDismiss(open, () => setOpen(false), wrapRef);
   const names = Object.keys(MOVIE_GENRES);
   return (
     <div ref={wrapRef} className="relative mt-3 inline-flex">

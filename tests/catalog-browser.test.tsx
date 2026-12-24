@@ -45,6 +45,7 @@ test("catalog browsing preserves genre selection and pagination and resets on ca
     "lucide-react": { ChevronDown: () => <svg /> },
     "@/components/icons/search-icon": { Search: () => <svg /> },
     "@/lib/i18n": { useT: () => (key: string) => key },
+    "@/lib/use-list-dismiss": { useListDismiss: () => {} },
     "@/lib/session-state": {
       useSessionState: (_key: string, initial: unknown) => React.useState(initial),
     },
@@ -163,6 +164,7 @@ test("a catalog shelf shares in-flight pagination and advances past duplicate pr
     "@/lib/anime-hide": { useHideAnimeMetas: (items: unknown) => items },
     "@/lib/view": { useView: () => ({ openGrid: () => {} }) },
     "@/lib/i18n": { useT: () => (key: string) => key },
+    "@/lib/use-list-dismiss": { useListDismiss: () => {} },
     "@/lib/catalog-browse": {
       catalogTypeLabelKey: () => "Movies",
       browseFetcher: () => (page: number, offset?: number) =>
