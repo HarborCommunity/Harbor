@@ -143,6 +143,7 @@ export function AnimeHero({
 
       <div className="relative z-10 flex min-h-[520px] items-end px-20 pt-24 pb-10">
         <div
+          data-harbor-over-art
           className="flex max-w-[520px] flex-col gap-5"
           style={{ transition: `opacity ${FADE_MS}ms ease-out` }}
         >
@@ -235,7 +236,7 @@ export function AnimeHero({
           >
             {t("Top Picks for You")}
           </h2>
-          <div className="flex flex-col items-end gap-2.5">
+          <div data-harbor-over-art className="flex flex-col items-end gap-2.5">
             <div className="flex min-h-[48px] items-center gap-3">
               <HeroMangaAdaptation meta={current} />
               <HeroSlideBadges meta={current} />

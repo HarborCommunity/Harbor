@@ -101,6 +101,32 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"])
   -webkit-text-stroke-color: var(--harbor-page-accent);
 }
 
+/* Words on a large picture. The two greys are made for the dark ground: over a light picture nobody
+   can read them, not even with the page's shade over it. There they are the ink, let through a
+   little. */
+html[data-theme-card="harbor"]:not([data-big-picture="true"]) [data-harbor-over-art] {
+  --color-ink-muted: color-mix(in srgb, var(--color-ink) 90%, transparent);
+  --color-ink-subtle: var(--color-ink-muted);
+}
+
+/* The way from an anime to its manga lies at the light end of the picture, outside the shade: it
+   brings its own ground. */
+html[data-theme-card="harbor"]:not([data-big-picture="true"]) [data-harbor-reading] {
+  padding-block: 5px;
+  padding-inline: 5px 14px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--color-canvas) 62%, transparent);
+}
+html[data-theme-card="harbor"]:not([data-big-picture="true"]) [data-harbor-reading] .uppercase {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+
+/* "1 / 618" says nothing one needs to know. The marks beside it show the place. */
+html[data-theme-card="harbor"]:not([data-big-picture="true"]) [data-harbor-slide-count] {
+  display: none;
+}
+
 /* Placeholders are drawn in a third to a half of the elevated grey. On this nearly black ground that
    can hardly be seen, and a page that loads looks empty. A brighter grey makes such a box about as
    bright as a card. A few are drawn in the full grey: the raised one is enough for them. */
