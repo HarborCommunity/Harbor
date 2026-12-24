@@ -107,7 +107,8 @@ export async function buildTmdbRows(settings: Settings) {
   ];
   const byKey = (k: string) => rows.find((r) => r.key === k)?.metas ?? [];
   const hero = heroRows.map((k) => byKey(k)[0]).filter(Boolean) as Meta[];
-  return { rows, hero, heroRows, failed };
+  // An empty row is also what a TMDB outage looks like, since most of its calls do not reject.
+  return { rows, hero, heroRows, failed, missing: specs.length - rows.length };
 }
 
 export async function buildCinemetaRows() {
