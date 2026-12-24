@@ -257,6 +257,12 @@ test("the edge zone meets the panel, stays off the window's corner and is narrow
   assert.deepEqual(valuesOf("inset-block", isEdge), ["64px 0"]);
 });
 
+test("a place lights up at once", () => {
+  const isPlace = (s: string) =>
+    s.endsWith(" :is([data-harbor-nav], [data-harbor-sidebar-footer] [data-focusable])");
+  assert.deepEqual(valuesOf("transition", isPlace), ["none"]);
+});
+
 test("the shadow on the page and the plate behind a place let clicks through", () => {
   const isShadow = (s: string) => s.endsWith(`${HIDDEN}::after`);
   const isPlate = (s: string) => s.endsWith(" [data-harbor-menu-plate]");
