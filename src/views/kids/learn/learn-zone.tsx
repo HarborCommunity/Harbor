@@ -45,6 +45,7 @@ export function KidsLearnZone({ onClose }: { onClose: () => void }) {
     <div
       role="dialog"
       aria-label={t("Learn Lagoon")}
+      data-own-ground
       data-tv-focus-scope
       className="fixed inset-0 z-[150] flex flex-col overflow-hidden animate-in fade-in duration-200"
     >

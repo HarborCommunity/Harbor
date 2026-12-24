@@ -166,6 +166,7 @@ export function BookmarkPagePicker({
       role="dialog"
       data-reader-panel
       aria-label={t("Tap the page to bookmark")}
+      data-own-ground
       data-tv-focus-scope
       className="animate-fade-in fixed inset-0 z-[96] flex flex-col items-center bg-black/50 backdrop-blur-[1px]"
     >
