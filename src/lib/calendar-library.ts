@@ -146,18 +146,22 @@ type Ask = <T>(service: Service, question: () => Promise<T | null>) => Promise<T
 
 /**
  * What became of the questions about a title: `none` means there was nothing to ask, `skipped`
- * that the last one was not asked.
+ * that one of them was not asked.
  */
 type Asked = { none: boolean; skipped: boolean };
 
+/** Titles that nobody knew while a service was not asked about them. */
+const passedOver = new Set<string>();
+
 /**
  * The first group shows whether a service is up, so it comes from all over the list: the newest
- * titles are often too new to be known. The ones that have missed before are asked last.
+ * titles are often too new to be known. It begins with the ones that were passed over. The ones
+ * that have missed before are asked last.
  */
 function askingOrder(keys: string[]): number[] {
   const scattered = (at: number) => (at * 0.618034) % 1;
-  const missed = (at: number) => Number(unanswered.missed(keys[at]));
-  return [...keys.keys()].sort((a, b) => missed(a) - missed(b) || scattered(a) - scattered(b));
+  const turn = (at: number) => (unanswered.missed(keys[at]) ? 2 : passedOver.has(keys[at]) ? 0 : 1);
+  return [...keys.keys()].sort((a, b) => turn(a) - turn(b) || scattered(a) - scattered(b));
 }
 
 /** The questions of one look at the calendar. */
@@ -168,8 +172,10 @@ function questions(firstGroup: number) {
     async (service, question) => {
       title.none = false;
       // A service that answers nothing in the first group is down: the rest is not asked.
-      title.skipped = !alive.has(service) && (silent.get(service) ?? 0) >= firstGroup;
-      if (title.skipped) return null;
+      if (!alive.has(service) && (silent.get(service) ?? 0) >= firstGroup) {
+        title.skipped = true;
+        return null;
+      }
       const answer = await question().catch(() => null);
       if (answer === null) silent.set(service, (silent.get(service) ?? 0) + 1);
       else alive.add(service);
@@ -611,8 +617,8 @@ async function resolveCached<T>(
   const answer = await resolve(asking(title)).catch(() => null);
   const value = answer ?? (title.none ? nothing : null);
   if (value === null) {
-    // A title that was not asked for has not missed: it is free at the next look.
-    if (!title.skipped) unanswered.add(key);
+    if (title.skipped) passedOver.add(key);
+    else unanswered.add(key);
     return null;
   }
   unanswered.answered(key);
