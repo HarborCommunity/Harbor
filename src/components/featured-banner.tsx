@@ -45,6 +45,7 @@ export function FeaturedBanner({ items }: { items: Meta[] }) {
           {t("Recommended")}
         </h2>
         <BannerSkeleton />
+        <div className="h-1.5" />
       </section>
     );
   }
@@ -92,10 +93,11 @@ export function FeaturedBanner({ items }: { items: Meta[] }) {
   );
 }
 
+/** As high as the card and its dots, which follow, so that the page below does not jump up. */
 function BannerSkeleton() {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_320px] gap-4">
-      <div className="aspect-[16/9] animate-pulse rounded-2xl bg-elevated/30" />
+      <div className="min-h-[420px] animate-pulse rounded-2xl bg-elevated/30" />
       <div className="animate-pulse rounded-2xl bg-elevated/25" />
     </div>
   );

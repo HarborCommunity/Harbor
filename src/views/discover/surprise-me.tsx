@@ -12,7 +12,7 @@ import { externalWatchedIds, subscribeExternalWatched } from "@/lib/feed/externa
 import { useAuth } from "@/lib/auth";
 import { libraryIfChanged } from "@/lib/stremio";
 import { stremioMovieWatched } from "@/lib/stremio-watched";
-import { filterSurprisePool, reconcileSurpriseTiles } from "./surprise-me-filter";
+import { filterSurprisePool, reconcileSurpriseTiles, TILE_COUNT } from "./surprise-me-filter";
 
 const EXCLUDE_WATCHED_KEY = "harbor.discover.surprise.hide-watched-movies.v1";
 
@@ -32,7 +32,7 @@ function updateExcludeWatched(value: boolean): void {
   }
 }
 
-export function SurpriseMe({ pool }: { pool: Meta[] }) {
+export function SurpriseMe({ pool, loading }: { pool: Meta[]; loading: boolean }) {
   const t = useT();
   const { openMeta } = useView();
   const { authKey } = useAuth();
@@ -149,7 +149,8 @@ export function SurpriseMe({ pool }: { pool: Meta[] }) {
         onClick={surprise}
         className="group relative flex min-h-[56px] flex-1 items-center overflow-hidden rounded-2xl ring-1 ring-edge-soft/50 disabled:cursor-not-allowed disabled:opacity-60"
       >
-        <div className="absolute inset-0 flex">
+        {/* Every picture has its own place from the first one on, counted from the bright end. */}
+        <div className="absolute inset-0 flex flex-row-reverse">
           {tiles.map((m) => (
             <SurpriseTile key={m.id} meta={m} />
           ))}
@@ -164,7 +165,7 @@ export function SurpriseMe({ pool }: { pool: Meta[] }) {
             <span className="text-[11.5px] text-ink-muted">
               {checkingStremio
                 ? t("Checking watched movies...")
-                : eligible.length === 0
+                : eligible.length === 0 && !(loading && pool.length === 0)
                   ? excludeWatched
                     ? t("No unwatched titles available")
                     : t("No titles available")
@@ -192,7 +193,8 @@ const SurpriseTile = memo(function SurpriseTile({ meta }: { meta: Meta }) {
       draggable={false}
       loading="lazy"
       onError={poster.onError}
-      className="h-full min-w-0 flex-1 object-cover transition-transform duration-700 group-hover:scale-[1.04]"
+      style={{ width: `${100 / TILE_COUNT}%` }}
+      className="h-full shrink-0 object-cover transition-transform duration-700 group-hover:scale-[1.04]"
     />
   );
 });
