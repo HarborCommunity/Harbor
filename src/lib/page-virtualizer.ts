@@ -2,7 +2,6 @@ import { useLayoutEffect } from "react";
 import {
   measureElement,
   useVirtualizer,
-  type Key,
   type ReactVirtualizerOptions,
 } from "@tanstack/react-virtual";
 
@@ -13,6 +12,8 @@ type Options<TScroll extends Element, TItem extends Element> = Omit<
   /** Which list this is. Opened again, it knows how high its rows were instead of estimating. */
   listName?: string;
 };
+
+type Key = string | number | bigint;
 
 const heightsOf = new Map<string, Map<Key, number>>();
 
