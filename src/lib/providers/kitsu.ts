@@ -621,6 +621,14 @@ export async function kitsuCharacters(id: number, limit = 30): Promise<KitsuChar
 }
 
 export async function kitsuRelated(id: number, identity = false): Promise<KitsuRelated[]> {
+  return (await kitsuRelatedOrNull(id, identity)) ?? [];
+}
+
+/** null when Kitsu did not answer, for a caller that keeps what it makes of the answer. */
+export async function kitsuRelatedOrNull(
+  id: number,
+  identity = false,
+): Promise<KitsuRelated[] | null> {
   type RelAttrs = { role?: string };
   type DestAttrs = KitsuAnimeAttrs;
   const j = await get<Doc<Resource<RelAttrs>[], DestAttrs>>(
@@ -628,7 +636,7 @@ export async function kitsuRelated(id: number, identity = false): Promise<KitsuR
     undefined,
     identity,
   );
-  if (!j?.data) return [];
+  if (!j?.data) return null;
   const animeById = new Map<string, Resource<DestAttrs>>();
   for (const inc of j.included ?? []) {
     if (inc.type === "anime") animeById.set(inc.id, inc);
@@ -656,13 +664,14 @@ export async function kitsuMainTvSeries(id: number, identity = false): Promise<n
   const j = await get<
     Doc<Resource<{ role?: string }>[], { subtype?: string; episodeCount?: number }>
   >(`/anime/${id}/media-relationships?include=destination&page[limit]=20`, undefined, identity);
+  if (!j) return null;
   let best: number | null = null;
   let bestEps = -1;
   const animeById = new Map<string, { subtype?: string; episodeCount?: number }>();
-  for (const inc of j?.included ?? []) {
+  for (const inc of j.included ?? []) {
     if (inc.type === "anime") animeById.set(inc.id, inc.attributes ?? {});
   }
-  for (const rel of j?.data ?? []) {
+  for (const rel of j.data ?? []) {
     const role = (rel.attributes?.role ?? "").toLowerCase();
     if (role !== "parent_story" && role !== "full_story") continue;
     const destRef = rel.relationships?.destination?.data;
