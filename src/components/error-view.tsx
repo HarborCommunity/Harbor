@@ -344,7 +344,7 @@ function TechnicalDetail({ content }: { content: string }) {
           open ? "mt-3 grid-rows-[1fr]" : "grid-rows-[0fr]"
         }`}
       >
-        <div className="min-h-0 overflow-hidden">
+        <div className="min-h-0 overflow-hidden" inert={!open}>
           <div className="relative rounded-xl border border-edge-soft/60 bg-canvas/40">
             <button
               type="button"
