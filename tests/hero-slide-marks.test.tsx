@@ -23,6 +23,7 @@ const everywhere: Record<string, unknown> = {
   },
   "@/lib/use-manga-context": { useMangaContext: () => ({}) },
   "@/components/anime-hero/use-hero-logos": { useHeroLogos: () => ({}) },
+  "./anime-hero-art-fallback": { useArtFallback: () => ({}) },
   "@/views/home/hooks/use-pinned-rows": { usePinnedCatalogRows: () => [] },
   "@/lib/anilist/browse": { fetchAnilistTrendingAnime: async () => films },
   "../anime/anime-rows": { SPECS: [], TOP_PICKS_KEY: "top", EMPTY_ROW: {} },
@@ -107,11 +108,25 @@ for (const [file, part, props] of rows) {
   });
 }
 
-test("the marks on Anime lie over the row below, which reaches up to them", async () => {
-  const { HeroPips } = evaluateModule("src/components/anime-hero/hero-pips.tsx", imports);
+test("the row below reaches up to the marks on Anime, so their line lies above it", async () => {
+  const { AnimeHero } = evaluateModule(
+    "src/components/anime-hero.tsx",
+    new Proxy(everywhere, {
+      get: (known, name: string) =>
+        name === "./anime-hero/hero-pips"
+          ? evaluateModule("src/components/anime-hero/hero-pips.tsx", imports)
+          : name === "./row"
+            ? { Row: () => <div data-row="" /> }
+            : (known[name.replace("./anime-hero/", "@/components/anime-hero/")] ?? quiet),
+      has: () => true,
+    }),
+  );
   await withDomPage(async (dom) => {
-    await dom.render(<HeroPips total={4} active={0} onSelect={noop} />);
-    const row = dom.document.querySelector("button")!.parentElement!;
-    assert.ok(["relative", "z-10"].every((name) => row.classList.contains(name)));
+    await dom.render(<AnimeHero slides={films} topPicks={films} />);
+    const row = dom.document.querySelector("[data-row]")!;
+    const line = row.previousElementSibling!;
+    assert.equal(line.querySelectorAll("button").length, 4);
+    // As in Row, whose own heading lies above its cards in the same way.
+    assert.ok(["relative", "z-20"].every((name) => line.classList.contains(name)));
   });
 });
