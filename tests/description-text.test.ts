@@ -115,6 +115,8 @@ test("every code turns into its letter", () => {
     "&ldquo;&rdquo;&lsquo;&rsquo;&ndash;&mdash;&hellip;": "“”‘’–—…",
     "&AMP;&#X27;&#x27;&#39;": "&'''",
     "&auml;&Ouml;&eacute;&Egrave;&ntilde;&ccedil;&ocirc;&Aring;": "äÖéÈñçôÅ",
+    // Windows has signs where Unicode has none, and browsers read them so.
+    "&#128;&#146;&#x96;&#159;": "€’–Ÿ",
   };
   for (const [codes, text] of Object.entries(letters)) assert.equal(decodeEntities(codes), text);
 });
