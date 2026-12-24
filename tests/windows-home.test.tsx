@@ -59,6 +59,7 @@ for (const [what, folder] of [
       await settle();
       assert.equal(onTop()?.getAttribute("aria-label"), what);
       assert.equal(named(), "OK");
+      assert.ok(onTop()!.querySelector('button[aria-label="Close"]'), "the X has a name");
       for (const key of ["ArrowDown", "ArrowUp", "ArrowUp"]) {
         await press(key);
         assert.ok(onTop()!.contains(document.activeElement), `the keys are on "${named()}"`);

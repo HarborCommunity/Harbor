@@ -233,6 +233,7 @@ export function SourceFolderCard({
                 </h2>
                 <button
                   onClick={() => setErrorAddon(null)}
+                  aria-label={t("Close")}
                   className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-canvas/40 text-ink-subtle transition-colors hover:bg-canvas/60 hover:text-ink"
                 >
                   <X size={16} />
@@ -286,6 +287,7 @@ export function SourceFolderCard({
                 </h2>
                 <button
                   onClick={() => setMissingTmdbKey(false)}
+                  aria-label={t("Close")}
                   className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-canvas/40 text-ink-subtle transition-colors hover:bg-canvas/60 hover:text-ink"
                 >
                   <X size={16} />

@@ -29,6 +29,20 @@ test("finding the match of a manga keeps the keys and starts on the field", () =
     /^Search title/,
   ));
 
+test("a click beside that window closes it, a click in it does not", async () => {
+  const view = await openWindow((close) => (
+    <ReaderMatchPicker title="Saga" pid="p" trackers={["anilist"]} onClose={close} />
+  ));
+  try {
+    await act(() => onTop()!.click());
+    assert.equal(view.times(), 0);
+    await act(() => onTop()!.parentElement!.click());
+    assert.equal(view.times(), 1);
+  } finally {
+    await view.unmount();
+  }
+});
+
 const mark = { mangaId: "m", chapterId: "c", chapterLabel: "Chapter 1", page: 3 } as never;
 const marks = (close: () => void) => (
   <ProfilesProvider>
@@ -51,6 +65,9 @@ test("Back ends the new name of a bookmark first, then closes the bookmarks", as
   try {
     const box = onTop()!;
     await press("Enter");
+    const names = [...box.querySelectorAll("button")].map((b) => b.getAttribute("aria-label"));
+    assert.match(names.at(-2) ?? "", /^Rename ./);
+    assert.match(names.at(-1) ?? "", /^Remove ./);
     const pencil = [...box.querySelectorAll("button")].at(-2)!;
     await act(() => pencil.click());
     assert.ok(box.querySelector("input"));

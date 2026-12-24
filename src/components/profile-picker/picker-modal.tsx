@@ -39,6 +39,7 @@ export function ProfilePickerModal() {
     activeProfile,
     pickerOpen,
     pickerView,
+    pickerOverCurfew,
     setPickerView,
     selectProfile,
     closePicker,
@@ -104,7 +105,7 @@ export function ProfilePickerModal() {
     const restore = captureFocusReturn();
     dialogRef.current?.focus({ preventScroll: true });
     return restore;
-  }, [pickerOpen]);
+  }, [pickerOpen, pickerOverCurfew]);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -119,7 +120,7 @@ export function ProfilePickerModal() {
       el.removeEventListener("scroll", update);
       ro.disconnect();
     };
-  }, [pickerView.kind, pickerOpen]);
+  }, [pickerView.kind, pickerOpen, pickerOverCurfew]);
 
   const [bg, setBg] = useState<{ image: string | null; dim: number }>({ image: null, dim: 55 });
   useEffect(() => {
@@ -200,7 +201,7 @@ export function ProfilePickerModal() {
   return createPortal(
     <div
       data-tauri-drag-region
-      className={`fixed inset-0 z-[180] flex items-center justify-center transition-opacity duration-[340ms] ease-[cubic-bezier(0.16,1,0.3,1)] ${
+      className={`fixed inset-0 ${pickerOverCurfew ? "z-[1010]" : "z-[180]"} flex items-center justify-center transition-opacity duration-[340ms] ease-[cubic-bezier(0.16,1,0.3,1)] ${
         bg.image ? "bg-black" : "bg-black/85 backdrop-blur-2xl"
       } ${exiting ? "opacity-0" : "animate-picker-scrim"}`}
     >
@@ -270,15 +271,20 @@ export function ProfilePickerModal() {
               e.preventDefault();
               e.stopPropagation();
               goList();
+            } else if (pickerOverCurfew) {
+              e.preventDefault();
+              e.stopPropagation();
+              closePicker();
             }
           }
         }}
         className={`relative flex max-h-[calc(100vh-3rem)] w-full ${isUnlock ? "max-w-[440px]" : "max-w-[860px]"} flex-col outline-none animate-picker-in ${showClose ? "rounded-xl bg-canvas ring-1 ring-edge-soft" : ""}`}
       >
         <KawaiiBunny />
-        {showClose && (
+        {(showClose || pickerOverCurfew) && (
           <button
             type="button"
+            data-tv-modal-close={pickerOverCurfew && pickerView.kind === "list" ? "" : undefined}
             onClick={closePicker}
             aria-label={t("common.close")}
             className="absolute end-3 top-3 z-20 flex h-11 w-11 items-center justify-center rounded-full bg-canvas/70 text-ink-muted ring-1 ring-edge-soft backdrop-blur transition-colors hover:bg-elevated hover:text-ink"
@@ -460,6 +466,7 @@ export function ProfilePickerModal() {
             }}
             verify={(pin) => verifyProfilePassword(pin, activeKid.parentPinHash!)}
             kids
+            overCurfew={pickerOverCurfew}
           />
         )}
         {parentalPromptStremio && activeKid?.parentPinHash && (
@@ -475,11 +482,14 @@ export function ProfilePickerModal() {
             }}
             verify={(pin) => verifyProfilePassword(pin, activeKid.parentPinHash!)}
             kids
+            overCurfew={pickerOverCurfew}
           />
         )}
       </div>
     </div>,
     document.body,
+    // Built anew at the end of the page, so that the keys take it for the top window too.
+    pickerOverCurfew ? "over-curfew" : null,
   );
 }
 

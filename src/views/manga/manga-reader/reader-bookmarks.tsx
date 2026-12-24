@@ -130,6 +130,7 @@ export function BookmarksPanel({
                       setEditing(bm.id);
                       setDraft(bm.name);
                     }}
+                    aria-label={t("Rename {name}", { name: bm.name })}
                     className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-ink-subtle opacity-0 transition hover:bg-raised hover:text-ink group-hover:opacity-100"
                   >
                     <Pencil size={13} />
@@ -137,6 +138,7 @@ export function BookmarksPanel({
                   <button
                     type="button"
                     onClick={() => removeMangaBookmark(pid, bm.id)}
+                    aria-label={t("Remove {name}", { name: bm.name })}
                     className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-ink-subtle opacity-0 transition hover:bg-raised hover:text-danger group-hover:opacity-100"
                   >
                     <Trash2 size={13} />

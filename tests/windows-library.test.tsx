@@ -6,6 +6,8 @@ import { keepsTheKeys, left, named, onTop, openWindow, press } from "./helpers/w
 
 const { DayModal } = await import("@/views/calendar/day-modal");
 const { CommunityShareModal } = await import("@/views/collections/community-share-modal");
+const { CreateListModal } = await import("@/components/lists/create-list-modal");
+const { ScanModeModal } = await import("@/views/library/local-tab/scan-mode-modal");
 const { MangaMatchPicker } = await import("@/views/collections/manga-match-picker");
 const { MediaLightbox } = await import("@/views/detail/media-lightbox");
 const { ListSettingsMenu } = await import("@/views/library/list-detail/list-settings-menu");
@@ -143,3 +145,12 @@ test("renaming a list starts in the name, and Back gives the keys to the button 
     await view.unmount();
   }
 });
+
+test("the window for a new list keeps the keys and starts on its name", () =>
+  keepsTheKeys((close) => <CreateListModal onClose={close} />, "Weekend watchlist"));
+
+test("how to import a folder keeps the keys and starts on the first way", () =>
+  keepsTheKeys(
+    (close) => <ScanModeModal isOpen nfoCount={0} onPick={none} onClose={close} />,
+    /^Match with TMDB/,
+  ));

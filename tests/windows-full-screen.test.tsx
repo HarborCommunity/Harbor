@@ -50,8 +50,10 @@ test("the setup page of an add-on keeps the keys until Back closes it", async ()
   const view = await openWindow(() => <InstallerViewportRoot />);
   try {
     await act(() => openInstallerViewport("https://example.com/configure", "Example"));
+    await settle();
     const box = document.querySelector('[role="dialog"]')!;
     assert.ok(box?.getAttribute("aria-label"));
+    assert.match(named(), /^stremio:/);
     for (let i = 0; i < 6; i++) {
       await press("ArrowDown");
       assert.ok(box.contains(document.activeElement), `the keys are on "${named()}"`);

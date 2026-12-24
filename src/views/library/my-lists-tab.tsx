@@ -1,5 +1,5 @@
 import { Layers, Plus } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MAX_LISTS, sharedLists, type ListStore } from "@/lib/custom-lists";
 import { useT } from "@/lib/i18n";
 import { useSectionBack } from "@/lib/section-back";
@@ -31,6 +31,19 @@ export function MyListsTab({
   const listsRef = useRef(lists);
   listsRef.current = lists;
   const suppressClick = useRef(false);
+  const backRef = useRef<HTMLButtonElement>(null);
+
+  // The button that had the keys goes away with the page it was on.
+  const openBefore = useRef(selectedListId);
+  useEffect(() => {
+    const closed = openBefore.current;
+    openBefore.current = selectedListId;
+    if (closed === selectedListId || document.activeElement !== document.body) return;
+    const next = selectedListId
+      ? backRef.current
+      : closed && rowRefs.current.get(closed)?.querySelector("button");
+    if (next) next.focus({ preventScroll: true });
+  }, [selectedListId]);
 
   const closeList = () => {
     setSelectedListId(null);
@@ -92,6 +105,7 @@ export function MyListsTab({
         showSearch={showSearch}
         initialSettingsAction={initialListAction}
         onBack={closeList}
+        backRef={backRef}
       />
     );
   }
