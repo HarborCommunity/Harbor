@@ -17,7 +17,7 @@ const logoOf = (i: number) => `https://art.test/logo-${i}.png`;
 const noop = () => {};
 const nothing = () => null;
 
-function animeHero(logos: Record<string, string>) {
+function animeHero(logos: Record<string, string>, picked: Record<string, string> = {}) {
   const artFallback = evaluateModule("src/components/anime-hero-art-fallback.ts", {
     "@/lib/art-host-health": {
       isArtHostDown: () => false,
@@ -41,6 +41,10 @@ function animeHero(logos: Record<string, string>) {
     "@/lib/feed": { isSaved: () => false, toggleSaved: noop },
     "@/lib/i18n": { useT: () => (text: string) => text },
     "@/lib/settings": { useSettings: () => ({ settings: {} }) },
+    "@/lib/title-logo": {
+      getTitleLogo: (id: string) => picked[id],
+      useTitleLogo: (id: string) => picked[id],
+    },
     "@/lib/view": { useView: () => ({ openMeta: noop }) },
     "@/lib/visibility": { observe: () => noop, usePageVisible: () => false },
   };
@@ -113,6 +117,55 @@ test("the logos of the next titles are fetched before their slide comes", async 
     await act(() => document.querySelector<HTMLButtonElement>('[data-turn="right"]')?.click());
     assert.ok(ahead(4));
     assert.ok(ahead(3) === third, "what is loaded stays when the slides move on");
+  });
+});
+
+test("the logo a person picked for a title is the one fetched ahead", async () => {
+  const list = slides(3);
+  const AnimeHero = animeHero(Object.fromEntries(list.map((m, i) => [m.id, logoOf(i)])), {
+    [list[1].id]: logoOf(77),
+  });
+  await withDomPage(async ({ document, render }) => {
+    await render(<AnimeHero slides={list} topPicks={[]} />);
+    assert.ok(document.querySelector(`img[hidden][src="${logoOf(77)}"]`));
+    assert.ok(!document.querySelector(`img[hidden][src="${logoOf(1)}"]`), "not one nobody sees");
+  });
+});
+
+test("while a logo loads its room stays as high as the title before it, with the name in it", async () => {
+  const list = slides(4);
+  const logos: Record<string, string> = { [list[1].id]: logoOf(1), [list[2].id]: logoOf(2) };
+  const AnimeHero = animeHero(logos);
+  await withDomPage(async ({ document, window, render, act }) => {
+    // A page without a screen gives everything the height 0.
+    const heights: Record<string, number> = { H1: 55, [logoOf(1)]: 80, [logoOf(2)]: 120 };
+    Object.defineProperty(window.HTMLElement.prototype, "offsetHeight", {
+      get(this: HTMLElement) {
+        return heights[this.getAttribute("src") ?? this.tagName] ?? 0;
+      },
+    });
+    const logo = () => document.querySelector<HTMLImageElement>('img[alt^="Anime"]')!;
+    const room = () => logo().parentElement!;
+    const next = () =>
+      act(() => document.querySelector<HTMLButtonElement>('[data-turn="right"]')?.click());
+    const load = () => act(() => void logo().dispatchEvent(new window.Event("load")));
+
+    await render(<AnimeHero slides={list} topPicks={[]} />);
+    assert.ok(document.querySelector("h1"), "a title without a logo shows its name");
+    await next();
+    assert.equal(room().style.height, "55px", "as high as the name was");
+    assert.equal(room().textContent, "Anime 1");
+    await load();
+    assert.equal(room().style.height, "", "now the logo itself makes the room");
+    assert.equal(room().textContent, "");
+    await next();
+    assert.equal(room().style.height, "80px", "as high as the logo was");
+    assert.equal(room().textContent, "Anime 2");
+
+    // Paged on before it came: the logo that never stood there does not count.
+    logos[list[3].id] = logoOf(3);
+    await next();
+    assert.equal(room().style.height, "80px");
   });
 });
 

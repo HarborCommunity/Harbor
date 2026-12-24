@@ -1,6 +1,6 @@
 import { Check, Plus, TrendingUp } from "lucide-react";
 import { Play } from "@/components/icons/play-filled";
-import { useEffect, useMemo, useState } from "react";
+import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useArtFallback } from "./anime-hero-art-fallback";
 import { NavArrow } from "@/components/nav-arrow";
 import { PopIcon } from "@/components/pop-icon";
@@ -16,7 +16,7 @@ import { isSaved, toggleSaved } from "@/lib/feed";
 import { useT } from "@/lib/i18n";
 import { useMalRating } from "@/lib/mal-rating";
 import { useSettings } from "@/lib/settings";
-import { useTitleLogo } from "@/lib/title-logo";
+import { getTitleLogo, useTitleLogo } from "@/lib/title-logo";
 import { useView } from "@/lib/view";
 import { useHeroContext } from "@/lib/context-menu";
 import { observe, usePageVisible } from "@/lib/visibility";
@@ -81,6 +81,7 @@ export function AnimeHero({
 
   const malRating = useMalRating(slides[active]);
   const pinnedLogo = useTitleLogo(slides[active]?.id);
+  const titleHeight = useRef(0);
   const contextMeta = slides[active] ?? slides[0];
   const onContextMenu = useHeroContext(contextMeta, contextMeta?.background || contextMeta?.poster);
   if (slides.length === 0) return null;
@@ -140,7 +141,7 @@ export function AnimeHero({
       {/* Loaded ahead like the pictures above. Some hosts forbid the browser to keep a logo, so it
           has to stay on the page until its slide comes. */}
       {windowSlides.map((m) => {
-        const src = logos[m.id] ?? m.logo;
+        const src = getTitleLogo(m.id) ?? logos[m.id] ?? m.logo;
         return src ? <img key={m.id} src={src} alt="" hidden /> : null;
       })}
 
@@ -158,7 +159,7 @@ export function AnimeHero({
             trendingByMetaId?.[current.id] && (
               <TrendingBadge source={trendingByMetaId[current.id]} />
             )}
-          <HeroLogo key={current.id} title={current.name} logo={logo} />
+          <HeroLogo key={current.id} title={current.name} logo={logo} height={titleHeight} />
           <HeroTags meta={current} />
           {current.description && (
             <p className="line-clamp-3 text-[14.5px] leading-relaxed text-ink-muted">
@@ -306,16 +307,34 @@ export function AnimeHeroSkeleton() {
   );
 }
 
-function HeroLogo({ title, logo }: { title: string; logo?: string }) {
+/** `height` is that of the last name or logo that stood here. */
+function HeroLogo({
+  title,
+  logo,
+  height,
+}: {
+  title: string;
+  logo?: string;
+  height: RefObject<number>;
+}) {
   const [failed, setFailed] = useState(false);
+  const nameRef = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    if (nameRef.current) height.current = nameRef.current.offsetHeight;
+  });
   useEffect(() => {
     setFailed(false);
   }, [logo]);
   if (logo && !failed) {
-    return <HeroLogoImage logo={logo} title={title} onFail={() => setFailed(true)} />;
+    return (
+      <HeroLogoImage logo={logo} title={title} height={height} onFail={() => setFailed(true)} />
+    );
   }
   return (
-    <h1 className="font-display text-[56px] font-medium leading-[0.98] tracking-tight text-ink drop-shadow-[0_2px_22px_rgba(0,0,0,0.6)]">
+    <h1
+      ref={nameRef}
+      className="font-display text-[56px] font-medium leading-[0.98] tracking-tight text-ink drop-shadow-[0_2px_22px_rgba(0,0,0,0.6)]"
+    >
       {title}
     </h1>
   );
@@ -412,33 +431,49 @@ function HeroTags({ meta }: { meta: Meta }) {
 function HeroLogoImage({
   logo,
   title,
+  height,
   onFail,
 }: {
   logo: string;
   title: string;
+  height: RefObject<number>;
   onFail: () => void;
 }) {
   const art = useArtFallback([logo]);
   const [shown, setShown] = useState(false);
+  const [room] = useState(() => height.current);
   useEffect(() => {
     if (art.exhausted) onFail();
   }, [art.exhausted, onFail]);
   if (!art.src) return null;
+  // Until the logo has loaded the text around it stays where it was, and the name stands in.
   return (
-    <img
-      src={art.src}
-      alt={title}
-      decoding="async"
-      onLoad={() => {
-        art.onLoad();
-        setShown(true);
-      }}
-      onError={art.onError}
-      className="max-h-[120px] w-auto max-w-[420px] object-contain object-left rtl:object-right drop-shadow-[0_6px_24px_rgba(0,0,0,0.55)]"
-      style={{
-        opacity: shown ? 1 : 0,
-        transition: "opacity 420ms cubic-bezier(0.32, 0.72, 0.24, 1)",
-      }}
-    />
+    <div className="relative flex w-full flex-col" style={{ height: shown ? undefined : room }}>
+      {!shown && room > 0 && (
+        <span
+          aria-hidden
+          className="absolute inset-x-0 -bottom-2 truncate pb-2 font-display font-medium leading-[0.98] tracking-tight text-ink [animation:harbor-fade-in_240ms_ease-out_200ms_both]"
+          style={{ fontSize: Math.min(56, room) }}
+        >
+          {title}
+        </span>
+      )}
+      <img
+        src={art.src}
+        alt={title}
+        decoding="async"
+        onLoad={(e) => {
+          art.onLoad();
+          height.current = e.currentTarget.offsetHeight;
+          setShown(true);
+        }}
+        onError={art.onError}
+        className="shrink-0 max-h-[120px] w-auto max-w-[420px] object-contain object-left rtl:object-right drop-shadow-[0_6px_24px_rgba(0,0,0,0.55)]"
+        style={{
+          opacity: shown ? 1 : 0,
+          transition: "opacity 420ms cubic-bezier(0.32, 0.72, 0.24, 1)",
+        }}
+      />
+    </div>
   );
 }
