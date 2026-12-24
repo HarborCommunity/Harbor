@@ -191,7 +191,11 @@ export function TeamPicker({
 
 function SkeletonGrid({ cols }: { cols: number }) {
   return (
-    <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0,1fr))` }}>
+    <div
+      data-loading-boxes
+      className="grid gap-3"
+      style={{ gridTemplateColumns: `repeat(${cols}, minmax(0,1fr))` }}
+    >
       {Array.from({ length: cols * 2 }, (_, i) => (
         <div key={i} className="flex flex-col gap-1.5">
           <div className="aspect-square rounded-lg bg-raised/40" />

@@ -5,6 +5,7 @@
 
 html[data-theme-card="harbor"]:not([data-big-picture="true"]) {
   --harbor-page-accent: var(--color-ink);
+  --harbor-loading-box: color-mix(in srgb, var(--color-raised) 94%, var(--color-ink));
 }
 
 /* Every page that marks itself carries its own accent (the Anime page's pink). */
@@ -161,16 +162,21 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"]) [data-harbor-slide
 /* Placeholders are drawn in a third to a half of the elevated grey. On this nearly black ground that
    can hardly be seen, and a page that loads looks empty. A brighter grey makes such a box about as
    bright as a card. A few are drawn in the full grey: the raised one is enough for them. A shimmer
-   that covers a picture while it loads keeps the grey of the box it lies in. */
+   that covers a picture while it loads keeps the grey of the box it lies in. Boxes that cannot be
+   told by such a class stand in an element marked with data-loading-boxes. */
 html[data-theme-card="harbor"]:not([data-big-picture="true"])
   :is(
     .animate-pulse,
     .harbor-skel,
     .harbor-shimmer:not(.absolute),
     [data-row-skeleton-art],
-    [data-row-skeleton-caption]
+    [data-row-skeleton-caption],
+    [data-loading-boxes]
   ) {
-  --color-elevated: color-mix(in srgb, var(--color-raised) 94%, var(--color-ink));
+  --color-elevated: var(--harbor-loading-box);
+}
+html[data-theme-card="harbor"]:not([data-big-picture="true"]) [data-loading-boxes] {
+  --color-raised: var(--harbor-loading-box);
 }
 html[data-theme-card="harbor"]:not([data-big-picture="true"])
   :is(.animate-pulse, .harbor-skel, .animate-pulse *).bg-elevated {
@@ -178,6 +184,7 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"])
 }
 html[data-theme-card="harbor"]:not([data-big-picture="true"]) .games-skeleton {
   --color-surface: var(--color-raised);
+  --color-elevated: var(--color-raised);
 }
 
 /* A cell that has not mounted its card shows Row's placeholder at the cell's width. In a cell

@@ -3,7 +3,12 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import type { ReactElement, ReactNode } from "react";
 import { cssRules, cssValue } from "./helpers/css-rules.ts";
-import { evaluateModule, withDomPage, type DomPage } from "./helpers/module-dom.ts";
+import {
+  evaluateModule,
+  quietImports as page,
+  withDomPage,
+  type DomPage,
+} from "./helpers/module-dom.ts";
 import { THEME_PRESETS } from "../src/lib/theme.ts";
 
 // The quiet greys are made for the nearly black ground. The words on a large picture are drawn with
@@ -13,10 +18,6 @@ const QUIET = '[class*="text-ink-muted"], [class*="text-ink-subtle"]';
 
 const noop = () => {};
 const nothing = () => null;
-const quiet = new Proxy({}, { get: () => nothing, has: () => true });
-/** The listed stand-ins; everything else a module imports draws and does nothing. */
-const page = (known: Record<string, unknown>): Record<string, unknown> =>
-  new Proxy(known, { get: (all, name: string) => all[name] ?? quiet, has: () => true });
 
 const everywhere = {
   "@/lib/i18n": { useT: () => (text: string) => text },

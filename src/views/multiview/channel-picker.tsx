@@ -386,7 +386,7 @@ function sumChannels(playlists: Map<string, IptvPlaylist>): number {
 
 function RailSkeleton() {
   return (
-    <div className="flex flex-col gap-1.5">
+    <div data-loading-boxes className="flex flex-col gap-1.5">
       {Array.from({ length: 9 }).map((_, i) => (
         <div
           key={i}
@@ -400,7 +400,10 @@ function RailSkeleton() {
 
 function CardGridSkeleton() {
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+    <div
+      data-loading-boxes
+      className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
+    >
       {Array.from({ length: 15 }).map((_, i) => (
         <div
           key={i}
