@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { lruSet } from "../cache";
+import { recentFailures } from "../recent-failures";
 import { safeFetch } from "@/lib/safe-fetch";
 
 // v2 could hold half an answer, saved while one of the three questions had failed.
 const CACHE_KEY = "harbor.graph.wikidata.v3";
 const OLD_CACHE_KEY = "harbor.graph.wikidata.v2";
 const STALE_MS = 30 * 24 * 60 * 60 * 1000;
-const PARTIAL_STALE_MS = 60 * 1000;
+const HALF_STALE_MS = 24 * 60 * 60 * 1000;
 const CACHE_MAX = 80;
 const QUERY_TIMEOUT_MS = 12000;
 const SIBLING_LIMIT = 120;
@@ -46,8 +47,19 @@ export type GraphFacts = {
   fetchedAt: number;
 };
 
-type Entry = GraphFacts & { partial?: true };
+type Answers = {
+  crew: Binding[] | null;
+  sources: Binding[] | null;
+  siblings: Binding[] | null;
+};
 
+/**
+ * `partial` misses an answer. It is asked for once more; an entry that stays half after that is
+ * `settled`, since one of the questions may be too slow for Wikidata every time.
+ */
+type Entry = GraphFacts & { partial?: true; settled?: true; answers?: Answers };
+
+const failures = recentFailures();
 const cache = new Map<string, Entry>();
 const inflight = new Map<string, Promise<Entry>>();
 const subs = new Set<() => void>();
@@ -72,8 +84,10 @@ function persistSoon() {
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = window.setTimeout(() => {
     try {
-      const whole = [...cache].filter(([, entry]) => !entry.partial);
-      localStorage.setItem(CACHE_KEY, JSON.stringify(Object.fromEntries(whole)));
+      const kept = [...cache]
+        .filter(([, entry]) => !entry.partial || entry.settled)
+        .map(([id, entry]) => [id, { ...entry, answers: undefined }]);
+      localStorage.setItem(CACHE_KEY, JSON.stringify(Object.fromEntries(kept)));
     } catch {
       /* ignore */
     }
@@ -252,7 +266,8 @@ export function graphCached(imdbId?: string): Entry | null {
   load();
   const hit = cache.get(imdbId);
   if (!hit) return null;
-  if (Date.now() - hit.fetchedAt > (hit.partial ? PARTIAL_STALE_MS : STALE_MS)) return null;
+  if (hit.partial && !hit.settled) return failures.has(imdbId) ? hit : null;
+  if (Date.now() - hit.fetchedAt > (hit.settled ? HALF_STALE_MS : STALE_MS)) return null;
   return hit;
 }
 
@@ -265,24 +280,32 @@ export async function fetchGraph(imdbId: string): Promise<Entry> {
   if (hit) return hit;
   const pending = inflight.get(imdbId);
   if (pending) return pending;
+  const last = cache.get(imdbId);
   const p = (async () => {
-    const [crewRows, sourceRows, siblingRows] = await Promise.all([
-      runQuery(CREW_QUERY.replace("IMDB_ID", imdbId).replace("SHARED_MIN", String(SHARED_MIN))),
-      runQuery(SOURCE_QUERY.replace("IMDB_ID", imdbId)),
-      runQuery(
-        SIBLING_QUERY.replace("IMDB_ID", imdbId).replace("SIBLING_LIMIT", String(SIBLING_LIMIT)),
-      ),
+    const [crew, sources, siblings] = await Promise.all([
+      last?.answers?.crew ??
+        runQuery(CREW_QUERY.replace("IMDB_ID", imdbId).replace("SHARED_MIN", String(SHARED_MIN))),
+      last?.answers?.sources ?? runQuery(SOURCE_QUERY.replace("IMDB_ID", imdbId)),
+      last?.answers?.siblings ??
+        runQuery(
+          SIBLING_QUERY.replace("IMDB_ID", imdbId).replace("SIBLING_LIMIT", String(SIBLING_LIMIT)),
+        ),
     ]);
+    const family = sources && pickFamily(parseSources(sources), parseSiblings(siblings ?? []));
     const entry: Entry = {
-      crew: crewRows ? parseCrew(crewRows) : [],
-      family: sourceRows
-        ? pickFamily(parseSources(sourceRows), parseSiblings(siblingRows ?? []))
-        : null,
+      crew: crew ? parseCrew(crew) : (last?.crew ?? []),
+      family: siblings && sources ? family : (last?.family ?? family),
       fetchedAt: Date.now(),
     };
-    if (!crewRows || !sourceRows || !siblingRows) entry.partial = true;
+    if (!crew || !sources || !siblings) {
+      entry.partial = true;
+      entry.answers = { crew, sources, siblings };
+      const wasHalf = last?.answers && Object.values(last.answers).some(Boolean);
+      if (last?.settled || wasHalf) entry.settled = true;
+      else failures.add(imdbId);
+    }
     lruSet(cache, imdbId, entry, CACHE_MAX);
-    if (!entry.partial) persistSoon();
+    if (!entry.partial || entry.settled) persistSoon();
     notify();
     return entry;
   })().finally(() => inflight.delete(imdbId));
