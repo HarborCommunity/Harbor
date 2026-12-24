@@ -60,7 +60,6 @@ test("harbor is the first built-in preset and carries VOID's colours", () => {
   assert.equal(p.buttonStyle, "flat");
   assert.equal(p.fontPair, "inter-tight");
   assert.equal(p.bokeh, false);
-  assert.equal(p.onAccent, "#0a0a0b");
   assert.equal(p.credit?.name, "giinyu");
   assert.equal(p.css, undefined);
   assert.equal(p.js, undefined);
@@ -80,7 +79,6 @@ test("an imported theme cannot take the id harbor", () => {
       name: "harbor",
       swatch: ["#060607", "#141416", "#ececf0"],
       tokens: HARBOR_TOKENS,
-      onAccent: "#0a0a0b",
       ...fields,
     });
   for (const text of [file({}), file({ id: "harbor" }), file({ name: "Harbor", id: "harbor" })]) {
@@ -89,8 +87,6 @@ test("an imported theme cannot take the id harbor", () => {
     if (!parsed.ok) continue;
     assert.ok(parsed.theme.id.startsWith("user:"), parsed.theme.id);
     assert.notEqual(parsed.theme.id, "harbor");
-    // The on-accent colour belongs to the built-in; theme files do not carry it.
-    assert.equal((parsed.theme as { onAccent?: string }).onAccent, undefined);
   }
 });
 
@@ -105,8 +101,10 @@ test("text on the accent is dark for harbor and resets for other themes", () => 
   applyTheme({ ...DEFAULT_THEME, preset: "custom", customColors: DEFAULT_CUSTOM_COLORS });
   assert.equal(onAccent(), "#ffffff");
   // A lost theme and custom without colours show the default's colours, so they take its
-  // text colour too (white only while the default is not harbor).
+  // text colour too.
   const fallback = THEME_PRESETS[DEFAULT_THEME.preset as keyof typeof THEME_PRESETS];
+  applyTheme(DEFAULT_THEME);
+  const expected = onAccent();
   for (const lost of [
     { ...DEFAULT_THEME, preset: "user:gone" as const },
     { ...DEFAULT_THEME, preset: "custom" as const, customColors: null },
@@ -114,7 +112,27 @@ test("text on the accent is dark for harbor and resets for other themes", () => 
     applyTheme({ ...DEFAULT_THEME, preset: "nord" });
     applyTheme(lost);
     assert.deepEqual(resolveTokens(lost), fallback.tokens);
-    assert.equal(onAccent(), fallback.onAccent ?? "#ffffff");
+    assert.equal(onAccent(), expected);
+  }
+});
+
+// White on white: switches had no knob and buttons no words.
+test("an accent that is nearly white takes dark text, every other keeps white", () => {
+  const read = useDom();
+  const onAccent = () => read("--color-on-accent");
+  applyTheme({ ...DEFAULT_THEME, preset: "noir" });
+  assert.equal(onAccent(), "#0a0a0b");
+  const own = (accent: string) => {
+    applyTheme({
+      ...DEFAULT_THEME,
+      preset: "custom",
+      customColors: { ...DEFAULT_CUSTOM_COLORS, accent },
+    });
+    return onAccent();
+  };
+  assert.equal(own("#fdfdf5"), "#0a0a0b");
+  for (const accent of ["#88c0d0", "#ffb7d5", "#ffd60a", "#7b5bf5", "#000000"]) {
+    assert.equal(own(accent), "#ffffff", accent);
   }
 });
 
