@@ -42,7 +42,6 @@ export const BP_TOP10_ROW_KEY = "bp-top10";
 
 const FALLBACK_ROW_CAP = 30;
 const HERO_SLOTS = 6;
-const MIN_ROW_METAS = 4;
 const PAGINATE_THRESHOLD = 14;
 
 type PageSpec = {
@@ -52,7 +51,7 @@ type PageSpec = {
   noPaginate?: boolean;
 };
 
-type Built = { rows: HomeRow[]; hero: Meta[] };
+type Built = { rows: (HomeRow & { limit?: number })[]; hero: Meta[] };
 
 const EMPTY: Built = { rows: [], hero: [] };
 const NO_METAS: Meta[] = [];
@@ -126,26 +125,27 @@ async function buildFallback(kind: BpCatalogKind): Promise<Built> {
   ]);
   const type = metaType(kind);
   const paged = (list: Meta[]) => (kind === "movies" ? listPager(list) : undefined);
-  const [topRow, ...genreRows] = withoutRepeats([top, ...byGenre], FALLBACK_ROW_CAP);
-  const rows: HomeRow[] = [];
+  const rows: Built["rows"] = [];
   if (top.length > 0) {
     rows.push({
       key: "cinemeta-top",
       type,
       name: kind === "shows" ? "Top Series" : "Top Movies",
-      metas: topRow,
+      metas: top,
+      limit: FALLBACK_ROW_CAP,
       page: 1,
       hasMore: false,
       fetcher: paged(top),
     });
   }
   for (let i = 0; i < genres.length; i++) {
-    if (genreRows[i].length === 0) continue;
+    if (byGenre[i].length === 0) continue;
     rows.push({
       key: `cinemeta-genre-${genres[i].toLowerCase().replace(/[^a-z]/g, "")}`,
       type,
       name: `Top ${genres[i]}`,
-      metas: genreRows[i],
+      metas: byGenre[i],
+      limit: FALLBACK_ROW_CAP,
       page: 1,
       hasMore: false,
       fetcher: paged(byGenre[i]),
@@ -287,16 +287,11 @@ export function useBpCatalogPage(kind: BpCatalogKind): BpCatalogPage {
   // renders a hero carousel, so dropping those titles would take them off the
   // page entirely.
   const rows = useMemo(() => {
-    const seen = new Set<string>();
-    for (const m of ranked) seen.add(m.id);
-    const specRows: HomeRow[] = [];
-    for (const row of built.rows) {
-      if (row.key === "trending" && ranked.length > 0) continue;
-      const metas = row.metas.filter((m) => !seen.has(m.id));
-      if (metas.length < MIN_ROW_METAS) continue;
-      for (const m of metas) seen.add(m.id);
-      specRows.push({ ...row, metas });
-    }
+    const specRows = withoutRepeats(
+      built.rows.filter((row) => row.key !== "trending" || ranked.length === 0),
+      custom.hidden,
+      ranked,
+    );
     const titled = [...pinnedRows, ...collectionRows, ...specRows].map((r) => ({
       ...r,
       title: r.name,

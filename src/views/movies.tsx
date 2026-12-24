@@ -38,6 +38,7 @@ type MovieRow = {
   key: string;
   title: string;
   metas: Meta[];
+  limit?: number;
   page: number;
   hasMore: boolean;
   fetcher?: (page: number) => Promise<Meta[]>;
@@ -171,23 +172,24 @@ export function Movies({ active = true }: { active?: boolean }) {
           seen,
         ),
       );
-      const [topRow, ...genreRows] = withoutRepeats([top, ...byGenre], MAX_PER_ROW);
       const built: MovieRow[] = [
         {
           key: "cinemeta-top",
           title: "Top Movies",
-          metas: topRow,
+          metas: top,
+          limit: MAX_PER_ROW,
           page: 1,
           hasMore: false,
           fetcher: listPager(top),
         },
       ];
       for (let i = 0; i < genreList.length; i++) {
-        if (genreRows[i].length === 0) continue;
+        if (byGenre[i].length === 0) continue;
         built.push({
           key: `cinemeta-genre-${genreList[i].toLowerCase().replace(/[^a-z]/g, "")}`,
           title: `Top ${genreList[i]}`,
-          metas: genreRows[i],
+          metas: byGenre[i],
+          limit: MAX_PER_ROW,
           page: 1,
           hasMore: false,
           fetcher: listPager(byGenre[i]),
@@ -246,23 +248,13 @@ export function Movies({ active = true }: { active?: boolean }) {
   const top10 = useMemo(() => shownTrending.slice(0, 10), [shownTrending]);
 
   const restRows = useMemo(() => {
-    const seen = new Set<string>();
-    for (const m of hero) seen.add(m.id);
-    if (top10.length > 0) {
-      for (const m of top10) seen.add(m.id);
-    }
-    return rows
-      .filter((r) => r.key !== "trending" || top10.length === 0)
-      .map((r) => {
-        const dedupedMetas = r.metas.filter((m) => {
-          if (seen.has(m.id)) return false;
-          seen.add(m.id);
-          return true;
-        });
-        return { ...r, metas: dedupedMetas };
-      })
-      .filter((r) => r.metas.length >= 4);
-  }, [rows, hero, top10]);
+    const { hidden } = pageRows.custom;
+    return withoutRepeats(
+      rows.filter((r) => r.key !== "trending" || top10.length === 0),
+      hidden,
+      hidden.includes("top10") ? hero : [...hero, ...top10],
+    );
+  }, [rows, hero, top10, pageRows.custom]);
 
   const movieCollections = useCollectionRowsForPage("movies");
   const collectionRows = useMemo<MovieRow[]>(

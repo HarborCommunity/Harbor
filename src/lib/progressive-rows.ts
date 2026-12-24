@@ -15,14 +15,29 @@ export function upsertOrdered<T extends { key: string }>(
   return next;
 }
 
-/** Rows cut from one chart, top row first: each shows what the rows above it left over. */
-export function withoutRepeats<T extends { id: string }>(charts: readonly T[][], perRow: number) {
-  const shown = new Set<string>();
-  return charts.map((chart) => {
-    const row = chart.filter((item) => !shown.has(item.id)).slice(0, perRow);
-    for (const item of row) shown.add(item.id);
-    return row;
-  });
+const FEWEST_PER_ROW = 4;
+
+/**
+ * Top row first: each row shows what is left over by `above` and by the rows over it, up to its
+ * limit. A hidden row stays in the list, for the edit mode, but takes no title from the others.
+ */
+export function withoutRepeats<R extends { key: string; metas: { id: string }[]; limit?: number }>(
+  rows: readonly R[],
+  hidden: readonly string[],
+  above: readonly { id: string }[],
+): R[] {
+  const shown = new Set(above.map((item) => item.id));
+  const kept: R[] = [];
+  for (const row of rows) {
+    const left = new Map(
+      row.metas.filter((item) => !shown.has(item.id)).map((item) => [item.id, item]),
+    );
+    const metas = [...left.values()].slice(0, row.limit);
+    if (metas.length < FEWEST_PER_ROW) continue;
+    kept.push({ ...row, metas });
+    if (!hidden.includes(row.key)) for (const item of metas) shown.add(item.id);
+  }
+  return kept;
 }
 
 export function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
