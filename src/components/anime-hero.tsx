@@ -219,7 +219,7 @@ export function AnimeHero({
       )}
 
       <div className="relative z-10 flex flex-col gap-5 px-12 pb-12" data-saved={savedTick}>
-        <div className="flex items-end justify-between gap-4">
+        <div className="relative z-20 flex items-end justify-between gap-4">
           <h2 className="text-[20px] font-medium tracking-tight text-ink">
             {t("Top Picks for You")}
           </h2>

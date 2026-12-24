@@ -19,8 +19,7 @@ export function HeroPips({
   const count = windowed ? MAX_PIPS : total;
   return (
     <div className="flex items-center gap-3">
-      {/* The row below reaches 20px up, and would take the clicks meant for the lower half of a mark. */}
-      <div className="relative z-10 flex gap-1.5">
+      <div className="flex gap-1.5">
         {Array.from({ length: count }, (_, k) => {
           const i = start + k;
           return (
