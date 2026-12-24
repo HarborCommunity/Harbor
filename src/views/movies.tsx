@@ -248,11 +248,11 @@ export function Movies({ active = true }: { active?: boolean }) {
   const top10 = useMemo(() => shownTrending.slice(0, 10), [shownTrending]);
 
   const restRows = useMemo(() => {
-    const { hidden } = pageRows.custom;
+    const { custom } = pageRows;
     return withoutRepeats(
       rows.filter((r) => r.key !== "trending" || top10.length === 0),
-      hidden,
-      hidden.includes("top10") ? hero : [...hero, ...top10],
+      custom,
+      custom.hidden.includes("top10") ? hero : [...hero, ...top10],
     );
   }, [rows, hero, top10, pageRows.custom]);
 
