@@ -32,6 +32,13 @@ test("the anime that were found stand between the films and the series", () => {
   ]);
 });
 
+test("a title that two lists have found stands there once", () => {
+  assert.deepEqual(ids({ movies: [title("m1"), title("m2")], series: [title("m1")] }), [
+    "m1",
+    "m2",
+  ]);
+});
+
 test("an anime with the first place comes first, and only once", () => {
   const found = { movies: [title("m1")], anime: [anime(1), anime(2)] };
   assert.deepEqual(ids({ ...found, topMatch: first("kitsu:2") }), ["kitsu:2", "m1", "kitsu:1"]);
