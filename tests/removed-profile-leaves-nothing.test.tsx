@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { evaluateModule, quietImports, withDomPage } from "./helpers/module-dom.ts";
 
-test("what a profile has searched and watched elsewhere goes with the profile", async () => {
+test("what a profile has searched and watched on Trakt goes with the profile", async () => {
   await withDomPage(async ({ window, render, act }) => {
     const g = globalThis as Record<string, unknown>;
     const before = { localStorage: g.localStorage, CustomEvent: g.CustomEvent };
@@ -19,11 +19,7 @@ test("what a profile has searched and watched elsewhere goes with the profile", 
           ],
         }),
       );
-      const lists = [
-        "harbor.search.recent.",
-        "harbor.feed.external-watched.v2.",
-        "harbor.trakt.watched.v1.",
-      ];
+      const lists = ["harbor.search.recent.", "harbor.trakt.watched.v1."];
       for (const list of lists)
         for (const id of ["first", "second"]) window.localStorage.setItem(list + id, "[]");
       const { ProfilesProvider, useProfiles } = evaluateModule(
@@ -47,7 +43,7 @@ test("what a profile has searched and watched elsewhere goes with the profile", 
       const left = lists.flatMap((list) =>
         ["first", "second"].filter((id) => window.localStorage.getItem(list + id)),
       );
-      assert.deepEqual(left, ["first", "first", "first"]);
+      assert.deepEqual(left, ["first", "first"]);
     } finally {
       Object.assign(g, before);
     }
