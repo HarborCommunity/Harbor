@@ -22,6 +22,7 @@ function openPage(saved, blocks, options) {
   let top = 0;
   let writes = 0;
   let limited = false;
+  let parked = false;
   let resized;
   let close;
   let save;
@@ -72,11 +73,13 @@ function openPage(saved, blocks, options) {
       writes++;
       top = Math.max(0, Math.min(value, pageHeight() - VIEW));
     },
-    clientHeight: VIEW,
+    get clientHeight() {
+      return parked ? 0 : VIEW;
+    },
     get scrollHeight() {
       return Math.max(VIEW, pageHeight());
     },
-    closest: () => null,
+    closest: () => (parked ? {} : null),
     getBoundingClientRect: () => ({ top: 0 }),
     querySelectorAll: () =>
       sections()
@@ -147,6 +150,11 @@ function openPage(saved, blocks, options) {
     // The menu entry of a page forgets where it stood.
     forget: () => (snapshot = null),
     save: () => save(),
+    // Another page lies over this one, or no longer does.
+    park: (under) => {
+      parked = under;
+      resized();
+    },
     close: () => close(),
     listeners: () => onPage.size + onWindow.size,
     input: (type, event) =>
@@ -365,6 +373,20 @@ test("a page whose place was forgotten is let go of", () => {
   page.change(content, () => (content.sections[0].height = 900));
   assert.equal(page.scroller.style.overflowAnchor, "");
   assert.equal(page.timers.size, 0);
+});
+
+test("a page that was only covered keeps its place on Back and starts at its top on a click", () => {
+  const page = openPage(null, [block({ height: 6000 })]);
+  page.scrollTo(900);
+  page.save();
+  page.park(true);
+  page.park(false);
+  assert.equal(page.scroller.scrollTop, 900);
+  page.save();
+  page.park(true);
+  page.forget();
+  page.park(false);
+  assert.equal(page.scroller.scrollTop, 0);
 });
 
 test("a page that gets shorter for a moment keeps its place", () => {
