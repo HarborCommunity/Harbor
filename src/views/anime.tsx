@@ -361,7 +361,9 @@ export function AnimeView({ active = true }: { active?: boolean }) {
   const heroMetas = hero.metas;
   const heroTrending = hero.trending;
 
-  const { openGrid } = useView();
+  const { openGrid, recallScroll } = useView();
+  // The menu forgets the scroll places, Back does not.
+  const [returning] = useState(() => recallScroll("anime") !== null);
   const favoriteGenres = settings.animeFavoriteGenres;
   const [showPicker, setShowPicker] = useState(false);
 
@@ -581,13 +583,13 @@ export function AnimeView({ active = true }: { active?: boolean }) {
 
   const watchHistoryRecs = useWatchHistoryRecommendations(continueWatching);
 
-  const topPicksRaw = useAnimeTopPicks({
+  const { picks: topPicksRaw, ended: picksEnded } = useAnimeTopPicks({
     libItems,
     continueWatching,
     heroMetas,
     watchHistoryRecs,
     favoriteGenres,
-    active,
+    returning,
   });
   const [picksEnriched, setPicksEnriched] = useState<Meta[]>([]);
   useEffect(() => {
@@ -626,7 +628,7 @@ export function AnimeView({ active = true }: { active?: boolean }) {
     };
     const base = picksEnriched.length > 0 ? picksEnriched : topPicksRaw;
     const filtered = base.filter((m) => !animeFiltered(m, opts));
-    if (filtered.length > 0) return filtered;
+    if (filtered.length > 0 || !picksEnded) return filtered;
     if (hostedHero && hostedHero.length > 0) {
       const heroIds = new Set(heroMetas.map((m) => m.id));
       return hostedHero.filter((m) => !heroIds.has(m.id) && !animeFiltered(m, opts)).slice(0, 20);
@@ -635,6 +637,7 @@ export function AnimeView({ active = true }: { active?: boolean }) {
   }, [
     picksEnriched,
     topPicksRaw,
+    picksEnded,
     settings.animeExcludeOrigins,
     settings.animeHideWatchedPicks,
     hostedHero,
@@ -773,6 +776,8 @@ export function AnimeView({ active = true }: { active?: boolean }) {
     return out;
   }, [awardWinnersRaw]);
 
+  // The rows below leave out what the picks show, so they wait for them.
+  const picksPending = topPicks.length === 0 && !picksEnded;
   const filteredRowsByKey = useMemo<Record<string, RowState>>(() => {
     const heroSeen = new Set<string>();
     for (const m of heroMetas) heroSeen.add(animeFranchiseKey(m.name));
@@ -785,7 +790,7 @@ export function AnimeView({ active = true }: { active?: boolean }) {
     const out: Record<string, RowState> = {};
     for (const spec of SPECS) {
       const row = rowsByKey[spec.key];
-      if (!row) {
+      if (!row || picksPending) {
         out[spec.key] = EMPTY_ROW;
         continue;
       }
@@ -805,7 +810,7 @@ export function AnimeView({ active = true }: { active?: boolean }) {
       out[spec.key] = { ...row, metas: filtered };
     }
     return out;
-  }, [rowsByKey, heroMetas, topPicks]);
+  }, [rowsByKey, heroMetas, topPicks, picksPending]);
 
   useEffect(() => {
     if (!active) return;
