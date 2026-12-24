@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { hiccups, inNuvio, settled, signedIn, signedOut, url } from "./helpers/addon-accounts";
+import {
+  addon,
+  hiccups,
+  inNuvio,
+  settled,
+  signedIn,
+  signedOut,
+  url,
+} from "./helpers/addon-accounts";
 
 const { installFromUrl, uninstallAddon, loadInstalled, setAddonEnabled } =
   await import("../src/lib/addon-store.ts");
@@ -81,6 +89,52 @@ test("Nuvio is not said to have lost an add-on that it still has", async () => {
   account.hiccup = hiccups["an answer 503"];
   await assert.rejects(uninstallAddon("a", url("a")));
   assert.deepEqual(account.ids(), ["a", "b"]);
+});
+
+/** Somebody with add-ons in a Nuvio and in a Stremio account, who uses `provider` first. */
+function withBoth(provider: string, nuvioAddonMode: "combined" | "separate") {
+  const nuvio = inNuvio(["shared", "of Nuvio"], []);
+  nuvio.list = ["shared", "of Stremio"].map(addon);
+  localStorage.setItem("harbor.account-provider", provider);
+  for (const name of ["harbor.settings", "harbor.settings.shared"])
+    localStorage.setItem(name, JSON.stringify({ accountProvider: provider, nuvioAddonMode }));
+  return () => ({ nuvio: nuvio.ids(), stremio: nuvio.list.map((a) => a.manifest.id) });
+}
+
+for (const provider of ["nuvio", "stremio"]) {
+  test(`with ${provider} first, an add-on goes from both accounts when both are shown together`, async () => {
+    const held = withBoth(provider, "combined");
+    await uninstallAddon("of Stremio", url("of Stremio"));
+    await uninstallAddon("of Nuvio", url("of Nuvio"));
+    assert.deepEqual(held(), { nuvio: ["shared"], stremio: ["shared"] });
+    await uninstallAddon("shared", url("shared"));
+    assert.deepEqual(held(), { nuvio: [], stremio: [] });
+  });
+}
+
+test("nobody without an account takes an add-on out of somebody else's", async () => {
+  const held = withBoth("stremio", "combined");
+  localStorage.setItem(
+    "harbor.profiles.v1",
+    JSON.stringify({
+      activeId: "two",
+      profiles: [
+        { id: "one", name: "One", isPrimary: true },
+        { id: "two", name: "Two" },
+      ],
+    }),
+  );
+  await uninstallAddon("of Stremio", url("of Stremio"));
+  assert.deepEqual(held().stremio, ["shared", "of Stremio"]);
+});
+
+test("where the two are kept apart, the other account keeps the add-on", async () => {
+  let held = withBoth("nuvio", "separate");
+  await uninstallAddon("shared", url("shared"));
+  assert.deepEqual(held(), { nuvio: ["of Nuvio"], stremio: ["shared", "of Stremio"] });
+  held = withBoth("stremio", "separate");
+  await uninstallAddon("shared", url("shared"));
+  assert.deepEqual(held(), { nuvio: ["shared", "of Nuvio"], stremio: ["of Stremio"] });
 });
 
 test("without an account an add-on simply goes", async () => {

@@ -1,7 +1,7 @@
 import { safeFetch as fetch, safeFetchLocal } from "@/lib/safe-fetch";
 import { isLocalNetworkUrl } from "@/lib/local-network";
-import { readActiveStremioAuthKey } from "./auth";
-import { setUserAddons, userAddons, type Addon } from "./addons";
+import { readActiveStremioAuthKey, resolveEffectiveStremioAuthKey } from "./auth";
+import { addonsOfBothAccounts, setUserAddons, userAddons, type Addon } from "./addons";
 import { durableSetItem } from "./durable-store";
 import { takingTurns } from "./in-turn";
 import {
@@ -575,7 +575,21 @@ export async function installFromUrl(
   return { addon, syncedToStremio: synced, replaced: replaced.length > 0 };
 }
 
-/** Rejects when the account still has the add-on: it would come back from there. */
+async function removeFromNuvio(url: string): Promise<boolean> {
+  const { resolveEffectiveNuvioAddonSlot, deleteAddonFromNuvio } =
+    await import("@/lib/nuvio/nuvio-sync");
+  return inTurn(() => deleteAddonFromNuvio(resolveEffectiveNuvioAddonSlot(), url));
+}
+
+function removeFromStremio(authKey: string, id: string, url?: string): Promise<boolean> {
+  return inTurn(async () => {
+    const current = await userAddons(authKey);
+    const kept = current.filter((a) => (url ? a.transportUrl !== url : a.manifest.id !== id));
+    return kept.length === current.length || setUserAddons(authKey, kept);
+  }).catch(() => false);
+}
+
+/** Rejects when an account whose add-ons are shown still has it: it would come back from there. */
 export async function uninstallAddon(id: string, transportUrl?: string): Promise<void> {
   const removed = transportUrl
     ? loadInstalled().filter((a) => a.transportUrl === transportUrl)
@@ -591,26 +605,14 @@ export async function uninstallAddon(id: string, transportUrl?: string): Promise
     if (touched) saveDisabledAddons(disabled);
   }
   const targetUrl = transportUrl || (removed[0]?.transportUrl ?? null);
-  let gone = true;
-  if (isNuvioProviderActive()) {
-    if (targetUrl) {
-      const { resolveEffectiveNuvioAddonSlot, deleteAddonFromNuvio } =
-        await import("@/lib/nuvio/nuvio-sync");
-      const slot = resolveEffectiveNuvioAddonSlot();
-      gone = await inTurn(() => deleteAddonFromNuvio(slot, targetUrl));
-    }
-  } else {
-    const authKey = readAuthKey();
-    if (authKey) {
-      gone = await inTurn(async () => {
-        const current = await userAddons(authKey);
-        const filtered = transportUrl
-          ? current.filter((a) => a.transportUrl !== transportUrl)
-          : current.filter((a) => a.manifest.id !== id);
-        return filtered.length === current.length || setUserAddons(authKey, filtered);
-      }).catch(() => false);
-    }
-  }
+  const nuvio = isNuvioProviderActive();
+  const both = addonsOfBothAccounts();
+  const authKey = nuvio && both ? resolveEffectiveStremioAuthKey() : readAuthKey();
+  const answers = await Promise.all([
+    !targetUrl || !(nuvio || both) || removeFromNuvio(targetUrl),
+    !authKey || removeFromStremio(authKey, id, transportUrl),
+  ]);
+  const gone = answers.every(Boolean);
   tellAddonChange(id, gone ? false : undefined);
   if (!gone) throw new Error("The account still has the add-on.");
 }
