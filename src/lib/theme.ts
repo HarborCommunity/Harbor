@@ -14,6 +14,7 @@ import stremioPreview from "@/assets/theme-previews/stremio.png";
 import velvetPreview from "@/assets/theme-previews/velvet.png";
 import { getCustomThemes } from "./custom-themes";
 import { t } from "./i18n";
+import { drawsPhonePages } from "./platform";
 import { MIDNIGHT_PRESET } from "@/themes/midnight/midnight-preset";
 
 function escapeGeneratedHtml(value: string): string {
@@ -130,8 +131,6 @@ export type ThemePreset = {
   };
   previewImage?: string;
   fontPair?: FontPairId;
-  /** Text and icon colour on solid `--color-accent` fills; white when unset. */
-  onAccent?: string;
   css?: string;
   js?: string;
   html?: string;
@@ -171,7 +170,6 @@ export const THEME_PRESETS: Record<ThemePresetId, ThemePreset> = {
     buttonStyle: "flat",
     bokeh: false,
     fontPair: "inter-tight",
-    onAccent: "#0a0a0b",
   },
   "cool-grey": {
     id: "cool-grey",
@@ -2140,10 +2138,10 @@ function fallbackPreset(): ThemePreset {
   return THEME_PRESETS[DEFAULT_THEME.preset as ThemePresetId];
 }
 
-export function isLightColor(value: string | undefined): boolean {
+export function isLightColor(value: string | undefined, above = 0.55): boolean {
   const s = (value ?? "").trim();
   const oklch = /^oklch\(\s*([\d.]+)(%?)/i.exec(s);
-  if (oklch) return (oklch[2] ? Number(oklch[1]) / 100 : Number(oklch[1])) > 0.55;
+  if (oklch) return (oklch[2] ? Number(oklch[1]) / 100 : Number(oklch[1])) > above;
   const rgb = /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i.exec(s);
   const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(s);
   let r: number;
@@ -2161,7 +2159,7 @@ export function isLightColor(value: string | undefined): boolean {
   } else {
     return false;
   }
-  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.55;
+  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > above;
 }
 
 export function applyTheme(theme: ThemeSettings): void {
@@ -2175,11 +2173,9 @@ export function applyTheme(theme: ThemeSettings): void {
   // color-scheme it always resolves dark, so light themes got an invisible tint.
   root.style.colorScheme = root.dataset.themeMode;
   const preset = theme.preset !== "custom" ? getThemeById(theme.preset) : null;
-  // Always written, so a light-accent theme's dark value never outlives a switch. It follows
-  // the same fallback as resolveTokens: a lost preset gets the default's colours and text.
-  const tokenSource =
-    theme.preset === "custom" && theme.customColors ? null : (preset ?? fallbackPreset());
-  root.style.setProperty("--color-on-accent", tokenSource?.onAccent ?? "#ffffff");
+  // Words, icons and knobs on the accent: white, unless the accent is nearly white itself.
+  const onAccent = isLightColor(tokens["--color-accent"], 0.9) ? "#0a0a0b" : "#ffffff";
+  root.style.setProperty("--color-on-accent", onAccent);
   const fontPairId = preset?.fontPair ?? theme.fontPair;
   const pair = FONT_PAIRS[fontPairId] ?? FONT_PAIRS["sentient-switzer"];
   if (theme.customFontId) {
@@ -2191,7 +2187,9 @@ export function applyTheme(theme: ThemeSettings): void {
     root.style.setProperty("--font-sans", pair.sans);
   }
   const layout: ThemeLayout = preset?.layout ?? "sidebar";
-  const cardStyle: ThemeCardStyle = preset?.cardStyle ?? "flat";
+  // Harbor's rows and cards belong to the desktop pages. The phone pages take its colours only.
+  const cardStyle: ThemeCardStyle =
+    preset?.cardStyle === "harbor" && drawsPhonePages() ? "flat" : (preset?.cardStyle ?? "flat");
   const buttonStyle: ThemeButtonStyle = preset?.buttonStyle ?? "flat";
   root.dataset.themeLayout = layout;
   root.dataset.themeCard = cardStyle;

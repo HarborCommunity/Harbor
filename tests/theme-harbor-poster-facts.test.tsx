@@ -96,6 +96,32 @@ test("a score that is still looked up keeps its place on the line", async () => 
   });
 });
 
+test("where no score was found a dash keeps its place beside the other facts", async () => {
+  const { PosterFacts, hasPosterFacts } = factsModule();
+  await withDomPage(async ({ document, render }) => {
+    const first = () => document.querySelector("[data-poster-facts] span");
+    await render(h(PosterFacts, { scorePending: true, dub: true }));
+    const held = first();
+    await render(h(PosterFacts, { scoreMissing: true, dub: true }));
+    assert.ok(first() === held);
+    assert.ok(!held?.classList.contains("invisible"));
+    assert.equal(held?.getAttribute("title"), "[Not rated]");
+    // The number that is not seen under the dash makes it as wide as a score.
+    assert.match(held?.querySelector(".invisible")?.textContent ?? "", /^\d\.\d$/);
+    assert.match(held?.querySelector(".absolute")?.textContent ?? "", /^–$/);
+    assert.equal(held?.nextElementSibling?.textContent, "[Dub]");
+    // Alone it says nothing worth a line.
+    assert.equal(hasPosterFacts({ scoreMissing: true }), false);
+    await render(h("div", { id: "box" }, h(PosterFacts, { scoreMissing: true })));
+    assert.equal(document.getElementById("box")?.childElementCount, 0);
+    const end = h("i", null, "friends");
+    await render(
+      h("div", { id: "box" }, h(PosterFacts, { scoreMissing: true, className: "", end })),
+    );
+    assert.equal(document.getElementById("box")?.textContent, "friends");
+  });
+});
+
 test("the facts line shows score, New, Dub and the award year with its title", async () => {
   const { PosterFacts } = factsModule();
   await withDomPage(async ({ document, render }) => {
@@ -158,6 +184,7 @@ test("facts follow the card's own state and the settings that hide badges", () =
       { kind: "rt", value: 90 },
     ],
     ratingPending: false,
+    ratingMissing: false,
     isNew: true,
     rerun: false,
     inCinema: false,
@@ -171,6 +198,7 @@ test("facts follow the card's own state and the settings that hide badges", () =
   assert.deepEqual(posterFactsFrom(base), {
     score: "8.5",
     scorePending: false,
+    scoreMissing: false,
     isNew: true,
     dub: true,
     awardYear: "2024",
@@ -203,6 +231,7 @@ test("facts follow the card's own state and the settings that hide badges", () =
   // No number that the IMDb rating would replace a moment later.
   const waiting = posterFactsFrom({ ...base, ratingPending: true });
   assert.deepEqual([waiting.score, waiting.scorePending], [undefined, true]);
+  assert.equal(posterFactsFrom({ ...base, badges: [], ratingMissing: true }).scoreMissing, true);
   const classic = posterFactsFrom({
     ...base,
     animeWin: null,
@@ -217,6 +246,7 @@ type CardSetup = {
   settings?: Record<string, unknown>;
   badges?: unknown[];
   ratingPending?: boolean;
+  ratingMissing?: boolean;
   shared?: Record<string, unknown>;
   kids?: boolean;
 };
@@ -279,6 +309,7 @@ async function renderPoster(setup: CardSetup, check: (root: HTMLElement) => void
         cardRating: "8.5",
         cardBadges: setup.badges ?? [{ kind: "rating", source: "mal", value: "8.5" }],
         ratingPending: setup.ratingPending ?? false,
+        ratingMissing: setup.ratingMissing ?? false,
       }),
     },
     "@/lib/providers/rpdb": {
@@ -439,6 +470,12 @@ test("on: no score is seen while the card's rating is looked up", async () => {
     const score = root.querySelector("[data-poster-facts] span");
     assert.ok(score?.classList.contains("invisible"));
     assert.ok(!root.textContent?.includes("8.5"));
+  });
+});
+
+test("on: a card whose rating was not found says so beside its other facts", async () => {
+  await renderPoster({ harbor: true, badges: [], ratingMissing: true }, (root) => {
+    assert.match(root.querySelector("[data-poster-facts] span")?.textContent ?? "", /–$/);
   });
 });
 

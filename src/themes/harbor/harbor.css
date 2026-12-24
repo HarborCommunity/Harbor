@@ -5,6 +5,7 @@
 
 html[data-theme-card="harbor"]:not([data-big-picture="true"]) {
   --harbor-page-accent: var(--color-ink);
+  --harbor-loading-box: color-mix(in srgb, var(--color-raised) 94%, var(--color-ink));
 }
 
 /* Every page that marks itself carries its own accent (the Anime page's pink). */
@@ -103,14 +104,26 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"])
 
 /* Words on a large picture. The two greys are made for the dark ground: over a light picture nobody
    can read them, not even with the page's shade over it. There they are the ink, let through a
-   little. */
+   little. In a narrow window the shade ends before the words do, so they bring some of it. */
 html[data-theme-card="harbor"]:not([data-big-picture="true"]) [data-harbor-over-art] {
   --color-ink-muted: color-mix(in srgb, var(--color-ink) 90%, transparent);
   --color-ink-subtle: var(--color-ink-muted);
+  text-shadow:
+    0 0 2px color-mix(in srgb, var(--color-canvas) 60%, transparent),
+    0 0 8px color-mix(in srgb, var(--color-canvas) 80%, transparent),
+    0 0 20px color-mix(in srgb, var(--color-canvas) 70%, transparent);
+}
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  [data-harbor-over-art]
+  :is(button, svg) {
+  text-shadow: none;
 }
 
 /* The way from an anime to its manga lies at the light end of the picture, outside the shade: it
-   brings its own ground. */
+   brings its own ground. It comes and goes with the slides, so its line always has room for it. */
+html[data-theme-card="harbor"]:not([data-big-picture="true"]) [data-harbor-reading-line] {
+  min-height: 58px;
+}
 html[data-theme-card="harbor"]:not([data-big-picture="true"]) [data-harbor-reading] {
   padding-block: 5px;
   padding-inline: 5px 14px;
@@ -130,10 +143,10 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"])
   letter-spacing: 0.1em;
 }
 
-/* On the first page of Games the ways to its other pages lie on the picture, a grey that cannot be read
-   on a light one. They get a dark ground, like the search box beside them. */
+/* Three pages of Games open with a large picture, and the ways to the other pages lie on it in a grey
+   that cannot be read on a light one. They get a dark ground, like the search box beside them. */
 html[data-theme-card="harbor"]:not([data-big-picture="true"])
-  .games-browser-home
+  :is(.games-browser-home, .games-browser-roms, .games-console-page)
   .games-navigation {
   --color-ink-muted: color-mix(in srgb, var(--color-ink) 90%, transparent);
   width: fit-content;
@@ -141,7 +154,7 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"])
   background: color-mix(in srgb, var(--color-canvas) 62%, transparent);
 }
 
-/* "1 / 618" says nothing one needs to know. The marks beside it show the place. */
+/* The count is drawn from nine slides on, "1 / 618" on most days: nobody needs to know that. */
 html[data-theme-card="harbor"]:not([data-big-picture="true"]) [data-harbor-slide-count] {
   display: none;
 }
@@ -149,16 +162,21 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"]) [data-harbor-slide
 /* Placeholders are drawn in a third to a half of the elevated grey. On this nearly black ground that
    can hardly be seen, and a page that loads looks empty. A brighter grey makes such a box about as
    bright as a card. A few are drawn in the full grey: the raised one is enough for them. A shimmer
-   that covers a picture while it loads keeps the grey of the box it lies in. */
+   that covers a picture while it loads keeps the grey of the box it lies in. Boxes that cannot be
+   told by such a class stand in an element marked with data-loading-boxes. */
 html[data-theme-card="harbor"]:not([data-big-picture="true"])
   :is(
     .animate-pulse,
     .harbor-skel,
     .harbor-shimmer:not(.absolute),
     [data-row-skeleton-art],
-    [data-row-skeleton-caption]
+    [data-row-skeleton-caption],
+    [data-loading-boxes]
   ) {
-  --color-elevated: color-mix(in srgb, var(--color-raised) 94%, var(--color-ink));
+  --color-elevated: var(--harbor-loading-box);
+}
+html[data-theme-card="harbor"]:not([data-big-picture="true"]) [data-loading-boxes] {
+  --color-raised: var(--harbor-loading-box);
 }
 html[data-theme-card="harbor"]:not([data-big-picture="true"])
   :is(.animate-pulse, .harbor-skel, .animate-pulse *).bg-elevated {
@@ -166,6 +184,7 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"])
 }
 html[data-theme-card="harbor"]:not([data-big-picture="true"]) .games-skeleton {
   --color-surface: var(--color-raised);
+  --color-elevated: var(--color-raised);
 }
 
 /* A cell that has not mounted its card shows Row's placeholder at the cell's width. In a cell

@@ -10,6 +10,8 @@ export type PosterFactsProps = {
   score?: string;
   /** The score is still looked up: its place is kept, so the other facts stay where they are. */
   scorePending?: boolean;
+  /** None was found: beside other facts a dash stands in its place, for the same reason. */
+  scoreMissing?: boolean;
   isNew?: boolean;
   /** A film's own mark: a rerun (with its year) or in cinemas. Never together with New. */
   status?: "rerun" | "cinema";
@@ -24,17 +26,13 @@ export type PosterFactsProps = {
 const shownDetails = (details?: readonly string[]) =>
   details?.filter((d) => d.trim().length > 0) ?? [];
 
+const hasFactsBesideScore = (facts: PosterFactsProps) =>
+  !!(facts.isNew || facts.status || facts.dub || facts.awardYear) ||
+  shownDetails(facts.details).length > 0;
+
 /** Whether the facts line has a fact to show, or keeps a place for one. */
 export function hasPosterFacts(facts: PosterFactsProps): boolean {
-  return !!(
-    facts.score ||
-    facts.scorePending ||
-    facts.isNew ||
-    facts.status ||
-    facts.dub ||
-    facts.awardYear ||
-    shownDetails(facts.details).length > 0
-  );
+  return !!(facts.score || facts.scorePending) || hasFactsBesideScore(facts);
 }
 
 /**
@@ -48,6 +46,7 @@ export function hasPosterFacts(facts: PosterFactsProps): boolean {
 export function PosterFacts({
   score,
   scorePending,
+  scoreMissing,
   isNew,
   status,
   statusYear,
@@ -60,25 +59,27 @@ export function PosterFacts({
 }: PosterFactsProps & { className?: string; end?: ReactNode }) {
   const t = useT();
   const more = shownDetails(details);
-  const any = hasPosterFacts({
-    score,
-    scorePending,
-    isNew,
-    status,
-    dub,
-    awardYear,
-    details,
-  });
+  const beside = hasFactsBesideScore({ isNew, status, dub, awardYear, details });
+  const noScore = !!scoreMissing && !score && !scorePending && beside;
+  const any = !!(score || scorePending) || beside;
   if (!any && !end) return null;
   const facts = (
     <>
-      {(score || scorePending) && (
+      {(score || scorePending || noScore) && (
         <span
           dir="ltr"
-          className={`inline-flex items-center gap-1 font-semibold tabular-nums text-ink-muted ${score ? "" : "invisible"}`}
+          title={noScore ? t("Not rated") : undefined}
+          className={`inline-flex items-center gap-1 font-semibold tabular-nums ${noScore ? "" : score ? "text-ink-muted" : "invisible"}`}
         >
           <Star size={11} strokeWidth={0} fill="currentColor" aria-hidden />
-          {score || "0.0"}
+          {noScore ? (
+            <span className="relative">
+              <span className="invisible">0.0</span>
+              <span className="absolute inset-0">–</span>
+            </span>
+          ) : (
+            score || "0.0"
+          )}
         </span>
       )}
       {more.map((d, i) => (
@@ -166,6 +167,7 @@ export function posterFactsFrom(state: {
   badges: readonly CardBadge[];
   /** The rating that will lead the badges is not known yet: only its place is kept. */
   ratingPending: boolean;
+  ratingMissing: boolean;
   isNew: boolean;
   rerun: boolean;
   inCinema: boolean;
@@ -203,6 +205,7 @@ export function posterFactsFrom(state: {
   return {
     score: first ? cardBadgeText(first) : undefined,
     scorePending: state.ratingPending,
+    scoreMissing: state.ratingMissing,
     isNew: state.showCardBadges && state.isNew,
     ...status,
     dub: state.hasDub,

@@ -92,6 +92,7 @@ function AnimeCorner({ name, year }: { name: string; year?: number }) {
   return (
     <div
       ref={ref}
+      data-harbor-over-art
       className="harbor-awards-corner pointer-events-none absolute bottom-10 end-10 z-10 flex max-w-[38%] items-center justify-end gap-3 text-end"
       title={
         show
@@ -173,6 +174,7 @@ function ClassicCorner({
   return (
     <div
       ref={ref}
+      data-harbor-over-art
       className="harbor-awards-corner pointer-events-none absolute bottom-10 end-10 z-10 flex max-w-[38%] items-center justify-end gap-3 text-end"
       title={show ? lines.join(" · ") : undefined}
     >

@@ -31,6 +31,13 @@ export function evaluateModule(
   return exports;
 }
 
+const nothing = () => null;
+const quiet = new Proxy({}, { get: () => nothing, has: () => true });
+
+/** Imports for a page of which only a part matters: what is not listed draws and does nothing. */
+export const quietImports = (known: Record<string, unknown>): Record<string, unknown> =>
+  new Proxy(known, { get: (all, name: string) => all[name] ?? quiet, has: () => true });
+
 export type DomPage = {
   document: Document;
   window: Window & typeof globalThis;
