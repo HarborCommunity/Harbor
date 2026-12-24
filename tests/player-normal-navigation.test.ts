@@ -201,6 +201,11 @@ const place = (fallback: number) => ({ delta: 0, fallback });
 const person = () => (view: any) => view.openPerson(287);
 const genre = () => (view: any) =>
   view.openFilter({ kind: "genre", mediaType: "movie", name: "Drama", id: 18 });
+const dockedPlayer = () => ({
+  url: "http://a/b",
+  meta: { id: "x", type: "movie" },
+  pipDocked: true,
+});
 
 test("a page one opens begins at its top, Back and Forward find its place", async () => {
   const h = harness();
@@ -529,6 +534,60 @@ test("a page that is open twice has a place for each time", async () => {
   }
 });
 
+for (const docked of [false, true])
+  test(`Forward finds the second of two equal pages where it was${docked ? ", a player beside it" : ""}`, async () => {
+    const h = harness();
+    try {
+      const now = await openApp(h);
+      await React.act(() => genre()(now()));
+      const key = now().topPath;
+      now().rememberScroll(key, place(6000));
+      await React.act(() => person()(now()));
+      await React.act(() => genre()(now()));
+      now().rememberScroll(key, place(300));
+      if (docked) await React.act(() => now().openPlayer(dockedPlayer()));
+      const go = async (way: "goBack" | "goForward") => {
+        await React.act(() => now()[way]());
+        await React.act(() => now()[way]());
+        assert.equal(now().topPath, key);
+      };
+      await go("goBack");
+      assert.deepEqual(now().recallScroll(key), place(6000));
+      now().rememberScroll(key, place(6500));
+      await go("goForward");
+      assert.deepEqual(now().recallScroll(key), place(300));
+      now().rememberScroll(key, place(450));
+      await go("goBack");
+      assert.deepEqual(now().recallScroll(key), place(6500));
+      await go("goForward");
+      assert.deepEqual(now().recallScroll(key), place(450));
+    } finally {
+      await h.dispose();
+    }
+  });
+
+test("the way back from a book finds the books where one left them", async () => {
+  const h = harness();
+  try {
+    const now = await openApp(h);
+    await React.act(() => now().setView("ebook"));
+    now().rememberScroll("ebook", place(2000));
+    now().rememberRowScroll("ebook:first", 640);
+    await React.act(() => now().openEBook("dune"));
+    const book = now().topPath;
+    assert.notEqual(book, "ebook");
+    now().rememberScroll(book, place(900));
+    await React.act(() => now().openEBook());
+    assert.equal(now().topPath, "ebook");
+    assert.deepEqual(now().recallScroll("ebook"), place(2000));
+    assert.equal(now().recallRowScroll("ebook:first"), 640);
+    await React.act(() => now().openEBook("dune"));
+    assert.equal(now().recallScroll(book), null);
+  } finally {
+    await h.dispose();
+  }
+});
+
 test("a page opened under a docked player begins at its top too", async () => {
   const h = harness();
   try {
@@ -536,9 +595,7 @@ test("a page opened under a docked player begins at its top too", async () => {
     await React.act(() => genre()(now()));
     const key = now().topPath;
     await React.act(() => now().goBack());
-    await React.act(() =>
-      now().openPlayer({ url: "http://a/b", meta: { id: "x", type: "movie" }, pipDocked: true }),
-    );
+    await React.act(() => now().openPlayer(dockedPlayer()));
     now().rememberScroll("home", place(700));
     now().rememberScroll(key, place(6000));
     await React.act(() => genre()(now()));

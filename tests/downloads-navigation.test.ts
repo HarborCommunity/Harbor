@@ -34,7 +34,8 @@ function fixture(initial: any[]) {
   const names = [
     "STACK_MAX",
     "frameKey",
-    "lowerPlaces",
+    "places",
+    "returnTo",
     "beginAtTop",
     "saveScrollBeforeNavigation",
     "pushFrame",

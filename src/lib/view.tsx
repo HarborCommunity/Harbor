@@ -635,8 +635,17 @@ export function ViewProvider({ children }: { children: ReactNode }) {
       savers.delete(save);
     };
   }, []);
+  // A page can be open twice under one name, so every page on the way keeps its own place as well.
+  const places = useRef(new WeakMap<Frame, ScrollSnapshot>());
   const saveScrollBeforeNavigation = useCallback(() => {
     for (const save of scrollSavers.current) save();
+    const page = previewPageStack(stackRef.current).at(-1)!;
+    const place = scrollMem.current.get(frameKey(page));
+    if (place) places.current.set(page, place);
+  }, []);
+  const returnTo = useCallback((page: Frame) => {
+    const place = places.current.get(page);
+    if (place) scrollMem.current.set(frameKey(page), place);
   }, []);
   const rememberRowScroll = useCallback((k: string, scrollLeft: number) => {
     rowScrollMem.current.set(k, scrollLeft);
@@ -664,16 +673,13 @@ export function ViewProvider({ children }: { children: ReactNode }) {
     return v;
   }, []);
 
-  // A page can be open twice. This is where the lower one stands, for when the upper one is gone.
-  const lowerPlaces = useRef(new WeakMap<Frame, ScrollSnapshot>());
   // A page one opens begins at its top, like the pages in the menu. Only Back and Forward go to the
   // place one left. A title has a setting for that, and the streams of one are looked through again.
-  const beginAtTop = useCallback((below: Frame[], page: Frame) => {
+  const beginAtTop = useCallback((page: Frame) => {
     if (page.kind === "meta" || page.kind === "picker" || page.kind === "player") return;
+    // Not opened: the way back from a book puts the books in its place.
+    if (page.kind === "ebook" && !page.ebookId) return;
     const key = frameKey(page);
-    const place = scrollMem.current.get(key);
-    const lower = below.filter((f) => frameKey(f) === key).at(-1);
-    if (lower && place && !lowerPlaces.current.has(lower)) lowerPlaces.current.set(lower, place);
     scrollMem.current.delete(key);
     for (const row of rowScrollMem.current.keys())
       if (row.startsWith(`${key}:`)) rowScrollMem.current.delete(row);
@@ -826,15 +832,12 @@ export function ViewProvider({ children }: { children: ReactNode }) {
     saveScrollBeforeNavigation();
     const nextStack = navigateUnderPreview(cur, (frames) => frames.slice(0, -1));
     const nextForwardStack = pushFrame(forwardStackRef.current, pages[pages.length - 1]);
-    const shown = previewPageStack(nextStack).at(-1)!;
-    const place = lowerPlaces.current.get(shown);
-    if (place) scrollMem.current.set(frameKey(shown), place);
-    lowerPlaces.current.delete(shown);
+    returnTo(previewPageStack(nextStack).at(-1)!);
     stackRef.current = nextStack;
     forwardStackRef.current = nextForwardStack;
     setStack(nextStack);
     setForwardStack(nextForwardStack);
-  }, [saveScrollBeforeNavigation]);
+  }, [returnTo, saveScrollBeforeNavigation]);
 
   const goForward = useCallback(() => {
     const curForward = forwardStackRef.current;
@@ -845,11 +848,12 @@ export function ViewProvider({ children }: { children: ReactNode }) {
     const nextStack = navigateUnderPreview(stackRef.current, (frames) =>
       pushFrame(frames, nextFrame),
     );
+    returnTo(nextFrame);
     stackRef.current = nextStack;
     forwardStackRef.current = nextForwardStack;
     setStack(nextStack);
     setForwardStack(nextForwardStack);
-  }, [saveScrollBeforeNavigation]);
+  }, [returnTo, saveScrollBeforeNavigation]);
 
   const clearForwardStack = useCallback(() => {
     if (forwardStackRef.current.length === 0) return;
@@ -865,7 +869,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
         const next = preserveDock ? navigateUnderPreview(current, updater) : updater(current);
         const pages = previewPageStack(current);
         const page = previewPageStack(next).at(-1)!;
-        if (!pages.includes(page)) beginAtTop(pages, page);
+        if (!pages.includes(page)) beginAtTop(page);
         return next;
       });
     },
