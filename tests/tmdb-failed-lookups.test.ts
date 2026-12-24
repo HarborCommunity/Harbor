@@ -46,12 +46,22 @@ const { tmdbLiteMeta } = await import("@/lib/providers/tmdb/tmdb-lite");
 const { tmdbTitleCredits } = await import("@/lib/providers/tmdb/tmdb-title-credits");
 const { tmdbCriticData } = await import("@/lib/providers/tmdb/tmdb-critic");
 const { useTmdbVote } = await import("@/lib/providers/tmdb/tmdb-vote");
+const { watchlistImdbId } = await import("@/lib/watchlist-cloud-id");
+const { setTmdbKey } = await import("@/lib/settings/tmdb-key");
 
 type Lookup = { ask: () => Promise<any>; atFirst?: Answers; knows: Answers; gives: unknown };
 const LOOKUPS: Record<string, Lookup> = {
   "a title's IMDb id": {
     ask: () => ids.tmdbImdbId("key", "tmdb:movie:1"),
     knows: { "movie/1/external_ids": { imdb_id: "tt1" } },
+    gives: "tt1",
+  },
+  "the id the watchlist saves a title under": {
+    ask: () => {
+      setTmdbKey("key");
+      return watchlistImdbId("tmdb:tv:1");
+    },
+    knows: { "tv/1/external_ids": { imdb_id: "tt1" } },
     gives: "tt1",
   },
   "a title's TMDB id": {
@@ -132,20 +142,15 @@ for (const [what, { ask, atFirst = null, knows, gives }] of Object.entries(LOOKU
   });
 }
 
-test("a title without an answer counts as one without an id for a minute, and is asked for once", async () => {
+test("a title without an answer is asked for once a minute at most", async () => {
   tmdb = null;
   asked.length = 0;
   for (const wait of [0, MINUTE - 1]) {
     mock.timers.tick(wait);
     assert.equal(await ids.tmdbImdbId("key", "tmdb:movie:21"), null);
-    assert.equal(ids.tmdbImdbCached("tmdb:movie:21"), null);
     assert.equal(await ids.tmdbIdFromImdb("key", "tt21"), null);
-    assert.equal(ids.tmdbFromImdbCached("tt21"), null);
   }
   assert.deepEqual(asked, ["movie/21/external_ids", "find/tt21"]);
-  mock.timers.tick(1);
-  assert.equal(ids.tmdbImdbCached("tmdb:movie:21"), undefined);
-  assert.equal(ids.tmdbFromImdbCached("tt21"), undefined);
 });
 
 test("a corrected key is tried at once", async () => {
@@ -214,13 +219,17 @@ async function frames<T>(hook: () => T, run: (shown: T[]) => Promise<void>) {
   return shown;
 }
 
-test("a poster that waits for the id goes on without it when TMDB does not answer", async () => {
+test("a poster waits for a title's id until TMDB fails to answer, and never again", async () => {
   tmdb = null;
-  const shown = await frames(
-    () => ids.useTmdbImdbId("tmdb:movie:23"),
-    async () => void (await ids.tmdbImdbId("key", "tmdb:movie:23")),
-  );
-  assert.deepEqual(shown, [undefined, null]);
+  const imdb = () => ids.useTmdbImdbId("tmdb:movie:23");
+  const fail = async () => void (await ids.tmdbImdbId("key", "tmdb:movie:23"));
+  assert.deepEqual(await frames(imdb, fail), [undefined, null]);
+  const tmdbId = () => ids.useTmdbIdFromImdb("tt23");
+  const failToo = async () => void (await ids.tmdbIdFromImdb("key", "tt23"));
+  assert.deepEqual(await frames(tmdbId, failToo), [undefined, null]);
+  mock.timers.tick(MINUTE);
+  assert.deepEqual(await frames(imdb, async () => {}), [null]);
+  assert.deepEqual(await frames(tmdbId, async () => {}), [null]);
 });
 
 test("TMDB's own score of a title without an answer is asked for by the next card", async () => {
