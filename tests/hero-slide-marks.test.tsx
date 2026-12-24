@@ -4,7 +4,7 @@ import * as reactDom from "react-dom";
 import type { ReactElement } from "react";
 import { evaluateModule, withDomPage } from "./helpers/module-dom.ts";
 
-// The marks that pick a slide are 6px high: easy to see, hard to hit. WCAG 2.2 (2.5.8) asks for 24px.
+// The marks that pick a slide are 6px high: easy to see, hard to hit. They take a click 24px high.
 const SMALLEST = 24;
 
 const noop = () => {};
