@@ -480,7 +480,7 @@ function pushFrame(cur: Frame[], next: Frame): Frame[] {
   return [out[0], ...out.slice(out.length - STACK_MAX + 1)];
 }
 
-/** Also the name a page keeps its place under, see beginAtTop. */
+/** A page keeps its place under this name, and its rows keep theirs under names that begin with it. */
 function frameKey(f: Frame): string {
   switch (f.kind) {
     case "match-detail":

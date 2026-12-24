@@ -357,7 +357,7 @@ export function FolderHubView({
               <FolderHubRow
                 key={source.id}
                 source={source}
-                scrollKey={`folder-hub:${folder.id}:${source.id}`}
+                scrollKey={`folder-hub:${sourceId}:${folder.id}:${source.id}`}
               />
             ))}
           </div>

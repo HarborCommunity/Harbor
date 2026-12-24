@@ -250,9 +250,14 @@ test("a page one opens begins at its top, Back and Forward find its place", asyn
   }
 });
 
-// Draws a page up to where it asks for its place, and gives back the name it asks under.
-function placeName(file: string, view: string, props: object): string {
-  let name = "";
+// Draws a view with stand-ins for all it imports. onPlace hears the name it keeps its place under.
+function draw(
+  file: string,
+  view: string,
+  props: object,
+  onPlace: (name: string) => void,
+  state: unknown = null,
+) {
   const anything: any = new Proxy(() => anything, {
     get: (_, part) => (part === Symbol.toPrimitive ? () => "" : anything),
   });
@@ -260,7 +265,10 @@ function placeName(file: string, view: string, props: object): string {
     react: {
       ...React,
       useRef: (current: unknown) => ({ current }),
-      useState: (first: any) => [typeof first === "function" ? first() : first, () => {}],
+      useState: (first: any) => [
+        (typeof first === "function" ? first() : first) ?? state,
+        () => {},
+      ],
       useMemo: (make: () => unknown) => make(),
       useCallback: (run: unknown) => run,
       useContext: () => anything,
@@ -268,13 +276,7 @@ function placeName(file: string, view: string, props: object): string {
       useLayoutEffect: () => {},
     },
     "react/jsx-runtime": jsx,
-    "@/lib/view": {
-      useView: () => anything,
-      useScrollMemory: (key: string) => {
-        name = key;
-        throw new Error("far enough");
-      },
-    },
+    "@/lib/view": { useView: () => anything, useScrollMemory: onPlace },
     "./filter/filter-key": filterNames,
     "@/lib/sports/hub-cache": {
       gameKey: (game: any) => `${game.source ?? "espn"}:${game.league}:${game.id}`,
@@ -294,14 +296,67 @@ function placeName(file: string, view: string, props: object): string {
       },
     }).outputText,
   )((id: string) => parts[id] ?? anything, module, module.exports);
+  const drawn = module.exports[view](props);
+  return { drawn, further: () => drawn.type(drawn.props) };
+}
+
+function placeName(file: string, view: string, props: object): string {
+  let name = "";
+  const heard = (key: string) => {
+    name = key;
+    throw new Error("far enough");
+  };
   try {
-    const page = module.exports[view](props);
-    page.type(page.props);
+    draw(file, view, props, heard).further();
   } catch (error) {
     if (!name) throw error;
   }
   return name;
 }
+
+function rowNames(node: any): string[] {
+  if (Array.isArray(node)) return node.flatMap(rowNames);
+  if (!node || typeof node !== "object") return [];
+  const { scrollKey, children } = node.props;
+  return [...(scrollKey ? [scrollKey] : []), ...rowNames(children)];
+}
+
+test("a click sends the rows to their start, too: their names begin with the page's", async () => {
+  const h = harness();
+  try {
+    const { frameKey } = h.load("src/lib/view.tsx");
+    const france = { kind: "country", mediaType: "movie", name: "France", iso: "FR" };
+    const year = { kind: "year", mediaType: "movie", value: 2008 };
+    const folder = { id: "folder", title: "Folder", catalogSources: [{ catalogId: "one" }] };
+    for (const [frame, file, view, props, state] of [
+      [
+        { kind: "filter", filter: france },
+        "filter/country-canon.tsx",
+        "CountryCanon",
+        { name: "France", mediaType: "movie", titles: null },
+      ],
+      [
+        { kind: "filter", filter: year },
+        "filter/year-top-ten.tsx",
+        "YearTopTen",
+        { year: 2008 },
+        Array.from({ length: 5 }, () => ({ awardYear: 2008 })),
+      ],
+      [
+        { kind: "folder-hub", folder, sourceId: "source" },
+        "folder-hub.tsx",
+        "FolderHubView",
+        { folder, sourceId: "source" },
+      ],
+    ] as [object, string, string, object, unknown?][]) {
+      const names = rowNames(draw(file, view, props, () => {}, state).drawn);
+      assert.equal(names.length, 1, file);
+      assert.ok(names[0].startsWith(`${frameKey(frame)}:`), names[0]);
+    }
+  } finally {
+    await h.dispose();
+  }
+});
 
 test("a page keeps its place under the name that a click forgets", async () => {
   const h = harness();

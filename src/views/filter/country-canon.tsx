@@ -29,7 +29,7 @@ export function CountryCanon({
     <Row
       {...posterRow}
       title={<RailHeading title={t("The canon")} kicker={kicker} />}
-      scrollKey={`country:canon:${mediaType}:${name}`}
+      scrollKey={`filter:country:${mediaType}:${name}:canon`}
     >
       {metas.length > 0
         ? metas.map((meta) => <PickCard key={meta.id} meta={meta} />)
