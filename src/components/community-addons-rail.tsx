@@ -358,7 +358,7 @@ function SkeletonRow() {
       {Array.from({ length: 6 }).map((_, i) => (
         <div
           key={i}
-          className="harbor-skel h-[244px] w-[280px] shrink-0 overflow-hidden rounded-2xl border border-edge-soft bg-elevated/30"
+          className="harbor-skel h-[217px] w-[280px] shrink-0 overflow-hidden rounded-2xl border border-edge-soft bg-elevated/30"
         />
       ))}
     </div>
