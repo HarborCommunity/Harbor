@@ -8,6 +8,8 @@ const STAY_MS = 2500;
 const SAVE_AFTER_MS = 600;
 /** What a remote or a gamepad sends comes as `harbor:user-activity`. */
 const INPUTS = ["keydown", "pointerdown", "wheel", "harbor:user-activity"];
+/** A mouse says where it is with the first, and with the second once a page comes to lie under it. */
+const MOUSE = ["pointermove", "pointerover"] as const;
 const LISTEN = { capture: true, passive: true };
 
 /** Nothing lies over the page: not one of nine points spread over the window is outside the shell. */
@@ -53,12 +55,16 @@ export function useMenuHello(menuRef: RefObject<HTMLElement | null>, hidden: boo
     let stay = 0;
     let saving = 0;
     let unsaved = false;
+    let mouseX = Number.NaN;
     const isOut = () => menu.hasAttribute("data-harbor-menu-hello");
+    // It would slide in between the mouse and the poster somebody is about to click.
+    const wouldCoverMouse = () =>
+      mouseX >= menu.offsetLeft && mouseX < menu.offsetLeft + menu.offsetWidth;
     const look = window.setInterval(() => {
       // A look that comes late says that the page is still loading: the slide would only jump.
       const late = performance.now() - lookedAt > LOOK_EVERY_MS + 100;
       lookedAt = performance.now();
-      quiet = !late && pageIsFree(menu) ? quiet + LOOK_EVERY_MS : 0;
+      quiet = !late && !wouldCoverMouse() && pageIsFree(menu) ? quiet + LOOK_EVERY_MS : 0;
       if (quiet < QUIET_MS) return;
       window.clearInterval(look);
       menu.setAttribute("data-harbor-menu-hello", "");
@@ -69,6 +75,7 @@ export function useMenuHello(menuRef: RefObject<HTMLElement | null>, hidden: boo
       window.clearTimeout(stay);
       menu.removeAttribute("data-harbor-menu-hello");
       for (const type of INPUTS) window.removeEventListener(type, onInput, LISTEN);
+      for (const type of MOUSE) window.removeEventListener(type, onMouse, LISTEN);
       menu.removeEventListener("transitionstart", onSlide);
     };
     const saveNow = () => {
@@ -84,11 +91,15 @@ export function useMenuHello(menuRef: RefObject<HTMLElement | null>, hidden: boo
       if (isOut()) finish();
       else quiet = 0;
     };
+    const onMouse = (e: PointerEvent) => {
+      mouseX = e.pointerType === "touch" ? Number.NaN : e.clientX;
+    };
     const onSlide = (e: TransitionEvent) => {
       if (e.target !== menu || e.propertyName !== "transform" || isOut()) return;
       if (getComputedStyle(menu).getPropertyValue("--harbor-menu-shut").trim() === "0") finish();
     };
     for (const type of INPUTS) window.addEventListener(type, onInput, LISTEN);
+    for (const type of MOUSE) window.addEventListener(type, onMouse, LISTEN);
     menu.addEventListener("transitionstart", onSlide);
     return () => {
       if (isOut()) finish();
