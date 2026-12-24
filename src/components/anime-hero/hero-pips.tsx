@@ -36,7 +36,10 @@ export function HeroPips({
         })}
       </div>
       {windowed && (
-        <span className="text-[11px] font-medium tabular-nums text-ink-subtle">
+        <span
+          data-harbor-slide-count
+          className="text-[11px] font-medium tabular-nums text-ink-subtle"
+        >
           {active + 1} / {total}
         </span>
       )}
