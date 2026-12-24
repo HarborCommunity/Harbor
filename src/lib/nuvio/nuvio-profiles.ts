@@ -14,7 +14,7 @@ import { safeFetch } from "@/lib/safe-fetch";
 import { pushAvatarToEcosystem } from "@/lib/account/avatar-sync";
 import {
   fetchNuvioAddons,
-  swapNuvioProfileCloudData,
+  shareNuvioHistories,
   pullWatchedItemsFromNuvio,
   pullWatchProgressSnapshotFromNuvio,
 } from "./nuvio-sync";
@@ -957,20 +957,11 @@ export async function transferPrimaryNuvioProfile(
   const pin1 = localStorage.getItem(key1);
   const pinTarget = localStorage.getItem(keyTarget);
 
-  let cloudDataSwapped = false;
+  let histories: Awaited<ReturnType<typeof shareNuvioHistories>> = null;
   let pinMigratedStage: "none" | "half" | "done" = "none";
 
   try {
-    // 4. MIGRATE CLOUD WATCH HISTORY, PROGRESS, AND DATA BETWEEN SLOTS
-    const swapCloudOk = await swapNuvioProfileCloudData(1, targetSlotIndex);
-    if (!swapCloudOk) {
-      throw new Error(
-        `swapNuvioProfileCloudData failed to migrate cloud watch progress and history`,
-      );
-    }
-    cloudDataSwapped = true;
-
-    // 5. MIGRATE SERVER-SIDE PIN CREDENTIALS
+    // 4. MIGRATE SERVER-SIDE PIN CREDENTIALS
     // We verify each operation succeeded. Both setNuvioPin and clearNuvioPin return { unlocked: boolean, message?: string }.
     // If backend rejects or fails, abort immediately and rollback to prevent credential mismatch.
     if (slot1.pin_enabled && !targetSlot.pin_enabled) {
@@ -1014,6 +1005,11 @@ export async function transferPrimaryNuvioProfile(
       pinMigratedStage = "done";
     }
 
+    // 5. GIVE EACH THE OTHER'S CLOUD WATCH HISTORY AND PROGRESS
+    // The last cloud step that can fail, because it cannot be put back with its exact dates.
+    histories = await shareNuvioHistories(1, targetSlotIndex);
+    if (!histories) throw new Error("The watch histories could not change places");
+
     // 6. SWAP LOCAL STORAGE AND PIN CACHES
     if (pinTarget) localStorage.setItem(key1, pinTarget);
     else localStorage.removeItem(key1);
@@ -1038,7 +1034,10 @@ export async function transferPrimaryNuvioProfile(
     localStorage.removeItem("harbor.nuvio.kid.1");
     localStorage.removeItem(`harbor.nuvio.kid.${targetSlotIndex}`);
 
-    // 7. UPDATE LOCAL PROFILE STATE
+    // 7. NOW EACH CAN GIVE UP WHAT ONLY THE OTHER ONE WATCHED
+    await histories.finish();
+
+    // 8. UPDATE LOCAL PROFILE STATE
     const newSlot1: NuvioProfile = {
       ...targetSlot,
       profile_index: 1,
@@ -1070,7 +1069,7 @@ export async function transferPrimaryNuvioProfile(
 
     await pullNuvioProfiles();
 
-    // 8. DISPATCH SYNC EVENTS
+    // 9. DISPATCH SYNC EVENTS
     if (typeof window !== "undefined") {
       window.dispatchEvent(
         new CustomEvent("harbor:nuvio-profiles-updated", { detail: updatedProfiles }),
@@ -1086,15 +1085,7 @@ export async function transferPrimaryNuvioProfile(
   } catch (err) {
     console.error("[nuvio] Primary profile transfer failed, rolling back:", err);
 
-    // Rollback cloud data if it was swapped. It takes what to move from this PC, so it comes
-    // before the local storage is put back.
-    if (cloudDataSwapped) {
-      try {
-        await swapNuvioProfileCloudData(1, targetSlotIndex);
-      } catch (rbCloudErr) {
-        console.error("[nuvio] Failed to rollback cloud data swap:", rbCloudErr);
-      }
-    }
+    await histories?.undo();
 
     // ROLLBACK LOCAL STORAGE
     kept.undo();
@@ -1106,16 +1097,19 @@ export async function transferPrimaryNuvioProfile(
 
     // Rollback server-side PINs if partially migrated
     if (pinMigratedStage === "half" || pinMigratedStage === "done") {
+      // The server changes a PIN only for somebody who knows the one the slot has by then.
+      const now1 = targetSlot.pin_enabled ? pinPlainTarget : pinPlain1;
+      const nowTarget = slot1.pin_enabled ? pinPlain1 : pinPlainTarget;
       try {
         if (slot1.pin_enabled && pinPlain1) {
-          await setNuvioPin(1, pinPlain1).catch(() => {});
+          await setNuvioPin(1, pinPlain1, now1).catch(() => {});
         } else {
-          await clearNuvioPin(1).catch(() => {});
+          await clearNuvioPin(1, now1).catch(() => {});
         }
         if (targetSlot.pin_enabled && pinPlainTarget) {
-          await setNuvioPin(targetSlotIndex, pinPlainTarget).catch(() => {});
+          await setNuvioPin(targetSlotIndex, pinPlainTarget, nowTarget).catch(() => {});
         } else {
-          await clearNuvioPin(targetSlotIndex).catch(() => {});
+          await clearNuvioPin(targetSlotIndex, nowTarget).catch(() => {});
         }
       } catch (rbPinErr) {
         console.error("[nuvio] Failed to rollback server-side PINs:", rbPinErr);

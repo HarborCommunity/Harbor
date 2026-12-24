@@ -7,12 +7,7 @@ import {
   markNuvioProfileUnlocked,
   clearNuvioSessionUnlocks,
 } from "../src/lib/nuvio/nuvio-profiles";
-import {
-  swapNuvioProfileCloudData,
-  remapPendingChangesProfileId,
-  writeCachedWatchProgress,
-  writeCachedWatchedItems,
-} from "../src/lib/nuvio/nuvio-sync";
+import { remapPendingChangesProfileId } from "../src/lib/nuvio/nuvio-sync";
 
 (globalThis as any).StorageEvent ??= class StorageEvent {};
 
@@ -86,49 +81,6 @@ test("nuvio-profiles exports getPinCacheKey supporting account-scoping", () => {
   );
 });
 
-test("swapNuvioProfileCloudData verifies all destination writes before deleting source data and rolls back on failure", () => {
-  // Phase 1 verification with explicit cloud migration
-  assert.match(
-    nuvioSync,
-    /const ok =\s*await migrateCloudPushWatched\(\s*slotB/,
-    "must push watched items to slotB and verify result",
-  );
-  assert.match(
-    nuvioSync,
-    /const ok =\s*await migrateCloudPushWatched\(\s*slotA/,
-    "must push watched items to slotA and verify result",
-  );
-  assert.match(
-    nuvioSync,
-    /const ok =\s*await migrateCloudPushProgress\(\s*slotB/,
-    "must push watch progress to slotB and verify result",
-  );
-  assert.match(
-    nuvioSync,
-    /const ok =\s*await migrateCloudPushProgress\(\s*slotA/,
-    "must push watch progress to slotA and verify result",
-  );
-
-  // Recovery rollback on write failure
-  assert.match(
-    nuvioSync,
-    /rollbackDestinationWrites/,
-    "must implement rollback for destination writes on partial failure",
-  );
-
-  // Phase 2: deletes exact source data ONLY after writes succeed
-  assert.match(
-    nuvioSync,
-    /migrateCloudDeleteWatched\(\s*slotA/,
-    "must delete source watched items from slotA after confirmation",
-  );
-  assert.match(
-    nuvioSync,
-    /migrateCloudDeleteProgress\(\s*slotA/,
-    "must delete source watch progress from slotA after confirmation",
-  );
-});
-
 test("transferPrimaryNuvioProfile handles unavailable PIN credentials explicitly", () => {
   assert.match(
     nuvioProfiles,
@@ -180,21 +132,6 @@ test("transferPrimaryNuvioProfile migrates account-scoped caches and supports ro
   );
 
   // Swaps and rolls back
-  assert.match(
-    nuvioProfiles,
-    /const swapCloudOk = await swapNuvioProfileCloudData\(1, targetSlotIndex\);/,
-    "must check swapNuvioProfileCloudData result",
-  );
-  assert.match(
-    nuvioProfiles,
-    /if \(!swapCloudOk\)\s*\{\s*throw new Error/,
-    "must throw if swapNuvioProfileCloudData returns false",
-  );
-  assert.match(
-    nuvioProfiles,
-    /if \(cloudDataSwapped\) \{\s*try \{\s*await swapNuvioProfileCloudData\(1, targetSlotIndex\)/,
-    "must rollback cloud data swap if failure occurs after cloud swap",
-  );
   assert.match(
     nuvioProfiles,
     /pinMigratedStage === "half" \|\| pinMigratedStage === "done"/,
@@ -384,152 +321,6 @@ test("transferPrimaryNuvioProfile execution swaps account-scoped and legacy cach
       legacy1,
       "legacy slot 2 must now hold legacy slot 1 items",
     );
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
-});
-
-test("swapNuvioProfileCloudData transfers watch history to inactive profile slot without active profile restrictions", async () => {
-  clearNuvioSessionUnlocks();
-  localStorage.clear();
-
-  const mockState = {
-    session: { access_token: "token-123", user: { id: "acc-active-check" } },
-    profiles: [
-      { profile_index: 1, name: "Profile 1", pin_enabled: false },
-      { profile_index: 2, name: "Profile 2", pin_enabled: false },
-    ],
-    activeProfileIndex: 1, // Slot 1 is active, slot 2 is inactive
-  };
-  localStorage.setItem("harbor.nuvio.state.v1", JSON.stringify(mockState));
-
-  // Seed cached watched items for slot 1
-  writeCachedWatchedItems(
-    1,
-    [
-      {
-        content_id: "tt99999",
-        season: 1,
-        episode: 1,
-        watched_at: "2026-01-01T00:00:00Z",
-      },
-    ],
-    "acc-active-check",
-  );
-
-  const fetchCalls: { url: string; body?: any }[] = [];
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (url: any, opts?: any) => {
-    let body = null;
-    try {
-      if (opts?.body) body = JSON.parse(opts.body);
-    } catch {}
-    fetchCalls.push({ url: String(url), body });
-    return new Response(JSON.stringify({ ok: true }), { status: 200 });
-  };
-
-  try {
-    const ok = await swapNuvioProfileCloudData(1, 2);
-    assert.equal(ok, true, "swapNuvioProfileCloudData must succeed even though slot 2 is inactive");
-
-    // Verify destination push wrote directly to slot 2 without active profile check
-    const pushToSlot2 = fetchCalls.find(
-      (c) =>
-        (c.url.includes("sync_push_watched") && c.body?.p_profile_id === 2) ||
-        (c.url.includes("watched_items") && c.body?.profile_id === 2),
-    );
-    assert.ok(pushToSlot2, "must push watched items directly to target slot 2 in cloud");
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
-});
-
-test("swapNuvioProfileCloudData exact record deletion preserves overlapping series progress", async () => {
-  clearNuvioSessionUnlocks();
-  localStorage.clear();
-
-  const mockState = {
-    session: { access_token: "token-123", user: { id: "acc-overlap" } },
-    profiles: [
-      { profile_index: 1, name: "Profile 1", pin_enabled: false },
-      { profile_index: 2, name: "Profile 2", pin_enabled: false },
-    ],
-    activeProfileIndex: 1,
-  };
-  localStorage.setItem("harbor.nuvio.state.v1", JSON.stringify(mockState));
-
-  // Profile 1 is on S1E1, Profile 2 is on S1E2 of the exact same show "tt-overlap-series"
-  writeCachedWatchProgress(
-    1,
-    [
-      {
-        content_id: "tt-overlap-series",
-        season: 1,
-        episode: 1,
-        progress: 120,
-        duration: 2400,
-        progress_key: "tt-overlap-series:1:1",
-      },
-    ],
-    "acc-overlap",
-  );
-  writeCachedWatchProgress(
-    2,
-    [
-      {
-        content_id: "tt-overlap-series",
-        season: 1,
-        episode: 2,
-        progress: 300,
-        duration: 2400,
-        progress_key: "tt-overlap-series:1:2",
-      },
-    ],
-    "acc-overlap",
-  );
-
-  const deleteCalls: { url: string; body?: any }[] = [];
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (url: any, opts?: any) => {
-    const u = String(url);
-    if (opts?.method === "DELETE" || u.includes("delete")) {
-      let body = null;
-      try {
-        if (opts?.body) body = JSON.parse(opts.body);
-      } catch {}
-      deleteCalls.push({ url: u, body });
-    }
-    return new Response(JSON.stringify({ ok: true }), { status: 200 });
-  };
-
-  try {
-    const ok = await swapNuvioProfileCloudData(1, 2);
-    assert.equal(ok, true, "swap must succeed");
-
-    // Deletion for slot 1 must target exact key or episode=1, NOT wipe all tt-overlap-series episodes
-    const slot1Deletions = deleteCalls.filter(
-      (c) =>
-        (c.body && c.body.p_profile_id === 1) ||
-        (c.url.includes("profile_id=eq.1") && c.url.includes("content_id=eq.tt-overlap-series")),
-    );
-    for (const call of slot1Deletions) {
-      if (call.body?.p_keys) {
-        assert.ok(
-          call.body.p_keys.includes("tt-overlap-series:1:1"),
-          "slot 1 deletion must specify exact key for S1E1",
-        );
-        assert.ok(
-          !call.body.p_keys.includes("tt-overlap-series:1:2"),
-          "slot 1 deletion must NOT delete S1E2",
-        );
-      } else if (call.url.includes("episode=eq.")) {
-        assert.ok(
-          call.url.includes("episode=eq.1"),
-          "slot 1 deletion must target exact episode=eq.1",
-        );
-        assert.ok(!call.url.includes("episode=eq.2"), "slot 1 deletion must NOT target episode 2");
-      }
-    }
   } finally {
     globalThis.fetch = originalFetch;
   }
