@@ -183,6 +183,9 @@ export function ServiceView({ service }: { service: StreamingService }) {
   );
 }
 
+/** Room for the arrow at either end, as in the strip's scroll padding. */
+const STRIP_EDGE = 24;
+
 function CategoryPills({
   active,
   onChange,
@@ -227,9 +230,14 @@ function CategoryPills({
     const el = trackRef.current;
     if (!el) return;
     const target = el.querySelector<HTMLButtonElement>(`button[data-cat="${active.id}"]`);
-    if (target) {
-      target.scrollIntoView({ inline: "nearest", block: "nearest", behavior: "smooth" });
-    }
+    if (!target) return;
+    // Scroll this strip only: scrollIntoView also moves the page, away from where Back has put it.
+    const strip = el.getBoundingClientRect();
+    const pill = target.getBoundingClientRect();
+    const left = strip.left + STRIP_EDGE;
+    const right = strip.right - STRIP_EDGE;
+    const delta = pill.left < left ? pill.left - left : pill.right > right ? pill.right - right : 0;
+    if (delta !== 0) el.scrollBy({ left: delta, behavior: "smooth" });
   }, [active.id]);
 
   const page = (dir: -1 | 1) => {
