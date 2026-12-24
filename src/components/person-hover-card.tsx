@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { AwardLogo, laurelColorFor } from "@/components/icons/award-logo";
 import { Laurel } from "@/components/icons/laurel";
+import { besideAnchor } from "@/lib/beside-anchor";
 import { useSettings } from "@/lib/settings";
 import { IMG } from "@/lib/providers/tmdb/tmdb-client";
 import {
@@ -49,19 +50,18 @@ export function PersonHoverCard({
   const chips = useMemo(() => awardSummary(liveAwards ?? []).slice(0, 4), [liveAwards]);
   const knownFor = useMemo(() => topKnownFor(person), [person]);
 
-  const gap = 10;
-  const below = anchor.bottom + gap + CARD_H < window.innerHeight;
-  const top = below ? anchor.bottom + gap : anchor.top - gap - CARD_H;
+  const place = besideAnchor(anchor, { first: "below", enough: CARD_H });
   const left = Math.max(12, Math.min(anchor.left - 8, window.innerWidth - CARD_W - 12));
 
   const photo = person?.profilePath ? `${IMG}/w185${person.profilePath}` : null;
 
   return createPortal(
     <div
+      data-person-card
       onMouseEnter={onEnter}
       onMouseLeave={onLeave}
-      style={{ left, top, width: CARD_W }}
-      className="fixed z-[150] overflow-hidden rounded-2xl border border-edge bg-elevated/95 shadow-[0_24px_64px_-18px_rgba(0,0,0,0.8)] backdrop-blur-xl animate-popover-in"
+      style={{ ...place, left, width: CARD_W }}
+      className="fixed z-[150] overflow-y-auto rounded-2xl border border-edge bg-elevated/95 shadow-[0_24px_64px_-18px_rgba(0,0,0,0.8)] backdrop-blur-xl animate-popover-in"
     >
       <div className="flex gap-3.5 p-4">
         {photo ? (
