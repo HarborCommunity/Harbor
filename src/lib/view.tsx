@@ -204,6 +204,12 @@ export type MetaFilter =
   | { kind: "language"; mediaType: "movie" | "tv"; name: string; iso: string }
   | { kind: "network"; mediaType: "movie" | "tv"; name: string; id: number };
 
+/** The names under which these pages keep their place. A click opens them at their top. */
+export const gridKey = (grid: GridSpec) => `grid:${grid.title}`;
+export const brandsKey = (brand: "studio" | "network") => `brands:${brand}`;
+export const filterKey = (f: MetaFilter) =>
+  `filter:${f.kind}:${f.mediaType}:${"name" in f ? f.name : f.value}`;
+
 export type Frame =
   | { kind: "home" }
   | { kind: "settings" }
@@ -1446,6 +1452,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
         ) {
           return cur;
         }
+        scrollMem.current.delete(filterKey(f));
         return pushFrame(cur, { kind: "filter", filter: f });
       });
     },
@@ -1457,6 +1464,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
       setNavStack((cur) => {
         const t = cur[cur.length - 1];
         if (t.kind === "brands" && t.brand === brand) return cur;
+        scrollMem.current.delete(brandsKey(brand));
         return pushFrame(cur, { kind: "brands", brand });
       });
     },
@@ -1468,6 +1476,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
       setNavStack((cur) => {
         const t = cur[cur.length - 1];
         if (t.kind === "grid" && t.grid.title === g.title) return cur;
+        scrollMem.current.delete(gridKey(g));
         return pushFrame(cur, { kind: "grid", grid: g });
       });
     },
@@ -1861,9 +1870,9 @@ function targetForSnap(el: HTMLElement, snap: ScrollSnapshot, allowFallback = tr
   return snap.fallback >= 0 ? snap.fallback : null;
 }
 
-// A page that opens at a saved position scrolls by itself at first: the position is put back, and the
-// browser keeps its anchor while rows replace their placeholders. Counted as a gesture, that would
-// hold the new page's cards back to one per frame.
+// A page that opens at a saved position scrolls by itself at first: the position is put back, and
+// again whenever rows replace their placeholders. Counted as a gesture, that would hold the new
+// page's cards back to one per frame.
 const OPENING_MS = 1000;
 const SCROLL_INPUT = ["wheel", "pointerdown", "touchstart"] as const;
 // Pages fill in steps, and on a slow PC a second lies between two of them.
@@ -1912,7 +1921,6 @@ export function useScrollMemory(
     const observedContent: Element[] = [];
     let settleId: number | null = null;
     let saveTimer: number | null = null;
-    let revealId: number | null = null;
     let lastScrollAt = 0;
     let parked = initialHeight === 0 || el.closest("[data-layer-inactive]") != null;
     let everVisible = initialHeight !== undefined && !parked;
@@ -1983,7 +1991,7 @@ export function useScrollMemory(
       reveal();
     };
 
-    const tryRestore = (clamp = false, height?: number, measuredTarget?: number | null) => {
+    const tryRestore = (clamp = false, height?: number) => {
       if (!restoring) return;
       const snap = recallScroll(key);
       if (!snap) {
@@ -2010,10 +2018,7 @@ export function useScrollMemory(
         }
         return;
       }
-      const target =
-        measuredTarget === undefined
-          ? targetForSnap(el, snap, !(following && followLayout))
-          : measuredTarget;
+      const target = targetForSnap(el, snap, !(following && followLayout));
       if (target === null) {
         if (following) return;
         restoring = false;
@@ -2036,8 +2041,8 @@ export function useScrollMemory(
         if (Math.abs(el.scrollTop - offset) > 0.5) el.scrollTop = offset;
         reveal();
         clearTimeout(followSettleId);
-        // The saved section is not there yet: stay at the saved pixels until it comes.
-        if (snap.anchor && targetForSnap(el, snap, false) === null) return;
+        // Still to come: the saved section, or on a page that marks none, enough of the page.
+        if (snap.anchor ? targetForSnap(el, snap, false) === null : max < target - 4) return;
         followSettleId = window.setTimeout(
           () => {
             stopFollowing();
@@ -2161,8 +2166,7 @@ export function useScrollMemory(
     }
     if (initialSnap) {
       armSettle();
-      if (wantsHide && !following) revealId = window.setTimeout(reveal, 220);
-      if (!startsAtTop) tryRestore(false, initialHeight, following ? undefined : initialTarget);
+      if (!startsAtTop) tryRestore(false, initialHeight);
     }
 
     el.addEventListener("scroll", onScroll, { passive: true });
@@ -2173,7 +2177,6 @@ export function useScrollMemory(
       cancelSettle();
       cancelRetry();
       unregisterScrollSave();
-      if (revealId !== null) clearTimeout(revealId);
       reveal();
       ro.disconnect();
       el.removeEventListener("scroll", onScroll);

@@ -5,7 +5,7 @@ import { MOVIE_GENRES, TV_GENRES } from "@/lib/feed/tags";
 import { useT, useUiLanguage } from "@/lib/i18n";
 import type { BrandKind, BrandSummary } from "@/lib/providers/tmdb/tmdb-brands";
 import { useSettings } from "@/lib/settings";
-import { useScrollMemory, useView } from "@/lib/view";
+import { brandsKey, useScrollMemory, useView } from "@/lib/view";
 
 type Sort = "popular" | "titles" | "rated" | "alpha";
 
@@ -61,7 +61,7 @@ export function BrandsView({ brand }: { brand: BrandKind }) {
   const { openBrands, openFilter } = useView();
   const scrollRef = useRef<HTMLElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
-  useScrollMemory(`brands:${brand}`, scrollRef);
+  useScrollMemory(brandsKey(brand), scrollRef);
   const { brands, loading } = useBrandRanking(brand, "all");
   const [sort, setSort] = useState<Sort>("popular");
   const [country, setCountry] = useState<string | null>(null);
