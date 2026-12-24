@@ -43,7 +43,8 @@ export function StatusPicker({
   onPick: (s: PresenceStatus) => void;
 }) {
   const t = useT();
-  const vpos = placement === "down" ? "top-full mt-2" : "bottom-full mb-2";
+  const side = placement === "down" ? "top-full mt-2" : "bottom-full mb-2";
+  const vpos = `${side} max-h-(--menu-room) overflow-y-auto`;
   const hpos = collapsed
     ? "start-0 w-64"
     : align === "end"

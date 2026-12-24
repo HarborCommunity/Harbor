@@ -95,3 +95,46 @@ test("more options for subtitles scroll where the window ends", () =>
     assert.ok(px(style.top) + px(style.maxHeight) <= 392, `${style.top}, ${style.maxHeight}`);
     assert.match(className, /overflow-y-auto/);
   }));
+
+for (const [placement, button, room] of [
+  ["up", at(330, 56), 330 - 16],
+  ["down", at(12, 36), 400 - 48 - 16],
+] as const)
+  test(`the account's menus opening ${placement} know how much room there is`, () =>
+    withDomPage(async ({ document, window, act, render }) => {
+      const { StatusPicker } = evaluateModule(
+        "src/chrome/sidebar/status-control.tsx",
+        quietImports({
+          "@/lib/i18n": { useT: () => (text: string) => text },
+          "@/lib/social/presence": { PRESENCE_ORDER: [], PRESENCE_META: {} },
+        }),
+      );
+      const ctrl = { ref: { current: null }, menuOpen: true, statusOpen: true, author: {} };
+      const Menu = part("src/chrome/account-menu/account-menu.tsx", "AccountMenu", {
+        "@/lib/settings": { useSettings: () => ({ settings: {} }) },
+        "@/lib/social/dm-store": { useDmUnreadBadgeCount: () => 0 },
+        "@/chrome/sidebar/status-control": { StatusDot: nothing, StatusPicker },
+        "./use-account-menu": { useAccountMenu: () => ctrl },
+        "./account-menu-panel": {
+          AccountMenuPanel: ({ positionClass }: { positionClass: string }) => (
+            <div data-panel className={positionClass} />
+          ),
+        },
+      });
+      Object.assign(window, { innerWidth: 640, innerHeight: 400 });
+      window.HTMLElement.prototype.getBoundingClientRect = () => button;
+      await render(<Menu trigger="row" placement={placement} />);
+      const root = document.querySelector<HTMLElement>("#root > div")!;
+      const limit = () => px(root.style.getPropertyValue("--menu-room"));
+      assert.equal(limit(), room);
+      for (const menu of [
+        document.querySelector("[data-panel]")!,
+        document.querySelector(".absolute.z-10.rounded-xl")!,
+      ]) {
+        assert.match(menu.className, /(^| )max-h-\(--menu-room\)( |$)/);
+        assert.match(menu.className, /(^| )overflow-y-auto( |$)/);
+      }
+      Object.assign(window, { innerHeight: 500 });
+      await act(() => void window.dispatchEvent(new window.Event("resize")));
+      if (placement === "down") assert.equal(limit(), room + 100, "a window made larger");
+    }));
