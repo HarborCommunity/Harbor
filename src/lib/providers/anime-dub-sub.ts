@@ -6,8 +6,11 @@ const FEED_URL =
 let byMal: Set<number> | null = null;
 let byAnilist: Set<number> | null = null;
 let inflight: Promise<void> | null = null;
+let retryAt = 0;
 const subs = new Set<() => void>();
-const DUB_KITSU_MISS_TTL_MS = 5 * 60 * 1000;
+const FAILED_FOR_MS = 60 * 1000;
+// A miss is also what an outage of the id services looks like.
+const DUB_KITSU_MISS_TTL_MS = FAILED_FOR_MS;
 const DUB_KITSU_HIT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 export type DubSetSnapshot = { ready: boolean; version: number };
@@ -57,9 +60,14 @@ export async function fetchDubSchedule(): Promise<DubFeedEntry[]> {
 function load(): Promise<void> {
   if (byMal) return Promise.resolve();
   if (inflight) return inflight;
+  if (Date.now() < retryAt) return Promise.resolve();
   inflight = (async () => {
     try {
       const arr = await fetchDubSchedule();
+      if (!feedCache) {
+        retryAt = Date.now() + FAILED_FOR_MS;
+        return;
+      }
       const mal = new Set<number>();
       const ani = new Set<number>();
       for (const e of arr) {
