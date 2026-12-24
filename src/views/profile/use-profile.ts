@@ -109,25 +109,20 @@ export function useProfile(handle: string): ProfileBundle {
       })
       .catch((e) => {
         if (ac.signal.aborted) return;
-        if (isNuvioProviderActive()) {
+        // Never for a Harbor account: its real profile would be saved over with this empty one.
+        if (isNuvioProviderActive() && !currentAuthor()) {
           try {
             const ns = loadNuvioState();
             const primary = ns.profiles.find((p) => p.profile_index === 1) || ns.profiles[0];
             const email = ns.session?.user?.email;
-            const author = currentAuthor();
             const nuvioHandle = (
-              author?.handle ||
               primary?.name?.toLowerCase().replace(/\s+/g, "") ||
               email?.split("@")[0] ||
               "nuvio"
             ).toLowerCase();
-            if (
-              handle.toLowerCase() === nuvioHandle ||
-              (author?.handle && handle.toLowerCase() === author.handle.toLowerCase()) ||
-              handle.toLowerCase() === "me"
-            ) {
+            if (handle.toLowerCase() === nuvioHandle || handle.toLowerCase() === "me") {
               const fallback: ProfileSummary = {
-                handle: author?.handle || nuvioHandle,
+                handle: nuvioHandle,
                 alias: primary?.name || email?.split("@")[0] || "Nuvio User",
                 avatarUrl: resolveNuvioAvatar(primary) || undefined,
                 verified: false,
