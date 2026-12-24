@@ -142,20 +142,23 @@ const LOW = 0.48;
 
 /**
  * How to draw a logo so that its drawing, not its picture, begins at the edge of a place that is at most `width`
- * x `height`, and is not lost in it. `shift` is a share of the drawn picture's width, for a transform that
+ * x `height`, and is not lost in it. `fit` is the size it is drawn in now, 1 being its own. `shift` is a share of the drawn picture's width, for a transform that
  * scales from that same edge. Null when it already sits right.
  */
 export function placeLogo(
   look: LogoLook,
   place: { width: number; height: number },
-  from: "left" | "right" = "left",
+  {
+    from = "left",
+    grow = true,
+    fit = Math.min(place.width / look.width, place.height / look.height, 1),
+  }: { from?: "left" | "right"; grow?: boolean; fit?: number } = {},
 ): LogoPlace | null {
-  const fit = Math.min(place.width / look.width, place.height / look.height, 1);
   const wide = (look.right - look.left) * look.width * fit;
   const high = (look.bottom - look.top) * look.height * fit;
   const room = from === "left" ? look.left : 1 - look.right;
   const wanted = Math.min((LOW * place.height) / high, place.width / wide, 1 / fit);
-  const scale = Math.max(1, wanted);
+  const scale = grow ? Math.max(1, wanted) : 1;
   if (scale === 1 && room * look.width * fit <= ON_THE_EDGE) return null;
   return { scale, shift: (from === "left" ? -room : room) * scale };
 }
