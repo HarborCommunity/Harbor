@@ -151,6 +151,7 @@ const PROFILE_KEY_PREFIXES = [
   "harbor.stremio.freshwatched.v1.",
   "harbor.trakt.watched.v1.",
   "harbor.feed.external-watched.v2.",
+  "harbor.search.recent.",
 ];
 
 function purgeProfileStorage(id: string): void {

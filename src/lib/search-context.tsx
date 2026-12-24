@@ -51,6 +51,7 @@ import { anilistCharacterSearch, type CharacterHit } from "@/lib/anilist/charact
 import { subscribeInstalledAddons } from "@/lib/addon-store";
 import { gatherCatalogAddons, type Addon } from "@/lib/addons";
 import { useAuth } from "@/lib/auth";
+import { useProfiles, type Profile } from "@/lib/profiles";
 import { useSettings } from "@/lib/settings";
 import { effectiveBinding, eventToBinding } from "@/lib/hotkeys";
 import { useInstallFeatures, useInstallFeaturesReady } from "@/lib/features/install";
@@ -75,7 +76,9 @@ type SearchValue = SearchState & SearchActions;
 // stable actions from the open flag from the query data lets the chrome subscribe to just the
 // slice it reads: opening the box or typing now leaves `Shell` and the nav alone.
 export type { SearchData } from "./search-context-state";
-const RECENT_KEY = "harbor.search.recent";
+const RECENT_PREFIX = "harbor.search.recent.";
+/** One list for all profiles, before each had its own. The first profile keeps it. */
+const SHARED_RECENT_KEY = "harbor.search.recent";
 const MAX_RECENT = 8;
 const SOURCE_TIMEOUT_MS = 8000;
 const TMDB_CACHE_TTL_MS = 60_000;
@@ -153,30 +156,31 @@ function upsertAddonQuery(list: AddonQuery[], q: AddonQuery): AddonQuery[] {
   return next;
 }
 
-function loadRecent(): string[] {
+function loadRecent(profile: Profile | null): string[] {
+  if (!profile) return [];
   try {
-    const raw = localStorage.getItem(RECENT_KEY);
+    const shared = profile.isPrimary ? localStorage.getItem(SHARED_RECENT_KEY) : null;
+    if (shared) {
+      localStorage.setItem(RECENT_PREFIX + profile.id, shared);
+      localStorage.removeItem(SHARED_RECENT_KEY);
+    }
+    const raw = localStorage.getItem(RECENT_PREFIX + profile.id);
     if (!raw) return [];
     const arr = JSON.parse(raw);
     if (!Array.isArray(arr)) return [];
     const all = arr.filter((x): x is string => typeof x === "string");
     const clean = all.filter((x) => !isMagnetInput(x) && !isDirectVideoUrl(x)).slice(0, MAX_RECENT);
-    if (clean.length !== all.length) {
-      try {
-        localStorage.setItem(RECENT_KEY, JSON.stringify(clean));
-      } catch {
-        /* noop */
-      }
-    }
+    if (clean.length !== all.length) saveRecent(profile.id, clean);
     return clean;
   } catch {
     return [];
   }
 }
 
-function saveRecent(items: string[]): void {
+function saveRecent(profileId: string | null, items: string[]): void {
+  if (!profileId) return;
   try {
-    localStorage.setItem(RECENT_KEY, JSON.stringify(items.slice(0, MAX_RECENT)));
+    localStorage.setItem(RECENT_PREFIX + profileId, JSON.stringify(items.slice(0, MAX_RECENT)));
   } catch {
     /* noop */
   }
@@ -193,6 +197,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
   const ebookAllowed = installFeaturesReady && installFeatures.ebook;
   const playlists = usePlaylists();
   const { authKey } = useAuth();
+  const { activeId, activeProfile } = useProfiles();
   const { hiddenTabs } = useParental();
   const [open, setOpen] = useState(false);
   const [query, setQueryState] = useState("");
@@ -201,7 +206,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<SearchState["status"]>("idle");
   const [aiHold, setAiHold] = useState(false);
   const [retryNonce, setRetryNonce] = useState(0);
-  const [recent, setRecent] = useState<string[]>(() => loadRecent());
+  const [recent, setRecent] = useState<string[]>(() => loadRecent(activeProfile));
   const tmdbCacheRef = useRef<SearchCache<SearchResults | null>>(new Map());
   const animeCacheRef = useRef<SearchCache<Awaited<ReturnType<typeof searchAnime>>>>(new Map());
   const cinemetaCacheRef = useRef<SearchCache<Awaited<ReturnType<typeof searchCinemeta>>>>(
@@ -223,6 +228,14 @@ export function SearchProvider({ children }: { children: ReactNode }) {
       }),
     [],
   );
+
+  const searching = useRef(activeId);
+  useEffect(() => {
+    if (searching.current === activeId) return;
+    searching.current = activeId;
+    setQueryState("");
+    setRecent(loadRecent(activeProfile));
+  }, [activeId, activeProfile]);
 
   const excludeGenres = useMemo(() => {
     const ids: number[] = [];
@@ -661,32 +674,38 @@ export function SearchProvider({ children }: { children: ReactNode }) {
   // this actually costs is one more addon fan-out.
   const retry = useCallback(() => setRetryNonce((n) => n + 1), []);
 
-  const recordRecent = useCallback((q: string) => {
-    const trimmed = q.trim();
-    if (!trimmed) return;
-    if (isMagnetInput(trimmed) || isDirectVideoUrl(trimmed)) return;
-    setRecent((prev) => {
-      const next = [
-        trimmed,
-        ...prev.filter((p) => p.toLowerCase() !== trimmed.toLowerCase()),
-      ].slice(0, MAX_RECENT);
-      saveRecent(next);
-      return next;
-    });
-  }, []);
+  const recordRecent = useCallback(
+    (q: string) => {
+      const trimmed = q.trim();
+      if (!trimmed) return;
+      if (isMagnetInput(trimmed) || isDirectVideoUrl(trimmed)) return;
+      setRecent((prev) => {
+        const next = [
+          trimmed,
+          ...prev.filter((p) => p.toLowerCase() !== trimmed.toLowerCase()),
+        ].slice(0, MAX_RECENT);
+        saveRecent(activeId, next);
+        return next;
+      });
+    },
+    [activeId],
+  );
 
-  const removeRecent = useCallback((q: string) => {
-    setRecent((prev) => {
-      const next = prev.filter((p) => p !== q);
-      saveRecent(next);
-      return next;
-    });
-  }, []);
+  const removeRecent = useCallback(
+    (q: string) => {
+      setRecent((prev) => {
+        const next = prev.filter((p) => p !== q);
+        saveRecent(activeId, next);
+        return next;
+      });
+    },
+    [activeId],
+  );
 
   const clearRecent = useCallback(() => {
     setRecent([]);
-    saveRecent([]);
-  }, []);
+    saveRecent(activeId, []);
+  }, [activeId]);
 
   const { navDepth, rootFrame } = useView();
   const restoreDepth = useRef<number | null>(null);
