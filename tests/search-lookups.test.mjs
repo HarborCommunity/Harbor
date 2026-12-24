@@ -67,7 +67,15 @@ const NOTHING = {
 // and the typing pause is a timer the test fires.
 async function mountSearch(
   t,
-  { settings = {}, hiddenTabs = {}, localAddons = [], addons = [], looksAnime = () => false } = {},
+  {
+    settings = {},
+    hiddenTabs = {},
+    localAddons = [],
+    addons = [],
+    looksAnime = () => false,
+    stored = new Map(),
+    profile = { id: "first", isPrimary: true },
+  } = {},
 ) {
   const dom = new JSDOM("<!doctype html><div id='app'></div>");
   Object.assign(globalThis, {
@@ -85,6 +93,25 @@ async function mountSearch(
   const probe = Promise.withResolvers();
   const timers = new Map();
   let nextTimer = 1;
+  const listeners = new Map();
+  const globals = {
+    localStorage: {
+      getItem: (key) => stored.get(key) ?? null,
+      setItem: (key, value) => stored.set(key, value),
+      removeItem: (key) => stored.delete(key),
+    },
+    window: {
+      addEventListener: (event, run) =>
+        listeners.set(event, [...(listeners.get(event) ?? []), run]),
+      removeEventListener: () => {},
+      setTimeout: (run) => {
+        timers.set(nextTimer, run);
+        return nextTimer++;
+      },
+      clearTimeout: (id) => timers.delete(id),
+    },
+  };
+  const addonsAsked = [];
 
   const install = load("src/lib/features/install.ts", {
     "@tauri-apps/api/core": { invoke: () => probe.promise },
@@ -99,13 +126,28 @@ async function mountSearch(
     ...settings,
   };
   const playlists = [];
+  let activeProfile = profile;
   const { SearchProvider, useSearchActions, useSearchData } = load(
     "src/lib/search-context.tsx",
     {
       react: React,
       "react/jsx-runtime": require("react/jsx-runtime"),
       "./search-context-state": load("src/lib/search-context-state.ts", { react: React }),
-      "@/lib/addons": { gatherCatalogAddons: async () => addons },
+      "@/lib/addon-store": load(
+        "src/lib/addon-store.ts",
+        {
+          "@/lib/safe-fetch": {},
+          "@/lib/local-network": {},
+          "./auth": {},
+          "./addons": {},
+          "./durable-store": {},
+          "./addons-store/reorder": {},
+        },
+        globals,
+      ),
+      "@/lib/addons": {
+        gatherCatalogAddons: async () => (typeof addons === "function" ? addons() : addons),
+      },
       "@/lib/anilist/character": { anilistCharacterSearch: source("characters") },
       "@/lib/anime-detect": { metaLooksAnime: looksAnime },
       "@/lib/auth": { useAuth: () => ({ authKey: null }) },
@@ -119,6 +161,9 @@ async function mountSearch(
       "@/lib/metadata-sources": { addonKeyFromSource: () => null },
       "@/lib/music/catalog": { searchTyped: source("music") },
       "@/lib/parental": { useParental: () => ({ hiddenTabs }) },
+      "@/lib/profiles": {
+        useProfiles: () => ({ activeId: activeProfile.id, activeProfile }),
+      },
       "@/lib/search": {
         searchAll: source("tmdb"),
         searchAnime: source("anime"),
@@ -130,7 +175,10 @@ async function mountSearch(
         createAddonSearchCatalogReader: () => null,
         mergeMetas: (primary, extra) => [...primary, ...extra],
         searchAddonCatalogs: source("addons"),
-        searchAddonGroups: source("addonGroups"),
+        searchAddonGroups: (found) => {
+          addonsAsked.push(found);
+          return source("addonGroups")();
+        },
       },
       "@/lib/search-display-state": load("src/lib/search-display-state.ts", {
         "./search-query.ts": load("src/lib/search-query.ts", {}),
@@ -144,18 +192,7 @@ async function mountSearch(
       "@/lib/torrent/magnet": { isDirectVideoUrl: () => false, isMagnetInput: () => false },
       "@/lib/view": { useView: () => ({ navDepth: 0, rootFrame: null }) },
     },
-    {
-      localStorage: { getItem: () => null, setItem: () => {} },
-      window: {
-        addEventListener: () => {},
-        removeEventListener: () => {},
-        setTimeout: (run) => {
-          timers.set(nextTimer, run);
-          return nextTimer++;
-        },
-        clearTimeout: (id) => timers.delete(id),
-      },
-    },
+    globals,
   );
 
   let data;
@@ -167,9 +204,13 @@ async function mountSearch(
   };
   const root = createRoot(document.querySelector("#app"));
   t.after(() => React.act(async () => root.unmount()));
-  await React.act(async () =>
-    root.render(React.createElement(SearchProvider, null, React.createElement(Reader))),
-  );
+  const open = (next) => {
+    activeProfile = next;
+    return React.act(async () =>
+      root.render(React.createElement(SearchProvider, null, React.createElement(Reader))),
+    );
+  };
+  await open(profile);
 
   const act = (run) => React.act(async () => void run());
   const pauseTyping = () =>
@@ -179,9 +220,17 @@ async function mountSearch(
       for (const run of due) run();
     });
   return {
+    open,
     asked: () => [...asked].sort(),
+    addonsAsked: () => addonsAsked.at(-1),
+    settle: act,
+    event: (name) => act(() => listeners.get(name)?.forEach((run) => run())),
     forget: () => asked.splice(0),
     results: () => data.results,
+    query: () => data.query,
+    recent: () => data.recent,
+    remember: (query) => act(() => actions.recordRecent(query)),
+    forgetSearches: () => act(() => actions.clearRecent()),
     status: () => data.status,
     // The overlay's own condition for its loading rows, as far as it depends on the search.
     loadingRows: () => !data.results && data.status !== "done",
@@ -814,4 +863,68 @@ test("results say whether the first place can still be taken", async (t) => {
     await search.answer("tmdb", tmdb(film("tt4", "Dune")));
     assert.equal(search.results().topMatchPending, false);
   });
+});
+
+for (const event of ["harbor:addons-changed", "harbor:active-profile-changed"])
+  test(`the search asks the add-ons that are installed after ${event}`, async (t) => {
+    const addon = (name) => ({ transportUrl: `https://${name}.example`, manifest: { id: name } });
+    let installed = [addon("first")];
+    const search = await mountSearch(t, { addons: () => installed });
+    await search.search("dune");
+    assert.deepEqual(search.addonsAsked(), installed);
+    installed = [addon("second")];
+    await search.event(event);
+    await search.pauseTyping();
+    assert.deepEqual(search.addonsAsked(), installed, "the same words");
+    await search.search("alien");
+    assert.deepEqual(search.addonsAsked(), installed, "and the next ones");
+  });
+
+test("a late answer about the add-ons of before is not kept for the next words", async (t) => {
+  const answers = [];
+  const search = await mountSearch(t, {
+    addons: () => new Promise((resolve) => void answers.push(resolve)),
+  });
+  const addon = (name) => ({ transportUrl: `https://${name}.example`, manifest: { id: name } });
+  await search.search("dune");
+  await search.event("harbor:active-profile-changed");
+  await search.pauseTyping();
+  assert.equal(answers.length, 2);
+  await search.settle(() => answers[1]([addon("second")]));
+  await search.settle(() => answers[0]([addon("first")]));
+  await search.search("alien");
+  assert.deepEqual(search.addonsAsked(), [addon("second")]);
+  assert.equal(answers.length, 2, "and they are not asked for again");
+});
+
+const FIRST = { id: "first", isPrimary: true };
+const SECOND = { id: "second", isPrimary: false };
+
+test("every profile has its own searches, and the first one keeps the list all had", async (t) => {
+  const stored = new Map([["harbor.search.recent", JSON.stringify(["horror", "dune"])]]);
+  const search = await mountSearch(t, { stored, profile: SECOND });
+  assert.deepEqual(search.recent(), []);
+  await search.remember("frozen");
+  await search.open(FIRST);
+  assert.deepEqual(search.recent(), ["horror", "dune"]);
+  await search.remember("alien");
+  assert.deepEqual(search.recent(), ["alien", "horror", "dune"]);
+  await search.open(SECOND);
+  assert.deepEqual(search.recent(), ["frozen"]);
+  await search.open(FIRST);
+  assert.deepEqual(search.recent(), ["alien", "horror", "dune"]);
+  await search.forgetSearches();
+  assert.ok(![...stored.values()].some((value) => value.includes("horror")), "forgotten for good");
+  await search.open(SECOND);
+  await search.open(FIRST);
+  assert.deepEqual(search.recent(), []);
+});
+
+test("the words one profile has typed are gone when another one opens, and only then", async (t) => {
+  const search = await mountSearch(t, { profile: FIRST });
+  await search.search("dune");
+  await search.open({ ...FIRST, name: "Renamed" });
+  assert.equal(search.query(), "dune");
+  await search.open(SECOND);
+  assert.equal(search.query(), "");
 });

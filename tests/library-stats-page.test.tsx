@@ -8,10 +8,12 @@ const stats = { source: "local", totalPlays: 3, topTitles: [], posters: {} };
 function statsPage() {
   const runs: Array<{ traktConnected: boolean; answer: () => void }> = [];
   const trakt = { isConnected: false };
+  const profiles = { activeId: "first" };
   const { WrappedView } = evaluateModule("src/views/wrapped.tsx", {
     "lucide-react": { ArrowLeft: () => null },
     "@/lib/i18n": { useT: () => (text: string) => text },
     "@/lib/settings": { useSettings: () => ({ settings: {} }) },
+    "@/lib/profiles": { useProfiles: () => profiles },
     "@/lib/view": { useView: () => ({ setView() {}, openMeta() {}, goBack() {} }) },
     "@/lib/trakt/provider": { useTrakt: () => trakt },
     "@/lib/wrapped/aggregate": { aggregateWrapped: () => stats },
@@ -38,7 +40,7 @@ function statsPage() {
       ].map((name) => [name, card(name)]),
     ),
   });
-  return { WrappedView, runs, trakt };
+  return { WrappedView, runs, trakt, profiles };
 }
 
 const cards = (document: Document) => document.querySelectorAll("[data-card]").length;
@@ -89,6 +91,20 @@ test("Stats that has its numbers does not count again when one comes back to it"
     await render(<WrappedView active={false} />);
     await render(<WrappedView active />);
     assert.equal(runs.length, 1);
+    assert.equal(cards(document), 7);
+  });
+});
+
+test("Stats that is open while the profile changes counts for the new one", async () => {
+  await withDomPage(async ({ document, render, act }) => {
+    const { WrappedView, runs, profiles } = statsPage();
+    await render(<WrappedView active />);
+    await act(() => runs[0].answer());
+    profiles.activeId = "second";
+    await render(<WrappedView active />);
+    assert.equal(cards(document), 0, "the numbers of the first one are gone at once");
+    await act(() => runs[1]?.answer());
+    assert.equal(runs.length, 2);
     assert.equal(cards(document), 7);
   });
 });

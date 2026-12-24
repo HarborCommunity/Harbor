@@ -2,7 +2,7 @@ import { addonBaseUrl, addonResourceUrl } from "@/lib/addon-url";
 import { cinemetaEnabled, meta as cinemetaMeta, type Meta } from "./cinemeta";
 import { safeFetch as fetch } from "./safe-fetch";
 import { addonAccepts, gatherCatalogAddons, cachedUserAddons, type Addon } from "./addons";
-import { filterEnabled, loadInstalled } from "./addon-store";
+import { filterEnabled, loadInstalled, subscribeInstalledAddons } from "./addon-store";
 import { readActiveStremioAuthKey } from "./auth";
 import { lruSet } from "./cache";
 import { recentFailures } from "./recent-failures";
@@ -26,7 +26,7 @@ export type PreferredVideo = NonNullable<Meta["videos"]>[number];
 const preferredCache = new Map<string, Promise<Meta | null>>();
 const preferredMisses = recentFailures(PREFERRED_CACHE_MAX);
 if (typeof window !== "undefined") {
-  window.addEventListener("harbor:addons-changed", () => {
+  subscribeInstalledAddons(() => {
     preferredCache.clear();
     preferredMisses.clear();
   });

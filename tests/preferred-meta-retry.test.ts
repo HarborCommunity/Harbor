@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { evaluateModule, quietImports } from "./helpers/module-dom.ts";
+import { evaluateModule, quietImports, withDomPage } from "./helpers/module-dom.ts";
 import { FAILURES, LATER, cacheParts, down, flaky, json } from "./helpers/flaky-service.ts";
 
 const details = (service: ReturnType<typeof flaky>, names = ["a"]) => {
@@ -13,6 +13,7 @@ const details = (service: ReturnType<typeof flaky>, names = ["a"]) => {
     quietImports({
       "./cache": cacheParts["@/lib/cache"],
       "./recent-failures": cacheParts["@/lib/recent-failures"],
+      "./addon-store": evaluateModule("src/lib/addon-store.ts", quietImports({})),
       "./safe-fetch": { safeFetch: service.fetch },
       "./metadata-policy": { addonOnlyMetadata: () => true },
       "./addons": { gatherCatalogAddons: async () => addons, addonAccepts: () => true },
@@ -76,3 +77,15 @@ for (const [name, failure] of FAILURES) {
     assert.equal(service.asked.length, 2, "a real answer is kept");
   });
 }
+
+for (const event of ["harbor:addons-changed", "harbor:active-profile-changed"])
+  test(`the details of an add-on are asked for again after ${event}`, async () => {
+    await withDomPage(async ({ window }) => {
+      const show = (name: string) => json({ meta: { id: "tt1", name } });
+      const service = flaky(show("The first one's"), show("The second one's"));
+      const preferredMeta = details(service);
+      assert.equal((await preferredMeta("series", "tt1"))?.name, "The first one's");
+      window.dispatchEvent(new window.Event(event));
+      assert.equal((await preferredMeta("series", "tt1"))?.name, "The second one's");
+    });
+  });
