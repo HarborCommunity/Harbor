@@ -48,6 +48,7 @@ import { toMusicHits } from "@/lib/search-music-hits";
 import type { MusicSearchHit } from "@/lib/search";
 import { searchSportsEvents, type SportsEventHit } from "@/lib/sports/search-events";
 import { anilistCharacterSearch, type CharacterHit } from "@/lib/anilist/character";
+import { subscribeInstalledAddons } from "@/lib/addon-store";
 import { gatherCatalogAddons, type Addon } from "@/lib/addons";
 import { useAuth } from "@/lib/auth";
 import { useSettings } from "@/lib/settings";
@@ -214,14 +215,14 @@ export function SearchProvider({ children }: { children: ReactNode }) {
     return a;
   }, [authKey]);
 
-  useEffect(() => {
-    const onAddonsChanged = () => {
-      addonsRef.current = null;
-      setRetryNonce((value) => value + 1);
-    };
-    window.addEventListener("harbor:addons-changed", onAddonsChanged);
-    return () => window.removeEventListener("harbor:addons-changed", onAddonsChanged);
-  }, []);
+  useEffect(
+    () =>
+      subscribeInstalledAddons(() => {
+        addonsRef.current = null;
+        setRetryNonce((value) => value + 1);
+      }),
+    [],
+  );
 
   const excludeGenres = useMemo(() => {
     const ids: number[] = [];

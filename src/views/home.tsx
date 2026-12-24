@@ -34,6 +34,7 @@ import { HARBOR_CHART_MIN, HarborRankCard } from "@/themes/harbor/harbor-rank-ca
 import { useHarborRows } from "@/themes/harbor/use-harbor-rows";
 import { setTop10Metas } from "@/lib/top10-set";
 import { fetchHeroFeed } from "@/lib/feed/hero-pool";
+import { subscribeInstalledAddons } from "@/lib/addon-store";
 import { hasTmdbProviderAddon, loadAddonRows, cachedUserAddons, type AddonRow } from "@/lib/addons";
 import { isAnimeRow } from "@/views/anime";
 import { buildArabicHomeRows } from "@/lib/arabic/home-rows";
@@ -321,15 +322,7 @@ export function Home({
       });
   }, []);
 
-  useEffect(() => {
-    const onAddonsChanged = () => setAddonsTick((t) => t + 1);
-    window.addEventListener("harbor:addons-changed", onAddonsChanged);
-    window.addEventListener("harbor:active-profile-changed", onAddonsChanged);
-    return () => {
-      window.removeEventListener("harbor:addons-changed", onAddonsChanged);
-      window.removeEventListener("harbor:active-profile-changed", onAddonsChanged);
-    };
-  }, []);
+  useEffect(() => subscribeInstalledAddons(() => setAddonsTick((t) => t + 1)), []);
 
   const buildRetryRef = useRef(0);
   useEffect(() => {

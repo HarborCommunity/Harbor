@@ -251,6 +251,16 @@ export function loadInstalled(): InstalledAddon[] {
   }
 }
 
+/** Calls back when other add-ons may be installed: one came, went or was switched, or the profile changed. */
+export function subscribeInstalledAddons(onChange: () => void): () => void {
+  window.addEventListener("harbor:addons-changed", onChange);
+  window.addEventListener("harbor:active-profile-changed", onChange);
+  return () => {
+    window.removeEventListener("harbor:addons-changed", onChange);
+    window.removeEventListener("harbor:active-profile-changed", onChange);
+  };
+}
+
 function saveInstalled(list: InstalledAddon[]) {
   const slim = list.map((a) => ({ ...a, manifest: slimManifest(a.manifest) }));
   try {

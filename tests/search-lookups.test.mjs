@@ -85,6 +85,21 @@ async function mountSearch(
   const probe = Promise.withResolvers();
   const timers = new Map();
   let nextTimer = 1;
+  const listeners = new Map();
+  const globals = {
+    localStorage: { getItem: () => null, setItem: () => {} },
+    window: {
+      addEventListener: (event, run) =>
+        listeners.set(event, [...(listeners.get(event) ?? []), run]),
+      removeEventListener: () => {},
+      setTimeout: (run) => {
+        timers.set(nextTimer, run);
+        return nextTimer++;
+      },
+      clearTimeout: (id) => timers.delete(id),
+    },
+  };
+  const addonsAsked = [];
 
   const install = load("src/lib/features/install.ts", {
     "@tauri-apps/api/core": { invoke: () => probe.promise },
@@ -105,7 +120,21 @@ async function mountSearch(
       react: React,
       "react/jsx-runtime": require("react/jsx-runtime"),
       "./search-context-state": load("src/lib/search-context-state.ts", { react: React }),
-      "@/lib/addons": { gatherCatalogAddons: async () => addons },
+      "@/lib/addon-store": load(
+        "src/lib/addon-store.ts",
+        {
+          "@/lib/safe-fetch": {},
+          "@/lib/local-network": {},
+          "./auth": {},
+          "./addons": {},
+          "./durable-store": {},
+          "./addons-store/reorder": {},
+        },
+        globals,
+      ),
+      "@/lib/addons": {
+        gatherCatalogAddons: async () => (typeof addons === "function" ? addons() : addons),
+      },
       "@/lib/anilist/character": { anilistCharacterSearch: source("characters") },
       "@/lib/anime-detect": { metaLooksAnime: looksAnime },
       "@/lib/auth": { useAuth: () => ({ authKey: null }) },
@@ -130,7 +159,10 @@ async function mountSearch(
         createAddonSearchCatalogReader: () => null,
         mergeMetas: (primary, extra) => [...primary, ...extra],
         searchAddonCatalogs: source("addons"),
-        searchAddonGroups: source("addonGroups"),
+        searchAddonGroups: (found) => {
+          addonsAsked.push(found);
+          return source("addonGroups")();
+        },
       },
       "@/lib/search-display-state": load("src/lib/search-display-state.ts", {
         "./search-query.ts": load("src/lib/search-query.ts", {}),
@@ -144,18 +176,7 @@ async function mountSearch(
       "@/lib/torrent/magnet": { isDirectVideoUrl: () => false, isMagnetInput: () => false },
       "@/lib/view": { useView: () => ({ navDepth: 0, rootFrame: null }) },
     },
-    {
-      localStorage: { getItem: () => null, setItem: () => {} },
-      window: {
-        addEventListener: () => {},
-        removeEventListener: () => {},
-        setTimeout: (run) => {
-          timers.set(nextTimer, run);
-          return nextTimer++;
-        },
-        clearTimeout: (id) => timers.delete(id),
-      },
-    },
+    globals,
   );
 
   let data;
@@ -180,6 +201,8 @@ async function mountSearch(
     });
   return {
     asked: () => [...asked].sort(),
+    addonsAsked: () => addonsAsked.at(-1),
+    event: (name) => act(() => listeners.get(name)?.forEach((run) => run())),
     forget: () => asked.splice(0),
     results: () => data.results,
     status: () => data.status,
@@ -815,3 +838,18 @@ test("results say whether the first place can still be taken", async (t) => {
     assert.equal(search.results().topMatchPending, false);
   });
 });
+
+for (const event of ["harbor:addons-changed", "harbor:active-profile-changed"])
+  test(`the search asks the add-ons that are installed after ${event}`, async (t) => {
+    const addon = (name) => ({ transportUrl: `https://${name}.example`, manifest: { id: name } });
+    let installed = [addon("first")];
+    const search = await mountSearch(t, { addons: () => installed });
+    await search.search("dune");
+    assert.deepEqual(search.addonsAsked(), installed);
+    installed = [addon("second")];
+    await search.event(event);
+    await search.pauseTyping();
+    assert.deepEqual(search.addonsAsked(), installed, "the same words");
+    await search.search("alien");
+    assert.deepEqual(search.addonsAsked(), installed, "and the next ones");
+  });

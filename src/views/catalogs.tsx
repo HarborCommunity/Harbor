@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Pin, Puzzle, SlidersHorizontal, X } from "lucide-react";
 import { PencilOutlineIcon } from "@/components/icons/pencil-outline";
 import { Search } from "@/components/icons/search-icon";
@@ -35,32 +35,26 @@ export function Catalogs({ active = true }: { active?: boolean }) {
   const scrollRef = useRef<HTMLElement>(null);
   useScrollMemory("catalogs", scrollRef, active);
 
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
+  const latest = useRef(0);
+  const load = useCallback(() => {
+    const run = ++latest.current;
     void listBrowseCatalogs(authKey, { pluginRows: settings.pluginsOutsideTab }).then((list) => {
-      if (cancelled) return;
+      if (run !== latest.current) return;
       setCatalogs(list);
       setLoading(false);
     });
-    return () => {
-      cancelled = true;
-    };
   }, [authKey, settings.pluginsOutsideTab]);
 
-  // A plugin's own catalogs arrive after its runtime is up, which is later than the addons.
   useEffect(() => {
-    let cancelled = false;
-    const stop = subscribeBrowseCatalogs(() => {
-      void listBrowseCatalogs(authKey, { pluginRows: settings.pluginsOutsideTab }).then((list) => {
-        if (!cancelled) setCatalogs(list);
-      });
-    });
+    // A plugin's own catalogs arrive after its runtime is up, which is later than the addons.
+    const stop = subscribeBrowseCatalogs(load);
+    setLoading(true);
+    load();
     return () => {
-      cancelled = true;
+      latest.current += 1;
       stop();
     };
-  }, [authKey, settings.pluginsOutsideTab]);
+  }, [load]);
 
   const pinned = settings.catalogsPinned ?? [];
   const hidden = settings.catalogsHidden ?? [];

@@ -1,4 +1,5 @@
 import { addonBaseUrl } from "@/lib/addon-url";
+import { subscribeInstalledAddons } from "./addon-store";
 import {
   createAddonCatalogFetcher,
   gatherCatalogAddons,
@@ -77,7 +78,8 @@ function extensionCatalogs(includePlugins: boolean): BrowseCatalog[] {
 }
 
 export function subscribeBrowseCatalogs(cb: () => void): () => void {
-  return subscribeExtensionCatalogues(cb);
+  const stops = [subscribeExtensionCatalogues(cb), subscribeInstalledAddons(cb)];
+  return () => stops.forEach((stop) => stop());
 }
 
 /** A caller says whether a plugin's rows belong in its list. The Plugins page is where they belong
