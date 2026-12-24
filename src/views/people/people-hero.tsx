@@ -26,6 +26,11 @@ const EYEBROW: Record<RankSource, string> = {
 const SIZE =
   "harbor-people-hero relative isolate min-h-[360px] overflow-hidden sm:min-h-[440px] lg:min-h-[560px]";
 const ROOM = "hero-reveal relative max-w-[46rem] px-12 pb-10 pt-40";
+/**
+ * A name of two lines, with what stands under it, is higher than the photo from a width of 1240px.
+ * Only with a score: without one there is no sentence under the name.
+ */
+const TWO_LINE_NAME = "min-h-[calc(1.9*clamp(40px,5.5vw,76px)+59px)]";
 const REVEAL = "animate-in fade-in slide-in-from-bottom-2 duration-250 motion-reduce:animate-none";
 const revealAt = (ms: number): CSSProperties => ({
   animationDelay: `${ms}ms`,
@@ -83,7 +88,10 @@ export function PeopleHero({
             {t(EYEBROW[source])}
           </span>
 
-          <div className={`flex items-end gap-6 ${REVEAL}`} style={revealAt(40)}>
+          <div
+            className={`flex items-end gap-6 ${ranked ? TWO_LINE_NAME : ""} ${REVEAL}`}
+            style={revealAt(40)}
+          >
             <button
               type="button"
               onClick={() => onOpenPerson(person.id)}
@@ -187,7 +195,7 @@ export function PeopleHeroSkeleton({ scored }: { scored: boolean }) {
       <div className={ROOM}>
         <div className="flex flex-col gap-4 rounded-md">
           <div className="harbor-shimmer h-[16.5px] w-28" />
-          <div className="flex items-end gap-6 rounded-lg">
+          <div className={`flex items-end gap-6 rounded-lg ${scored ? TWO_LINE_NAME : ""}`}>
             <div className="harbor-shimmer h-[188px] w-[128px] shrink-0" />
             <div className="flex min-w-0 flex-1 flex-col gap-3 rounded-md pb-1">
               <div className="harbor-shimmer h-[clamp(38px,5.2vw,72px)] w-4/5" />

@@ -63,11 +63,14 @@ const shape = (document: Document) => {
   assert.ok(section, "something stands where the picture belongs");
   const inner = section.lastElementChild!;
   const column = inner.querySelector(".gap-4") ?? inner;
+  const photo = section.querySelector('[class*="h-[188px]"][class*="w-[128px]"]');
   return {
     size: section.className,
     room: inner.className,
     blocks: [...column.children].filter((el) => !el.classList.contains("absolute")).length,
-    photo: section.querySelector('[class*="h-[188px]"][class*="w-[128px]"]') !== null,
+    photo: photo !== null,
+    // Room for a long name, whether the name of the first person is long or not.
+    photoRow: [...(photo?.parentElement?.classList ?? [])].filter((c) => c.startsWith("min-h-")),
   };
 };
 
@@ -76,6 +79,7 @@ for (const source of ["harbor", "trending"]) {
     await withDomPage(async ({ document, render }) => {
       await render(peoplePage("ready", source));
       const picture = shape(document);
+      assert.equal(picture.photoRow.length, source === "harbor" ? 1 : 0);
       assert.ok(document.querySelector("section")?.textContent?.includes("Somebody"));
       await render(peoplePage("loading", source));
       assert.deepEqual(shape(document), picture);
