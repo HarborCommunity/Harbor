@@ -185,7 +185,7 @@ export function resolveTrailerCandidates(
       ? identity
       : {
           ...identity,
-          title: full?.name ?? options.aliases?.at(-1) ?? "",
+          title: full?.name || options.aliases?.at(-1) || "",
           year: identity.year ?? releaseYear(full),
         };
     const trusted = typed
