@@ -14,6 +14,7 @@ import stremioPreview from "@/assets/theme-previews/stremio.png";
 import velvetPreview from "@/assets/theme-previews/velvet.png";
 import { getCustomThemes } from "./custom-themes";
 import { t } from "./i18n";
+import { drawsPhonePages } from "./platform";
 import { MIDNIGHT_PRESET } from "@/themes/midnight/midnight-preset";
 
 function escapeGeneratedHtml(value: string): string {
@@ -2191,7 +2192,9 @@ export function applyTheme(theme: ThemeSettings): void {
     root.style.setProperty("--font-sans", pair.sans);
   }
   const layout: ThemeLayout = preset?.layout ?? "sidebar";
-  const cardStyle: ThemeCardStyle = preset?.cardStyle ?? "flat";
+  // Harbor's rows and cards belong to the desktop pages. The phone pages take its colours only.
+  const cardStyle: ThemeCardStyle =
+    preset?.cardStyle === "harbor" && drawsPhonePages() ? "flat" : (preset?.cardStyle ?? "flat");
   const buttonStyle: ThemeButtonStyle = preset?.buttonStyle ?? "flat";
   root.dataset.themeLayout = layout;
   root.dataset.themeCard = cardStyle;
