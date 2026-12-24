@@ -28,7 +28,6 @@ import { anyProfileSharesStremioWith, useProfiles } from "@/lib/profiles";
 import {
   createAddonCatalogFetcher,
   isCollectionCatalog,
-  loadAddonRows,
   normalizeName,
   type AddonRow,
 } from "@/lib/addons";
@@ -63,10 +62,10 @@ import {
   RowSkeleton,
   SPECS,
   TOP_PICKS_KEY,
-  isAnimeRow,
   type RowPool,
   type RowState,
 } from "./anime/anime-rows";
+import { useAnimeAddonRows } from "./anime/use-anime-addon-rows";
 import { animeFranchiseKey, stripFranchiseSuffix } from "@/lib/providers/jikan";
 import { animeCwIdsVersion, subscribeAnimeCwIds } from "@/lib/anime-cw-ids";
 import { dedupeAnimeCw, warmCwAnimeIdentities } from "@/lib/cw-anime-identity";
@@ -388,11 +387,10 @@ export function AnimeView({ active = true }: { active?: boolean }) {
   const [anilistWatchedMap, setAnilistWatchedMap] = useState<Map<string, Set<string>>>(
     () => new Map(),
   );
-  const [addonRows, setAddonRows] = useState<AddonRow[]>([]);
+  const addonRows = useAnimeAddonRows(authKey);
   useEffect(() => {
     if (!authKey) {
       setLibItems([]);
-      setAddonRows([]);
       return;
     }
     const load = () => {
@@ -404,9 +402,6 @@ export function AnimeView({ active = true }: { active?: boolean }) {
         .catch(() => setLibItems([]));
     };
     load();
-    loadAddonRows(authKey)
-      .then((rows) => setAddonRows(rows.filter(isAnimeRow)))
-      .catch(() => setAddonRows([]));
     const refresh = () => {
       if (document.visibilityState === "visible") load();
     };

@@ -3,7 +3,6 @@ import { useAuth } from "@/lib/auth";
 import { anyProfileSharesStremioWith, useProfiles } from "@/lib/profiles";
 import { isNuvioProviderActive } from "@/lib/active-profile-id";
 import type { AddonRow } from "@/lib/addons";
-import { loadAnimeAddonRows } from "@/lib/addons-anime-filter";
 import { absorbCloudAnimeCw } from "@/lib/anime-cw-absorb";
 import { detectAnimeForCw, useDetectedAnimeVersion } from "@/lib/anime-detect";
 import { setExternalCwSources, useExternalCw } from "@/lib/feed/external-cw";
@@ -34,6 +33,7 @@ import {
   library,
   type LibraryItem,
 } from "@/lib/stremio";
+import { useAnimeAddonRows } from "@/views/anime/use-anime-addon-rows";
 
 const CW_CAP = 20;
 const SETTLE_MS = 150;
@@ -105,7 +105,7 @@ export function useBpAnimeCwBase(): BpAnimeCwBase {
   const localCwVer = useSyncExternalStore(subscribeLocalCw, localCwVersion);
   const manualWatchedVer = useSyncExternalStore(subscribeManualWatched, manualWatchedVersion);
   const [libItems, setLibItems] = useState<LibraryItem[]>([]);
-  const [addonRows, setAddonRows] = useState<AddonRow[]>([]);
+  const addonRows = useAnimeAddonRows(authKey);
 
   useEffect(() => {
     if (!authKey) {
@@ -127,17 +127,6 @@ export function useBpAnimeCwBase(): BpAnimeCwBase {
     window.addEventListener("focus", refresh);
     return () => window.removeEventListener("focus", refresh);
   }, [authKey, hideSharedCw]);
-
-  // Catalogs do not depend on cwPerProfile, so this used to re-sweep every installed
-  // addon whenever that toggle moved. Keyed on authKey alone, and the returned canceller
-  // is what stops a stale sign-in's rows from landing after a switch.
-  useEffect(() => {
-    if (!authKey) {
-      setAddonRows([]);
-      return;
-    }
-    return loadAnimeAddonRows(authKey, setAddonRows);
-  }, [authKey]);
 
   const localAnimeCw = useMemo<LibraryItem[]>(() => {
     void localCwVer;

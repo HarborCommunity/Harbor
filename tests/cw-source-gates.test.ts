@@ -85,7 +85,7 @@ function harness(bigPicture: boolean, sources: any, privateProfile = false) {
       library: async () => [],
       isAnimeCwItem: () => true,
     },
-    "@/lib/addons-anime-filter": { loadAnimeAddonRows: () => noop },
+    "@/views/anime/use-anime-addon-rows": { useAnimeAddonRows: () => [] },
     "@/lib/anime-cw-absorb": { absorbCloudAnimeCw: noop },
     "@/lib/anime-detect": { detectAnimeForCw: noop, useDetectedAnimeVersion: () => 0 },
     "@/lib/cw-dismiss": {
