@@ -386,7 +386,10 @@ export const ContinueCard = memo(function ContinueCard({
                 .catch(() => {});
             }
           })
-          .catch(() => {});
+          .catch(() => {})
+          .finally(() => {
+            if (!cancelled) setTitleSettledFor(titleSlot);
+          });
         return;
       }
       if (item._id.startsWith("tmdb:")) {
@@ -575,7 +578,13 @@ export const ContinueCard = memo(function ContinueCard({
     sourceIdentity,
   ]);
 
-  const titleSlot = `${item._id}|${ep?.season ?? ""}|${ep?.episode ?? ""}|${item.state?.video_id ?? ""}`;
+  const titleSlot = [
+    item._id,
+    ep?.season,
+    ep?.episode,
+    item.state?.video_id,
+    settings.tmdbLanguage,
+  ].join("|");
   useEffect(() => {
     setEpTitle(null);
     setEpStill(null);
@@ -608,7 +617,8 @@ export const ContinueCard = memo(function ContinueCard({
   const animeTitle = effectiveKitsuVideo?.title;
   const episodeTitle = epTitle ?? animeTitle ?? knownEpisodeTitles.get(titleSlot) ?? null;
   useEffect(() => {
-    if (animeTitle) knownEpisodeTitles.set(titleSlot, animeTitle);
+    if (animeTitle && !knownEpisodeTitles.has(titleSlot))
+      knownEpisodeTitles.set(titleSlot, animeTitle);
   }, [animeTitle, titleSlot]);
   // The title takes the place of the time left. While it is being looked up neither is shown, so
   // that the words do not change while one reads them.
