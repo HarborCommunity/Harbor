@@ -90,34 +90,38 @@ async function pull(now: unknown[], answer: unknown[], meanwhile = now) {
   return { kept: [1, 2].filter((place) => localStorage.getItem(searches(place))), addonsRead };
 }
 
-test("who gets the place of a removed Nuvio profile begins with nothing", async () => {
-  const { cloud, sync, profiles, films, flags, episodes, going, resume, queue } = await harbor;
-  const use = () => {
-    films.setMovieWatchedLocal("tt1", true);
-    flags.setWatchedFlag("tt2", true);
-    episodes.setManualWatched("tt3", 1, 1, true);
-    going.saveLocalCw({
-      id: "tt4",
-      type: "movie",
-      name: "Four",
-      positionMs: 1e5,
-      durationMs: 9e6,
-      t: Date.now(),
-    } as never);
-    resume.saveResumeMs("tt5", 1e5, undefined, undefined, undefined, 0.5, "nuvio", "default");
-    queue.queueAdd({ id: "tt6", type: "movie", name: "Six" } as never);
+/** What the profile that is open puts on each of its lists, and what it finds of `who` there. */
+async function lists() {
+  const { films, flags, episodes, going, resume, queue } = await harbor;
+  const film = (id: string) => ({ id, type: "movie", name: id });
+  // Later than every answer of this cloud, which knows no progress: else it counts as removed there.
+  const now = { positionMs: 1e5, durationMs: 9e6, t: Date.now() + 6e5 };
+  return {
+    all: ["film", "flag", "episode", "going on", "place", "queue"],
+    use: (who = 1) => {
+      films.setMovieWatchedLocal(`tt${who}1`, true);
+      flags.setWatchedFlag(`tt${who}2`, true);
+      episodes.setManualWatched(`tt${who}3`, 1, 1, true);
+      going.saveLocalCw({ ...film(`tt${who}4`), ...now } as never);
+      const none = undefined;
+      resume.saveResumeMs(`tt${who}5`, 1e5, none, none, none, 0.5, "nuvio", "default");
+      queue.queueAdd(film(`tt${who}6`) as never);
+    },
+    seen: (who = 1) =>
+      [
+        films.isMovieWatchedLocal(`tt${who}1`) && "film",
+        flags.isWatchedFlagged(`tt${who}2`) && "flag",
+        episodes.isManuallyWatched(`tt${who}3`, 1, 1) && "episode",
+        going.listLocalCw().some(({ id }) => id === `tt${who}4`) && "going on",
+        resume.readResumeEntry(`tt${who}5`) && "place",
+        queue.getQueueStartItem()?.meta.id === `tt${who}6` && "queue",
+      ].filter(Boolean),
   };
-  const seen = () =>
-    [
-      films.isMovieWatchedLocal("tt1") && "film",
-      flags.isWatchedFlagged("tt2") && "flag",
-      episodes.isManuallyWatched("tt3", 1, 1) && "episode",
-      going.listLocalCw().length > 0 && "going on",
-      resume.readResumeEntry("tt5") && "place",
-      queue.getQueueStartItem() && "queue",
-    ].filter(Boolean);
-  const all = ["film", "flag", "episode", "going on", "place", "queue"];
+}
 
+test("who gets the place of a removed Nuvio profile begins with nothing", async () => {
+  const { cloud, sync, profiles } = await harbor;
+  const { all, use, seen } = await lists();
   use();
   assert.equal((await sync.fetchNuvioAddons(2)).length, 1);
   profiles.setActiveNuvioProfile(1);
@@ -189,4 +193,63 @@ test("making the first Nuvio profile takes nothing away while the others are unk
   localStorage.setItem(searches(1), "[]");
   await profiles.createNuvioProfile({ name: "One", profileIndex: 1 });
   assert.ok(localStorage.getItem(searches(1)));
+});
+
+test("two Nuvio profiles that change places take their lists along", async () => {
+  const { client, profiles } = await harbor;
+  const { all, use, seen } = await lists();
+  client.saveNuvioState({
+    ...client.loadNuvioState(),
+    profiles: [profile(1), profile(2)],
+    activeProfileIndex: 1,
+  } as never);
+  localStorage.setItem("harbor.nuvio.library.cursor.of.slot.1", "7");
+  const link = "harbor.nuvio.manifest_cache.v1.https://addon.test/v1.2";
+  localStorage.setItem(link, "{}");
+  use(1);
+  profiles.setActiveNuvioProfile(2);
+  use(2);
+  localStorage.setItem("harbor.mangaread.v1.nuvio-2.bucket.7", "[]");
+  const waits = (place: number) => `harbor.nuvio.pending-sync.v1.${ACCOUNT}.slot.${place}`;
+  localStorage.setItem(waits(2), '[{"row":{"profile_id":2}}]');
+
+  assert.equal(await profiles.transferPrimaryNuvioProfile(2), true);
+  assert.equal(profiles.getActiveNuvioProfile()?.profile_index, 1);
+  assert.deepEqual([seen(2), seen(1)], [all, []]);
+  assert.ok(localStorage.getItem("harbor.mangaread.v1.nuvio-1.bucket.7"));
+  assert.equal(localStorage.getItem("harbor.mangaread.v1.nuvio-2.bucket.7"), null);
+  assert.equal(localStorage.getItem(waits(1)), '[{"row":{"profile_id":1}}]');
+  const library = localStorage.getItem("harbor.nuvio.library.cursor.of.slot.1");
+  assert.equal(library, "7", "the library stays, as it does in the cloud");
+  assert.ok(localStorage.getItem(link), "a link that ends in .2 belongs to nobody");
+  profiles.setActiveNuvioProfile(2);
+  assert.deepEqual([seen(1), seen(2)], [all, []]);
+});
+
+test("a change of places that fails half way leaves both as they were", async () => {
+  const { client, profiles } = await harbor;
+  client.saveNuvioState({ ...client.loadNuvioState(), activeProfileIndex: 1 });
+  localStorage.setItem("harbor.search.recent.nuvio-1", '["only One searched"]');
+  localStorage.removeItem("harbor.search.recent.nuvio-2");
+  // This cloud knows no progress, and Harbor takes its word for that in any case.
+  const other = /nuvio\.state|localcw|watch_progress/;
+  const kept = () =>
+    Object.fromEntries(Object.entries({ ...localStorage }).filter(([name]) => !other.test(name)));
+  const before = kept();
+
+  const storage = window.Storage.prototype;
+  const write = storage.setItem;
+  const written: string[] = [];
+  storage.setItem = function (name, value) {
+    if (name === "harbor.mangaread.v1.nuvio-2.bucket.7" && written.push(name) === 1)
+      throw new Error("The storage is full");
+    write.call(this, name, value);
+  };
+  try {
+    assert.equal(await profiles.transferPrimaryNuvioProfile(2), false);
+  } finally {
+    storage.setItem = write;
+  }
+  assert.equal(written.length, 1);
+  assert.deepEqual(kept(), before);
 });

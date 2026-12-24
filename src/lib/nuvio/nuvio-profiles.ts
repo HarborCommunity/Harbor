@@ -17,15 +17,8 @@ import {
   swapNuvioProfileCloudData,
   pullWatchedItemsFromNuvio,
   pullWatchProgressSnapshotFromNuvio,
-  getWatchProgressKey,
-  getWatchedItemsKey,
-  getDismissedNextUpStorageKey,
-  getNuvioAddonsCacheKey,
-  getPendingSyncKey,
-  remapPendingChangesProfileId,
 } from "./nuvio-sync";
-import { getPlaybackItemsKey } from "./nuvio-playback";
-import { clearNuvioSlot } from "./nuvio-slot";
+import { changeOfNuvioSlots, clearNuvioSlot } from "./nuvio-slot";
 import { hashProfilePassword } from "@/lib/profile-password";
 import type {
   NuvioProfile,
@@ -956,67 +949,8 @@ export async function transferPrimaryNuvioProfile(
     return false;
   }
 
-  // 3. BACKUP SNAPSHOT FOR ROLLBACK IN CASE CLOUD DATA MIGRATION FAILS
-  const slotKeyPrefixes = [
-    "harbor.localcw.v1.nuvio-",
-    "harbor.localcw.private.v1.nuvio-",
-    "harbor.resume.private.v1.nuvio-",
-    "harbor.manualwatched.v1.nuvio.",
-    "harbor.manualwatched.v1.nuvio.v2.",
-    "harbor.manualunwatched.v1.nuvio.",
-    "harbor.manualunwatched.v1.nuvio.v2.",
-    "harbor.watchlist.v1.nuvio.",
-    "harbor.cw.dismissed.private.v1.nuvio-",
-    "harbor.search.recent.nuvio-",
-    "harbor.installed-addons.nuvio-",
-    "harbor.nuvio.playback_items.slot.",
-    "harbor.nuvio.watch_progress.slot.",
-    "harbor.nuvio.watched_items.slot.",
-    "harbor.nuvio.addons.v1.slot.",
-    "harbor.nuvio.dismissedNextUp.v1.",
-    "harbor.nuvio.local_progress.",
-    "harbor.moviewatched.nuvio.",
-    "harbor.watchedFlag.nuvio.",
-    "harbor.nuvio.local-avatar.",
-    "harbor.nuvio.locked-tabs.",
-  ];
-
-  const keyPairs: Array<[string, string]> = [];
-  for (const prefix of slotKeyPrefixes) {
-    keyPairs.push([`${prefix}1`, `${prefix}${targetSlotIndex}`]);
-  }
-
-  // Account-scoped keys strictly for the authenticated account
-  keyPairs.push([
-    getPlaybackItemsKey(1, accountId),
-    getPlaybackItemsKey(targetSlotIndex, accountId),
-  ]);
-  keyPairs.push([
-    getWatchProgressKey(1, accountId),
-    getWatchProgressKey(targetSlotIndex, accountId),
-  ]);
-  keyPairs.push([getWatchedItemsKey(1, accountId), getWatchedItemsKey(targetSlotIndex, accountId)]);
-  keyPairs.push([
-    getDismissedNextUpStorageKey(1, accountId),
-    getDismissedNextUpStorageKey(targetSlotIndex, accountId),
-  ]);
-  keyPairs.push([
-    getNuvioAddonsCacheKey(1, accountId),
-    getNuvioAddonsCacheKey(targetSlotIndex, accountId),
-  ]);
-  keyPairs.push([getPinCacheKey(1, accountId), getPinCacheKey(targetSlotIndex, accountId)]);
-
-  const storageBackup = new Map<string, string | null>();
-  for (const [k1, kTarget] of keyPairs) {
-    storageBackup.set(k1, localStorage.getItem(k1));
-    storageBackup.set(kTarget, localStorage.getItem(kTarget));
-  }
-
-  // Pending sync mutations for authenticated account
-  const pendingKey1 = getPendingSyncKey(1, accountId);
-  const pendingKeyTarget = getPendingSyncKey(targetSlotIndex, accountId);
-  storageBackup.set(pendingKey1, localStorage.getItem(pendingKey1));
-  storageBackup.set(pendingKeyTarget, localStorage.getItem(pendingKeyTarget));
+  // 3. WHAT THIS PC KEEPS FOR BOTH, READ BEFORE THE CLOUD'S PART WRITES HERE
+  const kept = changeOfNuvioSlots(1, targetSlotIndex);
 
   const key1 = getPinCacheKey(1, accountId);
   const keyTarget = getPinCacheKey(targetSlotIndex, accountId);
@@ -1100,35 +1034,9 @@ export async function transferPrimaryNuvioProfile(
     if (un1) nuvioSessionUnlockedIndices.add(targetSlotIndex);
     else nuvioSessionUnlockedIndices.delete(targetSlotIndex);
 
+    kept.move();
     localStorage.removeItem("harbor.nuvio.kid.1");
     localStorage.removeItem(`harbor.nuvio.kid.${targetSlotIndex}`);
-
-    for (const [k1, kTarget] of keyPairs) {
-      const v1 = storageBackup.get(k1);
-      const vTarget = storageBackup.get(kTarget);
-      if (vTarget !== null && vTarget !== undefined) localStorage.setItem(k1, vTarget);
-      else localStorage.removeItem(k1);
-      if (v1 !== null && v1 !== undefined) localStorage.setItem(kTarget, v1);
-      else localStorage.removeItem(kTarget);
-    }
-
-    // Swap and remap pending sync mutations so embedded profile_id matches destination slot
-    const rawPending1 = storageBackup.get(pendingKey1);
-    const rawPendingTarget = storageBackup.get(pendingKeyTarget);
-
-    if (rawPendingTarget !== null && rawPendingTarget !== undefined) {
-      const remapped = remapPendingChangesProfileId(rawPendingTarget, 1);
-      localStorage.setItem(pendingKey1, remapped ?? rawPendingTarget);
-    } else {
-      localStorage.removeItem(pendingKey1);
-    }
-
-    if (rawPending1 !== null && rawPending1 !== undefined) {
-      const remapped = remapPendingChangesProfileId(rawPending1, targetSlotIndex);
-      localStorage.setItem(pendingKeyTarget, remapped ?? rawPending1);
-    } else {
-      localStorage.removeItem(pendingKeyTarget);
-    }
 
     // 7. UPDATE LOCAL PROFILE STATE
     const newSlot1: NuvioProfile = {
@@ -1178,18 +1086,8 @@ export async function transferPrimaryNuvioProfile(
   } catch (err) {
     console.error("[nuvio] Primary profile transfer failed, rolling back:", err);
 
-    // ROLLBACK LOCAL STORAGE
-    for (const [k, v] of storageBackup) {
-      if (v !== null) localStorage.setItem(k, v);
-      else localStorage.removeItem(k);
-    }
-    if (pin1) localStorage.setItem(key1, pin1);
-    else localStorage.removeItem(key1);
-    if (pinTarget) localStorage.setItem(keyTarget, pinTarget);
-    else localStorage.removeItem(keyTarget);
-    saveNuvioState(state);
-
-    // Rollback cloud data if it was swapped
+    // Rollback cloud data if it was swapped. It takes what to move from this PC, so it comes
+    // before the local storage is put back.
     if (cloudDataSwapped) {
       try {
         await swapNuvioProfileCloudData(1, targetSlotIndex);
@@ -1197,6 +1095,14 @@ export async function transferPrimaryNuvioProfile(
         console.error("[nuvio] Failed to rollback cloud data swap:", rbCloudErr);
       }
     }
+
+    // ROLLBACK LOCAL STORAGE
+    kept.undo();
+    if (pin1) localStorage.setItem(key1, pin1);
+    else localStorage.removeItem(key1);
+    if (pinTarget) localStorage.setItem(keyTarget, pinTarget);
+    else localStorage.removeItem(keyTarget);
+    saveNuvioState(state);
 
     // Rollback server-side PINs if partially migrated
     if (pinMigratedStage === "half" || pinMigratedStage === "done") {

@@ -14,6 +14,8 @@ import {
   writeCachedWatchedItems,
 } from "../src/lib/nuvio/nuvio-sync";
 
+(globalThis as any).StorageEvent ??= class StorageEvent {};
+
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 const nuvioProfiles = read("../src/lib/nuvio/nuvio-profiles.ts");
 const nuvioSync = read("../src/lib/nuvio/nuvio-sync.ts");
@@ -165,14 +167,6 @@ test("transferPrimaryNuvioProfile verifies server-side PIN operations and does n
 });
 
 test("transferPrimaryNuvioProfile migrates account-scoped caches and supports rollback", () => {
-  // Uses shared key helpers
-  assert.match(nuvioProfiles, /getPlaybackItemsKey\(1,\s*accountId\)/);
-  assert.match(nuvioProfiles, /getWatchProgressKey\(1,\s*accountId\)/);
-  assert.match(nuvioProfiles, /getWatchedItemsKey\(1,\s*accountId\)/);
-  assert.match(nuvioProfiles, /getDismissedNextUpStorageKey\(1,\s*accountId\)/);
-  assert.match(nuvioProfiles, /getNuvioAddonsCacheKey\(1,\s*accountId\)/);
-  assert.match(nuvioProfiles, /getPendingSyncKey\(1,\s*accountId\)/);
-
   // Hydrates both slots from the cloud before any mutation
   assert.match(
     nuvioProfiles,
@@ -281,6 +275,51 @@ test("transferPrimaryNuvioProfile execution rolls back caches on server-side PIN
       initialItems2,
       "slot 2 playback items must be restored after rollback",
     );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("a PIN the cloud refuses leaves each history with its own profile", async () => {
+  clearNuvioSessionUnlocks();
+  localStorage.clear();
+  localStorage.setItem("harbor.account-provider", "nuvio");
+  const profiles = [
+    { profile_index: 1, name: "Profile 1", pin_enabled: true },
+    { profile_index: 2, name: "Profile 2", pin_enabled: false },
+  ];
+  const session = { access_token: "token-123", user: { id: "acc-test" } };
+  const state = { session, profiles, activeProfileIndex: 1 };
+  localStorage.setItem("harbor.nuvio.state.v1", JSON.stringify(state));
+  markNuvioProfileUnlocked(1);
+
+  const cloud: Record<number, string[]> = { 1: ["tt1"], 2: ["tt2"] };
+  const film = (content_id: string) => ({ content_id, content_type: "movie", watched_at: 1 });
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = nuvioSnapshotFetch((url, opts) => {
+    if (url.includes("set_profile_pin")) return Response.json({ unlocked: false });
+    const sent = typeof opts?.body === "string" ? JSON.parse(opts.body) : {};
+    const table = /watched_items\?profile_id=eq\.(\d)/.exec(url);
+    const place = Number(table?.[1] ?? sent.p_profile_id);
+    if (url.includes("sync_push_watched_items")) {
+      const pushed = sent.p_items.map((row: { content_id: string }) => row.content_id);
+      cloud[place] = [...new Set([...cloud[place], ...pushed])];
+    } else if (url.includes("sync_delete_watched_items")) {
+      const gone = sent.p_keys.map((row: { content_id: string }) => row.content_id);
+      cloud[place] = cloud[place].filter((id) => !gone.includes(id));
+    } else if (table || url.includes("sync_pull_watched_items")) {
+      const headers = { "Content-Range": `*/${cloud[place].length}` };
+      return Response.json(cloud[place].map(film), { headers });
+    }
+    return null;
+  });
+  try {
+    assert.equal(await transferPrimaryNuvioProfile(2, { sourcePin: "1234" }), false);
+    assert.deepEqual(cloud, { 1: ["tt1"], 2: ["tt2"] });
+    for (const place of [1, 2]) {
+      const held = localStorage.getItem(`harbor.nuvio.watched_items.acc-test.slot.${place}`);
+      assert.match(held ?? "", new RegExp(`"tt${place}"`));
+    }
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -502,7 +541,7 @@ test("multi-account isolation: transferring Account A leaves Account B caches co
 
   // Active session is Account A
   const mockState = {
-    session: { access_token: "token-123", user: { id: "account-A" } },
+    session: { access_token: "token-123", user: { id: "aaaaaaaa-1111-4111-8111-111111111111" } },
     profiles: [
       { profile_index: 1, name: "Profile 1", pin_enabled: false },
       { profile_index: 2, name: "Profile 2", pin_enabled: false },
@@ -514,19 +553,25 @@ test("multi-account isolation: transferring Account A leaves Account B caches co
 
   // Account A data
   localStorage.setItem(
-    "harbor.nuvio.playback_items.v2.account-A.slot.1",
+    "harbor.nuvio.playback_items.v2.aaaaaaaa-1111-4111-8111-111111111111.slot.1",
     JSON.stringify([{ _id: "item-A1" }]),
   );
   localStorage.setItem(
-    "harbor.nuvio.playback_items.v2.account-A.slot.2",
+    "harbor.nuvio.playback_items.v2.aaaaaaaa-1111-4111-8111-111111111111.slot.2",
     JSON.stringify([{ _id: "item-A2" }]),
   );
 
   // Account B data (must never be touched or swapped!)
   const accountB1 = JSON.stringify([{ _id: "item-B1-untouched" }]);
   const accountB2 = JSON.stringify([{ _id: "item-B2-untouched" }]);
-  localStorage.setItem("harbor.nuvio.playback_items.v2.account-B.slot.1", accountB1);
-  localStorage.setItem("harbor.nuvio.playback_items.v2.account-B.slot.2", accountB2);
+  localStorage.setItem(
+    "harbor.nuvio.playback_items.v2.bbbbbbbb-2222-4222-8222-222222222222.slot.1",
+    accountB1,
+  );
+  localStorage.setItem(
+    "harbor.nuvio.playback_items.v2.bbbbbbbb-2222-4222-8222-222222222222.slot.2",
+    accountB2,
+  );
 
   const originalFetch = globalThis.fetch;
   globalThis.fetch = nuvioSnapshotFetch();
@@ -537,18 +582,24 @@ test("multi-account isolation: transferring Account A leaves Account B caches co
 
     // Account A was swapped
     assert.equal(
-      localStorage.getItem("harbor.nuvio.playback_items.v2.account-A.slot.1"),
+      localStorage.getItem(
+        "harbor.nuvio.playback_items.v2.aaaaaaaa-1111-4111-8111-111111111111.slot.1",
+      ),
       JSON.stringify([{ _id: "item-A2" }]),
     );
 
     // Account B remains strictly UNCHANGED
     assert.equal(
-      localStorage.getItem("harbor.nuvio.playback_items.v2.account-B.slot.1"),
+      localStorage.getItem(
+        "harbor.nuvio.playback_items.v2.bbbbbbbb-2222-4222-8222-222222222222.slot.1",
+      ),
       accountB1,
       "Account B slot 1 data must not be touched by Account A transfer",
     );
     assert.equal(
-      localStorage.getItem("harbor.nuvio.playback_items.v2.account-B.slot.2"),
+      localStorage.getItem(
+        "harbor.nuvio.playback_items.v2.bbbbbbbb-2222-4222-8222-222222222222.slot.2",
+      ),
       accountB2,
       "Account B slot 2 data must not be touched by Account A transfer",
     );
