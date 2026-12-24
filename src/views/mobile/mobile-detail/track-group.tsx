@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Ban, Check, ChevronDown, Clock, Eye, Pause, Repeat, Trash2 } from "lucide-react";
 import type { RemoteLibraryAction, RemoteTrackers } from "@/lib/remote/protocol";
 import { useT } from "@/lib/i18n";
+import { simklRemovalQuestion } from "@/lib/simkl/removal-question";
 import { Group, SheetRow } from "./sheet-ui";
 
 type TrackerId = "simkl" | "anilist" | "mal";
@@ -122,12 +123,16 @@ export function TrackGroup({
   const [open, setOpen] = useState<TrackerId | null>(null);
   const [chosen, setChosen] = useState<Partial<Record<TrackerId, string>>>({});
   const [note, setNote] = useState<{ id: TrackerId; text: string; ok: boolean } | null>(null);
+  const [asking, setAsking] = useState<StatusOption | null>(null);
   const timer = useRef(0);
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
   if (rows.length === 0) return null;
 
+  const question = simklRemovalQuestion(t);
+
   const pick = (row: TrackerRow, opt: StatusOption) => {
+    setAsking(null);
     const sent = send(opt.op);
     if (sent) {
       setChosen((c) => ({ ...c, [row.id]: opt.key }));
@@ -162,7 +167,10 @@ export function TrackGroup({
               <button
                 type="button"
                 aria-expanded={isOpen}
-                onClick={() => setOpen((v) => (v === row.id ? null : row.id))}
+                onClick={() => {
+                  setAsking(null);
+                  setOpen((v) => (v === row.id ? null : row.id));
+                }}
                 className="flex w-full items-center gap-3.5 px-3 py-3 text-start transition-colors active:bg-elevated/50 motion-reduce:transition-none"
               >
                 <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-surface text-[13px] font-bold uppercase text-ink">
@@ -206,9 +214,37 @@ export function TrackGroup({
                           <Check size={18} strokeWidth={2.6} className="text-accent" />
                         ) : undefined
                       }
-                      onClick={() => pick(row, opt)}
+                      onClick={() =>
+                        opt.remove && row.id === "simkl" ? setAsking(opt) : pick(row, opt)
+                      }
                     />
                   ))}
+                  {asking && row.id === "simkl" && (
+                    <div
+                      role="alertdialog"
+                      aria-label={question.title}
+                      className="flex flex-col gap-3 px-3 pb-2 pt-1.5"
+                    >
+                      <p className="text-[13.5px] leading-relaxed text-ink">{question.message}</p>
+                      <div className="flex gap-3">
+                        <button
+                          type="button"
+                          autoFocus
+                          onClick={() => setAsking(null)}
+                          className="min-h-12 flex-1 rounded-full bg-raised px-3 text-[15px] font-semibold text-ink"
+                        >
+                          {t("Cancel")}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => pick(row, asking)}
+                          className="min-h-12 flex-1 rounded-full bg-danger px-3 text-[15px] font-semibold text-white"
+                        >
+                          {question.confirmLabel}
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

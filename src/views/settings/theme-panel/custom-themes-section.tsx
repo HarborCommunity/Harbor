@@ -183,7 +183,13 @@ export function CustomThemesSection({
       if (!result.ok) {
         const foreign = importForeignTheme(text, file.name);
         if (foreign.ok && foreign.themes.length > 0) {
-          for (const t of foreign.themes) saveCustomTheme({ ...t, origin: "imported" });
+          const saved = foreign.themes.map((entry) =>
+            saveCustomTheme({ ...entry, origin: "imported" }),
+          );
+          if (saved.includes(false)) {
+            setError(t("Storage is full. Clear Harbor cache storage, then try saving again."));
+            return;
+          }
           const first = foreign.themes[0];
           setImportedNotice(
             foreign.themes.length > 1
@@ -200,7 +206,10 @@ export function CustomThemesSection({
         setError(localizeImportError(result.error));
         return;
       }
-      saveCustomTheme({ ...result.theme, origin: "imported" });
+      if (!saveCustomTheme({ ...result.theme, origin: "imported" })) {
+        setError(t("Storage is full. Clear Harbor cache storage, then try saving again."));
+        return;
+      }
       setImportedNotice(result.theme.name);
       activateTheme(result.theme.id, result.theme.navCustomization);
     } catch {

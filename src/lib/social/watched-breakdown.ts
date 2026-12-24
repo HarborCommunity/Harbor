@@ -27,6 +27,7 @@ function episodeKey(metaId: string, season: number, episode: number): string {
   return `${metaId}:s${season}e${episode}`;
 }
 
+/** Null when the library of the account could not be read: without it every number is too low. */
 export async function computeWatchedBreakdown(
   authKey?: string | null,
 ): Promise<WatchedBreakdown | null> {
@@ -63,7 +64,7 @@ export async function computeWatchedBreakdown(
         }
       }
     } catch {
-      // ignore network/auth errors for cloud library
+      return null;
     }
   }
 

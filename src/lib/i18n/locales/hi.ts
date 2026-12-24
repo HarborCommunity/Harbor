@@ -11,6 +11,7 @@ import libraryDetails from "./hi/library-details";
 import episodeHeatmap from "./hi/episode-heatmap";
 import reviews from "./hi/reviews";
 import personWords from "./hi/person-words";
+import simklRemoval from "./hi/simkl-removal";
 import playOrders from "./hi/play-orders";
 import pickerModern from "./hi/picker-modern";
 import hdrAuto from "./hi/hdr-auto";
@@ -387,6 +388,7 @@ const hi: Record<string, string> = {
   ...hdrAuto,
   ...reviews,
   ...personWords,
+  ...simklRemoval,
   ...queueBasket,
   ...smartPicture,
   ...liveWeb,

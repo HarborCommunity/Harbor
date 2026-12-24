@@ -3,6 +3,7 @@ import anilistLogo from "@/assets/anilist.png";
 import malLogo from "@/assets/mal.png";
 import simklLogo from "@/assets/simkl.png";
 import type { Meta } from "@/lib/cinemeta";
+import type { ConfirmActionOptions } from "@/lib/confirm-action";
 import {
   deleteListEntry as anilistDelete,
   fetchListEntry as anilistFetch,
@@ -31,7 +32,9 @@ import {
   type WatchlistStatus,
 } from "@/lib/simkl/list-status";
 import { useSimkl } from "@/lib/simkl/provider";
+import { simklRemovalQuestion } from "@/lib/simkl/removal-question";
 import type { SimklTarget } from "@/lib/simkl/types";
+import { useBpT } from "./bp-i18n";
 
 const ANIME_ID_RE = /^(kitsu|mal|anilist|anidb):/;
 
@@ -74,6 +77,8 @@ export type BpTracker = {
   choices: BpTrackerChoice[];
   set: (id: string) => void;
   remove: (() => void) | null;
+  /** Asked first when a removal takes more than the place in the list. */
+  removeQuestion?: ConfirmActionOptions;
 };
 
 export function isBpAnime(meta: Meta): boolean {
@@ -85,6 +90,7 @@ function useBpSimkl(
   type: "movie" | "series",
   enabled: boolean,
 ): BpTracker | null {
+  const t = useBpT();
   const { isConnected } = useSimkl();
   const [target, setTarget] = useState<SimklTarget | null>(null);
   const [status, setStatus] = useState<WatchlistStatus | null>(null);
@@ -138,6 +144,7 @@ function useBpSimkl(
     choices: order.map((s) => ({ id: s, label: SIMKL_STATUS_LABELS[s] })),
     set,
     remove: status ? remove : null,
+    removeQuestion: simklRemovalQuestion(t),
   };
 }
 

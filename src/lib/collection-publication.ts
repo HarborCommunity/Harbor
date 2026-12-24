@@ -11,6 +11,7 @@ import { authToken } from "@/lib/theme-auth";
 import {
   notifyCommunityChanged,
   publishCollectionSnapshot,
+  publishOverAccount,
   readOwnedCollectionMirror,
 } from "@/lib/social/collections-sync";
 import { queueCollectionPublication } from "@/lib/collection-publication-queue";
@@ -35,18 +36,10 @@ export async function setCollectionPublication(request: {
     if (!collection) throw new Error("This collection no longer exists.");
     if (collection.sourceHandle || collection.sourceId)
       throw new Error("Only the original author can publish a saved community collection.");
-    if (
-      snapshot.containers.length > MAX_COLLECTIONS ||
-      snapshot.containers.some((entry) => entry.items.length > MAX_COLLECTION_ITEMS)
-    ) {
-      throw new Error(
-        "The collections exceed the publication limit. No collections were published.",
-      );
-    }
     const candidate = snapshot.containers.map((entry) =>
       entry.id === collectionId ? { ...entry, shared, updatedAt: Date.now() } : entry,
     );
-    await publishCollectionSnapshot(candidate as unknown as Collection[], token);
+    await publishOverAccount(candidate as unknown as Collection[], token, collectionId);
     notifyCommunityChanged();
     if (!isMembershipProfileCurrent(profile) || authToken() !== token) {
       throw new Error(

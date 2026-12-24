@@ -335,7 +335,13 @@ export function ProfileSettings({
     summary.shareActivity ?? false,
   );
   const initialForm = useRef(form);
-  const isDirty = JSON.stringify(form) !== JSON.stringify(initialForm.current);
+  // Only these are sent: the profile may have been changed elsewhere since the page was opened.
+  const changed = Object.fromEntries(
+    Object.entries(form).filter(
+      ([key, value]) => value !== initialForm.current[key as keyof ProfileSettingsInput],
+    ),
+  ) as Partial<ProfileSettingsInput>;
+  const isDirty = Object.keys(changed).length > 0;
   const [section, setSection] = useState<SectionId>("general");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -472,10 +478,11 @@ export function ProfileSettings({
       return;
     }
     if (urlBlocked) return setError(t("That custom url is not available."));
+    if (!isDirty) return (after ?? onClose)();
     setSaving(true);
     setError(null);
     try {
-      const next = await saveSettings(form);
+      const next = await saveSettings(changed);
       const trimmed = form.alias.trim();
       if (trimmed && !nameEquals(trimmed, displayName)) setDisplayName(trimmed);
       if (

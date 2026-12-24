@@ -3,18 +3,14 @@ import { currentAuthor, subscribeAuthor } from "@/lib/theme-auth";
 import { subscribeLists } from "@/lib/custom-lists";
 import {
   fetchFeaturedLists,
-  normalizeListName,
   readLocalLists,
   saveFeaturedLists,
-  type FeaturedItem,
   type FeaturedList,
+  type PickableList,
 } from "./featured-lists";
+import { followedList, itemsSignature, linkEqualLists, linkSavedLists } from "./featured-links";
 
 const MIGRATED_KEY = "harbor.featured.postermigrated.v1";
-
-function sig(items: FeaturedItem[]): string {
-  return items.map((i) => `${i.id}\u0000${i.name}`).join("|");
-}
 
 export function useFeaturedListsSync(): void {
   const served = useRef<FeaturedList[]>([]);
@@ -33,6 +29,7 @@ export function useFeaturedListsSync(): void {
         .then((f) => {
           if (cancelled) return;
           served.current = f;
+          linkEqualLists(f, readLocalLists());
           void migrate();
         })
         .catch(() => {});
@@ -85,17 +82,22 @@ export function useFeaturedListsSync(): void {
       const current = await fetchFeaturedLists(handle);
       served.current = current;
       if (current.length === 0) return;
-      const localByName = new Map(readLocalLists().map((l) => [normalizeListName(l.name), l]));
-      let changed = false;
+      const lists = readLocalLists();
+      const published: PickableList[] = [];
       const next = current.map((f) => {
-        const local = localByName.get(normalizeListName(f.name));
-        if (!local || (sig(f.items) === sig(local.items) && f.description === local.description))
+        const local = followedList(f, lists);
+        if (
+          !local ||
+          (itemsSignature(f.items) === itemsSignature(local.items) &&
+            f.description === local.description)
+        )
           return f;
-        changed = true;
+        published.push(local);
         return { ...f, description: local.description, items: local.items };
       });
-      if (!changed || !next.length) return;
+      if (!published.length) return;
       const saved = await saveFeaturedLists(next, true);
+      linkSavedLists(saved, published);
       if (saved.length) served.current = saved;
     } catch {
       /* ignore */
