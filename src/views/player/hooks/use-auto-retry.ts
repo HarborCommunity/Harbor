@@ -139,17 +139,26 @@ export function useAutoRetry(params: {
   const ENGINE_COMPLETE_FAILURE_MS = 20_000;
   const urlAtRef = useRef(0);
   const currentOpeningRef = useRef<string | null>(null);
+  const lastSnapRef = useRef<typeof snap | null>(null);
   if (currentOpeningRef.current !== openingKey) {
+    if (currentOpeningRef.current !== null) lastSnapRef.current = snap;
     currentOpeningRef.current = openingKey;
     urlAtRef.current = Date.now();
   }
+  // Until the new source is loaded, the player still tells of the last one.
+  const ofLastSource = lastSnapRef.current === snap;
   // The provider's own answer: the tries that follow go through Harbor and say something else.
   const refusedWithRef = useRef<{ key: string; status: number } | null>(null);
   const noVideoRef = useRef<string | null>(null);
   if (snap.firstFrameReady && snap.status === "playing")
     refusedWithRef.current = noVideoRef.current = null;
-  if (snap.errorNoVideo && !isP2pEngine) noVideoRef.current = openingKey;
-  if (snap.errorHttpStatus && !isP2pEngine && refusedWithRef.current?.key !== openingKey)
+  if (snap.errorNoVideo && !isP2pEngine && !ofLastSource) noVideoRef.current = openingKey;
+  if (
+    snap.errorHttpStatus &&
+    !isP2pEngine &&
+    !ofLastSource &&
+    refusedWithRef.current?.key !== openingKey
+  )
     refusedWithRef.current = { key: openingKey, status: snap.errorHttpStatus };
   const refusedWith = () =>
     refusedWithRef.current?.key === openingKey ? refusedWithRef.current.status : 0;

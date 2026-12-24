@@ -729,6 +729,23 @@ test("a link that holds no video says so in the window", async () => {
   assert.equal(h.render().sourceError?.noVideo, true);
 });
 
+test("what the last source answered is not said of the next one", async () => {
+  const h = recoveryHarness();
+  h.render({ instantPlay: false });
+  const snap = { ...emptySnapshot, status: "error" as const, errorCode: "decode" as const };
+  const answered = { ...snap, errorNoVideo: true, errorHttpStatus: 404 };
+  h.render({ snap: answered });
+  h.render({ src: { ...h.params.src, url: "https://media.test/next.mkv" }, snap: answered });
+  h.render({ snap: { ...emptySnapshot, status: "loading" } });
+  h.render({ snap });
+  h.proxyRequests.at(-1)!.job.reject(new Error("relay unavailable"));
+  await settle();
+  const error = h.render().sourceError;
+  assert.ok(error);
+  assert.ok(!error.noVideo);
+  assert.equal(error.status, 0);
+});
+
 test("a restored source merges its file identity into the fallback selection", () => {
   const h = recoveryHarness();
   const fileIdentity = {
