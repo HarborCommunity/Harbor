@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
+import { cacheParts } from "./helpers/flaky-service.ts";
 
 /** The provider with a request function and the "metadata from add-ons only" policy given. */
 function provider(request, addonOnly = () => false) {
@@ -19,7 +20,7 @@ function provider(request, addonOnly = () => false) {
         ? { addonOnlyMetadata: addonOnly }
         : name === "@/lib/maintenance"
           ? { registerEvictable: () => {} }
-          : {},
+          : (cacheParts[name] ?? {}),
     exports,
     request,
   );
@@ -63,7 +64,7 @@ test("a rating the server never answers with does not keep its card waiting", as
   limit.abort();
   await asked;
   assert.equal(answer, null);
-  // Nothing is known about the title, so the next card asks again.
+  // Nothing is known about the title, so it is asked for again later.
   assert.equal(harborImdbTitleCached("tt123"), undefined);
 });
 
