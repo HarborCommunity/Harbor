@@ -31,7 +31,13 @@ const ranked = {
 const { topTitles: _, ...person } = ranked;
 const trending = {
   ...person,
-  knownFor: [{ id: 9, title: "A show", mediaType: "tv", posterPath: null, releaseInfo: "2021" }],
+  knownFor: [8, 9, 10].map((id) => ({
+    id,
+    title: `Show ${id}`,
+    mediaType: "tv",
+    posterPath: null,
+    releaseInfo: "2021",
+  })),
 };
 const fromTmdb = {
   id: 7,
@@ -114,10 +120,20 @@ test("without a key the page shows what a ranking knows about the person", async
   });
 });
 
-test("a ranking without scores knows titles too", async () => {
+test("without a key a title that only TMDB knows has no card, the person stays", async () => {
   await withDomPage(async ({ document, render }) => {
     await render(personPage({ lists: [trending] }));
-    assert.deepEqual(read(document).cards, ["tmdb:tv:9"]);
+    const { name, photo, cards, hint } = read(document);
+    assert.deepEqual([name, photo, hint], ["Somebody Ranked", "ranked.jpg", true]);
+    assert.deepEqual(cards, []);
+    assert.equal(document.querySelector('[aria-label="Known For"]'), null, "nor an empty row");
+  });
+});
+
+test("with a key those titles open, so they stand there when TMDB does not know the person", async () => {
+  await withDomPage(async ({ document, render }) => {
+    await render(personPage({ key: "k", lists: [ranked, trending], answer: Promise.resolve(null) }));
+    assert.deepEqual(read(document).cards, ["tmdb:tv:8", "tmdb:tv:9", "tmdb:tv:10"]);
   });
 });
 
