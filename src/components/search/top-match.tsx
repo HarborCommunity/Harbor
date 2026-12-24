@@ -31,13 +31,18 @@ export function TopMatch({
 
   return (
     <section className="overflow-hidden rounded-2xl border border-edge-soft bg-elevated">
-      <button
-        type="button"
+      <div
         onContextMenu={(event) => open(event, { kind: "meta", meta: match.meta })}
-        onClick={handleOpen}
-        aria-label={t("Open {name}", { name: match.meta.name })}
-        className="group flex w-full items-center gap-5 p-4 text-start transition-colors duration-150 hover:bg-raised active:scale-[0.997]"
+        className="group relative flex w-full items-center gap-5 p-4 text-start transition-colors duration-150 hover:bg-raised has-[>button:active]:scale-[0.997]"
       >
+        {/* It lies over the whole card, and the buttons for an award and a collection lie over it:
+            a button cannot hold other buttons. */}
+        <button
+          type="button"
+          onClick={handleOpen}
+          aria-label={t("Open {name}", { name: match.meta.name })}
+          className="absolute inset-0 z-[1]"
+        />
         <div className="relative aspect-[2/3] w-[104px] shrink-0 overflow-hidden rounded-xl ring-1 ring-edge-soft">
           <ResultPoster
             id={match.meta.id}
@@ -83,31 +88,23 @@ export function TopMatch({
               {synopsis}
             </p>
           )}
-          <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <div className="pointer-events-none relative z-[2] mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2 [&_button]:pointer-events-auto">
             <AwardChips
               meta={match.meta}
               imdbId={match.meta.id.startsWith("tt") ? match.meta.id : null}
               limit={4}
               size="sm"
+              onOpen={onClose}
             />
             {collection && (
-              <span
-                role="button"
-                tabIndex={0}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  collection.onOpen();
-                }}
-                onKeyDown={(e) => {
-                  if (e.key !== "Enter" && e.key !== " ") return;
-                  e.stopPropagation();
-                  collection.onOpen();
-                }}
+              <button
+                type="button"
+                onClick={collection.onOpen}
                 className="inline-flex w-fit items-center gap-1 text-[12.5px] font-semibold text-accent transition-colors hover:text-accent/80"
               >
                 {t("Part of {name}", { name: collection.name })}
                 <span aria-hidden>›</span>
-              </span>
+              </button>
             )}
           </div>
         </div>
@@ -116,7 +113,7 @@ export function TopMatch({
           <Play size={14} className="fill-current" strokeWidth={0} />
           {t("Open")}
         </div>
-      </button>
+      </div>
     </section>
   );
 }
