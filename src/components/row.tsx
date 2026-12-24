@@ -679,6 +679,8 @@ export function Row({
   );
   useLayoutEffect(() => {
     if (!trackEl || cellWidth == null) return;
+    // Without a name it shows loading boxes. Titles can go back to them, and come again.
+    if (!memoryKey) restoredRef.current = false;
     if (memoryKey && !restoredRef.current && childCount > 0) {
       const n = recallRowScroll(memoryKey);
       // A fresh track is already at zero. Only a saved nonzero position needs

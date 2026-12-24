@@ -133,3 +133,63 @@ test("each studio has places of its own", async () => {
   assert.equal(new Set(keys).size, 6);
   assert.ok(!keys.includes(undefined));
 });
+
+test("titles that come, go and come again find the row where it was left", () =>
+  withDomPage(async (page) => {
+    let sideways = 337;
+    Object.assign(globalThis, {
+      requestAnimationFrame: (run: () => void) => setTimeout(run, 0),
+      cancelAnimationFrame: clearTimeout,
+    });
+    const proto = page.window.HTMLElement.prototype;
+    // A track is as wide as its cards, and the browser holds the row within it.
+    Object.defineProperties(proto, {
+      clientWidth: { configurable: true, get: () => 1000 },
+      scrollWidth: {
+        configurable: true,
+        get(this: HTMLElement) {
+          return Math.max(1000, this.childElementCount * 170);
+        },
+      },
+    });
+    const { Row } = evaluateModule(
+      "src/components/row.tsx",
+      withEmptyParts({
+        "@/lib/i18n": { useT: () => (text: string) => text, useUiLanguage: () => "en" },
+        "@/lib/settings": {
+          useSettings: () => ({ settings: { posterScale: 1, rowTitleScale: 1 } }),
+        },
+        "@/lib/view": {
+          useViewActions: () => ({
+            rememberRowScroll: (_: string, left: number) => void (sideways = left),
+            recallRowScroll: () => sideways,
+          }),
+        },
+        "@/lib/visibility": {
+          observeResize: (_: Element, tell: (rect: object) => void) => {
+            tell({ width: 1000, height: 240 });
+            return () => {};
+          },
+          observeWithin: () => () => {},
+        },
+      }),
+    );
+    const draw = async (cards: number, scrollKey?: string) => {
+      await page.render(
+        <Row title="Trending" scrollKey={scrollKey}>
+          {Array.from({ length: cards }, (_, i) => (
+            <i key={`${scrollKey}${i}`} />
+          ))}
+        </Row>,
+      );
+      await page.act(() => new Promise((done) => setTimeout(done, 20)));
+    };
+    const track = () => page.document.querySelector<HTMLElement>(".harbor-row-track")!;
+    await draw(5);
+    await draw(20, "genre:trending");
+    assert.equal(track().scrollLeft, 337);
+    await draw(5);
+    track().scrollLeft = 0;
+    await draw(28, "genre:trending");
+    assert.equal(track().scrollLeft, 337);
+  }));
