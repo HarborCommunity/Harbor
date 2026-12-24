@@ -45,7 +45,8 @@ function getNuvioSlot(): number {
   return 1;
 }
 
-function activeProfileId(): string {
+/** The profile whose add-ons the open one uses: its own id, or that of the profile it shares with. */
+export function installedAddonsOwner(): string {
   if (isNuvioProviderActive()) {
     return `nuvio-${getNuvioSlot()}`;
   }
@@ -77,14 +78,14 @@ function primaryProfileId(): string {
       ? (JSON.parse(raw) as { profiles?: Array<{ id?: string; isPrimary?: boolean }> })
       : null;
     const primary = s?.profiles?.find((p) => p?.isPrimary);
-    return (primary && typeof primary.id === "string" && primary.id) || activeProfileId();
+    return (primary && typeof primary.id === "string" && primary.id) || installedAddonsOwner();
   } catch {
-    return activeProfileId();
+    return installedAddonsOwner();
   }
 }
 
 function storeKey(kind: "installed" | "disabled"): string {
-  const id = activeProfileId();
+  const id = installedAddonsOwner();
   if (kind === "installed") return id ? STORAGE_KEY_PREFIX + id : LEGACY_STORAGE_KEY;
   return id ? DISABLED_KEY_PREFIX + id : LEGACY_DISABLED_KEY;
 }

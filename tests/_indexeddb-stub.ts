@@ -33,7 +33,8 @@ class FakeObjectStore {
 
   put(value: unknown, key: string): FakeRequest<string> {
     const req = new FakeRequest<string>();
-    this.data.set(key, value);
+    // As a browser does it: a function anywhere in the value is refused.
+    this.data.set(key, structuredClone(value));
     req.succeed(key);
     return req;
   }
