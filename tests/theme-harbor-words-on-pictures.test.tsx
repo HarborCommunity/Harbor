@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import type { ReactElement, ReactNode } from "react";
+import { contrast, over, rgb } from "./helpers/colors.ts";
 import { cssRules, cssValue } from "./helpers/css-rules.ts";
 import {
   evaluateModule,
@@ -12,7 +13,7 @@ import {
 import { THEME_PRESETS } from "../src/lib/theme.ts";
 
 // The quiet greys are made for the nearly black ground. The words on a large picture are drawn with
-// them too, and over a light picture nobody can read them. Harbor's look marks those words.
+// them too, and over a light picture nobody can read them. Those words are marked, for every look.
 const PART = "[data-harbor-over-art]";
 const QUIET = '[class*="text-ink-muted"], [class*="text-ink-subtle"]';
 
@@ -148,9 +149,11 @@ function peoplePicture(): ReactElement {
   );
 }
 
-const css = readFileSync(new URL("../src/themes/harbor/harbor.css", import.meta.url), "utf8");
+const css = ["words-on-pictures.css", "themes/harbor/harbor.css"]
+  .map((file) => readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8"))
+  .join("\n");
 const rules = cssRules(css).filter((rule) => !rule.media);
-/** What our stylesheet says about one property of an element. */
+/** What our stylesheets say about one property of an element. */
 const says = (el: Element, property: string) => cssValue(rules, el, property);
 const wear = ({ document }: DomPage, look: string, bigPicture = false) => {
   document.documentElement.setAttribute("data-theme-card", look);
@@ -178,48 +181,33 @@ for (const [name, draw] of pictures) {
   });
 }
 
-test("marked words can be read over a light picture", async () => {
-  const token = THEME_PRESETS.harbor.tokens as Record<string, string>;
-  const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-  const brightness = (rgb: number[]) => {
-    const [r, g, b] = rgb.map((v) => {
-      const share = v / 255;
-      return share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
+for (const look of ["harbor", "cool-grey"] as const) {
+  test(`marked words can be read over a light picture (${look})`, async () => {
+    const ink = rgb((THEME_PRESETS[look].tokens as Record<string, string>)["--color-ink"]);
+    // The lightest ground behind the story on the Anime page, measured on eleven of its pictures
+    // with the page's own shade over them.
+    const ground = rgb("#636363");
+    await withDomPage(async (dom) => {
+      await dom.render(<p data-harbor-over-art />);
+      const part = dom.document.querySelector(PART);
+      assert.ok(part);
+      wear(dom, look);
+      for (const name of ["--color-ink-muted", "--color-ink-subtle"]) {
+        const value = says(part, name) ?? "";
+        const through = /^var\((--[\w-]+)\)$/.exec(value);
+        const mix =
+          /^color-mix\(in srgb, var\(--color-ink\) (\d+)%, transparent\)$/.exec(
+            through ? (says(part, through[1]) ?? "") : value,
+          ) ?? assert.fail(`${name}: ${value || "not set"}`);
+        const got = contrast(over(ink, Number(mix[1]) / 100, ground), ground);
+        assert.ok(got >= 4.5, `${name}: ${got.toFixed(2)}`);
+      }
+      wear(dom, look, true);
+      assert.equal(says(part, "--color-ink-muted"), undefined, "the TV view has its own");
+      assert.equal(says(part, "text-shadow"), undefined, "the TV view has its own");
     });
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  };
-  // The lightest ground behind the story on the Anime page, measured on eleven of its pictures
-  // with the page's own shade over them.
-  const ground = channels("#636363");
-  await withDomPage(async (dom) => {
-    await dom.render(<p data-harbor-over-art />);
-    const part = dom.document.querySelector(PART);
-    assert.ok(part);
-    wear(dom, "harbor");
-    for (const name of ["--color-ink-muted", "--color-ink-subtle"]) {
-      const value = says(part, name) ?? "";
-      const through = /^var\((--[\w-]+)\)$/.exec(value);
-      const mix =
-        /^color-mix\(in srgb, var\(--color-ink\) (\d+)%, transparent\)$/.exec(
-          through ? (says(part, through[1]) ?? "") : value,
-        ) ?? assert.fail(`${name}: ${value || "not set"}`);
-      const share = Number(mix[1]) / 100;
-      const drawn = channels(token["--color-ink"]).map(
-        (v, i) => v * share + ground[i] * (1 - share),
-      );
-      const contrast = (brightness(drawn) + 0.05) / (brightness(ground) + 0.05);
-      assert.ok(contrast >= 4.5, `${name}: ${contrast.toFixed(2)}`);
-    }
-    for (const [look, bigPicture] of [
-      ["cool-grey", false],
-      ["harbor", true],
-    ] as const) {
-      wear(dom, look, bigPicture);
-      assert.equal(says(part, "--color-ink-muted"), undefined, `${look}, ${bigPicture}`);
-      assert.equal(says(part, "text-shadow"), undefined, `${look}, ${bigPicture}`);
-    }
   });
-});
+}
 
 test("where the page's shade ends before the words do, they bring some of it", async () => {
   await withDomPage(async (dom) => {

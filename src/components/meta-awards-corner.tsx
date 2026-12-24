@@ -106,12 +106,12 @@ function AnimeCorner({ name, year }: { name: string; year?: number }) {
         <>
           <div className="flex min-w-0 flex-col gap-0.5">
             <span
-              className={`truncate font-bold uppercase tracking-[0.18em] text-ink/55 ${compact ? "text-[9.5px]" : "text-[10.5px]"}`}
+              className={`truncate font-bold uppercase tracking-[0.18em] text-ink/90 ${compact ? "text-[9.5px]" : "text-[10.5px]"}`}
             >
               {compact ? "Award Winner" : `${src.name} Winner`}
             </span>
             {!compact && (
-              <span className="truncate text-[13px] font-semibold text-ink/85">{subline}</span>
+              <span className="truncate text-[13px] font-semibold text-ink/90">{subline}</span>
             )}
             {!compact && otherWins > 0 && (
               <span className="truncate text-[11px] text-ink-subtle">
@@ -182,13 +182,13 @@ function ClassicCorner({
         <>
           <div className="flex min-w-0 flex-col gap-0.5">
             <span
-              className={`truncate font-bold uppercase tracking-[0.18em] text-ink/55 ${compact ? "text-[9.5px]" : "text-[10.5px]"}`}
+              className={`truncate font-bold uppercase tracking-[0.18em] text-ink/90 ${compact ? "text-[9.5px]" : "text-[10.5px]"}`}
             >
               {headline}
             </span>
             {!compact &&
               lines.slice(0, 2).map((l, i) => (
-                <span key={i} className="truncate text-[13px] font-medium text-ink/85">
+                <span key={i} className="truncate text-[13px] font-medium text-ink/90">
                   {l}
                 </span>
               ))}

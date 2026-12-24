@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./harbor-cursor.css";
+@import "./words-on-pictures.css";
 @import "./themes/harbor/harbor.css";
 @import "./themes/harbor/menu.css";
 @source not "../tests";
@@ -6587,7 +6588,7 @@ html:not([data-input-modality="pointer"]) [data-settings-search-field]:has(input
   font-weight: 500;
   letter-spacing: 0.22em;
   text-transform: uppercase;
-  color: var(--color-ink-subtle);
+  color: var(--color-ink-muted);
   transition: opacity 0.2s ease;
 }
 
@@ -6621,7 +6622,7 @@ html:not([data-input-modality="pointer"]) [data-settings-search-field]:has(input
   min-block-size: 1lh;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
-  color: var(--color-ink-subtle);
+  color: var(--color-ink-muted);
 }
 
 .brand-hero-sub {

@@ -63,6 +63,19 @@ export function TabBtn({
   );
 }
 
+/** In the color of the words beside it: a chosen filter is dark on light, the others light on dark. */
+function Count({ n }: { n: number }) {
+  return <span className="ms-1 font-normal">{n}</span>;
+}
+
+export function GroupName({ label, count }: { label: string; count: number }) {
+  return (
+    <h3 className="text-[11px] font-bold uppercase tracking-[0.24em] text-ink-muted">
+      {label} <Count n={count} />
+    </h3>
+  );
+}
+
 export function FilterBar({
   type,
   setType,
@@ -89,18 +102,18 @@ export function FilterBar({
       {!hideTypePills && (
         <div className="flex items-center gap-1 rounded-full bg-elevated/40 p-0.5 ring-1 ring-edge-soft/60">
           <FilterPill active={type === "all"} onClick={() => setType("all")}>
-            {t("All")} <span className="ms-1 text-ink-subtle">{counts.all}</span>
+            {t("All")} <Count n={counts.all} />
           </FilterPill>
           <FilterPill active={type === "movie"} onClick={() => setType("movie")}>
-            {t("Movies")} <span className="ms-1 text-ink-subtle">{counts.movie}</span>
+            {t("Movies")} <Count n={counts.movie} />
           </FilterPill>
           <FilterPill active={type === "series"} onClick={() => setType("series")}>
-            {t("Shows")} <span className="ms-1 text-ink-subtle">{counts.series}</span>
+            {t("Shows")} <Count n={counts.series} />
           </FilterPill>
           {collections != null && (
             <FilterPill active={type === "collections"} onClick={() => setType("collections")}>
               {t("Collections")}
-              {collections > 0 && <span className="ms-1 text-ink-subtle">{collections}</span>}
+              {collections > 0 && <Count n={collections} />}
             </FilterPill>
           )}
         </div>
@@ -278,9 +291,7 @@ export function GroupedGrid<
     <div className="flex flex-col gap-7">
       {groups.map((g) => (
         <div key={g.label} className="flex flex-col gap-3">
-          <h3 className="text-[11px] font-bold uppercase tracking-[0.24em] text-ink-subtle">
-            {t(g.label)} <span className="ms-1 text-ink-subtle/70">{g.items.length}</span>
-          </h3>
+          <GroupName label={t(g.label)} count={g.items.length} />
           {scrollRef ? (
             <VirtualGrid
               items={g.items}

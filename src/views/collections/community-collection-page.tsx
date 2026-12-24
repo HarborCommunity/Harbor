@@ -248,7 +248,7 @@ export function CommunityCollectionPage({
         </div>
 
         <header ref={headerContextRef} className="flex min-w-0 max-w-4xl flex-col gap-4">
-          <span className="text-[11px] font-bold uppercase tracking-[0.28em] text-ink-subtle">
+          <span className="text-[11px] font-bold uppercase tracking-[0.28em] text-ink-muted">
             {t("Collection")}
           </span>
           <h1 className="font-display text-[clamp(2.6rem,6vw,4.25rem)] font-medium leading-[1.02] tracking-tight text-ink">
