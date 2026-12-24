@@ -11,10 +11,16 @@ function knownScore(id: string): string | null | undefined {
   return rating == null ? rating : rating.toFixed(1);
 }
 
-export async function resolveImdbScore(id: string, tmdbKey: string): Promise<number | null> {
+/** The score, null where the title has none; undefined where nobody could say. */
+export async function resolveImdbScore(
+  id: string,
+  tmdbKey: string,
+): Promise<number | null | undefined> {
   const tt = await tmdbImdbId(tmdbKey, id);
-  const rating = tt ? await harborImdbTitle(tt) : null;
-  return rating == null ? null : Number(rating.toFixed(1));
+  if (!tt) return undefined;
+  await harborImdbTitle(tt);
+  const rating = harborImdbTitleCached(tt);
+  return rating == null ? rating : Number(rating.toFixed(1));
 }
 
 export function useCardImdb(meta: Meta): { imdb: string | null } {
