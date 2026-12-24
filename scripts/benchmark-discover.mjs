@@ -54,6 +54,7 @@ export function clientFixture({ baseline = false, latency = 0, fetch } = {}) {
       metadataCacheTtl: () => 0,
       MEDIA_TTL: { recent: 0 },
     },
+    "./refused-key": loadModule(readSource("src/lib/providers/tmdb/refused-key.ts")),
     "./tmdb-catalog-cache": catalogModule(),
   });
   return { client, requests: () => requests };

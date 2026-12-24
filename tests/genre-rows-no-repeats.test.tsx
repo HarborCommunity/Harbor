@@ -89,6 +89,7 @@ async function guestRows(
       ScrollRootContext: React.createContext<HTMLElement | null>(null),
     },
     "@/lib/settings": { useSettings: () => ({ settings: { tmdbKey: specs ? "key" : "" } }) },
+    "@/lib/tmdb-page-settings": { useTmdbPageSettings: () => ({ tmdbKey: specs ? "key" : "" }) },
     "@/lib/auth": { useAuth: () => ({ authKey: null }) },
     "@/lib/profiles": {
       useProfiles: () => ({ activeProfile: null, profiles: [] }),

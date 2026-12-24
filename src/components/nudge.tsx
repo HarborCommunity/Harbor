@@ -3,18 +3,23 @@ import tmdbLogo from "@/assets/addon-logos/tmdb.png";
 import { useT } from "@/lib/i18n";
 import { useOnboarding } from "@/lib/onboarding";
 import { useSettings } from "@/lib/settings";
+import { useTmdbKeyRefused } from "@/lib/tmdb-page-settings";
 import { useView } from "@/lib/view";
 
-const KEY = "tmdb-nudge";
+const MISSING = "tmdb-nudge";
+const REFUSED = "tmdb-key-refused";
 
 export function useTmdbNudgeShown(suppress = false): boolean {
   const { settings } = useSettings();
+  const refused = useTmdbKeyRefused();
   const { isDismissed } = useOnboarding();
-  return !settings.tmdbKey && !isDismissed(KEY) && !suppress;
+  if (suppress || (settings.tmdbKey && !refused)) return false;
+  return !isDismissed(refused ? REFUSED : MISSING);
 }
 
 export function TmdbNudge() {
   const shown = useTmdbNudgeShown();
+  const refused = useTmdbKeyRefused();
   const { dismiss } = useOnboarding();
   const { openSettings } = useView();
   const t = useT();
@@ -31,7 +36,7 @@ export function TmdbNudge() {
       />
       <div className="min-w-0 flex-1">
         <p className="text-[13.5px] font-medium text-ink">
-          {t("Add a TMDB key for the full Harbor")}
+          {t(refused ? "TMDB did not accept that key." : "Add a TMDB key for the full Harbor")}
         </p>
         <p className="text-[12.5px] text-ink-subtle">
           {t("Free key unlocks Trending, In Theaters, and per-service catalogs. 60 seconds.")}
@@ -45,7 +50,7 @@ export function TmdbNudge() {
         <ArrowRight size={13} strokeWidth={2.6} className="dir-icon" />
       </button>
       <button
-        onClick={() => dismiss(KEY)}
+        onClick={() => dismiss(refused ? REFUSED : MISSING)}
         aria-label={t("Dismiss")}
         className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-subtle transition-colors hover:bg-raised hover:text-ink"
       >
