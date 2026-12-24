@@ -251,13 +251,19 @@ export function loadInstalled(): InstalledAddon[] {
   }
 }
 
-/** Calls back when other add-ons may be installed: one came, went or was switched, or the profile changed. */
+/** Calls back when other add-ons may be installed: one came, went or was switched, or the person or account changed. */
 export function subscribeInstalledAddons(onChange: () => void): () => void {
-  window.addEventListener("harbor:addons-changed", onChange);
-  window.addEventListener("harbor:active-profile-changed", onChange);
+  // Not a constant of this file: other modules subscribe while this one is still loading.
+  const events = [
+    "harbor:addons-changed",
+    "harbor:active-profile-changed",
+    // A Nuvio profile says so itself, once its list is there.
+    "harbor:nuvio-addons-changed",
+    "harbor:account-provider-changed",
+  ];
+  for (const event of events) window.addEventListener(event, onChange);
   return () => {
-    window.removeEventListener("harbor:addons-changed", onChange);
-    window.removeEventListener("harbor:active-profile-changed", onChange);
+    for (const event of events) window.removeEventListener(event, onChange);
   };
 }
 
