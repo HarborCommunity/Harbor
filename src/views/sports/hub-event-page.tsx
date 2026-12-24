@@ -42,7 +42,7 @@ function StandardHubEventPage({
   const { goBack, openMatchDetail } = useView();
   const scrollRef = useRef<HTMLElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
-  useScrollMemory(`sports-event:${gameKey(game)}`, scrollRef);
+  useScrollMemory(`match-detail:${gameKey(game)}:event`, scrollRef);
   const [watch, setWatch] = useState(false);
   useEffect(() => {
     titleRef.current?.focus({ preventScroll: true });

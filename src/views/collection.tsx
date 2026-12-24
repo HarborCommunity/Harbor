@@ -12,7 +12,7 @@ export function CollectionView({ collectionId }: { collectionId: number }) {
   const [data, setData] = useState<TmdbCollection | null>(null);
   const [loading, setLoading] = useState(true);
   const scrollRef = useRef<HTMLDivElement>(null);
-  useScrollMemory(`collection-${collectionId}`, scrollRef);
+  useScrollMemory(`collection:${collectionId}`, scrollRef);
 
   useEffect(() => {
     if (!settings.tmdbKey) {
