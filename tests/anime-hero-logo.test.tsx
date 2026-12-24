@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as React from "react";
+import "./_localstorage-stub.ts";
 import { evaluateModule, withDomPage } from "./helpers/module-dom.ts";
 
 type Slide = { id: string; type: string; name: string; background: string; logo?: string };
@@ -169,6 +170,8 @@ test("while a logo loads its room stays as high as the title before it, with the
   });
 });
 
+test.beforeEach(() => localStorage.clear());
+
 /** The hook alone: the titles in the window, every lookup answered by hand. */
 function logoLookups(list: Slide[]) {
   const asked: string[] = [];
@@ -185,9 +188,9 @@ function logoLookups(list: Slide[]) {
     "@/lib/providers/tmdb/tmdb-image-lang": { imageLangParam: () => "en" },
   });
   const found: Record<string, string> = {};
-  function Window({ from }: { from: number }) {
+  function Window({ from, tmdbKey = "" }: { from: number; tmdbKey?: string }) {
     const shown = React.useMemo(() => list.slice(from, from + 5), [from]);
-    Object.assign(found, useHeroLogos(shown, { tmdbKey: "", fanartKey: "" }));
+    Object.assign(found, useHeroLogos(shown, { tmdbKey, fanartKey: "" }));
     return null;
   }
   return { asked, answers, found, Window };
@@ -212,5 +215,47 @@ test("paging on asks for the titles that were still waiting, and for none twice"
     assert.deepEqual(asked.slice(4), ["kitsu:4", "kitsu:5"]);
     await act(() => answers.get("kitsu:0")?.());
     assert.equal(asked.length, 6, "the round before takes no more titles");
+  });
+});
+
+test("a title without a logo is asked for again once there is a key", async () => {
+  const { asked, answers, found, Window } = logoLookups(slides(1));
+  await withDomPage(async ({ render, act }) => {
+    await render(<Window from={0} />);
+    await act(() => answers.get("kitsu:0")?.());
+    await render(<Window from={0} tmdbKey="a key" />);
+    assert.equal(asked.length, 2, "the same page asks again");
+    await act(() => answers.get("kitsu:0")?.(logoOf(0)));
+    assert.equal(found["kitsu:0"], logoOf(0));
+  });
+});
+
+test("the next start of Harbor asks again too, but only when a key has come since", async () => {
+  const visit = async (tmdbKey: string) => {
+    const { asked, answers, Window } = logoLookups(slides(1));
+    await withDomPage(async ({ render, act }) => {
+      await render(<Window from={0} tmdbKey={tmdbKey} />);
+      await act(() => answers.get("kitsu:0")?.());
+    });
+    return asked.length;
+  };
+  assert.equal(await visit(""), 1);
+  assert.equal(await visit(""), 0, "nothing has changed");
+  assert.equal(await visit("a key"), 1);
+  assert.equal(await visit("a key"), 0, "now it is known with a key");
+  assert.equal(await visit(""), 0);
+});
+
+test("an answer without a key that comes late does not take a found logo away", async () => {
+  const { answers, found, Window } = logoLookups(slides(1));
+  await withDomPage(async ({ render, act }) => {
+    await render(<Window from={0} />);
+    const late = answers.get("kitsu:0")!;
+    await render(<Window from={0} tmdbKey="a key" />);
+    await act(() => answers.get("kitsu:0")?.(logoOf(0)));
+    await act(() => late());
+    assert.equal(found["kitsu:0"], logoOf(0));
+    await render(<Window from={0} tmdbKey="a key" />);
+    assert.match(localStorage.getItem("harbor.anime.herologos.v7")!, /logo-0/);
   });
 });
