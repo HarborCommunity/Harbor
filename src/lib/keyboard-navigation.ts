@@ -687,6 +687,12 @@ function nearestOnScreen(layer: Element, left: Left): HTMLElement | null {
     .reduce<HTMLElement | null>((best, el) => (best && off(best) <= off(el) ? best : el), null);
 }
 
+/** A page opens at its top, and stays there unless its first place lies out of sight. */
+function focusFirstPlace(el: HTMLElement) {
+  const { top, bottom } = getRect(el);
+  focusElement(el, top >= 0 && bottom <= window.innerHeight ? "none" : "center");
+}
+
 /**
  * Focus the button the page was left from, else its primary control (Play, etc.) or first content
  * focusable. With `wait` nothing happens while a page that is being drawn anew lacks that button.
@@ -714,13 +720,13 @@ export function focusTvPageDefault({ wait = false }: { wait?: boolean } = {}): v
   }
   const marked = document.querySelector<HTMLElement>("[data-tv-initial-focus]");
   if (marked && isVisible(marked)) {
-    focusElement(marked);
+    focusFirstPlace(marked);
     return;
   }
   const content = getFocusableInZone("content");
   const first = getInitialFocus(content);
   if (first) {
-    focusElement(first);
+    focusFirstPlace(first);
     return;
   }
   const nav = getNavFocusTarget();

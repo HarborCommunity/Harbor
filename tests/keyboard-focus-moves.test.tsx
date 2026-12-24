@@ -315,6 +315,37 @@ test("coming back to a page leads to the button one left it from", async () => {
   );
 });
 
+test("a page that opens stays where it is while its first place is wholly in sight", async () => {
+  const brought: (string | undefined)[] = [];
+  const before = shape.scrollIntoView;
+  shape.scrollIntoView = (to) => void brought.push(typeof to === "object" ? to.block : "start");
+  try {
+    for (const [at, marked, moves] of [
+      ["300 660 200 50", true, []],
+      ["300 660 200 50", undefined, []],
+      ["300 980 200 50", true, ["center"]],
+      ["300 -20 200 50", undefined, ["center"]],
+      ["300 1400 200 50", undefined, ["center"]],
+    ] as const) {
+      await show(
+        <div className="harbor-layer-active">
+          <button id="play" data-at={at} data-tv-initial-focus={marked} />
+        </div>,
+      );
+      (document.activeElement as HTMLElement).blur();
+      turnTvPage(1, false);
+      brought.length = 0;
+      focusTvPageDefault();
+      assert.equal(document.activeElement?.id, "play");
+      assert.deepEqual(brought, moves, at);
+      await act(async () => root?.unmount());
+      root = null;
+    }
+  } finally {
+    shape.scrollIntoView = before;
+  }
+});
+
 test("a page drawn anew gives back the same tile, or one that is on screen", async () => {
   // The page has been scrolled: its top is above the window. It is thrown away as a whole.
   const page = (key: string, tiles: string[]) => (
