@@ -70,7 +70,9 @@ export function EpisodeDetailView({
       cancelled = true;
     };
   }, [imdbId, season, episode]);
-  useScrollMemory(`episode:${seriesId}:${season}:${episode}`, scrollRef);
+  // The scroller is only there once the episode is, and the memory has to start with it.
+  const ready = !error && !loading && !!episodeData && !!seriesMeta;
+  useScrollMemory(`episode:${seriesId}:${season}:${episode}`, scrollRef, ready);
 
   // Trigger OMDB fetch for episode IMDb ID (useOmdbScores only watches cache, doesn't fetch)
   useEffect(() => {
