@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import type { ReactElement, ReactNode } from "react";
-import { cssRules } from "./helpers/css-rules.ts";
+import { cssRules, cssValue } from "./helpers/css-rules.ts";
 import { evaluateModule, withDomPage, type DomPage } from "./helpers/module-dom.ts";
 import { THEME_PRESETS } from "../src/lib/theme.ts";
 
@@ -22,8 +22,36 @@ const everywhere = {
   "@/lib/i18n": { useT: () => (text: string) => text },
   "@/lib/view": { useView: () => ({ openMeta: noop, openManga: noop, openPicker: noop }) },
   "@/lib/visibility": { observe: () => noop, usePageVisible: () => false },
-  "@/lib/settings": { useSettings: () => ({ settings: { showImdbBadge: true } }) },
+  "@/lib/settings": {
+    useSettings: () => ({ settings: { showImdbBadge: true, heroShadow: 100 } }),
+  },
 };
+class Observer {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+Object.assign(globalThis, { ResizeObserver: Observer, IntersectionObserver: Observer });
+
+function homePicture(): ReactElement {
+  const { Hero } = evaluateModule(
+    "src/components/hero.tsx",
+    page({
+      ...everywhere,
+      "@/lib/profiles": { useProfiles: () => ({ pickerOpen: false }) },
+      "@/lib/use-localized-overview": { useLocalizedOverview: () => "What it is about." },
+      "@/lib/imdb-rating": { useImdbRating: () => "7.5" },
+      "@/lib/use-trailer-video": { useTrailerVideo: () => ({ slot: null, ready: false }) },
+      "@/lib/logo": { peekCachedLogo: () => "https://art.test/logo.png" },
+      "@/lib/hero-mute": {
+        subscribeHeroMuted: () => noop,
+        getHeroMuted: () => true,
+        syncHeroMutedFromSetting: noop,
+      },
+    }),
+  );
+  return <Hero meta={film(0)} />;
+}
 
 const film = (n: number) => ({
   id: `tt000000${n}`,
@@ -120,22 +148,16 @@ function peoplePicture(): ReactElement {
 }
 
 const css = readFileSync(new URL("../src/themes/harbor/harbor.css", import.meta.url), "utf8");
-const rules = cssRules(css);
-/** What our stylesheet says about one property of an element: the last rule that reaches it. */
-const says = (el: Element, property: string): string | undefined =>
-  rules
-    .filter((rule) => rule.selectors.some((selector) => el.matches(selector)))
-    .map((rule) => new RegExp(`(?:^|[;\\s])${property}\\s*:\\s*([^;]+)`).exec(rule.body)?.[1])
-    .filter(Boolean)
-    .at(-1)
-    ?.replace(/\s+/g, " ")
-    .trim();
+const rules = cssRules(css).filter((rule) => !rule.media);
+/** What our stylesheet says about one property of an element. */
+const says = (el: Element, property: string) => cssValue(rules, el, property);
 const wear = ({ document }: DomPage, look: string, bigPicture = false) => {
   document.documentElement.setAttribute("data-theme-card", look);
   document.documentElement.setAttribute("data-big-picture", String(bigPicture));
 };
 
 const pictures: [string, () => ReactElement][] = [
+  ["Home", homePicture],
   ["Anime", () => animePicture(9)],
   ["Movies", moviesPicture],
   ["People", peoplePicture],
@@ -193,6 +215,26 @@ test("marked words can be read over a light picture", async () => {
     ] as const) {
       wear(dom, look, bigPicture);
       assert.equal(says(part, "--color-ink-muted"), undefined, `${look}, ${bigPicture}`);
+      assert.equal(says(part, "text-shadow"), undefined, `${look}, ${bigPicture}`);
+    }
+  });
+});
+
+test("where the page's shade ends before the words do, they bring some of it", async () => {
+  await withDomPage(async (dom) => {
+    await dom.render(
+      <div data-harbor-over-art>
+        <button type="button">Play</button>
+        <svg>
+          <text>IMDb</text>
+        </svg>
+      </div>,
+    );
+    wear(dom, "harbor");
+    assert.match(says(dom.document.querySelector(PART)!, "text-shadow") ?? "", /--color-canvas/);
+    // Buttons and badges have a ground of their own, often a light one: there it would be a smudge.
+    for (const own of ["button", "svg"]) {
+      assert.equal(says(dom.document.querySelector(own)!, "text-shadow"), "none", own);
     }
   });
 });
@@ -208,6 +250,12 @@ test("Anime: the way to the manga has a ground of its own, and no count of the s
     assert.ok(link && label && count);
     wear(dom, "harbor");
     assert.match(says(link, "background") ?? "", /var\(--color-canvas\)/);
+    // The link comes and goes with the slides. Its line keeps room for it, 48px of cover and the
+    // ground around it, or the rows below would move each time.
+    const ground = says(link, "padding-block") ?? "";
+    assert.match(ground, /^\d+px$/);
+    const room = says(link.parentElement!, "min-height") ?? "";
+    assert.equal(parseFloat(room), 48 + 2 * parseFloat(ground), `room: ${room}, ground: ${ground}`);
     assert.ok(parseFloat(says(label, "font-size") ?? "0") >= 11);
     assert.equal(says(count, "display"), "none");
     wear(dom, "cool-grey");
@@ -254,13 +302,6 @@ const awardCorners: [string, () => ReactElement][] = [
 for (const [place, draw] of awardCorners) {
   test(`what a title has won can be read on ${place}`, async () => {
     await withDomPage(async (dom) => {
-      Object.assign(globalThis, {
-        ResizeObserver: class {
-          observe() {}
-          unobserve() {}
-          disconnect() {}
-        },
-      });
       await dom.render(draw());
       const label = [...dom.document.querySelectorAll("span.uppercase")].find((el) =>
         el.textContent?.includes("Winner"),
@@ -277,6 +318,31 @@ for (const [place, draw] of awardCorners) {
     });
   });
 }
+
+test("Home: how many more awards an anime has won can be read on its picture", async () => {
+  const win = { source: "crunchyroll", year: 2025, categoryName: "Best Director" };
+  const { MetaAwardsCorner } = evaluateModule(
+    "src/components/meta-awards-corner.tsx",
+    page({
+      "@/lib/anime-awards": {
+        parseAwardYear: noop,
+        findAnyAwardWins: () => [win, win, win],
+        awardSourceMeta: () => ({ name: "Crunchyroll", shortName: "CR", iconSmall: "" }),
+      },
+    }),
+  );
+  await withDomPage(async (dom) => {
+    Object.defineProperty(dom.document.defaultView!.HTMLElement.prototype, "clientWidth", {
+      get: () => 1000,
+    });
+    await dom.render(<MetaAwardsCorner meta={{ ...film(1), id: "kitsu:1" }} />);
+    const more = [...dom.document.querySelectorAll(QUIET)].find((el) =>
+      el.textContent?.startsWith("+2"),
+    );
+    assert.ok(more, "the line is drawn");
+    assert.ok(more.closest(PART), "and marked");
+  });
+});
 
 test("Games: the ways over the picture have a ground of their own", async () => {
   const { GameNavigation } = evaluateModule(
@@ -299,15 +365,21 @@ test("Games: the ways over the picture have a ground of their own", async () => 
         </header>
       </div>
     );
-    await dom.render(ways("games-browser games-browser-home"));
-    const nav = dom.document.querySelector("nav");
-    assert.ok(nav && nav.querySelectorAll("button:not([aria-current])").length >= 3);
-    wear(dom, "harbor");
-    assert.match(says(nav, "background") ?? "", /var\(--color-canvas\)/);
-    assert.match(says(nav, "--color-ink-muted") ?? "", /var\(--color-ink\) 9\d%/);
-    wear(dom, "cool-grey");
-    assert.equal(says(nav, "background"), undefined);
-    // Every other page of Games is dark already.
+    // The three pages of Games that open with a large picture.
+    for (const place of [
+      "games-browser games-browser-home",
+      "games-browser games-browser-roms",
+      "games-atlas-page games-console-page",
+    ]) {
+      await dom.render(ways(place));
+      const nav = dom.document.querySelector("nav");
+      assert.ok(nav && nav.querySelectorAll("button:not([aria-current])").length >= 3);
+      wear(dom, "harbor");
+      assert.match(says(nav, "background") ?? "", /var\(--color-canvas\)/, place);
+      assert.match(says(nav, "--color-ink-muted") ?? "", /var\(--color-ink\) 9\d%/, place);
+      wear(dom, "cool-grey");
+      assert.equal(says(nav, "background"), undefined, place);
+    }
     await dom.render(ways("games-browser"));
     wear(dom, "harbor");
     assert.equal(says(dom.document.querySelector("nav")!, "background"), undefined);

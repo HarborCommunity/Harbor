@@ -103,14 +103,26 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"])
 
 /* Words on a large picture. The two greys are made for the dark ground: over a light picture nobody
    can read them, not even with the page's shade over it. There they are the ink, let through a
-   little. */
+   little. In a narrow window the shade ends before the words do, so they bring some of it. */
 html[data-theme-card="harbor"]:not([data-big-picture="true"]) [data-harbor-over-art] {
   --color-ink-muted: color-mix(in srgb, var(--color-ink) 90%, transparent);
   --color-ink-subtle: var(--color-ink-muted);
+  text-shadow:
+    0 0 2px color-mix(in srgb, var(--color-canvas) 60%, transparent),
+    0 0 8px color-mix(in srgb, var(--color-canvas) 80%, transparent),
+    0 0 20px color-mix(in srgb, var(--color-canvas) 70%, transparent);
+}
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  [data-harbor-over-art]
+  :is(button, svg) {
+  text-shadow: none;
 }
 
 /* The way from an anime to its manga lies at the light end of the picture, outside the shade: it
-   brings its own ground. */
+   brings its own ground. It comes and goes with the slides, so its line always has room for it. */
+html[data-theme-card="harbor"]:not([data-big-picture="true"]) [data-harbor-reading-line] {
+  min-height: 58px;
+}
 html[data-theme-card="harbor"]:not([data-big-picture="true"]) [data-harbor-reading] {
   padding-block: 5px;
   padding-inline: 5px 14px;
@@ -130,10 +142,10 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"])
   letter-spacing: 0.1em;
 }
 
-/* On the first page of Games the ways to its other pages lie on the picture, a grey that cannot be read
-   on a light one. They get a dark ground, like the search box beside them. */
+/* Three pages of Games open with a large picture, and the ways to the other pages lie on it in a grey
+   that cannot be read on a light one. They get a dark ground, like the search box beside them. */
 html[data-theme-card="harbor"]:not([data-big-picture="true"])
-  .games-browser-home
+  :is(.games-browser-home, .games-browser-roms, .games-console-page)
   .games-navigation {
   --color-ink-muted: color-mix(in srgb, var(--color-ink) 90%, transparent);
   width: fit-content;
@@ -141,7 +153,7 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"])
   background: color-mix(in srgb, var(--color-canvas) 62%, transparent);
 }
 
-/* "1 / 618" says nothing one needs to know. The marks beside it show the place. */
+/* The count is drawn from nine slides on, "1 / 618" on most days: nobody needs to know that. */
 html[data-theme-card="harbor"]:not([data-big-picture="true"]) [data-harbor-slide-count] {
   display: none;
 }
