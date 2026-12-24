@@ -10,9 +10,11 @@ import { ToggleRow } from "@/views/settings/shared";
 // Asked for once and before the page opens: the name comes late otherwise, and it is wider than the
 // words that stand in for it, so the buttons beside it moved.
 let knownDefault = "";
-const askedDefault = systemDownloadDir()
-  .then((dir) => (knownDefault = dir))
-  .catch(() => "");
+const askDefault = () =>
+  systemDownloadDir()
+    .then((dir) => (knownDefault = dir))
+    .catch(() => "");
+let askedDefault = askDefault();
 
 export function SaveLocationChip() {
   const t = useT();
@@ -23,9 +25,11 @@ export function SaveLocationChip() {
 
   useEffect(() => {
     let cancelled = false;
-    void askedDefault.then((dir) => {
-      if (!cancelled) setSystemDefault(dir);
-    });
+    void askedDefault
+      .then((dir) => dir || (askedDefault = askDefault()))
+      .then((dir) => {
+        if (!cancelled) setSystemDefault(dir);
+      });
     return () => {
       cancelled = true;
     };
