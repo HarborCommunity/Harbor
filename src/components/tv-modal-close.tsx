@@ -33,7 +33,11 @@ export function TvMenuKeys({ onClose }: { onClose: () => void }) {
       tabIndex={-1}
       className="hidden"
       aria-hidden
-      onClick={onClose}
+      onClick={(e) => {
+        // Some windows close on a click on their ground, which this lies on.
+        e.stopPropagation();
+        onClose();
+      }}
     />
   );
 }

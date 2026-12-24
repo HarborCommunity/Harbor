@@ -20,6 +20,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { TvMenuKeys } from "@/components/tv-modal-close";
 import { allowFsPaths } from "@/lib/fs-scope";
 import "./ebook-sources-panel.css";
 import { createPortal } from "react-dom";
@@ -460,9 +461,14 @@ function LocalFolderTutorial({ onClose, onChoose }: { onClose: () => void; onCho
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("Add a local folder")}
+        data-tv-focus-scope
         className="animate-modal-in flex w-full max-w-md flex-col gap-5 rounded-2xl border border-edge bg-surface p-6 shadow-xl"
         onClick={(event) => event.stopPropagation()}
       >
+        <TvMenuKeys onClose={onClose} />
         <div className="flex items-start justify-between gap-4">
           <h2 className="font-display text-[21px] font-medium tracking-tight text-ink">
             {t("Add a local folder")}
@@ -499,6 +505,7 @@ function LocalFolderTutorial({ onClose, onChoose }: { onClose: () => void; onCho
           </span>
         </div>
         <button
+          data-tv-initial-focus
           type="button"
           onClick={() => {
             onClose();

@@ -1643,7 +1643,11 @@ export function holdTvMenu(menu: HTMLElement): () => void {
     window.removeEventListener("keyup", letGo, true);
     const active = document.activeElement;
     const lost = !active || active === document.body || menu.contains(active);
-    if (lost && opener.isConnected && opener !== document.body) focusElement(opener, "nearest");
+    if (!opener.isConnected || opener === document.body) return;
+    if (lost) focusElement(opener, "nearest");
+    // Its line has opened a window with a field, which had the keys at once: they go on from there.
+    const next = active?.closest<HTMLElement>("[data-tv-focus-scope]");
+    if (next && !lost && !next.contains(opener)) enteredFrom.set(next, opener);
   };
 }
 

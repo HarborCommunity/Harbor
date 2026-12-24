@@ -20,7 +20,18 @@ registerHooks({
 
 // Parts of these windows draw on a canvas while they are loaded, and jsdom has none.
 const { HTMLInputElement, HTMLSelectElement, HTMLTextAreaElement } = window;
-Object.assign(globalThis, { HTMLInputElement, HTMLSelectElement, HTMLTextAreaElement });
+class Sees {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+Object.assign(globalThis, {
+  HTMLInputElement,
+  HTMLSelectElement,
+  HTMLTextAreaElement,
+  IntersectionObserver: Sees,
+  ResizeObserver: Sees,
+});
 window.HTMLCanvasElement.prototype.getContext = (() => ({ fillRect() {} })) as never;
 
 const { useKeyboardNavigation } = await import("../../src/lib/keyboard-navigation.ts");
