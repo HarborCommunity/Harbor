@@ -4,13 +4,16 @@ import { manualWatchedState } from "@/lib/manual-watched";
 import type { LibraryItem } from "@/lib/stremio";
 
 const TTL = 6 * 60 * 60 * 1000;
+/** For a show whose details did not come: nothing new for now. */
+const UNANSWERED_TTL = 60 * 1000;
 const RECENT_MS = 45 * 24 * 60 * 60 * 1000;
-const cache = new Map<string, { value: number; t: number }>();
+const cache = new Map<string, { value: number; until: number }>();
 const inflight = new Map<string, Promise<number>>();
 
-async function compute(id: string, lastWatchedMs: number): Promise<number> {
+async function compute(id: string, lastWatchedMs: number): Promise<number | null> {
   const m = await fetchMeta("series", id).catch(() => null);
-  const vids = m?.videos ?? [];
+  if (!m) return null;
+  const vids = m.videos ?? [];
   const now = Date.now();
   let count = 0;
   for (const v of vids) {
@@ -29,12 +32,13 @@ export function hasNewEpisode(item: LibraryItem): Promise<number> {
   if (!Number.isFinite(lastWatched)) return Promise.resolve(0);
   const key = `${item._id}|${Math.floor(lastWatched / 60_000)}`;
   const hit = cache.get(key);
-  if (hit && Date.now() - hit.t < TTL) return Promise.resolve(hit.value);
+  if (hit && Date.now() < hit.until) return Promise.resolve(hit.value);
   const pending = inflight.get(key);
   if (pending) return pending;
   const p = compute(item._id, lastWatched)
-    .then((value) => {
-      cache.set(key, { value, t: Date.now() });
+    .then((count) => {
+      const value = count ?? 0;
+      cache.set(key, { value, until: Date.now() + (count === null ? UNANSWERED_TTL : TTL) });
       return value;
     })
     .finally(() => {
@@ -72,7 +76,7 @@ export type NewEpisode = {
 };
 
 const DEFAULT_DISMISS_KEY = "harbor.newEpisodes.dismissed.v1";
-const listCache = new Map<string, { at: number; items: NewEpisode[] }>();
+const listCache = new Map<string, { until: number; items: NewEpisode[] }>();
 const listInflight = new Map<string, Promise<NewEpisode[]>>();
 
 function resolveDismissKey(scopeKey?: string): string {
@@ -112,9 +116,9 @@ export function isDismissed(key: string, scopeKey?: string): boolean {
   return readDismissed(scopeKey).has(key);
 }
 
-async function computeList(item: LibraryItem, lastWatchedMs: number): Promise<NewEpisode[]> {
+async function computeList(item: LibraryItem, lastWatchedMs: number): Promise<NewEpisode[] | null> {
   const m = await fetchMeta("series", item._id).catch(() => null);
-  if (!m) return [];
+  if (!m) return null;
   const now = Date.now();
   const out: NewEpisode[] = [];
 
@@ -152,14 +156,15 @@ export function newEpisodesFor(item: LibraryItem): Promise<NewEpisode[]> {
 
   const key = `${item._id}|${Math.floor(lastWatched / 60_000)}`;
   const hit = listCache.get(key);
-  if (hit && Date.now() - hit.at < TTL) return Promise.resolve(hit.items);
+  if (hit && Date.now() < hit.until) return Promise.resolve(hit.items);
 
   const pending = listInflight.get(key);
   if (pending) return pending;
 
   const p = computeList(item, lastWatched)
-    .then((items) => {
-      listCache.set(key, { at: Date.now(), items });
+    .then((list) => {
+      const items = list ?? [];
+      listCache.set(key, { until: Date.now() + (list ? TTL : UNANSWERED_TTL), items });
       return items;
     })
     .finally(() => {
