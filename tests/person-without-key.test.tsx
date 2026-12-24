@@ -132,7 +132,9 @@ test("without a key a title that only TMDB knows has no card, the person stays",
 
 test("with a key those titles open, so they stand there when TMDB does not know the person", async () => {
   await withDomPage(async ({ document, render }) => {
-    await render(personPage({ key: "k", lists: [ranked, trending], answer: Promise.resolve(null) }));
+    await render(
+      personPage({ key: "k", lists: [ranked, trending], answer: Promise.resolve(null) }),
+    );
     assert.deepEqual(read(document).cards, ["tmdb:tv:8", "tmdb:tv:9", "tmdb:tv:10"]);
   });
 });
