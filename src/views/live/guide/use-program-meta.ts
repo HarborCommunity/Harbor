@@ -45,17 +45,21 @@ function worthLooking(query: string): boolean {
   return !HOPELESS.some((re) => re.test(query));
 }
 
-const cache = new Map<string, ProgramMeta | null>();
+/** `whole` is false when a part was not found, which is also what an outage looks like. */
+type Found = { value: ProgramMeta | null; whole: boolean };
+
+const PARTIAL_FOR_MS = 60 * 1000;
+const cache = new Map<string, { value: ProgramMeta | null; until: number }>();
 const inflight = new Map<string, Promise<ProgramMeta | null>>();
 
-async function resolve(key: string, title: string): Promise<ProgramMeta | null> {
+async function resolve(key: string, title: string): Promise<Found> {
   const { query, year } = normalizeProgramTitle(title);
-  if (!worthLooking(query)) return null;
+  if (!worthLooking(query)) return { value: null, whole: true };
 
   const found =
     (await tmdbSearchTitle(key, "series", query, year).catch(() => null)) ??
     (await tmdbSearchTitle(key, "movie", query, year).catch(() => null));
-  if (!found) return null;
+  if (!found) return { value: null, whole: false };
 
   const detail = await tmdbDetails(key, found).catch(() => null);
   const cast = (detail?.cast ?? [])
@@ -67,30 +71,36 @@ async function resolve(key: string, title: string): Promise<ProgramMeta | null> 
     .slice(0, 2)
     .map((c) => c.name);
 
-  return { meta: found, cast, directors };
+  return { value: { meta: found, cast, directors }, whole: detail !== null };
+}
+
+function known(cacheKey: string): ProgramMeta | null | undefined {
+  const hit = cache.get(cacheKey);
+  return hit && Date.now() < hit.until ? hit.value : undefined;
 }
 
 export function programMetaCached(title: string): ProgramMeta | null | undefined {
-  return cache.get(title.trim().toLowerCase());
+  return known(title.trim().toLowerCase());
 }
 
 export function useProgramMeta(title: string, apiKey: string | null | undefined, enabled: boolean) {
   const cacheKey = title.trim().toLowerCase();
-  const [value, setValue] = useState<ProgramMeta | null | undefined>(() => cache.get(cacheKey));
+  const [value, setValue] = useState<ProgramMeta | null | undefined>(() => known(cacheKey));
 
   useEffect(() => {
     if (!enabled || !apiKey || !cacheKey) return;
-    if (cache.has(cacheKey)) {
-      setValue(cache.get(cacheKey));
+    const held = known(cacheKey);
+    if (held !== undefined) {
+      setValue(held);
       return;
     }
     let alive = true;
     let job = inflight.get(cacheKey);
     if (!job) {
       job = resolve(apiKey, title)
-        .catch(() => null)
-        .then((r) => {
-          cache.set(cacheKey, r);
+        .catch((): Found => ({ value: null, whole: false }))
+        .then(({ value: r, whole }) => {
+          cache.set(cacheKey, { value: r, until: whole ? Infinity : Date.now() + PARTIAL_FOR_MS });
           inflight.delete(cacheKey);
           return r;
         });

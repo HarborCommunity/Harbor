@@ -2,9 +2,23 @@ import { useEffect, useState } from "react";
 import type { Meta } from "@/lib/cinemeta";
 import { useSettings } from "@/lib/settings";
 import { tmdbDetails, type TmdbDetail } from "@/lib/providers/tmdb/tmdb-details";
+import { recentFailures } from "@/lib/recent-failures";
 
-const cache = new Map<string, TmdbDetail | null>();
+const cache = new Map<string, TmdbDetail>();
+const failures = recentFailures();
 const DWELL_MS = 140;
+
+const isSettled = (id: string) => cache.has(id) || failures.has(id);
+
+function load(tmdbKey: string, meta: Meta): Promise<TmdbDetail | null> {
+  return tmdbDetails(tmdbKey, meta)
+    .catch(() => null)
+    .then((detail) => {
+      if (detail) cache.set(meta.id, detail);
+      else failures.add(meta.id);
+      return detail;
+    });
+}
 
 // The untagged detail is one render stale the moment the meta flips, so a
 // consumer that gates on it alone arms itself against the previous title.
@@ -27,15 +41,8 @@ export function peekBpEnrich(id: string | undefined): TmdbDetail | null {
 export async function warmBpEnrich(tmdbKey: string, meta: Meta | null): Promise<TmdbDetail | null> {
   const id = meta?.id;
   if (!tmdbKey || !meta || !id) return null;
-  if (cache.has(id)) return cache.get(id) ?? null;
-  try {
-    const detail = await tmdbDetails(tmdbKey, meta);
-    cache.set(id, detail);
-    return detail;
-  } catch {
-    cache.set(id, null);
-    return null;
-  }
+  if (isSettled(id)) return cache.get(id) ?? null;
+  return load(tmdbKey, meta);
 }
 
 export function useBpEnrichFor(meta: Meta | null, enabled = true): BpEnrich {
@@ -44,7 +51,7 @@ export function useBpEnrichFor(meta: Meta | null, enabled = true): BpEnrich {
   const [state, setState] = useState<BpEnrich>(() => ({
     id,
     detail: cache.get(id) ?? null,
-    settled: cache.has(id),
+    settled: isSettled(id),
   }));
 
   useEffect(() => {
@@ -52,22 +59,16 @@ export function useBpEnrichFor(meta: Meta | null, enabled = true): BpEnrich {
       setState({ id, detail: null, settled: true });
       return;
     }
-    if (cache.has(id)) {
+    if (isSettled(id)) {
       setState({ id, detail: cache.get(id) ?? null, settled: true });
       return;
     }
     setState({ id, detail: null, settled: false });
     let alive = true;
     const timer = window.setTimeout(() => {
-      tmdbDetails(settings.tmdbKey, meta)
-        .then((d) => {
-          cache.set(id, d);
-          if (alive) setState({ id, detail: d, settled: true });
-        })
-        .catch(() => {
-          cache.set(id, null);
-          if (alive) setState({ id, detail: null, settled: true });
-        });
+      void load(settings.tmdbKey, meta).then((detail) => {
+        if (alive) setState({ id, detail, settled: true });
+      });
     }, DWELL_MS);
     return () => {
       alive = false;
