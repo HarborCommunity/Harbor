@@ -122,6 +122,14 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"]) [data-harbor-readi
   letter-spacing: 0.08em;
 }
 
+/* The line over what a title has won is the smallest text on its picture, and lies at the light end. */
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  :is(.harbor-awards-corner .uppercase, [data-harbor-award-line]) {
+  color: color-mix(in srgb, var(--color-ink) 90%, transparent);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+}
+
 /* "1 / 618" says nothing one needs to know. The marks beside it show the place. */
 html[data-theme-card="harbor"]:not([data-big-picture="true"]) [data-harbor-slide-count] {
   display: none;
