@@ -23,6 +23,9 @@ const EYEBROW: Record<RankSource, string> = {
   consensus: "Consensus #1",
 };
 
+const SIZE =
+  "harbor-people-hero relative isolate min-h-[360px] overflow-hidden sm:min-h-[440px] lg:min-h-[560px]";
+const ROOM = "hero-reveal relative max-w-[46rem] px-12 pb-10 pt-40";
 const REVEAL = "animate-in fade-in slide-in-from-bottom-2 duration-250 motion-reduce:animate-none";
 const revealAt = (ms: number): CSSProperties => ({
   animationDelay: `${ms}ms`,
@@ -61,10 +64,10 @@ export function PeopleHero({
   const showSecondary = source === "harbor" || source === "consensus";
 
   return (
-    <section className="harbor-people-hero relative isolate min-h-[360px] overflow-hidden sm:min-h-[440px] lg:min-h-[560px]">
+    <section className={SIZE}>
       <PeopleHeroBackdrop stills={person.stills ?? []} fallback={bg} seed={String(person.id)} />
 
-      <div className="hero-reveal relative max-w-[46rem] px-12 pb-10 pt-40">
+      <div className={ROOM}>
         <span
           aria-hidden
           className="pointer-events-none absolute -bottom-4 start-6 -z-10 opacity-90"
@@ -170,6 +173,39 @@ export function PeopleHero({
                 {t("How this is ranked")}
               </button>
             )}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** Holds the picture's place while a ranking loads: block for block as high as PeopleHero. */
+export function PeopleHeroSkeleton({ scored }: { scored: boolean }) {
+  return (
+    <section aria-hidden className={SIZE}>
+      <div className={ROOM}>
+        <div className="flex flex-col gap-4 rounded-md">
+          <div className="harbor-shimmer h-[17px] w-28" />
+          <div className="flex items-end gap-6 rounded-lg">
+            <div className="harbor-shimmer h-[188px] w-[128px] shrink-0" />
+            <div className="flex min-w-0 flex-1 flex-col gap-3 rounded-md pb-1">
+              <div className="harbor-shimmer h-[clamp(38px,5.2vw,72px)] w-4/5" />
+              <div className="harbor-shimmer h-4 w-2/5" />
+              <div className="harbor-shimmer h-4 w-3/5" />
+            </div>
+          </div>
+          {scored && (
+            <div className="harbor-shimmer h-[calc(clamp(40px,4vw,60px)+46px)] w-64 max-w-full" />
+          )}
+          <div className="flex gap-2 overflow-hidden rounded-md py-1.5">
+            {Array.from({ length: 6 }, (_, i) => (
+              <div key={i} className="harbor-shimmer h-[108px] w-[72px] shrink-0" />
+            ))}
+          </div>
+          <div className="flex gap-3 rounded-full pt-2">
+            <div className="harbor-shimmer h-12 w-44" />
+            <div className="harbor-shimmer h-12 w-40" />
           </div>
         </div>
       </div>
