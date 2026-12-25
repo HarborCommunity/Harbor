@@ -695,6 +695,9 @@ export function setTvPage(key: string): void {
   if (key === currentPage) return;
   returning = openedFrom.has(key);
   currentPage = key;
+  // The menu this page was picked from only had the highlight until the page came.
+  if (menuReturn && document.activeElement === menuReturn) menuReturn.blur();
+  menuReturn = null;
 }
 
 const isOnScreen = (el: HTMLElement) => {
@@ -774,16 +777,20 @@ export function focusTvPageDefault(): void {
 const SETTLE_MS = [60, 250, 700];
 const layerOpeners: { layer: HTMLElement; opener: HTMLElement | null }[] = [];
 let settleTimers: number[] = [];
+let menuReturn: HTMLElement | null = null;
 
 /**
  * Keeps the highlight somewhere useful after OK or Back. A dialog or menu that
  * just opened gets it, closing one gives it back to the control that opened it,
- * and a page that dropped it gets it on its main control.
+ * and a page that dropped it gets it on its main control. A menu item leads to
+ * another page, which gets the highlight once it is there.
  */
-export function settleFocusAfterPress(): void {
+export function settleFocusAfterPress(pressed?: EventTarget | null): void {
   if (!navEnabled || !hasTvNavigationIntent || inputModality !== "keys") return;
   const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const before = topBackLayer();
+  const leads = pressed instanceof Element && isInNav(pressed as HTMLElement);
+  menuReturn = null;
   for (const id of settleTimers) window.clearTimeout(id);
   settleTimers = SETTLE_MS.map((ms, i) =>
     window.setTimeout(() => {
@@ -803,9 +810,10 @@ export function settleFocusAfterPress(): void {
       if (!lost) {
         // The dialog gave the highlight back itself.
         for (let n = layerOpeners.length - 1; n >= 0; n--)
-          if (!layerOpeners[n]!.layer.isConnected) layerOpeners.splice(n, 1);
+          if (!isVisible(layerOpeners[n]!.layer)) layerOpeners.splice(n, 1);
         return;
       }
+      if (leads && !last) return;
       let back: HTMLElement | null = null;
       while (layerOpeners.length) {
         const top = layerOpeners[layerOpeners.length - 1]!;
@@ -813,8 +821,10 @@ export function settleFocusAfterPress(): void {
         back = top.opener ?? back;
         layerOpeners.pop();
       }
-      if (back?.isConnected && isVisible(back)) focusElement(back, "nearest");
-      else if (layer && !layer.matches("[data-search-overlay]")) {
+      if (back?.isConnected && isVisible(back)) {
+        if (leads) menuReturn = back;
+        focusElement(back, "nearest");
+      } else if (layer && !layer.matches("[data-search-overlay]")) {
         const target = initialPageTarget(layer);
         if (target) focusElement(target, "nearest");
       } else if (last && !tvPageReturning()) focusTvPageDefault();
@@ -2051,7 +2061,7 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
 
     const onOpen = (e: MouseEvent) => {
       noteOpened(e.target);
-      settleFocusAfterPress();
+      settleFocusAfterPress(e.target);
     };
     window.addEventListener("keydown", onKeyDown, true);
     window.addEventListener("beforeinput", onBeforeInput, true);

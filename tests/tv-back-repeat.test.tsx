@@ -30,7 +30,7 @@ Object.assign(globalThis, {
 });
 
 // Load after the DOM globals exist; the navigation module touches them on import.
-const { isVisible, settleFocusAfterPress, useKeyboardNavigation } =
+const { isVisible, setTvPage, settleFocusAfterPress, useKeyboardNavigation } =
   await import("../src/lib/keyboard-navigation.ts");
 const { registerChatHistoryDismiss, dismissChatHistory } =
   await import("../src/lib/together/chat-history-dismiss.ts");
@@ -189,5 +189,61 @@ test("a control shown only on wide screens can be reached while it is on screen"
   } finally {
     Object.assign(proto, { getBoundingClientRect, getClientRects });
     bar.remove();
+  }
+});
+
+test("a page picked from a menu that slides away gets the highlight, not the menu's button", async () => {
+  const rect = { x: 9, y: 9, left: 9, top: 9, right: 99, bottom: 49, width: 90, height: 40 };
+  const proto = dom.window.HTMLElement.prototype;
+  const { getBoundingClientRect, getClientRects } = proto;
+  Object.assign(proto, {
+    getBoundingClientRect: () => rect,
+    getClientRects: () => [rect],
+    scrollIntoView: () => {},
+  });
+  const wait = (ms: number) => act(async () => new Promise<void>((done) => setTimeout(done, ms)));
+  let show: (open: boolean) => void = () => {};
+  function Shell() {
+    const [open, setOpen] = React.useState(false);
+    show = setOpen;
+    useKeyboardNavigation({});
+    return (
+      <main>
+        <button onClick={() => setOpen(true)}>Menu</button>
+        <aside style={{ position: "fixed" }} inert={!open} data-back-layer={open ? "" : undefined}>
+          <button onClick={() => setOpen(false)}>Calendar</button>
+        </aside>
+      </main>
+    );
+  }
+  const root = createRoot(document.getElementById("root")!);
+  await act(async () => root.render(<Shell />));
+  const [menu, item] = document.querySelectorAll("button");
+  const held = () => document.activeElement?.textContent;
+  const press = async (button: HTMLElement) => {
+    button.focus();
+    await act(async () => button.click());
+    // Browsers drop the highlight from what becomes inert; jsdom does not.
+    if (button.closest("[inert]")) button.blur();
+  };
+  try {
+    pressEscape(false);
+    setTvPage("home:");
+    await press(menu!);
+    await wait(100);
+    assert.equal(held(), "Calendar", "an opened menu gets the highlight");
+    await press(item!);
+    await wait(300);
+    assert.ok(document.activeElement === document.body, "the page is still on its way");
+    // A page slower than the check finds the highlight free as well.
+    await wait(500);
+    assert.equal(held(), "Menu");
+    setTvPage("calendar:");
+    assert.ok(document.activeElement === document.body);
+    assert.deepEqual(pageErrors, []);
+  } finally {
+    show(false);
+    Object.assign(proto, { getBoundingClientRect, getClientRects });
+    await act(async () => root.unmount());
   }
 });
