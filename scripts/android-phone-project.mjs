@@ -186,7 +186,7 @@ android.sourceSets.getByName("main").java.apply`,
   // window. The limit stays well under the five seconds after which Android calls an app stuck.
   patch(
     "app/src/main/java/app/harbor/MainActivity.kt",
-    "    super.onCreate(savedInstanceState)\n  }",
+    /    super\.onCreate\(savedInstanceState\)\r?\n  \}/,
     `    super.onCreate(savedInstanceState)
     if (savedInstanceState == null) holdStartScreen()
   }
