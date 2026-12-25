@@ -51,6 +51,7 @@ function harness(
     react: React,
     "react/jsx-runtime": jsx,
     "lucide-react": icons,
+    "@/lib/list-removal-question": { confirmListRemoval: async () => true },
     "@/lib/i18n": { useT: () => (s: string) => s },
     "@/lib/anilist/provider": { useAnilist: () => ({ isConnected: connected }) },
     "@/lib/anilist/sync": {

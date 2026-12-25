@@ -5,6 +5,7 @@ import { useAnilist } from "@/lib/anilist/provider";
 import type { AnilistListGroup, AnilistMediaEntry, MediaListStatus } from "@/lib/anilist/types";
 import { RAIL_ORDER } from "@/lib/use-anilist-anime-rails";
 import { useT } from "@/lib/i18n";
+import { confirmListRemoval } from "@/lib/list-removal-question";
 import { AnilistEntryCard } from "./anilist-entry-card";
 import { FilterBar, Grid, type TypeKey } from "./shared";
 
@@ -133,6 +134,7 @@ export function AnilistTab() {
 
   const commitRemove = useCallback(
     async (entry: AnilistMediaEntry) => {
+      if (!(await confirmListRemoval(t, "AniList"))) return;
       setBusyFor(entry.id, true);
       // Removing an entry clears it from every list it was in, so a failure restores all of them.
       const before = groups;
@@ -143,14 +145,14 @@ export function AnilistTab() {
         })),
       );
       try {
-        await deleteListEntry(entry.id);
+        if (!(await deleteListEntry(entry.id))) setGroups(before);
       } catch {
         setGroups(before);
       } finally {
         setBusyFor(entry.id, false);
       }
     },
-    [groups, setBusyFor],
+    [groups, setBusyFor, t],
   );
 
   const statusEntries = useMemo(

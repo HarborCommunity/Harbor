@@ -12,6 +12,7 @@ import episodeHeatmap from "./ko/episode-heatmap";
 import reviews from "./ko/reviews";
 import personWords from "./ko/person-words";
 import simklRemoval from "./ko/simkl-removal";
+import listRemoval from "./ko/list-removal";
 import playOrders from "./ko/play-orders";
 import pickerModern from "./ko/picker-modern";
 import hdrAuto from "./ko/hdr-auto";
@@ -402,6 +403,7 @@ const ko: Record<string, string> = {
   ...reviews,
   ...personWords,
   ...simklRemoval,
+  ...listRemoval,
   ...queueBasket,
   ...smartPicture,
   ...liveWeb,

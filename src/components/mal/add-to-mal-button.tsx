@@ -12,6 +12,7 @@ import {
 import { useMal } from "@/lib/mal/provider";
 import type { MalListStatus } from "@/lib/mal/types";
 import { useT } from "@/lib/i18n";
+import { confirmListRemoval } from "@/lib/list-removal-question";
 import { notifyTrackerStatusChanged, useTrackerStatusVersion } from "@/lib/tracker-status-events";
 
 const STATUS_LABELS: Record<MalListStatus, string> = {
@@ -86,10 +87,11 @@ export function AddToMalButton({ harborId, title }: { harborId: string; title: s
   };
 
   const remove = async () => {
+    setMenuOpen(false);
+    if (!(await confirmListRemoval(t, "MyAnimeList"))) return;
     setBusy(true);
     const prevStatus = status;
     setStatus(null);
-    setMenuOpen(false);
     try {
       if (!(await deleteListEntry(malId))) throw new Error("MyAnimeList did not confirm removal.");
       notifyTrackerStatusChanged();

@@ -12,6 +12,7 @@ import episodeHeatmap from "./ar/episode-heatmap";
 import reviews from "./ar/reviews";
 import personWords from "./ar/person-words";
 import simklRemoval from "./ar/simkl-removal";
+import listRemoval from "./ar/list-removal";
 import playOrders from "./ar/play-orders";
 import pickerModern from "./ar/picker-modern";
 import hdrAuto from "./ar/hdr-auto";
@@ -459,6 +460,7 @@ const ar: Record<string, string> = {
   ...reviews,
   ...personWords,
   ...simklRemoval,
+  ...listRemoval,
   ...queueBasket,
   ...smartPicture,
   ...liveWeb,

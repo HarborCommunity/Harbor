@@ -5,6 +5,7 @@ import { useMal } from "@/lib/mal/provider";
 import type { MalListEntry, MalListStatus } from "@/lib/mal/types";
 import { MAL_RAIL_ORDER } from "@/lib/use-mal-anime-rails";
 import { useT } from "@/lib/i18n";
+import { confirmListRemoval } from "@/lib/list-removal-question";
 import { MalEntryCard } from "./mal-entry-card";
 import { FilterBar, Grid, type TypeKey } from "./shared";
 
@@ -120,19 +121,16 @@ export function MalTab() {
 
   const commitRemove = useCallback(
     async (entry: MalListEntry) => {
+      if (!(await confirmListRemoval(t, "MyAnimeList"))) return;
       setBusyFor(entry.anime.id, true);
       setEntries((prev) => prev.filter((e) => e.anime.id !== entry.anime.id));
-      try {
-        await deleteListEntry(entry.anime.id);
-      } catch {
+      if (!(await deleteListEntry(entry.anime.id)))
         setEntries((prev) =>
           prev.some((e) => e.anime.id === entry.anime.id) ? prev : [...prev, entry],
         );
-      } finally {
-        setBusyFor(entry.anime.id, false);
-      }
+      setBusyFor(entry.anime.id, false);
     },
-    [setBusyFor],
+    [setBusyFor, t],
   );
 
   const matching = useMemo(() => {

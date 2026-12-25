@@ -33,6 +33,7 @@ import {
 } from "@/lib/simkl/list-status";
 import { useSimkl } from "@/lib/simkl/provider";
 import { simklRemovalQuestion } from "@/lib/simkl/removal-question";
+import { listRemovalQuestion } from "@/lib/list-removal-question";
 import type { SimklTarget } from "@/lib/simkl/types";
 import { useBpT } from "./bp-i18n";
 
@@ -149,6 +150,7 @@ function useBpSimkl(
 }
 
 function useBpAnilist(harborId: string, enabled: boolean): BpTracker | null {
+  const t = useBpT();
   const { isConnected } = useAnilist();
   const [mediaId, setMediaId] = useState<number | null>(null);
   const [entryId, setEntryId] = useState<number | null>(null);
@@ -192,7 +194,7 @@ function useBpAnilist(harborId: string, enabled: boolean): BpTracker | null {
     const prev = status;
     setStatus(null);
     void anilistDelete(entryId)
-      .then(() => setEntryId(null))
+      .then((gone) => (gone ? setEntryId(null) : setStatus(prev)))
       .catch(() => setStatus(prev));
   }, [entryId, status]);
 
@@ -206,10 +208,12 @@ function useBpAnilist(harborId: string, enabled: boolean): BpTracker | null {
     choices: ANILIST_ORDER.map((s) => ({ id: s, label: ANILIST_LABELS[s] })),
     set,
     remove: entryId != null ? remove : null,
+    removeQuestion: listRemovalQuestion(t, "AniList"),
   };
 }
 
 function useBpMal(harborId: string, enabled: boolean): BpTracker | null {
+  const t = useBpT();
   const { isConnected } = useMal();
   const [malId, setMalId] = useState<number | null>(null);
   const [status, setStatus] = useState<MalListStatus | null>(null);
@@ -249,7 +253,9 @@ function useBpMal(harborId: string, enabled: boolean): BpTracker | null {
     if (malId == null) return;
     const prev = status;
     setStatus(null);
-    void malDelete(malId).catch(() => setStatus(prev));
+    void malDelete(malId).then((gone) => {
+      if (!gone) setStatus(prev);
+    });
   }, [malId, status]);
 
   if (!isConnected || !enabled || malId == null) return null;
@@ -262,6 +268,7 @@ function useBpMal(harborId: string, enabled: boolean): BpTracker | null {
     choices: MAL_ORDER.map((s) => ({ id: s, label: MAL_LABELS[s] })),
     set,
     remove: status ? remove : null,
+    removeQuestion: listRemovalQuestion(t, "MyAnimeList"),
   };
 }
 

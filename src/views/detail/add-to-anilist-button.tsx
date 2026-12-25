@@ -16,6 +16,7 @@ import { useAnilist } from "@/lib/anilist/provider";
 import { resolveAnilistMediaIdStrict } from "@/lib/anilist/sync";
 import type { MediaListStatus } from "@/lib/anilist/types";
 import { useT } from "@/lib/i18n";
+import { confirmListRemoval } from "@/lib/list-removal-question";
 import { notifyTrackerStatusChanged, useTrackerStatusVersion } from "@/lib/tracker-status-events";
 
 const STATUS_LABELS: Record<MediaListStatus, string> = {
@@ -160,6 +161,7 @@ export function AddToAnilistButton({ harborId, title }: { harborId: string; titl
 
   const remove = async () => {
     if (entryId == null || busy) return;
+    if (!(await confirmListRemoval(t, "AniList"))) return;
     setActionError(null);
     setBusy(true);
     const prevStatus = status;

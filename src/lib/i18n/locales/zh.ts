@@ -12,6 +12,7 @@ import episodeHeatmap from "./zh/episode-heatmap";
 import reviews from "./zh/reviews";
 import personWords from "./zh/person-words";
 import simklRemoval from "./zh/simkl-removal";
+import listRemoval from "./zh/list-removal";
 import playOrders from "./zh/play-orders";
 import pickerModern from "./zh/picker-modern";
 import hdrAuto from "./zh/hdr-auto";
@@ -396,6 +397,7 @@ const zh: Record<string, string> = {
   ...reviews,
   ...personWords,
   ...simklRemoval,
+  ...listRemoval,
   ...queueBasket,
   ...smartPicture,
   ...liveWeb,

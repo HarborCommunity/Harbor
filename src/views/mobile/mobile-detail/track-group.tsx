@@ -3,6 +3,7 @@ import { Ban, Check, ChevronDown, Clock, Eye, Pause, Repeat, Trash2 } from "luci
 import type { RemoteLibraryAction, RemoteTrackers } from "@/lib/remote/protocol";
 import { useT } from "@/lib/i18n";
 import { simklRemovalQuestion } from "@/lib/simkl/removal-question";
+import { listRemovalQuestion } from "@/lib/list-removal-question";
 import { Group, SheetRow } from "./sheet-ui";
 
 type TrackerId = "simkl" | "anilist" | "mal";
@@ -15,7 +16,11 @@ type StatusOption = {
   remove?: boolean;
 };
 
-type TrackerRow = { id: TrackerId; name: string; options: StatusOption[] };
+type TrackerRow = {
+  id: TrackerId;
+  name: "Simkl" | "AniList" | "MyAnimeList";
+  options: StatusOption[];
+};
 
 function statusIcon(label: string): ReactNode {
   switch (label) {
@@ -129,8 +134,6 @@ export function TrackGroup({
 
   if (rows.length === 0) return null;
 
-  const question = simklRemovalQuestion(t);
-
   const pick = (row: TrackerRow, opt: StatusOption) => {
     setAsking(null);
     const sent = send(opt.op);
@@ -157,6 +160,8 @@ export function TrackGroup({
           const isOpen = open === row.id;
           const pickedKey = chosen[row.id];
           const picked = row.options.find((o) => o.key === pickedKey);
+          const question =
+            row.name === "Simkl" ? simklRemovalQuestion(t) : listRemovalQuestion(t, row.name);
           const sub = picked
             ? picked.remove
               ? t("Not tracked")
@@ -214,12 +219,10 @@ export function TrackGroup({
                           <Check size={18} strokeWidth={2.6} className="text-accent" />
                         ) : undefined
                       }
-                      onClick={() =>
-                        opt.remove && row.id === "simkl" ? setAsking(opt) : pick(row, opt)
-                      }
+                      onClick={() => (opt.remove ? setAsking(opt) : pick(row, opt))}
                     />
                   ))}
-                  {asking && row.id === "simkl" && (
+                  {asking && (
                     <div
                       role="alertdialog"
                       aria-label={question.title}
