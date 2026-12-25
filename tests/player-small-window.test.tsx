@@ -17,14 +17,19 @@ const OWN = "1600x1000";
 const SMALL = "480x320";
 
 /** A film in Harbor on a desktop; without one, Harbor shows a page. */
-async function film(t: TestContext, pipBehavior: "resize" | "native" = "resize") {
+async function film(
+  t: TestContext,
+  pipBehavior: "resize" | "native" = "resize",
+  /** Harbor shows a page with a broadcast on it. */
+  { isDocked = false } = {},
+) {
   const windows = desktopWindows(OWN, SMALL);
   const refusals: string[] = [];
   let player!: ReturnType<typeof usePipMode>;
   let setPlays!: (plays: boolean) => void;
   let setIsBroken!: (isBroken: boolean) => void;
   const Film = () => {
-    player = usePipMode({ bridgeRef: { current: null }, setChromeHidden() {} });
+    player = usePipMode({ bridgeRef: { current: null }, setChromeHidden() {}, isDocked });
     const [isBroken, set] = useState(false);
     setIsBroken = set;
     if (isBroken) throw new Error("the player broke");
@@ -35,7 +40,7 @@ async function film(t: TestContext, pipBehavior: "resize" | "native" = "resize")
     const [plays, set] = useState(false);
     setPlays = set;
     useEffect(() => update({ pipBehavior }), [update]);
-    useWholeWindow(!plays);
+    useWholeWindow(!plays || isDocked);
     return plays ? <Film /> : null;
   };
   const page = await renderElement(
@@ -52,10 +57,12 @@ async function film(t: TestContext, pipBehavior: "resize" | "native" = "resize")
     await act(turns);
   };
   const asked: string[] = [];
+  let onAsked = (_command: string) => {};
   // Only now: the settings around the film want more of a desktop than its windows.
   mockIPC(
     (command) => {
       asked.push(command);
+      onAsked(command);
       if (refusals[0] === command) throw new Error(`no ${refusals.shift()}`);
       return windows.does[command]?.() ?? null;
     },
@@ -73,7 +80,10 @@ async function film(t: TestContext, pipBehavior: "resize" | "native" = "resize")
     leaves: () => step(() => setPlays(false)),
     breaks: () => step(() => setIsBroken(true)),
     /** The new page does this first. */
-    isLoadedAnew: () => step(endFilmOfPageBefore),
+    isLoadedAnew: (meanwhile: typeof onAsked = () => {}) => {
+      onAsked = meanwhile;
+      return step(endFilmOfPageBefore);
+    },
     asked,
     /** The desktop does not do this one, once. */
     refuses: (command: string) => void refusals.push(command),
@@ -140,6 +150,25 @@ test("a film of the page before ends although its window does not go", async (t)
   await harbor.isLoadedAnew();
   assert.equal(harbor.size(), OWN);
   assert.ok(harbor.asked.includes("mpv_stop"));
+});
+
+test("a film that has begun since is not the one of the page before", async (t) => {
+  const harbor = await film(t);
+  let now = 0;
+  t.mock.method(performance, "now", () => now);
+  await harbor.isLoadedAnew((command) => {
+    if (command === "window_pip_exit") now = 2_500;
+  });
+  assert.ok(harbor.asked.includes("window_pip_exit"));
+  assert.ok(!harbor.asked.includes("mpv_stop"));
+});
+
+test("a small Harbor is whole again when the broadcast on its page goes", async (t) => {
+  const harbor = await film(t, "resize", { isDocked: true });
+  await harbor.press();
+  assert.equal(harbor.size(), SMALL);
+  await harbor.leaves();
+  assert.equal(harbor.size(), OWN);
 });
 
 test("after a small window that did not come the next press asks for it again", async (t) => {

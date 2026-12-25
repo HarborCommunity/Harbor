@@ -24,7 +24,7 @@ import "@/lib/cw-derived-caches";
 import "@/index.css";
 import "flag-icons/css/flag-icons.min.css";
 import { markBrokenPictures } from "@/lib/broken-pictures";
-import { endFilmOfPageBefore } from "@/lib/player/page-before";
+import { endFilmOfPageBefore, LAST_FILM_MS } from "@/lib/player/page-before";
 import { startTaskbarProgress } from "@/lib/download/taskbar-progress";
 import { completeBetaReturnPreferences } from "@/lib/updater/beta-return";
 import { proactiveStorageCleanup } from "@/lib/storage-recovery";
@@ -332,7 +332,7 @@ async function mount() {
   // Before the app is there: it may start a film at once, which must not be the one that ends.
   const lastFilmPromise =
     !isAuxWindow && !isRemote
-      ? withBootWatchdog("last-film", endFilmOfPageBefore(), 2_000)
+      ? withBootWatchdog("last-film", endFilmOfPageBefore(), LAST_FILM_MS)
       : undefined;
   const awardsPromise = withBootWatchdog(
     "awards",

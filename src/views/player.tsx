@@ -336,6 +336,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     onDetach: () => setPipDocked(true),
     onReattach: () => setPipDocked(false),
     onStop: () => closePlayerRef.current(),
+    isDocked: docked,
   });
   const { slowLoad, transcodedUrl, sourceError, placeMs, clearSourceError } = useAutoRetry({
     bridgeRef,

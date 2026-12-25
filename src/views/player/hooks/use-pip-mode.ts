@@ -19,8 +19,10 @@ export function usePipMode(params: {
   onReattach?: () => void;
   /** The viewer stops the film in its own window. */
   onStop?: () => void;
+  /** A broadcast on a page of Harbor. */
+  isDocked: boolean;
 }) {
-  const { bridgeRef, setChromeHidden, onDetach, onReattach, onStop } = params;
+  const { bridgeRef, setChromeHidden, onDetach, onReattach, onStop, isDocked } = params;
   const { settings } = useSettings();
   const onDetachRef = useRef(onDetach);
   onDetachRef.current = onDetach;
@@ -28,6 +30,8 @@ export function usePipMode(params: {
   onReattachRef.current = onReattach;
   const onStopRef = useRef(onStop);
   onStopRef.current = onStop;
+  const isDockedRef = useRef(isDocked);
+  isDockedRef.current = isDocked;
   const isLeaving = useRef(false);
   // Detached moves the live surface into its own window; resize shrinks Harbor itself.
   const detached = settings.pipBehavior === "native";
@@ -125,8 +129,9 @@ export function usePipMode(params: {
       unlistenDetached = [];
       unlistenEntered = null;
       unlistenExited = null;
-      // Its own window goes with the film. A small Harbor stays for the next episode, see App.tsx.
-      if (!isHarborSmall()) void giveWindowBack().catch(() => {});
+      // Its own window goes with the film. A small Harbor stays for the next episode, see App.tsx,
+      // but the page below a broadcast needs the room.
+      if (!isHarborSmall() || isDockedRef.current) void giveWindowBack().catch(() => {});
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
