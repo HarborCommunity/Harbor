@@ -24,7 +24,12 @@ const everywhere: Record<string, unknown> = {
   "react-dom": reactDom,
   "@/lib/i18n": { useT: () => (text: string) => text, isRtl: () => false, useUiLanguage: nothing },
   "@/lib/view": { useView: () => ({ openMeta: noop, openPicker: noop }) },
-  "@/lib/visibility": { observe: () => noop, usePageVisible: () => true },
+  "@/lib/visibility": {
+    observe: () => noop,
+    usePageVisible: () => true,
+    useInViewport: () => true,
+  },
+  "@/lib/use-drag-scroll": { useDragScroll: () => ({ ref: { current: null }, handlers: {} }) },
   "@/lib/profiles": { useProfiles: () => ({}) },
   "@/lib/settings": { useSettings: () => ({ settings: { aiSearchKey: "", aiGroqKey: "" } }) },
   "@/lib/search-context": {
@@ -53,6 +58,9 @@ const everywhere: Record<string, unknown> = {
   "./game-access": { useGameAccess: () => ({ saved: [], save: noop }) },
   "@/lib/games/rom-presentation": { romConsoleNames: () => [], romPreview: nothing },
   "./sports-card": { SportsCard: () => <button data-game /> },
+  "@/lib/sports/esports-catalog": { ESPORTS_GAMES: [] },
+  "@/lib/sports/hub-cache": { gameKey: (game: { id: string }) => game.id },
+  "./use-artwork": { useSportsArtwork: () => ({}) },
 };
 /** The listed stand-ins; everything else a module imports draws and does nothing. */
 const imports = new Proxy(everywhere, {
@@ -80,6 +88,20 @@ const films = Array.from({ length: 4 }, (_, i) => ({
   background: "https://art.test/back.jpg",
   authors: [],
   genres: [],
+}));
+
+const sides = [
+  { id: "a", name: "Side A" },
+  { id: "b", name: "Side B" },
+];
+const matches = films.map(({ id }) => ({
+  id,
+  state: "live",
+  event: { name: id },
+  teams: sides,
+  home: sides[0],
+  away: sides[1],
+  streams: [],
 }));
 
 const pictures: [file: string, part: string, props: Record<string, unknown>][] = [
@@ -119,6 +141,9 @@ const others: typeof pictures = [
       score: nothing,
     },
   ],
+  ["views/sports/hub-carousel.tsx", "HubCarousel", { games: matches, active: true }],
+  ["views/sports/hero-carousel.tsx", "SportsHeroCarousel", { games: matches }],
+  ["views/sports/esports-hero.tsx", "EsportsHero", { matches, active: true }],
 ];
 /** Longer than any of them shows one picture. */
 const A_TURN = 30_000;

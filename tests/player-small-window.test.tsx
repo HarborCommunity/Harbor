@@ -124,7 +124,9 @@ for (const pipBehavior of ["resize", "native"] as const)
     await harbor.press();
     await harbor.isLoadedAnew();
     assert.deepEqual([harbor.size(), harbor.floats()], [OWN, false]);
-    assert.equal(harbor.asked.at(-1), "mpv_stop");
+    const { asked } = harbor;
+    // Without a film its own window cannot be taken away.
+    assert.ok(asked.lastIndexOf("mpv_stop") > asked.lastIndexOf("pip_window_exit"));
   });
 
 test("a second press that comes before the page has heard of the first gives the window back", async (t) => {
