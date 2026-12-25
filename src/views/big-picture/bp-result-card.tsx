@@ -84,6 +84,7 @@ function resultFace(
       data-bp-focusable
       data-bp-tile
       data-bp-result-card
+      data-bp-on-art=""
       style={width ? { width, flexShrink: 0 } : undefined}
       data-bp-restore-key={meta.id}
       data-bp-autofocus={autofocus ? "true" : undefined}

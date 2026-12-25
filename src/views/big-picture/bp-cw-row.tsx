@@ -166,6 +166,7 @@ export function BpCwCard({
       type="button"
       data-bp-focusable
       data-bp-tile="wide"
+      data-bp-on-art=""
       data-bp-autofocus={autofocus ? "true" : undefined}
       data-bp-restore-key={item._id}
       ref={(el) => {

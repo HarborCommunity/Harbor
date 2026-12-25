@@ -333,6 +333,7 @@ export function BpConnecting({
       ref={rootRef}
       data-bp-root
       data-bp-connect
+      data-bp-on-art=""
       data-bp-overlay={showing ? "true" : undefined}
       role="dialog"
       aria-modal="true"
