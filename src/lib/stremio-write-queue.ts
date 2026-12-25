@@ -7,7 +7,7 @@ import {
 import { isNuvioProviderActive } from "./active-profile-id";
 import { withItemLock } from "./stremio-item-lock";
 import { recordAfter, type Play } from "./stremio-play-record";
-import { stremioSignIns } from "./stremio-session";
+import { isMadeUpAccount, stremioSignIns } from "./stremio-session";
 import { setItemOrThrow } from "./storage-recovery";
 
 const KEY = "harbor.stremio.write-queue.v1";
@@ -18,7 +18,7 @@ type PutAway = { id: string; at: string; stoodAt: { season: number; episode: num
 /** What waits of one title: a change of its record, and then what was done with it, in that order. */
 type Pending = {
   authKey: string;
-  /** Whose account it is. The next sign-in brings another key. */
+  /** Whose account it is, or the profile when nobody knows. The next sign-in brings another key. */
   user?: string;
   item?: LibraryItem;
   /** The episode ticks the account had before this change. Missing in entries of older versions. */
@@ -49,8 +49,15 @@ function isPutAway(play: Play | PutAway): play is PutAway {
   return "stoodAt" in play;
 }
 
+/** Whose a key was, also after another sign-in has taken its place. */
+const owners = new Map<string, string>();
+/** Somebody whose account is not known: whoever is next in that profile. */
+const inProfile = (id: string) => `profile:${id}`;
+
 function userOf(authKey: string): string | undefined {
-  return stremioSignIns().find((one) => one.authKey === authKey)?.user;
+  for (const { authKey: key, user, profileId } of stremioSignIns())
+    owners.set(key, user && !isMadeUpAccount(user) ? user : inProfile(profileId));
+  return owners.get(authKey);
 }
 
 function mtimeMs(item: Pick<LibraryItem, "_mtime"> | null | undefined): number {
@@ -84,13 +91,15 @@ function followSignIns(): void {
   for (const [key, pending] of queue) {
     const { authKey, user } = pending;
     if (!user || signIns.some((one) => one.authKey === authKey)) continue;
-    const next = signIns.find((one) => one.user === user);
+    const next = signIns.find((one) => [one.user, inProfile(one.profileId)].includes(user));
     if (!next) continue;
     const nextKey = queueKey(next.authKey, idOf(pending)!);
     const since = queue.get(nextKey);
     // A change of the record that waits there is sent first.
     if (since?.item) continue;
-    const plays = [...(pending.plays ?? []), ...(since?.plays ?? [])];
+    const plays = [...(pending.plays ?? []), ...(since?.plays ?? [])].sort(
+      (one, other) => Date.parse(one.at) - Date.parse(other.at),
+    );
     queue.delete(key);
     queue.set(nextKey, { ...pending, authKey: next.authKey, ...(plays.length > 0 && { plays }) });
   }

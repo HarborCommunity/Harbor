@@ -92,6 +92,12 @@ const refusal = () => Response.json({ error: { message: "Session does not exist"
 /** Stremio has ended that sign-in. */
 const ends = (ended: string) =>
   first(async (_address, { authKey }) => (authKey === ended ? refusal() : undefined));
+/** The profiles on this PC. */
+const live = (...ids: string[]) =>
+  localStorage.setItem(
+    "harbor.profiles.v1",
+    JSON.stringify({ activeId: "one", profiles: ids.map((id) => ({ id, name: id })) }),
+  );
 const signIn = (authKey: string, person = "one", user = "u") =>
   localStorage.setItem(stremioSessionKey(person), JSON.stringify({ authKey, user: { _id: user } }));
 
@@ -299,6 +305,8 @@ for (const answers of [false, true])
     await flushWriteQueue();
     const { timeOffset, watched, timesWatched } = inAccount(library);
     assert.deepEqual([timeOffset, watched, timesWatched], [0, before.state.watched, 3]);
+    // Other devices only fetch what has a new time.
+    assert.equal(library.items.get("tt1")!._mtime, at(1));
   });
 
 test("a card that is played once more after it was put away has its new place, and its episodes", async () => {
@@ -427,13 +435,91 @@ test("it does not go into the account of somebody else who signs in", async () =
   assert.deepEqual([library.writes, waits()], [0, true]);
 });
 
+test("a change that is refused after the sign-in has ended goes along with the next one too", async () => {
+  const library = stremioLibrary(record(-60));
+  ends("made-up");
+  notePlay("made-up", play(0));
+  localStorage.removeItem(stremioSessionKey("one"));
+  const ticked = record(1, { watched: "tt1:1:4:4:more-ticks" }) as unknown as LibraryItem;
+  await cloudLibraryPut("made-up", ticked, { ticksBefore: "tt1:1:3:3:some-ticks" });
+  signIn("the-next");
+  await flushWriteQueue();
+  const { watched, timeOffset } = inAccount(library);
+  assert.deepEqual([watched, timeOffset], ["tt1:1:4:4:more-ticks", 600_000]);
+});
+
+test("nor does the last save of a film stay behind, made after somebody signed in again", async () => {
+  const library = stremioLibrary(record(-60));
+  ends("made-up");
+  notePlay("made-up", play(0));
+  signIn("the-next");
+  notePlay("made-up", play(1, { positionMs: 660_000 }));
+  await flushWriteQueue();
+  assert.deepEqual([inAccount(library).timeOffset, waits()], [660_000, false]);
+});
+
+test("whose id an older Harbor made up has their next sign-in in the same profile", async () => {
+  const library = stremioLibrary(record(-60));
+  live("one", "two");
+  signIn("made-up", "one", "stremio:made-up");
+  ends("made-up");
+  notePlay("made-up", play(0));
+  localStorage.removeItem(stremioSessionKey("one"));
+  signIn("of-two", "two", "somebody-else");
+  await flushWriteQueue();
+  assert.equal(library.writes, 0);
+  signIn("the-next");
+  await flushWriteQueue();
+  assert.equal(inAccount(library).timeOffset, 600_000);
+});
+
+test("it finds the next sign-in among people without one, and with a broken one", async () => {
+  const library = stremioLibrary(record(-60));
+  ends("made-up");
+  notePlay("made-up", play(0));
+  live("nobody", "broken", "half", "one");
+  localStorage.setItem(stremioSessionKey("broken"), "{");
+  localStorage.setItem(stremioSessionKey("half"), JSON.stringify({ user: { _id: "u" } }));
+  signIn("the-next");
+  await flushWriteQueue();
+  assert.equal(inAccount(library).timeOffset, 600_000);
+});
+
+test("two people have one account, and one of them signs out: all they played counts as it came", async () => {
+  const library = stremioLibrary(record(-60));
+  live("one", "two");
+  signIn("of-two", "two");
+  await away(library, () => {
+    notePlay("made-up", play(0, over));
+    notePlay("of-two", play(5, { ...over, videoId: "tt1:1:5" }));
+    notePlay("made-up", play(10, { videoId: "tt1:1:6" }));
+  });
+  localStorage.removeItem(stremioSessionKey("one"));
+  await flushWriteQueue();
+  const { video_id, timesWatched } = inAccount(library);
+  assert.deepEqual([video_id, timesWatched, waits()], ["tt1:1:6", 5, false]);
+});
+
+test("nor is a change lost that waits for the one who stays", async () => {
+  const library = stremioLibrary(record(-60));
+  live("one", "two");
+  signIn("of-two", "two");
+  await away(library, async () => {
+    const ticked = record(5, { watched: "tt1:1:4:4:more-ticks" }) as unknown as LibraryItem;
+    await cloudLibraryPut("of-two", ticked, { ticksBefore: "tt1:1:3:3:some-ticks" });
+    notePlay("made-up", play(10));
+  });
+  localStorage.removeItem(stremioSessionKey("one"));
+  ends("made-up");
+  await flushWriteQueue();
+  await flushWriteQueue();
+  const { watched, timeOffset } = inAccount(library);
+  assert.deepEqual([watched, timeOffset], ["tt1:1:4:4:more-ticks", 600_000]);
+});
+
 test("of two people with the same account the one who played last counts", async () => {
   const library = stremioLibrary(record(-60));
-  const profiles = [
-    { id: "one", name: "One", isPrimary: true },
-    { id: "two", name: "Two" },
-  ];
-  localStorage.setItem("harbor.profiles.v1", JSON.stringify({ activeId: "one", profiles }));
+  live("one", "two");
   signIn("of-two", "two");
   await away(library, () => {
     notePlay("made-up", play(0));
@@ -462,7 +548,31 @@ test("an account that does not answer is asked once, however many titles wait", 
   assert.deepEqual([...library.items.keys()].sort(), titles);
 });
 
-for (const refused of ["/datastoreGet", "/datastorePut"])
+test("a title is asked for once, also when it is sent from two sides at the same moment", async () => {
+  const library = stremioLibrary();
+  await away(library, playAll);
+  await Promise.all([flushWriteQueue(), flushWriteQueue()]);
+  assert.deepEqual(library.asked.sort(), titles);
+});
+
+test("a play that comes while the account stays silent is the one that waits", async () => {
+  const library = stremioLibrary(record(-60));
+  await away(library, () => notePlay("made-up", play(0)));
+  const answersAgain = first(async () => {
+    notePlay("made-up", play(5, { videoId: "tt1:1:5" }));
+    throw new TypeError("Failed to fetch");
+  });
+  await flushWriteQueue();
+  answersAgain();
+  await flushWriteQueue();
+  assert.equal(inAccount(library).video_id, "tt1:1:5");
+});
+
+// Without a record it cannot be told whether the account is silent, so the others wait for the next pass.
+for (const [refused, passes] of [
+  ["/datastoreGet", 2],
+  ["/datastorePut", 1],
+] as const)
   test(`a title that is refused at ${refused} does not hold up the others`, async () => {
     const library = stremioLibrary();
     await away(library, playAll);
@@ -470,8 +580,7 @@ for (const refused of ["/datastoreGet", "/datastorePut"])
       const id = ids?.[0] ?? changes?.[0]._id;
       return address.endsWith(refused) && id === "tt1" ? refusal() : undefined;
     });
-    await flushWriteQueue();
-    await flushWriteQueue();
+    for (let pass = 0; pass < passes; pass += 1) await flushWriteQueue();
     assert.deepEqual([...library.items.keys()].sort(), ["tt2", "tt3"]);
     assert.equal(line().length, 1);
   });

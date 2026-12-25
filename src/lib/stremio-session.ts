@@ -33,6 +33,9 @@ function rosterProfileIds(): string[] {
   }
 }
 
+/** An older Harbor made up an id when Stremio did not say who had signed in. */
+export const isMadeUpAccount = (id: string) => id.startsWith("stremio:");
+
 /** Every sign-in on this PC, and whose account it is. */
 export function stremioSignIns(): { profileId: string; authKey: string; user?: string }[] {
   return rosterProfileIds().flatMap((profileId) => {

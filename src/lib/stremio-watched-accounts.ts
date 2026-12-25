@@ -1,4 +1,5 @@
 import { setItemWithRecoveryDetailed } from "./storage-recovery";
+import { isMadeUpAccount } from "./stremio-session";
 
 /**
  * What was watched in a profile, of which Stremio has only a part. The profile's id follows each
@@ -27,17 +28,13 @@ const WATCHED: Record<string, string | null> = {
   "harbor.watchlist.v1": null,
 };
 
-/**
- * An older Harbor made up an id when Stremio did not say who had signed in. Whoever is next in that
- * profile gets those things back.
- */
-const isMadeUp = (accountId: string) => accountId.startsWith("stremio:");
+/** Whoever is next in that profile gets those things back. */
 const UNKNOWN = "unknown";
 
 type Store = { here: string; aside: string; undoneBy: string | null };
 
 function storesOf(profileId: string, accountId: string): Store[] {
-  const owner = `${profileId}.of.${isMadeUp(accountId) ? UNKNOWN : accountId}`;
+  const owner = `${profileId}.of.${isMadeUpAccount(accountId) ? UNKNOWN : accountId}`;
   return Object.entries(WATCHED).map(([name, undoneBy]) => ({
     here: `${name}.${profileId}`,
     aside: `${name}.${owner}`,
