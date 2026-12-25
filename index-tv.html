@@ -62,23 +62,21 @@
     <link rel="preconnect" href="https://api.strem.io" crossorigin />
     <link rel="dns-prefetch" href="https://www.omdbapi.com" />
     <link rel="dns-prefetch" href="https://www.youtube-nocookie.com" />
-    <!-- media=print keeps these two off the render-blocking path. A remote
-         stylesheet blocks the first paint of the whole document, and on a stick
-         over wifi that was 1.5s of held frames before the boot splash below
-         could show. Nothing paints text until React mounts seconds later, so
-         the swap always lands long before a glyph is needed. -->
-    <link
-      href="https://api.fontshare.com/v2/css?f[]=sentient@400,500,600,700,401,501,601,701&f[]=switzer@400,500,600,700&f[]=general-sans@400,500,600,700&f[]=cabinet-grotesk@400,500,700,800&display=swap"
-      rel="stylesheet"
-      media="print"
-      onload="this.media = 'all'"
-    />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Fraunces:ital,opsz,wght@0,9..144,100..900;1,9..144,100..900&family=Vazirmatn:wght@100..900&family=Inter:wght@100..900&family=IBM+Plex+Sans:wght@100..700&family=Plus+Jakarta+Sans:wght@100..800&family=Fredoka:wght@300..700&display=swap"
-      rel="stylesheet"
-      media="print"
-      onload="this.media = 'all'"
-    />
+    <script>
+      // Added by a script to keep these two off the render-blocking path. A remote stylesheet
+      // blocks the first paint of the whole document, and on a stick over wifi that was 1.5s of
+      // held frames before the boot splash below could show. The app's policy refuses an onload in
+      // the tag. Nothing paints text until React mounts seconds later.
+      [
+        "https://api.fontshare.com/v2/css?f[]=sentient@400,500,600,700,401,501,601,701&f[]=switzer@400,500,600,700&f[]=general-sans@400,500,600,700&f[]=cabinet-grotesk@400,500,700,800&display=swap",
+        "https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Fraunces:ital,opsz,wght@0,9..144,100..900;1,9..144,100..900&family=Vazirmatn:wght@100..900&family=Inter:wght@100..900&family=IBM+Plex+Sans:wght@100..700&family=Plus+Jakarta+Sans:wght@100..800&family=Fredoka:wght@300..700&display=swap",
+      ].forEach(function (href) {
+        var sheet = document.createElement("link");
+        sheet.rel = "stylesheet";
+        sheet.href = href;
+        document.head.appendChild(sheet);
+      });
+    </script>
     <style>
       html,
       body,
