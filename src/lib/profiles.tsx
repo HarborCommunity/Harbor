@@ -24,7 +24,7 @@ import { deleteProfileBgImage } from "./theme-storage";
 // whole sync layer in from the profile provider is how a cycle gets built by accident.
 import { configureRosterStore } from "./profile-sync/roster-store";
 import { noteProfileDeleted } from "./profile-sync/roster-section";
-import { refuseProfileSelect } from "./profile-sync/profile-lock";
+import { isProfileLocked, refuseProfileSelect } from "./profile-sync/profile-lock";
 import type { LocalProfileLike } from "./profile-sync/types";
 import type { NuvioProfile } from "./nuvio/nuvio-types";
 import { loadNuvioState } from "./nuvio/nuvio-client";
@@ -865,11 +865,17 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
       const next = change(stateRef.current);
       if (next.activeId !== stateRef.current.activeId) {
         openInStore(next);
+        // Nobody chose this one, so a PIN is asked as at the start.
+        if (isProfileLocked(next.profiles.find((p) => p.id === next.activeId))) {
+          clearSessionUnlocks();
+          setPickerViewState({ kind: "list" });
+          setPickerOpen(true);
+        }
       }
       removedRef.current.push(...removed);
       setState(change);
     },
-    [],
+    [clearSessionUnlocks],
   );
 
   // When switching account provider mode (Stremio <-> Nuvio), clear unlock state and force "Who's watching?"
