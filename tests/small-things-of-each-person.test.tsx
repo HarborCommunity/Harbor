@@ -1,0 +1,178 @@
+import assert from "node:assert/strict";
+import test, { type TestContext } from "node:test";
+import { useState, type ReactNode } from "react";
+import { json } from "./helpers/flaky-service.ts";
+import { openHarbor } from "./helpers/harbor-page.tsx";
+import { act } from "./helpers/picker-dom.tsx";
+import { wholePage } from "./helpers/whole-page.tsx";
+import { settle } from "./helpers/window-keys.tsx";
+
+const { setMovieWatchedLocal } = await import("@/lib/movie-watched");
+const { useProfiles } = await import("@/lib/profiles");
+const { getPartyInviteState, refreshPartyInvites } =
+  await import("@/lib/social/party-invite-store");
+const { useLibraryWatchedBreakdown } = await import("@/lib/social/stats-sync");
+const { stremioSessionKey } = await import("@/lib/stremio-session");
+const { useWhoIsThere } = await import("@/lib/who-is-there");
+const { useMentionSuggest } = await import("@/views/profile/mention-picker");
+const { ProfileHoverCard } = await import("@/views/profile/user-hover-card");
+
+type Person = "anna" | "ben";
+let households = 0;
+const film = { id: "tt9200001", type: "movie", name: "A film" };
+
+/** Anna and Ben each have a Harbor account and one of Stremio, and both have saved `film`. Anna is there and has `page` open. `answer` is the net. */
+async function household(
+  t: TestContext,
+  page: ReactNode,
+  answer: (address: string, of: Person | null, body: any) => unknown = () => ({}),
+) {
+  households += 1;
+  const ids = { anna: `s-anna-${households}`, ben: `s-ben-${households}` };
+  const waiting: (() => void)[] = [];
+  let profiles!: ReturnType<typeof useProfiles>;
+  function House() {
+    profiles = useProfiles();
+    return wholePage(page);
+  }
+  globalThis.fetch = (async (input: string, init?: RequestInit) => {
+    const token = new Headers(init?.headers).get("Authorization") ?? "";
+    const body = typeof init?.body === "string" ? JSON.parse(init.body) : {};
+    const of = /anna|ben/.exec(token + (body.authKey ?? ""))?.[0] as Person | undefined;
+    const reply = await answer(String(input), of ?? null, body);
+    return reply instanceof Response ? reply : json(reply);
+  }) as typeof fetch;
+  const view = await openHarbor(<House />, () => {
+    localStorage.clear();
+    const people = (["anna", "ben"] as const).map((name) => ({
+      id: ids[name],
+      name,
+      avatar: null,
+      color: "#888888",
+      createdAt: 1,
+      kid: null,
+      passwordHash: null,
+      isPrimary: name === "anna",
+      shareStremioWith: null,
+    }));
+    localStorage.setItem(
+      "harbor.profiles.v1",
+      JSON.stringify({ profiles: people, activeId: ids.anna }),
+    );
+    for (const name of ["anna", "ben"] as const) {
+      const user = { id: ids[name], username: name, handle: name };
+      const account = { token: `made-up-${name}`, refresh: "made-up", refreshedAt: Date.now() };
+      const stremio = { authKey: `key-${name}`, user: { _id: ids[name], email: "" } };
+      localStorage.setItem(stremioSessionKey(ids[name]), JSON.stringify(stremio));
+      localStorage.setItem(`harbor.watchlist.aggregate.v1.${ids[name]}`, JSON.stringify([film.id]));
+      localStorage.setItem(
+        `harbor.theme-session.${ids[name]}`,
+        JSON.stringify({ ...account, user }),
+      );
+    }
+    window.dispatchEvent(new CustomEvent("harbor:active-profile-changed"));
+  });
+  t.after(view.unmount);
+  return {
+    ids,
+    choosesBen: async () => {
+      await act(() => void profiles.selectProfile(ids.ben));
+      await settle(300);
+    },
+    /** An answer that comes when the test says so. */
+    held: () => new Promise<void>((done) => waiting.push(done)),
+    waits: () => waiting.length,
+    answers: async () => {
+      await act(() => waiting.splice(0).forEach((done) => done()));
+      await settle(300);
+    },
+  };
+}
+
+const shown = () => document.body.textContent!;
+
+test("friends that can be mentioned are those of whoever is there", async (t) => {
+  function Note() {
+    const { options } = useMentionSuggest("@", 1);
+    return options.map((friend) => friend.alias).join();
+  }
+  const house = await household(t, <Note />, (address, of) =>
+    address.endsWith("/social/friends") ? [{ handle: `f-${of}`, alias: `Friend of ${of}` }] : {},
+  );
+  await settle(300);
+  assert.equal(shown(), "Friend of anna");
+  await house.choosesBen();
+  assert.equal(shown(), "Friend of ben");
+});
+
+test("a card tells whether somebody is a friend of whoever is there", async (t) => {
+  const anchor = { top: 0, bottom: 10, left: 0, right: 10, width: 10, height: 10 } as DOMRect;
+  // It opens anew when somebody points at the name again.
+  const Card = () => (
+    <ProfileHoverCard
+      key={useWhoIsThere()}
+      handle="carl"
+      anchor={anchor}
+      onEnter={() => {}}
+      onLeave={() => {}}
+    />
+  );
+  const house = await household(t, <Card />, async (address, of) => {
+    if (address.endsWith("/badges")) return [];
+    if (!address.endsWith("/u/carl")) return {};
+    if (of === "ben") await house.held();
+    return { handle: "carl", alias: `Carl for ${of}` };
+  });
+  await settle(300);
+  const sees = () => ["anna", "ben"].filter((name) => shown().includes(`Carl for ${name}`));
+  assert.deepEqual(sees(), ["anna"]);
+  await house.choosesBen();
+  assert.deepEqual(sees(), []);
+  await house.answers();
+  assert.deepEqual(sees(), ["ben"]);
+});
+
+test("an invitation is for who got it", async (t) => {
+  let away = false;
+  const house = await household(t, null, (address, of) => {
+    if (!address.endsWith("/parties/invites")) return {};
+    if (away) return new Response("", { status: 503 });
+    return { pending: [{ id: `from-${of}` }], recent: [] };
+  });
+  const pending = () => getPartyInviteState().pending.map(({ id }) => id);
+  await act(() => refreshPartyInvites());
+  assert.deepEqual(pending(), ["from-anna"]);
+  away = true;
+  await house.choosesBen();
+  assert.deepEqual(pending(), []);
+});
+
+test("invitations are asked for anew while those of the one before are on their way", async (t) => {
+  let slow = true;
+  const house = await household(t, null, async (address, of) => {
+    if (!address.endsWith("/parties/invites")) return {};
+    if (slow && of === "anna") await house.held();
+    return { pending: [{ id: `from-${of}` }], recent: [] };
+  });
+  await act(() => void refreshPartyInvites());
+  await settle();
+  assert.equal(house.waits(), 1);
+  await house.choosesBen();
+  slow = false;
+  await house.answers();
+  const { pending, loading, error } = getPartyInviteState();
+  assert.deepEqual([pending.map(({ id }) => id), loading, error], [["from-ben"], false, null]);
+});
+
+test("the numbers on a page are those of whoever is there", async (t) => {
+  function Numbers() {
+    // Seen before the numbers are counted.
+    useState(() => setMovieWatchedLocal("tt9100001", true));
+    return String(useLibraryWatchedBreakdown(null, true).moviesWatched);
+  }
+  const house = await household(t, <Numbers />);
+  await settle(300);
+  assert.notEqual(shown(), "0");
+  await house.choosesBen();
+  assert.equal(shown(), "0");
+});
