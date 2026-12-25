@@ -228,6 +228,7 @@ const music: Record<string, string> = {
   "music.rollingStone.error": "このリストを読み込めませんでした",
   "music.playlist.likeThis": "似たものを作成",
   "music.playlist.likeThisWorking": "作成中…",
+  "music.library.anotherListener": "現在ほかの人が Harbor を使用しているため、完了しませんでした。",
   "music.playlist.likeThisName": "{name} のような",
   "music.playlist.likeThisAsk": "どこから選びますか？",
   "music.playlist.likeThisFresh": "自分にとって新しい曲だけ",

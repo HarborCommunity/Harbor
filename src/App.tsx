@@ -115,6 +115,7 @@ import { ThemeBackdrop } from "@/components/theme-backdrop";
 import { TopRankModal } from "@/components/top-rank-modal";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { listMangaProgress } from "@/lib/manga-progress";
+import { useMusicOfWhoeverIsThere } from "@/lib/music/use-music-profile";
 import { ProfilesProvider, useProfiles } from "@/lib/profiles";
 import { syncProfileStats } from "@/lib/social/stats-sync";
 import { useSharesWatchActivity } from "@/lib/social/watch-sharing";
@@ -1062,7 +1063,6 @@ function Shell({ onReady }: { onReady?: () => void }) {
   const bigPictureBootChecked = useRef(false);
   const uiScaleRef = useRef(settings.uiScale);
   const { activeProfile } = useProfiles();
-  const activeProfileForMusic = activeProfile?.id ?? null;
   const kid = activeProfile?.kid ?? null;
   const preview = useThemePreview();
   useEffect(() => {
@@ -1766,11 +1766,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
       );
     }
   }, [musicEnabled, settings.musicArtworkAppIcon]);
-  useEffect(() => {
-    if (musicEnabled) {
-      void import("@/lib/music/player").then(({ resetMusicForProfile }) => resetMusicForProfile());
-    }
-  }, [musicEnabled, activeProfileForMusic]);
+  useMusicOfWhoeverIsThere(musicEnabled);
 
   const overlayPinned = useOverlayPinned();
   // Sidebar switches replace the root. Keep a catalog warm only while Back can reach it.

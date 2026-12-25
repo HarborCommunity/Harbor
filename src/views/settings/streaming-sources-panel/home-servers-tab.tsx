@@ -33,6 +33,7 @@ import { useT } from "@/lib/i18n";
 import { Dropdown } from "@/components/dropdown";
 import { MediaServerBrand, mediaServerProviderName } from "@/components/media-server-brand";
 import { openUrl } from "@/lib/window";
+import { ofEachPerson } from "@/lib/who-is-there";
 import { useMediaServerHealth } from "@/hooks/use-media-server-health";
 import { markMediaServerInactive } from "@/lib/media-server/health";
 import { advanceFocus, tvFocus } from "@/lib/keyboard-navigation";
@@ -98,7 +99,7 @@ function BusyButton({
   );
 }
 
-export function HomeServersTab() {
+function HomeServersTabPage() {
   const t = useT();
   const [revision, setRevision] = useState(0);
   const [editing, setEditing] = useState<MediaServerConnection | null | "new">(null);
@@ -927,3 +928,5 @@ function ConnectionEditor({
     </SettingsModal>
   );
 }
+
+export const HomeServersTab = ofEachPerson(HomeServersTabPage);

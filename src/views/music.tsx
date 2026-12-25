@@ -13,6 +13,7 @@ import { MusicSpeakers } from "@/components/music/music-speakers";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, LoaderCircle, Music2, X } from "@/components/icons/music-icons";
 import { BackToTop } from "@/components/back-to-top";
+import { ofEachPerson } from "@/lib/who-is-there";
 import { MediaStartPage } from "@/components/media-start-page";
 import { MusicGlyph } from "@/components/icons/music-glyph";
 import { CatalogCustomizeBar } from "@/components/catalog/customize-bar";
@@ -145,7 +146,9 @@ const MusicQuickListen = lazy(() =>
   })),
 );
 
-export function MusicView({ active }: { active: boolean; shellBackAvailable?: boolean }) {
+export const MusicView = ofEachPerson(MusicPage);
+
+function MusicPage({ active }: { active: boolean; shellBackAvailable?: boolean }) {
   return (
     <MusicConnectionsProvider active={active}>
       <MusicSourcePickerProvider active={active}>

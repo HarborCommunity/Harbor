@@ -4,7 +4,7 @@ import { pushWatched } from "@/lib/trakt/history";
 import { markEpisodeWatched } from "@/lib/trakt/resolve";
 import { stremioIdToTraktTarget } from "@/lib/trakt/ids";
 import { getSession as getTraktSession } from "@/lib/trakt/session";
-import { activeProfileId, isNuvioProviderActive } from "@/lib/active-profile-id";
+import { activeProfileId, isNuvioProviderActive, nuvioWatchedScope } from "@/lib/active-profile-id";
 import { addToHistory as simklAddToHistory } from "@/lib/simkl/history";
 import { markPmdbWatched, unmarkPmdbWatched } from "@/lib/publicmetadb/history";
 import { stremioIdToPmdbTarget } from "@/lib/publicmetadb/ids";
@@ -140,6 +140,25 @@ async function releasedEpisodes(
   return airedOnly(ordered, (v) => v.rel).map(({ season, episode }) => ({ season, episode }));
 }
 
+function pushSeriesWatchedToNuvio(
+  slot: number,
+  meta: Meta,
+  imdb: string | undefined,
+  eps: Array<{ season: number; episode: number }>,
+): void {
+  const ids = [...new Set([imdb ?? meta.id, meta.id])];
+  const items = eps.flatMap((episode) =>
+    ids.map((contentId) => ({
+      ...episode,
+      contentId,
+      contentType: "series" as const,
+      title: meta.name,
+      watchedAt: Date.now(),
+    })),
+  );
+  void pushWatchedItemToNuvio(slot, items);
+}
+
 export async function markMetaWatched(
   meta: Meta,
   imdbId?: string | null,
@@ -165,13 +184,19 @@ export async function markMetaWatched(
     at: Date.now(),
   });
   const ownerProfile = activeProfileId();
+  const nuvio = isNuvioProviderActive()
+    ? { slot: resolveNuvioProfileIndex(), person: nuvioWatchedScope() }
+    : null;
   const ownerSession = getTraktSession();
   const ownerRefractKey = getRefractKey();
   const resolvedImdb = resolveSeriesImdb(meta, imdbId);
   const eps = await releasedEpisodes(meta, resolvedImdb);
   if (activeProfileId() !== ownerProfile) return;
+  // Ahead of the trackers, which take a while. Whoever is there by now, it is for who marked it.
+  if (nuvio && nuvio.person === nuvioWatchedScope(nuvio.slot))
+    pushSeriesWatchedToNuvio(nuvio.slot, meta, resolvedImdb ?? undefined, eps);
   if (eps.length > 0) {
-    setManualWatchedMany(meta.id, eps, true);
+    if (!nuvio || nuvio.person === nuvioWatchedScope()) setManualWatchedMany(meta.id, eps, true);
     // The legacy bulk action lacks verified anime episode mappings.
     if (
       ownerRefractKey !== null &&
@@ -205,34 +230,6 @@ export async function markMetaWatched(
   for (const episode of eps) {
     const target = stremioIdToPmdbTarget(imdb ?? meta.id, episode, "tv");
     if (target) void markPmdbWatched(target);
-  }
-  if (isNuvioProviderActive() && eps.length > 0) {
-    const slot = resolveNuvioProfileIndex();
-    const primaryId = imdb ?? (meta.id.startsWith("tt") ? meta.id : meta.id);
-    const altId = meta.id !== primaryId ? meta.id : undefined;
-    const items = eps.flatMap((e) => [
-      {
-        contentId: primaryId,
-        contentType: "series" as const,
-        title: meta.name,
-        season: e.season,
-        episode: e.episode,
-        watchedAt: Date.now(),
-      },
-      ...(altId
-        ? [
-            {
-              contentId: altId,
-              contentType: "series" as const,
-              title: meta.name,
-              season: e.season,
-              episode: e.episode,
-              watchedAt: Date.now(),
-            },
-          ]
-        : []),
-    ]);
-    void pushWatchedItemToNuvio(slot, items);
   }
 }
 

@@ -70,6 +70,7 @@ for (const kind of ["group", "theme"] as const) {
       "@/lib/membership-operations": {
         captureMembershipProfile: () => ({ activeId: "fixture", settingsLinked: false }),
         isMembershipProfileCurrent: () => true,
+        isSharedProfileCurrent: () => true,
       },
       "@/lib/theme-auth": { currentAuthor: () => ({ id: actorId, handle: "same-handle" }) },
       "@/lib/social/action-actor": {

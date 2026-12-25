@@ -245,6 +245,11 @@ export function currentAuthor(): Author | null {
   return session ? session.user : null;
 }
 
+/** The id of the Harbor account of somebody on this PC, who need not be there. */
+export function harborAccountOf(profileId: string): string | null {
+  return parseSession(localStorage.getItem(SESSION_PREFIX + profileId))?.user.id ?? null;
+}
+
 export function authToken(): string | null {
   return session ? session.token : null;
 }

@@ -39,6 +39,7 @@ import { musicTrackIdentity } from "@/lib/music/track-identity";
 import "./music-like-burst.css";
 
 const ROW_LIKE_SPOKES = [0, 45, 90, 135, 180, 225, 270, 315];
+import { forWhoBegan } from "./for-who-began";
 import { addTracksToMusicPlaylist, createMusicPlaylist } from "@/lib/music/library";
 import { recordMusicPlaylistPlayback } from "@/lib/music/playback-origin";
 import { useMusicNowPlaying } from "@/lib/music/use-now-playing";
@@ -545,11 +546,12 @@ export function PlaylistHeader({
     try {
       const { loadPlaylistLikeThis } = await import("@/lib/music/radio");
       const heard = freshOnly ? getMusicState().recents : [];
-      const mix = await loadPlaylistLikeThis(playlist.tracks, undefined, heard);
-      const made = await createMusicPlaylist(
-        t("music.playlist.likeThisName", { name: playlist.name }),
-      );
-      const built = mix.length ? await addTracksToMusicPlaylist(made.id, mix) : made;
+      const built = await forWhoBegan(async (whose) => {
+        const mix = await loadPlaylistLikeThis(playlist.tracks, undefined, heard);
+        const name = t("music.playlist.likeThisName", { name: playlist.name });
+        const made = await createMusicPlaylist(name, whose);
+        return mix.length ? addTracksToMusicPlaylist(made.id, mix, whose) : made;
+      });
       onRenamed(built);
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : String(cause);

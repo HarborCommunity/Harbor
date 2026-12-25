@@ -227,6 +227,7 @@ const music: Record<string, string> = {
   "music.rollingStone.error": "목록을 불러오지 못했습니다",
   "music.playlist.likeThis": "비슷한 플레이리스트 만들기",
   "music.playlist.likeThisWorking": "만드는 중…",
+  "music.library.anotherListener": "지금 다른 사람이 Harbor를 사용하고 있어 완료되지 않았습니다.",
   "music.playlist.likeThisName": "{name} 같은",
   "music.playlist.likeThisAsk": "무엇에서 가져올까요?",
   "music.playlist.likeThisFresh": "나에게 새로운 음악만",

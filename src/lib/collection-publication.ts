@@ -6,7 +6,7 @@ import {
   setCollectionSharedWithResult,
   type Collection,
 } from "@/lib/collections";
-import { isMembershipProfileCurrent, type MembershipProfile } from "@/lib/membership-operations";
+import { isSharedProfileCurrent, type MembershipProfile } from "@/lib/membership-operations";
 import { authToken } from "@/lib/theme-auth";
 import {
   isSavedCopy,
@@ -25,7 +25,7 @@ export async function setCollectionPublication(request: {
 }): Promise<void> {
   const { collectionId, shared, profile, token } = request;
   return queueCollectionPublication(profile, token, async () => {
-    if (!isMembershipProfileCurrent(profile) || !token || authToken() !== token) {
+    if (!isSharedProfileCurrent(profile) || !token || authToken() !== token) {
       throw new Error("The active profile or Harbor account changed. Reopen the share dialog.");
     }
     const snapshot = readPersistedCollectionSnapshot(profile);
@@ -46,7 +46,7 @@ export async function setCollectionPublication(request: {
       return { ...newest, shared, updatedAt: now };
     });
     notifyCommunityChanged();
-    if (!isMembershipProfileCurrent(profile) || authToken() !== token) {
+    if (!isSharedProfileCurrent(profile) || authToken() !== token) {
       throw new Error(
         "The server accepted the publication change, but the local profile or account changed. Reopen this collection to reconcile its sharing state.",
       );
@@ -100,7 +100,7 @@ export async function deleteCollectionAcknowledged(request: {
       } catch {
         throw new CollectionMirrorUnavailableError();
       }
-      if (!isMembershipProfileCurrent(profile) || authToken() !== token)
+      if (!isSharedProfileCurrent(profile) || authToken() !== token)
         throw new Error(
           "The active profile or Harbor account changed. Reopen the collection action.",
         );
@@ -118,7 +118,7 @@ export async function deleteCollectionAcknowledged(request: {
         accountRemoved = true;
         notifyCommunityChanged();
       }
-      if (!isMembershipProfileCurrent(profile) || authToken() !== token)
+      if (!isSharedProfileCurrent(profile) || authToken() !== token)
         throw new Error(
           "The collection was unpublished, but the local profile or account changed. Your local collection was preserved.",
         );

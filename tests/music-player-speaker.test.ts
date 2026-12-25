@@ -11,6 +11,7 @@ import { selectSourceCandidate } from "../src/lib/music/source-selection.ts";
 import { castOwnershipFixture } from "./helpers/cast-ownership.ts";
 import { queueTrackKey } from "../src/lib/music/queue-order.ts";
 import { dedupeMusicTracks, sameMusicTrack } from "../src/lib/music/track-identity.ts";
+import { oneLibrary } from "./helpers/one-library.ts";
 
 const track = {
   id: "youtube:one",
@@ -185,6 +186,9 @@ function fixture(respond?: (command: string, args?: any) => unknown, realCasting
       queueInsertAfterManualBlock: () => 0,
       withTrackNext: (q: unknown[]) => q,
     },
+    "./whose-library": oneLibrary((...asked: unknown[]) =>
+      mocks["@tauri-apps/api/core"].invoke(...asked),
+    ),
     "./session-checkpoint": {
       newerCheckpoint: () => null,
       readCheckpointFromDb: async () => null,

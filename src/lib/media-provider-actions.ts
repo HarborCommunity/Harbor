@@ -520,14 +520,15 @@ export function watchlistProviderWrites(input: WatchlistInput, on: boolean): Pro
           });
       },
     });
-  if (isNuvioProviderActive() && getNuvioAccountId())
+  const nuvioAccount = getNuvioAccountId();
+  const slot = resolveNuvioProfileIndex();
+  if (isNuvioProviderActive() && nuvioAccount)
     writes.push({
       provider: "Nuvio",
       run: async (assertCurrent) => {
         assertCurrent();
-        if (!getNuvioAccountId()) throw new Error("Nuvio disconnected.");
+        if (getNuvioAccountId() !== nuvioAccount) throw new Error("Nuvio disconnected.");
         if (!isNuvioProviderActive()) return;
-        const slot = resolveNuvioProfileIndex();
         const primaryId = input.imdbId || (input.id.startsWith("tt") ? input.id : input.id);
         const altId = input.id !== primaryId ? input.id : undefined;
         if (on) {
@@ -974,14 +975,15 @@ export function watchedProviderWrites(
         sent?.();
       },
     });
-  if (getNuvioAccountId())
+  const nuvioAccount = getNuvioAccountId();
+  const slot = resolveNuvioProfileIndex();
+  if (nuvioAccount)
     writes.push({
       provider: "Nuvio",
       run: async (assertCurrent) => {
         assertCurrent();
-        if (!getNuvioAccountId()) throw new Error("Nuvio disconnected.");
+        if (getNuvioAccountId() !== nuvioAccount) throw new Error("Nuvio disconnected.");
         if (!isNuvioProviderActive()) return;
-        const slot = resolveNuvioProfileIndex();
         const primaryId = options.imdbId || (meta.id.startsWith("tt") ? meta.id : meta.id);
         const altId = meta.id !== primaryId ? meta.id : undefined;
 

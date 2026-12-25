@@ -224,6 +224,7 @@ const music: Record<string, string> = {
   "music.rollingStone.error": "تعذر تحميل هذه القائمة",
   "music.playlist.likeThis": "أنشئ قائمة مشابهة",
   "music.playlist.likeThisWorking": "جارٍ الإنشاء…",
+  "music.library.anotherListener": "لم يكتمل هذا لأن شخصًا آخر يستخدم Harbor الآن.",
   "music.playlist.likeThisName": "مثل {name}",
   "music.playlist.likeThisAsk": "مِمَّ يستمد؟",
   "music.playlist.likeThisFresh": "موسيقى جديدة عليّ فقط",

@@ -188,6 +188,7 @@ test("Library tab removal uses the bookmark operation and preserves History", as
     simklConnected: () => false,
     removeStremioBookmark: f.api.removeStremioBookmark,
     removeFromWatchlist() {},
+    prepareLocalRemoval: () => () => {},
     prepareRefractLibraryRemoval: () => () => {
       refractRemovals += 1;
     },

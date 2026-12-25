@@ -230,6 +230,12 @@ export function nuvioWatchedScope(slot = getNuvioActiveSlot(), accountId?: strin
   return id ? `nuvio.v2.${encodeURIComponent(id)}.slot.${slot}` : "nuvio.v2.unowned";
 }
 
+/** Who is there. Those who share a Nuvio account share one profile, and differ in their place in it. */
+export function whoIsThere(): string {
+  const profile = activeProfileId();
+  return isNuvioProviderActive() ? `${profile}|${nuvioWatchedScope()}` : profile;
+}
+
 export function canPersistWatched(): boolean {
   return !isNuvioProviderActive() || nuvioWatchedScope() !== "nuvio.v2.unowned";
 }

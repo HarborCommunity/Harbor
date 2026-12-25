@@ -230,6 +230,7 @@ const music: Record<string, string> = {
   "music.rollingStone.error": "Nie udało się wczytać tej listy",
   "music.playlist.likeThis": "Utwórz podobną",
   "music.playlist.likeThisWorking": "Tworzenie…",
+  "music.library.anotherListener": "Nie dokończono, ponieważ z Harbor korzysta teraz ktoś inny.",
   "music.playlist.likeThisName": "Jak {name}",
   "music.playlist.likeThisAsk": "Z czego ma czerpać?",
   "music.playlist.likeThisFresh": "Tylko muzyka nowa dla mnie",

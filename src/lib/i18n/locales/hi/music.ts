@@ -226,6 +226,7 @@ const music: Record<string, string> = {
   "music.rollingStone.error": "यह सूची लोड नहीं हो सकी",
   "music.playlist.likeThis": "इस जैसी बनाएँ",
   "music.playlist.likeThisWorking": "बन रही है…",
+  "music.library.anotherListener": "यह पूरा नहीं हुआ, क्योंकि अब कोई और Harbor का उपयोग कर रहा है।",
   "music.playlist.likeThisName": "{name} जैसी",
   "music.playlist.likeThisAsk": "यह कहाँ से ले?",
   "music.playlist.likeThisFresh": "केवल मेरे लिए नया संगीत",

@@ -7,6 +7,7 @@ import {
   type SetStateAction,
 } from "react";
 import { activeScopedProfileId } from "@/lib/active-profile-id";
+import { onPersonEvent } from "@/lib/who-is-there";
 
 // UI state that should survive the layer's idle eviction within one app
 // session, but must not persist across restarts. Not settings-backed.
@@ -22,24 +23,11 @@ export function writeSessionState<T>(key: string, value: T): void {
   memory.set(placeOf(key), value);
 }
 
-const PERSON_EVENTS = [
-  "harbor:active-profile-changed",
-  "harbor:nuvio-profile-changed",
-  "harbor:account-provider-changed",
-];
-
-function onPersonChange(tell: () => void): () => void {
-  for (const event of PERSON_EVENTS) window.addEventListener(event, tell);
-  return () => {
-    for (const event of PERSON_EVENTS) window.removeEventListener(event, tell);
-  };
-}
-
 export function useSessionState<T>(
   key: string,
   initial: T | (() => T),
 ): [T, Dispatch<SetStateAction<T>>] {
-  const person = useSyncExternalStore(onPersonChange, activeScopedProfileId, activeScopedProfileId);
+  const person = useSyncExternalStore(onPersonEvent, activeScopedProfileId, activeScopedProfileId);
   const place = placeOf(key, person);
   const begin = () => {
     if (memory.has(place)) return { place, value: memory.get(place) as T };

@@ -334,8 +334,14 @@ test("cache keys change with the anime preference and resolved mapping, with no 
   const api = load("../src/lib/picker-cache.ts", {
     "./cache": { lruSet },
     "./maintenance": { registerEvictable() {} },
+    "./who-is-there": { onAnotherPerson() {} },
   });
-  const config = { addonTransportUrls: [], debridSlugs: [], scraperKeys: [], filterMode: "strict" };
+  const config = {
+    addonTransportUrls: [],
+    debridAccounts: [],
+    scraperKeys: [],
+    filterMode: "strict",
+  };
   const off = api.buildPickerConfigHash({ ...config, animePreferImdbStreams: false });
   const waiting = api.buildPickerConfigHash({ ...config, animePreferImdbStreams: true });
   const on = api.buildPickerConfigHash({

@@ -221,6 +221,7 @@ const music: Record<string, string> = {
   "music.rollingStone.error": "无法加载此列表",
   "music.playlist.likeThis": "创建类似歌单",
   "music.playlist.likeThisWorking": "创建中…",
+  "music.library.anotherListener": "未能完成，因为现在有其他人在使用 Harbor。",
   "music.playlist.likeThisName": "类似 {name}",
   "music.playlist.likeThisAsk": "从哪里选取？",
   "music.playlist.likeThisFresh": "只要我没听过的音乐",

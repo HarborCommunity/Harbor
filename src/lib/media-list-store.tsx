@@ -4,6 +4,7 @@ import { persistableAddonOrigin, persistableVideos, type Meta } from "./cinemeta
 import { durableSetItem, syncDurableStore } from "./durable-store";
 import {
   captureMembershipProfile,
+  isSharedProfileCurrent,
   isMembershipItemInput,
   type MembershipProfile,
   type MembershipResult,
@@ -189,12 +190,8 @@ export function createMediaListStore(prefix: string) {
         entries: Array<string | { id: string; [key: string]: unknown }>;
       }
     | { status: "error"; reason: MembershipFailureReason } {
-    const current = captureMembershipProfile();
-    if (!current) return { status: "error", reason: "storage-failed" };
-    if (
-      current.activeId !== profile.activeId ||
-      current.settingsLinked !== profile.settingsLinked
-    ) {
+    if (!captureMembershipProfile()) return { status: "error", reason: "storage-failed" };
+    if (!isSharedProfileCurrent(profile)) {
       return { status: "error", reason: "profile-changed" };
     }
     const key = keyFor(profile.activeId ?? "default");

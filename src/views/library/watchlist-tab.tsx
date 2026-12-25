@@ -24,6 +24,7 @@ import {
   readLocalEntries,
   removeFromWatchlist,
   removeFromWatchlistEntry,
+  prepareLocalRemoval,
   prepareRefractLibraryRemoval,
   subscribeWatchlist,
   type LocalEntry,
@@ -261,6 +262,7 @@ export function WatchlistTab({
         (entry) => entry.id === stremioId || entry.imdbId === stremioId,
       );
       const stremioMatch = stremio.find((entry) => entry._id === stremioId);
+      const takeOff = prepareLocalRemoval(twins.map(({ id }) => id));
       const syncRefractRemoval = prepareRefractLibraryRemoval({
         id: stremioId,
         type: localMatch?.type ?? stremioMatch?.type,
@@ -295,7 +297,7 @@ export function WatchlistTab({
         ]);
         if (results.some((result) => result.status === "rejected"))
           throw new Error("Watchlist removal failed");
-        for (const l of twins) removeFromWatchlist(l.id);
+        takeOff();
         syncRefractRemoval();
       } catch {
         setLocalEntries(readLocalEntries());
