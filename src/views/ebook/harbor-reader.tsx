@@ -829,9 +829,6 @@ export function HarborReader({
   const [annotations, setAnnotations] = useStateOf(profile, theirs.annotations);
   const [selection, setSelection] = useStateOf<ReaderSelection | null>(profile, null);
   const [editing, setEditing] = useStateOf<EBookAnnotation | null>(profile, null);
-  // Who turned to the page that is open. It stays open for somebody else, and is theirs once they
-  // turn one themselves.
-  const turnedBy = useRef(profile);
   const [trace, setTrace] = useState<{
     top: number;
     left: number;
@@ -862,6 +859,13 @@ export function HarborReader({
   const flipGeneration = useRef(0);
   const [flipPage, setFlipPage] = useState(0);
   const progressId = `${chapter.id}:harbor`;
+  // Who turned to the page that is open, and in which chapter. It stays open for somebody else, and
+  // is theirs once they turn one themselves or open another chapter.
+  const turned = useRef({ profile, progressId });
+  const isTheirs = useCallback(
+    () => turned.current.profile === profile || turned.current.progressId !== progressId,
+    [profile, progressId],
+  );
   const textIdentity = useMemo(() => ebookTextIdentity(readerText), [readerText]);
   const paragraphs = useMemo(
     () =>
@@ -898,7 +902,7 @@ export function HarborReader({
       const bookProgress = Math.round(
         ((chapterIndex + chapterProgress / 100) / bookChapters.length) * 100,
       );
-      turnedBy.current = profile;
+      turned.current = { profile, progressId };
       saveEBookProgress(profile, bookId, progressId, safeLine);
       saveEBookResume(profile, bookId, {
         chapterId: chapter.id,
@@ -927,9 +931,7 @@ export function HarborReader({
   );
   const lineToOpen = useRef((): number => 0);
   lineToOpen.current = () =>
-    turnedBy.current === profile
-      ? loadEBookProgress(profile, bookId, progressId)
-      : Math.max(0, tracedLine.current);
+    isTheirs() ? loadEBookProgress(profile, bookId, progressId) : Math.max(0, tracedLine.current);
   const colors = paper[prefs.background];
   const effectiveDirection =
     prefs.direction === "auto" ? textDirection(readerText, direction) : prefs.direction;
@@ -1326,11 +1328,11 @@ export function HarborReader({
     const line = lineToOpen.current();
     const timer = window.setTimeout(() => {
       goTo(line);
-      if (turnedBy.current === profile) persistReadingPosition(line);
+      if (isTheirs()) persistReadingPosition(line);
       updateTrace();
     }, 80);
     return () => window.clearTimeout(timer);
-  }, [bookId, goTo, persistReadingPosition, profile, progressId, readingMode, updateTrace]);
+  }, [bookId, goTo, isTheirs, persistReadingPosition, readingMode, updateTrace]);
 
   useEffect(() => {
     const root = scroller.current;

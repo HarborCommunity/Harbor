@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
-import type { ReactNode } from "react";
+import { cloneElement, useState, type ReactNode } from "react";
 import { openHarbor } from "./helpers/harbor-page.tsx";
 import { act } from "./helpers/picker-dom.tsx";
 import { wholePage } from "./helpers/whole-page.tsx";
@@ -72,6 +72,14 @@ const book = (
 );
 const line = (person: string) => books.loadEBookProgress(person, "book", "one:harbor");
 
+/** To the next line. */
+async function turnsAPage() {
+  const wheel = new window.WheelEvent("wheel", { deltaY: 40, bubbles: true, cancelable: true });
+  const text = [...document.querySelectorAll("p")].find((p) => p.textContent?.includes("part 4"))!;
+  await act(() => text.dispatchEvent(wheel));
+  await settle(400);
+}
+
 test("a book that stays open is the next one's from the page they turn", async (t) => {
   const house = await annaReads(t, book, (anna) =>
     books.saveEBookProgress(anna, "book", "one:harbor", 4),
@@ -82,25 +90,64 @@ test("a book that stays open is the next one's from the page they turn", async (
   await settle(400);
   assert.equal(books.loadEBookResume(house.ben, "book"), null);
   assert.equal(line(house.ben), 0);
-  const wheel = new window.WheelEvent("wheel", { deltaY: 40, bubbles: true, cancelable: true });
-  const text = [...document.querySelectorAll("p")].find((p) => p.textContent?.includes("part 4"))!;
-  await act(() => text.dispatchEvent(wheel));
-  await settle(400);
+  await turnsAPage();
   assert.deepEqual([line(house.anna), line(house.ben)], [4, 5]);
 });
 
-test("the bookmarks in an open book are those of whoever is there", async (t) => {
-  const mark = { bookId: "book", chapterId: "one", chapterTitle: "", line: 2 };
-  const house = await annaReads(t, book, (anna) => {
-    books.addEBookBookmark(anna, { ...mark, preview: "Marked by Anna" });
+for (const turns of [true, false])
+  test(`a chapter somebody opens begins where they were in it, ${turns}`, async (t) => {
+    const chapters = [chapter, { id: "two", title: "Two" }];
+    let opens!: (chapter: number) => void;
+    function Book() {
+      const [at, setAt] = useState(0);
+      opens = setAt;
+      return cloneElement(book, {
+        chapter: chapters[at],
+        volumes: [{ volume: "", label: "", chapters }],
+      });
+    }
+    const of = (person: string) => books.loadEBookProgress(person, "book", "two:harbor");
+    const house = await annaReads(t, <Book />, (anna) => {
+      books.saveEBookProgress(anna, "book", "one:harbor", 6);
+      books.saveEBookProgress(anna.replace("anna", "ben"), "book", "two:harbor", 2);
+    });
+    await house.choosesBen();
+    await settle(400);
+    if (turns) await turnsAPage();
+    await act(() => opens(1));
+    await settle(400);
+    await turnsAPage();
+    assert.deepEqual([of(house.anna), of(house.ben)], [0, 3]);
   });
-  const shown = () => document.body.textContent!.includes("Marked by Anna");
-  await click("Bookmarks");
-  assert.equal(shown(), true);
-  await house.choosesBen();
-  await settle();
-  assert.equal(shown(), false);
-});
+
+for (const what of ["Bookmarks", "Notes and highlights"])
+  test(`the ${what.toLowerCase()} in an open book are those of whoever is there`, async (t) => {
+    const mark = { chapterId: "one", line: 2, title: "Marked by Anna", body: "", text: "" };
+    const house = await annaReads(t, book, (anna) => {
+      if (what === "Bookmarks")
+        books.addEBookBookmark(anna, {
+          ...mark,
+          bookId: "book",
+          chapterTitle: "",
+          preview: "Marked by Anna",
+        });
+      else
+        books.saveEBookAnnotation(anna, "book", {
+          ...mark,
+          ranges: [{ line: 2, start: 0, end: 4 }],
+          color: "#ffee00",
+          density: 1,
+          tags: [],
+          reference: false,
+        });
+    });
+    const shown = () => document.body.textContent!.includes("Marked by Anna");
+    await click(what);
+    assert.equal(shown(), true);
+    await house.choosesBen();
+    await settle();
+    assert.equal(shown(), false);
+  });
 
 const pages = ["1", "2", "3", "4", "5"].map((name) => ({ url: `https://pages.test/${name}.jpg` }));
 const manga = (
@@ -128,4 +175,18 @@ test("a manga that stays open is the next one's from the page they turn", async 
   await act(() => press("ArrowRight"));
   await settle(1000);
   assert.deepEqual([page(house.anna), page(house.ben)], [3, 4]);
+  await act(() => press("ArrowLeft"));
+  await settle(1000);
+  assert.deepEqual([page(house.anna), page(house.ben)], [3, 3]);
+});
+
+test("a page that is written down is not written again when somebody else is chosen", async (t) => {
+  const house = await annaReads(t, manga);
+  await act(() => press("ArrowRight"));
+  await settle(1000);
+  const before = listMangaProgress(house.anna);
+  assert.equal(before[0]?.page, 2);
+  await house.choosesBen();
+  await settle(1000);
+  assert.deepEqual(listMangaProgress(house.anna), before);
 });
