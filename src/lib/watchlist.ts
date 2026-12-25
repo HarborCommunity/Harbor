@@ -299,6 +299,9 @@ export function subscribeWatchlist(fn: () => void): () => void {
 
 let aggregateIds: Set<string> = readAggregateCache();
 
+/** What the services have marked as saved. */
+export const watchlistAggregate = (): Iterable<string> => aggregateIds;
+
 function readAggregateCache(): Set<string> {
   migrateLegacy();
   try {

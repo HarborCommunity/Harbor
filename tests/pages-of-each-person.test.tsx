@@ -21,6 +21,8 @@ const { readResumeMs } = await import("@/lib/resume");
 const { stremioSessionKey } = await import("@/lib/stremio-session");
 const { encodeWatchedEpisodes } = await import("@/lib/stremio-watched");
 const trakt = await import("@/lib/trakt/session");
+const { watchlistAllIds } = await import("@/lib/watchlist");
+const { refreshWatchlistAggregates, WatchlistSync } = await import("@/lib/watchlist-sync");
 const { AnimeView } = await import("@/views/anime");
 const { useBpAnimeCwBase } = await import("@/views/big-picture/use-bp-anime-cw");
 const { useBpLibraryFeed } = await import("@/views/big-picture/use-bp-library");
@@ -248,6 +250,25 @@ test("the phone that steers Harbor gets nothing of somebody else", async (t) => 
   assert.deepEqual(sent(), ALL);
   await house.opens("ben");
   assert.deepEqual(sent(), []);
+});
+
+test("what somebody has saved stays marked, and nothing that somebody else has", async (t) => {
+  const house = await household(t, () => <WatchlistSync />, { away: true });
+  const annas = house.hers.map(({ _id }) => _id);
+  assert.deepEqual(watchlistAllIds(), annas);
+  localStorage.setItem(`harbor.watchlist.aggregate.v1.${house.ids.ben}`, JSON.stringify(["tt5"]));
+  await house.opens("ben");
+  await act(() => refreshWatchlistAggregates("key-ben", false, false));
+  assert.deepEqual(watchlistAllIds(), ["tt5"]);
+  // Anna took something off her list just before she left.
+  await act(() => refreshWatchlistAggregates("key-anna", false, false));
+  assert.deepEqual(watchlistAllIds(), ["tt5"]);
+  await house.opens("anna");
+  assert.deepEqual(watchlistAllIds(), annas);
+  // On her phone she takes another one off.
+  house.hers.shift();
+  await act(() => refreshWatchlistAggregates("key-anna", false, false));
+  assert.deepEqual(watchlistAllIds(), annas.slice(1));
 });
 
 test("the calendar counts nothing as somebody's own that is in the account of somebody else", async (t) => {
