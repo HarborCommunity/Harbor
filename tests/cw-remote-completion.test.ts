@@ -174,6 +174,7 @@ function harness() {
     "@/lib/cw-profile": { privateCwProfileId: () => (settings.cwPerProfile ? profile.id : null) },
     "@/lib/providers/anime-mapping": { relatedLibraryIds: async () => [] },
     "@/lib/anime-detect": { isDetectedAnime: () => false },
+    "@/lib/stremio-unsent-marks": {},
     "@/lib/safe-fetch": {
       safeFetch: () => {
         throw new Error("unexpected live request");

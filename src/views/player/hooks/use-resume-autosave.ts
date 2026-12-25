@@ -90,8 +90,7 @@ type ResumeSession = {
   position: number;
   lastSaved: number;
   refractViewing: { completed: boolean };
-  /** "pushing" while a Stremio watched push is in flight, "done" once it landed this session. */
-  stremioWatched?: "pushing" | "done";
+  stremioTold?: boolean;
 };
 
 function getNuvioOwnerId(): string | undefined {
@@ -312,17 +311,10 @@ export function useResumeAutosave(params: ResumeAutosaveParams) {
       for (const coveredEpisode of covered.length ? covered : [ep])
         for (const season of watchedSeasons) setManualWatched(id, season, coveredEpisode, true);
     }
-    // Kept apart from the local mark so a failed push retries on the next tick.
-    if (seriesFinished && current.stremioWatched == null && isManuallyWatched(id, cs, ep)) {
-      current.stremioWatched = "pushing";
-      void syncSeriesWatchedToStremio(s.meta, rv ? rid : null).then(
-        (ok) => {
-          current.stremioWatched = ok ? "done" : undefined;
-        },
-        () => {
-          current.stremioWatched = undefined;
-        },
-      );
+    // Once is enough: what does not get there waits, and is sent again later.
+    if (seriesFinished && !current.stremioTold && isManuallyWatched(id, cs, ep)) {
+      current.stremioTold = true;
+      void syncSeriesWatchedToStremio(s.meta, rv ? rid : null);
     }
     if (s.meta.type === "movie" && finished) {
       setMovieWatchedLocal(id, true);

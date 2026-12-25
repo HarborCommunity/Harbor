@@ -56,6 +56,16 @@ async function hears() {
 const asks = () => document.querySelector("[role='dialog']")?.getAttribute("aria-label") ?? null;
 const LIST = "Choose a profile";
 
+// The first test here, because nobody has changed a profile on this PC by then.
+test("whoever is there stays when the account shows nobody for a moment", async (t) => {
+  const { family, now } = await home(t, LOCKED);
+  for (const showsNobody of [true, false]) {
+    family.showsNobody = showsNobody;
+    await hears();
+    assert.deepEqual([asks(), now().activeId, now().activeProfile?.name], [null, "nuvio-2", "Two"]);
+  }
+});
+
 test("the open profile is removed, and the next one asks for its PIN before it can be used", async (t) => {
   const { family, now } = await home(t, LOCKED);
   family.leave(2);
@@ -137,22 +147,6 @@ test("the PIN is asked when it is not sure who is there", async (t) => {
   const { family } = await home(t, BOTH, 1);
   family.exchange();
   family.about(2).name = "New";
-  await hears();
-  assert.equal(asks(), LIST);
-});
-
-test("the PIN is asked when the account showed nobody for a moment", async (t) => {
-  const { family } = await home(t, LOCKED);
-  const { answers } = family;
-  const others = globalThis.fetch;
-  globalThis.fetch = (async (input: string, init?: RequestInit) =>
-    String(input).endsWith("/sync_pull_profiles")
-      ? Response.json([])
-      : others(input, init)) as typeof fetch;
-  await hears();
-  assert.deepEqual([asks(), loadNuvioState().profiles], [null, []]);
-  globalThis.fetch = others;
-  family.answers = answers;
   await hears();
   assert.equal(asks(), LIST);
 });

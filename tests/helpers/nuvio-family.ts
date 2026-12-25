@@ -133,7 +133,10 @@ export function nuvioFamily(pins: { one?: string; two?: string } = {}) {
     /** Nobody wrote a profile yet: the account lists none, and keeps a history all the same. */
     unnamed() {
       for (const profile of Object.values(profiles)) profile.named = false;
+      saveNuvioState({ ...loadNuvioState(), profiles: [] });
     },
+    /** For a moment the account lists nobody, although it has them all. */
+    showsNobody: false,
     /** The sign-in that this PC has runs out. */
     anHourLater() {
       const state = loadNuvioState();
@@ -221,7 +224,7 @@ export function nuvioFamily(pins: { one?: string; two?: string } = {}) {
           user: { id: account },
         });
       case "sync_pull_profiles":
-        return Response.json(people());
+        return Response.json(family.showsNobody ? [] : people());
       case "profiles":
         return Response.json(people().map((p) => ({ ...p, pin_hash: "a hash of the PIN" })));
       case "sync_push_profiles":

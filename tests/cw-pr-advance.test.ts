@@ -188,6 +188,7 @@ function harness(persistentStorage = new Map<string, string>(), realManualWatche
     "@/lib/cw-profile": { privateCwProfileId: () => (settings.cwPerProfile ? profile.id : null) },
     "@/lib/providers/anime-mapping": { relatedLibraryIds: async () => [] },
     "@/lib/anime-detect": { isDetectedAnime: () => false },
+    "@/lib/stremio-unsent-marks": {},
     "@/lib/safe-fetch": {
       safeFetch: () => {
         throw new Error("unexpected live request");

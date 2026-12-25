@@ -1,9 +1,10 @@
 import type { Meta } from "@/lib/cinemeta";
 import { libraryGetOneStrict, type LibraryItem } from "@/lib/stremio";
-import { cloudLibraryPut } from "@/lib/stremio-write-queue";
+import { cloudLibraryPut, flushTitle } from "@/lib/stremio-write-queue";
 import { decodeWatchedEpisodes, encodeWatchedEpisodes } from "@/lib/stremio-watched";
 import { withItemLock } from "@/lib/stremio-item-lock";
-import { noteUnsent } from "@/lib/stremio-unsent-marks";
+import { isMovieWatchedLocal } from "@/lib/movie-watched";
+import { noteUnsent, type WaitingTitle } from "@/lib/stremio-unsent-marks";
 import { detectAnimeForCw, isDetectedAnime } from "@/lib/anime-detect";
 import { readActiveStremioAuthKey } from "@/lib/auth";
 import {
@@ -136,6 +137,7 @@ function baseState(base: LibraryItem | null): FullState {
   };
 }
 
+/** `at`: when it was marked, for something that waited. */
 async function putWithState(
   authKey: string,
   meta: Meta,
@@ -144,9 +146,12 @@ async function putWithState(
     base: LibraryItem | null,
     prev: FullState,
   ) => Partial<FullState> | Promise<Partial<FullState>>,
+  at = Date.now(),
 ): Promise<boolean> {
   if (isNuvioProviderActive()) return true;
   return withItemLock(canonicalId, async () => {
+    // A place that waits is older than this change, so afterwards it would not be taken any more.
+    if (!(await flushTitle(authKey, canonicalId))) return false;
     let base: LibraryItem | null;
     try {
       base = await libraryGetOneStrict(authKey, canonicalId);
@@ -154,8 +159,14 @@ async function putWithState(
       return false;
     }
     const prev = baseState(base);
+    const change = await patch(base, prev);
+    // The account has it already. Writing it would move the title to the top on every device.
+    if (Object.entries(change).every(([name, value]) => prev[name as keyof FullState] === value))
+      return true;
     const now = new Date().toISOString();
-    const state: FullState = { ...prev, ...(await patch(base, prev)), lastWatched: now };
+    const before = Date.parse(base?.state?.lastWatched ?? "") || 0;
+    const lastWatched = new Date(Math.max(at, before)).toISOString();
+    const state: FullState = { ...prev, ...change, lastWatched };
     const name = (base?.name?.trim() || meta.name || "").trim();
     if (!name) return false;
     const baseRecord = base as unknown as Record<string, unknown> | null;
@@ -191,6 +202,29 @@ async function putWithState(
   });
 }
 
+const asWatched = (prev: FullState) => ({
+  flaggedWatched: 1,
+  timesWatched: Math.max(1, prev.timesWatched),
+});
+const asUnwatched = () => ({ flaggedWatched: 0, timesWatched: 0 });
+
+/** Sends what a film was marked as while the account did not answer. */
+export function sendWaitingMovie(
+  authKey: string,
+  { meta, cid, at, watched, elsewhereNow }: WaitingTitle,
+): Promise<boolean> {
+  const change = (_base: LibraryItem | null, prev: FullState) => {
+    const changedSince = (elsewhereNow()?.at ?? 0) > at;
+    // Another device has watched it since.
+    if (!watched) return changedSince ? {} : asUnwatched();
+    // Begun once more since, there or here, where the player takes the mark off.
+    const isMarked = [meta.id, cid].every((id) => isMovieWatchedLocal(id));
+    const playsAgain = prev.timeOffset > 0 && (changedSince || !isMarked);
+    return playsAgain ? { timesWatched: asWatched(prev).timesWatched } : asWatched(prev);
+  };
+  return putWithState(authKey, meta, cid, change, at);
+}
+
 /** Resolves false when it did not get there: then it is sent again later. */
 export function markMovieWatchedStremio(
   authKey: string,
@@ -199,11 +233,10 @@ export function markMovieWatchedStremio(
   watched: boolean,
 ): Promise<boolean> {
   if (isNuvioProviderActive()) return Promise.resolve(true);
-  const sent = noteUnsent(meta, canonicalId);
-  return putWithState(authKey, meta, canonicalId, (_base, prev) => ({
-    flaggedWatched: watched ? 1 : 0,
-    timesWatched: watched ? Math.max(1, prev.timesWatched) : 0,
-  })).then((ok) => {
+  const sent = noteUnsent(meta, canonicalId, watched);
+  return putWithState(authKey, meta, canonicalId, (_base, prev) =>
+    watched ? asWatched(prev) : asUnwatched(),
+  ).then((ok) => {
     if (ok) sent();
     return ok;
   });
@@ -217,6 +250,8 @@ export async function setEpisodesWatchedStremio(
   videos: CinemetaVideo[] | undefined,
   localWatched: Set<string>,
   localUnwatched: Set<string>,
+  /** For something that waited: when it was marked, and whether an episode still is taken back. */
+  { at, counts }: { at?: number; counts?: (key: string) => boolean } = {},
 ): Promise<boolean | null> {
   if (isNuvioProviderActive()) return null;
   if (ANIME_ID.test(meta.id) || meta.type === "anime") return null;
@@ -224,13 +259,16 @@ export async function setEpisodesWatchedStremio(
     await detectAnimeForCw([{ _id: meta.id, type: "series" }]);
   }
   if (isDetectedAnime(meta.id)) return null;
-  return putWithState(authKey, meta, canonicalId, async (base) => {
+  const change = async (base: LibraryItem | null) => {
     const server = await decodeWatchedEpisodes(base?.state?.watched, videos, true);
     const merged = new Set(server);
     for (const k of localWatched) merged.add(k);
-    for (const k of localUnwatched) merged.delete(k);
+    for (const k of localUnwatched) if (!counts || counts(k)) merged.delete(k);
     const field = await encodeWatchedEpisodes(merged, videos);
     if (field == null) throw new Error("Episode watched state could not be encoded.");
-    return { watched: field };
-  });
+    // Another client packs the same marks in another way.
+    const same = field === (await encodeWatchedEpisodes(server, videos));
+    return same ? {} : { watched: field };
+  };
+  return putWithState(authKey, meta, canonicalId, change, at);
 }

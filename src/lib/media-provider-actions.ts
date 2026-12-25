@@ -12,7 +12,7 @@ import {
 } from "./stremio";
 import { withItemLock } from "./stremio-item-lock";
 import { episodesOfRecord } from "./stremio-episode-watched";
-import { noteUnsent } from "./stremio-unsent-marks";
+import { noteUnsent, unsentMarksOf } from "./stremio-unsent-marks";
 import { markMovieWatchedStremio, setEpisodesWatchedStremio } from "./stremio-watched-sync";
 import { traktRequest } from "./trakt/client";
 import { isAuthenticated as traktConnected, getSession as getTraktSession } from "./trakt/session";
@@ -84,6 +84,8 @@ export type ProviderPreflightResult =
 export type ProviderWrite = {
   provider: string;
   preflight?: (assertCurrent: () => void) => Promise<ProviderPreflightResult | undefined>;
+  /** The change stands here now. The providers before this one can still take their time. */
+  marked?: () => void;
   run: (assertCurrent: () => void) => Promise<void | string>;
 };
 type Ids = {
@@ -930,16 +932,24 @@ export function watchedProviderWrites(
       },
     });
   const authKey = readActiveStremioAuthKey();
-  if (authKey && !isNuvioProviderActive())
+  if (authKey && !isNuvioProviderActive()) {
+    const anime = ANIME_CLOUD_ID.test(meta.id) || meta.type === "anime";
+    const idThere = () => cloudWriteId(meta.id, options.imdbId ?? null, !!options.imdbId);
+    let sent: (() => void) | undefined;
     writes.push({
       provider: "Stremio",
+      marked: () => {
+        const canonical = anime ? null : idThere();
+        if (!canonical) return;
+        // Only these episodes are sent below, so others that wait already go on waiting.
+        const alone = !unsentMarksOf(meta.id);
+        const done = noteUnsent(meta, canonical, movie ? watched : undefined);
+        if (alone) sent = done;
+      },
       run: async (assertCurrent) => {
-        if (ANIME_CLOUD_ID.test(meta.id) || meta.type === "anime")
-          return "Anime episode watched state is not synced to Stremio.";
-        const canonical = cloudWriteId(meta.id, options.imdbId ?? null, !!options.imdbId);
+        if (anime) return "Anime episode watched state is not synced to Stremio.";
+        const canonical = idThere();
         if (!canonical) return "No Stremio identity is available for this title.";
-        // A film is noted while it is sent.
-        const sent = movie ? undefined : noteUnsent(meta, canonical);
         const videos = movie
           ? undefined
           : await episodesOfRecord(authKey, canonical, options.videos);
@@ -975,6 +985,7 @@ export function watchedProviderWrites(
         sent?.();
       },
     });
+  }
   const nuvioAccount = getNuvioAccountId();
   const slot = resolveNuvioProfileIndex();
   if (nuvioAccount)

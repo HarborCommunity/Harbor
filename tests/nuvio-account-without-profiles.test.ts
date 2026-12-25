@@ -6,7 +6,7 @@ import { nuvioFamily } from "./helpers/nuvio-family";
 const { getNuvioAccountId, isNuvioSignedIn, loadNuvioState } =
   await import("../src/lib/nuvio/nuvio-client.ts");
 const { signInWithEmailPassword, signOutNuvio } = await import("../src/lib/nuvio/nuvio-auth.ts");
-const { pullNuvioProfiles, updateNuvioProfile } =
+const { createNuvioProfile, pullNuvioProfiles, updateNuvioProfile } =
   await import("../src/lib/nuvio/nuvio-profiles.ts");
 const { flushPendingNuvioMutations, markWatchedInNuvio } =
   await import("../src/lib/nuvio/nuvio-sync.ts");
@@ -172,6 +172,19 @@ test("a name that the account did not take is not shown", async (t) => {
   family.answers = (_, command) => command !== "sync_push_profiles";
   assert.equal(await updateNuvioProfile(1, { name: "Ada" }), false);
   assert.deepEqual([loadNuvioState().profiles, family.names], [[], {}]);
+});
+
+test("nobody is called Primary because the account shows nobody for a moment", async (t) => {
+  quiet(t);
+  const family = nuvioFamily();
+  family.showsNobody = true;
+  assert.equal(await createNuvioProfile({ name: "Three" }), null);
+  assert.equal(await updateNuvioProfile(1, { avatarColorHex: "#111111" }), false);
+  assert.deepEqual(family.names, { 1: "One", 2: "Two" });
+  assert.deepEqual(
+    loadNuvioState().profiles.map((p) => p.name),
+    ["One", "Two"],
+  );
 });
 
 test("only the first place gets a profile by its name", async (t) => {

@@ -73,6 +73,7 @@ const AREAS: Record<string, string[]> = {
     "harbor.watchedby.v1",
     "harbor.cw.dismissed.v1",
     "harbor.cw.dismissed.private.v1.p1",
+    "harbor.cw.dismissed.private-migrated.v1",
     "harbor.newEpisodes.dismissed.v1",
     "harbor.newEpisodes.dismissed.stremio.p1",
   ],

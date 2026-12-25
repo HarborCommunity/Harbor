@@ -7,6 +7,7 @@ import {
   libraryPut,
 } from "@/lib/stremio";
 import { withItemLock } from "@/lib/stremio-item-lock";
+import { dropUnsent } from "@/lib/stremio-unsent-marks";
 
 type HistoryAccount = { authKey: string; profile: MembershipProfile };
 
@@ -58,6 +59,7 @@ export async function clearStremioTitleHistory(request: {
       manualWatched: false,
       _mtime: new Date().toISOString(),
     });
+    dropUnsent(authKey, id);
     invalidateLibraryCache();
     if (!isStremioHistoryAccountCurrent({ authKey, profile })) {
       throw new Error(HISTORY_PREVIOUS_ACCOUNT_MESSAGE);

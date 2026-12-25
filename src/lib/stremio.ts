@@ -2,9 +2,12 @@ import { safeFetch as fetch } from "@/lib/safe-fetch";
 import { readResumeEntry, readResumeSource } from "@/lib/resume";
 import { isDetectedAnime } from "./anime-detect";
 import { isNuvioProviderActive } from "@/lib/active-profile-id";
+import { noteRecordRead, noteRecordWritten } from "@/lib/stremio-unsent-marks";
 import { manualWatchedState } from "@/lib/manual-watched";
 
 const API = "https://api.strem.io/api";
+/** As long as `safeFetch` waits in the app. In a browser it has no limit of its own. */
+const TIMEOUT_MS = 30_000;
 
 export const CW_FINISHED_RATIO = 0.9;
 
@@ -310,6 +313,7 @@ async function call<T>(path: string, body: object): Promise<T> {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   const text = await res.text();
   let json: { error?: { message?: string }; result?: unknown };
@@ -390,13 +394,7 @@ export function invalidateLibraryCache(): void {
 }
 
 export async function libraryGetOne(authKey: string, id: string): Promise<LibraryItem | null> {
-  const items = await call<LibraryItem[]>("datastoreGet", {
-    authKey,
-    collection: "libraryItem",
-    ids: [id],
-    all: false,
-  }).catch(() => [] as LibraryItem[]);
-  return items?.find((it) => it._id === id) ?? null;
+  return libraryGetOneStrict(authKey, id).catch(() => null);
 }
 
 export async function libraryGetOneStrict(
@@ -409,7 +407,9 @@ export async function libraryGetOneStrict(
     ids: [id],
     all: false,
   });
-  return items?.find((it) => it._id === id) ?? null;
+  const item = items?.find((it) => it._id === id) ?? null;
+  if (item) noteRecordRead(authKey, item, resolvedEpisodeCoords(item));
+  return item;
 }
 
 export async function libraryPut(authKey: string, item: LibraryItem): Promise<void> {
@@ -420,6 +420,7 @@ export async function libraryPut(authKey: string, item: LibraryItem): Promise<vo
     collection: "libraryItem",
     changes: [item],
   });
+  noteRecordWritten(authKey, item);
 }
 
 try {

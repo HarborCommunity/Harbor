@@ -295,6 +295,8 @@ function isPortable(key: string): boolean {
   if (key.startsWith(`${STREMIO_SESSION_SECRET_PREFIX}.`)) return false;
   // Two Nuvio profiles that are changing places, with their PINs: only this device can finish that.
   if (key.startsWith("harbor.nuvio.exchange.")) return false;
+  // What the Stremio account did not know yet. After a restore it would undo there what was marked since.
+  if (key.startsWith("harbor.manualwatched.unsent.")) return false;
   if (key === "harbor.together.clientId") return false;
   // A link back to a watch party on this device, not something to restore elsewhere.
   if (key === "harbor.together.lastRoom") return false;

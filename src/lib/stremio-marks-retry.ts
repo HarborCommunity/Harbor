@@ -1,11 +1,10 @@
 import { readActiveStremioAuthKey } from "./auth";
 import { narrowMediaType } from "./cinemeta";
-import { isMovieWatchedLocal } from "./movie-watched";
 import { recentFailures } from "./recent-failures";
 import { sendingInTurn } from "./send-waiting";
-import { syncSeriesWatchedToStremio } from "./stremio-episode-watched";
-import { unsentMarks, type UnsentMarks } from "./stremio-unsent-marks";
-import { markMovieWatchedStremio } from "./stremio-watched-sync";
+import { sendEpisodeMarks } from "./stremio-episode-watched";
+import { unsentMarks, unsentMarksOf, type UnsentMarks } from "./stremio-unsent-marks";
+import { sendWaitingMovie } from "./stremio-watched-sync";
 
 const EVERY_MS = 60_000;
 
@@ -18,19 +17,29 @@ async function sendAgain(): Promise<void> {
   const authKey = readActiveStremioAuthKey();
   if (sending || !authKey) return;
   sending = true;
-  await inTurn(unsentMarks(), async (title) => {
-    if (readActiveStremioAuthKey() !== authKey) return "stop";
-    const { meta, cid } = title;
-    const name = `${authKey} ${nameOf(title)}`;
-    if (refused.has(name)) return "skipped";
-    const sent =
-      narrowMediaType(meta.type) === "movie"
-        ? await markMovieWatchedStremio(authKey, meta, cid, isMovieWatchedLocal(cid))
-        : await syncSeriesWatchedToStremio(meta, cid);
-    if (sent) return "done";
-    refused.add(name);
-    return "failed";
-  }).finally(() => (sending = false));
+  try {
+    await inTurn(unsentMarks(), async ({ meta: { id } }) => {
+      if (readActiveStremioAuthKey() !== authKey) return "stop";
+      const title = unsentMarksOf(id);
+      // Meanwhile it was marked once more, and that got there.
+      if (!title) return "done";
+      const name = `${authKey} ${id}`;
+      if (refused.has(name)) return "skipped";
+      const { meta, cid, at, sent } = title;
+      const there =
+        narrowMediaType(meta.type) === "movie"
+          ? await sendWaitingMovie(authKey, title)
+          : await sendEpisodeMarks(authKey, meta, cid, title, at);
+      if (there) {
+        sent();
+        return "done";
+      }
+      refused.add(name);
+      return "failed";
+    });
+  } finally {
+    sending = false;
+  }
 }
 
 /** Sends what was marked while the Stremio account did not answer. */

@@ -74,8 +74,8 @@ export const DURABLE_PREFIXES = [
   "harbor.installed-addons",
   "harbor.addons.disabled",
   "harbor.addonOrder",
-  // Live TV playlists (logins stay in secrets.json), favorites, pinned channels, guides chosen by hand and
-  // per-playlist group and country choices.
+  // Live TV playlists (logins stay in secrets.json, except one that is part of the path), favorites, pinned
+  // channels, guides chosen by hand and per-playlist group and country choices.
   "harbor.iptv.playlists.v1",
   "harbor.iptv.epgmap.v1",
   "harbor.iptv.favorites.v2",
@@ -109,8 +109,13 @@ export const DURABLE_PREFIXES = [
   "harbor.kids.learn.v1",
 ];
 
-// Exact keys, not prefixes: the profile roster the per-profile keys belong to and the onboarding flags (not harbor.onboarding.bp).
-const DURABLE_KEYS = ["harbor.profiles.v1", "harbor.onboarding"];
+// Exact keys, not prefixes: the profile roster the per-profile keys belong to, the onboarding flags (not harbor.onboarding.bp)
+// and the mark that everybody has their own hidden cards now, without which they would be handed out once more.
+const DURABLE_KEYS = [
+  "harbor.profiles.v1",
+  "harbor.onboarding",
+  "harbor.cw.dismissed.private-migrated.v1",
+];
 
 // Set once this WebView profile has been reconciled with user-data.json; without it the file's keys are restored.
 const MARKER_KEY = "harbor.durable-store.v1";
