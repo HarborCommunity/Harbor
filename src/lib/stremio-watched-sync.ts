@@ -233,7 +233,7 @@ export function markMovieWatchedStremio(
   watched: boolean,
 ): Promise<boolean> {
   if (isNuvioProviderActive()) return Promise.resolve(true);
-  const sent = noteUnsent(meta, canonicalId, watched);
+  const { sent } = noteUnsent(authKey, meta, canonicalId, watched);
   return putWithState(authKey, meta, canonicalId, (_base, prev) =>
     watched ? asWatched(prev) : asUnwatched(),
   ).then((ok) => {

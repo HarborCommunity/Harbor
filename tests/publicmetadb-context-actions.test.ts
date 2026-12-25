@@ -64,6 +64,7 @@ function harness() {
       "./stremio": { ANIME_CLOUD_ID: /^(kitsu|mal|anilist|anidb):/ },
       "./stremio-episode-watched": {},
       "./stremio-item-lock": {},
+      "./stremio-open-marks": {},
       "./stremio-unsent-marks": {},
       "./stremio-watched-sync": {},
       "./trakt/client": {},

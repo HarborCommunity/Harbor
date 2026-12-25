@@ -65,7 +65,7 @@ function fixture(initial: LibraryItem | null) {
     },
     "@/lib/resume": { readResumeEntry: () => null, readResumeSource: () => undefined },
     "@/lib/active-profile-id": { isNuvioProviderActive: () => false },
-    "@/lib/stremio-unsent-marks": { noteRecordRead: () => {}, noteRecordWritten: () => {} },
+    "@/lib/stremio-unsent-marks": { noteRecordRead: () => {}, noteRecordWrite: () => {} },
   });
   const history = load("src/views/library/history-merge.ts", {
     "@/lib/stremio": api,
