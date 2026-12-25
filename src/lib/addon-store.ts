@@ -536,7 +536,7 @@ export async function installAddon(id: string, transportUrl: string): Promise<Ad
   saveInstalled(next);
   const addon: Addon = { manifest, transportUrl };
   if (isNuvioProviderActive()) {
-    const { resolveEffectiveNuvioAddonSlot, addAddonToNuvio } =
+    const { resolveEffectiveNuvioAddonSlot, addAddonToNuvio, announceNuvioAddonsChanged } =
       await import("@/lib/nuvio/nuvio-sync");
     const slot = resolveEffectiveNuvioAddonSlot();
     await addAddonToNuvio(slot, {
@@ -544,7 +544,7 @@ export async function installAddon(id: string, transportUrl: string): Promise<Ad
       name: manifest.name || canonicalId,
       manifest,
     });
-    window.dispatchEvent(new CustomEvent("harbor:nuvio-addons-changed"));
+    announceNuvioAddonsChanged();
   } else {
     await pushToStremio(addon, "install", replacedUrls);
   }
@@ -587,7 +587,7 @@ export async function installFromUrl(
   const addon: Addon = { manifest, transportUrl: parsed.url };
   let synced = false;
   if (isNuvioProviderActive()) {
-    const { resolveEffectiveNuvioAddonSlot, addAddonToNuvio } =
+    const { resolveEffectiveNuvioAddonSlot, addAddonToNuvio, announceNuvioAddonsChanged } =
       await import("@/lib/nuvio/nuvio-sync");
     const slot = resolveEffectiveNuvioAddonSlot();
     synced = await addAddonToNuvio(slot, {
@@ -595,7 +595,7 @@ export async function installFromUrl(
       name: manifest.name || id,
       manifest,
     });
-    window.dispatchEvent(new CustomEvent("harbor:nuvio-addons-changed"));
+    announceNuvioAddonsChanged();
   } else {
     synced = await pushToStremio(addon, "install", replacedUrls);
   }
@@ -619,11 +619,11 @@ export async function uninstallAddon(id: string, transportUrl?: string): Promise
   const targetUrl = transportUrl || (removed[0]?.transportUrl ?? null);
   if (isNuvioProviderActive()) {
     if (targetUrl) {
-      const { resolveEffectiveNuvioAddonSlot, deleteAddonFromNuvio } =
+      const { resolveEffectiveNuvioAddonSlot, deleteAddonFromNuvio, announceNuvioAddonsChanged } =
         await import("@/lib/nuvio/nuvio-sync");
       const slot = resolveEffectiveNuvioAddonSlot();
       await deleteAddonFromNuvio(slot, targetUrl);
-      window.dispatchEvent(new CustomEvent("harbor:nuvio-addons-changed"));
+      announceNuvioAddonsChanged();
     }
   } else {
     const authKey = readAuthKey();

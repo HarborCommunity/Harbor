@@ -3156,22 +3156,48 @@ function setCachedNuvioManifest(url: string, manifest: Addon["manifest"]): void 
 const MANIFEST_RECHECK_MS = 60 * 60_000;
 const manifestCheckedAt = new Map<string, number>();
 
+/** Everything Harbor reads from a manifest, whatever order the addon sends it in. */
+function manifestShape(manifest: Addon["manifest"]): string {
+  const m = manifest;
+  const used = [
+    [m.id, m.name, m.version, m.adult, m.description, m.logo, m.background, m.contactEmail],
+    [m.types, m.resources, m.idPrefixes, m.catalogs, m.behaviorHints],
+  ];
+  return JSON.stringify(used, (_, value) =>
+    value && typeof value === "object" && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : value,
+  );
+}
+
+/** Tells every list to reload. One still loading may hold old manifests, so nobody may share it. */
+export function announceNuvioAddonsChanged(event = "harbor:nuvio-addons-changed"): void {
+  inflightAddonFetch.clear();
+  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(event));
+}
+
 /** Saved manifests load instantly; this looks for newer ones behind them. */
 async function recheckNuvioManifests(urls: string[]): Promise<void> {
   const now = Date.now();
+  const account = getNuvioAccountId();
   const due = urls.filter((url) => now - (manifestCheckedAt.get(url) ?? 0) >= MANIFEST_RECHECK_MS);
   for (const url of due) manifestCheckedAt.set(url, now);
   const changed = await Promise.all(
     due.map(async (url) => {
       const fresh = await fetchManifestAt(url).catch(() => null);
-      if (!fresh || JSON.stringify(fresh) === JSON.stringify(getCachedNuvioManifest(url)))
+      // Signing out removes these, and an address can hold a debrid key.
+      if (!fresh || !isNuvioSignedIn() || getNuvioAccountId() !== account) return false;
+      const saved = getCachedNuvioManifest(url);
+      // Nobody is looking at this answer, so a parked domain or a broken reply must not win.
+      if (saved && (fresh.id !== saved.id || (saved.resources?.length && !fresh.resources?.length)))
         return false;
+      if (saved && manifestShape(fresh) === manifestShape(saved)) return false;
       setCachedNuvioManifest(url, fresh);
       return true;
     }),
   );
-  if (changed.some(Boolean) && typeof window !== "undefined")
-    window.dispatchEvent(new CustomEvent("harbor:addons-changed"));
+  // Not the Nuvio event: an open source list would start its search over.
+  if (changed.some(Boolean)) announceNuvioAddonsChanged("harbor:addons-changed");
 }
 
 /**
