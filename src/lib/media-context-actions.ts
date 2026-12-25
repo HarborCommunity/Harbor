@@ -109,6 +109,7 @@ async function perform(
     try {
       assertCurrent();
       await local();
+      for (const write of providers) write.marked?.();
       result.outcomes.push({ provider: "Harbor", status: "updated" });
     } catch {
       result.outcomes.push({

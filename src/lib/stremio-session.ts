@@ -33,6 +33,18 @@ function rosterProfileIds(): string[] {
   }
 }
 
+/** Everybody on this PC who is signed in to this account. */
+export function stremioProfilesOf(authKey: string): string[] {
+  return rosterProfileIds().filter((id) => {
+    try {
+      const session = JSON.parse(localStorage.getItem(stremioSessionKey(id)) ?? "null");
+      return session?.authKey === authKey;
+    } catch {
+      return false;
+    }
+  });
+}
+
 /** Writes or removes a profile's Stremio session and its secrets.json mirror; throws like localStorage.setItem. */
 export function writeStremioSession(profileId: string, raw: string | null): void {
   const key = stremioSessionKey(profileId);

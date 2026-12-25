@@ -236,6 +236,17 @@ export async function flushWriteQueue(): Promise<void> {
   persist();
 }
 
+/** Sends what waits of one title, for whoever has its lock. False when something still does. */
+export async function flushTitle(authKey: string, id: string): Promise<boolean> {
+  load();
+  const key = queueKey(authKey, id);
+  const pending = queue.get(key);
+  if (!pending) return true;
+  await send(key, pending).catch(() => {});
+  persist();
+  return !queue.has(key);
+}
+
 async function send(key: string, pending: Pending): Promise<void> {
   const remote = await libraryGetOneStrict(pending.authKey, pending.item._id);
   if (queue.get(key) !== pending) return;

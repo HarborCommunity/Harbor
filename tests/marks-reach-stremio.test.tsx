@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
+import { deflateSync, inflateSync } from "node:zlib";
 import { useEffect } from "react";
+import "./_indexeddb-stub.ts";
 import { down, json } from "./helpers/flaky-service.ts";
 import { openHarbor } from "./helpers/harbor-page.tsx";
 import { act } from "./helpers/picker-dom.tsx";
@@ -9,15 +11,22 @@ import { later, settle } from "./helpers/window-keys.tsx";
 
 const { useAuth } = await import("@/lib/auth");
 const { meta: askCinemeta } = await import("@/lib/cinemeta");
-const { isManuallyWatched } = await import("@/lib/manual-watched");
+const { isManuallyWatched, setManualWatched } = await import("@/lib/manual-watched");
 const { markMovieWatched, unmarkMovieWatched } = await import("@/lib/mark-watched");
 const { setContextWatched } = await import("@/lib/media-context-actions");
-const { isMovieWatchedLocal } = await import("@/lib/movie-watched");
+const { isMovieWatchedLocal, setMovieWatchedLocal } = await import("@/lib/movie-watched");
 const { useProfiles } = await import("@/lib/profiles");
+const { saveStremioBookmark } = await import("@/lib/stremio");
+const { syncSeriesWatchedToStremio } = await import("@/lib/stremio-episode-watched");
 const { startMarksRetry } = await import("@/lib/stremio-marks-retry");
 const { stremioSessionKey } = await import("@/lib/stremio-session");
 const { decodeWatchedEpisodes, encodeWatchedEpisodes } = await import("@/lib/stremio-watched");
 const { reconcileRemoteWatched } = await import("@/lib/stremio-watched-pull");
+const { cloudLibraryPut, flushWriteQueue } = await import("@/lib/stremio-write-queue");
+const { clearStremioTitleHistory } = await import("@/lib/stremio-history");
+const { captureMembershipProfile } = await import("@/lib/membership-operations");
+const { applyBackup, buildBackup } = await import("@/lib/backup");
+const { setSession } = await import("@/lib/trakt/session");
 const { useAnimeWatchedRouting } =
   await import("@/views/detail/anime-episodes/use-anime-watched-routing");
 const { useMarkSeason } = await import("@/views/detail/series-episodes/use-mark-season");
@@ -26,7 +35,14 @@ type Person = "anna" | "ben";
 type Item = {
   _id: string;
   _mtime: string;
-  state: { watched?: string | null; flaggedWatched?: number };
+  state: {
+    watched?: string | null;
+    flaggedWatched?: number;
+    timesWatched?: number;
+    timeOffset?: number;
+    lastWatched?: string;
+    video_id?: string;
+  };
 };
 const ALL = ["1:1", "1:2", "1:3", "1:4"];
 /** An add-on that has titles, for people who do not want Cinemeta. */
@@ -46,6 +62,9 @@ const TITLES = {
 /** What does not answer. */
 const nothing = () => false;
 const everything = () => true;
+const stremio = (address: string) => address.includes("/datastore");
+const episodes = (address: string) => address.includes("/meta/series/");
+const trakt = (address: string) => address.includes("trakt");
 /** Long enough for a service that is asked again after a minute. */
 const SOON = 130;
 
@@ -55,13 +74,22 @@ let homes = 0;
  * Anna and Ben each have a Stremio account, and there are a film and a series to mark.
  * Harbor has the list of episodes already, unless it is `unknown`. The page can have a `list` too:
  * by the numbers that Stremio counts with, or by those of another service, which lacks one.
+ * Harbor can have the film `byTmdb`: then only Stremio calls it by its IMDb id.
  */
 async function home(
   t: TestContext,
-  { unknown = false, byAddons = false, country = "", list = "" as "" | "its own" | "another" } = {},
+  {
+    unknown = false,
+    byAddons = false,
+    byTmdb = false,
+    country = "",
+    list = "" as "" | "its own" | "another",
+    onTrakt = false,
+  } = {},
 ) {
   homes += 1;
-  const film = { id: `tt960000${homes}`, type: "movie", name: "A film" };
+  const imdb = `tt960000${homes}`;
+  const film = { id: byTmdb ? `tmdb:movie:96${homes}` : imdb, type: "movie", name: "A film" };
   const series = { id: `tt970000${homes}`, type: "series", name: "A series" };
   const videos = [1, 2, 3, 4].map((episode) => ({
     id: `${series.id}:1:${episode}`,
@@ -78,16 +106,26 @@ async function home(
   };
   const services = {
     silent: nothing as (address: string) => boolean,
-    /** true: Stremio takes its time. */
-    slow: false,
+    /** What takes its time. */
+    slow: nothing as (address: string) => boolean,
+    /** What is never answered. */
+    never: nothing as (address: string) => boolean,
+    /** true: Stremio does what it is told, but nobody hears that. */
+    answersGetLost: false,
     writes: 0,
+    /** Every question so far. */
+    asked: 0,
     episodes: videos,
   };
   const waiting: (() => void)[] = [];
   globalThis.fetch = (async (input: string, init?: RequestInit) => {
     const address = String(input);
+    services.asked += 1;
     if (services.silent === everything) throw new TypeError("Failed to fetch");
     if (services.silent(address)) return down();
+    if (services.slow(address)) await new Promise<void>((answer) => waiting.push(answer));
+    if (services.never(address))
+      await new Promise((_, giveUp) => init?.signal?.addEventListener("abort", giveUp));
     if (address.includes(`/meta/series/${series.id}.json`))
       return json({
         meta: { ...series, videos: services.episodes, country, genres: country && ["Animation"] },
@@ -99,10 +137,10 @@ async function home(
       return json({ result: { authKey: `key-${_id}`, user: { _id, email: body.email } } });
     }
     if (!address.includes("/datastore")) return json({ result: [], metas: [] });
-    if (services.slow) await new Promise<void>((answer) => waiting.push(answer));
     if (address.endsWith("/datastorePut")) {
       services.writes += 1;
       for (const item of body.changes) library(body.authKey).set(item._id, structuredClone(item));
+      if (services.answersGetLost) throw new TypeError("Failed to fetch");
       return json({ result: { success: true } });
     }
     const held = [...library(body.authKey).values()];
@@ -162,6 +200,12 @@ async function home(
       );
   });
   t.after(view.unmount);
+  if (onTrakt) {
+    const createdAt = Math.floor(Date.now() / 1000);
+    const session = { accessToken: "made up", refreshToken: "made up", createdAt };
+    setSession({ ...session, expiresIn: 90 * 24 * 3600, username: "anna" });
+    t.after(() => setSession(null));
+  }
   // The page writes its own settings there while it opens.
   if (byAddons) localStorage.setItem("harbor.settings", '{"addonOnlyMetadata":true}');
 
@@ -173,9 +217,9 @@ async function home(
     services,
     /** The list of episodes by which another service counts. */
     others,
-    /** What was asked while Stremio took its time is answered now. */
+    /** What was asked while something took its time is answered now. */
     answers: async () => {
-      services.slow = false;
+      services.slow = nothing;
       for (const answer of waiting.splice(0)) answer();
       await goesOn();
     },
@@ -205,14 +249,59 @@ async function home(
       await goesOn();
     },
     marksFilm: async (watched: boolean) => {
-      await act(() => (watched ? markMovieWatched : unmarkMovieWatched)(film as never, film.id));
+      await act(() => (watched ? markMovieWatched : unmarkMovieWatched)(film as never, imdb));
       await goesOn();
     },
-    /** Ticks an episode in its menu. */
-    ticks: async (episode: number) => {
-      const chosen = { imdbId: series.id, episode: { season: 1, episode } };
-      await act(() => setContextWatched(series as never, true, chosen));
+    /** Ticks an episode in its menu, or the film. */
+    ticks: async (episode: number | null) => {
+      const imdbId = episode ? series.id : imdb;
+      const chosen = { imdbId, ...(episode && { episode: { season: 1, episode } }) };
+      const title = (episode ? series : film) as never;
+      await act(() => void setContextWatched(title, true, chosen));
       await goesOn();
+    },
+    /** Watches an episode to its end. */
+    finishes: async (episode: number) => {
+      await act(() => {
+        setManualWatched(series.id, 1, episode, true);
+        return syncSeriesWatchedToStremio(series as never, series.id);
+      });
+      await goesOn();
+    },
+    /** Marks a series of which nobody knows the episodes. */
+    marksUnknown: async (id: string) => {
+      const title = { id, type: "series", name: id };
+      await act(() => syncSeriesWatchedToStremio(title as never, id));
+      await settle();
+    },
+    /** What the player does when the film goes on after the first minute. */
+    beginsFilmAgain: async () => {
+      const held = library("key-anna").get(imdb);
+      const state = { flaggedWatched: 0, timesWatched: 0, ...held?.state, timeOffset: 600_000 };
+      const _mtime = new Date().toISOString();
+      const item = { ...film, _id: imdb, _mtime, state: { ...state, flaggedWatched: 0 } };
+      await act(() => {
+        setMovieWatchedLocal(film.id, false);
+        return cloudLibraryPut("key-anna", item as never);
+      });
+    },
+    /** The same with the series, of which the player knows the ticks from before. */
+    beginsSeriesAgain: async () => {
+      const held = library("key-anna").get(series.id)!;
+      const state = { ...held.state, video_id: `${series.id}:1:1`, timeOffset: 600_000 };
+      const item = { ...held, _mtime: new Date().toISOString(), state };
+      await act(() => cloudLibraryPut("key-anna", item as never));
+    },
+    clearsFilm: () => {
+      const profile = captureMembershipProfile()!;
+      return act(() => clearStremioTitleHistory({ id: imdb, authKey: "key-anna", profile }));
+    },
+    /** What the app does every minute, whoever is there. */
+    sendsPlaces: () => act(flushWriteQueue),
+    /** Anna puts both on the list of what she wants to see. */
+    saves: async () => {
+      await act(() => saveStremioBookmark("key-anna", series.id, series));
+      await act(() => saveStremioBookmark("key-anna", imdb, film));
     },
     /** What the account holds of the series cannot be read any more. */
     spoils: (name: Person) =>
@@ -223,15 +312,26 @@ async function home(
         state: { watched: "broken" },
       }),
     /** On a phone somebody has watched on: that is all the account knows. */
-    onAPhone: async (name: Person, ...episodes: string[]) => {
-      const watched = await encodeWatchedEpisodes(new Set(episodes), videos as never);
+    onAPhone: async (name: Person, ...ticked: string[]) => {
+      const ticks = await encodeWatchedEpisodes(new Set(ticked), videos as never);
+      const [, upTo, bits] = /^(.*:)(.*)$/.exec(ticks!)!;
+      // Its app packs them in another way than Harbor.
+      const packed = deflateSync(inflateSync(Buffer.from(bits, "base64")), { level: 0 });
+      const watched = upTo + packed.toString("base64");
       const _mtime = new Date(Date.now() + 1_000).toISOString();
-      library(`key-${name}`).set(series.id, {
-        ...series,
-        _id: series.id,
-        _mtime,
-        state: { watched },
-      });
+      const state = { watched, lastWatched: _mtime };
+      library(`key-${name}`).set(series.id, { ...series, _id: series.id, _mtime, state });
+    },
+    /** There somebody has begun the series again. The ticks of the first time are still there. */
+    playsOnAPhone: (name: Person, episode: number) => {
+      const held = library(`key-${name}`).get(series.id)!;
+      const _mtime = new Date(Date.now() + 1_000).toISOString();
+      const state = { ...held.state, video_id: `${series.id}:1:${episode}`, timeOffset: 1_000 };
+      library(`key-${name}`).set(series.id, { ...held, _mtime, state });
+    },
+    filmOnAPhone: (name: Person, state: Item["state"]) => {
+      const _mtime = new Date(Date.now() + 1_000).toISOString();
+      library(`key-${name}`).set(imdb, { ...film, _id: imdb, _mtime, state });
     },
     /** Home takes over what the account of the one who is there has. */
     arrives: async () => {
@@ -250,8 +350,14 @@ async function home(
         held.get(series.id)?.state.watched,
         videos as never,
       );
-      return [[...ticked].sort(), !!held.get(film.id)?.state.flaggedWatched];
+      return [[...ticked].sort(), !!held.get(imdb)?.state.flaggedWatched];
     },
+    filmOf: (name: Person) => library(`key-${name}`).get(imdb)!.state,
+    /** When both were watched last, for the account. */
+    watchedAt: (name: Person) =>
+      [series.id, imdb].map((id) =>
+        Date.parse(library(`key-${name}`).get(id)?.state.lastWatched ?? ""),
+      ),
   };
 }
 
@@ -259,7 +365,7 @@ for (const last of [true, false])
   test(`a season that is pressed twice in a hurry ends ${last ? "watched" : "unwatched"}, here and in the account`, async (t) => {
     const house = await home(t);
     await house.marksSeason(last);
-    house.services.slow = true;
+    house.services.slow = stremio;
     await house.marksSeason(!last);
     await house.marksSeason(last);
     await house.answers();
@@ -269,7 +375,7 @@ for (const last of [true, false])
 
 test("who changes their mind while the connection goes has the last word", async (t) => {
   const house = await home(t);
-  house.services.slow = true;
+  house.services.slow = stremio;
   await house.marksSeason(true);
   // The first press still gets there.
   house.services.silent = () => house.services.writes > 0;
@@ -281,9 +387,31 @@ test("who changes their mind while the connection goes has the last word", async
   assert.deepEqual((await house.inAccount("anna"))[0], []);
 });
 
+test("what is looked up for an older mark does not undo a newer one", async (t) => {
+  const house = await home(t, { byAddons: true, list: "its own", unknown: true });
+  house.services.silent = stremio;
+  await house.marksSeason(true);
+  house.services.silent = nothing;
+  house.services.slow = episodes;
+  await house.isBackOnline();
+  await house.marksSeason(false);
+  await house.answers();
+  assert.deepEqual((await house.inAccount("anna"))[0], []);
+});
+
+test("nor does it matter that somebody else is chosen while the episodes are looked up", async (t) => {
+  const house = await home(t, { unknown: true });
+  house.services.slow = episodes;
+  await house.marksSeason(true);
+  await house.opens("ben");
+  await house.answers();
+  assert.deepEqual(await house.inAccount("anna"), [ALL, false]);
+  assert.deepEqual(await house.inAccount("ben"), [[], false]);
+});
+
 test("the list of the page is enough when it counts as Stremio does", async (t) => {
   const house = await home(t, { list: "its own", unknown: true });
-  house.services.silent = (address) => address.includes("/meta/series/");
+  house.services.silent = episodes;
   await house.marksSeason(true);
   assert.deepEqual((await house.inAccount("anna"))[0], ALL);
 });
@@ -296,11 +424,11 @@ test("and is not used when it has other numbers", async (t) => {
 
 test("nor is such a list taken from an add-on", async (t) => {
   const house = await home(t, { byAddons: true });
-  const { episodes } = house.services;
+  const own = house.services.episodes;
   house.services.episodes = house.others;
   await house.marksSeason(true);
   assert.equal(house.services.writes, 0);
-  house.services.episodes = episodes;
+  house.services.episodes = own;
   await later(SOON);
   assert.deepEqual((await house.inAccount("anna"))[0], ALL);
 });
@@ -339,7 +467,7 @@ test("the button of a season on the page of an anime tells the account as well",
 const silences = [
   ["there is no connection", everything, false],
   ["Stremio does not answer", (address: string) => address.includes("/datastore"), false],
-  ["nobody tells the episodes", (address: string) => address.includes("/meta/series/"), true],
+  ["nobody tells the episodes", episodes, true],
 ] as const;
 for (const [name, silent, unknown] of silences)
   test(`what is marked while ${name} gets into the account later`, async (t) => {
@@ -385,7 +513,7 @@ test("what has got there or is on its way is not sent once more", async (t) => {
   house.services.silent = everything;
   await house.marksFilm(false);
   house.services.silent = nothing;
-  house.services.slow = true;
+  house.services.slow = stremio;
   await house.isBackOnline();
   await house.isBackOnline();
   await house.answers();
@@ -401,6 +529,15 @@ test("a title that cannot be sent does not hold up the others", async (t) => {
   house.services.silent = nothing;
   await later(SOON);
   assert.deepEqual(await house.inAccount("anna"), [[], true]);
+});
+
+test("and is asked for only now and then", async (t) => {
+  const house = await home(t);
+  house.spoils("anna");
+  await house.marksSeason(true);
+  house.services.asked = 0;
+  await later(3_600, 60);
+  assert.ok(house.services.asked < 20, `${house.services.asked} questions in an hour`);
 });
 
 test("an episode that is ticked in its menu meanwhile gets there too", async (t) => {
@@ -444,7 +581,7 @@ test("nor are the marks sent of who is opened while it is on its way", async (t)
   await house.marksSeason(true);
   await house.marksFilm(true);
   house.services.silent = nothing;
-  house.services.slow = true;
+  house.services.slow = stremio;
   await house.isBackOnline();
   await house.opens("ben");
   await house.answers();
@@ -456,7 +593,7 @@ test("what waits for somebody still does when they have gone and another title g
   house.services.silent = everything;
   await house.marksFilm(true);
   house.services.silent = nothing;
-  house.services.slow = true;
+  house.services.slow = stremio;
   await house.marksSeason(true);
   await house.opens("ben");
   await house.answers();
@@ -479,20 +616,319 @@ test("nor into another account of the same person", async (t) => {
   assert.deepEqual(await house.inAccount("anna"), [ALL, true]);
 });
 
-test("what is taken back without a connection does not come back from the account", async (t) => {
+const marked = [
+  ["an episode", 3, [["1:3"], false]],
+  ["a film", null, [[], true]],
+] as const;
+for (const [what, episode, expected] of marked)
+  test(`${what} that is ticked in its menu gets there although Harbor is closed while Trakt takes its time`, async (t) => {
+    const house = await home(t, { onTrakt: true });
+    house.services.slow = trakt;
+    await house.ticks(episode);
+    assert.deepEqual(await house.inAccount("anna"), [[], false]);
+    await house.restarts();
+    assert.deepEqual(await house.inAccount("anna"), expected);
+  });
+
+test("what waits already still does when one episode more is ticked in its menu", async (t) => {
+  const house = await home(t);
+  await house.marksSeason(true);
+  house.services.silent = everything;
+  await house.marksSeason(false);
+  house.services.silent = nothing;
+  await house.ticks(2);
+  await later(SOON);
+  assert.deepEqual(house.here()[0], ["1:2"]);
+  assert.deepEqual((await house.inAccount("anna"))[0], ["1:2"]);
+});
+
+/** Anna has seen it all, there and here, and takes it back while nothing answers. */
+async function takesBack(t: TestContext) {
   const house = await home(t);
   await house.marksSeason(true);
   await house.marksFilm(true);
   assert.deepEqual(await house.inAccount("anna"), [ALL, true]);
   house.services.silent = everything;
+  await later(5);
   await house.marksSeason(false);
   await house.marksFilm(false);
-  await house.onAPhone("anna", "1:1", "1:2");
+  await later(5);
+  return house;
+}
+
+test("what is taken back without a connection does not come back from the account", async (t) => {
+  const house = await takesBack(t);
   house.services.silent = nothing;
   await house.arrives();
   assert.deepEqual(house.here(), [[], false]);
   await later(SOON);
   assert.deepEqual(await house.inAccount("anna"), [[], false]);
+});
+
+test("nor when Harbor itself changes the title in the account before that is sent", async (t) => {
+  const house = await takesBack(t);
+  house.services.silent = nothing;
+  await house.saves();
+  await later(SOON);
+  await house.arrives();
+  assert.deepEqual(await house.inAccount("anna"), [[], false]);
+  assert.deepEqual(house.here(), [[], false]);
+});
+
+test("nor when one episode is ticked again after that", async (t) => {
+  const house = await takesBack(t);
+  house.services.silent = nothing;
+  await house.saves();
+  house.services.silent = everything;
+  await later(5);
+  await house.ticks(2);
+  house.services.silent = nothing;
+  await later(SOON);
+  assert.deepEqual((await house.inAccount("anna"))[0], ["1:2"]);
+});
+
+test("but what was watched on a phone since then stays watched, there and here", async (t) => {
+  const house = await takesBack(t);
+  await house.onAPhone("anna", "1:1", "1:2");
+  house.filmOnAPhone("anna", { flaggedWatched: 1, timesWatched: 3 });
+  house.services.silent = nothing;
+  await later(SOON);
+  await house.arrives();
+  assert.deepEqual(await house.inAccount("anna"), [["1:1", "1:2"], true]);
+  assert.equal(house.filmOf("anna").timesWatched, 3);
+  assert.deepEqual(house.here(), [["1:1", "1:2"], true]);
+});
+
+test("also when one episode more is watched here before that is sent", async (t) => {
+  const house = await takesBack(t);
+  await house.onAPhone("anna", "1:1", "1:2");
+  await later(5);
+  house.services.silent = nothing;
+  await house.finishes(3);
+  assert.deepEqual((await house.inAccount("anna"))[0], ["1:1", "1:2", "1:3"]);
+});
+
+for (const since of ["", "is saved here", "is begun here as well"])
+  test(`a series that is begun again on a phone meanwhile is watched up to there${since && `, also when it ${since}`}`, async (t) => {
+    const house = await takesBack(t);
+    house.playsOnAPhone("anna", 2);
+    await later(5);
+    if (since === "is begun here as well") await house.beginsSeriesAgain();
+    house.services.silent = nothing;
+    if (since === "is saved here") await house.saves();
+    await later(SOON);
+    await house.arrives();
+    assert.deepEqual((await house.inAccount("anna"))[0], ["1:1", "1:2"]);
+    assert.deepEqual(house.here()[0], ["1:1", "1:2"]);
+  });
+
+test("what is taken back and begun again stays so when its place gets there while somebody else is there", async (t) => {
+  const house = await takesBack(t);
+  await house.beginsFilmAgain();
+  await house.opens("ben");
+  house.services.silent = nothing;
+  await house.sendsPlaces();
+  await house.opens("anna");
+  await later(SOON);
+  const { flaggedWatched, timesWatched, timeOffset } = house.filmOf("anna");
+  assert.deepEqual([flaggedWatched, timesWatched, timeOffset], [0, 0, 600_000]);
+});
+
+test("nor does it matter that something of the same title waits for somebody else with this account", async (t) => {
+  const house = await takesBack(t);
+  house.services.silent = nothing;
+  await house.saves();
+  await house.opens("ben");
+  await house.signsIn("anna");
+  house.services.silent = everything;
+  await house.marksSeason(false);
+  await house.opens("anna");
+  house.services.silent = nothing;
+  await later(SOON);
+  assert.deepEqual(await house.inAccount("anna"), [[], false]);
+});
+
+for (const refused of [0, 1])
+  test(`a place that waits is not lost when the title is marked before it gets there${refused ? ", also when Stremio does not take it at first" : ""}`, async (t) => {
+    const house = await home(t);
+    house.services.silent = everything;
+    await house.beginsFilmAgain();
+    await later(5);
+    let refusals = refused;
+    house.services.silent = (address) => address.endsWith("/datastorePut") && refusals-- > 0;
+    await house.marksFilm(true);
+    await later(SOON);
+    await house.sendsPlaces();
+    const { flaggedWatched, timesWatched, timeOffset } = house.filmOf("anna");
+    assert.deepEqual([flaggedWatched, timesWatched, timeOffset], [1, 1, 600_000]);
+  });
+
+test("a film that somebody left half-way counts as watched once it is marked", async (t) => {
+  const house = await home(t);
+  house.filmOnAPhone("anna", { flaggedWatched: 0, timesWatched: 0, timeOffset: 300_000 });
+  house.services.silent = everything;
+  await later(5);
+  await house.marksFilm(true);
+  house.services.silent = nothing;
+  await later(SOON);
+  const { flaggedWatched, timesWatched, timeOffset } = house.filmOf("anna");
+  assert.deepEqual([flaggedWatched, timesWatched, timeOffset], [1, 1, 300_000]);
+});
+
+test("a film that is only saved on a phone after it was marked here is watched there too", async (t) => {
+  const house = await home(t);
+  house.services.silent = everything;
+  await house.marksFilm(true);
+  house.filmOnAPhone("anna", { flaggedWatched: 0, timesWatched: 0, timeOffset: 0 });
+  house.services.silent = nothing;
+  await later(SOON);
+  assert.deepEqual(await house.inAccount("anna"), [[], true]);
+});
+
+test("a film whose history is cleared is not marked again by what waited", async (t) => {
+  const house = await home(t);
+  await house.marksFilm(true);
+  house.services.silent = everything;
+  await house.marksFilm(true);
+  house.services.silent = nothing;
+  await house.clearsFilm();
+  await later(SOON);
+  assert.deepEqual(await house.inAccount("anna"), [[], false]);
+  assert.equal(house.filmOf("anna").timesWatched, 0);
+});
+
+for (const watched of [true, false])
+  test(`a backup from when something waited ${watched ? "marks nothing again that was taken back" : "takes nothing back that was marked"} in the account since`, async (t) => {
+    const house = watched ? await home(t) : await takesBack(t);
+    house.services.silent = everything;
+    await house.marksSeason(watched);
+    await house.marksFilm(watched);
+    const backup = await buildBackup();
+    house.services.silent = nothing;
+    await later(SOON);
+    await house.marksSeason(!watched);
+    await house.marksFilm(!watched);
+    await act(() => applyBackup(backup));
+    await house.restarts();
+    await later(SOON);
+    assert.deepEqual(await house.inAccount("anna"), watched ? [[], false] : [ALL, true]);
+  });
+
+test("a question that is never answered does not hold up what waits for good", async (t) => {
+  t.mock.method(AbortSignal, "timeout", (ms: number) => {
+    const limit = new AbortController();
+    setTimeout(() => limit.abort(), ms);
+    return limit.signal;
+  });
+  const house = await home(t);
+  house.services.silent = everything;
+  await house.marksFilm(true);
+  house.services.silent = nothing;
+  house.services.never = stremio;
+  await house.isBackOnline();
+  house.services.never = nothing;
+  await later(5 * SOON, 5);
+  assert.deepEqual(await house.inAccount("anna"), [[], true]);
+});
+
+for (const [waits, byTmdb] of [
+  [false, false],
+  [true, false],
+  [true, true],
+])
+  test(`a film ${byTmdb ? "from TMDB " : ""}that is begun again before its mark is sent counts as seen and keeps its place${waits ? ", which waits too" : ""}`, async (t) => {
+    for (const seen of [0, 2]) {
+      const house = await home(t, { byTmdb });
+      if (seen) house.filmOnAPhone("anna", { flaggedWatched: 1, timesWatched: seen });
+      await house.arrives();
+      house.services.silent = everything;
+      await later(5);
+      await house.marksFilm(true);
+      await later(5);
+      if (!waits) house.services.silent = nothing;
+      await house.beginsFilmAgain();
+      house.services.silent = nothing;
+      await later(SOON);
+      const { flaggedWatched, timesWatched, timeOffset } = house.filmOf("anna");
+      assert.deepEqual([flaggedWatched, timesWatched, timeOffset], [0, seen || 1, 600_000]);
+    }
+  });
+
+test("a film that goes on on a phone after it was marked here keeps its place there", async (t) => {
+  const house = await home(t);
+  house.services.silent = everything;
+  await house.marksFilm(true);
+  house.filmOnAPhone("anna", { flaggedWatched: 0, timesWatched: 0, timeOffset: 300_000 });
+  house.services.silent = nothing;
+  await later(SOON);
+  const { flaggedWatched, timesWatched, timeOffset } = house.filmOf("anna");
+  assert.deepEqual([flaggedWatched, timesWatched, timeOffset], [0, 1, 300_000]);
+});
+
+test("a mark that came from the account does not go back there after a phone has taken it away", async (t) => {
+  const house = await home(t);
+  await house.onAPhone("anna", "1:1", "1:2");
+  await house.arrives();
+  house.services.silent = everything;
+  await house.ticks(3);
+  await house.onAPhone("anna", "1:2");
+  house.services.silent = nothing;
+  await later(SOON);
+  assert.deepEqual((await house.inAccount("anna"))[0], ["1:2", "1:3"]);
+});
+
+test("a mark that gets there later says when it was made", async (t) => {
+  const house = await home(t);
+  house.services.silent = everything;
+  const made = Date.now();
+  await house.marksSeason(true);
+  await house.marksFilm(true);
+  await later(3_600, 5);
+  house.services.silent = nothing;
+  await house.isBackOnline();
+  assert.deepEqual(await house.inAccount("anna"), [ALL, true]);
+  for (const at of house.watchedAt("anna")) assert.ok(at - made < 60_000);
+});
+
+test("and does not hide that the series was watched on a phone since", async (t) => {
+  const house = await home(t);
+  house.services.silent = everything;
+  await house.ticks(3);
+  await later(60);
+  await house.onAPhone("anna", "1:1");
+  const [there] = house.watchedAt("anna");
+  house.services.silent = nothing;
+  await later(SOON);
+  assert.deepEqual((await house.inAccount("anna"))[0], ["1:1", "1:3"]);
+  assert.equal(house.watchedAt("anna")[0], there);
+});
+
+test("a mark that the account has already is not written again, however it is packed", async (t) => {
+  const house = await home(t);
+  await house.onAPhone("anna", "1:1");
+  await house.ticks(1);
+  assert.equal(house.services.writes, 0);
+});
+
+test("an account that took the marks, although its answer got lost, is not written again", async (t) => {
+  const house = await home(t);
+  house.services.answersGetLost = true;
+  await house.marksSeason(true);
+  await house.marksFilm(true);
+  assert.deepEqual(await house.inAccount("anna"), [ALL, true]);
+  house.services.answersGetLost = false;
+  await later(SOON);
+  assert.equal(house.services.writes, 2);
+});
+
+test("a title that was marked last does not wait for older ones that never get there", async (t) => {
+  const house = await home(t);
+  house.services.silent = everything;
+  for (let title = 1; title <= 9; title += 1) await house.marksUnknown(`tt98000${title}`);
+  await house.marksFilm(true);
+  house.services.silent = nothing;
+  await house.isBackOnline();
+  assert.deepEqual(await house.inAccount("anna"), [[], true]);
 });
 
 test("marks that arrive from the account are not sent back to it", async (t) => {

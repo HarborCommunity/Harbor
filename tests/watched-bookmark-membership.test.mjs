@@ -19,6 +19,7 @@ for (const base of [
           writes.push(item);
           return true;
         },
+        flushTitle: async () => true,
       },
       "@/lib/stremio-item-lock": { withItemLock: (_id, work) => work() },
       "@/lib/stremio-unsent-marks": { noteUnsent: () => () => {} },
