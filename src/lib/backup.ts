@@ -293,7 +293,7 @@ export type Backup = {
   /** Which sections this backup contains. Absent on legacy files (= everything). */
   sections?: BackupSectionKey[];
   bgImages?: Record<string, string>;
-  /** Uploaded fonts by id. */
+  /** Uploaded fonts by id: all with the themes, else those that the settings name. */
   fonts?: Record<string, string>;
   /** @deprecated legacy single-image field from before per-profile backgrounds; still read on restore */
   bgImage?: string | null;
@@ -460,6 +460,12 @@ export async function buildBackup(
       const image = await part(() => loadBgImage(id));
       if (image) bgImages[id] = image;
     }
+  } else if (sectionSet.has("settings")) {
+    // The settings list the uploaded fonts by their id. Without the files, what they name is not there.
+    fonts = (await part(loadAllFontData)) ?? {};
+    const texts = Object.values(data);
+    const named = (id: string) => texts.some((text) => text.includes(id));
+    fonts = Object.fromEntries(Object.entries(fonts).filter(([id]) => named(id)));
   }
   return {
     format: FORMAT,
@@ -815,14 +821,14 @@ export async function applyBackup(backup: Backup, { withCode = false } = {}): Pr
     console.warn("[backup] failed to restore the music sign-ins", e);
     lost.push(...Object.keys(backup.data).filter(isMusicSignInKey));
   });
+  for (const [id, font] of Object.entries(backup.fonts ?? {})) {
+    if (await loadFontData(id)) continue;
+    await saveFontData(id, font).catch(() => lost.push(`font ${id}`));
+  }
   const restoresTheme =
     backup.sections == null || backup.sections.length === 0 || backup.sections.includes("theme");
   if (restoresTheme) {
     if (customThemes != null && !(await restoreCustomThemes(customThemes))) lost.push(THEMES_KEY);
-    for (const [id, font] of Object.entries(backup.fonts ?? {})) {
-      if (await loadFontData(id)) continue;
-      await saveFontData(id, font).catch(() => lost.push(`font ${id}`));
-    }
     if (backup.bgImages) {
       for (const [id, image] of Object.entries(backup.bgImages)) {
         try {

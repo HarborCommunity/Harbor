@@ -139,6 +139,26 @@ test("uploaded fonts come back from a backup, and one that is there is left alon
   );
 });
 
+test("settings that name an uploaded font bring it along, and no other one", async () => {
+  await otherPc([theme("mine")]);
+  await fonts.saveFontData("named", "data:font/ttf;base64,AAAA");
+  await fonts.saveFontData("spare", "data:font/ttf;base64,BBBB");
+  const named = [{ id: "named", name: "Mine", format: "truetype" }];
+  localStorage.setItem(
+    "harbor.settings",
+    JSON.stringify({ customFonts: named, subFontFamily: "custom:named" }),
+  );
+  const settings = await backupFile(["settings"]);
+  assert.deepEqual(Object.keys(settings.fonts ?? {}), ["named"]);
+  assert.equal(THEMES in settings.data, false);
+  assert.equal((await backupFile(["miscState"])).fonts, undefined);
+  await fonts.deleteFontData("named");
+  await applyBackup(settings);
+  assert.equal(await fonts.loadFontData("named"), "data:font/ttf;base64,AAAA");
+  for (const id of ["named", "spare"]) await fonts.deleteFontData(id);
+  localStorage.removeItem("harbor.settings");
+});
+
 test("the copy before an update leaves out the largest fonts when it gets too large", async () => {
   await otherPc([theme("mine", "Mine")]);
   for (const id of ["f1", "f2", "f3"]) await fonts.deleteFontData(id);
