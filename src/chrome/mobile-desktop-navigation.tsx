@@ -43,6 +43,14 @@ import "./mobile-desktop-navigation.css";
 
 const tabClass = "mobile-desktop-tab";
 const tileClass = "mobile-desktop-menu-item";
+// The menu unfolds by clipping, which leaves its layout alone. Open reaches past the edges, so the
+// shadow grows in as well.
+const MENU_OPEN = "inset(-60px -60px -60px -60px round var(--radius-xl))";
+function menuFolded(panel: HTMLElement, button: HTMLElement | null): string {
+  const hidden = Math.max(0, panel.offsetHeight - (button?.offsetHeight ?? 60));
+  const [top, bottom] = panel.hasAttribute("data-below") ? [0, hidden] : [hidden, 0];
+  return `inset(${top}px 0px ${bottom}px 0px round var(--radius-xl))`;
+}
 
 /** One place in the bar. The open one also shows its name, so the bar says where you are. */
 function TabChip({
@@ -112,7 +120,7 @@ export function MobileDesktopNavigation({
     }
     if (menuClosing.current) return;
     menuClosing.current = true;
-    const currentHeight = panel.getBoundingClientRect().height;
+    const shown = getComputedStyle(panel).clipPath;
     menuAnimation.current?.cancel();
     panel.dataset.phase = "closing";
     const finish = () => {
@@ -125,8 +133,8 @@ export function MobileDesktopNavigation({
     }
     const animation = panel.animate(
       [
-        { height: `${currentHeight}px` },
-        { height: `${Math.min(currentHeight, menuButton.current?.offsetHeight ?? 60)}px` },
+        { clipPath: shown === "none" ? MENU_OPEN : shown },
+        { clipPath: menuFolded(panel, menuButton.current) },
       ],
       { duration: 140, easing: "cubic-bezier(0.4, 0, 0.2, 1)", fill: "forwards" },
     );
@@ -159,12 +167,8 @@ export function MobileDesktopNavigation({
     panel.dataset.phase = "opening";
     if (!panel.open) panel.showModal();
     if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      const fullHeight = panel.getBoundingClientRect().height;
       const animation = panel.animate(
-        [
-          { height: `${Math.min(fullHeight, trigger.offsetHeight)}px` },
-          { height: `${fullHeight}px` },
-        ],
+        [{ clipPath: menuFolded(panel, trigger) }, { clipPath: MENU_OPEN }],
         { duration: 180, easing: "cubic-bezier(0.22, 0.8, 0.25, 1)", fill: "both" },
       );
       menuAnimation.current = animation;

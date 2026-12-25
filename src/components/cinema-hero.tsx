@@ -349,7 +349,10 @@ function CinemaSlide({
               setLogoResolved(true);
             }}
           />
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[13px] tracking-wide text-ink-muted">
+          <div
+            data-cinema-facts
+            className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[13px] tracking-wide text-ink-muted"
+          >
             {meta.releaseInfo && <span>{meta.releaseInfo}</span>}
             {meta.runtime && <Dot />}
             {meta.runtime && <span>{meta.runtime}</span>}
@@ -370,11 +373,10 @@ function CinemaSlide({
               </span>
             )}
           </div>
-          {description && (
-            <p className="line-clamp-2 max-w-[560px] text-[15.5px] leading-relaxed text-ink-muted">
-              {description}
-            </p>
-          )}
+          {/* The text arrives late; its two lines are held so the title above does not jump. */}
+          <p className="line-clamp-2 min-h-[2lh] max-w-[560px] text-[15.5px] leading-relaxed text-ink-muted">
+            {description}
+          </p>
           <div data-harbor-hero-actions className="mt-2 flex items-center gap-3">
             <button
               data-tv-initial-focus
