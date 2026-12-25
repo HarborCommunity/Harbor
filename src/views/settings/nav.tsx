@@ -1,6 +1,8 @@
-import { useMemo, useState } from "react";
+import { useContext, useMemo, useState } from "react";
+import { PairedNavigation, pairedPage, pairedOption, receiverOptions } from "./paired-navigation";
 import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
+import { isMobilePhoneLayout } from "@/lib/platform";
 import { activeLayout } from "@/lib/theme";
 import { useView } from "@/lib/view";
 import {
@@ -1268,6 +1270,9 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
       "screensaver image",
       "add screensaver",
       "screensaver media",
+      "screensaver shuffle",
+      "screensaver rotation",
+      "screensaver playlist",
     ],
   },
   {
@@ -1292,6 +1297,8 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
       "ambient",
       "what shows when idle",
       "change the screensaver",
+      "screensaver clock",
+      "black screensaver",
     ],
   },
   {
@@ -2312,6 +2319,41 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     ],
   },
   {
+    label: "Devices and video processing",
+    section: "remotes",
+    keywords: [
+      "processor",
+      "network video",
+      "ASS",
+      "burn in subtitles",
+      "transcode",
+      "HTML5",
+      "HDR10",
+      "paired devices",
+      "P2P streaming",
+      "share engine",
+      "manga reader remote",
+      "control from phone",
+      "use my phone",
+      "phone as remote",
+      "control harbor from my phone",
+      "phone remote",
+      "remote control",
+      "couch",
+      "control playback",
+      "cast from phone",
+      "pause from phone",
+      "volume remote",
+      "manga remote",
+      "reader remote",
+      "flipbook remote",
+      "turn pages",
+      "page turner",
+      "manga phone",
+      "TV settings",
+    ],
+  },
+  {
     label: "Harbor on other devices (web app)",
     section: "remotes",
     anchorTitle: "Harbor on other devices",
@@ -2326,37 +2368,6 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
       "tv browser",
       "laptop",
       "open on phone",
-    ],
-  },
-  {
-    label: "Phone remote",
-    section: "remotes",
-    anchorTitle: "Phone remote",
-    keywords: [
-      "control from phone",
-      "use my phone",
-      "phone as remote",
-      "control harbor from my phone",
-      "phone remote",
-      "remote control",
-      "couch",
-      "control playback",
-      "cast from phone",
-      "pause from phone",
-      "volume remote",
-    ],
-  },
-  {
-    label: "Manga reader remote",
-    section: "remotes",
-    anchorTitle: "Manga reader remote",
-    keywords: [
-      "manga remote",
-      "reader remote",
-      "flipbook remote",
-      "turn pages",
-      "page turner",
-      "manga phone",
     ],
   },
   {
@@ -2417,6 +2428,12 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
       "vpn",
       "home server",
       "stremio service",
+      "external streaming servers",
+      "no fallback",
+      "test remote server connection",
+      "run test",
+      "clear url",
+      "remove server",
     ],
   },
   {
@@ -2505,12 +2522,20 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     keywords: [
       "hardware acceleration",
       "hwdec",
+      "mediacodec",
       "gpu decoding",
       "graphics card",
       "cpu",
       "decode",
       "battery",
     ],
+  },
+  {
+    label: "Renderer",
+    section: "mpv",
+    tab: "quality",
+    anchorTitle: "Compatibility",
+    keywords: ["renderer", "gpu-next", "gpu next", "gpu compatibility", "simple color mode"],
   },
   {
     label: "Picture adjustments (brightness, contrast, sharpen)",
@@ -2608,6 +2633,9 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
       "custom key bindings",
       "glsl shaders",
       "lua scripts",
+      "mpv conf",
+      "custom mpv flags",
+      "escape hatch",
     ],
   },
   {
@@ -3242,6 +3270,8 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
       "version",
       "check for updates",
       "beta updates",
+      "join the beta",
+      "experimental builds",
       "roll back",
       "rollback",
       "downgrade",
@@ -3428,7 +3458,7 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     keywords: ["simkl", "sync", "watched", "watchlist", "connect", "disconnect", "avatar", "anime"],
   },
   {
-    label: "Letterboxd connection",
+    label: "Letterboxd",
     section: "trackers",
     tab: "letterboxd",
     keywords: [
@@ -4606,102 +4636,28 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     keywords: ["disconnect", "unlink", "remove simkl", "stop sync"],
   },
   {
-    label: "Enable Letterboxd integration",
+    label: "Show Letterboxd reviews",
     section: "trackers",
     tab: "letterboxd",
-    anchorTitle: "Letterboxd",
-    keywords: ["letterboxd", "letterbox", "stremboxd", "enable", "films", "diary", "watchlist"],
-  },
-  {
-    label: "Mode",
-    section: "trackers",
-    tab: "letterboxd",
-    anchorTitle: "Connection",
-    keywords: ["public mode", "full mode", "username only", "password mode", "segmented"],
+    keywords: ["letterboxd", "letterbox", "reviews", "enable", "films"],
   },
   {
     label: "Letterboxd username",
     section: "trackers",
     tab: "letterboxd",
-    anchorTitle: "Connection",
-    keywords: ["username", "handle", "account name", "letterbox user"],
+    keywords: ["username", "handle", "account name", "friends reviews"],
   },
   {
-    label: "Letterboxd password",
+    label: "Your watchlist and lists",
     section: "trackers",
     tab: "letterboxd",
-    anchorTitle: "Connection",
-    keywords: ["password", "sign in", "2fa", "totp", "two-factor", "full mode"],
-  },
-  {
-    label: "Connect / Verify",
-    section: "trackers",
-    tab: "letterboxd",
-    anchorTitle: "Connection",
-    keywords: ["verify", "connect", "validate", "check catalogs", "public"],
-  },
-  {
-    label: "Connect",
-    section: "trackers",
-    tab: "letterboxd",
-    anchorTitle: "Connection",
-    keywords: ["login", "sign in", "verify & connect", "full login"],
-  },
-  {
-    label: "About Stremboxd",
-    section: "trackers",
-    tab: "letterboxd",
-    anchorTitle: "Connection",
-    keywords: ["stremboxd", "bridge", "configure", "info", "website"],
-  },
-  {
-    label: "Catalogs to show",
-    section: "trackers",
-    tab: "letterboxd",
-    anchorTitle: "Catalogs to show",
-    keywords: [
-      "watchlist",
-      "diary",
-      "liked films",
-      "friends",
-      "recommended for you",
-      "popular this week",
-      "top 250",
-    ],
-  },
-  {
-    label: "Custom lists",
-    section: "trackers",
-    tab: "letterboxd",
-    anchorTitle: "Custom lists",
-    keywords: ["add list", "list url", "remove list", "letterboxd list", "import list", "slug"],
-  },
-  {
-    label: "Show my rating on movie posters",
-    section: "trackers",
-    tab: "letterboxd",
-    anchorTitle: "On screen",
-    keywords: ["my rating", "poster overlay", "stars", "personal rating"],
+    keywords: ["stremboxd", "letterboxd watchlist", "letterboxd list", "diary", "top 250", "addon"],
   },
   {
     label: "Blur reviews by default",
     section: "trackers",
     tab: "letterboxd",
     keywords: ["blur reviews", "spoilers", "film pages", "reveal"],
-  },
-  {
-    label: "Hidden catalogs",
-    section: "trackers",
-    tab: "letterboxd",
-    anchorTitle: "Hidden catalogs",
-    keywords: ["unhide", "show hidden", "restore catalog", "hidden rows"],
-  },
-  {
-    label: "Disconnect",
-    section: "trackers",
-    tab: "letterboxd",
-    anchorTitle: "Connection",
-    keywords: ["logout", "disconnect", "sign out letterboxd", "unlink", "full mode"],
   },
   {
     label: "Harbor Relay",
@@ -5219,34 +5175,6 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     tab: "server",
     anchorTitle: "Your streaming server address",
     keywords: ["web ui", "browser app", "serve web", "phone", "tv browser", "11471", "web version"],
-  },
-  {
-    label: "Use exclusively (never fall back to local)",
-    section: "p2p",
-    tab: "server",
-    anchorTitle: "Remote streaming server",
-    keywords: ["strict remote", "vpn", "no fallback", "exclusive", "playback fails"],
-  },
-  {
-    label: "Test remote server connection",
-    section: "p2p",
-    tab: "server",
-    anchorTitle: "Remote streaming server",
-    keywords: [
-      "test connection",
-      "run test",
-      "probe",
-      "reachable",
-      "ping server",
-      "settings endpoint",
-    ],
-  },
-  {
-    label: "Forget",
-    section: "p2p",
-    tab: "server",
-    anchorTitle: "Remote streaming server",
-    keywords: ["forget server", "clear url", "remove server", "reset"],
   },
   {
     label: "Subtitle languages",
@@ -5837,67 +5765,29 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     ],
   },
   {
-    label: "Default HDR (Stock mpv)",
+    label: "Default HDR",
     section: "player",
     tab: "engine",
     anchorTitle: "HDR",
     keywords: [
       "default",
-      "stock mpv",
-      "hdr default",
-      "custom shaders",
-      "native colorspace",
-      "no tonemapping",
+      "mpv",
+      "auto hdr",
+      "automatic hdr",
+      "windows hdr",
+      "hdr looks dim",
+      "true hdr",
+      "hdr10",
+      "embedded hdr",
       "passthrough",
     ],
   },
   {
-    label: "Tonemap to SDR",
-    section: "player",
-    tab: "engine",
-    anchorTitle: "Player engine",
-    keywords: ["hdr to sdr", "tonemap", "washed out hdr", "grey hdr", "bt2446a", "sdr display"],
-  },
-  {
-    label: "Automatic, match the display",
+    label: "Force SDR",
     section: "player",
     tab: "engine",
     anchorTitle: "HDR",
-    keywords: [
-      "auto hdr",
-      "hdr auto",
-      "automatic hdr",
-      "windows hdr on",
-      "hdr looks dim",
-      "follow the display",
-    ],
-  },
-  {
-    label: "True HDR, separate window",
-    section: "player",
-    tab: "engine",
-    anchorTitle: "Player engine",
-    keywords: [
-      "true hdr",
-      "hdr window",
-      "real hdr",
-      "hdr10",
-      "brightness slider dimming",
-      "separate playback window",
-    ],
-  },
-  {
-    label: "True HDR, embedded",
-    section: "player",
-    tab: "engine",
-    anchorTitle: "HDR",
-    keywords: [
-      "embedded hdr",
-      "hdr inside harbor",
-      "experimental hdr",
-      "overlay controls",
-      "floating controls",
-    ],
+    keywords: ["hdr to sdr", "tonemap", "washed out hdr", "grey hdr", "sdr display"],
   },
   {
     label: "HDR-to-SDR tonemapping",
@@ -6400,22 +6290,6 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
       "quiet dialogue",
       "hollow sound",
       "headphones fix",
-    ],
-  },
-  {
-    label: "Engine Directives (mpv.conf)",
-    section: "mpv",
-    tab: "advanced",
-    anchorTitle: "Engine Directives (mpv.conf)",
-    keywords: [
-      "mpv conf",
-      "engine directives",
-      "mpv options",
-      "custom mpv flags",
-      "key=value",
-      "power user",
-      "escape hatch",
-      "extra options",
     ],
   },
   {
@@ -8470,6 +8344,40 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     ],
   },
   {
+    label: "Sync this device",
+    section: "account",
+    tab: "sync",
+    anchorTitle: "Harbor sync",
+    keywords: [
+      "sync devices",
+      "sync settings",
+      "sync profiles",
+      "account sync",
+      "same settings on phone",
+      "cloud sync",
+    ],
+  },
+  {
+    label: "Pair my devices automatically",
+    section: "account",
+    tab: "sync",
+    anchorTitle: "Harbor sync",
+    keywords: ["sync pairings", "automatic pairing", "pair through account"],
+  },
+  {
+    label: "Apply to all devices",
+    section: "account",
+    tab: "sync",
+    anchorTitle: "Settings on other devices",
+    keywords: [
+      "apply to all devices",
+      "copy settings to tv",
+      "copy settings to phone",
+      "copy settings from computer",
+      "restore earlier settings",
+    ],
+  },
+  {
     label: "Sign in to Harbor",
     section: "account",
     tab: "harbor",
@@ -10298,6 +10206,20 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     keywords: ["launch logo", "startup", "splash", "boot", "big picture", "custom logo"],
   },
   {
+    label: "artwork.launchAnimation",
+    section: "theme",
+    tab: "logo",
+    anchorTitle: "artwork.title",
+    keywords: [
+      "launch animation",
+      "startup animation",
+      "boot animation",
+      "splash",
+      "intro",
+      "sail in",
+    ],
+  },
+  {
     label: "Wordmark",
     section: "theme",
     tab: "logo",
@@ -10829,7 +10751,19 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     keywords: ["scroll trailer", "trailer on scroll", "autoplay trailer", "hero trailer"],
   },
   {
-    label: "Serve Harbor on your network",
+    label: "Run in the background",
+    section: "remotes",
+    anchorTitle: "Harbor on other devices",
+    keywords: ["android", "background", "notifications", "recording", "alerts"],
+  },
+  {
+    label: "Connect with other devices",
+    section: "remotes",
+    anchorTitle: "Harbor on other devices",
+    keywords: ["pair", "pairing", "remote control", "network", "lan", "play on"],
+  },
+  {
+    label: "Harbor in a browser",
     section: "remotes",
     anchorTitle: "Harbor on other devices",
     keywords: [
@@ -11624,17 +11558,26 @@ setSettingsSearchVocabulary([
   ]),
 ]);
 
+let html5Options: SettingsOption[] | undefined;
+const desktopSections = new Set(["plugins"]);
+export function phoneSectionAvailable(id: string, _tab?: string) {
+  return !desktopSections.has(id);
+}
+
 export function useNavSearch(trimmed: string) {
+  const paired = useContext(PairedNavigation);
+  const mobile = isMobilePhoneLayout();
   const t = useT();
   const features = useInstallFeatures();
-  const gamesEnabled = features.games;
-  const libraryEnabled = quickLibraryAvailable(features.games, features.music);
+  const gamesEnabled = !mobile && features.games;
+  const libraryEnabled = !mobile && quickLibraryAvailable(features.games, features.music);
   const matches = useMemo<NavItem[] | null>(() => {
     if (!trimmed) return null;
     const out: NavItem[] = [];
     for (const group of NAV_GROUPS) {
       const groupHit = group.heading ? matchesSettingsSearch(trimmed, [group.heading], t) : false;
       for (const item of group.items) {
+        if (paired ? !pairedPage(item.id) : mobile && !phoneSectionAvailable(item.id)) continue;
         const hit =
           groupHit || matchesSettingsSearch(trimmed, [item.label], t, item.keywords ?? []);
         if (hit) out.push(item);
@@ -11645,25 +11588,32 @@ export function useNavSearch(trimmed: string) {
         rankSettingsSearch(trimmed, a.label, a.keywords ?? []) -
         rankSettingsSearch(trimmed, b.label, b.keywords ?? []),
     );
-  }, [t, trimmed]);
+  }, [paired, mobile, t, trimmed]);
   const optionMatches = useMemo<SettingsOption[] | null>(() => {
     if (!trimmed) return null;
-    return SETTINGS_OPTIONS.filter(
-      (o) =>
-        (o.feature !== "games" || gamesEnabled) &&
-        (o.feature !== "library" || libraryEnabled) &&
-        matchesSettingsSearch(
-          trimmed,
-          o.anchorTitle ? [o.label, o.anchorTitle] : [o.label],
-          t,
-          o.keywords ?? [],
-        ),
-    ).sort(
-      (a, b) =>
-        rankSettingsSearch(trimmed, a.label, a.keywords ?? []) -
-        rankSettingsSearch(trimmed, b.label, b.keywords ?? []),
-    );
-  }, [gamesEnabled, libraryEnabled, t, trimmed]);
+    const options =
+      paired || typeof window === "undefined" || "__TAURI_INTERNALS__" in window
+        ? SETTINGS_OPTIONS
+        : (html5Options ??= receiverOptions(SETTINGS_OPTIONS));
+    return options
+      .filter(
+        (o) =>
+          (paired ? pairedOption(o) : !mobile || phoneSectionAvailable(o.section, o.tab)) &&
+          (o.feature !== "games" || gamesEnabled) &&
+          (o.feature !== "library" || libraryEnabled) &&
+          matchesSettingsSearch(
+            trimmed,
+            o.anchorTitle ? [o.label, o.anchorTitle] : [o.label],
+            t,
+            o.keywords ?? [],
+          ),
+      )
+      .sort(
+        (a, b) =>
+          rankSettingsSearch(trimmed, a.label, a.keywords ?? []) -
+          rankSettingsSearch(trimmed, b.label, b.keywords ?? []),
+      );
+  }, [paired, gamesEnabled, libraryEnabled, mobile, t, trimmed]);
   return { matches, optionMatches };
 }
 
@@ -11944,11 +11894,7 @@ export function SettingsNav({
     anilist: null,
     mal: null,
     simkl: null,
-    letterboxd: settings.letterboxd.enabled
-      ? settings.letterboxd.mode === "full"
-        ? "FULL"
-        : "ON"
-      : null,
+    letterboxd: settings.letterboxd.enabled ? "ON" : null,
     trackers: null,
     updates: null,
     relay: relayLive,

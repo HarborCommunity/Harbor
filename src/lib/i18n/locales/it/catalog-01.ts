@@ -25,7 +25,6 @@ const catalog01: Record<string, string> = {
   "'s setup page. Pick your options, then copy the install link it gives you and paste it below to update the addon.":
     "nella pagina di configurazione. Scegli le opzioni, poi copia il link di installazione fornito e incollalo qui sotto per aggiornare l'Add-on.",
   "), put that suffix here.": "), inserisci qui quel suffisso.",
-  "+ Watchlist": "+ Lista",
   "+{count} more": "+{count} altri",
   "+{n} ep": "+{n} ep",
   "+{n} more": "+ altri {n}",
@@ -325,7 +324,6 @@ const catalog01: Record<string, string> = {
   "About AniList": "Informazioni su AniList",
   "About MyAnimeList": "Informazioni su MyAnimeList",
   "About Simkl": "Informazioni su Simkl",
-  "About Stremboxd": "Informazioni su Stremboxd",
   "About Trakt": "Informazioni su Trakt",
   "About a minute. Free for personal use.": "Circa un minuto. Gratis per uso personale.",
   "About avatar packs": "Informazioni sui pacchetti avatar",
@@ -675,8 +673,6 @@ const catalog01: Record<string, string> = {
   "All genres": "Tutti i generi",
   "All languages": "Tutte le lingue",
   "All movies": "Tutti i film",
-  "All of them start on. Take off the ones you do not pay for.":
-    "All'inizio sono tutti attivi. Disattiva quelli per cui non hai un abbonamento.",
   "All packs": "Tutti i pacchetti",
   "All releases on GitHub": "Tutte le versioni su GitHub",
   "All reviews": "Tutte le recensioni",
@@ -1002,7 +998,6 @@ const catalog01: Record<string, string> = {
   "Average /5": "Media /5",
   "Average Letterboxd rating out of 5.": "Valutazione media di Letterboxd su 5.",
   "Average time": "Tempo medio",
-  "Avg ★ {rating}": "Media ★ {rating}",
   Award: "Premio",
   "Award Icons": "Icone dei premi",
   "Award Nominee": "Candidato a un premio",

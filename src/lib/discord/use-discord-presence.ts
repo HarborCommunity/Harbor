@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { usesAndroidMpv } from "@/lib/platform";
 import { useSettings } from "@/lib/settings";
 import { useView, type MetaFilter } from "@/lib/view";
 import { useTogether } from "@/lib/together/provider";
@@ -187,6 +188,7 @@ export function useDiscordPresence(): void {
 
   useEffect(() => {
     configureDiscord({
+      android: usesAndroidMpv(),
       enabled: settings.discordRichPresence,
       hideTitle: settings.discordHideTitle,
       showWhenPaused: settings.discordShowWhenPaused,

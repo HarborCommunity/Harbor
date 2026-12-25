@@ -1,4 +1,10 @@
 const settingsRefinements: Record<string, string> = {
+  "Answer three questions to turn off the adult content filter.":
+    "成人向けコンテンツのフィルターをオフにするには、3つの質問に答えてください。",
+  "Hides adult content and prevents adult addons and plugins from running. On by default.":
+    "成人向けコンテンツを非表示にし、成人向けのアドオンやプラグインの実行をブロックします。初期設定ではオンです。",
+  "Turn off Hide adult content in Settings to install this addon.":
+    "このアドオンをインストールするには、設定で「成人向けコンテンツを非表示」をオフにしてください。",
   "Lock controls": "コントロールをロック",
   "Change these in Settings.": "設定で変更できます。",
   "Hide shortcut in tooltip": "ツールチップでショートカットを非表示",
@@ -448,8 +454,8 @@ const settingsRefinements: Record<string, string> = {
   "Play a trailer in the featured area after a short pause.":
     "少し待ってから注目エリアで予告編を再生します。",
   "Play preview": "プレビューを再生",
-  "Playback and navigation preferences stay as they are.":
-    "再生とナビゲーションの設定は変更しません。",
+  "settings.hotkeys.resetEffects":
+    "ショートカットを初期設定に戻します。ツールチップが有効な場合、非表示にしたショートカットも再び表示されます。",
   "Playback buffering": "再生バッファ",
   "Playback controls": "再生コントロール",
   "Please check the details you entered and try again.":
@@ -766,8 +772,8 @@ const settingsRefinements: Record<string, string> = {
     "セッションの有効期限が切れました。もう一度ログインしてください。",
   "Your sign-in, the services that track what you watch, and your relay.":
     "サインイン、視聴履歴の記録サービス、リレーを設定します。",
-  "Your {n} custom shortcuts will return to their defaults.":
-    "{n} 個のカスタムショートカットを既定に戻します。",
+  "settings.hotkeys.resetCounts":
+    "変更したショートカット（{bindings} 件）・非表示のヒント（{hints} 件）",
   code: "コード",
   "each poster": "各ポスター",
   "on hover": "マウスを重ねたとき",
@@ -845,6 +851,12 @@ const settingsRefinements: Record<string, string> = {
     "これらのパソコンはこの Harbor とペアリング済みで、Play on でタイトルを送れます。",
   "No computer has paired with this Harbor yet.":
     "この Harbor とペアリングしたパソコンはまだありません。",
+  "Review theme script": "テーマのスクリプトを確認",
+  "{name} includes JavaScript.": "{name} には JavaScript が含まれています。",
+  "Import with script off": "スクリプトを無効にしてインポート",
+  "Import and run script": "インポートしてスクリプトを実行",
+  "Harbor blocked this script because the theme contains unsafe code.":
+    "テーマに安全でないコードが含まれているため、Harbor はこのスクリプトをブロックしました。",
   "This theme's script is turned off": "このテーマのスクリプトはオフです",
   "This theme's script is running": "このテーマのスクリプトは実行中です",
   "Theme scripts get full access to Harbor and your files. Only run a script from a theme you trust.":

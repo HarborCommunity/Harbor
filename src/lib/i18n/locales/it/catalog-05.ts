@@ -863,8 +863,7 @@ const catalog05: Record<string, string> = {
     "Nessun sottotitolo trovato. Prova un altro titolo qui sopra oppure cambia stagione ed episodio.",
   "No such captain": "Nessun capitano",
   "No tabs selected": "Nessuna scheda selezionata",
-  "No telemetry, no servers, no bundled keys.":
-    "Nessuna telemetria, nessun server, nessuna chiave integrata.",
+  "You choose your sources. No bundled keys.": "Scegli tu le fonti. Nessuna chiave integrata.",
   "No themes match your search.": "Nessun tema corrisponde alla ricerca.",
   "No themes to share yet": "Ancora nessun tema da condividere",
   "No threads for this title yet.": "Ancora nessuna discussione per questo titolo.",
@@ -932,7 +931,6 @@ const catalog05: Record<string, string> = {
   "Not out yet": "Non ancora uscito",
   "Not provided": "Non fornito",
   "Not quit without long notice": "Non dimetterti senza un lungo preavviso",
-  "Not rated": "Senza valutazione",
   "Not right?": "Non è così?",
   "Not running": "Non in esecuzione",
   "Not set": "Non impostato",

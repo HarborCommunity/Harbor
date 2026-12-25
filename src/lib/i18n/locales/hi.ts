@@ -1,3 +1,6 @@
+import accountSync from "./hi/account-sync";
+import letterboxd from "./hi/letterboxd";
+import profilePrivacy from "./hi/profile-privacy";
 import readerTools from "./hi/reader-tools";
 import seekSteps from "./hi/seek-steps";
 import episodeHeatmap from "./hi/episode-heatmap";
@@ -5,6 +8,7 @@ import screensaver from "./hi/screensaver";
 import reviews from "./hi/reviews";
 import playOrders from "./hi/play-orders";
 import pickerModern from "./hi/picker-modern";
+import androidConnect from "./hi/android-connect";
 import hdrAuto from "./hi/hdr-auto";
 import gameRomLibrary from "./hi/game-rom-library";
 import gameNotes from "./hi/game-notes";
@@ -374,6 +378,7 @@ const hi: Record<string, string> = {
   ...playOrders,
   ...pickerModern,
   ...hdrAuto,
+  ...androidConnect,
   ...reviews,
   ...queueBasket,
   ...smartPicture,
@@ -433,6 +438,9 @@ const hi: Record<string, string> = {
     "Refract वॉचलिस्ट में बदलाव की पुष्टि नहीं कर सका। फिर कोशिश करें।",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...profilePrivacy,
+  ...letterboxd,
+  ...accountSync,
 };
 
 export default hi;

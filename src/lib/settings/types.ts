@@ -66,18 +66,11 @@ export type SecondaryProfilePrivileges = {
 
 export type ContentCategory = "anime" | "sports" | "adult";
 
-export type ContentFilters = Record<ContentCategory, boolean>;
+export type ContentFilters = Record<ContentCategory, boolean> & { unifiedAdult?: boolean };
 
 export type LetterboxdSettings = {
   enabled: boolean;
-  mode: "public" | "full";
   username: string;
-  encodedConfig: string;
-  selectedCatalogs: string[];
-  hiddenCatalogs: string[];
-  catalogOrder: string[];
-  showRatingsOnPosters: boolean;
-  listRefs: Array<{ id: string; name: string; owner?: string; filmCount?: number }>;
 };
 
 export interface SimklGranularFilters {
@@ -237,6 +230,7 @@ export type Settings = {
   harborCursorScale: number;
   serveWebUi: boolean;
   remoteControlEnabled: boolean;
+  androidBackground: boolean;
   controllerSupportEnabled: boolean;
   controllerBackgroundInput: boolean;
   controllerDeadzone: number;
@@ -337,7 +331,6 @@ export type Settings = {
   traktExpiresAt: number;
   traktUsername: string | null;
   streaming: Record<StreamingService, boolean>;
-  showAdultAddons: boolean;
   togetherRelayUrl: string;
   togetherCfToken: string;
   togetherCfAccountId: string;
@@ -411,6 +404,7 @@ export type Settings = {
   /** Last explicit switch-on time; allows retrying a manually canceled episode. */
   autoPreDownloadNextEpisodeEnabledAt: number;
   playerHdrToSdr: boolean;
+  _phoneHdrV1?: boolean;
   playerLinuxEmbeddedHdr: boolean;
   playerRtxHdr: boolean;
   playerRtxVsr: boolean;
@@ -516,6 +510,7 @@ export type Settings = {
   subSecondaryPlacement: "top" | "bottom";
   subSecondaryScale: number;
   subtitleAutoSync: boolean;
+  _autoSyncOnV1: boolean;
   autoSyncApplyStructural: boolean;
   autoSyncDrift: boolean;
   subtitleAutoSyncAsr: boolean;
@@ -596,6 +591,7 @@ export type Settings = {
   playerD3d11Flip: boolean;
   /** One-time reset of the old default-on compatibility mode. */
   _lineFreeOptInV1: boolean;
+  _networkSwitchesV1: boolean;
   mpvExtraOptions: string;
   mpvInputConf: string;
   customGlslShaders: CustomFileItem[];
@@ -629,7 +625,6 @@ export type Settings = {
   speedDownStep: number;
   speedUpStep: number;
   shareWatchPresence: boolean;
-  playerHdrOpaqueWindow: boolean;
   playerEscExitsFullscreen: boolean;
   playerConfirmLeave: boolean;
   tvNavigation: boolean;
@@ -654,14 +649,6 @@ export type Settings = {
    * every desktop window a crop margin it never had.
    */
   bigPictureOverscan: number | null;
-  playerHdrStage: "auto" | "off" | "always";
-  /**
-   * Windows: the HDR choice "Automatic, match the display". True HDR while
-   * the display the video is on has HDR turned on, tone mapping while it has
-   * not. Only counts with playerHdrToSdr and playerHdrOpaqueWindow off; see
-   * src/lib/player/hdr-mode.ts.
-   */
-  playerHdrAuto: boolean;
   opensubtitlesApiKey: string;
   wyzieApiKey: string;
   theIntroDbKey: string;
@@ -713,6 +700,8 @@ export type Settings = {
   /** Dismissing a CW card also deletes its saved playback progress on connected providers. */
   cwClearProviderProgress: boolean;
   showPlaylistsTab: boolean;
+  /** Section ids for the phone bar and then its More menu. Empty keeps the default bar. */
+  phoneNavOrder: string[];
   skipProfileScreen: boolean;
   profilePromptInterval: "launch" | "15m" | "30m" | "never";
   defaultProfileId: string;

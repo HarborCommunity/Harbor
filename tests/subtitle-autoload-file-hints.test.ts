@@ -36,6 +36,7 @@ async function fixture(options: {
   /** Keeps the first search running until it resolves. */
   firstSearch?: Promise<void>;
   addons?: Array<{ transportUrl: string; manifest: { id: string; name: string } }>;
+  addedUrls?: string[];
   foundUrls?: string[];
   addedUrls?: string[];
   subProvidersEnabled?: Record<string, boolean>;

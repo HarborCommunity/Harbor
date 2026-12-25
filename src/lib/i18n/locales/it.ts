@@ -1,3 +1,6 @@
+import accountSync from "./it/account-sync";
+import letterboxd from "./it/letterboxd";
+import profilePrivacy from "./it/profile-privacy";
 import readerTools from "./it/reader-tools";
 import seekSteps from "./it/seek-steps";
 import episodeHeatmap from "./it/episode-heatmap";
@@ -5,6 +8,7 @@ import screensaver from "./it/screensaver";
 import reviews from "./it/reviews";
 import playOrders from "./it/play-orders";
 import pickerModern from "./it/picker-modern";
+import androidConnect from "./it/android-connect";
 import hdrAuto from "./it/hdr-auto";
 import gameRomLibrary from "./it/game-rom-library";
 import gameNotes from "./it/game-notes";
@@ -385,6 +389,7 @@ const it: Record<string, string> = {
   ...playOrders,
   ...pickerModern,
   ...hdrAuto,
+  ...androidConnect,
   ...reviews,
   ...queueBasket,
   ...smartPicture,
@@ -447,6 +452,9 @@ const it: Record<string, string> = {
     "Refract non ha potuto confermare la modifica della lista. Riprova.",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...profilePrivacy,
+  ...letterboxd,
+  ...accountSync,
 };
 
 export default it;

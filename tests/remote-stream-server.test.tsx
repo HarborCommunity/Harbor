@@ -58,6 +58,7 @@ const server = await import("../src/lib/stremio-server.ts");
 const { createAndListFiles } = await import("../src/lib/torrent/stremio-stream.ts");
 const { bridgeRows, formatBridgeSection } = await import("../src/lib/fetch-bridge-stats.ts");
 const engineStats = await import("../src/lib/torrent/engine-stats.ts");
+const deviceCards = await import("../src/lib/devices/device-cards.ts");
 const { fetchEngineStats } = engineStats;
 
 test.beforeEach(() => {
@@ -218,6 +219,10 @@ async function settingsPageText(): Promise<string> {
   const modules: Record<string, unknown> = {
     react: React,
     "react/jsx-runtime": jsx,
+    "lucide-react": { Server: stub },
+    "@/lib/view": { useView: () => ({ setView() {} }) },
+    "@/lib/devices/device-cards": deviceCards,
+    "@/lib/devices/network": { configureDevices() {}, useDevices: () => ({ options: {} }) },
     "../icons": { Check: stub, Loader2: stub, Wifi: stub, X: stub },
     "@/lib/settings": {
       useSettings: () => ({
@@ -240,7 +245,7 @@ async function settingsPageText(): Promise<string> {
   const host = document.getElementById("root")!;
   const root = createRoot(host);
   await React.act(async () => {
-    root.render(React.createElement(exports.RemoteServerSection));
+    root.render(React.createElement(exports.ServerConnection));
   });
   await React.act(async () => {
     await new Promise((resolve) => setImmediate(resolve));

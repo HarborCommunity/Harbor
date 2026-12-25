@@ -20,6 +20,7 @@ const MUSIC_PAUSED_HIDE_MS = 3500;
 export type DiscordLinkSite = "imdb" | "simkl" | "tmdb";
 
 type DiscordConfig = {
+  android?: boolean;
   enabled: boolean;
   hideTitle: boolean;
   showWhenPaused: boolean;
@@ -161,7 +162,8 @@ async function call(cmd: string, args?: Record<string, unknown>): Promise<void> 
   if (!IS_TAURI) return;
   try {
     const { invoke } = await import("@tauri-apps/api/core");
-    await invoke(cmd, args);
+    if (config.android) await invoke("android_discord", { request: { cmd, ...args } });
+    else await invoke(cmd, args);
   } catch {
     /* discord not running or disabled; harmless */
   }
@@ -267,6 +269,22 @@ function ratingText(value: string | number | undefined): string | undefined {
   const score = typeof value === "number" ? value : Number.parseFloat(value ?? "");
   if (!Number.isFinite(score) || score <= 0 || score > 10) return undefined;
   return `${score < 5 ? "\u2606" : "\u2605"} ${score.toFixed(1)}`;
+}
+
+function readingPageLabel(r: NonNullable<MangaReadingState>): string {
+  const hasRange = r.pageEnd != null && r.pageEnd > r.page;
+  const page = hasRange ? `${r.page}-${r.pageEnd}` : r.page;
+  const template = rpcText(config.language).page;
+  return fill(hasRange && template === "Page {p}/{total}" ? "Pages {p}/{total}" : template, {
+    p: page,
+    total: r.totalPages,
+  });
+}
+
+function readingProgress(r: NonNullable<MangaReadingState>, separator = ", "): string {
+  // Discord rewrites "word N, word N" in large_text into an "SNE M" badge on the
+  // compact card too, so combined presence keeps the comma out of its cover text.
+  return `${r.chapterLabel}${separator}${readingPageLabel(r)}`;
 }
 
 function combinedDetails(manga: string, song: string): string {
@@ -421,17 +439,15 @@ function computeBase(): Base {
   }
   // Keep the manga title first in Discord's collapsed Details display.
   if (reading && music && config.showMusic && !party && !pausedMusicHidden()) {
-    const page = fill(L.page, { p: reading.page, total: reading.totalPages });
-    const progress = `${reading.chapterLabel}, ${page}`;
     if (config.hideTitle) {
       return {
         payload: {
           details: L.readingMusic,
-          state: reading.page > 0 ? page : undefined,
+          state: reading.page > 0 ? readingPageLabel(reading) : undefined,
           activityType: "listening",
           paused: music.paused,
         },
-        key: `read-music:hide:${reading.page}/${reading.totalPages}:${music.paused}`,
+        key: `read-music:hide:${readingPageLabel(reading)}:${music.paused}`,
       };
     }
     const title = stripColorTag(reading.title);
@@ -452,10 +468,8 @@ function computeBase(): Base {
           ]
         : websiteButtons();
     const details = combinedDetails(title, music.title);
-    const state = clipPresence(
-      `${progress} | ${music.paused ? `${L.paused} | ` : ""}${music.artist}`,
-      128,
-    );
+    const state = reading.chapterName ? clipPresence(reading.chapterName, 128) : undefined;
+    const largeText = clipPresence(readingProgress(reading, " · "), 128);
     const live =
       !music.paused &&
       musicStartTs != null &&
@@ -466,7 +480,7 @@ function computeBase(): Base {
         details,
         state,
         posterUrl: poster,
-        largeText: clipPresence(title, 128),
+        largeText,
         smallImageUrl: artwork,
         smallText: artwork ? clipPresence(`${music.title} | ${music.artist}`, 128) : undefined,
         smallUrl:
@@ -481,6 +495,7 @@ function computeBase(): Base {
         "read-music",
         details,
         state,
+        largeText,
         poster,
         artwork,
         music.title,
@@ -551,15 +566,16 @@ function computeBase(): Base {
       return {
         payload: {
           details: L.reading,
-          state:
-            reading.page > 0
-              ? fill(L.page, { p: reading.page, total: reading.totalPages })
-              : undefined,
+          state: reading.page > 0 ? readingPageLabel(reading) : undefined,
         },
-        key: `read:hide:${reading.page}/${reading.totalPages}`,
+        key: `read:hide:${readingPageLabel(reading)}`,
       };
     }
-    const state = `${reading.chapterLabel}, ${fill(L.page, { p: reading.page, total: reading.totalPages })}`;
+    const progress = readingProgress(reading);
+    const state = clipPresence(
+      reading.chapterName ? `${progress} | ${reading.chapterName}` : progress,
+      128,
+    );
     const title = stripColorTag(reading.title);
     const poster = config.showPoster
       ? cardImage(mangaDiscordCover(reading.cover, title, reading.mangaId), config.squarePosters)
@@ -569,9 +585,9 @@ function computeBase(): Base {
         details: title,
         state,
         posterUrl: poster,
-        largeText: title,
+        largeText: clipPresence(title, 128),
       },
-      key: `read:${reading.title}|${state}|${poster ?? ""}`,
+      key: `read:${reading.title}|${state ?? ""}|${progress}|${poster ?? ""}`,
     };
   }
   if (browse && config.showWhenBrowsing) {

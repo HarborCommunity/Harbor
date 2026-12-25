@@ -1,3 +1,6 @@
+import accountSync from "./tr/account-sync";
+import letterboxd from "./tr/letterboxd";
+import profilePrivacy from "./tr/profile-privacy";
 import readerTools from "./tr/reader-tools";
 import seekSteps from "./tr/seek-steps";
 import episodeHeatmap from "./tr/episode-heatmap";
@@ -5,6 +8,7 @@ import screensaver from "./tr/screensaver";
 import reviews from "./tr/reviews";
 import playOrders from "./tr/play-orders";
 import pickerModern from "./tr/picker-modern";
+import androidConnect from "./tr/android-connect";
 import hdrAuto from "./tr/hdr-auto";
 import gameRomLibrary from "./tr/game-rom-library";
 import gameNotes from "./tr/game-notes";
@@ -388,6 +392,7 @@ const tr: Record<string, string> = {
   ...playOrders,
   ...pickerModern,
   ...hdrAuto,
+  ...androidConnect,
   ...reviews,
   ...queueBasket,
   ...smartPicture,
@@ -450,6 +455,9 @@ const tr: Record<string, string> = {
     "Refract izleme listesi değişikliğini doğrulayamadı. Tekrar dene.",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...profilePrivacy,
+  ...letterboxd,
+  ...accountSync,
 };
 
 export default tr;

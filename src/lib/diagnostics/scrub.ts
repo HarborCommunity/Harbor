@@ -99,6 +99,21 @@ const RULES: Rule[] = [
     /([A-Za-z]%3A(?:%5C|%2F)+Users(?:%5C|%2F)+|%2FUsers%2F|%2Fhome%2F)((?:(?!%2F|%5C)[^\\/\s"'])+)/gi,
     (_m, root) => `${root}<user>`,
   ],
+  [
+    /[\w:]+(?:\.\d{1,3}){0,3}/g,
+    (value) => {
+      if (!value.includes(":") || !/^[\da-f:.]+$/i.test(value)) return value;
+      if (!value.includes("::") && value.split(":").length !== 8 && !value.includes(".")) {
+        return value;
+      }
+      try {
+        new URL(`http://[${value}]/`);
+        return "<ip>";
+      } catch {
+        return value;
+      }
+    },
+  ],
   [/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, "<ip>"],
   [/(?<![\w:])\w*(?::\w*){3,}/g, hideIpv6],
   // Base64 (also `_` for base64url) before path segments, unlike Rust, so `/` inside a token cannot leave its head.

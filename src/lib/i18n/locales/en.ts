@@ -1,3 +1,8 @@
+import accountSync from "./en/account-sync";
+import letterboxd from "./en/letterboxd";
+import profilePrivacy from "./en/profile-privacy";
+import androidConnect from "./en/android-connect";
+import hdrAuto from "./en/hdr-auto";
 import readerTools from "./en/reader-tools";
 import ebookPdf from "./en/ebook-pdf";
 import playOrders from "./en/play-orders";
@@ -512,6 +517,11 @@ const en: Record<string, string> = {
   ...playOrders,
   ...ebookPdf,
   ...readerTools,
+  ...profilePrivacy,
+  ...letterboxd,
+  ...hdrAuto,
+  ...androidConnect,
+  ...accountSync,
 };
 
 export default en;

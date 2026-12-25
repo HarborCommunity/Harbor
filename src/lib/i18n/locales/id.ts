@@ -1,3 +1,6 @@
+import accountSync from "./id/account-sync";
+import letterboxd from "./id/letterboxd";
+import profilePrivacy from "./id/profile-privacy";
 import readerTools from "./id/reader-tools";
 import seekSteps from "./id/seek-steps";
 import episodeHeatmap from "./id/episode-heatmap";
@@ -5,6 +8,7 @@ import screensaver from "./id/screensaver";
 import reviews from "./id/reviews";
 import playOrders from "./id/play-orders";
 import pickerModern from "./id/picker-modern";
+import androidConnect from "./id/android-connect";
 import hdrAuto from "./id/hdr-auto";
 import gameRomLibrary from "./id/game-rom-library";
 import gameNotes from "./id/game-notes";
@@ -391,6 +395,7 @@ const id: Record<string, string> = {
   ...playOrders,
   ...pickerModern,
   ...hdrAuto,
+  ...androidConnect,
   ...reviews,
   ...queueBasket,
   ...smartPicture,
@@ -452,6 +457,9 @@ const id: Record<string, string> = {
     "Refract tidak dapat mengonfirmasi perubahan daftar tontonan. Coba lagi.",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...profilePrivacy,
+  ...letterboxd,
+  ...accountSync,
 };
 
 export default id;

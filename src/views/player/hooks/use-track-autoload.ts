@@ -609,7 +609,7 @@ export function useTrackAutoload(params: {
             const skipUrls = new Set([
               ...loadedUrls,
               ...(snapRef.current.subtitleTracks ?? [])
-                .map((track) => track.url ?? "")
+                .map((track) => track.originalUrl ?? track.url ?? "")
                 .filter(Boolean),
             ]);
             setInitialSearches((count) => count + 1);

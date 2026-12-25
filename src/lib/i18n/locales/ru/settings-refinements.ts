@@ -1,4 +1,10 @@
 const settingsRefinements: Record<string, string> = {
+  "Answer three questions to turn off the adult content filter.":
+    "Ответьте на три вопроса, чтобы отключить фильтр контента для взрослых.",
+  "Hides adult content and prevents adult addons and plugins from running. On by default.":
+    "Скрывает контент для взрослых и блокирует запуск дополнений и плагинов для взрослых. По умолчанию включён.",
+  "Turn off Hide adult content in Settings to install this addon.":
+    "Чтобы установить это дополнение, отключите в настройках параметр «Скрыть контент для взрослых».",
   "Lock controls": "Заблокировать управление",
   "Change these in Settings.": "Измените это в настройках.",
   "Hide shortcut in tooltip": "Скрыть сочетание клавиш в подсказке",
@@ -446,8 +452,8 @@ const settingsRefinements: Record<string, string> = {
   "Play a trailer in the featured area after a short pause.":
     "Воспроизводить трейлер в выделенной области после небольшой паузы.",
   "Play preview": "Воспроизвести предпросмотр",
-  "Playback and navigation preferences stay as they are.":
-    "Настройки воспроизведения и навигации остаются прежними.",
+  "settings.hotkeys.resetEffects":
+    "Будут восстановлены стандартные сочетания клавиш. Скрытые сочетания снова появятся во всплывающих подсказках, если они включены.",
   "Playback buffering": "Буферизация воспроизведения",
   "Playback controls": "Элементы управления воспроизведением",
   "Please check the details you entered and try again.":
@@ -766,8 +772,8 @@ const settingsRefinements: Record<string, string> = {
   "Your session expired. Sign in again.": "Срок действия сеанса истёк. Войдите снова.",
   "Your sign-in, the services that track what you watch, and your relay.":
     "Вход в аккаунт, сервисы учёта просмотренного и ваш ретранслятор.",
-  "Your {n} custom shortcuts will return to their defaults.":
-    "Ваши настроенные сочетания клавиш ({n}) будут сброшены к значениям по умолчанию.",
+  "settings.hotkeys.resetCounts":
+    "Изменённые сочетания клавиш ({bindings}) · Скрытые подсказки ({hints})",
   code: "код",
   "each poster": "каждый постер",
   "on hover": "при наведении",
@@ -847,6 +853,12 @@ const settingsRefinements: Record<string, string> = {
     "Эти компьютеры сопряжены с этим Harbor и могут отправлять ему тайтлы через Play on.",
   "No computer has paired with this Harbor yet.":
     "С этим Harbor ещё не сопряжён ни один компьютер.",
+  "Review theme script": "Проверить скрипт темы",
+  "{name} includes JavaScript.": "{name} содержит JavaScript.",
+  "Import with script off": "Импортировать с отключённым скриптом",
+  "Import and run script": "Импортировать и запустить скрипт",
+  "Harbor blocked this script because the theme contains unsafe code.":
+    "Harbor заблокировал этот скрипт, так как тема содержит небезопасный код.",
   "This theme's script is turned off": "Скрипт этой темы отключён",
   "This theme's script is running": "Скрипт этой темы работает",
   "Theme scripts get full access to Harbor and your files. Only run a script from a theme you trust.":

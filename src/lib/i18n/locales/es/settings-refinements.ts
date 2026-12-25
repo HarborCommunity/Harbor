@@ -1,4 +1,10 @@
 const settingsRefinements: Record<string, string> = {
+  "Answer three questions to turn off the adult content filter.":
+    "Responde a tres preguntas para desactivar el filtro de contenido para adultos.",
+  "Hides adult content and prevents adult addons and plugins from running. On by default.":
+    "Oculta el contenido para adultos e impide que se ejecuten addons y plugins para adultos. Se activa de forma predeterminada.",
+  "Turn off Hide adult content in Settings to install this addon.":
+    "Para instalar este addon, desactiva «Ocultar contenido para adultos» en Ajustes.",
   "Lock controls": "Bloquear controles",
   "Change these in Settings.": "Puedes cambiar esto en Ajustes.",
   "Hide shortcut in tooltip": "Ocultar el atajo en la ayuda emergente",
@@ -451,8 +457,8 @@ const settingsRefinements: Record<string, string> = {
   "Play a trailer in the featured area after a short pause.":
     "Reproduce un tráiler en el área destacada tras una breve pausa.",
   "Play preview": "Reproducir vista previa",
-  "Playback and navigation preferences stay as they are.":
-    "Las preferencias de reproducción y navegación se mantienen.",
+  "settings.hotkeys.resetEffects":
+    "Se restablecerán los atajos predeterminados. Los atajos ocultos volverán a aparecer en las descripciones emergentes que estén activadas.",
   "Playback buffering": "Búfer de reproducción",
   "Playback controls": "Controles de reproducción",
   "Please check the details you entered and try again.":
@@ -773,8 +779,8 @@ const settingsRefinements: Record<string, string> = {
   "Your session expired. Sign in again.": "Tu sesión ha caducado. Vuelve a iniciar sesión.",
   "Your sign-in, the services that track what you watch, and your relay.":
     "Tu sesión, los servicios que registran lo que ves y tu relay.",
-  "Your {n} custom shortcuts will return to their defaults.":
-    "Tus {n} atajos personalizados volverán a sus valores predeterminados.",
+  "settings.hotkeys.resetCounts":
+    "Atajos personalizados ({bindings}) · Indicaciones ocultas ({hints})",
   code: "código",
   "each poster": "cada cartel",
   "on hover": "al pasar el cursor",
@@ -855,6 +861,12 @@ const settingsRefinements: Record<string, string> = {
     "Estos ordenadores se vincularon con este Harbor y pueden enviarle títulos con Play on.",
   "No computer has paired with this Harbor yet.":
     "Ningún ordenador se ha vinculado todavía con este Harbor.",
+  "Review theme script": "Revisar el script del tema",
+  "{name} includes JavaScript.": "{name} incluye JavaScript.",
+  "Import with script off": "Importar con el script desactivado",
+  "Import and run script": "Importar y ejecutar el script",
+  "Harbor blocked this script because the theme contains unsafe code.":
+    "Harbor bloqueó este script porque el tema contiene código no seguro.",
   "This theme's script is turned off": "El script de este tema está desactivado",
   "This theme's script is running": "El script de este tema se está ejecutando",
   "Theme scripts get full access to Harbor and your files. Only run a script from a theme you trust.":

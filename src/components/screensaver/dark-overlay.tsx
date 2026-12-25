@@ -65,7 +65,7 @@ export function DarkOverlay({
         willChange: "opacity",
       }}
     >
-      {showClock && <SaverClock visible={visible} reduce={reduce} />}
+      {visible && showClock && <SaverClock visible={visible} reduce={reduce} />}
     </div>
   );
   return hideUnderlyingApp ? createPortal(overlay, document.body) : overlay;
@@ -123,7 +123,7 @@ export function SaverClock({ visible, reduce }: { visible: boolean; reduce: bool
   const offset = CLOCK_OFFSETS[orbitPosition];
   return (
     <div
-      className="pointer-events-none absolute z-10"
+      className="pointer-events-none absolute z-10 motion-reduce:!transition-none"
       style={{
         ...CLOCK_ANCHORS[anchorPosition],
         transform: `translate3d(${offset.x}px, ${offset.y}px, 0)`,

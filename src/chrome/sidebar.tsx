@@ -1,6 +1,6 @@
-import { useContextMenu } from "@/lib/context-menu";
+import { useContextMenuActions } from "@/lib/context-menu";
 import { ChevronDown, ChevronUp, Lock } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { memo, useEffect, useRef, useState, type ReactNode } from "react";
 import { HarborMark } from "@/components/icons/harbor-mark";
 import { ProfileChip } from "@/chrome/sidebar/profile-chip";
 import { useT } from "@/lib/i18n";
@@ -18,7 +18,7 @@ import { NavHiddenTray, NavEditableItem, useNavDrag } from "@/chrome/nav-edit";
 import { useNavEditMode } from "@/chrome/nav-edit-mode";
 import { useSidebarNavigation } from "./context-page-navigation";
 
-export function Sidebar() {
+export function Sidebar({ parked = false }: { parked?: boolean }) {
   const editing = useNavEditMode();
   const { view, setView, chromeHidden } = useView();
   const { locked, unlock } = useParental();
@@ -40,7 +40,9 @@ export function Sidebar() {
     <>
       <aside
         data-tv-focus-scope={editing || undefined}
-        aria-hidden={chromeHidden}
+        aria-hidden={parked || chromeHidden}
+        data-layer-inactive={parked ? "" : undefined}
+        style={parked ? { display: "none" } : undefined}
         data-harbor-sidebar
         data-collapsed={collapsed ? "true" : "false"}
         className={`relative z-[60] flex w-[72px] shrink-0 flex-col border-e border-edge-soft bg-canvas transition-[opacity,transform,width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
@@ -69,7 +71,10 @@ export function Sidebar() {
                   className={`h-9 w-9 shrink-0 object-contain ${collapsed ? "" : "lg:h-10 lg:w-10"}`}
                 />
               ) : (
-                <HarborMark className={`h-9 w-9 shrink-0 ${collapsed ? "" : "lg:h-10 lg:w-10"}`} />
+                <HarborMark
+                  bootDock={!kid}
+                  className={`h-9 w-9 shrink-0 ${collapsed ? "" : "lg:h-10 lg:w-10"}`}
+                />
               )}
             </span>
           )}
@@ -111,6 +116,7 @@ export function Sidebar() {
             ) : (
               <span
                 data-harbor-sidebar-label
+                data-boot-dock="word"
                 aria-hidden={collapsed || undefined}
                 className="hidden whitespace-nowrap text-[44px] font-medium leading-none tracking-tight lg:inline"
                 style={{
@@ -134,7 +140,7 @@ export function Sidebar() {
           setView={setView}
           collapsed={collapsed}
           retainLabels={retainLabels}
-          onPinNav={(v) => setPendingPinView(v)}
+          onPinNav={setPendingPinView}
         />
         <div data-harbor-sidebar-footer className={`relative p-2 ${collapsed ? "" : "lg:p-4"}`}>
           <div className="mb-1 px-1">
@@ -206,7 +212,7 @@ function ScrollableNav({
 }) {
   const kid = useActiveKid();
   const t = useT();
-  const { open: openContextMenu } = useContextMenu();
+  const { open: openContextMenu } = useContextMenuActions();
   const openEmptyMenu = (e: React.MouseEvent) => {
     if ((e.target as HTMLElement).closest("button")) return;
     openContextMenu(e, { kind: "nav" });
@@ -268,7 +274,7 @@ function ScrollableNav({
               retainLabels={retainLabels}
               big={!!kid}
               active={view === item.view}
-              onClick={() => setView(item.view)}
+              onNavigate={setView}
             />
           ))}
           {kid && (
@@ -279,7 +285,8 @@ function ScrollableNav({
               collapsed={collapsed}
               retainLabels={retainLabels}
               active={false}
-              onClick={() => {
+              view="kids"
+              onNavigate={() => {
                 setView("kids");
                 window.dispatchEvent(new CustomEvent("harbor:kids-play"));
               }}
@@ -302,7 +309,7 @@ function ScrollableNav({
                 collapsed={collapsed}
                 retainLabels={retainLabels}
                 active={view === item.view}
-                onClick={() => (gated ? onPinNav(item.view) : setView(item.view))}
+                onNavigate={gated ? onPinNav : setView}
               />
             );
           })}
@@ -363,12 +370,12 @@ function KidsPlayIcon({ active }: { active: boolean }) {
   );
 }
 
-function NavItem({
+const NavItem = memo(function NavItem({
   id,
   render,
   label,
   active,
-  onClick,
+  onNavigate,
   gated,
   collapsed,
   retainLabels = false,
@@ -379,19 +386,20 @@ function NavItem({
   render: (active: boolean, hovered?: boolean) => ReactNode;
   label: string;
   active?: boolean;
-  onClick?: () => void;
+  onNavigate: (view: View) => void;
   gated?: boolean;
   collapsed?: boolean;
   retainLabels?: boolean;
   big?: boolean;
-  view?: View;
+  view: View;
 }) {
   const t = useT();
   const text = t(label);
   const [hovered, setHovered] = useState(false);
-  const { open: openContextMenu } = useContextMenu();
+  const { open: openContextMenu } = useContextMenuActions();
   const editing = useNavEditMode();
   const drag = useNavDrag(id, "vertical");
+  const onClick = () => onNavigate(view);
   return (
     <NavEditableItem itemId={id}>
       <button
@@ -402,7 +410,7 @@ function NavItem({
           if (!id) return;
           openContextMenu(e, { kind: "nav", itemId: id, view, label: text, onOpen: onClick });
         }}
-        data-harbor-nav={view}
+        data-harbor-nav={id ? view : undefined}
         data-active={active ? "" : undefined}
         aria-current={active ? "page" : undefined}
         data-tauri-drag-region={editing ? "false" : undefined}
@@ -448,4 +456,4 @@ function NavItem({
       </button>
     </NavEditableItem>
   );
-}
+});

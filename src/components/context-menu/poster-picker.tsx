@@ -5,7 +5,7 @@ import type { Meta } from "@/lib/cinemeta";
 import { t } from "@/lib/i18n";
 import { useSettings } from "@/lib/settings";
 import { clearTitlePoster, setTitlePoster, useTitlePoster } from "@/lib/title-poster";
-import { imageLangRank } from "@/lib/providers/tmdb/tmdb-image-lang";
+import { imageLangRanker } from "@/lib/providers/tmdb/tmdb-image-lang";
 import { IMG } from "@/lib/providers/tmdb/tmdb-client";
 import { fetchMovieAssets } from "@/lib/providers/tmdb/tmdb-images";
 import { ModalShell, useModalExit } from "../modal-shell";
@@ -23,16 +23,7 @@ async function posterUrls(meta: Meta, key: string, signal: AbortSignal) {
   const images = await fetchMovieAssets(key, source.id, source.language);
   signal.throwIfAborted();
   if (!images) throw new Error("Poster request failed");
-  // Rank each language once, even when a title has hundreds of posters.
-  const ranks = new Map<string | null, number>();
-  function rank(language?: string | null) {
-    const iso = language ?? null;
-    const cached = ranks.get(iso);
-    if (cached !== undefined) return cached;
-    const value = imageLangRank(iso, source?.language);
-    ranks.set(iso, value);
-    return value;
-  }
+  const rank = imageLangRanker(source.language);
   return (images.posters ?? [])
     .filter((p) => p.file_path)
     .sort(

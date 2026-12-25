@@ -1,3 +1,6 @@
+import accountSync from "./zh/account-sync";
+import letterboxd from "./zh/letterboxd";
+import profilePrivacy from "./zh/profile-privacy";
 import readerTools from "./zh/reader-tools";
 import seekSteps from "./zh/seek-steps";
 import episodeHeatmap from "./zh/episode-heatmap";
@@ -5,6 +8,7 @@ import screensaver from "./zh/screensaver";
 import reviews from "./zh/reviews";
 import playOrders from "./zh/play-orders";
 import pickerModern from "./zh/picker-modern";
+import androidConnect from "./zh/android-connect";
 import hdrAuto from "./zh/hdr-auto";
 import gameRomLibrary from "./zh/game-rom-library";
 import gameNotes from "./zh/game-notes";
@@ -381,6 +385,7 @@ const zh: Record<string, string> = {
   ...playOrders,
   ...pickerModern,
   ...hdrAuto,
+  ...androidConnect,
   ...reviews,
   ...queueBasket,
   ...smartPicture,
@@ -438,6 +443,9 @@ const zh: Record<string, string> = {
     "Refract 无法确认观看列表的更改，请重试。",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...profilePrivacy,
+  ...letterboxd,
+  ...accountSync,
 };
 
 export default zh;

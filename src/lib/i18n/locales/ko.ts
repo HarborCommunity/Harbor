@@ -1,3 +1,6 @@
+import accountSync from "./ko/account-sync";
+import letterboxd from "./ko/letterboxd";
+import profilePrivacy from "./ko/profile-privacy";
 import readerTools from "./ko/reader-tools";
 import seekSteps from "./ko/seek-steps";
 import episodeHeatmap from "./ko/episode-heatmap";
@@ -5,6 +8,7 @@ import screensaver from "./ko/screensaver";
 import reviews from "./ko/reviews";
 import playOrders from "./ko/play-orders";
 import pickerModern from "./ko/picker-modern";
+import androidConnect from "./ko/android-connect";
 import hdrAuto from "./ko/hdr-auto";
 import gameRomLibrary from "./ko/game-rom-library";
 import gameNotes from "./ko/game-notes";
@@ -387,6 +391,7 @@ const ko: Record<string, string> = {
   ...playOrders,
   ...pickerModern,
   ...hdrAuto,
+  ...androidConnect,
   ...reviews,
   ...queueBasket,
   ...smartPicture,
@@ -449,6 +454,9 @@ const ko: Record<string, string> = {
     "Refract가 시청 목록 변경을 확인하지 못했습니다. 다시 시도하세요.",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...profilePrivacy,
+  ...letterboxd,
+  ...accountSync,
 };
 
 export default ko;

@@ -20,6 +20,7 @@ struct ScrubRules {
     encoded_user_path: Regex,
     ip_addr: Regex,
     ipv6_candidate: Regex,
+    ipv6_run: Regex,
     path_seg: Regex,
     base64_token: Regex,
     long_token: Regex,
@@ -73,8 +74,11 @@ fn rules() -> &'static ScrubRules {
         )
         .unwrap(),
         ip_addr: Regex::new(r"\b(?:\d{1,3}\.){3}\d{1,3}\b").unwrap(),
+        // Validate candidates with Ipv6Addr so timestamps and module paths survive.
+        ipv6_candidate: Regex::new(r"[0-9A-Za-z_]*(?::[0-9A-Za-z_]*){2,8}(?:\.\d{1,3}){0,3}")
+            .unwrap(),
         // Any run with 3+ colons; hide_ipv6 replaces only the parts that parse as an address.
-        ipv6_candidate: Regex::new(r"[0-9A-Za-z_]*(?::[0-9A-Za-z_]*){3,}").unwrap(),
+        ipv6_run: Regex::new(r"[0-9A-Za-z_]*(?::[0-9A-Za-z_]*){3,}").unwrap(),
         path_seg: Regex::new(r"(/)([A-Za-z0-9_+=\-]{12,})").unwrap(),
         base64_token: Regex::new(r"[A-Za-z0-9+/]{32,}={0,2}").unwrap(),
         long_token: Regex::new(r"[A-Za-z0-9_\-]{20,}").unwrap(),
@@ -173,9 +177,17 @@ pub fn scrub(text: &str) -> String {
                 .unwrap_or(name.len());
             format!("{}<user>{}", &c[1], &name[end..])
         });
-    let step7 = r.ip_addr.replace_all(&step6, "<ip>");
+    let step7 = r.ipv6_candidate.replace_all(&step6, |c: &regex::Captures| {
+        let value = &c[0];
+        if value.parse::<std::net::Ipv6Addr>().is_ok() {
+            "<ip>".to_owned()
+        } else {
+            value.to_owned()
+        }
+    });
+    let step7 = r.ip_addr.replace_all(&step7, "<ip>");
     let step7 = r
-        .ipv6_candidate
+        .ipv6_run
         .replace_all(&step7, |c: &regex::Captures| hide_ipv6(&c[0]));
     let step8 = r.path_seg.replace_all(&step7, |c: &regex::Captures| {
         format!("{}{}", &c[1], REDACTED)
@@ -297,6 +309,12 @@ mod tests {
 
     #[test]
     fn hides_ipv6_encoded_user_folders_and_socket_urls_like_the_frontend() {
+        let cases: Vec<(String, String)> =
+            serde_json::from_str(include_str!("../../tests/fixtures/diagnostic-ipv6.json"))
+                .unwrap();
+        for (input, expected) in cases {
+            assert_eq!(scrub(&input), expected, "{input}");
+        }
         for (input, expected) in [
             (
                 "http://[fe80::1c2b:3cff:fe4d:5e6f]:8096/Videos/abc/stream",
@@ -335,7 +353,7 @@ mod tests {
         }
         for kept in [
             "[12:34:56] [harbor::cast] renderer ready",
-            "a::b and ::1-like text stays",
+            "harbor::player::start",
             "dropped frames: 3",
         ] {
             assert_eq!(scrub(kept), kept);

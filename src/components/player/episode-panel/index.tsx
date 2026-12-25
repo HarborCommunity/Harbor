@@ -10,7 +10,7 @@ import {
   ToggleRight,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { HarborLoader } from "@/components/harbor-loader";
 import type { Meta } from "@/lib/cinemeta";
 import { useDebridClients } from "@/lib/debrid/registry";
@@ -35,6 +35,7 @@ import { cancelDownload, downloadsSnapshot, enqueueDownload } from "@/lib/downlo
 import { contextDownloadTask } from "@/lib/download/contextual-preparation";
 import { completedEpisodeSource } from "@/lib/download/completed-episode-source";
 import { savePlayback } from "@/lib/playback-history";
+import { saveChosenSeasonSource } from "@/lib/season-lock";
 import { usePlayerNavigation, type PlayEpisode, type PlayerStreamRef } from "@/lib/view";
 import { parseKitsuId } from "@/lib/providers/kitsu";
 import { splitFranchiseDisplaySeason } from "@/lib/streams/anime-identity-core";
@@ -54,6 +55,8 @@ import { StreamsView } from "./streams-view";
 import { useSeasonBrowser } from "./use-season-browser";
 import { useAnimeEntryBrowser } from "./use-anime-entries";
 import { PreDownloadNextEpisode, type PreDownloadToastKind } from "./pre-download-next";
+import { usePanelSwipe } from "./use-panel-swipe";
+import { pushBackHandler } from "@/lib/back-intercept";
 import "./pre-download-toast.css";
 import {
   dismissPreDownloadToast,
@@ -84,6 +87,9 @@ function sameEpisode(a: PlayEpisode, b: PlayEpisode): boolean {
 export function EpisodePanel({
   open,
   onClose,
+  onOpen,
+  handleRef,
+  handleVisible,
   meta,
   queueSessionAvailable,
   queuePlaybackEnabled,
@@ -103,6 +109,10 @@ export function EpisodePanel({
   engine: "html5" | "mpv";
   open: boolean;
   onClose: () => void;
+  onOpen: () => void;
+  /** The button on the screen edge that the panel can be pulled out by. */
+  handleRef: RefObject<HTMLElement | null>;
+  handleVisible: boolean;
   meta: Meta;
   queueSessionAvailable: boolean;
   queuePlaybackEnabled: boolean;
@@ -251,6 +261,38 @@ export function EpisodePanel({
       setResolvingFor(null);
       setResolvingIntent(null);
     }
+  }, [open]);
+  const panelRef = useRef<HTMLElement>(null);
+  const scrimRef = useRef<HTMLButtonElement>(null);
+  usePanelSwipe({
+    panel: panelRef,
+    scrim: scrimRef,
+    handle: handleRef,
+    side: corner === "top-left" || corner === "bottom-left" ? "left" : "right",
+    open,
+    handleVisible,
+    onOpen,
+    onClose,
+  });
+  // Back leaves one level at a time: a source list, then the panel, and only then the player.
+  const backRef = useRef(onClose);
+  backRef.current = () => {
+    if (resolvingFor) {
+      resolveAcRef.current?.abort();
+      setResolvingFor(null);
+      setResolvingIntent(null);
+    } else if (downloadFor) {
+      setDownloadFor(null);
+      setDownloadError(null);
+    } else if (pickingFor) setPickingFor(null);
+    else onClose();
+  };
+  useEffect(() => {
+    if (!open) return;
+    return pushBackHandler(() => {
+      backRef.current();
+      return true;
+    });
   }, [open]);
   const manualMode = !settings.instantPlay;
   const handlePlay = (ep: PlayEpisode, restartCurrent = false) => {
@@ -422,12 +464,9 @@ export function EpisodePanel({
       });
       // Record the exact release immediately so an intervening offline episode
       // cannot obscure the previous online source before the next auto-advance.
-      savePlayback(
-        playbackMeta.id,
-        { ...streamRef, url: r.data.url, title: playbackMeta.name },
-        ep.season,
-        ep.episode,
-      );
+      const entry = { ...streamRef, url: r.data.url, title: playbackMeta.name };
+      savePlayback(playbackMeta.id, entry, ep.season, ep.episode);
+      if (settings.seasonSourceLock) saveChosenSeasonSource(playbackMeta, ep, entry);
       markPlaybackTrace(playbackTraceId, "player-opened");
       traceTransferred = true;
       proxyTransferred = true;
@@ -592,6 +631,7 @@ export function EpisodePanel({
           </div>
         )}
         <button
+          ref={scrimRef}
           aria-label={t("Dismiss episode panel")}
           onClick={onClose}
           tabIndex={open ? 0 : -1}
@@ -600,6 +640,7 @@ export function EpisodePanel({
           }`}
         />
         <aside
+          ref={panelRef}
           role="dialog"
           aria-label={t("Up next")}
           className={`absolute top-0 h-full w-full max-w-[440px] overflow-hidden shadow-[0_30px_80px_-30px_rgba(0,0,0,0.85)] transition-transform duration-300 ease-out ${

@@ -37,6 +37,7 @@ function setup() {
     cancelAnimationFrame: (id) => clearTimeout(id),
     IS_REACT_ACT_ENVIRONMENT: true,
   });
+  window.HTMLMediaElement.prototype.load = () => {};
   window.matchMedia = () => ({ matches: false });
   return { dom, root: createRoot(document.getElementById("root")) };
 }
@@ -133,7 +134,7 @@ test("the actual screensaver publishes its visible lifetime and clears it after 
     react: React,
     "react/jsx-runtime": jsx,
     "@/lib/screensaver/state": state,
-    "@/lib/big-picture": { useBigPicture: () => ({ active: false }) },
+    "@/lib/big-picture": { useBigPictureActive: () => false },
     "@/lib/settings": {
       useSettings: () => ({
         settings: { screensaver: true, screensaverStyle: "catBoat", screensaverDelayMin: 1 },
@@ -169,7 +170,7 @@ test("dark screensaver activates without custom media", async () => {
     react: React,
     "react/jsx-runtime": jsx,
     "@/lib/screensaver/state": state,
-    "@/lib/big-picture": { useBigPicture: () => ({ active: false }) },
+    "@/lib/big-picture": { useBigPictureActive: () => false },
     "@/lib/settings": {
       useSettings: () => ({
         settings: {
@@ -212,7 +213,7 @@ test("custom screensaver excludes failed media and restores it on the next show"
     react: React,
     "react/jsx-runtime": jsx,
     "@/lib/screensaver/state": state,
-    "@/lib/big-picture": { useBigPicture: () => ({ active: false }) },
+    "@/lib/big-picture": { useBigPictureActive: () => false },
     "@/lib/settings": {
       useSettings: () => ({
         settings: {
@@ -314,6 +315,81 @@ test("a failed custom screensaver item advances to its successor instead of rest
     f.dom.window.close();
   }
 });
+
+for (const scenario of ["refusal", "rotation", "dismissal"]) {
+  test(`video screensaver keeps prepared elements and handles ${scenario}`, async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const f = setup();
+    const plays = [];
+    let rejectPlay;
+    window.HTMLMediaElement.prototype.play = function () {
+      plays.push(this);
+      return new Promise((_, reject) => {
+        rejectPlay = reject;
+      });
+    };
+    window.HTMLMediaElement.prototype.pause = () => {};
+    window.HTMLMediaElement.prototype.load = () => {};
+    const items = ["a", "b"].map((id) => ({ id, path: id + ".mp4", kind: "video", name: id }));
+    const { CustomMediaOverlay } = load("../src/components/screensaver/custom-media-overlay.tsx", {
+      react: React,
+      "react/jsx-runtime": jsx,
+      "@/lib/ambient-video": { ambientVideoProps: {}, markAmbientVideo: () => {} },
+      "@/lib/screensaver/media": { screensaverMediaSrc: (path) => path },
+    });
+    const failures = [];
+    function Fixture({ visible }) {
+      const [playlist, setPlaylist] = React.useState(items);
+      return React.createElement(CustomMediaOverlay, {
+        media: playlist[0],
+        playlist,
+        rotationSeconds: 10,
+        visible,
+        onDismiss: () => {},
+        onFail: (id) => {
+          failures.push(id);
+          setPlaylist((list) => list.filter((item) => item.id !== id));
+        },
+      });
+    }
+    const render = (visible) =>
+      React.act(async () => f.root.render(React.createElement(Fixture, { visible })));
+    const fire = (el, event) => React.act(async () => el.dispatchEvent(new window.Event(event)));
+    try {
+      await render(true);
+      const first = document.querySelector("video");
+      await fire(first, "loadeddata");
+      if (scenario === "rotation") {
+        await React.act(async () => t.mock.timers.tick(10000));
+        assert.equal(document.querySelectorAll("video").length, 1);
+        await fire(first, "ended");
+      } else {
+        if (scenario === "dismissal") await render(false);
+        await React.act(async () => rejectPlay(new Error("play refused")));
+        if (scenario === "dismissal") {
+          assert.deepEqual(failures, []);
+          return;
+        }
+        assert.deepEqual(failures, ["a"]);
+      }
+      const next = document.querySelector('video[src="b.mp4"]');
+      assert.ok(next);
+      // Preload on the actual playback node. A refused video is discarded immediately.
+      assert.equal(first.isConnected, scenario === "rotation");
+      assert.deepEqual(plays, [first, next]);
+      await fire(next, "loadeddata");
+      assert.equal(first.isConnected, scenario === "rotation");
+      assert.ok(next.isConnected);
+      assert.deepEqual(plays, [first, next]);
+      await React.act(async () => t.mock.timers.tick(900));
+      assert.equal(first.isConnected, false);
+      assert.equal(document.querySelector("video"), next);
+    } finally {
+      await React.act(() => f.root.unmount());
+      f.dom.window.close();
+    }
+  });
+}
 
 test("a custom screensaver video pauses when the overlay hides", async () => {
   const f = setup();
@@ -816,6 +892,7 @@ function saverFixture(t, playlist, options = {}) {
       return ended.has(this);
     },
   });
+  prototype.load = () => {};
   prototype.play = function () {
     clearTimeout(timers.get(this));
     ended.delete(this);
@@ -865,8 +942,8 @@ function saverFixture(t, playlist, options = {}) {
       }),
   };
 }
-const clip = { id: "clip", kind: "video", path: "clip.mp4" };
-const photo = { id: "photo", kind: "image", path: "photo.jpg" };
+const clip = { id: "clip", kind: "video", path: "/clip.mp4" };
+const photo = { id: "photo", kind: "image", path: "/photo.jpg" };
 
 test("short clips replay until the deadline and resume after a broken neighbour", async (t) => {
   const x = saverFixture(t, [clip, photo]);
@@ -886,7 +963,7 @@ test("short clips replay until the deadline and resume after a broken neighbour"
 });
 
 test("crossfade keeps the playing node, waits for data and pauses both clips on wake", async (t) => {
-  const x = saverFixture(t, [clip, { ...clip, id: "other", path: "other.mp4" }], {
+  const x = saverFixture(t, [clip, { ...clip, id: "other", path: "/other.mp4" }], {
     rotationSeconds: 5,
   });
   await x.show();
@@ -894,7 +971,7 @@ test("crossfade keeps the playing node, waits for data and pauses both clips on 
   await x.fire(first, "loadeddata");
   await x.tick(5000);
   await x.tick(3000);
-  const second = document.querySelector('video[src="other.mp4"]');
+  const second = document.querySelector('video[src="/other.mp4"]');
   assert.equal(first.isConnected, true);
   assert.equal(second.parentElement.style.opacity, "0");
   await x.fire(second, "loadeddata");
@@ -909,7 +986,7 @@ test("startup is non-interactive and bounded even with many slow items", async (
   let timeouts = 0;
   const x = saverFixture(
     t,
-    Array.from({ length: 12 }, (_, i) => ({ ...photo, id: String(i), path: i + ".jpg" })),
+    Array.from({ length: 12 }, (_, i) => ({ ...photo, id: String(i), path: "/" + i + ".jpg" })),
     { onTimeout: () => timeouts++ },
   );
   await x.show();
@@ -1008,7 +1085,7 @@ test("shuffle skips a broken item after a clip and continues across bag boundari
   t.after(() => {
     Math.random = random;
   });
-  const x = saverFixture(t, [clip, { id: "bad", path: "broken.jpg", kind: "image" }, photo], {
+  const x = saverFixture(t, [clip, { id: "bad", path: "/broken.jpg", kind: "image" }, photo], {
     shuffle: true,
     rotationSeconds: 5,
   });
@@ -1028,6 +1105,13 @@ test("shuffle skips a broken item after a clip and continues across bag boundari
 
 test("Big Picture offers black mode, optional clock and only configured custom media", () => {
   const { bpSettingsControls } = load("../src/views/big-picture/bp-settings-catalog.ts", {
+    "@/lib/platform": {},
+    "@/lib/player/external-mpv": {},
+    "@/lib/christmas-season": {},
+    "@/lib/profile-sync/preference": {},
+    "@/lib/theme": {},
+    "@/lib/custom-themes": {},
+    "@/views/settings/tv-panel/model-lists": {},
     "@/lib/i18n": {},
     "@/lib/providers/streaming": {},
     "@/lib/subtitles/language": {},
@@ -1048,4 +1132,38 @@ test("Big Picture offers black mode, optional clock and only configured custom m
   assert.deepEqual(styles(rows("custom", [clip])), ["ambient", "custom", "dark"]);
   assert.ok(rows("dark", []).some((row) => row.id === "saverClock"));
   assert.ok(rows("custom", [clip]).some((row) => row.id === "saverClock"));
+});
+
+test("duplicate background paths reuse the selected layer and release sources after the fade", async (t) => {
+  const x = saverFixture(t, [photo, { ...photo, id: "duplicate" }, clip], { rotationSeconds: 5 });
+  let releases = 0;
+  window.HTMLMediaElement.prototype.load = () => releases++;
+  await x.show();
+  const img = document.querySelector("img");
+  await x.fire(img, "load");
+  await x.tick(5000);
+  const video = document.querySelector("video");
+  assert.ok(video);
+  assert.equal(document.querySelectorAll("img").length, 1);
+  await x.fire(video, "loadeddata");
+  assert.ok(img.hasAttribute("src"));
+  await x.tick(900);
+  assert.equal(img.hasAttribute("src"), false);
+  await x.tick(5000);
+  await x.tick(3000);
+  await x.fire(document.querySelector("img"), "load");
+  await x.tick(900);
+  assert.equal(video.hasAttribute("src"), false);
+  assert.equal(releases, 1);
+});
+
+test("closing during preload cancels startup and failure timers", async (t) => {
+  let timeouts = 0;
+  const x = saverFixture(t, [photo, clip], { onTimeout: () => timeouts++ });
+  await x.show();
+  await x.show(false);
+  await x.tick(60000);
+  assert.equal(timeouts, 0);
+  assert.deepEqual(x.failed, []);
+  assert.deepEqual(x.played, []);
 });

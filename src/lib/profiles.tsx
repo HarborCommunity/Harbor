@@ -1,7 +1,13 @@
 import { isNuvioProviderActive } from "@/lib/active-profile-id";
 import { persistCritical } from "./storage-recovery";
 import { purgeGameNotes } from "./games/game-notes";
-import { syncDurableStore } from "./durable-store";
+import {
+  durableRemoveItem,
+  durableSetItem,
+  owedDurableKeys,
+  readDurableItem,
+  syncDurableStore,
+} from "./durable-store";
 import { stremioSessionKey, writeStremioSession } from "./stremio-session";
 import {
   createContext,
@@ -152,6 +158,15 @@ const PROFILE_KEY_PREFIXES = [
 ];
 
 function purgeProfileStorage(id: string): void {
+  const encoded = encodeURIComponent(id);
+  const ownedByProfile = (key: string): boolean =>
+    PROFILE_KEY_PREFIXES.some((prefix) => key === `${prefix}${id}`) ||
+    key === `harbor.games.search-history.v1:${encoded}` ||
+    key === `harbor.league.pool:${encoded}` ||
+    key.startsWith(`harbor.games.tft.teams:${encoded}:`) ||
+    key.startsWith(`harbor.mangaread.v1.${id}.bucket.`) ||
+    key.startsWith(`harbor.mangaread.chapters.v1.${id}.bucket.`) ||
+    key.startsWith(`harbor.games.notes.v1:${encoded}:`);
   try {
     purgeGameNotes(id);
   } catch {
@@ -160,19 +175,17 @@ function purgeProfileStorage(id: string): void {
   try {
     // Also drops the session's secrets.json mirror, so a later WebView wipe cannot bring it back.
     writeStremioSession(id, null);
-    for (const prefix of PROFILE_KEY_PREFIXES) localStorage.removeItem(`${prefix}${id}`);
-    localStorage.removeItem(`harbor.games.search-history.v1:${encodeURIComponent(id)}`);
-    localStorage.removeItem(`harbor.league.pool:${encodeURIComponent(id)}`);
-    const tftPrefix = `harbor.games.tft.teams:${encodeURIComponent(id)}:`;
+    const keys = new Set<string>();
+    for (const prefix of PROFILE_KEY_PREFIXES) keys.add(`${prefix}${id}`);
+    keys.add(`harbor.games.search-history.v1:${encoded}`);
+    keys.add(`harbor.league.pool:${encoded}`);
     for (let index = localStorage.length - 1; index >= 0; index--) {
       const key = localStorage.key(index);
-      if (
-        key?.startsWith(tftPrefix) ||
-        key?.startsWith(`harbor.mangaread.v1.${id}.bucket.`) ||
-        key?.startsWith(`harbor.mangaread.chapters.v1.${id}.bucket.`)
-      )
-        localStorage.removeItem(key);
+      if (key && ownedByProfile(key)) keys.add(key);
     }
+    // Owed values live only in user-data.json; deleting them must clear that debt too.
+    for (const key of owedDurableKeys()) if (ownedByProfile(key)) keys.add(key);
+    for (const key of keys) durableRemoveItem(key);
   } catch {
     /* ignore */
   }
@@ -486,7 +499,7 @@ export function readAllProfilesIdentity(): Array<{
 
 function readState(): ProfilesState {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = readDurableItem(STORAGE_KEY);
     if (!raw) return { profiles: [], activeId: null };
     const parsed = JSON.parse(raw) as ProfilesState;
     if (!parsed || !Array.isArray(parsed.profiles)) {
@@ -588,9 +601,9 @@ function readState(): ProfilesState {
   }
 }
 
-function writeState(state: ProfilesState): void {
+function writeState(state: ProfilesState, edited = false): void {
   try {
-    persistCritical(STORAGE_KEY, JSON.stringify(state));
+    persistCritical(STORAGE_KEY, JSON.stringify(state), edited);
   } catch {
     return;
   }
@@ -628,69 +641,6 @@ function migrateLegacyStremioAuth(profiles: Profile[]): void {
 }
 
 const Ctx = createContext<ProfilesValue | null>(null);
-
-// Auxiliary player windows follow the selected profile. They must never run the
-// application's launch selection, migration or roster persistence a second time.
-export function CompanionProfilesProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState(readState);
-  useEffect(() => {
-    const refresh = (event: StorageEvent) => {
-      if (event.key === STORAGE_KEY || event.key === null) setState(readState());
-    };
-    window.addEventListener("storage", refresh);
-    return () => window.removeEventListener("storage", refresh);
-  }, []);
-  const value = useMemo<ProfilesValue>(() => {
-    const mainWindowOnly = (): never => {
-      throw new Error("Profile changes must be made in the main Harbor window");
-    };
-    const isNuvio = isNuvioProviderActive();
-    const nuvioState = isNuvio ? loadNuvioState() : null;
-    const activeNuvio = nuvioState
-      ? nuvioState.profiles.find((p) => p.profile_index === (nuvioState.activeProfileIndex || 1)) ||
-        nuvioState.profiles[0] ||
-        null
-      : null;
-    const effectiveActiveProfile = isNuvio
-      ? activeNuvio
-        ? nuvioProfileToHarborProfile(activeNuvio)
-        : defaultNuvioHarborProfile(1)
-      : (state.profiles.find((p) => p.id === state.activeId) ?? null);
-    const effectiveProfiles = isNuvio
-      ? nuvioState && nuvioState.profiles.length > 0
-        ? [...nuvioState.profiles]
-            .sort((a, b) => a.profile_index - b.profile_index)
-            .map(nuvioProfileToHarborProfile)
-        : [defaultNuvioHarborProfile(1)]
-      : state.profiles;
-    const effectiveActiveId = isNuvio
-      ? activeNuvio
-        ? `nuvio-${activeNuvio.profile_index}`
-        : "nuvio-1"
-      : state.activeId;
-
-    return {
-      ...state,
-      profiles: effectiveProfiles,
-      activeId: effectiveActiveId,
-      activeProfile: effectiveActiveProfile,
-      pickerOpen: false,
-      pickerView: { kind: "list" },
-      sessionUnlockedIds: new Set(),
-      openPicker: mainWindowOnly,
-      setPickerView: mainWindowOnly,
-      closePicker: mainWindowOnly,
-      selectProfile: mainWindowOnly,
-      createProfile: mainWindowOnly,
-      updateProfile: mainWindowOnly,
-      deleteProfile: mainWindowOnly,
-      setPrimary: mainWindowOnly,
-      isCurrentProfileLocked: () => false,
-      clearSessionUnlocks: mainWindowOnly,
-    };
-  }, [state]);
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
-}
 
 export function ProfilesProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<ProfilesState>(() => {
@@ -791,8 +741,9 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
   });
   const [pickerView, setPickerViewState] = useState<PickerView>({ kind: "list" });
 
+  const initialState = useRef(state);
   useEffect(() => {
-    writeState(state);
+    writeState(state, state !== initialState.current);
     window.dispatchEvent(new CustomEvent("harbor:profiles-updated"));
   }, [state]);
 
@@ -922,11 +873,11 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
     }
     markProfileSelectedNow();
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = readDurableItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as ProfilesState;
         parsed.activeId = id;
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+        durableSetItem(STORAGE_KEY, JSON.stringify(parsed));
       }
     } catch {}
     window.dispatchEvent(new CustomEvent("harbor:active-profile-changed", { detail: { id } }));
@@ -1136,7 +1087,7 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
         ...s,
         profiles: nextProfiles,
       };
-      writeState(nextState);
+      writeState(nextState, true);
       return nextState;
     });
     window.dispatchEvent(new CustomEvent("harbor:profiles-updated"));

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ambientVideoProps } from "@/lib/ambient-video";
 import { screensaverMediaSrc } from "@/lib/screensaver/media";
 import type { ScreensaverMedia } from "@/lib/settings/types";
@@ -21,7 +21,7 @@ function draw(list: ScreensaverMedia[], bag: Set<string>, previous?: string) {
 
 export function CustomMediaOverlay({
   media,
-  playlist,
+  playlist: entries,
   rotationSeconds,
   shuffle = false,
   visible,
@@ -44,6 +44,16 @@ export function CustomMediaOverlay({
   reduce?: boolean;
   showClock?: boolean;
 }) {
+  // Preserve the selected entry when imported settings contain duplicate paths.
+  const playlist = useMemo(() => {
+    const seen = new Set<string>();
+    return entries.filter((item) => {
+      if (item.path === media.path && item.id !== media.id) return false;
+      if (seen.has(item.path)) return false;
+      seen.add(item.path);
+      return true;
+    });
+  }, [entries, media.id, media.path]);
   const [target, setTarget] = useState(() =>
     shuffle ? (draw(playlist, new Set()) ?? media) : media,
   );
@@ -114,13 +124,13 @@ export function CustomMediaOverlay({
   }, [outgoing, reduce, visible]);
 
   function reveal(item: ScreensaverMedia) {
-    if (item.id !== target.id || ready) return;
+    if (!visible || item.id !== target.id || ready) return;
     setOutgoing(reduce ? null : shown);
     setShown(item);
   }
 
   function fail(item: ScreensaverMedia) {
-    if (item.id !== target.id) return;
+    if (!visible || item.id !== target.id) return;
     if (shown?.id === item.id) setShown(null);
     advance(true);
     callbacks.current.onFail(item.id);
@@ -167,7 +177,7 @@ export function CustomMediaOverlay({
           }}
         />
       ))}
-      {showClock && started && <SaverClock visible={visible} reduce={reduce} />}
+      {visible && showClock && started && <SaverClock visible={visible} reduce={reduce} />}
     </div>
   );
 }
@@ -194,13 +204,19 @@ function MediaLayer({
   onEnded: (video: HTMLVideoElement) => void;
 }) {
   const ref = useRef<HTMLVideoElement>(null);
+  const imageRef = useRef<HTMLImageElement>(null);
   const [small, setSmall] = useState(() => window.innerWidth <= 1280);
-  const src = screensaverMediaSrc(item.path, small);
+  const src = screensaverMediaSrc(item.path, item.kind, small);
   const callbacks = useRef({ onFail });
   callbacks.current = { onFail };
-  const canRetry = item.kind === "image" && !small && src !== screensaverMediaSrc(item.path, true);
+  const canRetry =
+    item.kind === "image" && !small && src !== screensaverMediaSrc(item.path, item.kind, true);
   useEffect(() => {
     if (!visible || !target || active) return;
+    if (!src) {
+      callbacks.current.onFail();
+      return;
+    }
     const timer = window.setTimeout(
       () => {
         if (canRetry) setSmall(true);
@@ -213,18 +229,36 @@ function MediaLayer({
 
   useEffect(() => {
     const video = ref.current;
-    if (!video || !visible) return;
+    if (!video || !visible || !src) return;
+    let cancelled = false;
     video.muted = true;
     void video.play().catch((error) => {
-      if (error?.name !== "AbortError" && video.isConnected) callbacks.current.onFail();
+      if (!cancelled && error?.name !== "AbortError" && video.isConnected)
+        callbacks.current.onFail();
     });
-    return () => video.pause();
+    return () => {
+      cancelled = true;
+      video.pause();
+    };
   }, [visible, src]);
   useEffect(() => {
     const video = ref.current;
     if (visible && active && target && video?.ended) void video.play().catch(() => {});
   }, [visible, active, target, loop]);
 
+  // Retain the frame through the exit fade. Release only detached nodes,
+  // never a live layer being promoted or a StrictMode effect replay.
+  useEffect(() => {
+    const video = ref.current;
+    const node = video ?? imageRef.current;
+    return () => {
+      if (!node || node.isConnected) return;
+      node.removeAttribute("src");
+      video?.load();
+    };
+  }, [item.kind]);
+
+  if (!src) return null;
   const error = () => {
     if (canRetry && !active) setSmall(true);
     else callbacks.current.onFail();
@@ -254,6 +288,7 @@ function MediaLayer({
         />
       ) : (
         <img
+          ref={imageRef}
           src={src}
           alt=""
           draggable={false}

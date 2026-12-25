@@ -1,5 +1,7 @@
-import harborDiscord from "@/assets/harbor-discord.svg";
 import { useEffect, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { usesAndroidMpv } from "@/lib/platform";
+import harborDiscord from "@/assets/harbor-discord.svg";
 import { Dropdown } from "@/components/dropdown";
 import { ModalShell, useModalExit } from "@/components/modal-shell";
 import { useSettings } from "@/lib/settings";
@@ -122,9 +124,13 @@ function DiscordPresenceRow() {
     <>
       <ToggleRow
         label={t("Show on Discord")}
-        sub={t(
-          "Display what you are watching on your Discord profile, with the show poster and a live progress bar. Requires the Discord desktop app to be running.",
-        )}
+        sub={
+          usesAndroidMpv()
+            ? t("Link your Discord account to share activity.")
+            : t(
+                "Display what you are watching on your Discord profile, with the show poster and a live progress bar. Requires the Discord desktop app to be running.",
+              )
+        }
         leading={
           <img
             src={harborDiscord}
@@ -136,6 +142,7 @@ function DiscordPresenceRow() {
         value={on}
         onChange={(discordRichPresence) => update({ discordRichPresence })}
       />
+      {usesAndroidMpv() && <DiscordLink enabled={on} />}
       {on && (
         <>
           <ToggleRow
@@ -462,6 +469,84 @@ function DiscordPresenceRow() {
       )}
       {adding && <AddTitleDialog onPick={addTitle} onClose={() => setAdding(false)} />}
     </>
+  );
+}
+
+type DiscordReply = { status: string; saved?: boolean; reason?: string };
+
+function DiscordLink({ enabled }: { enabled: boolean }) {
+  const t = useT();
+  const [state, setState] = useState("idle");
+  const [saved, setSaved] = useState(false);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const show = (result: DiscordReply) => {
+    setState(result.status);
+    setSaved(result.saved === true);
+    setReason(result.reason ?? "");
+  };
+  useEffect(() => {
+    let active = true;
+    const poll = () =>
+      void invoke<DiscordReply>("android_discord", { request: { cmd: "status" } })
+        .then((result) => {
+          if (active) show(result);
+        })
+        .catch(() => {
+          if (active) setState("unavailable");
+        });
+    poll();
+    const timer = window.setInterval(poll, 1500);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, []);
+  async function change(cmd: "unlink" | "link") {
+    setBusy(true);
+    try {
+      show(await invoke<DiscordReply>("android_discord", { request: { cmd } }));
+    } catch {
+      setState("unavailable");
+    } finally {
+      setBusy(false);
+    }
+  }
+  const connected = state === "ready" || state === "saved";
+  const pending = state === "connecting";
+  if (!enabled && state === "idle") return null;
+  return (
+    <div className="flex flex-wrap items-center gap-3 py-3">
+      <span role="status" className="min-w-0 flex-1 text-sm text-ink-muted">
+        {connected
+          ? t("Linked")
+          : pending
+            ? t("Connecting...")
+            : state === "idle"
+              ? "Discord"
+              : `${t("Connection failed")}${state === "error" && reason ? ` (${reason})` : ""}`}
+      </span>
+      {enabled && !pending && !connected && (
+        <button
+          type="button"
+          className="min-h-11 rounded-full bg-ink px-4 text-sm font-semibold text-canvas"
+          disabled={busy}
+          onClick={() => void change("link")}
+        >
+          {t("Link Discord")}
+        </button>
+      )}
+      {(pending || connected || saved) && (
+        <button
+          type="button"
+          className="min-h-11 rounded-full bg-elevated px-4 text-sm text-ink"
+          disabled={busy}
+          onClick={() => void change("unlink")}
+        >
+          {pending ? t("Cancel") : t("Unlink")}
+        </button>
+      )}
+    </div>
   );
 }
 

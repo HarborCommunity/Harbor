@@ -23,7 +23,6 @@ export type Tab =
   | "anilist"
   | "simkl"
   | "publicmetadb"
-  | "letterboxd"
   | "mal";
 
 export type TypeKey = "all" | "movie" | "series" | "collections";
@@ -48,6 +47,7 @@ export function TabBtn({
   return (
     <button
       type="button"
+      aria-pressed={active}
       onClick={onClick}
       className={`relative -mb-px flex items-center gap-2 px-4 pb-3 pt-2 text-[13.5px] font-semibold transition-colors ${
         active ? "text-ink" : "text-ink-muted hover:text-ink"

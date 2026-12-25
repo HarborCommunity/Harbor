@@ -2,12 +2,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
+import * as adultFilter from "../src/lib/settings/adult-filter";
 import * as seekStep from "../src/lib/seek-step.ts";
 import * as language from "../src/lib/subtitles/language.ts";
 import * as uiLanguages from "../src/lib/i18n/languages.ts";
 import * as titleProfiles from "../src/lib/discord/title-profiles.ts";
 import {
   newScreensaverBackdrop,
+  newScreensaverMedia,
   sanitizeScreensaverMedia,
   screensaverMediaSrc,
   screensaverThumbnailSrc,
@@ -16,7 +18,7 @@ import * as controllerCursor from "../src/lib/gamepad/cursor.ts";
 import * as monitors from "../src/lib/monitors.ts";
 import * as relayVersion from "../src/lib/together/relay-version.ts";
 
-function fixture() {
+function fixture(android: "phone" | "tv" | "dual" | null = null) {
   const data = new Map<string, string>();
   let playlists: Array<{ kind: string }> = [];
   let adoptionWorks = false;
@@ -24,6 +26,12 @@ function fixture() {
   const storage = { getItem: (key: string) => data.get(key) ?? null };
   const identity = (value: unknown) => value;
   const dependencies: Record<string, unknown> = {
+    "@/lib/platform": {
+      isWindowsDesktop: () => false,
+      isAndroid: () => android !== null,
+      isTvBuild: () => android === "dual",
+      usesAndroidMpv: () => android === "phone" || android === "dual",
+    },
     "@/lib/theme": {
       DEFAULT_THEME: { preset: "cool-grey", fontPair: "sentient-switzer", backgroundDim: 0.65 },
       FONT_PAIRS: { "sentient-switzer": {} },
@@ -70,6 +78,7 @@ function fixture() {
     const module = { exports: {} };
     new Function("require", "module", "exports", "localStorage", compiled)(
       (name: string) => {
+        if (name === "./adult-filter") return adultFilter;
         if (!(name in dependencies)) throw new Error(`Unexpected fixture dependency: ${name}`);
         return dependencies[name];
       },
@@ -111,6 +120,18 @@ function fixture() {
   };
 }
 
+test("phone HDR defaults migrate once and preserve an explicit Force SDR choice", () => {
+  const phone = fixture("phone");
+  assert.equal(phone.settings.loadStoredSettings().playerHdrToSdr, false);
+  phone.data.set("harbor.settings", phone.complete({ playerHdrToSdr: true }));
+  const migrated = phone.settings.loadStoredSettings();
+  assert.equal(migrated.playerHdrToSdr, false);
+  phone.data.set("harbor.settings", JSON.stringify({ ...migrated, playerHdrToSdr: true }));
+  assert.equal(phone.settings.loadStoredSettings().playerHdrToSdr, true);
+  assert.equal(fixture("tv").settings.loadStoredSettings().playerHdrToSdr, true);
+  assert.equal(fixture().settings.loadStoredSettings().playerHdrToSdr, true);
+});
+
 test("saved official relay URLs migrate while custom relays and disabled settings stay intact", () => {
   const f = fixture();
   for (const old of ["wss://pub.harbor.site", "https://pub.harbor.site/", "pub.harbor.site"]) {
@@ -144,6 +165,7 @@ test("stored local subtitle folders preserve exact paths and reject non-string v
 test("remote artwork can be saved as an image screensaver without a file URL conversion", () => {
   const path = "https://image.tmdb.org/t/p/w780/example.jpg";
   const media = newScreensaverBackdrop(path, "Example Backdrop");
+  assert.ok(media);
   assert.equal(media.path, path);
   assert.equal(media.name, "Example Backdrop");
   assert.equal(media.kind, "image");
@@ -160,10 +182,40 @@ test("screensaver thumbnails request TMDB's small rendition only", () => {
     screensaverThumbnailSrc("https://image.tmdb.org/t/p/w500/backdrop.jpg"),
     "https://image.tmdb.org/t/p/w500/backdrop.jpg",
   );
-  assert.equal(
-    screensaverThumbnailSrc("https://cdn.example.test/backdrop.jpg"),
-    "https://cdn.example.test/backdrop.jpg",
+});
+
+test("unsafe screensaver sources are rejected before creation, restore and rendering", () => {
+  const paths = [
+    "http://image.tmdb.org/t/p/w780/a.jpg",
+    "https://image.tmdb.org.example.test/t/p/w780/a.jpg",
+    "https://user:pass@image.tmdb.org/t/p/w780/a.jpg",
+    "https://image.tmdb.org/other/a.jpg",
+    "https://image.tmdb.org/t/p/w780/a.mp4",
+    "//example.test/a.jpg",
+    "/\t/example.test/a.jpg",
+    "data:image/png,bad.jpg",
+    " https://example.test/a.jpg",
+  ];
+  for (const path of paths) {
+    assert.equal(newScreensaverBackdrop(path, "Example"), null);
+    assert.equal(newScreensaverMedia(path), null);
+    assert.equal(screensaverMediaSrc(path), null);
+    assert.equal(screensaverThumbnailSrc(path), null);
+  }
+  const path = "https://image.tmdb.org/t/p/w780/a.jpg";
+  const good = { id: "good", path, kind: "image", name: "Example" };
+  const f = fixture();
+  f.data.set(
+    "harbor.settings",
+    f.complete({
+      screensaverMedia: [
+        ...paths.map((path) => ({ ...good, id: path, path })),
+        { ...good, id: "video", kind: "video" },
+        good,
+      ],
+    }),
   );
+  assert.deepEqual(f.settings.loadStoredSettings().screensaverMedia, [good]);
 });
 
 test("screensaver media ignores duplicate or malformed stored entries", () => {
@@ -323,4 +375,31 @@ test("image-language defaults, deduplication, and localization policy remain int
   assert.equal(f.images.shouldLocalizePosters(), true);
   f.data.set("harbor.settings", f.complete({ tmdbImageLangs: ["English"], tmdbLanguage: "en-US" }));
   assert.equal(f.images.shouldLocalizePosters(), false);
+});
+
+test("poster selection respects language, original, votes, and stable ties on every request", () => {
+  const f = fixture();
+  const options = [
+    { file_path: "low", iso_639_1: "ja", vote_average: 1 },
+    { file_path: "english", iso_639_1: "en", vote_average: 9 },
+    { file_path: "plain", iso_639_1: null, vote_average: 10 },
+    { file_path: "first", iso_639_1: "ja", vote_average: 8 },
+    { file_path: "second", iso_639_1: "ja", vote_average: 8 },
+  ];
+  f.data.set("harbor.settings", f.complete({ tmdbImageLangs: ["Original", "English"] }));
+  assert.equal(f.images.preferredImagePath(options, "ja"), "first");
+  assert.equal(f.images.preferredImagePath(options, "ar"), "plain");
+  f.data.set("harbor.settings", f.complete({ tmdbImageLangs: ["English", "Original"] }));
+  assert.equal(f.images.preferredImagePath(options, "ja"), "english");
+  assert.equal(f.images.preferredImagePath([], "ja"), undefined);
+  assert.equal(options[0].file_path, "low");
+});
+
+test("dual-mode TV starts in Big Picture with Android HDR and respects Standard on restart", () => {
+  const tv = fixture("dual");
+  assert.equal(tv.settings.loadStoredSettings().bigPictureAutoStart, true);
+  assert.equal(tv.settings.loadStoredSettings().playerHdrToSdr, false);
+  tv.data.set("harbor.settings", tv.complete({ bigPictureAutoStart: false }));
+  assert.equal(tv.settings.loadStoredSettings().bigPictureAutoStart, false);
+  assert.equal(fixture("phone").settings.loadStoredSettings().bigPictureAutoStart, false);
 });

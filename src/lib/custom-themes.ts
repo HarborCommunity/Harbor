@@ -9,11 +9,15 @@ import {
   type ThemeLayout,
 } from "./theme";
 import { setItemWithRecovery } from "./storage-recovery";
-import { themeKvGet, themeKvPut } from "./theme-storage";
+import { CUSTOM_THEMES_KEY as IDB_KEY, themeKvGet, themeKvPut } from "./theme-storage";
 
 const STORAGE_KEY = "harbor.custom-themes.v1";
-const IDB_KEY = "custom-themes";
 const PREFIX = "user:";
+
+export function isCustomThemeId(id: string): boolean {
+  return id.startsWith(PREFIX);
+}
+
 const HEX_RE = /^#[0-9a-f]{6,8}$/i;
 const COLOR_FN_RE = /^(rgba?|hsla?|oklch|oklab|color)\(/i;
 const isColor = (s: string) => HEX_RE.test(s) || COLOR_FN_RE.test(s);
@@ -78,8 +82,12 @@ function hydrateFromIDB(): Promise<void> {
       for (const t of [...parseThemesArray(stored), ...readRaw()]) {
         if (!merged.some((m) => m.id === t.id)) merged.push(t);
       }
-      cache = merged;
-      const ok = await themeKvPut(IDB_KEY, JSON.stringify(merged));
+      // Only missing presets are appended. A late IndexedDB read with no
+      // additions must not invalidate the active theme and rebuild its scenes.
+      const changed = merged.length !== live.length;
+      if (changed) cache = merged;
+      const serialized = JSON.stringify(merged);
+      const ok = stored === serialized || (await themeKvPut(IDB_KEY, serialized));
       if (ok) {
         try {
           localStorage.removeItem(STORAGE_KEY);
@@ -87,7 +95,7 @@ function hydrateFromIDB(): Promise<void> {
           void 0;
         }
       }
-      emit();
+      if (changed) emit();
       return;
     }
     const migrated = await themeKvPut(IDB_KEY, JSON.stringify(cache ?? readRaw()));

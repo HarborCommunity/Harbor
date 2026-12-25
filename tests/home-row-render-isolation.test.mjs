@@ -48,14 +48,18 @@ test("Home builds cards only for activated rows and preserves unchanged row subt
     },
     "@/components/custom-sources-row": {},
     "@/components/top-rank-card": {},
-    "@/components/letterboxd/letterboxd-row-menu": {},
-    "@/lib/stremboxd/provider": { useLetterboxd: () => ({}) },
     "@/lib/i18n": { useT: () => (key) => key },
     "@/lib/home-customization": homeCustomization,
     "@/lib/view": { useViewActions: () => ({ openGrid: empty }) },
     "./row-controls": {},
     "@/lib/watched-title": { collapseWatchedKeys: (keys) => keys },
     "@/lib/settings": { useSettings: () => ({ settings }) },
+    "@/lib/platform": {
+      isMobilePhoneLayout: () => false,
+      isAndroid: () => false,
+      isWebOsTv: () => false,
+      isTvBuild: () => false,
+    },
   };
   const code = ts.transpileModule(
     readFileSync(new URL("../src/views/home/customizable-rows.tsx", import.meta.url), "utf8"),

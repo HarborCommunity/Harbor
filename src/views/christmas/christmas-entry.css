@@ -175,6 +175,16 @@
   outline: 2px solid var(--color-ink);
   outline-offset: 2px;
 }
+/* Without hover the reveal zone would swallow taps on the banner's corner. */
+@media (hover: none) {
+  .christmas-invitation-dismiss-zone {
+    pointer-events: none;
+  }
+  .christmas-invitation-dismiss {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
 
 @media (max-width: 700px) {
   .christmas-invitation {
@@ -251,4 +261,12 @@
 .christmas-invitation-chip-art {
   width: 20px;
   height: 24px;
+}
+
+/* The TMDB setup bar overlays the top of the hero until it is dismissed. */
+html[data-tmdb-nudge-shown] [data-hero-overlay-slot="seasonal"]:not(.harbor-hero-full *) {
+  top: 100px;
+}
+html[data-tmdb-nudge-shown] .harbor-hero-full [data-hero-overlay-slot="seasonal"] {
+  top: 200px;
 }
