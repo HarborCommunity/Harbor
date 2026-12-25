@@ -16,6 +16,7 @@ const { useProfiles } = await import("@/lib/profiles");
 const { syncSeriesWatchedToStremio } = await import("@/lib/stremio-episode-watched");
 const { startMarksRetry } = await import("@/lib/stremio-marks-retry");
 const { stremioSessionKey } = await import("@/lib/stremio-session");
+const { unsentMarks } = await import("@/lib/stremio-unsent-marks");
 const { decodeWatchedEpisodes, encodeWatchedEpisodes } = await import("@/lib/stremio-watched");
 const { reconcileRemoteWatched } = await import("@/lib/stremio-watched-pull");
 const { flushWriteQueue } = await import("@/lib/stremio-write-queue");
@@ -223,6 +224,8 @@ async function home(
       });
       for (let turn = 0; turn < 5; turn += 1) await settle();
     },
+    /** Whether its mark waits in the list of the one who is there. */
+    waits: () => unsentMarks().some(({ cid }) => cid === id),
     /** It answers again, and nobody has told Harbor. */
     answersAgain: () => void (silent = false),
     /** The window is closed soon after, with questions still open, and Harbor is opened again. */
@@ -623,6 +626,7 @@ test("a film counts for whoever has watched it, also when somebody else has the 
   await house.watches(600, 603);
   await house.watches(2_800, 2_840);
   await house.closes();
+  assert.equal(house.waits(), true);
   await house.isBack();
   assert.equal(house.filmIsSeenBy("anna"), true);
 });
