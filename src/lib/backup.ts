@@ -568,12 +568,23 @@ function profileSuffixOf(key: string): string | null {
   return PROFILE_ID_RE.test(id) ? id : null;
 }
 
+/** The people of this PC. While Nuvio is in use, `readAllProfilesIdentity` names those of Nuvio. */
+function profilesHere(): Set<string> {
+  try {
+    const { profiles = [] } = JSON.parse(localStorage.getItem(PROFILES_STATE_KEY) ?? "{}");
+    return new Set(profiles.map(({ id }: { id: string }) => id));
+  } catch {
+    return new Set();
+  }
+}
+
 /**
  * Rewrites per-profile entries so a backup taken elsewhere lands where this
  * build reads it. Most domains are read back with the active profile id
- * appended, so foreign ids are swapped for it; when several source profiles
- * collapse onto one target key, the entry with more data wins instead of
- * whichever came last in key order.
+ * appended, so foreign ids are swapped for it, unless the backup has an entry
+ * of the active profile itself; when several source profiles collapse onto one
+ * target key, the entry with more data wins instead of whichever came last in
+ * key order. Profiles that are on this PC get their own entries back.
  * Legacy watchlists used a bare global key, while current builds store them
  * per profile. A scoped restore maps either shape onto the active profile;
  * full backups retain their original profile layout.
@@ -583,6 +594,7 @@ const BARE_BASES = new Set(["harbor.watchlist.v1", "harbor.watchlist.aggregate.v
 function retargetProfileKeys(data: Record<string, string>): Record<string, string> {
   const target = activeProfileId();
   const profilesIncluded = data[PROFILES_STATE_KEY] != null;
+  const here = profilesHere();
   const out: Record<string, string> = {};
   const setMerged = (key: string, value: string) => {
     const prev = out[key];
@@ -599,11 +611,11 @@ function retargetProfileKeys(data: Record<string, string>): Record<string, strin
       continue;
     }
     const base = key.slice(0, key.length - from.length - 1);
-    if (profilesIncluded) {
+    if (profilesIncluded || here.has(from)) {
       out[key] = value;
       continue;
     }
-    setMerged(`${base}.${target}`, value);
+    if (data[`${base}.${target}`] == null) setMerged(`${base}.${target}`, value);
   }
   return out;
 }
