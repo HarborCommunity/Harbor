@@ -388,6 +388,10 @@
   opacity: 1;
   transform: none;
 }
+.music-hero-sound:not([data-show]) .animate-spin,
+.music-hero-sound-glyph:not([data-on]) .animate-spin {
+  animation-play-state: paused;
+}
 @media (prefers-reduced-motion: reduce) {
   .music-hero-sound,
   .music-hero-sound-glyph {

@@ -127,6 +127,7 @@ test("Discover animation is cancelled on unmount and respects reduced motion", (
           useEffect: (fn) => effects.push(fn),
         },
         "@/lib/use-reduced-motion": { useReducedMotion: () => reduce },
+        "@/lib/visibility": { observeWithin: () => () => {} },
         "react/jsx-runtime": { jsx: () => null, jsxs: () => null },
       },
     );
