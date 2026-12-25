@@ -355,3 +355,22 @@ test("the launch animation loads as a module of its own, before the app's", () =
   const script = window.document.querySelector('script[src="/src/boot-splash.ts"]');
   assert.ok(root.compareDocumentPosition(script) & window.Node.DOCUMENT_POSITION_FOLLOWING);
 });
+
+test("the first paint waits for no font server", () => {
+  for (const page of ["index.html", "index-tv.html"]) {
+    const html = readFileSync(new URL(`../${page}`, import.meta.url), "utf8");
+    const { document } = new JSDOM(html).window;
+    const remote = [...document.querySelectorAll('link[rel="stylesheet"][href^="http"]')];
+    assert.equal(remote.length, 2, page);
+    for (const link of remote) assert.equal(link.media, "print", `${page}: ${link.href}`);
+    assert.equal(document.querySelector("[onload]"), null, "the app's policy refuses these");
+
+    const run = new JSDOM(html, { runScripts: "outside-only" }).window;
+    const swap = [...document.scripts].find((s) => s.textContent.includes('link[media="print"]'));
+    run.eval(swap.textContent);
+    for (const link of run.document.querySelectorAll('link[rel="stylesheet"][href^="http"]')) {
+      link.dispatchEvent(new run.Event("load"));
+      assert.equal(link.media, "all", "a font sheet applies once it is here");
+    }
+  }
+});
