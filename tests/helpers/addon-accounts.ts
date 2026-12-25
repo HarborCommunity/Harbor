@@ -107,6 +107,7 @@ export function inNuvio(held: string[], known: string[]) {
   const names = (of: Item[]) => of.map((a) => a.name + (a.enabled ? "" : " off"));
   return Object.assign(account, {
     ids: () => names(list),
+    urls: () => list.map((a) => a.url),
     onThisPc: () => names(readCachedNuvioAddons(1)),
   });
 }

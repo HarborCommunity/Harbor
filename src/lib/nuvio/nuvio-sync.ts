@@ -2885,13 +2885,18 @@ function readAnsweredNuvioAddons(slot?: number, accountId?: string | null): Nuvi
   }
 }
 
-type WaitingAddon = Omit<NuvioAddonItem, "sort_order">;
+type WaitingAddon = Omit<NuvioAddonItem, "sort_order"> & {
+  /** Only a switch: an add-on that the account does not have stays away. */
+  onlySwitch?: boolean;
+  /** The addresses it had before it was configured anew. It takes their place. */
+  replaces?: string[];
+};
 
 function waitingAddonsKey(slot: number, accountId?: string | null): string {
   return `harbor.nuvio.addons.waiting.v1.${accountId || getNuvioAccountId() || "default"}.slot.${slot}`;
 }
 
-/** Add-ons that were added while the account did not take them. */
+/** Add-ons that were added, switched or configured anew while the account did not take it. */
 function readWaitingAddons(slot: number, accountId?: string | null): WaitingAddon[] {
   try {
     const waiting = JSON.parse(localStorage.getItem(waitingAddonsKey(slot, accountId)) ?? "[]");
@@ -2907,14 +2912,23 @@ function writeWaitingAddons(slot: number, accountId: string | null, waiting: Wai
 
 /** The list of the account with what waits for it. */
 function withWaiting(list: NuvioAddonItem[], waiting: WaitingAddon[]): NuvioAddonItem[] {
-  const all = [...list];
-  for (const { url, name, enabled } of waiting) {
-    const at = all.findIndex((a) => a.url === url);
-    if (at >= 0) all[at] = { ...all[at], name: name || all[at].name, enabled };
-    else all.push({ url, name: name || "Addon", enabled, sort_order: all.length });
+  let all = [...list];
+  for (const { url, name, enabled, onlySwitch, replaces = [] } of waiting) {
+    const same = all.findIndex((a) => a.url === url);
+    const at = same >= 0 ? same : all.findIndex((a) => replaces.includes(a.url));
+    if (at >= 0) all[at] = { ...all[at], url, name: name || all[at].name, enabled };
+    else if (!onlySwitch) all.push({ url, name: name || "Addon", enabled, sort_order: all.length });
+    if (replaces.length > 0) all = all.filter((a) => !replaces.includes(a.url));
   }
   return all;
 }
+
+const isSameAddonList = (one: NuvioAddonItem[], other: NuvioAddonItem[]): boolean =>
+  one.length === other.length &&
+  one.every(({ url, name, enabled }, i) => {
+    const b = other[i];
+    return url === b.url && name === b.name && (enabled !== false) === (b.enabled !== false);
+  });
 
 /** The add-ons as this PC knows them, those that still wait for the account included. */
 export function readCachedNuvioAddons(slot?: number, accountId?: string): NuvioAddonItem[] {
@@ -3133,23 +3147,36 @@ async function handInNuvioAddons(
 ): Promise<boolean> {
   const answer = await askNuvioAddons(slot, account);
   if (!answer) return false;
-  return waiting.length === 0 || pushAddonsToNuvio(slot, withWaiting(answer, waiting), account);
+  const wanted = withWaiting(answer, waiting);
+  if (!isSameAddonList(answer, wanted)) return pushAddonsToNuvio(slot, wanted, account);
+  if (waiting.length > 0) writeWaitingAddons(slot, account, []);
+  return true;
 }
 
 /**
  * Adds an addon URL to the effective Nuvio profile's collection and syncs to Nuvio cloud. When that
- * does not take it, it waits on this PC and goes there with the next answer.
+ * does not take it, it waits on this PC and goes there with the next answer. With `replaces` it
+ * takes the place of what the account has under those addresses.
  */
 export async function addAddonToNuvio(
   harborProfileId: string | number,
-  item: { url: string; name?: string },
+  item: { url: string; name?: string; replaces?: string[] },
 ): Promise<boolean> {
   if (!isNuvioSignedIn()) return false;
   const slot = resolveEffectiveNuvioAddonSlot(harborProfileId);
   const account = getNuvioAccountId();
   return addonsInTurn(() => {
-    const waiting = readWaitingAddons(slot, account).filter((a) => a.url !== item.url);
-    waiting.push({ url: item.url, name: item.name ?? "", enabled: true });
+    const before = readWaitingAddons(slot, account);
+    const isBefore = (a: WaitingAddon) => a.url === item.url || !!item.replaces?.includes(a.url);
+    const waiting = before.filter((a) => !isBefore(a));
+    // One that never got there still has to take the place of the one before it.
+    const old = [
+      ...(item.replaces ?? []),
+      ...before.filter(isBefore).flatMap((a) => a.replaces ?? []),
+    ];
+    const replaces = [...new Set(old)].filter((url) => url !== item.url);
+    const add = { url: item.url, name: item.name ?? "", enabled: true };
+    waiting.push(replaces.length > 0 ? { ...add, replaces } : add);
     writeWaitingAddons(slot, account, waiting);
     return handInNuvioAddons(slot, account, waiting);
   });
@@ -3157,7 +3184,7 @@ export async function addAddonToNuvio(
 
 /**
  * Switches an addon of the effective Nuvio profile's collection on or off. One that is not in it, such
- * as an addon of Stremio, changes nothing there.
+ * as an addon of Stremio, changes nothing there. When the account does not take it, it waits.
  */
 export async function switchNuvioAddon(
   harborProfileId: string | number,
@@ -3169,17 +3196,11 @@ export async function switchNuvioAddon(
   const account = getNuvioAccountId();
   return addonsInTurn(async () => {
     const waiting = readWaitingAddons(slot, account);
-    if (waiting.some((a) => a.url === url)) {
-      const switched = waiting.map((a) => (a.url === url ? { ...a, enabled } : a));
-      writeWaitingAddons(slot, account, switched);
-      return handInNuvioAddons(slot, account, switched);
-    }
-    const answer = await askNuvioAddons(slot, account);
-    const current = answer ?? readAnsweredNuvioAddons(slot, account);
-    if (!current.some((a) => a.url === url && (a.enabled !== false) !== enabled)) return !!answer;
-    const updated = current.map((a) => (a.url === url ? { ...a, enabled } : a));
-    writeCachedNuvioAddons(slot, updated, account);
-    return answer ? pushAddonsToNuvio(slot, withWaiting(updated, waiting), account) : false;
+    const switched = waiting.some((a) => a.url === url)
+      ? waiting.map((a) => (a.url === url ? { ...a, enabled } : a))
+      : [...waiting, { url, name: "", enabled, onlySwitch: true }];
+    writeWaitingAddons(slot, account, switched);
+    return handInNuvioAddons(slot, account, switched);
   });
 }
 
@@ -3194,13 +3215,17 @@ export async function deleteAddonFromNuvio(
   if (!isNuvioSignedIn()) return true;
   const slot = resolveEffectiveNuvioAddonSlot(harborProfileId);
   const account = getNuvioAccountId();
-  const isIt = ({ url }: { url: string }) =>
+  const isNamed = ({ url }: { url: string }) =>
     url === manifestUrl || url.endsWith(manifestUrl) || manifestUrl.endsWith(url);
   return addonsInTurn(async () => {
     const waiting = readWaitingAddons(slot, account);
-    const others = waiting.filter((a) => !isIt(a));
-    const waited = others.length < waiting.length;
-    if (waited) writeWaitingAddons(slot, account, others);
+    const others = waiting.filter((a) => !isNamed(a));
+    const own = waiting.filter(isNamed);
+    // The account may still have it under the address before.
+    const isIt = (a: { url: string }) =>
+      isNamed(a) || own.some(({ replaces }) => replaces?.includes(a.url));
+    const waited = own.some((a) => !a.onlySwitch);
+    if (own.length > 0) writeWaitingAddons(slot, account, others);
     const current = await askNuvioAddons(slot, account);
     // One that only waited here never reached the account.
     if (!current) return waited && !readAnsweredNuvioAddons(slot, account).some(isIt);
