@@ -62,6 +62,7 @@ for (const remote of [
           isNuvioProviderActive: () => false,
         },
         "./stremio-item-lock": { withItemLock: (_id, fn) => fn() },
+        "./stremio-session": { stremioSignIns: () => [] },
       },
       { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v) },
     );
@@ -101,6 +102,7 @@ function player(
       "./active-profile-id": { isNuvioProviderActive: () => false },
       "./stremio-item-lock": lock,
       "./stremio-play-record": load("src/lib/stremio-play-record.ts"),
+      "./stremio-session": { stremioSignIns: () => [] },
     },
     { getItem: () => null, setItem: () => {} },
   );

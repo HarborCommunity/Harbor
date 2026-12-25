@@ -47,6 +47,7 @@ const loadQueue = (data, state) =>
         isNuvioProviderActive: () => state.nuvio,
       },
       "./stremio-item-lock": { withItemLock: (_id, fn) => fn() },
+      "./stremio-session": { stremioSignIns: () => [] },
       "./storage-recovery": { setItemOrThrow: (key, value) => data.set(key, value) },
     },
     storageFrom(data),

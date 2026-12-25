@@ -7,6 +7,7 @@ import {
 import { isNuvioProviderActive } from "./active-profile-id";
 import { withItemLock } from "./stremio-item-lock";
 import { recordAfter, type Play } from "./stremio-play-record";
+import { stremioSignIns } from "./stremio-session";
 import { setItemOrThrow } from "./storage-recovery";
 
 const KEY = "harbor.stremio.write-queue.v1";
@@ -17,6 +18,8 @@ type PutAway = { id: string; at: string; stoodAt: { season: number; episode: num
 /** What waits of one title: a change of its record, and then what was done with it, in that order. */
 type Pending = {
   authKey: string;
+  /** Whose account it is. The next sign-in brings another key. */
+  user?: string;
   item?: LibraryItem;
   /** The episode ticks the account had before this change. Missing in entries of older versions. */
   ticksBefore?: string | null;
@@ -46,6 +49,10 @@ function isPutAway(play: Play | PutAway): play is PutAway {
   return "stoodAt" in play;
 }
 
+function userOf(authKey: string): string | undefined {
+  return stremioSignIns().find((one) => one.authKey === authKey)?.user;
+}
+
 function mtimeMs(item: Pick<LibraryItem, "_mtime"> | null | undefined): number {
   const m = item?._mtime as unknown;
   if (typeof m === "number" && Number.isFinite(m)) return m;
@@ -53,7 +60,7 @@ function mtimeMs(item: Pick<LibraryItem, "_mtime"> | null | undefined): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-function load(): void {
+function readStored(): void {
   if (loaded) return;
   loaded = true;
   try {
@@ -62,11 +69,36 @@ function load(): void {
       for (const p of raw) {
         const id = p && idOf(p);
         if (typeof id === "string" && typeof p.authKey === "string") {
-          queue.set(queueKey(p.authKey, id), p);
+          // Entries of older versions do not say whose they are.
+          queue.set(queueKey(p.authKey, id), { user: userOf(p.authKey), ...p });
         }
       }
     }
   } catch {}
+}
+
+/** What waits under a key that nobody has any more goes over to the new one of the same account. */
+function followSignIns(): void {
+  if (queue.size === 0) return;
+  const signIns = stremioSignIns();
+  for (const [key, pending] of queue) {
+    const { authKey, user } = pending;
+    if (!user || signIns.some((one) => one.authKey === authKey)) continue;
+    const next = signIns.find((one) => one.user === user);
+    if (!next) continue;
+    const nextKey = queueKey(next.authKey, idOf(pending)!);
+    const since = queue.get(nextKey);
+    // A change of the record that waits there is sent first.
+    if (since?.item) continue;
+    const plays = [...(pending.plays ?? []), ...(since?.plays ?? [])];
+    queue.delete(key);
+    queue.set(nextKey, { ...pending, authKey: next.authKey, ...(plays.length > 0 && { plays }) });
+  }
+}
+
+function load(): void {
+  readStored();
+  followSignIns();
 }
 
 function persist(acknowledged = false): void {
@@ -83,6 +115,7 @@ function ticksOf(item: LibraryItem | null | undefined): string | null {
 
 function enqueue(key: string, change: Pending, acknowledged = false): void {
   const existing = queue.get(key);
+  change.user ??= existing?.user ?? userOf(change.authKey);
   // It carries on a tick that already waits, so it also keeps what that tick started from.
   if (change.item && change.ticksBefore === undefined) {
     change.ticksBefore = existing?.item ? existing.ticksBefore : ticksOf(change.item);
@@ -247,10 +280,21 @@ export async function flushWriteQueue(): Promise<void> {
   if (isNuvioProviderActive()) return;
   load();
   if (queue.size === 0) return;
+  // Whoever does not answer, or has ended that sign-in, is not asked again for every other title.
+  const silent = new Set<string>();
   // Snapshot this pass: writes queued during an awaited request belong to the next pass.
   // eslint-disable-next-line unicorn/no-useless-spread
   for (const [key, pending] of [...queue.entries()]) {
-    await withItemLock(idOf(pending)!, () => send(key, pending)).catch(() => {});
+    if (silent.has(pending.authKey)) continue;
+    const isAnswered = await withItemLock(idOf(pending)!, () => send(key, pending)).catch(
+      () => true,
+    );
+    if (isAnswered) continue;
+    silent.add(pending.authKey);
+    if (queue.get(key) !== pending) continue;
+    // It may be the only one that cannot be asked for: the next pass begins with another.
+    queue.delete(key);
+    queue.set(key, pending);
   }
   persist();
 }
@@ -266,13 +310,19 @@ export async function flushTitle(authKey: string, id: string, isNow = false): Pr
   return !queue.has(key);
 }
 
-async function send(key: string, pending: Pending, isNow = false): Promise<void> {
-  const remote = await libraryGetOneStrict(pending.authKey, idOf(pending)!);
+/** Resolves false when the account does not say what it has, and fails when it takes no change. */
+async function send(key: string, pending: Pending, isNow = false): Promise<boolean> {
+  // It was sent while this waited for its turn, or there is more to send by now.
+  if (queue.get(key) !== pending) return true;
+  const { authKey } = pending;
+  const remote = await libraryGetOneStrict(authKey, idOf(pending)!).catch(() => undefined);
+  if (remote === undefined) return false;
   // Nothing is written to Stremio while Nuvio is in use, so it waits on.
-  if (queue.get(key) !== pending || isNuvioProviderActive()) return;
+  if (queue.get(key) !== pending || isNuvioProviderActive()) return true;
   const item = applied(pending, remote, isNow);
-  if (item) await libraryPut(pending.authKey, item);
+  if (item) await libraryPut(authKey, item);
   if (queue.get(key) === pending) queue.delete(key);
+  return true;
 }
 
 export function startWriteQueueFlusher(): void {

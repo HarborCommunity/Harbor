@@ -33,16 +33,24 @@ function rosterProfileIds(): string[] {
   }
 }
 
-/** Everybody on this PC who is signed in to this account. */
-export function stremioProfilesOf(authKey: string): string[] {
-  return rosterProfileIds().filter((id) => {
+/** Every sign-in on this PC, and whose account it is. */
+export function stremioSignIns(): { profileId: string; authKey: string; user?: string }[] {
+  return rosterProfileIds().flatMap((profileId) => {
     try {
-      const session = JSON.parse(localStorage.getItem(stremioSessionKey(id)) ?? "null");
-      return session?.authKey === authKey;
+      const session = JSON.parse(localStorage.getItem(stremioSessionKey(profileId)) ?? "null");
+      const { authKey, user } = session ?? {};
+      return authKey ? [{ profileId, authKey, user: user?._id }] : [];
     } catch {
-      return false;
+      return [];
     }
   });
+}
+
+/** Everybody on this PC who has this sign-in. */
+export function stremioProfilesOf(authKey: string): string[] {
+  return stremioSignIns()
+    .filter((one) => one.authKey === authKey)
+    .map((one) => one.profileId);
 }
 
 /** Writes or removes a profile's Stremio session and its secrets.json mirror; throws like localStorage.setItem. */
