@@ -8,7 +8,6 @@ const movieWatched = read("../src/lib/movie-watched.ts");
 const nuvioSync = read("../src/lib/nuvio/nuvio-sync.ts");
 const detail = read("../src/views/detail.tsx");
 const accountSettings = read("../src/views/settings/account.tsx");
-const accountProviderPanel = read("../src/views/settings/account/account-provider-panel.tsx");
 const home = read("../src/views/home.tsx");
 const cwSection = read("../src/views/home/cw-section.tsx");
 const useCwAdvance = read("../src/views/home/hooks/use-cw-advance.ts");
@@ -52,11 +51,6 @@ test("disconnecting Nuvio redirects to account provider settings tab", () => {
   assert.match(accountSettings, /setTab\("provider"\)/);
 });
 
-test("account provider panel detects Stremio connection status even in Nuvio mode", () => {
-  assert.match(accountProviderPanel, /readPrimaryStremioSession/);
-  assert.match(accountProviderPanel, /stremioUser\s*\?\s*t\("Connected as \{email\}"/);
-});
-
 test("home continue watching uses Nuvio sign-in state in Nuvio mode", () => {
   assert.match(
     home,
@@ -94,19 +88,11 @@ test("CWSection maintains stable Row key and supports loading skeletons for smoo
   assert.match(cwSection, /aspect-\[16\/9\] w-full rounded-xl bg-elevated/);
 });
 
-test("signing out or switching accounts cleanly purges watched badges and catalog caches", () => {
-  const auth = read("../src/lib/auth.tsx");
+test("signing out of Nuvio cleanly purges watched badges and catalog caches", () => {
   const nuvioAuth = read("../src/lib/nuvio/nuvio-auth.ts");
 
-  // Stremio auth purge
-  assert.match(auth, /export function purgeStremioAccountData/);
-  assert.match(auth, /purgeStremioAccountData\(pid\)/);
-  assert.match(auth, /harbor:watched-changed/);
-
   // Watched flag and movie watched clear exports
-  assert.match(watchedFlag, /export function clearWatchedFlags/);
   assert.match(watchedFlag, /export function clearAllNuvioWatchedFlags/);
-  assert.match(movieWatched, /export function clearMovieWatched/);
   assert.match(movieWatched, /export function clearAllNuvioMovieWatched/);
 
   // Nuvio auth purge

@@ -258,6 +258,7 @@ const scopeEvents = [
   "harbor:nuvio-profile-changed",
   "harbor:nuvio-state-changed",
   "harbor:account-provider-changed",
+  "harbor:stremio-account-changed",
 ];
 let stopScopeEvents: (() => void) | null = null;
 

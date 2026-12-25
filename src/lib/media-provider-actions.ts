@@ -67,6 +67,9 @@ import { loadStoredSettings } from "./settings/load";
 import { pmdbDeleteResumesForTitle } from "./publicmetadb/scrobble";
 import { dropPmdbShow } from "./publicmetadb/dropped";
 
+const SIMKL_REMOVES_THE_MOVIE =
+  "Simkl can only unwatch this movie by removing it from your Simkl library and history.";
+
 export type ProviderConfirmation = "simkl-library-removal";
 
 export type ProviderPreflightResult =
@@ -876,8 +879,7 @@ export function watchedProviderWrites(
           .find(Boolean);
         if (status !== "completed") return undefined;
         return {
-          reason:
-            "Simkl can only unwatch this movie by removing it from your Simkl library and history.",
+          reason: SIMKL_REMOVES_THE_MOVIE,
           confirmation: "simkl-library-removal" as const,
         };
       },
@@ -891,6 +893,8 @@ export function watchedProviderWrites(
         if (!simklConnected()) throw new Error("Simkl disconnected.");
         if (movie && !watched) {
           if (current.status !== "completed") return;
+          // Not every caller looks at the preflight, and only a yes makes this right.
+          if (!options.allowSimklLibraryRemoval) return SIMKL_REMOVES_THE_MOVIE;
           const response = await simklRequest<SyncResponse>("/sync/history/remove", {
             method: "POST",
             body: { movies: [{ ids }] },

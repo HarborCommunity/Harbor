@@ -22,6 +22,7 @@ export async function syncSeriesWatchedToStremio(
   const cid = cloudWriteId(id, imdb, !!imdb);
   if (!cid) return true;
 
+  let marks = manualEpisodeKeys(id);
   let videos = meta.videos;
   const aligned = imdb ? (videos?.[0]?.id?.startsWith(imdb) ?? false) : (videos?.length ?? 0) > 0;
   if (!videos?.length || (imdb && !aligned)) {
@@ -30,7 +31,9 @@ export async function syncSeriesWatchedToStremio(
   }
   if (!videos || videos.length === 0) return false;
 
-  const { watched, unwatched } = manualEpisodeKeys(id);
+  // Another tick may have come meanwhile, but also another person with other ticks.
+  if (readActiveStremioAuthKey() === authKey) marks = manualEpisodeKeys(id);
+  const { watched, unwatched } = marks;
   if (watched.size === 0 && unwatched.size === 0) return true;
   const result = await setEpisodesWatchedStremio(authKey, meta, cid, videos, watched, unwatched);
   return result !== false;

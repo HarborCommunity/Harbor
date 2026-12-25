@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Check, LogIn } from "lucide-react";
 import { useT } from "@/lib/i18n";
-import { useAuth, readPrimaryStremioSession } from "@/lib/auth";
+import { useStremioUser } from "@/lib/auth";
 import { useSettings } from "@/lib/settings";
 import stremioLogo from "@/assets/stremio.png";
 import nuvioLogo from "@/assets/nuvio.png";
@@ -14,8 +14,7 @@ import { SButton } from "../ui";
 
 export function AccountProviderPanel() {
   const t = useT();
-  const { user } = useAuth();
-  const stremioUser = user ?? readPrimaryStremioSession()?.user ?? null;
+  const stremioUser = useStremioUser();
   const { settings, update } = useSettings();
   const [nuvioState, setNuvioState] = useState(() => loadNuvioState());
   const [showStremioAuth, setShowStremioAuth] = useState(false);

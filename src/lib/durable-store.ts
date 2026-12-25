@@ -25,7 +25,8 @@ export const DURABLE_PREFIXES = [
   "harbor.localcw.private.v1",
   "harbor.library.local.removed.v1",
   "harbor.hiddenepisodes.v1",
-  // Your ratings (harbor.ratings.v1, harbor.ratings.<profile> for separate profiles) and their import receipts.
+  // Your ratings (harbor.ratings.of.<profile>.<account>, before that harbor.ratings.v1 and harbor.ratings.<profile>)
+  // and their import receipts.
   "harbor.ratings",
   // Manga reading position per title and the chapters marked read, one key per profile.
   "harbor.mangaread.v1",

@@ -249,6 +249,23 @@ export function authToken(): string | null {
   return session ? session.token : null;
 }
 
+/** For the names of what is kept here for a Harbor account: the open profile and its account. */
+export function accountScope(): string | null {
+  return session ? `${loadedProfile || "default"}.${session.user.id}` : null;
+}
+
+/** How many different Harbor accounts the profiles of this PC are signed in with. */
+export function accountsHere(): number {
+  const ids = new Set<string>();
+  for (let i = 0; i < localStorage.length; i += 1) {
+    const key = localStorage.key(i);
+    if (key !== LEGACY_SESSION_KEY && !key?.startsWith(SESSION_PREFIX)) continue;
+    const id = parseSession(localStorage.getItem(key))?.user.id;
+    if (id) ids.add(id);
+  }
+  return ids.size;
+}
+
 export function refreshTokenValue(): string | null {
   return session ? (session.refresh ?? null) : null;
 }

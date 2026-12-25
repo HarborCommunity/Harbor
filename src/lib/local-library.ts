@@ -50,6 +50,7 @@ export type LocalEntry = {
 let cache: LocalEntry[] | null = null;
 let generation = 0;
 let hydrated = false;
+let unreadable = false;
 let hydration: Promise<void> | null = null;
 type LocalMutation = (entries: LocalEntry[]) => LocalEntry[];
 let pendingMutations: LocalMutation[] = [];
@@ -104,35 +105,70 @@ function persist(entries: LocalEntry[]): void {
       }
       return;
     }
-    try {
-      localStorage.setItem(KEY, JSON.stringify(snapshot));
-    } catch (error) {
-      console.error("[local-library] could not persist library", error);
-    }
+    putAside(snapshot);
   });
 }
 
-function ensureHydrated(): void {
-  if (hydration) return;
-  const visible = (entries: LocalEntry[]) => {
-    const removed = removedLocalPaths();
-    return entries.filter((entry) => !removed.has(localPathKey(entry.path)));
-  };
-  const legacy = visible(readLegacy());
-  if (legacy.length > 0) cache = legacy;
-  hydration = (async () => {
-    const stored = await loadLocalLibraryStore<LocalEntry>();
-    const hasStored = stored != null && stored.length > 0;
-    const base = hasStored ? visible(normalizeEntries(stored)) : legacy;
-    // Replay early changes over the durable copy, never save the provisional
-    // cache: it may contain only the newly imported folder.
-    cache = pendingMutations.reduce((entries, mutate) => mutate(entries), base);
-    hydrated = true;
-    generation += 1;
-    if (pendingMutations.length > 0 || (!hasStored && legacy.length > 0)) persist(cache);
-    pendingMutations = [];
+/** For the next start, when IndexedDB does not take the entries now. */
+function putAside(entries: LocalEntry[]): void {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(entries));
+  } catch (error) {
+    console.error("[local-library] could not persist library", error);
+  }
+}
+
+const visible = (entries: LocalEntry[]) => {
+  const removed = removedLocalPaths();
+  return entries.filter((entry) => !removed.has(localPathKey(entry.path)));
+};
+
+/** What localStorage held at the start: from before IndexedDB, or from a run in which that did not
+ *  answer or took nothing. So it is newer than the store, but may be only a part. */
+let aside: LocalEntry[] | null = null;
+
+function joined(stored: LocalEntry[], newer: LocalEntry[]): LocalEntry[] {
+  if (newer.length === 0) return stored;
+  const byPath = new Map(stored.map((entry) => [localPathKey(entry.path), entry]));
+  for (const entry of newer) {
+    const path = localPathKey(entry.path);
+    byPath.set(path, entry.needsReview === false ? entry : rescanned(byPath.get(path), entry));
+  }
+  return Array.from(byPath.values()).sort((a, b) => b.addedAt - a.addedAt);
+}
+
+/** Reads the library once. After a read that failed only `again` tries it once more. */
+function ensureHydrated(again = false): void {
+  if (hydrated || hydration || (unreadable && !again)) return;
+  if (!aside) {
+    aside = visible(readLegacy());
+    if (aside.length > 0) cache = aside;
+  }
+  hydration = takeOverStored(aside).finally(() => {
+    hydration = null;
+  });
+}
+
+async function takeOverStored(newer: LocalEntry[]): Promise<void> {
+  const stored = await loadLocalLibraryStore<LocalEntry>();
+  unreadable = stored === null;
+  if (stored === null) {
+    // Unknown, not empty: what is known goes aside and joins the rest once that can be read.
+    if (pendingMutations.length > 0) putAside(cache ?? []);
     notify();
-  })();
+    return;
+  }
+  // Replay early changes over the durable copy, never save the provisional
+  // cache: it may contain only the newly imported folder.
+  cache = pendingMutations.reduce(
+    (entries, mutate) => mutate(entries),
+    joined(visible(normalizeEntries(stored)), newer),
+  );
+  hydrated = true;
+  generation += 1;
+  if (pendingMutations.length > 0 || newer.length > 0) persist(cache);
+  pendingMutations = [];
+  notify();
 }
 
 function read(): LocalEntry[] {
@@ -141,7 +177,7 @@ function read(): LocalEntry[] {
 }
 
 function write(mutate: LocalMutation): void {
-  ensureHydrated();
+  ensureHydrated(true);
   const previous = cache ?? [];
   cache = mutate(previous);
   if (!hydrated) pendingMutations.push(mutate);
@@ -160,10 +196,12 @@ export function readLocalLibrary(): LocalEntry[] {
   return read();
 }
 
-/** Wait for the IndexedDB-backed library to be available before bulk reads such as backup export. */
+/** Wait for the IndexedDB-backed library to be available before bulk reads such as backup export.
+ *  Rejects when it cannot be read: what is known then may be only a part. */
 export async function localLibraryReady(): Promise<void> {
-  ensureHydrated();
+  ensureHydrated(true);
   await hydration;
+  if (unreadable) throw new Error("The local library could not be read.");
 }
 
 /** Restore a serialized legacy backup without routing the large payload through localStorage. */
@@ -274,6 +312,7 @@ export function removeLocalEntry(id: string): void {
 }
 
 export function subscribeLocalLibrary(listener: () => void): () => void {
+  if (unreadable) ensureHydrated(true);
   subs.add(listener);
   return () => {
     subs.delete(listener);
@@ -407,6 +446,7 @@ export function localEntryToMeta(entry: LocalEntry): Meta | null {
 export function useLocalLibrary(): LocalEntry[] {
   const [items, setItems] = useState<LocalEntry[]>(() => read());
   useEffect(() => {
+    if (unreadable) ensureHydrated(true);
     const tick = () => setItems(read());
     subs.add(tick);
     return () => {
@@ -416,12 +456,13 @@ export function useLocalLibrary(): LocalEntry[] {
   return items;
 }
 
+/** Whether the library has been read, or cannot be: a page that waits for it would wait for good. */
 export function useLocalLibraryReady(): boolean {
-  const [ready, setReady] = useState(hydrated);
+  const [ready, setReady] = useState(hydrated || unreadable);
   useEffect(() => {
     ensureHydrated();
-    if (hydrated) setReady(true);
-    const tick = () => setReady(hydrated);
+    const tick = () => setReady(hydrated || unreadable);
+    tick();
     subs.add(tick);
     return () => {
       subs.delete(tick);

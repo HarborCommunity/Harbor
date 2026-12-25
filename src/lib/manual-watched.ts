@@ -914,26 +914,6 @@ export function resetManualWatchedCache(): void {
   notifySubs();
 }
 
-export function clearManualWatched(profileOrSlot?: string | number): void {
-  try {
-    for (const kind of Object.keys(PREFIXES) as Array<keyof typeof PREFIXES>) {
-      if (profileOrSlot != null) {
-        const slotKey =
-          typeof profileOrSlot === "number" || /^\d+$/.test(String(profileOrSlot))
-            ? `nuvio.${profileOrSlot}`
-            : String(profileOrSlot);
-        localStorage.removeItem(`${PREFIXES[kind]}${slotKey}`);
-      } else {
-        localStorage.removeItem(LEGACY_KEYS[kind]);
-        const id = activeProfileId();
-        if (id) localStorage.removeItem(`${PREFIXES[kind]}${id}`);
-      }
-    }
-  } catch {}
-  syncDurableStore();
-  resetManualWatchedCache();
-}
-
 export function clearAllNuvioManualWatched(): void {
   try {
     const toRemove: string[] = [];
