@@ -9,6 +9,8 @@ let connected = false;
 let background = true;
 let asked = 0;
 let askedTmdb = 0;
+let tmdb = false;
+let answers: Promise<void> | null = null;
 const film = (at: number) => ({
   id: `tt${1000 + at}`,
   type: "movie",
@@ -20,7 +22,19 @@ const film = (at: number) => ({
 });
 globalThis.fetch = async (address) => {
   const url = String(address);
-  if (url.includes("api.themoviedb.org")) askedTmdb += 1;
+  if (answers) await answers;
+  if (url.includes("api.themoviedb.org")) {
+    askedTmdb += 1;
+    if (tmdb)
+      return Response.json({
+        results: Array.from({ length: 20 }, (_, at) => ({
+          id: 1000 + at,
+          title: `Film ${at}`,
+          release_date: "2001-01-01",
+          poster_path: `/${at}.jpg`,
+        })),
+      });
+  }
   if (!connected || !url.includes("/catalog/")) {
     if (url.includes("/catalog/")) asked += 1;
     throw new TypeError("Failed to fetch");
@@ -131,6 +145,35 @@ for (const [name, page] of PAGES)
     assert.match(said(), /Couldn't load/);
     assert.equal(askedTmdb > before, true);
   });
+
+for (const [name, page] of PAGES)
+  test(`${name} shows that it loads until the servers have answered`, async (t) => {
+    let answer = () => {};
+    const hold = () => void (answers = new Promise((done) => void (answer = done)));
+    t.after(() => (answer(), void (answers = null)));
+    const waits = async () => {
+      for (let i = 0; i < 5; i += 1) await settle();
+      assert.equal(again() === null, true);
+      assert.equal(loading() > 0, true);
+    };
+    hold();
+    await open(t, page, false);
+    await waits();
+
+    answer();
+    assert.equal(await until(() => again() !== null), true);
+    hold();
+    await act(() => again()!.click());
+    await waits();
+  });
+
+test("Movies of TMDB without a picture for the top loads no longer than its rows", async (t) => {
+  tmdb = true;
+  t.after(() => void (tmdb = false));
+  await open(t, <Movies active />, false, { tmdbKey: "made-up-key" });
+  assert.equal(await until(() => loading() === 0 && films()), true);
+  assert.equal(again() === null, true);
+});
 
 test("Movies takes the titles of Cinemeta when TMDB cannot be reached", async (t) => {
   await open(t, <Movies active />, true, { tmdbKey: "made-up-key" });
