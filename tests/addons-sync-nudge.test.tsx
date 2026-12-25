@@ -27,6 +27,7 @@ const { createRoot } = await import("react-dom/client");
 let authKey: string | null = null;
 const none: never[] = [];
 const catalog = { byId: new Map(), installedIds: new Set(), installedAddons: none };
+let installLinks = 0;
 const modules: Record<string, unknown> = {
   react: React,
   "react-dom": ReactDOM,
@@ -41,6 +42,14 @@ const modules: Record<string, unknown> = {
   "@/lib/addons-store/store": { useAddonsCatalog: () => catalog },
   "@/lib/addons-store/reorder": { loadDisplayOrder: () => none },
   "@/lib/addon-store": { loadInstalled: () => none },
+  "@/lib/deep-link": {
+    consumePendingDeepLink: () => null,
+    clearPendingDeepLink: nothing,
+    onDeepLinkInstall: () => {
+      installLinks += 1;
+      return () => void (installLinks -= 1);
+    },
+  },
   "@/lib/providers/stremio-addons": { useCategories: () => none },
   "@/lib/providers/stremio-addons-index": { ensureCommunityIndex: async () => {} },
 };
@@ -100,4 +109,19 @@ test("someone who is signed in never sees the sync box", async () => {
   authKey = "key";
   await show(true);
   assert.equal(box() === null, true);
+});
+
+test("a page that is gone before it could ask for install links does not ask any more", async () => {
+  root = createRoot(document.querySelector("#app")!);
+  React.act(() => root!.render(<AddonsView active />));
+  React.act(() => root!.unmount());
+  root = undefined;
+  await new Promise((done) => setTimeout(done, 0));
+  assert.equal(installLinks, 0);
+
+  await show(true);
+  assert.equal(installLinks, 1);
+  await React.act(async () => root!.unmount());
+  root = undefined;
+  assert.equal(installLinks, 0);
 });
