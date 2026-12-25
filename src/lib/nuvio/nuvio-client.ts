@@ -33,6 +33,7 @@ export function loadNuvioState(): NuvioAccountState {
       activeProfileIndex:
         typeof parsed.activeProfileIndex === "number" ? parsed.activeProfileIndex : 1,
       lastSyncedAt: typeof parsed.lastSyncedAt === "number" ? parsed.lastSyncedAt : null,
+      left: parsed.left,
     };
   } catch {
     return { session: null, profiles: [], activeProfileIndex: 1, lastSyncedAt: null };

@@ -25,6 +25,17 @@ function namesOf(slot: number): string[] {
   return names;
 }
 
+/** Removes everything whose name `goes` says yes to. */
+export function removeNames(goes: (name: string) => boolean): void {
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const name = localStorage.key(i);
+      if (name && goes(name)) localStorage.removeItem(name);
+    }
+  } catch {}
+  syncDurableStore();
+}
+
 /** Writes all of it, `null` for a name that goes. */
 function store(entries: ReadonlyMap<string, string | null>): void {
   // Everything out first: a storage that is almost full has room for it only once.

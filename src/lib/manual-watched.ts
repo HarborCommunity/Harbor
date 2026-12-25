@@ -939,18 +939,7 @@ export function clearAllNuvioManualWatched(): void {
     const toRemove: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (
-        k &&
-        (k.startsWith("harbor.manualwatched.v1.nuvio.") ||
-          k.startsWith("harbor.manualunwatched.v1.nuvio.") ||
-          k.startsWith("harbor.manualwatched.meta.v1.nuvio.") ||
-          k.startsWith("harbor.manualwatched.dismissed.v1.nuvio.") ||
-          k.startsWith("harbor.manualunwatched.at.v1.nuvio.") ||
-          k.startsWith("harbor.manualwatched.fromremote.v1.nuvio.") ||
-          k.includes(".nuvio."))
-      ) {
-        toRemove.push(k);
-      }
+      if (k && /^harbor\.manual(?:un)?watched\..*\.nuvio\./.test(k)) toRemove.push(k);
     }
     for (const k of toRemove) localStorage.removeItem(k);
   } catch {}

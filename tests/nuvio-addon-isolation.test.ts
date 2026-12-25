@@ -286,7 +286,7 @@ test("Nuvio multi-profile addon isolation and syncing", async (t) => {
   );
 
   await t.test(
-    "signOutNuvio purges Nuvio manual watched and slot caches without touching Stremio manual watched",
+    "signOutNuvio purges the add-ons, leaves what only this PC has and does not touch Stremio manual watched",
     async () => {
       localStorage.setItem(
         "harbor.manualwatched.v1.stremio-profile-xyz",
@@ -302,11 +302,13 @@ test("Nuvio multi-profile addon isolation and syncing", async (t) => {
 
       await signOutNuvio();
 
-      // Nuvio keys must be cleared
-      assert.equal(localStorage.getItem("harbor.manualwatched.v1.nuvio.1"), null);
+      // The account gives the add-ons back; their addresses can hold a key
       assert.equal(localStorage.getItem("harbor.installed-addons.nuvio-1"), null);
-      assert.equal(localStorage.getItem("harbor.cw.dismissed.private.v1.nuvio-1"), null);
-      assert.equal(localStorage.getItem("harbor.search.recent.nuvio-1"), null);
+
+      // The next sign-in finds the rest
+      assert.notEqual(localStorage.getItem("harbor.manualwatched.v1.nuvio.1"), null);
+      assert.notEqual(localStorage.getItem("harbor.cw.dismissed.private.v1.nuvio-1"), null);
+      assert.notEqual(localStorage.getItem("harbor.search.recent.nuvio-1"), null);
 
       // Stremio manual watched key MUST be intact
       assert.notEqual(localStorage.getItem("harbor.manualwatched.v1.stremio-profile-xyz"), null);

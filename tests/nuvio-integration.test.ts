@@ -813,7 +813,7 @@ test("Review 3 Issue 3: Playback deletion updates account-scoped cache key", asy
 // Review 4 Follow-Up Regression Checks (2 Critical Production Gates)
 // ============================================================================
 
-test("Review 4 Issue 1: Player resume autosave uses effective Nuvio profile, isolates accounts, and survives sign-out cleanup", async () => {
+test("Review 4 Issue 1: Player resume autosave uses effective Nuvio profile, isolates accounts, and survives a sign-out", async () => {
   mockStorage.clear();
 
   // Set account provider to Nuvio
@@ -857,8 +857,9 @@ test("Review 4 Issue 1: Player resume autosave uses effective Nuvio profile, iso
   // Account A signs out
   await signOutNuvio();
 
-  // Verify that Account A's Nuvio resume cache is wiped
-  assert.equal(mockStorage.has(accAKey), false, "Sign-out must purge Nuvio resume data");
+  // Account A finds the position at the next sign-in, and nobody sees it until then
+  assert.ok(mockStorage.has(accAKey), "Only this PC has the position");
+  assert.equal(readResumeEntry("tt-movie-a"), null);
 
   // Account B signs in
   mockStorage.set("harbor.account-provider", "nuvio");
