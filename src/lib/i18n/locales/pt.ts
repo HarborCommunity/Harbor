@@ -2,6 +2,8 @@ import discoverWords from "./pt/discover-words";
 import playerWords from "./pt/player-words";
 import pickerWords from "./pt/picker-words";
 import sourceFailure from "./pt/source-failure";
+import interfaceFill from "./pt/interface-fill";
+import interfaceFill2 from "./pt/interface-fill-2";
 import accountSync from "./pt/account-sync";
 import letterboxd from "./pt/letterboxd";
 import profilePrivacy from "./pt/profile-privacy";
@@ -530,6 +532,8 @@ const pt: Record<string, string> = {
   ...profilePrivacy,
   ...letterboxd,
   ...accountSync,
+  ...interfaceFill,
+  ...interfaceFill2,
 };
 
 export default pt;

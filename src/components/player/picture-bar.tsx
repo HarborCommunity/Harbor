@@ -59,6 +59,7 @@ export function PictureBar() {
       <div
         data-tv-focus-scope
         role="toolbar"
+        data-back-layer
         aria-label={t("Picture adjustments")}
         className="pointer-events-auto flex max-w-[calc(100vw-56px)] flex-wrap items-center justify-center gap-4 rounded-md bg-elevated px-4 py-3 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)]"
       >

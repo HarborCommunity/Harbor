@@ -81,7 +81,7 @@ export function BpGenreGrid({
                 )}
                 action={t("Open Setup")}
                 icon="setup"
-                onAction={() => pushBigPicture({ kind: "settings" })}
+                onAction={() => pushBigPicture({ kind: "settings", pane: "connect" })}
               />
             )}
             {status === "failed" && (

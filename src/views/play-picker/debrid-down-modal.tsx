@@ -34,7 +34,7 @@ export function DebridDownModal({
         </h1>
         <p className="max-w-xl text-[14.5px] leading-relaxed text-white/75">
           {t(
-            "Real-Debrid, TorBox, AllDebrid and Premiumize all have short outages in which they send no links. Wait a few minutes and try again, or look at the status page of your service.",
+            "Stremio hits the same wall when this happens. Real-Debrid, TorBox, AllDebrid and Premiumize all have brief outages where they stop returning links. Wait a few minutes and try again, or check the service's status page.",
           )}
         </p>
         <div className="flex items-center gap-3 pt-2">

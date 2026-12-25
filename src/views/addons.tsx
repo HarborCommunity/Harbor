@@ -20,6 +20,7 @@ import {
   installAddon,
   installFromUrl,
   loadInstalled,
+  ManifestRateLimitError,
   uninstallAddon,
 } from "@/lib/addon-store";
 import { useAuth } from "@/lib/auth";
@@ -197,6 +198,13 @@ export function AddonsView({ active = true }: { active?: boolean }) {
     if (trimmedQuery.length > 0 && tab !== "installed") setTab("browse");
   }, [trimmedQuery, tab]);
 
+  const installError = (error: unknown) => {
+    if (error instanceof ManifestRateLimitError) {
+      return t("games.guides.rateLimit", { seconds: Math.ceil((error.until - Date.now()) / 1000) });
+    }
+    return error instanceof Error ? error.message : t("Install failed.");
+  };
+
   const onInstall = async (r: ResolvedAddon) => {
     try {
       let manifest = r.manifest ?? null;
@@ -219,7 +227,7 @@ export function AddonsView({ active = true }: { active?: boolean }) {
         logo: addon.manifest.logo ?? r.manifest?.logo ?? null,
       });
     } catch (e) {
-      const msg = e instanceof Error ? e.message : t("Install failed.");
+      const msg = installError(e);
       console.warn("[addons] install failed", e);
       showToast("error", msg);
     }
@@ -243,7 +251,7 @@ export function AddonsView({ active = true }: { active?: boolean }) {
       );
       return result.addon.manifest.id;
     } catch (e) {
-      const msg = e instanceof Error ? e.message : t("Install failed.");
+      const msg = installError(e);
       console.warn("[addons] installFromUrl failed", e);
       showToast("error", msg);
       return null;
@@ -514,6 +522,7 @@ export function AddonsView({ active = true }: { active?: boolean }) {
               );
               return { replaced: result.replaced, addon: result.addon };
             } catch (e) {
+              if (e instanceof ManifestRateLimitError) throw e;
               const msg = e instanceof Error ? e.message : t("Install failed.");
               showToast("error", msg);
               return null;

@@ -1038,7 +1038,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
         window.requestAnimationFrame(fireScrollTop);
         window.setTimeout(fireScrollTop, 60);
       }
-      if (v === "devices" || v === "downloads" || v === "settings") {
+      if (v === "devices" || v === "downloads" || v === "settings" || v === "wrapped") {
         setNavStack((s) => (s[s.length - 1].kind === v ? s : pushFrame(s, { kind: v })));
         return;
       }
@@ -1950,7 +1950,12 @@ export function useScrollMemory(
   {
     followLayout = false,
     sceneActive = active,
-  }: { followLayout?: boolean; sceneActive?: boolean } = {},
+  }: {
+    followLayout?: boolean;
+    /** Said by the catalog pages. Here every page waits for its rows. */
+    rowsArriveLater?: boolean;
+    sceneActive?: boolean;
+  } = {},
 ) {
   const { rememberScroll, recallScroll, registerScrollSave } = useViewActions();
   const { settings } = useSettings();

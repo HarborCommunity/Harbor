@@ -55,7 +55,7 @@ export function MobileAnime() {
   const [rowsByKey, setRowsByKey] = useState<Record<string, RowState>>(initRows);
   const [anilistTrending, setAnilistTrending] = useState<Meta[]>([]);
   const [hero, setHero] = useState<HeroBuilt>({ metas: [], trending: {} });
-  const [loading, setLoading] = useState(true);
+  const [anilistReady, setAnilistReady] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [detailMeta, setDetailMeta] = useState<Meta | null>(null);
   const heroBuiltRef = useRef(false);
@@ -63,13 +63,12 @@ export function MobileAnime() {
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
+    setAnilistReady(false);
     heroBuiltRef.current = false;
     setRowsByKey(initRows());
     setHero({ metas: [], trending: {} });
     (async () => {
       const BATCH = 6;
-      let firstDone = false;
       for (let i = 0; i < SPECS.length; i += BATCH) {
         if (cancelled) return;
         await Promise.all(
@@ -87,13 +86,8 @@ export function MobileAnime() {
             }
           }),
         );
-        if (!firstDone && !cancelled) {
-          firstDone = true;
-          setLoading(false);
-        }
         if (i + BATCH < SPECS.length) await new Promise((r) => setTimeout(r, 350));
       }
-      if (!cancelled) setLoading(false);
     })();
     return () => {
       cancelled = true;
@@ -104,7 +98,10 @@ export function MobileAnime() {
     let cancelled = false;
     fetchAnilistTrendingAnime(30)
       .then((m) => !cancelled && setAnilistTrending(m))
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setAnilistReady(true);
+      });
     return () => {
       cancelled = true;
     };
@@ -178,8 +175,8 @@ export function MobileAnime() {
     [rowsByKey],
   );
 
-  if (loading && !anyRowData && hero.metas.length === 0) return <AnimeSkeleton />;
-  if (!loading && !anyRowData && anilistTrending.length === 0 && hero.metas.length === 0) {
+  if (!anyRowData && anilistTrending.length === 0 && hero.metas.length === 0) {
+    if (!anilistReady || SPECS.some((s) => !rowsByKey[s.key]?.ready)) return <AnimeSkeleton />;
     return <FailedState onRetry={() => setReloadKey((k) => k + 1)} />;
   }
 

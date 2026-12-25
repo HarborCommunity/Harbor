@@ -6,6 +6,7 @@ import {
   showsHotkeyInTooltip,
   type HotkeyId,
 } from "@/lib/hotkeys";
+import { isMobilePhoneLayout } from "@/lib/platform";
 import { useSettings } from "@/lib/settings";
 
 function useHotkeyCombos(ids: HotkeyId[], omitHiddenTooltips = false): string[] {
@@ -29,7 +30,7 @@ export function KeyChips({
 }) {
   // A tip is a tooltip, so its keys follow the tooltip settings; menu chips always show.
   const combos = [...useHotkeyCombos(ids, tone === "tip"), ...keys];
-  if (!combos.length) return null;
+  if (!combos.length || isMobilePhoneLayout()) return null;
   const chip =
     tone === "tip"
       ? "border-white/15 bg-white/10 text-white/90"

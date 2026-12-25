@@ -2,6 +2,8 @@ import discoverWords from "./es/discover-words";
 import playerWords from "./es/player-words";
 import pickerWords from "./es/picker-words";
 import sourceFailure from "./es/source-failure";
+import interfaceFill from "./es/interface-fill";
+import interfaceFill2 from "./es/interface-fill-2";
 import accountSync from "./es/account-sync";
 import letterboxd from "./es/letterboxd";
 import profilePrivacy from "./es/profile-privacy";
@@ -517,6 +519,8 @@ const es: Record<string, string> = {
   ...profilePrivacy,
   ...letterboxd,
   ...accountSync,
+  ...interfaceFill,
+  ...interfaceFill2,
 };
 
 export default es;

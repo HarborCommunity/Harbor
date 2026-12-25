@@ -225,8 +225,8 @@ const catalog: Record<string, string> = {
   "Up next from {name}": "Berikutnya dari {name}",
   "Up next in {s}s": "Berikutnya dalam {s} dtk",
   "Up {n} spots this week": "Naik {n} peringkat minggu ini",
-  "Up {n} spots this week#few": "Naik {n} peringkat minggu ini#few",
-  "Up {n} spots this week#one": "Naik {n} peringkat minggu ini#one",
+  "Up {n} spots this week#few": "Naik {n} peringkat minggu ini",
+  "Up {n} spots this week#one": "Naik {n} peringkat minggu ini",
   "Up {n} this week": "Naik {n} minggu ini",
   Upcoming: "Mendatang",
   "Upcoming Anime": "Anime Mendatang",
@@ -997,7 +997,7 @@ const catalog: Record<string, string> = {
   "You've hidden the one catalog that matched.":
     "Anda telah menyembunyikan satu-satunya katalog yang cocok.",
   "You've reached the end · {count} titles": "Anda telah mencapai akhir · {count} judul",
-  "You've reached the end · {count} titles#few": "Anda telah mencapai akhir · {count} judul#few",
+  "You've reached the end · {count} titles#few": "Anda telah mencapai akhir · {count} judul",
 };
 
 export default catalog;

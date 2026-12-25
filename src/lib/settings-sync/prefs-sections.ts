@@ -12,6 +12,7 @@ import type { Settings } from "@/lib/settings/types";
 import { setItemWithRecovery } from "@/lib/storage-recovery";
 import { getThemeById } from "@/lib/theme";
 import { MAX_FIELD_CHARS, parsePrefs, patchFromPrefs, readFields, type PrefsDoc } from "./fields";
+import { dropKeys, keyPatch, noteKeyEdits, settleKeys, withOwnKeys } from "./synced-keys";
 import {
   SYNC_PLATFORMS,
   prefsSection,
@@ -48,11 +49,9 @@ function mergePrefs(local: unknown, incoming: unknown, base: unknown): unknown {
   const theirs = parsePrefs(incoming);
   if (!theirs) return local;
   if (!mine) return theirs;
-  const before = parsePrefs(base);
-  return {
-    v: 1,
-    fields: mergeRecords(before && before.fields, mine.fields, theirs.fields),
-  } satisfies PrefsDoc;
+  const before = parsePrefs(base)?.fields ?? null;
+  const merged = mergeRecords(before, mine.fields, theirs.fields);
+  return { v: 1, fields: settleKeys(merged, mine.fields, before) } satisfies PrefsDoc;
 }
 
 function ownSection(scope: "shared" | "platform", section: PrefsSection): SectionAdapter {
@@ -77,13 +76,13 @@ function ownSection(scope: "shared" | "platform", section: PrefsSection): Sectio
         }
       }
       // Fields this version does not know, or could not send, keep the account's value.
+      const fields = { ...received, ...readFields(settings, scope).fields, ...extra };
       return {
         v: 1,
-        fields: {
-          ...received,
-          ...readFields(settings, scope).fields,
-          ...extra,
-        },
+        fields:
+          scope === "shared"
+            ? withOwnKeys(profileId, settings, received, fields)
+            : dropKeys(fields),
       } satisfies PrefsDoc;
     },
     write: (profileId, value) => {
@@ -95,7 +94,9 @@ function ownSection(scope: "shared" | "platform", section: PrefsSection): Sectio
       if (scope === "platform") applyPortableTheme(doc.fields[THEME_FIELD]);
       const patch = patchFromPrefs(settings, doc, scope);
       if (patch.theme && !themeAvailable(patch.theme)) delete patch.theme;
+      if (scope === "shared") Object.assign(patch, keyPatch(settings, doc.fields));
       if (Object.keys(patch).length > 0 && !writeSettingsFor(profileId, patch)) return false;
+      noteKeyEdits(profileId, patch);
       if (scope === "platform" && ownsDeviceStores(profileId)) {
         applyPlatformLayout(layoutOf(doc.fields));
       }

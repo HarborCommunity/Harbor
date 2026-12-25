@@ -4,6 +4,8 @@ import { act, useEffect, useLayoutEffect } from "react";
 import { withDomPage, type DomPage } from "./helpers/module-dom.ts";
 
 globalThis.fetch = () => new Promise(() => {});
+globalThis.requestAnimationFrame = (run) => setTimeout(run, 0, 0) as never;
+globalThis.cancelAnimationFrame = (id) => clearTimeout(id);
 
 // What is measured before the theme stands is measured in the wrong look, and all of it again after.
 async function withSettings(

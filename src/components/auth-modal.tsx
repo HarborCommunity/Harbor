@@ -37,6 +37,7 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
 
   return createPortal(
     <div
+      data-back-layer
       className="animate-scrim-in fixed inset-0 z-[240] flex items-center justify-center p-8"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();

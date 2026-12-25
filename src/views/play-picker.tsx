@@ -1816,17 +1816,17 @@ function PickerScrollTop({
   }, [scrollRef]);
   if (!show) return null;
   const circle =
-    "flex h-14 w-14 items-center justify-center rounded-full bg-canvas/80 text-ink shadow-[0_14px_36px_-12px_rgba(0,0,0,0.7)] ring-1 ring-edge-soft backdrop-blur-md transition-transform duration-200 hover:scale-105 active:scale-95";
+    "flex h-14 w-14 max-sm:h-12 max-sm:w-12 items-center justify-center rounded-full bg-canvas/80 text-ink shadow-[0_14px_36px_-12px_rgba(0,0,0,0.7)] ring-1 ring-edge-soft backdrop-blur-md transition-transform duration-200 hover:scale-105 active:scale-95";
   return (
     <>
-      <div className="animate-in fade-in slide-in-from-bottom-3 fixed bottom-7 start-7 z-[60]">
+      <div className="animate-in fade-in slide-in-from-bottom-3 fixed bottom-7 start-7 z-[60] max-sm:bottom-4 max-sm:start-4">
         <HoverTooltip label={t("Back")} side="top" align="center">
           <button type="button" onClick={onBack} aria-label={t("Back")} className={circle}>
             <ChevronLeft size={26} strokeWidth={2.4} className="dir-icon" />
           </button>
         </HoverTooltip>
       </div>
-      <div className="animate-in fade-in slide-in-from-bottom-3 fixed bottom-7 end-7 z-[60] flex items-center gap-3">
+      <div className="animate-in fade-in slide-in-from-bottom-3 fixed bottom-7 end-7 z-[60] max-sm:bottom-4 max-sm:end-4 flex items-center gap-3">
         {onRefresh && (
           <HoverTooltip label={t("Refresh sources")} side="top" align="center">
             <button
@@ -1844,10 +1844,10 @@ function PickerScrollTop({
           type="button"
           onClick={() => scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" })}
           aria-label={t("Scroll to top")}
-          className="flex h-14 items-center gap-2.5 rounded-full bg-accent px-6 text-canvas shadow-[0_16px_40px_-10px_rgba(0,0,0,0.7)] transition-transform duration-200 hover:scale-105 active:scale-95"
+          className="flex h-14 max-sm:h-12 max-sm:w-12 max-sm:justify-center items-center gap-2.5 rounded-full bg-accent px-6 max-sm:px-0 text-canvas shadow-[0_16px_40px_-10px_rgba(0,0,0,0.7)] transition-transform duration-200 hover:scale-105 active:scale-95"
         >
           <ArrowUp size={24} strokeWidth={2.6} />
-          <span className="text-[16px] font-bold">{t("Top")}</span>
+          <span className="text-[16px] font-bold max-sm:hidden">{t("Top")}</span>
         </button>
       </div>
     </>

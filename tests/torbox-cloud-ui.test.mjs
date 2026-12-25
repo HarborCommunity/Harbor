@@ -45,6 +45,7 @@ function harness() {
     "@/lib/i18n": { useT: () => (key) => key },
     "lucide-react": {},
     "@/assets/addon-logos/torbox.png": { default: "fixture" },
+    "@/lib/i18n": { useT: () => (text) => text },
     "@/lib/media-file": { isPlayableVideoPath: (name) => name.endsWith(".mkv") },
     "@/lib/settings": { useSettings: () => ({ settings }) },
     "@/lib/view": {

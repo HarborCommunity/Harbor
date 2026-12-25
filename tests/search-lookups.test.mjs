@@ -269,6 +269,8 @@ async function mountSearch(
     remember: (query) => act(() => actions.recordRecent(query)),
     forgetSearches: () => act(() => actions.clearRecent()),
     status: () => data.status,
+    failed: () => data.allProvidersFailed,
+    retry: () => act(() => actions.retry()),
     // The overlay's own condition for its loading rows, as far as it depends on the search.
     loadingRows: () => !data.results && data.status !== "done",
     pauseTyping,
@@ -1294,4 +1296,31 @@ test("Big Picture includes enabled Music and eBook results with the same actions
   features.music = false;
   features.ebook = false;
   assert.ok(!search("all").slots.some((s) => s.group === "music" || s.group === "ebooks"));
+});
+
+test("title search distinguishes unavailable providers from empty answers on retry", async (t) => {
+  const search = await mountSearch(t);
+  await search.search("dune");
+  for (const name of QUERIED_ALWAYS) {
+    if (name === "tmdb") await search.answer(name, null);
+    else if (name === "cinemeta") await search.answer(name, { ...NOTHING.cinemeta, failed: true });
+    else await search.answer(name);
+  }
+  assert.equal(search.status(), "done");
+  assert.equal(search.failed(), true);
+  await search.retry();
+  await search.pauseTyping();
+  for (const name of QUERIED_ALWAYS) await search.answer(name);
+  assert.equal(search.status(), "done");
+  assert.equal(search.failed(), false);
+});
+
+test("a search that times out on every source offers retry", async (t) => {
+  const search = await mountSearch(t);
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  await search.search("offline");
+  assert.equal(search.failed(), false);
+  await React.act(async () => t.mock.timers.tick(60_000));
+  assert.equal(search.status(), "done");
+  assert.equal(search.failed(), true);
 });

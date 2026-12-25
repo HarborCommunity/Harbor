@@ -270,6 +270,7 @@ export function MusicRail({
   items: MusicSearchHit[];
   onOpen: (item: MusicSearchHit) => void;
 }) {
+  const t = useT();
   return (
     <ScrollRail>
       {items.map((item) => (
@@ -293,7 +294,7 @@ export function MusicRail({
           </div>
           <span className="line-clamp-1 text-[12.5px] font-medium text-white/90">{item.title}</span>
           <span className="text-[11px] text-white/40">
-            {item.kind === "album" ? "Album" : "Song"}
+            {item.kind === "album" ? t("Album") : t("Song")}
           </span>
         </button>
       ))}

@@ -105,7 +105,7 @@ export function AnimeSeasonPicker({
                 : t("{n} eps", { n: f.episodeCount })
               : ""}
             {f.episodeCount && f.startDate ? "  ·  " : ""}
-            {f.startDate ? f.startDate.slice(0, 4) : f.isUpcoming ? "TBA" : ""}
+            {f.startDate ? f.startDate.slice(0, 4) : f.isUpcoming ? t("TBA") : ""}
           </span>
         </div>
       </button>
@@ -133,10 +133,11 @@ export function AnimeSeasonPicker({
       {menu &&
         createPortal(
           <div
+            data-back-layer
             ref={menuRef}
             onMouseDown={(e) => e.stopPropagation()}
             style={{
-              right: menu.right,
+              right: `min(${menu.right}px, calc(100vw - min(360px, 100vw - 3rem) - 16px))`,
               top: menu.top,
               bottom: menu.bottom,
               maxHeight: menu.maxH,

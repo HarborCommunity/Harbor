@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { labelFor as classicAwardLabel, type ClassicWin } from "@/components/card-award";
 import type { CardBadge } from "@/components/card-score-stack";
 import { awardSourceMeta, type AwardWin } from "@/lib/anime-awards";
-import { useT } from "@/lib/i18n";
+import { t as translate, useT } from "@/lib/i18n";
 import { FACTS_BOX_STYLE, FACTS_LINE_STYLE } from "./card-caption";
 
 export type PosterFactsProps = {
@@ -190,8 +190,8 @@ export function posterFactsFrom(state: {
           }
         : state.classicWin
           ? {
-              awardYear: classicAwardLabel(state.classicWin),
-              awardTitle: classicAwardLabel(state.classicWin),
+              awardYear: classicAwardLabel(state.classicWin, translate),
+              awardTitle: classicAwardLabel(state.classicWin, translate),
             }
           : null;
   // As on the poster: a rerun wins over "in cinemas", and either one replaces New.

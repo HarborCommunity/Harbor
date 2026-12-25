@@ -39,11 +39,16 @@ html[data-os="android"] [data-mobile-chrome] [data-home-page] .harbor-row-track 
   pointer-events: none;
 }
 
+html[data-harbor-typing] .mobile-desktop-tabs,
+html[data-harbor-typing] [data-mobile-chrome] [data-music-dock]:not([data-expanded]) {
+  visibility: hidden;
+}
+
 .mobile-desktop-dock {
   height: var(--dock-size);
   flex: 1 1 0;
   min-width: 0;
-  max-width: 360px;
+  max-width: 420px;
   align-items: stretch;
   padding-block: 0;
 }
@@ -83,7 +88,7 @@ html[data-os="android"] [data-mobile-chrome] [data-home-page] .harbor-row-track 
 .mobile-desktop-tab-chip[data-active] {
   padding-inline: 11px 13px;
   background: var(--color-accent-soft);
-  color: var(--color-accent);
+  color: var(--accent-legible, var(--color-accent));
 }
 
 .mobile-desktop-tab-icon {
@@ -135,6 +140,25 @@ html[data-os="android"] [data-mobile-chrome] [data-home-page] .harbor-row-track 
   outline-offset: 1px;
 }
 
+@media (max-width: 385px) {
+  .mobile-desktop-tab {
+    min-width: 32px;
+  }
+
+  .mobile-desktop-tab-chip {
+    padding-inline: 2px;
+  }
+
+  .mobile-desktop-tab-chip[data-active] {
+    padding-inline: 7px 9px;
+  }
+
+  .mobile-desktop-tab-label {
+    padding-inline-start: 4px;
+    font-size: 13px;
+  }
+}
+
 @media (max-width: 350px) {
   .mobile-desktop-tabs {
     padding-inline: max(8px, env(safe-area-inset-left, 0px))
@@ -165,8 +189,17 @@ html[data-os="android"] [data-mobile-chrome] [data-home-page] .harbor-row-track 
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  [data-mobile-chrome] .harbor-layer-active > :not(.harbor-detail-enter) {
-    animation: harbor-detail-fade 180ms ease-out backwards;
+  /* The page before is gone at once, so a fade from nothing would flash an empty screen.
+     Tabs and Back show their page straight away; a title rises into place. */
+  [data-mobile-chrome] .harbor-detail-enter {
+    animation: mobile-page-rise 200ms cubic-bezier(0.2, 0, 0, 1) backwards;
+  }
+}
+
+@keyframes mobile-page-rise {
+  from {
+    opacity: 0.5;
+    transform: translateY(14px);
   }
 }
 
@@ -487,6 +520,121 @@ html[data-harbor-phone-layout] [data-episode-detail-stills] {
   bottom: calc(var(--harbor-viewport-bottom, 0px) + var(--harbor-phone-nav-height)) !important;
 }
 
+/* At rest, the player is a card of the same width and material as the tab bar
+   below it. */
+[data-mobile-chrome]
+  [data-music-dock]:not([data-music-dock-tab], [data-expanded], [data-lyrics-open="karaoke"]) {
+  inset-inline: max(12px, env(safe-area-inset-left, 0px)) max(12px, env(safe-area-inset-right, 0px)) !important;
+  height: 60px !important;
+  max-width: 360px;
+  margin: 0 auto max(2px, 10px - var(--harbor-phone-nav-height, 0px));
+  border: 1px solid color-mix(in oklab, var(--color-edge-soft) 60%, transparent);
+  border-radius: var(--radius-xl);
+  background: var(--color-elevated);
+  box-shadow: 0 12px 34px -10px rgb(0 0 0 / 0.55);
+
+  &[data-art-colors] {
+    background: color-mix(in srgb, var(--music-art-tone) 14%, var(--color-elevated));
+  }
+
+  .music-dock-row > div {
+    gap: 0;
+    padding: 0 4px 0 8px;
+  }
+
+  /* The whole song opens the player, not only its cover. */
+  .music-dock-track {
+    height: 58px;
+    gap: 11px;
+    cursor: pointer;
+  }
+
+  .music-dock-track > div {
+    pointer-events: none;
+  }
+
+  [data-music-dock-art] {
+    border-radius: calc(8px * var(--theme-radius-scale, 1));
+  }
+
+  .music-dock-play {
+    background: transparent;
+    color: var(--color-ink);
+  }
+
+  .music-dock-play svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  [data-music-dock-close],
+  [data-dock-roomy] {
+    display: none;
+  }
+
+  /* Only shows how far the song is. The full player has the slider. */
+  .music-dock-seek {
+    inset-inline: 12px;
+    top: auto;
+    bottom: 0;
+    height: 2px;
+    pointer-events: none;
+  }
+
+  .music-dock-seek-track {
+    top: 0;
+    height: 2px;
+    overflow: hidden;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--color-ink) 14%, transparent);
+  }
+
+  .music-dock-seek-thumb,
+  .music-dock-seek input {
+    display: none;
+  }
+
+  .music-dock-alert {
+    inset-inline: 0 !important;
+    width: auto;
+  }
+}
+
+[data-mobile-chrome] .music-karaoke-compact {
+  inset-inline: 12px;
+  max-width: 360px;
+  margin-inline: auto;
+}
+
+/* The full player and lyrics take the whole screen, tab bar included. */
+html[data-harbor-phone-nav][data-music-player-open] {
+  --harbor-phone-nav-height: env(safe-area-inset-bottom, 0px);
+}
+
+html[data-music-player-open] .mobile-desktop-tabs {
+  visibility: hidden;
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  [data-mobile-chrome] .music-now-playing {
+    padding-block: calc(4px + env(safe-area-inset-top, 0px)) 8px;
+  }
+
+  [data-mobile-chrome] .music-now-header {
+    margin-bottom: 4px;
+  }
+
+  [data-mobile-chrome]
+    .music-now-playing:not([data-immersive="1"], [data-theatre="1"])
+    .music-now-art-column:not([data-video]) {
+    max-width: calc(100dvh - 210px - env(safe-area-inset-top, 0px));
+  }
+}
+
+html[data-harbor-phone-nav] .music-dock-control-tip {
+  display: none;
+}
+
 /* The song's cover and name matter more here. The full player, which shows
    both itself, swaps them for the other controls. */
 @media (max-width: 480px) {
@@ -518,8 +666,9 @@ html[data-harbor-phone-layout] [data-episode-detail-stills] {
     max-width: 100%;
   }
 
+  /* The logo's tallest size, held while it loads. */
   [data-mobile-chrome] [data-harbor-hero-title] {
-    min-height: 0;
+    min-height: 84px;
   }
 
   [data-mobile-chrome] [data-harbor-hero-title] img {
@@ -671,6 +820,27 @@ html[data-harbor-phone-layout] [data-episode-detail-stills] {
     min-width: 0;
     width: 100%;
     gap: 12px;
+  }
+
+  [data-mobile-chrome] [data-cinema-facts] {
+    --facts-gap: 14px !important;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+
+  [data-mobile-chrome] [data-cinema-facts] > * {
+    flex: none;
+  }
+
+  [data-mobile-chrome] [data-cinema-facts] > :last-child {
+    min-width: 0;
+    flex: 0 1 auto;
+  }
+
+  /* A genre that does not fit beside the rest stays away as a whole. */
+  [data-mobile-chrome] [data-cinema-facts] > :last-child > * {
+    max-height: 1lh;
+    overflow: hidden;
   }
 
   [data-mobile-chrome] [data-cinema-copy] p {
@@ -923,6 +1093,11 @@ html[data-harbor-phone-layout] [data-episode-detail-stills] {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* The side card goes under the banner here, about this tall once its pictures are in. */
+  [data-mobile-chrome] [data-featured-side] {
+    min-height: 380px;
+  }
+
   [data-mobile-chrome] [data-library-heading] {
     flex-direction: column;
     align-items: flex-start;
@@ -1046,6 +1221,20 @@ html[data-harbor-phone-layout] [data-episode-detail-stills] {
     padding: calc(80px + env(safe-area-inset-top, 0px)) 16px 24px;
   }
 
+  /* It arrives after the title, so it takes the gap above the description and pushes nothing. */
+  [data-mobile-chrome] [data-detail-copy] [data-detail-tagline] {
+    position: absolute;
+    inset-inline: 16px;
+    bottom: 1px;
+    overflow: hidden;
+    margin: 0;
+    font-size: 13px;
+    letter-spacing: 0;
+    text-overflow: ellipsis;
+    text-transform: none;
+    white-space: nowrap;
+  }
+
   /* The logo is out of flow, so without its height it rises under the header. */
   [data-mobile-chrome] [data-detail-copy] [data-harbor-hero-title] {
     min-height: 84px;
@@ -1060,6 +1249,21 @@ html[data-harbor-phone-layout] [data-episode-detail-stills] {
     translate: none;
     margin-top: 8px;
     align-items: flex-start;
+  }
+
+  /* Desktop puts these in the right-hand corner. Here they follow the left-aligned copy. */
+  [data-mobile-chrome] [data-detail-awards],
+  [data-mobile-chrome] [data-detail-awards] [data-hero-awards] {
+    align-items: flex-start;
+  }
+
+  [data-mobile-chrome] [data-detail-awards] :is(button, div) {
+    text-align: start;
+  }
+
+  [data-mobile-chrome] [data-detail-awards] > *,
+  [data-mobile-chrome] [data-detail-awards] [data-hero-awards] > * {
+    padding-inline-start: 0;
   }
 
   [data-mobile-chrome] [data-mobile-grid-content] {
@@ -1290,8 +1494,28 @@ html[data-harbor-phone-layout] [data-episode-detail-stills] {
   scroll-padding-block-end: var(--harbor-phone-scroll-end);
 }
 
+/* Held above the tab bar this strip covered the settings behind it, and its buttons ran
+   off the side, so on a phone it closes the page instead. */
 [data-mobile-chrome] .hset-main > .hset-footer {
-  inset-block-end: var(--harbor-phone-nav-height);
+  position: static;
+  flex-wrap: wrap;
+  block-size: auto;
+  padding-block: 12px;
+  /* The back to top arrow floats over this corner. */
+  padding-inline-end: 64px;
+  gap: 8px;
+}
+
+[data-mobile-chrome] .hset-main > .hset-footer > button {
+  padding-inline: 12px;
+}
+
+[data-mobile-chrome] .hset-main > .hset-footer > .hset-footer-spacer {
+  display: none;
+}
+
+[data-mobile-chrome] .hset-main > .hset-footer > .hset-footer-note {
+  white-space: normal;
 }
 
 .mobile-settings-subtabs {
@@ -1399,7 +1623,7 @@ html[data-harbor-phone-layout] [data-episode-detail-stills] {
 }
 
 [data-mobile-search] [data-search-meta-row],
-[data-mobile-search] [data-search-top-match] > :is(div, button) {
+[data-mobile-search] [data-search-top-match] > :is(button, div) {
   gap: 10px;
   padding: 6px 8px;
 }
@@ -1468,6 +1692,8 @@ html[data-harbor-phone-layout] [data-episode-detail-stills] {
   overflow: hidden;
 }
 [data-phone-transport] {
+  /* Its panels open over the Up next tab. */
+  z-index: 21;
   padding: 12px 14px;
 }
 [data-phone-transport] > .grid {
@@ -1492,9 +1718,19 @@ html[data-harbor-phone-layout] [data-episode-detail-stills] {
   [data-phone-transport] > .grid > :last-child {
     flex: 1;
     min-width: 0;
+    gap: 0;
   }
   [data-phone-transport] > .grid > :first-child {
     max-width: 30%;
+  }
+}
+/* Even columns keep every tool on the volume button's line on a narrow phone. */
+@media (orientation: portrait) and (max-width: 760px) {
+  [data-phone-transport] > .grid > :last-child > :has(button) {
+    display: flex;
+    flex: 1 0 38px;
+    min-width: 0;
+    justify-content: center;
   }
 }
 
@@ -1715,8 +1951,23 @@ html[data-harbor-phone-layout] [data-subtitle-row] button[aria-pressed] {
   min-height: 36px;
 }
 @media (max-width: 540px) {
+  html[data-harbor-phone-layout] .player-subtitle-panel div:has(> aside) {
+    flex-direction: column;
+  }
   html[data-harbor-phone-layout] .player-subtitle-panel aside {
-    width: clamp(98px, 30vw, 126px);
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    overflow: auto hidden;
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--color-edge-soft);
+    scrollbar-width: none;
+  }
+  html[data-harbor-phone-layout] .player-subtitle-panel aside > * {
+    flex: none;
+    max-width: 60vw;
+    margin-block: 0;
   }
   html[data-harbor-phone-layout] [data-subtitle-row] {
     flex-wrap: wrap;

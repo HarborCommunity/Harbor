@@ -410,14 +410,15 @@ function HeroLogo({
 }
 
 function CrunchyrollBadge({ name, year, id }: { name: string; year?: number; id?: string }) {
+  const t = useT();
   const [hover, setHover] = useState(false);
   const win = findTopAward(name, year, id);
   const srcIcon = useAwardIcon(win?.source ?? "");
   if (!win) return null;
   const src = awardSourceMeta(win.source);
   const label = win.isAOTY
-    ? `${win.year} Anime of the Year`
-    : `${win.year} ${win.categoryName.replace(/^Best\s+/i, "Best ")}`;
+    ? `${win.year} ${t("Anime of the Year")}`
+    : `${win.year} ${t(win.categoryName.replace(/^Best\s+/i, "Best "))}`;
   const iconUrl = srcIcon ?? src.iconSmall;
   const invert = !srcIcon && win.source === "animation_kobe" ? "brightness-0 invert" : "";
   const iconCls = `h-4 w-4 shrink-0 object-contain ${invert}`;
@@ -455,7 +456,7 @@ function CrunchyrollBadge({ name, year, id }: { name: string; year?: number; id?
           {win.year} {win.categoryName}
         </div>
         <div className="mt-0.5 text-[11.5px] text-ink-muted">
-          {win.year} ceremony · {win.title}
+          {t("{year} ceremony · {title}", { year: win.year, title: win.title })}
         </div>
       </div>
     </div>
@@ -475,11 +476,17 @@ function TrendingBadge({ source }: { source: string }) {
 }
 
 function HeroTags({ meta }: { meta: Meta }) {
+  const t = useT();
   const parts: string[] = [];
   if (meta.releaseInfo) parts.push(meta.releaseInfo);
-  parts.push("Subtitled");
+  parts.push(t("Subtitled"));
   if (meta.genres && meta.genres.length > 0) {
-    parts.push(meta.genres.slice(0, 3).join(", "));
+    parts.push(
+      meta.genres
+        .slice(0, 3)
+        .map((genre) => t(genre))
+        .join(", "),
+    );
   }
   return (
     <div className="flex flex-wrap items-center gap-x-2 text-[13px] text-ink-muted">

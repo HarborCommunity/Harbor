@@ -9,16 +9,16 @@ import { useView } from "@/lib/view";
 const MISSING = "tmdb-nudge";
 const REFUSED = "tmdb-key-refused";
 
-export function useTmdbNudgeShown(suppress = false): boolean {
+export function useTmdbNudgeShown(suppress = false, required = false): boolean {
   const { settings } = useSettings();
   const refused = useTmdbKeyRefused();
   const { isDismissed } = useOnboarding();
   if (suppress || (settings.tmdbKey && !refused)) return false;
-  return !isDismissed(refused ? REFUSED : MISSING);
+  return required || !isDismissed(refused ? REFUSED : MISSING);
 }
 
-export function TmdbNudge() {
-  const shown = useTmdbNudgeShown();
+export function TmdbNudge({ required = false }: { required?: boolean } = {}) {
+  const shown = useTmdbNudgeShown(false, required);
   const refused = useTmdbKeyRefused();
   const { dismiss } = useOnboarding();
   const { openSettings } = useView();
@@ -53,14 +53,16 @@ export function TmdbNudge() {
         {t("Set up")}
         <ArrowRight size={13} strokeWidth={2.6} className="dir-icon" />
       </button>
-      <button
-        data-tmdb-dismiss
-        onClick={() => dismiss(refused ? REFUSED : MISSING)}
-        aria-label={t("Dismiss")}
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-subtle transition-colors hover:bg-raised hover:text-ink"
-      >
-        <X size={15} />
-      </button>
+      {!required && (
+        <button
+          data-tmdb-dismiss
+          onClick={() => dismiss(refused ? REFUSED : MISSING)}
+          aria-label={t("Dismiss")}
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-subtle transition-colors hover:bg-raised hover:text-ink"
+        >
+          <X size={15} />
+        </button>
+      )}
     </div>
   );
 }

@@ -65,7 +65,7 @@ function AnimeCorner({ name, year }: { name: string; year?: number }) {
     ? ""
     : top.isAOTY
       ? `${top.year} ${t("Anime of the Year")}`
-      : `${top.year} ${top.categoryName.replace(/^Best\s+/i, "Best ")}`;
+      : `${top.year} ${t(top.categoryName.replace(/^Best\s+/i, "Best "))}`;
   const otherWins = wins.length - 1;
   return (
     <div
@@ -93,7 +93,7 @@ function AnimeCorner({ name, year }: { name: string; year?: number }) {
             )}
             {!compact && otherWins > 0 && (
               <span className="truncate text-[11px] text-ink-subtle">
-                {t("+{count} more", { count: otherWins })}
+                {t("+{n} more", { n: otherWins })}
               </span>
             )}
           </div>

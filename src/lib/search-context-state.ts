@@ -9,6 +9,7 @@ export type SearchState = {
   // Keep pending addon slots separate so results remain null until there is something to show.
   addonQueries: AddonQuery[];
   status: "idle" | "typing" | "loading" | "done";
+  allProvidersFailed: boolean;
   recent: string[];
 };
 

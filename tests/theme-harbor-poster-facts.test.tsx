@@ -20,7 +20,7 @@ function factsModule() {
     "lucide-react": { Star: stub("data-star"), Trophy: stub("data-cup") },
     "@/components/card-award": { labelFor: (win: { type: string }) => `${win.type}-label` },
     "@/lib/anime-awards": { awardSourceMeta: () => ({ name: "Crunchyroll" }) },
-    "@/lib/i18n": { useT: () => t },
+    "@/lib/i18n": { t, useT: () => t },
     "./card-caption": captionSizes,
   });
 }
@@ -297,7 +297,7 @@ async function renderPoster(setup: CardSetup, check: (root: HTMLElement) => void
     "@/components/top-ten-ribbon": { TopTenRibbon: stub("data-top10") },
     "@/lib/cinemeta": { meta: async () => null, narrowMediaType: (x: string) => x },
     "@/lib/context-menu": { useContextMenu: () => ({ open: noop }) },
-    "@/lib/i18n": { useT: () => t },
+    "@/lib/i18n": { t, useT: () => t },
     "@/lib/meta-resource": { preferredMeta: async () => null },
     "@/lib/hover-preview/store": {
       hoverPreviewBlur: noop,
@@ -429,7 +429,7 @@ async function renderPoster(setup: CardSetup, check: (root: HTMLElement) => void
 }
 
 const dubPill = (root: HTMLElement) =>
-  [...root.querySelectorAll("span")].find((el) => el.textContent === "DUB");
+  [...root.querySelectorAll("span")].find((el) => el.textContent === t("DUB"));
 
 test("off: the poster keeps today's overlays and gets no facts line", async () => {
   await renderPoster({ harbor: false }, (root) => {

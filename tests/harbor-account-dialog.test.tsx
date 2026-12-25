@@ -7,6 +7,7 @@ import * as ReactDOM from "react-dom";
 import * as jsxRuntime from "react/jsx-runtime";
 import ts from "typescript";
 import * as icons from "lucide-react";
+import * as backLayer from "../src/lib/back-layer.ts";
 import * as surfaces from "../src/lib/keyboard-navigation/surfaces.ts";
 import * as posters from "../src/lib/keyboard-navigation/poster-grid.ts";
 import * as scroll from "../src/lib/keyboard-navigation/webos-scroll.ts";
@@ -122,6 +123,7 @@ async function fixture(
     "@/lib/modal-overlay": { isModalOverlayOpen: unused, modalOverlayClose: unused },
     "@/lib/poster-backdrop-expansion": backdropExpansion,
     "@/lib/platform": { isWebOsTv: () => false, isTvBuild: () => false },
+    "./back-layer": backLayer,
     "./keyboard-navigation/surfaces": surfaces,
     "./keyboard-navigation/poster-grid": posters,
     "./keyboard-navigation/webos-scroll": scroll,

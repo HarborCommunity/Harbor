@@ -352,7 +352,11 @@ function CinemaSlide({
               setLogoResolved(true);
             }}
           />
-          <Facts gap={11} className="gap-y-1.5 text-[13px] tracking-wide text-ink-muted">
+          <Facts
+            data-cinema-facts
+            gap={11}
+            className="gap-y-1.5 text-[13px] tracking-wide text-ink-muted"
+          >
             {meta.releaseInfo && <span>{meta.releaseInfo}</span>}
             {meta.runtime && <bdi>{meta.runtime}</bdi>}
             {settings.showImdbBadge && imdbRating && (
@@ -364,19 +368,18 @@ function CinemaSlide({
             {meta.genres && meta.genres.length > 0 && (
               <Facts gap={3.5}>
                 {meta.genres.slice(0, 3).map((genre) => (
-                  <span key={genre}>{genre}</span>
+                  <span key={genre}>{t(genre)}</span>
                 ))}
               </Facts>
             )}
           </Facts>
-          {description && (
-            <p
-              dir="auto"
-              className="line-clamp-2 max-w-[560px] text-[15.5px] leading-relaxed text-ink-muted"
-            >
-              {description}
-            </p>
-          )}
+          {/* The text arrives late; its two lines are held so the title above does not jump. */}
+          <p
+            dir="auto"
+            className="line-clamp-2 min-h-[2lh] max-w-[560px] text-[15.5px] leading-relaxed text-ink-muted"
+          >
+            {description}
+          </p>
           <div data-harbor-hero-actions className="mt-2 flex items-center gap-3">
             <button
               data-tv-initial-focus

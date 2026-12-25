@@ -75,6 +75,7 @@ export function SubSyncBar({ delaySec, onDelay, onEnterSync, syncAvailable }: Pr
       <div
         data-tv-focus-scope
         role="toolbar"
+        data-back-layer
         aria-label={t("Subtitle sync")}
         className="pointer-events-auto flex items-stretch gap-2.5 rounded-md bg-elevated px-2.5 py-2 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)]"
       >

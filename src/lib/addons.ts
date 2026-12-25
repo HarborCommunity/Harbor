@@ -483,7 +483,11 @@ export function addonsOfBothAccounts(): boolean {
   }
 }
 
-export async function gatherCatalogAddons(authKey: string | null): Promise<Addon[]> {
+/** Never rejects for a failed account lookup: `onFailure` tells one apart from an empty account. */
+export async function gatherCatalogAddons(
+  authKey: string | null,
+  onFailure?: () => void,
+): Promise<Addon[]> {
   const isNuvio = isNuvioProviderActive();
   const both = addonsOfBothAccounts();
   const shouldStremio = !isNuvio || both;
@@ -492,8 +496,10 @@ export async function gatherCatalogAddons(authKey: string | null): Promise<Addon
     try {
       const { isNuvioSignedIn: checkSignedIn } = await import("@/lib/nuvio/nuvio-client");
       const { fetchNuvioAddons: getNuvioAddons } = await import("@/lib/nuvio/nuvio-sync");
-      if (checkSignedIn()) return await getNuvioAddons().catch(() => [] as Addon[]);
-    } catch {}
+      if (checkSignedIn()) return await getNuvioAddons();
+    } catch {
+      onFailure?.();
+    }
     return [];
   };
 
@@ -505,6 +511,15 @@ export async function gatherCatalogAddons(authKey: string | null): Promise<Addon
       ? cachedUserAddons(effectiveAuthKey).catch(() => [] as Addon[])
       : Promise.resolve([] as Addon[]),
   ]);
+  // The shared list is empty both for an account without addons and for one that did not answer.
+  if (
+    onFailure &&
+    shouldStremio &&
+    effectiveAuthKey &&
+    stremioRaw.length === 0 &&
+    !(await getUserAddonsRaw(effectiveAuthKey))
+  )
+    onFailure();
   const stremio = filterEnabled(stremioRaw);
   const nuvio = filterEnabled(nuvioRaw);
   const seen = new Set([...stremio, ...nuvio].map((a) => a.transportUrl));
@@ -683,10 +698,22 @@ export async function fetchAddonCatalogPage(
   skip: number,
   extras?: Array<{ name: string; value: string }>,
 ): Promise<Meta[]> {
+  return (await loadAddonCatalogPage(base, type, id, skip, extras)).metas;
+}
+
+/** `failed` tells an add-on that did not answer from one that has nothing to show. */
+export async function loadAddonCatalogPage(
+  base: string,
+  type: string,
+  id: string,
+  skip: number,
+  extras?: Array<{ name: string; value: string }>,
+): Promise<{ metas: Meta[]; failed: boolean }> {
+  const empty = { metas: [], failed: false };
   if (adultContentHidden()) {
-    if (isAdultTransport(base) || isAdultCatalog({ type, id })) return [];
+    if (isAdultTransport(base) || isAdultCatalog({ type, id })) return empty;
     const installed = loadInstalled().find((addon) => addonBaseUrl(addon.transportUrl) === base);
-    if (installed && isAdultInstallation(installed)) return [];
+    if (installed && isAdultInstallation(installed)) return empty;
   }
   const parts: string[] = [];
   for (const e of extras ?? [])
@@ -694,12 +721,13 @@ export async function fetchAddonCatalogPage(
   if (skip > 0) parts.push(`skip=${skip}`);
   const seg = parts.length ? `/${parts.join("&")}` : "";
   const res = await fetchWithTimeout(addonResourceUrl(base, `catalog/${type}/${id}${seg}.json`));
-  if (!res || !res.ok) return [];
+  // Add-ons answer 404 for a page past the end.
+  if (!res || !res.ok) return { metas: [], failed: res?.status !== 404 };
   try {
     const json = await res.json();
-    return ((json.metas ?? []) as Meta[]).filter(adultMetaVisible);
+    return { metas: ((json.metas ?? []) as Meta[]).filter(adultMetaVisible), failed: false };
   } catch {
-    return [];
+    return { metas: [], failed: true };
   }
 }
 

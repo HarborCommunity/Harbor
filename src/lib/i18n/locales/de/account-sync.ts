@@ -3,8 +3,11 @@ const accountSync: Record<string, string> = {
   "The same Harbor on every device you sign in on.":
     "Dasselbe Harbor auf jedem Gerät, auf dem du angemeldet bist.",
   "Sync this device": "Dieses Gerät synchronisieren",
-  "Keeps profiles, lists, reading progress and settings the same on all your devices. Passwords, API keys, service sign-ins and profile PINs never leave this device.":
-    "Hält Profile, Listen, Lesefortschritt und Einstellungen auf allen Geräten gleich. Passwörter, API-Schlüssel, Dienstanmeldungen und Profil-PINs verlassen dieses Gerät nie.",
+  "Keeps profiles, lists, reading progress and settings the same on all your devices. Passwords, debrid and AI keys, service sign-ins and profile PINs never leave this device.":
+    "Hält Profile, Listen, Lesefortschritt und Einstellungen auf allen Geräten gleich. Passwörter, Debrid- und KI-Schlüssel, Dienstanmeldungen und Profil-PINs verlassen dieses Gerät nie.",
+  "Sync API keys": "API-Schlüssel synchronisieren",
+  "Shares your keys for TMDB, ratings, subtitles and similar services with your other devices through your Harbor account. Turning this off removes them from the account, not from your devices.":
+    "Teilt deine Schlüssel für TMDB, Bewertungen, Untertitel und ähnliche Dienste über dein Harbor-Konto mit deinen anderen Geräten. Beim Ausschalten werden sie aus dem Konto entfernt, nicht von deinen Geräten.",
   "devices.syncPairings": "Meine Geräte automatisch koppeln",
   "devices.syncPairingsHint":
     "Geräte, die in deinem Harbor-Konto angemeldet sind, koppeln sich miteinander. Sie verbinden sich, wenn sie im selben Netzwerk sind.",
@@ -47,6 +50,7 @@ const accountSync: Record<string, string> = {
   "Some lists are too long to sync. They stay on this device.":
     "Einige Listen sind zu lang zum Synchronisieren. Sie bleiben auf diesem Gerät.",
   "Pair my devices automatically": "Meine Geräte automatisch koppeln",
+  "devices.unpaired": "Nicht mehr gekoppelt. Entferne es und kopple es dann erneut.",
   "devices.connectionsOff": "Verbindungen sind aus",
   "devices.accountPaired": "Über dein Harbor-Konto gekoppelt",
   "devices.accountPairedOn": "Über dein Harbor-Konto gekoppelt am {date}",

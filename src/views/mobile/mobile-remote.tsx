@@ -23,7 +23,7 @@ type MobileRemoteValue = {
   snapshot: RemoteSnapshot;
   playOnHost: (meta: Meta, opts?: PlayOpts) => void;
   openOnHost: (meta: Meta) => void;
-  sendCommand: (command: RemoteCommand) => boolean;
+  sendCommand: ReturnType<typeof useRemoteClient>["sendCommand"];
   /** Set anew when a command did not work: what was shown as done is not. */
   refused: RefusedCommand | null;
 };
@@ -70,12 +70,12 @@ export function RemoteControlsProvider({
     ? (snapshot.manga.scope ?? readingScope(snapshot.manga.mangaId, snapshot.manga.chapterId))
     : undefined;
   const sendCommand = useCallback(
-    (command: RemoteCommand) => {
+    (command: RemoteCommand, onResult?: (ok: boolean) => void) => {
       if (isChapterScopedCommand(command)) {
         if (!scope) return false;
         return sendRawCommand({ ...command, scope: command.scope ?? scope });
       }
-      return sendRawCommand(command);
+      return sendRawCommand(command, onResult);
     },
     [scope, sendRawCommand],
   );

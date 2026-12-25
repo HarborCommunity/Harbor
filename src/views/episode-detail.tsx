@@ -279,7 +279,6 @@ export function EpisodeDetailView({
 
               <TitlePlate
                 title={`S${episodeData.seasonNumber}E${episodeData.episodeNumber} — ${episodeData.name}`}
-                loading={false}
               />
 
               <div

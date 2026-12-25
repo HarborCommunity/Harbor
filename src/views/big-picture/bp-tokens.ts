@@ -162,6 +162,36 @@ export const BP_TOKENS = `
   --service-logo-filter: brightness(0) invert(1);
 }
 
+/* Mixing in black deepens a dark page and only muddies a light one. Where colors cannot be
+   mixed, the plain ones further down have to win over this more specific rule. */
+@supports (color: color-mix(in oklab, red, blue)) {
+  html[data-theme-mode="light"] [data-bp-root] {
+    --bp-void: color-mix(in oklab, var(--color-canvas) 96%, #000 4%);
+    --bp-panel: color-mix(in oklab, var(--color-surface) 98%, #000 2%);
+    --bp-panel-2: color-mix(in oklab, var(--color-elevated) 96%, #000 4%);
+  }
+}
+
+/* Words over a picture or a video stay light on a dark fade in a light theme too:
+   dark ink on whatever the artwork holds cannot be read from a sofa. Written out, since
+   older TVs drop a rule that uses :is(). */
+html[data-theme-mode="light"] [data-bp-on-art],
+html[data-theme-mode="light"] [data-bp-player-surface] {
+  --color-ink: #ffffff;
+  --color-ink-muted: rgba(255, 255, 255, 0.8);
+  --color-ink-subtle: rgba(255, 255, 255, 0.64);
+  --bp-void: #0c0c0f;
+  --bp-page: #0c0c0f;
+  --bp-panel: #18181c;
+  --bp-panel-2: #232328;
+  --bp-on: #3b3b42;
+  --bp-glass: rgba(255, 255, 255, 0.08);
+  --bp-edge: rgba(255, 255, 255, 0.12);
+  --bp-edge-2: rgba(255, 255, 255, 0.2);
+  --bp-scrim-up: linear-gradient(0deg, rgba(12, 12, 15, 0.94), rgba(12, 12, 15, 0.55) 40%, transparent 82%);
+  --bp-scrim-side: linear-gradient(100deg, rgba(12, 12, 15, 0.82), rgba(12, 12, 15, 0.5) 30%, transparent 70%);
+}
+
 /* Big Picture injects mixed colors at runtime, outside the CSS build. */
 @supports not (color: color-mix(in oklab, red, blue)) {
   [data-bp-root] {

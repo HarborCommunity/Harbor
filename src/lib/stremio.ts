@@ -342,6 +342,9 @@ async function call<T>(path: string, body: object): Promise<T> {
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
+  if (path === "login" && [401, 403, 429].includes(res.status)) {
+    throw Object.assign(new Error("Stremio sign-in failed"), { status: res.status });
+  }
   const text = await res.text();
   let json: { error?: { message?: string }; result?: unknown };
   try {
@@ -349,6 +352,7 @@ async function call<T>(path: string, body: object): Promise<T> {
   } catch {
     throw new Error(`stremio ${path} ${res.status}: invalid response`);
   }
+  if (!json && path === "login") throw new Error("Invalid response");
   if (json.error) throw new StremioRefusal(json.error.message ?? "Request failed");
   if (!res.ok) throw new Error(`stremio ${path} failed (${res.status})`);
   // Stremio answers with a result or an error. Nothing at all does not mean that nothing is there.
@@ -356,12 +360,38 @@ async function call<T>(path: string, body: object): Promise<T> {
   return json.result as T;
 }
 
-export function login(email: string, password: string) {
-  return call<{ authKey: string; user: User }>("login", {
+export function stremioLoginError(error: unknown, t: (key: string) => string) {
+  const status = (error as { status?: number } | null)?.status;
+  const message = error instanceof Error ? error.message : "";
+  if (status === 429 || /too many|rate limit/i.test(message)) {
+    return t("Too many attempts in a row. Wait a minute, then try again.");
+  }
+  if (
+    status === 401 ||
+    status === 403 ||
+    /password|credentials|user not found|wrong email/i.test(message)
+  ) {
+    return t("Check your email and password and try again.");
+  }
+  if (
+    error instanceof TypeError ||
+    /network|fetch|load failed|timed? ?out|offline|connect/i.test(message)
+  ) {
+    return t("Could not reach Stremio right now. Try again in a moment.");
+  }
+  return t("That Stremio sign-in did not go through. Try again.");
+}
+
+export async function login(email: string, password: string) {
+  const result = await call<{ authKey: string; user: User }>("login", {
     email,
     password,
     facebook: false,
   });
+  if (typeof result?.authKey !== "string" || !result.authKey.trim() || !result.user?._id) {
+    throw new Error("Invalid response");
+  }
+  return result;
 }
 
 export function getUser(authKey: string) {

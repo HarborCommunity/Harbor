@@ -1,3 +1,4 @@
+import { useT } from "@/lib/i18n";
 import { useMemo } from "react";
 import { AwardLogo, laurelColorFor } from "@/components/icons/award-logo";
 import { AWARD_CATALOG } from "@/lib/awards-catalog";
@@ -24,6 +25,7 @@ export function AwardChips({
   size?: "sm" | "md";
   onOpen?: () => void;
 }) {
+  const t = useT();
   const isAnime = meta.id.startsWith("kitsu:") || meta.id.startsWith("mal:");
   const live = useAwards(isAnime ? undefined : (imdbId ?? undefined), meta.type === "series");
   const { openAward } = useView();
@@ -57,8 +59,20 @@ export function AwardChips({
             }}
             title={
               c.wins > 0
-                ? `${c.wins} win${c.wins === 1 ? "" : "s"}${c.nominations > 0 ? `, ${c.nominations} nomination${c.nominations === 1 ? "" : "s"}` : ""}`
-                : `${c.nominations} nomination${c.nominations === 1 ? "" : "s"}`
+                ? c.nominations > 0
+                  ? c.wins === 1
+                    ? c.nominations === 1
+                      ? t("{w} win, {n} nomination", { w: c.wins, n: c.nominations })
+                      : t("{w} win, {n} nominations", { w: c.wins, n: c.nominations })
+                    : c.nominations === 1
+                      ? t("{w} wins, {n} nomination", { w: c.wins, n: c.nominations })
+                      : t("{w} wins, {n} nominations", { w: c.wins, n: c.nominations })
+                  : c.wins === 1
+                    ? t("{n} win", { n: c.wins })
+                    : t("{n} wins", { n: c.wins })
+                : c.nominations === 1
+                  ? t("{count} nomination", { count: c.nominations })
+                  : t("{n} nominations", { n: c.nominations })
             }
             className={`inline-flex shrink-0 items-center rounded-full border font-semibold transition-colors ${pad} ${
               c.wins > 0

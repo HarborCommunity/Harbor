@@ -48,6 +48,7 @@ export function SubStyleBar() {
       <div
         data-tv-focus-scope
         role="toolbar"
+        data-back-layer
         aria-label={t("Subtitle appearance")}
         className="pointer-events-auto flex max-w-[calc(100vw-56px)] flex-wrap items-center justify-center gap-2 rounded-md bg-elevated px-2 py-2 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)]"
       >

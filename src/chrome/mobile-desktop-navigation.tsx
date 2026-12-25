@@ -6,7 +6,6 @@ import {
   ArrowUpDown,
   ChevronDown,
   ChevronUp,
-  Gamepad2,
   Menu,
   Play,
   Search,
@@ -15,6 +14,7 @@ import {
 } from "lucide-react";
 import {
   useCallback,
+  useEffect,
   useLayoutEffect,
   useId,
   useRef,
@@ -43,6 +43,14 @@ import "./mobile-desktop-navigation.css";
 
 const tabClass = "mobile-desktop-tab";
 const tileClass = "mobile-desktop-menu-item";
+// The menu unfolds by clipping, which leaves its layout alone. Open reaches past the edges, so the
+// shadow grows in as well.
+const MENU_OPEN = "inset(-60px -60px -60px -60px round var(--radius-xl))";
+function menuFolded(panel: HTMLElement, button: HTMLElement | null): string {
+  const hidden = Math.max(0, panel.offsetHeight - (button?.offsetHeight ?? 60));
+  const [top, bottom] = panel.hasAttribute("data-below") ? [0, hidden] : [hidden, 0];
+  return `inset(${top}px 0px ${bottom}px 0px round var(--radius-xl))`;
+}
 
 /** One place in the bar. The open one also shows its name, so the bar says where you are. */
 function TabChip({
@@ -69,11 +77,7 @@ function TabChip({
 
 export function MobileDesktopNavigation({
   preloadView,
-  openRemote,
-  destination,
 }: {
-  openRemote: () => void;
-  destination: string;
   preloadView: (view: View) => Promise<unknown> | undefined;
 }) {
   const t = useT();
@@ -116,7 +120,7 @@ export function MobileDesktopNavigation({
     }
     if (menuClosing.current) return;
     menuClosing.current = true;
-    const currentHeight = panel.getBoundingClientRect().height;
+    const shown = getComputedStyle(panel).clipPath;
     menuAnimation.current?.cancel();
     panel.dataset.phase = "closing";
     const finish = () => {
@@ -129,8 +133,8 @@ export function MobileDesktopNavigation({
     }
     const animation = panel.animate(
       [
-        { height: `${currentHeight}px` },
-        { height: `${Math.min(currentHeight, menuButton.current?.offsetHeight ?? 60)}px` },
+        { clipPath: shown === "none" ? MENU_OPEN : shown },
+        { clipPath: menuFolded(panel, menuButton.current) },
       ],
       { duration: 140, easing: "cubic-bezier(0.4, 0, 0.2, 1)", fill: "forwards" },
     );
@@ -163,12 +167,8 @@ export function MobileDesktopNavigation({
     panel.dataset.phase = "opening";
     if (!panel.open) panel.showModal();
     if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      const fullHeight = panel.getBoundingClientRect().height;
       const animation = panel.animate(
-        [
-          { height: `${Math.min(fullHeight, trigger.offsetHeight)}px` },
-          { height: `${fullHeight}px` },
-        ],
+        [{ clipPath: menuFolded(panel, trigger) }, { clipPath: MENU_OPEN }],
         { duration: 180, easing: "cubic-bezier(0.22, 0.8, 0.25, 1)", fill: "both" },
       );
       menuAnimation.current = animation;
@@ -195,6 +195,27 @@ export function MobileDesktopNavigation({
       navigationRequest.current++;
     };
   }, [view]);
+
+  // The on-screen keyboard takes half the page, and the floating bars would cover the rest.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const root = document.documentElement;
+    const tallest = new Map<number, number>();
+    const measure = () => {
+      const width = Math.round(viewport.width * viewport.scale);
+      const height = viewport.height * viewport.scale;
+      const full = Math.max(tallest.get(width) ?? 0, height);
+      tallest.set(width, full);
+      root.toggleAttribute("data-harbor-typing", full - height > 150);
+    };
+    measure();
+    viewport.addEventListener("resize", measure);
+    return () => {
+      viewport.removeEventListener("resize", measure);
+      root.removeAttribute("data-harbor-typing");
+    };
+  }, []);
 
   const navigate = (destination: View, gated = false, afterNavigate?: () => void) => {
     if (menuClosing.current) return;
@@ -235,16 +256,6 @@ export function MobileDesktopNavigation({
         )}
         <HarborMark className="size-7 shrink-0 text-accent" />
         <span className="truncate font-display text-[24px] font-medium tracking-tight">Harbor</span>
-        {destination && !kid && !locked && (
-          <button
-            type="button"
-            onClick={openRemote}
-            className="ms-auto flex h-10 max-w-[38%] shrink-0 items-center gap-2 rounded-full bg-accent/15 px-3 text-sm font-semibold text-accent"
-          >
-            <Tv size={17} className="shrink-0" />
-            <span className="truncate">{destination}</span>
-          </button>
-        )}
         {!kid && (
           <button
             type="button"
@@ -379,12 +390,6 @@ export function MobileDesktopNavigation({
                 >
                   <Tv size={26} aria-hidden />
                   <span>{t("Big Picture")}</span>
-                </button>
-              )}
-              {!reordering && !kid && !locked && (
-                <button type="button" className={tileClass} onClick={() => closeMenu(openRemote)}>
-                  <Gamepad2 size={26} />
-                  <span>{t("Remote")}</span>
                 </button>
               )}
               {!reordering && canReorder && (

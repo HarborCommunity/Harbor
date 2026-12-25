@@ -15,6 +15,7 @@ import { subtitleClassificationLabels } from "@/lib/subtitles/classification-lab
 import type { PlayEpisode, PlayerSrc } from "@/lib/view";
 import { parseKitsuId } from "@/lib/providers/kitsu";
 import { splitFranchiseDisplaySeason } from "@/lib/streams/anime-identity-core";
+import { useCloseOnBack } from "@/lib/use-close-on-back";
 import { useWindowFullscreen } from "@/lib/use-window-fullscreen";
 import { BackdropLayer } from "./backdrop-layer";
 import { useSubtitleChoices } from "./hooks/use-subtitle-choices";
@@ -51,13 +52,7 @@ export function SubtitleSelectStep({
     }
   }, [loading, bestId, groups]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onCancel();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onCancel]);
+  useCloseOnBack(true, onCancel);
 
   useEffect(() => {
     if (loading) return;

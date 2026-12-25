@@ -51,7 +51,7 @@ function harness(
     react: React,
     "react/jsx-runtime": jsx,
     "lucide-react": icons,
-    "@/lib/list-removal-question": { confirmListRemoval: async () => true },
+    "@/lib/tracker-removal": { confirmTrackerRemoval: async () => true },
     "@/lib/i18n": { useT: () => (s: string) => s },
     "@/lib/anilist/provider": { useAnilist: () => ({ isConnected: connected }) },
     "@/lib/anilist/sync": {
@@ -96,6 +96,7 @@ function harness(
   );
   const AnilistMenuItems = exports.AnilistMenuItems as React.ComponentType<{
     harborId: string;
+    title: string;
     onAction: () => void;
   }>;
   assert.ok(AnilistMenuItems, "AniList overflow items are exported");
@@ -111,6 +112,7 @@ function harness(
       await React.act(async () => {
         root.render(
           jsx.jsx(AnilistMenuItems, {
+            title: "Example",
             harborId: "kitsu:11459",
             onAction: () => calls.push("close"),
           }),

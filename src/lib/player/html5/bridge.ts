@@ -88,6 +88,7 @@ export function createHtml5Bridge(): PlayerBridge {
   let tsPlayer: ReturnType<typeof mpegts.createPlayer> | null = null;
   let isLiveSrc = false;
   let audioProbeDone = false;
+  let audioProbeFrom: number | null = null;
   const subTracks: SubTrack[] = [];
   let activeSubId: string | null = null;
   let secondarySubId: string | null = null;
@@ -111,7 +112,11 @@ export function createHtml5Bridge(): PlayerBridge {
   const probeAudio = () => {
     if (audioProbeDone || !video) return;
     if (video.paused || video.muted || pendingVolume <= 0) return;
-    if (!Number.isFinite(video.currentTime) || video.currentTime < 2.5) return;
+    if (!Number.isFinite(video.currentTime)) return;
+    // Measure from where this file started playing. A resumed one is past 2.5 s before any sound is decoded.
+    if (audioProbeFrom == null || video.currentTime < audioProbeFrom)
+      audioProbeFrom = video.currentTime;
+    if (video.currentTime < audioProbeFrom + 2.5) return;
     if (hls && Array.isArray(hls.audioTracks) && hls.audioTracks.length > 0) {
       audioProbeDone = true;
       return;
@@ -463,6 +468,12 @@ export function createHtml5Bridge(): PlayerBridge {
     updateMediaSessionPosition();
   };
   const onError = () => {
+    // A converted stream can break while its source is fine, so convert it once more before giving up.
+    if (stream && !mediaSource && !processorSeek && !retriedStream && video?.error) {
+      retriedStream = true;
+      processorSeek = { target: snap.positionSec, playing: wantsPlaying };
+      queueChange(snap.positionSec);
+    }
     refreshSnapshot();
   };
   function restoreStart(v: HTMLVideoElement) {
@@ -796,6 +807,9 @@ export function createHtml5Bridge(): PlayerBridge {
   };
 
   let stream: Processed | undefined;
+  let retriedStream = false;
+  // A breaking stream pauses itself, so the element cannot say what the viewer wanted.
+  let wantsPlaying = false;
   let processorSeek: { target: number; playing: boolean; advanceUntil?: number } | undefined;
   let requestedAudio: number | undefined;
   let sourceUrl = "";
@@ -834,6 +848,11 @@ export function createHtml5Bridge(): PlayerBridge {
     const target = Math.max(0, Math.min(sec, end));
     if (processorSeek?.target === target) return;
     const local = target - stream.start;
+    // The resume seek repeats the position the stream was opened at. Obeying it converts twice.
+    if (!processorSeek && Math.abs(local - video.currentTime) < 0.25) {
+      refreshSnapshot();
+      return;
+    }
     const mode = processorSeekMode(
       video.buffered,
       local,
@@ -933,6 +952,7 @@ export function createHtml5Bridge(): PlayerBridge {
     releaseDirectSource();
     ++revision;
     allowMse = true;
+    retriedStream = false;
     processorSeek = undefined;
     clearTimeout(timer);
     clearInterval(progress);
@@ -1137,6 +1157,9 @@ export function createHtml5Bridge(): PlayerBridge {
       }
       refreshSnapshot();
     }
+    audioProbeDone = false;
+    audioProbeFrom = null;
+    snap.noAudio = false;
     if (next) {
       pendingStart = null;
       attachHls(next.url);
@@ -1342,6 +1365,7 @@ export function createHtml5Bridge(): PlayerBridge {
       snap.errorMessage = null;
       snap.noAudio = false;
       audioProbeDone = false;
+      audioProbeFrom = null;
       snap.positionSec = stream?.start ?? 0;
       snap.durationSec = stream?.info.duration ?? 0;
       snap.bufferedSec = 0;
@@ -1352,6 +1376,7 @@ export function createHtml5Bridge(): PlayerBridge {
     },
     async play(options) {
       if (!video) return;
+      wantsPlaying = true;
       if (setProcessorPlayIntent(true)) return;
       const v = video;
       if (pendingStart != null && v.readyState < 1) {
@@ -1395,6 +1420,7 @@ export function createHtml5Bridge(): PlayerBridge {
       }
     },
     pause() {
+      wantsPlaying = false;
       if (setProcessorPlayIntent(false)) return;
       video?.pause();
     },

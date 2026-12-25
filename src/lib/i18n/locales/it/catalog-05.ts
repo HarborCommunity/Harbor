@@ -1007,9 +1007,9 @@ const catalog05: Record<string, string> = {
   "Nothing to send. All {n} watchlist items are anime, which Trakt can't track.":
     "Nulla da inviare. Tutti i {n} titoli della Lista sono anime che Trakt non può monitorare.",
   "Nothing to send. All {n} watchlist items are anime, which Trakt can't track.#few":
-    "Nulla da inviare. Tutti i {n} titoli della Lista sono anime che Trakt non può monitorare.#few",
+    "Nulla da inviare. Tutti i {n} titoli della Lista sono anime che Trakt non può monitorare.",
   "Nothing to send. All {n} watchlist items are anime, which Trakt can't track.#one":
-    "Nulla da inviare. La Lista contiene {n} solo titolo, un anime che Trakt non può monitorare.#one",
+    "Nulla da inviare. La Lista contiene {n} solo titolo, un anime che Trakt non può monitorare.",
   "Nothing to set up": "Nulla da configurare",
   "Nothing to show for this person.": "Nulla da mostrare per questa persona.",
   "Nothing to show here right now.": "Al momento non c'è nulla da mostrare qui.",

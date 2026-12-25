@@ -1,6 +1,6 @@
 import { activeProfileId } from "@/lib/active-profile-id";
 import { effectiveTmdbLanguage } from "@/lib/providers/tmdb/tmdb-client";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Meta } from "@/lib/cinemeta";
 import type { HomeRow } from "@/views/home/home-types";
 import {
@@ -27,7 +27,13 @@ import { useSettings } from "@/lib/settings";
 import { useHideAnimeRows } from "@/lib/anime-hide";
 import { recentFailures } from "@/lib/recent-failures";
 
-export type BpCatalog = { rows: HomeRow[]; hero: Meta[]; loading: boolean; failed: boolean };
+export type BpCatalog = {
+  rows: HomeRow[];
+  hero: Meta[];
+  loading: boolean;
+  failed: boolean;
+  retry: () => void;
+};
 
 /**
  * Home as it was put together: first the rows everyone gets (`own` of them), behind them those of
@@ -129,16 +135,18 @@ export function useBpCatalog(): BpCatalog {
     [home, who],
   );
   const [loading, setLoading] = useState(!home);
+  const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     const setHome = (home: BpHome) => setResult({ key, home });
-    const attempt = `${key}:${who}`;
+    setFailed(false);
+    const request = `${key}:${who}`;
     const held = cache?.key === key ? cache : null;
     if (held) {
       setHome(held.home);
       setLoading(false);
-      if ((held.whole && held.home.who === who) || partial.has(attempt)) return;
+      if ((held.whole && held.home.who === who) || partial.has(request)) return;
     }
     const scope = bpTmdbScope(settings);
     const started = Date.now();
@@ -146,7 +154,6 @@ export function useBpCatalog(): BpCatalog {
     let live = !!held;
     let drawn = !!held || built.rows.length > 0;
     setLoading(!drawn);
-    setFailed(false);
 
     // Last session's shelves, drawn while this session's are still in flight.
     // A television kills the process between sessions, so the module cache
@@ -200,8 +207,8 @@ export function useBpCatalog(): BpCatalog {
         };
         // Whoever leaves before the add-ons have answered gets their rows next time.
         if (!empty && !held) keep(own, false);
-        setFailed(empty);
-        setLoading(false);
+        // With nothing to show yet, the add-ons may still have something.
+        if (own.length > 0) setLoading(false);
 
         const dedup = classic ? false : !settings.homeShowAllAddonRows;
         let unanswered = 0;
@@ -216,14 +223,16 @@ export function useBpCatalog(): BpCatalog {
         // A row that is empty at the second try as well is taken for empty.
         const whole =
           complete && !richer && !fellBack && base.failed === 0 && (!base.missing || !!held);
-        if (whole) partial.answered(attempt);
-        else partial.add(attempt);
+        if (whole) partial.answered(request);
+        else partial.add(request);
         // Nor is it given up for one that lacks some of its add-ons.
         if (!complete && held?.home.who === who && !held.outdated) return;
         const usable = classic
           ? (addons ?? [])
           : (addons ?? []).filter((a) => !isAnimeRow(a) && !isStreamingServiceRow(a.name));
         const rows = mergeRows(own, usable, { dedup });
+        setFailed(rows.length === 0);
+        setLoading(false);
         if (own.length > 0) keep(rows, whole);
         else if (!drawn && usable.length > 0) {
           live = true;
@@ -240,7 +249,13 @@ export function useBpCatalog(): BpCatalog {
     return () => {
       alive = false;
     };
-  }, [key, who, changes]);
+  }, [key, who, changes, attempt]);
+
+  // Somebody asks for it: the pause after a miss does not count.
+  const retry = useCallback(() => {
+    partial.clear();
+    setAttempt((n) => n + 1);
+  }, []);
 
   const specs = useMemo(
     () =>
@@ -271,5 +286,5 @@ export function useBpCatalog(): BpCatalog {
   const top10 = useMemo(() => lead, [leadKey]);
   useBpTop10Base(top10);
 
-  return { rows, hero: built.hero, loading, failed };
+  return { rows, hero: built.hero, loading, failed, retry };
 }

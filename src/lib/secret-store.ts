@@ -27,9 +27,12 @@ const SHARED_SESSIONS = [
   "harbor.simkl.session.v1",
   "harbor.refract.key.v1",
 ];
+// API keys as the Harbor account last held them, by synced document; never exported in backups.
+export const SYNC_BASE_KEYS_PREFIX = "harbor.sync-base-keys.v1";
 
 const SECRET_PREFIXES = [
   NUVIO_EXCHANGE_PINS_PREFIX,
+  SYNC_BASE_KEYS_PREFIX,
   STREMIO_SESSION_SECRET_PREFIX,
   "harbor.lastfm.v1",
   "harbor.sports.api-sports.v1",

@@ -20,6 +20,7 @@ import { Profiled } from "@/components/profiled";
 import { isProfilerRunning, recordRender } from "@/lib/memory-profiler";
 import { CollectionsRow } from "@/components/collections-row";
 import { TmdbNudge, useTmdbNudgeShown } from "@/components/nudge";
+import { FloatingPageActions } from "@/components/floating-page-actions";
 import { Row, ScrollRootContext } from "@/components/row";
 import {
   applyHomeRowCustomization,
@@ -27,12 +28,12 @@ import {
   homeRowAddonLabel,
   leadWithUnplacedRows,
   resetHomeRows,
+  STREAMING_ROW,
   type HomeRowCustomization,
 } from "@/lib/home-customization";
 import { useCustomLists } from "@/lib/custom-lists";
 import { useCollectionRowsForPage } from "@/lib/page-collection-rows";
 import { useHideAnimeRows, useHideAnimeSlides } from "@/lib/anime-hide";
-import { StreamingRail } from "@/components/streaming-rail";
 import { TopRankCard } from "@/components/top-rank-card";
 import { HARBOR_CHART_MIN, HarborRankCard } from "@/themes/harbor/harbor-rank-card";
 import { useHarborRows } from "@/themes/harbor/use-harbor-rows";
@@ -55,7 +56,6 @@ import { useAuth } from "@/lib/auth";
 import { anyProfileSharesStremioWith, useProfiles } from "@/lib/profiles";
 import { type Meta } from "@/lib/cinemeta";
 import { t, useT, useUiLanguage } from "@/lib/i18n";
-import { useSectionBack } from "@/lib/section-back";
 import { useSettings, type StreamingService } from "@/lib/settings";
 import { PosterScene } from "@/components/poster-scene";
 import { startupMarkOnce } from "@/lib/startup-trace";
@@ -212,7 +212,7 @@ const HomeActive = createContext(true);
 
 export function Home({ active = true, ...props }: HomeProps) {
   const scrollRef = useRef<HTMLElement>(null);
-  useScrollMemory("home", scrollRef, active);
+  useScrollMemory("home", scrollRef, active, false, { rowsArriveLater: true });
 
   // On TV useScrollMemory already handles the sidebar reset on moved pages.
   const none = useRef<HTMLElement>(null);
@@ -229,23 +229,18 @@ export function Home({ active = true, ...props }: HomeProps) {
 // rebuilding the carousel and all the mounted rows behind the next page.
 function HomeActivity({
   history,
-  editMode,
-  leaveEditMode,
   heroReady,
   onReady,
   rebuildIfEmpty,
   syncLibrary,
 }: {
   history: ReturnType<typeof homeHistory>;
-  editMode: boolean;
-  leaveEditMode: () => void;
   heroReady: boolean;
   onReady?: () => void;
   rebuildIfEmpty: () => void;
   syncLibrary: (active: boolean) => void | (() => void);
 }) {
   const active = useContext(HomeActive);
-  useSectionBack(leaveEditMode, active && editMode, true);
   useLayoutEffect(() => history.setActive(active), [history, active]);
   useEffect(() => {
     if (!active || !heroReady) return;
@@ -268,6 +263,13 @@ function HomeActivity({
 
   useEffect(() => syncLibrary(active), [active, syncLibrary]);
   return null;
+}
+
+function HomeEditActions({ children, onLeave }: { children: ReactNode; onLeave: () => void }) {
+  const active = useContext(HomeActive);
+  return (
+    <FloatingPageActions onBack={active ? onLeave : undefined}>{children}</FloatingPageActions>
+  );
 }
 
 const HomeContent = memo(function HomeContent({
@@ -431,7 +433,7 @@ const HomeContent = memo(function HomeContent({
         if (sceneHomeEnabled() && !rowsRef.current.length && next.length) commit();
         else startTransition(commit);
       };
-      commitRows(mergeRows(built.rows, []));
+      if (built.rows.length) commitRows(mergeRows(built.rows, []));
       if (!degraded || built.hero.length > 0) {
         setHeroPool(built.hero);
         setHeroRows(built.heroRows);
@@ -495,7 +497,6 @@ const HomeContent = memo(function HomeContent({
         if (cancelled) return;
         setTmdbProvidedByAddon(hasTmdbProviderAddon(installed));
       }
-
       if (halfMissing) return;
       // One source that sleeps now would otherwise be missing until Harbor is closed.
       let own = built;
@@ -513,7 +514,10 @@ const HomeContent = memo(function HomeContent({
         if (cancelled) return;
         startTransition(() => setRows((prev) => addMissingRows(prev, late)));
       }
-    })().catch(console.error);
+    })().catch((error) => {
+      console.error(error);
+      if (!cancelled) setAsked("failed");
+    });
     return () => {
       cancelled = true;
       if (retryTimer != null) window.clearTimeout(retryTimer);
@@ -1497,6 +1501,32 @@ const HomeContent = memo(function HomeContent({
     ],
   );
   const shownFilterableRows = useHideAnimeRows(filterableRows);
+  const enabledServices = useMemo(
+    () =>
+      settings.tmdbKey
+        ? (Object.keys(settings.streaming) as StreamingService[]).filter(
+            (s) => settings.streaming[s],
+          )
+        : [],
+    [settings.tmdbKey, settings.streaming],
+  );
+  const streamingRow = useMemo<HomeRow | null>(
+    () =>
+      settings.homeMode === "classic" || enabledServices.length === 0
+        ? null
+        : {
+            key: STREAMING_ROW,
+            type: "movie",
+            name: "Your Streaming",
+            metas: [],
+            page: 1,
+            hasMore: false,
+            noDedup: true,
+            services: enabledServices,
+          },
+    [settings.homeMode, enabledServices],
+  );
+  const streamingMoved = settings.homeRows.order.includes(STREAMING_ROW);
   const allCustomizableRows = useMemo(
     () => [
       ...libraryGroupHomeRows(settings.libraryGroups, settings.libraryGroupSections).map((row) => ({
@@ -1510,9 +1540,17 @@ const HomeContent = memo(function HomeContent({
         noDedup: true,
       })),
       ...sourceRows,
+      ...(streamingRow && streamingMoved ? [streamingRow] : []),
       ...shownFilterableRows,
     ],
-    [sourceRows, shownFilterableRows, settings.libraryGroups, settings.libraryGroupSections],
+    [
+      sourceRows,
+      streamingRow,
+      streamingMoved,
+      shownFilterableRows,
+      settings.libraryGroups,
+      settings.libraryGroupSections,
+    ],
   );
   const visibleRows = useMemo(
     () => applyHomeRowCustomization(allCustomizableRows, homeRowsCustom, false),
@@ -1545,17 +1583,11 @@ const HomeContent = memo(function HomeContent({
     handleSaveCustomSources,
     handleDeleteCustomSource,
     handleEditFolderImages,
-  } = useHomeRowEdits({ leadRows: seasonalRows, rows: editRows });
-
-  const enabledServices = useMemo(
-    () =>
-      settings.tmdbKey
-        ? (Object.keys(settings.streaming) as StreamingService[]).filter(
-            (s) => settings.streaming[s],
-          )
-        : [],
-    [settings.tmdbKey, settings.streaming],
-  );
+  } = useHomeRowEdits({
+    leadRows: seasonalRows,
+    rows: editRows,
+    streamingSpot: mobilePreview ? "below" : "above",
+  });
 
   const cwHidden = homeRowsCustom.hidden.includes("cw");
   const cwTop = !!homeRowsCustom.cwTop;
@@ -1661,13 +1693,33 @@ const HomeContent = memo(function HomeContent({
 
   const showContinueWatchingFirst =
     !mobilePreview || cwTop || editMode || cwItems.length > 0 || newEpisodes.length > 0;
-  const streamingRail = settings.homeMode !== "classic" && (
-    <div data-scroll-anchor="streaming">
-      <Profiled id="home.services">
-        <StreamingRail services={enabledServices} />
-      </Profiled>
-    </div>
+  const pinnedStreamingRows = useMemo(
+    () =>
+      streamingRow && !streamingMoved
+        ? applyHomeRowCustomization([streamingRow], homeRowsCustom, editMode)
+        : [],
+    [streamingRow, streamingMoved, homeRowsCustom, editMode],
   );
+
+  const rowProps = {
+    editMode,
+    customization: homeRowsCustom,
+    orderKeys,
+    onMove: handleMove,
+    onToggleHidden: handleToggleHidden,
+    onRename: handleRename,
+    onToggleNumerals: handleToggleNumerals,
+    onToggleHero: handleToggleHero,
+    onLoadMore: loadMore,
+    onDeleteCustomSource: handleDeleteCustomSource,
+    onEditFolderImages: handleEditFolderImages,
+    hideWatched: settings.hideWatchedInCatalogs,
+    watchedSet: traktWatched,
+    localWatched,
+    stremioWatched: stremioWatchedIds,
+    homeLanguages: settings.homeLanguages,
+  };
+  const streamingRail = <CustomizableRows rows={pinnedStreamingRows} {...rowProps} />;
 
   if (selfStarted !== null)
     recordRender("home.self-calculation-attempt", performance.now() - selfStarted);
@@ -1697,8 +1749,8 @@ const HomeContent = memo(function HomeContent({
             </div>
           )}
           {editMode && (
-            <div className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4">
-              <div className="pointer-events-auto rounded-xl border border-edge-soft bg-canvas/95 px-3 py-2 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.75)] backdrop-blur-md">
+            <HomeEditActions onLeave={() => setEditMode(false)}>
+              <div className="pointer-events-auto max-w-full rounded-xl border border-edge-soft bg-canvas/95 px-3 py-2 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.75)] backdrop-blur-md">
                 <CustomizeBar
                   editMode={editMode}
                   customization={homeRowsCustom}
@@ -1713,7 +1765,7 @@ const HomeContent = memo(function HomeContent({
                   onToggleAddonNames={handleToggleAddonNames}
                 />
               </div>
-            </div>
+            </HomeEditActions>
           )}
           {cwTop && cwBlock}
           {heroShown && (
@@ -1874,25 +1926,7 @@ const HomeContent = memo(function HomeContent({
             ))
           ) : (
             <Profiled id="home.catalog-rows">
-              <CustomizableRows
-                rows={editMode ? editRows : visibleRows}
-                editMode={editMode}
-                customization={homeRowsCustom}
-                orderKeys={orderKeys}
-                onMove={handleMove}
-                onToggleHidden={handleToggleHidden}
-                onRename={handleRename}
-                onToggleNumerals={handleToggleNumerals}
-                onToggleHero={handleToggleHero}
-                onLoadMore={loadMore}
-                onDeleteCustomSource={handleDeleteCustomSource}
-                onEditFolderImages={handleEditFolderImages}
-                hideWatched={settings.hideWatchedInCatalogs}
-                watchedSet={traktWatched}
-                localWatched={localWatched}
-                stremioWatched={stremioWatchedIds}
-                homeLanguages={settings.homeLanguages}
-              />
+              <CustomizableRows rows={editMode ? editRows : visibleRows} {...rowProps} />
             </Profiled>
           )}
           {mobilePreview && (
@@ -1915,14 +1949,12 @@ const HomeContent = memo(function HomeContent({
       </ScrollRootContext.Provider>
       <HomeActivity
         history={history}
-        editMode={editMode}
-        leaveEditMode={() => setEditMode(false)}
         heroReady={heroReady}
         onReady={onReady}
         rebuildIfEmpty={rebuildIfEmpty}
         syncLibrary={syncLibrary}
       />
-      <BackToTop scrollRef={scrollRef} />
+      {!(editMode && mobilePreview) && <BackToTop scrollRef={scrollRef} />}
 
       <AddSourceModal
         isOpen={isAddSourceModalOpen}

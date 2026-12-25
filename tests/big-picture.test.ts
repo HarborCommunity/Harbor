@@ -25,6 +25,8 @@ import {
   shouldRenderBigPicture,
   toBpRect,
   type BpRect,
+  playbackCoversBigPicture,
+  setBpTvShell,
 } from "../src/views/big-picture/bp-logic.ts";
 
 function rect(x: number, y: number, w: number, h: number): BpRect {
@@ -427,4 +429,16 @@ test("the standalone TV shell mounts the player opened by ViewProvider", () => {
   assert.match(tv, /const \{ player \} = useView\(\)/);
   assert.match(tv, /\{player && \(/);
   assert.match(tv, /<PlayerView/);
+});
+
+test("the standalone TV shell stays visible when the player returns to a source list", () => {
+  const list = { player: false, picker: true };
+  assert.equal(playbackCoversBigPicture(list), true);
+  setBpTvShell(true);
+  try {
+    assert.equal(playbackCoversBigPicture(list), false);
+    assert.equal(playbackCoversBigPicture({ player: true, picker: false }), true);
+  } finally {
+    setBpTvShell(false);
+  }
 });

@@ -88,9 +88,10 @@ export function RailChevron({
   always?: boolean;
 }) {
   const t = useT();
-  const rtl = isRtl(useUiLanguage());
-  const label = t((side === "left") !== rtl ? "Scroll left" : "Scroll right");
-  const enter = side === "left" ? "-translate-x-2.5" : "translate-x-2.5";
+  // `side` is the start or end of the rail. Right-to-left, those are the other way round on screen.
+  const points = isRtl(useUiLanguage()) ? (side === "left" ? "right" : "left") : side;
+  const label = t(points === "left" ? "Scroll left" : "Scroll right");
+  const enter = points === "left" ? "-translate-x-2.5" : "translate-x-2.5";
   const chev = !visible
     ? "opacity-0"
     : always

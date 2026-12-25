@@ -1,4 +1,4 @@
-import { isMobileDesktopPreview, isWeb } from "@/lib/platform";
+import { isWeb } from "@/lib/platform";
 import {
   useCallback,
   useEffect,
@@ -412,7 +412,7 @@ function SourceCount({
   }
 
   if (status === "error") {
-    if (isMobileDesktopPreview() && isWeb()) {
+    if (isWeb()) {
       return <span>{t("Music sources require the desktop app in this preview.")}</span>;
     }
     return (

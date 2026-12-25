@@ -98,6 +98,7 @@ export function XrayBrowser({
 
   return (
     <div
+      data-back-layer
       data-tv-focus-scope
       className="pointer-events-auto absolute inset-0 z-50 flex flex-col bg-black/85 backdrop-blur-2xl animate-xray-open motion-reduce:animate-none"
     >

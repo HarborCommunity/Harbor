@@ -2,6 +2,8 @@ import discoverWords from "./vi/discover-words";
 import playerWords from "./vi/player-words";
 import pickerWords from "./vi/picker-words";
 import sourceFailure from "./vi/source-failure";
+import interfaceFill from "./vi/interface-fill";
+import interfaceFill2 from "./vi/interface-fill-2";
 import accountSync from "./vi/account-sync";
 import letterboxd from "./vi/letterboxd";
 import profilePrivacy from "./vi/profile-privacy";
@@ -522,6 +524,8 @@ const vi: Record<string, string> = {
   ...profilePrivacy,
   ...letterboxd,
   ...accountSync,
+  ...interfaceFill,
+  ...interfaceFill2,
 };
 
 export default vi;

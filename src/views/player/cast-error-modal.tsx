@@ -30,7 +30,10 @@ export function CastErrorModal({
   if (!error) return null;
 
   return createPortal(
-    <div className="pointer-events-auto fixed inset-0 z-[210] flex animate-[harbor-cast-err-in_180ms_ease-out] items-center justify-center bg-canvas/85 backdrop-blur-md">
+    <div
+      data-back-layer
+      className="pointer-events-auto fixed inset-0 z-[210] flex animate-[harbor-cast-err-in_180ms_ease-out] items-center justify-center bg-canvas/85 backdrop-blur-md"
+    >
       <div
         role="dialog"
         aria-modal="true"

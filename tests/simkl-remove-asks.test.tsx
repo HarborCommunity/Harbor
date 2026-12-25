@@ -48,6 +48,8 @@ const mocks: Record<string, unknown> = {
   "lucide-react": icons,
   "@/lib/i18n": { useT: () => t },
   "@/lib/confirm-action": confirmations,
+  "./confirm-action": confirmations,
+  "@/components/lists/list-toast": { emitListToast() {} },
   "@/lib/settings": { useSettings: () => ({ settings: { simklEnableUserRatings: false } }) },
   "@/lib/sfx": { SFX: { click() {}, close() {} } },
   "@/lib/simkl/provider": { useSimkl: () => ({ isConnected: connected === "Simkl" }) },
@@ -110,8 +112,8 @@ const mocks: Record<string, unknown> = {
 const loaded = new Map<string, Record<string, any>>();
 /** The real file; what it does not get from `mocks` or from `real` is empty. */
 const real = [
-  "src/lib/simkl/removal-question.ts",
-  "src/lib/list-removal-question.ts",
+  "src/lib/tracker-removal.ts",
+  "src/lib/dialog.ts",
   "src/views/big-picture/bp-confirm.tsx",
   "src/views/big-picture/bp-back.ts",
   "src/views/big-picture/bp-i18n.ts",
@@ -137,6 +139,9 @@ function load(file: string): Record<string, any> {
   }, exports);
   return exports;
 }
+
+// The window's own dialog is there to show the questions.
+confirmations.subscribeConfirmAction(() => {});
 
 let root = createRoot(document.getElementById("app")!);
 let opened = 0;
@@ -210,7 +215,9 @@ test("the big picture: removing from Simkl asks, and names what goes", async () 
   let closed = 0;
   const Page = () => {
     const [tracker] = useBpTrackers({ meta: { id: "tt1", type: "movie" }, isMovie: true });
-    return tracker?.remove ? <BpStatusDialog tracker={tracker} onClose={() => closed++} /> : null;
+    return tracker ? (
+      <BpStatusDialog tracker={tracker} title="Heat" onClose={() => closed++} />
+    ) : null;
   };
   await show(<Page />);
   await press("Remove from list");
@@ -220,54 +227,45 @@ test("the big picture: removing from Simkl asks, and names what goes", async () 
   assert.deepEqual(removed, []);
   assert.equal(closed, 0, "back in the list of choices");
   await press("Remove from list");
-  await press("Remove from Simkl");
+  await press("Remove");
   assert.deepEqual(removed, [target]);
   assert.equal(closed, 1);
-});
-
-test("the big picture: a tracker without that loss is removed at once", async () => {
-  const { BpStatusDialog } = load("src/views/big-picture/bp-status-dialog.tsx");
-  let gone = 0;
-  await show(
-    <BpStatusDialog
-      tracker={{ name: "AniList", choices: [], status: null, remove: () => gone++ }}
-      onClose={() => {}}
-    />,
-  );
-  await press("Remove from list");
-  assert.equal(gone, 1);
 });
 
 test("the phone: removing from Simkl asks, and names what goes", async () => {
   const { TrackGroup } = load("src/views/mobile/mobile-detail/track-group.tsx");
   const sent: unknown[] = [];
+  let reply = (_ok: boolean) => {};
   await show(
     <TrackGroup
+      title="Heat"
       trackers={{ simkl: true, mal: true }}
       isAnime
       isSeriesLike
       reduced
-      send={(op: unknown) => sent.push(op) > 0}
+      send={(op: unknown, onResult: typeof reply) => {
+        reply = onResult;
+        return sent.push(op) > 0;
+      }}
     />,
   );
   await press("Simkl");
   await press("Remove from Simkl");
   assert.deepEqual(sent, []);
   assert.match(asked(), /watched history.*rating/i);
-  await press("Cancel");
+  await answer(false);
   assert.deepEqual(sent, []);
-  assert.doesNotMatch(asked(), /watched history.*rating/i);
   await press("Remove from Simkl");
-  const yes = [...document.querySelectorAll('[role="alertdialog"] button')].at(-1);
-  await React.act(async () => (yes as HTMLButtonElement).click());
+  await answer(true);
   assert.deepEqual(sent, [{ kind: "simkl", status: null }]);
-  assert.doesNotMatch(asked(), /watched history.*rating/i);
+  assert.equal(button("Simkl")!.textContent!.includes("Not tracked"), false, "not done yet");
+  await React.act(async () => reply(true));
+  assert.equal(button("Simkl")!.textContent!.includes("Not tracked"), true);
   await press("MyAnimeList");
   await press("Remove from MyAnimeList");
   assert.equal(sent.length, 1);
   assert.match(asked(), /MyAnimeList.*progress.*score/i);
-  const no = [...document.querySelectorAll('[role="alertdialog"] button')].at(-1);
-  await React.act(async () => (no as HTMLButtonElement).click());
+  await answer(true);
   assert.deepEqual(sent.at(-1), { kind: "mal", status: null });
 });
 
@@ -371,15 +369,19 @@ for (const service of ["AniList", "MyAnimeList"]) {
     const Page = () => {
       const [tracker] = useBpTrackers({ meta: { id: "kitsu:1", type: "anime" }, isAnime: true });
       status = tracker?.status;
-      return tracker?.remove ? <BpStatusDialog tracker={tracker} onClose={() => {}} /> : null;
+      return tracker ? (
+        <BpStatusDialog tracker={tracker} title="Trigun" onClose={() => {}} />
+      ) : null;
     };
     await show(<Page />);
     const was = status;
     await press("Remove from list");
     assert.deepEqual(removed, []);
     assert.match(asked(), new RegExp(`${service}.*progress.*score`, "i"));
-    await press(`Remove from ${service}`);
+    await press("Remove");
     assert.equal(removed.length, 1);
+    assert.ok(button("Remove from list"), "back in the list of choices, which says that it failed");
+    assert.match(asked(), /Could not remove/);
     assert.ok(was);
     assert.equal(status, was);
   });

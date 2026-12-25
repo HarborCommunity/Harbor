@@ -1,3 +1,5 @@
+import { confirmTrackerRemoval, trackerRemovalError } from "@/lib/tracker-removal";
+import { emitListToast } from "@/components/lists/list-toast";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { fetchMalList, readCachedMalList } from "@/lib/mal/lists";
 import { deleteListEntry, saveListEntry } from "@/lib/mal/mutations";
@@ -5,7 +7,6 @@ import { useMal } from "@/lib/mal/provider";
 import type { MalListEntry, MalListStatus } from "@/lib/mal/types";
 import { MAL_RAIL_ORDER } from "@/lib/use-mal-anime-rails";
 import { useT } from "@/lib/i18n";
-import { confirmListRemoval } from "@/lib/list-removal-question";
 import { MalEntryCard } from "./mal-entry-card";
 import { FilterBar, Grid, type TypeKey } from "./shared";
 
@@ -121,14 +122,17 @@ export function MalTab() {
 
   const commitRemove = useCallback(
     async (entry: MalListEntry) => {
-      if (!(await confirmListRemoval(t, "MyAnimeList"))) return;
+      const title = entryName(entry);
+      if (!(await confirmTrackerRemoval(t, title, "MyAnimeList"))) return;
       setBusyFor(entry.anime.id, true);
-      setEntries((prev) => prev.filter((e) => e.anime.id !== entry.anime.id));
-      if (!(await deleteListEntry(entry.anime.id)))
-        setEntries((prev) =>
-          prev.some((e) => e.anime.id === entry.anime.id) ? prev : [...prev, entry],
-        );
-      setBusyFor(entry.anime.id, false);
+      try {
+        if (!(await deleteListEntry(entry.anime.id))) throw new Error("Removal not confirmed");
+        setEntries((prev) => prev.filter((e) => e.anime.id !== entry.anime.id));
+      } catch {
+        emitListToast(trackerRemovalError(t, "MyAnimeList"), "error");
+      } finally {
+        setBusyFor(entry.anime.id, false);
+      }
     },
     [setBusyFor, t],
   );

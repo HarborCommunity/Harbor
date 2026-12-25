@@ -4,7 +4,7 @@ import { normalizeSearchQuery } from "./search-query.ts";
 export type SearchDisplayState = {
   currentResults: SearchResults | null;
   hasResults: boolean;
-  /** The same without music, eBooks and sports, which Big Picture has no rows for. */
+  /** The same without music, eBooks and sports: Big Picture has rows for the first two at most. */
   hasTitleResults: boolean;
   noResults: boolean;
   tmdbUnavailable: boolean;
@@ -29,9 +29,6 @@ export function getSearchDisplayState(
       currentResults.liveTv.length ||
       currentResults.anime.length ||
       currentResults.manga.length ||
-      currentResults.music?.length ||
-      currentResults.ebooks?.length ||
-      currentResults.sports?.length ||
       currentResults.characters.length ||
       currentResults.addons.length ||
       currentResults.addonGroups.length)

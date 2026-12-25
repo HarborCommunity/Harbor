@@ -58,6 +58,7 @@ const emptyState = {
   "@/lib/providers/streaming": { SERVICES: {}, providerIdsFor: () => "" },
   "@/lib/view": { useView: () => ({}) },
   "@/components/pick-card": { PickCard: () => null },
+  "@/components/catalog/catalog-error": { CatalogError: () => null },
 };
 
 /** The open search with nothing found but the shortcut for what was typed. */
@@ -74,6 +75,7 @@ function overlay(query, intent) {
     "react-dom": { createPortal: (tree) => tree },
     "./result-list": { RestoringResults: ({ children }) => children },
     "@/lib/back-intercept": { pushBackHandler: () => () => {} },
+    "@/lib/back-layer": { topBackLayer: () => null },
     "@/lib/platform": { isMobilePhoneLayout: () => false },
     "@/lib/scene/scene-page": { useFrozenBackdrop: () => {} },
     "@tauri-apps/api/core": { isTauri: () => false },
@@ -274,7 +276,7 @@ test("a genre is shown in the chosen language and asked for by its own name", as
   };
   const { EmptyState } = load("src/components/search/empty-state.tsx", {
     ...emptyState,
-    "@/lib/cinemeta": { topMovies: ask, topSeries: ask },
+    "@/lib/cinemeta-catalog": { loadTopCatalog: (_type, genre) => ask(genre) },
   });
   const page = await render(
     tst,
@@ -301,7 +303,7 @@ test("a service without titles of a genre is named inside the sentence", async (
       SERVICES: { netflix: { name: "Netflix" } },
       providerIdsFor: () => "8",
     },
-    "@/lib/cinemeta": { topMovies: async () => [], topSeries: async () => [] },
+    "@/lib/cinemeta-catalog": { loadTopCatalog: async () => [] },
   });
   const page = await render(
     tst,

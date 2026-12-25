@@ -23,6 +23,7 @@ Object.assign(globalThis, {
   HTMLElement: dom.window.HTMLElement,
   HTMLInputElement: dom.window.HTMLInputElement,
   HTMLSelectElement: dom.window.HTMLSelectElement,
+  HTMLDialogElement: dom.window.HTMLDialogElement,
   HTMLTextAreaElement: dom.window.HTMLTextAreaElement,
   Event: dom.window.Event,
   KeyboardEvent: dom.window.KeyboardEvent,
@@ -70,7 +71,6 @@ async function show(page: React.ReactNode) {
   function Shell() {
     useKeyboardNavigation({
       wrap: false,
-      windowsFirst: true,
       onBack: () => {
         pagesLeft++;
         return true;
@@ -751,7 +751,7 @@ test("Down leads from the search window's field to what it offers, and Up back t
 
 test("in a window over the page the keys pass its backdrop and scroll what is in it", async () => {
   await show(
-    <div role="dialog" aria-modal="true">
+    <div style={{ position: "fixed" }} role="dialog" aria-modal="true">
       <button id="backdrop" data-at="-20 -20 2000 2000" />
       <div id="text" style={{ overflowY: "auto" }}>
         <button id="done" data-at="300 300 100 40" />
@@ -844,7 +844,7 @@ function Window({ steps = 1, deaf = false }: { steps?: number; deaf?: boolean })
   }, [deaf]);
   if (left <= 0) return null;
   return (
-    <div role="dialog" aria-modal="true" id="window">
+    <div style={{ position: "fixed" }} role="dialog" aria-modal="true" id="window">
       {left}
     </div>
   );
@@ -899,7 +899,7 @@ function Ticking() {
     return () => window.clearTimeout(id);
   }, []);
   return (
-    <div role="dialog" aria-modal="true" id="window">
+    <div style={{ position: "fixed" }} role="dialog" aria-modal="true" id="window">
       <p ref={clock} />
     </div>
   );
@@ -925,7 +925,7 @@ function Browser() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
   return (
-    <div role="dialog" aria-modal="true" id="window">
+    <div style={{ position: "fixed" }} role="dialog" aria-modal="true" id="window">
       <button id="in" data-at="100 100 40 40" onClick={() => setInside(true)} />
       {inside && <p id="inside" />}
     </div>
@@ -964,7 +964,7 @@ function MenuPage({ own = false }: { own?: boolean }) {
       <button id="behind" data-at="100 180 200 40" />
       {own ? (
         open && (
-          <div role="menu" data-tv-focus-scope>
+          <div style={{ position: "fixed" }} role="menu" data-tv-focus-scope>
             {items}
             <TvMenuKeys onClose={close} />
           </div>
@@ -1016,7 +1016,13 @@ function TwoWindows({ first = "plain" }: { first?: "plain" | "field" }) {
     <>
       <button id="opener" data-at="100 100 40 40" onClick={() => setOpen(1)} />
       {open > 0 && (
-        <div id="lower" role="dialog" aria-modal="true" data-tv-focus-scope>
+        <div
+          id="lower"
+          style={{ position: "fixed" }}
+          role="dialog"
+          aria-modal="true"
+          data-tv-focus-scope
+        >
           <TvMenuKeys onClose={() => setOpen(0)} />
           {first === "field" && <input id="field" autoFocus data-at="100 200 200 40" />}
           <button id="more" data-at="100 260 200 40" onClick={() => setOpen(2)} />
@@ -1024,13 +1030,13 @@ function TwoWindows({ first = "plain" }: { first?: "plain" | "field" }) {
         </div>
       )}
       {menu && (
-        <div role="menu" data-tv-focus-scope>
+        <div style={{ position: "fixed" }} role="menu" data-tv-focus-scope>
           <TvMenuKeys onClose={() => setMenu(false)} />
           <button id="choice" data-at="100 340 200 40" />
         </div>
       )}
       {open > 1 && (
-        <div id="upper" role="dialog" aria-modal="true">
+        <div id="upper" style={{ position: "fixed" }} role="dialog" aria-modal="true">
           <button id="yes" data-at="100 300 200 40" />
         </div>
       )}
@@ -1120,7 +1126,13 @@ test("a window that opens after a wait gives the keys back to its button", async
         <button id="above" data-at="100 20 80 40" />
         <button id="opens" data-at="100 100 80 40" onClick={() => setShown(true)} />
         {shown && (
-          <div role="dialog" aria-modal="true" aria-label="Note" data-tv-focus-scope>
+          <div
+            style={{ position: "fixed" }}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Note"
+            data-tv-focus-scope
+          >
             <TvMenuKeys onClose={() => setShown(false)} />
             <button id="fine" data-at="100 300 80 40" />
           </div>
@@ -1258,7 +1270,7 @@ test("the keys go back to the button a window was opened from", async () => {
       <>
         <button id="opens" data-at="1500 20 40 40" onClick={() => setShown(true)} />
         {shown && (
-          <div role="dialog" aria-label="Together">
+          <div style={{ position: "fixed" }} role="dialog" aria-label="Together">
             <button id="within" data-at="1300 100 200 40" />
           </div>
         )}

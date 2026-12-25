@@ -1,3 +1,5 @@
+import { confirmTrackerRemoval, trackerRemovalError } from "@/lib/tracker-removal";
+import { emitListToast } from "@/components/lists/list-toast";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { fetchMediaListCollection, readCachedCollection } from "@/lib/anilist/lists";
 import { deleteListEntry, saveListEntry } from "@/lib/anilist/mutations";
@@ -5,7 +7,6 @@ import { useAnilist } from "@/lib/anilist/provider";
 import type { AnilistListGroup, AnilistMediaEntry, MediaListStatus } from "@/lib/anilist/types";
 import { RAIL_ORDER } from "@/lib/use-anilist-anime-rails";
 import { useT } from "@/lib/i18n";
-import { confirmListRemoval } from "@/lib/list-removal-question";
 import { AnilistEntryCard } from "./anilist-entry-card";
 import { FilterBar, Grid, type TypeKey } from "./shared";
 
@@ -134,25 +135,24 @@ export function AnilistTab() {
 
   const commitRemove = useCallback(
     async (entry: AnilistMediaEntry) => {
-      if (!(await confirmListRemoval(t, "AniList"))) return;
+      const title = entryName(entry);
+      if (!(await confirmTrackerRemoval(t, title, "AniList"))) return;
       setBusyFor(entry.id, true);
-      // Removing an entry clears it from every list it was in, so a failure restores all of them.
-      const before = groups;
-      setGroups((prev) =>
-        prev.map((group) => ({
-          ...group,
-          entries: group.entries.filter((item) => item.id !== entry.id),
-        })),
-      );
       try {
-        if (!(await deleteListEntry(entry.id))) setGroups(before);
+        if (!(await deleteListEntry(entry.id))) throw new Error("Removal not confirmed");
+        setGroups((prev) =>
+          prev.map((group) => ({
+            ...group,
+            entries: group.entries.filter((item) => item.id !== entry.id),
+          })),
+        );
       } catch {
-        setGroups(before);
+        emitListToast(trackerRemovalError(t, "AniList"), "error");
       } finally {
         setBusyFor(entry.id, false);
       }
     },
-    [groups, setBusyFor, t],
+    [setBusyFor, t],
   );
 
   const statusEntries = useMemo(

@@ -2,6 +2,8 @@ import discoverWords from "./ar/discover-words";
 import playerWords from "./ar/player-words";
 import pickerWords from "./ar/picker-words";
 import sourceFailure from "./ar/source-failure";
+import interfaceFill from "./ar/interface-fill";
+import interfaceFill2 from "./ar/interface-fill-2";
 import accountSync from "./ar/account-sync";
 import letterboxd from "./ar/letterboxd";
 import profilePrivacy from "./ar/profile-privacy";
@@ -536,6 +538,8 @@ const ar: Record<string, string> = {
   ...profilePrivacy,
   ...letterboxd,
   ...accountSync,
+  ...interfaceFill,
+  ...interfaceFill2,
 };
 
 export default ar;

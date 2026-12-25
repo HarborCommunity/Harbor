@@ -12,7 +12,12 @@ import { isAndroid, isMobilePhoneLayout, isTvBuild } from "@/lib/platform";
 import { CustomSourcesRow } from "@/components/custom-sources-row";
 import { TopRankCard } from "@/components/top-rank-card";
 import { useT } from "@/lib/i18n";
-import { homeRowAddonLabel, type HomeRowCustomization } from "@/lib/home-customization";
+import {
+  homeRowAddonLabel,
+  streamingRowMoves,
+  type HomeRowCustomization,
+} from "@/lib/home-customization";
+import { StreamingRail } from "@/components/streaming-rail";
 import { useViewActions } from "@/lib/view";
 import type { HomeRow } from "./home-types";
 import { RowControls } from "./row-controls";
@@ -26,6 +31,7 @@ type Translate = (key: string, vars?: Record<string, string | number>) => string
 
 const BUILT_IN_HOME_ROW_TITLES: Readonly<Record<string, string>> = {
   "library-groups": "My Groups",
+  streaming: "Your Streaming",
   "christmas-picks": "Christmas Picks",
   "tmdb-trending-movies": "Trending This Week",
   "tmdb-now-playing": "In Theaters Now",
@@ -232,7 +238,8 @@ function useRowView({
       (hideWatched || hideUnreleased || (homeLanguages && homeLanguages.length > 0)) &&
       metas.length === 0 &&
       !row.sourceRow &&
-      !row.libraryGroups
+      !row.libraryGroups &&
+      !row.services
     )
       return null;
     const title = displayRowTitle(row, row.key in customization.renamed, t);
@@ -322,9 +329,14 @@ const CustomizableRow = memo(function CustomizableRow(
   if (!view) return null;
   const { hidden, metas, title, addonLabel, viewAll, ranked } = view;
   const idx = orderKeys.indexOf(row.key);
+  const moves = row.services
+    ? streamingRowMoves(orderKeys, mobilePreview ? "below" : "above")
+    : { up: idx > 0, down: idx >= 0 && idx < orderKeys.length - 1 };
   const renderRow = () => {
     let rowEl;
-    if (row.libraryGroups) {
+    if (row.services) {
+      rowEl = <StreamingRail title={title} services={row.services} />;
+    } else if (row.libraryGroups) {
       rowEl = <HomeGroups title={title} groups={row.libraryGroups} />;
     } else if (row.sourceRow) {
       rowEl = (
@@ -379,8 +391,8 @@ const CustomizableRow = memo(function CustomizableRow(
         <RowControls
           name={title}
           hidden={hidden}
-          canMoveUp={idx > 0}
-          canMoveDown={idx >= 0 && idx < orderKeys.length - 1}
+          canMoveUp={moves.up}
+          canMoveDown={moves.down}
           onMoveUp={() => onMove(row.key, -1)}
           onMoveDown={() => onMove(row.key, 1)}
           onToggleHidden={() => onToggleHidden(row.key)}

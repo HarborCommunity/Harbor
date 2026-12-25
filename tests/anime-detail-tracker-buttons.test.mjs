@@ -14,7 +14,8 @@ const common = {
   "lucide-react": { Check: icon, ChevronDown: icon, Plus: icon, Trash2: icon, Lock: icon },
   "@/components/anchored-menu": { AnchoredMenu: () => null },
   "@/components/hover-tooltip": { HoverTooltip: ({ children }) => children },
-  "@/lib/list-removal-question": { confirmListRemoval: async () => true },
+  "@/lib/tracker-removal": { confirmTrackerRemoval: async () => true },
+  "@/components/lists/list-toast": { emitListToast: () => {} },
   "@/lib/i18n": { useT: () => t },
   "@/lib/tracker-status-events": {
     useTrackerStatusVersion: () => 0,
@@ -80,7 +81,6 @@ const cases = [
         resolveSimklTarget: async () => ({ kind: "anime", ids: { mal: null } }),
       },
       "@/lib/simkl/provider": { useSimkl: () => ({ isConnected: true }) },
-      "@/lib/simkl/removal-question": { confirmSimklRemoval: async () => false },
       "@/lib/settings": { useSettings: () => ({ settings: { simklEnableUserRatings: false } }) },
       "@/lib/simkl/list-status": {
         loadSimklStatusMap: async () => new Map([...status].map(([id, s]) => [id, s.simkl])),

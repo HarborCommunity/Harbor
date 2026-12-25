@@ -588,9 +588,16 @@ export function RemoteHostMount() {
               return;
             }
             await dispatchRemoteCommand(msg.command);
+            if (msg.command.action === "libraryAction" && msg.id)
+              sendToRemoteClient(clientId, { t: "ack", id: msg.id, ok: true });
             // nav/setText: focusin/out + 400ms tick cover textEntry; skip churn.
             if (!SKIP_SNAPSHOT.has(msg.command.action)) pushSnapshot();
           } catch (err) {
+            if (msg.command?.action === "libraryAction" && msg.id) {
+              sendToRemoteClient(clientId, { t: "ack", id: msg.id, ok: false });
+              pushSnapshot();
+              return;
+            }
             sendToRemoteClient(clientId, remoteCommandFailure(err));
             pushSnapshot();
           }

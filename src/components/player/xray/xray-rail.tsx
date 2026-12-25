@@ -55,6 +55,7 @@ export function XrayRail({
 
   return (
     <div
+      data-back-layer
       data-tv-focus-scope
       className="pointer-events-auto absolute left-0 top-24 z-40 max-h-[68%] w-[300px] animate-xray-rail-in motion-reduce:animate-none"
     >

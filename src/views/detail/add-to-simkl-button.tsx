@@ -1,3 +1,4 @@
+import { confirmTrackerRemoval } from "@/lib/tracker-removal";
 import { Check, ChevronDown, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import simklLogo from "@/assets/simkl.png";
@@ -6,7 +7,6 @@ import { HoverTooltip } from "@/components/hover-tooltip";
 import { SimklApiError } from "@/lib/simkl/client";
 import { resolveSimklTarget } from "@/lib/simkl/ids";
 import { useSimkl } from "@/lib/simkl/provider";
-import { confirmSimklRemoval } from "@/lib/simkl/removal-question";
 import {
   clearSimklStatus,
   loadSimklStatusMap,
@@ -119,7 +119,7 @@ export function AddToSimklButton({
 
   const remove = async () => {
     setMenuOpen(false);
-    if (!(await confirmSimklRemoval(t))) return;
+    if (!(await confirmTrackerRemoval(t, title, "Simkl"))) return;
     setBusy(true);
     setError(null);
     const prev = status;

@@ -1,5 +1,6 @@
+import { BadgeImage } from "@/components/badge-image";
 import { ArrowUpRight } from "./icons";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import stremioLogo from "@/assets/stremio.png";
 import amfIcon from "@/assets/support/amf.png";
 import charityNavigatorIcon from "@/assets/support/charity-navigator.png";
@@ -10,7 +11,7 @@ import nationalPcfIcon from "@/assets/support/nationalpcf.png";
 import stJudeIcon from "@/assets/support/stjude.png";
 import { useT } from "@/lib/i18n";
 import { openUrl } from "@/lib/window";
-import { badgeIconUrl, type BadgeName } from "@/views/profile/badge-catalog";
+import { badgeIconUrl } from "@/views/profile/badge-catalog";
 import { SettingRow } from "./kit";
 import { ROW_DESC, Section } from "./shared";
 import { SButton, SRow } from "./ui";
@@ -61,21 +62,6 @@ const CHARITIES = [
 ];
 
 const LEAD_IMG = "h-[22px] w-[22px] shrink-0 object-contain";
-
-/** The badges come from Harbor's server; one that does not come leaves its place free. */
-function BadgeImage({ name, className }: { name: BadgeName; className: string }) {
-  const [failed, setFailed] = useState(false);
-  return (
-    <img
-      src={badgeIconUrl(name)}
-      alt=""
-      draggable={false}
-      className={className}
-      style={failed ? { visibility: "hidden" } : undefined}
-      onError={() => setFailed(true)}
-    />
-  );
-}
 const CHARITY_IMG = "h-9 w-9 shrink-0 rounded-[9px] object-cover";
 
 function OutArrow() {
@@ -128,7 +114,7 @@ export function SupportPanel() {
         <Callout
           icon={
             <BadgeImage
-              name="stremio_supporter"
+              src={badgeIconUrl("stremio_supporter")}
               className="mt-[1px] h-5 w-5 shrink-0 object-contain"
             />
           }
@@ -162,12 +148,12 @@ export function SupportPanel() {
         )}
       >
         <SRow
-          leading={<BadgeImage name="donator" className={LEAD_IMG} />}
+          leading={<BadgeImage src={badgeIconUrl("donator")} className={LEAD_IMG} />}
           title={t("Charity")}
           description={t("For donating to a charity.")}
         />
         <SRow
-          leading={<BadgeImage name="top_donator" className={LEAD_IMG} />}
+          leading={<BadgeImage src={badgeIconUrl("top_donator")} className={LEAD_IMG} />}
           title={t("Charity $100+")}
           description={t("For giving more than $100 to charity.")}
         />

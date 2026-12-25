@@ -236,6 +236,14 @@ export function bpTvShell(): boolean {
   return tvShell;
 }
 
+/**
+ * Whether playback takes the screen from Big Picture. The standalone shell has
+ * no other source list, so hiding for one there leaves nothing on screen.
+ */
+export function playbackCoversBigPicture(open: { player: boolean; picker: boolean }): boolean {
+  return open.player || (open.picker && !tvShell);
+}
+
 export function shouldRenderBigPicture(state: {
   active: boolean;
   kidProfileActive: boolean;

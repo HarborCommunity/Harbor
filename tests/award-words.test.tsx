@@ -26,8 +26,13 @@ async function corner(lang: string, awards: Won[], anime = false, width = 1000) 
       offsetParent: { configurable: true, get: () => document.body },
     });
     Object.assign(globalThis, {
+      // A browser reports the size once right after the start.
       ResizeObserver: class {
-        observe() {}
+        constructor(private tell: () => void) {}
+        observe() {
+          this.tell();
+        }
+        unobserve() {}
         disconnect() {}
       },
     });

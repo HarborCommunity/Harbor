@@ -22,7 +22,7 @@ export function NoSourcesConfiguredModal({ meta }: { meta: Meta }) {
         </h2>
         <p className="mt-3 text-[14px] leading-relaxed text-ink-muted">
           {t(
-            "Harbor needs at least one streaming source before it can play {title}. Pick one of the options below to get set up.",
+            "Harbor needs at least one streaming source before it can play {title}. Install a stream addon or add a debrid key in settings.",
             { title },
           )}
         </p>

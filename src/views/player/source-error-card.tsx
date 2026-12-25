@@ -18,7 +18,11 @@ const STATUS_TEXT: Record<number, string> = {
   504: "Gateway Timeout",
 };
 
-function describe(error: SourceError): { title: string; detail: string; offline: boolean } {
+export function describeSourceError(error: SourceError): {
+  title: string;
+  detail: string;
+  offline: boolean;
+} {
   const status = error.status;
   if (error.brokeOff && status !== 404 && status !== 410)
     return {
@@ -96,7 +100,7 @@ export function SourceErrorCard({
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, []);
-  const info = describe(error);
+  const info = describeSourceError(error);
   const codeLabel = error.status === 0 ? t("No response") : `HTTP ${error.status}`;
   const told =
     !error.exhausted && !error.local && (error.status > 0 || !(error.brokeOff || error.noVideo));

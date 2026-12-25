@@ -1,3 +1,4 @@
+import { docWithoutKeys } from "@/lib/settings-sync/synced-keys";
 import { setItemWithRecovery } from "@/lib/storage-recovery";
 import { PARKED_PREFIX, readJson, removeKey } from "./keys";
 import { docKey, parseDocKey } from "./sections";
@@ -20,7 +21,7 @@ export type ParkedWrite = {
 export function park(key: string, value: unknown, lostToRev: number): void {
   setItemWithRecovery(
     PARKED_PREFIX + key,
-    JSON.stringify({ value, parkedAt: Date.now(), lostToRev }),
+    JSON.stringify({ value: docWithoutKeys(value), parkedAt: Date.now(), lostToRev }),
   );
 }
 

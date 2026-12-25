@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import anilistLogo from "@/assets/anilist.png";
 import malLogo from "@/assets/mal.png";
 import simklLogo from "@/assets/simkl.png";
 import type { Meta } from "@/lib/cinemeta";
-import type { ConfirmActionOptions } from "@/lib/confirm-action";
 import {
   deleteListEntry as anilistDelete,
   fetchListEntry as anilistFetch,
@@ -32,10 +31,7 @@ import {
   type WatchlistStatus,
 } from "@/lib/simkl/list-status";
 import { useSimkl } from "@/lib/simkl/provider";
-import { simklRemovalQuestion } from "@/lib/simkl/removal-question";
-import { listRemovalQuestion } from "@/lib/list-removal-question";
 import type { SimklTarget } from "@/lib/simkl/types";
-import { useBpT } from "./bp-i18n";
 
 const ANIME_ID_RE = /^(kitsu|mal|anilist|anidb):/;
 
@@ -77,10 +73,29 @@ export type BpTracker = {
   statusLabel: string | null;
   choices: BpTrackerChoice[];
   set: (id: string) => void;
-  remove: (() => void) | null;
-  /** Asked first when a removal takes more than the place in the list. */
-  removeQuestion?: ConfirmActionOptions;
+  remove: (() => Promise<boolean>) | null;
+  /** Still going after its dialog was closed, so nothing else may be changed meanwhile. */
+  removing: boolean;
 };
+
+/** Runs one removal at a time and ignores its result once another title is shown. */
+function useBpRemoval(scope: string) {
+  const [running, setRunning] = useState<string | null>(null);
+  const scopeRef = useRef(scope);
+  scopeRef.current = scope;
+  const run = useCallback(async (remove: () => Promise<boolean>, done: () => void) => {
+    const started = scopeRef.current;
+    setRunning(started);
+    try {
+      const removed = await remove();
+      if (removed && scopeRef.current === started) done();
+      return removed;
+    } finally {
+      setRunning((current) => (current === started ? null : current));
+    }
+  }, []);
+  return { removing: running === scope, run };
+}
 
 export function isBpAnime(meta: Meta): boolean {
   return meta.type === "anime" || ANIME_ID_RE.test(meta.id);
@@ -91,8 +106,8 @@ function useBpSimkl(
   type: "movie" | "series",
   enabled: boolean,
 ): BpTracker | null {
-  const t = useBpT();
   const { isConnected } = useSimkl();
+  const { removing, run } = useBpRemoval(harborId);
   const [target, setTarget] = useState<SimklTarget | null>(null);
   const [status, setStatus] = useState<WatchlistStatus | null>(null);
 
@@ -117,22 +132,26 @@ function useBpSimkl(
 
   const set = useCallback(
     (id: string) => {
-      if (!target) return;
+      if (!target || removing) return;
       const next = id as WatchlistStatus;
       setStatus(next);
       void setSimklStatus(target, next)
         .then(setStatus)
         .catch(() => setStatus(status));
     },
-    [target, status],
+    [target, status, removing],
   );
 
-  const remove = useCallback(() => {
-    if (!target) return;
-    const prev = status;
-    setStatus(null);
-    void clearSimklStatus(target).catch(() => setStatus(prev));
-  }, [target, status]);
+  const remove = useCallback(async () => {
+    if (target == null || removing) return false;
+    return run(
+      async () => {
+        await clearSimklStatus(target);
+        return true;
+      },
+      () => setStatus(null),
+    );
+  }, [target, removing, run]);
 
   if (!isConnected || !enabled || !target) return null;
   const order = target.kind === "movie" ? MOVIE_STATUS_ORDER : SHOW_STATUS_ORDER;
@@ -145,13 +164,13 @@ function useBpSimkl(
     choices: order.map((s) => ({ id: s, label: SIMKL_STATUS_LABELS[s] })),
     set,
     remove: status ? remove : null,
-    removeQuestion: simklRemovalQuestion(t),
+    removing,
   };
 }
 
 function useBpAnilist(harborId: string, enabled: boolean): BpTracker | null {
-  const t = useBpT();
   const { isConnected } = useAnilist();
+  const { removing, run } = useBpRemoval(harborId);
   const [mediaId, setMediaId] = useState<number | null>(null);
   const [entryId, setEntryId] = useState<number | null>(null);
   const [status, setStatus] = useState<MediaListStatus | null>(null);
@@ -178,7 +197,7 @@ function useBpAnilist(harborId: string, enabled: boolean): BpTracker | null {
 
   const set = useCallback(
     (id: string) => {
-      if (mediaId == null) return;
+      if (mediaId == null || removing) return;
       const next = id as MediaListStatus;
       const prev = status;
       setStatus(next);
@@ -186,17 +205,19 @@ function useBpAnilist(harborId: string, enabled: boolean): BpTracker | null {
         .then((saved) => setEntryId(saved.id))
         .catch(() => setStatus(prev));
     },
-    [mediaId, status],
+    [mediaId, status, removing],
   );
 
-  const remove = useCallback(() => {
-    if (entryId == null) return;
-    const prev = status;
-    setStatus(null);
-    void anilistDelete(entryId)
-      .then((gone) => (gone ? setEntryId(null) : setStatus(prev)))
-      .catch(() => setStatus(prev));
-  }, [entryId, status]);
+  const remove = useCallback(async () => {
+    if (entryId == null || removing) return false;
+    return run(
+      () => anilistDelete(entryId),
+      () => {
+        setEntryId(null);
+        setStatus(null);
+      },
+    );
+  }, [entryId, removing, run]);
 
   if (!isConnected || !enabled || mediaId == null) return null;
   return {
@@ -208,13 +229,13 @@ function useBpAnilist(harborId: string, enabled: boolean): BpTracker | null {
     choices: ANILIST_ORDER.map((s) => ({ id: s, label: ANILIST_LABELS[s] })),
     set,
     remove: entryId != null ? remove : null,
-    removeQuestion: listRemovalQuestion(t, "AniList"),
+    removing,
   };
 }
 
 function useBpMal(harborId: string, enabled: boolean): BpTracker | null {
-  const t = useBpT();
   const { isConnected } = useMal();
+  const { removing, run } = useBpRemoval(harborId);
   const [malId, setMalId] = useState<number | null>(null);
   const [status, setStatus] = useState<MalListStatus | null>(null);
 
@@ -238,7 +259,7 @@ function useBpMal(harborId: string, enabled: boolean): BpTracker | null {
 
   const set = useCallback(
     (id: string) => {
-      if (malId == null) return;
+      if (malId == null || removing) return;
       const next = id as MalListStatus;
       const prev = status;
       setStatus(next);
@@ -246,17 +267,16 @@ function useBpMal(harborId: string, enabled: boolean): BpTracker | null {
         .then((saved) => setStatus(saved.status))
         .catch(() => setStatus(prev));
     },
-    [malId, status],
+    [malId, status, removing],
   );
 
-  const remove = useCallback(() => {
-    if (malId == null) return;
-    const prev = status;
-    setStatus(null);
-    void malDelete(malId).then((gone) => {
-      if (!gone) setStatus(prev);
-    });
-  }, [malId, status]);
+  const remove = useCallback(async () => {
+    if (malId == null || removing) return false;
+    return run(
+      () => malDelete(malId),
+      () => setStatus(null),
+    );
+  }, [malId, removing, run]);
 
   if (!isConnected || !enabled || malId == null) return null;
   return {
@@ -268,7 +288,7 @@ function useBpMal(harborId: string, enabled: boolean): BpTracker | null {
     choices: MAL_ORDER.map((s) => ({ id: s, label: MAL_LABELS[s] })),
     set,
     remove: status ? remove : null,
-    removeQuestion: listRemovalQuestion(t, "MyAnimeList"),
+    removing,
   };
 }
 

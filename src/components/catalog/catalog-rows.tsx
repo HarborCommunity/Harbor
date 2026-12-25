@@ -160,7 +160,13 @@ export const CatalogRows = memo(function CatalogRows({
   const display = useMemo(() => applyPageRows(shown, custom, editMode), [shown, custom, editMode]);
   const orderKeys = useMemo(() => orderedRowKeys(allKeys, custom), [allKeys, custom]);
   const titleFor = (row: CatalogRow) =>
-    row.key in custom.renamed || !isBuiltInCatalogRow(row.key) ? row.title : t(row.title);
+    row.key in custom.renamed || !isBuiltInCatalogRow(row.key)
+      ? row.title
+      : // Mood rows join two headings, "This Afternoon · Date Night".
+        row.title
+          .split(" · ")
+          .map((part) => t(part))
+          .join(" · ");
   const viewAllFor = (row: CatalogRow, title: string) =>
     row.fetcher
       ? () => openGrid({ title, fetcher: row.fetcher!, initial: row.metas, initialPage: 0 })

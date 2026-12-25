@@ -26,7 +26,7 @@ import { useBpSports } from "./sports/use-bp-sports";
 import { BpCatalogRail } from "./bp-catalog-page";
 import { recoverBpFocus } from "./use-bp-focus";
 import { bpRailSignature } from "./use-bp-row-layout";
-import { HUB_LEAGUES } from "@/lib/sports/hub-data";
+import { failedFeedLabel } from "@/lib/sports/hub-data";
 
 const BAND_TOP = "calc(var(--bp-bar-h) + clamp(20px,2.6vh,36px))";
 
@@ -137,9 +137,7 @@ function BpSportsPage() {
     sports.today,
   ]);
 
-  const brokenList = [...new Set(status.failedKeys.map((key) => key.split("@")[0]))].map((key) =>
-    key === "SOCCER_ALL" ? "Soccer" : (HUB_LEAGUES.find((l) => l.key === key)?.labelEn ?? key),
-  );
+  const brokenList = [...new Set(status.failedKeys.map(failedFeedLabel))];
   const brokenNames =
     brokenList.slice(0, 3).join(", ") + (brokenList.length > 3 ? ` +${brokenList.length - 3}` : "");
   const note = status.busy

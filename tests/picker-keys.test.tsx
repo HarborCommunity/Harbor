@@ -21,6 +21,7 @@ Object.assign(globalThis, {
   HTMLElement: dom.window.HTMLElement,
   HTMLInputElement: dom.window.HTMLInputElement,
   HTMLSelectElement: dom.window.HTMLSelectElement,
+  HTMLDialogElement: dom.window.HTMLDialogElement,
   HTMLTextAreaElement: dom.window.HTMLTextAreaElement,
   Event: dom.window.Event,
   KeyboardEvent: dom.window.KeyboardEvent,

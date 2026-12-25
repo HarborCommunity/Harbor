@@ -1,3 +1,4 @@
+import type { PlaybackContinuation } from "@/lib/playback-history";
 import type { RemotePlayback } from "@/lib/remote/protocol";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Loader2, PackageX } from "lucide-react";
@@ -46,6 +47,9 @@ export type BpStreamsProps = {
   remote?: RemotePlayback;
   autoPlay?: boolean;
   applyPreference?: boolean;
+  attempt?: number;
+  queueItemId?: string;
+  continuation?: PlaybackContinuation;
   intent?: "play" | "download";
   onClose: () => void;
   onPick?: (stream: ScoredStream) => void | Promise<void>;
@@ -124,6 +128,9 @@ export function BpStreams({
   remote,
   autoPlay,
   applyPreference = false,
+  attempt,
+  queueItemId,
+  continuation,
   intent,
   onClose,
   onPick,
@@ -153,6 +160,9 @@ export function BpStreams({
     autoPlay: autoPlay && !pick.blocked,
     resume,
     remote,
+    attempt,
+    queueItemId,
+    continuation,
     intent,
     onPick,
   });
@@ -166,7 +176,7 @@ export function BpStreams({
   const localFiles = download || switching ? [] : s.localFiles;
   const homeServerCopies = download || switching ? [] : s.homeServerCopies;
   const homeServerHealth = useMediaServerHealth(s.homeServerConnections);
-  const [homeServerError, setHomeServerError] = useState<string | null>(null);
+  const [homeServerError, setHomeServerError] = useState(false);
   const [sourceKind, setSourceKind] = useState<BpSourceKind>(() => {
     if (!applyPreference) return "all";
     if (settings.playbackSourcePreference === "local") return "local";
@@ -190,7 +200,7 @@ export function BpStreams({
         (entry) => entry.connectionId === copy.connectionId && entry.id === copy.itemId,
       );
       if (!connection || !item) return;
-      setHomeServerError(null);
+      setHomeServerError(false);
       try {
         play.openLocal(
           await createMediaServerPlayerSrc({
@@ -202,8 +212,8 @@ export function BpStreams({
             versionId: copy.version.id,
           }),
         );
-      } catch (cause) {
-        setHomeServerError(cause instanceof Error ? cause.message : String(cause));
+      } catch {
+        setHomeServerError(true);
       }
     },
     [episode, homeServerCopies, meta, play, s.homeServerConnections, s.homeServerItems, s.imdbId],
@@ -417,7 +427,12 @@ export function BpStreams({
       <BpStreamChips s={s} sourceKind={sourceKind} onSourceKind={setSourceKind} onClose={onClose} />
 
       {play.error && <BpStreamsBanner text={translatePickerError(t, play.error)} tone="error" />}
-      {homeServerError && !play.error && <BpStreamsBanner text={homeServerError} tone="error" />}
+      {homeServerError && !play.error && (
+        <BpStreamsBanner
+          text={translatePickerError(t, { kind: "play", code: "home-server-playback" })}
+          tone="error"
+        />
+      )}
       {s.error && !play.error && (
         <BpStreamsBanner text={translatePipelineErrorTransport(t, s.error)} tone="error" />
       )}

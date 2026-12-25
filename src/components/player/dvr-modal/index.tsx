@@ -49,6 +49,7 @@ export function DvrModal({
 
   return createPortal(
     <div
+      data-back-layer
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}

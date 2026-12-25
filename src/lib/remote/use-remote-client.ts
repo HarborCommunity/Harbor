@@ -72,10 +72,31 @@ export function useRemoteClient(initialHost?: string, pairingKey?: string) {
     }
   }, []);
 
+  const pending = useRef(new Map<string, (ok: boolean) => void>());
+  const sequence = useRef(0);
   const sendCommand = useCallback(
-    (command: RemoteCommand) => readyRef.current && send({ t: "cmd", command }),
+    (command: RemoteCommand, onResult?: (ok: boolean) => void) => {
+      if (!readyRef.current) return false;
+      if (!onResult) return send({ t: "cmd", command });
+      const id = String(++sequence.current);
+      if (!send({ t: "cmd", command, id })) return false;
+      const timer = setTimeout(() => pending.current.get(id)?.(false), 30000);
+      pending.current.set(id, (ok) => {
+        clearTimeout(timer);
+        pending.current.delete(id);
+        onResult(ok);
+      });
+      return true;
+    },
     [send],
   );
+
+  useEffect(() => {
+    const requests = pending.current;
+    return () => {
+      for (const finish of requests.values()) finish(false);
+    };
+  }, [status]);
 
   const disconnect = useCallback(() => {
     manualClose.current = true;
@@ -129,6 +150,7 @@ export function useRemoteClient(initialHost?: string, pairingKey?: string) {
         try {
           const msg = JSON.parse(String(ev.data)) as RemoteServerMessage;
           lastMessageRef.current = Date.now();
+          if (msg.t === "ack") pending.current.get(msg.id)?.(msg.ok);
           if (msg.t === "snapshot") {
             setUnauthorized(false);
             setSnapshot(msg.snapshot);

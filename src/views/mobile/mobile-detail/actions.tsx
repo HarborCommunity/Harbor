@@ -150,16 +150,19 @@ function ActionsSheet({
   const inWatchlist = watchlistOpt ?? watchlistBase;
   const isWatched = historyOpt ?? historyBase;
 
-  const send = (op: RemoteLibraryAction) =>
-    sendCommand({
-      action: "libraryAction",
-      metaId: meta.id,
-      metaType: meta.type,
-      name: title || meta.name,
-      poster,
-      imdbId,
-      op,
-    });
+  const send = (op: RemoteLibraryAction, onResult?: (ok: boolean) => void) =>
+    sendCommand(
+      {
+        action: "libraryAction",
+        metaId: meta.id,
+        metaType: meta.type,
+        name: title || meta.name,
+        poster,
+        imdbId,
+        op,
+      },
+      onResult,
+    );
 
   const syncServices = [trackers?.trakt ? "Trakt" : null, trackers?.simkl ? "Simkl" : null].filter(
     (name): name is string => name !== null,
@@ -271,6 +274,7 @@ function ActionsSheet({
 
         {online && trackers && (
           <TrackGroup
+            title={title || meta.name}
             trackers={trackers}
             isAnime={isAnime}
             isSeriesLike={isSeriesLike}

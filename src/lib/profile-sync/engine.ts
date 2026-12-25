@@ -9,8 +9,8 @@ import {
   resultKey,
   syncArm,
 } from "./client";
-import { readBase, saveBase } from "./base-store";
-import { ACCOUNT_KEY, BASE_PREFIX, REMOTE_PREFIX, removeKey, removeKeysWithPrefix } from "./keys";
+import { clearBases, readBase, saveBase } from "./base-store";
+import { ACCOUNT_KEY, REMOTE_PREFIX, removeKey, removeKeysWithPrefix } from "./keys";
 import { knownSyncIds, localIdFor } from "./id-map";
 import { clearAllParked, clearParked, park } from "./parked";
 import { MAX_PUSH_BYTES, MAX_WRITES_PER_PUSH, byteLength, sectionLimit } from "./limits";
@@ -88,7 +88,7 @@ export function resetSyncState(): void {
   clearQueue();
   clearAllParked();
   clearRosterSectionState();
-  removeKeysWithPrefix(BASE_PREFIX);
+  clearBases();
   removeKeysWithPrefix(REMOTE_PREFIX);
   removeKey(ACCOUNT_KEY);
   patchSyncStatus({

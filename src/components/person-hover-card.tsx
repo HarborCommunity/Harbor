@@ -1,9 +1,9 @@
+import { useT } from "@/lib/i18n";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { AwardLogo, laurelColorFor } from "@/components/icons/award-logo";
 import { Laurel } from "@/components/icons/laurel";
 import { besideAnchor } from "@/lib/beside-anchor";
-import { useT } from "@/lib/i18n";
 import { useSettings } from "@/lib/settings";
 import { IMG } from "@/lib/providers/tmdb/tmdb-client";
 import {

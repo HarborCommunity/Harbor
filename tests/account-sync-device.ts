@@ -112,6 +112,8 @@ const pins = await import("@/lib/pinned-catalogs");
 const manga = await import("@/lib/manga-progress");
 const watched = await import("@/lib/watched-by");
 const apply = await import("@/lib/settings-sync/apply-to-all");
+const backup = await import("@/lib/profile-sync/backup-payload");
+const syncedKeys = await import("@/lib/settings-sync/synced-keys");
 const parked = await import("@/lib/profile-sync/parked");
 const copy = await import("@/lib/settings-sync/copy-platform");
 const themes = await import("@/lib/custom-themes");
@@ -199,6 +201,7 @@ const ctx = {
   watched,
   apply,
   parked,
+  backup,
   copy,
   themes,
   chrome,
@@ -208,6 +211,11 @@ const ctx = {
     return settings;
   },
   set: (patch: object) => {
+    settings = { ...settings, ...patch };
+  },
+  /** A change the user made, unlike `set`, which may also be a value that went missing. */
+  edit: (patch: object) => {
+    syncedKeys.noteKeyEdits(profileId, patch);
     settings = { ...settings, ...patch };
   },
 };

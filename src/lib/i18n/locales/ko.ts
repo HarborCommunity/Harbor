@@ -2,6 +2,8 @@ import discoverWords from "./ko/discover-words";
 import playerWords from "./ko/player-words";
 import pickerWords from "./ko/picker-words";
 import sourceFailure from "./ko/source-failure";
+import interfaceFill from "./ko/interface-fill";
+import interfaceFill2 from "./ko/interface-fill-2";
 import accountSync from "./ko/account-sync";
 import letterboxd from "./ko/letterboxd";
 import profilePrivacy from "./ko/profile-privacy";
@@ -481,6 +483,8 @@ const ko: Record<string, string> = {
   ...profilePrivacy,
   ...letterboxd,
   ...accountSync,
+  ...interfaceFill,
+  ...interfaceFill2,
 };
 
 export default ko;

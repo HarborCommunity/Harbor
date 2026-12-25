@@ -298,7 +298,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     onStop: () => closePlayerRef.current(),
     isDocked: docked,
   });
-  useWakeReconnect({ bridgeRef, src, snap, activeUrlRef });
+  useWakeReconnect({ bridgeRef, src, snap, activeUrlRef, loadStateRef: mediaLoadRef });
 
   useEffect(() => {
     if (roomSnapshot.state !== "joined") return;
@@ -896,7 +896,8 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     snap.noAudio === true &&
     !noAudioDismissed &&
     !liveOverlay.isLive &&
-    settings.playerEngine !== "auto";
+    // "auto" moves on to mpv by itself, where there is one.
+    (settings.playerEngine !== "auto" || isWeb());
 
   const {
     inRoomRef,
@@ -1595,17 +1596,17 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     openPicker(src.meta, src.episode, {
       autoPlay: false,
       queueItemId: src.queueItemId,
-      startPositionMs: src.startPositionMs,
+      startPositionMs: placeMs,
     });
   }, [
     bridgeRef,
     closePlayer,
     isLocalSrc,
     openPicker,
+    placeMs,
     src.episode,
     src.meta,
     src.queueItemId,
-    src.startPositionMs,
   ]);
   const { variant: streamPillVariant, dismiss: dismissStreamPill } = useStreamPill({
     srcUrl: src.url,
@@ -1745,6 +1746,15 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     showVolumeFeedback(volumeRef.current, next);
   }, [showVolumeFeedback]);
 
+  const retrySource = () => {
+    clearSourceError();
+    openPicker(src.meta, src.episode, {
+      autoPlay: true,
+      queueItemId: src.queueItemId,
+      startPositionMs: placeMs,
+    });
+  };
+
   const onLoaderRetry = useCallback(() => {
     const b = bridgeRef.current;
     if (b) {
@@ -1882,7 +1892,8 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     gif,
     clip,
     loaderActive,
-    sourceFailed: sourceError != null,
+    sourceError,
+    retrySource,
     playerShellId: settings.playerShellId,
     shellSnap,
     snapRef,
@@ -2161,7 +2172,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
           onExit={stopWatching}
         />
       )}
-      {sourceError && !docked && (
+      {sourceError && !docked && !tenFoot && (
         <SourceErrorCard
           error={sourceError}
           onChoose={() => {
@@ -2172,14 +2183,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
               startPositionMs: placeMs,
             });
           }}
-          onRetry={() => {
-            clearSourceError();
-            openPicker(src.meta, src.episode, {
-              autoPlay: true,
-              queueItemId: src.queueItemId,
-              startPositionMs: placeMs,
-            });
-          }}
+          onRetry={retrySource}
           onLeave={() => void closePlayer()}
         />
       )}

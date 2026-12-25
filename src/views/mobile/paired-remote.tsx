@@ -66,12 +66,18 @@ export default function PairedRemote({ link, close }: { link: DeviceLink; close:
     };
   }, [link, visible]);
   const sendCommand = useCallback(
-    (cmd: RemoteCommand) => {
+    (cmd: RemoteCommand, onResult?: (ok: boolean) => void) => {
       if (!connected) return false;
       setFailed(false);
       void link.request("remote", cmd).then(
-        () => refresh.current(),
-        () => setFailed(true),
+        () => {
+          onResult?.(true);
+          refresh.current();
+        },
+        () => {
+          onResult?.(false);
+          setFailed(true);
+        },
       );
       return true;
     },

@@ -28,7 +28,7 @@ export function TorboxTab() {
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [playing, setPlaying] = useState<string | null>(null);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<{ text: string; cause: unknown } | null>(null);
   const [revision, setRevision] = useState(0);
   const key = settings.tbKey?.trim() || "";
   const playRequest = useRef<AbortController | null>(null);
@@ -37,7 +37,7 @@ export function TorboxTab() {
     setItems([]);
     setSelected(null);
     setQuery("");
-    setError("");
+    setError(null);
     setPlaying(null);
     if (!key) {
       setLoading(false);
@@ -45,14 +45,13 @@ export function TorboxTab() {
     }
     const controller = new AbortController();
     setLoading(true);
-    setError("");
+    setError(null);
     void listTorboxCloud(key, controller.signal)
       .then((result) => {
         if (!controller.signal.aborted) setItems(result);
       })
       .catch((cause) => {
-        if (!controller.signal.aborted)
-          setError(cause instanceof Error ? cause.message : t("Could not load TorBox cloud"));
+        if (!controller.signal.aborted) setError({ text: "Could not load TorBox cloud.", cause });
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
@@ -81,7 +80,7 @@ export function TorboxTab() {
     const controller = new AbortController();
     playRequest.current = controller;
     setPlaying(id);
-    setError("");
+    setError(null);
     try {
       const url = await torboxCloudLink(key, item, file, controller.signal);
       if (controller.signal.aborted) return;
@@ -95,8 +94,7 @@ export function TorboxTab() {
         suppressCloudSync: true,
       });
     } catch (cause) {
-      if (!controller.signal.aborted)
-        setError(cause instanceof Error ? cause.message : t("Could not play this file"));
+      if (!controller.signal.aborted) setError({ text: "Could not play this file.", cause });
     } finally {
       if (playRequest.current === controller) {
         playRequest.current = null;
@@ -154,7 +152,7 @@ export function TorboxTab() {
           type="button"
           onClick={() => setRevision((value) => value + 1)}
           disabled={loading}
-          title={t("Refresh")}
+          title={t("Refresh TorBox cloud")}
           className="rounded-full bg-elevated p-2.5 text-ink"
         >
           <RefreshCw size={17} className={loading ? "animate-spin" : ""} />
@@ -164,12 +162,17 @@ export function TorboxTab() {
         type="search"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
-        placeholder={selected ? t("Search files") : t("Search cloud downloads")}
+        placeholder={t(selected ? "Search files" : "Search cloud downloads")}
         className="w-full rounded-full bg-elevated/60 px-5 py-3 text-ink outline-none placeholder:text-ink-subtle"
       />
       {error && (
         <p role="alert" className="rounded-xl bg-red-500/10 p-4 text-red-300">
-          {error}
+          {t(error.text)}
+          {error.cause instanceof Error && (
+            <span className="mt-1 block text-[12.5px] opacity-75" dir="auto">
+              {t(error.cause.message)}
+            </span>
+          )}
         </p>
       )}
       {loading && (
@@ -178,11 +181,13 @@ export function TorboxTab() {
           {t("Loading TorBox cloud…")}
         </div>
       )}
-      {!loading && !visible.length && (
+      {!loading && !visible.length && !(error && !items.length) && (
         <p className="py-10 text-center text-ink-muted">
-          {selected
-            ? t("No playable video files in this download.")
-            : t("No completed downloads found.")}
+          {t(
+            selected
+              ? "No playable video files in this download."
+              : "No completed downloads found.",
+          )}
         </p>
       )}
       <div className="flex flex-col gap-2">

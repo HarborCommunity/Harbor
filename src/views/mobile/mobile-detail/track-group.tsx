@@ -1,10 +1,9 @@
+import { confirmTrackerRemoval, trackerRemovalError } from "@/lib/tracker-removal";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Ban, Check, ChevronDown, Clock, Eye, Pause, Repeat, Trash2 } from "lucide-react";
 import type { RemoteLibraryAction, RemoteTrackers } from "@/lib/remote/protocol";
 import type { RefusedCommand } from "@/lib/remote/use-remote-client";
 import { useT } from "@/lib/i18n";
-import { simklRemovalQuestion } from "@/lib/simkl/removal-question";
-import { listRemovalQuestion } from "@/lib/list-removal-question";
 import { Group, SheetRow } from "./sheet-ui";
 
 type TrackerId = "simkl" | "anilist" | "mal";
@@ -109,6 +108,7 @@ function buildRows(
 }
 
 export function TrackGroup({
+  title,
   trackers,
   isAnime,
   isSeriesLike,
@@ -116,12 +116,13 @@ export function TrackGroup({
   refused,
   send,
 }: {
+  title: string;
   trackers: RemoteTrackers;
   isAnime: boolean;
   isSeriesLike: boolean;
   reduced: boolean;
   refused?: RefusedCommand | null;
-  send: (op: RemoteLibraryAction) => boolean;
+  send: (op: RemoteLibraryAction, onResult?: (ok: boolean) => void) => boolean;
 }) {
   const t = useT();
   const rows = useMemo(
@@ -131,7 +132,7 @@ export function TrackGroup({
   const [open, setOpen] = useState<TrackerId | null>(null);
   const [chosen, setChosen] = useState<Partial<Record<TrackerId, string>>>({});
   const [note, setNote] = useState<{ id: TrackerId; text: string; ok: boolean } | null>(null);
-  const [asking, setAsking] = useState<StatusOption | null>(null);
+  const [pending, setPending] = useState(false);
   const timer = useRef(0);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   useEffect(() => {
@@ -142,23 +143,39 @@ export function TrackGroup({
 
   if (rows.length === 0) return null;
 
-  const pick = (row: TrackerRow, opt: StatusOption) => {
-    setAsking(null);
-    const sent = send(opt.op);
-    if (sent) {
-      setChosen((c) => ({ ...c, [row.id]: opt.key }));
-      setNote({
-        id: row.id,
-        text: opt.remove
-          ? t("Removed from {service}", { service: row.name })
-          : t("Saved to {service} as {status}", { service: row.name, status: t(opt.label) }),
-        ok: true,
+  const pick = async (row: TrackerRow, opt: StatusOption) => {
+    if (pending) return;
+    if (opt.remove && !(await confirmTrackerRemoval(t, title, row.name))) return;
+    const showNote = (text: string, ok: boolean) => {
+      setNote({ id: row.id, text, ok });
+      window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => setNote(null), 2200);
+    };
+    const saved = () => setChosen((c) => ({ ...c, [row.id]: opt.key }));
+    if (opt.remove) {
+      setPending(true);
+      showNote(t("Removing..."), true);
+      const sent = send(opt.op, (ok) => {
+        setPending(false);
+        if (ok) saved();
+        showNote(
+          ok
+            ? t("Removed from {service}", { service: row.name })
+            : trackerRemovalError(t, row.name),
+          ok,
+        );
       });
-    } else {
-      setNote({ id: row.id, text: t("Not connected to your computer"), ok: false });
+      if (sent) return;
+      setPending(false);
+    } else if (send(opt.op)) {
+      saved();
+      showNote(
+        t("Saved to {service} as {status}", { service: row.name, status: t(opt.label) }),
+        true,
+      );
+      return;
     }
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setNote(null), 2200);
+    showNote(t("Not connected to your computer"), false);
   };
 
   return (
@@ -168,8 +185,6 @@ export function TrackGroup({
           const isOpen = open === row.id;
           const pickedKey = chosen[row.id];
           const picked = row.options.find((o) => o.key === pickedKey);
-          const question =
-            row.name === "Simkl" ? simklRemovalQuestion(t) : listRemovalQuestion(t, row.name);
           const sub = picked
             ? picked.remove
               ? t("Not tracked")
@@ -180,10 +195,7 @@ export function TrackGroup({
               <button
                 type="button"
                 aria-expanded={isOpen}
-                onClick={() => {
-                  setAsking(null);
-                  setOpen((v) => (v === row.id ? null : row.id));
-                }}
+                onClick={() => setOpen((v) => (v === row.id ? null : row.id))}
                 className="flex w-full items-center gap-3.5 px-3 py-3 text-start transition-colors active:bg-elevated/50 motion-reduce:transition-none"
               >
                 <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-surface text-[13px] font-bold uppercase text-ink">
@@ -227,35 +239,10 @@ export function TrackGroup({
                           <Check size={18} strokeWidth={2.6} className="text-accent" />
                         ) : undefined
                       }
-                      onClick={() => (opt.remove ? setAsking(opt) : pick(row, opt))}
+                      disabled={pending}
+                      onClick={() => void pick(row, opt)}
                     />
                   ))}
-                  {asking && (
-                    <div
-                      role="alertdialog"
-                      aria-label={question.title}
-                      className="flex flex-col gap-3 px-3 pb-2 pt-1.5"
-                    >
-                      <p className="text-[13.5px] leading-relaxed text-ink">{question.message}</p>
-                      <div className="flex gap-3">
-                        <button
-                          type="button"
-                          autoFocus
-                          onClick={() => setAsking(null)}
-                          className="min-h-12 flex-1 rounded-full bg-raised px-3 text-[15px] font-semibold text-ink"
-                        >
-                          {t("Cancel")}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => pick(row, asking)}
-                          className="min-h-12 flex-1 rounded-full bg-danger px-3 text-[15px] font-semibold text-white"
-                        >
-                          {question.confirmLabel}
-                        </button>
-                      </div>
-                    </div>
-                  )}
                 </div>
               )}
             </div>

@@ -179,6 +179,7 @@ function BpTileBody({
       type="button"
       data-bp-focusable
       data-bp-tile={shape === "wide" ? "wide" : "poster"}
+      data-bp-on-art={art.url ? "" : undefined}
       data-bp-autofocus={autofocus ? "true" : undefined}
       data-bp-restore-key={meta.id}
       ref={(el) => {

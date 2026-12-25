@@ -29,6 +29,7 @@ for (const webgl of [false, true])
         "../bp-back": back,
         "../bp-hint-bar": {},
         "../bp-i18n": { useBpT: () => (s) => s },
+        "../bp-restore": { forgetBpPosition() {} },
         "../bp-safe-area": { bpOverscan: () => 0 },
         "../bp-tokens": { ensureBigPictureTokens() {} },
         "../use-bp-focus": {
@@ -101,3 +102,83 @@ for (const webgl of [false, true])
     hook.unmount();
     assert.equal(back.runBpBack(), false);
   });
+
+test("playback failure takes remote focus from Cancel and owns Select and Back", () => {
+  const actions = [];
+  const keys = new EventTarget();
+  const root = {
+    cells: [],
+    contains: (cell) => root.cells.includes(cell),
+    querySelectorAll: () => root.cells,
+    querySelector: () => root.cells[0],
+  };
+  const marked = () => root.cells.find((cell) => cell.dataset.bpFocus === "true");
+  const jsx = (tag, props) => {
+    if (tag === "button") {
+      return { dataset: {}, isConnected: true, click: props.onClick };
+    }
+    if (props.children?.[0]?.click) root.cells = props.children;
+    if (props["data-bp-root"]) props.ref.current = root;
+    return props;
+  };
+  const h = hookHarness(
+    "src/views/big-picture/player/bp-connecting.tsx",
+    "BpConnecting",
+    {
+      "react/jsx-runtime": { jsx, jsxs: jsx },
+      "react-dom": { createPortal: (body) => body },
+      "lucide-react": {},
+      "@/components/custom-artwork": {},
+      "@/components/title-logo": { TitleLogo: () => null },
+      "@/components/anime-hero/use-hero-logos": { useHeroLogos: () => ({}) },
+      "@/hooks/use-media": { useMedia: () => false },
+      "@/lib/player/local-url": { isLocalUrl: () => false },
+      "@/lib/player/playback-clock": { usePlaybackFlag: () => false },
+      "@/lib/sfx": { SFX: { click() {}, close() {} } },
+      "@/lib/title-logo": { useTitleLogo: () => null },
+      "../bp-art": { bpCardArt: () => null },
+      "../bp-back": back,
+      "../bp-i18n": { useBpT: () => (key) => key },
+      "../bp-safe-area": { bpOverscan: () => 0 },
+      "../bp-tokens": { ensureBigPictureTokens() {} },
+      "../use-bp-focus": {
+        currentBpFocus: marked,
+        setBpFocus: (next) => {
+          for (const cell of root.cells) cell.dataset.bpFocus = String(cell === next);
+        },
+      },
+      "./bp-p2p-status": { useBpP2pStatus: () => ({}), bpStageLabel: () => "" },
+    },
+    { window: keys, document: {}, getComputedStyle: () => ({ direction: "ltr" }) },
+  );
+  const props = {
+    src: { meta: { id: "a" } },
+    snap: {},
+    onCancel: () => actions.push("return"),
+    onRetry: () => actions.push("retry"),
+  };
+  const press = (key) => {
+    const event = Object.assign(new Event("keydown", { cancelable: true }), { key });
+    keys.dispatchEvent(event);
+    assert.ok(event.defaultPrevented);
+  };
+  try {
+    h.render(props);
+    const overlay = h.render({
+      ...props,
+      snap: { errorCode: "source" },
+      failure: { title: "title", detail: "detail", back: "back" },
+    });
+    assert.equal(overlay["data-bp-overlay"], "true");
+    press("Enter");
+    press("ArrowRight");
+    press("Enter");
+    press("ArrowLeft");
+    press("Enter");
+    press("Escape");
+    assert.equal(back.runBpBack(), true);
+    assert.deepEqual(actions, ["retry", "return", "retry", "return", "return"]);
+  } finally {
+    h.unmount();
+  }
+});

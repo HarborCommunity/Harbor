@@ -70,6 +70,12 @@ async function guestRows(
   };
   const known: Record<string, unknown> = {
     "@/lib/cinemeta": { topSeries: chart, topMovies: chart },
+    "@/lib/cinemeta-catalog": {
+      loadCatalogShelves: async (_: string, genres: string[]) => {
+        const [top, ...byGenre] = await Promise.all([undefined, ...genres].map(chart));
+        return { top, byGenre, failed: false };
+      },
+    },
     "@/lib/list-pager": { listPager },
     "@/lib/progressive-rows": progressiveRows,
     "@/components/catalog/catalog-rows": {

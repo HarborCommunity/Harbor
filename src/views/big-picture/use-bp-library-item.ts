@@ -1,5 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useAuth } from "@/lib/auth";
+import { localToLibraryItem } from "@/lib/continue-watching";
+import { listLocalCwMerged, localCwVersion, subscribeLocalCw } from "@/lib/local-cw";
 import { CLOUD_OK, libraryGetOne, type LibraryItem } from "@/lib/stremio";
 import { isNuvioProviderActive, resolveNuvioProfileIndex } from "@/lib/nuvio/nuvio-sync";
 import { readCachedNuvioPlaybackItems } from "@/lib/nuvio/nuvio-playback";
@@ -12,6 +14,13 @@ import { useWhoIsThere } from "@/lib/who-is-there";
 export function useBpLibraryItem(metaId: string, imdbId: string | null): LibraryItem | null {
   const { authKey } = useAuth();
   const person = useWhoIsThere();
+  const localVersion = useSyncExternalStore(subscribeLocalCw, localCwVersion);
+  // Stremio never stores anime progress, and without an account this device's own history is
+  // all there is.
+  const local = useMemo(() => {
+    const entry = listLocalCwMerged().find((e) => e.id === metaId || e.id === imdbId);
+    return entry ? localToLibraryItem(entry) : null;
+  }, [metaId, imdbId, localVersion]);
   const [item, setItem] = useState<LibraryItem | null>(null);
 
   useEffect(() => {
@@ -79,5 +88,6 @@ export function useBpLibraryItem(metaId: string, imdbId: string | null): Library
     };
   }, [authKey, person, metaId, imdbId]);
 
-  return item;
+  const newer = local && (!item || Date.parse(local._mtime) > Date.parse(item._mtime));
+  return newer ? local : item;
 }

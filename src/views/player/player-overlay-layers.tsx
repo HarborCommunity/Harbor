@@ -1,5 +1,6 @@
 import { memo, type ComponentProps, type RefObject } from "react";
 import { DrawCanvas, StrokesLayer, type Stroke } from "@/components/player/draw-canvas";
+import type { SourceError } from "./hooks/use-auto-retry";
 import { cropTransform } from "./hooks/use-video-fill";
 import type { HoldSpeed } from "./hooks/use-hold-speed";
 import { StreamSwitcher } from "@/components/player/stream-switcher";
@@ -87,7 +88,8 @@ export type PlayerOverlayLayersProps = {
   onSpeedFeedback: (rate: number) => void;
   holdSpeed: HoldSpeed;
   isLocalSrc: boolean;
-  sourceFailed: boolean;
+  sourceError: SourceError | null;
+  retrySource: () => void;
   swappingEp: boolean;
   swapResolvingKey: string | null;
   closePlayer: () => void;
@@ -310,7 +312,7 @@ export const PlayerOverlayLayers = memo(function PlayerOverlayLayers(p: PlayerOv
           snap={p.snap}
           isLocalSrc={p.isLocalSrc}
           forceShow={p.swappingEp || p.swapResolvingKey != null}
-          sourceFailed={p.sourceFailed}
+          sourceFailed={p.sourceError != null}
           onCancel={p.cancelToPicker}
           engineStats={p.engineStats}
           onShowingChange={p.setLoaderShowing}

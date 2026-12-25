@@ -16,6 +16,7 @@ export function Facts({
   baseline = false,
   className = "",
   children,
+  ...rest
 }: {
   as?: "div" | "p" | "span";
   /** From one fact to the next, as in `gap-5`. Below 3.5 the dots at the edge would show. */
@@ -28,6 +29,7 @@ export function Facts({
   if (facts.length === 0) return null;
   return (
     <Row
+      {...rest}
       className={`-mx-1 flex flex-wrap ${baseline ? "items-baseline" : "items-center"} gap-x-[var(--facts-gap)] overflow-x-clip px-1 ${className}`}
       style={{ "--facts-gap": `calc(var(--spacing) * ${gap})` } as CSSProperties}
     >

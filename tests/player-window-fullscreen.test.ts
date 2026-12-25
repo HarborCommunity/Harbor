@@ -31,6 +31,11 @@ test("macOS reports AppKit state and respects placement preferences on a refused
       },
       "@/lib/settings/load": { loadStoredSettings: () => ({ fullscreenRestorePosition: false }) },
       "@/lib/platform": { isMacDesktop: () => true, isAndroid: () => false },
+      "@/lib/player/small-window": {
+        isHarborSmall: () => false,
+        subscribeSmallWindow: () => () => {},
+        giveWindowBack: async () => {},
+      },
       "@tauri-apps/plugin-opener": {},
       "@/lib/social/external-system-opener": {},
       react: {

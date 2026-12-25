@@ -108,11 +108,11 @@ export function PrimaryCard({
       <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-ink/12 to-transparent" />
 
       <div
-        className={`grid gap-7 p-7 ${isLandscape ? "grid-cols-[320px_1fr] items-center" : "grid-cols-[224px_1fr]"}`}
+        className={`grid gap-7 p-7 max-sm:grid-cols-[minmax(0,1fr)] max-sm:gap-5 max-sm:p-4 ${isLandscape ? "grid-cols-[320px_1fr] items-center" : "grid-cols-[224px_1fr]"}`}
       >
         <div
           className={`relative overflow-hidden rounded-[16px] bg-canvas/50 ring-1 ring-edge-soft/60 ${
-            isLandscape ? "aspect-video self-center" : "aspect-[2/3]"
+            isLandscape ? "aspect-video self-center" : "aspect-[2/3] max-sm:w-40"
           }`}
         >
           {heroImage ? (

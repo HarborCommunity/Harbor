@@ -157,10 +157,11 @@ export function SeasonArcPicker({
       {menu &&
         createPortal(
           <div
+            data-back-layer
             ref={menuRef}
             onMouseDown={(e) => e.stopPropagation()}
             style={{
-              right: menu.right,
+              right: `min(${menu.right}px, calc(100vw - 18rem - 16px))`,
               top: menu.top,
               bottom: menu.bottom,
               maxHeight: menu.maxH,

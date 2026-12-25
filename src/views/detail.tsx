@@ -155,6 +155,7 @@ import { CollectionRow } from "./detail/collection-row";
 import { SharedCrewLine } from "./detail/shared-crew-line";
 import { orderByReason, useGraphReasons } from "./detail/use-graph-reasons";
 import { MediaGallery } from "./detail/media-gallery";
+import { isTvBuild } from "@/lib/platform";
 import { useTitleBackdrop } from "@/lib/title-backdrop";
 import { anilistAnimeEntry } from "@/lib/anilist/entry";
 import { htmlToText } from "@/lib/html-text";
@@ -2933,6 +2934,15 @@ function DetailContent({
           data-detail-hero
           className="harbor-bleed-stremio relative h-[78vh] min-h-[640px] overflow-hidden"
         >
+          {/* The artwork can take seconds. The poster that was just pressed is already here. */}
+          {meta.poster && !isTvBuild() && (
+            <img
+              src={meta.poster}
+              alt=""
+              aria-hidden
+              className="absolute inset-0 h-full w-full scale-110 object-cover opacity-50 blur-2xl"
+            />
+          )}
           {carouselOn ? (
             backdropPool.map((b, i) => (
               <img
@@ -2967,6 +2977,7 @@ function DetailContent({
             >
               {tagline && !loading && !detectingAnime && (
                 <p
+                  data-detail-tagline
                   className={`mb-4 text-[14px] font-medium uppercase tracking-[0.2em] ${
                     awardsInDescription
                       ? "text-white/85 [text-shadow:0_1px_12px_rgba(0,0,0,0.7)]"
@@ -2976,7 +2987,7 @@ function DetailContent({
                   {tagline}
                 </p>
               )}
-              <TitlePlate title={title} logo={logo} loading={loading} />
+              <TitlePlate title={title} logo={logo} />
               {import.meta.env.DEV && settings.metadataSourceLabels && !loading && (
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   {(

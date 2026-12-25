@@ -120,11 +120,18 @@ export function BpStatus() {
         />
       )}
       {online ? (
-        <Wifi strokeWidth={2} className="h-[clamp(14px,1.9vh,22px)] w-auto text-ink-muted" />
+        <Wifi
+          strokeWidth={2}
+          className="h-[clamp(14px,1.9vh,22px)] w-auto text-ink-muted max-[1100px]:hidden"
+        />
       ) : (
         <WifiOff strokeWidth={2} className="h-[clamp(14px,1.9vh,22px)] w-auto text-danger" />
       )}
-      {battery && !isAndroid() && <BatteryGlyph {...battery} />}
+      {battery && !isAndroid() && (
+        <span className="contents max-[1100px]:hidden">
+          <BatteryGlyph {...battery} />
+        </span>
+      )}
     </span>
   );
 }

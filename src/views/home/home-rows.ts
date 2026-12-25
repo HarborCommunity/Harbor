@@ -4,7 +4,8 @@ import {
   normalizeName,
   type AddonRow,
 } from "@/lib/addons";
-import { topMovies, topSeries, type Meta } from "@/lib/cinemeta";
+import type { Meta } from "@/lib/cinemeta";
+import { loadTopCatalog } from "@/lib/cinemeta-catalog";
 import { addonOnlyMetadata } from "@/lib/metadata-policy";
 import {
   jikanNewReleases,
@@ -138,23 +139,23 @@ export async function buildCinemetaRows() {
     sComedy,
     sCrime,
   ] = await Promise.all([
-    guard(topMovies()),
-    guard(topSeries()),
-    guard(topMovies("Drama")),
-    guard(topMovies("Comedy")),
-    guard(topMovies("Action")),
-    guard(topMovies("Sci-Fi")),
-    guard(topMovies("Thriller")),
-    guard(topMovies("Animation")),
-    guard(topMovies("Horror")),
-    guard(topMovies("Romance")),
-    guard(topMovies("Adventure")),
-    guard(topMovies("Documentary")),
-    guard(topMovies("Mystery")),
-    guard(topMovies("Fantasy")),
-    guard(topSeries("Drama")),
-    guard(topSeries("Comedy")),
-    guard(topSeries("Crime")),
+    guard(loadTopCatalog("movie")),
+    guard(loadTopCatalog("series")),
+    guard(loadTopCatalog("movie", "Drama")),
+    guard(loadTopCatalog("movie", "Comedy")),
+    guard(loadTopCatalog("movie", "Action")),
+    guard(loadTopCatalog("movie", "Sci-Fi")),
+    guard(loadTopCatalog("movie", "Thriller")),
+    guard(loadTopCatalog("movie", "Animation")),
+    guard(loadTopCatalog("movie", "Horror")),
+    guard(loadTopCatalog("movie", "Romance")),
+    guard(loadTopCatalog("movie", "Adventure")),
+    guard(loadTopCatalog("movie", "Documentary")),
+    guard(loadTopCatalog("movie", "Mystery")),
+    guard(loadTopCatalog("movie", "Fantasy")),
+    guard(loadTopCatalog("series", "Drama")),
+    guard(loadTopCatalog("series", "Comedy")),
+    guard(loadTopCatalog("series", "Crime")),
   ]);
   const make = (key: string, type: "movie" | "series", name: string, metas: Meta[]): HomeRow => ({
     key,

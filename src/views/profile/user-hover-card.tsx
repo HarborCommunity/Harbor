@@ -1,3 +1,4 @@
+import { BadgeImage } from "@/components/badge-image";
 import {
   cloneElement,
   useEffect,
@@ -292,18 +293,10 @@ function BadgeDot({ badge }: { badge: Badge }) {
       align="center"
       className="grid h-6 w-6 place-items-center"
     >
-      {badge.iconUrl ? (
-        <img
-          src={badge.iconUrl}
-          alt=""
-          draggable={false}
-          className="h-full w-full object-contain drop-shadow-[0_1px_3px_rgba(0,0,0,0.4)]"
-        />
-      ) : (
-        <span className="text-[10px] font-semibold text-ink">
-          {badge.name.charAt(0).toUpperCase()}
-        </span>
-      )}
+      <BadgeImage
+        src={badge.iconUrl}
+        className="h-full w-full object-contain drop-shadow-[0_1px_3px_rgba(0,0,0,0.4)]"
+      />
     </HoverTooltip>
   );
 }

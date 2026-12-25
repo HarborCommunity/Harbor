@@ -83,7 +83,7 @@ export function BpDetailHero({
           className="max-h-[clamp(107px,16.7vh,160px)] w-auto max-w-[min(28vw,320px)] self-start object-contain object-left rtl:object-right drop-shadow-[0_5px_22px_rgba(0,0,0,0.7)]"
         />
       ) : (
-        <h1 className="line-clamp-2 max-w-[min(36vw,410px)] font-display text-[clamp(52px,8.1vh,84px)] font-semibold leading-[1.06] tracking-[-0.028em] text-ink">
+        <h1 className="line-clamp-2 max-w-[min(58vw,900px)] font-display text-[clamp(44px,6.9vh,72px)] [overflow-wrap:anywhere] font-semibold leading-[1.06] tracking-[-0.028em] text-ink">
           {meta.name}
         </h1>
       )}

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { FormatBadge, type BadgeKind } from "@/components/format-badge";
 import { TvMenuKeys } from "@/components/tv-modal-close";
 import { useT } from "@/lib/i18n";
+import { useCloseOnBack } from "@/lib/use-close-on-back";
 import type { CustomStreamFilter } from "@/lib/streams/custom-filters";
 import type { SourceSort } from "@/lib/streams/source-sort";
 import { facetBadge } from "./filter-builder/badge-maps";
@@ -125,6 +126,7 @@ function FacetMenu({
   onPick: (value: string) => void;
 }) {
   const t = useT();
+  useCloseOnBack(open, onClose);
   const dimensionLabel = (() => {
     switch (entry.dim.key) {
       case "resolution":

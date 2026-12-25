@@ -285,7 +285,7 @@ export function BpPerson({
             message={t("Filmographies come from TMDB. Add a key in Setup to fill this page.")}
             action={t("Open Setup")}
             icon="setup"
-            onAction={() => pushBigPicture({ kind: "settings" })}
+            onAction={() => pushBigPicture({ kind: "settings", pane: "connect" })}
           />
         ),
     });

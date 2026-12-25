@@ -511,7 +511,9 @@ export function useBpSearch(filter: BpSearchFilter): BpSearchState {
   const total = bpDistinctCount(sections);
 
   const anyAddonHit = addonQueries.some((q) => q.metas.length > 0);
-  const anything = hasTitleResults || anyAddonHit;
+  // These two have a row only where they are installed; sports have none.
+  const anything =
+    hasTitleResults || !!counts.get("music") || !!counts.get("ebooks") || anyAddonHit;
 
   return {
     query,

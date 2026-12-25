@@ -98,6 +98,7 @@ export function InviteMemberModal({
 
   return createPortal(
     <div
+      data-back-layer
       className="animate-fade-in fixed inset-0 z-[240] flex items-start justify-center bg-canvas/80 p-4 pt-[12vh]"
       onClick={onClose}
     >

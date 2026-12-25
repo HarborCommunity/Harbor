@@ -42,6 +42,7 @@ export function LeaveForLive({
 
   return createPortal(
     <div
+      data-back-layer
       className="fixed inset-0 z-[175] flex items-center justify-center bg-black/60 px-6 animate-fade-in"
       onClick={onStay}
     >

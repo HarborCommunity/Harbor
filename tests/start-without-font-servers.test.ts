@@ -15,8 +15,8 @@ for (const page of ["index.html", "index-tv.html"]) {
   const html = readFileSync(new URL(`../${page}`, import.meta.url), "utf8");
 
   test(`${page} does not wait for the servers that have the fonts`, () => {
-    // A stylesheet written into the page holds back its first picture and every script.
-    assert.equal(sheets(new JSDOM(html)).length, 0);
+    // A stylesheet for the screen holds back the first picture and every script, one for paper neither.
+    for (const sheet of sheets(new JSDOM(html))) assert.equal(sheet.media, "print");
   });
 
   test(`${page} asks for the fonts all the same, and takes them when they are there`, () => {

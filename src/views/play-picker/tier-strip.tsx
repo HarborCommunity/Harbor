@@ -31,6 +31,10 @@ export function TierStrip({
   langFilterSlot?: React.ReactNode;
 }) {
   const t = useT();
+  const unknownSize = t("size unknown");
+  const instantLabel = t("Instant");
+  const cachedLabel = t("Cached");
+  const cacheLabel = t("Cache");
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-2">
@@ -52,10 +56,10 @@ export function TierStrip({
           const badgeKind = streamLeadBadge(stream, tier);
           const accent = t(streamLeadLabel(stream, tier));
           const statusLabel = trulyInstantHere
-            ? t("Instant")
+            ? instantLabel
             : cachedHere
-              ? t("Cached")
-              : t("Cache");
+              ? cachedLabel
+              : cacheLabel;
           return (
             <button
               key={tier}
@@ -82,7 +86,7 @@ export function TierStrip({
                   ) : cachedHere ? (
                     <Zap size={10} strokeWidth={2} className="text-ink-muted/70" />
                   ) : null}
-                  {statusLabel} · {sizeStr ?? t("size unknown")}
+                  {statusLabel} · {sizeStr ?? unknownSize}
                 </span>
               </div>
             </button>
@@ -143,7 +147,7 @@ function QualityDisclaimer() {
             </span>
             <p className="text-[12.5px] leading-snug text-ink-muted">
               {t(
-                "The resolution is what the addon says it is, and some addons are wrong. 1080p or 4K on a film that is still in cinemas is often a recording from the cinema. Harbor ranks clear mismatches lower. If the first source looks odd, pick another one from the list.",
+                "Each row's resolution badge is whatever the addon claimed. Some addons mislabel files: a 1080p or 4K tag on a brand-new theatrical release is often a CAM or TS rebadged. Harbor pushes obvious mismatches down the ranking, but if a top result looks suspicious, scroll the source list or pick the Theater Capture tier instead.",
               )}
             </p>
           </div>,

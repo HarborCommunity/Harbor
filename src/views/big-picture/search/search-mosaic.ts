@@ -1,3 +1,4 @@
+import { clearOf } from "@/lib/scene/css-gradient";
 import { SceneCache } from "@/lib/scene/scene-cache";
 import { activeProfileId } from "@/lib/active-profile-id";
 import { bpRingMoving, subscribeBpRingMotion } from "../bp-ring-motion";
@@ -110,7 +111,7 @@ export function prepareSearchMosaic(wall: HTMLElement, drift: boolean, posters: 
     }
     c.restore();
     const shade = c.createRadialGradient(w / 2, h * 0.45, 0, w / 2, h * 0.45, w * 0.66);
-    shade.addColorStop(0, "transparent");
+    shade.addColorStop(0, clearOf(page));
     shade.addColorStop(1, page);
     c.fillStyle = shade;
     c.fillRect(0, 0, w, h);

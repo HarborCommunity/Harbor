@@ -17,6 +17,9 @@ import { radioFilters, searchStations } from "@/lib/music/radio/directory";
 import { radioFavorites, toggleRadioFavorite } from "@/lib/music/radio/favorites";
 import { stationTrack, type Station } from "@/lib/music/radio/stations";
 
+// Opening Audio settings replaces this tab, so the search waits here for the way back.
+const searched = new Map<string, { query: string; country: string; tag: string }>();
+
 export function MusicRadio() {
   const profile = activeProfileId();
   return <RadioBrowser key={profile} profile={profile} />;
@@ -24,9 +27,9 @@ export function MusicRadio() {
 
 function RadioBrowser({ profile }: { profile: string }) {
   const t = useT();
-  const [query, setQuery] = useState("");
-  const [country, setCountry] = useState("");
-  const [tag, setTag] = useState("");
+  const [query, setQuery] = useState(() => searched.get(profile)?.query ?? "");
+  const [country, setCountry] = useState(() => searched.get(profile)?.country ?? "");
+  const [tag, setTag] = useState(() => searched.get(profile)?.tag ?? "");
   const [countries, setCountries] = useState<string[]>([]);
   const [tags, setTags] = useState<string[]>([]);
   const [favorites, setFavorites] = useState<Station[] | null>(null);
@@ -35,6 +38,10 @@ function RadioBrowser({ profile }: { profile: string }) {
   const [filterError, setFilterError] = useState(false);
   const [retry, setRetry] = useState(0);
   const name = query.trim();
+
+  useEffect(() => {
+    searched.set(profile, { query, country, tag });
+  }, [profile, query, country, tag]);
 
   useEffect(() => {
     void radioFavorites(profile).then(setFavorites);

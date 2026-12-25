@@ -196,6 +196,7 @@ export function AvatarCatalogModal({
 
   return createPortal(
     <div
+      data-back-layer
       className="animate-scrim-in fixed inset-0 z-[300] flex items-center justify-center p-4 sm:p-8"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -264,7 +265,7 @@ export function AvatarCatalogModal({
           className="hidden"
         />
 
-        <div className="relative flex min-h-0 flex-1">
+        <div className="relative flex min-h-0 flex-1 max-sm:flex-col">
           <AvatarRail
             groups={railGroups}
             section={section}
@@ -281,7 +282,7 @@ export function AvatarCatalogModal({
             onHelp={() => setHelpOpen(true)}
             onDeletePack={removePack}
           />
-          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 max-sm:px-4 max-sm:py-4">
             <div key={contentKey} className="animate-fade-in-soft flex flex-col gap-8">
               {searchResults ? (
                 searchResults.length ? (
@@ -338,7 +339,7 @@ function GroupSection({
 }) {
   return (
     <section className="flex flex-col gap-3.5">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-[11.5px] font-semibold uppercase tracking-[0.09em] text-ink-muted">
           {label}
         </h3>

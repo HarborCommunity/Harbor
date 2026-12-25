@@ -1,3 +1,4 @@
+import { confirmDialog } from "@/lib/dialog";
 import { useEffect, useState } from "react";
 import { Bookmark, Pencil, Plus, Trash2, X } from "lucide-react";
 import {
@@ -70,8 +71,8 @@ export function BookmarksPanel({
           </span>
           <button
             type="button"
-            onClick={onClose}
             aria-label={t("Close")}
+            onClick={onClose}
             className="grid h-7 w-7 place-items-center rounded-lg text-ink-subtle transition hover:bg-elevated hover:text-ink"
           >
             <X size={16} />
@@ -126,20 +127,23 @@ export function BookmarksPanel({
                   )}
                   <button
                     type="button"
+                    aria-label={t("Rename {name}", { name: bm.name })}
                     onClick={() => {
                       setEditing(bm.id);
                       setDraft(bm.name);
                     }}
-                    aria-label={t("Rename {name}", { name: bm.name })}
-                    className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-ink-subtle opacity-0 transition hover:bg-raised hover:text-ink group-hover:opacity-100"
+                    className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-ink-subtle opacity-0 transition hover:bg-raised hover:text-ink group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100 [@media(pointer:coarse)]:opacity-100"
                   >
                     <Pencil size={13} />
                   </button>
                   <button
                     type="button"
-                    onClick={() => removeMangaBookmark(pid, bm.id)}
-                    aria-label={t("Remove {name}", { name: bm.name })}
-                    className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-ink-subtle opacity-0 transition hover:bg-raised hover:text-danger group-hover:opacity-100"
+                    aria-label={t("Delete {name}", { name: bm.name })}
+                    onClick={async () => {
+                      if (await confirmDialog(t("Delete bookmark {name}?", { name: bm.name })))
+                        removeMangaBookmark(pid, bm.id);
+                    }}
+                    className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-ink-subtle opacity-0 transition hover:bg-raised hover:text-danger group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100 [@media(pointer:coarse)]:opacity-100"
                   >
                     <Trash2 size={13} />
                   </button>

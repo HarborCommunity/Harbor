@@ -53,6 +53,7 @@ export const DEFAULT: Settings = {
   playerVolumeSfx: false,
   blurComments: false,
   blurEpisodes: false,
+  syncApiKeys: true,
   tmdbKey: "",
   omdbKey: "",
   rpdbKey: "",

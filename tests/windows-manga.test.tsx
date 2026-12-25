@@ -67,7 +67,7 @@ test("Back ends the new name of a bookmark first, then closes the bookmarks", as
     await press("Enter");
     const names = [...box.querySelectorAll("button")].map((b) => b.getAttribute("aria-label"));
     assert.match(names.at(-2) ?? "", /^Rename ./);
-    assert.match(names.at(-1) ?? "", /^Remove ./);
+    assert.match(names.at(-1) ?? "", /^Delete ./);
     const pencil = [...box.querySelectorAll("button")].at(-2)!;
     await act(() => pencil.click());
     assert.ok(box.querySelector("input"));

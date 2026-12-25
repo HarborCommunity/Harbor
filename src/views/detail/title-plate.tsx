@@ -25,34 +25,18 @@ function LogoLayer({
   );
 }
 
-/** So long the name waits for the logo that usually takes its place. */
-const SLOW_MS = 2000;
-
-export function TitlePlate({
-  title,
-  logo,
-  loading,
-}: {
-  title: string;
-  logo?: string;
-  loading: boolean;
-}) {
+export function TitlePlate({ title, logo }: { title: string; logo?: string }) {
   const [failed, setFailed] = useState<Set<string>>(() => new Set());
   const active = logo && !failed.has(logo) ? logo : undefined;
   const [layers, setLayers] = useState<{ id: number; url: string }[]>([]);
   const nextId = useRef(0);
   const [settled, setSettled] = useState(false);
-  const [slow, setSlow] = useState(false);
+  const [readyLogo, setReadyLogo] = useState<string | null>(null);
 
   useEffect(() => {
     setSettled(false);
-    setSlow(false);
-    const timer = setTimeout(() => setSettled(true), 700);
-    const slowTimer = setTimeout(() => setSlow(true), SLOW_MS);
-    return () => {
-      clearTimeout(timer);
-      clearTimeout(slowTimer);
-    };
+    const timer = setTimeout(() => setSettled(true), 900);
+    return () => clearTimeout(timer);
   }, [title]);
 
   useEffect(() => {
@@ -72,9 +56,9 @@ export function TitlePlate({
       return idx > 0 ? prev.slice(idx) : prev;
     });
 
-  const hasLogo = layers.length > 0;
-
-  if (loading && !slow && !hasLogo) return <div className="min-h-[120px]" />;
+  // The logo can take seconds to be found and to arrive. The name stands in for
+  // it, after a pause long enough for a quick logo to appear without a swap.
+  const hasLogo = layers.some((l) => l.url === readyLogo);
 
   return (
     <div data-harbor-hero-title className="relative flex min-h-[120px] flex-col justify-end">
@@ -88,7 +72,10 @@ export function TitlePlate({
           key={l.id}
           url={l.url}
           title={title}
-          onReady={() => settle(l.id)}
+          onReady={() => {
+            setReadyLogo(l.url);
+            settle(l.id);
+          }}
           onFailed={() => {
             setFailed((s) => new Set(s).add(l.url));
             setLayers((prev) => prev.filter((x) => x.id !== l.id));

@@ -101,9 +101,9 @@ export function LibraryActionButton({
     setMenuOpen(false);
     if (!on && actionScope === "all") {
       const confirmed = await confirmAction({
-        title: t("Remove from all trackers?"),
+        title: t("Remove {title} from all trackers?", { title: input.name || t("Untitled") }),
         message: t(
-          "This removes the title from every connected tracker. Simkl completed or watching titles stay unchanged; AniList and MyAnimeList list progress may be removed.",
+          "This clears saved progress on AniList and MyAnimeList and removes the title from custom AniList lists. Simkl keeps titles you are watching or have finished.",
         ),
         confirmLabel: t("Remove from all trackers"),
         destructive: true,

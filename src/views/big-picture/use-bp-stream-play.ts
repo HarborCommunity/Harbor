@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ResolvingSelection } from "@/views/play-picker/use-pick-handler";
+import type { PlaybackContinuation } from "@/lib/playback-history";
 import type { Meta } from "@/lib/cinemeta";
 import { useActiveKid } from "@/lib/profiles";
 import { absoluteNumberInVideos } from "@/lib/episode-absolute";
@@ -57,10 +58,15 @@ export function useBpStreamPlay(params: {
   autoPlay?: boolean;
   resume?: boolean;
   remote?: RemotePlayback;
+  /** How many sources the player already gave up on for this title. */
+  attempt?: number;
+  queueItemId?: string;
+  continuation?: PlaybackContinuation;
   intent?: "play" | "download";
   onPick?: (s: ScoredStream) => void | Promise<void>;
 }): BpStreamPlay {
   const { meta, episode, s, autoPlay, resume, remote, intent, onPick } = params;
+  const { attempt, queueItemId, continuation } = params;
   const { settings, update } = useSettings();
   const { openPlayer } = useView();
   const kid = useActiveKid();
@@ -184,8 +190,11 @@ export function useBpStreamPlay(params: {
     (stream: ScoredStream) =>
       !!episode &&
       // A room guest's start on the host's source never tried the kept source.
-      keepSeasonLockOnAutomaticPlay(meta, episode, stream, { roomGuest: !!hostSourceForMedia }),
-    [meta, episode, hostSourceForMedia],
+      keepSeasonLockOnAutomaticPlay(meta, episode, stream, {
+        retry: (attempt ?? 0) > 0,
+        roomGuest: !!hostSourceForMedia,
+      }),
+    [meta, episode, attempt, hostSourceForMedia],
   );
   const { onPlay, abortResolve, debridDown, resetDebridDown, p2pConfirm, confirmP2p, cancelP2p } =
     usePickHandler({
@@ -193,6 +202,9 @@ export function useBpStreamPlay(params: {
       imdbId: s.imdbId,
       imdbIdVerified: s.imdbIdVerified,
       episode,
+      attempt,
+      queueItemId,
+      continuation,
       resume,
       debrids: s.debrids,
       isCached: s.isCached,
@@ -236,6 +248,7 @@ export function useBpStreamPlay(params: {
     autoActive,
     autoCandidates,
     resolving,
+    attempt,
     autoAttemptIdx,
     autoSettleReady: s.autoSettleReady,
     pipelineDone: s.done,

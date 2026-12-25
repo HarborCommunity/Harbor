@@ -12,7 +12,7 @@ import { PlayerMenuKeys } from "../menu-keys";
 import { useMenuSide } from "../menu-side";
 import { Tooltip } from "./tooltip";
 import { withHotkey } from "./hotkey-label";
-import { watchOutsideMouseDown } from "@/lib/player/overlay-dismiss";
+import { watchMenuDismiss } from "@/lib/player/overlay-dismiss";
 
 export function AspectMenu({
   mode,
@@ -35,10 +35,7 @@ export function AspectMenu({
   }, [open, onOpenChange]);
   useEffect(() => {
     if (!open) return;
-    const close = (e: MouseEvent) => {
-      if (!wrap.current?.contains(e.target as Node)) setOpen(false);
-    };
-    return watchOutsideMouseDown(close);
+    return watchMenuDismiss(wrap, () => setOpen(false));
   }, [open]);
   const aspectActive = mode !== "fit";
   const pictureActive = PICTURE_KEYS.some((k) => tweaks[k] != null && tweaks[k] !== "");
@@ -78,6 +75,7 @@ export function AspectMenu({
       </Tooltip>
       {open && (
         <div
+          data-back-layer
           data-tv-focus-scope
           className="fixed end-14 bottom-[150px] flex max-h-[calc(100vh-174px)] w-[360px] max-w-[calc(100vw-72px)] flex-col overflow-y-auto rounded-md bg-elevated shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)] animate-menu-pop"
         >

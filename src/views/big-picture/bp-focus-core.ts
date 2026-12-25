@@ -679,7 +679,12 @@ export function candidatesFor(from: HTMLElement, pool: Measured[], dir: BpDir): 
     // A page without rows has no track to stay in, but its sideways presses must not climb into the
     // nav above it. The way there is Left at the start of a row, which use-bp-focus handles itself.
     const sideways = (dir === "left" || dir === "right") && !bpInChrome(from);
-    return rankMeasured(from, sideways ? splitBpChrome(pool).page : pool, dir);
+    if (sideways) return rankMeasured(from, splitBpChrome(pool).page, dir);
+    // The highlighted cell is drawn larger, so its neighbours sit a few pixels lower. On the last
+    // row they were the only thing "below", and every Down stepped sideways.
+    const strip = from.closest<HTMLElement>("[data-bp-scroll-x]");
+    const reachable = strip ? pool.filter((m) => m.el === from || !strip.contains(m.el)) : pool;
+    return rankMeasured(from, reachable, dir);
   }
   return rankMeasured(
     from,
@@ -694,6 +699,23 @@ const LEAD_KEYS = ["label:", "bp-lead:"];
 
 export function isBpLeadKey(key: string | undefined): boolean {
   return key !== undefined && LEAD_KEYS.some((p) => key.startsWith(p));
+}
+
+/** The cell a vertical press enters a row at: the one it was left on, else its first title. */
+export function bpRowEntry(row: HTMLElement | null, cells: Measured[]): Measured | undefined {
+  const rowKey = row?.dataset.bpRowKey;
+  const wantKey = rowKey ? readBpRowPosition(railRouteKey, rowKey) : null;
+  // Landing on a lead tile every time would mean repeated Down never reaches
+  // content, so the first-card fallback steps over it. Both namespaces, from
+  // one predicate: this used to test the "label:" prefix alone, so Discover's
+  // five "bp-lead:" tiles were never skipped and every Down into a band parked
+  // on "Genres, Surprise me" rather than on a genre. Do NOT add a second
+  // string literal here when a third prefix appears; the two drifted once.
+  return (
+    (wantKey ? cells.find((c) => c.el.dataset.bpRestoreKey === wantKey) : undefined) ??
+    cells.find((c) => !isBpLeadKey(c.el.dataset.bpRestoreKey)) ??
+    cells[0]
+  );
 }
 
 export type BpRailPick = { el: HTMLElement; revert: BpRevert };
@@ -769,15 +791,7 @@ export function bpRailStep(from: HTMLElement, dir: BpDir): BpRailPick | null {
       revert();
       continue;
     }
-    let best: Measured | undefined;
-    if (wantKey) best = cells.find((c) => c.el.dataset.bpRestoreKey === wantKey);
-    // Landing on a lead tile every time would mean repeated Down never reaches
-    // content, so the first-card fallback steps over it. Both namespaces, from
-    // one predicate: this used to test the "label:" prefix alone, so Discover's
-    // five "bp-lead:" tiles were never skipped and every Down into a band parked
-    // on "Genres, Surprise me" rather than on a genre. Do NOT add a second
-    // string literal here when a third prefix appears; the two drifted once.
-    if (!best) best = cells.find((c) => !isBpLeadKey(c.el.dataset.bpRestoreKey)) ?? cells[0];
+    const best = bpRowEntry(section, cells)!;
     anchorX = best.rect.cx;
     return { el: best.el, revert };
   }
@@ -802,4 +816,50 @@ export function setBpAnchorFrom(el: HTMLElement): void {
   }
   const r = el.getBoundingClientRect();
   anchorX = r.left + r.width / 2;
+}
+
+// Long enough for a cold TMDB page on a stick, short enough that a genuinely
+// empty page stops observing rather than watching an idle subtree forever.
+const LANDING_MS = 8000;
+
+/**
+ * Puts the ring inside a surface that has just replaced the one holding it.
+ *
+ * Not a single frame: a grid can fill from the network, and on an LG the drawn
+ * grid only mounts once its width is known. One early look finds nothing to
+ * focus, and recovery then gives the ring to the tab bar. This keeps looking
+ * until it lands.
+ */
+export function landBpFocusIn(scope: () => HTMLElement | null): () => void {
+  markBpInteracted();
+  let cancel: (() => void) | undefined;
+  let observer: MutationObserver | null = null;
+  const stop = () => {
+    window.clearTimeout(give);
+    observer?.disconnect();
+    observer = null;
+    cancel?.();
+    cancel = undefined;
+  };
+  const attempt = () => {
+    cancel = undefined;
+    const root = scope();
+    if (!root) return;
+    if (currentBpFocus(root)) return stop();
+    // The mark before the pool: a header button would otherwise win by document order.
+    const seed =
+      root.querySelector<HTMLElement>("[data-bp-autofocus='true']") ?? bpFirstFocusable(root);
+    if (seed && setBpFocus(seed, { silent: true })) stop();
+  };
+  const schedule = () => {
+    if (!cancel) cancel = afterBpLayout(scope(), attempt);
+  };
+  const give = window.setTimeout(stop, LANDING_MS);
+  const root = scope();
+  if (root) {
+    observer = new MutationObserver(schedule);
+    observer.observe(root, { childList: true, subtree: true });
+  }
+  schedule();
+  return stop;
 }

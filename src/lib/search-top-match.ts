@@ -184,6 +184,17 @@ export function animeDuplicateFinder(
   };
 }
 
+function titleTopMatch(meta: Meta): NonNullable<SearchResults["topMatch"]> {
+  return {
+    kind: meta.type === "movie" ? "movie" : "series",
+    meta,
+    popularity: 0,
+    backdrop: meta.background,
+    overview: meta.description,
+    voteAverage: Number(meta.imdbRating) || undefined,
+  };
+}
+
 /** TMDB models a later anime cour as a season of the franchise, so its top match can be the older
  * series ("Bleach" for "bleach thousand"). The anime wins then, but not over a title that already
  * answers the search. */
@@ -194,7 +205,14 @@ export function topMatchWithAnime(
   titles: Meta[],
   looksAnime: (meta: Meta) => boolean,
 ): SearchResults["topMatch"] {
-  if (!anime || !configured) return configured ?? anime;
+  if (!anime) return configured;
+  if (!configured) {
+    if (sameSearchTitle(anime.meta.name, query)) return anime;
+    // Without TMDB nothing is configured, and an anime that only starts with
+    // the search would stand above the film that is named exactly that.
+    const exact = titles.find((meta) => sameSearchTitle(meta.name, query) && !looksAnime(meta));
+    return exact ? titleTopMatch(exact) : anime;
+  }
   if (sameSearchTitle(configured.meta.name, query)) return configured;
   const answers = ` ${titleKey(configured.meta.name)}`.includes(` ${titleKey(query)}`);
   if (!answers) return anime;

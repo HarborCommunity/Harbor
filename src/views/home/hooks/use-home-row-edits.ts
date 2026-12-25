@@ -4,7 +4,10 @@ import { useSettings } from "@/lib/settings";
 import {
   addListRow,
   moveShownRow,
+  moveStreamingRow,
   renameRow,
+  STREAMING_ROW,
+  type StreamingSpot,
   toggleAddonNames,
   toggleCwTop,
   toggleHeroSource,
@@ -21,16 +24,22 @@ type HomeRowEditsInput = {
   leadRows: HomeRow[];
   /** The rows "Customize home" lists, hidden ones included, in the order it shows them. */
   rows: HomeRow[];
+  streamingSpot: StreamingSpot;
 };
 
 /** The edits of "Customize home": each starts from the stored rows, never the order Home shows. */
-export function useHomeRowEdits({ leadRows, rows }: HomeRowEditsInput) {
+export function useHomeRowEdits({ leadRows, rows, streamingSpot }: HomeRowEditsInput) {
   const { settings, update } = useSettings();
   const saved = settings.homeRows;
   const save = useCallback((next: HomeRowCustomization) => update({ homeRows: next }), [update]);
   const handleMove = useCallback(
-    (key: string, delta: -1 | 1) => save(moveShownRow(saved, leadRows, rows, key, delta)),
-    [saved, leadRows, rows, save],
+    (key: string, delta: -1 | 1) =>
+      save(
+        key === STREAMING_ROW
+          ? moveStreamingRow(saved, leadRows, rows, delta, streamingSpot)
+          : moveShownRow(saved, leadRows, rows, key, delta),
+      ),
+    [saved, leadRows, rows, streamingSpot, save],
   );
   const handleToggleHidden = useCallback(
     (key: string) => save(toggleRowHidden(saved, key)),

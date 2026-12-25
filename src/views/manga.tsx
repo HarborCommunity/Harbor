@@ -330,7 +330,9 @@ export function MangaView() {
           "flex-1 overflow-y-auto overflow-x-hidden px-12 pb-16 pt-28" + (isBrowse ? "" : " hidden")
         }
       >
-        <MangaHero featured={featured} onOpen={openTitle} />
+        {(popular === null || featured.length > 0) && (
+          <MangaHero featured={featured} onOpen={openTitle} />
+        )}
         <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <button
             type="button"

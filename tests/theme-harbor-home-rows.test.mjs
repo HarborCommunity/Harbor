@@ -80,6 +80,7 @@ function harness() {
         ),
     },
     "@/components/custom-sources-row": { CustomSourcesRow: empty },
+    "@/components/streaming-rail": { StreamingRail: empty },
     "@/components/top-rank-card": { TopRankCard },
     "@/components/catalog/catalog-rows": {},
     "@/lib/platform": {

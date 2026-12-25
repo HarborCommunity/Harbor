@@ -2,6 +2,8 @@ import discoverWords from "./ja/discover-words";
 import playerWords from "./ja/player-words";
 import pickerWords from "./ja/picker-words";
 import sourceFailure from "./ja/source-failure";
+import interfaceFill from "./ja/interface-fill";
+import interfaceFill2 from "./ja/interface-fill-2";
 import accountSync from "./ja/account-sync";
 import letterboxd from "./ja/letterboxd";
 import profilePrivacy from "./ja/profile-privacy";
@@ -522,6 +524,8 @@ const ja: Record<string, string> = {
   ...profilePrivacy,
   ...letterboxd,
   ...accountSync,
+  ...interfaceFill,
+  ...interfaceFill2,
 };
 
 export default ja;

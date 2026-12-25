@@ -601,6 +601,7 @@ function criticsLoader(
       }),
     },
     "@/lib/settings": { useSettings: () => ({ settings }) },
+    "@/lib/smart-play": { smartPlayEpisode: () => undefined },
     "@/lib/view": {
       useView: () => ({
         openMeta: options.openMeta ?? (() => {}),

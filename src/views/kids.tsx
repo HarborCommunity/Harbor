@@ -183,10 +183,10 @@ export function Kids({ active = true }: { active?: boolean }) {
       />
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="font-display text-[30px] font-medium leading-tight text-white drop-shadow-[0_2px_10px_rgba(0,20,40,0.45)]">
-          Play Zone
+          {t("Play Zone")}
         </span>
         <span className="text-[15.5px] font-semibold text-white/80">
-          Games, puzzles and amazing ocean facts. Dive in!
+          {t("Games, puzzles and amazing ocean facts. Dive in!")}
         </span>
       </span>
       <img
@@ -197,7 +197,7 @@ export function Kids({ active = true }: { active?: boolean }) {
         style={{ animation: "kids-drift 8s ease-in-out infinite" }}
       />
       <span className="flex h-14 shrink-0 items-center rounded-full bg-[#ffd166] px-7 text-[17px] font-bold text-[#4a3200] transition-transform duration-150 group-hover:scale-105">
-        Let's play!
+        {t("Let's play!")}
       </span>
     </button>
   );

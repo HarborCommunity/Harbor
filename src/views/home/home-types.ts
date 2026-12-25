@@ -13,6 +13,8 @@ export type HomeRow = {
   fetcher?: (page: number) => Promise<Meta[]>;
   sourceRow?: import("@/lib/custom-sources").SourceRow;
   libraryGroups?: import("@/lib/library-groups").LibraryGroup[];
+  /** Set on the "Your Streaming" row, which shows services instead of titles. */
+  services?: import("@/lib/settings").StreamingService[];
 };
 
 export type RowSpec = {

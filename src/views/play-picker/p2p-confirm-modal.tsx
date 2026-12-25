@@ -1,3 +1,4 @@
+import { useCloseOnBack } from "@/lib/use-close-on-back";
 import { Radio, Users, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { TvMenuKeys } from "@/components/tv-modal-close";
@@ -20,6 +21,7 @@ export function P2pConfirmModal({
   onCancel: () => void;
 }) {
   const t = useT();
+  useCloseOnBack(true, onCancel);
   const [remember, setRemember] = useState(false);
   const confirmed = useRef(false);
   // StrictMode (and HMR) run an effect, its cleanup, then the effect again. Only

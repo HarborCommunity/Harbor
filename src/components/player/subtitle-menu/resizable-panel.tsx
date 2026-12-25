@@ -134,6 +134,7 @@ export function ResizableSubtitlePanel({
 
   return (
     <div
+      data-back-layer
       data-tv-focus-scope
       className={className}
       style={{ width: `${size.width}px`, height: `${size.height}px` }}

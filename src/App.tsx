@@ -35,6 +35,7 @@ import { sceneHomeEnabled, supportsSceneTheme, SuspendScene } from "@/lib/scene/
 import { StandardHome } from "@/views/home/standard-home";
 import { startIdleAway } from "@/lib/social/idle-away";
 import { hasInPageBack, requestAppBack, stepBack, subscribeInPageBack } from "@/lib/app-back";
+import { closeTopBackLayer, topBackLayer, watchBackLayers } from "@/lib/back-layer";
 import { FloatingBack } from "@/chrome/floating-back";
 import { ensureStaticHeroArt } from "@/lib/providers/anime-hero-art-static";
 import { ensureCuratedLogos } from "@/lib/curated-logos";
@@ -226,8 +227,10 @@ import {
   tvFocus,
   focusTvPageDefault,
   turnTvPage,
+  settleFocusAfterPress,
   isVisible,
 } from "@/lib/keyboard-navigation";
+import { isEditable } from "@/lib/keyboard-navigation/geometry";
 import { enterBigPicture, useBigPictureActive, useBigPictureReturn } from "@/lib/big-picture";
 import { moveMainToMonitor } from "@/lib/monitors";
 import { BpErrorBoundary } from "@/views/big-picture/bp-error-boundary";
@@ -574,6 +577,8 @@ function useViewPreloader(tmdbKey: string, suspended = false) {
 // Allow a short return from a child page before unmounting its parent view.
 const IDLE_EVICT_MS = 10 * 1000;
 const PRESSURE_EVICT_MS = 1500;
+// Back leads to these pages, so rebuilding one is something the viewer waits for.
+const STACKED_EVICT_MS = 5 * 60 * 1000;
 const UI_SCALE_MIN = 0.8;
 const UI_SCALE_MAX = 1.6;
 const UI_SCALE_STEP = 0.05;
@@ -608,7 +613,7 @@ function AfterFirstPaint({ children, delayMs = 0 }: { children: ReactNode; delay
   return ready ? <>{children}</> : null;
 }
 
-function useIdleEvict(active: boolean, pin = false, keepInactive = true): boolean {
+function useIdleEvict(active: boolean, pin = false, keepInactive = true, stacked = false): boolean {
   const visible = active || pin;
   const [alive, setAlive] = useState(visible);
   const retained = visible || (keepInactive && alive);
@@ -623,13 +628,14 @@ function useIdleEvict(active: boolean, pin = false, keepInactive = true): boolea
     let timer: ReturnType<typeof setTimeout>;
     const unsubscribe = subscribeMemoryPressure((pressure) => {
       clearTimeout(timer);
-      timer = setTimeout(() => setAlive(false), pressure ? PRESSURE_EVICT_MS : IDLE_EVICT_MS);
+      const idle = stacked ? STACKED_EVICT_MS : IDLE_EVICT_MS;
+      timer = setTimeout(() => setAlive(false), pressure ? PRESSURE_EVICT_MS : idle);
     });
     return () => {
       unsubscribe();
       clearTimeout(timer);
     };
-  }, [retained, visible]);
+  }, [retained, visible, stacked]);
   return retained;
 }
 
@@ -638,13 +644,16 @@ function useIdleEvict(active: boolean, pin = false, keepInactive = true): boolea
 function CatalogLifetime({
   active,
   keepInactive,
+  stacked = false,
   children,
 }: {
   active: boolean;
   keepInactive: boolean;
+  /** The page is below the current one, so Back returns to it. */
+  stacked?: boolean;
   children: ReactNode;
 }) {
-  return useIdleEvict(active, false, keepInactive) ? children : null;
+  return useIdleEvict(active, false, keepInactive, stacked) ? children : null;
 }
 
 function HarborMouseCursor() {
@@ -1261,30 +1270,67 @@ function Shell({ onReady }: { onReady?: () => void }) {
     };
     const sync = () => {
       // Tabs such as Manga keep their own pages, which are not in the view stack.
-      if (!bpBack && !searchOpen && !canGoBack && !hasInPageBack()) return stop();
+      if (!bpBack && !searchOpen && !canGoBack && !hasInPageBack() && !topBackLayer())
+        return stop();
       listener ??= onBackButtonPress(() => {
-        if (bpBack) void import("@/views/big-picture/bp-back").then(({ runBpBack }) => runBpBack());
-        else if (searchOpen) setSearchOpen(false);
-        else requestAppBack(canGoBack || hasBackHandlers(), goBack);
+        // The big-screen player keeps its menus on the same stack. An Escape sent into one closed
+        // it and then left the film as well.
+        if (bpBack || (bigPicture && document.querySelector("[data-bp-player-surface]")))
+          void import("@/views/big-picture/bp-back").then(({ runBpBack }) => runBpBack());
+        else {
+          // Android's Back is not a key press, so nothing else checks where the highlight went.
+          settleFocusAfterPress();
+          const leave = () => {
+            if (searchOpen) setSearchOpen(false);
+            else requestAppBack(canGoBack || hasBackHandlers(), goBack);
+          };
+          if (!closeTopBackLayer(leave)) leave();
+        }
       });
       void listener.catch(() => {});
     };
     sync();
     const unsubscribe = subscribeInPageBack(sync);
+    const unwatch = watchBackLayers(sync);
     return () => {
       unsubscribe();
+      unwatch();
       stop();
     };
   }, [touchApp, bigPicture, player, picker, canGoBack, goBack, searchOpen, setSearchOpen]);
 
+  const backFromPage = useCallback(() => {
+    // As "Back" in the source list, which ends on the title and not where playback began.
+    if (picker && !hasBackHandlers()) exitPickerToDetail(picker.meta);
+    else goBack();
+  }, [goBack, picker, exitPickerToDetail]);
+
+  // Where page navigation is switched off, Escape in the source list needs its own way out.
+  const listOnTop = topKind === "picker" && !bigPicture;
+  useEffect(() => {
+    if (!listOnTop) return;
+    let covered = false;
+    const before = () => {
+      covered = topBackLayer() !== null;
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || covered) return;
+      event.preventDefault();
+      const field = event.target instanceof HTMLElement ? event.target : null;
+      if (isEditable(field)) field?.blur();
+      else stepBack(true, backFromPage);
+    };
+    window.addEventListener("keydown", before, true);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", before, true);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [listOnTop, backFromPage]);
+
   const handleTvBack = useCallback(
-    () =>
-      stepBack(canGoBack, () => {
-        // As "Back" in the source list, which ends on the title and not where playback began.
-        if (picker && !hasBackHandlers()) exitPickerToDetail(picker.meta);
-        else goBack();
-      }),
-    [goBack, canGoBack, picker, exitPickerToDetail],
+    () => stepBack(canGoBack, backFromPage),
+    [canGoBack, backFromPage],
   );
 
   const handleTvBackToNav = useCallback(() => {
@@ -1339,7 +1385,6 @@ function Shell({ onReady }: { onReady?: () => void }) {
   useKeyboardNavigation({
     enabled: settings.tvNavigation && !playsInHarbor(player) && !bigPicture,
     wrap: false,
-    windowsFirst: true,
     onBack: handleTvBack,
     onBackToNav: handleTvBackToNav,
   });
@@ -2274,6 +2319,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
             <CatalogLifetime
               active={homeTop}
               keepInactive={mobilePreview || homeStacked || keepHomeData}
+              stacked={homeStacked && !isTvBuild()}
             >
               {!skipStandardHome && (
                 <div {...parkLayerProps(homeTop, keepHomeData || settingsOverHome)}>
@@ -2294,7 +2340,11 @@ function Shell({ onReady }: { onReady?: () => void }) {
                 </Suspense>
               </div>
             )}
-            <CatalogLifetime active={animeTop} keepInactive={stackKinds.includes("anime")}>
+            <CatalogLifetime
+              active={animeTop}
+              keepInactive={stackKinds.includes("anime")}
+              stacked={!isTvBuild()}
+            >
               <div {...layerProps(animeTop)}>
                 <Suspense fallback={null}>
                   <AnimeView active={animeTop} />
@@ -2304,6 +2354,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
             <CatalogLifetime
               active={discoverTop}
               keepInactive={mobilePreview || stackKinds.includes("discover")}
+              stacked={stackKinds.includes("discover") && !isTvBuild()}
             >
               <div {...parkLayerProps(discoverTop)}>
                 <Suspense fallback={null}>
@@ -2313,7 +2364,11 @@ function Shell({ onReady }: { onReady?: () => void }) {
                 </Suspense>
               </div>
             </CatalogLifetime>
-            <CatalogLifetime active={catalogsTop} keepInactive={stackKinds.includes("catalogs")}>
+            <CatalogLifetime
+              active={catalogsTop}
+              keepInactive={stackKinds.includes("catalogs")}
+              stacked={!isTvBuild()}
+            >
               <div {...layerProps(catalogsTop)}>
                 <Suspense fallback={null}>
                   <Profiled id="view.catalogs">
@@ -2353,7 +2408,11 @@ function Shell({ onReady }: { onReady?: () => void }) {
                 </Suspense>
               </div>
             )}
-            <CatalogLifetime active={moviesTop} keepInactive={stackKinds.includes("movies")}>
+            <CatalogLifetime
+              active={moviesTop}
+              keepInactive={stackKinds.includes("movies")}
+              stacked={!isTvBuild()}
+            >
               <div {...layerProps(moviesTop)}>
                 <Suspense fallback={null}>
                   <Profiled id="view.movies">
@@ -2369,7 +2428,11 @@ function Shell({ onReady }: { onReady?: () => void }) {
                 </Suspense>
               </div>
             )}
-            <CatalogLifetime active={showsTop} keepInactive={stackKinds.includes("shows")}>
+            <CatalogLifetime
+              active={showsTop}
+              keepInactive={stackKinds.includes("shows")}
+              stacked={!isTvBuild()}
+            >
               <div {...layerProps(showsTop)}>
                 <Suspense fallback={null}>
                   <Shows active={showsTop} />
@@ -2804,13 +2867,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
             )}
           </div>
         </div>
-        {mobileNavigationVisible && (
-          <MobileDesktopNavigation
-            preloadView={preloadMobileView}
-            openRemote={() => setView("devices")}
-            destination=""
-          />
-        )}
+        {mobileNavigationVisible && <MobileDesktopNavigation preloadView={preloadMobileView} />}
         {!kid && <PairedDestination key={activeProfile?.id ?? null} />}
         {!touchApp && <GameLibraryDock visible={quickLibraryVisible && !gamesTop} />}
         {player && (
@@ -2825,7 +2882,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
             </Suspense>
           </BpErrorBoundary>
         )}
-        <CustomCodeMount />
+        <CustomCodeMount phone={mobilePreview} />
         <ThemeChromeBridge />
         <WebhookLoopMount />
         <SportsReminderLoop />

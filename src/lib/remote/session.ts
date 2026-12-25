@@ -232,9 +232,10 @@ export function setPreferredRemoteTarget(target: RemoteTarget): void {
 
 function episodeFromSrc(src: PlayerSrc | null): RemoteEpisodeRef | null {
   if (!src?.episode) return null;
+  // Only ever shown, so numbered as the title page numbers it.
   return {
-    season: src.episode.season,
-    episode: src.episode.episode,
+    season: src.episode.imdbSeason ?? src.episode.season,
+    episode: src.episode.imdbEpisode ?? src.episode.episode,
     name: src.episode.name,
   };
 }

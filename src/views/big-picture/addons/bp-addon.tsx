@@ -5,6 +5,7 @@ import { hostOf } from "@/lib/addons-store/reorder";
 import { useProxiedImageSrc } from "@/lib/remote-image-proxy";
 import { SFX } from "@/lib/sfx";
 import { useBpT } from "../bp-i18n";
+import { BpEmptyState } from "../bp-empty";
 import { BpMediaGrid } from "../bp-media-grid";
 import { useBpEntryState } from "../bp-view-state";
 import { BP_POSTER_COLUMNS } from "../bp-grid";
@@ -47,10 +48,15 @@ export function BpAddon({
   onSelect: (m: Meta) => void;
 }) {
   const t = useBpT();
-  const { catalogs, loading: manifestLoading } = useBpAddonCatalogs(base);
+  const {
+    catalogs,
+    loading: manifestLoading,
+    manifestError,
+    retry: retryManifest,
+  } = useBpAddonCatalogs(base);
   const [pickedKey, setPickedKey] = useBpEntryState("addonCatalog", "");
   const picked = catalogs.find((c) => c.key === pickedKey) ?? catalogs[0];
-  const { metas, loading, loadMore, done } = useBpAddonFeed(picked?.cursor);
+  const { metas, loading, loadMore, done, failed, retry } = useBpAddonFeed(picked?.cursor);
 
   const empty = !manifestLoading && catalogs.length === 0;
 
@@ -114,7 +120,7 @@ export function BpAddon({
         title={name + " · " + (picked?.name ?? "")}
         metas={loading || manifestLoading ? [] : metas}
         onSelect={onSelect}
-        more={done ? undefined : loadMore}
+        more={done || failed ? undefined : loadMore}
       >
         <div
           data-bp-scroll-y
@@ -126,6 +132,12 @@ export function BpAddon({
         >
           {loading || manifestLoading ? (
             <BpAddonSkeleton />
+          ) : manifestError || (failed && !metas.length) ? (
+            <BpEmptyState
+              message={t("Could not load {name}. Try again.", { name: picked?.name ?? name })}
+              action={t("Try again")}
+              onAction={manifestError ? retryManifest : retry}
+            />
           ) : metas.length > 0 ? (
             <div
               data-bp-grid
@@ -171,6 +183,22 @@ export function BpAddon({
           )}
         </div>
       </BpMediaGrid>
+      {failed && metas.length > 0 && (
+        <div data-bp-row className="flex shrink-0 items-center justify-center gap-4 text-ink">
+          <span role="status">
+            {t("Could not load {name}. Try again.", { name: picked?.name ?? name })}
+          </span>
+          <button
+            type="button"
+            data-bp-focusable
+            data-bp-chip
+            className={CHIP + " border border-[var(--bp-edge)]"}
+            onClick={retry}
+          >
+            {t("Try again")}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

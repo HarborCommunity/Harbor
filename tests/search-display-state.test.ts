@@ -60,7 +60,7 @@ test("every kind of result the panel draws counts as a match", () => {
     const state = getSearchDisplayState({ ...empty, [list]: [{ id: "1" }] }, "dune", "done");
     assert.equal(state.hasResults, true, list);
     assert.equal(state.noResults, false, list);
-    // Big Picture has no rows for these three.
+    // Big Picture asks for its own rows of these three.
     const elsewhere = ["music", "ebooks", "sports"].includes(list);
     assert.equal(state.hasTitleResults, !elsewhere, list);
   }

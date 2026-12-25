@@ -84,7 +84,7 @@ const isSpecialRow = (key: string) => key.startsWith("special:");
 
 export function Discover({ active = true }: { active?: boolean }) {
   const scrollRef = useRef<HTMLElement>(null);
-  useScrollMemory("discover", scrollRef, active);
+  useScrollMemory("discover", scrollRef, active, false, { rowsArriveLater: true });
 
   const settings = useTmdbPageSettings();
   const contentDrag = useContentDrag();

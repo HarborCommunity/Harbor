@@ -18,6 +18,7 @@ import {
 } from "@/lib/providers/tmdb";
 import { useT } from "@/lib/i18n";
 import { useSettings } from "@/lib/settings";
+import { smartPlayEpisode } from "@/lib/smart-play";
 import { useView } from "@/lib/view";
 import { openUrl } from "@/lib/window";
 import { CastChip } from "./critics-pick/cast-chip";
@@ -531,7 +532,7 @@ export function CriticsPick({ meta, title }: { meta: Meta; title?: string }) {
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                openPicker(meta);
+                openPicker(meta, smartPlayEpisode(meta), { autoPlay: settings.instantPlay });
               }}
               className="rounded-full bg-ink px-6 py-2 text-[13px] font-semibold text-canvas transition-colors duration-200 hover:bg-ink/90"
             >

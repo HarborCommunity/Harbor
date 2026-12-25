@@ -1,5 +1,5 @@
 import { musicVideosAvailable } from "@/lib/music/phone-limits";
-import { usesAndroidMpv, isMobileDesktopPreview, isWeb, isWebOsTv } from "@/lib/platform";
+import { usesAndroidMpv, isWeb, isWebOsTv } from "@/lib/platform";
 import { MusicPreview } from "./music/music-preview";
 import { HoverTooltip } from "@/components/hover-tooltip";
 import { MusicQuickListenIcon } from "@/components/music/music-quick-listen-icon";
@@ -169,7 +169,7 @@ function MusicPage({ active }: { active: boolean; shellBackAvailable?: boolean }
 
 function MusicViewContent({ active }: { active: boolean }) {
   const t = useT();
-  const browserPreview = isMobileDesktopPreview() && isWeb();
+  const browserPreview = isWeb();
   useMusicSourceConsent();
   const player = useMusicPlayback();
   const { openSourcePicker } = useMusicSourcePicker();

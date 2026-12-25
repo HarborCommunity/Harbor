@@ -166,6 +166,7 @@ export function AnchoredMenu({
       {backdrop && <div className="fixed inset-0 z-[300]" onMouseDown={onClose} />}
       <div
         ref={menuRef}
+        data-back-layer
         data-tv-focus-scope
         data-anchored-up={pos?.up || undefined}
         className={`fixed z-[310] flex flex-col ${fitContent ? "overflow-y-auto" : ""}`}

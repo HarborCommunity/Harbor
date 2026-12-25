@@ -1335,9 +1335,9 @@ const ServerCard = memo(function ServerCard({
           <p className="truncate text-[11.5px] text-ink-subtle">
             {card.meta.releaseInfo ?? ""}
             {card.title.kind === "series"
-              ? ` · ${card.title.episodeCount} episodes`
+              ? ` · ${t("{n} episodes", { n: card.title.episodeCount })}`
               : card.title.versionCount > 1
-                ? ` · ${card.title.versionCount} versions`
+                ? ` · ${t("{n} versions", { n: card.title.versionCount })}`
                 : ""}
           </p>
         </button>

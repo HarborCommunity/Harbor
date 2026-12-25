@@ -57,6 +57,10 @@
   padding: 10px var(--xf-gap) 110px;
   gap: 60px;
 }
+/* The section links stop below the fixed top bar. */
+.christmas-rows.xf-rows [id^="xf-"] {
+  scroll-margin-block-start: 104px;
+}
 .xf-launch {
   display: flex;
   gap: 14px;
@@ -521,7 +525,7 @@
 .xf-special:hover {
   background: color-mix(in srgb, var(--xf-surface) 80%, var(--color-ink));
 }
-@container christmas-festival(max-width:1000px) {
+@container christmas-festival (max-width:1000px) {
   .xf-postcards,
   .xf-specials {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -533,7 +537,7 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
-@container christmas-festival(max-width:650px) {
+@container christmas-festival (max-width:650px) {
   .xf-night,
   .xf-makers,
   .xf-reading-shelves,

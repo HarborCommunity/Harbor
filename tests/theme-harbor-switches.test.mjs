@@ -74,7 +74,10 @@ const menus = {
     useSettings: () => ({ settings: { playerShaders: { one: { dir: "shaders" } } } }),
   },
   "@/lib/player/anime4k-modes": { ANIME4K_MODES: [] },
-  "@/lib/player/overlay-dismiss": { watchOutsideMouseDown: () => () => {} },
+  "@/lib/player/overlay-dismiss": {
+    watchOutsideMouseDown: () => () => {},
+    watchMenuDismiss: () => () => {},
+  },
   "@/lib/player/shader-catalog": { SHADER_CATALOG: [{ id: "one", name: "One" }] },
   "@/views/player/hooks/use-anime4k": { smartPictureOn: () => false },
   "../menu-side": { useMenuSide: () => ({ measure() {} }) },

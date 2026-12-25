@@ -2047,7 +2047,7 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
   {
     label: "Custom regex badge rules",
     section: "badges",
-    tab: "badges",
+    tab: "rules",
     anchorTitle: "Custom rules",
     keywords: ["regex badge", "pattern badge", "custom rule", "badge rule", "match stream name"],
   },
@@ -10303,7 +10303,7 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
   {
     label: "Test badge rules (Try it)",
     section: "badges",
-    tab: "badges",
+    tab: "rules",
     anchorTitle: "Custom rules",
     keywords: [
       "test badge",
@@ -11706,9 +11706,13 @@ function SearchField({
           placeholder={t("Search settings")}
           aria-describedby="settings-search-mode"
           className={NAV_FIELD_INPUT}
+          data-escape-clears
           onKeyDown={(e) => {
             if (e.key === "Enter") onSubmit();
-            else if (e.key === "Escape") setQuery("");
+            else if (e.key === "Escape" && query) {
+              e.stopPropagation();
+              setQuery("");
+            }
           }}
         />
         {query && (

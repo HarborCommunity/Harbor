@@ -1,3 +1,5 @@
+import { confirmTrackerRemoval, trackerRemovalError } from "@/lib/tracker-removal";
+import { emitListToast } from "@/components/lists/list-toast";
 import { Check, ChevronDown, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import anilistLogo from "@/assets/anilist.png";
@@ -33,8 +35,6 @@ import {
   type WatchlistStatus,
 } from "@/lib/simkl/list-status";
 import { useSimkl } from "@/lib/simkl/provider";
-import { confirmSimklRemoval } from "@/lib/simkl/removal-question";
-import { confirmListRemoval } from "@/lib/list-removal-question";
 import type { SimklTarget } from "@/lib/simkl/types";
 import traktLogo from "@/assets/trakt.png";
 import publicmetadbLogo from "@/assets/publicmetadb.svg";
@@ -133,10 +133,12 @@ function StatusRow({
 
 export function SimklMenuItems({
   harborId,
+  title,
   type,
   onAction,
 }: {
   harborId: string;
+  title: string;
   type: "movie" | "series";
   onAction: () => void;
 }) {
@@ -210,11 +212,14 @@ export function SimklMenuItems({
           <StatusRow
             label={t("Remove from list")}
             danger
-            onClick={() => {
-              void confirmSimklRemoval(t)
-                .then((confirmed) => (confirmed ? clearSimklStatus(target) : undefined))
-                .catch(() => {});
-              onAction();
+            onClick={async () => {
+              if (!(await confirmTrackerRemoval(t, title, "Simkl"))) return;
+              try {
+                await clearSimklStatus(target);
+                onAction();
+              } catch {
+                emitListToast(trackerRemovalError(t, "Simkl"), "error");
+              }
             }}
           />
         </>
@@ -224,7 +229,15 @@ export function SimklMenuItems({
 }
 
 /** Keep the MyAnimeList actions reachable when the detail hero moves into overflow. */
-export function MalMenuItems({ harborId, onAction }: { harborId: string; onAction: () => void }) {
+export function MalMenuItems({
+  harborId,
+  title,
+  onAction,
+}: {
+  harborId: string;
+  title: string;
+  onAction: () => void;
+}) {
   const t = useT();
   const { isConnected } = useMal();
   const trackerStatusVersion = useTrackerStatusVersion();
@@ -290,7 +303,7 @@ export function MalMenuItems({ harborId, onAction }: { harborId: string; onActio
   };
 
   const remove = async () => {
-    if (busy || !(await confirmListRemoval(t, "MyAnimeList"))) return;
+    if (busy || !(await confirmTrackerRemoval(t, title, "MyAnimeList"))) return;
     setBusy(true);
     const previous = status;
     setStatus(null);
@@ -302,6 +315,7 @@ export function MalMenuItems({ harborId, onAction }: { harborId: string; onActio
       onAction();
     } catch {
       setStatus(previous);
+      emitListToast(trackerRemovalError(t, "MyAnimeList"), "error");
     } finally {
       setBusy(false);
     }
@@ -345,9 +359,11 @@ export function MalMenuItems({ harborId, onAction }: { harborId: string; onActio
 
 export function AnilistMenuItems({
   harborId,
+  title,
   onAction,
 }: {
   harborId: string;
+  title: string;
   onAction: () => void;
 }) {
   const t = useT();
@@ -449,7 +465,8 @@ export function AnilistMenuItems({
   };
 
   const remove = async () => {
-    if (busy || entryId == null || !(await confirmListRemoval(t, "AniList"))) return;
+    if (busy || entryId == null) return;
+    if (!(await confirmTrackerRemoval(t, title, "AniList"))) return;
     const before = status;
     const removedEntryId = entryId;
     setBusy(true);

@@ -149,19 +149,20 @@ function MetaPills({
   genres: string[];
   availability: { local: boolean; providers: MediaServerProvider[] };
 }) {
+  const t = useT();
   return (
     <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2">
       {year && <Pill>{year}</Pill>}
       {availability.local && (
         <Pill>
-          <span aria-label="In your local library">
+          <span aria-label={t("In your local library")}>
             <LocalLibraryBrand className="h-[18px] w-[18px]" />
           </span>
         </Pill>
       )}
       {availability.providers.map((provider) => (
         <Pill key={provider}>
-          <span aria-label={`Available in ${mediaServerProviderName(provider)}`}>
+          <span aria-label={t("Available in {name}", { name: mediaServerProviderName(provider) })}>
             <MediaServerBrand
               provider={provider}
               name={mediaServerProviderName(provider)}

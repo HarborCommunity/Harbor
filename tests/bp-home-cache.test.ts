@@ -56,6 +56,7 @@ test("paginated shelves persist data without the live callback", async () => {
 test("Big Picture drops all old shelves when the policy changes, and those of the account when it does", async () => {
   const settings = { hideContent: { adult: false } };
   let authKey = "first";
+  let offline = false;
   const keys: string[] = [];
   const snapshot = { rows: [{ key: "startup", metas: [] }], hero: [] };
   const h = hookHarness("src/views/big-picture/use-bp-catalog.ts", "useBpCatalog", {
@@ -64,7 +65,10 @@ test("Big Picture drops all old shelves when the policy changes, and those of th
     "@/lib/auth": { useAuth: () => ({ authKey }) },
     "@/lib/settings": { useSettings: () => ({ settings }) },
     "@/views/home/home-rows": {
-      buildCinemetaRows: async () => ({ rows: [{ key: "live", metas: [] }], hero: [] }),
+      buildCinemetaRows: async () => {
+        if (offline) throw new Error("offline");
+        return { rows: [{ key: "live", metas: [] }], hero: [] };
+      },
       isStreamingServiceRow: () => false,
       mergeRows: (rows: unknown[], addons: unknown[]) => [...rows, ...addons],
     },
@@ -75,7 +79,8 @@ test("Big Picture drops all old shelves when the policy changes, and those of th
     },
     "@/lib/recent-failures": { recentFailures },
     "@/lib/addons": {
-      loadAddonRows: async (account: string) => [{ key: "of-" + account, metas: [] }],
+      loadAddonRows: async (account: string) =>
+        offline ? [] : [{ key: "of-" + account, metas: [] }],
     },
     "@/lib/home-customization": { applyHomeRowCustomization: (rows: unknown[]) => rows },
     "@/lib/anime-hide": { useHideAnimeRows: (rows: unknown[]) => rows },
@@ -104,5 +109,18 @@ test("Big Picture drops all old shelves when the policy changes, and those of th
   assert.equal(keys[1], keys[2]);
   await flushPromises();
   assert.deepEqual(shown(), ["live", "of-second"]);
+
+  offline = true;
+  settings.hideContent.adult = false;
+  h.render();
+  await flushPromises();
+  const failure = h.render();
+  assert.deepEqual([failure.rows, failure.failed, failure.loading], [[], true, false]);
+  offline = false;
+  failure.retry();
+  h.render();
+  await flushPromises();
+  assert.deepEqual(shown(), ["live", "of-second"]);
+  assert.equal(h.render().failed, false);
   h.unmount();
 });

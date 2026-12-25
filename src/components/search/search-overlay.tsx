@@ -21,7 +21,7 @@ import { SportsRow } from "./sports-row";
 import { CharacterGroup } from "./character-group";
 import { EmptyState } from "./empty-state";
 import { LiveTvRow } from "./live-tv-row";
-import { TopMatch } from "./top-match";
+import { TopMatch, TopMatchPlaceholder } from "./top-match";
 import { CollectionHitsRow } from "./collection-pane";
 import { ExplorePane, type ExploreFrame } from "./explore-pane";
 import { PersonTopMatch } from "./person-top-match";
@@ -45,6 +45,7 @@ import { useFrozenBackdrop } from "@/lib/scene/scene-page";
 import { useSettings } from "@/lib/settings";
 import { isMobilePhoneLayout } from "@/lib/platform";
 import { pushBackHandler } from "@/lib/back-intercept";
+import { topBackLayer } from "@/lib/back-layer";
 import { useExitPresence } from "@/lib/use-exit-presence";
 import { useWindowFullscreen } from "@/lib/use-window-fullscreen";
 import { isMagnetInput, isDirectVideoUrl } from "@/lib/torrent/magnet";
@@ -106,7 +107,9 @@ export function SearchOverlay() {
     setFiltersOpen(false);
   }, [query]);
   useEffect(() => {
-    if (!open) setFiltersOpen(false);
+    if (open) return;
+    setFiltersOpen(false);
+    setGuideOpen(false);
   }, [open]);
   const { mounted, closing } = useExitPresence(open, 150);
   // The destination has its own entrance. Take the result tree out of the
@@ -187,7 +190,11 @@ export function SearchOverlay() {
     if (mobile) inputRef.current?.focus({ preventScroll: true });
     const id = mobile
       ? undefined
-      : window.setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 30);
+      : window.setTimeout(() => {
+          inputRef.current?.focus({ preventScroll: true });
+          // The last search is still there; typing replaces it.
+          inputRef.current?.select();
+        }, 30);
     document.body.style.overflow = "hidden";
     return () => {
       if (id !== undefined) window.clearTimeout(id);
@@ -237,6 +244,8 @@ export function SearchOverlay() {
     const onKey = (e: KeyboardEvent) => {
       if (document.activeElement?.closest("[data-harbor-context-layer]")) return;
       if (e.key !== "Escape") return;
+      // A guide or picker opened from Search closes first and leaves Search open.
+      if (topBackLayer()?.matches("[data-search-overlay]") === false) return;
       e.preventDefault();
       e.stopPropagation();
       handleModalClose();
@@ -427,7 +436,7 @@ export function SearchOverlay() {
       addonPills.filter((addon) => addon.count > 0).length >=
       2;
   const visibleTopMatch = mediaFilter === "all" && !personMatch ? currentResults?.topMatch : null;
-  const includeOtherResults = !mobile || mediaFilter === "all";
+  const includeOtherResults = mediaFilter === "all";
 
   return createPortal(
     <div
@@ -524,14 +533,14 @@ export function SearchOverlay() {
                     }
                     return;
                   }
-                  if (personMatch) {
+                  if (personMatch && includeOtherResults) {
                     e.preventDefault();
                     pushExplore({ kind: "person", id: personMatch.id, name: personMatch.name });
                     return;
                   }
-                  if (currentResults?.topMatch) {
+                  if (visibleTopMatch) {
                     e.preventDefault();
-                    const meta = currentResults.topMatch.meta;
+                    const meta = visibleTopMatch.meta;
                     commit();
                     openMeta(meta);
                   }
@@ -762,8 +771,12 @@ export function SearchOverlay() {
                               pushExplore({ kind: "person", id: p.id, name: p.name })
                             }
                           />
+                        ) : mediaFilter !== "all" ? null : !currentResults.topMatch ? (
+                          status === "loading" &&
+                          currentResults.movies.length + currentResults.series.length > 0 && (
+                            <TopMatchPlaceholder />
+                          )
                         ) : (
-                          mediaFilter === "all" &&
                           currentResults.topMatch && (
                             <TopMatch
                               match={currentResults.topMatch}
@@ -942,10 +955,11 @@ function LoadingRows() {
 }
 
 function Hint() {
+  const t = useT();
   return (
     <span className="hidden shrink-0 items-center gap-1 text-[11px] font-medium uppercase tracking-[0.16em] text-ink-subtle sm:flex">
       <kbd className="rounded-md border border-edge-soft bg-canvas/60 px-1.5 py-0.5 font-mono text-[10px] text-ink-muted">
-        Esc
+        {t("Esc")}
       </kbd>
     </span>
   );

@@ -2,6 +2,8 @@ import discoverWords from "./zh/discover-words";
 import playerWords from "./zh/player-words";
 import pickerWords from "./zh/picker-words";
 import sourceFailure from "./zh/source-failure";
+import interfaceFill from "./zh/interface-fill";
+import interfaceFill2 from "./zh/interface-fill-2";
 import accountSync from "./zh/account-sync";
 import letterboxd from "./zh/letterboxd";
 import profilePrivacy from "./zh/profile-privacy";
@@ -470,6 +472,8 @@ const zh: Record<string, string> = {
   ...profilePrivacy,
   ...letterboxd,
   ...accountSync,
+  ...interfaceFill,
+  ...interfaceFill2,
 };
 
 export default zh;

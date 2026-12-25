@@ -3,8 +3,11 @@ const accountSync: Record<string, string> = {
   "The same Harbor on every device you sign in on.":
     "Lo stesso Harbor su ogni dispositivo a cui accedi.",
   "Sync this device": "Sincronizza questo dispositivo",
-  "Keeps profiles, lists, reading progress and settings the same on all your devices. Passwords, API keys, service sign-ins and profile PINs never leave this device.":
-    "Mantiene uguali profili, liste, avanzamento di lettura e impostazioni su tutti i tuoi dispositivi. Password, chiavi API, accessi ai servizi e PIN dei profili non lasciano mai questo dispositivo.",
+  "Keeps profiles, lists, reading progress and settings the same on all your devices. Passwords, debrid and AI keys, service sign-ins and profile PINs never leave this device.":
+    "Mantiene uguali profili, elenchi, progressi di lettura e impostazioni su tutti i tuoi dispositivi. Password, chiavi debrid e IA, accessi ai servizi e PIN dei profili non lasciano mai questo dispositivo.",
+  "Sync API keys": "Sincronizza le chiavi API",
+  "Shares your keys for TMDB, ratings, subtitles and similar services with your other devices through your Harbor account. Turning this off removes them from the account, not from your devices.":
+    "Condivide le tue chiavi per TMDB, valutazioni, sottotitoli e servizi simili con gli altri tuoi dispositivi tramite il tuo account Harbor. Disattivandolo vengono rimosse dall'account, non dai tuoi dispositivi.",
   "devices.syncPairings": "Associa automaticamente i miei dispositivi",
   "devices.syncPairingsHint":
     "I dispositivi collegati al tuo account Harbor si associano tra loro. Si connettono quando sono sulla stessa rete.",
@@ -46,6 +49,7 @@ const accountSync: Record<string, string> = {
   "Some lists are too long to sync. They stay on this device.":
     "Alcune liste sono troppo lunghe da sincronizzare. Restano su questo dispositivo.",
   "Pair my devices automatically": "Associa automaticamente i miei dispositivi",
+  "devices.unpaired": "Non più associato. Dimenticalo, poi associalo di nuovo.",
   "devices.connectionsOff": "Connessioni disattivate",
   "devices.accountPaired": "Associato tramite il tuo account Harbor",
   "devices.accountPairedOn": "Associato tramite il tuo account Harbor il {date}",

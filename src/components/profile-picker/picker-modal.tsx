@@ -40,6 +40,7 @@ export function ProfilePickerModal() {
     pickerOpen,
     pickerView,
     pickerOverCurfew,
+    pickerCancellable,
     setPickerView,
     selectProfile,
     closePicker,
@@ -144,7 +145,8 @@ export function ProfilePickerModal() {
 
   const goList = () => setPickerView({ kind: "list" });
   const finishEditor = () => (cameFromList ? goList() : closePicker());
-  const showClose = pickerView.kind === "create" || pickerView.kind === "edit";
+  const editing = pickerView.kind === "create" || pickerView.kind === "edit";
+  const showClose = editing || (pickerView.kind === "list" && pickerCancellable);
   const isUnlock = pickerView.kind === "unlock" || pickerView.kind === "unlock-for-edit";
 
   const proceedSelect = (id: string) => {
@@ -263,7 +265,7 @@ export function ProfilePickerModal() {
             }
           }
           if (isBackKey(e.nativeEvent) && !target.closest("[data-search-editing]")) {
-            if (showClose && e.currentTarget.querySelector("[data-profile-editor]")) {
+            if (editing && e.currentTarget.querySelector("[data-profile-editor]")) {
               e.preventDefault();
               e.stopPropagation();
               finishEditor();
@@ -271,14 +273,14 @@ export function ProfilePickerModal() {
               e.preventDefault();
               e.stopPropagation();
               goList();
-            } else if (pickerOverCurfew) {
+            } else if (showClose || pickerOverCurfew) {
               e.preventDefault();
               e.stopPropagation();
               closePicker();
             }
           }
         }}
-        className={`relative flex max-h-[calc(100vh-3rem)] w-full ${isUnlock ? "max-w-[440px]" : "max-w-[860px]"} flex-col outline-none animate-picker-in ${showClose ? "rounded-xl bg-canvas ring-1 ring-edge-soft" : ""}`}
+        className={`relative flex max-h-[calc(100vh-3rem)] w-full ${isUnlock ? "max-w-[440px]" : "max-w-[860px]"} flex-col outline-none animate-picker-in ${editing ? "rounded-xl bg-canvas ring-1 ring-edge-soft" : ""}`}
       >
         <KawaiiBunny />
         {(showClose || pickerOverCurfew) && (
@@ -287,7 +289,7 @@ export function ProfilePickerModal() {
             data-tv-modal-close={pickerOverCurfew && pickerView.kind === "list" ? "" : undefined}
             onClick={closePicker}
             aria-label={t("common.close")}
-            className="absolute end-3 top-3 z-20 flex h-11 w-11 items-center justify-center rounded-full bg-canvas/70 text-ink-muted ring-1 ring-edge-soft backdrop-blur transition-colors hover:bg-elevated hover:text-ink"
+            className={`${editing ? "absolute end-3 top-3" : "fixed end-5 top-[max(4rem,calc(env(safe-area-inset-top)+1rem))]"} z-20 flex h-11 w-11 items-center justify-center rounded-full bg-canvas/70 text-ink-muted ring-1 ring-edge-soft backdrop-blur transition-colors hover:bg-elevated hover:text-ink`}
           >
             <X size={16} strokeWidth={2.4} />
           </button>
@@ -841,7 +843,7 @@ function NuvioProfileTile({
             type="button"
             onClick={onEdit}
             aria-label={t("Edit {name}", { name: profile.name })}
-            className="absolute -end-1 -top-1 flex h-7 w-7 items-center justify-center rounded-full bg-canvas/95 text-ink opacity-0 ring-1 ring-edge transition-opacity duration-150 group-hover:opacity-100 hover:bg-elevated"
+            className="absolute -end-1 -top-1 flex h-7 w-7 items-center justify-center rounded-full bg-canvas/95 text-ink opacity-0 ring-1 ring-edge transition-opacity duration-150 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-elevated [@media(hover:none)]:opacity-100"
           >
             <Pencil size={12} strokeWidth={2.4} />
           </button>

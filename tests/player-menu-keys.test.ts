@@ -17,6 +17,7 @@ function load(file: string, own: Record<string, unknown> = {}) {
     },
     "@/lib/player/overlay-dismiss": {
       watchOutsideMouseDown: () => () => {},
+      watchMenuDismiss: () => () => {},
       noteOverlayDismiss() {},
     },
     "@/lib/player/leave-confirm": { getLeaveConfirm: () => ({ open: leaveAsked }) },

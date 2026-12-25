@@ -23,7 +23,7 @@ export function CachedFilterPill({
       aria-pressed={on}
     >
       <Zap size={11} fill={on ? "currentColor" : "none"} strokeWidth={2.2} />
-      {on ? `${t("Cached only")} · +${hiddenCount}` : t("All sources")}
+      {on ? `${t("Cached only")} · +${hiddenCount}` : t("Show all sources")}
     </button>
   );
 }
@@ -56,7 +56,7 @@ export function LanguageFilterPill({
     >
       <Languages size={11} strokeWidth={2.2} />
       {on
-        ? t("{language} only · +{n}", { language: label, n: hiddenCount })
+        ? `${t("{language} only", { language: label })} · +${hiddenCount}`
         : t("Show {language} only", { language: label })}
     </button>
   );

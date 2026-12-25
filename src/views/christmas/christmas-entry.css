@@ -237,6 +237,28 @@
   gap: 8px;
 }
 
+/* A small window leaves little hero, so the card keeps only its name. */
+@media (max-width: 1180px), (max-height: 760px) {
+  [data-hero-overlay-slot="seasonal"] {
+    width: auto;
+  }
+  [data-hero-overlay-slot="seasonal"] .christmas-invitation {
+    gap: 10px;
+    padding: 6px 14px 6px 10px;
+  }
+  [data-hero-overlay-slot="seasonal"] .christmas-invitation-tree {
+    width: 26px;
+    height: 30px;
+  }
+  [data-hero-overlay-slot="seasonal"] .christmas-invitation-copy strong {
+    font-size: 17px;
+  }
+  [data-hero-overlay-slot="seasonal"] .christmas-invitation-copy > span,
+  [data-hero-overlay-slot="seasonal"] .christmas-invitation-action {
+    display: none;
+  }
+}
+
 /* Collapsed chip: what dismissal leaves behind, so the section stays reachable. */
 .christmas-invitation-chip {
   display: inline-flex;

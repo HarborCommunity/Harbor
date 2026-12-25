@@ -3,6 +3,7 @@ import { useState } from "react";
 import { addonLogoSrc } from "@/components/addon-logo";
 import { TvMenuKeys } from "@/components/tv-modal-close";
 import { useT } from "@/lib/i18n";
+import { useCloseOnBack } from "@/lib/use-close-on-back";
 
 /** "All" over the sources: which add-on they come from. */
 export function AddonMenu({
@@ -20,6 +21,7 @@ export function AddonMenu({
 }) {
   const t = useT();
   const [filterOpen, setFilterOpen] = useState(false);
+  useCloseOnBack(filterOpen, () => setFilterOpen(false));
   const filterLabel =
     filter === "all" ? t("All") : (addonOptions.find((o) => o.id === filter)?.name ?? t("All"));
   const filterLogo = filter === "all" ? null : (addonLogoMap.get(filter) ?? null);

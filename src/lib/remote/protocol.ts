@@ -375,7 +375,7 @@ export type RemoteServerMessage =
     };
 
 export type RemoteClientMessage =
-  | { t: "cmd"; command: RemoteCommand }
+  | { t: "cmd"; command: RemoteCommand; id?: string }
   | { t: "hello"; client: "harbor-remote"; proto: number; mangaScope?: 1 };
 
 export function idleSnapshot(partial?: Partial<RemoteSnapshot>): RemoteSnapshot {

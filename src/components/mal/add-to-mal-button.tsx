@@ -1,3 +1,5 @@
+import { confirmTrackerRemoval, trackerRemovalError } from "@/lib/tracker-removal";
+import { emitListToast } from "@/components/lists/list-toast";
 import { Check, ChevronDown, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import malLogo from "@/assets/mal.png";
@@ -12,7 +14,6 @@ import {
 import { useMal } from "@/lib/mal/provider";
 import type { MalListStatus } from "@/lib/mal/types";
 import { useT } from "@/lib/i18n";
-import { confirmListRemoval } from "@/lib/list-removal-question";
 import { notifyTrackerStatusChanged, useTrackerStatusVersion } from "@/lib/tracker-status-events";
 
 const STATUS_LABELS: Record<MalListStatus, string> = {
@@ -88,7 +89,7 @@ export function AddToMalButton({ harborId, title }: { harborId: string; title: s
 
   const remove = async () => {
     setMenuOpen(false);
-    if (!(await confirmListRemoval(t, "MyAnimeList"))) return;
+    if (!(await confirmTrackerRemoval(t, title, "MyAnimeList"))) return;
     setBusy(true);
     const prevStatus = status;
     setStatus(null);
@@ -97,6 +98,7 @@ export function AddToMalButton({ harborId, title }: { harborId: string; title: s
       notifyTrackerStatusChanged();
     } catch {
       setStatus(prevStatus);
+      emitListToast(trackerRemovalError(t, "MyAnimeList"), "error");
     } finally {
       setBusy(false);
     }

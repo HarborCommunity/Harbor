@@ -17,12 +17,14 @@ test("row initialization consumes observer width and passes the known page scrol
     document: globalThis.document,
     requestAnimationFrame: globalThis.requestAnimationFrame,
     cancelAnimationFrame: globalThis.cancelAnimationFrame,
+    getComputedStyle: globalThis.getComputedStyle,
   };
   const frames = new Map();
   let next = 0;
   Object.assign(globalThis, {
     window: dom.window,
     document: dom.window.document,
+    getComputedStyle: dom.window.getComputedStyle,
     IS_REACT_ACT_ENVIRONMENT: true,
     requestAnimationFrame: (fn) => {
       frames.set(++next, fn);

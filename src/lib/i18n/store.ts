@@ -6,7 +6,8 @@ function applyDocument(lang: UiLanguage) {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
   const dir = isRtl(lang) ? "rtl" : "ltr";
-  // Written again, even with the value it has, either makes the browser style every element anew.
+  // Every settings change comes through here, and writing either one, even unchanged, makes the
+  // browser restyle the whole page.
   if (root.dir !== dir) root.dir = dir;
   if (root.lang !== lang) root.lang = lang;
 }

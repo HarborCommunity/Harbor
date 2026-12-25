@@ -1026,8 +1026,10 @@ pub fn run() {
     mobile::run();
 }
 
+/// `make_context` comes from `main.rs` so the interface files are embedded in the small
+/// launcher. Embedded here, a change to any of them recompiled this whole library.
 #[cfg(desktop)]
-pub fn run() {
+pub fn run(make_context: fn() -> tauri::Context<tauri::Wry>) {
     startup_trace::mark_process_start();
     #[cfg(target_os = "linux")]
     private_temp::prepare();
@@ -1049,7 +1051,7 @@ pub fn run() {
     if games::try_run_hydra_import_worker() {
         return;
     }
-    let context = tauri::generate_context!();
+    let context = make_context();
     context_review::prepare(context.config()).expect("unsafe context review configuration");
     if !cfg!(feature = "context-review") {
         let args: Vec<String> = std::env::args().skip(1).collect();

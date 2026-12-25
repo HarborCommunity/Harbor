@@ -5,7 +5,7 @@ import { useT } from "@/lib/i18n";
 import { PlayerMenuKeys } from "../menu-keys";
 import { useMenuSide } from "../menu-side";
 import { Tooltip } from "./tooltip";
-import { watchOutsideMouseDown } from "@/lib/player/overlay-dismiss";
+import { watchMenuDismiss } from "@/lib/player/overlay-dismiss";
 
 type SkipKey = "autoSkipIntro" | "autoSkipRecap" | "autoSkipOutro" | "autoSkipAd";
 
@@ -46,10 +46,7 @@ export function AutoSkipMenu({
   }, [open, onOpenChange]);
   useEffect(() => {
     if (!open) return;
-    const close = (e: MouseEvent) => {
-      if (!wrap.current?.contains(e.target as Node)) setOpen(false);
-    };
-    return watchOutsideMouseDown(close);
+    return watchMenuDismiss(wrap, () => setOpen(false));
   }, [open]);
 
   // Injected-ad skipping only exists while ad detection is on, so that row follows the setting.
@@ -95,6 +92,7 @@ export function AutoSkipMenu({
       </Tooltip>
       {open && (
         <div
+          data-back-layer
           data-tv-focus-scope
           className="fixed end-14 bottom-[150px] max-h-[calc(100vh-174px)] w-[280px] max-w-[calc(100vw-72px)] overflow-y-auto rounded-md bg-elevated shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)] animate-menu-pop"
         >

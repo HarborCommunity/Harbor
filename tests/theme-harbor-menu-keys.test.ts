@@ -39,6 +39,7 @@ Object.assign(globalThis, {
   HTMLInputElement: w.HTMLInputElement,
   HTMLTextAreaElement: w.HTMLTextAreaElement,
   HTMLSelectElement: w.HTMLSelectElement,
+  HTMLDialogElement: w.HTMLDialogElement,
   Element: w.Element,
   Node: w.Node,
   Event: w.Event,
@@ -67,6 +68,7 @@ const PAGE: Record<string, Box> = {
   play: [84, 420, 90, 40],
   card1: [48, 600, 170, 315],
   card2: [238, 600, 170, 315],
+  small: [12, 700, 232, 200],
 };
 const aside = w.document.querySelector("aside") as HTMLElement;
 const row = w.document.getElementById("row") as HTMLElement;
@@ -219,7 +221,6 @@ async function withBack(
   function Shell() {
     useKeyboardNavigation({
       wrap: false,
-      windowsFirst: true,
       onBack: () => {
         if (given.canLeave === false) return false;
         left += 1;
@@ -365,25 +366,23 @@ test("what lies over the menu goes first", async () => {
 test("a small menu that closes itself goes before the menu it was opened from", async () => {
   await withBack((page) => {
     stand("account");
-    const account = el("account");
-    account.setAttribute("aria-haspopup", "menu");
-    account.setAttribute("aria-expanded", "true");
+    const small = w.document.createElement("div");
+    small.id = "small";
+    small.setAttribute("role", "menu");
+    small.style.position = "fixed";
+    w.document.body.append(small);
     const close = (e: Event) => {
-      if ((e as KeyboardEvent).key === "Escape") account.setAttribute("aria-expanded", "false");
+      if ((e as KeyboardEvent).key === "Escape") small.remove();
     };
     w.addEventListener("keydown", close);
     try {
       key("Escape")();
-      assert.deepEqual(
-        [account.getAttribute("aria-expanded"), shut(), page.left()],
-        ["false", false, 0],
-      );
+      assert.deepEqual([small.isConnected, shut(), page.left()], [false, false, 0]);
       key("Escape")();
       assert.deepEqual([shut(), page.left()], [true, 0]);
     } finally {
       w.removeEventListener("keydown", close);
-      account.removeAttribute("aria-haspopup");
-      account.removeAttribute("aria-expanded");
+      small.remove();
     }
   });
 });

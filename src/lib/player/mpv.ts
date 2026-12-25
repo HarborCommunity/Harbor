@@ -1328,9 +1328,12 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
       snap.errorHttpStatus = null;
       snap.errorNoVideo = false;
       incomingClockPathConfirmed = false;
+      // A recovery reloads the same address without the choice of tracks.
+      selectInitialTracks =
+        src.selectInitialTracks ??
+        (src.url === expectedMediaPath ? selectInitialTracks : undefined);
       expectedMediaPath = src.url;
       loadedMediaHeaders = src.headers;
-      selectInitialTracks = src.selectInitialTracks;
       mediaRevision += 1;
       invalidateSubtitleSelections();
       cancelPendingTranslations();
