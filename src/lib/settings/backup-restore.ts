@@ -20,18 +20,29 @@ type Code = Partial<Record<(typeof CODE_FIELDS)[number], string>>;
 
 function codeOf(raw: string | null | undefined): Code {
   try {
-    const { customJs, customHtml } = decode(raw ?? "{}") as Code;
-    return { customJs: customJs?.trim() && customJs, customHtml: customHtml?.trim() && customHtml };
+    const blob = decode(raw ?? "{}");
+    const code = CODE_FIELDS.map((field) => {
+      const value = blob[field];
+      // Harbor writes only text there. Anything else is no reason to overlook the other field.
+      const text = typeof value === "string" ? value : value == null ? "" : JSON.stringify(value);
+      return [field, text.trim() ? text : ""];
+    });
+    return Object.fromEntries(code) as Code;
   } catch {
     return {};
   }
+}
+
+/** Whether Harbor could read the settings of somebody from there: a file can name anybody. */
+export function isSettingsKey(key: string): boolean {
+  return key === MIRROR_KEY || key.startsWith(`${MIRROR_KEY}.`);
 }
 
 /** The code among the settings of this PC, by the name of the settings. */
 export function settingsCodeHere(): Record<string, Code> {
   return Object.fromEntries(
     Object.keys(localStorage)
-      .filter(isSettingsBackupBlob)
+      .filter(isSettingsKey)
       .map((key) => [key, codeOf(localStorage.getItem(key))]),
   );
 }
@@ -43,14 +54,14 @@ const isHere = (here: Record<string, Code>, field: (typeof CODE_FIELDS)[number],
 export function bringsCode(data: Record<string, string>): boolean {
   const here = settingsCodeHere();
   return Object.keys(data).some((key) => {
-    if (!isSettingsBackupBlob(key)) return false;
+    if (!isSettingsKey(key)) return false;
     const code = codeOf(data[key]);
     return CODE_FIELDS.some((field) => code[field] && !isHere(here, field, code[field]));
   });
 }
 
 /** The restored settings with the code that was in their place here instead of an unknown one. */
-function withoutNewCode(raw: string, target: string, here: Record<string, Code>): string {
+export function withoutNewCode(raw: string, target: string, here: Record<string, Code>): string {
   const code = codeOf(raw);
   const back = CODE_FIELDS.filter((field) => code[field] && !isHere(here, field, code[field]));
   if (back.length === 0) return raw;

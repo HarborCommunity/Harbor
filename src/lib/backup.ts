@@ -20,6 +20,8 @@ import { isRebuildable, setItemWithRecovery } from "@/lib/storage-recovery";
 import { flushDurableStore } from "@/lib/durable-store";
 import {
   isSettingsBackupBlob,
+  isSettingsKey,
+  withoutNewCode,
   restoreSettingsBackup,
   settingsCodeHere,
 } from "@/lib/settings/backup-restore";
@@ -789,6 +791,11 @@ export async function applyBackup(backup: Backup, { withCode = false } = {}): Pr
   const entries = Object.entries(data)
     .filter(([k]) => isPortable(k) && !isSecretKey(k) && !isMusicSignInKey(k))
     .sort(([, a], [, b]) => a.length - b.length);
+  // Settings under a name that Harbor does not give go in as they are, but not their code.
+  if (codeHere) {
+    for (const entry of entries)
+      if (isSettingsKey(entry[0])) entry[1] = withoutNewCode(entry[1], entry[0], codeHere);
+  }
   const refused = writeEntries(entries);
   for (const [k] of entries) {
     if (!MANGA_HISTORY_BASE.test(k) || refused.includes(k)) continue;

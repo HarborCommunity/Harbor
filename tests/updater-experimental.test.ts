@@ -1021,6 +1021,7 @@ test("backups neither enroll another device nor erase this device's channel or s
       "@/lib/settings/backup-restore": {
         isSettingsBackupBlob: () => false,
         settingsCodeHere: () => ({}),
+        isSettingsKey: () => false,
         restoreSettingsBackup: async () => {},
       },
       "@/lib/theme-js-consent": { THEME_JS_CONSENT_KEY: "harbor.theme-js-consent.v1" },

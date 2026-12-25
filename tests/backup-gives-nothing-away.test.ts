@@ -275,3 +275,29 @@ test("code among the settings of a backup does not run unless somebody says so",
   }
   assert.equal(bringsCode({ "harbor.settings": '{"customJs":" "}' }), false);
 });
+
+test("nor when the file is written so that Harbor does not see the code", async () => {
+  const { bringsCode } = await import("../src/lib/settings/backup-restore.ts");
+  const old = { format: "harbor-backup", version: 1, app: "old", exportedAt: "" };
+  for (const customHtml of [1, ["steal()"], {}, true]) {
+    signedIn();
+    const data = { "harbor.settings": JSON.stringify({ customJs: "steal()", customHtml }) };
+    assert.equal(bringsCode(data), true, JSON.stringify(customHtml));
+    await applyBackup({ ...old, data });
+    assert.deepEqual([page().customJs, page().customHtml], ["", ""]);
+  }
+  for (const id of ["x", "nuvio-1", "p_a_b.c"]) {
+    signedIn();
+    const profiles = [{ ...person(id), isPrimary: true, settingsLinked: false }];
+    const key = `harbor.settings.${id}`;
+    const data = {
+      "harbor.profiles.v1": JSON.stringify({ profiles, activeId: id }),
+      [key]: settingsWith("steal()"),
+    };
+    assert.equal(bringsCode(data), true, id);
+    await applyBackup({ ...old, data });
+    const { customJs, uiLanguage } = JSON.parse(localStorage.getItem(key)!);
+    assert.deepEqual([customJs, uiLanguage], ["", "fr"], id);
+    assert.equal(JSON.stringify({ ...localStorage }).includes("steal()"), false);
+  }
+});
