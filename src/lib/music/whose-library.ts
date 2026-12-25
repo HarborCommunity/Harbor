@@ -41,7 +41,7 @@ export async function inMusicLibrary<T>(
 ): Promise<T> {
   if (opened && opened.name !== whose && whose === musicLibraryName()) openTheirs();
   // While one opens, somebody else may be chosen, so that the next one has to open first.
-  for (let last = null; opened && opened !== last; ) {
+  for (let last = null; opened && opened !== last;) {
     last = opened;
     await last.ready;
   }
