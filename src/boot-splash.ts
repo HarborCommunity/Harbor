@@ -11,6 +11,11 @@ import { setWebviewZoom } from "./lib/webview-zoom";
 // the splash (data-boot-mode) and told the main window apart (data-boot-window).
 const boot = document.getElementById("harbor-boot");
 const inTauri = "__TAURI_INTERNALS__" in window;
+// Phones have no window to wait for and send no shown event: the page is on screen as it loads.
+const { platform: os } =
+  (window as { __TAURI_OS_PLUGIN_INTERNALS__?: { platform?: string } })
+    .__TAURI_OS_PLUGIN_INTERNALS__ ?? {};
+const hasWindow = inTauri && os !== "android" && os !== "ios";
 // A modifier or a lock key on its own is no press: Alt+Tab and focus hand-overs send those to the
 // window. These are UI Events' modifier keys, and OS, an older name for the Windows key.
 const MODIFIER_KEYS = new Set([
@@ -47,7 +52,7 @@ if (boot?.getAttribute("data-boot-mode") === "sail") {
     const [navigation] = performance.getEntriesByType("navigation");
     const reloaded = (navigation as PerformanceNavigationTiming | undefined)?.type === "reload";
     void waitForWindowShown({
-      inTauri,
+      inTauri: hasWindow,
       listen: (event, cb) =>
         import("@tauri-apps/api/event").then(({ listen }) => listen(event, () => cb())),
       timeline: () =>

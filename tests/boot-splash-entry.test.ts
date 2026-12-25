@@ -18,7 +18,7 @@ const zooms: number[] = [];
 // Tauri's API, faked: the webview keeps the zoom it is asked for. Unless a test says otherwise the
 // main window's shown event fires as soon as its listener is in place and the timeline has no
 // show time yet.
-const tauri = { event: true, shownUnixMs: null as number | null };
+const tauri = { event: true, shownUnixMs: null as number | null, os: "windows" };
 (globalThis as Record<string, unknown>).__bootTestTauri = tauri;
 const module = (source: string) => ({
   url: `data:text/javascript,${encodeURIComponent(source)}`,
@@ -106,6 +106,9 @@ async function bootPage({
   if (label !== null) {
     (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {
       metadata: { currentWindow: { label } },
+    };
+    (window as unknown as Record<string, unknown>).__TAURI_OS_PLUGIN_INTERNALS__ = {
+      platform: tauri.os,
     };
   }
   for (const script of window.document.querySelectorAll("script:not([src])")) {
@@ -407,6 +410,16 @@ test("a window shown before this page loaded starts at rest: a reload", async ()
   } finally {
     tauri.event = true;
     tauri.shownUnixMs = null;
+  }
+});
+
+test("a phone, which never sends the shown event, sails in as soon as its page shows", async () => {
+  Object.assign(tauri, { event: false, os: "android" });
+  try {
+    await bootPage({ label: "main" });
+    assert.notEqual(getBootSplash()!.state, "waiting");
+  } finally {
+    Object.assign(tauri, { event: true, os: "windows" });
   }
 });
 
