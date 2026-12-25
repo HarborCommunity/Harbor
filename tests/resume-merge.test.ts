@@ -52,6 +52,7 @@ function harness(opts: { privateId?: string | null; activeId?: string; nuvio?: b
   };
   const api = load("resume", {
     "./cw-profile": load("cw-profile"),
+    "@/lib/storage-recovery": { setItemOrThrow: storage.setItem },
     "./active-profile-id": {
       isNuvioProviderActive: () => opts.nuvio ?? false,
       getNuvioActiveSlot: () => 1,
