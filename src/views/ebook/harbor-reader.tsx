@@ -925,7 +925,7 @@ export function HarborReader({
       readingMode,
     ],
   );
-  const lineToOpen = useRef(() => 0);
+  const lineToOpen = useRef((): number => 0);
   lineToOpen.current = () =>
     turnedBy.current === profile
       ? loadEBookProgress(profile, bookId, progressId)
