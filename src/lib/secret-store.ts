@@ -250,6 +250,24 @@ export function subscribeSecretsSettled(fn: () => void): () => void {
   return () => settledListeners.delete(fn);
 }
 
+/** The entries of a set (settings keys by name, television logins by list), or null when it is none. */
+function setOf(key: string, value: string): Record<string, unknown> | null {
+  if (key !== IPTV_CREDENTIALS_KEY && !key.startsWith(`${SETTINGS_SECRETS_PREFIX}.`)) return null;
+  try {
+    const set: unknown = JSON.parse(value);
+    return set && typeof set === "object" && !Array.isArray(set) ? { ...set } : {};
+  } catch {
+    return {};
+  }
+}
+
+/** What counts of a value in secrets.json and a newer one beside it. A set may hold less than the
+ *  file: a run that could not read the file knew only what was typed in then. */
+function newerOf(key: string, inFile: string | undefined, beside: string): string {
+  const added = inFile == null ? null : setOf(key, beside);
+  return added ? JSON.stringify({ ...setOf(key, inFile ?? ""), ...added }) : beside;
+}
+
 export async function loadSecrets(): Promise<void> {
   if (loaded) return;
   loaded = true;
@@ -273,7 +291,8 @@ export async function loadSecrets(): Promise<void> {
       // Left by a restore of an older version, in a place where nothing reads them.
       if (key && isMusicSignInKey(key)) localStorage.removeItem(key);
       if (!key || !isSecretKey(key)) continue;
-      const val = localStorage.getItem(key);
+      const beside = localStorage.getItem(key);
+      const val = beside == null ? null : newerOf(key, store[key], beside);
       // setSecret clears this copy when secrets.json takes the value, so one that is still here is
       // newer: from an older version, or from a run in which the file could not be read.
       if (val != null && store[key] !== val) {

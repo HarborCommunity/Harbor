@@ -6,6 +6,8 @@ import {
 } from "./featured-lists";
 
 const KEY = "harbor.featured.links.v1";
+// An account shows six lists at most, so this is room for ten accounts on one PC.
+const MAX_LINKS = 60;
 
 /** `list`: the list on this PC a public one was made from. `seen`: what was public back then. */
 type Link = { list: string; seen: string };
@@ -25,8 +27,9 @@ function read(): Links {
 }
 
 function write(links: Links): void {
+  const newest = Object.fromEntries(Object.entries(links).slice(-MAX_LINKS));
   try {
-    localStorage.setItem(KEY, JSON.stringify(links));
+    localStorage.setItem(KEY, JSON.stringify(newest));
   } catch {
     /* a public list that is not linked stays as it is */
   }
@@ -44,15 +47,18 @@ function sameContent(served: FeaturedList, local: PickableList): boolean {
   );
 }
 
-/** Takes public lists that equal one on this PC as made from it, and forgets the ones that are gone. */
+/** Takes public lists that equal one on this PC as made from it. A link that is not in the answer
+ *  stays: it can be of somebody else who signs in here, and only a link says what a list follows. */
 export function linkEqualLists(served: FeaturedList[], local: PickableList[]): void {
-  const before = read();
-  const links: Links = {};
+  const links = read();
   for (const shown of served) {
     if (!shown.id) continue;
     const equal = local.find((l) => sameContent(shown, l));
-    if (equal) links[shown.id] = { list: equal.id, seen: itemsSignature(shown.items) };
-    else if (before[shown.id]) links[shown.id] = before[shown.id];
+    const link = equal ? { list: equal.id, seen: itemsSignature(shown.items) } : links[shown.id];
+    if (!link) continue;
+    // Set anew, so that the ones in use are the last to go when there are too many.
+    delete links[shown.id];
+    links[shown.id] = link;
   }
   write(links);
 }

@@ -49,6 +49,7 @@ import {
 import {
   fileToCollectionBackground,
   fileToCollectionCover,
+  isSavedCopy,
   publishCollections,
   removeCollectionBackground,
   removeCollectionCover,
@@ -435,6 +436,7 @@ export function CommunityCollectionEditor({
             onUpload={async (file) => {
               const local = await fileToCollectionCover(file);
               setCollectionCover(id, local);
+              if (isSavedCopy(collection)) return;
               await publishCollections();
               try {
                 const { url } = await uploadCollectionCover(id, file);
@@ -462,6 +464,7 @@ export function CommunityCollectionEditor({
             onUpload={async (file) => {
               const local = await fileToCollectionBackground(file);
               setCollectionBackground(id, local);
+              if (isSavedCopy(collection)) return;
               await publishCollections();
               try {
                 const { url } = await uploadCollectionBackground(id, file);

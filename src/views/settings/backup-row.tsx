@@ -15,6 +15,7 @@ import {
   type BackupValidationError,
 } from "@/lib/backup";
 import { useT } from "@/lib/i18n";
+import { noteUnfinishedRestore } from "@/lib/unfinished-restore";
 import { ROW_DESC, SettingRow, SettingsModal } from "./kit";
 import { SButton } from "./ui";
 
@@ -33,7 +34,6 @@ export function BackupRow() {
   const [pending, setPending] = useState<Backup | null>(null);
   const [applying, setApplying] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [restoreError, setRestoreError] = useState(false);
 
   useEffect(() => {
     if (!exported) return;
@@ -61,7 +61,6 @@ export function BackupRow() {
       return;
     }
     setPending(res.backup);
-    setRestoreError(false);
   };
 
   const startRestore = () => {
@@ -93,15 +92,11 @@ export function BackupRow() {
   const confirmRestore = () => {
     if (!pending) return;
     setApplying(true);
-    setRestoreError(false);
+    // Also after a restore that did not finish: the open pages still hold what was there before and
+    // would write it back over what has been restored.
     void applyBackup(pending)
-      .then(() => {
-        window.location.reload();
-      })
-      .catch(() => {
-        setApplying(false);
-        setRestoreError(true);
-      });
+      .catch(noteUnfinishedRestore)
+      .finally(() => window.location.reload());
   };
 
   return (
@@ -156,7 +151,6 @@ export function BackupRow() {
         <RestoreConfirm
           backup={pending}
           applying={applying}
-          error={restoreError}
           onConfirm={confirmRestore}
           onCancel={() => setPending(null)}
         />
@@ -277,13 +271,11 @@ function ExportPicker({
 function RestoreConfirm({
   backup,
   applying,
-  error,
   onConfirm,
   onCancel,
 }: {
   backup: Backup;
   applying: boolean;
-  error: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -314,13 +306,6 @@ function RestoreConfirm({
         </>
       }
     >
-      {error && (
-        <p role="alert" className="text-[15px] text-danger">
-          {t(
-            "Restore did not finish. Some settings may already have changed. Free some storage, then try again.",
-          )}
-        </p>
-      )}
       <div className="flex flex-wrap gap-2">
         {sections.map((key) => (
           <span

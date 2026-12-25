@@ -281,11 +281,14 @@ test("movie Unwatched asks before removing a completed Simkl library item", asyn
 test("movie Unwatched removes a completed title from the Simkl library and history", async () => {
   const h = harness();
   h.state("completed");
-  const result = await h.providers
-    .watchedProviderWrites(movie, false, { episodes: [] })
-    .find((w) => w.provider === "Simkl")!
-    .run(current);
-  assert.equal(result, undefined);
+  const unwatch = (allowSimklLibraryRemoval?: boolean) =>
+    h.providers
+      .watchedProviderWrites(movie, false, { episodes: [], allowSimklLibraryRemoval })
+      .find((w) => w.provider === "Simkl")!
+      .run(current);
+  assert.match((await unwatch()) ?? "", /Simkl/);
+  assert.deepEqual(h.calls, [], "not without a yes");
+  assert.equal(await unwatch(true), undefined);
   assert.equal(h.calls[0]?.path, "/sync/history/remove");
   assert.deepEqual(h.calls[0]?.body, { movies: [{ ids: { imdb: "tt123" } }] });
 });
@@ -308,7 +311,7 @@ test("movie Unwatched requires Simkl to confirm the removal", async () => {
   await assert.rejects(
     () =>
       h.providers
-        .watchedProviderWrites(movie, false, { episodes: [] })
+        .watchedProviderWrites(movie, false, { episodes: [], allowSimklLibraryRemoval: true })
         .find((w) => w.provider === "Simkl")!
         .run(current),
     /confirm/,

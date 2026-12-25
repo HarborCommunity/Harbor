@@ -19,7 +19,6 @@ function trakt(username: string | null) {
       writeSharedSecret: (key: string, value: string) => disk.set(key, value),
       subscribeSecretsReady: () => {},
     },
-    "./pending-sync": { clearPendingStops: () => {} },
     "./config": config,
   });
   const signIn = (accessToken: string, name: string | null) =>

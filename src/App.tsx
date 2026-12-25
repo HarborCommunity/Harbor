@@ -140,6 +140,7 @@ import { SettingsProfileBridge } from "@/lib/settings-profile-bridge";
 import { TrackerProfileBridge } from "@/lib/tracker-profile-bridge";
 import { ProfilePickerModal } from "@/components/profile-picker/picker-modal";
 import { ConfirmActionModal } from "@/components/confirm-action-modal";
+import { UnfinishedRestoreNotice } from "@/components/unfinished-restore-notice";
 import { WatchlistSync } from "@/lib/watchlist-sync";
 import { ContextMenuProvider } from "@/lib/context-menu";
 import { PageContextNavigationDialogs } from "@/chrome/context-page-navigation";
@@ -662,6 +663,7 @@ export function App({ onReady }: { onReady?: () => void }) {
                                                       <TopRankModal />
                                                       <ProfilePickerModal />
                                                       <ConfirmActionModal />
+                                                      <UnfinishedRestoreNotice />
                                                       <CurfewGuard />
                                                       <Profiled id="search.overlay">
                                                         <SearchOverlay />
