@@ -1,3 +1,5 @@
+import assert from "node:assert/strict";
+
 export type CssRule = {
   selectors: string[];
   body: string;
@@ -69,4 +71,45 @@ function selectorList(text: string): string[] {
     else parts[parts.length - 1] += ch;
   }
   return parts.map((part) => part.replace(/\s+/g, " ").trim()).filter(Boolean);
+}
+
+/** What a length comes to in a window of [width, height]: var(), calc(), min(), max() and clamp() worked out. */
+export function cssLength(
+  rules: CssRule[],
+  el: Element,
+  property: string,
+  [width, height]: readonly [number, number],
+): number {
+  const here = rules.filter(({ media }) => {
+    const least = /^\(min-height:\s*(\d+)px\)$/.exec(media);
+    return media === "" || (least !== null && height >= Number(least[1]));
+  });
+  // A custom property is worked out where it is declared, and inherited from there.
+  const written = (name: string, from: Element | null, otherwise?: string): string => {
+    for (let at = from; at; at = at.parentElement) {
+      const value = cssValue(here, at, name);
+      if (value !== undefined) return withoutVars(value, at);
+    }
+    assert.ok(otherwise !== undefined, `nothing sets ${name}`);
+    return withoutVars(otherwise, from);
+  };
+  const withoutVars = (value: string, at: Element | null): string => {
+    const use = /var\((--[\w-]+)(?:,\s*([^()]*))?\)/;
+    let text = value;
+    for (let found = use.exec(text); found; found = use.exec(text)) {
+      text = text.replace(found[0], () => `(${written(found![1], at, found![2])})`);
+    }
+    return text;
+  };
+  const value = cssValue(here, el, property);
+  assert.ok(value !== undefined, `nothing sets ${property}`);
+  const sum = withoutVars(value, el)
+    .replace(/(\d*\.?\d+)(px|vw|vh)\b/g, (_, count: string, unit: string) =>
+      String(Number(count) * (unit === "px" ? 1 : (unit === "vw" ? width : height) / 100)),
+    )
+    .replace(/\bcalc\(/g, "(")
+    .replace(/\b(min|max)\(/g, "Math.$1(");
+  const clamp = (least: number, wanted: number, most: number) =>
+    Math.max(least, Math.min(wanted, most));
+  return new Function("clamp", `return ${sum};`)(clamp) as number;
 }

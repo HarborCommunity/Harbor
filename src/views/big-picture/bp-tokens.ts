@@ -1,3 +1,5 @@
+import { BP_TILE_BOX, bpBoxCss } from "./bp-art";
+
 export const BP_TOKENS = `
 [data-bp-root] {
   --bp-void: color-mix(in oklab, var(--color-canvas) 78%, #000 22%);
@@ -174,6 +176,38 @@ export const BP_TOKENS = `
   --bp-hero-give: 56px;
 }
 
+/* Off the television, the hero of a page never takes the room of the first row.
+   --bp-first-row is one row of posters as it stands on the page: the see-all's
+   overhang, the heading, the paddings and a grown card with its ring. A page asks
+   for its own hero height and gets it when that row still ends above --bp-hint-h.
+   A 1080p laptop at 150 percent and a 4K panel at 300 percent both lay out at
+   1280x720, where the posters used to end 151px inside the hint bar.
+   207px is what the logo, the facts and two lines of overview need. Only a small
+   window is too low for both, and there the words win. */
+[data-bp-root]:not([data-bp-tv]) {
+  --bp-first-row: calc(
+    22px + var(--bp-row-title) * 1.25 + clamp(4px, 0.5vh, 10px) + clamp(12px, 1.5vh, 24px) +
+      ${bpBoxCss(BP_TILE_BOX.poster)} * 1.52
+  );
+  --bp-hero-room: max(
+    207px,
+    calc(100vh - var(--bp-page-top) - var(--bp-first-row) - var(--bp-hint-h))
+  );
+}
+[data-bp-root]:not([data-bp-tv]) [data-bp-hero-box] {
+  --bp-hero-h: min(clamp(300px, 42vh, 430px), var(--bp-hero-room));
+  height: var(--bp-hero-h);
+}
+
+/* Home asks for less: its hero stays open on every row, and it carries only logo,
+   facts and overview. */
+[data-bp-root]:not([data-bp-tv]) [data-bp-home-hero] [data-bp-hero-box] {
+  --bp-hero-h: min(clamp(260px, 34vh, 380px), var(--bp-hero-room));
+}
+[data-bp-root]:not([data-bp-tv]) [data-bp-hero-logo] {
+  max-height: min(clamp(104px, 16.2vh, 188px), calc(var(--bp-hero-h) - 140px));
+}
+
 /* ==========================================================================
    NON-TV UPSCALE. Desktop and Steam Deck read Big Picture ~1.25x larger than
    the authored ten-foot floor, while the 1080x607 Android television is left
@@ -210,23 +244,6 @@ export const BP_TOKENS = `
     --bp-action-box: calc(44px * var(--bp-up));
   }
 
-  /* Hero. Movies, shows and the anime hero keep the base fill. The anime hero in
-     particular packs a logo, a facts line, two action buttons and the
-     availability line, which measured about 383px and overflows UPWARD past a
-     shorter box under justify-end, putting its logo behind the nav. Copy is
-     bottom anchored, so --bp-hero-give is a no-op off the television either way. */
-  [data-bp-root]:not([data-bp-tv]) [data-bp-hero-box] {
-    height: calc(clamp(300px, 42vh, 430px) - var(--bp-hero-give, 0px));
-  }
-
-  /* Home alone caps the hero short. Home is the one surface whose hero never
-     collapses off row 0, so its first rail otherwise parks its 2:3 posters under
-     --bp-hint-h with their titles cut. Its spotlight carries only logo, facts and
-     overview, which fits the shorter box with room to spare. Do NOT widen this to
-     the bare [data-bp-hero-box] rule above or the taller anime hero clips. */
-  [data-bp-root]:not([data-bp-tv]) [data-bp-home-hero] [data-bp-hero-box] {
-    height: calc(clamp(260px, 34vh, 380px) - var(--bp-hero-give, 0px));
-  }
   [data-bp-root]:not([data-bp-tv]) [data-bp-tab-icon] > * {
     height: calc(26px * var(--bp-up));
     width: calc(26px * var(--bp-up));
@@ -234,10 +251,6 @@ export const BP_TOKENS = `
   [data-bp-root]:not([data-bp-tv]) [data-bp-hero-title] {
     font-size: calc(clamp(30px, 4.7vh, 44px) * var(--bp-up));
     max-width: calc(min(36vw, 410px) * var(--bp-up));
-  }
-  [data-bp-root]:not([data-bp-tv]) [data-bp-hero-logo] {
-    max-height: clamp(104px, 16.2vh, 188px);
-    max-width: min(32vw, 380px);
   }
   [data-bp-root]:not([data-bp-tv]) [data-bp-hero-mark] {
     height: calc(clamp(19px, 3.2vh, 29px) * var(--bp-up));
