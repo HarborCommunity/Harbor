@@ -219,6 +219,7 @@ import {
   useKeyboardNavigation,
   tvFocus,
   focusTvPageDefault,
+  endTvPageReturn,
   focusTvPageReturn,
   setTvPage,
   tvPageReturning,
@@ -1393,6 +1394,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
     const tryFocus = () => {
       const current = document.activeElement;
       if (current instanceof HTMLElement && current !== document.body && isVisible(current)) {
+        endTvPageReturn();
         return;
       }
       if (webOS && current instanceof HTMLElement && current !== document.body) current.blur();

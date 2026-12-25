@@ -1218,6 +1218,7 @@ function buildElegantFinJs(): string {
       }
     }
   });
+  var opener = null;
   function gamesWorkspaceActive() {
     if (!sidebar) return false;
     var shell = sidebar.closest("[data-harbor-shell]");
@@ -1236,6 +1237,12 @@ function buildElegantFinJs(): string {
     if (sidebar) sidebar.inert = hidden || (!collapsed && !open && !gamesNavigationOpen());
     var menu = document.getElementById("ef-menu");
     if (menu) menu.setAttribute("aria-expanded", String(open && !hidden && !collapsed));
+    // Over the page the drawer keeps a remote's focus, and Back closes it.
+    var overlay = open && !hidden && !collapsed;
+    if (sidebar) ["data-back-layer", "data-tv-focus-scope"].forEach(function (name) {
+      if (overlay) sidebar.setAttribute(name, "");
+      else sidebar.removeAttribute(name);
+    });
   }
   function setOpen(open) {
     if (open === undefined) open = !root.classList.contains("ef-drawer-open");
@@ -1273,6 +1280,7 @@ function buildElegantFinJs(): string {
     var t = e.target;
     if (!t || !t.closest) return;
     if (t.closest("#ef-menu")) {
+      opener = t.closest("#ef-menu");
       setOpen();
       return;
     }
@@ -1300,6 +1308,7 @@ function buildElegantFinJs(): string {
         var expand = sidebar.querySelector("[data-harbor-sidebar-toggle]");
         if (expand) expand.click();
       }
+      opener = t.closest("#ef-profile");
       setOpen(!opened);
       return;
     }
@@ -1311,9 +1320,11 @@ function buildElegantFinJs(): string {
   function onKey(e) {
     if (e.key !== "Escape") return;
     var restoreFocus = sidebar && sidebar.getAttribute("data-collapsed") !== "true" && sidebar.contains(document.activeElement);
+    var wasOverlay = sidebar && sidebar.hasAttribute("data-back-layer");
     setOpen(false);
-    var menu = document.getElementById("ef-menu");
-    if (restoreFocus && menu) menu.focus({ preventScroll: true });
+    if (wasOverlay) e.preventDefault();
+    var back = opener && opener.isConnected ? opener : document.getElementById("ef-menu");
+    if (restoreFocus && back) back.focus({ preventScroll: true });
   }
   function tick() {
     syncSidebar();
@@ -1374,7 +1385,11 @@ function buildElegantFinJs(): string {
     observer.disconnect();
     factObserver.disconnect();
     for (var i = 0; i < facts.length; i++) root.classList.remove(facts[i][0]);
-    if (sidebar) sidebar.inert = originalInert;
+    if (sidebar) {
+      sidebar.inert = originalInert;
+      sidebar.removeAttribute("data-back-layer");
+      sidebar.removeAttribute("data-tv-focus-scope");
+    }
     root.classList.remove("ef-drawer-open");
     document.removeEventListener("click", onClick, true);
     window.removeEventListener("keydown", onKey);

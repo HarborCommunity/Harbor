@@ -702,6 +702,11 @@ const isOnScreen = (el: HTMLElement) => {
   return r.bottom > 0 && r.top < window.innerHeight && r.right > 0 && r.left < window.innerWidth;
 };
 
+/** The page put the highlight somewhere itself, so there is no old spot left to return to. */
+export function endTvPageReturn(): void {
+  returning = false;
+}
+
 /** Whether the page still waits for the control it was left through. */
 export function tvPageReturning(): boolean {
   return returning && hasTvNavigationIntent && !getTopFocusScope();
