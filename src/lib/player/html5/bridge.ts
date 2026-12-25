@@ -88,6 +88,7 @@ export function createHtml5Bridge(): PlayerBridge {
   let tsPlayer: ReturnType<typeof mpegts.createPlayer> | null = null;
   let isLiveSrc = false;
   let audioProbeDone = false;
+  let audioProbeFrom: number | null = null;
   const subTracks: SubTrack[] = [];
   let activeSubId: string | null = null;
   let secondarySubId: string | null = null;
@@ -111,7 +112,11 @@ export function createHtml5Bridge(): PlayerBridge {
   const probeAudio = () => {
     if (audioProbeDone || !video) return;
     if (video.paused || video.muted || pendingVolume <= 0) return;
-    if (!Number.isFinite(video.currentTime) || video.currentTime < 2.5) return;
+    if (!Number.isFinite(video.currentTime)) return;
+    // Measure from where this file started playing. A resumed one is past 2.5 s before any sound is decoded.
+    if (audioProbeFrom == null || video.currentTime < audioProbeFrom)
+      audioProbeFrom = video.currentTime;
+    if (video.currentTime < audioProbeFrom + 2.5) return;
     if (hls && Array.isArray(hls.audioTracks) && hls.audioTracks.length > 0) {
       audioProbeDone = true;
       return;
@@ -1152,6 +1157,9 @@ export function createHtml5Bridge(): PlayerBridge {
       }
       refreshSnapshot();
     }
+    audioProbeDone = false;
+    audioProbeFrom = null;
+    snap.noAudio = false;
     if (next) {
       pendingStart = null;
       attachHls(next.url);
@@ -1357,6 +1365,7 @@ export function createHtml5Bridge(): PlayerBridge {
       snap.errorMessage = null;
       snap.noAudio = false;
       audioProbeDone = false;
+      audioProbeFrom = null;
       snap.positionSec = stream?.start ?? 0;
       snap.durationSec = stream?.info.duration ?? 0;
       snap.bufferedSec = 0;

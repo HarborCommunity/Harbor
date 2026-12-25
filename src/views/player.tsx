@@ -942,7 +942,8 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     snap.noAudio === true &&
     !noAudioDismissed &&
     !liveOverlay.isLive &&
-    settings.playerEngine !== "auto";
+    // "auto" moves on to mpv by itself, where there is one.
+    (settings.playerEngine !== "auto" || isWeb());
 
   const {
     inRoomRef,

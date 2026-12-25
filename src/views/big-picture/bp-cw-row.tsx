@@ -214,7 +214,7 @@ export function BpCwCard({
             ) : (
               <span
                 data-bp-cw-title
-                className="line-clamp-1 text-[clamp(14px,1.98vh,23px)] font-bold leading-tight text-ink"
+                className="line-clamp-1 text-[clamp(14px,1.98vh,23px)] font-bold leading-tight text-ink [text-shadow:0_1px_3px_rgba(0,0,0,0.9),0_2px_14px_rgba(0,0,0,0.75)]"
               >
                 {item.name}
               </span>
