@@ -25,7 +25,7 @@ const film = (at: number) => ({
 globalThis.fetch = async (address) => {
   const url = String(address);
   if (answers) await answers;
-  if (topAnswers && url.includes("with_networks=213")) await topAnswers;
+  if (topAnswers && url.includes("vote_average.gte=8.6")) await topAnswers;
   if (url.includes("api.themoviedb.org")) {
     askedTmdb += 1;
     if (tmdb)
@@ -210,7 +210,7 @@ test("the top of Shows loads on while only its rows are there", async (t) => {
   t.after(() => (answer(), void ((topAnswers = null), (tmdb = false))));
   await open(t, <Shows active />, false, { tmdbKey: "made-up-key" });
   assert.equal(await until(films), true);
-  for (let i = 0; i < 5; i += 1) await settle();
+  await later(4);
   assert.equal(loading() > 0, true);
   answer();
   assert.equal(await until(() => loading() === 0), true);
