@@ -204,7 +204,7 @@ if (typeof window !== "undefined") {
 
 /**
  * Whose Nuvio things are on this PC: the account that is signed in or, once its sign-in ran out,
- * the one whose profiles are still here. What is kept and what waits goes under this name; whether
+ * the one whose things are still here. What is kept and what waits goes under this name; whether
  * the account can be asked is `isNuvioSignedIn()`. After signing out there is nobody.
  */
 export function nuvioAccountId(): string | null {
@@ -215,7 +215,7 @@ export function nuvioAccountId(): string | null {
       cachedNuvioAccountRaw = raw;
       cachedNuvioAccount = null;
       const state = raw ? JSON.parse(raw) : null;
-      const owner = state?.session?.user?.id || state?.profiles?.[0]?.user_id;
+      const owner = state?.session?.user?.id || state?.accountId || state?.profiles?.[0]?.user_id;
       if (typeof owner === "string" && owner) cachedNuvioAccount = owner;
     }
     return cachedNuvioAccount;

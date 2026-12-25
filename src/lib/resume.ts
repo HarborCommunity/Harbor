@@ -307,9 +307,7 @@ export function clearAllNuvioResume(): void {
     const toRemove: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
-      if (key && (key.startsWith("harbor.resume.private.v1.nuvio-") || key.includes(".nuvio-"))) {
-        toRemove.push(key);
-      }
+      if (key?.startsWith(PRIVATE_PREFIX) && key.includes(".nuvio-")) toRemove.push(key);
     }
     for (const k of toRemove) {
       localStorage.removeItem(k);

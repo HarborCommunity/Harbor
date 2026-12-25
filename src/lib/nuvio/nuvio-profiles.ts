@@ -24,12 +24,7 @@ import {
   tellNuvio,
   type ProfilesChange,
 } from "./nuvio-profile-list";
-import {
-  shareNuvioHistories,
-  pullWatchedItemsFromNuvio,
-  pullWatchProgressSnapshotFromNuvio,
-} from "./nuvio-sync";
-import { changeOfNuvioSlots, clearNuvioSlot } from "./nuvio-slot";
+import { clearNuvioSlot } from "./nuvio-slot";
 import { hashProfilePassword } from "@/lib/profile-password";
 import type { KidConfig } from "@/lib/profiles";
 import type {
@@ -40,6 +35,7 @@ import type {
 } from "./nuvio-types";
 
 export { MAX_NUVIO_PROFILES, pullNuvioProfiles };
+export { transferPrimaryNuvioProfile } from "./nuvio-exchange";
 const NUVIO_SLOTS = Array.from({ length: MAX_NUVIO_PROFILES }, (_, i) => i + 1);
 
 import DEFAULT_AVATAR_CATALOG from "./nuvio-avatar-catalog-data.json";
@@ -384,10 +380,21 @@ export async function createNuvioProfile(opts: {
   return slot;
 }
 
+/** Somebody whose account has no profile yet, as Harbor shows them. */
+const unnamed = (account: string): NuvioProfile => ({
+  id: "temp-1",
+  user_id: account,
+  profile_index: 1,
+  name: "Primary",
+  avatar_color_hex: NUVIO_PROFILE_COLORS[0],
+  uses_primary_addons: false,
+});
+
 /**
  * Updates a specific Nuvio profile. The change shows at once. When the account does not hold it
  * in the end, what was there before comes back and the answer is false. With `insteadOf` that is
- * also so when somebody chose another picture for the profile on another device.
+ * also so when somebody chose another picture for the profile on another device. An account without
+ * any profile gets its first one this way.
  */
 export async function updateNuvioProfile(
   profileIndex: number,
@@ -408,12 +415,15 @@ export async function updateNuvioProfile(
   const local = picture === null ? localPictureOf(profileIndex) : null;
   if (local) keepLocalPicture(profileIndex, null);
 
+  const owner = getNuvioAccountId() ?? "";
+  const first = profileIndex === 1 && !insteadOf ? [unnamed(owner)] : [];
+  const somebody = (profiles: NuvioProfile[]) => (profiles.length > 0 ? profiles : first);
   const change: ProfilesChange = (profiles) =>
-    profiles.map((p) => (p.profile_index === profileIndex ? { ...p, ...fields } : p));
+    somebody(profiles).map((p) => (p.profile_index === profileIndex ? { ...p, ...fields } : p));
   const updated = await changeNuvioProfiles(async (account) => {
     if (picture) fields.avatar_url = await addressOf(picture, profileIndex, account);
     const held = await askNuvioProfiles(account);
-    const one = held?.find((p) => p.profile_index === profileIndex);
+    const one = held && somebody(held).find((p) => p.profile_index === profileIndex);
     const fits = one && (!insteadOf || one.avatar_url === insteadOf);
     const saved = held && fits ? await saveNuvioProfiles(held, change, account) : null;
     if (saved && picture !== undefined) keepLocalPicture(profileIndex, fields.avatar_url ?? null);
@@ -427,284 +437,24 @@ export async function updateNuvioProfile(
 const nuvioSessionUnlockedIndices = new Set<number>();
 const sessionPlaintextPins = new Map<number, string>();
 
-/**
- * Transfers primary profile status to another Nuvio profile slot.
- * In Nuvio, Slot 1 is canonically the primary profile. Transferring primary
- * coordinates with the backend to swap identities, migrates cloud watch progress
- * and history, swaps server-side PIN credentials, and rolls back local state upon failure.
- */
-export async function transferPrimaryNuvioProfile(
-  targetSlotIndex: number,
-  options?: {
-    sourcePin?: string;
-    targetPin?: string;
-  },
-): Promise<boolean> {
-  if (!isNuvioSignedIn() || targetSlotIndex <= 1 || targetSlotIndex > 6) {
-    return false;
-  }
-  // A child profile cannot become the primary profile
-  if (nuvioKidOf(targetSlotIndex)) return false;
+/** The PIN of a profile, when somebody typed it since Harbor started. */
+export const knownNuvioPin = (profileIndex: number) => sessionPlaintextPins.get(profileIndex);
 
-  const moved = await changeNuvioProfiles((accountId) =>
-    exchangeWithPrimary(accountId, targetSlotIndex, options),
-  );
-  if (moved)
-    for (const event of [
-      "harbor:nuvio-profile-changed",
-      "harbor:active-profile-changed",
-      "harbor:secondary-privileges-changed",
-      "harbor:nuvio-playback-updated",
-      "harbor:local-cw-changed",
-    ])
-      window.dispatchEvent(new CustomEvent(event));
-  return moved;
-}
-
-async function exchangeWithPrimary(
-  accountId: string,
-  targetSlotIndex: number,
-  options?: { sourcePin?: string; targetPin?: string },
-): Promise<ProfilesChange | null> {
-  const held = await askNuvioProfiles(accountId);
-  const slot1 = held?.find((p) => p.profile_index === 1);
-  const targetSlot = held?.find((p) => p.profile_index === targetSlotIndex);
-  if (!held || !slot1 || !targetSlot) return null;
-
-  // Resolve PIN credentials. A supplied PIN is verified here, so the transfer no
-  // longer depends on the target profile having been unlocked earlier this session.
-  const pinPlain1 = options?.sourcePin?.trim() || sessionPlaintextPins.get(1);
-  const pinPlainTarget = options?.targetPin?.trim() || sessionPlaintextPins.get(targetSlotIndex);
-
-  // If a profile has a PIN enabled, we MUST have its credentials to migrate it server-side.
-  // Explicitly handle unavailable credentials before making any cloud or local modifications.
-  if (slot1.pin_enabled) {
-    if (!pinPlain1 || !pinPlain1.trim()) {
-      console.warn(
-        `[nuvio] Primary profile transfer aborted: Slot 1 has PIN enabled but plaintext credentials are not available.`,
-      );
-      return null;
-    }
-    if (!isNuvioProfileUnlocked(1)) {
-      const verified = await verifyNuvioPin(1, pinPlain1, { skipProfilePull: true });
-      if (!verified.unlocked) {
-        console.warn("[nuvio] Primary profile transfer aborted: Slot 1 PIN was rejected.");
-        return null;
-      }
-    }
-  }
-  if (targetSlot.pin_enabled) {
-    if (!pinPlainTarget || !pinPlainTarget.trim()) {
-      console.warn(
-        `[nuvio] Primary profile transfer aborted: Slot ${targetSlotIndex} has PIN enabled but plaintext credentials are not available.`,
-      );
-      return null;
-    }
-    if (!isNuvioProfileUnlocked(targetSlotIndex)) {
-      const verified = await verifyNuvioPin(targetSlotIndex, pinPlainTarget, {
-        skipProfilePull: true,
-      });
-      if (!verified.unlocked) {
-        console.warn(
-          `[nuvio] Primary profile transfer aborted: Slot ${targetSlotIndex} PIN was rejected.`,
-        );
-        return null;
-      }
-    }
-  }
-
-  const inSlots =
-    (primary: NuvioProfile, other: NuvioProfile): ProfilesChange =>
-    (profiles) =>
-      profiles.map((p) => {
-        if (p.profile_index === 1) return { ...primary, profile_index: 1 };
-        if (p.profile_index === targetSlotIndex)
-          return { ...other, profile_index: targetSlotIndex };
-        return p;
-      });
-  const exchanged = inSlots(
-    { ...targetSlot, uses_primary_addons: false },
-    { ...slot1, uses_primary_addons: slot1.uses_primary_addons ?? true },
-  );
-  const takeBack = async () =>
-    saveNuvioProfiles(
-      (await askNuvioProfiles(accountId)) ?? held,
-      inSlots(slot1, targetSlot),
-      accountId,
-    );
-
-  // 1. HYDRATE BOTH SLOTS FROM THE CLOUD BEFORE TOUCHING ANYTHING.
-  // A transfer must never migrate stale local caches: the target slot may
-  // never have been opened on this device, and partial snapshots are rejected.
-  try {
-    const [watched1, watchedTarget, progress1, progressTarget] = await Promise.all([
-      pullWatchedItemsFromNuvio(1, { force: true, allowInactiveSlot: true }),
-      pullWatchedItemsFromNuvio(targetSlotIndex, { force: true, allowInactiveSlot: true }),
-      pullWatchProgressSnapshotFromNuvio(1, accountId),
-      pullWatchProgressSnapshotFromNuvio(targetSlotIndex, accountId),
-    ]);
-    if (
-      watched1 === null ||
-      watchedTarget === null ||
-      progress1 === null ||
-      progressTarget === null
-    ) {
-      console.warn(
-        "[nuvio] Primary profile transfer aborted: could not read a complete cloud snapshot for both profiles",
-      );
-      return null;
-    }
-  } catch (err) {
-    console.warn("[nuvio] Primary profile transfer aborted: cloud hydration failed", err);
-    return null;
-  }
-
-  // 2. COORDINATE WITH BACKEND FIRST: Confirm cloud write succeeds before mutating local data
-  if (!(await saveNuvioProfiles(held, exchanged, accountId))) {
-    console.warn("[nuvio] Primary profile transfer aborted: backend rejected sync_push_profiles");
-    // It may have done it all the same, and could not say so.
-    await takeBack();
-    return null;
-  }
-
-  // 3. WHAT THIS PC KEEPS FOR BOTH, READ BEFORE THE CLOUD'S PART WRITES HERE
-  const kept = changeOfNuvioSlots(1, targetSlotIndex);
-
-  const key1 = getPinCacheKey(1, accountId);
-  const keyTarget = getPinCacheKey(targetSlotIndex, accountId);
-  const pin1 = localStorage.getItem(key1);
-  const pinTarget = localStorage.getItem(keyTarget);
-
-  let histories: Awaited<ReturnType<typeof shareNuvioHistories>> = null;
-  let pinMigratedStage: "none" | "half" | "done" = "none";
-
-  try {
-    // 4. MIGRATE SERVER-SIDE PIN CREDENTIALS
-    // We verify each operation succeeded. Both setNuvioPin and clearNuvioPin return { unlocked: boolean, message?: string }.
-    // If backend rejects or fails, abort immediately and rollback to prevent credential mismatch.
-    // A command that failed counts as half done: only its answer may have got lost.
-    if (slot1.pin_enabled || targetSlot.pin_enabled) pinMigratedStage = "half";
-    if (slot1.pin_enabled && !targetSlot.pin_enabled) {
-      const setRes = await setNuvioPin(targetSlotIndex, pinPlain1!);
-      if (!setRes.unlocked) {
-        throw new Error(
-          `Failed to set PIN on slot ${targetSlotIndex}: ${setRes.message || "rejected"}`,
-        );
-      }
-      const clearRes = await clearNuvioPin(1, pinPlain1);
-      if (!clearRes.unlocked) {
-        throw new Error(`Failed to clear PIN on slot 1: ${clearRes.message || "rejected"}`);
-      }
-      pinMigratedStage = "done";
-    } else if (!slot1.pin_enabled && targetSlot.pin_enabled) {
-      const setRes = await setNuvioPin(1, pinPlainTarget!);
-      if (!setRes.unlocked) {
-        throw new Error(`Failed to set PIN on slot 1: ${setRes.message || "rejected"}`);
-      }
-      const clearRes = await clearNuvioPin(targetSlotIndex, pinPlainTarget);
-      if (!clearRes.unlocked) {
-        throw new Error(
-          `Failed to clear PIN on slot ${targetSlotIndex}: ${clearRes.message || "rejected"}`,
-        );
-      }
-      pinMigratedStage = "done";
-    } else if (slot1.pin_enabled && targetSlot.pin_enabled) {
-      const set1Res = await setNuvioPin(1, pinPlainTarget!, pinPlain1);
-      if (!set1Res.unlocked) {
-        throw new Error(`Failed to set PIN on slot 1: ${set1Res.message || "rejected"}`);
-      }
-      const setTargetRes = await setNuvioPin(targetSlotIndex, pinPlain1!, pinPlainTarget);
-      if (!setTargetRes.unlocked) {
-        throw new Error(
-          `Failed to set PIN on slot ${targetSlotIndex}: ${setTargetRes.message || "rejected"}`,
-        );
-      }
-      pinMigratedStage = "done";
-    }
-
-    // 5. GIVE EACH THE OTHER'S CLOUD WATCH HISTORY AND PROGRESS
-    // The last cloud step that can fail, because it cannot be put back with its exact dates.
-    histories = await shareNuvioHistories(1, targetSlotIndex);
-    if (!histories) throw new Error("The watch histories could not change places");
-
-    // 6. SWAP LOCAL STORAGE AND PIN CACHES
-    if (pinTarget) localStorage.setItem(key1, pinTarget);
-    else localStorage.removeItem(key1);
-    if (pin1) localStorage.setItem(keyTarget, pin1);
-    else localStorage.removeItem(keyTarget);
-
-    // Swap session plaintext PINs
-    if (pinPlainTarget) sessionPlaintextPins.set(1, pinPlainTarget);
-    else sessionPlaintextPins.delete(1);
-    if (pinPlain1) sessionPlaintextPins.set(targetSlotIndex, pinPlain1);
-    else sessionPlaintextPins.delete(targetSlotIndex);
-
-    // Swap session unlocked indices
-    const un1 = nuvioSessionUnlockedIndices.has(1);
-    const unTarget = nuvioSessionUnlockedIndices.has(targetSlotIndex);
-    if (unTarget) nuvioSessionUnlockedIndices.add(1);
-    else nuvioSessionUnlockedIndices.delete(1);
-    if (un1) nuvioSessionUnlockedIndices.add(targetSlotIndex);
-    else nuvioSessionUnlockedIndices.delete(targetSlotIndex);
-
-    kept.move();
-    localStorage.removeItem("harbor.nuvio.kid.1");
-    localStorage.removeItem(`harbor.nuvio.kid.${targetSlotIndex}`);
-
-    // 7. SHOW IT IN THE SAME MOMENT: whoever is open keeps finding what is their own
-    const { profiles, activeProfileIndex } = loadNuvioState();
-    const nextActive = { 1: targetSlotIndex, [targetSlotIndex]: 1 }[activeProfileIndex];
-    updateNuvioState({
-      profiles: exchanged(profiles),
-      activeProfileIndex: nextActive ?? activeProfileIndex,
-    });
-
-    // 8. NOW EACH CAN GIVE UP WHAT ONLY THE OTHER ONE WATCHED
-    await histories.finish();
-
-    return exchanged;
-  } catch (err) {
-    console.error("[nuvio] Primary profile transfer failed, rolling back:", err);
-
-    await histories?.undo();
-
-    // ROLLBACK LOCAL STORAGE
-    kept.undo();
-    if (pin1) localStorage.setItem(key1, pin1);
-    else localStorage.removeItem(key1);
-    if (pinTarget) localStorage.setItem(keyTarget, pinTarget);
-    else localStorage.removeItem(keyTarget);
-
-    // Rollback server-side PINs if partially migrated
-    if (pinMigratedStage === "half" || pinMigratedStage === "done") {
-      // The server changes a PIN only for somebody who knows the one the slot has by then.
-      const now1 = targetSlot.pin_enabled ? pinPlainTarget : pinPlain1;
-      const nowTarget = slot1.pin_enabled ? pinPlain1 : pinPlainTarget;
-      try {
-        if (slot1.pin_enabled && pinPlain1) {
-          await setNuvioPin(1, pinPlain1, now1).catch(() => {});
-        } else {
-          await clearNuvioPin(1, now1).catch(() => {});
-        }
-        if (targetSlot.pin_enabled && pinPlainTarget) {
-          await setNuvioPin(targetSlotIndex, pinPlainTarget, nowTarget).catch(() => {});
-        } else {
-          await clearNuvioPin(targetSlotIndex, nowTarget).catch(() => {});
-        }
-      } catch (rbPinErr) {
-        console.error("[nuvio] Failed to rollback server-side PINs:", rbPinErr);
-      }
-    }
-
-    // Rollback profiles in cloud
-    await takeBack();
-
-    if (typeof window !== "undefined") {
-      window.dispatchEvent(new CustomEvent("harbor:nuvio-playback-updated"));
-      window.dispatchEvent(new CustomEvent("harbor:local-cw-changed"));
-    }
-
-    return null;
+/** Two profiles have changed places: who is unlocked stays so. */
+export function changeNuvioSessionPlaces(a: number, b: number): void {
+  const places = [
+    [a, b],
+    [b, a],
+  ].map(([from, to]) => ({
+    to,
+    unlocked: nuvioSessionUnlockedIndices.has(from),
+    pin: sessionPlaintextPins.get(from),
+  }));
+  for (const { to, unlocked, pin } of places) {
+    nuvioSessionUnlockedIndices.delete(to);
+    sessionPlaintextPins.delete(to);
+    if (unlocked) nuvioSessionUnlockedIndices.add(to);
+    if (pin) sessionPlaintextPins.set(to, pin);
   }
 }
 
@@ -903,17 +653,18 @@ export async function deleteNuvioProfile(profileIndex: number): Promise<boolean>
 
 /**
  * Verifies a Nuvio profile's PIN via local cache first, then Supabase `verify_profile_pin`.
+ * With `askAccount` only the account's answer counts.
  */
 export async function verifyNuvioPin(
   profileIndex: number,
   pin: string,
-  options?: { skipProfilePull?: boolean },
+  options?: { skipProfilePull?: boolean; askAccount?: boolean },
 ): Promise<PinVerifyResult> {
   const throttled = pinThrottleResult(profileIndex);
   if (throttled) return throttled;
 
   // 1. Fast local verification (0ms unlock without network roundtrip)
-  const isMatchLocally = await verifyNuvioPinLocally(profileIndex, pin);
+  const isMatchLocally = !options?.askAccount && (await verifyNuvioPinLocally(profileIndex, pin));
   if (isMatchLocally) {
     clearNuvioPinFailures(profileIndex);
     nuvioSessionUnlockedIndices.add(profileIndex);
@@ -950,7 +701,9 @@ export async function verifyNuvioPin(
       clearNuvioPinFailures(profileIndex);
       nuvioSessionUnlockedIndices.add(profileIndex);
       sessionPlaintextPins.set(profileIndex, pin);
-      void rememberNuvioPin(profileIndex, pin);
+      // Written later, it could end up with somebody who has this place by then.
+      const written = rememberNuvioPin(profileIndex, pin);
+      if (options?.askAccount) await written;
       if (!options?.skipProfilePull) void pullNuvioProfiles();
     } else {
       const retryAfter = Math.max(0, Number(data?.retry_after_seconds) || 0);

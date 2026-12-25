@@ -33,6 +33,8 @@ export function loadNuvioState(): NuvioAccountState {
       activeProfileIndex:
         typeof parsed.activeProfileIndex === "number" ? parsed.activeProfileIndex : 1,
       lastSyncedAt: typeof parsed.lastSyncedAt === "number" ? parsed.lastSyncedAt : null,
+      accountId: parsed.session?.user?.id ?? parsed.accountId,
+      left: parsed.left,
     };
   } catch {
     return { session: null, profiles: [], activeProfileIndex: 1, lastSyncedAt: null };
@@ -72,7 +74,8 @@ export function saveNuvioState(state: NuvioAccountState, options?: { silent?: bo
           // ignore parse error
         }
       }
-      localStorage.setItem(NUVIO_STATE_KEY, JSON.stringify(state));
+      const accountId = state.session?.user?.id ?? state.accountId;
+      localStorage.setItem(NUVIO_STATE_KEY, JSON.stringify({ ...state, accountId }));
     }
     if (!options?.silent && typeof window !== "undefined") {
       window.dispatchEvent(new CustomEvent("harbor:nuvio-state-changed", { detail: state }));
