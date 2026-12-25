@@ -1,4 +1,10 @@
 const settingsRefinements: Record<string, string> = {
+  "Answer three questions to turn off the adult content filter.":
+    "Trả lời ba câu hỏi để tắt bộ lọc nội dung người lớn.",
+  "Hides adult content and prevents adult addons and plugins from running. On by default.":
+    "Ẩn nội dung người lớn và ngăn các tiện ích bổ sung cũng như plugin dành cho người lớn hoạt động. Mặc định bật.",
+  "Turn off Hide adult content in Settings to install this addon.":
+    "Để cài đặt tiện ích bổ sung này, hãy tắt “Ẩn nội dung người lớn” trong phần Cài đặt.",
   "Lock controls": "Khóa điều khiển",
   "Change these in Settings.": "Bạn có thể thay đổi điều này trong Cài đặt.",
   "Hide shortcut in tooltip": "Ẩn phím tắt trong chú giải",
@@ -443,8 +449,8 @@ const settingsRefinements: Record<string, string> = {
   "Play a trailer in the featured area after a short pause.":
     "Phát trailer ở khu vực nổi bật sau một khoảng dừng ngắn.",
   "Play preview": "Phát bản xem trước",
-  "Playback and navigation preferences stay as they are.":
-    "Tùy chọn phát và điều hướng được giữ nguyên.",
+  "settings.hotkeys.resetEffects":
+    "Các phím tắt sẽ trở về mặc định. Phím tắt đã ẩn sẽ hiển thị lại trong chú giải công cụ nếu tính năng này đang bật.",
   "Playback buffering": "Bộ đệm phát",
   "Playback controls": "Nút điều khiển phát",
   "Please check the details you entered and try again.":
@@ -759,8 +765,8 @@ const settingsRefinements: Record<string, string> = {
   "Your session expired. Sign in again.": "Phiên của bạn đã hết hạn. Hãy đăng nhập lại.",
   "Your sign-in, the services that track what you watch, and your relay.":
     "Đăng nhập, các dịch vụ theo dõi nội dung bạn xem và chuyển tiếp của bạn.",
-  "Your {n} custom shortcuts will return to their defaults.":
-    "{n} phím tắt tùy chỉnh sẽ trở về mặc định.",
+  "settings.hotkeys.resetCounts":
+    "Phím tắt tùy chỉnh ({bindings}) · Gợi ý phím tắt đã ẩn ({hints})",
   code: "mã",
   "each poster": "từng áp phích",
   "on hover": "khi di chuột lên",
@@ -838,6 +844,12 @@ const settingsRefinements: Record<string, string> = {
   "These computers paired with this Harbor and can send it titles with Play on.":
     "Các máy tính này đã ghép nối với Harbor này và có thể gửi nội dung đến nó bằng Play on.",
   "No computer has paired with this Harbor yet.": "Chưa có máy tính nào ghép nối với Harbor này.",
+  "Review theme script": "Xem lại tập lệnh của giao diện",
+  "{name} includes JavaScript.": "{name} có chứa JavaScript.",
+  "Import with script off": "Nhập và tắt tập lệnh",
+  "Import and run script": "Nhập và chạy tập lệnh",
+  "Harbor blocked this script because the theme contains unsafe code.":
+    "Harbor đã chặn tập lệnh này vì giao diện chứa mã không an toàn.",
   "This theme's script is turned off": "Tập lệnh của chủ đề này đang tắt",
   "This theme's script is running": "Tập lệnh của chủ đề này đang chạy",
   "Theme scripts get full access to Harbor and your files. Only run a script from a theme you trust.":

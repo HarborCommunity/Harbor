@@ -1,4 +1,10 @@
 const settingsRefinements: Record<string, string> = {
+  "Answer three questions to turn off the adult content filter.":
+    "Beantworte drei Fragen, um den Filter für Erwachseneninhalte auszuschalten.",
+  "Hides adult content and prevents adult addons and plugins from running. On by default.":
+    "Blendet Inhalte für Erwachsene aus und verhindert, dass Add-ons und Plugins für Erwachsene ausgeführt werden. Standardmäßig aktiviert.",
+  "Turn off Hide adult content in Settings to install this addon.":
+    "Deaktiviere in den Einstellungen „Inhalte für Erwachsene ausblenden“, um dieses Add-on zu installieren.",
   "Lock controls": "Steuerung sperren",
   "Change these in Settings.": "Du kannst das in den Einstellungen ändern.",
   "Hide shortcut in tooltip": "Tastenkürzel im Tooltip ausblenden",
@@ -456,8 +462,8 @@ const settingsRefinements: Record<string, string> = {
   "Play a trailer in the featured area after a short pause.":
     "Spiele nach einer kurzen Pause einen Trailer im hervorgehobenen Bereich ab.",
   "Play preview": "Vorschau abspielen",
-  "Playback and navigation preferences stay as they are.":
-    "Wiedergabe- und Navigationseinstellungen bleiben unverändert.",
+  "settings.hotkeys.resetEffects":
+    "Die Tastenkürzel werden auf die Standardbelegung zurückgesetzt. Ausgeblendete Tastenkürzel werden in aktivierten Tooltips wieder angezeigt.",
   "Playback buffering": "Wiedergabepuffer",
   "Playback controls": "Wiedergabesteuerung",
   "Please check the details you entered and try again.":
@@ -781,8 +787,8 @@ const settingsRefinements: Record<string, string> = {
   "Your session expired. Sign in again.": "Deine Sitzung ist abgelaufen. Melde dich erneut an.",
   "Your sign-in, the services that track what you watch, and your relay.":
     "Deine Anmeldung, Dienste zur Erfassung deiner Wiedergaben und dein Relay.",
-  "Your {n} custom shortcuts will return to their defaults.":
-    "Deine {n} angepassten Tastenkürzel werden auf die Standardbelegung zurückgesetzt.",
+  "settings.hotkeys.resetCounts":
+    "Angepasste Tastenkürzel ({bindings}) · Ausgeblendete Hinweise ({hints})",
   code: "Code",
   "each poster": "jedes Poster",
   "on hover": "beim Darüberfahren",
@@ -862,6 +868,12 @@ const settingsRefinements: Record<string, string> = {
     "Diese Computer sind mit diesem Harbor gekoppelt und können ihm mit Play on Titel senden.",
   "No computer has paired with this Harbor yet.":
     "Noch kein Computer ist mit diesem Harbor gekoppelt.",
+  "Review theme script": "Designskript prüfen",
+  "{name} includes JavaScript.": "{name} enthält JavaScript.",
+  "Import with script off": "Mit deaktiviertem Skript importieren",
+  "Import and run script": "Importieren und Skript ausführen",
+  "Harbor blocked this script because the theme contains unsafe code.":
+    "Harbor hat dieses Skript blockiert, weil das Design unsicheren Code enthält.",
   "This theme's script is turned off": "Das Skript dieses Themes ist ausgeschaltet",
   "This theme's script is running": "Das Skript dieses Themes läuft",
   "Theme scripts get full access to Harbor and your files. Only run a script from a theme you trust.":

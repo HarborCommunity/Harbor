@@ -1,9 +1,14 @@
+import accountSync from "./ru/account-sync";
+import letterboxd from "./ru/letterboxd";
+import profilePrivacy from "./ru/profile-privacy";
 import readerTools from "./ru/reader-tools";
 import seekSteps from "./ru/seek-steps";
 import episodeHeatmap from "./ru/episode-heatmap";
+import screensaver from "./ru/screensaver";
 import reviews from "./ru/reviews";
 import playOrders from "./ru/play-orders";
 import pickerModern from "./ru/picker-modern";
+import androidConnect from "./ru/android-connect";
 import hdrAuto from "./ru/hdr-auto";
 import gameRomLibrary from "./ru/game-rom-library";
 import gameNotes from "./ru/game-notes";
@@ -147,6 +152,7 @@ const ru: Record<string, string> = {
     "Возрастной рейтинг и предупреждения о содержании в начале просмотра.",
   ...gameCommunity,
   ...episodeHeatmap,
+  ...screensaver,
   ...torrentDialog,
   "nav.games": "Игры",
   "games.explore": "Обзор",
@@ -438,6 +444,7 @@ const ru: Record<string, string> = {
   ...playOrders,
   ...pickerModern,
   ...hdrAuto,
+  ...androidConnect,
   ...reviews,
   ...queueBasket,
   ...smartPicture,
@@ -500,6 +507,9 @@ const ru: Record<string, string> = {
     "Refract не удалось подтвердить изменение списка просмотра. Повторите попытку.",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...profilePrivacy,
+  ...letterboxd,
+  ...accountSync,
 };
 
 export default ru;

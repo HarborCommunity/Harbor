@@ -77,7 +77,8 @@ import {
   resetMusicOrder,
   setMusicPriorityNext,
 } from "./transport";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke as nativeInvoke } from "@tauri-apps/api/core";
+import { ANDROID_MUSIC_CONTROL, androidMusicCommand, listenAndroidMusic } from "./android-engine";
 import { listen } from "@tauri-apps/api/event";
 import { useSyncExternalStore } from "react";
 import {
@@ -120,7 +121,7 @@ import type {
 } from "./types";
 import type { CastDeviceInfo } from "@/lib/cast";
 import { stopCastOwner } from "@/lib/cast-ownership";
-import { isWindowsDesktop } from "@/lib/platform";
+import { usesAndroidMpv, isWindowsDesktop } from "@/lib/platform";
 import {
   getMusicSpeakerState,
   loadMusicOnSpeaker,
@@ -243,6 +244,7 @@ function resetWarmups(): void {
 subscribeMusicSourceConsent(resetWarmups);
 
 function nextWarmTarget(): MusicTrack | undefined {
+  if (state.current?.connectorId === "radio") return;
   if (!state.current || state.phase !== "playing" || state.queueIndex < 0) return;
   if (getMusicTransport().repeat === "one" || ownsMusicVideo() || isDeckWindow()) return;
   const priority = musicPriorityNext();
@@ -258,7 +260,7 @@ function warmNextTrack(): void {
   if (state.currentTime < 3 || getMusicSpeakerState().active || nextTrackWarmup.isSuspended())
     return;
   const target = nextWarmTarget();
-  if (!target || target.mediaKind === "video") return;
+  if (!target || target.connectorId === "radio" || target.mediaKind === "video") return;
   const preferred = readMusicPreference("harbor.music.preferred-source.v1") || "youtube";
   const resolve =
     (target.connectorId === "catalog" && !target.playbackUrl) ||
@@ -334,6 +336,8 @@ type LegacyMusicMigration = {
   queue: MusicTrack[] | null;
 };
 
+const androidMpv = usesAndroidMpv();
+const invoke: typeof nativeInvoke = androidMpv ? androidMusicCommand : nativeInvoke;
 type NativeMusicBootstrap = {
   likedIds: string[];
   likedTracks: MusicTrack[];
@@ -608,6 +612,9 @@ export function initializeMusic(): Promise<void> {
           : bootstrap.queue;
       const index = closedByUser ? -1 : restoredIndex >= 0 ? restoredIndex : 0;
       const current = closedByUser ? null : restoredIndex >= 0 ? (queue[index] ?? null) : recovered;
+      // The native library drops resolved URLs. Radio has no provider to resolve them again.
+      if (current?.connectorId === "radio" && current.id === saved?.track?.id)
+        current.playbackUrl = saved.track.playbackUrl;
       const position =
         current && (restoredIndex >= 0 || recovered === saved?.track)
           ? usableCheckpointPosition(saved?.position, current.durationSeconds)
@@ -695,8 +702,8 @@ async function adoptNativePlayback(): Promise<void> {
     current: adopted.track,
     queue: adopted.queue,
     queueIndex: adopted.queueIndex,
-    currentTime: adopted.currentTime,
-    duration: adopted.duration,
+    currentTime: adopted.track.connectorId === "radio" ? 0 : adopted.currentTime,
+    duration: adopted.track.connectorId === "radio" ? 0 : adopted.duration,
     phase: adopted.phase,
     error: null,
   });
@@ -756,6 +763,22 @@ function handlePlaybackEvent(payload: MpvEvent): void {
       ("connectorId" in payload && payload.connectorId !== (state.current?.connectorId ?? null)))
   )
     return;
+  if (state.current?.connectorId === "radio") {
+    if (state.phase === "paused" && !enginePrimed) return;
+    if (
+      payload.event === "property-change" &&
+      (payload.name === "duration" || payload.name === "time-pos")
+    )
+      return;
+    if (
+      payload.event === "player-failure" ||
+      (payload.event === "end-file" && (payload.reason === "error" || payload.reason === "eof"))
+    ) {
+      enginePrimed = false;
+      publish({ phase: "error", error: "music.radio.disconnected" });
+      return;
+    }
+  }
   if (payload.event === "audio-quality") {
     const current = state.current;
     if (
@@ -871,6 +894,10 @@ function handlePlaybackEvent(payload: MpvEvent): void {
 function ensureNativeEvents(): Promise<void> {
   if (nativeEventsReady) return nativeEventsReady;
   nativeEventsReady = (async () => {
+    if (androidMpv) {
+      listenAndroidMusic(handlePlaybackEvent);
+      return;
+    }
     const unlistenMusic = await listen<MpvEvent>("music://event", ({ payload }) => {
       if (!ownsMusicVideo() && !speakerTransfer && !getMusicSpeakerState().active)
         handlePlaybackEvent(payload);
@@ -1089,12 +1116,14 @@ async function nextPlayableSource(
 
 /** Warm the cross-source candidate cache without making the listener wait for it. */
 export function warmMusicSourceCache(track: MusicTrack): void {
+  if (track.connectorId === "radio") return;
   void sourcesFor(track).catch(() => {});
 }
 
 /** The initial recommendation fetch owns its session before asynchronous work starts.
  * Unlike Surprise Me, individual queue edits preserve this session and its existing tracks. */
 function startRecommendationQueue(track: MusicTrack, playlist?: MusicTrack[]): void {
+  if (track.connectorId === "radio") return;
   let controller: RecommendationContinuation | null = null;
   let unsubscribe = () => {};
   let unsubscribeTransport = () => {};
@@ -1387,17 +1416,21 @@ export async function playMusic(
   recoverPlayback = null;
   // A track from a source the listener turned off is resolved like a catalog entry:
   // find an enabled source for the same recording, or report that none can play it.
-  const sourceBlocked = !musicPlaybackSourceAllowed(track);
+  const live = track.connectorId === "radio";
+  const sourceBlocked = !live && !musicPlaybackSourceAllowed(track);
   const catalog =
     (track.connectorId === "catalog" && !track.playbackUrl) ||
     (sourceBlocked && track.mediaKind !== "video");
   const preferredSource = readMusicPreference("harbor.music.preferred-source.v1") || "youtube";
-  const resolvePreferred = shouldResolvePreferredSource(
-    track,
-    preferredSource,
-    explicitSource !== null || (!!savedQueue && !sourceBlocked && track.connectorId !== "catalog"),
-    failedAttempts.size > 0,
-  );
+  const resolvePreferred =
+    !live &&
+    shouldResolvePreferredSource(
+      track,
+      preferredSource,
+      explicitSource !== null ||
+        (!!savedQueue && !sourceBlocked && track.connectorId !== "catalog"),
+      failedAttempts.size > 0,
+    );
   const workingSource = state.current?.connectorId;
   let alternatives: MusicTrack[] = [];
   let searchedAlternatives = catalog || resolvePreferred;
@@ -1527,6 +1560,13 @@ export async function playMusic(
     queue = state.queue;
     void invoke("music_set_queue", { tracks: queue }).catch(() => {});
     updateMediaSession(track);
+    if (live) {
+      if (getMusicSpeakerState().active) await stopMusicSpeaker();
+      if (!ownsRequest()) return;
+      await invoke("music_play_track", { track, volume: state.volume });
+      if (ownsRequest() && state.phase !== "error") enginePrimed = true;
+      return;
+    }
     const recents = [track, ...state.recents.filter((item) => !sameMusicTrack(item, track))].slice(
       0,
       50,
@@ -1728,6 +1768,10 @@ export async function playMusic(
         : error instanceof Error
           ? error.message
           : String(error);
+    if (live) {
+      publish({ phase: "error", error: "music.radio.disconnected" });
+      return;
+    }
     if (preferredLookupFailed) {
       recoverPlayback = null;
       publish({ phase: "error", error: message });
@@ -1911,6 +1955,19 @@ export function toggleMusicPlayback(): void {
   pendingRecommendationEnd = null;
   const current = state.current;
   if (!current || state.phase === "resolving") return;
+  if (current.connectorId === "radio") {
+    if (state.phase !== "playing") {
+      void playMusic(current).catch(() => {});
+      return;
+    }
+    const request = ++playRequest;
+    enginePrimed = false;
+    publish({ phase: "paused" });
+    void invoke("music_engine_stop", { unpause: false }).catch(() => {
+      if (request === playRequest) publish({ phase: "error", error: "music.radio.disconnected" });
+    });
+    return;
+  }
   if (getMusicSpeakerState().active) {
     void (state.phase === "playing" ? pauseMusicSpeaker() : playMusicSpeaker())
       .then(() => refreshMusicSpeakerStatus())
@@ -1972,11 +2029,13 @@ export function editMusicQueue(input: MusicTrack[]): void {
 }
 
 export function loopMusic(start: number | null, end: number | null): void {
+  if (state.current?.connectorId === "radio") return;
   if (getMusicSpeakerState().active || ownsMusicVideo()) return;
   void invoke("music_deck_loop", { start, end }).catch(() => {});
 }
 
 export function seekMusic(position: number): void {
+  if (state.current?.connectorId === "radio") return;
   if (!Number.isFinite(position)) return;
   pendingRecommendationEnd = null;
   if (getMusicSpeakerState().active) {
@@ -2070,7 +2129,7 @@ export function followMusicQueue(): () => void {
 }
 
 export function nextMusic(auto = false): void {
-  if (!state.current) return;
+  if (!state.current || state.current.connectorId === "radio") return;
   if (auto && followingListenHost) {
     enginePrimed = false;
     publish({ phase: "paused", currentTime: state.duration });
@@ -2142,6 +2201,7 @@ export function nextMusic(auto = false): void {
 }
 
 export function previousMusic(): void {
+  if (state.current?.connectorId === "radio") return;
   pendingRecommendationEnd = null;
   if (state.currentTime > 5) {
     seekMusic(0);
@@ -2373,6 +2433,13 @@ subscribeMusicSpeakerState(() => {
     if (speaker.errorKey) publish({ phase: "error", error: speaker.errorKey });
   }
 });
+
+if (androidMpv) {
+  window.addEventListener(ANDROID_MUSIC_CONTROL, (event) => {
+    if ((event as CustomEvent<string>).detail === "next") nextMusic();
+    else previousMusic();
+  });
+}
 
 if (typeof navigator !== "undefined" && "mediaSession" in navigator && !isWindowsDesktop()) {
   navigator.mediaSession.setActionHandler("play", () => {

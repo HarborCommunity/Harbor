@@ -1,4 +1,10 @@
 const settingsRefinements: Record<string, string> = {
+  "Answer three questions to turn off the adult content filter.":
+    "Rispondi a tre domande per disattivare il filtro dei contenuti per adulti.",
+  "Hides adult content and prevents adult addons and plugins from running. On by default.":
+    "Nasconde i contenuti per adulti e impedisce l’esecuzione di componenti aggiuntivi e plugin per adulti. Attivo per impostazione predefinita.",
+  "Turn off Hide adult content in Settings to install this addon.":
+    "Per installare questo componente aggiuntivo, disattiva «Nascondi contenuti per adulti» nelle Impostazioni.",
   "Lock controls": "Blocca controlli",
   "Change these in Settings.": "Puoi cambiarlo nelle Impostazioni.",
   "Hide shortcut in tooltip": "Nascondi la scorciatoia nel suggerimento",
@@ -452,8 +458,8 @@ const settingsRefinements: Record<string, string> = {
   "Play a trailer in the featured area after a short pause.":
     "Riproduci un trailer nell’area in evidenza dopo una breve pausa.",
   "Play preview": "Riproduci anteprima",
-  "Playback and navigation preferences stay as they are.":
-    "Le preferenze di riproduzione e navigazione restano invariate.",
+  "settings.hotkeys.resetEffects":
+    "Verranno ripristinate le scorciatoie predefinite. Quelle nascoste torneranno a comparire nelle descrizioni comandi attive.",
   "Playback buffering": "Buffer di riproduzione",
   "Playback controls": "Controlli di riproduzione",
   "Please check the details you entered and try again.": "Controlla i dati inseriti e riprova.",
@@ -770,8 +776,8 @@ const settingsRefinements: Record<string, string> = {
   "Your session expired. Sign in again.": "La sessione è scaduta. Accedi di nuovo.",
   "Your sign-in, the services that track what you watch, and your relay.":
     "Il tuo accesso, i servizi che registrano ciò che guardi e il tuo relay.",
-  "Your {n} custom shortcuts will return to their defaults.":
-    "Le tue {n} scorciatoie personalizzate torneranno ai valori predefiniti.",
+  "settings.hotkeys.resetCounts":
+    "Scorciatoie personalizzate ({bindings}) · Suggerimenti nascosti ({hints})",
   code: "codice",
   "each poster": "ogni locandina",
   "on hover": "al passaggio del puntatore",
@@ -851,6 +857,12 @@ const settingsRefinements: Record<string, string> = {
     "Questi computer sono associati a questo Harbor e possono inviargli titoli con Play on.",
   "No computer has paired with this Harbor yet.":
     "Nessun computer è ancora associato a questo Harbor.",
+  "Review theme script": "Esamina lo script del tema",
+  "{name} includes JavaScript.": "{name} include JavaScript.",
+  "Import with script off": "Importa con lo script disattivato",
+  "Import and run script": "Importa ed esegui lo script",
+  "Harbor blocked this script because the theme contains unsafe code.":
+    "Harbor ha bloccato questo script perché il tema contiene codice non sicuro.",
   "This theme's script is turned off": "Lo script di questo tema è disattivato",
   "This theme's script is running": "Lo script di questo tema è in esecuzione",
   "Theme scripts get full access to Harbor and your files. Only run a script from a theme you trust.":

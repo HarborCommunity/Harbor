@@ -1,3 +1,4 @@
+import { FeedSurfaces } from "@/components/feed-shelf";
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BackToTop } from "@/components/back-to-top";
 import { LazyMount } from "@/components/lazy-mount";
@@ -11,15 +12,9 @@ import { AwardTiles } from "@/components/award-tiles";
 import { GenreTiles } from "@/components/genre-tiles";
 import { LanguageTiles } from "@/components/language-tiles";
 import { CountryTiles } from "@/components/country-tiles";
-import { Row, ScrollRootContext } from "@/components/row";
-import { PickCard } from "@/components/pick-card";
+import { ScrollRootContext } from "@/components/row";
 import type { Meta } from "@/lib/cinemeta";
-import {
-  useHideAnime,
-  useHideAnimeMetas,
-  useHideAnimeRows,
-  useHideAnimeSlides,
-} from "@/lib/anime-hide";
+import { useHideAnime, useHideAnimeMetas, useHideAnimeSlides } from "@/lib/anime-hide";
 import { metaLooksAnime, useDetectedAnimeVersion } from "@/lib/anime-detect";
 import { fetchCriticsPickList, getPool, selectDailyRows, type FeedItem } from "@/lib/feed";
 import {
@@ -36,16 +31,12 @@ import { recentlyPlayed, subscribePlayback, watchTitleKey } from "@/lib/playback
 import { useSettings } from "@/lib/settings";
 import { useContentDrag } from "@/lib/window-drag";
 import { useScrollMemory } from "@/lib/view";
-import { useLetterboxd } from "@/lib/stremboxd/provider";
-import { buildLetterboxdHomeRows } from "@/lib/stremboxd/home-rails";
 import { CuratedListRow } from "@/components/curated-list-row";
 import { CuratedListTiles } from "@/components/curated-list-tiles";
 import { REGISTRY_LATEST_LIST_ID } from "@/lib/film-registry/inductions";
-import { LetterboxdRowMenu } from "@/components/letterboxd/letterboxd-row-menu";
 import { Rail } from "./discover/discover-rail";
 import { useDedupedRows } from "./discover/use-deduped-rows";
 import { ANCHOR_AWARDS, ANCHOR_TOP_RATED } from "@/lib/feed/daily-rows-anchors";
-import type { HomeRow } from "./home/home-types";
 import { CatalogCustomizeBar } from "@/components/catalog/customize-bar";
 import { SurpriseMe } from "@/views/discover/surprise-me";
 import { VoyageBanner } from "@/components/voyage/voyage-banner";
@@ -90,16 +81,10 @@ const isSpecialRow = (key: string) => key.startsWith("special:");
 
 export function Discover({ active = true }: { active?: boolean }) {
   const scrollRef = useRef<HTMLElement>(null);
-  const [scrollEl, setScrollEl] = useState<HTMLElement | null>(null);
-  const scrollCb = useCallback((el: HTMLElement | null) => {
-    (scrollRef as { current: HTMLElement | null }).current = el;
-    setScrollEl(el);
-  }, []);
   useScrollMemory("discover", scrollRef, active);
 
   const { settings } = useSettings();
   const contentDrag = useContentDrag();
-  const letterboxd = useLetterboxd();
   const t = useT();
   const pageRows = usePageRows("discover");
   const [feat, setFeat] = useState<FeaturedResult>({ featured: [], reserve: [], pool: [] });
@@ -111,47 +96,7 @@ export function Discover({ active = true }: { active?: boolean }) {
   const [criticsPickList, setCriticsPickList] = useState<Meta[]>([]);
   const [tasteVersion, setTasteVersion] = useState(0);
   const [rails, setRails] = useState<Record<string, Meta[]>>({});
-  const [letterboxdRows, setLetterboxdRows] = useState<HomeRow[]>([]);
 
-  useEffect(() => {
-    if (!letterboxd.isActive) {
-      setLetterboxdRows([]);
-      return;
-    }
-    if (letterboxd.mode === "full" && !letterboxd.session) {
-      setLetterboxdRows([]);
-      return;
-    }
-    if (letterboxd.mode === "public" && !letterboxd.configSegment) {
-      setLetterboxdRows([]);
-      return;
-    }
-    let cancelled = false;
-    buildLetterboxdHomeRows({
-      configSegment: letterboxd.configSegment,
-      selectedCatalogs: letterboxd.selectedCatalogs,
-      hiddenCatalogs: letterboxd.hiddenCatalogs,
-      catalogOrder: letterboxd.catalogOrder,
-      session: letterboxd.session,
-      listRefs: letterboxd.listRefs,
-    })
-      .then((rs) => {
-        if (!cancelled) setLetterboxdRows(rs);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    letterboxd.isActive,
-    letterboxd.mode,
-    letterboxd.configSegment,
-    letterboxd.selectedCatalogs,
-    letterboxd.hiddenCatalogs,
-    letterboxd.catalogOrder,
-    letterboxd.session,
-    letterboxd.listRefs,
-  ]);
   const railPagesRef = useRef<Record<string, number>>({});
   const railExhaustedRef = useRef<Record<string, boolean>>({});
   const railLoadingRef = useRef<Record<string, boolean>>({});
@@ -455,7 +400,6 @@ export function Discover({ active = true }: { active?: boolean }) {
   }, [featured, criticsPickList, rails]);
   const shownFeatured = useHideAnimeMetas(featured);
   const shownQueue = useHideAnimeSlides(queue);
-  const shownLetterboxdRows = useHideAnimeRows(letterboxdRows);
   const shownSurprisePool = useHideAnimeMetas(surprisePool);
   const voyageBannerPool = useMemo(() => {
     const exclude = new Set(featured.map((m) => m.id));
@@ -526,139 +470,113 @@ export function Discover({ active = true }: { active?: boolean }) {
   };
 
   return (
-    <main ref={scrollCb} className="flex-1 overflow-y-auto overflow-x-hidden px-12 pb-20 pt-28">
-      <ScrollRootContext.Provider value={scrollEl}>
-        <div {...contentDrag} data-context-page-background className="flex flex-col gap-14">
-          {pageRows.editMode || !hiddenFeatured ? (
-            <div className="relative">
-              {pageRows.editMode && (
-                <SectionEditBar
-                  name={t("Featured & Recommended")}
-                  hidden={hiddenFeatured}
-                  onToggle={() =>
-                    pageRows.persist(togglePageRowHidden(pageRows.custom, "section-featured"))
-                  }
-                />
-              )}
-              <div className={hiddenFeatured ? "pointer-events-none opacity-40" : ""}>
-                <FeaturedBanner items={featReady ? shownFeatured : []} />
-              </div>
-              <div className="absolute end-0 bottom-4 z-10">{customizeBar}</div>
-            </div>
-          ) : (
-            <div className="flex justify-end">{customizeBar}</div>
-          )}
-
-          {pageRows.editMode ? (
-            <div className="flex flex-col gap-4">
-              <div>
-                <SectionEditBar
-                  name={t("Can't decide?")}
-                  hidden={hiddenSurprise}
-                  onToggle={() =>
-                    pageRows.persist(togglePageRowHidden(pageRows.custom, "section-surprise"))
-                  }
-                />
-                <div className={hiddenSurprise ? "pointer-events-none opacity-40" : ""}>
-                  <SurpriseMe pool={shownSurprisePool} />
+    <main
+      data-catalog-page
+      ref={scrollRef}
+      className="flex-1 overflow-y-auto overflow-x-hidden px-12 pb-20 pt-28"
+    >
+      <FeedSurfaces enabled={!pageRows.editMode}>
+        <ScrollRootContext.Provider value={scrollRef}>
+          <div {...contentDrag} data-context-page-background className="flex flex-col gap-14">
+            {pageRows.editMode || !hiddenFeatured ? (
+              <div className="relative">
+                {pageRows.editMode && (
+                  <SectionEditBar
+                    name={t("Featured & Recommended")}
+                    hidden={hiddenFeatured}
+                    onToggle={() =>
+                      pageRows.persist(togglePageRowHidden(pageRows.custom, "section-featured"))
+                    }
+                  />
+                )}
+                <div className={hiddenFeatured ? "pointer-events-none opacity-40" : ""}>
+                  <FeaturedBanner items={featReady ? shownFeatured : []} />
+                </div>
+                <div data-hero-customize className="absolute end-0 bottom-4 z-10">
+                  {customizeBar}
                 </div>
               </div>
-            </div>
-          ) : (
-            !hiddenSurprise && (
-              <div
-                className={`flex flex-wrap items-stretch gap-x-6 gap-y-4 ${!hiddenFeatured ? "-mt-8" : ""}`}
-              >
-                {!hiddenSurprise && <SurpriseMe pool={shownSurprisePool} />}
-              </div>
-            )
-          )}
+            ) : (
+              <div className="flex justify-end">{customizeBar}</div>
+            )}
 
-          {!pageRows.editMode && voyageBannerPool.length >= 3 && (
-            <VoyageBanner pool={voyageBannerPool} />
-          )}
-
-          {shownLetterboxdRows.map((row, i) => {
-            const catalogId = row.key.replace("letterboxd-", "");
-            return (
-              <Row
-                key={row.key}
-                title={
-                  <>
-                    {row.name}
-                    <span className="ms-2 inline-flex items-center gap-1 rounded-full bg-amber-400/10 px-2 py-[2px] text-[10px] font-semibold uppercase tracking-wider text-amber-300/80">
-                      Letterboxd
-                    </span>
-                  </>
-                }
-                titleExtra={
-                  <LetterboxdRowMenu
-                    canMoveUp={i > 0}
-                    canMoveDown={i < shownLetterboxdRows.length - 1}
-                    hidden={letterboxd.hiddenCatalogs.includes(catalogId)}
-                    onMoveUp={() => letterboxd.moveCatalog(catalogId, -1)}
-                    onMoveDown={() => letterboxd.moveCatalog(catalogId, 1)}
-                    onToggleHidden={() => letterboxd.toggleHidden(catalogId)}
+            {pageRows.editMode ? (
+              <div className="flex flex-col gap-4">
+                <div>
+                  <SectionEditBar
+                    name={t("Can't decide?")}
+                    hidden={hiddenSurprise}
+                    onToggle={() =>
+                      pageRows.persist(togglePageRowHidden(pageRows.custom, "section-surprise"))
+                    }
                   />
-                }
-                min={148}
-                shape="portrait"
-                scrollKey={`discover:${row.key}`}
-              >
-                {row.metas.map((m) => (
-                  <PickCard key={m.id} meta={m} />
-                ))}
-              </Row>
-            );
-          })}
+                  <div className={hiddenSurprise ? "pointer-events-none opacity-40" : ""}>
+                    <SurpriseMe pool={shownSurprisePool} />
+                  </div>
+                </div>
+              </div>
+            ) : (
+              !hiddenSurprise && (
+                <div
+                  className={`flex flex-wrap items-stretch gap-x-6 gap-y-4 ${!hiddenFeatured ? "-mt-8" : ""}`}
+                >
+                  {!hiddenSurprise && <SurpriseMe pool={shownSurprisePool} />}
+                </div>
+              )
+            )}
 
-          {pageRows.editMode
-            ? editRails.map((item) => {
-                const hidden = pageRows.custom.hidden.includes(item.key);
-                const idx = orderKeys.indexOf(item.key);
-                return (
-                  <div key={item.key} data-scroll-anchor={`discover:${item.key}`}>
-                    <RowControls
-                      name={item.key in pageRows.custom.renamed ? item.title : t(item.title)}
-                      hidden={hidden}
-                      canMoveUp={idx > 0}
-                      canMoveDown={idx >= 0 && idx < orderKeys.length - 1}
-                      onMoveUp={() =>
-                        pageRows.persist(movePageRow(pageRows.custom, railKeys, item.key, -1))
-                      }
-                      onMoveDown={() =>
-                        pageRows.persist(movePageRow(pageRows.custom, railKeys, item.key, 1))
-                      }
-                      onToggleHidden={() =>
-                        pageRows.persist(togglePageRowHidden(pageRows.custom, item.key))
-                      }
-                      onRename={(label) =>
-                        pageRows.persist(renamePageRow(pageRows.custom, item.key, label))
-                      }
-                      onResetName={() =>
-                        pageRows.persist(renamePageRow(pageRows.custom, item.key, ""))
-                      }
-                      isRenamed={item.key in pageRows.custom.renamed}
-                    />
-                    {!hidden && renderRow(item)}
-                  </div>
-                );
-              })
-            : visibleRails.map((item) => {
-                const row = renderRow(item);
-                if (!isSpecialRow(item.key)) return row;
-                return row ? (
-                  <div
-                    key={item.key}
-                    data-scroll-anchor={`discover:${item.key}`}
-                    className="empty:hidden"
-                  >
-                    <LazyMount minHeight={340}>{row}</LazyMount>
-                  </div>
-                ) : null;
-              })}
-        </div>
-      </ScrollRootContext.Provider>
+            {!pageRows.editMode && voyageBannerPool.length >= 3 && (
+              <VoyageBanner pool={voyageBannerPool} />
+            )}
+
+            {pageRows.editMode
+              ? editRails.map((item) => {
+                  const hidden = pageRows.custom.hidden.includes(item.key);
+                  const idx = orderKeys.indexOf(item.key);
+                  return (
+                    <div key={item.key} data-scroll-anchor={`discover:${item.key}`}>
+                      <RowControls
+                        name={item.key in pageRows.custom.renamed ? item.title : t(item.title)}
+                        hidden={hidden}
+                        canMoveUp={idx > 0}
+                        canMoveDown={idx >= 0 && idx < orderKeys.length - 1}
+                        onMoveUp={() =>
+                          pageRows.persist(movePageRow(pageRows.custom, railKeys, item.key, -1))
+                        }
+                        onMoveDown={() =>
+                          pageRows.persist(movePageRow(pageRows.custom, railKeys, item.key, 1))
+                        }
+                        onToggleHidden={() =>
+                          pageRows.persist(togglePageRowHidden(pageRows.custom, item.key))
+                        }
+                        onRename={(label) =>
+                          pageRows.persist(renamePageRow(pageRows.custom, item.key, label))
+                        }
+                        onResetName={() =>
+                          pageRows.persist(renamePageRow(pageRows.custom, item.key, ""))
+                        }
+                        isRenamed={item.key in pageRows.custom.renamed}
+                      />
+                      {!hidden && renderRow(item)}
+                    </div>
+                  );
+                })
+              : visibleRails.map((item) => {
+                  const row = renderRow(item);
+                  if (!isSpecialRow(item.key)) return row;
+                  return row ? (
+                    <div
+                      key={item.key}
+                      data-scroll-anchor={`discover:${item.key}`}
+                      className="empty:hidden"
+                    >
+                      <LazyMount minHeight={340}>{row}</LazyMount>
+                    </div>
+                  ) : null;
+                })}
+          </div>
+        </ScrollRootContext.Provider>
+      </FeedSurfaces>
       <BackToTop scrollRef={scrollRef} />
     </main>
   );

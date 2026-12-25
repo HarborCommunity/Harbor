@@ -1,9 +1,14 @@
+import accountSync from "./ja/account-sync";
+import letterboxd from "./ja/letterboxd";
+import profilePrivacy from "./ja/profile-privacy";
 import readerTools from "./ja/reader-tools";
 import seekSteps from "./ja/seek-steps";
 import episodeHeatmap from "./ja/episode-heatmap";
+import screensaver from "./ja/screensaver";
 import reviews from "./ja/reviews";
 import playOrders from "./ja/play-orders";
 import pickerModern from "./ja/picker-modern";
+import androidConnect from "./ja/android-connect";
 import hdrAuto from "./ja/hdr-auto";
 import gameRomLibrary from "./ja/game-rom-library";
 import gameNotes from "./ja/game-notes";
@@ -140,6 +145,7 @@ const ja: Record<string, string> = {
     "再生開始時に年齢区分と内容に関する注意を表示します。",
   ...gameCommunity,
   ...episodeHeatmap,
+  ...screensaver,
   ...gamePokemon,
   ...torrentDialog,
   "nav.games": "ゲーム",
@@ -426,6 +432,7 @@ const ja: Record<string, string> = {
   ...playOrders,
   ...pickerModern,
   ...hdrAuto,
+  ...androidConnect,
   ...reviews,
   ...queueBasket,
   ...smartPicture,
@@ -488,6 +495,9 @@ const ja: Record<string, string> = {
     "Refract はウォッチリストの変更を確認できませんでした。再試行してください。",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...profilePrivacy,
+  ...letterboxd,
+  ...accountSync,
 };
 
 export default ja;

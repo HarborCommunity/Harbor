@@ -1,8 +1,10 @@
+import { isAndroidTvBuild } from "@/lib/platform";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { discoverCastDevices } from "@/lib/cast";
 import { getPlaybackPosition, subscribePlaybackClock } from "@/lib/player/playback-clock";
+import { receiveDevice, releaseDevice } from "@/lib/devices/network";
 import { useSettings } from "@/lib/settings";
 import { useAuth } from "@/lib/auth";
 import { library, libraryMetaType, type LibraryItem } from "@/lib/stremio";
@@ -54,6 +56,7 @@ import {
   hostPairing,
   isTrustFrame,
   playOnRouter,
+  releaseChallenge,
   sendToRemoteClient,
 } from "./play-on-route";
 import {
@@ -76,6 +79,8 @@ async function routeTrustFrame(msg: unknown, clientId: number, authed: boolean):
   try {
     const dispatch = await playOnRouter().route(msg, clientId, authed);
     if (dispatch?.action !== "playMeta") return;
+    // Close a remote opened here first, or it would send this title on to its own device.
+    window.dispatchEvent(new CustomEvent("harbor:paired-remote", { detail: "" }));
     await dispatchRemoteCommand(dispatch as unknown as RemoteCommand);
     pushSnapshot();
   } catch (err) {
@@ -441,7 +446,7 @@ function useHostLibrary(
  */
 export function RemoteHostMount() {
   const { settings } = useSettings();
-  const enabled = settings.serveWebUi || settings.remoteControlEnabled;
+  const enabled = settings.remoteControlEnabled;
   const localeKey = `${settings.tmdbLanguage}:${settings.tmdbImageLangs.join(",")}:${settings.translateTitles}:${settings.translateDescriptions}`;
   const hostLibrary = useHostLibrary(
     enabled,
@@ -490,6 +495,11 @@ export function RemoteHostMount() {
 
   useEffect(() => {
     if (!isTauri) return;
+    if (isAndroidTvBuild()) {
+      setRemoteHostName("Harbor TV");
+      if (enabled) pushSnapshot();
+      return;
+    }
     void invoke<{ name: string }>("harbor_lan_identity")
       .then((id) => {
         setRemoteHostName(id.name);
@@ -509,6 +519,16 @@ export function RemoteHostMount() {
       const raw = e.payload?.raw;
       if (!raw) return;
       const clientId = e.payload.clientId;
+      if (raw.startsWith('{"t":"device",')) {
+        try {
+          receiveDevice(clientId, raw, (data) =>
+            sendToRemoteClient(clientId, { t: "ack", ok: true, id: "device", device: 1, ...data }),
+          );
+        } catch {
+          /* Ignore malformed peer frames. */
+        }
+        return;
+      }
       const msg = parseClientMessage(raw);
       if (!msg) {
         sendToRemoteClient(clientId, { t: "error", message: "invalid message" });
@@ -522,7 +542,7 @@ export function RemoteHostMount() {
       if (!remoteFrameAllowed(msg, authed)) return;
       if (msg.t === "hello") {
         if (authed && msg.mangaScope === 1) scopedClients.add(clientId);
-        sendToRemoteClient(clientId, hostHello());
+        sendToRemoteClient(clientId, hostHello(clientId));
         pushSnapshot(true);
         return;
       }
@@ -587,12 +607,14 @@ export function RemoteHostMount() {
     void listen<{ action: string; clientId?: number }>("remote://client", (e) => {
       if (e.payload?.action === "join") {
         if (typeof e.payload.clientId === "number")
-          sendToRemoteClient(e.payload.clientId, hostHello());
+          sendToRemoteClient(e.payload.clientId, hostHello(e.payload.clientId));
         pushSnapshot(true);
       }
       if (e.payload?.action === "leave" && typeof e.payload.clientId === "number") {
         scopedClients.delete(e.payload.clientId);
+        releaseDevice(e.payload.clientId);
         hostPairing().release(e.payload.clientId);
+        releaseChallenge(e.payload.clientId);
         releaseMangaDevice(e.payload.clientId);
       }
     }).then((u) => {

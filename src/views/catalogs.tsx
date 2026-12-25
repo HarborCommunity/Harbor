@@ -1,3 +1,4 @@
+import { FeedSurfaces } from "@/components/feed-shelf";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Pin, Puzzle, SlidersHorizontal, X } from "lucide-react";
 import { PencilOutlineIcon } from "@/components/icons/pencil-outline";
@@ -37,6 +38,7 @@ export function Catalogs({ active = true }: { active?: boolean }) {
 
   useEffect(() => {
     let cancelled = false;
+    setCatalogs([]);
     setLoading(true);
     void listBrowseCatalogs(authKey, { pluginRows: settings.pluginsOutsideTab }).then((list) => {
       if (cancelled) return;
@@ -46,7 +48,7 @@ export function Catalogs({ active = true }: { active?: boolean }) {
     return () => {
       cancelled = true;
     };
-  }, [authKey, settings.pluginsOutsideTab]);
+  }, [authKey, settings.pluginsOutsideTab, settings.hideContent.adult]);
 
   // A plugin's own catalogs arrive after its runtime is up, which is later than the addons.
   useEffect(() => {
@@ -60,7 +62,7 @@ export function Catalogs({ active = true }: { active?: boolean }) {
       cancelled = true;
       stop();
     };
-  }, [authKey, settings.pluginsOutsideTab]);
+  }, [authKey, settings.pluginsOutsideTab, settings.hideContent.adult]);
 
   const pinned = settings.catalogsPinned ?? [];
   const hidden = settings.catalogsHidden ?? [];
@@ -106,7 +108,7 @@ export function Catalogs({ active = true }: { active?: boolean }) {
   );
 
   return (
-    <main ref={scrollRef} className="flex-1 overflow-y-auto px-12 pb-24 pt-28">
+    <main data-catalog-page ref={scrollRef} className="flex-1 overflow-y-auto px-12 pb-24 pt-28">
       <div {...contentDrag} className="flex flex-col gap-8">
         <header className="flex flex-col gap-5">
           <div className="flex items-end justify-between gap-4">
@@ -219,7 +221,7 @@ export function Catalogs({ active = true }: { active?: boolean }) {
             <NoMatch />
           )
         ) : (
-          <>
+          <FeedSurfaces enabled>
             {pinnedCats.length > 0 && (
               <section className="flex flex-col gap-4">
                 <div className="flex items-center gap-2.5">
@@ -261,7 +263,7 @@ export function Catalogs({ active = true }: { active?: boolean }) {
                 </div>
               </section>
             ))}
-          </>
+          </FeedSurfaces>
         )}
       </div>
     </main>

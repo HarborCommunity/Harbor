@@ -20,9 +20,11 @@ export const DURABLE_PREFIXES = [
   "harbor.favorites.v1",
   "harbor.mangafav.v1",
   "harbor.charfavorites.v1",
-  // Local Continue Watching, the local files removed from the library and episodes hidden from a show.
+  // Local Continue Watching, its dismissals, the local files removed from the library and episodes hidden from a show.
   "harbor.localcw.v1",
   "harbor.localcw.private.v1",
+  "harbor.cw.dismissed.v1",
+  "harbor.cw.dismissed.private.v1",
   "harbor.library.local.removed.v1",
   "harbor.hiddenepisodes.v1",
   // Your ratings (harbor.ratings.v1, harbor.ratings.<profile> for separate profiles) and their import receipts.
@@ -71,8 +73,13 @@ export const DURABLE_PREFIXES = [
   "harbor.kids.learn.v1",
 ];
 
-// Exact keys, not prefixes: the profile roster the per-profile keys belong to and the onboarding flags (not harbor.onboarding.bp).
-const DURABLE_KEYS = ["harbor.profiles.v1", "harbor.onboarding"];
+// Exact keys, not prefixes: the profile roster the per-profile keys belong to, the onboarding flags (not harbor.onboarding.bp)
+// and the one-shot CW dismissal migration marker so a WebView wipe cannot re-copy dismissals into other profiles.
+const DURABLE_KEYS = [
+  "harbor.profiles.v1",
+  "harbor.onboarding",
+  "harbor.cw.dismissed.private-migrated.v1",
+];
 
 // Set once this WebView profile has been reconciled with user-data.json; without it the file's keys are restored.
 const MARKER_KEY = "harbor.durable-store.v1";
@@ -123,7 +130,7 @@ export function isDurableKey(key: string): boolean {
   );
 }
 
-function snapshot(): Record<string, string> {
+export function durableSnapshot(): Readonly<Record<string, string>> {
   const out: Record<string, string> = {};
   for (let i = 0; i < localStorage.length; i += 1) {
     const key = localStorage.key(i);
@@ -131,15 +138,17 @@ function snapshot(): Record<string, string> {
     const value = localStorage.getItem(key);
     if (value != null) out[key] = value;
   }
+  for (const [key, value] of owed) out[key] = value;
   return out;
+}
+
+export function readDurableItem(key: string): string | null {
+  return owed.get(key) ?? localStorage.getItem(key);
 }
 
 /** The atomic file payload: live durable values, still-owed values and their names. */
 function mergedContent(): string {
-  const data: Record<string, unknown> = snapshot();
-  // Still-owed values outrank whatever fallback localStorage holds; their names travel with
-  // them so the next boot knows which keys the file must win.
-  for (const [key, value] of owed) data[key] = value;
+  const data: Record<string, unknown> = { ...durableSnapshot() };
   if (owed.size > 0) data[PENDING_RESTORE_KEY] = [...owed.keys()];
   return JSON.stringify(data);
 }
@@ -336,9 +345,11 @@ export function writeWithQuotaRescue(
         } catch {
           usage = storageUsage();
         }
-        const overage = Math.max(0, usage - STORAGE_QUOTA_CHARS);
-        const deficit = Math.max(0, overage + key.length + value.length - previousChars);
-        // Nothing can be fixed by deleting when the write itself fits; keep every cache.
+        const growth = key.length + value.length - previousChars;
+        // A refusal below the estimated limit means this platform has a smaller quota.
+        // Bound that fallback by the write's net growth and try each candidate only once.
+        const projected = usage + growth - STORAGE_QUOTA_CHARS;
+        const deficit = projected > 0 ? projected : growth;
         if (deficit <= 0) return failedWrite(mode, firstError, true);
         let plan: string[] = [];
         try {
@@ -466,8 +477,8 @@ export async function loadDurableStore(): Promise<void> {
     if (isDurableKey(key) && typeof value === "string") durableFile[key] = value;
   }
   const pending = pendingRestoreKeys(file);
-  quotaRescue?.beginRestore?.();
   try {
+    quotaRescue?.beginRestore?.();
     const hasMarker = localStorage.getItem(MARKER_KEY) != null;
     for (const key of restoreOrder(durableFile)) {
       const isPending = pending.has(key);
@@ -496,18 +507,14 @@ export async function loadDurableStore(): Promise<void> {
     localStorage.removeItem(LOCAL_PENDING_KEY);
   } catch (error) {
     // Unreadable localStorage: writing would be guesswork, so block it for the session.
-    quotaRescue?.endRestore?.();
     readBlocked = true;
     recoveryNeeded = true;
     console.warn("[durable-store] localStorage is unreadable; writing is disabled", error);
     return;
-  }
-  let flushStatus: FlushStatus = "unavailable";
-  try {
-    flushStatus = await flushDurableStore();
   } finally {
     quotaRescue?.endRestore?.();
   }
+  const flushStatus = await flushDurableStore();
   if (flushStatus === "failed" || RESTORE_PRIORITY.some((key) => owed.has(key))) {
     recoveryNeeded = true;
   }

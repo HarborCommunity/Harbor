@@ -13,7 +13,6 @@ const catalogVZ: Record<string, string> = {
   "Verified Harbor Staff": "सत्यापित Harbor स्टाफ़",
   "Verified status": "सत्यापन स्थिति",
   Verify: "सत्यापित करें",
-  "Verify & connect": "सत्यापित करें और कनेक्ट करें",
   "Verify and witness the signing": "हस्ताक्षर सत्यापित करें और उसके साक्षी बनें",
   "Verify it works": "जांचें कि यह काम करता है",
   "Verify key": "की सत्यापित करें",
@@ -270,8 +269,6 @@ const catalogVZ: Record<string, string> = {
     "जब किसी रिलीज़ में कई ऑडियो ट्रैक हों, तो Harbor इस सूची से पहला मेल चुनता है।",
   "When a subtitle runs early or late, Harbor measures the speech and corrects the timing on its own.":
     "जब कोई सबटाइटल समय से पहले या देर से चलता है, तो Harbor बोली का विश्लेषण करके उसकी टाइमिंग अपने-आप ठीक करता है।",
-  "When a subtitle runs early or late, Harbor measures the speech and corrects the timing on its own. Off by default.":
-    "जब सबटाइटल जल्दी या देर से चलता है, तो Harbor संवाद को मापकर अपने-आप उसकी टाइमिंग ठीक करता है। डिफ़ॉल्ट रूप से बंद।",
   "When a title is in your local library": "जब कोई टाइटल आपकी लोकल लाइब्रेरी में हो",
   "When an episode ends, automatically start the next one. Off lets the episode finish and stop.":
     "एपिसोड खत्म होने पर अगला एपिसोड अपने-आप शुरू करें। बंद होने पर एपिसोड पूरा होकर रुक जाता है।",
@@ -568,7 +565,6 @@ const catalogVZ: Record<string, string> = {
     "इसके ठीक बाद आपको एक बार इस्तेमाल होने वाला रिकवरी कोड मिलेगा।",
   "You will not be able to change it again for 14 days, and your old handle may be taken by someone else.":
     "आप इसे अगले 14 दिनों तक फिर नहीं बदल पाएँगे, और आपका पुराना हैंडल कोई और ले सकता है।",
-  "You ★ {rating}": "आपकी रेटिंग ★ {rating}",
   "You'll compete with peers for it": "इसके लिए आपकी प्रतिस्पर्धा अपने साथियों से होगी",
   "You'll leave the player and open the full details page.":
     "आप प्लेयर से बाहर निकलकर पूरी जानकारी वाला पेज खोलेंगे।",
@@ -620,8 +616,6 @@ const catalogVZ: Record<string, string> = {
   "Your Harbor account is signed in on the TV.": "आपका Harbor अकाउंट TV पर साइन इन है।",
   "Your IP or device is blocked. Some providers geo restrict or limit how many devices can connect at once.":
     "आपका IP या डिवाइस ब्लॉक है। कुछ प्रोवाइडर भौगोलिक प्रतिबंध लगाते हैं या एक साथ कनेक्ट होने वाले डिवाइसों की संख्या सीमित करते हैं।",
-  "Your Letterboxd password": "आपका Letterboxd पासवर्ड",
-  "Your Letterboxd watchlist is empty.": "आपकी Letterboxd वॉचलिस्ट खाली है।",
   "Your Lists": "आपकी सूचियाँ",
   "Your MAL Lists": "आपकी MAL सूचियाँ",
   "Your MAL: {name}": "आपका MAL: {name}",

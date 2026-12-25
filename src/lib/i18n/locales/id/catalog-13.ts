@@ -77,6 +77,7 @@ const catalog: Record<string, string> = {
   "{n} month ago#few": "{n} bulan lalu",
   "{n} month ago#one": "{n} bulan lalu",
   "{n} months ago": "{n} bulan lalu",
+  "1 more detail": "1 detail lainnya",
   "{n} more details": "{n} detail lainnya",
   "{n} ms": "{n} ms",
   "{n} ms round trip": "{n} ms pulang-pergi",
@@ -323,12 +324,6 @@ const catalog: Record<string, string> = {
   "−15s": "−15 dtk",
   "≈{count}m left": "≈tersisa {count} mnt",
   "≈{count}s left": "≈tersisa {count} dtk",
-  "○ Mark watched": "○ Tandai sudah ditonton",
-  "★ Rate": "★ Beri nilai",
-  "★ {rating} — Change": "★ {rating} - Ubah",
-  "♡ Like": "♡ Suka",
-  "♥ Liked": "♥ Disukai",
-  "✓ Watched": "✓ Sudah ditonton",
 };
 
 export default catalog;

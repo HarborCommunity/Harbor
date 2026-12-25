@@ -1,3 +1,4 @@
+import { useSettings } from "@/lib/settings";
 import { useLocalBackCapability } from "@/lib/use-local-back-capability";
 import {
   ArrowUp,
@@ -136,6 +137,7 @@ import { EBookSetup } from "./ebook/ebook-setup";
 import { EBookReader } from "./ebook/ebook-reader";
 import { DEFAULT_PDF_VIEW, type PdfViewSettings } from "@/lib/ebook/pdf-view-settings";
 import { EBookLocalDetailsEditor } from "./ebook/ebook-local-details-editor";
+import { selectedBookDetail } from "@/lib/ebook/selected-detail";
 import { applyLocalEBookDetails, isLocalEBook } from "@/lib/ebook/local-details";
 import { EBookWheelMenu, type EBookWheelTarget } from "./ebook/ebook-wheel-menu";
 import { MangaRail } from "./manga/manga-rail";
@@ -263,8 +265,9 @@ function scheduleEBookBackground(run: () => void, delay = 1_200): () => void {
 }
 
 export function EBookView() {
+  const { settings } = useSettings();
   const t = useT();
-  const { ebookId, openEBook, topKind } = useView();
+  const { ebookId, ebookPreview, openEBook, topKind } = useView();
   const browsing = !ebookId && topKind === "ebook";
   const listScrollRef = useRef<HTMLElement | null>(null);
   useScrollMemory("ebook", listScrollRef, !ebookId);
@@ -312,7 +315,7 @@ export function EBookView() {
     "ebook.appliedSort",
     "popular",
   );
-  const [selected, setSelected] = useState<EBook | null>(null);
+  const [selected, setSelected] = useState<EBook | null>(ebookPreview ?? null);
   const [wheelTarget, setWheelTarget] = useState<EBookWheelTarget | null>(null);
   const [readIntent, setReadIntent] = useState<string | null>(null);
   const [saved, setSaved] = useState<EBook[]>(() => ebookLibrary());
@@ -644,7 +647,7 @@ export function EBookView() {
       sources();
       extensions();
     };
-  }, [browsing, loadSources, metadataVersion, uiLanguage]);
+  }, [browsing, loadSources, metadataVersion, uiLanguage, settings.hideContent.adult]);
 
   useEffect(() => {
     const update = () => {
@@ -680,21 +683,20 @@ export function EBookView() {
     }
     const cached =
       currentItems.get(ebookId) ??
-      [...displayFavorites, ...displaySaved].find((ebook) => ebook.id === ebookId);
+      [...displayFavorites, ...displaySaved].find((ebook) => ebook.id === ebookId) ??
+      ebookPreview;
     setSelected(cached ?? null);
+    let active = true;
     const source = ebookId.startsWith("source:");
     void (source ? sourceEBookDetail(ebookId) : ebookDetail(ebookId))
       .then((detail) => {
-        if (!detail) return;
-        setSelected((current) => {
-          if (!current?.books?.length) return detail;
-          const books = current.books.map((book) => (book.id === detail.id ? detail : book));
-          if (current.id !== detail.id) return { ...current, books };
-          return { ...detail, books };
-        });
+        if (active && detail) setSelected(selectedBookDetail(cached, detail));
       })
       .catch(() => {});
-  }, [currentItems, ebookId, displayFavorites, displaySaved, uiLanguage]);
+    return () => {
+      active = false;
+    };
+  }, [currentItems, ebookId, ebookPreview, displayFavorites, displaySaved, uiLanguage]);
 
   useEffect(() => {
     const onBack = (event: Event) => {
@@ -1523,7 +1525,7 @@ function EBookBrowseDropdown({
                 onSelect(option.id);
                 setOpen(false);
               }}
-              className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-[13px] transition-colors hover:bg-elevated ${
+              className={`flex w-full items-center gap-2 rounded-[8px] px-3 py-2 text-start text-[13px] transition-colors hover:bg-raised ${
                 option.id === value ? "text-ink" : "text-ink-muted"
               }`}
             >
@@ -2345,7 +2347,7 @@ function EBookChapterSection({
                 type="button"
                 aria-label={value === "list" ? t("List view") : t("Grid view")}
                 onClick={() => setView(value)}
-                className={`flex h-9 w-9 items-center justify-center rounded-lg transition-colors ${
+                className={`flex h-9 w-9 items-center justify-center rounded-md transition-colors ${
                   view === value ? "bg-elevated text-ink" : "text-ink-subtle hover:text-ink"
                 }`}
               >
@@ -2359,7 +2361,7 @@ function EBookChapterSection({
                 key={value}
                 type="button"
                 onClick={() => setSort(value)}
-                className={`h-9 rounded-lg px-4 text-[13px] font-medium capitalize transition-colors ${
+                className={`h-9 rounded-md px-4 text-[13px] font-medium capitalize transition-colors ${
                   sort === value ? "bg-elevated text-ink" : "text-ink-muted hover:text-ink"
                 }`}
               >
@@ -2530,7 +2532,7 @@ function EBookInformation({ ebook }: { ebook: EBook }) {
   const rows = [
     { label: t("Author"), value: ebook.authors.join(" · ") || t("Not available") },
     {
-      label: t("First aired"),
+      label: t("First release"),
       value: ebook.publishedAt || (ebook.year ? String(ebook.year) : t("Not available")),
     },
     { label: t("Status"), value: ebook.status || t("Not available") },

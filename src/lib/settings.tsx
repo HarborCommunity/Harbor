@@ -4,12 +4,14 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type ReactNode,
 } from "react";
 import { applyTheme, isKnownPreset, nextColorTheme } from "@/lib/theme";
+import { rememberHomeColors } from "@/lib/boot-splash/hints";
 import { applyAppIcon } from "@/lib/app-icon";
 import { getCustomThemes, subscribeCustomThemes } from "@/lib/custom-themes";
 import { loadBgImage, saveBgImage } from "@/lib/theme-storage";
@@ -23,7 +25,8 @@ import { readSettingsFile, writeSettingsFile } from "./settings/file-store";
 import { torrentEngineSetEnabled } from "./torrent/local-engine";
 import { loadFontData, saveFontData } from "./font-storage";
 import { isRemovedBuiltinAvatar } from "./avatars/catalog";
-import { isLinuxDesktop } from "@/lib/platform";
+import { isLinuxDesktop, isAndroid } from "@/lib/platform";
+import { setWebviewZoom } from "@/lib/webview-zoom";
 import { svpApply } from "@/lib/svp";
 import { legacyCleanupDeletesActiveCache } from "@/lib/player/disk-cache";
 import {
@@ -39,6 +42,7 @@ import {
 } from "./settings/profile-store";
 import { changedSecrets, mergeSecrets } from "./settings/secret-fields";
 import { setTmdbKey } from "./settings/tmdb-key";
+import { setActiveAdultFilter } from "./addons-store/adult-filter";
 import {
   flushSecrets,
   getSecretsWriteStatus,
@@ -49,7 +53,8 @@ import type { Settings, StreamingService } from "./settings/types";
 import { mergeRecoveredSettings, recoveryMatchesSource } from "./settings/recovery";
 import { markSectionDirty } from "./profile-sync/scheduler";
 import { configureLayoutStore } from "./layout-sync/store";
-import { SYNCED_SETTINGS_FIELDS } from "./layout-sync/sections";
+import { settingsOwner } from "./layout-sync/owner";
+import { sectionsForPatch } from "./settings-sync/dirty";
 import { startTrayMenuBridge, type TrayMenuBridge } from "./tray-menu-bridge";
 import { setCurrentWatchedThresholds } from "./watched-threshold";
 import { setDownloadUpscalePolicy } from "./manga/upscale/download-policy";
@@ -74,6 +79,38 @@ type SettingsValue = {
 };
 
 const Ctx = createContext<SettingsValue | null>(null);
+
+export function SettingsEditorProvider({
+  settings,
+  update,
+  children,
+}: Pick<SettingsValue, "settings" | "update"> & { children: ReactNode }) {
+  return (
+    <Ctx.Provider
+      value={{
+        settings,
+        update,
+        torrentEnginePolicyPending: false,
+        torrentEnginePolicyError: false,
+        toggleStreaming: () => {},
+        switchProfile: () => {},
+        setSettingsLinked: () => {},
+      }}
+    >
+      {children}
+    </Ctx.Provider>
+  );
+}
+
+/** Which settings an inactive profile uses; the provider only tracks the active one. */
+function profileLinked(profileId: string): boolean {
+  const roster = JSON.parse(localStorage.getItem("harbor.profiles.v1") ?? "{}") as {
+    profiles?: Array<{ id: string; settingsLinked?: boolean }>;
+  };
+  const profile = roster.profiles?.find((p) => p.id === profileId);
+  if (!profile) throw new Error("unknown profile");
+  return profile.settingsLinked !== false;
+}
 
 export function SettingsProvider({
   children,
@@ -335,6 +372,10 @@ export function SettingsProvider({
 
   useEffect(() => {
     applyTheme(settings.theme);
+    // The launch animation paints Home's colors before any module loads (index.html). Saved here
+    // and not in applyTheme, which also shows theme previews that are not saved; main.tsx saves
+    // them again at each start, once Kids mode and custom CSS have painted too.
+    rememberHomeColors();
   }, [settings.theme]);
 
   useEffect(() => {
@@ -347,9 +388,7 @@ export function SettingsProvider({
       | (HTMLElement & { style: CSSStyleDeclaration & { zoom?: string } })
       | null;
     if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
-      void import("@tauri-apps/api/webview")
-        .then(({ getCurrentWebview }) => getCurrentWebview().setZoom(scale))
-        .catch(() => {});
+      void setWebviewZoom(scale).catch(() => {});
       if (root) root.style.zoom = scale !== 1 ? "1" : "";
     } else if (root) {
       root.style.zoom = scale !== 1 ? String(scale) : "";
@@ -360,7 +399,11 @@ export function SettingsProvider({
     if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return;
     const shouldServe = settings.serveWebUi || settings.remoteControlEnabled;
     void import("@tauri-apps/api/core").then(({ invoke }) => {
-      if (shouldServe) invoke("web_serve_start").catch(() => {});
+      if (shouldServe)
+        invoke("web_serve_start", {
+          webApp: settings.serveWebUi,
+          remote: settings.remoteControlEnabled,
+        }).catch(() => {});
       else invoke("web_serve_stop").catch(() => {});
     });
   }, [settings.serveWebUi, settings.remoteControlEnabled]);
@@ -456,7 +499,7 @@ export function SettingsProvider({
     void import("@/lib/privacy/blocklist").then(({ setTrackerBlocking }) => {
       setTrackerBlocking(settings.blockTrackers);
     });
-    if (settingsReady && "__TAURI_INTERNALS__" in window) {
+    if (settingsReady && !isAndroid() && "__TAURI_INTERNALS__" in window) {
       void import("@tauri-apps/api/core")
         .then(({ invoke }) => invoke("privacy_set_enabled", { enabled: settings.blockTrackers }))
         .catch((error) => console.warn("Stream blocker preference could not be applied", error));
@@ -625,12 +668,10 @@ export function SettingsProvider({
 
   const update = useCallback((patch: Partial<Settings>) => {
     setSettings((s) => ({ ...s, ...patch }));
-    // The write-side trigger for account sync. Without it a layout change is persisted
-    // locally and never queued, so the section only ever travels device-to-server by
-    // accident. Marking on the patch rather than diffing the whole blob keeps this off
-    // the hot path: update is called for every settings toggle in the app.
-    for (const [section, field] of SYNCED_SETTINGS_FIELDS) {
-      if (field in patch) markSectionDirty(section);
+    // Queues the change for account sync at once. The scheduler also compares every section now
+    // and then, which catches the settings written without going through here.
+    for (const section of sectionsForPatch(patch)) {
+      markSectionDirty(section, settingsOwner(sourceRef.current.profileId));
     }
   }, []);
 
@@ -641,9 +682,15 @@ export function SettingsProvider({
     configureLayoutStore({
       activeProfileId: () => sourceRef.current.profileId,
       isLinked: (profileId) =>
-        profileId === sourceRef.current.profileId ? sourceRef.current.linked : true,
+        profileId === sourceRef.current.profileId
+          ? sourceRef.current.linked
+          : profileLinked(profileId),
       readActive: () => settingsRef.current,
-      writeActive: (patch) => setSettings((s) => ({ ...s, ...patch })),
+      // The ref too: sync applies several documents before React renders the first.
+      writeActive: (patch) => {
+        settingsRef.current = { ...settingsRef.current, ...patch };
+        setSettings((s) => ({ ...s, ...patch }));
+      },
     });
     return () => configureLayoutStore(null);
   }, []);
@@ -665,6 +712,7 @@ export function SettingsProvider({
       ...s,
       streaming: { ...s.streaming, [svc]: !s.streaming[svc] },
     }));
+    markSectionDirty("prefs.shared", settingsOwner(sourceRef.current.profileId));
   }, []);
 
   const switchProfile = useCallback((profileId: string, linked: boolean) => {
@@ -730,6 +778,16 @@ export function SettingsProvider({
     [switchProfile],
   );
 
+  const hideAdult = settings.hideContent.adult !== false;
+  const previousHideAdult = useRef(hideAdult);
+  useLayoutEffect(() => {
+    setActiveAdultFilter(hideAdult);
+    if (previousHideAdult.current !== hideAdult) {
+      previousHideAdult.current = hideAdult;
+      window.dispatchEvent(new Event("harbor:addons-changed"));
+    }
+  }, [hideAdult]);
+
   const previousSettings = useRef(settings);
   useEffect(() => {
     if (previousSettings.current !== settings) noteNotify("context:settings");
@@ -764,17 +822,4 @@ export function useSettings() {
   const v = useContext(Ctx);
   if (!v) throw new Error("useSettings outside SettingsProvider");
   return v;
-}
-
-/**
- * Lets everything below read `settings` in place of the saved ones, for as
- * long as it is mounted. `update` still writes the saved settings.
- */
-export function SettingsScope({ settings, children }: { settings: Settings; children: ReactNode }) {
-  const saved = useSettings();
-  const value = useMemo(
-    () => (saved.settings === settings ? saved : { ...saved, settings }),
-    [saved, settings],
-  );
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

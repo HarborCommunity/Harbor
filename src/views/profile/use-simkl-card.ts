@@ -35,7 +35,12 @@ export function simklPublishSnapshot(
 ): SimklPublished | null | undefined {
   if (state.kind === "disconnected") return null;
   if (state.kind !== "ready" || state.stats.kind === "loading") return undefined;
-  const s = state.stats.kind === "ready" ? state.stats.stats : null;
+  const s =
+    state.stats.kind === "ready"
+      ? state.stats.stats
+      : username?.trim() && previous?.username === username
+        ? previous.stats
+        : null;
   return {
     username: username || null,
     displayName: state.profile.displayName || null,
@@ -49,13 +54,7 @@ export function simklPublishSnapshot(
           totalCompleted: s.totalCompleted,
           lastWatchedAt: publishedLastWatched(s.lastWatchedAt),
         }
-      : // A failed stats call keeps this account's published counts instead of erasing them.
-        username && previous?.stats && previous.username === username
-        ? {
-            ...previous.stats,
-            lastWatchedAt: publishedLastWatched(previous.stats.lastWatchedAt),
-          }
-        : null,
+      : null,
   };
 }
 

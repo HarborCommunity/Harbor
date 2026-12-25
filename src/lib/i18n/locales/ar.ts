@@ -1,9 +1,14 @@
+import accountSync from "./ar/account-sync";
+import letterboxd from "./ar/letterboxd";
+import profilePrivacy from "./ar/profile-privacy";
 import readerTools from "./ar/reader-tools";
 import seekSteps from "./ar/seek-steps";
 import episodeHeatmap from "./ar/episode-heatmap";
+import screensaver from "./ar/screensaver";
 import reviews from "./ar/reviews";
 import playOrders from "./ar/play-orders";
 import pickerModern from "./ar/picker-modern";
+import androidConnect from "./ar/android-connect";
 import hdrAuto from "./ar/hdr-auto";
 import gameRomLibrary from "./ar/game-rom-library";
 import dmChat from "./ar/dm-chat";
@@ -151,6 +156,7 @@ const ar: Record<string, string> = {
     "التصنيف العمري وملاحظات المحتوى عند بدء التشغيل.",
   ...gameCommunity,
   ...episodeHeatmap,
+  ...screensaver,
   ...torrentDialog,
   "nav.games": "الألعاب",
   "games.explore": "استكشف",
@@ -441,6 +447,7 @@ const ar: Record<string, string> = {
   ...playOrders,
   ...pickerModern,
   ...hdrAuto,
+  ...androidConnect,
   ...contextActions,
   ...reviews,
   ...queueBasket,
@@ -502,6 +509,9 @@ const ar: Record<string, string> = {
     "تعذر على Refract تأكيد تغيير قائمة المشاهدة. حاول مجددًا.",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...profilePrivacy,
+  ...letterboxd,
+  ...accountSync,
 };
 
 export default ar;

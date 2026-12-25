@@ -7,6 +7,9 @@ import * as ReactDOM from "react-dom";
 import * as jsxRuntime from "react/jsx-runtime";
 import ts from "typescript";
 import * as icons from "lucide-react";
+import * as surfaces from "../src/lib/keyboard-navigation/surfaces.ts";
+import * as posters from "../src/lib/keyboard-navigation/poster-grid.ts";
+import * as scroll from "../src/lib/keyboard-navigation/webos-scroll.ts";
 import * as geometry from "../src/lib/keyboard-navigation/geometry.ts";
 import * as backdropExpansion from "../src/lib/poster-backdrop-expansion.ts";
 
@@ -105,6 +108,7 @@ async function fixture(
     "./harbor-social-cover.css": {},
   };
   const add = (name: string, file: string) => (dependencies[name] = load(file, dependencies));
+  add("./segment-thumb", "views/settings/segment-thumb.ts");
   // The Settings layout has application-only provider dependencies. Keep its
   // actual Section/kit exports, and fail if this popup invokes those providers.
   const unused = () => {
@@ -117,10 +121,15 @@ async function fixture(
     "@/lib/sfx": { SFX: { navigate: unused } },
     "@/lib/modal-overlay": { isModalOverlayOpen: unused, modalOverlayClose: unused },
     "@/lib/poster-backdrop-expansion": backdropExpansion,
+    "@/lib/platform": { isWebOsTv: () => false, isTvBuild: () => false },
+    "./keyboard-navigation/surfaces": surfaces,
+    "./keyboard-navigation/poster-grid": posters,
+    "./keyboard-navigation/webos-scroll": scroll,
     "./keyboard-navigation/geometry": geometry,
     "@/lib/window": { openUrl: unused },
     "./setting-preview": { HoverPreviewCard: unused },
     "./new-badge": { NewBadge: unused },
+    "./desktop-only": { DesktopBadge: unused, isAndroidSettings: () => false },
     "@/components/ui-icon": { UiIcon: unused },
     "@/components/hover-tooltip": { HoverTooltip: unused },
   });
@@ -128,6 +137,7 @@ async function fixture(
   add("@/lib/keyboard-navigation", "lib/keyboard-navigation.ts");
   const shared = add("@/views/settings/shared", "views/settings/shared.tsx");
   dependencies["./shared"] = dependencies["../../../shared"] = shared;
+  add("@/lib/back-intercept", "lib/back-intercept.ts");
   add("@/components/modal-shell", "components/modal-shell.tsx");
   dependencies["../../../kit"] = add("@/views/settings/kit", "views/settings/kit.tsx");
   const auth = add("@/lib/theme-auth", "lib/theme-auth.ts");

@@ -154,7 +154,6 @@ const catalog11: Record<string, string> = {
   "Two pages": "두 페이지",
   "Two paths: Harbor handles the deploy for you, or you do it yourself with wrangler.":
     "두 가지 방법이 있습니다. Harbor가 대신 배포하거나 wrangler로 직접 배포할 수 있습니다.",
-  "Two-factor authentication code": "2단계 인증 코드",
   "Type a key on this TV": "이 TV에서 키 입력",
   "Type a name to find their photo.": "이름을 입력하여 사진을 찾으세요.",
   "Type a title to find its cover art.": "제목을 입력하여 표지 이미지를 찾으세요.",
@@ -420,7 +419,6 @@ const catalog11: Record<string, string> = {
   "Verified Harbor Staff": "인증된 Harbor 직원",
   "Verified status": "인증 상태",
   Verify: "인증",
-  "Verify & connect": "확인 후 연결",
   "Verify it works": "작동 확인",
   "Verify key": "키 확인",
   "Verify ownership": "소유권 인증",
@@ -665,8 +663,6 @@ const catalog11: Record<string, string> = {
     "릴리스에 오디오 트랙이 여러 개 있으면 Harbor가 이 목록에서 처음 일치하는 트랙을 선택합니다.",
   "When a subtitle runs early or late, Harbor measures the speech and corrects the timing on its own.":
     "자막이 빠르거나 늦으면 Harbor가 음성을 분석해 타이밍을 자동으로 보정합니다.",
-  "When a subtitle runs early or late, Harbor measures the speech and corrects the timing on its own. Off by default.":
-    "자막이 빠르거나 느리면 Harbor가 음성을 분석해 타이밍을 자동으로 보정합니다. 기본값은 꺼짐입니다.",
   "When a title is in your local library": "작품이 로컬 라이브러리에 있을 때",
   "When an episode ends, automatically start the next one. Off lets the episode finish and stop.":
     "에피소드가 끝나면 다음 에피소드를 자동으로 재생합니다. 끄면 해당 에피소드가 끝난 뒤 재생이 중지됩니다.",
@@ -938,7 +934,6 @@ const catalog11: Record<string, string> = {
     "이 작업 직후 일회용 복구 코드가 제공됩니다.",
   "You will not be able to change it again for 14 days, and your old handle may be taken by someone else.":
     "14일 동안 다시 변경할 수 없으며, 이전 핸들은 다른 사람이 사용할 수 있습니다.",
-  "You ★ {rating}": "내 평점 ★ {rating}",
   "You'll leave the player and open the full details page.":
     "플레이어를 나가 전체 상세 정보 페이지를 엽니다.",
   "You'll need this to access settings while controls are on.":
@@ -988,8 +983,6 @@ const catalog11: Record<string, string> = {
   "Your Harbor account is signed in on the TV.": "TV에서 Harbor 계정에 로그인되어 있습니다.",
   "Your IP or device is blocked. Some providers geo restrict or limit how many devices can connect at once.":
     "IP 또는 기기가 차단되었습니다. 일부 제공업체는 지역을 제한하거나 동시 접속 기기 수를 제한합니다.",
-  "Your Letterboxd password": "Letterboxd 비밀번호",
-  "Your Letterboxd watchlist is empty.": "Letterboxd 관심 목록이 비어 있습니다.",
   "Your Lists": "내 목록",
   "Your MAL Lists": "내 MAL 목록",
   "Your MAL: {name}": "내 MAL: {name}",
