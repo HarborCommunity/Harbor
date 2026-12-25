@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { authToken } from "@/lib/theme-auth";
+import { authToken, captureSessionScope } from "@/lib/theme-auth";
 import { socialPost } from "./client";
 import { sharesWatchActivity } from "./watch-sharing";
 import { computeWatchedBreakdown, isWatchedItem, type WatchedBreakdown } from "./watched-breakdown";
@@ -41,7 +41,9 @@ export async function syncProfileStats(
   mangaRead: number,
 ): Promise<void> {
   if (!sharesWatchActivity()) return;
+  const isCurrent = captureSessionScope();
   const bd = await computeWatchedBreakdown(authKey);
+  if (!isCurrent()) return;
   const watched = bd ? bd.watched : null;
   const movies = bd ? bd.moviesWatched : null;
   const episodes = bd ? bd.episodesWatched : null;

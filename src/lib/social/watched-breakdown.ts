@@ -63,7 +63,8 @@ export async function computeWatchedBreakdown(
         }
       }
     } catch {
-      // ignore network/auth errors for cloud library
+      // Without the library of the account they are not all, and they go to the public page.
+      return null;
     }
   }
 

@@ -598,6 +598,16 @@ function writeState(state: ProfilesState): void {
   }
 }
 
+/**
+ * Whoever is opened stands in the store before the page draws them. The Harbor sign-in follows the
+ * store: drawn first, what the page sends for the new person goes to the account of the last one.
+ */
+function openInStore(next: ProfilesState): void {
+  writeState(next);
+  const detail = { id: next.activeId };
+  window.dispatchEvent(new CustomEvent("harbor:active-profile-changed", { detail }));
+}
+
 function pickColor(existing: Profile[]): ProfileColor {
   const used = new Set(existing.map((p) => p.color));
   const free = PROFILE_COLORS.find((c) => !used.has(c));
@@ -814,17 +824,19 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
     if (!pickerOpen) setPickerOverCurfew(false);
   }, [pickerOpen]);
 
-  const announcedId = useRef(state.activeId);
   useEffect(() => {
     writeState(state);
     window.dispatchEvent(new CustomEvent("harbor:profiles-updated"));
-    // The open profile was removed, here or on another device, and the first one took over.
-    if (state.activeId === announcedId.current) return;
-    announcedId.current = state.activeId;
-    window.dispatchEvent(
-      new CustomEvent("harbor:active-profile-changed", { detail: { id: state.activeId } }),
-    );
   }, [state]);
+
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  /** Another list of profiles. When the open one is not in it, somebody else is open from now on. */
+  const replaceProfiles = useCallback((change: (s: ProfilesState) => ProfilesState) => {
+    const next = change(stateRef.current);
+    if (next.activeId !== stateRef.current.activeId) openInStore(next);
+    setState(change);
+  }, []);
 
   const [nuvioState, setNuvioState] = useState(() => loadNuvioState());
   const [isNuvio, setIsNuvio] = useState(() => isNuvioProviderActive());
@@ -951,16 +963,7 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
       setSessionUnlockedIds((prev) => (prev.has(id) ? prev : new Set(prev).add(id)));
     }
     markProfileSelectedNow();
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as ProfilesState;
-        parsed.activeId = id;
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
-      }
-    } catch {}
-    announcedId.current = id;
-    window.dispatchEvent(new CustomEvent("harbor:active-profile-changed", { detail: { id } }));
+    openInStore({ ...stateRef.current, activeId: id });
     setState((s) => ({ ...s, activeId: id }));
     setPickerOpen(false);
     setPickerViewState({ kind: "list" });
@@ -1114,17 +1117,17 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
       // delete never reaches a third device: it still holds the profile, pushes it back
       // up, and it reappears on the two devices that deleted it.
       noteProfileDeleted(id);
-      purgeProfileStorage(id);
-      void deleteProfileBgImage(id);
-      setState((s) => {
+      replaceProfiles((s) => {
         const profiles = s.profiles
           .filter((p) => p.id !== id)
           .map((p) => (p.shareStremioWith === id ? { ...p, shareStremioWith: null } : p));
         const activeId = s.activeId === id ? (profiles[0]?.id ?? null) : s.activeId;
         return { profiles, activeId };
       });
+      purgeProfileStorage(id);
+      void deleteProfileBgImage(id);
     },
-    [state.profiles],
+    [state.profiles, replaceProfiles],
   );
 
   // The sync roster reads and applies through the provider, never through
@@ -1134,8 +1137,7 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
     configureRosterStore({
       read: () => profilesRef.current,
       apply: (plan) => {
-        for (const id of plan.dropLocalIds) purgeProfileStorage(id);
-        setState((s) => {
+        replaceProfiles((s) => {
           const byId = new Map(s.profiles.map((p) => [p.id, p]));
           const profiles = plan.replaceWith.map((next) =>
             adoptProfile(next, byId.get(next.id), pickColor(s.profiles)),
@@ -1143,10 +1145,11 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
           const stillHere = profiles.some((p) => p.id === s.activeId);
           return { profiles, activeId: stillHere ? s.activeId : (profiles[0]?.id ?? null) };
         });
+        for (const id of plan.dropLocalIds) purgeProfileStorage(id);
       },
     });
     return () => configureRosterStore(null);
-  }, []);
+  }, [replaceProfiles]);
 
   const setPrimary = useCallback<ProfilesValue["setPrimary"]>((id) => {
     if (isNuvioProviderActive() || id.startsWith("nuvio-")) {
