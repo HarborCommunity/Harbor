@@ -397,10 +397,10 @@ function HeroArt({
         )}
         {logo ? (
           <TitleLogo
+            keep={meta.id}
             src={logo}
             alt={meta.name}
             className="max-h-[70px] max-w-[80%] object-contain object-left rtl:object-right drop-shadow-[0_2px_14px_rgba(0,0,0,0.7)]"
-            onDark
           />
         ) : (
           <h2 className="font-display text-[32px] font-medium leading-[1.03] tracking-tight text-white drop-shadow-[0_2px_14px_rgba(0,0,0,0.7)]">
