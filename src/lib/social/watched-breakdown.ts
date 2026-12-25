@@ -6,6 +6,7 @@ import { resumeRawEntries } from "@/lib/resume";
 import { freshWatchedIds } from "@/lib/stremio-watched-sync";
 import { library, type LibraryItem } from "@/lib/stremio";
 import { stremioMovieWatched } from "@/lib/stremio-watched";
+import { tmdbImdbCached } from "@/lib/providers/tmdb/tmdb-imdb-resolve";
 
 export function isWatchedItem(i: LibraryItem): boolean {
   const s = i.state;
@@ -23,6 +24,19 @@ export type WatchedBreakdown = {
   episodesWatched: number;
   minutesWatched: number;
 };
+
+/** One id for all spellings of a title: what is marked as seen is kept as `tmdb:movie:5`,
+ *  `movie:5`, `movie:movie:5` and `series:movie:5`, and under its IMDb id when that is known.
+ *  A number alone, as some addons have it, is taken for a film. */
+function titleId(id: string): string {
+  const bare = id.replace(/^(?:(?:movie|series|tmdb):)+/, "");
+  const whole = /^\d+$/.test(bare)
+    ? `tmdb:movie:${bare}`
+    : bare.startsWith("tv:")
+      ? `tmdb:${bare}`
+      : bare;
+  return tmdbImdbCached(whole) ?? whole;
+}
 
 function episodeKey(metaId: string, season: number, episode: number): string {
   return `${metaId}:s${season}e${episode}`;
@@ -54,14 +68,14 @@ export async function computeWatchedBreakdown(
               : 0;
         if (watchTime > 0) {
           totalWatchMs += watchTime;
-          libraryTimedIds.add(i._id);
+          libraryTimedIds.add(titleId(i._id));
         }
 
         if (!isWatchedItem(i)) continue;
-        allWatchedIds.add(i._id);
+        allWatchedIds.add(titleId(i._id));
 
         if (i.type === "movie" && stremioMovieWatched(i)) {
-          movieIds.add(i._id);
+          movieIds.add(titleId(i._id));
         }
       }
     } catch {
@@ -73,8 +87,8 @@ export async function computeWatchedBreakdown(
   // 2. Include local movie watched flags (harbor.moviewatched.v1)
   try {
     for (const id of movieWatchedIds()) {
-      allWatchedIds.add(id);
-      movieIds.add(id);
+      allWatchedIds.add(titleId(id));
+      movieIds.add(titleId(id));
     }
   } catch {
     // ignore
@@ -83,7 +97,7 @@ export async function computeWatchedBreakdown(
   // 3. Include local watched flags (harbor.watchedFlag.v1)
   try {
     for (const id of watchedFlagIds()) {
-      allWatchedIds.add(id);
+      allWatchedIds.add(titleId(id));
     }
   } catch {
     // ignore
@@ -95,15 +109,15 @@ export async function computeWatchedBreakdown(
       const parts = key.split("|");
       const metaId = parts[0];
       if (!metaId) continue;
-      allWatchedIds.add(metaId);
+      allWatchedIds.add(titleId(metaId));
       if (parts.length > 1) {
         const season = Number(parts[1]);
         const episode = Number(parts[2]);
         if (Number.isFinite(season) && Number.isFinite(episode)) {
           episodeKeys.add(episodeKey(metaId, season, episode));
         }
-      } else if (!movieIds.has(metaId)) {
-        movieIds.add(metaId);
+      } else {
+        movieIds.add(titleId(metaId));
       }
     }
   } catch {
@@ -114,7 +128,7 @@ export async function computeWatchedBreakdown(
   try {
     for (const id of freshWatchedIds()) {
       if (!id) continue;
-      allWatchedIds.add(id);
+      allWatchedIds.add(titleId(id));
     }
   } catch {
     // ignore
@@ -126,7 +140,7 @@ export async function computeWatchedBreakdown(
       const metaId = key.split("|")[0];
       if (!metaId) continue;
       playbackMetaIds.add(metaId);
-      allWatchedIds.add(metaId);
+      allWatchedIds.add(titleId(metaId));
     }
   } catch {
     // ignore
@@ -139,7 +153,7 @@ export async function computeWatchedBreakdown(
       const metaId = key.split("|")[0];
       if (!metaId) continue;
       if (!playbackMetaIds.has(metaId)) continue;
-      if (libraryTimedIds.has(metaId)) continue;
+      if (libraryTimedIds.has(titleId(metaId))) continue;
       totalWatchMs += entry.ms;
     }
   } catch {
