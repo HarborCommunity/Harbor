@@ -51,7 +51,7 @@ import { startMaintenance, subscribeMemoryPressure } from "@/lib/maintenance";
 import { startupMarkOnce } from "@/lib/startup-trace";
 import { MiddleClickScroll } from "@/lib/use-middle-click-scroll";
 import { exitWindowFullscreenOnPlayerClose, toggleWindowFullscreen } from "@/lib/fullscreen-state";
-import { playerKey } from "@/lib/player/docked-navigation";
+import { playerKey, playsInHarbor } from "@/lib/player/docked-navigation";
 import { useWholeWindow } from "@/lib/player/use-whole-window";
 import { flushCloudSync } from "@/views/player/hooks/use-stremio-sync";
 import { flushDurableStore } from "@/lib/durable-store";
@@ -1153,7 +1153,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
   }, [settings.bigPictureAutoStart, settings.bigPictureDisplay, kid]);
 
   useKeyboardNavigation({
-    enabled: settings.tvNavigation && !player && !bigPicture,
+    enabled: settings.tvNavigation && !playsInHarbor(player) && !bigPicture,
     wrap: false,
     windowsFirst: true,
     onBack: handleTvBack,
@@ -1401,7 +1401,8 @@ function Shell({ onReady }: { onReady?: () => void }) {
       if (!shouldHandleGlobalKeyboardEvent(e)) return;
       if (findHotkeyMatch(e, settings.hotkeys ?? {}, "Global") !== "globalSettingsOpen") return;
       e.preventDefault();
-      if (player || document.querySelector('[data-harbor-multiview-active="true"]')) return;
+      if (playsInHarbor(player)) return;
+      if (document.querySelector('[data-harbor-multiview-active="true"]')) return;
       e.stopPropagation();
       if (e.repeat) return;
       openSettings();

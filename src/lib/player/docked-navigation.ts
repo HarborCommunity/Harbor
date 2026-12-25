@@ -14,6 +14,11 @@ export function withoutPlayback(stack: Frame[]): Frame[] {
   return stack.slice(0, end);
 }
 
+/** Whether a film has Harbor's window and keys. One in a window of its own leaves both to the page. */
+export function playsInHarbor(player: PlayerSrc | null): boolean {
+  return !!player && !player.pipDocked;
+}
+
 /** What has another key gets a player of its own. All live channels share one. */
 export function playerKey({ meta }: PlayerSrc): string {
   return meta.id.startsWith("iptv:") ? "player-live" : `player-${meta.id}`;

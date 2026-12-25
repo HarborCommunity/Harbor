@@ -10,6 +10,7 @@ import type { Settings } from "../src/lib/settings/types.ts";
 const { exitWindowFullscreen, getWindowFullscreen, setWindowFullscreen, subscribeFullscreen } =
   await import("../src/lib/fullscreen-state.ts");
 const { closeLeaveConfirm, getLeaveConfirm } = await import("../src/lib/player/leave-confirm.ts");
+const { hasLocalBackCapability } = await import("../src/lib/app-back.ts");
 const { VideoPipApp } = await import("../src/views/video-pip.tsx");
 
 const OWN = "1600x1000";
@@ -160,6 +161,62 @@ test("whoever stops the film in its own window stays on the page they are on", a
   assert.deepEqual([harbor.floats(), harbor.hasFilm(), harbor.showsFilm()], [false, true, false]);
   await settle(300);
   assert.equal(harbor.hasFilm(), false);
+});
+
+const WAYS_BACK = {
+  "the button of the mouse": () =>
+    window.dispatchEvent(new MouseEvent("mousedown", { button: 3, bubbles: true })),
+  "the key of a remote": () =>
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "GoBack", bubbles: true })),
+};
+for (const [way, goesBack] of Object.entries(WAYS_BACK))
+  test(`a film in its own window plays on when one goes back a page: ${way}`, async (t) => {
+    const harbor = await plays(t, { pipBehavior: "native", tvNavigation: true });
+    await harbor.press("u");
+    assert.equal(hasLocalBackCapability(), false);
+    await harbor.opensTitle();
+    assert.match(harbor.text(), /Episode 2/);
+    await act(goesBack);
+    await settle(2_000);
+    assert.doesNotMatch(harbor.text(), /Episode 2/);
+    assert.deepEqual([harbor.floats(), harbor.hasFilm()], [true, true]);
+  });
+
+const OWN_KEYS = {
+  "the next page of the menu": ["Tab", () => !document.body.textContent!.includes("Episode 2")],
+  "the settings": ["s", () => document.querySelector(".hset-category-pages") !== null],
+} as const;
+const pressesOwnKey = (key: string) =>
+  act(() => window.dispatchEvent(new KeyboardEvent("keydown", { key, ctrlKey: true })));
+for (const [page, [key, isOpen]] of Object.entries(OWN_KEYS)) {
+  test(`Harbor's own keys do not take away a film that fills Harbor: ${page}`, async (t) => {
+    const harbor = await plays(t, {});
+    await pressesOwnKey(key);
+    await settle(2_000);
+    assert.equal(harbor.showsFilm(), true);
+  });
+
+  test(`Harbor's own keys work while a film plays in its own window: ${page}`, async (t) => {
+    const harbor = await plays(t, { pipBehavior: "native" });
+    await harbor.press("u");
+    await harbor.opensTitle();
+    assert.equal(isOpen(), false);
+    await pressesOwnKey(key);
+    await settle(2_000);
+    assert.equal(isOpen(), true);
+    assert.deepEqual([harbor.floats(), harbor.hasFilm()], [true, true]);
+  });
+}
+
+test("Harbor has its ground again while a film plays in its own window", async (t) => {
+  const harbor = await plays(t, { pipBehavior: "native" });
+  const ground = () => document.querySelector(".fixed.inset-0.bg-canvas:empty") !== null;
+  assert.equal(ground(), false);
+  await harbor.press("u");
+  assert.equal(ground(), true);
+  await act(() => harbor.desktop.pip_window_exit());
+  await settle();
+  assert.equal(ground(), false);
 });
 
 test("a film that ends in its own window leaves one on the page they are on", async (t) => {

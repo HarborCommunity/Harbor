@@ -734,8 +734,11 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     }
     await closePlayer();
   }, [src, replacePlayerSrc, closePlayer]);
-  useLocalBackCapability(true);
+  // While the film has its own window, Harbor shows a page, and "Back" is for that.
+  const takesBack = !src.pipDocked;
+  useLocalBackCapability(takesBack);
   useEffect(() => {
+    if (!takesBack) return;
     const onLocalBack = (e: Event) => {
       e.preventDefault();
       if (dismissChatHistory()) return;
@@ -743,7 +746,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     };
     window.addEventListener("harbor:local-back", onLocalBack);
     return () => window.removeEventListener("harbor:local-back", onLocalBack);
-  }, [backFromPlayer]);
+  }, [backFromPlayer, takesBack]);
 
   useKeyboardNavigation({
     // TV focus navigation intentionally owns arrows and Space while enabled.
@@ -1578,7 +1581,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     return () => setSkipSegmentsView([]);
   }, [skipSegments]);
 
-  useMpvEmbed({ engine, embedActive });
+  useMpvEmbed({ engine, embedActive: embedActive && !src.pipDocked });
 
   useSdrBoostGate({
     engine,

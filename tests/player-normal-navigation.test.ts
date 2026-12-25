@@ -909,6 +909,7 @@ test("the original Settings shortcut ignores playback and respects remapping out
       "openSettings",
       "findHotkeyMatch",
       "shouldHandleGlobalKeyboardEvent",
+      "playsInHarbor",
       effect,
     )(
       (callback: () => () => void) => {
@@ -923,6 +924,7 @@ test("the original Settings shortcut ignores playback and respects remapping out
       },
       findHotkeyMatch,
       shouldHandleGlobalKeyboardEvent,
+      dockedNavigation.playsInHarbor,
     );
   };
   const press = (key: string, extra = {}) => {

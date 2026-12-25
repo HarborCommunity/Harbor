@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { makeSafeTauriUnlisten } from "@/lib/tauri-unlisten";
+import { playsInHarbor } from "@/lib/player/docked-navigation";
 import { useSettings } from "@/lib/settings";
 import { useView } from "@/lib/view";
 import { dispatchTvNav } from "@/lib/keyboard-navigation";
@@ -111,8 +112,8 @@ export function useGamepad(): void {
     initialDelayMs: settings.controllerInitialDelayMs,
   };
 
-  const playerRef = useRef(!!player);
-  playerRef.current = !!player;
+  const playerRef = useRef(false);
+  playerRef.current = playsInHarbor(player);
 
   const backgroundInputRef = useRef(backgroundInput);
   backgroundInputRef.current = backgroundInput;
