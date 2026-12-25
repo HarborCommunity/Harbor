@@ -16,6 +16,7 @@ const { useProfiles } = await import("@/lib/profiles");
 const { syncSeriesWatchedToStremio } = await import("@/lib/stremio-episode-watched");
 const { stremioSessionKey } = await import("@/lib/stremio-session");
 const { decodeWatchedEpisodes, encodeWatchedEpisodes } = await import("@/lib/stremio-watched");
+const { reconcileRemoteWatched } = await import("@/lib/stremio-watched-pull");
 const { getWatchedBy } = await import("@/lib/watched-by");
 const { usePlayerExit } = await import("@/views/player/hooks/use-player-exit");
 const { useResumeAutosave } = await import("@/views/player/hooks/use-resume-autosave");
@@ -161,6 +162,16 @@ async function home(t: TestContext, type: "series" | "movie" = "series") {
       const item = { ...meta, _id: id, _mtime: `${year}-06-01T00:00:00.000Z` };
       library(name).set(id, { ...item, state: { watched, timeOffset: 0 } });
     },
+    /** Home takes over what the account of the one who is there has. */
+    arrives: async (meanwhile?: Meanwhile) => {
+      const [name] = (["anna", "ben"] as const).filter(
+        (person) => ids[person] === now.profiles.activeProfile?.id,
+      );
+      if (meanwhile) slow = { address: "/meta/", meanwhile, answers: [] };
+      reconcileRemoteWatched([...library(name).values()] as never);
+      if (meanwhile) await until(() => !slow);
+      for (let turn = 0; turn < 10; turn += 1) await settle();
+    },
     /** The one who is there ticks an episode; the account hears of it when `sent` is awaited. */
     ticks: (episode: number) => act(() => setManualWatched(id, 1, episode, true)),
     sent: async (at?: "/meta/" | "/datastorePut", meanwhile?: Meanwhile) => {
@@ -254,6 +265,35 @@ test("episodes that are sent while somebody else is opened are those of the one 
   await house.sent("/meta/", () => house.opens("ben"));
   assert.deepEqual(await house.ticked("anna"), ["1:1"]);
   assert.deepEqual(await house.ticked("ben"), []);
+});
+
+test("episodes that arrive while somebody else is opened are not theirs", async (t) => {
+  const house = await home(t);
+  await house.hasTicked("anna", 1, 2022);
+  await house.arrives(() => house.opens("ben"));
+  assert.equal(house.hasWatched(1), false);
+
+  await house.opens("anna");
+  await house.arrives();
+  assert.equal(house.hasWatched(1), true);
+});
+
+test("what has come in for somebody else holds nothing back", async (t) => {
+  const house = await home(t);
+  for (const name of ["ben", "anna"] as const) {
+    await house.opens(name);
+    await house.hasTicked(name, 1, 2021);
+    await house.arrives();
+    assert.equal(house.hasWatched(1), true);
+  }
+  await house.hasTicked("anna", 1, 2024);
+  await house.arrives();
+
+  // Ben has taken the first episode back on a phone, and ticked the second.
+  await house.opens("ben");
+  await house.hasTicked("ben", 2, 2022);
+  await house.arrives();
+  assert.deepEqual([house.hasWatched(1), house.hasWatched(2)], [false, true]);
 });
 
 test("another tick that comes meanwhile is sent along", async (t) => {
