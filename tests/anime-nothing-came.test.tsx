@@ -13,10 +13,12 @@ const { AnimeView } = await import("@/views/anime");
 let connected = false;
 let asked: string[] = [];
 let silent: Promise<void> | null = null;
+/** The word in the addresses that `silent` holds. */
+let which = "";
 globalThis.fetch = async (address) => {
   const url = String(address);
   asked.push(url);
-  if (silent) await silent;
+  if (silent && url.includes(which)) await silent;
   if (!connected || !url.includes("/api/hero/anime.json")) throw new TypeError("Failed to fetch");
   return Response.json({
     items: Array.from({ length: 5 }, (_, at) => ({
@@ -54,6 +56,24 @@ test("the top of Anime loads until every list has answered", async (t) => {
   assert.equal(loading() > 0, true);
 });
 
+test("the top of Anime waits for Harbor's own list, also when asked again", async (t) => {
+  await open(t);
+  await later(60);
+  assert.match(said(), /Couldn't load anime/);
+  let answer = () => {};
+  which = "/api/hero/";
+  silent = new Promise((done) => (answer = done));
+  t.after(() => {
+    answer();
+    silent = null;
+    which = "";
+  });
+  await act(() => document.querySelector<HTMLElement>("main [role='alert'] button")!.click());
+  await later(8);
+  assert.equal(said(), "");
+  assert.equal(loading() > 0, true);
+});
+
 test("the top of Anime does not load for ever when only add-ons may be asked", async (t) => {
   await open(t, { addonOnlyMetadata: true });
   await later(60);
@@ -86,4 +106,19 @@ test("Anime says that nothing came, and tries again when asked or back online", 
   assert.equal(said(), "");
   assert.equal(loading(), 0);
   assert.match(top()!.textContent!, /Anime [A-E]/);
+});
+
+test("the picks beside the top of Anime load until they are chosen", async (t) => {
+  let answer = () => {};
+  silent = new Promise((done) => (answer = done));
+  t.after(() => {
+    answer();
+    silent = null;
+  });
+  // The list for the top is kept from the last visit. The other servers have rested meanwhile.
+  await later(3_600, 60);
+  await open(t);
+  await settle(600);
+  assert.match(top()!.textContent!, /Anime [A-E]/);
+  assert.equal(loading() > 0, true);
 });

@@ -184,6 +184,26 @@ test("Home loads until the lists have answered, also when asked to try again", a
   assert.match(said(), /Couldn't load/);
 });
 
+test("what Home says stays while it asks again by itself", async (t) => {
+  let answer = () => {};
+  t.after(() => answer());
+  const page = await home(t, () => true);
+  const online = async () => void window.dispatchEvent(new window.Event("online"));
+  for (const byItself of [() => later(40), online]) {
+    page.asked.length = 0;
+    const answered = new Promise<void>((done) => (answer = done));
+    page.hold = () => answered;
+    await byItself();
+    await settle(600);
+    assert.equal(page.asked.length > 0, true);
+    assert.match(said(), /Couldn't load/);
+    assert.equal(boxes(), 0);
+    page.hold = null;
+    answer();
+    await settle(600);
+  }
+});
+
 test("Home asks once more, not twice, when asked to and when the PC is back online", async (t) => {
   const page = await home(t, () => true);
   // An add-on that has slept that long is left alone for a while.
@@ -202,6 +222,7 @@ test("Home asks once more, not twice, when asked to and when the PC is back onli
 test("Home loads anew for another list of add-ons, and does not stand there empty", async (t) => {
   let answer = () => {};
   const page = await home(t, () => true);
+  await later(40);
   assert.match(said(), /Couldn't load/);
   const answered = new Promise<void>((done) => (answer = done));
   t.after(() => answer());
@@ -210,6 +231,12 @@ test("Home loads anew for another list of add-ons, and does not stand there empt
   await settle(600);
   assert.equal(said(), "");
   assert.equal(boxes() > 0, true);
+});
+
+test("Home blames no server when nothing is chosen for it", async (t) => {
+  await home(t, () => true, { settings: ONLY_ADDONS, addons: [] });
+  assert.equal(said(), "");
+  assert.equal(boxes(), 0);
 });
 
 test("Home blames no server when only add-ons may be asked", async (t) => {

@@ -1880,8 +1880,7 @@ export function Home({
                 onToggleHidden={() => handleToggleHidden("collections")}
               />
             )}
-          {noRows && asked !== "came" ? (
-            asked === "waiting" &&
+          {noRows && asked === "waiting" ? (
             Array.from({ length: 4 }).map((_, i) => <RowSkeleton key={`skel-${i}`} />)
           ) : (
             <Profiled id="home.catalog-rows">

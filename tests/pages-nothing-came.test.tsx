@@ -11,6 +11,8 @@ let asked = 0;
 let askedTmdb = 0;
 let tmdb = false;
 let answers: Promise<void> | null = null;
+/** Holds a list that only the top of Shows asks for. */
+let topAnswers: Promise<void> | null = null;
 const film = (at: number) => ({
   id: `tt${1000 + at}`,
   type: "movie",
@@ -23,6 +25,7 @@ const film = (at: number) => ({
 globalThis.fetch = async (address) => {
   const url = String(address);
   if (answers) await answers;
+  if (topAnswers && url.includes("with_networks=213")) await topAnswers;
   if (url.includes("api.themoviedb.org")) {
     askedTmdb += 1;
     if (tmdb)
@@ -30,6 +33,7 @@ globalThis.fetch = async (address) => {
         results: Array.from({ length: 20 }, (_, at) => ({
           id: 1000 + at,
           title: `Film ${at}`,
+          name: `Film ${at}`,
           release_date: "2001-01-01",
           poster_path: `/${at}.jpg`,
         })),
@@ -189,13 +193,27 @@ test("Movies takes the titles of Cinemeta when TMDB cannot be reached", async (t
   assert.equal(again() === null, true);
 });
 
-test("Movies without one wide picture shows its rows, and no box that loads for ever", async (t) => {
-  background = false;
-  t.after(() => void (background = true));
-  await open(t, <Movies active />, true);
-  const rows = () => document.querySelector("main")!.textContent!.includes("Top Movies");
-  assert.equal(await until(() => loading() === 0 && rows()), true);
-  assert.equal(again() === null, true);
+for (const [name, page] of PAGES.slice(0, 2))
+  test(`${name} without one wide picture shows its rows, and no box that loads for ever`, async (t) => {
+    background = false;
+    t.after(() => void (background = true));
+    await open(t, page, true);
+    const rows = () => /Top (Movies|Series)/.test(document.querySelector("main")!.textContent!);
+    assert.equal(await until(() => loading() === 0 && rows()), true);
+    assert.equal(again() === null, true);
+  });
+
+test("the top of Shows loads on while only its rows are there", async (t) => {
+  let answer = () => {};
+  topAnswers = new Promise((done) => void (answer = done));
+  tmdb = true;
+  t.after(() => (answer(), void ((topAnswers = null), (tmdb = false))));
+  await open(t, <Shows active />, false, { tmdbKey: "made-up-key" });
+  assert.equal(await until(films), true);
+  for (let i = 0; i < 5; i += 1) await settle();
+  assert.equal(loading() > 0, true);
+  answer();
+  assert.equal(await until(() => loading() === 0), true);
 });
 
 test("a row of Discover that nobody sends does not stay as empty boxes", async (t) => {
