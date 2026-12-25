@@ -3,6 +3,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { AnchoredMenu } from "@/components/anchored-menu";
 import { HoverTooltip } from "@/components/hover-tooltip";
 import { emitListToast } from "@/components/lists/list-toast";
+import { activeScopedProfileId } from "@/lib/active-profile-id";
 import { confirmAction } from "@/lib/confirm-action";
 import { useT } from "@/lib/i18n";
 import {
@@ -96,6 +97,7 @@ export function LibraryActionButton({
 
   const run = async (on: boolean, actionScope: LibraryAddScope) => {
     if (busy) return;
+    const profile = activeScopedProfileId();
     setMenuOpen(false);
     if (!on && actionScope === "all") {
       const confirmed = await confirmAction({
@@ -111,7 +113,7 @@ export function LibraryActionButton({
     setBusy(true);
     try {
       const result = await setLibraryMembership(input, on, actionScope);
-      if (on) setLibraryAddScope(actionScope);
+      if (on) setLibraryAddScope(actionScope, profile);
       const summary = summarize(t, result);
       emitListToast(summary.text, summary.error ? "error" : "success");
     } catch (error) {

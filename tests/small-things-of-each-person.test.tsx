@@ -8,6 +8,7 @@ import { wholePage } from "./helpers/whole-page.tsx";
 import { settle } from "./helpers/window-keys.tsx";
 
 const { setMovieWatchedLocal } = await import("@/lib/movie-watched");
+const { setLibraryMembership } = await import("@/lib/library-action");
 const { useProfiles } = await import("@/lib/profiles");
 const { runPull, runPush } = await import("@/lib/profile-sync/engine");
 const { registerRosterSection } = await import("@/lib/profile-sync/roster-section");
@@ -15,10 +16,12 @@ const { getPartyInviteState, refreshPartyInvites } =
   await import("@/lib/social/party-invite-store");
 const { useLibraryWatchedBreakdown } = await import("@/lib/social/stats-sync");
 const { stremioSessionKey } = await import("@/lib/stremio-session");
+const { toggleWatchlist, watchlistHas } = await import("@/lib/watchlist");
 const { useWhoIsThere } = await import("@/lib/who-is-there");
 const { useBpAddonRow } = await import("@/views/big-picture/addons/use-bp-addon-row");
 const { useMentionSuggest } = await import("@/views/profile/mention-picker");
 const { ProfileHoverCard } = await import("@/views/profile/user-hover-card");
+const { LibraryActionButton } = await import("@/views/detail/library-action-button");
 
 type Person = "anna" | "ben";
 let households = 0;
@@ -230,4 +233,65 @@ test("changes of the one before do not go to the next one's account", async (t) 
   away = false;
   await runPush();
   assert.deepEqual(sent, []);
+});
+
+/** The Stremio account of Anna answers when the test says so. */
+async function slowAccount(t: TestContext, page: ReactNode = null) {
+  const house: Awaited<ReturnType<typeof household>> = await household(
+    t,
+    page,
+    async (address, of) => {
+      if (!address.includes("/datastore")) return {};
+      if (of === "anna") await house.held();
+      return { result: address.endsWith("Put") ? { success: true } : [] };
+    },
+  );
+  return house;
+}
+
+test("a title that is saved is not marked as saved by the next person", async (t) => {
+  const house = await slowAccount(t);
+  await act(() => void toggleWatchlist({ ...film, id: "tt9200002" }));
+  await settle();
+  assert.ok(house.waits() > 0);
+  await house.choosesBen();
+  for (let step = 0; step < 4; step += 1) await house.answers();
+  assert.equal(watchlistHas("tt9200002"), false);
+});
+
+for (const [how, takesOff] of [
+  ["on its card", () => toggleWatchlist(film)],
+  ["on its page", () => setLibraryMembership(film, false, "library")],
+] as const)
+  test(`a title taken off ${how} stays marked as saved by the next person`, async (t) => {
+    const house = await slowAccount(t);
+    await act(() => void takesOff());
+    await settle();
+    assert.ok(house.waits() > 0);
+    await house.choosesBen();
+    assert.equal(watchlistHas(film.id), true);
+    for (let step = 0; step < 4; step += 1) await house.answers();
+    assert.equal(watchlistHas(film.id), true);
+  });
+
+test("where a title is saved by default is what each has chosen", async (t) => {
+  const button = (
+    <LibraryActionButton
+      input={film}
+      inWatchlist={false}
+      canDrop={false}
+      onDrop={() => {}}
+      syncLabel=""
+    />
+  );
+  const house = await slowAccount(t, button);
+  const chosen = (name: Person) => `harbor.libraryAddScope.v1.${house.ids[name]}`;
+  localStorage.setItem(chosen("ben"), "all");
+  await act(() => document.querySelector<HTMLButtonElement>("button:not([aria-label])")!.click());
+  await settle();
+  assert.ok(house.waits() > 0);
+  await house.choosesBen();
+  for (let step = 0; step < 4; step += 1) await house.answers();
+  assert.equal(localStorage.getItem(chosen("ben")), "all");
+  assert.equal(localStorage.getItem(chosen("anna")), "library");
 });

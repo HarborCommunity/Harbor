@@ -302,17 +302,19 @@ let aggregateIds: Set<string> = readAggregateCache();
 /** What the services have marked as saved. */
 export const watchlistAggregate = (): Iterable<string> => aggregateIds;
 
+function readAggregateIds(key: string): Set<string> {
+  try {
+    const arr = JSON.parse(localStorage.getItem(key) ?? "[]") as unknown;
+    return new Set(Array.isArray(arr) ? arr.filter((id) => typeof id === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
+
 function readAggregateCache(): Set<string> {
   migrateLegacy();
   try {
-    const raw = localStorage.getItem(aggStoreKey());
-    const baseSet = new Set<string>();
-    if (raw) {
-      const arr = JSON.parse(raw) as unknown;
-      if (Array.isArray(arr)) {
-        for (const v of arr) if (typeof v === "string") baseSet.add(v);
-      }
-    }
+    const baseSet = readAggregateIds(aggStoreKey());
     if (isNuvioProviderActive()) {
       const slot = resolveNuvioProfileIndex();
       const nuvioItems = readCachedNuvioLibrary(slot);
@@ -326,9 +328,9 @@ function readAggregateCache(): Set<string> {
   }
 }
 
-function writeAggregateCache(set: Set<string>) {
+function writeAggregateCache(set: Set<string>, key = aggStoreKey()) {
   try {
-    localStorage.setItem(aggStoreKey(), JSON.stringify(Array.from(set)));
+    localStorage.setItem(key, JSON.stringify(Array.from(set)));
   } catch {
     /* swallow */
   }
@@ -449,6 +451,27 @@ export function setLocalWatchlistAcknowledged(input: WatchlistInput, on: boolean
   if (localStorage.getItem(key) !== payload) throw new Error("The watchlist was not saved.");
   memoryFallback = null;
   for (const listener of subs) listener();
+}
+
+/** Changes what is marked as saved for who is there now, also when somebody else is by then. */
+function prepareAggregateChange(): (change: (ids: Set<string>) => void) => void {
+  const key = aggStoreKey();
+  return (change) => {
+    const open = key === aggStoreKey();
+    const ids = open ? aggregateIds : readAggregateIds(key);
+    change(ids);
+    writeAggregateCache(ids, key);
+    if (open) for (const s of subs) s();
+  };
+}
+
+export function prepareAggregateRemoval(input: WatchlistInput): () => void {
+  const change = prepareAggregateChange();
+  return () =>
+    change((ids) => {
+      ids.delete(input.id);
+      if (input.imdbId) ids.delete(input.imdbId);
+    });
 }
 
 export function clearWatchlistAggregate(input: WatchlistInput): void {
@@ -587,6 +610,7 @@ async function syncWithStremio(input: string | WatchlistInput, added: boolean): 
   if (isNuvioProviderActive()) return;
   const authKey = readActiveStremioAuthKey();
   if (!authKey) return;
+  const changeAggregate = prepareAggregateChange();
   const id = typeof input === "string" ? input : input.id;
   const imdb = typeof input === "string" ? null : (input.imdbId ?? null);
   try {
@@ -604,9 +628,7 @@ async function syncWithStremio(input: string | WatchlistInput, added: boolean): 
       await saveStremioBookmark(authKey, writeId, meta);
       // The server id often differs from the local key (tt… vs tmdb:…);
       // without this the badge/button checks never see the added title.
-      aggregateIds.add(writeId);
-      writeAggregateCache(aggregateIds);
-      for (const s of subs) s();
+      changeAggregate((ids) => ids.add(writeId));
     } else {
       const forms = new Set<string>();
       const resolved = imdb ?? (await watchlistImdbId(id));
@@ -617,10 +639,8 @@ async function syncWithStremio(input: string | WatchlistInput, added: boolean): 
       if (ANIME_CLOUD_ID.test(id)) forms.add(id);
       for (const rid of forms) {
         await removeStremioBookmark(authKey, rid);
-        aggregateIds.delete(rid);
       }
-      writeAggregateCache(aggregateIds);
-      for (const s of subs) s();
+      changeAggregate((ids) => forms.forEach((rid) => ids.delete(rid)));
     }
   } catch (e) {
     console.warn("[watchlist] stremio sync failed", e);
