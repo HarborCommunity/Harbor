@@ -625,10 +625,11 @@ async function syncWithStremio(input: string | WatchlistInput, added: boolean): 
         typeof input === "string"
           ? {}
           : { type: input.type, name: input.name, poster: input.poster };
-      await saveStremioBookmark(authKey, writeId, meta);
       // The server id often differs from the local key (tt… vs tmdb:…);
       // without this the badge/button checks never see the added title.
-      changeAggregate((ids) => ids.add(writeId));
+      await saveStremioBookmark(authKey, writeId, meta).finally(() =>
+        changeAggregate((ids) => ids.add(writeId)),
+      );
     } else {
       const forms = new Set<string>();
       const resolved = imdb ?? (await watchlistImdbId(id));

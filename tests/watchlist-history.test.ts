@@ -65,7 +65,9 @@ function fixture(initial: LibraryItem | null) {
     },
     "@/lib/resume": { readResumeEntry: () => null, readResumeSource: () => undefined },
     "@/lib/active-profile-id": { isNuvioProviderActive: () => false },
+    "@/lib/stremio-item-lock": { withItemLock: (_id: string, change: () => unknown) => change() },
     "@/lib/stremio-unsent-marks": { noteRecordRead: () => {}, noteRecordWrite: () => {} },
+    "@/lib/stremio-write-queue": { flushTitle: async () => true },
   });
   const history = load("src/views/library/history-merge.ts", {
     "@/lib/stremio": api,
@@ -137,6 +139,13 @@ test("adding the bookmark again retains watched data and restores Library member
   assert.deepEqual(f.stored().state, initial.state);
   assert.equal(f.tab.filterLibrary([f.stored()], true, "library").length, 1);
   assert.equal(f.history.filterHistory([f.stored()]).length, 1);
+});
+
+test("a title that is kept already is not written again", async () => {
+  // Every write counts as later than what another device has not sent yet.
+  const f = fixture(item());
+  await f.api.saveStremioBookmark("fixture-auth", "tt1", { type: "movie", name: "Fixture title" });
+  assert.equal(f.writes.length, 0);
 });
 
 test("failed reads reject for caller recovery and missing titles make no writes", async () => {

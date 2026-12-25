@@ -10,7 +10,6 @@ import {
   saveStremioBookmark,
   removeStremioBookmark,
 } from "./stremio";
-import { withItemLock } from "./stremio-item-lock";
 import { episodesOfRecord } from "./stremio-episode-watched";
 import { openMarks } from "./stremio-open-marks";
 import { noteUnsent, unsentMarksOf } from "./stremio-unsent-marks";
@@ -516,13 +515,14 @@ export function watchlistProviderWrites(input: WatchlistInput, on: boolean): Pro
                 ),
               ),
             ];
-        for (const id of ids)
-          await withItemLock(id, async () => {
-            assertCurrent();
-            if (readActiveStremioAuthKey() !== authKey) throw new Error("Stremio account changed.");
-            if (on) await saveStremioBookmark(authKey, id, input, true);
-            else await removeStremioBookmark(authKey, id, true);
-          });
+        const validate = () => {
+          assertCurrent();
+          if (readActiveStremioAuthKey() !== authKey) throw new Error("Stremio account changed.");
+        };
+        for (const id of ids) {
+          if (on) await saveStremioBookmark(authKey, id, input, validate);
+          else await removeStremioBookmark(authKey, id, validate);
+        }
       },
     });
   const nuvioAccount = getNuvioAccountId();

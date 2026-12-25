@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { turns } from "./helpers/flaky-service";
 import { stremioLibrary } from "./helpers/stremio-library";
 
 const { library, libraryGetOneStrict, saveStremioBookmark } = await import("../src/lib/stremio.ts");
 const { flushTitle, flushWriteQueue, notePlay } = await import("../src/lib/stremio-write-queue.ts");
+const { runImport } = await import("../src/lib/trakt/watchlist-sync.ts");
+const { toggleWatchlist, watchlistHas } = await import("../src/lib/watchlist.ts");
 
 const held = () => ({
   _id: "tt1",
@@ -33,7 +36,7 @@ for (const [what, body] of [
     const { account } = answering(body);
     await assert.rejects(library("made-up"));
     await assert.rejects(libraryGetOneStrict("made-up", "tt1"));
-    await saveStremioBookmark("made-up", "tt1", { name: "One" });
+    await assert.rejects(saveStremioBookmark("made-up", "tt1", { name: "One" }));
     assert.deepEqual(account.items.get("tt1"), held());
   });
 
@@ -63,3 +66,19 @@ for (const [what, body] of [
     assert.deepEqual([watched, timesWatched, timeOffset], ["tt1:1:3:3:some-ticks", 3, 600_000]);
   });
 }
+
+const film = { type: "movie" as const, title: "Two", year: 2020, ids: { imdb: "tt2" } };
+
+test("an import from Trakt counts what the account has taken", async () => {
+  const { answersAgain } = answering("");
+  assert.deepEqual(await runImport("made-up", [film]), { total: 1, added: 0 });
+  answersAgain();
+  assert.deepEqual(await runImport("made-up", [film]), { total: 1, added: 1 });
+});
+
+test("a title that is saved while the account is silent has its heart under both of its names", async () => {
+  answering("");
+  toggleWatchlist({ id: "tmdb:movie:2", imdbId: "tt2", type: "movie", name: "Two" });
+  await turns();
+  assert.deepEqual([watchlistHas("tmdb:movie:2"), watchlistHas("tt2")], [true, true]);
+});

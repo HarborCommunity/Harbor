@@ -5,6 +5,7 @@ import { stremioLibrary } from "./helpers/stremio-library";
 import type { LibraryItem } from "../src/lib/stremio.ts";
 import type { Play } from "../src/lib/stremio-play-record.ts";
 
+const { removeStremioBookmark, saveStremioBookmark } = await import("../src/lib/stremio.ts");
 const { stremioSessionKey } = await import("../src/lib/stremio-session.ts");
 const { cloudClearPosition, cloudLibraryPut, flushTitle, flushWriteQueue, notePlay } =
   await import("../src/lib/stremio-write-queue.ts");
@@ -249,6 +250,28 @@ test("a play goes on from a change that waits, and keeps its episodes", async ()
   await flushWriteQueue();
   const { watched, timeOffset, timesWatched } = inAccount(library);
   assert.deepEqual([watched, timeOffset, timesWatched], ["tt1:1:4:4:more-ticks", 600_000, 3]);
+});
+
+for (const [kept, change] of [
+  [true, () => saveStremioBookmark("made-up", "tt1", { name: "One" })],
+  [false, () => removeStremioBookmark("made-up", "tt1")],
+] as const)
+  test(`what was played before is not undone when the title is ${kept ? "kept" : "no longer kept"}`, async () => {
+    const library = stremioLibrary(record(-60, {}, { removed: kept, temp: kept }));
+    await away(library, () => notePlay("made-up", play(0)));
+    await change();
+    await flushWriteQueue();
+    assert.equal(library.items.get("tt1")!.removed, !kept);
+    assert.equal(inAccount(library).timeOffset, 600_000);
+  });
+
+test("a title is kept, also when what was played of it is sent at that moment", async () => {
+  const library = stremioLibrary(record(-60, {}, { removed: true, temp: true }));
+  await away(library, () => notePlay("made-up", play(0)));
+  library.slowReads = true;
+  await Promise.all([flushWriteQueue(), saveStremioBookmark("made-up", "tt1", { name: "One" })]);
+  assert.equal(library.items.get("tt1")!.removed, false);
+  assert.equal(inAccount(library).timeOffset, 600_000);
 });
 
 test("a play that comes while a change is sent is not lost with it", async () => {
