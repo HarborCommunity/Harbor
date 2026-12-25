@@ -1,3 +1,4 @@
+import interfaceFill from "./ar/interface-fill";
 import accountSync from "./ar/account-sync";
 import letterboxd from "./ar/letterboxd";
 import profilePrivacy from "./ar/profile-privacy";
@@ -512,6 +513,7 @@ const ar: Record<string, string> = {
   ...profilePrivacy,
   ...letterboxd,
   ...accountSync,
+  ...interfaceFill,
 };
 
 export default ar;

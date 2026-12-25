@@ -1,3 +1,4 @@
+import interfaceFill from "./vi/interface-fill";
 import accountSync from "./vi/account-sync";
 import letterboxd from "./vi/letterboxd";
 import profilePrivacy from "./vi/profile-privacy";
@@ -498,6 +499,7 @@ const vi: Record<string, string> = {
   ...profilePrivacy,
   ...letterboxd,
   ...accountSync,
+  ...interfaceFill,
 };
 
 export default vi;

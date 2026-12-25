@@ -1,3 +1,4 @@
+import interfaceFill from "./ko/interface-fill";
 import accountSync from "./ko/account-sync";
 import letterboxd from "./ko/letterboxd";
 import profilePrivacy from "./ko/profile-privacy";
@@ -457,6 +458,7 @@ const ko: Record<string, string> = {
   ...profilePrivacy,
   ...letterboxd,
   ...accountSync,
+  ...interfaceFill,
 };
 
 export default ko;

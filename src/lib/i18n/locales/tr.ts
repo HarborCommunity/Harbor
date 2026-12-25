@@ -1,3 +1,4 @@
+import interfaceFill from "./tr/interface-fill";
 import accountSync from "./tr/account-sync";
 import letterboxd from "./tr/letterboxd";
 import profilePrivacy from "./tr/profile-privacy";
@@ -458,6 +459,7 @@ const tr: Record<string, string> = {
   ...profilePrivacy,
   ...letterboxd,
   ...accountSync,
+  ...interfaceFill,
 };
 
 export default tr;

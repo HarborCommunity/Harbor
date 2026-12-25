@@ -1,3 +1,4 @@
+import interfaceFill from "./id/interface-fill";
 import accountSync from "./id/account-sync";
 import letterboxd from "./id/letterboxd";
 import profilePrivacy from "./id/profile-privacy";
@@ -460,6 +461,7 @@ const id: Record<string, string> = {
   ...profilePrivacy,
   ...letterboxd,
   ...accountSync,
+  ...interfaceFill,
 };
 
 export default id;
