@@ -15,6 +15,7 @@ function harness(
     item?: Record<string, unknown>;
     seasonEpisodes?: unknown[];
     localCw?: Record<string, unknown>;
+    noHover?: boolean;
   } = {},
 ) {
   const dom = new JSDOM("<!doctype html><body><div id='app'></div>", { url: "http://localhost/" });
@@ -24,6 +25,10 @@ function harness(
     HTMLElement: dom.window.HTMLElement,
     IS_REACT_ACT_ENVIRONMENT: true,
   });
+  if (opts.noHover)
+    dom.window.matchMedia = ((query: string) => ({
+      matches: query === "(hover: none)",
+    })) as typeof dom.window.matchMedia;
   const empty = () => {};
   let animeDetected = false;
   let detectionVersion = 0;
@@ -225,6 +230,7 @@ function harness(
       (name: string) => {
         if (name === "@/lib/continue-card-actions") return load("src/lib/continue-card-actions.ts");
         if (name === "@/lib/cw-anime-play") return load("src/lib/cw-anime-play.ts");
+        if (name === "@/lib/touch-tap") return load("src/lib/touch-tap.ts");
         if (name.startsWith("@/assets/")) return "fixture-art";
         assert.ok(name in deps, `Unexpected dependency ${name}`);
         return deps[name];
@@ -319,11 +325,11 @@ function harness(
           ),
       );
     },
-    async click(selector: string) {
+    async click(selector: string, pointerType = "mouse") {
       await React.act(async () => {
-        document
-          .querySelector(selector)!
-          .dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true, cancelable: true }));
+        const event = new dom.window.MouseEvent("click", { bubbles: true, cancelable: true });
+        Object.defineProperty(event, "pointerType", { value: pointerType });
+        document.querySelector(selector)!.dispatchEvent(event);
         await Promise.resolve();
       });
     },
@@ -365,6 +371,41 @@ test("real ContinueCard keeps original playback while its menu groups sources an
     assert.equal(h.target.isValid(), false);
   } finally {
     await h.dispose();
+  }
+});
+
+test("tapping the picture plays when Instant play is on, since a phone never shows the play button", async () => {
+  const phone = harness(null, { noHover: true, settings: { instantPlay: true } });
+  try {
+    await phone.render();
+    const card = document.querySelector("[data-continue-card-trigger]")!;
+    assert.equal(card.getAttribute("title"), "Play");
+    await phone.click("[data-continue-card-trigger]", "touch");
+    assert.deepEqual(phone.starts.at(-1).mode, { autoPlay: true, resume: true });
+    await phone.context("[data-continue-card-trigger]");
+    assert.equal(phone.target.primary.actions()[0].label, "Choose another source");
+  } finally {
+    await phone.dispose();
+  }
+
+  const laptop = harness(null, { settings: { instantPlay: true } });
+  try {
+    await laptop.render();
+    await laptop.click("[data-continue-card-trigger]");
+    assert.deepEqual(laptop.starts.at(-1).mode, { autoPlay: false, resume: false });
+    await laptop.click("[data-continue-card-trigger]", "touch");
+    assert.deepEqual(laptop.starts.at(-1).mode, { autoPlay: true, resume: true });
+  } finally {
+    await laptop.dispose();
+  }
+
+  const manual = harness(null, { noHover: true, settings: { instantPlay: false } });
+  try {
+    await manual.render();
+    await manual.click("[data-continue-card-trigger]", "touch");
+    assert.deepEqual(manual.starts.at(-1).mode, { autoPlay: false, resume: false });
+  } finally {
+    await manual.dispose();
   }
 });
 
