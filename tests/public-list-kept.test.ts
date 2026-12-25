@@ -13,15 +13,18 @@ const film = (id: string): Item => ({ id, name: `Film ${id}`, type: "movie", pos
 const films = (...ids: string[]) => ids.map(film);
 const PUBLIC: Public = { id: "srv1", name: "Best of", description: "", items: films("a", "b") };
 
+const signIn = (handle: string) =>
+  author.applyAuthResult({
+    token: "t",
+    refresh: "r",
+    user: { id: handle, username: handle, handle },
+  });
+
 /** Somebody signed in to a Harbor account whose public profile shows `shown`. */
 function account(...shown: Public[]) {
   localStorage.clear();
   localStorage.setItem("harbor.featured.postermigrated.v1", "1");
-  author.applyAuthResult({
-    token: "t",
-    refresh: "r",
-    user: { id: "u", username: "a", handle: "a" },
-  });
+  signIn("a");
   const state = { lists: structuredClone(shown), saves: 0 };
   globalThis.fetch = (async (_input: string, init?: RequestInit) => {
     if (init?.method === "PATCH") {
@@ -61,6 +64,7 @@ async function harborOn(...own: Public[]) {
   hook.render();
   await settle();
   return {
+    settle,
     later: async () => {
       waiting?.();
       waiting = null;
@@ -84,6 +88,43 @@ test("a public list follows the list on this PC that it was made from", async ()
   pc.close();
   assert.equal(state.lists[0].id, "srv1");
   assert.deepEqual([...shownIds(state)[0]].sort(), ["a", "b", "c", "d"]);
+});
+
+test("a public list goes on following after somebody else was signed in", async () => {
+  const state = account(PUBLIC);
+  const pc = await harborOn({ ...PUBLIC, id: "mine" });
+  // Not published yet, so the two are not equal when the other one signs in.
+  add("mine", "c");
+  for (const [who, theirs] of [
+    ["b", [{ ...PUBLIC, id: "srv9", name: "Theirs" }]],
+    ["a", [PUBLIC]],
+  ] as const) {
+    state.lists = structuredClone([...theirs]);
+    signIn(who);
+    await pc.settle();
+  }
+  add("mine", "d");
+  await pc.later();
+  pc.close();
+  assert.deepEqual([...shownIds(state)[0]].sort(), ["a", "b", "c", "d"]);
+});
+
+test("the links that are kept do not grow without an end", async () => {
+  const { linkEqualLists, followedList } = await import("../src/lib/social/featured-links.ts");
+  account();
+  const own = { ...PUBLIC, id: "mine" };
+  const shown = (id: string) => [{ ...PUBLIC, id }] as never[];
+  linkEqualLists(shown("in use"), [own] as never[]);
+  const changed = [{ ...own, items: films("a") }] as never[];
+  for (let i = 0; i < 200; i += 1) {
+    linkEqualLists(shown(`srv${i}`), [own] as never[]);
+    linkEqualLists(shown("in use"), changed);
+  }
+  assert.ok(
+    Object.keys(JSON.parse(localStorage.getItem("harbor.featured.links.v1")!)).length < 100,
+  );
+  assert.ok(followedList(shown("in use")[0], changed), "the one in use stays");
+  assert.ok(followedList(shown("srv199")[0], [own] as never[]), "a new one is taken");
 });
 
 for (const [what, items] of [
