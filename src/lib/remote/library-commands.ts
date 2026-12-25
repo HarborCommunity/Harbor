@@ -43,7 +43,6 @@ export async function runLibraryAction(cmd: LibraryActionCommand): Promise<void>
         await setContextWatched(meta, op.on, {
           imdbId,
           onUnsafeProvider: "skip",
-          allowSimklLibraryRemoval: true,
         }),
       );
       return;
