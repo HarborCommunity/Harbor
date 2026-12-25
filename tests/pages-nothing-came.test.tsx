@@ -8,6 +8,7 @@ import { later, settle } from "./helpers/window-keys.tsx";
 let connected = false;
 let background = true;
 let asked = 0;
+let askedTmdb = 0;
 const film = (at: number) => ({
   id: `tt${1000 + at}`,
   type: "movie",
@@ -19,6 +20,7 @@ const film = (at: number) => ({
 });
 globalThis.fetch = async (address) => {
   const url = String(address);
+  if (url.includes("api.themoviedb.org")) askedTmdb += 1;
   if (!connected || !url.includes("/catalog/")) {
     if (url.includes("/catalog/")) asked += 1;
     throw new TypeError("Failed to fetch");
@@ -120,6 +122,21 @@ for (const [name, page] of PAGES) {
     assert.equal(again() === null, true);
   });
 }
+
+for (const [name, page] of PAGES)
+  test(`${name} says that nothing came to somebody with an own TMDB key`, async (t) => {
+    const before = askedTmdb;
+    await open(t, page, false, { tmdbKey: "made-up-key" });
+    assert.equal(await until(() => again() !== null), true);
+    assert.match(said(), /Couldn't load/);
+    assert.equal(askedTmdb > before, true);
+  });
+
+test("Movies takes the titles of Cinemeta when TMDB cannot be reached", async (t) => {
+  await open(t, <Movies active />, true, { tmdbKey: "made-up-key" });
+  assert.equal(await until(() => loading() === 0 && films()), true);
+  assert.equal(again() === null, true);
+});
 
 test("Movies without one wide picture shows its rows, and no box that loads for ever", async (t) => {
   background = false;

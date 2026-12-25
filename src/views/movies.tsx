@@ -145,7 +145,8 @@ export function Movies({ active = true }: { active?: boolean }) {
               fetcher: spec.noPaginate ? undefined : spec.fetcher,
             };
             startTransition(() => setRows((current) => upsertOrdered(current, row, order)));
-            return true;
+            // This row comes with Harbor, so it says nothing about the servers.
+            return spec.key !== "black-and-white";
           }),
         );
         if (cancelled) return;
