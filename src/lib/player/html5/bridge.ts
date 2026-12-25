@@ -463,6 +463,12 @@ export function createHtml5Bridge(): PlayerBridge {
     updateMediaSessionPosition();
   };
   const onError = () => {
+    // A converted stream can break while its source is fine, so convert it once more before giving up.
+    if (stream && !mediaSource && !processorSeek && !retriedStream && video?.error) {
+      retriedStream = true;
+      processorSeek = { target: snap.positionSec, playing: !video.paused };
+      queueChange(snap.positionSec);
+    }
     refreshSnapshot();
   };
   function restoreStart(v: HTMLVideoElement) {
@@ -796,6 +802,7 @@ export function createHtml5Bridge(): PlayerBridge {
   };
 
   let stream: Processed | undefined;
+  let retriedStream = false;
   let processorSeek: { target: number; playing: boolean; advanceUntil?: number } | undefined;
   let requestedAudio: number | undefined;
   let sourceUrl = "";
@@ -834,6 +841,11 @@ export function createHtml5Bridge(): PlayerBridge {
     const target = Math.max(0, Math.min(sec, end));
     if (processorSeek?.target === target) return;
     const local = target - stream.start;
+    // The resume seek repeats the position the stream was opened at. Obeying it converts twice.
+    if (!processorSeek && Math.abs(local - video.currentTime) < 0.25) {
+      refreshSnapshot();
+      return;
+    }
     const mode = processorSeekMode(
       video.buffered,
       local,
@@ -933,6 +945,7 @@ export function createHtml5Bridge(): PlayerBridge {
     releaseDirectSource();
     ++revision;
     allowMse = true;
+    retriedStream = false;
     processorSeek = undefined;
     clearTimeout(timer);
     clearInterval(progress);

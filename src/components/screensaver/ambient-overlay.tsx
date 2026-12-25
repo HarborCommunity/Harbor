@@ -119,7 +119,7 @@ export function AmbientOverlay({
         e.preventDefault();
         onDismiss();
       }}
-      className="fixed inset-0 z-[200] cursor-none select-none bg-black"
+      className="fixed inset-0 z-[2000] cursor-none select-none bg-black"
       style={{
         opacity: visible ? 1 : 0,
         transition: `opacity ${visible ? 900 : 420}ms ease-out`,

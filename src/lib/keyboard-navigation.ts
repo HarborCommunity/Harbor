@@ -591,6 +591,28 @@ function getActiveModal(target: HTMLElement | null): HTMLElement | null {
   return visible[visible.length - 1] ?? null;
 }
 
+/** A window over the whole page keeps the arrows, whether or not it is marked modal. */
+function coveringLayer(): HTMLElement | null {
+  const layer = topBackLayer();
+  if (!layer || layer.matches("[data-search-overlay]")) return null;
+  const r = layer.getBoundingClientRect();
+  const covers =
+    r.left <= 1 &&
+    r.top <= 1 &&
+    r.right >= window.innerWidth - 1 &&
+    r.bottom >= window.innerHeight - 1;
+  return covers && getFocusable(layer).length > 0 ? layer : null;
+}
+
+function movementRoot(active: HTMLElement | null): ParentNode {
+  const modal = getActiveModal(active);
+  if (modal) return modal;
+  const scope = getTopFocusScope();
+  // The player holds focus for itself, so a window it opened comes first.
+  if (scope && !scope.hasAttribute("data-harbor-player")) return scope;
+  return coveringLayer() ?? scope ?? document;
+}
+
 function isLocallyManaged(target: HTMLElement | null): boolean {
   return !!target?.closest(LOCAL_KEYBOARD_SELECTOR);
 }
@@ -1244,7 +1266,7 @@ function moveFocusInPage(dir: Dir, wrap: boolean, cacheGeometry = false): void {
     isVisible(rawActive)
       ? rawActive
       : null;
-  const root = getActiveModal(active) ?? getTopFocusScope() ?? document;
+  const root = movementRoot(active);
   if (
     active?.dataset?.sceneHome &&
     root.contains(active) &&
@@ -2068,6 +2090,7 @@ export function dispatchTvNav(
   repeat = false,
 ): void {
   hasTvNavigationIntent = true;
+  window.dispatchEvent(new Event("harbor:user-activity"));
   const contextLayer = navigationSurfaces("context")[0];
   if (contextLayer) {
     hoveredEl = null;
@@ -2099,10 +2122,6 @@ export function dispatchTvNav(
     }
     return;
   }
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new Event("harbor:user-activity"));
-  }
-
   if (action === "home") {
     const homeNav = document.querySelector('[data-harbor-nav="home"]');
     if (homeNav instanceof HTMLElement) homeNav.click();

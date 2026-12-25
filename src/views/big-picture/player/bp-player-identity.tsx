@@ -12,7 +12,9 @@ function episodeLine(playback: BpPlayback): string | null {
 function sourceLine(playback: BpPlayback): string | null {
   const s = playback.source;
   if (!s) return null;
-  const parts = [...new Set([s.resolution, s.quality, s.releaseGroup].filter(Boolean))];
+  const parts = [
+    ...new Set([s.resolution, ...(s.quality?.split(" · ") ?? []), s.releaseGroup].filter(Boolean)),
+  ];
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 
@@ -44,7 +46,7 @@ export function BpPlayerIdentity({ playback }: { playback: BpPlayback }) {
         </h2>
       )}
       {quiet.length > 0 && (
-        <p className="line-clamp-1 text-[clamp(12px,1.6vh,18px)] font-medium text-ink-subtle">
+        <p className="line-clamp-1 text-[clamp(12px,1.6vh,18px)] font-medium text-ink-muted [text-shadow:0_1px_6px_rgba(0,0,0,0.85)]">
           {quiet.join("  ·  ")}
         </p>
       )}

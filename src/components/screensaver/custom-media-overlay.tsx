@@ -166,7 +166,7 @@ export function CustomMediaOverlay({
         e.preventDefault();
         onDismiss();
       }}
-      className={`fixed inset-0 z-[200] cursor-none select-none overflow-hidden bg-black ${
+      className={`fixed inset-0 z-[2000] cursor-none select-none overflow-hidden bg-black ${
         visible ? "" : "pointer-events-none"
       }`}
       style={{
