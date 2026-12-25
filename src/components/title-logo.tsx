@@ -1,22 +1,31 @@
-import { useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentPropsWithoutRef,
+  type CSSProperties,
+} from "react";
 import { placeLogo, type LogoLook } from "@/lib/logo-look";
 import type { SettledLogo } from "@/lib/logo-look-memory";
 import { useSettledLogo } from "@/lib/use-settled-logo";
 import "./title-logo.css";
 
-type Props = Omit<ComponentPropsWithoutRef<"img">, "src" | "onLoad" | "onError"> & {
+type Props = Omit<ComponentPropsWithoutRef<"img">, "src" | "alt" | "onLoad" | "onError"> & {
   src: string;
+  /** The title. It stands there itself when its logo cannot be loaded; empty where it is written beside it. */
+  alt: string;
   /** The picture is there, but its place may still be unknown. */
   onArrive?: () => void;
   /** It is in its place and shown. */
   onLoad?: (img: HTMLImageElement) => void;
+  /** There is no logo to show. A place with a name of its own puts that there. */
   onError?: () => void;
   /** Duration and curve, where the logo fades in. */
   fade?: string;
   /** The ground under it is dark in light themes too. */
   onDark?: boolean;
-  /** The place belongs to one title: its logo stays until a better one is ready. */
-  keep?: boolean;
+  /** Which title it is, where a better logo can follow: the first one stays until that is ready. */
+  keep?: string;
   /** Off where something stands right beside it. */
   grow?: boolean;
 };
@@ -29,7 +38,7 @@ function limit(value: string, whole: number, drawn: number): number {
 }
 
 /** The room the picture's own limits leave it, or its box where they do not say. */
-function roomOf(img: HTMLImageElement, css: CSSStyleDeclaration) {
+function roomOf(img: HTMLElement, css: CSSStyleDeclaration) {
   const parent = img.parentElement;
   const around = parent && /%/.test(css.maxWidth + css.maxHeight) ? getComputedStyle(parent) : null;
   const width =
@@ -75,11 +84,47 @@ function put(img: HTMLImageElement, look: LogoLook | null, grow: boolean): void 
  * and can be read. `max-w-*`, `max-h-*` and `object-left`, `-right` or the middle say where that place is.
  */
 export function TitleLogo({ keep, ...props }: Props) {
-  return <Logo key={keep ? "" : props.src} {...props} />;
+  // A place that turns to another title can hand out the logo of the one before for a moment more: that one stays its.
+  const [whose, setWhose] = useState({ keep, src: props.src });
+  const now = whose.src === props.src ? whose : { keep, src: props.src };
+  if (now !== whose) setWhose(now);
+  return <Logo key={now.keep ?? props.src} {...props} />;
+}
+
+/** The title in the place of its logo, about as large as that would have been. */
+function Name({
+  title,
+  onDark,
+  style,
+  ...place
+}: { title: string; onDark: boolean } & ComponentPropsWithoutRef<"span">) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [fit, setFit] = useState<CSSProperties>();
+  useLayoutEffect(() => {
+    const span = ref.current;
+    if (!span) return;
+    const css = getComputedStyle(span);
+    const from = Number.parseFloat(css.objectPosition);
+    setFit({
+      fontSize: Math.min(72, Math.max(13, roomOf(span, css).height / 2.2)),
+      textAlign: from === 0 ? "left" : from === 100 ? "right" : "center",
+    });
+  }, []);
+  return (
+    <span
+      {...place}
+      ref={ref}
+      data-logo-name={onDark ? "on-dark" : ""}
+      style={{ ...style, ...fit }}
+    >
+      {title}
+    </span>
+  );
 }
 
 function Logo({
   src,
+  alt,
   onArrive,
   onLoad,
   onError,
@@ -91,16 +136,18 @@ function Logo({
 }: Omit<Props, "keep">) {
   const ref = useRef<HTMLImageElement>(null);
   const [loaded, setLoaded] = useState<string | null>(null);
-  const [gone, setGone] = useState<string | null>(null);
+  const [gone, setGone] = useState<readonly string[]>([]);
   /** The last logo that was ready: it stays, as it stands, until the next one is. */
   const [last, setLast] = useState<SettledLogo | null>(null);
 
-  const known = useSettledLogo(src, !!last || loaded === src, onDark);
-  const logo = known && known.src === gone ? { src, look: null } : known;
-  const shown = (logo ?? last)?.src ?? src;
-  const ready = !!logo && loaded === shown;
+  const found = useSettledLogo(src, !!last || loaded === src, onDark, gone);
+  const logo = found && gone.includes(found.src) ? undefined : found;
+  const ready = !!logo && loaded === logo.src;
   if (ready && (last?.src !== logo.src || last.look !== logo.look)) setLast(logo);
   const drawn = ready ? logo : last;
+  const shown = (drawn ?? logo)?.src ?? src;
+  /** It comes in an element of its own, so what is on screen is never drawn with another logo's place or colors. */
+  const next = drawn && logo && logo.src !== shown ? logo.src : null;
   const look = drawn?.look ?? null;
   const repair = look?.repair;
 
@@ -116,8 +163,9 @@ function Logo({
     if (!img || !seen) return;
     const observer = new ResizeObserver(() => put(img, look, grow));
     observer.observe(img);
+    if (img.parentElement) observer.observe(img.parentElement);
     return () => observer.disconnect();
-  }, [seen, look, grow]);
+  }, [seen, shown, look, grow]);
 
   const tell = useRef({ onArrive, onLoad });
   tell.current = { onArrive, onLoad };
@@ -128,23 +176,39 @@ function Logo({
     if (ready && ref.current) tell.current.onLoad?.(ref.current);
   }, [ready, shown]);
 
-  return (
-    <img
-      {...rest}
-      ref={ref}
-      src={shown}
-      data-logo-repair={typeof repair === "number" ? "lighter" : repair}
-      style={{
-        ...style,
-        ...(seen ? {} : { visibility: "hidden" }),
-        ...(fade ? { opacity: seen ? 1 : 0, transition: `opacity ${fade}` } : {}),
-        ...(typeof repair === "number" ? { ["--logo-lighter" as string]: repair } : {}),
-      }}
-      onLoad={() => setLoaded(shown)}
-      onError={() => {
-        if (shown === src) onError?.();
-        else setGone(shown);
-      }}
-    />
-  );
+  const { loading, decoding, draggable, ...place } = rest;
+  if (!drawn && gone.includes(shown)) {
+    const span = place as ComponentPropsWithoutRef<"span">;
+    return alt ? <Name {...span} title={alt} onDark={onDark} style={style} /> : null;
+  }
+  return (next ? [shown, next] : [shown]).map((url) => {
+    const here = url === shown;
+    return (
+      <img
+        {...place}
+        key={url}
+        ref={here ? ref : undefined}
+        src={url}
+        alt={here ? alt : ""}
+        loading={here ? loading : "eager"}
+        // The next one takes over in one picture, not after a moment without any.
+        decoding={drawn ? "sync" : decoding}
+        draggable={draggable}
+        data-logo-waits={here && seen ? undefined : ""}
+        data-logo-repair={here ? (typeof repair === "number" ? "lighter" : repair) : undefined}
+        style={{
+          ...style,
+          ...(here ? {} : { position: "absolute" }),
+          ...(fade ? { opacity: seen ? 1 : 0, transition: `opacity ${fade}` } : {}),
+          ...(here && typeof repair === "number" ? { ["--logo-lighter" as string]: repair } : {}),
+        }}
+        onLoad={() => setLoaded(url)}
+        onError={() => {
+          setGone((all) => [...all, url]);
+          if (!drawn) setLoaded(null);
+          if (!drawn && url === src) onError?.();
+        }}
+      />
+    );
+  });
 }

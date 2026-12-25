@@ -410,7 +410,7 @@ function CinemaTitlePlate({
     <div className="relative flex min-h-[140px] items-end">
       {logo ? (
         <TitleLogo
-          keep
+          keep={name}
           src={logo}
           alt={name}
           decoding="async"

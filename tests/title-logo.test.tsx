@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { withDomPage } from "./helpers/module-dom.ts";
-import { titleLogoParts } from "./helpers/title-logo.ts";
+import { BLACK, WHITE, logoMemory } from "./helpers/logo-memory.ts";
+import { titleLogoParts, waits } from "./helpers/title-logo.ts";
 import * as looks from "../src/lib/logo-look.ts";
 
 type Settled = { src: string; look: looks.LogoLook | null };
@@ -44,17 +45,29 @@ function withPlaces(
     observe(el: Element) {
       watched.set(el, this.run);
     }
-    disconnect() {}
+    disconnect() {
+      for (const [el, run] of watched) if (run === this.run) watched.delete(el);
+    }
   };
   Object.assign(globalThis, {
     getComputedStyle: () => ({ ...box, objectPosition: css.objectPosition }),
   });
   Object.defineProperty(window.HTMLElement.prototype, "offsetWidth", { get: () => size.width });
   Object.defineProperty(window.HTMLElement.prototype, "offsetHeight", { get: () => size.height });
-  return () => watched.forEach((run) => run());
+  return (el?: Element) => (el ? watched.get(el)?.() : watched.forEach((run) => run()));
 }
-const load = (window: Window & typeof globalThis) =>
-  void window.document.querySelector("img")!.dispatchEvent(new window.Event("load"));
+const pictures = (document: Document) => [...document.querySelectorAll("img")];
+const srcs = (document: Document) => pictures(document).map((img) => img.getAttribute("src"));
+/** The one that is shown, the title that is read out, and what else is still to come. */
+const seen = (document: Document) =>
+  pictures(document)
+    .filter((img) => !waits(img))
+    .map((img) => img.getAttribute("src"));
+const end = (window: Window & typeof globalThis, type: "load" | "error", src?: string) =>
+  void pictures(window.document)
+    .find((img) => !src || img.getAttribute("src") === src)!
+    .dispatchEvent(new window.Event(type));
+const load = (window: Window & typeof globalThis, src?: string) => end(window, "load", src);
 const placed = (document: Document) => {
   const img = document.querySelector("img")!;
   if (img.dataset.logoPlaced === undefined) return null;
@@ -74,10 +87,10 @@ test("a logo waits unseen until its place is known, then says once that it is th
     assert.deepEqual(asked, [], "nothing is measured before the picture itself is there");
     await act(() => void img.dispatchEvent(new window.Event("load")));
     assert.deepEqual(asked, ["a"]);
-    assert.equal(img.style.visibility, "hidden");
+    assert.ok(waits(img));
     assert.equal(there, 0);
     await act(() => answer({ src: "a", look: look() }));
-    assert.equal(img.style.visibility, "");
+    assert.ok(!waits(img));
     assert.equal(there, 1);
   });
 });
@@ -92,7 +105,7 @@ test("a measure that takes too long does not keep the logo away", async (t) => {
     const img = document.querySelector("img")!;
     await act(() => void img.dispatchEvent(new window.Event("load")));
     await act(() => t.mock.timers.tick(1500));
-    assert.equal(img.style.visibility, "");
+    assert.ok(!waits(img));
     assert.equal(there, 1);
   });
 });
@@ -159,15 +172,12 @@ test("the next logo is shown when it reads and the first does not, or the first 
     let there = 0;
     let failed = 0;
     await render(<TitleLogo src="dark" alt="" onLoad={() => there++} onError={() => failed++} />);
-    const img = document.querySelector("img")!;
-    assert.equal(img.getAttribute("src"), "light");
-    await act(() => void img.dispatchEvent(new window.Event("error")));
-    assert.equal(img.getAttribute("src"), "dark");
+    assert.deepEqual(srcs(document), ["light"]);
+    await act(() => end(window, "error"));
+    assert.deepEqual(srcs(document), ["dark"]);
     assert.equal(failed, 0);
-    await act(() => void img.dispatchEvent(new window.Event("load")));
+    await act(() => load(window));
     assert.equal(there, 1);
-    await act(() => void img.dispatchEvent(new window.Event("error")));
-    assert.equal(failed, 1);
   });
 });
 
@@ -236,25 +246,35 @@ test("the logo on screen stays, in its place, until the next one is ready", asyn
   await withDomPage(async ({ document, window, render, act }) => {
     const paint = withPlaces(window, { width: 320, height: 124 });
     let there = 0;
-    const logo = (src: string) => <TitleLogo keep src={src} alt="" onLoad={() => there++} />;
-    const img = () => document.querySelector("img")!;
+    const logo = (src: string) => (
+      <TitleLogo keep="one" src={src} alt="Name" fade="1s" onLoad={() => there++} />
+    );
     await render(logo("a"));
     await act(() => load(window));
     paint();
     const before = placed(document);
     await render(logo("b"));
-    assert.equal(img().getAttribute("src"), "a", "b is measured first");
-    await act(() => answer({ src: "b", look: look() }));
-    assert.equal(img().getAttribute("src"), "b");
+    assert.deepEqual(srcs(document), ["a"], "b is measured first");
+    await act(() => answer({ src: "b", look: look({ left: 0.1, right: 0.9 }) }));
     paint();
-    assert.equal(img().style.visibility, "");
+    const [first, second] = pictures(document);
+    assert.deepEqual(srcs(document), ["a", "b"], "the next one comes beside it");
+    assert.deepEqual(seen(document), ["a"]);
+    assert.deepEqual([first.alt, second.alt], ["Name", ""], "the title is read out once");
+    assert.equal(second.style.position, "absolute", "and pushes nothing aside");
+    assert.equal(second.style.opacity, "1", "it is not faded in where the other one goes away");
     assert.deepEqual(placed(document), before);
-    assert.equal(img().dataset.logoRepair, "white");
+    assert.equal(first.dataset.logoRepair, "white");
     assert.equal(there, 1);
-    await act(() => load(window));
+    await act(() => load(window, "b"));
     paint();
-    assert.equal(placed(document), null);
-    assert.equal(img().dataset.logoRepair, undefined);
+    assert.deepEqual(seen(document), ["b"]);
+    assert.equal(document.querySelector("img"), second, "the very picture that was waiting");
+    assert.equal(second.style.position, "");
+    assert.equal(second.alt, "Name");
+    assert.ok(placed(document), "in its own place");
+    assert.notDeepEqual(placed(document), before);
+    assert.equal(second.dataset.logoRepair, undefined);
     assert.equal(there, 2);
   });
 });
@@ -263,10 +283,167 @@ test("the logo of one title is gone at once when the place turns to the next one
   const { TitleLogo } = open({ a: { src: "a", look: look() } }, new Promise<Settled>(() => {}));
   await withDomPage(async ({ document, window, render, act }) => {
     withPlaces(window, { width: 320, height: 124 });
-    await render(<TitleLogo src="a" alt="" />);
+    for (const keep of [true, false]) {
+      const place = (id: string) => <TitleLogo keep={keep ? id : undefined} src={id} alt="" />;
+      await render(place("a"));
+      await act(() => load(window));
+      assert.deepEqual(seen(document), ["a"]);
+      await render(place("b"));
+      assert.deepEqual(srcs(document), ["b"]);
+      assert.deepEqual(seen(document), []);
+    }
+  });
+});
+
+test("the logo of the title before is not kept when it is still there for a moment under the next one", async () => {
+  const known = { a: { src: "a", look: look() }, b: { src: "b", look: look() } };
+  const { TitleLogo } = open(known);
+  await withDomPage(async ({ document, window, render, act }) => {
+    withPlaces(window, { width: 320, height: 124 });
+    // The browser has it already, so a new element for it is there at once.
+    for (const [name, value] of [
+      ["complete", true],
+      ["naturalWidth", 800],
+    ])
+      Object.defineProperty(window.HTMLImageElement.prototype, name as string, {
+        get(this: HTMLImageElement) {
+          return this.getAttribute("src") === "a" ? value : 0;
+        },
+      });
+    await render(<TitleLogo keep="A" src="a" alt="A" />);
+    assert.deepEqual(seen(document), ["a"]);
+    await render(<TitleLogo keep="B" src="a" alt="B" />);
+    await render(<TitleLogo keep="B" src="b" alt="B" />);
+    assert.deepEqual([srcs(document), seen(document)], [["b"], []]);
     await act(() => load(window));
-    await render(<TitleLogo src="b" alt="" />);
-    assert.equal(document.querySelector("img")!.getAttribute("src"), "b");
-    assert.equal(document.querySelector("img")!.style.visibility, "hidden");
+    assert.deepEqual(seen(document), ["b"]);
+  });
+});
+
+test("a better logo that cannot be loaded leaves the first one where it is", async () => {
+  const { TitleLogo } = open({ a: { src: "a", look: look() }, b: { src: "b", look: null } });
+  await withDomPage(async ({ document, window, render, act }) => {
+    withPlaces(window, { width: 320, height: 124 });
+    let failed = 0;
+    const logo = (src: string) => (
+      <TitleLogo keep="one" src={src} alt="Name" onError={() => failed++} />
+    );
+    await render(logo("a"));
+    await act(() => load(window));
+    await render(logo("b"));
+    await act(() => end(window, "error", "b"));
+    assert.deepEqual([srcs(document), seen(document)], [["a"], ["a"]]);
+    assert.equal(failed, 0, "the place has nothing to put in its stead");
+  });
+});
+
+test("a logo that cannot be loaded leaves the name, and a better one still takes its place", async () => {
+  const { TitleLogo } = open({ b: { src: "b", look: look() } }, new Promise<Settled>(() => {}));
+  await withDomPage(async ({ document, window, render, act }) => {
+    withPlaces(window, { width: 320, height: 124 }, { objectPosition: "100% 50%" });
+    let failed = 0;
+    const logo = (src: string) => (
+      <TitleLogo
+        keep="one"
+        src={src}
+        alt="Dune"
+        className="max-w-[60%]"
+        data-place="top"
+        loading="lazy"
+        onError={() => failed++}
+      />
+    );
+    await render(logo("a"));
+    assert.equal(document.querySelector("img")!.alt, "Dune");
+    await act(() => end(window, "error"));
+    assert.equal(document.body.textContent, "Dune");
+    assert.equal(pictures(document).length, 0);
+    assert.equal(failed, 1);
+    const name = document.querySelector<HTMLElement>("[data-place]")!;
+    assert.ok(name.classList.contains("max-w-[60%]"), "it stands where the logo would");
+    assert.equal(name.style.textAlign, "right");
+    const size = Number.parseFloat(name.style.fontSize);
+    assert.ok(size > 124 / 3 && size < 124 / 2, "two lines fill the height of the logo");
+    await render(logo("b"));
+    await act(() => load(window));
+    assert.deepEqual(seen(document), ["b"]);
+    assert.equal(document.body.textContent, "");
+  });
+});
+
+test("where the name already stands beside it a dead logo leaves nothing", async () => {
+  const { TitleLogo } = open({});
+  await withDomPage(async ({ document, window, render, act }) => {
+    withPlaces(window, { width: 320, height: 124 });
+    await render(<TitleLogo src="a" alt="" />);
+    await act(() => end(window, "error"));
+    assert.equal(document.getElementById("root")!.childElementCount, 0);
+  });
+});
+
+test("a black logo is repaired when the light one of its title cannot be loaded or takes too long", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const never = new Promise<void>(() => {});
+  const { memory } = logoMemory(
+    { dark: BLACK, light: WHITE, black: BLACK },
+    { slow: { slow: never } },
+  );
+  memory.noteOtherLogos("dark", ["light"]);
+  memory.noteOtherLogos("black", ["slow"]);
+  await memory.settleLogo("dark");
+  const { TitleLogo } = withMemory(memory);
+  await withDomPage(async ({ document, window, render, act }) => {
+    withPlaces(window, { width: 320, height: 124 });
+    const repair = () => document.querySelector("img")!.dataset.logoRepair;
+    await render(<TitleLogo src="dark" alt="" />);
+    assert.deepEqual(srcs(document), ["light"]);
+    await act(() => end(window, "error"));
+    await act(() => load(window, "dark"));
+    assert.deepEqual([seen(document), repair()], [["dark"], "white"]);
+    await render(<TitleLogo src="black" alt="" />);
+    await act(() => load(window));
+    assert.deepEqual(seen(document), []);
+    await act(() => t.mock.timers.tick(1500));
+    assert.deepEqual([seen(document), repair()], [["black"], "white"]);
+  });
+});
+
+test("a logo follows its place when that gets narrower, though its own box stays as it is", async () => {
+  const flat = { src: "flat", look: look({ top: 0.45, bottom: 0.55 }) };
+  const { TitleLogo } = open({ flat });
+  await withDomPage(async ({ document, window, render, act }) => {
+    const paint = withPlaces(window, { width: 320, height: 124 });
+    let room = 1000;
+    Object.assign(globalThis, {
+      getComputedStyle: () => ({ maxWidth: "80%", maxHeight: "124px", objectPosition: "0% 50%" }),
+    });
+    Object.defineProperty(window.HTMLElement.prototype, "clientWidth", { get: () => room });
+    await render(
+      <p>
+        <TitleLogo src="flat" alt="" />
+      </p>,
+    );
+    await act(() => load(window));
+    paint();
+    const wide = Number(placed(document)?.[1]);
+    room = 450;
+    paint(document.querySelector("p")!);
+    assert.ok(Number(placed(document)?.[1]) < wide);
+  });
+});
+
+test("a logo is no longer white once the look around it is a light one", async () => {
+  const { memory } = logoMemory({ black: BLACK });
+  const { TitleLogo } = withMemory(memory);
+  await withDomPage(async ({ document, window, render, act }) => {
+    withPlaces(window, { width: 320, height: 124 });
+    await render(<TitleLogo src="black" alt="" />);
+    await act(() => load(window));
+    await act(() => new Promise((done) => setImmediate(done)));
+    const repair = () => document.querySelector("img")!.dataset.logoRepair;
+    assert.equal(repair(), "white");
+    document.documentElement.dataset.themeMode = "light";
+    await render(<TitleLogo src="black" alt="" />);
+    assert.deepEqual([seen(document), repair()], [["black"], undefined]);
   });
 });

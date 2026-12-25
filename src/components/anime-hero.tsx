@@ -474,9 +474,10 @@ function HeroLogoImage({
   const [shown, setShown] = useState(false);
   const [room] = useState(() => height.current);
   useEffect(() => {
-    if (art.exhausted) onFail();
-  }, [art.exhausted, onFail]);
-  if (!art.src) return null;
+    if (art.exhausted && !shown) onFail();
+  }, [art.exhausted, shown, onFail]);
+  // A better logo that does not come leaves the one that is shown.
+  if (!art.src && !shown) return null;
   // Until the logo has loaded the text around it stays where it was, and the name stands in.
   return (
     <div className="relative flex w-full flex-col" style={{ height: shown ? undefined : room }}>
@@ -490,8 +491,8 @@ function HeroLogoImage({
         </span>
       )}
       <TitleLogo
-        keep
-        src={art.src}
+        keep={title}
+        src={art.src ?? logo}
         alt={title}
         decoding="async"
         onArrive={art.onLoad}

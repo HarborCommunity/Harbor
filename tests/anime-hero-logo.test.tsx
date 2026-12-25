@@ -4,7 +4,7 @@ import * as React from "react";
 import "./_localstorage-stub.ts";
 import { cacheParts } from "./helpers/flaky-service.ts";
 import { evaluateModule, withDomPage } from "./helpers/module-dom.ts";
-import { NoSizes, titleLogoParts } from "./helpers/title-logo.ts";
+import { NoSizes, titleLogoParts, waits } from "./helpers/title-logo.ts";
 
 Object.assign(globalThis, { ResizeObserver: NoSizes });
 
@@ -102,9 +102,25 @@ test("a title keeps its logo on screen while a better one for it loads", async (
 
     logos[only.id] = logoOf(9);
     await render(<AnimeHero slides={[{ ...only }]} topPicks={[]} />);
-    const after = document.querySelector<HTMLImageElement>('img[alt="Anime 0"]');
-    assert.equal(after?.getAttribute("src"), logoOf(9));
-    assert.equal(after?.style.opacity, "1");
+    const shown = () => {
+      const img = document.querySelector<HTMLImageElement>('img[alt="Anime 0"]');
+      return img?.style.opacity === "1" && !waits(img) ? img.getAttribute("src") : null;
+    };
+    assert.equal(shown(), logoOf(0));
+    const better = document.querySelector(`img[src="${logoOf(9)}"]:not([hidden])`);
+    await act(() => void better?.dispatchEvent(new window.Event("load")));
+    assert.equal(shown(), logoOf(9));
+
+    const waited: (() => void)[] = [];
+    window.setTimeout = ((run: () => void) => waited.push(run)) as unknown as typeof setTimeout;
+    logos[only.id] = logoOf(8);
+    await render(<AnimeHero slides={[{ ...only }]} topPicks={[]} />);
+    assert.ok(waited.length > 0);
+    await act(() => waited.forEach((run) => run()));
+    assert.equal(shown(), logoOf(9), "one that is too slow leaves the one before");
+    const late = document.querySelector(`img[src="${logoOf(8)}"]:not([hidden])`);
+    await act(() => void late?.dispatchEvent(new window.Event("load")));
+    assert.equal(shown(), logoOf(8), "and still takes its place when it comes");
   });
 });
 

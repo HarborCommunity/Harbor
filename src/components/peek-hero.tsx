@@ -264,7 +264,7 @@ function PeekSlide({
         <div className="flex min-h-[80px] items-end">
           {logo ? (
             <TitleLogo
-              keep
+              keep={meta.id}
               src={logo}
               alt={meta.name}
               decoding="async"

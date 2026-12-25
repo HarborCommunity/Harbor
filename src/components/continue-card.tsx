@@ -1100,7 +1100,7 @@ export const ContinueCard = memo(function ContinueCard({
           {logo && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-6">
               <TitleLogo
-                keep
+                keep={item._id}
                 src={logo}
                 alt=""
                 loading="lazy"

@@ -5,6 +5,30 @@ img[data-logo-placed] {
   scale: var(--logo-scale);
 }
 
+/* Not in its place yet. It is clipped and not hidden, so that a page that is read aloud has its title from the start;
+   its opacity belongs to the places, some of which let it pulse. */
+img[data-logo-waits] {
+  clip-path: inset(50%);
+}
+
+/* The title where its logo cannot be loaded, two lines at most. */
+[data-logo-name] {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  padding-block-end: 0.12em;
+  font-family: var(--font-display);
+  font-weight: 500;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  color: var(--color-ink);
+}
+
+[data-logo-name="on-dark"] {
+  color: #fff;
+}
+
 /* One that cannot be read on the dark shade: lighter in its own color, white when it is black, and a thin light
    edge when it is black with a spot of color. The shadow of its place stays under it. */
 img[data-logo-repair="lighter"] {
