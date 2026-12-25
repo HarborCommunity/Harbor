@@ -17,7 +17,7 @@ import {
   STREMIO_SESSION_SECRET_PREFIX,
 } from "@/lib/secret-store";
 import { isRebuildable, setItemWithRecovery } from "@/lib/storage-recovery";
-import { flushDurableStore } from "@/lib/durable-store";
+import { DURABLE_MARKER_KEY, flushDurableStore } from "@/lib/durable-store";
 import {
   isSettingsBackupBlob,
   isSettingsKey,
@@ -307,6 +307,8 @@ export type Backup = {
 
 function isPortable(key: string): boolean {
   if (!key.startsWith("harbor.")) return false;
+  // Without it, what the restore takes away would come back from user-data.json.
+  if (key === DURABLE_MARKER_KEY) return false;
   // Update enrollment and staged-install state belong to this installation.
   if (key.startsWith("harbor.update.")) return false;
   if (key === "harbor.auth" || key.startsWith("harbor.auth.")) return false;

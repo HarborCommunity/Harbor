@@ -119,7 +119,7 @@ const DURABLE_KEYS = [
 ];
 
 // Set once this WebView profile has been reconciled with user-data.json; without it the file's keys are restored.
-const MARKER_KEY = "harbor.durable-store.v1";
+export const DURABLE_MARKER_KEY = "harbor.durable-store.v1";
 const WRITE_DELAY_MS = 300;
 // Some durable keys change on every autosave tick, so scheduled writes are spaced out; pagehide still flushes at once.
 const MIN_WRITE_INTERVAL_MS = 10_000;
@@ -129,6 +129,7 @@ let loaded = false;
 let timer: ReturnType<typeof setTimeout> | null = null;
 let writeChain: Promise<void> = Promise.resolve();
 let lastWriteAt = -Infinity;
+/** What user-data.json holds, as far as it can be read. */
 let lastContent: string | null = null;
 
 export function isDurableKey(key: string): boolean {
@@ -149,8 +150,26 @@ function snapshot(): Record<string, string> {
   return out;
 }
 
+/** Puts back what the storage has lost. The marker is gone when it was emptied, also while Harbor runs. */
+function restoreLost(): void {
+  if (localStorage.getItem(DURABLE_MARKER_KEY) != null) return;
+  for (const [key, value] of Object.entries(JSON.parse(lastContent ?? "{}"))) {
+    if (isDurableKey(key) && typeof value === "string" && localStorage.getItem(key) == null) {
+      localStorage.setItem(key, value);
+    }
+  }
+  localStorage.setItem(DURABLE_MARKER_KEY, "1");
+}
+
 async function writeSnapshot(): Promise<void> {
   if (!available) return;
+  try {
+    restoreLost();
+  } catch (error) {
+    // The file may be all there is, so it stays as it is.
+    console.warn("[durable-store] could not restore durable keys", error);
+    return;
+  }
   const content = JSON.stringify(snapshot());
   if (content === lastContent) return;
   lastWriteAt = Date.now();
@@ -201,32 +220,17 @@ export function removeNames(goes: (name: string) => boolean): void {
 export async function loadDurableStore(): Promise<void> {
   if (loaded) return;
   loaded = true;
-  let file: Record<string, unknown> = {};
   try {
     const raw = await invoke<string | null>("user_data_read");
     available = true;
     const parsed: unknown = raw ? JSON.parse(raw) : null;
-    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-      file = parsed as Record<string, unknown>;
-    }
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) lastContent = raw;
   } catch (error) {
     if (!available) return;
     console.warn(
       "[durable-store] user-data.json is unreadable; rewriting it from localStorage",
       error,
     );
-  }
-  try {
-    if (localStorage.getItem(MARKER_KEY) == null) {
-      for (const [key, value] of Object.entries(file)) {
-        if (isDurableKey(key) && typeof value === "string" && localStorage.getItem(key) == null) {
-          localStorage.setItem(key, value);
-        }
-      }
-      localStorage.setItem(MARKER_KEY, "1");
-    }
-  } catch (error) {
-    console.warn("[durable-store] could not restore durable keys", error);
   }
   await flushDurableStore();
   window.addEventListener("pagehide", () => void flushDurableStore());
