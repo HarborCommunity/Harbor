@@ -143,7 +143,7 @@ export function RatingModal({ target, onClose }: { target: RatingTarget; onClose
                 type="button"
                 onClick={() => {
                   onClose();
-                  openSettings("account");
+                  openSettings("account", "harbor");
                 }}
                 className="flex h-11 w-full items-center justify-center rounded-xl bg-ink text-[14px] font-semibold text-canvas transition-transform hover:scale-[1.01] active:scale-[0.98]"
               >

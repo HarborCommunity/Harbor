@@ -9,6 +9,7 @@ const { ContextMenuProvider } = await import("@/lib/context-menu");
 const { RatingModal } = await import("@/components/ratings/rating-modal");
 const { UserRatings } = await import("@/views/ratings/user-ratings");
 const { useRatingsImport } = await import("@/views/ratings/import/use-ratings-import");
+const { useView } = await import("@/lib/view");
 const { listImports } = await import("@/lib/ratings/import/receipts");
 const { useRating } = await import("@/lib/ratings/store");
 const { matchRatings } = await import("@/lib/ratings/import/bulk");
@@ -86,6 +87,24 @@ for (const [name, { part, edit, save }] of Object.entries(WINDOWS)) {
     assert.deepEqual(both(), twice([6, "Better the second time.", true]));
   });
 }
+
+test("the window of a title: without a Harbor account it leads to where one signs in", async (t) => {
+  let shown: unknown;
+  function Settings() {
+    const { view, settingsSectionRequest: asked } = useView();
+    shown = view === "settings" && [asked?.section, asked?.tab];
+    return null;
+  }
+  const page = await openHarbor(
+    <>
+      <RatingModal target={target} onClose={() => {}} />
+      <Settings />
+    </>,
+  );
+  t.after(page.unmount);
+  await click("Open account settings");
+  assert.deepEqual(shown, ["account", "harbor"]);
+});
 
 test("the window of a title: the spoiler mark alone is saved", async (t) => {
   let home!: ReturnType<typeof twoPeople>;
