@@ -33,6 +33,8 @@ import {
   persistEffective,
   readActiveSource,
   readSettingsSecrets,
+  changeStoredSettings,
+  hasSharedSettings,
   recoverSettingsFile,
   seedSharedFromLegacy,
   sourceKeyFor,
@@ -134,7 +136,7 @@ export function SettingsProvider({
     let cancelled = false;
     const activeId = sourceRef.current.profileId;
     void loadBgImage(activeId).then((img) => {
-      if (cancelled || !img) return;
+      if (cancelled || !img || sourceRef.current.profileId !== activeId) return;
       lastSavedImageRef.current = { profileId: activeId, image: img };
       setSettings((s) =>
         s.theme.backgroundImage ? s : { ...s, theme: { ...s.theme, backgroundImage: img } },
@@ -635,16 +637,42 @@ export function SettingsProvider({
     };
   }, []);
 
-  const update = useCallback((patch: Partial<Settings>) => {
-    setSettings((s) => ({ ...s, ...patch }));
-    // The write-side trigger for account sync. Without it a layout change is persisted
-    // locally and never queued, so the section only ever travels device-to-server by
-    // accident. Marking on the patch rather than diffing the whole blob keeps this off
-    // the hot path: update is called for every settings toggle in the app.
-    for (const [section, field] of SYNCED_SETTINGS_FIELDS) {
-      if (field in patch) markSectionDirty(section);
+  /** Changes the settings of anybody: the ones that are open, or those that are stored. */
+  const change = useCallback((profileId: string, patch: Partial<Settings>): boolean => {
+    const open = sourceRef.current;
+    if (profileId === open.profileId) {
+      setSettings((s) => ({ ...s, ...patch }));
+      return true;
     }
+    const { theme } = patch;
+    if (theme?.backgroundImage) void saveBgImage(theme.backgroundImage, profileId);
+    if (!open.linked || !hasSharedSettings(profileId))
+      return changeStoredSettings(profileId, patch);
+    // Who shares the settings still has a background picture of their own.
+    const { backgroundImage } = settingsRef.current.theme;
+    setSettings((s) => ({
+      ...s,
+      ...patch,
+      ...(theme && { theme: { ...theme, backgroundImage } }),
+    }));
+    return true;
   }, []);
+
+  // Whoever a page was drawn for made the change on it, also when somebody else is there by now.
+  const [owner, setOwner] = useState(() => sourceRef.current.profileId);
+  const update = useCallback(
+    (patch: Partial<Settings>) => {
+      change(owner, patch);
+      // The write-side trigger for account sync. Without it a layout change is persisted
+      // locally and never queued, so the section only ever travels device-to-server by
+      // accident. Marking on the patch rather than diffing the whole blob keeps this off
+      // the hot path: update is called for every settings toggle in the app.
+      for (const [section, field] of SYNCED_SETTINGS_FIELDS) {
+        if (field in patch) markSectionDirty(section);
+      }
+    },
+    [change, owner],
+  );
 
   // Same contract as the roster store: sync reads and writes through the provider for
   // the ACTIVE profile, and straight to disk for any other, because only the active
@@ -652,13 +680,11 @@ export function SettingsProvider({
   useEffect(() => {
     configureLayoutStore({
       activeProfileId: () => sourceRef.current.profileId,
-      isLinked: (profileId) =>
-        profileId === sourceRef.current.profileId ? sourceRef.current.linked : true,
       readActive: () => settingsRef.current,
-      writeActive: (patch) => setSettings((s) => ({ ...s, ...patch })),
+      write: change,
     });
     return () => configureLayoutStore(null);
-  }, []);
+  }, [change]);
 
   useEffect(() => {
     try {
@@ -684,6 +710,7 @@ export function SettingsProvider({
     if (cur.profileId === profileId && cur.linked === linked) {
       return;
     }
+    setOwner(profileId);
 
     if (sourceKeyFor(cur.profileId, cur.linked) === sourceKeyFor(profileId, linked)) {
       sourceRef.current = { profileId, linked };
