@@ -119,8 +119,9 @@ export default defineConfig(({ mode }) => {
               ? html
                   .replace("<html", "<html data-harbor-tv data-harbor-tv-build")
                   // Both TV builds lay out on a 1920 pixel canvas. Android would
-                  // otherwise pick 960 and scale WebGL rows up.
-                  .replace("width=device-width, initial-scale=1.0", "width=1920")
+                  // otherwise pick 960 and scale WebGL rows up. It also zooms into a text
+                  // field it focuses, and a remote has no way to zoom back out.
+                  .replace("width=device-width, initial-scale=1.0", "width=1920, user-scalable=no")
               : html
             ).replace('src="/src/main.tsx"', 'src="/src/main-phone.ts"'),
         },
