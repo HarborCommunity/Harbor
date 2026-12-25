@@ -22,7 +22,10 @@ const { usePlayerExit } = await import("@/views/player/hooks/use-player-exit");
 const { useResumeAutosave } = await import("@/views/player/hooks/use-resume-autosave");
 const { useStremioSync } = await import("@/views/player/hooks/use-stremio-sync");
 
-type Item = { _id: string; state: { watched: string | null; timeOffset: number } };
+type Item = {
+  _id: string;
+  state: { watched: string | null; timeOffset: number; flaggedWatched?: number };
+};
 type Person = "anna" | "ben";
 /** Something that happens in the house while a service takes its time to answer. */
 type Meanwhile = () => Promise<unknown>;
@@ -191,6 +194,8 @@ async function home(t: TestContext, type: "series" | "movie" = "series") {
       }
       await until(() => library(name).has(id));
     },
+    /** The one who is there has chosen it, and it is not there yet. */
+    loads: () => act(() => watch("loading")),
     /**
      * What is playing goes on, and the one who is there watches it, second by second. The accounts
      * take their time to answer meanwhile, and Anna's most of all.
@@ -227,6 +232,8 @@ async function home(t: TestContext, type: "series" | "movie" = "series") {
     /** The one who is there has seen the film. */
     seesFilm: () => act(() => setMovieWatchedLocal(id, true)),
     hasSeenFilm: () => isMovieWatchedLocal(id),
+    /** Whether the account of somebody says so. */
+    filmIsSeenBy: (name: Person) => !!library(name).get(id)?.state.flaggedWatched,
     /** Whether the one who is there has played that file, so that Play takes it again. */
     hasPlayed: () => readPlayback(id, 1, 4) !== null,
     lastSeenBy: () => (getWatchedBy(id) === ids.anna ? "anna" : "ben"),
@@ -410,4 +417,37 @@ test("nor has who comes when only the credits are left", async (t) => {
   assert.equal(house.hasWatched(4), false);
   assert.equal(house.hasPlayed(), false);
   assert.deepEqual(house.places("ben"), [undefined, undefined]);
+});
+
+test("who is chosen while a film still loads has not seen it at its first second", async (t) => {
+  const house = await home(t, "movie");
+  await house.loads();
+  await house.opens("ben");
+  await house.watches(601, 603);
+  await house.closes();
+  assert.deepEqual(house.places("ben"), [undefined, undefined]);
+});
+
+test("who comes back to a film that has not moved meanwhile goes on with it", async (t) => {
+  const house = await home(t, "movie");
+  await house.watches(600, 610);
+  await house.opens("ben");
+  await house.opens("anna");
+  await house.watches(611, 640);
+  await house.closes();
+  assert.deepEqual(house.places("anna"), [640, 640]);
+  assert.deepEqual(house.places("ben"), [undefined, undefined]);
+});
+
+test("who comes for the last minutes of a film has not seen it, here or in the account", async (t) => {
+  const house = await home(t, "movie");
+  await house.watches(600, 603);
+  await house.watches(2_640, 2_643);
+  assert.equal(house.hasSeenFilm(), true);
+
+  await house.opens("ben");
+  await house.watches(2_644, 2_720);
+  await house.closes();
+  assert.equal(house.hasSeenFilm(), false);
+  assert.equal(house.filmIsSeenBy("ben"), false);
 });

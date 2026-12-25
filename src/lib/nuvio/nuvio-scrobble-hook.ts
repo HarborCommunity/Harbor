@@ -7,7 +7,7 @@ import {
   subscribePlaybackCompletion,
 } from "@/lib/player/playback-clock";
 import { hasSeenSome } from "@/lib/player/just-came";
-import { isEndPromptCompletion } from "@/lib/player/playback-end";
+import { isEndPromptCompletion, PLAYBACK_FINISH_RATIO } from "@/lib/player/playback-end";
 import { playerLoadIdentity } from "@/lib/player/load-identity";
 import type { PlayerSrc } from "@/lib/view";
 import { useSettings } from "@/lib/settings";
@@ -147,9 +147,13 @@ export function useNuvioScrobble({
       subscribePlaybackClock(() => {
         if (!viewing.ready) return;
         const position = getPlaybackPosition();
-        const { cameAt, duration, threshold } = viewing;
+        // The clock stands at 0 while it loads, and begins at the place of the one before.
+        if (viewing.cameAt === 0) viewing.cameAt = position;
         if (position < MIN_POSITION_SEC) return;
-        if (cameAt != null && !hasSeenSome(cameAt, position, duration * threshold)) return;
+        const { cameAt, duration, configured } = viewing;
+        // Where this PC counts it as watched, which is before Nuvio does.
+        const end = duration * (configured == null ? PLAYBACK_FINISH_RATIO : configured / 100);
+        if (cameAt != null && !hasSeenSome(cameAt, position, end)) return;
         viewing.cameAt = null;
         viewing.position = position;
       }, true),
