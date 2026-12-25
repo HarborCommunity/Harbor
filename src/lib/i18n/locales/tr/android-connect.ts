@@ -77,6 +77,24 @@ const androidConnect: Record<string, string> = {
   Linked: "Bağlandı",
   "Connection failed": "Bağlantı başarısız",
   Unlink: "Bağlantıyı kes",
+  "That code did not match. Check it and try again.":
+    "Kod eşleşmedi. Kontrol edip yeniden deneyin.",
+  "That code has expired. Start again for a new one.":
+    "Kodun süresi doldu. Yeni bir kod için baştan başlayın.",
+  "That Harbor already trusts this device. Forget it there, then pair again.":
+    "O Harbor bu cihaza zaten güveniyor. Oradan kaldırıp yeniden eşleştirin.",
+  "That Harbor is already pairing with something else. Try again in a few minutes.":
+    "O Harbor şu anda başka bir cihazla eşleşiyor. Birkaç dakika sonra yeniden deneyin.",
+  "The connection to that Harbor was lost. Keep both awake and on the same network.":
+    "O Harbor ile bağlantı kesildi. İkisini de açık ve aynı ağda tutun.",
+  "That Harbor did not answer.": "O Harbor yanıt vermedi.",
+  "Could not reach that Harbor. Check the address and that both are on the same network.":
+    "O Harbor'a ulaşılamadı. Adresi ve ikisinin de aynı ağda olduğunu kontrol edin.",
+  "Update Harbor on the other device first.": "Önce diğer cihazdaki Harbor'ı güncelleyin.",
+  "A different Harbor answered. Scan again before pairing.":
+    "Farklı bir Harbor yanıt verdi. Eşleştirmeden önce yeniden arayın.",
+  "Pairing is switched off on that Harbor.": "O Harbor'da eşleştirme kapalı.",
+  "That Harbor refused to pair.": "O Harbor eşleştirmeyi reddetti.",
 };
 
 export default androidConnect;

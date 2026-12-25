@@ -246,11 +246,9 @@ function BpTenFoot(props: BpTenFootProps) {
             >
               <div
                 data-bp-scroll-y
-                className="max-h-[80vh] w-[min(40rem,75vw)] overflow-y-auto rounded-[var(--bp-r-md)] bg-[var(--bp-panel)] p-5 text-ink"
+                className="flex max-h-[80vh] w-[min(40rem,75vw)] flex-col gap-[clamp(14px,2vh,26px)] overflow-y-auto rounded-[var(--bp-r-md)] bg-[var(--bp-panel)] p-5 text-ink"
               >
-                <h2 className="mb-4 font-display text-2xl font-semibold">
-                  {t("Video processing")}
-                </h2>
+                <h2 className="font-display text-2xl font-semibold">{t("Video processing")}</h2>
                 {engine === "mpv" ? (
                   <BpNativePicture index={0} />
                 ) : (

@@ -217,17 +217,17 @@ export function speaksTrust(hello: LanTrustHello): boolean {
 }
 
 const PAIR_TEXT: Record<string, string> = {
-  badCode: "That code did not match. Read it off the television again.",
-  expired: "That code has expired. Ask the television for a fresh one.",
-  alreadyPaired:
-    "That Harbor already trusts a computer under this name. Forget it on the television, then pair again.",
-  busy: "That Harbor is already pairing with something else. Finish that first.",
-  gone: "That Harbor dropped off mid-pair. Wake it and make sure it is on this network.",
+  badCode: "That code did not match. Check it and try again.",
+  expired: "That code has expired. Start again for a new one.",
+  alreadyPaired: "That Harbor already trusts this device. Forget it there, then pair again.",
+  busy: "That Harbor is already pairing with something else. Try again in a few minutes.",
+  gone: "The connection to that Harbor was lost. Keep both awake and on the same network.",
   "no-response": "That Harbor did not answer.",
-  unreachable: "Could not reach that Harbor.",
-  "too-old": "That Harbor does not know how to pair yet. Update Harbor on it first.",
-  mismatch: "That Harbor answered with a different identity. Scan again before pairing.",
-  off: "Remote control is switched off on that Harbor.",
+  unreachable:
+    "Could not reach that Harbor. Check the address and that both are on the same network.",
+  "too-old": "Update Harbor on the other device first.",
+  mismatch: "A different Harbor answered. Scan again before pairing.",
+  off: "Pairing is switched off on that Harbor.",
 };
 
 export function pairFailureText(code: string): string {

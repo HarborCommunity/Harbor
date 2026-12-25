@@ -701,6 +701,23 @@ export function isBpLeadKey(key: string | undefined): boolean {
   return key !== undefined && LEAD_KEYS.some((p) => key.startsWith(p));
 }
 
+/** The cell a vertical press enters a row at: the one it was left on, else its first title. */
+export function bpRowEntry(row: HTMLElement | null, cells: Measured[]): Measured | undefined {
+  const rowKey = row?.dataset.bpRowKey;
+  const wantKey = rowKey ? readBpRowPosition(railRouteKey, rowKey) : null;
+  // Landing on a lead tile every time would mean repeated Down never reaches
+  // content, so the first-card fallback steps over it. Both namespaces, from
+  // one predicate: this used to test the "label:" prefix alone, so Discover's
+  // five "bp-lead:" tiles were never skipped and every Down into a band parked
+  // on "Genres, Surprise me" rather than on a genre. Do NOT add a second
+  // string literal here when a third prefix appears; the two drifted once.
+  return (
+    (wantKey ? cells.find((c) => c.el.dataset.bpRestoreKey === wantKey) : undefined) ??
+    cells.find((c) => !isBpLeadKey(c.el.dataset.bpRestoreKey)) ??
+    cells[0]
+  );
+}
+
 export type BpRailPick = { el: HTMLElement; revert: BpRevert };
 
 /**
@@ -774,15 +791,7 @@ export function bpRailStep(from: HTMLElement, dir: BpDir): BpRailPick | null {
       revert();
       continue;
     }
-    let best: Measured | undefined;
-    if (wantKey) best = cells.find((c) => c.el.dataset.bpRestoreKey === wantKey);
-    // Landing on a lead tile every time would mean repeated Down never reaches
-    // content, so the first-card fallback steps over it. Both namespaces, from
-    // one predicate: this used to test the "label:" prefix alone, so Discover's
-    // five "bp-lead:" tiles were never skipped and every Down into a band parked
-    // on "Genres, Surprise me" rather than on a genre. Do NOT add a second
-    // string literal here when a third prefix appears; the two drifted once.
-    if (!best) best = cells.find((c) => !isBpLeadKey(c.el.dataset.bpRestoreKey)) ?? cells[0];
+    const best = bpRowEntry(section, cells)!;
     anchorX = best.rect.cx;
     return { el: best.el, revert };
   }

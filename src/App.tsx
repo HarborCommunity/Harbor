@@ -1265,7 +1265,10 @@ function Shell({ onReady }: { onReady?: () => void }) {
       if (!bpBack && !searchOpen && !canGoBack && !hasInPageBack() && !topBackLayer())
         return stop();
       listener ??= onBackButtonPress(() => {
-        if (bpBack) void import("@/views/big-picture/bp-back").then(({ runBpBack }) => runBpBack());
+        // The big-screen player keeps its menus on the same stack. An Escape sent into one closed
+        // it and then left the film as well.
+        if (bpBack || (bigPicture && document.querySelector("[data-bp-player-surface]")))
+          void import("@/views/big-picture/bp-back").then(({ runBpBack }) => runBpBack());
         else {
           const leave = () => {
             if (searchOpen) setSearchOpen(false);

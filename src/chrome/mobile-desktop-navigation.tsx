@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import {
   useCallback,
+  useEffect,
   useLayoutEffect,
   useId,
   useRef,
@@ -195,6 +196,27 @@ export function MobileDesktopNavigation({
       navigationRequest.current++;
     };
   }, [view]);
+
+  // The on-screen keyboard takes half the page, and the floating bars would cover the rest.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const root = document.documentElement;
+    const tallest = new Map<number, number>();
+    const measure = () => {
+      const width = Math.round(viewport.width * viewport.scale);
+      const height = viewport.height * viewport.scale;
+      const full = Math.max(tallest.get(width) ?? 0, height);
+      tallest.set(width, full);
+      root.toggleAttribute("data-harbor-typing", full - height > 150);
+    };
+    measure();
+    viewport.addEventListener("resize", measure);
+    return () => {
+      viewport.removeEventListener("resize", measure);
+      root.removeAttribute("data-harbor-typing");
+    };
+  }, []);
 
   const navigate = (destination: View, gated = false, afterNavigate?: () => void) => {
     if (menuClosing.current) return;

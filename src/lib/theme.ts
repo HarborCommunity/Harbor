@@ -833,14 +833,17 @@ main.absolute .border-b {
   -webkit-backdrop-filter: blur(20px) saturate(130%) !important;
   box-shadow: 0 1.5em 3em rgba(0, 0, 0, 0.45) !important;
 }
-/* Dialogs and portalled menus need opaque content, unlike decorative cards. */
+/* Dialogs and portalled menus need opaque content, unlike decorative cards. A dialog
+   that covers the screen is the dimmed backdrop, so its panel is painted instead. */
 .modal-panel,
 .modal-panel.bg-surface,
 .modal-panel.bg-elevated,
-[role="dialog"][aria-modal="true"],
-[role="dialog"][aria-modal="true"].bg-surface,
-[role="dialog"][aria-modal="true"].bg-elevated,
-[role="alertdialog"],
+[role="dialog"][aria-modal="true"]:not(.inset-0),
+[role="dialog"][aria-modal="true"].inset-0 > .bg-surface:not(button):not(.rounded-full),
+[role="dialog"][aria-modal="true"].inset-0 > .bg-elevated:not(button):not(.rounded-full),
+[role="alertdialog"]:not(.inset-0),
+[role="alertdialog"].inset-0 > .bg-surface:not(button):not(.rounded-full),
+[role="alertdialog"].inset-0 > .bg-elevated:not(button):not(.rounded-full),
 [role="alertdialog"].bg-surface:not(button),
 [role="alertdialog"].bg-elevated:not(button),
 [data-dropdown-menu],

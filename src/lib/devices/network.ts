@@ -96,6 +96,7 @@ export function supportsProcessorMse(link: DeviceLink) {
   return links.get(link)?.mse === true;
 }
 const outbound = new Map<string, WebSocket>();
+const dialedWith = new WeakMap<WebSocket, string>();
 const playback = new WeakMap<DeviceLink, Set<string>>();
 export function trackPlayback(link: DeviceLink, id: string, active: boolean) {
   let ids = playback.get(link);
@@ -501,6 +502,7 @@ async function dial(id: string, candidate?: string) {
     if (outbound.has(id) || !options.peers.includes(id)) return;
     const socket = new WebSocket(`ws://${address}:${WEB_PORT}${REMOTE_WS_PATH}`);
     outbound.set(id, socket);
+    dialedWith.set(socket, peer.token);
     const challenge = randomHex(16);
     let link: DeviceLink | undefined;
     const timeout = setTimeout(() => socket.close(), 8000);
@@ -532,14 +534,19 @@ async function dial(id: string, candidate?: string) {
     socket.onclose = () => {
       clearTimeout(timeout);
       link?.close();
-      outbound.delete(id);
+      if (outbound.get(id) === socket) outbound.delete(id);
     };
   } catch {
     /* A sleeping host or blocked LAN request is retried on the next tick. */
   }
 }
 function reconnect() {
-  for (const [id, s] of outbound) if (!options.peers.includes(id) || !pairedHarbor(id)) s.close();
+  // Pairing again changes the token, and the other side refuses everything on the old connection.
+  for (const [id, s] of outbound)
+    if (!options.peers.includes(id) || pairedHarbor(id)?.token !== dialedWith.get(s)) {
+      outbound.delete(id);
+      s.close();
+    }
   for (const id of options.peers) if (!outbound.has(id)) void dial(id);
 }
 export function runDevices() {

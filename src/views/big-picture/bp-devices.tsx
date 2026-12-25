@@ -271,7 +271,7 @@ function DevicesPage() {
             ? t("devices.local")
             : card.connected
               ? t("Connected")
-              : connectionsOff && !card.external
+              : connectionsOff && !card.external && !card.dials
                 ? t("devices.connectionsOff")
                 : t("Offline")
         }

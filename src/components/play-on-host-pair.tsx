@@ -85,7 +85,7 @@ function HostPairPanel({
             <KeyRound size={19} strokeWidth={1.9} />
           </span>
           <div className="min-w-0 flex-1">
-            <h2 className="truncate text-[15px] font-semibold text-ink">
+            <h2 className="line-clamp-2 text-[15px] font-semibold leading-snug text-ink [overflow-wrap:anywhere]">
               {t("Pair {name} with this Harbor?", { name })}
             </h2>
             <p className="truncate text-[12.5px] text-ink-subtle">

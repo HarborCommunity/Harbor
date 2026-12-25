@@ -12,7 +12,7 @@ function episodeLine(playback: BpPlayback): string | null {
 function sourceLine(playback: BpPlayback): string | null {
   const s = playback.source;
   if (!s) return null;
-  const parts = [s.resolution, s.quality, s.releaseGroup].filter(Boolean) as string[];
+  const parts = [...new Set([s.resolution, s.quality, s.releaseGroup].filter(Boolean))];
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 

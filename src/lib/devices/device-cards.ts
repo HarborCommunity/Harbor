@@ -17,6 +17,8 @@ export type DeviceCard = {
   showProcessing: boolean;
   showP2p: boolean;
   canConnect: boolean;
+  /** This device opens the connection, so it works with "Connect with other devices" off. */
+  dials: boolean;
   remote: boolean;
   /** When the Harbor account paired it, unless it was paired by hand. */
   syncedAt?: number;
@@ -75,6 +77,7 @@ export function useDeviceCards(): DeviceCard[] {
       showProcessing: roles && (!!caps?.processor || processing),
       showP2p: roles && (!!caps?.ticket || p2p),
       canConnect,
+      dials: roles,
       syncedAt: [...paired, ...trusted].find((p) => p.peerId === id && p.synced)?.pairedAt,
       remote: links.some(([l, c]) => l.id === id && c.remote),
       manageHost: links.find(([l, c]) => l.id === id && c.manage)?.[0].host,

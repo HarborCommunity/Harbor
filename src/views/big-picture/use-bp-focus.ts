@@ -276,6 +276,11 @@ export function useBpFocusRoot(params: {
         // have filtered the page pool down to anyway, so the candidate list is
         // identical rather than an approximation.
         if (ring && live) {
+          if (dir === "down" && isBpRowSeeAll(ring)) {
+            landed = bpSeeAllExit(ring, dir);
+            if (landed) return;
+          }
+
           const grid = ring.closest<HTMLElement>("[data-bp-grid]");
           if (grid) {
             if (isTvBuild() && ring.parentElement === grid && ring.hasAttribute("data-bp-tile")) {

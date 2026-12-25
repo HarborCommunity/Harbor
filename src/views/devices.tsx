@@ -195,7 +195,7 @@ function DeviceGrid({ active }: { active: boolean }) {
                             ? t("devices.local")
                             : connected
                               ? t("Connected")
-                              : connectionsOff && !external
+                              : connectionsOff && !external && !card.dials
                                 ? t("devices.connectionsOff")
                                 : t("Offline")}
                         </p>

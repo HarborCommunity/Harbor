@@ -39,6 +39,11 @@ html[data-os="android"] [data-mobile-chrome] [data-home-page] .harbor-row-track 
   pointer-events: none;
 }
 
+html[data-harbor-typing] .mobile-desktop-tabs,
+html[data-harbor-typing] [data-mobile-chrome] [data-music-dock]:not([data-expanded]) {
+  visibility: hidden;
+}
+
 .mobile-desktop-dock {
   height: var(--dock-size);
   flex: 1 1 0;
