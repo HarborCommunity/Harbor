@@ -5,7 +5,8 @@ import { stremioLibrary } from "./helpers/stremio-library";
 import type { LibraryItem } from "../src/lib/stremio.ts";
 import type { Play } from "../src/lib/stremio-play-record.ts";
 
-const { removeStremioBookmark, saveStremioBookmark } = await import("../src/lib/stremio.ts");
+const { removeStremioBookmark, saveStremioBookmark } =
+  await import("../src/lib/stremio-bookmark.ts");
 const { stremioSessionKey } = await import("../src/lib/stremio-session.ts");
 const { cloudClearPosition, cloudLibraryPut, flushTitle, flushWriteQueue, notePlay } =
   await import("../src/lib/stremio-write-queue.ts");

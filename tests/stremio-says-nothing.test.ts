@@ -3,7 +3,8 @@ import test from "node:test";
 import { turns } from "./helpers/flaky-service";
 import { stremioLibrary } from "./helpers/stremio-library";
 
-const { library, libraryGetOneStrict, saveStremioBookmark } = await import("../src/lib/stremio.ts");
+const { library, libraryGetOneStrict } = await import("../src/lib/stremio.ts");
+const { saveStremioBookmark } = await import("../src/lib/stremio-bookmark.ts");
 const { flushTitle, flushWriteQueue, notePlay } = await import("../src/lib/stremio-write-queue.ts");
 const { runImport } = await import("../src/lib/trakt/watchlist-sync.ts");
 const { toggleWatchlist, watchlistHas } = await import("../src/lib/watchlist.ts");

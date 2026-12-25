@@ -46,7 +46,7 @@ function fixture(initial: LibraryItem | null) {
   let stored = initial;
   let failedRead = false;
   const writes: LibraryItem[] = [];
-  const api = load("src/lib/stremio.ts", {
+  const stremio = load("src/lib/stremio.ts", {
     "@/lib/safe-fetch": {
       safeFetch: async (url: string, options: { body: string }) => {
         const body = JSON.parse(options.body);
@@ -65,10 +65,15 @@ function fixture(initial: LibraryItem | null) {
     },
     "@/lib/resume": { readResumeEntry: () => null, readResumeSource: () => undefined },
     "@/lib/active-profile-id": { isNuvioProviderActive: () => false },
-    "@/lib/stremio-item-lock": { withItemLock: (_id: string, change: () => unknown) => change() },
     "@/lib/stremio-unsent-marks": { noteRecordRead: () => {}, noteRecordWrite: () => {} },
+  });
+  const bookmark = load("src/lib/stremio-bookmark.ts", {
+    "@/lib/active-profile-id": { isNuvioProviderActive: () => false },
+    "@/lib/stremio": stremio,
+    "@/lib/stremio-item-lock": { withItemLock: (_id: string, change: () => unknown) => change() },
     "@/lib/stremio-write-queue": { flushTitle: async () => true },
   });
+  const api = { ...stremio, ...bookmark };
   const history = load("src/views/library/history-merge.ts", {
     "@/lib/stremio": api,
     "./shared": { parseTs: Date.parse },

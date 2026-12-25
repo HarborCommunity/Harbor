@@ -48,7 +48,7 @@ function harness() {
     "./auth": { readActiveStremioAuthKey: () => null },
     "./stremio": { ANIME_CLOUD_ID: /^(kitsu|mal|anilist|anidb):/ },
     "./stremio-episode-watched": {},
-    "./stremio-item-lock": {},
+    "./stremio-bookmark": {},
     "./stremio-open-marks": {},
     "./stremio-unsent-marks": {},
     "./stremio-watched-sync": {},

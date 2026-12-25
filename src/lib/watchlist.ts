@@ -17,12 +17,8 @@ import { stremioIdToSimklTarget } from "@/lib/simkl/ids";
 import { isAuthenticated as simklConnected } from "@/lib/simkl/session";
 import { setItemWithRecovery, freeStorageSpace } from "@/lib/storage-recovery";
 import { durableSetItem, syncDurableStore } from "@/lib/durable-store";
-import {
-  ANIME_CLOUD_ID,
-  cloudWriteId,
-  saveStremioBookmark,
-  removeStremioBookmark,
-} from "@/lib/stremio";
+import { ANIME_CLOUD_ID, cloudWriteId } from "@/lib/stremio";
+import { removeStremioBookmark, saveStremioBookmark } from "@/lib/stremio-bookmark";
 import { readActiveStremioAuthKey } from "@/lib/auth";
 import { cloudReachOf, watchlistImdbId } from "@/lib/watchlist-cloud-id";
 import { persistableAddonOrigin, persistableVideos, type Meta } from "@/lib/cinemeta";

@@ -74,7 +74,7 @@ function harness() {
     "./publicmetadb/dropped": {},
     "./mal/session": disconnected,
     "./stremio-episode-watched": {},
-    "./stremio-item-lock": {},
+    "./stremio-bookmark": {},
     "./stremio-open-marks": {},
     "./stremio-unsent-marks": {},
     "./stremio-watched-sync": {},

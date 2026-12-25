@@ -4,12 +4,8 @@ import { activeProfileIsPrimary } from "./active-profile-id";
 import { getRefractKey, refractEnabled, syncRefractWatchlist } from "./refract/client";
 import type { WatchedEpisode } from "./media-context-actions";
 import { readActiveStremioAuthKey } from "./auth";
-import {
-  ANIME_CLOUD_ID,
-  cloudWriteId,
-  saveStremioBookmark,
-  removeStremioBookmark,
-} from "./stremio";
+import { ANIME_CLOUD_ID, cloudWriteId } from "./stremio";
+import { removeStremioBookmark, saveStremioBookmark } from "./stremio-bookmark";
 import { episodesOfRecord } from "./stremio-episode-watched";
 import { openMarks } from "./stremio-open-marks";
 import { noteUnsent, unsentMarksOf } from "./stremio-unsent-marks";

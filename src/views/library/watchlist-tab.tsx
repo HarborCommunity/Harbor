@@ -2,13 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { useSettings } from "@/lib/settings";
 import { type Meta } from "@/lib/cinemeta";
-import {
-  CW_FINISHED_RATIO,
-  library,
-  libraryMetaType,
-  removeStremioBookmark,
-  type LibraryItem,
-} from "@/lib/stremio";
+import { CW_FINISHED_RATIO, library, libraryMetaType, type LibraryItem } from "@/lib/stremio";
+import { removeStremioBookmark } from "@/lib/stremio-bookmark";
 import { fetchWatchlist } from "@/lib/trakt/watchlist";
 import { useTrakt } from "@/lib/trakt/provider";
 import { traktItemToMeta } from "@/lib/trakt/to-meta";

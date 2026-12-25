@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 const auth = read("../src/lib/auth.tsx");
 const stremio = read("../src/lib/stremio.ts");
+const stremioBookmark = read("../src/lib/stremio-bookmark.ts");
 const stremioWriteQueue = read("../src/lib/stremio-write-queue.ts");
 const stremioWatchedSync = read("../src/lib/stremio-watched-sync.ts");
 const watchlist = read("../src/lib/watchlist.ts");
@@ -17,9 +18,10 @@ test("AuthProvider hides Stremio user and authKey when Nuvio provider is active"
 });
 
 test("stremio module completely guards libraryPut and bookmarks", () => {
-  assert.match(stremio, /export async function saveStremioBookmark\(/);
   assert.match(stremio, /if \(isNuvioProviderActive\(\)\) return;/);
-  assert.match(stremio, /export async function removeStremioBookmark\(/);
+  assert.match(stremioBookmark, /export async function saveStremioBookmark\(/);
+  assert.match(stremioBookmark, /if \(isNuvioProviderActive\(\)\) return;/);
+  assert.match(stremioBookmark, /export async function removeStremioBookmark\(/);
 });
 
 test("stremio write queue seals Nuvio mode without discarding pending changes", () => {
