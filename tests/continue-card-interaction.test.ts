@@ -52,6 +52,7 @@ function harness(
   const playbackQueries: unknown[][] = [];
   const noopProvider = {
     pickEpisodeTitle: () => null,
+    episodeTitleMap: () => null,
     aniZipByAnidb: async () => null,
     aniZipByAnilist: async () => null,
     aniZipByKitsu: async () => null,
@@ -144,6 +145,7 @@ function harness(
     },
     "@/lib/series-episodes": { fetchSeasonEpisodes: async () => opts.seasonEpisodes ?? [] },
     "@/lib/providers/anizip": noopProvider,
+    "@/lib/providers/anime-episode-build": { isGenericEpisodeName: (n: unknown) => !n },
     "@/lib/providers/anime-mapping": { animeMappingByKitsu: async () => null },
     "@/lib/logo": { peekCachedLogo: () => null, resolveLogo: async () => null },
     "@/lib/anime-title": {

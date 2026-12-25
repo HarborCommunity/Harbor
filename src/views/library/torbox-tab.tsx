@@ -23,7 +23,7 @@ export function TorboxTab() {
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [playing, setPlaying] = useState<string | null>(null);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<{ text: string; cause: unknown } | null>(null);
   const [revision, setRevision] = useState(0);
   const key = settings.tbKey?.trim() || "";
   const playRequest = useRef<AbortController | null>(null);
@@ -32,7 +32,7 @@ export function TorboxTab() {
     setItems([]);
     setSelected(null);
     setQuery("");
-    setError("");
+    setError(null);
     setPlaying(null);
     if (!key) {
       setLoading(false);
@@ -40,14 +40,13 @@ export function TorboxTab() {
     }
     const controller = new AbortController();
     setLoading(true);
-    setError("");
+    setError(null);
     void listTorboxCloud(key, controller.signal)
       .then((result) => {
         if (!controller.signal.aborted) setItems(result);
       })
       .catch((cause) => {
-        if (!controller.signal.aborted)
-          setError(cause instanceof Error ? cause.message : "Could not load TorBox cloud");
+        if (!controller.signal.aborted) setError({ text: "Could not load TorBox cloud.", cause });
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
@@ -76,7 +75,7 @@ export function TorboxTab() {
     const controller = new AbortController();
     playRequest.current = controller;
     setPlaying(id);
-    setError("");
+    setError(null);
     try {
       const url = await torboxCloudLink(key, item, file, controller.signal);
       if (controller.signal.aborted) return;
@@ -90,8 +89,7 @@ export function TorboxTab() {
         suppressCloudSync: true,
       });
     } catch (cause) {
-      if (!controller.signal.aborted)
-        setError(cause instanceof Error ? cause.message : "Could not play this file");
+      if (!controller.signal.aborted) setError({ text: "Could not play this file.", cause });
     } finally {
       if (playRequest.current === controller) {
         playRequest.current = null;
@@ -164,7 +162,12 @@ export function TorboxTab() {
       />
       {error && (
         <p role="alert" className="rounded-xl bg-red-500/10 p-4 text-red-300">
-          {error}
+          {t(error.text)}
+          {error.cause instanceof Error && (
+            <span className="mt-1 block text-[12.5px] opacity-75" dir="auto">
+              {t(error.cause.message)}
+            </span>
+          )}
         </p>
       )}
       {loading && (
@@ -173,7 +176,7 @@ export function TorboxTab() {
           {t("Loading TorBox cloud…")}
         </div>
       )}
-      {!loading && !visible.length && (
+      {!loading && !visible.length && !(error && !items.length) && (
         <p className="py-10 text-center text-ink-muted">
           {t(
             selected
