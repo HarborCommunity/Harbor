@@ -91,13 +91,18 @@ function stripDataUrl(u: string | undefined): string | undefined {
   return typeof u === "string" && u.startsWith("data:") ? undefined : u;
 }
 
+/** Saved from somebody else: it stays on this PC and is nothing for the account. */
+export function isSavedCopy(entry: Pick<Collection, "sourceHandle" | "sourceId">): boolean {
+  return Boolean(entry.sourceHandle || entry.sourceId);
+}
+
 function trimForPublish(collections: Collection[]): Collection[] {
   return collections.slice(0, MAX_COLLECTIONS).map((c) => ({
     id: c.id,
     name: c.name,
     description: c.description,
     tags: c.tags,
-    shared: !c.sourceHandle && !c.sourceId && c.shared === true ? true : undefined,
+    shared: !isSavedCopy(c) && c.shared === true ? true : undefined,
     numbered: c.numbered,
     createdAt: c.createdAt,
     updatedAt: c.updatedAt,
@@ -298,7 +303,8 @@ export async function publishCollectionSnapshot(
 }
 
 /** Publishing replaces the whole list of the account, which other PCs publish to as well: what only
- *  the account knows is kept, and of two copies the newer one, except for `changedId`.
+ *  the account knows is kept, and of two copies the newer one, except for `changedId`. Collections
+ *  saved from other people are not published; older versions did, so those of this PC are taken out.
  *  Only call while holding queueCollectionPublication. */
 export async function publishOverAccount(
   local: Collection[],
@@ -306,10 +312,10 @@ export async function publishOverAccount(
   changedId?: string,
 ): Promise<Collection[]> {
   const account = await readOwnedCollectionMirror(token);
-  if (local.length === 0) return account;
+  const own = local.filter((entry) => !isSavedCopy(entry));
   const localIds = new Set(local.map((entry) => entry.id));
   const merged = [
-    ...local.map((entry) => {
+    ...own.map((entry) => {
       const stored = account.find((candidate) => candidate.id === entry.id);
       return stored && entry.id !== changedId && stored.updatedAt > (entry.updatedAt ?? 0)
         ? stored
@@ -317,12 +323,13 @@ export async function publishOverAccount(
     }),
     ...account.filter((entry) => !localIds.has(entry.id)),
   ];
+  if (own.length === 0 && merged.length === account.length) return account;
   if (
     merged.length > MAX_COLLECTIONS ||
     merged.some((entry) => entry.items.length > MAX_COLLECTION_ITEMS)
   )
     throw new Error("The collections exceed the publication limit. No collections were published.");
-  return publishCollectionSnapshot(merged, token);
+  return publishCollectionSnapshot(merged, token, merged.length === 0);
 }
 
 /** Editor synchronization must read after the queue lock, never retain a stale full-array payload. */

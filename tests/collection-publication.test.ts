@@ -429,7 +429,7 @@ test("refreshing the token keeps full-array writes serialized for the same Harbo
 });
 
 type Stored = Record<string, unknown> & { id: string };
-/** An account that keeps what it is sent, whole, like the real one. */
+/** An account that keeps what it is sent, whole, like the real one. An empty list has to be meant. */
 function account(collections: Stored[] | undefined, read: () => Response | null = () => null) {
   const state = { collections, writes: 0 };
   globalThis.fetch = async (_url, init) => {
@@ -443,7 +443,8 @@ function account(collections: Stored[] | undefined, read: () => Response | null 
         })
       );
     state.writes++;
-    state.collections = JSON.parse(String(init.body)).collections;
+    const { collections: sent, clearCollections } = JSON.parse(String(init.body));
+    if (sent.length > 0 || clearCollections) state.collections = sent;
     return Response.json({ collections: state.collections });
   };
   return state;
@@ -540,4 +541,42 @@ test("too many together are refused instead of cut off", async () => {
   await assert.rejects(sync.publishCollections(), /limit/i);
   await assert.rejects(publish(), /limit/i);
   assert.equal(server.writes, 0);
+});
+
+const copyOf = (id: string) => titled(id, { sourceHandle: "somebody", sourceId: `their ${id}` });
+
+test("collections saved from other people are not sent, and one sent before goes", async () => {
+  values.set(key, JSON.stringify([titled("mine"), copyOf("copy"), copyOf("sent before")]));
+  const server = account([titled("sent before"), titled("from the first PC")]);
+  await sync.publishCollections();
+  assert.deepEqual(names(server)?.sort(), ["from the first PC", "mine"]);
+});
+
+test("many saved collections do not stand in the way of sharing one's own", async () => {
+  const copies = Array.from({ length: collections.MAX_COLLECTIONS - 1 }, (_, i) => copyOf(`${i}`));
+  values.set(key, JSON.stringify([titled("c"), ...copies]));
+  const server = account([titled("from the first PC")]);
+  await publish();
+  assert.deepEqual(names(server)?.sort(), ["c", "from the first PC"]);
+});
+
+test("with nothing but saved collections on this PC only those leave the account", async () => {
+  values.set(key, JSON.stringify([copyOf("sent before")]));
+  const server = account([titled("sent before"), titled("from the first PC")]);
+  await sync.publishCollections();
+  assert.deepEqual(names(server), ["from the first PC"]);
+  const alone = account([titled("sent before")]);
+  await sync.publishCollections();
+  assert.deepEqual(names(alone), []);
+  const without = account([titled("from the first PC")]);
+  await sync.publishCollections();
+  assert.equal(without.writes, 0);
+});
+
+test("a saved collection that is removed here leaves the account as well", async () => {
+  values.set(key, JSON.stringify([copyOf("c"), titled("stays here")]));
+  const server = account([titled("c"), titled("from the first PC")]);
+  await publication.deleteCollectionAcknowledged({ collectionId: "c", profile, token: "fixture" });
+  assert.deepEqual(names(server), ["from the first PC"]);
+  assert.deepEqual(names({ collections: JSON.parse(values.get(key)!) }), ["stays here"]);
 });

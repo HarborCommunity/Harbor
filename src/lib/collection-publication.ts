@@ -9,6 +9,7 @@ import {
 import { isMembershipProfileCurrent, type MembershipProfile } from "@/lib/membership-operations";
 import { authToken } from "@/lib/theme-auth";
 import {
+  isSavedCopy,
   notifyCommunityChanged,
   publishCollectionSnapshot,
   publishOverAccount,
@@ -78,9 +79,10 @@ export async function deleteCollectionAcknowledged(request: {
       );
     const collection = snapshot.containers.find((entry) => entry.id === collectionId);
     if (!collection) throw new Error("This collection no longer exists.");
-    const authored = !collection.sourceHandle && !collection.sourceId;
+    const savedCopy = isSavedCopy(collection as Pick<Collection, "sourceHandle" | "sourceId">);
     let accountRemoved = false;
-    if (authored && !localOnly) {
+    // Older versions sent saved collections to the account as well, where nothing else removes them.
+    if (!localOnly && (token || !savedCopy)) {
       if (!token || authToken() !== token) throw new CollectionMirrorUnavailableError();
       let mirror: Collection[];
       try {
