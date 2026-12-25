@@ -295,7 +295,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     onDetach: () => setPipDocked(true),
     onReattach: () => setPipDocked(false),
   });
-  useWakeReconnect({ bridgeRef, src, snap, activeUrlRef });
+  useWakeReconnect({ bridgeRef, src, snap, activeUrlRef, loadStateRef: mediaLoadRef });
 
   useEffect(() => {
     if (roomSnapshot.state !== "joined") return;

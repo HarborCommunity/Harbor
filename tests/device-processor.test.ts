@@ -354,6 +354,8 @@ test("A busy first processor falls back to the next paired host with the same pi
   const opts = deviceOptions();
   const ids = ["10.0.0.1", "10.0.0.2"];
   const forgetful = "10.0.0.3";
+  // Another device that was given the address of one that is away.
+  const stranger = "10.0.0.4";
   class LocalSocket {
     host: string;
     link?: DeviceLink;
@@ -375,6 +377,10 @@ test("A busy first processor falls back to the next paired host with the same pi
       }
       if (this.host === forgetful) {
         this.receive({ unknown: true });
+        return;
+      }
+      if (this.host === stranger) {
+        this.receive({ unknown: true, other: msg.to === stranger });
         return;
       }
       const challenge = "11".repeat(16);
@@ -423,7 +429,7 @@ test("A busy first processor falls back to the next paired host with the same pi
       writable: true,
       configurable: true,
     });
-    for (const id of [...ids, forgetful])
+    for (const id of [...ids, forgetful, stranger])
       rememberPairing({
         peerId: id,
         token,
@@ -500,13 +506,14 @@ test("A busy first processor falls back to the next paired host with the same pi
         }
       });
     });
-    configureDevices({ peers: [...ids, forgetful] });
+    configureDevices({ peers: [...ids, stranger, forgetful] });
     await refusal;
     assert.equal(refusedBy(ids[1]), false);
+    assert.equal(refusedBy(stranger), false, "an unknown device at its address proves nothing");
   } finally {
     off();
     configureDevices(opts);
-    for (const id of [...ids, forgetful]) forgetPairing(id);
+    for (const id of [...ids, forgetful, stranger]) forgetPairing(id);
     globalThis.WebSocket = socket;
     if (storage) Object.defineProperty(globalThis, "localStorage", storage);
     else Reflect.deleteProperty(globalThis, "localStorage");
@@ -717,4 +724,33 @@ test("HTML5 settings search follows the processor's picture and buffering pages"
     ]),
     [picture, buffer, { ...rtx, section: "mpv", tab: "picture", anchorTitle: "Color & HDR" }],
   );
+});
+
+test("A device that is asked for another one says so", async () => {
+  const { receiveDevice, deviceIdentity } = await import("../src/lib/devices/network");
+  const storage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  const kept = new Map([["harbor.device.id", "ab".repeat(16)]]);
+  Object.defineProperty(globalThis, "localStorage", {
+    value: {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => void kept.set(key, value),
+    },
+    configurable: true,
+  });
+  try {
+    const { id } = await deviceIdentity();
+    const ask = async (to?: string) => {
+      const replies: object[] = [];
+      const hello = { t: "device", from: "nobody", challenge: "11".repeat(16), to };
+      receiveDevice(1, JSON.stringify(hello), (data) => replies.push(data));
+      await settle();
+      return replies;
+    };
+    assert.deepEqual(await ask(id), [{ unknown: true }]);
+    assert.deepEqual(await ask("someone-else"), [{ unknown: true, other: true }]);
+    assert.deepEqual(await ask(), [{ unknown: true }], "an older version names nobody");
+  } finally {
+    if (storage) Object.defineProperty(globalThis, "localStorage", storage);
+    else Reflect.deleteProperty(globalThis, "localStorage");
+  }
 });

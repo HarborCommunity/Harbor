@@ -23,8 +23,9 @@ export function useWakeReconnect(params: {
   src: PlayerSrc;
   snap: PlayerSnapshot;
   activeUrlRef?: RefObject<string | null>;
+  loadStateRef?: RefObject<{ token: number; switching: boolean }>;
 }) {
-  const { bridgeRef, src, snap, activeUrlRef } = params;
+  const { bridgeRef, src, snap, activeUrlRef, loadStateRef } = params;
   const srcRef = useRef(src);
   srcRef.current = src;
   const snapRef = useRef(snap);
@@ -34,8 +35,12 @@ export function useWakeReconnect(params: {
     let last = Date.now();
     let lastPos = getPlaybackPosition();
     let settle: number | undefined;
-    const reconnect = (gap: number, before: number) => {
+    const playing = () =>
+      `${loadStateRef?.current.token}:${activeUrlRef?.current ?? srcRef.current.url}`;
+    const reconnect = (gap: number, before: number, held: string) => {
       const s = srcRef.current;
+      // Another source was picked since waking; it opens its own connection.
+      if (loadStateRef?.current.switching || playing() !== held) return;
       if (isLocalUrl(s.url)) return;
       const snap = snapRef.current;
       if (snap.status === "ended" || snap.status === "idle") return;
@@ -69,11 +74,12 @@ export function useWakeReconnect(params: {
       lastPos = getPlaybackPosition();
       if (gap < WAKE_GAP_MS) return;
       window.clearTimeout(settle);
-      settle = window.setTimeout(() => reconnect(gap, before), SETTLE_MS);
+      const held = playing();
+      settle = window.setTimeout(() => reconnect(gap, before, held), SETTLE_MS);
     }, TICK_MS);
     return () => {
       window.clearInterval(id);
       window.clearTimeout(settle);
     };
-  }, [bridgeRef, activeUrlRef]);
+  }, [bridgeRef, activeUrlRef, loadStateRef]);
 }

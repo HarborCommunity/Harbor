@@ -795,7 +795,12 @@ function settleFocusAfterPress(): void {
         if (target) focusElement(target, "nearest");
         return;
       }
-      if (!lost) return;
+      if (!lost) {
+        // The dialog gave the highlight back itself.
+        for (let n = layerOpeners.length - 1; n >= 0; n--)
+          if (!layerOpeners[n]!.layer.isConnected) layerOpeners.splice(n, 1);
+        return;
+      }
       let back: HTMLElement | null = null;
       while (layerOpeners.length) {
         const top = layerOpeners[layerOpeners.length - 1]!;

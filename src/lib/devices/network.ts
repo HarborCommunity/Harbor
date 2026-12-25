@@ -476,7 +476,15 @@ export function receiveDevice(clientId: number, raw: string, reply: (data: objec
     return;
   const peer = hostTrustStore().peer(msg.from);
   if (!peer) {
-    reply({ unknown: true });
+    // An address can pass to another device. That one never knew the caller, which says
+    // nothing about the device the caller is looking for.
+    const answer = (other: boolean) => reply(other ? { unknown: true, other } : { unknown: true });
+    if (typeof msg.to !== "string") answer(false);
+    else
+      void deviceIdentity().then(
+        (self) => answer(self.id !== msg.to),
+        () => answer(false),
+      );
     return;
   }
   releaseDevice(clientId);
@@ -519,13 +527,13 @@ async function dial(id: string, candidate?: string) {
     let link: DeviceLink | undefined;
     const timeout = setTimeout(() => socket.close(), 8000);
     const write = (data: object) => socket.send(JSON.stringify({ t: "device", ...data }));
-    socket.onopen = () => write({ from: self.id, challenge });
+    socket.onopen = () => write({ from: self.id, to: id, challenge });
     socket.onmessage = (e) => {
       try {
         const msg = JSON.parse(e.data);
         if (msg.t !== "ack" || msg.device !== 1) return;
         if (!link && msg.unknown === true) {
-          noteRefused(id, true);
+          if (msg.other !== true) noteRefused(id, true);
           socket.close();
           return;
         }
