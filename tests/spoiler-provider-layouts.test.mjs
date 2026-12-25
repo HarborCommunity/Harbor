@@ -71,6 +71,7 @@ function loadCinemeta(captured) {
     "./episode-details-button": { EpisodeDetailsButton: stub },
     ...base,
     "@/lib/season-view-pref": { getViewedSeason: () => 1, setViewedSeason: stub },
+    "@/lib/season-poster-registry": { setShownSeason: stub },
     "@/components/episode-watched-menu": { EpisodeWatchedMenu: stub },
     "@/lib/manual-watched": {
       manualEpisodeKeys: () => ({ watched: [], unwatched: [] }),

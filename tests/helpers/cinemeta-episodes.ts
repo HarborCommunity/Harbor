@@ -48,6 +48,7 @@ export function cinemetaEpisodesHarness({
     },
     "@/components/poster": { Poster: "Poster" },
     "@/lib/spoilers": spoilers,
+    "@/lib/season-poster-registry": { setShownSeason() {} },
     "@/lib/settings": {
       useSettings: () => ({
         settings: { episodeLayout: layout, instantPlay: false, ...settings },

@@ -85,8 +85,8 @@ const manifestRequests: string[] = [];
       ok: true,
       status: 200,
       json: async () => ({
-        id: `com.test.addon${manifestRequests.length}`,
-        name: `Addon ${manifestRequests.length}`,
+        id: `com.test.addon${addonUrls.indexOf(url) + 1}`,
+        name: `Addon ${addonUrls.indexOf(url) + 1}`,
         version: "1.0.0",
         resources: ["stream"],
         types: ["movie"],
@@ -156,7 +156,7 @@ test("a saved Nuvio manifest from an earlier version is replaced in the backgrou
   const key = `harbor.nuvio.manifest_cache.v1.${addonUrls[0]}`;
   localStorage.setItem(
     key,
-    JSON.stringify({ id: "com.test.addon", name: "Old", version: "0.9.0" }),
+    JSON.stringify({ id: "com.test.addon1", name: "Old", version: "0.9.0" }),
   );
   let changes = 0;
   const onChange = () => changes++;

@@ -1257,8 +1257,9 @@ function Shell({ onReady }: { onReady?: () => void }) {
   useEffect(() => {
     if (!isAndroid() || (!touchApp && !isAndroidTvBuild())) return;
     const bpBack = bigPicture && !player && !picker;
-    // Back from any other tab leads Home. Home leaves Android's own task switching in place.
-    const atHome = topKind === "home";
+    // Back from any other tab leads Home. Home, or a child's start page, leaves Android's own
+    // task switching in place.
+    const atHome = topKind === (kid ? "kids" : "home");
     let listener: ReturnType<typeof onBackButtonPress> | undefined;
     const stop = () => {
       void listener?.then((handle) => handle.unregister()).catch(() => {});
@@ -1279,7 +1280,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
           const leave = () => {
             if (searchOpen) setSearchOpen(false);
             else if (!requestAppBack(canGoBack || hasBackHandlers(), goBack) && !atHome)
-              setView("home");
+              setView(kid ? "kids" : "home");
           };
           if (!closeTopBackLayer(leave)) leave();
         }
@@ -1305,6 +1306,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
     setSearchOpen,
     setView,
     topKind,
+    kid,
   ]);
 
   // Page navigation is off while the source list is up, so Escape needs its own way out.

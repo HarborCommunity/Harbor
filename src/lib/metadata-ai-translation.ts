@@ -8,7 +8,6 @@ import {
   shouldUseEnglishTitle,
   tmdbLanguageBase,
 } from "@/lib/providers/tmdb/tmdb-title-fallback";
-import { translateReviews } from "@/lib/review-translation";
 import { loadStoredSettings } from "@/lib/settings/load";
 import type { Settings } from "@/lib/settings/types";
 
@@ -92,13 +91,11 @@ function ask(kind: Kind, target: string, texts: string[]): Answers {
   const answers: Answers = [];
   for (let start = 0; start < texts.length; start += size) {
     const part = texts.slice(start, start + size);
-    const request = translateReviews(
-      part,
-      target as UiLanguage,
-      ai,
-      "auto",
-      instructions(kind, target),
-    ).catch(() => []);
+    const request = import("@/lib/review-translation")
+      .then(({ translateReviews }) =>
+        translateReviews(part, target as UiLanguage, ai, "auto", instructions(kind, target)),
+      )
+      .catch(() => []);
     part.forEach((_, i) => answers.push(request.then((all) => all[i] ?? null)));
   }
   return answers;
