@@ -6,7 +6,6 @@ import {
   ArrowUpDown,
   ChevronDown,
   ChevronUp,
-  Gamepad2,
   Menu,
   Play,
   Search,
@@ -70,11 +69,7 @@ function TabChip({
 
 export function MobileDesktopNavigation({
   preloadView,
-  openRemote,
-  destination,
 }: {
-  openRemote: () => void;
-  destination: string;
   preloadView: (view: View) => Promise<unknown> | undefined;
 }) {
   const t = useT();
@@ -257,16 +252,6 @@ export function MobileDesktopNavigation({
         )}
         <HarborMark className="size-7 shrink-0 text-accent" />
         <span className="truncate font-display text-[24px] font-medium tracking-tight">Harbor</span>
-        {destination && !kid && !locked && (
-          <button
-            type="button"
-            onClick={openRemote}
-            className="ms-auto flex h-10 max-w-[38%] shrink-0 items-center gap-2 rounded-full bg-accent/15 px-3 text-sm font-semibold text-accent"
-          >
-            <Tv size={17} className="shrink-0" />
-            <span className="truncate">{destination}</span>
-          </button>
-        )}
         {!kid && (
           <button
             type="button"
@@ -406,12 +391,6 @@ export function MobileDesktopNavigation({
                 >
                   <Tv size={26} aria-hidden />
                   <span>{t("Big Picture")}</span>
-                </button>
-              )}
-              {!reordering && !kid && !locked && (
-                <button type="button" className={tileClass} onClick={() => closeMenu(openRemote)}>
-                  <Gamepad2 size={26} />
-                  <span>{t("Remote")}</span>
                 </button>
               )}
               {!reordering && canReorder && (

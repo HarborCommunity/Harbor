@@ -2844,13 +2844,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
             )}
           </div>
         </div>
-        {mobileNavigationVisible && (
-          <MobileDesktopNavigation
-            preloadView={preloadMobileView}
-            openRemote={() => setView("devices")}
-            destination=""
-          />
-        )}
+        {mobileNavigationVisible && <MobileDesktopNavigation preloadView={preloadMobileView} />}
         {!kid && <PairedDestination key={activeProfileForMusic} />}
         {!touchApp && <GameLibraryDock visible={quickLibraryVisible && !gamesTop} />}
         {player && (
