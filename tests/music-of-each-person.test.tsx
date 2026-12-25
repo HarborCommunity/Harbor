@@ -112,6 +112,10 @@ const { useMusicOfWhoeverIsThere } = await import("@/lib/music/use-music-profile
 const { getMusicState, playMusic } = await import("@/lib/music/player");
 const { createMusicPlaylist } = await import("@/lib/music/library");
 const { importSpotifyCollection } = await import("@/lib/music/spotify-library");
+const { loadTastePool } = await import("@/lib/music/taste-pool");
+const { useMusicPlaylistIndex } = await import("@/lib/music/playlist-membership");
+const { requestMusicPlaylist } = await import("@/lib/music/navigation");
+const { MusicView } = await import("@/views/music");
 const { useProfiles } = await import("@/lib/profiles");
 
 let households = 0;
@@ -179,6 +183,45 @@ test("a playlist that is copied from Spotify does not land at the next person", 
   await house.choosesBen();
   assert.deepEqual(house.playlists(), [[], []]);
   assert.ok(error, "it says so");
+});
+
+test("music is chosen for somebody by their own playlists", async (t) => {
+  const hers = { id: "hers", name: "Hers", tracks: [] } as unknown as MusicPlaylist;
+  const house = await atAnnas(t, null, [hers]);
+  const names = async () => (await loadTastePool()).playlists.map(({ name }) => name);
+  assert.deepEqual(await names(), ["Hers"]);
+  await house.choosesBen();
+  assert.deepEqual(await names(), []);
+});
+
+function Holders() {
+  const { byTrack } = useMusicPlaylistIndex();
+  return (
+    <output>
+      {[...byTrack.values()]
+        .flat()
+        .map(({ name }) => name)
+        .join()}
+    </output>
+  );
+}
+test("a song is marked with the playlists of whoever is there", async (t) => {
+  const mark = () => document.querySelector("output")!.textContent;
+  const hers = { id: "hers", name: "Hers", tracks: [found] } as unknown as MusicPlaylist;
+  const house = await atAnnas(t, <Holders />, [hers]);
+  assert.ok(mark()!.startsWith("Hers"));
+  await house.choosesBen();
+  assert.equal(mark(), "");
+});
+
+test("the music page shows the playlists of whoever is there", async (t) => {
+  const hers = { id: "hers", name: "Hers alone", tracks: [found] } as unknown as MusicPlaylist;
+  requestMusicPlaylist("hers");
+  const house = await atAnnas(t, <MusicView active />, [hers]);
+  const shown = () => document.body.textContent!.includes("Hers alone");
+  assert.equal(shown(), true);
+  await house.choosesBen();
+  assert.equal(shown(), false);
 });
 
 const a = { title: found.title, artist: found.artist, album: "", artwork: "" };
