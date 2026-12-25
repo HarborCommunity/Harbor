@@ -187,6 +187,7 @@ export async function measureFeatured(
   const events = [];
   let feat = { featured: [], reserve: [], pool: [] };
   let ready = false;
+  let allAsked = false;
   let firstContentMs = null;
   const timer = (fn, ms) => {
     const id = ++nextId;
@@ -217,6 +218,10 @@ export async function measureFeatured(
       ready = value;
       record();
     },
+    setAllAsked: (value) => {
+      allAsked = value;
+      events.push({ at: now, type: "asked", allAsked });
+    },
     window: { setTimeout: timer },
     clearTimeout: (id) => timers.delete(id),
   };
@@ -233,7 +238,7 @@ export async function measureFeatured(
     next[1].fn();
   }
   cleanup();
-  return { firstContentMs, ready, events };
+  return { firstContentMs, ready, allAsked, events };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
