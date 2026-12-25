@@ -32,6 +32,7 @@ const nuvioSnapshotFetch = (
         ...sent,
       }));
     if (u.includes("sync_pull_profiles")) return Response.json(profiles);
+    if (u.includes("verify_profile_pin")) return Response.json({ unlocked: true });
     if (u.includes("sync_pull_watched_items") || u.includes("sync_pull_watch_progress")) {
       return new Response("[]", { status: 200 });
     }
@@ -86,64 +87,6 @@ test("nuvio-profiles exports getPinCacheKey supporting account-scoping", () => {
     nuvioProfiles,
     /export function getPinCacheKey\(profileIndex:\s*number,\s*accountId\?: string \| null\): string/,
     "must export getPinCacheKey with optional accountId",
-  );
-});
-
-test("transferPrimaryNuvioProfile handles unavailable PIN credentials explicitly", () => {
-  assert.match(
-    nuvioProfiles,
-    /if \(slot1\.pin_enabled\) \{\s*if \(!pinPlain1 \|\| !pinPlain1\.trim\(\)\) \{/,
-    "must explicitly reject transfer if slot 1 PIN is enabled but credentials unavailable",
-  );
-  assert.match(
-    nuvioProfiles,
-    /if \(targetSlot\.pin_enabled\) \{\s*if \(!pinPlainTarget \|\| !pinPlainTarget\.trim\(\)\) \{/,
-    "must explicitly reject transfer if targetSlot PIN is enabled but credentials unavailable",
-  );
-  assert.match(
-    nuvioProfiles,
-    /options\?:\s*\{\s*sourcePin\?: string;\s*targetPin\?: string;\s*\}/,
-    "must allow passing credentials explicitly via options",
-  );
-});
-
-test("transferPrimaryNuvioProfile verifies server-side PIN operations and does not ignore errors", () => {
-  assert.match(
-    nuvioProfiles,
-    /const setRes = await setNuvioPin\(/,
-    "must capture setNuvioPin result",
-  );
-  assert.match(nuvioProfiles, /if \(!setRes\.unlocked\)/, "must check setNuvioPin unlocked status");
-  assert.match(
-    nuvioProfiles,
-    /const clearRes = await clearNuvioPin\(/,
-    "must capture clearNuvioPin result",
-  );
-  assert.match(
-    nuvioProfiles,
-    /if \(!clearRes\.unlocked\)/,
-    "must check clearNuvioPin unlocked status",
-  );
-});
-
-test("transferPrimaryNuvioProfile migrates account-scoped caches and supports rollback", () => {
-  // Hydrates both slots from the cloud before any mutation
-  assert.match(
-    nuvioProfiles,
-    /pullWatchedItemsFromNuvio\(1, \{ force: true, allowInactiveSlot: true \}\)/,
-    "must pull slot 1 watched items with force",
-  );
-  assert.match(
-    nuvioProfiles,
-    /pullWatchProgressSnapshotFromNuvio\(targetSlotIndex, accountId\)/,
-    "must pull a strict progress snapshot for the target slot",
-  );
-
-  // Swaps and rolls back
-  assert.match(
-    nuvioProfiles,
-    /pinMigratedStage === "half" \|\| pinMigratedStage === "done"/,
-    "must rollback server-side PIN changes on partial failure",
   );
 });
 

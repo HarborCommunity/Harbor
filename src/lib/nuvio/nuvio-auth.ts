@@ -338,8 +338,12 @@ function closeNuvioAccount(): void {
   clearNuvioCwMemoryCache();
 }
 
-/** Everything that is kept for the people of a Nuvio account, and nothing of anybody else. */
-const OF_NUVIO = /^harbor\.nuvio\.|[.:]nuvio(?:-\d+(?=[.:]|$)|\.)|^harbor\.theme-session\.nuvio/;
+/**
+ * Everything that is kept for the people of a Nuvio account, and nothing of anybody else. The note
+ * about two who are changing places stays: only with it their account can still be put in order.
+ */
+const OF_NUVIO =
+  /^(?!harbor\.nuvio\.exchange\.)(?:.*[.:]nuvio(?:-\d+(?=[.:]|$)|\.)|harbor\.theme-session\.nuvio)/;
 
 /** Removes what this PC keeps for the Nuvio account. */
 function forgetNuvioAccount(): void {

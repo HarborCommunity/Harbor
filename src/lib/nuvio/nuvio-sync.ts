@@ -36,6 +36,7 @@ import {
   writeCachedNuvioPlaybackItems,
   buildNuvioPlaybackItems,
 } from "./nuvio-playback";
+import { unfinished } from "./nuvio-unfinished";
 import { readCachedNuvioLibrary } from "./nuvio-library";
 import { meta as fetchMeta } from "@/lib/cinemeta";
 import type { Addon } from "@/lib/addons";
@@ -560,7 +561,8 @@ const mutationFlushes = new Map<string, Promise<boolean>>();
 export function flushPendingNuvioMutations(): Promise<boolean> {
   const slot = getNuvioActiveSlot();
   const accountId = getNuvioAccountId();
-  if (!accountId || !mutationOwnerCurrent(slot, accountId)) return Promise.resolve(false);
+  if (!accountId || !mutationOwnerCurrent(slot, accountId) || unfinished.holdsBack(accountId))
+    return Promise.resolve(false);
   const owner = `${accountId}:${slot}`;
   const existing = mutationFlushes.get(owner);
   if (existing) return existing;
@@ -609,7 +611,11 @@ export function startNuvioMutationRetry(): () => void {
     if (
       !accountId ||
       !mutationOwnerCurrent(slot, accountId) ||
-      !(Object.keys(readPending(slot, accountId)).length || nuvioLibraryWaits(slot))
+      !(
+        Object.keys(readPending(slot, accountId)).length ||
+        nuvioLibraryWaits(slot) ||
+        unfinished.waits(accountId)
+      )
     )
       return;
     timer = setTimeout(run, delay);
@@ -619,8 +625,10 @@ export function startNuvioMutationRetry(): () => void {
     if (running || stopped) return;
     running = true;
     try {
+      const accountId = getNuvioAccountId();
+      const finished = !accountId || !unfinished.waits(accountId) || (await unfinished.finish());
       const library = await flushNuvioLibraryMutations(getNuvioActiveSlot());
-      const complete = (await flushPendingNuvioMutations()) && library;
+      const complete = (await flushPendingNuvioMutations()) && library && finished;
       delay = complete ? 1000 : Math.min(delay * 2, 60_000);
     } catch {
       delay = Math.min(delay * 2, 60_000);
@@ -3187,6 +3195,7 @@ async function readCloudHistory(slot: number, accountId: string): Promise<CloudH
 }
 
 async function sendRows(
+  accountId: string,
   command: string,
   slot: number,
   argument: string,
@@ -3194,15 +3203,19 @@ async function sendRows(
 ): Promise<boolean> {
   if (!rows.length) return true;
   try {
-    const res = await nuvioFetch(`/rest/v1/rpc/${command}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        p_profile_id: slot,
-        [argument]: rows,
-        p_origin_client_id: getOrCreateSyncClientId(),
-      }),
-    });
+    const res = await nuvioFetch(
+      `/rest/v1/rpc/${command}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          p_profile_id: slot,
+          [argument]: rows,
+          p_origin_client_id: getOrCreateSyncClientId(),
+        }),
+      },
+      () => getNuvioAccountId() === accountId,
+    );
     return res.ok;
   } catch {
     return false;
@@ -3210,124 +3223,183 @@ async function sendRows(
 }
 
 /** The ticks go last: a finished resume point makes Nuvio tick the title with a date of its own. */
-const addToCloudHistory = async (slot: number, { watched, progress }: CloudHistory) =>
-  (await sendRows("sync_push_watch_progress", slot, "p_entries", progress)) &&
-  (await sendRows("sync_push_watched_items", slot, "p_items", watched));
+const addToCloudHistory = async (
+  accountId: string,
+  slot: number,
+  { watched, progress }: CloudHistory,
+) =>
+  (await sendRows(accountId, "sync_push_watch_progress", slot, "p_entries", progress)) &&
+  (await sendRows(accountId, "sync_push_watched_items", slot, "p_items", watched));
 
 /** Nuvio does not store a resume point that moved by less. */
 const SMALLEST_MOVE_MS = 15_000;
+const isSameStop = (a: StoredProgress, b: StoredProgress) =>
+  Math.abs(a.position - b.position) < SMALLEST_MOVE_MS;
 
-/** The same resume points, still in the order in which they were watched. */
-function asWatchedNow(progress: StoredProgress[]): StoredProgress[] {
-  const first = Date.now() - progress.length;
-  return [...progress]
+/** The same resume points as if they were watched just after `now`, still in their order. */
+const asWatchedNow = (progress: StoredProgress[], now: number): StoredProgress[] =>
+  [...progress]
     .sort((a, b) => a.last_watched - b.last_watched)
-    .map((row, i) => ({ ...row, last_watched: first + i + 1 }));
-}
+    .map((row, i) => ({ ...row, last_watched: now + i + 1 }));
 
 /**
- * Adds a history to a profile. Resolves to what the profile then has of it, or to null when
- * something did not arrive.
+ * Adds a history to a profile. Resolves to false when something did not arrive.
  *
  * Nuvio silently skips a resume point when the profile watched, finished or removed the title
  * after it. Such a point is sent again as if it was watched now, unless its own history finished
- * the title later: then nobody needs it any more.
+ * the title later: then nobody needs it any more. `later` hears the last such date beforehand.
+ * What the profile has watched after `until` is newer than the history and stays, unless it is
+ * where `others` stopped: then another device sent that along, and nobody watched it here.
  */
 async function giveCloudHistory(
   slot: number,
   accountId: string,
   history: CloudHistory,
-): Promise<CloudHistory | null> {
+  { until = Infinity, others = [] as StoredProgress[], later = (_until: number) => {} } = {},
+): Promise<boolean> {
+  const foreign = new Map(others.map((row) => [coordinate(row), row]));
+  const isNewer = (stop: StoredProgress) => {
+    const other = foreign.get(coordinate(stop));
+    return stop.last_watched > until && !(other && isSameStop(other, stop));
+  };
   const finished = new Map(history.watched.map((row) => [coordinate(row), watchedTime(row)]));
   const isOpen = (row: StoredProgress) => (finished.get(coordinate(row)) ?? -1) < row.last_watched;
   const missing = async (): Promise<CloudHistory | null> => {
     const held = await readCloudHistory(slot, accountId);
     if (!held) return null;
     const ticked = new Map(held.watched.map((row) => [coordinate(row), watchedTime(row)]));
-    const stopped = new Map(held.progress.map((row) => [coordinate(row), row.position]));
+    const stopped = new Map(held.progress.map((row) => [coordinate(row), row]));
     return {
-      watched: history.watched.filter((row) => ticked.get(coordinate(row)) !== watchedTime(row)),
+      watched: history.watched.filter((row) => {
+        const date = ticked.get(coordinate(row));
+        return date !== watchedTime(row) && !(date && date > until);
+      }),
       progress: history.progress.filter((row) => {
-        const position = stopped.get(coordinate(row)) ?? Infinity;
-        return Math.abs(position - row.position) >= SMALLEST_MOVE_MS;
+        const stop = stopped.get(coordinate(row));
+        return !stop || (!isSameStop(stop, row) && !isNewer(stop));
       }),
     };
   };
 
   let late = await missing();
-  if (!late || !(await addToCloudHistory(slot, late))) return null;
+  if (late && !late.watched.length && !late.progress.length) return true;
+  if (!late || !(await addToCloudHistory(accountId, slot, late))) return false;
   late = await missing();
-  const again = asWatchedNow(late?.progress.filter(isOpen) ?? []);
+  const again = late?.progress.filter(isOpen) ?? [];
   if (again.length) {
-    if (!(await addToCloudHistory(slot, { watched: [], progress: again }))) return null;
+    const now = Date.now();
+    later(now + again.length);
+    const progress = asWatchedNow(again, now);
+    if (!(await addToCloudHistory(accountId, slot, { watched: [], progress }))) return false;
     late = await missing();
   }
-  if (!late || late.watched.length || late.progress.some(isOpen)) return null;
-  const leftOut = new Set(late.progress);
-  return { ...history, progress: history.progress.filter((row) => !leftOut.has(row)) };
+  return !!late && !late.watched.length && !late.progress.some(isOpen);
 }
 
-const DELETE_PAUSES_MS = [0, 1000, 4000];
+/** What has to be known of somebody's history to tell it from the one of another profile. */
+export type NuvioHistoryOf = {
+  /** Every title in it, as `coordinate` writes it. */
+  stops: string[];
+  ticks: string[];
+  /** The rows of the titles that the other one knows as well. */
+  both: CloudHistory;
+};
 
-/** Removes what the other profile has watched from this one, except what is its own as well. */
-async function takeCloudHistory(
-  slot: number,
-  others: CloudHistory,
-  own: CloudHistory,
-): Promise<void> {
-  const notOwn = <T extends NuvioCoordinate>(rows: T[], ownRows: T[]) => {
-    const kept = new Set(ownRows.map(coordinate));
-    return rows.filter((row) => !kept.has(coordinate(row)));
-  };
-  const stops = notOwn(others.progress, own.progress).map((row) => row.progress_key);
-  const ticks = notOwn(others.watched, own.watched);
-  for (const pause of DELETE_PAUSES_MS) {
-    if (pause) await new Promise((resolve) => setTimeout(resolve, pause));
-    if (
-      (await sendRows("sync_delete_watch_progress", slot, "p_keys", stops)) &&
-      (await sendRows("sync_delete_watched_items", slot, "p_keys", ticks))
-    )
-      return;
-  }
-  console.error(`[nuvio-sync] slot ${slot} still has the other profile's history as well`);
+/** What two profiles have watched, and what a note about it has to say. */
+export async function readNuvioHistories(slotA: number, slotB: number, accountId: string) {
+  const [a, b] = await Promise.all([slotA, slotB].map((slot) => readCloudHistory(slot, accountId)));
+  if (!a || !b) return null;
+  return [
+    [a, b],
+    [b, a],
+  ].map(([history, other]) => {
+    const known = new Set([...other.watched, ...other.progress].map(coordinate));
+    const isKnown = (row: NuvioCoordinate) => known.has(coordinate(row));
+    const note: NuvioHistoryOf = {
+      stops: history.progress.map(coordinate),
+      ticks: history.watched.map(coordinate),
+      both: {
+        watched: history.watched.filter(isKnown),
+        progress: history.progress.filter(isKnown),
+      },
+    };
+    return { history, note };
+  });
 }
 
 /**
- * The first half of a swap: two profiles get each other's history and keep their own, so nothing
- * is lost whatever happens next. `finish` then takes the old history from each, `undo` the new
- * one. Resolves to null, with each as it was, when something did not arrive.
- *
- * After `finish` it is too late for `undo`: Nuvio does not take back what was just deleted.
+ * Two profiles get each other's history and keep their own, so nothing is lost whatever happens
+ * next. Resolves to false when something did not arrive. `settleNuvioHistories` then leaves each
+ * with one of them.
  */
 export async function shareNuvioHistories(
   slotA: number,
   slotB: number,
-): Promise<{ finish: () => Promise<void>; undo: () => Promise<void> } | null> {
-  const accountId = getNuvioAccountId();
-  if (!isNuvioSignedIn() || !accountId || slotA === slotB) return null;
-  const [a, b] = await Promise.all([
-    readCloudHistory(slotA, accountId),
-    readCloudHistory(slotB, accountId),
+  accountId: string,
+  [a, b]: { history: CloudHistory }[],
+  later: (until: number) => void,
+): Promise<boolean> {
+  const given = await Promise.all([
+    giveCloudHistory(slotA, accountId, b.history, { later }),
+    giveCloudHistory(slotB, accountId, a.history, { later }),
   ]);
-  if (!a || !b) return null;
+  return given.every(Boolean);
+}
 
-  const give = async (forA: CloudHistory, forB: CloudHistory) => {
-    const [inA, inB] = await Promise.all([
-      giveCloudHistory(slotA, accountId, forA),
-      giveCloudHistory(slotB, accountId, forB),
-    ]);
-    if (!inA || !inB) return null;
-    return async () => {
-      await Promise.all([takeCloudHistory(slotA, forB, inA), takeCloudHistory(slotB, forA, inB)]);
-    };
-  };
-  const undo = async () => {
-    const takeBack = await give(a, b);
-    if (takeBack) await takeBack();
-    else console.error("[nuvio-sync] two profiles may have each other's history as well");
-  };
-  const finish = await give(b, a);
-  if (finish) return { finish, undo };
-  await undo();
-  return null;
+/** A place, whose history belongs there, and whose was added to it. No `slot`: they are gone. */
+type SettledPlace = { slot?: number; own: NuvioHistoryOf; others: NuvioHistoryOf };
+
+/**
+ * Leaves two profiles with their own histories after `shareNuvioHistories`. First they get back
+ * what the other's had taken the place of; then what only the other one watched goes, once the
+ * other one has it. What was watched after `until` stays. Resolves to false when it is not done.
+ */
+export async function settleNuvioHistories(
+  places: SettledPlace[],
+  accountId: string,
+  until: number,
+): Promise<boolean> {
+  const read = await Promise.all(
+    places.map(async ({ slot, own, others }) => {
+      if (!slot) return undefined;
+      const known = { until, others: others.both.progress };
+      if (!(await giveCloudHistory(slot, accountId, own.both, known))) return null;
+      return readCloudHistory(slot, accountId);
+    }),
+  );
+  if (read.includes(null)) return false;
+  const taken = await Promise.all(
+    places.map(async ({ slot, own, others }, i) => {
+      const [here, there] = [read[i], read[1 - i]];
+      if (!slot || !here) return true;
+      // What the other one has at the other place. Nothing has to be left with somebody who is gone.
+      const theirs = (known: string[], held: NuvioCoordinate[] | undefined) => {
+        const holds = held && new Set(held.map(coordinate));
+        return new Set(holds ? known.filter((name) => holds.has(name)) : known);
+      };
+      // They need no place in something that they have finished since.
+      const stops = theirs(others.stops, there ? [...there.progress, ...there.watched] : undefined);
+      const ticks = theirs(others.ticks, there?.watched);
+      const ownTicks = new Set(own.ticks);
+      const ownStops = new Map(own.both.progress.map((row) => [coordinate(row), row]));
+      const foreignStops = here.progress.filter((row) => {
+        const name = coordinate(row);
+        const mine = ownStops.get(name);
+        return stops.has(name) && !(mine && isSameStop(mine, row)) && row.last_watched <= until;
+      });
+      // A finished resume point makes Nuvio tick the title, so one of the other can have done that.
+      const foreignTicks = here.watched.filter((row) => {
+        const name = coordinate(row);
+        return (
+          (ticks.has(name) || stops.has(name)) && !ownTicks.has(name) && watchedTime(row) <= until
+        );
+      });
+      const names = foreignStops.map((row) => row.progress_key);
+      return (
+        (await sendRows(accountId, "sync_delete_watch_progress", slot, "p_keys", names)) &&
+        (await sendRows(accountId, "sync_delete_watched_items", slot, "p_keys", foreignTicks))
+      );
+    }),
+  );
+  return taken.every(Boolean);
 }

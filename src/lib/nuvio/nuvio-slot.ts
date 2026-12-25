@@ -49,14 +49,21 @@ export function removeNames(goes: (name: string) => boolean): void {
   syncDurableStore();
 }
 
-/** Writes all of it, `null` for a name that goes. */
+/** Writes all of it, `null` for a name that goes. One that has no room does not stop the others. */
 function store(entries: ReadonlyMap<string, string | null>): void {
+  let failed: unknown;
   // Everything out first: a storage that is almost full has room for it only once.
   for (const name of entries.keys()) localStorage.removeItem(name);
-  for (const [name, value] of entries) if (value !== null) localStorage.setItem(name, value);
+  for (const [name, value] of entries)
+    try {
+      if (value !== null) localStorage.setItem(name, value);
+    } catch (err) {
+      failed ??= err;
+    }
   syncDurableStore();
   // As another window would hear it, for those that keep a copy in memory.
   for (const key of entries.keys()) window.dispatchEvent(new StorageEvent("storage", { key }));
+  if (failed) throw failed;
 }
 
 /**
@@ -76,9 +83,8 @@ export function clearNuvioSlot(slot: number): void {
 const STAYS = /^harbor\.(?:nuvio\.library|watchlist)\./;
 
 /**
- * Two profiles change slots. What this PC keeps for them is read now, because the cloud's part of
- * the change writes here as well; `move` gives each its own under the new slot, `undo` puts back
- * what was read.
+ * Two profiles change slots. What this PC keeps for them is read now; `move` gives each its own
+ * under the new slot, or throws when there is no room for it, and `undo` puts back what was read.
  */
 export function changeOfNuvioSlots(a: number, b: number): { move: () => void; undo: () => void } {
   const account = getNuvioAccountId();
@@ -100,5 +106,12 @@ export function changeOfNuvioSlots(a: number, b: number): { move: () => void; un
       after.set(moved, waits ? remapPendingChangesProfileId(value, to) : value);
     }
   }
-  return { move: () => store(after), undo: () => store(before) };
+  const undo = () => {
+    try {
+      store(before);
+    } catch (err) {
+      console.error("[nuvio] something had no room any more where it was before", err);
+    }
+  };
+  return { move: () => store(after), undo };
 }

@@ -20,6 +20,7 @@ type Profile = {
   listed: Map<string, object>;
   pin: string | null;
   named: boolean;
+  id: string;
 };
 
 const webFetch = globalThis.fetch;
@@ -68,6 +69,7 @@ const refused = (message: string) => Response.json({ message }, { status: 400 })
  */
 export function nuvioFamily(pins: { one?: string; two?: string } = {}) {
   inNuvio([], []);
+  let made = 0;
   const empty = (name: string, pin?: string): Profile => ({
     about: {
       name,
@@ -83,6 +85,7 @@ export function nuvioFamily(pins: { one?: string; two?: string } = {}) {
     listed: new Map(),
     pin: pin ?? null,
     named: true,
+    id: `id-${++made}`,
   });
   const profiles: Record<number, Profile> = {
     1: empty("One", pins.one),
@@ -91,9 +94,9 @@ export function nuvioFamily(pins: { one?: string; two?: string } = {}) {
   const people = () =>
     Object.entries(profiles)
       .filter(([, { named }]) => named)
-      .map(([place, { about, pin }]) => ({
+      .map(([place, { about, pin, id }]) => ({
         ...about,
-        id: `id-${place}`,
+        id,
         user_id: account,
         profile_index: Number(place),
         pin_enabled: pin !== null,
@@ -112,6 +115,8 @@ export function nuvioFamily(pins: { one?: string; two?: string } = {}) {
     pictures,
     /** Whether the server answers a request, counted from 1; "lost" is done all the same. */
     answers: (_request: number, _command: string): boolean | "lost" => true,
+    /** Whether the server hears a command and says no. */
+    refuses: (_command: string): boolean => false,
     /** Who has which place in the account. */
     get names() {
       return Object.fromEntries(people().map(({ profile_index, name }) => [profile_index, name]));
@@ -147,6 +152,20 @@ export function nuvioFamily(pins: { one?: string; two?: string } = {}) {
     /** Whether this PC has the newest key to renew its sign-in; an older one soon signs it out. */
     knowsThisPc: () => loadNuvioState().session?.refresh_token === renewedBy,
     pin: (place: number) => profiles[place].pin,
+    /** How often a wrong PIN was tried; the server closes the profile after five. */
+    wrongPins: 0,
+    /** Somebody chooses another PIN on another device. */
+    choosePin(place: number, pin: string) {
+      profiles[place].pin = pin;
+    },
+    /** Another device lets the first two change places, with all that is theirs. */
+    exchange() {
+      const [one, two] = [profiles[1], profiles[2]];
+      [profiles[1], profiles[2]] = [
+        { ...two, id: one.id },
+        { ...one, id: two.id },
+      ];
+    },
     tick(place: number, name: string, hoursAgo: number) {
       const watched_at = Date.now() - hoursAgo * 60 * MINUTE;
       const row = { ...rowOf(name), content_type: "movie", title: name, watched_at };
@@ -230,7 +249,11 @@ export function nuvioFamily(pins: { one?: string; two?: string } = {}) {
         profile.pin = body.p_pin ?? null;
         return done();
       case "verify_profile_pin":
-        return Response.json([{ unlocked: body.p_pin === profile.pin, retry_after_seconds: 0 }]);
+        // Without a PIN every one is right.
+        if (profile.pin && body.p_pin !== profile.pin) family.wrongPins += 1;
+        return Response.json([
+          { unlocked: !profile.pin || body.p_pin === profile.pin, retry_after_seconds: 0 },
+        ]);
       case "sync_pull_watched_items":
         return Response.json(rows(profile.marks));
       case "sync_pull_watch_progress":
@@ -291,6 +314,7 @@ export function nuvioFamily(pins: { one?: string; two?: string } = {}) {
     if (!answers) return new Response("", { status: 503 });
     const signedIn = new Headers(init?.headers).get("Authorization") === `Bearer ${key}`;
     if (!signedIn && command !== "token") return new Response("", { status: 401 });
+    if (family.refuses(command)) return refused("No");
     if (picture) pictures.push(await (init!.body as Blob).text());
     const answer = picture ? Response.json({}) : await server(address, init);
     if (answers === "lost") throw new TypeError("Failed to fetch");

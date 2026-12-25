@@ -44,10 +44,10 @@ test("each takes the own place in a film along that both have begun", async () =
 
 test("a place in something that the other one has finished or removed since moves as well", async () => {
   const family = nuvioFamily();
-  family.stop(1, "tt5_s1e2", 10, 48);
-  family.tick(2, "tt5_s1e2", 24);
   family.stop(1, "tt8", 30, 47);
   family.remove(2, "tt8", 24);
+  family.stop(1, "tt5_s1e2", 10, 48);
+  family.tick(2, "tt5_s1e2", 24);
 
   assert.equal(await transferPrimaryNuvioProfile(2), true);
   assert.deepEqual(family.of(2).stopped, { tt5_s1e2: 10, tt8: 30 });
@@ -193,17 +193,27 @@ test("a connection that is lost on the way takes nothing out of the account", as
   }
 });
 
-test("a change of places that the account could not confirm is taken back", async (t) => {
+test("a change of places that the account could not confirm at once is finished", async (t) => {
   quiet(t);
-  const family = nuvioFamily();
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const family = watchedByBoth();
+  const before = [family.of(1), family.of(2)];
   let pushed = 0;
-  // Its answer gets lost, and the account does not say either who is where now.
+  let silent = 0;
+  // Its answer gets lost, and for a while the account does not say either who is where now.
   family.answers = (_, command) => {
     if (command === "sync_push_profiles") return ++pushed > 1 || "lost";
-    return command !== "sync_pull_profiles" || pushed !== 1;
+    return command !== "sync_pull_profiles" || pushed !== 1 || ++silent > 2;
   };
-  assert.equal(await transferPrimaryNuvioProfile(2), false);
-  assert.deepEqual(family.names, { 1: "One", 2: "Two" });
+  let done: boolean | null = null;
+  void transferPrimaryNuvioProfile(2).then((answer) => (done = answer));
+  while (done === null) {
+    await new Promise(setImmediate);
+    t.mock.timers.tick(5000);
+  }
+  assert.equal(done, true);
+  assert.deepEqual(family.names, { 1: "Two", 2: "One" });
+  assert.deepEqual([family.of(2), family.of(1)], before);
 });
 
 test("a change of places that fails leaves what another device did meanwhile", async (t) => {
