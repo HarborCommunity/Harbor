@@ -82,10 +82,11 @@ const exchangeOf =
       return p;
     });
 
-/** What is needed to finish, about who was at place 1 and who was at the other one, in this order. */
-type Note = {
-  place: number;
-  people: Pair<NuvioProfile>;
+/** Who was at place 1 and who was at the other one, in this order. */
+type Two = { place: number; people: Pair<NuvioProfile> };
+
+/** What is needed to finish, about the two as they were before. */
+type Note = Two & {
   histories: Pair<NuvioHistoryOf>;
   /** Whether they have changed places in what this PC keeps, and in the account as last heard. */
   here: boolean;
@@ -131,51 +132,60 @@ const at = (profiles: NuvioProfile[], place: number) =>
   profiles.find((p) => p.profile_index === place);
 
 /** The two rows as they are now. A row that was made since belongs to somebody else. */
-const rowsOf = ({ place, people }: Note, profiles: NuvioProfile[]) =>
+const rowsOf = ({ place, people }: Two, profiles: NuvioProfile[]) =>
   [1, place].map((where, i) => {
     const row = at(profiles, where);
     return row?.id === people[i].id ? row : undefined;
   });
 
 const LOOKS = ["name", "avatar_color_hex", "avatar_id", "avatar_url"] as const;
+/** The account knows nothing of a picture that is only on this PC. */
+const lookOf = (person: NuvioProfile, look: (typeof LOOKS)[number]) =>
+  (look === "avatar_url" ? person[look]?.match(/^https?:.*/)?.[0] : person[look]) || null;
 const likeness = (row: NuvioProfile | undefined, person: NuvioProfile) =>
-  row ? LOOKS.filter((look) => (row[look] || null) === (person[look] || null)).length : 0;
+  row ? LOOKS.filter((look) => lookOf(row, look) === lookOf(person, look)).length : 0;
 
 /** Whether the two are in each other's place in a list; `otherwise` when their looks do not say. */
-function changedPlaces(note: Note, profiles: NuvioProfile[], otherwise: boolean): boolean {
-  const [first, second] = rowsOf(note, profiles);
-  const [one, two] = note.people;
+function changedPlaces(of: Two, profiles: NuvioProfile[], otherwise: boolean): boolean {
+  const [first, second] = rowsOf(of, profiles);
+  const [one, two] = of.people;
   const asBefore = likeness(first, one) + likeness(second, two);
   const changed = likeness(first, two) + likeness(second, one);
   return changed === asBefore ? otherwise : changed > asBefore;
 }
 
 /** They change places in what this PC keeps. `false` when the storage has no room for it. */
-function moveHere(account: string, note: Note, changed: boolean, shown: ProfilesChange): boolean {
-  if (note.here === changed) return true;
-  const { place } = note;
+function changeHere(two: Two, shown: ProfilesChange, writeDown = () => {}): boolean {
+  const { place } = two;
   const kept = changeOfNuvioSlots(1, place);
   try {
     kept.move();
-    keep(account, { ...note, here: changed });
+    writeDown();
   } catch (err) {
     console.error("[nuvio] this PC has no room to let two profiles change places", err);
     kept.undo();
     return false;
   }
-  note.here = changed;
   // Neither of them is a child: one was the first profile, and a child cannot become it.
   for (const where of [1, place]) localStorage.removeItem(`harbor.nuvio.kid.${where}`);
   changeNuvioSessionPlaces(1, place);
   const { profiles, activeProfileIndex } = loadNuvioState();
   const list = shown(profiles);
   // Somebody new has one of the places: what is there now belongs to the one who had it before.
-  rowsOf(note, list).forEach((row, i) => row ?? clearNuvioSlot([1, place][i]));
+  rowsOf(two, list).forEach((row, i) => row ?? clearNuvioSlot([1, place][i]));
   updateNuvioState({
     profiles: list,
     activeProfileIndex: { 1: place, [place]: 1 }[activeProfileIndex] ?? activeProfileIndex,
   });
   return true;
+}
+
+/** The same for two with a note: they are where it says from now on. */
+function moveHere(account: string, note: Note, changed: boolean, shown: ProfilesChange): boolean {
+  if (note.here === changed) return true;
+  const moved = changeHere(note, shown, () => keep(account, { ...note, here: changed }));
+  if (moved) note.here = changed;
+  return moved;
 }
 
 function tellEverybody(): void {
@@ -189,6 +199,21 @@ function tellEverybody(): void {
     window.dispatchEvent(new CustomEvent(event));
 }
 
+/** Two who changed places on another device, where nobody could write a note for this one. */
+function followAnotherDevice(before: NuvioProfile[], profiles: NuvioProfile[]): void {
+  const one = at(before, 1);
+  for (const two of one ? before.filter((p) => p !== one) : []) {
+    const both: Two = { place: two.profile_index, people: [one!, two] };
+    if (!changedPlaces(both, profiles, false)) continue;
+    const sure = rowsOf(both, profiles).every(
+      (row, i) => !row || likeness(row, both.people[1 - i]) === LOOKS.length,
+    );
+    if (sure && changeHere(both, () => profiles)) return tellEverybody();
+    // Somebody has another name as well, or there is no room. Then no PIN from before counts.
+    for (const place of [1, both.place]) forgetWhoOpenedNuvio(place);
+  }
+}
+
 /** Whoever is at a place finds what is their own there, whichever answer of the account says so. */
 function hear(profiles: NuvioProfile[]): void {
   const account = getNuvioAccountId();
@@ -198,7 +223,7 @@ function hear(profiles: NuvioProfile[]): void {
   if (note) {
     const changed = changedPlaces(note, profiles, note.here);
     if (changed !== note.here && moveHere(account, note, changed, () => profiles)) tellEverybody();
-  }
+  } else followAnotherDevice(before, profiles);
   for (const place of leftPlaces(before, profiles)) forgetWhoOpenedNuvio(place);
 }
 

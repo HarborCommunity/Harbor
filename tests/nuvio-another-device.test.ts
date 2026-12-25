@@ -17,6 +17,7 @@ const { loadNuvioState, updateNuvioState } = await import("../src/lib/nuvio/nuvi
 
 const PINS = { one: "1111", two: "2222" };
 const searches = (place: number) => `harbor.search.recent.nuvio-${place}`;
+const picture = (place: number) => `harbor.nuvio.local-avatar.${place}`;
 const things = (place: number) => localStorage.getItem(searches(place));
 
 /** One and Two on this PC: both were open since it started, and Two is open now. */
@@ -123,4 +124,107 @@ test("the first new profile of an account without any does not take the place of
   assert.deepEqual(of.names, { 1: "Primary", 2: "Child", 3: "Guest" });
   assert.equal(await updateNuvioProfile(1, { name: "Me" }), true);
   assert.deepEqual(of.names, { 1: "Me", 2: "Child", 3: "Guest" });
+});
+
+test("two who changed places on another device have done so here", async (t) => {
+  const of = await family(t);
+  localStorage.setItem(picture(2), "data:image/png;base64,Two");
+  Object.assign(of.about(1), { avatar_id: "one.png" });
+  await pullNuvioProfiles();
+  let told = 0;
+  const count = () => (told += 1);
+  window.addEventListener("harbor:active-profile-changed", count);
+  of.exchange();
+  await pullNuvioProfiles();
+  // What is there now stays as it is.
+  await pullNuvioProfiles();
+  window.removeEventListener("harbor:active-profile-changed", count);
+  assert.equal(told, 1);
+  assert.deepEqual(shown(), { names: { 1: "Two", 2: "One" }, open: 1 });
+  assert.deepEqual([things(1), things(2)], ["Two", "One"]);
+  assert.deepEqual(
+    [await opensHere(1), await opensHere(2)],
+    [
+      [false, true],
+      [true, false],
+    ],
+  );
+  assert.deepEqual(
+    [session(1), session(2)],
+    [
+      [true, "2222"],
+      [true, "1111"],
+    ],
+  );
+  const [two, one] = loadNuvioState().profiles;
+  assert.deepEqual([two.avatar_url, one.avatar_id], ["data:image/png;base64,Two", "one.png"]);
+  assert.deepEqual(
+    [localStorage.getItem(picture(1)), localStorage.getItem(picture(2))],
+    ["data:image/png;base64,Two", null],
+  );
+});
+
+test("a child that became the first one on another device is none here", async (t) => {
+  const of = await family(t);
+  localStorage.setItem("harbor.nuvio.kid.2", '{"age":7}');
+  of.exchange();
+  await pullNuvioProfiles();
+  assert.deepEqual([nuvioKidOf(1), nuvioKidOf(2)], [null, null]);
+  assert.equal(localStorage.getItem("harbor.nuvio.kid.1"), null);
+});
+
+test("who became the first one keeps the own things when the other one is removed too", async (t) => {
+  const of = await family(t);
+  of.exchange();
+  of.leave(2);
+  await pullNuvioProfiles();
+  assert.deepEqual(shown(), { names: { 1: "Two" }, open: 1 });
+  assert.deepEqual([things(1), things(2)], ["Two", null]);
+  assert.deepEqual(
+    [await opensHere(1), session(1)],
+    [
+      [false, true],
+      [true, "2222"],
+    ],
+  );
+  assert.deepEqual([await opensHere(2), session(2)], unknown);
+});
+
+test("no kept PIN opens a place when it is not sure who is there", async (t) => {
+  const of = await family(t);
+  of.exchange();
+  of.about(2).name = "New";
+  await pullNuvioProfiles();
+  for (const place of [1, 2])
+    assert.deepEqual([await opensHere(place), session(place)], unknown, `place ${place}`);
+  // The account still opens both.
+  assert.equal((await verifyNuvioPin(2, "1111")).unlocked, true);
+});
+
+test("without room for the change no kept PIN opens the other one", async (t) => {
+  const of = await family(t);
+  of.exchange();
+  const { setItem } = window.Storage.prototype;
+  t.mock.method(window.Storage.prototype, "setItem", function (this: Storage, name, value) {
+    if (name === searches(1)) throw new Error("The storage is full");
+    setItem.call(this, name, value);
+  });
+  await pullNuvioProfiles();
+  for (const place of [1, 2])
+    assert.deepEqual([await opensHere(place), session(place)], unknown, `place ${place}`);
+});
+
+test("no kept PIN opens a place after two changes that are heard of at once", async (t) => {
+  const of = await family(t);
+  of.join(3, "Three");
+  of.about(3).avatar_color_hex = "#43A047";
+  await pullNuvioProfiles();
+  of.exchange();
+  const [two, three] = [{ ...of.about(1) }, { ...of.about(3) }];
+  Object.assign(of.about(1), three);
+  Object.assign(of.about(3), two);
+  await pullNuvioProfiles();
+  assert.deepEqual(shown().names, { 1: "Three", 2: "One", 3: "Two" });
+  for (const place of [1, 2, 3])
+    assert.deepEqual([await opensHere(place), session(place)], unknown, `place ${place}`);
 });
