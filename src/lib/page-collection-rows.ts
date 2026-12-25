@@ -4,6 +4,7 @@ import {
   useCollections,
   type Collection,
 } from "@/lib/collections";
+import { durableSetItem } from "@/lib/durable-store";
 import { type MembershipProfile, type MembershipResult } from "@/lib/membership-operations";
 
 const KEY = "harbor.pagecollrows.v1";
@@ -57,7 +58,7 @@ function load(): Store {
 function commit(next: Store): void {
   cache = next;
   try {
-    localStorage.setItem(KEY, JSON.stringify(cache));
+    durableSetItem(KEY, JSON.stringify(cache));
   } catch {}
   for (const s of subs) s();
 }
@@ -141,7 +142,7 @@ export function setCollectionOnPageWithResult(request: {
     ? [...next[page], collectionId]
     : next[page].filter((id) => id !== collectionId);
   try {
-    localStorage.setItem(KEY, JSON.stringify({ ...stored, ...next }));
+    durableSetItem(KEY, JSON.stringify({ ...stored, ...next }));
   } catch {
     return { status: "error", reason: "storage-failed" };
   }
