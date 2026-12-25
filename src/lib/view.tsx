@@ -4,6 +4,7 @@ import type { SectionId } from "@/views/settings/shared";
 import type { EsportsMatch } from "./sports/esports-feeds";
 import {
   navigateUnderPreview,
+  playerKey,
   previewPageStack,
   withoutPlayback,
   withoutTrailingPlayers,
@@ -1616,12 +1617,10 @@ export function ViewProvider({ children }: { children: ReactNode }) {
       setNavStack((cur) => {
         const top = cur[cur.length - 1];
         if (top.kind !== "player") return cur;
-        // It is the same player, so what comes next plays in the window that one has.
+        // The same player goes on in the window it has. With another one that window goes.
         const { pipDocked } = top.src;
-        return [
-          ...cur.slice(0, -1),
-          { kind: "player", src: pipDocked ? { ...src, pipDocked } : src },
-        ];
+        const goesOn = pipDocked && playerKey(top.src) === playerKey(src);
+        return [...cur.slice(0, -1), { kind: "player", src: goesOn ? { ...src, pipDocked } : src }];
       }, false);
     },
     [setNavStack],

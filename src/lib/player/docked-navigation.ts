@@ -14,6 +14,11 @@ export function withoutPlayback(stack: Frame[]): Frame[] {
   return stack.slice(0, end);
 }
 
+/** What has another key gets a player of its own. All live channels share one. */
+export function playerKey({ meta }: PlayerSrc): string {
+  return meta.id.startsWith("iptv:") ? "player-live" : `player-${meta.id}`;
+}
+
 /** Channel navigation changes the stream, not the preview's current presentation. */
 export function preservePreviewMode(previous: PlayerSrc, next: PlayerSrc): PlayerSrc {
   if (previous.sportsDocked === undefined && previous.pipDocked === undefined) return next;

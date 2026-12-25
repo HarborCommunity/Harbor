@@ -705,6 +705,22 @@ test("a film in a window of its own leaves the pages before it, not the search f
   }
 });
 
+// Files on the disk that Harbor knows no title of have an id each, and with it a player each.
+test("a film that gets a player of its own begins in Harbor, not in the window of the one before", async () => {
+  const h = harness();
+  try {
+    const now = await openApp(h);
+    const file = (id: string) => ({ url: `C:/${id}`, meta: { id, type: "movie", name: id } });
+    await React.act(() => now().openPlayer(file("local:1")));
+    await React.act(() => now().setPipDocked(true));
+    assert.equal(now().topKind, "home");
+    await React.act(() => now().replacePlayerSrc(file("local:2")));
+    assert.deepEqual([now().topKind, now().player.url], ["player", "C:/local:2"]);
+  } finally {
+    await h.dispose();
+  }
+});
+
 test("card and row actions stay stable across navigation while view consumers update", async () => {
   const h = harness();
   try {

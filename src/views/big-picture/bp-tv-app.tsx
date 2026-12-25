@@ -38,6 +38,7 @@ import { PublicMetaDbProvider } from "@/lib/publicmetadb/provider";
 import { LetterboxdProvider } from "@/lib/stremboxd/provider";
 import { startMarksRetry } from "@/lib/stremio-marks-retry";
 import { startWriteQueueFlusher } from "@/lib/stremio-write-queue";
+import { playerKey } from "@/lib/player/docked-navigation";
 import { TogetherProvider } from "@/lib/together/provider";
 import { TopRankModalProvider } from "@/lib/top-rank-modal";
 import { TraktProvider } from "@/lib/trakt/provider";
@@ -140,10 +141,7 @@ function BpTvRoot() {
       <ListToastHost />
       {player && (
         <Suspense fallback={null}>
-          <PlayerView
-            key={player.meta.id.startsWith("iptv:") ? "player-live" : `player-${player.meta.id}`}
-            src={player}
-          />
+          <PlayerView key={playerKey(player)} src={player} />
         </Suspense>
       )}
       <Suspense fallback={null}>

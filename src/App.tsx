@@ -51,6 +51,7 @@ import { startMaintenance, subscribeMemoryPressure } from "@/lib/maintenance";
 import { startupMarkOnce } from "@/lib/startup-trace";
 import { MiddleClickScroll } from "@/lib/use-middle-click-scroll";
 import { exitWindowFullscreenOnPlayerClose, toggleWindowFullscreen } from "@/lib/fullscreen-state";
+import { playerKey } from "@/lib/player/docked-navigation";
 import { useWholeWindow } from "@/lib/player/use-whole-window";
 import { flushCloudSync } from "@/views/player/hooks/use-stremio-sync";
 import { flushDurableStore } from "@/lib/durable-store";
@@ -2485,10 +2486,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
         <GameLibraryDock visible={quickLibraryVisible && !gamesTop} />
         {player && (
           <Suspense fallback={null}>
-            <PlayerView
-              key={player.meta.id.startsWith("iptv:") ? "player-live" : `player-${player.meta.id}`}
-              src={player}
-            />
+            <PlayerView key={playerKey(player)} src={player} />
           </Suspense>
         )}
         {bigPicture && (
