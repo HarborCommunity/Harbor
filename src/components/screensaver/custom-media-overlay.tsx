@@ -205,7 +205,7 @@ function MediaLayer({
 }) {
   const ref = useRef<HTMLVideoElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
-  const [small, setSmall] = useState(() => window.innerWidth <= 1280);
+  const [small, setSmall] = useState(false);
   const src = screensaverMediaSrc(item.path, item.kind, small);
   const callbacks = useRef({ onFail });
   callbacks.current = { onFail };

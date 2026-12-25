@@ -1016,18 +1016,21 @@ test("large gallery art retries w1280 once and reduced motion disables still ani
   assert.deepEqual(x.failed, []);
 });
 
-test("small screens start at w1280 and only still images drift", async (t) => {
-  const x = saverFixture(t, [{ ...photo, path: "https://image.tmdb.org/t/p/w780/photo.jpg" }]);
-  await x.show();
-  const img = document.querySelector("img");
-  assert.match(img.src, /w1280/);
-  await x.fire(img, "load");
-  assert.match(img.style.animation, /300s/);
-  assert.equal(
-    document.querySelector("[data-screensaver]").classList.contains("pointer-events-none"),
-    false,
-  );
-});
+for (const width of [720, 1280, 2560, 3840]) {
+  test(`gallery art starts at original resolution and drifts at width ${width}`, async (t) => {
+    const x = saverFixture(t, [{ ...photo, path: "https://image.tmdb.org/t/p/w780/photo.jpg" }]);
+    window.innerWidth = width;
+    await x.show();
+    const img = document.querySelector("img");
+    assert.equal(img.src, "https://image.tmdb.org/t/p/original/photo.jpg");
+    await x.fire(img, "load");
+    assert.match(img.style.animation, /300s/);
+    assert.equal(
+      document.querySelector("[data-screensaver]").classList.contains("pointer-events-none"),
+      false,
+    );
+  });
+}
 
 test("desktop black mode covers a portaled dialog, keeps its clock visible and restores focus", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
