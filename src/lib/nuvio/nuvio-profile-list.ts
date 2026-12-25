@@ -36,6 +36,8 @@ let changes = 0;
 const seen = ({ held, waiting }: typeof line) =>
   waiting.reduce((profiles, change) => change(profiles), held);
 
+const isChanging = (account: string | null) => line.account === account && line.waiting.length > 0;
+
 const tell = (event: string, detail?: unknown) =>
   window.dispatchEvent(new CustomEvent(event, { detail }));
 
@@ -86,6 +88,9 @@ export async function askNuvioProfiles(
     }
     const profiles = (await res.json()) as NuvioProfile[];
     if (!Array.isArray(profiles) || getNuvioAccountId() !== account) return null;
+    // The first one cannot be removed, so whoever had somebody still has.
+    const before = isChanging(account) ? line.held : loadNuvioState().profiles;
+    if (profiles.length === 0 && before.length > 0) return null;
     return profiles.sort((a, b) => a.profile_index - b.profile_index);
   } catch (err) {
     console.error("[nuvio] failed to pull profiles", err);
@@ -167,7 +172,7 @@ function show(profiles: NuvioProfile[], others: number[] = []): void {
 export async function pullNuvioProfiles(): Promise<void> {
   const account = getNuvioAccountId();
   // A change ends with the account's list. An answer from before it knows nothing about it.
-  if (line.account === account && line.waiting.length > 0) return;
+  if (isChanging(account)) return;
   const before = changes;
   const profiles = await askNuvioProfiles(account);
   if (!profiles || changes !== before) return;
@@ -216,8 +221,7 @@ export async function changeNuvioProfiles(
 ): Promise<boolean> {
   const account = getNuvioAccountId();
   if (!account || !isNuvioSignedIn()) return false;
-  if (line.account !== account || line.waiting.length === 0)
-    line = { account, held: loadNuvioState().profiles, waiting: [] };
+  if (!isChanging(account)) line = { account, held: loadNuvioState().profiles, waiting: [] };
   const mine = line;
   changes += 1;
   mine.waiting.push(preview);
