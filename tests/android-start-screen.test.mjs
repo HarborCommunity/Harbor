@@ -17,6 +17,9 @@ test("the phone project holds Android's logo until the page is there, whatever i
       `    enableEdgeToEdge()${end}    super.onCreate(savedInstanceState)${end}  }${end}}`,
       pattern,
     );
+  const logo = /getElementById\('([\w-]+)'\)/.exec(block)?.[1];
+  const page = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.ok(logo && page.includes(`id="${logo}"`), "it waits for a logo the page has");
   const limit = Number(/uptimeMillis\(\) \+ (\d+)/.exec(block)?.[1]);
   assert.ok(limit > 0 && limit < 5000, "Android calls an app stuck after five seconds");
 });
