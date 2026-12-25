@@ -336,14 +336,6 @@ test("Review 2 Issue 1: Private resume strictly isolates owner writes, reads, an
   );
 
   // 2. An explicit owner write lands in both shared and private scopes
-  saveResumeMs("tt101", 90000, 1, 1, undefined, undefined, undefined, "alice");
-  const privateAlice = mockStorage.get("harbor.resume.private.v1.alice");
-  assert.ok(
-    privateAlice && privateAlice.includes("tt101|s1e1"),
-    "Owner write must enter private profile",
-  );
-
-  // 3. Clear with acknowledged option clears only active private scope without deleting shared progress
   mockStorage.set(
     "harbor.profiles.v1",
     JSON.stringify({
@@ -355,6 +347,14 @@ test("Review 2 Issue 1: Private resume strictly isolates owner writes, reads, an
     }),
   );
   mockStorage.set("harbor.settings.shared", JSON.stringify({ cwPerProfile: true }));
+  saveResumeMs("tt101", 90000, 1, 1, undefined, undefined, undefined, "alice");
+  const privateAlice = mockStorage.get("harbor.resume.private.v1.alice");
+  assert.ok(
+    privateAlice && privateAlice.includes("tt101|s1e1"),
+    "Owner write must enter private profile",
+  );
+
+  // 3. Clear with acknowledged option clears only active private scope without deleting shared progress
   clearResume("tt101", 1, 1, { acknowledged: true });
   assert.equal(
     mockStorage.get("harbor.resume.private.v1.alice")?.includes("tt101|s1e1"),
@@ -362,7 +362,7 @@ test("Review 2 Issue 1: Private resume strictly isolates owner writes, reads, an
     "Private clear must remove from private scope",
   );
   assert.ok(
-    mockStorage.get("harbor.resume")?.includes("tt101|s1e1"),
+    mockStorage.get("harbor.resume.v1.main")?.includes("tt101|s1e1"),
     "Private clear must not delete from shared progress",
   );
 });

@@ -97,14 +97,13 @@ import { useSettings } from "@/lib/settings";
 import { useCollectionRowsForPage } from "@/lib/page-collection-rows";
 import { useContentDrag } from "@/lib/window-drag";
 import { isAdultAnime } from "@/lib/addons-store/adult-filter";
-import { absorbCloudAnimeCw } from "@/lib/anime-cw-absorb";
+import { useAnimeLibrary } from "@/lib/use-anime-library";
 import {
   ANIME_CLOUD_ID,
   cwSortKey,
   isAnimeCwItem,
   isCwAdvanceSource,
   isCwMember,
-  library,
   type LibraryItem,
 } from "@/lib/stremio";
 import {
@@ -378,7 +377,6 @@ export function AnimeView({ active = true }: { active?: boolean }) {
   const { authKey } = useAuth();
   const cwVersion = useCwDismissVersion();
   const { isConnected: simklConnected } = useSimkl();
-  const [libItems, setLibItems] = useState<LibraryItem[]>([]);
   const [simklCw, setSimklCw] = useState<LibraryItem[]>([]);
   const [simklWatchedMap, setSimklWatchedMap] = useState<Map<string, Set<string>>>(() => new Map());
   const [simklStatusMap, setSimklStatusMap] = useState<Map<string, WatchlistStatus>>(
@@ -388,26 +386,7 @@ export function AnimeView({ active = true }: { active?: boolean }) {
     () => new Map(),
   );
   const addonRows = useAnimeAddonRows(authKey);
-  useEffect(() => {
-    if (!authKey) {
-      setLibItems([]);
-      return;
-    }
-    const load = () => {
-      library(authKey)
-        .then((li) => {
-          setLibItems(li);
-          if (!hideSharedCw) absorbCloudAnimeCw(li);
-        })
-        .catch(() => setLibItems([]));
-    };
-    load();
-    const refresh = () => {
-      if (document.visibilityState === "visible") load();
-    };
-    window.addEventListener("focus", refresh);
-    return () => window.removeEventListener("focus", refresh);
-  }, [authKey, hideSharedCw]);
+  const libItems = useAnimeLibrary(authKey, hideSharedCw);
 
   useEffect(() => {
     if (!simklConnected || !settings.cwSources.simkl || hideSharedCw) {

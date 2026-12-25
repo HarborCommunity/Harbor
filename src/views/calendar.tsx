@@ -23,6 +23,7 @@ import { useProfiles } from "@/lib/profiles";
 import { library, type LibraryItem } from "@/lib/stremio";
 import { useSettings } from "@/lib/settings";
 import { useTrakt } from "@/lib/trakt/provider";
+import { useStateOf } from "@/lib/use-state-of";
 import { useSimkl } from "@/lib/simkl/provider";
 import { useScrollMemory, useView } from "@/lib/view";
 import { useSessionState } from "@/lib/session-state";
@@ -68,7 +69,6 @@ export function CalendarView({
   const [animeDub, setAnimeDub] = useSessionState("calendar.animeDub", false);
   const scrollRef = useRef<HTMLDivElement>(null);
   useScrollMemory("calendar", scrollRef, active);
-  const [libraryItems, setLibraryItems] = useState<LibraryItem[]>([]);
   const [dayModal, setDayModal] = useState<string | null>(null);
   const [configOpen, setConfigOpen] = useState(() => {
     try {
@@ -122,11 +122,9 @@ export function CalendarView({
     animeDub,
   });
 
+  const [libraryItems, setLibraryItems] = useStateOf<LibraryItem[]>(authKey, []);
   useEffect(() => {
-    if (!authKey || source !== "all") {
-      setLibraryItems([]);
-      return;
-    }
+    if (!authKey || source !== "all") return;
     let cancelled = false;
     library(authKey)
       .then((rows) => {

@@ -120,6 +120,7 @@ import { peekTraktWatched } from "@/lib/trakt/watched-keys";
 import { recentlyPlayed, subscribePlayback, type WatchedSet } from "@/lib/playback-history";
 import { collapseWatchedKeys, isTitleWatched } from "@/lib/watched-title";
 import { useWatchedFlagIds } from "@/lib/watched-flag";
+import { useStateOf } from "@/lib/use-state-of";
 import { useMovieWatchedIds } from "@/lib/movie-watched";
 import {
   detectAnimeForCw,
@@ -281,7 +282,7 @@ export function Home({
     startupMarkOnce("home.ready");
     onReady?.();
   }, [active, heroReady, onReady]);
-  const [items, setItems] = useState<LibraryItem[]>([]);
+  const [items, setItems] = useStateOf<LibraryItem[]>(isNuvioProvider ? null : authKey, []);
   const cwVersion = useCwDismissVersion();
   const animeIdsVersion = useSyncExternalStore(subscribeAnimeCwIds, animeCwIdsVersion);
   const [tmdbProvidedByAddon, setTmdbProvidedByAddon] = useState(false);
@@ -639,10 +640,7 @@ export function Home({
 
   const trackedRef = useRef<Set<string>>(new Set());
   useEffect(() => {
-    if (isNuvioProvider || !authKey) {
-      setItems([]);
-      return;
-    }
+    if (isNuvioProvider || !authKey) return;
     let cancelled = false;
     const load = () => {
       libraryIfChanged(authKey)

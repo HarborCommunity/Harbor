@@ -118,7 +118,7 @@ export function recordWatchEvent(e: WatchEvent, refract?: RefractHint): void {
   } catch {
     return;
   }
-  subs.forEach((fn) => fn());
+  tell();
   if (refract) recordRefractWatch(e, refract);
 }
 
@@ -127,4 +127,13 @@ export function subscribeWatchEvents(fn: () => void): () => void {
   return () => {
     subs.delete(fn);
   };
+}
+
+function tell(): void {
+  subs.forEach((fn) => fn());
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("harbor:profiles-updated", tell);
+  window.addEventListener("harbor:watched-changed", tell);
 }

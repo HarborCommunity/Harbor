@@ -19,11 +19,23 @@ const EMPTY: [end: string, source: string][] = [
 // Node only strips types, so it cannot load a class that names its fields in the constructor.
 const FIELDS = /constructor\(\s*(?:public|private|readonly) /;
 registerHooks({
+  resolve(specifier, context, next) {
+    // Vite gives the text of a style, which only goes into other windows, and the place of an icon.
+    if (/\.(css\?inline|ico)$/.test(specifier))
+      return { url: "data:text/javascript,export default ''", shortCircuit: true };
+    return next(specifier, context);
+  },
   load(url, context, next) {
     const empty = EMPTY.find(([end]) => url.endsWith(end));
     if (empty) return { format: "module", shortCircuit: true, source: empty[1] };
     const written = /\/src\/.*\.ts$/.test(url) ? readFileSync(fileURLToPath(url), "utf8") : "";
-    if (!FIELDS.test(written)) return next(url, context);
+    if (!FIELDS.test(written)) {
+      const loaded = next(url, context);
+      const source = Buffer.from((loaded.source ?? "") as string).toString();
+      // Vite lists the files of a folder there. Here it has none.
+      if (!source.includes("import.meta.glob")) return loaded;
+      return { ...loaded, source: source.replaceAll("import.meta.glob", "(() => ({}))") };
+    }
     const { outputText } = ts.transpileModule(written, {
       compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
     });

@@ -16,6 +16,7 @@ import { fetchWatchlist } from "@/lib/trakt/watchlist";
 import { fetchWatchedHistory, type HistoryItem } from "@/lib/trakt/history";
 import { traktItemToMeta } from "@/lib/trakt/to-meta";
 import type { TraktItem } from "@/lib/trakt/types";
+import { useStateOf } from "@/lib/use-state-of";
 import { useAnilist } from "@/lib/anilist/provider";
 import { useMal } from "@/lib/mal/provider";
 import { useSimkl } from "@/lib/simkl/provider";
@@ -102,13 +103,12 @@ function worst(a: BpLibStatus, b: BpLibStatus): BpLibStatus {
 
 function useStremioItems(enabled: boolean, reload: number) {
   const { authKey } = useAuth();
-  const [items, setItems] = useState<LibraryItem[]>([]);
+  const [items, setItems] = useStateOf<LibraryItem[]>(authKey, []);
   const [status, setStatus] = useState<BpLibStatus>("loading");
 
   useEffect(() => {
     if (!enabled) return;
     if (!authKey) {
-      setItems([]);
       setStatus("ready");
       return;
     }

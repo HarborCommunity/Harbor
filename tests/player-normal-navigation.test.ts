@@ -8,6 +8,8 @@ import * as jsx from "react/jsx-runtime";
 import * as icons from "lucide-react";
 import { createRoot } from "react-dom/client";
 import * as leave from "../src/lib/player/leave-confirm";
+import * as justCame from "../src/lib/player/just-came";
+import * as loadIdentity from "../src/lib/player/load-identity";
 import * as playbackEnd from "../src/lib/player/playback-end";
 import { stepBack } from "../src/lib/app-back";
 import * as back from "../src/lib/back-intercept";
@@ -78,6 +80,8 @@ function harness() {
       savePlayback: (...args: unknown[]) => calls.push(["playback", ...args]),
       streamMatchesEntry: () => false,
     },
+    "@/lib/player/just-came": justCame,
+    "@/lib/player/load-identity": loadIdentity,
     "@/lib/player/playback-clock": { getPlaybackPosition: () => 42 },
     "@/lib/player/playback-end": playbackEnd,
     "@/lib/resume": { saveResumeMs: (...args: unknown[]) => calls.push(["resume", ...args]) },

@@ -11,6 +11,7 @@ import { fetchWatchlist } from "@/lib/trakt/watchlist";
 import { fetchWatchedHistory, type HistoryItem } from "@/lib/trakt/history";
 import { traktItemToMeta } from "@/lib/trakt/to-meta";
 import type { TraktItem } from "@/lib/trakt/types";
+import { useStateOf } from "@/lib/use-state-of";
 import { readLocalEntries, subscribeWatchlist, type LocalEntry } from "@/lib/watchlist";
 import { localEntryToMeta, useLocalLibrary } from "@/lib/local-library";
 import {
@@ -218,12 +219,9 @@ function mergeHistory(stremio: LibraryItem[], trakt: HistoryItem[]): RemoteLibra
 
 function useStremioLibrary(enabled: boolean): LibraryItem[] {
   const { authKey } = useAuth();
-  const [items, setItems] = useState<LibraryItem[]>([]);
+  const [items, setItems] = useStateOf<LibraryItem[]>(enabled ? authKey : null, []);
   useEffect(() => {
-    if (!enabled || !authKey) {
-      setItems([]);
-      return;
-    }
+    if (!enabled || !authKey) return;
     let alive = true;
     library(authKey)
       .then((r) => {

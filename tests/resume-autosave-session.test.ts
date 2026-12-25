@@ -90,6 +90,43 @@ test("switching streams does not let the outgoing session overwrite the new sour
   h.unmount();
 });
 
+test("once somebody else is open, only the place of the one before is still saved", () => {
+  const h = resumeAutosaveHarness();
+  const p = playbackParams();
+  h.render(p);
+  h.render({ ...p, snap: { ...p.snap, status: "playing", positionSec: 300, durationSec: 3600 } });
+  h.clock(300);
+  h.setProfile("second");
+  h.tick();
+  assert.deepEqual([h.writes.at(-1)?.[7], h.localOwners, h.history], ["fixture", ["fixture"], []]);
+  h.clock(3500);
+  h.tick();
+  assert.deepEqual([h.watched, h.watchEvents, h.cleared], [[], [], []]);
+});
+
+test("the next episode belongs to whoever is there from its first second", () => {
+  const h = resumeAutosaveHarness();
+  const play = (p: ReturnType<typeof playbackParams>, at: number) => {
+    h.render({ ...p, snap: { ...p.snap, status: "playing", positionSec: at, durationSec: 3600 } });
+    h.clock(at);
+    h.tick();
+  };
+  h.render(playbackParams());
+  play(playbackParams(), 300);
+  h.setProfile("second");
+  play(playbackParams(), 301);
+  h.render(playbackParams(1, 2));
+  play(playbackParams(1, 2), 302);
+  assert.deepEqual(
+    h.writes.map((write) => [write[3], write[7]]),
+    [
+      [1, "fixture"],
+      [1, "fixture"],
+      [2, "second"],
+    ],
+  );
+});
+
 test("episode transition cleanup saves the old source with its old season and duration", () => {
   const h = resumeAutosaveHarness();
   let first = playbackParams();

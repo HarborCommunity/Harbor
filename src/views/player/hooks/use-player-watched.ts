@@ -17,6 +17,15 @@ import { getNuvioAccountId, isNuvioProviderActive } from "@/lib/nuvio/nuvio-clie
 import { readCachedWatchProgress, resolveNuvioProfileIndex } from "@/lib/nuvio/nuvio-sync";
 import { useSettings } from "@/lib/settings";
 import { isAnimePlayback, watchedThreshold } from "@/lib/watched-threshold";
+import { useStateOf } from "@/lib/use-state-of";
+
+/** What a Nuvio profile has seen changes with each of them, and so does whose it is. */
+const NUVIO_CHANGES = [
+  "harbor:nuvio-profile-changed",
+  "harbor:nuvio-progress-pushed",
+  "harbor:nuvio-progress-reconciled",
+  "harbor:nuvio-progress-deleted",
+];
 
 export function usePlayerWatched(params: {
   meta: Meta;
@@ -46,7 +55,7 @@ export function usePlayerWatched(params: {
   const [traktWatched, setTraktWatched] = useState<Set<string>>(() => new Set());
   const [simklWatched, setSimklWatched] = useState<Set<string>>(() => new Set());
   const [pmdbWatched, setPmdbWatched] = useState<Set<string>>(() => new Set());
-  const [stremioWatched, setStremioWatched] = useState<Set<string>>(() => new Set());
+  const [stremioWatched, setStremioWatched] = useStateOf<Set<string>>(authKey, new Set());
   const [nuvioWatched, setNuvioWatched] = useState<Set<string>>(() => new Set());
 
   useEffect(() => {
@@ -114,11 +123,9 @@ export function usePlayerWatched(params: {
       setNuvioWatched(set);
     };
     updateNuvio();
-    window.addEventListener("harbor:nuvio-progress-pushed", updateNuvio);
-    window.addEventListener("harbor:nuvio-watched-updated", updateNuvio);
+    for (const change of NUVIO_CHANGES) window.addEventListener(change, updateNuvio);
     return () => {
-      window.removeEventListener("harbor:nuvio-progress-pushed", updateNuvio);
-      window.removeEventListener("harbor:nuvio-watched-updated", updateNuvio);
+      for (const change of NUVIO_CHANGES) window.removeEventListener(change, updateNuvio);
     };
   }, [enabled, meta.id, imdbId, watchedThresholdRatio]);
 

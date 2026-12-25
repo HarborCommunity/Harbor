@@ -39,6 +39,24 @@ test("cloud transition cleanup keeps the outgoing source and duration with its v
   assert.equal(outgoing[5], 300);
 });
 
+test("a page that is only drawn again does not send where it was before", async () => {
+  const h = playbackPersistenceHarness("cloud");
+  const p = params();
+  h.render(p);
+  await settle();
+  const playing = {
+    ...p,
+    snap: { ...p.snap, status: "playing", positionSec: 30, durationSec: 3600 },
+  };
+  h.render(playing);
+  h.clock(605);
+  h.render({ ...playing, snap: { ...playing.snap, subText: "A new subtitle" } });
+  h.clock(0);
+  h.unmount();
+  await settle();
+  assert.deepEqual([...new Set(h.cloudWrites.map((write) => write[5]))], [605]);
+});
+
 test("cloud exit before an incoming episode loads cannot send old progress for it", async () => {
   const h = playbackPersistenceHarness("cloud");
   const first = params();

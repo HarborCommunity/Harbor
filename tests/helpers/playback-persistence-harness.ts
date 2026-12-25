@@ -57,6 +57,19 @@ export function playbackPersistenceHarness(kind: "local" | "cloud" = "local") {
       const i = effectIndex++;
       if (!effects[i] || !sameDeps(effects[i].deps, deps)) pending.push({ index: i, deps, run });
     },
+    // A state is only used to be drawn again here, so what it holds is not kept.
+    useState: (initial: any) => [initial, () => render(drawn)],
+  };
+  let drawn: any;
+  const render = (params: any) => {
+    drawn = params;
+    refIndex = effectIndex = memoIndex = 0;
+    pending = [];
+    (kind === "local" ? module.useResumeAutosave : module.useStremioSync)(params);
+    // React flushes all replaced effects' cleanups before setting up the new effects.
+    for (const effect of pending) effects[effect.index]?.cleanup?.();
+    for (const effect of pending)
+      effects[effect.index] = { deps: effect.deps, cleanup: effect.run() };
   };
   const noop = () => {};
   const dependencies: Record<string, unknown> = {
@@ -118,6 +131,7 @@ export function playbackPersistenceHarness(kind: "local" | "cloud" = "local") {
       /^(kitsu|mal|anilist|anidb):/.test(src.meta.id),
     configuredWatchedThreshold: (settings: any, anime: boolean) =>
       (anime ? settings.animeWatchedThreshold : settings.nonAnimeWatchedThreshold) ?? null,
+    watchedThresholdForId: () => 90,
     ANIME_CLOUD_ID: /^(kitsu|mal|anilist|anidb):/,
     CLOUD_OK: /^(tt|tmdb:)/,
     syncSeriesWatchedToStremio: (...args: any[]) => {
@@ -150,12 +164,27 @@ export function playbackPersistenceHarness(kind: "local" | "cloud" = "local") {
     },
     removeEventListener: (event: string, fn: () => void) => events.get(event)?.delete(fn),
   };
-  let source = readFileSync(
-    new URL(
-      `../../src/views/player/hooks/${kind === "local" ? "use-resume-autosave" : "use-stremio-sync"}.ts`,
-      import.meta.url,
-    ),
-    "utf8",
+  const read = (path: string) =>
+    readFileSync(new URL(`../../src/${path}.ts`, import.meta.url), "utf8");
+  const evaluate = (code: string) => {
+    const compiled = ts.transpileModule(code, {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    }).outputText;
+    const exported: any = {};
+    new Function("require", "exports", "window", "testWrite", compiled)(
+      (name: string) => (name === "react" ? react : dependencies),
+      exported,
+      mockWindow,
+      async (...args: any[]) => {
+        cloudWrites.push(args);
+        return null;
+      },
+    );
+    return exported;
+  };
+  Object.assign(dependencies, evaluate(read("lib/player/just-came")));
+  let source = read(
+    `views/player/hooks/${kind === "local" ? "use-resume-autosave" : "use-stremio-sync"}`,
   );
   if (kind === "cloud") {
     // Isolate the hook at its cloud writer; retain the real effects and ID selection.
@@ -170,19 +199,7 @@ export function playbackPersistenceHarness(kind: "local" | "cloud" = "local") {
       source.slice(writer.end);
     source = source.replaceAll("import.meta.env.DEV", "false");
   }
-  const compiled = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const module: any = {};
-  new Function("require", "exports", "window", "testWrite", compiled)(
-    (name: string) => (name === "react" ? react : dependencies),
-    module,
-    mockWindow,
-    async (...args: any[]) => {
-      cloudWrites.push(args);
-      return null;
-    },
-  );
+  const module = evaluate(source);
   return {
     writes,
     watched,
@@ -249,15 +266,7 @@ export function playbackPersistenceHarness(kind: "local" | "cloud" = "local") {
       dependencies.markAnimeWatching = (...args: any[]) => trackerStatus.push(["anilist", ...args]);
       dependencies.markMalWatching = (...args: any[]) => trackerStatus.push(["mal", ...args]);
     },
-    render(params: any) {
-      refIndex = effectIndex = memoIndex = 0;
-      pending = [];
-      (kind === "local" ? module.useResumeAutosave : module.useStremioSync)(params);
-      // React flushes all replaced effects' cleanups before setting up the new effects.
-      for (const effect of pending) effects[effect.index]?.cleanup?.();
-      for (const effect of pending)
-        effects[effect.index] = { deps: effect.deps, cleanup: effect.run() };
-    },
+    render,
     clock(pos: number) {
       position = pos;
       for (const fn of listeners) fn();

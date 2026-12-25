@@ -50,6 +50,7 @@ import {
 import { sortCwFinal } from "@/lib/cw-order";
 import { useCwAdvance } from "./home/hooks/use-cw-advance";
 import { useScrollMemory } from "@/lib/view";
+import { useStateOf } from "@/lib/use-state-of";
 import { buildShowHero, bucketCopy } from "./shows/hero-curation";
 import { showSpecs } from "./shows/show-specs";
 import { useCollectionRowsForPage } from "@/lib/page-collection-rows";
@@ -79,7 +80,7 @@ export function Shows({ active = true }: { active?: boolean }) {
   const pageRows = usePageRows("shows");
   const [hero, setHero] = useState<Meta[]>([]);
   const [rows, setRows] = useState<ShowRow[]>([]);
-  const [items, setItems] = useState<LibraryItem[]>([]);
+  const [items, setItems] = useStateOf<LibraryItem[]>(authKey, []);
   const rowsRef = useRef<ShowRow[]>([]);
   const loadingRef = useRef<Set<string>>(new Set());
   const scrollRef = useRef<HTMLElement>(null);
@@ -97,13 +98,16 @@ export function Shows({ active = true }: { active?: boolean }) {
   }, []);
 
   useEffect(() => {
-    if (!authKey) {
-      setItems([]);
-      return;
-    }
+    if (!authKey) return;
+    let cancelled = false;
     library(authKey)
-      .then(setItems)
+      .then((held) => {
+        if (!cancelled) setItems(held);
+      })
       .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [authKey]);
 
   useEffect(() => {
