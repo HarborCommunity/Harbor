@@ -164,6 +164,8 @@ import {
 import type { HomeRow } from "./home/home-types";
 import { addMissingRows, mergeLoadedHomeRows } from "./home/merge-loaded-rows";
 import { RowSkeleton } from "./home/row-skeleton";
+import { NothingCame } from "@/components/nothing-came";
+import { addonOnlyMetadata } from "@/lib/metadata-policy";
 import { AddSourceModal } from "@/components/add-source-modal";
 import type { SourceRow } from "@/lib/custom-sources";
 
@@ -288,6 +290,7 @@ export function Home({
   const [tmdbProvidedByAddon, setTmdbProvidedByAddon] = useState(false);
   const [addonsTick, setAddonsTick] = useState(0);
   const [buildTick, setBuildTick] = useState(0);
+  const [asked, setAsked] = useState<"waiting" | "came" | "failed">("waiting");
   const { isConnected: traktConnected, session: traktSession } = useTrakt();
   const { isConnected: simklConnected } = useSimkl();
   const { isConnected: anilistConnected, session: anilistSession } = useAnilist();
@@ -333,9 +336,13 @@ export function Home({
   useEffect(() => subscribeInstalledAddons(() => setAddonsTick((t) => t + 1)), []);
 
   const buildRetryRef = useRef(0);
+  const builtTickRef = useRef(buildTick);
   useEffect(() => {
     let cancelled = false;
     let retryTimer: number | null = null;
+    // While Home tries again by itself, what it says stays. Another account or source loads anew.
+    if (builtTickRef.current === buildTick) setAsked("waiting");
+    builtTickRef.current = buildTick;
     (async () => {
       startupMarkOnce("home.build-start");
       const isClassic = settings.homeMode === "classic";
@@ -410,8 +417,10 @@ export function Home({
       const nextRows = await withAddons(built.rows);
       if (cancelled) return;
       if (unanswered > 0) degraded = true;
+      const nothing = nextRows.length === 0 && degraded && !addonOnlyMetadata();
       startTransition(() => {
         commitRows(nextRows);
+        setAsked(nothing ? "failed" : "came");
       });
       const halfMissing = nextRows.length === 0 || ownMissing;
       if (!degraded || !halfMissing) {
@@ -463,13 +472,13 @@ export function Home({
     buildTick,
   ]);
 
+  const rebuildIfEmpty = useCallback(() => {
+    if (rowsRef.current.length > 0) return;
+    buildRetryRef.current = 0;
+    setBuildTick((n) => n + 1);
+  }, []);
   useEffect(() => {
     if (!active) return;
-    const rebuildIfEmpty = () => {
-      if (rowsRef.current.length > 0) return;
-      buildRetryRef.current = 0;
-      setBuildTick((n) => n + 1);
-    };
     const onVisible = () => {
       if (document.visibilityState === "visible") rebuildIfEmpty();
     };
@@ -479,7 +488,7 @@ export function Home({
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("online", rebuildIfEmpty);
     };
-  }, [active]);
+  }, [active, rebuildIfEmpty]);
 
   useEffect(() => {
     if (settings.hideContent.anime || settings.homeMode === "classic") {
@@ -1863,8 +1872,20 @@ export function Home({
           simklRows.length === 0 &&
           animeRows.length === 0 &&
           arabicRows.length === 0 &&
-          russianRows.length === 0 ? (
-            Array.from({ length: 4 }).map((_, i) => <RowSkeleton key={`skel-${i}`} />)
+          russianRows.length === 0 &&
+          asked !== "came" ? (
+            asked === "failed" ? (
+              <NothingCame
+                title={t("Couldn't load your catalogs")}
+                onRetry={() => {
+                  setAsked("waiting");
+                  rebuildIfEmpty();
+                }}
+                pageListens
+              />
+            ) : (
+              Array.from({ length: 4 }).map((_, i) => <RowSkeleton key={`skel-${i}`} />)
+            )
           ) : (
             <Profiled id="home.catalog-rows">
               <CustomizableRows

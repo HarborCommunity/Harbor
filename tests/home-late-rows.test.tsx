@@ -4,6 +4,7 @@ import { later, settle } from "./helpers/window-keys.tsx";
 import { openHarbor } from "./helpers/harbor-page.tsx";
 import { wholePage } from "./helpers/whole-page.tsx";
 import { signedIn, url } from "./helpers/addon-accounts";
+import { act } from "./helpers/picker-dom.tsx";
 
 const { Home } = await import("@/views/home");
 
@@ -26,9 +27,13 @@ let homes = 0;
 async function home(
   t: test.TestContext,
   asleep: (list: string) => boolean,
-  { settings = {}, addons = ADDONS } = {},
+  {
+    settings = {},
+    addons = ADDONS,
+    hold = null,
+  }: { settings?: object; addons?: string[]; hold?: (() => Promise<void>) | null } = {},
 ) {
-  const family = { asleep, asked: [] as string[] };
+  const family = { asleep, asked: [] as string[], hold };
   // Rows are kept by their address: nobody gets those of the test before.
   homes += 1;
   const view = await openHarbor(wholePage(<Home active />), () => {
@@ -43,6 +48,7 @@ async function home(
       const [, list] = /\/catalog\/(.+)\.json$/.exec(String(input)) ?? [];
       if (!list) return others(input, init);
       family.asked.push(list);
+      await family.hold?.();
       return family.asleep(list) ? new Response("", { status: 503 }) : films(list);
     }) as typeof fetch;
   });
@@ -134,6 +140,83 @@ for (const [which, who, rows] of empty)
     await later(65);
     assert.deepEqual(page.rows(), rows);
   });
+
+const said = () => document.querySelector("main [role='alert']")?.textContent ?? "";
+const boxes = () => document.querySelectorAll("main .harbor-skel").length;
+const press = () =>
+  act(async () => document.querySelector<HTMLElement>("main [role='alert'] button")!.click());
+
+for (const [which, who, rows] of empty)
+  test(`${which} that got no answer says so, and keeps saying it while it tries again`, async (t) => {
+    const page = await home(t, () => true, who);
+    assert.match(said(), /Couldn't load your catalogs/);
+    assert.equal(boxes(), 0);
+    for (let i = 0; i < 30; i += 1) {
+      await later(1);
+      assert.match(said(), /Couldn't load your catalogs/);
+      assert.equal(boxes(), 0);
+    }
+    page.asleep = () => false;
+    await later(65);
+    assert.deepEqual(page.rows(), rows);
+    assert.equal(said(), "");
+  });
+
+test("Home loads until the lists have answered, also when asked to try again", async (t) => {
+  let answer = () => {};
+  const silent = () => {
+    const answered = new Promise<void>((done) => (answer = done));
+    return () => answered;
+  };
+  const page = await home(t, () => true, { hold: silent() });
+  t.after(() => answer());
+  assert.equal(said(), "");
+  assert.equal(boxes() > 0, true);
+  answer();
+  await settle(600);
+  assert.match(said(), /Couldn't load/);
+  page.hold = silent();
+  await press();
+  assert.equal(said(), "");
+  assert.equal(boxes() > 0, true);
+  answer();
+  await settle(600);
+  assert.match(said(), /Couldn't load/);
+});
+
+test("Home asks once more, not twice, when asked to and when the PC is back online", async (t) => {
+  const page = await home(t, () => true);
+  // An add-on that has slept that long is left alone for a while.
+  const own = () => page.asked.filter((list) => list.includes("/top")).toSorted();
+  const once = own();
+  assert.equal(once.length > 0, true);
+  await later(1_800, 10);
+  for (const again of [press, async () => void window.dispatchEvent(new window.Event("online"))]) {
+    page.asked.length = 0;
+    await again();
+    await settle(600);
+    assert.deepEqual(own(), once);
+  }
+});
+
+test("Home loads anew for another list of add-ons, and does not stand there empty", async (t) => {
+  let answer = () => {};
+  const page = await home(t, () => true);
+  assert.match(said(), /Couldn't load/);
+  const answered = new Promise<void>((done) => (answer = done));
+  t.after(() => answer());
+  page.hold = () => answered;
+  await act(() => window.dispatchEvent(new window.CustomEvent("harbor:addons-changed")));
+  await settle(600);
+  assert.equal(said(), "");
+  assert.equal(boxes() > 0, true);
+});
+
+test("Home blames no server when only add-ons may be asked", async (t) => {
+  await home(t, () => true, { settings: { addonOnlyMetadata: true } });
+  assert.equal(said(), "");
+  assert.equal(boxes(), 0);
+});
 
 const whole: [string, object, string[]][] = [
   ["a whole Home", {}, WHOLE],

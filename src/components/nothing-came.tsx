@@ -3,16 +3,26 @@ import { useEffect, useRef } from "react";
 import { useT } from "@/lib/i18n";
 
 /** Stands where the titles of a page would be when none could be loaded. */
-export function NothingCame({ title, onRetry }: { title: string; onRetry: () => void }) {
+export function NothingCame({
+  title,
+  onRetry,
+  pageListens = false,
+}: {
+  title: string;
+  onRetry: () => void;
+  /** The page asks again by itself when the PC is back online. */
+  pageListens?: boolean;
+}) {
   const t = useT();
   const retry = useRef(onRetry);
   retry.current = onRetry;
 
   useEffect(() => {
+    if (pageListens) return;
     const online = () => retry.current();
     window.addEventListener("online", online);
     return () => window.removeEventListener("online", online);
-  }, []);
+  }, [pageListens]);
 
   return (
     <section
