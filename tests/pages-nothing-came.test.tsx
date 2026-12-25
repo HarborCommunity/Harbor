@@ -70,6 +70,9 @@ const around = [
 const { Movies } = await import("@/views/movies");
 const { Discover } = await import("@/views/discover");
 const { Kids } = await import("@/views/kids");
+const { Rail } = await import("@/views/discover/discover-rail");
+const { ScrollRootContext } = await import("@/components/row");
+const { NothingCame } = await import("@/components/nothing-came");
 
 const loading = () => document.querySelectorAll("main .animate-pulse").length;
 const said = () => document.querySelector('main [role="alert"]')?.textContent ?? "";
@@ -87,9 +90,12 @@ async function open(t: TestContext, page: ReactNode, online: boolean, settings =
     localStorage.setItem(place, JSON.stringify(settings));
   const root = createRoot(document.getElementById("root")!);
   t.after(() => act(() => root.unmount()));
-  await act(() =>
-    root.render(inApp(around.reduceRight((inner, Around) => <Around>{inner}</Around>, page))),
-  );
+  const draw = (what: ReactNode) =>
+    act(() =>
+      root.render(inApp(around.reduceRight((inner, Around) => <Around>{inner}</Around>, what))),
+    );
+  await draw(page);
+  return draw;
 }
 
 const PAGES = [
@@ -203,4 +209,74 @@ test("a row of Discover that nobody sends does not stay as empty boxes", async (
   connected = true;
   await act(() => again()!.click());
   assert.equal(await until(() => rows().length > 0 && films()), true);
+});
+
+test("such a row is asked for again when Discover is opened the next time", async (t) => {
+  const row = () => document.querySelector('[data-scroll-anchor="discover:row"]')!.className;
+  let asked = 0;
+  const rows = [{ id: "row", shelf: { title: "A row" }, fetch: async () => [] }] as never;
+  const ask = () => void (asked += 1);
+  const rail = (active: boolean) => (
+    <ScrollRootContext.Provider value={document.body}>
+      <Rail
+        active={active}
+        railId="row"
+        allRails={rows}
+        items={null}
+        loadMore={ask}
+        ensureLoaded={ask}
+      />
+    </ScrollRootContext.Provider>
+  );
+  const draw = await open(t, rail(true), false);
+  await later(40);
+  assert.equal(row(), "hidden");
+
+  await draw(rail(false));
+  const before = asked;
+  await draw(rail(true));
+  assert.equal(row(), "");
+  await settle();
+  assert.equal(asked > before, true);
+});
+
+test("Discover has no message while only its top stays empty", async (t) => {
+  background = false;
+  t.after(() => void (background = true));
+  await open(t, <Discover active />, true);
+  assert.equal(await until(() => films()), true);
+  await later(40);
+  assert.equal(films(), true);
+  assert.equal(again() === null, true);
+});
+
+test("Discover says nothing while the second half of a new try is on its way", async (t) => {
+  await open(t, <Discover active />, false);
+  assert.equal(await until(() => again() !== null), true);
+  const before = globalThis.fetch;
+  t.after(() => void (globalThis.fetch = before));
+  let tops = 0;
+  globalThis.fetch = (address, how) =>
+    String(address).includes("/catalog/movie/top.json") && (tops += 1) > 1
+      ? new Promise(() => {})
+      : before(address, how);
+  await act(() => again()!.click());
+  assert.equal(await until(() => tops > 1), true);
+  for (let i = 0; i < 5; i += 1) await settle();
+  assert.equal(again() === null, true);
+});
+
+test("the message tries with what the page wants now, and no more once it is gone", async (t) => {
+  const tries: string[] = [];
+  const message = (name: string) => (
+    <NothingCame title="Nothing" onRetry={() => tries.push(name)} />
+  );
+  const online = () => act(() => void window.dispatchEvent(new window.Event("online")));
+  const draw = await open(t, message("first"), false);
+  await draw(message("second"));
+  await online();
+  assert.deepEqual(tries, ["second"]);
+  await draw(null);
+  await online();
+  assert.deepEqual(tries, ["second"]);
 });

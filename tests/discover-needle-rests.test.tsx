@@ -5,10 +5,12 @@ import "./helpers/window-keys.tsx";
 
 type Seen = (entries: { target: Element; isIntersecting: boolean }[]) => void;
 const watched = new Map<Element, Seen>();
+let within: unknown;
 globalThis.IntersectionObserver = class {
   told: Seen;
-  constructor(told: Seen) {
+  constructor(told: Seen, options?: { root?: unknown }) {
     this.told = told;
+    within = options?.root ?? "the window";
   }
   observe(el: Element) {
     watched.set(el, this.told);
@@ -63,6 +65,16 @@ test("the needle of Discover rests while its menu is out of the window", async (
   assert.deepEqual(now(), ["running"]);
   await show(false);
   assert.deepEqual(now(), ["paused"]);
+});
+
+test("the needle is measured against the window, not against the list it stands in", async (t) => {
+  const { unmount } = await renderElement(
+    <div style={{ overflowY: "auto" }}>
+      <DiscoverIcon active />
+    </div>,
+  );
+  t.after(unmount);
+  assert.equal(within === "the window", true);
 });
 
 test("the needle turns on where it was once the menu comes back", async (t) => {

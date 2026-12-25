@@ -29,8 +29,13 @@ window.matchMedia = (() => ({
 })) as never;
 globalThis.fetch = () => new Promise(() => {});
 /** The open questions for the worlds of Games. */
-const waiting: ((reason: Error) => void)[] = [];
-Object.assign(globalThis, { askForWorlds: () => new Promise((_, no) => waiting.push(no)) });
+const waiting: { fail: () => void; send: (page: object) => void }[] = [];
+Object.assign(globalThis, {
+  askForWorlds: () =>
+    new Promise((send, no) =>
+      waiting.push({ send, fail: () => no(new TypeError("Failed to fetch")) }),
+    ),
+});
 registerHooks({
   load: (url, context, next) =>
     url.endsWith("/lib/games/franchises.ts")
@@ -72,7 +77,7 @@ test("the worlds of Games show no loading boxes once they could not load, and ca
   assert.equal(boxes() > 0, true);
   await act(() => watched.splice(0).forEach((see) => see()));
   assert.equal(waiting.length, 1);
-  await act(() => waiting.pop()!(new TypeError("Failed to fetch")));
+  await act(() => waiting.pop()!.fail());
   assert.equal(retry() !== null, true);
   assert.equal(boxes(), 0);
 
@@ -80,5 +85,26 @@ test("the worlds of Games show no loading boxes once they could not load, and ca
   assert.equal(waiting.length, 1);
   assert.equal(boxes() > 0, true);
   assert.equal(retry() === null, true);
+  await page.unmount();
+});
+
+test("a world of Games that could not load shows no boxes, and the others can still be chosen", async () => {
+  const page = await renderElement(
+    inApp(<GameFranchiseWorlds active open={() => {}} browse={() => {}} />),
+  );
+  await act(() => watched.splice(0).forEach((see) => see()));
+  const world = (n: number) => ({
+    id: `world-${n}`,
+    name: `World ${n}`,
+    hero: `https://pictures.test/${n}.jpg`,
+    route: {},
+    featuredGame: { id: n, name: `Game ${n}` },
+  });
+  await act(() => waiting.pop()!.send({ games: [world(1), world(2)], nextOffset: null }));
+  assert.equal(boxes() > 0, true);
+  await act(() => waiting.splice(0).forEach((asked) => asked.fail()));
+  assert.equal(retry() !== null, true);
+  assert.equal(boxes(), 0);
+  assert.equal(document.querySelectorAll(".games-world-picker").length, 1);
   await page.unmount();
 });
