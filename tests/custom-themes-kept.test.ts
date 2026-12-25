@@ -199,6 +199,28 @@ test("a write that fails at its end is kept in the other storage", async () => {
   assert.deepEqual(await afterRestart(), ["mine", "new", "second"]);
 });
 
+test("themes saved after a write that failed are not replaced by the copy it left", async () => {
+  const themes = await start();
+  trouble = "commit";
+  themes.saveCustomTheme(theme("mine", "first try"));
+  await settle();
+  trouble = "none";
+  themes.saveCustomTheme(theme("mine", "second try"));
+  themes.removeCustomTheme("user:second");
+  await settle();
+  assert.deepEqual(await afterRestart(), ["second try"]);
+});
+
+test("restored themes are not replaced by the copy an earlier failed write left", async () => {
+  const themes = await start();
+  trouble = "commit";
+  themes.saveCustomTheme(theme("mine", "first try"));
+  await settle();
+  trouble = "none";
+  await themes.restoreCustomThemes(JSON.stringify([theme("mine", "restored")]));
+  assert.deepEqual(await afterRestart(), ["first try (2)", "restored", "second"]);
+});
+
 test("a stored list that is no list is left as it is", async () => {
   idb.set("custom-themes", '[{"id":"user:mine"');
   const themes = await start();
@@ -220,6 +242,14 @@ test("old themes move over once, and a theme saved meanwhile is not left behind"
   });
   assert.deepEqual(names(themes.getCustomThemes()), ["meanwhile", "old"]);
   assert.deepEqual(await afterRestart(), ["meanwhile", "old"]);
+});
+
+test("themes whose move is refused stay where they were", async () => {
+  local.set(KEY, JSON.stringify([theme("old")]));
+  trouble = "commit";
+  await start();
+  trouble = "none";
+  assert.deepEqual(await afterRestart(), ["mine", "old", "second"]);
 });
 
 test("a start with nothing to move writes nothing", async () => {

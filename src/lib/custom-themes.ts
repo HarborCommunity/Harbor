@@ -90,6 +90,18 @@ async function readStored(): Promise<CustomTheme[] | null> {
   }
 }
 
+/** Stores the list in IndexedDB and says whether it is there. The copy that an earlier refused write
+ *  left in localStorage goes then: the next start would take it for the newer one. */
+async function putStored(text: string): Promise<boolean> {
+  if (!(await themeKvPut(IDB_KEY, text))) return false;
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    void 0;
+  }
+  return true;
+}
+
 async function takeOverStored(): Promise<void> {
   const stored = await readStored();
   idbUnreadable = stored === null;
@@ -106,17 +118,12 @@ async function takeOverStored(): Promise<void> {
   cache = merged;
   idbReady = true;
   emit();
-  if (changed && !(await themeKvPut(IDB_KEY, JSON.stringify(merged)))) return;
-  try {
-    localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    void 0;
-  }
+  if (changed) await putStored(JSON.stringify(merged));
 }
 
 function writeRaw(themes: CustomTheme[]): boolean {
   if (idbReady) {
-    void themeKvPut(IDB_KEY, JSON.stringify(themes)).then((ok) => {
+    void putStored(JSON.stringify(themes)).then((ok) => {
       if (!ok) setItemWithRecovery(STORAGE_KEY, JSON.stringify(themes));
     });
     return true;
@@ -157,7 +164,7 @@ export async function restoreCustomThemes(raw: string): Promise<boolean> {
     }
   }
   const text = JSON.stringify(next);
-  if (!(idbReady && (await themeKvPut(IDB_KEY, text))) && !setItemWithRecovery(STORAGE_KEY, text))
+  if (!(idbReady && (await putStored(text))) && !setItemWithRecovery(STORAGE_KEY, text))
     return false;
   for (const theme of restored) removedIds.delete(theme.id);
   cache = next;
