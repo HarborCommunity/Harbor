@@ -324,6 +324,8 @@ async function call<T>(path: string, body: object): Promise<T> {
   }
   if (json.error) throw new Error(json.error.message ?? "Request failed");
   if (!res.ok) throw new Error(`stremio ${path} failed (${res.status})`);
+  // Stremio answers with a result or an error. Nothing at all does not mean that nothing is there.
+  if (json.result == null) throw new Error(`stremio ${path} ${res.status}: empty response`);
   return json.result as T;
 }
 
