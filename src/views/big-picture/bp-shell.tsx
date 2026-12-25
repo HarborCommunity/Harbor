@@ -633,7 +633,7 @@ function BigPictureBody({ state }: { state: ReturnType<typeof useBigPicture> }) 
                         onSelect={openDetail}
                       />
                     )}
-                    {route.kind === "settings" && <BpSettings />}
+                    {route.kind === "settings" && <BpSettings opened={route.pane} />}
                     {route.kind === "devices" && <BpDevices />}
                   </Suspense>
                 </Page>

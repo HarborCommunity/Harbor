@@ -5,7 +5,7 @@ import { Search } from "@/components/icons/search-icon";
 import { useGamepads } from "@/lib/gamepad/store";
 import { detectLayout } from "@/lib/gamepad/layout";
 import { ButtonGlyph, type GlyphKind } from "@/components/gamepad-button-glyph";
-import { useSettings } from "@/lib/settings";
+import { useSettings, type Settings } from "@/lib/settings";
 import { SFX } from "@/lib/sfx";
 import { exitBigPicture, pushBigPicture, visitFromBigPicture } from "@/lib/big-picture";
 import { applyNavCustomization, useAvailableNavItems } from "@/chrome/nav-items";
@@ -34,6 +34,25 @@ function useStandardPages() {
     (item) =>
       STANDARD_ONLY.has(item.id) && !(locked && item.parentalKey && hiddenTabs[item.parentalKey]),
   );
+}
+
+type SoundPack = Settings["bigPictureSound"];
+const LAST_SOUND_KEY = "harbor.bp.sound.last";
+const SOUND_PACKS: readonly SoundPack[] = ["glass", "modern", "retro", "cinematic"];
+
+// Off is a sound pack of its own, so turning sounds back on needs the one from before.
+function lastSoundPack(): SoundPack {
+  try {
+    const saved = localStorage.getItem(LAST_SOUND_KEY) as SoundPack | null;
+    if (saved && SOUND_PACKS.includes(saved)) return saved;
+  } catch {}
+  return "glass";
+}
+
+function rememberSoundPack(pack: SoundPack): void {
+  try {
+    localStorage.setItem(LAST_SOUND_KEY, pack);
+  } catch {}
 }
 
 type Binding = { id: string; pad: string; key: string; label: string };
@@ -252,7 +271,8 @@ export function BpQuickPanel({ onClose }: { onClose: () => void }) {
               : t("Off")
           }
           onPress={() => {
-            const next = soundOn ? "none" : "glass";
+            const next = soundOn ? "none" : lastSoundPack();
+            if (soundOn) rememberSoundPack(settings.bigPictureSound);
             update({ bigPictureSound: next });
             SFX.setTheme(next);
           }}

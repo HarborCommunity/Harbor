@@ -2047,7 +2047,7 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
   {
     label: "Custom regex badge rules",
     section: "badges",
-    tab: "badges",
+    tab: "rules",
     anchorTitle: "Custom rules",
     keywords: ["regex badge", "pattern badge", "custom rule", "badge rule", "match stream name"],
   },
@@ -10303,7 +10303,7 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
   {
     label: "Test badge rules (Try it)",
     section: "badges",
-    tab: "badges",
+    tab: "rules",
     anchorTitle: "Custom rules",
     keywords: [
       "test badge",

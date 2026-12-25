@@ -550,7 +550,9 @@ function readState(): ProfilesState {
       }
       if (isThisPrimary) {
         if (isPlaceholderName(p.name)) {
-          next.name = fallbackName;
+          // A generated guest name stays until there is a real one, not until the next start.
+          const guest = /^Guest \d+$/.test(p.name?.trim() ?? "");
+          if (!guest || !isPlaceholderName(fallbackName)) next.name = fallbackName;
         } else {
           try {
             const nuvio = loadNuvioState();
