@@ -4,6 +4,8 @@ import test from "node:test";
 import ts from "typescript";
 import * as seekStep from "../src/lib/seek-step.ts";
 import * as language from "../src/lib/subtitles/language.ts";
+import * as uiLanguages from "../src/lib/i18n/languages.ts";
+import * as titleProfiles from "../src/lib/discord/title-profiles.ts";
 import {
   newScreensaverBackdrop,
   sanitizeScreensaverMedia,
@@ -28,6 +30,8 @@ function fixture() {
       isKnownPreset: () => true,
     },
     "@/lib/subtitles/language": language,
+    "@/lib/i18n/languages": uiLanguages,
+    "@/lib/discord/title-profiles": titleProfiles,
     "@/lib/player/audio-language": { ORIGINAL_AUDIO_LANG: "Original" },
     "@/lib/screensaver/media": { sanitizeScreensaverMedia },
     "@/lib/seek-step": seekStep,
