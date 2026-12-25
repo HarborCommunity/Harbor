@@ -314,7 +314,7 @@ function SportsHubView({ active = false }: { active?: boolean }) {
     >
       <header className="sh-masthead">
         <div>
-          <span className="sh-eyebrow">HARBOR SPORTS</span>
+          <span className="sh-eyebrow">{t("HARBOR SPORTS")}</span>
           <h1>{t("Every game. Your game.")}</h1>
         </div>
         <SportsPersonalizeHint active={active && !setup} onPersonalize={() => setSetup(true)} />

@@ -105,7 +105,7 @@ export function AnimeSeasonPicker({
                 : t("{n} eps", { n: f.episodeCount })
               : ""}
             {f.episodeCount && f.startDate ? "  ·  " : ""}
-            {f.startDate ? f.startDate.slice(0, 4) : f.isUpcoming ? "TBA" : ""}
+            {f.startDate ? f.startDate.slice(0, 4) : f.isUpcoming ? t("TBA") : ""}
           </span>
         </div>
       </button>
