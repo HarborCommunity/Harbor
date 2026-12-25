@@ -266,6 +266,18 @@ for (const [kept, change] of [
     assert.equal(inAccount(library).timeOffset, 600_000);
   });
 
+test("a title is not kept while what was played of it is refused", async () => {
+  const library = stremioLibrary(record(-60, {}, { removed: true, temp: true }));
+  await away(library, () => notePlay("made-up", play(0)));
+  let refusals = 1;
+  first(async (address) =>
+    address.endsWith("/datastorePut") && refusals-- > 0 ? refusal() : undefined,
+  );
+  await assert.rejects(saveStremioBookmark("made-up", "tt1", { name: "One" }));
+  assert.equal(library.items.get("tt1")!.removed, true);
+  assert.equal(waits(), true);
+});
+
 test("a title is kept, also when what was played of it is sent at that moment", async () => {
   const library = stremioLibrary(record(-60, {}, { removed: true, temp: true }));
   await away(library, () => notePlay("made-up", play(0)));
@@ -600,12 +612,13 @@ for (const [refused, passes] of [
   test(`a title that is refused at ${refused} does not hold up the others`, async () => {
     const library = stremioLibrary();
     await away(library, playAll);
+    const [one, ...others] = line().map(({ plays }: { plays: Play[] }) => plays[0].id);
     first(async (address, { ids, changes }) => {
       const id = ids?.[0] ?? changes?.[0]._id;
-      return address.endsWith(refused) && id === "tt1" ? refusal() : undefined;
+      return address.endsWith(refused) && id === one ? refusal() : undefined;
     });
     for (let pass = 0; pass < passes; pass += 1) await flushWriteQueue();
-    assert.deepEqual([...library.items.keys()].sort(), ["tt2", "tt3"]);
+    assert.deepEqual([...library.items.keys()].sort(), others.sort());
     assert.equal(line().length, 1);
   });
 

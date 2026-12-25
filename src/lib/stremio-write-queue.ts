@@ -124,7 +124,7 @@ function ticksOf(item: LibraryItem | null | undefined): string | null {
 
 function enqueue(key: string, change: Pending, acknowledged = false): void {
   const existing = queue.get(key);
-  change.user ??= existing?.user ?? userOf(change.authKey);
+  change.user ??= userOf(change.authKey);
   // It carries on a tick that already waits, so it also keeps what that tick started from.
   if (change.item && change.ticksBefore === undefined) {
     change.ticksBefore = existing?.item ? existing.ticksBefore : ticksOf(change.item);

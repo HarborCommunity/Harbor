@@ -17,15 +17,14 @@ const SMALL = "480x320";
 const SCREEN = "1920x1080";
 const EXIT = "Exit Picture in Picture";
 
-/** The first episode is playing. */
-async function plays(t: TestContext, settings: Partial<Settings>) {
+async function plays(t: TestContext, settings: Partial<Settings>, episode = 1) {
   const windows = desktopWindows(OWN, SMALL, SCREEN);
   const desktop: Record<string, () => unknown> = {
     ...windows.does,
     mpv_probe: () => ({ available: true }),
   };
   const harbor = await wholeHarbor(t, desktop, settings);
-  await harbor.wants(1);
+  await harbor.wants(episode);
   await harbor.finds();
   await harbor.runs();
   /** A click in the film's own window. */
@@ -163,6 +162,21 @@ test("whoever stops the film in its own window stays on the page they are on", a
   assert.equal(harbor.hasFilm(), false);
 });
 
+test("a film that ends in its own window leaves one on the page they are on", async (t) => {
+  t.after(() => setWindowFullscreen(false));
+  const settings = { pipBehavior: "native", keepFullscreenOnExit: false } as const;
+  const harbor = await plays(t, settings, 3);
+  await harbor.press("f");
+  await harbor.press("u");
+  await harbor.opensTitle();
+  // Harbor leaves full screen before the film goes.
+  harbor.desktop.window_fullscreen_exit = () => new Promise((done) => setTimeout(done, 2_000));
+  await harbor.ends();
+  assert.deepEqual([harbor.floats(), harbor.hasFilm(), harbor.showsFilm()], [false, true, false]);
+  await settle(2_000);
+  assert.equal(harbor.hasFilm(), false);
+});
+
 for (const pipBehavior of ["resize", "native"] as const)
   test(`what to do about a stream that broke off is asked in the whole window: ${pipBehavior}`, async (t) => {
     const harbor = await plays(t, { pipBehavior });
@@ -179,6 +193,13 @@ test("whether one is still watching is not asked behind the page one is on", asy
   await harbor.ends();
   assert.match(harbor.text(), /Still watching/);
   assert.deepEqual([harbor.floats(), harbor.showsFilm()], [false, true]);
+});
+
+test("whether one is still watching is asked in the small window", async (t) => {
+  const harbor = await playsSmall(t, { stillWatching: true, stillWatchingAfter: 1 });
+  await harbor.ends();
+  assert.match(harbor.text(), /Still watching/);
+  assert.equal(harbor.size(), SMALL);
 });
 
 test("the key of the small window held down makes Harbor small once", async (t) => {

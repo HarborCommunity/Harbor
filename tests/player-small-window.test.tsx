@@ -19,6 +19,7 @@ const SMALL = "480x320";
 /** A film in Harbor on a desktop; without one, Harbor shows a page. */
 async function film(t: TestContext, pipBehavior: "resize" | "native" = "resize") {
   const windows = desktopWindows(OWN, SMALL);
+  const refusals: string[] = [];
   let player!: ReturnType<typeof usePipMode>;
   let setPlays!: (plays: boolean) => void;
   let setIsBroken!: (isBroken: boolean) => void;
@@ -55,6 +56,7 @@ async function film(t: TestContext, pipBehavior: "resize" | "native" = "resize")
   mockIPC(
     (command) => {
       asked.push(command);
+      if (refusals[0] === command) throw new Error(`no ${refusals.shift()}`);
       return windows.does[command]?.() ?? null;
     },
     { shouldMockEvents: true },
@@ -73,6 +75,8 @@ async function film(t: TestContext, pipBehavior: "resize" | "native" = "resize")
     /** The new page does this first. */
     isLoadedAnew: () => step(endFilmOfPageBefore),
     asked,
+    /** The desktop does not do this one, once. */
+    refuses: (command: string) => void refusals.push(command),
     pressesAndLeaves: () =>
       step(() => {
         void player.togglePipMode();
@@ -128,6 +132,35 @@ for (const pipBehavior of ["resize", "native"] as const)
     // Without a film its own window cannot be taken away.
     assert.ok(asked.lastIndexOf("mpv_stop") > asked.lastIndexOf("pip_window_exit"));
   });
+
+test("a film of the page before ends although its window does not go", async (t) => {
+  const harbor = await film(t);
+  await harbor.press();
+  harbor.refuses("pip_window_exit");
+  await harbor.isLoadedAnew();
+  assert.equal(harbor.size(), OWN);
+  assert.ok(harbor.asked.includes("mpv_stop"));
+});
+
+test("after a small window that did not come the next press asks for it again", async (t) => {
+  t.mock.method(console, "warn", () => {});
+  const harbor = await film(t);
+  harbor.refuses("window_pip_enter");
+  await harbor.press();
+  assert.equal(harbor.isSmall(), false);
+  await harbor.press();
+  assert.equal(harbor.size(), SMALL);
+});
+
+test("a small window that did not come does not undo the wish that came after it", async (t) => {
+  t.mock.method(console, "warn", () => {});
+  const harbor = await film(t);
+  harbor.refuses("window_pip_enter");
+  await harbor.press(3);
+  assert.equal(harbor.size(), SMALL);
+  await harbor.leaves();
+  assert.equal(harbor.size(), OWN);
+});
 
 test("a second press that comes before the page has heard of the first gives the window back", async (t) => {
   const harbor = await film(t);
