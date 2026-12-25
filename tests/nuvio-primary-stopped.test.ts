@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
+import "./_indexeddb-stub.ts";
 import { nuvioFamily } from "./helpers/nuvio-family";
 
 const {
@@ -21,6 +22,28 @@ const {
   startNuvioMutationRetry,
 } = await import("../src/lib/nuvio/nuvio-sync.ts");
 const { isMovieWatchedLocal } = await import("../src/lib/movie-watched.ts");
+const { buildBackup } = await import("../src/lib/backup.ts");
+const { loadSecrets, setSecret } = await import("../src/lib/secret-store.ts");
+
+/** secrets.json, which only the native side of Harbor reads and writes. */
+const file = { holds: {} as Record<string, string>, takes: true };
+Object.assign(window, {
+  __TAURI_INTERNALS__: {
+    invoke: async (command: string, { content }: { content: string }) => {
+      if (command === "secrets_read") return JSON.stringify(file.holds);
+      if (command !== "secrets_write") return null;
+      if (!file.takes) throw new Error("used by another program");
+      file.holds = JSON.parse(content);
+    },
+  },
+});
+await loadSecrets();
+/** Harbor starts with this file. */
+const readsFile = (holds: Record<string, string>) => {
+  for (const name of new Set([...Object.keys(file.holds), ...Object.keys(holds)]))
+    setSecret(name, holds[name] ?? null);
+  file.holds = holds;
+};
 
 type Pins = { one?: string; two?: string };
 type Family = ReturnType<typeof family>;
@@ -57,6 +80,7 @@ async function time(t: TestContext, ms: number, times = 40) {
 function family(pins: Pins = {}) {
   clearNuvioSessionUnlocks();
   localStorage.clear();
+  readsFile({});
   const made = nuvioFamily(pins);
   for (const place of [1, 2]) {
     made.tick(place, "tt1", 50 + place);
@@ -97,17 +121,22 @@ const opens = () => {
   return profiles.find((p) => p.profile_index === activeProfileIndex)?.name;
 };
 const kept = () => ({ ...localStorage });
-const isUnfinished = () => Object.keys(kept()).some((name) => name.includes("exchange"));
-/** A PIN that this PC keeps in words would be there for anybody who opens its files. */
-const saysAPin = () =>
-  Object.values(kept()).some((value) => value.includes('"1111"') || value.includes('"2222"'));
+const isUnfinished = () =>
+  Object.keys({ ...kept(), ...file.holds }).some((name) => name.includes("exchange"));
+/** Whether a PIN stands there in words, for anybody who opens it. */
+const saysAPin = (where: object = { ...kept(), ...file.holds }) =>
+  /(?<![\w-])(1111|2222)(?![\w-])/.test(JSON.stringify(where));
+
+/** What is on this PC at one moment. */
+type Things = { here: Record<string, string>; file: Record<string, string> };
 
 /** The next start of Harbor, or the moment the connection is back. */
-async function nextStart(t: TestContext, of: Family, things?: Record<string, string>) {
+async function nextStart(t: TestContext, of: Family, things?: Things) {
   of.answers = () => true;
   if (things) {
     localStorage.clear();
-    for (const [name, value] of Object.entries(things)) localStorage.setItem(name, value);
+    for (const [name, value] of Object.entries(things.here)) localStorage.setItem(name, value);
+    readsFile(things.file);
     window.dispatchEvent(new CustomEvent("harbor:nuvio-state-changed"));
     clearNuvioSessionUnlocks();
   }
@@ -127,13 +156,16 @@ async function stopAfter(
   how: "no connection" | "closed",
 ) {
   const of = family(pins);
-  let things: Record<string, string> | undefined;
+  let things: Things | undefined;
+  let said = false;
   of.answers = (request) => {
-    if (request > last) things ??= kept();
+    said ||= saysAPin(kept());
+    if (request > last) things ??= { here: kept(), file: { ...file.holds } };
     return request <= last;
   };
   const says = await change(pins);
   const asked = of.asked[last - 1];
+  assert.equal(said, false, `a PIN stands in the storage of the page, after request ${last}`);
   return { of, says, asked, things: how === "closed" ? things : undefined };
 }
 
@@ -197,7 +229,7 @@ test("another device that makes one of them the first one meanwhile is heard", a
     await pullNuvioProfiles();
     assert.equal(of.names[1], second, at);
     // Without a note this PC does not hear that they are two who changed places.
-    const noted = Object.keys(things ?? {}).some((name) => name.includes("exchange"));
+    const noted = Object.keys(things?.here ?? {}).some((name) => name.includes("exchange"));
     if (noted) assert.deepEqual(people(of), before, at);
     else assert.deepEqual(inTheAccount(people(of)), inTheAccount(before), at);
   }
@@ -234,7 +266,7 @@ test("somebody who was removed meanwhile, and who came instead, are left alone",
   for (let last = 0; last <= whole.asked.length; last++) {
     const { of, asked, things } = await stopAfter(t, change, BOTH, last, "closed");
     const stays = of.names[1];
-    const onlyHere = stays === "One" && things?.[searches(1)] === '["Two"]';
+    const onlyHere = stays === "One" && things?.here[searches(1)] === '["Two"]';
     of.leave(2);
     of.join(2, "Three");
     of.tick(2, "tt10", 1);
@@ -541,4 +573,64 @@ test("somebody else who signs in meanwhile is not touched, and the first account
     await nextStart(t, of);
     assert.deepEqual(inTheAccount(people(of)), inTheAccount(before), `after request ${last}`);
   }
+});
+
+test("the PINs that are needed to finish are in no backup", async (t) => {
+  const change = begin(t);
+  const of = family(BOTH);
+  of.answers = (_, command) => command !== "set_profile_pin";
+  assert.equal(await change(BOTH), false);
+  assert.deepEqual([isUnfinished(), saysAPin(kept()), saysAPin(file.holds)], [true, false, true]);
+  const { data } = await buildBackup();
+  assert.ok(data[searches(1)]);
+  assert.equal(saysAPin(data), false);
+  assert.ok(!Object.keys(data).some((name) => name.includes("exchange")));
+  await nextStart(t, of);
+  assert.deepEqual([of.pin(1), of.pin(2), saysAPin()], ["2222", "1111", false]);
+});
+
+test("nothing is sent when this PC cannot keep the PINs", async (t) => {
+  const change = begin(t);
+  const of = family(BOTH);
+  const before = people(of);
+  file.takes = false;
+  assert.equal(await change(BOTH), false);
+  file.takes = true;
+  assert.equal(isUnfinished(), false);
+  assert.deepEqual([people(of), of.names], [before, { 1: "One", 2: "Two" }]);
+  assert.ok(!of.asked.some((command) => command.startsWith("sync_push")));
+  assert.equal(await change(BOTH), true);
+  assert.deepEqual([isUnfinished(), saysAPin()], [false, false]);
+});
+
+test("PINs that are gone from this PC leave everybody with the own one", async (t) => {
+  const change = begin(t);
+  const whole = family(BOTH);
+  const before = people(whole);
+  await change(BOTH);
+  const firstPin = whole.asked.indexOf("set_profile_pin") + 1;
+  const secondPin = whole.asked.lastIndexOf("set_profile_pin") + 1;
+  for (let last = 0; last <= whole.asked.length; last++) {
+    // Between the two PINs nobody can tell any more which one belongs where.
+    if (last >= firstPin && last < secondPin) continue;
+    const { of, asked, things } = await stopAfter(t, change, BOTH, last, "closed");
+    await nextStart(t, of, things && { ...things, file: {} });
+    assert.deepEqual(people(of), before, `after request ${last}, ${asked}`);
+    assert.equal(isUnfinished(), false);
+  }
+});
+
+test("PINs that were left without a note go as well", async (t) => {
+  const change = begin(t);
+  const of = family(BOTH);
+  const left: Record<string, string>[] = [];
+  of.answers = () => {
+    left.push(file.holds);
+    return true;
+  };
+  assert.equal(await change(BOTH), true);
+  // Harbor was closed right after the note went, before the file was written.
+  const pins = left.find((holds) => saysAPin(holds))!;
+  await nextStart(t, of, { here: kept(), file: pins });
+  assert.deepEqual([isUnfinished(), saysAPin(), of.names], [false, false, { 1: "Two", 2: "One" }]);
 });

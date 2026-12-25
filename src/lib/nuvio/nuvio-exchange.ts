@@ -42,6 +42,14 @@ import {
 } from "./nuvio-sync";
 import type { NuvioProfile } from "./nuvio-types";
 import { unfinished } from "./nuvio-unfinished";
+import {
+  flushSecrets,
+  getSecret,
+  NUVIO_EXCHANGE_PINS_PREFIX,
+  secretsDurable,
+  secretsInNativeStore,
+  setSecret,
+} from "@/lib/secret-store";
 
 type Pair<T> = [T, T];
 
@@ -76,14 +84,14 @@ const exchangeOf =
 type Note = {
   place: number;
   people: Pair<NuvioProfile>;
-  /** The account changes a PIN only for somebody who knows it. They go with the note. */
-  pins: Pair<string | null>;
   histories: Pair<NuvioHistoryOf>;
   /** Whether they have changed places in what this PC keeps, and in the account as last heard. */
   here: boolean;
   there: boolean | "asked";
   /** Whether a PIN may be at the wrong place, also because another device changed theirs back. */
   pinsMoved?: boolean;
+  /** Whether the PINs are where they belong now that the names have changed places. */
+  pinsFit?: boolean;
   /** What was watched later than this is nobody's but the person's who is at that place. */
   until: number;
 };
@@ -100,6 +108,22 @@ function readNote(account: string | null): Note | null {
 
 const keep = (account: string, note: Note) =>
   localStorage.setItem(nameOf(account), JSON.stringify(note));
+
+/** The account changes a PIN only for somebody who knows it, so they are kept until the end. */
+type Pins = Pair<string | null>;
+const pinsOf = (account: string) => `${NUVIO_EXCHANGE_PINS_PREFIX}.${account}`;
+
+function readPins(account: string, { people }: Note): Pins | null {
+  if (!people.some((person) => person.pin_enabled)) return [null, null];
+  return JSON.parse(getSecret(pinsOf(account)) ?? "null");
+}
+
+/** Whether they are where the next start finds them. */
+async function keepPins(account: string, pins: Pins | null): Promise<boolean> {
+  setSecret(pinsOf(account), pins && JSON.stringify(pins));
+  await flushSecrets();
+  return secretsInNativeStore() ? secretsDurable() : getSecret(pinsOf(account)) !== null;
+}
 
 const at = (profiles: NuvioProfile[], place: number) =>
   profiles.find((p) => p.profile_index === place);
@@ -234,6 +258,9 @@ type Settled = { changed: boolean; names: ProfilesChange };
 async function settle(account: string): Promise<Settled | null> {
   const note = readNote(account);
   if (!note) return null;
+  const pins = readPins(account, note);
+  // The file with them could not be read this time. The next start tries again.
+  if (!pins && !secretsInNativeStore()) return null;
   const held = await askNuvioProfiles(account);
   if (!held?.length) return null;
   const changed = changedPlaces(note, held, note.there !== false);
@@ -251,18 +278,25 @@ async function settle(account: string): Promise<Settled | null> {
 
   const rows = rowsOf(note, held);
   const who = changed ? [1, 0] : [0, 1];
+  const goBack = () => saveNuvioProfiles(held, exchangeOf(rows, note.people[1]), account);
+  // Nobody knows the PINs any more: the names go back to them, unless they went along already.
+  if (!pins && changed && !note.pinsFit && rows.every(Boolean)) {
+    await goBack();
+    return null;
+  }
   // One is set before the other one is taken away: a refusal then finds both as they were.
-  for (const i of note.pins[who[0]] ? [0, 1] : [1, 0]) {
-    const [row, own, others] = [rows[i], note.pins[who[i]], note.pins[who[1 - i]]];
+  for (const i of !pins ? [] : pins[who[0]] ? [0, 1] : [1, 0]) {
+    const [row, own, others] = [rows[i], pins![who[i]], pins![who[1 - i]]];
     const wrong = own ? others !== null || !row?.pin_enabled : row?.pin_enabled;
     if (!row || !note.pinsMoved || own === others || !wrong) continue;
     const answer = await changePin(account, row.profile_index, own, others);
     if (answer === "done") continue;
     // Then they go back, and the next look at the account finds them as before.
-    if (answer === "refused" && changed)
-      await saveNuvioProfiles(held, exchangeOf(rows, note.people[1]), account);
+    if (answer === "refused" && changed) await goBack();
     return null;
   }
+  note.pinsFit = changed;
+  keep(account, note);
   const settled = await settleNuvioHistories(
     rows.map((row, i) => ({
       slot: row?.profile_index,
@@ -274,6 +308,7 @@ async function settle(account: string): Promise<Settled | null> {
   );
   if (!settled) return null;
   localStorage.removeItem(nameOf(account));
+  await keepPins(account, null);
   return { changed, names };
 }
 
@@ -303,13 +338,17 @@ async function inOrder(job: (account: string) => Promise<ProfilesChange | null>)
 }
 
 Object.assign(unfinished, {
-  waits: (account: string) => running === 0 && readNote(account) !== null,
+  // PINs without a note are left when Harbor was closed right after the note went.
+  waits: (account: string) =>
+    running === 0 && (readNote(account) !== null || getSecret(pinsOf(account)) !== null),
   // Who is where is not known, so what somebody watches could be sent to the other one.
   holdsBack: (account: string) => running > 0 || readNote(account)?.there === "asked",
   finish: () =>
-    inOrder(async (account) =>
-      readNote(account) ? ((await settle(account))?.names ?? null) : nothing,
-    ),
+    inOrder(async (account) => {
+      if (readNote(account)) return (await settle(account))?.names ?? null;
+      await keepPins(account, null);
+      return nothing;
+    }),
 });
 
 /**
@@ -381,7 +420,6 @@ async function exchange(
   const note: Note = {
     place,
     people,
-    pins: pins as Note["pins"],
     histories: histories.map(({ note }) => note) as Note["histories"],
     here: false,
     there: false,
@@ -391,6 +429,11 @@ async function exchange(
     keep(account, note);
   } catch {
     return stop("this PC has no room for the note");
+  }
+  if (pins.some(Boolean) && !(await keepPins(account, pins as Pins))) {
+    localStorage.removeItem(nameOf(account));
+    await keepPins(account, null);
+    return stop("this PC could not keep the PINs");
   }
 
   const later = (until: number) => {
