@@ -70,7 +70,7 @@ import {
   type WatchProvider,
 } from "@/lib/providers/tmdb";
 import { cinemetaDetails } from "@/lib/providers/cinemeta-details";
-import { useAuth } from "@/lib/auth";
+import { readActiveStremioAuthKey, useAuth } from "@/lib/auth";
 import { useSettings } from "@/lib/settings";
 import { useContentDrag } from "@/lib/window-drag";
 import { useContextTarget } from "@/lib/context-menu";
@@ -2182,7 +2182,8 @@ function DetailContent({
   };
 
   const localCwVer = useSyncExternalStore(subscribeLocalCw, localCwVersion, localCwVersion);
-  const prevSeriesWatchedVerRef = useRef(seriesWatchedVer);
+  /** What was marked by hand here, as the account last heard of it. */
+  const toldRef = useRef({ whose: "", marks: "" });
   const stremioVideosRef = useRef<{ imdb: string; videos: NonNullable<Meta["videos"]> } | null>(
     null,
   );
@@ -2203,9 +2204,17 @@ function DetailContent({
   }, [isNuvio, profileTick]);
 
   useEffect(() => {
-    if (seriesWatchedVer === prevSeriesWatchedVerRef.current) return;
     if (isNuvio) return;
     if (!authKey || !isSeries || idAnime || meta.type === "anime") return;
+    // When somebody else is chosen, their marks are here a moment before their account is.
+    if (readActiveStremioAuthKey() !== authKey) return;
+    const { watched, unwatched } = manualEpisodeKeys(meta.id);
+    const now = {
+      whose: `${authKey} ${meta.id}`,
+      marks: JSON.stringify([[...watched], [...unwatched]]),
+    };
+    if (toldRef.current.whose !== now.whose) toldRef.current = now;
+    if (toldRef.current.marks === now.marks) return;
     const imdb = meta.id.startsWith("tt")
       ? meta.id
       : detail?.imdbId?.startsWith("tt")
@@ -2229,16 +2238,15 @@ function DetailContent({
         }
       }
       if (cancelled || !videos || videos.length === 0) return;
-      const { watched: localWatched, unwatched: localUnwatched } = manualEpisodeKeys(meta.id);
       const ok = await setEpisodesWatchedStremio(
         authKey,
         playMeta,
         cid,
         videos,
-        localWatched,
-        localUnwatched,
+        watched,
+        unwatched,
       );
-      if (ok && !cancelled) prevSeriesWatchedVerRef.current = seriesWatchedVer;
+      if (ok && !cancelled) toldRef.current = now;
     })();
     return () => {
       cancelled = true;

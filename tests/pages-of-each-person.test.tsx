@@ -11,6 +11,7 @@ import { later, settle } from "./helpers/window-keys.tsx";
 const { useAuth } = await import("@/lib/auth");
 const { useContinueWatching } = await import("@/lib/continue-watching");
 const { listLocalCw } = await import("@/lib/local-cw");
+const { setManualWatched } = await import("@/lib/manual-watched");
 const { setActiveNuvioProfile } = await import("@/lib/nuvio/nuvio-profiles");
 const { pullWatchProgressFromNuvio } = await import("@/lib/nuvio/nuvio-sync");
 const { useProfiles } = await import("@/lib/profiles");
@@ -306,6 +307,27 @@ test("nor does it for two people with one Nuvio account", async (t) => {
   await act(() => void setActiveNuvioProfile(2, { unlocked: true }));
   await settle(600);
   assert.deepEqual([fifths().length, seen()], [1, 0]);
+});
+
+test("the page of a series writes only what is marked, and into the account of who marks it", async (t) => {
+  const house = await household(t, titlePage);
+  const marks = async (episode: number) => {
+    await act(() => setManualWatched(house.series.id, 1, episode, true));
+    await settle(600);
+    return house.written();
+  };
+  await later(1);
+  assert.deepEqual(house.written(), []);
+  assert.deepEqual(await marks(2), ["key-anna"]);
+  // Something about the people here changes, such as a name.
+  await act(() => window.dispatchEvent(new CustomEvent("harbor:profiles-updated")));
+  await settle(600);
+  assert.deepEqual(house.written(), []);
+  await house.opens("ben");
+  await house.opens("anna");
+  await house.opens("ben");
+  assert.deepEqual(house.written(), []);
+  assert.deepEqual(await marks(3), ["key-ben"]);
 });
 
 /** Which parts of a series the player marks as seen. */
