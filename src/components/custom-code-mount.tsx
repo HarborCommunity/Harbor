@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { playsInHarbor } from "@/lib/player/docked-navigation";
 import { useSettings } from "@/lib/settings";
 import { getThemeById } from "@/lib/theme";
 import { useView } from "@/lib/view";
@@ -122,7 +123,7 @@ export function CustomCodeMount() {
     <div
       id={OVERLAY_ID}
       aria-hidden
-      className={`pointer-events-none fixed inset-0 z-[100] ${player ? "hidden" : ""}`}
+      className={`pointer-events-none fixed inset-0 z-[100] ${playsInHarbor(player) ? "hidden" : ""}`}
       dangerouslySetInnerHTML={overlayHtml}
     />
   );

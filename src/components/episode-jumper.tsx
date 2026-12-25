@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { scrollToDataEp } from "@/lib/episode-scroll";
 import { useT } from "@/lib/i18n";
+import { playsInHarbor } from "@/lib/player/docked-navigation";
 import { useView } from "@/lib/view";
 
 const CHUNK_SIZE = 50;
@@ -21,7 +22,7 @@ export function EpisodeJumper({
   // Detail pages remain mounted behind playback and other views. Since this
   // control portals into document.body, it must explicitly follow the active
   // view or it will float over the fullscreen player.
-  const visible = topKind === "meta" && player == null && totalEpisodes >= 12;
+  const visible = topKind === "meta" && !playsInHarbor(player) && totalEpisodes >= 12;
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
