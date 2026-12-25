@@ -39,6 +39,24 @@ test("returning to Ozark restores season 3 and validates the available seasons",
   assert.equal(getViewedSeason("specials-show", [{ seasonNumber: 0 }, { seasonNumber: 1 }]), 0);
 });
 
+test("nobody begins at the season somebody else has looked at", (t) => {
+  const store = new Map();
+  globalThis.localStorage = { getItem: (key) => store.get(key) ?? null };
+  t.after(() => delete globalThis.localStorage);
+  const opens = (activeId) =>
+    store.set(
+      "harbor.profiles.v1",
+      JSON.stringify({ activeId, profiles: [{ id: "anna" }, { id: "ben" }] }),
+    );
+  opens("anna");
+  setViewedSeason("tt5071412", 3);
+  opens("ben");
+  assert.equal(getViewedSeason("tt5071412"), undefined);
+  setViewedSeason("tt5071412", 1);
+  opens("anna");
+  assert.equal(getViewedSeason("tt5071412"), 3);
+});
+
 test("Cinemeta episode grids restore the saved season after recreation", () => {
   const EpisodeGrid = () => null;
   const explorerInputs = [];
