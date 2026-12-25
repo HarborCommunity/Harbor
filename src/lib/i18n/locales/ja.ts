@@ -1,3 +1,4 @@
+import interfaceFill from "./ja/interface-fill";
 import accountSync from "./ja/account-sync";
 import letterboxd from "./ja/letterboxd";
 import profilePrivacy from "./ja/profile-privacy";
@@ -498,6 +499,7 @@ const ja: Record<string, string> = {
   ...profilePrivacy,
   ...letterboxd,
   ...accountSync,
+  ...interfaceFill,
 };
 
 export default ja;

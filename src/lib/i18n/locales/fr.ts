@@ -1,3 +1,4 @@
+import interfaceFill from "./fr/interface-fill";
 import accountSync from "./fr/account-sync";
 import letterboxd from "./fr/letterboxd";
 import profilePrivacy from "./fr/profile-privacy";
@@ -498,6 +499,7 @@ const fr: Record<string, string> = {
   ...profilePrivacy,
   ...letterboxd,
   ...accountSync,
+  ...interfaceFill,
 };
 
 export default fr;

@@ -1,3 +1,4 @@
+import interfaceFill from "./zh/interface-fill";
 import accountSync from "./zh/account-sync";
 import letterboxd from "./zh/letterboxd";
 import profilePrivacy from "./zh/profile-privacy";
@@ -446,6 +447,7 @@ const zh: Record<string, string> = {
   ...profilePrivacy,
   ...letterboxd,
   ...accountSync,
+  ...interfaceFill,
 };
 
 export default zh;

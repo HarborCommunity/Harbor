@@ -1,3 +1,4 @@
+import interfaceFill from "./ru/interface-fill";
 import accountSync from "./ru/account-sync";
 import letterboxd from "./ru/letterboxd";
 import profilePrivacy from "./ru/profile-privacy";
@@ -510,6 +511,7 @@ const ru: Record<string, string> = {
   ...profilePrivacy,
   ...letterboxd,
   ...accountSync,
+  ...interfaceFill,
 };
 
 export default ru;
