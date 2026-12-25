@@ -7,6 +7,16 @@ import type { PlayerSrc } from "@/lib/view";
 
 const WAKE_GAP_MS = 30_000;
 const TICK_MS = 2_000;
+// The first positions after the gap arrive with the player's next events.
+const SETTLE_MS = 1_500;
+
+/**
+ * Timers also stop while the app is in the background or its thread is busy. The player went on
+ * during those, where a sleeping computer held it still.
+ */
+export function playedThroughGap(gapMs: number, beforeSec: number, afterSec: number, rate = 1) {
+  return afterSec - beforeSec >= (gapMs / 1000) * rate * 0.5;
+}
 
 export function useWakeReconnect(params: {
   bridgeRef: RefObject<PlayerBridge | null>;
@@ -22,12 +32,9 @@ export function useWakeReconnect(params: {
 
   useEffect(() => {
     let last = Date.now();
-    const id = window.setInterval(() => {
-      const now = Date.now();
-      const gap = now - last;
-      last = now;
-      if (gap < WAKE_GAP_MS) return;
-
+    let lastPos = getPlaybackPosition();
+    let settle: number | undefined;
+    const reconnect = (gap: number, before: number) => {
       const s = srcRef.current;
       if (isLocalUrl(s.url)) return;
       const snap = snapRef.current;
@@ -37,6 +44,7 @@ export function useWakeReconnect(params: {
       if (!b) return;
 
       const pos = getPlaybackPosition();
+      if (playedThroughGap(gap, before, pos, snap.rate)) return;
       const live = isLivePlaybackSrc(s);
       console.warn(
         `[player] system resumed after ${Math.round(gap / 1000)}s asleep — reconnecting stream`,
@@ -50,8 +58,22 @@ export function useWakeReconnect(params: {
         isLive: live,
         headers: url === s.url ? s.headers : undefined,
         startAtSec: !live && pos > 1 ? pos : undefined,
+        startPaused: snap.status === "paused",
       });
+    };
+    const id = window.setInterval(() => {
+      const now = Date.now();
+      const gap = now - last;
+      const before = lastPos;
+      last = now;
+      lastPos = getPlaybackPosition();
+      if (gap < WAKE_GAP_MS) return;
+      window.clearTimeout(settle);
+      settle = window.setTimeout(() => reconnect(gap, before), SETTLE_MS);
     }, TICK_MS);
-    return () => window.clearInterval(id);
+    return () => {
+      window.clearInterval(id);
+      window.clearTimeout(settle);
+    };
   }, [bridgeRef, activeUrlRef]);
 }
