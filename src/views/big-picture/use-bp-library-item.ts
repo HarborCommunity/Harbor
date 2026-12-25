@@ -4,12 +4,14 @@ import { CLOUD_OK, libraryGetOne, type LibraryItem } from "@/lib/stremio";
 import { isNuvioProviderActive, resolveNuvioProfileIndex } from "@/lib/nuvio/nuvio-sync";
 import { readCachedNuvioPlaybackItems } from "@/lib/nuvio/nuvio-playback";
 import { readCachedNuvioLibrary } from "@/lib/nuvio/nuvio-library";
+import { useWhoIsThere } from "@/lib/who-is-there";
 
 // The recency capped Continue Watching list misses anything older than its top
 // slice and is keyed on tt ids, so tmdb metas never match. Resolve per title
 // the way the desktop detail view does.
 export function useBpLibraryItem(metaId: string, imdbId: string | null): LibraryItem | null {
   const { authKey } = useAuth();
+  const person = useWhoIsThere();
   const [item, setItem] = useState<LibraryItem | null>(null);
 
   useEffect(() => {
@@ -75,7 +77,7 @@ export function useBpLibraryItem(metaId: string, imdbId: string | null): Library
     return () => {
       cancelled = true;
     };
-  }, [authKey, metaId, imdbId]);
+  }, [authKey, person, metaId, imdbId]);
 
   return item;
 }
