@@ -63,6 +63,27 @@ test("a cleared WebView gets its durable keys back from user-data.json", async (
   assert.equal(localStorage.getItem("harbor.other"), null, "only listed prefixes are restored");
 });
 
+test("a storage that is emptied while Harbor runs gets its things back at once", async () => {
+  reset(null);
+  localStorage.setItem(KEY, "of today");
+  const store = await fresh();
+  await store.loadDurableStore();
+  localStorage.clear();
+  localStorage.setItem("harbor.watchevents.v1.p2", "written since");
+  await store.flushDurableStore();
+  assert.equal(localStorage.getItem(KEY), "of today");
+  assert.deepEqual(fileKeys(), { [KEY]: "of today", "harbor.watchevents.v1.p2": "written since" });
+});
+
+test("what does not get into the storage any more stays in user-data.json", async (t: import("node:test").TestContext) => {
+  reset(JSON.stringify({ [KEY]: "on disk" }));
+  t.mock.method(localStorage, "setItem", () => {
+    throw new DOMException("full", "QuotaExceededError");
+  });
+  await (await fresh()).loadDurableStore();
+  assert.deepEqual(fileKeys(), { [KEY]: "on disk" });
+});
+
 test("existing localStorage wins over an older file", async () => {
   reset(JSON.stringify({ [KEY]: "old" }));
   localStorage.setItem(KEY, "newer");
@@ -150,6 +171,19 @@ test("setItemWithRecovery reaches user-data.json for durable keys only", async (
   assert.equal(setItemWithRecovery("harbor.omdb.v1", "cache"), true);
   await store.flushDurableStore();
   assert.deepEqual(fileKeys(), { [KEY]: "via recovery" });
+});
+
+test("what a whole backup does not have stays away", async () => {
+  reset(null);
+  const store = await import("../src/lib/durable-store.ts");
+  await store.loadDurableStore();
+  store.durableSetItem(KEY, "before the restore");
+  await store.flushDurableStore();
+  const { applyBackup } = await import("../src/lib/backup.ts");
+  const data = { "harbor.watchevents.v1.p2": "restored", "harbor.unheard-of": "x" };
+  await applyBackup({ format: "harbor-backup", version: 1, app: "old", exportedAt: "", data });
+  await store.flushDurableStore();
+  assert.deepEqual(fileKeys(), { "harbor.watchevents.v1.p2": "restored" });
 });
 
 test("profile keys separated by a colon are durable too", async () => {
