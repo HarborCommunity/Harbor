@@ -49,6 +49,7 @@ import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
 import { useListDismiss } from "@/lib/use-list-dismiss";
 import { useView } from "@/lib/view";
+import { ofEachPerson } from "@/lib/who-is-there";
 import { hydrateLibraryMeta } from "./hydrate-meta";
 import { FilterBar, type TypeKey } from "./shared";
 import { useReportFeatured } from "./featured-context";
@@ -80,7 +81,7 @@ const fallbackMeta = (title: MediaServerTitle): Meta => ({
 const REVIEW_DISMISSED_KEY = "harbor.media-server.review-dismissed.v2";
 const reviewDismissedStorageKey = () => `${REVIEW_DISMISSED_KEY}.${activeProfileId()}`;
 
-export function MediaServersTab({ scrollRef }: { scrollRef?: RefObject<HTMLElement | null> }) {
+function MediaServersTabPage({ scrollRef }: { scrollRef?: RefObject<HTMLElement | null> }) {
   const t = useT();
   const { settings } = useSettings();
   const { openMeta, openSettings } = useView();
@@ -1345,3 +1346,5 @@ const ServerCard = memo(function ServerCard({
     </article>
   );
 });
+
+export const MediaServersTab = ofEachPerson(MediaServersTabPage);

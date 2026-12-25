@@ -12,6 +12,7 @@ import { fetchWatchedHistory, type HistoryItem } from "@/lib/trakt/history";
 import { traktItemToMeta } from "@/lib/trakt/to-meta";
 import type { TraktItem } from "@/lib/trakt/types";
 import { useStateOf } from "@/lib/use-state-of";
+import { useWhoIsThere } from "@/lib/who-is-there";
 import { readLocalEntries, subscribeWatchlist, type LocalEntry } from "@/lib/watchlist";
 import { localEntryToMeta, useLocalLibrary } from "@/lib/local-library";
 import {
@@ -338,7 +339,8 @@ function useRemoteMediaServers(
   tmdbKey: string,
   localeKey: string,
 ): RemoteLibraryItem[] {
-  const [items, setItems] = useState<RemoteLibraryItem[]>([]);
+  const person = useWhoIsThere();
+  const [items, setItems] = useStateOf<RemoteLibraryItem[]>(person, []);
   useEffect(() => {
     if (!enabled) {
       setItems([]);
@@ -393,7 +395,7 @@ function useRemoteMediaServers(
       unsubConnections();
       unsubSync();
     };
-  }, [enabled, tmdbKey, localeKey]);
+  }, [enabled, person, tmdbKey, localeKey, setItems]);
   return items;
 }
 

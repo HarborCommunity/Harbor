@@ -43,7 +43,8 @@ class FakeObjectStore {
     return req;
   }
 
-  put(value: unknown, key: string): FakeRequest<string> {
+  /** A store that takes its key out of the value has every value once. */
+  put(value: unknown, key = JSON.stringify(value)): FakeRequest<string> {
     const req = new FakeRequest<string>();
     // As a browser does it: a function anywhere in the value is refused.
     this.data.set(key, structuredClone(value));
@@ -84,9 +85,12 @@ class FakeDatabase {
   stores = new Map<string, Map<string, unknown>>();
   objectStoreNames = { contains: (name: string) => this.stores.has(name) };
 
-  createObjectStore(name: string): void {
+  createObjectStore(name: string) {
     this.stores.set(name, new Map());
+    return { createIndex() {} };
   }
+
+  close(): void {}
 
   transaction(_storeNames: string | string[], _mode: string): FakeTransaction {
     return new FakeTransaction(this.stores);
