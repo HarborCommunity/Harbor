@@ -23,6 +23,7 @@ Object.defineProperty(navigator, "onLine", { value: true });
 const { BpTvApp } = await import("@/views/big-picture/bp-tv-app");
 const { emitListToast } = await import("@/components/lists/list-toast");
 const { userAddonsMissing } = await import("@/lib/addons");
+const { dismissCw } = await import("@/lib/cw-dismiss");
 const { markWatchedInNuvio, readCachedWatchedItems } = await import("@/lib/nuvio/nuvio-sync");
 const { rate } = await import("@/lib/ratings/actions");
 const { applyAuthResult, authToken, reloadSession } = await import("@/lib/theme-auth");
@@ -90,6 +91,19 @@ test("the add-ons of an account that did not answer are asked for again", async 
   answers = true;
   await later(70);
   assert.ok(!userAddonsMissing());
+});
+
+test("a series that is taken off Continue watching without a connection stays off it", async (t) => {
+  const _mtime = "2026-01-01T00:00:00.000Z";
+  const state = { timeOffset: 60_000, duration: 600_000, video_id: "tt3:1:2" };
+  const show = { _id: "tt3", type: "series", removed: false, temp: false, _mtime, state };
+  const library = stremioLibrary(show);
+  await television(t);
+  library.answers = false;
+  await act(async () => void (await dismissCw(show as never, "made-up", { acknowledged: true })));
+  library.answers = true;
+  await later(70);
+  assert.equal(library.items.get("tt3")?.state.timeOffset, 0);
 });
 
 test("what the account has on its watchlist counts as saved", async (t) => {
