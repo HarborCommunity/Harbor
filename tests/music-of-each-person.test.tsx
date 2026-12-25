@@ -123,7 +123,12 @@ const { useWhoIsThere } = await import("@/lib/who-is-there");
 let households = 0;
 
 /** Anna and Ben live together, and Anna is there with `part` of the music. */
-async function atAnnas(t: TestContext, part: ReactNode = null, playlists: MusicPlaylist[] = []) {
+async function atAnnas(
+  t: TestContext,
+  part: ReactNode = null,
+  playlists: MusicPlaylist[] = [],
+  opensMusic = true,
+) {
   households += 1;
   const ids = { anna: `p-anna-${households}`, ben: `p-ben-${households}` };
   libraries.clear();
@@ -132,7 +137,7 @@ async function atAnnas(t: TestContext, part: ReactNode = null, playlists: MusicP
   let profiles!: ReturnType<typeof useProfiles>;
   function House() {
     profiles = useProfiles();
-    useMusicOfWhoeverIsThere(true);
+    useMusicOfWhoeverIsThere(opensMusic);
     return part;
   }
   const { unmount } = await openHarbor(wholePage(<House />), () => {
@@ -255,6 +260,22 @@ for (const stays of [true, false])
     assert.deepEqual(house.songs(), [stays ? [found.id] : [], []]);
     assert.equal(said() !== null, !stays);
   });
+
+test("a song is saved for whoever saves it where nobody has opened the music", async (t) => {
+  function Heard() {
+    return <SongIdSave key={useProfiles().activeId} song={a} compact />;
+  }
+  const house = await atAnnas(t, <Heard />, [], false);
+  const search = native.music_search_typed;
+  t.after(() => (native.music_search_typed = search));
+  for (const heard of [found, song("another")]) {
+    native.music_search_typed = () => ({ tracks: [heard], albums: [], artists: [], playlists: [] });
+    await act(() => document.querySelector("button")!.click());
+    await settle(600);
+    if (heard === found) await house.choosesBen();
+  }
+  assert.deepEqual(house.songs(), [[found.id], ["another"]]);
+});
 
 test("a song that waits for the library does not start for the next person", async (t) => {
   slow = /db_init/;

@@ -2211,7 +2211,7 @@ export function toggleMusicLiked(track = state.current): void {
   if (liked) pinSourceFor(track);
   else unpinSourceFor(track);
   publish({ likedIds, likedTracks });
-  const whose = library;
+  const whose = musicLibraryName();
   void initializeMusic()
     .then(() => inMusicLibrary("music_set_liked", { track, liked }, whose))
     .catch((error) => publish({ error: error instanceof Error ? error.message : String(error) }));
