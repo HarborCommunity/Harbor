@@ -901,4 +901,49 @@ export default {
   "{n} videos": "{n} Videos",
   "Add your TorBox API key in Streaming Sources to browse and play your cloud files here.":
     "Gib unter „Streamingquellen“ deinen TorBox-API-Schlüssel ein, um hier deine Cloud-Dateien zu durchsuchen und abzuspielen.",
+  "Add a friend before sending an invitation.":
+    "Füge zuerst einen Freund hinzu, um eine Einladung zu senden.",
+  "Check your email and password and try again.":
+    "Prüfe deine E-Mail-Adresse und dein Passwort und versuche es erneut.",
+  "Clear saved stream files and connection data, then restart the engine?":
+    "Gespeicherte Stream-Dateien und Verbindungsdaten löschen und anschließend die Engine neu starten?",
+  "Could not load TorBox cloud.": "Die TorBox-Cloud konnte nicht geladen werden.",
+  "Could not load friends.": "Die Freundesliste konnte nicht geladen werden.",
+  "Could not load invitations.": "Die Einladungen konnten nicht geladen werden.",
+  "Could not load the guide. Check your connection and try again.":
+    "Das Fernsehprogramm konnte nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.",
+  "Could not play this copy. Try again or choose another source.":
+    "Diese Version konnte nicht abgespielt werden. Versuche es erneut oder wähle eine andere Quelle.",
+  "Could not play this file.": "Diese Datei konnte nicht abgespielt werden.",
+  "Could not remove this download. Try removing it again.":
+    "Dieser Download konnte nicht entfernt werden. Versuche es erneut.",
+  "Could not remove this title from {tracker}. Try again.":
+    "Dieser Titel konnte nicht von {tracker} entfernt werden. Versuche es erneut.",
+  "Delete bookmark {name}?": "Lesezeichen „{name}“ löschen?",
+  "Delete this annotation?": "Diese Anmerkung löschen?",
+  "Enter a valid server address.": "Gib eine gültige Serveradresse ein.",
+  "Guide access was denied. Check your sign-in details.":
+    "Der Zugriff auf das Fernsehprogramm wurde verweigert. Prüfe deine Anmeldedaten.",
+  "Guide not found. Check the guide address.":
+    "Fernsehprogramm nicht gefunden. Prüfe die Adresse der Programmquelle.",
+  "Invalid TorBox API key": "Ungültiger TorBox-API-Schlüssel",
+  "Remove {chapters} from {title}? This stops downloads and deletes saved files.":
+    "{chapters} aus „{title}“ entfernen? Dabei werden laufende Downloads gestoppt und gespeicherte Dateien gelöscht.",
+  "Remove {title} from AniList? This clears saved progress and removes it from your custom lists.":
+    "„{title}“ von AniList entfernen? Dabei wird dein gespeicherter Fortschritt gelöscht und der Titel aus deinen eigenen Listen entfernt.",
+  "Remove {title} from all trackers?": "„{title}“ aus allen Trackern entfernen?",
+  "Remove {title} from {tracker}? This clears your saved progress.":
+    "„{title}“ von {tracker} entfernen? Dabei wird dein gespeicherter Fortschritt gelöscht.",
+  "Reset book details? This removes your edits and custom cover.":
+    "Buchdetails zurücksetzen? Dabei werden deine Änderungen und dein eigenes Cover entfernt.",
+  "Reset this page? Shelves will return to their original order, names and visibility.":
+    "Diese Seite zurücksetzen? Die ursprüngliche Reihenfolge, die Namen und die Sichtbarkeit der Reihen werden wiederhergestellt.",
+  "The engine could not be reset. Try again.":
+    "Die Engine konnte nicht zurückgesetzt werden. Versuche es erneut.",
+  "The guide is unavailable. Try again later.":
+    "Das Fernsehprogramm ist nicht verfügbar. Versuche es später erneut.",
+  "This clears saved progress on AniList and MyAnimeList and removes the title from custom AniList lists. Simkl keeps titles you are watching or have finished.":
+    "Dabei wird dein gespeicherter Fortschritt auf AniList und MyAnimeList gelöscht und der Titel aus deinen eigenen AniList-Listen entfernt. Simkl behält Titel, die du gerade ansiehst oder schon zu Ende geschaut hast.",
+  "TorBox did not return a playable link": "TorBox hat keinen abspielbaren Link zurückgegeben",
+  "TorBox request failed": "Anfrage an TorBox fehlgeschlagen",
 };

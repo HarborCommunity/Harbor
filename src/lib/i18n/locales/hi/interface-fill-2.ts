@@ -822,4 +822,44 @@ export default {
   "{n} videos": "{n} वीडियो",
   "Add your TorBox API key in Streaming Sources to browse and play your cloud files here.":
     "अपनी क्लाउड फ़ाइलें यहाँ देखने और चलाने के लिए स्ट्रीमिंग स्रोत में अपनी TorBox API कुंजी जोड़ें।",
+  "Add a friend before sending an invitation.": "न्योता भेजने से पहले किसी दोस्त को जोड़ें।",
+  "Check your email and password and try again.": "अपना ईमेल और पासवर्ड जाँचें और फिर कोशिश करें।",
+  "Clear saved stream files and connection data, then restart the engine?":
+    "सेव की गई स्ट्रीम फ़ाइलें और कनेक्शन का डेटा साफ़ करके इंजन फिर से शुरू करें?",
+  "Could not load TorBox cloud.": "TorBox क्लाउड लोड नहीं हो सका।",
+  "Could not load friends.": "दोस्तों की सूची लोड नहीं हो सकी।",
+  "Could not load invitations.": "न्योते लोड नहीं हो सके।",
+  "Could not load the guide. Check your connection and try again.":
+    "गाइड लोड नहीं हो सकी। अपना कनेक्शन जाँचें और फिर कोशिश करें।",
+  "Could not play this copy. Try again or choose another source.":
+    "यह कॉपी नहीं चल सकी। फिर कोशिश करें या कोई दूसरा स्रोत चुनें।",
+  "Could not play this file.": "यह फ़ाइल नहीं चल सकी।",
+  "Could not remove this download. Try removing it again.":
+    "यह डाउनलोड नहीं हट सका। इसे फिर से हटाने की कोशिश करें।",
+  "Could not remove this title from {tracker}. Try again.":
+    "{tracker} से यह शीर्षक नहीं हट सका। फिर कोशिश करें।",
+  "Delete bookmark {name}?": "“{name}” बुकमार्क मिटाएँ?",
+  "Delete this annotation?": "यह टिप्पणी मिटाएँ?",
+  "Enter a valid server address.": "सर्वर का मान्य पता डालें।",
+  "Guide access was denied. Check your sign-in details.":
+    "गाइड देखने की अनुमति नहीं मिली। साइन इन के लिए दी गई जानकारी जाँचें।",
+  "Guide not found. Check the guide address.": "गाइड नहीं मिली। गाइड का पता जाँचें।",
+  "Invalid TorBox API key": "TorBox की API कुंजी अमान्य है",
+  "Remove {chapters} from {title}? This stops downloads and deletes saved files.":
+    "{title} से {chapters} हटाएँ? इससे डाउनलोड रुक जाएँगे और सेव की गई फ़ाइलें मिट जाएँगी।",
+  "Remove {title} from AniList? This clears saved progress and removes it from your custom lists.":
+    "AniList से {title} हटाएँ? इससे आपकी सेव की गई प्रगति मिट जाएगी और यह शीर्षक आपकी कस्टम सूचियों से हट जाएगा।",
+  "Remove {title} from all trackers?": "सभी ट्रैकर से {title} हटाएँ?",
+  "Remove {title} from {tracker}? This clears your saved progress.":
+    "{tracker} से {title} हटाएँ? इससे आपकी सेव की गई प्रगति मिट जाएगी।",
+  "Reset book details? This removes your edits and custom cover.":
+    "किताब की जानकारी रीसेट करें? इससे आपके बदलाव और कस्टम कवर हट जाएँगे।",
+  "Reset this page? Shelves will return to their original order, names and visibility.":
+    "यह पेज रीसेट करें? शेल्फ़ के नाम, क्रम और उन्हें दिखाने या छिपाने की सेटिंग्स पहले जैसी हो जाएँगी।",
+  "The engine could not be reset. Try again.": "इंजन रीसेट नहीं हो सका। फिर कोशिश करें।",
+  "The guide is unavailable. Try again later.": "गाइड उपलब्ध नहीं है। बाद में फिर कोशिश करें।",
+  "This clears saved progress on AniList and MyAnimeList and removes the title from custom AniList lists. Simkl keeps titles you are watching or have finished.":
+    "इससे AniList और MyAnimeList पर सेव की गई आपकी प्रगति मिट जाएगी और यह शीर्षक AniList की कस्टम सूचियों से हट जाएगा। जो शीर्षक आप देख रहे हैं या पूरे देख चुके हैं, वे Simkl पर बने रहेंगे।",
+  "TorBox did not return a playable link": "TorBox से ऐसा कोई लिंक नहीं मिला जिसे चलाया जा सके",
+  "TorBox request failed": "TorBox को भेजा गया अनुरोध विफल रहा",
 };

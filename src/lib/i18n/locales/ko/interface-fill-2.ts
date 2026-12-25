@@ -851,4 +851,46 @@ export default {
   "{n} videos": "동영상 {n}개",
   "Add your TorBox API key in Streaming Sources to browse and play your cloud files here.":
     "여기서 클라우드 파일을 찾아보고 재생하려면 스트리밍 소스에 TorBox API 키를 추가하세요.",
+  "Add a friend before sending an invitation.": "초대를 보내려면 먼저 친구를 추가하세요.",
+  "Check your email and password and try again.": "이메일과 비밀번호를 확인하고 다시 시도하세요.",
+  "Clear saved stream files and connection data, then restart the engine?":
+    "저장된 스트림 파일과 연결 데이터를 삭제한 후 엔진을 다시 시작하시겠습니까?",
+  "Could not load TorBox cloud.": "TorBox 클라우드를 불러올 수 없습니다.",
+  "Could not load friends.": "친구 목록을 불러올 수 없습니다.",
+  "Could not load invitations.": "초대 목록을 불러올 수 없습니다.",
+  "Could not load the guide. Check your connection and try again.":
+    "편성표를 불러올 수 없습니다. 연결 상태를 확인하고 다시 시도하세요.",
+  "Could not play this copy. Try again or choose another source.":
+    "이 버전을 재생할 수 없습니다. 다시 시도하거나 다른 소스를 선택하세요.",
+  "Could not play this file.": "이 파일을 재생할 수 없습니다.",
+  "Could not remove this download. Try removing it again.":
+    "이 다운로드 항목을 삭제할 수 없습니다. 다시 삭제해 보세요.",
+  "Could not remove this title from {tracker}. Try again.":
+    "{tracker}에서 이 작품을 삭제할 수 없습니다. 다시 시도하세요.",
+  "Delete bookmark {name}?": "북마크 ‘{name}’을(를) 삭제하시겠습니까?",
+  "Delete this annotation?": "이 주석을 삭제하시겠습니까?",
+  "Enter a valid server address.": "올바른 서버 주소를 입력하세요.",
+  "Guide access was denied. Check your sign-in details.":
+    "편성표 접근이 거부되었습니다. 로그인 정보를 확인하세요.",
+  "Guide not found. Check the guide address.":
+    "편성표를 찾을 수 없습니다. 편성표 주소를 확인하세요.",
+  "Invalid TorBox API key": "잘못된 TorBox API 키",
+  "Remove {chapters} from {title}? This stops downloads and deletes saved files.":
+    "{title}에서 {chapters}을(를) 삭제하시겠습니까? 다운로드가 중지되고 저장된 파일이 삭제됩니다.",
+  "Remove {title} from AniList? This clears saved progress and removes it from your custom lists.":
+    "AniList에서 {title}을(를) 삭제하시겠습니까? 저장된 진행 상황이 삭제되고 사용자 지정 목록에서도 이 작품이 삭제됩니다.",
+  "Remove {title} from all trackers?": "모든 트래커에서 {title}을(를) 삭제하시겠습니까?",
+  "Remove {title} from {tracker}? This clears your saved progress.":
+    "{tracker}에서 {title}을(를) 삭제하시겠습니까? 저장된 진행 상황이 삭제됩니다.",
+  "Reset book details? This removes your edits and custom cover.":
+    "책 정보를 초기화하시겠습니까? 수정한 내용과 직접 설정한 표지가 삭제됩니다.",
+  "Reset this page? Shelves will return to their original order, names and visibility.":
+    "이 페이지를 초기화하시겠습니까? 선반 순서, 이름, 표시 여부가 원래대로 돌아갑니다.",
+  "The engine could not be reset. Try again.": "엔진을 초기화할 수 없습니다. 다시 시도하세요.",
+  "The guide is unavailable. Try again later.":
+    "편성표를 이용할 수 없습니다. 나중에 다시 시도하세요.",
+  "This clears saved progress on AniList and MyAnimeList and removes the title from custom AniList lists. Simkl keeps titles you are watching or have finished.":
+    "AniList와 MyAnimeList에 저장된 진행 상황이 삭제되고 AniList의 사용자 지정 목록에서도 이 작품이 삭제됩니다. Simkl에는 시청 중이거나 시청을 완료한 작품이 그대로 남습니다.",
+  "TorBox did not return a playable link": "TorBox에서 재생 가능한 링크를 받지 못했습니다",
+  "TorBox request failed": "TorBox 요청 실패",
 };

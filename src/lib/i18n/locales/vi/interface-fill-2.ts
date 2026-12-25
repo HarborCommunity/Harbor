@@ -869,4 +869,46 @@ export default {
   "{n} videos": "{n} video",
   "Add your TorBox API key in Streaming Sources to browse and play your cloud files here.":
     "Thêm khóa API TorBox của bạn trong mục Nguồn phát trực tuyến để duyệt và phát các tệp trên đám mây tại đây.",
+  "Add a friend before sending an invitation.": "Hãy thêm bạn trước khi gửi lời mời.",
+  "Check your email and password and try again.": "Kiểm tra email và mật khẩu rồi thử lại.",
+  "Clear saved stream files and connection data, then restart the engine?":
+    "Xóa các tệp luồng phát và dữ liệu kết nối đã lưu rồi khởi động lại công cụ cục bộ?",
+  "Could not load TorBox cloud.": "Không thể tải nội dung trên đám mây TorBox.",
+  "Could not load friends.": "Không thể tải danh sách bạn bè.",
+  "Could not load invitations.": "Không thể tải lời mời.",
+  "Could not load the guide. Check your connection and try again.":
+    "Không thể tải lịch chương trình. Kiểm tra kết nối rồi thử lại.",
+  "Could not play this copy. Try again or choose another source.":
+    "Không thể phát bản này. Hãy thử lại hoặc chọn nguồn khác.",
+  "Could not play this file.": "Không thể phát tệp này.",
+  "Could not remove this download. Try removing it again.":
+    "Không thể xóa bản tải xuống này. Hãy thử xóa lại.",
+  "Could not remove this title from {tracker}. Try again.":
+    "Không thể xóa tựa phim này khỏi {tracker}. Hãy thử lại.",
+  "Delete bookmark {name}?": "Xóa dấu trang {name}?",
+  "Delete this annotation?": "Xóa chú thích này?",
+  "Enter a valid server address.": "Nhập địa chỉ máy chủ hợp lệ.",
+  "Guide access was denied. Check your sign-in details.":
+    "Bạn bị từ chối quyền truy cập lịch chương trình. Hãy kiểm tra thông tin đăng nhập.",
+  "Guide not found. Check the guide address.":
+    "Không tìm thấy lịch chương trình. Hãy kiểm tra địa chỉ lịch chương trình.",
+  "Invalid TorBox API key": "Khóa API TorBox không hợp lệ",
+  "Remove {chapters} from {title}? This stops downloads and deletes saved files.":
+    "Xóa {chapters} của {title}? Thao tác này sẽ dừng tải xuống và xóa các tệp đã lưu.",
+  "Remove {title} from AniList? This clears saved progress and removes it from your custom lists.":
+    "Xóa {title} khỏi AniList? Thao tác này sẽ xóa tiến độ đã lưu và gỡ tựa phim này khỏi các danh sách tùy chỉnh của bạn.",
+  "Remove {title} from all trackers?": "Xóa {title} khỏi tất cả trình theo dõi?",
+  "Remove {title} from {tracker}? This clears your saved progress.":
+    "Xóa {title} khỏi {tracker}? Thao tác này sẽ xóa tiến độ bạn đã lưu.",
+  "Reset book details? This removes your edits and custom cover.":
+    "Đặt lại thông tin sách? Các chỉnh sửa và ảnh bìa tùy chỉnh của bạn sẽ bị xóa.",
+  "Reset this page? Shelves will return to their original order, names and visibility.":
+    "Đặt lại trang này? Các kệ sẽ trở về thứ tự, tên và trạng thái hiển thị ban đầu.",
+  "The engine could not be reset. Try again.": "Không thể đặt lại công cụ cục bộ. Hãy thử lại.",
+  "The guide is unavailable. Try again later.":
+    "Lịch chương trình hiện không khả dụng. Hãy thử lại sau.",
+  "This clears saved progress on AniList and MyAnimeList and removes the title from custom AniList lists. Simkl keeps titles you are watching or have finished.":
+    "Thao tác này sẽ xóa tiến độ đã lưu trên AniList và MyAnimeList, đồng thời gỡ tựa phim này khỏi các danh sách tùy chỉnh trên AniList. Simkl vẫn giữ các tựa phim bạn đang xem hoặc đã xem xong.",
+  "TorBox did not return a playable link": "TorBox không trả về liên kết nào có thể phát được",
+  "TorBox request failed": "Yêu cầu gửi đến TorBox thất bại",
 };

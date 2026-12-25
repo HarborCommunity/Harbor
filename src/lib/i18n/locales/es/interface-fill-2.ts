@@ -899,4 +899,49 @@ export default {
   "{n} videos": "{n} videos",
   "Add your TorBox API key in Streaming Sources to browse and play your cloud files here.":
     "Agrega tu clave de API de TorBox en Fuentes de streaming para explorar y reproducir aquí los archivos de tu nube.",
+  "Add a friend before sending an invitation.": "Agrega un amigo antes de enviar una invitación.",
+  "Check your email and password and try again.":
+    "Comprueba tu correo electrónico y tu contraseña e inténtalo de nuevo.",
+  "Clear saved stream files and connection data, then restart the engine?":
+    "¿Borrar los archivos de reproducción guardados y los datos de conexión y luego reiniciar el motor?",
+  "Could not load TorBox cloud.": "No se pudo cargar la nube de TorBox.",
+  "Could not load friends.": "No se pudo cargar tu lista de amigos.",
+  "Could not load invitations.": "No se pudieron cargar las invitaciones.",
+  "Could not load the guide. Check your connection and try again.":
+    "No se pudo cargar la guía. Comprueba tu conexión e inténtalo de nuevo.",
+  "Could not play this copy. Try again or choose another source.":
+    "No se pudo reproducir esta copia. Inténtalo de nuevo o elige otra fuente.",
+  "Could not play this file.": "No se pudo reproducir este archivo.",
+  "Could not remove this download. Try removing it again.":
+    "No se pudo eliminar esta descarga. Intenta eliminarla de nuevo.",
+  "Could not remove this title from {tracker}. Try again.":
+    "No se pudo eliminar este título de {tracker}. Inténtalo de nuevo.",
+  "Delete bookmark {name}?": "¿Eliminar el marcador {name}?",
+  "Delete this annotation?": "¿Eliminar esta anotación?",
+  "Enter a valid server address.": "Introduce una dirección de servidor válida.",
+  "Guide access was denied. Check your sign-in details.":
+    "Se denegó el acceso a la guía. Comprueba tus datos de inicio de sesión.",
+  "Guide not found. Check the guide address.":
+    "No se encontró la guía. Comprueba la dirección de la guía.",
+  "Invalid TorBox API key": "La clave de API de TorBox no es válida",
+  "Remove {chapters} from {title}? This stops downloads and deletes saved files.":
+    "¿Eliminar {chapters} de {title}? Se detendrán las descargas y se borrarán los archivos guardados.",
+  "Remove {title} from AniList? This clears saved progress and removes it from your custom lists.":
+    "¿Eliminar {title} de AniList? Se borrará tu progreso guardado y se eliminará el título de tus listas personalizadas.",
+  "Remove {title} from all trackers?": "¿Eliminar {title} de todos los servicios de seguimiento?",
+  "Remove {title} from {tracker}? This clears your saved progress.":
+    "¿Eliminar {title} de {tracker}? Se borrará tu progreso guardado.",
+  "Reset book details? This removes your edits and custom cover.":
+    "¿Restablecer los datos del libro? Se eliminarán tus cambios y la portada personalizada.",
+  "Reset this page? Shelves will return to their original order, names and visibility.":
+    "¿Restablecer esta página? Los estantes recuperarán su orden, sus nombres y su visibilidad originales.",
+  "The engine could not be reset. Try again.":
+    "No se pudo restablecer el motor. Inténtalo de nuevo.",
+  "The guide is unavailable. Try again later.":
+    "La guía no está disponible. Inténtalo de nuevo más tarde.",
+  "This clears saved progress on AniList and MyAnimeList and removes the title from custom AniList lists. Simkl keeps titles you are watching or have finished.":
+    "Se borrará tu progreso guardado en AniList y MyAnimeList y se eliminará el título de tus listas personalizadas de AniList. Simkl conserva los títulos que estás viendo o que ya terminaste de ver.",
+  "TorBox did not return a playable link":
+    "TorBox no devolvió ningún enlace de reproducción válido",
+  "TorBox request failed": "Falló la solicitud a TorBox",
 };

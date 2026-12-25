@@ -882,4 +882,48 @@ export default {
   "{n} videos": "動画{n}本",
   "Add your TorBox API key in Streaming Sources to browse and play your cloud files here.":
     "「ストリーミングソース」でTorBoxのAPIキーを追加すると、ここでクラウド内のファイルを閲覧・再生できます。",
+  "Add a friend before sending an invitation.": "招待を送るには、まず友達を追加してください。",
+  "Check your email and password and try again.":
+    "メールアドレスとパスワードを確認して、もう一度お試しください。",
+  "Clear saved stream files and connection data, then restart the engine?":
+    "保存済みのストリームファイルと接続データを削除して、エンジンを再起動しますか？",
+  "Could not load TorBox cloud.": "TorBoxクラウドを読み込めませんでした。",
+  "Could not load friends.": "友達リストを読み込めませんでした。",
+  "Could not load invitations.": "招待を読み込めませんでした。",
+  "Could not load the guide. Check your connection and try again.":
+    "番組表を読み込めませんでした。接続を確認して、もう一度お試しください。",
+  "Could not play this copy. Try again or choose another source.":
+    "このソースでは再生できませんでした。もう一度試すか、別のソースを選んでください。",
+  "Could not play this file.": "このファイルを再生できませんでした。",
+  "Could not remove this download. Try removing it again.":
+    "このダウンロードを削除できませんでした。もう一度削除をお試しください。",
+  "Could not remove this title from {tracker}. Try again.":
+    "{tracker}からこの作品を削除できませんでした。もう一度お試しください。",
+  "Delete bookmark {name}?": "ブックマーク「{name}」を削除しますか？",
+  "Delete this annotation?": "この注釈を削除しますか？",
+  "Enter a valid server address.": "有効なサーバーアドレスを入力してください。",
+  "Guide access was denied. Check your sign-in details.":
+    "番組表へのアクセスが拒否されました。サインイン情報を確認してください。",
+  "Guide not found. Check the guide address.":
+    "番組表が見つかりません。番組表のアドレスを確認してください。",
+  "Invalid TorBox API key": "TorBoxのAPIキーが無効です",
+  "Remove {chapters} from {title}? This stops downloads and deletes saved files.":
+    "『{title}』の{chapters}を削除しますか？ダウンロードが停止し、保存済みのファイルが削除されます。",
+  "Remove {title} from AniList? This clears saved progress and removes it from your custom lists.":
+    "AniListから『{title}』を削除しますか？保存済みの進捗が消去され、カスタムリストからも作品が削除されます。",
+  "Remove {title} from all trackers?": "すべてのトラッカーから『{title}』を削除しますか？",
+  "Remove {title} from {tracker}? This clears your saved progress.":
+    "{tracker}から『{title}』を削除しますか？保存済みの進捗が消去されます。",
+  "Reset book details? This removes your edits and custom cover.":
+    "書籍情報をリセットしますか？編集内容とカスタム表紙が削除されます。",
+  "Reset this page? Shelves will return to their original order, names and visibility.":
+    "このページをリセットしますか？シェルフの並び順、名前、表示設定が元に戻ります。",
+  "The engine could not be reset. Try again.":
+    "エンジンをリセットできませんでした。もう一度お試しください。",
+  "The guide is unavailable. Try again later.":
+    "番組表を利用できません。しばらくしてからもう一度お試しください。",
+  "This clears saved progress on AniList and MyAnimeList and removes the title from custom AniList lists. Simkl keeps titles you are watching or have finished.":
+    "AniListとMyAnimeListに保存された進捗が消去され、AniListのカスタムリストからも作品が削除されます。Simklでは視聴中または視聴済みの作品は残ります。",
+  "TorBox did not return a playable link": "TorBoxから再生可能なリンクを取得できませんでした",
+  "TorBox request failed": "TorBoxへのリクエストに失敗しました",
 };

@@ -879,4 +879,48 @@ export default {
   "{n} videos": "{n} видео",
   "Add your TorBox API key in Streaming Sources to browse and play your cloud files here.":
     "Добавьте API-ключ TorBox в разделе «Источники потоков», чтобы здесь можно было просматривать и воспроизводить файлы из облака.",
+  "Add a friend before sending an invitation.":
+    "Чтобы отправить приглашение, сначала добавьте друга.",
+  "Check your email and password and try again.":
+    "Проверьте адрес электронной почты и пароль, затем попробуйте снова.",
+  "Clear saved stream files and connection data, then restart the engine?":
+    "Удалить сохранённые файлы потоков и данные подключений, а затем перезапустить движок?",
+  "Could not load TorBox cloud.": "Не удалось загрузить содержимое облака TorBox.",
+  "Could not load friends.": "Не удалось загрузить список друзей.",
+  "Could not load invitations.": "Не удалось загрузить приглашения.",
+  "Could not load the guide. Check your connection and try again.":
+    "Не удалось загрузить телепрограмму. Проверьте подключение к интернету и попробуйте снова.",
+  "Could not play this copy. Try again or choose another source.":
+    "Не удалось воспроизвести эту версию. Попробуйте снова или выберите другой источник.",
+  "Could not play this file.": "Не удалось воспроизвести этот файл.",
+  "Could not remove this download. Try removing it again.":
+    "Не удалось удалить эту загрузку. Попробуйте снова.",
+  "Could not remove this title from {tracker}. Try again.":
+    "Не удалось убрать это произведение из {tracker}. Попробуйте снова.",
+  "Delete bookmark {name}?": "Удалить закладку «{name}»?",
+  "Delete this annotation?": "Удалить эту аннотацию?",
+  "Enter a valid server address.": "Введите корректный адрес сервера.",
+  "Guide access was denied. Check your sign-in details.":
+    "Доступ к телепрограмме запрещён. Проверьте данные для входа.",
+  "Guide not found. Check the guide address.":
+    "Телепрограмма не найдена. Проверьте адрес телепрограммы.",
+  "Invalid TorBox API key": "Неверный ключ API TorBox",
+  "Remove {chapters} from {title}? This stops downloads and deletes saved files.":
+    "Удалить загрузки для манги «{title}» ({chapters})? Загрузка остановится, а сохранённые файлы будут удалены.",
+  "Remove {title} from AniList? This clears saved progress and removes it from your custom lists.":
+    "Убрать «{title}» из AniList? Сохранённый прогресс будет сброшен, а произведение исчезнет из ваших списков.",
+  "Remove {title} from all trackers?": "Убрать «{title}» из всех трекеров?",
+  "Remove {title} from {tracker}? This clears your saved progress.":
+    "Убрать «{title}» из {tracker}? Сохранённый прогресс будет сброшен.",
+  "Reset book details? This removes your edits and custom cover.":
+    "Восстановить исходные сведения о книге? Ваши правки и выбранная вами обложка будут удалены.",
+  "Reset this page? Shelves will return to their original order, names and visibility.":
+    "Сбросить настройки страницы? Восстановятся исходный порядок полок, их названия и настройки видимости.",
+  "The engine could not be reset. Try again.":
+    "Не удалось сбросить данные движка. Попробуйте снова.",
+  "The guide is unavailable. Try again later.": "Телепрограмма недоступна. Попробуйте позже.",
+  "This clears saved progress on AniList and MyAnimeList and removes the title from custom AniList lists. Simkl keeps titles you are watching or have finished.":
+    "Сохранённый прогресс в AniList и MyAnimeList будет сброшен, а произведение исчезнет из созданных вами списков AniList. В Simkl останутся произведения, которые вы смотрите или уже досмотрели.",
+  "TorBox did not return a playable link": "TorBox не предоставил ссылку для воспроизведения",
+  "TorBox request failed": "Ошибка запроса к TorBox",
 };

@@ -767,4 +767,42 @@ export default {
   "{n} videos": "{n} 个视频",
   "Add your TorBox API key in Streaming Sources to browse and play your cloud files here.":
     "在“流媒体来源”中添加你的 TorBox API 密钥，即可在这里浏览和播放云端文件。",
+  "Add a friend before sending an invitation.": "请先添加好友，再发送邀请。",
+  "Check your email and password and try again.": "请检查邮箱地址和密码后重试。",
+  "Clear saved stream files and connection data, then restart the engine?":
+    "要清除已保存的播放缓存文件和连接数据，然后重启引擎吗？",
+  "Could not load TorBox cloud.": "无法加载 TorBox 云端内容。",
+  "Could not load friends.": "无法加载好友列表。",
+  "Could not load invitations.": "无法加载邀请列表。",
+  "Could not load the guide. Check your connection and try again.":
+    "无法加载节目指南。请检查网络连接后重试。",
+  "Could not play this copy. Try again or choose another source.":
+    "无法播放此版本。请重试或选择其他来源。",
+  "Could not play this file.": "无法播放此文件。",
+  "Could not remove this download. Try removing it again.": "无法移除此下载任务。请重试。",
+  "Could not remove this title from {tracker}. Try again.":
+    "无法从 {tracker} 中移除这部作品。请重试。",
+  "Delete bookmark {name}?": "要删除书签“{name}”吗？",
+  "Delete this annotation?": "要删除这条批注吗？",
+  "Enter a valid server address.": "请输入有效的服务器地址。",
+  "Guide access was denied. Check your sign-in details.": "无权访问节目指南。请检查登录信息。",
+  "Guide not found. Check the guide address.": "未找到节目指南。请检查节目指南地址。",
+  "Invalid TorBox API key": "TorBox API 密钥无效",
+  "Remove {chapters} from {title}? This stops downloads and deletes saved files.":
+    "要移除《{title}》中的 {chapters} 吗？这会停止下载并删除已保存的文件。",
+  "Remove {title} from AniList? This clears saved progress and removes it from your custom lists.":
+    "要从 AniList 中移除《{title}》吗？这会清除已保存的进度，并从你的自定义列表中移除这部作品。",
+  "Remove {title} from all trackers?": "要从所有追踪服务中移除《{title}》吗？",
+  "Remove {title} from {tracker}? This clears your saved progress.":
+    "要从 {tracker} 中移除《{title}》吗？这会清除你已保存的进度。",
+  "Reset book details? This removes your edits and custom cover.":
+    "要重置图书详情吗？这会撤销你的修改并移除自定义封面。",
+  "Reset this page? Shelves will return to their original order, names and visibility.":
+    "要重置此页面吗？各栏目的顺序、名称和显示状态都将恢复原样。",
+  "The engine could not be reset. Try again.": "无法重置引擎。请重试。",
+  "The guide is unavailable. Try again later.": "节目指南暂不可用。请稍后重试。",
+  "This clears saved progress on AniList and MyAnimeList and removes the title from custom AniList lists. Simkl keeps titles you are watching or have finished.":
+    "这会清除 AniList 和 MyAnimeList 上已保存的进度，并从 AniList 的自定义列表中移除这部作品。Simkl 会保留你正在看或已看完的作品。",
+  "TorBox did not return a playable link": "TorBox 未返回可播放的链接",
+  "TorBox request failed": "TorBox 请求失败",
 };

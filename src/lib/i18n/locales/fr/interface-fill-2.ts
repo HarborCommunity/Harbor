@@ -894,4 +894,45 @@ export default {
   "{n} videos": "{n} vidéos",
   "Add your TorBox API key in Streaming Sources to browse and play your cloud files here.":
     "Ajoutez votre clé API TorBox dans « Sources de streaming » pour parcourir et lire ici les fichiers de votre cloud.",
+  "Add a friend before sending an invitation.": "Ajoutez un ami avant d’envoyer une invitation.",
+  "Check your email and password and try again.":
+    "Vérifiez votre adresse e-mail et votre mot de passe, puis réessayez.",
+  "Clear saved stream files and connection data, then restart the engine?":
+    "Effacer les fichiers de flux enregistrés et les données de connexion, puis redémarrer le moteur ?",
+  "Could not load TorBox cloud.": "Impossible de charger le cloud TorBox.",
+  "Could not load friends.": "Impossible de charger la liste d’amis.",
+  "Could not load invitations.": "Impossible de charger les invitations.",
+  "Could not load the guide. Check your connection and try again.":
+    "Impossible de charger le guide. Vérifiez votre connexion et réessayez.",
+  "Could not play this copy. Try again or choose another source.":
+    "Impossible de lire cette version. Réessayez ou choisissez une autre source.",
+  "Could not play this file.": "Impossible de lire ce fichier.",
+  "Could not remove this download. Try removing it again.":
+    "Impossible de supprimer ce téléchargement. Réessayez.",
+  "Could not remove this title from {tracker}. Try again.":
+    "Impossible de retirer ce titre de {tracker}. Réessayez.",
+  "Delete bookmark {name}?": "Supprimer le marque-page « {name} » ?",
+  "Delete this annotation?": "Supprimer cette annotation ?",
+  "Enter a valid server address.": "Saisissez une adresse de serveur valide.",
+  "Guide access was denied. Check your sign-in details.":
+    "Accès au guide refusé. Vérifiez vos identifiants.",
+  "Guide not found. Check the guide address.": "Guide introuvable. Vérifiez l’adresse du guide.",
+  "Invalid TorBox API key": "Clé API TorBox invalide",
+  "Remove {chapters} from {title}? This stops downloads and deletes saved files.":
+    "Supprimer {chapters} de {title} ? Les téléchargements seront interrompus et les fichiers enregistrés seront supprimés.",
+  "Remove {title} from AniList? This clears saved progress and removes it from your custom lists.":
+    "Retirer {title} d’AniList ? Votre progression enregistrée sera effacée et le titre sera retiré de vos listes personnalisées.",
+  "Remove {title} from all trackers?": "Retirer {title} de tous les services de suivi ?",
+  "Remove {title} from {tracker}? This clears your saved progress.":
+    "Retirer {title} de {tracker} ? Votre progression enregistrée sera effacée.",
+  "Reset book details? This removes your edits and custom cover.":
+    "Réinitialiser les informations du livre ? Vos modifications et votre couverture personnalisée seront supprimées.",
+  "Reset this page? Shelves will return to their original order, names and visibility.":
+    "Réinitialiser cette page ? Les étagères retrouveront leur ordre, leur nom et leur visibilité d’origine.",
+  "The engine could not be reset. Try again.": "Impossible de réinitialiser le moteur. Réessayez.",
+  "The guide is unavailable. Try again later.": "Le guide est indisponible. Réessayez plus tard.",
+  "This clears saved progress on AniList and MyAnimeList and removes the title from custom AniList lists. Simkl keeps titles you are watching or have finished.":
+    "Votre progression enregistrée sur AniList et MyAnimeList sera effacée et le titre sera retiré de vos listes personnalisées sur AniList. Simkl conserve les titres que vous regardez ou avez fini de regarder.",
+  "TorBox did not return a playable link": "TorBox n’a fourni aucun lien de lecture valide",
+  "TorBox request failed": "Échec de la requête TorBox",
 };

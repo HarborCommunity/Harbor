@@ -877,4 +877,46 @@ export default {
   "{n} videos": "{n} video",
   "Add your TorBox API key in Streaming Sources to browse and play your cloud files here.":
     "Tambahkan kunci API TorBox Anda di Sumber streaming untuk menelusuri dan memutar file cloud Anda di sini.",
+  "Add a friend before sending an invitation.": "Tambahkan teman dulu sebelum mengirim undangan.",
+  "Check your email and password and try again.":
+    "Periksa email dan kata sandi Anda, lalu coba lagi.",
+  "Clear saved stream files and connection data, then restart the engine?":
+    "Hapus file stream dan data koneksi yang tersimpan, lalu mulai ulang mesin?",
+  "Could not load TorBox cloud.": "Gagal memuat penyimpanan cloud TorBox.",
+  "Could not load friends.": "Gagal memuat daftar teman.",
+  "Could not load invitations.": "Gagal memuat undangan.",
+  "Could not load the guide. Check your connection and try again.":
+    "Gagal memuat panduan program. Periksa koneksi Anda dan coba lagi.",
+  "Could not play this copy. Try again or choose another source.":
+    "Salinan ini tidak dapat diputar. Coba lagi atau pilih sumber lain.",
+  "Could not play this file.": "File ini tidak dapat diputar.",
+  "Could not remove this download. Try removing it again.":
+    "Gagal menghapus unduhan ini. Coba hapus lagi.",
+  "Could not remove this title from {tracker}. Try again.":
+    "Gagal menghapus judul ini dari {tracker}. Coba lagi.",
+  "Delete bookmark {name}?": "Hapus penanda {name}?",
+  "Delete this annotation?": "Hapus anotasi ini?",
+  "Enter a valid server address.": "Masukkan alamat server yang valid.",
+  "Guide access was denied. Check your sign-in details.":
+    "Akses ke panduan program ditolak. Periksa informasi login Anda.",
+  "Guide not found. Check the guide address.":
+    "Panduan program tidak ditemukan. Periksa alamat panduan program.",
+  "Invalid TorBox API key": "Kunci API TorBox tidak valid",
+  "Remove {chapters} from {title}? This stops downloads and deletes saved files.":
+    "Hapus {chapters} dari {title}? Unduhan akan dihentikan dan file yang tersimpan akan dihapus.",
+  "Remove {title} from AniList? This clears saved progress and removes it from your custom lists.":
+    "Hapus {title} dari AniList? Progres yang tersimpan akan dihapus dan judul ini akan dihapus dari daftar kustom Anda.",
+  "Remove {title} from all trackers?": "Hapus {title} dari semua pelacak?",
+  "Remove {title} from {tracker}? This clears your saved progress.":
+    "Hapus {title} dari {tracker}? Progres Anda yang tersimpan akan dihapus.",
+  "Reset book details? This removes your edits and custom cover.":
+    "Setel ulang detail buku? Perubahan dan sampul kustom Anda akan dihapus.",
+  "Reset this page? Shelves will return to their original order, names and visibility.":
+    "Setel ulang halaman ini? Urutan, nama, dan visibilitas rak akan kembali seperti semula.",
+  "The engine could not be reset. Try again.": "Gagal menyetel ulang mesin. Coba lagi.",
+  "The guide is unavailable. Try again later.": "Panduan program tidak tersedia. Coba lagi nanti.",
+  "This clears saved progress on AniList and MyAnimeList and removes the title from custom AniList lists. Simkl keeps titles you are watching or have finished.":
+    "Progres yang tersimpan di AniList dan MyAnimeList akan dihapus. Judul ini juga akan dihapus dari daftar kustom di AniList. Simkl tetap menyimpan judul yang sedang atau sudah selesai Anda tonton.",
+  "TorBox did not return a playable link": "TorBox tidak memberikan tautan yang dapat diputar",
+  "TorBox request failed": "Permintaan ke TorBox gagal",
 };

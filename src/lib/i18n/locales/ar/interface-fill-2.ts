@@ -816,4 +816,45 @@ export default {
   "{n} videos": "مقاطع الفيديو: {n}",
   "Add your TorBox API key in Streaming Sources to browse and play your cloud files here.":
     "أضف مفتاح API الخاص بك لـ TorBox في «مصادر البث» لتصفّح ملفاتك السحابية وتشغيلها هنا.",
+  "Add a friend before sending an invitation.": "أضف صديقًا قبل إرسال دعوة.",
+  "Check your email and password and try again.":
+    "تحقق من بريدك الإلكتروني وكلمة المرور وحاول مرة أخرى.",
+  "Clear saved stream files and connection data, then restart the engine?":
+    "مسح ملفات البث المحفوظة وبيانات الاتصال ثم إعادة تشغيل المحرك؟",
+  "Could not load TorBox cloud.": "تعذّر تحميل محتوى سحابة TorBox.",
+  "Could not load friends.": "تعذّر تحميل قائمة الأصدقاء.",
+  "Could not load invitations.": "تعذّر تحميل الدعوات.",
+  "Could not load the guide. Check your connection and try again.":
+    "تعذّر تحميل الدليل. تحقق من اتصالك وحاول مرة أخرى.",
+  "Could not play this copy. Try again or choose another source.":
+    "تعذّر تشغيل هذه النسخة. حاول مرة أخرى أو اختر مصدرًا آخر.",
+  "Could not play this file.": "تعذّر تشغيل هذا الملف.",
+  "Could not remove this download. Try removing it again.":
+    "تعذّرت إزالة هذا التنزيل. حاول إزالته مرة أخرى.",
+  "Could not remove this title from {tracker}. Try again.":
+    "تعذّرت إزالة هذا العنوان من {tracker}. حاول مرة أخرى.",
+  "Delete bookmark {name}?": "حذف الإشارة المرجعية «{name}»؟",
+  "Delete this annotation?": "حذف هذا التعليق التوضيحي؟",
+  "Enter a valid server address.": "أدخل عنوان خادم صالحًا.",
+  "Guide access was denied. Check your sign-in details.":
+    "رُفض الوصول إلى الدليل. تحقق من بيانات تسجيل الدخول.",
+  "Guide not found. Check the guide address.": "لم يُعثر على الدليل. تحقق من عنوان الدليل.",
+  "Invalid TorBox API key": "مفتاح API الخاص بـ TorBox غير صالح",
+  "Remove {chapters} from {title}? This stops downloads and deletes saved files.":
+    "إزالة {chapters} من «{title}»؟ سيؤدي ذلك إلى إيقاف التنزيلات وحذف الملفات المحفوظة.",
+  "Remove {title} from AniList? This clears saved progress and removes it from your custom lists.":
+    "إزالة «{title}» من AniList؟ سيؤدي ذلك إلى مسح تقدّمك المحفوظ وإزالة العنوان من قوائمك المخصّصة.",
+  "Remove {title} from all trackers?": "إزالة «{title}» من كل خدمات التتبّع؟",
+  "Remove {title} from {tracker}? This clears your saved progress.":
+    "إزالة «{title}» من {tracker}؟ سيؤدي ذلك إلى مسح تقدّمك المحفوظ.",
+  "Reset book details? This removes your edits and custom cover.":
+    "إعادة ضبط تفاصيل الكتاب؟ سيؤدي ذلك إلى حذف تعديلاتك والغلاف المخصّص.",
+  "Reset this page? Shelves will return to their original order, names and visibility.":
+    "إعادة ضبط هذه الصفحة؟ ستعود الرفوف إلى ترتيبها وأسمائها وإعدادات ظهورها الأصلية.",
+  "The engine could not be reset. Try again.": "تعذّرت إعادة ضبط المحرك. حاول مرة أخرى.",
+  "The guide is unavailable. Try again later.": "الدليل غير متاح. حاول مرة أخرى لاحقًا.",
+  "This clears saved progress on AniList and MyAnimeList and removes the title from custom AniList lists. Simkl keeps titles you are watching or have finished.":
+    "سيؤدي ذلك إلى مسح تقدّمك المحفوظ على AniList وMyAnimeList وإزالة العنوان من قوائم AniList المخصّصة. تحتفظ Simkl بالعناوين التي تشاهدها حاليًا أو انتهيت من مشاهدتها.",
+  "TorBox did not return a playable link": "لم تُرجع TorBox رابطًا صالحًا للتشغيل",
+  "TorBox request failed": "فشل طلب TorBox",
 };

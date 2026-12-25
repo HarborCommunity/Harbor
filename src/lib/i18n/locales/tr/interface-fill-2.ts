@@ -874,4 +874,47 @@ export default {
   "{n} videos": "{n} video",
   "Add your TorBox API key in Streaming Sources to browse and play your cloud files here.":
     "Buluttaki dosyalarınıza buradan göz atıp onları oynatmak için Yayın kaynakları bölümüne TorBox API anahtarınızı ekleyin.",
+  "Add a friend before sending an invitation.": "Davet göndermek için önce bir arkadaş ekleyin.",
+  "Check your email and password and try again.":
+    "E-posta adresinizi ve şifrenizi kontrol edip tekrar deneyin.",
+  "Clear saved stream files and connection data, then restart the engine?":
+    "Kayıtlı yayın dosyaları ve bağlantı verileri temizlenip motor yeniden başlatılsın mı?",
+  "Could not load TorBox cloud.": "TorBox bulutu yüklenemedi.",
+  "Could not load friends.": "Arkadaşlar yüklenemedi.",
+  "Could not load invitations.": "Davetler yüklenemedi.",
+  "Could not load the guide. Check your connection and try again.":
+    "TV rehberi yüklenemedi. Bağlantınızı kontrol edip tekrar deneyin.",
+  "Could not play this copy. Try again or choose another source.":
+    "Bu kopya oynatılamadı. Tekrar deneyin veya başka bir kaynak seçin.",
+  "Could not play this file.": "Bu dosya oynatılamadı.",
+  "Could not remove this download. Try removing it again.":
+    "Bu indirme kaldırılamadı. Kaldırmayı tekrar deneyin.",
+  "Could not remove this title from {tracker}. Try again.":
+    "Bu içerik {tracker} hesabınızdan kaldırılamadı. Tekrar deneyin.",
+  "Delete bookmark {name}?": "“{name}” adlı yer imi silinsin mi?",
+  "Delete this annotation?": "Bu açıklama silinsin mi?",
+  "Enter a valid server address.": "Geçerli bir sunucu adresi girin.",
+  "Guide access was denied. Check your sign-in details.":
+    "TV rehberine erişim reddedildi. Giriş bilgilerinizi kontrol edin.",
+  "Guide not found. Check the guide address.":
+    "TV rehberi bulunamadı. Rehber adresini kontrol edin.",
+  "Invalid TorBox API key": "Geçersiz TorBox API anahtarı",
+  "Remove {chapters} from {title}? This stops downloads and deletes saved files.":
+    "“{title}” için {chapters} kaldırılsın mı? İndirmeler durdurulur ve kayıtlı dosyalar silinir.",
+  "Remove {title} from AniList? This clears saved progress and removes it from your custom lists.":
+    "“{title}” AniList'ten kaldırılsın mı? Kayıtlı ilerlemeniz silinir ve içerik özel listelerinizden kaldırılır.",
+  "Remove {title} from all trackers?": "“{title}” tüm izleyicilerden kaldırılsın mı?",
+  "Remove {title} from {tracker}? This clears your saved progress.":
+    "“{title}” {tracker} hesabınızdan kaldırılsın mı? Kayıtlı ilerlemeniz silinir.",
+  "Reset book details? This removes your edits and custom cover.":
+    "Kitap bilgileri sıfırlansın mı? Yaptığınız değişiklikler geri alınır ve özel kapak kaldırılır.",
+  "Reset this page? Shelves will return to their original order, names and visibility.":
+    "Bu sayfa sıfırlansın mı? Rafların sırası, adları ve görünürlük ayarları ilk hâline döner.",
+  "The engine could not be reset. Try again.": "Motor sıfırlanamadı. Tekrar deneyin.",
+  "The guide is unavailable. Try again later.":
+    "TV rehberine şu anda erişilemiyor. Daha sonra tekrar deneyin.",
+  "This clears saved progress on AniList and MyAnimeList and removes the title from custom AniList lists. Simkl keeps titles you are watching or have finished.":
+    "AniList ve MyAnimeList'te kayıtlı ilerlemeniz silinir ve içerik AniList'teki özel listelerinizden kaldırılır. Simkl, izlemekte olduğunuz veya izlemeyi bitirdiğiniz içerikleri saklar.",
+  "TorBox did not return a playable link": "TorBox oynatılabilir bir bağlantı sağlamadı",
+  "TorBox request failed": "TorBox isteği başarısız oldu",
 };

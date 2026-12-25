@@ -885,4 +885,48 @@ export default {
   "{n} videos": "Filmy: {n}",
   "Add your TorBox API key in Streaming Sources to browse and play your cloud files here.":
     "Dodaj klucz API TorBox w sekcji „Źródła strumieniowania”, aby przeglądać i odtwarzać tutaj pliki z chmury.",
+  "Add a friend before sending an invitation.": "Zanim wyślesz zaproszenie, dodaj znajomego.",
+  "Check your email and password and try again.":
+    "Sprawdź adres e-mail i hasło, a następnie spróbuj ponownie.",
+  "Clear saved stream files and connection data, then restart the engine?":
+    "Usunąć zapisane pliki strumieni i dane połączeń, a następnie uruchomić silnik ponownie?",
+  "Could not load TorBox cloud.": "Nie udało się wczytać zawartości chmury TorBox.",
+  "Could not load friends.": "Nie udało się wczytać listy znajomych.",
+  "Could not load invitations.": "Nie udało się wczytać zaproszeń.",
+  "Could not load the guide. Check your connection and try again.":
+    "Nie udało się wczytać programu TV. Sprawdź połączenie i spróbuj ponownie.",
+  "Could not play this copy. Try again or choose another source.":
+    "Nie udało się odtworzyć tej wersji. Spróbuj ponownie lub wybierz inne źródło.",
+  "Could not play this file.": "Nie udało się odtworzyć tego pliku.",
+  "Could not remove this download. Try removing it again.":
+    "Nie udało się usunąć tego pobrania. Spróbuj ponownie.",
+  "Could not remove this title from {tracker}. Try again.":
+    "Nie udało się usunąć tego tytułu z serwisu {tracker}. Spróbuj ponownie.",
+  "Delete bookmark {name}?": "Usunąć zakładkę „{name}”?",
+  "Delete this annotation?": "Usunąć tę adnotację?",
+  "Enter a valid server address.": "Wpisz prawidłowy adres serwera.",
+  "Guide access was denied. Check your sign-in details.":
+    "Odmówiono dostępu do programu TV. Sprawdź dane logowania.",
+  "Guide not found. Check the guide address.": "Nie znaleziono programu TV. Sprawdź jego adres.",
+  "Invalid TorBox API key": "Nieprawidłowy klucz API TorBox",
+  "Remove {chapters} from {title}? This stops downloads and deletes saved files.":
+    "Usunąć {chapters} z „{title}”? Pobieranie zostanie zatrzymane, a zapisane pliki zostaną usunięte.",
+  "Remove {title} from AniList? This clears saved progress and removes it from your custom lists.":
+    "Usunąć „{title}” z AniList? Utracisz zapisane postępy, a tytuł zniknie z Twoich własnych list.",
+  "Remove {title} from all trackers?":
+    "Usunąć „{title}” ze wszystkich serwisów śledzących postępy?",
+  "Remove {title} from {tracker}? This clears your saved progress.":
+    "Usunąć „{title}” z serwisu {tracker}? Utracisz zapisane postępy.",
+  "Reset book details? This removes your edits and custom cover.":
+    "Przywrócić pierwotne dane książki? Twoje zmiany i własna okładka zostaną usunięte.",
+  "Reset this page? Shelves will return to their original order, names and visibility.":
+    "Zresetować tę stronę? Półki odzyskają pierwotną kolejność, nazwy i ustawienia widoczności.",
+  "The engine could not be reset. Try again.":
+    "Nie udało się zresetować silnika. Spróbuj ponownie.",
+  "The guide is unavailable. Try again later.":
+    "Program TV jest niedostępny. Spróbuj ponownie później.",
+  "This clears saved progress on AniList and MyAnimeList and removes the title from custom AniList lists. Simkl keeps titles you are watching or have finished.":
+    "Utracisz postępy zapisane w AniList i MyAnimeList, a tytuł zniknie z Twoich własnych list w AniList. Simkl zachowa tytuły, które oglądasz lub masz już za sobą.",
+  "TorBox did not return a playable link": "TorBox nie zwrócił linku umożliwiającego odtwarzanie",
+  "TorBox request failed": "Żądanie do TorBox nie powiodło się",
 };
