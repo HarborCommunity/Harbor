@@ -42,7 +42,7 @@ export function readAddonsOf(profileIndex: number): void {
   void fetchNuvioAddons(profileIndex).then(() => tell("harbor:nuvio-addons-changed"));
 }
 
-/** Sends a command for an account, and nothing once somebody else is signed in. */
+/** Sends a command for an account, and nothing once nobody or somebody else is signed in. */
 const command = (name: string, body: object, account: string | null) =>
   nuvioFetch(
     `/rest/v1/rpc/${name}`,
@@ -51,7 +51,7 @@ const command = (name: string, body: object, account: string | null) =>
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     },
-    () => getNuvioAccountId() === account,
+    () => isNuvioSignedIn() && getNuvioAccountId() === account,
   );
 
 /** Whether the account did it. `false` can also mean that only its answer got lost. */

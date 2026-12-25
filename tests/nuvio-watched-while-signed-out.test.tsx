@@ -16,7 +16,8 @@ const { getNuvioAccountId, isNuvioSignedIn, loadNuvioState, updateNuvioState } =
   await import("@/lib/nuvio/nuvio-client");
 const { pullNuvioLibrarySnapshot, readCachedNuvioLibrary } =
   await import("@/lib/nuvio/nuvio-library");
-const { pullNuvioProfiles } = await import("@/lib/nuvio/nuvio-profiles");
+const { deleteNuvioProfile, pullNuvioProfiles, updateNuvioProfile } =
+  await import("@/lib/nuvio/nuvio-profiles");
 const { useNuvioScrobble } = await import("@/lib/nuvio/nuvio-scrobble-hook");
 const { readCachedDismissedNextUpKeys, startNuvioMutationRetry } =
   await import("@/lib/nuvio/nuvio-sync");
@@ -242,6 +243,22 @@ test("after signing out nothing is kept for the account that was here", async ()
     assert.deepEqual(kept, []);
     await signIn();
     assert.deepEqual([family.of(1), family.of(2)], Array(2).fill({ watched: [], stopped: {} }));
+  });
+});
+
+test("a change of the profiles that waits its turn while the sign-in runs out is not sent", async () => {
+  await withTwo(async (family) => {
+    family.endSignIn();
+    family.asked.length = 0;
+    let done: boolean[] = [];
+    await act(async () => {
+      const changes = [updateNuvioProfile(1, { name: "New" }), deleteNuvioProfile(2)];
+      done = await Promise.all(changes);
+    });
+    assert.equal(isNuvioSignedIn(), false);
+    assert.deepEqual([...new Set(family.asked)], ["token"], "it only tried to renew the sign-in");
+    assert.deepEqual(done, [false, false]);
+    assert.deepEqual(family.names, { 1: "One", 2: "Two" });
   });
 });
 
