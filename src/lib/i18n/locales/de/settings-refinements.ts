@@ -724,6 +724,9 @@ const settingsRefinements: Record<string, string> = {
   "Unknown sizes still match. Leave blank or enter 0 for any.":
     "Unbekannte Größen werden ebenfalls berücksichtigt. Für beliebige Größen leer lassen oder 0 eingeben.",
   "Unrecognized file.": "Datei nicht erkannt.",
+  "Translate missing text": "Fehlende Texte übersetzen",
+  "When TMDB has no translation, machine-translate titles and descriptions into the language above. Harbor sends that text to your AI Search provider, or to Google Translate without a key.":
+    "Wenn TMDB keine Übersetzung hat, werden Titel und Beschreibungen maschinell in die oben gewählte Sprache übersetzt. Harbor sendet diesen Text an deinen KI-Suchanbieter oder ohne Schlüssel an Google Übersetzer.",
   "Untranslated text stays in English. Choose a language, then select Apply and reload.":
     "Nicht übersetzter Text bleibt auf Englisch. Wähle eine Sprache und dann Anwenden und neu laden.",
   "Unwatched episodes": "Ungesehene Folgen",
@@ -925,8 +928,8 @@ const settingsRefinements: Record<string, string> = {
   "Open Harbor's error page with a sample error, to check how it looks.":
     "Öffnet Harbors Fehlerseite mit einem Beispielfehler, um ihr Aussehen zu prüfen.",
   "Jump through video 0-9": "Im Video springen 0-9",
-  "Press 0-9 to jump to that tenth of the video (0 is 10 seconds in, 5 the middle). When changing it, press any digit with the modifier you want.":
-    "Drücke 0-9, um zu diesem Zehntel des Videos zu springen (0 ist 10 Sekunden, 5 die Mitte). Zum Ändern drücke eine Ziffer mit der gewünschten Zusatztaste.",
+  "Press 0-9 to jump to that tenth of the video (0 is the start, 5 the middle). When changing it, press any digit with the modifier you want.":
+    "Drücke 0-9, um zu diesem Zehntel des Videos zu springen (0 ist der Anfang, 5 die Mitte). Zum Ändern drücke eine Ziffer mit der gewünschten Zusatztaste.",
   "Write a chat message": "Chatnachricht schreiben",
   "Open the watch-party chat box (in a Together room).":
     "Öffnet das Chatfeld der Watch-Party (in einem Together-Raum).",

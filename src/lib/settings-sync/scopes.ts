@@ -626,6 +626,7 @@ export const SETTING_SCOPES: Record<keyof Settings, SettingScope> = {
   pauseListStatusOnPause: "shared",
   translateTitles: "shared",
   translateDescriptions: "shared",
+  translateMissingText: "shared",
   letterboxd: "shared",
   adSkipEnabled: "platform",
   adReportAlwaysShow: "platform",

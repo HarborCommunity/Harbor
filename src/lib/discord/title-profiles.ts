@@ -23,6 +23,8 @@ export type DiscordTitleProfile = {
   showWhenPaused: boolean;
   /** Show the poster. */
   showPoster: boolean;
+  /** Put the whole poster in a square frame. Unset follows the global setting. */
+  squarePosters?: boolean;
   /** Show the title name. Off keeps "Watching something". */
   showName: boolean;
   /** Show the episode description. */
@@ -237,6 +239,7 @@ export function sanitizeTitleProfiles(value: unknown): DiscordTitleProfile[] {
         ? (entry.linkSite as DiscordLinkSite)
         : "imdb",
     };
+    if (typeof entry.squarePosters === "boolean") profile.squarePosters = entry.squarePosters;
     const poster = text(entry.poster);
     if (poster) profile.poster = poster;
     const year = text(entry.year);

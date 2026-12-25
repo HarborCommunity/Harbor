@@ -207,6 +207,14 @@ function DiscordPresenceRow() {
                 onChange={(showPoster) => patchProfile({ showPoster })}
               />
               <ToggleRow
+                label={t("Fit the poster")}
+                sub={t(
+                  "Keep the whole poster inside a square with empty sides, so Discord does not crop it. Uses the public wsrv.nl image resizer.",
+                )}
+                value={profile.squarePosters ?? settings.discordSquarePosters}
+                onChange={(squarePosters) => patchProfile({ squarePosters })}
+              />
+              <ToggleRow
                 label={t("Show the name")}
                 sub={t("Off keeps 'Watching something'.")}
                 value={profile.showName}

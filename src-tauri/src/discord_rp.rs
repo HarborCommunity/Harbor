@@ -277,9 +277,12 @@ pub fn run_loop(app: AppHandle) {
                         .small_image(s)
                         .small_text(desired.small_text.as_deref().unwrap_or("Harbor"));
                 }
-                // A badge over the logo itself would duplicate the mark.
+                // Keep the small badge text (score and date) when no episode still
+                // is available, over the Harbor mark.
                 None if desired.large_image.is_some() => {
-                    assets = assets.small_image(LOGO_ASSET).small_text("Harbor");
+                    assets = assets
+                        .small_image(LOGO_ASSET)
+                        .small_text(desired.small_text.as_deref().unwrap_or("Harbor"));
                 }
                 None => {}
             }

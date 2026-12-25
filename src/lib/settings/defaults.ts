@@ -749,6 +749,7 @@ export const DEFAULT: Settings = {
   pauseListStatusOnPause: false,
   translateTitles: true,
   translateDescriptions: true,
+  translateMissingText: false,
   letterboxd: { enabled: false, username: "" },
   adSkipEnabled: false,
   adReportAlwaysShow: false,

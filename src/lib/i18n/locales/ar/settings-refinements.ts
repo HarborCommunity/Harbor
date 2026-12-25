@@ -699,6 +699,9 @@ const settingsRefinements: Record<string, string> = {
   "Unknown sizes still match. Leave blank or enter 0 for any.":
     "تُقبل الأحجام غير المعروفة أيضًا. اتركه فارغًا أو أدخل 0 لقبول أي حجم.",
   "Unrecognized file.": "ملف غير معروف.",
+  "Translate missing text": "ترجمة النصوص الناقصة",
+  "When TMDB has no translation, machine-translate titles and descriptions into the language above. Harbor sends that text to your AI Search provider, or to Google Translate without a key.":
+    "عندما لا تتوفر ترجمة في TMDB، تُترجَم العناوين والأوصاف آليًا إلى اللغة أعلاه. يرسل Harbor هذا النص إلى مزوّد البحث بالذكاء الاصطناعي لديك، أو إلى ترجمة Google عند عدم وجود مفتاح.",
   "Untranslated text stays in English. Choose a language, then select Apply and reload.":
     "يبقى النص غير المترجم باللغة الإنجليزية. اختر لغة، ثم اختر تطبيق وإعادة التحميل.",
   "Unwatched episodes": "الحلقات غير المشاهدة",
@@ -921,8 +924,8 @@ const settingsRefinements: Record<string, string> = {
   "Open Harbor's error page with a sample error, to check how it looks.":
     "فتح صفحة الخطأ في Harbor مع خطأ تجريبي للتحقق من شكلها.",
   "Jump through video 0-9": "التنقل في الفيديو 0-9",
-  "Press 0-9 to jump to that tenth of the video (0 is 10 seconds in, 5 the middle). When changing it, press any digit with the modifier you want.":
-    "اضغط 0-9 للانتقال إلى ذلك العُشر من الفيديو (0 عند 10 ثوانٍ و5 المنتصف). عند تغييره، اضغط أي رقم مع المفتاح المساعد الذي تريده.",
+  "Press 0-9 to jump to that tenth of the video (0 is the start, 5 the middle). When changing it, press any digit with the modifier you want.":
+    "اضغط 0-9 للانتقال إلى ذلك العُشر من الفيديو (0 هو البداية و5 المنتصف). عند تغييره، اضغط أي رقم مع المفتاح المساعد الذي تريده.",
   "Write a chat message": "كتابة رسالة دردشة",
   "Open the watch-party chat box (in a Together room).":
     "فتح مربع دردشة جلسة المشاهدة الجماعية (في غرفة Together).",

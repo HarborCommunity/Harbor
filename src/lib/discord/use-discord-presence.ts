@@ -24,6 +24,13 @@ import { tmdbFromImdbCached, tmdbIdFromImdb } from "@/lib/providers/tmdb/tmdb-im
 import { useActivityHint } from "./activity-hint";
 import { fill, rpcText, screenText, type ScreenKey } from "./phrases";
 import { watchlistHas } from "@/lib/watchlist";
+import {
+  lookupSeasonPoster,
+  registerSeasonPosters,
+  seasonPosterVersion,
+  shownSeason,
+  subscribeSeasonPosters,
+} from "@/lib/season-poster-registry";
 import type { UiLanguage } from "@/lib/i18n/languages";
 import { HARBOR_API_BASE, HARBOR_RELAY_BASE } from "@/lib/config/endpoints";
 
@@ -81,17 +88,28 @@ function imdbUrlFor(id: string | undefined): string | undefined {
   return imdbId ? `https://www.imdb.com/title/${imdbId}/` : undefined;
 }
 
-function metaBrowse(m: Meta, lang: UiLanguage, tmdbId: string | null): BrowsePresence {
+function metaBrowse(
+  m: Meta,
+  lang: UiLanguage,
+  tmdbId: string | null,
+  season?: number,
+): BrowsePresence {
   const L = rpcText(lang);
   const year = typeof m.releaseInfo === "string" ? m.releaseInfo.slice(0, 4) : undefined;
   const type = m.type === "series" ? "Series" : m.type === "movie" ? "Movie" : undefined;
   const state = [year, type].filter(Boolean).join(" · ") || undefined;
+  let largeImage: string | undefined;
+  if (m.type === "series" && season != null) {
+    largeImage =
+      lookupSeasonPoster([m.id, m.imdb_id], season) ??
+      (m.seasonPosters ?? m.app_extras?.seasonPosters)?.[season];
+  }
   return {
     metaId: m.id,
     name: m.name,
     details: fill(L.browseTitle, { name: m.name }),
     state,
-    largeImage: m.poster ?? undefined,
+    largeImage: largeImage ?? m.poster ?? undefined,
     largeText: year ? `${m.name} (${year})` : m.name,
     imdbUrl: imdbUrlFor(m.id),
     simklUrl: simklUrl(m.id?.startsWith("tt") ? m.id.split(":")[0] : undefined),
@@ -101,13 +119,24 @@ function metaBrowse(m: Meta, lang: UiLanguage, tmdbId: string | null): BrowsePre
   };
 }
 
-function pickerBrowse(m: Meta, lang: UiLanguage, tmdbId: string | null): BrowsePresence {
+function pickerBrowse(
+  m: Meta,
+  lang: UiLanguage,
+  tmdbId: string | null,
+  activeSeason?: number,
+): BrowsePresence {
   const year = typeof m.releaseInfo === "string" ? m.releaseInfo.slice(0, 4) : undefined;
+  let largeImage: string | undefined;
+  if (m.type === "series" && activeSeason != null) {
+    largeImage =
+      lookupSeasonPoster([m.id, m.imdb_id], activeSeason) ??
+      (m.seasonPosters ?? m.app_extras?.seasonPosters)?.[activeSeason];
+  }
   return {
     metaId: m.id,
     name: m.name,
     details: fill(rpcText(lang).picking, { name: m.name }),
-    largeImage: m.poster ?? undefined,
+    largeImage: largeImage ?? m.poster ?? undefined,
     largeText: year ? `${m.name} (${year})` : m.name,
     imdbUrl: imdbUrlFor(m.id),
     simklUrl: simklUrl(m.id?.startsWith("tt") ? m.id.split(":")[0] : undefined),
@@ -115,6 +144,14 @@ function pickerBrowse(m: Meta, lang: UiLanguage, tmdbId: string | null): BrowseP
     rating: m.imdbRating,
     inWishlist: watchlistHas(m.id),
   };
+}
+
+function seasonKeyForMeta(
+  m: Meta | undefined,
+  activeSeason: number | undefined,
+): number | undefined {
+  if (m?.type !== "series" || activeSeason == null || activeSeason < 1) return undefined;
+  return activeSeason;
 }
 
 function filterBrowse(f: MetaFilter, lang: UiLanguage): BrowsePresence {
@@ -143,6 +180,11 @@ export function useDiscordPresence(): void {
   const { topKind, service, meta, picker, awardType, animeAwardSource, filter, personId } =
     useView();
   const hint = useActivityHint();
+  const posterVersion = useSyncExternalStore(
+    subscribeSeasonPosters,
+    seasonPosterVersion,
+    seasonPosterVersion,
+  );
   const manga = useSyncExternalStore(subscribeMangaReading, getMangaReading, getMangaReading);
   const { snapshot } = useTogether();
   const relayUrl = settings.togetherRelayUrl;
@@ -151,8 +193,17 @@ export function useDiscordPresence(): void {
   const [tmdbId, setTmdbId] = useState<string | null>(null);
   const browseMeta = meta ?? picker?.meta;
   const browseMetaId = browseMeta?.id ?? "";
-
   const browseMetaType = browseMeta?.type;
+  const browseActiveSeason = seasonKeyForMeta(browseMeta, shownSeason(browseMeta?.id));
+
+  // Keep the shared season poster map fed from whatever title is on screen.
+  useEffect(() => {
+    if (!browseMeta) return;
+    registerSeasonPosters(
+      [browseMeta.id, browseMeta.imdb_id],
+      browseMeta.seasonPosters ?? browseMeta.app_extras?.seasonPosters,
+    );
+  }, [browseMeta]);
 
   const browseCardOn =
     settings.discordRichPresence && settings.discordShowWhenBrowsing && !settings.discordHideTitle;
@@ -250,11 +301,13 @@ export function useDiscordPresence(): void {
       return;
     }
     if (topKind === "meta" && meta) {
-      setBrowsePresence(metaBrowse(meta, lang, tmdbId));
+      setBrowsePresence(metaBrowse(meta, lang, tmdbId, browseActiveSeason));
       return;
     }
     if (topKind === "picker" && picker?.meta) {
-      setBrowsePresence(pickerBrowse(picker.meta, lang, tmdbId));
+      const pickerSeason =
+        picker.episode?.season ?? picker.seasonEpisodes?.[0]?.season ?? shownSeason(picker.meta.id);
+      setBrowsePresence(pickerBrowse(picker.meta, lang, tmdbId, pickerSeason));
       return;
     }
     if (topKind === "service" && service) {
@@ -321,6 +374,8 @@ export function useDiscordPresence(): void {
     launched,
     lang,
     tmdbId,
+    browseActiveSeason,
+    posterVersion,
   ]);
 
   useEffect(() => {

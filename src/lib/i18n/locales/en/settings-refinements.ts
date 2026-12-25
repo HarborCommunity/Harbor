@@ -706,6 +706,9 @@ const settingsRefinements: Record<string, string> = {
   "Unknown sizes still match. Leave blank or enter 0 for any.":
     "Unknown sizes still match. Leave blank or enter 0 for any.",
   "Unrecognized file.": "Unrecognized file.",
+  "Translate missing text": "Translate missing text",
+  "When TMDB has no translation, machine-translate titles and descriptions into the language above. Harbor sends that text to your AI Search provider, or to Google Translate without a key.":
+    "When TMDB has no translation, machine-translate titles and descriptions into the language above. Harbor sends that text to your AI Search provider, or to Google Translate without a key.",
   "Untranslated text stays in English. Choose a language, then select Apply and reload.":
     "Untranslated text stays in English. Choose a language, then select Apply and reload.",
   "Unwatched episodes": "Unwatched episodes",
@@ -908,8 +911,8 @@ const settingsRefinements: Record<string, string> = {
   "Open Harbor's error page with a sample error, to check how it looks.":
     "Open Harbor's error page with a sample error, to check how it looks.",
   "Jump through video 0-9": "Jump through video 0-9",
-  "Press 0-9 to jump to that tenth of the video (0 is 10 seconds in, 5 the middle). When changing it, press any digit with the modifier you want.":
-    "Press 0-9 to jump to that tenth of the video (0 is 10 seconds in, 5 the middle). When changing it, press any digit with the modifier you want.",
+  "Press 0-9 to jump to that tenth of the video (0 is the start, 5 the middle). When changing it, press any digit with the modifier you want.":
+    "Press 0-9 to jump to that tenth of the video (0 is the start, 5 the middle). When changing it, press any digit with the modifier you want.",
   "Write a chat message": "Write a chat message",
   "Open the watch-party chat box (in a Together room).":
     "Open the watch-party chat box (in a Together room).",

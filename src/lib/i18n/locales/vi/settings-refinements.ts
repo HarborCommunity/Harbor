@@ -704,6 +704,9 @@ const settingsRefinements: Record<string, string> = {
   "Unknown sizes still match. Leave blank or enter 0 for any.":
     "Dung lượng không rõ vẫn được chấp nhận. Để trống hoặc nhập 0 để chấp nhận mọi dung lượng.",
   "Unrecognized file.": "Không nhận dạng được tệp.",
+  "Translate missing text": "Dịch văn bản còn thiếu",
+  "When TMDB has no translation, machine-translate titles and descriptions into the language above. Harbor sends that text to your AI Search provider, or to Google Translate without a key.":
+    "Khi TMDB không có bản dịch, tiêu đề và mô tả sẽ được dịch máy sang ngôn ngữ ở trên. Harbor gửi văn bản đó đến nhà cung cấp Tìm kiếm AI của bạn, hoặc đến Google Dịch nếu không có khóa.",
   "Untranslated text stays in English. Choose a language, then select Apply and reload.":
     "Nội dung chưa dịch vẫn hiển thị bằng tiếng Anh. Chọn ngôn ngữ, rồi chọn Áp dụng và tải lại.",
   "Unwatched episodes": "Tập chưa xem",
@@ -899,8 +902,8 @@ const settingsRefinements: Record<string, string> = {
   "Open Harbor's error page with a sample error, to check how it looks.":
     "Mở trang lỗi của Harbor với một lỗi mẫu để kiểm tra giao diện.",
   "Jump through video 0-9": "Nhảy trong video 0-9",
-  "Press 0-9 to jump to that tenth of the video (0 is 10 seconds in, 5 the middle). When changing it, press any digit with the modifier you want.":
-    "Nhấn 0-9 để nhảy đến phần mười đó của video (0 là 10 giây, 5 là giữa). Để thay đổi, nhấn một chữ số bất kỳ cùng phím bổ trợ bạn muốn.",
+  "Press 0-9 to jump to that tenth of the video (0 is the start, 5 the middle). When changing it, press any digit with the modifier you want.":
+    "Nhấn 0-9 để nhảy đến phần mười đó của video (0 là đầu, 5 là giữa). Để thay đổi, nhấn một chữ số bất kỳ cùng phím bổ trợ bạn muốn.",
   "Write a chat message": "Viết tin nhắn trò chuyện",
   "Open the watch-party chat box (in a Together room).":
     "Mở ô trò chuyện của buổi xem chung (trong phòng Together).",

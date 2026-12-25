@@ -35,6 +35,7 @@ import {
   preferredVideoName,
   preferredVideoOverview,
 } from "@/lib/meta-resource";
+import { setShownSeason } from "@/lib/season-poster-registry";
 import { useSettings } from "@/lib/settings";
 import { effectiveOrderProvider, tvdbPanelEnabled } from "@/lib/settings/episode-order";
 import { useTrakt } from "@/lib/trakt/provider";
@@ -84,6 +85,7 @@ export function SeriesEpisodes({
   heatmapJump,
   seasonOverviewsBySource,
   synopsisOrder,
+  onSeasonPosters,
 }: {
   meta: Meta;
   tvId: number;
@@ -104,6 +106,7 @@ export function SeriesEpisodes({
     { sourceName?: string; overviews: Record<number, string> }
   >;
   synopsisOrder?: string[];
+  onSeasonPosters?: (posters: Record<number, string> | undefined) => void;
 }) {
   const t = useT();
   const { settings, update } = useSettings();
@@ -162,6 +165,9 @@ export function SeriesEpisodes({
       getViewedSeason(meta.id, seasons) ??
       resumeDefaultSeason(meta.id, seasons, stremioWatched, resumeSeason),
   );
+  useEffect(() => {
+    setShownSeason(meta.id, active);
+  }, [meta.id, active]);
   const [episodes, setEpisodes] = useState<Episode[]>([]);
   const [loading, setLoading] = useState(true);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -816,6 +822,7 @@ export function SeriesEpisodes({
           background={meta.background}
           activeKey={picker.activeKey}
           onSelect={selectSeason}
+          onSeasonPosters={onSeasonPosters}
         />
       )}
       <div

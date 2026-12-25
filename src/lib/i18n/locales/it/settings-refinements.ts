@@ -714,6 +714,9 @@ const settingsRefinements: Record<string, string> = {
   "Unknown sizes still match. Leave blank or enter 0 for any.":
     "Le dimensioni sconosciute restano accettate. Lascia vuoto o inserisci 0 per qualsiasi dimensione.",
   "Unrecognized file.": "File non riconosciuto.",
+  "Translate missing text": "Traduci i testi mancanti",
+  "When TMDB has no translation, machine-translate titles and descriptions into the language above. Harbor sends that text to your AI Search provider, or to Google Translate without a key.":
+    "Quando TMDB non ha una traduzione, traduce automaticamente titoli e descrizioni nella lingua scelta sopra. Harbor invia quel testo al tuo provider di ricerca IA o, senza chiave, a Google Traduttore.",
   "Untranslated text stays in English. Choose a language, then select Apply and reload.":
     "Il testo non tradotto resta in inglese. Scegli una lingua, poi seleziona Applica e ricarica.",
   "Unwatched episodes": "Episodi non visti",
@@ -914,8 +917,8 @@ const settingsRefinements: Record<string, string> = {
   "Open Harbor's error page with a sample error, to check how it looks.":
     "Apre la pagina di errore di Harbor con un errore di esempio per vederne l’aspetto.",
   "Jump through video 0-9": "Salta nel video 0-9",
-  "Press 0-9 to jump to that tenth of the video (0 is 10 seconds in, 5 the middle). When changing it, press any digit with the modifier you want.":
-    "Premi 0-9 per saltare a quel decimo del video (0 è a 10 secondi, 5 la metà). Per cambiarlo, premi una cifra con il modificatore desiderato.",
+  "Press 0-9 to jump to that tenth of the video (0 is the start, 5 the middle). When changing it, press any digit with the modifier you want.":
+    "Premi 0-9 per saltare a quel decimo del video (0 è l’inizio, 5 la metà). Per cambiarlo, premi una cifra con il modificatore desiderato.",
   "Write a chat message": "Scrivi un messaggio in chat",
   "Open the watch-party chat box (in a Together room).":
     "Apre la chat della visione di gruppo (in una stanza Together).",

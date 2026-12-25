@@ -971,6 +971,8 @@ export type Settings = {
   pauseListStatusOnPause: boolean;
   translateTitles: boolean;
   translateDescriptions: boolean;
+  /** Machine-translate titles and descriptions that have no translation. */
+  translateMissingText: boolean;
   letterboxd: LetterboxdSettings;
   adSkipEnabled: boolean;
   adReportAlwaysShow: boolean;

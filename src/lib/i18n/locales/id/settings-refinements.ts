@@ -711,6 +711,9 @@ const settingsRefinements: Record<string, string> = {
   "Unknown sizes still match. Leave blank or enter 0 for any.":
     "Ukuran yang tidak diketahui tetap cocok. Kosongkan atau masukkan 0 untuk menerima semuanya.",
   "Unrecognized file.": "File tidak dikenali.",
+  "Translate missing text": "Terjemahkan teks yang belum ada",
+  "When TMDB has no translation, machine-translate titles and descriptions into the language above. Harbor sends that text to your AI Search provider, or to Google Translate without a key.":
+    "Jika TMDB tidak memiliki terjemahan, judul dan deskripsi diterjemahkan dengan mesin ke bahasa di atas. Harbor mengirim teks itu ke penyedia Pencarian AI Anda, atau ke Google Terjemahan jika tanpa kunci.",
   "Untranslated text stays in English. Choose a language, then select Apply and reload.":
     "Teks yang belum diterjemahkan tetap dalam bahasa Inggris. Pilih bahasa, lalu pilih Terapkan dan muat ulang.",
   "Unwatched episodes": "Episode belum ditonton",
@@ -909,8 +912,8 @@ const settingsRefinements: Record<string, string> = {
   "Open Harbor's error page with a sample error, to check how it looks.":
     "Buka halaman galat Harbor dengan galat contoh untuk melihat tampilannya.",
   "Jump through video 0-9": "Lompat dalam video 0-9",
-  "Press 0-9 to jump to that tenth of the video (0 is 10 seconds in, 5 the middle). When changing it, press any digit with the modifier you want.":
-    "Tekan 0-9 untuk melompat ke sepersepuluh video tersebut (0 adalah 10 detik, 5 tengah). Untuk mengubahnya, tekan angka apa saja dengan pengubah yang diinginkan.",
+  "Press 0-9 to jump to that tenth of the video (0 is the start, 5 the middle). When changing it, press any digit with the modifier you want.":
+    "Tekan 0-9 untuk melompat ke sepersepuluh video tersebut (0 adalah awal, 5 tengah). Untuk mengubahnya, tekan angka apa saja dengan pengubah yang diinginkan.",
   "Write a chat message": "Tulis pesan obrolan",
   "Open the watch-party chat box (in a Together room).":
     "Buka kotak obrolan nonton bareng (di ruang Together).",

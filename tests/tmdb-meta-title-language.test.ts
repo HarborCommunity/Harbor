@@ -70,8 +70,24 @@ function detailMapper(language: string, translateTitles = true) {
       tmdbEnglishTitle,
       tmdbEnglishTranslation,
     },
+    "@/lib/metadata-ai-translation": {
+      aiPickTmdbTitle: async (args: Parameters<typeof pickTmdbTitle>[0]) => pickTmdbTitle(args),
+      aiTranslateTitle: async (text: string | undefined) => text,
+      aiTranslateOverview: async (text: string | undefined) => text,
+      aiTranslateTitles: async (entries: Array<{ text?: string }>) =>
+        entries.map((entry) => entry.text),
+      aiTranslateOverviews: async (entries: Array<{ text?: string }>) =>
+        entries.map((entry) => entry.text),
+    },
     "@/lib/storage-recovery": { setItemWithRecovery: () => undefined },
-    "@/lib/episode-text-language": { episodeTextLanguage: () => language },
+    "@/lib/episode-text-language": {
+      episodeTextLanguage: () => language,
+      isTextInLanguage: () => true,
+    },
+    "../anime-episode-build": {
+      isGenericEpisodeName: (text: string) =>
+        !text || /^episode\s*\d+$/i.test(text.trim()) || /^الحلقة\s*\d+$/.test(text.trim()),
+    },
     "@/lib/season-name": { isGenericSeasonName: () => false },
     "./movie-release-dates": { movieReleaseDates: () => [] },
   };

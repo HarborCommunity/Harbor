@@ -14,13 +14,20 @@ import {
 import type { PersonRef } from "./tmdb-people";
 import { isAnimeItem } from "./tmdb-meta-mappers";
 import {
-  pickTmdbTitle,
   shouldUseEnglishTitle,
   tmdbEnglishTranslation,
   tmdbEnglishTitle,
 } from "./tmdb-title-fallback";
+import {
+  aiPickTmdbTitle,
+  aiTranslateOverview,
+  aiTranslateOverviews,
+  aiTranslateTitle,
+  aiTranslateTitles,
+} from "@/lib/metadata-ai-translation";
 import { setItemWithRecovery } from "@/lib/storage-recovery";
-import { episodeTextLanguage } from "@/lib/episode-text-language";
+import { episodeTextLanguage, isTextInLanguage } from "@/lib/episode-text-language";
+import { isGenericEpisodeName } from "../anime-episode-build";
 import { isGenericSeasonName } from "@/lib/season-name";
 
 export type CastEntry = {
@@ -479,10 +486,10 @@ export async function tmdbDetails(
     }
   }
 
-  const toMeta = (r: any): Meta => ({
+  const toMeta = async (r: any): Promise<Meta> => ({
     id: kind === "movie" ? `tmdb:movie:${r.id}` : `tmdb:tv:${r.id}`,
     type: kind === "movie" ? "movie" : "series",
-    name: pickTmdbTitle({
+    name: await aiPickTmdbTitle({
       localized: r.title ?? r.name ?? "",
       original: r.original_title ?? r.original_name ?? "",
       english: englishRelatedNames?.get(r.id),
@@ -499,8 +506,8 @@ export async function tmdbDetails(
     adult: r.adult,
   });
 
-  const recommendations: Meta[] = recommendationResults.map(toMeta);
-  const similar: Meta[] = similarResults.map(toMeta);
+  const recommendations: Meta[] = await Promise.all(recommendationResults.map(toMeta));
+  const similar: Meta[] = await Promise.all(similarResults.map(toMeta));
 
   const seasons: Season[] = (raw.seasons ?? [])
     .filter((s: any) => s.season_number > 0 && (s.episode_count ?? 0) > 0)
@@ -554,17 +561,29 @@ export async function tmdbDetails(
     targetLanguage: metaLang,
     translateTitles: settings.translateTitles,
   });
+  const pickedTitle =
+    useEnglishForFallback || useEnglishForAnime
+      ? enTitle || requestedTitle
+      : settings.translateTitles
+        ? requestedTitle
+        : originalTitle;
+  const finalTitle = await aiTranslateTitle(pickedTitle, {
+    language: metaLang,
+    englishFallback: settings.translateTitles && useEnglishForFallback,
+  });
+  const overviewEnglishFallback =
+    !!enTrans?.overview?.trim() && overview.trim() === enTrans.overview.trim();
+  const translatedOverview = await aiTranslateOverview(overview, {
+    language: metaLang,
+    englishFallback: overviewEnglishFallback,
+  });
+  if (translatedOverview?.trim()) overview = translatedOverview.trim();
 
   return {
     kind,
     id: raw.id,
     imdbId: raw.external_ids?.imdb_id ?? null,
-    title:
-      useEnglishForFallback || useEnglishForAnime
-        ? enTitle || requestedTitle
-        : settings.translateTitles
-          ? requestedTitle
-          : originalTitle,
+    title: finalTitle?.trim() || pickedTitle,
     originalTitle: original,
     tagline,
     overview,
@@ -682,16 +701,86 @@ export async function tmdbSeasonEpisodes(
       runtime: e.runtime ?? null,
       voteAverage: e.vote_average ?? null,
     }));
-  const episodes = toEpisodes(data);
+  let episodes = toEpisodes(data);
   const base = requested.split("-")[0]?.toLowerCase() ?? "";
   const wantsEnglishFallback = base !== "" && base !== "en" && base !== "ja";
-  const japanese = /[\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF]/;
-  const fellBackToJapanese =
-    wantsEnglishFallback &&
-    episodes.some((e) => japanese.test(e.name) || japanese.test(e.overview));
-  if (fellBackToJapanese) {
+  const validName = (name: string) =>
+    !!name.trim() && !isGenericEpisodeName(name) && isTextInLanguage(name, requested);
+  const validOverview = (overview: string) =>
+    !!overview.trim() && isTextInLanguage(overview, requested);
+  // TMDB fills some locales with placeholders such as Arabic "الحلقة 1" and an
+  // empty overview. Use the English episode text then, and translate it to the
+  // selected language, instead of showing the placeholder.
+  const needsEnglish =
+    wantsEnglishFallback && episodes.some((e) => !validName(e.name) || !validOverview(e.overview));
+  if (needsEnglish) {
     const en = await get<any>(key, `tv/${tvId}/season/${seasonNumber}`, { language: "en-US" });
-    if (en?.episodes) return toEpisodes(en, "en");
+    if (en?.episodes) {
+      const englishByNumber = new Map<number, Episode>();
+      for (const entry of toEpisodes(en, "en")) {
+        englishByNumber.set(entry.episodeNumber, entry);
+      }
+      episodes = episodes.map((e) => {
+        const english = englishByNumber.get(e.episodeNumber);
+        if (!english) return e;
+        let next = e;
+        if (!validName(next.name) && english.name.trim() && !isGenericEpisodeName(english.name)) {
+          next = { ...next, name: english.name, nameLanguage: "en" };
+        }
+        if (!validOverview(next.overview) && english.overview.trim()) {
+          next = { ...next, overview: english.overview, overviewLanguage: "en" };
+        }
+        if (!next.stillPath && english.stillPath) {
+          next = { ...next, stillPath: english.stillPath };
+        }
+        return next;
+      });
+    }
+  }
+  const nameIndexes: number[] = [];
+  const overviewIndexes: number[] = [];
+  for (let i = 0; i < episodes.length; i++) {
+    const e = episodes[i]!;
+    if (e.name.trim() && !isGenericEpisodeName(e.name) && !isTextInLanguage(e.name, requested)) {
+      nameIndexes.push(i);
+    }
+    if (e.overview.trim() && !isTextInLanguage(e.overview, requested)) {
+      overviewIndexes.push(i);
+    }
+  }
+  if (nameIndexes.length > 0) {
+    const texts = nameIndexes.map((i) => episodes[i]!.name.trim());
+    const translated = await aiTranslateTitles(
+      texts.map((text) => ({ text })),
+      requested,
+    ).catch(() => texts);
+    nameIndexes.forEach((episodeIndex, j) => {
+      const text = translated[j]?.trim();
+      if (!text) return;
+      const current = episodes[episodeIndex]!;
+      episodes[episodeIndex] = {
+        ...current,
+        name: text,
+        nameLanguage: episodeTextLanguage(text, requested),
+      };
+    });
+  }
+  if (overviewIndexes.length > 0) {
+    const texts = overviewIndexes.map((i) => episodes[i]!.overview.trim());
+    const translated = await aiTranslateOverviews(
+      texts.map((text) => ({ text })),
+      requested,
+    ).catch(() => texts);
+    overviewIndexes.forEach((episodeIndex, j) => {
+      const text = translated[j]?.trim();
+      if (!text) return;
+      const current = episodes[episodeIndex]!;
+      episodes[episodeIndex] = {
+        ...current,
+        overview: text,
+        overviewLanguage: episodeTextLanguage(text, requested),
+      };
+    });
   }
   return episodes;
 }

@@ -710,6 +710,9 @@ const settingsRefinements: Record<string, string> = {
   "Unknown sizes still match. Leave blank or enter 0 for any.":
     "Неизвестные размеры также подходят. Оставьте пустым или введите 0, чтобы принимать любой размер.",
   "Unrecognized file.": "Неизвестный файл.",
+  "Translate missing text": "Переводить недостающий текст",
+  "When TMDB has no translation, machine-translate titles and descriptions into the language above. Harbor sends that text to your AI Search provider, or to Google Translate without a key.":
+    "Если в TMDB нет перевода, названия и описания переводятся машинно на выбранный выше язык. Harbor отправляет этот текст вашему провайдеру ИИ-поиска, а без ключа — в Google Переводчик.",
   "Untranslated text stays in English. Choose a language, then select Apply and reload.":
     "Непереведённый текст остаётся на английском. Выберите язык, затем нажмите «Применить и перезагрузить».",
   "Unwatched episodes": "Непросмотренные серии",
@@ -910,8 +913,8 @@ const settingsRefinements: Record<string, string> = {
   "Open Harbor's error page with a sample error, to check how it looks.":
     "Открывает страницу ошибки Harbor с примером ошибки, чтобы проверить её вид.",
   "Jump through video 0-9": "Переход по видео 0-9",
-  "Press 0-9 to jump to that tenth of the video (0 is 10 seconds in, 5 the middle). When changing it, press any digit with the modifier you want.":
-    "Нажмите 0-9, чтобы перейти к этой десятой части видео (0 — 10 секунд, 5 — середина). Чтобы изменить, нажмите любую цифру с нужным модификатором.",
+  "Press 0-9 to jump to that tenth of the video (0 is the start, 5 the middle). When changing it, press any digit with the modifier you want.":
+    "Нажмите 0-9, чтобы перейти к этой десятой части видео (0 — начало, 5 — середина). Чтобы изменить, нажмите любую цифру с нужным модификатором.",
   "Write a chat message": "Написать в чат",
   "Open the watch-party chat box (in a Together room).":
     "Открывает поле чата совместного просмотра (в комнате Together).",

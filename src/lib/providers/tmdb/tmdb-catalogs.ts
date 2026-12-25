@@ -9,6 +9,7 @@ import {
 } from "./tmdb-meta-mappers";
 import { loadStoredSettings } from "../../settings/load";
 import { shouldUseEnglishTitle } from "./tmdb-title-fallback";
+import { aiTranslateTitles } from "../../metadata-ai-translation";
 
 // When "Translate titles" is off, request TMDB in English so row titles are
 // the untranslated English names instead of the original language.
@@ -60,6 +61,35 @@ async function englishNameMap<T extends RawTitle>(
   return names.size > 0 ? names : null;
 }
 
+/** Replaces English fallback titles with AI translations into the selected language. */
+async function aiLocalizeRow<T extends RawTitle>(
+  metas: Meta[],
+  raws: T[],
+  english: Map<number, string> | null,
+  language: string | undefined,
+): Promise<Meta[]> {
+  if (!loadStoredSettings().translateTitles) return metas;
+  const target = language ?? (effectiveTmdbLanguage() || "en");
+  const translated = await aiTranslateTitles(
+    raws.map((item, i) => ({
+      text: metas[i]?.name,
+      englishFallback:
+        !!english?.get(item.id) &&
+        shouldUseEnglishTitle({
+          localized: item.title ?? item.name ?? "",
+          original: item.original_title ?? item.original_name ?? "",
+          originalLanguage: item.original_language,
+          targetLanguage: target,
+          translateTitles: true,
+        }),
+    })),
+    target,
+  );
+  return metas.map((meta, i) =>
+    translated[i] && translated[i] !== meta.name ? { ...meta, name: translated[i]! } : meta,
+  );
+}
+
 async function movieMetas(
   key: string,
   path: string,
@@ -71,9 +101,10 @@ async function movieMetas(
   const results = data?.results ?? [];
   const english = await englishNameMap(key, path, params, results);
   const translate = loadStoredSettings().translateTitles;
-  return results.map((movie) =>
+  const metas = results.map((movie) =>
     movieMeta(movie, english?.get(movie.id), params.language, translate),
   );
+  return aiLocalizeRow(metas, results, english, params.language);
 }
 
 async function seriesMetas(
@@ -87,9 +118,10 @@ async function seriesMetas(
   const results = data?.results ?? [];
   const english = await englishNameMap(key, path, params, results);
   const translate = loadStoredSettings().translateTitles;
-  return results.map((series) =>
+  const metas = results.map((series) =>
     seriesMeta(series, english?.get(series.id), params.language, translate),
   );
+  return aiLocalizeRow(metas, results, english, params.language);
 }
 
 export async function tmdbMovieRow(
@@ -186,7 +218,13 @@ export async function tmdbSearchMovie(
   const hit = (data?.results ?? [])[0];
   if (!hit) return null;
   const english = await englishNameMap(key, "search/movie", params, [hit]);
-  return movieMeta(hit, english?.get(hit.id), params.language);
+  const [meta] = await aiLocalizeRow(
+    [movieMeta(hit, english?.get(hit.id), params.language)],
+    [hit],
+    english,
+    params.language,
+  );
+  return meta ?? null;
 }
 
 export async function tmdbSearchTitle(
@@ -205,7 +243,13 @@ export async function tmdbSearchTitle(
     const hit = (data?.results ?? [])[0];
     if (!hit) return null;
     const english = await englishNameMap(key, "search/movie", params, [hit]);
-    return movieMeta(hit, english?.get(hit.id), params.language);
+    const [meta] = await aiLocalizeRow(
+      [movieMeta(hit, english?.get(hit.id), params.language)],
+      [hit],
+      english,
+      params.language,
+    );
+    return meta ?? null;
   }
   const params: Record<string, string> = { query, include_adult: "false" };
   if (year) params.first_air_date_year = String(year);
@@ -214,5 +258,11 @@ export async function tmdbSearchTitle(
   const hit = (data?.results ?? [])[0];
   if (!hit) return null;
   const english = await englishNameMap(key, "search/tv", params, [hit]);
-  return seriesMeta(hit, english?.get(hit.id), params.language);
+  const [meta] = await aiLocalizeRow(
+    [seriesMeta(hit, english?.get(hit.id), params.language)],
+    [hit],
+    english,
+    params.language,
+  );
+  return meta ?? null;
 }

@@ -713,6 +713,9 @@ const settingsRefinements: Record<string, string> = {
   "Unknown sizes still match. Leave blank or enter 0 for any.":
     "Nieznane rozmiary również pasują. Pozostaw puste lub wpisz 0, aby akceptować dowolny rozmiar.",
   "Unrecognized file.": "Nierozpoznany plik.",
+  "Translate missing text": "Tłumacz brakujące teksty",
+  "When TMDB has no translation, machine-translate titles and descriptions into the language above. Harbor sends that text to your AI Search provider, or to Google Translate without a key.":
+    "Gdy TMDB nie ma tłumaczenia, tytuły i opisy są tłumaczone maszynowo na język wybrany powyżej. Harbor wysyła ten tekst do Twojego dostawcy wyszukiwania AI, a bez klucza do Tłumacza Google.",
   "Untranslated text stays in English. Choose a language, then select Apply and reload.":
     "Nieprzetłumaczony tekst pozostaje po angielsku. Wybierz język, a następnie Zastosuj i wczytaj ponownie.",
   "Unwatched episodes": "Nieobejrzane odcinki",
@@ -912,8 +915,8 @@ const settingsRefinements: Record<string, string> = {
   "Open Harbor's error page with a sample error, to check how it looks.":
     "Otwiera stronę błędu Harbor z przykładowym błędem, aby sprawdzić jej wygląd.",
   "Jump through video 0-9": "Skok w filmie 0-9",
-  "Press 0-9 to jump to that tenth of the video (0 is 10 seconds in, 5 the middle). When changing it, press any digit with the modifier you want.":
-    "Naciśnij 0-9, aby przejść do tej dziesiątej części filmu (0 to 10 sekund, 5 środek). Aby zmienić, naciśnij dowolną cyfrę z wybranym modyfikatorem.",
+  "Press 0-9 to jump to that tenth of the video (0 is the start, 5 the middle). When changing it, press any digit with the modifier you want.":
+    "Naciśnij 0-9, aby przejść do tej dziesiątej części filmu (0 to początek, 5 środek). Aby zmienić, naciśnij dowolną cyfrę z wybranym modyfikatorem.",
   "Write a chat message": "Napisz wiadomość na czacie",
   "Open the watch-party chat box (in a Together room).":
     "Otwiera pole czatu wspólnego oglądania (w pokoju Together).",

@@ -73,8 +73,11 @@ const TEXT: Record<UiLanguage, Text> = {
     lobby: "في غرفة الانتظار",
     paused: "متوقف مؤقتًا",
     seasonEpisode: "الموسم {s}، الحلقة {e}",
-    viewOn: "{site} على عرض",
-    viewEpisodeOn: "{site} على عرض الحلقة",
+    // Discord renders button labels left to right. Keep the first strong character
+    // Latin (the site name) and reverse the Arabic words in logical order so the
+    // screen shows "{site} على عرض" and reads right to left as "عرض على {site}".
+    viewOn: "{site} عرض على",
+    viewEpisodeOn: "{site} عرض الحلقة على",
     joinParty: "انضمام إلى حفلة المشاهدة",
     listenAlong: "استمع معنا",
     listenInHarbor: "استمع في Harbor",
