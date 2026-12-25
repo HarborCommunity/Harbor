@@ -190,14 +190,16 @@ export function ProfileHero({
               dotClass={dotClass}
               alias={p.alias}
             />
-            <StatusBubble
-              slogan={p.slogan}
-              isOwner={p.isOwner && isPublic}
-              onSave={async (next) => {
-                const s = await saveSlogan(next);
-                onPatch?.(s);
-              }}
-            />
+            {isPublic && (
+              <StatusBubble
+                slogan={p.slogan}
+                isOwner={p.isOwner}
+                onSave={async (next) => {
+                  const s = await saveSlogan(next);
+                  onPatch?.(s);
+                }}
+              />
+            )}
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">

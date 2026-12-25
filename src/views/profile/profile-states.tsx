@@ -90,7 +90,7 @@ export function ProfileWithoutAccount() {
   const t = useT();
   const { openSettings } = useView();
   return (
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-3 self-start border-t border-edge-soft pt-5">
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-edge-soft pt-5">
       <p className="min-w-0 flex-1 basis-64 text-[14px] leading-relaxed text-ink-muted">
         <span className="font-medium text-ink">{t("No Harbor account yet")}</span>
         <br />
@@ -98,7 +98,7 @@ export function ProfileWithoutAccount() {
       </p>
       <button
         type="button"
-        onClick={() => openSettings("account")}
+        onClick={() => openSettings("account", "harbor")}
         className="inline-flex min-h-11 items-center rounded-md bg-surface px-4 text-[14px] font-medium text-ink ring-1 ring-edge transition-colors hover:bg-raised"
       >
         {t("Sign in, or make an account")}

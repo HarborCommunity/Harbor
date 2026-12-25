@@ -486,9 +486,11 @@ export function ProfileView({
               />
             </div>
           ) : noAccount ? (
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_340px]">
+            <div className="space-y-6">
               <ProfileWithoutAccount />
-              <aside className="space-y-6">{serviceCards}</aside>
+              <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-2">
+                {serviceCards}
+              </div>
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_340px]">
