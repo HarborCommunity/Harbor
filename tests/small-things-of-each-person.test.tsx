@@ -16,7 +16,8 @@ const { getPartyInviteState, refreshPartyInvites } =
   await import("@/lib/social/party-invite-store");
 const { useLibraryWatchedBreakdown } = await import("@/lib/social/stats-sync");
 const { stremioSessionKey } = await import("@/lib/stremio-session");
-const { toggleWatchlist, watchlistHas } = await import("@/lib/watchlist");
+const { prepareLocalRemoval, subscribeWatchlist, toggleWatchlist, watchlistHas } =
+  await import("@/lib/watchlist");
 const { useWhoIsThere } = await import("@/lib/who-is-there");
 const { currentAuthor } = await import("@/lib/theme-auth");
 const { useBpAddonRow } = await import("@/views/big-picture/addons/use-bp-addon-row");
@@ -274,6 +275,31 @@ test("a title that is saved is not marked as saved by the next person", async (t
   for (let step = 0; step < 4; step += 1) await house.answers();
   assert.equal(watchlistHas("tt9200002"), false);
 });
+
+for (const stays of [true, false])
+  test(`a title goes from the list and the marks of who took it off, ${stays}`, async (t) => {
+    const house = await household(t, null);
+    const people = [house.ids.anna, house.ids.ben];
+    const lists = ["harbor.watchlist.v1", "harbor.watchlist.aggregate.v1"];
+    const left = () =>
+      lists.map((list) =>
+        people.map((person) => JSON.parse(localStorage.getItem(`${list}.${person}`)!).length),
+      );
+    const takesOff = prepareLocalRemoval([film.id]);
+    if (!stays) await house.choosesBen();
+    for (const list of lists)
+      for (const person of people)
+        localStorage.setItem(`${list}.${person}`, JSON.stringify([film.id]));
+    let told = 0;
+    t.after(subscribeWatchlist(() => (told += 1)));
+    await act(takesOff);
+    assert.deepEqual(left(), [
+      [0, 1],
+      [0, 1],
+    ]);
+    // What is on the page of whoever stays has to hear of it.
+    assert.equal(told > 0, stays);
+  });
 
 for (const [how, takesOff] of [
   ["on its card", () => toggleWatchlist(film)],
