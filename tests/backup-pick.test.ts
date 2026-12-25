@@ -132,6 +132,8 @@ test("a part that does not answer stops an export, but not the copy before an up
   ];
   const { cleanup } = historyFixture();
   try {
+    // Files added while the library could not be read: a restore would take them for all of it.
+    localStorage.setItem("harbor.library.local.v1", '["a part"]');
     const inside = async (backup: BackupModule, most?: number) => {
       const { data, fonts = {}, bgImages = {} } = JSON.parse(await backup.buildSafetyCopy(most));
       const names = Object.keys(data);

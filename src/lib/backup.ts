@@ -333,7 +333,9 @@ export async function buildBackup(
       await localLibraryReady();
       return JSON.stringify(readLocalLibrary());
     });
-    if (library !== undefined) data["harbor.library.local.v1"] = library;
+    // What the browser storage holds under this name is a part of it at best.
+    if (library === undefined) delete data["harbor.library.local.v1"];
+    else data["harbor.library.local.v1"] = library;
   }
   normalizeMangaHistory(data);
   // Without the credentials section, playlists that need a login (Xtream or a redacted typed URL) are left out entirely.
