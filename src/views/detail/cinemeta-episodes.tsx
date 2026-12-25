@@ -75,6 +75,7 @@ export function CinemetaEpisodes({
   seasons,
   seasonOverviewsBySource,
   onSeasonSynopsisSource,
+  onSeasonPosters,
   synopsisOrder: synopsisOrderProp,
   scrollRef,
 }: {
@@ -95,11 +96,13 @@ export function CinemetaEpisodes({
     { sourceName?: string; overviews: Record<number, string> }
   >;
   onSeasonSynopsisSource?: (source: string | undefined) => void;
+  onSeasonPosters?: (posters: Record<number, string> | undefined) => void;
   synopsisOrder?: string[];
   scrollRef: React.RefObject<HTMLElement | null>;
 }) {
   const t = useT();
   const { settings, update } = useSettings();
+  const { setMetaActiveSeason } = useView();
   const playLocalAware = useLocalAwareSeriesPlay();
   const mwVersion = useSyncExternalStore(subscribeManualWatched, manualWatchedVersion);
   const [watchedMenu, setWatchedMenu] = useState<WatchedMenuTarget | null>(null);
@@ -204,6 +207,9 @@ export function CinemetaEpisodes({
       getViewedSeason(meta.id, seasonStats) ??
       resumeDefaultSeason(meta.id, seasonStats, combinedWatched, resumeSeason),
   );
+  useEffect(() => {
+    setMetaActiveSeason(active);
+  }, [active, setMetaActiveSeason]);
   const userPickedRef = useRef(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const handledHeatmapJump = useRef(heatmapJump?.nonce ?? 0);
@@ -444,6 +450,7 @@ export function CinemetaEpisodes({
           background={seasonBackdrops?.[active] ?? meta.background}
           activeKey={String(active)}
           onSelect={(key) => selectSeason(Number(key))}
+          onSeasonPosters={onSeasonPosters}
         />
       )}
       <div

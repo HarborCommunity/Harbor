@@ -41,7 +41,16 @@ test("overview requests deduplicate, cache per language and key, and retry faile
     },
     "../../settings/load": { loadStoredSettings: () => ({ translateTitles: true }) },
     "./tmdb-image-rungs": {},
-    "./tmdb-title-fallback": { pickTmdbTitle, tmdbEnglishTitle, tmdbLanguageBase },
+    "./tmdb-title-fallback": {
+      pickTmdbTitle,
+      tmdbEnglishTitle,
+      tmdbEnglishTranslation: () => undefined,
+      tmdbLanguageBase,
+    },
+    "../../metadata-ai-translation": {
+      aiPickTmdbTitle: async (args: Parameters<typeof pickTmdbTitle>[0]) => pickTmdbTitle(args),
+      aiTranslateOverview: async (text: string | undefined) => text,
+    },
   });
   const first = tmdbMetadataOverview("key", "tmdb:movie:1");
   const same = tmdbMetadataOverview("key", "tmdb:movie:1");
@@ -109,6 +118,7 @@ function hookHarness() {
         return "tmdb:movie:42";
       },
     },
+    "@/lib/metadata-ai-translation": { aiTranslateOverview: async (text: string | undefined) => text },
   });
   return {
     settings,

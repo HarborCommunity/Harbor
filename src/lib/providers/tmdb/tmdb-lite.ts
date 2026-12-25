@@ -3,11 +3,12 @@ import { lruSet } from "../../cache";
 import { loadStoredSettings } from "../../settings/load";
 import { tmdbBackdropUrl, tmdbPosterUrl } from "./tmdb-image-rungs";
 import {
-  pickTmdbTitle,
   tmdbEnglishTitle,
+  tmdbEnglishTranslation,
   tmdbLanguageBase,
   type TmdbTranslations,
 } from "./tmdb-title-fallback";
+import { aiPickTmdbTitle, aiTranslateOverview } from "../../metadata-ai-translation";
 
 export type TmdbLiteMeta = {
   name: string | null;
@@ -44,10 +45,18 @@ export async function tmdbMetadataOverview(
   if (hit !== undefined) return hit || undefined;
   const pending = overviewInflight.get(cacheKey);
   if (pending) return pending;
-  const request = get<{ overview?: string }>(key, `${m[1]}/${m[2]}`, { language })
-    .then((raw) => {
+  const request = get<{ overview?: string; translations?: TmdbTranslations }>(
+    key,
+    `${m[1]}/${m[2]}`,
+    { language, append_to_response: "translations" },
+  )
+    .then(async (raw) => {
       if (!raw) return undefined;
-      const overview = raw.overview?.trim() || "";
+      let overview = raw.overview?.trim() || "";
+      const english = tmdbEnglishTranslation(raw.translations)?.overview?.trim();
+      const englishFallback = !!english && overview === english;
+      const translated = await aiTranslateOverview(overview, { language, englishFallback });
+      if (translated?.trim()) overview = translated.trim();
       lruSet(overviewCache, cacheKey, overview, 300);
       return overview || undefined;
     })
@@ -80,7 +89,7 @@ export async function tmdbLiteMeta(key: string, metaId: string): Promise<TmdbLit
       const localized = raw?.title ?? raw?.name ?? "";
       const original = raw?.original_title ?? raw?.original_name ?? "";
       const name = raw
-        ? pickTmdbTitle({
+        ? await aiPickTmdbTitle({
             localized,
             original,
             english: tmdbEnglishTitle(raw.translations),

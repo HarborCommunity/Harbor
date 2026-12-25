@@ -52,6 +52,7 @@ import { addonBasesForOrigin, fetchAddonMeta, gatherCatalogAddons } from "@/lib/
 import { useCapstanDetail } from "@/lib/streams/plugins/extension/detail-hook";
 import { isCapstanId, titlesAgree } from "@/lib/streams/plugins/extension/detail";
 import { resolveMeta } from "@/lib/meta-resource";
+import { registerSeasonPosters } from "@/lib/season-poster-registry";
 import { useMetadataSourceValues } from "@/hooks/use-metadata-source-values";
 import { useEpisodeSource } from "@/hooks/use-episode-source";
 import { useMdblistScores } from "@/lib/providers/mdblist";
@@ -491,7 +492,49 @@ function DetailContent({
     openMeta,
     openManga,
     metaHasSeasonScroll,
+    setMetaSeasonPosters,
   } = useView();
+  const detailSeasonPosters = sourceText.seasonPosters ?? detail?.seasonPosters;
+  const [seasonPosterOverrides, setSeasonPosterOverrides] = useState<{
+    metaId: string;
+    posters: Record<number, string>;
+  } | null>(null);
+  const handleSeasonPosters = useCallback(
+    (posters: Record<number, string> | undefined) => {
+      setSeasonPosterOverrides((prev) => {
+        if (!posters) return prev === null ? prev : null;
+        if (prev && prev.metaId === meta.id) {
+          const prevKeys = Object.keys(prev.posters);
+          const nextKeys = Object.keys(posters);
+          if (
+            prevKeys.length === nextKeys.length &&
+            prevKeys.every((key) => prev.posters[Number(key)] === posters[Number(key)])
+          ) {
+            return prev;
+          }
+        }
+        return { metaId: meta.id, posters };
+      });
+    },
+    [meta.id],
+  );
+  const mergedSeasonPosters = useMemo(() => {
+    if (!seasonPosterOverrides || seasonPosterOverrides.metaId !== meta.id)
+      return detailSeasonPosters;
+    if (!detailSeasonPosters) return seasonPosterOverrides.posters;
+    return { ...detailSeasonPosters, ...seasonPosterOverrides.posters };
+  }, [detailSeasonPosters, seasonPosterOverrides, meta.id]);
+  useEffect(() => {
+    setMetaSeasonPosters(meta.id, mergedSeasonPosters);
+    registerSeasonPosters(
+      [
+        meta.id,
+        detail?.imdbId ?? undefined,
+        detail?.tmdbTvId ? `tmdb:tv:${detail.tmdbTvId}` : undefined,
+      ],
+      mergedSeasonPosters,
+    );
+  }, [meta.id, detail?.imdbId, detail?.tmdbTvId, mergedSeasonPosters, setMetaSeasonPosters]);
   const playerOpen = !!player;
   useTvdbCastFallback(meta, detail, detectedKitsu, setDetail);
   const { snapshot: roomSnapshot, claimHost } = useTogether();
@@ -2142,6 +2185,7 @@ function DetailContent({
       type: capstanMeta ? capstanMeta.kind : meta.type,
       logo,
       background: backdrop,
+      seasonPosters: mergedSeasonPosters ?? meta.seasonPosters,
       originalLanguage: detail?.originalLanguage || meta.originalLanguage,
       releaseDate: detail?.releaseDate ?? meta.releaseDate,
       releaseInfo: detail?.year ?? meta.releaseInfo ?? cinemetaFull?.releaseInfo,
@@ -2163,6 +2207,7 @@ function DetailContent({
       cinemetaFull?.releaseInfo,
       cinemetaFull?.behaviorHints,
       episodeVideos,
+      mergedSeasonPosters,
     ],
   );
 
@@ -3480,6 +3525,7 @@ function DetailContent({
                 }
                 onSeasonArt={handleSeasonArt}
                 onCanonicalEntry={onSeasonCanonicalEntry}
+                onSeasonPosters={handleSeasonPosters}
                 localizedOverview={localizedAnimeOverview}
                 seasonOverviews={detail?.seasonOverviews}
                 tmdbTvId={detail?.tmdbTvId}
@@ -3534,6 +3580,7 @@ function DetailContent({
               resumeEpisode={lastPlay?.episode}
               seasonOverviewsBySource={sourceText.seasonOverviewsBySource}
               synopsisOrder={sourceText.chains?.seasonSynopsis}
+              onSeasonPosters={handleSeasonPosters}
               orderProviderOverride={
                 episodeSource?.kind === "tvdb"
                   ? "tvdb"
@@ -3573,6 +3620,7 @@ function DetailContent({
                 seasonOverviewsBySource={sourceText.seasonOverviewsBySource}
                 synopsisOrder={sourceText.chains?.seasonSynopsis}
                 onSeasonSynopsisSource={setSeasonSynopsisSource}
+                onSeasonPosters={handleSeasonPosters}
                 imdbId={detail?.imdbId ?? (meta.id.startsWith("tt") ? meta.id : null)}
                 heatmapJump={heatmapJump}
                 videos={episodeVideos}

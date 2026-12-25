@@ -104,6 +104,20 @@ function createHarness(settingsOverrides: Record<string, unknown> = {}) {
       tmdbMetadataOverview: cardLookup("show overview", null),
     },
     "@/lib/providers/tmdb/tmdb-image-rungs": { tmdbPosterUrl: () => undefined },
+    "@/lib/discord/episode-info": {
+      simklEpisodeSiteInfo: () => Promise.resolve({}),
+      tmdbEpisodeSiteInfo: () => Promise.resolve({}),
+    },
+    "@/lib/metadata-ai-translation": {
+      aiTranslateTitle: (text: string) => Promise.resolve(text),
+      aiTranslateOverview: (text: string) => Promise.resolve(text),
+    },
+    "@/lib/providers/anime-episode-build": {
+      isGenericEpisodeName: (text: string) => /^episode\s*\d+$/i.test(text.trim()),
+    },
+    "@/lib/providers/tmdb/tmdb-episode-names": {
+      tmdbEpisodeNames: () => Promise.resolve(new Map()),
+    },
     "@/lib/anime-title": {
       resolvePreferredAnimeTitle: (id: string) => {
         lookups.push(id);

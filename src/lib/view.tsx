@@ -251,6 +251,8 @@ export type Frame =
       episodeHint?: { season: number; episode: number };
       seasonEntryId?: string;
       seasonScrollTop?: number;
+      activeSeason?: number;
+      seasonPosters?: Record<number, string>;
     }
   | { kind: "addon-collection"; meta: Meta }
   | {
@@ -349,6 +351,8 @@ type ViewValue = {
   metaEpisodeHint: { season: number; episode: number } | null;
   metaSeasonEntryId: string | null;
   metaHasSeasonScroll: boolean;
+  metaActiveSeason?: number;
+  metaSeasonPosters?: Record<number, string>;
   openMeta: (
     m: Meta | null,
     opts?: {
@@ -356,6 +360,7 @@ type ViewValue = {
       episodeHint?: { season: number; episode: number };
       seasonEntryId?: string;
       seasonScrollTop?: number;
+      activeSeason?: number;
       exact?: boolean;
     },
   ) => void;
@@ -375,6 +380,9 @@ type ViewValue = {
   ) => void;
   promoteMetaToRoot: () => void;
   personId: number | null;
+  metaFrame: Extract<Frame, { kind: "meta" }> | null;
+  setMetaActiveSeason: (season: number) => void;
+  setMetaSeasonPosters: (metaId: string, posters: Record<number, string> | undefined) => void;
   openPerson: (id: number | null) => void;
   profileHandle: string | null;
   openProfile: (handle: string) => void;
@@ -749,7 +757,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
   const metaFrame = stack
     .slice()
     .reverse()
-    .find((f) => f.kind === "meta");
+    .find((f): f is Extract<Frame, { kind: "meta" }> => f.kind === "meta") ?? null;
   const meta = metaFrame && metaFrame.kind === "meta" ? metaFrame.meta : null;
   const metaLiveContext =
     metaFrame && metaFrame.kind === "meta" ? metaFrame.liveContext === true : false;
@@ -758,6 +766,11 @@ export function ViewProvider({ children }: { children: ReactNode }) {
     metaFrame && metaFrame.kind === "meta" ? (metaFrame.episodeHint ?? null) : null;
   const metaSeasonEntryId =
     metaFrame && metaFrame.kind === "meta" ? (metaFrame.seasonEntryId ?? null) : null;
+  const metaActiveSeason: number | undefined = metaFrame?.kind === "meta" && metaFrame.activeSeason != null
+    ? metaFrame.activeSeason
+    : undefined;
+  const metaSeasonPosters =
+    metaFrame?.kind === "meta" ? metaFrame.seasonPosters : undefined;
   const personFrame = lastOfKind(stack, "person");
   const personId = personFrame ? personFrame.id : null;
   const profileFrame = lastOfKind(stack, "profile");
@@ -956,9 +969,12 @@ export function ViewProvider({ children }: { children: ReactNode }) {
 
   const setView = useCallback(
     (v: View) => {
-      if (typeof window !== "undefined") {
+                if (typeof window !== "undefined") {
         window.__harborProfiler?.recordNav(`view:${v}`);
       }
+      if (v === "home") setHomeResetTick((n) => n + 1);
+
+
       if (typeof window !== "undefined" && v !== "settings") {
         window.dispatchEvent(
           new CustomEvent("harbor:reset-row-scrolls", { detail: { prefix: `${v}:` } }),
@@ -969,17 +985,29 @@ export function ViewProvider({ children }: { children: ReactNode }) {
         window.requestAnimationFrame(fireScrollTop);
         window.setTimeout(fireScrollTop, 60);
       }
-      if (v === "devices" || v === "downloads" || v === "settings") {
-        setNavStack((s) => (s[s.length - 1].kind === v ? s : pushFrame(s, { kind: v })));
-        return;
-      }
-      // Root tabs replace the history. Measuring every outgoing anchor only
-      // to clear its position forces a full page layout during the click.
-      const root: Frame = v === "people" ? { kind: v, nonce: Date.now() } : { kind: v };
-      const replace = () => {
-        if (v === "home") setHomeResetTick((n) => n + 1);
-        setNavStack(() => [root], true, "discard");
-      };
+          if (v === "settings") {
+      setNavStack((s) => {
+        const t = s[s.length - 1];
+        if (t.kind === "settings") return s;
+        return pushFrame(s, { kind: "settings" });
+      });
+      return;
+    }
+    if (v === "home" || v === "devices" || v === "downloads") {
+      setNavStack((s) => {
+        const top = s[s.length - 1];
+        if (top.kind === v) return s.slice(0, -1);
+        const root: Frame = v === "home" ? { kind: v } : { kind: v };
+        return pushFrame(s, root);
+      });
+      return;
+    }
+    // Root tabs replace the history. Measuring every outgoing anchor only
+    // to clear its position forces a full page layout during the click.
+    const root: Frame = v === "people" ? { kind: v, nonce: Date.now() } : { kind: v };
+    const replace = () => {
+      setNavStack(() => [root], true, "discard");
+    };
       // A synchronous sidebar click otherwise blocks the LG's first
       // frame while React builds the entire next catalog.
       if (isTvBuild()) startTransition(replace);
@@ -1041,6 +1069,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
         episodeHint?: { season: number; episode: number };
         seasonEntryId?: string;
         seasonScrollTop?: number;
+        activeSeason?: number;
         exact?: boolean;
       },
     ) => {
@@ -1056,19 +1085,27 @@ export function ViewProvider({ children }: { children: ReactNode }) {
         });
         return;
       }
-      const push = (target: Meta, seasonEntryId?: string) => {
+      const push = (target: Meta, seasonEntryId?: string, activeSeason?: number) => {
         setNavStack((cur) => {
           const t = cur[cur.length - 1];
-          if (t.kind === "meta" && t.meta.id === target.id) return cur;
-          const returningToSeries =
-            t.kind === "episode-detail" && (t.seriesMeta?.id ?? t.seriesId) === target.id;
-          if (returningToSeries) {
-            // The episode's series link returns to its parent, not another history entry.
+          if (t.kind === "meta" && t.meta.id === target.id) {
+            return pushFrame(cur, {
+              kind: "meta",
+              meta: target,
+              liveContext: opts?.liveContext,
+              episodeHint: opts?.episodeHint,
+              seasonEntryId: seasonEntryId ?? opts?.seasonEntryId,
+              seasonScrollTop: opts?.seasonScrollTop,
+              activeSeason: activeSeason ?? opts?.activeSeason,
+            });
+          }
+          if (t.kind === "episode-detail" && (t.seriesMeta?.id ?? t.seriesId) === target.id) {
             for (let i = cur.length - 2; i >= 0; i--) {
               const frame = cur[i];
               if (frame.kind === "meta" && frame.meta.id === target.id) return cur.slice(0, i + 1);
             }
           }
+          const returningToSeries = false;
           trackEvent(target.id, "open", profileFromMeta(target));
           return pushFrame(returningToSeries ? cur.slice(0, -1) : cur, {
             kind: "meta",
@@ -1077,15 +1114,63 @@ export function ViewProvider({ children }: { children: ReactNode }) {
             episodeHint: opts?.episodeHint,
             seasonEntryId: seasonEntryId ?? opts?.seasonEntryId,
             seasonScrollTop: opts?.seasonScrollTop,
+            activeSeason: activeSeason ?? opts?.activeSeason,
           });
         });
       };
       if (opts?.seasonScrollTop != null) {
         rememberScroll(`meta:${m.id}`, { delta: 0, fallback: opts.seasonScrollTop });
       }
-      push(m);
+      push(m, opts?.seasonEntryId, opts?.activeSeason);
     },
     [setNavStack],
+  );
+
+  const setMetaActiveSeason = useCallback((season: number) => {
+    setStack((s) => {
+      let i = s.length - 1;
+      while (i >= 0 && s[i].kind !== "meta") i--;
+      if (i < 0) return s;
+      const frame = s[i];
+      if (frame.kind !== "meta" || frame.activeSeason === season) return s;
+      const next = s.slice();
+      next[i] = { ...frame, activeSeason: season };
+      return next;
+    });
+  }, []);
+
+  const setMetaSeasonPosters = useCallback(
+    (metaId: string, posters: Record<number, string> | undefined) => {
+      setStack((s) => {
+        let i = s.length - 1;
+        while (i >= 0) {
+          const f = s[i];
+          if (f.kind === "meta" && f.meta.id === metaId) break;
+          i--;
+        }
+        if (i < 0) return s;
+        const frame = s[i];
+        if (frame.kind !== "meta") return s;
+        const prev = frame.seasonPosters;
+        if (prev === posters) return s;
+        if (prev && posters) {
+          const prevKeys = Object.keys(prev);
+          const nextKeys = Object.keys(posters);
+          if (
+            prevKeys.length === nextKeys.length &&
+            prevKeys.every((key) => prev[Number(key)] === posters[Number(key)])
+          ) {
+            return s;
+          }
+        } else if (!prev && !posters) {
+          return s;
+        }
+        const next = s.slice();
+        next[i] = { ...frame, seasonPosters: posters };
+        return next;
+      });
+    },
+    [],
   );
 
   const openPerson = useCallback(
@@ -1600,12 +1685,18 @@ export function ViewProvider({ children }: { children: ReactNode }) {
       metaEpisodeHint,
       metaHasSeasonScroll,
       metaSeasonEntryId,
+      metaActiveSeason,
       openMeta,
       promoteMetaToRoot,
       personId,
       openPerson,
-      profileHandle,
-      openProfile,
+      metaFrame,
+      setMetaActiveSeason,
+      metaSeasonPosters,
+      setMetaSeasonPosters,
+       profileHandle,
+       openProfile,
+       episodeDetail,
       feedOpen,
       openFeed,
       groupsOpen,
@@ -1626,7 +1717,6 @@ export function ViewProvider({ children }: { children: ReactNode }) {
       peopleInit,
       openPeople,
       addonCollectionMeta,
-      episodeDetail,
       openEpisodeDetail,
       openQueue,
       matchDetailGame,
@@ -1690,6 +1780,11 @@ export function ViewProvider({ children }: { children: ReactNode }) {
       metaEpisodeHint,
       metaHasSeasonScroll,
       metaSeasonEntryId,
+      metaActiveSeason,
+      metaFrame,
+      setMetaActiveSeason,
+      metaSeasonPosters,
+      setMetaSeasonPosters,
       promoteMetaToRoot,
       personId,
       profileHandle,
@@ -1764,9 +1859,9 @@ export function ViewProvider({ children }: { children: ReactNode }) {
       registerScrollSave,
       chromeHidden,
       setNavStack,
-    ],
+         ],
   );
-
+ 
   const actions = useMemo<ViewActions>(
     () => ({
       openMeta,
@@ -1819,6 +1914,8 @@ export type PlayerNavigation = Pick<
   ViewValue,
   "openMeta" | "exitPlayer" | "openPicker" | "replacePlayerSrc"
 >;
+
+export type OpenMetaOptions = Parameters<ReturnType<typeof useView>["openMeta"]>[1];
 export function usePlayerNavigation(): PlayerNavigation {
   return useView();
 }

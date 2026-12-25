@@ -2,11 +2,11 @@ import { effectiveTmdbLanguage, get } from "./tmdb-client";
 import { loadStoredSettings } from "../../settings/load";
 import { tmdbBackdropUrl, tmdbPosterThumbUrl } from "./tmdb-image-rungs";
 import {
-  pickTmdbTitle,
   tmdbEnglishTitle,
   tmdbLanguageBase,
   type TmdbTranslations,
 } from "./tmdb-title-fallback";
+import { aiPickTmdbTitle } from "../../metadata-ai-translation";
 
 const poster = (p: string | null | undefined) => tmdbPosterThumbUrl(p) ?? null;
 const still = (p: string | null | undefined) => tmdbBackdropUrl(p) ?? null;
@@ -14,13 +14,13 @@ const backdrop = (p: string | null | undefined) => tmdbBackdropUrl(p) ?? null;
 
 const ANIMATION_GENRE_ID = 16;
 
-function calendarTitle(
+async function calendarTitle(
   localized: string | undefined,
   original: string | undefined,
   originalLanguage: string | undefined,
   translations: TmdbTranslations | undefined,
-): string {
-  return pickTmdbTitle({
+): Promise<string> {
+  return aiPickTmdbTitle({
     localized: localized ?? "",
     original: original ?? "",
     english: tmdbEnglishTitle(translations),
@@ -147,7 +147,7 @@ export async function tmdbTvUpcoming(
     }
   }
   return {
-    name: calendarTitle(tv.name, tv.original_name, tv.original_language, tv.translations),
+    name: await calendarTitle(tv.name, tv.original_name, tv.original_language, tv.translations),
     poster: poster(tv.poster_path),
     isAnime,
     episodes,
@@ -172,7 +172,7 @@ export async function tmdbMovieRelease(
   }>(key, `movie/${movieId}`, wantsTranslations() ? { append_to_response: "translations" } : {});
   if (!m) return null;
   return {
-    name: calendarTitle(m.title, m.original_title, m.original_language, m.translations),
+    name: await calendarTitle(m.title, m.original_title, m.original_language, m.translations),
     poster: poster(m.poster_path),
     background: backdrop(m.backdrop_path),
     releaseDate: (m.release_date ?? "").slice(0, 10),

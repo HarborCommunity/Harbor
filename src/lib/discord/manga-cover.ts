@@ -72,7 +72,13 @@ function isPrivateHost(host: string): boolean {
 export function discordFetchableCover(cover?: string | null): string | undefined {
   if (!cover || !cover.startsWith("https://") || cover.length > 256) return undefined;
   try {
-    if (isPrivateHost(new URL(cover).hostname)) return undefined;
+    const host = new URL(cover).hostname.toLowerCase();
+    if (isPrivateHost(host)) return undefined;
+    // Kitsu's CDN answers browsers but Discord's fetcher does not always get
+    // the poster, so resolve these covers from AniList instead.
+    if (host === "media.kitsu.app" || host === "media.kitsu.io" || host === "kitsu.io") {
+      return undefined;
+    }
   } catch {
     return undefined;
   }

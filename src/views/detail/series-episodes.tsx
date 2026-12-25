@@ -36,6 +36,7 @@ import {
   preferredVideoOverview,
 } from "@/lib/meta-resource";
 import { useSettings } from "@/lib/settings";
+import { useView } from "@/lib/view";
 import { effectiveOrderProvider, tvdbPanelEnabled } from "@/lib/settings/episode-order";
 import { useTrakt } from "@/lib/trakt/provider";
 import { useSimkl } from "@/lib/simkl/provider";
@@ -84,6 +85,7 @@ export function SeriesEpisodes({
   heatmapJump,
   seasonOverviewsBySource,
   synopsisOrder,
+  onSeasonPosters,
 }: {
   meta: Meta;
   tvId: number;
@@ -104,9 +106,11 @@ export function SeriesEpisodes({
     { sourceName?: string; overviews: Record<number, string> }
   >;
   synopsisOrder?: string[];
+  onSeasonPosters?: (posters: Record<number, string> | undefined) => void;
 }) {
   const t = useT();
   const { settings, update } = useSettings();
+  const { setMetaActiveSeason } = useView();
   const reserveList = settings.episodeLayout === "list" && sceneHomeEnabled();
   const metadataLanguage = tmdbLanguageIso();
   const seasonCacheKey = (season: number) => `${tvId}:${metadataLanguage}:${season}`;
@@ -162,6 +166,9 @@ export function SeriesEpisodes({
       getViewedSeason(meta.id, seasons) ??
       resumeDefaultSeason(meta.id, seasons, stremioWatched, resumeSeason),
   );
+  useEffect(() => {
+    setMetaActiveSeason(active);
+  }, [active, setMetaActiveSeason]);
   const [episodes, setEpisodes] = useState<Episode[]>([]);
   const [loading, setLoading] = useState(true);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -816,6 +823,7 @@ export function SeriesEpisodes({
           background={meta.background}
           activeKey={picker.activeKey}
           onSelect={selectSeason}
+          onSeasonPosters={onSeasonPosters}
         />
       )}
       <div

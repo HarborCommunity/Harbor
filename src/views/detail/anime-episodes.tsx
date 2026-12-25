@@ -154,6 +154,7 @@ export const AnimeEpisodes = memo(function AnimeEpisodes({
   seasonPosters,
   onSeasonArt,
   onCanonicalEntry,
+  onSeasonPosters,
   onHeatmapRatings,
   heatmapJump,
 }: {
@@ -172,6 +173,7 @@ export const AnimeEpisodes = memo(function AnimeEpisodes({
   seasonPosters?: Record<number, string>;
   onSeasonArt?: (sel: SeasonArtSelection | null) => void;
   onCanonicalEntry?: (entryId: string | null, requiresSeasonOwner: boolean) => void;
+  onSeasonPosters?: (posters: Record<number, string> | undefined) => void;
   /** Share already-resolved Harbor IMDb ratings with the detail heatmap. */
   onHeatmapRatings?: (ratings: ReadonlyMap<string, number>) => void;
   /** A request from the episode heatmap to bring one episode into view. */
@@ -313,7 +315,7 @@ export const AnimeEpisodes = memo(function AnimeEpisodes({
   }, [episodes, episodeHint]);
   const { settings, update } = useSettings();
   const routing = useAnimeWatchedRouting(meta, franchise, trackId);
-  const { openMeta } = useView();
+  const { openMeta, setMetaActiveSeason } = useView();
   const rootRef = useRef<HTMLDivElement>(null);
   const handledHeatmapJump = useRef(heatmapJump?.nonce ?? 0);
   const pendingHeatmapScroll = useRef<{ season: number; episode: number } | null>(null);
@@ -384,21 +386,22 @@ export const AnimeEpisodes = memo(function AnimeEpisodes({
     [tvdbActiveSeason, franchise, currentId],
   );
   const seasonHint = useMemo(() => {
-    if (tvdbPanel.panel?.activeType === "aired" && tvdbActiveSeason?.seasonNumber != null)
-      return tvdbActiveSeason.seasonNumber;
+    if (tvdbActiveSeason?.seasonNumber != null) return tvdbActiveSeason.seasonNumber;
     const pool = tvdbPanel.panel?.visibleEpisodes ?? effectiveOrder?.visibleEpisodes ?? episodes;
     for (const episode of pool) {
-      const season = episode.imdbSeason ?? episode.seasonNumber;
+      const season = episode.displaySeason ?? episode.imdbSeason ?? episode.seasonNumber;
       if (season != null && season > 0) return season;
     }
     return null;
   }, [
     tvdbActiveSeason,
-    tvdbPanel.panel?.activeType,
     tvdbPanel.panel?.visibleEpisodes,
     effectiveOrder?.visibleEpisodes,
     episodes,
   ]);
+  useEffect(() => {
+    if (seasonHint != null) setMetaActiveSeason(seasonHint);
+  }, [seasonHint, setMetaActiveSeason]);
   const premiereEntry = useMemo(() => {
     if (
       tvdbPanel.panel?.activeType !== "aired" ||
@@ -1234,6 +1237,7 @@ export const AnimeEpisodes = memo(function AnimeEpisodes({
           background={meta.background}
           activeKey={tvdbPanel.panel?.activeKey ?? franchiseActiveKey ?? explorerPicker.activeKey}
           onSelect={tvdbPanel.panel ? pickTvdbSeason : pickSeason}
+          onSeasonPosters={onSeasonPosters}
         />
       )}
       <div data-scroll-anchor="detail-episodes" className="flex flex-col gap-4">

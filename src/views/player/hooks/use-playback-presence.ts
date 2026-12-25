@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import {
   setPlaybackPresence,
   simklUrl,
@@ -7,7 +7,14 @@ import {
 } from "@/lib/discord/presence";
 import { getPlaybackPosition, subscribePlaybackClock } from "@/lib/player/playback-clock";
 import type { PlayerSnapshot } from "@/lib/player/bridge";
-import type { PlayerSrc } from "@/lib/view";
+import { useView, type PlayerSrc } from "@/lib/view";
+import {
+  lookupSeasonPoster,
+  registerSeasonPoster,
+  registerSeasonPosters,
+  seasonPosterVersion,
+  subscribeSeasonPosters,
+} from "@/lib/season-poster-registry";
 import { resolvePreferredAnimeTitle } from "@/lib/anime-title";
 import { meta as cinemetaMeta } from "@/lib/cinemeta";
 import { imdbEpisodeId } from "@/lib/episode-reviews";
@@ -18,6 +25,16 @@ import { effectiveTmdbLanguage } from "@/lib/providers/tmdb/tmdb-client";
 import { tmdbLiteMeta, tmdbMetadataOverview } from "@/lib/providers/tmdb/tmdb-lite";
 import { get as tmdbGet } from "@/lib/providers/tmdb/tmdb-client";
 import { tmdbPosterUrl } from "@/lib/providers/tmdb/tmdb-image-rungs";
+import {
+  simklEpisodeSiteInfo,
+  tmdbEpisodeSiteInfo,
+  type EpisodeSiteInfo,
+  type SiteEpisodeInfo,
+} from "@/lib/discord/episode-info";
+import { aiTranslateOverview, aiTranslateTitle } from "@/lib/metadata-ai-translation";
+import { isGenericEpisodeName } from "@/lib/providers/anime-episode-build";
+import { tmdbEpisodeNames } from "@/lib/providers/tmdb/tmdb-episode-names";
+import { tmdbSearchTitle } from "@/lib/providers/tmdb/tmdb-catalogs";
 
 const POSITION_REFRESH_MS = 30000;
 const SEEK_DRIFT_SEC = 5;
@@ -32,15 +49,69 @@ export function usePlaybackPresence(params: {
 }) {
   const { src, snap, season, episode, liveGuideOpen } = params;
   const { settings } = useSettings();
+  const { meta: viewMeta, metaActiveSeason, metaSeasonPosters } = useView();
+  const posterVersion = useSyncExternalStore(
+    subscribeSeasonPosters,
+    seasonPosterVersion,
+    seasonPosterVersion,
+  );
+  // The detail page reports the season the user picked and the posters for it.
+  // An anime episode can carry its own provider season, which differs from the
+  // season shown in the picker, so prefer the picker's season for the card.
+  const viewSeason = viewMeta && viewMeta.id === (src.meta.id ?? "") ? metaActiveSeason : undefined;
+  const cardSeason = viewSeason ?? season ?? src.episode?.imdbSeason;
+  const seasonPosterMap =
+    (viewMeta && viewMeta.id === (src.meta.id ?? "") ? metaSeasonPosters : undefined) ??
+    src.meta.seasonPosters ??
+    src.meta.app_extras?.seasonPosters;
+  const metaIds = [
+    viewMeta && viewMeta.id === (src.meta.id ?? "") ? viewMeta.id : undefined,
+    src.meta.id,
+    src.imdbId,
+    src.meta.imdb_id,
+    src.episode?.sourceMetaId,
+  ];
+  // Feed the shared map from the player's own metadata snapshot. This covers a
+  // play started from Home or the picker, where no detail page is open.
+  useEffect(() => {
+    registerSeasonPosters(
+      metaIds,
+      src.meta.seasonPosters ?? src.meta.app_extras?.seasonPosters,
+    );
+  }, [src.meta.id, src.imdbId, src.meta.imdb_id, src.episode?.sourceMetaId, src.meta.seasonPosters, src.meta.app_extras]);
   const [preferredTitle, setPreferredTitle] = useState<string | null>(null);
   const [fetchedOverview, setFetchedOverview] = useState<string | null>(null);
   const [localizedTitle, setLocalizedTitle] = useState<string | null>(null);
   const [localizedOverview, setLocalizedOverview] = useState<string | null>(null);
+  const [translatedShowTitle, setTranslatedShowTitle] = useState<string | null>(null);
+  const [translatedEpisodeTitle, setTranslatedEpisodeTitle] = useState<string | null>(null);
+  const [translatedEpisodeOverview, setTranslatedEpisodeOverview] = useState<string | null>(null);
+  const [tmdbEpisodeText, setTmdbEpisodeText] = useState<{
+    name?: string;
+    overview?: string;
+    still?: string;
+  } | null>(null);
   const [seasonPosterUrl, setSeasonPosterUrl] = useState<string | null>(null);
 
   const [lookedUpEpisodeId, setLookedUpEpisodeId] = useState<string | null>(null);
   const [episodeRating, setEpisodeRating] = useState<number | null>(null);
   const [tmdbId, setTmdbId] = useState<string | null>(null);
+  const [resolvedImdbId, setResolvedImdbId] = useState<string | null>(null);
+  const [imdbAirDate, setImdbAirDate] = useState<string | null>(null);
+  const [tmdbSiteInfo, setTmdbSiteInfo] = useState<SiteEpisodeInfo>({});
+  const [simklSiteInfo, setSimklSiteInfo] = useState<SiteEpisodeInfo>({});
+  const targetLanguage = settings.tmdbLanguage || effectiveTmdbLanguage() || "en";
+  const targetBase = targetLanguage.trim().toLowerCase().split("-")[0] || "en";
+  const rawEpisodeName = src.episode?.name?.trim() || "";
+  const episodeNameSource =
+    rawEpisodeName && !isGenericEpisodeName(rawEpisodeName)
+      ? rawEpisodeName
+      : tmdbEpisodeText?.name?.trim() || "";
+  const episodeOverviewSource =
+    src.episode?.overview?.trim() ||
+    tmdbEpisodeText?.overview?.trim() ||
+    fetchedOverview?.trim() ||
+    undefined;
 
   // These lookups only fill the Discord card, so nothing is asked while it shows no title.
   const cardOn = settings.discordRichPresence && !settings.discordHideTitle;
@@ -75,6 +146,102 @@ export function usePlaybackPresence(params: {
       cancelled = true;
     };
   }, [cardOn, tmdbId, settings.tmdbKey, src.meta.type]);
+
+  // Translate the title from Home into the selected metadata language when TMDB
+  // has no localized title for it.
+  useEffect(() => {
+    setTranslatedShowTitle(null);
+    if (!cardOn || targetBase === "en" || localizedTitle?.trim()) return;
+    const raw = (preferredTitle ?? src.meta.name ?? "").trim();
+    if (!raw) return;
+    let cancelled = false;
+    void aiTranslateTitle(raw, { language: targetLanguage })
+      .then((text) => {
+        if (!cancelled && text?.trim() && text.trim() !== raw) {
+          setTranslatedShowTitle(text.trim());
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [cardOn, preferredTitle, src.meta.name, localizedTitle, targetLanguage, targetBase]);
+
+  // An episode launched from Home carries English text from the addon. Translate
+  // its name and description into the selected language for the card.
+  useEffect(() => {
+    setTranslatedEpisodeTitle(null);
+    if (!cardOn || targetBase === "en" || !episodeNameSource) return;
+    if (isGenericEpisodeName(episodeNameSource)) return;
+    let cancelled = false;
+    void aiTranslateTitle(episodeNameSource, { language: targetLanguage })
+      .then((text) => {
+        if (!cancelled && text?.trim()) setTranslatedEpisodeTitle(text.trim());
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [cardOn, episodeNameSource, targetLanguage, targetBase]);
+
+  useEffect(() => {
+    setTranslatedEpisodeOverview(null);
+    if (!cardOn || targetBase === "en" || !wantsDescription || !episodeOverviewSource) return;
+    let cancelled = false;
+    void aiTranslateOverview(episodeOverviewSource, { language: targetLanguage })
+      .then((text) => {
+        if (!cancelled && text?.trim()) setTranslatedEpisodeOverview(text.trim());
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [cardOn, episodeOverviewSource, wantsDescription, targetLanguage, targetBase]);
+
+  // Home launches can lack the episode's real title, overview and still. Read them
+  // from TMDB (already translated to the metadata language) so the card stays whole.
+  useEffect(() => {
+    setTmdbEpisodeText(null);
+    const s = src.episode?.imdbSeason ?? season;
+    const e = src.episode?.imdbEpisode ?? episode;
+    if (!cardOn || !tmdbId || !settings.tmdbKey || s == null || e == null) return;
+    if (src.meta.type === "movie") return;
+    const rawName = src.episode?.name?.trim() || "";
+    const needTitle = !rawName || isGenericEpisodeName(rawName);
+    const needOverview = wantsDescription && !src.episode?.overview?.trim();
+    const needStill = !src.episode?.still;
+    if (!needTitle && !needOverview && !needStill) return;
+    let cancelled = false;
+    void tmdbEpisodeNames(settings.tmdbKey, tmdbId, s)
+      .then((map) => {
+        if (cancelled) return;
+        const hit = map.get(e);
+        if (!hit) return;
+        if (!hit.name && !hit.overview && !hit.still) return;
+        setTmdbEpisodeText({
+          name: hit.name || undefined,
+          overview: hit.overview || undefined,
+          still: hit.still || undefined,
+        });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    cardOn,
+    tmdbId,
+    settings.tmdbKey,
+    src.meta.type,
+    src.episode?.imdbSeason,
+    src.episode?.imdbEpisode,
+    src.episode?.name,
+    src.episode?.overview,
+    src.episode?.still,
+    wantsDescription,
+    season,
+    episode,
+  ]);
 
   // Presence shows one title for the whole session, but the meta a launch
   // carries depends on where it came from: a Kitsu addon meta is the Kitsu
@@ -145,7 +312,8 @@ export function usePlaybackPresence(params: {
   // average, so read it from the episode ratings Harbor already caches.
   useEffect(() => {
     const metaId = src.meta.id ?? "";
-    const seriesId = metaId.startsWith("tt") ? metaId.split(":")[0] : undefined;
+    const seriesId =
+      resolvedImdbId ?? (metaId.startsWith("tt") ? metaId.split(":")[0] : undefined);
     const s = src.episode?.imdbSeason ?? season;
     const e = src.episode?.imdbEpisode ?? episode;
     setEpisodeRating(null);
@@ -167,17 +335,168 @@ export function usePlaybackPresence(params: {
     return () => {
       cancelled = true;
     };
-  }, [cardOn, src.meta.id, src.episode?.imdbSeason, src.episode?.imdbEpisode, season, episode]);
+  }, [
+    cardOn,
+    resolvedImdbId,
+    src.meta.id,
+    src.episode?.imdbSeason,
+    src.episode?.imdbEpisode,
+    season,
+    episode,
+  ]);
+
+  // A show played from TMDB metadata can arrive without its IMDb id. Resolve it from
+  // TMDB so the IMDb and SIMKL links (and the episode button) stay available.
+  useEffect(() => {
+    setResolvedImdbId(null);
+    if (!cardOn) return;
+    const metaId = src.meta.id ?? "";
+    const direct = metaId.startsWith("tt")
+      ? metaId.split(":")[0]
+      : src.imdbId?.startsWith("tt")
+        ? src.imdbId.split(":")[0]
+        : src.meta.imdb_id?.startsWith("tt")
+          ? src.meta.imdb_id
+          : undefined;
+    if (direct) {
+      setResolvedImdbId(direct);
+      return;
+    }
+    if (!tmdbId || !settings.tmdbKey) return;
+    const match = /^tmdb:(movie|tv):(\d+)$/.exec(tmdbId);
+    if (!match) return;
+    let cancelled = false;
+    void tmdbGet<{ external_ids?: { imdb_id?: string | null } }>(
+      settings.tmdbKey,
+      `${match[1]}/${match[2]}`,
+      { append_to_response: "external_ids" },
+    )
+      .then((data) => {
+        const imdb = data?.external_ids?.imdb_id;
+        if (!cancelled && imdb?.startsWith("tt")) setResolvedImdbId(imdb);
+      })
+      .catch(() => {
+        /* no IMDb id: the link falls back to another site */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [cardOn, src.meta.id, src.meta.imdb_id, src.imdbId, tmdbId, settings.tmdbKey]);
+
+  // The episode's full IMDb air date, for the small Discord badge.
+  useEffect(() => {
+    setImdbAirDate(null);
+    const metaId = src.meta.id ?? "";
+    const seriesId = resolvedImdbId ?? (metaId.startsWith("tt") ? metaId.split(":")[0] : undefined);
+    const s = src.episode?.imdbSeason ?? season;
+    const e = src.episode?.imdbEpisode ?? episode;
+    if (!cardOn || src.meta.type === "movie" || s == null || e == null) return;
+    const episodeDate = src.episode?.airDate?.trim() || undefined;
+    if (!seriesId) {
+      if (episodeDate) setImdbAirDate(episodeDate);
+      return;
+    }
+    let cancelled = false;
+    void cinemetaMeta("series", seriesId)
+      .then((m) => {
+        if (cancelled) return;
+        const video = m?.videos?.find((v) => v.season === s && v.episode === e);
+        const date = (video?.released || video?.firstAired || episodeDate || "").trim();
+        if (date) setImdbAirDate(date);
+      })
+      .catch(() => {
+        if (!cancelled && episodeDate) setImdbAirDate(episodeDate);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    cardOn,
+    resolvedImdbId,
+    src.meta.id,
+    src.meta.type,
+    src.episode?.imdbSeason,
+    src.episode?.imdbEpisode,
+    src.episode?.airDate,
+    season,
+    episode,
+  ]);
+
+  // The episode's TMDB score and air year, for the small Discord badge.
+  useEffect(() => {
+    setTmdbSiteInfo({});
+    const s = src.episode?.imdbSeason ?? season;
+    const e = src.episode?.imdbEpisode ?? episode;
+    if (!cardOn || !tmdbId || !settings.tmdbKey || src.meta.type === "movie") return;
+    if (s == null || e == null) return;
+    let cancelled = false;
+    void tmdbEpisodeSiteInfo(settings.tmdbKey, tmdbId, s, e)
+      .then((info) => {
+        if (!cancelled) setTmdbSiteInfo(info);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    cardOn,
+    tmdbId,
+    settings.tmdbKey,
+    src.meta.type,
+    src.episode?.imdbSeason,
+    src.episode?.imdbEpisode,
+    season,
+    episode,
+  ]);
+
+  // The episode's SIMKL score and air year, for the small Discord badge.
+  useEffect(() => {
+    setSimklSiteInfo({});
+    const showImdbId = resolvedImdbId ?? (src.meta.id?.startsWith("tt") ? src.meta.id.split(":")[0] : undefined);
+    const s = src.episode?.imdbSeason ?? season;
+    const e = src.episode?.imdbEpisode ?? episode;
+    if (!cardOn || !showImdbId || src.meta.type === "movie" || s == null || e == null) return;
+    let cancelled = false;
+    void simklEpisodeSiteInfo(showImdbId, s, e)
+      .then((info) => {
+        if (!cancelled) setSimklSiteInfo(info);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    cardOn,
+    resolvedImdbId,
+    src.meta.id,
+    src.meta.type,
+    src.episode?.imdbSeason,
+    src.episode?.imdbEpisode,
+    season,
+    episode,
+  ]);
 
   // The Discord "View episode on IMDb" button should open that one episode, not the
   // season list, so resolve its own IMDb id from the series id.
   useEffect(() => {
     const metaId = src.meta.id ?? "";
-    const seriesId = metaId.startsWith("tt") ? metaId.split(":")[0] : undefined;
+    const seriesId =
+      resolvedImdbId ?? (metaId.startsWith("tt") ? metaId.split(":")[0] : undefined);
     const s = src.episode?.imdbSeason ?? season;
     const e = src.episode?.imdbEpisode ?? episode;
     setLookedUpEpisodeId(null);
-    if (src.episode?.imdbId?.startsWith("tt")) return;
+    const epImdb = src.episode?.imdbId?.startsWith("tt")
+      ? src.episode.imdbId.split(":")[0]
+      : undefined;
+    // Some add-ons put the series' own IMDb id on every episode. That is not the
+    // episode page, so ignore it and look up the real episode id from the series.
+    const seriesIds = [
+      resolvedImdbId,
+      metaId.startsWith("tt") ? metaId.split(":")[0] : undefined,
+      src.imdbId?.startsWith("tt") ? src.imdbId.split(":")[0] : undefined,
+      src.meta.imdb_id?.startsWith("tt") ? src.meta.imdb_id.split(":")[0] : undefined,
+    ];
+    if (epImdb && !seriesIds.includes(epImdb)) return;
     if (!cardOn || !seriesId || s == null || e == null) return;
     let cancelled = false;
     void imdbEpisodeId(seriesId, s, e)
@@ -192,7 +511,10 @@ export function usePlaybackPresence(params: {
     };
   }, [
     cardOn,
+    resolvedImdbId,
     src.meta.id,
+    src.meta.imdb_id,
+    src.imdbId,
     src.episode?.imdbId,
     src.episode?.imdbSeason,
     src.episode?.imdbEpisode,
@@ -204,32 +526,56 @@ export function usePlaybackPresence(params: {
   useEffect(() => {
     const metaId = src.meta.id ?? "";
     setTmdbId(metaId.startsWith("tmdb:") ? metaId : null);
-    if (!cardOn) return;
-    if (metaId.startsWith("tmdb:") || !metaId.startsWith("tt") || !settings.tmdbKey) return;
-    const baseImdb = metaId.split(":")[0];
-    const cached = tmdbFromImdbCached(baseImdb);
-    if (cached !== undefined) {
-      setTmdbId(cached);
-      return;
+    if (!cardOn || !settings.tmdbKey) return;
+    if (metaId.startsWith("tmdb:")) return;
+    if (metaId.startsWith("tt")) {
+      const baseImdb = metaId.split(":")[0];
+      const cached = tmdbFromImdbCached(baseImdb);
+      if (cached !== undefined) {
+        setTmdbId(cached);
+        return;
+      }
+      let cancelled = false;
+      void tmdbIdFromImdb(settings.tmdbKey, baseImdb, src.meta.type === "series" ? "series" : "movie")
+        .then((id) => {
+          if (!cancelled && id) setTmdbId(id);
+        })
+        .catch(() => {
+          /* no TMDB id: the button falls back to the other site */
+        });
+      return () => {
+        cancelled = true;
+      };
     }
-    let cancelled = false;
-    void tmdbIdFromImdb(settings.tmdbKey, baseImdb, src.meta.type === "series" ? "series" : "movie")
-      .then((id) => {
-        if (!cancelled && id) setTmdbId(id);
-      })
-      .catch(() => {
-        /* no TMDB id: the button falls back to the other site */
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [cardOn, src.meta.id, src.meta.type, settings.tmdbKey]);
+    if (metaId.startsWith("kitsu:")) {
+      const title = (src.meta.name ?? "").trim();
+      if (!title) return;
+      const year =
+        typeof src.meta.releaseInfo === "string"
+          ? Number(src.meta.releaseInfo.slice(0, 4))
+          : undefined;
+      let cancelled = false;
+      void tmdbSearchTitle(settings.tmdbKey, "series", title, year)
+        .then((meta) => {
+          if (!cancelled && meta?.id) {
+            const numeric = String(meta.id).split(":").pop();
+            if (numeric && /^\d+$/.test(numeric)) setTmdbId(`tmdb:tv:${numeric}`);
+          }
+        })
+        .catch(() => {
+          /* no TMDB id: the button falls back to the other site */
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
+  }, [cardOn, src.meta.id, src.meta.name, src.meta.type, src.meta.releaseInfo, settings.tmdbKey]);
 
   // Each season can carry its own poster. Fetch it from TMDB so the Discord
   // cover changes when the season changes, instead of keeping the show poster.
   useEffect(() => {
     setSeasonPosterUrl(null);
-    const s = src.episode?.imdbSeason ?? season;
+    const s = cardSeason;
     if (!cardOn || s == null || !tmdbId || !settings.tmdbKey) return;
     if (src.meta.type === "movie") return;
     const numeric = String(tmdbId).split(":").pop();
@@ -240,7 +586,10 @@ export function usePlaybackPresence(params: {
         if (cancelled || !data?.seasons) return;
         const match = data.seasons.find((x: any) => x.season_number === s);
         const url = tmdbPosterUrl(match?.poster_path ?? null);
-        if (url) setSeasonPosterUrl(url);
+        if (url) {
+          registerSeasonPoster([src.meta.id, src.imdbId, src.meta.imdb_id], s, url);
+          setSeasonPosterUrl(url);
+        }
       })
       .catch(() => {
         /* keep the show poster */
@@ -248,7 +597,7 @@ export function usePlaybackPresence(params: {
     return () => {
       cancelled = true;
     };
-  }, [cardOn, tmdbId, season, src.episode?.imdbSeason, src.meta.type, settings.tmdbKey]);
+  }, [cardOn, tmdbId, cardSeason, src.meta.type, src.meta.id, src.imdbId, src.meta.imdb_id, settings.tmdbKey]);
 
   useEffect(() => {
     if (snap.status !== "playing" && snap.status !== "paused") {
@@ -262,48 +611,86 @@ export function usePlaybackPresence(params: {
       season != null && episode != null
         ? `S${src.episode?.imdbSeason ?? season} E${src.episode?.imdbEpisode ?? episode}`
         : undefined;
-    const epTitle = src.episode?.name?.trim();
+    const epTitle =
+      translatedEpisodeTitle ?? (episodeNameSource || undefined) ?? src.episode?.name?.trim();
     const epLine = epLabel && epTitle ? `${epLabel} · ${epTitle}` : epLabel;
-    const title = localizedTitle ?? preferredTitle ?? src.meta.name ?? "Untitled";
+    const title =
+      localizedTitle ?? translatedShowTitle ?? preferredTitle ?? src.meta.name ?? "Untitled";
     // Addon IMDb ids can carry a season:episode suffix (tt0460649:3:8); keep the base id.
-    const showImdbSource = src.meta.id?.startsWith("tt") ? src.meta.id : src.imdbId;
+    const showImdbSource = src.meta.id?.startsWith("tt")
+      ? src.meta.id
+      : (src.imdbId ?? src.meta.imdb_id ?? resolvedImdbId);
     const showImdbId = showImdbSource?.startsWith("tt") ? showImdbSource.split(":")[0] : undefined;
     const epSeason = src.episode?.imdbSeason ?? season;
     const epNumber = src.episode?.imdbEpisode ?? episode;
     // Most series carry no IMDb id for a single episode; the looked-up one arrives a
     // moment later. Until then the button opens IMDb's episode list for that season.
-    const epImdbId =
+    const rawEpImdbId =
       src.episode?.imdbId && src.episode.imdbId.startsWith("tt")
         ? src.episode.imdbId.split(":")[0]
+        : undefined;
+    // Only an id that differs from the series page is the episode's own page.
+    const epImdbId =
+      rawEpImdbId && rawEpImdbId !== showImdbId
+        ? rawEpImdbId
         : (lookedUpEpisodeId ?? undefined);
     const episodeImdbUrl = epImdbId
       ? `https://www.imdb.com/title/${epImdbId}/`
       : showImdbId && epSeason != null && epNumber != null
         ? `https://www.imdb.com/title/${showImdbId}/episodes/?season=${epSeason}&episode=${epNumber}`
         : undefined;
+    const siteInfo: EpisodeSiteInfo = {};
+    if (epSeason != null && epNumber != null) {
+      const imdbInfo: SiteEpisodeInfo = {};
+      if (episodeRating != null) imdbInfo.rating = episodeRating;
+      if (imdbAirDate) {
+        imdbInfo.date = imdbAirDate;
+        const year = /^(\d{4})/.exec(imdbAirDate)?.[1];
+        if (year) imdbInfo.year = Number(year);
+      }
+      if (imdbInfo.rating != null || imdbInfo.year != null || imdbInfo.date != null)
+        siteInfo.imdb = imdbInfo;
+      if (
+        tmdbSiteInfo.rating != null ||
+        tmdbSiteInfo.year != null ||
+        tmdbSiteInfo.date != null ||
+        tmdbSiteInfo.still != null
+      )
+        siteInfo.tmdb = tmdbSiteInfo;
+      if (
+        simklSiteInfo.rating != null ||
+        simklSiteInfo.year != null ||
+        simklSiteInfo.date != null
+      )
+        siteInfo.simkl = simklSiteInfo;
+    }
+    const posterUrl =
+      (cardSeason != null
+        ? (lookupSeasonPoster(metaIds, cardSeason) ?? seasonPosterMap?.[cardSeason])
+        : undefined) ??
+      seasonPosterUrl ??
+      src.meta.poster ??
+      src.meta.background ??
+      undefined;
+    const smallImageUrl =
+      src.episode?.still || tmdbEpisodeText?.still || tmdbSiteInfo.still || undefined;
     const publish = () =>
       setPlaybackPresence({
         title,
         subtitle: epLine || year,
         metaId: src.meta.id ?? undefined,
         metaType: src.meta.type ?? undefined,
-        posterUrl:
-          (src.meta.seasonPosters ?? src.meta.app_extras?.seasonPosters)?.[
-            src.episode?.imdbSeason ?? season ?? 0
-          ] ??
-          seasonPosterUrl ??
-          src.meta.poster ??
-          src.episode?.still ??
-          undefined,
-        smallImageUrl: src.episode?.still ?? undefined,
+        posterUrl,
+        smallImageUrl,
         year,
-        season: src.episode?.imdbSeason ?? season,
+        season: cardSeason,
         episode: src.episode?.imdbEpisode ?? episode,
         episodeTitle: epTitle,
         episodeDescription:
-          src.episode?.overview?.trim() ||
+          translatedEpisodeOverview ??
+          episodeOverviewSource ??
           // TMDB's text here is the whole show's, which must not pose as the episode's.
-          (epNumber != null ? fetchedOverview : localizedOverview) ||
+          (epNumber != null ? undefined : localizedOverview) ??
           undefined,
         imdbUrl: showImdbId ? `https://www.imdb.com/title/${showImdbId}/` : undefined,
         episodeImdbUrl,
@@ -322,6 +709,7 @@ export function usePlaybackPresence(params: {
         // shows the title's score.
         rating:
           epSeason != null && epNumber != null ? (episodeRating ?? undefined) : src.meta.imdbRating,
+        siteInfo,
         paused: snap.status === "paused",
         positionSec: getPlaybackPosition(),
         durationSec: snap.durationSec,
@@ -366,15 +754,29 @@ export function usePlaybackPresence(params: {
     tmdbId,
     lookedUpEpisodeId,
     episodeRating,
+    resolvedImdbId,
+    imdbAirDate,
+    tmdbSiteInfo,
+    simklSiteInfo,
     src.liveProgram,
     season,
     episode,
     preferredTitle,
     localizedTitle,
+    translatedShowTitle,
+    translatedEpisodeTitle,
+    translatedEpisodeOverview,
+    tmdbEpisodeText,
+    episodeNameSource,
+    episodeOverviewSource,
     localizedOverview,
     seasonPosterUrl,
+    seasonPosterMap,
+    cardSeason,
+    posterVersion,
     src.meta.seasonPosters,
     src.meta.app_extras,
+    src.meta.background,
   ]);
 
   useEffect(() => {

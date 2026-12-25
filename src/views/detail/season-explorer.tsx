@@ -332,11 +332,13 @@ export function SeasonExplorer({
   activeKey,
   onSelect,
   background,
+  onSeasonPosters,
 }: {
   data: ReturnType<typeof useSeasonExplorerView>;
   activeKey: string;
   onSelect: (key: string) => void;
   background?: string;
+  onSeasonPosters?: (posters: Record<number, string> | undefined) => void;
 }) {
   const t = useT();
   const titleId = useId();
@@ -352,6 +354,19 @@ export function SeasonExplorer({
     () => pickerItems.filter((item) => item.seasonNumber != null && item.seasonNumber >= 0),
     [pickerItems],
   );
+  const resolvedPosters = useMemo(() => {
+    const out: Record<number, string> = {};
+    for (const item of items) {
+      const number = item.seasonNumber;
+      if (number == null || number < 0) continue;
+      const poster = artwork.get(number)?.poster || item.poster;
+      if (poster) out[number] = poster;
+    }
+    return Object.keys(out).length > 0 ? out : undefined;
+  }, [items, artwork]);
+  useEffect(() => {
+    onSeasonPosters?.(resolvedPosters);
+  }, [resolvedPosters, onSeasonPosters]);
   const cardMembership = useMemo(
     () => JSON.stringify(items.map((item) => [item.key, item.seasonNumber])),
     [items],
