@@ -295,16 +295,27 @@ test("a film is marked although Stremio refuses what waits of it", async () => {
   assert.equal(inAccount(library).flaggedWatched, 1);
 });
 
-test("a title is not kept while Stremio is silent about what waits of it", async () => {
-  const library = stremioLibrary(record(-60, {}, { removed: true, temp: true }));
-  await away(library, () => notePlay("made-up", play(0)));
-  let hiccups = 1;
-  first(async () => {
-    if (hiccups-- > 0) throw new TypeError("Failed to fetch");
-  });
-  await assert.rejects(saveStremioBookmark("made-up", "tt1", { name: "One" }));
-  assert.deepEqual([library.items.get("tt1")!.removed, waits()], [true, true]);
-});
+for (const [when, question] of [
+  ["is asked", "/datastoreGet"],
+  ["is told", "/datastorePut"],
+])
+  for (const [how, hiccup] of [
+    ["there is no line", () => Promise.reject(new TypeError("Failed to fetch"))],
+    ["it is overloaded", async () => new Response("Bad gateway", { status: 502 })],
+  ] as const)
+    test(`a title is not kept when ${how} as Stremio ${when} about what waits of it`, async () => {
+      const library = stremioLibrary(record(-60, {}, { removed: true, temp: true }));
+      await away(library, () => notePlay("made-up", play(0)));
+      let hiccups = 1;
+      first(async (address) =>
+        address.endsWith(question) && hiccups-- > 0 ? hiccup() : undefined,
+      );
+      await assert.rejects(saveStremioBookmark("made-up", "tt1", { name: "One" }));
+      assert.deepEqual([library.items.get("tt1")!.removed, waits()], [true, true]);
+      await saveStremioBookmark("made-up", "tt1", { name: "One" });
+      assert.deepEqual([library.items.get("tt1")!.removed, waits()], [false, false]);
+      assert.equal(inAccount(library).timeOffset, 600_000);
+    });
 
 test("a title is kept, and what is played of it at that moment is not lost", async () => {
   const library = stremioLibrary(record(-60, {}, { removed: true, temp: true }));

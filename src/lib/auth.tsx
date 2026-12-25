@@ -9,7 +9,13 @@ import {
 } from "react";
 import { stremioSourceProfileId, useProfiles, type Profile } from "./profiles";
 import { t } from "@/lib/i18n";
-import { getUser, login as apiLogin, invalidateLibraryCache, type User } from "./stremio";
+import {
+  getUser,
+  login as apiLogin,
+  invalidateLibraryCache,
+  StremioRefusal,
+  type User,
+} from "./stremio";
 import { clearStremioFreshWatched } from "./stremio-watched-sync";
 import { clearCwCache } from "./continue-watching";
 import { clearWatchlistCache } from "./watchlist";
@@ -138,8 +144,8 @@ async function ownerOf(authKey: string): Promise<User> {
       refusal = error;
     }
   }
-  // A TypeError is the browser's: there was no answer. Anything else has Stremio's own words.
-  if (refusal && !(refusal instanceof TypeError)) throw refusal;
+  // Only a "no" has Stremio's own words.
+  if (refusal instanceof StremioRefusal) throw refusal;
   throw new Error(t("Check your connection and try again."));
 }
 

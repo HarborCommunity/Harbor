@@ -2,6 +2,7 @@ import {
   libraryGetOneStrict,
   libraryPut,
   resolvedEpisodeCoords,
+  StremioRefusal,
   type LibraryItem,
 } from "@/lib/stremio";
 import { isNuvioProviderActive } from "./active-profile-id";
@@ -334,7 +335,7 @@ export async function sendOlder(authKey: string, id: string): Promise<boolean> {
   return isAnswered;
 }
 
-/** Resolves false when the account does not say what it has, and fails when it takes no change. */
+/** Resolves false when the account does not answer, and fails when it says no to the change. */
 async function send(key: string, pending: Pending, isNow = false): Promise<boolean> {
   // It was sent while this waited for its turn, or there is more to send by now.
   if (queue.get(key) !== pending) return true;
@@ -344,7 +345,12 @@ async function send(key: string, pending: Pending, isNow = false): Promise<boole
   // Nothing is written to Stremio while Nuvio is in use, so it waits on.
   if (queue.get(key) !== pending || isNuvioProviderActive()) return true;
   const item = applied(pending, remote, isNow);
-  if (item) await libraryPut(authKey, item);
+  try {
+    if (item) await libraryPut(authKey, item);
+  } catch (error) {
+    if (error instanceof StremioRefusal) throw error;
+    return false;
+  }
   if (queue.get(key) === pending) queue.delete(key);
   return true;
 }

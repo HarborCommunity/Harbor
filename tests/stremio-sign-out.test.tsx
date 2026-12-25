@@ -104,7 +104,7 @@ type Household = { ben?: "hers" | "his"; annasId?: string };
 async function home(t: TestContext, { ben, annasId = "anna" }: Household = {}) {
   homes += 1;
   const [anna, bens] = [`p-anna-${homes}`, `p-ben-${homes}`];
-  const stremio = { silent: 0, refusal: "", meanwhile: async () => {} };
+  const stremio = { silent: 0, isOverloaded: false, refusal: "", meanwhile: async () => {} };
   globalThis.fetch = (async (input: string, init?: RequestInit) => {
     const body = init?.body ? JSON.parse(String(init.body)) : {};
     const user = (id: string) => ({ _id: id, email: `${id}@home.example` });
@@ -114,7 +114,10 @@ async function home(t: TestContext, { ben, annasId = "anna" }: Household = {}) {
       return Response.json({ result: { authKey: `key-${id}`, user: user(id) } });
     }
     if (String(input).endsWith("/getUser")) {
-      if (stremio.silent-- > 0) throw new TypeError("Failed to fetch");
+      if (stremio.silent-- > 0) {
+        if (stremio.isOverloaded) return new Response("Bad gateway", { status: 502 });
+        throw new TypeError("Failed to fetch");
+      }
       if (stremio.refusal) return Response.json({ error: { message: stremio.refusal } });
       return Response.json({ result: user(body.authKey.split("-").at(-1)) });
     }
@@ -382,6 +385,8 @@ test("Stremio does not say whose key it is: nobody is signed in with it, and not
   };
   house.stremio.silent = Infinity;
   assert.doesNotMatch(await refused(), /Failed to fetch/, "the words are the browser's");
+  house.stremio.isOverloaded = true;
+  assert.doesNotMatch(await refused(), /getUser|502/, "the words are for a developer");
   house.stremio.silent = 0;
   house.stremio.refusal = "This key is no longer valid";
   assert.match(await refused(), /This key is no longer valid/);

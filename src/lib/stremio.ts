@@ -308,6 +308,9 @@ export function isCwMember(i: LibraryItem): boolean {
   return true;
 }
 
+/** Stremio has answered, and says no. Whatever else goes wrong can work at the next try. */
+export class StremioRefusal extends Error {}
+
 async function call<T>(path: string, body: object): Promise<T> {
   const res = await fetch(`${API}/${path}`, {
     method: "POST",
@@ -322,7 +325,7 @@ async function call<T>(path: string, body: object): Promise<T> {
   } catch {
     throw new Error(`stremio ${path} ${res.status}: invalid response`);
   }
-  if (json.error) throw new Error(json.error.message ?? "Request failed");
+  if (json.error) throw new StremioRefusal(json.error.message ?? "Request failed");
   if (!res.ok) throw new Error(`stremio ${path} failed (${res.status})`);
   // Stremio answers with a result or an error. Nothing at all does not mean that nothing is there.
   if (json.result == null) throw new Error(`stremio ${path} ${res.status}: empty response`);
