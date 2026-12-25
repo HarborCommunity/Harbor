@@ -974,6 +974,18 @@ export function AnimeView({ active = true }: { active?: boolean }) {
                 {t("Reset")}
               </button>
             )}
+            {heroMissing && heroMetas.length === 0 && (
+              // It stands on the top of the page, which the filters can take away.
+              <button
+                onClick={() => setShowPicker(true)}
+                title={t("Tune anime")}
+                aria-label={t("Tune anime")}
+                className="flex h-8 items-center gap-1.5 rounded-md border border-edge-soft/40 bg-canvas/80 px-2.5 text-[12px] font-medium text-ink-muted backdrop-blur-md transition-colors hover:bg-canvas hover:text-ink"
+              >
+                <SlidersHorizontal size={12} strokeWidth={2.2} />
+                {t("Tune")}
+              </button>
+            )}
             <button
               onClick={() => setEditMode((v) => !v)}
               className={`flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-[12px] font-medium backdrop-blur-md transition-colors ${
