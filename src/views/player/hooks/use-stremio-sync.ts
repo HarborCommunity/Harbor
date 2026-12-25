@@ -11,6 +11,7 @@ import { recordWatchedBy } from "@/lib/watched-by";
 import { recordAnimePlayId } from "@/lib/anime-cw-ids";
 import type { PlayerSrc } from "@/lib/view";
 import { resumeLibraryGetOne } from "@/lib/player/resume-start";
+import { useJustCame } from "@/lib/player/just-came";
 import { playerLoadIdentity } from "@/lib/player/load-identity";
 import { isAnimePlayback, watchedThresholdForId } from "@/lib/watched-threshold";
 
@@ -60,16 +61,32 @@ export function useStremioSync(params: {
     castActiveRef,
   } = params;
   const isNuvio = isNuvioProviderActive();
-  const authKey = isNuvio ? null : rawAuthKey;
   const canonicalId = src.suppressCloudSync
     ? null
     : cloudWriteId(src.meta.id, resolvedImdbId, resolvedImdbVerified);
   const watcherProfileId = useProfiles().activeProfile?.id ?? null;
+  const sourceIdentity = playerLoadIdentity(
+    src,
+    src.url,
+    src.episode?.season,
+    src.episode?.episode,
+  );
+  const watchedRatio =
+    watchedThresholdForId(canonicalId ?? src.meta.id, isAnimePlayback(src), 90) / 100;
+  const justCame = useJustCame(sourceIdentity, watcherProfileId, snap.durationSec * watchedRatio);
+  const authKey = isNuvio || justCame ? null : rawAuthKey;
   useEffect(() => {
-    if (!resolutionSettled) return;
+    if (!resolutionSettled || justCame) return;
     const watchedId = src.suppressCloudSync ? null : (canonicalId ?? src.meta.id);
     if (watchedId) recordWatchedBy(watchedId, watcherProfileId);
-  }, [resolutionSettled, canonicalId, src.meta.id, src.suppressCloudSync, watcherProfileId]);
+  }, [
+    resolutionSettled,
+    justCame,
+    canonicalId,
+    src.meta.id,
+    src.suppressCloudSync,
+    watcherProfileId,
+  ]);
   useEffect(() => {
     if (
       ANIME_SCHEME.test(src.meta.id) &&
@@ -82,7 +99,6 @@ export function useStremioSync(params: {
   const sessionStartRef = useRef<number>(Date.now());
   const lastSyncedRef = useRef(0);
   const baseItemRef = useRef<LibraryItem | null>(null);
-  const fetchedRef = useRef<string | null>(null);
   const lastWrittenMtimesRef = useRef<Set<string>>(new Set());
   const sessionCidRef = useRef<string | null>(null);
   const wroteOnceRef = useRef(false);
@@ -92,16 +108,10 @@ export function useStremioSync(params: {
 
   const ourVideoId = videoIdFor(src, canonicalId);
   // Preserve the outgoing playback's data through effect cleanup. latestRef
-  // already describes the incoming episode by the time that cleanup runs.
-  const sourceIdentity = playerLoadIdentity(
-    src,
-    src.url,
-    src.episode?.season,
-    src.episode?.episode,
-  );
+  // already describes the incoming episode, or person, by the time that cleanup runs.
   const progress = useMemo(
     () => ({ latest: null as typeof latestRef.current | null, position: 0 }),
-    [sourceIdentity],
+    [sourceIdentity, authKey],
   );
   const progressRef = useRef(progress);
   progressRef.current = progress;
@@ -144,8 +154,11 @@ export function useStremioSync(params: {
   useEffect(() => {
     sessionStartRef.current = Date.now();
     lastSyncedRef.current = 0;
-    loadResetSeenRef.current = false;
   }, [progress]);
+
+  useEffect(() => {
+    loadResetSeenRef.current = false;
+  }, [sourceIdentity]);
 
   useEffect(() => {
     if (loadResetSeenRef.current) return;
@@ -157,7 +170,9 @@ export function useStremioSync(params: {
   useEffect(() => {
     if (!loadResetSeenRef.current || snap.status === "loading" || snap.status === "idle") return;
     if (snap.durationSec > 0) progress.latest = latestRef.current;
-    if (snap.positionSec >= MIN_POSITION_SEC) progress.position = snap.positionSec;
+    // The clock below is newer than a snapshot that is only drawn again.
+    if (progress.position === 0 && snap.positionSec >= MIN_POSITION_SEC)
+      progress.position = snap.positionSec;
   });
 
   useEffect(() => {
@@ -177,28 +192,20 @@ export function useStremioSync(params: {
   );
 
   useEffect(() => {
-    if (!authKey) return;
-    if (!canonicalId) return;
-    if (fetchedRef.current === canonicalId) return;
-    fetchedRef.current = canonicalId;
+    baseItemRef.current = null;
+    if (!authKey || !canonicalId) return;
     let cancelled = false;
-    void resumeLibraryGetOne(authKey, canonicalId).then((item) => {
-      if (cancelled) return;
-      baseItemRef.current = item;
-    });
+    const take = (item: LibraryItem | null) => {
+      if (item && !cancelled) baseItemRef.current = item;
+    };
+    void resumeLibraryGetOne(authKey, canonicalId).then(take);
+    const id = window.setInterval(() => {
+      void libraryGetOne(authKey, canonicalId).then(take);
+    }, BASE_REFRESH_MS);
     return () => {
       cancelled = true;
+      window.clearInterval(id);
     };
-  }, [authKey, canonicalId]);
-
-  useEffect(() => {
-    if (!authKey || !canonicalId) return;
-    const id = window.setInterval(() => {
-      void libraryGetOne(authKey, canonicalId).then((item) => {
-        if (item && item._id === latestRef.current.canonicalId) baseItemRef.current = item;
-      });
-    }, BASE_REFRESH_MS);
-    return () => window.clearInterval(id);
   }, [authKey, canonicalId]);
 
   const writeWithFreshBase = async (isTerminal: boolean, withGet: boolean) => {

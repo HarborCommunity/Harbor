@@ -19,6 +19,12 @@ const EMPTY: [end: string, source: string][] = [
 // Node only strips types, so it cannot load a class that names its fields in the constructor.
 const FIELDS = /constructor\(\s*(?:public|private|readonly) /;
 registerHooks({
+  resolve(specifier, context, next) {
+    // Vite gives the text of such a file, and it only goes into other windows.
+    if (specifier.endsWith(".css?inline"))
+      return { url: "data:text/javascript,export default ''", shortCircuit: true };
+    return next(specifier, context);
+  },
   load(url, context, next) {
     const empty = EMPTY.find(([end]) => url.endsWith(end));
     if (empty) return { format: "module", shortCircuit: true, source: empty[1] };

@@ -4,25 +4,32 @@ import { useState } from "react";
 import { json } from "./helpers/flaky-service.ts";
 import { openHarbor } from "./helpers/harbor-page.tsx";
 import { act } from "./helpers/picker-dom.tsx";
-import { settle } from "./helpers/window-keys.tsx";
+import { later, settle } from "./helpers/window-keys.tsx";
 
 const { useAuth } = await import("@/lib/auth");
-const { setManualWatched } = await import("@/lib/manual-watched");
+const { localCwEntry } = await import("@/lib/local-cw");
+const { isManuallyWatched, setManualWatched } = await import("@/lib/manual-watched");
+const { isMovieWatchedLocal, setMovieWatchedLocal } = await import("@/lib/movie-watched");
+const { readPlayback } = await import("@/lib/playback-history");
+const { setPlaybackClock } = await import("@/lib/player/playback-clock");
 const { useProfiles } = await import("@/lib/profiles");
 const { syncSeriesWatchedToStremio } = await import("@/lib/stremio-episode-watched");
 const { stremioSessionKey } = await import("@/lib/stremio-session");
-const { decodeWatchedEpisodes } = await import("@/lib/stremio-watched");
+const { decodeWatchedEpisodes, encodeWatchedEpisodes } = await import("@/lib/stremio-watched");
+const { getWatchedBy } = await import("@/lib/watched-by");
+const { usePlayerExit } = await import("@/views/player/hooks/use-player-exit");
+const { useResumeAutosave } = await import("@/views/player/hooks/use-resume-autosave");
 const { useStremioSync } = await import("@/views/player/hooks/use-stremio-sync");
 
-type Item = { _id: string; state: { watched: string | null } };
+type Item = { _id: string; state: { watched: string | null; timeOffset: number } };
 type Person = "anna" | "ben";
 /** Something that happens in the house while a service takes its time to answer. */
 type Meanwhile = () => Promise<unknown>;
 
 let series = 0;
 
-/** Anna and Ben each have a Stremio account of their own, and both watch the same series. */
-async function home(t: TestContext) {
+/** Anna and Ben each have a Stremio account of their own, and both watch the same series, or film. */
+async function home(t: TestContext, type: "series" | "movie" = "series") {
   series += 1;
   const id = `tt900000${series}`;
   const videos = [1, 2, 3, 4].map((episode) => ({
@@ -32,7 +39,8 @@ async function home(t: TestContext) {
     episode,
     released: `2020-01-0${episode}T00:00:00.000Z`,
   }));
-  const meta = { id, type: "series" as const, name: "A series" };
+  const meta = { id, type, name: "A title" };
+  const played = type === "series" ? { season: 1, episode: 4 } : undefined;
   const accounts = new Map<string, Map<string, Item>>();
   const library = (person: string) => {
     const key = `key-${person}`;
@@ -40,6 +48,7 @@ async function home(t: TestContext) {
     return accounts.get(key)!;
   };
   let slow: { address: string; meanwhile: Meanwhile; answers: (() => void)[] } | null = null;
+  let playing = false;
   globalThis.fetch = (async (input: string, init?: RequestInit) => {
     const address = String(input);
     const body = init?.body ? JSON.parse(String(init.body)) : {};
@@ -55,28 +64,47 @@ async function home(t: TestContext) {
       for (const item of body.changes) held.set(item._id, item);
       return json({ result: { success: true } });
     }
-    if (address.endsWith("/datastoreGet"))
+    if (address.endsWith("/datastoreGet")) {
+      const wait = body.authKey === "key-anna" ? 25_000 : 5_000;
+      if (playing) await new Promise((answer) => setTimeout(answer, wait));
       return json({ result: [...held.values()].filter((item) => body.ids?.includes(item._id)) });
+    }
     return json({ result: [] });
   }) as typeof fetch;
 
   let now!: { auth: ReturnType<typeof useAuth>; profiles: ReturnType<typeof useProfiles> };
   let watch!: (status: "loading" | "playing" | null) => void;
+  let close!: () => Promise<void>;
   function Player({ status }: { status: "loading" | "playing" }) {
     const src = {
       url: "file",
       meta,
-      episode: { season: 1, episode: 4, imdbSeason: 1, imdbEpisode: 4 },
+      episode: played && { ...played, imdbSeason: 1, imdbEpisode: 4 },
     };
     const at = status === "playing" ? 600 : 0;
-    useStremioSync({
+    const playback = {
       src: src as never,
       snap: { status, positionSec: at, durationSec: at && 3_000 } as never,
-      authKey: useAuth().authKey,
       resolvedImdbId: id,
       resolvedImdbVerified: true,
-      resolutionSettled: true,
-    });
+    };
+    useStremioSync({ ...playback, authKey: useAuth().authKey, resolutionSettled: true });
+    useResumeAutosave({ ...playback, season: played?.season, episode: played?.episode });
+    const { closePlayer } = usePlayerExit({
+      ...playback,
+      ...played,
+      bridgeRef: { current: null },
+      castActiveRef: { current: false },
+      liveUrl: "file",
+      liveStreamRef: { title: "A file" },
+      inRoom: false,
+      isHost: false,
+      instantPlay: false,
+      captureExitSnapshot: async () => {},
+      exitPip: async () => {},
+      exitPlayback: () => watch(null),
+    } as never);
+    close = closePlayer;
     return null;
   }
   function House() {
@@ -127,6 +155,12 @@ async function home(t: TestContext) {
       await act(() => now.auth.signIn(`${name}@home.example`, "made up"));
       await settle();
     },
+    /** Somebody has ticked an episode on a phone, in that year. */
+    hasTicked: async (name: Person, episode: number, year: number) => {
+      const watched = await encodeWatchedEpisodes(new Set([`1:${episode}`]), videos as never);
+      const item = { ...meta, _id: id, _mtime: `${year}-06-01T00:00:00.000Z` };
+      library(name).set(id, { ...item, state: { watched, timeOffset: 0 } });
+    },
     /** The one who is there ticks an episode; the account hears of it when `sent` is awaited. */
     ticks: (episode: number) => act(() => setManualWatched(id, 1, episode, true)),
     sent: async (at?: "/meta/" | "/datastorePut", meanwhile?: Meanwhile) => {
@@ -146,6 +180,45 @@ async function home(t: TestContext) {
       }
       await until(() => library(name).has(id));
     },
+    /**
+     * What is playing goes on, and the one who is there watches it, second by second. The accounts
+     * take their time to answer meanwhile, and Anna's most of all.
+     */
+    watches: async (from: number, to: number) => {
+      playing = true;
+      if (from === 600) await act(() => watch("loading"));
+      await act(() => watch("playing"));
+      for (let at = from; at <= to; at += 1) {
+        await act(() => setPlaybackClock(at, 0));
+        await later(1);
+      }
+    },
+    closes: async () => {
+      await act(() => close());
+      await act(() => setPlaybackClock(0, 0));
+      await later(400, 5);
+      playing = false;
+    },
+    /** The player is gone without anybody closing it, and its clock was so before. */
+    stops: async () => {
+      await act(() => setPlaybackClock(0, 0));
+      await later(1);
+      await act(() => watch(null));
+      await later(400, 5);
+      playing = false;
+    },
+    /** Where somebody stopped, in seconds: in the account and on this PC. */
+    places: (name: Person) =>
+      [library(name).get(id)?.state.timeOffset, localCwEntry(id, true, ids[name])?.positionMs].map(
+        (ms) => ms && ms / 1_000,
+      ),
+    hasWatched: (episode: number) => isManuallyWatched(id, 1, episode),
+    /** The one who is there has seen the film. */
+    seesFilm: () => act(() => setMovieWatchedLocal(id, true)),
+    hasSeenFilm: () => isMovieWatchedLocal(id),
+    /** Whether the one who is there has played that file, so that Play takes it again. */
+    hasPlayed: () => readPlayback(id, 1, 4) !== null,
+    lastSeenBy: () => (getWatchedBy(id) === ids.anna ? "anna" : "ben"),
     ticked: async (name: string) => [
       ...(await decodeWatchedEpisodes(library(name).get(id)?.state.watched, videos as never)),
     ],
@@ -218,4 +291,83 @@ test("nor is it kept for another account of the same person", async (t) => {
 
   await house.plays("second");
   assert.deepEqual(await house.ticked("second"), []);
+});
+
+test("who goes on with an episode of somebody else keeps their own episodes and place", async (t) => {
+  const house = await home(t);
+  await house.hasTicked("anna", 1, 2022);
+  await house.hasTicked("ben", 2, 2021);
+  await house.watches(600, 639);
+  await house.opens("ben");
+  await house.watches(640, 719);
+  await house.closes();
+  assert.equal(house.hasPlayed(), true);
+  assert.equal(house.lastSeenBy(), "ben");
+  assert.deepEqual([await house.ticked("anna"), await house.ticked("ben")], [["1:1"], ["1:2"]]);
+  assert.deepEqual(
+    [house.places("anna"), house.places("ben")],
+    [
+      [639, 639],
+      [719, 719],
+    ],
+  );
+});
+
+test("nor does somebody without the series get the episodes of the one before", async (t) => {
+  const house = await home(t);
+  await house.hasTicked("anna", 1, 2022);
+  await house.watches(600, 639);
+  await house.opens("ben");
+  await house.watches(640, 719);
+  await house.closes();
+  assert.deepEqual([await house.ticked("anna"), await house.ticked("ben")], [["1:1"], []]);
+  assert.deepEqual(
+    [house.places("anna"), house.places("ben")],
+    [
+      [639, 639],
+      [719, 719],
+    ],
+  );
+});
+
+test("a film that somebody has seen stays seen when another one leaves it", async (t) => {
+  const house = await home(t, "movie");
+  await house.opens("ben");
+  await house.seesFilm();
+  await house.opens("anna");
+  await house.watches(600, 639);
+  await house.opens("ben");
+  assert.equal(house.hasSeenFilm(), true);
+});
+
+for (const end of ["closes", "stops"] as const)
+  test(`who only comes when what somebody else left open ${end} has watched nothing`, async (t) => {
+    const house = await home(t);
+    await house.watches(600, 639);
+    await house.opens("ben");
+    await house.watches(640, 642);
+    await house[end]();
+    assert.deepEqual(
+      [house.places("anna"), house.places("ben")],
+      [
+        [639, 639],
+        [undefined, undefined],
+      ],
+    );
+    assert.equal(house.hasPlayed(), false);
+    assert.equal(house.lastSeenBy(), "anna");
+  });
+
+test("nor has who comes when only the credits are left", async (t) => {
+  const house = await home(t);
+  await house.watches(600, 603);
+  await house.watches(2_800, 2_803);
+  assert.equal(house.hasWatched(4), true);
+
+  await house.opens("ben");
+  await house.watches(2_804, 2_830);
+  await house.closes();
+  assert.equal(house.hasWatched(4), false);
+  assert.equal(house.hasPlayed(), false);
+  assert.deepEqual(house.places("ben"), [undefined, undefined]);
 });
