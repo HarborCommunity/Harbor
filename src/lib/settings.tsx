@@ -55,6 +55,7 @@ import { markSectionDirty } from "./profile-sync/scheduler";
 import { configureLayoutStore } from "./layout-sync/store";
 import { settingsOwner } from "./layout-sync/owner";
 import { sectionsForPatch } from "./settings-sync/dirty";
+import { noteKeyEdits } from "./settings-sync/synced-keys";
 import { startTrayMenuBridge, type TrayMenuBridge } from "./tray-menu-bridge";
 import { setCurrentWatchedThresholds } from "./watched-threshold";
 import { setDownloadUpscalePolicy } from "./manga/upscale/download-policy";
@@ -678,9 +679,9 @@ export function SettingsProvider({
     setSettings((s) => ({ ...s, ...patch }));
     // Queues the change for account sync at once. The scheduler also compares every section now
     // and then, which catches the settings written without going through here.
-    for (const section of sectionsForPatch(patch)) {
-      markSectionDirty(section, settingsOwner(sourceRef.current.profileId));
-    }
+    const owner = settingsOwner(sourceRef.current.profileId);
+    noteKeyEdits(owner, patch);
+    for (const section of sectionsForPatch(patch)) markSectionDirty(section, owner);
   }, []);
 
   // Same contract as the roster store: sync reads and writes through the provider for

@@ -3,8 +3,11 @@ const accountSync: Record<string, string> = {
   "The same Harbor on every device you sign in on.":
     "Harbor yang sama di setiap perangkat tempat Anda masuk.",
   "Sync this device": "Sinkronkan perangkat ini",
-  "Keeps profiles, lists, reading progress and settings the same on all your devices. Passwords, API keys, service sign-ins and profile PINs never leave this device.":
-    "Menjaga profil, daftar, progres membaca, dan pengaturan tetap sama di semua perangkat Anda. Kata sandi, kunci API, login layanan, dan PIN profil tidak pernah keluar dari perangkat ini.",
+  "Keeps profiles, lists, reading progress and settings the same on all your devices. Passwords, debrid and AI keys, service sign-ins and profile PINs never leave this device.":
+    "Menjaga profil, daftar, progres membaca, dan pengaturan tetap sama di semua perangkat Anda. Kata sandi, kunci debrid dan AI, login layanan, dan PIN profil tidak pernah meninggalkan perangkat ini.",
+  "Sync API keys": "Sinkronkan kunci API",
+  "Shares your keys for TMDB, ratings, subtitles and similar services with your other devices through your Harbor account. Turning this off removes them from the account, not from your devices.":
+    "Membagikan kunci Anda untuk TMDB, rating, subtitle, dan layanan serupa ke perangkat Anda yang lain melalui akun Harbor. Mematikannya menghapus kunci dari akun, bukan dari perangkat Anda.",
   "devices.syncPairings": "Pasangkan perangkat saya secara otomatis",
   "devices.syncPairingsHint":
     "Perangkat yang masuk ke akun Harbor Anda saling berpasangan. Perangkat terhubung saat berada di jaringan yang sama.",

@@ -3,8 +3,11 @@ const accountSync: Record<string, string> = {
   "The same Harbor on every device you sign in on.":
     "サインインしたすべてのデバイスで同じ Harbor を使えます。",
   "Sync this device": "このデバイスを同期",
-  "Keeps profiles, lists, reading progress and settings the same on all your devices. Passwords, API keys, service sign-ins and profile PINs never leave this device.":
-    "プロフィール、リスト、読書の進行状況、設定をすべてのデバイスで同じに保ちます。パスワード、API キー、サービスのサインイン、プロフィールの PIN がこのデバイスの外に出ることはありません。",
+  "Keeps profiles, lists, reading progress and settings the same on all your devices. Passwords, debrid and AI keys, service sign-ins and profile PINs never leave this device.":
+    "プロフィール、リスト、読書の進行状況、設定をすべてのデバイスで同じに保ちます。パスワード、デブリッドと AI のキー、サービスのサインイン情報、プロフィールの PIN がこのデバイスの外に出ることはありません。",
+  "Sync API keys": "API キーを同期",
+  "Shares your keys for TMDB, ratings, subtitles and similar services with your other devices through your Harbor account. Turning this off removes them from the account, not from your devices.":
+    "TMDB、評価、字幕などのサービスのキーを、Harbor アカウント経由で他のデバイスと共有します。オフにするとアカウントから削除されますが、デバイスには残ります。",
   "devices.syncPairings": "自分のデバイスを自動でペアリング",
   "devices.syncPairingsHint":
     "Harbor アカウントにサインインしたデバイス同士がペアリングされます。同じネットワークにあるときに接続します。",

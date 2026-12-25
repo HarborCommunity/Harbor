@@ -76,16 +76,99 @@ async function household(account: string, ...platforms: string[]): Promise<Devic
 test("shared settings reach every platform and platform settings stay on theirs", async () => {
   const [pc, laptop, phone, tv] = await household("a", "desktop", "desktop", "phone", "tv");
   await pc.run(
-    `set({ hideSpoilers: true, uiScale: 1.25, tmdbKey: "SECRETKEY123", audioDevice: "speakers" })`,
+    `set({ hideSpoilers: true, uiScale: 1.25, rdKey: "SECRETKEY123", audioDevice: "speakers" })`,
   );
   await tv.run(`set({ uiScale: 2 })`);
   for (const d of [pc, tv, phone, laptop]) await d.sync();
   const pick =
-    "({ s: settings.hideSpoilers, u: settings.uiScale, k: settings.tmdbKey, a: settings.audioDevice })";
+    "({ s: settings.hideSpoilers, u: settings.uiScale, k: settings.rdKey, a: settings.audioDevice })";
   assert.deepEqual(await laptop.run(pick), { s: true, u: 1.25, k: "", a: "" });
   assert.deepEqual(await phone.run(pick), { s: true, u: 1, k: "", a: "" });
   assert.deepEqual(await tv.run(pick), { s: true, u: 2, k: "", a: "" });
   assert.ok(!server.requests.some((r: any) => r.body.includes("SECRETKEY123")));
+});
+
+test("lookup keys reach every device and stay out of the plain copies", async () => {
+  const [pc, laptop, tv] = await household("keys", "desktop", "desktop", "tv");
+  await pc.run(`edit({ tmdbKey: "tmdb-1", omdbKey: "omdb-1" })`);
+  await tv.run(`edit({ fanartKey: "fanart-1" })`);
+  const devices = [pc, laptop, tv];
+  for (const d of [...devices, ...devices]) await d.sync();
+  const pick = "[settings.tmdbKey, settings.omdbKey, settings.fanartKey]";
+  for (const d of devices) {
+    assert.deepEqual(await d.run(pick), ["tmdb-1", "omdb-1", "fanart-1"]);
+    const plain = JSON.parse(await d.run("stored()")).filter(
+      ([key]: [string]) => !key.startsWith("harbor.sync-base-keys.v1."),
+    );
+    assert.doesNotMatch(JSON.stringify(plain), /tmdb-1|omdb-1|fanart-1/);
+    const backup = await d.run("backup.buildSyncBackup()");
+    assert.doesNotMatch(JSON.stringify(backup), /tmdb-1|omdb-1|fanart-1/);
+  }
+  const before = server.requests.filter((r: any) => r.path.endsWith("/push")).length;
+  for (const d of devices) await d.sync();
+  assert.equal(server.requests.filter((r: any) => r.path.endsWith("/push")).length, before);
+});
+
+test("only a key the user removed is removed elsewhere, not one a device failed to load", async () => {
+  const [pc, laptop] = await household("lost", "desktop", "desktop");
+  await pc.run(`edit({ tmdbKey: "tmdb-2", omdbKey: "omdb-2" })`);
+  for (const d of [pc, laptop, pc]) await d.sync();
+  await laptop.run(`set({ tmdbKey: "", hideSpoilers: true })`);
+  for (const d of [laptop, pc, laptop]) await d.sync();
+  assert.equal(await pc.run("settings.tmdbKey"), "tmdb-2");
+  assert.equal(await laptop.run("settings.tmdbKey"), "tmdb-2");
+  await laptop.run(`edit({ omdbKey: "" })`);
+  for (const d of [laptop, pc, laptop]) await d.sync();
+  for (const d of [pc, laptop]) {
+    assert.deepEqual(await d.run("[settings.tmdbKey, settings.omdbKey]"), ["tmdb-2", ""]);
+  }
+});
+
+test("a device joining with its own keys adds them and never loses them to a blank", async () => {
+  const [pc, laptop] = await household("join", "desktop", "desktop");
+  await pc.run(`edit({ tmdbKey: "tmdb-3", omdbKey: "omdb-3" })`);
+  await pc.sync();
+  await pc.run(`edit({ omdbKey: "" })`);
+  await pc.sync();
+  await laptop.run(`edit({ omdbKey: "own", wyzieApiKey: "wyzie" })`);
+  for (const d of [laptop, pc, laptop]) await d.sync();
+  for (const d of [pc, laptop]) {
+    assert.deepEqual(await d.run("[settings.tmdbKey, settings.omdbKey, settings.wyzieApiKey]"), [
+      "tmdb-3",
+      "own",
+      "wyzie",
+    ]);
+  }
+});
+
+test("switching key sync off takes the keys off the account and leaves them on the devices", async () => {
+  const [pc, laptop] = await household("off", "desktop", "desktop");
+  await pc.run(`edit({ tmdbKey: "tmdb-4" })`);
+  for (const d of [pc, laptop, pc]) await d.sync();
+  await laptop.run(`edit({ syncApiKeys: false })`);
+  for (const d of [laptop, pc, laptop, pc]) await d.sync();
+  for (const d of [pc, laptop]) {
+    assert.deepEqual(await d.run("[settings.tmdbKey, settings.syncApiKeys]"), ["tmdb-4", false]);
+  }
+  const last = server.requests
+    .filter((r: any) => r.user === "off" && r.path.endsWith("/push"))
+    .flatMap((r: any) => JSON.parse(r.body).writes)
+    .filter((w: any) => w.key.endsWith(":prefs.shared"))
+    .at(-1);
+  assert.equal(last.value.fields.syncApiKeys, false);
+  assert.ok(!("tmdbKey" in last.value.fields));
+  await pc.run(`edit({ tmdbKey: "tmdb-5" })`);
+  for (const d of [pc, laptop]) await d.sync();
+  assert.ok(!server.requests.some((r: any) => r.body.includes("tmdb-5")));
+});
+
+test("a device that joins with key sync off never sends its keys", async () => {
+  const [pc, laptop] = await household("private", "desktop", "desktop");
+  await pc.sync();
+  await laptop.run(`edit({ tmdbKey: "tmdb-6", syncApiKeys: false })`);
+  for (const d of [laptop, pc, laptop]) await d.sync();
+  assert.ok(!server.requests.some((r: any) => r.body.includes("tmdb-6")));
+  assert.equal(await laptop.run("settings.tmdbKey"), "tmdb-6");
 });
 
 test("two devices changing different settings at once both keep their change", async () => {
@@ -409,14 +492,35 @@ test("uploads hold only the documented fields", async () => {
     if (!scope) continue;
     for (const field of Object.keys(write.value.fields)) {
       if (field.startsWith("layout.") || field === "customTheme") continue;
-      assert.equal((SETTING_SCOPES as Record<string, string>)[field], scope, field);
+      const actual = (SETTING_SCOPES as Record<string, string>)[field];
+      assert.ok(actual === scope || (scope === "shared" && actual === "key"), field);
     }
   }
   const keyish = Object.entries(SETTING_SCOPES).filter(
     ([k]) => /key$|token|secret|password|cookie/i.test(k) && !/^hotkey|tabHotkey/i.test(k),
   );
   for (const [name, scope] of keyish)
-    assert.ok(scope === "secret" || scope === "device", `${name} is ${scope}`);
+    if (name !== "syncApiKeys")
+      assert.ok(["key", "secret", "device"].includes(scope), `${name} is ${scope}`);
+  // Keys that spend money or open an account must not join the synced ones by accident.
+  const synced = Object.entries(SETTING_SCOPES).flatMap(([k, s]) => (s === "key" ? [k] : []));
+  assert.deepEqual(synced.sort(), [
+    "fanartKey",
+    "jimakuToken",
+    "mdblistKey",
+    "nytKey",
+    "omdbKey",
+    "opensubtitlesApiKey",
+    "rpdbKey",
+    "seekrApiKey",
+    "sportsApiKey",
+    "subdlApiKey",
+    "subsourceApiKey",
+    "theIntroDbKey",
+    "tmdbKey",
+    "tvdbKey",
+    "wyzieApiKey",
+  ]);
 });
 
 test("pictures that are files or carry a key stay on the device that has them", async () => {

@@ -1,12 +1,39 @@
+import { SYNC_BASE_KEYS_PREFIX, getSecret, setSecret } from "@/lib/secret-store";
+import { joinDocKeys, splitDocKeys } from "@/lib/settings-sync/synced-keys";
 import { setItemWithRecovery } from "@/lib/storage-recovery";
-import { BASE_PREFIX, readJson, removeKey } from "./keys";
+import { BASE_PREFIX, readJson, removeKey, syncKeys } from "./keys";
+
+const secretKey = (key: string) => `${SYNC_BASE_KEYS_PREFIX}.${key}`;
+
+function readKeys(key: string): Record<string, string> {
+  try {
+    return (JSON.parse(getSecret(secretKey(key)) ?? "null") as never) ?? {};
+  } catch {
+    return {};
+  }
+}
 
 /** The value this device and the account last agreed on, which is what a three-way merge needs. */
 export function readBase(key: string): unknown {
-  return readJson<unknown>(BASE_PREFIX + key, null);
+  const doc = readJson<unknown>(BASE_PREFIX + key, null);
+  return doc ? joinDocKeys(doc, readKeys(key)) : null;
 }
 
-/** Without room for it the base is dropped: merging without one only ever adds. */
+/**
+ * Without room for it the base is dropped: merging without one only ever adds. API keys in it go
+ * to the secret store, like the settings they belong to.
+ */
 export function saveBase(key: string, value: unknown): void {
-  if (!setItemWithRecovery(BASE_PREFIX + key, JSON.stringify(value))) removeKey(BASE_PREFIX + key);
+  const { doc, keys } = splitDocKeys(value);
+  const saved = setItemWithRecovery(BASE_PREFIX + key, JSON.stringify(doc));
+  if (!saved) removeKey(BASE_PREFIX + key);
+  setSecret(secretKey(key), saved && Object.keys(keys).length > 0 ? JSON.stringify(keys) : null);
+}
+
+export function clearBases(): void {
+  for (const stored of syncKeys()) {
+    if (!stored.startsWith(BASE_PREFIX)) continue;
+    setSecret(secretKey(stored.slice(BASE_PREFIX.length)), null);
+    removeKey(stored);
+  }
 }

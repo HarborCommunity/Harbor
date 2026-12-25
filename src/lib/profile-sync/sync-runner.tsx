@@ -61,7 +61,9 @@ export function ProfileSyncRunner() {
     let stop: (() => void) | null = null;
     let left = false;
     // The theme in use is read by its id, so the saved themes have to be there first.
-    void hydrateCustomThemes().finally(() => {
+    // So have the API keys, or this device would look as if it had none.
+    const settled = new Promise<void>((resolve) => subscribeSecretsSettled(resolve));
+    void Promise.allSettled([hydrateCustomThemes(), settled]).then(() => {
       if (left) return;
       const stopSync = runProfileSync();
       const stopPairing = runAccountPairing();

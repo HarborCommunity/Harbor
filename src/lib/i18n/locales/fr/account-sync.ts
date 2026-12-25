@@ -3,8 +3,11 @@ const accountSync: Record<string, string> = {
   "The same Harbor on every device you sign in on.":
     "Le même Harbor sur chaque appareil où vous êtes connecté.",
   "Sync this device": "Synchroniser cet appareil",
-  "Keeps profiles, lists, reading progress and settings the same on all your devices. Passwords, API keys, service sign-ins and profile PINs never leave this device.":
-    "Garde les profils, listes, progression de lecture et réglages identiques sur tous vos appareils. Les mots de passe, clés API, connexions aux services et codes PIN de profil ne quittent jamais cet appareil.",
+  "Keeps profiles, lists, reading progress and settings the same on all your devices. Passwords, debrid and AI keys, service sign-ins and profile PINs never leave this device.":
+    "Garde les profils, les listes, la progression de lecture et les réglages identiques sur tous vos appareils. Les mots de passe, les clés de debrid et d'IA, les connexions aux services et les codes PIN de profil ne quittent jamais cet appareil.",
+  "Sync API keys": "Synchroniser les clés API",
+  "Shares your keys for TMDB, ratings, subtitles and similar services with your other devices through your Harbor account. Turning this off removes them from the account, not from your devices.":
+    "Partage vos clés TMDB, de notes, de sous-titres et de services similaires avec vos autres appareils via votre compte Harbor. La désactivation les supprime du compte, pas de vos appareils.",
   "devices.syncPairings": "Associer mes appareils automatiquement",
   "devices.syncPairingsHint":
     "Les appareils connectés à votre compte Harbor s'associent entre eux. Ils se connectent lorsqu'ils sont sur le même réseau.",

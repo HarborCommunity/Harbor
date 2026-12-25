@@ -1,4 +1,9 @@
-import { loadEffective, persistEffective } from "@/lib/settings/profile-store";
+import {
+  loadEffective,
+  persistEffective,
+  writeSettingsSecrets,
+} from "@/lib/settings/profile-store";
+import { changedSecrets } from "@/lib/settings/secret-fields";
 import type { Settings } from "@/lib/settings";
 
 /**
@@ -49,7 +54,10 @@ export function writeSettingsFor(profileId: string, patch: Partial<Settings>): b
   }
   try {
     const linked = store.isLinked(profileId);
-    persistEffective({ ...loadEffective(profileId, linked), ...patch }, profileId, linked);
+    const before = loadEffective(profileId, linked);
+    const next = { ...before, ...patch };
+    writeSettingsSecrets(profileId, linked, changedSecrets(before, next));
+    persistEffective(next, profileId, linked);
     return true;
   } catch {
     return false;

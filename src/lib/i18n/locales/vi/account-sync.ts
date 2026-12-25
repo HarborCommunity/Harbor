@@ -3,8 +3,11 @@ const accountSync: Record<string, string> = {
   "The same Harbor on every device you sign in on.":
     "Cùng một Harbor trên mọi thiết bị bạn đăng nhập.",
   "Sync this device": "Đồng bộ thiết bị này",
-  "Keeps profiles, lists, reading progress and settings the same on all your devices. Passwords, API keys, service sign-ins and profile PINs never leave this device.":
-    "Giữ hồ sơ, danh sách, tiến độ đọc và cài đặt giống nhau trên mọi thiết bị của bạn. Mật khẩu, khóa API, đăng nhập dịch vụ và mã PIN hồ sơ không bao giờ rời khỏi thiết bị này.",
+  "Keeps profiles, lists, reading progress and settings the same on all your devices. Passwords, debrid and AI keys, service sign-ins and profile PINs never leave this device.":
+    "Giữ hồ sơ, danh sách, tiến độ đọc và cài đặt giống nhau trên mọi thiết bị của bạn. Mật khẩu, khóa debrid và AI, thông tin đăng nhập dịch vụ và mã PIN hồ sơ không bao giờ rời khỏi thiết bị này.",
+  "Sync API keys": "Đồng bộ khóa API",
+  "Shares your keys for TMDB, ratings, subtitles and similar services with your other devices through your Harbor account. Turning this off removes them from the account, not from your devices.":
+    "Chia sẻ các khóa TMDB, xếp hạng, phụ đề và dịch vụ tương tự với các thiết bị khác của bạn qua tài khoản Harbor. Khi tắt, chúng bị xóa khỏi tài khoản, không bị xóa khỏi thiết bị.",
   "devices.syncPairings": "Tự động ghép nối các thiết bị của tôi",
   "devices.syncPairingsHint":
     "Các thiết bị đăng nhập vào tài khoản Harbor của bạn sẽ ghép nối với nhau. Chúng kết nối khi ở cùng một mạng.",
