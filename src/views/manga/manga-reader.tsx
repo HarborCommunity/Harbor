@@ -205,6 +205,7 @@ export function MangaReader({
   const bookApi = useRef<BookApi | null>(null);
   const pendingBookPage = useRef<number | null>(null);
   const { activeId } = useProfiles();
+  // The chapter stays where it is when somebody else is chosen, so `pid` does not load it again.
   const pid = activeId ?? "default";
   const { settings, update } = useSettings();
   const matchBinding = effectiveBinding("mangaMatch", settings.hotkeys);
@@ -518,7 +519,6 @@ export function MangaReader({
     };
   }, [
     chapterKey,
-    pid,
     pagesOverride,
     reloadTick,
     startPage,

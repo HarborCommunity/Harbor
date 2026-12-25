@@ -21,7 +21,7 @@ const FIELDS = /constructor\(\s*(?:public|private|readonly) /;
 registerHooks({
   resolve(specifier, context, next) {
     // Vite gives the text of a style, which only goes into other windows, and the place of an icon.
-    if (/\.(css\?inline|ico)$/.test(specifier))
+    if (/\.(css\?inline|ico|md\?raw)$/.test(specifier))
       return { url: "data:text/javascript,export default ''", shortCircuit: true };
     return next(specifier, context);
   },
