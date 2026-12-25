@@ -229,6 +229,18 @@ test("a page that begins with a row of choices begins at the chosen one", async 
   assert.equal(press("ArrowDown"), "browse");
 });
 
+test("inside a row in two lines the keys go down to the second one", async () => {
+  await show(
+    <div>
+      <button id="one" {...chosen(true)} data-at="0 0 100 40" />
+      <button id="two" {...chosen(false)} data-at="200 0 100 40" />
+      <button id="three" {...chosen(false)} data-at="200 100 100 40" />
+    </div>,
+  );
+  document.getElementById("two")!.focus();
+  assert.equal(press("ArrowDown"), "three");
+});
+
 test("without a chosen one the keys come to the nearest", async () => {
   await show(<ChoiceRow on="" tab={false} />);
   document.getElementById("above")!.focus();
