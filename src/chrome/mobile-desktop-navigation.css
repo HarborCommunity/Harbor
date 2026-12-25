@@ -666,8 +666,9 @@ html[data-harbor-phone-nav] .music-dock-control-tip {
     max-width: 100%;
   }
 
+  /* The logo's tallest size, held while it loads. */
   [data-mobile-chrome] [data-harbor-hero-title] {
-    min-height: 0;
+    min-height: 84px;
   }
 
   [data-mobile-chrome] [data-harbor-hero-title] img {
