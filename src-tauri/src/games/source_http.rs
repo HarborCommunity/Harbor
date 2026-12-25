@@ -29,6 +29,7 @@ pub(super) async fn fetch(app: tauri::AppHandle, profile: Option<String>, sessio
             url, method: Some("GET".into()), headers: Some(HashMap::from([
                 ("Accept".into(), "application/json, text/html;q=0.8".into()),
             ])), body: None, body_base64: None, timeout_ms: Some(DEADLINE.as_millis() as u64),
+            caller_waits_ms: None,
             response_type: Some("base64".into()), max_response_bytes: Some(max_bytes as u64),
             credential_handle: None, public_network_only: None, allow_local_network: None,
             follow_redirects: None, thumb_width_px: None, cache_image: None,

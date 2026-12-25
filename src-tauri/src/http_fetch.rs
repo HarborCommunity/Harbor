@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::future::Future;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::OnceLock;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::http_redirect::same_origin;
 use crate::source_challenge::{is_dle_guard_page, is_suspended_service};
@@ -16,7 +16,10 @@ const BROWSER_UA: &str =
 const MAX_CONCURRENT_FETCHES: usize = 48;
 const DEFAULT_TIMEOUT_MS: u64 = 30_000;
 const SOLVER_WAIT: Duration = Duration::from_secs(105);
+/// A request that gets its turn with less time than this left is not worth sending.
+const LEAST_SEND_TIME: Duration = Duration::from_secs(5);
 const MAX_REDIRECTS: usize = 10;
+const CALLER_GAVE_UP: &str = "the app no longer waits for this request";
 
 fn fetch_semaphore() -> &'static Semaphore {
     static SEM: OnceLock<Semaphore> = OnceLock::new();
@@ -28,6 +31,32 @@ async fn acquire_fetch_permit() -> Result<SemaphorePermit<'static>, String> {
         .acquire()
         .await
         .map_err(|error| format!("semaphore: {error}"))
+}
+
+/// Waits in line for at most `limit`. A caller without one waits until it is its turn.
+async fn fetch_slot(line: &Semaphore, limit: Option<Duration>) -> Result<SemaphorePermit<'_>, String> {
+    let Some(limit) = limit else {
+        return line.acquire().await.map_err(|error| format!("semaphore: {error}"));
+    };
+    match tokio::time::timeout(limit, line.acquire()).await {
+        Ok(permit) => permit.map_err(|error| format!("semaphore: {error}")),
+        Err(_) => Err(format!("fetch queue timeout after {} ms", limit.as_millis())),
+    }
+}
+
+/// What a caller that waits this long can spend in line and still have time for its request.
+fn longest_in_line(caller_waits: Duration) -> Duration {
+    caller_waits.saturating_sub(LEAST_SEND_TIME).max(caller_waits / 2)
+}
+
+/// `limit`, cut to what is left until the caller gives up.
+fn time_left(limit: Duration, caller_until: Option<Instant>, now: Instant) -> Duration {
+    caller_until.map_or(limit, |until| limit.min(until.saturating_duration_since(now)))
+}
+
+/// Whether nobody waits for the answer any more, so sending the request again would do it behind the app's back.
+fn caller_gave_up(caller_until: Option<Instant>, now: Instant) -> bool {
+    caller_until.is_some_and(|until| now >= until)
 }
 
 async fn run_with_deadline<T>(
@@ -462,6 +491,8 @@ pub struct HarborFetchArgs {
     pub body: Option<String>,
     pub body_base64: Option<String>,
     pub timeout_ms: Option<u64>,
+    /// How long the caller waits for the answer, if it gives up at all.
+    pub caller_waits_ms: Option<u64>,
     pub response_type: Option<String>,
     pub max_response_bytes: Option<u64>,
     pub credential_handle: Option<String>,
@@ -536,10 +567,16 @@ pub async fn harbor_fetch(
         Duration::ZERO
     };
     let image_generation = crate::thumb_cache::generation();
-    let _permit = acquire_fetch_permit().await?;
+    let caller_waits = args.caller_waits_ms.map(Duration::from_millis);
+    let caller_until = caller_waits.map(|waits| Instant::now() + waits);
+    // A check someone may be solving for a text request goes on, since the next request profits from it.
+    let checked_later = can_open_solver(&args) && !can_recover_image(&args);
+    let run_until = if checked_later { None } else { caller_until };
+    let queue_limit = caller_waits.map(longest_in_line);
+    let _permit = fetch_slot(fetch_semaphore(), queue_limit).await?;
     let result = run_with_deadline(
-        timeout + solver_wait,
-        harbor_fetch_inner(app, args, image_generation, false, request_id),
+        time_left(timeout + solver_wait, run_until, Instant::now()),
+        harbor_fetch_inner(app, args, image_generation, false, caller_until, request_id),
     )
     .await;
 
@@ -551,6 +588,7 @@ async fn harbor_fetch_inner(
     args: HarborFetchArgs,
     image_generation: u64,
     retried: bool,
+    caller_until: Option<Instant>,
     request_id: uuid::Uuid,
 ) -> Result<HarborFetchResponse, String> {
     let return_asset = args.return_image_asset == Some(true);
@@ -616,7 +654,7 @@ async fn harbor_fetch_inner(
                         None,
                     )
                 {
-                    return login_and_retry(app, retry_args, image_generation, request_id).await;
+                    return login_and_retry(app, retry_args, image_generation, caller_until, request_id).await;
                 }
                 if (200..300).contains(&browser.status) {
                     crate::cf_solver::cf_clear_browser_failure(host);
@@ -783,7 +821,7 @@ async fn harbor_fetch_inner(
         };
         let mut req = client
             .request(current_method.clone(), request_url)
-            .timeout(timeout);
+            .timeout(time_left(timeout, caller_until, Instant::now()));
         for (k, v) in &headers {
             req = req.header(k.as_str(), v.as_str());
         }
@@ -1063,7 +1101,7 @@ async fn harbor_fetch_inner(
             response_headers.get("www-authenticate").map(String::as_str),
         )
     {
-        return login_and_retry(app, retry_args, image_generation, request_id).await;
+        return login_and_retry(app, retry_args, image_generation, caller_until, request_id).await;
     }
 
     // Binary responses encode even Cloudflare HTML error pages as Base64.
@@ -1131,8 +1169,14 @@ async fn harbor_fetch_inner(
                                 None,
                             )
                         {
-                            return login_and_retry(app, retry_args, image_generation, request_id)
-                                .await;
+                            return login_and_retry(
+                                app,
+                                retry_args,
+                                image_generation,
+                                caller_until,
+                                request_id,
+                            )
+                            .await;
                         }
                         if (200..300).contains(&browser.status) {
                             crate::cf_solver::cf_clear_browser_failure(host);
@@ -1173,12 +1217,16 @@ async fn harbor_fetch_inner(
                     ).await
                 };
                 match verification {
+                    Ok(()) if caller_gave_up(caller_until, Instant::now()) => {
+                        return Err(CALLER_GAVE_UP.to_string());
+                    }
                     Ok(()) => {
                         return Box::pin(harbor_fetch_inner(
                             app,
                             retry_args,
                             image_generation,
                             true,
+                            None,
                             request_id,
                         ))
                         .await;
@@ -1289,14 +1337,19 @@ async fn login_and_retry(
     app: tauri::AppHandle,
     args: HarborFetchArgs,
     image_generation: u64,
+    caller_until: Option<Instant>,
     request_id: uuid::Uuid,
 ) -> Result<HarborFetchResponse, String> {
     crate::cf_solver::cf_login_session(app.clone(), args.url.clone()).await?;
+    if caller_gave_up(caller_until, Instant::now()) {
+        return Err(CALLER_GAVE_UP.to_string());
+    }
     Box::pin(harbor_fetch_inner(
         app,
         args,
         image_generation,
         true,
+        None,
         request_id,
     ))
     .await
@@ -1634,6 +1687,7 @@ mod tests {
             body: None,
             body_base64: None,
             timeout_ms: Some(30_000),
+            caller_waits_ms: None,
             response_type: Some("base64".into()),
             max_response_bytes: Some(32 * 1024 * 1024),
             credential_handle: None,
@@ -1837,6 +1891,7 @@ mod tests {
             body: None,
             body_base64: None,
             timeout_ms: None,
+            caller_waits_ms: None,
             response_type: None,
             max_response_bytes: None,
             credential_handle: None,
@@ -2120,6 +2175,52 @@ mod tests {
         assert!(keeps("http://127.0.0.1:4567/api", "http://localhost:4567/api/"));
         assert!(!keeps("https://public.example/settings", "https://127.0.0.1/admin"));
         assert!(!keeps("http://192.168.1.10:11470/settings", "http://169.254.169.254/"));
+    }
+
+    #[tokio::test]
+    async fn a_fetch_waits_in_line_only_as_long_as_its_time_limit() {
+        let limit = std::time::Duration::from_millis(50);
+        let line = tokio::sync::Semaphore::new(1);
+        let busy = line.acquire().await.unwrap();
+        let waited = tokio::time::timeout(limit * 20, super::fetch_slot(&line, Some(limit))).await;
+        let error = waited.expect("still in line").err();
+        assert_eq!(error.as_deref(), Some("fetch queue timeout after 50 ms"));
+        let patient = tokio::time::timeout(limit * 4, super::fetch_slot(&line, None)).await;
+        assert!(patient.is_err(), "a caller without a limit keeps its place");
+        drop(busy);
+        assert!(super::fetch_slot(&line, Some(limit)).await.is_ok());
+        assert!(super::fetch_slot(&line, None).await.is_ok());
+    }
+
+    #[test]
+    fn a_short_wait_still_leaves_time_in_line() {
+        let seconds = std::time::Duration::from_secs;
+        for (waits, in_line) in [(35, 30), (10, 5), (6, 3), (0, 0)] {
+            assert_eq!(super::longest_in_line(seconds(waits)), seconds(in_line));
+        }
+    }
+
+    #[test]
+    fn a_fetch_that_waited_in_line_ends_with_its_caller() {
+        let seconds = std::time::Duration::from_secs;
+        let queued = std::time::Instant::now();
+        let until = Some(queued + seconds(35));
+        for (passed, left) in [(0, 30), (5, 30), (20, 15), (30, 5), (40, 0)] {
+            let now = queued + seconds(passed);
+            assert_eq!(super::time_left(seconds(30), until, now), seconds(left));
+            assert_eq!(super::time_left(seconds(30), None, now), seconds(30));
+        }
+    }
+
+    #[test]
+    fn a_solved_check_repeats_only_a_request_someone_waits_for() {
+        let seconds = std::time::Duration::from_secs;
+        let start = std::time::Instant::now();
+        let until = Some(start + seconds(35));
+        for (passed, gave_up) in [(0, false), (34, false), (35, true), (105, true)] {
+            assert_eq!(super::caller_gave_up(until, start + seconds(passed)), gave_up);
+            assert!(!super::caller_gave_up(None, start + seconds(passed)));
+        }
     }
 
     #[tokio::test]

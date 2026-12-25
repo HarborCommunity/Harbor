@@ -228,6 +228,16 @@ function base64ToBytes(value: string): Uint8Array {
   return bytes;
 }
 
+/** A header given twice arrives as "1, 0". One mark is enough to keep the limit. */
+function asksForPublicNetwork(value: string | null): boolean {
+  return (value ?? "").split(",").some((part) => /^(?:1|true)$/i.test(part.trim()));
+}
+
+/** How long the app waits for a native request before it gives up. */
+function callerWait(timeoutMs: number, allowImageChallenge = false): number {
+  return timeoutMs + (allowImageChallenge ? 110_000 : 5_000);
+}
+
 async function invokeHarborFetch(
   input: string,
   init?: RequestInit,
@@ -236,6 +246,7 @@ async function invokeHarborFetch(
   maxResponseBytes?: number,
   allowLocalNetwork = false,
   allowImageChallenge = false,
+  callerWaitsMs = callerWait(timeoutMs, allowImageChallenge),
 ): Promise<HarborFetchResponse> {
   countCrossing("harborFetch", input);
   const headers: Record<string, string> = {};
@@ -249,7 +260,7 @@ async function invokeHarborFetch(
         return;
       }
       if (k.toLowerCase() === SUBTITLE_PUBLIC_NETWORK_HEADER.toLowerCase()) {
-        publicNetworkOnly = v === "1" || v.toLowerCase() === "true";
+        publicNetworkOnly = asksForPublicNetwork(v);
         return;
       }
       headers[k] = v;
@@ -292,6 +303,7 @@ async function invokeHarborFetch(
       bodyBase64: binaryBody ? bytesToBase64(binaryBody) : undefined,
       timeoutMs: 30000,
       ...(timeoutMs === 30000 ? {} : { timeoutMs }),
+      callerWaitsMs,
       responseType,
       maxResponseBytes,
       credentialHandle,
@@ -307,7 +319,11 @@ async function invokeHarborFetch(
       recordBridge("harborFetch", input, Date.now() - started, "ok");
       return resp;
     },
-    (error: unknown) => {
+    (failure: unknown) => {
+      // The native side gives up in line just before the app would, so it reads as the same thing.
+      const error = String(failure).startsWith("fetch queue timeout")
+        ? new DOMException(String(failure), "TimeoutError")
+        : failure;
       recordBridge("harborFetch", input, Date.now() - started, bridgeOutcome(error));
       throw error;
     },
@@ -322,6 +338,7 @@ async function tauriHarborFetch(
   maxResponseBytes?: number,
   allowLocalNetwork = false,
   allowImageChallenge = false,
+  callerWaitsMs?: number,
 ): Promise<Response> {
   const resp = await invokeHarborFetch(
     input,
@@ -331,6 +348,7 @@ async function tauriHarborFetch(
     maxResponseBytes,
     allowLocalNetwork,
     allowImageChallenge,
+    callerWaitsMs,
   );
   const responseHeaders = new Headers(
     resp.headers ?? (resp.contentType ? { "content-type": resp.contentType } : {}),
@@ -361,7 +379,7 @@ export function safeFetchBase64(
   if (!isTauri) return null;
   const policyHeaders = new Headers(init?.headers as HeadersInit | undefined);
   if (
-    policyHeaders.get(SUBTITLE_PUBLIC_NETWORK_HEADER) === "1" &&
+    asksForPublicNetwork(policyHeaders.get(SUBTITLE_PUBLIC_NETWORK_HEADER)) &&
     !isSafeProviderSubtitleUrl(target)
   ) {
     return Promise.reject(new TypeError("blocked non-public provider subtitle target"));
@@ -379,7 +397,7 @@ export function safeFetchBase64(
       url: resp.url,
     }),
   );
-  return withDeadline(raw, init?.signal, timeoutMs + 5_000);
+  return withDeadline(raw, init?.signal, callerWait(timeoutMs));
 }
 
 function isIdempotent(method: string | undefined): boolean {
@@ -610,6 +628,10 @@ function directAttempt(
         credentialed ? { ...init, redirect: "error" } : init,
         undefined,
         Math.min(timeoutMs, left),
+        undefined,
+        false,
+        false,
+        left,
       ).then(
         (res) => {
           if (!credentialed || !isBlockPage(res)) return res;
@@ -643,7 +665,8 @@ function tauriStringFetch(input: string, init?: RequestInit, timeoutMs = 30000):
     countCrossing("direct", input);
     return directAttempt(directHost, input, init, timeoutMs);
   }
-  const deadlineMs = timeoutMs + 5_000;
+  const deadlineMs = callerWait(timeoutMs);
+  const started = Date.now();
   // A demoted (or otherwise not direct) credentialed API call keeps redirects refused on the
   // native bridge too, and plugin-http may not step around that policy.
   const lockedHost = credentialedDirectHost(input);
@@ -667,6 +690,7 @@ function tauriStringFetch(input: string, init?: RequestInit, timeoutMs = 30000):
     ? tauriHarborFetch(input, init, undefined, timeoutMs).catch((e: unknown) => {
         if (init?.signal?.aborted || isCancellation(e)) throw e;
         if (!shouldFallbackToPluginHttp(e, init)) throw e;
+        if (Date.now() - started >= deadlineMs) throw e;
         return pluginHttpFetch(input, init);
       })
     : tauriHarborFetch(input, init, undefined, timeoutMs);
@@ -743,7 +767,7 @@ export function safeFetchLocal(
           : materializeRequest(input, init).then((request) =>
               tauriHarborFetch(request.url, request.init, undefined, timeoutMs, undefined, local),
             );
-    return withDeadline(fetchPart, init?.signal, timeoutMs + 5_000);
+    return withDeadline(fetchPart, init?.signal, callerWait(timeoutMs));
   }
   if (typeof input === "string") return webStringFetch(input, init);
   if (input instanceof URL) return webStringFetch(input.href, init);
@@ -805,8 +829,10 @@ export function safeFetchBytes(
   allowImageChallenge = false,
 ): Promise<Response> {
   const target = typeof input === "string" ? input : input instanceof URL ? input.href : null;
-  const policyHeaders = new Headers(init?.headers as HeadersInit | undefined);
-  const publicNetworkOnly = policyHeaders.get(SUBTITLE_PUBLIC_NETWORK_HEADER) === "1";
+  const policyHeaders = new Headers(
+    init?.headers ?? (input instanceof Request ? input.headers : undefined),
+  );
+  const publicNetworkOnly = asksForPublicNetwork(policyHeaders.get(SUBTITLE_PUBLIC_NETWORK_HEADER));
   policyHeaders.delete(SUBTITLE_PUBLIC_NETWORK_HEADER);
   const cleanInit = init
     ? {
@@ -832,9 +858,10 @@ export function safeFetchBytes(
     return Promise.reject(new TrackerBlockedError(new URL(target).hostname));
   }
   return withDeadline(
+    // The native request takes the address limit from its header and never sends it on.
     tauriHarborFetch(
       target,
-      cleanInit,
+      init,
       "base64",
       timeoutMs,
       maxResponseBytes,
@@ -842,6 +869,6 @@ export function safeFetchBytes(
       allowImageChallenge,
     ),
     init?.signal,
-    timeoutMs + (allowImageChallenge ? 110_000 : 5_000),
+    callerWait(timeoutMs, allowImageChallenge),
   );
 }
