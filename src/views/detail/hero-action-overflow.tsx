@@ -191,6 +191,7 @@ export function HeroActionOverflow({
                   <SimklMenuItems
                     key={`simkl:${simkl.harborId}`}
                     harborId={simkl.harborId}
+                    title={meta.name}
                     type={simkl.type}
                     onAction={() => setMenu(null)}
                   />
@@ -199,6 +200,7 @@ export function HeroActionOverflow({
                   <AnilistMenuItems
                     key={`anilist:${anilist.harborId}`}
                     harborId={anilist.harborId}
+                    title={meta.name}
                     onAction={() => setMenu(null)}
                   />
                 )}
@@ -206,6 +208,7 @@ export function HeroActionOverflow({
                   <MalMenuItems
                     key={`mal:${mal.harborId}`}
                     harborId={mal.harborId}
+                    title={meta.name}
                     onAction={() => setMenu(null)}
                   />
                 )}

@@ -1,3 +1,4 @@
+import { confirmDialog } from "@/lib/dialog";
 import { useT } from "@/lib/i18n";
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { createPortal } from "react-dom";
@@ -95,7 +96,9 @@ export function EBookLocalDetailsEditor({ ebook, onClose, onSaved }: Props) {
     }
   };
 
-  const restore = () => {
+  const restore = async () => {
+    if (!(await confirmDialog(t("Reset book details? This removes your edits and custom cover."))))
+      return;
     try {
       resetLocalEBookDetails(ebook);
       onSaved();

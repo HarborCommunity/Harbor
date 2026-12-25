@@ -531,7 +531,9 @@ function TitlePage({
       {dialog === "facts" && detail && (
         <BpFactsDialog detail={detail} title={title} onClose={() => setDialog(null)} />
       )}
-      {activeTracker && <BpStatusDialog tracker={activeTracker} onClose={() => setDialog(null)} />}
+      {activeTracker && (
+        <BpStatusDialog tracker={activeTracker} title={title} onClose={() => setDialog(null)} />
+      )}
       {openAward && (
         <BpAwardDetailDialog
           type={openAward.type}

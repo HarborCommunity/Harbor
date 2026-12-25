@@ -1,3 +1,4 @@
+import { confirmDialog } from "@/lib/dialog";
 import {
   useCallback,
   useEffect,
@@ -3064,8 +3065,11 @@ export function HarborReader({
           direction={effectiveDirection}
           onChange={setEditing}
           onSave={() => storeAnnotation(editing)}
-          onDelete={() => {
-            setAnnotations(removeEBookAnnotation(profile, bookId, editing.id));
+          onDelete={async () => {
+            if (annotations.some((item) => item.id === editing.id)) {
+              if (!(await confirmDialog(t("Delete this annotation?")))) return;
+              setAnnotations(removeEBookAnnotation(profile, bookId, editing.id));
+            }
             setEditing(null);
           }}
           onClose={() => setEditing(null)}

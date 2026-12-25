@@ -73,7 +73,7 @@ export type BpTracker = {
   statusLabel: string | null;
   choices: BpTrackerChoice[];
   set: (id: string) => void;
-  remove: (() => void) | null;
+  remove: (() => Promise<boolean>) | null;
 };
 
 export function isBpAnime(meta: Meta): boolean {
@@ -120,12 +120,12 @@ function useBpSimkl(
     [target, status],
   );
 
-  const remove = useCallback(() => {
-    if (!target) return;
-    const prev = status;
+  const remove = useCallback(async () => {
+    if (target == null) return false;
+    await clearSimklStatus(target);
     setStatus(null);
-    void clearSimklStatus(target).catch(() => setStatus(prev));
-  }, [target, status]);
+    return true;
+  }, [target]);
 
   if (!isConnected || !enabled || !target) return null;
   const order = target.kind === "movie" ? MOVIE_STATUS_ORDER : SHOW_STATUS_ORDER;
@@ -180,14 +180,13 @@ function useBpAnilist(harborId: string, enabled: boolean): BpTracker | null {
     [mediaId, status],
   );
 
-  const remove = useCallback(() => {
-    if (entryId == null) return;
-    const prev = status;
+  const remove = useCallback(async () => {
+    if (entryId == null) return false;
+    if (!(await anilistDelete(entryId))) return false;
+    setEntryId(null);
     setStatus(null);
-    void anilistDelete(entryId)
-      .then(() => setEntryId(null))
-      .catch(() => setStatus(prev));
-  }, [entryId, status]);
+    return true;
+  }, [entryId]);
 
   if (!isConnected || !enabled || mediaId == null) return null;
   return {
@@ -238,12 +237,12 @@ function useBpMal(harborId: string, enabled: boolean): BpTracker | null {
     [malId, status],
   );
 
-  const remove = useCallback(() => {
-    if (malId == null) return;
-    const prev = status;
+  const remove = useCallback(async () => {
+    if (malId == null) return false;
+    if (!(await malDelete(malId))) return false;
     setStatus(null);
-    void malDelete(malId).catch(() => setStatus(prev));
-  }, [malId, status]);
+    return true;
+  }, [malId]);
 
   if (!isConnected || !enabled || malId == null) return null;
   return {
