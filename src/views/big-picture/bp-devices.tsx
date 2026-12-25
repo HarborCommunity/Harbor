@@ -11,6 +11,7 @@ import {
   forgetDevice,
   legacyServerPinned,
   normalizeServerUrl,
+  validServerAddress,
   serverHost,
   useDeviceCards,
   type DeviceCard,
@@ -49,6 +50,7 @@ function Action({
   pressed,
   autofocus,
   danger,
+  disabled,
   name,
 }: {
   label: ReactNode;
@@ -56,6 +58,7 @@ function Action({
   pressed?: boolean;
   autofocus?: boolean;
   danger?: boolean;
+  disabled?: boolean;
   name?: string;
 }) {
   return (
@@ -65,12 +68,15 @@ function Action({
       data-bp-chip
       data-bp-autofocus={autofocus ? "true" : undefined}
       data-device-action={name}
+      data-bp-disabled={disabled ? "true" : undefined}
+      aria-disabled={disabled}
       aria-pressed={pressed}
       onClick={() => {
+        if (disabled) return;
         SFX.click();
         onPress();
       }}
-      className={`flex h-[clamp(46px,6vh,64px)] min-w-0 shrink-0 items-center justify-center rounded-[var(--bp-r-sm)] border px-[clamp(16px,1.6vw,30px)] font-semibold ${
+      className={`aria-disabled:opacity-50 flex h-[clamp(46px,6vh,64px)] min-w-0 shrink-0 items-center justify-center rounded-[var(--bp-r-sm)] border px-[clamp(16px,1.6vw,30px)] font-semibold ${
         pressed
           ? "border-transparent bg-[var(--bp-on)]"
           : "border-[var(--bp-edge-2)] bg-[var(--bp-glass)]"
@@ -339,9 +345,10 @@ function DevicesPage() {
     );
   };
 
+  const url = normalizeServerUrl(address);
+  const valid = validServerAddress(address);
   const saveServer = () => {
-    const url = normalizeServerUrl(address);
-    if (!url) return;
+    if (!valid) return;
     update({ remoteStreamServerUrl: url });
     configureDevices({ useLegacyServer: true });
     closeForm();
@@ -450,8 +457,13 @@ function DevicesPage() {
                 onChange={setAddress}
                 onSubmit={saveServer}
               />
+              {url && !valid && (
+                <p role="status" className="text-danger">
+                  {t("Enter a valid server address.")}
+                </p>
+              )}
               <div data-bp-row className="flex">
-                <Action label={t("Add")} onPress={saveServer} />
+                <Action label={t("Add")} disabled={!valid} onPress={saveServer} />
               </div>
             </>
           )}

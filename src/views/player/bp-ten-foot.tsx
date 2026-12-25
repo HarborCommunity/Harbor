@@ -17,6 +17,8 @@ import { switchMediaServerQuality } from "@/lib/media-server/playback";
 import type { MediaServerQuality } from "@/lib/media-server/types";
 import { BpNativePicture } from "@/views/big-picture/bp-native-picture";
 import { useBpT } from "@/views/big-picture/bp-i18n";
+import { mapErrorSourceKey } from "@/lib/player/html5/error-map";
+import { describeSourceError } from "./source-error-card";
 import { BpConnecting } from "@/views/big-picture/player/bp-connecting";
 import { BpLeaveConfirm } from "@/views/big-picture/player/bp-leave-confirm";
 import { useBpPlayer } from "@/views/big-picture/player/bp-player-context";
@@ -42,8 +44,7 @@ export type BpTenFootProps = {
   rememberSubChoice: (t: SubChoiceInput | null | undefined) => void;
   metaImdbId: string | null;
   metaReleaseDate: string | null;
-  isLocalSrc: boolean;
-  sourceFailed: boolean;
+  failure?: { title: string; detail: string; back: string };
   loaderForceShow: boolean;
   engineStats: EngineStats | null;
   onCancelLoad: () => void;
@@ -302,7 +303,7 @@ function BpTenFoot(props: BpTenFootProps) {
         src={src}
         snap={snap}
         forceShow={props.loaderForceShow}
-        failed={props.sourceFailed && !props.isLocalSrc}
+        failure={props.failure}
         engineStats={props.engineStats}
         onCancel={props.onCancelLoad}
         onRetry={props.onLoaderRetry}
@@ -317,6 +318,18 @@ function BpTenFoot(props: BpTenFootProps) {
 // PlayerOverlayLayersProps is type-only and erases at compile time.
 export function BpTenFootLayer({ p }: { p: PlayerOverlayLayersProps }) {
   const { settings, update } = useSettings();
+  const t = useBpT();
+  const source = p.sourceError && !p.isLocalSrc ? describeSourceError(p.sourceError) : null;
+  const failure =
+    p.isLocalSrc && p.snap.errorCode != null
+      ? {
+          title: t("Couldn't open this file"),
+          detail: t(mapErrorSourceKey(p.snap.errorCode)),
+          back: t("Back to library"),
+        }
+      : source
+        ? { title: t(source.title), detail: t(source.detail), back: t("Choose another source") }
+        : undefined;
   const requestExit = () => {
     if (p.src.sportsDocked === false && !p.drawMode) {
       p.onBack();
@@ -344,12 +357,11 @@ export function BpTenFootLayer({ p }: { p: PlayerOverlayLayersProps }) {
       rememberSubChoice={p.rememberSubChoice}
       metaImdbId={p.resolvedImdbId}
       metaReleaseDate={p.src.meta.releaseDate ?? null}
-      isLocalSrc={p.isLocalSrc}
-      sourceFailed={p.sourceFailed}
+      failure={failure}
       loaderForceShow={p.swappingEp || p.swapResolvingKey != null}
       engineStats={p.engineStats ?? null}
       onCancelLoad={p.cancelToPicker}
-      onLoaderRetry={p.onLoaderRetry}
+      onLoaderRetry={source ? p.retrySource : p.onLoaderRetry}
       onLoaderShowingChange={p.setLoaderShowing}
       currentUrl={p.liveUrl}
       currentInfoHash={p.currentInfoHash ?? null}

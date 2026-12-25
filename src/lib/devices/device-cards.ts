@@ -127,6 +127,19 @@ export function normalizeServerUrl(raw: string): string {
   return /^https?:\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`;
 }
 
+export function validServerAddress(raw: string): boolean {
+  const address = raw.trim();
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(address) && !/^https?:\/\//i.test(address)) return false;
+  if (/^https?:/i.test(address) && !/^https?:\/\/[^/]/i.test(address)) return false;
+  if (/\s/.test(address) || address.startsWith("/")) return false;
+  try {
+    const url = new URL(normalizeServerUrl(address));
+    return !!url.hostname && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
 export function serverHost(url: string): string {
   try {
     return new URL(url).host;

@@ -549,6 +549,7 @@ export type PlayErrorCode =
   | "debrid-queue-unsupported"
   | "episode-unconfirmed"
   | "exact-file-unavailable"
+  | "home-server-playback"
   | "unknown-playback";
 
 type Translate = (key: string, vars?: Record<string, string | number>) => string;
@@ -723,6 +724,8 @@ export function translatePickerError(t: Translate, error: PickerError): string {
       );
     case "episode-unconfirmed":
       return t("Harbor couldn't find this episode's file in this source. Pick another source.");
+    case "home-server-playback":
+      return t("Could not play this copy. Try again or choose another source.");
     case "unknown-playback":
       return error.detail;
   }

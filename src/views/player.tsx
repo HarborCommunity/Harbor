@@ -1777,6 +1777,11 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     showVolumeFeedback(volumeRef.current, next);
   }, [showVolumeFeedback]);
 
+  const retrySource = () => {
+    clearSourceError();
+    openPicker(src.meta, src.episode, { autoPlay: true, queueItemId: src.queueItemId });
+  };
+
   const onLoaderRetry = useCallback(() => {
     const b = bridgeRef.current;
     if (b) {
@@ -1914,7 +1919,8 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     gif,
     clip,
     loaderActive,
-    sourceFailed: sourceError != null,
+    sourceError,
+    retrySource,
     playerShellId: settings.playerShellId,
     shellSnap,
     snapRef,
@@ -2193,17 +2199,14 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
           onExit={stopWatching}
         />
       )}
-      {sourceError && !docked && (
+      {sourceError && !docked && !tenFoot && (
         <SourceErrorCard
           error={sourceError}
           onChoose={() => {
             clearSourceError();
             openPicker(src.meta, src.episode, { autoPlay: false, queueItemId: src.queueItemId });
           }}
-          onRetry={() => {
-            clearSourceError();
-            openPicker(src.meta, src.episode, { autoPlay: true, queueItemId: src.queueItemId });
-          }}
+          onRetry={retrySource}
         />
       )}
       {!tenFoot && <LeaveConfirmModal />}
