@@ -77,7 +77,7 @@ function readStored(): void {
         const id = p && idOf(p);
         if (typeof id === "string" && typeof p.authKey === "string") {
           // Entries of older versions do not say whose they are.
-          queue.set(queueKey(p.authKey, id), { user: userOf(p.authKey), ...p });
+          queue.set(queueKey(p.authKey, id), { ...p, user: userOf(p.authKey) ?? p.user });
         }
       }
     }
@@ -101,7 +101,8 @@ function followSignIns(): void {
       (one, other) => Date.parse(one.at) - Date.parse(other.at),
     );
     queue.delete(key);
-    queue.set(nextKey, { ...pending, authKey: next.authKey, ...(plays.length > 0 && { plays }) });
+    const now = { authKey: next.authKey, user: userOf(next.authKey) };
+    queue.set(nextKey, { ...pending, ...now, ...(plays.length > 0 && { plays }) });
   }
 }
 
@@ -124,7 +125,7 @@ function ticksOf(item: LibraryItem | null | undefined): string | null {
 
 function enqueue(key: string, change: Pending, acknowledged = false): void {
   const existing = queue.get(key);
-  change.user ??= userOf(change.authKey);
+  change.user = userOf(change.authKey) ?? change.user;
   // It carries on a tick that already waits, so it also keeps what that tick started from.
   if (change.item && change.ticksBefore === undefined) {
     change.ticksBefore = existing?.item ? existing.ticksBefore : ticksOf(change.item);
@@ -317,6 +318,24 @@ export async function flushTitle(authKey: string, id: string, isNow = false): Pr
   await send(key, pending, isNow).catch(() => {});
   persist();
   return !queue.has(key);
+}
+
+/**
+ * Sends what waits of one title before a newer change of it, which would make it too old. False when
+ * the account is silent. What it refuses does not wait for ever in the way of the newer change.
+ */
+export async function sendOlder(authKey: string, id: string): Promise<boolean> {
+  load();
+  const key = queueKey(authKey, id);
+  let sent: Pending | undefined;
+  let isAnswered = true;
+  // What is noted meanwhile is older too.
+  for (let next = queue.get(key); isAnswered && next && next !== sent; next = queue.get(key)) {
+    sent = next;
+    isAnswered = await send(key, next).catch(() => true);
+  }
+  persist();
+  return isAnswered;
 }
 
 /** Resolves false when the account does not say what it has, and fails when it takes no change. */

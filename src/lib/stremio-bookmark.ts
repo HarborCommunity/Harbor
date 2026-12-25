@@ -1,7 +1,7 @@
 import { isNuvioProviderActive } from "@/lib/active-profile-id";
 import { libraryGetOneStrict, libraryPut, type LibraryItem } from "@/lib/stremio";
 import { withItemLock } from "@/lib/stremio-item-lock";
-import { flushTitle } from "@/lib/stremio-write-queue";
+import { sendOlder } from "@/lib/stremio-write-queue";
 
 /**
  * Changes the record of a title when it is its turn, and fails when Stremio does not take that.
@@ -16,8 +16,7 @@ async function changeBookmark(
   if (isNuvioProviderActive()) return;
   await withItemLock(id, async () => {
     assertCurrent?.();
-    // What waits is older than this change, so afterwards it would not be taken any more.
-    if (!(await flushTitle(authKey, id))) throw new Error("stremio: an older change still waits");
+    if (!(await sendOlder(authKey, id))) throw new Error("stremio: an older change still waits");
     const item = change(await libraryGetOneStrict(authKey, id), new Date().toISOString());
     if (item) await libraryPut(authKey, item);
   });

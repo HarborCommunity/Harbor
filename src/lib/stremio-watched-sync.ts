@@ -1,6 +1,6 @@
 import type { Meta } from "@/lib/cinemeta";
 import { libraryGetOneStrict, type LibraryItem } from "@/lib/stremio";
-import { cloudLibraryPut, flushTitle } from "@/lib/stremio-write-queue";
+import { cloudLibraryPut, sendOlder } from "@/lib/stremio-write-queue";
 import { decodeWatchedEpisodes, encodeWatchedEpisodes } from "@/lib/stremio-watched";
 import { withItemLock } from "@/lib/stremio-item-lock";
 import { isMovieWatchedLocal } from "@/lib/movie-watched";
@@ -141,8 +141,7 @@ async function putWithState(
 ): Promise<boolean> {
   if (isNuvioProviderActive()) return true;
   return withItemLock(canonicalId, async () => {
-    // A place that waits is older than this change, so afterwards it would not be taken any more.
-    if (!(await flushTitle(authKey, canonicalId))) return false;
+    if (!(await sendOlder(authKey, canonicalId))) return false;
     let base: LibraryItem | null;
     try {
       base = await libraryGetOneStrict(authKey, canonicalId);

@@ -71,7 +71,7 @@ function fixture(initial: LibraryItem | null) {
     "@/lib/active-profile-id": { isNuvioProviderActive: () => false },
     "@/lib/stremio": stremio,
     "@/lib/stremio-item-lock": { withItemLock: (_id: string, change: () => unknown) => change() },
-    "@/lib/stremio-write-queue": { flushTitle: async () => true },
+    "@/lib/stremio-write-queue": { sendOlder: async () => true },
   });
   const api = { ...stremio, ...bookmark };
   const history = load("src/views/library/history-merge.ts", {

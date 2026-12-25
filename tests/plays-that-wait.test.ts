@@ -8,6 +8,7 @@ import type { Play } from "../src/lib/stremio-play-record.ts";
 const { removeStremioBookmark, saveStremioBookmark } =
   await import("../src/lib/stremio-bookmark.ts");
 const { stremioSessionKey } = await import("../src/lib/stremio-session.ts");
+const { markMovieWatchedStremio } = await import("../src/lib/stremio-watched-sync.ts");
 const { cloudClearPosition, cloudLibraryPut, flushTitle, flushWriteQueue, notePlay } =
   await import("../src/lib/stremio-write-queue.ts");
 
@@ -266,16 +267,89 @@ for (const [kept, change] of [
     assert.equal(inAccount(library).timeOffset, 600_000);
   });
 
-test("a title is not kept while what was played of it is refused", async () => {
+/** Something waits that Stremio will never take. */
+async function refusedForGood(before: ReturnType<typeof record>) {
+  const library = stremioLibrary(before);
+  first(async (address, { changes }) => {
+    const { watched } = (changes?.[0] as unknown as LibraryItem)?.state ?? {};
+    return address.endsWith("/datastorePut") && watched === "broken" ? refusal() : undefined;
+  });
+  const ticked = record(-1, { watched: "broken" }) as unknown as LibraryItem;
+  await cloudLibraryPut("made-up", ticked, { ticksBefore: "tt1:1:3:3:some-ticks" });
+  assert.equal(waits(), true);
+  return library;
+}
+
+test("a title is kept although Stremio refuses what waits of it", async () => {
+  const library = await refusedForGood(record(-60, {}, { removed: true, temp: true }));
+  await saveStremioBookmark("made-up", "tt1", { name: "One" });
+  assert.equal(library.items.get("tt1")!.removed, false);
+  await flushWriteQueue();
+  assert.equal(waits(), false);
+});
+
+test("a film is marked although Stremio refuses what waits of it", async () => {
+  const library = await refusedForGood(record(-60, { flaggedWatched: 0, timesWatched: 0 }));
+  const one = { id: "tt1", type: "movie", name: "One" } as const;
+  await markMovieWatchedStremio("made-up", one, "tt1", true);
+  assert.equal(inAccount(library).flaggedWatched, 1);
+});
+
+test("a title is not kept while Stremio is silent about what waits of it", async () => {
   const library = stremioLibrary(record(-60, {}, { removed: true, temp: true }));
   await away(library, () => notePlay("made-up", play(0)));
-  let refusals = 1;
-  first(async (address) =>
-    address.endsWith("/datastorePut") && refusals-- > 0 ? refusal() : undefined,
-  );
+  let hiccups = 1;
+  first(async () => {
+    if (hiccups-- > 0) throw new TypeError("Failed to fetch");
+  });
   await assert.rejects(saveStremioBookmark("made-up", "tt1", { name: "One" }));
-  assert.equal(library.items.get("tt1")!.removed, true);
-  assert.equal(waits(), true);
+  assert.deepEqual([library.items.get("tt1")!.removed, waits()], [true, true]);
+});
+
+test("a title is kept, and what is played of it at that moment is not lost", async () => {
+  const library = stremioLibrary(record(-60, {}, { removed: true, temp: true }));
+  await away(library, () => notePlay("made-up", play(-1, over)));
+  let isNoted = false;
+  first(async () => {
+    if (!isNoted) notePlay("made-up", play(0, { videoId: "tt1:1:5" }));
+    isNoted = true;
+  });
+  await saveStremioBookmark("made-up", "tt1", { name: "One" });
+  assert.equal(library.items.get("tt1")!.removed, false);
+  const { video_id, timesWatched } = inAccount(library);
+  assert.deepEqual([video_id, timesWatched], ["tt1:1:5", 4]);
+});
+
+test("whose a sign-in is can be known at the next start only", async () => {
+  const library = stremioLibrary();
+  live("one");
+  signIn("made-up", "one", "stremio:made-up");
+  await away(library, () => notePlay("made-up", play(0)));
+  signIn("made-up", "one", "anna");
+  library.answers = false;
+  await nextDay();
+  assert.equal(line()[0].user, "anna");
+});
+
+test("once it is known whose a sign-in is, what waits goes to nobody else", async () => {
+  for (const [key, user] of [
+    ["made-up", "anna"],
+    ["next", "anna"],
+  ]) {
+    const library = stremioLibrary();
+    live("one");
+    signIn("made-up", "one", "stremio:made-up");
+    await away(library, () => notePlay("made-up", play(0)));
+    signIn(key, "one", user);
+    await away(library, () => key === "made-up" && notePlay(key, play(1)));
+    ends(key);
+    signIn("another", "one", "ben");
+    await flushWriteQueue();
+    assert.deepEqual([library.items.size, waits()], [0, true]);
+    signIn("again", "one", "anna");
+    await flushWriteQueue();
+    assert.deepEqual([library.items.size, waits()], [1, false]);
+  }
 });
 
 test("a title is kept, also when what was played of it is sent at that moment", async () => {
