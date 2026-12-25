@@ -1878,8 +1878,15 @@ export function useScrollMemory(
   hideUntilRestored: boolean = false,
   {
     followLayout = false,
+    rowsArriveLater = false,
     sceneActive = active,
-  }: { followLayout?: boolean; sceneActive?: boolean } = {},
+  }: {
+    followLayout?: boolean;
+    /** A catalog page. Rebuilt, it has only a few rows at first, and the spot to
+     * return to can be on one that is still loading. */
+    rowsArriveLater?: boolean;
+    sceneActive?: boolean;
+  } = {},
 ) {
   const { rememberScroll, recallScroll, registerScrollSave } = useViewActions();
   const { settings } = useSettings();
@@ -1923,7 +1930,8 @@ export function useScrollMemory(
     const initialHeight = initialSnap && !startsAtTop ? el.clientHeight : undefined;
     let restoring = initialSnap != null;
     let gesturesFrom = restoring && !startsAtTop ? performance.now() + OPENING_MS : 0;
-    let following = followLayout && restoring && !startsAtTop;
+    const awaitsRows = rowsArriveLater && !isTvBuild();
+    let following = (followLayout || awaitsRows) && restoring && !startsAtTop;
     const previousOverflowAnchor = following ? el.style.overflowAnchor : "";
     let followSettleId: number | undefined;
     let followDeadline: number | undefined;
@@ -2150,10 +2158,13 @@ export function useScrollMemory(
       // a different scroll anchor. Release the viewport on input or after layout settles.
       el.style.overflowAnchor = "none";
       if (observedContent) ro.observe(observedContent);
-      followDeadline = window.setTimeout(() => {
-        stopFollowing();
-        tryRestore(true);
-      }, 2200);
+      followDeadline = window.setTimeout(
+        () => {
+          stopFollowing();
+          tryRestore(true);
+        },
+        awaitsRows ? 6000 : 2200,
+      );
       el.addEventListener("wheel", cancelFollow, { passive: true });
       el.addEventListener("pointerdown", cancelFollow, { passive: true });
       el.addEventListener("touchstart", cancelFollow, { passive: true });
@@ -2190,6 +2201,7 @@ export function useScrollMemory(
     registerScrollSave,
     hideUntilRestored,
     followLayout,
+    rowsArriveLater,
   ]);
 }
 

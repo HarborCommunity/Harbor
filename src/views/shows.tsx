@@ -81,7 +81,7 @@ export function Shows({ active = true }: { active?: boolean }) {
     rowsRef.current = rows;
   }, [rows]);
 
-  useScrollMemory("shows", scrollRef, active);
+  useScrollMemory("shows", scrollRef, active, false, { rowsArriveLater: true });
 
   useEffect(() => {
     if (!authKey) {

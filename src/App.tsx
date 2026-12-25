@@ -570,6 +570,8 @@ function useViewPreloader(tmdbKey: string, suspended = false) {
 // Allow a short return from a child page before unmounting its parent view.
 const IDLE_EVICT_MS = 10 * 1000;
 const PRESSURE_EVICT_MS = 1500;
+// Back leads to these pages, so rebuilding one is something the viewer waits for.
+const STACKED_EVICT_MS = 5 * 60 * 1000;
 const UI_SCALE_MIN = 0.8;
 const UI_SCALE_MAX = 1.6;
 const UI_SCALE_STEP = 0.05;
@@ -604,7 +606,7 @@ function AfterFirstPaint({ children, delayMs = 0 }: { children: ReactNode; delay
   return ready ? <>{children}</> : null;
 }
 
-function useIdleEvict(active: boolean, pin = false, keepInactive = true): boolean {
+function useIdleEvict(active: boolean, pin = false, keepInactive = true, stacked = false): boolean {
   const visible = active || pin;
   const [alive, setAlive] = useState(visible);
   const retained = visible || (keepInactive && alive);
@@ -619,13 +621,14 @@ function useIdleEvict(active: boolean, pin = false, keepInactive = true): boolea
     let timer: ReturnType<typeof setTimeout>;
     const unsubscribe = subscribeMemoryPressure((pressure) => {
       clearTimeout(timer);
-      timer = setTimeout(() => setAlive(false), pressure ? PRESSURE_EVICT_MS : IDLE_EVICT_MS);
+      const idle = stacked ? STACKED_EVICT_MS : IDLE_EVICT_MS;
+      timer = setTimeout(() => setAlive(false), pressure ? PRESSURE_EVICT_MS : idle);
     });
     return () => {
       unsubscribe();
       clearTimeout(timer);
     };
-  }, [retained, visible]);
+  }, [retained, visible, stacked]);
   return retained;
 }
 
@@ -634,13 +637,16 @@ function useIdleEvict(active: boolean, pin = false, keepInactive = true): boolea
 function CatalogLifetime({
   active,
   keepInactive,
+  stacked = false,
   children,
 }: {
   active: boolean;
   keepInactive: boolean;
+  /** The page is below the current one, so Back returns to it. */
+  stacked?: boolean;
   children: ReactNode;
 }) {
-  return useIdleEvict(active, false, keepInactive) ? children : null;
+  return useIdleEvict(active, false, keepInactive, stacked) ? children : null;
 }
 
 function HarborMouseCursor() {
@@ -2263,6 +2269,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
             <CatalogLifetime
               active={homeTop}
               keepInactive={mobilePreview || homeStacked || keepHomeData}
+              stacked={homeStacked && !isTvBuild()}
             >
               {!skipStandardHome && (
                 <div {...parkLayerProps(homeTop, keepHomeData || settingsOverHome)}>
@@ -2283,7 +2290,11 @@ function Shell({ onReady }: { onReady?: () => void }) {
                 </Suspense>
               </div>
             )}
-            <CatalogLifetime active={animeTop} keepInactive={stackKinds.includes("anime")}>
+            <CatalogLifetime
+              active={animeTop}
+              keepInactive={stackKinds.includes("anime")}
+              stacked={!isTvBuild()}
+            >
               <div {...layerProps(animeTop)}>
                 <Suspense fallback={null}>
                   <AnimeView active={animeTop} />
@@ -2293,6 +2304,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
             <CatalogLifetime
               active={discoverTop}
               keepInactive={mobilePreview || stackKinds.includes("discover")}
+              stacked={stackKinds.includes("discover") && !isTvBuild()}
             >
               <div {...parkLayerProps(discoverTop)}>
                 <Suspense fallback={null}>
@@ -2302,7 +2314,11 @@ function Shell({ onReady }: { onReady?: () => void }) {
                 </Suspense>
               </div>
             </CatalogLifetime>
-            <CatalogLifetime active={catalogsTop} keepInactive={stackKinds.includes("catalogs")}>
+            <CatalogLifetime
+              active={catalogsTop}
+              keepInactive={stackKinds.includes("catalogs")}
+              stacked={!isTvBuild()}
+            >
               <div {...layerProps(catalogsTop)}>
                 <Suspense fallback={null}>
                   <Profiled id="view.catalogs">
@@ -2342,7 +2358,11 @@ function Shell({ onReady }: { onReady?: () => void }) {
                 </Suspense>
               </div>
             )}
-            <CatalogLifetime active={moviesTop} keepInactive={stackKinds.includes("movies")}>
+            <CatalogLifetime
+              active={moviesTop}
+              keepInactive={stackKinds.includes("movies")}
+              stacked={!isTvBuild()}
+            >
               <div {...layerProps(moviesTop)}>
                 <Suspense fallback={null}>
                   <Profiled id="view.movies">
@@ -2358,7 +2378,11 @@ function Shell({ onReady }: { onReady?: () => void }) {
                 </Suspense>
               </div>
             )}
-            <CatalogLifetime active={showsTop} keepInactive={stackKinds.includes("shows")}>
+            <CatalogLifetime
+              active={showsTop}
+              keepInactive={stackKinds.includes("shows")}
+              stacked={!isTvBuild()}
+            >
               <div {...layerProps(showsTop)}>
                 <Suspense fallback={null}>
                   <Shows active={showsTop} />

@@ -597,7 +597,7 @@ export function AnimeView({ active = true }: { active?: boolean }) {
   }, [addonRows, settings.hideContent.adult]);
 
   const scrollRef = useRef<HTMLElement>(null);
-  useScrollMemory("anime", scrollRef, active);
+  useScrollMemory("anime", scrollRef, active, false, { rowsArriveLater: true });
   const animeCollections = useCollectionRowsForPage("anime");
   const pinnedRows = usePinnedCatalogRows("anime");
 

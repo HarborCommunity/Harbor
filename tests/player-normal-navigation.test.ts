@@ -517,6 +517,7 @@ test("catalog stays mounted behind detail but unmounts on a sidebar root switch"
     "subscribeMemoryPressure",
     "IDLE_EVICT_MS",
     "PRESSURE_EVICT_MS",
+    "STACKED_EVICT_MS",
     "setTimeout",
     "clearTimeout",
     output + "\nreturn CatalogLifetime;",
@@ -532,6 +533,7 @@ test("catalog stays mounted behind detail but unmounts on a sidebar root switch"
     },
     10000,
     1500,
+    300000,
     (callback: () => void, ms: number) => {
       timers.set(ms, callback);
       return ms;
@@ -558,6 +560,7 @@ test("catalog stays mounted behind detail but unmounts on a sidebar root switch"
     return jsx.jsx(CatalogLifetime, {
       active: view.topKind === "movies",
       keepInactive: view.stackKinds.includes("movies"),
+      stacked: true,
       children: jsx.jsx(Catalog, {}),
     });
   }
@@ -572,7 +575,7 @@ test("catalog stays mounted behind detail but unmounts on a sidebar root switch"
     assert.ok(original);
     await React.act(() => view.openMeta({ id: "tt1", name: "Fixture", type: "movie" }));
     assert.equal(document.querySelector("#catalog"), original);
-    assert.deepEqual([...timers.keys()], [10000]);
+    assert.deepEqual([...timers.keys()], [300000], "Back leads here, so it stays longer");
     pressure?.(true);
     assert.deepEqual([...timers.keys()], [1500]);
     await React.act(() => view.goBack());
@@ -585,7 +588,7 @@ test("catalog stays mounted behind detail but unmounts on a sidebar root switch"
     assert.equal(mounts, 2);
     await React.act(() => view.openMeta({ id: "tt2", name: "Fixture", type: "movie" }));
     const beforeEviction = renders;
-    await React.act(() => timers.get(10000)?.());
+    await React.act(() => timers.get(300000)?.());
     assert.equal(renders, beforeEviction, "eviction should only render the catalog boundary");
     assert.equal(document.querySelector("#catalog"), null);
     assert.equal(timers.size, 0);

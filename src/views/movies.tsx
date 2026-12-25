@@ -46,7 +46,7 @@ export function Movies({ active = true }: { active?: boolean }) {
     rowsRef.current = rows;
   }, [rows]);
 
-  useScrollMemory("movies", scrollRef, active);
+  useScrollMemory("movies", scrollRef, active, false, { rowsArriveLater: true });
 
   useEffect(() => {
     let cancelled = false;

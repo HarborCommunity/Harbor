@@ -1062,6 +1062,21 @@ html[data-harbor-phone-layout] [data-episode-detail-stills] {
     align-items: flex-start;
   }
 
+  /* Desktop puts these in the right-hand corner. Here they follow the left-aligned copy. */
+  [data-mobile-chrome] [data-detail-awards],
+  [data-mobile-chrome] [data-detail-awards] [data-hero-awards] {
+    align-items: flex-start;
+  }
+
+  [data-mobile-chrome] [data-detail-awards] :is(button, div) {
+    text-align: start;
+  }
+
+  [data-mobile-chrome] [data-detail-awards] > *,
+  [data-mobile-chrome] [data-detail-awards] [data-hero-awards] > * {
+    padding-inline-start: 0;
+  }
+
   [data-mobile-chrome] [data-mobile-grid-content] {
     padding: 76px 16px 0;
   }

@@ -198,7 +198,7 @@ const HomeActive = createContext(true);
 
 export function Home({ active = true, ...props }: HomeProps) {
   const scrollRef = useRef<HTMLElement>(null);
-  useScrollMemory("home", scrollRef, active);
+  useScrollMemory("home", scrollRef, active, false, { rowsArriveLater: true });
 
   const homeResetTick = useHomeResetTick();
   useEffect(() => {
