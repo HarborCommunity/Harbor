@@ -969,7 +969,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
         window.requestAnimationFrame(fireScrollTop);
         window.setTimeout(fireScrollTop, 60);
       }
-      if (v === "devices" || v === "downloads" || v === "settings") {
+      if (v === "devices" || v === "downloads" || v === "settings" || v === "wrapped") {
         setNavStack((s) => (s[s.length - 1].kind === v ? s : pushFrame(s, { kind: v })));
         return;
       }

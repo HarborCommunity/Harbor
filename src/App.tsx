@@ -35,6 +35,7 @@ import { sceneHomeEnabled, supportsSceneTheme, SuspendScene } from "@/lib/scene/
 import { StandardHome } from "@/views/home/standard-home";
 import { startIdleAway } from "@/lib/social/idle-away";
 import { hasInPageBack, requestAppBack, subscribeInPageBack } from "@/lib/app-back";
+import { closeTopBackLayer, topBackLayer, watchBackLayers } from "@/lib/back-layer";
 import { FloatingBack } from "@/chrome/floating-back";
 import { ensureStaticHeroArt } from "@/lib/providers/anime-hero-art-static";
 import { ensureCuratedLogos } from "@/lib/curated-logos";
@@ -218,6 +219,9 @@ import {
   useKeyboardNavigation,
   tvFocus,
   focusTvPageDefault,
+  focusTvPageReturn,
+  setTvPage,
+  tvPageReturning,
   isVisible,
 } from "@/lib/keyboard-navigation";
 import { enterBigPicture, useBigPictureActive, useBigPictureReturn } from "@/lib/big-picture";
@@ -1252,28 +1256,32 @@ function Shell({ onReady }: { onReady?: () => void }) {
     };
     const sync = () => {
       // Tabs such as Manga keep their own pages, which are not in the view stack.
-      if (!bpBack && !searchOpen && !canGoBack && !hasInPageBack()) return stop();
+      if (!bpBack && !searchOpen && !canGoBack && !hasInPageBack() && !topBackLayer())
+        return stop();
       listener ??= onBackButtonPress(() => {
         if (bpBack) void import("@/views/big-picture/bp-back").then(({ runBpBack }) => runBpBack());
-        else if (searchOpen) setSearchOpen(false);
-        else requestAppBack(canGoBack || hasBackHandlers(), goBack);
+        else {
+          const leave = () => {
+            if (searchOpen) setSearchOpen(false);
+            else requestAppBack(canGoBack || hasBackHandlers(), goBack);
+          };
+          if (!closeTopBackLayer(leave)) leave();
+        }
       });
       void listener.catch(() => {});
     };
     sync();
     const unsubscribe = subscribeInPageBack(sync);
+    const unwatch = watchBackLayers(sync);
     return () => {
       unsubscribe();
+      unwatch();
       stop();
     };
   }, [touchApp, bigPicture, player, picker, canGoBack, goBack, searchOpen, setSearchOpen]);
 
   const handleTvBack = useCallback(() => {
-    if (canGoBack || topKind !== "home" || hasBackHandlers()) {
-      goBack();
-      return true;
-    }
-    return false;
+    return requestAppBack(canGoBack || topKind !== "home" || hasBackHandlers(), goBack);
   }, [goBack, canGoBack, topKind]);
 
   const handleTvBackToNav = useCallback(() => {
@@ -1335,6 +1343,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
   useEffect(() => {
     if (!settings.tvNavigation || searchOpen || topKind === "player" || picker || bigPicture)
       return;
+    setTvPage(`${topKind}:${meta?.id ?? ""}`);
     const active = document.activeElement;
     const webOS = isTvBuild();
     if (
@@ -1353,6 +1362,14 @@ function Shell({ onReady }: { onReady?: () => void }) {
         return;
       }
       if (webOS && current instanceof HTMLElement && current !== document.body) current.blur();
+      // The page may still be filling in, so the control it was left through gets half a second.
+      if (tvPageReturning()) {
+        if (focusTvPageReturn(attempts >= 5)) return;
+        if (attempts++ < 5) {
+          timerId = window.setTimeout(tryFocus, 100);
+          return;
+        }
+      }
       focusTvPageDefault();
       const after = document.activeElement;
       if (

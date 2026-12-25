@@ -1290,8 +1290,13 @@ html[data-harbor-phone-layout] [data-episode-detail-stills] {
   scroll-padding-block-end: var(--harbor-phone-scroll-end);
 }
 
+/* Held above the tab bar this strip covered the settings behind it, and its buttons ran
+   off the side, so on a phone it closes the page instead. */
 [data-mobile-chrome] .hset-main > .hset-footer {
-  inset-block-end: var(--harbor-phone-nav-height);
+  position: static;
+  flex-wrap: wrap;
+  block-size: auto;
+  padding-block: 12px;
 }
 
 .mobile-settings-subtabs {

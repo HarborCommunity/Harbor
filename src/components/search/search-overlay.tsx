@@ -43,6 +43,7 @@ import { useFrozenBackdrop } from "@/lib/scene/scene-page";
 import { useSettings } from "@/lib/settings";
 import { isMobilePhoneLayout } from "@/lib/platform";
 import { pushBackHandler } from "@/lib/back-intercept";
+import { topBackLayer } from "@/lib/back-layer";
 import { useExitPresence } from "@/lib/use-exit-presence";
 import { useWindowFullscreen } from "@/lib/use-window-fullscreen";
 import { isMagnetInput, isDirectVideoUrl } from "@/lib/torrent/magnet";
@@ -231,6 +232,8 @@ export function SearchOverlay() {
     const onKey = (e: KeyboardEvent) => {
       if (document.activeElement?.closest("[data-harbor-context-layer]")) return;
       if (e.key !== "Escape") return;
+      // A guide or picker opened from Search closes first and leaves Search open.
+      if (topBackLayer()?.matches("[data-search-overlay]") === false) return;
       e.preventDefault();
       e.stopPropagation();
       handleModalClose();
@@ -413,7 +416,7 @@ export function SearchOverlay() {
       addonPills.filter((addon) => addon.count > 0).length >=
       2;
   const visibleTopMatch = mediaFilter === "all" && !personMatch ? currentResults?.topMatch : null;
-  const includeOtherResults = !mobile || mediaFilter === "all";
+  const includeOtherResults = mediaFilter === "all";
 
   return createPortal(
     <div
@@ -515,9 +518,9 @@ export function SearchOverlay() {
                     pushExplore({ kind: "person", id: personMatch.id, name: personMatch.name });
                     return;
                   }
-                  if (currentResults?.topMatch) {
+                  if (visibleTopMatch) {
                     e.preventDefault();
-                    const meta = currentResults.topMatch.meta;
+                    const meta = visibleTopMatch.meta;
                     commit();
                     openMeta(meta);
                   }

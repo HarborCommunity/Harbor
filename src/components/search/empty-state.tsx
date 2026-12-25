@@ -397,9 +397,13 @@ export function EmptyState({
               <span
                 key={q}
                 data-search-recent-chip
-                className="group inline-flex items-center gap-1 rounded-full border border-edge-soft bg-elevated/60 ps-3.5 pe-1.5 text-[13.5px] text-ink-muted transition-colors hover:border-edge hover:text-ink"
+                className="group inline-flex max-w-full items-center gap-1 rounded-full border border-edge-soft bg-elevated/60 ps-3.5 pe-1.5 text-[13.5px] text-ink-muted transition-colors hover:border-edge hover:text-ink"
               >
-                <button onClick={() => setQuery(q)} className="h-10 py-2 pe-1">
+                <button
+                  onClick={() => setQuery(q)}
+                  title={q.length > 40 ? q : undefined}
+                  className="h-10 min-w-0 max-w-[28rem] truncate py-2 pe-1"
+                >
                   {q}
                 </button>
                 <button
@@ -408,7 +412,7 @@ export function EmptyState({
                     removeRecent(q);
                   }}
                   aria-label={t("Remove {name}", { name: q })}
-                  className="ms-0.5 flex h-7 w-7 items-center justify-center rounded-full text-ink-subtle transition-colors hover:bg-canvas/60 hover:text-ink"
+                  className="ms-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-subtle transition-colors hover:bg-canvas/60 hover:text-ink"
                 >
                   <X size={12} strokeWidth={2.4} />
                 </button>

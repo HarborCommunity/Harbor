@@ -4,6 +4,7 @@ import { isTvBuild } from "@/lib/platform";
 import { SFX } from "@/lib/sfx";
 import { isModalOverlayOpen, modalOverlayClose } from "@/lib/modal-overlay";
 import { stableCardNavigationRect } from "@/lib/poster-backdrop-expansion";
+import { closeTopBackLayer, isRelayedEscape } from "./back-layer";
 import { modalSelector, navigationSurfaces } from "./keyboard-navigation/surfaces";
 import { adjacentPoster } from "./keyboard-navigation/poster-grid";
 import { centerWebOsShelf, revealWebOsCard } from "./keyboard-navigation/webos-scroll";
@@ -647,6 +648,71 @@ export function focusNavChrome() {
   if (target) {
     focusElement(target, isInTopChrome(target) ? "none" : "center");
   }
+}
+
+type Opened = { tag: string; label: string; x: number; y: number };
+// The control each page was left through. A page is rebuilt on the way back, so the
+// element itself is gone and its name and place have to find the new one.
+const openedFrom = new Map<string, Opened>();
+let currentPage = "";
+let returning = false;
+
+const labelOf = (el: HTMLElement) =>
+  (el.getAttribute("aria-label") || el.textContent || "").trim().slice(0, 120);
+
+function noteOpened(target: EventTarget | null): void {
+  const el = target instanceof Element ? target.closest<HTMLElement>(SELECTOR) : null;
+  if (!el || !currentPage || zoneOf(el) !== "content") return;
+  const label = labelOf(el);
+  const r = el.getBoundingClientRect();
+  if (label) openedFrom.set(currentPage, { tag: el.tagName, label, x: r.left, y: r.top });
+}
+
+/** Names the page on screen, so coming back to it can return to the control that left it. */
+export function setTvPage(key: string): void {
+  if (key === currentPage) return;
+  returning = openedFrom.has(key);
+  currentPage = key;
+}
+
+const isOnScreen = (el: HTMLElement) => {
+  const r = el.getBoundingClientRect();
+  return r.bottom > 0 && r.top < window.innerHeight && r.right > 0 && r.left < window.innerWidth;
+};
+
+/** Whether the page still waits for the control it was left through. */
+export function tvPageReturning(): boolean {
+  return returning && hasTvNavigationIntent && !getTopFocusScope();
+}
+
+/**
+ * Focuses the control this page was left through. Scroll restoration has already put
+ * it on screen, so this never scrolls. `settled` accepts the nearest visible control,
+ * once the page has had time to fill in.
+ */
+export function focusTvPageReturn(settled: boolean): boolean {
+  const from = openedFrom.get(currentPage);
+  if (!from) return false;
+  let match: HTMLElement | null = null;
+  let near: HTMLElement | null = null;
+  let matchAt = Infinity;
+  let nearAt = Infinity;
+  for (const el of document.querySelectorAll<HTMLElement>(SELECTOR)) {
+    if (zoneOf(el) !== "content" || !isOnScreen(el) || !isVisible(el)) continue;
+    const r = el.getBoundingClientRect();
+    const distance = Math.abs(r.left - from.x) + Math.abs(r.top - from.y);
+    if (el.tagName === from.tag && labelOf(el) === from.label) {
+      if (distance < matchAt) [match, matchAt] = [el, distance];
+    } else if (distance < nearAt && isOutermostControl(el, document)) {
+      [near, nearAt] = [el, distance];
+    }
+  }
+  const target = match ?? (settled ? near : null);
+  if (settled) returning = false;
+  if (!target) return false;
+  returning = false;
+  focusElement(target, "none");
+  return true;
 }
 
 /** Focus the page's primary control (Play, etc.) or first content focusable. */
@@ -1561,9 +1627,11 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
           closer.click();
           return true;
         }
-        // Dialog without an explicit closer (e.g. search before TvModalClose) —
-        // fall through to onBack so App can dismiss it.
       }
+      if (closeTopBackLayer(leave)) return true;
+      return leave();
+    };
+    const leave = () => {
       const handled = onBackRef.current ? onBackRef.current() : false;
       if (!handled) {
         if (onBackToNavRef.current) {
@@ -1589,8 +1657,10 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
     remoteBackOwner = owner;
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented) return;
+      if (e.defaultPrevented || isRelayedEscape(e)) return;
       if (e.altKey || e.ctrlKey || e.metaKey) return;
+      // Settings is listening for a new shortcut, and any key may be the one.
+      if (document.documentElement.hasAttribute("data-capturing-keys")) return;
       // These portals own their nearest-layer Back behavior. App's capture
       // listener mounts first, so even Escape must reach the owning surface.
       if (navigationSurfaces("context")[0]) {
@@ -1647,6 +1717,15 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
         }
         return;
       }
+
+      // A field that clears on Escape gets that press while it still holds text.
+      if (
+        e.key === "Escape" &&
+        active instanceof HTMLInputElement &&
+        active.value &&
+        active.hasAttribute("data-escape-clears")
+      )
+        return;
 
       if (e.key === "Escape" && isEditingSearch) {
         e.preventDefault();
@@ -1876,11 +1955,13 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
       });
     };
 
+    const onOpen = (e: MouseEvent) => noteOpened(e.target);
     window.addEventListener("keydown", onKeyDown, true);
     window.addEventListener("beforeinput", onBeforeInput, true);
     window.addEventListener("focusin", onFocusIn, true);
     window.addEventListener("focusin", reflectCardFocus, true);
     window.addEventListener("focusout", reflectCardFocus, true);
+    window.addEventListener("click", onOpen, true);
     window.addEventListener("pointerdown", onPointerDown, true);
 
     return () => {
@@ -1889,6 +1970,7 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
       window.removeEventListener("focusin", onFocusIn, true);
       window.removeEventListener("focusin", reflectCardFocus, true);
       window.removeEventListener("focusout", reflectCardFocus, true);
+      window.removeEventListener("click", onOpen, true);
       window.removeEventListener("pointerdown", onPointerDown, true);
       if (remoteBackOwner === owner) {
         remoteBackFns = {};

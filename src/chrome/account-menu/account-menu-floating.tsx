@@ -58,7 +58,12 @@ export function AccountMenuFloating() {
     <>
       {menuOpen &&
         createPortal(
-          <div ref={panelRef} className="fixed z-[160] w-64" style={{ top, insetInlineEnd: end }}>
+          <div
+            data-back-layer
+            ref={panelRef}
+            className="fixed z-[160] w-64"
+            style={{ top, insetInlineEnd: end }}
+          >
             <div className="relative">
               <AccountMenuPanel
                 ctrl={ctrl}

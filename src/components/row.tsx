@@ -1508,7 +1508,9 @@ function EdgeArrow({
 }) {
   const t = useT();
   const { settings } = useSettings();
-  const label = t(side === "left" ? "Scroll left" : "Scroll right");
+  // `side` is the start or end of the row. Right-to-left, those are the other way round on screen.
+  const points = checkRtl(useUiLanguage()) ? (side === "left" ? "right" : "left") : side;
+  const label = t(points === "left" ? "Scroll left" : "Scroll right");
   if (settings.liquidGlass) {
     const sideClass = side === "left" ? "start-0 justify-start" : "end-0 justify-end";
     return (
@@ -1552,7 +1554,7 @@ function EdgeArrow({
       </div>
     );
   }
-  const enter = side === "left" ? "-translate-x-2.5" : "translate-x-2.5";
+  const enter = points === "left" ? "-translate-x-2.5" : "translate-x-2.5";
   const chev = !visible
     ? "opacity-0"
     : always
@@ -1578,7 +1580,7 @@ function EdgeArrow({
         <span
           className={`grid place-items-center text-white drop-shadow-[0_2px_14px_rgba(0,0,0,0.95)] transition-all duration-[320ms] ease-[cubic-bezier(0.34,1.45,0.5,1)] group-active/edge:scale-90 ${chev}`}
         >
-          <NavChevron dir={side} size={54} />
+          <NavChevron dir={points} size={54} />
         </span>
       </button>
     </div>

@@ -668,7 +668,8 @@ export function SearchProvider({ children }: { children: ReactNode }) {
         setOpen((o) => !o);
         return;
       }
-      if (e.key === "Escape" && open) {
+      // Once it is on screen the overlay closes itself, one step at a time.
+      if (e.key === "Escape" && open && !document.querySelector("[data-search-overlay]")) {
         e.preventDefault();
         setOpen(false);
       }

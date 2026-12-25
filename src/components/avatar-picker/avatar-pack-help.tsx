@@ -52,7 +52,11 @@ export function AvatarPackHelp({ onClose }: { onClose: () => void }) {
   ];
 
   return createPortal(
-    <div className="fixed inset-0 z-[310] flex items-center justify-center p-4" onClick={onClose}>
+    <div
+      data-back-layer
+      className="fixed inset-0 z-[310] flex items-center justify-center p-4"
+      onClick={onClose}
+    >
       <div className="absolute inset-0 animate-in fade-in bg-black/60 duration-150" />
       <div
         onClick={(e) => e.stopPropagation()}

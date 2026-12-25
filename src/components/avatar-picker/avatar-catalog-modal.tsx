@@ -195,6 +195,7 @@ export function AvatarCatalogModal({
 
   return createPortal(
     <div
+      data-back-layer
       className="animate-scrim-in fixed inset-0 z-[300] flex items-center justify-center p-4 sm:p-8"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -332,7 +333,7 @@ function GroupSection({
 }) {
   return (
     <section className="flex flex-col gap-3.5">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-[11.5px] font-semibold uppercase tracking-[0.09em] text-ink-muted">
           {label}
         </h3>

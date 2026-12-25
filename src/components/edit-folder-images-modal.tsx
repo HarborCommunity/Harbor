@@ -45,6 +45,7 @@ export function EditFolderImagesModal({
 
   return createPortal(
     <div
+      data-back-layer
       className="pointer-events-auto fixed inset-0 z-[170] flex items-center justify-center bg-black/72 backdrop-blur-md animate-in fade-in duration-200"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
