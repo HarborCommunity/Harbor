@@ -95,6 +95,16 @@ test("somebody new with a PIN at the place of the open one asks", async (t) => {
   assert.equal(asks(), LIST);
 });
 
+test("somebody new with a PIN asks also when a change made here brings the news", async (t) => {
+  const { family, now } = await home(t, {});
+  family.leave(2);
+  family.join(2, "Three");
+  family.choosePin(2, "3333");
+  await act(() => now().updateProfile("nuvio-1", { name: "Uno" }));
+  await settle();
+  assert.deepEqual([asks(), family.names], [LIST, { 1: "Uno", 2: "Three" }]);
+});
+
 test("nobody is asked when the open one is still there", async (t) => {
   const { family, now } = await home(t, BOTH, 1);
   family.leave(2);

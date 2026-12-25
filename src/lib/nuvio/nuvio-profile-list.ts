@@ -149,8 +149,7 @@ function show(profiles: NuvioProfile[], others: number[] = []): void {
   const open = profiles.find(at(before.activeProfileIndex)) ?? profiles[0];
   const activeProfileIndex = open?.profile_index ?? 1;
   updateNuvioState({ profiles, activeProfileIndex });
-  const left = leftPlaces(before.profiles, profiles);
-  left.forEach(clearNuvioSlot);
+  for (const place of leftPlaces(before.profiles, profiles)) clearNuvioSlot(place);
   tell("harbor:nuvio-profiles-updated", profiles);
   const another = activeProfileIndex !== before.activeProfileIndex;
   if (another || was?.uses_primary_addons !== open?.uses_primary_addons) {
@@ -158,7 +157,7 @@ function show(profiles: NuvioProfile[], others: number[] = []): void {
     readAddonsOf(activeProfileIndex);
   }
   // Nobody chose who is open now, so a PIN is asked as at the start.
-  const stays = was && ![...left, ...others].includes(before.activeProfileIndex);
+  const stays = was && !others.includes(before.activeProfileIndex);
   if (!stays && open?.pin_enabled) tell("harbor:nuvio-profile-took-over");
 }
 
