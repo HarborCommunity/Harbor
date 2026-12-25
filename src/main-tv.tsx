@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { hydrateCustomThemes } from "@/lib/custom-themes";
 import { applyOsDataset } from "@/lib/platform";
+import { markBrokenPictures } from "@/lib/broken-pictures";
 import { getUiLanguage } from "@/lib/i18n/store";
 import { ensureUiLocale } from "@/lib/i18n/load-locale";
 import { loadSecrets } from "@/lib/secret-store";
@@ -18,6 +19,7 @@ import "@/index.css";
 // desktop windows, and Android has exactly one webview.
 
 applyOsDataset();
+markBrokenPictures(document);
 
 // No startup-ready ping here, and that is deliberate. Desktop sets
 // visible:false on its window and reveals it from on_page_load inside the
