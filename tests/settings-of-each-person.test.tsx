@@ -9,6 +9,10 @@ const { createRoot } = await import("react-dom/client");
 const { inApp } = await import("./helpers/in-app.tsx");
 const { writeSettingsFor } = await import("@/lib/layout-sync/store");
 const { useProfiles } = await import("@/lib/profiles");
+const { setMappings } = await import("@/lib/profile-sync/id-map");
+const { queueEntries } = await import("@/lib/profile-sync/queue");
+const { bindAccount } = await import("@/lib/profile-sync/revs");
+const { parseDocKey } = await import("@/lib/profile-sync/sections");
 const { loadSecrets } = await import("@/lib/secret-store");
 const { useSettings } = await import("@/lib/settings");
 const { loadEffective } = await import("@/lib/settings/profile-store");
@@ -28,10 +32,12 @@ const person = (id: string, settingsLinked: boolean) => ({
 });
 
 /** Anna is there. Ben has settings of his own; Carl and Dora have those of everybody. */
-async function household(t: TestContext) {
+async function household(t: TestContext, before = () => {}) {
+  let first: typeof now | null = null;
   let now!: ReturnType<typeof useSettings> & ReturnType<typeof useProfiles>;
   function Page() {
     now = { ...useSettings(), ...useProfiles() };
+    first ??= now;
     return <SettingsProfileBridge />;
   }
   const profiles = [
@@ -44,6 +50,7 @@ async function household(t: TestContext) {
   localStorage.setItem("harbor.profiles.v1", JSON.stringify({ profiles, activeId: "anna" }));
   for (const of of ["", ".shared", ".anna", ".ben"])
     localStorage.setItem(`harbor.settings${of}`, '{"profilePromptInterval":"never"}');
+  before();
   // Harbor has its settings once: whoever opens a second time would change those of the first.
   const root = createRoot(document.getElementById("root")!);
   await act(() => root.render(inApp(<Page />)));
@@ -51,6 +58,8 @@ async function household(t: TestContext) {
   t.after(() => act(() => root.unmount()));
   return {
     now: () => now,
+    /** What was there when the page was drawn for the first time. */
+    first: () => first!,
     choose: (id: string) => act(() => void now.selectProfile(id)),
     /** What the settings of somebody say on this PC. */
     of: (id: string) => loadEffective(id, id === "carl" || id === "dora"),
@@ -58,6 +67,13 @@ async function household(t: TestContext) {
     elsewhere: () => JSON.parse(localStorage.getItem("harbor.settings")!),
   };
 }
+
+/** The layouts that wait to be sent to a Harbor account. */
+const queued = () =>
+  queueEntries()
+    .map(({ key }) => parseDocKey(key)!)
+    .filter(({ section }) => section === "home")
+    .map(({ section, scope }) => `${section}@${scope}`);
 
 test("a setting that takes a while is saved for who made it", async (t) => {
   const home = await household(t);
@@ -122,6 +138,52 @@ test("a setting that arrives for somebody who was removed brings nothing of them
   await act(() => update({ svpVpyPath: "of Ben" }));
   assert.equal(localStorage.getItem("harbor.settings.ben"), null);
   assert.equal(home.now().settings.svpVpyPath, "");
+});
+
+test("a setting made before there is anybody is that of the first person", async (t) => {
+  const home = await household(t, () => localStorage.removeItem("harbor.profiles.v1"));
+  setMappings({ [home.now().activeProfile!.id]: "sync-first" });
+  const { settings, update } = home.first();
+  await act(() => update({ svpVpyPath: "early", homeRows: { ...settings.homeRows } }));
+  assert.equal(home.now().settings.svpVpyPath, "early");
+  assert.deepEqual(queued(), ["home@sync-first"]);
+});
+
+const account = (id: string) => ({ token: "made-up", user: { id, username: id } });
+for (const [who, accounts, waits] of [
+  ["who made it", {}, ["home@sync-anna"]],
+  ["who made it, with the account of the house", { ben: "house" }, ["home@sync-anna"]],
+  ["nobody else's account", { anna: "hers", ben: "house" }, []],
+  ["its own account", { anna: "house" }, ["home@sync-anna"]],
+] as const)
+  test(`a layout that is saved late waits for ${who}`, async (t) => {
+    const home = await household(t, () => {
+      setMappings({ anna: "sync-anna", ben: "sync-ben" });
+      bindAccount("house");
+      for (const [person, id] of Object.entries(accounts))
+        localStorage.setItem(`harbor.theme-session.${person}`, JSON.stringify(account(id)));
+    });
+    const { settings, update } = home.now();
+    await home.choose("ben");
+    await act(() => update({ homeRows: { ...settings.homeRows } }));
+    assert.deepEqual(queued(), waits);
+  });
+
+test("a layout waits for whoever is there, and never for somebody who was removed", async (t) => {
+  const home = await household(t, () => {
+    setMappings({ anna: "sync-anna", ben: "sync-ben" });
+    // Nothing was sent to it yet.
+    localStorage.setItem("harbor.theme-session.anna", JSON.stringify(account("hers")));
+  });
+  await home.choose("ben");
+  const { settings, update } = home.now();
+  await home.choose("anna");
+  await act(() => home.now().deleteProfile("ben"));
+  setMappings({ ben: "sync-ben" });
+  await act(() => update({ homeRows: { ...settings.homeRows } }));
+  assert.deepEqual(queued(), []);
+  await act(() => home.now().update({ homeRows: { ...settings.homeRows } }));
+  assert.deepEqual(queued(), ["home@sync-anna"]);
 });
 
 test("a layout from the account of somebody who is not there is theirs", async (t) => {

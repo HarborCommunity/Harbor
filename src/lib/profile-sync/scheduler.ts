@@ -1,10 +1,10 @@
 import { activeProfileId } from "@/lib/active-profile-id";
-import { subscribeAuthor } from "@/lib/theme-auth";
+import { harborAccountOf, subscribeAuthor } from "@/lib/theme-auth";
 import { rateLimitRemaining, runPull, runPush } from "./engine";
 import { syncIdFor } from "./id-map";
 import { clearParked, readParked } from "./parked";
 import { enqueueClear, enqueueDirty, queueSize, queuedSince } from "./queue";
-import { lastPullAt } from "./revs";
+import { boundAccount, lastPullAt } from "./revs";
 import { registerRosterSection } from "./roster-section";
 import { docKey, isAccountSection, sectionAdapter } from "./sections";
 import { patchSyncStatus } from "./status";
@@ -116,6 +116,13 @@ function scopeFor(section: SectionKey, profileId?: string): string | null {
   return syncIdFor(local);
 }
 
+/** What waits is sent to one Harbor account. Somebody else may have another one. */
+function waitsElsewhere(profileId?: string): boolean {
+  if (!profileId || profileId === activeProfileId()) return false;
+  const account = harborAccountOf(profileId);
+  return account !== null && account !== boundAccount();
+}
+
 /**
  * A profile with no syncId yet has nothing to push to, and silently dropping the mark is
  * correct: the roster push issues the syncId, and the section goes up on the next
@@ -123,7 +130,7 @@ function scopeFor(section: SectionKey, profileId?: string): string | null {
  */
 export function markSectionDirty(section: SectionKey, profileId?: string): void {
   const scope = scopeFor(section, profileId);
-  if (!scope) return;
+  if (!scope || waitsElsewhere(profileId)) return;
   enqueueDirty(docKey(section, scope));
   refreshQueueStatus();
   scheduleFlush();

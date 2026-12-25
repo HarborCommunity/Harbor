@@ -78,6 +78,9 @@ type SettingsValue = {
 
 const Ctx = createContext<SettingsValue | null>(null);
 
+/** The first start has settings before it has a profile. What is changed then is for who comes. */
+const NOBODY_YET = "default";
+
 export function SettingsProvider({
   children,
   syncTorrentEnginePolicy = false,
@@ -87,7 +90,7 @@ export function SettingsProvider({
   syncTorrentEnginePolicy?: boolean;
   preserveStoredHarborCursor?: boolean;
 }) {
-  const sourceRef = useRef({ profileId: "default", linked: true });
+  const sourceRef = useRef({ profileId: NOBODY_YET, linked: true });
   const [settings, setSettings] = useState<Settings>(() => {
     seedSharedFromLegacy();
     const src = readActiveSource();
@@ -640,7 +643,7 @@ export function SettingsProvider({
   /** Changes the settings of anybody: the ones that are open, or those that are stored. */
   const change = useCallback((profileId: string, patch: Partial<Settings>): boolean => {
     const open = sourceRef.current;
-    if (profileId === open.profileId) {
+    if (profileId === open.profileId || profileId === NOBODY_YET) {
       setSettings((s) => ({ ...s, ...patch }));
       return true;
     }
@@ -662,13 +665,13 @@ export function SettingsProvider({
   const [owner, setOwner] = useState(() => sourceRef.current.profileId);
   const update = useCallback(
     (patch: Partial<Settings>) => {
-      change(owner, patch);
+      if (!change(owner, patch)) return;
       // The write-side trigger for account sync. Without it a layout change is persisted
       // locally and never queued, so the section only ever travels device-to-server by
       // accident. Marking on the patch rather than diffing the whole blob keeps this off
       // the hot path: update is called for every settings toggle in the app.
       for (const [section, field] of SYNCED_SETTINGS_FIELDS) {
-        if (field in patch) markSectionDirty(section);
+        if (field in patch) markSectionDirty(section, owner === NOBODY_YET ? undefined : owner);
       }
     },
     [change, owner],
