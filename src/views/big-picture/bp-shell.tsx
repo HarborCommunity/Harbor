@@ -1,3 +1,4 @@
+import type { PlaybackContinuation } from "@/lib/playback-history";
 import type { RemotePlayback } from "@/lib/remote/protocol";
 import {
   Fragment,
@@ -82,7 +83,13 @@ import { bpBootSplashDismiss } from "./bp-boot-splash";
 import { bpIntroPoolSave } from "./bp-intro-pool";
 import { BpOnboarding, useBpOnboardingGate } from "./bp-onboarding";
 import { BP_ONBOARD_STEP_VIEWS } from "./onboarding";
-import { bigPictureChromeState, bpActiveTab, bpTvShell, cycleTab } from "./bp-logic";
+import {
+  bigPictureChromeState,
+  bpActiveTab,
+  bpTvShell,
+  cycleTab,
+  playbackCoversBigPicture,
+} from "./bp-logic";
 import { BpWhoIsWatching } from "./bp-who-is-watching";
 import { useBpWhoLayer } from "./bp-who-is-watching-layer";
 import { useBpProfileReset } from "./use-bp-profile-reset";
@@ -141,7 +148,11 @@ type BpSourcesTarget = {
   auto: boolean;
   applyPreference: boolean;
   remote?: RemotePlayback;
-  revision: number;
+  attempt?: number;
+  queueItemId?: string;
+  continuation?: PlaybackContinuation;
+  intent?: "play" | "download";
+  revision: number | string;
 };
 
 export function BigPictureShell() {
@@ -214,21 +225,51 @@ const AnimeRoute = memo(function AnimeRoute({
 function BigPictureBody({ state }: { state: ReturnType<typeof useBigPicture> }) {
   const t = useT();
   const { active, stack } = state;
-  const { picker, player } = useView();
+  const { picker, player, exitPlayback } = useView();
+  // The standalone shell has no Standard interface to draw the source list the
+  // player goes back to when a source is cancelled or fails, so it shows its own.
+  const ownPicker = bpTvShell() ? picker : null;
   const route = stack[stack.length - 1] ?? { kind: "home" as const };
   const rootRef = useRef<HTMLDivElement | null>(null);
   const kid = useActiveKid();
   const chrome = bigPictureChromeState({
     active,
     kidProfileActive: kid !== null,
-    playbackOpen: Boolean(picker || player),
+    playbackOpen: playbackCoversBigPicture({ player: !!player, picker: !!picker }),
   });
   const playing = chrome.hidden;
   const [quickOpen, setQuickOpen] = useState(false);
   const [sceneBackdrop, setSceneBackdrop] = useState(false);
   const [confirmExit, setConfirmExit] = useState(false);
   const [phoneOpen, setPhoneOpen] = useState(false);
-  const [sources, setSources] = useState<BpSourcesTarget | null>(null);
+  const [opened, setSources] = useState<BpSourcesTarget | null>(null);
+  const sources = useMemo<BpSourcesTarget | null>(
+    () =>
+      ownPicker
+        ? {
+            meta: ownPicker.meta,
+            episode: ownPicker.episode,
+            resume: Boolean(ownPicker.resume),
+            auto: Boolean(ownPicker.autoPlay),
+            applyPreference: false,
+            remote: ownPicker.remote,
+            attempt: ownPicker.attempt,
+            queueItemId: ownPicker.queueItemId,
+            continuation: ownPicker.continuation,
+            intent: ownPicker.intent,
+            revision: `picker-${ownPicker.pickerRevision}`,
+          }
+        : opened,
+    [ownPicker, opened],
+  );
+  const closeSources = useCallback(() => {
+    setSources(null);
+    if (ownPicker) exitPlayback();
+  }, [ownPicker, exitPlayback]);
+  // One list at a time: the one this playback came from would be left under it.
+  useEffect(() => {
+    if (ownPicker) setSources(null);
+  }, [ownPicker]);
   const who = useBpWhoLayer();
   const tabGate = useBpTabGate();
   const tabOrder = useMemo(() => bpTabKinds(tabGate), [tabGate]);
@@ -364,7 +405,7 @@ function BigPictureBody({ state }: { state: ReturnType<typeof useBigPicture> }) 
       return true;
     }
     if (sources) {
-      setSources(null);
+      closeSources();
       return true;
     }
     if (popBigPicture()) return true;
@@ -372,7 +413,7 @@ function BigPictureBody({ state }: { state: ReturnType<typeof useBigPicture> }) 
     if (bpTvShell()) return false;
     setConfirmExit(true);
     return true;
-  }, [quickOpen, confirmExit, phoneOpen, sources, who]);
+  }, [quickOpen, confirmExit, phoneOpen, sources, closeSources, who]);
 
   // Registered once, read through a ref. Re-registering on every dep change
   // would move this to the end of the handler list, and runBpBack walks from the
@@ -465,7 +506,7 @@ function BigPictureBody({ state }: { state: ReturnType<typeof useBigPicture> }) 
         auto,
         applyPreference,
         remote,
-        revision: (prev?.revision ?? 0) + 1,
+        revision: Number(prev?.revision ?? 0) + 1,
       }));
     },
     [],
@@ -650,7 +691,11 @@ function BigPictureBody({ state }: { state: ReturnType<typeof useBigPicture> }) 
                 resume={sources.resume}
                 autoPlay={sources.auto}
                 applyPreference={sources.applyPreference}
-                onClose={() => setSources(null)}
+                attempt={sources.attempt}
+                queueItemId={sources.queueItemId}
+                continuation={sources.continuation}
+                intent={sources.intent}
+                onClose={closeSources}
               />
             </Suspense>
           )}

@@ -1,3 +1,4 @@
+import type { PlaybackContinuation } from "@/lib/playback-history";
 import type { RemotePlayback } from "@/lib/remote/protocol";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Loader2, PackageX } from "lucide-react";
@@ -46,6 +47,9 @@ export type BpStreamsProps = {
   remote?: RemotePlayback;
   autoPlay?: boolean;
   applyPreference?: boolean;
+  attempt?: number;
+  queueItemId?: string;
+  continuation?: PlaybackContinuation;
   intent?: "play" | "download";
   onClose: () => void;
   onPick?: (stream: ScoredStream) => void | Promise<void>;
@@ -124,6 +128,9 @@ export function BpStreams({
   remote,
   autoPlay,
   applyPreference = false,
+  attempt,
+  queueItemId,
+  continuation,
   intent,
   onClose,
   onPick,
@@ -153,6 +160,9 @@ export function BpStreams({
     autoPlay: autoPlay && !pick.blocked,
     resume,
     remote,
+    attempt,
+    queueItemId,
+    continuation,
     intent,
     onPick,
   });
