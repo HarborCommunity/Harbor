@@ -21,6 +21,7 @@ import { flushDurableStore } from "@/lib/durable-store";
 import {
   isSettingsBackupBlob,
   isSettingsKey,
+  posterServicesHere,
   withoutNewCode,
   restoreSettingsBackup,
   settingsCodeHere,
@@ -332,8 +333,16 @@ const isLoginUrl = (text: string) =>
   /^[a-z][a-z0-9+.-]*:\/\/\S+$/i.test(text) &&
   (isSecretUrl(text) || /\/rest\/[^?]*\?(?:.*&)?u=/i.test(text) || /[?&]x-plex-token=/i.test(text));
 
+/** RPDB has the key in the path. The poster that Harbor shows without RPDB takes its place. */
+const RPDB = /^https?:\/\/api\.ratingposterdb\.com\/[^/]+\/[a-z]+\/([a-z]+)[^/]*\/(tt\d+)?/i;
+
 function withoutLoginUrls(value: unknown): unknown {
-  if (typeof value === "string") return isLoginUrl(value) ? "" : value;
+  if (typeof value === "string") {
+    const [rated, kind, imdb] = RPDB.exec(value) ?? [];
+    if (rated && kind === "poster" && imdb)
+      return `https://images.metahub.space/poster/medium/${imdb}/img`;
+    return rated || isLoginUrl(value) ? "" : value;
+  }
   if (Array.isArray(value)) return value.map(withoutLoginUrls);
   if (!value || typeof value !== "object") return value;
   return Object.fromEntries(
@@ -354,16 +363,28 @@ function rewrite(data: Record<string, string>, key: string, change: (value: neve
   }
 }
 
+/** Whether each part of the address is a placeholder or one of the usual words, so none is a key. */
+function isOpenPosterService(address: unknown): boolean {
+  if (!address) return true;
+  const [, path, query = ""] =
+    /^(?:https?:\/\/)?[^/?#@]+([^?#]*)(?:\?([^#]*))?$/i.exec(String(address)) ?? [];
+  const usual =
+    /^(?:poster|backdrop|image|img|imdb|tmdb|tvdb|movie|tv|series|api|v\d)?s?(?:\.\w{3,4})?$/i;
+  const values = query.split("&").map((pair) => pair.slice(pair.indexOf("=") + 1));
+  return (
+    path != null &&
+    [...path.split("/"), ...values].every((part) => usual.test(part.replace(/\{\w+\}/g, "")))
+  );
+}
+
 /** Takes the sign-ins out of what is not one itself, for a file without the sign-ins. */
 function leaveSignInsOut(data: Record<string, string>, chosen: Set<BackupSectionKey>): void {
   for (const key of Object.keys(data)) {
     if (!isSettingsKey(key)) continue;
     rewrite(data, key, (blob: Stored) => {
       if (!blob || typeof blob !== "object") return blob;
-      const { posterBaseUrl } = blob;
-      // The address of a poster service often has the key in its path, where nobody can tell it.
-      const poster = posterBaseUrl && isConfigured(posterBaseUrl) ? { posterBaseUrl: "" } : {};
-      return stripSecrets({ ...blob, ...poster }, true);
+      const { posterBaseUrl, ...rest } = blob;
+      return stripSecrets(isOpenPosterService(posterBaseUrl) ? blob : rest, true);
     });
   }
   const openHeader =
@@ -372,7 +393,9 @@ function leaveSignInsOut(data: Record<string, string>, chosen: Set<BackupSection
     sources.filter(
       (source) =>
         !Object.values(source).some(isSecretUrl) &&
-        Object.keys(source.headers ?? {}).every((name) => openHeader.test(name)),
+        Object.keys((source.config as Stored | undefined)?.headers ?? {}).every((name) =>
+          openHeader.test(name),
+        ),
     );
   rewrite(data, "harbor.manga.sources.v1", openOnly);
   rewrite(data, "harbor.ebook.sources.v1", openOnly);
@@ -791,6 +814,7 @@ function writeEntries(entries: Array<[string, string]>): string[] {
 export async function applyBackup(backup: Backup, { withCode = false } = {}): Promise<void> {
   // Now, as an older file clears the settings before it brings its own.
   const codeHere = withCode ? undefined : settingsCodeHere();
+  const postersHere = posterServicesHere();
   const portable = Object.fromEntries(
     Object.entries(backup.data).filter(([key]) => !isSettingsBackupBlob(key)),
   );
@@ -907,6 +931,6 @@ export async function applyBackup(backup: Backup, { withCode = false } = {}): Pr
   }
   await flushSecrets();
   await flushDurableStore();
-  await restoreSettingsBackup(backup.data, codeHere);
+  await restoreSettingsBackup(backup.data, codeHere, postersHere);
   if (lost.length > 0) throw new Error(`Not restored: ${lost.join(", ")}`);
 }

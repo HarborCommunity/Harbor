@@ -27,6 +27,7 @@ function loadBackup(overrides: Record<string, unknown>): BackupModule {
       isSettingsBackupBlob: () => false,
       settingsCodeHere: () => ({}),
       isSettingsKey: () => false,
+      posterServicesHere: () => ({}),
       restoreSettingsBackup: async () => {},
     },
     "@/lib/local-library": empty,

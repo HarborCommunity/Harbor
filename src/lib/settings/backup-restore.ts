@@ -69,6 +69,19 @@ export function withoutNewCode(raw: string, target: string, here: Record<string,
   return JSON.stringify({ ...decode(raw), ...Object.fromEntries(kept) });
 }
 
+/** The poster services of this PC, by the name of the settings. A file can lack them, for the key. */
+export function posterServicesHere(): Record<string, unknown> {
+  const here: Record<string, unknown> = {};
+  for (const key of Object.keys(localStorage).filter(isSettingsKey)) {
+    try {
+      here[key] = decode(localStorage.getItem(key) ?? "{}").posterBaseUrl;
+    } catch {
+      // Settings that cannot be read have nothing to keep.
+    }
+  }
+  return here;
+}
+
 export function isSettingsBackupBlob(key: string): boolean {
   return key === MIRROR_KEY || key === SHARED_KEY || key === LEGACY_KEY || PROFILE_KEY.test(key);
 }
@@ -145,18 +158,21 @@ export function planSettingsRestore(
 
 /** Run as the last restore step, after other asynchronous restore work.
  * Complete the queued native write before the caller reloads the app.
- * With `codeHere`, code that is not among it stays out. */
+ * With `codeHere`, code that is not among it stays out. A poster service that the file lacks stays. */
 export async function restoreSettingsBackup(
   data: Record<string, string>,
   codeHere?: Record<string, Code>,
+  postersHere: Record<string, unknown> = {},
 ): Promise<void> {
   const plan = planSettingsRestore(data, readActiveSource());
   if (!plan) return;
-  if (codeHere) {
-    for (const [key, raw] of Object.entries(plan.records))
-      plan.records[key] = withoutNewCode(raw, key === MIRROR_KEY ? plan.source : key, codeHere);
-    if (plan.active !== null) plan.active = plan.records[plan.source];
+  for (const [key, raw] of Object.entries(plan.records)) {
+    const target = key === MIRROR_KEY ? plan.source : key;
+    const settings = codeHere ? withoutNewCode(raw, target, codeHere) : raw;
+    // Whatever stands in the file wins, so this goes in front of it.
+    plan.records[key] = JSON.stringify({ posterBaseUrl: postersHere[target], ...decode(settings) });
   }
+  if (plan.active !== null) plan.active = plan.records[plan.source];
   for (const [key, raw] of Object.entries(plan.records)) {
     if (!setItemWithRecovery(key, raw)) {
       throw new Error("Could not persist restored settings");

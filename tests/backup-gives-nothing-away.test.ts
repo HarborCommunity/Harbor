@@ -235,12 +235,17 @@ test("an address with a login stays out wherever it is, and the rest stays as it
     "harbor.settings",
     JSON.stringify({ posterBaseUrl: poster, customCss: style }),
   );
-  const site = (id: string, headers: object) => ({ id, baseUrl: "https://site.example", headers });
+  const site = (id: string, headers: object) => ({ id, kind: "html", config: { headers } });
   const sites = [
     site("mine", { Cookie: "session=let-me-in" }),
     site("open", { Referer: "https://site.example" }),
   ];
   localStorage.setItem("harbor.manga.sources.v1", JSON.stringify(sites));
+  const rated =
+    "https://api.ratingposterdb.com/let-me-in/imdb/poster-default/tt0113277.jpg?fallback=true";
+  const wide = rated.replace("poster-default", "backdrop-default");
+  const planned = [{ id: "tt0113277", poster: rated, background: wide }];
+  localStorage.setItem("harbor.watchlist.v1", JSON.stringify(planned));
   const { text, backup } = await file(without());
   assert.equal(text.includes("let-me-in"), false);
   const has = (key: string) => JSON.parse(backup.data[key]);
@@ -249,6 +254,7 @@ test("an address with a login stays out wherever it is, and the rest stays as it
   assert.deepEqual(has("harbor.made-up-cache.v1"), { [open]: 2 });
   assert.deepEqual(has("harbor.subtitle.memory.v1"), { a: subtitle(""), b: subtitles.b });
   assert.equal(has("harbor.settings").customCss, style);
+  assert.match(Object.values(backup.data).join(), /https:\/\/images[^"]*tt0113277/, "a poster");
   assert.deepEqual(has("harbor.manga.sources.v1"), [sites[1]]);
   const whole = (await file()).backup.data;
   assert.deepEqual(JSON.parse(whole["harbor.music.session.v1"]), music);
@@ -257,6 +263,37 @@ test("an address with a login stays out wherever it is, and the rest stays as it
   localStorage.setItem("harbor.iptv.stats.v1", JSON.stringify({ "xt::1": paid }));
   const tv = (await file(["iptv", "iptvCredentials"])).backup.data;
   assert.deepEqual(JSON.parse(tv["harbor.iptv.stats.v1"]), { "xt::1": paid });
+});
+
+test("the address of a poster service is only left out when a key may be in it", async () => {
+  const saved = async (posterBaseUrl: string) => {
+    signedIn();
+    for (const key of ["harbor.settings", "harbor.settings.shared"])
+      localStorage.setItem(key, JSON.stringify({ posterBaseUrl }));
+    return (await file(["settings"])).backup;
+  };
+  const poster = () => JSON.parse(localStorage.getItem("harbor.settings")!).posterBaseUrl;
+  for (const open of [
+    "",
+    "https://btttr.cc",
+    "postersplus.elfhosted.com/poster?tmdb_id={tmdbId}&imdb_id={imdbId}&type={type}",
+    "https://a.example/imdb/{shape}/{imdbId}.jpg",
+  ])
+    assert.equal(JSON.parse((await saved(open)).data["harbor.settings"]).posterBaseUrl, open);
+  for (const keyed of [
+    "https://a.example/let-me-in/{imdbId}.jpg",
+    "a.example/poster?id={imdbId}&k=let-me-in",
+    "https://let-me-in@a.example",
+  ]) {
+    const backup = await saved(keyed);
+    assert.equal(JSON.stringify(backup).includes("let-me-in"), false);
+    await applyBackup(backup);
+    assert.equal(poster(), keyed, "the one that is here stays");
+  }
+  const other = await saved("https://btttr.cc");
+  await saved("https://mine.example");
+  await applyBackup(other);
+  assert.equal(poster(), "https://btttr.cc", "unless the backup has one");
 });
 
 test("a backup of one part does not name the people of the house", async () => {
