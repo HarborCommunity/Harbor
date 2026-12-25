@@ -91,12 +91,28 @@ export function AmbientOverlay({
 
   useEffect(() => {
     if (deep || items.length < 2) return;
+    let stopped = false;
+    let loading = false;
     const id = window.setInterval(() => {
+      if (loading) return;
       idxRef.current = (idxRef.current + 1) % items.length;
       const next = items[idxRef.current];
-      setLayers((prev) => [...prev.slice(-1), { key: keyRef.current++, item: next }]);
+      // Changes once the picture is there, so a title is never named over the previous one's art.
+      const picture = new Image();
+      const finish = (loaded: boolean) => {
+        loading = false;
+        if (stopped || !loaded) return;
+        setLayers((prev) => [...prev.slice(-1), { key: keyRef.current++, item: next }]);
+      };
+      loading = true;
+      picture.onload = () => finish(true);
+      picture.onerror = () => finish(false);
+      picture.src = next.bg;
     }, ROTATE_MS);
-    return () => window.clearInterval(id);
+    return () => {
+      stopped = true;
+      window.clearInterval(id);
+    };
   }, [items, deep]);
 
   useEffect(() => {
