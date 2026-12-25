@@ -2,6 +2,7 @@ import { isNuvioProviderActive } from "@/lib/active-profile-id";
 import { persistCritical } from "./storage-recovery";
 import { purgeGameNotes } from "./games/game-notes";
 import { syncDurableStore } from "./durable-store";
+import { getAllSecrets, setSecret, subscribeSecretsSettled } from "./secret-store";
 import { stremioSessionKey, writeStremioSession } from "./stremio-session";
 import {
   createContext,
@@ -106,88 +107,30 @@ export type KidConfig = {
 
 export const DEFAULT_KID: KidConfig = { age: 7, curfewMinutes: null, parentPinHash: null };
 
-// Every namespaced key a profile owns. Kept as one list because deleteProfile and the
-// sync roster apply both purge, and a key that only one of them knows about is a leak
-// that outlives the profile.
-const PROFILE_KEY_PREFIXES = [
-  "harbor.games.sims.folder:",
-  "harbor.games.ffxiv.center:",
-  "harbor.games.eve.route:",
-  "harbor.auth.",
-  "harbor.games.search-view:",
-  "harbor.games.download-notified.v1.",
-  "harbor.theme-session.",
-  "harbor.localcw.v1.",
-  "harbor.localcw.private.v1.",
-  "harbor.resume.private.v1.",
-  "harbor.cw.dismissed.private.v1.",
-  "harbor.favorites.v1.",
-  "harbor.charfavorites.v1.",
-  "harbor.mangafav.v1.",
-  "harbor.mangaread.v1.",
-  "harbor.mangaread.chapters.v1.",
-  "harbor.manga.match.mal.v1.",
-  "harbor.manga.match.anilist.v1.",
-  "harbor.localwatchlist.v1.",
-  "harbor.settings.",
-  "harbor.nuvio.profile-map.",
-  "harbor.trakt.session.v1.",
-  "harbor.simkl.session.v1.",
-  "harbor.anilist.session.v1.",
-  "harbor.mal.session.v1.",
-  "harbor.simkl.cache.v2.",
-  "harbor.anilist.synced.v1.",
-  "harbor.mal.synced.v1.",
-  "harbor.moviewatched.v1.",
-  "harbor.watchedFlag.v1.",
-  "harbor.manualwatched.v1.",
-  "harbor.manualunwatched.v1.",
-  "harbor.manualwatched.meta.v1.",
-  "harbor.manualwatched.dismissed.v1.",
-  "harbor.manualunwatched.at.v1.",
-  "harbor.manualwatched.fromremote.v1.",
-  "harbor.watchevents.v1.",
-  "harbor.playback-history.v1.",
-  "harbor.watchlist.v1.",
-  "harbor.watchlist.aggregate.v1.",
-  "harbor.customlists.v1.",
-  "harbor.customlists.",
-  "harbor.mangalists.v1.",
-  "harbor.collections.",
-  "harbor.installed-addons.",
-  "harbor.addons.disabled.",
-  "harbor.stremio.freshwatched.v1.",
-  "harbor.trakt.watched.v1.",
-  "harbor.search.recent.",
-  "harbor.ratings.",
-];
-
+/**
+ * Removes everything a profile owns: whatever has its id as a part of its name, in the store and
+ * among the secrets. A list of the names would always miss the newest one.
+ */
 function purgeProfileStorage(id: string): void {
+  const isTheirs = (name: string) => name.split(/[.:]/).includes(id);
   try {
     purgeGameNotes(id);
   } catch {
     /* Keep the existing profile cleanup best-effort. */
   }
   try {
-    // Also drops the session's secrets.json mirror, so a later WebView wipe cannot bring it back.
-    writeStremioSession(id, null);
-    for (const prefix of PROFILE_KEY_PREFIXES) localStorage.removeItem(`${prefix}${id}`);
-    localStorage.removeItem(`harbor.games.search-history.v1:${encodeURIComponent(id)}`);
-    localStorage.removeItem(`harbor.league.pool:${encodeURIComponent(id)}`);
-    const tftPrefix = `harbor.games.tft.teams:${encodeURIComponent(id)}:`;
     for (let index = localStorage.length - 1; index >= 0; index--) {
-      const key = localStorage.key(index);
-      if (
-        key?.startsWith(tftPrefix) ||
-        key?.startsWith(`harbor.ratings.of.${id}.`) ||
-        key?.startsWith(`harbor.mangaread.v1.${id}.bucket.`) ||
-        key?.startsWith(`harbor.mangaread.chapters.v1.${id}.bucket.`)
-      )
-        localStorage.removeItem(key);
+      const name = localStorage.key(index);
+      if (name && isTheirs(name)) localStorage.removeItem(name);
     }
   } catch {
     /* ignore */
   }
+  // The Stremio session is mirrored there, so a later WebView wipe would bring it back.
+  subscribeSecretsSettled(() => {
+    for (const name of Object.keys(getAllSecrets())) if (isTheirs(name)) setSecret(name, null);
+  });
+  void deleteProfileBgImage(id);
   syncDurableStore();
 }
 
@@ -824,19 +767,16 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
     if (!pickerOpen) setPickerOverCurfew(false);
   }, [pickerOpen]);
 
+  const removedRef = useRef<string[]>([]);
   useEffect(() => {
     writeState(state);
     window.dispatchEvent(new CustomEvent("harbor:profiles-updated"));
+    // Not before now: on the way to the next person the page still saves the settings of the last.
+    for (const id of removedRef.current.splice(0)) purgeProfileStorage(id);
   }, [state]);
 
   const stateRef = useRef(state);
   stateRef.current = state;
-  /** Another list of profiles. When the open one is not in it, somebody else is open from now on. */
-  const replaceProfiles = useCallback((change: (s: ProfilesState) => ProfilesState) => {
-    const next = change(stateRef.current);
-    if (next.activeId !== stateRef.current.activeId) openInStore(next);
-    setState(change);
-  }, []);
 
   const [nuvioState, setNuvioState] = useState(() => loadNuvioState());
   const [isNuvio, setIsNuvio] = useState(() => isNuvioProviderActive());
@@ -918,6 +858,19 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
     setSessionUnlockedIds(new Set());
     clearNuvioSessionUnlocks();
   }, []);
+
+  /** Another list, without the `removed` ones. Was one of them open, then somebody else is now. */
+  const replaceProfiles = useCallback(
+    (change: (s: ProfilesState) => ProfilesState, removed: string[]) => {
+      const next = change(stateRef.current);
+      if (next.activeId !== stateRef.current.activeId) {
+        openInStore(next);
+      }
+      removedRef.current.push(...removed);
+      setState(change);
+    },
+    [],
+  );
 
   // When switching account provider mode (Stremio <-> Nuvio), clear unlock state and force "Who's watching?"
   useEffect(() => {
@@ -1117,15 +1070,16 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
       // delete never reaches a third device: it still holds the profile, pushes it back
       // up, and it reappears on the two devices that deleted it.
       noteProfileDeleted(id);
-      replaceProfiles((s) => {
-        const profiles = s.profiles
-          .filter((p) => p.id !== id)
-          .map((p) => (p.shareStremioWith === id ? { ...p, shareStremioWith: null } : p));
-        const activeId = s.activeId === id ? (profiles[0]?.id ?? null) : s.activeId;
-        return { profiles, activeId };
-      });
-      purgeProfileStorage(id);
-      void deleteProfileBgImage(id);
+      replaceProfiles(
+        (s) => {
+          const profiles = s.profiles
+            .filter((p) => p.id !== id)
+            .map((p) => (p.shareStremioWith === id ? { ...p, shareStremioWith: null } : p));
+          const activeId = s.activeId === id ? (profiles[0]?.id ?? null) : s.activeId;
+          return { profiles, activeId };
+        },
+        [id],
+      );
     },
     [state.profiles, replaceProfiles],
   );
@@ -1144,8 +1098,7 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
           );
           const stillHere = profiles.some((p) => p.id === s.activeId);
           return { profiles, activeId: stillHere ? s.activeId : (profiles[0]?.id ?? null) };
-        });
-        for (const id of plan.dropLocalIds) purgeProfileStorage(id);
+        }, plan.dropLocalIds);
       },
     });
     return () => configureRosterStore(null);

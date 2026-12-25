@@ -12,6 +12,7 @@ const { addToList, createList } = await import("@/lib/custom-lists");
 const { applyRoster, readLocalRoster } = await import("@/lib/profile-sync/roster-store");
 const { ProfileIdentitySync } = await import("@/lib/profile-identity-sync");
 const { useProfiles } = await import("@/lib/profiles");
+const { SettingsProfileBridge } = await import("@/lib/settings-profile-bridge");
 const { saveFeaturedLists } = await import("@/lib/social/featured-lists");
 const { syncProfileStats } = await import("@/lib/social/stats-sync");
 const { useFeaturedListsSync } = await import("@/lib/social/use-featured-sync");
@@ -33,6 +34,7 @@ function ownPage(tell: (now: Now) => void) {
   }
   return (
     <>
+      <SettingsProfileBridge />
       <ProfileIdentitySync />
       <HarborAvatarSync />
       <HarborNameSync />
@@ -42,8 +44,9 @@ function ownPage(tell: (now: Now) => void) {
 }
 
 /**
- * Two is open, and has a photo. One is the first profile and has none. Each has a Harbor account,
- * whose public page has another name than the profile here. `account`: the one that One uses.
+ * Two is open, and has a photo and own settings. One is the first profile, without a photo. Each
+ * has a Harbor account, whose public page has another name than the profile here. `account`: the
+ * one that One uses.
  */
 async function twoPeople(t: TestContext, account = "one") {
   const pages: Record<string, Page> = {
@@ -61,10 +64,13 @@ async function twoPeople(t: TestContext, account = "one") {
         { ...profile, id: "p-one", name: "One", avatar: null, isPrimary: true },
         { ...profile, id: "p-two", name: "Two", avatar: "https://a.test/2.png", isPrimary: false },
       ];
+      Object.assign(profiles[1], { settingsLinked: false });
+      const settings = { profilePromptInterval: "never", tmdbKey: "made-up" };
       const stored = {
         "harbor.profiles.v1": { profiles, activeId: "p-two" },
-        "harbor.settings": { profilePromptInterval: "never", tmdbKey: "made-up" },
-        "harbor.settings.shared": { profilePromptInterval: "never", tmdbKey: "made-up" },
+        "harbor.settings": settings,
+        "harbor.settings.shared": settings,
+        "harbor.settings.p-two": settings,
         "harbor.theme-session.p-one": session(account),
         "harbor.theme-session.p-two": session("two"),
       };
@@ -117,10 +123,13 @@ const REMOVED: Record<string, (home: Awaited<ReturnType<typeof twoPeople>>) => v
   },
 };
 for (const [where, remove] of Object.entries(REMOVED))
-  test(`a profile that is removed ${where} while it is open leaves the public page alone`, async (t) => {
+  test(`a profile that is removed ${where} while it is open leaves its public page and nothing here`, async (t) => {
     const home = await twoPeople(t);
+    const kept = () => Object.keys(localStorage).filter((name) => name.includes("p-two"));
+    assert.ok(kept().includes("harbor.settings.p-two"));
     await act(() => remove(home));
     await settle(500);
+    assert.deepEqual(kept(), []);
     assert.deepEqual(home.pages, {
       one: { alias: "Captain One", photo: null },
       two: { alias: "Captain Two", photo: "of Two" },
