@@ -5,11 +5,12 @@ import { act } from "./helpers/picker-dom.tsx";
 import { wholePage } from "./helpers/whole-page.tsx";
 import { settle } from "./helpers/window-keys.tsx";
 
+/** The lists that were asked for. The cards ask for more, each in its own time. */
 let asked: string[] = [];
 globalThis.fetch = async (address) => {
   const url = String(address);
-  asked.push(url);
   if (!url.includes("/discover/")) return Response.json({ results: [], cast: [], crew: [] });
+  asked.push(url);
   const page = Number(/[?&]page=(\d+)/.exec(url)?.[1] ?? 1);
   return Response.json({
     results: Array.from({ length: 20 }, (_, at) => ({
