@@ -113,6 +113,17 @@ test("closing the player obeys the stay-fullscreen preference", async () => {
   assert.equal(api.isBorderlessFullscreen(), false);
 });
 
+for (const isLarge of [false, true])
+  test(`"Maximize" for fullscreen goes both ways, beginning with a ${isLarge ? "large" : "small"} window`, async () => {
+    const { api, calls } = await fullscreenHarness("maximized", isLarge);
+    for (let press = 0; press < 3; press += 1) await api.toggleWindowFullscreen();
+    assert.deepEqual(calls, [
+      ["maximize", !isLarge],
+      ["maximize", isLarge],
+      ["maximize", !isLarge],
+    ]);
+  });
+
 test("true fullscreen enter/exit calls the native lifecycle", async () => {
   const { api, calls } = await fullscreenHarness("fullscreen");
   await api.enterWindowFullscreen();

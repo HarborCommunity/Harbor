@@ -294,8 +294,19 @@ export async function exitWindowFullscreenOnPlayerClose(): Promise<void> {
 }
 
 export async function toggleWindowFullscreen(): Promise<void> {
-  if (getWindowFullscreen()) await exitWindowFullscreen();
+  if (getWindowFullscreen() || (await isMaximizedInstead())) await exitWindowFullscreen();
   else await enterWindowFullscreen();
+}
+
+/** With "Maximize" the window itself is asked, since people also make it large without Harbor. */
+async function isMaximizedInstead(): Promise<boolean> {
+  if (!isTauri() || fullscreenMode() !== "maximized") return false;
+  try {
+    const { getCurrentWindow } = await import("@tauri-apps/api/window");
+    return await getCurrentWindow().isMaximized();
+  } catch {
+    return false;
+  }
 }
 
 async function osWindowFullscreen(): Promise<boolean> {
