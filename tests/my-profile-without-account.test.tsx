@@ -21,10 +21,13 @@ const PAGES: Record<string, object> = {
 };
 
 const TO_ACCOUNT = "Sign in, or make an account";
-let settingsOpen: string | null | undefined;
+let settingsOpen: unknown;
 function Page() {
   const { profileHandle, view, settingsSectionRequest } = useView();
-  settingsOpen = view === "settings" ? settingsSectionRequest?.section : undefined;
+  settingsOpen =
+    view === "settings"
+      ? [settingsSectionRequest?.section, settingsSectionRequest?.tab]
+      : undefined;
   return profileHandle && <ProfileView key={profileHandle} handle={profileHandle} />;
 }
 
@@ -80,13 +83,13 @@ test("My profile without an account offers one, and nothing that needs it", asyn
     assert.match(words(), /No Harbor account yet/);
     assert.doesNotMatch(
       words(),
-      /Edit profile|Add background|Add status|Could not load|Favorite|My lists|Comments|Friends|Groups/,
+      /Edit profile|Add background|Add status|No status|Could not load|Favorite|My lists|Comments|Friends|Groups/,
     );
     const button = [...document.querySelectorAll("button")].find(
       (b) => b.textContent?.trim() === TO_ACCOUNT,
     )!;
     await go(() => button.click());
-    assert.equal(settingsOpen, "account");
+    assert.deepEqual(settingsOpen, ["account", "harbor"]);
   } finally {
     await unmount();
   }
