@@ -143,6 +143,17 @@ export function durableSetItem(key: string, value: string): void {
   syncDurableStore();
 }
 
+/** Removes everything whose name `goes` says yes to. */
+export function removeNames(goes: (name: string) => boolean): void {
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const name = localStorage.key(i);
+      if (name && goes(name)) localStorage.removeItem(name);
+    }
+  } catch {}
+  syncDurableStore();
+}
+
 /** Reconciles localStorage with user-data.json once at startup, before any reader runs. */
 export async function loadDurableStore(): Promise<void> {
   if (loaded) return;

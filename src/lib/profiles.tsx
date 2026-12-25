@@ -1,7 +1,7 @@
 import { isNuvioProviderActive } from "@/lib/active-profile-id";
 import { persistCritical } from "./storage-recovery";
 import { purgeGameNotes } from "./games/game-notes";
-import { syncDurableStore } from "./durable-store";
+import { removeNames } from "./durable-store";
 import { getAllSecrets, setSecret, subscribeSecretsSettled } from "./secret-store";
 import { stremioSessionKey, writeStremioSession } from "./stremio-session";
 import {
@@ -119,20 +119,12 @@ function purgeProfileStorage(id: string): void {
   } catch {
     /* Keep the existing profile cleanup best-effort. */
   }
-  try {
-    for (let index = localStorage.length - 1; index >= 0; index--) {
-      const name = localStorage.key(index);
-      if (name && isTheirs(name)) localStorage.removeItem(name);
-    }
-  } catch {
-    /* ignore */
-  }
+  removeNames(isTheirs);
   // The Stremio session is mirrored there, so a later WebView wipe would bring it back.
   subscribeSecretsSettled(() => {
     for (const name of Object.keys(getAllSecrets())) if (isTheirs(name)) setSecret(name, null);
   });
   void deleteProfileBgImage(id);
-  syncDurableStore();
 }
 
 /**

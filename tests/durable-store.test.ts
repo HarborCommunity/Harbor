@@ -85,6 +85,23 @@ test("after reconciling once, the file never resurrects a key the app removed", 
   assert.equal(localStorage.getItem(KEY), null);
 });
 
+test("names that are removed together leave the file as well, without being told to", async (t: import("node:test").TestContext) => {
+  reset(null);
+  for (const name of [KEY, "harbor.watchevents.v1.p2", "harbor.watchevents.v1.p1.more"])
+    localStorage.setItem(name, "[]");
+  const store = await fresh();
+  await store.loadDurableStore();
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  store.removeNames((name: string) => name.split(".").includes("p1"));
+  assert.deepEqual(
+    Object.keys({ ...localStorage }).filter((name) => name.includes("p1")),
+    [],
+  );
+  t.mock.timers.tick(10_000);
+  await new Promise(setImmediate);
+  assert.deepEqual(Object.keys(fileKeys()), ["harbor.watchevents.v1.p2"]);
+});
+
 test("durableSetItem writes localStorage at once and a burst reaches the file once", async () => {
   reset(null);
   const store = await fresh();
