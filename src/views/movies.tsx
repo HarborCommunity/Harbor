@@ -89,7 +89,8 @@ export function Movies({ active = true }: { active?: boolean }) {
               fetcher: spec.noPaginate ? undefined : spec.fetcher,
             };
             startTransition(() => setRows((current) => upsertOrdered(current, row, order)));
-            return true;
+            // This one ships with Harbor, so it says nothing about the server.
+            return spec.fetcher !== blackAndWhitePage;
           }),
         );
         if (cancelled) return;
@@ -273,7 +274,9 @@ export function Movies({ active = true }: { active?: boolean }) {
     >
       <ScrollRootContext.Provider value={scrollRef}>
         {showHero && <CinemaHero slides={shownHero} eyebrow={t("Featured tonight")} />}
-        <div className="relative flex w-full flex-col gap-12 px-12 pb-32 pt-12">
+        <div
+          className={`relative flex w-full flex-col gap-12 px-12 pb-32 ${showHero ? "pt-12" : "pt-32"}`}
+        >
           <CatalogCustomizeBar
             editMode={pageRows.editMode}
             hasChanges={hasPageRowChanges(pageRows.custom)}

@@ -600,6 +600,10 @@ main[data-kids="on"]::-webkit-scrollbar-thumb:hover {
     user-drag: none;
     -webkit-user-drag: none;
   }
+  /* src/lib/failed-images.ts */
+  img[data-failed] {
+    visibility: hidden;
+  }
 }
 
 ::-webkit-scrollbar {

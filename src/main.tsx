@@ -11,6 +11,7 @@ import { handOffSplash } from "@/lib/boot-splash/handoff";
 import { rememberHomeColors } from "@/lib/boot-splash/hints";
 import { leaveWebOsSplash } from "@/lib/boot-splash/tv-dock";
 import { hydrateCustomThemes } from "@/lib/custom-themes";
+import { hideFailedImages } from "@/lib/failed-images";
 import { getUiLanguage } from "@/lib/i18n/store";
 import { ensureUiLocale } from "@/lib/i18n/load-locale";
 import { applyOsDataset, isWebOsTv } from "@/lib/platform";
@@ -440,6 +441,7 @@ async function mount() {
   if (!isModal && !isCaptions && !isDjDeck) void initSubtitleCache();
   if (!isModal && !isCaptions && !isPip && !isVideoPip && !isDjDeck) startTaskbarProgress();
   startupMarkOnce("boot.services-started");
+  hideFailedImages();
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
       {isAuxWindow && <CompanionCursor />}

@@ -19,7 +19,10 @@ const KEYPADS = [
 const BP_KEYPADS = ["src/views/big-picture/bp-who-is-watching-pin.tsx"];
 
 test("Arabic really does flip the document, so PIN order is at risk", () => {
-  assert.match(read("src/lib/i18n/store.ts"), /root\.dir = isRtl\(lang\) \? "rtl" : "ltr";/);
+  assert.match(
+    read("src/lib/i18n/store.ts"),
+    /const dir = isRtl\(lang\) \? "rtl" : "ltr";[\s\S]*root\.dir = dir;/,
+  );
   assert.match(read("src/lib/i18n/languages.ts"), /code: "ar",[^\n]*rtl: true/);
 });
 

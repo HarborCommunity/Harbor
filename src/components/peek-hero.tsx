@@ -203,6 +203,7 @@ function PeekSlide({
   const pinnedLogo = useTitleLogo(meta.id);
   const logo = pinnedLogo ?? logoState;
   const [logoLoaded, setLogoLoaded] = useState(false);
+  const [failedLogo, setFailedLogo] = useState<string>();
   const bg = upsizeTmdb(meta.background || meta.poster);
   const onContextMenu = useHeroContext(meta, bg);
 
@@ -260,9 +261,10 @@ function PeekSlide({
       {active && <MetaAwardsCorner meta={meta} imdbId={resolvedImdb} />}
       <div data-peek-copy className="absolute inset-x-0 bottom-0 flex flex-col gap-3.5 px-9 pb-9">
         <div data-harbor-hero-title className="flex min-h-[80px] items-end">
-          {logo ? (
+          {logo && logo !== failedLogo ? (
             <img
               src={logo}
+              onError={() => setFailedLogo(logo)}
               alt={meta.name}
               decoding="async"
               onLoad={() => setLogoLoaded(true)}
