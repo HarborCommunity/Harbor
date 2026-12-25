@@ -119,7 +119,8 @@ test("a rating that the Harbor account did not take is sent at the next start", 
     held.push(JSON.parse(String(init!.body)).score);
     return Response.json({ itemKey: "tt1", score: 9, at: new Date().toISOString() });
   });
-  await assert.rejects(rate({ itemKey: "tt1", mediaType: "movie", title: "One" }, 9));
+  const title = { itemKey: "tt1", mediaType: "movie" as const, title: "One" };
+  await assert.rejects(rate(title, 9, { review: "Too short." }));
   answers = true;
   await television(t);
   await later(3);

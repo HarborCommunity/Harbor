@@ -331,7 +331,8 @@ export function UserRatings({
   const changeRating = useCallback(
     async (r: PublicRating, score: number, review?: string): Promise<boolean> => {
       const nextReview = review?.trim() || undefined;
-      if (score === r.score && nextReview === r.review) return true;
+      const reworded = nextReview !== (r.review || undefined);
+      if (score === r.score && !reworded) return true;
       const key = r.mediaType + ":" + r.itemKey;
       // A row can be unmounted by switching tabs or changing filters mid-save. Lock at the
       // modal level, rather than in RatingRow, to prevent overlapping writes across tabs.
@@ -342,7 +343,7 @@ export function UserRatings({
         await rate(
           { itemKey: r.itemKey, mediaType: r.mediaType, title: r.title, poster: r.posterUrl },
           score,
-          { review: nextReview, spoiler: r.spoiler },
+          reworded ? { review: nextReview, spoiler: r.spoiler } : undefined,
         );
         // Do not optimistically change the filtered rows: clearing a review while the
         // "With review" filter is selected would unmount its editor before errors can

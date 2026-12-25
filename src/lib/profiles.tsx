@@ -159,6 +159,7 @@ const PROFILE_KEY_PREFIXES = [
   "harbor.stremio.freshwatched.v1.",
   "harbor.trakt.watched.v1.",
   "harbor.search.recent.",
+  "harbor.ratings.",
 ];
 
 function purgeProfileStorage(id: string): void {
@@ -178,6 +179,7 @@ function purgeProfileStorage(id: string): void {
       const key = localStorage.key(index);
       if (
         key?.startsWith(tftPrefix) ||
+        key?.startsWith(`harbor.ratings.of.${id}.`) ||
         key?.startsWith(`harbor.mangaread.v1.${id}.bucket.`) ||
         key?.startsWith(`harbor.mangaread.chapters.v1.${id}.bucket.`)
       )

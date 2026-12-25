@@ -61,16 +61,20 @@ async function withTwoProfiles(
   });
 }
 
-test("what a profile has searched and watched on Trakt goes with the profile", async () => {
+test("what a profile has searched, watched on Trakt and rated goes with the profile", async () => {
   await withTwoProfiles("first", async ({ window, profiles, act }) => {
-    const lists = ["harbor.search.recent.", "harbor.trakt.watched.v1."];
-    for (const list of lists)
-      for (const id of ["first", "second"]) window.localStorage.setItem(list + id, "[]");
+    const names = (id: string) => [
+      `harbor.search.recent.${id}`,
+      `harbor.trakt.watched.v1.${id}`,
+      `harbor.ratings.${id}`,
+      `harbor.ratings.of.${id}.one-account`,
+      `harbor.ratings.of.${id}.another-account`,
+    ];
+    const all = ["first", "second"].flatMap(names);
+    for (const name of all) window.localStorage.setItem(name, "[]");
     await act(() => profiles().deleteProfile("second"));
-    const left = lists.flatMap((list) =>
-      ["first", "second"].filter((id) => window.localStorage.getItem(list + id)),
-    );
-    assert.deepEqual(left, ["first", "first"]);
+    const left = all.filter((name) => window.localStorage.getItem(name));
+    assert.deepEqual(left, names("first"));
   });
 });
 
