@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { BackToTop } from "@/components/back-to-top";
+import { NothingCame } from "@/components/nothing-came";
 import { TmdbNudge } from "@/components/nudge";
 import { PickCard } from "@/components/pick-card";
 import { Poster } from "@/components/poster";
@@ -60,6 +61,9 @@ export function PersonView({ personId }: { personId: number }) {
     [person, personId, settings.tmdbKey],
   );
   const name = person?.name ?? ranked?.name;
+  const [attempt, setAttempt] = useState(0);
+  const nothingCame =
+    !loading && !!settings.tmdbKey && !person && !(ranked && ranked.titles.length > 0);
   const department = person ? person.knownForDepartment : ranked?.department;
   const departmentKey = department ? tmdbDepartmentLabelKey(department) : undefined;
   const departmentLabel = department ? (departmentKey ? t(departmentKey) : department) : null;
@@ -99,7 +103,7 @@ export function PersonView({ personId }: { personId: number }) {
     return () => {
       cancelled = true;
     };
-  }, [personId, settings.tmdbKey]);
+  }, [personId, settings.tmdbKey, attempt]);
 
   const sortedCast = useMemo(
     () => (person ? dedupe(person.cast).sort((a, b) => b.popularity - a.popularity) : []),
@@ -200,8 +204,14 @@ export function PersonView({ personId }: { personId: number }) {
               )}
             </div>
             <h1 className="font-display text-[88px] font-medium leading-[0.95] tracking-tight text-ink">
-              {name ?? (loading ? "" : t("Unknown"))}
+              {name ?? (loading || nothingCame ? "" : t("Unknown"))}
             </h1>
+            {nothingCame && (
+              <NothingCame
+                title={t("Could not load this profile")}
+                onRetry={() => setAttempt((n) => n + 1)}
+              />
+            )}
 
             <div className="flex flex-wrap gap-x-6 gap-y-2 text-[14px] text-ink-muted">
               {person?.birthday && <BirthdayLink birthday={person.birthday} age={age} />}

@@ -97,7 +97,6 @@ export function SidePanel({
             meta={meta}
             key={`${meta.id}-${i}`}
             src={src}
-            alt={meta.name}
             large={large}
             expandLabel={t("Expand {title} image", { title: meta.name })}
             onClick={lightboxImages.length > 0 ? () => openAt(src) : undefined}
@@ -131,14 +130,12 @@ export function SidePanel({
 function Still({
   meta,
   src,
-  alt,
   large,
   onClick,
   expandLabel,
 }: {
   meta: Meta;
   src: string | undefined;
-  alt: string;
   large: boolean;
   onClick?: () => void;
   expandLabel: string;
@@ -156,7 +153,7 @@ function Still({
       >
         <img
           src={src}
-          alt={alt}
+          alt=""
           loading="lazy"
           className="absolute inset-0 h-full w-full object-cover"
         />
@@ -173,7 +170,7 @@ function Still({
     >
       <img
         src={artAtWidth(src, large ? 300 : 200)}
-        alt={alt}
+        alt=""
         loading="lazy"
         className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover/still:scale-[1.04]"
       />

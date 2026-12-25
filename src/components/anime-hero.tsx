@@ -43,11 +43,14 @@ const FADE_MS = 700;
 export function AnimeHero({
   slides,
   topPicks,
+  picksEnded,
   trendingByMetaId,
   topBleed = true,
 }: {
   slides: Meta[];
   topPicks: Meta[];
+  /** What is missing from the picks now does not come. */
+  picksEnded: boolean;
   trendingByMetaId?: Record<string, string>;
   topBleed?: boolean;
 }) {
@@ -63,6 +66,7 @@ export function AnimeHero({
   const visible = usePageVisible();
   const [savedTick, setSavedTick] = useState(0);
   const n = slides.length;
+  const showPicks = topPicks.length > 0 || !picksEnded;
   const windowIdx = useMemo(() => {
     const AHEAD = 3;
     const BEHIND = 1;
@@ -249,18 +253,20 @@ export function AnimeHero({
 
       <div className="relative z-10 flex flex-col gap-5 px-12 pb-12" data-saved={savedTick}>
         <div className="relative z-20 flex items-end justify-between gap-4">
-          <h2
-            className="harbor-picks-heading text-[20px] font-medium tracking-tight text-ink"
-            style={
-              // Harbor sizes this heading like a row name, with the "Row titles" scale.
-              harborRows
-                ? ({ "--row-title-scale": settings.rowTitleScale } as CSSProperties)
-                : undefined
-            }
-          >
-            {t("Top Picks for You")}
-          </h2>
-          <div data-harbor-over-art className="flex flex-col items-end gap-2.5">
+          {showPicks && (
+            <h2
+              className="harbor-picks-heading text-[20px] font-medium tracking-tight text-ink"
+              style={
+                // Harbor sizes this heading like a row name, with the "Row titles" scale.
+                harborRows
+                  ? ({ "--row-title-scale": settings.rowTitleScale } as CSSProperties)
+                  : undefined
+              }
+            >
+              {t("Top Picks for You")}
+            </h2>
+          )}
+          <div data-harbor-over-art className="ms-auto flex flex-col items-end gap-2.5">
             <div data-harbor-reading-line className="flex min-h-[48px] items-center gap-3">
               <HeroMangaAdaptation meta={current} />
               <HeroSlideBadges meta={current} />
@@ -277,7 +283,7 @@ export function AnimeHero({
             ))}
           </Row>
         ) : (
-          <PicksSkeleton />
+          showPicks && <PicksSkeleton />
         )}
       </div>
     </section>

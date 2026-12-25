@@ -23,6 +23,7 @@ import { bundledAwardsReady } from "@/lib/awards-history-eager";
 import "@/lib/cw-derived-caches";
 import "@/index.css";
 import "flag-icons/css/flag-icons.min.css";
+import { markBrokenPictures } from "@/lib/broken-pictures";
 import { startTaskbarProgress } from "@/lib/download/taskbar-progress";
 import { completeBetaReturnPreferences } from "@/lib/updater/beta-return";
 import { proactiveStorageCleanup } from "@/lib/storage-recovery";
@@ -286,6 +287,7 @@ function CompanionCursor() {
 
 async function mount() {
   startupMark("mount.start");
+  markBrokenPictures(document);
   if (!isAuxWindow) {
     observeStartupPerformance();
     armStalledStartupTrace();

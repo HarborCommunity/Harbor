@@ -23,7 +23,12 @@ import {
   type SpotlightGate,
 } from "./filter/spotlight-gate";
 
-export function FilterView({ filter }: { filter: MetaFilter }) {
+export function FilterView({ filter: opened }: { filter: MetaFilter }) {
+  // A click on the page that is open names it once more. Its rows are there, and must not wait
+  // for spotlights that have already reported.
+  const kept = useRef(opened);
+  if (filterKey(kept.current) !== filterKey(opened)) kept.current = opened;
+  const filter = kept.current;
   const scrollRef = useRef<HTMLElement>(null);
   const seenRef = useRef(new Map<string, string>());
   const expectedSpotlights = useMemo(

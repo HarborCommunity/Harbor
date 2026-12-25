@@ -32,6 +32,9 @@ export const Rail = memo(function Rail({
   const root = useContext(ScrollRootContext);
   const element = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
+  const [gaveUp, setGaveUp] = useState(false);
+  // The next opening and the next loading of the page ask anew.
+  useEffect(() => setGaveUp(false), [active, ensureLoaded]);
   useEffect(() => {
     const el = element.current;
     if (!active || !el) return;
@@ -49,13 +52,16 @@ export const Rail = memo(function Rail({
     // Bounded retries for transient failures; successful pages are a no-op.
     const retry = window.setTimeout(() => ensureLoaded?.(railId), 5000);
     const lastRetry = window.setTimeout(() => ensureLoaded?.(railId), 15000);
+    const end = window.setTimeout(() => setGaveUp(true), 25000);
     return () => {
       clearTimeout(retry);
       clearTimeout(lastRetry);
+      clearTimeout(end);
     };
   }, [active, near, railId, ensureLoaded]);
   const def = allRails.find((r) => r.id === railId);
   if (!def) return null;
+  const empty = items ? items.length === 0 : gaveUp;
   const shelf = {
     ...def.shelf,
     title: titleOverride === undefined ? t(def.shelf.title) : titleOverride,
@@ -65,7 +71,7 @@ export const Rail = memo(function Rail({
     <div
       ref={element}
       data-scroll-anchor={`discover:${railId}`}
-      className={items?.length === 0 ? "hidden" : undefined}
+      className={empty ? "hidden" : undefined}
       onFocusCapture={() => setNear(true)}
     >
       <LazyMount minHeight={340}>

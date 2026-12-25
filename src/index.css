@@ -613,6 +613,10 @@ main[data-kids="on"]::-webkit-scrollbar-thumb:hover {
     user-drag: none;
     -webkit-user-drag: none;
   }
+  /* A picture that did not come and has no words of its own: see lib/broken-pictures.ts. */
+  img[data-broken][alt=""] {
+    visibility: hidden;
+  }
 }
 
 ::-webkit-scrollbar {

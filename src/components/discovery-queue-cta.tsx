@@ -9,6 +9,8 @@ import { useView } from "@/lib/view";
 import { artAtWidth } from "@/lib/image-rung";
 
 const DEPTH = [12, 21, 9, 23, 14, 17];
+/** A wide picture has to fill the height of the strip, so it needs more width than its card has. */
+const WIDE_ENOUGH = 320;
 
 export function DiscoveryQueueCta({ items, title }: { items: FeedItem[]; title?: string }) {
   const { settings } = useSettings();
@@ -75,7 +77,7 @@ export function DiscoveryQueueCta({ items, title }: { items: FeedItem[]; title?:
                     item.meta.id,
                     item.meta.background ?? item.meta.poster,
                   ),
-                  200,
+                  WIDE_ENOUGH,
                 )}
                 alt=""
                 draggable={false}

@@ -132,9 +132,11 @@ export function AddonsView({ active = true }: { active?: boolean }) {
   const [reorderOpen, setReorderOpen] = useState(false);
 
   useEffect(() => {
+    let gone = false;
     let unlisten: (() => void) | null = null;
     void import("@/lib/deep-link").then(
       ({ onDeepLinkInstall, consumePendingDeepLink, clearPendingDeepLink }) => {
+        if (gone) return;
         const pending = consumePendingDeepLink();
         if (pending && !window.__harborInstallerOpen) {
           setInstallModal({ kind: "install", url: pending });
@@ -147,6 +149,7 @@ export function AddonsView({ active = true }: { active?: boolean }) {
       },
     );
     return () => {
+      gone = true;
       unlisten?.();
     };
   }, []);

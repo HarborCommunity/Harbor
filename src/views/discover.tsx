@@ -7,6 +7,7 @@ import { BrandTiles } from "@/components/brand-tiles";
 import { DiscoveryQueueCta } from "@/components/discovery-queue-cta";
 import { TopPeopleCta } from "@/components/top-people-cta";
 import { FeaturedBanner } from "@/components/featured-banner";
+import { NothingCame } from "@/components/nothing-came";
 import { AwardTiles } from "@/components/award-tiles";
 import { GenreTiles } from "@/components/genre-tiles";
 import { LanguageTiles } from "@/components/language-tiles";
@@ -14,6 +15,7 @@ import { CountryTiles } from "@/components/country-tiles";
 import { Row, ScrollRootContext } from "@/components/row";
 import { PickCard } from "@/components/pick-card";
 import type { Meta } from "@/lib/cinemeta";
+import { addonOnlyMetadata } from "@/lib/metadata-policy";
 import {
   useHideAnime,
   useHideAnimeMetas,
@@ -105,6 +107,8 @@ export function Discover({ active = true }: { active?: boolean }) {
   const pageRows = usePageRows("discover");
   const [feat, setFeat] = useState<FeaturedResult>({ featured: [], reserve: [], pool: [] });
   const [featReady, setFeatReady] = useState(false);
+  const [allAsked, setAllAsked] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const featured = feat.featured;
   const poolRef = useRef<FeaturedItem[]>([]);
   poolRef.current = feat.pool;
@@ -179,6 +183,7 @@ export function Discover({ active = true }: { active?: boolean }) {
     let cancelled = false;
     let full = false;
     setFeatReady(false);
+    setAllAsked(false);
     setFeat({ featured: [], reserve: [], pool: [] });
     const fastDone = buildFeaturedFast(settings.tmdbKey, settings)
       .then((r) => {
@@ -206,6 +211,7 @@ export function Discover({ active = true }: { active?: boolean }) {
       } catch {
         // A failed enrichment must not discard usable fast results.
       }
+      if (!cancelled) setAllAsked(true);
     });
     return () => {
       cancelled = true;
@@ -217,16 +223,19 @@ export function Discover({ active = true }: { active?: boolean }) {
     settings.region,
     settings.feedLocaleBias,
     settings.preferredLanguages,
+    attempt,
   ]);
 
   useEffect(() => {
     let cancelled = false;
     const hidden = new Set<string>([...getDownvotedIds(), ...getUpvotedIds()]);
-    getPool(settings.tmdbKey).then(async (p) => {
-      if (cancelled) return;
-      const { filterQueuePool } = await import("@/lib/feed/skipped");
-      setQueue(filterQueuePool(p).filter((it) => !hidden.has(it.meta.id)));
-    });
+    getPool(settings.tmdbKey)
+      .then(async (p) => {
+        if (cancelled) return;
+        const { filterQueuePool } = await import("@/lib/feed/skipped");
+        setQueue(filterQueuePool(p).filter((it) => !hidden.has(it.meta.id)));
+      })
+      .catch(() => {});
     fetchCriticsPickList(settings.tmdbKey, settings).then(
       (list) => !cancelled && setCriticsPickList(list.filter((x) => !hidden.has(x.id))),
     );
@@ -240,6 +249,7 @@ export function Discover({ active = true }: { active?: boolean }) {
     settings.preferredLanguages,
     settings.tmdbLanguage,
     tasteVersion,
+    attempt,
   ]);
 
   useEffect(() => {
@@ -344,7 +354,14 @@ export function Discover({ active = true }: { active?: boolean }) {
     epochRef.current += 1;
     setEpoch(epochRef.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rowSig, settings.tmdbKey, settings.region, settings.streaming, settings.tmdbLanguage]);
+  }, [
+    rowSig,
+    settings.tmdbKey,
+    settings.region,
+    settings.streaming,
+    settings.tmdbLanguage,
+    attempt,
+  ]);
 
   useEffect(() => {
     if (!active) return;
@@ -466,6 +483,12 @@ export function Discover({ active = true }: { active?: boolean }) {
     );
   }, [shownSurprisePool, featured, criticsPick]);
 
+  const featLoading = !featReady || (feat.pool.length === 0 && !allAsked);
+  const nothingCame =
+    !featLoading &&
+    feat.pool.length === 0 &&
+    Object.values(rails).every((list) => list.length === 0) &&
+    !addonOnlyMetadata();
   const hiddenFeatured = pageRows.custom.hidden.includes("section-featured");
   const hiddenSurprise = pageRows.custom.hidden.includes("section-surprise");
   const customizeBar = (
@@ -543,12 +566,19 @@ export function Discover({ active = true }: { active?: boolean }) {
                 />
               )}
               <div className={hiddenFeatured ? "pointer-events-none opacity-40" : ""}>
-                <FeaturedBanner items={featReady ? shownFeatured : []} />
+                <FeaturedBanner items={featReady ? shownFeatured : []} loading={featLoading} />
               </div>
               <div className="absolute end-0 bottom-4 z-10">{customizeBar}</div>
             </div>
           ) : (
             <div className="flex justify-end">{customizeBar}</div>
+          )}
+
+          {nothingCame && (
+            <NothingCame
+              title={t("Couldn't load your catalogs")}
+              onRetry={() => setAttempt((n) => n + 1)}
+            />
           )}
 
           {pageRows.editMode ? (
