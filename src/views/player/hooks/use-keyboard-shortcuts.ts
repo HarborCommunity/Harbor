@@ -688,7 +688,7 @@ export function useKeyboardShortcuts(params: {
       }
       if (match("playerPip")) {
         e.preventDefault();
-        togglePip?.();
+        if (!e.repeat) togglePip?.();
         return;
       }
       if (match("playerPlayPause")) {

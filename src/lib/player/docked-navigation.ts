@@ -7,6 +7,13 @@ export function withoutTrailingPlayers(stack: Frame[]): Frame[] {
   return stack.slice(0, end);
 }
 
+/** The pages below a film: neither it nor the page that looked for its source. */
+export function withoutPlayback(stack: Frame[]): Frame[] {
+  let end = stack.length;
+  while (end > 1 && (stack[end - 1].kind === "player" || stack[end - 1].kind === "picker")) end--;
+  return stack.slice(0, end);
+}
+
 /** Channel navigation changes the stream, not the preview's current presentation. */
 export function preservePreviewMode(previous: PlayerSrc, next: PlayerSrc): PlayerSrc {
   if (previous.sportsDocked === undefined && previous.pipDocked === undefined) return next;

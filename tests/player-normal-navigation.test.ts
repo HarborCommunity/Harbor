@@ -680,6 +680,31 @@ test("a page opened under a docked player begins at its top too", async () => {
   }
 });
 
+test("a film in a window of its own leaves the pages before it, not the search for its source", async () => {
+  const h = harness();
+  try {
+    const now = await openApp(h);
+    const film = { id: "tt1", type: "movie", name: "One" };
+    const src = { url: "http://a/one", meta: film };
+    await React.act(() => now().openMeta(film));
+    const title = now().topPath;
+    now().rememberScroll(title, place(800));
+    await React.act(() => now().openPicker(film, undefined, { autoPlay: true }));
+    await React.act(() => now().openPlayer(src));
+    await React.act(() => now().setPipDocked(true));
+    assert.equal(now().topPath, title);
+    assert.deepEqual(now().recallScroll(title), place(800));
+    await React.act(() => now().replacePlayerSrc({ url: "http://a/two", meta: film }));
+    assert.deepEqual([now().topPath, now().player.url], [title, "http://a/two"]);
+    await React.act(() => now().setPipDocked(false));
+    assert.equal(now().topKind, "player");
+    await React.act(() => now().goBack());
+    assert.equal(now().topPath, title);
+  } finally {
+    await h.dispose();
+  }
+});
+
 test("card and row actions stay stable across navigation while view consumers update", async () => {
   const h = harness();
   try {

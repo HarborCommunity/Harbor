@@ -5,6 +5,7 @@ import type { EsportsMatch } from "./sports/esports-feeds";
 import {
   navigateUnderPreview,
   previewPageStack,
+  withoutPlayback,
   withoutTrailingPlayers,
 } from "./player/docked-navigation";
 import {
@@ -907,26 +908,19 @@ export function ViewProvider({ children }: { children: ReactNode }) {
     [beginAtTop, clearForwardStack, returnTo, saveScrollBeforeNavigation],
   );
 
-  const exitPlayback = useCallback(() => {
-    setNavStack((s) => {
-      let i = s.length - 1;
-      while (i > 0 && (s[i].kind === "player" || s[i].kind === "picker")) i--;
-      return s.slice(0, i + 1);
-    }, false);
-  }, [setNavStack]);
+  const exitPlayback = useCallback(() => setNavStack(withoutPlayback, false), [setNavStack]);
 
   /** Detached PiP yields the page without ending playback, so the frame stays on the
    *  stack and only stops being the one on screen. */
   const setPipDocked = useCallback(
     (docked: boolean) => {
       setNavStack((s) => {
-        const at = s.length - 1;
-        const frame = s[at];
+        const frame = s[s.length - 1];
         if (!frame || frame.kind !== "player") return s;
         if (!!frame.src.pipDocked === docked) return s;
-        const next = s.slice();
-        next[at] = { ...frame, src: { ...frame.src, pipDocked: docked } };
-        return next;
+        const player = { ...frame, src: { ...frame.src, pipDocked: docked } };
+        // The page that looked for the source would look for it again, and play it in here.
+        return [...(docked ? withoutPlayback(s) : s.slice(0, -1)), player];
       }, false);
     },
     [setNavStack],
@@ -1550,11 +1544,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
   const openPicker = useCallback(
     (m: Meta, ep?: PlayEpisode, opts?: PickerOptions) => {
       if (m.id?.startsWith("magnet:")) {
-        setNavStack((s) => {
-          let i = s.length - 1;
-          while (i > 0 && (s[i].kind === "player" || s[i].kind === "picker")) i--;
-          return s.slice(0, i + 1);
-        });
+        setNavStack(withoutPlayback);
         return;
       }
       if (opts?.autoPlay) beginMarathonAdvance();
@@ -1626,7 +1616,12 @@ export function ViewProvider({ children }: { children: ReactNode }) {
       setNavStack((cur) => {
         const top = cur[cur.length - 1];
         if (top.kind !== "player") return cur;
-        return [...cur.slice(0, -1), { kind: "player", src }];
+        // It is the same player, so what comes next plays in the window that one has.
+        const { pipDocked } = top.src;
+        return [
+          ...cur.slice(0, -1),
+          { kind: "player", src: pipDocked ? { ...src, pipDocked } : src },
+        ];
       }, false);
     },
     [setNavStack],

@@ -1,37 +1,60 @@
 import { wholeHarbor } from "./helpers/whole-harbor.tsx";
 import { desktopWindows } from "./helpers/desktop-windows.ts";
+import { act } from "./helpers/picker-dom.tsx";
+import { settle } from "./helpers/window-keys.tsx";
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
+import { createRoot } from "react-dom/client";
 import type { Settings } from "../src/lib/settings/types.ts";
 
-const { setWindowFullscreen } = await import("../src/lib/fullscreen-state.ts");
+const { exitWindowFullscreen, getWindowFullscreen, setWindowFullscreen, subscribeFullscreen } =
+  await import("../src/lib/fullscreen-state.ts");
 const { closeLeaveConfirm, getLeaveConfirm } = await import("../src/lib/player/leave-confirm.ts");
+const { VideoPipApp } = await import("../src/views/video-pip.tsx");
 
 const OWN = "1600x1000";
 const SMALL = "480x320";
 const SCREEN = "1920x1080";
 const EXIT = "Exit Picture in Picture";
 
-/** The first episode, playing in the small window. */
+/** The first episode is playing. */
+async function plays(t: TestContext, settings: Partial<Settings>) {
+  const windows = desktopWindows(OWN, SMALL, SCREEN);
+  const desktop: Record<string, () => unknown> = {
+    ...windows.does,
+    mpv_probe: () => ({ available: true }),
+  };
+  const harbor = await wholeHarbor(t, desktop, settings);
+  await harbor.wants(1);
+  await harbor.finds();
+  await harbor.runs();
+  /** A click in the film's own window. */
+  const clicksThere = async (button: string) => {
+    const there = document.body.appendChild(document.createElement("div"));
+    const page = createRoot(there);
+    await act(() => page.render(<VideoPipApp />));
+    await harbor.click(button);
+    await act(() => page.unmount());
+    there.remove();
+  };
+  return { ...harbor, desktop, clicksThere, size: windows.size, floats: windows.floats };
+}
+
+/** The same in the small window. */
 async function playsSmall(
   t: TestContext,
   settings: Partial<Settings> = {},
   { filledTheScreen = false } = {},
 ) {
-  const windows = desktopWindows(OWN, SMALL, SCREEN);
-  const desktop = { ...windows.does, mpv_probe: () => ({ available: true }) };
-  const harbor = await wholeHarbor(t, desktop, settings);
-  await harbor.wants(1);
-  await harbor.finds();
-  await harbor.runs();
+  const harbor = await plays(t, settings);
   if (filledTheScreen) {
     await harbor.press("f");
-    assert.equal(windows.size(), SCREEN);
+    assert.equal(harbor.size(), SCREEN);
   }
   await harbor.press("u");
-  assert.equal(windows.size(), SMALL);
+  assert.equal(harbor.size(), SMALL);
   assert.equal(harbor.has(EXIT), true);
-  return { ...harbor, size: windows.size };
+  return harbor;
 }
 
 /** The same, for a film that filled the screen before. */
@@ -98,6 +121,79 @@ test("Escape in the small window asks to leave the film, not the screen it fille
   assert.equal(harbor.size(), SMALL);
   assert.equal(getLeaveConfirm().open, true);
 });
+
+test("the rest of Harbor hears that the small window does not fill the screen", async (t) => {
+  const told: boolean[] = [];
+  t.after(subscribeFullscreen(() => told.push(getWindowFullscreen())));
+  const harbor = await playsSmallFromFull(t);
+  assert.equal(told.at(-1), false);
+  await harbor.click(EXIT);
+  assert.equal(told.at(-1), true);
+});
+
+test("Harbor goes on filling the screen when its film gets a window of its own", async (t) => {
+  t.after(() => setWindowFullscreen(false));
+  const harbor = await plays(t, { pipBehavior: "native" });
+  await harbor.press("f");
+  await harbor.press("u");
+  assert.deepEqual([harbor.floats(), harbor.size(), getWindowFullscreen()], [true, SCREEN, true]);
+});
+
+test("a film in a window of its own is not looked for again", async (t) => {
+  const harbor = await plays(t, { pipBehavior: "native", playerConfirmLeave: false });
+  await harbor.press("u");
+  assert.deepEqual([harbor.floats(), harbor.isLooking()], [true, false]);
+  await harbor.opensTitle();
+  assert.equal(harbor.floats(), true, "one can look around while it plays");
+  await harbor.clicksThere("Back to Harbor");
+  assert.deepEqual([harbor.floats(), harbor.showsFilm()], [false, true]);
+  await harbor.press("Escape");
+  assert.deepEqual([harbor.hasFilm(), harbor.isLooking()], [false, false]);
+});
+
+test("whoever stops the film in its own window stays on the page they are on", async (t) => {
+  const harbor = await plays(t, { pipBehavior: "native" });
+  await harbor.press("u");
+  await harbor.opensTitle();
+  // Harbor takes a last picture of the film before it goes.
+  harbor.desktop.mpv_screenshot_data_url = () => new Promise((done) => setTimeout(done, 300, null));
+  await harbor.clicksThere("Stop and close");
+  assert.deepEqual([harbor.floats(), harbor.hasFilm(), harbor.showsFilm()], [false, true, false]);
+  await settle(300);
+  assert.equal(harbor.hasFilm(), false);
+});
+
+for (const pipBehavior of ["resize", "native"] as const)
+  test(`what to do about a stream that broke off is asked in the whole window: ${pipBehavior}`, async (t) => {
+    const harbor = await plays(t, { pipBehavior });
+    await harbor.press("u");
+    await harbor.breaksOff();
+    assert.match(harbor.text(), /Choose another source/);
+    assert.deepEqual([harbor.size(), harbor.floats(), harbor.showsFilm()], [OWN, false, true]);
+  });
+
+test("whether one is still watching is not asked behind the page one is on", async (t) => {
+  const settings = { pipBehavior: "native", stillWatching: true, stillWatchingAfter: 1 } as const;
+  const harbor = await plays(t, settings);
+  await harbor.press("u");
+  await harbor.ends();
+  assert.match(harbor.text(), /Still watching/);
+  assert.deepEqual([harbor.floats(), harbor.showsFilm()], [false, true]);
+});
+
+test("the key of the small window held down makes Harbor small once", async (t) => {
+  const harbor = await plays(t, {});
+  await harbor.press("u", { again: 5 });
+  assert.equal(harbor.size(), SMALL);
+});
+
+for (const fullscreenMode of ["fullscreen", "borderless"] as const)
+  test(`whatever leaves ${fullscreenMode} while a film plays small gives Harbor its own size`, async (t) => {
+    const harbor = await playsSmallFromFull(t, { fullscreenMode });
+    await act(exitWindowFullscreen);
+    assert.equal(harbor.size(), OWN);
+    assert.equal(harbor.has(EXIT), false);
+  });
 
 for (const fullscreenMode of ["fullscreen", "borderless"] as const)
   for (const keepFullscreenOnExit of [true, false])

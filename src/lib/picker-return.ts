@@ -1,15 +1,14 @@
 import type { Meta } from "./cinemeta";
+import { withoutPlayback } from "./player/docked-navigation";
 import type { Frame, PlayEpisode, PickerOptions } from "./view";
 
 /** Preserve the normal Details exit; a contextual download explicitly owns its return. */
 export function pickerExitStack(stack: Frame[], meta: Meta): Frame[] {
-  let index = stack.length - 1;
   const picker = stack
     .slice()
     .reverse()
     .find((frame) => frame.kind === "picker");
-  while (index > 0 && (stack[index].kind === "player" || stack[index].kind === "picker")) index--;
-  const base = stack.slice(0, index + 1);
+  const base = withoutPlayback(stack);
   if (
     picker?.meta.id === meta.id &&
     picker.meta.type === meta.type &&

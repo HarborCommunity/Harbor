@@ -30,10 +30,11 @@ export function desktopWindows(own: string, small: string, screen = "1920x1080")
       await says("pip://entered");
     },
     window_pip_exit: async () => {
+      if (!beforeSmall) return;
       const had = beforeSmall;
       beforeSmall = null;
       await steps(1);
-      size = had ?? "1280x800";
+      size = had;
       await says("pip://exited");
     },
     pip_window_enter: async () => {
@@ -45,6 +46,7 @@ export function desktopWindows(own: string, small: string, screen = "1920x1080")
       floats = false;
       await says("pip://detached-exited");
     },
+    pip_window_restore: async () => does.pip_window_exit(),
     window_fullscreen_enter: async () => {
       if (isFull) return;
       isFull = true;

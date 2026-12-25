@@ -273,6 +273,10 @@ pub async fn window_pip_enter(app: AppHandle, state: State<'_, PipState>) -> Res
 
 #[tauri::command]
 pub async fn window_pip_exit(app: AppHandle, state: State<'_, PipState>) -> Result<(), String> {
+    // A page that was loaded anew asks without knowing whether Harbor is small.
+    if !state.window_pip_active.swap(false, Ordering::SeqCst) {
+        return Ok(());
+    }
     let main = app
         .get_webview_window("main")
         .ok_or_else(|| "main window missing".to_string())?;
@@ -281,7 +285,6 @@ pub async fn window_pip_exit(app: AppHandle, state: State<'_, PipState>) -> Resu
         let mut g = state.snapshot.lock().await;
         g.take()
     };
-    state.window_pip_active.store(false, Ordering::SeqCst);
 
     if let Some(s) = saved {
         let _ = main.set_always_on_top(s.always_on_top || crate::tray::always_on_top_pref());

@@ -10,6 +10,7 @@ import { click, press, settle } from "./window-keys.tsx";
 // What Harbor asks of a browser beyond what jsdom gives.
 const drawsNothing = new Proxy({}, { get: () => () => ({ data: [] }) });
 window.HTMLCanvasElement.prototype.getContext = (() => drawsNothing) as never;
+document.elementFromPoint = () => null;
 Object.assign(window, {
   scrollTo() {},
   IntersectionObserver: globalThis.IntersectionObserver,
@@ -48,7 +49,8 @@ export async function wholeHarbor(
   desktop: Record<string, (asked?: unknown) => unknown>,
   settings: Partial<Settings> = {},
 ) {
-  const asked: ((found: boolean) => void)[] = [];
+  /** The questions for sources that are still open. Null is no connection. */
+  const asked: ((found: boolean | null) => void)[] = [];
   localStorage.clear();
   signedIn("streams");
   const own = { instantPlay: true, profilePromptInterval: "never", ...settings };
@@ -61,8 +63,11 @@ export async function wholeHarbor(
     if (episode) {
       const title = `A.Series.S01E0${episode}.1080p.mp4`;
       const source = { name: "One", title, url: `https://films.example/${episode}.mp4` };
-      return new Promise((done) =>
-        asked.push((found) => done(Response.json({ streams: found ? [source] : [] }))),
+      return new Promise((done, fail) =>
+        asked.push((found) => {
+          if (found === null) fail(new TypeError("Failed to fetch"));
+          else done(Response.json({ streams: found ? [source] : [] }));
+        }),
       );
     }
     if (address.includes(`/meta/series/${SERIES}`))
@@ -75,6 +80,8 @@ export async function wholeHarbor(
   const page = await draw(<App />);
   t.after(async () => {
     await page.unmount();
+    // The next test would wait for the same answer.
+    asked.splice(0).forEach((tell) => tell(null));
     Reflect.deleteProperty(window, "__TAURI_INTERNALS__");
   });
   await settle();
@@ -111,8 +118,17 @@ export async function wholeHarbor(
       await tells({ "time-pos": 2_999.5, "eof-reached": true });
       await settle(1_000);
     },
+    breaksOff: async () => {
+      await tells({ "time-pos": 900 });
+      await settle(1_000);
+      await says({ event: "end-file", reason: "error" });
+      await settle(1_000);
+    },
     findsNothing: () => answer(false),
     isLooking: () => asked.length > 0,
+    hasFilm: () => document.querySelector("[data-harbor-player]") !== null,
+    /** Not while the film has a window of its own. */
+    showsFilm: () => document.querySelector("[data-harbor-player]:not([data-detached])") !== null,
     has: (button: string) =>
       [...document.querySelectorAll("button")].some((b) => b.ariaLabel === button),
     press,

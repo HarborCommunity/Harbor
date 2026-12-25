@@ -6,7 +6,10 @@ import test, { type TestContext } from "node:test";
 import { mockIPC } from "@tauri-apps/api/mocks";
 import { act, useEffect, useState } from "react";
 
+Object.assign(globalThis, { __APP_VERSION__: "0.0.0" });
+const { HarborErrorBoundary } = await import("../src/components/error-boundary.tsx");
 const { useSettings } = await import("../src/lib/settings.tsx");
+const { endFilmOfPageBefore } = await import("../src/lib/player/page-before.ts");
 const { useWholeWindow } = await import("../src/lib/player/use-whole-window.ts");
 const { usePipMode } = await import("../src/views/player/hooks/use-pip-mode.ts");
 
@@ -18,8 +21,12 @@ async function film(t: TestContext, pipBehavior: "resize" | "native" = "resize")
   const windows = desktopWindows(OWN, SMALL);
   let player!: ReturnType<typeof usePipMode>;
   let setPlays!: (plays: boolean) => void;
+  let setIsBroken!: (isBroken: boolean) => void;
   const Film = () => {
     player = usePipMode({ bridgeRef: { current: null }, setChromeHidden() {} });
+    const [isBroken, set] = useState(false);
+    setIsBroken = set;
+    if (isBroken) throw new Error("the player broke");
     return null;
   };
   const Harbor = () => {
@@ -30,7 +37,11 @@ async function film(t: TestContext, pipBehavior: "resize" | "native" = "resize")
     useWholeWindow(!plays);
     return plays ? <Film /> : null;
   };
-  const page = await renderElement(<Harbor />);
+  const page = await renderElement(
+    <HarborErrorBoundary>
+      <Harbor />
+    </HarborErrorBoundary>,
+  );
   t.after(async () => {
     await page.unmount();
     Reflect.deleteProperty(window, "__TAURI_INTERNALS__");
@@ -39,15 +50,29 @@ async function film(t: TestContext, pipBehavior: "resize" | "native" = "resize")
     await act(async () => void run());
     await act(turns);
   };
+  const asked: string[] = [];
   // Only now: the settings around the film want more of a desktop than its windows.
-  mockIPC((command) => windows.does[command]?.() ?? null, { shouldMockEvents: true });
+  mockIPC(
+    (command) => {
+      asked.push(command);
+      return windows.does[command]?.() ?? null;
+    },
+    { shouldMockEvents: true },
+  );
   await step(() => setPlays(true));
   return {
     size: windows.size,
     floats: windows.floats,
     isSmall: () => player.pipMode,
-    press: () => step(() => player.togglePipMode()),
+    press: (times = 1) =>
+      step(() => {
+        for (let time = 0; time < times; time += 1) void player.togglePipMode();
+      }),
     leaves: () => step(() => setPlays(false)),
+    breaks: () => step(() => setIsBroken(true)),
+    /** The new page does this first. */
+    isLoadedAnew: () => step(endFilmOfPageBefore),
+    asked,
     pressesAndLeaves: () =>
       step(() => {
         void player.togglePipMode();
@@ -85,6 +110,23 @@ test("a film left while the window still shrinks gives it back too", async (t) =
   assert.equal(harbor.size(), OWN);
 });
 
+test("the page that says what went wrong has the whole window", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const harbor = await film(t);
+  await harbor.press();
+  await harbor.breaks();
+  assert.equal(harbor.size(), OWN);
+});
+
+for (const pipBehavior of ["resize", "native"] as const)
+  test(`a page that is loaded anew ends the film of the page before: ${pipBehavior}`, async (t) => {
+    const harbor = await film(t, pipBehavior);
+    await harbor.press();
+    await harbor.isLoadedAnew();
+    assert.deepEqual([harbor.size(), harbor.floats()], [OWN, false]);
+    assert.equal(harbor.asked.at(-1), "mpv_stop");
+  });
+
 test("a second press that comes before the page has heard of the first gives the window back", async (t) => {
   const harbor = await film(t);
   harbor.hearsNothing();
@@ -92,6 +134,30 @@ test("a second press that comes before the page has heard of the first gives the
   await harbor.press();
   await harbor.hearsAgain();
   assert.equal(harbor.size(), OWN);
+  assert.equal(harbor.isSmall(), false);
+});
+
+test("three quick presses leave Harbor small, and it is whole again without the film", async (t) => {
+  const harbor = await film(t);
+  await harbor.press(3);
+  assert.equal(harbor.size(), SMALL);
+  await harbor.leaves();
+  assert.equal(harbor.size(), OWN);
+});
+
+test("three quick presses leave the film in its own window, which goes with it", async (t) => {
+  const harbor = await film(t, "native");
+  await harbor.press(3);
+  assert.equal(harbor.floats(), true);
+  await harbor.leaves();
+  assert.equal(harbor.floats(), false);
+});
+
+test("after three quick presses the next one brings the film home", async (t) => {
+  const harbor = await film(t, "native");
+  await harbor.press(3);
+  await harbor.press();
+  assert.equal(harbor.floats(), false);
   assert.equal(harbor.isSmall(), false);
 });
 

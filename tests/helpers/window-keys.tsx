@@ -99,12 +99,16 @@ export function named(): string {
   );
 }
 
-export async function press(key: string) {
+/** Windows sends a key that is held down again and again. */
+export async function press(key: string, { again = 0 } = {}) {
   const at = document.activeElement ?? document.body;
-  const event = new KeyboardEvent("keydown", { key, code: key, bubbles: true, cancelable: true });
+  const init = { key, code: key, bubbles: true, cancelable: true };
+  const event = new KeyboardEvent("keydown", init);
   await act(async () => {
     at.dispatchEvent(event);
     if (key === "Enter" && !event.defaultPrevented) (at as HTMLElement).click();
+    for (let time = 0; time < again; time += 1)
+      at.dispatchEvent(new KeyboardEvent("keydown", { ...init, repeat: true }));
     at.dispatchEvent(new KeyboardEvent("keyup", { key, code: key, bubbles: true }));
   });
   await settle();

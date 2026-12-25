@@ -4,6 +4,8 @@ type WayBack = "window_pip_exit" | "pip_window_exit";
 
 // Harbor has one window, and giving it back must not overtake shrinking it.
 const inTurn = takingTurns();
+/** How many steps are asked for and not done yet. */
+let steps = 0;
 /** What gives the window back, from the moment a small one is asked for. */
 let wayBack: WayBack | null = null;
 const listeners = new Set<() => void>();
@@ -12,6 +14,15 @@ function setWayBack(next: WayBack | null): void {
   if (wayBack === next) return;
   wayBack = next;
   for (const tell of listeners) tell();
+}
+
+async function step(job: () => Promise<void>): Promise<void> {
+  steps += 1;
+  try {
+    await inTurn(job);
+  } finally {
+    steps -= 1;
+  }
 }
 
 async function ask(command: string): Promise<void> {
@@ -39,12 +50,12 @@ export function subscribeSmallWindow(tell: () => void): () => void {
 export async function playSmall(inItsOwnWindow: boolean): Promise<void> {
   setWayBack(inItsOwnWindow ? "pip_window_exit" : "window_pip_exit");
   try {
-    await inTurn(async () => {
+    await step(async () => {
       if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
       await ask(inItsOwnWindow ? "pip_window_enter" : "window_pip_enter");
     });
   } catch (error) {
-    setWayBack(null);
+    if (steps === 0) setWayBack(null);
     throw error;
   }
 }
@@ -52,10 +63,10 @@ export async function playSmall(inItsOwnWindow: boolean): Promise<void> {
 export async function giveWindowBack(): Promise<void> {
   const command = wayBack;
   setWayBack(null);
-  if (command) await inTurn(() => ask(command));
+  if (command) await step(() => ask(command));
 }
 
-/** The film's own window was closed there. */
+/** The film's own window was closed there, or by a step after which another one has been asked for. */
 export function ownWindowIsGone(): void {
-  setWayBack(null);
+  if (steps === 0) setWayBack(null);
 }

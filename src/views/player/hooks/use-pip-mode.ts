@@ -17,13 +17,18 @@ export function usePipMode(params: {
   onDetach?: () => void;
   /** Leaving detached PiP makes the player the page again. */
   onReattach?: () => void;
+  /** The viewer stops the film in its own window. */
+  onStop?: () => void;
 }) {
-  const { bridgeRef, setChromeHidden, onDetach, onReattach } = params;
+  const { bridgeRef, setChromeHidden, onDetach, onReattach, onStop } = params;
   const { settings } = useSettings();
   const onDetachRef = useRef(onDetach);
   onDetachRef.current = onDetach;
   const onReattachRef = useRef(onReattach);
   onReattachRef.current = onReattach;
+  const onStopRef = useRef(onStop);
+  onStopRef.current = onStop;
+  const isLeaving = useRef(false);
   // Detached moves the live surface into its own window; resize shrinks Harbor itself.
   const detached = settings.pipBehavior === "native";
   const [pipMode, setPipMode] = useState(isHarborSmall);
@@ -81,12 +86,19 @@ export function usePipMode(params: {
         await listen("pip://detached-exited", () => {
           ownWindowIsGone();
           setPipMode(false);
-          onReattachRef.current?.();
+          if (!isLeaving.current) onReattachRef.current?.();
           kickLayout();
         }),
       );
+      const onDetachedStop = makeSafeTauriUnlisten(
+        await listen("pip://detached-stop", () => {
+          isLeaving.current = true;
+          onStopRef.current?.();
+        }),
+      );
+      const ofItsOwnWindow = [onDetachedEntered, onDetachedExited, onDetachedStop];
       if (cancelled) {
-        for (const off of [onEntered, onExited, onDetachedEntered, onDetachedExited]) {
+        for (const off of [onEntered, onExited, ...ofItsOwnWindow]) {
           try {
             off();
           } catch {}
@@ -95,7 +107,7 @@ export function usePipMode(params: {
       }
       unlistenEntered = onEntered;
       unlistenExited = onExited;
-      unlistenDetached = [onDetachedEntered, onDetachedExited];
+      unlistenDetached = ofItsOwnWindow;
     })();
     return () => {
       cancelled = true;
@@ -148,5 +160,11 @@ export function usePipMode(params: {
     await giveWindowBack().catch(() => {});
   }, [setChromeHidden]);
 
-  return { pipMode, togglePipMode, exitPip };
+  /** Before the film goes: it does not become the page once more. */
+  const leavePip = useCallback(async () => {
+    isLeaving.current = true;
+    await exitPip();
+  }, [exitPip]);
+
+  return { pipMode, togglePipMode, exitPip, leavePip };
 }

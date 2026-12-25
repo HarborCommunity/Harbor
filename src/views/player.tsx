@@ -330,11 +330,12 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
   const [now, setNow] = useState(() => Date.now());
   // Detached PiP keeps this view mounted so the session survives, and only yields the
   // page underneath, the way a docked sports broadcast already does.
-  const { pipMode, togglePipMode, exitPip } = usePipMode({
+  const { pipMode, togglePipMode, exitPip, leavePip } = usePipMode({
     bridgeRef,
     setChromeHidden,
     onDetach: () => setPipDocked(true),
     onReattach: () => setPipDocked(false),
+    onStop: () => closePlayerRef.current(),
   });
   const { slowLoad, transcodedUrl, sourceError, placeMs, clearSourceError } = useAutoRetry({
     bridgeRef,
@@ -484,6 +485,12 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     onContinue: goToEpisode,
     onStop: () => closePlayerRef.current(),
   });
+  // Nobody sees a question in here while the film has its own window. And a small Harbor has no
+  // room for the one about another source.
+  const asks = sourceError != null || (stillPrompt != null && !!src.pipDocked);
+  useEffect(() => {
+    if (asks) void exitPip();
+  }, [asks, exitPip]);
   const autoAdvance = useCallback(
     (ep: PlayEpisode | null) => {
       if (ep && gateAdvance(ep)) return;
@@ -667,7 +674,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     isHost,
     instantPlay: src.autoFired === true,
     captureExitSnapshot,
-    exitPip,
+    exitPip: leavePip,
     castActiveRef: cast.castActiveRef,
     stopCast: cast.stopCast,
     publishState,

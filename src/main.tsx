@@ -24,6 +24,7 @@ import "@/lib/cw-derived-caches";
 import "@/index.css";
 import "flag-icons/css/flag-icons.min.css";
 import { markBrokenPictures } from "@/lib/broken-pictures";
+import { endFilmOfPageBefore } from "@/lib/player/page-before";
 import { startTaskbarProgress } from "@/lib/download/taskbar-progress";
 import { completeBetaReturnPreferences } from "@/lib/updater/beta-return";
 import { proactiveStorageCleanup } from "@/lib/storage-recovery";
@@ -328,6 +329,11 @@ async function mount() {
     !isAuxWindow && !isRemote
       ? withBootWatchdog("user-data", loadDurableStore(), 3_000)
       : undefined;
+  // Before the app is there: it may start a film at once, which must not be the one that ends.
+  const lastFilmPromise =
+    !isAuxWindow && !isRemote
+      ? withBootWatchdog("last-film", endFilmOfPageBefore(), 2_000)
+      : undefined;
   const awardsPromise = withBootWatchdog(
     "awards",
     bundledAwardsReady.then(() => startupMarkOnce("boot.awards-done")),
@@ -374,6 +380,7 @@ async function mount() {
     awardsPromise,
     fsScopePromise,
     durablePromise,
+    lastFilmPromise,
   ]);
   if (themes.timedOut || themes.failed) markBootFallback("themes");
   if (locale.timedOut || locale.failed) markBootFallback("locale");
