@@ -163,11 +163,14 @@ function pickerHarness(
     via: "direct",
     data: { url: stream.url },
   }),
+  sources = 1,
 ) {
   const opened: any[] = [],
     history: any[] = [],
     downloads: any[] = [],
-    exhausted: boolean[] = [];
+    exhausted: boolean[] = [],
+    next: number[] = [],
+    errors: unknown[] = [];
   let lookups = 0;
   let redirect = async () => finalUrl;
   const h = hookHarness("src/views/play-picker/use-pick-handler.ts", "usePickHandler", {
@@ -245,14 +248,14 @@ function pickerHarness(
     inviteSentRef: { current: null },
     openPlayer: (src: any) => opened.push(src),
     intent,
-    autoActive: false,
+    autoActive: true,
     autoAttemptIdx: 0,
-    autoCandidatesLength: 1,
+    autoCandidatesLength: sources,
     autoFiredRef: { current: false },
-    setAutoAttemptIdx: noop,
+    setAutoAttemptIdx: (index: number) => next.push(index),
     setAutoExhausted: (value: boolean) => exhausted.push(value),
     setFailedStreams: noop,
-    setResolveError: noop,
+    setResolveError: (error: unknown) => error && errors.push(error),
     setResolving: noop,
   });
   return {
@@ -262,6 +265,8 @@ function pickerHarness(
     history,
     downloads,
     exhausted,
+    next,
+    errors,
     get lookups() {
       return lookups;
     },
@@ -288,6 +293,20 @@ test("autoplay with every source tried says so and opens nothing", async () => {
   await flushPromises();
   assert.deepEqual(h.exhausted, [true]);
   assert.equal(h.opened.length, 0);
+});
+
+test("what is wrong with a source is told when no other one follows by itself", async () => {
+  const broken = async (): Promise<never> => {
+    throw new Error("connection lost");
+  };
+  const h = pickerHarness("play", broken, 2);
+  h.api.onPlay({ url: original }, true, false, true);
+  await flushPromises();
+  assert.deepEqual([h.next, h.errors], [[1], []]);
+  const last = pickerHarness("play", broken);
+  last.api.onPlay({ url: original }, true, false, true);
+  await flushPromises();
+  assert.deepEqual([last.next, last.exhausted, last.errors], [[], [true], [{ code: "error" }]]);
 });
 
 test("manual Torrentio selection supersedes a pending AIOStreams resolution", async () => {

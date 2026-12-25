@@ -189,6 +189,7 @@ export function usePickHandler({
     actor = continuation?.actor ?? capturePlaybackActor(),
   ) => {
     const autoActive = pickerAutoActive && autoPickRef.current;
+    const willRetry = autoActive && autoAttemptIdx + 1 < autoCandidatesLength;
     if (!isPlaybackActorCurrent(actor)) {
       setResolveError(playError("The active profile changed. Open the menu again."));
       return;
@@ -295,7 +296,6 @@ export function usePickHandler({
         } else {
           debridFailStreakRef.current = 0;
         }
-        const willRetry = autoActive && autoAttemptIdx + 1 < autoCandidatesLength;
         if (!willRetry) setResolveError(playError(r.code));
         advanceAuto();
         return;
@@ -326,7 +326,6 @@ export function usePickHandler({
           proxySessionId = proxied.sessionId;
         } catch {
           setFailedStreams((prev) => new Set(prev).add(stream));
-          const willRetry = autoActive && autoAttemptIdx + 1 < autoCandidatesLength;
           if (!willRetry) {
             setResolveError({ kind: "play", code: "stream-proxy-start-failed" });
           }
@@ -364,7 +363,6 @@ export function usePickHandler({
         }
         if (!autoActive && scheduleSameSourceRetry(stream, userCommitted, forceP2p, actor)) return;
         recordStubEvent(reasonStr);
-        const willRetry = autoActive && autoAttemptIdx + 1 < autoCandidatesLength;
         advanceAuto();
         if (!willRetry && !autoActive) {
           setResolveError({ kind: "play", code: "debrid-source-not-ready" });
@@ -501,7 +499,7 @@ export function usePickHandler({
       }
     } catch {
       if (!ac.signal.aborted) {
-        setResolveError(playError("error"));
+        if (!willRetry) setResolveError(playError("error"));
         advanceAuto();
       }
     } finally {
