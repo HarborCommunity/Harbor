@@ -21,12 +21,14 @@ import {
 import {
   askNuvioProfiles,
   changeNuvioProfiles,
+  leftPlaces,
   localPictureOf,
   saveNuvioProfiles,
   type ProfilesChange,
 } from "./nuvio-profile-list";
 import {
   changeNuvioSessionPlaces,
+  forgetWhoOpenedNuvio,
   knownNuvioPin,
   nuvioKidOf,
   verifyNuvioPin,
@@ -149,12 +151,7 @@ function changedPlaces(note: Note, profiles: NuvioProfile[], otherwise: boolean)
 }
 
 /** They change places in what this PC keeps. `false` when the storage has no room for it. */
-function moveHere(
-  account: string,
-  note: Note,
-  changed: boolean,
-  shown: ProfilesChange = (profiles) => profiles,
-): boolean {
+function moveHere(account: string, note: Note, changed: boolean, shown: ProfilesChange): boolean {
   if (note.here === changed) return true;
   const { place } = note;
   const kept = changeOfNuvioSlots(1, place);
@@ -192,16 +189,18 @@ function tellEverybody(): void {
     window.dispatchEvent(new CustomEvent(event));
 }
 
-/** Whoever is shown at a place finds what is their own there, whichever answer shows them. */
-function followTheNames(): void {
+/** Whoever is at a place finds what is their own there, whichever answer of the account says so. */
+function hear(profiles: NuvioProfile[]): void {
   const account = getNuvioAccountId();
+  if (!account) return;
+  const before = loadNuvioState().profiles;
   const note = readNote(account);
-  if (!account || !note) return;
-  const changed = changedPlaces(note, loadNuvioState().profiles, note.here);
-  if (changed !== note.here && moveHere(account, note, changed)) tellEverybody();
+  if (note) {
+    const changed = changedPlaces(note, profiles, note.here);
+    if (changed !== note.here && moveHere(account, note, changed, () => profiles)) tellEverybody();
+  }
+  for (const place of leftPlaces(before, profiles)) forgetWhoOpenedNuvio(place);
 }
-if (typeof window !== "undefined")
-  window.addEventListener("harbor:nuvio-profiles-updated", followTheNames);
 
 /** A command about a PIN: whether the account took it, and what it said. It throws without an answer. */
 async function askAboutPin(name: string, body: object, account: string) {
@@ -338,6 +337,7 @@ async function inOrder(job: (account: string) => Promise<ProfilesChange | null>)
 }
 
 Object.assign(unfinished, {
+  hear,
   // PINs without a note are left when Harbor was closed right after the note went.
   waits: (account: string) =>
     running === 0 && (readNote(account) !== null || getSecret(pinsOf(account)) !== null),

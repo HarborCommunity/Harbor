@@ -458,6 +458,13 @@ export function changeNuvioSessionPlaces(a: number, b: number): void {
   }
 }
 
+/** Whoever is at this place now has to say the own PIN again. */
+export function forgetWhoOpenedNuvio(profileIndex: number): void {
+  nuvioSessionUnlockedIndices.delete(profileIndex);
+  sessionPlaintextPins.delete(profileIndex);
+  forgetNuvioPin(profileIndex);
+}
+
 export function getPinCacheKey(profileIndex: number, accountId?: string | null): string {
   const accountIdVal = accountId || getNuvioAccountId() || "anon";
   return `harbor.nuvio.pin_cache.${accountIdVal}.${profileIndex}`;
