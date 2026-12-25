@@ -19,7 +19,13 @@ import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
 import { copyText } from "@/lib/clipboard-text";
-import { directTorrentEnabled, localTorrentAllowed, torrentsDisabled } from "@/lib/torrent/stremio-stream";
+import { serverUrlForReport } from "@/lib/stremio-server";
+import { scrubText } from "@/lib/diagnostics/scrub";
+import {
+  directTorrentEnabled,
+  localTorrentAllowed,
+  torrentsDisabled,
+} from "@/lib/torrent/stremio-stream";
 import {
   torrentEngineHardReset,
   torrentEngineSetOptions,
@@ -302,7 +308,9 @@ export function P2PPowerToolsSection() {
     try {
       const status = await torrentEngineStatus().catch(() => null);
       const diag = {
-        engine: status,
+        engine: status?.last_error
+          ? { ...status, last_error: scrubText(status.last_error) }
+          : status,
         directTorrentStream: settings.directTorrentStream,
         torrentsDisabled: settings.torrentsDisabled,
         playbackPolicy: {
@@ -311,7 +319,7 @@ export function P2PPowerToolsSection() {
           torrentsDisabled: torrentsDisabled(),
         },
         p2pAutoConsent: settings.p2pAutoConsent,
-        remoteStreamServerUrl: settings.remoteStreamServerUrl || null,
+        remoteStreamServerUrl: serverUrlForReport(settings.remoteStreamServerUrl),
         remoteStreamServerStrict: settings.remoteStreamServerStrict,
         userAgent: navigator.userAgent,
       };

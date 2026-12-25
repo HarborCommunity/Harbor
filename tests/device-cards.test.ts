@@ -1,12 +1,8 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
-import {
-  legacyServerPinned,
-  normalizeServerUrl,
-  serverHost,
-  validServerAddress,
-} from "@/lib/devices/device-cards";
+import { legacyServerPinned, serverHost, validServerAddress } from "@/lib/devices/device-cards";
+import { normalizeServerUrl } from "@/lib/stremio-server";
 import {
   enterBigPicture,
   exitBigPicture,
@@ -20,6 +16,15 @@ test("A typed server address gains a scheme and an unreadable one keeps a name",
   assert.equal(normalizeServerUrl(" 192.168.1.50:11470/ "), "http://192.168.1.50:11470");
   assert.equal(normalizeServerUrl("https://media.example/"), "https://media.example");
   assert.equal(normalizeServerUrl("  "), "");
+  assert.equal(normalizeServerUrl("http://"), "");
+  assert.equal(normalizeServerUrl("HTTP://NAS.local:11470/"), "http://nas.local:11470");
+  assert.equal(
+    normalizeServerUrl("nas.local:11470/proxy/?a=1#top"),
+    "http://nas.local:11470/proxy",
+  );
+  assert.equal(normalizeServerUrl("[fd7a:115c::1]:11470"), "http://[fd7a:115c::1]:11470");
+  assert.equal(normalizeServerUrl("ftp://192.168.1.50:11470/"), "ftp://192.168.1.50:11470");
+  assert.equal(normalizeServerUrl("not an address"), "http://not an address");
   assert.equal(serverHost("http://192.168.1.50:11470"), "192.168.1.50:11470");
   assert.equal(serverHost("not an address"), "Stremio");
 });

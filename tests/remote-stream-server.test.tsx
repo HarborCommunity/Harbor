@@ -26,10 +26,18 @@ const calls: NativeArgs[] = [];
 const SETTINGS = { values: { serverVersion: "harbor-engine" } };
 let reply: (args: NativeArgs) => Reply | Promise<Reply> = () => ({ status: 200, body: SETTINGS });
 
+let castStatus: Record<string, unknown> | null = null;
+let statusCalls = 0;
+
 const dom = new JSDOM("<main id='root'></main>", { url: "http://localhost:1420/" });
 Object.assign(dom.window, {
   __TAURI_INTERNALS__: {
     invoke: async (command: string, payload: { args: NativeArgs }) => {
+      if (command === "cast_server_status") {
+        statusCalls += 1;
+        if (castStatus) return castStatus;
+        throw new Error("status unavailable");
+      }
       assert.equal(command, "harbor_fetch");
       calls.push(payload.args);
       const { status, body } = await reply(payload.args);
@@ -93,6 +101,16 @@ test("a private server name stays out of the diagnostics", async () => {
   for (const name of names) assert.ok(!report.includes(name), report);
   assert.match(report, /harborFetch <local>/);
   assert.match(report, /harborFetch streams\.example\.com/);
+});
+
+test("a server's IP address inside its host name stays out of a report", () => {
+  for (const ip of ["85-74-12-201", "192-168-1-10"])
+    assert.equal(
+      server.serverUrlForReport(`https://${ip}.519b6502d940.stremio.rocks:12470`),
+      "https://<ip>.519b6502d940.stremio.rocks:12470",
+    );
+  const named = "https://eu-1-2-3-4-5.example.com";
+  assert.equal(server.serverUrlForReport(named), named);
 });
 
 test("a server that answers with an error is not ready", async () => {
@@ -242,9 +260,13 @@ test("a server used exclusively gets time to wake up", async (t) => {
   timer.mock.restore();
 });
 
-async function settingsPageText(): Promise<string> {
+async function settingsPageText(
+  file = "remote-server-section",
+  section = "ServerConnection",
+  remoteStreamServerUrl = SERVER,
+): Promise<string> {
   const code = ts.transpileModule(
-    readFileSync("src/views/settings/player-panel/remote-server-section.tsx", "utf8"),
+    readFileSync(`src/views/settings/player-panel/${file}.tsx`, "utf8"),
     {
       compilerOptions: {
         module: ts.ModuleKind.CommonJS,
@@ -264,10 +286,13 @@ async function settingsPageText(): Promise<string> {
     "@/lib/view": { useView: () => ({ setView() {} }) },
     "@/lib/devices/device-cards": deviceCards,
     "@/lib/devices/network": { configureDevices() {}, useDevices: () => ({ options: {} }) },
-    "../icons": { Check: stub, Loader2: stub, Wifi: stub, X: stub },
+    "../icons": new Proxy({}, { get: () => stub }),
+    "@tauri-apps/api/core": { invoke: async () => null },
+    "@/lib/window": { openUrl() {} },
+    "./internals": { isTauri: true },
     "@/lib/settings": {
       useSettings: () => ({
-        settings: { remoteStreamServerUrl: SERVER, remoteStreamServerStrict: false },
+        settings: { remoteStreamServerUrl, remoteStreamServerStrict: false },
         update() {},
       }),
     },
@@ -286,7 +311,7 @@ async function settingsPageText(): Promise<string> {
   const host = document.getElementById("root")!;
   const root = createRoot(host);
   await React.act(async () => {
-    root.render(React.createElement(exports.ServerConnection));
+    root.render(React.createElement(exports[section]));
   });
   await React.act(async () => {
     await new Promise((resolve) => setImmediate(resolve));
@@ -296,6 +321,26 @@ async function settingsPageText(): Promise<string> {
   return text;
 }
 
+test("a server address saved in another form still matches its stream links", (t) => {
+  const before = localStorage.getItem("harbor.settings")!;
+  t.after(() => localStorage.setItem("harbor.settings", before));
+  localStorage.setItem(
+    "harbor.settings",
+    JSON.stringify({ remoteStreamServerUrl: "HTTP://NAS.local:11470/?a=1" }),
+  );
+  assert.equal(server.remoteStreamServerUrl(), "http://nas.local:11470");
+  for (const origin of ["http://nas.local:11470", "HTTP://NAS.local:11470"]) {
+    const link = `${origin}/${HASH}/0`;
+    assert.equal(server.isBundledEngineUrl(link), true);
+  }
+  for (const other of ["http://nas.local:114700/a", "http://nas.local/a", "C:/nas/a.mkv", ""]) {
+    assert.equal(server.isBundledEngineUrl(other), false);
+  }
+  localStorage.setItem("harbor.settings", JSON.stringify({ remoteStreamServerUrl: "http://nas" }));
+  assert.equal(server.isBundledEngineUrl("http://nas/a"), true);
+  assert.equal(server.isBundledEngineUrl("http://nas.example/a"), false);
+});
+
 test("the settings page shows a reachable server as connected", async () => {
   assert.match(await settingsPageText(), /Connected/);
   assert.equal(calls[0].url, `${SERVER}/settings`);
@@ -303,7 +348,28 @@ test("the settings page shows a reachable server as connected", async () => {
   assert.equal(calls[0].allowLocalNetwork, true);
 });
 
+test("the settings page checks a saved address in the form playback uses", async () => {
+  const saved = "HTTP://NAS.local:11470/?a=1";
+  await settingsPageText("remote-server-section", "ServerConnection", saved);
+  assert.equal(calls[0].url, "http://nas.local:11470/settings");
+});
+
 test("the settings page shows a web page at the address as unreachable", async () => {
   reply = () => ({ status: 200, body: "<!doctype html><title>Router</title>" });
   assert.match(await settingsPageText(), /Unreachable/);
+});
+
+test("the settings page finds Harbor's own server when its status cannot be read", async () => {
+  statusCalls = 0;
+  assert.match(await settingsPageText("server-address-section", "ServerAddressSection"), /Running/);
+  assert.equal(statusCalls, 1);
+  assert.equal(calls[0].url, "http://127.0.0.1:11470/settings");
+});
+
+test("the settings page reads the server's status once per refresh", async (t) => {
+  t.after(() => (castStatus = null));
+  castStatus = { bundled: true, running: true, ready: true, port: 11470, last_error: null };
+  statusCalls = 0;
+  assert.match(await settingsPageText("server-address-section", "ServerAddressSection"), /Running/);
+  assert.equal(statusCalls, 1);
 });

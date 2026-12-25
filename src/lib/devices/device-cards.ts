@@ -4,6 +4,7 @@ import { forgetPairing, usePairedHarbors, type LanSelf } from "@/lib/lan-trust";
 import { hostTrustStore } from "@/lib/lan-trust-host";
 import { isMobileDevice, isTvDevice, osClass } from "@/lib/platform";
 import { useSettings } from "@/lib/settings";
+import { normalizeServerUrl } from "@/lib/stremio-server";
 import { useOwnAddress } from "./own-address";
 import { noteRemoved, noteUnpaired } from "./unpaired";
 import { configureDevices, deviceIdentity, refusedBy, useDevices, type Options } from "./network";
@@ -150,12 +151,6 @@ export function legacyServerPinned(options: Options) {
     (options.process && options.processingPeers.length > 0) ||
     (options.engine !== "auto" && options.p2pPeers.length > 0)
   );
-}
-
-export function normalizeServerUrl(raw: string): string {
-  const trimmed = raw.trim().replace(/\/+$/, "");
-  if (!trimmed) return "";
-  return /^https?:\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`;
 }
 
 export function validServerAddress(raw: string): boolean {

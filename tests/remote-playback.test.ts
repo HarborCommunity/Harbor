@@ -119,6 +119,7 @@ test("Big Picture remote focuses Select without sending, activates on click and 
       "@/lib/devices/account-pairing": {},
       "@/lib/devices/device-cards": {},
       "@/lib/devices/network": {},
+      "@/lib/stremio-server": {},
       "@/lib/parental": {},
       "@/lib/profiles": {},
       "@/lib/sfx": { SFX: { click() {} } },

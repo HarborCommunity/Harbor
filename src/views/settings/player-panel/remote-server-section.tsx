@@ -1,5 +1,5 @@
 import { Server } from "lucide-react";
-import { legacyServerPinned, normalizeServerUrl, serverHost } from "@/lib/devices/device-cards";
+import { legacyServerPinned, serverHost } from "@/lib/devices/device-cards";
 import { configureDevices, useDevices } from "@/lib/devices/network";
 import { useView } from "@/lib/view";
 import { Check, Loader2, Wifi, X } from "../icons";
@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { useSettings } from "@/lib/settings";
 import { t as tr } from "@/lib/i18n";
 import { useT } from "@/lib/i18n";
-import { fetchFromServer, isStreamServerReply } from "@/lib/stremio-server";
+import { fetchFromServer, isStreamServerReply, normalizeServerUrl } from "@/lib/stremio-server";
 import { Section, ToggleRow } from "../shared";
 import { ROW_ACTION, ROW_DESC, SettingGroup, SettingRow } from "../kit";
 import { BADGE_BASE } from "./choice";
@@ -26,13 +26,13 @@ const PILL = {
 
 const TEST_TIMEOUT_MS = 1500;
 
-async function probeServer(url: string): Promise<TestResult> {
+async function probeServer(saved: string): Promise<TestResult> {
   const started = performance.now();
   const ctrl = new AbortController();
   const timer = window.setTimeout(() => ctrl.abort(), TEST_TIMEOUT_MS);
   try {
     const res = await fetchFromServer(
-      `${url}/settings`,
+      `${normalizeServerUrl(saved)}/settings`,
       { method: "GET", signal: ctrl.signal },
       TEST_TIMEOUT_MS,
     );
