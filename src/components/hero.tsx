@@ -437,7 +437,9 @@ export const Hero = memo(function Hero({
             {settings.showImdbBadge && imdbRating && (
               <span className="flex items-center gap-2">
                 <ImdbIcon className="h-[18px] w-auto rounded-[4px] shadow-[0_1px_3px_rgba(0,0,0,0.35)]" />
-                <span className="font-semibold text-ink">{imdbRating}</span>
+                <span className={`font-semibold ${compact ? "text-white" : "text-ink"}`}>
+                  {imdbRating}
+                </span>
               </span>
             )}
             {!compact && settings.showRtBadge && omdb?.rtCritics != null && (

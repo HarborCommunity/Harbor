@@ -2868,7 +2868,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
             </Suspense>
           </BpErrorBoundary>
         )}
-        <CustomCodeMount />
+        <CustomCodeMount phone={mobilePreview} />
         <ThemeChromeBridge />
         <WebhookLoopMount />
         <SportsReminderLoop />

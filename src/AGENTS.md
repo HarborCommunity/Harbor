@@ -31,3 +31,7 @@ Folder notes: `lib/i18n/`, `views/settings/`, `views/big-picture/`, `views/playe
 ## Text
 
 - All UI text goes through `t()` / `useT()`; see `lib/i18n/AGENTS.md`.
+
+## Themes
+
+- On the phone layout a theme (`theme.css`/`html`/`js`) brings only its paint: `src/lib/theme-phone.ts` keeps colours, fonts, borders, shadows and page backdrops and drops sizes, positions, markup and scripts. A rule, script or markup that names `data-harbor-phone-layout` is meant for the phone and is kept whole. Big Picture uses a theme's colours and fonts only.

@@ -34,6 +34,10 @@
   font-display: swap;
 }
 
+@theme inline {
+  --text-color-accent: var(--accent-legible, var(--color-accent));
+}
+
 @theme {
   --color-canvas: oklch(0.18 0.004 260);
   --color-surface: oklch(0.22 0.004 260);

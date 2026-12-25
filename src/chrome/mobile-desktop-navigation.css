@@ -88,7 +88,7 @@ html[data-harbor-typing] [data-mobile-chrome] [data-music-dock]:not([data-expand
 .mobile-desktop-tab-chip[data-active] {
   padding-inline: 11px 13px;
   background: var(--color-accent-soft);
-  color: var(--color-accent);
+  color: var(--accent-legible, var(--color-accent));
 }
 
 .mobile-desktop-tab-icon {

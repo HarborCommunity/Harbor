@@ -2144,14 +2144,42 @@ export function isLightColor(value: string | undefined): boolean {
   return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.55;
 }
 
+/**
+ * The accent as words on the page. A dark accent (purple on black) is fine for a button but can't
+ * be read as text, so it is mixed towards the text colour until it reaches 4.5:1. Undefined when
+ * the accent already does.
+ */
+export function legibleAccent(tokens: Record<string, string>): string | undefined {
+  const accent = parseRgb(tokens["--color-accent"]);
+  const canvas = parseRgb(tokens["--color-canvas"]);
+  const ink = parseRgb(tokens["--color-ink"]);
+  if (!accent || !canvas || !ink) return undefined;
+  const page = relativeLuminance(canvas);
+  for (let step = 0; step <= 8; step++) {
+    const mix = (from: number, to: number) => Math.round(from + ((to - from) * step) / 10);
+    const color = { r: mix(accent.r, ink.r), g: mix(accent.g, ink.g), b: mix(accent.b, ink.b) };
+    const text = relativeLuminance(color);
+    const contrast = (Math.max(text, page) + 0.05) / (Math.min(text, page) + 0.05);
+    if (contrast >= 4.5 || step === 8) {
+      return step === 0 ? undefined : `rgb(${color.r} ${color.g} ${color.b})`;
+    }
+  }
+  return undefined;
+}
+
 let themeLayout: ThemeLayout = "sidebar";
+let themeAccent: { legible?: string; ownStyle: boolean; ownScript: boolean } | undefined;
 
 /** The phone layout has its own navigation, so a theme's rail or dock must not reserve room for one. */
 export function syncThemeLayout(): void {
   const root = document.documentElement;
-  root.dataset.themeLayout = root.hasAttribute("data-harbor-phone-layout")
-    ? "sidebar"
-    : themeLayout;
+  const phone = root.hasAttribute("data-harbor-phone-layout");
+  root.dataset.themeLayout = phone ? "sidebar" : themeLayout;
+  // A theme that picks its accent in its own code would no longer match the colour worked out from
+  // its file. Scripts don't run on the phone layout.
+  const own = themeAccent?.ownStyle || (themeAccent?.ownScript && !phone);
+  if (themeAccent?.legible && !own) root.style.setProperty("--accent-legible", themeAccent.legible);
+  else root.style.removeProperty("--accent-legible");
 }
 
 export function applyTheme(theme: ThemeSettings): void {
@@ -2175,6 +2203,17 @@ export function applyTheme(theme: ThemeSettings): void {
     root.style.setProperty("--font-display", pair.display);
     root.style.setProperty("--font-sans", pair.sans);
   }
+  // The colours above are set on the element itself, so only !important in a theme wins over them.
+  themeAccent = {
+    legible: legibleAccent(tokens),
+    ownStyle: Array.from(
+      (preset?.css ?? "").matchAll(
+        /(?::root|html)[^\s{}]*\s*\{[^}]*?--color-accent:([^;!}]+)!important/g,
+      ),
+      (match) => match[1].trim().toLowerCase(),
+    ).some((value) => value !== tokens["--color-accent"]?.toLowerCase()),
+    ownScript: !!preset?.js,
+  };
   themeLayout = preset?.layout ?? "sidebar";
   const cardStyle: ThemeCardStyle = preset?.cardStyle ?? "flat";
   const buttonStyle: ThemeButtonStyle = preset?.buttonStyle ?? "flat";
