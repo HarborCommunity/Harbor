@@ -26,11 +26,16 @@ const { adoptRemoteResume, readResumeMs, saveResumeBatch, saveResumeMs } =
   await import("@/lib/resume");
 const { stremioSessionKey } = await import("@/lib/stremio-session");
 const { isWatchedFlagged, setWatchedFlag } = await import("@/lib/watched-flag");
-const { listWatchEvents, recordWatchEvent } = await import("@/lib/watch-events");
+const { listWatchEvents, recordWatchEvent, subscribeWatchEvents } =
+  await import("@/lib/watch-events");
 const { addToWatchlist, readLocalEntries, setWatchlistAggregate, watchlistAllIds } =
   await import("@/lib/watchlist");
 const { AccountProviderPanel } = await import("@/views/settings/account/account-provider-panel");
 const { StremioCard } = await import("@/views/settings/account/stremio-card");
+
+/** What the one who puts it onto the public page knows of. */
+let events = listWatchEvents();
+subscribeWatchEvents(() => (events = listWatchEvents()));
 
 /** What this PC keeps of a title: how it gets there, and whether it is seen. */
 const KEPT: Record<
@@ -73,7 +78,7 @@ const KEPT: Record<
   },
   statistics: {
     keep: (id) => recordWatchEvent({ id, type: "movie", name: id, at: Date.now() }),
-    seen: (id) => listWatchEvents().some((event) => event.id === id),
+    seen: (id) => events.some((event) => event.id === id),
   },
   "what was played": {
     keep: (id) => savePlayback(id, { infoHash: "a".repeat(40), title: id }),
@@ -269,7 +274,7 @@ test("what is watched while nobody is signed in stays, and what came later count
     ALL.filter((what) => what !== "episode marked"),
   );
   assert.deepEqual(
-    listWatchEvents().map((event) => event.id),
+    events.map((event) => event.id),
     [LATER, HERS],
   );
 });
