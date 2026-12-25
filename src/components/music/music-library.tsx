@@ -45,6 +45,7 @@ import { MusicCollectionGrid } from "./music-collection-grid";
 import { MusicLibraryEmptyState } from "./music-library-empty-state";
 import { confirmAction } from "@/lib/confirm-action";
 import { useT } from "@/lib/i18n";
+import { forWhoBegan } from "./for-who-began";
 import {
   addTracksToMusicPlaylist,
   confirmLinkedMusicPlaylistEdit,
@@ -246,9 +247,12 @@ export function MusicLibrary({
         filters: [{ name: t("music.m3u.playlist"), extensions: ["m3u", "m3u8"] }],
       });
       if (typeof path !== "string") return;
-      const tracks = await importMusicM3u(path);
-      const playlist = await createMusicPlaylist(nameFromM3uPath(path, t("music.m3u.imported")));
-      const populated = await addTracksToMusicPlaylist(playlist.id, tracks);
+      const { tracks, populated } = await forWhoBegan(async (whose) => {
+        const tracks = await importMusicM3u(path);
+        const name = nameFromM3uPath(path, t("music.m3u.imported"));
+        const playlist = await createMusicPlaylist(name, whose);
+        return { tracks, populated: await addTracksToMusicPlaylist(playlist.id, tracks, whose) };
+      });
       setPlaylists((current) => [populated, ...current.filter((item) => item.id !== populated.id)]);
       setFilter("playlists");
       setNotice(t("music.m3u.importedNotice", { count: tracks.length, name: populated.name }));

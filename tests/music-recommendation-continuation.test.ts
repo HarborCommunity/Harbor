@@ -16,6 +16,7 @@ import {
   ownsMusicQueueAutomation,
 } from "../src/lib/music/queue-automation";
 import type { MusicTrack } from "../src/lib/music/types";
+import { oneLibrary } from "./helpers/one-library.ts";
 
 const song = (id: string, artist = "Artist"): MusicTrack => ({
   id,
@@ -461,6 +462,8 @@ test("actual player individual edits preserve generated ownership and Clear Queu
     markManuallyQueued,
     setMusicPriorityNext: () => {},
     publish: (patch: Partial<typeof state>) => Object.assign(state, patch),
+    library: null,
+    ...oneLibrary(async () => {}),
     invoke: async () => {},
   };
   new Function(...Object.keys(scope), "exports", code)(...Object.values(scope), exports);

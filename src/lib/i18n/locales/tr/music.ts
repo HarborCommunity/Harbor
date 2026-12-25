@@ -230,6 +230,7 @@ const music: Record<string, string> = {
   "music.rollingStone.error": "Bu liste yüklenemedi",
   "music.playlist.likeThis": "Buna benzerini oluştur",
   "music.playlist.likeThisWorking": "Oluşturuluyor…",
+  "music.library.anotherListener": "Harbor'ı artık başka biri kullandığı için bu tamamlanmadı.",
   "music.playlist.likeThisName": "{name} gibi",
   "music.playlist.likeThisAsk": "Neyden derlensin?",
   "music.playlist.likeThisFresh": "Yalnızca benim için yeni müzik",

@@ -10,6 +10,7 @@ import { queueInsertAfterManualBlock, markManuallyQueued } from "../src/lib/musi
 import { youtubeRestrictionDelay } from "../src/lib/music/youtube-restriction";
 import { sameMusicTrack } from "../src/lib/music/track-identity";
 import type { MusicTrack } from "../src/lib/music/types";
+import { oneLibrary } from "./helpers/one-library.ts";
 
 const spotify: MusicTrack = {
   id: "spotify:track:one",
@@ -126,6 +127,8 @@ function fixture(
         ? []
         : [{ connectorId: "soundcloud", health: "healthy", track: alternative }];
     },
+    library: null,
+    ...oneLibrary(async () => {}),
     invoke: async (command: string, args: { track: MusicTrack }) => {
       if (command !== "music_play_track") return;
       attempts.push(args.track);

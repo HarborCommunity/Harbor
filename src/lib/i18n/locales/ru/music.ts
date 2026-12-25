@@ -230,6 +230,7 @@ const music: Record<string, string> = {
   "music.rollingStone.error": "Не удалось загрузить список",
   "music.playlist.likeThis": "Создать похожий",
   "music.playlist.likeThisWorking": "Создание…",
+  "music.library.anotherListener": "Действие не завершено: сейчас Harbor использует кто-то другой.",
   "music.playlist.likeThisName": "Как {name}",
   "music.playlist.likeThisAsk": "Откуда брать треки?",
   "music.playlist.likeThisFresh": "Только новая для меня музыка",

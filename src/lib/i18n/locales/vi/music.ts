@@ -224,6 +224,8 @@ const music: Record<string, string> = {
   "music.rollingStone.error": "Không thể tải danh sách này",
   "music.playlist.likeThis": "Tạo danh sách tương tự",
   "music.playlist.likeThisWorking": "Đang tạo…",
+  "music.library.anotherListener":
+    "Thao tác này chưa hoàn tất vì hiện có người khác đang dùng Harbor.",
   "music.playlist.likeThisName": "Giống {name}",
   "music.playlist.likeThisAsk": "Lấy nhạc từ đâu?",
   "music.playlist.likeThisFresh": "Chỉ nhạc mới với tôi",

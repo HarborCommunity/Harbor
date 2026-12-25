@@ -8,7 +8,7 @@ import {
   markMusicQueueAutomationStarted,
   ownsMusicQueueAutomation,
 } from "./queue-automation";
-import { activeProfileId, activeProfileIsPrimary } from "@/lib/active-profile-id";
+import { activeProfileId } from "@/lib/active-profile-id";
 import { hydrateListeningAffinity, observeMusicListening } from "./listening-affinity";
 import { filterBlockedTracks, hydrateArtistBlockStore } from "./artist-blocks";
 import { isMusicLiked, likedIdsFor, withoutLiked } from "./liked";
@@ -98,6 +98,12 @@ import {
   type MusicCheckpoint,
 } from "./session-checkpoint";
 import {
+  inMusicLibrary,
+  musicLibraryName,
+  onMusicLibraryNeeded,
+  openMusicLibrary,
+} from "./whose-library";
+import {
   beginMusicQueue,
   getMusicPlaybackOrigin,
   restoreMusicPlaybackOrigin,
@@ -153,6 +159,8 @@ const autoSkipped = new Set<string>();
 let recoverPlayback: ((message?: string) => void) | null = null;
 let spotifyStartupTimer: ReturnType<typeof setTimeout> | null = null;
 let activeProfile = "";
+let library: string | null = null;
+let sounding: MusicTrack | null = null;
 let audioReady: {
   request: number;
   id: string;
@@ -376,17 +384,22 @@ function readVolume(): number {
   return Number.isFinite(parsed) ? Math.max(0, Math.min(1, parsed)) : 0.82;
 }
 
+/** The last song and whether the player was closed are kept for each library. */
+function ofListener(key: string): string {
+  return library === null ? key : `${key}.${library}`;
+}
+
 /**
  * Closing the player is a decision about the session, not just the current track. Without a
  * persisted flag the saved checkpoint (and the recents fallback) brought the dock back on the
  * next start, so the close button never survived a restart.
  */
 function musicPlayerWasClosed(): boolean {
-  return readStoredMusicPreference(PLAYER_CLOSED_KEY) === "1";
+  return readStoredMusicPreference(ofListener(PLAYER_CLOSED_KEY)) === "1";
 }
 
 function setMusicPlayerClosed(closed: boolean): void {
-  writeMusicPreference(PLAYER_CLOSED_KEY, closed ? "1" : "0");
+  writeMusicPreference(ofListener(PLAYER_CLOSED_KEY), closed ? "1" : "0");
 }
 
 let state: MusicPlayerState = {
@@ -435,8 +448,8 @@ function saveMusicCheckpoint(): void {
   // the idle restore both publish a null current, and writing that as the string "null" wiped
   // the saved session on every start.
   if (!checkpoint) return;
-  writeCheckpointToDb(checkpoint);
-  writeMusicPreference(SESSION_KEY, JSON.stringify(checkpoint));
+  writeCheckpointToDb(checkpoint, library);
+  writeMusicPreference(ofListener(SESSION_KEY), JSON.stringify(checkpoint));
 }
 
 if (typeof window !== "undefined") {
@@ -512,11 +525,19 @@ function clearLegacyMigration(migration: LegacyMusicMigration | null): void {
 export function resetMusicForProfile(): void {
   // The mount-time call runs with the profile unchanged and the restore already in flight;
   // resetting then would clear that restore for nothing. Only a real profile change resets.
-  if (activeProfile === activeProfileId() && initialization) return;
+  if (activeProfile === activeProfileId() && library === musicLibraryName() && initialization)
+    return;
+  // What is still being looked up was asked for by the one before.
+  playRequest += 1;
+  speakerTransfer = false;
+  pendingSpeakerDevice = null;
+  returningToComputer = false;
+  sounding = state.current;
   cancelMusicQueueAutomation();
   playlistAutoplaySeeds = null;
   playlistRecommendations = [];
   activeProfile = activeProfileId();
+  library = musicLibraryName();
   resetWarmups();
   initialization = null;
   enginePrimed = false;
@@ -543,6 +564,8 @@ export function initializeMusic(): Promise<void> {
   void initializeMusicAudioSettings();
   if (initialization) return initialization;
   activeProfile = activeProfileId();
+  library = musicLibraryName();
+  const whose = library;
   const migration = readLegacyMigration();
   void hydrateListeningAffinity(activeProfile).catch(() => {});
   void hydrateMusicContextTracks().catch(() => {});
@@ -554,20 +577,21 @@ export function initializeMusic(): Promise<void> {
   void hydrateMusicSourceConsent().catch(() => {});
   void loadPinnedSources();
   initialization = Promise.all([
-    invoke<NativeMusicBootstrap>("music_db_init", {
-      migration,
-      profile: activeProfileIsPrimary() ? null : activeProfile,
-    }),
-    readCheckpointFromDb().catch(() => null),
+    openMusicLibrary(
+      whose,
+      invoke<NativeMusicBootstrap>("music_db_init", { migration, profile: whose }),
+    ),
+    readCheckpointFromDb(whose).catch(() => null),
   ])
     .then(([bootstrap, stored]) => {
       clearLegacyMigration(migration);
+      if (library !== whose) return;
       const closedByUser = musicPlayerWasClosed();
       let mirrored: MusicCheckpoint | null = null;
       try {
         // Direct storage read: the preference cache can outlive a hot update and would then
         // restore a checkpoint that no longer matches what is stored.
-        mirrored = JSON.parse(readStoredMusicPreference(SESSION_KEY) ?? "null");
+        mirrored = JSON.parse(readStoredMusicPreference(ofListener(SESSION_KEY)) ?? "null");
       } catch {
         /* A corrupt checkpoint does not block the library. */
       }
@@ -628,6 +652,7 @@ export function initializeMusic(): Promise<void> {
       void adoptNativePlayback();
     })
     .catch((error) => {
+      if (library !== whose) return;
       initialization = null;
       publish({
         error: error instanceof Error ? error.message : String(error),
@@ -635,6 +660,11 @@ export function initializeMusic(): Promise<void> {
     });
   return initialization;
 }
+
+onMusicLibraryNeeded(() => {
+  if (activeProfile === activeProfileId() && library === musicLibraryName()) void initializeMusic();
+  else resetMusicForProfile();
+});
 
 function updateMediaSession(track: MusicTrack): void {
   // Windows uses the shared native session, including its focus/ownership rules.
@@ -669,9 +699,15 @@ async function adoptNativePlayback(): Promise<void> {
   if (isDeckWindow()) return;
   const profile = activeProfile;
   const request = playRequest;
+  const before = sounding;
+  sounding = null;
   const snapshot = await engineSnapshot();
   if (playRequest !== request || activeProfile !== profile) return;
-  const adopted = nativePlaybackAdoption(snapshot, state);
+  // A song that plays goes on when somebody else is chosen, and they can stop it. One that was
+  // paused stays with who heard it.
+  const known =
+    before && !snapshot.paused ? { ...state, recents: [before, ...state.recents] } : state;
+  const adopted = nativePlaybackAdoption(snapshot, known);
   if (!adopted) return;
   await ensureNativeEvents().catch(() => {});
   if (playRequest !== request || activeProfile !== profile) return;
@@ -1351,7 +1387,9 @@ export async function playMusic(
   // A continuation can yield even when initialization is already complete.
   // Do not publish an old snapshot over edits made while it was waiting.
   const followsLiveQueue = continuing && queue === state.queue;
+  const whose = musicLibraryName();
   await initializeMusic();
+  if (musicLibraryName() !== whose) return;
   if (followsLiveQueue) queue = state.queue;
   if (automationOwner && !ownsMusicQueueAutomation(automationOwner)) return;
   // Playing something reopens the player the listener closed last time.
@@ -1525,7 +1563,7 @@ export async function playMusic(
     await ensureNativeEvents();
     if (!ownsRequest()) return;
     queue = state.queue;
-    void invoke("music_set_queue", { tracks: queue }).catch(() => {});
+    void inMusicLibrary("music_set_queue", { tracks: queue }, library).catch(() => {});
     updateMediaSession(track);
     const recents = [track, ...state.recents.filter((item) => !sameMusicTrack(item, track))].slice(
       0,
@@ -1539,7 +1577,7 @@ export async function playMusic(
         )
       : state.likedTracks;
     void import("./hidden-recents").then(({ unhideMusicRecent }) => unhideMusicRecent(track.id));
-    void invoke("music_add_recent", { track }).catch(() => {});
+    void inMusicLibrary("music_add_recent", { track }, library).catch(() => {});
     if (!ownsRequest()) return;
     publish({ recents, likedTracks });
     const speaker = getMusicSpeakerState();
@@ -1676,10 +1714,10 @@ export async function playMusic(
           error: null,
           phase: "resolving",
         });
-        await invoke("music_set_queue", { tracks: queue });
+        await inMusicLibrary("music_set_queue", { tracks: queue }, library);
         if (!ownsRequest()) return;
         updateMediaSession(track);
-        await invoke("music_add_recent", { track });
+        await inMusicLibrary("music_add_recent", { track }, library);
         if (!ownsRequest()) return;
         publish({
           recents: [
@@ -1961,7 +1999,7 @@ export function setMusicQueue(
     ? tracks.findIndex((item) => queueTrackKey(item) === queueTrackKey(current))
     : -1;
   publish({ queue: tracks, queueIndex });
-  void invoke("music_set_queue", { tracks }).catch((error) =>
+  void inMusicLibrary("music_set_queue", { tracks }, library).catch((error) =>
     publish({ error: error instanceof Error ? error.message : String(error) }),
   );
 }
@@ -2173,8 +2211,9 @@ export function toggleMusicLiked(track = state.current): void {
   if (liked) pinSourceFor(track);
   else unpinSourceFor(track);
   publish({ likedIds, likedTracks });
+  const whose = library;
   void initializeMusic()
-    .then(() => invoke("music_set_liked", { track, liked }))
+    .then(() => inMusicLibrary("music_set_liked", { track, liked }, whose))
     .catch((error) => publish({ error: error instanceof Error ? error.message : String(error) }));
 }
 
@@ -2203,7 +2242,7 @@ export async function closeMusicPlayer(): Promise<void> {
     await invoke("music_engine_stop", { unpause: false });
     void invoke("music_deck_primary", { deck: 0 }).catch(() => {});
     if (request !== playRequest) return;
-    await invoke("music_set_queue", { tracks: [] });
+    await inMusicLibrary("music_set_queue", { tracks: [] }, library);
     if (request !== playRequest) return;
     enginePrimed = false;
     audioReady = null;
@@ -2220,8 +2259,8 @@ export async function closeMusicPlayer(): Promise<void> {
     // Remember the close and drop the resume point, so neither the checkpoint nor the recents
     // fallback can reopen the dock on the next start.
     setMusicPlayerClosed(true);
-    writeCheckpointToDb(null);
-    writeMusicPreference(SESSION_KEY, "null");
+    writeCheckpointToDb(null, library);
+    writeMusicPreference(ofListener(SESSION_KEY), "null");
     if (typeof window !== "undefined")
       window.dispatchEvent(new Event("harbor:music-player-closed"));
   } catch (error) {

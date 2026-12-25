@@ -11,6 +11,7 @@ import { selectSourceCandidate } from "../src/lib/music/source-selection.ts";
 import { queueTrackKey } from "../src/lib/music/queue-order.ts";
 import { dedupeMusicTracks, sameMusicTrack } from "../src/lib/music/track-identity.ts";
 import type { MusicTrack } from "../src/lib/music/types.ts";
+import { oneLibrary } from "./helpers/one-library.ts";
 
 type Player = typeof import("../src/lib/music/player.ts");
 
@@ -156,6 +157,9 @@ function player() {
       markManuallyQueued: () => {},
       queueInsertIndex: (q: unknown[], i: number) => (i < 0 ? 0 : i + 1),
     },
+    "./whose-library": oneLibrary((...asked: unknown[]) =>
+      (mocks["@tauri-apps/api/core"] as any).invoke(...asked),
+    ),
     "./session-checkpoint": {
       newerCheckpoint: () => null,
       readCheckpointFromDb: async () => null,
