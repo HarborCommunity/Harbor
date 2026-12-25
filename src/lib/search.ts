@@ -101,6 +101,7 @@ export type SearchResults = {
   addons: AddonHit[];
   intent: SearchIntent;
   tmdbUnavailable?: boolean;
+  tmdbFailed?: boolean;
 };
 
 export type SearchIntent =
@@ -276,22 +277,23 @@ export async function searchAnime(
 export async function searchCinemeta(
   query: string,
   signal?: AbortSignal,
-): Promise<{ movies: Meta[]; series: Meta[] }> {
+): Promise<{ movies: Meta[]; series: Meta[]; failed?: boolean }> {
   signal?.throwIfAborted();
   if (addonOnlyMetadata()) return { movies: [], series: [] };
   const q = query.trim();
   if (q.length < 2) return { movies: [], series: [] };
-  const fetchKind = async (type: "movie" | "series"): Promise<Meta[]> => {
+  const fetchKind = async (type: "movie" | "series"): Promise<Meta[] | null> => {
     const url = `https://v3-cinemeta.strem.io/catalog/${type}/top/search=${encodeURIComponent(q)}.json`;
     const res = await safeFetch(url, { headers: { Accept: "application/json" }, signal }).catch(
       () => null,
     );
-    if (!res || !res.ok) return [];
+    if (!res || !res.ok) return null;
     const data = (await res.json().catch(() => null)) as { metas?: Meta[] } | null;
-    return (data?.metas ?? []).slice(0, 12);
+    return Array.isArray(data?.metas) ? data.metas.slice(0, 12) : null;
   };
   const [movies, series] = await Promise.all([fetchKind("movie"), fetchKind("series")]);
-  return { movies, series };
+  if (!movies && !series) return { movies: [], series: [], failed: true };
+  return { movies: movies ?? [], series: series ?? [] };
 }
 
 export async function searchAll(
@@ -385,6 +387,7 @@ export async function searchAll(
       addons: [],
       intent: detectIntent(trimmed),
       tmdbUnavailable: !topMatchOnly,
+      tmdbFailed: true,
     };
   }
   let enNameById: Map<number, string> | null = null;

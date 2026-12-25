@@ -90,6 +90,7 @@ function cachedSearch<T>(
   ttlMs: number,
   signal: AbortSignal,
   load: () => Promise<T>,
+  failed?: (result: T) => boolean,
 ): Promise<T> {
   const now = Date.now();
   for (const [cacheKey, value] of cache) {
@@ -99,6 +100,7 @@ function cachedSearch<T>(
   if (cached) return Promise.resolve(cached.result);
   return load().then((result) => {
     signal.throwIfAborted();
+    if (failed?.(result)) return result;
     if (cache.size >= MAX_CACHE_ENTRIES) {
       const oldest = cache.keys().next().value;
       if (oldest) cache.delete(oldest);
@@ -206,6 +208,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
   const [addonQueries, setAddonQueries] = useState<AddonQuery[]>([]);
   const [status, setStatus] = useState<SearchState["status"]>("idle");
   const [aiHold, setAiHold] = useState(false);
+  const [allProvidersFailed, setAllProvidersFailed] = useState(false);
   const [retryNonce, setRetryNonce] = useState(0);
   const [recent, setRecent] = useState<string[]>(() => loadRecent());
   const tmdbCacheRef = useRef<SearchCache<SearchResults | null>>(new Map());
@@ -238,6 +241,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     setRequestedQuery(query);
+    setAllProvidersFailed(false);
     const trimmed = query.trim();
     if (!trimmed) {
       setResults(null);
@@ -307,12 +311,18 @@ export function SearchProvider({ children }: { children: ReactNode }) {
         settings.addonOnlyMetadata && !settings.searchTmdbTopMatch
           ? Promise.resolve(null)
           : guard<SearchResults | null>(
-              cachedSearch(tmdbCacheRef.current, tmdbCacheKey, TMDB_CACHE_TTL_MS, signal, () =>
-                searchAll(settings.tmdbKey, trimmed, {
-                  excludeGenres,
-                  topMatchOnly: settings.addonOnlyMetadata,
-                  signal,
-                }),
+              cachedSearch(
+                tmdbCacheRef.current,
+                tmdbCacheKey,
+                TMDB_CACHE_TTL_MS,
+                signal,
+                () =>
+                  searchAll(settings.tmdbKey, trimmed, {
+                    excludeGenres,
+                    topMatchOnly: settings.addonOnlyMetadata,
+                    signal,
+                  }),
+                (result) => !result || !!result.tmdbFailed,
               ),
               null,
             );
@@ -366,6 +376,8 @@ export function SearchProvider({ children }: { children: ReactNode }) {
       );
       const tvSlots = tv ? new Map<string, AddonQuery>() : undefined;
       let slotsChanged = false;
+      let addonAttempted = false;
+      let addonAnswered = false;
       const addonGroupsPromise = guard(
         addonsP.then((a) =>
           searchAddonGroups(
@@ -384,6 +396,8 @@ export function SearchProvider({ children }: { children: ReactNode }) {
             // still empty. On webOS merge them into the next provider frame.
             (q) => {
               if (signal.aborted) return;
+              addonAttempted = true;
+              if (q.state === "ok" || q.state === "empty") addonAnswered = true;
               const metas = settings.hideContent.anime
                 ? q.metas.filter((m) => !metaLooksAnime(m))
                 : q.metas;
@@ -400,7 +414,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
         ),
         [],
       );
-      const cinemetaPromise = settings.addonOnlyMetadata
+      const cinemetaPromise: ReturnType<typeof searchCinemeta> = settings.addonOnlyMetadata
         ? Promise.resolve({ movies: [], series: [] })
         : secondary(
             () =>
@@ -410,8 +424,9 @@ export function SearchProvider({ children }: { children: ReactNode }) {
                 SECONDARY_CACHE_TTL_MS,
                 signal,
                 () => searchCinemeta(trimmed, signal),
+                (result) => !!result.failed,
               ),
-            { movies: [], series: [] },
+            { movies: [], series: [], failed: true },
           );
       let tmdbResult: SearchResults | null = null;
       const acc = {
@@ -628,6 +643,16 @@ export function SearchProvider({ children }: { children: ReactNode }) {
           paints.cancel();
           flushFrame();
         } else if (!published) flushResults();
+        const triedTmdb =
+          !!settings.tmdbKey && (!settings.addonOnlyMetadata || settings.searchTmdbTopMatch);
+        const triedCinemeta = !settings.addonOnlyMetadata && trimmed.length >= 2;
+        const tmdbAnswered = tmdbResult && !tmdbResult.tmdbFailed && !tmdbResult.tmdbUnavailable;
+        setAllProvidersFailed(
+          !!(triedTmdb || triedCinemeta || addonAttempted) &&
+            !(triedTmdb && tmdbAnswered) &&
+            !(triedCinemeta && !acc.cine.failed) &&
+            !addonAnswered,
+        );
         setStatus("done");
       });
     }, delay);
@@ -773,15 +798,16 @@ export function SearchProvider({ children }: { children: ReactNode }) {
     // it drops the results surface and commits the wrong empty state.
     () =>
       query === requestedQuery
-        ? { query, results, addonQueries, status, recent }
+        ? { query, results, addonQueries, status, recent, allProvidersFailed }
         : {
             query,
             results: null,
+            allProvidersFailed: false,
             addonQueries: [],
             status: query.trim() && !aiHold ? "typing" : "idle",
             recent,
           },
-    [query, requestedQuery, aiHold, results, addonQueries, status, recent],
+    [query, requestedQuery, aiHold, results, addonQueries, status, recent, allProvidersFailed],
   );
 
   return (
