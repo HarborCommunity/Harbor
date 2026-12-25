@@ -18,8 +18,13 @@ import {
 } from "@/lib/secret-store";
 import { isRebuildable, setItemWithRecovery } from "@/lib/storage-recovery";
 import { flushDurableStore } from "@/lib/durable-store";
-import { isSettingsBackupBlob, restoreSettingsBackup } from "@/lib/settings/backup-restore";
+import {
+  isSettingsBackupBlob,
+  restoreSettingsBackup,
+  settingsCodeHere,
+} from "@/lib/settings/backup-restore";
 import { isSettingsSecretsKey, stripSecrets } from "@/lib/settings/secret-fields";
+import { THEME_JS_CONSENT_KEY } from "@/lib/theme-js-consent";
 import { URL_SECRET_PLACEHOLDER, hasUrlSecrets as urlHasSecrets } from "@/lib/iptv/url-credentials";
 import { localLibraryReady, readLocalLibrary, restoreLocalLibrary } from "@/lib/local-library";
 
@@ -307,6 +312,8 @@ function isPortable(key: string): boolean {
   if (key.startsWith("harbor.nuvio.exchange.")) return false;
   // Changes that wait for the Stremio account, each with its sign-in.
   if (key.startsWith("harbor.stremio.write-queue.")) return false;
+  // Whoever wrote the file cannot allow a script on this PC.
+  if (key === THEME_JS_CONSENT_KEY) return false;
   if (key === "harbor.together.clientId") return false;
   // A link back to a watch party on this device, not something to restore elsewhere.
   if (key === "harbor.together.lastRoom") return false;
@@ -700,8 +707,11 @@ function writeEntries(entries: Array<[string, string]>): string[] {
   return waiting.map(([key]) => key);
 }
 
-/** Rejects when something of the backup could not be restored, after restoring the rest. */
-export async function applyBackup(backup: Backup): Promise<void> {
+/** Rejects when something of the backup could not be restored, after restoring the rest. Scripts and
+ *  HTML among the settings come along only `withCode`, unless this PC has them already. */
+export async function applyBackup(backup: Backup, { withCode = false } = {}): Promise<void> {
+  // Now, as an older file clears the settings before it brings its own.
+  const codeHere = withCode ? undefined : settingsCodeHere();
   const portable = Object.fromEntries(
     Object.entries(backup.data).filter(([key]) => !isSettingsBackupBlob(key)),
   );
@@ -813,6 +823,6 @@ export async function applyBackup(backup: Backup): Promise<void> {
   }
   await flushSecrets();
   await flushDurableStore();
-  await restoreSettingsBackup(backup.data);
+  await restoreSettingsBackup(backup.data, codeHere);
   if (lost.length > 0) throw new Error(`Not restored: ${lost.join(", ")}`);
 }

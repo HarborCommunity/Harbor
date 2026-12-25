@@ -25,9 +25,11 @@ function loadBackup(overrides: Record<string, unknown>): BackupModule {
     "@/lib/durable-store": { flushDurableStore: async () => {} },
     "@/lib/settings/backup-restore": {
       isSettingsBackupBlob: () => false,
+      settingsCodeHere: () => ({}),
       restoreSettingsBackup: async () => {},
     },
     "@/lib/local-library": empty,
+    "@/lib/theme-js-consent": { THEME_JS_CONSENT_KEY: "harbor.theme-js-consent.v1" },
     "@/lib/settings/secret-fields": { isSettingsSecretsKey: () => false },
     "@/lib/iptv/url-credentials": { URL_SECRET_PLACEHOLDER: "***", hasUrlSecrets: () => false },
     ...overrides,

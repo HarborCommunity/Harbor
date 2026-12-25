@@ -94,17 +94,20 @@ const settle = async (done: () => boolean) => {
 const buttons = (within: ParentNode = document) => [...within.querySelectorAll("button")];
 
 /** Picks the file and says yes, as somebody does it. */
-async function restore() {
+async function restore(file = FILE, tick = false) {
   await show(<BackupRow />);
   const before = buttons().length;
   const input = document.querySelector("input[type=file]")!;
   Object.defineProperty(input, "files", {
-    value: [new dom.window.File([FILE], "mine.harbx", { type: "application/json" })],
+    value: [new dom.window.File([file], "mine.harbx", { type: "application/json" })],
   });
   await act(async () => input.dispatchEvent(new dom.window.Event("change", { bubbles: true })));
   await settle(() => buttons().length > before);
+  const boxes = [...document.querySelectorAll<HTMLInputElement>("[role=dialog] [type=checkbox]")];
+  if (tick) await act(async () => boxes[0].click());
   await act(async () => buttons().at(-1)!.click());
   await settle(() => reloads > 0);
+  return boxes.length;
 }
 /** Harbor after it started again. */
 const told = async () => {
@@ -142,4 +145,21 @@ test("a restore that worked starts Harbor again and says nothing", async () => {
   assert.equal(reloads, 1);
   await close();
   assert.equal(await told(), false);
+});
+
+test("a backup with a script in its settings asks before it lets the script in", async () => {
+  const settings = JSON.stringify({ uiLanguage: "en", customJs: "theirs()" });
+  const file = JSON.stringify({
+    ...JSON.parse(FILE),
+    sections: ["settings"],
+    data: { "harbor.settings": settings, "harbor.settings.shared": settings },
+  });
+  const script = () => JSON.parse(localStorage.getItem("harbor.settings") ?? "{}").customJs;
+  assert.equal(await restore(), 0, "nothing to ask about");
+  await close();
+  assert.equal(await restore(file), 1);
+  assert.equal(script(), "");
+  await close();
+  await restore(file, true);
+  assert.equal(script(), "theirs()");
 });

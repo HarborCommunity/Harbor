@@ -14,6 +14,50 @@ import { setItemWithRecovery } from "@/lib/storage-recovery";
 const LEGACY_KEY = "harbor.settings.v1";
 const PROFILE_KEY = /^harbor\.settings\.(?:default|p_[a-z0-9]+_[a-z0-9]+)$/;
 
+// Both run in the page, with all that Harbor may do.
+const CODE_FIELDS = ["customJs", "customHtml"] as const;
+type Code = Partial<Record<(typeof CODE_FIELDS)[number], string>>;
+
+function codeOf(raw: string | null | undefined): Code {
+  try {
+    const { customJs, customHtml } = decode(raw ?? "{}") as Code;
+    return { customJs: customJs?.trim() && customJs, customHtml: customHtml?.trim() && customHtml };
+  } catch {
+    return {};
+  }
+}
+
+/** The code among the settings of this PC, by the name of the settings. */
+export function settingsCodeHere(): Record<string, Code> {
+  return Object.fromEntries(
+    Object.keys(localStorage)
+      .filter(isSettingsBackupBlob)
+      .map((key) => [key, codeOf(localStorage.getItem(key))]),
+  );
+}
+
+const isHere = (here: Record<string, Code>, field: (typeof CODE_FIELDS)[number], code: string) =>
+  Object.values(here).some((known) => known[field] === code);
+
+/** Whether the settings of a backup bring code along that is not on this PC. */
+export function bringsCode(data: Record<string, string>): boolean {
+  const here = settingsCodeHere();
+  return Object.keys(data).some((key) => {
+    if (!isSettingsBackupBlob(key)) return false;
+    const code = codeOf(data[key]);
+    return CODE_FIELDS.some((field) => code[field] && !isHere(here, field, code[field]));
+  });
+}
+
+/** The restored settings with the code that was in their place here instead of an unknown one. */
+function withoutNewCode(raw: string, target: string, here: Record<string, Code>): string {
+  const code = codeOf(raw);
+  const back = CODE_FIELDS.filter((field) => code[field] && !isHere(here, field, code[field]));
+  if (back.length === 0) return raw;
+  const kept = back.map((field) => [field, here[target]?.[field] ?? ""]);
+  return JSON.stringify({ ...decode(raw), ...Object.fromEntries(kept) });
+}
+
 export function isSettingsBackupBlob(key: string): boolean {
   return key === MIRROR_KEY || key === SHARED_KEY || key === LEGACY_KEY || PROFILE_KEY.test(key);
 }
@@ -89,10 +133,19 @@ export function planSettingsRestore(
 }
 
 /** Run as the last restore step, after other asynchronous restore work.
- * Complete the queued native write before the caller reloads the app. */
-export async function restoreSettingsBackup(data: Record<string, string>): Promise<void> {
+ * Complete the queued native write before the caller reloads the app.
+ * With `codeHere`, code that is not among it stays out. */
+export async function restoreSettingsBackup(
+  data: Record<string, string>,
+  codeHere?: Record<string, Code>,
+): Promise<void> {
   const plan = planSettingsRestore(data, readActiveSource());
   if (!plan) return;
+  if (codeHere) {
+    for (const [key, raw] of Object.entries(plan.records))
+      plan.records[key] = withoutNewCode(raw, key === MIRROR_KEY ? plan.source : key, codeHere);
+    if (plan.active !== null) plan.active = plan.records[plan.source];
+  }
   for (const [key, raw] of Object.entries(plan.records)) {
     if (!setItemWithRecovery(key, raw)) {
       throw new Error("Could not persist restored settings");

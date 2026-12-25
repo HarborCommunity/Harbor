@@ -42,6 +42,7 @@ const only = (items: Record<string, string>, keep: (key: string) => boolean) =>
 const { applyBackup, buildBackup, buildSafetyCopy, parseBackup, sectionOf } =
   await import("../src/lib/backup.ts");
 const themes = await import("../src/lib/custom-themes.ts");
+const consent = await import("../src/lib/theme-js-consent.ts");
 const { themeKvPut, themeKvRead } = await import("../src/lib/theme-storage.ts");
 const fonts = await import("../src/lib/font-storage.ts");
 const secretStore = await import("../src/lib/secret-store.ts");
@@ -193,4 +194,64 @@ test("a music sign-in an older restore left in the browser storage is cleared at
   await fresh.loadSecrets();
   assert.equal(localStorage.getItem(SPOTIFY), null);
   assert.deepEqual(secrets, {});
+});
+
+const scripted = (id: string, js: string, more: Partial<CustomTheme> = {}) => ({
+  ...theme(id),
+  js,
+  ...more,
+});
+const runs = async (id: string) =>
+  consent.canRunThemeJs((await stored()).find((t) => t.id === `user:${id}`)!);
+
+test("the script of a theme from somebody's backup waits for a yes", async () => {
+  await otherPc([scripted("gift", "gift()")]);
+  const allowed = scripted("other", "other()", { origin: "imported" });
+  themes.saveCustomTheme(allowed);
+  consent.grantThemeJsConsent(allowed);
+  const backup = await backupFile();
+  assert.equal(await runs("gift"), true, "the one who made it is not asked");
+  await otherPc([]);
+  consent.revokeThemeJsConsent("user:other");
+  await applyBackup({
+    ...backup,
+    data: { ...backup.data, [consent.THEME_JS_CONSENT_KEY]: JSON.stringify({ "user:gift": "x" }) },
+  });
+  assert.equal(await runs("gift"), false);
+  assert.equal(await runs("other"), false, "the yes was given on another PC");
+  assert.equal(backup.data[consent.THEME_JS_CONSENT_KEY], undefined);
+  const asked = (await stored()).find((t) => t.id === "user:gift")!;
+  consent.grantThemeJsConsent(asked);
+  assert.equal(await runs("gift"), true);
+});
+
+test("a script that waits here is not let in by a second theme that has it", async () => {
+  await otherPc([scripted("twin", "twin()")]);
+  const backup = await backupFile();
+  await otherPc([scripted("waiting", "twin()", { origin: "imported" })]);
+  await applyBackup(backup);
+  assert.equal(await runs("twin"), false);
+});
+
+test("a script that runs here already goes on after a restore, a changed one waits", async () => {
+  const allowed = scripted("allowed", "a()", { origin: "imported" });
+  const mine = [scripted("made", "m()"), allowed, scripted("changed", "then()")];
+  await otherPc(mine);
+  consent.grantThemeJsConsent(allowed);
+  const backup = await backupFile();
+  await otherPc([mine[0], { ...allowed, name: "renamed" }, scripted("changed", "now()")]);
+  await applyBackup(backup);
+  assert.equal(await runs("made"), true);
+  assert.equal(await runs("allowed"), true);
+  assert.equal(await runs("changed"), false);
+  const beside = (await stored()).filter((t) => t.name.endsWith("(2)"));
+  assert.deepEqual(
+    beside.map((t) => [t.name, consent.canRunThemeJs(t)]),
+    [
+      ["renamed (2)", true],
+      ["changed (2)", true],
+    ],
+  );
+  await applyBackup(backup);
+  assert.equal((await stored()).length, 5, "a second time adds nothing");
 });

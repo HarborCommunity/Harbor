@@ -247,6 +247,7 @@ test("backups leave out the session mirror like the harbor.auth keys themselves"
     "@/lib/storage-recovery": empty,
     "@/lib/durable-store": { flushDurableStore: async () => {} },
     "@/lib/settings/backup-restore": empty,
+    "@/lib/theme-js-consent": { THEME_JS_CONSENT_KEY: "harbor.theme-js-consent.v1" },
     "@/lib/settings/secret-fields": { isSettingsSecretsKey: () => false },
     "@/lib/iptv/url-credentials": { URL_SECRET_PLACEHOLDER: "***", hasUrlSecrets: () => false },
     "@/lib/local-library": {

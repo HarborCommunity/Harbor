@@ -216,3 +216,36 @@ test("a backup of one part does not name the people of the house", async () => {
   assert.ok("sync" in (await buildBackup(BACKUP_SECTIONS.map((s) => s.key))));
   assert.ok(!("sync" in (await buildBackup(["theme"]))));
 });
+
+const settingsWith = (js: string, html = "") =>
+  JSON.stringify({ uiLanguage: "fr", customJs: js, customHtml: html, customCss: "a{}" });
+const page = () => {
+  const { uiLanguage, customJs, customHtml, customCss } = JSON.parse(
+    localStorage.getItem("harbor.settings")!,
+  );
+  return { uiLanguage, customJs, customHtml, customCss };
+};
+
+test("code among the settings of a backup does not run unless somebody says so", async () => {
+  const { bringsCode } = await import("../src/lib/settings/backup-restore.ts");
+  const old = { format: "harbor-backup", version: 1, app: "old", exportedAt: "" };
+  const data = {
+    "harbor.settings": settingsWith("steal()", "<img onerror=steal()>"),
+    "harbor.settings.shared": settingsWith("steal()", "<img onerror=steal()>"),
+  };
+  for (const sections of [undefined, ["settings" as const]]) {
+    signedIn();
+    const mine = settingsWith("mine()");
+    for (const key of Object.keys(data)) localStorage.setItem(key, mine);
+    assert.equal(bringsCode(data), true);
+    await applyBackup({ ...old, sections, data });
+    const kept = { uiLanguage: "fr", customJs: "mine()", customHtml: "", customCss: "a{}" };
+    assert.deepEqual(page(), kept);
+    await applyBackup({ ...old, sections, data }, { withCode: true });
+    assert.equal(page().customJs, "steal()");
+    assert.equal(bringsCode(data), false, "now it is here");
+    await applyBackup({ ...old, sections, data });
+    assert.equal(page().customJs, "steal()", "and is not taken away again");
+  }
+  assert.equal(bringsCode({ "harbor.settings": '{"customJs":" "}' }), false);
+});
