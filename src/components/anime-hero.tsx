@@ -34,11 +34,14 @@ const SWIPE_PX = 40;
 export function AnimeHero({
   slides,
   topPicks,
+  picksTitle,
   trendingSource,
   topBleed = true,
 }: {
   slides: Meta[];
-  topPicks: Meta[];
+  /** Null once the row has been moved out of the banner. */
+  topPicks: Meta[] | null;
+  picksTitle: string;
   trendingSource: (meta: Meta) => string;
   topBleed?: boolean;
 }) {
@@ -249,10 +252,10 @@ export function AnimeHero({
         className="relative z-10 flex flex-col gap-5 px-12 pb-12"
         data-saved={savedTick}
       >
-        <div className="flex items-end justify-between gap-4">
-          <h2 className="text-[20px] font-medium tracking-tight text-ink">
-            {t("Top Picks for You")}
-          </h2>
+        <div className={`flex items-end gap-4 ${topPicks ? "justify-between" : "justify-end"}`}>
+          {topPicks && (
+            <h2 className="text-[20px] font-medium tracking-tight text-ink">{picksTitle}</h2>
+          )}
           <div className="flex flex-col items-end gap-2.5">
             <div className="flex min-h-[48px] items-center gap-3">
               <HeroMangaAdaptation meta={current} />
@@ -263,10 +266,10 @@ export function AnimeHero({
             )}
           </div>
         </div>
-        {topPicks.length > 0 ? (
+        {!topPicks ? null : topPicks.length > 0 ? (
           <FeedShelf
             hero
-            shelf={{ id: "topPicks", title: t("Top Picks for You") }}
+            shelf={{ id: "topPicks", title: picksTitle }}
             items={topPicks}
             scrollKey="anime:topPicks"
           />
@@ -285,7 +288,7 @@ export function AnimeHero({
   );
 }
 
-export function AnimeHeroSkeleton() {
+export function AnimeHeroSkeleton({ picks = true }: { picks?: boolean }) {
   return (
     <section className="relative -mx-12 -mt-28" aria-hidden>
       <div className="absolute inset-0 z-0 overflow-hidden">
@@ -315,17 +318,19 @@ export function AnimeHeroSkeleton() {
           </div>
         </div>
       </div>
-      <div className="relative z-10 flex flex-col gap-5 px-12 pb-12">
-        <div className="h-5 w-44 animate-pulse rounded-full bg-elevated/45" />
-        <div className="flex gap-4 overflow-hidden">
-          {Array.from({ length: 7 }).map((_, i) => (
-            <div
-              key={i}
-              className="aspect-[2/3] w-36 shrink-0 animate-pulse rounded-xl bg-elevated/35"
-            />
-          ))}
+      {picks && (
+        <div className="relative z-10 flex flex-col gap-5 px-12 pb-12">
+          <div className="h-5 w-44 animate-pulse rounded-full bg-elevated/45" />
+          <div className="flex gap-4 overflow-hidden">
+            {Array.from({ length: 7 }).map((_, i) => (
+              <div
+                key={i}
+                className="aspect-[2/3] w-36 shrink-0 animate-pulse rounded-xl bg-elevated/35"
+              />
+            ))}
+          </div>
         </div>
-      </div>
+      )}
     </section>
   );
 }

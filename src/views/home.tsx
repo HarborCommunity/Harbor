@@ -26,10 +26,13 @@ import { Row, ScrollRootContext } from "@/components/row";
 import {
   applyHomeRowCustomization,
   effectiveOrder,
-  homeRowAddonLabel,
   leadWithUnplacedRows,
   resetHomeRows,
+  COLLECTIONS_ROW,
+  pinnedSpot,
   STREAMING_ROW,
+  TOP10_ROW,
+  type PinnedSpot,
   type HomeRowCustomization,
 } from "@/lib/home-customization";
 import { useCustomLists } from "@/lib/custom-lists";
@@ -1386,10 +1389,6 @@ const HomeContent = memo(function HomeContent({
     () => leadWithUnplacedRows(settings.homeRows, seasonalRows),
     [settings.homeRows, seasonalRows],
   );
-  const showTop10 =
-    settings.homeMode !== "classic" &&
-    top10.length >= 10 &&
-    !homeRowsCustom.hidden.includes("top10");
   const newEpisodesHidden = homeRowsCustom.hidden.includes("new-episodes");
   const {
     episodes: newEpisodes,
@@ -1525,7 +1524,79 @@ const HomeContent = memo(function HomeContent({
           },
     [settings.homeMode, enabledServices],
   );
-  const streamingMoved = settings.homeRows.order.includes(STREAMING_ROW);
+  const top10AddonName = shownRows[0]?.addonName;
+  const top10ViewAllTitle = t(displayed.top10Title);
+  const top10Row = useMemo<HomeRow | null>(
+    () =>
+      settings.homeMode === "classic" || top10.length < 10
+        ? null
+        : {
+            key: TOP10_ROW,
+            type: "movie",
+            name: top10Title,
+            addonName: top10AddonName,
+            metas: [],
+            page: 1,
+            hasMore: false,
+            noDedup: true,
+            block: (title, addonLabel) => (
+              <Row
+                title={title}
+                titleExtra={<RowAddonTag label={addonLabel} />}
+                min={mobilePreview ? 118 : 180}
+                shape="rank"
+                onViewAll={
+                  mobilePreview
+                    ? () =>
+                        openGrid({
+                          title: top10ViewAllTitle,
+                          fetcher: async () => [],
+                          initial: top10,
+                        })
+                    : undefined
+                }
+              >
+                {top10.map((m, i) => (
+                  <TopRankCard key={m.id} meta={m} rank={i + 1} />
+                ))}
+              </Row>
+            ),
+          },
+    [
+      settings.homeMode,
+      top10,
+      top10Title,
+      top10AddonName,
+      top10ViewAllTitle,
+      mobilePreview,
+      openGrid,
+    ],
+  );
+  const collectionsRow = useMemo<HomeRow | null>(
+    () =>
+      settings.homeMode === "classic" || !settings.tmdbKey
+        ? null
+        : {
+            key: COLLECTIONS_ROW,
+            type: "movie",
+            name: "Collections",
+            metas: [],
+            page: 1,
+            hasMore: false,
+            noDedup: true,
+            block: (title) => (
+              <Profiled id="home.collections">
+                <CollectionsRow title={title} />
+              </Profiled>
+            ),
+          },
+    [settings.homeMode, settings.tmdbKey],
+  );
+  const pinnedBlocks = useMemo(
+    () => [streamingRow, top10Row, collectionsRow].filter((row) => row !== null),
+    [streamingRow, top10Row, collectionsRow],
+  );
+  const placedOrder = settings.homeRows.order;
   const allCustomizableRows = useMemo(
     () => [
       ...libraryGroupHomeRows(settings.libraryGroups, settings.libraryGroupSections).map((row) => ({
@@ -1539,13 +1610,13 @@ const HomeContent = memo(function HomeContent({
         noDedup: true,
       })),
       ...sourceRows,
-      ...(streamingRow && streamingMoved ? [streamingRow] : []),
+      ...pinnedBlocks.filter((row) => placedOrder.includes(row.key)),
       ...shownFilterableRows,
     ],
     [
       sourceRows,
-      streamingRow,
-      streamingMoved,
+      pinnedBlocks,
+      placedOrder,
       shownFilterableRows,
       settings.libraryGroups,
       settings.libraryGroupSections,
@@ -1585,7 +1656,7 @@ const HomeContent = memo(function HomeContent({
   } = useHomeRowEdits({
     leadRows: seasonalRows,
     rows: editRows,
-    streamingSpot: mobilePreview ? "below" : "above",
+    phone: mobilePreview,
   });
 
   const cwHidden = homeRowsCustom.hidden.includes("cw");
@@ -1675,13 +1746,17 @@ const HomeContent = memo(function HomeContent({
 
   const showContinueWatchingFirst =
     !mobilePreview || cwTop || editMode || cwItems.length > 0 || newEpisodes.length > 0;
-  const pinnedStreamingRows = useMemo(
-    () =>
-      streamingRow && !streamingMoved
-        ? applyHomeRowCustomization([streamingRow], homeRowsCustom, editMode)
-        : [],
-    [streamingRow, streamingMoved, homeRowsCustom, editMode],
-  );
+  const unmovedBlocks = useMemo(() => {
+    const at = (spot: PinnedSpot) =>
+      applyHomeRowCustomization(
+        pinnedBlocks.filter(
+          (row) => !placedOrder.includes(row.key) && pinnedSpot(row.key, mobilePreview) === spot,
+        ),
+        homeRowsCustom,
+        editMode,
+      );
+    return { above: at("above"), below: at("below") };
+  }, [pinnedBlocks, placedOrder, mobilePreview, homeRowsCustom, editMode]);
 
   const rowProps = {
     editMode,
@@ -1701,7 +1776,6 @@ const HomeContent = memo(function HomeContent({
     stremioWatched: stremioWatchedIds,
     homeLanguages: settings.homeLanguages,
   };
-  const streamingRail = <CustomizableRows rows={pinnedStreamingRows} {...rowProps} />;
 
   if (selfStarted !== null)
     recordRender("home.self-calculation-attempt", performance.now() - selfStarted);
@@ -1821,82 +1895,7 @@ const HomeContent = memo(function HomeContent({
             !showHero) &&
             seasonalInvitation}
           {!cwTop && showContinueWatchingFirst && cwBlock}
-          {!mobilePreview && streamingRail}
-          {showTop10 && (
-            <div data-scroll-anchor="top10">
-              {editMode && (
-                <PinnedRowControls
-                  label={t("Top 10 Trending This Week")}
-                  hidden={false}
-                  onToggleHidden={() => handleToggleHidden("top10")}
-                />
-              )}
-              <Row
-                title={top10Title}
-                titleExtra={
-                  <RowAddonTag
-                    label={homeRowAddonLabel(
-                      shownRows[0] ?? {},
-                      top10Title,
-                      editMode || !!homeRowsCustom.addonNames,
-                    )}
-                  />
-                }
-                min={mobilePreview ? 118 : 180}
-                shape="rank"
-                onViewAll={
-                  mobilePreview
-                    ? () =>
-                        openGrid({
-                          title: t(displayed.top10Title),
-                          fetcher: async () => [],
-                          initial: top10,
-                        })
-                    : undefined
-                }
-              >
-                {top10.map((m, i) => (
-                  <TopRankCard key={m.id} meta={m} rank={i + 1} />
-                ))}
-              </Row>
-            </div>
-          )}
-          {editMode &&
-            settings.homeMode !== "classic" &&
-            top10.length >= 10 &&
-            homeRowsCustom.hidden.includes("top10") && (
-              <PinnedRowControls
-                label={t("Top 10 Trending This Week")}
-                hidden
-                onToggleHidden={() => handleToggleHidden("top10")}
-              />
-            )}
-          {settings.homeMode !== "classic" &&
-            settings.tmdbKey &&
-            !homeRowsCustom.hidden.includes("collections") && (
-              <div data-scroll-anchor="collections">
-                {editMode && (
-                  <PinnedRowControls
-                    label={t("Collections")}
-                    hidden={false}
-                    onToggleHidden={() => handleToggleHidden("collections")}
-                  />
-                )}
-                <Profiled id="home.collections">
-                  <CollectionsRow />
-                </Profiled>
-              </div>
-            )}
-          {editMode &&
-            settings.homeMode !== "classic" &&
-            settings.tmdbKey &&
-            homeRowsCustom.hidden.includes("collections") && (
-              <PinnedRowControls
-                label={t("Collections")}
-                hidden
-                onToggleHidden={() => handleToggleHidden("collections")}
-              />
-            )}
+          <CustomizableRows rows={unmovedBlocks.above} {...rowProps} />
           {rows.length === 0 &&
           traktRows.length === 0 &&
           simklRows.length === 0 &&
@@ -1918,7 +1917,7 @@ const HomeContent = memo(function HomeContent({
           {mobilePreview && (
             <>
               {!showContinueWatchingFirst && cwBlock}
-              {streamingRail}
+              <CustomizableRows rows={unmovedBlocks.below} {...rowProps} />
               {!editMode && settings.homeMode !== "classic" && (
                 <div className="self-start">
                   <CustomizeBar

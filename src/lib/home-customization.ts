@@ -104,15 +104,24 @@ export function moveShownRow(
 
 /** Home's "Your Streaming" row. */
 export const STREAMING_ROW = "streaming";
+export const TOP10_ROW = "top10";
+export const COLLECTIONS_ROW = "collections";
+const PINNED_ROWS = [STREAMING_ROW, TOP10_ROW, COLLECTIONS_ROW];
 
-/**
- * Where Home shows "Your Streaming" until it is moved among the rows: above
- * them all, or below them on phones.
- */
-export type StreamingSpot = "above" | "below";
+/** Blocks with a spot of their own on Home until they are moved among the rows. */
+export function isPinnedRow(key: string): boolean {
+  return PINNED_ROWS.includes(key);
+}
 
-export function streamingRowMoves(orderKeys: string[], spot: StreamingSpot) {
-  const idx = orderKeys.indexOf(STREAMING_ROW);
+/** That spot is above all the rows; phones show "Your Streaming" below them. */
+export type PinnedSpot = "above" | "below";
+
+export function pinnedSpot(key: string, phone: boolean): PinnedSpot {
+  return phone && key === STREAMING_ROW ? "below" : "above";
+}
+
+export function pinnedRowMoves(orderKeys: string[], key: string, spot: PinnedSpot) {
+  const idx = orderKeys.indexOf(key);
   const last = orderKeys.length - 1;
   if (idx < 0) {
     const others = orderKeys.length > 0;
@@ -121,29 +130,27 @@ export function streamingRowMoves(orderKeys: string[], spot: StreamingSpot) {
   return { up: spot === "above" || idx > 0, down: idx < last };
 }
 
-/** Moves "Your Streaming" in or out of the rows; its own spot is not saved in the order. */
-export function moveStreamingRow(
+/** Moves a pinned block in or out of the rows; its own spot is not saved in the order. */
+export function movePinnedRow(
   saved: HomeRowCustomization,
   leadRows: HomeRow[],
   rows: HomeRow[],
+  key: string,
   delta: -1 | 1,
-  spot: StreamingSpot,
+  spot: PinnedSpot,
 ): HomeRowCustomization {
   const shown = leadWithUnplacedRows(saved, leadRows);
   const order = effectiveOrder(rows, shown);
-  if (!streamingRowMoves(order, spot)[delta < 0 ? "up" : "down"]) return saved;
-  const idx = order.indexOf(STREAMING_ROW);
+  if (!pinnedRowMoves(order, key, spot)[delta < 0 ? "up" : "down"]) return saved;
+  const idx = order.indexOf(key);
   const home = spot === "above" ? idx === 0 && delta < 0 : idx === order.length - 2 && delta > 0;
-  if (idx >= 0 && home)
-    return { ...saved, order: saved.order.filter((key) => key !== STREAMING_ROW) };
-  if (idx >= 0) return moveShownRow(saved, leadRows, rows, STREAMING_ROW, delta);
+  if (idx >= 0 && home) return { ...saved, order: saved.order.filter((k) => k !== key) };
+  if (idx >= 0) return moveShownRow(saved, leadRows, rows, key, delta);
   // It enters at the near end. Rows that lead for a while stay out of the saved order.
-  const leading = shown.order.filter((key) => !saved.order.includes(key));
+  const leading = shown.order.filter((k) => !saved.order.includes(k));
   const next =
-    spot === "above"
-      ? [STREAMING_ROW, ...order]
-      : [...order.slice(0, -1), STREAMING_ROW, ...order.slice(-1)];
-  return { ...saved, order: next.filter((key) => !leading.includes(key)) };
+    spot === "above" ? [key, ...order] : [...order.slice(0, -1), key, ...order.slice(-1)];
+  return { ...saved, order: next.filter((k) => !leading.includes(k)) };
 }
 
 export function toggleRowHidden(custom: HomeRowCustomization, key: string): HomeRowCustomization {

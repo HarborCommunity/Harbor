@@ -14,7 +14,9 @@ import { TopRankCard } from "@/components/top-rank-card";
 import { useT } from "@/lib/i18n";
 import {
   homeRowAddonLabel,
-  streamingRowMoves,
+  isPinnedRow,
+  pinnedRowMoves,
+  pinnedSpot,
   type HomeRowCustomization,
 } from "@/lib/home-customization";
 import { StreamingRail } from "@/components/streaming-rail";
@@ -30,6 +32,7 @@ type Translate = (key: string, vars?: Record<string, string | number>) => string
 const BUILT_IN_HOME_ROW_TITLES: Readonly<Record<string, string>> = {
   "library-groups": "My Groups",
   streaming: "Your Streaming",
+  collections: "Collections",
   "christmas-picks": "Christmas Picks",
   "tmdb-trending-movies": "Trending This Week",
   "tmdb-now-playing": "In Theaters Now",
@@ -237,7 +240,7 @@ function useRowView({
       metas.length === 0 &&
       !row.sourceRow &&
       !row.libraryGroups &&
-      !row.services
+      !isPinnedRow(row.key)
     )
       return null;
     const title = displayRowTitle(row, row.key in customization.renamed, t);
@@ -326,13 +329,16 @@ const CustomizableRow = memo(function CustomizableRow(
   if (!view) return null;
   const { hidden, metas, title, addonLabel, viewAll, ranked } = view;
   const idx = orderKeys.indexOf(row.key);
-  const moves = row.services
-    ? streamingRowMoves(orderKeys, mobilePreview ? "below" : "above")
+  const pinned = isPinnedRow(row.key);
+  const moves = pinned
+    ? pinnedRowMoves(orderKeys, row.key, pinnedSpot(row.key, mobilePreview))
     : { up: idx > 0, down: idx >= 0 && idx < orderKeys.length - 1 };
   const renderRow = () => {
     let rowEl;
     if (row.services) {
       rowEl = <StreamingRail title={title} services={row.services} />;
+    } else if (row.block) {
+      rowEl = row.block(title, addonLabel);
     } else if (row.libraryGroups) {
       rowEl = <HomeGroups title={title} groups={row.libraryGroups} />;
     } else if (row.sourceRow) {
@@ -392,15 +398,15 @@ const CustomizableRow = memo(function CustomizableRow(
           isRenamed={row.key in customization.renamed}
           numeralsActive={(customization.numerals ?? []).includes(row.key)}
           canNumerals={row.metas.length >= 10}
-          onToggleNumerals={() => onToggleNumerals(row.key)}
+          onToggleNumerals={pinned ? undefined : () => onToggleNumerals(row.key)}
           heroActive={customization.heroSource === row.key}
           canHero={row.metas.some((m) => m.background || m.poster)}
-          onToggleHero={() => onToggleHero?.(row.key)}
+          onToggleHero={pinned ? undefined : () => onToggleHero?.(row.key)}
           onDelete={row.sourceRow ? () => onDeleteCustomSource?.(row.key) : undefined}
         />
       )}
       {!hidden &&
-        (eager ? (
+        (eager || pinned ? (
           renderRow()
         ) : (
           <LazyMount

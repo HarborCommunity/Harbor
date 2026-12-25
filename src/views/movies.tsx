@@ -15,7 +15,14 @@ import { recentlyPlayed } from "@/lib/playback-history";
 import { useT } from "@/lib/i18n";
 import { listPager } from "@/lib/list-pager";
 import { CATALOG_REQUEST_TIMEOUT_MS, upsertOrdered, withTimeout } from "@/lib/progressive-rows";
-import { hasPageRowChanges, resetPageRows, usePageRows } from "@/lib/page-rows";
+import {
+  hasPageRowChanges,
+  PAGE_HERO,
+  resetPageRows,
+  togglePageRowHidden,
+  usePageRows,
+} from "@/lib/page-rows";
+import { SectionEditBar } from "@/components/catalog/section-edit-bar";
 import { useSettings } from "@/lib/settings";
 import { useScrollMemory } from "@/lib/view";
 import { useCollectionRowsForPage } from "@/lib/page-collection-rows";
@@ -265,7 +272,8 @@ export function Movies({ active = true }: { active?: boolean }) {
     ];
   }, [top10, rows, allRestRows]);
 
-  const showHero = !settled || shownHero.length > 0;
+  const heroHidden = pageRows.custom.hidden.includes(PAGE_HERO);
+  const showHero = !heroHidden && (!settled || shownHero.length > 0);
   return (
     <main
       data-catalog-page
@@ -283,6 +291,13 @@ export function Movies({ active = true }: { active?: boolean }) {
             onToggleEdit={() => pageRows.setEditMode((v) => !v)}
             onReset={() => pageRows.persist(resetPageRows())}
           />
+          {pageRows.editMode && (
+            <SectionEditBar
+              name={t("Featured hero")}
+              hidden={heroHidden}
+              onToggle={() => pageRows.persist(togglePageRowHidden(pageRows.custom, PAGE_HERO))}
+            />
+          )}
           {!settings.tmdbKey && <TmdbNudge />}
           {settled && failed && <CatalogError onRetry={() => setReload((n) => n + 1)} />}
           <CatalogRows

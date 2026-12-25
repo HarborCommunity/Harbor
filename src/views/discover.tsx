@@ -40,7 +40,6 @@ import { ANCHOR_AWARDS, ANCHOR_TOP_RATED } from "@/lib/feed/daily-rows-anchors";
 import { CatalogCustomizeBar } from "@/components/catalog/customize-bar";
 import { SurpriseMe } from "@/views/discover/surprise-me";
 import { VoyageBanner } from "@/components/voyage/voyage-banner";
-import { SectionEditBar } from "@/views/discover/section-edit-bar";
 import { RowControls } from "@/views/home/row-controls";
 import { useT } from "@/lib/i18n";
 import {
@@ -77,6 +76,14 @@ const SPECIAL_ROWS: Array<RowItem & { after: number }> = [
   { key: "special:people", title: "Top People", after: -1 },
 ];
 
+// The blocks that open the page. Their names are part of them, so they move and hide only.
+const SECTIONS: RowItem[] = [
+  { key: "section-featured", title: "Featured & Recommended" },
+  { key: "section-surprise", title: "Can't decide?" },
+  { key: "section-voyage", title: "Harbor Voyages" },
+];
+
+const isSection = (key: string) => key.startsWith("section-");
 const isSpecialRow = (key: string) => key.startsWith("special:");
 
 export function Discover({ active = true }: { active?: boolean }) {
@@ -361,7 +368,7 @@ export function Discover({ active = true }: { active?: boolean }) {
       if (it.key.startsWith("keyword:")) peopleAfter = i;
     });
     if (peopleAfter < 0) peopleAfter = base.length - 1;
-    const out: RowItem[] = [];
+    const out: RowItem[] = [...SECTIONS];
     base.forEach((it, i) => {
       out.push(it);
       for (const s of SPECIAL_ROWS) {
@@ -380,7 +387,7 @@ export function Discover({ active = true }: { active?: boolean }) {
     () =>
       applyPageRows(railItems, pageRows.custom, true).filter((item) => {
         const d = dedupedShown[item.key];
-        return isSpecialRow(item.key) || d == null || d.length > 0;
+        return isSection(item.key) || isSpecialRow(item.key) || d == null || d.length > 0;
       }),
     [railItems, pageRows.custom, dedupedShown],
   );
@@ -409,8 +416,9 @@ export function Discover({ active = true }: { active?: boolean }) {
     );
   }, [shownSurprisePool, featured, criticsPick]);
 
-  const hiddenFeatured = pageRows.custom.hidden.includes("section-featured");
-  const hiddenSurprise = pageRows.custom.hidden.includes("section-surprise");
+  const featuredLeads =
+    visibleRails[0]?.key === "section-featured" &&
+    (!pageRows.editMode || editRails[0]?.key === "section-featured");
   const customizeBar = (
     <CatalogCustomizeBar
       editMode={pageRows.editMode}
@@ -423,6 +431,34 @@ export function Discover({ active = true }: { active?: boolean }) {
   const renderRow = (item: RowItem) => {
     const renamed = item.key in pageRows.custom.renamed ? item.title : undefined;
     switch (item.key) {
+      case "section-featured":
+        return (
+          <div key={item.key} className="relative">
+            <FeaturedBanner items={featReady ? shownFeatured : []} />
+            {featuredLeads && (
+              <div data-hero-customize className="absolute end-0 bottom-4 z-10">
+                {customizeBar}
+              </div>
+            )}
+          </div>
+        );
+      case "section-surprise":
+        return (
+          <div
+            key={item.key}
+            className={`flex flex-wrap items-stretch gap-x-6 gap-y-4 ${
+              !pageRows.editMode && featuredLeads && visibleRails[1]?.key === item.key
+                ? "-mt-8"
+                : ""
+            }`}
+          >
+            <SurpriseMe pool={shownSurprisePool} />
+          </div>
+        );
+      case "section-voyage":
+        return voyageBannerPool.length >= 3 ? (
+          <VoyageBanner key={item.key} pool={voyageBannerPool} />
+        ) : null;
       case "special:genres":
         return <GenreTiles title={renamed} />;
       case "special:queue":
@@ -478,56 +514,7 @@ export function Discover({ active = true }: { active?: boolean }) {
       <FeedSurfaces enabled={!pageRows.editMode}>
         <ScrollRootContext.Provider value={scrollRef}>
           <div {...contentDrag} data-context-page-background className="flex flex-col gap-14">
-            {pageRows.editMode || !hiddenFeatured ? (
-              <div className="relative">
-                {pageRows.editMode && (
-                  <SectionEditBar
-                    name={t("Featured & Recommended")}
-                    hidden={hiddenFeatured}
-                    onToggle={() =>
-                      pageRows.persist(togglePageRowHidden(pageRows.custom, "section-featured"))
-                    }
-                  />
-                )}
-                <div className={hiddenFeatured ? "pointer-events-none opacity-40" : ""}>
-                  <FeaturedBanner items={featReady ? shownFeatured : []} />
-                </div>
-                <div data-hero-customize className="absolute end-0 bottom-4 z-10">
-                  {customizeBar}
-                </div>
-              </div>
-            ) : (
-              <div className="flex justify-end">{customizeBar}</div>
-            )}
-
-            {pageRows.editMode ? (
-              <div className="flex flex-col gap-4">
-                <div>
-                  <SectionEditBar
-                    name={t("Can't decide?")}
-                    hidden={hiddenSurprise}
-                    onToggle={() =>
-                      pageRows.persist(togglePageRowHidden(pageRows.custom, "section-surprise"))
-                    }
-                  />
-                  <div className={hiddenSurprise ? "pointer-events-none opacity-40" : ""}>
-                    <SurpriseMe pool={shownSurprisePool} />
-                  </div>
-                </div>
-              </div>
-            ) : (
-              !hiddenSurprise && (
-                <div
-                  className={`flex flex-wrap items-stretch gap-x-6 gap-y-4 ${!hiddenFeatured ? "-mt-8" : ""}`}
-                >
-                  {!hiddenSurprise && <SurpriseMe pool={shownSurprisePool} />}
-                </div>
-              )
-            )}
-
-            {!pageRows.editMode && voyageBannerPool.length >= 3 && (
-              <VoyageBanner pool={voyageBannerPool} />
-            )}
+            {!featuredLeads && <div className="flex justify-end">{customizeBar}</div>}
 
             {pageRows.editMode
               ? editRails.map((item) => {
@@ -556,6 +543,7 @@ export function Discover({ active = true }: { active?: boolean }) {
                           pageRows.persist(renamePageRow(pageRows.custom, item.key, ""))
                         }
                         isRenamed={item.key in pageRows.custom.renamed}
+                        canRename={!isSection(item.key)}
                       />
                       {!hidden && renderRow(item)}
                     </div>

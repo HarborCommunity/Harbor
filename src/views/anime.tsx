@@ -1,5 +1,6 @@
 import { confirmCatalogReset } from "@/components/catalog/customize-bar";
 import { catalogRuns } from "@/components/catalog/catalog-runs";
+import { SectionEditBar } from "@/components/catalog/section-edit-bar";
 import { initialAnimeRows, loadAnimeRows } from "@/views/anime/load-anime-rows";
 import { CatalogScene, type CatalogRow } from "@/components/catalog/catalog-rows";
 import { sceneHomeEnabled } from "./home/scene-home";
@@ -58,6 +59,10 @@ import {
   animeMoveRow,
   animeRenameRow,
   animeToggleHidden,
+  ANIME_HERO,
+  ANIME_PICKS,
+  animePicksLead,
+  withAnimePicks,
 } from "@/lib/anime-customization";
 import { AnilistTopRow, AnilistTrendingRow, AnilistTitle } from "./anime/anilist-top-row";
 import {
@@ -129,17 +134,20 @@ const AnimeBillboard = memo(function AnimeBillboard({
   hero,
   filters,
   topPicks,
+  picksTitle,
 }: {
   active: boolean;
   hero: HeroBuilt;
   filters: AnimeFilterOpts;
-  topPicks: Meta[];
+  topPicks: Meta[] | null;
+  picksTitle: string;
 }) {
   const heroSlides = useAnimeHeroSlides(hero.metas, filters, active);
   return (
     <AnimeHero
       slides={heroSlides}
       topPicks={topPicks}
+      picksTitle={picksTitle}
       trendingSource={(meta) =>
         hero.trending[meta.id] ?? heroSourceLabel((meta as { source?: string }).source)
       }
@@ -154,6 +162,7 @@ export function AnimeView({ active = true }: { active?: boolean }) {
   const hideSharedCw =
     settings.cwPerProfile && anyProfileSharesStremioWith(activeProfile, profiles);
   const [editMode, setEditMode] = useState(false);
+  const animeRows = useMemo(() => withAnimePicks(settings.animeRows), [settings.animeRows]);
   const contentDrag = useContentDrag();
   const useScene = sceneHomeEnabled();
   const [rowsByKey, setRowsByKey] = useState(() => initialAnimeRows(SPECS, useScene && active));
@@ -661,6 +670,10 @@ export function AnimeView({ active = true }: { active?: boolean }) {
     return () => window.removeEventListener("harbor:anime-focus-row", handler as EventListener);
   }, []);
 
+  const heroHidden = animeRows.hidden.includes(ANIME_HERO);
+  const picksInBanner = !editMode && !announcement && !heroHidden && animePicksLead(animeRows);
+  const picksTitle = animeRows.renamed[ANIME_PICKS] ?? t("Top Picks for You");
+
   return (
     <main
       data-catalog-page
@@ -676,13 +689,14 @@ export function AnimeView({ active = true }: { active?: boolean }) {
                 onSeen={announcementSeen}
                 onDismiss={announcementDismiss}
               />
-            ) : heroMetas.length > 0 ? (
+            ) : heroHidden ? null : heroMetas.length > 0 ? (
               <div data-scroll-anchor="hero" className="relative harbor-anime-hero hero-reveal">
                 <AnimeBillboard
                   active={active}
                   hero={hero}
                   filters={slideFilters}
-                  topPicks={topPicks}
+                  topPicks={picksInBanner ? topPicks : null}
+                  picksTitle={picksTitle}
                 />
                 <button
                   type="button"
@@ -711,11 +725,21 @@ export function AnimeView({ active = true }: { active?: boolean }) {
               </div>
             ) : (
               <div className="harbor-anime-hero">
-                <AnimeHeroSkeleton />
+                <AnimeHeroSkeleton picks={picksInBanner} />
               </div>
             )}
             <div className="-mb-6 -mt-6 flex items-center justify-end gap-2">
-              {editMode && animeHasCustomization(settings.animeRows) && (
+              {heroHidden && !editMode && (
+                <button
+                  type="button"
+                  onClick={() => setShowPicker(true)}
+                  className="flex h-8 items-center gap-1.5 rounded-md border border-edge-soft/40 bg-canvas/80 px-2.5 text-[12px] font-medium text-ink-muted backdrop-blur-md transition-colors hover:bg-canvas hover:text-ink"
+                >
+                  <SlidersHorizontal size={12} strokeWidth={2} />
+                  {t("Tune anime")}
+                </button>
+              )}
+              {editMode && animeHasCustomization(animeRows) && (
                 <button
                   onClick={async () => {
                     if (await confirmCatalogReset(t))
@@ -739,6 +763,13 @@ export function AnimeView({ active = true }: { active?: boolean }) {
                 {editMode ? t("Done editing") : t("Customize anime")}
               </button>
             </div>
+            {editMode && (
+              <SectionEditBar
+                name={t("Featured hero")}
+                hidden={heroHidden}
+                onToggle={() => update({ animeRows: animeToggleHidden(animeRows, ANIME_HERO) })}
+              />
+            )}
             {(() => {
               const rd: {
                 key: string;
@@ -755,8 +786,24 @@ export function AnimeView({ active = true }: { active?: boolean }) {
                 };
                 defer?: boolean;
               }[] = [];
-              const nameOf = (key: string, fallback: string) =>
-                settings.animeRows.renamed[key] ?? fallback;
+              const nameOf = (key: string, fallback: string) => animeRows.renamed[key] ?? fallback;
+              if (!picksInBanner) {
+                rd.push({
+                  key: ANIME_PICKS,
+                  name: picksTitle,
+                  catalog: useScene && topPicks.length > 0 ? { metas: topPicks } : undefined,
+                  node:
+                    topPicks.length > 0 ? (
+                      <Row title={picksTitle} scrollKey="anime:topPicks">
+                        {topPicks.map((m) => (
+                          <PickCard key={m.id} meta={m} />
+                        ))}
+                      </Row>
+                    ) : (
+                      <RowSkeleton title={picksTitle} />
+                    ),
+                });
+              }
               if (cwItems.length > 0) {
                 const nm = nameOf("continueWatching", t("Continue Watching"));
                 rd.push({
@@ -1008,8 +1055,8 @@ export function AnimeView({ active = true }: { active?: boolean }) {
                   ),
                 });
               }
-              const orderKeys = animeEffectiveOrder(rd, settings.animeRows);
-              const shown = applyAnimeRowCustomization(rd, settings.animeRows, editMode);
+              const orderKeys = animeEffectiveOrder(rd, animeRows);
+              const shown = applyAnimeRowCustomization(rd, animeRows, editMode);
               const renderRow = (d: (typeof shown)[number], index: number, split = false) => {
                 const native = () => (typeof d.node === "function" ? d.node() : d.node);
                 const c = d.catalog;
@@ -1035,7 +1082,7 @@ export function AnimeView({ active = true }: { active?: boolean }) {
                   ) : (
                     track
                   );
-                const rowHidden = settings.animeRows.hidden.includes(d.key);
+                const rowHidden = animeRows.hidden.includes(d.key);
                 const idx = orderKeys.indexOf(d.key);
                 return (
                   <div key={d.key} data-scroll-anchor={`row:${d.key}`} className="empty:hidden">
@@ -1046,21 +1093,21 @@ export function AnimeView({ active = true }: { active?: boolean }) {
                         canMoveUp={idx > 0}
                         canMoveDown={idx >= 0 && idx < orderKeys.length - 1}
                         onMoveUp={() =>
-                          update({ animeRows: animeMoveRow(settings.animeRows, rd, d.key, -1) })
+                          update({ animeRows: animeMoveRow(animeRows, rd, d.key, -1) })
                         }
                         onMoveDown={() =>
-                          update({ animeRows: animeMoveRow(settings.animeRows, rd, d.key, 1) })
+                          update({ animeRows: animeMoveRow(animeRows, rd, d.key, 1) })
                         }
                         onToggleHidden={() =>
-                          update({ animeRows: animeToggleHidden(settings.animeRows, d.key) })
+                          update({ animeRows: animeToggleHidden(animeRows, d.key) })
                         }
                         onRename={(label) =>
-                          update({ animeRows: animeRenameRow(settings.animeRows, d.key, label) })
+                          update({ animeRows: animeRenameRow(animeRows, d.key, label) })
                         }
                         onResetName={() =>
-                          update({ animeRows: animeRenameRow(settings.animeRows, d.key, "") })
+                          update({ animeRows: animeRenameRow(animeRows, d.key, "") })
                         }
-                        isRenamed={d.key in settings.animeRows.renamed}
+                        isRenamed={d.key in animeRows.renamed}
                       />
                     )}
                     {!rowHidden &&

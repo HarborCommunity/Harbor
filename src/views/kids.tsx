@@ -1,7 +1,7 @@
 import { useT } from "@/lib/i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BackToTop } from "@/components/back-to-top";
-import { CatalogRows } from "@/components/catalog/catalog-rows";
+import { CatalogRows, type CatalogRow } from "@/components/catalog/catalog-rows";
 import { CatalogCustomizeBar } from "@/components/catalog/customize-bar";
 import { ScrollRootContext } from "@/components/row";
 import { TmdbNudge } from "@/components/nudge";
@@ -30,7 +30,6 @@ type KidsRow = {
 };
 
 export function Kids({ active = true }: { active?: boolean }) {
-  const t = useT();
   const { settings } = useSettings();
   const pageRows = usePageRows("kids");
   const [hero, setHero] = useState<Meta[]>([]);
@@ -153,43 +152,20 @@ export function Kids({ active = true }: { active?: boolean }) {
       .filter((r) => r.metas.length >= 4);
   }, [rows, hero]);
 
-  const playZoneCta = (
-    <button
-      type="button"
-      onClick={() => setPlayOpen(true)}
-      className="group relative flex w-full items-center gap-6 overflow-hidden rounded-2xl border-4 border-white/40 px-8 py-6 text-start shadow-[0_24px_60px_-24px_rgba(6,44,71,0.55)] transition-transform duration-200 hover:scale-[1.01] active:scale-[0.99]"
-      style={{
-        background: "linear-gradient(115deg, #1a7d9e 0%, #10618a 55%, #0a4062 100%)",
-      }}
-    >
-      <span aria-hidden className="kids-sparkles opacity-50" />
-      <img
-        src="/kids/doodles/lilbluewhale.png"
-        alt=""
-        draggable={false}
-        className="h-20 w-auto shrink-0 transition-transform duration-300 group-hover:scale-110"
-        style={{ animation: "curfew-sail 4.5s ease-in-out infinite" }}
-      />
-      <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="font-display text-[30px] font-medium leading-tight text-white drop-shadow-[0_2px_10px_rgba(0,20,40,0.45)]">
-          {t("Play Zone")}
-        </span>
-        <span className="text-[15.5px] font-semibold text-white/80">
-          {t("Games, puzzles and amazing ocean facts. Dive in!")}
-        </span>
-      </span>
-      <img
-        src="/kids/doodles/lilpurpocto.png"
-        alt=""
-        draggable={false}
-        className="hidden h-16 w-auto shrink-0 sm:block"
-        style={{ animation: "kids-drift 8s ease-in-out infinite" }}
-      />
-      <span className="flex h-14 shrink-0 items-center rounded-full bg-[#ffd166] px-7 text-[17px] font-bold text-[#4a3200] transition-transform duration-150 group-hover:scale-105">
-        {t("Let's play!")}
-      </span>
-    </button>
-  );
+  const pageBlocks = useMemo<CatalogRow[]>(() => {
+    const out: CatalogRow[] = [...restRows];
+    const block = (at: number, row: Omit<CatalogRow, "metas">) =>
+      out.splice(at, 0, { ...row, metas: [], fixedName: true });
+    if (restRows.length > 4)
+      block(5, {
+        key: "kids-play-zone",
+        title: "Play Zone",
+        node: () => <PlayZoneBanner onOpen={() => setPlayOpen(true)} />,
+      });
+    if (restRows.length > 2 && settings.tmdbKey)
+      block(3, { key: "kids-worlds", title: "Pick a World", node: () => <KidsFranchiseRail /> });
+    return out;
+  }, [restRows, settings.tmdbKey]);
 
   return (
     <main
@@ -246,17 +222,13 @@ export function Kids({ active = true }: { active?: boolean }) {
           </div>
           {!settings.tmdbKey && <TmdbNudge />}
           <CatalogRows
-            rows={restRows}
+            rows={pageBlocks}
             editMode={pageRows.editMode}
             custom={pageRows.custom}
             onPersist={pageRows.persist}
             scrollPrefix="kids"
             onLoadMore={loadMore}
             kids
-            injectAfter={2}
-            injectNode={settings.tmdbKey ? <KidsFranchiseRail /> : undefined}
-            injectAfter2={4}
-            injectNode2={playZoneCta}
           />
           <img
             src="/kids/octofooter.svg"
@@ -269,5 +241,46 @@ export function Kids({ active = true }: { active?: boolean }) {
         {playOpen && <KidsPlayZone onClose={() => setPlayOpen(false)} />}
       </ScrollRootContext.Provider>
     </main>
+  );
+}
+
+function PlayZoneBanner({ onOpen }: { onOpen: () => void }) {
+  const t = useT();
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="group relative flex w-full items-center gap-6 overflow-hidden rounded-2xl border-4 border-white/40 px-8 py-6 text-start shadow-[0_24px_60px_-24px_rgba(6,44,71,0.55)] transition-transform duration-200 hover:scale-[1.01] active:scale-[0.99]"
+      style={{
+        background: "linear-gradient(115deg, #1a7d9e 0%, #10618a 55%, #0a4062 100%)",
+      }}
+    >
+      <span aria-hidden className="kids-sparkles opacity-50" />
+      <img
+        src="/kids/doodles/lilbluewhale.png"
+        alt=""
+        draggable={false}
+        className="h-20 w-auto shrink-0 transition-transform duration-300 group-hover:scale-110"
+        style={{ animation: "curfew-sail 4.5s ease-in-out infinite" }}
+      />
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="font-display text-[30px] font-medium leading-tight text-white drop-shadow-[0_2px_10px_rgba(0,20,40,0.45)]">
+          {t("Play Zone")}
+        </span>
+        <span className="text-[15.5px] font-semibold text-white/80">
+          {t("Games, puzzles and amazing ocean facts. Dive in!")}
+        </span>
+      </span>
+      <img
+        src="/kids/doodles/lilpurpocto.png"
+        alt=""
+        draggable={false}
+        className="hidden h-16 w-auto shrink-0 sm:block"
+        style={{ animation: "kids-drift 8s ease-in-out infinite" }}
+      />
+      <span className="flex h-14 shrink-0 items-center rounded-full bg-[#ffd166] px-7 text-[17px] font-bold text-[#4a3200] transition-transform duration-150 group-hover:scale-105">
+        {t("Let's play!")}
+      </span>
+    </button>
   );
 }

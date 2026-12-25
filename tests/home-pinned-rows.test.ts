@@ -4,12 +4,15 @@ import {
   applyHomeRowCustomization,
   effectiveOrder,
   leadWithUnplacedRows,
-  moveStreamingRow,
+  movePinnedRow,
   resetHomeRows,
   STREAMING_ROW,
-  streamingRowMoves,
+  TOP10_ROW,
+  COLLECTIONS_ROW,
+  pinnedSpot,
+  pinnedRowMoves,
   type HomeRowCustomization,
-  type StreamingSpot,
+  type PinnedSpot,
 } from "../src/lib/home-customization.ts";
 import type { HomeRow } from "../src/views/home/home-types.ts";
 
@@ -23,7 +26,7 @@ const row = (key: string): HomeRow => ({
 });
 
 /** Home as the person sees it: the row joins the list once the saved order names it. */
-function home(spot: StreamingSpot, saved = resetHomeRows(), lead: HomeRow[] = []) {
+function home(spot: PinnedSpot, saved = resetHomeRows(), lead: HomeRow[] = []) {
   const rows = () => {
     const placed = saved.order.includes(STREAMING_ROW);
     const all = [...(placed ? [row(STREAMING_ROW)] : []), ...lead, row("a"), row("b"), row("c")];
@@ -32,7 +35,7 @@ function home(spot: StreamingSpot, saved = resetHomeRows(), lead: HomeRow[] = []
   const keys = () => effectiveOrder(rows(), leadWithUnplacedRows(saved, lead));
   return {
     move(delta: -1 | 1) {
-      saved = moveStreamingRow(saved, lead, rows(), delta, spot);
+      saved = movePinnedRow(saved, lead, rows(), STREAMING_ROW, delta, spot);
       return this.shown();
     },
     shown() {
@@ -40,7 +43,7 @@ function home(spot: StreamingSpot, saved = resetHomeRows(), lead: HomeRow[] = []
       if (!order.includes("*")) order[spot === "above" ? "unshift" : "push"]("(*)");
       return order.join(" ");
     },
-    moves: () => streamingRowMoves(keys(), spot),
+    moves: () => pinnedRowMoves(keys(), STREAMING_ROW, spot),
     saved: (): HomeRowCustomization => saved,
   };
 }
@@ -80,5 +83,29 @@ test("moving it keeps the saved order and leaves a seasonal row out of it", () =
 
 test("without other rows there is nowhere to move it", () => {
   for (const spot of ["above", "below"] as const)
-    assert.deepEqual(streamingRowMoves([], spot), { up: false, down: false });
+    assert.deepEqual(pinnedRowMoves([], STREAMING_ROW, spot), { up: false, down: false });
+});
+
+test("each pinned block moves on its own and only Your Streaming sits below on phones", () => {
+  assert.deepEqual(
+    [STREAMING_ROW, TOP10_ROW, COLLECTIONS_ROW].map((key) => pinnedSpot(key, true)),
+    ["below", "above", "above"],
+  );
+  let saved = resetHomeRows();
+  const rows = () =>
+    applyHomeRowCustomization(
+      [
+        ...[TOP10_ROW, COLLECTIONS_ROW].filter((key) => saved.order.includes(key)).map(row),
+        row("a"),
+        row("b"),
+      ],
+      saved,
+      true,
+    );
+  const move = (key: string, delta: -1 | 1) =>
+    (saved = movePinnedRow(saved, [], rows(), key, delta, "above")).order.join(" ");
+  assert.equal(move(COLLECTIONS_ROW, 1), "collections a b");
+  assert.equal(move(COLLECTIONS_ROW, 1), "a collections b");
+  assert.equal(move(TOP10_ROW, 1), "top10 a collections b");
+  assert.equal(move(TOP10_ROW, -1), "a collections b");
 });

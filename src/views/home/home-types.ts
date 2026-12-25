@@ -15,6 +15,8 @@ export type HomeRow = {
   libraryGroups?: import("@/lib/library-groups").LibraryGroup[];
   /** Set on the "Your Streaming" row, which shows services instead of titles. */
   services?: import("@/lib/settings").StreamingService[];
+  /** Set on the other blocks that have a spot of their own, which draw themselves. */
+  block?: (title: string, addonLabel: string | null) => import("react").ReactNode;
 };
 
 export type RowSpec = {

@@ -1,4 +1,5 @@
 import { FeedFaces, useCatalogFaces, type ShelfBadge } from "./catalog-faces";
+import { catalogRuns } from "./catalog-runs";
 import { ChevronRight } from "lucide-react";
 import { memo, useContext, useMemo } from "react";
 import { LazyMount } from "@/components/lazy-mount";
@@ -32,6 +33,10 @@ export type CatalogRow = {
   fetcher?: (page: number) => Promise<Meta[]>;
   hasMore?: boolean;
   variant?: "rank";
+  /** A block that is not a strip of posters, such as Continue Watching. It moves and hides like the rest. */
+  node?: (title: string) => React.ReactNode;
+  /** The block shows its own name, which a new one would not reach. */
+  fixedName?: boolean;
 };
 
 const BUILT_IN_CATALOG_ROW_KEYS: Readonly<Record<string, true>> = {
@@ -81,6 +86,9 @@ const BUILT_IN_CATALOG_ROW_KEYS: Readonly<Record<string, true>> = {
   "family-tv": true,
   "adventures-kids": true,
   "sing-along-kids": true,
+  continueWatching: true,
+  "kids-worlds": true,
+  "kids-play-zone": true,
 };
 
 function isBuiltInCatalogRow(key: string): boolean {
@@ -131,10 +139,6 @@ export const CatalogRows = memo(function CatalogRows({
   onLoadMore,
   flagRerunKeys,
   kids = false,
-  injectAfter = -1,
-  injectNode,
-  injectAfter2 = -1,
-  injectNode2,
 }: {
   rows: CatalogRow[];
   editMode: boolean;
@@ -144,10 +148,6 @@ export const CatalogRows = memo(function CatalogRows({
   onLoadMore: (key: string) => void;
   flagRerunKeys?: string[];
   kids?: boolean;
-  injectAfter?: number;
-  injectNode?: React.ReactNode;
-  injectAfter2?: number;
-  injectNode2?: React.ReactNode;
 }) {
   const t = useT();
   const { openGrid } = useViewActions();
@@ -168,96 +168,88 @@ export const CatalogRows = memo(function CatalogRows({
     row.fetcher
       ? () => openGrid({ title, fetcher: row.fetcher!, initial: row.metas, initialPage: 0 })
       : undefined;
-  const fallback = () => (
-    <>
-      {display.map((row, i) => {
-        const hidden = custom.hidden.includes(row.key);
-        if (hidden && !editMode) return null;
-        const idx = orderKeys.indexOf(row.key);
-        const title = titleFor(row);
-        const eager = i < 2;
-        const viewAll = viewAllFor(row, title);
-        const rowEl =
-          row.variant === "rank" ? (
-            <Row
-              title={<RowTitle row={row} title={title} kids={kids} />}
-              titleClassName={kids ? "text-[#0e3a43]" : "text-ink"}
-              titleScale={kids ? 1.28 : 1}
-              min={216}
-              shape="rank"
-              scrollKey={`${scrollPrefix}:${row.key}`}
-              onViewAll={viewAll}
-              viewAllClassName={kids ? "text-[#0e3a43]/70 hover:text-[#1f8f88]" : undefined}
-            >
-              {row.metas.slice(0, 10).map((m, ri) => (
-                <TopRankCard key={m.id} meta={m} rank={ri + 1} />
-              ))}
-            </Row>
-          ) : (
-            <Row
-              title={<RowTitle row={row} title={title} kids={kids} />}
-              titleClassName={kids ? "text-[#0e3a43]" : "text-ink"}
-              titleScale={kids ? 1.28 : 1}
-              {...posterRow}
-              scrollKey={`${scrollPrefix}:${row.key}`}
-              onEndReached={row.hasMore ? () => onLoadMore(row.key) : undefined}
-              onViewAll={viewAll}
-              viewAllClassName={kids ? "text-[#0e3a43]/70 hover:text-[#1f8f88]" : undefined}
-            >
-              {row.metas.map((m) => (
-                <PickCard
-                  key={m.id}
-                  meta={m}
-                  flagRerun={flagRerunKeys?.includes(row.key)}
-                  kids={kids}
-                />
-              ))}
-            </Row>
-          );
-        const node = (
-          <div key={row.key} data-scroll-anchor={`row:${row.key}`}>
-            {editMode && (
-              <RowControls
-                name={title}
-                hidden={hidden}
-                canMoveUp={idx > 0}
-                canMoveDown={idx >= 0 && idx < orderKeys.length - 1}
-                onMoveUp={() => onPersist(movePageRow(custom, allKeys, row.key, -1))}
-                onMoveDown={() => onPersist(movePageRow(custom, allKeys, row.key, 1))}
-                onToggleHidden={() => onPersist(togglePageRowHidden(custom, row.key))}
-                onRename={(label) => onPersist(renamePageRow(custom, row.key, label))}
-                onResetName={() => onPersist(renamePageRow(custom, row.key, ""))}
-                isRenamed={row.key in custom.renamed}
-                kids={kids}
-              />
-            )}
-            {!hidden && (eager ? rowEl : <LazyMount minHeight={340}>{rowEl}</LazyMount>)}
-          </div>
-        );
-        if (i === injectAfter && injectNode) {
-          return [node, <div key={`${row.key}::inject`}>{injectNode}</div>];
-        }
-        if (i === injectAfter2 && injectNode2) {
-          return [node, <div key={`${row.key}::inject2`}>{injectNode2}</div>];
-        }
-        return node;
-      })}
-    </>
-  );
+  const firstStrip = display.findIndex((row) => !row.node);
+  const renderRow = (row: CatalogRow, i: number) => {
+    const hidden = custom.hidden.includes(row.key);
+    if (hidden && !editMode) return null;
+    const idx = orderKeys.indexOf(row.key);
+    const title = titleFor(row);
+    const eager = !!row.node || i < firstStrip + 2;
+    const viewAll = viewAllFor(row, title);
+    const rowEl = row.node ? (
+      row.node(title)
+    ) : row.variant === "rank" ? (
+      <Row
+        title={<RowTitle row={row} title={title} kids={kids} />}
+        titleClassName={kids ? "text-[#0e3a43]" : "text-ink"}
+        titleScale={kids ? 1.28 : 1}
+        min={216}
+        shape="rank"
+        scrollKey={`${scrollPrefix}:${row.key}`}
+        onViewAll={viewAll}
+        viewAllClassName={kids ? "text-[#0e3a43]/70 hover:text-[#1f8f88]" : undefined}
+      >
+        {row.metas.slice(0, 10).map((m, ri) => (
+          <TopRankCard key={m.id} meta={m} rank={ri + 1} />
+        ))}
+      </Row>
+    ) : (
+      <Row
+        title={<RowTitle row={row} title={title} kids={kids} />}
+        titleClassName={kids ? "text-[#0e3a43]" : "text-ink"}
+        titleScale={kids ? 1.28 : 1}
+        {...posterRow}
+        scrollKey={`${scrollPrefix}:${row.key}`}
+        onEndReached={row.hasMore ? () => onLoadMore(row.key) : undefined}
+        onViewAll={viewAll}
+        viewAllClassName={kids ? "text-[#0e3a43]/70 hover:text-[#1f8f88]" : undefined}
+      >
+        {row.metas.map((m) => (
+          <PickCard key={m.id} meta={m} flagRerun={flagRerunKeys?.includes(row.key)} kids={kids} />
+        ))}
+      </Row>
+    );
+    return (
+      <div
+        key={row.key}
+        data-scroll-anchor={`row:${row.key}`}
+        className={row.node ? "empty:hidden" : undefined}
+      >
+        {editMode && (
+          <RowControls
+            name={title}
+            hidden={hidden}
+            canMoveUp={idx > 0}
+            canMoveDown={idx >= 0 && idx < orderKeys.length - 1}
+            onMoveUp={() => onPersist(movePageRow(custom, allKeys, row.key, -1))}
+            onMoveDown={() => onPersist(movePageRow(custom, allKeys, row.key, 1))}
+            onToggleHidden={() => onPersist(togglePageRowHidden(custom, row.key))}
+            onRename={(label) => onPersist(renamePageRow(custom, row.key, label))}
+            onResetName={() => onPersist(renamePageRow(custom, row.key, ""))}
+            isRenamed={row.key in custom.renamed}
+            canRename={!row.fixedName}
+            kids={kids}
+          />
+        )}
+        {!hidden && (eager ? rowEl : <LazyMount minHeight={340}>{rowEl}</LazyMount>)}
+      </div>
+    );
+  };
   if (
     !sceneHomeEnabled() ||
     kids ||
     editMode ||
-    injectNode ||
-    injectNode2 ||
     (scrollPrefix !== "movies" && scrollPrefix !== "shows")
   )
-    return fallback();
-  return (
+    return <>{display.map(renderRow)}</>;
+  const catalog = `standard-${scrollPrefix}` as const;
+  const scene = (shelves: CatalogRow[], start: number, scope?: string) => (
     <CatalogScene
-      catalog={`standard-${scrollPrefix}`}
-      rows={display
-        .filter((row) => row.metas.length && !custom.hidden.includes(row.key))
+      key={`catalog:${scope ?? ""}`}
+      catalog={catalog}
+      scope={scope && `${catalog}:${scope}`}
+      rows={shelves
+        .filter((row) => row.metas.length)
         .map((row) => {
           const title = titleFor(row);
           return {
@@ -268,9 +260,24 @@ export const CatalogRows = memo(function CatalogRows({
               row.hasMore && row.variant !== "rank" ? () => onLoadMore(row.key) : undefined,
           };
         })}
-      fallback={fallback}
+      fallback={() => shelves.map((row, i) => renderRow(row, i + start))}
     />
   );
+  const runs = catalogRuns(
+    display.map((row) => ({ key: row.key, catalog: row.node ? undefined : row })),
+  );
+  // The shelves keep one surface from the first empty paint, before any row is in.
+  if (!runs.length && !display.some((row) => !row.node))
+    return [...display.map(renderRow), scene([], display.length)];
+  const content: React.ReactNode[] = [];
+  let index = 0;
+  for (const { start, end, scope } of runs) {
+    for (; index < start; index++) content.push(renderRow(display[index], index));
+    content.push(scene(display.slice(start, end), start, scope));
+    index = end;
+  }
+  for (; index < display.length; index++) content.push(renderRow(display[index], index));
+  return content;
 });
 
 type CatalogProps = {
