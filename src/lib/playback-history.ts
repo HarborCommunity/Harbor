@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { durableSetItem, syncDurableStore } from "./durable-store";
+import { setItemWithRecovery } from "./storage-recovery";
 import type { AddonProgress } from "./streams/addons";
 import type { PlayerSrc } from "./view";
 import type { PlaybackAudioChoice } from "./player/audio-choice";
@@ -225,7 +226,7 @@ function saveOnlineSource(metaId: string, entry: PlaybackEntry): void {
     // A standalone source preference must never preserve an online transport URL.
     all[metaId] = persistablePlaybackPreference(entry);
     const sorted = Object.entries(all).sort((a, b) => b[1].savedAt - a[1].savedAt);
-    localStorage.setItem(
+    setItemWithRecovery(
       onlineSourceStoreKey(),
       JSON.stringify(Object.fromEntries(sorted.slice(0, MAX_ENTRIES))),
     );
@@ -870,7 +871,7 @@ export function clearPlayback(metaId: string, season?: number, episode?: number)
   ) {
     delete remembered[metaId];
     try {
-      localStorage.setItem(onlineSourceStoreKey(), JSON.stringify(remembered));
+      setItemWithRecovery(onlineSourceStoreKey(), JSON.stringify(remembered));
     } catch {
       /* noop */
     }

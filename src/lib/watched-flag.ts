@@ -8,7 +8,7 @@ import {
 } from "./active-profile-id";
 import { useSyncExternalStore } from "react";
 import { isMovieWatchedLocal, subscribeMovieWatched } from "./movie-watched";
-import { persistCritical } from "./storage-recovery";
+import { persistCritical, setItemOrThrow } from "./storage-recovery";
 
 const KEY_PREFIX = "harbor.watchedFlag.v1.";
 const LEGACY_KEY = "harbor.watchedFlag.v1";
@@ -171,7 +171,7 @@ export function setWatchedFlagAcknowledged(
     if (watched) next.add(v);
     else next.delete(v);
   }
-  localStorage.setItem(sk, JSON.stringify([...next]));
+  setItemOrThrow(sk, JSON.stringify([...next]));
   if (sk === storeKey()) {
     currentScope = sk;
     cache = next;

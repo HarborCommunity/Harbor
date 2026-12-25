@@ -24,6 +24,14 @@ function harness(privateProfileId: string | null) {
   const activeId = privateProfileId ?? "main";
   data.set("harbor.profiles.v1", JSON.stringify({ profiles, activeId }));
   data.set("harbor.settings.shared", JSON.stringify({ cwPerProfile: !!privateProfileId }));
+  const storage = {
+    getItem: (k: string) => data.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      if (k === failingKey) throw new Error("Fixture storage unavailable");
+      data.set(k, v);
+    },
+    removeItem: (k: string) => data.delete(k),
+  };
   const load = (file: string, mocks: Record<string, unknown> = {}) => {
     const output = ts.transpileModule(read(`src/lib/${file}.ts`), {
       compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
@@ -36,20 +44,14 @@ function harness(privateProfileId: string | null) {
       },
       module,
       module.exports,
-      {
-        getItem: (k: string) => data.get(k) ?? null,
-        setItem: (k: string, v: string) => {
-          if (k === failingKey) throw new Error("Fixture storage unavailable");
-          data.set(k, v);
-        },
-        removeItem: (k: string) => data.delete(k),
-      },
+      storage,
     );
     return module.exports;
   };
   return {
     api: load("resume", {
       "./cw-profile": load("cw-profile"),
+      "@/lib/storage-recovery": { setItemOrThrow: storage.setItem },
       "./active-profile-id": { isNuvioProviderActive: () => false, getNuvioActiveSlot: () => 1 },
     }) as typeof import("../src/lib/resume"),
     data,

@@ -1,6 +1,7 @@
 const KEY = "harbor.simkl.pendingwatched.v1";
 import { activeProfileId } from "@/lib/active-profile-id";
 import { sendingInTurn } from "@/lib/send-waiting";
+import { setItemWithRecovery } from "@/lib/storage-recovery";
 import { getSession } from "./session";
 
 function storageKey(): string {
@@ -100,7 +101,7 @@ function loadOwn(): PendingWatch[] {
 
 function save(list: PendingWatch[]): void {
   try {
-    localStorage.setItem(storageKey(), JSON.stringify(list.slice(0, MAX)));
+    setItemWithRecovery(storageKey(), JSON.stringify(list.slice(0, MAX)));
   } catch {
     /* ignore */
   }

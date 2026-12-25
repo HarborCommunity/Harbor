@@ -6,6 +6,7 @@ import {
 } from "@/lib/stremio";
 import { isNuvioProviderActive } from "./active-profile-id";
 import { withItemLock } from "./stremio-item-lock";
+import { setItemOrThrow } from "./storage-recovery";
 
 const KEY = "harbor.stremio.write-queue.v1";
 
@@ -57,7 +58,7 @@ function load(): void {
 
 function persist(acknowledged = false): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify([...queue.values()]));
+    setItemOrThrow(KEY, JSON.stringify([...queue.values()]));
   } catch (error) {
     if (acknowledged) throw error;
   }

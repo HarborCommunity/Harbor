@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { setItemOrThrow } from "@/lib/storage-recovery";
 
 // localStorage keys (and their `<key>.<profile>` or `<key>:<profile>` variants) also kept in user-data.json.
 export const DURABLE_PREFIXES = [
@@ -137,9 +138,9 @@ export function syncDurableStore(): void {
   }, delay);
 }
 
-/** localStorage.setItem for a durable key; throws like setItem when storage refuses the value. */
+/** Writes a durable key. Caches make room for it; throws when that is not enough. */
 export function durableSetItem(key: string, value: string): void {
-  localStorage.setItem(key, value);
+  setItemOrThrow(key, value);
   syncDurableStore();
 }
 
