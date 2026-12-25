@@ -557,6 +557,17 @@ test("the menu sends the rows of a page to their start", () =>
     assert.equal(at("home:one"), 0);
   }));
 
+test("also when a frame passes before the page is drawn", () =>
+  withApp({ alive: true }, async ({ go, at, move }) => {
+    await move("home:one", 340);
+    await go(film);
+    await go(async (view) => {
+      view.setView("home");
+      await new Promise((done) => setImmediate(done));
+    });
+    assert.equal(at("home:one"), 0);
+  }));
+
 test("a row that is put back takes no focus, and one that stands right is not touched", () =>
   withApp({ alive: true }, async ({ go, at, move, row, writes, window }) => {
     await go(person);
