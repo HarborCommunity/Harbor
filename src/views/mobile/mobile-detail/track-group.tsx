@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Ban, Check, ChevronDown, Clock, Eye, Pause, Repeat, Trash2 } from "lucide-react";
 import type { RemoteLibraryAction, RemoteTrackers } from "@/lib/remote/protocol";
+import type { RefusedCommand } from "@/lib/remote/use-remote-client";
 import { useT } from "@/lib/i18n";
 import { simklRemovalQuestion } from "@/lib/simkl/removal-question";
 import { listRemovalQuestion } from "@/lib/list-removal-question";
@@ -112,12 +113,14 @@ export function TrackGroup({
   isAnime,
   isSeriesLike,
   reduced,
+  refused,
   send,
 }: {
   trackers: RemoteTrackers;
   isAnime: boolean;
   isSeriesLike: boolean;
   reduced: boolean;
+  refused?: RefusedCommand | null;
   send: (op: RemoteLibraryAction) => boolean;
 }) {
   const t = useT();
@@ -131,6 +134,11 @@ export function TrackGroup({
   const [asking, setAsking] = useState<StatusOption | null>(null);
   const timer = useRef(0);
   useEffect(() => () => window.clearTimeout(timer.current), []);
+  useEffect(() => {
+    if (!refused?.library) return;
+    setChosen({});
+    setNote(null);
+  }, [refused]);
 
   if (rows.length === 0) return null;
 

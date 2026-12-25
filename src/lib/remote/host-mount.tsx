@@ -50,6 +50,7 @@ import { buildRemoteMusicState, dispatchMusicCommand } from "./music-session";
 import { isChapterScopedCommand } from "./manga-devices";
 import { subscribeMangaBookmarks } from "@/lib/manga-bookmarks";
 import { installTextEntryListeners } from "./text-entry";
+import { remoteCommandFailure } from "./library-commands";
 import { remoteFrameAllowed } from "./remote-auth";
 import {
   hostHello,
@@ -81,10 +82,7 @@ async function routeTrustFrame(msg: unknown, clientId: number, authed: boolean):
     await dispatchRemoteCommand(dispatch as unknown as RemoteCommand);
     pushSnapshot();
   } catch (err) {
-    sendToRemoteClient(clientId, {
-      t: "error",
-      message: err instanceof Error ? err.message : "remote command failed",
-    });
+    sendToRemoteClient(clientId, remoteCommandFailure(err));
   }
 }
 
@@ -573,8 +571,7 @@ export function RemoteHostMount() {
             // nav/setText: focusin/out + 400ms tick cover textEntry; skip churn.
             if (!SKIP_SNAPSHOT.has(msg.command.action)) pushSnapshot();
           } catch (err) {
-            const message = err instanceof Error ? err.message : "remote command failed";
-            sendToRemoteClient(clientId, { t: "error", message });
+            sendToRemoteClient(clientId, remoteCommandFailure(err));
             pushSnapshot();
           }
         })();
