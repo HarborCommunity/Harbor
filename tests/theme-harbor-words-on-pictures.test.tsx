@@ -21,6 +21,7 @@ const noop = () => {};
 const nothing = () => null;
 
 const everywhere = {
+  "@/components/facts": evaluateModule("src/components/facts.tsx", {}),
   "@/lib/i18n": { useT: () => (text: string) => text },
   "@/lib/view": { useView: () => ({ openMeta: noop, openManga: noop, openPicker: noop }) },
   "@/lib/visibility": { observe: () => noop, usePageVisible: () => false },

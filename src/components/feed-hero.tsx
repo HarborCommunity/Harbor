@@ -1,4 +1,5 @@
 import { Star } from "lucide-react";
+import { Facts } from "@/components/facts";
 import { Play } from "@/components/icons/play-filled";
 import { SaveIcon, SkipIcon, ThumbsDownIcon } from "@/components/icons/harbor-glyphs";
 import tideInfo from "@/assets/tide-info.png";
@@ -120,38 +121,27 @@ export function FeedHero({
           <h1 className="harbor-feed-title font-display text-[clamp(34px,4.2vw,52px)] font-medium leading-[1.05] tracking-tight text-ink drop-shadow-[0_2px_28px_rgba(0,0,0,0.55)] line-clamp-2 pb-[0.12em]">
             {meta.name}
           </h1>
-          <div className="harbor-feed-meta flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] text-ink/85">
+          <Facts gap={7} className="harbor-feed-meta gap-y-1 text-[14px] text-ink/85">
             {meta.releaseInfo && <span>{meta.releaseInfo}</span>}
-            {meta.runtime && (
-              <>
-                <Dot />
-                <bdi>{meta.runtime}</bdi>
-              </>
-            )}
+            {meta.runtime && <bdi>{meta.runtime}</bdi>}
             {live.value && (
-              <>
-                <Dot />
-                <span className="inline-flex items-center gap-1.5">
-                  {live.isImdb ? (
-                    <ImdbIcon className="h-[12px] w-auto rounded-[2px]" />
-                  ) : (
-                    <Star
-                      className="h-[12px] w-[12px] text-amber-400"
-                      fill="currentColor"
-                      strokeWidth={0}
-                    />
-                  )}
-                  {live.value}
-                </span>
-              </>
+              <span className="inline-flex items-center gap-1.5">
+                {live.isImdb ? (
+                  <ImdbIcon className="h-[12px] w-auto rounded-[2px]" />
+                ) : (
+                  <Star
+                    className="h-[12px] w-[12px] text-amber-400"
+                    fill="currentColor"
+                    strokeWidth={0}
+                  />
+                )}
+                {live.value}
+              </span>
             )}
             {meta.genres && meta.genres.length > 0 && (
-              <>
-                <Dot />
-                <span>{meta.genres.slice(0, 3).join(", ")}</span>
-              </>
+              <span>{meta.genres.slice(0, 3).join(", ")}</span>
             )}
-          </div>
+          </Facts>
           {description && (
             <p
               dir="auto"
@@ -203,14 +193,6 @@ export function FeedHero({
         </div>
       </div>
     </article>
-  );
-}
-
-function Dot() {
-  return (
-    <span aria-hidden className="text-ink/40">
-      ·
-    </span>
   );
 }
 

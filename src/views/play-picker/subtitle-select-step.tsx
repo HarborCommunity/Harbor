@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Captions, CaptionsOff, Check, Languages, Loader2 } from "lucide-react";
+import { Facts } from "@/components/facts";
 import { Play } from "@/components/icons/play-filled";
 import { Flag } from "@/components/flag";
 import { TvModalClose } from "@/components/tv-modal-close";
@@ -346,13 +347,10 @@ function TrackRow({
           )}
         </span>
         <span className="flex flex-wrap items-center gap-2 text-[12px] text-ink-subtle">
-          <span className="font-semibold capitalize text-ink-muted">{result.source}</span>
-          {result.format && (
-            <>
-              <span aria-hidden>·</span>
-              <span className="uppercase">{result.format}</span>
-            </>
-          )}
+          <Facts as="span">
+            <span className="font-semibold capitalize text-ink-muted">{result.source}</span>
+            {result.format && <span className="uppercase">{result.format}</span>}
+          </Facts>
           {classificationLabels.map(({ kind, label }) => (
             <span
               key={kind}

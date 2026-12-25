@@ -7,6 +7,7 @@ import { evaluateModule } from "./helpers/module-dom.ts";
 const part = (name: string) => () => <div data-part={name} />;
 const { RankNumeral } = evaluateModule("src/views/people/rank-numeral.tsx", {});
 const { PersonRankRow } = evaluateModule("src/views/people/person-rank-row.tsx", {
+  "@/components/facts": evaluateModule("src/components/facts.tsx", {}),
   "lucide-react": { ChevronDown: part("arrow") },
   "@/components/poster": { Poster: part("poster") },
   "@/lib/i18n": { useT: () => (text: string) => text },

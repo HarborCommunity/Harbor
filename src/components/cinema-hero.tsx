@@ -1,3 +1,4 @@
+import { Facts } from "@/components/facts";
 import { TitleLogo } from "@/components/title-logo";
 import { ChevronRight, Info } from "lucide-react";
 import { Play } from "@/components/icons/play-filled";
@@ -346,22 +347,23 @@ function CinemaSlide({
               setLogoResolved(true);
             }}
           />
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[13px] tracking-wide text-ink-muted">
+          <Facts gap={11} className="gap-y-1.5 text-[13px] tracking-wide text-ink-muted">
             {meta.releaseInfo && <span>{meta.releaseInfo}</span>}
-            {meta.runtime && <Dot />}
             {meta.runtime && <bdi>{meta.runtime}</bdi>}
-            {settings.showImdbBadge && imdbRating && <Dot />}
             {settings.showImdbBadge && imdbRating && (
               <span className="flex items-center gap-1.5">
                 <ImdbIcon className="h-[14px] w-auto rounded-[2px]" />
                 <span className="font-semibold text-ink">{imdbRating}</span>
               </span>
             )}
-            {meta.genres && meta.genres.length > 0 && <Dot />}
             {meta.genres && meta.genres.length > 0 && (
-              <span>{meta.genres.slice(0, 3).join(" · ")}</span>
+              <Facts gap={3.5}>
+                {meta.genres.slice(0, 3).map((genre) => (
+                  <span key={genre}>{genre}</span>
+                ))}
+              </Facts>
             )}
-          </div>
+          </Facts>
           {description && (
             <p
               dir="auto"
@@ -428,10 +430,6 @@ function CinemaTitlePlate({
       ) : null}
     </div>
   );
-}
-
-function Dot() {
-  return <span className="h-1 w-1 rounded-full bg-ink-subtle/60" />;
 }
 
 function upsizeTmdb(url?: string): string | undefined {

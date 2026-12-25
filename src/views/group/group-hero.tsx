@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { Camera, Globe, Loader2, Lock, LogOut, UserPlus } from "lucide-react";
+import { Facts } from "@/components/facts";
 import { useT } from "@/lib/i18n";
 import { groupPerms, type GroupDetail } from "@/lib/social/groups";
 import { Avatar, timeAgo } from "@/views/profile/profile-bits";
@@ -61,30 +62,25 @@ export function GroupHero({
           <h1 className="font-display text-[32px] font-medium leading-[1.08] tracking-tight text-ink sm:text-[40px]">
             {detail.name}
           </h1>
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-ink-subtle">
+          <Facts className="gap-y-1 text-[12.5px] text-ink-subtle">
             <span className="flex items-center gap-1.5">
               {detail.visibility === "public" ? <Globe size={13} /> : <Lock size={13} />}
               {detail.visibility === "public" ? t("Public group") : t("Invite only")}
             </span>
-            <span aria-hidden>·</span>
             <span className="tabular-nums">
               {detail.memberCount} {detail.memberCount === 1 ? t("member") : t("members")}
             </span>
             {owner && (
-              <>
-                <span aria-hidden>·</span>
-                <button
-                  type="button"
-                  onClick={() => onOpenProfile?.(owner.handle)}
-                  className="transition-colors hover:text-ink"
-                >
-                  {t("by @{handle}", { handle: owner.handle })}
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={() => onOpenProfile?.(owner.handle)}
+                className="transition-colors hover:text-ink"
+              >
+                {t("by @{handle}", { handle: owner.handle })}
+              </button>
             )}
-            <span aria-hidden>·</span>
             <span>{t("created {when}", { when: timeAgo(detail.createdAt) })}</span>
-          </div>
+          </Facts>
           {detail.tags.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
               {detail.tags.map((tg) => (

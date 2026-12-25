@@ -16,6 +16,7 @@ const nothing = new Proxy(
 );
 const load = (file) => {
   const mocks = {
+    "@/components/facts": evaluateModule("src/components/facts.tsx", {}),
     "@/lib/hero-mute": {
       getHeroMuted: () => true,
       subscribeHeroMuted: () => () => {},
