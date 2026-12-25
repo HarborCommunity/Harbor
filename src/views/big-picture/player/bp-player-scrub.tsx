@@ -144,10 +144,19 @@ export function BpPlayerScrub({
         data-bp-focusable={playback.live ? undefined : true}
         data-bp-restore-key="player:scrub"
         onClick={(event) => {
+          if (!steppable) return;
           // Enter and a controller's OK can synthesize a zero-coordinate
           // click. Only a pointer supplies a position on the timeline.
-          if (!steppable || event.detail === 0 || !(duration > 0) || !Number.isFinite(duration))
+          if (event.detail === 0) {
+            if (pending === null) playback.playPause();
+            else {
+              seekTo(pending);
+              setPending(null);
+              runRef.current = 0;
+            }
             return;
+          }
+          if (!(duration > 0) || !Number.isFinite(duration)) return;
           const bar = event.currentTarget;
           const { left, width } = bar.getBoundingClientRect();
           if (!width) return;

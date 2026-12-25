@@ -29,6 +29,7 @@ for (const webgl of [false, true])
         "../bp-back": back,
         "../bp-hint-bar": {},
         "../bp-i18n": { useBpT: () => (s) => s },
+        "../bp-restore": { forgetBpPosition() {} },
         "../bp-safe-area": { bpOverscan: () => 0 },
         "../bp-tokens": { ensureBigPictureTokens() {} },
         "../use-bp-focus": {

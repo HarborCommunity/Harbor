@@ -170,12 +170,15 @@ test("Android Auto and HTML5 failover follow the selected processor", async (t) 
   bridge.attach(window.document.querySelector("div")!);
   const video = window.document.querySelector("video")!;
   video.pause = video.load = () => {};
-  video.play = async () => {};
-  Object.defineProperty(video, "paused", { value: false });
+  let plays = 0;
+  video.play = async () => {
+    plays += 1;
+  };
   let status = "";
   bridge.subscribe((snap) => (status = snap.status));
   try {
     await bridge.load({ url, startAtSec: 40 });
+    await bridge.play();
     assert.equal(starts, 0);
     Object.defineProperty(video, "error", { value: { code: 3, message: "broken" } });
     for (const expected of ["playing", "error"]) {
@@ -184,6 +187,7 @@ test("Android Auto and HTML5 failover follow the selected processor", async (t) 
       t.mock.timers.tick(200);
       await settle();
       assert.equal(starts, 1);
+      assert.equal(plays, 2);
     }
   } finally {
     bridge.destroy();

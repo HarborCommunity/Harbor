@@ -466,7 +466,7 @@ export function createHtml5Bridge(): PlayerBridge {
     // A converted stream can break while its source is fine, so convert it once more before giving up.
     if (stream && !mediaSource && !processorSeek && !retriedStream && video?.error) {
       retriedStream = true;
-      processorSeek = { target: snap.positionSec, playing: !video.paused };
+      processorSeek = { target: snap.positionSec, playing: wantsPlaying };
       queueChange(snap.positionSec);
     }
     refreshSnapshot();
@@ -803,6 +803,8 @@ export function createHtml5Bridge(): PlayerBridge {
 
   let stream: Processed | undefined;
   let retriedStream = false;
+  // A breaking stream pauses itself, so the element cannot say what the viewer wanted.
+  let wantsPlaying = false;
   let processorSeek: { target: number; playing: boolean; advanceUntil?: number } | undefined;
   let requestedAudio: number | undefined;
   let sourceUrl = "";
@@ -1365,6 +1367,7 @@ export function createHtml5Bridge(): PlayerBridge {
     },
     async play(options) {
       if (!video) return;
+      wantsPlaying = true;
       if (setProcessorPlayIntent(true)) return;
       const v = video;
       if (pendingStart != null && v.readyState < 1) {
@@ -1408,6 +1411,7 @@ export function createHtml5Bridge(): PlayerBridge {
       }
     },
     pause() {
+      wantsPlaying = false;
       if (setProcessorPlayIntent(false)) return;
       video?.pause();
     },
