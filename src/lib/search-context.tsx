@@ -376,8 +376,9 @@ export function SearchProvider({ children }: { children: ReactNode }) {
       );
       const tvSlots = tv ? new Map<string, AddonQuery>() : undefined;
       let slotsChanged = false;
-      let addonAttempted = false;
-      let addonAnswered = false;
+      const addonStates = new Map<string, AddonQuery["state"]>();
+      // Addons may answer long after the other providers are done, so this is judged again each time.
+      let judgeFailure = () => {};
       const addonGroupsPromise = guard(
         addonsP.then((a) =>
           searchAddonGroups(
@@ -396,8 +397,8 @@ export function SearchProvider({ children }: { children: ReactNode }) {
             // still empty. On webOS merge them into the next provider frame.
             (q) => {
               if (signal.aborted) return;
-              addonAttempted = true;
-              if (q.state === "ok" || q.state === "empty") addonAnswered = true;
+              addonStates.set(q.id, q.state);
+              judgeFailure();
               const metas = settings.hideContent.anime
                 ? q.metas.filter((m) => !metaLooksAnime(m))
                 : q.metas;
@@ -647,12 +648,16 @@ export function SearchProvider({ children }: { children: ReactNode }) {
           !!settings.tmdbKey && (!settings.addonOnlyMetadata || settings.searchTmdbTopMatch);
         const triedCinemeta = !settings.addonOnlyMetadata && trimmed.length >= 2;
         const tmdbAnswered = tmdbResult && !tmdbResult.tmdbFailed && !tmdbResult.tmdbUnavailable;
-        setAllProvidersFailed(
-          !!(triedTmdb || triedCinemeta || addonAttempted) &&
-            !(triedTmdb && tmdbAnswered) &&
-            !(triedCinemeta && !acc.cine.failed) &&
-            !addonAnswered,
-        );
+        judgeFailure = () => {
+          const states = [...addonStates.values()];
+          setAllProvidersFailed(
+            !!(triedTmdb || triedCinemeta || states.length) &&
+              !(triedTmdb && tmdbAnswered) &&
+              !(triedCinemeta && !acc.cine.failed) &&
+              states.every((state) => state === "failed"),
+          );
+        };
+        judgeFailure();
         setStatus("done");
       });
     }, delay);

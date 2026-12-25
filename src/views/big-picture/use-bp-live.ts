@@ -163,16 +163,12 @@ export function useBpLive(enabled = true): BpLive {
   const { state, refresh } = useIptvPlaylist(enabled ? activeSource : null);
   const playlist = state.kind === "ready" && state.playlist.id === activeId ? state.playlist : null;
 
-  const epgOnlyUrls = useMemo(
-    () => playlists.filter((s) => s.kind === "epg").map((s) => s.epgUrl || s.url),
-    [playlists],
-  );
   const {
     index: baseEpg,
     error: epgError,
     retry: retryEpg,
     scope,
-  } = useEpg(enabled ? activeSource : null, epgOnlyUrls);
+  } = useEpg(enabled ? activeSource : null);
   const epg = useXtreamEpgFallback(
     activeSource,
     playlist?.channels ?? EMPTY_CHANNELS,

@@ -88,7 +88,7 @@ export async function listBrowseCatalogs(
   opts: { pluginRows: boolean; onDiscoveryFailure?: () => void },
 ): Promise<BrowseCatalog[]> {
   const out: BrowseCatalog[] = extensionCatalogs(opts.pluginRows);
-  const addons = await gatherCatalogAddons(authKey).catch(() => {
+  const addons = await gatherCatalogAddons(authKey, opts.onDiscoveryFailure).catch(() => {
     opts.onDiscoveryFailure?.();
     return [];
   });

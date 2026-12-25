@@ -3,6 +3,7 @@ import { useT } from "@/lib/i18n";
 import { httpFailure, networkFailure } from "@/lib/iptv/request-error";
 import { getCachedEpg, loadEpg, subscribeEpg } from "@/lib/iptv/epg-store";
 import { deriveEpgUrls } from "@/lib/iptv/m3u";
+import { usePlaylists } from "@/lib/iptv/playlists-store";
 import { findCurrent } from "@/lib/iptv/xmltv";
 import type { EpgIndex, EpgProgram, IptvPlaylistSource } from "@/lib/iptv/types";
 
@@ -11,14 +12,19 @@ function guideFailure(e: unknown) {
   return networkFailure(e instanceof Error ? e.message : String(e));
 }
 
-export function useEpg(source: IptvPlaylistSource | null, extraUrls: string[] = []) {
+export function useEpg(source: IptvPlaylistSource | null) {
   const t = useT();
   const id = source?.id;
-  const extraKey = extraUrls.join("|");
+  // Read here so every guide of one playlist asks for the same list, and they share what was loaded.
+  const playlists = usePlaylists();
+  const extraKey = playlists
+    .filter((p) => p.kind === "epg")
+    .map((p) => p.epgUrl || p.url)
+    .join("\n");
   const urls = useMemo(() => {
     if (!source) return [];
     const own = source.epgUrl ? [source.epgUrl] : deriveEpgUrls(source.url);
-    return [...new Set([...own, ...extraUrls.filter(Boolean)])];
+    return [...new Set([...own, ...extraKey.split("\n").filter(Boolean)])];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, source?.epgUrl, source?.url, extraKey]);
   const signature = urls.join("|");

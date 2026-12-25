@@ -1,5 +1,6 @@
 import { ArrowLeft, Loader2, Shuffle, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CatalogError } from "@/components/catalog/catalog-error";
 import { AddonsIcon } from "@/components/icons/addons-icon";
 import { AnimeIcon } from "@/components/icons/anime-icon";
 import { CalendarIcon } from "@/components/icons/calendar-icon";
@@ -36,7 +37,8 @@ import { SERVICES, providerIdsFor } from "@/lib/providers/streaming";
 import type { StreamingService } from "@/lib/settings";
 import { useView, type View } from "@/lib/view";
 import type { LockableTab } from "@/lib/lockable-tabs";
-import { topMovies, topSeries, type Meta } from "@/lib/cinemeta";
+import type { Meta } from "@/lib/cinemeta";
+import { CINEMETA_PAGE_SIZE, loadTopCatalog } from "@/lib/cinemeta-catalog";
 import { PickCard } from "@/components/pick-card";
 
 type Jump = {
@@ -100,6 +102,7 @@ export function EmptyState({
   const [movieDone, setMovieDone] = useState(false);
   const [tvDone, setTvDone] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
   const seenRef = useRef<Set<string>>(new Set());
   const fetchRef = useRef<AbortController | null>(null);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
@@ -136,11 +139,12 @@ export function EmptyState({
     setMovieDone(false);
     setTvDone(false);
     setLoading(false);
+    setFailed(false);
   }, [genreBrowse, filterTab]);
 
   const loadMore = useCallback(async () => {
     if (!genreBrowse) return;
-    if (loading) return;
+    if (loading || failed) return;
     const cinemetaOnly = !settings.tmdbKey;
     const needMovies =
       wantMovies &&
@@ -154,33 +158,50 @@ export function EmptyState({
     fetchRef.current?.abort();
     const ac = new AbortController();
     fetchRef.current = ac;
-    const cinemetaMovieSkip = (moviePage - 1) * 100;
-    const cinemetaTvSkip = (tvPage - 1) * 100;
-    const [movieRes, tvRes] = await Promise.all([
+    const cinemetaMovieSkip = (moviePage - 1) * CINEMETA_PAGE_SIZE;
+    const cinemetaTvSkip = (tvPage - 1) * CINEMETA_PAGE_SIZE;
+    const [movies, shows] = await Promise.all([
       needMovies
         ? cinemetaOnly
-          ? topMovies(genreBrowse, cinemetaMovieSkip).catch(() => [] as Meta[])
-          : tmdbDiscover(settings.tmdbKey, "movie", {
-              with_genres: String(movieId),
-              sort_by: "popularity.desc",
-              "vote_count.gte": "200",
-              page: String(moviePage),
-              ...servicePart,
-            }).catch(() => [] as Meta[])
+          ? loadTopCatalog("movie", genreBrowse, cinemetaMovieSkip).catch(() => null)
+          : tmdbDiscover(
+              settings.tmdbKey,
+              "movie",
+              {
+                with_genres: String(movieId),
+                sort_by: "popularity.desc",
+                "vote_count.gte": "200",
+                page: String(moviePage),
+                ...servicePart,
+              },
+              true,
+            ).catch(() => null)
         : Promise.resolve([] as Meta[]),
       needSeries
         ? cinemetaOnly
-          ? topSeries(genreBrowse, cinemetaTvSkip).catch(() => [] as Meta[])
-          : tmdbDiscover(settings.tmdbKey, "tv", {
-              with_genres: String(tvId),
-              sort_by: "popularity.desc",
-              "vote_count.gte": "100",
-              page: String(tvPage),
-              ...servicePart,
-            }).catch(() => [] as Meta[])
+          ? loadTopCatalog("series", genreBrowse, cinemetaTvSkip).catch(() => null)
+          : tmdbDiscover(
+              settings.tmdbKey,
+              "tv",
+              {
+                with_genres: String(tvId),
+                sort_by: "popularity.desc",
+                "vote_count.gte": "100",
+                page: String(tvPage),
+                ...servicePart,
+              },
+              true,
+            ).catch(() => null)
         : Promise.resolve([] as Meta[]),
     ]);
     if (ac.signal.aborted) return;
+    if ((!needMovies || !movies) && (!needSeries || !shows)) {
+      setFailed(true);
+      setLoading(false);
+      return;
+    }
+    const movieRes = movies ?? [];
+    const tvRes = shows ?? [];
     const fresh: Meta[] = [];
     const push = (m: Meta | undefined) => {
       if (!m || !m.poster) return;
@@ -215,6 +236,7 @@ export function EmptyState({
     genreBrowse,
     settings.tmdbKey,
     loading,
+    failed,
     wantMovies,
     wantSeries,
     movieId,
@@ -296,7 +318,7 @@ export function EmptyState({
             {t("Browsing")}
           </span>
           <h3 className="font-display text-[22px] font-medium tracking-tight text-ink">
-            {genreBrowse}
+            {t(genreBrowse)}
           </h3>
         </div>
 
@@ -332,9 +354,11 @@ export function EmptyState({
           <div className="flex items-center justify-center py-16 text-ink-subtle">
             <Loader2 size={20} className="animate-spin" />
           </div>
+        ) : items.length === 0 && failed ? (
+          <CatalogError onRetry={() => setFailed(false)} />
         ) : items.length === 0 ? (
           <p className="rounded-xl border border-dashed border-edge px-4 py-8 text-center text-[13px] text-ink-subtle">
-            {t("No titles found for {genre}", { genre: genreBrowse })}
+            {t("No titles found for {genre}", { genre: t(genreBrowse) })}
             {isServiceTab ? ` on ${SERVICES[filterTab as StreamingService].name}` : ""}.{" "}
             {!settings.tmdbKey &&
               isServiceTab &&
@@ -365,6 +389,7 @@ export function EmptyState({
                 <Loader2 size={18} className="animate-spin" />
               </div>
             )}
+            {failed && <CatalogError onRetry={() => setFailed(false)} />}
             {exhausted && (
               <p className="pt-2 text-center text-[11.5px] text-ink-subtle">
                 {t("You've reached the end · {count} titles", { count: items.length })}
@@ -463,7 +488,7 @@ export function EmptyState({
               onClick={() => setGenreBrowse(name)}
               className="h-10 rounded-full border border-edge-soft bg-elevated/40 px-4 text-[13.5px] font-medium text-ink-muted transition-colors hover:border-edge hover:text-ink"
             >
-              {name}
+              {t(name)}
             </button>
           ))}
         </div>

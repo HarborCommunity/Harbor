@@ -3,6 +3,9 @@ import { loadAddonCatalogPage } from "./addons";
 import { CINEMETA, type Meta } from "./cinemeta";
 import { addonOnlyMetadata } from "./metadata-policy";
 
+/** How many titles the server sends at a time. */
+export const CINEMETA_PAGE_SIZE = 50;
+
 /** Like topMovies and topSeries, but fails when the server does. */
 export async function loadTopCatalog(
   type: "movie" | "series",

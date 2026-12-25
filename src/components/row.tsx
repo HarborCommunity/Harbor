@@ -567,12 +567,15 @@ export function Row({
         ? undefined
         : `${effMin} ${window.innerWidth}`;
   const cssWidth = cellWidth ?? (widthKey ? openingWidths.get(widthKey) : undefined) ?? effMin;
+  const hasHeader = !!(title || onViewAll || headerRight);
   const heightKey =
     widthKey && !isTvBuild()
-      ? `${widthKey} ${effShape} ${settings.hidePosterTitles} ${dockEnabled} ${Boolean(title)} ${Boolean(headerDescription)}`
+      ? `${widthKey} ${effShape} ${settings.hidePosterTitles} ${dockEnabled} ${Boolean(title)} ${Boolean(headerDescription)} ${hasHeader}`
       : undefined;
   const heightKeyRef = useRef(heightKey);
   heightKeyRef.current = heightKey;
+  const hasHeaderRef = useRef(hasHeader);
+  hasHeaderRef.current = hasHeader;
   const [reservedHeight] = useState(() => (heightKey ? rowHeights.get(heightKey) : undefined));
   const [canPrev, setCanPrev] = useState(false);
   const [canNext, setCanNext] = useState(false);
@@ -962,7 +965,13 @@ export function Row({
       if (rect.width <= 0) return;
       // Skipped rows never report here, so this height is a real one.
       if (heightKeyRef.current && cellWidthRef.current !== null && shellRef.current) {
-        rowHeights.set(heightKeyRef.current, shellRef.current.offsetHeight);
+        let height = shellRef.current.offsetHeight;
+        if (!hasHeaderRef.current) {
+          // Only these are padded, and the browser adds the padding to the reserved height itself.
+          const { paddingTop, paddingBottom } = getComputedStyle(shellRef.current);
+          height -= parseFloat(paddingTop) + parseFloat(paddingBottom);
+        }
+        rowHeights.set(heightKeyRef.current, height);
         if (rowHeights.size > 24) rowHeights.delete(rowHeights.keys().next().value!);
       }
       if (Math.abs(rect.width - observedWidthRef.current) < 0.5) return;
@@ -1308,7 +1317,6 @@ export function Row({
       : undefined;
   let nextColumn = 0;
   const trackPad = dockEnabled ? "pb-8 pt-14 -mb-8 -mt-14" : "py-5 -my-5 px-2 -mx-2 scroll-px-2";
-  const hasHeader = !!(title || onViewAll || headerRight);
   const shellRoom = hasHeader ? "" : dockEnabled ? "py-14 -my-14" : "py-5 -my-5";
 
   return (

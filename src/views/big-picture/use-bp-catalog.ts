@@ -131,21 +131,24 @@ export function useBpCatalog(): BpCatalog {
           setBuilt(merged);
           // Keep configured addon endpoints and account-specific rows in memory only.
           void bpHomeCacheSave(key, merged);
-        } else {
-          setFailed(true);
+          setLoading(false);
         }
-        setLoading(false);
 
         const dedup = classic ? false : !settings.homeShowAllAddonRows;
         const addons = await loadAddonRows(authKey, { dedup }).catch(() => [] as AddonRow[]);
-        if (!alive || addons.length === 0) return;
+        if (!alive) return;
         const usable = classic
           ? addons
           : addons.filter((a) => !isAnimeRow(a) && !isStreamingServiceRow(a.name));
         const withAddons = { rows: mergeRows(base.rows, usable, { dedup }), hero: base.hero };
-        if (!withAddons.rows.length) return;
+        if (!withAddons.rows.length) {
+          setFailed(true);
+          setLoading(false);
+          return;
+        }
+        if (addons.length === 0) return;
         live = true;
-        setFailed(false);
+        setLoading(false);
         cache = { key, authKey, scope, started, baseRows: base.rows, built: withAddons };
         setBuilt(withAddons);
       } catch {

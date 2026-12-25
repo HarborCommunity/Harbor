@@ -17,12 +17,7 @@ import { topMovies } from "@/lib/cinemeta";
 import { loadTopCatalog } from "@/lib/cinemeta-catalog";
 import { rpdbPoster } from "@/lib/providers/rpdb";
 import { listBrowseCatalogs, loadCollectionPage } from "@/lib/catalog-browse";
-import {
-  fetchAddonMeta,
-  getUserAddonsRaw,
-  isCollectionCatalog,
-  loadAddonCatalogPage,
-} from "@/lib/addons";
+import { fetchAddonMeta, isCollectionCatalog, loadAddonCatalogPage } from "@/lib/addons";
 import { MobileDetail } from "./mobile-detail";
 import { MobileAwards } from "./mobile-awards";
 import { MobileGenrePage } from "./mobile-genre-page";
@@ -243,6 +238,7 @@ export function MobileSearch() {
           )
         ) : collections ? (
           <CollectionsBrowser
+            key={`${authKey} ${settings.pluginsOutsideTab}`}
             authKey={authKey}
             onBack={() => setCollections(false)}
             onOpenDetail={setDetailMeta}
@@ -853,11 +849,6 @@ export function CollectionsBrowser({
         const wanted = cats.filter((c) =>
           isCollectionCatalog({ type: c.type, id: c.id, name: c.name }),
         );
-        // The account cache returns [] when Stremio is unreachable. Confirm absence before
-        // recommending installation, only when no collection provider was found.
-        if (!wanted.length && authKey && !discoveryFailed) {
-          discoveryFailed = !(await getUserAddonsRaw(authKey));
-        }
         if (!alive) return;
         const pages = await Promise.all(wanted.map((c) => loadCollectionPage(c).catch(() => null)));
         if (!alive) return;

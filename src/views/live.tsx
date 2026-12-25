@@ -110,10 +110,6 @@ export function LiveView({ active }: { active: boolean }) {
       : cachedForActive && cachedForActive.id === activeId
         ? cachedForActive
         : null;
-  const epgOnlyUrls = useMemo(
-    () => sources.filter((s) => s.kind === "epg").map((s) => s.epgUrl || s.url),
-    [sources],
-  );
   const {
     index: baseEpg,
     loading: epgLoading,
@@ -121,7 +117,7 @@ export function LiveView({ active }: { active: boolean }) {
     retry: retryEpg,
     scope,
     configured: epgConfigured,
-  } = useEpg(active ? activeSource : null, epgOnlyUrls);
+  } = useEpg(active ? activeSource : null);
   const [epgErrorHidden, setEpgErrorHidden] = useState<string | null>(null);
   useEffect(() => setEpgErrorHidden(null), [scope, epgLoading]);
   const epgErrorShown = epgError && epgError !== epgErrorHidden ? epgError : null;

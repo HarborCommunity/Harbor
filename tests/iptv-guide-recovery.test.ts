@@ -47,6 +47,7 @@ test("guide changes hide stale programs immediately and retry only the failed re
       },
     },
     "@/lib/iptv/m3u": {},
+    "@/lib/iptv/playlists-store": { usePlaylists: () => [] },
     "@/lib/iptv/xmltv": {},
     "@/lib/iptv/request-error": await import("../src/lib/iptv/request-error.ts"),
     "@/lib/i18n": { useT: () => (key: string) => key },

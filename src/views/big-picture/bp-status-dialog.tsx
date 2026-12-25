@@ -26,7 +26,7 @@ export function BpStatusDialog({
   const t = useBpT();
   const [confirming, setConfirming] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [pending, setPending] = useState(false);
+  const pending = tracker.removing;
   const closed = useRef(false);
   useEffect(() => {
     closed.current = false;
@@ -35,7 +35,7 @@ export function BpStatusDialog({
     };
   }, []);
 
-  if (confirming) {
+  if (confirming || pending) {
     return (
       <BpConfirm
         title={t("Remove from list")}
@@ -45,10 +45,8 @@ export function BpStatusDialog({
         onCancel={() => (pending ? onClose() : setConfirming(false))}
         onConfirm={async () => {
           if (pending || !tracker.remove) return;
-          setPending(true);
           const removed = await tracker.remove().catch(() => false);
           if (closed.current) return;
-          setPending(false);
           if (removed) onClose();
           else {
             setFailed(true);

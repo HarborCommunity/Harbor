@@ -66,7 +66,7 @@ export async function runLibraryAction(cmd: LibraryActionCommand): Promise<void>
       if (op.status) {
         await anilistSaveEntry({ mediaId, status: op.status });
       } else {
-        const info = await anilistFetchEntry(mediaId);
+        const info = await anilistFetchEntry(mediaId, true);
         if (info.entry?.id != null && !(await anilistDeleteEntry(info.entry.id)))
           throw new Error("AniList did not confirm removal.");
       }

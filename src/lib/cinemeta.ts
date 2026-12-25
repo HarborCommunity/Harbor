@@ -161,18 +161,13 @@ async function catalog(path: string): Promise<Meta[]> {
   return json.metas ?? [];
 }
 
-function cinemetaTopPath(type: "movie" | "series", genre?: string, skip = 0): string {
-  const extras: string[] = [];
-  if (genre) extras.push(`genre=${encodeURIComponent(genre)}`);
-  if (skip > 0) extras.push(`skip=${skip}`);
-  return extras.length ? `${type}/top/${extras.join("&")}` : `${type}/top`;
+function cinemetaTopPath(type: "movie" | "series", genre?: string): string {
+  return genre ? `${type}/top/genre=${encodeURIComponent(genre)}` : `${type}/top`;
 }
 
-export const topMovies = (genre?: string, skip = 0) =>
-  catalog(cinemetaTopPath("movie", genre, skip));
+export const topMovies = (genre?: string) => catalog(cinemetaTopPath("movie", genre));
 
-export const topSeries = (genre?: string, skip = 0) =>
-  catalog(cinemetaTopPath("series", genre, skip));
+export const topSeries = (genre?: string) => catalog(cinemetaTopPath("series", genre));
 
 export function cinemetaEnabled(): boolean {
   const settings = readMetadataSettings();
