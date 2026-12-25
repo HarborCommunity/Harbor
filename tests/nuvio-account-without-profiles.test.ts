@@ -109,9 +109,11 @@ test("nobody loses anything by the update itself", async (t) => {
   const family = await nobodyNamed();
   await seesAFilm(family);
   family.endSignIn();
+  const account = getNuvioAccountId();
   asBefore();
   await pullNuvioProfiles();
   assert.equal(isNuvioSignedIn(), false);
+  assert.equal(getNuvioAccountId(), account, "it is known whose things these are at once");
   await signIn();
   assert.deepEqual([ofOne(), family.of(1).watched], [Object.keys(OF_ONE), ["tt1"]]);
 });
