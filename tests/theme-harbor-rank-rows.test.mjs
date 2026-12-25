@@ -61,6 +61,12 @@ async function withPage(run) {
 function catalogRows(file = "src/components/catalog/catalog-rows.tsx") {
   return evaluateModule(file, {
     "lucide-react": { ChevronRight: empty },
+    "./catalog-faces": {},
+    "@/lib/context-menu": {},
+    "@/lib/card-anime": {},
+    "@/lib/cinemeta": {},
+    "@/views/home/scene-home": { sceneHomeEnabled: () => false },
+    "@/views/home/scene-model": {},
     "@/components/lazy-mount": { LazyMount: ({ children }) => children },
     "@/components/pick-card": { PickCard },
     "@/components/top-rank-card": { TopRankCard },

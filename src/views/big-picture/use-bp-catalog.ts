@@ -1,9 +1,12 @@
+import { activeProfileId } from "@/lib/active-profile-id";
+import { effectiveTmdbLanguage } from "@/lib/providers/tmdb/tmdb-client";
 import { useEffect, useMemo, useState } from "react";
 import type { Meta } from "@/lib/cinemeta";
 import type { HomeRow } from "@/views/home/home-types";
 import {
   buildCinemetaRows,
   buildTmdbRows,
+  buildTmdbSpecs,
   isStreamingServiceRow,
   mergeRows,
 } from "@/views/home/home-rows";
@@ -11,7 +14,12 @@ import { isAnimeRow } from "@/views/anime";
 import { installedAddonsOwner, subscribeInstalledAddons } from "@/lib/addon-store";
 import { loadAddonRows } from "@/lib/addons";
 import { applyHomeRowCustomization } from "@/lib/home-customization";
-import { bpHomeCacheLoad, bpHomeCacheSave, type BpHomeSnapshot } from "./bp-home-cache";
+import {
+  bpHomeCacheLoad,
+  bpHomeCacheSave,
+  peekBpHomeCache,
+  type BpHomeSnapshot,
+} from "./bp-home-cache";
 import { useBpExtraRows } from "./use-bp-extra-rows";
 import { useBpTop10Base } from "./bp-top10-feed";
 import { useAuth } from "@/lib/auth";
@@ -21,22 +29,29 @@ import { recentFailures } from "@/lib/recent-failures";
 
 export type BpCatalog = { rows: HomeRow[]; hero: Meta[]; loading: boolean; failed: boolean };
 
-type Built = { rows: HomeRow[]; hero: Meta[] };
+/**
+ * Home as it was put together: first the rows everyone gets (`own` of them), behind them those of
+ * the add-ons of `who`.
+ */
+type BpHome = BpHomeSnapshot & { own: number; who: string };
 
-const EMPTY: BpHomeSnapshot = { rows: [], hero: [], own: 0, who: "" };
+const EMPTY: BpHome = { rows: [], hero: [], own: 0, who: "" };
 const NO_METAS: Meta[] = [];
 /** The keys of Homes that miss something, for as long as they are kept before a new try. */
 const partial = recentFailures();
 /**
  * A Home that is not `whole` is drawn once more while it is rebuilt.
  * `standIn` is one from Cinemeta in place of TMDB's, `outdated` one of other add-ons.
+ * `scope` and `started` tell what the rows everyone gets were asked with, and when.
  */
 type Kept = {
   key: string;
-  home: BpHomeSnapshot;
+  home: BpHome;
   standIn: boolean;
   whole: boolean;
   outdated?: boolean;
+  scope: string;
+  started: number;
 };
 let cache: Kept | null = null;
 
@@ -47,10 +62,11 @@ subscribeInstalledAddons(() => {
 });
 
 /** The rows everyone gets, without those of the add-ons. */
-const general = ({ rows, hero, own }: BpHomeSnapshot): Built => ({
+const general = ({ rows, hero, own }: BpHome): BpHomeSnapshot => ({
   rows: rows.slice(0, own),
   hero,
 });
+const ofLastTime = (snap: BpHomeSnapshot): BpHome => ({ ...snap, own: snap.rows.length, who: "" });
 
 /** For the next start. Once Home stands: it is a lot to write, and three parts of the shell ask. */
 const SAVE_AFTER_MS = 5_000;
@@ -58,34 +74,65 @@ let saving: ReturnType<typeof setTimeout> | undefined;
 function saveSoon(): void {
   clearTimeout(saving);
   saving = setTimeout(() => {
-    if (cache) void bpHomeCacheSave(cache.key, cache.home);
+    // Keep configured addon endpoints and account-specific rows in memory only.
+    if (cache) void bpHomeCacheSave(cache.key, general(cache.home));
   }, SAVE_AFTER_MS);
 }
 
+// Never persist this scope in the Home snapshot. It includes the TMDB
+// credentials and is only used for the current session's live results.
+export function bpTmdbScope(settings: ReturnType<typeof useSettings>["settings"]) {
+  return JSON.stringify([
+    activeProfileId(),
+    settings.tmdbKey,
+    settings.hideContent.adult,
+    settings.region,
+    settings.translateTitles,
+    effectiveTmdbLanguage(),
+  ]);
+}
+
+export function recentBpHomeRows(scope: string) {
+  if (!cache || cache.scope !== scope || Date.now() - cache.started > 5 * 60_000) return [];
+  return general(cache.home).rows;
+}
+
 export function useBpCatalog(): BpCatalog {
-  const { user, authKey } = useAuth();
+  const { authKey } = useAuth();
   const { settings } = useSettings();
   const extra = useBpExtraRows();
 
-  const key = [
+  const key = JSON.stringify([
+    activeProfileId(),
     settings.tmdbKey ? "tmdb" : "cinemeta",
-    settings.homeMode ?? "",
-    settings.region ?? "",
-    settings.homeShowAllAddonRows ? "all" : "dedup",
-  ].join(":");
+    settings.homeMode,
+    settings.hideContent.adult,
+    settings.homeShowAllAddonRows,
+    settings.region,
+    settings.translateTitles,
+    effectiveTmdbLanguage(),
+  ]);
 
   const [changes, setChanges] = useState(0);
   useEffect(() => subscribeInstalledAddons(() => setChanges((n) => n + 1)), []);
   // Whose add-ons: those of the profile, and those of its account.
-  const who = useMemo(() => `${installedAddonsOwner()}:${user?._id ?? ""}`, [changes, user?._id]);
+  const who = useMemo(() => `${installedAddonsOwner()}:${authKey ?? ""}`, [changes, authKey]);
 
   const primed = cache?.key === key ? cache.home : null;
-  const [home, setHome] = useState<BpHomeSnapshot>(primed ?? EMPTY);
-  const built = useMemo(() => (home.who === who ? home : general(home)), [home, who]);
-  const [loading, setLoading] = useState(!primed);
+  const [result, setResult] = useState(() => {
+    const last = primed ? null : peekBpHomeCache(key);
+    return { key, home: primed ?? (last && ofLastTime(last)) };
+  });
+  const home = result.key === key ? result.home : primed;
+  const built = useMemo(
+    () => (!home ? EMPTY : home.who === who ? home : general(home)),
+    [home, who],
+  );
+  const [loading, setLoading] = useState(!home);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
+    const setHome = (home: BpHome) => setResult({ key, home });
     const attempt = `${key}:${who}`;
     const held = cache?.key === key ? cache : null;
     if (held) {
@@ -93,10 +140,12 @@ export function useBpCatalog(): BpCatalog {
       setLoading(false);
       if ((held.whole && held.home.who === who) || partial.has(attempt)) return;
     }
+    const scope = bpTmdbScope(settings);
+    const started = Date.now();
     let alive = true;
     let live = !!held;
-    let drawn = !!held;
-    if (!held) setLoading(true);
+    let drawn = !!held || built.rows.length > 0;
+    setLoading(!drawn);
     setFailed(false);
 
     // Last session's shelves, drawn while this session's are still in flight.
@@ -105,9 +154,9 @@ export function useBpCatalog(): BpCatalog {
     // watch an empty screen for twenty seconds. Never allowed to land on top
     // of a live build that already finished.
     void bpHomeCacheLoad(key).then((snap) => {
-      if (!alive || live || !snap || (snap.who !== who && !snap.own)) return;
+      if (!alive || live || drawn || !snap) return;
       drawn = true;
-      setHome(snap);
+      setHome(ofLastTime(snap));
       setLoading(false);
     });
 
@@ -115,7 +164,10 @@ export function useBpCatalog(): BpCatalog {
       try {
         const classic = settings.homeMode === "classic";
         const fromTmdb = !classic && !!settings.tmdbKey;
-        const nothing: Built & { failed: number; missing?: number } = { ...EMPTY, failed: 1 };
+        const nothing: BpHomeSnapshot & { failed: number; missing?: number } = {
+          ...EMPTY,
+          failed: 1,
+        };
         let base = nothing;
         if (fromTmdb) base = await buildTmdbRows(settings).catch(() => nothing);
         const fellBack = fromTmdb && base.rows.length === 0;
@@ -135,13 +187,19 @@ export function useBpCatalog(): BpCatalog {
         const homeWith = (rows: HomeRow[]) => ({ rows, hero, own: own.length, who });
         const keep = (rows: HomeRow[], whole: boolean) => {
           live = true;
-          cache = { key, home: homeWith(rows), standIn: richer?.standIn ?? fellBack, whole };
+          cache = {
+            key,
+            home: homeWith(rows),
+            standIn: richer?.standIn ?? fellBack,
+            whole,
+            scope: richer?.scope ?? scope,
+            started: richer?.started ?? started,
+          };
           setHome(cache.home);
           saveSoon();
         };
-        if (empty && !drawn) setHome(EMPTY);
         // Whoever leaves before the add-ons have answered gets their rows next time.
-        else if (!empty && !held) keep(own, false);
+        if (!empty && !held) keep(own, false);
         setFailed(empty);
         setLoading(false);
 
@@ -184,16 +242,24 @@ export function useBpCatalog(): BpCatalog {
     };
   }, [key, who, changes]);
 
+  const specs = useMemo(
+    () =>
+      settings.tmdbKey
+        ? new Map(buildTmdbSpecs(settings).map((spec) => [spec.key, spec.fetcher]))
+        : null,
+    [settings.tmdbKey, settings.region],
+  );
   const ordered = useMemo(() => {
     const seen = new Set<string>();
     const all: HomeRow[] = [];
     for (const row of [...extra.before, ...built.rows, ...extra.after]) {
       if (seen.has(row.key)) continue;
       seen.add(row.key);
-      all.push(row);
+      const fetcher = !row.fetcher && row.hasMore ? specs?.get(row.key) : undefined;
+      all.push(fetcher ? { ...row, fetcher } : row);
     }
     return applyHomeRowCustomization(all, settings.homeRows, false);
-  }, [extra.before, extra.after, built.rows, settings.homeRows]);
+  }, [extra.before, extra.after, built.rows, settings.homeRows, specs]);
 
   const rows = useHideAnimeRows(ordered);
   // Desktop takes its top ten off the first home row (views/home.tsx). Nothing in

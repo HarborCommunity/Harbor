@@ -9,7 +9,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { BackToTop } from "@/components/back-to-top";
-import { CatalogRows } from "@/components/catalog/catalog-rows";
+import { CatalogRows, MAX_PER_ROW } from "@/components/catalog/catalog-rows";
 import { CatalogCustomizeBar } from "@/components/catalog/customize-bar";
 import { ContinueCard } from "@/components/continue-card";
 import { dismissCw, isCwDismissed, useCwDismissVersion } from "@/lib/cw-dismiss";
@@ -58,7 +58,6 @@ import { showSpecs } from "./shows/show-specs";
 import { useCollectionRowsForPage } from "@/lib/page-collection-rows";
 
 const HERO_POOL_TARGET = 6;
-const MAX_PER_ROW = 30;
 
 type ShowRow = {
   key: string;
@@ -88,18 +87,12 @@ export function Shows({ active = true }: { active?: boolean }) {
   const rowsRef = useRef<ShowRow[]>([]);
   const loadingRef = useRef<Set<string>>(new Set());
   const scrollRef = useRef<HTMLElement>(null);
-  const [scrollEl, setScrollEl] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
     rowsRef.current = rows;
   }, [rows]);
 
   useScrollMemory("shows", scrollRef, active);
-
-  const scrollCb = useCallback((el: HTMLElement | null) => {
-    (scrollRef as { current: HTMLElement | null }).current = el;
-    setScrollEl(el);
-  }, []);
 
   useEffect(() => {
     if (!authKey) return;
@@ -359,14 +352,20 @@ export function Shows({ active = true }: { active?: boolean }) {
   );
 
   return (
-    <main ref={scrollCb} className="relative h-full overflow-y-auto overflow-x-hidden bg-canvas">
-      <ScrollRootContext.Provider value={scrollEl}>
+    <main
+      data-catalog-page
+      ref={scrollRef}
+      className="relative h-full overflow-y-auto overflow-x-hidden bg-canvas"
+    >
+      <ScrollRootContext.Provider value={scrollRef}>
         <div className="relative flex w-full flex-col gap-12 px-12 pb-32 pt-32">
           <PageMast />
           {shownHero.length > 0 || asked === "waiting" ? (
             <div className="relative">
               <PeekHero slides={shownHero} />
-              <div className="absolute bottom-3 end-3 z-20">{customizeBar}</div>
+              <div data-hero-customize className="absolute bottom-3 end-3 z-20">
+                {customizeBar}
+              </div>
             </div>
           ) : (
             <>

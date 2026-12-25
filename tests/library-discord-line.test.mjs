@@ -25,7 +25,6 @@ test("Discord gets a line of its own for every tab, and none claims Stremio", as
     "@/lib/simkl/provider": { useSimkl: () => connected },
     "@/lib/publicmetadb/provider": { usePublicMetaDb: () => connected },
     "@/lib/trakt/provider": { useTrakt: () => connected },
-    "@/lib/stremboxd/provider": { useLetterboxd: () => connected },
     "@/lib/window-drag": { useContentDrag: () => ({}) },
     "./library/activity": activity,
     "@/lib/discord/activity-hint": {

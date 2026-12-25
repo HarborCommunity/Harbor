@@ -44,6 +44,7 @@ export function NavArrow({
   className = "",
   tabIndex,
   physical,
+  scrollsRow,
 }: {
   dir: "left" | "right" | "up" | "down";
   onClick: () => void;
@@ -52,6 +53,8 @@ export function NavArrow({
   className?: string;
   tabIndex?: number;
   physical?: boolean;
+  /** Moving along the row already scrolls it, so a remote passes over the arrow. */
+  scrollsRow?: boolean;
 }) {
   return (
     <button
@@ -59,6 +62,7 @@ export function NavArrow({
       onClick={onClick}
       aria-label={label}
       tabIndex={tabIndex}
+      data-tv-skip={scrollsRow ? "true" : undefined}
       className={`grid place-items-center text-white/85 drop-shadow-[0_2px_7px_rgba(0,0,0,0.75)] transition-all duration-150 hover:scale-110 hover:text-white active:scale-95 ${className}`}
     >
       <NavChevron dir={dir} size={size} physical={physical} />

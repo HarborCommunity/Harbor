@@ -51,6 +51,7 @@ new Function(
 )((name: string) => {
   if (name === "./dismiss-listeners") return dismiss;
   if (name === "./timing") return timing;
+  if (name === "../platform") return { isTvBuild: () => false };
   if (name === "../scroll-activity") return { isPageMoving: () => false };
   if (name === "./preview-data")
     return {

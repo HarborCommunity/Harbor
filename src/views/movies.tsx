@@ -1,17 +1,16 @@
 import { usePinnedCatalogRows } from "./home/hooks/use-pinned-rows";
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BackToTop } from "@/components/back-to-top";
-import { CatalogRows } from "@/components/catalog/catalog-rows";
+import { CatalogRows, MAX_PER_ROW } from "@/components/catalog/catalog-rows";
 import { CatalogCustomizeBar } from "@/components/catalog/customize-bar";
 import { CinemaHero } from "@/components/cinema-hero";
 import { NothingCame } from "@/components/nothing-came";
-import { Row, ScrollRootContext } from "@/components/row";
-import { PickCard } from "@/components/pick-card";
+import { ScrollRootContext } from "@/components/row";
 import { TmdbNudge } from "@/components/nudge";
 import { blackAndWhitePage } from "@/lib/black-and-white";
 import { topMovies, type Meta } from "@/lib/cinemeta";
 import { addonOnlyMetadata } from "@/lib/metadata-policy";
-import { useHideAnimeMetas, useHideAnimeRows } from "@/lib/anime-hide";
+import { useHideAnimeMetas } from "@/lib/anime-hide";
 import { recentlyPlayed } from "@/lib/playback-history";
 import { useT } from "@/lib/i18n";
 import { listPager } from "@/lib/list-pager";
@@ -23,15 +22,9 @@ import {
 } from "@/lib/progressive-rows";
 import { hasPageRowChanges, resetPageRows, usePageRows } from "@/lib/page-rows";
 import { useTmdbPageSettings } from "@/lib/tmdb-page-settings";
-import { useScrollMemory, useView } from "@/lib/view";
-import { useLetterboxd } from "@/lib/stremboxd/provider";
-import { buildLetterboxdHomeRows } from "@/lib/stremboxd/home-rails";
-import { LetterboxdRowMenu } from "@/components/letterboxd/letterboxd-row-menu";
-import type { HomeRow } from "./home/home-types";
+import { useScrollMemory } from "@/lib/view";
 import { useCollectionRowsForPage } from "@/lib/page-collection-rows";
 import { buildMovieHero, HERO_POOL_TARGET, movieSpecs, rotateDaily } from "./movies/movie-specs";
-
-const MAX_PER_ROW = 30;
 
 // A stable array so memoizing CatalogRows is not defeated by a fresh literal on every render.
 const MOVIE_RERUN_KEYS = ["coming-soon"];
@@ -49,70 +42,21 @@ type MovieRow = {
 
 export function Movies({ active = true }: { active?: boolean }) {
   const settings = useTmdbPageSettings();
-  const { openGrid } = useView();
   const t = useT();
-  const letterboxd = useLetterboxd();
   const pageRows = usePageRows("movies");
   const [hero, setHero] = useState<Meta[]>([]);
   const [rows, setRows] = useState<MovieRow[]>([]);
   const [asked, setAsked] = useState<"waiting" | "came" | "failed">("waiting");
   const [attempt, setAttempt] = useState(0);
-  const [letterboxdRows, setLetterboxdRows] = useState<HomeRow[]>([]);
   const rowsRef = useRef<MovieRow[]>([]);
   const loadingRef = useRef<Set<string>>(new Set());
   const scrollRef = useRef<HTMLElement>(null);
-  const [scrollEl, setScrollEl] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
     rowsRef.current = rows;
   }, [rows]);
 
   useScrollMemory("movies", scrollRef, active);
-
-  useEffect(() => {
-    if (!letterboxd.isActive) {
-      setLetterboxdRows([]);
-      return;
-    }
-    if (letterboxd.mode === "full" && !letterboxd.session) {
-      setLetterboxdRows([]);
-      return;
-    }
-    if (letterboxd.mode === "public" && !letterboxd.configSegment) {
-      setLetterboxdRows([]);
-      return;
-    }
-    let cancelled = false;
-    buildLetterboxdHomeRows({
-      configSegment: letterboxd.configSegment,
-      selectedCatalogs: letterboxd.selectedCatalogs,
-      hiddenCatalogs: letterboxd.hiddenCatalogs,
-      catalogOrder: letterboxd.catalogOrder,
-      session: letterboxd.session,
-      listRefs: letterboxd.listRefs,
-    })
-      .then((rs) => {
-        if (!cancelled) setLetterboxdRows(rs);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    letterboxd.isActive,
-    letterboxd.mode,
-    letterboxd.configSegment,
-    letterboxd.selectedCatalogs,
-    letterboxd.hiddenCatalogs,
-    letterboxd.catalogOrder,
-    letterboxd.session,
-    letterboxd.listRefs,
-  ]);
-
-  const scrollCb = useCallback((el: HTMLElement | null) => {
-    (scrollRef as { current: HTMLElement | null }).current = el;
-    setScrollEl(el);
-  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -257,7 +201,6 @@ export function Movies({ active = true }: { active?: boolean }) {
   }, []);
 
   const shownHero = useHideAnimeMetas(hero);
-  const shownLetterboxdRows = useHideAnimeRows(letterboxdRows);
   const trendingMetas = useMemo(() => rows.find((r) => r.key === "trending")?.metas ?? [], [rows]);
   const shownTrending = useHideAnimeMetas(trendingMetas);
   const top10 = useMemo(() => shownTrending.slice(0, 10), [shownTrending]);
@@ -317,8 +260,12 @@ export function Movies({ active = true }: { active?: boolean }) {
   }, [top10, rows, allRestRows]);
 
   return (
-    <main ref={scrollCb} className="relative h-full overflow-y-auto overflow-x-hidden bg-canvas">
-      <ScrollRootContext.Provider value={scrollEl}>
+    <main
+      data-catalog-page
+      ref={scrollRef}
+      className="relative h-full overflow-y-auto overflow-x-hidden bg-canvas"
+    >
+      <ScrollRootContext.Provider value={scrollRef}>
         {shownHero.length > 0 || asked === "waiting" ? (
           <CinemaHero slides={shownHero} eyebrow={t("Featured tonight")} />
         ) : (
@@ -339,44 +286,6 @@ export function Movies({ active = true }: { active?: boolean }) {
             onReset={() => pageRows.persist(resetPageRows())}
           />
           {!settings.tmdbKey && <TmdbNudge />}
-          {shownLetterboxdRows.map((row, i) => {
-            const catalogId = row.key.replace("letterboxd-", "");
-            return (
-              <Row
-                key={row.key}
-                title={
-                  <>
-                    {row.name}
-                    <span className="ms-2 inline-flex items-center gap-1 rounded-full bg-amber-400/10 px-2 py-[2px] text-[10px] font-semibold uppercase tracking-wider text-amber-300/80">
-                      Letterboxd
-                    </span>
-                  </>
-                }
-                titleExtra={
-                  <LetterboxdRowMenu
-                    canMoveUp={i > 0}
-                    canMoveDown={i < shownLetterboxdRows.length - 1}
-                    hidden={letterboxd.hiddenCatalogs.includes(catalogId)}
-                    onMoveUp={() => letterboxd.moveCatalog(catalogId, -1)}
-                    onMoveDown={() => letterboxd.moveCatalog(catalogId, 1)}
-                    onToggleHidden={() => letterboxd.toggleHidden(catalogId)}
-                  />
-                }
-                min={148}
-                shape="portrait"
-                scrollKey={`movies:${row.key}`}
-                onViewAll={
-                  row.fetcher
-                    ? () => openGrid({ title: row.name, fetcher: row.fetcher!, initial: row.metas })
-                    : undefined
-                }
-              >
-                {row.metas.map((m) => (
-                  <PickCard key={m.id} meta={m} />
-                ))}
-              </Row>
-            );
-          })}
           <CatalogRows
             rows={catalogRows}
             editMode={pageRows.editMode}

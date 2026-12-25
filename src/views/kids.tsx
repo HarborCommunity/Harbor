@@ -43,7 +43,6 @@ export function Kids({ active = true }: { active?: boolean }) {
   const rowsRef = useRef<KidsRow[]>([]);
   const loadingRef = useRef<Set<string>>(new Set());
   const scrollRef = useRef<HTMLElement>(null);
-  const [scrollEl, setScrollEl] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
     rowsRef.current = rows;
@@ -57,11 +56,6 @@ export function Kids({ active = true }: { active?: boolean }) {
     return () => {
       window.removeEventListener("harbor:kids-play", openPlay);
     };
-  }, []);
-
-  const scrollCb = useCallback((el: HTMLElement | null) => {
-    (scrollRef as { current: HTMLElement | null }).current = el;
-    setScrollEl(el);
   }, []);
 
   useEffect(() => {
@@ -209,8 +203,13 @@ export function Kids({ active = true }: { active?: boolean }) {
   );
 
   return (
-    <main ref={scrollCb} data-kids="on" className="relative h-full overflow-y-auto bg-canvas">
-      <ScrollRootContext.Provider value={scrollEl}>
+    <main
+      data-catalog-page
+      ref={scrollRef}
+      data-kids="on"
+      className="relative h-full overflow-y-auto bg-canvas"
+    >
+      <ScrollRootContext.Provider value={scrollRef}>
         <KidsHero featured={hero} loading={asked === "waiting"}>
           {asked === "failed" && (
             <NothingCame

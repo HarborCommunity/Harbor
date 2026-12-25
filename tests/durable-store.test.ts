@@ -81,7 +81,44 @@ test("what does not get into the storage any more stays in user-data.json", asyn
     throw new DOMException("full", "QuotaExceededError");
   });
   await (await fresh()).loadDurableStore();
-  assert.deepEqual(fileKeys(), { [KEY]: "on disk" });
+  assert.deepEqual(fileKeys(), { [KEY]: "on disk", "__harbor.pendingRestore.v1": [KEY] });
+});
+
+test("a storage that is emptied before everything was back in it gets the rest back, too", async (t: import("node:test").TestContext) => {
+  const BIG = "harbor.watchlist.v1.p1";
+  reset(JSON.stringify({ [KEY]: "small", [BIG]: "does not fit" }));
+  const write = localStorage.setItem.bind(localStorage);
+  t.mock.method(localStorage, "setItem", (key: string, value: string) => {
+    if (key === BIG) throw new DOMException("full", "QuotaExceededError");
+    write(key, value);
+  });
+  const store = await fresh();
+  await store.loadDurableStore();
+  localStorage.clear();
+  localStorage.setItem("harbor.watchevents.v1.p2", "written since");
+  await store.flushDurableStore();
+  assert.equal(localStorage.getItem(KEY), "small");
+  assert.deepEqual(fileKeys(), {
+    [KEY]: "small",
+    [BIG]: "does not fit",
+    "harbor.watchevents.v1.p2": "written since",
+    "__harbor.pendingRestore.v1": [BIG],
+  });
+});
+
+test("names that are removed together leave the file, too, when the storage never had them", async (t: import("node:test").TestContext) => {
+  reset(JSON.stringify({ [KEY]: "[]", "harbor.watchevents.v1.p2": "[]" }));
+  t.mock.method(localStorage, "setItem", () => {
+    throw new DOMException("full", "QuotaExceededError");
+  });
+  const store = await fresh();
+  await store.loadDurableStore();
+  store.removeNames((name: string) => name.split(".").includes("p1"));
+  await store.flushDurableStore();
+  assert.deepEqual(fileKeys(), {
+    "harbor.watchevents.v1.p2": "[]",
+    "__harbor.pendingRestore.v1": ["harbor.watchevents.v1.p2"],
+  });
 });
 
 test("existing localStorage wins over an older file", async () => {

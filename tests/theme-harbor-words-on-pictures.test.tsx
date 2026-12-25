@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import type { ReactElement, ReactNode } from "react";
+import { createContext, type ReactElement, type ReactNode } from "react";
 import { contrast, over, rgb } from "./helpers/colors.ts";
 import { cssRules, cssValue } from "./helpers/css-rules.ts";
 import {
@@ -10,6 +10,7 @@ import {
   withDomPage,
   type DomPage,
 } from "./helpers/module-dom.ts";
+import * as slideWindow from "../src/components/anime-hero/slide-window.ts";
 import * as awardWords from "../src/lib/award-words.ts";
 import * as i18n from "../src/lib/i18n/translate.ts";
 import { THEME_PRESETS } from "../src/lib/theme.ts";
@@ -31,7 +32,13 @@ const nothing = () => null;
 const everywhere = {
   "@/components/facts": evaluateModule("src/components/facts.tsx", {}),
   "@/lib/i18n": { useT: () => (text: string) => text },
-  "@/lib/view": { useView: () => ({ openMeta: noop, openManga: noop, openPicker: noop }) },
+  "@/lib/view": {
+    useView: () => ({ openMeta: noop, openManga: noop, openPicker: noop }),
+    useViewActions: () => ({ openMeta: noop, openManga: noop, openPicker: noop }),
+    useHomeTrailerAllowed: () => false,
+  },
+  "./anime-hero/slide-window": slideWindow,
+  "./catalog/catalog-faces": { FeedFaces: createContext(null) },
   "@/lib/visibility": { observe: () => noop, usePageVisible: () => false },
   "@/lib/settings": {
     useSettings: () => ({ settings: { showImdbBadge: true, heroShadow: 100 } }),
@@ -99,19 +106,14 @@ function animePicture(slides: number): ReactElement {
       "./anime-hero/use-hero-logos": { useHeroLogos: () => ({}) },
       "./anime-hero-art-fallback": { useArtFallback: () => ({}) },
       "./row": { Row: ({ children }: { children: ReactNode }) => <div>{children}</div> },
-      "./pick-card": { PickCard: () => <i data-card="" /> },
-      "@/themes/harbor/spotlight-row": {
-        useHarborSpotlight: nothing,
-        withSpotlight: (_: unknown, items: unknown[], draw: (item: unknown) => ReactNode) =>
-          items.map(draw),
-      },
+      "./feed-shelf": { FeedShelf: () => <i data-card="" /> },
       "@/lib/mal-rating": { useMalRating: () => "7.5" },
       "@/lib/feed": { isSaved: () => false, toggleSaved: noop },
       "@/lib/anime-awards": { findTopAward: nothing, parseAwardYear: noop },
     }),
   );
   const all = Array.from({ length: slides }, (_, i) => film(i));
-  return <AnimeHero slides={all} topPicks={[film(1)]} />;
+  return <AnimeHero slides={all} topPicks={[film(1)]} trendingSource={() => ""} />;
 }
 
 function moviesPicture(): ReactElement {

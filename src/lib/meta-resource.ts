@@ -1,3 +1,4 @@
+import { adultMetaVisible, filterAdultAddons } from "./addons-store/adult-filter";
 import { addonBaseUrl, addonResourceUrl } from "@/lib/addon-url";
 import { cinemetaEnabled, meta as cinemetaMeta, type Meta } from "./cinemeta";
 import { safeFetch as fetch } from "./safe-fetch";
@@ -37,7 +38,7 @@ export function preferCustomMeta(): boolean {
 }
 
 function localAddons(): Addon[] {
-  return filterEnabled(loadInstalled())
+  return filterAdultAddons(filterEnabled(loadInstalled()))
     .filter((a) => !!a.manifest)
     .map((a) => ({ manifest: a.manifest!, transportUrl: a.transportUrl }));
 }
@@ -60,7 +61,7 @@ export async function resolveMeta(
   const bareId = normalizedId.replace(/^tmdb:(?:movie|tv):/, "tmdb:");
   const candidateIds = [...new Set([id, normalizedId, bareId])];
   const accepted = (meta: Meta | null) =>
-    meta && (!options.accept || options.accept(meta)) ? meta : null;
+    meta && adultMetaVisible(meta) && (!options.accept || options.accept(meta)) ? meta : null;
   const builtIn = async () =>
     addonOnly ? null : accepted(await cinemetaMeta(type, normalizedId, true).catch(() => null));
   const cinemetaOff = !cinemetaEnabled();
@@ -205,7 +206,7 @@ export function hasCustomMetaAddon(): boolean {
 
 export async function hasCustomMetaAddonAsync(authKey: string | null): Promise<boolean> {
   const user = authKey ? await cachedUserAddons(authKey).catch(() => [] as Addon[]) : [];
-  return [...user, ...localAddons()].some(isMetaAddon);
+  return filterAdultAddons([...user, ...localAddons()]).some(isMetaAddon);
 }
 
 function isCinemeta(addon: Addon): boolean {
@@ -230,7 +231,11 @@ async function fetchAddonMeta(
     if (!res.ok) return undefined;
     const json = (await res.json()) as { meta?: Meta };
     const value = json.meta;
-    return value && typeof value.id === "string" && value.id && typeof value.name === "string"
+    return value &&
+      adultMetaVisible(value) &&
+      typeof value.id === "string" &&
+      value.id &&
+      typeof value.name === "string"
       ? value
       : null;
   } catch {

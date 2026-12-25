@@ -15,6 +15,7 @@ const { bindAccount } = await import("@/lib/profile-sync/revs");
 const { parseDocKey } = await import("@/lib/profile-sync/sections");
 const { loadSecrets } = await import("@/lib/secret-store");
 const { useSettings } = await import("@/lib/settings");
+const { sectionsForPatch } = await import("@/lib/settings-sync/dirty");
 const { loadEffective } = await import("@/lib/settings/profile-store");
 const { SettingsProfileBridge } = await import("@/lib/settings-profile-bridge");
 const { themeKvDelete, themeKvGet, themeKvPut } = await import("@/lib/theme-storage");
@@ -68,12 +69,13 @@ async function household(t: TestContext, before = () => {}) {
   };
 }
 
-/** The layouts that wait to be sent to a Harbor account. */
+/** The layouts that wait to be sent to a Harbor account: they travel with the other settings. */
+const [LAYOUT] = sectionsForPatch({ homeRows: undefined });
 const queued = () =>
   queueEntries()
     .map(({ key }) => parseDocKey(key)!)
-    .filter(({ section }) => section === "home")
-    .map(({ section, scope }) => `${section}@${scope}`);
+    .filter(({ section }) => section === LAYOUT)
+    .map(({ scope }) => `home@${scope}`);
 
 test("a setting that takes a while is saved for who made it", async (t) => {
   const home = await household(t);

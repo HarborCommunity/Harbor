@@ -1,4 +1,10 @@
 const settingsRefinements: Record<string, string> = {
+  "Answer three questions to turn off the adult content filter.":
+    "أجب عن ثلاثة أسئلة لإيقاف فلتر المحتوى للبالغين.",
+  "Hides adult content and prevents adult addons and plugins from running. On by default.":
+    "يخفي المحتوى المخصّص للبالغين ويمنع تشغيل الإضافات والمكوّنات الإضافية المخصّصة لهم. هذا الخيار مفعّل تلقائيًا.",
+  "Turn off Hide adult content in Settings to install this addon.":
+    "لتثبيت هذه الإضافة، أوقف خيار «إخفاء المحتوى للبالغين» في الإعدادات.",
   "Lock controls": "قفل عناصر التحكم",
   "Change these in Settings.": "يمكنك تغيير ذلك من الإعدادات.",
   "Hide shortcut in tooltip": "إخفاء الاختصار في التلميح",
@@ -436,7 +442,8 @@ const settingsRefinements: Record<string, string> = {
   "Play a trailer in the featured area after a short pause.":
     "شغّل مقطعًا دعائيًا في المنطقة المميّزة بعد انتظار قصير.",
   "Play preview": "تشغيل المعاينة",
-  "Playback and navigation preferences stay as they are.": "تبقى تفضيلات التشغيل والتنقل كما هي.",
+  "settings.hotkeys.resetEffects":
+    "ستعود الاختصارات إلى إعداداتها الافتراضية، وستظهر الاختصارات المخفية مجددًا في تلميحات الأدوات المفعّلة.",
   "Playback buffering": "التخزين المؤقت للتشغيل",
   "Playback controls": "عناصر التحكم بالتشغيل",
   "Please check the details you entered and try again.":
@@ -751,8 +758,8 @@ const settingsRefinements: Record<string, string> = {
   "Your session expired. Sign in again.": "انتهت صلاحية جلستك. سجّل الدخول مجددًا.",
   "Your sign-in, the services that track what you watch, and your relay.":
     "تسجيل دخولك وخدمات تتبّع مشاهداتك ومرحل الاتصال الخاص بك.",
-  "Your {n} custom shortcuts will return to their defaults.":
-    "ستعود اختصاراتك المخصصة وعددها {n} إلى إعداداتها الافتراضية.",
+  "settings.hotkeys.resetCounts":
+    "الاختصارات المخصّصة ({bindings}) · تلميحات الاختصارات المخفية ({hints})",
   code: "الكود",
   "each poster": "كل ملصق",
   "on hover": "عند تمرير المؤشر",
@@ -858,6 +865,12 @@ const settingsRefinements: Record<string, string> = {
   "These computers paired with this Harbor and can send it titles with Play on.":
     "اقترنت هذه الحواسيب مع Harbor هذا ويمكنها إرسال عناوين إليه عبر Play on.",
   "No computer has paired with this Harbor yet.": "لم يقترن أي حاسوب مع Harbor هذا بعد.",
+  "Review theme script": "مراجعة البرنامج النصي للمظهر",
+  "{name} includes JavaScript.": "يتضمن {name} كود JavaScript.",
+  "Import with script off": "استيراد مع تعطيل البرنامج النصي",
+  "Import and run script": "استيراد وتشغيل البرنامج النصي",
+  "Harbor blocked this script because the theme contains unsafe code.":
+    "حظر Harbor هذا البرنامج النصي لأن المظهر يحتوي على كود غير آمن.",
   "This theme's script is turned off": "البرنامج النصي لهذا المظهر متوقف",
   "This theme's script is running": "البرنامج النصي لهذا المظهر يعمل",
   "Theme scripts get full access to Harbor and your files. Only run a script from a theme you trust.":

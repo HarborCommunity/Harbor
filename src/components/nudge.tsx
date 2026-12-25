@@ -27,7 +27,10 @@ export function TmdbNudge() {
   if (!shown) return null;
 
   return (
-    <div className="group animate-nudge-in flex items-center gap-4 rounded-2xl border border-edge-soft bg-elevated/95 px-5 py-4 backdrop-blur-md shadow-[0_18px_50px_-20px_rgba(0,0,0,0.6)]">
+    <div
+      data-tmdb-nudge
+      className="group animate-nudge-in flex items-center gap-4 rounded-2xl border border-edge-soft bg-elevated/95 px-5 py-4 backdrop-blur-md shadow-[0_18px_50px_-20px_rgba(0,0,0,0.6)]"
+    >
       <img
         src={tmdbLogo}
         alt="TMDB"
@@ -43,6 +46,7 @@ export function TmdbNudge() {
         </p>
       </div>
       <button
+        data-tmdb-setup
         onClick={() => openSettings("library", "providers", "Metadata providers")}
         className="flex h-9 items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-semibold text-canvas transition-transform hover:scale-[1.03] active:scale-[0.97]"
       >
@@ -50,6 +54,7 @@ export function TmdbNudge() {
         <ArrowRight size={13} strokeWidth={2.6} className="dir-icon" />
       </button>
       <button
+        data-tmdb-dismiss
         onClick={() => dismiss(refused ? REFUSED : MISSING)}
         aria-label={t("Dismiss")}
         className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-subtle transition-colors hover:bg-raised hover:text-ink"

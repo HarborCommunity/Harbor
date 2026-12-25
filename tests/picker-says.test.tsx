@@ -13,7 +13,7 @@ const { TierStrip } = await import("@/views/play-picker/tier-strip");
 const { SourceDrawer } = await import("@/views/play-picker/source-drawer");
 const { HiddenSources } = await import("@/views/play-picker/hidden-sources");
 const { AutoPlayTransition } = await import("@/views/play-picker/auto-play-transition");
-const { CompanionProfilesProvider } = await import("@/lib/profiles");
+const { ProfilesProvider } = await import("@/lib/profiles");
 const { PickerEmptyLadder } = await import("@/views/play-picker/picker-empty-ladder");
 
 const none = () => {};
@@ -206,9 +206,9 @@ test("with an add-on that is down or silent, nothing says that there are no sour
 test("that Harbor waits for an add-on is said only after a moment", async (t) => {
   stopClock(t, window);
   await shown(
-    <CompanionProfilesProvider>
+    <ProfilesProvider>
       <AutoPlayTransition meta={FILM} resolving={false} waitingFor="Comet" onCancel={none} />
-    </CompanionProfilesProvider>,
+    </ProfilesProvider>,
     async () => {
       assert.doesNotMatch(words(), /Comet|Keeping/);
       await act(() => t.mock.timers.tick(900));

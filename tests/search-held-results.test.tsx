@@ -72,6 +72,11 @@ function mountPanel(t: TestContext) {
     "@/lib/view": { useView: () => ({ topPath: "home" }) },
     "@/lib/i18n": { useT: () => (key: string) => key },
     "@/lib/keyboard-navigation": { tvFocus: () => {} },
+    "@/lib/back-intercept": { pushBackHandler: () => () => {} },
+    "@/lib/platform": { isMobilePhoneLayout: () => false },
+    "./result-list": {
+      RestoringResults: ({ children }: { children: ReactElement }) => children,
+    },
     "@/lib/anime-detect": { warmAnimeResolution: () => {} },
     "@/lib/profiles": { useProfiles: () => ({ activeProfile: null }) },
     "@/lib/settings": { useSettings: () => ({ settings: { aiSearchKey: "", aiGroqKey: "" } }) },

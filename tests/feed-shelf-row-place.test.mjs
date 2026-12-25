@@ -5,7 +5,19 @@ import { loadModule, readSource } from "../scripts/benchmark-discover.mjs";
 const jsx = (type, props) => ({ type, props });
 const Row = () => null;
 const { FeedShelf } = loadModule(readSource("src/components/feed-shelf.tsx"), {
+  react: {
+    createContext: (value) => ({ value, Provider: () => null }),
+    useContext: ({ value }) => value,
+    useState: (value) => [value, () => {}],
+  },
   "react/jsx-runtime": { jsx, jsxs: jsx },
+  "@/lib/settings": { useSettings: () => ({ settings: { cardTitleScale: 1 } }) },
+  "@/lib/theme-auth": {},
+  "@/lib/scene/scene-page": {},
+  "@/themes/harbor/spotlight-row": { withSpotlight: (_on, metas, card) => metas.map(card) },
+  "./catalog/catalog-faces": { FeedFaces: { value: null } },
+  "./catalog/catalog-rows": {},
+  "./poster-title": { posterTitleHeight: () => 36 },
   "./pick-card": { PickCard: () => null },
   "./row": { Row, RowSkeletonCard: () => null, usePosterRow: () => ({ shape: "portrait" }) },
 });

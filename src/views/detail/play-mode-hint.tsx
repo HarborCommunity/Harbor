@@ -1,8 +1,12 @@
 import { X } from "lucide-react";
+import { useEffect } from "react";
 import { useOnboarding } from "@/lib/onboarding";
 import { useSettings } from "@/lib/settings";
 import { useView } from "@/lib/view";
 import { useT } from "@/lib/i18n";
+import { isTvBuild } from "@/lib/platform";
+
+const TV_HINT_MS = 9000;
 
 function usePlayModeHint() {
   const { settings } = useSettings();
@@ -32,6 +36,15 @@ export function PlayModeTip() {
   const t = useT();
   const { openSettings } = useView();
   const { visible, close } = usePlayModeHint();
+  const { dismiss } = useOnboarding();
+
+  // A remote does not get to the close button.
+  useEffect(() => {
+    if (!visible || !isTvBuild()) return;
+    const timer = window.setTimeout(() => dismiss("play-mode-hint"), TV_HINT_MS);
+    return () => window.clearTimeout(timer);
+  }, [visible, dismiss]);
+
   if (!visible) return null;
   return (
     <div className="animate-nudge-in relative -mb-8 mt-4 flex w-[320px] max-w-full items-start gap-3 rounded-2xl border border-edge-soft bg-elevated/95 px-4 py-3.5 backdrop-blur-md shadow-[0_18px_50px_-20px_rgba(0,0,0,0.65)]">

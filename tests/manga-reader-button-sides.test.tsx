@@ -82,6 +82,9 @@ const known: Record<string, unknown> = {
   "./manga-reader/reader-background": { useMangaReaderBackground: () => ({}) },
   "./manga-reader/use-remote-manga-upscale": { useRemoteMangaUpscale: () => ({}) },
   "./manga-reader/hooks/use-reader-progress": { useReaderProgress: () => nothing },
+  "./manga-reader/hooks/use-reader-chrome": {
+    useReaderChrome: () => ({ chromeOpen: true, showChrome: nothing }),
+  },
   "./manga-reader/smart-book-flip": { SmartBookFlip: Book },
   "./manga-reader/book-view": { BookFlip: Book },
 };

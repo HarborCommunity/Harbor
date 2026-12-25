@@ -79,7 +79,11 @@ async function fixture(remembered = true, savedSubtitle?: subtitleChoice.Playbac
     },
     "@/lib/subtitles/language": language,
     "@/lib/subtitles/fetch-into-player": {},
-    "@/lib/subtitles/provider-label": { subtitleStreamDescriptor: () => null },
+    "@/lib/subtitles/provider-label": {
+      subtitleStreamDescriptor: () => null,
+      subtitleStreamFilename: () => undefined,
+    },
+    "@/lib/subtitles/file-hints": { subtitleFileQuery: () => ({}) },
     "@/components/player/subtitle-menu/subtitle-search-store": { publishSubtitleSearch() {} },
     "@/components/player/subtitle-menu/subtitle-context-store": { publishSubtitleContext() {} },
     "@/lib/player-prefs": { readPlayerPrefs: () => ({ audioLang: "eng", subsOff: true }) },

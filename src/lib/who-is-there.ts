@@ -1,4 +1,4 @@
-import { createElement, useSyncExternalStore, type ComponentType } from "react";
+import { createElement, useSyncExternalStore, type ComponentType, type ReactElement } from "react";
 import { whoIsThere } from "@/lib/active-profile-id";
 
 const PERSON_EVENTS = [
@@ -34,7 +34,7 @@ export function useWhoIsThere(): string {
 /** A page that begins anew for everybody: what one opened or chose there is not for the next one. */
 export function ofEachPerson<Props extends object>(
   Page: ComponentType<Props>,
-): ComponentType<Props> {
+): (props: Props) => ReactElement {
   return function OfEachPerson(props) {
     return createElement(Page, { ...props, key: useWhoIsThere() });
   };

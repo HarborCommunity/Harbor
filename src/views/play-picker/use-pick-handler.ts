@@ -1,5 +1,10 @@
-import { selectionContextForMetaType } from "@/lib/streams/selection";
-import { playbackEpisodeSpan, verifiedPlaybackFileName } from "@/lib/streams/episode-file";
+import { selectionContextForMetaType, selectionForRestoredStream } from "@/lib/streams/selection";
+import {
+  playbackEpisodeSpan,
+  restoredSelectionCoversEpisode,
+  verifiedPlaybackFileName,
+} from "@/lib/streams/episode-file";
+import { playbackFileHints } from "@/lib/subtitles/file-hints";
 import { isLivePlaybackSrc } from "@/lib/player/live-src";
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import type { Meta } from "@/lib/cinemeta";
@@ -88,6 +93,7 @@ export function usePickHandler({
   debrids,
   isCached,
   seasonLock,
+  keepSeasonLock,
   p2pAutoConsent,
   streamMode,
   inSession,
@@ -120,6 +126,8 @@ export function usePickHandler({
   debrids: DebridStore[];
   isCached: (s: ScoredStream) => boolean;
   seasonLock: boolean;
+  /** Asked when a stream started by itself. True leaves the season's kept source as it is. */
+  keepSeasonLock?: (stream: ScoredStream) => boolean;
   p2pAutoConsent: boolean;
   streamMode: "both" | "addons" | "p2p";
   inSession: boolean;
@@ -257,7 +265,16 @@ export function usePickHandler({
         ? { season: episode.season ?? null, episode: episode.episode ?? null }
         : undefined;
       const allowP2pFallback = streamMode !== "addons" || !!stream.infoHash;
-      const selection = selectionContextForMetaType(meta.type, stream, hint);
+      const restoredSelection = selectionForRestoredStream(
+        continuation?.source?.selection,
+        stream,
+        undefined,
+        hint,
+      );
+      const selection =
+        restoredSelection && restoredSelectionCoversEpisode(restoredSelection, hint)
+          ? restoredSelection
+          : selectionContextForMetaType(meta.type, stream, hint);
       const r = await resolveStream(
         stream,
         debrids,
@@ -463,6 +480,7 @@ export function usePickHandler({
           audioLanguages: stream.audioLanguages ?? null,
           bingeGroup: stream.behaviorHints?.bingeGroup ?? null,
           size: stream.size ?? null,
+          ...playbackFileHints(stream, r.data),
           cachedSlugs: Object.entries(stream.cached ?? {})
             .filter(([, v]) => v === true)
             .map(([k]) => k),
@@ -492,7 +510,8 @@ export function usePickHandler({
             .map(([k]) => k),
         };
         savePlayback(meta.id, entry, episode?.season, episode?.episode);
-        if (seasonLock && episode) {
+        // A stream that started by itself replaces the kept source only when the lock lets it go.
+        if (seasonLock && episode && !(autoPickRef.current && keepSeasonLock?.(stream))) {
           const animeId = /^(kitsu|mal|anilist|anidb):/.test(meta.id);
           saveSeasonLock(meta.id, entry, animeId ? null : (episode.season ?? null), animeId);
         }

@@ -34,6 +34,9 @@ test("a gamepad leads through the pages unless a film has Harbor's window", asyn
           return () => {};
         },
       },
+      "@/lib/remote/inject-host-nav": {
+        injectHostNav: (way: string) => heard.push(`page: ${way}`),
+      },
       "@/lib/tauri-unlisten": { makeSafeTauriUnlisten: (off: unknown) => off },
       "@/lib/player/docked-navigation": dock,
       "@/lib/settings": { useSettings: () => ({ settings }) },
@@ -50,6 +53,8 @@ test("a gamepad leads through the pages unless a film has Harbor's window", asyn
     {
       window: {
         __TAURI_INTERNALS__: {},
+        addEventListener() {},
+        removeEventListener() {},
         dispatchEvent: (event: Event) => {
           if (event instanceof Key && event.type === "keydown") heard.push(`film: ${event.key}`);
         },

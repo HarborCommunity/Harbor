@@ -1,3 +1,4 @@
+import { isTvBuild } from "@/lib/platform";
 import { Star } from "lucide-react";
 import { Facts } from "@/components/facts";
 import { Play } from "@/components/icons/play-filled";
@@ -31,7 +32,10 @@ export function TopMatch({
   };
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-edge-soft bg-elevated">
+    <section
+      data-search-top-match
+      className="overflow-hidden rounded-2xl border border-edge-soft bg-elevated"
+    >
       <div
         onContextMenu={(event) => open(event, { kind: "meta", meta: match.meta })}
         className="group relative flex w-full items-center gap-5 p-4 text-start transition-colors duration-150 hover:bg-raised has-[>button:active]:scale-[0.997]"
@@ -44,8 +48,12 @@ export function TopMatch({
           aria-label={t("Open {name}", { name: match.meta.name })}
           className="absolute inset-0 z-[1]"
         />
-        <div className="relative aspect-[2/3] w-[104px] shrink-0 overflow-hidden rounded-xl ring-1 ring-edge-soft">
+        <div
+          data-search-result-image
+          className="relative aspect-[2/3] w-[104px] shrink-0 overflow-hidden rounded-xl ring-1 ring-edge-soft"
+        >
           <ResultPoster
+            width={isTvBuild() ? 104 : undefined}
             id={match.meta.id}
             type={match.meta.type}
             poster={match.meta.poster}
@@ -76,12 +84,16 @@ export function TopMatch({
           {synopsis && (
             <p
               dir="auto"
+              data-search-result-summary
               className="mt-2 line-clamp-2 max-w-[64ch] text-[13px] leading-relaxed text-ink-muted"
             >
               {synopsis}
             </p>
           )}
-          <div className="pointer-events-none relative z-[2] mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2 [&_button]:pointer-events-auto">
+          <div
+            data-search-result-awards
+            className="pointer-events-none relative z-[2] mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2 [&_button]:pointer-events-auto"
+          >
             <AwardChips
               meta={match.meta}
               imdbId={match.meta.id.startsWith("tt") ? match.meta.id : null}
@@ -102,7 +114,10 @@ export function TopMatch({
           </div>
         </div>
 
-        <div className="me-1 inline-flex h-10 shrink-0 items-center gap-2 self-center rounded-full bg-ink px-5 text-[13.5px] font-semibold text-canvas transition-opacity group-hover:opacity-90">
+        <div
+          data-search-result-action
+          className="me-1 inline-flex h-10 shrink-0 items-center gap-2 self-center rounded-full bg-ink px-5 text-[13.5px] font-semibold text-canvas transition-opacity group-hover:opacity-90"
+        >
           <Play size={14} className="fill-current" strokeWidth={0} />
           {t("Open")}
         </div>

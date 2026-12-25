@@ -127,7 +127,9 @@ export const HarborSpotlightCard = memo(function HarborSpotlightCard({
         e.preventDefault();
         open();
       }}
-      onContextMenu={(e) => openContextMenu(e, { kind: "meta", meta })}
+      onContextMenu={(e) =>
+        openContextMenu(e, { kind: "meta", meta, posterForPicker: poster.defaultSrc })
+      }
       className="group relative isolate flex w-full cursor-pointer items-end overflow-hidden rounded-[14px] bg-elevated text-start [container-type:size]"
       style={CARD_SIZE}
     >

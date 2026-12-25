@@ -62,5 +62,6 @@ for (const page of ["home", "page"] as const) {
 test("a television keeps the hero of its own", () => {
   const { box, logo } = heroOf("home", "data-bp-tv");
   assert.equal(cssValue(rules, box, "height"), undefined);
-  assert.equal(cssValue(rules, logo, "max-height"), undefined);
+  // Its logo has the size of the television's own rule, not the one that follows the hero.
+  assert.equal(cssValue(rules, logo, "max-height"), "clamp(104px, 16.2vh, 188px)");
 });

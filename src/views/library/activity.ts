@@ -15,6 +15,5 @@ export const LIBRARY_ACTIVITY: Record<Tab, string> = {
   anilist: "Browsing their AniList library",
   simkl: "Browsing their Simkl library",
   publicmetadb: "Browsing their PublicMetaDB library",
-  letterboxd: "Browsing their Letterboxd library",
   mal: "Browsing their MyAnimeList library",
 };

@@ -37,11 +37,14 @@ async function withTwoProfiles(
           ],
         }),
       );
+      const durable = evaluateModule("src/lib/durable-store.ts", quietImports({}));
       const { ProfilesProvider, useProfiles } = evaluateModule(
         "src/lib/profiles.tsx",
         quietImports({
-          "./active-profile-id": evaluateModule("src/lib/active-profile-id.ts", {}),
-          "./durable-store": evaluateModule("src/lib/durable-store.ts", quietImports({})),
+          "./active-profile-id": evaluateModule("src/lib/active-profile-id.ts", {
+            "./durable-store": durable,
+          }),
+          "./durable-store": durable,
           "./nuvio/nuvio-client": { loadNuvioState: () => ({ profiles: [] }) },
           "./secret-store": {
             getAllSecrets: () => Object.fromEntries(secrets),

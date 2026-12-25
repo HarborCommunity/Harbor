@@ -43,7 +43,7 @@ async function pages(
   const g = globalThis as Record<string, any>;
   let before: Array<readonly [string, unknown]> = [];
   await withDomPage(async (page) => {
-    let resized = (_: unknown[]) => {};
+    let resized: (entries: unknown[]) => void = () => {};
     const mine = {
       ResizeObserver: class {
         constructor(callback: typeof resized) {

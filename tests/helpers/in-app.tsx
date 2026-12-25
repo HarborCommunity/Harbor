@@ -11,17 +11,13 @@ const { TraktProvider } = await import("@/lib/trakt/provider");
 const { AnilistProvider } = await import("@/lib/anilist/provider");
 const { MalProvider } = await import("@/lib/mal/provider");
 const { SimklProvider } = await import("@/lib/simkl/provider");
-const { LetterboxdProvider } = await import("@/lib/stremboxd/provider");
 
 /** What a window asks of the app around it: the profile, the pages, the search, the accounts. */
 export function inApp(page: ReactNode): ReactNode {
-  const accounts = [
-    TraktProvider,
-    AnilistProvider,
-    MalProvider,
-    SimklProvider,
-    LetterboxdProvider,
-  ].reduceRight((inner, Account) => <Account>{inner}</Account>, page);
+  const accounts = [TraktProvider, AnilistProvider, MalProvider, SimklProvider].reduceRight(
+    (inner, Account) => <Account>{inner}</Account>,
+    page,
+  );
   return (
     <SettingsProvider>
       <ProfilesProvider>

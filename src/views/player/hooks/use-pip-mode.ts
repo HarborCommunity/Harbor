@@ -1,3 +1,4 @@
+import { isAndroid } from "@/lib/platform";
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import type { PlayerBridge } from "@/lib/player/bridge";
 import {
@@ -51,9 +52,6 @@ export function usePipMode(params: {
         try {
           window.dispatchEvent(new Event("resize"));
           window.dispatchEvent(new Event("harbor:mpv-refresh-geom"));
-          void import("@tauri-apps/api/core").then(({ invoke }) =>
-            invoke("hdr_overlay_sync").catch(() => {}),
-          );
         } catch {}
       };
       requestAnimationFrame(fire);
@@ -138,6 +136,12 @@ export function usePipMode(params: {
 
   const togglePipMode = useCallback(async () => {
     const isTauri = "__TAURI__" in window || "__TAURI_INTERNALS__" in window;
+    if (isAndroid() && bridgeRef.current?.capabilities().pictureInPicture) {
+      await bridgeRef.current
+        .requestPiP()
+        .catch((error) => console.warn("[player] PiP unavailable", error));
+      return;
+    }
     if (!isTauri) {
       bridgeRef.current?.requestPiP();
       return;

@@ -2,6 +2,9 @@ import discoverWords from "./zh/discover-words";
 import playerWords from "./zh/player-words";
 import pickerWords from "./zh/picker-words";
 import sourceFailure from "./zh/source-failure";
+import accountSync from "./zh/account-sync";
+import letterboxd from "./zh/letterboxd";
+import profilePrivacy from "./zh/profile-privacy";
 import readerTools from "./zh/reader-tools";
 import seekSteps from "./zh/seek-steps";
 import searchShortcuts from "./zh/search-shortcuts";
@@ -9,12 +12,14 @@ import torboxLibrary from "./zh/torbox-library";
 import noSources from "./zh/no-sources";
 import libraryDetails from "./zh/library-details";
 import episodeHeatmap from "./zh/episode-heatmap";
+import screensaver from "./zh/screensaver";
 import reviews from "./zh/reviews";
 import personWords from "./zh/person-words";
 import simklRemoval from "./zh/simkl-removal";
 import listRemoval from "./zh/list-removal";
 import playOrders from "./zh/play-orders";
 import pickerModern from "./zh/picker-modern";
+import androidConnect from "./zh/android-connect";
 import hdrAuto from "./zh/hdr-auto";
 import gameRomLibrary from "./zh/game-rom-library";
 import gameNotes from "./zh/game-notes";
@@ -137,6 +142,7 @@ const zh: Record<string, string> = {
   ...torboxLibrary,
   ...noSources,
   ...libraryDetails,
+  ...screensaver,
   ...torrentDialog,
   "nav.games": "游戏",
   "games.explore": "探索",
@@ -394,6 +400,7 @@ const zh: Record<string, string> = {
   ...playOrders,
   ...pickerModern,
   ...hdrAuto,
+  ...androidConnect,
   ...reviews,
   ...personWords,
   ...simklRemoval,
@@ -460,6 +467,9 @@ const zh: Record<string, string> = {
   ...pickerWords,
   ...awardWords,
   ...sourceFailure,
+  ...profilePrivacy,
+  ...letterboxd,
+  ...accountSync,
 };
 
 export default zh;

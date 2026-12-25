@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { setItemWithRecovery, freeStorageSpace } from "@/lib/storage-recovery";
+import { durableRemoveItem } from "@/lib/durable-store";
+import { setItemWithRecovery } from "@/lib/storage-recovery";
 import { accountScope, accountsHere, subscribeAuthor } from "@/lib/theme-auth";
 import type { MyRating } from "./types";
 
@@ -95,14 +96,10 @@ function write(map: RatingMap): boolean {
   if (!key) return true;
   const taken = mayTakeOldList() ? oldListKey() : null;
   const payload = JSON.stringify(map);
-  let persisted = setItemWithRecovery(key, payload);
-  if (!persisted) {
-    freeStorageSpace();
-    persisted = setItemWithRecovery(key, payload);
-  }
+  const persisted = setItemWithRecovery(key, payload);
   if (persisted) {
     memoryFallback.delete(key);
-    if (taken) localStorage.removeItem(taken);
+    if (taken) durableRemoveItem(taken);
   } else {
     memoryFallback.set(key, map);
     console.warn("[ratings] localStorage exhausted, holding ratings in memory only");

@@ -2,6 +2,9 @@ import discoverWords from "./tr/discover-words";
 import playerWords from "./tr/player-words";
 import pickerWords from "./tr/picker-words";
 import sourceFailure from "./tr/source-failure";
+import accountSync from "./tr/account-sync";
+import letterboxd from "./tr/letterboxd";
+import profilePrivacy from "./tr/profile-privacy";
 import readerTools from "./tr/reader-tools";
 import seekSteps from "./tr/seek-steps";
 import searchShortcuts from "./tr/search-shortcuts";
@@ -9,12 +12,14 @@ import torboxLibrary from "./tr/torbox-library";
 import noSources from "./tr/no-sources";
 import libraryDetails from "./tr/library-details";
 import episodeHeatmap from "./tr/episode-heatmap";
+import screensaver from "./tr/screensaver";
 import reviews from "./tr/reviews";
 import personWords from "./tr/person-words";
 import simklRemoval from "./tr/simkl-removal";
 import listRemoval from "./tr/list-removal";
 import playOrders from "./tr/play-orders";
 import pickerModern from "./tr/picker-modern";
+import androidConnect from "./tr/android-connect";
 import hdrAuto from "./tr/hdr-auto";
 import gameRomLibrary from "./tr/game-rom-library";
 import gameNotes from "./tr/game-notes";
@@ -136,6 +141,7 @@ const tr: Record<string, string> = {
   ...torboxLibrary,
   ...noSources,
   ...libraryDetails,
+  ...screensaver,
   ...torrentDialog,
   "nav.games": "Oyunlar",
   "games.explore": "Keşfet",
@@ -401,6 +407,7 @@ const tr: Record<string, string> = {
   ...playOrders,
   ...pickerModern,
   ...hdrAuto,
+  ...androidConnect,
   ...reviews,
   ...personWords,
   ...simklRemoval,
@@ -472,6 +479,9 @@ const tr: Record<string, string> = {
   ...pickerWords,
   ...awardWords,
   ...sourceFailure,
+  ...profilePrivacy,
+  ...letterboxd,
+  ...accountSync,
 };
 
 export default tr;

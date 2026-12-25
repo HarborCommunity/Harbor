@@ -89,6 +89,8 @@ async function withThemeChrome(high: number, run: (page: Page) => Promise<void>)
         subscribeStatus: () => nothing,
       },
       "@/lib/social/unread-bridge": { getUnreadCount: () => 0, subscribeUnread: () => nothing },
+      "@/lib/platform": { isTvBuild: () => false },
+      "@/lib/custom-themes": { subscribeCustomThemes: () => nothing },
       "@/lib/theme": { activeLayout: () => "custom" },
       "@/lib/theme-markup-calls": blank,
       "@/lib/theme-preview": { useThemePreview: nothing },

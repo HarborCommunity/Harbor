@@ -29,6 +29,7 @@ const load = (file) => {
       resolveTrailerQuality: () => null,
     },
     "@/lib/trailer-resolver": { resolveTrailerCandidates: async () => [] },
+    "./result-list": { ResultList: ({ children }) => children },
     "@/lib/i18n": { useT: () => (key) => key },
     "@/lib/imdb-rating": { useImdbRating: () => null },
     "@/lib/providers/omdb": { useOmdbScores: () => null, omdbPrefetch() {} },

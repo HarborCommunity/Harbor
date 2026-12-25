@@ -23,7 +23,10 @@ function openSearch(open: boolean) {
 const everywhere: Record<string, unknown> = {
   "react-dom": reactDom,
   "@/lib/i18n": { useT: () => (text: string) => text, isRtl: () => false, useUiLanguage: nothing },
-  "@/lib/view": { useView: () => ({ openMeta: noop, openPicker: noop }) },
+  "@/lib/view": {
+    useView: () => ({ openMeta: noop, openPicker: noop }),
+    useViewActions: () => ({ openMeta: noop, openPicker: noop }),
+  },
   "@/lib/visibility": {
     observe: () => noop,
     usePageVisible: () => true,
@@ -69,6 +72,10 @@ const imports = new Proxy(everywhere, {
 });
 
 everywhere["@/lib/page-in-sight"] = evaluateModule("src/lib/page-in-sight.ts", imports);
+everywhere["./anime-hero/slide-window"] = evaluateModule(
+  "src/components/anime-hero/slide-window.ts",
+  imports,
+);
 everywhere["@/lib/manga/universes"] = evaluateModule("src/lib/manga/universes.ts", imports);
 everywhere["./use-hero-shuffle"] = evaluateModule("src/views/games/use-hero-shuffle.ts", imports);
 
@@ -105,7 +112,11 @@ const matches = films.map(({ id }) => ({
 }));
 
 const pictures: [file: string, part: string, props: Record<string, unknown>][] = [
-  ["components/anime-hero.tsx", "AnimeHero", { slides: films, topPicks: films }],
+  [
+    "components/anime-hero.tsx",
+    "AnimeHero",
+    { slides: films, topPicks: films, trendingSource: () => "" },
+  ],
   ["components/cinema-hero.tsx", "CinemaHero", { slides: films, eyebrow: "" }],
   ["components/featured-banner.tsx", "FeaturedBanner", { items: films }],
   ["components/hero-carousel.tsx", "HeroCarousel", { slides: films.map((meta) => ({ meta })) }],

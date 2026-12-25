@@ -153,6 +153,8 @@ export function EpisodeDetailView({
 
   const background =
     getImageUrl(episodeData?.stillPath, "original") ?? seriesMeta?.background ?? undefined;
+  const overview = episodeData?.overview?.trim() || playback?.episode.overview;
+  const runtime = episodeData?.runtime || playback?.episode.runtime;
 
   // Episode rating: hosted IMDb → OMDB (via episode IMDb ID) → TMDB vote_average → none
   const episodeRating =
@@ -225,7 +227,10 @@ export function EpisodeDetailView({
     return (
       <main className="absolute inset-0 z-30 overflow-y-auto bg-canvas">
         <section className="relative">
-          <div className="relative h-[78vh] min-h-[640px] animate-pulse overflow-hidden bg-elevated">
+          <div
+            data-episode-detail-loading
+            className="relative h-[78vh] min-h-[640px] animate-pulse overflow-hidden bg-elevated"
+          >
             <div className="absolute inset-0 flex items-center justify-center">
               <div className="flex flex-col items-center gap-4">
                 <div className="h-8 w-8 animate-spin rounded-full border-2 border-ink-muted border-t-transparent" />
@@ -239,9 +244,14 @@ export function EpisodeDetailView({
   }
 
   return (
-    <main ref={scrollRef} className="absolute inset-0 z-30 overflow-y-auto bg-canvas">
+    <main
+      ref={scrollRef}
+      data-episode-detail
+      className="absolute inset-0 z-30 overflow-y-auto bg-canvas"
+    >
       <section className="relative">
         <div
+          data-episode-detail-hero
           data-tauri-drag-region
           className="harbor-bleed-stremio relative h-[78vh] min-h-[640px] overflow-hidden"
         >
@@ -257,7 +267,7 @@ export function EpisodeDetailView({
           <div className="absolute inset-0 bg-gradient-to-t from-canvas via-canvas/55 via-45% to-transparent" />
           <div className="absolute inset-0 bg-gradient-to-r rtl:bg-gradient-to-l from-canvas/85 via-canvas/35 to-transparent" />
 
-          <div className="absolute inset-x-0 bottom-0 px-12 pb-14">
+          <div data-episode-detail-copy className="absolute inset-x-0 bottom-0 px-12 pb-14">
             <div className="max-w-3xl">
               <button
                 onClick={goBack}
@@ -272,7 +282,10 @@ export function EpisodeDetailView({
                 loading={false}
               />
 
-              <div className="mt-6 flex flex-wrap items-center gap-3 text-[13px] font-medium text-ink-muted">
+              <div
+                data-episode-detail-facts
+                className="mt-6 flex flex-wrap items-center gap-3 text-[13px] font-medium text-ink-muted"
+              >
                 {episodeData.airDate && (
                   <Pill>
                     {t("Aired {date}", {
@@ -280,9 +293,7 @@ export function EpisodeDetailView({
                     })}
                   </Pill>
                 )}
-                {episodeData.runtime && episodeData.runtime > 0 && (
-                  <Pill>{t("{n} min", { n: episodeData.runtime })}</Pill>
-                )}
+                {runtime != null && runtime > 0 && <Pill>{t("{n} min", { n: runtime })}</Pill>}
                 <HeroRatings
                   rating={episodeRating ?? seriesRating}
                   isAnime={false}
@@ -294,7 +305,7 @@ export function EpisodeDetailView({
                 />
               </div>
 
-              <div className="mt-9 flex flex-wrap items-center gap-3">
+              <div data-episode-detail-actions className="mt-9 flex flex-wrap items-center gap-3">
                 <PlayModeHint>
                   <button
                     onClick={handlePlay}
@@ -320,8 +331,8 @@ export function EpisodeDetailView({
         </div>
       </section>
 
-      <div className="flex flex-col gap-16 px-12 pb-24 pt-14">
-        {episodeData.overview && <Synopsis text={episodeData.overview} />}
+      <div data-episode-detail-content className="flex flex-col gap-16 px-12 pb-24 pt-14">
+        {overview && <Synopsis text={overview} />}
 
         {episodeData.guestStars && episodeData.guestStars.length > 0 && (
           <section>
@@ -362,7 +373,10 @@ export function EpisodeDetailView({
                 </button>
               )}
             </div>
-            <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
+            <div
+              data-episode-detail-stills
+              className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4"
+            >
               {episodeData.stills.slice(0, 12).map((still, idx) => (
                 <div
                   key={still.filePath}

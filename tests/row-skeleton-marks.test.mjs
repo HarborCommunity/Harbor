@@ -18,6 +18,7 @@ function loadRow(settings) {
     "react/jsx-runtime": jsx,
     "@/lib/poster-dock": { resetPosterDock: () => {}, updatePosterDock: () => {} },
     "@/lib/visibility": { observeResize: () => () => {}, observeWithin: () => () => {} },
+    "@/lib/platform": { isMobilePhoneLayout: () => false, isTvBuild: () => false },
     "@/lib/scroll-activity": { isScrollActive: () => false },
     "@/lib/settings": { useSettings: () => ({ settings }) },
     "@/lib/i18n": { useT: () => (s) => s, useUiLanguage: () => "en", isRtl: () => false },
@@ -26,6 +27,7 @@ function loadRow(settings) {
     },
     "lucide-react": { ChevronLeft: () => null, ChevronRight: () => null },
     "./nav-arrow": { NavChevron: () => null },
+    "./shelf-heading": { ShelfHeading: () => null },
   };
   const code = ts.transpileModule(
     readFileSync(new URL("../src/components/row.tsx", import.meta.url), "utf8"),
@@ -222,6 +224,7 @@ test("a row marks its track for poster cards that sit in a wrapper", async () =>
             itemMeta: (_list, item) => ({ id: item }),
           },
           "@/lib/view": { useView: () => ({ openCuratedList: () => {} }) },
+          "./feed-shelf": { FeedShelf: ({ fallback }) => fallback() },
           "./row": row,
         }).CuratedListRow,
         { listId: "l" },

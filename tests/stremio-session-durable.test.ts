@@ -245,7 +245,7 @@ test("backups leave out the session mirror like the harbor.auth keys themselves"
       STREMIO_SESSION_SECRET_PREFIX: MIRROR,
     },
     "@/lib/storage-recovery": empty,
-    "@/lib/durable-store": { flushDurableStore: async () => {} },
+    "@/lib/durable-store": { flushDurableStore: async () => {}, durableSnapshot: () => ({}) },
     "@/lib/settings/backup-restore": empty,
     "@/lib/theme-js-consent": { THEME_JS_CONSENT_KEY: "harbor.theme-js-consent.v1" },
     "@/lib/settings/secret-fields": { isSettingsSecretsKey: () => false },

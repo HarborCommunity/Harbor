@@ -27,7 +27,8 @@ export function readSettingsFor(profileId: string): Settings | null {
   if (!store) return null;
   if (profileId === store.activeProfileId()) return store.readActive();
   try {
-    return loadEffective(profileId, hasSharedSettings(profileId) !== false);
+    const linked = hasSharedSettings(profileId);
+    return linked === null ? null : loadEffective(profileId, linked);
   } catch {
     return null;
   }

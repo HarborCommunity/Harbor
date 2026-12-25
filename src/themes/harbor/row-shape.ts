@@ -1,4 +1,4 @@
-import { getThemeById } from "@/lib/theme";
+import { activeCardStyle } from "@/lib/theme";
 
 export type HarborRowShape = "shelf" | "chart" | "spotlight";
 
@@ -38,14 +38,14 @@ export function harborHomeRowShape(key: string, opts?: { numerals?: boolean }): 
 }
 
 /**
- * Harbor's own rows and cards. Off for kids, for TV-style cards and for every theme whose
- * card style is not "harbor" (a lost preset falls back to "flat", as `applyTheme` does).
+ * Harbor's own rows and cards. Off for kids, for TV-style cards, on phone pages and for every theme
+ * whose card style is not "harbor" (`activeCardStyle`).
  */
 export function harborRowsActive(input: {
   preset: string;
   rowCardStyle: string;
   kids: boolean;
 }): boolean {
-  if (input.kids || input.rowCardStyle === "tv" || input.preset === "custom") return false;
-  return getThemeById(input.preset)?.cardStyle === "harbor";
+  if (input.kids || input.rowCardStyle === "tv") return false;
+  return activeCardStyle(input.preset) === "harbor";
 }

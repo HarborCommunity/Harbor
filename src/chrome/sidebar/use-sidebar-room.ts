@@ -1,3 +1,4 @@
+import { usePhonePages } from "@/hooks/use-phone-shell";
 import { useActiveKid } from "@/lib/profiles";
 import { useSettings } from "@/lib/settings";
 import { useThemePreview } from "@/lib/theme-preview";
@@ -15,6 +16,8 @@ export function useSidebarRoom(): {
   const wide = useMediaQuery("(min-width: 1024px)");
   // The Theme Studio puts a draft's card style on the page; the saved theme says nothing about it.
   const drafting = useThemePreview() !== null;
+  // As in useHarborRows: a turned tablet changes its shell, and with it whose menu this is.
+  usePhonePages();
   const harborMenu = !drafting && harborMenuActive({ theme: settings.theme, kid: !!kid });
   return {
     room: sidebarRoom({

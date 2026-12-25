@@ -17,7 +17,14 @@ import {
   STREMIO_SESSION_SECRET_PREFIX,
 } from "@/lib/secret-store";
 import { isRebuildable, setItemWithRecovery } from "@/lib/storage-recovery";
-import { DURABLE_MARKER_KEY, flushDurableStore } from "@/lib/durable-store";
+import {
+  DURABLE_STORE_OWN,
+  durableRemoveItem,
+  durableSnapshot,
+  flushDurableStore,
+  owedDurableKeys,
+  readDurableItem,
+} from "@/lib/durable-store";
 import {
   isSettingsBackupBlob,
   isSettingsKey,
@@ -126,6 +133,7 @@ export const BACKUP_SECTIONS: readonly BackupSection[] = [
     warning: true,
     // What the secret store keeps belongs here as well, see sectionOf.
     patterns: [
+      // Older versions left one behind, and older files still have it.
       "harbor.letterboxd.session.v1",
       "harbor.spotify.",
       "harbor.subsonic.",
@@ -308,7 +316,7 @@ export type Backup = {
 function isPortable(key: string): boolean {
   if (!key.startsWith("harbor.")) return false;
   // Without it, what the restore takes away would come back from user-data.json.
-  if (key === DURABLE_MARKER_KEY) return false;
+  if (key.startsWith(DURABLE_STORE_OWN)) return false;
   // Update enrollment and staged-install state belong to this installation.
   if (key.startsWith("harbor.update.")) return false;
   if (key === "harbor.auth" || key.startsWith("harbor.auth.")) return false;
@@ -324,6 +332,8 @@ function isPortable(key: string): boolean {
   if (key === "harbor.together.clientId") return false;
   // A link back to a watch party on this device, not something to restore elsewhere.
   if (key === "harbor.together.lastRoom") return false;
+  // The launch animation's switch and its hints describe this device (src/lib/boot-splash/).
+  if (key === "harbor.launch-animation.v1" || key === "harbor.boot-hints.v1") return false;
   return true;
 }
 
@@ -452,6 +462,10 @@ export async function buildBackup(
     if (sectionSet && !sectionSet.has(sectionOf(key))) continue;
     const value = localStorage.getItem(key);
     if (value != null) data[key] = value;
+  }
+  for (const [key, value] of Object.entries(durableSnapshot())) {
+    if (!isPortable(key) || (sectionSet && !sectionSet.has(sectionOf(key)))) continue;
+    data[key] = value;
   }
   for (const [key, value] of Object.entries(getAllSecrets())) {
     if (!isPortable(key) || isMusicSignInKey(key)) continue;
@@ -745,7 +759,7 @@ function profileSuffixOf(key: string): string | null {
 /** The people of this PC. While Nuvio is in use, `readAllProfilesIdentity` names those of Nuvio. */
 function profilesHere(): Set<string> {
   try {
-    const { profiles = [] } = JSON.parse(localStorage.getItem(PROFILES_STATE_KEY) ?? "{}");
+    const { profiles = [] } = JSON.parse(readDurableItem(PROFILES_STATE_KEY) ?? "{}");
     return new Set(profiles.map(({ id }: { id: string }) => id));
   } catch {
     return new Set();
@@ -847,10 +861,16 @@ export async function applyBackup(backup: Backup, { withCode = false } = {}): Pr
       [...ALL_SECTION_KEYS].filter((key) => filled.has(key)),
     );
     const stale: string[] = [];
+    const candidates = new Set<string>();
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
+      if (key) candidates.add(key);
+    }
+    // File-only values still owed a restore are part of the store this backup replaces.
+    for (const key of owedDurableKeys()) candidates.add(key);
+    for (const key of candidates) {
       // Themes made here are not in the way of the restored ones.
-      if (!key || !isPortable(key) || key === THEMES_KEY) continue;
+      if (!isPortable(key) || key === THEMES_KEY) continue;
       if (!wipeSections.has(sectionOf(key))) continue;
       // What the backup replaces stays until the replacement has been written.
       const historyBase = MANGA_HISTORY_BUCKET.exec(key)?.[1] ?? key;
@@ -858,7 +878,7 @@ export async function applyBackup(backup: Backup, { withCode = false } = {}): Pr
       if (MANGA_HISTORY_BASE.test(historyBase) && data[historyBase] != null) continue;
       stale.push(key);
     }
-    for (const key of stale) localStorage.removeItem(key);
+    for (const key of stale) durableRemoveItem(key);
     for (const key of Object.keys(getAllSecrets())) {
       if (!isPortable(key) || isMusicSignInKey(key)) continue;
       if (!wipeSections.has(sectionOf(key))) continue;
@@ -881,7 +901,7 @@ export async function applyBackup(backup: Backup, { withCode = false } = {}): Pr
   for (const [k] of entries) {
     if (!MANGA_HISTORY_BASE.test(k) || refused.includes(k)) continue;
     // The complete portable value is now authoritative. Remove obsolete shards.
-    for (let i = 0; i < 32; i++) localStorage.removeItem(`${k}.bucket.${i}`);
+    for (let i = 0; i < 32; i++) durableRemoveItem(`${k}.bucket.${i}`);
   }
   if (refused.includes(PROFILES_STATE_KEY)) throw new Error("Could not restore profile roster");
   const history = refused.find((k) => MANGA_HISTORY_BASE.test(k));
@@ -934,7 +954,8 @@ export async function applyBackup(backup: Backup, { withCode = false } = {}): Pr
     }
   }
   await flushSecrets();
-  await flushDurableStore();
+  const durableFlush = await flushDurableStore();
   await restoreSettingsBackup(backup.data, codeHere, postersHere);
   if (lost.length > 0) throw new Error(`Not restored: ${lost.join(", ")}`);
+  if (durableFlush === "failed") throw new Error("Could not write user-data.json");
 }

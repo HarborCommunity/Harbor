@@ -26,6 +26,7 @@ async function openPicker(account: () => Promise<unknown[]>) {
       recordStremioAddons: (list: unknown[]) => recorded.push(list.length),
       recordNuvioAddons: () => {},
     },
+    "@/lib/addons-store/adult-filter": { filterAdultAddons: (list: unknown) => list },
     "@/lib/addons-store/reorder": { applyOrderToItems: () => {}, loadDisplayOrder: () => [] },
     "@/lib/streams/plugins": {
       loadStreamPlugins: async () => {},
@@ -36,7 +37,7 @@ async function openPicker(account: () => Promise<unknown[]>) {
     },
   });
   const Picker = () => {
-    useAddons("made-up", { tbKey: "a-secret-key" });
+    useAddons("made-up", { tbKey: "a-secret-key", hideContent: {} } as never);
     return null;
   };
   const info = console.info;

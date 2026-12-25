@@ -473,7 +473,7 @@ export function useLocalLibraryReady(): boolean {
 
 let idSetCache: { gen: number; set: Set<string> } | null = null;
 
-function localLibraryIdSet(): Set<string> {
+export function localLibraryIdSet(): ReadonlySet<string> {
   if (idSetCache && idSetCache.gen === generation) return idSetCache.set;
   const out = new Set<string>();
   for (const e of read()) {

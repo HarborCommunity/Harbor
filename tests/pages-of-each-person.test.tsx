@@ -219,7 +219,7 @@ for (const [where, page] of [
 
 const ALL = ["A film", "A series", "A known anime", "An anime"];
 for (const [where, page, hers] of [
-  ["Home", <Home active />, ["A film", "A series"]],
+  ["Home", <Home active />, ALL],
   ["the page with shows", <Shows active />, ["A series"]],
   ["the anime page", <AnimeView active />, ["A known anime", "An anime"]],
   ["the anime page of a TV", <TvAnime />, ["A known anime", "An anime"]],

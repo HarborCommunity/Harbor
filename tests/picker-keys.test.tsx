@@ -50,7 +50,8 @@ shape.getClientRects = function (this: HTMLElement) {
 
 // Load after the DOM globals exist; both touch them on import.
 const { createRoot } = await import("react-dom/client");
-const { takeUpTvFocus, turnTvPage, useKeyboardNavigation } = await import("../src/lib/keyboard-navigation.ts");
+const { takeUpTvFocus, turnTvPage, useKeyboardNavigation } =
+  await import("../src/lib/keyboard-navigation.ts");
 const { oncePerPress, usePickerKeys } = await import("../src/views/play-picker/picker-keys.ts");
 
 let root: Root | null = null;
@@ -309,7 +310,14 @@ function Between({ asked = false }) {
           <button id="ask-1" data-at="100 200 200 40" />
         </div>
       ) : (
-        [0, 1, 2].map((i) => <button key={i} id={`src-${i}`} aria-label="Play" data-at={`100 ${100 + i * 200} 900 150`} />)
+        [0, 1, 2].map((i) => (
+          <button
+            key={i}
+            id={`src-${i}`}
+            aria-label="Play"
+            data-at={`100 ${100 + i * 200} 900 150`}
+          />
+        ))
       )}
     </main>
   );

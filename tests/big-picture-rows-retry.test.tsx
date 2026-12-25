@@ -10,7 +10,13 @@ type Page = { rows: { key: string }[]; hero: unknown[]; loading: boolean; failed
 const film = (id: string) => ({ id, name: id, poster: id, background: id });
 const films = (n: number) => [1, 2, 3, 4].map((i) => film(`${n}${i}`));
 const row = (key: string) => ({ key, type: "movie", name: key, metas: [film(key)] });
-const settings = { tmdbKey: "key", region: "US", homeMode: "", homeRows: {} };
+const settings = {
+  tmdbKey: "key",
+  region: "US",
+  homeMode: "",
+  homeRows: {},
+  hideContent: { adult: false },
+};
 const none = { rows: [], hero: [] };
 
 /** What stands on the page: its rows, or how far it is. */
@@ -122,6 +128,7 @@ const home = (
     ...(more.house ?? household("one")).mocks,
     "@/views/home/home-rows": {
       buildTmdbRows: tmdb.fetch,
+      buildTmdbSpecs: () => [],
       buildCinemetaRows: async () => more.cinemeta ?? none,
       isStreamingServiceRow: () => false,
       mergeRows: (base: unknown[], addons: unknown[]) => [...base, ...addons],
@@ -137,6 +144,7 @@ const home = (
     },
     "@/lib/home-customization": { applyHomeRowCustomization: (rows: unknown[]) => rows },
     "./bp-home-cache": {
+      peekBpHomeCache: () => null,
       bpHomeCacheLoad: async () => saved.at(-1) ?? more.lastTime ?? null,
       bpHomeCacheSave: async (_key: string, built: unknown) => void saved.push(built),
     },
@@ -175,7 +183,7 @@ test("Home keeps the rows of last time when nothing answers", (t) =>
   home(
     t,
     flaky(built([])),
-    { lastTime: { rows: [row("old")], hero: [], own: 1, who: "somebody else" } },
+    { lastTime: { rows: [row("old")], hero: [] } },
     async (visit, saved) => {
       assert.equal(await visit(), "old");
       assert.deepEqual(saved, []);
@@ -318,38 +326,27 @@ test("a changed add-on is asked for at once, also when a row has just failed", (
   });
 });
 
-test("at the next start each person sees only what is theirs of the Home of last time", (t) => {
+test("the Home of last time has the rows everyone gets, and nothing of the add-ons", (t) => {
   const house = household("she");
   const tmdb = flaky(built(["a"]), new Error("offline"));
   const addons = flaky([row("hers")], failing());
-  return home(t, tmdb, { addons, house }, async (visit, _saved, page) => {
+  return home(t, tmdb, { addons, house }, async (visit, saved, page) => {
     assert.equal(await visit(), "a hers");
     t.mock.timers.tick(LATER);
-    page.restart();
-    assert.equal(await visit(), "a hers");
-    house.comes("he");
+    assert.deepEqual(saved.at(-1), { rows: [row("a")], hero: [] });
     page.restart();
     assert.equal(await visit(), "a");
   });
 });
 
-test("a Home of last time that has nothing for this person is not drawn", (t) => {
-  const lastTime = { rows: [row("hers")], hero: [], own: 0, who: "she" };
-  const tmdb = flaky(() => new Promise(() => {}));
-  return home(t, tmdb, { lastTime, house: household("he") }, async (visit) => {
-    assert.equal(await visit(), "loading");
-  });
-});
-
 test("the Home of last time is kept although its rows can fetch more", async () => {
   const more = { ...row("a"), page: 1, hasMore: true, fetcher: async () => [film("b")] };
-  await bpHomeCacheSave("key", { rows: [more], hero: [], own: 1, who: "she" } as never);
+  await bpHomeCacheSave("key", { rows: [more], hero: [] } as never);
   const last = await bpHomeCacheLoad("key");
   assert.deepEqual(
     last?.rows.map((r) => r.key),
     ["a"],
   );
-  assert.deepEqual([last?.own, last?.who], [1, "she"]);
   assert.equal(await bpHomeCacheLoad("another key"), null);
 });
 

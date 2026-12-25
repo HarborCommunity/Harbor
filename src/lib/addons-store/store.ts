@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Addon } from "@/lib/addons";
 import { useAuth, resolveEffectiveStremioAuthKey } from "@/lib/auth";
 import { userAddons } from "@/lib/addons";
 import { fetchInstalledAddons } from "@/lib/addon-store";
-import { listAddons } from "@/lib/providers/stremio-addons";
-import { isAdultText } from "./adult-filter";
+import { isAdultAddon as isAdultCommunityAddon, listAddons } from "@/lib/providers/stremio-addons";
+import { isAdultInstallation } from "./adult-filter";
 import { fetchCommunityAddons, fetchManifest } from "./community";
 import { CURATED_ADDONS, type CuratedEntry } from "./curated";
 import { isNuvioSignedIn, isNuvioProviderActive } from "@/lib/nuvio/nuvio-client";
@@ -111,9 +111,7 @@ export function useAddonsCatalog(adultsAllowed: boolean): {
       for (const a of stremio) addRow(a, "stremio-user");
       for (const a of nuvio) addRow(a, "nuvio-user");
       for (const a of local) addRow(a, "harbor-local");
-      const installedRows = rows
-        .filter((r) => !ALWAYS_HIDDEN_IDS.has(r.manifest?.id ?? ""))
-        .filter((r) => adultsAllowed || !isAdultAddon(r));
+      const installedRows = rows.filter((r) => !ALWAYS_HIDDEN_IDS.has(r.manifest?.id ?? ""));
       if (cancelled) return;
 
       const map = new Map<string, ResolvedAddon>();
@@ -153,7 +151,10 @@ export function useAddonsCatalog(adultsAllowed: boolean): {
         fetchCommunityAddons(),
         listAddons({ limit: 200, sort_by: "stars", order: "desc" })
           .then((r) =>
-            r.addons.map((a): Addon => ({ manifest: a.manifest, transportUrl: a.manifestUrl })),
+            r.addons.map((a): Addon => ({
+              manifest: isAdultCommunityAddon(a) ? { ...a.manifest, adult: true } : a.manifest,
+              transportUrl: a.manifestUrl,
+            })),
           )
           .catch(() => [] as Addon[]),
       ]);
@@ -249,6 +250,7 @@ export function useAddonsCatalog(adultsAllowed: boolean): {
           logo: r.manifest.logo ?? sa.logo,
           description: sa.description ?? r.manifest.description,
           background: r.manifest.background ?? sa.background,
+          adult: r.manifest.adult === true || sa.adult === true,
         };
       }
 
@@ -275,12 +277,6 @@ export function useAddonsCatalog(adultsAllowed: boolean): {
 
       for (const id of ALWAYS_HIDDEN_IDS) map.delete(id);
 
-      if (!adultsAllowed) {
-        for (const [id, r] of map) {
-          if (isAdultAddon(r)) map.delete(id);
-        }
-      }
-
       setById(new Map(map));
       setInstalledIds(installed);
       setInstalledAddons(installedRows);
@@ -289,7 +285,7 @@ export function useAddonsCatalog(adultsAllowed: boolean): {
     return () => {
       cancelled = true;
     };
-  }, [authKey, adultsAllowed, tick, settings.nuvioAddonMode, settings.accountProvider]);
+  }, [authKey, tick, settings.nuvioAddonMode, settings.accountProvider]);
 
   useEffect(() => {
     const onChange = (e: Event) => {
@@ -336,12 +332,26 @@ export function useAddonsCatalog(adultsAllowed: boolean): {
     };
   }, []);
 
-  return { loading, byId, installedIds, installedAddons, refetch: () => setTick((t) => t + 1) };
+  const visibleById = useMemo(
+    () => (adultsAllowed ? byId : new Map([...byId].filter(([, addon]) => !isAdultAddon(addon)))),
+    [adultsAllowed, byId],
+  );
+  const visibleInstalled = useMemo(
+    () =>
+      adultsAllowed ? installedAddons : installedAddons.filter((addon) => !isAdultAddon(addon)),
+    [adultsAllowed, installedAddons],
+  );
+  return {
+    loading,
+    byId: visibleById,
+    installedIds,
+    installedAddons: visibleInstalled,
+    refetch: () => setTick((t) => t + 1),
+  };
 }
 
 export function isAdultAddon(r: ResolvedAddon): boolean {
-  if (r.curated) return r.curated.nsfw === true;
-  return r.manifest?.behaviorHints?.adult === true || isAdultText(r.manifest?.id, r.manifest?.name);
+  return r.curated?.nsfw === true || isAdultInstallation({ ...r, id: r.curated?.id });
 }
 
 function manifestText(r: ResolvedAddon): string {

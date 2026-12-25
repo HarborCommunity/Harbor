@@ -27,6 +27,7 @@ async function row(tst, people) {
     "react/jsx-runtime": require("react/jsx-runtime"),
     "lucide-react": { User: () => null, UserRound: () => null },
     "@/components/nav-arrow": { NavArrow: () => null },
+    "@/components/paced-image": { PacedImage: (props) => React.createElement("img", props) },
     "@/lib/i18n": { isRtl: () => false, useT: () => (key) => key, useUiLanguage: () => "en" },
     "@/lib/horizontal-scroll": { horizontalScrollState: () => ({ position: 0, max: 0 }) },
     "@/lib/view": { useView: () => ({ openPerson: () => {} }) },

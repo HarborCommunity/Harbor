@@ -1,4 +1,10 @@
 const settingsRefinements: Record<string, string> = {
+  "Answer three questions to turn off the adult content filter.":
+    "Answer three questions to turn off the adult content filter.",
+  "Hides adult content and prevents adult addons and plugins from running. On by default.":
+    "Hides adult content and prevents adult addons and plugins from running. On by default.",
+  "Turn off Hide adult content in Settings to install this addon.":
+    "Turn off Hide adult content in Settings to install this addon.",
   "Legacy compatibility option": "Legacy compatibility option",
   "Spooktober banner": "Spooktober banner",
   "Prefer IMDb IDs for anime": "Prefer IMDb IDs for anime",
@@ -439,8 +445,8 @@ const settingsRefinements: Record<string, string> = {
   "Play a trailer in the featured area after a short pause.":
     "Play a trailer in the featured area after a short pause.",
   "Play preview": "Play preview",
-  "Playback and navigation preferences stay as they are.":
-    "Playback and navigation preferences stay as they are.",
+  "settings.hotkeys.resetEffects":
+    "Shortcuts will return to their defaults. Hidden shortcut hints will be shown again in enabled tooltips.",
   "Playback buffering": "Playback buffering",
   "Playback controls": "Playback controls",
   "Please check the details you entered and try again.":
@@ -763,8 +769,7 @@ const settingsRefinements: Record<string, string> = {
   "Your session expired. Sign in again.": "Your session expired. Sign in again.",
   "Your sign-in, the services that track what you watch, and your relay.":
     "Your sign-in, the services that track what you watch, and your relay.",
-  "Your {n} custom shortcuts will return to their defaults.":
-    "Your {n} custom shortcuts will return to their defaults.",
+  "settings.hotkeys.resetCounts": "Custom shortcuts ({bindings}) · Hidden shortcut hints ({hints})",
   code: "code",
   "each poster": "each poster",
   "on hover": "on hover",
@@ -838,6 +843,12 @@ const settingsRefinements: Record<string, string> = {
   "These computers paired with this Harbor and can send it titles with Play on.":
     "These computers paired with this Harbor and can send it titles with Play on.",
   "No computer has paired with this Harbor yet.": "No computer has paired with this Harbor yet.",
+  "Review theme script": "Review theme script",
+  "{name} includes JavaScript.": "{name} includes JavaScript.",
+  "Import with script off": "Import with script off",
+  "Import and run script": "Import and run script",
+  "Harbor blocked this script because the theme contains unsafe code.":
+    "Harbor blocked this script because the theme contains unsafe code.",
   "This theme's script is turned off": "This theme's script is turned off",
   "This theme's script is running": "This theme's script is running",
   "Theme scripts get full access to Harbor and your files. Only run a script from a theme you trust.":

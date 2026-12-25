@@ -63,7 +63,11 @@ export function scrollMemory(window: Window & typeof globalThis) {
     "src/lib/view.tsx",
     {
       app: {
-        useView: () => view,
+        useViewActions: () => view,
+        isTvBuild: () => false,
+        useScenePort: () => {},
+        notePagePosition: () => {},
+        pagePosition: () => "moved",
         useSettings: () => ({ settings: { smoothScroll: false } }),
         useSmoothWheel: () => {},
         noteScrollActivity: () => {},
@@ -75,8 +79,8 @@ export function scrollMemory(window: Window & typeof globalThis) {
         },
       },
     },
-    `import { useEffect, useLayoutEffect } from "react";
-     import { useView, useSettings, useSmoothWheel, noteScrollActivity, entranceShift, ResizeObserver } from "app";
+    `import { useEffect, useLayoutEffect, useRef } from "react";
+     import { useViewActions, isTvBuild, useScenePort, notePagePosition, pagePosition, useSettings, useSmoothWheel, noteScrollActivity, entranceShift, ResizeObserver } from "app";
      ${source.slice(start, end + 2)}`,
   );
   return {

@@ -55,6 +55,11 @@ const AREAS: Record<string, string[]> = {
     "harbor.library.local.removed.v1",
     "harbor.hiddenepisodes.v1",
   ],
+  cwDismissals: [
+    "harbor.cw.dismissed.v1",
+    "harbor.cw.dismissed.private.v1.p1",
+    "harbor.cw.dismissed.private-migrated.v1",
+  ],
   ratings: [
     "harbor.ratings.of.p1.account",
     "harbor.ratings.v1",
@@ -72,9 +77,6 @@ const AREAS: Record<string, string[]> = {
     "harbor.moviewatched.v1.p1.of.account",
     "harbor.watchedFlag.v1.p1",
     "harbor.watchedby.v1",
-    "harbor.cw.dismissed.v1",
-    "harbor.cw.dismissed.private.v1.p1",
-    "harbor.cw.dismissed.private-migrated.v1",
     "harbor.newEpisodes.dismissed.v1",
     "harbor.newEpisodes.dismissed.stremio.p1",
   ],

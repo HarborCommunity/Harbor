@@ -71,6 +71,7 @@ export function sidebarPage(page: SidebarPage = {}) {
     "@/chrome/nav-edit": evaluateModule("src/chrome/nav-edit.tsx", anyOther),
     "@/lib/context-menu": {
       useContextMenu: () => ({ state: page.contextMenu ?? null, open() {} }),
+      useContextMenuActions: () => ({ open() {} }),
     },
     "@/lib/harbor-logo": { useHarborLogo: () => ({ mark: null, wordmark: null }) },
     "@/lib/parental": { useParental: () => ({ locked: false, unlock() {} }) },
@@ -119,6 +120,8 @@ export function sidebarPage(page: SidebarPage = {}) {
   return {
     ...base,
     Sidebar,
+    /** The page that is open. */
+    at: () => view,
     /** How often each place was drawn. */
     drawn,
     go: (next: string) => {

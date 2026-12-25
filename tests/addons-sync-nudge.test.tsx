@@ -33,7 +33,7 @@ const modules: Record<string, unknown> = {
   "react-dom": ReactDOM,
   "react/jsx-runtime": jsx,
   "@/lib/i18n": { useT: () => (key: string) => key },
-  "@/lib/settings": { useSettings: () => ({ settings: {}, update: nothing }) },
+  "@/lib/settings": { useSettings: () => ({ settings: { hideContent: {} }, update: nothing }) },
   "@/lib/auth": { useAuth: () => ({ authKey }) },
   "@/lib/view": { useView: () => ({ addonDetailId: null }), useScrollMemory: nothing },
   "@/lib/session-state": {

@@ -82,6 +82,7 @@ async function shelf(run: (it: Shelf) => Promise<void>) {
         getUpvotedIds: () => new Set(),
         subscribePrefs: listen(onPrefs),
       },
+      "@/lib/platform": { isTvBuild: () => false },
       "@/lib/playback-history": {
         recentlyPlayed: () => ({ ids: watched, titles: new Set() }),
         subscribePlayback: listen(onPlayback),
@@ -111,6 +112,13 @@ async function shelf(run: (it: Shelf) => Promise<void>) {
           [...all.values()].map((entry) => entry.meta).slice(0, limit),
         recordShownPicks: (keys: string[]) => recorded.push(keys),
         scorePick: () => 1,
+        visitPickLists: async (
+          groups: [string, Meta[][]][],
+          visit: (m: Meta, source: string) => void,
+        ) => {
+          for (const [source, lists] of groups)
+            for (const list of lists) for (const m of list) visit(m, source);
+        },
       },
     });
     function Row() {

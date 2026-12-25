@@ -80,6 +80,7 @@ async function rowPage(t: TestContext, rtl: boolean, look: (page: Page) => Promi
       },
       "@/lib/poster-backdrop-expansion": {},
       "@/lib/poster-dock": { resetPosterDock: () => {} },
+      "@/lib/platform": { isMobilePhoneLayout: () => false, isTvBuild: () => false },
       "@/lib/scroll-activity": { isScrollActive: () => false },
       "@/lib/settings": { useSettings: () => ({ settings }) },
       "@/lib/view": {
@@ -98,7 +99,9 @@ async function rowPage(t: TestContext, rtl: boolean, look: (page: Page) => Promi
         },
       },
       "lucide-react": { ChevronLeft: () => null, ChevronRight: () => null },
+      "@/lib/theme": {},
       "./nav-arrow": { NavChevron: () => null },
+      "./shelf-heading": { ShelfHeading: () => null },
     });
     function Shell({ cards, onEndReached, placeholder }: any) {
       useKeyboardNavigation({ wrap: false });

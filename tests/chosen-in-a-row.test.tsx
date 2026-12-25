@@ -43,7 +43,7 @@ for (const [what, file, name] of alone)
       );
     }));
 
-test("the tabs of a folder and of the theme store say which one is chosen", () =>
+test("the tabs of a folder say which one is chosen", () =>
   withDomPage(async ({ document, render }) => {
     const pressed = () =>
       [...document.querySelectorAll("button")].map((b) => b.getAttribute("aria-pressed"));
@@ -51,12 +51,4 @@ test("the tabs of a folder and of the theme store say which one is chosen", () =
     const options = ["a", "b", "c"].map((id) => ({ id, title: id }));
     await render(<Tabs active="b" options={options} onChange={nothing} />);
     assert.deepEqual(pressed(), ["false", "true", "false"]);
-
-    const Store = part(
-      "src/views/settings/theme-panel/custom-themes-section/community-store/market/market-segmented.tsx",
-      "MarketSegmented",
-    );
-    const items = ["a", "b", "c"].map((id) => ({ id, label: id }));
-    await render(<Store active="c" items={items} onSelect={nothing} />);
-    assert.deepEqual(pressed(), ["false", "false", "true"]);
   }));

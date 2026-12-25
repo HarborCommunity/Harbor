@@ -1,3 +1,4 @@
+import { PacedImage } from "@/components/paced-image";
 import { User, UserRound } from "lucide-react";
 import { NavArrow } from "@/components/nav-arrow";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -119,11 +120,9 @@ export function PeopleRow({
             >
               <div className="relative h-[84px] w-[84px] overflow-hidden rounded-full ring-1 ring-edge-soft transition-all duration-200 group-hover:ring-2 group-hover:ring-ink/40 group-active:scale-[0.97]">
                 {p.profile ? (
-                  <img
+                  <PacedImage
                     src={`https://image.tmdb.org/t/p/w185${p.profile}`}
                     alt=""
-                    loading="lazy"
-                    decoding="async"
                     draggable={false}
                     className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.06]"
                   />
@@ -160,6 +159,7 @@ function ArrowButton({
   const rtl = isRtl(useUiLanguage());
   return (
     <NavArrow
+      scrollsRow
       dir={side}
       onClick={onClick}
       label={t((side === "left") !== rtl ? "Scroll left" : "Scroll right")}

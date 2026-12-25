@@ -3,15 +3,15 @@ import test from "node:test";
 import { act } from "./helpers/picker-dom.tsx";
 import { keepsTheKeys, left, named, onTop, openWindow, press } from "./helpers/window-keys.tsx";
 
-const { CompanionProfilesProvider } = await import("@/lib/profiles");
+const { ProfilesProvider } = await import("@/lib/profiles");
 const { AvatarCatalogModal } = await import("@/components/avatar-picker/avatar-catalog-modal");
 
 const none = () => {};
 
 const avatars = (close: () => void) => (
-  <CompanionProfilesProvider>
+  <ProfilesProvider>
     <AvatarCatalogModal current={null} onPick={none} onClose={close} />
-  </CompanionProfilesProvider>
+  </ProfilesProvider>
 );
 
 test("the avatars keep the keys and start on the search", () => keepsTheKeys(avatars, "Search"));

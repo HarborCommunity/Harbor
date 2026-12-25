@@ -31,11 +31,17 @@ function empty(): Store {
 let cache: Store = load();
 
 function load(): Store {
-  const out = empty();
   try {
     const raw = localStorage.getItem(KEY);
-    if (!raw) return out;
-    const parsed = JSON.parse(raw) as unknown;
+    return raw ? parseStore(JSON.parse(raw)) : empty();
+  } catch {
+    return empty();
+  }
+}
+
+function parseStore(parsed: unknown): Store {
+  const out = empty();
+  try {
     if (!parsed || typeof parsed !== "object") return out;
     const p = parsed as Record<string, unknown>;
     for (const page of PAGE_IDS) {
@@ -70,6 +76,16 @@ function clone(): Store {
     shows: [...cache.shows],
     anime: [...cache.anime],
   };
+}
+
+export function readCollectionPages(): Readonly<Store> {
+  return cache;
+}
+
+/** Replaces every page's collection rows with the account's. */
+export function replaceCollectionPages(next: Partial<Store>): void {
+  const parsed = parseStore(next);
+  if (JSON.stringify(parsed) !== JSON.stringify(cache)) commit(parsed);
 }
 
 export function collectionPageIds(page: CollectionRowPage): string[] {

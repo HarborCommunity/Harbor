@@ -59,7 +59,6 @@ test("CW heading opens its shared context menu, copies on demand, and leaves no 
         settings: {
           animeIdentityEnabled: false,
           animeIdentityRepairEnabled: false,
-          rowTitleScale: 1.2,
         },
       }),
     },
@@ -104,13 +103,6 @@ test("CW heading opens its shared context menu, copies on demand, and leaves no 
         }),
       ),
     );
-  // The empty and loading headings stand in for the Row's heading: a theme that sizes row names
-  // (Harbor) finds the same mark and the "Row titles" scale on them.
-  const standInHeading = () => {
-    const h3 = document.querySelector("[data-cw-heading]")?.closest("h3");
-    assert.equal(h3?.classList.contains("harbor-row-heading"), true);
-    assert.equal(h3?.style.getPropertyValue("--row-title-scale"), "1.2");
-  };
   const contextMenu = async (node: Element) => {
     const event = new dom.window.MouseEvent("contextmenu", {
       bubbles: true,
@@ -162,13 +154,24 @@ test("CW heading opens its shared context menu, copies on demand, and leaves no 
       document.querySelector("[data-cw-heading]"),
       "empty-state heading remains actionable",
     );
-    standInHeading();
     await contextMenu(document.querySelector("[data-cw-heading]")!);
     await render([], true);
     assert.ok(document.querySelector("[data-cw-heading]"), "loading heading remains reachable");
-    standInHeading();
     const loadingMenu = await contextMenu(document.querySelector("[data-cw-heading]")!);
     assert.equal(loadingMenu.actions()[0].disabled, true, "do not copy a loading-only snapshot");
+    const focused = document.querySelector<HTMLElement>("[data-cw-heading]")!;
+    focused.focus();
+    await render([{ _id: "tt1234567", type: "series" }]);
+    assert.equal(
+      document.activeElement,
+      focused,
+      "loading preserves keyboard focus when the cards arrive",
+    );
+    assert.equal((await contextMenu(focused)).actions()[0].disabled, false);
+    await render([], false);
+    assert.equal(document.activeElement, focused, "emptying the row preserves its heading");
+    await render([], true);
+    assert.equal(document.activeElement, focused, "refreshing does not reset the focused heading");
   } finally {
     await act(() => root.unmount());
     dom.window.close();

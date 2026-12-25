@@ -13,6 +13,10 @@ const details = (service: ReturnType<typeof flaky>, names = ["a"]) => {
     quietImports({
       "./cache": cacheParts["@/lib/cache"],
       "./recent-failures": cacheParts["@/lib/recent-failures"],
+      "./addons-store/adult-filter": {
+        adultMetaVisible: () => true,
+        filterAdultAddons: (list: unknown) => list,
+      },
       "./addon-store": evaluateModule("src/lib/addon-store.ts", quietImports({})),
       "./safe-fetch": { safeFetch: service.fetch },
       "./metadata-policy": { addonOnlyMetadata: () => true },

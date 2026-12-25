@@ -1,4 +1,10 @@
 const settingsRefinements: Record<string, string> = {
+  "Answer three questions to turn off the adult content filter.":
+    "请回答三个问题以关闭成人内容过滤器。",
+  "Hides adult content and prevents adult addons and plugins from running. On by default.":
+    "隐藏成人内容，并阻止成人内容扩展和插件运行。默认开启。",
+  "Turn off Hide adult content in Settings to install this addon.":
+    "要安装此扩展，请在设置中关闭“隐藏成人内容”。",
   "Lock controls": "锁定控件",
   "Change these in Settings.": "可在设置中更改。",
   "Hide shortcut in tooltip": "在工具提示中隐藏快捷键",
@@ -422,7 +428,8 @@ const settingsRefinements: Record<string, string> = {
   "Picker details": "选择器详情",
   "Play a trailer in the featured area after a short pause.": "短暂停留后，在精选区域播放预告片。",
   "Play preview": "播放预览",
-  "Playback and navigation preferences stay as they are.": "播放和导航偏好保持不变。",
+  "settings.hotkeys.resetEffects":
+    "快捷键将恢复为默认设置。启用工具提示后，之前隐藏的快捷键将重新显示。",
   "Playback buffering": "播放缓冲",
   "Playback controls": "播放控件",
   "Please check the details you entered and try again.": "请检查输入的信息后重试。",
@@ -716,8 +723,7 @@ const settingsRefinements: Record<string, string> = {
   "Your session expired. Sign in again.": "登录会话已过期，请重新登录。",
   "Your sign-in, the services that track what you watch, and your relay.":
     "登录、观看记录服务和中继。",
-  "Your {n} custom shortcuts will return to their defaults.":
-    "你的 {n} 个自定义快捷键将恢复为默认值。",
+  "settings.hotkeys.resetCounts": "自定义快捷键（{bindings} 个）· 已隐藏的快捷键提示（{hints} 个）",
   code: "代码",
   "each poster": "每张海报",
   "on hover": "悬停时",
@@ -790,6 +796,12 @@ const settingsRefinements: Record<string, string> = {
   "These computers paired with this Harbor and can send it titles with Play on.":
     "这些电脑已与此 Harbor 配对，可以通过 Play on 向它发送作品。",
   "No computer has paired with this Harbor yet.": "还没有电脑与此 Harbor 配对。",
+  "Review theme script": "审查主题脚本",
+  "{name} includes JavaScript.": "{name} 包含 JavaScript。",
+  "Import with script off": "导入并禁用脚本",
+  "Import and run script": "导入并运行脚本",
+  "Harbor blocked this script because the theme contains unsafe code.":
+    "此主题包含不安全的代码，Harbor 已阻止运行该脚本。",
   "This theme's script is turned off": "此主题的脚本已关闭",
   "This theme's script is running": "此主题的脚本正在运行",
   "Theme scripts get full access to Harbor and your files. Only run a script from a theme you trust.":

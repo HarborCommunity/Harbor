@@ -27,6 +27,7 @@ function calendar(t: any) {
   };
   const mocks = {
     "@/lib/calendar-core": {},
+    "@/lib/platform": { isTvBuild: () => false },
     "@/lib/i18n": { t: (text: string) => text },
     "@/lib/calendar-library": { fetchLibraryCalendar: month("library") },
     "@/lib/calendar-sources": {

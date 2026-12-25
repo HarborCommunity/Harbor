@@ -207,8 +207,10 @@ test("what one goes on with stays theirs while their history is fetched", async 
     listLocalCw(false, `nuvio-${slot}`).map(({ id, episode }) => [id, episode]);
   const { id } = home.series;
   const item = { _id: id, type: "series", name: id, state: { video_id: `${id}:1:1` } } as never;
-  card(id, 1);
+  // Put away, and then somebody goes on with it on the phone.
   dismissCw(item, null);
+  card(id, 1);
+  await settle();
   home.family.tick(1, `${id}_s1e1`, 0);
   await act(() => void reconcileNuvioWatched(1, { force: true }));
   await settle();
@@ -216,9 +218,11 @@ test("what one goes on with stays theirs while their history is fetched", async 
   home.family.stop(2, "tt7700098_s1e1", 10, 0);
   card("tt7700098", 2);
   await home.choosesTwo();
-  assert.deepEqual(cards(1), [[id, 2]], "the next part");
+  assert.deepEqual(cards(1), [[id, 1]], "it stops when somebody else is there");
   assert.deepEqual(cards(2), [["tt7700098", 1]]);
   await home.oneIsBack();
+  await act(() => reconcileNuvioWatched(1, { force: true }));
+  assert.deepEqual(cards(1), [[id, 2]], "the next part");
   assert.ok(!isCwDismissed(item));
 });
 

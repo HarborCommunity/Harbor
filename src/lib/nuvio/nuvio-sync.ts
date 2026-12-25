@@ -25,7 +25,7 @@ import {
   saveLocalCw,
 } from "@/lib/local-cw";
 import { clearResume, clearResumeBatch, createResumeReader } from "@/lib/resume";
-import { persistCritical, setItemWithRecovery } from "@/lib/storage-recovery";
+import { persistCritical, setItemWithRecovery, writeCacheBestEffort } from "@/lib/storage-recovery";
 import { takingTurns } from "@/lib/in-turn";
 import {
   isNuvioProviderActive,
@@ -43,7 +43,12 @@ import { meta as fetchMeta } from "@/lib/cinemeta";
 import type { Addon } from "@/lib/addons";
 import { fetchManifestAt } from "@/lib/addon-store";
 import { recordNuvioAddons } from "./nuvio-addon-registry";
-import { undismissCw } from "@/lib/cw-dismiss";
+import {
+  cwDismissalCoversEvidence,
+  dismissalAliases,
+  isCwDismissed,
+  undismissCw,
+} from "@/lib/cw-dismiss";
 import { loadStoredSettings } from "@/lib/settings/load";
 import { getTmdbKey } from "@/lib/settings/tmdb-key";
 import { tmdbDetails } from "@/lib/providers/tmdb/tmdb-details";
@@ -939,22 +944,25 @@ export async function pushWatchProgressToNuvio(
       writeCachedNuvioPlaybackItems(profileIndex, built);
     } catch {}
 
-    // Save to local continue watching immediately
-    saveLocalCw(
-      {
-        id: contentId,
-        type: season != null && episode != null ? "series" : "movie",
-        name: title || existing?.name || existing?.title || contentId,
-        poster: poster || existing?.poster || undefined,
-        background: background || existing?.background || undefined,
-        season: season ?? undefined,
-        episode: episode ?? undefined,
-        positionMs: progSec * 1000,
-        durationMs: durSec * 1000,
-        t: nowEpoch,
-      },
-      `nuvio-${profileIndex}`,
-    );
+    // Save to local continue watching immediately. A zero-position push is a
+    // next-up hint, not playback, and must not overwrite a real local checkpoint.
+    if (progSec > 0) {
+      saveLocalCw(
+        {
+          id: contentId,
+          type: season != null && episode != null ? "series" : "movie",
+          name: title || existing?.name || existing?.title || contentId,
+          poster: poster || existing?.poster || undefined,
+          background: background || existing?.background || undefined,
+          season: season ?? undefined,
+          episode: episode ?? undefined,
+          positionMs: progSec * 1000,
+          durationMs: durSec * 1000,
+          t: nowEpoch,
+        },
+        `nuvio-${profileIndex}`,
+      );
+    }
 
     window.dispatchEvent(
       new CustomEvent("harbor:nuvio-progress-pushed", { detail: { profileIndex, progressKey } }),
@@ -1150,6 +1158,60 @@ export function writeCachedDismissedNextUpKeys(
   } catch {}
 }
 
+function getDismissedNextUpFirstSeenKey(profileIndex: number, accountId: string): string {
+  return `harbor.nuvio.dismissedNextUp.firstSeen.v1.${accountId}.${profileIndex}`;
+}
+
+/** When this device first observed each cloud dismissal key, so newer watching can lift it. */
+function readDismissedNextUpFirstSeen(
+  profileIndex: number,
+  accountId?: string | null,
+): Record<string, number> {
+  try {
+    const acc = accountId || getNuvioAccountId() || "anon";
+    const parsed = JSON.parse(
+      localStorage.getItem(getDismissedNextUpFirstSeenKey(profileIndex, acc)) ?? "{}",
+    );
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    const out: Record<string, number> = {};
+    for (const [key, value] of Object.entries(parsed)) {
+      if (typeof value === "number" && Number.isFinite(value) && value > 0) out[key] = value;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+function syncDismissedNextUpFirstSeen(
+  profileIndex: number,
+  accountId: string,
+  keys: Iterable<string>,
+): Record<string, number> {
+  const current = readDismissedNextUpFirstSeen(profileIndex, accountId);
+  const active = new Set(keys);
+  const next: Record<string, number> = {};
+  const now = Date.now();
+  let changed = false;
+  for (const key of active) {
+    const seen = current[key];
+    next[key] = seen > 0 ? seen : now;
+    if (next[key] !== seen) changed = true;
+  }
+  for (const key of Object.keys(current)) {
+    if (!active.has(key)) changed = true;
+  }
+  if (Object.keys(current).length !== Object.keys(next).length) changed = true;
+  if (changed) {
+    try {
+      const storageKey = getDismissedNextUpFirstSeenKey(profileIndex, accountId);
+      if (active.size === 0) localStorage.removeItem(storageKey);
+      else localStorage.setItem(storageKey, JSON.stringify(next));
+    } catch {}
+  }
+  return next;
+}
+
 /** What was put away or shown again while the account did not take it. */
 type NextUpWaits = {
   /** Keys as the account keeps them. */
@@ -1160,7 +1222,7 @@ type NextUpWaits = {
 
 const nextUpWaitsKeys = (profileIndex: number, accountId: string) => ({
   away: `harbor.nuvio.dismissedNextUp.pending.v1.${accountId}.slot.${profileIndex}`,
-  shown: `harbor.nuvio.shownNextUp.pending.v1.${accountId}.slot.${profileIndex}`,
+  shown: `harbor.nuvio.dismissedNextUp.removals.v1.${accountId}.slot.${profileIndex}`,
 });
 
 function readNextUpWaits(profileIndex: number, accountId: string): NextUpWaits {
@@ -1214,7 +1276,7 @@ export function isDismissedNextUp(
   dismissedKeys: Set<string>,
 ): boolean {
   if (!contentId || dismissedKeys.size === 0) return false;
-  const idVariants = getNuvioContentIdVariants(contentId);
+  const idVariants = nextUpDismissedVariants(contentId);
 
   // 1. Check whole-show dismissals or wildcard dismissals (-1|-1) or bare ID
   for (const v of idVariants) {
@@ -1278,9 +1340,9 @@ export async function pullDismissedNextUpKeysFromNuvio(
 }
 
 /** The settings that the phones of the account share, with what is put away from "Up next". */
-type NextUpSettings = { settings: any; payload: any; asText: boolean; keys: string[] };
+type NextUpSettings = { settings: any; keys: string[]; put: (keys: string[]) => void };
 
-/** `null` when the account does not give them. */
+/** `null` when the account does not give them, or not in a way that they can be given back. */
 async function askNextUpSettings(
   profileIndex: number,
   accountId: string,
@@ -1304,16 +1366,26 @@ async function askNextUpSettings(
   if (typeof raw === "string" && raw.trim()) {
     try {
       payload = JSON.parse(raw) ?? {};
-    } catch {}
+    } catch {
+      return null;
+    }
   }
-  const list =
-    payload.dismissedNextUpKeys ??
-    payload.dismissedKeys ??
-    payload.dismissed_next_up_keys ??
-    features.dismissedNextUpKeys;
-  const texts = Array.isArray(list) ? list.filter((k) => typeof k === "string") : [];
+  const field = ["dismissedNextUpKeys", "dismissedKeys", "dismissed_next_up_keys"].find((name) =>
+    Array.isArray(payload[name]),
+  );
+  const beside = !field && Array.isArray(features.dismissedNextUpKeys);
+  const list = beside ? features.dismissedNextUpKeys : field ? payload[field] : [];
+  const texts = list.filter((k: unknown) => typeof k === "string");
   const keys = texts.map((k: string) => k.trim()).filter(Boolean);
-  return { settings, payload, asText, keys };
+  const put = (wanted: string[]) => {
+    if (beside) {
+      features.dismissedNextUpKeys = wanted;
+      return;
+    }
+    payload[field ?? "dismissedNextUpKeys"] = wanted;
+    features.continue_watching_settings_payload = asText ? JSON.stringify(payload) : payload;
+  };
+  return { settings, keys, put };
 }
 
 /** Counts the changes made here: an answer that was asked for before one of them is an old one. */
@@ -1330,6 +1402,7 @@ async function pullDismissedNextUpKeysOnce(
       const waits = readNextUpWaits(profileIndex, originatingAccountId);
       const dismissed = withNextUpChange(answer.keys, waits);
       writeCachedDismissedNextUpKeys(profileIndex, dismissed, originatingAccountId);
+      syncDismissedNextUpFirstSeen(profileIndex, originatingAccountId, dismissed);
       if (waits.away.size + waits.shown.size > 0)
         void handInNextUpChanges(profileIndex, originatingAccountId);
       return dismissed;
@@ -1355,13 +1428,10 @@ function handInNextUpChanges(
       const sent = change ? withNewerNextUpChange(waits, change) : waits;
       const answer = await askNextUpSettings(profileIndex, accountId);
       if (!answer) return false;
-      const { settings, payload, asText, keys } = answer;
+      const { settings, keys, put } = answer;
       const wanted = withNextUpChange(keys, sent);
       if (wanted.size !== keys.length || keys.some((key) => !wanted.has(key))) {
-        payload.dismissedNextUpKeys = [...wanted];
-        settings.features.continue_watching_settings_payload = asText
-          ? JSON.stringify(payload)
-          : payload;
+        put([...wanted]);
         const pushRes = await nuvioFetch("/rest/v1/rpc/sync_push_profile_settings_blob", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -1394,8 +1464,9 @@ async function changeNextUp(
   change: NextUpWaits,
 ): Promise<boolean> {
   nextUpChanges += 1;
-  const cached = readCachedDismissedNextUpKeys(profileIndex, accountId);
-  writeCachedDismissedNextUpKeys(profileIndex, withNextUpChange(cached, change), accountId);
+  const now = withNextUpChange(readCachedDismissedNextUpKeys(profileIndex, accountId), change);
+  writeCachedDismissedNextUpKeys(profileIndex, now, accountId);
+  syncDismissedNextUpFirstSeen(profileIndex, accountId, now);
   const waits = readNextUpWaits(profileIndex, accountId);
   writeNextUpWaits(profileIndex, accountId, withNewerNextUpChange(waits, change));
   if (!isNuvioSignedIn()) return false;
@@ -1420,7 +1491,7 @@ export async function undismissNextUpInNuvioCloud(
   if (!accountId || !title) return false;
   return changeNextUp(resolveNuvioProfileIndex(harborProfileId), accountId, {
     away: new Set(),
-    shown: new Set(getNuvioContentIdVariants(title)),
+    shown: new Set(nextUpDismissedVariants(title)),
   });
 }
 
@@ -1438,7 +1509,7 @@ export async function dismissNextUpInNuvioCloud(
   const title = contentId.trim();
   if (!accountId || !title) return false;
   const away = new Set<string>();
-  for (const v of getNuvioContentIdVariants(title)) {
+  for (const v of nextUpDismissedVariants(title)) {
     away.add(v);
     away.add(`${v}|-1|-1`);
     if (season != null && season >= 0 && episode != null && episode >= 0) {
@@ -1753,6 +1824,49 @@ export function shouldAdvanceContentWatchedCard(
   return true;
 }
 
+function nextUpDismissedVariants(showId: string): string[] {
+  showId = showId.trim();
+  if (!showId) return [];
+  const id = tmdbFromImdbCached(showId) || showId;
+  const numeric = extractCleanNumericTmdbId(id);
+  if (!numeric) return [showId];
+  // Untyped mobile Next Up IDs refer to episodes. Never look up the other TMDB namespace.
+  const type = /^(?:tmdb:)?movie:/.test(id) ? "movie" : "tv";
+  const typed = `tmdb:${type}:${numeric}`;
+  const variants = new Set(dismissalAliases(typed));
+  variants.add(showId);
+  const imdb = tmdbImdbCached(typed);
+  if (imdb) variants.add(imdb);
+  return [...variants];
+}
+
+function cloudDismissedKeysForShow(showId: string, keys: Set<string>): string[] {
+  const variants = nextUpDismissedVariants(showId);
+  return Array.from(keys).filter((key) =>
+    variants.some((variant) => key === variant || key.startsWith(`${variant}|`)),
+  );
+}
+
+function derivedNextUpDismissed(
+  id: string,
+  season: number,
+  episode: number,
+  watchedAt: number,
+): boolean {
+  const when = new Date(watchedAt > 0 ? watchedAt : 0).toISOString();
+  return isCwDismissed({
+    _id: id,
+    type: "series",
+    name: "",
+    removed: false,
+    temp: false,
+    _ctime: when,
+    _mtime: when,
+    external: "nuvio",
+    state: { season, episode, timeOffset: 0, duration: 0, lastWatched: when },
+  });
+}
+
 // export async function reconcileNuvioWatched
 export function reconcileNuvioWatched(
   harborProfileId?: string | number,
@@ -1785,6 +1899,10 @@ async function reconcileNuvioWatchedOnce(
   const profileIndex = resolveNuvioProfileIndex(harborProfileId);
   const accountId = getNuvioAccountId();
   if (!accountId) return;
+  const ownsSession = () =>
+    isNuvioProviderActive() &&
+    getNuvioAccountId() === accountId &&
+    resolveNuvioProfileIndex() === profileIndex;
   const pending = readPending(profileIndex, accountId);
   const pendingWatched = Object.values(pending).some((change) => change.kind === "watched");
   const keys = [
@@ -1794,6 +1912,7 @@ async function reconcileNuvioWatchedOnce(
     `harbor.manualunwatched.v1.${nuvioWatchedScope(profileIndex, accountId)}`,
   ];
   const before = keys.map((key) => localStorage.getItem(key));
+  const hadHistory = localStorage.getItem(getWatchedItemsKey(profileIndex, accountId)) != null;
   const pulled = await pullWatchedItemsFromNuvio(profileIndex, {
     force: force || pendingWatched,
   });
@@ -1849,7 +1968,7 @@ async function reconcileNuvioWatchedOnce(
 
   // 1. Reconcile episodes with local storage: adds server episodes and removes
   // unflagged episodes (handling single unmarks, up-to unmarks, and whole-season unmarks from Nuvio mobile)
-  const { newlyWatchedShows } = reconcileNuvioWatchedEpisodes(
+  const { newlyWatchedShows, addedEpisodes } = reconcileNuvioWatchedEpisodes(
     profileIndex,
     serverEpisodeKeys,
     accountId,
@@ -1912,22 +2031,11 @@ async function reconcileNuvioWatchedOnce(
 
   // 4. Update Continue Watching tray and reconcile playback items
   try {
-    // Only un-dismiss shows that gained newly watched episodes from the server (e.g. watched on mobile),
-    // preserving local dismissals so titles removed via (X) do not resurrect on every sync tick.
-    // Before the next wait: what is dismissed is that of whoever is there.
-    const back = [...newlyWatchedShows].filter(
-      (showId) => !serverWatchedIds.has(showId) || cwKeepsCaughtUpForTimer(),
-    );
-    for (const showId of back) undismissCw(showId);
-
+    const syncStartedAt = Date.now();
     const progressItems = readCachedWatchProgress(profileIndex, accountId);
-    const dismissedKeys =
-      force || newlyWatchedShows.size > 0
-        ? await pullDismissedNextUpKeysFromNuvio(profileIndex)
-        : readCachedDismissedNextUpKeys(profileIndex, accountId);
-    const localEntries = listLocalCw(false, `nuvio-${profileIndex}`);
     let localCwMutated = false;
     const seenShowIds = new Set<string>();
+    const addedActivity = new Map<string, number>();
 
     // Group serverEpisodeKeys by showId to find most recently watched season & episode
     const showMaxWatched = new Map<
@@ -1938,12 +2046,18 @@ async function reconcileNuvioWatchedOnce(
       if (!item.content_id || item.season == null || item.episode == null) continue;
       const s = item.season;
       const e = item.episode;
-      const itemTime = item.watched_at
+      const rawTime = item.watched_at
         ? typeof item.watched_at === "number"
           ? item.watched_at
           : Date.parse(item.watched_at)
         : 0;
+      const itemTime = Number.isFinite(rawTime) && rawTime > 0 ? rawTime : 0;
 
+      if (addedEpisodes.has(`${item.content_id}|${s}|${e}`)) {
+        // Only an addition after the initial import can stand in for a missing timestamp.
+        const at = itemTime || (hadHistory ? syncStartedAt : 0);
+        addedActivity.set(item.content_id, Math.max(addedActivity.get(item.content_id) ?? 0, at));
+      }
       const order = (sn: number, ep: number) => sn * 100000 + ep;
       const register = (cid: string) => {
         const prev = showMaxWatched.get(cid);
@@ -1968,24 +2082,45 @@ async function reconcileNuvioWatchedOnce(
       register(`series:${cleanId}`);
     }
 
-    for (const showId of back) {
-      const clean = showId.replace(/^(series|movie|tmdb):/, "").trim();
-      for (const k of Array.from(dismissedKeys)) {
-        if (
-          k === showId ||
-          k === clean ||
-          k.startsWith(`${showId}|`) ||
-          k.startsWith(`${clean}|`) ||
-          k.startsWith(`tmdb:${clean}|`) ||
-          k.startsWith(`series:${clean}|`)
-        ) {
-          dismissedKeys.delete(k);
-        }
+    // Only un-dismiss shows that gained genuinely newer watched evidence from the
+    // server (e.g. watched on mobile). Hydrating existing history must not lift a
+    // local or cloud dismissal; cloud-only keys lift after this device first saw them.
+    const lifted = new Set<string>();
+    const maybeInCloud = new Map<string, number>();
+    for (const [rawId, watchedAt] of addedActivity) {
+      const numeric = extractCleanNumericTmdbId(rawId);
+      const showId = numeric && !/^(?:tmdb:)?movie:/.test(rawId) ? `tmdb:tv:${numeric}` : rawId;
+      if (serverWatchedIds.has(rawId) && !cwKeepsCaughtUpForTimer()) continue;
+      if (!cwDismissalCoversEvidence(showId, 0)) maybeInCloud.set(showId, watchedAt);
+      else if (!cwDismissalCoversEvidence(showId, watchedAt)) {
+        // Before the next wait: what is dismissed here is that of whoever is there.
+        undismissCw(showId);
+        lifted.add(showId);
       }
     }
-    if (newlyWatchedShows.size > 0) {
-      writeCachedDismissedNextUpKeys(profileIndex, dismissedKeys, accountId);
+    const dismissedKeys =
+      force || newlyWatchedShows.size > 0
+        ? await pullDismissedNextUpKeysFromNuvio(profileIndex)
+        : readCachedDismissedNextUpKeys(profileIndex, accountId);
+    const firstSeenByKey = readDismissedNextUpFirstSeen(profileIndex, accountId);
+    for (const [showId, watchedAt] of maybeInCloud) {
+      const cloudKeys = cloudDismissedKeysForShow(showId, dismissedKeys);
+      if (cloudKeys.length === 0) continue;
+      const firstSeen = Math.max(...cloudKeys.map((key) => firstSeenByKey[key] ?? syncStartedAt));
+      if (watchedAt > firstSeen) lifted.add(showId);
     }
+    for (const showId of lifted) {
+      for (const key of cloudDismissedKeysForShow(showId, dismissedKeys)) dismissedKeys.delete(key);
+    }
+    const waits = readNextUpWaits(profileIndex, accountId);
+    if (lifted.size > 0) {
+      const shown = new Set([...lifted].flatMap(nextUpDismissedVariants));
+      await changeNextUp(profileIndex, accountId, { away: new Set(), shown });
+    } else if (waits.away.size + waits.shown.size > 0) {
+      await handInNextUpChanges(profileIndex, accountId);
+    }
+    if (!ownsSession()) return;
+    const localEntries = listLocalCw(false, `nuvio-${profileIndex}`);
 
     for (const entry of localEntries) {
       if (entry.type !== "series" || entry.season == null || entry.episode == null) continue;
@@ -2017,6 +2152,7 @@ async function reconcileNuvioWatchedOnce(
           maxInfo.season,
           maxInfo.episode,
         );
+        if (!ownsSession()) return;
         if (nextTarget === null) {
           localCwMutated = true;
           clearLocalCw(entry.id, `nuvio-${profileIndex}`);
@@ -2024,18 +2160,21 @@ async function reconcileNuvioWatchedOnce(
             clearResume(entry.id, undefined, undefined, `nuvio-${profileIndex}`);
             clearResume(cleanEntryId, undefined, undefined, `nuvio-${profileIndex}`);
           } else {
+            const derivedAt = maxInfo.watchedAt || entry.t || 0;
             localCwMutated = true;
-            saveLocalCw(
-              {
-                ...entry,
-                season: maxInfo.season,
-                episode: maxInfo.episode,
-                positionMs: 0,
-                external: "nuvio" as const,
-                t: maxInfo.watchedAt || Date.now(),
-              },
-              `nuvio-${profileIndex}`,
-            );
+            if (!derivedNextUpDismissed(entry.id, maxInfo.season, maxInfo.episode, derivedAt))
+              saveLocalCw(
+                {
+                  ...entry,
+                  season: maxInfo.season,
+                  episode: maxInfo.episode,
+                  positionMs: 0,
+                  external: "nuvio" as const,
+                  t: derivedAt,
+                  ...(derivedAt > 0 ? {} : { seenAt: Date.now() }),
+                },
+                `nuvio-${profileIndex}`,
+              );
           }
         } else if (nextTarget) {
           const nextS = nextTarget.season;
@@ -2045,17 +2184,20 @@ async function reconcileNuvioWatchedOnce(
           const newPos = localHasProgress ? entry.positionMs : 0;
           if (entry.season !== nextS || entry.episode !== nextE || entry.positionMs !== newPos) {
             localCwMutated = true;
-            saveLocalCw(
-              {
-                ...entry,
-                season: nextS,
-                episode: nextE,
-                positionMs: newPos,
-                external: "nuvio" as const,
-                t: maxInfo.watchedAt || Date.now(),
-              },
-              `nuvio-${profileIndex}`,
-            );
+            const derivedAt = maxInfo.watchedAt || entry.t || 0;
+            if (localHasProgress || !derivedNextUpDismissed(entry.id, nextS, nextE, derivedAt))
+              saveLocalCw(
+                {
+                  ...entry,
+                  season: nextS,
+                  episode: nextE,
+                  positionMs: newPos,
+                  external: "nuvio" as const,
+                  t: derivedAt,
+                  ...(derivedAt > 0 ? {} : { seenAt: Date.now() }),
+                },
+                `nuvio-${profileIndex}`,
+              );
           }
         }
       } else if (isServerWatched) {
@@ -2070,6 +2212,7 @@ async function reconcileNuvioWatchedOnce(
         if (typeof entry.season === "number" && typeof entry.episode === "number") {
           nextTarget = await resolveNextEpisodeForSeries(entry.id, entry.season, entry.episode);
         }
+        if (!ownsSession()) return;
         if (nextTarget === undefined) {
           // Metadata unavailable: keep the card and retry on the next reconcile.
           continue;
@@ -2083,6 +2226,9 @@ async function reconcileNuvioWatchedOnce(
           }
           continue;
         }
+        const derivedAt = watchedAt || entry.t;
+        if (derivedNextUpDismissed(entry.id, nextTarget.season, nextTarget.episode, derivedAt))
+          continue;
         localCwMutated = true;
         saveLocalCw(
           {
@@ -2091,7 +2237,8 @@ async function reconcileNuvioWatchedOnce(
             episode: nextTarget.episode,
             positionMs: 0,
             external: "nuvio" as const,
-            t: watchedAt || entry.t,
+            t: derivedAt,
+            ...(derivedAt > 0 ? {} : { seenAt: Date.now() }),
             serverWatchedAt: watchedAt,
           },
           `nuvio-${profileIndex}`,
@@ -2148,6 +2295,7 @@ async function reconcileNuvioWatchedOnce(
         maxInfo.season,
         maxInfo.episode,
       );
+      if (!ownsSession()) return;
       if (nextTarget === null) {
         if (cwKeepsCaughtUpForTimer()) {
           nextTarget = { season: maxInfo.season, episode: maxInfo.episode };
@@ -2204,6 +2352,8 @@ async function reconcileNuvioWatchedOnce(
         } catch {}
       }
 
+      if (!ownsSession()) return;
+      if (derivedNextUpDismissed(item.content_id, nextS, nextE, maxInfo.watchedAt || 0)) continue;
       const midwayEntry = {
         id: item.content_id,
         type: "series" as const,
@@ -2216,13 +2366,15 @@ async function reconcileNuvioWatchedOnce(
         durationMs: 2640000,
         source: "library" as const,
         external: "nuvio" as const,
-        t: maxInfo.watchedAt || Date.now(),
+        t: maxInfo.watchedAt || 0,
+        ...(maxInfo.watchedAt ? {} : { seenAt: Date.now() }),
       };
 
       localCwMutated = true;
       saveLocalCw(midwayEntry, `nuvio-${profileIndex}`);
     }
 
+    if (!ownsSession()) return;
     // Re-read progress: scrobbles may have landed while this loop awaited
     // per-entry metadata. Building from the opening snapshot would roll them back.
     // When a coordinated refresh will rebuild the same cache and nothing local
@@ -2504,9 +2656,13 @@ function saveLatestNuvioLocalProgress(items: NuvioWatchProgress[], profileIndex:
   const saved = new Set<string>();
   for (const item of items) {
     if (!item.content_id || saved.has(item.content_id)) continue;
+    // Zero-position rows are cloud Next Up hints, not playback: never let one
+    // replace a genuine local checkpoint or mint fresh activity for a dismissal.
+    if ((item.progress_seconds || 0) <= 0) continue;
     saved.add(item.content_id);
+    const t = progressTime(item);
     const local = localCwEntry(item.content_id, false, `nuvio-${profileIndex}`);
-    if (local && local.t > progressTime(item)) continue;
+    if (local && local.t > t) continue;
     saveLocalCw(
       {
         id: item.content_id,
@@ -2518,7 +2674,7 @@ function saveLatestNuvioLocalProgress(items: NuvioWatchProgress[], profileIndex:
         episode: item.episode ?? undefined,
         positionMs: (item.progress_seconds || 0) * 1000,
         durationMs: (item.duration_seconds || 0) * 1000,
-        t: item.last_watched || (item.updated_at ? Date.parse(item.updated_at) : Date.now()),
+        t,
       },
       `nuvio-${profileIndex}`,
     );
@@ -2935,11 +3091,30 @@ function getCachedNuvioManifest(url: string): Addon["manifest"] | null {
 }
 
 function setCachedNuvioManifest(url: string, manifest: Addon["manifest"]): void {
-  try {
-    if (typeof localStorage !== "undefined") {
-      localStorage.setItem(`${NUVIO_MANIFEST_CACHE_PREFIX}${url}`, JSON.stringify(manifest));
-    }
-  } catch {}
+  if (typeof localStorage === "undefined") return;
+  // Best effort: quota recovery may have evicted this key, and a refetch must not undo that.
+  writeCacheBestEffort(`${NUVIO_MANIFEST_CACHE_PREFIX}${url}`, JSON.stringify(manifest));
+}
+
+const MANIFEST_RECHECK_MS = 60 * 60_000;
+const manifestCheckedAt = new Map<string, number>();
+
+/** Saved manifests load instantly; this looks for newer ones behind them. */
+async function recheckNuvioManifests(urls: string[]): Promise<void> {
+  const now = Date.now();
+  const due = urls.filter((url) => now - (manifestCheckedAt.get(url) ?? 0) >= MANIFEST_RECHECK_MS);
+  for (const url of due) manifestCheckedAt.set(url, now);
+  const changed = await Promise.all(
+    due.map(async (url) => {
+      const fresh = await fetchManifestAt(url).catch(() => null);
+      if (!fresh || JSON.stringify(fresh) === JSON.stringify(getCachedNuvioManifest(url)))
+        return false;
+      setCachedNuvioManifest(url, fresh);
+      return true;
+    }),
+  );
+  if (changed.some(Boolean) && typeof window !== "undefined")
+    window.dispatchEvent(new CustomEvent("harbor:addons-changed"));
 }
 
 /**
@@ -2972,10 +3147,12 @@ export function fetchNuvioAddons(harborProfileId?: string | number): Promise<Add
     const activeItems = items.filter((n) => n.enabled !== false);
     if (activeItems.length === 0) return [];
 
+    const reused: string[] = [];
     const addons: Addon[] = await Promise.all(
       activeItems.map(async (n): Promise<Addon> => {
         const cached = getCachedNuvioManifest(n.url);
         if (cached) {
+          reused.push(n.url);
           return {
             transportUrl: n.url,
             manifest: cached,
@@ -2990,6 +3167,7 @@ export function fetchNuvioAddons(harborProfileId?: string | number): Promise<Add
           if (fetched) {
             manifest = fetched;
             setCachedNuvioManifest(n.url, fetched);
+            manifestCheckedAt.set(n.url, Date.now());
           }
         } catch {}
         return {
@@ -3000,6 +3178,7 @@ export function fetchNuvioAddons(harborProfileId?: string | number): Promise<Add
     );
 
     recordNuvioAddons(addons);
+    void recheckNuvioManifests(reused);
     return addons;
   })();
   const tracked = run.finally(() => {
@@ -3074,9 +3253,13 @@ async function handInNuvioAddons(
  */
 export async function addAddonToNuvio(
   harborProfileId: string | number,
-  item: { url: string; name?: string; replaces?: string[] },
+  item: { url: string; name?: string; manifest?: Addon["manifest"]; replaces?: string[] },
 ): Promise<boolean> {
   if (!isNuvioSignedIn()) return false;
+  if (item.manifest) {
+    setCachedNuvioManifest(item.url, item.manifest);
+    manifestCheckedAt.set(item.url, Date.now());
+  }
   const slot = resolveEffectiveNuvioAddonSlot(harborProfileId);
   const account = getNuvioAccountId();
   return addonsInTurn(() => {

@@ -45,16 +45,21 @@ function belongsElsewhere(e: KeyboardEvent, box: HTMLElement): boolean {
  */
 export function PlayerMenuKeys({
   onClose,
+  onBack = onClose,
   nested = false,
   returnTo,
 }: {
   onClose: () => void;
+  /** What Escape and Back do instead, in a menu that leaves one level at a time. */
+  onBack?: () => void;
   nested?: boolean;
   returnTo?: RefObject<HTMLElement | null>;
 }) {
   const ref = useRef<HTMLButtonElement>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  const backRef = useRef(onBack);
+  backRef.current = onBack;
 
   useEffect(() => {
     const box = ref.current?.closest<HTMLElement>("[data-tv-focus-scope]");
@@ -80,7 +85,7 @@ export function PlayerMenuKeys({
       if (belongsElsewhere(e, box)) return;
       e.preventDefault();
       e.stopImmediatePropagation();
-      if (!e.repeat) entry.close();
+      if (!e.repeat) backRef.current();
     };
     window.addEventListener("keydown", onKey, true);
     return () => {
@@ -102,7 +107,7 @@ export function PlayerMenuKeys({
       tabIndex={-1}
       className="hidden"
       aria-hidden
-      onClick={() => closeRef.current()}
+      onClick={() => backRef.current()}
     />
   );
 }

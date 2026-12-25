@@ -6,7 +6,7 @@ Folder notes: `lib/i18n/`, `views/settings/`, `views/big-picture/`, `views/playe
 
 - Screens are pushed on the view stack (`lib/view.tsx`). `App.tsx` keeps visited screens mounted: `layerProps` hides an inactive layer with `hidden`, `inert` and `data-layer-inactive`; `parkLayerProps` keeps Home and Discover rendered but invisible. Mount a new top-level view through one of them, or it loses its state on every navigation.
 - Code that measures, scrolls or moves focus must skip `[data-layer-inactive]`, `[hidden]` and `[inert]` (see `lib/keyboard-navigation.ts`), since parked layers stay in the DOM.
-- A change of page is never black: `lib/page-handover.ts` keeps the page one leaves over the new one (`data-page-leaving`, `data-page-removed` when React took it away) until that has drawn something, at most 1.2 s. It is off where the player, the picker, Big Picture or a full-screen channel is in front.
+- A change of page is never black: `lib/page-handover.ts` keeps the page one leaves over the new one (`data-page-leaving`, `data-page-removed` when React took it away) until that has drawn something, at most 1.2 s. It is off on TV builds and where the player, the picker, Big Picture or a full-screen channel is in front.
 - Secondary windows (PiP, video PiP, modal overlay, HDR overlay, DJ deck, captions) boot from `main.tsx` and talk to the main window through events, never shared state.
 
 ## Network
@@ -17,6 +17,7 @@ Folder notes: `lib/i18n/`, `views/settings/`, `views/big-picture/`, `views/playe
 ## Storage
 
 - Settings: `lib/settings/` (types, defaults, `load.ts` sanitizers and migrations, per-profile blobs in `profile-store.ts`).
+- Account sync (`lib/profile-sync/` engine, `lib/settings-sync/` settings, `lib/layout-sync/` lists, `lib/devices/account-pairing.ts` pairing): every key of `Settings` needs an entry in `settings-sync/scopes.ts`. `shared` is one value for all devices, `platform` one each for computers, phones and TVs, `device` stays here (folders, hardware, free-form URLs, custom code), `secret` is never sent. Add a `platform` setting to its page in `views/settings/page-settings.ts` too, which is what "Apply to all devices" sends. `tests/account-sync-devices.test.ts` runs several simulated devices; `HARBOR_SYNC_ROUTER` points it at the real server's `sync-v1.js`. The README Privacy section lists what is sent.
 - Secrets go through `lib/secret-store.ts` (Rust `secrets.json`), never localStorage alone.
 - The Stremio session lives in localStorage as `harbor.auth.<profile>` because many modules read it synchronously. Write or remove it only through `writeStremioSession` (`lib/stremio-session.ts`), which mirrors it into `secrets.json`; `restoreStremioSessions` copies it back at boot after the WebView data is wiped.
 - What was watched in a profile belongs to the Stremio account that was signed in there. `lib/stremio-watched-accounts.ts` puts it aside when that account leaves and brings it back with it, so a new per-profile store of watched things needs a row in its `WATCHED` table.

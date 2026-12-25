@@ -31,6 +31,18 @@ class FakeObjectStore {
     return req;
   }
 
+  /** An index is named after the field it reads here. */
+  index(field: string) {
+    return {
+      getAll: (wanted: unknown): FakeRequest<unknown[]> => {
+        const req = new FakeRequest<unknown[]>();
+        const rows = [...this.data.values()] as Record<string, unknown>[];
+        req.succeed(rows.filter((row) => row[field] === wanted));
+        return req;
+      },
+    };
+  }
+
   openCursor() {
     const rows = [...this.data];
     type Cursor = { key: string; value: unknown; continue: () => void };

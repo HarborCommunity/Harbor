@@ -222,7 +222,7 @@ async function loadBackup(): Promise<typeof import("../src/lib/backup.ts")> {
     "@/lib/theme-js-consent": { THEME_JS_CONSENT_KEY: "harbor.theme-js-consent.v1" },
     "@/lib/settings/secret-fields": await import("../src/lib/settings/secret-fields.ts"),
     "@/lib/storage-recovery": await import("../src/lib/storage-recovery.ts"),
-    "@/lib/durable-store": { flushDurableStore: async () => {} },
+    "@/lib/durable-store": { flushDurableStore: async () => {}, durableSnapshot: () => ({}) },
     "@/lib/iptv/url-credentials": await import("../src/lib/iptv/url-credentials.ts"),
     "@/lib/local-library": {
       localLibraryReady: async () => {},

@@ -2,7 +2,7 @@ import "./_localstorage-stub.ts";
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { toggleEBookFavorite, toggleEBookLibrary, toggleEBookReadLater } from "@/lib/ebook/library";
-import { durableSetItem } from "@/lib/durable-store";
+import { durableSetItem, setDurableQuotaRescue } from "@/lib/durable-store";
 import { recordManualWatchedMeta, setManualWatched } from "@/lib/manual-watched";
 import { saveLocalCw } from "@/lib/local-cw";
 import { setMovieWatchedLocalAcknowledged } from "@/lib/movie-watched";
@@ -13,6 +13,7 @@ import { recordPendingResume } from "@/lib/publicmetadb/pending-sync";
 import { saveResumeMs } from "@/lib/resume";
 import { recordPendingWatch } from "@/lib/simkl/pending-sync";
 import { cloudLibraryPut } from "@/lib/stremio-write-queue";
+import { durableQuotaRescue } from "@/lib/storage-recovery";
 import { recordPendingStop } from "@/lib/trakt/pending-sync";
 import { recordWatchEvent } from "@/lib/watch-events";
 import { recordWatchedBy } from "@/lib/watched-by";
@@ -26,6 +27,9 @@ globalThis.fetch = async () => {
 const profiles = [{ id: "anna", isPrimary: true, shareStremioWith: null }];
 localStorage.setItem("harbor.profiles.v1", JSON.stringify({ profiles, activeId: "anna" }));
 
+// As each start of Harbor does it.
+setDurableQuotaRescue(durableQuotaRescue);
+
 const ID = "tt0000001";
 const CACHE = "harbor.tmdb.imdb.v1";
 const title = { id: ID, type: "movie" as const, name: "A film" };
@@ -33,7 +37,7 @@ const book = { id: ID, title: "A book" } as Parameters<typeof toggleEBookLibrary
 
 /** The storage takes nothing more while the cache of a service is in it, or nothing at all. */
 function fill(t: TestContext, cache = true) {
-  if (cache) localStorage.setItem(CACHE, "what TMDB says any time");
+  if (cache) localStorage.setItem(CACHE, "what TMDB says any time".repeat(1_000));
   const write = localStorage.setItem;
   t.mock.method(localStorage, "setItem", (key: string, value: string) => {
     if (!cache || localStorage.getItem(CACHE) != null)

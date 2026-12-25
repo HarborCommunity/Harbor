@@ -12,7 +12,6 @@ const { ProfilePickerModal } = await import("@/components/profile-picker/picker-
 const { saveCurfew } = await import("@/lib/curfew");
 const { loadNuvioState, saveNuvioState } = await import("@/lib/nuvio/nuvio-client");
 const { hashProfilePassword } = await import("@/lib/profile-password");
-const { CompanionProfilesProvider, useProfiles } = await import("@/lib/profiles");
 const { openAccountMenu } = await import("@/lib/social/account-menu-open");
 
 const KID = { age: 7, curfewMinutes: 60, parentPinHash: await hashProfilePassword("1234") };
@@ -71,33 +70,5 @@ test("the account menu opens a Nuvio profile past its PIN, and a child's past th
     } finally {
       await unmount();
     }
-  }
-});
-
-test("a small window hears whose Nuvio profile is open, and whether it is a child's", async () => {
-  let seen: unknown[] = [];
-  function Reads() {
-    const { activeProfile } = useProfiles();
-    seen = [activeProfile?.name, activeProfile?.kid ?? null];
-    return null;
-  }
-  const { unmount } = await withChild(
-    <CompanionProfilesProvider>
-      <Reads />
-    </CompanionProfilesProvider>,
-  );
-  /** Another window has written this. */
-  const written = (key: string) =>
-    act(() => window.dispatchEvent(new window.StorageEvent("storage", { key })));
-  try {
-    assert.deepEqual(seen, ["Two", KID]);
-    localStorage.removeItem("harbor.nuvio.kid.2");
-    await written("harbor.nuvio.kid.2");
-    assert.deepEqual(seen, ["Two", null]);
-    saveNuvioState({ ...loadNuvioState(), activeProfileIndex: 1 }, { silent: true });
-    await written("harbor.nuvio.state.v1");
-    assert.deepEqual(seen, ["One", null]);
-  } finally {
-    await unmount();
   }
 });

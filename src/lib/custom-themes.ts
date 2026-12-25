@@ -10,11 +10,15 @@ import {
 } from "./theme";
 import { setItemWithRecovery } from "./storage-recovery";
 import { grantThemeJsConsent, hasThemeJsConsent, restoredTheme } from "./theme-js-consent";
-import { themeKvPut, themeKvRead } from "./theme-storage";
+import { CUSTOM_THEMES_KEY as IDB_KEY, themeKvPut, themeKvRead } from "./theme-storage";
 
 const STORAGE_KEY = "harbor.custom-themes.v1";
-const IDB_KEY = "custom-themes";
 const PREFIX = "user:";
+
+export function isCustomThemeId(id: string): boolean {
+  return id.startsWith(PREFIX);
+}
+
 const HEX_RE = /^#[0-9a-f]{6,8}$/i;
 const COLOR_FN_RE = /^(rgba?|hsla?|oklch|oklab|color)\(/i;
 const isColor = (s: string) => HEX_RE.test(s) || COLOR_FN_RE.test(s);
@@ -79,13 +83,13 @@ function hydrateFromIDB(): Promise<void> {
   return hydrating;
 }
 
-/** The themes stored in IndexedDB, or null when they are out of reach. Not the same as none:
- *  a list written then would replace them all. */
-async function readStored(): Promise<CustomTheme[] | null> {
+/** The themes stored in IndexedDB and their text, or null when they are out of reach. Not the same as
+ *  none: a list written then would replace them all. */
+async function readStored(): Promise<{ raw: string | null; themes: CustomTheme[] } | null> {
   try {
     const raw = await themeKvRead(IDB_KEY);
     if (raw !== null && !Array.isArray(JSON.parse(raw))) return null;
-    return parseThemesArray(raw);
+    return { raw, themes: parseThemesArray(raw) };
   } catch {
     return null;
   }
@@ -95,12 +99,16 @@ async function readStored(): Promise<CustomTheme[] | null> {
  *  left in localStorage goes then: the next start would take it for the newer one. */
 async function putStored(text: string): Promise<boolean> {
   if (!(await themeKvPut(IDB_KEY, text))) return false;
+  dropCopy();
+  return true;
+}
+
+function dropCopy(): void {
   try {
     localStorage.removeItem(STORAGE_KEY);
   } catch {
     void 0;
   }
-  return true;
 }
 
 async function takeOverStored(): Promise<void> {
@@ -114,12 +122,18 @@ async function takeOverStored(): Promise<void> {
     }
   };
   add([...(cache ?? []), ...readRaw()]);
-  const changed = merged.length > 0 || stored.some((t) => removedIds.has(t.id));
-  add(stored);
-  cache = merged;
+  const changed = merged.length > 0 || stored.themes.some((t) => removedIds.has(t.id));
+  add(stored.themes);
   idbReady = true;
-  emit();
-  if (changed) await putStored(JSON.stringify(merged));
+  // A late IndexedDB read with no additions must not invalidate the active theme and rebuild its
+  // scenes.
+  if (merged.length !== (cache ?? []).length) {
+    cache = merged;
+    emit();
+  }
+  const text = JSON.stringify(merged);
+  if (text === stored.raw) dropCopy();
+  else if (changed) await putStored(text);
 }
 
 function writeRaw(themes: CustomTheme[]): boolean {

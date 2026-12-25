@@ -1,7 +1,7 @@
 import { isNuvioProviderActive } from "@/lib/active-profile-id";
 import { persistCritical } from "./storage-recovery";
 import { purgeGameNotes } from "./games/game-notes";
-import { removeNames } from "./durable-store";
+import { readDurableItem, removeNames } from "./durable-store";
 import { getAllSecrets, setSecret, subscribeSecretsSettled } from "./secret-store";
 import { stremioSessionKey, writeStremioSession } from "./stremio-session";
 import {
@@ -113,7 +113,8 @@ export const DEFAULT_KID: KidConfig = { age: 7, curfewMinutes: null, parentPinHa
  * among the secrets. A list of the names would always miss the newest one.
  */
 function purgeProfileStorage(id: string): void {
-  const isTheirs = (name: string) => name.split(/[.:]/).includes(id);
+  const names = [id, encodeURIComponent(id)];
+  const isTheirs = (name: string) => name.split(/[.:]/).some((part) => names.includes(part));
   try {
     purgeGameNotes(id);
   } catch {
@@ -440,7 +441,7 @@ export function readAllProfilesIdentity(): Array<{
 
 function readState(): ProfilesState {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = readDurableItem(STORAGE_KEY);
     if (!raw) return { profiles: [], activeId: null };
     const parsed = JSON.parse(raw) as ProfilesState;
     if (!parsed || !Array.isArray(parsed.profiles)) {
@@ -526,9 +527,9 @@ function readState(): ProfilesState {
   }
 }
 
-function writeState(state: ProfilesState): void {
+function writeState(state: ProfilesState, edited = false): void {
   try {
-    persistCritical(STORAGE_KEY, JSON.stringify(state));
+    persistCritical(STORAGE_KEY, JSON.stringify(state), edited);
   } catch {
     return;
   }
@@ -539,7 +540,7 @@ function writeState(state: ProfilesState): void {
  * store: drawn first, what the page sends for the new person goes to the account of the last one.
  */
 function openInStore(next: ProfilesState): void {
-  writeState(next);
+  writeState(next, true);
   const detail = { id: next.activeId };
   window.dispatchEvent(new CustomEvent("harbor:active-profile-changed", { detail }));
 }
@@ -587,74 +588,6 @@ function ProfilesContexts({ value, children }: { value: ProfilesValue; children:
       <KidProfileCtx.Provider value={!!value.activeProfile?.kid}>{children}</KidProfileCtx.Provider>
     </Ctx.Provider>
   );
-}
-
-/** What makes up the profiles, whichever account they are from. */
-const PROFILE_KEYS =
-  /^harbor\.(?:profiles\.v1|account-provider|nuvio\.(?:state\.v1|(?:kid|locked-tabs)\.\d))$/;
-
-// Auxiliary player windows follow the selected profile. They must never run the
-// application's launch selection, migration or roster persistence a second time.
-export function CompanionProfilesProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState(readState);
-  useEffect(() => {
-    const refresh = (event: StorageEvent) => {
-      if (event.key === null || PROFILE_KEYS.test(event.key)) setState(readState());
-    };
-    window.addEventListener("storage", refresh);
-    return () => window.removeEventListener("storage", refresh);
-  }, []);
-  const value = useMemo<ProfilesValue>(() => {
-    const mainWindowOnly = (): never => {
-      throw new Error("Profile changes must be made in the main Harbor window");
-    };
-    const isNuvio = isNuvioProviderActive();
-    const nuvioState = isNuvio ? loadNuvioState() : null;
-    const activeNuvio = nuvioState
-      ? nuvioState.profiles.find((p) => p.profile_index === (nuvioState.activeProfileIndex || 1)) ||
-        nuvioState.profiles[0] ||
-        null
-      : null;
-    const effectiveActiveProfile = isNuvio
-      ? activeNuvio
-        ? nuvioProfileToHarborProfile(activeNuvio)
-        : defaultNuvioHarborProfile(1)
-      : (state.profiles.find((p) => p.id === state.activeId) ?? null);
-    const effectiveProfiles = isNuvio
-      ? nuvioState && nuvioState.profiles.length > 0
-        ? [...nuvioState.profiles]
-            .sort((a, b) => a.profile_index - b.profile_index)
-            .map(nuvioProfileToHarborProfile)
-        : [defaultNuvioHarborProfile(1)]
-      : state.profiles;
-    const effectiveActiveId = isNuvio
-      ? activeNuvio
-        ? `nuvio-${activeNuvio.profile_index}`
-        : "nuvio-1"
-      : state.activeId;
-
-    return {
-      ...state,
-      profiles: effectiveProfiles,
-      activeId: effectiveActiveId,
-      activeProfile: effectiveActiveProfile,
-      pickerOpen: false,
-      pickerView: { kind: "list" },
-      pickerOverCurfew: false,
-      sessionUnlockedIds: new Set(),
-      openPicker: mainWindowOnly,
-      setPickerView: mainWindowOnly,
-      closePicker: mainWindowOnly,
-      selectProfile: mainWindowOnly,
-      createProfile: mainWindowOnly,
-      updateProfile: mainWindowOnly,
-      deleteProfile: mainWindowOnly,
-      setPrimary: mainWindowOnly,
-      isCurrentProfileLocked: () => false,
-      clearSessionUnlocks: mainWindowOnly,
-    };
-  }, [state]);
-  return <ProfilesContexts value={value}>{children}</ProfilesContexts>;
 }
 
 export function ProfilesProvider({ children }: { children: ReactNode }) {
@@ -758,8 +691,9 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
   }, [pickerOpen]);
 
   const removedRef = useRef<string[]>([]);
+  const initialState = useRef(state);
   useEffect(() => {
-    writeState(state);
+    writeState(state, state !== initialState.current);
     window.dispatchEvent(new CustomEvent("harbor:profiles-updated"));
     // Not before now: on the way to the next person the page still saves the settings of the last.
     for (const id of removedRef.current.splice(0)) purgeProfileStorage(id);
@@ -1129,7 +1063,7 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
         ...s,
         profiles: nextProfiles,
       };
-      writeState(nextState);
+      writeState(nextState, true);
       return nextState;
     });
     window.dispatchEvent(new CustomEvent("harbor:profiles-updated"));

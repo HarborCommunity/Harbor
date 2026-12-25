@@ -258,6 +258,7 @@ test("a row's arrows point outwards and are named after the side they sit on", a
   const { Row } = screen("components/row.tsx", {
     "./nav-arrow": navArrow,
     "@/lib/poster-dock": { resetPosterDock: nothing, updatePosterDock: nothing },
+    "@/lib/platform": { isMobilePhoneLayout: () => false, isTvBuild: () => false },
     "@/lib/visibility": { observeResize: () => nothing, observeWithin: () => nothing },
     "@/lib/settings": { useSettings: () => ({ settings }) },
     "@/lib/view": {
@@ -277,6 +278,7 @@ test("arrows placed at the real left and right are not mirrored", async () => {
     "./hero": { Hero: nothing },
     "@/lib/settings": { useSettings: () => ({ settings: {} }) },
     "@/lib/page-in-sight": { usePageInSight: () => false },
+    "@/lib/platform": { isTvBuild: () => false },
     "@/lib/visibility": { observe: () => nothing },
     "@/lib/use-reduced-motion": { useReducedMotion: () => true },
   });
@@ -317,6 +319,7 @@ test("a rail offers, names and moves by the side its arrow sits on", async () =>
   const { MediaRail } = await import("../src/views/detail/media-gallery/media-rail.tsx");
   const { PeopleRow } = screen("components/search/people-row.tsx", {
     "lucide-react": { User: nothing, UserRound: nothing },
+    "@/components/paced-image": { PacedImage: nothing },
     "@/lib/view": { useView: () => ({}) },
     "@/lib/context-menu": { useContextMenu: () => ({}) },
   });

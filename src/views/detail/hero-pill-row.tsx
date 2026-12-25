@@ -17,6 +17,7 @@ export function HeroPillRow({
   return (
     <div className="@container/pills relative mt-6">
       <div
+        data-detail-pills
         data-hero-pills=""
         className={`flex min-h-8 flex-wrap items-center gap-3 text-[13px] font-medium text-ink-muted ${
           awards ? "pe-[240px]" : "max-w-3xl"
@@ -30,7 +31,10 @@ export function HeroPillRow({
         </div>
       </div>
       {awards && (
-        <div className="absolute end-0 bottom-0 flex translate-y-4 flex-col items-end gap-1.5">
+        <div
+          data-detail-awards
+          className="absolute end-0 bottom-0 flex translate-y-4 flex-col items-end gap-1.5"
+        >
           {awards}
         </div>
       )}

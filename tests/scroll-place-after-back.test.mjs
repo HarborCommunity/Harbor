@@ -57,6 +57,7 @@ function openPage(saved, blocks, options) {
   const child = (index) =>
     blocks[index] && {
       block: blocks[index],
+      matches: () => false,
       get nextElementSibling() {
         return child(index + 1);
       },
@@ -97,7 +98,9 @@ function openPage(saved, blocks, options) {
     source.slice(start, end + 2),
     {},
     {
-      useView: () => ({
+      useRef: (current) => ({ current }),
+      useScenePort: () => {},
+      useViewActions: () => ({
         rememberScroll: (_key, value) => (snapshot = value),
         recallScroll: () => snapshot,
         registerScrollSave: (run) => {
@@ -117,6 +120,7 @@ function openPage(saved, blocks, options) {
           this.m42 = shift;
         }
       },
+      isTvBuild: () => false,
       ResizeObserver: class {
         constructor(run) {
           resized = run;

@@ -124,8 +124,13 @@ function harness(
     "@/lib/settings": {
       useSettings: () => ({ settings: { liquidGlass: false, ...opts.settings } }),
     },
+    "@/lib/platform": { isTvBuild: () => false },
+    "./catalog-artwork": {
+      CatalogArtworkImage: "img",
+      catalogLookahead: (_el: unknown, rootMargin: string) => ({ rootMargin }),
+    },
     "@/lib/view": {
-      useView: () => ({
+      useViewActions: () => ({
         openMeta: (meta: any) => starts.push({ details: meta }),
         openPicker: (meta: any, episode: any, mode: any) => starts.push({ meta, episode, mode }),
         openPlayer: (src: any) => starts.push({ src }),

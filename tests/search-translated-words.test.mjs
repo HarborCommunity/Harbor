@@ -72,6 +72,10 @@ function overlay(query, intent) {
     ...shared,
     ...Object.fromEntries(parts.split(" ").map((name) => [`./${name}`, icons])),
     "react-dom": { createPortal: (tree) => tree },
+    "./result-list": { RestoringResults: ({ children }) => children },
+    "@/lib/back-intercept": { pushBackHandler: () => () => {} },
+    "@/lib/platform": { isMobilePhoneLayout: () => false },
+    "@/lib/scene/scene-page": { useFrozenBackdrop: () => {} },
     "@tauri-apps/api/core": { isTauri: () => false },
     "@/components/tv-modal-close": icons,
     "@/components/ai-example-hint": { AiExampleHint: () => null, SEARCH_EXAMPLES: [] },
@@ -142,6 +146,7 @@ test("a live channel that was found is described in the chosen language", async 
   const played = [];
   const { LiveTvRow } = load("src/components/search/live-tv-row.tsx", {
     ...shared,
+    "@/components/paced-image": icons,
     "@/lib/view": { useView: () => ({ openPlayer: (src) => played.push(src) }) },
     "@/lib/context-menu": { useContextMenu: () => ({ open: () => {} }) },
   });

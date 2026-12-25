@@ -9,6 +9,9 @@ const SESSION_PREFIX = "harbor.theme-session.";
 const PROFILES_KEY = "harbor.profiles.v1";
 const REPAIR_FLAG = "harbor.theme-session.repaired.v2";
 
+// Session reads run during render. Check the storage value each time so
+// switching profiles or providers takes effect in the same event turn.
+const providerSettings = new Map<string, { raw: string; provider: unknown }>();
 function isNuvioMode(): boolean {
   try {
     const explicit = localStorage.getItem("harbor.account-provider");
@@ -17,9 +20,13 @@ function isNuvioMode(): boolean {
     for (const key of ["harbor.settings.shared", "harbor.settings", "harbor.settings.v1"]) {
       const raw = localStorage.getItem(key);
       if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed.accountProvider === "nuvio") return true;
-        if (parsed.accountProvider === "stremio") return false;
+        let entry = providerSettings.get(key);
+        if (entry?.raw !== raw) {
+          entry = { raw, provider: JSON.parse(raw).accountProvider };
+          providerSettings.set(key, entry);
+        }
+        if (entry.provider === "nuvio") return true;
+        if (entry.provider === "stremio") return false;
       }
     }
   } catch {}
@@ -65,6 +72,23 @@ function sessionKey(): string {
   const id = activeProfileId();
   return id ? SESSION_PREFIX + id : LEGACY_SESSION_KEY;
 }
+/**
+ * The Harbor account a device syncs with: the primary profile's. Every profile can sign in to an
+ * account of its own, and syncing with whichever is active would mix two households. Empty when the
+ * primary is signed out, and with Nuvio, which syncs its own profiles.
+ */
+export function primaryAccountId(): string {
+  if (isNuvioMode()) return "";
+  try {
+    const id = primaryProfileId();
+    const raw =
+      (id && localStorage.getItem(SESSION_PREFIX + id)) || localStorage.getItem(LEGACY_SESSION_KEY);
+    return parseSession(raw || null)?.user.id ?? "";
+  } catch {
+    return "";
+  }
+}
+
 function migrateLegacyGlobal(): void {
   try {
     const legacy = localStorage.getItem(LEGACY_SESSION_KEY);

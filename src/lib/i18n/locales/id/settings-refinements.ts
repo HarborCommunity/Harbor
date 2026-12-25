@@ -1,4 +1,10 @@
 const settingsRefinements: Record<string, string> = {
+  "Answer three questions to turn off the adult content filter.":
+    "Jawab tiga pertanyaan untuk menonaktifkan filter konten dewasa.",
+  "Hides adult content and prevents adult addons and plugins from running. On by default.":
+    "Menyembunyikan konten dewasa dan mencegah pengaya serta plugin khusus dewasa berjalan. Aktif secara default.",
+  "Turn off Hide adult content in Settings to install this addon.":
+    "Untuk memasang pengaya ini, nonaktifkan “Sembunyikan konten dewasa” di Pengaturan.",
   "Lock controls": "Kunci kontrol",
   "Change these in Settings.": "Ubah ini di Pengaturan.",
   "Hide shortcut in tooltip": "Sembunyikan pintasan di tooltip",
@@ -449,8 +455,8 @@ const settingsRefinements: Record<string, string> = {
   "Play a trailer in the featured area after a short pause.":
     "Putar trailer di area unggulan setelah jeda singkat.",
   "Play preview": "Putar pratinjau",
-  "Playback and navigation preferences stay as they are.":
-    "Preferensi pemutaran dan navigasi tetap seperti semula.",
+  "settings.hotkeys.resetEffects":
+    "Pintasan akan kembali ke pengaturan bawaan. Pintasan yang disembunyikan akan muncul lagi di tooltip yang aktif.",
   "Playback buffering": "Buffer pemutaran",
   "Playback controls": "Kontrol pemutaran",
   "Please check the details you entered and try again.":
@@ -767,8 +773,8 @@ const settingsRefinements: Record<string, string> = {
   "Your session expired. Sign in again.": "Sesi Anda telah berakhir. Masuk lagi.",
   "Your sign-in, the services that track what you watch, and your relay.":
     "Akun Anda, layanan pencatat tontonan, dan relay Anda.",
-  "Your {n} custom shortcuts will return to their defaults.":
-    "{n} pintasan khusus Anda akan kembali ke default.",
+  "settings.hotkeys.resetCounts":
+    "Pintasan khusus ({bindings}) · Petunjuk pintasan tersembunyi ({hints})",
   code: "kode",
   "each poster": "setiap poster",
   "on hover": "saat kursor diarahkan",
@@ -845,6 +851,12 @@ const settingsRefinements: Record<string, string> = {
     "Komputer ini sudah dipasangkan dengan Harbor ini dan dapat mengirim judul dengan Play on.",
   "No computer has paired with this Harbor yet.":
     "Belum ada komputer yang dipasangkan dengan Harbor ini.",
+  "Review theme script": "Tinjau skrip tema",
+  "{name} includes JavaScript.": "{name} menyertakan JavaScript.",
+  "Import with script off": "Impor dengan skrip nonaktif",
+  "Import and run script": "Impor dan jalankan skrip",
+  "Harbor blocked this script because the theme contains unsafe code.":
+    "Harbor memblokir skrip ini karena tema mengandung kode yang tidak aman.",
   "This theme's script is turned off": "Skrip tema ini dimatikan",
   "This theme's script is running": "Skrip tema ini sedang berjalan",
   "Theme scripts get full access to Harbor and your files. Only run a script from a theme you trust.":

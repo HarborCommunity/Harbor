@@ -16,6 +16,11 @@ function store(service: ReturnType<typeof flaky>, saved: Record<string, unknown>
       idbCacheGet: async (key: string) => saved[key] ?? null,
       idbCacheSet: async (key: string, entry: unknown) => void (saved[key] = entry),
     },
+    "@/lib/addons-store/adult-filter": {
+      isAdultCategory: () => false,
+      isAdultManifest: () => false,
+      rememberAdultInstallations: () => {},
+    },
     "@/lib/addons-store/community": { fetchCommunityAddons: async () => community },
     "@/lib/safe-fetch": { safeFetch: service.fetch },
   });

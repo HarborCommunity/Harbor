@@ -1,3 +1,4 @@
+import { filterAdultAddons } from "@/lib/addons-store/adult-filter";
 import { useEffect, useState } from "react";
 import { fetchInstalledAddons, fetchManifestAt, filterEnabled } from "@/lib/addon-store";
 import { cachedUserAddons, withDebridKeys, type Addon } from "@/lib/addons";
@@ -121,7 +122,7 @@ export function useAddons(
       const resolved = await resolveManifests(merged);
       if (cancelled) return;
       merged.length = 0;
-      merged.push(...resolved);
+      merged.push(...filterAdultAddons(resolved, settings.hideContent.adult !== false));
       const savedOrder = loadDisplayOrder();
       if (savedOrder.length > 0) {
         const ordered = applyOrderToItems(merged, savedOrder);
@@ -176,6 +177,7 @@ export function useAddons(
     nuvioTick,
     settings.nuvioAddonMode,
     settings.accountProvider,
+    settings.hideContent.adult,
   ]);
 
   return { addons, userHasStreamAddons };

@@ -56,6 +56,7 @@ import { useMetadataSourceValues } from "@/hooks/use-metadata-source-values";
 import { useEpisodeSource } from "@/hooks/use-episode-source";
 import { useMdblistScores } from "@/lib/providers/mdblist";
 import { adoptRemoteResume, lastPlayedEpisode, readResumeEntry } from "@/lib/resume";
+import { isCwDismissed } from "@/lib/cw-dismiss";
 import { advancePastFinished } from "@/lib/detail-resume-advance";
 import { localCwEntry, localCwVersion, subscribeLocalCw } from "@/lib/local-cw";
 import { omdbPrefetch, omdbScores, type OmdbScores } from "@/lib/providers/omdb";
@@ -188,7 +189,7 @@ import { PlayModeHint, PlayModeTip } from "./detail/play-mode-hint";
 import { usePlayOnTrigger } from "@/components/play-on-trigger";
 import { UpcomingCta } from "./detail/upcoming-cta";
 import { MovieReleaseCountdowns } from "./detail/movie-release-countdowns";
-import { Synopsis } from "./detail/synopsis";
+import { Synopsis, SynopsisSkeleton } from "./detail/synopsis";
 import {
   DetailCastRail,
   DetailCharacterRail,
@@ -235,7 +236,6 @@ import { MangaAwardCorner } from "./manga/collection-badge";
 import { useAnimeAnilistDetails } from "./detail/use-anime-anilist-details";
 import { useAnimeCharacters } from "./detail/use-anime-characters";
 import { TraktComments } from "./detail/trakt-comments";
-import { LetterboxdPanel } from "./detail/letterboxd-panel";
 import { ParentsGuidePanel } from "./detail/parents-guide-panel";
 import { RateButton } from "@/components/ratings/rate-button";
 import { TitleReviewsEntry } from "@/components/ratings/title-reviews-entry";
@@ -507,6 +507,7 @@ function DetailContent({
     true,
     {
       followLayout: true,
+      sceneActive: active,
     },
   );
 
@@ -1248,16 +1249,26 @@ function DetailContent({
             }
             if (latest) {
               const offsetMs = Math.max(0, (latest.progress_seconds || 0) * 1000);
-              const at = latest.updated_at ? Date.parse(latest.updated_at) : NaN;
-              if (latest.season != null && latest.episode != null) {
-                adoptRemoteResume(meta.id, offsetMs, at, latest.season, latest.episode);
-                setNuvioEpisodeProgress({
-                  season: latest.season,
-                  episode: latest.episode,
-                  t: latest.updated_at ? Date.parse(latest.updated_at) : Date.now(),
-                });
-              } else {
-                adoptRemoteResume(meta.id, offsetMs, at);
+              const rawRowT =
+                typeof latest.last_watched === "number"
+                  ? latest.last_watched
+                  : latest.updated_at
+                    ? Date.parse(latest.updated_at)
+                    : 0;
+              const rowT = Number.isFinite(rawRowT) && rawRowT > 0 ? rawRowT : undefined;
+              // Zero-position rows are Next Up hints, not progress; keep their
+              // source timestamp so an import never lifts a dismissal by itself.
+              if (offsetMs > 0) {
+                if (latest.season != null && latest.episode != null) {
+                  adoptRemoteResume(meta.id, offsetMs, rowT ?? 0, latest.season, latest.episode);
+                  setNuvioEpisodeProgress({
+                    season: latest.season,
+                    episode: latest.episode,
+                    t: rowT ?? Date.now(),
+                  });
+                } else {
+                  adoptRemoteResume(meta.id, offsetMs, rowT ?? 0);
+                }
               }
             }
           }
@@ -1328,6 +1339,7 @@ function DetailContent({
     const rawMt = libraryItem._mtime as unknown;
     const stremioT = typeof rawMt === "number" ? rawMt : Date.parse(String(rawMt ?? ""));
     if (!Number.isFinite(stremioT)) return;
+    if (isCwDismissed(libraryItem)) return;
     if (libraryItem.type === "movie") {
       if (adoptRemoteResume(meta.id, st.timeOffset, stremioT)) {
         if (import.meta.env.DEV)
@@ -2904,7 +2916,8 @@ function DetailContent({
   const hasHeroProviders = isAnime ? streamers.length > 0 : watchProviders.length > 0;
   const hasHeroAside = !!(heroAwardsInline || hasHeroProviders);
   const stableSeasonSynopsis = !liveContext && !addonEpisodeList && isAnime && franchise.length > 1;
-  const hasSynopsis = !!overview || stableSeasonSynopsis;
+  const synopsisPending = !overview && !stableSeasonSynopsis && loading && !liveContext;
+  const hasSynopsis = !!overview || stableSeasonSynopsis || synopsisPending;
   const heroGridColumns =
     hasSynopsis && hasHeroAside ? "xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]" : "";
 
@@ -2917,6 +2930,7 @@ function DetailContent({
         <div
           data-tauri-drag-region
           data-tv-hero-zone
+          data-detail-hero
           className="harbor-bleed-stremio relative h-[78vh] min-h-[640px] overflow-hidden"
         >
           {carouselOn ? (
@@ -2946,7 +2960,7 @@ function DetailContent({
           <div className="absolute inset-0 bg-gradient-to-t from-canvas via-canvas/55 via-45% to-transparent" />
           <div className="absolute inset-0 bg-gradient-to-r rtl:bg-gradient-to-l from-canvas/85 via-canvas/35 to-transparent" />
 
-          <div className="absolute inset-x-0 bottom-0 px-12 pb-14">
+          <div data-detail-copy className="absolute inset-x-0 bottom-0 px-12 pb-14">
             <div
               ref={meta.type === "movie" && !liveContext ? movieContextRef : undefined}
               className={awardsInDescription ? "max-w-3xl" : undefined}
@@ -3014,6 +3028,7 @@ function DetailContent({
               )}
               <MovieReleaseCountdowns detail={detail} />
               <div
+                data-harbor-hero-actions
                 ref={actionRowRef}
                 className={`mt-9 flex ${awardsInDescription ? "" : "w-full max-w-full "}items-center gap-3 [&>*]:shrink-0`}
               >
@@ -3308,13 +3323,17 @@ function DetailContent({
         </div>
       </section>
 
-      <div {...contentDrag} className="flex flex-col gap-16 px-12 pb-24 pt-14">
+      <div {...contentDrag} data-detail-content className="flex flex-col gap-16 px-12 pb-24 pt-14">
         {(hasSynopsis || hasHeroAside) && (
           <div
             data-scroll-anchor="detail-overview"
             className={`grid min-w-0 grid-cols-1 items-start gap-8 xl:gap-10 ${heroGridColumns}`}
           >
-            {hasSynopsis && <Synopsis text={overview} stableHeight={stableSeasonSynopsis} />}
+            {synopsisPending ? (
+              <SynopsisSkeleton />
+            ) : (
+              hasSynopsis && <Synopsis text={overview ?? ""} stableHeight={stableSeasonSynopsis} />
+            )}
             {hasHeroAside && (
               <div className="flex min-w-0 flex-col gap-6">
                 {isAnime && streamers.length > 0 && <StreamingLinks streamers={streamers} />}
@@ -3765,17 +3784,6 @@ function DetailContent({
             });
           }
           if (!isAnime) {
-            railSections.push({
-              key: "letterboxdPanel",
-              label: t("Letterboxd"),
-              minHeight: 120,
-              node: (
-                <LetterboxdPanel
-                  meta={meta}
-                  imdbId={detail?.imdbId ?? (meta.id.startsWith("tt") ? meta.id : null)}
-                />
-              ),
-            });
             railSections.push({
               key: "letterboxdReviews",
               label: t("Letterboxd Reviews"),

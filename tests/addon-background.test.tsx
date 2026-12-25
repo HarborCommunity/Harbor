@@ -33,7 +33,7 @@ function screen(path: string, known: Record<string, unknown>) {
     react: React,
     "react/jsx-runtime": jsx,
     "@/lib/i18n": { useT: () => (key: string) => key },
-    "@/lib/settings": { useSettings: () => ({ settings: {} }) },
+    "@/lib/settings": { useSettings: () => ({ settings: { hideContent: {} } }) },
     "@/lib/addons-store/addon-background": background,
     ...known,
   };

@@ -13,6 +13,9 @@ type Args = {
   manga: { id: string; title: string; cover?: string };
   chapter: MangaChapter;
   label: string;
+  chapterName?: string;
+  visiblePageStart?: number;
+  visiblePageEnd?: number;
   total: number;
   currentPage: number;
   index: number;
@@ -36,6 +39,9 @@ export function useReaderProgress(a: Args): (page: number, lastVisiblePage?: num
     manga,
     chapter,
     label,
+    chapterName,
+    visiblePageStart,
+    visiblePageEnd,
     total,
     currentPage,
     index,
@@ -133,7 +139,9 @@ export function useReaderProgress(a: Args): (page: number, lastVisiblePage?: num
       cover: manga.cover,
       chapter: chapter.chapter,
       chapterLabel: label,
-      page: Math.min(currentPage + 1, total),
+      chapterName,
+      page: Math.min(visiblePageStart ?? currentPage + 1, total),
+      pageEnd: visiblePageEnd != null ? Math.min(visiblePageEnd, total) : undefined,
       totalPages: total,
     });
   }, [
@@ -148,6 +156,9 @@ export function useReaderProgress(a: Args): (page: number, lastVisiblePage?: num
     chapter.id,
     chapter.chapter,
     label,
+    chapterName,
+    visiblePageStart,
+    visiblePageEnd,
     disabled,
   ]);
 
@@ -177,7 +188,9 @@ export function useReaderProgress(a: Args): (page: number, lastVisiblePage?: num
       cover: manga.cover,
       chapter: chapter.chapter,
       chapterLabel: label,
-      page: Math.min(currentPage + 1, total),
+      chapterName,
+      page: Math.min(visiblePageStart ?? currentPage + 1, total),
+      pageEnd: visiblePageEnd != null ? Math.min(visiblePageEnd, total) : undefined,
       totalPages: total,
     });
     const write = () => {
@@ -229,6 +242,9 @@ export function useReaderProgress(a: Args): (page: number, lastVisiblePage?: num
     chapter.id,
     chapter.chapter,
     label,
+    chapterName,
+    visiblePageStart,
+    visiblePageEnd,
     settled,
     scrollRef,
     disabled,
@@ -256,7 +272,9 @@ export function useReaderProgress(a: Args): (page: number, lastVisiblePage?: num
       cover: manga.cover,
       chapter: chapter.chapter,
       chapterLabel: label,
-      page,
+      chapterName,
+      page: Math.min(visiblePageStart ?? page, total),
+      pageEnd: visiblePageEnd != null ? Math.min(visiblePageEnd, total) : undefined,
       totalPages: total,
     });
     if (justCompleted || completedStateRef.current) return;

@@ -1,5 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
-import { SubtitlePreparationError, prepareSubtitle } from "@/lib/subtitles/prepare";
+import {
+  SubtitlePreparationError,
+  prepareSubtitle,
+  subtitleFailureDetail,
+} from "@/lib/subtitles/prepare";
 import { subtitleTrackDownloadHeaders } from "@/lib/subtitles/provider-auth";
 import { takePreparedSubtitle } from "@/lib/subtitles/prepared-registry";
 import { markLimitReached } from "@/lib/subtitles/limit-signal";
@@ -19,7 +23,7 @@ import type { MonitorInfo } from "@/lib/monitors";
 import { makeSafeTauriUnlisten } from "@/lib/tauri-unlisten";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { autoBufferProfile, formatMpvBytes, isBlockedDiskCacheOptionLine } from "./buffer-profile";
-import { mpvExtraOptionKeys } from "./mpv-tuning";
+import { audioFilters, mpvExtraOptionKeys } from "./mpv-tuning";
 import type { MpvDiskCache } from "./disk-cache";
 import { getTotalPhysBytes } from "@/lib/native-memory";
 import type { SubtitleLoadMetadata } from "@/lib/subtitles/types";
@@ -109,6 +113,12 @@ type MpvEvent =
   | { event: "file-loaded" }
   | { event: string; [k: string]: unknown };
 
+// The player log is what people export when a subtitle will not load.
+function logSubtitleFailure(error: unknown): void {
+  const line = `harbor: subtitle not added: ${subtitleFailureDetail(error)}`;
+  void invoke("mpv_command", { cmd: ["print-text", line] }).catch(() => {});
+}
+
 type ExternalSubtitleMetadata = {
   url: string;
   lang?: string;
@@ -186,13 +196,6 @@ function mpvReuseConfigKey(options: MpvOptions | undefined, hdrToSdr: boolean): 
     diskCache: options?.diskCache ?? null,
   });
 }
-
-const AUDIO_PROFILE_AF: Record<string, string> = {
-  bass: "lavfi=[bass=g=7:f=110:w=0.6]",
-  voice: "lavfi=[equalizer=f=300:t=q:w=1:g=-3,equalizer=f=2800:t=q:w=1:g=5]",
-  "bass-reduce": "lavfi=[bass=g=-8:f=110:w=0.6]",
-  night: "lavfi=[acompressor=ratio=3:threshold=-20dB:attack=20:release=300:makeup=4dB]",
-};
 
 const DEFAULT_UA = "VLC/3.0.20 LibVLC/3.0.20";
 
@@ -309,15 +312,13 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
   let snap: PlayerSnapshot = initialPlayerSnapshot();
   // Watch-party drift correction on top of the user's speed; never shown in snap.rate.
   let syncRateFactor = 1;
-  let profileAf = "";
+  let audioProfile = "";
   let hdrToSdr = mpvOptions?.hdrToSdr ?? true;
   let appliedHdrToSdr: { on: boolean; oled: boolean } | null = null;
   const applyAudioFilters = () => {
-    const parts: string[] = [];
-    if (snap.audioNormalize) parts.push("dynaudnorm=f=500:g=31:p=0.9:m=4:b=1");
-    if (profileAf) parts.push(profileAf);
-    if (parts.length > 0) parts.push("lavfi=[alimiter=limit=0.97]");
-    invoke("mpv_command", { cmd: ["af", "set", parts.join(",")] }).catch(() => {});
+    invoke("mpv_command", {
+      cmd: ["af", "set", audioFilters(audioProfile, snap.audioNormalize)],
+    }).catch(() => {});
   };
   const listeners = new Set<(s: PlayerSnapshot) => void>();
   let unlistenEvent: UnlistenFn | null = null;
@@ -442,6 +443,7 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
           console.warn("[mpv] seed subtitle preparation failed", {
             error: error instanceof Error ? error.name : "unknown",
           });
+          logSubtitleFailure(error);
           continue;
         }
       }
@@ -1698,7 +1700,7 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
       emit();
     },
     setAudioProfile(profile) {
-      profileAf = AUDIO_PROFILE_AF[profile] ?? "";
+      audioProfile = profile;
       applyAudioFilters();
     },
     setHdrToSdr(on, oled) {
@@ -1714,31 +1716,24 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
         (mpvOptions?.linuxEmbeddedHdr || (mpvOptions?.embed === false && !on))
       )
         return;
-      const properties: Array<[string, string]> = on
-        ? [
-            ["tone-mapping", "spline"],
-            ["gamut-mapping-mode", "perceptual"],
-            ["hdr-compute-peak", "yes"],
-            ["hdr-contrast-recovery", "0.30"],
-            ["hdr-peak-percentile", "99.995"],
-            ["dither-depth", "auto"],
-            ["target-trc", "bt.1886"],
-            ["target-prim", "bt.709"],
-            ["target-contrast", isOled ? "inf" : "auto"],
-          ]
-        : [
-            ["tone-mapping", "auto"],
-            ["gamut-mapping-mode", "auto"],
-            ["hdr-compute-peak", "auto"],
-            ["hdr-contrast-recovery", "0"],
-            ["hdr-peak-percentile", "0"],
-            ["dither-depth", "auto"],
-            ["target-trc", "auto"],
-            ["target-prim", "auto"],
-            ["target-contrast", "auto"],
-          ];
-      if (isWindowsDesktop() || isMacDesktop()) {
-        properties.push(["target-colorspace-hint", "yes"]);
+      const windows = isWindowsDesktop();
+      const tune = windows || on;
+      const properties: Array<[string, string]> = [
+        ["tone-mapping", tune ? "spline" : "auto"],
+        ["gamut-mapping-mode", tune ? "perceptual" : "auto"],
+        ["hdr-compute-peak", tune ? "yes" : "auto"],
+        ["hdr-contrast-recovery", tune ? "0.30" : "0"],
+        ["hdr-peak-percentile", tune ? "99.995" : "0"],
+        ["dither-depth", "auto"],
+        ["target-trc", on ? "bt.1886" : "auto"],
+        ["target-prim", on ? "bt.709" : "auto"],
+        ["target-contrast", tune && isOled ? "inf" : "auto"],
+      ];
+      if (windows || isMacDesktop()) {
+        properties.push([
+          "target-colorspace-hint",
+          windows && !on && !mpvOptions?.rtxHdr ? "auto" : "yes",
+        ]);
       }
       const advanced = mpvExtraOptionKeys(mpvOptions?.advancedOptions);
       for (const [name, value] of properties) {
@@ -1990,6 +1985,7 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
         console.warn("[mpv] subtitle preparation failed", {
           error: e instanceof Error ? e.name : "unknown",
         });
+        logSubtitleFailure(e);
         preparedCleanup?.();
         if (/status 429/.test(message)) {
           markLimitReached(url);

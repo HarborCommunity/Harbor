@@ -88,6 +88,24 @@ test("Settings sits between Big Picture and the account while it is the last pla
   assert.deepEqual(views(ends, `${footer} [data-harbor-nav]`), ["settings"]);
 });
 
+test("a press on any place of the menu opens its page, Settings at the bottom as well", async () => {
+  await withDomPage(async ({ document, window, render, act }) => {
+    window.ResizeObserver = globalThis.ResizeObserver = class {
+      observe() {}
+      disconnect() {}
+    };
+    const page = sidebarPage({});
+    await render(h(page.Sidebar));
+    const places = [...document.querySelectorAll("[data-harbor-nav]")];
+    assert.ok(places.some((place) => place.closest("[data-harbor-sidebar-footer]")));
+    // The first place is the open page, so it goes last.
+    for (const place of places.reverse()) {
+      await act(() => place.click());
+      assert.equal(page.at(), place.dataset.harborNav);
+    }
+  });
+});
+
 test("the button of every other theme still says what it will do, and pressed is collapsed", () => {
   const button = (sidebarCollapsed) => {
     const $ = draw({ preset: "harbor-classic", settings: { sidebarCollapsed } });

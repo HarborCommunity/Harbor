@@ -269,21 +269,37 @@ test("a stale provider member cannot authorize clearing another episode", async 
   );
 });
 
-test("acknowledged dismissal persists official progress tombstones and newer progress restores the card", async () => {
+test("acknowledged dismissal persists its timestamp without dead checkpoint fields and newer progress restores the card", async () => {
   const h = harness();
   await h.load("cw-dismiss").dismissCw(entry(), null, { acknowledged: true });
   const tombstone = JSON.parse(h.data.get("harbor.cw.dismissed.v1")!)["older-b"];
-  assert.equal(tombstone.v, "older-b:2:3");
-  assert.equal(tombstone.s, 2);
-  assert.equal(tombstone.e, 3);
-  assert.equal(tombstone.p, 0.15);
+  assert.ok(typeof tombstone === "number" ? tombstone > 0 : tombstone.t > 0);
+  if (typeof tombstone === "object") {
+    assert.equal("v" in tombstone, false);
+    assert.equal("s" in tombstone, false);
+    assert.equal("e" in tombstone, false);
+    assert.equal("p" in tombstone, false);
+  }
   const fresh = harness();
   h.data.forEach((value, key) => fresh.data.set(key, value));
   const cw = fresh.load("cw-dismiss");
   assert.equal(cw.isCwDismissed(entry()), true);
   assert.equal(
     cw.isCwDismissed({ ...entry(), state: { ...entry().state, timeOffset: 180000 } }),
+    true,
+    "a larger stale offset without new activity stays dismissed",
+  );
+  assert.equal(
+    cw.isCwDismissed({
+      ...entry(),
+      state: {
+        ...entry().state,
+        timeOffset: 180000,
+        lastWatched: new Date(Date.now() + 60_000).toISOString(),
+      },
+    }),
     false,
+    "newer playback restores the card",
   );
 });
 

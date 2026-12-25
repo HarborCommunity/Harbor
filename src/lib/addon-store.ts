@@ -1,3 +1,5 @@
+import { adultContentHidden, isAdultInstallation } from "./addons-store/adult-filter";
+import { t } from "./i18n/translate";
 import { safeFetch as fetch, safeFetchLocal } from "@/lib/safe-fetch";
 import { isLocalNetworkUrl } from "@/lib/local-network";
 import { readActiveStremioAuthKey, resolveEffectiveStremioAuthKey } from "./auth";
@@ -85,23 +87,23 @@ function primaryProfileId(): string {
   }
 }
 
-function storeKey(kind: "installed" | "disabled"): string {
-  const id = installedAddonsOwner();
+function storeKey(kind: "installed" | "disabled", id = installedAddonsOwner()): string {
   if (kind === "installed") return id ? STORAGE_KEY_PREFIX + id : LEGACY_STORAGE_KEY;
   return id ? DISABLED_KEY_PREFIX + id : LEGACY_DISABLED_KEY;
 }
 
 function migrateLegacy(): void {
   try {
+    const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
+    const legacyDisabled = localStorage.getItem(LEGACY_DISABLED_KEY);
+    if (!legacy && !legacyDisabled) return;
     const pid = primaryProfileId();
     if (!pid) return;
-    const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
     if (legacy) {
       const perKey = STORAGE_KEY_PREFIX + pid;
       if (!localStorage.getItem(perKey)) localStorage.setItem(perKey, legacy);
       localStorage.removeItem(LEGACY_STORAGE_KEY);
     }
-    const legacyDisabled = localStorage.getItem(LEGACY_DISABLED_KEY);
     if (legacyDisabled) {
       const perKey = DISABLED_KEY_PREFIX + pid;
       if (!localStorage.getItem(perKey)) localStorage.setItem(perKey, legacyDisabled);
@@ -191,6 +193,7 @@ const SLIM_MANIFEST_KEYS = [
   "id",
   "name",
   "version",
+  "adult",
   "description",
   "logo",
   "background",
@@ -241,6 +244,17 @@ function slimManifest(manifest: Addon["manifest"] | undefined): Addon["manifest"
     out[k] = v;
   }
   return out as Addon["manifest"];
+}
+
+// Observe both stores for one profile without parsing its manifests. Raw
+// snapshots stay local to the cache and never become persisted media keys.
+export function addonStoreSnapshot() {
+  migrateLegacy();
+  const id = installedAddonsOwner();
+  return {
+    installed: localStorage.getItem(storeKey("installed", id)),
+    disabled: localStorage.getItem(storeKey("disabled", id)),
+  };
 }
 
 export function loadInstalled(): InstalledAddon[] {
@@ -494,8 +508,15 @@ export type InstallResult = {
   replaced: boolean;
 };
 
+export function checkAdultAddonInstall(manifest: Addon["manifest"], transportUrl?: string): void {
+  if (adultContentHidden() && isAdultInstallation({ manifest, transportUrl })) {
+    throw new Error(t("Turn off Hide adult content in Settings to install this addon."));
+  }
+}
+
 export async function installAddon(id: string, transportUrl: string): Promise<Addon> {
   const manifest = await fetchManifestAt(transportUrl);
+  checkAdultAddonInstall(manifest, transportUrl);
   const canonicalId = manifest.id || id;
   const before = loadInstalled();
   // Deduplicate by URL (re-installs) and, for a lone install, by ID (URL changed during
@@ -519,7 +540,8 @@ export async function installAddon(id: string, transportUrl: string): Promise<Ad
     const { resolveEffectiveNuvioAddonSlot, addAddonToNuvio } =
       await import("@/lib/nuvio/nuvio-sync");
     const slot = resolveEffectiveNuvioAddonSlot();
-    const item = { url: transportUrl, name: manifest.name || canonicalId, replaces: replacedUrls };
+    const name = manifest.name || canonicalId;
+    const item = { url: transportUrl, name, replaces: replacedUrls, manifest };
     await inTurn(() => addAddonToNuvio(slot, item));
   } else {
     await pushToStremio(addon, "install", replacedUrls);
@@ -535,6 +557,7 @@ export async function installFromUrl(
   const parsed = parseAddonUrl(rawUrl);
   if (parsed.kind === "error") throw new Error(parsed.message);
   const manifest = await fetchManifestAt(parsed.url);
+  checkAdultAddonInstall(manifest, parsed.url);
   const id = manifest.id;
   const before = loadInstalled();
   const replaceUrl = options.replaceUrl !== parsed.url ? options.replaceUrl : undefined;
@@ -568,7 +591,7 @@ export async function installFromUrl(
     const slot = resolveEffectiveNuvioAddonSlot();
     // One that was added on another device is not among those installed here.
     const replaces = replaceUrl ? [...replacedUrls, replaceUrl] : replacedUrls;
-    const item = { url: parsed.url, name: manifest.name || id, replaces };
+    const item = { url: parsed.url, name: manifest.name || id, replaces, manifest };
     synced = await inTurn(() => addAddonToNuvio(slot, item));
   } else {
     synced = await pushToStremio(addon, "install", replacedUrls);

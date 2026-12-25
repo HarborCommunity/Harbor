@@ -40,6 +40,7 @@ type Api = {
     opts: {
       tmdbKey: string;
       onProgress?: (items: CalendarRow[]) => void;
+      signal?: AbortSignal;
       onCount?: (done: number, total: number) => void;
     },
   ) => Promise<CalendarRow[]>;
@@ -433,6 +434,31 @@ test("library resolution publishes partial rows before the slowest batch finishe
   assert.equal(final.length, 2);
 });
 
+test("leaving the calendar stops subsequent lookup batches", async () => {
+  const api = load();
+  const controller = new AbortController();
+  const candidates = Array.from({ length: 24 }, (_, i) => ({
+    id: "tt" + (510 + i),
+    type: "series" as const,
+    name: "Test",
+    mtime: i,
+    temp: false,
+  }));
+  let resolved = 0;
+  await assert.rejects(
+    api.resolveSavedCalendar(candidates, CURRENT_YEAR, CURRENT_MONTH, {
+      tmdbKey: "",
+      signal: controller.signal,
+      onCount: (done) => {
+        resolved = done;
+      },
+      onProgress: () => controller.abort(),
+    }),
+    { name: "AbortError" },
+  );
+  assert.ok(resolved > 0 && resolved < candidates.length);
+});
+
 test("library resolution counts every saved title it checks", async () => {
   const api = load();
   const counts: Array<[number, number]> = [];
@@ -454,11 +480,10 @@ test("library resolution counts every saved title it checks", async () => {
   assert.ok(counts.every(([, total]) => total === 3));
 });
 
-test("library anime dates follow the exact second-season AniList schedule", async (t) => {
+test("library anime dates follow the exact second-season AniList schedule", async () => {
   // Provider IDs and dates are synthetic fixtures, not live release metadata.
-  const correctAt = Date.parse("2026-11-21T13:30:00.000Z");
-  // The calendar drops episodes older than 31 days, so the clock stays at the fixture's date.
-  t.mock.timers.enable({ apis: ["Date"], now: correctAt });
+  const correctAt = Math.floor(Date.now() / 1000) * 1000 + 864e5;
+  const releaseDay = new Date(correctAt);
   const api = load({
     "./providers/anizip": {
       aniZipByAnilist: async () => null,
@@ -466,7 +491,11 @@ test("library anime dates follow the exact second-season AniList schedule", asyn
       aniZipByMal: async () => ({
         titles: { en: "A Wild Last Boss Appeared! Season 2" },
         episodes: {
-          "9": { seasonNumber: 1, episodeNumber: 9, airDateUtc: "2026-11-28T13:30:00Z" },
+          "9": {
+            seasonNumber: 1,
+            episodeNumber: 9,
+            airDateUtc: new Date(correctAt + 7 * 864e5).toISOString(),
+          },
         },
       }),
       pickEpisodeTitle: () => null,
@@ -484,8 +513,8 @@ test("library anime dates follow the exact second-season AniList schedule", asyn
         temp: false,
       },
     ],
-    2026,
-    10,
+    releaseDay.getFullYear(),
+    releaseDay.getMonth(),
     { tmdbKey: "" },
   );
   assert.equal(rows.length, 1);

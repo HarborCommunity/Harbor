@@ -11,7 +11,7 @@ Object.assign(globalThis, { HTMLInputElement, HTMLSelectElement, HTMLTextAreaEle
 window.HTMLCanvasElement.prototype.getContext = (() => ({ fillRect() {} })) as never;
 
 const { useKeyboardNavigation } = await import("@/lib/keyboard-navigation");
-const { CompanionProfilesProvider } = await import("@/lib/profiles");
+const { ProfilesProvider } = await import("@/lib/profiles");
 const { AddonMenu } = await import("@/views/play-picker/addon-menu");
 const { FacetMenuRow } = await import("@/views/play-picker/facet-menu-row");
 const { AutoExhaustedModal } = await import("@/views/play-picker/auto-exhausted-modal");
@@ -158,9 +158,9 @@ test("Escape closes a menu that the mouse has opened, too", async () => {
 test("while Harbor connects, Escape cancels and another Enter does nothing", async () => {
   let cancelled = 0;
   const view = await show(
-    <CompanionProfilesProvider>
+    <ProfilesProvider>
       <AutoPlayTransition meta={FILM} resolving onCancel={() => cancelled++} />
-    </CompanionProfilesProvider>,
+    </ProfilesProvider>,
   );
   try {
     await press("Enter");

@@ -1,3 +1,4 @@
+import { posterTitle } from "./poster-title";
 import { ScoreStack } from "./card-score-stack";
 import { Bookmark, Check } from "lucide-react";
 import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -265,14 +266,13 @@ const PosterCard = memo(function PosterCard({
     ((posterNeedsImdb && resolvedImdb === undefined) ||
       (wantTmdbPoster && resolvedTmdb === undefined));
   const pinnedPoster = useTitlePoster(meta.id);
-  const posterCandidates = useMemo(() => {
-    if (posterPending && !pinnedPoster) return [];
-    if (posterLocalizing) return pinnedPoster ? [pinnedPoster] : [];
+  const { posterCandidates, defaultPoster } = useMemo(() => {
+    if (posterPending && !pinnedPoster) return { posterCandidates: [] };
+    if (posterLocalizing) return { posterCandidates: pinnedPoster ? [pinnedPoster] : [] };
     const base = localizedPoster ?? meta.poster;
     const seen = new Set<string>();
     const out: string[] = [];
-    for (const u of [
-      pinnedPoster,
+    const defaults = [
       animeImdb
         ? rpdbPoster(
             settings.rpdbKey,
@@ -304,12 +304,13 @@ const PosterCard = memo(function PosterCard({
       localizedPoster,
       meta.poster,
       hydratedPoster,
-    ]) {
+    ];
+    for (const u of [pinnedPoster, ...defaults]) {
       if (!u || seen.has(u)) continue;
       seen.add(u);
       out.push(u);
     }
-    return out;
+    return { posterCandidates: out, defaultPoster: defaults.find((u) => !!u) };
   }, [
     settings.rpdbKey,
     settings.posterBaseUrl,
@@ -528,7 +529,14 @@ const PosterCard = memo(function PosterCard({
           ? openMangaTarget(meta)
           : openMeta(meta, isAnimeCardId ? { exact: true } : undefined)
       }
-      onContextMenu={(e) => openContextMenu(e, { kind: "meta", meta, membership })}
+      onContextMenu={(e) =>
+        openContextMenu(e, {
+          kind: "meta",
+          meta,
+          membership,
+          posterForPicker: posterSrc === pinnedPoster ? defaultPoster : posterSrc,
+        })
+      }
       onFocus={(e) => {
         expandingCard.onFocus();
         if (activeCustom || inCardHover !== "none") setHasPeeked(true);
@@ -572,12 +580,13 @@ const PosterCard = memo(function PosterCard({
         <Poster
           src={posterSrc}
           seed={meta.id}
+          fallbackTitle={preferredTitle || translatedTitle || meta.name}
           lowResImdb={imdbId}
           ratio="portrait"
           lazy="release"
           cardWidth={rowCardWidth ?? undefined}
           onError={advancePoster}
-          className={`harbor-card-ring rounded-[var(--poster-radius,12px)] shadow-[0_2px_8px_-2px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.06)] transition-[box-shadow] duration-300 group-hover:shadow-[0_24px_48px_-14px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.08)] ${
+          className={`harbor-card-ring ${expandingCard.focusEnabled ? "harbor-focus-poster" : ""} rounded-[var(--poster-radius,12px)] shadow-[0_2px_8px_-2px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.06)] transition-[box-shadow] duration-300 group-hover:shadow-[0_24px_48px_-14px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.08)] ${
             customProps ? customProps.className : cardHoverPosterClass(inCardHover)
           }`}
         >
@@ -726,57 +735,51 @@ const PosterCard = memo(function PosterCard({
           className="flex min-w-0 flex-col gap-1"
           style={harborRows ? { marginTop: CARD_CAPTION.top } : undefined}
         >
-          {!settings.hidePosterTitles && (
-            <div
-              className={harborRows ? "flex flex-col" : "flex min-h-9 flex-col justify-end"}
-              style={
-                harborRows
-                  ? { minHeight: captionRoom(settings.cardTitleScale) }
-                  : !kids && settings.showPosterFriendRatings
-                    ? { height: Math.max(36, 26 * settings.cardTitleScale * 1.375) }
-                    : undefined
-              }
-            >
-              <p
-                style={
-                  harborRows
-                    ? captionTitleStyle(settings.cardTitleScale)
-                    : { fontSize: `${(kids ? 15 : 13) * settings.cardTitleScale}px` }
-                }
-                className={
-                  kids
-                    ? "line-clamp-2 text-[15px] font-bold leading-snug text-[#0e3a43]"
-                    : harborRows
-                      ? `${reason ? "line-clamp-1" : "line-clamp-2"} font-semibold text-ink`
-                      : `${reason && !kids ? "line-clamp-1" : "line-clamp-2"} text-[13px] font-medium leading-snug text-ink`
-                }
+          {!settings.hidePosterTitles &&
+            (harborRows ? (
+              <div
+                className="flex flex-col"
+                style={{ minHeight: captionRoom(settings.cardTitleScale) }}
               >
-                {preferredTitle || translatedTitle || meta.name}
-              </p>
-              {reason && !kids && (
                 <p
-                  className="line-clamp-1 text-[11px] leading-tight text-ink-subtle"
-                  title={reasonDetail}
+                  style={captionTitleStyle(settings.cardTitleScale)}
+                  className={`${reason ? "line-clamp-1" : "line-clamp-2"} font-semibold text-ink`}
                 >
-                  {reason}
+                  {preferredTitle || translatedTitle || meta.name}
                 </p>
-              )}
-              {facts && (
-                <PosterFacts
-                  {...facts}
-                  end={
-                    friendsInFacts && (
-                      <PosterFriendRatings
-                        metaId={meta.id}
-                        kind={meta.type}
-                        inline={hasPosterFacts(facts) ? FRIENDS_IN_FACTS : FRIENDS_ALONE}
-                      />
-                    )
-                  }
-                />
-              )}
-            </div>
-          )}
+                {reason && (
+                  <p
+                    className="line-clamp-1 text-[11px] leading-tight text-ink-subtle"
+                    title={reasonDetail}
+                  >
+                    {reason}
+                  </p>
+                )}
+                {facts && (
+                  <PosterFacts
+                    {...facts}
+                    end={
+                      friendsInFacts && (
+                        <PosterFriendRatings
+                          metaId={meta.id}
+                          kind={meta.type}
+                          inline={hasPosterFacts(facts) ? FRIENDS_IN_FACTS : FRIENDS_ALONE}
+                        />
+                      )
+                    }
+                  />
+                )}
+              </div>
+            ) : (
+              posterTitle(
+                preferredTitle || translatedTitle || meta.name,
+                settings.cardTitleScale,
+                kids,
+                reason,
+                reasonDetail,
+                settings.showPosterFriendRatings,
+              )
+            ))}
           {!kids && settings.showPosterFriendRatings && !friendsInFacts && (
             <PosterFriendRatings metaId={meta.id} kind={meta.type} />
           )}

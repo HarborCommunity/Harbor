@@ -19,16 +19,7 @@ export function useTrailerVideo(opts: {
   video: RefObject<HTMLVideoElement | null>;
   ready: boolean;
 } {
-  const {
-    src,
-    active,
-    muted,
-    volume = 1,
-    className,
-    loop,
-    onEnded,
-    onAutoplayMuted,
-  } = opts;
+  const { src, active, muted, volume = 1, className, loop, onEnded, onAutoplayMuted } = opts;
   // Behind the search a trailer is only a blur, and one that has to be worked out for each frame.
   const searchOpen = useSearchOpen();
   const playing = opts.playing && !searchOpen;

@@ -43,7 +43,7 @@ export function SeasonPicker({
       {open && (
         <div
           data-tv-focus-scope
-          className="absolute end-0 top-full z-30 mt-2 max-h-[52vh] w-44 overflow-y-auto rounded-md bg-elevated p-1.5 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)] animate-in fade-in slide-in-from-top-1 duration-150"
+          className="absolute end-0 top-full z-30 mt-2 max-h-[52vh] w-44 overflow-y-auto rounded-lg bg-elevated p-1.5 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)] animate-in fade-in slide-in-from-top-1 duration-150"
         >
           <PlayerMenuKeys nested onClose={() => setOpen(false)} />
           {seasons.map((n) => (
@@ -53,7 +53,7 @@ export function SeasonPicker({
                 onChange(n);
                 setOpen(false);
               }}
-              className={`flex w-full items-center rounded-md px-3.5 py-2.5 text-start text-[13.5px] transition-colors ${
+              className={`flex w-full items-center rounded-[8px] px-3.5 py-2.5 text-start text-[13.5px] transition-colors ${
                 n === active
                   ? "bg-accent font-semibold text-canvas"
                   : "text-ink-muted hover:bg-raised hover:text-ink"

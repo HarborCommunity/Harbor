@@ -17,7 +17,7 @@ function rankCard(calls: { opened: unknown[]; menus: unknown[] }, settings = {})
     "@/components/poster": {
       Poster: ({ children }: { children?: React.ReactNode }) =>
         h("div", { "data-poster": "" }, children),
-      usePosterChain: () => ({ src: "p.jpg", onError: noop }),
+      usePosterChain: () => ({ src: "p.jpg", defaultSrc: "default.jpg", onError: noop }),
     },
     "@/lib/context-menu": {
       useContextMenu: () => ({ open: (_e: unknown, target: unknown) => calls.menus.push(target) }),
@@ -123,7 +123,11 @@ test("the whole card is one button that opens the title and its menu", async () 
   assert.equal(clicked, true);
   assert.equal(calls.opened.length, 1);
   assert.deepEqual(calls.menus, [
-    { kind: "meta", meta: { id: "anilist:1", type: "series", name: "Blue Box", poster: "p.jpg" } },
+    {
+      kind: "meta",
+      meta: { id: "anilist:1", type: "series", name: "Blue Box", poster: "p.jpg" },
+      posterForPicker: "default.jpg",
+    },
   ]);
 });
 
@@ -159,6 +163,7 @@ test("place 10 reads 10", async () => {
 // The real TopRankCard, its imports replaced, recording the same calls.
 function topRankCard(calls: { opened: unknown[]; menus: unknown[] }) {
   return evaluateModule("src/components/top-rank-card.tsx", {
+    "./rank-numeral": { RankNumeral: () => null },
     "lucide-react": { Bookmark: () => null },
     "@/lib/anime-awards": {
       awardSourceMeta: () => ({}),
@@ -179,12 +184,12 @@ function topRankCard(calls: { opened: unknown[]; menus: unknown[] }) {
     "@/lib/providers/tmdb": { useTmdbImdbId: () => null },
     "@/lib/settings": { useSettings: () => ({ settings: { rpdbKey: "" } }) },
     "@/lib/view": {
-      useView: () => ({ openMeta: (...args: unknown[]) => calls.opened.push(args) }),
+      useViewActions: () => ({ openMeta: (...args: unknown[]) => calls.opened.push(args) }),
     },
     "@/lib/watchlist": { useInWatchlist: () => false },
     "./poster": {
       Poster: () => null,
-      usePosterChain: () => ({ src: "p.jpg", onError: noop }),
+      usePosterChain: () => ({ src: "p.jpg", defaultSrc: "default.jpg", onError: noop }),
     },
   });
 }

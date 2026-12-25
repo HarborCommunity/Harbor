@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as React from "react";
+import * as ranges from "../src/lib/virtual-grid-range.ts";
 import { evaluateModule, quietImports, withDomPage } from "./helpers/module-dom.ts";
 
 // While it is loaded the library looks whether there is a page, and only then works before the paint.
@@ -42,13 +43,32 @@ test("a long list of chapters draws every row in sight, however much page stands
       const top = this.tagName === "MAIN" ? 0 : above - main.scrollTop;
       return { top, height: this.dataset.index ? ROW : VIEW } as DOMRect;
     };
+    // Measured in the next frame there, at once here.
+    Object.assign(globalThis, {
+      ResizeObserver: Observer,
+      requestAnimationFrame: (run: () => void) => (run(), 0),
+      cancelAnimationFrame: () => {},
+    });
+    const grid = evaluateModule("src/components/virtual-grid.tsx", {
+      "@tanstack/react-virtual": reactVirtual,
+      "@/lib/page-virtualizer": evaluateModule("src/lib/page-virtualizer.ts", {
+        "@tanstack/react-virtual": reactVirtual,
+      }),
+      "@/lib/platform": { isTvBuild: () => false },
+      "@/lib/scene/artwork-queue": {},
+      "@/lib/virtual-grid-range": ranges,
+      "@/lib/visibility": {
+        observeWithin: (_: Element, __: string, seen: (entry: object) => void) => {
+          seen({ isIntersecting: true });
+          return () => {};
+        },
+      },
+    });
     const { ChapterList } = evaluateModule(
       "src/views/manga/manga-detail/chapter-list.tsx",
       quietImports({
-        "@/lib/page-virtualizer": evaluateModule("src/lib/page-virtualizer.ts", {
-          "@tanstack/react-virtual": reactVirtual,
-        }),
-        "@/lib/scroll-margin": evaluateModule("src/lib/scroll-margin.ts", {}),
+        "@/components/virtual-grid": grid,
+        "@/lib/settings": { useSettings: () => ({ settings: {} }) },
         "@/lib/i18n": { t: (text: string) => text, useT: () => (text: string) => text },
         "@/lib/manga/chapter-identity": { chapterGroupKey: ({ id }: { id: string }) => id },
         "@/lib/manga/sources": { listMangaSources: () => [], activeMangaSourceId: () => "" },

@@ -1,3 +1,4 @@
+import * as phoneShell from "../../src/hooks/use-phone-shell.ts";
 import * as menuState from "../../src/themes/harbor/menu-state.ts";
 import * as theme from "../../src/lib/theme.ts";
 import { evaluateModule } from "./module-dom.ts";
@@ -45,6 +46,7 @@ export function menuPage(page: MenuPage = {}) {
         return page.wide ?? true;
       },
     },
+    "@/hooks/use-phone-shell": phoneShell,
     "@/lib/theme": theme,
     "@/lib/theme-preview": {
       useThemePreview: () => (page.studio ? { layout: "sidebar", bokeh: false } : null),

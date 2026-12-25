@@ -148,7 +148,7 @@ async function withApp(
     "./back-intercept": back,
     "./settings": { useSettings: () => ({ settings: {} }) },
     "./together/provider": { useTogether: () => ({ snapshot: { state: "idle" } }) },
-    "@/lib/big-picture": { useBigPicture: () => ({ active: false }) },
+    "@/lib/big-picture": { useBigPictureActive: () => false },
     "@/lib/social/open-profile": {
       registerProfileDestination: () => () => {},
       subscribeOpenProfile: () => () => {},

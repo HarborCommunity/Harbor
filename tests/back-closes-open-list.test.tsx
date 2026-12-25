@@ -74,22 +74,6 @@ const LISTS: Record<string, () => React.ReactElement> = {
       />
     );
   },
-  "the changes to a Letterboxd row": () => {
-    const { LetterboxdRowMenu } = evaluateModule(
-      "src/components/letterboxd/letterboxd-row-menu.tsx",
-      imports(),
-    );
-    return (
-      <LetterboxdRowMenu
-        canMoveUp
-        canMoveDown
-        hidden={false}
-        onMoveUp={nothing}
-        onMoveDown={nothing}
-        onToggleHidden={nothing}
-      />
-    );
-  },
   "the order of the comments from Trakt": () => {
     Object.assign(globalThis, { localStorage: { getItem: () => null } });
     const { TraktComments } = evaluateModule(

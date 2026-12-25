@@ -6,6 +6,7 @@ import { JSDOM } from "jsdom";
 import * as React from "react";
 import * as jsx from "react/jsx-runtime";
 import { createRoot } from "react-dom/client";
+import { ShelfHeading } from "../src/components/shelf-heading.tsx";
 
 // The row heading takes its base size from the theme (a CSS variable, 17 px without one) and
 // keeps the size settings Row already multiplies, rounded to whole pixels as before.
@@ -43,7 +44,9 @@ async function renderRow(props, settingsPatch = {}) {
     "react/jsx-runtime": jsx,
     "@/lib/poster-dock": { resetPosterDock: () => {}, updatePosterDock: () => {} },
     "@/lib/visibility": { observeResize: () => () => {}, observeWithin: () => () => {} },
+    "@/lib/platform": { isMobilePhoneLayout: () => false, isTvBuild: () => false },
     "@/lib/scroll-activity": { isScrollActive: () => false },
+    "./shelf-heading": { ShelfHeading },
     "@/lib/settings": { useSettings: () => ({ settings }) },
     "@/lib/i18n": { useT: () => (s) => s, useUiLanguage: () => "en", isRtl: () => false },
     "@/lib/view": {

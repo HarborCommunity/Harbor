@@ -10,13 +10,13 @@ import {
 } from "react";
 import { Check, QrCode, TriangleAlert, WifiOff } from "lucide-react";
 import type { Meta } from "@/lib/cinemeta";
-import type { RemoteCommand, RemoteSnapshot } from "@/lib/remote/protocol";
+import type { RemoteCommand, RemotePlayback, RemoteSnapshot } from "@/lib/remote/protocol";
 import { useRemoteClient, type RefusedCommand } from "@/lib/remote/use-remote-client";
 import { isChapterScopedCommand, readingScope } from "@/lib/remote/manga-devices";
 import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
 
-type PlayOpts = { season?: number; episode?: number; resume?: boolean };
+type PlayOpts = RemotePlayback & { season?: number; episode?: number };
 
 type MobileRemoteValue = {
   connected: boolean;
@@ -30,16 +30,42 @@ type MobileRemoteValue = {
 
 const Ctx = createContext<MobileRemoteValue | null>(null);
 
-export function MobileRemoteProvider({ children }: { children: ReactNode }) {
+export function MobileRemoteProvider({
+  children,
+  target,
+}: {
+  children: ReactNode;
+  target?: { host: string; key: string };
+}) {
+  const client = useRemoteClient(target?.host, target?.key);
+  return (
+    <RemoteControlsProvider client={client} target={!!target}>
+      {children}
+    </RemoteControlsProvider>
+  );
+}
+
+export function RemoteControlsProvider({
+  children,
+  target,
+  client,
+}: {
+  children: ReactNode;
+  target: boolean;
+  client: Pick<
+    ReturnType<typeof useRemoteClient>,
+    "status" | "snapshot" | "sendCommand" | "unauthorized" | "updateRequired"
+  > & { refused?: RefusedCommand | null };
+}) {
   const t = useT();
   const {
     status,
     snapshot,
-    refused,
+    refused = null,
     sendCommand: sendRawCommand,
     unauthorized,
     updateRequired,
-  } = useRemoteClient();
+  } = client;
   const scope = snapshot.manga
     ? (snapshot.manga.scope ?? readingScope(snapshot.manga.mangaId, snapshot.manga.chapterId))
     : undefined;
@@ -58,6 +84,8 @@ export function MobileRemoteProvider({ children }: { children: ReactNode }) {
   const timer = useRef<number>(0);
 
   useEffect(() => {
+    // A native remote has its own independent library and credentials.
+    if (target) return;
     const nextTmdb = snapshot.tmdbKey ?? "";
     const nextRpdb = snapshot.rpdbKey ?? "";
     const nextTvdb = snapshot.tvdbKey ?? "";
@@ -84,6 +112,7 @@ export function MobileRemoteProvider({ children }: { children: ReactNode }) {
       patch.translateDescriptions = snapshot.translateDescriptions;
     if (Object.keys(patch).length > 0) update(patch);
   }, [
+    target,
     snapshot.tmdbKey,
     snapshot.rpdbKey,
     snapshot.tvdbKey,
@@ -134,10 +163,20 @@ export function MobileRemoteProvider({ children }: { children: ReactNode }) {
         season: opts?.season,
         episode: opts?.episode,
         resume: opts?.resume ?? true,
+        stream: opts?.stream,
       });
-      showFlash(sent, sent ? `Playing on your computer` : "Not connected to a computer");
+      showFlash(
+        sent,
+        target
+          ? sent
+            ? t("Sent to remote device")
+            : t("Connection failed")
+          : sent
+            ? `Playing on your computer`
+            : "Not connected to a computer",
+      );
     },
-    [sendCommand, showFlash],
+    [sendCommand, showFlash, target, t],
   );
 
   const openOnHost = useCallback(
@@ -162,6 +201,14 @@ export function MobileRemoteProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={value}>
       {children}
+      {target && status === "error" && !unauthorized && (
+        <p
+          role="status"
+          className="fixed inset-x-5 bottom-6 rounded-xl bg-elevated p-4 text-center text-sm text-ink"
+        >
+          {t("Check Wi-Fi. Retrying…")}
+        </p>
+      )}
       {updateRequired && (
         <div
           role="alert"

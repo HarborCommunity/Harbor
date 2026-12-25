@@ -234,6 +234,16 @@ export async function reassertFullscreenMode(): Promise<void> {
   }
 }
 
+export async function setNativeFullscreen(fs: boolean): Promise<void> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  if (fs) await invoke("window_fullscreen_enter");
+  else {
+    await invoke("window_fullscreen_exit", {
+      restorePosition: loadStoredSettings().fullscreenRestorePosition !== false,
+    });
+  }
+}
+
 export async function enterWindowFullscreen(): Promise<void> {
   // Else the size of the small window would be the one to go back to.
   if (isHarborSmall()) await giveWindowBack().catch(() => {});
@@ -247,12 +257,7 @@ export async function enterWindowFullscreen(): Promise<void> {
   }
   setWindowFullscreen(true);
   if (isTauri()) {
-    try {
-      const { invoke } = await import("@tauri-apps/api/core");
-      await invoke("window_fullscreen_enter");
-    } catch {
-      /* ignore */
-    }
+    await setNativeFullscreen(true).catch(() => {});
   } else if (document.documentElement.requestFullscreen) {
     void document.documentElement.requestFullscreen().catch(() => {});
   }
@@ -273,14 +278,7 @@ export async function exitWindowFullscreen(): Promise<void> {
   }
   setWindowFullscreen(false);
   if (isTauri()) {
-    try {
-      const { invoke } = await import("@tauri-apps/api/core");
-      await invoke("window_fullscreen_exit", {
-        restorePosition: loadStoredSettings().fullscreenRestorePosition !== false,
-      });
-    } catch {
-      /* ignore */
-    }
+    await setNativeFullscreen(false).catch(() => {});
   } else if (document.fullscreenElement) {
     void document.exitFullscreen().catch(() => {});
   }

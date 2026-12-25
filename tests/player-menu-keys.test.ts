@@ -239,6 +239,7 @@ for (const [name, file, component, mocked, use, props] of [
 test("the episode panel: E hands the keys over, Escape closes it without asking", async () => {
   await player(async (page, asked) => {
     const { EpisodePanel } = load(P + "episode-panel/index.tsx", {
+      "@/lib/back-intercept": { pushBackHandler: () => () => {} },
       "@/lib/view": { usePlayerNavigation: () => ({}) },
       "@/lib/queue": { useQueue: () => [], queueItemAfter: () => null },
       "@/lib/debrid/registry": { useDebridClients: () => ({}) },

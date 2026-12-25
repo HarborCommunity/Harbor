@@ -97,7 +97,7 @@ test("a removal and episodes that are sent at that moment do not cross", async (
   await cloudLibraryPut("made-up", card(show({ watched: NEW_TICKS }, { _mtime: ago(1) })));
   library.answers = true;
   const sending = flushWriteQueue();
-  while (library.asked.length === 0) await null;
+  while (library.asked.length === 0) await Promise.resolve();
   library.slowReads = true;
   await Promise.all([sending, remove(oldCard())]);
   assert.deepEqual(kept(library), [0, NEW_TICKS, false]);

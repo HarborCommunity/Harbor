@@ -73,6 +73,7 @@ async function guestRows(
     "@/lib/list-pager": { listPager },
     "@/lib/progressive-rows": progressiveRows,
     "@/components/catalog/catalog-rows": {
+      MAX_PER_ROW: 30,
       CatalogRows: (props: { rows: PageRow[] }) => {
         show(pageRows.applyPageRows(props.rows, custom, false));
         return null;
@@ -139,7 +140,6 @@ async function guestRows(
     "@/lib/recent-failures": { recentFailures },
     "@/lib/use-state-of": { useStateOf },
     "@/lib/black-and-white": { blackAndWhitePage: async () => [] },
-    "@/lib/stremboxd/provider": { useLetterboxd: () => ({ isActive: false }) },
     "./movies/movie-specs": movieSpecs,
     "@/views/movies/movie-specs": movieSpecs,
     "./shows/hero-curation": { bucketCopy: () => ({}) },

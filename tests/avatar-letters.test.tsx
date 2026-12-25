@@ -31,6 +31,10 @@ const modules: Record<string, unknown> = {
   "../appearance": { useAppearance: () => ({ palette: "x" }), PALETTE_NAME: { x: {} } },
   "../hero-style": { useHero: () => ({ style: "x" }), HERO_STYLE_NAME: { x: {} } },
   "../runtime": { useRuntime: () => ({}) },
+  "@/components/mobile-tab-bar-surface": {
+    MobileTabBarSurface: ({ children }: React.PropsWithChildren) => children,
+    MobileTabHighlight: ({ children }: React.PropsWithChildren) => children,
+  },
   "../shared": { Section: ({ children }: React.PropsWithChildren) => children },
   "../kit": { SettingGroup: ({ children }: React.PropsWithChildren) => children },
 };

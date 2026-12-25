@@ -80,6 +80,7 @@ test("the hook reads the theme, card style and kid profile, and kids from the ca
   const hook = hookHarness("src/themes/harbor/use-harbor-rows.ts", "useHarborRows", {
     "@/lib/settings": { useSettings: () => ({ settings }) },
     "@/lib/profiles": { useActiveProfileIsKid: () => kidProfile },
+    "@/hooks/use-phone-shell": { usePhonePages: () => false },
     "./row-shape": rowShape,
   });
   assert.equal(hook.render(), true);

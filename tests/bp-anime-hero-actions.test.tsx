@@ -24,6 +24,7 @@ test("Anime in the TV view: the buttons keep a distance from the story above the
     );
     const row = document.querySelector("[data-bp-row]");
     assert.ok(row?.querySelector("button"));
-    assert.equal(window.getComputedStyle(row).marginTop, "14px");
+    // 14px, and more on a television that draws everything larger.
+    assert.match(window.getComputedStyle(row).marginTop, /^calc\(14px \+ /);
   });
 });

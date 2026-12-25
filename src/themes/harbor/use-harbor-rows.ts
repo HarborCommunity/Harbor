@@ -1,3 +1,4 @@
+import { usePhonePages } from "@/hooks/use-phone-shell";
 import { useActiveProfileIsKid } from "@/lib/profiles";
 import { useSettings } from "@/lib/settings";
 import { harborRowsActive } from "./row-shape";
@@ -9,6 +10,8 @@ import { harborRowsActive } from "./row-shape";
 export function useHarborRows(opts?: { kids?: boolean }): boolean {
   const { settings } = useSettings();
   const kidProfile = useActiveProfileIsKid();
+  // `harborRowsActive` asks again itself; this draws the rows anew when a tablet is turned.
+  usePhonePages();
   return harborRowsActive({
     preset: settings.theme.preset,
     rowCardStyle: settings.rowCardStyle,

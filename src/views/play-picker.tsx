@@ -17,6 +17,7 @@ import { torrentEngineStatus } from "@/lib/torrent/local-engine";
 import { directTorrentEnabled, torrentsDisabled } from "@/lib/torrent/stremio-stream";
 import { useAuth } from "@/lib/auth";
 import type { Meta } from "@/lib/cinemeta";
+import { absoluteNumberInVideos } from "@/lib/episode-absolute";
 import { useDebridClients } from "@/lib/debrid/registry";
 import {
   cachedDebridPreparationSignature,
@@ -46,7 +47,9 @@ import {
   preferredSourceAddonPending,
   streamOfferedByAddon,
 } from "@/lib/playback-history";
-import { readSeasonLock } from "@/lib/season-lock";
+import { keepSeasonLockOnAutomaticPlay, readSeasonLock } from "@/lib/season-lock";
+import { startAsRequested } from "@/lib/remote/phone-playback";
+import { usePlayRemoteMatch, useRemotePick } from "./play-picker/use-remote-pick";
 import { continuationStream } from "@/lib/player/continue-playback";
 import { useSettings } from "@/lib/settings";
 import type { ParsedStream, ScoredStream, Tier } from "@/lib/streams/types";
@@ -149,6 +152,7 @@ export function PlayPicker({
   intent,
   seasonEpisodes,
   resume,
+  remote,
   continuation,
   startPositionMs,
   playerActive,
@@ -161,6 +165,7 @@ export function PlayPicker({
   intent?: "play" | "download";
   seasonEpisodes?: PlayEpisode[];
   resume?: boolean;
+  remote?: import("@/lib/view").RemotePick;
   continuation?: import("@/lib/playback-history").PlaybackContinuation;
   startPositionMs?: number;
   playerActive?: boolean;
@@ -582,6 +587,11 @@ export function PlayPicker({
 
   const kidProfile = useActiveKid();
   const p2pAutoConsent = settings.p2pAutoConsent || !!kidProfile;
+  const derivedAbsolute = useMemo(
+    () =>
+      isAnimeMetaId ? null : absoluteNumberInVideos(meta.videos, episode?.season, episode?.episode),
+    [isAnimeMetaId, meta.videos, episode?.season, episode?.episode],
+  );
   const autoCandidates = useAutoCandidates({
     filteredPicker,
     previousPlayback,
@@ -599,6 +609,7 @@ export function PlayPicker({
     sourceEntryFirst: !lastSeriesSourceIsLineage,
     season: !isAnimeMetaId ? (episode?.season ?? null) : null,
     episode: !isAnimeMetaId ? (episode?.episode ?? null) : null,
+    absoluteEpisode: episode?.absoluteNumber ?? derivedAbsolute,
     expectedTitle: meta.name,
     expectedTitles: animeTitles,
     isAnime: isAnimeRequest,
@@ -611,7 +622,9 @@ export function PlayPicker({
   const [autoExhausted, setAutoExhausted] = useState(false);
   const [autoCancelled, setAutoCancelled] = useState(false);
   const isLiveLikeContent = isLivePlaybackSrc({ meta });
+  const pick = useRemotePick(inSession ? undefined : remote, pipelineDone, filteredPicker?.allRaw);
   const autoActive =
+    !pick.blocked &&
     !!((autoPlay && !isLiveLikeContent) || wasInvitedTo(inviteKey)) &&
     !autoCancelled &&
     !autoExhausted &&
@@ -766,6 +779,7 @@ export function PlayPicker({
   const [pendingPreselect, setPendingPreselect] = useState<PlayerSrc | null>(null);
   const openPlayerGated = useCallback(
     (s: PlayerSrc) => {
+      s = startAsRequested(s, remote);
       const source = {
         ...s,
         ...(queueItemId && { meta: metaForDisplay, episode }),
@@ -788,6 +802,7 @@ export function PlayPicker({
       setPendingPreselect(source);
     },
     [
+      remote,
       settings.subtitlePreselect,
       isDownload,
       inSession,
@@ -795,9 +810,23 @@ export function PlayPicker({
       queueItemId,
       metaForDisplay,
       episode,
+      startPositionMs,
     ],
   );
 
+  // The episode's own file that a resume started with. When it fails, the fallbacks here and the
+  // player's retries (`attempt`) go on from the second candidate, past the kept source that leads.
+  const resumeStartRef = useRef<ScoredStream | null>(null);
+  const keepSeasonLock = useCallback(
+    (stream: ScoredStream) =>
+      !!episode &&
+      keepSeasonLockOnAutomaticPlay(meta, episode, stream, {
+        resumed: resumeStartRef.current,
+        retry: (attempt ?? 0) > 0,
+        roomGuest: !!hostSourceForMedia,
+      }),
+    [meta, episode, attempt, hostSourceForMedia],
+  );
   const {
     onPlay,
     onCache,
@@ -822,6 +851,7 @@ export function PlayPicker({
     debrids,
     isCached,
     seasonLock,
+    keepSeasonLock,
     p2pAutoConsent,
     streamMode: settings.streamMode,
     inSession,
@@ -851,6 +881,12 @@ export function PlayPicker({
     [onPlay],
   );
 
+  usePlayRemoteMatch(
+    pick.match,
+    playManually,
+    pipelineDone && !autoCancelled && !inSession ? remote?.onMiss : undefined,
+  );
+
   useEffect(() => {
     if (!resolving) return;
     const t = window.setTimeout(() => {
@@ -870,21 +906,19 @@ export function PlayPicker({
     [previousMatch],
   );
   const rememberedHandledFirst =
-    !autoCancelled &&
+    autoActive &&
     !!previousMatch &&
     !rememberedDead &&
     !!resume &&
     !wasInvitedTo(inviteKey) &&
-    !isDownload &&
-    !roomGuestPick &&
     !inSession &&
     !rememberedAddonPending &&
-    !filteredPicker?.noneCached &&
     rememberedInstant &&
     (attempt ?? 0) === 0;
   useEffect(() => {
     if (rememberedFiredRef.current || !rememberedHandledFirst || !previousMatch) return;
     rememberedFiredRef.current = true;
+    resumeStartRef.current = previousMatch;
     onPlay(previousMatch, true, false, true);
   }, [rememberedHandledFirst, previousMatch, onPlay]);
 
@@ -1064,6 +1098,7 @@ export function PlayPicker({
   }, [streamIds]);
   useEffect(() => {
     if (
+      !pick.blocked &&
       autoPlay &&
       pipelineDone &&
       autoCandidates.length === 0 &&
@@ -1072,7 +1107,7 @@ export function PlayPicker({
     ) {
       setAutoExhausted(true);
     }
-  }, [autoPlay, pipelineDone, autoCandidates.length, autoExhausted, autoCancelled]);
+  }, [pick.blocked, autoPlay, pipelineDone, autoCandidates.length, autoExhausted, autoCancelled]);
 
   const engineWarming = isEngineWarmingError(pickerError);
   const pickerErrorText = pickerError ? translatePickerError(t, pickerError) : null;
@@ -1101,6 +1136,7 @@ export function PlayPicker({
   // false between stream IDs resolving and the first source arriving, exposing
   // the picker for a frame before switching back to the loading screen.
   const showAutoTransition = !pickerErrorText && !isDownload && (autoActive || resolving != null);
+  const showTransition = showAutoTransition || pick.waiting;
   void terminalEmpty;
 
   const pickerScrollKey = useMemo(() => {
@@ -1109,7 +1145,7 @@ export function PlayPicker({
       ? `picker:${meta.id}:${episode.season}:${episode.episode}${attemptKey}`
       : `picker:${meta.id}${attemptKey}`;
   }, [attempt, episode, meta.id]);
-  useScrollMemory(pickerScrollKey, mainRef, !showAutoTransition);
+  useScrollMemory(pickerScrollKey, mainRef, !showTransition);
 
   const condensed = settings.pickerLayout === "condensed" && !isDownload;
   usePickerKeys(
@@ -1159,7 +1195,7 @@ export function PlayPicker({
     );
   }
 
-  if (showAutoTransition) {
+  if (showTransition) {
     return (
       <AutoPlayTransition
         meta={metaForDisplay}
@@ -1172,6 +1208,7 @@ export function PlayPicker({
         onCancel={() => {
           abortResolve();
           setResolving(null);
+          pick.cancel();
           setAutoCancelled(true);
         }}
       />

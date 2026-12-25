@@ -3,6 +3,7 @@ import test from "node:test";
 import * as React from "react";
 import "./_localstorage-stub.ts";
 import { cacheParts } from "./helpers/flaky-service.ts";
+import * as slideWindow from "../src/components/anime-hero/slide-window.ts";
 import { evaluateModule, withDomPage } from "./helpers/module-dom.ts";
 import { NoSizes, titleLogoParts, waits } from "./helpers/title-logo.ts";
 
@@ -51,7 +52,9 @@ function animeHero(logos: Record<string, string>, picked: Record<string, string>
       getTitleLogo: (id: string) => picked[id],
       useTitleLogo: (id: string) => picked[id],
     },
-    "@/lib/view": { useView: () => ({ openMeta: noop }) },
+    "@/lib/view": { useViewActions: () => ({ openMeta: noop }) },
+    "./anime-hero/slide-window": slideWindow,
+    "./catalog/catalog-faces": { FeedFaces: React.createContext(null) },
     "@/lib/visibility": { observe: () => noop },
   };
   // Everything else on the page has no part in the logo and draws nothing.
@@ -60,10 +63,10 @@ function animeHero(logos: Record<string, string>, picked: Record<string, string>
     get: (all, name: string) => all[name] ?? quiet,
     has: () => true,
   });
-  return evaluateModule("src/components/anime-hero.tsx", mocks).AnimeHero as React.ComponentType<{
-    slides: Slide[];
-    topPicks: Slide[];
-  }>;
+  const { AnimeHero } = evaluateModule("src/components/anime-hero.tsx", mocks);
+  return (props: { slides: Slide[]; topPicks: Slide[] }) => (
+    <AnimeHero trendingSource={() => ""} {...props} />
+  );
 }
 
 test("the logo of one anime does not stand over the next one", async () => {

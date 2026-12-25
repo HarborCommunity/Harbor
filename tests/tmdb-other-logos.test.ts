@@ -11,7 +11,7 @@ test("the other logos in the same language are kept for when the first cannot be
         noteOtherLogos: (src: string, others: string[]) => noted.push([src, others]),
       },
       "./tmdb-image-lang": {
-        imageLangRank: (iso: string | null) => ({ en: 2, sv: 1 })[iso ?? ""] ?? -1,
+        imageLangRanker: () => (iso: string | null) => ({ en: 2, sv: 1 })[iso ?? ""] ?? -1,
       },
       "./tmdb-image-rungs": { tmdbLogoUrl: (path?: string) => path && `w500${path}` },
     }),

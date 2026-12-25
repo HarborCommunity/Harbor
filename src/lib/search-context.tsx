@@ -1,3 +1,4 @@
+import { yieldToBrowser } from "@/lib/yield-to-browser";
 import {
   useCallback,
   useContext,
@@ -7,8 +8,10 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { isTvBuild } from "@/lib/platform";
 import { MOVIE_GENRES } from "@/lib/feed/tags";
 import { metaLooksAnime } from "@/lib/anime-detect";
+import type { Meta } from "@/lib/cinemeta";
 import { useParental } from "@/lib/parental";
 import {
   searchAll,
@@ -26,19 +29,20 @@ import {
 } from "@/lib/search-addons";
 import { searchAddonIndex } from "@/lib/search-addon-index";
 import { getSearchDisplayState } from "@/lib/search-display-state";
-import { settleSearchSource } from "@/lib/search-request-guard";
+import { searchPaintQueue, settleSearchSource } from "@/lib/search-request-guard";
 import { normalizeSearchQuery } from "@/lib/search-query";
 import { orderedMetadataAddons } from "@/lib/metadata-addons";
 import { addonKeyFromSource } from "@/lib/metadata-sources";
 import {
   addonsBeforeTmdb,
   addonTopMatch,
+  animeDuplicateFinder,
   animeTopMatch,
   exactTopMatch,
-  isMusicVideo,
   prioritizedTopMatch,
   sameSearchTitle,
   titleKey,
+  topMatchWithAnime,
 } from "@/lib/search-top-match";
 import { searchManga } from "@/lib/manga/api";
 import type { MangaSummary } from "@/lib/manga/model";
@@ -201,7 +205,8 @@ export function SearchProvider({ children }: { children: ReactNode }) {
   const { activeId, activeProfile } = useProfiles();
   const { hiddenTabs } = useParental();
   const [open, setOpen] = useState(false);
-  const [query, setQueryState] = useState("");
+  const [query, setQuery] = useState("");
+  const [requestedQuery, setRequestedQuery] = useState("");
   const [results, setResults] = useState<SearchResults | null>(null);
   const [addonQueries, setAddonQueries] = useState<AddonQuery[]>([]);
   const [status, setStatus] = useState<SearchState["status"]>("idle");
@@ -234,7 +239,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (searching.current === activeId) return;
     searching.current = activeId;
-    setQueryState("");
+    setQuery("");
     setRecent(loadRecent(activeProfile));
   }, [activeId, activeProfile]);
 
@@ -245,6 +250,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
   }, [hiddenTabs.anime]);
 
   useEffect(() => {
+    setRequestedQuery(query);
     const trimmed = query.trim();
     if (!trimmed) {
       setResults(null);
@@ -266,6 +272,12 @@ export function SearchProvider({ children }: { children: ReactNode }) {
     const liveTvAllowed = !hiddenTabs.liveTv && playlists.length > 0;
     const controller = new AbortController();
     const { signal } = controller;
+    // A remote key can arrive just after the desktop delay. Launching a
+    // provider fan-out between keys leaves throttled HTML searches queued
+    // for partial titles, even after their results have become obsolete.
+    const tv = isTvBuild();
+    let paints: ReturnType<typeof searchPaintQueue> | undefined;
+    const delay = tv ? 420 : 180;
     const debounce = window.setTimeout(() => {
       if (signal.aborted) return;
       setStatus("loading");
@@ -319,40 +331,56 @@ export function SearchProvider({ children }: { children: ReactNode }) {
               ),
               null,
             );
+      // Queue the yields, not the requests. Scheduling every timer at once
+      // lets older Chromium start all providers before the next input task.
+      let turn: Promise<void> | undefined;
+      const secondary = <T,>(start: () => Promise<T>, fallback: T) => {
+        if (!tv) return guard(start(), fallback);
+        turn = turn
+          ? turn.then(() => (signal.aborted ? undefined : yieldToBrowser()))
+          : yieldToBrowser();
+        return guard(
+          turn.then(() => (signal.aborted ? fallback : start())),
+          fallback,
+        );
+      };
       const animePromise =
         animeAllowed && !settings.addonOnlyMetadata
-          ? guard(
-              cachedSearch(
-                animeCacheRef.current,
-                normalizedQuery,
-                SECONDARY_CACHE_TTL_MS,
-                signal,
-                () => searchAnime(trimmed, undefined, signal),
-              ),
+          ? secondary(
+              () =>
+                cachedSearch(
+                  animeCacheRef.current,
+                  normalizedQuery,
+                  SECONDARY_CACHE_TTL_MS,
+                  signal,
+                  () => searchAnime(trimmed, undefined, signal),
+                ),
               [],
             )
           : Promise.resolve([]);
       const mangaPromise: Promise<MangaSummary[]> = mangaAllowed
-        ? guard(searchManga(trimmed), [])
+        ? secondary(() => searchManga(trimmed), [])
         : Promise.resolve([]);
       const musicPromise: Promise<MusicSearchHit[]> = musicAllowed
-        ? guard(searchTyped(trimmed, 10).then(toMusicHits), [])
+        ? secondary(() => searchTyped(trimmed, 10).then(toMusicHits), [])
         : Promise.resolve([]);
       const ebookPromise: Promise<EBook[]> = ebookAllowed
-        ? guard(searchEBooks(trimmed), [])
+        ? secondary(() => searchEBooks(trimmed), [])
         : Promise.resolve([]);
-      const sportsPromise: Promise<SportsEventHit[]> = guard(
-        searchSportsEvents(trimmed, signal),
+      const sportsPromise: Promise<SportsEventHit[]> = secondary(
+        () => searchSportsEvents(trimmed, signal),
         [],
       );
       const charactersPromise: Promise<CharacterHit[]> = franchiseAllowed
-        ? guard(anilistCharacterSearch(trimmed, signal), [])
+        ? secondary(() => anilistCharacterSearch(trimmed, signal), [])
         : Promise.resolve([]);
       const readAddonCatalog = createAddonSearchCatalogReader(signal);
       const addonPromise = guard(
         addonsP.then((a) => searchAddonCatalogs(a, trimmed, readAddonCatalog)),
         { movies: [], series: [] },
       );
+      const tvSlots = tv ? new Map<string, AddonQuery>() : undefined;
+      let slotsChanged = false;
       const addonGroupsPromise = guard(
         addonsP.then((a) =>
           searchAddonGroups(
@@ -367,15 +395,19 @@ export function SearchProvider({ children }: { children: ReactNode }) {
             // the 8s outer guard resolves [] and would wipe visible groups; addon slots
             // arrive only through this stream, so there is nothing for it to wipe.
             //
-            // Its own setState, never publish(). The pending burst fires before any source
-            // has answered, and publish() leaves `results` null until there is something to
-            // show, for the sake of the desktop overlay's loading skeleton.
+            // Pending slots must be visible even when the fused results are
+            // still empty. On webOS merge them into the next provider frame.
             (q) => {
               if (signal.aborted) return;
               const metas = settings.hideContent.anime
                 ? q.metas.filter((m) => !metaLooksAnime(m))
                 : q.metas;
-              setAddonQueries((prev) => upsertAddonQuery(prev, { ...q, metas }));
+              const slot = { ...q, metas };
+              if (tvSlots && paints) {
+                tvSlots.set(q.id, slot);
+                slotsChanged = true;
+                paints.schedule();
+              } else setAddonQueries((prev) => upsertAddonQuery(prev, slot));
             },
             readAddonCatalog,
             signal,
@@ -385,14 +417,15 @@ export function SearchProvider({ children }: { children: ReactNode }) {
       );
       const cinemetaPromise = settings.addonOnlyMetadata
         ? Promise.resolve({ movies: [], series: [] })
-        : guard(
-            cachedSearch(
-              cinemetaCacheRef.current,
-              normalizedQuery,
-              SECONDARY_CACHE_TTL_MS,
-              signal,
-              () => searchCinemeta(trimmed, signal),
-            ),
+        : secondary(
+            () =>
+              cachedSearch(
+                cinemetaCacheRef.current,
+                normalizedQuery,
+                SECONDARY_CACHE_TTL_MS,
+                signal,
+                () => searchCinemeta(trimmed, signal),
+              ),
             { movies: [], series: [] },
           );
       let tmdbResult: SearchResults | null = null;
@@ -414,8 +447,36 @@ export function SearchProvider({ children }: { children: ReactNode }) {
       let addonsPending = true;
       let animeFirst: SearchResults["topMatch"] = null;
       let firstPlace: SearchResults["topMatch"] = null;
-      const publish = () => {
+      // A guest has nobody who ranks the titles.
+      const nobodyRanks = () => !settings.tmdbKey && hasMetadataAddon === false;
+      // An empty answer changes nothing on a TV, except who can have the first place now.
+      const opensFirstPlace = () =>
+        (acc.anime.length > 0 && !animeFirst) || (nobodyRanks() && !firstPlace);
+      let published = false;
+      let localHits: SearchResults["addons"] | undefined;
+      let resultsChanged = false;
+      if (tv) paints = searchPaintQueue(flushFrame);
+      function flushFrame() {
+        if (signal.aborted) return false;
+        if (slotsChanged && tvSlots) {
+          slotsChanged = false;
+          setAddonQueries([...tvSlots.values()]);
+        }
+        // A pending or failed addon alone changes its own slot. Rebuilding
+        // the merged catalog would invalidate every unchanged search row.
+        if (!resultsChanged && (!settled || published)) return false;
+        resultsChanged = false;
+        return flushResults();
+      }
+      function publish() {
         if (signal.aborted) return;
+        if (paints) {
+          resultsChanged = true;
+          paints.schedule();
+        } else flushResults();
+      }
+      function flushResults() {
+        if (signal.aborted) return false;
         const base: SearchResults = tmdbResult ?? {
           query: trimmed,
           topMatch: null,
@@ -433,11 +494,8 @@ export function SearchProvider({ children }: { children: ReactNode }) {
           addons: [],
           intent: null,
         };
-        const animeTitleSet = new Set(
-          acc.anime.filter((a) => !isMusicVideo(a)).map((a) => titleKey(a.name)),
-        );
-        const notAnimeDupe = (m: { name?: string }) =>
-          animeTitleSet.size === 0 || !animeTitleSet.has(titleKey(m.name ?? ""));
+        const listedAsAnime = animeDuplicateFinder(acc.anime, metaLooksAnime);
+        const notAnimeDupe = (m: Meta) => !listedAsAnime(m);
         const dropAnime = <T extends { id: string }>(list: T[]): T[] =>
           settings.hideContent.anime ? list.filter((m) => !metaLooksAnime(m)) : list;
         const foundMovies = dedupeByTitle(
@@ -479,8 +537,9 @@ export function SearchProvider({ children }: { children: ReactNode }) {
         const earlyAddons = defaultSearchChain
           ? searchAddons
           : addonsBeforeTmdb(searchAddons, searchChain);
-        const earlyAddonTop =
-          earlyAddons.length > 0
+        const earlyAddonTop = defaultSearchChain
+          ? addonTop
+          : earlyAddons.length > 0
             ? addonTopMatch(earlyAddons, topMatchCandidates, trimmed, beforeTmdb)
             : null;
         const configuredTop = prioritizedTopMatch({
@@ -490,13 +549,16 @@ export function SearchProvider({ children }: { children: ReactNode }) {
           earlyAddonTop,
           tmdbEnabled: settings.searchTmdbTopMatch,
         });
-        // TMDB models a later anime cour as a season of the franchise, so its
-        // top-level match is the older series. Prefer an exact anime title when
-        // the configured top match is a different title.
         const films = [foundMovies, foundSeries].map((list) => list.map((m) => m.name));
         const animeTop = animeFirst ?? animeTopMatch(acc.anime, trimmed, films);
-        let topMatch = configuredTop;
-        if (animeTop && !sameSearchTitle(configuredTop?.meta.name, trimmed)) {
+        let topMatch = topMatchWithAnime(
+          configuredTop,
+          animeTop,
+          trimmed,
+          [...base.movies, ...base.series, ...acc.cine.movies, ...acc.cine.series],
+          metaLooksAnime,
+        );
+        if (animeTop && topMatch === animeTop) {
           // A film can still take the place from an anime that would lose it to one with the typed
           // name. Until the film lists are here the first place stays as it is, and an anime that
           // got it keeps it, so that it changes once at most.
@@ -509,10 +571,8 @@ export function SearchProvider({ children }: { children: ReactNode }) {
           if (free) animeFirst = animeTop;
           topMatch = free ? animeTop : firstPlace;
         }
-        // A guest has nobody who ranks the titles. The typed name itself decides then, once it is
-        // known that no anime and no add-on will.
-        const nobodyRanks = !settings.tmdbKey && hasMetadataAddon === false;
-        if (!topMatch && nobodyRanks && !animePending) {
+        // The typed name itself decides for a guest, once it is known that no anime and no add-on will.
+        if (!topMatch && nobodyRanks() && !animePending) {
           topMatch = exactTopMatch(dropAnime(acc.cine.movies), dropAnime(acc.cine.series), trimmed);
         }
         firstPlace = topMatch;
@@ -536,15 +596,20 @@ export function SearchProvider({ children }: { children: ReactNode }) {
           sports: acc.sports,
           characters: acc.characters,
           addonGroups: dedupedGroups,
-          addons: searchAddonIndex(trimmed),
+          addons: (localHits ??= searchAddonIndex(trimmed)),
         };
         // The first result takes the loading rows off the screen, so while lookups are pending it
         // has to have something to show. A source that is not queried answers before all others.
         const { hasResults, tmdbUnavailable } = getSearchDisplayState(next, trimmed, "loading");
         found = hasResults;
-        if (!settled && !hasResults && !tmdbUnavailable && !next.intent) return;
+        if (!settled && !hasResults && !tmdbUnavailable && !next.intent) return false;
+        published = true;
         setResults(next);
-      };
+        return true;
+      }
+      // Local matches can appear before the first network response. Empty
+      // providers don't change the snapshot we send to the TV renderer.
+      if (tv) publish();
       void tmdbPromise.then((r) => {
         tmdbResult = r;
         filmsPending.delete("tmdb");
@@ -553,23 +618,23 @@ export function SearchProvider({ children }: { children: ReactNode }) {
       void animePromise.then((a) => {
         acc.anime = a;
         animePending = false;
-        publish();
+        if (!tv || acc.anime.length || opensFirstPlace()) publish();
       });
       void mangaPromise.then((m) => {
         acc.manga = m;
-        publish();
+        if (!tv || acc.manga.length) publish();
       });
       void musicPromise.then((m) => {
         acc.music = m;
-        publish();
+        if (!tv || acc.music.length) publish();
       });
       void ebookPromise.then((b) => {
         acc.ebooks = b;
-        publish();
+        if (!tv || acc.ebooks.length) publish();
       });
       void sportsPromise.then((s) => {
         acc.sports = s;
-        publish();
+        if (!tv || acc.sports.length) publish();
       });
       void charactersPromise.then((c) => {
         acc.characters = c
@@ -579,17 +644,18 @@ export function SearchProvider({ children }: { children: ReactNode }) {
             manga: mangaAllowed ? ch.manga : [],
           }))
           .filter((ch) => ch.anime.length + ch.manga.length > 0);
-        publish();
+        if (!tv || acc.characters.length) publish();
       });
       void addonPromise.then((a) => {
         acc.addon = a;
         addonsPending = false;
-        publish();
+        if (!tv || acc.addon.movies.length || acc.addon.series.length || opensFirstPlace())
+          publish();
       });
       void cinemetaPromise.then((c) => {
         acc.cine = c;
         filmsPending.delete("cinemeta");
-        publish();
+        if (!tv || acc.cine.movies.length || acc.cine.series.length || opensFirstPlace()) publish();
       });
       void addonGroupsPromise.then((g) => {
         // The guard resolves to [] on timeout. Streamed groups are already correct,
@@ -612,13 +678,17 @@ export function SearchProvider({ children }: { children: ReactNode }) {
         .then(() => {
           if (signal.aborted) return;
           settled = true;
-          publish();
+          if (paints) {
+            paints.cancel();
+            flushFrame();
+          } else if (!published) flushResults();
           setStatus("done");
         });
-    }, 180);
+    }, delay);
 
     return () => {
       window.clearTimeout(debounce);
+      paints?.cancel();
       controller.abort();
     };
   }, [
@@ -636,6 +706,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
     excludeGenres,
     hiddenTabs.anime,
     settings.hideContent.anime,
+    settings.hideContent.adult,
     hiddenTabs.liveTv,
     mangaAllowed,
     musicAllowed,
@@ -660,10 +731,8 @@ export function SearchProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [open, overlayKey]);
 
-  const setQuery = useCallback((q: string) => setQueryState(q), []);
-
   const clear = useCallback(() => {
-    setQueryState("");
+    setQuery("");
     setResults(null);
     setAddonQueries([]);
     setStatus("idle");
@@ -758,8 +827,20 @@ export function SearchProvider({ children }: { children: ReactNode }) {
   );
 
   const data = useMemo<SearchData>(
-    () => ({ query, results, addonQueries, status, recent }),
-    [query, results, addonQueries, status, recent],
+    // A new keystroke renders before the request effect resets the previous
+    // response. Never expose a completed old search under the new query:
+    // it drops the results surface and commits the wrong empty state.
+    () =>
+      query === requestedQuery
+        ? { query, results, addonQueries, status, recent }
+        : {
+            query,
+            results: null,
+            addonQueries: [],
+            status: query.trim() && !aiHold ? "typing" : "idle",
+            recent,
+          },
+    [query, requestedQuery, aiHold, results, addonQueries, status, recent],
   );
 
   return (

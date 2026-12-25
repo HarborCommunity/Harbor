@@ -157,6 +157,8 @@ const SWITCHES = {
             qualityOptions: [],
             sourceOptions: [],
             addonOptions: [],
+            tech: [],
+            customFilters: [],
             hasDebrid: true,
             uncachedHidden: 1,
             preferredLangs: ["en"],

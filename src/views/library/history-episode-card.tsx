@@ -96,6 +96,7 @@ export function HistoryEpisodeCard({
     const profile = captureMembershipProfile();
     return {
       kind: "meta",
+      hidePosterPicker: true,
       meta: entry.meta,
       ...(isEpisode
         ? {

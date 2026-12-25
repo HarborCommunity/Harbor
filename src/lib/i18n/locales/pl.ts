@@ -2,6 +2,9 @@ import discoverWords from "./pl/discover-words";
 import playerWords from "./pl/player-words";
 import pickerWords from "./pl/picker-words";
 import sourceFailure from "./pl/source-failure";
+import accountSync from "./pl/account-sync";
+import letterboxd from "./pl/letterboxd";
+import profilePrivacy from "./pl/profile-privacy";
 import readerTools from "./pl/reader-tools";
 import seekSteps from "./pl/seek-steps";
 import searchShortcuts from "./pl/search-shortcuts";
@@ -9,12 +12,14 @@ import torboxLibrary from "./pl/torbox-library";
 import noSources from "./pl/no-sources";
 import libraryDetails from "./pl/library-details";
 import episodeHeatmap from "./pl/episode-heatmap";
+import screensaver from "./pl/screensaver";
 import reviews from "./pl/reviews";
 import personWords from "./pl/person-words";
 import simklRemoval from "./pl/simkl-removal";
 import listRemoval from "./pl/list-removal";
 import playOrders from "./pl/play-orders";
 import pickerModern from "./pl/picker-modern";
+import androidConnect from "./pl/android-connect";
 import hdrAuto from "./pl/hdr-auto";
 import gameRomLibrary from "./pl/game-rom-library";
 import gameNotes from "./pl/game-notes";
@@ -139,6 +144,7 @@ const pl: Record<string, string> = {
   ...torboxLibrary,
   ...noSources,
   ...libraryDetails,
+  ...screensaver,
   ...torrentDialog,
   "nav.games": "Gry",
   "games.explore": "Odkrywaj",
@@ -408,6 +414,7 @@ const pl: Record<string, string> = {
   ...playOrders,
   ...pickerModern,
   ...hdrAuto,
+  ...androidConnect,
   ...reviews,
   ...personWords,
   ...simklRemoval,
@@ -479,6 +486,9 @@ const pl: Record<string, string> = {
   ...pickerWords,
   ...awardWords,
   ...sourceFailure,
+  ...profilePrivacy,
+  ...letterboxd,
+  ...accountSync,
 };
 
 export default pl;

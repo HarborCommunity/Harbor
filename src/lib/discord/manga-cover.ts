@@ -19,7 +19,7 @@
 import { anilistRequest } from "@/lib/anilist/client";
 import { mangaDetail } from "@/lib/manga/api";
 import { readArt, writeArt } from "@/lib/manga/art-cache";
-import { stripColorTag } from "@/lib/manga/title";
+import { mangaSearchTitle, stripColorTag } from "@/lib/manga/title";
 import { recentFailures } from "@/lib/recent-failures";
 
 const QUERY = `query ($s: String) {
@@ -165,8 +165,9 @@ function keyFor(title: string, mangaId?: string): string {
 
 async function lookup(title: string, mangaId?: string): Promise<string | null> {
   const q = stripColorTag(title).trim();
-  const queryNorm = norm(q);
-  if (!queryNorm) return null;
+  const search = mangaSearchTitle(title);
+  const queries = [q, search].filter((v, i, all) => v && all.indexOf(v) === i);
+  if (!norm(q)) return null;
   let author: string | undefined;
   let year: number | undefined;
   if (mangaId) {
@@ -178,9 +179,20 @@ async function lookup(title: string, mangaId?: string): Promise<string | null> {
       /* fall back to title-only matching */
     }
   }
-  const data = await anilistRequest<Resp>(QUERY, { s: q }, undefined, true);
-  const media = (data?.m?.media ?? []).filter((m): m is AniMedia => !!m);
-  return pickBest(media, queryNorm, author, year)?.coverImage?.extraLarge ?? null;
+  let failure: unknown;
+  for (const query of queries) {
+    try {
+      const data = await anilistRequest<Resp>(QUERY, { s: query }, undefined, true);
+      const media = (data?.m?.media ?? []).filter((m): m is AniMedia => !!m);
+      const cover = pickBest(media, norm(query), author, year)?.coverImage?.extraLarge;
+      if (cover) return cover;
+    } catch (error) {
+      // Try the next query form. Without an answer to every one, nobody knows that there is none.
+      failure ??= error;
+    }
+  }
+  if (failure) throw failure;
+  return null;
 }
 
 function resolve(title: string, mangaId?: string): void {

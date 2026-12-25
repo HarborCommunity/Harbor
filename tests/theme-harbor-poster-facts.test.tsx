@@ -13,6 +13,8 @@ const stub =
   ({ children }: { children?: React.ReactNode } = {}) =>
     h("span", { [attr]: "" }, children);
 
+const posterTitles = evaluateModule("src/components/poster-title.tsx", {});
+
 function factsModule() {
   return evaluateModule("src/themes/harbor/poster-facts.tsx", {
     "lucide-react": { Star: stub("data-star"), Trophy: stub("data-cup") },
@@ -286,6 +288,7 @@ async function renderPoster(setup: CardSetup, check: (root: HTMLElement) => void
   const noop = () => {};
   const facts = factsModule();
   const { PickCard } = evaluateModule("src/components/pick-card.tsx", {
+    "./poster-title": posterTitles,
     "./card-score-stack": {
       ScoreStack: ({ badges }: { badges: unknown[] }) =>
         h("span", { "data-score-stack": "" }, String(badges.length)),

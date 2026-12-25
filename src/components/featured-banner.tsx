@@ -5,7 +5,7 @@ import { keysAreIn } from "@/lib/keyboard-navigation/geometry";
 import { usePageInSight } from "@/lib/page-in-sight";
 import { observe } from "@/lib/visibility";
 import { BigCardStack } from "./featured-banner/big-card-stack";
-import { Lightbox } from "./featured-banner/lightbox";
+import { Lightbox } from "./image-lightbox";
 import { SidePanel } from "./featured-banner/side-panel";
 import { Dots } from "./featured-banner/stepper";
 import type { LightboxState } from "./featured-banner/types";
@@ -21,13 +21,14 @@ export function FeaturedBanner({ items, loading }: { items: Meta[]; loading: boo
   const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   const hasLoadedRef = useRef(false);
-  if (items.length > 0) hasLoadedRef.current = true;
+  const populated = items.length > 0;
+  if (populated) hasLoadedRef.current = true;
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     return observe(el, setInView);
-  }, []);
+  }, [populated]);
 
   useEffect(() => {
     if (paused || lightbox || !inView || !pageInSight || items.length < 2) return;
@@ -49,7 +50,6 @@ export function FeaturedBanner({ items, loading }: { items: Meta[]; loading: boo
           {t("Recommended")}
         </h2>
         <BannerSkeleton />
-        <div className="h-1.5" />
       </section>
     );
   }
@@ -71,7 +71,10 @@ export function FeaturedBanner({ items, loading }: { items: Meta[]; loading: boo
         {t("Recommended")}
       </h2>
 
-      <div className="harbor-step grid grid-cols-[minmax(0,1fr)_320px] gap-4 motion-reduce:animate-none">
+      <div
+        data-featured-layout
+        className="harbor-step grid grid-cols-[minmax(0,1fr)_320px] gap-4 motion-reduce:animate-none"
+      >
         <BigCardStack items={items} active={safeActive} onPrev={goPrev} onNext={goNext} />
         <SidePanel
           meta={current}
@@ -100,9 +103,12 @@ export function FeaturedBanner({ items, loading }: { items: Meta[]; loading: boo
 /** As high as the card and its dots, which follow, so that the page below does not jump up. */
 function BannerSkeleton() {
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_320px] gap-4">
-      <div className="min-h-[420px] animate-pulse rounded-2xl bg-elevated/30" />
-      <div className="animate-pulse rounded-2xl bg-elevated/25" />
+    <div className="flex flex-col gap-5">
+      <div data-featured-layout className="grid grid-cols-[minmax(0,1fr)_320px] gap-4">
+        <div className="min-h-[420px] animate-pulse rounded-2xl bg-elevated/30" />
+        <div className="animate-pulse rounded-2xl bg-elevated/25" />
+      </div>
+      <div className="h-1.5" />
     </div>
   );
 }

@@ -43,6 +43,7 @@ const PhoneFeatured = page(`${views}mobile/mobile-featured.tsx`, "FeaturedCard")
 const PhoneAnime = page(`${views}mobile/mobile-anime.tsx`, "HeroArt");
 const TvTitle = page(`${bigPicture}detail/bp-detail-hero.tsx`, "BpDetailHero", {
   "./bp-synopsis": { useBpSynopsis: () => ({}), BpSynopsis: () => null },
+  "../use-bp-card-badges": { useBpCardBadges: () => ({ badges: [] }) },
   "../bp-spotlight": { bpFacts: () => [] },
 });
 const watching: { logo?: string } = {};
@@ -66,7 +67,11 @@ const PickerSide = page(`${views}play-picker/modern/modern-side.tsx`, "ModernSid
   "./modern-rules": { applyModernFilters: () => [], startsAtOnce: () => false },
 });
 const PickerCard = page(`${views}play-picker/primary-card.tsx`, "PrimaryCard", {
-  "@/components/dub-sub-pill": { streamDubSub: () => null, DubSubPill: () => null },
+  "@/components/dub-sub-pill": {
+    streamDubSub: () => null,
+    soundOf: () => [],
+    DubSubPill: () => null,
+  },
   "./pick-action-button": { pickAction: () => ({}), PickActionButton: () => null },
   "./picker-utils": {
     anyStreamCached: () => false,

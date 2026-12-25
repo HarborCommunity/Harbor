@@ -9,6 +9,7 @@ import {
 import { useSyncExternalStore } from "react";
 import { isMovieWatchedLocal, subscribeMovieWatched } from "./movie-watched";
 import { persistCritical, setItemOrThrow } from "./storage-recovery";
+import { durableRemoveItem } from "./durable-store";
 
 const KEY_PREFIX = "harbor.watchedFlag.v1.";
 const LEGACY_KEY = "harbor.watchedFlag.v1";
@@ -41,7 +42,7 @@ function migrateLegacy(): void {
     if (!pid) return;
     const perKey = KEY_PREFIX + pid;
     if (!localStorage.getItem(perKey)) localStorage.setItem(perKey, legacy);
-    localStorage.removeItem(LEGACY_KEY);
+    durableRemoveItem(LEGACY_KEY);
   } catch {
     /* noop */
   }
@@ -102,7 +103,10 @@ export function reconcileNuvioWatchedFlags(
 }
 
 export function isWatchedFlagged(metaId: string): boolean {
-  const set = load();
+  return hasWatchedFlag(load(), metaId);
+}
+
+export function hasWatchedFlag(set: ReadonlySet<string>, metaId: string): boolean {
   if (set.has(metaId)) return true;
   const clean = metaId.replace(/^(series|movie|tmdb):/, "").trim();
   if (set.has(clean) || set.has(`series:${clean}`) || set.has(`movie:${clean}`)) return true;

@@ -24,7 +24,7 @@ for (const event of [
           "@/lib/i18n": { useT: () => (text: string) => text },
           "@/lib/auth": { useAuth: () => ({ authKey: null }) },
           "@/lib/view": { useView: () => ({}), useScrollMemory() {} },
-          "@/lib/settings": { useSettings: () => ({ settings: {} }) },
+          "@/lib/settings": { useSettings: () => ({ settings: { hideContent: {} } }) },
           "@/lib/session-state": {
             useSessionState: (_: string, start: unknown) => [start, () => {}],
           },

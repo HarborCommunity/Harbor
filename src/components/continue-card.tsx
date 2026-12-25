@@ -1,5 +1,15 @@
 import { TitleLogo } from "@/components/title-logo";
-import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { CatalogArtworkImage, catalogLookahead } from "./catalog-artwork";
+import {
+  memo,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ComponentProps,
+} from "react";
+import { isTvBuild } from "@/lib/platform";
 import {
   isPlaybackRedirectCandidate,
   resolvePlaybackRedirect,
@@ -28,7 +38,7 @@ import { Tooltip } from "@/views/detail/tooltip";
 import { useProfiles, sharesStremioStorage } from "@/lib/profiles";
 import { useAuth } from "@/lib/auth";
 import { useSettings } from "@/lib/settings";
-import { useView, type PlayEpisode } from "@/lib/view";
+import { useViewActions, type PlayEpisode } from "@/lib/view";
 import { getWatchedBy } from "@/lib/watched-by";
 import { resolveLocalPlayVersions } from "@/lib/local-library/playback";
 import { localPlayerSrc } from "@/lib/local-library/player-src";
@@ -111,6 +121,7 @@ function escapeRegExp(s: string): string {
 type Props = {
   item: LibraryItem;
   watched?: boolean;
+  animeRevision?: number;
   onDismiss?: ContinueDismiss;
   /**
    * Overrides the default play behaviour. The local library row passes this
@@ -126,14 +137,24 @@ type Props = {
 const knownEpisodeTitles = new Map<string, string>();
 // How long an episode's title may take before the card shows the time left in its place.
 const TITLE_WAIT_MS = 2500;
+// A page managing its own history can pause the entire row while hidden.
+const noSubscription = () => () => {};
+
+/** On TV the picture waits its turn with those of the other cards. */
+function CardLogo({ keep, onDark, ...props }: ComponentProps<typeof TitleLogo>) {
+  if (isTvBuild())
+    return <CatalogArtworkImage {...(props as ComponentProps<typeof CatalogArtworkImage>)} />;
+  return <TitleLogo keep={keep} onDark={onDark} {...props} />;
+}
 
 export const ContinueCard = memo(function ContinueCard({
   item,
   watched = false,
+  animeRevision,
   onDismiss,
   onPlayOverride,
 }: Props) {
-  const { openMeta, openPicker, openPlayer } = useView();
+  const { openMeta, openPicker, openPlayer } = useViewActions();
   const t = useT();
   const { settings } = useSettings();
   const { authKey } = useAuth();
@@ -238,7 +259,10 @@ export const ContinueCard = memo(function ContinueCard({
   const mountedRef = useRef(true);
   const attemptRef = useRef<{ successKey: string; cancel: () => void } | null>(null);
   const inFlightRef = useRef<{ successKey: string } | null>(null);
-  const animeIdsVersion = useSyncExternalStore(subscribeAnimeCwIds, animeCwIdsVersion);
+  const animeIdsVersion = useSyncExternalStore(
+    animeRevision === undefined ? subscribeAnimeCwIds : noSubscription,
+    animeRevision === undefined ? animeCwIdsVersion : () => animeRevision,
+  );
   const detectedVersion = useDetectedAnimeVersion();
   const nativeRow = /^(kitsu|mal|anilist|anidb):/.test(item._id);
   const requestKey = [
@@ -446,7 +470,7 @@ export const ContinueCard = memo(function ContinueCard({
           io.disconnect();
         }
       },
-      { rootMargin: "200px 0px" },
+      catalogLookahead(el, "200px 0px"),
     );
     io.observe(el);
     return () => {
@@ -1029,6 +1053,7 @@ export const ContinueCard = memo(function ContinueCard({
   const onCardContext = (e: React.MouseEvent) =>
     openContextMenu(e, {
       kind: "meta",
+      hidePosterPicker: true,
       meta,
       isValid: commands.isValid,
       watchScope: item.type === "series" ? "episode" : "title",
@@ -1063,7 +1088,7 @@ export const ContinueCard = memo(function ContinueCard({
         <div className="harbor-poster relative aspect-[16/9] overflow-hidden rounded-xl bg-elevated shadow-[0_2px_8px_-2px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.06)] will-change-transform [transform:translate3d(0,0,0)] transition-transform duration-[220ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] group-hover:scale-[1.02]">
           <div className="absolute inset-0 bg-gradient-to-br from-raised via-elevated to-surface" />
           {src && (
-            <img
+            <CatalogArtworkImage
               key={src}
               src={src}
               alt=""
@@ -1099,7 +1124,7 @@ export const ContinueCard = memo(function ContinueCard({
           )}
           {logo && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-6">
-              <TitleLogo
+              <CardLogo
                 keep={item._id}
                 src={logo}
                 alt=""

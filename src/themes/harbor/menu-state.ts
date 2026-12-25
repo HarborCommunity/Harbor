@@ -1,14 +1,13 @@
-import { activeLayout, getThemeById, type ThemeSettings } from "@/lib/theme";
+import { activeCardStyle, activeLayout, type ThemeSettings } from "@/lib/theme";
 
 /** How much room the side menu takes in the page: none, today's 72 px strip, or 240 px. */
 export type SidebarRoom = "none" | "strip" | "open";
 
 /** Harbor's own side menu. Kid profiles and every theme with another card style keep theirs. */
 export function harborMenuActive(input: { theme: ThemeSettings; kid: boolean }): boolean {
-  if (input.kid || input.theme.preset === "custom") return false;
+  if (input.kid) return false;
   return (
-    getThemeById(input.theme.preset)?.cardStyle === "harbor" &&
-    activeLayout(input.theme) === "sidebar"
+    activeCardStyle(input.theme.preset) === "harbor" && activeLayout(input.theme) === "sidebar"
   );
 }
 

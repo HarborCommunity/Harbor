@@ -28,6 +28,7 @@ const MENUS: Record<string, () => React.ReactElement> = {
       "@/components/ui-icon": blank,
       "@/lib/download/downloads-store": { useDownloads: () => {}, activeDownloadFor: () => null },
       "@/lib/i18n": i18n,
+      "@/lib/platform": { isTvBuild: () => false },
       "@/lib/view": view,
       "./overflow-sync-items": blank,
     });

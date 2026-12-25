@@ -5,13 +5,16 @@ import {
   type ReactVirtualizerOptions,
 } from "@tanstack/react-virtual";
 
+type OwnParts = "observeElementRect" | "observeElementOffset" | "scrollToFn";
+
 type Options<TScroll extends Element, TItem extends Element> = Omit<
   ReactVirtualizerOptions<TScroll, TItem>,
-  "observeElementRect" | "observeElementOffset" | "scrollToFn"
-> & {
-  /** Which list this is. Opened again, it knows how high its rows were instead of estimating. */
-  listName?: string;
-};
+  OwnParts
+> &
+  Partial<Pick<ReactVirtualizerOptions<TScroll, TItem>, OwnParts>> & {
+    /** Which list this is. Opened again, it knows how high its rows were instead of estimating. */
+    listName?: string;
+  };
 
 type Key = string | number | bigint;
 

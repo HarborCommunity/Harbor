@@ -8,6 +8,7 @@ import {
 } from "./active-profile-id";
 import { useSyncExternalStore } from "react";
 import { persistCritical, setItemOrThrow } from "./storage-recovery";
+import { durableRemoveItem } from "./durable-store";
 
 const KEY_PREFIX = "harbor.moviewatched.v1.";
 const LEGACY_KEY = "harbor.moviewatched.v1";
@@ -39,7 +40,7 @@ function migrateLegacy(): void {
     if (!pid) return;
     const perKey = KEY_PREFIX + pid;
     if (!localStorage.getItem(perKey)) localStorage.setItem(perKey, legacy);
-    localStorage.removeItem(LEGACY_KEY);
+    durableRemoveItem(LEGACY_KEY);
   } catch {
     /* noop */
   }
@@ -105,26 +106,24 @@ export function reconcileNuvioMovieWatched(
   for (const fn of subs) fn();
 }
 
+// A catalog already subscribes to this set. Reuse its snapshot to
+// avoid resolving the account and reading profile storage for every tile.
+export function movieWatchedContains(ids: ReadonlySet<string>, id: string): boolean {
+  if (ids.has(id)) return true;
+  const clean = id.replace(/^(movie|tmdb|series):/, "").trim();
+  return ids.has(clean) || ids.has(`movie:${clean}`) || ids.has(`tmdb:${clean}`);
+}
+
 export function isMovieWatchedLocal(
   metaId: string,
   altIds?: Array<string | null | undefined>,
 ): boolean {
-  const set = load();
-  const clean = metaId.replace(/^(movie|tmdb|series):/, "").trim();
-  const variants = [metaId, clean, `movie:${clean}`, `tmdb:${clean}`];
-  for (const v of variants) {
-    if (set.has(v)) return true;
-  }
-  if (altIds) {
+  const ids = load();
+  if (movieWatchedContains(ids, metaId)) return true;
+  if (altIds)
     for (const alt of altIds) {
-      if (alt) {
-        const altClean = alt.replace(/^(movie|tmdb|series):/, "").trim();
-        for (const av of [alt, altClean, `movie:${altClean}`, `tmdb:${altClean}`]) {
-          if (set.has(av)) return true;
-        }
-      }
+      if (alt && movieWatchedContains(ids, alt)) return true;
     }
-  }
   return false;
 }
 

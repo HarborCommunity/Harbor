@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as React from "react";
+import * as ranges from "../src/lib/virtual-grid-range.ts";
 import { evaluateModule, quietImports, withDomPage, type DomPage } from "./helpers/module-dom";
 import { scrollMemory } from "./helpers/scroll-page";
 
@@ -28,6 +29,9 @@ function listsOf({ window }: DomPage): Lists {
   const virtual = { "@tanstack/react-virtual": reactVirtual };
   const known = {
     ...virtual,
+    "@/lib/platform": { isTvBuild: () => false },
+    "@/lib/scene/artwork-queue": {},
+    "@/lib/virtual-grid-range": ranges,
     "@/lib/visibility": {
       observeWithin: (_: Element, __: string, seen: (entry: object) => void) => {
         seen({ isIntersecting: true });
@@ -46,6 +50,8 @@ function listsOf({ window }: DomPage): Lists {
     "src/views/manga/manga-detail/chapter-list.tsx",
     quietImports({
       ...known,
+      "@/components/virtual-grid": { VirtualGrid },
+      "@/lib/settings": { useSettings: () => ({ settings: {} }) },
       "@/lib/i18n": { t: (text: string) => text, useT: () => (text: string) => text },
       "@/lib/manga/chapter-identity": { chapterGroupKey: ({ id }: { id: string }) => id },
       "@/lib/manga/sources": { listMangaSources: () => [], activeMangaSourceId: () => "" },

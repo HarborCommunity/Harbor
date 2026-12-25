@@ -31,6 +31,11 @@ function noAnswer(id: string, key: string, notify: (id: string) => void): null {
   return null;
 }
 
+/** Only real ids: "none" is asked for again after a restart, as TMDB may have the id by now. */
+function saveIds(key: string, cache: Map<string, string | null>) {
+  localStorage.setItem(key, JSON.stringify(Object.fromEntries([...cache].filter(([, id]) => id))));
+}
+
 function loadImdbCache() {
   if (imdbLoaded) return;
   imdbLoaded = true;
@@ -38,7 +43,7 @@ function loadImdbCache() {
     const raw = localStorage.getItem(IMDB_CACHE_KEY);
     if (raw) {
       const obj = JSON.parse(raw) as Record<string, string | null>;
-      // "None" is asked for again after a restart: TMDB may have the id by now.
+      // Older versions saved a "none" as well, also for a failed request.
       for (const [k, v] of Object.entries(obj)) if (v) imdbCache.set(k, v);
     }
   } catch {
@@ -50,7 +55,7 @@ function persistImdbSoon() {
   if (imdbSaveTimer) clearTimeout(imdbSaveTimer);
   imdbSaveTimer = window.setTimeout(() => {
     try {
-      localStorage.setItem(IMDB_CACHE_KEY, JSON.stringify(Object.fromEntries(imdbCache)));
+      saveIds(IMDB_CACHE_KEY, imdbCache);
     } catch {
       /* ignore */
     }
@@ -150,7 +155,7 @@ function persistTmdbSoon() {
   if (tmdbSaveTimer) clearTimeout(tmdbSaveTimer);
   tmdbSaveTimer = window.setTimeout(() => {
     try {
-      localStorage.setItem(TMDB_CACHE_KEY, JSON.stringify(Object.fromEntries(tmdbCache)));
+      saveIds(TMDB_CACHE_KEY, tmdbCache);
     } catch {
       /* ignore */
     }

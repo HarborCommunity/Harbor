@@ -9,7 +9,10 @@ const covers = (anilist: ReturnType<typeof flaky>) => {
     "@/lib/anilist/client": { anilistRequest: anilist.fetch },
     "@/lib/manga/api": {},
     "@/lib/manga/art-cache": { readArt: () => null, writeArt: () => {} },
-    "@/lib/manga/title": { stripColorTag: (title: string) => title },
+    "@/lib/manga/title": {
+      stripColorTag: (title: string) => title,
+      mangaSearchTitle: (title: string) => title,
+    },
   });
   return async () => {
     mangaDiscordCover(null, "Berserk");

@@ -2,6 +2,9 @@ import discoverWords from "./pt/discover-words";
 import playerWords from "./pt/player-words";
 import pickerWords from "./pt/picker-words";
 import sourceFailure from "./pt/source-failure";
+import accountSync from "./pt/account-sync";
+import letterboxd from "./pt/letterboxd";
+import profilePrivacy from "./pt/profile-privacy";
 import readerTools from "./pt/reader-tools";
 import seekSteps from "./pt/seek-steps";
 import searchShortcuts from "./pt/search-shortcuts";
@@ -9,12 +12,14 @@ import torboxLibrary from "./pt/torbox-library";
 import noSources from "./pt/no-sources";
 import libraryDetails from "./pt/library-details";
 import episodeHeatmap from "./pt/episode-heatmap";
+import screensaver from "./pt/screensaver";
 import reviews from "./pt/reviews";
 import personWords from "./pt/person-words";
 import simklRemoval from "./pt/simkl-removal";
 import listRemoval from "./pt/list-removal";
 import playOrders from "./pt/play-orders";
 import pickerModern from "./pt/picker-modern";
+import androidConnect from "./pt/android-connect";
 import hdrAuto from "./pt/hdr-auto";
 import gameRomLibrary from "./pt/game-rom-library";
 import gameNotes from "./pt/game-notes";
@@ -159,6 +164,7 @@ const pt: Record<string, string> = {
   ...torboxLibrary,
   ...noSources,
   ...libraryDetails,
+  ...screensaver,
   ...gamePokemon,
   ...torrentDialog,
   "nav.games": "Jogos",
@@ -448,6 +454,7 @@ const pt: Record<string, string> = {
   ...playOrders,
   ...pickerModern,
   ...hdrAuto,
+  ...androidConnect,
   ...reviews,
   ...personWords,
   ...simklRemoval,
@@ -520,6 +527,9 @@ const pt: Record<string, string> = {
   ...pickerWords,
   ...awardWords,
   ...sourceFailure,
+  ...profilePrivacy,
+  ...letterboxd,
+  ...accountSync,
 };
 
 export default pt;

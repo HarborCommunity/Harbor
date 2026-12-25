@@ -228,7 +228,6 @@ const catalog10: Record<string, string> = {
     "protagonista o coprotagonista di {n} titoli acclamati",
   "lead roles": "ruoli da protagonista",
   left: "rimasto",
-  "letterboxd.com/username/list/slug": "letterboxd.com/username/list/slug",
   "libmpv did not load, so playback falls back to HTML5 and formats like MKV may refuse to play. On Linux, install your distribution's libmpv package, then restart Harbor.":
     "libmpv non è stato caricato, quindi la riproduzione passa a HTML5 e formati come MKV potrebbero non essere riprodotti. Su Linux, installa il pacchetto libmpv della tua distribuzione, quindi riavvia Harbor.",
   like: "Mi piace",
@@ -762,6 +761,7 @@ const catalog10: Record<string, string> = {
   "{n} month ago#few": "{n} mesi fa#few",
   "{n} month ago#one": "{n} mese fa#one",
   "{n} months ago": "{n} mesi fa",
+  "1 more detail": "1 dettaglio in più",
   "{n} more details": "{n} dettagli in più",
   "{n} ms": "{n} ms",
   "{n} ms round trip": "{n} ms andata e ritorno",
@@ -999,12 +999,6 @@ const catalog10: Record<string, string> = {
   "← name it like the manga": "← dagli lo stesso nome del manga",
   "≈{count}m left": "≈{count} min rimanenti",
   "≈{count}s left": "≈{count} s rimanenti",
-  "○ Mark watched": "○ Segna come visto",
-  "★ Rate": "★ Valuta",
-  "★ {rating} — Change": "★ {rating} · Modifica",
-  "♡ Like": "♡ Mi piace",
-  "♥ Liked": "♥ Ti piace",
-  "✓ Watched": "✓ Visto",
 };
 
 export default catalog10;

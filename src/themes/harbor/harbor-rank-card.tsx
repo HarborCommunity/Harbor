@@ -54,7 +54,9 @@ export const HarborRankCard = memo(function HarborRankCard({
       type="button"
       data-harbor-chart-card
       onClick={() => openMeta(meta)}
-      onContextMenu={(e) => openContextMenu(e, { kind: "meta", meta })}
+      onContextMenu={(e) =>
+        openContextMenu(e, { kind: "meta", meta, posterForPicker: poster.defaultSrc })
+      }
       onFocus={(e) => hoverPreviewFocus(meta, e.currentTarget)}
       onBlur={(e) => hoverPreviewBlur(e.currentTarget)}
       className="group relative flex w-full min-w-0 flex-col text-start [container-type:inline-size]"

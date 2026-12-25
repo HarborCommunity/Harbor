@@ -39,6 +39,7 @@ const SECRET_PREFIXES = [
   "harbor.anilist.session.v1",
   "harbor.media-server.token.v1",
   "harbor.plex-auth.device.v1",
+  "harbor.device.pairing-key.v1",
   "harbor.publicmetadb.session.v1",
   "harbor.refract.key.v1",
   PLUGIN_SECRET_PREFIX,

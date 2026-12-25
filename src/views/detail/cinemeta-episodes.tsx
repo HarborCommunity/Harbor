@@ -31,13 +31,16 @@ import {
 } from "@/lib/spoilers";
 import { useLocalAwareSeriesPlay } from "@/lib/local-library/use-series-play";
 import { useT } from "@/lib/i18n";
+import { useView } from "@/lib/view";
 import { EpisodeDownloadButton } from "./episode-download-button";
+import { EpisodeDetailsButton } from "./episode-details-button";
 import { EpisodeReviewsButton } from "./episode-reviews-dialog";
 import {
   createEpisodeProgressSnapshot,
   getEpisodeProgress,
   resumeDefaultSeason,
 } from "@/lib/episode-progress";
+import { readResumeEntry } from "@/lib/resume";
 import { absoluteNumberFor, distinctAbsolute, seasonOffsets } from "@/lib/episode-absolute";
 import { DragStrip } from "@/components/drag-strip";
 import { EpisodeGrid } from "./episode-grid";
@@ -175,6 +178,15 @@ export function CinemetaEpisodes({
 
     return watched;
   }, [meta.id, imdbId, stremioWatched, mwVersion, resumeSeason, resumeEpisode, videos]);
+  // The marks alone, without the episodes ticked for coming before the last one played: a half
+  // watched episode among those is still a resume.
+  const markedWatched = useMemo(() => {
+    const marked = new Set(stremioWatched ?? []);
+    const manual = manualEpisodeKeys(meta.id, [imdbId]);
+    for (const key of manual.watched) marked.add(key);
+    for (const key of manual.unwatched) marked.delete(key);
+    return marked;
+  }, [meta.id, imdbId, stremioWatched, mwVersion]);
   const seasonStats = useMemo(
     () =>
       grouped.map((group) => ({
@@ -235,6 +247,10 @@ export function CinemetaEpisodes({
   const watchedAt = (season: number, number: number): boolean => {
     const st = manualWatchedState(meta.id, season, number);
     return st === true || (st === undefined && combinedWatched.has(`${season}:${number}`));
+  };
+  const markedAt = (season: number, number: number): boolean => {
+    const st = manualWatchedState(meta.id, season, number);
+    return st === true || (st === undefined && markedWatched.has(`${season}:${number}`));
   };
 
   const autoScrollTarget = useMemo<AutoScrollTarget>(() => {
@@ -392,7 +408,8 @@ export function CinemetaEpisodes({
               },
               opts: {
                 autoPlay: settings.instantPlay || settings.seasonSourceLock,
-                resume: opts?.resume,
+                resume:
+                  opts?.resume || startedEpisode(meta.id, season, number, markedAt(season, number)),
               },
             }),
         };
@@ -407,6 +424,7 @@ export function CinemetaEpisodes({
       settings.instantPlay,
       settings.seasonSourceLock,
       offsets,
+      markedWatched,
     ],
   );
 
@@ -461,7 +479,11 @@ export function CinemetaEpisodes({
           onSelect={(key) => selectSeason(Number(key))}
         />
       )}
-      <div data-scroll-anchor="detail-episodes" className="flex items-end justify-between gap-6">
+      <div
+        data-scroll-anchor="detail-episodes"
+        data-episodes-toolbar
+        className="flex items-end justify-between gap-6"
+      >
         <h3 className="text-[22px] font-medium tracking-tight text-ink">{t("Episodes")}</h3>
         <div className="flex items-center gap-3">
           {grouped.length > 1 && (
@@ -532,6 +554,7 @@ export function CinemetaEpisodes({
                   flatIndex={ep.season == null ? i + 1 : undefined}
                   watched={watchedAt(season, epNumber)}
                   ratio={progressOf(season, epNumber, ep.runtime).ratio}
+                  markedWatched={markedAt(season, epNumber)}
                   spoiler={spoilerFor(gridEpisodes[i])}
                   onContextMenu={openWatchedMenu}
                 />
@@ -568,6 +591,7 @@ export function CinemetaEpisodeRow({
   reviewsImdbId,
   watched = false,
   ratio = 0,
+  markedWatched = watched,
   spoiler,
   onContextMenu,
 }: {
@@ -580,12 +604,15 @@ export function CinemetaEpisodeRow({
   watched?: boolean;
   /** How much of the episode was seen, 0 to 1. */
   ratio?: number;
+  /** Watched by a mark, not only for coming before the last episode played. */
+  markedWatched?: boolean;
   spoiler: SpoilerMask;
   onContextMenu?: (e: React.MouseEvent, season: number, episode: number, watched: boolean) => void;
 }) {
   const t = useT();
   const playLocalAware = useLocalAwareSeriesPlay();
   const { settings } = useSettings();
+  const { openEpisodeDetail } = useView();
   const aired = ep.released ?? ep.firstAired ?? null;
   const epNumber = ep.episode ?? ep.number ?? flatIndex ?? 1;
   const season = ep.season ?? 0;
@@ -606,6 +633,7 @@ export function CinemetaEpisodeRow({
       data-heatmap-season={season}
       data-heatmap-episode={epNumber}
       data-no-card-ring
+      data-episode-list-row
       onContextMenu={onContextMenu ? (e) => onContextMenu(e, season, epNumber, watched) : undefined}
       className="group flex items-center gap-4 rounded-lg px-4 py-5 transition-colors hover:bg-elevated/30"
     >
@@ -614,12 +642,18 @@ export function CinemetaEpisodeRow({
           playLocalAware({
             meta,
             episode: playEpisode,
-            opts: { autoPlay: settings.instantPlay || settings.seasonSourceLock },
+            opts: {
+              autoPlay: settings.instantPlay || settings.seasonSourceLock,
+              resume: startedEpisode(meta.id, season, epNumber, markedWatched),
+            },
           })
         }
         className="flex min-w-0 flex-1 gap-6 text-start"
       >
-        <div className="relative w-[200px] shrink-0 overflow-hidden rounded-lg">
+        <div
+          data-episode-list-still
+          className="relative w-[200px] shrink-0 overflow-hidden rounded-lg"
+        >
           <div className={spoiler.thumb ? SPOILER_THUMB_CLASS : undefined}>
             <Poster
               src={ep.thumbnail}
@@ -629,7 +663,10 @@ export function CinemetaEpisodeRow({
               lazy
             />
           </div>
-          <div className="absolute inset-0 flex items-center justify-center bg-canvas/40 opacity-0 transition-opacity group-hover:opacity-100">
+          <div
+            data-episode-list-play
+            className="absolute inset-0 flex items-center justify-center bg-canvas/40 opacity-0 transition-opacity group-hover:opacity-100"
+          >
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-ink text-canvas">
               <Play size={18} fill="currentColor" />
             </div>
@@ -692,6 +729,14 @@ export function CinemetaEpisodeRow({
           season={season}
           episode={epNumber}
           episodeTitle={ep.name || ep.title || undefined}
+        />
+      )}
+      {ep.season != null && (
+        <EpisodeDetailsButton
+          mobileOnly
+          onClick={() =>
+            openEpisodeDetail(meta.id, season, epNumber, meta, { meta, episode: playEpisode })
+          }
         />
       )}
       <EpisodeDownloadButton meta={meta} episode={playEpisode} />
@@ -829,6 +874,12 @@ function SeasonDropdown({
         )}
     </>
   );
+}
+
+// A saved position on an episode not marked watched makes a click a resume. The TMDB and anime
+// lists pass the same flag; without it the season lock counts the start against the kept source.
+function startedEpisode(metaId: string, season: number, episode: number, watched: boolean) {
+  return !watched && readResumeEntry(metaId, season, episode) != null;
 }
 
 function seasonLabel(t: Translator, n: number): string {

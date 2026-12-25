@@ -1,5 +1,8 @@
+import { RemoteOpenBridge } from "@/lib/remote/remote-open-bridge";
+import { DeviceRoot, PairedDestination } from "@/components/device-center";
 import { Suspense, lazy, useEffect, type ComponentType, type ReactNode } from "react";
 import { CurfewGuard } from "@/components/curfew-guard";
+import { DeviceUpdateNotice } from "@/components/update/device-update-notice";
 import { GamepadRunner } from "@/components/gamepad-runner";
 import { TogetherLeaveForLiveModal } from "@/components/together-leave-for-live-modal";
 import { HarborAvatarSync } from "@/components/harbor-avatar-sync";
@@ -17,7 +20,7 @@ import { SettingsProfileBridge } from "@/lib/settings-profile-bridge";
 import { TrackerProfileBridge } from "@/lib/tracker-profile-bridge";
 import { AnilistProvider } from "@/lib/anilist/provider";
 import { AuthProvider } from "@/lib/auth";
-import { enterBigPicture, useBigPicture } from "@/lib/big-picture";
+import { enterBigPicture, useBigPictureActive } from "@/lib/big-picture";
 import { CharacterFavoritesProvider } from "@/lib/character-favorites";
 import { ContextMenuProvider } from "@/lib/context-menu";
 import { DvrProvider } from "@/lib/dvr/provider";
@@ -28,14 +31,13 @@ import { MangaFavoritesProvider } from "@/lib/manga-favorites";
 import { MediaFavoritesProvider } from "@/lib/media-favorites";
 import { OnboardingProvider } from "@/lib/onboarding";
 import { ParentalProvider } from "@/lib/parental";
-import { ProfilesProvider } from "@/lib/profiles";
+import { ProfilesProvider, useActiveKid, useProfiles } from "@/lib/profiles";
 import { RankingsProvider } from "@/lib/rankings";
 import { SearchProvider } from "@/lib/search-context";
 import { SettingsProvider, useSettings } from "@/lib/settings";
 import { SFX } from "@/lib/sfx";
 import { SimklProvider } from "@/lib/simkl/provider";
 import { PublicMetaDbProvider } from "@/lib/publicmetadb/provider";
-import { LetterboxdProvider } from "@/lib/stremboxd/provider";
 import { startMarksRetry } from "@/lib/stremio-marks-retry";
 import { startWriteQueueFlusher } from "@/lib/stremio-write-queue";
 import { playerKey } from "@/lib/player/docked-navigation";
@@ -76,7 +78,6 @@ const BP_TV_PROVIDERS: BpTvProvider[] = [
   MalProvider,
   SimklProvider,
   PublicMetaDbProvider,
-  LetterboxdProvider,
   RankingsProvider,
   AuthProvider,
   OnboardingProvider,
@@ -103,7 +104,9 @@ function BpTvSound() {
 }
 
 function BpTvRoot() {
-  const { active } = useBigPicture();
+  const active = useBigPictureActive();
+  const kid = useActiveKid();
+  const { activeProfile } = useProfiles();
   const { player } = useView();
 
   // The kid check that used to guard this was the second half of the black screen: the
@@ -126,11 +129,15 @@ function BpTvRoot() {
   return (
     <>
       <BpTvSound />
+      <DeviceUpdateNotice />
       <GamepadRunner />
       {/* Mounted here, not on desktop only. Without these a profile switch on the
           television changed the avatar and nothing else: settings did not reload,
           tracker sessions kept the previous profile's tokens, and CURFEW WAS NOT
           ENFORCED on the one device children actually use. */}
+      <DeviceRoot />
+      <RemoteOpenBridge />
+      {!kid && <PairedDestination key={activeProfile?.id} />}
       <ProfileIdentitySync />
       <HarborAvatarSync />
       <HarborNameSync />

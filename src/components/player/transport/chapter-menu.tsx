@@ -97,7 +97,7 @@ export function ChapterMenu({
       {open && (
         <div
           data-tv-focus-scope
-          className="fixed end-14 bottom-[150px] flex max-h-[calc(100vh-174px)] w-[360px] max-w-[calc(100vw-72px)] flex-col overflow-hidden rounded-md bg-elevated shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)] animate-menu-pop"
+          className="fixed end-14 bottom-[150px] flex max-h-[calc(100vh-174px)] w-[360px] max-w-[calc(100vw-72px)] flex-col overflow-hidden rounded-lg bg-elevated shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)] animate-menu-pop"
         >
           <PlayerMenuKeys onClose={() => setOpen(false)} />
           <header className="flex items-center justify-between border-b border-edge-soft px-4 py-2.5">
@@ -142,8 +142,8 @@ export function ChapterMenu({
                     onSeek(chapter.startSec);
                     setOpen(false);
                   }}
-                  className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-start transition-colors ${
-                    isCurrent ? "bg-elevated ring-1 ring-edge" : "hover:bg-canvas/55"
+                  className={`flex items-center gap-2.5 rounded-sm px-2.5 py-2 text-start transition-colors ${
+                    isCurrent ? "bg-raised ring-1 ring-edge" : "hover:bg-canvas/55"
                   }`}
                 >
                   <span

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as reactDom from "react-dom";
-import type { ReactElement } from "react";
+import { createContext, type ReactElement } from "react";
+import * as slideWindow from "../src/components/anime-hero/slide-window.ts";
 import { evaluateModule, withDomPage } from "./helpers/module-dom.ts";
 
 // The marks that pick a slide are 6px high: easy to see, hard to hit. They take a click 24px high.
@@ -13,7 +14,13 @@ const quiet = new Proxy({}, { get: () => nothing, has: () => true });
 const everywhere: Record<string, unknown> = {
   "react-dom": reactDom,
   "@/lib/i18n": { useT: () => (text: string) => text, isRtl: () => false, useUiLanguage: nothing },
-  "@/lib/view": { useView: () => ({ openMeta: noop, openPicker: noop }) },
+  "@/lib/view": {
+    useView: () => ({ openMeta: noop, openPicker: noop }),
+    useViewActions: () => ({ openMeta: noop, openPicker: noop }),
+  },
+  "@/lib/keyboard-navigation": { captureFocusReturn: () => noop },
+  "@/components/anime-hero/slide-window": slideWindow,
+  "./catalog/catalog-faces": { FeedFaces: createContext(null) },
   "@/lib/visibility": { observe: () => noop, usePageVisible: () => false },
   "@/lib/settings": { useSettings: () => ({ settings: {} }) },
   "@/lib/use-trailer-video": { useTrailerVideo: () => ({ slot: null, ready: false }) },
@@ -52,10 +59,9 @@ const gallery = { images, startIndex: 0, title: "Title", onClose: noop };
 const rows: [file: string, part: string, props: Record<string, unknown>][] = [
   ["components/anime-hero/hero-pips.tsx", "HeroPips", { total: 4, active: 0, onSelect: noop }],
   ["components/cinema-hero.tsx", "CinemaHero", { slides: films }],
-  ["components/critics-pick/lightbox.tsx", "Lightbox", gallery],
-  ["components/featured-banner/lightbox.tsx", "Lightbox", gallery],
   ["components/featured-banner/stepper.tsx", "Dots", { count: 4, active: 0, onJump: noop }],
   ["components/hero-carousel.tsx", "HeroCarousel", { slides: films.map((meta) => ({ meta })) }],
+  ["components/image-lightbox.tsx", "Lightbox", gallery],
   ["components/onboarding/dots.tsx", "Dots", { count: 4, active: 0, onJump: noop }],
   ["components/peek-hero.tsx", "PeekHero", { slides: films }],
   [
@@ -68,7 +74,6 @@ const rows: [file: string, part: string, props: Record<string, unknown>][] = [
       onPlay: noop,
     },
   ],
-  ["views/manga/manga-hero.tsx", "MangaHero", { featured: films, onOpen: noop }],
   ["views/mobile/mobile-anime.tsx", "MobileAnime", {}],
   ["views/mobile/mobile-featured.tsx", "MobileFeatured", { items: films, onOpen: noop }],
   ["views/mobile/mobile-hero.tsx", "MobileHero", { slides: films }],
@@ -94,6 +99,7 @@ for (const [file, part, props] of rows) {
   test(`${file}: the marks can be hit`, async () => {
     const Part = evaluateModule(`src/${file}`, imports)[part] as () => ReactElement;
     await withDomPage(async (dom) => {
+      Object.assign(dom.window.HTMLDialogElement.prototype, { showModal: noop, close: noop });
       await dom.render(<Part {...props} />);
       const marks = [...dom.document.querySelectorAll("button")].filter((el) => px(el, "h-") === 6);
       assert.equal(marks.length, 4);
@@ -108,6 +114,21 @@ for (const [file, part, props] of rows) {
   });
 }
 
+test("the marks of the manga are buttons as large as the click they take", async () => {
+  const { MangaHero } = evaluateModule("src/views/manga/manga-hero.tsx", imports);
+  await withDomPage(async (dom) => {
+    await dom.render(<MangaHero featured={films} onOpen={noop} />);
+    const marks = [...dom.document.querySelectorAll("button")].filter((el) =>
+      el.getAttribute("aria-label")?.startsWith("Slide"),
+    );
+    assert.equal(marks.length, 4);
+    for (const mark of marks) {
+      assert.ok(px(mark, "h-") >= SMALLEST);
+      assert.ok(px(mark, "min-w-") >= SMALLEST);
+    }
+  });
+});
+
 test("the row below reaches up to the marks on Anime, so their line lies above it", async () => {
   const { AnimeHero } = evaluateModule(
     "src/components/anime-hero.tsx",
@@ -115,14 +136,14 @@ test("the row below reaches up to the marks on Anime, so their line lies above i
       get: (known, name: string) =>
         name === "./anime-hero/hero-pips"
           ? evaluateModule("src/components/anime-hero/hero-pips.tsx", imports)
-          : name === "./row"
-            ? { Row: () => <div data-row="" /> }
+          : name === "./feed-shelf"
+            ? { FeedShelf: () => <div data-row="" /> }
             : (known[name.replace("./anime-hero/", "@/components/anime-hero/")] ?? quiet),
       has: () => true,
     }),
   );
   await withDomPage(async (dom) => {
-    await dom.render(<AnimeHero slides={films} topPicks={films} />);
+    await dom.render(<AnimeHero slides={films} topPicks={films} trendingSource={() => ""} />);
     const row = dom.document.querySelector("[data-row]")!;
     const line = row.previousElementSibling!;
     assert.equal(line.querySelectorAll("button").length, 4);
