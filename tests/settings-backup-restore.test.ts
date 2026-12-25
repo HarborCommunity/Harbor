@@ -196,6 +196,7 @@ function fixture(failNative = false) {
     "@/lib/storage-recovery": { setItemWithRecovery },
     "@/lib/durable-store": { flushDurableStore: async () => {} },
     "@/lib/settings/backup-restore": restore,
+    "@/lib/theme-js-consent": { THEME_JS_CONSENT_KEY: "harbor.theme-js-consent.v1" },
     "@/lib/settings/secret-fields": secretFields,
     "@/lib/iptv/url-credentials": { URL_SECRET_PLACEHOLDER: "***", hasUrlSecrets: () => false },
     "@/lib/local-library": {},

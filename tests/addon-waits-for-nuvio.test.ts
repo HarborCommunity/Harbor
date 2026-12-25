@@ -171,3 +171,118 @@ test("nothing is handed in to an account that somebody signs in to meanwhile", a
   assert.equal(lists, 2);
   assert.deepEqual(account.sent, []);
 });
+
+for (const missing of ["list", "change"]) {
+  test(`an add-on is switched off in the account when that did not take the ${missing} at first`, async () => {
+    const account = nuvio(["a", "b"], ["a", "b"]);
+    const silence = () => {
+      if (missing === "list") account.silent();
+      else account.takesChanges = false;
+    };
+    silence();
+    setAddonEnabled(url("b"), false);
+    await settled();
+    assert.deepEqual(account.onThisPc(), ["a", "b off"]);
+    assert.deepEqual(account.ids(), ["a", "b"]);
+
+    account.takesChanges = true;
+    await otherDevice("b", "phone");
+    await shown();
+    await settled();
+    assert.deepEqual(account.ids(), ["b off", "phone"], "and nothing else of the account changes");
+
+    silence();
+    setAddonEnabled(url("b"), true);
+    await settled();
+    account.takesChanges = true;
+    await shown();
+    await settled();
+    assert.deepEqual(account.ids(), ["b", "phone"]);
+    const sent = account.sent.length;
+    await shown();
+    await settled();
+    assert.equal(account.sent.length, sent, "nothing waits any longer");
+  });
+}
+
+test("a switch that waits does not bring an add-on back that is gone from the account", async () => {
+  const account = nuvio(["a", "b"], ["a", "b"]);
+  account.silent();
+  setAddonEnabled(url("b"), false);
+  await settled();
+  account.silent();
+  setAddonEnabled(url("of-stremio"), false);
+  await settled();
+  await otherDevice("a");
+  account.sent.length = 0;
+  assert.deepEqual(await shown(), ["a"]);
+  await settled();
+  assert.deepEqual(account.sent, []);
+  await otherDevice("a", "b");
+  await shown();
+  await settled();
+  assert.deepEqual(account.ids(), ["a", "b"], "it was forgotten with the answer");
+});
+
+test("an add-on whose switch waits is not taken for one that never reached the account", async () => {
+  const account = nuvio(["a", "b"], ["a"]);
+  account.silent();
+  setAddonEnabled(url("b"), false);
+  await settled();
+  account.silent();
+  await assert.rejects(uninstallAddon("b", url("b")));
+  await settled();
+  await uninstallAddon("b", url("b"));
+  assert.deepEqual(account.ids(), ["a"]);
+});
+
+/** Another address of the same add-on, as its configure page gives it. */
+const again = (id: string, how: string) =>
+  url(id).replace("/manifest.json", `/${how}/manifest.json`);
+
+test("a new configuration takes the place of the old one in the account", async () => {
+  const account = nuvio(["a", "b", "c"], ["a", "b", "c"]);
+  await installFromUrl(url("b"));
+  await installFromUrl(again("b", "two"), { replaceUrl: url("b") });
+  assert.deepEqual(account.urls(), [url("a"), again("b", "two"), url("c")]);
+
+  account.silent();
+  await installFromUrl(again("b", "three"), { replaceUrl: again("b", "two") });
+  account.silent();
+  await installFromUrl(again("b", "four"), { replaceUrl: again("b", "three") });
+  assert.deepEqual(await shown(), ["a", "b", "c"]);
+  await settled();
+  assert.deepEqual(account.urls(), [url("a"), again("b", "four"), url("c")]);
+
+  account.silent();
+  await installFromUrl(again("b", "five"), { replaceUrl: again("b", "four") });
+  account.silent();
+  await installFromUrl(again("b", "four"), { replaceUrl: again("b", "five") });
+  await shown();
+  await settled();
+  assert.deepEqual(account.urls(), [url("a"), again("b", "four"), url("c")], "back to the first");
+});
+
+test("a second add-on of the same maker stays beside the first", async () => {
+  const account = nuvio(["a", "b"], ["a", "b"]);
+  await installFromUrl(url("b"));
+  await installFromUrl(again("b", "two"), { newInstance: true });
+  assert.deepEqual(account.urls(), [url("a"), url("b"), again("b", "two")]);
+});
+
+test("a new configuration that waits is removed together with the old one", async () => {
+  const account = nuvio(["a", "b"], ["a", "b"]);
+  await installFromUrl(url("b"));
+  account.silent();
+  await installFromUrl(again("b", "two"), { replaceUrl: url("b") });
+  await uninstallAddon("b", again("b", "two"));
+  assert.deepEqual(account.urls(), [url("a")]);
+});
+
+test("a configuration that the account has already leaves only itself there", async () => {
+  const account = nuvio(["a", "b"], ["a", "b"]);
+  await installFromUrl(url("b"));
+  await installFromUrl(again("b", "two"), { newInstance: true });
+  await installFromUrl(again("b", "two"), { replaceUrl: url("b") });
+  assert.deepEqual(account.urls(), [url("a"), again("b", "two")]);
+});

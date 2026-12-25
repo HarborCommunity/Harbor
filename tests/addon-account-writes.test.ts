@@ -164,5 +164,5 @@ test("an add-on that is switched off takes no other one from Nuvio", async () =>
   assert.deepEqual(account.ids(), ["a off", "phone"]);
   setAddonEnabled(url("of Stremio"), false);
   await settled();
-  assert.deepEqual(account.ids(), ["a off", "phone"]);
+  assert.deepEqual(account.ids(), ["a off", "phone off"], "what waited goes with the next one");
 });

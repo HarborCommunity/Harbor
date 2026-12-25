@@ -401,7 +401,7 @@ export function watchlistProviderWrites(input: WatchlistInput, on: boolean): Pro
         assertCurrent();
         if (!simklConnected()) throw new Error("Simkl disconnected.");
         // Simkl's whole-title removal also deletes history. A plan-to-watch
-        // entry with no watch history is the only safe removal.
+        // entry with no watch history and no rating is the only safe removal.
         if (!on) {
           if (current.status !== "plantowatch") {
             return current.status
@@ -410,6 +410,8 @@ export function watchlistProviderWrites(input: WatchlistInput, on: boolean): Pro
           }
           if (current.watched.size > 0)
             return "Unchanged: Simkl removal also deletes watched history. Manage this title in Simkl.";
+          if (current.rated)
+            return "Unchanged: Simkl removal also deletes your rating. Manage this title in Simkl.";
           const response = await simklRequest<SyncResponse>("/sync/history/remove", {
             method: "POST",
             body: { [bucket]: [{ ids }] },

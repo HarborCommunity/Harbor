@@ -142,6 +142,17 @@ async function perform(
   }
 }
 
+/** A change that not everybody took: who did, and who did not. */
+export class MediaActionError extends Error {
+  readonly updated: string[];
+  readonly left: string[];
+  constructor(message: string, updated: string[], left: string[]) {
+    super(message);
+    this.updated = updated;
+    this.left = left;
+  }
+}
+
 export function requireMediaActionSuccess(
   result: MediaActionResult,
   translate: typeof t = t,
@@ -165,7 +176,9 @@ export function requireMediaActionSuccess(
       : []),
     ...failures,
   ];
-  throw new Error(lines.join("\n"));
+  const names = (updated: boolean) =>
+    result.outcomes.filter((o) => (o.status === "updated") === updated).map((o) => o.provider);
+  throw new MediaActionError(lines.join("\n"), names(true), names(false));
 }
 
 function dropIdentityIds(input: WatchlistInput, animeId?: string | null): string[] {

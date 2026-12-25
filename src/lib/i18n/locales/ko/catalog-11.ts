@@ -872,6 +872,8 @@ const catalog11: Record<string, string> = {
   Xtream: "Xtream",
   "Xtream Codes": "Xtream Codes",
   "Xtream codes": "Xtream Codes",
+  "Your logins for Harbor, Nuvio, trackers, music and media servers, and your API and debrid keys.":
+    "Harbor, Nuvio, 트래커, 음악 및 미디어 서버 로그인 정보와 API 및 debrid 키입니다.",
   "Xtream credentials were left out of this backup.":
     "이 백업에서 Xtream 인증 정보는 제외되었습니다.",
   "Xtream login was rejected": "Xtream 로그인이 거부되었습니다",

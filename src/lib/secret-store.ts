@@ -8,6 +8,25 @@ export const IPTV_CREDENTIALS_KEY = "harbor.iptv.credentials.v1";
 export const STREMIO_SESSION_SECRET_PREFIX = "harbor.stremio.session.v1";
 // The PINs of two Nuvio profiles that are changing places, until they have; never exported in backups.
 export const NUVIO_EXCHANGE_PINS_PREFIX = "harbor.nuvio.exchange.pins.v1";
+// What somebody typed in for a stream plugin, by plugin and field.
+export const PLUGIN_SECRET_PREFIX = "harbor.plugin.secret.v1";
+
+// Their names end in no profile, or in more than one: a restore leaves them as they are.
+const NAMED_FOR_GOOD = [
+  "harbor.lastfm.v1",
+  "harbor.sports.api-sports.v1",
+  "harbor.media-server.token.v1",
+  PLUGIN_SECRET_PREFIX,
+  IPTV_CREDENTIALS_KEY,
+  // They follow the blob's scope (shared or per profile), which the backup retargets itself.
+  SETTINGS_SECRETS_PREFIX,
+];
+// Read by readSharedSecret, which looks at the bare name first.
+const SHARED_SESSIONS = [
+  "harbor.trakt.session.v1",
+  "harbor.simkl.session.v1",
+  "harbor.refract.key.v1",
+];
 
 const SECRET_PREFIXES = [
   NUVIO_EXCHANGE_PINS_PREFIX,
@@ -22,6 +41,7 @@ const SECRET_PREFIXES = [
   "harbor.plex-auth.device.v1",
   "harbor.publicmetadb.session.v1",
   "harbor.refract.key.v1",
+  PLUGIN_SECRET_PREFIX,
   IPTV_CREDENTIALS_KEY,
   SETTINGS_SECRETS_PREFIX,
 ];
@@ -121,12 +141,19 @@ export function isSecretKey(key: string): boolean {
   return SECRET_PREFIXES.some((p) => key === p || key.startsWith(`${p}.`));
 }
 
-/** Rewrites a session key so it targets a specific profile, used when restoring a backup. */
-export function secretKeyForProfile(key: string, profileId: string): string {
-  // Settings secrets follow the blob's scope (shared or per profile), which the backup retargets itself.
-  if (key.startsWith(`${SETTINGS_SECRETS_PREFIX}.`) || key === IPTV_CREDENTIALS_KEY) return key;
+/** Rewrites a session key so it targets a specific profile, used when restoring a backup. The one of
+ *  a profile that `isHere` stays with it. */
+export function secretKeyForProfile(
+  key: string,
+  profileId: string,
+  isHere: (id: string) => boolean = () => false,
+): string {
+  if (SHARED_SESSIONS.includes(key)) return key;
+  if (NAMED_FOR_GOOD.some((name) => key === name || key.startsWith(`${name}.`))) return key;
   for (const prefix of SECRET_PREFIXES) {
-    if (key === prefix || key.startsWith(`${prefix}.`)) return `${prefix}.${profileId}`;
+    if (key === prefix) return `${prefix}.${profileId}`;
+    if (!key.startsWith(`${prefix}.`)) continue;
+    return isHere(key.slice(prefix.length + 1)) ? key : `${prefix}.${profileId}`;
   }
   return key;
 }

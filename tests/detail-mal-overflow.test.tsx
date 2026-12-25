@@ -53,6 +53,7 @@ function harness(
     react: React,
     "react/jsx-runtime": jsx,
     "lucide-react": icons,
+    "@/lib/list-removal-question": { confirmListRemoval: async () => true },
     "@/lib/i18n": { useT: () => (key: string) => key },
     "@/lib/mal/provider": { useMal: () => ({ isConnected: connected }) },
     "@/lib/mal/mutations": {

@@ -12,6 +12,7 @@ import episodeHeatmap from "./pl/episode-heatmap";
 import reviews from "./pl/reviews";
 import personWords from "./pl/person-words";
 import simklRemoval from "./pl/simkl-removal";
+import listRemoval from "./pl/list-removal";
 import playOrders from "./pl/play-orders";
 import pickerModern from "./pl/picker-modern";
 import hdrAuto from "./pl/hdr-auto";
@@ -410,6 +411,7 @@ const pl: Record<string, string> = {
   ...reviews,
   ...personWords,
   ...simklRemoval,
+  ...listRemoval,
   ...queueBasket,
   ...smartPicture,
   ...liveWeb,

@@ -219,6 +219,7 @@ async function loadBackup(): Promise<typeof import("../src/lib/backup.ts")> {
     "@/lib/active-profile-id": { activeProfileId: () => "p_ab_cd" },
     "@/lib/secret-store": secretStore,
     "@/lib/settings/backup-restore": await import("../src/lib/settings/backup-restore.ts"),
+    "@/lib/theme-js-consent": { THEME_JS_CONSENT_KEY: "harbor.theme-js-consent.v1" },
     "@/lib/settings/secret-fields": await import("../src/lib/settings/secret-fields.ts"),
     "@/lib/storage-recovery": await import("../src/lib/storage-recovery.ts"),
     "@/lib/durable-store": { flushDurableStore: async () => {} },

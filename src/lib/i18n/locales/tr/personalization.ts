@@ -1613,6 +1613,8 @@ const personalization: Record<string, string> = {
   "X-Ray reads the cast and their photos from TMDB. Without a TMDB key there is no cast to match against. Add your free key under Library & metadata.":
     "X-Ray, oyuncu kadrosunu ve fotoğraflarını TMDB'den alır. TMDB anahtarı olmadan eşleştirilecek bir oyuncu kadrosu olmaz. Ücretsiz anahtarınızı Kitaplık ve meta veriler bölümünden ekleyin.",
   "X-Ray unavailable": "X-Ray kullanılamıyor",
+  "Your logins for Harbor, Nuvio, trackers, music and media servers, and your API and debrid keys.":
+    "Harbor, Nuvio, takip servisleri, müzik ve medya sunucusu girişlerin ile API ve debrid anahtarların.",
   "Xtream credentials were left out of this backup.":
     "Xtream kimlik bilgileri bu yedeğe dahil edilmedi.",
   "You already have a group with this name.": "Bu adda bir grubunuz zaten var.",

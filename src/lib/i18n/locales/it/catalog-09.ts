@@ -993,6 +993,8 @@ const catalog09: Record<string, string> = {
   Xtream: "Xtream",
   "Xtream Codes": "Xtream Codes",
   "Xtream codes": "Codici Xtream",
+  "Your logins for Harbor, Nuvio, trackers, music and media servers, and your API and debrid keys.":
+    "I tuoi accessi a Harbor, Nuvio, servizi di tracciamento, musica e server multimediali, e le tue chiavi API e debrid.",
   "Xtream credentials were left out of this backup.":
     "Le credenziali Xtream sono state escluse da questo backup.",
   "Xtream login was rejected": "Accesso Xtream rifiutato",

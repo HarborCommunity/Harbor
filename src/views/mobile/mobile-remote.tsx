@@ -8,10 +8,10 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Check, QrCode, WifiOff } from "lucide-react";
+import { Check, QrCode, TriangleAlert, WifiOff } from "lucide-react";
 import type { Meta } from "@/lib/cinemeta";
 import type { RemoteCommand, RemoteSnapshot } from "@/lib/remote/protocol";
-import { useRemoteClient } from "@/lib/remote/use-remote-client";
+import { useRemoteClient, type RefusedCommand } from "@/lib/remote/use-remote-client";
 import { isChapterScopedCommand, readingScope } from "@/lib/remote/manga-devices";
 import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
@@ -24,6 +24,8 @@ type MobileRemoteValue = {
   playOnHost: (meta: Meta, opts?: PlayOpts) => void;
   openOnHost: (meta: Meta) => void;
   sendCommand: (command: RemoteCommand) => boolean;
+  /** Set anew when a command did not work: what was shown as done is not. */
+  refused: RefusedCommand | null;
 };
 
 const Ctx = createContext<MobileRemoteValue | null>(null);
@@ -33,6 +35,7 @@ export function MobileRemoteProvider({ children }: { children: ReactNode }) {
   const {
     status,
     snapshot,
+    refused,
     sendCommand: sendRawCommand,
     unauthorized,
     updateRequired,
@@ -104,6 +107,20 @@ export function MobileRemoteProvider({ children }: { children: ReactNode }) {
     timer.current = window.setTimeout(() => setFlash(null), 2200);
   }, []);
 
+  const [failure, setFailure] = useState<string | null>(null);
+  useEffect(() => {
+    if (!refused) return;
+    const { updated = [], left = [] } = refused.library ?? {};
+    const names = (of: string[]) => of.map((name) => t(name)).join(", ");
+    const lines = updated.length ? [t("Updated: {providers}.", { providers: names(updated) })] : [];
+    const text = t(refused.library ? "Could not save changes." : "Something went wrong");
+    lines.push(left.length ? `${names(left)}: ${text}` : text);
+    setFailure(lines.join("\n"));
+    setFlash(null);
+    const shown = window.setTimeout(() => setFailure(null), 6000);
+    return () => window.clearTimeout(shown);
+  }, [refused, t]);
+
   const connected = status === "connected";
 
   const playOnHost = useCallback(
@@ -138,8 +155,8 @@ export function MobileRemoteProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo<MobileRemoteValue>(
-    () => ({ connected, snapshot, playOnHost, openOnHost, sendCommand }),
-    [connected, snapshot, playOnHost, openOnHost, sendCommand],
+    () => ({ connected, snapshot, playOnHost, openOnHost, sendCommand, refused }),
+    [connected, snapshot, playOnHost, openOnHost, sendCommand, refused],
   );
 
   return (
@@ -167,6 +184,18 @@ export function MobileRemoteProvider({ children }: { children: ReactNode }) {
             {t(
               "This remote isn't paired. Scan the QR code in Harbor's settings on your computer again.",
             )}
+          </div>
+        </div>
+      )}
+      {failure && !flash && (
+        <div
+          role="alert"
+          className="pointer-events-none fixed inset-x-0 top-0 z-[80] flex justify-center px-4"
+          style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 12px)" }}
+        >
+          <div className="flex max-w-[420px] items-center gap-2.5 rounded-2xl bg-danger/90 px-4 py-3 text-[13.5px] font-semibold text-white shadow-[0_8px_28px_-8px_rgba(0,0,0,0.6)] backdrop-blur-xl animate-fade-in">
+            <TriangleAlert size={16} strokeWidth={2.4} className="shrink-0" />
+            <span className="whitespace-pre-line">{failure}</span>
           </div>
         </div>
       )}

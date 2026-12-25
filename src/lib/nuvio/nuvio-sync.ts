@@ -1150,49 +1150,58 @@ export function writeCachedDismissedNextUpKeys(
   } catch {}
 }
 
-function getPendingDismissedNextUpKey(profileIndex: number, accountId: string): string {
-  return `harbor.nuvio.dismissedNextUp.pending.v1.${accountId}.slot.${profileIndex}`;
+/** What was put away or shown again while the account did not take it. */
+type NextUpWaits = {
+  /** Keys as the account keeps them. */
+  away: Set<string>;
+  /** Titles, in all their spellings, of which it may keep no key. */
+  shown: Set<string>;
+};
+
+const nextUpWaitsKeys = (profileIndex: number, accountId: string) => ({
+  away: `harbor.nuvio.dismissedNextUp.pending.v1.${accountId}.slot.${profileIndex}`,
+  shown: `harbor.nuvio.shownNextUp.pending.v1.${accountId}.slot.${profileIndex}`,
+});
+
+function readNextUpWaits(profileIndex: number, accountId: string): NextUpWaits {
+  const read = (storageKey: string) => {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(storageKey) ?? "[]");
+      return new Set<string>(
+        Array.isArray(parsed) ? parsed.filter((k) => typeof k === "string") : [],
+      );
+    } catch {
+      return new Set<string>();
+    }
+  };
+  const { away, shown } = nextUpWaitsKeys(profileIndex, accountId);
+  return { away: read(away), shown: read(shown) };
 }
 
-function readPendingDismissedNextUpKeys(profileIndex: number, accountId: string): Set<string> {
-  try {
-    const raw = localStorage.getItem(getPendingDismissedNextUpKey(profileIndex, accountId));
-    const parsed = raw ? JSON.parse(raw) : [];
-    return new Set(Array.isArray(parsed) ? parsed.filter((k) => typeof k === "string") : []);
-  } catch {
-    return new Set();
-  }
+function writeNextUpWaits(profileIndex: number, accountId: string, waits: NextUpWaits): void {
+  const keys = nextUpWaitsKeys(profileIndex, accountId);
+  for (const which of ["away", "shown"] as const)
+    try {
+      if (waits[which].size === 0) localStorage.removeItem(keys[which]);
+      else localStorage.setItem(keys[which], JSON.stringify([...waits[which]]));
+    } catch {}
 }
 
-function writePendingDismissedNextUpKeys(
-  profileIndex: number,
-  accountId: string,
-  keys: Set<string>,
-): void {
-  try {
-    const storageKey = getPendingDismissedNextUpKey(profileIndex, accountId);
-    if (keys.size === 0) localStorage.removeItem(storageKey);
-    else localStorage.setItem(storageKey, JSON.stringify(Array.from(keys)));
-  } catch {}
-}
+const isNextUpKeyOf = (key: string, titles: ReadonlySet<string>) =>
+  titles.has(key) || titles.has(key.split("|")[0]);
 
-function rememberPendingDismissedKeys(
-  profileIndex: number,
-  accountId: string,
-  keys: string[],
-): void {
-  const pending = readPendingDismissedNextUpKeys(profileIndex, accountId);
-  for (const key of keys) pending.add(key);
-  writePendingDismissedNextUpKeys(profileIndex, accountId, pending);
-}
+/** `keys` after a change: what is shown again goes, what is put away comes. */
+const withNextUpChange = (keys: Iterable<string>, { away, shown }: NextUpWaits) =>
+  new Set([...[...keys].filter((key) => !isNextUpKeyOf(key, shown)), ...away]);
 
-function forgetPendingDismissedKeys(profileIndex: number, accountId: string, keys: string[]): void {
-  const pending = readPendingDismissedNextUpKeys(profileIndex, accountId);
-  let changed = false;
-  for (const key of keys) {
-    if (pending.delete(key)) changed = true;
-  }
-  if (changed) writePendingDismissedNextUpKeys(profileIndex, accountId, pending);
+/** The waiting changes and a newer one, which has the last word about its title. */
+function withNewerNextUpChange(waits: NextUpWaits, change: NextUpWaits): NextUpWaits {
+  const again = new Set([...change.away].map((key) => key.split("|")[0]));
+  const shown = [...waits.shown].filter((title) => !again.has(title));
+  return {
+    away: withNextUpChange(waits.away, change),
+    shown: new Set([...shown, ...change.shown]),
+  };
 }
 
 /**
@@ -1268,70 +1277,134 @@ export async function pullDismissedNextUpKeysFromNuvio(
   return work.then((keys) => new Set(keys));
 }
 
+/** The settings that the phones of the account share, with what is put away from "Up next". */
+type NextUpSettings = { settings: any; payload: any; asText: boolean; keys: string[] };
+
+/** `null` when the account does not give them. */
+async function askNextUpSettings(
+  profileIndex: number,
+  accountId: string,
+): Promise<NextUpSettings | null> {
+  const sameAccount = () => isNuvioSignedIn() && getNuvioAccountId() === accountId;
+  const pullRes = await nuvioFetch("/rest/v1/rpc/sync_pull_profile_settings_blob", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ p_profile_id: profileIndex, p_platform: "mobile" }),
+  });
+  if (!pullRes.ok || !sameAccount()) return null;
+  const answer = await pullRes.json();
+  if (!sameAccount()) return null;
+  const first = Array.isArray(answer) ? answer[0] : answer;
+  const settings = first?.settings_json ?? { version: 4, features: {} };
+  settings.features ??= {};
+  const { features } = settings;
+  const raw = features.continue_watching_settings_payload;
+  const asText = !raw || typeof raw !== "object";
+  let payload: any = asText ? {} : raw;
+  if (typeof raw === "string" && raw.trim()) {
+    try {
+      payload = JSON.parse(raw) ?? {};
+    } catch {}
+  }
+  const list =
+    payload.dismissedNextUpKeys ??
+    payload.dismissedKeys ??
+    payload.dismissed_next_up_keys ??
+    features.dismissedNextUpKeys;
+  const texts = Array.isArray(list) ? list.filter((k) => typeof k === "string") : [];
+  const keys = texts.map((k: string) => k.trim()).filter(Boolean);
+  return { settings, payload, asText, keys };
+}
+
+/** Counts the changes made here: an answer that was asked for before one of them is an old one. */
+let nextUpChanges = 0;
+
 async function pullDismissedNextUpKeysOnce(
   profileIndex: number,
   originatingAccountId: string,
 ): Promise<Set<string>> {
+  const before = nextUpChanges;
   try {
-    const pullRes = await nuvioFetch("/rest/v1/rpc/sync_pull_profile_settings_blob", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        p_profile_id: profileIndex,
-        p_platform: "mobile",
-      }),
-    });
-    // Check if account has changed while request was in-flight to reject stale responses
-    if (!isNuvioSignedIn() || getNuvioAccountId() !== originatingAccountId) {
-      return readCachedDismissedNextUpKeys(profileIndex, originatingAccountId);
+    const answer = await askNextUpSettings(profileIndex, originatingAccountId);
+    if (answer && nextUpChanges === before) {
+      const waits = readNextUpWaits(profileIndex, originatingAccountId);
+      const dismissed = withNextUpChange(answer.keys, waits);
+      writeCachedDismissedNextUpKeys(profileIndex, dismissed, originatingAccountId);
+      if (waits.away.size + waits.shown.size > 0)
+        void handInNextUpChanges(profileIndex, originatingAccountId);
+      return dismissed;
     }
-    if (!pullRes.ok) return readCachedDismissedNextUpKeys(profileIndex, originatingAccountId);
-    const blobList = await pullRes.json();
-    if (!isNuvioSignedIn() || getNuvioAccountId() !== originatingAccountId) {
-      return readCachedDismissedNextUpKeys(profileIndex, originatingAccountId);
-    }
-    const first = Array.isArray(blobList)
-      ? blobList[0]
-      : blobList && typeof blobList === "object"
-        ? blobList
-        : null;
-    const features = first?.settings_json?.features;
-    let cwPayload: any = {};
-    if (
-      typeof features?.continue_watching_settings_payload === "string" &&
-      features.continue_watching_settings_payload.trim()
-    ) {
-      try {
-        cwPayload = JSON.parse(features.continue_watching_settings_payload);
-      } catch {}
-    } else if (
-      features?.continue_watching_settings_payload &&
-      typeof features.continue_watching_settings_payload === "object"
-    ) {
-      cwPayload = features.continue_watching_settings_payload;
-    }
+  } catch {}
+  return readCachedDismissedNextUpKeys(profileIndex, originatingAccountId);
+}
 
-    const rawList =
-      cwPayload.dismissedNextUpKeys ??
-      cwPayload.dismissedKeys ??
-      cwPayload.dismissed_next_up_keys ??
-      features?.dismissedNextUpKeys ??
-      [];
-    const dismissed = new Set<string>();
-    if (Array.isArray(rawList)) {
-      for (const k of rawList) {
-        if (typeof k === "string" && k.trim()) dismissed.add(k.trim());
+const nextUpInTurn = takingTurns();
+
+/**
+ * Tells the account what was put away and shown again and waits, `change` last. The settings are replaced as
+ * a whole, so two of these at the same time would lose one.
+ */
+function handInNextUpChanges(
+  profileIndex: number,
+  accountId: string,
+  change?: NextUpWaits,
+): Promise<boolean> {
+  return nextUpInTurn(async () => {
+    try {
+      const waits = readNextUpWaits(profileIndex, accountId);
+      const sent = change ? withNewerNextUpChange(waits, change) : waits;
+      const answer = await askNextUpSettings(profileIndex, accountId);
+      if (!answer) return false;
+      const { settings, payload, asText, keys } = answer;
+      const wanted = withNextUpChange(keys, sent);
+      if (wanted.size !== keys.length || keys.some((key) => !wanted.has(key))) {
+        payload.dismissedNextUpKeys = [...wanted];
+        settings.features.continue_watching_settings_payload = asText
+          ? JSON.stringify(payload)
+          : payload;
+        const pushRes = await nuvioFetch("/rest/v1/rpc/sync_push_profile_settings_blob", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            p_profile_id: profileIndex,
+            p_platform: "mobile",
+            p_settings_json: settings,
+            p_origin_client_id: getOrCreateSyncClientId(),
+          }),
+        });
+        if (!pushRes.ok) return false;
       }
+      nextUpChanges += 1;
+      const now = readNextUpWaits(profileIndex, accountId);
+      for (const key of sent.away) now.away.delete(key);
+      for (const title of sent.shown) now.shown.delete(title);
+      writeNextUpWaits(profileIndex, accountId, now);
+      return true;
+    } catch (err) {
+      console.warn("[nuvio-sync] failed to hand in the changes of next up:", err);
+      return false;
     }
-    // Keep local dismissals whose cloud push has not been acknowledged yet.
-    for (const k of readPendingDismissedNextUpKeys(profileIndex, originatingAccountId)) {
-      dismissed.add(k);
-    }
-    writeCachedDismissedNextUpKeys(profileIndex, dismissed, originatingAccountId);
-    return dismissed;
-  } catch {
-    return readCachedDismissedNextUpKeys(profileIndex, originatingAccountId);
-  }
+  });
+}
+
+/** Changes it here at once and in the account as soon as that takes it. */
+async function changeNextUp(
+  profileIndex: number,
+  accountId: string,
+  change: NextUpWaits,
+): Promise<boolean> {
+  nextUpChanges += 1;
+  const cached = readCachedDismissedNextUpKeys(profileIndex, accountId);
+  writeCachedDismissedNextUpKeys(profileIndex, withNextUpChange(cached, change), accountId);
+  const waits = readNextUpWaits(profileIndex, accountId);
+  writeNextUpWaits(profileIndex, accountId, withNewerNextUpChange(waits, change));
+  if (!isNuvioSignedIn()) return false;
+  // By its turn a newer one may have taken its place, so it goes along only when nothing keeps it.
+  const kept = readNextUpWaits(profileIndex, accountId);
+  const isKept =
+    [...change.away].every((key) => kept.away.has(key)) &&
+    [...change.shown].every((title) => kept.shown.has(title));
+  return handInNextUpChanges(profileIndex, accountId, isKept ? undefined : change);
 }
 
 /**
@@ -1343,93 +1416,12 @@ export async function undismissNextUpInNuvioCloud(
   contentId: string,
 ): Promise<boolean> {
   const accountId = getNuvioAccountId();
-  if (!accountId) return false;
-  const sameAccount = () => isNuvioSignedIn() && getNuvioAccountId() === accountId;
-  const profileIndex = resolveNuvioProfileIndex(harborProfileId);
-  const normalizedContentId = contentId.trim();
-  if (!normalizedContentId) return false;
-
-  const cached = readCachedDismissedNextUpKeys(profileIndex, accountId);
-  const idVariants = getNuvioContentIdVariants(normalizedContentId);
-  let localChanged = false;
-  for (const k of Array.from(cached)) {
-    if (idVariants.some((v) => k === v || k.startsWith(`${v}|`))) {
-      cached.delete(k);
-      localChanged = true;
-    }
-  }
-  if (localChanged) {
-    writeCachedDismissedNextUpKeys(profileIndex, cached, accountId);
-  }
-  const pendingDismissed = readPendingDismissedNextUpKeys(profileIndex, accountId);
-  let pendingChanged = false;
-  for (const k of Array.from(pendingDismissed)) {
-    if (idVariants.some((v) => k === v || k.startsWith(`${v}|`))) {
-      pendingDismissed.delete(k);
-      pendingChanged = true;
-    }
-  }
-  if (pendingChanged) {
-    writePendingDismissedNextUpKeys(profileIndex, accountId, pendingDismissed);
-  }
-
-  if (!isNuvioSignedIn()) return false;
-  try {
-    const pullRes = await nuvioFetch("/rest/v1/rpc/sync_pull_profile_settings_blob", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        p_profile_id: profileIndex,
-        p_platform: "mobile",
-      }),
-    });
-    if (!pullRes.ok || !sameAccount()) return false;
-    const blobList = await pullRes.json();
-    if (!sameAccount()) return false;
-    const first = Array.isArray(blobList) ? blobList[0] : null;
-    const settingsJson = first?.settings_json ?? { version: 4, features: {} };
-    if (!settingsJson.features) settingsJson.features = {};
-    const features = settingsJson.features;
-    let cwPayload: any = {};
-    if (
-      typeof features.continue_watching_settings_payload === "string" &&
-      features.continue_watching_settings_payload.trim()
-    ) {
-      try {
-        cwPayload = JSON.parse(features.continue_watching_settings_payload);
-      } catch {}
-    }
-    const dismissed: string[] = Array.isArray(cwPayload.dismissedNextUpKeys)
-      ? [...cwPayload.dismissedNextUpKeys]
-      : [];
-
-    const filtered = dismissed.filter(
-      (k) => !idVariants.some((v) => k === v || k.startsWith(`${v}|`)),
-    );
-
-    if (filtered.length !== dismissed.length) {
-      cwPayload.dismissedNextUpKeys = filtered;
-      features.continue_watching_settings_payload = JSON.stringify(cwPayload);
-      settingsJson.features = features;
-
-      const clientId = getOrCreateSyncClientId();
-      const pushRes = await nuvioFetch("/rest/v1/rpc/sync_push_profile_settings_blob", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          p_profile_id: profileIndex,
-          p_platform: "mobile",
-          p_settings_json: settingsJson,
-          p_origin_client_id: clientId,
-        }),
-      });
-      return pushRes.ok;
-    }
-    return true;
-  } catch (err) {
-    console.warn("[nuvio-sync] failed to undismiss next up in cloud:", err);
-    return false;
-  }
+  const title = contentId.trim();
+  if (!accountId || !title) return false;
+  return changeNextUp(resolveNuvioProfileIndex(harborProfileId), accountId, {
+    away: new Set(),
+    shown: new Set(getNuvioContentIdVariants(title)),
+  });
 }
 
 /**
@@ -1443,97 +1435,19 @@ export async function dismissNextUpInNuvioCloud(
   episode?: number | null,
 ): Promise<boolean> {
   const accountId = getNuvioAccountId();
-  if (!accountId) return false;
-  const sameAccount = () => isNuvioSignedIn() && getNuvioAccountId() === accountId;
-  const profileIndex = resolveNuvioProfileIndex(harborProfileId);
-  const normalizedContentId = contentId.trim();
-  if (!normalizedContentId) return false;
-
-  const idVariants = getNuvioContentIdVariants(normalizedContentId);
-
-  const targetKeys: string[] = [];
-  for (const v of idVariants) {
-    targetKeys.push(v);
-    targetKeys.push(`${v}|-1|-1`);
+  const title = contentId.trim();
+  if (!accountId || !title) return false;
+  const away = new Set<string>();
+  for (const v of getNuvioContentIdVariants(title)) {
+    away.add(v);
+    away.add(`${v}|-1|-1`);
     if (season != null && season >= 0 && episode != null && episode >= 0) {
-      targetKeys.push(`${v}|${season}|${episode}`);
-      if (episode > 1) {
-        targetKeys.push(`${v}|${season}|${episode - 1}`);
-      }
+      away.add(`${v}|${season}|${episode}`);
+      if (episode > 1) away.add(`${v}|${season}|${episode - 1}`);
     }
   }
-
-  const cached = readCachedDismissedNextUpKeys(profileIndex, accountId);
-  for (const k of targetKeys) {
-    cached.add(k);
-  }
-  writeCachedDismissedNextUpKeys(profileIndex, cached, accountId);
-  rememberPendingDismissedKeys(profileIndex, accountId, targetKeys);
-
-  if (!isNuvioSignedIn()) return false;
-  try {
-    const pullRes = await nuvioFetch("/rest/v1/rpc/sync_pull_profile_settings_blob", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        p_profile_id: profileIndex,
-        p_platform: "mobile",
-      }),
-    });
-    if (!pullRes.ok) return false;
-    const blobList = await pullRes.json();
-    const first = Array.isArray(blobList) ? blobList[0] : null;
-    const settingsJson = first?.settings_json ?? { version: 4, features: {} };
-    if (!settingsJson.features) settingsJson.features = {};
-    const features = settingsJson.features;
-    let cwPayload: any = {};
-    if (
-      typeof features.continue_watching_settings_payload === "string" &&
-      features.continue_watching_settings_payload.trim()
-    ) {
-      try {
-        cwPayload = JSON.parse(features.continue_watching_settings_payload);
-      } catch {}
-    }
-    const rawDismissed: string[] = Array.isArray(cwPayload.dismissedNextUpKeys)
-      ? [...cwPayload.dismissedNextUpKeys]
-      : [];
-    let dismissed = rawDismissed.filter((k) => typeof k === "string");
-
-    let changed = dismissed.length !== rawDismissed.length;
-    for (const k of targetKeys) {
-      if (!dismissed.includes(k)) {
-        dismissed.push(k);
-        changed = true;
-      }
-    }
-
-    if (changed) {
-      cwPayload.dismissedNextUpKeys = dismissed;
-      features.continue_watching_settings_payload = JSON.stringify(cwPayload);
-      settingsJson.features = features;
-
-      const clientId = getOrCreateSyncClientId();
-      if (!sameAccount()) return false;
-      const pushRes = await nuvioFetch("/rest/v1/rpc/sync_push_profile_settings_blob", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          p_profile_id: profileIndex,
-          p_platform: "mobile",
-          p_settings_json: settingsJson,
-          p_origin_client_id: clientId,
-        }),
-      });
-      if (pushRes.ok) forgetPendingDismissedKeys(profileIndex, accountId, targetKeys);
-      return pushRes.ok;
-    }
-    forgetPendingDismissedKeys(profileIndex, accountId, targetKeys);
-    return true;
-  } catch (err) {
-    console.warn("[nuvio-sync] failed to dismiss next up in cloud:", err);
-    return false;
-  }
+  const change = { away, shown: new Set<string>() };
+  return changeNextUp(resolveNuvioProfileIndex(harborProfileId), accountId, change);
 }
 
 /**
@@ -2885,13 +2799,18 @@ function readAnsweredNuvioAddons(slot?: number, accountId?: string | null): Nuvi
   }
 }
 
-type WaitingAddon = Omit<NuvioAddonItem, "sort_order">;
+type WaitingAddon = Omit<NuvioAddonItem, "sort_order"> & {
+  /** Only a switch: an add-on that the account does not have stays away. */
+  onlySwitch?: boolean;
+  /** The addresses it had before it was configured anew. It takes their place. */
+  replaces?: string[];
+};
 
 function waitingAddonsKey(slot: number, accountId?: string | null): string {
   return `harbor.nuvio.addons.waiting.v1.${accountId || getNuvioAccountId() || "default"}.slot.${slot}`;
 }
 
-/** Add-ons that were added while the account did not take them. */
+/** Add-ons that were added, switched or configured anew while the account did not take it. */
 function readWaitingAddons(slot: number, accountId?: string | null): WaitingAddon[] {
   try {
     const waiting = JSON.parse(localStorage.getItem(waitingAddonsKey(slot, accountId)) ?? "[]");
@@ -2907,14 +2826,23 @@ function writeWaitingAddons(slot: number, accountId: string | null, waiting: Wai
 
 /** The list of the account with what waits for it. */
 function withWaiting(list: NuvioAddonItem[], waiting: WaitingAddon[]): NuvioAddonItem[] {
-  const all = [...list];
-  for (const { url, name, enabled } of waiting) {
-    const at = all.findIndex((a) => a.url === url);
-    if (at >= 0) all[at] = { ...all[at], name: name || all[at].name, enabled };
-    else all.push({ url, name: name || "Addon", enabled, sort_order: all.length });
+  let all = [...list];
+  for (const { url, name, enabled, onlySwitch, replaces = [] } of waiting) {
+    const same = all.findIndex((a) => a.url === url);
+    const at = same >= 0 ? same : all.findIndex((a) => replaces.includes(a.url));
+    if (at >= 0) all[at] = { ...all[at], url, name: name || all[at].name, enabled };
+    else if (!onlySwitch) all.push({ url, name: name || "Addon", enabled, sort_order: all.length });
+    if (replaces.length > 0) all = all.filter((a) => !replaces.includes(a.url));
   }
   return all;
 }
+
+const isSameAddonList = (one: NuvioAddonItem[], other: NuvioAddonItem[]): boolean =>
+  one.length === other.length &&
+  one.every(({ url, name, enabled }, i) => {
+    const b = other[i];
+    return url === b.url && name === b.name && (enabled !== false) === (b.enabled !== false);
+  });
 
 /** The add-ons as this PC knows them, those that still wait for the account included. */
 export function readCachedNuvioAddons(slot?: number, accountId?: string): NuvioAddonItem[] {
@@ -3133,23 +3061,36 @@ async function handInNuvioAddons(
 ): Promise<boolean> {
   const answer = await askNuvioAddons(slot, account);
   if (!answer) return false;
-  return waiting.length === 0 || pushAddonsToNuvio(slot, withWaiting(answer, waiting), account);
+  const wanted = withWaiting(answer, waiting);
+  if (!isSameAddonList(answer, wanted)) return pushAddonsToNuvio(slot, wanted, account);
+  if (waiting.length > 0) writeWaitingAddons(slot, account, []);
+  return true;
 }
 
 /**
  * Adds an addon URL to the effective Nuvio profile's collection and syncs to Nuvio cloud. When that
- * does not take it, it waits on this PC and goes there with the next answer.
+ * does not take it, it waits on this PC and goes there with the next answer. With `replaces` it
+ * takes the place of what the account has under those addresses.
  */
 export async function addAddonToNuvio(
   harborProfileId: string | number,
-  item: { url: string; name?: string },
+  item: { url: string; name?: string; replaces?: string[] },
 ): Promise<boolean> {
   if (!isNuvioSignedIn()) return false;
   const slot = resolveEffectiveNuvioAddonSlot(harborProfileId);
   const account = getNuvioAccountId();
   return addonsInTurn(() => {
-    const waiting = readWaitingAddons(slot, account).filter((a) => a.url !== item.url);
-    waiting.push({ url: item.url, name: item.name ?? "", enabled: true });
+    const before = readWaitingAddons(slot, account);
+    const isBefore = (a: WaitingAddon) => a.url === item.url || !!item.replaces?.includes(a.url);
+    const waiting = before.filter((a) => !isBefore(a));
+    // One that never got there still has to take the place of the one before it.
+    const old = [
+      ...(item.replaces ?? []),
+      ...before.filter(isBefore).flatMap((a) => a.replaces ?? []),
+    ];
+    const replaces = [...new Set(old)].filter((url) => url !== item.url);
+    const add = { url: item.url, name: item.name ?? "", enabled: true };
+    waiting.push(replaces.length > 0 ? { ...add, replaces } : add);
     writeWaitingAddons(slot, account, waiting);
     return handInNuvioAddons(slot, account, waiting);
   });
@@ -3157,7 +3098,7 @@ export async function addAddonToNuvio(
 
 /**
  * Switches an addon of the effective Nuvio profile's collection on or off. One that is not in it, such
- * as an addon of Stremio, changes nothing there.
+ * as an addon of Stremio, changes nothing there. When the account does not take it, it waits.
  */
 export async function switchNuvioAddon(
   harborProfileId: string | number,
@@ -3169,17 +3110,11 @@ export async function switchNuvioAddon(
   const account = getNuvioAccountId();
   return addonsInTurn(async () => {
     const waiting = readWaitingAddons(slot, account);
-    if (waiting.some((a) => a.url === url)) {
-      const switched = waiting.map((a) => (a.url === url ? { ...a, enabled } : a));
-      writeWaitingAddons(slot, account, switched);
-      return handInNuvioAddons(slot, account, switched);
-    }
-    const answer = await askNuvioAddons(slot, account);
-    const current = answer ?? readAnsweredNuvioAddons(slot, account);
-    if (!current.some((a) => a.url === url && (a.enabled !== false) !== enabled)) return !!answer;
-    const updated = current.map((a) => (a.url === url ? { ...a, enabled } : a));
-    writeCachedNuvioAddons(slot, updated, account);
-    return answer ? pushAddonsToNuvio(slot, withWaiting(updated, waiting), account) : false;
+    const switched = waiting.some((a) => a.url === url)
+      ? waiting.map((a) => (a.url === url ? { ...a, enabled } : a))
+      : [...waiting, { url, name: "", enabled, onlySwitch: true }];
+    writeWaitingAddons(slot, account, switched);
+    return handInNuvioAddons(slot, account, switched);
   });
 }
 
@@ -3194,13 +3129,17 @@ export async function deleteAddonFromNuvio(
   if (!isNuvioSignedIn()) return true;
   const slot = resolveEffectiveNuvioAddonSlot(harborProfileId);
   const account = getNuvioAccountId();
-  const isIt = ({ url }: { url: string }) =>
+  const isNamed = ({ url }: { url: string }) =>
     url === manifestUrl || url.endsWith(manifestUrl) || manifestUrl.endsWith(url);
   return addonsInTurn(async () => {
     const waiting = readWaitingAddons(slot, account);
-    const others = waiting.filter((a) => !isIt(a));
-    const waited = others.length < waiting.length;
-    if (waited) writeWaitingAddons(slot, account, others);
+    const others = waiting.filter((a) => !isNamed(a));
+    const own = waiting.filter(isNamed);
+    // The account may still have it under the address before.
+    const isIt = (a: { url: string }) =>
+      isNamed(a) || own.some(({ replaces }) => replaces?.includes(a.url));
+    const waited = own.some((a) => !a.onlySwitch);
+    if (own.length > 0) writeWaitingAddons(slot, account, others);
     const current = await askNuvioAddons(slot, account);
     // One that only waited here never reached the account.
     if (!current) return waited && !readAnsweredNuvioAddons(slot, account).some(isIt);

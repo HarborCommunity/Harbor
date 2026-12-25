@@ -97,6 +97,7 @@ import adaptation from "./en/adaptation";
 import production from "./en/production";
 import personWords from "./en/person-words";
 import simklRemoval from "./en/simkl-removal";
+import listRemoval from "./en/list-removal";
 import criticism from "./en/criticism";
 import soundtrack from "./en/soundtrack";
 
@@ -480,6 +481,7 @@ const en: Record<string, string> = {
   ...production,
   ...personWords,
   ...simklRemoval,
+  ...listRemoval,
   ...criticism,
   ...soundtrack,
   ...country,

@@ -11,6 +11,7 @@ import {
 } from "./protocol";
 import { readRemoteKey } from "./remote-auth";
 
+export type RefusedCommand = Pick<Extract<RemoteServerMessage, { t: "error" }>, "library">;
 export type RemoteClientStatus = "idle" | "connecting" | "connected" | "error";
 
 const RETRY_BASE_MS = 400;
@@ -33,6 +34,8 @@ export function useRemoteClient(initialHost?: string) {
   const [host, setHost] = useState(initialHost || defaultHost());
   const [status, setStatus] = useState<RemoteClientStatus>("idle");
   const [error, setError] = useState<string | null>(null);
+  /** The last command that the computer could not do, or not everywhere. A new one each time. */
+  const [refused, setRefused] = useState<RefusedCommand | null>(null);
   const [unauthorized, setUnauthorized] = useState(false);
   const [updateRequired, setUpdateRequired] = useState(false);
   const keyRef = useRef<string | null | undefined>(undefined);
@@ -142,6 +145,7 @@ export function useRemoteClient(initialHost?: string) {
               setUnauthorized(true);
               setStatus("error");
             }
+            if (!msg.code) setRefused({ library: msg.library });
           }
         } catch {
           /* ignore */
@@ -289,6 +293,7 @@ export function useRemoteClient(initialHost?: string) {
     setHost,
     status,
     error,
+    refused,
     unauthorized,
     updateRequired,
     snapshot,

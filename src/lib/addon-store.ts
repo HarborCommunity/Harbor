@@ -519,7 +519,7 @@ export async function installAddon(id: string, transportUrl: string): Promise<Ad
     const { resolveEffectiveNuvioAddonSlot, addAddonToNuvio } =
       await import("@/lib/nuvio/nuvio-sync");
     const slot = resolveEffectiveNuvioAddonSlot();
-    const item = { url: transportUrl, name: manifest.name || canonicalId };
+    const item = { url: transportUrl, name: manifest.name || canonicalId, replaces: replacedUrls };
     await inTurn(() => addAddonToNuvio(slot, item));
   } else {
     await pushToStremio(addon, "install", replacedUrls);
@@ -566,7 +566,9 @@ export async function installFromUrl(
     const { resolveEffectiveNuvioAddonSlot, addAddonToNuvio } =
       await import("@/lib/nuvio/nuvio-sync");
     const slot = resolveEffectiveNuvioAddonSlot();
-    const item = { url: parsed.url, name: manifest.name || id };
+    // One that was added on another device is not among those installed here.
+    const replaces = replaceUrl ? [...replacedUrls, replaceUrl] : replacedUrls;
+    const item = { url: parsed.url, name: manifest.name || id, replaces };
     synced = await inTurn(() => addAddonToNuvio(slot, item));
   } else {
     synced = await pushToStremio(addon, "install", replacedUrls);

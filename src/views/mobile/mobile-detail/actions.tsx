@@ -119,7 +119,7 @@ function ActionsSheet({
 }) {
   const t = useT();
   const [reduced] = useState(prefersReducedMotion);
-  const { openOnHost, sendCommand, connected, snapshot } = useMobileRemote();
+  const { openOnHost, sendCommand, connected, snapshot, refused } = useMobileRemote();
   const poster = meta.poster ?? detail?.poster;
   const imdbId = detail?.imdbId;
   const library = snapshot.library;
@@ -139,6 +139,12 @@ function ActionsSheet({
   useEffect(() => setFavOpt(null), [favBase]);
   useEffect(() => setWatchlistOpt(null), [watchlistBase]);
   useEffect(() => setHistoryOpt(null), [historyBase]);
+  useEffect(() => {
+    if (!refused?.library) return;
+    setFavOpt(null);
+    setWatchlistOpt(null);
+    setHistoryOpt(null);
+  }, [refused]);
 
   const isFav = favOpt ?? favBase;
   const inWatchlist = watchlistOpt ?? watchlistBase;
@@ -269,6 +275,7 @@ function ActionsSheet({
             isAnime={isAnime}
             isSeriesLike={isSeriesLike}
             reduced={reduced}
+            refused={refused}
             send={send}
           />
         )}

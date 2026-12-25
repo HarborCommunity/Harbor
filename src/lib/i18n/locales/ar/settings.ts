@@ -2787,6 +2787,8 @@ const settings: Record<string, string> = {
   "Autoplay trailer on detail pages": "تشغيل المقطع الدعائي تلقائيًا في صفحات التفاصيل",
   "YOUR FILTERS": "مرشّحاتك",
   "Open Harbor's settings outside playback.": "فتح إعدادات Harbor خارج وضع التشغيل.",
+  "Your logins for Harbor, Nuvio, trackers, music and media servers, and your API and debrid keys.":
+    "تسجيلات دخولك إلى Harbor وNuvio وخدمات التتبع والموسيقى وخوادم الوسائط، ومفاتيح API وdebrid الخاصة بك.",
   "Xtream credentials were left out of this backup.":
     "تمّ استبعاد بيانات اعتماد Xtream من هذه النسخة الاحتياطية.",
   "Content advisory style": "نمط تنبيه المحتوى",

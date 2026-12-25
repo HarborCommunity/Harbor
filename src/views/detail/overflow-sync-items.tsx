@@ -34,6 +34,7 @@ import {
 } from "@/lib/simkl/list-status";
 import { useSimkl } from "@/lib/simkl/provider";
 import { confirmSimklRemoval } from "@/lib/simkl/removal-question";
+import { confirmListRemoval } from "@/lib/list-removal-question";
 import type { SimklTarget } from "@/lib/simkl/types";
 import traktLogo from "@/assets/trakt.png";
 import publicmetadbLogo from "@/assets/publicmetadb.svg";
@@ -289,7 +290,7 @@ export function MalMenuItems({ harborId, onAction }: { harborId: string; onActio
   };
 
   const remove = async () => {
-    if (busy) return;
+    if (busy || !(await confirmListRemoval(t, "MyAnimeList"))) return;
     setBusy(true);
     const previous = status;
     setStatus(null);
@@ -448,7 +449,7 @@ export function AnilistMenuItems({
   };
 
   const remove = async () => {
-    if (busy || entryId == null) return;
+    if (busy || entryId == null || !(await confirmListRemoval(t, "AniList"))) return;
     const before = status;
     const removedEntryId = entryId;
     setBusy(true);

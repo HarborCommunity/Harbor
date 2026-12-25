@@ -9,6 +9,7 @@ import {
   type ThemeLayout,
 } from "./theme";
 import { setItemWithRecovery } from "./storage-recovery";
+import { grantThemeJsConsent, hasThemeJsConsent, restoredTheme } from "./theme-js-consent";
 import { themeKvPut, themeKvRead } from "./theme-storage";
 
 const STORAGE_KEY = "harbor.custom-themes.v1";
@@ -143,7 +144,8 @@ export async function backupCustomThemes(): Promise<string> {
 }
 
 const sameTheme = (a: CustomTheme, b: CustomTheme) =>
-  JSON.stringify({ ...a, previewImage: "" }) === JSON.stringify({ ...b, previewImage: "" });
+  JSON.stringify({ ...a, previewImage: "", origin: undefined }) ===
+  JSON.stringify({ ...b, previewImage: "", origin: undefined });
 
 /** Adds the themes of a backup and says whether they are stored. A theme that was changed since
  *  gives its id to the one from the backup, as the settings in there mean that one, and stays
@@ -151,15 +153,18 @@ const sameTheme = (a: CustomTheme, b: CustomTheme) =>
 export async function restoreCustomThemes(raw: string): Promise<boolean> {
   await hydrateCustomThemes();
   if (idbUnreadable) return false;
-  const restored = parseThemesArray(raw);
-  const next = [...getCustomThemes()];
+  const here = getCustomThemes();
+  const restored = parseThemesArray(raw).map((theme) => restoredTheme(theme, here));
+  const next = [...here];
   for (const theme of restored) {
     const at = next.findIndex((t) => t.id === theme.id);
     if (at < 0) {
       next.push(theme);
     } else if (!sameTheme(next[at], theme)) {
       const id = `${theme.id}-${Date.now().toString(36)}`;
-      next.push({ ...next[at], id, name: `${next[at].name} (2)` });
+      const kept = { ...next[at], id, name: `${next[at].name} (2)` };
+      if (hasThemeJsConsent(next[at])) grantThemeJsConsent(kept);
+      next.push(kept);
       next[at] = theme;
     }
   }

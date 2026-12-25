@@ -12,6 +12,7 @@ import episodeHeatmap from "./es/episode-heatmap";
 import reviews from "./es/reviews";
 import personWords from "./es/person-words";
 import simklRemoval from "./es/simkl-removal";
+import listRemoval from "./es/list-removal";
 import playOrders from "./es/play-orders";
 import pickerModern from "./es/picker-modern";
 import hdrAuto from "./es/hdr-auto";
@@ -437,6 +438,7 @@ const es: Record<string, string> = {
   ...reviews,
   ...personWords,
   ...simklRemoval,
+  ...listRemoval,
   ...queueBasket,
   ...smartPicture,
   ...liveWeb,
