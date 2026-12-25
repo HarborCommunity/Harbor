@@ -54,12 +54,6 @@ const owners = new Map<string, string>();
 /** Somebody whose account is not known: whoever is next in that profile. */
 const inProfile = (id: string) => `profile:${id}`;
 
-function userOf(authKey: string): string | undefined {
-  for (const { authKey: key, user, profileId } of stremioSignIns())
-    owners.set(key, user && !isMadeUpAccount(user) ? user : inProfile(profileId));
-  return owners.get(authKey);
-}
-
 function mtimeMs(item: Pick<LibraryItem, "_mtime"> | null | undefined): number {
   const m = item?._mtime as unknown;
   if (typeof m === "number" && Number.isFinite(m)) return m;
@@ -77,7 +71,7 @@ function readStored(): void {
         const id = p && idOf(p);
         if (typeof id === "string" && typeof p.authKey === "string") {
           // Entries of older versions do not say whose they are.
-          queue.set(queueKey(p.authKey, id), { ...p, user: userOf(p.authKey) ?? p.user });
+          queue.set(queueKey(p.authKey, id), { ...p, user: owners.get(p.authKey) ?? p.user });
         }
       }
     }
@@ -85,9 +79,7 @@ function readStored(): void {
 }
 
 /** What waits under a key that nobody has any more goes over to the new one of the same account. */
-function followSignIns(): void {
-  if (queue.size === 0) return;
-  const signIns = stremioSignIns();
+function followSignIns(signIns: ReturnType<typeof stremioSignIns>): void {
   for (const [key, pending] of queue) {
     const { authKey, user } = pending;
     if (!user || signIns.some((one) => one.authKey === authKey)) continue;
@@ -101,14 +93,18 @@ function followSignIns(): void {
       (one, other) => Date.parse(one.at) - Date.parse(other.at),
     );
     queue.delete(key);
-    const now = { authKey: next.authKey, user: userOf(next.authKey) };
+    const now = { authKey: next.authKey, user: owners.get(next.authKey) };
     queue.set(nextKey, { ...pending, ...now, ...(plays.length > 0 && { plays }) });
   }
 }
 
 function load(): void {
+  const signIns = stremioSignIns();
+  // Also while nothing waits: a film that runs notes its place under the sign-in it began with.
+  for (const { authKey, user, profileId } of signIns)
+    owners.set(authKey, user && !isMadeUpAccount(user) ? user : inProfile(profileId));
   readStored();
-  followSignIns();
+  followSignIns(signIns);
 }
 
 function persist(acknowledged = false): void {
@@ -125,7 +121,7 @@ function ticksOf(item: LibraryItem | null | undefined): string | null {
 
 function enqueue(key: string, change: Pending, acknowledged = false): void {
   const existing = queue.get(key);
-  change.user = userOf(change.authKey) ?? change.user;
+  change.user = owners.get(change.authKey) ?? change.user;
   // It carries on a tick that already waits, so it also keeps what that tick started from.
   if (change.item && change.ticksBefore === undefined) {
     change.ticksBefore = existing?.item ? existing.ticksBefore : ticksOf(change.item);

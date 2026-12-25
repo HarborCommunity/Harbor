@@ -568,6 +568,17 @@ test("nor does the last save of a film stay behind, made after somebody signed i
   assert.deepEqual([inAccount(library).timeOffset, waits()], [660_000, false]);
 });
 
+test("nor does the first save, made after somebody signed in again", async () => {
+  const library = stremioLibrary(record(-60));
+  ends("made-up");
+  // Harbor looks for what waits once a minute, and nothing does.
+  await flushWriteQueue();
+  signIn("the-next");
+  notePlay("made-up", play(0));
+  await flushWriteQueue();
+  assert.deepEqual([inAccount(library).timeOffset, waits()], [600_000, false]);
+});
+
 test("whose id an older Harbor made up has their next sign-in in the same profile", async () => {
   const library = stremioLibrary(record(-60));
   live("one", "two");
