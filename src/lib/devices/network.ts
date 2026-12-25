@@ -97,6 +97,15 @@ export function supportsProcessorMse(link: DeviceLink) {
 }
 const outbound = new Map<string, WebSocket>();
 const dialedWith = new WeakMap<WebSocket, string>();
+/** Devices that answered that they do not know this one any more. */
+const refused = new Set<string>();
+export const refusedBy = (id: string) => refused.has(id);
+function noteRefused(id: string, value: boolean) {
+  if (refused.has(id) === value) return;
+  if (value) refused.add(id);
+  else refused.delete(id);
+  notify();
+}
 const playback = new WeakMap<DeviceLink, Set<string>>();
 export function trackPlayback(link: DeviceLink, id: string, active: boolean) {
   let ids = playback.get(link);
@@ -466,7 +475,10 @@ export function receiveDevice(clientId: number, raw: string, reply: (data: objec
   if (!crypto.subtle || typeof msg.from !== "string" || !/^[a-f0-9]{32}$/.test(msg.challenge))
     return;
   const peer = hostTrustStore().peer(msg.from);
-  if (!peer) return;
+  if (!peer) {
+    reply({ unknown: true });
+    return;
+  }
   releaseDevice(clientId);
   const challenge = randomHex(16);
   reply({ challenge });
@@ -512,12 +524,18 @@ async function dial(id: string, candidate?: string) {
       try {
         const msg = JSON.parse(e.data);
         if (msg.t !== "ack" || msg.device !== 1) return;
+        if (!link && msg.unknown === true) {
+          noteRefused(id, true);
+          socket.close();
+          return;
+        }
         if (link) {
           link.receive(msg.packet);
           return;
         }
         if (!/^[a-f0-9]{32}$/.test(msg.challenge)) return;
         clearTimeout(timeout);
+        noteRefused(id, false);
         link = connect(
           id,
           peer.name,

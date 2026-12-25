@@ -46,6 +46,7 @@ const accountSync: Record<string, string> = {
   "Some lists are too long to sync. They stay on this device.":
     "कुछ सूचियाँ सिंक करने के लिए बहुत लंबी हैं। वे इसी डिवाइस पर रहती हैं।",
   "Pair my devices automatically": "मेरे डिवाइस अपने-आप पेयर करें",
+  "devices.unpaired": "अब पेयर नहीं है। इसे भूल जाएँ, फिर दोबारा पेयर करें।",
   "devices.connectionsOff": "कनेक्शन बंद हैं",
   "devices.accountPaired": "आपके Harbor खाते से पेयर हुआ",
   "devices.accountPairedOn": "{date} को आपके Harbor खाते से पेयर हुआ",

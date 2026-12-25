@@ -273,7 +273,7 @@ function DevicesPage() {
               ? t("Connected")
               : connectionsOff && !card.external && !card.dials
                 ? t("devices.connectionsOff")
-                : t("Offline")
+                : t(card.unpaired ? "devices.unpaired" : "Offline")
         }
         on={!id || card.connected}
       >

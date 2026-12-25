@@ -47,6 +47,7 @@ const accountSync: Record<string, string> = {
   "Some lists are too long to sync. They stay on this device.":
     "Algunas listas son demasiado largas para sincronizarse. Se quedan en este dispositivo.",
   "Pair my devices automatically": "Vincular mis dispositivos automáticamente",
+  "devices.unpaired": "Ya no está emparejado. Olvídalo y vuelve a emparejarlo.",
   "devices.connectionsOff": "Conexiones desactivadas",
   "devices.accountPaired": "Vinculado a través de tu cuenta de Harbor",
   "devices.accountPairedOn": "Vinculado a través de tu cuenta de Harbor el {date}",

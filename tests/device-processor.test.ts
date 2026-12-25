@@ -353,6 +353,7 @@ test("A busy first processor falls back to the next paired host with the same pi
   const socket = globalThis.WebSocket;
   const opts = deviceOptions();
   const ids = ["10.0.0.1", "10.0.0.2"];
+  const forgetful = "10.0.0.3";
   class LocalSocket {
     host: string;
     link?: DeviceLink;
@@ -370,6 +371,10 @@ test("A busy first processor falls back to the next paired host with the same pi
       const msg = JSON.parse(raw);
       if (msg.packet) {
         this.link?.receive(msg.packet);
+        return;
+      }
+      if (this.host === forgetful) {
+        this.receive({ unknown: true });
         return;
       }
       const challenge = "11".repeat(16);
@@ -418,7 +423,7 @@ test("A busy first processor falls back to the next paired host with the same pi
       writable: true,
       configurable: true,
     });
-    for (const id of ids)
+    for (const id of [...ids, forgetful])
       rememberPairing({
         peerId: id,
         token,
@@ -482,10 +487,26 @@ test("A busy first processor falls back to the next paired host with the same pi
     assert.equal(pairedHarbor(ids[1])?.host, ids[1]);
     await connected;
     assert.equal(pairedHarbor(ids[1])?.host, moved);
+
+    // A device that forgot this one says so, instead of looking switched off.
+    const { refusedBy } = await import("../src/lib/devices/network");
+    const refusal = new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => reject(Error("no answer")), 2000);
+      off();
+      off = subscribeDevices(() => {
+        if (refusedBy(forgetful)) {
+          clearTimeout(timer);
+          resolve();
+        }
+      });
+    });
+    configureDevices({ peers: [...ids, forgetful] });
+    await refusal;
+    assert.equal(refusedBy(ids[1]), false);
   } finally {
     off();
     configureDevices(opts);
-    for (const id of ids) forgetPairing(id);
+    for (const id of [...ids, forgetful]) forgetPairing(id);
     globalThis.WebSocket = socket;
     if (storage) Object.defineProperty(globalThis, "localStorage", storage);
     else Reflect.deleteProperty(globalThis, "localStorage");

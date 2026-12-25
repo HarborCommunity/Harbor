@@ -3,7 +3,7 @@ import { forgetPairing, usePairedHarbors, type LanSelf } from "@/lib/lan-trust";
 import { hostTrustStore } from "@/lib/lan-trust-host";
 import { isMobileDevice, isTvDevice, osClass } from "@/lib/platform";
 import { noteRemoved, noteUnpaired } from "./unpaired";
-import { configureDevices, deviceIdentity, useDevices, type Options } from "./network";
+import { configureDevices, deviceIdentity, refusedBy, useDevices, type Options } from "./network";
 
 export type DeviceCard = {
   /** Empty for the device Harbor is running on. */
@@ -12,6 +12,8 @@ export type DeviceCard = {
   platform: string;
   external: boolean;
   connected: boolean;
+  /** The other device forgot this one. */
+  unpaired: boolean;
   processing: boolean;
   p2p: boolean;
   showProcessing: boolean;
@@ -72,6 +74,7 @@ export function useDeviceCards(): DeviceCard[] {
       ...card,
       external: externalIds.has(id),
       connected: links.some(([l]) => l.id === id),
+      unpaired: roles && refusedBy(id),
       processing,
       p2p,
       showProcessing: roles && (!!caps?.processor || processing),
