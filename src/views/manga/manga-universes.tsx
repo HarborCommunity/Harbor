@@ -1,7 +1,7 @@
 import { TitleLogo } from "@/components/title-logo";
 import { ChevronLeft, ChevronRight, Loader2, Users } from "lucide-react";
 import { useEffect, useState } from "react";
-import { usePageVisible } from "@/lib/visibility";
+import { usePageInSight } from "@/lib/page-in-sight";
 import { useT } from "@/lib/i18n";
 import { mangaBackdrop } from "@/lib/manga/backdrop";
 import { topCharacterImage } from "@/lib/manga/character";
@@ -108,12 +108,12 @@ function CharLayer({ name, active }: { name: string; active: boolean }) {
 export function UniversesCta({ onClick }: { onClick: () => void }) {
   const t = useT();
   const [i, setI] = useState(0);
-  const pageVisible = usePageVisible();
+  const pageInSight = usePageInSight();
   useEffect(() => {
-    if (!pageVisible) return;
+    if (!pageInSight) return;
     const id = window.setInterval(() => setI((v) => (v + 1) % MANGA_UNIVERSES.length), CYCLE_MS);
     return () => window.clearInterval(id);
-  }, [pageVisible]);
+  }, [pageInSight]);
   return (
     <button
       type="button"

@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import type { Meta } from "@/lib/cinemeta";
 import { useT } from "@/lib/i18n";
 import { keysAreIn } from "@/lib/keyboard-navigation/geometry";
-import { observe, usePageVisible } from "@/lib/visibility";
+import { usePageInSight } from "@/lib/page-in-sight";
+import { observe } from "@/lib/visibility";
 import { BigCardStack } from "./featured-banner/big-card-stack";
 import { Lightbox } from "./featured-banner/lightbox";
 import { SidePanel } from "./featured-banner/side-panel";
@@ -16,7 +17,7 @@ export function FeaturedBanner({ items, loading }: { items: Meta[]; loading: boo
   const [paused, setPaused] = useState(false);
   const [inView, setInView] = useState(true);
   const [lightbox, setLightbox] = useState<LightboxState | null>(null);
-  const visible = usePageVisible();
+  const pageInSight = usePageInSight();
   const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   const hasLoadedRef = useRef(false);
@@ -29,12 +30,12 @@ export function FeaturedBanner({ items, loading }: { items: Meta[]; loading: boo
   }, []);
 
   useEffect(() => {
-    if (paused || lightbox || !inView || !visible || items.length < 2) return;
+    if (paused || lightbox || !inView || !pageInSight || items.length < 2) return;
     const id = setInterval(() => {
       if (!keysAreIn(ref.current)) setActive((i) => (i + 1) % items.length);
     }, ROTATE_MS);
     return () => clearInterval(id);
-  }, [paused, lightbox, inView, visible, items.length]);
+  }, [paused, lightbox, inView, pageInSight, items.length]);
 
   useEffect(() => {
     if (active >= items.length && items.length > 0) setActive(items.length - 1);

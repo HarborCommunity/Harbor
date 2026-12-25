@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { keysAreIn } from "@/lib/keyboard-navigation/geometry";
-import { observe, usePageVisible } from "@/lib/visibility";
+import { usePageInSight } from "@/lib/page-in-sight";
+import { observe } from "@/lib/visibility";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { isRtl, useT, useUiLanguage } from "@/lib/i18n";
 import { useSettings } from "@/lib/settings";
@@ -51,7 +52,7 @@ export function HeroCarousel({
   const [dragging, setDragging] = useState(false);
   const [offset, setOffset] = useState(0);
   const [inViewport, setInViewport] = useState(true);
-  const pageVisible = usePageVisible();
+  const pageInSight = usePageInSight();
   const { settings } = useSettings();
   const t = useT();
   const rtl = isRtl(useUiLanguage());
@@ -83,7 +84,7 @@ export function HeroCarousel({
   const downRef = useRef(false);
 
   useEffect(() => {
-    if (paused || dragging || !inViewport || !pageVisible || slides.length < 2) return;
+    if (paused || dragging || !inViewport || !pageInSight || slides.length < 2) return;
     if (settings.heroTrailerAudio) return;
     const id = setInterval(
       () => {
@@ -96,7 +97,7 @@ export function HeroCarousel({
     paused,
     dragging,
     inViewport,
-    pageVisible,
+    pageInSight,
     slides.length,
     settings.heroTrailerAudio,
     billboard,

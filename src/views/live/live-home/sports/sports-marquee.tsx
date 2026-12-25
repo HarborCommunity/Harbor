@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Settings2, Trophy } from "lucide-react";
 import { chosen } from "@/lib/chosen";
 import { useT, useUiLanguage } from "@/lib/i18n";
 import { keysAreIn } from "@/lib/keyboard-navigation/geometry";
+import { usePageInSight } from "@/lib/page-in-sight";
 import { liveCount, getLeagueLabel, type LeagueDef, type SportsGame } from "@/lib/sports/espn";
 import { SportsCard } from "./sports-card";
 import { SportsCustomizeModal } from "./sports-customize-modal";
@@ -91,6 +92,7 @@ export function SportsMarquee({
   const trackRef = cards.ref;
   const pausedRef = useRef(false);
   const live = liveCount(games);
+  const pageInSight = usePageInSight();
   const [showCustomize, setShowCustomize] = useState(false);
   const [showTournaments, setShowTournaments] = useState(false);
   const showTennis =
@@ -99,7 +101,7 @@ export function SportsMarquee({
 
   useEffect(() => {
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    if (reduce || games.length <= 3) return;
+    if (reduce || games.length <= 3 || !pageInSight) return;
     const id = window.setInterval(() => {
       const el = trackRef.current;
       if (!el || pausedRef.current || keysAreIn(el.parentElement)) return;
@@ -108,7 +110,7 @@ export function SportsMarquee({
       else el.scrollBy({ left: 276, behavior: "smooth" });
     }, 6000);
     return () => window.clearInterval(id);
-  }, [games.length]);
+  }, [games.length, pageInSight]);
 
   return (
     <>

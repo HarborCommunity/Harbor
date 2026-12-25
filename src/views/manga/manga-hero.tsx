@@ -2,7 +2,7 @@ import { BookOpen, Star } from "lucide-react";
 import { CoverImg } from "@/components/cover-img";
 import { useEffect, useRef, useState } from "react";
 import { keysAreIn } from "@/lib/keyboard-navigation/geometry";
-import { usePageVisible } from "@/lib/visibility";
+import { usePageInSight } from "@/lib/page-in-sight";
 import { useT } from "@/lib/i18n";
 import { useMangaContext } from "@/lib/use-manga-context";
 import { NavArrow } from "@/components/nav-arrow";
@@ -44,14 +44,14 @@ export function MangaHero({
   const picture = useRef<HTMLElement | null>(null);
   const { toggle } = useMangaFavorites();
 
-  const pageVisible = usePageVisible();
+  const pageInSight = usePageInSight();
   useEffect(() => {
-    if (paused || featured.length < 2 || !pageVisible) return;
+    if (paused || featured.length < 2 || !pageInSight) return;
     const id = window.setInterval(() => {
       if (!keysAreIn(picture.current)) setActive((i) => (i + 1) % featured.length);
     }, ROTATE_MS);
     return () => window.clearInterval(id);
-  }, [paused, featured.length, pageVisible]);
+  }, [paused, featured.length, pageInSight]);
 
   useEffect(() => {
     if (active >= featured.length) setActive(0);

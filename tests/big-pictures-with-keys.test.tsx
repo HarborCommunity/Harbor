@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import * as reactDom from "react-dom";
-import type { ComponentType, ReactNode } from "react";
+import { useSyncExternalStore, type ComponentType, type ReactNode } from "react";
 import { keysAreIn } from "../src/lib/keyboard-navigation/geometry.ts";
 import { evaluateModule, withDomPage, type DomPage } from "./helpers/module-dom.ts";
 
@@ -13,6 +13,13 @@ const menus = new Set<Element>();
 const forMenu = (el: Element | null) => void (el && menus.add(el));
 const quiet = new Proxy({}, { get: () => nothing, has: () => true });
 const button = ({ active }: { active: unknown }) => <button>{String(active)}</button>;
+let searchIsOpen = false;
+const watchers = new Set<() => void>();
+const watch = (tell: () => void) => (watchers.add(tell), () => void watchers.delete(tell));
+function openSearch(open: boolean) {
+  searchIsOpen = open;
+  watchers.forEach((tell) => tell());
+}
 const everywhere: Record<string, unknown> = {
   "react-dom": reactDom,
   "@/lib/i18n": { useT: () => (text: string) => text, isRtl: () => false, useUiLanguage: nothing },
@@ -20,7 +27,10 @@ const everywhere: Record<string, unknown> = {
   "@/lib/visibility": { observe: () => noop, usePageVisible: () => true },
   "@/lib/profiles": { useProfiles: () => ({}) },
   "@/lib/settings": { useSettings: () => ({ settings: { aiSearchKey: "", aiGroqKey: "" } }) },
-  "@/lib/search-context": { useSearch: () => ({ open: true, query: "", setAiHold: noop }) },
+  "@/lib/search-context": {
+    useSearch: () => ({ open: true, query: "", setAiHold: noop }),
+    useSearchOpen: () => useSyncExternalStore(watch, () => searchIsOpen),
+  },
   "@/lib/search-display-state": { getSearchDisplayState: () => ({}) },
   "@/lib/use-exit-presence": { useExitPresence: () => ({ mounted: true, closing: false }) },
   "@/lib/use-trailer-video": { useTrailerVideo: () => ({ slot: null, ready: false }) },
@@ -34,6 +44,11 @@ const everywhere: Record<string, unknown> = {
   "./anime-hero/use-hero-logos": { useHeroLogos: () => ({}) },
   "./featured-banner/big-card-stack": { BigCardStack: button },
   "@/lib/keyboard-navigation/geometry": { keysAreIn },
+  "@/components/music/music-source-picker": { useMusicSourcePicker: () => ({}) },
+  "@/components/music/music-item-menu": { useMusicItemMenu: () => ({ openFor: noop }) },
+  "./use-hero-layers": { useHeroLayers: () => [] },
+  "@/lib/manga/backdrop": { mangaBackdrop: async () => "https://art.test/back.jpg" },
+  "@/lib/manga/character": { topCharacterImage: async () => "https://art.test/face.jpg" },
   "./hero": { Hero: button },
   "./sports-card": { SportsCard: () => <button data-game /> },
 };
@@ -42,6 +57,9 @@ const imports = new Proxy(everywhere, {
   get: (known, name: string) => known[name] ?? quiet,
   has: () => true,
 });
+
+everywhere["@/lib/page-in-sight"] = evaluateModule("src/lib/page-in-sight.ts", imports);
+everywhere["@/lib/manga/universes"] = evaluateModule("src/lib/manga/universes.ts", imports);
 
 /** One part of a source file, exported by it or not. */
 function component(file: string, name: string, props: object) {
@@ -80,12 +98,40 @@ const pictures: [file: string, part: string, props: Record<string, unknown>][] =
   ["views/ebook.tsx", "EBookLibraryHero", { ebooks: films, onOpen: noop }],
   ["views/manga/manga-hero.tsx", "MangaHero", { featured: films, onOpen: noop }],
 ];
+/** Those that no key can be in, or that have a rule of their own for the keys. */
+const others: typeof pictures = [
+  ["views/manga/manga-universes.tsx", "UniversesCta", {}],
+  ["views/people/people-hero-backdrop.tsx", "PeopleHeroBackdrop", { stills: ["/a", "/b", "/c"] }],
+  [
+    "views/music/music-home-hero.tsx",
+    "MusicHomeHero",
+    { rows: [{ items: films.map((film) => ({ ...film, kind: "track" })) }], onOpen: noop },
+  ],
+];
 /** Longer than any of them shows one picture. */
 const A_TURN = 30_000;
 
 const g = globalThis as Record<string, unknown>;
-test.before(() => (g.Image = class {}));
-test.after(() => delete g.Image);
+const ofTheBrowser = {
+  Image: class {},
+  ResizeObserver: class {
+    observe() {}
+    disconnect() {}
+  },
+  /** Everything is on the screen. */
+  IntersectionObserver: class {
+    tell: (seen: { isIntersecting: boolean }[]) => void;
+    constructor(tell: (seen: { isIntersecting: boolean }[]) => void) {
+      this.tell = tell;
+    }
+    observe() {
+      this.tell([{ isIntersecting: true }]);
+    }
+    disconnect() {}
+  },
+};
+test.before(() => Object.assign(g, ofTheBrowser));
+test.after(() => Object.keys(ofTheBrowser).forEach((name) => delete g[name]));
 
 /** A picture with a button in it, and whether the keys are in the picture. */
 const withPicture = (run: (page: DomPage & { play: HTMLElement; held: () => boolean }) => void) =>
@@ -147,15 +193,30 @@ for (const [file, part, props] of pictures)
       assert.ok(page.innerHTML !== before, "it did not turn on when the keys had left");
     }));
 
+for (const [file, part, props] of [...pictures, ...others])
+  test(`${file}: the picture waits behind the open search`, (t) =>
+    withDomPage(async ({ act, document, render, window }) => {
+      t.after(() => openSearch(false));
+      t.mock.timers.enable({ apis: ["setInterval", "setTimeout"] });
+      Object.assign(window, { setInterval, clearInterval, setTimeout, clearTimeout });
+      await render(component(file, part, props));
+      const page = document.getElementById("root")!;
+      const wait = () => act(() => t.mock.timers.tick(A_TURN));
+
+      await act(() => openSearch(true));
+      const before = page.innerHTML;
+      await wait();
+      assert.ok(page.innerHTML === before, "it turned behind the search");
+
+      await act(() => openSearch(false));
+      await wait();
+      assert.ok(page.innerHTML !== before, "it did not turn on when the search was closed");
+    }));
+
 test("the row of games on Live TV waits while the keys are in it", (t) =>
   withDomPage(async ({ act, document, render, window }) => {
     t.mock.timers.enable({ apis: ["setInterval"] });
     Object.assign(window, { setInterval, clearInterval });
-    g.ResizeObserver = class {
-      observe() {}
-      disconnect() {}
-    };
-    t.after(() => delete g.ResizeObserver);
     let moves = 0;
     const move = () => void moves++;
     Object.assign(window.HTMLElement.prototype, { scrollBy: move, scrollTo: move });
@@ -180,6 +241,12 @@ test("the row of games on Live TV waits while the keys are in it", (t) =>
     await act(() => card.blur());
     await wait();
     assert.ok(moves > 0, "it did not go on when the keys had left");
+
+    t.after(() => openSearch(false));
+    await act(() => openSearch(true));
+    moves = 0;
+    await wait();
+    assert.equal(moves, 0, "it moved behind the search");
   }));
 
 const WITH_MENU = ["views/ebook.tsx", "views/manga/manga-hero.tsx"];

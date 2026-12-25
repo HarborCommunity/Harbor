@@ -13,7 +13,8 @@ import { smartPlayEpisode } from "@/lib/smart-play";
 import { useView } from "@/lib/view";
 import { useHeroContext } from "@/lib/context-menu";
 import { keysAreIn } from "@/lib/keyboard-navigation/geometry";
-import { observe, usePageVisible } from "@/lib/visibility";
+import { usePageInSight } from "@/lib/page-in-sight";
+import { observe } from "@/lib/visibility";
 
 const ROTATE_MS = 9500;
 const EASE = "cubic-bezier(0.32, 0.72, 0.24, 1)";
@@ -29,7 +30,7 @@ export function PeekHero({ slides }: { slides: Meta[] }) {
   const [dragging, setDragging] = useState(false);
   const [dragOffset, setDragOffset] = useState(0);
   const [inViewport, setInViewport] = useState(true);
-  const pageVisible = usePageVisible();
+  const pageInSight = usePageInSight();
   const ref = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const startX = useRef(0);
@@ -46,12 +47,12 @@ export function PeekHero({ slides }: { slides: Meta[] }) {
   }, []);
 
   useEffect(() => {
-    if (paused || dragging || !inViewport || !pageVisible || slides.length < 2) return;
+    if (paused || dragging || !inViewport || !pageInSight || slides.length < 2) return;
     const id = setInterval(() => {
       if (!keysAreIn(ref.current)) setActive((a) => (a + 1) % slides.length);
     }, ROTATE_MS);
     return () => clearInterval(id);
-  }, [paused, dragging, inViewport, pageVisible, slides.length]);
+  }, [paused, dragging, inViewport, pageInSight, slides.length]);
 
   useEffect(() => {
     if (active >= slides.length) setActive(0);

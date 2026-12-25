@@ -23,6 +23,7 @@ import { useT } from "@/lib/i18n";
 import { useView } from "@/lib/view";
 import { useHeroContext } from "@/lib/context-menu";
 import { keysAreIn } from "@/lib/keyboard-navigation/geometry";
+import { usePageInSight } from "@/lib/page-in-sight";
 import { observe, usePageVisible } from "@/lib/visibility";
 import { useTrailerVideo } from "@/lib/use-trailer-video";
 import { resolveTrailerCandidates } from "@/lib/trailer-resolver";
@@ -53,7 +54,7 @@ export function CinemaHero({
   const [dragging, setDragging] = useState(false);
   const [offset, setOffset] = useState(0);
   const [inViewport, setInViewport] = useState(true);
-  const pageVisible = usePageVisible();
+  const pageInSight = usePageInSight();
   const ref = useRef<HTMLElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const startX = useRef(0);
@@ -70,12 +71,12 @@ export function CinemaHero({
   }, []);
 
   useEffect(() => {
-    if (paused || dragging || !inViewport || !pageVisible || slides.length < 2) return;
+    if (paused || dragging || !inViewport || !pageInSight || slides.length < 2) return;
     const id = setInterval(() => {
       if (!keysAreIn(ref.current)) setActive((a) => (a + 1) % slides.length);
     }, ROTATE_MS);
     return () => clearInterval(id);
-  }, [paused, dragging, inViewport, pageVisible, slides.length]);
+  }, [paused, dragging, inViewport, pageInSight, slides.length]);
 
   useEffect(() => {
     if (active >= slides.length) setActive(0);

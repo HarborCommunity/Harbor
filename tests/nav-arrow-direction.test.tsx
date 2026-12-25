@@ -276,7 +276,8 @@ test("arrows placed at the real left and right are not mirrored", async () => {
   const { HeroCarousel } = screen("components/hero-carousel.tsx", {
     "./hero": { Hero: nothing },
     "@/lib/settings": { useSettings: () => ({ settings: {} }) },
-    "@/lib/visibility": { observe: () => nothing, usePageVisible: () => false },
+    "@/lib/page-in-sight": { usePageInSight: () => false },
+    "@/lib/visibility": { observe: () => nothing },
     "@/lib/use-reduced-motion": { useReducedMotion: () => true },
   });
   const { PeopleRail } = screen("components/player/cast-modal/rails.tsx", {

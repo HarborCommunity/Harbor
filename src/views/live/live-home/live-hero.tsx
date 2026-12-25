@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { keysAreIn } from "@/lib/keyboard-navigation/geometry";
-import { usePageVisible } from "@/lib/visibility";
+import { usePageInSight } from "@/lib/page-in-sight";
 import { RotateCcw, Tv } from "lucide-react";
 import type { Meta } from "@/lib/cinemeta";
 import { useT } from "@/lib/i18n";
@@ -41,14 +41,14 @@ export function LiveHero({
     ? hydrated?.background || active.current?.iconUrl || active.channel.logo || null
     : null;
 
-  const pageVisible = usePageVisible();
+  const pageInSight = usePageInSight();
   useEffect(() => {
-    if (paused || playing || items.length < 2 || !pageVisible) return;
+    if (paused || playing || items.length < 2 || !pageInSight) return;
     const t = window.setInterval(() => {
       if (!keysAreIn(ref.current)) setIdx((i) => (i + 1) % items.length);
     }, 9000);
     return () => window.clearInterval(t);
-  }, [paused, playing, items.length, pageVisible]);
+  }, [paused, playing, items.length, pageInSight]);
 
   useEffect(() => {
     setPlaying(false);

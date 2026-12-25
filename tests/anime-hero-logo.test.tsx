@@ -52,7 +52,7 @@ function animeHero(logos: Record<string, string>, picked: Record<string, string>
       useTitleLogo: (id: string) => picked[id],
     },
     "@/lib/view": { useView: () => ({ openMeta: noop }) },
-    "@/lib/visibility": { observe: () => noop, usePageVisible: () => false },
+    "@/lib/visibility": { observe: () => noop },
   };
   // Everything else on the page has no part in the logo and draws nothing.
   const quiet = new Proxy({}, { get: () => nothing, has: () => true });

@@ -29,7 +29,8 @@ import { getTitleLogo, useTitleLogo } from "@/lib/title-logo";
 import { useView } from "@/lib/view";
 import { useHeroContext } from "@/lib/context-menu";
 import { keysAreIn } from "@/lib/keyboard-navigation/geometry";
-import { observe, usePageVisible } from "@/lib/visibility";
+import { usePageInSight } from "@/lib/page-in-sight";
+import { observe } from "@/lib/visibility";
 import { useHeroLogos } from "./anime-hero/use-hero-logos";
 import { MalLogo } from "./icons/mal-logo";
 import { PickCard } from "./pick-card";
@@ -63,7 +64,7 @@ export function AnimeHero({
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
   const [inView, setInView] = useState(true);
-  const visible = usePageVisible();
+  const pageInSight = usePageInSight();
   const [savedTick, setSavedTick] = useState(0);
   const n = slides.length;
   const showPicks = topPicks.length > 0 || !picksEnded;
@@ -88,13 +89,13 @@ export function AnimeHero({
   }, [slides.length]);
 
   useEffect(() => {
-    if (paused || !inView || !visible || slides.length < 2) return;
+    if (paused || !inView || !pageInSight || slides.length < 2) return;
     const id = setInterval(() => {
       if (keysAreIn(document.getElementById("anime-hero-section"))) return;
       setActive((i) => (i + 1) % slides.length);
     }, ROTATE_MS);
     return () => clearInterval(id);
-  }, [paused, inView, visible, slides.length]);
+  }, [paused, inView, pageInSight, slides.length]);
 
   useEffect(() => {
     if (active >= slides.length && slides.length > 0) setActive(0);

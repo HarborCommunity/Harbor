@@ -132,7 +132,7 @@ import { useScrollMemory, useView } from "@/lib/view";
 import { useSessionState } from "@/lib/session-state";
 import { useProfiles } from "@/lib/profiles";
 import { keysAreIn } from "@/lib/keyboard-navigation/geometry";
-import { usePageVisible } from "@/lib/visibility";
+import { usePageInSight } from "@/lib/page-in-sight";
 import { openUrl } from "@/lib/window";
 import { EBookSourcesView } from "./ebook/ebook-sources-panel";
 import { EBookSetup } from "./ebook/ebook-setup";
@@ -1564,7 +1564,7 @@ function EBookLibraryHero({
   const [shown, setShown] = useState(0);
   const [visible, setVisible] = useState(true);
   const [paused, setPaused] = useState(false);
-  const pageVisible = usePageVisible();
+  const pageInSight = usePageInSight();
   const current = ebooks[shown];
   const contextTarget = useEBookCardTarget(current, onOpen);
   const picture = useRef<HTMLElement | null>(null);
@@ -1592,12 +1592,12 @@ function EBookLibraryHero({
     : [];
 
   useEffect(() => {
-    if (paused || ebooks.length < 2 || !pageVisible) return;
+    if (paused || ebooks.length < 2 || !pageInSight) return;
     const id = window.setInterval(() => {
       if (!keysAreIn(picture.current)) setActive((index) => (index + 1) % ebooks.length);
     }, EBOOK_HERO_ROTATE_MS);
     return () => window.clearInterval(id);
-  }, [paused, ebooks.length, pageVisible]);
+  }, [paused, ebooks.length, pageInSight]);
 
   useEffect(() => {
     if (active >= ebooks.length) setActive(0);
