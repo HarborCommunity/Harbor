@@ -3,6 +3,7 @@ import { libraryGetOneStrict, type LibraryItem } from "@/lib/stremio";
 import { cloudLibraryPut } from "@/lib/stremio-write-queue";
 import { decodeWatchedEpisodes, encodeWatchedEpisodes } from "@/lib/stremio-watched";
 import { withItemLock } from "@/lib/stremio-item-lock";
+import { noteUnsent } from "@/lib/stremio-unsent-marks";
 import { detectAnimeForCw, isDetectedAnime } from "@/lib/anime-detect";
 import { readActiveStremioAuthKey } from "@/lib/auth";
 import {
@@ -190,6 +191,7 @@ async function putWithState(
   });
 }
 
+/** Resolves false when it did not get there: then it is sent again later. */
 export function markMovieWatchedStremio(
   authKey: string,
   meta: Meta,
@@ -197,10 +199,14 @@ export function markMovieWatchedStremio(
   watched: boolean,
 ): Promise<boolean> {
   if (isNuvioProviderActive()) return Promise.resolve(true);
+  const sent = noteUnsent(meta, canonicalId);
   return putWithState(authKey, meta, canonicalId, (_base, prev) => ({
     flaggedWatched: watched ? 1 : 0,
     timesWatched: watched ? Math.max(1, prev.timesWatched) : 0,
-  }));
+  })).then((ok) => {
+    if (ok) sent();
+    return ok;
+  });
 }
 
 /** Resolves `null` when the title is skipped on purpose, otherwise whether the write landed. */

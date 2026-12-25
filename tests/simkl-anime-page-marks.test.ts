@@ -97,6 +97,7 @@ test("marking a season on the anime page sends its rows to Simkl", () => {
       },
       "@/lib/anilist/sync": {},
       "@/lib/mal/sync": {},
+      "@/lib/stremio-episode-watched": { syncSeriesWatchedToStremio: async () => true },
       "@/lib/simkl/anime-marks": {
         pushSimklAnimeMarks: (...args: unknown[]) => sent.push(args),
       },

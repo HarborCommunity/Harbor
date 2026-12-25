@@ -10,6 +10,7 @@ const WATCHED: Record<string, string | null> = {
   "harbor.manualwatched.fromremote.v1": "harbor.manualunwatched.v1",
   "harbor.manualunwatched.v1": "harbor.manualwatched.v1",
   "harbor.manualunwatched.at.v1": "harbor.manualwatched.v1",
+  "harbor.manualwatched.unsent.v1": null,
   "harbor.manualwatched.meta.v1": null,
   "harbor.manualwatched.dismissed.v1": "harbor.manualwatched.meta.v1",
   "harbor.watchedFlag.v1": null,

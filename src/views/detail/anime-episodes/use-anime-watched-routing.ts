@@ -10,6 +10,7 @@ import {
 import { rewindAnimeProgress, syncAnimeProgress } from "@/lib/anilist/sync";
 import { rewindMalProgress, syncMalProgress } from "@/lib/mal/sync";
 import { pushSimklAnimeMarks } from "@/lib/simkl/anime-marks";
+import { syncSeriesWatchedToStremio } from "@/lib/stremio-episode-watched";
 import { useSettings } from "@/lib/settings";
 import { getNuvioAccountId, isNuvioProviderActive } from "@/lib/nuvio/nuvio-client";
 import {
@@ -25,7 +26,12 @@ import { animeSeasonKey } from "./anime-season-key";
 
 const ANIME_TRACK_ID = /^(kitsu|mal|anilist|anidb):/;
 
-export function useAnimeWatchedRouting(meta: Meta, franchise: FranchiseEntry[], trackId?: string) {
+export function useAnimeWatchedRouting(
+  meta: Meta,
+  franchise: FranchiseEntry[],
+  trackId?: string,
+  imdbId?: string | null,
+) {
   const { settings } = useSettings();
   const byId = useMemo(() => {
     const m = new Map<string, Meta>();
@@ -90,6 +96,7 @@ export function useAnimeWatchedRouting(meta: Meta, franchise: FranchiseEntry[], 
     for (const [id, eps] of groups) {
       if (watched) recordManualWatchedMeta(id, manualMetaFor(id));
       setManualWatchedMany(id, eps, watched);
+      if (id === meta.id) void syncSeriesWatchedToStremio(meta, imdbId);
       const syncId =
         id === meta.id && trackId && ANIME_TRACK_ID.test(trackId) && !ANIME_TRACK_ID.test(id)
           ? trackId

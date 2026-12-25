@@ -11,6 +11,8 @@ import {
   removeStremioBookmark,
 } from "./stremio";
 import { withItemLock } from "./stremio-item-lock";
+import { episodesOfRecord } from "./stremio-episode-watched";
+import { noteUnsent } from "./stremio-unsent-marks";
 import { markMovieWatchedStremio, setEpisodesWatchedStremio } from "./stremio-watched-sync";
 import { traktRequest } from "./trakt/client";
 import { isAuthenticated as traktConnected, getSession as getTraktSession } from "./trakt/session";
@@ -935,13 +937,11 @@ export function watchedProviderWrites(
           return "Anime episode watched state is not synced to Stremio.";
         const canonical = cloudWriteId(meta.id, options.imdbId ?? null, !!options.imdbId);
         if (!canonical) return "No Stremio identity is available for this title.";
-        let videos = options.videos;
-        if (
-          !movie &&
-          (!videos?.length || videos.some((video) => !video.id?.startsWith(`${canonical}:`)))
-        ) {
-          videos = (await fetchMeta("series", canonical))?.videos;
-        }
+        // A film is noted while it is sent.
+        const sent = movie ? undefined : noteUnsent(meta, canonical);
+        const videos = movie
+          ? undefined
+          : await episodesOfRecord(authKey, canonical, options.videos);
         assertCurrent();
         if (readActiveStremioAuthKey() !== authKey) throw new Error("Stremio account changed.");
         if (
@@ -971,6 +971,7 @@ export function watchedProviderWrites(
           throw new Error(
             "Stremio has not confirmed this change; a failed write may be queued for retry.",
           );
+        sent?.();
       },
     });
   if (getNuvioAccountId())

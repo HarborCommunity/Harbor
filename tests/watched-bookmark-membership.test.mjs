@@ -21,6 +21,7 @@ for (const base of [
         },
       },
       "@/lib/stremio-item-lock": { withItemLock: (_id, work) => work() },
+      "@/lib/stremio-unsent-marks": { noteUnsent: () => () => {} },
       "./active-profile-id": { isNuvioProviderActive: () => false },
     };
     const code = ts.transpileModule(
