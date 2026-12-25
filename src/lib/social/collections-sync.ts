@@ -11,7 +11,7 @@ import {
   type Collection,
   type CollectionItem,
 } from "@/lib/collections";
-import { captureMembershipProfile, isMembershipProfileCurrent } from "@/lib/membership-operations";
+import { captureMembershipProfile, isSharedProfileCurrent } from "@/lib/membership-operations";
 import { queueCollectionPublication } from "@/lib/collection-publication-queue";
 
 const BASE = `${HARBOR_API_BASE}/themes/api/social`;
@@ -343,7 +343,7 @@ export function publishCollections(): Promise<Collection[]> {
         "Could not read saved collections safely. Resolve pending storage changes and try again.",
       );
     const result = await publishOverAccount(snapshot.containers as unknown as Collection[], token);
-    if (!isMembershipProfileCurrent(profile) || authToken() !== token)
+    if (!isSharedProfileCurrent(profile) || authToken() !== token)
       throw new Error(
         "The server accepted the collection changes, but the local profile or account changed. Reopen the collection to reconcile its state.",
       );
