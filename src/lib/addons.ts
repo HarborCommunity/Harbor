@@ -675,10 +675,22 @@ export async function fetchAddonCatalogPage(
   skip: number,
   extras?: Array<{ name: string; value: string }>,
 ): Promise<Meta[]> {
+  return (await loadAddonCatalogPage(base, type, id, skip, extras)).metas;
+}
+
+/** `failed` tells an add-on that did not answer from one that has nothing to show. */
+export async function loadAddonCatalogPage(
+  base: string,
+  type: string,
+  id: string,
+  skip: number,
+  extras?: Array<{ name: string; value: string }>,
+): Promise<{ metas: Meta[]; failed: boolean }> {
+  const empty = { metas: [], failed: false };
   if (adultContentHidden()) {
-    if (isAdultTransport(base) || isAdultCatalog({ type, id })) return [];
+    if (isAdultTransport(base) || isAdultCatalog({ type, id })) return empty;
     const installed = loadInstalled().find((addon) => addonBaseUrl(addon.transportUrl) === base);
-    if (installed && isAdultInstallation(installed)) return [];
+    if (installed && isAdultInstallation(installed)) return empty;
   }
   const parts: string[] = [];
   for (const e of extras ?? [])
@@ -686,12 +698,13 @@ export async function fetchAddonCatalogPage(
   if (skip > 0) parts.push(`skip=${skip}`);
   const seg = parts.length ? `/${parts.join("&")}` : "";
   const res = await fetchWithTimeout(addonResourceUrl(base, `catalog/${type}/${id}${seg}.json`));
-  if (!res || !res.ok) return [];
+  // Add-ons answer 404 for a page past the end.
+  if (!res || !res.ok) return { metas: [], failed: res?.status !== 404 };
   try {
     const json = await res.json();
-    return ((json.metas ?? []) as Meta[]).filter(adultMetaVisible);
+    return { metas: ((json.metas ?? []) as Meta[]).filter(adultMetaVisible), failed: false };
   } catch {
-    return [];
+    return { metas: [], failed: true };
   }
 }
 
