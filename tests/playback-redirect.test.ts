@@ -174,7 +174,11 @@ function pickerHarness(
     "@/lib/player/live-src": { isLivePlaybackSrc },
     "@/lib/streams/episode-file": { playbackEpisodeSpan, verifiedPlaybackFileName },
     "@/lib/debrid/playback-preparation": { invalidatePreparedDebridLink() {} },
-    "@/lib/playback-history": { savePlayback: (_id: string, entry: any) => history.push(entry) },
+    "@/lib/playback-history": {
+      capturePlaybackActor: () => "fixture",
+      isPlaybackActorCurrent: (actor: string) => actor === "fixture",
+      savePlayback: (_id: string, entry: any) => history.push(entry),
+    },
     "@/lib/season-lock": { saveSeasonLock() {} },
     "@/lib/dead-streams": { markStreamDead() {}, recordStubEvent() {} },
     "@/lib/torrent/stremio-stream": {

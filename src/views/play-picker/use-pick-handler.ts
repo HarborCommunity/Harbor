@@ -6,8 +6,10 @@ import type { Meta } from "@/lib/cinemeta";
 import type { DebridStore } from "@/lib/debrid/types";
 import { invalidatePreparedDebridLink } from "@/lib/debrid/playback-preparation";
 import {
+  capturePlaybackActor,
   savePlayback,
   isPlaybackActorCurrent,
+  type PlaybackActor,
   type PlaybackContinuation,
 } from "@/lib/playback-history";
 import { saveSeasonLock } from "@/lib/season-lock";
@@ -154,6 +156,7 @@ export function usePickHandler({
     stream: ScoredStream,
     committed: boolean,
     forceP2p: boolean,
+    actor: PlaybackActor,
   ): boolean => {
     if (!seasonLock && pickerAutoActive && autoPickRef.current) return false;
     if (sameSourceRetryRef.current >= SAME_SOURCE_MAX_RETRIES) return false;
@@ -163,7 +166,7 @@ export function usePickHandler({
     if (retryTimerRef.current != null) window.clearTimeout(retryTimerRef.current);
     retryTimerRef.current = window.setTimeout(() => {
       retryTimerRef.current = null;
-      void resolveAndOpen(stream, committed, forceP2p);
+      void resolveAndOpen(stream, committed, forceP2p, actor);
     }, delay);
     return true;
   };
@@ -179,9 +182,14 @@ export function usePickHandler({
     }
   };
 
-  const resolveAndOpen = async (stream: ScoredStream, userCommitted: boolean, forceP2p = false) => {
+  const resolveAndOpen = async (
+    stream: ScoredStream,
+    userCommitted: boolean,
+    forceP2p = false,
+    actor = continuation?.actor ?? capturePlaybackActor(),
+  ) => {
     const autoActive = pickerAutoActive && autoPickRef.current;
-    if (continuation && !isPlaybackActorCurrent(continuation.actor)) {
+    if (!isPlaybackActorCurrent(actor)) {
       setResolveError(playError("The active profile changed. Open the menu again."));
       return;
     }
@@ -276,7 +284,7 @@ export function usePickHandler({
           setFailedStreams((prev) => new Set(prev).add(stream));
         }
         const isDebridSide = isDebridFailure(r.code, r.tried);
-        if (isDebridSide && scheduleSameSourceRetry(stream, userCommitted, forceP2p)) return;
+        if (isDebridSide && scheduleSameSourceRetry(stream, userCommitted, forceP2p, actor)) return;
         if (isDebridSide && debrids.length > 0) {
           debridFailStreakRef.current += 1;
           if (debridFailStreakRef.current >= 2) {
@@ -354,7 +362,7 @@ export function usePickHandler({
           setP2pConfirm({ stream, forceP2p: true });
           return;
         }
-        if (!autoActive && scheduleSameSourceRetry(stream, userCommitted, forceP2p)) return;
+        if (!autoActive && scheduleSameSourceRetry(stream, userCommitted, forceP2p, actor)) return;
         recordStubEvent(reasonStr);
         const willRetry = autoActive && autoAttemptIdx + 1 < autoCandidatesLength;
         advanceAuto();
@@ -387,7 +395,8 @@ export function usePickHandler({
         setResolving(null);
         return;
       }
-      if (continuation && !isPlaybackActorCurrent(continuation.actor)) {
+      // Somebody else has been chosen while the source was made ready.
+      if (!isPlaybackActorCurrent(actor)) {
         setResolveError(playError("The active profile changed. Open the menu again."));
         return;
       }

@@ -406,6 +406,27 @@ export function removeFromWatchlist(id: string): void {
   write(map);
 }
 
+/** Titles that go from the list of whoever is there now, however late they do. */
+export function prepareLocalRemoval(ids: string[]): () => void {
+  const profile = activeProfileId();
+  const key = storeKey();
+  return () => {
+    if (storeKey() === key) return ids.forEach(removeFromWatchlist);
+    withoutTitles(key, ids);
+    withoutTitles(AGG_KEY_PREFIX + profile, ids);
+  };
+}
+
+/** Takes titles off a stored list that is not the open one. */
+function withoutTitles(key: string, ids: string[]): void {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
+    if (!Array.isArray(saved)) return;
+    const kept = saved.filter((title) => !ids.includes(title?.id ?? title));
+    if (kept.length < saved.length) durableSetItem(key, JSON.stringify(kept));
+  } catch {}
+}
+
 /** Explicit local commit; callers decide when confirmed remote aggregate entries can be cleared. */
 export function setLocalWatchlistAcknowledged(input: WatchlistInput, on: boolean): void {
   const key = storeKey();

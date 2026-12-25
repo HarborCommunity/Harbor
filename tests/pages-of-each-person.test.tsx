@@ -236,6 +236,30 @@ for (const [where, page, hers] of [
     assert.deepEqual(house.shown(), []);
   });
 
+test("a title that is taken off the list goes only from the list of who does it", async (t) => {
+  const house = await household(t, () => <WatchlistTab mode="library" />);
+  await later(1);
+  const key = (person: string) => `harbor.watchlist.v1.${person}`;
+  const people = [house.ids.anna, house.ids.ben];
+  const saved = () => people.map((person) => JSON.parse(localStorage.getItem(key(person))!).length);
+  for (const person of people)
+    localStorage.setItem(key(person), JSON.stringify(house.hers.map(({ _id }) => _id)));
+  const answer = globalThis.fetch;
+  let taken!: () => void;
+  globalThis.fetch = ((input: string, init?: RequestInit) =>
+    String(input).endsWith("/datastorePut")
+      ? new Promise((done) => (taken = () => done(answer(input, init))))
+      : answer(input, init)) as typeof fetch;
+  // The first click asks whether it is meant.
+  for (const _click of [1, 2])
+    await act(() => document.querySelector(".lucide-trash2")!.closest("button")!.click());
+  await settle(600);
+  await house.opens("ben");
+  await act(() => taken());
+  await settle(600);
+  assert.deepEqual(saved(), [ALL.length - 1, ALL.length]);
+});
+
 test("My Library does not count what somebody else has", async (t) => {
   const house = await household(t, () => <WatchlistTab mode="library" />, { away: true });
   const counts = () => document.body.textContent!.includes(String(ALL.length));

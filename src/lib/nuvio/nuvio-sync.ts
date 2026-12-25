@@ -1998,12 +1998,20 @@ async function reconcileNuvioWatchedOnce(
 
   // 4. Update Continue Watching tray and reconcile playback items
   try {
-    const progressItems = readCachedWatchProgress(profileIndex);
+    // Only un-dismiss shows that gained newly watched episodes from the server (e.g. watched on mobile),
+    // preserving local dismissals so titles removed via (X) do not resurrect on every sync tick.
+    // Before the next wait: what is dismissed is that of whoever is there.
+    const back = [...newlyWatchedShows].filter(
+      (showId) => !serverWatchedIds.has(showId) || cwKeepsCaughtUpForTimer(),
+    );
+    for (const showId of back) undismissCw(showId);
+
+    const progressItems = readCachedWatchProgress(profileIndex, accountId);
     const dismissedKeys =
       force || newlyWatchedShows.size > 0
         ? await pullDismissedNextUpKeysFromNuvio(profileIndex)
         : readCachedDismissedNextUpKeys(profileIndex, accountId);
-    const localEntries = listLocalCw(false);
+    const localEntries = listLocalCw(false, `nuvio-${profileIndex}`);
     let localCwMutated = false;
     const seenShowIds = new Set<string>();
 
@@ -2046,11 +2054,7 @@ async function reconcileNuvioWatchedOnce(
       register(`series:${cleanId}`);
     }
 
-    // Only un-dismiss shows that gained newly watched episodes from the server (e.g. watched on mobile),
-    // preserving local dismissals so titles removed via (X) do not resurrect on every sync tick.
-    for (const showId of newlyWatchedShows) {
-      if (serverWatchedIds.has(showId) && !cwKeepsCaughtUpForTimer()) continue;
-      undismissCw(showId);
+    for (const showId of back) {
       const clean = showId.replace(/^(series|movie|tmdb):/, "").trim();
       for (const k of Array.from(dismissedKeys)) {
         if (
