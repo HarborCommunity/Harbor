@@ -611,7 +611,23 @@ export function isBackKey(e: KeyboardEvent): boolean {
 }
 
 function getInitialFocus(list: HTMLElement[]) {
-  return list.find((el) => el.hasAttribute("data-tv-initial-focus")) ?? list[0] ?? null;
+  const marked = list.find((el) => el.hasAttribute("data-tv-initial-focus"));
+  return marked ?? (list[0] ? chosenOf(list[0], null) : null);
+}
+
+const CHOICE_SELECTOR = '[data-chosen], [role="tab"]';
+const CHOSEN_SELECTOR = '[data-chosen="true"], [role="tab"][aria-selected="true"]';
+
+/** Who comes to a row of choices from outside begins at the chosen one, wherever it stands in it. */
+function chosenOf(el: HTMLElement, from: HTMLElement | null): HTMLElement {
+  if (!el.matches(CHOICE_SELECTOR)) return el;
+  // A choice can have a box of its own in the row, for a hint that hangs on it.
+  const row = [el.parentElement, el.parentElement?.parentElement].find(
+    (box) => box && box.querySelectorAll(CHOICE_SELECTOR).length > 1,
+  );
+  if (!row || (from && row.contains(from))) return el;
+  const chosen = row.querySelector<HTMLElement>(CHOSEN_SELECTOR);
+  return chosen && isVisible(chosen) ? chosen : el;
 }
 
 const NAV_FOCUS_SELECTOR =
@@ -1413,7 +1429,8 @@ export function moveFocus(dir: Dir, wrap: boolean = true): void {
       }
     }
     const contentItems = getFocusableInZone("content", root);
-    const target = findClosestByX(active, contentItems) ?? getInitialFocus(contentItems);
+    const nearest = findClosestByX(active, contentItems);
+    const target = nearest ? chosenOf(nearest, active) : getInitialFocus(contentItems);
     if (target) {
       SFX.navigate(dir, getSoundType(target));
       focusElement(target, "center");
@@ -1474,7 +1491,8 @@ export function moveFocus(dir: Dir, wrap: boolean = true): void {
     }
     if (dir === "down") {
       const contentItems = getFocusableInZone("content", root);
-      const target = findClosestByX(active, contentItems) ?? getInitialFocus(contentItems);
+      const nearest = findClosestByX(active, contentItems);
+      const target = nearest ? chosenOf(nearest, active) : getInitialFocus(contentItems);
       if (target) {
         SFX.navigate(dir, getSoundType(target));
         focusElement(target, "center");
@@ -1527,7 +1545,7 @@ export function moveFocus(dir: Dir, wrap: boolean = true): void {
   }
   if (best) {
     if (!horizontalDir) {
-      best = wayBack(active, onPage, dir) ?? mainOfLine(best, active);
+      best = wayBack(active, onPage, dir) ?? chosenOf(mainOfLine(best, active), active);
       lastStep = active.closest("[data-tv-way-back]") ? { from: active, to: best, dir } : null;
     }
     SFX.navigate(dir, getSoundType(best));

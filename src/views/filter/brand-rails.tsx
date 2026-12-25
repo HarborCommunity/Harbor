@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { chosen } from "@/lib/chosen";
 import { CollectionCard } from "@/components/collection-card";
 import { PickCard } from "@/components/pick-card";
 import { Row, usePosterRow } from "@/components/row";
@@ -163,6 +164,7 @@ export function DecadesSection({ filter, stats }: { filter: Browsed; stats: Bran
             type="button"
             onClick={() => setPicked(d)}
             className={`brand-chip ${d === active ? "is-on" : ""}`}
+            {...chosen(d === active)}
           >
             {d}s
           </button>

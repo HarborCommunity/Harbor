@@ -9,6 +9,7 @@ import ts from "typescript";
 import { MOVIE_GENRES, TV_GENRES } from "../src/lib/feed/tags.ts";
 import { LANGUAGES } from "../src/lib/i18n/languages.ts";
 import { detectIntent } from "../src/lib/search.ts";
+import * as chosenParts from "../src/lib/chosen.ts";
 
 const require = createRequire(import.meta.url);
 
@@ -42,6 +43,7 @@ const shared = {
   react: React,
   "react/jsx-runtime": require("react/jsx-runtime"),
   "lucide-react": icons,
+  "@/lib/chosen": chosenParts,
   "@/lib/i18n": { t, useT: () => t },
 };
 

@@ -1,5 +1,6 @@
 import { Check, ChevronRight, Library, Sparkles, Star, TrendingUp } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { chosen } from "@/lib/chosen";
 import { AgeGateModal } from "@/components/age-gate-modal";
 import { HarborLoader } from "@/components/harbor-loader";
 import { useScrollMemory, useView } from "@/lib/view";
@@ -307,6 +308,7 @@ export function AddonsView({ active = true }: { active?: boolean }) {
                         ? "bg-ink text-canvas"
                         : "text-ink-muted hover:bg-elevated hover:text-ink"
                     }`}
+                    {...chosen(active)}
                   >
                     <Check size={15} strokeWidth={2.6} className={active ? "" : "text-accent"} />
                     <span>{t("Installed")}</span>
@@ -331,6 +333,7 @@ export function AddonsView({ active = true }: { active?: boolean }) {
                       ? "bg-ink text-canvas"
                       : "text-ink-muted hover:bg-elevated hover:text-ink"
                   }`}
+                  {...chosen(active)}
                 >
                   {tabId === "discover" ? t("Discover") : t("Browse")}
                 </button>
@@ -445,6 +448,7 @@ export function AddonsView({ active = true }: { active?: boolean }) {
                             ? "bg-ink text-canvas"
                             : "bg-elevated/40 text-ink-muted ring-1 ring-edge-soft/60 hover:bg-elevated/70 hover:text-ink"
                         }`}
+                        {...chosen(active)}
                       >
                         <span>{c.name}</span>
                       </button>
@@ -464,6 +468,7 @@ export function AddonsView({ active = true }: { active?: boolean }) {
                           ? "bg-ink text-canvas"
                           : "bg-elevated/40 text-ink-muted ring-1 ring-edge-soft/60 hover:bg-elevated/70 hover:text-ink"
                       }`}
+                      {...chosen(active)}
                     >
                       <m.Icon size={13} strokeWidth={2.4} className={active ? "" : "text-accent"} />
                       {t(m.label)}

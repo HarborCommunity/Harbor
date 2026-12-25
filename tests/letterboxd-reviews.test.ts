@@ -5,6 +5,7 @@ import * as React from "react";
 import * as jsxRuntime from "react/jsx-runtime";
 import { JSDOM } from "jsdom";
 import ts from "typescript";
+import * as chosenParts from "../src/lib/chosen.ts";
 
 async function openDetails({
   active = true,
@@ -40,6 +41,7 @@ async function openDetails({
       },
     },
     "@/lib/window": { openUrl: (url: string) => openedUrls.push(url) },
+    "@/lib/chosen": chosenParts,
     "@/lib/i18n": { useT: () => (text: string) => text, useUiLanguage: () => "en", LANGUAGES: [] },
     "@/lib/settings": { useSettings: () => ({ settings: {} }) },
     "./review-translation": {

@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight, SlidersHorizontal } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { chosen } from "@/lib/chosen";
 import { BackToTop } from "@/components/back-to-top";
 import { PickCard } from "@/components/pick-card";
 import { Row, usePosterRow } from "@/components/row";
@@ -273,6 +274,7 @@ function CategoryPills({
                     ? "bg-ink text-canvas"
                     : "border border-edge-soft bg-canvas/40 text-ink-muted hover:bg-elevated hover:text-ink"
                 }`}
+                {...chosen(isActive)}
               >
                 {t(c.label)}
               </button>

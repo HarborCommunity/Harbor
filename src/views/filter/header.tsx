@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { Building2, Calendar, ChevronDown, Clock, Globe, Languages, Tag, Tv } from "lucide-react";
+import { chosen } from "@/lib/chosen";
 import { useT } from "@/lib/i18n";
 import { useListDismiss } from "@/lib/use-list-dismiss";
 import { MOVIE_GENRES } from "@/lib/feed/tags";
@@ -65,6 +66,7 @@ function MediaTypeToggle({ filter }: { filter: MetaFilter }) {
               ? "bg-ink text-canvas"
               : "text-ink-muted hover:bg-raised hover:text-ink"
           }`}
+          {...chosen(filter.mediaType === m)}
         >
           {m === "tv" ? t("Shows") : t("Movies")}
         </button>

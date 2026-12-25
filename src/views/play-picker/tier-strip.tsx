@@ -1,6 +1,7 @@
 import { Info, Zap } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { chosen } from "@/lib/chosen";
 import { FormatBadge } from "@/components/format-badge";
 import { besideAnchor, type BesidePlace } from "@/lib/beside-anchor";
 import { useT } from "@/lib/i18n";
@@ -64,6 +65,7 @@ export function TierStrip({
                   ? "border-ink/35 bg-ink/[0.05]"
                   : "border-edge-soft hover:border-edge hover:bg-canvas/60"
               }`}
+              {...chosen(isActive)}
             >
               <FormatBadge kind={badgeKind} size="lg" />
               <div className="flex flex-col items-start gap-0.5">

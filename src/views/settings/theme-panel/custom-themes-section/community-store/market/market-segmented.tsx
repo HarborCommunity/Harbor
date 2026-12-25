@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { chosen } from "@/lib/chosen";
 import { useT } from "@/lib/i18n";
 
 export type SegmentedItem = { id: string; label: string; icon?: ReactNode; badge?: number };
@@ -25,6 +26,7 @@ export function MarketSegmented({
             className={`inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-[15.5px] font-semibold leading-[22px] transition-colors ${
               on ? "bg-ink text-canvas" : "text-ink-muted hover:bg-raised hover:text-ink"
             }`}
+            {...chosen(on)}
           >
             {it.icon && <span className="inline-flex shrink-0">{it.icon}</span>}
             {t(it.label)}

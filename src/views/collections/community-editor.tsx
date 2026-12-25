@@ -10,6 +10,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { chosen } from "@/lib/chosen";
 import { Search } from "@/components/icons/search-icon";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -658,6 +659,7 @@ export function CommunityCollectionEditor({
                           ? "border-transparent bg-ink text-canvas"
                           : "border-edge-soft bg-elevated/40 text-ink-muted hover:border-edge hover:text-ink"
                       }`}
+                      {...chosen(on)}
                     >
                       {f.id !== "all" && (
                         <span className={`h-1.5 w-1.5 rounded-full ${TYPE_DOT[f.id]}`} />

@@ -1,4 +1,5 @@
 import { ArrowDownToLine, BookCheck, ChevronDown, Clock3, Loader2, Sparkles } from "lucide-react";
+import { chosen } from "@/lib/chosen";
 import { Search } from "@/components/icons/search-icon";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useT } from "@/lib/i18n";
@@ -647,6 +648,7 @@ function FilterButton({
           ? "bg-ink text-canvas"
           : "bg-elevated/40 text-ink-muted ring-1 ring-edge-soft/60 hover:bg-elevated hover:text-ink"
       }`}
+      {...chosen(active)}
     >
       {icon}
       {label}

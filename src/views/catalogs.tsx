@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Pin, Puzzle, SlidersHorizontal, X } from "lucide-react";
+import { chosen } from "@/lib/chosen";
 import { PencilOutlineIcon } from "@/components/icons/pencil-outline";
 import { Search } from "@/components/icons/search-icon";
 import { useAuth } from "@/lib/auth";
@@ -271,6 +272,7 @@ function Chip({ label, active, onClick }: { label: string; active: boolean; onCl
           ? "bg-ink text-canvas"
           : "bg-elevated/40 text-ink-muted hover:bg-elevated hover:text-ink"
       }`}
+      {...chosen(active)}
     >
       {label}
     </button>

@@ -1,5 +1,6 @@
 import { useMemo, useState, type RefObject } from "react";
 import { X } from "lucide-react";
+import { chosen } from "@/lib/chosen";
 import { UiIcon } from "@/components/ui-icon";
 import type { Meta } from "@/lib/cinemeta";
 import type { CrewEntry, TmdbDetail } from "@/lib/providers/tmdb";
@@ -114,6 +115,7 @@ export function XrayBrowser({
               className={`relative shrink-0 rounded-full px-3.5 py-1.5 text-[13.5px] font-semibold transition-colors ${
                 tab === tb.id ? "text-white" : "text-white/45 hover:text-white/80"
               }`}
+              {...chosen(tab === tb.id)}
             >
               {tb.label}
               {tab === tb.id && (

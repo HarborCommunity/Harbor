@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Settings2, Trophy } from "lucide-react";
+import { chosen } from "@/lib/chosen";
 import { useT, useUiLanguage } from "@/lib/i18n";
 import { keysAreIn } from "@/lib/keyboard-navigation/geometry";
 import { liveCount, getLeagueLabel, type LeagueDef, type SportsGame } from "@/lib/sports/espn";
@@ -233,6 +234,7 @@ function LeagueChip({
           ? "border-transparent bg-ink text-canvas"
           : "border-edge-soft/60 bg-elevated text-ink-muted hover:border-edge hover:text-ink"
       }`}
+      {...chosen(active)}
     >
       {logo && !err ? (
         <img

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, Filter, X } from "../../../icons";
+import { chosen } from "@/lib/chosen";
 import { useT } from "@/lib/i18n";
 import { advanceFocus, tvFocus } from "@/lib/keyboard-navigation";
 import {
@@ -191,6 +192,7 @@ export function StoreBrowse({
                 ? "bg-ink text-canvas"
                 : "bg-surface text-ink-muted ring-1 ring-edge-soft hover:text-ink hover:ring-edge"
             }`}
+            {...chosen(sort === s.id)}
           >
             {t(s.label)}
           </button>

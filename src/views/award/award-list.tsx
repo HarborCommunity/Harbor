@@ -1,4 +1,5 @@
 import { ArrowUpRight, X } from "lucide-react";
+import { chosen } from "@/lib/chosen";
 import { Search } from "@/components/icons/search-icon";
 import { useEffect, useMemo, useState } from "react";
 import { AWARD_CATALOG } from "@/lib/awards-catalog";
@@ -174,6 +175,7 @@ function DecadePill({
         active ? "text-canvas" : "text-ink-muted hover:bg-canvas/60 hover:text-ink"
       }`}
       style={active ? { backgroundColor: tint } : undefined}
+      {...chosen(active)}
     >
       {label}
     </button>
