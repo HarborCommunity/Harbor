@@ -803,3 +803,49 @@ export function setBpAnchorFrom(el: HTMLElement): void {
   const r = el.getBoundingClientRect();
   anchorX = r.left + r.width / 2;
 }
+
+// Long enough for a cold TMDB page on a stick, short enough that a genuinely
+// empty page stops observing rather than watching an idle subtree forever.
+const LANDING_MS = 8000;
+
+/**
+ * Puts the ring inside a surface that has just replaced the one holding it.
+ *
+ * Not a single frame: a grid can fill from the network, and on an LG the drawn
+ * grid only mounts once its width is known. One early look finds nothing to
+ * focus, and recovery then gives the ring to the tab bar. This keeps looking
+ * until it lands.
+ */
+export function landBpFocusIn(scope: () => HTMLElement | null): () => void {
+  markBpInteracted();
+  let cancel: (() => void) | undefined;
+  let observer: MutationObserver | null = null;
+  const stop = () => {
+    window.clearTimeout(give);
+    observer?.disconnect();
+    observer = null;
+    cancel?.();
+    cancel = undefined;
+  };
+  const attempt = () => {
+    cancel = undefined;
+    const root = scope();
+    if (!root) return;
+    if (currentBpFocus(root)) return stop();
+    // The mark before the pool: a header button would otherwise win by document order.
+    const seed =
+      root.querySelector<HTMLElement>("[data-bp-autofocus='true']") ?? bpFirstFocusable(root);
+    if (seed && setBpFocus(seed, { silent: true })) stop();
+  };
+  const schedule = () => {
+    if (!cancel) cancel = afterBpLayout(scope(), attempt);
+  };
+  const give = window.setTimeout(stop, LANDING_MS);
+  const root = scope();
+  if (root) {
+    observer = new MutationObserver(schedule);
+    observer.observe(root, { childList: true, subtree: true });
+  }
+  schedule();
+  return stop;
+}
