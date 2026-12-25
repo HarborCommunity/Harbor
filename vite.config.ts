@@ -4,6 +4,8 @@ import { defineConfig, type ViteDevServer, type HttpProxy } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { olderBrowserStyles } from "./scripts/older-browser-styles.mjs";
+import { leanEnglish } from "./scripts/lean-english.mjs";
+import { sharedKeyframes } from "./scripts/shared-keyframes.mjs";
 import { packAwards } from "./scripts/webos-awards.mjs";
 import pkg from "./package.json" with { type: "json" };
 
@@ -62,6 +64,8 @@ export default defineConfig(({ mode }) => {
     staged: { "*": "vp check --fix" },
     plugins: [
       react(),
+      sharedKeyframes(),
+      leanEnglish(),
       tailwindcss(),
       silenceMediapipeSourcemap(),
       servePublicMediapipe(),
@@ -77,8 +81,8 @@ export default defineConfig(({ mode }) => {
           return 'export default "data:image/png;base64,' + png.toString("base64") + '"';
         },
       },
-      tv && {
-        name: "harbor-tv-awards",
+      {
+        name: "harbor-packed-awards",
         enforce: "pre" as const,
         transform(source: string, id: string) {
           if (!id.endsWith("/src/data/awards.json")) return null;

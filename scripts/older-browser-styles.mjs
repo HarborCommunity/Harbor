@@ -325,12 +325,14 @@ export function convertColors(code) {
 
 // TV browsers range from Chromium 87 to current ones. Ship both stylesheets and
 // let the page pick before its first paint, so newer sets keep native layers.
-export function stylesheetPicker(href, older, full) {
+// Each comes without the Games rules and names the complete one, which Games loads.
+export function stylesheetPicker(modern, older) {
+  const link = ({ startup, full }) =>
+    `'<link rel="stylesheet" href="${startup}" data-games-styles="${full}">'`;
   return (
     "<script>(function(){var m=window.CSSLayerBlockRule&&CSS.supports('color','oklch(0 0 0)')" +
     "&&CSS.supports('translate','0')&&CSS.supports('aspect-ratio','1')&&CSS.supports('width','1cqw');" +
-    `document.write(m?'<link rel="stylesheet" href="${href}">'` +
-    `:'<link rel="stylesheet" href="${older}" data-games-styles="${full}">')})()</script>`
+    `document.write(m?${link(modern)}:${link(older)})})()</script>`
   );
 }
 
@@ -351,16 +353,23 @@ export function olderBrowserStyles(os) {
         if (sheets.length !== 1 || !html)
           this.error(`Expected one stylesheet and index.html, found ${sheets.length} stylesheets`);
         const [sheet] = sheets;
-        const { startup, full } = await convertStyles(String(sheet.source), os);
+        const modern = String(sheet.source);
+        const { startup, full } = await convertStyles(modern, os);
         const name = (prefix) => sheet.fileName.replace(/([^/]+)$/, prefix + "$1");
         this.emitFile({ type: "asset", fileName: name("older-"), source: startup });
         this.emitFile({ type: "asset", fileName: name("older-full-"), source: full });
+        const trimmed = postcss.parse(modern);
+        deferGameRules(trimmed);
+        this.emitFile({ type: "asset", fileName: name("start-"), source: trimmed.toString() });
         const link = new RegExp(`<link rel="stylesheet"[^>]*href="([^"]*${sheet.fileName})"[^>]*>`);
         const href = String(html.source).match(link)?.[1];
         if (!href) this.error("index.html does not load the stylesheet");
         const beside = (prefix) => href.replace(/([^/]+)$/, prefix + "$1");
         html.source = String(html.source).replace(link, () =>
-          stylesheetPicker(href, beside("older-"), beside("older-full-")),
+          stylesheetPicker(
+            { startup: beside("start-"), full: href },
+            { startup: beside("older-"), full: beside("older-full-") },
+          ),
         );
       },
     },

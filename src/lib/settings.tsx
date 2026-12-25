@@ -374,8 +374,16 @@ export function SettingsProvider({
     applyTheme(settings.theme);
     // The launch animation paints Home's colors before any module loads (index.html). Saved here
     // and not in applyTheme, which also shows theme previews that are not saved; main.tsx saves
-    // them again at each start, once Kids mode and custom CSS have painted too.
-    rememberHomeColors();
+    // them again at each start, once Kids mode and custom CSS have painted too. After the next
+    // paint, when reading them no longer makes the browser style the page twice.
+    let timer = 0;
+    const frame = requestAnimationFrame(() => {
+      timer = window.setTimeout(rememberHomeColors, 0);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
   }, [settings.theme]);
 
   useEffect(() => {

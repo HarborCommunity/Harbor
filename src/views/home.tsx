@@ -201,9 +201,14 @@ export function Home({ active = true, ...props }: HomeProps) {
   useScrollMemory("home", scrollRef, active, false, { rowsArriveLater: true });
 
   const homeResetTick = useHomeResetTick();
+  const seenResetRef = useRef(homeResetTick);
   useEffect(() => {
     // On TV useScrollMemory already handles the sidebar reset on moved pages.
     if (isTvBuild()) return;
+    // Not on mount or when Home comes back to view: it is where it should be, and the write
+    // makes the browser lay the page out once more.
+    if (seenResetRef.current === homeResetTick) return;
+    seenResetRef.current = homeResetTick;
     scrollRef.current?.scrollTo({ top: 0, behavior: "auto" });
   }, [homeResetTick]);
 
