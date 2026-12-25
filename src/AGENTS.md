@@ -19,6 +19,7 @@ Folder notes: `lib/i18n/`, `views/settings/`, `views/big-picture/`, `views/playe
 - Settings: `lib/settings/` (types, defaults, `load.ts` sanitizers and migrations, per-profile blobs in `profile-store.ts`).
 - Secrets go through `lib/secret-store.ts` (Rust `secrets.json`), never localStorage alone.
 - The Stremio session lives in localStorage as `harbor.auth.<profile>` because many modules read it synchronously. Write or remove it only through `writeStremioSession` (`lib/stremio-session.ts`), which mirrors it into `secrets.json`; `restoreStremioSessions` copies it back at boot after the WebView data is wiped.
+- What was watched in a profile belongs to the Stremio account that was signed in there. `lib/stremio-watched-accounts.ts` puts it aside when that account leaves and brings it back with it, so a new per-profile store of watched things needs a row in its `WATCHED` table.
 - User data that must survive a cleared WebView is mirrored to `user-data.json` by `lib/durable-store.ts`: add the key's prefix to `DURABLE_PREFIXES` and write through `durableSetItem` (or call `syncDurableStore` after a bulk change). Caches and view toggles stay in localStorage only.
 
 ## Input and focus

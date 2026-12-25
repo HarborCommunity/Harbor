@@ -36,6 +36,7 @@ import { SFX } from "@/lib/sfx";
 import { SimklProvider } from "@/lib/simkl/provider";
 import { PublicMetaDbProvider } from "@/lib/publicmetadb/provider";
 import { LetterboxdProvider } from "@/lib/stremboxd/provider";
+import { startWriteQueueFlusher } from "@/lib/stremio-write-queue";
 import { TogetherProvider } from "@/lib/together/provider";
 import { TopRankModalProvider } from "@/lib/top-rank-modal";
 import { TraktProvider } from "@/lib/trakt/provider";
@@ -115,6 +116,7 @@ function BpTvRoot() {
   useEffect(startSessionRefresh, []);
   useEffect(startAddonListRepair, []);
   useEffect(startNuvioMutationRetry, []);
+  useEffect(startWriteQueueFlusher, []);
   useNuvioSyncLoop(!player);
   useRatingsSync();
 

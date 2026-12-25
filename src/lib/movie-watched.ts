@@ -210,20 +210,6 @@ export function movieWatchedVersion(): number {
   return version;
 }
 
-export function clearMovieWatched(profileOrSlot?: string | number): void {
-  const sk = movieWatchedStoreKey(profileOrSlot);
-  try {
-    localStorage.removeItem(sk);
-    if (profileOrSlot == null) {
-      localStorage.removeItem(LEGACY_KEY);
-    }
-  } catch {}
-  currentScope = "";
-  cache = null;
-  version += 1;
-  for (const fn of subs) fn();
-}
-
 export function clearAllNuvioMovieWatched(): void {
   try {
     const toRemove: string[] = [];

@@ -28,6 +28,8 @@ export function RatingModal({ target, onClose }: { target: RatingTarget; onClose
   const { openSettings } = useView();
   const signedIn = !!authToken();
   const existing = useRating(target.itemKey);
+  // What the fields below start with: the account may send a newer rating while this is open.
+  const [opened] = useState(existing);
   const [selected, setSelected] = useState(existing?.score ?? 0);
   const [hover, setHover] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -52,18 +54,15 @@ export function RatingModal({ target, onClose }: { target: RatingTarget; onClose
   }, [reviewing]);
 
   const display = hover || selected || 0;
-  const dirty =
-    selected !== (existing?.score ?? 0) ||
-    (reviewing && (draft !== (existing?.review ?? "") || spoiler !== (existing?.spoiler ?? false)));
+  const reworded =
+    reviewing && (draft !== (opened?.review ?? "") || spoiler !== (opened?.spoiler ?? false));
+  const dirty = selected !== (existing?.score ?? 0) || reworded;
 
   const save = async () => {
     if (busy || !selected) return;
     setBusy(true);
     try {
-      await rate(target, selected, {
-        review: reviewing ? draft : existing?.review,
-        spoiler: reviewing ? spoiler : existing?.spoiler,
-      });
+      await rate(target, selected, reworded ? { review: draft, spoiler } : undefined);
       emitListToast(t("Rating saved"));
       onClose();
     } catch (e) {

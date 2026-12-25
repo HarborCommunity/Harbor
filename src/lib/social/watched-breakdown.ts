@@ -64,6 +64,7 @@ export async function computeWatchedBreakdown(
         }
       }
     } catch {
+      // Without the library of the account they are not all, and they go to the public page.
       return null;
     }
   }

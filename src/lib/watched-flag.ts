@@ -210,20 +210,6 @@ export function useMetaWatched(
   );
 }
 
-export function clearWatchedFlags(profileOrSlot?: string | number): void {
-  const sk = watchedFlagStoreKey(profileOrSlot);
-  try {
-    localStorage.removeItem(sk);
-    if (profileOrSlot == null) {
-      localStorage.removeItem(LEGACY_KEY);
-    }
-  } catch {}
-  currentScope = "";
-  cache = null;
-  version += 1;
-  for (const fn of subs) fn();
-}
-
 export function clearAllNuvioWatchedFlags(): void {
   try {
     const toRemove: string[] = [];
