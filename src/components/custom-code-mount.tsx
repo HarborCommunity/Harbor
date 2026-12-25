@@ -122,7 +122,6 @@ export function CustomCodeMount({ phone = false }: { phone?: boolean }) {
   return (
     <div
       id={OVERLAY_ID}
-      aria-hidden
       className={`pointer-events-none fixed inset-0 z-[100] ${player ? "hidden" : ""}`}
       dangerouslySetInnerHTML={overlayHtml}
     />

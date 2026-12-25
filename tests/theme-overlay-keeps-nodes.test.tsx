@@ -137,6 +137,16 @@ test("a look's own HTML is kept while the shell re-renders", async () => {
   }
 });
 
+test("a look's own menu can be reached with a remote or a screen reader", async () => {
+  const f = await fixture([rail()]);
+  try {
+    const home = f.overlay().querySelector('[data-harbor-nav="home"]')!;
+    assert.equal(home.closest('[aria-hidden="true"], [inert]'), null);
+  } finally {
+    await f.close();
+  }
+});
+
 test("the look's HTML is replaced when the HTML itself changes", async () => {
   const f = await fixture([rail(), dock()]);
   try {

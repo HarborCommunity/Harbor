@@ -288,7 +288,7 @@ export function isVisible(el: HTMLElement) {
   if (!el.isConnected) return false;
   if (
     el.closest(
-      "[hidden], [inert], [aria-hidden='true'], [data-layer-inactive], [data-tv-skip='true'], [data-tv-skip], .hidden, .invisible, [class*='content-visibility']",
+      "[hidden], [inert], [aria-hidden='true'], [data-layer-inactive], [data-tv-skip='true'], [data-tv-skip], .invisible, [class*='content-visibility']",
     )
   ) {
     return false;

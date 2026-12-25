@@ -30,7 +30,7 @@ Object.assign(globalThis, {
 });
 
 // Load after the DOM globals exist; the navigation module touches them on import.
-const { settleFocusAfterPress, useKeyboardNavigation } =
+const { isVisible, settleFocusAfterPress, useKeyboardNavigation } =
   await import("../src/lib/keyboard-navigation.ts");
 const { registerChatHistoryDismiss, dismissChatHistory } =
   await import("../src/lib/together/chat-history-dismiss.ts");
@@ -165,5 +165,29 @@ test("Android's Back, which is no key press, gives a page that dropped the highl
   } finally {
     Object.assign(proto, { getBoundingClientRect, getClientRects });
     await act(async () => root.unmount());
+  }
+});
+
+test("a control shown only on wide screens can be reached while it is on screen", () => {
+  const proto = dom.window.HTMLElement.prototype;
+  const { getBoundingClientRect, getClientRects } = proto;
+  const bar = document.body.appendChild(document.createElement("div"));
+  bar.className = "hidden min-[900px]:flex";
+  const button = bar.appendChild(document.createElement("button"));
+  const show = (size: number) => {
+    const rect = { left: 0, top: 0, right: size, bottom: size, width: size, height: size };
+    Object.assign(proto, {
+      getBoundingClientRect: () => rect,
+      getClientRects: () => (size ? [rect] : []),
+    });
+  };
+  try {
+    show(40);
+    assert.equal(isVisible(button), true);
+    show(0);
+    assert.equal(isVisible(button), false);
+  } finally {
+    Object.assign(proto, { getBoundingClientRect, getClientRects });
+    bar.remove();
   }
 });
