@@ -29,12 +29,12 @@ import {
   homeRowAddonLabel,
   leadWithUnplacedRows,
   resetHomeRows,
+  STREAMING_ROW,
   type HomeRowCustomization,
 } from "@/lib/home-customization";
 import { useCustomLists } from "@/lib/custom-lists";
 import { useCollectionRowsForPage } from "@/lib/page-collection-rows";
 import { useHideAnimeRows, useHideAnimeSlides } from "@/lib/anime-hide";
-import { StreamingRail } from "@/components/streaming-rail";
 import { TopRankCard } from "@/components/top-rank-card";
 import { setTop10Metas } from "@/lib/top10-set";
 import { fetchHeroFeed } from "@/lib/feed/hero-pool";
@@ -1500,6 +1500,32 @@ const HomeContent = memo(function HomeContent({
     ],
   );
   const shownFilterableRows = useHideAnimeRows(filterableRows);
+  const enabledServices = useMemo(
+    () =>
+      settings.tmdbKey
+        ? (Object.keys(settings.streaming) as StreamingService[]).filter(
+            (s) => settings.streaming[s],
+          )
+        : [],
+    [settings.tmdbKey, settings.streaming],
+  );
+  const streamingRow = useMemo<HomeRow | null>(
+    () =>
+      settings.homeMode === "classic" || enabledServices.length === 0
+        ? null
+        : {
+            key: STREAMING_ROW,
+            type: "movie",
+            name: "Your Streaming",
+            metas: [],
+            page: 1,
+            hasMore: false,
+            noDedup: true,
+            services: enabledServices,
+          },
+    [settings.homeMode, enabledServices],
+  );
+  const streamingMoved = settings.homeRows.order.includes(STREAMING_ROW);
   const allCustomizableRows = useMemo(
     () => [
       ...libraryGroupHomeRows(settings.libraryGroups, settings.libraryGroupSections).map((row) => ({
@@ -1513,9 +1539,17 @@ const HomeContent = memo(function HomeContent({
         noDedup: true,
       })),
       ...sourceRows,
+      ...(streamingRow && streamingMoved ? [streamingRow] : []),
       ...shownFilterableRows,
     ],
-    [sourceRows, shownFilterableRows, settings.libraryGroups, settings.libraryGroupSections],
+    [
+      sourceRows,
+      streamingRow,
+      streamingMoved,
+      shownFilterableRows,
+      settings.libraryGroups,
+      settings.libraryGroupSections,
+    ],
   );
   const visibleRows = useMemo(
     () => applyHomeRowCustomization(allCustomizableRows, homeRowsCustom, false),
@@ -1548,17 +1582,11 @@ const HomeContent = memo(function HomeContent({
     handleSaveCustomSources,
     handleDeleteCustomSource,
     handleEditFolderImages,
-  } = useHomeRowEdits({ leadRows: seasonalRows, rows: editRows });
-
-  const enabledServices = useMemo(
-    () =>
-      settings.tmdbKey
-        ? (Object.keys(settings.streaming) as StreamingService[]).filter(
-            (s) => settings.streaming[s],
-          )
-        : [],
-    [settings.tmdbKey, settings.streaming],
-  );
+  } = useHomeRowEdits({
+    leadRows: seasonalRows,
+    rows: editRows,
+    streamingSpot: mobilePreview ? "below" : "above",
+  });
 
   const cwHidden = homeRowsCustom.hidden.includes("cw");
   const cwTop = !!homeRowsCustom.cwTop;
@@ -1647,13 +1675,33 @@ const HomeContent = memo(function HomeContent({
 
   const showContinueWatchingFirst =
     !mobilePreview || cwTop || editMode || cwItems.length > 0 || newEpisodes.length > 0;
-  const streamingRail = settings.homeMode !== "classic" && (
-    <div data-scroll-anchor="streaming">
-      <Profiled id="home.services">
-        <StreamingRail services={enabledServices} />
-      </Profiled>
-    </div>
+  const pinnedStreamingRows = useMemo(
+    () =>
+      streamingRow && !streamingMoved
+        ? applyHomeRowCustomization([streamingRow], homeRowsCustom, editMode)
+        : [],
+    [streamingRow, streamingMoved, homeRowsCustom, editMode],
   );
+
+  const rowProps = {
+    editMode,
+    customization: homeRowsCustom,
+    orderKeys,
+    onMove: handleMove,
+    onToggleHidden: handleToggleHidden,
+    onRename: handleRename,
+    onToggleNumerals: handleToggleNumerals,
+    onToggleHero: handleToggleHero,
+    onLoadMore: loadMore,
+    onDeleteCustomSource: handleDeleteCustomSource,
+    onEditFolderImages: handleEditFolderImages,
+    hideWatched: settings.hideWatchedInCatalogs,
+    watchedSet: traktWatched,
+    localWatched,
+    stremioWatched: stremioWatchedIds,
+    homeLanguages: settings.homeLanguages,
+  };
+  const streamingRail = <CustomizableRows rows={pinnedStreamingRows} {...rowProps} />;
 
   if (selfStarted !== null)
     recordRender("home.self-calculation-attempt", performance.now() - selfStarted);
@@ -1864,25 +1912,7 @@ const HomeContent = memo(function HomeContent({
             )
           ) : (
             <Profiled id="home.catalog-rows">
-              <CustomizableRows
-                rows={editMode ? editRows : visibleRows}
-                editMode={editMode}
-                customization={homeRowsCustom}
-                orderKeys={orderKeys}
-                onMove={handleMove}
-                onToggleHidden={handleToggleHidden}
-                onRename={handleRename}
-                onToggleNumerals={handleToggleNumerals}
-                onToggleHero={handleToggleHero}
-                onLoadMore={loadMore}
-                onDeleteCustomSource={handleDeleteCustomSource}
-                onEditFolderImages={handleEditFolderImages}
-                hideWatched={settings.hideWatchedInCatalogs}
-                watchedSet={traktWatched}
-                localWatched={localWatched}
-                stremioWatched={stremioWatchedIds}
-                homeLanguages={settings.homeLanguages}
-              />
+              <CustomizableRows rows={editMode ? editRows : visibleRows} {...rowProps} />
             </Profiled>
           )}
           {mobilePreview && (

@@ -52,19 +52,19 @@ export function BpHome({ catalog, onSelect }: { catalog: BpCatalog; onSelect: (m
   const { rows, loading, failed } = catalog;
   const cwAll = useBpResume();
   const cwReady = useMobileCwReady();
-  const { cwHidden, collectionsHidden } = useBpPinnedRows();
+  const { cwHidden, collectionsHidden, servicesHidden } = useBpPinnedRows();
   const cw = cwReady && !cwHidden ? cwAll.slice(0, 16) : [];
   const t = useBpT();
   const { settings } = useSettings();
   const numerals = useBpNumerals();
   const services = useMemo(
     () =>
-      settings.tmdbKey
+      settings.tmdbKey && !servicesHidden
         ? (Object.keys(settings.streaming) as StreamingService[]).filter(
             (s) => settings.streaming[s],
           )
         : [],
-    [settings.tmdbKey, settings.streaming],
+    [settings.tmdbKey, settings.streaming, servicesHidden],
   );
   const showServices = services.length > 0;
   const showCollections = Boolean(settings.tmdbKey) && !collectionsHidden;

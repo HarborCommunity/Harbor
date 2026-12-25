@@ -102,6 +102,50 @@ export function moveShownRow(
   return { ...saved, order: moved.order.filter((k) => !leading.includes(k)) };
 }
 
+/** Home's "Your Streaming" row. */
+export const STREAMING_ROW = "streaming";
+
+/**
+ * Where Home shows "Your Streaming" until it is moved among the rows: above
+ * them all, or below them on phones.
+ */
+export type StreamingSpot = "above" | "below";
+
+export function streamingRowMoves(orderKeys: string[], spot: StreamingSpot) {
+  const idx = orderKeys.indexOf(STREAMING_ROW);
+  const last = orderKeys.length - 1;
+  if (idx < 0) {
+    const others = orderKeys.length > 0;
+    return { up: spot === "below" && others, down: spot === "above" && others };
+  }
+  return { up: spot === "above" || idx > 0, down: idx < last };
+}
+
+/** Moves "Your Streaming" in or out of the rows; its own spot is not saved in the order. */
+export function moveStreamingRow(
+  saved: HomeRowCustomization,
+  leadRows: HomeRow[],
+  rows: HomeRow[],
+  delta: -1 | 1,
+  spot: StreamingSpot,
+): HomeRowCustomization {
+  const shown = leadWithUnplacedRows(saved, leadRows);
+  const order = effectiveOrder(rows, shown);
+  if (!streamingRowMoves(order, spot)[delta < 0 ? "up" : "down"]) return saved;
+  const idx = order.indexOf(STREAMING_ROW);
+  const home = spot === "above" ? idx === 0 && delta < 0 : idx === order.length - 2 && delta > 0;
+  if (idx >= 0 && home)
+    return { ...saved, order: saved.order.filter((key) => key !== STREAMING_ROW) };
+  if (idx >= 0) return moveShownRow(saved, leadRows, rows, STREAMING_ROW, delta);
+  // It enters at the near end. Rows that lead for a while stay out of the saved order.
+  const leading = shown.order.filter((key) => !saved.order.includes(key));
+  const next =
+    spot === "above"
+      ? [STREAMING_ROW, ...order]
+      : [...order.slice(0, -1), STREAMING_ROW, ...order.slice(-1)];
+  return { ...saved, order: next.filter((key) => !leading.includes(key)) };
+}
+
 export function toggleRowHidden(custom: HomeRowCustomization, key: string): HomeRowCustomization {
   const has = custom.hidden.includes(key);
   return {
