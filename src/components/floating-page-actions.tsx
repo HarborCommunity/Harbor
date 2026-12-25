@@ -1,8 +1,29 @@
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { pushBackHandler } from "@/lib/back-intercept";
 
 /** Keep page actions aligned with their page as the navigation rail changes size. */
-export function FloatingPageActions({ children }: { children: ReactNode }) {
+export function FloatingPageActions({
+  children,
+  onBack,
+}: {
+  children: ReactNode;
+  /** Ends what the bar is for, so Back does that instead of leaving the page or the app. */
+  onBack?: () => void;
+}) {
   const ref = useRef<HTMLDivElement>(null);
+  const backRef = useRef(onBack);
+  backRef.current = onBack;
+  const handlesBack = !!onBack;
+  useEffect(() => {
+    if (!handlesBack) return;
+    return pushBackHandler(() => {
+      // A page kept behind another one leaves Back to the page on screen.
+      if (!ref.current?.getClientRects().length || ref.current.style.visibility === "hidden")
+        return false;
+      backRef.current?.();
+      return true;
+    });
+  }, [handlesBack]);
   useLayoutEffect(() => {
     const bar = ref.current;
     const page = bar?.closest("main");

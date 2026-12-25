@@ -94,7 +94,7 @@ export function CatalogCustomizeBar(props: Props) {
         <BarButtons {...props} />
       </div>
       {props.editMode && (
-        <FloatingPageActions>
+        <FloatingPageActions onBack={props.onToggleEdit}>
           <div className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-2 rounded-xl border border-edge-soft bg-canvas/95 px-3 py-2 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.75)] backdrop-blur-md">
             <BarButtons {...props} />
           </div>

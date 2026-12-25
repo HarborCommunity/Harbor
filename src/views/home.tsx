@@ -20,6 +20,7 @@ import { HeroCarousel, type Slide } from "@/components/hero-carousel";
 import { Profiled } from "@/components/profiled";
 import { isProfilerRunning, recordRender } from "@/lib/memory-profiler";
 import { CollectionsRow } from "@/components/collections-row";
+import { FloatingPageActions } from "@/components/floating-page-actions";
 import { TmdbNudge } from "@/components/nudge";
 import { Row, ScrollRootContext } from "@/components/row";
 import {
@@ -258,6 +259,13 @@ function HomeActivity({
 
   useEffect(() => syncLibrary(active), [active, syncLibrary]);
   return null;
+}
+
+function HomeEditActions({ children, onLeave }: { children: ReactNode; onLeave: () => void }) {
+  const active = useContext(HomeActive);
+  return (
+    <FloatingPageActions onBack={active ? onLeave : undefined}>{children}</FloatingPageActions>
+  );
 }
 
 const HomeContent = memo(function HomeContent({
@@ -1670,14 +1678,8 @@ const HomeContent = memo(function HomeContent({
             </div>
           )}
           {editMode && (
-            <div
-              className="pointer-events-none fixed inset-x-0 z-50 flex justify-center px-4"
-              style={{
-                bottom:
-                  "calc(24px + var(--harbor-phone-nav-height, 0px) + var(--harbor-music-dock, 0px) + var(--harbor-viewport-bottom, 0px))",
-              }}
-            >
-              <div className="pointer-events-auto rounded-xl border border-edge-soft bg-canvas/95 px-3 py-2 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.75)] backdrop-blur-md">
+            <HomeEditActions onLeave={() => setEditMode(false)}>
+              <div className="pointer-events-auto max-w-full rounded-xl border border-edge-soft bg-canvas/95 px-3 py-2 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.75)] backdrop-blur-md">
                 <CustomizeBar
                   editMode={editMode}
                   customization={homeRowsCustom}
@@ -1692,7 +1694,7 @@ const HomeContent = memo(function HomeContent({
                   onToggleAddonNames={handleToggleAddonNames}
                 />
               </div>
-            </div>
+            </HomeEditActions>
           )}
           {cwTop && cwBlock}
           {settings.homeMode !== "classic" &&
@@ -1908,7 +1910,7 @@ const HomeContent = memo(function HomeContent({
         rebuildIfEmpty={rebuildIfEmpty}
         syncLibrary={syncLibrary}
       />
-      <BackToTop scrollRef={scrollRef} />
+      {!(editMode && mobilePreview) && <BackToTop scrollRef={scrollRef} />}
 
       <AddSourceModal
         isOpen={isAddSourceModalOpen}
