@@ -6,6 +6,7 @@ import {
   subscribePlaybackClock,
   subscribePlaybackCompletion,
 } from "@/lib/player/playback-clock";
+import { hasSeenSome } from "@/lib/player/just-came";
 import { isEndPromptCompletion } from "@/lib/player/playback-end";
 import { playerLoadIdentity } from "@/lib/player/load-identity";
 import type { PlayerSrc } from "@/lib/view";
@@ -23,7 +24,8 @@ type Snap = { status: string; positionSec: number; durationSec: number };
 type Viewing = {
   src: PlayerSrc;
   identity: string;
-  awaitingFreshPosition: boolean;
+  /** Where this one went on with what somebody else was watching, until some of it is seen. */
+  cameAt: number | null;
   account: string | null;
   slot: number;
   ready: boolean;
@@ -62,7 +64,7 @@ export function useNuvioScrobble({
     return {
       src,
       identity,
-      awaitingFreshPosition: Boolean(handoff),
+      cameAt: handoff ? getPlaybackPosition() : null,
       account,
       slot,
       ready: Boolean(handoff),
@@ -84,7 +86,7 @@ export function useNuvioScrobble({
     if (
       !owned() ||
       !viewing.ready ||
-      viewing.awaitingFreshPosition ||
+      viewing.cameAt != null ||
       viewing.duration < MIN_DURATION_SEC ||
       viewing.position < MIN_POSITION_SEC
     )
@@ -137,7 +139,7 @@ export function useNuvioScrobble({
     viewing.configured = configured;
     if (snap.durationSec > 0) viewing.duration = snap.durationSec;
     const position = getPlaybackPosition();
-    if (!viewing.awaitingFreshPosition && position >= MIN_POSITION_SEC) viewing.position = position;
+    if (viewing.cameAt == null && position >= MIN_POSITION_SEC) viewing.position = position;
     if (snap.status === "paused" || snap.status === "ended") push(true);
   });
   useEffect(
@@ -145,10 +147,11 @@ export function useNuvioScrobble({
       subscribePlaybackClock(() => {
         if (!viewing.ready) return;
         const position = getPlaybackPosition();
-        if (position >= MIN_POSITION_SEC) {
-          viewing.awaitingFreshPosition = false;
-          viewing.position = position;
-        }
+        const { cameAt, duration, threshold } = viewing;
+        if (position < MIN_POSITION_SEC) return;
+        if (cameAt != null && !hasSeenSome(cameAt, position, duration * threshold)) return;
+        viewing.cameAt = null;
+        viewing.position = position;
       }, true),
     [viewing],
   );
@@ -157,7 +160,7 @@ export function useNuvioScrobble({
       subscribePlaybackCompletion(({ positionSec, durationSec }) => {
         if (!viewing.ready || !isEndPromptCompletion(positionSec, durationSec, viewing.configured))
           return;
-        if (viewing.awaitingFreshPosition) return;
+        if (viewing.cameAt != null) return;
         viewing.position = positionSec;
         viewing.duration = durationSec;
         push(true, true);

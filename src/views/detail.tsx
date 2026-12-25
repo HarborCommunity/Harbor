@@ -70,7 +70,7 @@ import {
   type WatchProvider,
 } from "@/lib/providers/tmdb";
 import { cinemetaDetails } from "@/lib/providers/cinemeta-details";
-import { useAuth } from "@/lib/auth";
+import { readActiveStremioAuthKey, useAuth } from "@/lib/auth";
 import { useSettings } from "@/lib/settings";
 import { useContentDrag } from "@/lib/window-drag";
 import { useContextTarget } from "@/lib/context-menu";
@@ -167,6 +167,7 @@ import { htmlToText } from "@/lib/html-text";
 import { useTitleLogo } from "@/lib/title-logo";
 import { useStableAsset, toHiResBackdrop } from "@/lib/use-stable-asset";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
+import { useStateOf } from "@/lib/use-state-of";
 import type { DetailSection } from "./detail/content-rails";
 import { DetailLayoutEditor } from "./detail/layout-editor";
 import { EpisodeDownloadButton } from "./detail/episode-download-button";
@@ -431,8 +432,7 @@ function DetailContent({
   const [cinemetaFull, setCinemetaFull] = useState<Meta | null>(
     !settings.addonOnlyMetadata && meta.videos?.length ? meta : null,
   );
-  const [libraryItem, setLibraryItem] = useState<LibraryItem | null>(null);
-  const [stremioWatched, setStremioWatched] = useState<Set<string>>(new Set());
+  const { authKey } = useAuth();
   const [profileTick, setProfileTick] = useState(0);
   useEffect(() => {
     const onProfile = () => setProfileTick((t) => t + 1);
@@ -457,12 +457,14 @@ function DetailContent({
       window.removeEventListener("harbor:continue-watching-updated", onWatchedUpdated);
     };
   }, []);
-  const [nuvioEpisodeProgress, setNuvioEpisodeProgress] = useState<{
+  const viewer = `${profileTick} ${authKey} ${meta.id}`;
+  const [libraryItem, setLibraryItem] = useStateOf<LibraryItem | null>(viewer, null);
+  const [stremioWatched, setStremioWatched] = useStateOf<Set<string>>(viewer, new Set());
+  const [nuvioEpisodeProgress, setNuvioEpisodeProgress] = useStateOf<{
     season: number;
     episode: number;
     t: number;
-  } | null>(null);
-  const { authKey } = useAuth();
+  } | null>(viewer, null);
   const sourceText = useMetadataSourceValues({ authKey, meta, detail, settings });
   const episodeSource = useEpisodeSource({ authKey, meta, detail, settings });
   const [loading, setLoading] = useState(true);
@@ -1101,16 +1103,7 @@ function DetailContent({
     prioritizeMetadataAddons,
   ]);
 
-  const prevDetailMetaIdRef = useRef<string>(meta.id);
   useEffect(() => {
-    const metaChanged = prevDetailMetaIdRef.current !== meta.id;
-    prevDetailMetaIdRef.current = meta.id;
-
-    if (metaChanged) {
-      setLibraryItem(null);
-      setStremioWatched(new Set());
-      setNuvioEpisodeProgress(null);
-    }
     noteLocalImdbId(meta.id, detail?.imdbId);
     const isNuvioActiveMode =
       (settings.accountProvider === "nuvio" || isNuvioProviderActive()) && isNuvioSignedIn();
@@ -2189,7 +2182,8 @@ function DetailContent({
   };
 
   const localCwVer = useSyncExternalStore(subscribeLocalCw, localCwVersion, localCwVersion);
-  const prevSeriesWatchedVerRef = useRef(seriesWatchedVer);
+  /** What was marked by hand here, as the account last heard of it. */
+  const toldRef = useRef({ whose: "", marks: "" });
   const stremioVideosRef = useRef<{ imdb: string; videos: NonNullable<Meta["videos"]> } | null>(
     null,
   );
@@ -2210,9 +2204,17 @@ function DetailContent({
   }, [isNuvio, profileTick]);
 
   useEffect(() => {
-    if (seriesWatchedVer === prevSeriesWatchedVerRef.current) return;
     if (isNuvio) return;
     if (!authKey || !isSeries || idAnime || meta.type === "anime") return;
+    // When somebody else is chosen, their marks are here a moment before their account is.
+    if (readActiveStremioAuthKey() !== authKey) return;
+    const { watched, unwatched } = manualEpisodeKeys(meta.id);
+    const now = {
+      whose: `${authKey} ${meta.id}`,
+      marks: JSON.stringify([[...watched], [...unwatched]]),
+    };
+    if (toldRef.current.whose !== now.whose) toldRef.current = now;
+    if (toldRef.current.marks === now.marks) return;
     const imdb = meta.id.startsWith("tt")
       ? meta.id
       : detail?.imdbId?.startsWith("tt")
@@ -2236,16 +2238,15 @@ function DetailContent({
         }
       }
       if (cancelled || !videos || videos.length === 0) return;
-      const { watched: localWatched, unwatched: localUnwatched } = manualEpisodeKeys(meta.id);
       const ok = await setEpisodesWatchedStremio(
         authKey,
         playMeta,
         cid,
         videos,
-        localWatched,
-        localUnwatched,
+        watched,
+        unwatched,
       );
-      if (ok && !cancelled) prevSeriesWatchedVerRef.current = seriesWatchedVer;
+      if (ok && !cancelled) toldRef.current = now;
     })();
     return () => {
       cancelled = true;

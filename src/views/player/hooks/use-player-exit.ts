@@ -8,6 +8,8 @@ import {
   streamMatchesEntry,
 } from "@/lib/playback-history";
 import type { PlayerBridge, PlayerSnapshot } from "@/lib/player/bridge";
+import { useJustCame } from "@/lib/player/just-came";
+import { playerLoadIdentity } from "@/lib/player/load-identity";
 import { getPlaybackPosition } from "@/lib/player/playback-clock";
 import { isPlaybackFinished } from "@/lib/player/playback-end";
 import { saveResumeMs } from "@/lib/resume";
@@ -69,11 +71,16 @@ export function usePlayerExit(params: {
   const { activeProfile } = useProfiles();
   const { settings } = useSettings();
   const finishRatio = watchedThreshold(settings, isAnimePlayback(src), 85) / 100;
+  const justCame = useJustCame(
+    playerLoadIdentity(src, src.url, season, episode),
+    activeProfile?.id,
+    snap.durationSec * finishRatio,
+  );
 
   const closePlayer = useCallback(async () => {
     await captureExitSnapshot();
     const pos = getPlaybackPosition();
-    if (Number.isFinite(pos) && pos > 0) {
+    if (!justCame && Number.isFinite(pos) && pos > 0) {
       // The autosave clears resume on completion; writing it again here would
       // resurrect a finished episode as resumable (and could beat newer
       // progress in ordering). Resume ownership stays with the autosave on a
@@ -122,6 +129,7 @@ export function usePlayerExit(params: {
   }, [
     captureExitSnapshot,
     finishRatio,
+    justCame,
     exitPlayback,
     src.meta.id,
     src.meta.name,

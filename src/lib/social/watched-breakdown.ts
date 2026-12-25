@@ -2,6 +2,7 @@ import { movieWatchedIds } from "@/lib/movie-watched";
 import { watchedFlagIds } from "@/lib/watched-flag";
 import { manualWatchedRawKeys } from "@/lib/manual-watched";
 import { playbackHistoryRawKeys } from "@/lib/playback-history";
+import { resumeRawEntries } from "@/lib/resume";
 import { freshWatchedIds } from "@/lib/stremio-watched-sync";
 import { library, type LibraryItem } from "@/lib/stremio";
 import { stremioMovieWatched } from "@/lib/stremio-watched";
@@ -131,19 +132,15 @@ export async function computeWatchedBreakdown(
     // ignore
   }
 
-  // 7. Include local resume times (harbor.resume) for watch time calculation
+  // 7. Include local resume times for watch time calculation
   try {
-    const raw = localStorage.getItem("harbor.resume");
-    if (raw) {
-      const parsed = JSON.parse(raw) as Record<string, { ms?: number }>;
-      for (const [key, entry] of Object.entries(parsed)) {
-        if (typeof entry?.ms !== "number" || entry.ms <= 0) continue;
-        const metaId = key.split("|")[0];
-        if (!metaId) continue;
-        if (!playbackMetaIds.has(metaId)) continue;
-        if (libraryTimedIds.has(metaId)) continue;
-        totalWatchMs += entry.ms;
-      }
+    for (const [key, entry] of Object.entries(resumeRawEntries())) {
+      if (typeof entry?.ms !== "number" || entry.ms <= 0) continue;
+      const metaId = key.split("|")[0];
+      if (!metaId) continue;
+      if (!playbackMetaIds.has(metaId)) continue;
+      if (libraryTimedIds.has(metaId)) continue;
+      totalWatchMs += entry.ms;
     }
   } catch {
     // ignore

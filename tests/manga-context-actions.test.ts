@@ -523,6 +523,9 @@ test("existing chapter downloader keeps provider headers, rejects unsupported pa
     written: string[] = [];
   const api = load("src/lib/manga-downloads.ts", {
     react: React,
+    "@/lib/durable-store": {
+      durableSetItem: (key: string, value: string) => localStorage.setItem(key, value),
+    },
     "@/lib/manga/api": { chapterPages: async () => urls },
     "./manga/upscale/download-policy": {
       getDownloadUpscalePolicy: () => ({ enabled: false, quality: "fast", autoDownload: true }),

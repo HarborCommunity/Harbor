@@ -1,3 +1,4 @@
+import { TitleLogo } from "@/components/title-logo";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { X } from "lucide-react";
 import { Play } from "@/components/icons/play-filled";
@@ -11,6 +12,7 @@ import { dedupeCwItems } from "@/lib/cw-dedupe";
 import { isCompletedMovieCheckpoint, reconcileCompletedMovies } from "@/lib/cw-movie-completion";
 import { sortCwFinal } from "@/lib/cw-order";
 import { useInViewport } from "@/lib/visibility";
+import { useStateOf } from "@/lib/use-state-of";
 import { anyProfileSharesStremioWith, useProfiles } from "@/lib/profiles";
 import { useHideAnime } from "@/lib/anime-hide";
 import { useHeroLogos } from "@/components/anime-hero/use-hero-logos";
@@ -129,9 +131,7 @@ export function useMobileCw(limit = 14, includeAdvanceSources = false): LibraryI
         (settings.cwSources.trakt || settings.cwSources.simkl || settings.cwSources.publicmetadb)),
     ),
   );
-  const [items, setItems] = useState<LibraryItem[]>(() =>
-    authKey && cloudKey === authKey ? cloudCache : [],
-  );
+  const [items, setItems] = useStateOf(authKey, cloudKey === authKey ? cloudCache : []);
   const [localVersion, setLocalVersion] = useState(0);
   const dismissVersion = useCwDismissVersion();
   const animeIdsVersion = useSyncExternalStore(subscribeAnimeCwIds, animeCwIdsVersion);
@@ -144,12 +144,10 @@ export function useMobileCw(limit = 14, includeAdvanceSources = false): LibraryI
     if (!authKey) {
       cloudKey = null;
       cloudCache = [];
-      setItems([]);
       markCwReady();
       return;
     }
-    if (cloudKey === authKey) setItems(cloudCache);
-    else resetCwReady();
+    if (cloudKey !== authKey) resetCwReady();
     let cancelled = false;
     library(authKey)
       .then((li) => {
@@ -433,12 +431,13 @@ function MobileCwCard({
           <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/5 to-black/15" />
           {logo && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-5 pb-7">
-              <img
+              <TitleLogo
                 src={logo}
                 alt=""
                 loading="lazy"
                 decoding="async"
                 className="max-h-[50%] w-auto max-w-[76%] object-contain drop-shadow-[0_2px_10px_rgba(0,0,0,0.6)]"
+                onDark
               />
             </div>
           )}

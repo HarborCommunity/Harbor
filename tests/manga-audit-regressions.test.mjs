@@ -153,6 +153,7 @@ test("offline validation rejects corrupt bytes and a valid but modified page", a
   try {
     const m = load("src/lib/manga-downloads.ts", {
       react: {},
+      "@/lib/durable-store": { durableSetItem: (k, v) => values.set(k, v) },
       "@/lib/manga/api": {},
       "@/lib/manga/sources/suwayomi/auth-registry": {},
       "./manga/plugins/adapter": {},
@@ -222,6 +223,7 @@ test("repair keeps healthy matching pages and refetches both corrupt and revised
   try {
     const m = load("src/lib/manga-downloads.ts", {
       react: {},
+      "@/lib/durable-store": { durableSetItem: (k, v) => values.set(k, v) },
       "@/lib/manga/api": {
         chapterPages: async (_id, refresh) => {
           refreshed = refresh;
@@ -345,6 +347,7 @@ test("completed chapter queues optional offline pre-upscale without delaying or 
   try {
     const m = load("src/lib/manga-downloads.ts", {
       react: {},
+      "@/lib/durable-store": { durableSetItem: (k, v) => values.set(k, v) },
       "@/lib/manga/api": { chapterPages: async () => ["https://fixture.invalid/page.png"] },
       "@/lib/manga/sources/suwayomi/auth-registry": {},
       "./manga/plugins/adapter": { pageHeadersFor: () => ({}) },

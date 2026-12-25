@@ -1,3 +1,4 @@
+import { TitleLogo } from "@/components/title-logo";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { meta as fetchMeta, narrowMediaType, type Meta } from "@/lib/cinemeta";
 import { useT } from "@/lib/i18n";
@@ -104,11 +105,12 @@ function KidsHeroCard({ meta, index, onOpen }: { meta: Meta; index: number; onOp
       )}
       <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
       {logo ? (
-        <img
+        <TitleLogo
           src={logo}
           alt={meta.name}
           draggable={false}
           className="absolute inset-x-3 bottom-3 mx-auto max-h-11 w-auto max-w-[86%] object-contain drop-shadow-[0_2px_9px_rgba(0,0,0,0.75)]"
+          onDark
         />
       ) : (
         <span className="absolute inset-x-2.5 bottom-2.5 line-clamp-2 text-center font-display text-[15px] font-semibold leading-tight text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.7)]">

@@ -1,3 +1,4 @@
+import { TitleLogo } from "@/components/title-logo";
 import { Play } from "@/components/icons/play-filled";
 import { useEffect, useRef, useState } from "react";
 import { PickCard } from "@/components/pick-card";
@@ -81,11 +82,12 @@ export function KidsDetailView({
 
         <div className="absolute inset-x-0 bottom-0 flex flex-col items-start gap-5 px-12 pb-9">
           {logo ? (
-            <img
+            <TitleLogo
+              keep={meta.id}
               src={logo}
               alt={meta.name}
               draggable={false}
-              className="max-h-32 w-auto max-w-[60%] object-contain drop-shadow-[0_4px_14px_rgba(0,0,0,0.5)]"
+              className="max-h-32 w-auto max-w-[60%] object-contain object-left rtl:object-right drop-shadow-[0_4px_14px_rgba(0,0,0,0.5)]"
             />
           ) : (
             <h1 className="font-display text-[clamp(34px,5vw,60px)] font-semibold leading-none tracking-tight text-white drop-shadow-[0_3px_12px_rgba(0,0,0,0.55)]">

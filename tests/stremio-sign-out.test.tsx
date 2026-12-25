@@ -22,14 +22,20 @@ const { isMovieWatchedLocal, setMovieWatchedLocal } = await import("@/lib/movie-
 const { dismissEpisodes, isDismissed } = await import("@/lib/new-episodes");
 const { readPlayback, savePlayback, subscribePlayback } = await import("@/lib/playback-history");
 const { useProfiles } = await import("@/lib/profiles");
-const { adoptRemoteResume, readResumeMs, saveResumeMs } = await import("@/lib/resume");
+const { adoptRemoteResume, readResumeMs, saveResumeBatch, saveResumeMs } =
+  await import("@/lib/resume");
 const { stremioSessionKey } = await import("@/lib/stremio-session");
 const { isWatchedFlagged, setWatchedFlag } = await import("@/lib/watched-flag");
-const { listWatchEvents, recordWatchEvent } = await import("@/lib/watch-events");
+const { listWatchEvents, recordWatchEvent, subscribeWatchEvents } =
+  await import("@/lib/watch-events");
 const { addToWatchlist, readLocalEntries, setWatchlistAggregate, watchlistAllIds } =
   await import("@/lib/watchlist");
 const { AccountProviderPanel } = await import("@/views/settings/account/account-provider-panel");
 const { StremioCard } = await import("@/views/settings/account/stremio-card");
+
+/** What the one who puts it onto the public page knows of. */
+let events = listWatchEvents();
+subscribeWatchEvents(() => (events = listWatchEvents()));
 
 /** What this PC keeps of a title: how it gets there, and whether it is seen. */
 const KEPT: Record<
@@ -72,7 +78,7 @@ const KEPT: Record<
   },
   statistics: {
     keep: (id) => recordWatchEvent({ id, type: "movie", name: id, at: Date.now() }),
-    seen: (id) => listWatchEvents().some((event) => event.id === id),
+    seen: (id) => events.some((event) => event.id === id),
   },
   "what was played": {
     keep: (id) => savePlayback(id, { infoHash: "a".repeat(40), title: id }),
@@ -268,7 +274,7 @@ test("what is watched while nobody is signed in stays, and what came later count
     ALL.filter((what) => what !== "episode marked"),
   );
   assert.deepEqual(
-    listWatchEvents().map((event) => event.id),
+    events.map((event) => event.id),
     [LATER, HERS],
   );
 });
@@ -323,12 +329,22 @@ test("a list that is full forgets the oldest first", async (t) => {
   );
 });
 
+test("the places that an account has brought go with it and come back with it", async (t) => {
+  const house = await home(t);
+  adoptRemoteResume(HERS, 600_000, Date.now());
+  assert.deepEqual(seen(HERS), ["where it was"]);
+  await house.signsOut();
+  assert.deepEqual(seen(HERS), []);
+  await house.signsIn("anna");
+  assert.deepEqual(seen(HERS), ["where it was"]);
+});
+
 test("everybody else keeps the resume points when somebody signs out", async (t) => {
   const house = await home(t, { ben: "his" });
   await house.benOpens();
   await house.watches(HIS);
   // One that came from another service, for all profiles.
-  adoptRemoteResume(LATER, 600_000, Date.now());
+  saveResumeBatch([{ id: LATER, ms: 600_000, source: "trakt" }]);
   await house.annaOpens();
   await house.watches(HERS);
   await house.signsOut();

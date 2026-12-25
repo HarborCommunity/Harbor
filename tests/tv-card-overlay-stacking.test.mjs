@@ -70,6 +70,7 @@ function renderCard({
       useEffect: () => {},
     },
     "react/jsx-runtime": runtime,
+    "@/components/title-logo": { TitleLogo: "img" },
     "@/lib/settings": {
       useSettings: () => ({ settings: { tvCardLogoPos: "bottomStart", tvCardOptions: {} } }),
     },

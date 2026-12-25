@@ -36,9 +36,12 @@ test("reconcileNuvioWatched passes profileIndex to setWatchedFlag and setMovieWa
 });
 
 test("detail page clears watched state on profile switch and isolates Nuvio profile slot", () => {
-  assert.match(detail, /setStremioWatched\(new Set\(\)\)/);
+  assert.match(
+    detail,
+    /\[stremioWatched, setStremioWatched\] = useStateOf<[^(]*\(viewer, new Set\(\)\)/,
+  );
   assert.match(detail, /harbor:nuvio-profile-changed/);
-  assert.match(detail, /profileTick/);
+  assert.match(detail, /const viewer = `\$\{profileTick\} \$\{authKey\} \$\{meta\.id\}`/);
 });
 
 test("useMarkSeason pushes and deletes watched items to Nuvio cloud for the active slot", () => {

@@ -15,6 +15,7 @@ import {
   type PlayerControlId,
   type ThemeId,
 } from "./player-chrome";
+import { durableSetItem } from "@/lib/durable-store";
 import { t } from "@/lib/i18n";
 
 export type LayoutProfile = {
@@ -147,7 +148,7 @@ function writeDb(db: ProfileDb): SaveResult {
   let json: string;
   try {
     json = JSON.stringify(db);
-  } catch (err) {
+  } catch {
     return { ok: false, error: t("Could not serialize profile (a value may be circular).") };
   }
   const bytes = json.length * 2;
@@ -162,7 +163,7 @@ function writeDb(db: ProfileDb): SaveResult {
     };
   }
   try {
-    localStorage.setItem(PROFILE_DB_KEY, json);
+    durableSetItem(PROFILE_DB_KEY, json);
     return { ok: true };
   } catch (err) {
     const name = err instanceof DOMException ? err.name : "";

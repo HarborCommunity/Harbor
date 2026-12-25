@@ -63,7 +63,11 @@ test("a large episode scan reads storage once and a fresh snapshot follows profi
   h.data.set("harbor.resume.private.v1.bob", '{"kitsu:12|s1e1":{"ms":120000,"t":200}}');
   h.data.set("harbor.manualwatched.v1.primary", '["kitsu:12|1|2"]');
   const cw = h.load("cw-profile");
-  const resume = h.load("resume", { "./cw-profile": cw, "./active-profile-id": h.profiles });
+  const resume = h.load("resume", {
+    "@/lib/storage-recovery": { setItemOrThrow: (key, value) => h.data.set(key, value) },
+    "./cw-profile": cw,
+    "./active-profile-id": h.profiles,
+  });
   const manual = h.load("manual-watched", {
     "./active-profile-id": h.profiles,
     "@/lib/render-cause": { noteNotify: () => {} },
@@ -127,11 +131,13 @@ test("selected profiles stay independent while watched state follows Stremio sha
       ],
     }),
   );
+  h.data.set("harbor.settings.shared", '{"cwPerProfile":true}');
   assert.equal(h.profiles.activeProfileId(), "alice");
   assert.equal(h.profiles.stremioProfileId(), "primary");
   assert.equal(h.profiles.primaryProfileId(), "primary");
   const resume = h.load("resume", {
-    "./cw-profile": { privateCwProfileId: () => "alice" },
+    "@/lib/storage-recovery": { setItemOrThrow: (key, value) => h.data.set(key, value) },
+    "./cw-profile": h.load("cw-profile"),
     "./active-profile-id": h.profiles,
   });
   resume.saveResumeMs(
@@ -185,7 +191,8 @@ test("reading legacy movie watches before roster initialization defers migration
 test("provider fallback remains cached and reacts to legacy settings and explicit overrides", () => {
   const h = harness();
   const resume = h.load("resume", {
-    "./cw-profile": { privateCwProfileId: () => null },
+    "@/lib/storage-recovery": { setItemOrThrow: (key, value) => h.data.set(key, value) },
+    "./cw-profile": h.load("cw-profile"),
     "./active-profile-id": h.profiles,
   });
   h.data.set("harbor.settings.shared", '{"theme":"dark"}');
@@ -214,7 +221,8 @@ test("resume and watched flags use the same provider when legacy settings disagr
   h.data.set("harbor.settings.shared", '{"accountProvider":"stremio"}');
   h.data.set("harbor.settings", '{"accountProvider":"nuvio"}');
   const resume = h.load("resume", {
-    "./cw-profile": { privateCwProfileId: () => null },
+    "@/lib/storage-recovery": { setItemOrThrow: (key, value) => h.data.set(key, value) },
+    "./cw-profile": h.load("cw-profile"),
     "./active-profile-id": h.profiles,
   });
   assert.equal(h.profiles.isNuvioProviderActive(), false);

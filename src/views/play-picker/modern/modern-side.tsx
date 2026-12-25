@@ -1,3 +1,4 @@
+import { TitleLogo } from "@/components/title-logo";
 import { Fragment, useMemo } from "react";
 import { bidiIsolate } from "@/lib/bidi";
 import type { Meta } from "@/lib/cinemeta";
@@ -75,11 +76,13 @@ export function ModernSide({
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/75 via-black/30 to-transparent"
               />
-              <img
+              <TitleLogo
+                keep={meta.id}
                 src={logo}
                 alt={meta.name}
                 draggable={false}
-                className="pointer-events-none absolute bottom-3 start-3.5 max-h-[32%] max-w-[58%] object-contain opacity-80"
+                className="pointer-events-none absolute bottom-3 start-3.5 max-h-[32%] max-w-[58%] object-contain object-left rtl:object-right opacity-80"
+                onDark
               />
             </>
           )}

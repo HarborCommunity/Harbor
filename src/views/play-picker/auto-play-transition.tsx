@@ -154,6 +154,7 @@ export function AutoPlayTransition({
       <div className="harbor-connecting-body relative flex h-full flex-col items-center justify-center gap-7 px-8 text-center">
         <LogoOrText
           logo={meta.logo ?? null}
+          onDark
           fallbackText={meta.name}
           imgClass="max-h-44 w-auto max-w-[72%] animate-loader-pulse object-contain drop-shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
           textClass="animate-loader-pulse font-display text-[64px] font-medium leading-[0.96] tracking-tight text-white drop-shadow-[0_18px_45px_rgba(0,0,0,0.7)]"

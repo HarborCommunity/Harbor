@@ -42,6 +42,7 @@ import { ANIME_CLOUD_ID, CLOUD_OK } from "@/lib/stremio";
 import { syncSeriesWatchedToStremio } from "@/lib/stremio-episode-watched";
 import { PLAYBACK_FINISH_RATIO, isPlaybackFinished } from "@/lib/player/playback-end";
 import { configuredWatchedThreshold, isAnimePlayback } from "@/lib/watched-threshold";
+import { useJustCame } from "@/lib/player/just-came";
 import { playerLoadIdentity } from "@/lib/player/load-identity";
 
 const TICK_MS = 4000;
@@ -79,7 +80,11 @@ type ResumeAutosaveParams = {
 };
 
 type ResumeSession = {
+  source: string;
   ownerId: string | undefined;
+  /** Whose the stores were when this began. */
+  person: string;
+  justCame: boolean;
   latest: ResumeAutosaveParams | null;
   ready: boolean;
   position: number;
@@ -142,12 +147,25 @@ export function useResumeAutosave(params: ResumeAutosaveParams) {
     () => ({ completed: false }),
     [ownerId, src.meta.id, season, episode],
   );
-  const session = useMemo<ResumeSession>(
-    () => ({ latest: null, ready: false, position: 0, lastSaved: 0, ownerId, refractViewing }),
-    [sourceIdentity, ownerId, refractViewing],
-  );
-  const activeSessionRef = useRef(session);
+  const activeSessionRef = useRef<ResumeSession>(null!);
+  const session = useMemo<ResumeSession>(() => {
+    const previous = activeSessionRef.current as ResumeSession | null;
+    return {
+      source: sourceIdentity,
+      latest: null,
+      // Somebody else goes on with what is playing: it does not load again before that.
+      ready: previous?.source === sourceIdentity && previous.ready,
+      position: 0,
+      lastSaved: 0,
+      ownerId,
+      person: activeScopedProfileId(),
+      justCame: false,
+      refractViewing,
+    };
+  }, [sourceIdentity, ownerId, refractViewing]);
   activeSessionRef.current = session;
+  const watchedRatio = thresholdPct == null ? PLAYBACK_FINISH_RATIO : thresholdPct / 100;
+  session.justCame = useJustCame(sourceIdentity, ownerId, snap.durationSec * watchedRatio);
   useEffect(() => {
     if (
       snap.status === "loading" ||
@@ -195,7 +213,7 @@ export function useResumeAutosave(params: ResumeAutosaveParams) {
   };
 
   const record = (current: ResumeSession, writeSource = true): void => {
-    if (!current.ready || !current.latest) return;
+    if (!current.ready || !current.latest || current.justCame) return;
     const {
       src: s,
       snap: sn,
@@ -215,6 +233,10 @@ export function useResumeAutosave(params: ResumeAutosaveParams) {
     const finishRatio = thresholdPct == null ? PLAYBACK_FINISH_RATIO : thresholdPct / 100;
     const syncRatio = thresholdPct == null ? SYNC_RATIO : thresholdPct / 100;
     const finished = isPlaybackFinished(sn, pos, finishRatio);
+    // Somebody else may be open by now. The place and the card are told whose they are, but all
+    // else, and with it that it is finished, would go to them.
+    const isOpen = activeScopedProfileId() === current.person;
+    if (!isOpen && finished) return;
     current.lastSaved = pos * 1000;
     const covered =
       s.episodeSpan && cs === s.episodeSpan.season
@@ -256,7 +278,7 @@ export function useResumeAutosave(params: ResumeAutosaveParams) {
     if (typeof cs === "number") setViewedSeason(id, cs);
     if (isExternalPlaylistId(id)) return;
     // Playback history is keyed by the raw season, like the picker, switcher and exit hook that read and clear it.
-    if (writeSource) {
+    if (writeSource && isOpen) {
       if (s.streamRef) {
         savePlayback(
           id,
@@ -371,7 +393,7 @@ export function useResumeAutosave(params: ResumeAutosaveParams) {
     // must put it back in Continue Watching even when the Stremio cloud write is skipped (e.g.
     // signed out). Clearing the local watched marker and tracking it locally yields an in-progress
     // item with flaggedWatched=0 that isCwMember accepts, independent of authKey.
-    const movieWasWatched = s.meta.type === "movie" && isMovieWatchedLocal(id);
+    const movieWasWatched = isOpen && s.meta.type === "movie" && isMovieWatchedLocal(id);
     const rewatchMovie =
       s.meta.type === "movie" &&
       sn.durationSec > 0 &&

@@ -5,6 +5,7 @@ import { listPager } from "../src/lib/list-pager.ts";
 import * as pageRows from "../src/lib/page-rows.ts";
 import * as progressiveRows from "../src/lib/progressive-rows.ts";
 import { recentFailures } from "../src/lib/recent-failures.ts";
+import { useStateOf } from "../src/lib/use-state-of.ts";
 import { evaluateModule, withDomPage } from "./helpers/module-dom.ts";
 
 type Title = { id: string; type: string; name: string; background?: string };
@@ -136,6 +137,7 @@ async function guestRows(
     },
     "@/lib/playback-history": { recentlyPlayed: () => new Set() },
     "@/lib/recent-failures": { recentFailures },
+    "@/lib/use-state-of": { useStateOf },
     "@/lib/black-and-white": { blackAndWhitePage: async () => [] },
     "@/lib/stremboxd/provider": { useLetterboxd: () => ({ isActive: false }) },
     "./movies/movie-specs": movieSpecs,

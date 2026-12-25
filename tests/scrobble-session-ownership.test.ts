@@ -1,6 +1,7 @@
 ﻿import assert from "node:assert/strict";
 import test from "node:test";
 import { hookHarness, flushPromises } from "./helpers/hook-harness.ts";
+import { hasSeenSome } from "../src/lib/player/just-came.ts";
 import { playerLoadIdentity } from "../src/lib/player/load-identity.ts";
 import { isPlaybackFinished, isEndPromptCompletion } from "../src/lib/player/playback-end.ts";
 
@@ -102,6 +103,7 @@ function nuvio() {
           return delayed;
         },
       },
+      "@/lib/player/just-came": { hasSeenSome },
       "@/lib/player/load-identity": { playerLoadIdentity },
       "@/lib/player/playback-clock": c.api,
       "@/lib/player/playback-end": { isEndPromptCompletion },
@@ -290,6 +292,25 @@ test("Nuvio resumes on a new profile after a fresh clock tick without a reload",
   f.release();
   await settle();
 });
+for (const [who, came, left] of [
+  ["only closes it", 300, 304],
+  ["comes for the credits", 950, 990],
+] as const)
+  test(`Nuvio counts nothing for a new profile that ${who}`, async () => {
+    const f = nuvio(),
+      a = source("tt100", 4);
+    load(f.h, f.c, a);
+    f.c.set(came);
+    f.switchAccount();
+    f.h.render({ src: a, snap: snapshot("playing", came) });
+    f.c.set(left);
+    for (const tick of f.w.intervals) tick();
+    f.h.unmount();
+    f.release();
+    await settle();
+    assert.deepEqual(f.calls, []);
+  });
+
 test("home-server failure preserves explicit completion below normal threshold and retries", async () => {
   const f = media(true),
     a = source("tt100", 1);

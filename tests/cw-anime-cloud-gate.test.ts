@@ -17,6 +17,7 @@ const cwHook = read("src/lib/continue-watching.ts");
 const mobileRow = read("src/views/mobile/mobile-cw-row.tsx");
 const shows = read("src/views/shows.tsx");
 const anime = read("src/views/anime.tsx");
+const animeLibrary = read("src/lib/use-anime-library.ts");
 const advance = read("src/views/home/hooks/use-cw-advance.ts");
 const resurface = read("src/lib/cw-resurface.ts");
 const anilistSync = read("src/lib/anilist/sync.ts");
@@ -117,7 +118,8 @@ test("anime room sources local CW entries", () => {
 
 test("home and anime room absorb legacy cloud anime items into local CW", () => {
   assert.match(home, /if \(!hideSharedCw && !isNuvioProvider\) absorbCloudAnimeCw\(view\);/);
-  assert.match(anime, /if \(!hideSharedCw\) absorbCloudAnimeCw\(li\);/);
+  assert.match(anime, /useAnimeLibrary\(authKey, hideSharedCw\)/);
+  assert.match(animeLibrary, /if \(!hideSharedCw\) absorbCloudAnimeCw\(held\);/);
   for (const source of [home, anime]) {
     assert.match(
       source,

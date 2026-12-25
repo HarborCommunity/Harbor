@@ -3,7 +3,6 @@ import { useAuth } from "@/lib/auth";
 import { anyProfileSharesStremioWith, useProfiles } from "@/lib/profiles";
 import { isNuvioProviderActive } from "@/lib/active-profile-id";
 import type { AddonRow } from "@/lib/addons";
-import { absorbCloudAnimeCw } from "@/lib/anime-cw-absorb";
 import { detectAnimeForCw, useDetectedAnimeVersion } from "@/lib/anime-detect";
 import { setExternalCwSources, useExternalCw } from "@/lib/feed/external-cw";
 import { isCwDismissed, useCwDismissVersion } from "@/lib/cw-dismiss";
@@ -30,9 +29,9 @@ import {
   isAnimeCwItem,
   isCwAdvanceSource,
   isCwMember,
-  library,
   type LibraryItem,
 } from "@/lib/stremio";
+import { useAnimeLibrary } from "@/lib/use-anime-library";
 import { useAnimeAddonRows } from "@/views/anime/use-anime-addon-rows";
 
 const CW_CAP = 20;
@@ -104,29 +103,8 @@ export function useBpAnimeCwBase(): BpAnimeCwBase {
   );
   const localCwVer = useSyncExternalStore(subscribeLocalCw, localCwVersion);
   const manualWatchedVer = useSyncExternalStore(subscribeManualWatched, manualWatchedVersion);
-  const [libItems, setLibItems] = useState<LibraryItem[]>([]);
+  const libItems = useAnimeLibrary(authKey, hideSharedCw);
   const addonRows = useAnimeAddonRows(authKey);
-
-  useEffect(() => {
-    if (!authKey) {
-      setLibItems([]);
-      return;
-    }
-    const load = () => {
-      library(authKey)
-        .then((li) => {
-          setLibItems(li);
-          if (!hideSharedCw) absorbCloudAnimeCw(li);
-        })
-        .catch(() => setLibItems([]));
-    };
-    load();
-    const refresh = () => {
-      if (document.visibilityState === "visible") load();
-    };
-    window.addEventListener("focus", refresh);
-    return () => window.removeEventListener("focus", refresh);
-  }, [authKey, hideSharedCw]);
 
   const localAnimeCw = useMemo<LibraryItem[]>(() => {
     void localCwVer;

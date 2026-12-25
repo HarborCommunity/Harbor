@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { setItemOrThrow } from "@/lib/storage-recovery";
 
 // localStorage keys (and their `<key>.<profile>` or `<key>:<profile>` variants) also kept in user-data.json.
 export const DURABLE_PREFIXES = [
@@ -25,6 +26,16 @@ export const DURABLE_PREFIXES = [
   "harbor.localcw.private.v1",
   "harbor.library.local.removed.v1",
   "harbor.hiddenepisodes.v1",
+  // Films and titles marked watched, who in the house has watched what, and cards that were put away.
+  "harbor.moviewatched.v1",
+  "harbor.watchedFlag.v1",
+  "harbor.watchedby.v1",
+  "harbor.cw.dismissed.v1",
+  "harbor.cw.dismissed.private.v1",
+  "harbor.newEpisodes.dismissed",
+  // Where each person has stopped (not harbor.resume, which the trackers fill again).
+  "harbor.resume.v1",
+  "harbor.resume.private.v1",
   // Your ratings (harbor.ratings.of.<profile>.<account>, before that harbor.ratings.v1 and harbor.ratings.<profile>)
   // and their import receipts.
   "harbor.ratings",
@@ -35,6 +46,20 @@ export const DURABLE_PREFIXES = [
   "harbor.mangabookmarks.v1",
   "harbor.ebook.bookmarks.v1",
   "harbor.ebook.annotations.v1",
+  // The eBook library, and what only its record knows of manga pages on the disk. Sources of both stay local:
+  // their address can hold a login.
+  "harbor.ebook.library.v1",
+  "harbor.ebook.favorites.v1",
+  "harbor.ebook.read-later.v1",
+  "harbor.ebook.tracking.v1",
+  "harbor.ebook.local-details.v1",
+  "harbor.manga.downloads.v1",
+  "harbor.manga.downloads.meta.v1",
+  "harbor.manga.downloads.dir.v1",
+  // The queue, release reminders and favorite teams.
+  "harbor.queue.v2",
+  "harbor.reminders.v1",
+  "harbor.sports.favourites.v1",
   // Saved games, keyed harbor.games.saved.v1:<profile>.
   "harbor.games.saved.v1",
   // Games library choices per profile: collections, Steam imports, pins and covers, custom games and notes.
@@ -43,11 +68,15 @@ export const DURABLE_PREFIXES = [
   "harbor.games.presentation.v1",
   "harbor.games.custom.v1",
   "harbor.games.notes.v1",
+  "harbor.games.save-folders.v1",
   // Installed addons (manifests slimmed), the disabled set and the display order.
   "harbor.installed-addons",
   "harbor.addons.disabled",
   "harbor.addonOrder",
-  // Live TV favorites, pinned channels and per-playlist group and country choices.
+  // Live TV playlists (logins stay in secrets.json), favorites, pinned channels, guides chosen by hand and
+  // per-playlist group and country choices.
+  "harbor.iptv.playlists.v1",
+  "harbor.iptv.epgmap.v1",
   "harbor.iptv.favorites.v2",
   "harbor.iptv.pins.v1",
   "harbor.iptv.groupPrefs.v1",
@@ -55,10 +84,17 @@ export const DURABLE_PREFIXES = [
   // Sports reminders and streams attached to leagues or games.
   "harbor.sports.reminders.v1",
   "harbor.sports.sources.v1",
-  // Discovery queue saves and blocks (not the snoozes).
+  // Discovery queue saves and blocks (not the snoozes), votes, and the taste learned from them.
+  "harbor.feed-prefs.v2",
+  "harbor.discover.v1",
   "harbor.feed.saved",
   "harbor.feed.blocked",
-  // Layout and presets: pinned catalogs, detail sections, subtitle presets, hover styles, music EQ.
+  // Layout and presets: rows of a page, pinned catalogs, detail sections, player layouts, stream badges, subtitle
+  // presets, hover styles, music EQ.
+  "harbor.pageRows",
+  "harbor.pagecollrows.v1",
+  "harbor.player.chrome.profiles.v1",
+  "harbor.streamBadges.v1",
   "harbor.pinnedcatalogs.v1",
   "harbor.detailLayout",
   // Episode heatmap preferences apply to every series and must survive app restarts.
@@ -137,9 +173,9 @@ export function syncDurableStore(): void {
   }, delay);
 }
 
-/** localStorage.setItem for a durable key; throws like setItem when storage refuses the value. */
+/** Writes a durable key. Caches make room for it; throws when that is not enough. */
 export function durableSetItem(key: string, value: string): void {
-  localStorage.setItem(key, value);
+  setItemOrThrow(key, value);
   syncDurableStore();
 }
 

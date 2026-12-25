@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { TitleLogo } from "@/components/title-logo";
 import type { Meta } from "@/lib/cinemeta";
 import type { TmdbDetail } from "@/lib/providers/tmdb/tmdb-details";
 import { useProxiedImageSrc } from "@/lib/remote-image-proxy";
@@ -74,6 +75,7 @@ export function BpSpotlight(_props: { phase?: BpPagePhase }) {
     };
   }, [meta, detail, facts, badges, heroLogo]);
 
+  const [badLogo, setBadLogo] = useState<string | null>(null);
   const { shown, on } = useBpCopyGate(subject, `card:${meta?.id ?? ""}`);
 
   if (!shown) return <div data-bp-hero-box className={HERO_H} />;
@@ -104,28 +106,20 @@ export function BpSpotlight(_props: { phase?: BpPagePhase }) {
           />
         )}
 
-        {logo ? (
-          <>
-            <img
-              src={logo}
-              alt=""
-              onError={(e) => {
-                e.currentTarget.style.display = "none";
-                const h = e.currentTarget.nextElementSibling;
-                if (h instanceof HTMLElement) h.removeAttribute("hidden");
-              }}
-              // This block is keyed on the promoted title, so the logo is a fresh
-              // element on every title change and its decode would otherwise land
-              // synchronously in the frame that mounts it, beside the backdrop
-              // commit and the copy fade.
-              decoding="async"
-              data-bp-hero-logo
-              className="max-h-[clamp(104px,16.2vh,188px)] w-auto max-w-[min(32vw,380px)] self-start object-contain drop-shadow-[0_5px_22px_rgba(0,0,0,0.7)]"
-            />
-            <h1 hidden data-bp-hero-title className={`${TITLE} ${COPY_W}`}>
-              {shown.meta.name}
-            </h1>
-          </>
+        {logo && logo !== badLogo ? (
+          <TitleLogo
+            keep={shown.meta.id}
+            src={logo}
+            alt={shown.meta.name}
+            onError={() => setBadLogo(logo)}
+            // This block is keyed on the promoted title, so the logo is a fresh
+            // element on every title change and its decode would otherwise land
+            // synchronously in the frame that mounts it, beside the backdrop
+            // commit and the copy fade.
+            decoding="async"
+            data-bp-hero-logo
+            className="max-h-[clamp(104px,16.2vh,188px)] w-auto max-w-[min(32vw,380px)] self-start object-contain object-left rtl:object-right drop-shadow-[0_5px_22px_rgba(0,0,0,0.7)]"
+          />
         ) : (
           <h1 data-bp-hero-title className={`${TITLE} ${COPY_W}`}>
             {shown.meta.name}

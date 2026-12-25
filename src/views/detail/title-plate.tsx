@@ -1,3 +1,4 @@
+import { TitleLogo } from "@/components/title-logo";
 import { useEffect, useRef, useState } from "react";
 
 function LogoLayer({
@@ -11,22 +12,15 @@ function LogoLayer({
   onReady: () => void;
   onFailed: () => void;
 }) {
-  const [loaded, setLoaded] = useState(false);
-  const done = () => {
-    setLoaded(true);
-    onReady();
-  };
   return (
-    <img
+    <TitleLogo
       src={url}
       alt={title}
       decoding="async"
-      ref={(el) => {
-        if (el?.complete && el.naturalWidth > 0) done();
-      }}
-      onLoad={done}
+      onLoad={onReady}
       onError={onFailed}
-      className={`absolute bottom-0 start-0 max-h-[124px] w-auto max-w-[440px] object-contain object-left rtl:object-right drop-shadow-[0_6px_24px_rgba(0,0,0,0.45)] transition-opacity duration-500 ${loaded ? "opacity-100" : "opacity-0"}`}
+      fade="500ms cubic-bezier(0.4, 0, 0.2, 1)"
+      className="absolute bottom-0 start-0 max-h-[124px] w-auto max-w-[440px] object-contain object-left rtl:object-right drop-shadow-[0_6px_24px_rgba(0,0,0,0.45)]"
     />
   );
 }

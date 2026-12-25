@@ -1,3 +1,4 @@
+import { TitleLogo } from "@/components/title-logo";
 import { PlayedLastBadge } from "./played-last-badge";
 import { Check, Download, Zap } from "lucide-react";
 import { Flag } from "@/components/flag";
@@ -122,11 +123,13 @@ export function PrimaryCard({
                 aria-hidden
                 className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/75 via-black/30 to-transparent"
               />
-              <img
+              <TitleLogo
+                keep={meta.id}
                 src={meta.logo}
                 alt={meta.name}
-                className="pointer-events-none absolute bottom-3 start-3.5 max-h-[26%] max-w-[58%] object-contain opacity-70 drop-shadow-[0_4px_18px_rgba(0,0,0,0.7)]"
+                className="pointer-events-none absolute bottom-3 start-3.5 max-h-[26%] max-w-[58%] object-contain object-left rtl:object-right opacity-70 drop-shadow-[0_4px_18px_rgba(0,0,0,0.7)]"
                 draggable={false}
+                onDark
               />
             </>
           )}

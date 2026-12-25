@@ -6,6 +6,7 @@ import { watchedThresholdForId } from "@/lib/watched-threshold";
 const KEY = "harbor.trakt.pendingstops.v1";
 import { activeProfileId } from "@/lib/active-profile-id";
 import { sendingInTurn } from "@/lib/send-waiting";
+import { setItemWithRecovery } from "@/lib/storage-recovery";
 
 function storageKey(): string {
   return `${KEY}.${activeProfileId()}`;
@@ -91,7 +92,7 @@ function loadOwn(): PendingStop[] {
 
 function save(list: PendingStop[]): void {
   try {
-    localStorage.setItem(storageKey(), JSON.stringify(list.slice(0, MAX)));
+    setItemWithRecovery(storageKey(), JSON.stringify(list.slice(0, MAX)));
   } catch {
     /* ignore */
   }

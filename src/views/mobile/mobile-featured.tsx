@@ -1,3 +1,4 @@
+import { TitleLogo } from "@/components/title-logo";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Meta } from "@/lib/cinemeta";
 import { useSettings } from "@/lib/settings";
@@ -178,12 +179,14 @@ function FeaturedCard({
       </div>
       <div className="absolute inset-x-0 bottom-0 flex flex-col gap-2.5 p-5">
         {logo ? (
-          <img
+          <TitleLogo
+            keep={meta.id}
             src={logo}
             alt={meta.name}
             loading="lazy"
             decoding="async"
-            className="max-h-[64px] max-w-[80%] object-contain object-left drop-shadow-[0_2px_14px_rgba(0,0,0,0.7)]"
+            className="max-h-[64px] max-w-[80%] object-contain object-left rtl:object-right drop-shadow-[0_2px_14px_rgba(0,0,0,0.7)]"
+            onDark
           />
         ) : (
           <h3 className="font-display text-[26px] font-medium leading-[1.05] tracking-tight text-white drop-shadow-[0_2px_14px_rgba(0,0,0,0.7)]">

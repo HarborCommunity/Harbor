@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
+import type { ReactNode } from "react";
 import { turns } from "./helpers/flaky-service.ts";
 import { openHarbor, openWithNuvio } from "./helpers/harbor-page.tsx";
 import { nuvioFamily } from "./helpers/nuvio-family.ts";
 import { act } from "./helpers/picker-dom.tsx";
+import { wholePage } from "./helpers/whole-page.tsx";
 import { settle } from "./helpers/window-keys.tsx";
 
 const { HarborAvatarSync } = await import("@/components/harbor-avatar-sync");
@@ -15,10 +17,12 @@ const { useProfiles } = await import("@/lib/profiles");
 const { SettingsProfileBridge } = await import("@/lib/settings-profile-bridge");
 const { saveFeaturedLists } = await import("@/lib/social/featured-lists");
 const { syncProfileStats } = await import("@/lib/social/stats-sync");
+const { useActivitySync } = await import("@/lib/social/use-activity-sync");
 const { useFeaturedListsSync } = await import("@/lib/social/use-featured-sync");
 const { recordOwnSharing } = await import("@/lib/social/watch-sharing");
 const { reloadSession } = await import("@/lib/theme-auth");
 const { useTogether } = await import("@/lib/together/provider");
+const { recordWatchEvent } = await import("@/lib/watch-events");
 
 type Page = { alias: string; photo: string | null; [part: string]: unknown };
 type Now = { profiles: ReturnType<typeof useProfiles>; party: ReturnType<typeof useTogether> };
@@ -26,7 +30,7 @@ type Now = { profiles: ReturnType<typeof useProfiles>; party: ReturnType<typeof 
 const session = (id: string) => ({ token: id, user: { id, username: id, handle: id } });
 
 /** What Harbor always runs for the public page of whoever is open. */
-function ownPage(tell: (now: Now) => void) {
+function ownPage(tell: (now: Now) => void, more?: ReactNode) {
   function Watched() {
     useFeaturedListsSync();
     tell({ profiles: useProfiles(), party: useTogether() });
@@ -39,6 +43,7 @@ function ownPage(tell: (now: Now) => void) {
       <HarborAvatarSync />
       <HarborNameSync />
       <Watched />
+      {more}
     </>
   );
 }
@@ -46,9 +51,9 @@ function ownPage(tell: (now: Now) => void) {
 /**
  * Two is open, and has a photo and own settings. One is the first profile, without a photo. Each
  * has a Harbor account, whose public page has another name than the profile here. `account`: the
- * one that One uses.
+ * one that One uses. `more` runs in Harbor too.
  */
-async function twoPeople(t: TestContext, account = "one") {
+async function twoPeople(t: TestContext, account = "one", more?: ReactNode) {
   const pages: Record<string, Page> = {
     one: { alias: "Captain One", photo: null },
     two: { alias: "Captain Two", photo: null },
@@ -57,14 +62,14 @@ async function twoPeople(t: TestContext, account = "one") {
   let held: { part: string; arrived: Promise<void> } | undefined;
   const stremio = { answers: true };
   const view = await openHarbor(
-    ownPage((seen) => (now = seen)),
+    ownPage((seen) => (now = seen), more),
     () => {
       const profile = { color: "#aa0000", passwordHash: null, hideContent: null, createdAt: 1 };
       const profiles = [
         { ...profile, id: "p-one", name: "One", avatar: null, isPrimary: true },
         { ...profile, id: "p-two", name: "Two", avatar: "https://a.test/2.png", isPrimary: false },
       ];
-      Object.assign(profiles[1], { settingsLinked: false });
+      Object.assign(profiles[1], { settingsLinked: false, shareStremioWith: null });
       const settings = { profilePromptInterval: "never", tmdbKey: "made-up" };
       const stored = {
         "harbor.profiles.v1": { profiles, activeId: "p-two" },
@@ -89,6 +94,10 @@ async function twoPeople(t: TestContext, account = "one") {
           return Response.json({ result: [] });
         if (!who || !at) return new Response("", { status: 503 });
         if (at === "/u/me/stats") pages[who].stats = JSON.parse(String(init!.body));
+        else if (at === "/activity")
+          pages[who].activity = JSON.parse(String(init!.body)).items.map(
+            (item: { title: string }) => item.title,
+          );
         else if (at.startsWith("/u/")) return Response.json(pages[at.slice(3)]);
         if (at === "/me/profile") Object.assign(pages[who], JSON.parse(String(init!.body)));
         if (at === "/profile/avatar") pages[who].photo = `of ${now.profiles.activeProfile!.name}`;
@@ -112,7 +121,12 @@ async function twoPeople(t: TestContext, account = "one") {
       });
   };
   const open = (id: string) => act(() => void now.profiles.selectProfile(id));
-  return { pages, stremio, late, open, now: () => now, restart: view.restart };
+  /** Somebody lets others see what they watch. */
+  const shares = (handle: string) =>
+    act(() =>
+      assert.ok(recordOwnSharing({ isOwner: true, handle, shareActivity: true, private: false })),
+    );
+  return { pages, stremio, late, open, shares, now: () => now, restart: view.restart };
 }
 
 const REMOVED: Record<string, (home: Awaited<ReturnType<typeof twoPeople>>) => void> = {
@@ -255,9 +269,7 @@ test("a list that somebody changed goes to their own public page only", async (t
 
 test("the numbers of somebody go to their own public page, and only when they are all there", async (t) => {
   const home = await twoPeople(t);
-  const shares = (handle: string) =>
-    recordOwnSharing({ isOwner: true, handle, shareActivity: true, private: false });
-  assert.ok(shares("two"));
+  await home.shares("two");
   home.stremio.answers = false;
   await act(() => syncProfileStats("made-up", 3));
   assert.deepEqual(home.pages.two.stats, { mangaRead: 3 });
@@ -269,9 +281,26 @@ test("the numbers of somebody go to their own public page, and only when they ar
   const arrive = home.late();
   const sent = syncProfileStats("made-up", 4);
   await home.open("p-one");
-  assert.ok(shares("one"));
+  await home.shares("one");
   await arrive();
   await sent;
   const manga = ["one", "two"].map((who) => home.pages[who].stats as { mangaRead: number });
   assert.deepEqual([manga[0], manga[1].mangaRead], [undefined, 3]);
+});
+
+function Activity() {
+  useActivitySync();
+  return null;
+}
+
+test("what somebody has watched goes onto their own public page only", async (t) => {
+  const home = await twoPeople(t, "one", wholePage(<Activity />));
+  await act(() => recordWatchEvent({ id: "tt1", type: "movie", name: "A film", at: Date.now() }));
+  await home.shares("two");
+  await settle(3000);
+  assert.deepEqual(home.pages.two.activity, ["A film"]);
+  await home.open("p-one");
+  await home.shares("one");
+  await settle(3000);
+  assert.deepEqual(home.pages.one.activity, []);
 });

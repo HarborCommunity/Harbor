@@ -1,3 +1,4 @@
+import { TitleLogo } from "@/components/title-logo";
 import { Text } from "lucide-react";
 import type { Meta } from "@/lib/cinemeta";
 import type { LibraryItem } from "@/lib/stremio";
@@ -62,11 +63,12 @@ export function BpDetailHero({
   return (
     <div className="relative flex min-h-[clamp(420px,58vh,760px)] flex-col justify-end px-[var(--bp-gutter)] pb-[clamp(16px,2.2vh,38px)] [animation:bp-rise_var(--bp-dur-slow)_var(--bp-ease)_both] motion-reduce:[animation:none]">
       {logo ? (
-        <img
+        <TitleLogo
+          keep={meta.id}
           src={logo}
           alt={meta.name}
           data-bp-detail-logo
-          className="max-h-[clamp(107px,16.7vh,160px)] w-auto max-w-[min(28vw,320px)] self-start object-contain drop-shadow-[0_5px_22px_rgba(0,0,0,0.7)]"
+          className="max-h-[clamp(107px,16.7vh,160px)] w-auto max-w-[min(28vw,320px)] self-start object-contain object-left rtl:object-right drop-shadow-[0_5px_22px_rgba(0,0,0,0.7)]"
         />
       ) : (
         <h1 className="line-clamp-2 max-w-[min(36vw,410px)] font-display text-[clamp(52px,8.1vh,84px)] font-semibold leading-[1.06] tracking-[-0.028em] text-ink">
