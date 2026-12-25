@@ -30,7 +30,8 @@ Object.assign(globalThis, {
 });
 
 // Load after the DOM globals exist; the navigation module touches them on import.
-const { useKeyboardNavigation } = await import("../src/lib/keyboard-navigation.ts");
+const { settleFocusAfterPress, useKeyboardNavigation } =
+  await import("../src/lib/keyboard-navigation.ts");
 const { registerChatHistoryDismiss, dismissChatHistory } =
   await import("../src/lib/together/chat-history-dismiss.ts");
 
@@ -128,6 +129,41 @@ test("remote Select can reveal the transport without activating it or stealing t
     assert.deepEqual(pageErrors, []);
   } finally {
     field.remove();
+    await act(async () => root.unmount());
+  }
+});
+
+test("Android's Back, which is no key press, gives a page that dropped the highlight a new one", async () => {
+  const rect = { x: 9, y: 9, left: 9, top: 9, right: 99, bottom: 49, width: 90, height: 40 };
+  const proto = dom.window.HTMLElement.prototype;
+  const { getBoundingClientRect, getClientRects } = proto;
+  Object.assign(proto, {
+    getBoundingClientRect: () => rect,
+    getClientRects: () => [rect],
+    scrollIntoView: () => {},
+  });
+  let leave = () => {};
+  function Page() {
+    const [setup, setSetup] = React.useState(true);
+    leave = () => setSetup(false);
+    useKeyboardNavigation({});
+    return <main>{setup ? <button key="a">Back</button> : <button key="b">Set up</button>}</main>;
+  }
+  const root = createRoot(document.getElementById("root")!);
+  await act(async () => root.render(<Page />));
+  try {
+    pressEscape(false);
+    document.querySelector("button")!.focus();
+    await act(async () => {
+      settleFocusAfterPress();
+      leave();
+    });
+    assert.equal(document.activeElement, document.body);
+    await act(async () => new Promise<void>((done) => setTimeout(done, 800)));
+    assert.equal(document.activeElement?.textContent, "Set up");
+    assert.deepEqual(pageErrors, []);
+  } finally {
+    Object.assign(proto, { getBoundingClientRect, getClientRects });
     await act(async () => root.unmount());
   }
 });

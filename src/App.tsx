@@ -222,6 +222,7 @@ import {
   endTvPageReturn,
   focusTvPageReturn,
   setTvPage,
+  settleFocusAfterPress,
   tvPageReturning,
   isVisible,
 } from "@/lib/keyboard-navigation";
@@ -1272,6 +1273,8 @@ function Shell({ onReady }: { onReady?: () => void }) {
         if (bpBack || (bigPicture && document.querySelector("[data-bp-player-surface]")))
           void import("@/views/big-picture/bp-back").then(({ runBpBack }) => runBpBack());
         else {
+          // Android's Back is not a key press, so nothing else checks where the highlight went.
+          settleFocusAfterPress();
           const leave = () => {
             if (searchOpen) setSearchOpen(false);
             else requestAppBack(canGoBack || hasBackHandlers(), goBack);

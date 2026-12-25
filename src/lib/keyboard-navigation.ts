@@ -780,7 +780,7 @@ let settleTimers: number[] = [];
  * just opened gets it, closing one gives it back to the control that opened it,
  * and a page that dropped it gets it on its main control.
  */
-function settleFocusAfterPress(): void {
+export function settleFocusAfterPress(): void {
   if (!navEnabled || !hasTvNavigationIntent || inputModality !== "keys") return;
   const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const before = topBackLayer();
