@@ -57,6 +57,8 @@ const BESIDE = [
   "harbor.mal.authorization.v1",
   "harbor.manga.suwayomi.servers.v1",
   "harbor.letterboxd.session.v1",
+  "harbor.theme-uploads.v1",
+  "harbor.bundle-uploads.v1",
 ];
 const KEYS = "harbor.settings-secrets.v1.shared";
 const PLAIN = "harbor.queue.v1";
@@ -207,6 +209,54 @@ test("addresses with a login stay out: of channels, of manga servers and of down
   const whole = (await file()).backup.data;
   assert.deepEqual(JSON.parse(whole["harbor.iptv.favorites.v2"]), [favorite, free]);
   assert.deepEqual(JSON.parse(whole["harbor.manga.sources.v1"]), manga);
+});
+
+test("an address with a login stays out wherever it is, and the rest stays as it was", async () => {
+  signedIn();
+  const stream = "http://tv.example/live/let-me-in/let-me-in/1.ts";
+  const stat = { id: "xt::1", name: "News", url: stream, sourceId: "xt", count: 3 };
+  localStorage.setItem("harbor.iptv.stats.v1", JSON.stringify({ "xt::1": stat }));
+  const cover = "http://music.example/rest/getCoverArt?u=anna&t=let-me-in&s=let-me-in&id=1";
+  const open = "http://covers.example/1.jpg?size=300";
+  const track = (artwork: string) => ({ id: "1", title: "Song", artwork });
+  const music = { track: track(cover), next: [track(open)] };
+  localStorage.setItem("harbor.music.session.v1", JSON.stringify(music));
+  const plex = { [`${open}&X-Plex-Token=let-me-in`]: 1, [open]: 2 };
+  localStorage.setItem("harbor.made-up-cache.v1", JSON.stringify(plex));
+  const subtitle = (source: string) => ({ source, lang: "en", updatedAt: 1 });
+  const subtitles = {
+    a: subtitle("https://addon.example/key=let-me-in/subtitles/1.srt"),
+    b: subtitle("C:/subtitles/1.srt"),
+  };
+  localStorage.setItem("harbor.subtitle.memory.v1", JSON.stringify(subtitles));
+  const poster = "https://posters.example/let-me-in/{imdb}.jpg";
+  const style = "https://a.example/?key=1 is where I got this";
+  localStorage.setItem(
+    "harbor.settings",
+    JSON.stringify({ posterBaseUrl: poster, customCss: style }),
+  );
+  const site = (id: string, headers: object) => ({ id, baseUrl: "https://site.example", headers });
+  const sites = [
+    site("mine", { Cookie: "session=let-me-in" }),
+    site("open", { Referer: "https://site.example" }),
+  ];
+  localStorage.setItem("harbor.manga.sources.v1", JSON.stringify(sites));
+  const { text, backup } = await file(without());
+  assert.equal(text.includes("let-me-in"), false);
+  const has = (key: string) => JSON.parse(backup.data[key]);
+  assert.deepEqual(has("harbor.iptv.stats.v1"), { "xt::1": { ...stat, url: "" } });
+  assert.deepEqual(has("harbor.music.session.v1"), { track: track(""), next: [track(open)] });
+  assert.deepEqual(has("harbor.made-up-cache.v1"), { [open]: 2 });
+  assert.deepEqual(has("harbor.subtitle.memory.v1"), { a: subtitle(""), b: subtitles.b });
+  assert.equal(has("harbor.settings").customCss, style);
+  assert.deepEqual(has("harbor.manga.sources.v1"), [sites[1]]);
+  const whole = (await file()).backup.data;
+  assert.deepEqual(JSON.parse(whole["harbor.music.session.v1"]), music);
+  assert.deepEqual(JSON.parse(whole["harbor.subtitle.memory.v1"]), subtitles);
+  const paid = { ...stat, url: "http://tv.example/list?username=anna&password=let-me-in" };
+  localStorage.setItem("harbor.iptv.stats.v1", JSON.stringify({ "xt::1": paid }));
+  const tv = (await file(["iptv", "iptvCredentials"])).backup.data;
+  assert.deepEqual(JSON.parse(tv["harbor.iptv.stats.v1"]), { "xt::1": paid });
 });
 
 test("a backup of one part does not name the people of the house", async () => {

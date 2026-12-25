@@ -72,13 +72,7 @@ export const BACKUP_SECTIONS: readonly BackupSection[] = [
     key: "theme",
     label: "Theme & backgrounds",
     description: "Your chosen theme, custom themes, uploaded fonts, and the background image.",
-    patterns: [
-      "harbor.theme",
-      THEMES_KEY,
-      "harbor.theme-uploads.v1",
-      "harbor.theme-client-id",
-      "harbor.theme-unseen.v1",
-    ],
+    patterns: ["harbor.theme", THEMES_KEY, "harbor.theme-client-id", "harbor.theme-unseen.v1"],
   },
   {
     key: "homeLayout",
@@ -135,6 +129,9 @@ export const BACKUP_SECTIONS: readonly BackupSection[] = [
       "harbor.spotify.",
       "harbor.subsonic.",
       "harbor.theme-session",
+      // With what is in there an uploaded theme or bundle can be changed and deleted.
+      "harbor.theme-uploads.v1",
+      "harbor.bundle-uploads.v1",
       "harbor.nuvio.state",
       "harbor.nuvio.pin_cache.",
       "harbor.mal.authorization.v1",
@@ -330,6 +327,22 @@ const isSecretUrl = (v: unknown) =>
 
 type Stored = Record<string, unknown>;
 
+/** A whole address with a login in it. Subsonic and Plex have their own names for theirs. */
+const isLoginUrl = (text: string) =>
+  /^[a-z][a-z0-9+.-]*:\/\/\S+$/i.test(text) &&
+  (isSecretUrl(text) || /\/rest\/[^?]*\?(?:.*&)?u=/i.test(text) || /[?&]x-plex-token=/i.test(text));
+
+function withoutLoginUrls(value: unknown): unknown {
+  if (typeof value === "string") return isLoginUrl(value) ? "" : value;
+  if (Array.isArray(value)) return value.map(withoutLoginUrls);
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([key]) => !isLoginUrl(key))
+      .map(([key, inner]) => [key, withoutLoginUrls(inner)]),
+  );
+}
+
 /** Changes the stored list or set; what cannot be read goes, as nobody knows what is in it. */
 function rewrite(data: Record<string, string>, key: string, change: (value: never) => unknown) {
   if (data[key] == null) return;
@@ -342,12 +355,25 @@ function rewrite(data: Record<string, string>, key: string, change: (value: neve
 }
 
 /** Takes the sign-ins out of what is not one itself, for a file without the sign-ins. */
-function leaveSignInsOut(data: Record<string, string>): void {
+function leaveSignInsOut(data: Record<string, string>, chosen: Set<BackupSectionKey>): void {
   for (const key of Object.keys(data)) {
-    if (isSettingsBackupBlob(key)) rewrite(data, key, (blob: Stored) => stripSecrets(blob, true));
+    if (!isSettingsKey(key)) continue;
+    rewrite(data, key, (blob: Stored) => {
+      if (!blob || typeof blob !== "object") return blob;
+      const { posterBaseUrl } = blob;
+      // The address of a poster service often has the key in its path, where nobody can tell it.
+      const poster = posterBaseUrl && isConfigured(posterBaseUrl) ? { posterBaseUrl: "" } : {};
+      return stripSecrets({ ...blob, ...poster }, true);
+    });
   }
+  const openHeader =
+    /^(?:accept(?:-.*)?|content-type|origin|referer|user-agent|x-requested-with)$/i;
   const openOnly = (sources: Stored[]) =>
-    sources.filter((source) => !Object.values(source).some(isSecretUrl));
+    sources.filter(
+      (source) =>
+        !Object.values(source).some(isSecretUrl) &&
+        Object.keys(source.headers ?? {}).every((name) => openHeader.test(name)),
+    );
   rewrite(data, "harbor.manga.sources.v1", openOnly);
   rewrite(data, "harbor.ebook.sources.v1", openOnly);
   rewrite(data, "harbor.novel.sources.v1", openOnly);
@@ -356,6 +382,14 @@ function leaveSignInsOut(data: Record<string, string>): void {
     items.map((item) => ({ ...item, url: "" })),
   );
   rewrite(data, "harbor.sports.sources.v1", (kept: Stored) => ({ ...kept, streams: {} }));
+  // Covers of music, caches and what else keeps an address as it got it.
+  for (const [key, text] of Object.entries(data)) {
+    const section = sectionOf(key);
+    const warned = BACKUP_SECTIONS.find((one) => one.key === section)?.warning;
+    if (warned || (section === "iptv" && chosen.has("iptvCredentials"))) continue;
+    if (isLoginUrl(text)) delete data[key];
+    else if (text.includes("://") && /^\s*[[{]/.test(text)) rewrite(data, key, withoutLoginUrls);
+  }
 }
 
 /** Whether the address of an add-on says more than where it is. */
@@ -445,8 +479,27 @@ export async function buildBackup(
           : { ...channel, url: "" },
       ),
     );
+    rewrite(data, "harbor.iptv.stats.v1", (stats: Record<string, Stored>) =>
+      Object.fromEntries(
+        Object.entries(stats).map(([id, stat]) => [
+          id,
+          open.some((list) => list.id === stat.sourceId) ? stat : { ...stat, url: "" },
+        ]),
+      ),
+    );
   }
-  if (sectionSet && !sectionSet.has("sessions")) leaveSignInsOut(data);
+  if (sectionSet && !sectionSet.has("sessions")) leaveSignInsOut(data, sectionSet);
+  if (sectionSet && !(sectionSet.has("addons") && sectionSet.has("sessions"))) {
+    // A subtitle from an addon keeps the address of the addon, with what was typed in for it.
+    rewrite(data, "harbor.subtitle.memory.v1", (kept: Record<string, Stored>) =>
+      Object.fromEntries(
+        Object.entries(kept).map(([key, one]) => [
+          key,
+          /^https?:/i.test(String(one.source)) ? { ...one, source: "" } : one,
+        ]),
+      ),
+    );
+  }
   if (sectionSet && !sectionSet.has("addons")) {
     rewrite(data, "harbor.pinnedcatalogs.v1", (pins: { source: string; params?: Stored }[]) =>
       pins.filter(({ source, params }) => source !== "catalog" || !isConfigured(params?.base)),
