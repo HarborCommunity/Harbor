@@ -88,6 +88,7 @@ function harness(held: any[] = [entry()]) {
           return held.find((item) => item._id === id) ?? null;
         },
       };
+    if (file === "stremio-session") return { stremioSignIns: () => [] };
     if (file === "storage-recovery")
       return {
         setItemWithRecovery: (key: string, value: string) => {
@@ -344,9 +345,24 @@ test("offline removal acknowledges durable queued synchronization, not a remote 
     .load("cw-dismiss")
     .dismissCw(entry(), "fixture-auth", { acknowledged: true });
   assert.deepEqual(result, { sync: "queued" });
-  const queued = JSON.parse(h.data.get("harbor.stremio.write-queue.v1")!);
-  assert.equal(queued[0].item._id, "older-b");
-  assert.equal(queued[0].item.state.timeOffset, 0);
+  assert.equal(h.writes.length, 0);
+
+  const restarted = harness();
+  h.data.forEach((value, key) => restarted.data.set(key, value));
+  await restarted.load("stremio-write-queue").flushWriteQueue();
+  assert.equal(restarted.writes.length, 1);
+  assert.equal(restarted.writes[0].item._id, "older-b");
+  assert.equal(restarted.writes[0].item.state.timeOffset, 0);
+});
+
+test("a removal that the account takes at once needs no room in the storage", async () => {
+  const h = harness();
+  h.failure = "harbor.stremio.write-queue.v1";
+  const result = await h
+    .load("cw-dismiss")
+    .dismissCw(entry(), "fixture-auth", { acknowledged: true });
+  assert.deepEqual(result, { sync: "synced" });
+  assert.equal(h.writes[0].item.state.timeOffset, 0);
 });
 
 test("a failed queue write reports partial dismissal instead of claiming pending synchronization is durable", async () => {

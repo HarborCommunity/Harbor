@@ -11,15 +11,16 @@ import { setItemOrThrow } from "./storage-recovery";
 
 const KEY = "harbor.stremio.write-queue.v1";
 
-/** What waits of one title: a change of its record, and then what was played. */
+/** A card that was put away, and the episode it stood at. */
+type PutAway = { id: string; at: string; stoodAt: { season: number; episode: number } | null };
+
+/** What waits of one title: a change of its record, and then what was done with it, in that order. */
 type Pending = {
   authKey: string;
   item?: LibraryItem;
-  /** Only the resume point is to go: the rest of `item` is an old copy. */
-  positionOnly?: boolean;
   /** The episode ticks the account had before this change. Missing in entries of older versions. */
   ticksBefore?: string | null;
-  plays?: Play[];
+  plays?: (Play | PutAway)[];
 };
 
 type PutOptions = {
@@ -41,9 +42,8 @@ function idOf({ item, plays }: Pending): string | undefined {
   return item?._id ?? plays?.[0]?.id;
 }
 
-/** Whether its record is one that the account had, with a change. */
-function isWhole(pending: Pending | undefined): boolean {
-  return !!pending?.item && !pending.positionOnly;
+function isPutAway(play: Play | PutAway): play is PutAway {
+  return "stoodAt" in play;
 }
 
 function mtimeMs(item: Pick<LibraryItem, "_mtime"> | null | undefined): number {
@@ -84,8 +84,8 @@ function ticksOf(item: LibraryItem | null | undefined): string | null {
 function enqueue(key: string, change: Pending, acknowledged = false): void {
   const existing = queue.get(key);
   // It carries on a tick that already waits, so it also keeps what that tick started from.
-  if (isWhole(change) && change.ticksBefore === undefined) {
-    change.ticksBefore = isWhole(existing) ? existing!.ticksBefore : ticksOf(change.item);
+  if (change.item && change.ticksBefore === undefined) {
+    change.ticksBefore = existing?.item ? existing.ticksBefore : ticksOf(change.item);
   }
   queue.set(key, change);
   try {
@@ -97,16 +97,13 @@ function enqueue(key: string, change: Pending, acknowledged = false): void {
   }
 }
 
-function withoutPosition(item: LibraryItem, at: string): LibraryItem {
-  return { ...item, state: { duration: 0, ...item.state, timeOffset: 0 }, _mtime: at };
-}
-
-/** Whether `item` stands at a later episode than `card`. */
-function isAhead(item: LibraryItem, card: LibraryItem): boolean {
-  const there = resolvedEpisodeCoords(item);
-  const here = resolvedEpisodeCoords(card);
-  if (!there || !here) return false;
-  return (there.season - here.season || there.episode - here.episode) > 0;
+/** The title without its place, null when that is a later one than the card stood at. */
+function withoutPlace(title: LibraryItem | null, { at, stoodAt }: PutAway): LibraryItem | null {
+  if (!title?.state) return null;
+  const now = resolvedEpisodeCoords(title);
+  if (now && stoodAt && (now.season - stoodAt.season || now.episode - stoodAt.episode) > 0)
+    return null;
+  return { ...title, state: { ...title.state, timeOffset: 0 }, _mtime: at };
 }
 
 /** The ticks after a waiting change: another device may have ticked episodes in the meantime. */
@@ -119,12 +116,8 @@ function ticksAfter(pending: Pending, remote: LibraryItem | null): string | null
 
 /** The title as the account has it now with a waiting change, null for nothing. */
 function changed(pending: Pending, remote: LibraryItem | null): LibraryItem | null {
-  const { item, positionOnly } = pending;
+  const { item } = pending;
   if (!item) return null;
-  if (positionOnly) {
-    if (!remote?.state || isAhead(remote, item)) return null;
-    return withoutPosition(remote, item._mtime);
-  }
   // Queued playback progress must preserve the current explicit bookmark state.
   const removed = remote ? remote.removed === true : true;
   const temp = removed || (remote ? remote.temp === true : true);
@@ -134,20 +127,17 @@ function changed(pending: Pending, remote: LibraryItem | null): LibraryItem | nu
 
 /**
  * What all that waits makes of the title as the account has it now, null for nothing. What came into
- * the account later stays, but for the last play while it `isPlaying`, whatever the clocks say.
+ * the account later stays, but what was done last counts while it `isNow`, whatever the clocks say.
  */
-function applied(
-  pending: Pending,
-  remote: LibraryItem | null,
-  isPlaying = false,
-): LibraryItem | null {
+function applied(pending: Pending, remote: LibraryItem | null, isNow = false): LibraryItem | null {
   const { item, plays = [] } = pending;
   const seconds = (at: string | undefined) => Math.floor(mtimeMs({ _mtime: at ?? "" }) / 1000);
   const isLater = (at: string) => seconds(at) > seconds(remote?._mtime);
   let record = item && isLater(item._mtime) ? changed(pending, remote) : null;
   for (const play of plays) {
-    if (!isLater(play.at) && !(isPlaying && play === plays.at(-1))) continue;
-    record = recordAfter(play, record ?? remote) ?? record;
+    if (!isLater(play.at) && !(isNow && play === plays.at(-1))) continue;
+    const base = record ?? remote;
+    record = (isPutAway(play) ? withoutPlace(base, play) : recordAfter(play, base)) ?? record;
   }
   return record;
 }
@@ -179,7 +169,7 @@ export async function cloudLibraryPutDetailed(
       mtimeMs(queued.item) <= mtimeMs(item)
     ) {
       // What was played meanwhile is not in it.
-      if (queued.plays) queue.set(key, { authKey, plays: queued.plays });
+      if (queued.plays) queue.set(key, { ...queued, item: undefined, ticksBefore: undefined });
       else queue.delete(key);
       persist();
     }
@@ -222,7 +212,8 @@ export function notePlay(authKey: string, play: Play): void {
   const before = waiting?.plays ?? [];
   const last = before.at(-1);
   // What begins once more after its end was watched all the same.
-  const goesOn = last?.videoId === play.videoId && (play.isOver || !last.isOver);
+  const goesOn =
+    !!last && !isPutAway(last) && last.videoId === play.videoId && (play.isOver || !last.isOver);
   const plays = [...(goesOn ? before.slice(0, -1) : before), play];
   enqueue(key, { ...waiting, authKey, plays });
 }
@@ -238,37 +229,16 @@ export async function cloudClearPosition(
   options: { acknowledged?: boolean } = {},
 ): Promise<boolean> {
   if (isNuvioProviderActive()) return true;
-  return withItemLock(card._id, async () => {
-    load();
-    const key = queueKey(authKey, card._id);
-    const change = { authKey, item: withoutPosition(card, at), positionOnly: true };
-    let remote: LibraryItem | null = null;
-    let answered = true;
-    try {
-      remote = await libraryGetOneStrict(authKey, card._id);
-    } catch {
-      answered = false;
-    }
-    const waiting = queue.get(key);
-    if (!answered && !isWhole(waiting)) {
-      enqueue(key, change, options.acknowledged);
-      return false;
-    }
-    // Progress that still waits to be sent is newer than what the account has.
-    const progress = waiting && applied(waiting, remote);
-    const cleared = changed(change, progress ?? remote);
-    if (!cleared) return answered;
-    if (!answered) {
-      enqueue(key, { authKey, item: cleared }, options.acknowledged);
-      return false;
-    }
-    // The place of what was played must not come back.
-    if (waiting?.item) queue.set(key, { ...waiting, plays: undefined });
-    else queue.delete(key);
-    const sent = await cloudLibraryPut(authKey, cleared, options);
-    persist();
-    return sent;
-  });
+  load();
+  const key = queueKey(authKey, card._id);
+  const waiting = queue.get(key);
+  // Noted like a play, before the account is asked: Harbor can be closed until it answers.
+  const putAway = { id: card._id, at, stoodAt: resolvedEpisodeCoords(card) };
+  enqueue(key, { ...waiting, authKey, plays: [...(waiting?.plays ?? []), putAway] });
+  const isSent = await withItemLock(card._id, () => flushTitle(authKey, card._id, true));
+  // The storage may have had no room for it, and then it would not wait.
+  if (!isSent) persist(options.acknowledged);
+  return isSent;
 }
 
 export async function flushWriteQueue(): Promise<void> {
@@ -286,21 +256,21 @@ export async function flushWriteQueue(): Promise<void> {
 }
 
 /** Sends what waits of one title, for whoever has its lock. False when something still does. */
-export async function flushTitle(authKey: string, id: string, isPlaying = false): Promise<boolean> {
+export async function flushTitle(authKey: string, id: string, isNow = false): Promise<boolean> {
   load();
   const key = queueKey(authKey, id);
   const pending = queue.get(key);
   if (!pending) return true;
-  await send(key, pending, isPlaying).catch(() => {});
+  await send(key, pending, isNow).catch(() => {});
   persist();
   return !queue.has(key);
 }
 
-async function send(key: string, pending: Pending, isPlaying = false): Promise<void> {
+async function send(key: string, pending: Pending, isNow = false): Promise<void> {
   const remote = await libraryGetOneStrict(pending.authKey, idOf(pending)!);
   // Nothing is written to Stremio while Nuvio is in use, so it waits on.
   if (queue.get(key) !== pending || isNuvioProviderActive()) return;
-  const item = applied(pending, remote, isPlaying);
+  const item = applied(pending, remote, isNow);
   if (item) await libraryPut(pending.authKey, item);
   if (queue.get(key) === pending) queue.delete(key);
 }
