@@ -1597,6 +1597,13 @@ const HomeContent = memo(function HomeContent({
     [streamingRow, top10Row, collectionsRow],
   );
   const placedOrder = settings.homeRows.order;
+  const unmovedAbove = useMemo(
+    () =>
+      pinnedBlocks
+        .map((row) => row.key)
+        .filter((key) => !placedOrder.includes(key) && pinnedSpot(key, mobilePreview) === "above"),
+    [pinnedBlocks, placedOrder, mobilePreview],
+  );
   const allCustomizableRows = useMemo(
     () => [
       ...libraryGroupHomeRows(settings.libraryGroups, settings.libraryGroupSections).map((row) => ({
@@ -1657,6 +1664,7 @@ const HomeContent = memo(function HomeContent({
     leadRows: seasonalRows,
     rows: editRows,
     phone: mobilePreview,
+    unmoved: unmovedAbove,
   });
 
   const cwHidden = homeRowsCustom.hidden.includes("cw");
@@ -1762,6 +1770,7 @@ const HomeContent = memo(function HomeContent({
     editMode,
     customization: homeRowsCustom,
     orderKeys,
+    unmoved: unmovedAbove,
     onMove: handleMove,
     onToggleHidden: handleToggleHidden,
     onRename: handleRename,

@@ -25,10 +25,12 @@ type HomeRowEditsInput = {
   /** The rows "Customize home" lists, hidden ones included, in the order it shows them. */
   rows: HomeRow[];
   phone: boolean;
+  /** Pinned blocks still in their own spot above the rows. */
+  unmoved: string[];
 };
 
 /** The edits of "Customize home": each starts from the stored rows, never the order Home shows. */
-export function useHomeRowEdits({ leadRows, rows, phone }: HomeRowEditsInput) {
+export function useHomeRowEdits({ leadRows, rows, phone, unmoved }: HomeRowEditsInput) {
   const { settings, update } = useSettings();
   const saved = settings.homeRows;
   const save = useCallback((next: HomeRowCustomization) => update({ homeRows: next }), [update]);
@@ -36,10 +38,10 @@ export function useHomeRowEdits({ leadRows, rows, phone }: HomeRowEditsInput) {
     (key: string, delta: -1 | 1) =>
       save(
         isPinnedRow(key)
-          ? movePinnedRow(saved, leadRows, rows, key, delta, pinnedSpot(key, phone))
+          ? movePinnedRow(saved, leadRows, rows, key, delta, pinnedSpot(key, phone), unmoved)
           : moveShownRow(saved, leadRows, rows, key, delta),
       ),
-    [saved, leadRows, rows, phone, save],
+    [saved, leadRows, rows, phone, unmoved, save],
   );
   const handleToggleHidden = useCallback(
     (key: string) => save(toggleRowHidden(saved, key)),

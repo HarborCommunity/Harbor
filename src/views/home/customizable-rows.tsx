@@ -164,6 +164,8 @@ type CustomizableRowsProps = {
   editMode: boolean;
   customization: HomeRowCustomization;
   orderKeys: string[];
+  /** Pinned blocks still in their own spot above the rows. */
+  unmoved: string[];
   onMove: (key: string, delta: -1 | 1) => void;
   onToggleHidden: (key: string) => void;
   onRename: (key: string, label: string) => void;
@@ -313,6 +315,7 @@ const CustomizableRow = memo(function CustomizableRow(
     editMode,
     customization,
     orderKeys,
+    unmoved,
     onMove,
     onToggleHidden,
     onRename,
@@ -331,7 +334,7 @@ const CustomizableRow = memo(function CustomizableRow(
   const idx = orderKeys.indexOf(row.key);
   const pinned = isPinnedRow(row.key);
   const moves = pinned
-    ? pinnedRowMoves(orderKeys, row.key, pinnedSpot(row.key, mobilePreview))
+    ? pinnedRowMoves(orderKeys, row.key, pinnedSpot(row.key, mobilePreview), unmoved)
     : { up: idx > 0, down: idx >= 0 && idx < orderKeys.length - 1 };
   const renderRow = () => {
     let rowEl;

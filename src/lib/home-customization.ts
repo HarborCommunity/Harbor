@@ -120,17 +120,33 @@ export function pinnedSpot(key: string, phone: boolean): PinnedSpot {
   return phone && key === STREAMING_ROW ? "below" : "above";
 }
 
-export function pinnedRowMoves(orderKeys: string[], key: string, spot: PinnedSpot) {
-  const idx = orderKeys.indexOf(key);
-  const last = orderKeys.length - 1;
-  if (idx < 0) {
-    const others = orderKeys.length > 0;
-    return { up: spot === "below" && others, down: spot === "above" && others };
-  }
-  return { up: spot === "above" || idx > 0, down: idx < last };
+/** True while a block still in its own spot comes after this one there, for a move to pass. */
+function passesPinned(key: string, spot: PinnedSpot, unmoved: string[]): boolean {
+  const at = PINNED_ROWS.indexOf(key);
+  return spot === "above" && unmoved.some((other) => PINNED_ROWS.indexOf(other) > at);
 }
 
-/** Moves a pinned block in or out of the rows; its own spot is not saved in the order. */
+/** `unmoved` names the blocks shown in the spot above the rows. */
+export function pinnedRowMoves(
+  orderKeys: string[],
+  key: string,
+  spot: PinnedSpot,
+  unmoved: string[],
+) {
+  const idx = orderKeys.indexOf(key);
+  const last = orderKeys.length - 1;
+  const passes = passesPinned(key, spot, unmoved);
+  if (idx < 0) {
+    const others = orderKeys.length > 0;
+    return { up: spot === "below" && others, down: spot === "above" && (others || passes) };
+  }
+  return { up: idx > 0 || passes, down: idx < last };
+}
+
+/**
+ * Moves a pinned block in or out of the rows, so that each press changes what Home
+ * shows. Its own spot is not saved in the order.
+ */
 export function movePinnedRow(
   saved: HomeRowCustomization,
   leadRows: HomeRow[],
@@ -138,18 +154,20 @@ export function movePinnedRow(
   key: string,
   delta: -1 | 1,
   spot: PinnedSpot,
+  unmoved: string[],
 ): HomeRowCustomization {
   const shown = leadWithUnplacedRows(saved, leadRows);
   const order = effectiveOrder(rows, shown);
-  if (!pinnedRowMoves(order, key, spot)[delta < 0 ? "up" : "down"]) return saved;
+  if (!pinnedRowMoves(order, key, spot, unmoved)[delta < 0 ? "up" : "down"]) return saved;
   const idx = order.indexOf(key);
-  const home = spot === "above" ? idx === 0 && delta < 0 : idx === order.length - 2 && delta > 0;
+  const edge = passesPinned(key, spot, unmoved) ? 0 : 1;
+  const home = spot === "above" ? delta < 0 && idx <= edge : delta > 0 && idx === order.length - 2;
   if (idx >= 0 && home) return { ...saved, order: saved.order.filter((k) => k !== key) };
   if (idx >= 0) return moveShownRow(saved, leadRows, rows, key, delta);
-  // It enters at the near end. Rows that lead for a while stay out of the saved order.
+  // Rows that lead for a while stay out of the saved order.
   const leading = shown.order.filter((k) => !saved.order.includes(k));
-  const next =
-    spot === "above" ? [key, ...order] : [...order.slice(0, -1), key, ...order.slice(-1)];
+  const at = spot === "above" ? edge : order.length - 1;
+  const next = [...order.slice(0, at), key, ...order.slice(at)];
   return { ...saved, order: next.filter((k) => !leading.includes(k)) };
 }
 

@@ -35,7 +35,7 @@ function home(spot: PinnedSpot, saved = resetHomeRows(), lead: HomeRow[] = []) {
   const keys = () => effectiveOrder(rows(), leadWithUnplacedRows(saved, lead));
   return {
     move(delta: -1 | 1) {
-      saved = movePinnedRow(saved, lead, rows(), STREAMING_ROW, delta, spot);
+      saved = movePinnedRow(saved, lead, rows(), STREAMING_ROW, delta, spot, []);
       return this.shown();
     },
     shown() {
@@ -43,7 +43,7 @@ function home(spot: PinnedSpot, saved = resetHomeRows(), lead: HomeRow[] = []) {
       if (!order.includes("*")) order[spot === "above" ? "unshift" : "push"]("(*)");
       return order.join(" ");
     },
-    moves: () => pinnedRowMoves(keys(), STREAMING_ROW, spot),
+    moves: () => pinnedRowMoves(keys(), STREAMING_ROW, spot, []),
     saved: (): HomeRowCustomization => saved,
   };
 }
@@ -53,14 +53,12 @@ test("Your Streaming moves down through the rows and back to its own spot", () =
   assert.equal(page.shown(), "(*) a b c");
   assert.deepEqual(page.moves(), { up: false, down: true });
   assert.equal(page.move(-1), "(*) a b c");
-  assert.equal(page.move(1), "* a b c");
   assert.equal(page.move(1), "a * b c");
   assert.equal(page.move(1), "a b * c");
   assert.equal(page.move(1), "a b c *");
   assert.deepEqual(page.moves(), { up: true, down: false });
   assert.equal(page.move(1), "a b c *");
-  for (const next of ["a b * c", "a * b c", "* a b c", "(*) a b c"])
-    assert.equal(page.move(-1), next);
+  for (const next of ["a b * c", "a * b c", "(*) a b c"]) assert.equal(page.move(-1), next);
 });
 
 test("on phones, where it follows the rows, every press moves it too", () => {
@@ -77,13 +75,13 @@ test("on phones, where it follows the rows, every press moves it too", () => {
 test("moving it keeps the saved order and leaves a seasonal row out of it", () => {
   const page = home("above", { ...resetHomeRows(), order: ["c", "a", "b"] }, [row("xmas")]);
   assert.equal(page.shown(), "(*) xmas c a b");
-  page.move(1);
+  assert.equal(page.move(1), "xmas * c a b");
   assert.deepEqual(page.saved().order, [STREAMING_ROW, "c", "a", "b"]);
 });
 
 test("without other rows there is nowhere to move it", () => {
   for (const spot of ["above", "below"] as const)
-    assert.deepEqual(pinnedRowMoves([], STREAMING_ROW, spot), { up: false, down: false });
+    assert.deepEqual(pinnedRowMoves([], STREAMING_ROW, spot, []), { up: false, down: false });
 });
 
 test("each pinned block moves on its own and only Your Streaming sits below on phones", () => {
@@ -91,21 +89,21 @@ test("each pinned block moves on its own and only Your Streaming sits below on p
     [STREAMING_ROW, TOP10_ROW, COLLECTIONS_ROW].map((key) => pinnedSpot(key, true)),
     ["below", "above", "above"],
   );
+  const blocks = [STREAMING_ROW, TOP10_ROW, COLLECTIONS_ROW];
   let saved = resetHomeRows();
-  const rows = () =>
-    applyHomeRowCustomization(
-      [
-        ...[TOP10_ROW, COLLECTIONS_ROW].filter((key) => saved.order.includes(key)).map(row),
-        row("a"),
-        row("b"),
-      ],
-      saved,
-      true,
-    );
-  const move = (key: string, delta: -1 | 1) =>
-    (saved = movePinnedRow(saved, [], rows(), key, delta, "above")).order.join(" ");
-  assert.equal(move(COLLECTIONS_ROW, 1), "collections a b");
-  assert.equal(move(COLLECTIONS_ROW, 1), "a collections b");
-  assert.equal(move(TOP10_ROW, 1), "top10 a collections b");
-  assert.equal(move(TOP10_ROW, -1), "a collections b");
+  const placed = () => blocks.filter((key) => saved.order.includes(key));
+  const unmoved = () => blocks.filter((key) => !saved.order.includes(key));
+  const rows = () => applyHomeRowCustomization([...placed(), "a", "b"].map(row), saved, true);
+  const shown = () => [...unmoved(), "|", ...effectiveOrder(rows(), saved)].join(" ");
+  const move = (key: string, delta: -1 | 1) => {
+    saved = movePinnedRow(saved, [], rows(), key, delta, "above", unmoved());
+    return shown();
+  };
+  assert.equal(shown(), "streaming top10 collections | a b");
+  assert.equal(move(TOP10_ROW, 1), "streaming collections | top10 a b");
+  assert.equal(move(COLLECTIONS_ROW, 1), "streaming | top10 collections a b");
+  assert.equal(move(COLLECTIONS_ROW, -1), "streaming collections | top10 a b");
+  assert.equal(move(TOP10_ROW, -1), "streaming top10 collections | a b");
+  assert.equal(move(STREAMING_ROW, 1), "top10 collections | streaming a b");
+  assert.equal(move(STREAMING_ROW, 1), "top10 collections | a streaming b");
 });
