@@ -116,6 +116,7 @@ const { loadTastePool } = await import("@/lib/music/taste-pool");
 const { useMusicPlaylistIndex } = await import("@/lib/music/playlist-membership");
 const { requestMusicPlaylist } = await import("@/lib/music/navigation");
 const { MusicView } = await import("@/views/music");
+const { openMusicLibrary } = await import("@/lib/music/whose-library");
 const { useProfiles } = await import("@/lib/profiles");
 
 let households = 0;
@@ -273,4 +274,25 @@ test("a library that does not open at first leaves the one before alone", async 
   assert.equal(fails, 0);
   await createMusicPlaylist("Of Ben");
   assert.deepEqual(house.playlists(), [[], ["Of Ben"]]);
+});
+
+test("a song waits for the library while people are chosen one after another", async (t) => {
+  const house = await atAnnas(t);
+  const opens = () => {
+    let done!: () => void;
+    const ready = new Promise<void>((open) => (done = open));
+    return { ready, done };
+  };
+  const [first, again] = [opens(), opens()];
+  void openMusicLibrary(null, first.ready);
+  const made = createMusicPlaylist("Of Anna");
+  // Ben, and Anna again.
+  void openMusicLibrary("ben", first.ready);
+  void openMusicLibrary(null, again.ready);
+  first.done();
+  await settle();
+  assert.deepEqual(house.playlists(), [[], []]);
+  again.done();
+  await made;
+  assert.deepEqual(house.playlists(), [["Of Anna"], []]);
 });
