@@ -133,6 +133,8 @@ const appFill: Record<string, string> = {
   "Search any show or movie": "Поиск любого сериала или фильма",
   "Current title": "Текущее название",
   "Too new. Subtitles haven't been published yet.": "Слишком новое. Субтитры ещё не опубликованы.",
+  "No subtitles found. Try another title above.":
+    "Субтитры не найдены. Попробуйте другое название выше.",
   "No subtitles found. Try another title above, or adjust the season and episode.":
     "Субтитры не найдены. Попробуйте другое название выше или измените сезон и серию.",
   "Searching titles…": "Поиск названий…",

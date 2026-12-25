@@ -504,6 +504,8 @@ const catalog08: Record<string, string> = {
   "No subtitles found.": "Nie znaleziono napisów.",
   "No subtitles found. Start anyway, Harbor keeps looking while you watch.":
     "Nie znaleziono napisów. Rozpocznij mimo to, Harbor będzie ich szukać podczas oglądania.",
+  "No subtitles found. Try another title above.":
+    "Nie znaleziono napisów. Spróbuj wybrać inny tytuł powyżej.",
   "No subtitles found. Try another title above, or adjust the season and episode.":
     "Nie znaleziono napisów. Spróbuj wybrać inny tytuł powyżej albo zmień sezon i odcinek.",
   "No such captain": "Nie ma takiego kapitana",

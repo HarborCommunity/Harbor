@@ -1,4 +1,4 @@
-import { parseRelease } from "./release-match.ts";
+import { parseRelease, withoutTitle } from "./release-match.ts";
 
 function sourceLabel(release: string): string | undefined {
   const tags = parseRelease(release);
@@ -35,8 +35,11 @@ function technicalTags(release: string): string[] {
  * Turns a noisy release filename into the stable details people use to choose
  * a subtitle. The original string remains available as a native hover title.
  */
-export function subtitleReleaseLabel(release: string | undefined): string | undefined {
-  const raw = release?.trim();
+export function subtitleReleaseLabel(
+  release: string | undefined,
+  title?: string | null,
+): string | undefined {
+  const raw = withoutTitle(release ?? "", title).trim();
   if (!raw) return undefined;
 
   const tags = parseRelease(raw);

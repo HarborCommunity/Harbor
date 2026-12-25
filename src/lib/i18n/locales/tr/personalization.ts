@@ -46,6 +46,8 @@ const personalization: Record<string, string> = {
   "No subtitles": "Altyazı yok",
   "No subtitles found. Start anyway, Harbor keeps looking while you watch.":
     "Altyazı bulunamadı. Yine de başlatın; Harbor siz izlerken aramaya devam eder.",
+  "No subtitles found. Try another title above.":
+    "Altyazı bulunamadı. Yukarıdan başka bir başlık deneyin.",
   "No subtitles found. Try another title above, or adjust the season and episode.":
     "Altyazı bulunamadı. Yukarıdan başka bir başlık deneyin ya da sezon ve bölümü değiştirin.",
   "No such captain": "Böyle bir kaptan yok",

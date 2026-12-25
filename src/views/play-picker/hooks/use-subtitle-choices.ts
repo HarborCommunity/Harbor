@@ -6,6 +6,7 @@ import { languageName } from "@/lib/subtitles/language";
 import { subtitleStreamFilename } from "@/lib/subtitles/provider-label";
 import { subtitleFileQuery } from "@/lib/subtitles/file-hints";
 import { rankSubtitleCandidates, searchSubtitles } from "@/lib/subtitles/search";
+import { streamHintsOf } from "@/lib/subtitles/stream-hints";
 import { resolveAnimeSearchCoords } from "@/lib/subtitles/anime-numbering";
 import type { SubResult } from "@/lib/subtitles/types";
 import { useSettings } from "@/lib/settings";
@@ -31,6 +32,7 @@ export function useSubtitleChoices(src: PlayerSrc) {
   const { settings } = useSettings();
   const { authKey } = useAuth();
   const [results, setResults] = useState<SubResult[] | null>(null);
+  const [searched, setSearched] = useState<{ season?: number; episode?: number } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
@@ -74,6 +76,18 @@ export function useSubtitleChoices(src: PlayerSrc) {
           imdbVerified: src.imdbIdVerified === true || !!src.meta.id?.startsWith("tt"),
           episode: src.episode,
         });
+        const number = {
+          season: coords
+            ? coords.season
+            : imdbEpAligned
+              ? (src.episode?.imdbSeason ?? src.episode?.season)
+              : src.episode?.season,
+          episode: coords
+            ? coords.episode
+            : imdbEpAligned
+              ? (src.episode?.imdbEpisode ?? src.episode?.episode)
+              : src.episode?.episode,
+        };
         const r = await searchSubtitles(
           {
             imdbId: src.imdbId ?? (src.meta.id?.startsWith("tt") ? src.meta.id : undefined),
@@ -81,16 +95,7 @@ export function useSubtitleChoices(src: PlayerSrc) {
             candidateIds,
             title: src.meta.name,
             type: src.meta.type === "series" ? "series" : "movie",
-            season: coords
-              ? coords.season
-              : imdbEpAligned
-                ? (src.episode?.imdbSeason ?? src.episode?.season)
-                : src.episode?.season,
-            episode: coords
-              ? coords.episode
-              : imdbEpAligned
-                ? (src.episode?.imdbEpisode ?? src.episode?.episode)
-                : src.episode?.episode,
+            ...number,
             langs: preferredLangs,
             filename: subtitleStreamFilename(src),
             ...subtitleFileQuery(src.streamRef),
@@ -105,11 +110,7 @@ export function useSubtitleChoices(src: PlayerSrc) {
             wyzieApiKey: settings.wyzieApiKey || null,
             addons,
             preferredLangs,
-            streamHints: {
-              release: src.streamRef?.title ?? src.streamRef?.parsedTitle ?? null,
-              source: src.streamRef?.source ?? null,
-              resolution: src.streamRef?.resolution ?? null,
-            },
+            streamHints: streamHintsOf(src, number),
             extra: {
               userAgent: "Harbor",
               netAllowed: true,
@@ -123,6 +124,7 @@ export function useSubtitleChoices(src: PlayerSrc) {
           },
         );
         if (!cancelled) {
+          setSearched(number);
           setResults(r);
           setLoading(false);
         }
@@ -163,15 +165,9 @@ export function useSubtitleChoices(src: PlayerSrc) {
 
   const bestId = useMemo(() => {
     if (!results?.length) return null;
-    const ranked = rankSubtitleCandidates(results, preferredLangs, {
-      release: src.streamRef?.title ?? src.streamRef?.parsedTitle ?? null,
-      source: src.streamRef?.source ?? null,
-      resolution: src.streamRef?.resolution ?? null,
-      season: src.episode?.imdbSeason ?? src.episode?.season ?? null,
-      episode: src.episode?.imdbEpisode ?? src.episode?.episode ?? null,
-    });
+    const ranked = rankSubtitleCandidates(results, preferredLangs, streamHintsOf(src, searched));
     return ranked[0]?.id ?? null;
-  }, [results, preferredLangs, src.streamRef, src.episode]);
+  }, [results, preferredLangs, src, searched]);
 
   return { loading, error, results, groups, bestId };
 }

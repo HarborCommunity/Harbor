@@ -172,7 +172,7 @@ export function subtitleContextTitle(
     q.season != null && q.episode != null
       ? `S${String(q.season).padStart(2, "0")}E${String(q.episode).padStart(2, "0")}`
       : undefined;
-  const release = subtitleReleaseLabel(q.filename);
+  const release = subtitleReleaseLabel(q.filename, q.title);
   const parts = [title, episode, release].filter(
     (part, index, all): part is string => Boolean(part) && all.indexOf(part) === index,
   );
@@ -222,21 +222,45 @@ const PLACEHOLDER_STEM_RX =
 const JWT_PART_RX = /^eyJ/;
 const UUID_RX = /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/i;
 const LONG_HEX_RX = /^(?:0x)?[0-9a-f]{16,}$/i;
-const COMPACT_RELEASE_RX = /s\d{2}e\d{2}|(?:480|576|720|1080|1440|2160)[pi]|[xh]26[45]/i;
+/** What mixes letters and digits in a release name written without separators, such as "S1E1", "1080p" or "DDP51". */
+const RELEASE_TAG_RX =
+  /(?:s\d{1,2}e|\d{1,2}x|season|episode|part|vol|ch|ep)(?:\d{1,3}?(?=(?:480|576|720|1080|1440|2160)[pi]|(?:19|20)\d{2}|\D|$)|\d{1,3})|(?:480|576|720|1080|1440|2160)[pi]|(?:19|20)\d{2}|[xh]26[45]|\d{1,2}bit|hdr10|(?:ddp|aac|opus)\d{1,2}|av1/gi;
+/** The tags that are no accident even in a token of one case, where "3x1" may well be. */
+const CLEAR_TAG_RX = /s\d{2}e\d{2}|(?:480|576|720|1080|1440|2160)[pi]|[xh]26[45]/i;
 const WORD_OR_NUMBER_RX = /[A-Z]?[a-z]+|[A-Z]+|\d+/g;
+/** Capitalised words around at most one number, such as "TheLastOfUs", "AnneWithAnE" or "That70sShow". */
+const TITLE_WORDS_RX =
+  /^(?=\D*\d*\D*$)(?:[A-Z][a-z]+|[AI](?=[A-Z])|\d+(?:s|st|nd|rd|th)?(?=[A-Z]|$))+[A-Z]?$/;
 
 /** A token keeps switching between cases, letters and digits, while "TheLordOfTheRings" is made of words. */
 function isGenerated(part: string): boolean {
   if (JWT_PART_RX.test(part) || LONG_HEX_RX.test(part)) return true;
-  if (part.length < 20 || COMPACT_RELEASE_RX.test(part)) return false;
-  const switches = part.match(/\d+[a-z]+/gi)?.length ?? 0;
-  const pieces = part.match(WORD_OR_NUMBER_RX)?.length ?? 1;
-  return switches >= 3 || part.length / pieces < 3;
+  if (part.length < 20) return false;
+  const oneCase = part === part.toLowerCase() || part === part.toUpperCase();
+  const tagged = !oneCase || CLEAR_TAG_RX.test(part);
+  const rest = tagged ? part.replace(RELEASE_TAG_RX, " ").trim() : part;
+  // What little is left beside the tags ("BDRip") is too short to judge.
+  if (rest.length < 10) return false;
+  if (rest !== part && rest.split(/\s+/).every((word) => TITLE_WORDS_RX.test(word))) return false;
+  const switches = rest.match(/\d+[a-z]+/gi)?.length ?? 0;
+  const pieces = rest.match(WORD_OR_NUMBER_RX)?.length ?? 1;
+  return switches >= 3 || rest.length / pieces < 3;
+}
+
+/** A base64url token holds "-" and "_", which cut it into parts too short to judge one by one. */
+function isCutToken(stem: string): boolean {
+  if (!/^[a-z0-9_-]{20,}$/i.test(stem)) return false;
+  const parts = stem.replace(RELEASE_TAG_RX, " ").split(/[^a-z0-9]+/i);
+  const mixed = parts.filter((part) => {
+    const pieces = part.match(WORD_OR_NUMBER_RX)?.length ?? 0;
+    return pieces >= 4 && part.length / pieces < 3 && !TITLE_WORDS_RX.test(part);
+  });
+  return mixed.length > 0 && mixed.join("").length * 2 >= parts.join("").length;
 }
 
 /** Ids and tokens say nothing about the release. A token must also never reach the subtitle addons. */
 function isOpaqueStem(stem: string): boolean {
-  return UUID_RX.test(stem) || stem.split(/[^a-z0-9]+/i).some(isGenerated);
+  return UUID_RX.test(stem) || isCutToken(stem) || stem.split(/[^a-z0-9]+/i).some(isGenerated);
 }
 
 const URL_ORIGIN_RX = /^[a-z][a-z0-9+.-]*:\/\/[^/?#]*/i;

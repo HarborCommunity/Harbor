@@ -7,6 +7,13 @@ export type SubtitleContentContext = {
   filename: string | null;
   /** Release text for ranking and match labels: the file name, else the stream labels. */
   release?: string | null;
+  /** What the stream says about itself, for a file name that leaves it out. */
+  releaseGroup?: string | null;
+  labels?: string | null;
+  source?: string | null;
+  resolution?: string | null;
+  /** See StreamTags.absoluteEpisode. */
+  absoluteEpisode?: number | null;
   /** The playing file's OpenSubtitles hash and byte size, sent to subtitle addons. */
   videoHash?: string | null;
   videoSize?: number | null;
@@ -29,6 +36,11 @@ function same(a: SubtitleContentContext | null, b: SubtitleContentContext | null
     a.stremioId === b.stremioId &&
     a.filename === b.filename &&
     a.release === b.release &&
+    a.releaseGroup === b.releaseGroup &&
+    a.labels === b.labels &&
+    a.source === b.source &&
+    a.resolution === b.resolution &&
+    a.absoluteEpisode === b.absoluteEpisode &&
     a.videoHash === b.videoHash &&
     a.videoSize === b.videoSize &&
     a.candidateIds.join("|") === b.candidateIds.join("|") &&

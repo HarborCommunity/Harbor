@@ -13,6 +13,15 @@ export type ReleaseTags = {
   repack: boolean;
 };
 
+/** What the playing file is known to be, for comparing subtitles with it. */
+export type StreamTags = ReleaseTags & {
+  title?: string | null;
+  /** The episode counted through all seasons, only where its own season has no episode of that number. */
+  absoluteEpisode?: number | null;
+  /** The episode's number where the providers count the whole show without seasons. */
+  seasonlessEpisode?: number | null;
+};
+
 export type SubtitleMatchConfidence = "exact" | "high" | "medium" | "low" | "incompatible";
 
 export function subtitleConfidenceRank(confidence: SubtitleMatchConfidence): number {
@@ -113,7 +122,7 @@ const KNOWN_GROUPS = [
   "MINX",
   "EDITH",
   "TEAMHD",
-];
+].map((group) => ({ group, pattern: new RegExp(`(^|[^A-Z0-9])${group}([^A-Z0-9]|$)`) }));
 
 const SOURCE_PATTERNS: Array<[SourceClass, RegExp]> = [
   ["remux", /\bremux\b/i],
@@ -155,30 +164,60 @@ const COMPAT: Partial<Record<SourceClass, Partial<Record<SourceClass, number>>>>
   cam: {},
 };
 
+/** What ends a file name after a dash without being a group. */
+const NO_GROUP =
+  /^(?:\d+[PI]?|S\d+E\d+|[XH]26[45]|HEVC|AVC|AV1|XVID|DIVX|\d+BIT|HDR\w*|SDR|HLG|DOVI|AAC\d*|E?AC3|DDP?\d*|DTS\w*|TRUEHD|ATMOS|FLAC|OPUS|MP[34]|MKV|AVI|SRT|ASS|SSA|VTT|SUBS?|WEB(?:DL|RIP)?|DL|RIP|HD|HI|RAY|BLURAY|BDRIP|BRRIP|HDRIP|DVD\d?|DVDRIP|HDTV|REMUX|(?:CD|DVD|DISC|PART)\d|PROPER|REPACK|INTERNAL|EXTENDED|UNCUT|UNRATED|THEATRICAL|REMASTERED|IMAX|MULTI|DUAL|AUDIO|VIDEO|DUBBED|SDH|ENG|ENGLISH)$/;
+
+/** The form a group has in ReleaseTags, or null for a tag that is no group. */
+export function groupOf(name: string | null | undefined): string | null {
+  const group = (name ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  return group.length < 2 || NO_GROUP.test(group) ? null : group;
+}
+
 export function detectGroup(text: string | null | undefined): string | null {
   if (!text) return null;
   const upper = text.toUpperCase();
-  for (const g of KNOWN_GROUPS) {
-    if (new RegExp(`(^|[^A-Z0-9])${g}([^A-Z0-9]|$)`).test(upper)) return g;
-  }
-  const trailing = text.match(/[-.]([A-Za-z0-9]{3,20})(?:\.[a-z0-9]{2,4})?\s*$/);
-  if (trailing) {
-    const cand = trailing[1].toUpperCase();
-    if (
-      !/^(MKV|MP4|AVI|SRT|ASS|SSA|VTT|1080P|720P|2160P|X264|X265|H264|H265|HEVC|AAC|DTS|DDP5|WEB)$/.test(
-        cand,
-      )
-    ) {
-      return cand;
-    }
-  }
-  return null;
+  for (const { group, pattern } of KNOWN_GROUPS) if (pattern.test(upper)) return group;
+  // After a dot stand languages, parts and episode titles far more often than an unlisted group.
+  return groupOf(text.match(/-([A-Za-z0-9]{3,20})(?:\.[a-z0-9]{2,4})?\s*$/)?.[1]);
+}
+
+/** Whether a subtitle's text names the group, also where a language or "HI" follows it. */
+function namesGroup(text: string, group: string): boolean {
+  const known = KNOWN_GROUPS.find((entry) => entry.group === group);
+  if (known) return known.pattern.test(text.toUpperCase());
+  const places = /^\s*\[([^\]]{2,30})\]|-([A-Za-z0-9]{2,20})/g;
+  return [...text.matchAll(places)].some((found) => groupOf(found[1] ?? found[2]) === group);
 }
 
 export function detectSource(text: string | null | undefined): SourceClass | null {
   if (!text) return null;
   for (const [cls, rx] of SOURCE_PATTERNS) if (rx.test(text)) return cls;
   return null;
+}
+
+const MAX_TITLE_LENGTH = 300;
+const BETWEEN_WORDS = "(?:%[0-9a-f]{2}|[^\\p{L}\\p{N}])*";
+
+const withoutAccents = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "");
+
+/** The text without the title, whose words can look like tags: "Charlotte's Web", "Uncut Gems". */
+export function withoutTitle(text: string, title: string | null | undefined): string {
+  // Addons send the title, so it can be anything.
+  if (typeof title !== "string" || title.length > MAX_TITLE_LENGTH) return text;
+  const all = withoutAccents(title.toLowerCase()).match(/[\p{L}\p{N}]+/gu);
+  if (!all) return text;
+  // A file name writes "&" as "and" or leaves it out.
+  const named = all.filter((word) => word !== "and");
+  const words = named.length > 0 ? named : all;
+  // The lookahead leaves one way to read "and", since two at every word would take forever.
+  const phrase = words.reduce(
+    (start, word) => `${start}${BETWEEN_WORDS}(?:(?!${word})and${BETWEEN_WORDS})?${word}`,
+  );
+  // A title of one word may stand among the tags too, so only its first place is the title.
+  const flags = words.length > 1 ? "giu" : "iu";
+  const place = new RegExp(`(?<![\\p{L}\\p{N}])${phrase}(?![\\p{L}\\p{N}])`, flags);
+  return withoutAccents(text).replace(place, " ");
 }
 
 export function parseRelease(text: string | null | undefined): ReleaseTags {
@@ -204,7 +243,7 @@ function parseEpisodeRange(
   text: string,
 ): { season: number; episode: number; episodeEnd: number } | null {
   const standard = text.match(
-    /(?:^|[^a-z0-9])s(\d{1,2})[ ._-]*e(\d{1,3})(?:(?:[ ._-]*-?[ ._-]*e?)(\d{1,3}))?(?:[^a-z0-9]|$)/i,
+    /(?:^|[^a-z0-9])s(\d{1,2})[ ._-]*e(\d{1,4})(?:(?:[ ._-]*-?[ ._-]*e?)(\d{1,3}))?(?:[^a-z0-9]|$)/i,
   );
   const alternate = text.match(
     /(?:^|[^a-z0-9])(\d{1,2})x(\d{1,3})(?:[ ._-]*-?[ ._-]*(\d{1,3}))?(?:[^a-z0-9]|$)/i,
@@ -244,11 +283,22 @@ function sourceRank(want: SourceClass | null, got: SourceClass | null): 1 | 2 | 
   return 1;
 }
 
-export function releaseAffinity(stream: ReleaseTags, subText: string): AffinityResult {
-  const sub = parseRelease(subText);
+/** `subText` can be several texts about one subtitle, each of which may name the title. */
+export function releaseAffinity(
+  stream: StreamTags,
+  subText: string | readonly string[],
+): AffinityResult {
+  // Addons send these texts, so they can be anything.
+  const texts = (typeof subText === "string" ? [subText] : subText)
+    .filter((text) => typeof text === "string")
+    .map((text) => withoutTitle(text, stream.title));
+  const sub = parseRelease(texts.join(" "));
+  const { group } = stream;
+  const groupMatch = !!group && texts.some((text) => namesGroup(text, group));
   const reasons: string[] = [];
   let score = 0;
-  const matchSourceRank = sourceRank(stream.source, sub.source);
+  // The same release has the same source, also where the subtitle's name leaves it out.
+  const matchSourceRank = groupMatch && !sub.source ? 3 : sourceRank(stream.source, sub.source);
   let incompatible = false;
   let episodeMatch = false;
   let editionMatch = false;
@@ -260,8 +310,11 @@ export function releaseAffinity(stream: ReleaseTags, subText: string): AffinityR
     sub.episode != null
   ) {
     const subEnd = sub.episodeEnd ?? sub.episode;
+    const { episode: first, season } = sub;
+    const covers = (n: number | null | undefined) => n != null && n >= first && n <= subEnd;
     const sameEpisode =
-      stream.season === sub.season && stream.episode >= sub.episode && stream.episode <= subEnd;
+      ((season === 1 || season === stream.season) && covers(stream.seasonlessEpisode)) ||
+      (season === stream.season && [stream.episode, stream.absoluteEpisode].some(covers));
     if (sameEpisode) {
       score += 80;
       episodeMatch = true;
@@ -273,9 +326,9 @@ export function releaseAffinity(stream: ReleaseTags, subText: string): AffinityR
     }
   }
 
-  if (stream.group && sub.group && stream.group === sub.group) {
+  if (groupMatch) {
     score += 120;
-    reasons.push(`same release group ${sub.group}`);
+    reasons.push(`same release group ${group}`);
   }
 
   if (stream.source && sub.source) {
@@ -340,7 +393,6 @@ export function releaseAffinity(stream: ReleaseTags, subText: string): AffinityR
   }
   if (stream.repack === sub.repack && stream.repack) score += 4;
 
-  const groupMatch = !!stream.group && !!sub.group && stream.group === sub.group;
   const corroboratedSource = matchSourceRank === 3 && (episodeMatch || editionMatch);
   const confidence: Exclude<SubtitleMatchConfidence, "exact"> = incompatible
     ? "incompatible"

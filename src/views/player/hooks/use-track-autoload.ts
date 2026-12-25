@@ -11,7 +11,8 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { PlayerBridge, PlayerSnapshot } from "@/lib/player/bridge";
 import { normalizeLang } from "@/lib/subtitles/language";
-import { fetchSubtitlesIntoPlayer, streamHintsOf } from "@/lib/subtitles/fetch-into-player";
+import { fetchSubtitlesIntoPlayer } from "@/lib/subtitles/fetch-into-player";
+import { streamHintsOf } from "@/lib/subtitles/stream-hints";
 import { subtitleStreamDescriptor, subtitleStreamFilename } from "@/lib/subtitles/provider-label";
 import { subtitleFileQuery } from "@/lib/subtitles/file-hints";
 import { publishSubtitleSearch } from "@/components/player/subtitle-menu/subtitle-search-store";
@@ -247,15 +248,25 @@ export function useTrackAutoload(params: {
     clearLastAddedTimer();
   }, [src.url]);
 
+  // What the search stage learned about the playing URL, so a new src object for it keeps both.
+  const searchCoordsRef = useRef<{
+    url: string;
+    searchSeason?: number;
+    searchEpisode?: number;
+  } | null>(null);
   useEffect(() => {
     if (!refreshReady) {
       publishSubtitleSearch(null);
       return;
     }
+    const coords = searchCoordsRef.current?.url === src.url ? searchCoordsRef.current : null;
     publishSubtitleSearch({
       status: refreshing || initialSearches > 0 ? "searching" : "idle",
       lastAdded,
-      hints: streamHintsOf(src),
+      hints: streamHintsOf(src, {
+        season: coords?.searchSeason,
+        episode: coords?.searchEpisode,
+      }),
       generated,
       refresh: () => {
         if (!refetchRef.current || refreshing) return;
@@ -280,16 +291,10 @@ export function useTrackAutoload(params: {
     return () => publishSubtitleSearch(null);
   }, [refreshReady, refreshing, initialSearches, lastAdded, generated, src]);
 
-  // What the search stage learned about the playing URL, so a new src object for it keeps both.
   const movieHashRef = useRef<{
     url: string;
     result: Promise<{ videoHash?: string; videoSize?: number }>;
     value?: { videoHash?: string; videoSize?: number };
-  } | null>(null);
-  const searchCoordsRef = useRef<{
-    url: string;
-    searchSeason?: number;
-    searchEpisode?: number;
   } | null>(null);
 
   useEffect(() => {
@@ -308,6 +313,11 @@ export function useTrackAutoload(params: {
       stremioId: src.meta.id ?? null,
       filename: subtitleStreamFilename(src) ?? null,
       release: subtitleStreamDescriptor(src.streamRef) ?? null,
+      releaseGroup: src.streamRef?.releaseGroup ?? null,
+      labels: src.streamRef?.title ?? src.streamRef?.parsedTitle ?? null,
+      source: src.streamRef?.source ?? null,
+      resolution: src.streamRef?.resolution ?? null,
+      absoluteEpisode: streamHintsOf(src).absoluteEpisode ?? null,
       videoHash: file.videoHash ?? null,
       videoSize: file.videoSize ?? null,
       ...(coords ? { searchSeason: coords.searchSeason, searchEpisode: coords.searchEpisode } : {}),
@@ -429,6 +439,11 @@ export function useTrackAutoload(params: {
           stremioId: src.meta.id ?? null,
           filename: subtitleStreamFilename(src) ?? null,
           release: subtitleStreamDescriptor(src.streamRef) ?? null,
+          releaseGroup: src.streamRef?.releaseGroup ?? null,
+          labels: src.streamRef?.title ?? src.streamRef?.parsedTitle ?? null,
+          source: src.streamRef?.source ?? null,
+          resolution: src.streamRef?.resolution ?? null,
+          absoluteEpisode: streamHintsOf(src).absoluteEpisode ?? null,
           videoHash: file.videoHash ?? null,
           videoSize: file.videoSize ?? null,
           searchSeason,

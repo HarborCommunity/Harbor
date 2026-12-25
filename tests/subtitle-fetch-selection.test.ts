@@ -696,3 +696,37 @@ test("automatic downloads stop asking a server that answered too many requests",
   assert.equal(isHostResting("https://busy.test/0.srt"), true);
   assert.equal(isHostResting("https://busy.test/0.srt", Date.now() + 61_000), false);
 });
+
+test("automatic loading judges an anime episode by the number that was searched", async () => {
+  const found: SubResult = {
+    ...fallback,
+    release: "Show.S02E05.1080p.WEB-DL-GROUP",
+    season: 2,
+    episode: 5,
+  };
+  const result = await fetchSubtitlesIntoPlayer(
+    {
+      bridge: { addSubtitle: async () => true } as never,
+      src: {
+        url: "https://media.test/episode.mkv",
+        meta: { id: "kitsu:43078", type: "series", name: "Show" },
+        episode: { season: 1, episode: 5 },
+      } as never,
+      settings: { subProvidersEnabled: {} } as never,
+      addons: [],
+      langs: ["en"],
+      searchImdbId: "tt123",
+      candidateIds: ["kitsu:43078:5"],
+      season: 2,
+      episode: 5,
+      durationSec: 120,
+      isActive: () => true,
+      shouldAutoSelect: () => true,
+    },
+    {
+      search: async () => [found],
+      prepare: async (input: SubtitlePreparationInput) => prepared(input.url),
+    },
+  );
+  assert.equal(result.selected?.url, found.url);
+});

@@ -241,6 +241,7 @@ export function MenuBody(
       <VariantRow
         key={t.id}
         track={t}
+        mediaTitle={streamHints?.title}
         rank={index + 1}
         compatibilityPercent={verdict?.compatibilityPercent}
         matchReasons={verdict?.reasons}

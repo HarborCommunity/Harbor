@@ -23,17 +23,17 @@ export function isSyncedTrack(track: TrackInfo): boolean {
   return /^Synced \((?:SRT|VTT|ASS|SSA)\)/i.test(track.title ?? "");
 }
 
-function releaseEvidenceOf(track: TrackInfo): string {
+function releaseEvidenceOf(track: TrackInfo): string[] {
   const release = track.release?.trim();
-  if (release) return release;
+  if (release) return [release];
 
   // Harbor-loaded tracks always carry an evaluated score/confidence. A neutral
   // result means the provider exposed no subtitle filename, so the visible
   // fallback title may describe the video and must not be scored as subtitle
   // release evidence. Imported/native tracks without stored analysis can still
   // use their real filename or label.
-  if (track.matchScore != null || track.matchConfidence != null) return "";
-  return `${track.title ?? ""} ${track.label ?? ""} ${track.externalFilename ?? ""}`;
+  if (track.matchScore != null || track.matchConfidence != null) return [];
+  return [track.title ?? "", track.label ?? "", track.externalFilename ?? ""];
 }
 
 function hasStoredReleaseEvidence(track: TrackInfo): boolean {
@@ -52,7 +52,7 @@ function calibratedCompatibilityPercent(
   score: number,
 ): number {
   let percent = releaseCompatibilityPercent(confidence, score);
-  const subtitleResolution = parseRelease(releaseEvidenceOf(track)).resolution;
+  const subtitleResolution = parseRelease(releaseEvidenceOf(track).join(" ")).resolution;
   if (
     confidence !== "exact" &&
     videoResolution &&

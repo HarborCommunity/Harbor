@@ -392,6 +392,8 @@ const appFill: Record<string, string> = {
   "No subtitles": "Sin subtítulos",
   "No subtitles found. Start anyway, Harbor keeps looking while you watch.":
     "No se encontraron subtítulos. Inicia de todos modos; Harbor seguirá buscando mientras miras.",
+  "No subtitles found. Try another title above.":
+    "No se encontraron subtítulos. Prueba con otro título arriba.",
   "No subtitles found. Try another title above, or adjust the season and episode.":
     "No se encontraron subtítulos. Prueba con otro título arriba o ajusta la temporada y el episodio.",
   "No Suwayomi server at this address": "No hay ningún servidor de Suwayomi en esta dirección",

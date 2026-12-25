@@ -11,7 +11,12 @@ import {
   type ProviderCtx,
 } from "./autosync/sub-sources";
 import { langScore } from "./language";
-import { compareSubtitleMatch } from "./candidate-ranking";
+import {
+  compareFit,
+  compareStreamMatch,
+  compareSubtitleMatch,
+  streamMatchDetail,
+} from "./candidate-ranking";
 import type { StreamHints } from "./stream-hints";
 import { SUBTITLE_PROVIDER_TIMEOUT_MS, withSubtitleTimeout } from "./autoload";
 import { bindSubtitleDownloadAuth, browserSubtitleCredentialKey } from "./provider-auth";
@@ -26,7 +31,6 @@ export {
   rankSubtitleCandidates,
   streamMatchDetail,
   streamMatchScore,
-  subtitleText,
 } from "./candidate-ranking";
 
 export type SearchOptions = {
@@ -299,61 +303,40 @@ export function deduplicateAndRankSubtitleResults(
   return interleaved;
 }
 
+/** Rows that fit the file better come first. Sources take turns only among rows that fit it equally well. */
 function interleaveBySource(
   list: SubResult[],
   preferred: string[],
   hints?: StreamHints,
 ): SubResult[] {
-  const buckets = new Map<string, SubResult[]>();
-  for (const r of list) {
-    const key = r.source;
-    const arr = buckets.get(key) ?? [];
-    arr.push(r);
-    buckets.set(key, arr);
+  const levels: SubResult[][] = [];
+  const sorted = list
+    .map((row) => ({
+      row,
+      language: langScore(row.lang, preferred),
+      match: streamMatchDetail(row, hints),
+    }))
+    .sort((a, b) => b.language - a.language || compareStreamMatch(a.row, a.match, b.row, b.match));
+  sorted.forEach(({ row, language, match }, index) => {
+    const before = sorted[index - 1];
+    if (before?.language === language && compareFit(before.match, match) === 0)
+      levels.at(-1)!.push(row);
+    else levels.push([row]);
+  });
+  return levels.flatMap(takeTurns);
+}
+
+function takeTurns(rows: SubResult[]): SubResult[] {
+  const [best] = rows;
+  const bySource = new Map<SubResult["source"], SubResult[]>();
+  for (const row of rows) {
+    const queue = bySource.get(row.source);
+    if (queue) queue.push(row);
+    else bySource.set(row.source, [row]);
   }
-  for (const arr of buckets.values()) {
-    arr.sort((a, b) => {
-      const la = langScore(a.lang, preferred);
-      const lb = langScore(b.lang, preferred);
-      if (la !== lb) return lb - la;
-      return compareSubtitleMatch(a, b, hints);
-    });
-  }
-  const sourceOrder = [...buckets.keys()].sort(
-    (a, b) => sourcePriority(b as SubResult["source"]) - sourcePriority(a as SubResult["source"]),
-  );
-  const out: SubResult[] = [];
-  const seen = new Set<SubResult>();
-  const compare = (a: SubResult, b: SubResult) => {
-    const la = langScore(a.lang, preferred);
-    const lb = langScore(b.lang, preferred);
-    if (la !== lb) return lb - la;
-    return compareSubtitleMatch(a, b, hints);
-  };
-  const preferredResults = list.filter((r) => langScore(r.lang, preferred) > 0);
-  const best = [...(preferredResults.length > 0 ? preferredResults : list)].sort(compare)[0];
-  if (best) {
-    seen.add(best);
-    out.push(best);
-  }
-  const drain = (predicate: (r: SubResult) => boolean) => {
-    let depth = 0;
-    let more = true;
-    while (more) {
-      more = false;
-      for (const src of sourceOrder) {
-        const item = buckets.get(src)?.[depth];
-        if (!item) continue;
-        more = true;
-        if (!seen.has(item) && predicate(item)) {
-          seen.add(item);
-          out.push(item);
-        }
-      }
-      depth++;
-    }
-  };
-  drain((r) => langScore(r.lang, preferred) > 0);
-  drain(() => true);
-  return out;
+  const queues = [...bySource.entries()]
+    .sort(([a], [b]) => sourcePriority(b) - sourcePriority(a))
+    .map(([, queue]) => queue);
+  const turns = rows.flatMap((_, turn) => queues.flatMap((queue) => queue[turn] ?? []));
+  return [best, ...turns.filter((row) => row !== best)];
 }
