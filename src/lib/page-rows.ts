@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { durableSetItem } from "@/lib/durable-store";
 
 export type PageRowCustomization = {
   order: string[];
@@ -26,7 +27,7 @@ export function loadPageRows(page: string): PageRowCustomization {
 
 export function savePageRows(page: string, c: PageRowCustomization): void {
   try {
-    localStorage.setItem(keyFor(page), JSON.stringify(c));
+    durableSetItem(keyFor(page), JSON.stringify(c));
   } catch {
     void 0;
   }
