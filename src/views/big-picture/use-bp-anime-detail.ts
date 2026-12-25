@@ -56,6 +56,8 @@ export type BpAnimeDetail = {
   episodes: KitsuEpisode[];
   showSeason: boolean;
   seasons: PickerItem[];
+  /** Seasons are still being looked up, so their place should be held. */
+  seasonsPending: boolean;
   seasonKey: string;
   onSeason: (key: string) => void;
   orderTypes: TvdbSeasonTypeOption[];
@@ -360,6 +362,7 @@ export function useBpAnimeDetail(meta: Meta | null, opts?: BpAnimeDetailOptions)
     streamers: loaded?.streamers ?? EMPTY_STREAMERS,
     episodes: shown,
     showSeason,
+    seasonsPending: isAnime && (loading || (tvdb.active && !tvdb.panel?.orderTypes.length)),
     seasons: tvdb.panel?.items ?? order?.items ?? [],
     seasonKey: tvdb.panel?.activeKey ?? order?.activeKey ?? "",
     onSeason: tvdb.panel?.onSelect ?? order?.onSelect ?? NOOP,

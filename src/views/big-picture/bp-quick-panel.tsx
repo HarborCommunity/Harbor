@@ -156,6 +156,15 @@ export function BpQuickPanel({ onClose }: { onClose: () => void }) {
     };
   }, []);
 
+  // Nothing in the controls list can take the highlight, so reaching the last
+  // action is what scrolls it into view.
+  const legendRef = useRef<HTMLDivElement | null>(null);
+  const revealLegend = (target: EventTarget) => {
+    const actions = ref.current?.querySelectorAll("[data-bp-focusable]");
+    if (actions?.[actions.length - 1] !== target) return;
+    requestAnimationFrame(() => legendRef.current?.scrollIntoView({ block: "end" }));
+  };
+
   const soundOn = settings.bigPictureSound !== "none";
 
   return (
@@ -172,6 +181,7 @@ export function BpQuickPanel({ onClose }: { onClose: () => void }) {
       <div
         ref={ref}
         role="dialog"
+        onFocusCapture={(e) => revealLegend(e.target)}
         data-bp-dialog
         data-bp-scroll-y
         aria-label={t("Quick panel")}
@@ -283,16 +293,21 @@ export function BpQuickPanel({ onClose }: { onClose: () => void }) {
           detail={settings.bigPictureMosaic ? t("On") : t("Off")}
           onPress={() => update({ bigPictureMosaic: !settings.bigPictureMosaic })}
         />
-        <BpQuickAction
-          icon={<LogOut size={17} strokeWidth={2.2} />}
-          label={t("Leave Big Picture")}
-          onPress={() => {
-            SFX.close();
-            exitBigPicture();
-          }}
-        />
+        {!bpTvShell() && (
+          <BpQuickAction
+            icon={<LogOut size={17} strokeWidth={2.2} />}
+            label={t("Leave Big Picture")}
+            onPress={() => {
+              SFX.close();
+              exitBigPicture();
+            }}
+          />
+        )}
 
-        <div className="mt-auto flex flex-col gap-[clamp(6px,0.8vh,11px)] pt-[clamp(14px,1.8vh,28px)]">
+        <div
+          ref={legendRef}
+          className="mt-auto flex flex-col gap-[clamp(6px,0.8vh,11px)] pt-[clamp(14px,1.8vh,28px)]"
+        >
           <h3 className="text-[clamp(10.5px,1.4vh,16px)] font-bold uppercase tracking-[0.18em] text-ink-subtle">
             {t("Controls")}
           </h3>

@@ -131,6 +131,12 @@ function hasSeasonChips(anime: BpAnimeDetail): boolean {
   return anime.seasons.length > 1 || anime.orderTypes.length > 1;
 }
 
+// Nearly every anime ends up with seasons or orders, and they arrive after the
+// first episodes. Holding their place keeps the episodes from jumping down.
+function awaitsSeasonChips(anime: BpAnimeDetail): boolean {
+  return anime.seasonsPending && !hasSeasonChips(anime);
+}
+
 function BpEpisodesHeading({ count }: { count: number }) {
   const t = useBpT();
   return (
@@ -149,6 +155,24 @@ function BpEpisodesHeading({ count }: { count: number }) {
 
 export function BpAnimeSeasonChips({ anime }: { anime: BpAnimeDetail }) {
   const t = useBpT();
+  if (awaitsSeasonChips(anime))
+    return (
+      <section aria-hidden className="relative">
+        <BpEpisodesHeading count={0} />
+        <div className={CHIPS}>
+          {[0, 1, 2].map((i) => (
+            <span
+              key={i}
+              className="flex min-h-[clamp(56px,7vh,72px)] w-[clamp(130px,11vw,200px)] shrink-0 flex-col justify-center gap-[2px] rounded-[calc(var(--bp-r-lg)_+_4px)] border border-transparent bg-[var(--bp-panel)] py-[clamp(6px,0.7vh,10px)]"
+            >
+              {/* The two text lines of a real chip, for its exact height. */}
+              <span className="text-[clamp(18px,2.5vh,24px)]">&nbsp;</span>
+              <span className="text-[clamp(15px,2.1vh,20px)]">&nbsp;</span>
+            </span>
+          ))}
+        </div>
+      </section>
+    );
   if (!hasSeasonChips(anime)) return null;
   const hasSeasons = anime.seasons.length > 1;
   const hasOrders = anime.orderTypes.length > 1;
@@ -263,7 +287,7 @@ export function BpAnimeEpisodeStrip({
 
   const fallback = () => (
     <section data-bp-row data-bp-row-key="episodes" className="relative">
-      {!chips && <BpEpisodesHeading count={count} />}
+      {!chips && !awaitsSeasonChips(anime) && <BpEpisodesHeading count={count} />}
       {count === 0 ? (
         <div className={BP_EPISODE_STRIP} aria-hidden>
           <BpEpisodeStripSkeleton />

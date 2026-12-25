@@ -679,7 +679,12 @@ export function candidatesFor(from: HTMLElement, pool: Measured[], dir: BpDir): 
     // A page without rows has no track to stay in, but its sideways presses must not climb into the
     // nav above it. The way there is Left at the start of a row, which use-bp-focus handles itself.
     const sideways = (dir === "left" || dir === "right") && !bpInChrome(from);
-    return rankMeasured(from, sideways ? splitBpChrome(pool).page : pool, dir);
+    if (sideways) return rankMeasured(from, splitBpChrome(pool).page, dir);
+    // The highlighted cell is drawn larger, so its neighbours sit a few pixels lower. On the last
+    // row they were the only thing "below", and every Down stepped sideways.
+    const strip = from.closest<HTMLElement>("[data-bp-scroll-x]");
+    const reachable = strip ? pool.filter((m) => m.el === from || !strip.contains(m.el)) : pool;
+    return rankMeasured(from, reachable, dir);
   }
   return rankMeasured(
     from,

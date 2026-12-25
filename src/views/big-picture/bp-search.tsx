@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Meta } from "@/lib/cinemeta";
 import { useSearch } from "@/lib/search-context";
 import { useSettings } from "@/lib/settings";
@@ -104,6 +104,8 @@ function bpSlotState(s: BpSearchSection): BpGroupState {
   return bpSectionCount(s) > 0 ? "ok" : "empty";
 }
 
+let lastChosen: { q: string; id: BpSearchFilter } = { q: "", id: "all" };
+
 export function BpSearch({
   onSelect,
   rows,
@@ -121,7 +123,11 @@ export function BpSearch({
   // collapses every later result set to one group with nothing on screen saying
   // why. Deriving it also keeps the reset out of an effect, so the rail is never
   // built filtered and then rebuilt unfiltered a frame later.
-  const [chosen, setChosen] = useState<{ q: string; id: BpSearchFilter }>({ q: "", id: "all" });
+  // Opening a result unmounts this page, so Back has to find the filter again.
+  const [chosen, setChosen] = useState(lastChosen);
+  useEffect(() => {
+    lastChosen = chosen;
+  }, [chosen]);
   const filter: BpSearchFilter = chosen.q === query ? chosen.id : "all";
   const search = useBpSearch(filter);
   const { setQuery, clear, busy, settled, idle, active, chips, slots, total, retry } = search;

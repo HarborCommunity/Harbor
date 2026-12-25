@@ -40,7 +40,7 @@ function AmbientMark({ logo, title }: { logo: string; title: string }) {
   const [broken, setBroken] = useState(false);
   if (broken) {
     return (
-      <span className="mt-1 truncate text-[30px] font-semibold tracking-tight text-white drop-shadow-[0_4px_18px_rgba(0,0,0,0.75)]">
+      <span className="truncate text-[30px] font-semibold tracking-tight text-white drop-shadow-[0_4px_18px_rgba(0,0,0,0.75)]">
         {title}
       </span>
     );
@@ -52,7 +52,7 @@ function AmbientMark({ logo, title }: { logo: string; title: string }) {
       draggable={false}
       decoding="async"
       onError={() => setBroken(true)}
-      className="mt-1 max-h-[120px] w-auto max-w-full object-contain drop-shadow-[0_4px_18px_rgba(0,0,0,0.75)]"
+      className="max-h-[120px] w-auto max-w-full object-contain drop-shadow-[0_4px_18px_rgba(0,0,0,0.75)]"
     />
   );
 }
@@ -169,13 +169,16 @@ export function AmbientOverlay({
                 {current.sub}
               </span>
             )}
-            {current.logo ? (
-              <AmbientMark key={current.logo} logo={current.logo} title={current.title} />
-            ) : (
-              <span className="mt-1 truncate text-[30px] font-semibold tracking-tight text-white drop-shadow-[0_4px_18px_rgba(0,0,0,0.75)]">
-                {current.title}
-              </span>
-            )}
+            {/* One height for every title, so the clock stays put while logos load and change. */}
+            <div className="mt-1 flex h-[120px] max-w-full items-end">
+              {current.logo ? (
+                <AmbientMark key={current.logo} logo={current.logo} title={current.title} />
+              ) : (
+                <span className="truncate text-[30px] font-semibold tracking-tight text-white drop-shadow-[0_4px_18px_rgba(0,0,0,0.75)]">
+                  {current.title}
+                </span>
+              )}
+            </div>
           </div>
         )}
       </div>
