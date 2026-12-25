@@ -50,11 +50,12 @@ export function VideoTile({
         <button
           type="button"
           onClick={onPlay}
+          aria-label={v.name}
           className="relative block aspect-video w-full overflow-hidden rounded-xl bg-elevated/40 text-start"
         >
           <img
             src={VIDEO_THUMB(v.ytId)}
-            alt={v.name}
+            alt=""
             loading="lazy"
             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
           />

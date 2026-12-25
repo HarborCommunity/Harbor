@@ -55,7 +55,7 @@ export function TopPeopleCta({ title }: { title?: string }) {
               >
                 <img
                   src={`https://image.tmdb.org/t/p/w342${p.profilePath}`}
-                  alt={p.name}
+                  alt=""
                   loading="lazy"
                   draggable={false}
                   style={{ transitionDelay: `${i * 45}ms` }}

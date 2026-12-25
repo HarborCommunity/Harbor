@@ -33,3 +33,26 @@ test("only pictures are marked", async (t) => {
   await tell(video, "error");
   assert.equal(video.hasAttribute("data-broken"), false);
 });
+
+test("a picture that did not come is asked for again when the line is back", async (t) => {
+  markBrokenPictures(document);
+  const { unmount } = await renderElement(
+    <>
+      <img alt="" src="https://pictures.test/gone.jpg" />
+      <img alt="" src="https://pictures.test/there.jpg" />
+    </>,
+  );
+  t.after(unmount);
+  const [gone, there] = document.querySelectorAll("img");
+  await tell(gone, "error");
+  await tell(there, "load");
+
+  // A browser asks whenever the address is set, also when it is the same one.
+  const asked = new window.MutationObserver(() => {});
+  asked.observe(document, { subtree: true, attributeFilter: ["src"] });
+  window.dispatchEvent(new window.Event("online"));
+  const pictures = new Set(asked.takeRecords().map((record) => record.target));
+  assert.ok(pictures.has(gone));
+  assert.equal(pictures.size, 1);
+  assert.equal(gone.src, "https://pictures.test/gone.jpg");
+});

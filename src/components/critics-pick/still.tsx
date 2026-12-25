@@ -23,7 +23,7 @@ export function Still({
       >
         <img
           src={artAtWidth(src, 200)}
-          alt={alt}
+          alt=""
           loading="lazy"
           className="absolute inset-0 h-full w-full object-cover"
         />
@@ -40,7 +40,7 @@ export function Still({
     >
       <img
         src={artAtWidth(src, 200)}
-        alt={alt}
+        alt=""
         loading="lazy"
         className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover/still:scale-[1.04]"
       />

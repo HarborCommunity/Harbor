@@ -121,7 +121,7 @@ export function PeopleRow({
                 {p.profile ? (
                   <img
                     src={`https://image.tmdb.org/t/p/w185${p.profile}`}
-                    alt={p.name}
+                    alt=""
                     loading="lazy"
                     decoding="async"
                     draggable={false}

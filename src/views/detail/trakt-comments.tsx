@@ -735,7 +735,7 @@ export function TraktComments({ resolution }: { resolution: IdResolution | null 
                 {userAvatar ? (
                   <img
                     src={userAvatar}
-                    alt={username ?? ""}
+                    alt=""
                     className="h-8 w-8 shrink-0 rounded-full object-cover"
                     referrerPolicy="no-referrer"
                   />

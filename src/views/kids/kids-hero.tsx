@@ -69,7 +69,9 @@ export function KidsHero({
 
 function KidsHeroCard({ meta, index, onOpen }: { meta: Meta; index: number; onOpen: () => void }) {
   const { settings } = useSettings();
-  const art = upsizeCard(meta.background) || meta.poster;
+  const pictures = [upsizeCard(meta.background), meta.poster].filter(Boolean);
+  const [failed, setFailed] = useState(0);
+  const art = pictures[Math.min(failed, pictures.length - 1)];
   const [logo, setLogo] = useState<string | undefined>(meta.logo);
   useEffect(() => {
     if (logo) return;
@@ -98,8 +100,9 @@ function KidsHeroCard({ meta, index, onOpen }: { meta: Meta; index: number; onOp
       {art && (
         <img
           src={art}
-          alt={meta.name}
+          alt=""
           draggable={false}
+          onError={() => setFailed(failed + 1)}
           className="absolute inset-0 h-full w-full object-cover"
         />
       )}

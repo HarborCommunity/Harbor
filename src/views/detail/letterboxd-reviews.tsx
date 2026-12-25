@@ -372,7 +372,7 @@ function LetterboxdReviewsInner({ meta, imdbId }: { meta: Meta; imdbId: string |
                   {review.avatar ? (
                     <img
                       src={review.avatar}
-                      alt={review.author}
+                      alt=""
                       className="h-9 w-9 rounded-full object-cover"
                       loading="lazy"
                       referrerPolicy="no-referrer"

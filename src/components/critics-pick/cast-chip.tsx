@@ -14,7 +14,7 @@ export function CastChip({ member, onClick }: { member: CastMember; onClick: () 
         {member.profilePath ? (
           <img
             src={profileUrl(member.profilePath)}
-            alt={member.name}
+            alt=""
             loading="lazy"
             className="h-full w-full object-cover"
           />

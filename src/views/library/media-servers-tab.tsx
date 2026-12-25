@@ -851,7 +851,7 @@ function MediaServersTabPage({ scrollRef }: { scrollRef?: RefObject<HTMLElement 
                       {poster ? (
                         <img
                           src={poster}
-                          alt={collection.name}
+                          alt=""
                           loading="lazy"
                           className="h-full w-full object-cover"
                         />

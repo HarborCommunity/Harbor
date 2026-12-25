@@ -97,7 +97,7 @@ export function PeopleHero({
               {face ? (
                 <img
                   src={face}
-                  alt={person.name}
+                  alt=""
                   className="absolute inset-0 h-full w-full object-cover object-[center_top]"
                 />
               ) : (
