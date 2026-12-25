@@ -3,6 +3,7 @@ import { useRef, useState, type ChangeEvent } from "react";
 import type { PlayerControlId } from "@/lib/player-chrome";
 import { getIconPresets, presetThumb, type IconPreset } from "@/lib/player-icon-presets";
 import { tvFocus } from "@/lib/keyboard-navigation";
+import { alertDialog } from "@/lib/dialog";
 import { useT } from "@/lib/i18n";
 import { stripArrowKeys } from "../shared";
 
@@ -124,11 +125,11 @@ function SingleUpload({
     if (!file) return;
     setWarning(null);
     if (!file.type.startsWith("image/")) {
-      window.alert(t("Please choose a PNG, SVG, JPG, or WebP image."));
+      void alertDialog(t("Please choose a PNG, SVG, JPG, or WebP image."));
       return;
     }
     if (file.size > MAX_BYTES) {
-      window.alert(
+      void alertDialog(
         t("Icon must be under {max} KB. Yours is {size} KB.", {
           max: Math.round(MAX_BYTES / 1024),
           size: Math.round(file.size / 1024),
@@ -151,7 +152,7 @@ function SingleUpload({
       if (messages.length > 0) setWarning(messages.join(" · "));
       onUpload(sanitized);
     } catch (err) {
-      window.alert(
+      void alertDialog(
         err instanceof Error && err.message === "Unexpected file contents."
           ? t("Unexpected file contents.")
           : t("Could not read the file."),

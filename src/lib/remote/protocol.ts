@@ -369,7 +369,7 @@ export type RemoteServerMessage =
   | { t: "error"; message: string; code?: "unauthorized" | "remote-update-required" };
 
 export type RemoteClientMessage =
-  | { t: "cmd"; command: RemoteCommand }
+  | { t: "cmd"; command: RemoteCommand; id?: string }
   | { t: "hello"; client: "harbor-remote"; proto: number; mangaScope?: 1 };
 
 export function idleSnapshot(partial?: Partial<RemoteSnapshot>): RemoteSnapshot {

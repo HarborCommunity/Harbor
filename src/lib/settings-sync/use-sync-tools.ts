@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useSyncEnabled, setSyncEnabled } from "@/lib/profile-sync/preference";
 import { flushSyncNow, requestSyncPull } from "@/lib/profile-sync/scheduler";
 import { useSyncStatus } from "@/lib/profile-sync/use-sync-status";
+import { useSettings } from "@/lib/settings";
 import type { Settings } from "@/lib/settings/types";
 import { applyToAll, canApplyToAll, undoApplyToAll } from "./apply-to-all";
 import {
@@ -19,6 +20,7 @@ import type { SyncPlatform } from "./platform";
 export function useSyncTools() {
   const enabled = useSyncEnabled();
   const status = useSyncStatus();
+  const { settings, update } = useSettings();
   const [, refresh] = useState(0);
   const act = <A extends unknown[], R>(fn: (...args: A) => R) => {
     return (...args: A): R => {
@@ -32,6 +34,8 @@ export function useSyncTools() {
     enabled,
     status,
     setEnabled: setSyncEnabled,
+    keys: settings.syncApiKeys,
+    setKeys: (syncApiKeys: boolean) => update({ syncApiKeys }),
     canApply: connected && canApplyToAll(),
     canUndo: connected && !!readLastApplied(),
     sources: connected ? copySources() : [],

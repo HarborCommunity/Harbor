@@ -20,7 +20,7 @@ import type { AwardType } from "@/lib/providers/wikidata";
 import { useBpDetail, type BpDetailData } from "./use-bp-detail";
 import { bpEpisodeAt, useBpEpisodeIds } from "./bp-episode-ids";
 import { isAnimeId } from "@/views/mobile/mobile-detail/anime-data";
-import { useBpAnimeDetail, type BpAnimeDetail } from "./use-bp-anime-detail";
+import { bpAnimePlayEpisode, useBpAnimeDetail, type BpAnimeDetail } from "./use-bp-anime-detail";
 import { useBpLibraryItem } from "./use-bp-library-item";
 import { BpAnimeSeasonChips, BpAnimeEpisodeStrip } from "./bp-anime-seasons";
 import { BpAnimeCharactersRow } from "./bp-anime-characters";
@@ -57,7 +57,7 @@ import { BpAwardDetailDialog } from "./detail/bp-award-detail-dialog";
 import { BpCrewRow } from "./detail/bp-crew-row";
 import { BpDetailHero } from "./detail/bp-detail-hero";
 import { BpFactsDialog } from "./detail/bp-facts-dialog";
-import { bpResumeMark } from "./detail/bp-resume-mark";
+import { bpResumeMark, savedAnimeEpisode } from "./detail/bp-resume-mark";
 import { useBpGroundFade } from "./detail/use-bp-ground-fade";
 import { BpVideosRow } from "./detail/bp-videos-row";
 import { BpWatchOnRow } from "./detail/bp-watch-on-row";
@@ -131,7 +131,14 @@ function TitlePage({
   );
   // The kitsu videos on the meta carry no stream mapping, so once the ordered
   // anime episodes exist they own the resume target and Play resolves.
-  const mark = isSeries && anime?.resume ? anime.resume : videoMark;
+  const savedEpisode = anime?.owns
+    ? savedAnimeEpisode(cwEntry, anime.episodes, (ep) => anime.progressFor(ep).watched)
+    : null;
+  const mark = savedEpisode
+    ? { ep: bpAnimePlayEpisode(savedEpisode), resumed: true }
+    : isSeries && anime?.resume
+      ? anime.resume
+      : videoMark;
   // animeDetails remaps an ova or a side entry onto its main series, so the
   // tracker key is the canonical kitsu id and never the shell the user arrived
   // under. Filing a status against the shell writes it onto the wrong title on
@@ -524,7 +531,9 @@ function TitlePage({
       {dialog === "facts" && detail && (
         <BpFactsDialog detail={detail} title={title} onClose={() => setDialog(null)} />
       )}
-      {activeTracker && <BpStatusDialog tracker={activeTracker} onClose={() => setDialog(null)} />}
+      {activeTracker && (
+        <BpStatusDialog tracker={activeTracker} title={title} onClose={() => setDialog(null)} />
+      )}
       {openAward && (
         <BpAwardDetailDialog
           type={openAward.type}

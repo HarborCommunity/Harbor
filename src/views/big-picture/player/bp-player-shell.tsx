@@ -16,6 +16,7 @@ import { useReportPlayerControlsInset } from "@/lib/player/controls-inset";
 import { pushBpBack, runBpBack } from "../bp-back";
 import { BpHintBar, type BpAction } from "../bp-hint-bar";
 import { useBpT } from "../bp-i18n";
+import { forgetBpPosition } from "../bp-restore";
 import { bpOverscan } from "../bp-safe-area";
 import { ensureBigPictureTokens } from "../bp-tokens";
 import { useBpFocusRoot } from "../use-bp-focus";
@@ -224,10 +225,13 @@ export function BpPlayerShell({
   // Keep the idle key listener stable through session changes.
   const playbackRef = useRef(playback);
   playbackRef.current = playback;
+  const routeKey = `player:${src.meta.id}:${panel ?? ""}`;
   const onSelect = useCallback(() => {
     playbackRef.current.playPause();
+    // Start on Play, so a second OK resumes instead of pressing whatever was used last.
+    forgetBpPosition(routeKey);
     wakeChrome();
-  }, [wakeChrome]);
+  }, [routeKey, wakeChrome]);
 
   // Exactly one of these is ever live, and an open panel silences both unless
   // it asked the shell to keep driving. Two window listeners acting on arrows
@@ -242,7 +246,7 @@ export function BpPlayerShell({
     // while the chrome is DOWN, which is exactly when nothing is registered.
     onDir: bpPlayerHandledKey,
     enabled: up && (!activePanel || activePanel.shellNav),
-    routeKey: `player:${src.meta.id}:${panel ?? ""}`,
+    routeKey,
   });
 
   useBpPlayerIdleKeys({

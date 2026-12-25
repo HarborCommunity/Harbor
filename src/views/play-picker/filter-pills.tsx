@@ -1,4 +1,5 @@
 import { Languages, Zap } from "lucide-react";
+import { useT } from "@/lib/i18n";
 import { abbreviateLanguages, normalizeLangCode } from "./picker-utils";
 
 export function CachedFilterPill({
@@ -10,6 +11,7 @@ export function CachedFilterPill({
   hiddenCount: number;
   onToggle: () => void;
 }) {
+  const t = useT();
   return (
     <button
       onClick={onToggle}
@@ -21,7 +23,7 @@ export function CachedFilterPill({
       aria-pressed={on}
     >
       <Zap size={11} fill={on ? "currentColor" : "none"} strokeWidth={2.2} />
-      {on ? `Cached only · +${hiddenCount}` : `Show all sources`}
+      {on ? `${t("Cached only")} · +${hiddenCount}` : t("Show all sources")}
     </button>
   );
 }
@@ -40,6 +42,7 @@ export function LanguageFilterPill({
   isAnime: boolean;
 }) {
   const display = isAnime ? languages : languages.filter((l) => normalizeLangCode(l) !== "ja");
+  const t = useT();
   const label = abbreviateLanguages(display);
   return (
     <button
@@ -52,7 +55,9 @@ export function LanguageFilterPill({
       aria-pressed={on}
     >
       <Languages size={11} strokeWidth={2.2} />
-      {on ? `${label} only · +${hiddenCount}` : `Show ${label} only`}
+      {on
+        ? `${t("{language} only", { language: label })} · +${hiddenCount}`
+        : t("Show {language} only", { language: label })}
     </button>
   );
 }

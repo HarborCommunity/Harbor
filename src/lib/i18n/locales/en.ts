@@ -1,3 +1,4 @@
+import plurals from "./en/plurals";
 import accountSync from "./en/account-sync";
 import letterboxd from "./en/letterboxd";
 import profilePrivacy from "./en/profile-privacy";
@@ -522,6 +523,7 @@ const en: Record<string, string> = {
   ...hdrAuto,
   ...androidConnect,
   ...accountSync,
+  ...plurals,
 };
 
 export default en;

@@ -3,8 +3,11 @@ const accountSync: Record<string, string> = {
   "The same Harbor on every device you sign in on.":
     "जिस भी डिवाइस पर आप साइन इन करें, वहाँ वही Harbor।",
   "Sync this device": "इस डिवाइस को सिंक करें",
-  "Keeps profiles, lists, reading progress and settings the same on all your devices. Passwords, API keys, service sign-ins and profile PINs never leave this device.":
-    "प्रोफ़ाइल, सूचियाँ, पढ़ने की प्रगति और सेटिंग्स आपके सभी डिवाइस पर एक जैसी रखता है। पासवर्ड, API कुंजियाँ, सेवा साइन-इन और प्रोफ़ाइल पिन इस डिवाइस से कभी बाहर नहीं जाते।",
+  "Keeps profiles, lists, reading progress and settings the same on all your devices. Passwords, debrid and AI keys, service sign-ins and profile PINs never leave this device.":
+    "आपके सभी डिवाइस पर प्रोफ़ाइल, सूचियाँ, पढ़ने की प्रगति और सेटिंग्स एक जैसी रखता है। पासवर्ड, डेब्रिड और AI कुंजियाँ, सेवाओं के साइन-इन और प्रोफ़ाइल PIN इस डिवाइस से कभी बाहर नहीं जाते।",
+  "Sync API keys": "API कुंजियाँ सिंक करें",
+  "Shares your keys for TMDB, ratings, subtitles and similar services with your other devices through your Harbor account. Turning this off removes them from the account, not from your devices.":
+    "TMDB, रेटिंग, सबटाइटल और ऐसी सेवाओं की आपकी कुंजियाँ आपके Harbor खाते के ज़रिए आपके दूसरे डिवाइस के साथ साझा करता है। इसे बंद करने पर वे खाते से हट जाती हैं, आपके डिवाइस से नहीं।",
   "devices.syncPairings": "मेरे डिवाइस अपने-आप पेयर करें",
   "devices.syncPairingsHint":
     "आपके Harbor खाते में साइन इन डिवाइस एक-दूसरे से पेयर हो जाते हैं। एक ही नेटवर्क पर होने पर वे कनेक्ट होते हैं।",
@@ -46,6 +49,7 @@ const accountSync: Record<string, string> = {
   "Some lists are too long to sync. They stay on this device.":
     "कुछ सूचियाँ सिंक करने के लिए बहुत लंबी हैं। वे इसी डिवाइस पर रहती हैं।",
   "Pair my devices automatically": "मेरे डिवाइस अपने-आप पेयर करें",
+  "devices.unpaired": "अब पेयर नहीं है। इसे भूल जाएँ, फिर दोबारा पेयर करें।",
   "devices.connectionsOff": "कनेक्शन बंद हैं",
   "devices.accountPaired": "आपके Harbor खाते से पेयर हुआ",
   "devices.accountPairedOn": "{date} को आपके Harbor खाते से पेयर हुआ",

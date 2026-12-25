@@ -126,6 +126,7 @@ function ExtensionSection({
   onOpen: (id: string) => void;
   onBrowseExtension: (source: SuwayomiSource) => void;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(true);
   const name = sourceDisplayName(source);
 
@@ -145,8 +146,8 @@ function ExtensionSection({
         <button
           type="button"
           onClick={() => onBrowseExtension(source)}
-          title="Open extension"
-          aria-label="Open extension"
+          title={t("Open extension")}
+          aria-label={t("Open extension")}
           className="flex h-7 w-7 items-center justify-center rounded-md text-ink-subtle transition-colors hover:bg-elevated/70 hover:text-ink"
         >
           <ExternalLink size={14} strokeWidth={2.2} />

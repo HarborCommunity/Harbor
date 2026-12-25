@@ -145,6 +145,7 @@ test("the actual screensaver publishes its visible lifetime and clears it after 
     "@/lib/screensaver/use-idle-screensaver": {
       useIdleScreensaver: () => ({ active: idle, dismiss: () => {} }),
     },
+    "@/views/big-picture/bp-back": { pushBpBack: () => () => {} },
     "@/lib/screensaver/media": { onScreensaverPreview: () => () => {} },
     "./cat-boat-overlay": { CatBoatOverlay: () => null },
   };
@@ -167,6 +168,7 @@ test("dark screensaver activates without custom media", async () => {
   const f = setup();
   const state = load("../src/lib/screensaver/state.ts", { react: React });
   const { ScreensaverRoot } = load("../src/components/screensaver/screensaver-root.tsx", {
+    "@/views/big-picture/bp-back": { pushBpBack: () => () => {} },
     react: React,
     "react/jsx-runtime": jsx,
     "@/lib/screensaver/state": state,
@@ -210,6 +212,7 @@ test("custom screensaver excludes failed media and restores it on the next show"
   const one = { id: "one", path: "one.jpg", kind: "image", name: "One" };
   const two = { id: "two", path: "two.jpg", kind: "image", name: "Two" };
   const { ScreensaverRoot } = load("../src/components/screensaver/screensaver-root.tsx", {
+    "@/views/big-picture/bp-back": { pushBpBack: () => () => {} },
     react: React,
     "react/jsx-runtime": jsx,
     "@/lib/screensaver/state": state,

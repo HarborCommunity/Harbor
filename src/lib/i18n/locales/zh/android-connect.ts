@@ -74,6 +74,22 @@ const androidConnect: Record<string, string> = {
   Linked: "已关联",
   "Connection failed": "连接失败",
   Unlink: "取消关联",
+  "That code did not match. Check it and try again.": "配对码不匹配。请检查后重试。",
+  "That code has expired. Start again for a new one.": "配对码已过期。请重新开始以获取新的配对码。",
+  "That Harbor already trusts this device. Forget it there, then pair again.":
+    "对方 Harbor 已信任此设备。请在对方设备上移除后重新配对。",
+  "That Harbor is already pairing with something else. Try again in a few minutes.":
+    "对方 Harbor 正在与其他设备配对。请几分钟后重试。",
+  "The connection to that Harbor was lost. Keep both awake and on the same network.":
+    "与对方 Harbor 的连接已断开。请保持两台设备开启并处于同一网络。",
+  "That Harbor did not answer.": "对方 Harbor 没有响应。",
+  "Could not reach that Harbor. Check the address and that both are on the same network.":
+    "无法连接对方 Harbor。请检查地址，并确认两台设备处于同一网络。",
+  "Update Harbor on the other device first.": "请先更新另一台设备上的 Harbor。",
+  "A different Harbor answered. Scan again before pairing.":
+    "响应的是另一个 Harbor。请重新扫描后再配对。",
+  "Pairing is switched off on that Harbor.": "对方 Harbor 已关闭配对。",
+  "That Harbor refused to pair.": "对方 Harbor 拒绝了配对。",
 };
 
 export default androidConnect;

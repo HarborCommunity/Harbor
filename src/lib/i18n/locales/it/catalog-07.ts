@@ -189,11 +189,11 @@ const catalog07: Record<string, string> = {
   "Rising Stars": "Stelle emergenti",
   "Rising star": "Stella emergente",
   "Rising · +{n} star in 24h": "In ascesa · +{n} stella in 24 h",
-  "Rising · +{n} star in 24h#few": "In ascesa · +{n} stella in 24 h#few",
-  "Rising · +{n} star in 24h#one": "In ascesa · +{n} stella in 24 h#one",
+  "Rising · +{n} star in 24h#few": "In ascesa · +{n} stella in 24 h",
+  "Rising · +{n} star in 24h#one": "In ascesa · +{n} stella in 24 h",
   "Rising · +{n} stars in 24h": "In ascesa · +{n} stelle in 24 h",
-  "Rising · +{n} stars in 24h#few": "In ascesa · +{n} stelle in 24 h#few",
-  "Rising · +{n} stars in 24h#one": "In ascesa · +{n} stelle in 24 h#one",
+  "Rising · +{n} stars in 24h#few": "In ascesa · +{n} stelle in 24 h",
+  "Rising · +{n} stars in 24h#one": "In ascesa · +{n} stelle in 24 h",
   "Roku changed its OS to block the built-in Media Player from accepting video from other apps. Media Assistant is a free channel built to take over that job. One-time install on your Roku and casting works.":
     "Roku ha modificato il suo sistema operativo per impedire al Media Player integrato di accettare video da altre app. Media Assistant è un canale gratuito creato per svolgere questa funzione. Installalo una sola volta sul tuo Roku e la trasmissione funzionerà.",
   Roles: "Ruoli",
@@ -383,9 +383,9 @@ const catalog07: Record<string, string> = {
   "Saved harbor-anime-diagnostics.txt ({n} entries). Send us that file.":
     "harbor-anime-diagnostics.txt salvato ({n} voci). Inviaci il file.",
   "Saved harbor-anime-diagnostics.txt ({n} entries). Send us that file.#few":
-    "harbor-anime-diagnostics.txt salvato ({n} voci). Inviaci il file.#few",
+    "harbor-anime-diagnostics.txt salvato ({n} voci). Inviaci il file.",
   "Saved harbor-anime-diagnostics.txt ({n} entries). Send us that file.#one":
-    "harbor-anime-diagnostics.txt salvato ({n} voci). Inviaci il file.#one",
+    "harbor-anime-diagnostics.txt salvato ({n} voci). Inviaci il file.",
   "Saved locally. Connect Trakt in Settings to sync.":
     "Salvato in locale. Collega Trakt nelle Impostazioni per sincronizzare.",
   "Saved locally; AniList sync is pending":
@@ -415,9 +415,9 @@ const catalog07: Record<string, string> = {
   "Saved {d} from Harbor {a}.": "Salvato il {d} da Harbor {a}.",
   "Saved {n} entries to {path}. Send us that file.": "Salvate {n} voci in {path}. Inviaci il file.",
   "Saved {n} entries to {path}. Send us that file.#few":
-    "Salvate {n} voci in {path}. Inviaci il file.#few",
+    "Salvate {n} voci in {path}. Inviaci il file.",
   "Saved {n} entries to {path}. Send us that file.#one":
-    "Salvata {n} voce in {path}. Inviaci il file.#one",
+    "Salvata {n} voce in {path}. Inviaci il file.",
   "Saved {when} from Harbor {app}.": "Salvato {when} da Harbor {app}.",
   "Saved {when} from Harbor {app}. Your Stremio sign-in stays as is.":
     "Salvato {when} da Harbor {app}. Il tuo accesso a Stremio resta invariato.",
@@ -560,17 +560,17 @@ const catalog07: Record<string, string> = {
   "Search {language}": "Cerca in {language}",
   "Search {name}": "Cerca {name}",
   "Search {n} EPG channels": "Cerca in {n} canali EPG",
-  "Search {n} EPG channels#few": "Cerca in {n} canali EPG#few",
-  "Search {n} EPG channels#one": "Cerca in {n} canale EPG#one",
+  "Search {n} EPG channels#few": "Cerca in {n} canali EPG",
+  "Search {n} EPG channels#one": "Cerca in {n} canale EPG",
   "Search {n} channels": "Cerca in {n} canali",
-  "Search {n} channels#few": "Cerca in {n} canali#few",
-  "Search {n} channels#one": "Cerca in {n} canale#one",
+  "Search {n} channels#few": "Cerca in {n} canali",
+  "Search {n} channels#one": "Cerca in {n} canale",
   "Search {n} favorite": "Cerca in {n} preferito",
-  "Search {n} favorite#few": "Cerca in {n} preferiti#few",
-  "Search {n} favorite#one": "Cerca in {n} preferito#one",
+  "Search {n} favorite#few": "Cerca in {n} preferiti",
+  "Search {n} favorite#one": "Cerca in {n} preferito",
   "Search {n} favorites": "Cerca in {n} preferiti",
-  "Search {n} favorites#few": "Cerca in {n} preferiti#few",
-  "Search {n} favorites#one": "Cerca in {n} preferito#one",
+  "Search {n} favorites#few": "Cerca in {n} preferiti",
+  "Search {n} favorites#one": "Cerca in {n} preferito",
   "Searches and streams directly off Easynews. No debrid needed. Just your Easynews login.":
     "Cerca e riproduce in streaming direttamente da Easynews. Non serve un servizio debrid, bastano le credenziali Easynews.",
   "Searches when you stop typing": "Avvia la ricerca quando smetti di digitare",
@@ -582,8 +582,8 @@ const catalog07: Record<string, string> = {
   "Searching works without a key. A key lets Harbor line subtitles up with the audio automatically.":
     "La ricerca funziona senza chiave. Con una chiave, Harbor può sincronizzare automaticamente i sottotitoli con l'audio.",
   "Searching {count} sources…": "Ricerca in {count} fonti…",
-  "Searching {count} sources…#few": "Ricerca in {count} fonti…#few",
-  "Searching {count} sources…#one": "Ricerca in {count} fonte…#one",
+  "Searching {count} sources…#few": "Ricerca in {count} fonti…",
+  "Searching {count} sources…#one": "Ricerca in {count} fonte…",
   "Searching...": "Ricerca in corso...",
   "Searching…": "Ricerca in corso…",
   Season: "Stagione",
@@ -1066,11 +1066,11 @@ const catalog07: Record<string, string> = {
   "Show {label}": "Mostra {label}",
   "Show {langs} only": "Mostra solo {langs}",
   "Show {n} more addons": "Mostra altri {n} Add-on",
-  "Show {n} more addons#few": "Mostra altri {n} Add-on#few",
-  "Show {n} more addons#one": "Mostra un altro {n} Add-on#one",
+  "Show {n} more addons#few": "Mostra altri {n} Add-on",
+  "Show {n} more addons#one": "Mostra un altro {n} Add-on",
   "Show {n} more reviews": "Mostra altre {n} recensioni",
-  "Show {n} more reviews#few": "Mostra altre {n} recensioni#few",
-  "Show {n} more reviews#one": "Mostra un'altra recensione ({n})#one",
+  "Show {n} more reviews#few": "Mostra altre {n} recensioni",
+  "Show {n} more reviews#one": "Mostra un'altra recensione ({n})",
   Showcase: "Vetrina",
   "Showing all sources.": "Sono mostrate tutte le fonti.",
   "Showing first {n1} of {n2} channels. Use search or a category to narrow down.":

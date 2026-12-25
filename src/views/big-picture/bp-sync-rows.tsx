@@ -66,10 +66,21 @@ export function BpSyncRows() {
         onPick={(value) => sync.setEnabled(value === "on")}
         status={done || t(syncStatusText(sync))}
       />
+      <BpOptionRow
+        index={1}
+        label={t("Sync API keys")}
+        autofocus={false}
+        value={sync.keys ? "on" : "off"}
+        options={onOff(t)}
+        onPick={(value) => sync.setKeys(value === "on")}
+        status={t(
+          "Shares your keys for TMDB, ratings, subtitles and similar services with your other devices through your Harbor account. Turning this off removes them from the account, not from your devices.",
+        )}
+      />
       {rows.map((row, i) => (
         <BpActionRow
           key={row.id}
-          index={i + 1}
+          index={i + 2}
           label={row.label}
           autofocus={false}
           flush

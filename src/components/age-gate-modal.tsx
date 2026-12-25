@@ -550,6 +550,7 @@ export function AgeGateModal({
 
   return createPortal(
     <div
+      data-back-layer
       onClick={(e) => {
         if (e.target === e.currentTarget && !verified) onClose();
       }}

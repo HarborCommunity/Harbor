@@ -158,6 +158,8 @@ export type Settings = {
   playerVolumeSfx: boolean;
   blurComments: boolean;
   blurEpisodes: boolean;
+  /** Whether the keys for artwork, ratings and subtitles follow the Harbor account. */
+  syncApiKeys: boolean;
   tmdbKey: string;
   omdbKey: string;
   rpdbKey: string;

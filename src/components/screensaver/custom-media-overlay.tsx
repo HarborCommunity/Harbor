@@ -150,7 +150,7 @@ export function CustomMediaOverlay({
         root.current?.querySelectorAll("video").forEach((video) => video.pause());
         onDismiss();
       }}
-      className={`fixed inset-0 z-[200] cursor-none select-none overflow-hidden bg-black ${visible && started ? "" : "pointer-events-none"}`}
+      className={`fixed inset-0 z-[2000] cursor-none select-none overflow-hidden bg-black ${visible && started ? "" : "pointer-events-none"}`}
       style={{
         opacity: visible && started ? 1 : 0,
         transition: reduce ? "none" : `opacity ${visible ? 900 : 420}ms ease-out`,

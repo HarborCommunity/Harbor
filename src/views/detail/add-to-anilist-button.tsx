@@ -1,3 +1,4 @@
+import { confirmTrackerRemoval } from "@/lib/tracker-removal";
 import { Check, ChevronDown, Lock, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import anilistLogo from "@/assets/anilist.png";
@@ -159,6 +160,7 @@ export function AddToAnilistButton({ harborId, title }: { harborId: string; titl
 
   const remove = async () => {
     if (entryId == null || busy) return;
+    if (!(await confirmTrackerRemoval(t, title, "AniList"))) return;
     setActionError(null);
     setBusy(true);
     const prevStatus = status;

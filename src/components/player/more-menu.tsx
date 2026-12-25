@@ -19,7 +19,7 @@ import { openUrl } from "@/lib/window";
 import { useT } from "@/lib/i18n";
 import { copyText } from "./copy-link-button";
 import { Tooltip } from "./transport/tooltip";
-import { watchOutsideMouseDown } from "@/lib/player/overlay-dismiss";
+import { watchMenuDismiss } from "@/lib/player/overlay-dismiss";
 
 type MoreRowSpec = {
   key: string;
@@ -58,10 +58,7 @@ export function MoreMenu({
   }, [visible]);
   useEffect(() => {
     if (!open) return;
-    const close = (e: MouseEvent) => {
-      if (!wrap.current?.contains(e.target as Node)) setOpen(false);
-    };
-    return watchOutsideMouseDown(close);
+    return watchMenuDismiss(wrap, () => setOpen(false));
   }, [open]);
 
   const httpUrl = streamUrl && /^https?:\/\//i.test(streamUrl) ? streamUrl : null;

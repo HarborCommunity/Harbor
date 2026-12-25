@@ -2,8 +2,11 @@ const accountSync: Record<string, string> = {
   "Harbor sync": "Harbor eşitleme",
   "The same Harbor on every device you sign in on.": "Oturum açtığınız her cihazda aynı Harbor.",
   "Sync this device": "Bu cihazı eşitle",
-  "Keeps profiles, lists, reading progress and settings the same on all your devices. Passwords, API keys, service sign-ins and profile PINs never leave this device.":
-    "Profilleri, listeleri, okuma ilerlemesini ve ayarları tüm cihazlarınızda aynı tutar. Parolalar, API anahtarları, hizmet oturumları ve profil PIN'leri bu cihazdan asla çıkmaz.",
+  "Keeps profiles, lists, reading progress and settings the same on all your devices. Passwords, debrid and AI keys, service sign-ins and profile PINs never leave this device.":
+    "Profilleri, listeleri, okuma ilerlemesini ve ayarları tüm cihazlarınızda aynı tutar. Parolalar, debrid ve yapay zekâ anahtarları, hizmet oturumları ve profil PIN'leri bu cihazdan asla çıkmaz.",
+  "Sync API keys": "API anahtarlarını eşitle",
+  "Shares your keys for TMDB, ratings, subtitles and similar services with your other devices through your Harbor account. Turning this off removes them from the account, not from your devices.":
+    "TMDB, puanlama, altyazı ve benzeri hizmetlerin anahtarlarını Harbor hesabınız üzerinden diğer cihazlarınızla paylaşır. Kapatırsanız hesaptan silinir, cihazlarınızdan silinmez.",
   "devices.syncPairings": "Cihazlarımı otomatik eşleştir",
   "devices.syncPairingsHint":
     "Harbor hesabınızda oturum açmış cihazlar birbiriyle eşleşir. Aynı ağda olduklarında bağlanırlar.",
@@ -45,6 +48,7 @@ const accountSync: Record<string, string> = {
   "Some lists are too long to sync. They stay on this device.":
     "Bazı listeler eşitlenemeyecek kadar uzun. Bu cihazda kalırlar.",
   "Pair my devices automatically": "Cihazlarımı otomatik eşleştir",
+  "devices.unpaired": "Artık eşleştirilmiş değil. Unutun, sonra yeniden eşleştirin.",
   "devices.connectionsOff": "Bağlantılar kapalı",
   "devices.accountPaired": "Harbor hesabınız üzerinden eşleştirildi",
   "devices.accountPairedOn": "{date} tarihinde Harbor hesabınız üzerinden eşleştirildi",

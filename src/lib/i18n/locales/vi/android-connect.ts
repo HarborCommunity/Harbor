@@ -76,6 +76,23 @@ const androidConnect: Record<string, string> = {
   Linked: "Đã liên kết",
   "Connection failed": "Kết nối thất bại",
   Unlink: "Hủy liên kết",
+  "That code did not match. Check it and try again.": "Mã không khớp. Hãy kiểm tra và thử lại.",
+  "That code has expired. Start again for a new one.":
+    "Mã đã hết hạn. Hãy bắt đầu lại để nhận mã mới.",
+  "That Harbor already trusts this device. Forget it there, then pair again.":
+    "Harbor đó đã tin cậy thiết bị này. Hãy xóa thiết bị ở đó rồi ghép nối lại.",
+  "That Harbor is already pairing with something else. Try again in a few minutes.":
+    "Harbor đó đang ghép nối với thiết bị khác. Hãy thử lại sau vài phút.",
+  "The connection to that Harbor was lost. Keep both awake and on the same network.":
+    "Đã mất kết nối với Harbor đó. Hãy để cả hai bật và ở cùng một mạng.",
+  "That Harbor did not answer.": "Harbor đó không phản hồi.",
+  "Could not reach that Harbor. Check the address and that both are on the same network.":
+    "Không thể kết nối tới Harbor đó. Hãy kiểm tra địa chỉ và đảm bảo cả hai ở cùng một mạng.",
+  "Update Harbor on the other device first.": "Trước tiên hãy cập nhật Harbor trên thiết bị kia.",
+  "A different Harbor answered. Scan again before pairing.":
+    "Một Harbor khác đã phản hồi. Hãy quét lại trước khi ghép nối.",
+  "Pairing is switched off on that Harbor.": "Tính năng ghép nối đang tắt trên Harbor đó.",
+  "That Harbor refused to pair.": "Harbor đó đã từ chối ghép nối.",
 };
 
 export default androidConnect;

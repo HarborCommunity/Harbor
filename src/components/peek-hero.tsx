@@ -203,6 +203,7 @@ function PeekSlide({
   const pinnedLogo = useTitleLogo(meta.id);
   const logo = pinnedLogo ?? logoState;
   const [logoLoaded, setLogoLoaded] = useState(false);
+  const [failedLogo, setFailedLogo] = useState<string>();
   const bg = upsizeTmdb(meta.background || meta.poster);
   const onContextMenu = useHeroContext(meta, bg);
 
@@ -260,9 +261,10 @@ function PeekSlide({
       {active && <MetaAwardsCorner meta={meta} imdbId={resolvedImdb} />}
       <div data-peek-copy className="absolute inset-x-0 bottom-0 flex flex-col gap-3.5 px-9 pb-9">
         <div data-harbor-hero-title className="flex min-h-[80px] items-end">
-          {logo ? (
+          {logo && logo !== failedLogo ? (
             <img
               src={logo}
+              onError={() => setFailedLogo(logo)}
               alt={meta.name}
               decoding="async"
               onLoad={() => setLogoLoaded(true)}
@@ -278,43 +280,42 @@ function PeekSlide({
             </h3>
           )}
         </div>
-        {active && (
-          <>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] uppercase tracking-[0.18em] text-white/70">
-              {meta.releaseInfo && <span>{meta.releaseInfo}</span>}
-              {imdbRating && (
-                <span className="flex items-center gap-1.5 normal-case tracking-normal">
-                  <ImdbIcon className="h-[14px] w-auto rounded-[2px] shadow-[0_1px_3px_rgba(0,0,0,0.4)]" />
-                  <span className="text-[13px] font-semibold text-white">{imdbRating}</span>
-                </span>
-              )}
-              {meta.genres && meta.genres.length > 0 && (
-                <span>{meta.genres.slice(0, 2).join(" · ")}</span>
-              )}
-            </div>
-            <div data-harbor-hero-actions className="flex items-center gap-2.5 pt-1">
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  openPicker(meta, smartPlayEpisode(meta), { autoPlay: settings.instantPlay });
-                }}
-                className="flex h-10 items-center gap-2 rounded-full bg-ink px-5 text-[13px] font-semibold text-canvas transition-transform hover:scale-[1.04] active:scale-[0.97]"
-              >
-                <Play size={14} fill="currentColor" />
-                {t("Play")}
-              </button>
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  openMeta(meta);
-                }}
-                className="flex h-10 items-center gap-2 rounded-full bg-canvas/80 px-5 text-[13px] font-medium text-ink transition-colors hover:bg-canvas/95"
-              >
-                {t("Episodes")}
-              </button>
-            </div>
-          </>
-        )}
+        {/* Neighbours keep the room, so a title does not jump when its slide takes the middle. */}
+        <div className={active ? "contents" : "invisible contents"}>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] uppercase tracking-[0.18em] text-white/70">
+            {meta.releaseInfo && <span>{meta.releaseInfo}</span>}
+            {imdbRating && (
+              <span className="flex items-center gap-1.5 normal-case tracking-normal">
+                <ImdbIcon className="h-[14px] w-auto rounded-[2px] shadow-[0_1px_3px_rgba(0,0,0,0.4)]" />
+                <span className="text-[13px] font-semibold text-white">{imdbRating}</span>
+              </span>
+            )}
+            {meta.genres && meta.genres.length > 0 && (
+              <span>{meta.genres.slice(0, 2).join(" · ")}</span>
+            )}
+          </div>
+          <div data-harbor-hero-actions className="flex items-center gap-2.5 pt-1">
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                openPicker(meta, smartPlayEpisode(meta), { autoPlay: settings.instantPlay });
+              }}
+              className="flex h-10 items-center gap-2 rounded-full bg-ink px-5 text-[13px] font-semibold text-canvas transition-transform hover:scale-[1.04] active:scale-[0.97]"
+            >
+              <Play size={14} fill="currentColor" />
+              {t("Play")}
+            </button>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                openMeta(meta);
+              }}
+              className="flex h-10 items-center gap-2 rounded-full bg-canvas/80 px-5 text-[13px] font-medium text-ink transition-colors hover:bg-canvas/95"
+            >
+              {t("Episodes")}
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   );

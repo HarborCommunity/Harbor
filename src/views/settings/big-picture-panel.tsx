@@ -4,6 +4,7 @@ import { useT } from "@/lib/i18n";
 import { Section, Segmented, ToggleRow } from "./shared";
 import { SettingRow } from "./kit";
 import { DisplayPickerRow } from "./player-panel/display-picker";
+import { bpOverscan } from "@/views/big-picture/bp-safe-area";
 import {
   BP_OVERSCAN_VALUES,
   SOUND_VALUES,
@@ -71,7 +72,7 @@ export function BigPicturePanel({ paired = false }: { paired?: boolean } = {}) {
         />
         <SettingRow wide label={t("Edge margin")}>
           <Segmented
-            value={settings.bigPictureOverscan === null ? "0" : String(settings.bigPictureOverscan)}
+            value={String(settings.bigPictureOverscan ?? bpOverscan())}
             options={overscanOptions}
             onChange={(v) => update({ bigPictureOverscan: Number(v) })}
           />

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { UiIcon } from "@/components/ui-icon";
 import type { Meta } from "@/lib/cinemeta";
 import type { PlayerBridge } from "@/lib/player/bridge";
+import { watchEscape } from "@/lib/player/overlay-dismiss";
 import type { CastEntry } from "@/lib/providers/tmdb";
 import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
@@ -47,6 +48,11 @@ export function XrayOverlay({
   useEffect(() => {
     setPerson(null);
   }, [meta.id]);
+  const covered = person != null || trailer != null;
+  useEffect(() => {
+    if (view === "closed" || covered) return;
+    return watchEscape(() => setView(view === "browser" ? "rail" : "closed"));
+  }, [view, covered]);
   const resumeRef = useRef(false);
   const active = settings.xrayEnabled && view !== "closed";
   const { cast, details } = useXrayCast(meta, active);

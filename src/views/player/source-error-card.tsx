@@ -16,7 +16,11 @@ const STATUS_TEXT: Record<number, string> = {
   504: "Gateway Timeout",
 };
 
-function describe(error: SourceError): { title: string; detail: string; offline: boolean } {
+export function describeSourceError(error: SourceError): {
+  title: string;
+  detail: string;
+  offline: boolean;
+} {
   const status = error.status;
   if (error.exhausted)
     return {
@@ -63,7 +67,7 @@ export function SourceErrorCard({
   onRetry: () => void;
 }) {
   const t = useT();
-  const info = describe(error);
+  const info = describeSourceError(error);
   const codeLabel = error.status === 0 ? t("No response") : `HTTP ${error.status}`;
   const statusName = STATUS_TEXT[error.status];
 

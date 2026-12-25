@@ -28,6 +28,8 @@ for (const [name, value] of Object.entries({
   window: dom.window,
   document: dom.window.document,
   localStorage: dom.window.localStorage,
+  requestAnimationFrame: (run: () => void) => setTimeout(run, 0),
+  cancelAnimationFrame: (id: number) => clearTimeout(id),
   IS_REACT_ACT_ENVIRONMENT: true,
 })) {
   Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });

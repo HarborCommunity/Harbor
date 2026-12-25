@@ -43,6 +43,7 @@ test("Android Auto and HTML5 failover follow the selected processor", async (t) 
     document: window.document,
     HTMLMediaElement: window.HTMLMediaElement,
     CustomEvent: window.CustomEvent,
+    MediaError: { MEDIA_ERR_DECODE: 3 },
     network,
   };
   for (const [key, value] of Object.entries(globals)) {
@@ -116,6 +117,11 @@ test("Android Auto and HTML5 failover follow the selected processor", async (t) 
     video.load = () => {};
     try {
       await bridge.load({ url, startAtSec: paused ? 1 : 40 });
+      // The resume position is sought again once the duration is known.
+      bridge.seek(paused ? 1 : 40);
+      t.mock.timers.tick(200);
+      await settle();
+      assert.equal(starts, 1);
       video.currentTime = 2;
       video.dispatchEvent(new window.Event("timeupdate"));
       assert.match(video.src, /variant.m3u8/);
@@ -155,5 +161,35 @@ test("Android Auto and HTML5 failover follow the selected processor", async (t) 
     } finally {
       bridge.destroy();
     }
+  }
+
+  // One broken converted stream is converted again; a second one is reported.
+  online = true;
+  starts = -1;
+  const bridge = createHtml5Bridge();
+  bridge.attach(window.document.querySelector("div")!);
+  const video = window.document.querySelector("video")!;
+  video.pause = video.load = () => {};
+  let plays = 0;
+  video.play = async () => {
+    plays += 1;
+  };
+  let status = "";
+  bridge.subscribe((snap) => (status = snap.status));
+  try {
+    await bridge.load({ url, startAtSec: 40 });
+    await bridge.play();
+    assert.equal(starts, 0);
+    Object.defineProperty(video, "error", { value: { code: 3, message: "broken" } });
+    for (const expected of ["playing", "error"]) {
+      video.dispatchEvent(new window.Event("error"));
+      assert.equal(status, expected);
+      t.mock.timers.tick(200);
+      await settle();
+      assert.equal(starts, 1);
+      assert.equal(plays, 2);
+    }
+  } finally {
+    bridge.destroy();
   }
 });

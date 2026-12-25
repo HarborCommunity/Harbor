@@ -108,6 +108,7 @@ export function SubtitleFpsControl({
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
+      event.preventDefault();
       event.stopPropagation();
       closeAndRestoreFocus();
     };

@@ -1,3 +1,4 @@
+import { AnimeRowStatus } from "./anime/anime-row-status";
 import { FeedSurfaces } from "@/components/feed-shelf";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Pin, Puzzle, SlidersHorizontal, X } from "lucide-react";
@@ -36,30 +37,39 @@ export function Catalogs({ active = true }: { active?: boolean }) {
   const scrollRef = useRef<HTMLElement>(null);
   useScrollMemory("catalogs", scrollRef, active);
 
+  const [failed, setFailed] = useState(false);
+  const reload = useRef<() => void>(() => {});
   useEffect(() => {
-    let cancelled = false;
+    let generation = 0;
+    const load = () => {
+      const request = ++generation;
+      let missed = false;
+      void listBrowseCatalogs(authKey, {
+        pluginRows: settings.pluginsOutsideTab,
+        onDiscoveryFailure: () => {
+          missed = true;
+        },
+      })
+        .then((list) => {
+          if (request !== generation) return;
+          setFailed(missed);
+          setCatalogs((shown) => (missed && shown.length > list.length ? shown : list));
+        })
+        .catch(() => {
+          if (request === generation) setFailed(true);
+        })
+        .finally(() => {
+          if (request === generation) setLoading(false);
+        });
+    };
+    reload.current = load;
+    setFailed(false);
     setCatalogs([]);
     setLoading(true);
-    void listBrowseCatalogs(authKey, { pluginRows: settings.pluginsOutsideTab }).then((list) => {
-      if (cancelled) return;
-      setCatalogs(list);
-      setLoading(false);
-    });
+    const stop = subscribeBrowseCatalogs(load);
+    load();
     return () => {
-      cancelled = true;
-    };
-  }, [authKey, settings.pluginsOutsideTab, settings.hideContent.adult]);
-
-  // A plugin's own catalogs arrive after its runtime is up, which is later than the addons.
-  useEffect(() => {
-    let cancelled = false;
-    const stop = subscribeBrowseCatalogs(() => {
-      void listBrowseCatalogs(authKey, { pluginRows: settings.pluginsOutsideTab }).then((list) => {
-        if (!cancelled) setCatalogs(list);
-      });
-    });
-    return () => {
-      cancelled = true;
+      generation++;
       stop();
     };
   }, [authKey, settings.pluginsOutsideTab, settings.hideContent.adult]);
@@ -196,9 +206,19 @@ export function Catalogs({ active = true }: { active?: boolean }) {
           )}
         </header>
 
+        {failed && (
+          <AnimeRowStatus
+            title={t("Catalogs")}
+            onRetry={() => {
+              setFailed(false);
+              setLoading(!catalogs.length);
+              reload.current();
+            }}
+          />
+        )}
         {loading ? (
           <ShelfSkeletons />
-        ) : catalogs.length === 0 ? (
+        ) : failed && !catalogs.length ? null : catalogs.length === 0 ? (
           <EmptyState onOpenAddons={() => setView("addons")} />
         ) : customize ? (
           filtered.length === 0 ? (

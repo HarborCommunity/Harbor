@@ -1307,9 +1307,12 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
       }
       awaitingMediaClock = activeLoadId > 1 || adoptedRetainedSession;
       incomingClockPathConfirmed = false;
+      // A recovery reloads the same address without the choice of tracks.
+      selectInitialTracks =
+        src.selectInitialTracks ??
+        (src.url === expectedMediaPath ? selectInitialTracks : undefined);
       expectedMediaPath = src.url;
       loadedMediaHeaders = src.headers;
-      selectInitialTracks = src.selectInitialTracks;
       mediaRevision += 1;
       invalidateSubtitleSelections();
       cancelPendingTranslations();

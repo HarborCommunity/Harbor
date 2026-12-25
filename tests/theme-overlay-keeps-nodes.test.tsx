@@ -57,6 +57,7 @@ async function fixture(looks: Look[]) {
     react: React,
     "react/jsx-runtime": jsxRuntime,
     "@/lib/settings": { useSettings: () => ({ settings: state.settings }) },
+    "@/lib/theme-phone": { themeCodeForPhone: (code: unknown) => code },
     "@/lib/theme": { getThemeById: (id: string) => looks.find((look) => look.id === id) ?? null },
     "@/lib/view": { useView: () => ({ player: state.player, topKind: state.topKind }) },
     "@/lib/theme-scan": { scanTheme: () => ({ verdict: "ok", findings: [] }) },
@@ -131,6 +132,16 @@ test("a look's own HTML is kept while the shell re-renders", async () => {
     assert.ok(home.hasAttribute("data-set-by-the-look"), "state the look put on it must survive");
     home.click();
     assert.equal(clicks, 1, "a listener the look attached must survive");
+  } finally {
+    await f.close();
+  }
+});
+
+test("a look's own menu can be reached with a remote or a screen reader", async () => {
+  const f = await fixture([rail()]);
+  try {
+    const home = f.overlay().querySelector('[data-harbor-nav="home"]')!;
+    assert.equal(home.closest('[aria-hidden="true"], [inert]'), null);
   } finally {
     await f.close();
   }

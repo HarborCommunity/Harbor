@@ -27,23 +27,13 @@ import { BpQueue } from "./queue/bp-queue";
 import { BpQueueBand, useQueueShelf } from "./queue/bp-queue-band";
 import { useBpRail } from "./use-bp-rail";
 import { bpRailSignature, useBpLayoutReflow } from "./use-bp-row-layout";
-import {
-  afterBpLayout,
-  bpFirstFocusable,
-  currentBpFocus,
-  markBpInteracted,
-  setBpFocus,
-} from "./use-bp-focus";
+import { landBpFocusIn, setBpFocus } from "./use-bp-focus";
 import {
   BP_GENRES,
   useBpAwardsOverview,
   useBpDiscoverRails,
   useBpTopPeople,
 } from "./use-bp-discover";
-
-// Long enough for a cold TMDB page on a stick, short enough that a genuinely
-// empty overlay stops observing rather than watching an idle subtree forever.
-const OVERLAY_SEED_MS = 8000;
 
 type BpDiscoverOverlay =
   | { kind: "queue" }
@@ -168,52 +158,10 @@ export function BpDiscover({ onSelect }: { onSelect: (m: Meta) => void }) {
   // The overlay replaces the rail, so nothing carries focus into it and the tile
   // that opened it is gone by the time it closes.
   //
-  // The seed cannot be a single frame. A genre grid fills from TMDB, so the
-  // overlay mounts holding a skeleton with nothing focusable in it, that one
-  // frame found an empty pool, and the page sat with no ring at all until
-  // recoverBpFocus spent the viewer's first press putting one on tile zero.
-  // Measured on the Action genre: 20 tiles, 0 rings, one ArrowRight landing on
-  // index 0 rather than moving. This retries while the overlay settles and
-  // stops on the first ring it lands.
+  // A genre grid fills from TMDB, so the overlay first mounts holding a skeleton
+  // with nothing focusable in it.
   useEffect(() => {
-    if (overlay) {
-      markBpInteracted();
-      let cancel: (() => void) | undefined;
-      let observer: MutationObserver | null = null;
-      const stop = () => {
-        observer?.disconnect();
-        observer = null;
-        cancel?.();
-        cancel = undefined;
-      };
-      const attempt = () => {
-        cancel = undefined;
-        const scope = overlayRef.current;
-        if (!scope) return;
-        if (currentBpFocus(scope)) {
-          stop();
-          return;
-        }
-        // The mark before the pool: bp-genre-grid stamps tile zero on purpose,
-        // and a header chip added later would otherwise win by document order.
-        const seed =
-          scope.querySelector<HTMLElement>("[data-bp-autofocus='true']") ?? bpFirstFocusable(scope);
-        if (seed && setBpFocus(seed, { silent: true })) stop();
-      };
-      const schedule = () => {
-        if (!cancel) cancel = afterBpLayout(overlayRef.current, attempt);
-      };
-      schedule();
-      if (overlayRef.current) {
-        observer = new MutationObserver(schedule);
-        observer.observe(overlayRef.current, { childList: true, subtree: true });
-      }
-      const give = window.setTimeout(stop, OVERLAY_SEED_MS);
-      return () => {
-        window.clearTimeout(give);
-        stop();
-      };
-    }
+    if (overlay) return landBpFocusIn(() => overlayRef.current);
     const key = openerRef.current;
     openerRef.current = null;
     if (!key) return;

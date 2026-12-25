@@ -6,6 +6,7 @@ import {
   fetchManifestAt,
   findHostnameMatch,
   loadInstalled,
+  ManifestRateLimitError,
   manifestToConfigureUrl,
   parseAddonUrl,
 } from "@/lib/addon-store";
@@ -49,6 +50,22 @@ export function AddonInstallModal({
   const [secondCopy, setSecondCopy] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [cooldown, setCooldown] = useState<{ url: string; until: number } | null>(null);
+  const [now, setNow] = useState(Date.now);
+  const seconds =
+    cooldown?.url === pasted.trim() ? Math.max(0, Math.ceil((cooldown.until - now) / 1000)) : 0;
+
+  useEffect(() => {
+    if (!cooldown) return;
+    const remaining = cooldown.until - now;
+    if (remaining <= 0) {
+      setCooldown(null);
+      return;
+    }
+    const timer = window.setTimeout(() => setNow(Date.now()), Math.min(remaining, 1000));
+    return () => window.clearTimeout(timer);
+  }, [cooldown, now]);
+
   const [installStage, setInstallStage] = useState<InstallStage[] | null>(null);
   const [done, setDone] = useState<{ replaced: boolean; manifest: Addon["manifest"] } | null>(null);
 
@@ -97,14 +114,17 @@ export function AddonInstallModal({
       }
       setResolved({ manifest, url: parsed.url, matchKind, replaceUrl, replaceName });
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("Couldn't read that addon URL."));
+      if (e instanceof ManifestRateLimitError) {
+        setNow(Date.now());
+        setCooldown({ url: rawUrl.trim(), until: e.until });
+      } else setError(e instanceof Error ? e.message : t("Couldn't read that addon URL."));
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    if (mode.kind === "install" && mode.url && !resolved && !loading && !error) {
+    if (mode.kind === "install" && mode.url && !resolved && !loading && !error && !cooldown) {
       void tryResolve(mode.url);
     }
   }, [mode]);
@@ -138,13 +158,17 @@ export function AddonInstallModal({
       if (result) setDone({ replaced: result.replaced, manifest: resolved.manifest });
       else setInstallStage(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("Install failed."));
+      if (e instanceof ManifestRateLimitError) {
+        setNow(Date.now());
+        setCooldown({ url: pasted.trim(), until: e.until });
+      } else setError(e instanceof Error ? e.message : t("Install failed."));
       setInstallStage(null);
     }
   };
 
   return createPortal(
     <div
+      data-back-layer
       className="fixed inset-0 z-[185] flex items-center justify-center bg-black/72 backdrop-blur-md animate-in fade-in duration-150"
       onClick={(e) => {
         if (!installStage && !done && e.target === e.currentTarget) onClose();
@@ -227,14 +251,15 @@ export function AddonInstallModal({
                   setError(null);
                 }}
                 loading={loading}
+                limited={seconds > 0}
                 onResolve={() => tryResolve(pasted.trim())}
                 step={mode.kind === "manage" ? 2 : 1}
                 managing={mode.kind === "manage"}
               />
 
-              {error && (
+              {(error || seconds > 0) && (
                 <p className="mt-3 rounded-lg bg-danger/15 px-3 py-2 text-[12.5px] text-danger ring-1 ring-danger/30">
-                  {error}
+                  {seconds > 0 ? t("games.guides.rateLimit", { seconds }) : error}
                 </p>
               )}
 
@@ -271,7 +296,7 @@ export function AddonInstallModal({
             </button>
             <button
               onClick={onSubmit}
-              disabled={(!resolved && !pasted.trim()) || loading}
+              disabled={(!resolved && !pasted.trim()) || loading || seconds > 0}
               className="flex h-10 items-center gap-1.5 rounded-full bg-ink px-5 text-[13px] font-semibold text-canvas transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
             >
               {!resolved
@@ -346,6 +371,7 @@ function PasteRow({
   value,
   onChange,
   loading,
+  limited,
   onResolve,
   step,
   managing,
@@ -353,6 +379,7 @@ function PasteRow({
   value: string;
   onChange: (v: string) => void;
   loading: boolean;
+  limited: boolean;
   onResolve: () => void;
   step: number;
   managing: boolean;
@@ -379,7 +406,7 @@ function PasteRow({
             value={value}
             onChange={(e) => onChange(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && value.trim() && !loading) onResolve();
+              if (e.key === "Enter" && value.trim() && !loading && !limited) onResolve();
             }}
             placeholder="https://...manifest.json or stremio://..."
             spellCheck={false}
@@ -390,7 +417,7 @@ function PasteRow({
             <button
               type="button"
               onClick={onResolve}
-              disabled={loading}
+              disabled={loading || limited}
               className="flex h-7 items-center gap-1 rounded-full bg-raised px-2.5 text-[11px] font-semibold text-ink-muted transition-colors hover:bg-elevated hover:text-ink disabled:opacity-50"
             >
               {loading ? <Loader2 size={11} className="animate-spin" /> : null}

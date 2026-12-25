@@ -3,7 +3,7 @@ import { t } from "./i18n/translate";
 import { safeFetch as fetch, safeFetchLocal } from "@/lib/safe-fetch";
 import { isLocalNetworkUrl } from "@/lib/local-network";
 import { readActiveStremioAuthKey } from "./auth";
-import { setUserAddons, userAddons, type Addon } from "./addons";
+import { setUserAddons, userAddons, type Addon, type CatalogDef } from "./addons";
 import { durableSetItem } from "./durable-store";
 import {
   applyOrderToItems,
@@ -201,6 +201,28 @@ const SLIM_MANIFEST_KEYS = [
   "behaviorHints",
 ] as const;
 
+export function manifestCatalogs(value: unknown): CatalogDef[] {
+  if (!Array.isArray(value)) return [];
+  const catalogs: CatalogDef[] = [];
+  for (const cat of value) {
+    if (!cat || typeof cat.id !== "string" || typeof cat.type !== "string") continue;
+    if (cat.name != null && typeof cat.name !== "string") continue;
+    const extras: CatalogDef["extra"] = cat.extra;
+    const extra = Array.isArray(extras)
+      ? extras
+          .filter((e) => typeof e?.name === "string")
+          .map((e) => ({
+            ...e,
+            options: Array.isArray(e.options)
+              ? e.options.filter((option) => typeof option === "string")
+              : undefined,
+          }))
+      : undefined;
+    catalogs.push({ ...cat, extra });
+  }
+  return catalogs;
+}
+
 function slimManifest(manifest: Addon["manifest"] | undefined): Addon["manifest"] | undefined {
   if (!manifest) return undefined;
   const src = manifest as Record<string, unknown>;
@@ -218,23 +240,15 @@ function slimManifest(manifest: Addon["manifest"] | undefined): Addon["manifest"
     if (k === "background" && typeof v === "string" && v.startsWith("data:")) {
       continue;
     }
-    if (k === "catalogs" && Array.isArray(v)) {
-      out[k] = (v as Array<Record<string, unknown>>).map((c) => ({
+    if (k === "catalogs") {
+      out[k] = manifestCatalogs(v).map((c) => ({
         id: c.id,
         type: c.type,
         name: c.name,
         extraSupported: Array.isArray(c.extraSupported)
           ? c.extraSupported.filter((name): name is string => typeof name === "string")
           : undefined,
-        extra: Array.isArray(c.extra)
-          ? (c.extra as Array<Record<string, unknown>>).map((e) => ({
-              name: e.name,
-              isRequired: e.isRequired,
-              options: Array.isArray(e.options)
-                ? e.options.filter((option): option is string => typeof option === "string")
-                : undefined,
-            }))
-          : undefined,
+        extra: c.extra?.map(({ name, isRequired, options }) => ({ name, isRequired, options })),
       }));
       continue;
     }
@@ -421,17 +435,28 @@ function validateManifest(
     return { ok: false, error: "Manifest is missing an `id`." };
   if (typeof obj.name !== "string" || obj.name.length === 0)
     return { ok: false, error: "Manifest is missing a `name`." };
+  if (obj.catalogs != null) obj.catalogs = manifestCatalogs(obj.catalogs);
   return { ok: true, manifest: obj as Addon["manifest"] };
 }
 
 const pendingManifests = new Map<string, Promise<Addon["manifest"]>>();
-const manifestCooldowns = new Map<string, { until: number; error: Error }>();
+
+export class ManifestRateLimitError extends Error {
+  readonly until: number;
+
+  constructor(until: number) {
+    super("Manifest fetch failed (HTTP 429).");
+    this.until = until;
+  }
+}
+
+const manifestCooldowns = new Map<string, ManifestRateLimitError>();
 
 export function fetchManifestAt(transportUrl: string): Promise<Addon["manifest"]> {
   const pending = pendingManifests.get(transportUrl);
   if (pending) return pending;
   const cooldown = manifestCooldowns.get(transportUrl);
-  if (cooldown && cooldown.until > Date.now()) return Promise.reject(cooldown.error);
+  if (cooldown && cooldown.until > Date.now()) return Promise.reject(cooldown);
   manifestCooldowns.delete(transportUrl);
   const request = fetchManifestUncached(transportUrl).finally(() => {
     pendingManifests.delete(transportUrl);
@@ -447,7 +472,6 @@ async function fetchManifestUncached(transportUrl: string): Promise<Addon["manif
   const doFetch = isLocalNetworkUrl(transportUrl) ? safeFetchLocal : fetch;
   const res = await doFetch(transportUrl, { headers: { Accept: "application/json" } });
   if (!res.ok) {
-    const error = new Error(`Manifest fetch failed (HTTP ${res.status}). Check the URL.`);
     if (res.status === 429) {
       // Profile switches and picker retries must honor the same server cooldown.
       const retryAfter = res.headers?.get("retry-after")?.trim();
@@ -458,12 +482,13 @@ async function fetchManifestUncached(transportUrl: string): Promise<Addon["manif
           : retryAfter
             ? Date.parse(retryAfter)
             : NaN;
-      manifestCooldowns.set(transportUrl, {
-        until: Number.isFinite(until) && until > Date.now() ? until : Date.now() + 60_000,
-        error,
-      });
+      const error = new ManifestRateLimitError(
+        Number.isFinite(until) && until > Date.now() ? until : Date.now() + 60_000,
+      );
+      manifestCooldowns.set(transportUrl, error);
+      throw error;
     }
-    throw error;
+    throw new Error(`Manifest fetch failed (HTTP ${res.status}). Check the URL.`);
   }
   let json: unknown;
   try {

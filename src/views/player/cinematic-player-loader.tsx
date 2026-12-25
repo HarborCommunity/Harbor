@@ -32,6 +32,7 @@ export function CinematicPlayerLoader({
   snap,
   forceShow,
   failed,
+  onRetry,
   onCancel,
   engineStats,
   onShowingChange,
@@ -40,6 +41,7 @@ export function CinematicPlayerLoader({
   snap: PlayerSnapshot;
   forceShow?: boolean;
   failed?: boolean;
+  onRetry: () => void;
   onCancel: () => void;
   engineStats?: EngineStats | null;
   onShowingChange?: (showing: boolean) => void;
@@ -211,7 +213,10 @@ export function CinematicPlayerLoader({
                   {t("Go back")}
                 </button>
                 <button
-                  onClick={prep.retry}
+                  onClick={() => {
+                    prep.retry();
+                    onRetry();
+                  }}
                   className="harbor-connecting-btn2 flex h-11 cursor-pointer items-center rounded-full bg-[#26262c] px-6 text-[13.5px] font-medium text-white/70 transition-colors hover:bg-[#31313a] hover:text-white"
                 >
                   {t("Try again")}

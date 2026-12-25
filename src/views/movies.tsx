@@ -7,7 +7,9 @@ import { CinemaHero } from "@/components/cinema-hero";
 import { ScrollRootContext } from "@/components/row";
 import { TmdbNudge } from "@/components/nudge";
 import { blackAndWhitePage } from "@/lib/black-and-white";
-import { topMovies, type Meta } from "@/lib/cinemeta";
+import type { Meta } from "@/lib/cinemeta";
+import { loadCatalogShelves } from "@/lib/cinemeta-catalog";
+import { CatalogError } from "@/components/catalog/catalog-error";
 import { useHideAnimeMetas } from "@/lib/anime-hide";
 import { recentlyPlayed } from "@/lib/playback-history";
 import { useT } from "@/lib/i18n";
@@ -36,6 +38,9 @@ export function Movies({ active = true }: { active?: boolean }) {
   const { settings } = useSettings();
   const t = useT();
   const pageRows = usePageRows("movies");
+  const [reload, setReload] = useState(0);
+  const [settled, setSettled] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [hero, setHero] = useState<Meta[]>([]);
   const [rows, setRows] = useState<MovieRow[]>([]);
   const rowsRef = useRef<MovieRow[]>([]);
@@ -46,20 +51,29 @@ export function Movies({ active = true }: { active?: boolean }) {
     rowsRef.current = rows;
   }, [rows]);
 
-  useScrollMemory("movies", scrollRef, active);
+  useScrollMemory("movies", scrollRef, active, false, { rowsArriveLater: true });
+
+  useEffect(() => {
+    setHero([]);
+    setRows([]);
+  }, [settings.tmdbKey, settings.region]);
 
   useEffect(() => {
     let cancelled = false;
-    setHero([]);
-    setRows([]);
+    setSettled(false);
+    setFailed(false);
+    let heroRequest: Promise<void> | undefined;
     (async () => {
       const seen = recentlyPlayed();
       if (settings.tmdbKey) {
         const specs = movieSpecs(settings.tmdbKey, settings.region);
         const order = specs.map((spec) => spec.key);
-        void withTimeout(buildMovieHero(settings.tmdbKey, seen), CATALOG_REQUEST_TIMEOUT_MS)
+        heroRequest = withTimeout(
+          buildMovieHero(settings.tmdbKey, seen),
+          CATALOG_REQUEST_TIMEOUT_MS,
+        )
           .then((heroPool) => {
-            if (!cancelled) setHero(heroPool);
+            if (!cancelled && heroPool.length) setHero(heroPool);
           })
           .catch(() => {});
         const results = await Promise.allSettled(
@@ -75,7 +89,8 @@ export function Movies({ active = true }: { active?: boolean }) {
               fetcher: spec.noPaginate ? undefined : spec.fetcher,
             };
             startTransition(() => setRows((current) => upsertOrdered(current, row, order)));
-            return true;
+            // This one ships with Harbor, so it says nothing about the server.
+            return spec.fetcher !== blackAndWhitePage;
           }),
         );
         if (cancelled) return;
@@ -96,20 +111,15 @@ export function Movies({ active = true }: { active?: boolean }) {
         "Fantasy",
         "Documentary",
       ];
-      const [top, ...byGenre] = await Promise.all([
-        withTimeout(topMovies(), CATALOG_REQUEST_TIMEOUT_MS).catch(() => [] as Meta[]),
-        ...genreList.map((g) =>
-          withTimeout(topMovies(g), CATALOG_REQUEST_TIMEOUT_MS).catch(() => [] as Meta[]),
-        ),
-      ]);
+      const { top, byGenre, failed: unavailable } = await loadCatalogShelves("movie", genreList);
       if (cancelled) return;
-      setHero(
-        rotateDaily(
-          top.filter((m) => m.background),
-          HERO_POOL_TARGET,
-          seen,
-        ),
+      setFailed(unavailable);
+      const slides = rotateDaily(
+        top.filter((m) => m.background),
+        HERO_POOL_TARGET,
+        seen,
       );
+      if (slides.length) setHero(slides);
       const built: MovieRow[] = [
         {
           key: "cinemeta-top",
@@ -141,11 +151,19 @@ export function Movies({ active = true }: { active?: boolean }) {
         fetcher: blackAndWhitePage,
       });
       if (!cancelled) startTransition(() => setRows(built));
-    })().catch(console.error);
+    })()
+      .catch((error) => {
+        console.error(error);
+        if (!cancelled) setFailed(true);
+      })
+      .finally(async () => {
+        await heroRequest;
+        if (!cancelled) startTransition(() => setSettled(true));
+      });
     return () => {
       cancelled = true;
     };
-  }, [settings.tmdbKey, settings.region]);
+  }, [settings.tmdbKey, settings.region, reload]);
 
   const loadMore = useCallback((rowKey: string) => {
     if (loadingRef.current.has(rowKey)) return;
@@ -247,6 +265,7 @@ export function Movies({ active = true }: { active?: boolean }) {
     ];
   }, [top10, rows, allRestRows]);
 
+  const showHero = !settled || shownHero.length > 0;
   return (
     <main
       data-catalog-page
@@ -254,8 +273,10 @@ export function Movies({ active = true }: { active?: boolean }) {
       className="relative h-full overflow-y-auto overflow-x-hidden bg-canvas"
     >
       <ScrollRootContext.Provider value={scrollRef}>
-        <CinemaHero slides={shownHero} eyebrow={t("Featured tonight")} />
-        <div className="relative flex w-full flex-col gap-12 px-12 pb-32 pt-12">
+        {showHero && <CinemaHero slides={shownHero} eyebrow={t("Featured tonight")} />}
+        <div
+          className={`relative flex w-full flex-col gap-12 px-12 pb-32 ${showHero ? "pt-12" : "pt-32"}`}
+        >
           <CatalogCustomizeBar
             editMode={pageRows.editMode}
             hasChanges={hasPageRowChanges(pageRows.custom)}
@@ -263,6 +284,7 @@ export function Movies({ active = true }: { active?: boolean }) {
             onReset={() => pageRows.persist(resetPageRows())}
           />
           {!settings.tmdbKey && <TmdbNudge />}
+          {settled && failed && <CatalogError onRetry={() => setReload((n) => n + 1)} />}
           <CatalogRows
             rows={catalogRows}
             editMode={pageRows.editMode}

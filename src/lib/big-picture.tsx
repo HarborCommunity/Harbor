@@ -24,7 +24,7 @@ export type BigPictureRoute =
   // base, never addonId: two installs of one addon share an id and only the
   // transport URL tells their catalogs apart.
   | { kind: "addon"; addonId: string; name: string; base: string; logo?: string }
-  | { kind: "settings" }
+  | { kind: "settings"; pane?: "connect" }
   | { kind: "devices" };
 
 type State = {

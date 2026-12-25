@@ -4,6 +4,7 @@ import { isTvBuild } from "@/lib/platform";
 import { SFX } from "@/lib/sfx";
 import { isModalOverlayOpen, modalOverlayClose } from "@/lib/modal-overlay";
 import { stableCardNavigationRect } from "@/lib/poster-backdrop-expansion";
+import { closeTopBackLayer, isRelayedEscape, topBackLayer } from "./back-layer";
 import { modalSelector, navigationSurfaces } from "./keyboard-navigation/surfaces";
 import { adjacentPoster } from "./keyboard-navigation/poster-grid";
 import { centerWebOsShelf, revealWebOsCard } from "./keyboard-navigation/webos-scroll";
@@ -287,7 +288,7 @@ export function isVisible(el: HTMLElement) {
   if (!el.isConnected) return false;
   if (
     el.closest(
-      "[hidden], [inert], [aria-hidden='true'], [data-layer-inactive], [data-tv-skip='true'], [data-tv-skip], .hidden, .invisible, [class*='content-visibility']",
+      "[hidden], [inert], [aria-hidden='true'], [data-layer-inactive], [data-tv-skip='true'], [data-tv-skip], .invisible, [class*='content-visibility']",
     )
   ) {
     return false;
@@ -590,6 +591,28 @@ function getActiveModal(target: HTMLElement | null): HTMLElement | null {
   return visible[visible.length - 1] ?? null;
 }
 
+/** A window over the whole page keeps the arrows, whether or not it is marked modal. */
+function coveringLayer(): HTMLElement | null {
+  const layer = topBackLayer();
+  if (!layer || layer.matches("[data-search-overlay]")) return null;
+  const r = layer.getBoundingClientRect();
+  const covers =
+    r.left <= 1 &&
+    r.top <= 1 &&
+    r.right >= window.innerWidth - 1 &&
+    r.bottom >= window.innerHeight - 1;
+  return covers && getFocusable(layer).length > 0 ? layer : null;
+}
+
+function movementRoot(active: HTMLElement | null): ParentNode {
+  const modal = getActiveModal(active);
+  if (modal) return modal;
+  const scope = getTopFocusScope();
+  // The player holds focus for itself, so a window it opened comes first.
+  if (scope && !scope.hasAttribute("data-harbor-player")) return scope;
+  return coveringLayer() ?? scope ?? document;
+}
+
 function isLocallyManaged(target: HTMLElement | null): boolean {
   return !!target?.closest(LOCAL_KEYBOARD_SELECTOR);
 }
@@ -649,6 +672,79 @@ export function focusNavChrome() {
   }
 }
 
+type Opened = { tag: string; label: string; x: number; y: number };
+// The control each page was left through. A page is rebuilt on the way back, so the
+// element itself is gone and its name and place have to find the new one.
+const openedFrom = new Map<string, Opened>();
+let currentPage = "";
+let returning = false;
+
+const labelOf = (el: HTMLElement) =>
+  (el.getAttribute("aria-label") || el.textContent || "").trim().slice(0, 120);
+
+function noteOpened(target: EventTarget | null): void {
+  const el = target instanceof Element ? target.closest<HTMLElement>(SELECTOR) : null;
+  if (!el || !currentPage || zoneOf(el) !== "content") return;
+  const label = labelOf(el);
+  const r = el.getBoundingClientRect();
+  if (label) openedFrom.set(currentPage, { tag: el.tagName, label, x: r.left, y: r.top });
+}
+
+/** Names the page on screen, so coming back to it can return to the control that left it. */
+export function setTvPage(key: string): void {
+  if (key === currentPage) return;
+  returning = openedFrom.has(key);
+  currentPage = key;
+  // The menu this page was picked from only had the highlight until the page came.
+  if (menuReturn && document.activeElement === menuReturn) menuReturn.blur();
+  menuReturn = null;
+}
+
+const isOnScreen = (el: HTMLElement) => {
+  const r = el.getBoundingClientRect();
+  return r.bottom > 0 && r.top < window.innerHeight && r.right > 0 && r.left < window.innerWidth;
+};
+
+/** The page put the highlight somewhere itself, so there is no old spot left to return to. */
+export function endTvPageReturn(): void {
+  returning = false;
+}
+
+/** Whether the page still waits for the control it was left through. */
+export function tvPageReturning(): boolean {
+  return returning && hasTvNavigationIntent && !getTopFocusScope();
+}
+
+/**
+ * Focuses the control this page was left through. Scroll restoration has already put
+ * it on screen, so this never scrolls. `settled` accepts the nearest visible control,
+ * once the page has had time to fill in.
+ */
+export function focusTvPageReturn(settled: boolean): boolean {
+  const from = openedFrom.get(currentPage);
+  if (!from) return false;
+  let match: HTMLElement | null = null;
+  let near: HTMLElement | null = null;
+  let matchAt = Infinity;
+  let nearAt = Infinity;
+  for (const el of document.querySelectorAll<HTMLElement>(SELECTOR)) {
+    if (zoneOf(el) !== "content" || !isOnScreen(el) || !isVisible(el)) continue;
+    const r = el.getBoundingClientRect();
+    const distance = Math.abs(r.left - from.x) + Math.abs(r.top - from.y);
+    if (el.tagName === from.tag && labelOf(el) === from.label) {
+      if (distance < matchAt) [match, matchAt] = [el, distance];
+    } else if (distance < nearAt && isOutermostControl(el, document)) {
+      [near, nearAt] = [el, distance];
+    }
+  }
+  const target = match ?? (settled ? near : null);
+  if (settled) returning = false;
+  if (!target) return false;
+  returning = false;
+  focusElement(target, "none");
+  return true;
+}
+
 /** Focus the page's primary control (Play, etc.) or first content focusable. */
 export function focusTvPageDefault(): void {
   if (!hasTvNavigationIntent) return;
@@ -677,6 +773,65 @@ export function focusTvPageDefault(): void {
   }
 }
 
+// How long a press gets to open or close something before the highlight is checked again.
+const SETTLE_MS = [60, 250, 700];
+const layerOpeners: { layer: HTMLElement; opener: HTMLElement | null }[] = [];
+let settleTimers: number[] = [];
+let menuReturn: HTMLElement | null = null;
+
+/**
+ * Keeps the highlight somewhere useful after OK or Back. A dialog or menu that
+ * just opened gets it, closing one gives it back to the control that opened it,
+ * and a page that dropped it gets it on its main control. A menu item leads to
+ * another page, which gets the highlight once it is there.
+ */
+export function settleFocusAfterPress(pressed?: EventTarget | null): void {
+  if (!navEnabled || !hasTvNavigationIntent || inputModality !== "keys") return;
+  const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const before = topBackLayer();
+  const leads = pressed instanceof Element && isInNav(pressed as HTMLElement);
+  menuReturn = null;
+  for (const id of settleTimers) window.clearTimeout(id);
+  settleTimers = SETTLE_MS.map((ms, i) =>
+    window.setTimeout(() => {
+      if (!navEnabled || inputModality !== "keys") return;
+      const last = i === SETTLE_MS.length - 1;
+      const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      const lost = !active || active === document.body || !isVisible(active);
+      const layer = topBackLayer();
+      if (layer && layer !== before && !layer.matches("[data-search-overlay]")) {
+        if (!layerOpeners.some((entry) => entry.layer === layer))
+          layerOpeners.push({ layer, opener });
+        if (layer.contains(active) && !lost) return;
+        const target = initialPageTarget(layer);
+        if (target) focusElement(target, "nearest");
+        return;
+      }
+      if (!lost) {
+        // The dialog gave the highlight back itself.
+        for (let n = layerOpeners.length - 1; n >= 0; n--)
+          if (!isVisible(layerOpeners[n]!.layer)) layerOpeners.splice(n, 1);
+        return;
+      }
+      if (leads && !last) return;
+      let back: HTMLElement | null = null;
+      while (layerOpeners.length) {
+        const top = layerOpeners[layerOpeners.length - 1]!;
+        if (top.layer.isConnected && isVisible(top.layer)) break;
+        back = top.opener ?? back;
+        layerOpeners.pop();
+      }
+      if (back?.isConnected && isVisible(back)) {
+        if (leads) menuReturn = back;
+        focusElement(back, "nearest");
+      } else if (layer && !layer.matches("[data-search-overlay]")) {
+        const target = initialPageTarget(layer);
+        if (target) focusElement(target, "nearest");
+      } else if (last && !tvPageReturning()) focusTvPageDefault();
+    }, ms),
+  );
+}
+
 const MODAL_CLOSE_SELECTOR = "[data-tv-modal-close]";
 
 /** Close the top TV focus-scoped modal via its close control, if any. */
@@ -691,6 +846,14 @@ function closeTopFocusScope(): boolean {
   );
   const scope = scopes[scopes.length - 1] ?? null;
   if (!scope) return false;
+  // A window opened from this one, without a scope of its own, closes first.
+  const layer = topBackLayer();
+  if (
+    layer &&
+    !scope.contains(layer) &&
+    scope.compareDocumentPosition(layer) & Node.DOCUMENT_POSITION_FOLLOWING
+  )
+    return false;
   const closer = scope.querySelector<HTMLElement>(MODAL_CLOSE_SELECTOR);
   if (!closer) return false;
   closer.click();
@@ -1131,7 +1294,7 @@ function moveFocusInPage(dir: Dir, wrap: boolean, cacheGeometry = false): void {
     isVisible(rawActive)
       ? rawActive
       : null;
-  const root = getActiveModal(active) ?? getTopFocusScope() ?? document;
+  const root = movementRoot(active);
   if (
     active?.dataset?.sceneHome &&
     root.contains(active) &&
@@ -1521,6 +1684,12 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
     const onWheel = () => setPointerModality();
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Tab") setKeysModality();
+      // Big Picture moves its own highlight. The page it opens still has to
+      // know a remote is in use, or it waits for an arrow key to show one.
+      if (!navEnabled && getDirection(e) && document.querySelector("[data-bp-root]")) {
+        hasTvNavigationIntent = true;
+        setKeysModality();
+      }
     };
     window.addEventListener("pointerdown", onPointerDown, true);
     window.addEventListener("pointermove", onPointerMove, true);
@@ -1551,6 +1720,7 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
 
     const runBack = () => {
       SFX.close();
+      settleFocusAfterPress();
       if (closeTopFocusScope()) return true;
       const modal = getActiveModal(
         document.activeElement instanceof HTMLElement ? document.activeElement : null,
@@ -1561,9 +1731,11 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
           closer.click();
           return true;
         }
-        // Dialog without an explicit closer (e.g. search before TvModalClose) —
-        // fall through to onBack so App can dismiss it.
       }
+      if (closeTopBackLayer(leave)) return true;
+      return leave();
+    };
+    const leave = () => {
       const handled = onBackRef.current ? onBackRef.current() : false;
       if (!handled) {
         if (onBackToNavRef.current) {
@@ -1589,8 +1761,10 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
     remoteBackOwner = owner;
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented) return;
+      if (e.defaultPrevented || isRelayedEscape(e)) return;
       if (e.altKey || e.ctrlKey || e.metaKey) return;
+      // Settings is listening for a new shortcut, and any key may be the one.
+      if (document.documentElement.hasAttribute("data-capturing-keys")) return;
       // These portals own their nearest-layer Back behavior. App's capture
       // listener mounts first, so even Escape must reach the owning surface.
       if (navigationSurfaces("context")[0]) {
@@ -1647,6 +1821,15 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
         }
         return;
       }
+
+      // A field that clears on Escape gets that press while it still holds text.
+      if (
+        e.key === "Escape" &&
+        active instanceof HTMLInputElement &&
+        active.value &&
+        active.hasAttribute("data-escape-clears")
+      )
+        return;
 
       if (e.key === "Escape" && isEditingSearch) {
         e.preventDefault();
@@ -1876,11 +2059,16 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
       });
     };
 
+    const onOpen = (e: MouseEvent) => {
+      noteOpened(e.target);
+      settleFocusAfterPress(e.target);
+    };
     window.addEventListener("keydown", onKeyDown, true);
     window.addEventListener("beforeinput", onBeforeInput, true);
     window.addEventListener("focusin", onFocusIn, true);
     window.addEventListener("focusin", reflectCardFocus, true);
     window.addEventListener("focusout", reflectCardFocus, true);
+    window.addEventListener("click", onOpen, true);
     window.addEventListener("pointerdown", onPointerDown, true);
 
     return () => {
@@ -1889,6 +2077,7 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
       window.removeEventListener("focusin", onFocusIn, true);
       window.removeEventListener("focusin", reflectCardFocus, true);
       window.removeEventListener("focusout", reflectCardFocus, true);
+      window.removeEventListener("click", onOpen, true);
       window.removeEventListener("pointerdown", onPointerDown, true);
       if (remoteBackOwner === owner) {
         remoteBackFns = {};
@@ -1929,6 +2118,7 @@ export function dispatchTvNav(
   repeat = false,
 ): void {
   hasTvNavigationIntent = true;
+  window.dispatchEvent(new Event("harbor:user-activity"));
   const contextLayer = navigationSurfaces("context")[0];
   if (contextLayer) {
     hoveredEl = null;
@@ -1960,10 +2150,6 @@ export function dispatchTvNav(
     }
     return;
   }
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new Event("harbor:user-activity"));
-  }
-
   if (action === "home") {
     const homeNav = document.querySelector('[data-harbor-nav="home"]');
     if (homeNav instanceof HTMLElement) homeNav.click();

@@ -32,7 +32,7 @@ test("Magic Remote movement brings back hidden controls and releases both listen
   assert.equal(listeners.size, 0);
 });
 
-test("a pointer seek hands control to the D-pad without seeking on OK or live video", () => {
+test("a pointer seek hands control to the D-pad and OK pauses instead of seeking", () => {
   const seeks = [];
   let clock = 30;
   const ticks = [];
@@ -81,12 +81,14 @@ test("a pointer seek hands control to the D-pad without seeking on OK or live vi
       },
     },
   );
+  let toggles = 0;
   const playback = {
     ready: true,
     durationSec: 120,
     positionSec: 20,
     bufferedSec: 50,
     live: false,
+    playPause: () => toggles++,
     seekTo: (value) => {
       seeks.push(value);
       clock = value;
@@ -112,6 +114,7 @@ test("a pointer seek hands control to the D-pad without seeking on OK or live vi
   render().onClick({ ...event, detail: 0, clientX: 0 });
   render(false).onClick(event);
   assert.deepEqual(seeks, []);
+  assert.equal(toggles, 1);
   assert.equal(interaction, 0);
   render().onClick(event);
   assert.equal(interaction, 1, "cancel pending autofocus on Play");
@@ -122,11 +125,16 @@ test("a pointer seek hands control to the D-pad without seeking on OK or live vi
   render();
   commit();
   assert.deepEqual(seeks, [60, 70]);
+  render();
+  direction("right");
+  render().onClick({ ...event, detail: 0 });
+  assert.deepEqual(seeks, [60, 70, 80], "OK lands a seek that is still being chosen");
+  assert.equal(toggles, 1);
   playback.live = true;
   render().onClick(event);
   hook.unmount();
   assert.equal(interaction, 1);
-  assert.deepEqual(seeks, [60, 70]);
+  assert.deepEqual(seeks, [60, 70, 80]);
 });
 
 test("relative seek reads the clock at activation and uses the receiver position when casting", () => {

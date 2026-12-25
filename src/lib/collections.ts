@@ -362,6 +362,13 @@ export function createCollection(name: string): string | null {
   return id;
 }
 
+/** Leaves no empty "Untitled collection" behind when the editor is closed without a change. */
+export function discardUntouchedCollection(id: string): void {
+  const collection = getCollection(id);
+  if (!collection || collection.items.length > 0) return;
+  if (collection.updatedAt === collection.createdAt) deleteCollection(id);
+}
+
 type CommunityCollectionSource = {
   handle: string;
   id: string;

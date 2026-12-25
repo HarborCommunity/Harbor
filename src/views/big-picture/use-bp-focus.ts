@@ -5,6 +5,7 @@ import {
   readBpPosition,
   rememberBpPosition,
   rememberBpRowPosition,
+  findByRestoreKey,
   restoreKeyOf,
   rowKeyOf,
   scrollerOf,
@@ -37,6 +38,7 @@ import {
   focusFirstOf,
   isBpFocusable,
   isBpMeasurable,
+  landBpFocusIn,
   markBpInteracted,
   measureFocusables,
   rankMeasured,
@@ -62,6 +64,7 @@ export {
   bpOverlayOpen,
   currentBpFocus,
   focusBpTopBar,
+  landBpFocusIn,
   markBpInteracted,
   measureFocusables,
   rankMeasured,
@@ -273,6 +276,11 @@ export function useBpFocusRoot(params: {
         // have filtered the page pool down to anyway, so the candidate list is
         // identical rather than an approximation.
         if (ring && live) {
+          if (dir === "down" && isBpRowSeeAll(ring)) {
+            landed = bpSeeAllExit(ring, dir);
+            if (landed) return;
+          }
+
           const grid = ring.closest<HTMLElement>("[data-bp-grid]");
           if (grid) {
             if (isTvBuild() && ring.parentElement === grid && ring.hasAttribute("data-bp-tile")) {
@@ -489,10 +497,7 @@ export function useBpFocusRoot(params: {
       const focused = currentBpFocus(root);
 
       if (!restored && saved) {
-        const cell = `[data-bp-restore-key="${CSS.escape(saved.key)}"]`;
-        const previous = root.querySelector<HTMLElement>(
-          saved.rowKey ? `[data-bp-row-key="${CSS.escape(saved.rowKey)}"] ${cell}` : cell,
-        );
+        const previous = findByRestoreKey(root, saved.key, saved.rowKey);
         if (previous) {
           const scroller = scrollerOf(previous);
           if (scroller && !(isTvBuild() && bpInSelfRail(previous)))
@@ -725,15 +730,28 @@ export function useBpFocusRoot(params: {
       move(sign > 0 ? "down" : "up");
     };
     if (isTvBuild()) window.addEventListener("wheel", onWheel, { passive: false });
+    // OK acts on the highlighted control, so a click moves the highlight with it.
+    const onClick = (e: MouseEvent) => {
+      const el =
+        e.isTrusted && e.target instanceof Element
+          ? e.target.closest<HTMLElement>("[data-bp-focusable]")
+          : null;
+      const root = bpFocusScope(rootRef.current);
+      if (!el || !root?.contains(el) || el === currentBpFocus(root) || editing()) return;
+      markBpInteracted();
+      if (setBpFocus(el, { silent: true }) && !bpInChrome(el)) remember(el);
+    };
+    window.addEventListener("click", onClick, true);
     window.addEventListener("keydown", onKey, true);
     window.addEventListener("keyup", onUp, true);
     return () => {
       window.removeEventListener("wheel", onWheel);
+      window.removeEventListener("click", onClick, true);
       window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("keyup", onUp, true);
       bpPressOff();
     };
-  }, [enabled, move, select, onBack, onOptions, onTab, onDir, rootRef]);
+  }, [enabled, move, select, remember, onBack, onOptions, onTab, onDir, rootRef]);
 
   return { move, select };
 }

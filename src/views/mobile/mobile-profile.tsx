@@ -1,12 +1,4 @@
-import {
-  Check,
-  ChevronRight,
-  FileText,
-  HelpCircle,
-  LogOut,
-  MonitorSmartphone,
-  Users,
-} from "lucide-react";
+import { Check, ChevronRight, HelpCircle, LogOut, MonitorSmartphone, Users } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useAuth } from "@/lib/auth";
 import { useProfiles } from "@/lib/profiles";
@@ -79,7 +71,6 @@ export function MobileProfile({ onOpenRemote }: { onOpenRemote: () => void }) {
           href={HARBOR_BUGS_BASE}
         />
         <Divider />
-        <Row icon={<FileText size={20} strokeWidth={2} />} label={t("Legal")} onClick={() => {}} />
         {user && (
           <>
             <Divider />

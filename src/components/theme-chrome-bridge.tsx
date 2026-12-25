@@ -159,7 +159,12 @@ function StatusPickerFloating() {
   const end = Math.max(12, window.innerWidth - anchor.right);
 
   return createPortal(
-    <div ref={wrapRef} className="fixed z-[165] w-64" style={{ top, insetInlineEnd: end }}>
+    <div
+      data-back-layer
+      ref={wrapRef}
+      className="fixed z-[165] w-64"
+      style={{ top, insetInlineEnd: end }}
+    >
       <div className="relative">
         <StatusPicker
           current={current}

@@ -7,6 +7,7 @@ import { useView } from "@/lib/view";
 import { usePlaybackStatus } from "@/lib/player/playback-clock";
 import { useIdleScreensaver } from "@/lib/screensaver/use-idle-screensaver";
 import { activeScreensaverMedia, onScreensaverPreview } from "@/lib/screensaver/media";
+import { pushBpBack } from "@/views/big-picture/bp-back";
 import type { AmbientItem } from "./ambient-overlay";
 
 const CatBoatOverlay = lazy(() =>
@@ -80,13 +81,23 @@ export function ScreensaverRoot() {
   useEffect(() => {
     if (!preview) return;
     const armedAt = performance.now() + 700;
-    const stop = () => {
+    const stop = (event: Event) => {
+      // The key that ends the preview must not also act on the page behind it.
+      if (event.type === "keydown") {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
       if (performance.now() < armedAt) return;
       setPreview(false);
     };
+    const removeBack = pushBpBack(() => {
+      setPreview(false);
+      return true;
+    });
     const events = ["pointerdown", "keydown", "wheel"] as const;
     for (const ev of events) window.addEventListener(ev, stop, true);
     return () => {
+      removeBack();
       for (const ev of events) window.removeEventListener(ev, stop, true);
     };
   }, [preview]);

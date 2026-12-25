@@ -77,6 +77,7 @@ export function EpisodeJumper({
 
   return createPortal(
     <div
+      data-back-layer
       ref={popoverRef}
       style={{
         bottom:

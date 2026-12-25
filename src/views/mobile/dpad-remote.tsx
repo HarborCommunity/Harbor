@@ -278,7 +278,7 @@ export function DpadRemote({ onMore }: { onMore?: () => void } = {}) {
           onPointerUp={() => setOkDown(false)}
           onPointerLeave={() => setOkDown(false)}
           onPointerCancel={() => setOkDown(false)}
-          className="absolute inset-0 z-10 m-auto grid h-[42%] w-[42%] place-items-center rounded-full bg-raised text-[16px] font-semibold tracking-wide text-ink-subtle outline-none shadow-[0_14px_30px_-14px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.1)] transition-[transform] duration-150"
+          className="absolute inset-0 z-10 m-auto grid h-[42%] w-[42%] place-items-center rounded-full bg-raised text-[16px] font-semibold tracking-wide text-ink outline-none shadow-[0_14px_30px_-14px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.1)] transition-[transform] duration-150"
           style={{
             transform: okDown && !reduced ? "scale(0.92)" : undefined,
             touchAction: "manipulation",

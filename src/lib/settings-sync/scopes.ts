@@ -3,10 +3,11 @@ import type { Settings } from "@/lib/settings/types";
 /**
  * shared: one value for every device on the account. platform: one value each for desktop, phone and TV.
  * device: hardware, folders, local ids, consent, and anything that can hold a credential or run code.
- * secret: API keys and tokens. device and secret never leave this device.
+ * key: free lookup keys (artwork, ratings, subtitles). Shared like the rest while syncApiKeys is on.
+ * secret: keys that spend money or open an account. device and secret never leave this device.
  * The Record is exhaustive on purpose: a new setting does not compile until it gets a scope.
  */
-export type SettingScope = "shared" | "platform" | "device" | "secret";
+export type SettingScope = "shared" | "platform" | "device" | "key" | "secret";
 
 export const SETTING_SCOPES: Record<keyof Settings, SettingScope> = {
   tvCardOptions: "platform",
@@ -18,12 +19,13 @@ export const SETTING_SCOPES: Record<keyof Settings, SettingScope> = {
   playerVolumeSfx: "platform",
   blurComments: "shared",
   blurEpisodes: "shared",
-  tmdbKey: "secret",
-  omdbKey: "secret",
-  rpdbKey: "secret",
+  syncApiKeys: "shared",
+  tmdbKey: "key",
+  omdbKey: "key",
+  rpdbKey: "key",
   imdbApiFallback: "platform",
-  fanartKey: "secret",
-  tvdbKey: "secret",
+  fanartKey: "key",
+  tvdbKey: "key",
   rdKey: "secret",
   tbKey: "secret",
   adKey: "secret",
@@ -220,7 +222,7 @@ export const SETTING_SCOPES: Record<keyof Settings, SettingScope> = {
   playerMenuBlack: "platform",
   playerScreenLockEnabled: "platform",
   seekPreviewEnabled: "device",
-  seekrApiKey: "secret",
+  seekrApiKey: "key",
   instantPlay: "platform",
   instantPlaybackPreparation: "platform",
   autoNextStreamOnStall: "platform",
@@ -365,7 +367,7 @@ export const SETTING_SCOPES: Record<keyof Settings, SettingScope> = {
   cardHoverShine: "platform",
   showPosterFriendRatings: "platform",
   customHoverId: "device",
-  mdblistKey: "secret",
+  mdblistKey: "key",
   auddKey: "secret",
   songIdProvider: "device",
   songIdAiKey: "secret",
@@ -427,12 +429,12 @@ export const SETTING_SCOPES: Record<keyof Settings, SettingScope> = {
   bigPictureBackdropZoom: "platform",
   tabHotkeys: "platform",
   bigPictureOverscan: "device",
-  opensubtitlesApiKey: "secret",
-  wyzieApiKey: "secret",
-  theIntroDbKey: "secret",
-  jimakuToken: "secret",
-  subdlApiKey: "secret",
-  subsourceApiKey: "secret",
+  opensubtitlesApiKey: "key",
+  wyzieApiKey: "key",
+  theIntroDbKey: "key",
+  jimakuToken: "key",
+  subdlApiKey: "key",
+  subsourceApiKey: "key",
   audioNormalize: "platform",
   audioProfile: "platform",
   audioDevice: "device",
@@ -600,8 +602,8 @@ export const SETTING_SCOPES: Record<keyof Settings, SettingScope> = {
   screenshotDir: "device",
   gifDir: "device",
   clipDir: "device",
-  nytKey: "secret",
-  sportsApiKey: "secret",
+  nytKey: "key",
+  sportsApiKey: "key",
   stremioDeeplinkInstall: "device",
   iptvPlaylists: "device",
   iptvLiveContainer: "platform",

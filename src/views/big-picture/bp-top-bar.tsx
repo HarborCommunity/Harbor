@@ -200,7 +200,7 @@ const ITEM_HEIGHT = "h-[clamp(44px,5vh,58px)]";
 // its icon and the strip fits with room to spare. Scrolling stays as the last
 // resort, with the padding pair giving the focus glow room overflow would clip.
 const TAB_TRACK =
-  "flex w-full min-w-0 items-center gap-[clamp(8px,0.9vw,16px)] overflow-x-auto py-[24px] -my-[24px] px-[8px] -mx-[8px] [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
+  "flex w-full min-w-0 items-center gap-[clamp(8px,0.9vw,16px)] max-[1100px]:gap-1 overflow-x-auto py-[24px] -my-[24px] px-[8px] -mx-[8px] [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
 
 // Harbor's nav icons are fixed 26px art with their own overflowing badges, so the
 // box matches that size rather than restyling anything inside them.

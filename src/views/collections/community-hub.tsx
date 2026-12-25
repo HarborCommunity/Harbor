@@ -24,6 +24,7 @@ import type { MetaType } from "@/lib/cinemeta";
 import {
   MAX_COLLECTIONS,
   createCollection,
+  discardUntouchedCollection,
   readCollections,
   saveCommunityCollectionWithResult,
   useCollections,
@@ -39,6 +40,7 @@ import { useCommunityCollections } from "./use-community-collections";
 import { MetaContextButton } from "@/components/context-menu/meta-context-button";
 import { useContextTarget } from "@/lib/context-menu";
 import { captureMembershipProfile, isMembershipProfileCurrent } from "@/lib/membership-operations";
+import { useSectionBack } from "@/lib/section-back";
 import { copyText } from "@/components/player/copy-link-button";
 import { membershipFailureMessage } from "@/lib/membership-actions";
 
@@ -57,7 +59,11 @@ export function CommunityCollectionsView({ active }: { active: boolean }) {
         document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setScreen(next);
   };
-  const back = () => setScreen({ kind: "grid" });
+  const back = () => {
+    if (screen.kind === "editor") discardUntouchedCollection(screen.id);
+    setScreen({ kind: "grid" });
+  };
+  useSectionBack(back, active && screen.kind !== "grid", true);
   useEffect(() => {
     if (!active || screen.kind !== "grid" || !returnFocus.current) return;
     const frame = requestAnimationFrame(() => {

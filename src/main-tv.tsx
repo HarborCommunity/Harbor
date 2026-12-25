@@ -2,6 +2,7 @@ import "./lib/random-uuid";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { hydrateCustomThemes } from "@/lib/custom-themes";
+import { hideFailedImages } from "@/lib/failed-images";
 import { applyOsDataset } from "@/lib/platform";
 import { getUiLanguage } from "@/lib/i18n/store";
 import { ensureUiLocale } from "@/lib/i18n/load-locale";
@@ -45,6 +46,7 @@ async function mount() {
   // The other catalogs never enter this entry's graph.
   await ensureUiLocale(getUiLanguage());
   performance.mark("harbor:locale-done");
+  hideFailedImages();
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
       <BpTvApp />

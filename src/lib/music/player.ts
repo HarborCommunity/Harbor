@@ -2260,10 +2260,17 @@ export async function closeMusicPlayer(): Promise<void> {
       videoTarget = null;
     }
     if (request !== playRequest) return;
-    await invoke("music_engine_stop", { unpause: false });
+    // An engine that never started has nothing to stop. Only sound that is still
+    // playing may keep the controls on screen.
+    const silent = state.phase !== "playing";
+    await invoke("music_engine_stop", { unpause: false }).catch((error) => {
+      if (!silent) throw error;
+    });
     void invoke("music_deck_primary", { deck: 0 }).catch(() => {});
     if (request !== playRequest) return;
-    await invoke("music_set_queue", { tracks: [] });
+    await invoke("music_set_queue", { tracks: [] }).catch((error) => {
+      if (!silent) throw error;
+    });
     if (request !== playRequest) return;
     enginePrimed = false;
     audioReady = null;

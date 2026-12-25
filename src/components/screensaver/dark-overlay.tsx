@@ -56,7 +56,7 @@ export function DarkOverlay({
         event.preventDefault();
         onDismiss();
       }}
-      className={`fixed inset-0 z-[2147483647] cursor-none select-none bg-black ${
+      className={`fixed inset-0 z-[2000] cursor-none select-none bg-black ${
         visible ? "" : "pointer-events-none"
       }`}
       style={{

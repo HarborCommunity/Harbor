@@ -84,6 +84,7 @@ function ApiSortedList({
   const [loading, setLoading] = useState(false);
   const [page, setPage] = useState(1);
   const [exhausted, setExhausted] = useState(false);
+  const [failed, setFailed] = useState(false);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const seenRef = useRef<Set<string>>(new Set());
   const rising = useRising();
@@ -93,6 +94,7 @@ function ApiSortedList({
     setItems([]);
     setPage(1);
     setExhausted(false);
+    setFailed(false);
   }, [mode, category, search, allowAdult]);
 
   const loadMore = useCallback(async () => {
@@ -117,6 +119,7 @@ function ApiSortedList({
       if (!res.pagination.hasNextPage) setExhausted(true);
       else setPage((p) => p + 1);
     } catch {
+      setFailed(true);
       setExhausted(true);
     } finally {
       setLoading(false);
@@ -159,6 +162,11 @@ function ApiSortedList({
         );
       })}
       {items.length === 0 && loading && <SkeletonRows />}
+      {items.length === 0 && !loading && exhausted && !failed && (
+        <p className="py-10 text-center text-[13.5px] text-ink-muted">
+          {t("No addons match these filters right now.")}
+        </p>
+      )}
       <div ref={sentinelRef} className="h-px w-full" aria-hidden />
       {loading && items.length > 0 && (
         <div className="flex items-center justify-center py-4 text-ink-subtle">

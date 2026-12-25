@@ -41,6 +41,7 @@ import {
   readBpPosition,
   readBpRowPosition,
 } from "./bp-restore";
+import { BpPageMessage } from "./bp-page-message";
 import type { BpRowLead } from "./bp-row-header";
 import { BAND_SETTLE_MS, publishBpBand, useBpBandState } from "./use-bp-sections";
 
@@ -51,19 +52,19 @@ export function BpHome({ catalog, onSelect }: { catalog: BpCatalog; onSelect: (m
   const { rows, loading, failed } = catalog;
   const cwAll = useBpResume();
   const cwReady = useMobileCwReady();
-  const { cwHidden, collectionsHidden } = useBpPinnedRows();
+  const { cwHidden, collectionsHidden, servicesHidden } = useBpPinnedRows();
   const cw = cwReady && !cwHidden ? cwAll.slice(0, 16) : [];
   const t = useBpT();
   const { settings } = useSettings();
   const numerals = useBpNumerals();
   const services = useMemo(
     () =>
-      settings.tmdbKey
+      settings.tmdbKey && !servicesHidden
         ? (Object.keys(settings.streaming) as StreamingService[]).filter(
             (s) => settings.streaming[s],
           )
         : [],
-    [settings.tmdbKey, settings.streaming],
+    [settings.tmdbKey, settings.streaming, servicesHidden],
   );
   const showServices = services.length > 0;
   const showCollections = Boolean(settings.tmdbKey) && !collectionsHidden;
@@ -130,16 +131,12 @@ export function BpHome({ catalog, onSelect }: { catalog: BpCatalog; onSelect: (m
 
   if (failed && !seasonal.length && rows.length === 0 && cw.length === 0) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
-        <h2 className="font-display text-[clamp(20px,3vh,38px)] font-semibold text-ink">
-          {t("Couldn't load your catalogs")}
-        </h2>
-        <p className="max-w-md text-[clamp(13px,1.85vh,21px)] text-ink-muted">
-          {t(
-            "Harbor couldn't reach the catalog servers. Check the connection and reopen Big Picture.",
-          )}
-        </p>
-      </div>
+      <BpPageMessage
+        title={t("Couldn't load your catalogs")}
+        body={t("Check your connection and try again.")}
+        action={t("Try again")}
+        onAction={catalog.retry}
+      />
     );
   }
 

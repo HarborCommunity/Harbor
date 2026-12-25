@@ -28,11 +28,11 @@ export function AvatarBgControl({
   const usingHarbor = !!harborColor && value.toLowerCase() === harborColor.toLowerCase();
   const isPreset = PRESETS.includes(value.toLowerCase());
   return (
-    <div className="flex items-center gap-2.5">
-      <span className="text-[10.5px] font-medium uppercase tracking-[0.09em] text-ink-subtle">
+    <div className="flex items-center gap-2.5 max-sm:items-start">
+      <span className="text-[10.5px] font-medium uppercase leading-[18px] tracking-[0.09em] text-ink-subtle">
         {t("Background")}
       </span>
-      <div className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
         {harborColor && (
           <>
             <button

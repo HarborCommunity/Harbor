@@ -831,9 +831,9 @@ const catalog06: Record<string, string> = {
   "Nothing to send. All {n} watchlist items are anime, which Trakt can't track.":
     "보낼 항목이 없습니다. 관심 목록의 {n}개 항목이 모두 애니메이션이라 Trakt에서 추적할 수 없습니다.",
   "Nothing to send. All {n} watchlist items are anime, which Trakt can't track.#few":
-    "보낼 항목이 없습니다. 관심 목록의 {n}개 항목이 모두 애니메이션이며 Trakt에서 추적할 수 없습니다.#few",
+    "보낼 항목이 없습니다. 관심 목록의 {n}개 항목이 모두 애니메이션이며 Trakt에서 추적할 수 없습니다.",
   "Nothing to send. All {n} watchlist items are anime, which Trakt can't track.#one":
-    "보낼 항목이 없습니다. 관심 목록의 {n}개 항목이 모두 애니메이션이며 Trakt에서 추적할 수 없습니다.#one",
+    "보낼 항목이 없습니다. 관심 목록의 {n}개 항목이 모두 애니메이션이며 Trakt에서 추적할 수 없습니다.",
   "Nothing to set up": "설정할 항목 없음",
   "Nothing to show for this person.": "이 인물에 대해 표시할 항목이 없습니다.",
   "Nothing to show here right now.": "지금은 표시할 항목이 없습니다.",

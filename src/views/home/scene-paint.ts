@@ -1,3 +1,4 @@
+import { clearOf } from "@/lib/scene/css-gradient";
 import type { cardTemplates } from "@/lib/scene/card-template";
 import type { Meta } from "@/lib/cinemeta";
 import { drawCover, type PosterImage } from "@/lib/poster-scene-layout";
@@ -444,11 +445,11 @@ export function drawShade(p: Palette) {
     const horizontal = c.createLinearGradient(0, 0, 445, 0);
     horizontal.addColorStop(0, p.canvas);
     horizontal.addColorStop(0.3, p.canvas);
-    horizontal.addColorStop(1, "transparent");
+    horizontal.addColorStop(1, clearOf(p.canvas));
     c.fillStyle = horizontal;
     c.fillRect(0, 0, 480, 216);
     const vertical = c.createLinearGradient(0, 80, 0, 216);
-    vertical.addColorStop(0, "transparent");
+    vertical.addColorStop(0, clearOf(p.canvas));
     vertical.addColorStop(1, p.canvas);
     c.fillStyle = vertical;
     c.fillRect(0, 0, 480, 216);

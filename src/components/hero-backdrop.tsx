@@ -12,6 +12,8 @@ import {
 } from "@/lib/hero-art-quality";
 
 const MAX_CANDIDATES = 8;
+// The old picture stays under the new one until its 700 ms fade is over.
+const CROSSFADE_MS = 750;
 
 function Layer({
   url,
@@ -173,11 +175,21 @@ export function HeroBackdrop({
     [candidateKey],
   );
 
-  const settle = (id: number) =>
-    setLayers((prev) => {
-      const index = prev.findIndex((layer) => layer.id === id);
-      return index > 0 ? prev.slice(index) : prev;
-    });
+  const settling = useRef(new Set<number>());
+  useEffect(() => {
+    const timers = settling.current;
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
+  }, []);
+  const settle = (id: number) => {
+    const timer = window.setTimeout(() => {
+      settling.current.delete(timer);
+      setLayers((prev) => {
+        const index = prev.findIndex((layer) => layer.id === id);
+        return index > 0 ? prev.slice(index) : prev;
+      });
+    }, CROSSFADE_MS);
+    settling.current.add(timer);
+  };
   if (candidates.length === 0) return null;
   return (
     <>

@@ -79,6 +79,24 @@ const androidConnect: Record<string, string> = {
   Linked: "Vinculado",
   "Connection failed": "Error de conexión",
   Unlink: "Desvincular",
+  "That code did not match. Check it and try again.":
+    "El código no coincide. Compruébalo e inténtalo de nuevo.",
+  "That code has expired. Start again for a new one.":
+    "El código ha caducado. Empieza de nuevo para obtener otro.",
+  "That Harbor already trusts this device. Forget it there, then pair again.":
+    "Ese Harbor ya confía en este dispositivo. Olvídalo allí y vuelve a emparejar.",
+  "That Harbor is already pairing with something else. Try again in a few minutes.":
+    "Ese Harbor ya se está emparejando con otro dispositivo. Inténtalo de nuevo en unos minutos.",
+  "The connection to that Harbor was lost. Keep both awake and on the same network.":
+    "Se perdió la conexión con ese Harbor. Mantén ambos encendidos y en la misma red.",
+  "That Harbor did not answer.": "Ese Harbor no respondió.",
+  "Could not reach that Harbor. Check the address and that both are on the same network.":
+    "No se pudo contactar con ese Harbor. Comprueba la dirección y que ambos estén en la misma red.",
+  "Update Harbor on the other device first.": "Actualiza primero Harbor en el otro dispositivo.",
+  "A different Harbor answered. Scan again before pairing.":
+    "Respondió otro Harbor. Busca de nuevo antes de emparejar.",
+  "Pairing is switched off on that Harbor.": "El emparejamiento está desactivado en ese Harbor.",
+  "That Harbor refused to pair.": "Ese Harbor rechazó el emparejamiento.",
 };
 
 export default androidConnect;

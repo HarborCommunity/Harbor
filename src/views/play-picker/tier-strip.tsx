@@ -1,3 +1,4 @@
+import { useT } from "@/lib/i18n";
 import { Info, Zap } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -27,11 +28,16 @@ export function TierStrip({
   debrids: ReturnType<typeof useDebridClients>;
   langFilterSlot?: React.ReactNode;
 }) {
+  const t = useT();
+  const unknownSize = t("size unknown");
+  const instantLabel = t("Instant");
+  const cachedLabel = t("Cached");
+  const cacheLabel = t("Cache");
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-2">
         <p className="text-[12px] font-bold uppercase tracking-[0.32em] text-ink-subtle">
-          Switch quality
+          {t("Switch quality")}
         </p>
         <QualityDisclaimer />
         {langFilterSlot}
@@ -47,7 +53,11 @@ export function TierStrip({
           const sizeStr = stream.size != null ? formatSize(stream.size) : null;
           const badgeKind = streamLeadBadge(stream, t);
           const accent = streamLeadLabel(stream, t);
-          const statusLabel = trulyInstantHere ? "Instant" : cachedHere ? "Cached" : "Cache";
+          const statusLabel = trulyInstantHere
+            ? instantLabel
+            : cachedHere
+              ? cachedLabel
+              : cacheLabel;
           return (
             <button
               key={t}
@@ -73,7 +83,7 @@ export function TierStrip({
                   ) : cachedHere ? (
                     <Zap size={10} strokeWidth={2} className="text-ink-muted/70" />
                   ) : null}
-                  {statusLabel} · {sizeStr ?? "size unknown"}
+                  {statusLabel} · {sizeStr ?? unknownSize}
                 </span>
               </div>
             </button>
@@ -85,6 +95,7 @@ export function TierStrip({
 }
 
 function QualityDisclaimer() {
+  const t = useT();
   const wrapRef = useRef<HTMLSpanElement>(null);
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number; place: "above" | "below" } | null>(
@@ -133,13 +144,12 @@ function QualityDisclaimer() {
           >
             <span className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.18em] text-accent">
               <Info size={11} strokeWidth={2.4} />
-              Quality labels come from addons
+              {t("Quality labels come from addons")}
             </span>
             <p className="text-[12.5px] leading-snug text-ink-muted">
-              Each row's resolution badge is whatever the addon claimed. Some addons mislabel files:
-              a 1080p or 4K tag on a brand-new theatrical release is often a CAM or TS rebadged.
-              Harbor pushes obvious mismatches down the ranking, but if a top result looks
-              suspicious, scroll the source list or pick the Theater Capture tier instead.
+              {t(
+                "Each row's resolution badge is whatever the addon claimed. Some addons mislabel files: a 1080p or 4K tag on a brand-new theatrical release is often a CAM or TS rebadged. Harbor pushes obvious mismatches down the ranking, but if a top result looks suspicious, scroll the source list or pick the Theater Capture tier instead.",
+              )}
             </p>
           </div>,
           document.body,

@@ -107,7 +107,11 @@ export function createAndroidMpvBridge(
     },
     async load(src) {
       if (destroyed) return;
-      current = src;
+      // A recovery reloads the same address without the choice of tracks.
+      current =
+        src.url === current?.url
+          ? { ...src, selectInitialTracks: src.selectInitialTracks ?? current.selectInitialTracks }
+          : src;
       revision++;
       selected = false;
       const id = (session = crypto.randomUUID());

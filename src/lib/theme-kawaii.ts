@@ -2029,4 +2029,9 @@ main:not(.fixed):not([data-live-page]) > :nth-child(1 of :not([class~="fixed"]))
 .harbor-service-glow {
   display: none;
 }
+
+html[data-harbor-phone-layout] .harbor-row-track {
+  background: none !important;
+  box-shadow: none !important;
+}
 `;

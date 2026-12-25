@@ -55,27 +55,29 @@ export async function runLibraryAction(cmd: LibraryActionCommand): Promise<void>
     }
     case "simkl": {
       const target = await resolveSimklTarget(metaId, simklType);
-      if (!target) return;
+      if (!target) throw new Error("Simkl target unavailable");
       if (op.status) await setSimklStatus(target, op.status);
       else await clearSimklStatus(target);
       return;
     }
     case "anilist": {
       const mediaId = await resolveAnilistMediaId(metaId);
-      if (mediaId == null) return;
+      if (mediaId == null) throw new Error("AniList target unavailable");
       if (op.status) {
         await anilistSaveEntry({ mediaId, status: op.status });
       } else {
-        const info = await anilistFetchEntry(mediaId);
-        if (info.entry?.id != null) await anilistDeleteEntry(info.entry.id);
+        const info = await anilistFetchEntry(mediaId, true);
+        if (info.entry?.id != null && !(await anilistDeleteEntry(info.entry.id)))
+          throw new Error("AniList did not confirm removal.");
       }
       return;
     }
     case "mal": {
       const malId = await resolveMalMediaId(metaId);
-      if (malId == null) return;
+      if (malId == null) throw new Error("MyAnimeList target unavailable");
       if (op.status) await malSaveEntry({ malId, status: op.status });
-      else await malDeleteEntry(malId);
+      else if (!(await malDeleteEntry(malId)))
+        throw new Error("MyAnimeList did not confirm removal.");
       return;
     }
   }

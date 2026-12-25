@@ -279,6 +279,28 @@
   gap: 8px;
 }
 
+/* A small window leaves little hero, so the card keeps only its name. */
+@media (max-width: 1180px), (max-height: 760px) {
+  [data-hero-overlay-slot="seasonal"] {
+    width: auto;
+  }
+  [data-hero-overlay-slot="seasonal"] .spooktober-invitation {
+    gap: 10px;
+    padding: 6px 14px 6px 10px;
+  }
+  [data-hero-overlay-slot="seasonal"] .spooktober-invitation-pumpkin {
+    width: 26px;
+    height: 30px;
+  }
+  [data-hero-overlay-slot="seasonal"] .spooktober-invitation-copy strong {
+    font-size: 17px;
+  }
+  [data-hero-overlay-slot="seasonal"] .spooktober-invitation-copy > span,
+  [data-hero-overlay-slot="seasonal"] .spooktober-invitation-action {
+    display: none;
+  }
+}
+
 /* Collapsed chip: what dismissal leaves behind, so the festival stays reachable. */
 .spooktober-invitation-chip {
   display: inline-flex;
