@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import "./_localstorage-stub.ts";
-import { clearMediaCache, mediaCacheStats } from "../src/lib/media-cache.ts";
+import { clearMediaCache, mediaCacheStats, saveMedia } from "../src/lib/media-cache.ts";
 import { tmdbTvUpcoming } from "../src/lib/providers/tmdb/tmdb-calendar.ts";
 import { tmdbSeasonEpisodes } from "../src/lib/providers/tmdb/tmdb-details.ts";
 
@@ -46,6 +46,10 @@ test("of a season only what Harbor reads is kept, and that reads as before", asy
   }) as typeof fetch;
   try {
     await clearMediaCache();
+    // What an older Harbor kept, with everybody in it, is not taken into memory again.
+    const address = "https://api.themoviedb.org/3/tv/7/season/2?api_key=key&language=en";
+    await saveMedia("tmdb-resource", [address], season);
+    const before = (await mediaCacheStats()).memoryBytes;
     const fresh = await tmdbSeasonEpisodes("key", 7, 2, "en");
     assert.deepEqual(fresh[2], {
       id: 103,
@@ -66,7 +70,7 @@ test("of a season only what Harbor reads is kept, and that reads as before", asy
       "the kept one says so too",
     );
     assert.equal(asked, 1);
-    const { memoryBytes } = await mediaCacheStats();
+    const memoryBytes = (await mediaCacheStats()).memoryBytes - before;
     assert.ok(memoryBytes < 1_000, `${memoryBytes} bytes in memory for three episodes`);
 
     const soon = await tmdbTvUpcoming("key", 7, (date) => date > day(0));

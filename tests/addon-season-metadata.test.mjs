@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import test from "node:test";
 import ts from "typescript";
+import * as tmdbSeason from "../src/lib/providers/tmdb/tmdb-season.ts";
 
 function loadModule(file, dependencies) {
   const module = { exports: {} };
@@ -115,6 +116,7 @@ test("addon-only permits a configured TMDB season synopsis request", async () =>
       createRequestScheduler: () => ({ schedule: (_key, work) => work(), pauseFor() {} }),
     },
     "./refused-key": { noteTmdbAnswer() {} },
+    "./tmdb-season": tmdbSeason,
     "./tmdb-catalog-cache": {
       createCatalogCache: () => ({ get: () => undefined, set() {} }),
       isCatalogPath: () => false,
