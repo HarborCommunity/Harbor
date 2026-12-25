@@ -327,7 +327,7 @@ function RestoreConfirm({
       )}
 
       {hasCode && (
-        <label className="flex min-h-[44px] cursor-pointer flex-col gap-1 rounded-[10px] border border-edge-soft px-3.5 py-3">
+        <label className="flex shrink-0 cursor-pointer flex-col gap-1 rounded-[10px] border border-edge-soft px-3.5 py-3">
           <span className="flex items-start gap-2.5">
             <input
               type="checkbox"
