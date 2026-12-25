@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useAuth } from "@/lib/auth";
+import { useWhoIsThere } from "@/lib/who-is-there";
 import type { HomeRow } from "@/views/home/home-types";
 import {
   enrich,
@@ -39,6 +40,7 @@ const SETTLE_MS = 180;
  */
 export function useBpAddonRow(rows?: readonly HomeRow[]): BpAddonRowData {
   const { authKey } = useAuth();
+  const person = useWhoIsThere();
   const [entries, setEntries] = useState<BpAddonEntry[]>(readLocalAddonEntries);
   const posters = useSyncExternalStore(
     bpAddonPosterStore.subscribe,
@@ -72,7 +74,7 @@ export function useBpAddonRow(rows?: readonly HomeRow[]): BpAddonRowData {
     return () => {
       alive = false;
     };
-  }, [authKey]);
+  }, [authKey, person]);
 
   useEffect(
     () => () => {

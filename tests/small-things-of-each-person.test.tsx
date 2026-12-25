@@ -9,11 +9,14 @@ import { settle } from "./helpers/window-keys.tsx";
 
 const { setMovieWatchedLocal } = await import("@/lib/movie-watched");
 const { useProfiles } = await import("@/lib/profiles");
+const { runPull, runPush } = await import("@/lib/profile-sync/engine");
+const { registerRosterSection } = await import("@/lib/profile-sync/roster-section");
 const { getPartyInviteState, refreshPartyInvites } =
   await import("@/lib/social/party-invite-store");
 const { useLibraryWatchedBreakdown } = await import("@/lib/social/stats-sync");
 const { stremioSessionKey } = await import("@/lib/stremio-session");
 const { useWhoIsThere } = await import("@/lib/who-is-there");
+const { useBpAddonRow } = await import("@/views/big-picture/addons/use-bp-addon-row");
 const { useMentionSuggest } = await import("@/views/profile/mention-picker");
 const { ProfileHoverCard } = await import("@/views/profile/user-hover-card");
 
@@ -175,4 +178,56 @@ test("the numbers on a page are those of whoever is there", async (t) => {
   assert.notEqual(shown(), "0");
   await house.choosesBen();
   assert.equal(shown(), "0");
+});
+
+test("Big Picture shows the add-ons of whoever is there", async (t) => {
+  function Row() {
+    useState(() => {
+      const manifest = {
+        id: "hers",
+        name: "Hers",
+        version: "1",
+        catalogs: [],
+        resources: [],
+        types: [],
+      };
+      const addon = {
+        id: "hers",
+        transportUrl: "https://a.example/manifest.json",
+        installedAt: 1,
+        manifest,
+      };
+      const { activeId } = JSON.parse(localStorage.getItem("harbor.profiles.v1")!);
+      // They are on this PC only.
+      localStorage.clear();
+      localStorage.setItem(`harbor.installed-addons.${activeId}`, JSON.stringify([addon]));
+    });
+    return useBpAddonRow()
+      .entries.map((entry) => entry.name)
+      .join();
+  }
+  const house = await household(t, <Row />);
+  await settle(300);
+  assert.equal(shown(), "Hers");
+  await house.choosesBen();
+  assert.equal(shown(), "");
+});
+
+test("changes of the one before do not go to the next one's account", async (t) => {
+  const sent: string[] = [];
+  let away = false;
+  registerRosterSection();
+  const house = await household(t, null, (address, of) => {
+    if (away) return new Response("", { status: 503 });
+    if (address.endsWith("/sync/v1/push")) sent.push(String(of));
+    return { docs: [], results: [] };
+  });
+  assert.deepEqual(await runPull(), { ok: true, firstPull: true });
+  // What she changed waits. Ben's own state can not be read.
+  away = true;
+  await house.choosesBen();
+  assert.equal((await runPull()).ok, false);
+  away = false;
+  await runPush();
+  assert.deepEqual(sent, []);
 });

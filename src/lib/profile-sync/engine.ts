@@ -415,6 +415,8 @@ export async function runPush(): Promise<PushOutcome> {
     return { ok: false, reason: "auth" };
   }
   if (Date.now() < rateLimitedUntil) return { ok: false, reason: "rate-limited" };
+  // What waits belongs to the account that was pulled last, until the pull of another one is through.
+  if (boundAccount() !== syncAccountId()) return { ok: true, accepted: 0, rejected: 0 };
 
   const prepared = prepareWrites();
   refreshQueueStatus();
