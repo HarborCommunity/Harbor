@@ -36,6 +36,8 @@ import { awardFranchiseKey, uniqueWinnerFranchisesAcrossSources } from "@/lib/an
 import { publishResumeStates } from "@/lib/hover-preview/store";
 import { PencilOutlineIcon } from "@/components/icons/pencil-outline";
 import { useT } from "@/lib/i18n";
+import { NothingCame } from "@/components/nothing-came";
+import { addonOnlyMetadata } from "@/lib/metadata-policy";
 import { useAnimeTopPicks } from "@/lib/use-anime-top-picks";
 import { useCrunchyrollAwardMetas } from "@/lib/use-crunchyroll-award-metas";
 import { useWatchHistoryRecommendations } from "@/lib/use-watch-history-recs";
@@ -156,6 +158,7 @@ export function AnimeView({ active = true }: { active?: boolean }) {
   });
   const rowsRef = useRef(rowsByKey);
   const loadingRef = useRef(new Map<string, Promise<void>>());
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     rowsRef.current = rowsByKey;
@@ -166,9 +169,18 @@ export function AnimeView({ active = true }: { active?: boolean }) {
     (async () => {
       const BATCH = 6;
       const GAP_MS = 350;
-      for (let i = 0; i < SPECS.length; i += BATCH) {
+      const specs = SPECS.filter(({ key }) => {
+        const { ready, failed, metas } = rowsRef.current[key];
+        return (!ready || (failed && metas.length === 0)) && !loadingRef.current.has(key);
+      });
+      if (attempt > 0)
+        setRowsByKey((prev) => ({
+          ...prev,
+          ...Object.fromEntries(specs.map(({ key }) => [key, EMPTY_ROW])),
+        }));
+      for (let i = 0; i < specs.length; i += BATCH) {
         if (cancelled) return;
-        const batch = SPECS.slice(i, i + BATCH);
+        const batch = specs.slice(i, i + BATCH);
         await Promise.all(
           batch.map(async (s) => {
             try {
@@ -194,7 +206,7 @@ export function AnimeView({ active = true }: { active?: boolean }) {
             }
           }),
         );
-        if (i + BATCH < SPECS.length) {
+        if (i + BATCH < specs.length) {
           await new Promise((r) => setTimeout(r, GAP_MS));
         }
       }
@@ -202,7 +214,7 @@ export function AnimeView({ active = true }: { active?: boolean }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
 
   const loadMore = useCallback((key: string) => {
     const loading = loadingRef.current.get(key);
@@ -277,10 +289,14 @@ export function AnimeView({ active = true }: { active?: boolean }) {
   const heroResolvedRef = useRef(false);
   const heroBuildingRef = useRef(false);
   const heroActivateRef = useRef(false);
+  /** Every list for the top has answered, and none of them could fill it. */
+  const [heroMissing, setHeroMissing] = useState(false);
+  const heroListsInRef = useRef(false);
   const filtersInitRef = useRef(true);
   const trendingBrowse = useAnilistBrowseState("trending", active);
   const anilistTrending = useMemo(() => trendingBrowse.metas.slice(0, 30), [trendingBrowse.metas]);
   const [hostedHero, setHostedHero] = useState<HostedHeroItem[] | null>(() => peekHostedHero());
+  const [hostedAsked, setHostedAsked] = useState(-1);
   useEffect(() => {
     if (!active) return;
     let cancelled = false;
@@ -288,11 +304,14 @@ export function AnimeView({ active = true }: { active?: boolean }) {
       .then((h) => {
         if (!cancelled && h) setHostedHero(h);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setHostedAsked(attempt);
+      });
     return () => {
       cancelled = true;
     };
-  }, [active]);
+  }, [active, attempt]);
   useEffect(() => {
     if (filtersInitRef.current) {
       filtersInitRef.current = false;
@@ -301,6 +320,7 @@ export function AnimeView({ active = true }: { active?: boolean }) {
     heroResolvedRef.current = false;
     setHeroSeed(Math.floor(Math.random() * 0x7fffffff));
     setHero({ metas: [], trending: {} });
+    setHeroMissing(false);
   }, [filterSig]);
   const buildHostedSelection = useCallback(
     (seed: number): boolean => {
@@ -325,7 +345,12 @@ export function AnimeView({ active = true }: { active?: boolean }) {
     },
     [hostedHero, settings.animeExcludeOrigins, settings.animeHideWatchedPicks, filterSig],
   );
+  const heroListsIn =
+    hostedAsked === attempt &&
+    !trendingBrowse.loading &&
+    SPECS.every((s) => rowsByKey[s.key]?.ready);
   useEffect(() => {
+    heroListsInRef.current = heroListsIn;
     if (hero.metas.length === 0 && buildHostedSelection(heroSeed)) return;
     if (heroResolvedRef.current) return;
     if (hero.metas.length > 0 && isHeroCacheFresh(filterSig)) {
@@ -341,7 +366,10 @@ export function AnimeView({ active = true }: { active?: boolean }) {
       hideWatched: settings.animeHideWatchedPicks,
     };
     const built = buildHeroSelection(rowsByKey, heroSeed, filterOpts, anilistTrending);
-    if (built.metas.length < 3) return;
+    if (built.metas.length < 3) {
+      if (heroListsIn) setHeroMissing(true);
+      return;
+    }
     heroBuildingRef.current = true;
     const buildId = ++heroBuildRef.current;
     void resolveHeroSlides(settings.tmdbKey, built, filterOpts, (resolved) => {
@@ -354,9 +382,11 @@ export function AnimeView({ active = true }: { active?: boolean }) {
       .catch(() => {})
       .finally(() => {
         heroBuildingRef.current = false;
+        if (heroListsInRef.current && !heroResolvedRef.current) setHeroMissing(true);
       });
   }, [
     rowsByKey,
+    heroListsIn,
     heroSeed,
     hero.metas.length,
     anilistTrending,
@@ -366,6 +396,12 @@ export function AnimeView({ active = true }: { active?: boolean }) {
     buildHostedSelection,
   ]);
   const heroMetas = hero.metas;
+  const someListFailed = trendingBrowse.error || SPECS.some((s) => rowsByKey[s.key]?.failed);
+  const askAgain = () => {
+    setHeroMissing(false);
+    setAttempt((n) => n + 1);
+    trendingBrowse.retry();
+  };
   const heroTrending = hero.trending;
 
   const { openGrid, recallScroll } = useView();
@@ -892,6 +928,7 @@ export function AnimeView({ active = true }: { active?: boolean }) {
               <AnimeHero
                 slides={heroSlides}
                 topPicks={topPicks}
+                picksEnded={picksEnded}
                 trendingByMetaId={heroTrendingAll}
               />
               <button
@@ -917,10 +954,15 @@ export function AnimeView({ active = true }: { active?: boolean }) {
                 )}
               </button>
             </div>
-          ) : (
+          ) : !heroMissing ? (
             <div className="harbor-anime-hero">
               <AnimeHeroSkeleton />
             </div>
+          ) : (
+            someListFailed &&
+            !addonOnlyMetadata() && (
+              <NothingCame title={t("Couldn't load anime")} onRetry={askAgain} />
+            )
           )}
           <div className="-mb-6 -mt-6 flex items-center justify-end gap-2">
             {editMode && animeHasCustomization(settings.animeRows) && (
