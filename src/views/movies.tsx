@@ -4,11 +4,13 @@ import { BackToTop } from "@/components/back-to-top";
 import { CatalogRows } from "@/components/catalog/catalog-rows";
 import { CatalogCustomizeBar } from "@/components/catalog/customize-bar";
 import { CinemaHero } from "@/components/cinema-hero";
+import { NothingCame } from "@/components/nothing-came";
 import { Row, ScrollRootContext } from "@/components/row";
 import { PickCard } from "@/components/pick-card";
 import { TmdbNudge } from "@/components/nudge";
 import { blackAndWhitePage } from "@/lib/black-and-white";
 import { topMovies, type Meta } from "@/lib/cinemeta";
+import { addonOnlyMetadata } from "@/lib/metadata-policy";
 import { useHideAnimeMetas, useHideAnimeRows } from "@/lib/anime-hide";
 import { recentlyPlayed } from "@/lib/playback-history";
 import { useT } from "@/lib/i18n";
@@ -53,6 +55,8 @@ export function Movies({ active = true }: { active?: boolean }) {
   const pageRows = usePageRows("movies");
   const [hero, setHero] = useState<Meta[]>([]);
   const [rows, setRows] = useState<MovieRow[]>([]);
+  const [asked, setAsked] = useState<"waiting" | "came" | "failed">("waiting");
+  const [attempt, setAttempt] = useState(0);
   const [letterboxdRows, setLetterboxdRows] = useState<HomeRow[]>([]);
   const rowsRef = useRef<MovieRow[]>([]);
   const loadingRef = useRef<Set<string>>(new Set());
@@ -114,12 +118,16 @@ export function Movies({ active = true }: { active?: boolean }) {
     let cancelled = false;
     setHero([]);
     setRows([]);
+    setAsked("waiting");
     (async () => {
       const seen = recentlyPlayed();
       if (settings.tmdbKey) {
         const specs = movieSpecs(settings.tmdbKey, settings.region);
         const order = specs.map((spec) => spec.key);
-        void withTimeout(buildMovieHero(settings.tmdbKey, seen), CATALOG_REQUEST_TIMEOUT_MS)
+        const heroDone = withTimeout(
+          buildMovieHero(settings.tmdbKey, seen),
+          CATALOG_REQUEST_TIMEOUT_MS,
+        )
           .then((heroPool) => {
             if (!cancelled) setHero(heroPool);
           })
@@ -141,7 +149,11 @@ export function Movies({ active = true }: { active?: boolean }) {
           }),
         );
         if (cancelled) return;
-        if (results.some((result) => result.status === "fulfilled" && result.value)) return;
+        if (results.some((result) => result.status === "fulfilled" && result.value)) {
+          await heroDone;
+          if (!cancelled) setAsked("came");
+          return;
+        }
       }
       const genreList = [
         "Action",
@@ -165,6 +177,8 @@ export function Movies({ active = true }: { active?: boolean }) {
         ),
       ]);
       if (cancelled) return;
+      const nothing = [top, ...byGenre].every((list) => list.length === 0);
+      setAsked(nothing && !addonOnlyMetadata() ? "failed" : "came");
       setHero(
         rotateDaily(
           top.filter((m) => m.background),
@@ -208,7 +222,7 @@ export function Movies({ active = true }: { active?: boolean }) {
     return () => {
       cancelled = true;
     };
-  }, [settings.tmdbKey, settings.region]);
+  }, [settings.tmdbKey, settings.region, attempt]);
 
   const loadMore = useCallback((rowKey: string) => {
     if (loadingRef.current.has(rowKey)) return;
@@ -304,7 +318,18 @@ export function Movies({ active = true }: { active?: boolean }) {
   return (
     <main ref={scrollCb} className="relative h-full overflow-y-auto overflow-x-hidden bg-canvas">
       <ScrollRootContext.Provider value={scrollEl}>
-        <CinemaHero slides={shownHero} eyebrow={t("Featured tonight")} />
+        {shownHero.length > 0 || asked === "waiting" ? (
+          <CinemaHero slides={shownHero} eyebrow={t("Featured tonight")} />
+        ) : (
+          <div className="px-12 pt-28">
+            {asked === "failed" && (
+              <NothingCame
+                title={t("Couldn't load movies")}
+                onRetry={() => setAttempt((n) => n + 1)}
+              />
+            )}
+          </div>
+        )}
         <div className="relative flex w-full flex-col gap-12 px-12 pb-32 pt-12">
           <CatalogCustomizeBar
             editMode={pageRows.editMode}

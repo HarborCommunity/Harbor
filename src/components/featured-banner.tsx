@@ -11,7 +11,7 @@ import type { LightboxState } from "./featured-banner/types";
 
 const ROTATE_MS = 14000;
 
-export function FeaturedBanner({ items }: { items: Meta[] }) {
+export function FeaturedBanner({ items, loading }: { items: Meta[]; loading: boolean }) {
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
   const [inView, setInView] = useState(true);
@@ -41,7 +41,7 @@ export function FeaturedBanner({ items }: { items: Meta[] }) {
   }, [items.length, active]);
 
   if (items.length === 0) {
-    if (hasLoadedRef.current) return null;
+    if (hasLoadedRef.current || !loading) return null;
     return (
       <section className="flex flex-col gap-5">
         <h2 className="font-display text-[28px] font-medium leading-tight tracking-tight text-ink">

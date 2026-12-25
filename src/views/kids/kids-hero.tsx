@@ -1,11 +1,20 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { meta as fetchMeta, narrowMediaType, type Meta } from "@/lib/cinemeta";
 import { useT } from "@/lib/i18n";
 import { tmdbLogo } from "@/lib/providers/tmdb";
 import { useSettings } from "@/lib/settings";
 import { useView } from "@/lib/view";
 
-export function KidsHero({ featured }: { featured: Meta[] }) {
+export function KidsHero({
+  featured,
+  loading,
+  children,
+}: {
+  featured: Meta[];
+  loading: boolean;
+  /** What stands here when no title came. */
+  children?: ReactNode;
+}) {
   const t = useT();
   const { openMeta } = useView();
 
@@ -46,11 +55,12 @@ export function KidsHero({ featured }: { featured: Meta[] }) {
         </div>
         <div className="flex w-full flex-nowrap items-end justify-center gap-3.5">
           {cards.length === 0
-            ? Array.from({ length: 5 }).map((_, i) => <KidsHeroSkeleton key={i} />)
+            ? loading && Array.from({ length: 5 }).map((_, i) => <KidsHeroSkeleton key={i} />)
             : cards.map((m, i) => (
                 <KidsHeroCard key={m.id} meta={m} index={i} onOpen={() => openMeta(m)} />
               ))}
         </div>
+        {children}
       </div>
     </section>
   );
