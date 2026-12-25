@@ -38,6 +38,7 @@ function routing(calls: unknown[][]) {
         rewindMalProgress: (...a: unknown[]) => calls.push(["mal-rewind", ...a]),
       },
       "@/lib/simkl/anime-marks": { pushSimklAnimeMarks: async () => {} },
+      "@/lib/stremio-episode-watched": { syncSeriesWatchedToStremio: async () => true },
       "@/lib/settings": {
         useSettings: () => ({ settings: { anilistAutoSync: true, malAutoSync: true } }),
       },

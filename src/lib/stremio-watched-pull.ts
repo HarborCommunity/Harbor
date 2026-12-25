@@ -9,6 +9,7 @@ import {
   unwatchedAt,
 } from "@/lib/manual-watched";
 import { isMovieWatchedLocal, setMovieWatchedLocal } from "@/lib/movie-watched";
+import { unsentMarks } from "@/lib/stremio-unsent-marks";
 import { detectAnimeForCw, isDetectedAnime } from "@/lib/anime-detect";
 
 const reconciled = new Set<string>();
@@ -30,7 +31,10 @@ function isSeries(i: LibraryItem): boolean {
 
 export function reconcileRemoteWatched(items: LibraryItem[]): void {
   const account = readActiveStremioAuthKey();
+  // The account does not know yet what was marked here last.
+  const unsent = new Set(unsentMarks().map(({ cid }) => cid));
   for (const i of items) {
+    if (unsent.has(i._id)) continue;
     if (i.removed && !i.temp) continue;
     if (ANIME_ID.test(i._id) || i.isAnime === true || isDetectedAnime(i._id)) continue;
     const key = `${account}|${i._id}|${String(i._mtime ?? "")}`;

@@ -6,6 +6,7 @@ import { markEpisodesWatched, unmarkEpisodesWatched } from "@/lib/simkl/history"
 import { stremioIdToSimklTarget } from "@/lib/simkl/ids";
 import { markPmdbWatched, unmarkPmdbWatched } from "@/lib/publicmetadb/history";
 import { stremioIdToPmdbTarget } from "@/lib/publicmetadb/ids";
+import { syncSeriesWatchedToStremio } from "@/lib/stremio-episode-watched";
 import { usePublicMetaDb } from "@/lib/publicmetadb/provider";
 import { getNuvioAccountId, isNuvioProviderActive } from "@/lib/nuvio/nuvio-client";
 import {
@@ -21,11 +22,13 @@ import { airedOnly } from "../helpers";
 
 export function useMarkSeason({
   meta,
+  imdbId,
   active,
   enrichedEpisodes,
   simklConnected,
 }: {
   meta: Meta;
+  imdbId: string | null;
   active: number;
   enrichedEpisodes: Episode[];
   simklConnected: boolean;
@@ -49,6 +52,7 @@ export function useMarkSeason({
         airedEpisodes.map((ep) => ({ season: ep.seasonNumber, episode: ep.episodeNumber })),
         watched,
       );
+      void syncSeriesWatchedToStremio(meta, imdbId);
       if (getNuvioAccountId() && isNuvioProviderActive()) {
         const slot = resolveNuvioProfileIndex();
         const clean = meta.id.replace(/^(series|movie|tmdb):/, "");
@@ -247,6 +251,6 @@ export function useMarkSeason({
         }
       }
     },
-    [meta, active, enrichedEpisodes, simklConnected, pmdbConnected],
+    [meta, imdbId, active, enrichedEpisodes, simklConnected, pmdbConnected],
   );
 }

@@ -14,6 +14,7 @@ export const DURABLE_PREFIXES = [
   "harbor.manualunwatched.at.v1",
   "harbor.manualwatched.at.v1",
   "harbor.manualwatched.fromremote.v1",
+  "harbor.manualwatched.unsent.v1",
   // Custom and manga lists, collections (harbor.collections.<profile> for separate profiles) and favorites.
   "harbor.customlists.v1",
   "harbor.mangalists.v1",

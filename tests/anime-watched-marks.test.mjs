@@ -66,6 +66,7 @@ const { useAnimeWatchedRouting } = load(
     },
     "@/lib/mal/sync": { rewindMalProgress: async () => {}, syncMalProgress: async () => {} },
     "@/lib/simkl/anime-marks": { pushSimklAnimeMarks: async () => {} },
+    "@/lib/stremio-episode-watched": { syncSeriesWatchedToStremio: async () => true },
     "@/lib/settings": { useSettings: () => ({ settings: { anilistAutoSync: true } }) },
     "../helpers": { airedOnly },
     "./anime-season-key": { animeSeasonKey },

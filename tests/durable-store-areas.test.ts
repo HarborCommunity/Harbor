@@ -38,6 +38,7 @@ const AREAS: Record<string, string[]> = {
     "harbor.manualwatched.at.v1.p1",
     "harbor.manualwatched.fromremote.v1.p1",
     "harbor.manualwatched.v1.nuvio.2",
+    "harbor.manualwatched.unsent.v1.p1",
   ],
   lists: [
     "harbor.customlists.v1",

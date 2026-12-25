@@ -71,8 +71,9 @@ export function useStremioSync(params: {
     src.episode?.season,
     src.episode?.episode,
   );
+  // Where this PC counts it as watched, which is before the account does.
   const watchedRatio =
-    watchedThresholdForId(canonicalId ?? src.meta.id, isAnimePlayback(src), 90) / 100;
+    watchedThresholdForId(canonicalId ?? src.meta.id, isAnimePlayback(src), 85) / 100;
   const justCame = useJustCame(sourceIdentity, watcherProfileId, snap.durationSec * watchedRatio);
   const authKey = isNuvio || justCame ? null : rawAuthKey;
   useEffect(() => {

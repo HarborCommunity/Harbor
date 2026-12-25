@@ -372,7 +372,7 @@ export function WatchlistTab({
       });
       syncRefractRemoval();
     },
-    [trakt, isNuvio],
+    [trakt, isNuvio, setStremio, setStremioItems],
   );
 
   useEffect(() => {

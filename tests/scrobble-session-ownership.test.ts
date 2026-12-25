@@ -3,7 +3,11 @@ import test from "node:test";
 import { hookHarness, flushPromises } from "./helpers/hook-harness.ts";
 import { hasSeenSome } from "../src/lib/player/just-came.ts";
 import { playerLoadIdentity } from "../src/lib/player/load-identity.ts";
-import { isPlaybackFinished, isEndPromptCompletion } from "../src/lib/player/playback-end.ts";
+import {
+  isPlaybackFinished,
+  isEndPromptCompletion,
+  PLAYBACK_FINISH_RATIO,
+} from "../src/lib/player/playback-end.ts";
 
 function clock() {
   let position = 0;
@@ -106,7 +110,7 @@ function nuvio() {
       "@/lib/player/just-came": { hasSeenSome },
       "@/lib/player/load-identity": { playerLoadIdentity },
       "@/lib/player/playback-clock": c.api,
-      "@/lib/player/playback-end": { isEndPromptCompletion },
+      "@/lib/player/playback-end": { isEndPromptCompletion, PLAYBACK_FINISH_RATIO },
     },
     { window: w.window, CustomEvent: class {} },
   );
@@ -295,6 +299,7 @@ test("Nuvio resumes on a new profile after a fresh clock tick without a reload",
 for (const [who, came, left] of [
   ["only closes it", 300, 304],
   ["comes for the credits", 950, 990],
+  ["comes for the last minutes", 880, 920],
 ] as const)
   test(`Nuvio counts nothing for a new profile that ${who}`, async () => {
     const f = nuvio(),
@@ -310,6 +315,26 @@ for (const [who, came, left] of [
     await settle();
     assert.deepEqual(f.calls, []);
   });
+
+test("Nuvio counts nothing for a new profile that is chosen while it still loads", async () => {
+  const f = nuvio(),
+    a = source("tt100", 4);
+  f.c.set(0);
+  f.h.render({ src: a, snap: snapshot("loading", 0, 0) });
+  f.switchAccount();
+  f.h.render({ src: a, snap: snapshot("loading", 0, 0) });
+  f.h.render({ src: a, snap: snapshot("playing") });
+  // It begins at the place of the one before.
+  for (const second of [300, 304]) f.c.set(second);
+  for (const tick of f.w.intervals) tick();
+  assert.deepEqual(f.calls, []);
+  f.c.set(306);
+  for (const tick of f.w.intervals) tick();
+  assert.deepEqual(f.calls, [["progress", 2, "tt100", 306, 1000, 1, 4]]);
+  f.h.unmount();
+  f.release();
+  await settle();
+});
 
 test("home-server failure preserves explicit completion below normal threshold and retries", async () => {
   const f = media(true),

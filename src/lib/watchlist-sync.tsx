@@ -45,7 +45,7 @@ export async function refreshWatchlistAggregates(
 ): Promise<TraktItem[]> {
   const isCurrent = () => isWanted() && readActiveStremioAuthKey() === authKey;
   const jobs: Array<Promise<void>> = [];
-  const nextStore = { ...STORE };
+  const nextStore: Partial<typeof STORE> = {};
   if (isNuvioProviderActive()) {
     nextStore.stremio = [];
     const slot = resolveNuvioProfileIndex();

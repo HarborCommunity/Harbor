@@ -377,8 +377,8 @@ export function lastPlayedEpisode(seriesId: string): {
 }
 
 /**
- * Older versions kept the places of all accounts in the common store. Whose they are shows in the
- * own store of whoever has played them. The rest goes to the first profile.
+ * Older versions kept the places of all accounts in the common store. They belong to whoever has
+ * played the title last, which shows in everybody's own store. The rest goes to the first profile.
  */
 function sortOldPlaces(): void {
   if (isNuvioMode()) return;
@@ -396,7 +396,10 @@ function sortOldPlaces(): void {
     const first = viewers.find(({ isPrimary }) => isPrimary) ?? viewers[0];
     const accounts = new Map<string, Record<string, Entry>>();
     for (const [name, entry] of old) {
-      const { account } = viewers.find(({ played }) => played[name]?.t === entry.t) ?? first;
+      const { account } = viewers.reduce(
+        (last, one) => ((one.played[name]?.t ?? 0) > (last.played[name]?.t ?? 0) ? one : last),
+        first,
+      );
       const held = accounts.get(account) ?? { ...readAll(account) };
       if (!held[name] || entry.t > held[name].t) held[name] = entry;
       accounts.set(account, held);

@@ -29,8 +29,13 @@ export function useJustCame(
   useEffect(() => {
     if (from == null) return;
     return subscribePlaybackClock(() => {
-      if (!hasSeenSome(from, getPlaybackPosition(), end)) return;
-      viewing.current.from = null;
+      const came = viewing.current;
+      if (came.from == null) return;
+      const position = getPlaybackPosition();
+      // The clock stands at 0 while it loads, and begins at the place of the one before.
+      came.from ||= position;
+      if (!hasSeenSome(came.from, position, end)) return;
+      came.from = null;
       redraw((count) => count + 1);
     });
   }, [from, end]);

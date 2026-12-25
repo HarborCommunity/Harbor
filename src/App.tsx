@@ -53,6 +53,7 @@ import { MiddleClickScroll } from "@/lib/use-middle-click-scroll";
 import { exitWindowFullscreenOnPlayerClose, toggleWindowFullscreen } from "@/lib/fullscreen-state";
 import { flushCloudSync } from "@/views/player/hooks/use-stremio-sync";
 import { flushDurableStore } from "@/lib/durable-store";
+import { startMarksRetry } from "@/lib/stremio-marks-retry";
 import { startWriteQueueFlusher } from "@/lib/stremio-write-queue";
 import {
   mediaServerConnections,
@@ -1282,6 +1283,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
     startWriteQueueFlusher();
     return startMaintenance();
   }, []);
+  useEffect(startMarksRetry, []);
 
   useEffect(() => {
     const onMouseDown = (e: MouseEvent) => {

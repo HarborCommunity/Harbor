@@ -6,12 +6,12 @@ import { openHarbor, openWithNuvio } from "./helpers/harbor-page.tsx";
 import { nuvioFamily } from "./helpers/nuvio-family.ts";
 import { act } from "./helpers/picker-dom.tsx";
 import { wholePage } from "./helpers/whole-page.tsx";
-import { later, settle } from "./helpers/window-keys.tsx";
+import { click, later, settle } from "./helpers/window-keys.tsx";
 
 const { useAuth } = await import("@/lib/auth");
 const { useContinueWatching } = await import("@/lib/continue-watching");
 const { listLocalCw } = await import("@/lib/local-cw");
-const { setManualWatched } = await import("@/lib/manual-watched");
+const { applyRemoteWatched } = await import("@/lib/manual-watched");
 const { setActiveNuvioProfile } = await import("@/lib/nuvio/nuvio-profiles");
 const { pullWatchProgressFromNuvio } = await import("@/lib/nuvio/nuvio-sync");
 const { useProfiles } = await import("@/lib/profiles");
@@ -28,6 +28,7 @@ const { useBpAnimeCwBase } = await import("@/views/big-picture/use-bp-anime-cw")
 const { useBpLibraryFeed } = await import("@/views/big-picture/use-bp-library");
 const { CalendarView } = await import("@/views/calendar");
 const { DetailView } = await import("@/views/detail");
+const { useMarkSeason } = await import("@/views/detail/series-episodes/use-mark-season");
 const { Home } = await import("@/views/home");
 const { HistoryTab } = await import("@/views/library/history-tab");
 const { WatchlistTab } = await import("@/views/library/watchlist-tab");
@@ -330,16 +331,43 @@ test("nor does it for two people with one Nuvio account", async (t) => {
   assert.deepEqual([fifths().length, seen()], [1, 0]);
 });
 
+/** The button of a season, which has no list of its own on the page without TMDB. */
+function Season({ series }: { series: Title }) {
+  const enrichedEpisodes = partsOf(series).map(({ season, episode }) => ({
+    seasonNumber: season,
+    episodeNumber: episode,
+    airDate: "2020-01-01",
+  }));
+  const mark = useMarkSeason({
+    meta: series,
+    imdbId: series.id,
+    active: 1,
+    enrichedEpisodes: enrichedEpisodes as never,
+    simklConnected: false,
+  });
+  return <button onClick={() => mark(true)}>The whole season</button>;
+}
+
 test("the page of a series writes only what is marked, and into the account of who marks it", async (t) => {
-  const house = await household(t, titlePage);
-  const marks = async (episode: number) => {
-    await act(() => setManualWatched(house.series.id, 1, episode, true));
+  const page = (film: Title, series: Title) => (
+    <>
+      {titlePage(film, series)}
+      <Season series={series} />
+    </>
+  );
+  const house = await household(t, page);
+  const marks = async () => {
+    await click("The whole season");
     await settle(600);
     return house.written();
   };
   await later(1);
   assert.deepEqual(house.written(), []);
-  assert.deepEqual(await marks(2), ["key-anna"]);
+  // Anna has watched on elsewhere.
+  await act(() => applyRemoteWatched(house.series.id, [{ season: 1, episode: 4 }], []));
+  await settle(600);
+  assert.deepEqual(house.written(), []);
+  assert.deepEqual(await marks(), ["key-anna"]);
   // Something about the people here changes, such as a name.
   await act(() => window.dispatchEvent(new CustomEvent("harbor:profiles-updated")));
   await settle(600);
@@ -348,7 +376,7 @@ test("the page of a series writes only what is marked, and into the account of w
   await house.opens("anna");
   await house.opens("ben");
   assert.deepEqual(house.written(), []);
-  assert.deepEqual(await marks(3), ["key-ben"]);
+  assert.deepEqual(await marks(), ["key-ben"]);
 });
 
 /** Which parts of a series the player marks as seen. */

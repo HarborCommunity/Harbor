@@ -70,19 +70,12 @@ import {
   type WatchProvider,
 } from "@/lib/providers/tmdb";
 import { cinemetaDetails } from "@/lib/providers/cinemeta-details";
-import { readActiveStremioAuthKey, useAuth } from "@/lib/auth";
+import { useAuth } from "@/lib/auth";
 import { useSettings } from "@/lib/settings";
 import { useContentDrag } from "@/lib/window-drag";
 import { useContextTarget } from "@/lib/context-menu";
-import {
-  CLOUD_OK,
-  cloudWriteId,
-  episodeFromVideoId,
-  libraryGetOne,
-  type LibraryItem,
-} from "@/lib/stremio";
+import { CLOUD_OK, episodeFromVideoId, libraryGetOne, type LibraryItem } from "@/lib/stremio";
 import { decodeWatchedEpisodes, stremioMovieWatched } from "@/lib/stremio-watched";
-import { setEpisodesWatchedStremio } from "@/lib/stremio-watched-sync";
 import { mergeAnimeDetailExtras } from "@/lib/providers/anime-detail-extras";
 import { useHideAnimeMetas } from "@/lib/anime-hide";
 import {
@@ -2182,11 +2175,6 @@ function DetailContent({
   };
 
   const localCwVer = useSyncExternalStore(subscribeLocalCw, localCwVersion, localCwVersion);
-  /** What was marked by hand here, as the account last heard of it. */
-  const toldRef = useRef({ whose: "", marks: "" });
-  const stremioVideosRef = useRef<{ imdb: string; videos: NonNullable<Meta["videos"]> } | null>(
-    null,
-  );
   useEffect(() => {
     if (!isNuvio) return;
     void reconcileNuvioWatched(undefined, { force: true });
@@ -2202,66 +2190,6 @@ function DetailContent({
       document.removeEventListener("visibilitychange", onFocus);
     };
   }, [isNuvio, profileTick]);
-
-  useEffect(() => {
-    if (isNuvio) return;
-    if (!authKey || !isSeries || idAnime || meta.type === "anime") return;
-    // When somebody else is chosen, their marks are here a moment before their account is.
-    if (readActiveStremioAuthKey() !== authKey) return;
-    const { watched, unwatched } = manualEpisodeKeys(meta.id);
-    const now = {
-      whose: `${authKey} ${meta.id}`,
-      marks: JSON.stringify([[...watched], [...unwatched]]),
-    };
-    if (toldRef.current.whose !== now.whose) toldRef.current = now;
-    if (toldRef.current.marks === now.marks) return;
-    const imdb = meta.id.startsWith("tt")
-      ? meta.id
-      : detail?.imdbId?.startsWith("tt")
-        ? detail.imdbId
-        : null;
-    const cid = cloudWriteId(meta.id, detail?.imdbId ?? null, !!detail?.imdbId);
-    if (!cid) return;
-    let cancelled = false;
-    void (async () => {
-      let videos = cinemetaFull?.videos;
-      const aligned = imdb ? (videos?.[0]?.id?.startsWith(imdb) ?? false) : true;
-      if (imdb && !aligned) {
-        if (stremioVideosRef.current?.imdb === imdb) {
-          videos = stremioVideosRef.current.videos;
-        } else {
-          const full = await fetchCinemetaMeta(narrowMediaType(meta.type), imdb).catch(() => null);
-          if (full?.videos?.length) {
-            videos = full.videos;
-            stremioVideosRef.current = { imdb, videos: full.videos };
-          }
-        }
-      }
-      if (cancelled || !videos || videos.length === 0) return;
-      const ok = await setEpisodesWatchedStremio(
-        authKey,
-        playMeta,
-        cid,
-        videos,
-        watched,
-        unwatched,
-      );
-      if (ok && !cancelled) toldRef.current = now;
-    })();
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    seriesWatchedVer,
-    authKey,
-    isSeries,
-    isAnime,
-    cinemetaFull?.videos,
-    detail?.imdbId,
-    meta.id,
-    settings.accountProvider,
-  ]);
 
   const upcoming = !loading && isTitleUpcoming(detail, meta);
   const currentFranchiseId = animeCanonicalId ?? meta.id;
