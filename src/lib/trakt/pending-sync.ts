@@ -5,6 +5,7 @@ import { watchedThresholdForId } from "@/lib/watched-threshold";
 const KEY = "harbor.trakt.pendingstops.v1";
 // Tracker accounts belong to Harbor profiles; never replay an unowned legacy queue.
 import { activeProfileId } from "@/lib/active-profile-id";
+import { sendingInTurn } from "@/lib/send-waiting";
 
 let generation = 0;
 function storageKey(): string {
@@ -35,6 +36,8 @@ export type ScrobbleStopOutcome = "recorded" | "already-recorded" | "not-found" 
 
 export type FlushDeps = {
   hasSession: () => boolean;
+  /** Whether Trakt has asked for fewer requests just now. */
+  isSlowedDown?: () => boolean;
   resolveTarget: (metaId: string, episode?: TraktEpisodeRef) => TraktTarget | null;
   commit: (
     target: TraktTarget,
@@ -176,18 +179,19 @@ export function flushPendingStops(deps?: FlushDeps): Promise<FlushResult> {
   return flushing;
 }
 
+const sendWaiting = sendingInTurn<PendingStop>(keyOf);
+
 async function replayPendingStops(deps?: FlushDeps): Promise<FlushResult> {
   const d = deps ?? flushDeps;
   if (!d || !d.hasSession()) return { flushed: 0, remaining: load().length };
   const owner = storageKey();
   const started = generation;
   const stillOwned = () => owner === storageKey() && started === generation && d.hasSession();
-  let flushed = 0;
-  for (const p of load()) {
-    if (!stillOwned()) break;
-    if (liveWrites.has(liveKey(owner, started, p))) continue;
+  const flushed = await sendWaiting(load(), async (p) => {
+    if (!stillOwned() || d.isSlowedDown?.()) return "stop";
+    if (liveWrites.has(liveKey(owner, started, p))) return "skipped";
     const target = p.verifiedTarget ?? d.resolveTarget(p.metaId, p.episode);
-    if (!target) continue;
+    if (!target) return "skipped";
     let outcome: ScrobbleStopOutcome = "failed";
     const thresholdPct =
       p.watchedThresholdPct ?? watchedThresholdForId(p.metaId, undefined, DEFAULT_WATCHED_PCT);
@@ -202,14 +206,12 @@ async function replayPendingStops(deps?: FlushDeps): Promise<FlushResult> {
     } catch {
       outcome = "failed";
     }
-    if (!stillOwned()) break;
+    if (!stillOwned()) return "stop";
+    if (outcome === "failed") return "failed";
     // not-found is terminal: the episode is absent from the catalog, so retrying is pointless.
-    const terminal = outcome !== "failed";
-    if (terminal) {
-      flushed += 1;
-      clearPending(p);
-    }
-  }
+    clearPending(p);
+    return "done";
+  });
   return { flushed, remaining: load().length };
 }
 

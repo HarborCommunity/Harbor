@@ -1,6 +1,7 @@
 const KEY = "harbor.simkl.pendingwatched.v1";
 // Tracker accounts belong to Harbor profiles; never replay an unowned legacy queue.
 import { activeProfileId } from "@/lib/active-profile-id";
+import { sendingInTurn } from "@/lib/send-waiting";
 
 let generation = 0;
 function storageKey(): string {
@@ -242,24 +243,24 @@ export function flushPendingWatches(
   return flushing;
 }
 
+const sendWaiting = sendingInTurn<PendingWatch>(keyOf);
+
 async function replayPending(deps?: FlushDeps): Promise<{ flushed: number; remaining: number }> {
   const d = deps ?? flushDeps;
   if (!d || !d.hasSession()) return { flushed: 0, remaining: load().length };
   const owner = storageKey();
   const started = generation;
   const stillOwned = () => owner === storageKey() && started === generation && d.hasSession();
-  let flushed = 0;
-  for (const p of load()) {
-    if (!stillOwned()) break;
+  const flushed = await sendWaiting(load(), async (p) => {
+    if (!stillOwned()) return "stop";
     const key = keyOf(p);
     // An item Simkl already lists as watched needs no write; replaying one
     // would only re-mark an entry the user may have removed from their history.
     try {
       if (d.isWatched && (await d.isWatched(p.metaId, p.episode, p.imdb))) {
-        if (!stillOwned()) break;
-        flushed += 1;
+        if (!stillOwned()) return "stop";
         clearPending(key);
-        continue;
+        return "done";
       }
     } catch {
       /* An unavailable lookup falls through to the write path. */
@@ -271,14 +272,14 @@ async function replayPending(deps?: FlushDeps): Promise<{ flushed: number; remai
       // history write alone does not. Gated on a live session when the caller
       // can tell: without one it would only re-mark an unmarked item.
       if (!d.hasActivePlayback || (await d.hasActivePlayback(p.metaId, p.episode, p.imdb))) {
-        if (!stillOwned()) break;
+        if (!stillOwned()) return "stop";
         stopOk = await d.stopScrobble(p.metaId, p.episode);
       }
     } catch {
       stopOk = false;
     }
     try {
-      if (!stillOwned()) break;
+      if (!stillOwned()) return "stop";
       histOk = await d.recordWatched(p.metaId, p.episode, p.imdb);
     } catch {
       histOk = false;
@@ -287,11 +288,11 @@ async function replayPending(deps?: FlushDeps): Promise<{ flushed: number; remai
     // full progress, and the history write accepts the already-watched no-op.
     // Requiring both would loop forever whenever one lands and the other
     // reports the item as already present.
-    if ((stopOk || histOk) && stillOwned()) {
-      flushed += 1;
-      clearPending(key);
-    }
-  }
+    if (!stillOwned()) return "stop";
+    if (!stopOk && !histOk) return "failed";
+    clearPending(key);
+    return "done";
+  });
   return { flushed, remaining: load().length };
 }
 
