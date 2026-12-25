@@ -430,6 +430,8 @@ function batchWrite(fn: () => void): void {
 // Off TV every row with the same card size shares one, since rows are nearly always as wide.
 // Scroll restoration and visibility still wait for the real measurement.
 const openingWidths = new Map<string, number>();
+// How tall a row of one kind turned out, so the browser reserves that for those it still skips.
+const rowHeights = new Map<string, number>();
 
 export const RowSkeletonCard = memo(function RowSkeletonCard({ shape }: { shape: RowShape }) {
   const { settings } = useSettings();
@@ -565,6 +567,13 @@ export function Row({
         ? undefined
         : `${effMin} ${window.innerWidth}`;
   const cssWidth = cellWidth ?? (widthKey ? openingWidths.get(widthKey) : undefined) ?? effMin;
+  const heightKey =
+    widthKey && !isTvBuild()
+      ? `${widthKey} ${effShape} ${settings.hidePosterTitles} ${dockEnabled} ${Boolean(title)} ${Boolean(headerDescription)}`
+      : undefined;
+  const heightKeyRef = useRef(heightKey);
+  heightKeyRef.current = heightKey;
+  const [reservedHeight] = useState(() => (heightKey ? rowHeights.get(heightKey) : undefined));
   const [canPrev, setCanPrev] = useState(false);
   const [canNext, setCanNext] = useState(false);
   const [expandedCard, setExpandedCard] = useState<{
@@ -951,6 +960,11 @@ export function Row({
     // the entry already carries the width, so the measurement needs no layout read either.
     const stopContainerResize = observeResize(container, (rect) => {
       if (rect.width <= 0) return;
+      // Skipped rows never report here, so this height is a real one.
+      if (heightKeyRef.current && cellWidthRef.current !== null && shellRef.current) {
+        rowHeights.set(heightKeyRef.current, shellRef.current.offsetHeight);
+        if (rowHeights.size > 24) rowHeights.delete(rowHeights.keys().next().value!);
+      }
       if (Math.abs(rect.width - observedWidthRef.current) < 0.5) return;
       observedWidthRef.current = rect.width;
       scheduleMeasure();
@@ -1303,6 +1317,11 @@ export function Row({
       data-row-near={near ? "" : undefined}
       data-row-retained={retainWindow ? "" : undefined}
       className={`harbor-row-shell flex min-w-0 flex-col gap-5 ps-[9px] ${shellRoom} ${className}`}
+      style={
+        reservedHeight
+          ? ({ "--harbor-row-height": `${reservedHeight}px` } as React.CSSProperties)
+          : undefined
+      }
     >
       {hasHeader && (
         <div

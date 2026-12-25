@@ -4696,7 +4696,7 @@ html[data-scrolling] .harbor-shimmer::after {
    its first pass, so the scrollbar settles instead of guessing forever. */
 .harbor-row-shell {
   content-visibility: auto;
-  contain-intrinsic-size: auto 280px;
+  contain-intrinsic-size: auto var(--harbor-row-height, 280px);
   /* Paint containment must leave room for the outset arrows and card hovers. */
   overflow-clip-margin: 64px;
 }
