@@ -427,7 +427,7 @@ export function TvCardArtwork({
         <span
           className={`pointer-events-none absolute ${curatedPosition === "end" ? "end-2" : "start-2"} ${stackTop(0, overlayRibbonShift, "tv")} z-10 rounded-md bg-accent/90 px-2 py-1 text-[10px] font-extrabold text-canvas`}
         >
-          DUB
+          {t("DUB")}
         </span>
       )}
       {card.showCardBadges && (
@@ -510,7 +510,7 @@ export function TvCardArtwork({
       )}
       {card.showLocalLibraryBadge && inLocalLibrary && (
         <LocalDot
-          title="In your local library"
+          title={t("In your local library")}
           className={`bottom-2 ${card.watchlistBadge === "bottomStart" ? "start-10" : "start-2"}`}
         />
       )}

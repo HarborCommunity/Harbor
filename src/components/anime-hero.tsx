@@ -392,7 +392,7 @@ function CrunchyrollBadge({ name, year, id }: { name: string; year?: number; id?
           {win.year} {win.categoryName}
         </div>
         <div className="mt-0.5 text-[11.5px] text-ink-muted">
-          {win.year} ceremony · {win.title}
+          {t("{year} ceremony · {title}", { year: win.year, title: win.title })}
         </div>
       </div>
     </div>

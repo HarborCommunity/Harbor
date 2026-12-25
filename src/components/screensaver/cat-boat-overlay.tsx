@@ -1,3 +1,4 @@
+import { useT } from "@/lib/i18n";
 import { useEffect, useRef, useState } from "react";
 import type { AnimationItem } from "lottie-web";
 
@@ -12,6 +13,7 @@ export function CatBoatOverlay({
   visible: boolean;
   onDismiss: () => void;
 }) {
+  const t = useT();
   const host = useRef<HTMLDivElement | null>(null);
   const anim = useRef<AnimationItem | null>(null);
   const [ready, setReady] = useState(false);
@@ -68,7 +70,7 @@ export function CatBoatOverlay({
         className="pointer-events-none absolute bottom-6 left-7 flex flex-col gap-[3px] text-[13px] font-medium leading-tight tracking-wide text-white"
         style={{ opacity: ready ? 0.55 : 0, transition: "opacity 900ms ease-out" }}
       >
-        <span>Illustration by Abiyyu</span>
+        <span>{t("Illustration by Abiyyu")}</span>
         <span>@stass_motion</span>
       </span>
     </div>

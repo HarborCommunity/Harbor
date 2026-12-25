@@ -559,7 +559,7 @@ export function StreamSwitcher({
             </span>
             <span className="flex items-center gap-1.5 text-[12px] text-ink-subtle">
               <kbd className="inline-flex h-[18px] items-center justify-center rounded-[5px] border border-edge bg-raised px-1.5 font-sans text-[10.5px] font-semibold tracking-normal text-ink-muted">
-                Esc
+                {t("Esc")}
               </kbd>
               {t("to close")}
             </span>

@@ -927,10 +927,11 @@ function LoadingRows() {
 }
 
 function Hint() {
+  const t = useT();
   return (
     <span className="hidden shrink-0 items-center gap-1 text-[11px] font-medium uppercase tracking-[0.16em] text-ink-subtle sm:flex">
       <kbd className="rounded-md border border-edge-soft bg-canvas/60 px-1.5 py-0.5 font-mono text-[10px] text-ink-muted">
-        Esc
+        {t("Esc")}
       </kbd>
     </span>
   );
