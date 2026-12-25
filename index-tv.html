@@ -65,14 +65,19 @@
     <script>
       // Added by a script to keep these two off the render-blocking path. A remote stylesheet
       // blocks the first paint of the whole document, and on a stick over wifi that was 1.5s of
-      // held frames before the boot splash below could show. The app's policy refuses an onload in
-      // the tag. Nothing paints text until React mounts seconds later.
+      // held frames before the boot splash below could show. Some browsers also wait for a sheet
+      // that a script adds, but none waits for a sheet for paper. The app's policy refuses an onload
+      // in the tag. Nothing paints text until React mounts seconds later.
       [
         "https://api.fontshare.com/v2/css?f[]=sentient@400,500,600,700,401,501,601,701&f[]=switzer@400,500,600,700&f[]=general-sans@400,500,600,700&f[]=cabinet-grotesk@400,500,700,800&display=swap",
         "https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Fraunces:ital,opsz,wght@0,9..144,100..900;1,9..144,100..900&family=Vazirmatn:wght@100..900&family=Inter:wght@100..900&family=IBM+Plex+Sans:wght@100..700&family=Plus+Jakarta+Sans:wght@100..800&family=Fredoka:wght@300..700&display=swap",
       ].forEach(function (href) {
         var sheet = document.createElement("link");
         sheet.rel = "stylesheet";
+        sheet.media = "print";
+        sheet.onload = function () {
+          sheet.media = "all";
+        };
         sheet.href = href;
         document.head.appendChild(sheet);
       });

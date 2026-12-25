@@ -1,9 +1,9 @@
 import { isNuvioProviderActive } from "@/lib/active-profile-id";
 import { readActiveStremioAuthKey } from "@/lib/auth";
 import { cinemetaEnabled, meta as fetchCinemetaMeta, type Meta } from "@/lib/cinemeta";
-import { lastUnwatchedAt, manualEpisodeKeys, remoteWatchedKeys } from "@/lib/manual-watched";
 import { resolveMeta } from "@/lib/meta-resource";
 import { cloudWriteId } from "@/lib/stremio";
+import { openMarks } from "@/lib/stremio-open-marks";
 import { noteUnsent, unsentMarksOf, type WaitingTitle } from "@/lib/stremio-unsent-marks";
 import { setEpisodesWatchedStremio } from "@/lib/stremio-watched-sync";
 
@@ -32,43 +32,28 @@ export async function episodesOfRecord(
   return found?.videos;
 }
 
-const coordsOf = (key: string) => key.split(":").map(Number);
-
-/** The marks that were made here, those that were taken back with their time. */
-function marksOf(id: string): { watched: Set<string>; unwatched: Map<string, number> } {
-  const { watched, unwatched } = manualEpisodeKeys(id);
-  // The account knows the marks that came from it, and another device can have taken them back.
-  for (const key of remoteWatchedKeys(id)) watched.delete(key);
-  const times = [...unwatched].map((key) => {
-    const [season, episode] = coordsOf(key);
-    return [key, lastUnwatchedAt(id, season, episode)] as const;
-  });
-  return { watched, unwatched: new Map(times) };
-}
-
 /** `waited` is the title when marks of it were made before, and `at` when that was. */
 export async function sendEpisodeMarks(
   authKey: string,
-  meta: Meta,
-  cid: string,
+  { meta, ids, cid }: { meta: Meta; ids: string[]; cid: string },
   waited: WaitingTitle | null,
   at?: number,
 ): Promise<boolean> {
-  let marks = marksOf(meta.id);
+  let marks = openMarks(cid, ids);
   const videos = await episodesOfRecord(authKey, cid, meta.videos).catch(() => undefined);
   if (!videos?.length) return false;
 
   // Another tick may have come meanwhile, but also another person with other ticks.
-  if (readActiveStremioAuthKey() === authKey) marks = marksOf(meta.id);
-  const { watched, unwatched } = marks;
+  if (readActiveStremioAuthKey() === authKey) marks = openMarks(cid, ids);
+  const { watched, unwatched, told } = marks;
   if (watched.size === 0 && unwatched.size === 0) return true;
 
   const counts = (key: string) => {
     const there = waited?.elsewhereNow();
     if (!there || unwatched.get(key)! >= there.at) return true;
     // Another device has gone on with the series since, and has watched it up to its place.
-    if (there.season === undefined || there.episode === undefined) return false;
-    const [season, episode] = coordsOf(key);
+    if (!there.season || there.episode === undefined) return false;
+    const [season, episode] = key.split(":").map(Number);
     return (season - there.season || episode - there.episode) > 0;
   };
   const result = await setEpisodesWatchedStremio(
@@ -80,6 +65,7 @@ export async function sendEpisodeMarks(
     new Set(unwatched.keys()),
     { at, counts },
   ).catch(() => false);
+  if (result) told();
   return result !== false;
 }
 
@@ -97,9 +83,9 @@ export async function syncSeriesWatchedToStremio(
   const cid = cloudWriteId(id, imdb, !!imdb);
   if (!cid) return true;
 
-  const waited = unsentMarksOf(id);
-  const sent = noteUnsent(meta, cid);
-  const there = await sendEpisodeMarks(authKey, meta, cid, waited);
+  const waited = unsentMarksOf(cid);
+  const { ids, sent } = noteUnsent(authKey, meta, cid);
+  const there = await sendEpisodeMarks(authKey, { meta, ids, cid }, waited);
   if (there) sent();
   return there;
 }

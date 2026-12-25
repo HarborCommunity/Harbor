@@ -3,6 +3,7 @@ import { cloudWriteId, libraryGetOne, libraryGetOneStrict, type LibraryItem } fr
 import { isNuvioProviderActive } from "@/lib/nuvio/nuvio-client";
 import { cloudLibraryPut, flushWriteQueue, queuedWatched } from "@/lib/stremio-write-queue";
 import { withItemLock } from "@/lib/stremio-item-lock";
+import { noteUnsent } from "@/lib/stremio-unsent-marks";
 import { freshestWatched } from "@/lib/stremio-watched-sync";
 import type { PlayerSnapshot } from "@/lib/player/bridge";
 import { getPlaybackPosition, subscribePlaybackClock } from "@/lib/player/playback-clock";
@@ -400,10 +401,17 @@ async function writeLibraryItem(
   vidOverride?: string,
 ): Promise<string | null> {
   if (snap.durationSec > 0 && snap.durationSec < STUB_MAX_SEC) return null;
+  const isSeries = src.meta.type === "series" || !!src.episode;
+  const durationMs = Math.max(0, Math.floor(snap.durationSec * 1000));
+  const watchedRatio = positionSec / Math.max(1, snap.durationSec);
+  const watchedThresholdRatio = watchedThresholdForId(canonicalId, isAnimePlayback(src), 90) / 100;
+  const isOver = durationMs > 0 && watchedRatio >= watchedThresholdRatio && snap.status !== "error";
   if (!base) {
     try {
       base = await libraryGetOneStrict(authKey, canonicalId);
     } catch {
+      // That a film was watched is sent later. Episodes are marked where they are saved here.
+      if (isOver && !isSeries) noteUnsent(authKey, src.meta, canonicalId, true);
       return null;
     }
   }
@@ -417,10 +425,6 @@ async function writeLibraryItem(
   const baseRecord = base as unknown as Record<string, unknown> | null;
   const baseState = (baseRecord?.state ?? {}) as Record<string, unknown>;
   const offsetMs = Math.max(0, Math.floor(positionSec * 1000));
-  const durationMs = Math.max(0, Math.floor(snap.durationSec * 1000));
-  const watchedRatio = positionSec / Math.max(1, snap.durationSec);
-  const watchedThresholdRatio = watchedThresholdForId(canonicalId, isAnimePlayback(src), 90) / 100;
-  const isSeries = src.meta.type === "series" || !!src.episode;
   const derivedVid = vidOverride ?? videoIdFor(src, canonicalId);
   if (isSeries && src.episode && !derivedVid) return null;
   const videoId = derivedVid ?? canonicalId;
@@ -441,7 +445,7 @@ async function writeLibraryItem(
   const durationShrunk =
     !src.episode && priorDuration > 0 && durationMs > 0 && durationMs < priorDuration * 0.7;
   const playedReal = snap.status !== "error" && !durationShrunk;
-  const nowFlagged = durationMs > 0 && watchedRatio >= watchedThresholdRatio && playedReal;
+  const nowFlagged = isOver && playedReal;
   const meaningfulResume =
     playedReal && durationMs > 0 && offsetMs >= 45000 && watchedRatio < watchedThresholdRatio;
   const effPrevFlagged = videoChanged || meaningfulResume ? 0 : prevFlagged;

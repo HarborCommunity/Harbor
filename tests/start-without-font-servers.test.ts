@@ -3,26 +3,32 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { JSDOM } from "jsdom";
 
-const hosts = ({ window }: JSDOM) =>
-  [...window.document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')]
-    .map((sheet) => new URL(sheet.href, "https://tauri.localhost").host)
-    .filter((host) => host !== "tauri.localhost")
-    .sort();
+const HOME = "https://tauri.localhost";
+const hostOf = (sheet: HTMLLinkElement) => new URL(sheet.href, HOME).host;
+/** The stylesheets that come from a server. */
+const sheets = ({ window }: JSDOM) =>
+  [...window.document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')].filter(
+    (sheet) => hostOf(sheet) !== new URL(HOME).host,
+  );
 
 for (const page of ["index.html", "index-tv.html"]) {
   const html = readFileSync(new URL(`../${page}`, import.meta.url), "utf8");
 
   test(`${page} does not wait for the servers that have the fonts`, () => {
     // A stylesheet written into the page holds back its first picture and every script.
-    assert.deepEqual(hosts(new JSDOM(html)), []);
+    assert.equal(sheets(new JSDOM(html)).length, 0);
   });
 
-  test(`${page} asks for the fonts all the same`, () => {
-    const started = new JSDOM(html, {
-      runScripts: "dangerously",
-      url: "https://tauri.localhost/",
-    });
-    assert.deepEqual(hosts(started), ["api.fontshare.com", "fonts.googleapis.com"]);
+  test(`${page} asks for the fonts all the same, and takes them when they are there`, () => {
+    const started = new JSDOM(html, { runScripts: "dangerously", url: HOME });
+    const asked = sheets(started);
+    assert.deepEqual(asked.map(hostOf).sort(), ["api.fontshare.com", "fonts.googleapis.com"]);
+    for (const sheet of asked) {
+      // Safari's engine also waits for a sheet that a script adds, but not for one for paper.
+      assert.equal(sheet.media, "print");
+      sheet.dispatchEvent(new started.window.Event("load"));
+      assert.equal(sheet.media, "all");
+    }
     started.window.close();
   });
 }

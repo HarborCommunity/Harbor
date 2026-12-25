@@ -75,6 +75,7 @@ function harness() {
     "./mal/session": disconnected,
     "./stremio-episode-watched": {},
     "./stremio-item-lock": {},
+    "./stremio-open-marks": {},
     "./stremio-unsent-marks": {},
     "./stremio-watched-sync": {},
     // media-provider-actions gained the Nuvio/local-CW/resume writers after this

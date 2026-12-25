@@ -2,7 +2,7 @@ import { safeFetch as fetch } from "@/lib/safe-fetch";
 import { readResumeEntry, readResumeSource } from "@/lib/resume";
 import { isDetectedAnime } from "./anime-detect";
 import { isNuvioProviderActive } from "@/lib/active-profile-id";
-import { noteRecordRead, noteRecordWritten } from "@/lib/stremio-unsent-marks";
+import { noteRecordRead, noteRecordWrite } from "@/lib/stremio-unsent-marks";
 import { manualWatchedState } from "@/lib/manual-watched";
 
 const API = "https://api.strem.io/api";
@@ -415,12 +415,12 @@ export async function libraryGetOneStrict(
 export async function libraryPut(authKey: string, item: LibraryItem): Promise<void> {
   if (isNuvioProviderActive()) return;
   if (ANIME_CLOUD_ID.test(item._id) && item.removed !== true) return;
+  noteRecordWrite(authKey, item);
   await call<unknown>("datastorePut", {
     authKey,
     collection: "libraryItem",
     changes: [item],
   });
-  noteRecordWritten(authKey, item);
 }
 
 try {

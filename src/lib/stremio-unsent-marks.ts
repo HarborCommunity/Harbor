@@ -1,27 +1,39 @@
 import type { Meta } from "@/lib/cinemeta";
 import type { LibraryItem } from "@/lib/stremio";
-import { stremioProfileId } from "./active-profile-id";
+import { isNuvioProviderActive, stremioProfileId } from "./active-profile-id";
 import { setItemWithRecoveryDetailed } from "./storage-recovery";
 import { stremioProfilesOf } from "./stremio-session";
 
 const PREFIX = "harbor.manualwatched.unsent.v1.";
+/** An answer can come late or get lost, and by then Harbor may have written again. */
+const OWN_WRITES = 5;
 
 /** A title with marks that the Stremio account has not confirmed. */
 export type UnsentMarks = {
-  meta: Pick<Meta, "id" | "type" | "name" | "poster" | "background">;
   /** Its id in the account. */
   cid: string;
+  /** The title as it was marked last. */
+  meta: Pick<Meta, "id" | "type" | "name" | "poster" | "background">;
+  /** Every id under which it was marked, the last one at the end. */
+  ids: string[];
   /** When it was marked last. */
   at: number;
   /** As what a film was marked. The marks of episodes stand in their own store. */
   watched?: boolean;
   /** When Harbor itself changed the title in the account since, for example with a place in it. */
-  own?: number;
+  own?: number[];
   /** When another device changed it there last, and where that stands in the series. */
   elsewhere?: { at: number; season?: number; episode?: number };
 };
 
 const storeKey = () => PREFIX + stremioProfileId();
+
+/** Whose list it is: that of whoever is there, if the account is theirs. */
+function keyOf(authKey: string): string {
+  const here = stremioProfileId();
+  const owners = stremioProfilesOf(authKey);
+  return PREFIX + (owners.includes(here) ? here : (owners[0] ?? here));
+}
 
 function read(key: string): Record<string, UnsentMarks> {
   try {
@@ -36,47 +48,60 @@ function write(key: string, titles: Record<string, UnsentMarks>): void {
   else localStorage.removeItem(key);
 }
 
-const strikeOff = (key: string, id: string, at: number) => (): void => {
-  const titles = read(key);
-  // Marked once more since: that is still on its way.
-  if (titles[id]?.at !== at) return;
-  delete titles[id];
-  write(key, titles);
-};
+const strikeOff =
+  (key: string, { cid, at }: UnsentMarks) =>
+  (): void => {
+    // Nothing is written to Stremio while Nuvio is in use, although it counts as done.
+    if (isNuvioProviderActive()) return;
+    const titles = read(key);
+    // Marked once more since: that is still on its way.
+    if (titles[cid]?.at !== at) return;
+    delete titles[cid];
+    write(key, titles);
+  };
 
 /** The titles that wait for the account of whoever is there. What was marked last comes first. */
 export const unsentMarks = (): UnsentMarks[] =>
   Object.values(read(storeKey())).sort((a, b) => b.at - a.at);
 
 /** A title as it waits now for the account of whoever is there. */
-export function unsentMarksOf(id: string) {
+export function unsentMarksOf(cid: string) {
   const key = storeKey();
-  const title = read(key)[id];
+  const title = read(key)[cid];
   if (!title) return null;
   return {
     ...title,
     /** Says that the account has its marks. */
-    sent: strikeOff(key, id, title.at),
+    sent: strikeOff(key, title),
     /** What is known by now of a change on another device. */
-    elsewhereNow: () => read(key)[id]?.elsewhere,
+    elsewhereNow: () => read(key)[cid]?.elsewhere,
   };
 }
 
 export type WaitingTitle = NonNullable<ReturnType<typeof unsentMarksOf>>;
 
 /**
- * Notes a title as soon as it is marked. The returned function says that the account has the marks.
- * Until then they are sent again, also after a restart.
+ * Notes a title as soon as it is marked. Its marks are sent again, also after a restart, until
+ * `sent` says that the account has them.
  */
-export function noteUnsent(meta: Meta, cid: string, watched?: boolean): () => void {
+export function noteUnsent(authKey: string, meta: Meta, cid: string, watched?: boolean) {
   const { id, type, name, poster, background } = meta;
-  const key = storeKey();
+  const key = keyOf(authKey);
   const titles = read(key);
+  const before = titles[cid];
+  const ids = [...(before?.ids ?? []).filter((other) => other !== id), id];
   const at = Date.now();
   // What is known of changes in the account since the first mark still counts.
-  titles[id] = { ...titles[id], meta: { id, type, name, poster, background }, cid, at, watched };
-  write(key, titles);
-  return strikeOff(key, id, at);
+  const title = {
+    ...before,
+    cid,
+    meta: { id, type, name, poster, background },
+    ids,
+    at,
+    watched,
+  };
+  write(key, { ...titles, [cid]: title });
+  return { ids, sent: strikeOff(key, title) };
 }
 
 /** What waits for a title of this account, also when somebody else is there by now. */
@@ -84,8 +109,7 @@ function waitingFor(authKey: string, cid: string) {
   return stremioProfilesOf(authKey).flatMap((id) => {
     const key = PREFIX + id;
     const titles = read(key);
-    const waiting = Object.values(titles).filter((title) => title.cid === cid);
-    return waiting.length > 0 ? [{ key, titles, waiting }] : [];
+    return titles[cid] ? [{ key, titles, title: titles[cid] }] : [];
   });
 }
 
@@ -98,25 +122,26 @@ export function noteRecordRead(
   place: { season: number; episode: number } | null,
 ): void {
   const at = timeOf(item);
-  for (const { key, titles, waiting } of waitingFor(authKey, item._id)) {
+  for (const { key, titles, title } of waitingFor(authKey, item._id)) {
     // Harbor's own change is no news.
-    for (const title of waiting) if (at > (title.own ?? 0)) title.elsewhere = { at, ...place };
+    if (title.own?.includes(at) || title.elsewhere?.at === at) continue;
+    title.elsewhere = { at, ...place };
     write(key, titles);
   }
 }
 
-/** To be told of every title that Harbor has written to an account. */
-export function noteRecordWritten(authKey: string, item: LibraryItem): void {
-  for (const { key, titles, waiting } of waitingFor(authKey, item._id)) {
-    for (const title of waiting) title.own = timeOf(item);
+/** To be told of every title that Harbor writes to an account, before it does. */
+export function noteRecordWrite(authKey: string, item: LibraryItem): void {
+  for (const { key, titles, title } of waitingFor(authKey, item._id)) {
+    title.own = [...(title.own ?? []), timeOf(item)].slice(-OWN_WRITES);
     write(key, titles);
   }
 }
 
 /** What was marked of a title does not count any more. */
 export function dropUnsent(authKey: string, cid: string): void {
-  for (const { key, titles, waiting } of waitingFor(authKey, cid)) {
-    for (const { meta } of waiting) delete titles[meta.id];
+  for (const { key, titles } of waitingFor(authKey, cid)) {
+    delete titles[cid];
     write(key, titles);
   }
 }

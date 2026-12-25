@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { useState } from "react";
-import { json } from "./helpers/flaky-service.ts";
+import { down, json } from "./helpers/flaky-service.ts";
 import { openHarbor } from "./helpers/harbor-page.tsx";
 import { act } from "./helpers/picker-dom.tsx";
 import { later, settle } from "./helpers/window-keys.tsx";
@@ -14,6 +14,7 @@ const { readPlayback } = await import("@/lib/playback-history");
 const { setPlaybackClock } = await import("@/lib/player/playback-clock");
 const { useProfiles } = await import("@/lib/profiles");
 const { syncSeriesWatchedToStremio } = await import("@/lib/stremio-episode-watched");
+const { startMarksRetry } = await import("@/lib/stremio-marks-retry");
 const { stremioSessionKey } = await import("@/lib/stremio-session");
 const { decodeWatchedEpisodes, encodeWatchedEpisodes } = await import("@/lib/stremio-watched");
 const { reconcileRemoteWatched } = await import("@/lib/stremio-watched-pull");
@@ -32,8 +33,15 @@ type Meanwhile = () => Promise<unknown>;
 
 let series = 0;
 
-/** Anna and Ben each have a Stremio account of their own, and both watch the same series, or film. */
-async function home(t: TestContext, type: "series" | "movie" = "series") {
+/**
+ * Anna and Ben each have a Stremio account of their own, and both watch the same series, or film.
+ * It can be played `byTmdb`: then only Stremio calls it by its IMDb id, which can be a `guess`.
+ */
+async function home(
+  t: TestContext,
+  type: "series" | "movie" = "series",
+  { byTmdb = false, guess = false } = {},
+) {
   series += 1;
   const id = `tt900000${series}`;
   const videos = [1, 2, 3, 4].map((episode) => ({
@@ -43,7 +51,7 @@ async function home(t: TestContext, type: "series" | "movie" = "series") {
     episode,
     released: `2020-01-0${episode}T00:00:00.000Z`,
   }));
-  const meta = { id, type, name: "A title" };
+  const meta = { id: byTmdb ? `tmdb:${type}:${series}` : id, type, name: "A title" };
   const played = type === "series" ? { season: 1, episode: 4 } : undefined;
   const accounts = new Map<string, Map<string, Item>>();
   const library = (person: string) => {
@@ -53,6 +61,7 @@ async function home(t: TestContext, type: "series" | "movie" = "series") {
   };
   let slow: { address: string; meanwhile: Meanwhile; answers: (() => void)[] } | null = null;
   let playing = false;
+  let silent = false;
   globalThis.fetch = (async (input: string, init?: RequestInit) => {
     const address = String(input);
     const body = init?.body ? JSON.parse(String(init.body)) : {};
@@ -65,12 +74,14 @@ async function home(t: TestContext, type: "series" | "movie" = "series") {
     }
     const held = accounts.get(body.authKey) ?? library(String(body.authKey).slice(4));
     if (address.endsWith("/datastorePut")) {
+      if (silent) return down();
       for (const item of body.changes) held.set(item._id, item);
       return json({ result: { success: true } });
     }
     if (address.endsWith("/datastoreGet")) {
       const wait = body.authKey === "key-anna" ? 25_000 : 5_000;
       if (playing) await new Promise((answer) => setTimeout(answer, wait));
+      if (silent) return down();
       return json({ result: [...held.values()].filter((item) => body.ids?.includes(item._id)) });
     }
     return json({ result: [] });
@@ -90,7 +101,7 @@ async function home(t: TestContext, type: "series" | "movie" = "series") {
       src: src as never,
       snap: { status, positionSec: at, durationSec: at && 3_000 } as never,
       resolvedImdbId: id,
-      resolvedImdbVerified: true,
+      resolvedImdbVerified: !guess,
     };
     useStremioSync({ ...playback, authKey: useAuth().authKey, resolutionSettled: true });
     useResumeAutosave({ ...playback, season: played?.season, episode: played?.episode });
@@ -194,6 +205,16 @@ async function home(t: TestContext, type: "series" | "movie" = "series") {
       }
       await until(() => library(name).has(id));
     },
+    /** Stremio does not answer until `isBack`, when Harbor sends what waits. */
+    isSilent: () => {
+      t.after(startMarksRetry());
+      silent = true;
+    },
+    isBack: async () => {
+      silent = false;
+      await act(() => void window.dispatchEvent(new Event("online")));
+      for (let turn = 0; turn < 5; turn += 1) await settle();
+    },
     /** The one who is there has chosen it, and it is not there yet. */
     loads: () => act(() => watch("loading")),
     /**
@@ -232,6 +253,8 @@ async function home(t: TestContext, type: "series" | "movie" = "series") {
     /** The one who is there has seen the film. */
     seesFilm: () => act(() => setMovieWatchedLocal(id, true)),
     hasSeenFilm: () => isMovieWatchedLocal(id),
+    /** The same for the page from which it was played. */
+    hasSeenItThere: () => isMovieWatchedLocal(meta.id),
     /** Whether the account of somebody says so. */
     filmIsSeenBy: (name: Person) => !!library(name).get(id)?.state.flaggedWatched,
     /** Whether the one who is there has played that file, so that Play takes it again. */
@@ -450,4 +473,80 @@ test("who comes for the last minutes of a film has not seen it, here or in the a
   await house.closes();
   assert.equal(house.hasSeenFilm(), false);
   assert.equal(house.filmIsSeenBy("ben"), false);
+});
+
+for (const byTmdb of [false, true]) {
+  const where = byTmdb ? "in a row of TMDB" : "on its page";
+  test(`a film that is played ${where} while Stremio is silent counts there later`, async (t) => {
+    const house = await home(t, "movie", { byTmdb });
+    house.isSilent();
+    await house.watches(600, 603);
+    await house.watches(2_800, 2_840);
+    await house.closes();
+    assert.equal(house.filmIsSeenBy("anna"), false);
+
+    await house.isBack();
+    assert.equal(house.filmIsSeenBy("anna"), true);
+  });
+
+  test(`a film that is left in the middle ${where} meanwhile does not count`, async (t) => {
+    const house = await home(t, "movie", { byTmdb });
+    house.isSilent();
+    await house.watches(600, 640);
+    await house.closes();
+    await house.isBack();
+    assert.equal(house.filmIsSeenBy("anna"), false);
+  });
+
+  test(`a film that is over ${where} is so everywhere here, until it begins again`, async (t) => {
+    const house = await home(t, "movie", { byTmdb });
+    await house.watches(600, 603);
+    await house.watches(2_800, 2_803);
+    await house.closes();
+    assert.deepEqual([house.hasSeenFilm(), house.hasSeenItThere()], [true, true]);
+
+    await house.watches(600, 640);
+    assert.deepEqual([house.hasSeenFilm(), house.hasSeenItThere()], [false, false]);
+  });
+}
+
+test("a film that was watched on a phone and begins again here in a row of TMDB is not watched any more", async (t) => {
+  const house = await home(t, "movie", { byTmdb: true });
+  await house.seesFilm();
+  await house.watches(600, 640);
+  assert.equal(house.hasSeenFilm(), false);
+});
+
+test("nor is a film watched that only may be the one that is over", async (t) => {
+  const house = await home(t, "movie", { byTmdb: true, guess: true });
+  await house.watches(600, 603);
+  await house.watches(2_800, 2_803);
+  assert.deepEqual([house.hasSeenFilm(), house.hasSeenItThere()], [false, true]);
+});
+
+test("a film counts for whoever has watched it, also when somebody else has the same account", async (t) => {
+  const house = await home(t, "movie");
+  await house.opens("ben");
+  await house.signsIn("anna");
+  house.isSilent();
+  await house.watches(600, 603);
+  await house.watches(2_800, 2_840);
+  await house.closes();
+  await house.isBack();
+  assert.equal(house.filmIsSeenBy("anna"), true);
+});
+
+test("a film that is over while Stremio is silent is not that of the one who comes then", async (t) => {
+  const house = await home(t, "movie");
+  house.isSilent();
+  await house.watches(600, 603);
+  await house.watches(2_710, 2_711);
+  await house.opens("ben");
+  await house.stops();
+  await house.isBack();
+  assert.equal(house.filmIsSeenBy("ben"), false);
+
+  await house.opens("anna");
+  await house.isBack();
+  assert.equal(house.filmIsSeenBy("anna"), true);
 });

@@ -8,8 +8,7 @@ import { sendWaitingMovie } from "./stremio-watched-sync";
 
 const EVERY_MS = 60_000;
 
-const nameOf = ({ meta }: UnsentMarks) => meta.id;
-const inTurn = sendingInTurn(nameOf);
+const inTurn = sendingInTurn(({ cid }: UnsentMarks) => cid);
 const refused = recentFailures();
 let sending = false;
 
@@ -18,20 +17,19 @@ async function sendAgain(): Promise<void> {
   if (sending || !authKey) return;
   sending = true;
   try {
-    await inTurn(unsentMarks(), async ({ meta: { id } }) => {
+    await inTurn(unsentMarks(), async ({ cid }) => {
       if (readActiveStremioAuthKey() !== authKey) return "stop";
-      const title = unsentMarksOf(id);
+      const title = unsentMarksOf(cid);
       // Meanwhile it was marked once more, and that got there.
       if (!title) return "done";
-      const name = `${authKey} ${id}`;
+      const name = `${authKey} ${cid}`;
       if (refused.has(name)) return "skipped";
-      const { meta, cid, at, sent } = title;
       const there =
-        narrowMediaType(meta.type) === "movie"
+        narrowMediaType(title.meta.type) === "movie"
           ? await sendWaitingMovie(authKey, title)
-          : await sendEpisodeMarks(authKey, meta, cid, title, at);
+          : await sendEpisodeMarks(authKey, title, title, title.at);
       if (there) {
-        sent();
+        title.sent();
         return "done";
       }
       refused.add(name);

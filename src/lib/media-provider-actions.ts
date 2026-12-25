@@ -12,6 +12,7 @@ import {
 } from "./stremio";
 import { withItemLock } from "./stremio-item-lock";
 import { episodesOfRecord } from "./stremio-episode-watched";
+import { openMarks } from "./stremio-open-marks";
 import { noteUnsent, unsentMarksOf } from "./stremio-unsent-marks";
 import { markMovieWatchedStremio, setEpisodesWatchedStremio } from "./stremio-watched-sync";
 import { traktRequest } from "./trakt/client";
@@ -944,9 +945,9 @@ export function watchedProviderWrites(
         const canonical = anime ? null : idThere();
         if (!canonical) return;
         // Only these episodes are sent below, so others that wait already go on waiting.
-        const alone = !unsentMarksOf(meta.id);
-        const done = noteUnsent(meta, canonical, movie ? watched : undefined);
-        if (alone) sent = done;
+        const alone = !unsentMarksOf(canonical);
+        const title = noteUnsent(authKey, meta, canonical, movie ? watched : undefined);
+        if (alone) sent = title.sent;
       },
       run: async (assertCurrent) => {
         if (anime) return "Anime episode watched state is not synced to Stremio.";
@@ -970,6 +971,7 @@ export function watchedProviderWrites(
         )
           return "The selected episodes could not be aligned with Stremio's episode list.";
         const selected = new Set(options.episodes.map((ep) => `${ep.season}:${ep.episode}`));
+        const { told } = openMarks(canonical, [meta.id]);
         const ok = movie
           ? await markMovieWatchedStremio(authKey, meta, canonical, watched)
           : await setEpisodesWatchedStremio(
@@ -984,6 +986,7 @@ export function watchedProviderWrites(
           throw new Error(
             "Stremio has not confirmed this change; a failed write may be queued for retry.",
           );
+        told(selected);
         sent?.();
       },
     });

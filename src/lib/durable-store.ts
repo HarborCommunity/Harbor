@@ -12,6 +12,7 @@ export const DURABLE_PREFIXES = [
   "harbor.manualwatched.meta.v1",
   "harbor.manualwatched.dismissed.v1",
   "harbor.manualunwatched.at.v1",
+  "harbor.manualunwatched.told.v1",
   "harbor.manualwatched.at.v1",
   "harbor.manualwatched.fromremote.v1",
   "harbor.manualwatched.unsent.v1",
