@@ -68,6 +68,7 @@ const around = [
   (await import("@/lib/top-rank-modal")).TopRankModalProvider,
 ];
 const { Movies } = await import("@/views/movies");
+const { Shows } = await import("@/views/shows");
 const { Discover } = await import("@/views/discover");
 const { Kids } = await import("@/views/kids");
 const { Rail } = await import("@/views/discover/discover-rail");
@@ -100,6 +101,7 @@ async function open(t: TestContext, page: ReactNode, online: boolean, settings =
 
 const PAGES = [
   ["Movies", <Movies key="movies" active />],
+  ["Shows", <Shows key="shows" active />],
   ["Discover", <Discover key="discover" active />],
   ["Kids", <Kids key="kids" active />],
 ] as const;

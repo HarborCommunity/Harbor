@@ -16,11 +16,13 @@ import { dismissCw, isCwDismissed, useCwDismissVersion } from "@/lib/cw-dismiss"
 import { PeekHero } from "@/components/peek-hero";
 import { Row, ScrollRootContext } from "@/components/row";
 import { TmdbNudge } from "@/components/nudge";
+import { NothingCame } from "@/components/nothing-came";
 import { useAuth } from "@/lib/auth";
 import { useProfiles, anyProfileSharesStremioWith } from "@/lib/profiles";
 import { topSeries, type Meta } from "@/lib/cinemeta";
 import { useHideAnimeMetas } from "@/lib/anime-hide";
 import { useT } from "@/lib/i18n";
+import { addonOnlyMetadata } from "@/lib/metadata-policy";
 import { publishResumeStates } from "@/lib/hover-preview/store";
 import { listPager } from "@/lib/list-pager";
 import {
@@ -80,6 +82,8 @@ export function Shows({ active = true }: { active?: boolean }) {
   const pageRows = usePageRows("shows");
   const [hero, setHero] = useState<Meta[]>([]);
   const [rows, setRows] = useState<ShowRow[]>([]);
+  const [asked, setAsked] = useState<"waiting" | "came" | "failed">("waiting");
+  const [attempt, setAttempt] = useState(0);
   const [items, setItems] = useStateOf<LibraryItem[]>(authKey, []);
   const rowsRef = useRef<ShowRow[]>([]);
   const loadingRef = useRef<Set<string>>(new Set());
@@ -114,11 +118,12 @@ export function Shows({ active = true }: { active?: boolean }) {
     let cancelled = false;
     setHero([]);
     setRows([]);
+    setAsked("waiting");
     (async () => {
       if (settings.tmdbKey) {
         const specs = showSpecs(settings.tmdbKey);
         const order = specs.map((spec) => spec.key);
-        void withTimeout(buildShowHero(settings.tmdbKey), CATALOG_REQUEST_TIMEOUT_MS)
+        const heroDone = withTimeout(buildShowHero(settings.tmdbKey), CATALOG_REQUEST_TIMEOUT_MS)
           .then((heroPool) => {
             if (!cancelled) setHero(heroPool);
           })
@@ -140,7 +145,11 @@ export function Shows({ active = true }: { active?: boolean }) {
           }),
         );
         if (cancelled) return;
-        if (results.some((result) => result.status === "fulfilled" && result.value)) return;
+        if (results.some((result) => result.status === "fulfilled" && result.value)) {
+          await heroDone;
+          if (!cancelled) setAsked("came");
+          return;
+        }
       }
       {
         const genreList = [
@@ -165,6 +174,8 @@ export function Shows({ active = true }: { active?: boolean }) {
           ),
         ]);
         if (cancelled) return;
+        const nothing = [top, ...byGenre].every((list) => list.length === 0);
+        setAsked(nothing && !addonOnlyMetadata() ? "failed" : "came");
         setHero(top.filter((m) => m.background).slice(0, HERO_POOL_TARGET));
         const built: ShowRow[] = [
           {
@@ -195,7 +206,7 @@ export function Shows({ active = true }: { active?: boolean }) {
     return () => {
       cancelled = true;
     };
-  }, [settings.tmdbKey]);
+  }, [settings.tmdbKey, attempt]);
 
   const localCwVer = useSyncExternalStore(subscribeLocalCw, localCwVersion);
   const continueWatching = useMemo(
@@ -338,22 +349,36 @@ export function Shows({ active = true }: { active?: boolean }) {
     ];
   }, [top10, rows, allRestRows]);
 
+  const customizeBar = (
+    <CatalogCustomizeBar
+      editMode={pageRows.editMode}
+      hasChanges={hasPageRowChanges(pageRows.custom)}
+      onToggleEdit={() => pageRows.setEditMode((v) => !v)}
+      onReset={() => pageRows.persist(resetPageRows())}
+    />
+  );
+
   return (
     <main ref={scrollCb} className="relative h-full overflow-y-auto overflow-x-hidden bg-canvas">
       <ScrollRootContext.Provider value={scrollEl}>
         <div className="relative flex w-full flex-col gap-12 px-12 pb-32 pt-32">
           <PageMast />
-          <div className="relative">
-            <PeekHero slides={shownHero} />
-            <div className="absolute bottom-3 end-3 z-20">
-              <CatalogCustomizeBar
-                editMode={pageRows.editMode}
-                hasChanges={hasPageRowChanges(pageRows.custom)}
-                onToggleEdit={() => pageRows.setEditMode((v) => !v)}
-                onReset={() => pageRows.persist(resetPageRows())}
-              />
+          {shownHero.length > 0 || asked === "waiting" ? (
+            <div className="relative">
+              <PeekHero slides={shownHero} />
+              <div className="absolute bottom-3 end-3 z-20">{customizeBar}</div>
             </div>
-          </div>
+          ) : (
+            <>
+              {asked === "failed" && (
+                <NothingCame
+                  title={t("Couldn't load shows")}
+                  onRetry={() => setAttempt((n) => n + 1)}
+                />
+              )}
+              {customizeBar}
+            </>
+          )}
           {!settings.tmdbKey && <TmdbNudge />}
           {cwItems.length > 0 && (
             <Row
