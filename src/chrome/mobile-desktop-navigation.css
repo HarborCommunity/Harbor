@@ -487,6 +487,121 @@ html[data-harbor-phone-layout] [data-episode-detail-stills] {
   bottom: calc(var(--harbor-viewport-bottom, 0px) + var(--harbor-phone-nav-height)) !important;
 }
 
+/* At rest, the player is a card of the same width and material as the tab bar
+   below it. */
+[data-mobile-chrome]
+  [data-music-dock]:not([data-music-dock-tab], [data-expanded], [data-lyrics-open="karaoke"]) {
+  inset-inline: max(12px, env(safe-area-inset-left, 0px)) max(12px, env(safe-area-inset-right, 0px)) !important;
+  height: 60px !important;
+  max-width: 360px;
+  margin: 0 auto max(2px, 10px - var(--harbor-phone-nav-height, 0px));
+  border: 1px solid color-mix(in oklab, var(--color-edge-soft) 60%, transparent);
+  border-radius: var(--radius-xl);
+  background: var(--color-elevated);
+  box-shadow: 0 12px 34px -10px rgb(0 0 0 / 0.55);
+
+  &[data-art-colors] {
+    background: color-mix(in srgb, var(--music-art-tone) 14%, var(--color-elevated));
+  }
+
+  .music-dock-row > div {
+    gap: 0;
+    padding: 0 4px 0 8px;
+  }
+
+  /* The whole song opens the player, not only its cover. */
+  .music-dock-track {
+    height: 58px;
+    gap: 11px;
+    cursor: pointer;
+  }
+
+  .music-dock-track > div {
+    pointer-events: none;
+  }
+
+  [data-music-dock-art] {
+    border-radius: calc(8px * var(--theme-radius-scale, 1));
+  }
+
+  .music-dock-play {
+    background: transparent;
+    color: var(--color-ink);
+  }
+
+  .music-dock-play svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  [data-music-dock-close],
+  [data-dock-roomy] {
+    display: none;
+  }
+
+  /* Only shows how far the song is. The full player has the slider. */
+  .music-dock-seek {
+    inset-inline: 12px;
+    top: auto;
+    bottom: 0;
+    height: 2px;
+    pointer-events: none;
+  }
+
+  .music-dock-seek-track {
+    top: 0;
+    height: 2px;
+    overflow: hidden;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--color-ink) 14%, transparent);
+  }
+
+  .music-dock-seek-thumb,
+  .music-dock-seek input {
+    display: none;
+  }
+
+  .music-dock-alert {
+    inset-inline: 0 !important;
+    width: auto;
+  }
+}
+
+[data-mobile-chrome] .music-karaoke-compact {
+  inset-inline: 12px;
+  max-width: 360px;
+  margin-inline: auto;
+}
+
+/* The full player and lyrics take the whole screen, tab bar included. */
+html[data-harbor-phone-nav][data-music-player-open] {
+  --harbor-phone-nav-height: env(safe-area-inset-bottom, 0px);
+}
+
+html[data-music-player-open] .mobile-desktop-tabs {
+  visibility: hidden;
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  [data-mobile-chrome] .music-now-playing {
+    padding-block: calc(4px + env(safe-area-inset-top, 0px)) 8px;
+  }
+
+  [data-mobile-chrome] .music-now-header {
+    margin-bottom: 4px;
+  }
+
+  [data-mobile-chrome]
+    .music-now-playing:not([data-immersive="1"], [data-theatre="1"])
+    .music-now-art-column:not([data-video]) {
+    max-width: calc(100dvh - 210px - env(safe-area-inset-top, 0px));
+  }
+}
+
+html[data-harbor-phone-nav] .music-dock-control-tip {
+  display: none;
+}
+
 /* The song's cover and name matter more here. The full player, which shows
    both itself, swaps them for the other controls. */
 @media (max-width: 480px) {

@@ -71,6 +71,7 @@ import { musicVolumeCeiling, useMusicAudioSettings } from "@/lib/music/audio-set
 import { getMusicSpeakerState, subscribeMusicSpeakerState } from "@/lib/music/casting";
 import "./music-dock.css";
 
+const onPhone = () => document.documentElement.hasAttribute("data-harbor-phone-nav");
 const DOCK_HEIGHT = 76;
 const TAB_HEIGHT = 48;
 const SKIP_AFTER_SECONDS = 20;
@@ -331,6 +332,23 @@ export function MusicDock() {
     const timer = window.setTimeout(() => setCeilingShift(false), 340);
     return () => window.clearTimeout(timer);
   }, [volumeCeiling]);
+  const openPlayer = () => {
+    setQueueOpen(false);
+    setLyricsMode(null);
+    setExpanded((open) => !open);
+  };
+  const closePlayer = () => {
+    setClosing(true);
+    void closeMusicPlayer()
+      .then(() => {
+        setSourceOpen(false);
+        setLyricsMode(null);
+        setQueueOpen(false);
+        setExpanded(false);
+      })
+      .catch(() => {})
+      .finally(() => setClosing(false));
+  };
   // Mirrors the secondary controls so a narrow dock loses none of them, only their icons.
   const overflowActions = (): MusicDockAction[] => {
     const out: MusicDockAction[] = [];
@@ -386,6 +404,15 @@ export function MusicDock() {
         icon: <MusicGlyph name="audio-settings" size={17} />,
         run: openAudio,
       });
+    // The phone's bar has no close button of its own.
+    if (onPhone())
+      out.push({
+        id: "close",
+        label: t("music.player.close"),
+        icon: <MusicGlyph name="close" size={17} />,
+        run: closePlayer,
+        disabled: closing,
+      });
     return out;
   };
 
@@ -395,6 +422,14 @@ export function MusicDock() {
     setScrub(null);
   }, [current?.id]);
   const visible = Boolean(current) && topKind !== "player" && topKind !== "picker";
+  useEffect(() => {
+    const root = document.documentElement;
+    root.toggleAttribute(
+      "data-music-player-open",
+      visible && (expanded || lyricsMode === "karaoke"),
+    );
+    return () => root.removeAttribute("data-music-player-open");
+  }, [visible, expanded, lyricsMode]);
   const measuredInset = useDockInset(dockRef, visible, collapsed, topKind === "games");
   // Readers hide the navigation without removing its layout column. Their
   // fixed full-window surface must not inherit that invisible sidebar width.
@@ -764,7 +799,7 @@ export function MusicDock() {
         data-music-dock
         data-auto-hidden={autoHidden || undefined}
         data-expanded={expanded || undefined}
-        data-lyrics-open={lyricsMode !== null || undefined}
+        data-lyrics-open={lyricsMode ?? undefined}
         data-queue-open={queueOpen || undefined}
         data-lyrics-shortcuts={dockParts.lyrics || undefined}
         data-entering={!dockEntered || undefined}
@@ -927,7 +962,13 @@ export function MusicDock() {
               >
                 <MusicGlyph name="collapse" size={19} aria-hidden="true" />
               </button>
-              <div className="music-dock-track flex min-w-0 flex-1 items-center gap-3 text-start">
+              {/* On a phone the name takes no presses of its own, so the whole song reaches this. */}
+              <div
+                className="music-dock-track flex min-w-0 flex-1 items-center gap-3 text-start"
+                onClick={(event) => {
+                  if (event.target === event.currentTarget && !live && onPhone()) openPlayer();
+                }}
+              >
                 <button
                   disabled={live}
                   data-music-dock-art
@@ -935,11 +976,7 @@ export function MusicDock() {
                   type="button"
                   aria-expanded={expanded}
                   aria-label={t(expanded ? "music.now.collapse" : "music.now.expand")}
-                  onClick={() => {
-                    setQueueOpen(false);
-                    setLyricsMode(null);
-                    setExpanded((open) => !open);
-                  }}
+                  onClick={openPlayer}
                   onContextMenu={live ? undefined : artMenu.onContextMenu}
                   className="block size-11 shrink-0 overflow-hidden rounded-md bg-elevated"
                 >
@@ -1258,18 +1295,7 @@ export function MusicDock() {
                 aria-label={t("music.player.close")}
                 data-music-tooltip=""
                 className={ICON_BUTTON}
-                onClick={() => {
-                  setClosing(true);
-                  void closeMusicPlayer()
-                    .then(() => {
-                      setSourceOpen(false);
-                      setLyricsMode(null);
-                      setQueueOpen(false);
-                      setExpanded(false);
-                    })
-                    .catch(() => {})
-                    .finally(() => setClosing(false));
-                }}
+                onClick={closePlayer}
               >
                 <MusicGlyph name="close" size={18} aria-hidden="true" />
               </button>
