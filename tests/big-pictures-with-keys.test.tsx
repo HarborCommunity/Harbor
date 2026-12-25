@@ -50,6 +50,8 @@ const everywhere: Record<string, unknown> = {
   "@/lib/manga/backdrop": { mangaBackdrop: async () => "https://art.test/back.jpg" },
   "@/lib/manga/character": { topCharacterImage: async () => "https://art.test/face.jpg" },
   "./hero": { Hero: button },
+  "./game-access": { useGameAccess: () => ({ saved: [], save: noop }) },
+  "@/lib/games/rom-presentation": { romConsoleNames: () => [], romPreview: nothing },
   "./sports-card": { SportsCard: () => <button data-game /> },
 };
 /** The listed stand-ins; everything else a module imports draws and does nothing. */
@@ -60,6 +62,7 @@ const imports = new Proxy(everywhere, {
 
 everywhere["@/lib/page-in-sight"] = evaluateModule("src/lib/page-in-sight.ts", imports);
 everywhere["@/lib/manga/universes"] = evaluateModule("src/lib/manga/universes.ts", imports);
+everywhere["./use-hero-shuffle"] = evaluateModule("src/views/games/use-hero-shuffle.ts", imports);
 
 /** One part of a source file, exported by it or not. */
 function component(file: string, name: string, props: object) {
@@ -107,13 +110,25 @@ const others: typeof pictures = [
     "MusicHomeHero",
     { rows: [{ items: films.map((film) => ({ ...film, kind: "track" })) }], onOpen: noop },
   ],
+  [
+    "views/games/game-rom-hero.tsx",
+    "RomHero",
+    {
+      games: films.map((film) => ({ ...film, hero: film.background, platformLinks: [] })),
+      active: true,
+      score: nothing,
+    },
+  ],
 ];
 /** Longer than any of them shows one picture. */
 const A_TURN = 30_000;
 
 const g = globalThis as Record<string, unknown>;
 const ofTheBrowser = {
-  Image: class {},
+  Image: class {
+    async decode() {}
+  },
+  matchMedia: () => ({ matches: false, addEventListener: noop, removeEventListener: noop }),
   ResizeObserver: class {
     observe() {}
     disconnect() {}
