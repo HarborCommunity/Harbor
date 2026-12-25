@@ -143,6 +143,7 @@ export function setCollectionSharedWithResult(
   shared: boolean,
   profile: MembershipProfile,
   expectedRaw: string | null,
+  updatedAt?: number,
 ) {
   const snapshot = readPersistedCollectionSnapshot(profile);
   if ("status" in snapshot) return snapshot;
@@ -152,7 +153,7 @@ export function setCollectionSharedWithResult(
   if (collection.sourceHandle || collection.sourceId)
     return { status: "error", reason: "invalid-data" } as const;
   collection.shared = shared;
-  collection.updatedAt = Date.now();
+  if (updatedAt !== undefined) collection.updatedAt = updatedAt;
   const payload = JSON.stringify(snapshot.containers);
   try {
     durableSetItem(snapshot.key, payload);

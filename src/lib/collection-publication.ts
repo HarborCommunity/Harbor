@@ -37,17 +37,27 @@ export async function setCollectionPublication(request: {
     if (!collection) throw new Error("This collection no longer exists.");
     if (collection.sourceHandle || collection.sourceId)
       throw new Error("Only the original author can publish a saved community collection.");
-    const candidate = snapshot.containers.map((entry) =>
-      entry.id === collectionId ? { ...entry, shared, updatedAt: Date.now() } : entry,
-    );
-    await publishOverAccount(candidate as unknown as Collection[], token, collectionId);
+    let updatedAt: number | undefined;
+    await publishOverAccount(snapshot.containers as unknown as Collection[], token, (newest) => {
+      if (newest.id !== collectionId) return newest;
+      const now = Math.max(Date.now(), (newest.updatedAt ?? 0) + 1);
+      // An older copy here must not pass for the newest one because of its sharing.
+      if ((newest as unknown) === collection) updatedAt = now;
+      return { ...newest, shared, updatedAt: now };
+    });
     notifyCommunityChanged();
     if (!isMembershipProfileCurrent(profile) || authToken() !== token) {
       throw new Error(
         "The server accepted the publication change, but the local profile or account changed. Reopen this collection to reconcile its sharing state.",
       );
     }
-    const saved = setCollectionSharedWithResult(collectionId, shared, profile, snapshot.raw);
+    const saved = setCollectionSharedWithResult(
+      collectionId,
+      shared,
+      profile,
+      snapshot.raw,
+      updatedAt,
+    );
     if (saved.status === "error") {
       throw new Error(
         "The server accepted the publication change, but local storage could not be updated. Your local collection was preserved; retry after resolving storage or concurrent edits.",

@@ -303,13 +303,14 @@ export async function publishCollectionSnapshot(
 }
 
 /** Publishing replaces the whole list of the account, which other PCs publish to as well: what only
- *  the account knows is kept, and of two copies the newer one, except for `changedId`. Collections
- *  saved from other people are not published; older versions did, so those of this PC are taken out.
+ *  the account knows is kept, and of two copies the newer one, which `change` can still alter.
+ *  Collections saved from other people are not published; older versions did, so those of this PC
+ *  are taken out.
  *  Only call while holding queueCollectionPublication. */
 export async function publishOverAccount(
   local: Collection[],
   token: string,
-  changedId?: string,
+  change: (entry: Collection) => Collection = (entry) => entry,
 ): Promise<Collection[]> {
   const account = await readOwnedCollectionMirror(token);
   const own = local.filter((entry) => !isSavedCopy(entry));
@@ -317,9 +318,7 @@ export async function publishOverAccount(
   const merged = [
     ...own.map((entry) => {
       const stored = account.find((candidate) => candidate.id === entry.id);
-      return stored && entry.id !== changedId && stored.updatedAt > (entry.updatedAt ?? 0)
-        ? stored
-        : entry;
+      return change(stored && stored.updatedAt > (entry.updatedAt ?? 0) ? stored : entry);
     }),
     ...account.filter((entry) => !localIds.has(entry.id)),
   ];

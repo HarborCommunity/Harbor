@@ -525,6 +525,52 @@ test("sharing takes effect also when the clock of this PC is slow", async () => 
   const server = account([titled("c", { updatedAt: Date.now() + 3_600_000 })]);
   await publish();
   assert.equal(server.collections![0].shared, true);
+  await sync.publishCollections();
+  assert.equal(server.collections![0].shared, true);
+});
+
+test("sharing from a PC with an older copy keeps the newer content of the account", async () => {
+  const six = Array.from({ length: 6 }, (_, i) => ({ id: `tt${i}`, type: "movie", name: `${i}` }));
+  const two = six.slice(0, 2);
+  values.set(key, JSON.stringify([titled("c", { name: "old", items: two, updatedAt: 5 })]));
+  const server = account([titled("c", { name: "new", items: six, updatedAt: 6 })]);
+  const inAccount = () => {
+    const [{ name, items, shared, updatedAt }] = server.collections as any[];
+    assert.ok(updatedAt > 6, "for the other PC this is the newest one");
+    return [name, items.length, shared];
+  };
+  await publish();
+  assert.deepEqual(inAccount(), ["new", 6, true]);
+  const [here] = JSON.parse(values.get(key)!);
+  assert.deepEqual([here.name, here.items.length, here.shared], ["old", 2, true]);
+  await sync.publishCollections();
+  assert.deepEqual(
+    inAccount(),
+    ["new", 6, true],
+    "the old copy here is not newer for being shared",
+  );
+});
+
+test("sharing one collection leaves the others as they are", async () => {
+  values.set(key, JSON.stringify([titled("c"), titled("private")]));
+  const server = account([]);
+  await publish();
+  assert.deepEqual(
+    server.collections!.map((entry) => [entry.id, entry.shared === true, entry.updatedAt === 5]),
+    [
+      ["c", true, false],
+      ["private", false, true],
+    ],
+  );
+});
+
+test("sharing sends the content of this PC when that is the newer one", async () => {
+  values.set(key, JSON.stringify([titled("c", { name: "new", updatedAt: 6 })]));
+  const server = account([titled("c", { name: "old", updatedAt: 5 })]);
+  await publish();
+  assert.deepEqual([server.collections![0].name, server.collections![0].shared], ["new", true]);
+  const [here] = JSON.parse(values.get(key)!);
+  assert.equal(here.updatedAt, server.collections![0].updatedAt, "both are the same copy now");
 });
 
 test("the last collections of the account are never cleared by an empty PC", async () => {
