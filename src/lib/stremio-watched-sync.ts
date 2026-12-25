@@ -4,51 +4,24 @@ import { cloudLibraryPut } from "@/lib/stremio-write-queue";
 import { decodeWatchedEpisodes, encodeWatchedEpisodes } from "@/lib/stremio-watched";
 import { withItemLock } from "@/lib/stremio-item-lock";
 import { detectAnimeForCw, isDetectedAnime } from "@/lib/anime-detect";
-import { isNuvioProviderActive } from "./active-profile-id";
+import { readActiveStremioAuthKey } from "@/lib/auth";
+import {
+  isNuvioProviderActive,
+  primaryProfileId,
+  stremioProfileId as activeProfileId,
+} from "./active-profile-id";
 
 const ANIME_ID = /^(kitsu|mal|anilist|anidb):/;
 
 const FRESH_KEY_PREFIX = "harbor.stremio.freshwatched.v1.";
 const LEGACY_FRESH_KEY = "harbor.stremio.freshwatched.v1";
-const PROFILES_KEY = "harbor.profiles.v1";
 const FRESH_CAP = 300;
 const freshWatched = new Map<string, { watched: string | null; mtime: number }>();
-let freshLoaded = false;
+/** The store that they were read from. Everybody has their own. */
+let freshKey: string | null = null;
 
-function activeProfileId(): string {
-  try {
-    const raw = localStorage.getItem(PROFILES_KEY);
-    if (!raw) return "";
-    const s = JSON.parse(raw) as {
-      activeId?: string;
-      profiles?: Array<{ id?: string; isPrimary?: boolean; shareStremioWith?: string | null }>;
-    };
-    const profiles = Array.isArray(s.profiles) ? s.profiles : [];
-    const active = profiles.find((p) => p.id === s.activeId) ?? null;
-    const own = active?.id ?? profiles.find((p) => p?.isPrimary)?.id ?? "";
-    if (!own) return "";
-    if (active && typeof active.shareStremioWith === "string" && active.shareStremioWith) {
-      const shared = profiles.find((p) => p.id === active.shareStremioWith);
-      if (shared?.id) return shared.id;
-    }
-    return own;
-  } catch {
-    return "";
-  }
-}
-
-function primaryProfileId(): string {
-  try {
-    const raw = localStorage.getItem(PROFILES_KEY);
-    const s = raw
-      ? (JSON.parse(raw) as { profiles?: Array<{ id?: string; isPrimary?: boolean }> })
-      : null;
-    const primary = s?.profiles?.find((p) => p?.isPrimary);
-    return (primary && typeof primary.id === "string" && primary.id) || activeProfileId();
-  } catch {
-    return activeProfileId();
-  }
-}
+/** A write that takes long can be for somebody who is no longer there. */
+const isInUse = (authKey: string) => authKey === readActiveStremioAuthKey();
 
 function storeKey(): string {
   const id = activeProfileId();
@@ -70,11 +43,13 @@ function migrateLegacy(): void {
 }
 
 function loadFresh(): void {
-  if (freshLoaded) return;
+  const key = storeKey();
+  if (freshKey === key) return;
   migrateLegacy();
-  freshLoaded = true;
+  freshKey = key;
+  freshWatched.clear();
   try {
-    const raw = JSON.parse(localStorage.getItem(storeKey()) ?? "null");
+    const raw = JSON.parse(localStorage.getItem(key) ?? "null");
     if (raw && typeof raw === "object") {
       for (const [id, v] of Object.entries(
         raw as Record<string, { watched?: unknown; mtime?: unknown }>,
@@ -90,7 +65,8 @@ function loadFresh(): void {
   } catch {}
 }
 
-function setFresh(id: string, watched: string, mtime: number): void {
+function setFresh(authKey: string, id: string, watched: string, mtime: number): void {
+  if (!isInUse(authKey)) return;
   loadFresh();
   freshWatched.set(id, { watched, mtime });
   try {
@@ -102,7 +78,11 @@ function setFresh(id: string, watched: string, mtime: number): void {
   } catch {}
 }
 
-export function freshestWatched(id: string): { watched: string | null; mtime: number } | undefined {
+export function freshestWatched(
+  id: string,
+  authKey: string,
+): { watched: string | null; mtime: number } | undefined {
+  if (!isInUse(authKey)) return undefined;
   loadFresh();
   return freshWatched.get(id);
 }
@@ -112,16 +92,10 @@ export function freshWatchedIds(): string[] {
   return [...freshWatched.keys()];
 }
 
-export function clearStremioFreshWatched(profileId?: string): void {
-  freshWatched.clear();
-  freshLoaded = false;
-  try {
-    if (profileId) {
-      localStorage.removeItem(FRESH_KEY_PREFIX + profileId);
-    }
-    localStorage.removeItem(LEGACY_FRESH_KEY);
-    localStorage.removeItem(storeKey());
-  } catch {}
+export function clearStremioFreshWatched(profileId: string): void {
+  migrateLegacy();
+  freshKey = null;
+  localStorage.removeItem(FRESH_KEY_PREFIX + profileId);
 }
 
 type CinemetaVideo = NonNullable<Meta["videos"]>[number];
@@ -209,7 +183,7 @@ async function putWithState(
       _mtime: now,
     };
     const ok = await cloudLibraryPut(authKey, item as unknown as LibraryItem);
-    if (ok && state.watched != null) setFresh(canonicalId, state.watched, Date.parse(now));
+    if (ok && state.watched != null) setFresh(authKey, canonicalId, state.watched, Date.parse(now));
     return ok;
   });
 }

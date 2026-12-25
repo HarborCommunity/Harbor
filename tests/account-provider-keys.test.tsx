@@ -12,7 +12,7 @@ test("the buttons on an account card are not shut inside another button", async 
       {
         "lucide-react": { Check: () => null, LogIn: () => null },
         "@/lib/i18n": { useT: () => (text: string) => text },
-        "@/lib/auth": { useAuth: () => ({ user: null }), readPrimaryStremioSession: () => null },
+        "@/lib/auth": { useStremioUser: () => null },
         "@/lib/settings": {
           useSettings: () => ({
             settings: { accountProvider: "nuvio" },

@@ -350,7 +350,7 @@ export function clearWatchlistCache(profileOrSlot?: string | number): void {
       localStorage.removeItem(aggStoreKey());
     }
   } catch {}
-  aggregateIds = new Set();
+  aggregateIds = readAggregateCache();
   for (const s of subs) s();
 }
 

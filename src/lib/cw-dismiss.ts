@@ -923,4 +923,9 @@ if (typeof window !== "undefined") {
   window.addEventListener("harbor:nuvio-profile-changed", refresh);
   window.addEventListener("harbor:nuvio-state-changed", refresh);
   window.addEventListener("harbor:account-provider-changed", refresh);
+  window.addEventListener("harbor:stremio-account-changed", () => {
+    // Those of the account before have left the store.
+    loadedKey = null;
+    refresh();
+  });
 }

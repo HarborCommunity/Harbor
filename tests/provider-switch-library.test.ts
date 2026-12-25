@@ -15,7 +15,7 @@ const { AccountProviderPanel } = evaluateModule(
   "src/views/settings/account/account-provider-panel.tsx",
   quietImports({
     "@/lib/i18n": { useT: () => (text: string) => text },
-    "@/lib/auth": { ...auth, useAuth: () => ({ user: null }) },
+    "@/lib/auth": { ...auth, useStremioUser: () => null },
     "@/lib/settings": {
       useSettings: () => {
         const [settings, update] = useState({ accountProvider: "stremio" });

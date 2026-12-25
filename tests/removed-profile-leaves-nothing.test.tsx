@@ -75,6 +75,7 @@ test("everything that has the profile's id in its name goes with the profile", a
   await withTwoProfiles(FIRST, async ({ window, secrets, profiles, act }) => {
     const names = (id: string) => [
       `harbor.search.recent.${id}`,
+      `harbor.watchlist.v1.${id}.of.a-stremio-account`,
       `harbor.simkl.watched.v1.${id}`,
       `harbor.ratings.of.${id}.one-account`,
       `harbor.ebook.bookmarks.v1.${id}.a%20book`,

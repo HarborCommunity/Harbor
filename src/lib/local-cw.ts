@@ -490,21 +490,6 @@ export function clearAllNuvioLocalCw(): void {
   } catch {}
 }
 
-export function clearAllLocalCw(ownerId?: string): void {
-  const keys = ownerId
-    ? [storeKey(true, ownerId), storeKey(false, ownerId)]
-    : [storeKey(!!privateCwProfileId())];
-  let changed = false;
-  for (const key of keys) {
-    const all = readAll(key);
-    if (Object.keys(all).length > 0) {
-      writeAll(key, {});
-      changed = true;
-    }
-  }
-  if (changed) emit();
-}
-
 export function subscribeLocalCw(fn: () => void): () => void {
   subs.add(fn);
   return () => {
@@ -519,7 +504,10 @@ export function localCwVersion(): number {
 if (typeof window !== "undefined") {
   const identity = () => {
     const s = cwProfileScope();
-    const acc = isNuvioMode() || s.profileId.startsWith("nuvio-") ? nuvioAccountId() : "";
+    const acc =
+      isNuvioMode() || s.profileId.startsWith("nuvio-")
+        ? nuvioAccountId()
+        : localStorage.getItem(`harbor.auth.${s.sharedId}`);
     return `${acc}|${s.profileId}|${s.sharedId}`;
   };
   let lastProfile = identity();
@@ -534,6 +522,7 @@ if (typeof window !== "undefined") {
   window.addEventListener("harbor:profiles-updated", onProfileChange);
   window.addEventListener("harbor:nuvio-profile-changed", onProfileChange);
   window.addEventListener("harbor:nuvio-state-changed", onProfileChange);
+  window.addEventListener("harbor:stremio-account-changed", onProfileChange);
   window.addEventListener("harbor:account-provider-changed", () => {
     onProfileChange();
     if (!isNuvioProviderActive()) sanitizeStremioLocalCw();

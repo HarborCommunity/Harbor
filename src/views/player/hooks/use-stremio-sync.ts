@@ -499,7 +499,7 @@ async function writeLibraryItem(
           : Date.parse(String(baseMtimeRaw ?? "")) || 0;
       let bestWatched = prevWatched;
       let bestMtime = Number.isFinite(baseMtime) ? baseMtime : 0;
-      const cached = freshestWatched(canonicalId);
+      const cached = freshestWatched(canonicalId, authKey);
       if (cached && cached.watched != null && cached.mtime >= bestMtime) {
         bestWatched = cached.watched;
         bestMtime = cached.mtime;
