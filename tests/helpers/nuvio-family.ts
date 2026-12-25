@@ -19,6 +19,7 @@ type Profile = {
   removed: Map<string, number>;
   listed: Map<string, object>;
   pin: string | null;
+  named: boolean;
 };
 
 const webFetch = globalThis.fetch;
@@ -81,19 +82,22 @@ export function nuvioFamily(pins: { one?: string; two?: string } = {}) {
     removed: new Map(),
     listed: new Map(),
     pin: pin ?? null,
+    named: true,
   });
   const profiles: Record<number, Profile> = {
     1: empty("One", pins.one),
     2: empty("Two", pins.two),
   };
   const people = () =>
-    Object.entries(profiles).map(([place, { about, pin }]) => ({
-      ...about,
-      id: `id-${place}`,
-      user_id: account,
-      profile_index: Number(place),
-      pin_enabled: pin !== null,
-    }));
+    Object.entries(profiles)
+      .filter(([, { named }]) => named)
+      .map(([place, { about, pin }]) => ({
+        ...about,
+        id: `id-${place}`,
+        user_id: account,
+        profile_index: Number(place),
+        pin_enabled: pin !== null,
+      }));
   let account = ACCOUNT;
   saveNuvioState({ ...loadNuvioState(), profiles: people() } as never);
   let key: string | null = "made-up";
@@ -120,6 +124,10 @@ export function nuvioFamily(pins: { one?: string; two?: string } = {}) {
     /** Somebody removes one there. */
     leave(place: number) {
       delete profiles[place];
+    },
+    /** Nobody wrote a profile yet: the account lists none, and keeps a history all the same. */
+    unnamed() {
+      for (const profile of Object.values(profiles)) profile.named = false;
     },
     /** The sign-in that this PC has runs out. */
     anHourLater() {
@@ -200,6 +208,7 @@ export function nuvioFamily(pins: { one?: string; two?: string } = {}) {
       case "sync_push_profiles":
         for (const { profile_index, ...sent } of body.p_profiles) {
           profiles[profile_index] ??= empty("");
+          profiles[profile_index].named = true;
           const avatar_url = sent.avatar_url || null;
           profiles[profile_index].about = {
             name: sent.name ?? "",

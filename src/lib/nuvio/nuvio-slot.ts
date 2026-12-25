@@ -25,6 +25,19 @@ function namesOf(slot: number): string[] {
   return names;
 }
 
+/**
+ * Whose things are here when nothing else says so: before Harbor wrote down the account itself, one
+ * without a profile was nobody once its sign-in ran out. `likely` when any of it is theirs.
+ */
+export function nuvioAccountInNames(likely: string): string | null {
+  const found = new Set<string>();
+  for (let i = 0; i < localStorage.length; i++) {
+    const name = localStorage.key(i) ?? "";
+    if (/[.:]nuvio[.:]/.test(name)) name.match(ACCOUNT_ID)?.forEach((id) => found.add(id));
+  }
+  return found.has(likely) ? likely : ([...found][0] ?? null);
+}
+
 /** Removes everything whose name `goes` says yes to. */
 export function removeNames(goes: (name: string) => boolean): void {
   try {

@@ -384,10 +384,21 @@ export async function createNuvioProfile(opts: {
   return slot;
 }
 
+/** Somebody whose account has no profile yet, as Harbor shows them. */
+const unnamed = (account: string): NuvioProfile => ({
+  id: "temp-1",
+  user_id: account,
+  profile_index: 1,
+  name: "Primary",
+  avatar_color_hex: NUVIO_PROFILE_COLORS[0],
+  uses_primary_addons: false,
+});
+
 /**
  * Updates a specific Nuvio profile. The change shows at once. When the account does not hold it
  * in the end, what was there before comes back and the answer is false. With `insteadOf` that is
- * also so when somebody chose another picture for the profile on another device.
+ * also so when somebody chose another picture for the profile on another device. An account without
+ * any profile gets its first one this way.
  */
 export async function updateNuvioProfile(
   profileIndex: number,
@@ -408,12 +419,15 @@ export async function updateNuvioProfile(
   const local = picture === null ? localPictureOf(profileIndex) : null;
   if (local) keepLocalPicture(profileIndex, null);
 
+  const owner = getNuvioAccountId() ?? "";
+  const first = profileIndex === 1 && !insteadOf ? [unnamed(owner)] : [];
+  const somebody = (profiles: NuvioProfile[]) => (profiles.length > 0 ? profiles : first);
   const change: ProfilesChange = (profiles) =>
-    profiles.map((p) => (p.profile_index === profileIndex ? { ...p, ...fields } : p));
+    somebody(profiles).map((p) => (p.profile_index === profileIndex ? { ...p, ...fields } : p));
   const updated = await changeNuvioProfiles(async (account) => {
     if (picture) fields.avatar_url = await addressOf(picture, profileIndex, account);
     const held = await askNuvioProfiles(account);
-    const one = held?.find((p) => p.profile_index === profileIndex);
+    const one = held && somebody(held).find((p) => p.profile_index === profileIndex);
     const fits = one && (!insteadOf || one.avatar_url === insteadOf);
     const saved = held && fits ? await saveNuvioProfiles(held, change, account) : null;
     if (saved && picture !== undefined) keepLocalPicture(profileIndex, fields.avatar_url ?? null);

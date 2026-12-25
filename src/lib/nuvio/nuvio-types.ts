@@ -116,6 +116,8 @@ export type NuvioAccountState = {
   profiles: NuvioProfile[];
   activeProfileIndex: number; // 1..6
   lastSyncedAt: number | null;
+  /** Whose profiles these are, also when the sign-in ran out or the account has no profile yet. */
+  accountId?: string;
   /** Who signed out. What only this PC has of theirs waits for them, and nobody sees it. */
   left?: { accountId: string; profiles: NuvioProfile[] };
 };

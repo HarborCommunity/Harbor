@@ -40,7 +40,7 @@ import {
   reconcileNuvioWatched,
 } from "./nuvio-sync";
 import { recordNuvioAddons } from "./nuvio-addon-registry";
-import { removeNames } from "./nuvio-slot";
+import { nuvioAccountInNames, removeNames } from "./nuvio-slot";
 import { clearCachedPlaybackItems } from "./nuvio-playback";
 import { clearAllNuvioLocalCw } from "@/lib/local-cw";
 import { clearAllNuvioResume } from "@/lib/resume";
@@ -310,8 +310,9 @@ export async function startNuvioWebAuth(
  * nothing.
  */
 function beginNuvioSession(session: NuvioSession): void {
-  const owner = loadNuvioState().left?.accountId ?? getNuvioAccountId();
-  if (owner !== session.user.id) forgetNuvioAccount();
+  const { id } = session.user;
+  const owner = loadNuvioState().left?.accountId ?? getNuvioAccountId() ?? nuvioAccountInNames(id);
+  if (owner && owner !== id) forgetNuvioAccount();
   clearCwCache();
   clearNuvioCwMemoryCache();
   const { profiles, left } = loadNuvioState();
