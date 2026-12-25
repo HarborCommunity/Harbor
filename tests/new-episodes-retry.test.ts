@@ -13,6 +13,7 @@ const setUp = (t: any, ...answers: unknown[]) => {
   const page = evaluateModule("src/lib/new-episodes.ts", {
     "@/lib/cinemeta": { meta: cinemeta.fetch },
     "@/lib/manual-watched": { manualWatchedState: () => undefined },
+    "@/lib/storage-recovery": {},
   });
   return { ...page, cinemeta } as any;
 };

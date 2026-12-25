@@ -7,7 +7,7 @@ import {
   getNuvioActiveSlot,
 } from "./active-profile-id";
 import { useSyncExternalStore } from "react";
-import { persistCritical } from "./storage-recovery";
+import { persistCritical, setItemOrThrow } from "./storage-recovery";
 
 const KEY_PREFIX = "harbor.moviewatched.v1.";
 const LEGACY_KEY = "harbor.moviewatched.v1";
@@ -190,7 +190,7 @@ export function setMovieWatchedLocalAcknowledged(
     if (watched) next.add(v);
     else next.delete(v);
   }
-  localStorage.setItem(sk, JSON.stringify([...next]));
+  setItemOrThrow(sk, JSON.stringify([...next]));
   if (sk === storeKey()) {
     currentScope = sk;
     cache = next;

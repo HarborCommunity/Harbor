@@ -1,4 +1,5 @@
 import type { ExternalCwSource } from "@/lib/stremio";
+import { setItemOrThrow } from "@/lib/storage-recovery";
 import { cwProfileScope } from "./cw-profile";
 import {
   isNuvioProviderActive as isNuvioMode,
@@ -68,7 +69,7 @@ function readAll(key: string): Record<string, Entry> {
 function writeAll(all: Record<string, Entry>, key: string, acknowledged = false): void {
   try {
     const raw = JSON.stringify(all);
-    localStorage.setItem(key, raw);
+    setItemOrThrow(key, raw);
     parsedResume.set(key, { raw, entries: all });
   } catch (error) {
     parsedResume.delete(key);

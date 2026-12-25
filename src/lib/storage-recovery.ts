@@ -168,6 +168,12 @@ export function setItemWithRecovery(key: string, value: string): boolean {
   return stored;
 }
 
+/** localStorage.setItem that lets caches make room first; throws when that is not enough. */
+export function setItemOrThrow(key: string, value: string): void {
+  if (!setItemWithRecovery(key, value))
+    throw new DOMException("The storage is full", "QuotaExceededError");
+}
+
 /** Same write path as setItemWithRecovery, with a safe reason instead of an exception. */
 export function setItemWithRecoveryDetailed(key: string, value: string): StorageWriteResult {
   const result = writeWithRecovery(key, value, false);

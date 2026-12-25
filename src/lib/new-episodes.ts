@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { meta as fetchMeta } from "@/lib/cinemeta";
 import { manualWatchedState } from "@/lib/manual-watched";
+import { setItemWithRecovery } from "@/lib/storage-recovery";
 import type { LibraryItem } from "@/lib/stremio";
 
 const TTL = 6 * 60 * 60 * 1000;
@@ -100,7 +101,7 @@ function readDismissed(scopeKey?: string): Set<string> {
 
 function writeDismissed(keys: Set<string>, scopeKey?: string): void {
   try {
-    localStorage.setItem(resolveDismissKey(scopeKey), JSON.stringify([...keys].slice(-600)));
+    setItemWithRecovery(resolveDismissKey(scopeKey), JSON.stringify([...keys].slice(-600)));
   } catch {
     /* private mode or quota */
   }

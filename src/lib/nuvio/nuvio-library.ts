@@ -102,7 +102,7 @@ export function recordTombstone(
       (t) => t && t.content_id && now - t.deleted_at < TOMBSTONE_TTL_MS && t.content_id !== cleanId,
     );
     filtered.push({ content_id: cleanId, content_type: cleanType, deleted_at: now });
-    localStorage.setItem(getTombstoneKey(slot, accountId), JSON.stringify(filtered));
+    setItemWithRecovery(getTombstoneKey(slot, accountId), JSON.stringify(filtered));
   } catch {}
 }
 
@@ -117,7 +117,7 @@ export function clearTombstone(slot: number, contentId: string, accountId?: stri
     if (filtered.length === 0) {
       localStorage.removeItem(getTombstoneKey(slot, accountId));
     } else {
-      localStorage.setItem(getTombstoneKey(slot, accountId), JSON.stringify(filtered));
+      setItemWithRecovery(getTombstoneKey(slot, accountId), JSON.stringify(filtered));
     }
   } catch {}
 }
@@ -259,7 +259,7 @@ export function writePendingUpserts(
     if (valid.length === 0) {
       localStorage.removeItem(getPendingUpsertKey(slot, accountId));
     } else {
-      localStorage.setItem(getPendingUpsertKey(slot, accountId), JSON.stringify(valid));
+      setItemWithRecovery(getPendingUpsertKey(slot, accountId), JSON.stringify(valid));
     }
   } catch {}
 }
@@ -287,7 +287,7 @@ export function writePendingDeletes(
     if (valid.length === 0) {
       localStorage.removeItem(getPendingDeleteKey(slot, accountId));
     } else {
-      localStorage.setItem(getPendingDeleteKey(slot, accountId), JSON.stringify(valid));
+      setItemWithRecovery(getPendingDeleteKey(slot, accountId), JSON.stringify(valid));
     }
   } catch {}
 }

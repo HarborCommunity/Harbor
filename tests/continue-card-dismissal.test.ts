@@ -94,6 +94,7 @@ function harness(held: any[] = [entry()]) {
           storage.setItem(key, value);
           return true;
         },
+        setItemOrThrow: (key: string, value: string) => storage.setItem(key, value),
         persistCritical() {},
       };
     if (file === "player/playback-history-source") return playbackHistorySource;
