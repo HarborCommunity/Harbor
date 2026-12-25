@@ -190,6 +190,12 @@ function clipPresence(value: string, limit: number): string {
   return `${cut.replace(/[\s,;:.\-\u2013\u2014]+$/u, "")}\u2026`;
 }
 
+/** The show's name takes Discord's status line, so the cover text says where it is watched. */
+function coverText(title: string): string {
+  const app = " \u00b7 Harbor";
+  return clipPresence(title, 128 - app.length) + app;
+}
+
 function websiteButtons(
   show: boolean = config.showWebsiteButton,
   language: UiLanguage = config.language,
@@ -432,7 +438,7 @@ function computeBase(): Base {
     // The cover text names the show or movie with its year, for episodes too.
     const titlePart =
       playback.year != null ? `${playback.title} (${playback.year})` : playback.title;
-    const largeText = clipPresence(titlePart, 128);
+    const largeText = coverText(titlePart);
     const titleUrls = {
       imdb: playback.imdbUrl,
       simkl: playback.simklUrl,
@@ -468,7 +474,10 @@ function computeBase(): Base {
         url: episodeHref,
       });
     }
-    buttons.push(...websiteButtons(showWebsite, cardLang));
+    // Discord shows two buttons. Harbor's own keeps the second one; the episode's page is
+    // still a click on the small badge away.
+    const website = websiteButtons(showWebsite, cardLang);
+    const shownButtons = [...buttons.slice(0, 2 - website.length), ...website];
     const payload: Record<string, unknown> = {
       // The show or movie name becomes Discord's "Watching <name>" status line.
       name: clipPresence(playback.title, 128),
@@ -480,12 +489,10 @@ function computeBase(): Base {
       // opens the episode itself.
       largeUrl: titleHref,
       smallImageUrl: (showPoster && playback.smallImageUrl) || undefined,
-      smallUrl: playback.smallImageUrl ? episodeHref : undefined,
+      smallUrl: episodeHref,
       largeText,
       smallText,
-      // While something plays, both buttons belong to the link site; the website button
-      // would take the second slot and hide the episode link.
-      buttons: buttons.slice(0, 2),
+      buttons: shownButtons,
       startTs: live && showTimestamp ? nowSec - Math.floor(playback.positionSec) : undefined,
       endTs: live && showTimestamp ? nowSec + Math.floor(remaining) : undefined,
       paused: playback.paused,
@@ -722,7 +729,11 @@ function computeBase(): Base {
         posterUrl: poster,
         // Clicking the poster opens the title on IMDb.
         largeUrl: titleHref,
-        largeText: largeText ? clipPresence(largeText, 128) : undefined,
+        largeText: largeText
+          ? browse.name
+            ? coverText(largeText)
+            : clipPresence(largeText, 128)
+          : undefined,
         buttons: buttons.slice(0, 2),
       },
       key: `browse:${browse.name ?? ""}|${browse.details ?? ""}|${state ?? ""}|${poster ?? ""}|${titleHref ?? ""}|${browse.largeText ?? ""}`,
