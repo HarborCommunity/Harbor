@@ -23,12 +23,14 @@ async function atOnes(t: TestContext, page: ReactNode) {
   });
   t.after(unmount);
   await settle();
+  const chooses = async (slot: number) => {
+    await act(() => setActiveNuvioProfile(slot, { unlocked: true }));
+    await settle(600);
+  };
   return {
     film,
-    choosesTwo: async () => {
-      await act(() => setActiveNuvioProfile(2, { unlocked: true }));
-      await settle(600);
-    },
+    choosesTwo: () => chooses(2),
+    choosesOne: () => chooses(1),
   };
 }
 
@@ -48,8 +50,11 @@ test("Big Picture goes Home for the next one in the same Nuvio account", async (
   // Nuvio says so too when only something about its people has changed.
   await act(() => window.dispatchEvent(new CustomEvent("harbor:nuvio-profile-changed")));
   assert.equal(place, "library");
-  await home.choosesTwo();
-  assert.equal(place, "home");
+  for (const chooses of [home.choosesTwo, home.choosesOne]) {
+    await act(() => pushBigPicture({ kind: "library" }));
+    await chooses();
+    assert.equal(place, "home");
+  }
 });
 
 test("so do its library and the place where a film goes on", async (t) => {

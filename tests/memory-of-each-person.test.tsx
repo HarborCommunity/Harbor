@@ -6,6 +6,7 @@ import { act } from "./helpers/picker-dom.tsx";
 const { debridAccounts } = await import("@/lib/debrid/registry");
 const { publishResumeStates, resolveResume } = await import("@/lib/hover-preview/resume-index");
 const { setActiveNuvioProfile } = await import("@/lib/nuvio/nuvio-profiles");
+const { saveResumeMs } = await import("@/lib/resume");
 const { buildPickerConfigHash, getPickerCache, peekPickerCache, setPickerCache } =
   await import("@/lib/picker-cache");
 
@@ -27,6 +28,15 @@ test("a card tells nobody where somebody else is in a film", async (t) => {
   await atOnes(t);
   const film = { id: "tt8400001", type: "movie", name: "A film" } as const;
   publishResumeStates([inTheMiddle(film.id)] as never);
+  assert.equal(resolveResume(film)?.fraction, 0.1);
+  await choosesTwo();
+  assert.equal(resolveResume(film), null);
+});
+
+test("so does one for a film that was only begun on this PC", async (t) => {
+  await atOnes(t);
+  const film = { id: "tt8400003", type: "movie", name: "A film", runtime: "10 min" } as const;
+  saveResumeMs(film.id, 60_000);
   assert.equal(resolveResume(film)?.fraction, 0.1);
   await choosesTwo();
   assert.equal(resolveResume(film), null);

@@ -68,8 +68,11 @@ test("a setting that takes a while is saved for who made it", async (t) => {
   assert.equal(home.of("anna").svpVpyPath, "of Anna");
   assert.equal(home.of("ben").svpVpyPath, "");
   assert.equal(home.elsewhere().svpVpyPath ?? "", "", "Harbor goes on with those of Ben");
+  await home.choose("carl");
+  await act(() => update({ svpVpyPath: "of Anna again" }));
+  assert.deepEqual([home.of("anna").svpVpyPath, home.of("carl").svpVpyPath], ["of Anna again", ""]);
   await home.choose("anna");
-  assert.equal(home.now().settings.svpVpyPath, "of Anna");
+  assert.equal(home.now().settings.svpVpyPath, "of Anna again");
 });
 
 test("so is a key, and one that is taken out is gone", async (t) => {

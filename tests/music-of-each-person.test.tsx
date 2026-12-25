@@ -110,14 +110,15 @@ Object.assign(globalThis, { matchMedia: window.matchMedia });
 const { SongIdSave } = await import("@/components/song-id-save");
 const { useMusicOfWhoeverIsThere } = await import("@/lib/music/use-music-profile");
 const { getMusicState, playMusic } = await import("@/lib/music/player");
-const { createMusicPlaylist } = await import("@/lib/music/library");
+const { createMusicPlaylist, listMusicPlaylists } = await import("@/lib/music/library");
 const { importSpotifyCollection } = await import("@/lib/music/spotify-library");
 const { loadTastePool } = await import("@/lib/music/taste-pool");
-const { useMusicPlaylistIndex } = await import("@/lib/music/playlist-membership");
+const { trackPlaylistsIn, useMusicPlaylistIndex } = await import("@/lib/music/playlist-membership");
 const { requestMusicPlaylist } = await import("@/lib/music/navigation");
 const { MusicView } = await import("@/views/music");
 const { openMusicLibrary } = await import("@/lib/music/whose-library");
 const { useProfiles } = await import("@/lib/profiles");
+const { useWhoIsThere } = await import("@/lib/who-is-there");
 
 let households = 0;
 
@@ -159,6 +160,7 @@ async function atAnnas(t: TestContext, part: ReactNode = null, playlists: MusicP
   await settle(600);
   const names = (name: string | null) => library(name).playlists.map((playlist) => playlist.name);
   return {
+    ben: ids.ben,
     waits: () => waiting.length,
     choosesBen: async () => {
       await act(() => void profiles.selectProfile(ids.ben));
@@ -195,24 +197,38 @@ test("music is chosen for somebody by their own playlists", async (t) => {
   assert.deepEqual(await names(), []);
 });
 
-function Holders() {
-  const { byTrack } = useMusicPlaylistIndex();
-  return (
-    <output>
-      {[...byTrack.values()]
-        .flat()
-        .map(({ name }) => name)
-        .join()}
-    </output>
-  );
-}
 test("a song is marked with the playlists of whoever is there", async (t) => {
+  const drawn: string[] = [];
+  function Holders() {
+    const names = trackPlaylistsIn(useMusicPlaylistIndex(), found).map(({ name }) => name);
+    drawn.push(`${useWhoIsThere()}: ${names}`);
+    return <output>{names}</output>;
+  }
   const mark = () => document.querySelector("output")!.textContent;
-  const hers = { id: "hers", name: "Hers", tracks: [found] } as unknown as MusicPlaylist;
-  const house = await atAnnas(t, <Holders />, [hers]);
-  assert.ok(mark()!.startsWith("Hers"));
+  const [hers, his] = ["Hers", "His"].map(
+    (name) => ({ id: name, name, tracks: [found] }) as unknown as MusicPlaylist,
+  );
+  const house = await atAnnas(t, <Holders />, [hers!]);
+  library(house.ben).playlists.push(his!);
+  assert.equal(mark(), "Hers");
+  slow = /list_playlists/;
   await house.choosesBen();
-  assert.equal(mark(), "");
+  assert.equal(mark(), "His");
+  assert.ok(!drawn.some((line) => /p-ben.*Hers/.test(line)), "not while his are read either");
+});
+
+test("playlists that come late are not taken for those of the next person", async (t) => {
+  const hers = { id: "hers", name: "Hers", tracks: [] } as unknown as MusicPlaylist;
+  const house = await atAnnas(t, null, [hers]);
+  slow = /list_playlists/;
+  const asked = listMusicPlaylists().then(
+    (found) => found.length,
+    (error: Error) => error.name,
+  );
+  await settle();
+  assert.equal(house.waits(), 1);
+  await house.choosesBen();
+  assert.equal(await asked, "AnotherListener");
 });
 
 test("the music page shows the playlists of whoever is there", async (t) => {
@@ -239,6 +255,16 @@ for (const stays of [true, false])
     assert.deepEqual(house.songs(), [stays ? [found.id] : [], []]);
     assert.equal(said() !== null, !stays);
   });
+
+test("a song that waits for the library does not start for the next person", async (t) => {
+  slow = /db_init/;
+  const house = await atAnnas(t);
+  void playMusic(found).catch(() => {});
+  await settle();
+  assert.ok(house.waits() > 0);
+  await house.choosesBen();
+  assert.deepEqual(played, []);
+});
 
 test("a song that is looked up does not start for the next person", async (t) => {
   const house = await atAnnas(t);

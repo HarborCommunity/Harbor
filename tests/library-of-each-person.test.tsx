@@ -13,6 +13,7 @@ const { putMediaServerItems } = await import("@/lib/media-server/index-store");
 const { useProfiles } = await import("@/lib/profiles");
 const { RemoteHostMount } = await import("@/lib/remote/host-mount");
 const { buildRemoteSnapshot } = await import("@/lib/remote/session");
+const { useBpLibraryFeed } = await import("@/views/big-picture/use-bp-library");
 const { LocalTab } = await import("@/views/library/local-tab");
 const { MediaServersTab } = await import("@/views/library/media-servers-tab");
 const { HomeServersTab } =
@@ -89,9 +90,9 @@ async function household(t: TestContext, page: ReactNode) {
   await settle(600);
   return {
     ids,
-    opens: async (name: Person) => {
+    opens: async (name: Person, wait = 600) => {
       await act(() => void profiles.selectProfile(ids[name]));
-      await settle(600);
+      if (wait) await settle(wait);
     },
     /** By what somebody has a tab of the library sorted. */
     sorts: (section: string, name: Person) =>
@@ -137,6 +138,18 @@ for (const [where, page] of [
     assert.deepEqual([house.shows(`${what} anna`), house.shows(`${what} ben`)], [false, true]);
   });
 
+test("Big Picture shows the films on the home server of whoever is there", async (t) => {
+  let films: string[] = [];
+  const Row = () => {
+    films = useBpLibraryFeed("media-servers").entries.map(({ meta }) => meta.name);
+    return null;
+  };
+  const house = await household(t, <Row />);
+  assert.deepEqual(films, ["A film of anna"]);
+  await house.opens("ben");
+  assert.deepEqual(films, ["A film of ben"]);
+});
+
 test("the page of a title names only the home servers of who is there", async (t) => {
   let servers: string[] = [];
   const film = `tt83${households + 1}01`;
@@ -155,6 +168,8 @@ test("the phone lists the films on the home server of who is there", async (t) =
   const sent = () => buildRemoteSnapshot().library!.mediaServers!.map(({ name }) => name);
   await later(1);
   assert.deepEqual(sent(), ["A film of anna"]);
-  await house.opens("ben");
+  await house.opens("ben", 0);
+  assert.deepEqual(sent(), [], "before his own are read");
+  await settle(600);
   assert.deepEqual(sent(), ["A film of ben"]);
 });

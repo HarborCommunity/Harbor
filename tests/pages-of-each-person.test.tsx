@@ -21,7 +21,7 @@ const { readResumeMs } = await import("@/lib/resume");
 const { stremioSessionKey } = await import("@/lib/stremio-session");
 const { encodeWatchedEpisodes } = await import("@/lib/stremio-watched");
 const trakt = await import("@/lib/trakt/session");
-const { watchlistAllIds } = await import("@/lib/watchlist");
+const { subscribeWatchlist, watchlistAllIds } = await import("@/lib/watchlist");
 const { refreshWatchlistAggregates, WatchlistSync } = await import("@/lib/watchlist-sync");
 const { AnimeView } = await import("@/views/anime");
 const { useBpAnimeCwBase } = await import("@/views/big-picture/use-bp-anime-cw");
@@ -236,29 +236,41 @@ for (const [where, page, hers] of [
     assert.deepEqual(house.shown(), []);
   });
 
-test("a title that is taken off the list goes only from the list of who does it", async (t) => {
-  const house = await household(t, () => <WatchlistTab mode="library" />);
-  await later(1);
-  const key = (person: string) => `harbor.watchlist.v1.${person}`;
-  const people = [house.ids.anna, house.ids.ben];
-  const saved = () => people.map((person) => JSON.parse(localStorage.getItem(key(person))!).length);
-  for (const person of people)
-    localStorage.setItem(key(person), JSON.stringify(house.hers.map(({ _id }) => _id)));
-  const answer = globalThis.fetch;
-  let taken!: () => void;
-  globalThis.fetch = ((input: string, init?: RequestInit) =>
-    String(input).endsWith("/datastorePut")
-      ? new Promise((done) => (taken = () => done(answer(input, init))))
-      : answer(input, init)) as typeof fetch;
-  // The first click asks whether it is meant.
-  for (const _click of [1, 2])
-    await act(() => document.querySelector(".lucide-trash2")!.closest("button")!.click());
-  await settle(600);
-  await house.opens("ben");
-  await act(() => taken());
-  await settle(600);
-  assert.deepEqual(saved(), [ALL.length - 1, ALL.length]);
-});
+for (const stays of [true, false])
+  test(`a title that is taken off the list goes only from the list of who does it, ${stays}`, async (t) => {
+    const house = await household(t, () => <WatchlistTab mode="library" />);
+    await later(1);
+    const key = (person: string) => `harbor.watchlist.v1.${person}`;
+    const people = [house.ids.anna, house.ids.ben];
+    const marks = (person: string) => `harbor.watchlist.aggregate.v1.${person}`;
+    const left = (key: string) => JSON.parse(localStorage.getItem(key)!).length;
+    for (const person of people)
+      for (const list of [key(person), marks(person)])
+        localStorage.setItem(list, JSON.stringify(house.hers.map(({ _id }) => _id)));
+    let told = 0;
+    t.after(subscribeWatchlist(() => (told += 1)));
+    const answer = globalThis.fetch;
+    let taken!: () => void;
+    globalThis.fetch = ((input: string, init?: RequestInit) =>
+      String(input).endsWith("/datastorePut")
+        ? new Promise((done) => (taken = () => done(answer(input, init))))
+        : answer(input, init)) as typeof fetch;
+    // The first click asks whether it is meant.
+    for (const _click of [1, 2])
+      await act(() => document.querySelector(".lucide-trash2")!.closest("button")!.click());
+    await settle(600);
+    if (!stays) await house.opens("ben");
+    told = 0;
+    await act(() => taken());
+    await settle(600);
+    assert.deepEqual(
+      people.map((person) => left(key(person))),
+      [ALL.length - 1, ALL.length],
+    );
+    if (stays) assert.ok(told > 0, "what is on the page hears of it");
+    // Whoever stays has the marks read from the account at once, and here that still has the title.
+    else assert.equal(left(marks(house.ids.anna)), ALL.length - 1);
+  });
 
 test("My Library does not count what somebody else has", async (t) => {
   const house = await household(t, () => <WatchlistTab mode="library" />, { away: true });

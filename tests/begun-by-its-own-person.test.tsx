@@ -182,6 +182,20 @@ test("only who marks an episode as not seen loses the place in it", async (t) =>
   assert.ok(closed, "the menu goes with who opened it");
 });
 
+test("a place in the next part stays while the history is fetched and Two is chosen", async (t) => {
+  const home = await atOnes(t, /settings_blob/);
+  const { id } = home.series;
+  const card = { id, type: "series" as const, name: id, season: 1, episode: 2, t: 1 };
+  saveLocalCw({ ...card, positionMs: 7, durationMs: 90 }, "nuvio-1");
+  home.family.tick(1, `${id}_s1e1`, 0);
+  await act(() => void reconcileNuvioWatched(1, { force: true }));
+  await settle();
+  assert.ok(home.waits() > 0);
+  await home.choosesTwo();
+  const [held] = listLocalCw(false, "nuvio-1");
+  assert.deepEqual([held?.episode, held?.positionMs], [2, 7]);
+});
+
 test("what one goes on with stays theirs while their history is fetched", async (t) => {
   const home = await atOnes(t, /settings_blob/);
   const card = (id: string, slot: number) =>

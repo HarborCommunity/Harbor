@@ -18,6 +18,7 @@ const { useLibraryWatchedBreakdown } = await import("@/lib/social/stats-sync");
 const { stremioSessionKey } = await import("@/lib/stremio-session");
 const { toggleWatchlist, watchlistHas } = await import("@/lib/watchlist");
 const { useWhoIsThere } = await import("@/lib/who-is-there");
+const { currentAuthor } = await import("@/lib/theme-auth");
 const { useBpAddonRow } = await import("@/views/big-picture/addons/use-bp-addon-row");
 const { useMentionSuggest } = await import("@/views/profile/mention-picker");
 const { ProfileHoverCard } = await import("@/views/profile/user-hover-card");
@@ -88,8 +89,8 @@ async function household(
     /** An answer that comes when the test says so. */
     held: () => new Promise<void>((done) => waiting.push(done)),
     waits: () => waiting.length,
-    answers: async () => {
-      await act(() => waiting.splice(0).forEach((done) => done()));
+    answers: async (first = waiting.length) => {
+      await act(() => waiting.splice(0, first).forEach((done) => done()));
       await settle(300);
     },
   };
@@ -98,9 +99,12 @@ async function household(
 const shown = () => document.body.textContent!;
 
 test("friends that can be mentioned are those of whoever is there", async (t) => {
+  const drawn: string[] = [];
   function Note() {
     const { options } = useMentionSuggest("@", 1);
-    return options.map((friend) => friend.alias).join();
+    const names = options.map((friend) => friend.alias).join();
+    drawn.push(`${currentAuthor()?.handle}: ${names}`);
+    return names;
   }
   const house = await household(t, <Note />, (address, of) =>
     address.endsWith("/social/friends") ? [{ handle: `f-${of}`, alias: `Friend of ${of}` }] : {},
@@ -109,6 +113,7 @@ test("friends that can be mentioned are those of whoever is there", async (t) =>
   assert.equal(shown(), "Friend of anna");
   await house.choosesBen();
   assert.equal(shown(), "Friend of ben");
+  assert.ok(!drawn.includes("ben: Friend of anna"), "not for a moment either");
 });
 
 test("a card tells whether somebody is a friend of whoever is there", async (t) => {
@@ -157,7 +162,7 @@ test("invitations are asked for anew while those of the one before are on their 
   let slow = true;
   const house = await household(t, null, async (address, of) => {
     if (!address.endsWith("/parties/invites")) return {};
-    if (slow && of === "anna") await house.held();
+    if (slow) await house.held();
     return { pending: [{ id: `from-${of}` }], recent: [] };
   });
   await act(() => void refreshPartyInvites());
@@ -165,22 +170,30 @@ test("invitations are asked for anew while those of the one before are on their 
   assert.equal(house.waits(), 1);
   await house.choosesBen();
   slow = false;
+  assert.equal(house.waits(), 2);
+  // Hers comes first, and he still waits for his own.
+  await house.answers(1);
   await house.answers();
   const { pending, loading, error } = getPartyInviteState();
   assert.deepEqual([pending.map(({ id }) => id), loading, error], [["from-ben"], false, null]);
 });
 
 test("the numbers on a page are those of whoever is there", async (t) => {
+  const drawn: string[] = [];
   function Numbers() {
     // Seen before the numbers are counted.
     useState(() => setMovieWatchedLocal("tt9100001", true));
-    return String(useLibraryWatchedBreakdown(null, true).moviesWatched);
+    const { ready, moviesWatched } = useLibraryWatchedBreakdown(null, true);
+    drawn.push(`${useWhoIsThere().includes("ben") ? "ben" : "anna"} ${moviesWatched}`);
+    return ready ? String(moviesWatched) : "";
   }
   const house = await household(t, <Numbers />);
   await settle(300);
-  assert.notEqual(shown(), "0");
+  const hers = shown();
+  assert.notEqual(hers, "0");
   await house.choosesBen();
   assert.equal(shown(), "0");
+  assert.ok(!drawn.includes(`ben ${hers}`), "not for a moment either");
 });
 
 test("Big Picture shows the add-ons of whoever is there", async (t) => {
@@ -216,24 +229,27 @@ test("Big Picture shows the add-ons of whoever is there", async (t) => {
   assert.equal(shown(), "");
 });
 
-test("changes of the one before do not go to the next one's account", async (t) => {
-  const sent: string[] = [];
-  let away = false;
-  registerRosterSection();
-  const house = await household(t, null, (address, of) => {
-    if (away) return new Response("", { status: 503 });
-    if (address.endsWith("/sync/v1/push")) sent.push(String(of));
-    return { docs: [], results: [] };
+for (const stays of [true, false])
+  test(`what somebody changed goes to ${stays ? "their account" : "nobody else's"}`, async (t) => {
+    const sent: string[] = [];
+    let away = false;
+    registerRosterSection();
+    const house = await household(t, null, (address, of) => {
+      if (away) return new Response("", { status: 503 });
+      if (address.endsWith("/sync/v1/push")) sent.push(String(of));
+      return { docs: [], results: [] };
+    });
+    assert.deepEqual(await runPull(), { ok: true, firstPull: true });
+    if (!stays) {
+      // What she changed waits. Ben's own state can not be read.
+      away = true;
+      await house.choosesBen();
+      assert.equal((await runPull()).ok, false);
+      away = false;
+    }
+    await runPush();
+    assert.deepEqual(sent, stays ? ["anna"] : []);
   });
-  assert.deepEqual(await runPull(), { ok: true, firstPull: true });
-  // What she changed waits. Ben's own state can not be read.
-  away = true;
-  await house.choosesBen();
-  assert.equal((await runPull()).ok, false);
-  away = false;
-  await runPush();
-  assert.deepEqual(sent, []);
-});
 
 /** The Stremio account of Anna answers when the test says so. */
 async function slowAccount(t: TestContext, page: ReactNode = null) {
@@ -272,6 +288,10 @@ for (const [how, takesOff] of [
     assert.equal(watchlistHas(film.id), true);
     for (let step = 0; step < 4; step += 1) await house.answers();
     assert.equal(watchlistHas(film.id), true);
+    const marked = (["anna", "ben"] as const).map((name) =>
+      localStorage.getItem(`harbor.watchlist.aggregate.v1.${house.ids[name]}`)!.includes(film.id),
+    );
+    assert.deepEqual(marked, [false, true]);
   });
 
 test("where a title is saved by default is what each has chosen", async (t) => {
