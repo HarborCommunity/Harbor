@@ -127,10 +127,10 @@ export async function removeFromWatchlist(target: SimklTarget): Promise<boolean>
   try {
     // Simkl has no membership-only removal: sending a title to
     // /sync/history/remove also deletes its watched history and rating. Only
-    // the plan-to-watch entry is safe to clear, and only when no watch history
-    // exists yet. Completed/watching titles must be managed on Simkl itself.
+    // the plan-to-watch entry is safe to clear, and only when it has neither
+    // watch history nor a rating yet. Completed/watching titles must be managed on Simkl itself.
     const state = await readSimklStateStrict(target);
-    if (state.status !== "plantowatch" || state.watched.size > 0) return false;
+    if (state.status !== "plantowatch" || state.watched.size > 0 || state.rated) return false;
     const body =
       target.kind === "movie"
         ? { movies: [{ ids: target.ids }] }

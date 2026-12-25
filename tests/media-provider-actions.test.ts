@@ -14,7 +14,7 @@ function harness() {
     deleted: { movies: 1, shows: 1, episodes: 2 },
     not_found: {},
   };
-  let simklState = { status: null as string | null, watched: new Set<string>() };
+  let simklState = { status: null as string | null, watched: new Set<string>(), rated: false };
   let readFails = false;
   let animeAccounts = false;
   let traktReadFails = false;
@@ -165,8 +165,8 @@ function harness() {
     response: (next: unknown) => {
       response = next;
     },
-    state: (status: string | null, watched: string[] = []) => {
-      simklState = { status, watched: new Set(watched) };
+    state: (status: string | null, watched: string[] = [], rated = false) => {
+      simklState = { status, watched: new Set(watched), rated };
     },
     failRead: () => {
       readFails = true;
@@ -211,6 +211,17 @@ test("Simkl plan-to-watch with history is left untouched", async () => {
     .find((w) => w.provider === "Simkl")!
     .run(current);
   assert.match(result!, /history|Simkl/);
+  assert.deepEqual(h.calls, []);
+});
+
+test("Simkl plan-to-watch with a rating is left untouched", async () => {
+  const h = harness();
+  h.state("plantowatch", [], true);
+  const result = await h.providers
+    .watchlistProviderWrites(series, false)
+    .find((w) => w.provider === "Simkl")!
+    .run(current);
+  assert.equal(typeof result, "string");
   assert.deepEqual(h.calls, []);
 });
 
