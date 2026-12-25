@@ -48,7 +48,7 @@ html[data-harbor-typing] [data-mobile-chrome] [data-music-dock]:not([data-expand
   height: var(--dock-size);
   flex: 1 1 0;
   min-width: 0;
-  max-width: 360px;
+  max-width: 420px;
   align-items: stretch;
   padding-block: 0;
 }
@@ -138,6 +138,25 @@ html[data-harbor-typing] [data-mobile-chrome] [data-music-dock]:not([data-expand
 .mobile-desktop-tab:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 1px;
+}
+
+@media (max-width: 385px) {
+  .mobile-desktop-tab {
+    min-width: 32px;
+  }
+
+  .mobile-desktop-tab-chip {
+    padding-inline: 2px;
+  }
+
+  .mobile-desktop-tab-chip[data-active] {
+    padding-inline: 7px 9px;
+  }
+
+  .mobile-desktop-tab-label {
+    padding-inline-start: 4px;
+    font-size: 13px;
+  }
 }
 
 @media (max-width: 350px) {
@@ -1432,6 +1451,21 @@ html[data-harbor-phone-nav] .music-dock-control-tip {
   flex-wrap: wrap;
   block-size: auto;
   padding-block: 12px;
+  /* The back to top arrow floats over this corner. */
+  padding-inline-end: 64px;
+  gap: 8px;
+}
+
+[data-mobile-chrome] .hset-main > .hset-footer > button {
+  padding-inline: 12px;
+}
+
+[data-mobile-chrome] .hset-main > .hset-footer > .hset-footer-spacer {
+  display: none;
+}
+
+[data-mobile-chrome] .hset-main > .hset-footer > .hset-footer-note {
+  white-space: normal;
 }
 
 .mobile-settings-subtabs {

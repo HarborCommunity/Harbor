@@ -5791,6 +5791,18 @@ html:not([data-input-modality="pointer"]) [data-settings-search-field]:has(input
     max-inline-size: none;
   }
 
+  /* A lone arrow belongs at the end of its row, not on a line of its own. */
+  .hset-row:not([data-span]):has(> .hset-row-control > :is(svg, span[aria-hidden]):only-child) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "text control";
+  }
+
+  .hset-row:not([data-span]):has(> .hset-row-control > :is(svg, span[aria-hidden]):only-child)
+    > .hset-row-control {
+    justify-self: end;
+    inline-size: auto;
+  }
+
   .hset-row:has(> .hset-row-label):not(:has(> span[aria-hidden])) {
     row-gap: 0;
   }

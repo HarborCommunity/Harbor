@@ -259,7 +259,7 @@ export function AvatarCatalogModal({
           className="hidden"
         />
 
-        <div className="relative flex min-h-0 flex-1">
+        <div className="relative flex min-h-0 flex-1 max-sm:flex-col">
           <AvatarRail
             groups={railGroups}
             section={section}
@@ -276,7 +276,7 @@ export function AvatarCatalogModal({
             onHelp={() => setHelpOpen(true)}
             onDeletePack={removePack}
           />
-          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 max-sm:px-4 max-sm:py-4">
             <div key={contentKey} className="animate-fade-in-soft flex flex-col gap-8">
               {searchResults ? (
                 searchResults.length ? (

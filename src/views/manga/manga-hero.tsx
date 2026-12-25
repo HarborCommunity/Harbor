@@ -76,8 +76,8 @@ export function MangaHero({
   const meta = current
     ? [
         current.year != null ? String(current.year) : null,
-        statusLabel(current.status),
-        current.lastChapter ? `${current.lastChapter} chapters` : null,
+        current.status ? t(statusLabel(current.status) ?? "") : null,
+        current.lastChapter ? t("{n} chapters", { n: current.lastChapter }) : null,
       ].filter(Boolean)
     : [];
 
