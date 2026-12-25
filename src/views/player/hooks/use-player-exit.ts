@@ -1,5 +1,5 @@
 import { isNuvioProviderActive } from "@/lib/nuvio/nuvio-client";
-import { useCallback, type RefObject } from "react";
+import { useCallback, useEffect, type RefObject } from "react";
 import { clearOnePickerCache } from "@/lib/picker-cache";
 import {
   clearPlayback,
@@ -9,6 +9,7 @@ import {
 } from "@/lib/playback-history";
 import type { PlayerBridge, PlayerSnapshot } from "@/lib/player/bridge";
 import { useJustCame } from "@/lib/player/just-came";
+import { closeLeaveConfirm } from "@/lib/player/leave-confirm";
 import { playerLoadIdentity } from "@/lib/player/load-identity";
 import { getPlaybackPosition } from "@/lib/player/playback-clock";
 import { isPlaybackFinished } from "@/lib/player/playback-end";
@@ -76,6 +77,10 @@ export function usePlayerExit(params: {
     activeProfile?.id,
     snap.durationSec * finishRatio,
   );
+
+  // The question whether to leave holds the closePlayer of this film, which would note the place
+  // of the next one here.
+  useEffect(() => closeLeaveConfirm, [src.url]);
 
   const closePlayer = useCallback(async () => {
     await captureExitSnapshot();

@@ -1118,3 +1118,24 @@ test("official Back confirmation keeps cancellation, remembered preference and f
     await h.dispose();
   }
 });
+
+test("the question whether to leave goes when the same player gets another episode", async () => {
+  const h = harness();
+  const { usePlayerExit } = h.load("src/views/player/hooks/use-player-exit.ts");
+  function Probe({ url }: { url: string }) {
+    const src = { url, meta: { id: "show", name: "Show" } };
+    usePlayerExit({ src, snap: { status: "playing", durationSec: 3600 } });
+    return null;
+  }
+  const plays = (url: string) => React.act(() => h.root.render(jsx.jsx(Probe, { url })));
+  try {
+    await plays("fixture://one");
+    leave.openLeaveConfirm(() => {});
+    await plays("fixture://one");
+    assert.equal(leave.getLeaveConfirm().open, true);
+    await plays("fixture://two");
+    assert.equal(leave.getLeaveConfirm().open, false);
+  } finally {
+    await h.dispose();
+  }
+});
