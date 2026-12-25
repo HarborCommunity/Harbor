@@ -9,6 +9,7 @@ const { transferPrimaryNuvioProfile, markNuvioProfileUnlocked, clearNuvioSession
   await import("../src/lib/nuvio/nuvio-profiles.ts");
 const { loadNuvioState } = await import("../src/lib/nuvio/nuvio-client.ts");
 const { readCachedWatchedItems } = await import("../src/lib/nuvio/nuvio-sync.ts");
+const { isSecretKey } = await import("../src/lib/secret-store.ts");
 
 const quiet = (t: TestContext) => {
   for (const kind of ["error", "warn"] as const) t.mock.method(console, kind, () => {});
@@ -271,4 +272,40 @@ test("a PIN that is refused changes nothing in either history", async (t) => {
   assert.deepEqual([family.of(1), family.of(2)], before);
   assert.equal(family.lastWatched(1, "tt2"), time);
   assert.deepEqual([family.pin(1), family.pin(2)], ["1111", "2222"]);
+});
+
+test("PINs that cannot be read this time are waited for", async (t) => {
+  quiet(t);
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const pins = { one: "1111", two: "2222" };
+  const family = watchedByBoth(pins);
+  const later = async (job: Promise<unknown>) => {
+    let done = false;
+    void job.finally(() => (done = true));
+    while (!done) {
+      await new Promise(setImmediate);
+      t.mock.timers.tick(5000);
+    }
+    return job;
+  };
+  const change = () => transferPrimaryNuvioProfile(2, { sourcePin: pins.one, targetPin: pins.two });
+  family.answers = (_, command) => command !== "set_profile_pin";
+  assert.equal(await later(change()), false);
+  family.answers = () => true;
+  const isPins = (name: string) => name.startsWith("harbor.nuvio.exchange.pins.");
+  const [name] = Object.keys({ ...localStorage }).filter(isPins);
+  const kept = localStorage.getItem(name)!;
+  // As soon as it can be, it is moved to the file, and no report shows it.
+  assert.ok(isSecretKey(name));
+
+  localStorage.removeItem(name);
+  assert.equal(await later(change()), false);
+  assert.deepEqual([family.names, family.pin(1)], [{ 1: "Two", 2: "One" }, "1111"]);
+  localStorage.setItem(name, kept);
+  // The first change is finished. Another one would need the PINs the other way round.
+  assert.equal(await later(change()), false);
+  assert.deepEqual(
+    [family.names, family.pin(1), family.pin(2)],
+    [{ 1: "Two", 2: "One" }, "2222", "1111"],
+  );
 });

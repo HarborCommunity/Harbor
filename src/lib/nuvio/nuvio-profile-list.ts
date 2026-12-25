@@ -15,6 +15,7 @@ import {
 import { clearNuvioSlot } from "./nuvio-slot";
 import { fetchNuvioAddons } from "./nuvio-sync";
 import type { NuvioProfile, ProfilePushPayload } from "./nuvio-types";
+import { unfinished } from "./nuvio-unfinished";
 
 export const MAX_NUVIO_PROFILES = 6;
 
@@ -122,23 +123,42 @@ function withLocalPicture(profile: NuvioProfile): NuvioProfile {
   return local ? { ...profile, avatar_url: local } : profile;
 }
 
-/** Shows a list, and lets go of what this PC keeps for a profile that is not in it any more. */
-function show(profiles: NuvioProfile[]): void {
+/** Whether the account gave the row an id yet. */
+const isKnown = ({ id }: NuvioProfile) => Boolean(id) && !id.startsWith("temp-");
+
+/** The places whose profile was removed, also when somebody new has the place since. */
+export function leftPlaces(before: NuvioProfile[], profiles: NuvioProfile[]): number[] {
+  // Nobody at all is no answer.
+  if (profiles.length === 0) return [];
+  return before
+    .filter((was) => {
+      const now = profiles.find((p) => p.profile_index === was.profile_index);
+      return !now || (isKnown(was) && isKnown(now) && was.id !== now.id);
+    })
+    .map((was) => was.profile_index);
+}
+
+/**
+ * Shows a list, and lets go of what this PC keeps for a profile that is not in it any more.
+ * `others` are the places where somebody else may be now.
+ */
+function show(profiles: NuvioProfile[], others: number[] = []): void {
   const before = loadNuvioState();
   const at = (place: number) => (p: NuvioProfile) => p.profile_index === place;
   const was = before.profiles.find(at(before.activeProfileIndex));
   const open = profiles.find(at(before.activeProfileIndex)) ?? profiles[0];
   const activeProfileIndex = open?.profile_index ?? 1;
   updateNuvioState({ profiles, activeProfileIndex });
-  // Nobody at all is no answer.
-  for (const { profile_index } of profiles.length > 0 ? before.profiles : [])
-    if (!profiles.some(at(profile_index))) clearNuvioSlot(profile_index);
+  for (const place of leftPlaces(before.profiles, profiles)) clearNuvioSlot(place);
   tell("harbor:nuvio-profiles-updated", profiles);
   const another = activeProfileIndex !== before.activeProfileIndex;
   if (another || was?.uses_primary_addons !== open?.uses_primary_addons) {
     tell("harbor:nuvio-profile-changed");
     readAddonsOf(activeProfileIndex);
   }
+  // Nobody chose who is open now, so a PIN is asked as at the start.
+  const stays = was && !others.includes(before.activeProfileIndex);
+  if (!stays && open?.pin_enabled) tell("harbor:nuvio-profile-took-over");
 }
 
 /**
@@ -150,7 +170,9 @@ export async function pullNuvioProfiles(): Promise<void> {
   if (line.account === account && line.waiting.length > 0) return;
   const before = changes;
   const profiles = await askNuvioProfiles(account);
-  if (profiles && changes === before) show(profiles.map(withLocalPicture));
+  if (!profiles || changes !== before) return;
+  const others = unfinished.hear(profiles);
+  show(profiles.map(withLocalPicture), others);
 }
 
 /** What the account is told of a profile. It has no place for a picture that lives on this PC. */
@@ -208,8 +230,10 @@ export async function changeNuvioProfiles(
     const now = await askNuvioProfiles(account);
     mine.waiting.shift();
     if (getNuvioAccountId() === account) {
-      mine.held = now?.map(withLocalPicture) ?? (changed ?? nothing)(mine.held);
-      show(seen(mine));
+      const held = now ?? (changed ?? nothing)(mine.held);
+      const others = unfinished.hear(held);
+      mine.held = now ? now.map(withLocalPicture) : held;
+      show(seen(mine), others);
     }
     return changed !== null;
   });

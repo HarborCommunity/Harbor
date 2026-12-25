@@ -21,12 +21,14 @@ import {
 import {
   askNuvioProfiles,
   changeNuvioProfiles,
+  leftPlaces,
   localPictureOf,
   saveNuvioProfiles,
   type ProfilesChange,
 } from "./nuvio-profile-list";
 import {
   changeNuvioSessionPlaces,
+  forgetWhoOpenedNuvio,
   knownNuvioPin,
   nuvioKidOf,
   verifyNuvioPin,
@@ -42,6 +44,14 @@ import {
 } from "./nuvio-sync";
 import type { NuvioProfile } from "./nuvio-types";
 import { unfinished } from "./nuvio-unfinished";
+import {
+  flushSecrets,
+  getSecret,
+  NUVIO_EXCHANGE_PINS_PREFIX,
+  secretsDurable,
+  secretsInNativeStore,
+  setSecret,
+} from "@/lib/secret-store";
 
 type Pair<T> = [T, T];
 
@@ -72,18 +82,19 @@ const exchangeOf =
       return p;
     });
 
-/** What is needed to finish, about who was at place 1 and who was at the other one, in this order. */
-type Note = {
-  place: number;
-  people: Pair<NuvioProfile>;
-  /** The account changes a PIN only for somebody who knows it. They go with the note. */
-  pins: Pair<string | null>;
+/** Who was at place 1 and who was at the other one, in this order. */
+type Two = { place: number; people: Pair<NuvioProfile> };
+
+/** What is needed to finish, about the two as they were before. */
+type Note = Two & {
   histories: Pair<NuvioHistoryOf>;
   /** Whether they have changed places in what this PC keeps, and in the account as last heard. */
   here: boolean;
   there: boolean | "asked";
   /** Whether a PIN may be at the wrong place, also because another device changed theirs back. */
   pinsMoved?: boolean;
+  /** Whether the PINs are where they belong now that the names have changed places. */
+  pinsFit?: boolean;
   /** What was watched later than this is nobody's but the person's who is at that place. */
   until: number;
 };
@@ -101,60 +112,80 @@ function readNote(account: string | null): Note | null {
 const keep = (account: string, note: Note) =>
   localStorage.setItem(nameOf(account), JSON.stringify(note));
 
+/** The account changes a PIN only for somebody who knows it, so they are kept until the end. */
+type Pins = Pair<string | null>;
+const pinsOf = (account: string) => `${NUVIO_EXCHANGE_PINS_PREFIX}.${account}`;
+
+function readPins(account: string, { people }: Note): Pins | null {
+  if (!people.some((person) => person.pin_enabled)) return [null, null];
+  return JSON.parse(getSecret(pinsOf(account)) ?? "null");
+}
+
+/** Whether they are where the next start finds them. */
+async function keepPins(account: string, pins: Pins | null): Promise<boolean> {
+  setSecret(pinsOf(account), pins && JSON.stringify(pins));
+  await flushSecrets();
+  return secretsInNativeStore() ? secretsDurable() : getSecret(pinsOf(account)) !== null;
+}
+
 const at = (profiles: NuvioProfile[], place: number) =>
   profiles.find((p) => p.profile_index === place);
 
 /** The two rows as they are now. A row that was made since belongs to somebody else. */
-const rowsOf = ({ place, people }: Note, profiles: NuvioProfile[]) =>
+const rowsOf = ({ place, people }: Two, profiles: NuvioProfile[]) =>
   [1, place].map((where, i) => {
     const row = at(profiles, where);
     return row?.id === people[i].id ? row : undefined;
   });
 
 const LOOKS = ["name", "avatar_color_hex", "avatar_id", "avatar_url"] as const;
+/** The account knows nothing of a picture that is only on this PC. */
+const lookOf = (person: NuvioProfile, look: (typeof LOOKS)[number]) =>
+  (look === "avatar_url" ? person[look]?.match(/^https?:.*/)?.[0] : person[look]) || null;
 const likeness = (row: NuvioProfile | undefined, person: NuvioProfile) =>
-  row ? LOOKS.filter((look) => (row[look] || null) === (person[look] || null)).length : 0;
+  row ? LOOKS.filter((look) => lookOf(row, look) === lookOf(person, look)).length : 0;
 
 /** Whether the two are in each other's place in a list; `otherwise` when their looks do not say. */
-function changedPlaces(note: Note, profiles: NuvioProfile[], otherwise: boolean): boolean {
-  const [first, second] = rowsOf(note, profiles);
-  const [one, two] = note.people;
+function changedPlaces(of: Two, profiles: NuvioProfile[], otherwise: boolean): boolean {
+  const [first, second] = rowsOf(of, profiles);
+  const [one, two] = of.people;
   const asBefore = likeness(first, one) + likeness(second, two);
   const changed = likeness(first, two) + likeness(second, one);
   return changed === asBefore ? otherwise : changed > asBefore;
 }
 
 /** They change places in what this PC keeps. `false` when the storage has no room for it. */
-function moveHere(
-  account: string,
-  note: Note,
-  changed: boolean,
-  shown: ProfilesChange = (profiles) => profiles,
-): boolean {
-  if (note.here === changed) return true;
-  const { place } = note;
+function changeHere(two: Two, shown: ProfilesChange, writeDown = () => {}): boolean {
+  const { place } = two;
   const kept = changeOfNuvioSlots(1, place);
   try {
     kept.move();
-    keep(account, { ...note, here: changed });
+    writeDown();
   } catch (err) {
     console.error("[nuvio] this PC has no room to let two profiles change places", err);
     kept.undo();
     return false;
   }
-  note.here = changed;
   // Neither of them is a child: one was the first profile, and a child cannot become it.
   for (const where of [1, place]) localStorage.removeItem(`harbor.nuvio.kid.${where}`);
   changeNuvioSessionPlaces(1, place);
   const { profiles, activeProfileIndex } = loadNuvioState();
   const list = shown(profiles);
   // Somebody new has one of the places: what is there now belongs to the one who had it before.
-  rowsOf(note, list).forEach((row, i) => row ?? clearNuvioSlot([1, place][i]));
+  rowsOf(two, list).forEach((row, i) => row ?? clearNuvioSlot([1, place][i]));
   updateNuvioState({
     profiles: list,
     activeProfileIndex: { 1: place, [place]: 1 }[activeProfileIndex] ?? activeProfileIndex,
   });
   return true;
+}
+
+/** The same for two with a note: they are where it says from now on. */
+function moveHere(account: string, note: Note, changed: boolean, shown: ProfilesChange): boolean {
+  if (note.here === changed) return true;
+  const moved = changeHere(note, shown, () => keep(account, { ...note, here: changed }));
+  if (moved) note.here = changed;
+  return moved;
 }
 
 function tellEverybody(): void {
@@ -168,16 +199,45 @@ function tellEverybody(): void {
     window.dispatchEvent(new CustomEvent(event));
 }
 
-/** Whoever is shown at a place finds what is their own there, whichever answer shows them. */
-function followTheNames(): void {
-  const account = getNuvioAccountId();
-  const note = readNote(account);
-  if (!account || !note) return;
-  const changed = changedPlaces(note, loadNuvioState().profiles, note.here);
-  if (changed !== note.here && moveHere(account, note, changed)) tellEverybody();
+/**
+ * Two who changed places on another device, where nobody could write a note for this one. Gives back
+ * the places where it is not sure who is there.
+ */
+function followAnotherDevice(before: NuvioProfile[], profiles: NuvioProfile[]): number[] {
+  const unsure = new Set<number>();
+  const one = at(before, 1);
+  for (const two of one ? before.filter((p) => p !== one) : []) {
+    const both: Two = { place: two.profile_index, people: [one!, two] };
+    if (!changedPlaces(both, profiles, false)) continue;
+    const sure = rowsOf(both, profiles).every(
+      (row, i) => !row || likeness(row, both.people[1 - i]) === LOOKS.length,
+    );
+    if (sure && changeHere(both, () => profiles)) {
+      tellEverybody();
+      break;
+    }
+    // Somebody has another name as well, or there is no room.
+    unsure.add(1).add(both.place);
+  }
+  return [...unsure];
 }
-if (typeof window !== "undefined")
-  window.addEventListener("harbor:nuvio-profiles-updated", followTheNames);
+
+/** Whoever is at a place finds what is their own there, whichever answer of the account says so. */
+function hear(profiles: NuvioProfile[]): number[] {
+  const account = getNuvioAccountId();
+  if (!account) return [];
+  const before = loadNuvioState().profiles;
+  const note = readNote(account);
+  const others: number[] = [];
+  if (note) {
+    const changed = changedPlaces(note, profiles, note.here);
+    if (changed !== note.here && moveHere(account, note, changed, () => profiles)) tellEverybody();
+  } else others.push(...followAnotherDevice(before, profiles));
+  others.push(...leftPlaces(before, profiles));
+  // No PIN from before counts there.
+  others.forEach(forgetWhoOpenedNuvio);
+  return others;
+}
 
 /** A command about a PIN: whether the account took it, and what it said. It throws without an answer. */
 async function askAboutPin(name: string, body: object, account: string) {
@@ -234,6 +294,9 @@ type Settled = { changed: boolean; names: ProfilesChange };
 async function settle(account: string): Promise<Settled | null> {
   const note = readNote(account);
   if (!note) return null;
+  const pins = readPins(account, note);
+  // The file with them could not be read this time. The next start tries again.
+  if (!pins && !secretsInNativeStore()) return null;
   const held = await askNuvioProfiles(account);
   if (!held?.length) return null;
   const changed = changedPlaces(note, held, note.there !== false);
@@ -251,18 +314,25 @@ async function settle(account: string): Promise<Settled | null> {
 
   const rows = rowsOf(note, held);
   const who = changed ? [1, 0] : [0, 1];
+  const goBack = () => saveNuvioProfiles(held, exchangeOf(rows, note.people[1]), account);
+  // Nobody knows the PINs any more: the names go back to them, unless they went along already.
+  if (!pins && changed && !note.pinsFit && rows.every(Boolean)) {
+    await goBack();
+    return null;
+  }
   // One is set before the other one is taken away: a refusal then finds both as they were.
-  for (const i of note.pins[who[0]] ? [0, 1] : [1, 0]) {
-    const [row, own, others] = [rows[i], note.pins[who[i]], note.pins[who[1 - i]]];
+  for (const i of !pins ? [] : pins[who[0]] ? [0, 1] : [1, 0]) {
+    const [row, own, others] = [rows[i], pins![who[i]], pins![who[1 - i]]];
     const wrong = own ? others !== null || !row?.pin_enabled : row?.pin_enabled;
     if (!row || !note.pinsMoved || own === others || !wrong) continue;
     const answer = await changePin(account, row.profile_index, own, others);
     if (answer === "done") continue;
     // Then they go back, and the next look at the account finds them as before.
-    if (answer === "refused" && changed)
-      await saveNuvioProfiles(held, exchangeOf(rows, note.people[1]), account);
+    if (answer === "refused" && changed) await goBack();
     return null;
   }
+  note.pinsFit = changed;
+  keep(account, note);
   const settled = await settleNuvioHistories(
     rows.map((row, i) => ({
       slot: row?.profile_index,
@@ -274,6 +344,7 @@ async function settle(account: string): Promise<Settled | null> {
   );
   if (!settled) return null;
   localStorage.removeItem(nameOf(account));
+  await keepPins(account, null);
   return { changed, names };
 }
 
@@ -303,13 +374,18 @@ async function inOrder(job: (account: string) => Promise<ProfilesChange | null>)
 }
 
 Object.assign(unfinished, {
-  waits: (account: string) => running === 0 && readNote(account) !== null,
+  hear,
+  // PINs without a note are left when Harbor was closed right after the note went.
+  waits: (account: string) =>
+    running === 0 && (readNote(account) !== null || getSecret(pinsOf(account)) !== null),
   // Who is where is not known, so what somebody watches could be sent to the other one.
   holdsBack: (account: string) => running > 0 || readNote(account)?.there === "asked",
   finish: () =>
-    inOrder(async (account) =>
-      readNote(account) ? ((await settle(account))?.names ?? null) : nothing,
-    ),
+    inOrder(async (account) => {
+      if (readNote(account)) return (await settle(account))?.names ?? null;
+      await keepPins(account, null);
+      return nothing;
+    }),
 });
 
 /**
@@ -381,7 +457,6 @@ async function exchange(
   const note: Note = {
     place,
     people,
-    pins: pins as Note["pins"],
     histories: histories.map(({ note }) => note) as Note["histories"],
     here: false,
     there: false,
@@ -391,6 +466,11 @@ async function exchange(
     keep(account, note);
   } catch {
     return stop("this PC has no room for the note");
+  }
+  if (pins.some(Boolean) && !(await keepPins(account, pins as Pins))) {
+    localStorage.removeItem(nameOf(account));
+    await keepPins(account, null);
+    return stop("this PC could not keep the PINs");
   }
 
   const later = (until: number) => {

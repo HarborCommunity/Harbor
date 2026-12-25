@@ -41,6 +41,7 @@ async function withTwoProfiles(
         "src/lib/profiles.tsx",
         quietImports({
           "./active-profile-id": evaluateModule("src/lib/active-profile-id.ts", {}),
+          "./durable-store": evaluateModule("src/lib/durable-store.ts", quietImports({})),
           "./nuvio/nuvio-client": { loadNuvioState: () => ({ profiles: [] }) },
           "./secret-store": {
             getAllSecrets: () => Object.fromEntries(secrets),

@@ -6,8 +6,11 @@ import { SETTINGS_SECRETS_PREFIX } from "./settings/secret-fields";
 export const IPTV_CREDENTIALS_KEY = "harbor.iptv.credentials.v1";
 // Mirror of each harbor.auth.<profile> Stremio session, kept by stremio-session.ts; never exported in backups.
 export const STREMIO_SESSION_SECRET_PREFIX = "harbor.stremio.session.v1";
+// The PINs of two Nuvio profiles that are changing places, until they have; never exported in backups.
+export const NUVIO_EXCHANGE_PINS_PREFIX = "harbor.nuvio.exchange.pins.v1";
 
 const SECRET_PREFIXES = [
+  NUVIO_EXCHANGE_PINS_PREFIX,
   STREMIO_SESSION_SECRET_PREFIX,
   "harbor.lastfm.v1",
   "harbor.sports.api-sports.v1",

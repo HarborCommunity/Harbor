@@ -40,7 +40,8 @@ import {
   reconcileNuvioWatched,
 } from "./nuvio-sync";
 import { recordNuvioAddons } from "./nuvio-addon-registry";
-import { nuvioAccountInNames, removeNames } from "./nuvio-slot";
+import { nuvioAccountInNames } from "./nuvio-slot";
+import { removeNames } from "@/lib/durable-store";
 import { clearCachedPlaybackItems } from "./nuvio-playback";
 import { clearAllNuvioLocalCw } from "@/lib/local-cw";
 import { clearAllNuvioResume } from "@/lib/resume";
