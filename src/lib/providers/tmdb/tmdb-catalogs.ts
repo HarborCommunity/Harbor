@@ -64,8 +64,10 @@ async function movieMetas(
   key: string,
   path: string,
   params: Record<string, string>,
+  throwOnFailure = false,
 ): Promise<Meta[]> {
   const data = await get<Page<RawMovie>>(key, path, params);
+  if (throwOnFailure && !Array.isArray(data?.results)) throw new Error("Catalog unavailable");
   const results = data?.results ?? [];
   const english = await englishNameMap(key, path, params, results);
   const translate = loadStoredSettings().translateTitles;
@@ -78,8 +80,10 @@ async function seriesMetas(
   key: string,
   path: string,
   params: Record<string, string>,
+  throwOnFailure = false,
 ): Promise<Meta[]> {
   const data = await get<Page<RawSeries>>(key, path, params);
+  if (throwOnFailure && !Array.isArray(data?.results)) throw new Error("Catalog unavailable");
   const results = data?.results ?? [];
   const english = await englishNameMap(key, path, params, results);
   const translate = loadStoredSettings().translateTitles;
@@ -137,6 +141,7 @@ export async function tmdbTrending(
   type: "movie" | "tv",
   window: "day" | "week" = "week",
   page = 1,
+  throwOnFailure = false,
 ): Promise<Meta[]> {
   const lang = titleRequestLanguage();
   const path = `trending/${type}/${window}`;
@@ -144,13 +149,16 @@ export async function tmdbTrending(
     page: String(page),
     ...(lang ? { language: lang } : {}),
   };
-  return type === "movie" ? movieMetas(key, path, params) : seriesMetas(key, path, params);
+  return type === "movie"
+    ? movieMetas(key, path, params, throwOnFailure)
+    : seriesMetas(key, path, params, throwOnFailure);
 }
 
 export async function tmdbDiscover(
   key: string,
   type: "movie" | "tv",
   params: Record<string, string>,
+  throwOnFailure = false,
 ): Promise<Meta[]> {
   if (!key) return [];
   const lang = titleRequestLanguage();
@@ -160,8 +168,8 @@ export async function tmdbDiscover(
     ...(lang ? { language: lang } : {}),
   };
   return type === "movie"
-    ? movieMetas(key, path, requestParams)
-    : seriesMetas(key, path, requestParams);
+    ? movieMetas(key, path, requestParams, throwOnFailure)
+    : seriesMetas(key, path, requestParams, throwOnFailure);
 }
 
 export async function tmdbSearchMovie(

@@ -77,6 +77,24 @@ const androidConnect: Record<string, string> = {
   Linked: "Привязано",
   "Connection failed": "Ошибка подключения",
   Unlink: "Отвязать",
+  "That code did not match. Check it and try again.":
+    "Код не совпал. Проверьте его и попробуйте ещё раз.",
+  "That code has expired. Start again for a new one.":
+    "Срок действия кода истёк. Начните заново, чтобы получить новый.",
+  "That Harbor already trusts this device. Forget it there, then pair again.":
+    "Этот Harbor уже доверяет данному устройству. Удалите его там и выполните сопряжение снова.",
+  "That Harbor is already pairing with something else. Try again in a few minutes.":
+    "Этот Harbor уже выполняет сопряжение с другим устройством. Повторите попытку через несколько минут.",
+  "The connection to that Harbor was lost. Keep both awake and on the same network.":
+    "Соединение с этим Harbor потеряно. Оставьте оба устройства включёнными и в одной сети.",
+  "That Harbor did not answer.": "Этот Harbor не ответил.",
+  "Could not reach that Harbor. Check the address and that both are on the same network.":
+    "Не удалось связаться с этим Harbor. Проверьте адрес и то, что оба устройства в одной сети.",
+  "Update Harbor on the other device first.": "Сначала обновите Harbor на другом устройстве.",
+  "A different Harbor answered. Scan again before pairing.":
+    "Ответил другой Harbor. Повторите поиск перед сопряжением.",
+  "Pairing is switched off on that Harbor.": "На этом Harbor сопряжение выключено.",
+  "That Harbor refused to pair.": "Этот Harbor отклонил сопряжение.",
 };
 
 export default androidConnect;

@@ -3,8 +3,11 @@ const accountSync: Record<string, string> = {
   "The same Harbor on every device you sign in on.":
     "O mesmo Harbor em cada dispositivo em que você entrar.",
   "Sync this device": "Sincronizar este dispositivo",
-  "Keeps profiles, lists, reading progress and settings the same on all your devices. Passwords, API keys, service sign-ins and profile PINs never leave this device.":
-    "Mantém perfis, listas, progresso de leitura e configurações iguais em todos os seus dispositivos. Senhas, chaves de API, logins de serviços e PINs de perfil nunca saem deste dispositivo.",
+  "Keeps profiles, lists, reading progress and settings the same on all your devices. Passwords, debrid and AI keys, service sign-ins and profile PINs never leave this device.":
+    "Mantém perfis, listas, progresso de leitura e configurações iguais em todos os seus dispositivos. Senhas, chaves de debrid e de IA, logins de serviços e PINs de perfil nunca saem deste dispositivo.",
+  "Sync API keys": "Sincronizar chaves de API",
+  "Shares your keys for TMDB, ratings, subtitles and similar services with your other devices through your Harbor account. Turning this off removes them from the account, not from your devices.":
+    "Compartilha suas chaves do TMDB, de avaliações, de legendas e de serviços parecidos com seus outros dispositivos pela sua conta Harbor. Ao desativar, elas são removidas da conta, não dos seus dispositivos.",
   "devices.syncPairings": "Parear meus dispositivos automaticamente",
   "devices.syncPairingsHint":
     "Dispositivos conectados à sua conta Harbor se pareiam entre si. Eles se conectam quando estão na mesma rede.",
@@ -46,6 +49,7 @@ const accountSync: Record<string, string> = {
   "Some lists are too long to sync. They stay on this device.":
     "Algumas listas são longas demais para sincronizar. Elas ficam neste dispositivo.",
   "Pair my devices automatically": "Parear meus dispositivos automaticamente",
+  "devices.unpaired": "Não está mais pareado. Esqueça-o e pareie novamente.",
   "devices.connectionsOff": "Conexões desativadas",
   "devices.accountPaired": "Pareado pela sua conta Harbor",
   "devices.accountPairedOn": "Pareado pela sua conta Harbor em {date}",

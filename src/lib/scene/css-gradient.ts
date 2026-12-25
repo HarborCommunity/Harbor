@@ -136,6 +136,37 @@ export function backgroundLayers(value: string, width: number, height: number) {
     });
 }
 
+/** The same colour, fully see-through. */
+export function clearOf(color: string) {
+  const legacy = /^rgba?\(([^,()]+),([^,()]+),([^,()]+)(?:,[^,()]+)?\)$/.exec(color);
+  if (legacy)
+    return `rgba(${legacy
+      .slice(1, 4)
+      .map((n) => n.trim())
+      .join(", ")}, 0)`;
+  const hex = /^#(?:([a-f\d]{3})[a-f\d]?|([a-f\d]{6})(?:[a-f\d]{2})?)$/i.exec(color);
+  if (hex) return hex[1] ? `#${hex[1]}0` : `#${hex[2]}00`;
+  const modern = /^([\w-]+)\(([^/()]+)(?:\/[^/()]+)?\)$/.exec(color);
+  return modern ? `${modern[1]}(${modern[2].trim()} / 0)` : "transparent";
+}
+
+const CLEAR = /^(?:transparent|rgba\(0, ?0, ?0, ?0\))$/;
+
+// CSS fades a colour straight to nothing. A canvas mixes the channels too, so "transparent",
+// which is black, would drag a light colour through grey on the way.
+export function addStops(
+  gradient: Pick<CanvasGradient, "addColorStop">,
+  stops: readonly { color: string; at: number }[],
+) {
+  stops.forEach((stop, i) => {
+    if (!CLEAR.test(stop.color)) return gradient.addColorStop(stop.at, stop.color);
+    const before = stops[i - 1] && clearOf(stops[i - 1].color);
+    const after = stops[i + 1] && clearOf(stops[i + 1].color);
+    gradient.addColorStop(stop.at, before ?? after ?? stop.color);
+    if (before && after && before !== after) gradient.addColorStop(stop.at, after);
+  });
+}
+
 export function paintBackground(
   c: CanvasRenderingContext2D,
   layers: ReturnType<typeof backgroundLayers>,
@@ -156,7 +187,7 @@ export function paintBackground(
     } else {
       gradient = c.createLinearGradient(x + layer.x0, y + layer.y0, x + layer.x1, y + layer.y1);
     }
-    for (const stop of layer.stops) gradient.addColorStop(stop.at, stop.color);
+    addStops(gradient, layer.stops);
     c.fillStyle = gradient;
     if (layer.type === "radial") {
       // Gradient edge stops extend outside the ellipse.

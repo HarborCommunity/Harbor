@@ -3,8 +3,11 @@ const accountSync: Record<string, string> = {
   "The same Harbor on every device you sign in on.":
     "Один и тот же Harbor на каждом устройстве, где вы вошли.",
   "Sync this device": "Синхронизировать это устройство",
-  "Keeps profiles, lists, reading progress and settings the same on all your devices. Passwords, API keys, service sign-ins and profile PINs never leave this device.":
-    "Профили, списки, прогресс чтения и настройки одинаковы на всех ваших устройствах. Пароли, ключи API, входы в сервисы и PIN-коды профилей никогда не покидают это устройство.",
+  "Keeps profiles, lists, reading progress and settings the same on all your devices. Passwords, debrid and AI keys, service sign-ins and profile PINs never leave this device.":
+    "Поддерживает одинаковые профили, списки, прогресс чтения и настройки на всех ваших устройствах. Пароли, ключи debrid и ИИ, входы в сервисы и PIN-коды профилей никогда не покидают это устройство.",
+  "Sync API keys": "Синхронизировать ключи API",
+  "Shares your keys for TMDB, ratings, subtitles and similar services with your other devices through your Harbor account. Turning this off removes them from the account, not from your devices.":
+    "Передаёт ваши ключи TMDB, рейтингов, субтитров и подобных сервисов на другие ваши устройства через аккаунт Harbor. При отключении они удаляются из аккаунта, но остаются на устройствах.",
   "devices.syncPairings": "Связывать мои устройства автоматически",
   "devices.syncPairingsHint":
     "Устройства, вошедшие в ваш аккаунт Harbor, связываются друг с другом. Они подключаются, когда находятся в одной сети.",
@@ -46,6 +49,7 @@ const accountSync: Record<string, string> = {
   "Some lists are too long to sync. They stay on this device.":
     "Некоторые списки слишком длинные для синхронизации. Они остаются на этом устройстве.",
   "Pair my devices automatically": "Связывать мои устройства автоматически",
+  "devices.unpaired": "Больше не сопряжено. Забудьте его и выполните сопряжение снова.",
   "devices.connectionsOff": "Подключения выключены",
   "devices.accountPaired": "Связано через ваш аккаунт Harbor",
   "devices.accountPairedOn": "Связано через ваш аккаунт Harbor {date}",

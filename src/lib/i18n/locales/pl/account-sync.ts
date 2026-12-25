@@ -3,8 +3,11 @@ const accountSync: Record<string, string> = {
   "The same Harbor on every device you sign in on.":
     "Ten sam Harbor na każdym urządzeniu, na którym się zalogujesz.",
   "Sync this device": "Synchronizuj to urządzenie",
-  "Keeps profiles, lists, reading progress and settings the same on all your devices. Passwords, API keys, service sign-ins and profile PINs never leave this device.":
-    "Utrzymuje te same profile, listy, postęp czytania i ustawienia na wszystkich urządzeniach. Hasła, klucze API, logowania do usług i kody PIN profili nigdy nie opuszczają tego urządzenia.",
+  "Keeps profiles, lists, reading progress and settings the same on all your devices. Passwords, debrid and AI keys, service sign-ins and profile PINs never leave this device.":
+    "Utrzymuje te same profile, listy, postępy czytania i ustawienia na wszystkich urządzeniach. Hasła, klucze debrid i AI, logowania do usług i kody PIN profili nigdy nie opuszczają tego urządzenia.",
+  "Sync API keys": "Synchronizuj klucze API",
+  "Shares your keys for TMDB, ratings, subtitles and similar services with your other devices through your Harbor account. Turning this off removes them from the account, not from your devices.":
+    "Udostępnia Twoje klucze do TMDB, ocen, napisów i podobnych usług pozostałym urządzeniom przez konto Harbor. Wyłączenie usuwa je z konta, ale nie z urządzeń.",
   "devices.syncPairings": "Paruj moje urządzenia automatycznie",
   "devices.syncPairingsHint":
     "Urządzenia zalogowane na Twoje konto Harbor parują się ze sobą. Łączą się, gdy są w tej samej sieci.",
@@ -46,6 +49,7 @@ const accountSync: Record<string, string> = {
   "Some lists are too long to sync. They stay on this device.":
     "Niektóre listy są zbyt długie do synchronizacji. Pozostają na tym urządzeniu.",
   "Pair my devices automatically": "Paruj moje urządzenia automatycznie",
+  "devices.unpaired": "Urządzenie nie jest już sparowane. Zapomnij je, a potem sparuj ponownie.",
   "devices.connectionsOff": "Połączenia są wyłączone",
   "devices.accountPaired": "Sparowano przez Twoje konto Harbor",
   "devices.accountPairedOn": "Sparowano przez Twoje konto Harbor {date}",

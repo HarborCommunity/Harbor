@@ -74,6 +74,23 @@ const androidConnect: Record<string, string> = {
   Linked: "مرتبط",
   "Connection failed": "فشل الاتصال",
   Unlink: "إلغاء الربط",
+  "That code did not match. Check it and try again.": "الرمز غير مطابق. تحقق منه وحاول مجددًا.",
+  "That code has expired. Start again for a new one.":
+    "انتهت صلاحية الرمز. ابدأ من جديد للحصول على رمز آخر.",
+  "That Harbor already trusts this device. Forget it there, then pair again.":
+    "يثق Harbor ذاك بهذا الجهاز بالفعل. أزله من هناك ثم اقرنه مجددًا.",
+  "That Harbor is already pairing with something else. Try again in a few minutes.":
+    "يقترن Harbor ذاك بجهاز آخر حاليًا. حاول مجددًا بعد بضع دقائق.",
+  "The connection to that Harbor was lost. Keep both awake and on the same network.":
+    "انقطع الاتصال بـ Harbor ذاك. أبقِ الجهازين قيد التشغيل وعلى الشبكة نفسها.",
+  "That Harbor did not answer.": "لم يستجب Harbor ذاك.",
+  "Could not reach that Harbor. Check the address and that both are on the same network.":
+    "تعذر الوصول إلى Harbor ذاك. تحقق من العنوان ومن أن الجهازين على الشبكة نفسها.",
+  "Update Harbor on the other device first.": "حدّث Harbor على الجهاز الآخر أولًا.",
+  "A different Harbor answered. Scan again before pairing.":
+    "استجاب Harbor مختلف. ابحث مجددًا قبل الاقتران.",
+  "Pairing is switched off on that Harbor.": "الاقتران متوقف على Harbor ذاك.",
+  "That Harbor refused to pair.": "رفض Harbor ذاك الاقتران.",
 };
 
 export default androidConnect;

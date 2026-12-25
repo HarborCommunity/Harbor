@@ -55,6 +55,7 @@ test("paginated shelves persist data without the live callback", async () => {
 test("Big Picture drops old shelves immediately when policy or authentication changes", async () => {
   const settings = { hideContent: { adult: false } };
   let authKey = "first";
+  let offline = false;
   const keys: string[] = [];
   const snapshot = { rows: [{ key: "startup", metas: [] }], hero: [] };
   const h = hookHarness("src/views/big-picture/use-bp-catalog.ts", "useBpCatalog", {
@@ -63,7 +64,10 @@ test("Big Picture drops old shelves immediately when policy or authentication ch
     "@/lib/auth": { useAuth: () => ({ authKey }) },
     "@/lib/settings": { useSettings: () => ({ settings }) },
     "@/views/home/home-rows": {
-      buildCinemetaRows: async () => ({ rows: [{ key: "live", metas: [] }], hero: [] }),
+      buildCinemetaRows: async () => {
+        if (offline) throw new Error("offline");
+        return { rows: [{ key: "live", metas: [] }], hero: [] };
+      },
       mergeRows: (rows: unknown[]) => rows,
     },
     "@/views/anime": {},
@@ -89,8 +93,19 @@ test("Big Picture drops old shelves immediately when policy or authentication ch
   assert.notEqual(keys[0], keys[1]);
   await flushPromises();
   assert.equal(h.render().rows[0].key, "live");
+  offline = true;
   authKey = "second";
   assert.deepEqual(h.render().rows, []);
   assert.equal(keys[1], keys[2]);
+  await flushPromises();
+  const failure = h.render();
+  assert.equal(failure.failed, true);
+  assert.equal(failure.loading, false);
+  offline = false;
+  failure.retry();
+  h.render();
+  await flushPromises();
+  assert.equal(h.render().rows[0].key, "live");
+  assert.equal(h.render().failed, false);
   h.unmount();
 });

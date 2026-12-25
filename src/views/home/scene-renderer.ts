@@ -2558,6 +2558,9 @@ export async function mountScene(
         destroy(true);
         return;
       }
+      // A parked scene is dropped once enough other pages have opened, and Back
+      // then builds a new one, which needs the row and title.
+      if (catalogSurface && entered && rows.length) remember();
       parked = true;
       // A decode may finish while detached. Ignore its callback and
       // resolve the latest art once on return, even on a cache hit.

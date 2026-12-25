@@ -78,6 +78,23 @@ const androidConnect: Record<string, string> = {
   Linked: "Tertaut",
   "Connection failed": "Koneksi gagal",
   Unlink: "Putuskan tautan",
+  "That code did not match. Check it and try again.": "Kode tidak cocok. Periksa lalu coba lagi.",
+  "That code has expired. Start again for a new one.":
+    "Kode sudah kedaluwarsa. Mulai lagi untuk mendapatkan yang baru.",
+  "That Harbor already trusts this device. Forget it there, then pair again.":
+    "Harbor itu sudah memercayai perangkat ini. Lupakan di sana, lalu pasangkan lagi.",
+  "That Harbor is already pairing with something else. Try again in a few minutes.":
+    "Harbor itu sedang dipasangkan dengan perangkat lain. Coba lagi beberapa menit lagi.",
+  "The connection to that Harbor was lost. Keep both awake and on the same network.":
+    "Koneksi ke Harbor itu terputus. Pastikan keduanya menyala dan di jaringan yang sama.",
+  "That Harbor did not answer.": "Harbor itu tidak merespons.",
+  "Could not reach that Harbor. Check the address and that both are on the same network.":
+    "Tidak dapat menjangkau Harbor itu. Periksa alamatnya dan pastikan keduanya di jaringan yang sama.",
+  "Update Harbor on the other device first.": "Perbarui Harbor di perangkat lain terlebih dahulu.",
+  "A different Harbor answered. Scan again before pairing.":
+    "Harbor lain yang merespons. Pindai lagi sebelum memasangkan.",
+  "Pairing is switched off on that Harbor.": "Pemasangan dimatikan di Harbor itu.",
+  "That Harbor refused to pair.": "Harbor itu menolak pemasangan.",
 };
 
 export default androidConnect;

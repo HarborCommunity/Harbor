@@ -1,3 +1,4 @@
+import { confirmCatalogReset } from "@/components/catalog/customize-bar";
 import { catalogRuns } from "@/components/catalog/catalog-runs";
 import { initialAnimeRows, loadAnimeRows } from "@/views/anime/load-anime-rows";
 import { CatalogScene, type CatalogRow } from "@/components/catalog/catalog-rows";
@@ -597,7 +598,7 @@ export function AnimeView({ active = true }: { active?: boolean }) {
   }, [addonRows, settings.hideContent.adult]);
 
   const scrollRef = useRef<HTMLElement>(null);
-  useScrollMemory("anime", scrollRef, active);
+  useScrollMemory("anime", scrollRef, active, false, { rowsArriveLater: true });
   const animeCollections = useCollectionRowsForPage("anime");
   const pinnedRows = usePinnedCatalogRows("anime");
 
@@ -716,7 +717,10 @@ export function AnimeView({ active = true }: { active?: boolean }) {
             <div className="-mb-6 -mt-6 flex items-center justify-end gap-2">
               {editMode && animeHasCustomization(settings.animeRows) && (
                 <button
-                  onClick={() => update({ animeRows: { order: [], hidden: [], renamed: {} } })}
+                  onClick={async () => {
+                    if (await confirmCatalogReset(t))
+                      update({ animeRows: { order: [], hidden: [], renamed: {} } });
+                  }}
                   className="flex h-8 items-center gap-1.5 rounded-md border border-edge-soft/40 bg-canvas/80 px-2.5 text-[12px] font-medium text-ink-muted backdrop-blur-md transition-colors hover:bg-canvas hover:text-ink"
                 >
                   <RotateCcw size={12} strokeWidth={2.2} />

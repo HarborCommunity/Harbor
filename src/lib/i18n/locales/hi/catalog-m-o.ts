@@ -907,9 +907,9 @@ const catalogMO: Record<string, string> = {
   "Nothing to send. All {n} watchlist items are anime, which Trakt can't track.":
     "भेजने के लिए कुछ नहीं है। वॉचलिस्ट के सभी {n} आइटम ऐनिमे हैं, जिन्हें Trakt ट्रैक नहीं कर सकता।",
   "Nothing to send. All {n} watchlist items are anime, which Trakt can't track.#few":
-    "भेजने के लिए कुछ नहीं है। वॉचलिस्ट के सभी {n} आइटम ऐनिमे हैं, जिन्हें Trakt ट्रैक नहीं कर सकता।#few",
+    "भेजने के लिए कुछ नहीं है। वॉचलिस्ट के सभी {n} आइटम ऐनिमे हैं, जिन्हें Trakt ट्रैक नहीं कर सकता।",
   "Nothing to send. All {n} watchlist items are anime, which Trakt can't track.#one":
-    "भेजने के लिए कुछ नहीं है। वॉचलिस्ट का {n} आइटम ऐनिमे है, जिसे Trakt ट्रैक नहीं कर सकता।#one",
+    "भेजने के लिए कुछ नहीं है। वॉचलिस्ट का {n} आइटम ऐनिमे है, जिसे Trakt ट्रैक नहीं कर सकता।",
   "Nothing to set up": "सेट अप करने के लिए कुछ नहीं है",
   "Nothing to show for this person.": "इस व्यक्ति के लिए दिखाने को कुछ नहीं है।",
   "Nothing to show here right now.": "अभी यहाँ दिखाने के लिए कुछ नहीं है।",

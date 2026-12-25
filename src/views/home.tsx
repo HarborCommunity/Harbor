@@ -1,3 +1,4 @@
+import { CatalogError } from "@/components/catalog/catalog-error";
 import { isMobilePhoneLayout, isTvBuild } from "@/lib/platform";
 import { libraryGroupHomeRows } from "@/lib/library-groups";
 import {
@@ -19,6 +20,7 @@ import { HeroCarousel, type Slide } from "@/components/hero-carousel";
 import { Profiled } from "@/components/profiled";
 import { isProfilerRunning, recordRender } from "@/lib/memory-profiler";
 import { CollectionsRow } from "@/components/collections-row";
+import { FloatingPageActions } from "@/components/floating-page-actions";
 import { TmdbNudge } from "@/components/nudge";
 import { Row, ScrollRootContext } from "@/components/row";
 import {
@@ -27,12 +29,12 @@ import {
   homeRowAddonLabel,
   leadWithUnplacedRows,
   resetHomeRows,
+  STREAMING_ROW,
   type HomeRowCustomization,
 } from "@/lib/home-customization";
 import { useCustomLists } from "@/lib/custom-lists";
 import { useCollectionRowsForPage } from "@/lib/page-collection-rows";
 import { useHideAnimeRows, useHideAnimeSlides } from "@/lib/anime-hide";
-import { StreamingRail } from "@/components/streaming-rail";
 import { TopRankCard } from "@/components/top-rank-card";
 import { setTop10Metas } from "@/lib/top10-set";
 import { fetchHeroFeed } from "@/lib/feed/hero-pool";
@@ -198,12 +200,17 @@ const HomeActive = createContext(true);
 
 export function Home({ active = true, ...props }: HomeProps) {
   const scrollRef = useRef<HTMLElement>(null);
-  useScrollMemory("home", scrollRef, active);
+  useScrollMemory("home", scrollRef, active, false, { rowsArriveLater: true });
 
   const homeResetTick = useHomeResetTick();
+  const seenResetRef = useRef(homeResetTick);
   useEffect(() => {
     // On TV useScrollMemory already handles the sidebar reset on moved pages.
     if (isTvBuild()) return;
+    // Not on mount or when Home comes back to view: it is where it should be, and the write
+    // makes the browser lay the page out once more.
+    if (seenResetRef.current === homeResetTick) return;
+    seenResetRef.current = homeResetTick;
     scrollRef.current?.scrollTo({ top: 0, behavior: "auto" });
   }, [homeResetTick]);
 
@@ -252,6 +259,13 @@ function HomeActivity({
 
   useEffect(() => syncLibrary(active), [active, syncLibrary]);
   return null;
+}
+
+function HomeEditActions({ children, onLeave }: { children: ReactNode; onLeave: () => void }) {
+  const active = useContext(HomeActive);
+  return (
+    <FloatingPageActions onBack={active ? onLeave : undefined}>{children}</FloatingPageActions>
+  );
 }
 
 const HomeContent = memo(function HomeContent({
@@ -376,6 +390,7 @@ const HomeContent = memo(function HomeContent({
     };
   }, []);
 
+  const [buildFailed, setBuildFailed] = useState(false);
   const buildRetryRef = useRef(0);
   const rebuildIfEmpty = useCallback(() => {
     if (rowsRef.current.length > 0) return;
@@ -384,6 +399,7 @@ const HomeContent = memo(function HomeContent({
   }, []);
   useEffect(() => {
     let cancelled = false;
+    setBuildFailed(false);
     let retryTimer: number | null = null;
     (async () => {
       startupMarkOnce("home.build-start");
@@ -406,11 +422,13 @@ const HomeContent = memo(function HomeContent({
               failed: 1,
             }));
         if (built.rows.length === 0) {
+          const previousFailures = built.failed ?? 0;
           built = await buildCinemetaRows().catch(() => ({
             rows: [] as HomeRow[],
             hero: [] as Meta[],
             failed: 1,
           }));
+          built.failed = (built.failed ?? 0) + previousFailures;
         }
       }
       if (cancelled) return;
@@ -430,7 +448,7 @@ const HomeContent = memo(function HomeContent({
         if (sceneHomeEnabled() && !rowsRef.current.length && next.length) commit();
         else startTransition(commit);
       };
-      commitRows(mergeRows(built.rows, []));
+      if (built.rows.length) commitRows(mergeRows(built.rows, []));
       if (!degraded || built.hero.length > 0) {
         setHeroPool(built.hero);
         setHeroRows(built.heroRows ?? []);
@@ -480,6 +498,8 @@ const HomeContent = memo(function HomeContent({
         const attempt = buildRetryRef.current;
         buildRetryRef.current = attempt + 1;
         retryTimer = window.setTimeout(() => setBuildTick((n) => n + 1), 1500 * 2 ** attempt);
+      } else if (nextRows.length === 0) {
+        setBuildFailed(true);
       }
 
       if (authKey) {
@@ -487,7 +507,10 @@ const HomeContent = memo(function HomeContent({
         if (cancelled) return;
         setTmdbProvidedByAddon(hasTmdbProviderAddon(installed));
       }
-    })().catch(console.error);
+    })().catch((error) => {
+      console.error(error);
+      if (!cancelled) setBuildFailed(true);
+    });
     return () => {
       cancelled = true;
       if (retryTimer != null) window.clearTimeout(retryTimer);
@@ -1477,6 +1500,32 @@ const HomeContent = memo(function HomeContent({
     ],
   );
   const shownFilterableRows = useHideAnimeRows(filterableRows);
+  const enabledServices = useMemo(
+    () =>
+      settings.tmdbKey
+        ? (Object.keys(settings.streaming) as StreamingService[]).filter(
+            (s) => settings.streaming[s],
+          )
+        : [],
+    [settings.tmdbKey, settings.streaming],
+  );
+  const streamingRow = useMemo<HomeRow | null>(
+    () =>
+      settings.homeMode === "classic" || enabledServices.length === 0
+        ? null
+        : {
+            key: STREAMING_ROW,
+            type: "movie",
+            name: "Your Streaming",
+            metas: [],
+            page: 1,
+            hasMore: false,
+            noDedup: true,
+            services: enabledServices,
+          },
+    [settings.homeMode, enabledServices],
+  );
+  const streamingMoved = settings.homeRows.order.includes(STREAMING_ROW);
   const allCustomizableRows = useMemo(
     () => [
       ...libraryGroupHomeRows(settings.libraryGroups, settings.libraryGroupSections).map((row) => ({
@@ -1490,9 +1539,17 @@ const HomeContent = memo(function HomeContent({
         noDedup: true,
       })),
       ...sourceRows,
+      ...(streamingRow && streamingMoved ? [streamingRow] : []),
       ...shownFilterableRows,
     ],
-    [sourceRows, shownFilterableRows, settings.libraryGroups, settings.libraryGroupSections],
+    [
+      sourceRows,
+      streamingRow,
+      streamingMoved,
+      shownFilterableRows,
+      settings.libraryGroups,
+      settings.libraryGroupSections,
+    ],
   );
   const visibleRows = useMemo(
     () => applyHomeRowCustomization(allCustomizableRows, homeRowsCustom, false),
@@ -1525,17 +1582,11 @@ const HomeContent = memo(function HomeContent({
     handleSaveCustomSources,
     handleDeleteCustomSource,
     handleEditFolderImages,
-  } = useHomeRowEdits({ leadRows: seasonalRows, rows: editRows });
-
-  const enabledServices = useMemo(
-    () =>
-      settings.tmdbKey
-        ? (Object.keys(settings.streaming) as StreamingService[]).filter(
-            (s) => settings.streaming[s],
-          )
-        : [],
-    [settings.tmdbKey, settings.streaming],
-  );
+  } = useHomeRowEdits({
+    leadRows: seasonalRows,
+    rows: editRows,
+    streamingSpot: mobilePreview ? "below" : "above",
+  });
 
   const cwHidden = homeRowsCustom.hidden.includes("cw");
   const cwTop = !!homeRowsCustom.cwTop;
@@ -1624,13 +1675,33 @@ const HomeContent = memo(function HomeContent({
 
   const showContinueWatchingFirst =
     !mobilePreview || cwTop || editMode || cwItems.length > 0 || newEpisodes.length > 0;
-  const streamingRail = settings.homeMode !== "classic" && (
-    <div data-scroll-anchor="streaming">
-      <Profiled id="home.services">
-        <StreamingRail services={enabledServices} />
-      </Profiled>
-    </div>
+  const pinnedStreamingRows = useMemo(
+    () =>
+      streamingRow && !streamingMoved
+        ? applyHomeRowCustomization([streamingRow], homeRowsCustom, editMode)
+        : [],
+    [streamingRow, streamingMoved, homeRowsCustom, editMode],
   );
+
+  const rowProps = {
+    editMode,
+    customization: homeRowsCustom,
+    orderKeys,
+    onMove: handleMove,
+    onToggleHidden: handleToggleHidden,
+    onRename: handleRename,
+    onToggleNumerals: handleToggleNumerals,
+    onToggleHero: handleToggleHero,
+    onLoadMore: loadMore,
+    onDeleteCustomSource: handleDeleteCustomSource,
+    onEditFolderImages: handleEditFolderImages,
+    hideWatched: settings.hideWatchedInCatalogs,
+    watchedSet: traktWatched,
+    localWatched,
+    stremioWatched: stremioWatchedIds,
+    homeLanguages: settings.homeLanguages,
+  };
+  const streamingRail = <CustomizableRows rows={pinnedStreamingRows} {...rowProps} />;
 
   if (selfStarted !== null)
     recordRender("home.self-calculation-attempt", performance.now() - selfStarted);
@@ -1655,8 +1726,8 @@ const HomeContent = memo(function HomeContent({
             </div>
           )}
           {editMode && (
-            <div className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4">
-              <div className="pointer-events-auto rounded-xl border border-edge-soft bg-canvas/95 px-3 py-2 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.75)] backdrop-blur-md">
+            <HomeEditActions onLeave={() => setEditMode(false)}>
+              <div className="pointer-events-auto max-w-full rounded-xl border border-edge-soft bg-canvas/95 px-3 py-2 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.75)] backdrop-blur-md">
                 <CustomizeBar
                   editMode={editMode}
                   customization={homeRowsCustom}
@@ -1671,7 +1742,7 @@ const HomeContent = memo(function HomeContent({
                   onToggleAddonNames={handleToggleAddonNames}
                 />
               </div>
-            </div>
+            </HomeEditActions>
           )}
           {cwTop && cwBlock}
           {settings.homeMode !== "classic" &&
@@ -1832,30 +1903,16 @@ const HomeContent = memo(function HomeContent({
           animeRows.length === 0 &&
           arabicRows.length === 0 &&
           russianRows.length === 0 ? (
-            Array.from({ length: 4 }).map((_, i) => (
-              <RowSkeleton key={`skel-${i}`} tiled={isTvBuild() && usesBuiltInStyles(settings)} />
-            ))
+            buildFailed ? (
+              <CatalogError onRetry={rebuildIfEmpty} />
+            ) : (
+              Array.from({ length: 4 }).map((_, i) => (
+                <RowSkeleton key={`skel-${i}`} tiled={isTvBuild() && usesBuiltInStyles(settings)} />
+              ))
+            )
           ) : (
             <Profiled id="home.catalog-rows">
-              <CustomizableRows
-                rows={editMode ? editRows : visibleRows}
-                editMode={editMode}
-                customization={homeRowsCustom}
-                orderKeys={orderKeys}
-                onMove={handleMove}
-                onToggleHidden={handleToggleHidden}
-                onRename={handleRename}
-                onToggleNumerals={handleToggleNumerals}
-                onToggleHero={handleToggleHero}
-                onLoadMore={loadMore}
-                onDeleteCustomSource={handleDeleteCustomSource}
-                onEditFolderImages={handleEditFolderImages}
-                hideWatched={settings.hideWatchedInCatalogs}
-                watchedSet={traktWatched}
-                localWatched={localWatched}
-                stremioWatched={stremioWatchedIds}
-                homeLanguages={settings.homeLanguages}
-              />
+              <CustomizableRows rows={editMode ? editRows : visibleRows} {...rowProps} />
             </Profiled>
           )}
           {mobilePreview && (
@@ -1883,7 +1940,7 @@ const HomeContent = memo(function HomeContent({
         rebuildIfEmpty={rebuildIfEmpty}
         syncLibrary={syncLibrary}
       />
-      <BackToTop scrollRef={scrollRef} />
+      {!(editMode && mobilePreview) && <BackToTop scrollRef={scrollRef} />}
 
       <AddSourceModal
         isOpen={isAddSourceModalOpen}

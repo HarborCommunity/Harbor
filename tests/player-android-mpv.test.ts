@@ -98,3 +98,45 @@ test("Android manual subtitle choices survive late selection until a new load", 
   assert.deepEqual(commands, ["no", "3", "1"]);
   assert.deepEqual(renderers, ["gpu-next", "gpu-next"]);
 });
+
+test("Android recovery loads of the same address keep the first load's choice of tracks", async (t) => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", { configurable: true, value: new EventTarget() });
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, "window", previous);
+    else Reflect.deleteProperty(globalThis, "window");
+  });
+  let session = "";
+  const commands: string[] = [];
+  mockIPC((_command, args) => {
+    const { request } = args as { request: { session: string; action?: string; value: string } };
+    if (!request.action) session = request.session;
+    if (request.action === "aid" || request.action === "sid")
+      commands.push(`${request.action} ${request.value}`);
+  });
+  const document = Object.getOwnPropertyDescriptor(globalThis, "document");
+  Object.defineProperty(globalThis, "document", {
+    configurable: true,
+    value: { documentElement: { dataset: {} } },
+  });
+  t.after(() => {
+    if (document) Object.defineProperty(globalThis, "document", document);
+    else Reflect.deleteProperty(globalThis, "document");
+  });
+  const bridge = createAndroidMpvBridge();
+  bridge.attach({} as HTMLElement);
+  const tracks = () =>
+    window.dispatchEvent(
+      new CustomEvent(ANDROID_MPV_STATE, {
+        detail: { session, status: "playing", audioTracks: [], subtitleTracks: [] },
+      }),
+    );
+  const url = "https://example.test/a";
+  await bridge.load({ url, selectInitialTracks: () => ({ audioId: "1", subtitleId: "2" }) });
+  tracks();
+  await bridge.load({ url });
+  tracks();
+  await bridge.load({ url: "https://example.test/b" });
+  tracks();
+  assert.deepEqual(commands, ["aid 1", "sid 2", "aid 1", "sid 2"]);
+});

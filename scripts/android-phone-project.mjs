@@ -181,6 +181,49 @@ android.sourceSets.getByName("main").java.apply`,
     'manifestPlaceholders["usesCleartextTraffic"] = "false"',
     'manifestPlaceholders["usesCleartextTraffic"] = (System.getenv("HARBOR_PHONE") == "1").toString()',
   );
+  // Android drops its start screen at the app's first frame, a second or more before the page
+  // has anything to show. Holding that frame until the page has its own logo leaves no blank
+  // window between the two. The limit stays under the five seconds after which Android calls
+  // an app stuck.
+  patch(
+    "app/src/main/java/app/harbor/MainActivity.kt",
+    /    super\.onCreate\(savedInstanceState\)\r?\n  \}/,
+    `    super.onCreate(savedInstanceState)
+    if (savedInstanceState == null) holdStartScreen()
+  }
+
+  private fun holdStartScreen() {
+    val root = window.decorView
+    val until = android.os.SystemClock.uptimeMillis() + 4000
+    var ready = false
+    var asking = false
+    root.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+      override fun onPreDraw(): Boolean {
+        if (!ready && android.os.SystemClock.uptimeMillis() < until) {
+          val page = webView(root)
+          if (page != null && !asking) {
+            asking = true
+            page.evaluateJavascript("!!document.getElementById('hb-mark-template')") {
+              ready = it == "true"
+              asking = false
+            }
+          }
+          return false
+        }
+        root.viewTreeObserver.removeOnPreDrawListener(this)
+        return true
+      }
+    })
+  }
+
+  private fun webView(view: android.view.View): android.webkit.WebView? {
+    if (view is android.webkit.WebView) return view
+    val group = view as? android.view.ViewGroup ?: return null
+    for (i in 0 until group.childCount) webView(group.getChildAt(i))?.let { return it }
+    return null
+  }`,
+    "holdStartScreen",
+  );
   // yt-dlp and the Python that runs it. TV builds have no music player.
   patch(
     "app/build.gradle.kts",

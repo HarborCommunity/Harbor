@@ -34,6 +34,10 @@
   font-display: swap;
 }
 
+@theme inline {
+  --text-color-accent: var(--accent-legible, var(--color-accent));
+}
+
 @theme {
   --color-canvas: oklch(0.18 0.004 260);
   --color-surface: oklch(0.22 0.004 260);
@@ -595,6 +599,10 @@ main[data-kids="on"]::-webkit-scrollbar-thumb:hover {
     display: block;
     user-drag: none;
     -webkit-user-drag: none;
+  }
+  /* src/lib/failed-images.ts */
+  img[data-failed] {
+    visibility: hidden;
   }
 }
 
@@ -4692,7 +4700,7 @@ html[data-scrolling] .harbor-shimmer::after {
    its first pass, so the scrollbar settles instead of guessing forever. */
 .harbor-row-shell {
   content-visibility: auto;
-  contain-intrinsic-size: auto 280px;
+  contain-intrinsic-size: auto var(--harbor-row-height, 280px);
   /* Paint containment must leave room for the outset arrows and card hovers. */
   overflow-clip-margin: 64px;
 }
@@ -5789,6 +5797,18 @@ html:not([data-input-modality="pointer"]) [data-settings-search-field]:has(input
     justify-content: flex-start;
     inline-size: 100%;
     max-inline-size: none;
+  }
+
+  /* A lone arrow belongs at the end of its row, not on a line of its own. */
+  .hset-row:not([data-span]):has(> .hset-row-control > :is(svg, span[aria-hidden]):only-child) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "text control";
+  }
+
+  .hset-row:not([data-span]):has(> .hset-row-control > :is(svg, span[aria-hidden]):only-child)
+    > .hset-row-control {
+    justify-self: end;
+    inline-size: auto;
   }
 
   .hset-row:has(> .hset-row-label):not(:has(> span[aria-hidden])) {

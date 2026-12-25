@@ -50,6 +50,7 @@ export function ShareModal({ target, onClose }: { target: ShareTarget; onClose: 
 
   return createPortal(
     <div
+      data-back-layer
       className="animate-fade-in fixed inset-0 z-[210] flex items-center justify-center bg-canvas/70 p-4 backdrop-blur"
       onClick={onClose}
     >

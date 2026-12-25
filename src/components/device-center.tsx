@@ -13,7 +13,7 @@ import {
 import { isTauri } from "@tauri-apps/api/core";
 import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
-import { LanPairSession, usePairedHarbors } from "@/lib/lan-trust";
+import { LanPairSession, pairFailureText, usePairedHarbors } from "@/lib/lan-trust";
 import { hostTrustStore } from "@/lib/lan-trust-host";
 import { useTvField } from "@/lib/use-tv-field";
 import { WEB_PORT } from "@/lib/remote/protocol";
@@ -251,19 +251,20 @@ export function PairDevice({
     try {
       const host = target?.host ?? address.trim();
       if (!session.current) {
-        if (!globalThis.crypto || (!lanAddress(host) && host !== origin)) throw Error();
+        if (!globalThis.crypto || (!lanAddress(host) && host !== origin)) throw "unreachable";
         const s = new LanPairSession(
           { id: target?.id ?? "", host, port: WEB_PORT },
           await deviceIdentity(),
           external,
         );
         session.current = s;
-        if (!(await s.open()).ok) throw Error();
+        const opened = await s.open();
+        if (!opened.ok) throw opened.code;
         setCodeFrom(target?.name || host);
         setWaiting(true);
       } else {
         const res = await session.current.submit(code);
-        if (!res.ok) throw Error();
+        if (!res.ok) throw res.code;
         if (res.peer.platform !== "webos")
           configureDevices({ peers: [...new Set([...options.peers, res.peer.peerId])] });
         reset();
@@ -271,9 +272,11 @@ export function PairDevice({
         if (res.peer.platform === "webos" && !settings.remoteControlEnabled)
           setError(t("devices.needConnect"));
       }
-    } catch {
-      reset();
-      setError(t("Connection failed"));
+    } catch (reason) {
+      // The other side keeps its code up after a miss, so leave the field open to retype it.
+      if (reason === "badCode") setCode("");
+      else reset();
+      setError(t(typeof reason === "string" ? pairFailureText(reason) : "Connection failed"));
     } finally {
       setBusy(false);
     }
@@ -380,7 +383,7 @@ export function PairDevice({
             autoComplete={waiting ? "one-time-code" : "off"}
             key={waiting ? "code" : "host"}
             ref={field}
-            className={action + " min-w-0 flex-1"}
+            className={action + " min-w-0 flex-1 max-sm:basis-full"}
             inputMode={waiting ? "text" : "decimal"}
             aria-label={waiting ? t("Pairing code") : t("IP address")}
             placeholder={waiting ? t("Pairing code") : "192.168.1.10"}

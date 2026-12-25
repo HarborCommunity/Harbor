@@ -1,6 +1,6 @@
 import { DevicePanel } from "@/components/device-center";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { exitBigPicture, goBigPictureTab } from "@/lib/big-picture";
+import { exitBigPicture, goBigPictureTab, popBigPicture } from "@/lib/big-picture";
 import { usePlaylists } from "@/lib/iptv/playlists-store";
 import {
   getSportsConsentServerSnapshot,
@@ -50,12 +50,12 @@ const SUB_PAGE =
 const PAGE =
   "flex h-full w-full gap-[clamp(16px,2vw,40px)] px-[var(--bp-gutter)] pt-[var(--bp-page-top)] pb-[var(--bp-hint-h)]";
 
-export function BpSettings() {
+export function BpSettings({ opened }: { opened?: "connect" }) {
   const t = useBpT();
   const facts = useBpOnboardFacts();
   const playlists = usePlaylists();
   const { settings, overscan, commit, auditionSound } = useBpSettingsWriter();
-  const [pane, setPane] = useState<Pane>("root");
+  const [pane, setPane] = useState<Pane>(opened ?? "root");
   // Coming back from My Devices returns to the category that opened it.
   const [depth, setDepth] = useBpEntryState("depth", 1);
   const [active, setActive] = useBpEntryState("category", 0);
@@ -85,6 +85,8 @@ export function BpSettings() {
     () =>
       pushBpBack(() => {
         if (pane !== "root") {
+          // Opened from another page for this pane alone: Back returns there.
+          if (pane === opened) return false;
           setPane("root");
           return true;
         }
@@ -94,7 +96,7 @@ export function BpSettings() {
         }
         return false;
       }),
-    [pane, depth],
+    [pane, depth, opened],
   );
 
   // The seed pass in use-bp-focus is disarmed by the first arrow press, so a
@@ -135,7 +137,7 @@ export function BpSettings() {
       // fell to spatial nav instead of stepping the rail.
       <div data-bp-scroll-y className={SUB_PAGE}>
         {pane === "connect" ? (
-          <BpConnect onBack={() => setPane("root")} />
+          <BpConnect onBack={() => (opened ? popBigPicture() : setPane("root"))} />
         ) : (
           <BpLiveSetup onDone={() => setPane("root")} onBack={() => setPane("root")} />
         )}

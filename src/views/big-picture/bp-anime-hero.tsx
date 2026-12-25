@@ -58,7 +58,7 @@ function BpHeroLogo({ title, logo }: { title: string; logo?: string }) {
     return (
       <h1
         data-bp-hero-title
-        className={`line-clamp-2 font-display text-[clamp(30px,4.7vh,44px)] font-semibold leading-[1.15] tracking-[-0.02em] text-ink ${COPY_W}`}
+        className="line-clamp-2 max-w-[min(50vw,720px)] font-display text-[clamp(30px,4.7vh,44px)] font-semibold leading-[1.15] tracking-[-0.02em] text-ink [overflow-wrap:anywhere]"
       >
         {title}
       </h1>
@@ -151,7 +151,10 @@ export function BpAnimeHero({
       <div className="flex h-full flex-col justify-end px-[var(--bp-gutter)] pb-[clamp(27px,3.8vh,52px)]">
         <div data-bp-xfade className={fade}>
           <BpHeroMark meta={hero ?? subject} />
-          <BpHeroLogo title={hero?.name ?? subject?.name ?? ""} logo={logo} />
+          {/* As tall as a logo from the start, so a title that turns into one moves nothing. */}
+          <div className="flex min-h-[clamp(88px,13.7vh,160px)] items-end">
+            <BpHeroLogo title={hero?.name ?? subject?.name ?? ""} logo={logo} />
+          </div>
           <BpAnimeHeroMeta hero={hero} resume={resume} />
           {hero?.description && (
             <p

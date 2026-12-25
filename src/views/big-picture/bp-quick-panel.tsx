@@ -5,7 +5,7 @@ import { Search } from "@/components/icons/search-icon";
 import { useGamepads } from "@/lib/gamepad/store";
 import { detectLayout } from "@/lib/gamepad/layout";
 import { ButtonGlyph, type GlyphKind } from "@/components/gamepad-button-glyph";
-import { useSettings } from "@/lib/settings";
+import { useSettings, type Settings } from "@/lib/settings";
 import { SFX } from "@/lib/sfx";
 import { exitBigPicture, pushBigPicture, visitFromBigPicture } from "@/lib/big-picture";
 import { applyNavCustomization, useAvailableNavItems } from "@/chrome/nav-items";
@@ -34,6 +34,25 @@ function useStandardPages() {
     (item) =>
       STANDARD_ONLY.has(item.id) && !(locked && item.parentalKey && hiddenTabs[item.parentalKey]),
   );
+}
+
+type SoundPack = Settings["bigPictureSound"];
+const LAST_SOUND_KEY = "harbor.bp.sound.last";
+const SOUND_PACKS: readonly SoundPack[] = ["glass", "modern", "retro", "cinematic"];
+
+// Off is a sound pack of its own, so turning sounds back on needs the one from before.
+function lastSoundPack(): SoundPack {
+  try {
+    const saved = localStorage.getItem(LAST_SOUND_KEY) as SoundPack | null;
+    if (saved && SOUND_PACKS.includes(saved)) return saved;
+  } catch {}
+  return "glass";
+}
+
+function rememberSoundPack(pack: SoundPack): void {
+  try {
+    localStorage.setItem(LAST_SOUND_KEY, pack);
+  } catch {}
 }
 
 type Binding = { id: string; pad: string; key: string; label: string };
@@ -137,6 +156,15 @@ export function BpQuickPanel({ onClose }: { onClose: () => void }) {
     };
   }, []);
 
+  // Nothing in the controls list can take the highlight, so reaching the last
+  // action is what scrolls it into view.
+  const legendRef = useRef<HTMLDivElement | null>(null);
+  const revealLegend = (target: EventTarget) => {
+    const actions = ref.current?.querySelectorAll("[data-bp-focusable]");
+    if (actions?.[actions.length - 1] !== target) return;
+    requestAnimationFrame(() => legendRef.current?.scrollIntoView({ block: "end" }));
+  };
+
   const soundOn = settings.bigPictureSound !== "none";
 
   return (
@@ -148,11 +176,12 @@ export function BpQuickPanel({ onClose }: { onClose: () => void }) {
     >
       <div
         aria-hidden
-        className="absolute inset-0 bg-[var(--bp-void)]/55 [animation:bp-fade_var(--bp-dur)_var(--bp-ease)_both] motion-reduce:[animation:none]"
+        className="pointer-events-none absolute inset-0 bg-[var(--bp-void)]/55 [animation:bp-fade_var(--bp-dur)_var(--bp-ease)_both] motion-reduce:[animation:none]"
       />
       <div
         ref={ref}
         role="dialog"
+        onFocusCapture={(e) => revealLegend(e.target)}
         data-bp-dialog
         data-bp-scroll-y
         aria-label={t("Quick panel")}
@@ -160,7 +189,7 @@ export function BpQuickPanel({ onClose }: { onClose: () => void }) {
       >
         {focused ? (
           <>
-            <h2 className="line-clamp-2 text-[clamp(15px,2.2vh,26px)] font-bold leading-tight text-ink">
+            <h2 className="line-clamp-2 shrink-0 text-[clamp(15px,2.2vh,26px)] font-bold leading-tight text-ink">
               {focused.name}
             </h2>
             <BpQuickAction
@@ -252,7 +281,8 @@ export function BpQuickPanel({ onClose }: { onClose: () => void }) {
               : t("Off")
           }
           onPress={() => {
-            const next = soundOn ? "none" : "glass";
+            const next = soundOn ? "none" : lastSoundPack();
+            if (soundOn) rememberSoundPack(settings.bigPictureSound);
             update({ bigPictureSound: next });
             SFX.setTheme(next);
           }}
@@ -263,16 +293,21 @@ export function BpQuickPanel({ onClose }: { onClose: () => void }) {
           detail={settings.bigPictureMosaic ? t("On") : t("Off")}
           onPress={() => update({ bigPictureMosaic: !settings.bigPictureMosaic })}
         />
-        <BpQuickAction
-          icon={<LogOut size={17} strokeWidth={2.2} />}
-          label={t("Leave Big Picture")}
-          onPress={() => {
-            SFX.close();
-            exitBigPicture();
-          }}
-        />
+        {!bpTvShell() && (
+          <BpQuickAction
+            icon={<LogOut size={17} strokeWidth={2.2} />}
+            label={t("Leave Big Picture")}
+            onPress={() => {
+              SFX.close();
+              exitBigPicture();
+            }}
+          />
+        )}
 
-        <div className="mt-auto flex flex-col gap-[clamp(6px,0.8vh,11px)] pt-[clamp(14px,1.8vh,28px)]">
+        <div
+          ref={legendRef}
+          className="mt-auto flex flex-col gap-[clamp(6px,0.8vh,11px)] pt-[clamp(14px,1.8vh,28px)]"
+        >
           <h3 className="text-[clamp(10.5px,1.4vh,16px)] font-bold uppercase tracking-[0.18em] text-ink-subtle">
             {t("Controls")}
           </h3>

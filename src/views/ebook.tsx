@@ -1653,8 +1653,11 @@ function EBookLibraryHero({
           <span className="ebook-hero-kicker">
             {rank
               ? rankList
-                ? `#${rank.rank} New York Times Bestseller · ${rankList.displayName}`
-                : `#${rank.rank} New York Times Bestseller`
+                ? t("#{rank} New York Times Bestseller · {list}", {
+                    rank: rank.rank,
+                    list: rankList.displayName,
+                  })
+                : t("#{rank} New York Times Bestseller", { rank: rank.rank })
               : t("Featured book")}
           </span>
           {loading && (
@@ -3355,13 +3358,13 @@ function EBookDetails({
                 {detailRank && (
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="rounded-full bg-accent-soft px-3 py-1 text-[13px] font-semibold text-accent ring-1 ring-inset ring-accent/25">
-                      {`#${detailRank.rank} New York Times Bestseller`}
+                      {t("#{rank} New York Times Bestseller", { rank: detailRank.rank })}
                     </span>
                     {detailRank.weeksOnList > 0 && (
                       <span className="rounded-full bg-elevated/60 px-3 py-1 text-[13px] text-ink-muted ring-1 ring-edge-soft backdrop-blur-sm">
                         {detailRank.weeksOnList === 1
-                          ? "1 week on the list"
-                          : `${detailRank.weeksOnList} weeks on the list`}
+                          ? t("1 week on the list")
+                          : t("{n} weeks on the list", { n: detailRank.weeksOnList })}
                       </span>
                     )}
                   </div>
@@ -3404,7 +3407,7 @@ function EBookDetails({
                       onClick={() => setEditingLocalDetails(true)}
                       className="inline-flex h-12 items-center gap-2.5 rounded-full bg-white/[0.06] px-5 text-[14px] font-semibold text-ink ring-1 ring-inset ring-edge-soft transition-colors hover:bg-white/[0.10]"
                     >
-                      <Pencil size={17} /> Edit details
+                      <Pencil size={17} /> {t("Edit details")}
                     </button>
                   )}
                   {sourceOptions.length > 0 && sourceRoute && (

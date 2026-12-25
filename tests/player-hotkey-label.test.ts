@@ -22,6 +22,7 @@ function loadLabel(overrides: Record<string, string>, settings: Record<string, u
     react: React,
     "react/jsx-runtime": jsxRuntime,
     "@/lib/hotkeys": hotkeys,
+    "@/lib/platform": { isMobilePhoneLayout: () => false },
     "@/lib/settings": {
       useSettings: () => ({
         settings: {
@@ -56,6 +57,7 @@ function loadChips(settings: Record<string, unknown>) {
     react: React,
     "react/jsx-runtime": jsxRuntime,
     "@/lib/hotkeys": hotkeys,
+    "@/lib/platform": { isMobilePhoneLayout: () => false },
     "@/lib/settings": {
       useSettings: () => ({
         settings: {

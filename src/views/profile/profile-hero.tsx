@@ -1,3 +1,4 @@
+import { BadgeImage } from "@/components/badge-image";
 import {
   Activity,
   Check,
@@ -319,14 +320,7 @@ export function ProfileHero({
 function HeroBadge({ badge }: { badge: HeroBadge }) {
   return (
     <span className="group/badge relative inline-flex">
-      <img
-        src={badge.iconUrl}
-        width={22}
-        height={22}
-        alt={badge.name}
-        draggable={false}
-        className="inline-block"
-      />
+      <BadgeImage src={badge.iconUrl} alt={badge.name} className="inline-block h-[22px] w-[22px]" />
       <span className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-md bg-elevated px-2 py-1 text-[11px] font-medium text-ink opacity-0 shadow-lg ring-1 ring-edge-soft transition-opacity duration-150 group-hover/badge:opacity-100">
         {badge.name}
       </span>

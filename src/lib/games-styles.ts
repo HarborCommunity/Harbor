@@ -1,4 +1,4 @@
-// On older TV browsers the page marks its startup sheet. Place the complete
+// On a TV the page marks its startup sheet. Place the complete
 // cascade in the same position, ahead of compatibility and user styles.
 export function loadGamesStyles() {
   const startup = document.querySelector<HTMLLinkElement>("link[data-games-styles]");

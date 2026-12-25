@@ -67,10 +67,7 @@ export function FeaturedBanner({ items }: { items: Meta[] }) {
         {t("Recommended")}
       </h2>
 
-      <div
-        data-featured-layout
-        className="harbor-step grid grid-cols-[minmax(0,1fr)_320px] gap-4 motion-reduce:animate-none"
-      >
+      <div data-featured-layout className="grid grid-cols-[minmax(0,1fr)_320px] gap-4">
         <BigCardStack items={items} active={safeActive} onPrev={goPrev} onNext={goNext} />
         <SidePanel
           meta={current}
@@ -101,7 +98,7 @@ function BannerSkeleton() {
     <div className="flex flex-col gap-5">
       <div data-featured-layout className="grid grid-cols-[minmax(0,1fr)_320px] gap-4">
         <div className="min-h-[420px] animate-pulse rounded-2xl bg-elevated/30" />
-        <div className="animate-pulse rounded-2xl bg-elevated/25" />
+        <div data-featured-side className="animate-pulse rounded-2xl bg-elevated/25" />
       </div>
       <div className="h-1.5" />
     </div>

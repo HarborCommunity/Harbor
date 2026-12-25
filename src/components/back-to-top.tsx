@@ -79,7 +79,9 @@ export function BackToTop({
 
   return (
     <button
-      onClick={() => {
+      onClick={(e) => {
+        // It is about to hide, and a remote's highlight must not hide with it.
+        e.currentTarget.blur();
         onReturnToTop?.();
         scrollRef.current?.scrollTo({
           top: 0,

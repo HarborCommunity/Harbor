@@ -430,6 +430,8 @@ function batchWrite(fn: () => void): void {
 // Off TV every row with the same card size shares one, since rows are nearly always as wide.
 // Scroll restoration and visibility still wait for the real measurement.
 const openingWidths = new Map<string, number>();
+// How tall a row of one kind turned out, so the browser reserves that for those it still skips.
+const rowHeights = new Map<string, number>();
 
 export const RowSkeletonCard = memo(function RowSkeletonCard({ shape }: { shape: RowShape }) {
   const { settings } = useSettings();
@@ -565,6 +567,16 @@ export function Row({
         ? undefined
         : `${effMin} ${window.innerWidth}`;
   const cssWidth = cellWidth ?? (widthKey ? openingWidths.get(widthKey) : undefined) ?? effMin;
+  const hasHeader = !!(title || onViewAll || headerRight);
+  const heightKey =
+    widthKey && !isTvBuild()
+      ? `${widthKey} ${effShape} ${settings.hidePosterTitles} ${dockEnabled} ${Boolean(title)} ${Boolean(headerDescription)} ${hasHeader}`
+      : undefined;
+  const heightKeyRef = useRef(heightKey);
+  heightKeyRef.current = heightKey;
+  const hasHeaderRef = useRef(hasHeader);
+  hasHeaderRef.current = hasHeader;
+  const [reservedHeight] = useState(() => (heightKey ? rowHeights.get(heightKey) : undefined));
   const [canPrev, setCanPrev] = useState(false);
   const [canNext, setCanNext] = useState(false);
   const [expandedCard, setExpandedCard] = useState<{
@@ -951,6 +963,17 @@ export function Row({
     // the entry already carries the width, so the measurement needs no layout read either.
     const stopContainerResize = observeResize(container, (rect) => {
       if (rect.width <= 0) return;
+      // Skipped rows never report here, so this height is a real one.
+      if (heightKeyRef.current && cellWidthRef.current !== null && shellRef.current) {
+        let height = shellRef.current.offsetHeight;
+        if (!hasHeaderRef.current) {
+          // Only these are padded, and the browser adds the padding to the reserved height itself.
+          const { paddingTop, paddingBottom } = getComputedStyle(shellRef.current);
+          height -= parseFloat(paddingTop) + parseFloat(paddingBottom);
+        }
+        rowHeights.set(heightKeyRef.current, height);
+        if (rowHeights.size > 24) rowHeights.delete(rowHeights.keys().next().value!);
+      }
       if (Math.abs(rect.width - observedWidthRef.current) < 0.5) return;
       observedWidthRef.current = rect.width;
       scheduleMeasure();
@@ -1294,7 +1317,6 @@ export function Row({
       : undefined;
   let nextColumn = 0;
   const trackPad = dockEnabled ? "pb-8 pt-14 -mb-8 -mt-14" : "py-5 -my-5 px-2 -mx-2 scroll-px-2";
-  const hasHeader = !!(title || onViewAll || headerRight);
   const shellRoom = hasHeader ? "" : dockEnabled ? "py-14 -my-14" : "py-5 -my-5";
 
   return (
@@ -1303,6 +1325,11 @@ export function Row({
       data-row-near={near ? "" : undefined}
       data-row-retained={retainWindow ? "" : undefined}
       className={`harbor-row-shell flex min-w-0 flex-col gap-5 ps-[9px] ${shellRoom} ${className}`}
+      style={
+        reservedHeight
+          ? ({ "--harbor-row-height": `${reservedHeight}px` } as React.CSSProperties)
+          : undefined
+      }
     >
       {hasHeader && (
         <div
@@ -1508,7 +1535,9 @@ function EdgeArrow({
 }) {
   const t = useT();
   const { settings } = useSettings();
-  const label = t(side === "left" ? "Scroll left" : "Scroll right");
+  // `side` is the start or end of the row. Right-to-left, those are the other way round on screen.
+  const points = checkRtl(useUiLanguage()) ? (side === "left" ? "right" : "left") : side;
+  const label = t(points === "left" ? "Scroll left" : "Scroll right");
   if (settings.liquidGlass) {
     const sideClass = side === "left" ? "start-0 justify-start" : "end-0 justify-end";
     return (
@@ -1552,7 +1581,7 @@ function EdgeArrow({
       </div>
     );
   }
-  const enter = side === "left" ? "-translate-x-2.5" : "translate-x-2.5";
+  const enter = points === "left" ? "-translate-x-2.5" : "translate-x-2.5";
   const chev = !visible
     ? "opacity-0"
     : always
@@ -1578,7 +1607,7 @@ function EdgeArrow({
         <span
           className={`grid place-items-center text-white drop-shadow-[0_2px_14px_rgba(0,0,0,0.95)] transition-all duration-[320ms] ease-[cubic-bezier(0.34,1.45,0.5,1)] group-active/edge:scale-90 ${chev}`}
         >
-          <NavChevron dir={side} size={54} />
+          <NavChevron dir={points} size={54} />
         </span>
       </button>
     </div>

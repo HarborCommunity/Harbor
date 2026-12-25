@@ -3,7 +3,7 @@ import { forgetPairing, usePairedHarbors, type LanSelf } from "@/lib/lan-trust";
 import { hostTrustStore } from "@/lib/lan-trust-host";
 import { isMobileDevice, isTvDevice, osClass } from "@/lib/platform";
 import { noteRemoved, noteUnpaired } from "./unpaired";
-import { configureDevices, deviceIdentity, useDevices, type Options } from "./network";
+import { configureDevices, deviceIdentity, refusedBy, useDevices, type Options } from "./network";
 
 export type DeviceCard = {
   /** Empty for the device Harbor is running on. */
@@ -12,11 +12,15 @@ export type DeviceCard = {
   platform: string;
   external: boolean;
   connected: boolean;
+  /** The other device forgot this one. */
+  unpaired: boolean;
   processing: boolean;
   p2p: boolean;
   showProcessing: boolean;
   showP2p: boolean;
   canConnect: boolean;
+  /** This device opens the connection, so it works with "Connect with other devices" off. */
+  dials: boolean;
   remote: boolean;
   /** When the Harbor account paired it, unless it was paired by hand. */
   syncedAt?: number;
@@ -70,11 +74,13 @@ export function useDeviceCards(): DeviceCard[] {
       ...card,
       external: externalIds.has(id),
       connected: links.some(([l]) => l.id === id),
+      unpaired: roles && refusedBy(id),
       processing,
       p2p,
       showProcessing: roles && (!!caps?.processor || processing),
       showP2p: roles && (!!caps?.ticket || p2p),
       canConnect,
+      dials: roles,
       syncedAt: [...paired, ...trusted].find((p) => p.peerId === id && p.synced)?.pairedAt,
       remote: links.some(([l, c]) => l.id === id && c.remote),
       manageHost: links.find(([l, c]) => l.id === id && c.manage)?.[0].host,
@@ -119,6 +125,19 @@ export function normalizeServerUrl(raw: string): string {
   const trimmed = raw.trim().replace(/\/+$/, "");
   if (!trimmed) return "";
   return /^https?:\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`;
+}
+
+export function validServerAddress(raw: string): boolean {
+  const address = raw.trim();
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(address) && !/^https?:\/\//i.test(address)) return false;
+  if (/^https?:/i.test(address) && !/^https?:\/\/[^/]/i.test(address)) return false;
+  if (/\s/.test(address) || address.startsWith("/")) return false;
+  try {
+    const url = new URL(normalizeServerUrl(address));
+    return !!url.hostname && !url.username && !url.password;
+  } catch {
+    return false;
+  }
 }
 
 export function serverHost(url: string): string {

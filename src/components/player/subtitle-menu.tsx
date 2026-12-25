@@ -23,7 +23,7 @@ import type { SubtitleMenuProps } from "./subtitle-menu/types";
 import { buildOverlayState } from "./subtitle-menu/utils";
 import { Tooltip } from "./transport/tooltip";
 import { withHotkey } from "./transport/hotkey-label";
-import { watchOutsideMouseDown } from "@/lib/player/overlay-dismiss";
+import { watchMenuDismiss } from "@/lib/player/overlay-dismiss";
 
 export type { SubtitleMenuProps } from "./subtitle-menu/types";
 
@@ -57,14 +57,7 @@ export function SubtitleMenu(props: Props) {
   useEffect(() => {
     if (useOverlay) return;
     if (!open) return;
-    const close = (e: MouseEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (wrap.current?.contains(target)) return;
-      if (target?.closest("[data-title-suggest-dropdown]")) return;
-      if (target?.closest("[data-dropdown-menu]")) return;
-      setOpen(false);
-    };
-    return watchOutsideMouseDown(close);
+    return watchMenuDismiss(wrap, () => setOpen(false));
   }, [open, useOverlay]);
 
   useEffect(() => {

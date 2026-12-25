@@ -636,7 +636,7 @@ const PosterCard = memo(function PosterCard({
             <span
               className={`pointer-events-none absolute start-2 ${stackTop(0, ribbonLeft)} z-10 rounded-md bg-accent/90 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-[0.14em] text-canvas ring-1 ring-black/10`}
             >
-              DUB
+              {t("DUB")}
             </span>
           )}
           {settings.showCardBadges && (

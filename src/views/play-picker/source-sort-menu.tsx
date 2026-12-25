@@ -1,6 +1,7 @@
 import { ArrowDownWideNarrow, ArrowUpNarrowWide, Check, ChevronDown } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { SOURCE_SORTS, type SourceSort } from "@/lib/streams/source-sort";
+import { useCloseOnBack } from "@/lib/use-close-on-back";
 
 export function useSourceSortLabel() {
   const t = useT();
@@ -32,6 +33,7 @@ export function SourceSortMenu({
   onPick: (value: SourceSort) => void;
 }) {
   const t = useT();
+  useCloseOnBack(open, onClose);
   const label = useSourceSortLabel();
   const active = value !== "default";
   const Icon = value === "size-asc" ? ArrowUpNarrowWide : ArrowDownWideNarrow;

@@ -3,7 +3,9 @@ import { AwardLogo, laurelColorFor } from "@/components/icons/award-logo";
 import { Laurel } from "@/components/icons/laurel";
 import { awardSourceMeta, findAnyAwardWins, parseAwardYear } from "@/lib/anime-awards";
 import { resolveAwardIcon, useAwardPacks } from "@/lib/award-icons";
+import { bidiIsolate } from "@/lib/bidi";
 import type { Meta } from "@/lib/cinemeta";
+import { useT } from "@/lib/i18n";
 import { awardSummary, pickHeroAwards, useAwards, type AwardType } from "@/lib/providers/wikidata";
 import { mergeBundledAwards } from "@/lib/awards-history";
 import { useBundledAwardsVersion } from "@/lib/use-bundled-awards";
@@ -74,6 +76,7 @@ function useHostTier() {
 }
 
 function AnimeCorner({ name, year }: { name: string; year?: number }) {
+  const t = useT();
   const { ref, tier } = useHostTier();
   useAwardPacks();
   const wins = findAnyAwardWins(name, year);
@@ -85,8 +88,8 @@ function AnimeCorner({ name, year }: { name: string; year?: number }) {
   const subline = !top
     ? ""
     : top.isAOTY
-      ? `${top.year} Anime of the Year`
-      : `${top.year} ${top.categoryName.replace(/^Best\s+/i, "Best ")}`;
+      ? `${top.year} ${t("Anime of the Year")}`
+      : `${top.year} ${t(top.categoryName.replace(/^Best\s+/i, "Best "))}`;
   const otherWins = wins.length - 1;
   return (
     <div
@@ -106,14 +109,14 @@ function AnimeCorner({ name, year }: { name: string; year?: number }) {
             <span
               className={`truncate font-bold uppercase tracking-[0.18em] text-ink/55 ${compact ? "text-[9.5px]" : "text-[10.5px]"}`}
             >
-              {compact ? "Award Winner" : `${src.name} Winner`}
+              {compact ? t("Award Winner") : t("{award} Winner", { award: bidiIsolate(src.name) })}
             </span>
             {!compact && (
               <span className="truncate text-[13px] font-semibold text-ink/85">{subline}</span>
             )}
             {!compact && otherWins > 0 && (
               <span className="truncate text-[11px] text-ink-subtle">
-                +{otherWins} more award{otherWins === 1 ? "" : "s"}
+                {t("+{n} more", { n: otherWins })}
               </span>
             )}
           </div>
@@ -144,6 +147,7 @@ function ClassicCorner({
   year?: number;
   isSeries?: boolean;
 }) {
+  const t = useT();
   const { ref, tier } = useHostTier();
   const live = useAwards(imdbId ?? undefined, isSeries);
   const awardsV = useBundledAwardsVersion();
@@ -156,18 +160,20 @@ function ClassicCorner({
   const lines: string[] = [];
   for (const item of summary) {
     if (item.wins > 0) {
-      lines.push(`${item.wins} ${pluralizeNoun(item.type, item.wins)}`);
+      lines.push(`${item.wins} ${pluralizeNoun(item.type, item.wins, t)}`);
     } else if (item.nominations > 0) {
       lines.push(
-        `${item.nominations} ${pluralizeNoun(item.type, item.nominations)} ${item.nominations === 1 ? "nomination" : "nominations"}`,
+        `${item.nominations} ${pluralizeNoun(item.type, item.nominations, t)} ${t(item.nominations === 1 ? "nomination" : "nominations")}`,
       );
     }
   }
   const headline = !top
     ? ""
-    : compact
-      ? `Award ${won ? "Winner" : "Nominee"}`
-      : `${HEADLINE_FOR[top.type] ?? "Award"} ${won ? "Winner" : "Nominee"}`;
+    : compact || !HEADLINE_FOR[top.type]
+      ? t(won ? "Award Winner" : "Award Nominee")
+      : t(won ? "{award} Winner" : "{award} Nominee", {
+          award: bidiIsolate(HEADLINE_FOR[top.type]!),
+        });
   const laurelTint = top ? laurelColorFor(top.type) : null;
   return (
     <div
@@ -212,8 +218,9 @@ function ClassicCorner({
   );
 }
 
-function pluralizeNoun(type: string, n: number): string {
-  const base = NOUN_FOR[type] ?? "Award";
+function pluralizeNoun(type: string, n: number, t: ReturnType<typeof useT>): string {
+  const base = NOUN_FOR[type];
+  if (!base) return t(n === 1 ? "Award" : "Awards");
   if (n === 1) return base;
   if (base.endsWith("s")) return base;
   return `${base}s`;

@@ -47,6 +47,8 @@ async function mountPanel(
     window: dom.window,
     document: dom.window.document,
     localStorage: dom.window.localStorage,
+    requestAnimationFrame: (run: () => void) => setTimeout(run, 0),
+    cancelAnimationFrame: (id: number) => clearTimeout(id),
     IS_REACT_ACT_ENVIRONMENT: true,
   };
   const saved = Object.keys(globals).map(

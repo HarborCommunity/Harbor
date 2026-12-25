@@ -3,8 +3,11 @@ const accountSync: Record<string, string> = {
   "The same Harbor on every device you sign in on.":
     "El mismo Harbor en cada dispositivo en el que inicies sesión.",
   "Sync this device": "Sincronizar este dispositivo",
-  "Keeps profiles, lists, reading progress and settings the same on all your devices. Passwords, API keys, service sign-ins and profile PINs never leave this device.":
-    "Mantiene iguales los perfiles, las listas, el progreso de lectura y los ajustes en todos tus dispositivos. Las contraseñas, claves API, inicios de sesión de servicios y PIN de perfil nunca salen de este dispositivo.",
+  "Keeps profiles, lists, reading progress and settings the same on all your devices. Passwords, debrid and AI keys, service sign-ins and profile PINs never leave this device.":
+    "Mantiene iguales los perfiles, las listas, el progreso de lectura y los ajustes en todos tus dispositivos. Las contraseñas, las claves de debrid e IA, los inicios de sesión en servicios y los PIN de perfil nunca salen de este dispositivo.",
+  "Sync API keys": "Sincronizar claves API",
+  "Shares your keys for TMDB, ratings, subtitles and similar services with your other devices through your Harbor account. Turning this off removes them from the account, not from your devices.":
+    "Comparte tus claves de TMDB, valoraciones, subtítulos y servicios similares con tus otros dispositivos mediante tu cuenta de Harbor. Al desactivarlo se eliminan de la cuenta, no de tus dispositivos.",
   "devices.syncPairings": "Vincular mis dispositivos automáticamente",
   "devices.syncPairingsHint":
     "Los dispositivos con sesión en tu cuenta de Harbor se vinculan entre sí. Se conectan cuando están en la misma red.",
@@ -47,6 +50,7 @@ const accountSync: Record<string, string> = {
   "Some lists are too long to sync. They stay on this device.":
     "Algunas listas son demasiado largas para sincronizarse. Se quedan en este dispositivo.",
   "Pair my devices automatically": "Vincular mis dispositivos automáticamente",
+  "devices.unpaired": "Ya no está emparejado. Olvídalo y vuelve a emparejarlo.",
   "devices.connectionsOff": "Conexiones desactivadas",
   "devices.accountPaired": "Vinculado a través de tu cuenta de Harbor",
   "devices.accountPairedOn": "Vinculado a través de tu cuenta de Harbor el {date}",

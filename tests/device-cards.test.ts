@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
-import { legacyServerPinned, normalizeServerUrl, serverHost } from "@/lib/devices/device-cards";
+import {
+  legacyServerPinned,
+  normalizeServerUrl,
+  serverHost,
+  validServerAddress,
+} from "@/lib/devices/device-cards";
 import {
   enterBigPicture,
   exitBigPicture,
@@ -17,6 +22,15 @@ test("A typed server address gains a scheme and an unreadable one keeps a name",
   assert.equal(normalizeServerUrl("  "), "");
   assert.equal(serverHost("http://192.168.1.50:11470"), "192.168.1.50:11470");
   assert.equal(serverHost("not an address"), "Stremio");
+});
+
+test("TV server input accepts host and port but rejects missing and malformed addresses", () => {
+  for (const value of ["", "  ", "///", "https://", "ftp://host", "a b", "host:99999"]) {
+    assert.equal(validServerAddress(value), false, value);
+  }
+  for (const value of [" 192.168.1.50:11470/ ", "https://media.example/", "[::1]:11470"]) {
+    assert.equal(validServerAddress(value), true, value);
+  }
 });
 
 test("A chosen paired device takes over from the saved Stremio server", () => {

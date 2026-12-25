@@ -349,6 +349,7 @@ export function ConsoleOverlay({ onClose }: { onClose: () => void }) {
   return (
     <div
       role="region"
+      data-back-layer
       aria-label={tr("MPV Console")}
       className="pointer-events-auto absolute inset-x-2 top-3 z-40 flex h-[70dvh] min-h-[190px] max-h-[calc(100dvh-24px)] lg:inset-x-6 lg:top-6 lg:h-[28vh] lg:max-h-[36vh] flex-col overflow-hidden rounded-2xl border border-edge-soft bg-canvas/90 text-[11.5px] leading-relaxed text-ink shadow-[0_20px_60px_rgba(0,0,0,0.75)] backdrop-blur-md animate-fade-in"
       onClick={(e) => e.stopPropagation()}

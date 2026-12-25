@@ -171,7 +171,7 @@ export function Topbar({ connecting = false }: { connecting?: boolean } = {}) {
       <div
         {...dragProps}
         data-harbor-topbar-content
-        className={`relative z-10 grid h-full grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 sm:px-8 ${
+        className={`relative z-10 grid h-full grid-cols-[minmax(max-content,1fr)_auto_1fr] items-center gap-3 px-4 sm:px-8 ${
           hybridBar ? "pt-11" : ""
         }`}
       >
@@ -264,6 +264,7 @@ function CloseConfirmKids({
   const t = useT();
   return createPortal(
     <div
+      data-back-layer
       className="fixed inset-0 z-[290] flex items-center justify-center bg-black/60 px-8 backdrop-blur-sm"
       onClick={(e) => {
         if (e.target === e.currentTarget) onCancel();

@@ -8,7 +8,7 @@ import { useBpT } from "./bp-i18n";
 import { BpMediaGrid } from "./bp-media-grid";
 import { useBpEntryState } from "./bp-view-state";
 import { BpTile } from "./bp-tile";
-import { bpFirstFocusable, bpFocusables, markBpInteracted, setBpFocus } from "./use-bp-focus";
+import { bpFocusables, landBpFocusIn, setBpFocus } from "./use-bp-focus";
 
 /**
  * @param rowKey the data-bp-row-key of the row this was opened from, which is
@@ -163,14 +163,7 @@ export function BpRowGrid({
 
   // The rail this replaced held the ring, so the ring is gone with it. Marking
   // the seed alone would leave the landing to whichever pass noticed first.
-  useEffect(() => {
-    markBpInteracted();
-    const frame = window.requestAnimationFrame(() => {
-      const first = bpFirstFocusable(boxRef.current);
-      if (first) setBpFocus(first, { silent: true });
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, []);
+  useEffect(() => landBpFocusIn(() => boxRef.current), []);
 
   const grid = (
     <BpGridScroller>

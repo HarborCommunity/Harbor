@@ -402,7 +402,7 @@ function winnerAction({
     // up under the ring, made a sound and changed nothing, which is the worst
     // thing a remote can do. The press now goes to the surface that fixes it.
     if (!tmdbKey) {
-      pushBigPicture({ kind: "settings" });
+      pushBigPicture({ kind: "settings", pane: "connect" });
       return;
     }
     setBusy(true);

@@ -782,9 +782,14 @@ function SeasonDropdown({
       {menu &&
         createPortal(
           <div
+            data-back-layer
             ref={menuRef}
             onMouseDown={(e) => e.stopPropagation()}
-            style={{ right: menu.right, top: menu.top, bottom: menu.bottom }}
+            style={{
+              right: `min(${menu.right}px, calc(100vw - 18rem - 16px))`,
+              top: menu.top,
+              bottom: menu.bottom,
+            }}
             className="animate-fade-in fixed z-[200] w-72 overflow-hidden rounded-lg border border-edge bg-elevated py-1.5 shadow-[0_18px_44px_-12px_rgba(0,0,0,0.6)]"
           >
             <div className="overflow-y-auto" style={{ maxHeight: menu.maxH }}>

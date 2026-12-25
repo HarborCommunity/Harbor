@@ -1173,9 +1173,9 @@ const catalog06: Record<string, string> = {
   "Remove this folder and its {n} items? Files on your disk are not deleted.":
     "Rimuovere questa cartella e i suoi {n} elementi? I file sul disco non verranno eliminati.",
   "Remove this folder and its {n} items? Files on your disk are not deleted.#few":
-    "Rimuovere questa cartella e i suoi {n} elementi? I file sul disco non verranno eliminati.#few",
+    "Rimuovere questa cartella e i suoi {n} elementi? I file sul disco non verranno eliminati.",
   "Remove this folder and its {n} items? Files on your disk are not deleted.#one":
-    "Rimuovere questa cartella e il suo {n} elemento? I file sul disco non verranno eliminati.#one",
+    "Rimuovere questa cartella e il suo {n} elemento? I file sul disco non verranno eliminati.",
   "Remove your community photo": "Rimuovi la tua foto dalla community",
   "Remove {alias}": "Rimuovi {alias}",
   "Remove {font}": "Rimuovi {font}",
@@ -1185,9 +1185,9 @@ const catalog06: Record<string, string> = {
   "Remove {n} items from your library? Files on your disk are not deleted.":
     "Rimuovere {n} elementi dalla raccolta? I file sul disco non verranno eliminati.",
   "Remove {n} items from your library? Files on your disk are not deleted.#few":
-    "Rimuovere {n} elementi dalla raccolta? I file sul disco non verranno eliminati.#few",
+    "Rimuovere {n} elementi dalla raccolta? I file sul disco non verranno eliminati.",
   "Remove {n} items from your library? Files on your disk are not deleted.#one":
-    "Rimuovere {n} elemento dalla raccolta? I file sul disco non verranno eliminati.#one",
+    "Rimuovere {n} elemento dalla raccolta? I file sul disco non verranno eliminati.",
   "Remove {query}": "Rimuovi {query}",
   "Remove?": "Rimuovere?",
   Removed: "Rimosso",

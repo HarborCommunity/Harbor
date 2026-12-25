@@ -657,13 +657,17 @@ export async function tmdbSeasonEpisodes(
   tvId: number,
   seasonNumber: number,
   lang?: string,
+  { throwOnFailure = false } = {},
 ): Promise<Episode[]> {
   if (!key) return [];
   const requested = lang ?? (effectiveTmdbLanguage() || "en");
   const data = await get<any>(key, `tv/${tvId}/season/${seasonNumber}`, {
     language: requested,
   });
-  if (!data?.episodes) return [];
+  if (!Array.isArray(data?.episodes)) {
+    if (throwOnFailure) throw new Error("Season unavailable");
+    return [];
+  }
   const toEpisodes = (d: any, language = requested): Episode[] =>
     d.episodes.map((e: any) => ({
       id: e.id,

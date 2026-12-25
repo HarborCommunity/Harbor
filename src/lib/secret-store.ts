@@ -6,8 +6,11 @@ import { SETTINGS_SECRETS_PREFIX } from "./settings/secret-fields";
 export const IPTV_CREDENTIALS_KEY = "harbor.iptv.credentials.v1";
 // Mirror of each harbor.auth.<profile> Stremio session, kept by stremio-session.ts; never exported in backups.
 export const STREMIO_SESSION_SECRET_PREFIX = "harbor.stremio.session.v1";
+// API keys as the Harbor account last held them, by synced document; never exported in backups.
+export const SYNC_BASE_KEYS_PREFIX = "harbor.sync-base-keys.v1";
 
 const SECRET_PREFIXES = [
+  SYNC_BASE_KEYS_PREFIX,
   STREMIO_SESSION_SECRET_PREFIX,
   "harbor.lastfm.v1",
   "harbor.sports.api-sports.v1",

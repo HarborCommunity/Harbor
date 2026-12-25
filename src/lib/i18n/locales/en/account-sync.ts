@@ -3,8 +3,11 @@ const accountSync: Record<string, string> = {
   "The same Harbor on every device you sign in on.":
     "The same Harbor on every device you sign in on.",
   "Sync this device": "Sync this device",
-  "Keeps profiles, lists, reading progress and settings the same on all your devices. Passwords, API keys, service sign-ins and profile PINs never leave this device.":
-    "Keeps profiles, lists, reading progress and settings the same on all your devices. Passwords, API keys, service sign-ins and profile PINs never leave this device.",
+  "Keeps profiles, lists, reading progress and settings the same on all your devices. Passwords, debrid and AI keys, service sign-ins and profile PINs never leave this device.":
+    "Keeps profiles, lists, reading progress and settings the same on all your devices. Passwords, debrid and AI keys, service sign-ins and profile PINs never leave this device.",
+  "Sync API keys": "Sync API keys",
+  "Shares your keys for TMDB, ratings, subtitles and similar services with your other devices through your Harbor account. Turning this off removes them from the account, not from your devices.":
+    "Shares your keys for TMDB, ratings, subtitles and similar services with your other devices through your Harbor account. Turning this off removes them from the account, not from your devices.",
   "devices.syncPairings": "Pair my devices automatically",
   "devices.syncPairingsHint":
     "Devices signed in to your Harbor account pair with each other. They connect when they are on the same network.",
@@ -46,6 +49,7 @@ const accountSync: Record<string, string> = {
   "Some lists are too long to sync. They stay on this device.":
     "Some lists are too long to sync. They stay on this device.",
   "Pair my devices automatically": "Pair my devices automatically",
+  "devices.unpaired": "No longer paired. Forget it, then pair again.",
   "devices.connectionsOff": "Connections are off",
   "devices.accountPaired": "Paired through your Harbor account",
   "devices.accountPairedOn": "Paired through your Harbor account on {date}",

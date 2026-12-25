@@ -96,6 +96,16 @@ export function supportsProcessorMse(link: DeviceLink) {
   return links.get(link)?.mse === true;
 }
 const outbound = new Map<string, WebSocket>();
+const dialedWith = new WeakMap<WebSocket, string>();
+/** Devices that answered that they do not know this one any more. */
+const refused = new Set<string>();
+export const refusedBy = (id: string) => refused.has(id);
+function noteRefused(id: string, value: boolean) {
+  if (refused.has(id) === value) return;
+  if (value) refused.add(id);
+  else refused.delete(id);
+  notify();
+}
 const playback = new WeakMap<DeviceLink, Set<string>>();
 export function trackPlayback(link: DeviceLink, id: string, active: boolean) {
   let ids = playback.get(link);
@@ -465,7 +475,18 @@ export function receiveDevice(clientId: number, raw: string, reply: (data: objec
   if (!crypto.subtle || typeof msg.from !== "string" || !/^[a-f0-9]{32}$/.test(msg.challenge))
     return;
   const peer = hostTrustStore().peer(msg.from);
-  if (!peer) return;
+  if (!peer) {
+    // An address can pass to another device. That one never knew the caller, which says
+    // nothing about the device the caller is looking for.
+    const answer = (other: boolean) => reply(other ? { unknown: true, other } : { unknown: true });
+    if (typeof msg.to !== "string") answer(false);
+    else
+      void deviceIdentity().then(
+        (self) => answer(self.id !== msg.to),
+        () => answer(false),
+      );
+    return;
+  }
   releaseDevice(clientId);
   const challenge = randomHex(16);
   reply({ challenge });
@@ -501,21 +522,28 @@ async function dial(id: string, candidate?: string) {
     if (outbound.has(id) || !options.peers.includes(id)) return;
     const socket = new WebSocket(`ws://${address}:${WEB_PORT}${REMOTE_WS_PATH}`);
     outbound.set(id, socket);
+    dialedWith.set(socket, peer.token);
     const challenge = randomHex(16);
     let link: DeviceLink | undefined;
     const timeout = setTimeout(() => socket.close(), 8000);
     const write = (data: object) => socket.send(JSON.stringify({ t: "device", ...data }));
-    socket.onopen = () => write({ from: self.id, challenge });
+    socket.onopen = () => write({ from: self.id, to: id, challenge });
     socket.onmessage = (e) => {
       try {
         const msg = JSON.parse(e.data);
         if (msg.t !== "ack" || msg.device !== 1) return;
+        if (!link && msg.unknown === true) {
+          if (msg.other !== true) noteRefused(id, true);
+          socket.close();
+          return;
+        }
         if (link) {
           link.receive(msg.packet);
           return;
         }
         if (!/^[a-f0-9]{32}$/.test(msg.challenge)) return;
         clearTimeout(timeout);
+        noteRefused(id, false);
         link = connect(
           id,
           peer.name,
@@ -532,14 +560,19 @@ async function dial(id: string, candidate?: string) {
     socket.onclose = () => {
       clearTimeout(timeout);
       link?.close();
-      outbound.delete(id);
+      if (outbound.get(id) === socket) outbound.delete(id);
     };
   } catch {
     /* A sleeping host or blocked LAN request is retried on the next tick. */
   }
 }
 function reconnect() {
-  for (const [id, s] of outbound) if (!options.peers.includes(id) || !pairedHarbor(id)) s.close();
+  // Pairing again changes the token, and the other side refuses everything on the old connection.
+  for (const [id, s] of outbound)
+    if (!options.peers.includes(id) || pairedHarbor(id)?.token !== dialedWith.get(s)) {
+      outbound.delete(id);
+      s.close();
+    }
   for (const id of options.peers) if (!outbound.has(id)) void dial(id);
 }
 export function runDevices() {

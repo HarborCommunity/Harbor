@@ -62,7 +62,7 @@ export function CustomizeBar({
   const canOptions = editMode && !!onTogglePlaySquare;
 
   return (
-    <div className="flex items-center justify-end gap-2">
+    <div className="relative flex flex-wrap items-center justify-end gap-2">
       {editMode && hasChanges && (
         <button onClick={onReset} className={pillClass}>
           <RotateCcw size={12} strokeWidth={2.2} />
@@ -70,7 +70,7 @@ export function CustomizeBar({
         </button>
       )}
       {canAddList && (
-        <div ref={listRef} className="relative">
+        <div ref={listRef} className="sm:relative">
           <button onClick={() => setListMenuOpen((v) => !v)} className={pillClass}>
             <ListPlus size={12} strokeWidth={2.2} />
             {t("Add from lists")}
@@ -95,7 +95,7 @@ export function CustomizeBar({
         </div>
       )}
       {canOptions && (
-        <div ref={optRef} className="relative">
+        <div ref={optRef} className="sm:relative">
           <button onClick={() => setOptMenuOpen((v) => !v)} className={pillClass}>
             <SlidersHorizontal size={12} strokeWidth={2.2} />
             {t("Options")}

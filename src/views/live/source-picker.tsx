@@ -415,6 +415,7 @@ function PortalMenu({
 
   return createPortal(
     <div
+      data-back-layer
       ref={menuRef}
       className="fixed z-[9999] w-[220px] overflow-hidden rounded-xl border border-edge-soft bg-canvas shadow-[0_14px_40px_-10px_rgba(0,0,0,0.7)]"
       style={{

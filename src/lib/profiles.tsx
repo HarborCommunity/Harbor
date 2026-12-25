@@ -259,6 +259,8 @@ type ProfilesValue = {
   activeProfile: Profile | null;
   pickerOpen: boolean;
   pickerView: PickerView;
+  /** Opened from a menu, so it can be left without choosing. False when Harbor asks on its own. */
+  pickerCancellable: boolean;
   openPicker: (view?: PickerView) => void;
   setPickerView: (view: PickerView) => void;
   closePicker: () => void;
@@ -550,7 +552,9 @@ function readState(): ProfilesState {
       }
       if (isThisPrimary) {
         if (isPlaceholderName(p.name)) {
-          next.name = fallbackName;
+          // A generated guest name stays until there is a real one, not until the next start.
+          const guest = /^Guest \d+$/.test(p.name?.trim() ?? "");
+          if (!guest || !isPlaceholderName(fallbackName)) next.name = fallbackName;
         } else {
           try {
             const nuvio = loadNuvioState();
@@ -739,6 +743,7 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
     }
     return Date.now() - readLastProfileSelectAt() >= intervalMinutes(interval) * 60000;
   });
+  const [pickerCancellable, setPickerCancellable] = useState(false);
   const [pickerView, setPickerViewState] = useState<PickerView>({ kind: "list" });
 
   const initialState = useRef(state);
@@ -841,6 +846,7 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
       }
       // Slight delay for smooth visual transition so UI switch settles first
       timer = window.setTimeout(() => {
+        setPickerCancellable(false);
         setPickerOpen(true);
       }, 150);
     };
@@ -919,6 +925,7 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
 
       if (Date.now() - readLastProfileSelectAt() >= mins * 60000) {
         setPickerViewState({ kind: "list" });
+        setPickerCancellable(false);
         setPickerOpen(true);
       }
     };
@@ -928,6 +935,7 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
 
   const openPicker = useCallback((view: PickerView = { kind: "list" }) => {
     setPickerViewState(view);
+    setPickerCancellable(true);
     setPickerOpen(true);
   }, []);
   const setPickerView = useCallback((view: PickerView) => setPickerViewState(view), []);
@@ -1102,6 +1110,7 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
       activeProfile: effectiveActiveProfile,
       pickerOpen,
       pickerView,
+      pickerCancellable,
       openPicker,
       setPickerView,
       closePicker,
@@ -1120,6 +1129,7 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
       effectiveActiveProfile,
       pickerOpen,
       pickerView,
+      pickerCancellable,
       sessionUnlockedIds,
       openPicker,
       setPickerView,

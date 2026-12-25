@@ -1,3 +1,4 @@
+import { confirmDialog } from "@/lib/dialog";
 import {
   useCallback,
   useEffect,
@@ -2603,7 +2604,7 @@ export function HarborReader({
                 title={t("Preparing narration audio")}
               >
                 <Loader2 size={13} className="animate-spin motion-reduce:animate-none" />
-                <span>{generationPercent > 1 ? `${generationPercent}%` : "Preparing"}</span>
+                <span>{generationPercent > 1 ? `${generationPercent}%` : t("Preparing")}</span>
               </div>
             )}
             {(speaking || audioDuration > 0) && (
@@ -3064,8 +3065,11 @@ export function HarborReader({
           direction={effectiveDirection}
           onChange={setEditing}
           onSave={() => storeAnnotation(editing)}
-          onDelete={() => {
-            setAnnotations(removeEBookAnnotation(profile, bookId, editing.id));
+          onDelete={async () => {
+            if (annotations.some((item) => item.id === editing.id)) {
+              if (!(await confirmDialog(t("Delete this annotation?")))) return;
+              setAnnotations(removeEBookAnnotation(profile, bookId, editing.id));
+            }
             setEditing(null);
           }}
           onClose={() => setEditing(null)}

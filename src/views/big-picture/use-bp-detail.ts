@@ -77,14 +77,29 @@ export type BpDetailData = {
   sourceRatings?: MetadataSourceValues["sourceRatings"];
 };
 
+// Titles opened in this session. Going Back to one finds a different title in
+// readBpMeta, and an anime id cannot be looked up again without its first card.
+const RECENT_LIMIT = 24;
+const recentMetas = new Map<string, Meta>();
+
+function rememberMeta(id: string, meta: Meta): void {
+  recentMetas.delete(id);
+  recentMetas.set(id, meta);
+  if (recentMetas.size > RECENT_LIMIT) recentMetas.delete(recentMetas.keys().next().value!);
+}
+
+function openedMeta(id: string): Meta | null {
+  const current = readBpMeta();
+  return current?.id === id ? current : (recentMetas.get(id) ?? null);
+}
+
 export function useBpDetail(metaId: string): BpDetailData {
   const { authKey } = useAuth();
   const { settings } = useSettings();
   const prioritizeAddons = settings.addonOnlyMetadata;
   const { type, id } = parseId(metaId);
   const enrichment = useBpEnrichment();
-  const seed = readBpMeta();
-  const [meta, setMeta] = useState<Meta | null>(seed?.id === id ? seed : null);
+  const [meta, setMeta] = useState<Meta | null>(() => openedMeta(id));
   // Seeded from the dwell prefetch the spotlight already ran for this card, so
   // the page opens with its cast, ratings and tagline on it rather than filling
   // them in once the duplicate request comes back. A miss is null, which is
@@ -148,15 +163,19 @@ export function useBpDetail(metaId: string): BpDetailData {
   );
 
   useEffect(() => {
+    if (meta?.name) rememberMeta(id, meta);
+  }, [id, meta]);
+
+  useEffect(() => {
     let alive = true;
     setLoading(true);
     setDetail(prioritizeAddons ? null : (enrichment.peek({ type, id }) ?? null));
     setCollection(null);
     setProviders(NO_PROVIDERS);
 
-    const base = readBpMeta();
-    const start: Meta = base?.id === id ? base : { id, type, name: "" };
-    if (base?.id === id) setMeta(base);
+    const base = openedMeta(id);
+    const start: Meta = base ?? { id, type, name: "" };
+    if (base) setMeta(base);
 
     (async () => {
       const fullP = resolveMeta(authKey, type, id, {

@@ -20,7 +20,13 @@ import { useAuth } from "@/lib/auth";
 import { useSettings } from "@/lib/settings";
 import { useHideAnimeRows } from "@/lib/anime-hide";
 
-export type BpCatalog = { rows: HomeRow[]; hero: Meta[]; loading: boolean; failed: boolean };
+export type BpCatalog = {
+  rows: HomeRow[];
+  hero: Meta[];
+  loading: boolean;
+  failed: boolean;
+  retry: () => void;
+};
 
 type Built = { rows: HomeRow[]; hero: Meta[] };
 
@@ -78,10 +84,12 @@ export function useBpCatalog(): BpCatalog {
   const current = result.key === key && result.authKey === authKey ? result.built : null;
   const built = current ?? EMPTY;
   const [loading, setLoading] = useState(!current);
+  const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     const setBuilt = (built: Built) => setResult({ key, authKey, built });
+    setFailed(false);
     if (cache?.key === key && cache.authKey === authKey) {
       setBuilt(cache.built);
       setLoading(false);
@@ -92,7 +100,6 @@ export function useBpCatalog(): BpCatalog {
     let alive = true;
     let live = false;
     setLoading(!current);
-    setFailed(false);
 
     // Last session's shelves, drawn while this session's are still in flight.
     // A television kills the process between sessions, so the module cache
@@ -118,21 +125,30 @@ export function useBpCatalog(): BpCatalog {
         if (!alive) return;
 
         const merged = { rows: mergeRows(base.rows, []), hero: base.hero };
-        live = true;
-        cache = { key, authKey, scope, started, baseRows: base.rows, built: merged };
-        setBuilt(merged);
-        setFailed(merged.rows.length === 0);
-        setLoading(false);
-        // Keep configured addon endpoints and account-specific rows in memory only.
-        void bpHomeCacheSave(key, merged);
+        if (merged.rows.length) {
+          live = true;
+          cache = { key, authKey, scope, started, baseRows: base.rows, built: merged };
+          setBuilt(merged);
+          // Keep configured addon endpoints and account-specific rows in memory only.
+          void bpHomeCacheSave(key, merged);
+          setLoading(false);
+        }
 
         const dedup = classic ? false : !settings.homeShowAllAddonRows;
         const addons = await loadAddonRows(authKey, { dedup }).catch(() => [] as AddonRow[]);
-        if (!alive || addons.length === 0) return;
+        if (!alive) return;
         const usable = classic
           ? addons
           : addons.filter((a) => !isAnimeRow(a) && !isStreamingServiceRow(a.name));
         const withAddons = { rows: mergeRows(base.rows, usable, { dedup }), hero: base.hero };
+        if (!withAddons.rows.length) {
+          setFailed(true);
+          setLoading(false);
+          return;
+        }
+        if (addons.length === 0) return;
+        live = true;
+        setLoading(false);
         cache = { key, authKey, scope, started, baseRows: base.rows, built: withAddons };
         setBuilt(withAddons);
       } catch {
@@ -146,7 +162,7 @@ export function useBpCatalog(): BpCatalog {
     return () => {
       alive = false;
     };
-  }, [key, authKey]);
+  }, [key, authKey, attempt]);
 
   const specs = useMemo(
     () =>
@@ -177,5 +193,5 @@ export function useBpCatalog(): BpCatalog {
   const top10 = useMemo(() => lead, [leadKey]);
   useBpTop10Base(top10);
 
-  return { rows, hero: built.hero, loading, failed };
+  return { rows, hero: built.hero, loading, failed, retry: () => setAttempt((n) => n + 1) };
 }

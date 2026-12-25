@@ -1,4 +1,5 @@
 import { X } from "lucide-react";
+import { watchEscape } from "@/lib/player/overlay-dismiss";
 import { useEffect } from "react";
 import { useSettings } from "@/lib/settings";
 import { closeStyleBar, useStyleBarOpen } from "@/lib/player/sub-presets";
@@ -22,11 +23,7 @@ export function SubStyleBar() {
 
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeStyleBar();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return watchEscape(closeStyleBar);
   }, [open]);
 
   useEffect(() => {
@@ -55,6 +52,7 @@ export function SubStyleBar() {
     <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex justify-center px-7 pt-[68px] animate-sub-bar-drop">
       <div
         role="toolbar"
+        data-back-layer
         aria-label={t("Subtitle appearance")}
         className="pointer-events-auto flex max-w-[calc(100vw-56px)] flex-wrap items-center justify-center gap-2 rounded-md bg-elevated px-2 py-2 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)]"
       >
