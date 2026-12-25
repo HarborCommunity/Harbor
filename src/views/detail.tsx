@@ -3081,6 +3081,7 @@ function DetailContent({
             >
               {tagline && !loading && !detectingAnime && (
                 <p
+                  data-detail-tagline
                   className={`mb-4 text-[14px] font-medium uppercase tracking-[0.2em] ${
                     awardsInDescription
                       ? "text-white/85 [text-shadow:0_1px_12px_rgba(0,0,0,0.7)]"

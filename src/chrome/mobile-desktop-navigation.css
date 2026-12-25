@@ -1185,6 +1185,20 @@ html[data-harbor-phone-nav] .music-dock-control-tip {
     padding: calc(80px + env(safe-area-inset-top, 0px)) 16px 24px;
   }
 
+  /* It arrives after the title, so it takes the gap above the description and pushes nothing. */
+  [data-mobile-chrome] [data-detail-copy] [data-detail-tagline] {
+    position: absolute;
+    inset-inline: 16px;
+    bottom: 1px;
+    overflow: hidden;
+    margin: 0;
+    font-size: 13px;
+    letter-spacing: 0;
+    text-overflow: ellipsis;
+    text-transform: none;
+    white-space: nowrap;
+  }
+
   /* The logo is out of flow, so without its height it rises under the header. */
   [data-mobile-chrome] [data-detail-copy] [data-harbor-hero-title] {
     min-height: 84px;
