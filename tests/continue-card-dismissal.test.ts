@@ -400,8 +400,10 @@ test("a previous account's delayed queue write cannot replace the new account's 
     pending.find((value: any) => value.authKey === "fixture-account-b").item.state.timeOffset,
     0,
   );
-  assert.equal(queue.queuedWatched("older-b", "fixture-account-b")?.watched, "b");
-  assert.equal(queue.queuedWatched("older-b", "fixture-account-c"), undefined);
+  assert.equal(
+    pending.find((value: any) => value.authKey === "fixture-account-b").item.state.watched,
+    "b",
+  );
 });
 
 test("an old successful request cannot delete a newer queued record with the same timestamp", async () => {
@@ -419,8 +421,11 @@ test("an old successful request cannot delete a newer queued record with the sam
   h.online = true;
   h.release();
   await old;
-  assert.equal(queue.queuedWatched("older-b", "fixture-auth")?.watched, "newer-state");
-  assert.equal(JSON.parse(h.data.get("harbor.stremio.write-queue.v1")!).length, 1);
+  const pending = JSON.parse(h.data.get("harbor.stremio.write-queue.v1")!);
+  assert.deepEqual(
+    pending.map((value: any) => value.item.state.watched),
+    ["newer-state"],
+  );
 });
 
 test("an old failure cannot resurrect a queue entry after the newer request completed", async () => {
@@ -436,7 +441,7 @@ test("an old failure cannot resurrect a queue entry after the newer request comp
   h.online = false;
   h.release();
   await assert.rejects(old, /newer/i);
-  assert.equal(queue.queuedWatched("older-b", "fixture-auth"), undefined);
+  assert.equal(h.data.get("harbor.stremio.write-queue.v1") ?? "[]", "[]");
 });
 
 test("repaired display proxy dismisses its real source only and stays dismissed after restart", async () => {

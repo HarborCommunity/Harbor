@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
 import type { LibraryItem } from "../src/lib/stremio";
+import { recordAfter, type Play } from "../src/lib/stremio-play-record.ts";
 
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 
@@ -55,9 +56,13 @@ test("libraryPut refuses anime-scheme writes unless they are removals", () => {
 });
 
 test("player sync clears a stale finished flag on a real resume", () => {
-  assert.match(sync, /const meaningfulResume =/);
-  assert.match(sync, /videoChanged \|\| meaningfulResume \? 0 : prevFlagged/);
-  assert.match(sync, /offsetMs >= 45000/);
+  const before = { _id: "tt1", state: { video_id: "tt1:1:1", flaggedWatched: 1 } };
+  const flagAfter = (positionMs: number, videoId = "tt1:1:1") => {
+    const played = { id: "tt1", name: "One", videoId, positionMs, durationMs: 3_000_000 };
+    return recordAfter(played as Play, before as never)!.state.flaggedWatched;
+  };
+  assert.deepEqual([flagAfter(44_999), flagAfter(45_000)], [1, 0]);
+  assert.equal(flagAfter(1_000, "tt1:1:2"), 0, "the next episode was not finished");
 });
 
 test("videoIdFor still refuses cross-scheme threaded video ids", () => {
@@ -77,13 +82,9 @@ test("tt-detected anime without imdb mapping never stamps kitsu numbering on tt 
     imdbBranch >= 0 && imdbBranch < animeRefusal,
     "imdb-numbered branch must win when mapping exists",
   );
-  assert.match(sync, /if \(isSeries && src\.episode && !derivedVid\) return null;/);
+  assert.match(sync, /if \(isEpisode && !derivedVid\) return null;/);
   assert.match(autosave, /const ttAnimeUnmapped =/);
   assert.match(autosave, /\|\| animeLocal \|\| ttAnimeUnmapped/);
-});
-
-test("terminal flush still races a strict GET before merging the bitfield", () => {
-  assert.match(sync, /isTerminal\s*\? await Promise\.race\(\[\s*strictGet,/);
 });
 
 test("anime playback lands in local CW", () => {

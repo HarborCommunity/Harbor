@@ -44,6 +44,7 @@ export function playbackPersistenceHarness(kind: "local" | "cloud" = "local") {
     trackerStatus: any[][] = [];
   const libraryItem = { _id: "tt100", name: "Test series", state: {} };
   let cloudRead: () => Promise<any> = async () => libraryItem;
+  let cloudWritten: string | null = null;
   const sameDeps = (a: unknown[] | undefined, b: unknown[] | undefined) =>
     !!a && !!b && a.length === b.length && a.every((value, i) => Object.is(value, b[i]));
   const react = {
@@ -177,7 +178,7 @@ export function playbackPersistenceHarness(kind: "local" | "cloud" = "local") {
       mockWindow,
       async (...args: any[]) => {
         cloudWrites.push(args);
-        return null;
+        return cloudWritten;
       },
     );
     return exported;
@@ -219,6 +220,10 @@ export function playbackPersistenceHarness(kind: "local" | "cloud" = "local") {
     },
     setStremioPush: (ok: () => boolean) => {
       stremioPushOk = ok;
+    },
+    /** The time of the record when the account takes what is written, null when it waits. */
+    setCloudWritten: (at: string | null) => {
+      cloudWritten = at;
     },
     setCloudRead: (read: () => Promise<any>) => {
       cloudRead = read;

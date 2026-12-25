@@ -1,0 +1,335 @@
+import assert from "node:assert/strict";
+import test, { beforeEach } from "node:test";
+import { stremioLibrary } from "./helpers/stremio-library";
+import type { LibraryItem } from "../src/lib/stremio.ts";
+import type { Play } from "../src/lib/stremio-play-record.ts";
+
+const { cloudClearPosition, cloudLibraryPut, flushTitle, flushWriteQueue, notePlay } =
+  await import("../src/lib/stremio-write-queue.ts");
+
+const start = Date.now();
+const at = (minute: number) => new Date(start + minute * 60_000).toISOString();
+const DURATION = 3_000_000;
+
+/** The fourth episode of a series, ten minutes in. */
+const play = (minute: number, more: Partial<Play> = {}): Play => ({
+  id: "tt1",
+  name: "One",
+  poster: null,
+  isAnime: false,
+  isSeries: true,
+  isEpisode: true,
+  videoId: "tt1:1:4",
+  at: at(minute),
+  positionMs: 600_000,
+  durationMs: DURATION,
+  failed: false,
+  isOver: false,
+  isFinale: false,
+  ...more,
+});
+const over = { isOver: true, positionMs: 2_900_000 };
+const film = { isSeries: false, isEpisode: false, videoId: "tt1" };
+
+/** The record of a series that has been in the library for long. */
+const record = (minute: number, state: object = {}, more: object = {}) => ({
+  _id: "tt1",
+  name: "One",
+  type: "series",
+  poster: "https://pictures.example/one.jpg",
+  posterShape: "landscape",
+  removed: false,
+  temp: false,
+  _ctime: at(-9_000),
+  _mtime: at(minute),
+  state: {
+    lastWatched: at(minute),
+    timeWatched: 100_000,
+    timeOffset: 100_000,
+    overallTimeWatched: 7_000_000,
+    timesWatched: 3,
+    flaggedWatched: 1,
+    duration: DURATION,
+    video_id: "tt1:1:3",
+    watched: "tt1:1:3:3:some-ticks",
+    lastVidReleased: "2020-01-04T00:00:00.000Z",
+    noNotif: true,
+    ...state,
+  },
+  behaviorHints: { defaultVideoId: null, featuredVideoId: "tt1:1:1", hasScheduledVideos: true },
+  ...more,
+});
+const inAccount = (library: ReturnType<typeof stremioLibrary>) => library.items.get("tt1")!.state;
+
+const line = () => JSON.parse(localStorage.getItem("harbor.stremio.write-queue.v1") ?? "[]");
+const waits = () => line().length > 0;
+
+/** What is done while the account does not answer, and is sent when it does. */
+async function away(library: ReturnType<typeof stremioLibrary>, work: () => unknown) {
+  library.answers = false;
+  await work();
+  await flushWriteQueue();
+  library.answers = true;
+}
+
+beforeEach(async () => {
+  stremioLibrary();
+  await flushWriteQueue();
+  localStorage.clear();
+});
+
+test("what was played reaches the account later, and nothing else in its record changes", async () => {
+  const before = record(-60);
+  const library = stremioLibrary(before);
+  await away(library, () => notePlay("made-up", play(0)));
+  assert.deepEqual(library.items.get("tt1"), before);
+
+  await flushWriteQueue();
+  assert.equal(waits(), false);
+  assert.deepEqual(library.items.get("tt1"), {
+    ...before,
+    _mtime: at(0),
+    state: {
+      ...before.state,
+      lastWatched: at(0),
+      timeWatched: 600_000,
+      timeOffset: 600_000,
+      // The hundred seconds of the episode before.
+      overallTimeWatched: 7_100_000,
+      flaggedWatched: 0,
+      video_id: "tt1:1:4",
+    },
+  });
+});
+
+test("episodes that are ticked on another device meanwhile stay ticked", async () => {
+  const library = stremioLibrary(record(-60));
+  await away(library, () => notePlay("made-up", play(-10)));
+  library.items.set("tt1", record(-15, { watched: "tt1:1:9:9:more-ticks" }));
+  notePlay("made-up", play(0, { positionMs: 1_200_000 }));
+  assert.equal(await flushTitle("made-up", "tt1", true), true);
+  assert.equal(waits(), false);
+  const { watched, timeOffset } = inAccount(library);
+  assert.deepEqual([watched, timeOffset], ["tt1:1:9:9:more-ticks", 1_200_000]);
+});
+
+test("what another device has played since then stays", async () => {
+  const library = stremioLibrary(record(-60));
+  await away(library, () => notePlay("made-up", play(0)));
+  const since = record(5, { video_id: "tt1:1:5" });
+  library.items.set("tt1", since);
+  await flushWriteQueue();
+  assert.deepEqual(library.items.get("tt1"), since);
+});
+
+test("what is playing right now counts, also when the clock of another device is ahead", async () => {
+  const library = stremioLibrary(record(90));
+  notePlay("made-up", play(0));
+  assert.equal(await flushTitle("made-up", "tt1", true), true);
+  assert.equal(inAccount(library).timeOffset, 600_000);
+});
+
+for (const [kind, held, removed, temp] of [
+  ["that the account does not have", null, true, true],
+  ["in the library", { removed: false, temp: false }, false, false],
+  ["taken out of the library", { removed: true, temp: false }, true, true],
+  ["only looked into", { removed: false, temp: true }, true, true],
+] as const)
+  test(`a title ${kind} is so afterwards too, with its place`, async () => {
+    const library = stremioLibrary(...(held ? [record(-60, { timesWatched: 0 }, held)] : []));
+    notePlay("made-up", play(0, film));
+    await flushTitle("made-up", "tt1", true);
+    const item = library.items.get("tt1")!;
+    assert.deepEqual([item.removed, item.temp, item.state.timeOffset], [removed, temp, 600_000]);
+  });
+
+test("a film that was only looked into and is watched to its end counts, and is no bookmark", async () => {
+  const library = stremioLibrary(record(-60, { timesWatched: 0 }, { removed: false, temp: true }));
+  notePlay("made-up", play(0, { ...film, ...over }));
+  await flushTitle("made-up", "tt1", true);
+  const item = library.items.get("tt1")!;
+  assert.deepEqual([item.state.timesWatched, item.removed, item.temp], [1, false, true]);
+});
+
+test("a film that is played to its end meanwhile was watched once more", async () => {
+  const library = stremioLibrary(record(-60, { video_id: "tt1", flaggedWatched: 0 }));
+  await away(library, () => {
+    notePlay("made-up", play(0, film));
+    notePlay("made-up", play(1, { ...film, ...over }));
+    notePlay("made-up", play(2, { ...film, ...over }));
+  });
+  await flushWriteQueue();
+  notePlay("made-up", play(3, { ...film, ...over }));
+  await flushWriteQueue();
+  assert.deepEqual([inAccount(library).timesWatched, inAccount(library).flaggedWatched], [4, 1]);
+});
+
+test("so was one that begins once more after that", async () => {
+  const library = stremioLibrary(record(-60, { video_id: "tt1", flaggedWatched: 0 }));
+  await away(library, () => {
+    notePlay("made-up", play(0, { ...film, ...over }));
+    notePlay("made-up", play(1, film));
+  });
+  await flushWriteQueue();
+  const { timesWatched, flaggedWatched, timeOffset } = inAccount(library);
+  assert.deepEqual([timesWatched, flaggedWatched, timeOffset], [4, 0, 600_000]);
+});
+
+test("every episode of an evening without a connection counts", async () => {
+  const library = stremioLibrary(record(-600));
+  await away(library, () => {
+    for (const episode of [4, 5, 6]) {
+      const videoId = `tt1:1:${episode}`;
+      notePlay("made-up", play(episode, { videoId }));
+      notePlay("made-up", play(episode + 0.5, { videoId, ...over }));
+    }
+    notePlay("made-up", play(7, { videoId: "tt1:1:7" }));
+    notePlay("made-up", play(8, { videoId: "tt1:1:8" }));
+  });
+  assert.equal(line()[0].plays.length, 5);
+  await flushWriteQueue();
+  const { timesWatched, overallTimeWatched, video_id } = inAccount(library);
+  assert.deepEqual(
+    [timesWatched, overallTimeWatched, video_id],
+    [6, 7_100_000 + 3 * over.positionMs + 600_000, "tt1:1:8"],
+  );
+});
+
+test("after the last episode there is no place to go on from", async () => {
+  const library = stremioLibrary(record(-60));
+  notePlay("made-up", play(0, { ...over, isFinale: true }));
+  await flushTitle("made-up", "tt1", true);
+  assert.equal(inAccount(library).timeOffset, 0);
+});
+
+test("a play goes on from a change that waits, and keeps its episodes", async () => {
+  const library = stremioLibrary(record(-60));
+  const waiting = record(-10, { watched: "tt1:1:4:4:more-ticks" }) as unknown as LibraryItem;
+  await away(library, async () => {
+    await cloudLibraryPut("made-up", waiting, { ticksBefore: "tt1:1:3:3:some-ticks" });
+    notePlay("made-up", play(0));
+  });
+  await flushWriteQueue();
+  const { watched, timeOffset, timesWatched } = inAccount(library);
+  assert.deepEqual([watched, timeOffset, timesWatched], ["tt1:1:4:4:more-ticks", 600_000, 3]);
+});
+
+test("a play that comes while a change is sent is not lost with it", async () => {
+  const library = stremioLibrary(record(-60));
+  await away(library, () => cloudLibraryPut("made-up", record(-10) as unknown as LibraryItem));
+  notePlay("made-up", play(0));
+  const ticked = record(1, { watched: "tt1:1:4:4:more-ticks" }) as unknown as LibraryItem;
+  await cloudLibraryPut("made-up", ticked);
+  await flushTitle("made-up", "tt1", true);
+  const { watched, timeOffset } = inAccount(library);
+  assert.deepEqual([watched, timeOffset], ["tt1:1:4:4:more-ticks", 600_000]);
+});
+
+test("a change that is refused does not drop what was played before", async () => {
+  const library = stremioLibrary(record(-60));
+  const ticked = record(1, { watched: "tt1:1:4:4:more-ticks" }) as unknown as LibraryItem;
+  await away(library, async () => {
+    notePlay("made-up", play(0));
+    await cloudLibraryPut("made-up", ticked, { ticksBefore: "tt1:1:3:3:some-ticks" });
+  });
+  await flushWriteQueue();
+  const { watched, timeOffset } = inAccount(library);
+  assert.deepEqual([watched, timeOffset], ["tt1:1:4:4:more-ticks", 600_000]);
+});
+
+test("a play that comes while others are sent is not lost with them, and they count once", async () => {
+  const library = stremioLibrary(record(-60));
+  await away(library, () => {
+    notePlay("made-up", play(0, over));
+    notePlay("made-up", play(1, { ...over, videoId: "tt1:1:5" }));
+  });
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (input: string, init?: RequestInit) => {
+    if (String(input).endsWith("/datastorePut"))
+      notePlay("made-up", play(2, { videoId: "tt1:1:6" }));
+    return real(input, init);
+  }) as typeof fetch;
+  await flushWriteQueue();
+  globalThis.fetch = real;
+  assert.equal(inAccount(library).video_id, "tt1:1:5");
+  await flushTitle("made-up", "tt1", true);
+  assert.deepEqual([inAccount(library).video_id, inAccount(library).timesWatched], ["tt1:1:6", 5]);
+});
+
+for (const answers of [false, true])
+  test(`a card that is put away takes its place along, ${answers ? "at once" : "later"}`, async () => {
+    const before = record(-60, { video_id: "tt1:1:4" });
+    const library = stremioLibrary(before);
+    await away(library, () => notePlay("made-up", play(0)));
+    library.answers = answers;
+    const card = record(0, { video_id: "tt1:1:4" }) as unknown as LibraryItem;
+    await cloudClearPosition("made-up", card, at(1));
+    assert.equal(waits(), !answers);
+    library.answers = true;
+    await flushWriteQueue();
+    const { timeOffset, watched, timesWatched } = inAccount(library);
+    assert.deepEqual([timeOffset, watched, timesWatched], [0, before.state.watched, 3]);
+  });
+
+test("a card that is played once more after it was put away has its new place, and its episodes", async () => {
+  const library = stremioLibrary(record(-60));
+  const old = record(-90, { watched: "tt1:1:1:1:few-ticks" }) as unknown as LibraryItem;
+  await away(library, async () => {
+    await cloudClearPosition("made-up", old, at(0));
+    notePlay("made-up", play(1));
+  });
+  await flushWriteQueue();
+  const { timeOffset, watched } = inAccount(library);
+  assert.deepEqual([timeOffset, watched], [600_000, "tt1:1:3:3:some-ticks"]);
+});
+
+test("it does not come back when the account refuses to take that", async () => {
+  const library = stremioLibrary(record(-60, { video_id: "tt1:1:4" }));
+  await away(library, () => notePlay("made-up", play(0)));
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (input: string, init?: RequestInit) => {
+    if (String(input).endsWith("/datastorePut")) throw new TypeError("Failed to fetch");
+    return real(input, init);
+  }) as typeof fetch;
+  const card = record(0, { video_id: "tt1:1:4" }) as unknown as LibraryItem;
+  assert.equal(await cloudClearPosition("made-up", card, at(1)), false);
+  globalThis.fetch = real;
+  await flushWriteQueue();
+  assert.equal(inAccount(library).timeOffset, 0);
+});
+
+test("the place of a later episode stays when an old card is put away", async () => {
+  const library = stremioLibrary(record(-60));
+  await away(library, () => notePlay("made-up", play(0)));
+  const card = record(-60) as unknown as LibraryItem;
+  assert.equal(await cloudClearPosition("made-up", card, at(1)), true);
+  await flushWriteQueue();
+  assert.deepEqual(
+    [inAccount(library).video_id, inAccount(library).timeOffset],
+    ["tt1:1:4", 600_000],
+  );
+});
+
+test("it still waits after Harbor was closed, and an older Harbor finds no record to send", async () => {
+  const library = stremioLibrary(record(-60));
+  await away(library, () => notePlay("made-up", play(0)));
+  assert.equal("item" in line()[0], false);
+  const again = "../src/lib/stremio-write-queue.ts?opened-again";
+  await ((await import(again)) as { flushWriteQueue: () => Promise<void> }).flushWriteQueue();
+  assert.deepEqual([inAccount(library).timeOffset, inAccount(library).timesWatched], [600_000, 3]);
+});
+
+test("it waits on when Nuvio is chosen at that moment", async () => {
+  const library = stremioLibrary(record(-60));
+  await away(library, () => notePlay("made-up", play(0)));
+  library.slowReads = true;
+  const sending = flushWriteQueue();
+  localStorage.setItem("harbor.account-provider", "nuvio");
+  await sending;
+  library.slowReads = false;
+  assert.equal(inAccount(library).timeOffset, 100_000);
+
+  localStorage.setItem("harbor.account-provider", "stremio");
+  await flushWriteQueue();
+  assert.equal(inAccount(library).timeOffset, 600_000);
+});

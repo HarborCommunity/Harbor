@@ -6,17 +6,20 @@ import {
 } from "@/lib/stremio";
 import { isNuvioProviderActive } from "./active-profile-id";
 import { withItemLock } from "./stremio-item-lock";
+import { recordAfter, type Play } from "./stremio-play-record";
 import { setItemOrThrow } from "./storage-recovery";
 
 const KEY = "harbor.stremio.write-queue.v1";
 
+/** What waits of one title: a change of its record, and then what was played. */
 type Pending = {
   authKey: string;
-  item: LibraryItem;
+  item?: LibraryItem;
   /** Only the resume point is to go: the rest of `item` is an old copy. */
   positionOnly?: boolean;
   /** The episode ticks the account had before this change. Missing in entries of older versions. */
   ticksBefore?: string | null;
+  plays?: Play[];
 };
 
 type PutOptions = {
@@ -34,8 +37,17 @@ function queueKey(authKey: string, id: string): string {
   return JSON.stringify([authKey, id]);
 }
 
-function mtimeMs(item: LibraryItem): number {
-  const m = item._mtime as unknown;
+function idOf({ item, plays }: Pending): string | undefined {
+  return item?._id ?? plays?.[0]?.id;
+}
+
+/** Whether its record is one that the account had, with a change. */
+function isWhole(pending: Pending | undefined): boolean {
+  return !!pending?.item && !pending.positionOnly;
+}
+
+function mtimeMs(item: Pick<LibraryItem, "_mtime"> | null | undefined): number {
+  const m = item?._mtime as unknown;
   if (typeof m === "number" && Number.isFinite(m)) return m;
   const parsed = Date.parse(String(m ?? ""));
   return Number.isFinite(parsed) ? parsed : 0;
@@ -48,8 +60,9 @@ function load(): void {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "[]");
     if (Array.isArray(raw)) {
       for (const p of raw) {
-        if (p && p.item && typeof p.item._id === "string" && typeof p.authKey === "string") {
-          queue.set(queueKey(p.authKey, p.item._id), p);
+        const id = p && idOf(p);
+        if (typeof id === "string" && typeof p.authKey === "string") {
+          queue.set(queueKey(p.authKey, id), p);
         }
       }
     }
@@ -64,29 +77,15 @@ function persist(acknowledged = false): void {
   }
 }
 
-export function queuedWatched(
-  id: string,
-  authKey: string,
-): { watched: string | null; flaggedWatched: number; mtime: number } | undefined {
-  load();
-  const p = queue.get(queueKey(authKey, id));
-  if (!p || p.positionOnly) return undefined;
-  const s = (p.item.state ?? {}) as Record<string, unknown>;
-  const watched = typeof s.watched === "string" && s.watched.length > 0 ? s.watched : null;
-  const flaggedWatched = typeof s.flaggedWatched === "number" ? s.flaggedWatched : 0;
-  return { watched, flaggedWatched, mtime: mtimeMs(p.item) };
-}
-
-function ticksOf(item: LibraryItem | null): string | null {
+function ticksOf(item: LibraryItem | null | undefined): string | null {
   return item?.state?.watched || null;
 }
 
 function enqueue(key: string, change: Pending, acknowledged = false): void {
   const existing = queue.get(key);
-  const waiting = existing && !existing.positionOnly ? existing : undefined;
-  // Progress carries on a tick that already waits, so it also keeps what that tick started from.
-  if (!change.positionOnly && change.ticksBefore === undefined) {
-    change.ticksBefore = waiting ? waiting.ticksBefore : ticksOf(change.item);
+  // It carries on a tick that already waits, so it also keeps what that tick started from.
+  if (isWhole(change) && change.ticksBefore === undefined) {
+    change.ticksBefore = isWhole(existing) ? existing!.ticksBefore : ticksOf(change.item);
   }
   queue.set(key, change);
   try {
@@ -118,9 +117,10 @@ function ticksAfter(pending: Pending, remote: LibraryItem | null): string | null
   return there === pending.ticksBefore ? here : there;
 }
 
-/** What a waiting change makes of the title as the account has it now, null for nothing. */
-function applied(pending: Pending, remote: LibraryItem | null): LibraryItem | null {
+/** The title as the account has it now with a waiting change, null for nothing. */
+function changed(pending: Pending, remote: LibraryItem | null): LibraryItem | null {
   const { item, positionOnly } = pending;
+  if (!item) return null;
   if (positionOnly) {
     if (!remote?.state || isAhead(remote, item)) return null;
     return withoutPosition(remote, item._mtime);
@@ -130,6 +130,26 @@ function applied(pending: Pending, remote: LibraryItem | null): LibraryItem | nu
   const temp = removed || (remote ? remote.temp === true : true);
   const state = { ...item.state, watched: ticksAfter(pending, remote) } as LibraryItem["state"];
   return { ...item, state, removed, temp };
+}
+
+/**
+ * What all that waits makes of the title as the account has it now, null for nothing. What came into
+ * the account later stays, but for the last play while it `isPlaying`, whatever the clocks say.
+ */
+function applied(
+  pending: Pending,
+  remote: LibraryItem | null,
+  isPlaying = false,
+): LibraryItem | null {
+  const { item, plays = [] } = pending;
+  const seconds = (at: string | undefined) => Math.floor(mtimeMs({ _mtime: at ?? "" }) / 1000);
+  const isLater = (at: string) => seconds(at) > seconds(remote?._mtime);
+  let record = item && isLater(item._mtime) ? changed(pending, remote) : null;
+  for (const play of plays) {
+    if (!isLater(play.at) && !(isPlaying && play === plays.at(-1))) continue;
+    record = recordAfter(play, record ?? remote) ?? record;
+  }
+  return record;
 }
 
 export type CloudLibraryPutResult = { ok: boolean; sealed: boolean };
@@ -153,12 +173,14 @@ export async function cloudLibraryPutDetailed(
     await libraryPut(authKey, item);
     const queued = queue.get(key);
     if (
-      queued &&
+      queued?.item &&
       queued === queuedAtStart &&
       activeWrites.get(key) === write &&
       mtimeMs(queued.item) <= mtimeMs(item)
     ) {
-      queue.delete(key);
+      // What was played meanwhile is not in it.
+      if (queued.plays) queue.set(key, { authKey, plays: queued.plays });
+      else queue.delete(key);
       persist();
     }
     return { ok: true, sealed: false };
@@ -169,8 +191,9 @@ export async function cloudLibraryPutDetailed(
       return { ok: false, sealed: false };
     }
     const existing = queue.get(key);
-    if (!existing || mtimeMs(item) >= mtimeMs(existing.item)) {
-      enqueue(key, { authKey, item, ticksBefore: options.ticksBefore }, options.acknowledged);
+    if (mtimeMs(item) >= mtimeMs(existing?.item)) {
+      const change = { authKey, item, ticksBefore: options.ticksBefore, plays: existing?.plays };
+      enqueue(key, change, options.acknowledged);
     }
     return { ok: false, sealed: false };
   } finally {
@@ -184,6 +207,24 @@ export async function cloudLibraryPut(
   options: PutOptions = {},
 ): Promise<boolean> {
   return (await cloudLibraryPutDetailed(authKey, item, options)).ok;
+}
+
+/**
+ * Notes what was played, to be sent with `flushTitle`: Harbor can be closed before the account has
+ * answered. What it makes of the record is only worked out then, so nothing is undone that came
+ * into the account meanwhile.
+ */
+export function notePlay(authKey: string, play: Play): void {
+  if (isNuvioProviderActive()) return;
+  load();
+  const key = queueKey(authKey, play.id);
+  const waiting = queue.get(key);
+  const before = waiting?.plays ?? [];
+  const last = before.at(-1);
+  // What begins once more after its end was watched all the same.
+  const goesOn = last?.videoId === play.videoId && (play.isOver || !last.isOver);
+  const plays = [...(goesOn ? before.slice(0, -1) : before), play];
+  enqueue(key, { ...waiting, authKey, plays });
 }
 
 /**
@@ -208,17 +249,25 @@ export async function cloudClearPosition(
     } catch {
       answered = false;
     }
-    // Progress that still waits to be sent is newer than what the account has.
     const waiting = queue.get(key);
-    const progress =
-      waiting && !waiting.positionOnly && mtimeMs(waiting.item) > (remote ? mtimeMs(remote) : 0)
-        ? applied(waiting, remote)
-        : null;
-    const cleared = applied(change, progress ?? remote);
-    if (answered) return cleared ? cloudLibraryPut(authKey, cleared, options) : true;
-    if (!progress) enqueue(key, change, options.acknowledged);
-    else if (cleared) enqueue(key, { authKey, item: cleared }, options.acknowledged);
-    return false;
+    if (!answered && !isWhole(waiting)) {
+      enqueue(key, change, options.acknowledged);
+      return false;
+    }
+    // Progress that still waits to be sent is newer than what the account has.
+    const progress = waiting && applied(waiting, remote);
+    const cleared = changed(change, progress ?? remote);
+    if (!cleared) return answered;
+    if (!answered) {
+      enqueue(key, { authKey, item: cleared }, options.acknowledged);
+      return false;
+    }
+    // The place of what was played must not come back.
+    if (waiting?.item) queue.set(key, { ...waiting, plays: undefined });
+    else queue.delete(key);
+    const sent = await cloudLibraryPut(authKey, cleared, options);
+    persist();
+    return sent;
   });
 }
 
@@ -231,31 +280,28 @@ export async function flushWriteQueue(): Promise<void> {
   // Snapshot this pass: writes queued during an awaited request belong to the next pass.
   // eslint-disable-next-line unicorn/no-useless-spread
   for (const [key, pending] of [...queue.entries()]) {
-    await withItemLock(pending.item._id, () => send(key, pending)).catch(() => {});
+    await withItemLock(idOf(pending)!, () => send(key, pending)).catch(() => {});
   }
   persist();
 }
 
 /** Sends what waits of one title, for whoever has its lock. False when something still does. */
-export async function flushTitle(authKey: string, id: string): Promise<boolean> {
+export async function flushTitle(authKey: string, id: string, isPlaying = false): Promise<boolean> {
   load();
   const key = queueKey(authKey, id);
   const pending = queue.get(key);
   if (!pending) return true;
-  await send(key, pending).catch(() => {});
+  await send(key, pending, isPlaying).catch(() => {});
   persist();
   return !queue.has(key);
 }
 
-async function send(key: string, pending: Pending): Promise<void> {
-  const remote = await libraryGetOneStrict(pending.authKey, pending.item._id);
-  if (queue.get(key) !== pending) return;
-  const remoteSec = Math.floor((remote ? mtimeMs(remote) : 0) / 1000);
-  const queuedSec = Math.floor(mtimeMs(pending.item) / 1000);
-  if (remoteSec < queuedSec) {
-    const item = applied(pending, remote);
-    if (item) await libraryPut(pending.authKey, item);
-  }
+async function send(key: string, pending: Pending, isPlaying = false): Promise<void> {
+  const remote = await libraryGetOneStrict(pending.authKey, idOf(pending)!);
+  // Nothing is written to Stremio while Nuvio is in use, so it waits on.
+  if (queue.get(key) !== pending || isNuvioProviderActive()) return;
+  const item = applied(pending, remote, isPlaying);
+  if (item) await libraryPut(pending.authKey, item);
   if (queue.get(key) === pending) queue.delete(key);
 }
 

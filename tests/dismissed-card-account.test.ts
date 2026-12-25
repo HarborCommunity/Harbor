@@ -3,8 +3,7 @@ import test from "node:test";
 import { stremioLibrary } from "./helpers/stremio-library";
 
 const { dismissCw } = await import("../src/lib/cw-dismiss.ts");
-const { cloudLibraryPut, flushWriteQueue, queuedWatched } =
-  await import("../src/lib/stremio-write-queue.ts");
+const { cloudLibraryPut, flushWriteQueue } = await import("../src/lib/stremio-write-queue.ts");
 
 const HOUR = 3_600_000;
 const ago = (hours: number) => new Date(Date.now() - hours * HOUR).toISOString();
@@ -102,15 +101,6 @@ test("a removal and episodes that are sent at that moment do not cross", async (
   library.slowReads = true;
   await Promise.all([sending, remove(oldCard())]);
   assert.deepEqual(kept(library), [0, NEW_TICKS, false]);
-});
-
-test("the episodes of a removed card do not count as the newest ones", async () => {
-  const library = stremioLibrary(show());
-  library.answers = false;
-  await remove(oldCard());
-  assert.equal(queuedWatched("tt1", "made-up"), undefined);
-  library.answers = true;
-  await flushWriteQueue();
 });
 
 test("the account is not asked for files of this PC", async () => {

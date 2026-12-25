@@ -18,6 +18,7 @@ const { startMarksRetry } = await import("@/lib/stremio-marks-retry");
 const { stremioSessionKey } = await import("@/lib/stremio-session");
 const { decodeWatchedEpisodes, encodeWatchedEpisodes } = await import("@/lib/stremio-watched");
 const { reconcileRemoteWatched } = await import("@/lib/stremio-watched-pull");
+const { flushWriteQueue } = await import("@/lib/stremio-write-queue");
 const { getWatchedBy } = await import("@/lib/watched-by");
 const { usePlayerExit } = await import("@/views/player/hooks/use-player-exit");
 const { useResumeAutosave } = await import("@/views/player/hooks/use-resume-autosave");
@@ -212,9 +213,43 @@ async function home(
     },
     isBack: async () => {
       silent = false;
-      await act(() => void window.dispatchEvent(new Event("online")));
+      await act(() => {
+        window.dispatchEvent(new Event("online"));
+        void flushWriteQueue();
+      });
       for (let turn = 0; turn < 5; turn += 1) await settle();
     },
+    /** It answers again, and nobody has told Harbor. */
+    answersAgain: () => void (silent = false),
+    /** The window is closed soon after, with questions still open, and Harbor is opened again. */
+    isOpenedAgain: async () => {
+      window.dispatchEvent(new Event("pagehide"));
+      await later(17);
+      const kept = Object.entries(localStorage);
+      await act(() => watch(null));
+      await later(400, 5);
+      silent = false;
+      playing = false;
+      for (const [name, value] of kept) localStorage.setItem(name, value);
+      const again = `../src/lib/stremio-write-queue.ts?opened=${series}`;
+      await ((await import(again)) as typeof import("@/lib/stremio-write-queue")).flushWriteQueue();
+    },
+    /** Somebody ticks an episode on a phone at that moment. */
+    ticksOnPhone: async (name: Person, episode: number) => {
+      const item = library(name).get(id)!;
+      const seen = await decodeWatchedEpisodes(item.state.watched, videos as never);
+      const watched = await encodeWatchedEpisodes(seen!.add(`1:${episode}`), videos as never);
+      const _mtime = new Date().toISOString();
+      library(name).set(id, { ...item, _mtime, state: { ...item.state, watched } });
+    },
+    /** Somebody puts the title into their library, on a phone. */
+    keepsOnPhone: (name: Person) => {
+      const state = { timeOffset: 0, timesWatched: 0, flaggedWatched: 0 };
+      const _mtime = new Date().toISOString();
+      const item = { ...meta, _id: id, removed: false, temp: false, _mtime, state };
+      library(name).set(id, item as never);
+    },
+    isKeptBy: (name: Person) => library(name).get(id)?.removed === false,
     /** The one who is there has chosen it, and it is not there yet. */
     loads: () => act(() => watch("loading")),
     /**
@@ -257,6 +292,7 @@ async function home(
     hasSeenItThere: () => isMovieWatchedLocal(meta.id),
     /** Whether the account of somebody says so. */
     filmIsSeenBy: (name: Person) => !!library(name).get(id)?.state.flaggedWatched,
+    timesSeenBy: (name: Person) => library(name).get(id)?.state.timesWatched,
     /** Whether the one who is there has played that file, so that Play takes it again. */
     hasPlayed: () => readPlayback(id, 1, 4) !== null,
     lastSeenBy: () => (getWatchedBy(id) === ids.anna ? "anna" : "ben"),
@@ -475,6 +511,18 @@ test("who comes for the last minutes of a film has not seen it, here or in the a
   assert.equal(house.filmIsSeenBy("ben"), false);
 });
 
+test("a film that is over by then counts, also when its record is changed on a phone meanwhile", async (t) => {
+  const house = await home(t, "movie");
+  house.isSilent();
+  await house.watches(600, 603);
+  await house.watches(2_800, 2_840);
+  await house.closes();
+  house.keepsOnPhone("anna");
+  await house.isBack();
+  assert.equal(house.timesSeenBy("anna"), 1);
+  assert.equal(house.isKeptBy("anna"), true);
+});
+
 for (const byTmdb of [false, true]) {
   const where = byTmdb ? "in a row of TMDB" : "on its page";
   test(`a film that is played ${where} while Stremio is silent counts there later`, async (t) => {
@@ -487,6 +535,7 @@ for (const byTmdb of [false, true]) {
 
     await house.isBack();
     assert.equal(house.filmIsSeenBy("anna"), true);
+    assert.equal(house.timesSeenBy("anna"), 1);
   });
 
   test(`a film that is left in the middle ${where} meanwhile does not count`, async (t) => {
@@ -494,8 +543,11 @@ for (const byTmdb of [false, true]) {
     house.isSilent();
     await house.watches(600, 640);
     await house.closes();
+    assert.equal(house.places("anna")[0], undefined);
+
     await house.isBack();
     assert.equal(house.filmIsSeenBy("anna"), false);
+    assert.equal(house.places("anna")[0], 640, "but its place is there");
   });
 
   test(`a film that is over ${where} is so everywhere here, until it begins again`, async (t) => {
@@ -509,6 +561,41 @@ for (const byTmdb of [false, true]) {
     assert.deepEqual([house.hasSeenFilm(), house.hasSeenItThere()], [false, false]);
   });
 }
+
+test("an episode that is left in the middle while Stremio is silent goes on there later", async (t) => {
+  const house = await home(t);
+  await house.hasTicked("anna", 2, 2020);
+  house.isSilent();
+  await house.watches(600, 640);
+  await house.closes();
+  await house.isBack();
+  assert.deepEqual(house.places("anna"), [640, 640]);
+  assert.deepEqual(await house.ticked("anna"), ["1:2"]);
+});
+
+test("what a phone ticks while an episode is played without Stremio stays ticked", async (t) => {
+  const house = await home(t);
+  await house.hasTicked("ben", 2, 2020);
+  await house.opens("ben");
+  await house.watches(600, 640);
+  house.isSilent();
+  await house.watches(641, 700);
+  await house.ticksOnPhone("ben", 3);
+  await house.watches(701, 780);
+  house.answersAgain();
+  await house.watches(781, 860);
+  await house.closes();
+  assert.deepEqual(await house.ticked("ben"), ["1:2", "1:3"]);
+  assert.equal(house.places("ben")[0], 860);
+});
+
+test("the place is kept when Harbor is closed while Stremio takes its time", async (t) => {
+  const house = await home(t, "movie");
+  house.isSilent();
+  await house.watches(600, 640);
+  await house.isOpenedAgain();
+  assert.equal(house.places("anna")[0], 640);
+});
 
 test("a film that was watched on a phone and begins again here in a row of TMDB is not watched any more", async (t) => {
   const house = await home(t, "movie", { byTmdb: true });

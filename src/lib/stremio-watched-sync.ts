@@ -80,15 +80,6 @@ function setFresh(authKey: string, id: string, watched: string, mtime: number): 
   } catch {}
 }
 
-export function freshestWatched(
-  id: string,
-  authKey: string,
-): { watched: string | null; mtime: number } | undefined {
-  if (!isInUse(authKey)) return undefined;
-  loadFresh();
-  return freshWatched.get(id);
-}
-
 export function freshWatchedIds(): string[] {
   loadFresh();
   return [...freshWatched.keys()];

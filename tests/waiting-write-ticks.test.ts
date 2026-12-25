@@ -4,8 +4,7 @@ import { stremioLibrary } from "./helpers/stremio-library";
 import type { LibraryItem } from "../src/lib/stremio.ts";
 import type { Meta } from "../src/lib/cinemeta.ts";
 
-const { cloudLibraryPut, flushWriteQueue, queuedWatched } =
-  await import("../src/lib/stremio-write-queue.ts");
+const { cloudLibraryPut, flushWriteQueue } = await import("../src/lib/stremio-write-queue.ts");
 const { setEpisodesWatchedStremio } = await import("../src/lib/stremio-watched-sync.ts");
 const { encodeWatchedEpisodes, decodeWatchedEpisodes } =
   await import("../src/lib/stremio-watched.ts");
@@ -117,12 +116,11 @@ test("a tick taken back here while the service refused stays taken back", async 
   assert.deepEqual((await inAccount(library))[0], [1]);
 });
 
-test("a tick that waits is not lost when the next episode is played before it was sent", async () => {
+test("a tick that waits is not lost when a card is put away before it was sent", async () => {
   const library = stremioLibrary(show(await field(1), -5));
   await whileRefused(async () => {
     await tick(2);
-    // The player takes over the ticks that wait.
-    await play(queuedWatched("tt1", "made-up")!.watched, 20);
+    await play(await field(1, 2), 20);
   });
   await flushWriteQueue();
   assert.deepEqual(await inAccount(library), [[1, 2], 300_000]);
