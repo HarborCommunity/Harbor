@@ -4,7 +4,7 @@ import { isTvBuild } from "@/lib/platform";
 import { SFX } from "@/lib/sfx";
 import { isModalOverlayOpen, modalOverlayClose } from "@/lib/modal-overlay";
 import { stableCardNavigationRect } from "@/lib/poster-backdrop-expansion";
-import { closeTopBackLayer, isRelayedEscape } from "./back-layer";
+import { closeTopBackLayer, isRelayedEscape, topBackLayer } from "./back-layer";
 import { modalSelector, navigationSurfaces } from "./keyboard-navigation/surfaces";
 import { adjacentPoster } from "./keyboard-navigation/poster-grid";
 import { centerWebOsShelf, revealWebOsCard } from "./keyboard-navigation/webos-scroll";
@@ -741,6 +741,53 @@ export function focusTvPageDefault(): void {
   if (nav && isVisible(nav)) {
     focusElement(nav, isInTopChrome(nav) ? "none" : "center");
   }
+}
+
+// How long a press gets to open or close something before the highlight is checked again.
+const SETTLE_MS = [60, 250, 700];
+const layerOpeners: { layer: HTMLElement; opener: HTMLElement | null }[] = [];
+let settleTimers: number[] = [];
+
+/**
+ * Keeps the highlight somewhere useful after OK or Back. A dialog or menu that
+ * just opened gets it, closing one gives it back to the control that opened it,
+ * and a page that dropped it gets it on its main control.
+ */
+function settleFocusAfterPress(): void {
+  if (!navEnabled || !hasTvNavigationIntent || inputModality !== "keys") return;
+  const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const before = topBackLayer();
+  for (const id of settleTimers) window.clearTimeout(id);
+  settleTimers = SETTLE_MS.map((ms, i) =>
+    window.setTimeout(() => {
+      if (!navEnabled || inputModality !== "keys") return;
+      const last = i === SETTLE_MS.length - 1;
+      const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      const lost = !active || active === document.body || !isVisible(active);
+      const layer = topBackLayer();
+      if (layer && layer !== before && !layer.matches("[data-search-overlay]")) {
+        if (!layerOpeners.some((entry) => entry.layer === layer))
+          layerOpeners.push({ layer, opener });
+        if (layer.contains(active) && !lost) return;
+        const target = initialPageTarget(layer);
+        if (target) focusElement(target, "nearest");
+        return;
+      }
+      if (!lost) return;
+      let back: HTMLElement | null = null;
+      while (layerOpeners.length) {
+        const top = layerOpeners[layerOpeners.length - 1]!;
+        if (top.layer.isConnected && isVisible(top.layer)) break;
+        back = top.opener ?? back;
+        layerOpeners.pop();
+      }
+      if (back?.isConnected && isVisible(back)) focusElement(back, "nearest");
+      else if (layer && !layer.matches("[data-search-overlay]")) {
+        const target = initialPageTarget(layer);
+        if (target) focusElement(target, "nearest");
+      } else if (last && !tvPageReturning()) focusTvPageDefault();
+    }, ms),
+  );
 }
 
 const MODAL_CLOSE_SELECTOR = "[data-tv-modal-close]";
@@ -1587,6 +1634,12 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
     const onWheel = () => setPointerModality();
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Tab") setKeysModality();
+      // Big Picture moves its own highlight. The page it opens still has to
+      // know a remote is in use, or it waits for an arrow key to show one.
+      if (!navEnabled && getDirection(e) && document.querySelector("[data-bp-root]")) {
+        hasTvNavigationIntent = true;
+        setKeysModality();
+      }
     };
     window.addEventListener("pointerdown", onPointerDown, true);
     window.addEventListener("pointermove", onPointerMove, true);
@@ -1617,6 +1670,7 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
 
     const runBack = () => {
       SFX.close();
+      settleFocusAfterPress();
       if (closeTopFocusScope()) return true;
       const modal = getActiveModal(
         document.activeElement instanceof HTMLElement ? document.activeElement : null,
@@ -1955,7 +2009,10 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
       });
     };
 
-    const onOpen = (e: MouseEvent) => noteOpened(e.target);
+    const onOpen = (e: MouseEvent) => {
+      noteOpened(e.target);
+      settleFocusAfterPress();
+    };
     window.addEventListener("keydown", onKeyDown, true);
     window.addEventListener("beforeinput", onBeforeInput, true);
     window.addEventListener("focusin", onFocusIn, true);

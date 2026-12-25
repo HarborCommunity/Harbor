@@ -9,6 +9,28 @@ import { useT } from "@/lib/i18n";
 import { useView } from "@/lib/view";
 import { useContextMenu } from "@/lib/context-menu";
 
+/** Holds the card's place while slower sources can still name a top match. */
+export function TopMatchPlaceholder() {
+  return (
+    <section
+      aria-hidden
+      data-search-top-match
+      className="overflow-hidden rounded-2xl border border-edge-soft bg-elevated"
+    >
+      <div className="flex w-full items-center gap-5 p-4">
+        <div
+          data-search-result-image
+          className="aspect-[2/3] w-[104px] shrink-0 rounded-xl bg-raised"
+        />
+        <div className="flex min-w-0 flex-1 flex-col gap-3">
+          <span className="h-6 w-1/3 rounded-md bg-raised" />
+          <span className="h-4 w-1/5 rounded-md bg-raised" />
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function TopMatch({
   match,
   onClose,

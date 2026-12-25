@@ -1404,7 +1404,7 @@ html[data-harbor-phone-layout] [data-episode-detail-stills] {
 }
 
 [data-mobile-search] [data-search-meta-row],
-[data-mobile-search] [data-search-top-match] > button {
+[data-mobile-search] [data-search-top-match] > :is(button, div) {
   gap: 10px;
   padding: 6px 8px;
 }

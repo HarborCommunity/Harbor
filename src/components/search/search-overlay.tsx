@@ -20,7 +20,7 @@ import { SportsRow } from "./sports-row";
 import { CharacterGroup } from "./character-group";
 import { EmptyState } from "./empty-state";
 import { LiveTvRow } from "./live-tv-row";
-import { TopMatch } from "./top-match";
+import { TopMatch, TopMatchPlaceholder } from "./top-match";
 import { CollectionHitsRow } from "./collection-pane";
 import { ExplorePane, type ExploreFrame } from "./explore-pane";
 import { PersonTopMatch } from "./person-top-match";
@@ -748,8 +748,12 @@ export function SearchOverlay() {
                               pushExplore({ kind: "person", id: p.id, name: p.name })
                             }
                           />
+                        ) : mediaFilter !== "all" ? null : !currentResults.topMatch ? (
+                          status === "loading" &&
+                          currentResults.movies.length + currentResults.series.length > 0 && (
+                            <TopMatchPlaceholder />
+                          )
                         ) : (
-                          mediaFilter === "all" &&
                           currentResults.topMatch && (
                             <TopMatch
                               match={currentResults.topMatch}

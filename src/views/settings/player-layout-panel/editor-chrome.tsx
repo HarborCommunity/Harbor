@@ -212,9 +212,11 @@ export function DefaultLayout({
         </div>
       )}
       <div
-        className={`grid items-center ${
-          compact ? "grid-cols-[auto_1fr_auto] gap-2" : "grid-cols-[1fr_auto_1fr] gap-4"
-        }`}
+        className={
+          compact
+            ? "flex flex-wrap items-center justify-between gap-2"
+            : "grid grid-cols-[1fr_auto_1fr] items-center gap-4"
+        }
       >
         <div className="flex min-w-0 items-center gap-2 justify-self-start">
           <SlotZone
