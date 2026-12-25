@@ -32,7 +32,7 @@ import { clearUnseenReminders } from "@/lib/reminders";
 import { DayModal } from "./calendar/day-modal";
 import { EmptyState, ErrorState, NoKeyState, NotSignedInState } from "./calendar/empty-states";
 import { MonthGrid } from "./calendar/month-grid";
-import { SourceSwitcher } from "./calendar/source-switcher";
+import { availableCalendarSource, SourceSwitcher } from "./calendar/source-switcher";
 import { GameCalendarPanel } from "./calendar/game-release-calendar";
 import { NavChevron } from "@/components/nav-arrow";
 import {
@@ -104,10 +104,14 @@ export function CalendarView({
     clearUnseenReminders();
   }, []);
 
-  const source =
-    settings.calendarSource === "games" && !gamesAllowed ? "library" : settings.calendarSource;
   const { isConnected: traktConnected } = useTrakt();
   const { isConnected: simklConnected } = useSimkl();
+  const source = availableCalendarSource(
+    settings.calendarSource,
+    gamesAllowed,
+    traktConnected,
+    simklConnected,
+  );
 
   const { items, loading, error, progress } = useCalendarData({
     source,
@@ -213,7 +217,7 @@ export function CalendarView({
     );
   } else if (source === "library" && !authKey) {
     body = <NotSignedInState onSignIn={() => setShowAuth(true)} />;
-  } else if (source === "all" && !settings.tmdbKey) {
+  } else if ((source === "all" || source === "custom") && !settings.tmdbKey) {
     body = <NoKeyState onSetup={() => openSettings("library", "providers")} />;
   } else if (error) {
     body = <ErrorState message={error} />;

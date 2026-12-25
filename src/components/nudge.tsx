@@ -15,13 +15,16 @@ function flagShown(delta: 1 | -1): void {
   document.documentElement.toggleAttribute("data-tmdb-nudge-shown", shown > 0);
 }
 
-export function TmdbNudge({ suppress }: { suppress?: boolean } = {}) {
+export function TmdbNudge({
+  suppress,
+  required = false,
+}: { suppress?: boolean; required?: boolean } = {}) {
   const { settings } = useSettings();
   const { isDismissed, dismiss } = useOnboarding();
   const { openSettings } = useView();
   const t = useT();
 
-  const visible = !settings.tmdbKey && !isDismissed(KEY) && !suppress;
+  const visible = !settings.tmdbKey && (required || !isDismissed(KEY)) && !suppress;
 
   useLayoutEffect(() => {
     if (!visible) return;
@@ -58,14 +61,16 @@ export function TmdbNudge({ suppress }: { suppress?: boolean } = {}) {
         {t("Set up")}
         <ArrowRight size={13} strokeWidth={2.6} className="dir-icon" />
       </button>
-      <button
-        data-tmdb-dismiss
-        onClick={() => dismiss(KEY)}
-        aria-label={t("Dismiss")}
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-subtle transition-colors hover:bg-raised hover:text-ink"
-      >
-        <X size={15} />
-      </button>
+      {!required && (
+        <button
+          data-tmdb-dismiss
+          onClick={() => dismiss(KEY)}
+          aria-label={t("Dismiss")}
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-subtle transition-colors hover:bg-raised hover:text-ink"
+        >
+          <X size={15} />
+        </button>
+      )}
     </div>
   );
 }

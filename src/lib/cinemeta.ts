@@ -4,7 +4,7 @@ import { safeFetch as fetch } from "@/lib/safe-fetch";
 import { rememberTmdbImdbPair } from "./providers/tmdb/tmdb-imdb-resolve";
 export { persistableAddonOrigin } from "./addon-configuration-key";
 
-const CINEMETA = "https://v3-cinemeta.strem.io";
+export const CINEMETA = "https://v3-cinemeta.strem.io";
 
 export type MetaType = "movie" | "series" | "channel" | "tv" | "anime" | "other" | "manga";
 
@@ -162,10 +162,10 @@ async function catalog(path: string): Promise<Meta[]> {
 }
 
 function cinemetaTopPath(type: "movie" | "series", genre?: string, skip = 0): string {
-  const parts = [`${type}/top`];
-  if (genre) parts.push(`genre=${encodeURIComponent(genre)}`);
-  if (skip > 0) parts.push(`skip=${skip}`);
-  return parts.join("/");
+  const extras: string[] = [];
+  if (genre) extras.push(`genre=${encodeURIComponent(genre)}`);
+  if (skip > 0) extras.push(`skip=${skip}`);
+  return extras.length ? `${type}/top/${extras.join("&")}` : `${type}/top`;
 }
 
 export const topMovies = (genre?: string, skip = 0) =>

@@ -1,3 +1,4 @@
+import { CatalogError } from "@/components/catalog/catalog-error";
 import { isMobilePhoneLayout, isTvBuild } from "@/lib/platform";
 import { libraryGroupHomeRows } from "@/lib/library-groups";
 import {
@@ -381,6 +382,7 @@ const HomeContent = memo(function HomeContent({
     };
   }, []);
 
+  const [buildFailed, setBuildFailed] = useState(false);
   const buildRetryRef = useRef(0);
   const rebuildIfEmpty = useCallback(() => {
     if (rowsRef.current.length > 0) return;
@@ -389,6 +391,7 @@ const HomeContent = memo(function HomeContent({
   }, []);
   useEffect(() => {
     let cancelled = false;
+    setBuildFailed(false);
     let retryTimer: number | null = null;
     (async () => {
       startupMarkOnce("home.build-start");
@@ -411,11 +414,13 @@ const HomeContent = memo(function HomeContent({
               failed: 1,
             }));
         if (built.rows.length === 0) {
+          const previousFailures = built.failed ?? 0;
           built = await buildCinemetaRows().catch(() => ({
             rows: [] as HomeRow[],
             hero: [] as Meta[],
             failed: 1,
           }));
+          built.failed = (built.failed ?? 0) + previousFailures;
         }
       }
       if (cancelled) return;
@@ -435,7 +440,7 @@ const HomeContent = memo(function HomeContent({
         if (sceneHomeEnabled() && !rowsRef.current.length && next.length) commit();
         else startTransition(commit);
       };
-      commitRows(mergeRows(built.rows, []));
+      if (built.rows.length) commitRows(mergeRows(built.rows, []));
       if (!degraded || built.hero.length > 0) {
         setHeroPool(built.hero);
         setHeroRows(built.heroRows ?? []);
@@ -485,6 +490,8 @@ const HomeContent = memo(function HomeContent({
         const attempt = buildRetryRef.current;
         buildRetryRef.current = attempt + 1;
         retryTimer = window.setTimeout(() => setBuildTick((n) => n + 1), 1500 * 2 ** attempt);
+      } else if (nextRows.length === 0) {
+        setBuildFailed(true);
       }
 
       if (authKey) {
@@ -492,7 +499,10 @@ const HomeContent = memo(function HomeContent({
         if (cancelled) return;
         setTmdbProvidedByAddon(hasTmdbProviderAddon(installed));
       }
-    })().catch(console.error);
+    })().catch((error) => {
+      console.error(error);
+      if (!cancelled) setBuildFailed(true);
+    });
     return () => {
       cancelled = true;
       if (retryTimer != null) window.clearTimeout(retryTimer);
@@ -1843,9 +1853,13 @@ const HomeContent = memo(function HomeContent({
           animeRows.length === 0 &&
           arabicRows.length === 0 &&
           russianRows.length === 0 ? (
-            Array.from({ length: 4 }).map((_, i) => (
-              <RowSkeleton key={`skel-${i}`} tiled={isTvBuild() && usesBuiltInStyles(settings)} />
-            ))
+            buildFailed ? (
+              <CatalogError onRetry={rebuildIfEmpty} />
+            ) : (
+              Array.from({ length: 4 }).map((_, i) => (
+                <RowSkeleton key={`skel-${i}`} tiled={isTvBuild() && usesBuiltInStyles(settings)} />
+              ))
+            )
           ) : (
             <Profiled id="home.catalog-rows">
               <CustomizableRows

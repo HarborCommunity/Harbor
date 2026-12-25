@@ -165,19 +165,21 @@ export async function tmdbSearchCollections(
   query: string,
   page = 1,
 ): Promise<{ hits: CollectionHit[]; totalPages: number }> {
-  if (!key || !query.trim()) return { hits: [], totalPages: 0 };
+  if (!key) throw new Error("Missing TMDB key");
+  if (!query.trim()) return { hits: [], totalPages: 0 };
   const raw = await get<{
     results?: Array<{ id: number; name?: string; backdrop_path?: string | null }>;
     total_pages?: number;
   }>(key, "search/collection", { query, page: String(page) });
-  const hits = (raw?.results ?? [])
+  if (!Array.isArray(raw?.results)) throw new Error("Collection search unavailable");
+  const hits = raw.results
     .filter((r) => Number.isFinite(r.id) && r.name)
     .map((r) => ({
       id: r.id,
       name: r.name ?? "",
       backdrop: tmdbBackdropUrl(r.backdrop_path) ?? null,
     }));
-  return { hits, totalPages: Math.min(raw?.total_pages ?? 0, 500) };
+  return { hits, totalPages: Math.min(raw.total_pages ?? 0, 500) };
 }
 
 export function tmdbCollectionsFeed(
