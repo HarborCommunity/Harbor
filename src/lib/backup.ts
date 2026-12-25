@@ -19,7 +19,7 @@ import {
 import { isRebuildable, setItemWithRecovery } from "@/lib/storage-recovery";
 import { flushDurableStore } from "@/lib/durable-store";
 import { isSettingsBackupBlob, restoreSettingsBackup } from "@/lib/settings/backup-restore";
-import { isSettingsSecretsKey } from "@/lib/settings/secret-fields";
+import { isSettingsSecretsKey, stripSecrets } from "@/lib/settings/secret-fields";
 import { URL_SECRET_PLACEHOLDER, hasUrlSecrets as urlHasSecrets } from "@/lib/iptv/url-credentials";
 import { localLibraryReady, readLocalLibrary, restoreLocalLibrary } from "@/lib/local-library";
 
@@ -97,6 +97,8 @@ export const BACKUP_SECTIONS: readonly BackupSection[] = [
     key: "addons",
     label: "Addons",
     description: "Your installed addons, their order, and which ones are disabled.",
+    // The address of an addon carries what somebody typed in for it, debrid keys as well.
+    warning: true,
     patterns: [
       "harbor.installed-addons",
       "harbor.addons.",
@@ -115,16 +117,23 @@ export const BACKUP_SECTIONS: readonly BackupSection[] = [
     key: "sessions",
     label: "Service sign-ins",
     description:
-      "Your saved Trakt, Simkl, MAL, AniList, Letterboxd, Spotify, and Navidrome logins.",
+      "Your logins for Harbor, Nuvio, trackers, music and media servers, and your API and debrid keys.",
     warning: true,
+    // What the secret store keeps belongs here as well, see sectionOf.
     patterns: [
-      "harbor.trakt.session.v1",
-      "harbor.simkl.session.v1",
-      "harbor.mal.session.v1",
-      "harbor.anilist.session.v1",
       "harbor.letterboxd.session.v1",
       "harbor.spotify.",
       "harbor.subsonic.",
+      "harbor.theme-session",
+      "harbor.nuvio.state",
+      "harbor.nuvio.pin_cache.",
+      "harbor.mal.authorization.v1",
+      "harbor.lan.trust.v1",
+      "harbor.lan.hosttrust.v1",
+      "harbor.remote.key.v1",
+      "harbor.tvdb.token.v1",
+      "harbor.ebook.google-books-key",
+      "harbor.manga.suwayomi.servers.v1",
     ],
   },
   {
@@ -255,7 +264,8 @@ export function sectionOf(key: string): BackupSectionKey {
       }
     }
   }
-  return best;
+  // A new sign-in must not end up in a section without the warning because nobody listed it.
+  return best !== "iptvCredentials" && isSecretKey(key) ? "sessions" : best;
 }
 
 export function backupSectionLabel(key: BackupSectionKey): string {
@@ -295,10 +305,45 @@ function isPortable(key: string): boolean {
   if (key.startsWith(`${STREMIO_SESSION_SECRET_PREFIX}.`)) return false;
   // Two Nuvio profiles that are changing places, with their PINs: only this device can finish that.
   if (key.startsWith("harbor.nuvio.exchange.")) return false;
+  // Changes that wait for the Stremio account, each with its sign-in.
+  if (key.startsWith("harbor.stremio.write-queue.")) return false;
   if (key === "harbor.together.clientId") return false;
   // A link back to a watch party on this device, not something to restore elsewhere.
   if (key === "harbor.together.lastRoom") return false;
   return true;
+}
+
+const isSecretUrl = (v: unknown) =>
+  typeof v === "string" && (urlHasSecrets(v) || v.includes(URL_SECRET_PLACEHOLDER));
+
+type Stored = Record<string, unknown>;
+
+/** Changes the stored list or set; what cannot be read goes, as nobody knows what is in it. */
+function rewrite(data: Record<string, string>, key: string, change: (value: never) => unknown) {
+  if (data[key] == null) return;
+  try {
+    const next = change(JSON.parse(data[key]) as never);
+    data[key] = JSON.stringify(next);
+  } catch {
+    delete data[key];
+  }
+}
+
+/** Takes the sign-ins out of what is not one itself, for a file without the sign-ins. */
+function leaveSignInsOut(data: Record<string, string>): void {
+  for (const key of Object.keys(data)) {
+    if (isSettingsBackupBlob(key)) rewrite(data, key, (blob: Stored) => stripSecrets(blob, true));
+  }
+  const openOnly = (sources: Stored[]) =>
+    sources.filter((source) => !Object.values(source).some(isSecretUrl));
+  rewrite(data, "harbor.manga.sources.v1", openOnly);
+  rewrite(data, "harbor.ebook.sources.v1", openOnly);
+  rewrite(data, "harbor.novel.sources.v1", openOnly);
+  // Where a finished download came from is no longer needed, and the address may be a paid one.
+  rewrite(data, "harbor.downloads.v1", (items: Stored[]) =>
+    items.map((item) => ({ ...item, url: "" })),
+  );
+  rewrite(data, "harbor.sports.sources.v1", (kept: Stored) => ({ ...kept, streams: {} }));
 }
 
 /** Rejects when a part does not answer, or leaves it out with `whatAnswers`. */
@@ -316,6 +361,7 @@ export async function buildBackup(
     }
   };
   const sectionSet = selected && selected.length > 0 ? new Set<BackupSectionKey>(selected) : null;
+  const whole = !sectionSet || ALL_SECTION_KEYS.every((key) => sectionSet.has(key));
   const data: Record<string, string> = {};
   for (let i = 0; i < localStorage.length; i++) {
     const key = localStorage.key(i);
@@ -347,10 +393,8 @@ export async function buildBackup(
       try {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) {
-          const secretUrl = (v: unknown) =>
-            typeof v === "string" && (urlHasSecrets(v) || v.includes(URL_SECRET_PLACEHOLDER));
           const needsLogin = (p: { kind?: string; url?: unknown; epgUrl?: unknown }) =>
-            p?.kind === "xtream" || secretUrl(p?.url) || secretUrl(p?.epgUrl);
+            p?.kind === "xtream" || isSecretUrl(p?.url) || isSecretUrl(p?.epgUrl);
           const filtered = parsed.filter(
             (p: { kind?: string; url?: unknown; epgUrl?: unknown }) => !needsLogin(p),
           );
@@ -364,7 +408,23 @@ export async function buildBackup(
         /* leave malformed playlists data untouched */
       }
     }
+    let open: Stored[] = [];
+    try {
+      open = JSON.parse(data["harbor.iptv.playlists.v1"] ?? "[]");
+    } catch {
+      /* then none counts as open */
+    }
+    // The address of a channel has the login of its playlist in it. Harbor fills an empty one in
+    // again as soon as it has read the playlist.
+    rewrite(data, "harbor.iptv.favorites.v2", (favorites: Stored[]) =>
+      favorites.map((channel) =>
+        open.some(({ id }) => id === channel.sourceId) && !isSecretUrl(channel.url)
+          ? channel
+          : { ...channel, url: "" },
+      ),
+    );
   }
+  if (sectionSet && !sectionSet.has("sessions")) leaveSignInsOut(data);
   const bgImages: Record<string, string> = {};
   let fonts: Record<string, string> = {};
   if (!sectionSet || sectionSet.has("theme")) {
@@ -382,7 +442,8 @@ export async function buildBackup(
     app: typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "dev",
     exportedAt: new Date().toISOString(),
     data,
-    sync: buildSyncBackup(),
+    // Names every profile with its settings, which nobody expects in a file with one part.
+    ...(whole ? { sync: buildSyncBackup() } : {}),
     sections: sectionSet
       ? (ALL_SECTION_KEYS.filter((k) => sectionSet.has(k)) as BackupSectionKey[])
       : [...ALL_SECTION_KEYS],
@@ -703,14 +764,20 @@ export async function applyBackup(backup: Backup): Promise<void> {
   if (refused.includes(PROFILES_STATE_KEY)) throw new Error("Could not restore profile roster");
   const history = refused.find((k) => MANGA_HISTORY_BASE.test(k));
   if (history) throw new Error(`Could not restore manga history: ${history}`);
-  // Sign-ins are stored per profile; place them on the profile that is active
-  // after this restore so they come back regardless of where the backup was made.
+  // Sign-ins are stored per profile. Those of a profile that is here after this restore stay with it,
+  // the others go to the active one, unless the backup has one of its own.
   const targetProfile = activeProfileId();
+  const roster = profilesHere();
+  const nuvio = /^nuvio-\d+$/;
+  const isHere = (id: string) =>
+    id === targetProfile || roster.has(id) || (nuvio.test(id) && nuvio.test(targetProfile));
   for (const [k, v] of Object.entries(backup.data)) {
     // Settings secrets follow their blob's scope, so restoreSettingsBackup places them.
     if (!isPortable(k) || !isSecretKey(k) || isSettingsSecretsKey(k)) continue;
+    const place = secretKeyForProfile(k, targetProfile, isHere);
+    if (place !== k && backup.data[place] != null) continue;
     try {
-      setSecret(secretKeyForProfile(k, targetProfile), v);
+      setSecret(place, v);
     } catch {
       /* keep restoring the rest even if one entry is rejected */
     }

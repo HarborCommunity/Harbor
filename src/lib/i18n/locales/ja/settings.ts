@@ -1790,6 +1790,8 @@ const settings: Record<string, string> = {
   "Saved {when} from Harbor {app}.": "{when}にHarbor {app}から保存。",
   "Restoring...": "復元中...",
   "Restore and reload": "復元して再読み込み",
+  "Your logins for Harbor, Nuvio, trackers, music and media servers, and your API and debrid keys.":
+    "Harbor、Nuvio、トラッカー、音楽、メディアサーバーのログイン情報と、API キーおよび debrid キー。",
   "Xtream credentials were left out of this backup.":
     "Xtreamの認証情報はこのバックアップに含まれていません。",
   "Get beta updates": "ベータ版の更新を受け取る",

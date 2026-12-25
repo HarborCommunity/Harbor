@@ -1810,6 +1810,8 @@ const settings: Record<string, string> = {
   "Saved {when} from Harbor {app}.": "Salvo {when} pelo Harbor {app}.",
   "Restoring...": "Restaurando...",
   "Restore and reload": "Restaurar e recarregar",
+  "Your logins for Harbor, Nuvio, trackers, music and media servers, and your API and debrid keys.":
+    "Seus logins no Harbor, Nuvio, rastreadores, música e servidores de mídia, e suas chaves de API e debrid.",
   "Xtream credentials were left out of this backup.":
     "As credenciais Xtream foram deixadas de fora deste backup.",
   "Get beta updates": "Receber atualizações beta",

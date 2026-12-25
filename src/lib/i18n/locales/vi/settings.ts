@@ -1705,6 +1705,8 @@ const settings: Record<string, string> = {
   "Saved {when} from Harbor {app}.": "Đã lưu vào {when} từ Harbor {app}.",
   "Restoring...": "Đang khôi phục...",
   "Restore and reload": "Khôi phục và tải lại",
+  "Your logins for Harbor, Nuvio, trackers, music and media servers, and your API and debrid keys.":
+    "Thông tin đăng nhập Harbor, Nuvio, dịch vụ theo dõi, nhạc và máy chủ phương tiện, cùng khóa API và debrid của bạn.",
   "Xtream credentials were left out of this backup.":
     "Thông tin đăng nhập Xtream không được đưa vào bản sao lưu này.",
   "Get beta updates": "Nhận bản cập nhật beta",

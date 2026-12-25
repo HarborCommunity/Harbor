@@ -881,6 +881,8 @@ const catalog: Record<string, string> = {
   Xtream: "Xtream",
   "Xtream Codes": "Xtream Codes",
   "Xtream codes": "Kode Xtream",
+  "Your logins for Harbor, Nuvio, trackers, music and media servers, and your API and debrid keys.":
+    "Login Anda untuk Harbor, Nuvio, pelacak, musik, dan server media, serta kunci API dan debrid Anda.",
   "Xtream credentials were left out of this backup.":
     "Kredensial Xtream tidak disertakan dalam cadangan ini.",
   "Xtream login was rejected": "Login Xtream ditolak",

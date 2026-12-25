@@ -2054,6 +2054,8 @@ const settings: Record<string, string> = {
   "Workers Scripts": "Scripts Workers",
   "Working…": "Traitement en cours…",
   "Wrong year": "Année incorrecte",
+  "Your logins for Harbor, Nuvio, trackers, music and media servers, and your API and debrid keys.":
+    "Vos connexions à Harbor, Nuvio, aux services de suivi, à la musique et aux serveurs multimédias, ainsi que vos clés API et debrid.",
   "Xtream credentials were left out of this backup.":
     "Les identifiants Xtream ont été exclus de cette sauvegarde.",
   "You have unsaved changes that will be lost when switching profiles. Continue?":

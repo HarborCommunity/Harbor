@@ -484,6 +484,8 @@ const catalogVZ: Record<string, string> = {
   Xtream: "Xtream",
   "Xtream Codes": "Xtream Codes",
   "Xtream codes": "Xtream कोड",
+  "Your logins for Harbor, Nuvio, trackers, music and media servers, and your API and debrid keys.":
+    "Harbor, Nuvio, ट्रैकर, संगीत और मीडिया सर्वर के आपके लॉगिन, और आपकी API व debrid कुंजियाँ।",
   "Xtream credentials were left out of this backup.": "इस बैकअप में Xtream क्रेडेंशियल शामिल नहीं किए गए।",
   "Xtream login was rejected": "Xtream लॉगिन अस्वीकार कर दिया गया",
   "Xtream provider": "Xtream प्रदाता",

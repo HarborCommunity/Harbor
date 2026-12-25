@@ -2603,6 +2603,8 @@ const settings: Record<string, string> = {
   "Working…": "Wird verarbeitet…",
   Worse: "Schlechter",
   "Wrong year": "Falsches Jahr",
+  "Your logins for Harbor, Nuvio, trackers, music and media servers, and your API and debrid keys.":
+    "Deine Anmeldungen bei Harbor, Nuvio, Trackern, Musik- und Medienservern sowie deine API- und Debrid-Schlüssel.",
   "Xtream credentials were left out of this backup.":
     "Xtream-Anmeldedaten wurden in dieser Sicherung ausgelassen.",
   "YOUR FILTERS": "DEINE FILTER",
