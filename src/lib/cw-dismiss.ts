@@ -6,7 +6,7 @@ import { setItemWithRecovery } from "./storage-recovery";
 import { CLOUD_OK, episodeFromVideoId, type LibraryItem } from "./stremio";
 import { cloudClearPosition } from "./stremio-write-queue";
 import { privateCwProfileId } from "./cw-profile";
-import { isNuvioSignedIn } from "./nuvio/nuvio-client";
+import { getNuvioAccountId } from "./nuvio/nuvio-client";
 import { removeExternalCwItem } from "@/lib/feed/external-cw";
 import {
   deleteWatchProgressFromNuvio,
@@ -429,7 +429,7 @@ function cleanupGroupedSource(
   if (!id) return null;
   const nuvio =
     item.external === "nuvio" ||
-    (!item.local && !item.external && isNuvioSignedIn() && isNuvioProviderActive());
+    (!item.local && !item.external && getNuvioAccountId() && isNuvioProviderActive());
   if (nuvio) {
     clearResumeForItem(item, options);
     try {
@@ -739,7 +739,7 @@ export function dismissCw(
     }
   }
   const source =
-    item.external === "nuvio" || (isNuvioSignedIn() && isNuvioProviderActive())
+    item.external === "nuvio" || (getNuvioAccountId() && isNuvioProviderActive())
       ? "nuvio"
       : item.external;
   if (source) {
@@ -771,7 +771,7 @@ export function dismissCw(
       return { ...result, providerFailures: providerSources };
     }
   };
-  if (item.external === "nuvio" || (isNuvioSignedIn() && isNuvioProviderActive())) {
+  if (item.external === "nuvio" || (getNuvioAccountId() && isNuvioProviderActive())) {
     const { season, episode } = resolveEpisode(item);
     const slot = resolveNuvioProfileIndex();
     const cleanId = id.replace(/^(series|movie|tmdb):/, "").trim();

@@ -57,7 +57,7 @@ function harness(held: any[] = [entry()]) {
         },
       };
     if (file === "nuvio/nuvio-client")
-      return { isNuvioSignedIn: () => false, isNuvioProviderActive: () => false };
+      return { getNuvioAccountId: () => null, isNuvioProviderActive: () => false };
     if (file === "nuvio/nuvio-sync")
       return {
         isNuvioProviderActive: () => false,
@@ -445,8 +445,11 @@ test("repaired display proxy dismisses its real source only and stays dismissed 
     name: "JoJo's Bizarre Adventure (2012)",
     state: {
       ...entry().state,
-      season: 6, episode: 1, video_id: "kitsu:49847:1",
-      timeOffset: 240_000, duration: 1_440_000,
+      season: 6,
+      episode: 1,
+      video_id: "kitsu:49847:1",
+      timeOffset: 240_000,
+      duration: 1_440_000,
       lastWatched: "2026-11-19T10:00:00Z",
     },
   };
@@ -476,8 +479,10 @@ test("repaired display proxy dismisses its real source only and stays dismissed 
   assert.equal(loaded.isCwDismissed(repaired), true);
   // New activity after dismissal remains eligible: this must not block rewatches.
   const newProgress = {
-    ...original, state: {
-      ...original.state, timeOffset: 360_000,
+    ...original,
+    state: {
+      ...original.state,
+      timeOffset: 360_000,
       lastWatched: new Date(Date.now() + 60_000).toISOString(),
     },
   };
@@ -486,26 +491,29 @@ test("repaired display proxy dismisses its real source only and stays dismissed 
 
 test("when a real native sibling is merged, dismissal clears both genuine source records", async () => {
   const original = {
-    ...entry(), _id: "mal:14719",
+    ...entry(),
+    _id: "mal:14719",
     state: { ...entry().state, season: 6, episode: 1, video_id: "kitsu:49847:1" },
   };
   const native = {
-    ...entry(), _id: "kitsu:49847",
+    ...entry(),
+    _id: "kitsu:49847",
     state: { ...entry().state, season: 6, episode: 1, video_id: "kitsu:49847:1" },
   };
   const h = harness([original, native]);
   const repaired = {
-    ...original, _id: "kitsu:49847",
+    ...original,
+    _id: "kitsu:49847",
     cwRepairSourceId: original._id,
     cwMembers: [original, native],
   };
-  const result = await h.load("cw-dismiss").dismissCw(repaired, "fixture-auth", { acknowledged: true });
+  const result = await h
+    .load("cw-dismiss")
+    .dismissCw(repaired, "fixture-auth", { acknowledged: true });
   assert.equal(result.sync, "synced");
-  assert.deepEqual(new Set(h.writes.map((w) => w.item._id)),
-    new Set(["mal:14719", "kitsu:49847"]));
+  assert.deepEqual(new Set(h.writes.map((w) => w.item._id)), new Set(["mal:14719", "kitsu:49847"]));
   assert.equal(h.writes.length, 2, "no third write for the synthetic display proxy");
 });
-
 
 test("nested franchise dismissal clears and marks the buried provider checkpoint", async () => {
   const h = harness();
@@ -513,21 +521,25 @@ test("nested franchise dismissal clears and marks the buried provider checkpoint
   h.cwSources = { trakt: true, simkl: false, publicmetadb: false };
   const local = { ...entry(), local: true };
   const tracker = {
-    ...entry(), external: "trakt", providerPlaybackIds: { trakt: "provider-checkpoint-42" },
+    ...entry(),
+    external: "trakt",
+    providerPlaybackIds: { trakt: "provider-checkpoint-42" },
   };
   const native = { ...entry(), _id: "kitsu:49847", state: { ...entry().state } };
   const outer = {
     ...native,
-    cwMembers: [
-      { ...local, cwMembers: [local, tracker] },
-      native,
-    ],
+    cwMembers: [{ ...local, cwMembers: [local, tracker] }, native],
   };
   const cw = h.load("cw-dismiss");
   await cw.dismissCw(outer, "fixture-auth", { acknowledged: true });
   assert.equal(cw.isCwDismissed(tracker), true, "buried provider gets an independent tombstone");
   assert.equal(cw.isCwDismissed(local), true, "buried local source is dismissed");
-  assert.ok(h.providerCalls.some((call) => call.providers.includes("trakt") &&
-    call.item.providerPlaybackIds?.trakt === "provider-checkpoint-42"),
-    "the actual provider checkpoint is used for provider cleanup");
+  assert.ok(
+    h.providerCalls.some(
+      (call) =>
+        call.providers.includes("trakt") &&
+        call.item.providerPlaybackIds?.trakt === "provider-checkpoint-42",
+    ),
+    "the actual provider checkpoint is used for provider cleanup",
+  );
 });

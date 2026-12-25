@@ -11,7 +11,7 @@ import { rewindAnimeProgress, syncAnimeProgress } from "@/lib/anilist/sync";
 import { rewindMalProgress, syncMalProgress } from "@/lib/mal/sync";
 import { pushSimklAnimeMarks } from "@/lib/simkl/anime-marks";
 import { useSettings } from "@/lib/settings";
-import { isNuvioSignedIn, isNuvioProviderActive } from "@/lib/nuvio/nuvio-client";
+import { getNuvioAccountId, isNuvioProviderActive } from "@/lib/nuvio/nuvio-client";
 import {
   resolveNuvioProfileIndex,
   pushWatchedItemToNuvio,
@@ -117,7 +117,7 @@ export function useAnimeWatchedRouting(meta: Meta, franchise: FranchiseEntry[], 
           if (settings.malAutoSync) void rewindMalProgress(syncId, target);
         }
       }
-      if (isNuvioSignedIn() && isNuvioProviderActive() && eps.length > 0) {
+      if (getNuvioAccountId() && isNuvioProviderActive() && eps.length > 0) {
         const slot = resolveNuvioProfileIndex();
         const clean = id.replace(/^(series|movie|tmdb):/, "");
         const idVariants = Array.from(new Set([id, clean, `tmdb:${clean}`, `series:${clean}`]));

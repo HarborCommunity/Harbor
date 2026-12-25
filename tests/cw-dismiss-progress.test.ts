@@ -117,7 +117,7 @@ function harness(seed?: string, onChange = () => {}, options: { nuvio?: boolean 
       },
     },
     "./render-cause": { noteNotify: () => {} },
-    "./nuvio/nuvio-client": { isNuvioSignedIn: () => options.nuvio === true },
+    "./nuvio/nuvio-client": { getNuvioAccountId: () => (options.nuvio ? "account" : null) },
     "./nuvio/nuvio-sync": {
       isNuvioProviderActive: () => options.nuvio === true,
       resolveNuvioProfileIndex: () => 0,

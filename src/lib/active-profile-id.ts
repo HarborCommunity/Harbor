@@ -189,45 +189,45 @@ export function profilesForSessionAdoption(): string[] {
   return out;
 }
 
-let cachedWatchedOwnerRaw: string | null = null;
-let cachedWatchedOwner: string | undefined;
+let cachedNuvioAccountRaw: string | null = null;
+let cachedNuvioAccount: string | null = null;
 
-function resetWatchedOwnerCache(): void {
-  cachedWatchedOwnerRaw = null;
-  cachedWatchedOwner = undefined;
+function resetNuvioAccountCache(): void {
+  cachedNuvioAccountRaw = null;
+  cachedNuvioAccount = null;
 }
 
 if (typeof window !== "undefined") {
-  window.addEventListener("harbor:nuvio-state-changed", resetWatchedOwnerCache);
-  window.addEventListener("harbor:account-provider-changed", resetWatchedOwnerCache);
+  window.addEventListener("harbor:nuvio-state-changed", resetNuvioAccountCache);
+  window.addEventListener("harbor:account-provider-changed", resetNuvioAccountCache);
 }
 
-/** Watched history belongs to a Nuvio account and slot, including while offline. */
-export function nuvioWatchedScope(slot = getNuvioActiveSlot(), accountId?: string): string {
-  let id = accountId;
-  if (id === undefined) {
-    try {
-      const raw =
-        localStorage.getItem("harbor.nuvio.state.v1") || localStorage.getItem("harbor.nuvio.state");
-      if (raw !== cachedWatchedOwnerRaw) {
-        cachedWatchedOwnerRaw = raw;
-        cachedWatchedOwner = undefined;
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          cachedWatchedOwner =
-            parsed.session?.user?.id ||
-            (Array.isArray(parsed.profiles) && parsed.profiles[0]?.user_id) ||
-            undefined;
-        }
-      }
-      id = cachedWatchedOwner;
-    } catch {
-      /* An unknown owner must never adopt legacy history. */
+/**
+ * Whose Nuvio things are on this PC: the account that is signed in or, once its sign-in ran out,
+ * the one whose profiles are still here. What is kept and what waits goes under this name; whether
+ * the account can be asked is `isNuvioSignedIn()`. After signing out there is nobody.
+ */
+export function nuvioAccountId(): string | null {
+  try {
+    const raw =
+      localStorage.getItem("harbor.nuvio.state.v1") || localStorage.getItem("harbor.nuvio.state");
+    if (raw !== cachedNuvioAccountRaw) {
+      cachedNuvioAccountRaw = raw;
+      cachedNuvioAccount = null;
+      const state = raw ? JSON.parse(raw) : null;
+      const owner = state?.session?.user?.id || state?.profiles?.[0]?.user_id;
+      if (typeof owner === "string" && owner) cachedNuvioAccount = owner;
     }
+    return cachedNuvioAccount;
+  } catch {
+    return null;
   }
-  return typeof id === "string" && id.length > 0
-    ? `nuvio.v2.${encodeURIComponent(id)}.slot.${slot}`
-    : "nuvio.v2.unowned";
+}
+
+/** Watched history belongs to a Nuvio account and slot. An unknown owner adopts nothing. */
+export function nuvioWatchedScope(slot = getNuvioActiveSlot(), accountId?: string): string {
+  const id = accountId ?? nuvioAccountId();
+  return id ? `nuvio.v2.${encodeURIComponent(id)}.slot.${slot}` : "nuvio.v2.unowned";
 }
 
 export function canPersistWatched(): boolean {

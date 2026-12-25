@@ -105,7 +105,7 @@ function harness() {
     "./publicmetadb/lists": {},
     "./publicmetadb/scrobble": { pmdbDeleteResumesForTitle: async () => {} },
     "./publicmetadb/dropped": { dropPmdbShow: async () => true },
-    "./nuvio/nuvio-client": { isNuvioSignedIn: () => false, isNuvioProviderActive: () => false },
+    "./nuvio/nuvio-client": { getNuvioAccountId: () => null, isNuvioProviderActive: () => false },
     "./nuvio/nuvio-sync": {
       resolveNuvioProfileIndex: () => 0,
       pushWatchedItemToNuvio: async () => {},

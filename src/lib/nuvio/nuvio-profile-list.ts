@@ -193,7 +193,7 @@ export async function changeNuvioProfiles(
   preview = nothing,
 ): Promise<boolean> {
   const account = getNuvioAccountId();
-  if (!account) return false;
+  if (!account || !isNuvioSignedIn()) return false;
   if (line.account !== account || line.waiting.length === 0)
     line = { account, held: loadNuvioState().profiles, waiting: [] };
   const mine = line;

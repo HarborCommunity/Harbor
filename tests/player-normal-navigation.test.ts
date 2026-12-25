@@ -100,7 +100,7 @@ function harness() {
     },
     "@/lib/watched-threshold": { isAnimePlayback: () => false, watchedThreshold: () => 85 },
     "@/lib/nuvio/nuvio-client": {
-      isNuvioSignedIn: () => false,
+      getNuvioAccountId: () => null,
       isNuvioProviderActive: () => false,
       loadNuvioState: () => ({ profiles: [], activeProfileIndex: 1 }),
     },

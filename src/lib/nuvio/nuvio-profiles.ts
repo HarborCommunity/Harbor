@@ -404,7 +404,7 @@ export async function updateNuvioProfile(
   if (picture !== undefined) Object.assign(fields, { avatar_url: picture, avatar_id: null });
   if (Object.keys(fields).length === 0) return true;
 
-  if (!getNuvioAccountId()) return false;
+  if (!isNuvioSignedIn()) return false;
   const local = picture === null ? localPictureOf(profileIndex) : null;
   if (local) keepLocalPicture(profileIndex, null);
 

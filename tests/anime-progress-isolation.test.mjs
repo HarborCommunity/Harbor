@@ -343,7 +343,7 @@ test("production bulk watched and unwatch keep the primary IMDb storage coordina
       react: { useMemo: (fn) => fn() },
       "@/lib/manual-watched": h,
       "@/lib/nuvio/nuvio-client": {
-        isNuvioSignedIn: () => false,
+        getNuvioAccountId: () => null,
         isNuvioProviderActive: () => false,
       },
       "@/lib/nuvio/nuvio-sync": {

@@ -88,7 +88,6 @@ function nuvio() {
     "useNuvioScrobble",
     {
       "./nuvio-client": {
-        isNuvioSignedIn: () => true,
         getNuvioAccountId: () => account,
         loadNuvioState: () => ({ activeProfileIndex: slot }),
       },

@@ -19,6 +19,7 @@ import { subtitleMediaKey, subtitleStreamKey } from "./subtitles/subtitle-memory
 import {
   activeScopedProfileId,
   isNuvioProviderActive,
+  nuvioAccountId,
   stremioProfileId,
 } from "./active-profile-id";
 import { cwProfileScope } from "./cw-profile";
@@ -103,17 +104,6 @@ function notifyPlayback(): void {
   playbackRevision += 1;
   noteNotify("store:playback");
   listeners.forEach((listener) => listener());
-}
-
-function nuvioAccountId(): string | null {
-  try {
-    const raw =
-      localStorage.getItem("harbor.nuvio.state.v1") ?? localStorage.getItem("harbor.nuvio.state");
-    const userId = JSON.parse(raw ?? "null")?.session?.user?.id;
-    return typeof userId === "string" && userId ? userId : null;
-  } catch {
-    return null;
-  }
 }
 
 export function capturePlaybackActor(): PlaybackActor {

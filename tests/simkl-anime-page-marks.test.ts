@@ -102,7 +102,7 @@ test("marking a season on the anime page sends its rows to Simkl", () => {
       },
       "@/lib/settings": { useSettings: () => ({ settings: {} }) },
       "@/lib/nuvio/nuvio-client": {
-        isNuvioSignedIn: () => false,
+        getNuvioAccountId: () => null,
         isNuvioProviderActive: () => false,
       },
       "@/lib/nuvio/nuvio-sync": {},

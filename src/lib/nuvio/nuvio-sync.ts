@@ -12,6 +12,7 @@ import {
   nuvioFetch,
   saveNuvioState,
 } from "./nuvio-client";
+import { flushNuvioLibraryMutations, nuvioLibraryWaits } from "./nuvio-library";
 import type { NuvioAddonItem, NuvioWatchProgress, NuvioWatchedItem } from "./nuvio-types";
 import { reconcileNuvioWatchedFlags, setWatchedFlag } from "@/lib/watched-flag";
 import { reconcileNuvioMovieWatched, setMovieWatchedLocal } from "@/lib/movie-watched";
@@ -608,7 +609,7 @@ export function startNuvioMutationRetry(): () => void {
     if (
       !accountId ||
       !mutationOwnerCurrent(slot, accountId) ||
-      !Object.keys(readPending(slot, accountId)).length
+      !(Object.keys(readPending(slot, accountId)).length || nuvioLibraryWaits(slot))
     )
       return;
     timer = setTimeout(run, delay);
@@ -618,7 +619,8 @@ export function startNuvioMutationRetry(): () => void {
     if (running || stopped) return;
     running = true;
     try {
-      const complete = await flushPendingNuvioMutations();
+      const library = await flushNuvioLibraryMutations(getNuvioActiveSlot());
+      const complete = (await flushPendingNuvioMutations()) && library;
       delay = complete ? 1000 : Math.min(delay * 2, 60_000);
     } catch {
       delay = Math.min(delay * 2, 60_000);
@@ -632,7 +634,7 @@ export function startNuvioMutationRetry(): () => void {
     schedule();
   };
   const onOwner = () => {
-    const next = `${isNuvioProviderActive()}:${getNuvioAccountId()}:${getNuvioActiveSlot()}`;
+    const next = `${isNuvioProviderActive()}:${isNuvioSignedIn()}:${getNuvioAccountId()}:${getNuvioActiveSlot()}`;
     if (next === owner) return;
     owner = next;
     wake();
@@ -864,8 +866,6 @@ export async function pushWatchProgressToNuvio(
   episode?: number | null,
   meta?: { title?: string; name?: string; poster?: string; background?: string },
 ): Promise<boolean> {
-  if (!isNuvioSignedIn()) return false;
-
   const accountId = getNuvioAccountId();
   if (!accountId) return false;
   const profileIndex = resolveNuvioProfileIndex(harborProfileId);
@@ -969,7 +969,7 @@ export async function pushWatchedItemToNuvio(
     watchedAt?: number;
   }>,
 ): Promise<boolean> {
-  if (!isNuvioSignedIn() || items.length === 0) return false;
+  if (items.length === 0) return false;
   const accountId = getNuvioAccountId();
   if (!accountId) return false;
   const profileIndex = resolveNuvioProfileIndex(harborProfileId);
@@ -1036,7 +1036,7 @@ export async function deleteWatchedItemFromNuvio(
     episode?: number | null;
   }>,
 ): Promise<boolean> {
-  if (!isNuvioSignedIn() || keys.length === 0) return false;
+  if (keys.length === 0) return false;
   const accountId = getNuvioAccountId();
   if (!accountId) return false;
   const profileIndex = resolveNuvioProfileIndex(harborProfileId);
@@ -1333,7 +1333,6 @@ export async function undismissNextUpInNuvioCloud(
   harborProfileId: string | number | undefined,
   contentId: string,
 ): Promise<boolean> {
-  if (!isNuvioSignedIn()) return false;
   const accountId = getNuvioAccountId();
   if (!accountId) return false;
   const sameAccount = () => isNuvioSignedIn() && getNuvioAccountId() === accountId;
@@ -1365,6 +1364,7 @@ export async function undismissNextUpInNuvioCloud(
     writePendingDismissedNextUpKeys(profileIndex, accountId, pendingDismissed);
   }
 
+  if (!isNuvioSignedIn()) return false;
   try {
     const pullRes = await nuvioFetch("/rest/v1/rpc/sync_pull_profile_settings_blob", {
       method: "POST",
@@ -1433,7 +1433,6 @@ export async function dismissNextUpInNuvioCloud(
   season?: number | null,
   episode?: number | null,
 ): Promise<boolean> {
-  if (!isNuvioSignedIn()) return false;
   const accountId = getNuvioAccountId();
   if (!accountId) return false;
   const sameAccount = () => isNuvioSignedIn() && getNuvioAccountId() === accountId;
@@ -1462,6 +1461,7 @@ export async function dismissNextUpInNuvioCloud(
   writeCachedDismissedNextUpKeys(profileIndex, cached, accountId);
   rememberPendingDismissedKeys(profileIndex, accountId, targetKeys);
 
+  if (!isNuvioSignedIn()) return false;
   try {
     const pullRes = await nuvioFetch("/rest/v1/rpc/sync_pull_profile_settings_blob", {
       method: "POST",
@@ -2334,7 +2334,6 @@ export async function deleteEpisodeWatchProgressFromNuvio(
   season: number,
   episode: number,
 ): Promise<boolean> {
-  if (!isNuvioSignedIn()) return false;
   const accountId = getNuvioAccountId();
   if (!accountId) return false;
   const profileIndex = resolveNuvioProfileIndex(harborProfileId);
@@ -2410,7 +2409,6 @@ export async function deleteWatchProgressFromNuvio(
   season?: number | null,
   episode?: number | null,
 ): Promise<boolean> {
-  if (!isNuvioSignedIn()) return false;
   const accountId = getNuvioAccountId();
   if (!accountId) return false;
 
@@ -2473,14 +2471,16 @@ export async function deleteWatchProgressFromNuvio(
   );
   window.dispatchEvent(new CustomEvent("harbor:continue-watching-updated"));
 
-  const inClause = idVariants.map((id) => encodeURIComponent(id)).join(",");
-  try {
-    await nuvioFetch(
-      `/rest/v1/watch_progress?profile_id=eq.${profileIndex}&content_id=in.(${inClause})`,
-      { method: "DELETE" },
-    );
-  } catch (err) {
-    console.warn("[nuvio-sync] table delete error:", err);
+  if (isNuvioSignedIn()) {
+    const inClause = idVariants.map((id) => encodeURIComponent(id)).join(",");
+    try {
+      await nuvioFetch(
+        `/rest/v1/watch_progress?profile_id=eq.${profileIndex}&content_id=in.(${inClause})`,
+        { method: "DELETE" },
+      );
+    } catch (err) {
+      console.warn("[nuvio-sync] table delete error:", err);
+    }
   }
 
   const recorded = recordPending(
@@ -2498,11 +2498,7 @@ export async function deleteWatchProgressFromNuvio(
   );
 
   const delivered = await sendRecordedChanges(profileIndex, accountId, recorded);
-  if (
-    isNuvioSignedIn() &&
-    getNuvioAccountId() === accountId &&
-    getNuvioActiveSlot() === profileIndex
-  )
+  if (getNuvioAccountId() === accountId && getNuvioActiveSlot() === profileIndex)
     await dismissNextUpInNuvioCloud(profileIndex, normalizedContentId, season, episode);
   return delivered;
 }

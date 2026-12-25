@@ -13,7 +13,7 @@ import { fetchPmdbWatchedKeySet } from "@/lib/publicmetadb/history";
 import { stremioIdToPmdbTarget } from "@/lib/publicmetadb/ids";
 import { usePublicMetaDb } from "@/lib/publicmetadb/provider";
 import type { PlayEpisode } from "@/lib/view";
-import { isNuvioSignedIn, isNuvioProviderActive } from "@/lib/nuvio/nuvio-client";
+import { getNuvioAccountId, isNuvioProviderActive } from "@/lib/nuvio/nuvio-client";
 import { readCachedWatchProgress, resolveNuvioProfileIndex } from "@/lib/nuvio/nuvio-sync";
 import { useSettings } from "@/lib/settings";
 import { isAnimePlayback, watchedThreshold } from "@/lib/watched-threshold";
@@ -93,7 +93,7 @@ export function usePlayerWatched(params: {
   }, [enabled, pmdbConnected, meta.id]);
 
   useEffect(() => {
-    if (!enabled || !isNuvioSignedIn() || !isNuvioProviderActive()) {
+    if (!enabled || !getNuvioAccountId() || !isNuvioProviderActive()) {
       setNuvioWatched(new Set());
       return;
     }

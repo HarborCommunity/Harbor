@@ -1,5 +1,5 @@
 ﻿import { useEffect, useMemo, useRef } from "react";
-import { getNuvioAccountId, isNuvioSignedIn, loadNuvioState } from "./nuvio-client";
+import { getNuvioAccountId, loadNuvioState } from "./nuvio-client";
 import { isNuvioProviderActive, markWatchedInNuvio, pushWatchProgressToNuvio } from "./nuvio-sync";
 import {
   getPlaybackPosition,
@@ -51,7 +51,7 @@ export function useNuvioScrobble({
   const effSeason = season ?? src.episode?.season;
   const effEpisode = episode ?? src.episode?.episode;
   const identity = playerLoadIdentity(src, src.url, effSeason, effEpisode);
-  const account = isNuvioSignedIn() && isNuvioProviderActive() ? getNuvioAccountId() : null;
+  const account = isNuvioProviderActive() ? getNuvioAccountId() : null;
   const slot = account ? Math.max(1, Math.min(6, loadNuvioState().activeProfileIndex || 1)) : 1;
   const threshold = watchedThreshold(settings, isAnimePlayback(src), 90) / 100;
   const configured = configuredWatchedThreshold(settings, isAnimePlayback(src));
@@ -79,10 +79,7 @@ export function useNuvioScrobble({
     previousViewing.current = viewing;
   }, [viewing]);
   const owned = () =>
-    !!viewing.account &&
-    isNuvioSignedIn() &&
-    isNuvioProviderActive() &&
-    getNuvioAccountId() === viewing.account;
+    !!viewing.account && isNuvioProviderActive() && getNuvioAccountId() === viewing.account;
   const push = (force = false, explicit = false) => {
     if (
       !owned() ||
