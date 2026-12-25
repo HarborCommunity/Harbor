@@ -9,6 +9,7 @@ const {
   knownNuvioPin,
   nuvioKidOf,
   pullNuvioProfiles,
+  updateNuvioProfile,
   verifyNuvioPin,
   verifyNuvioPinLocally,
 } = await import("../src/lib/nuvio/nuvio-profiles.ts");
@@ -105,4 +106,21 @@ test("a profile made here keeps its things when the account answers later", asyn
   of.answers = () => true;
   await pullNuvioProfiles();
   assert.deepEqual([shown().names[3], things(3)], ["Three", "Three"]);
+});
+
+test("the first new profile of an account without any does not take the place of Primary", async (t) => {
+  const of = await family(t);
+  of.unnamed();
+  await pullNuvioProfiles();
+  assert.deepEqual(loadNuvioState().profiles, []);
+  const slot = await createNuvioProfile({ name: "Child", avatarColorHex: "#43A047" });
+  assert.equal(slot, 2);
+  assert.deepEqual(of.names, { 1: "Primary", 2: "Child" });
+  assert.equal(shown().names[1], "Primary");
+  assert.equal(things(1), "One");
+  // And the next one is one more.
+  assert.equal(await createNuvioProfile({ name: "Guest" }), 3);
+  assert.deepEqual(of.names, { 1: "Primary", 2: "Child", 3: "Guest" });
+  assert.equal(await updateNuvioProfile(1, { name: "Me" }), true);
+  assert.deepEqual(of.names, { 1: "Me", 2: "Child", 3: "Guest" });
 });

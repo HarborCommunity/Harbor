@@ -351,7 +351,9 @@ export async function createNuvioProfile(opts: {
     const avatarUrl = picture && (await addressOf(picture, opts.profileIndex ?? 0, account));
     const held = await askNuvioProfiles(account);
     if (!held) return null;
-    const taken = new Set(held.map((p) => p.profile_index));
+    // An account without any profile has somebody all the same, whom Harbor calls "Primary".
+    const somebody = held.length > 0 ? held : [unnamed(account)];
+    const taken = new Set(somebody.map((p) => p.profile_index));
     const free = NUVIO_SLOTS.filter((place) => !taken.has(place));
     if (free.length === 0) return null;
     slot = free.find((place) => place === opts.profileIndex) ?? free[0];
@@ -368,9 +370,10 @@ export async function createNuvioProfile(opts: {
       avatar_url: avatarUrl,
     };
     const change: ProfilesChange = (profiles) =>
-      [...profiles.filter((p) => p.profile_index !== slot), profile].sort(
-        (a, b) => a.profile_index - b.profile_index,
-      );
+      [
+        ...(profiles.length > 0 ? profiles : somebody).filter((p) => p.profile_index !== slot),
+        profile,
+      ].sort((a, b) => a.profile_index - b.profile_index);
     const saved = await saveNuvioProfiles(held, change, account);
     if (saved) keepLocalPicture(slot, avatarUrl);
     return saved;
