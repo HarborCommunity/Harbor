@@ -522,6 +522,7 @@ const ru: Record<string, string> = {
   ...discoverWords,
   ...playerWords,
   ...pickerWords,
+  ...awardWords,
   ...sourceFailure,
 };
 
@@ -530,3 +531,4 @@ import videoCast from "./ru/video-cast";
 import castStudio from "./ru/cast-studio";
 import externalAudio from "./ru/external-audio";
 import themeHarbor from "./ru/theme-harbor";
+import awardWords from "./ru/award-words";

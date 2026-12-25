@@ -518,6 +518,7 @@ const pt: Record<string, string> = {
   ...discoverWords,
   ...playerWords,
   ...pickerWords,
+  ...awardWords,
   ...sourceFailure,
 };
 
@@ -526,3 +527,4 @@ import videoCast from "./pt/video-cast";
 import castStudio from "./pt/cast-studio";
 import externalAudio from "./pt/external-audio";
 import themeHarbor from "./pt/theme-harbor";
+import awardWords from "./pt/award-words";

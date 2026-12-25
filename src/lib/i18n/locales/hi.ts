@@ -453,6 +453,7 @@ const hi: Record<string, string> = {
   ...discoverWords,
   ...playerWords,
   ...pickerWords,
+  ...awardWords,
   ...sourceFailure,
 };
 
@@ -461,3 +462,4 @@ import videoCast from "./hi/video-cast";
 import castStudio from "./hi/cast-studio";
 import externalAudio from "./hi/external-audio";
 import themeHarbor from "./hi/theme-harbor";
+import awardWords from "./hi/award-words";

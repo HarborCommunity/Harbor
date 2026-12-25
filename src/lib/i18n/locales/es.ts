@@ -505,6 +505,7 @@ const es: Record<string, string> = {
   ...discoverWords,
   ...playerWords,
   ...pickerWords,
+  ...awardWords,
   ...sourceFailure,
 };
 
@@ -513,3 +514,4 @@ import videoCast from "./es/video-cast";
 import castStudio from "./es/cast-studio";
 import externalAudio from "./es/external-audio";
 import themeHarbor from "./es/theme-harbor";
+import awardWords from "./es/award-words";

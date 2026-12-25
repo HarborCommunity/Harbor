@@ -510,6 +510,7 @@ const vi: Record<string, string> = {
   ...discoverWords,
   ...playerWords,
   ...pickerWords,
+  ...awardWords,
   ...sourceFailure,
 };
 
@@ -518,3 +519,4 @@ import videoCast from "./vi/video-cast";
 import castStudio from "./vi/cast-studio";
 import externalAudio from "./vi/external-audio";
 import themeHarbor from "./vi/theme-harbor";
+import awardWords from "./vi/award-words";

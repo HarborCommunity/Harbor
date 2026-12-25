@@ -524,6 +524,7 @@ const ar: Record<string, string> = {
   ...discoverWords,
   ...playerWords,
   ...pickerWords,
+  ...awardWords,
   ...sourceFailure,
 };
 
@@ -532,3 +533,4 @@ import videoCast from "./ar/video-cast";
 import castStudio from "./ar/cast-studio";
 import externalAudio from "./ar/external-audio";
 import themeHarbor from "./ar/theme-harbor";
+import awardWords from "./ar/award-words";
