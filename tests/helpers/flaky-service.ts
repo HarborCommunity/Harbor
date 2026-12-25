@@ -1,6 +1,7 @@
 import { mock } from "node:test";
 import { recentFailures } from "../../src/lib/recent-failures.ts";
 import { lruGet, lruSet } from "../../src/lib/cache.ts";
+import "./same-turn.ts";
 
 export type Reply = unknown;
 

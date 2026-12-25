@@ -90,9 +90,17 @@ async function household(t: TestContext, page: ReactNode) {
   await settle(600);
   return {
     ids,
-    opens: async (name: Person, wait = 600) => {
+    opens: async (name: Person) => {
       await act(() => void profiles.selectProfile(ids[name]));
-      if (wait) await settle(wait);
+      await settle(600);
+    },
+    /** What is asked from now on is answered once the test calls what this gives back. */
+    holdsAnswers: () => {
+      const { fetch } = globalThis;
+      let answer!: () => void;
+      const held = new Promise<void>((done) => (answer = done));
+      globalThis.fetch = ((...asked) => held.then(() => fetch(...asked))) as typeof fetch;
+      return answer;
     },
     /** By what somebody has a tab of the library sorted. */
     sorts: (section: string, name: Person) =>
@@ -168,8 +176,10 @@ test("the phone lists the films on the home server of who is there", async (t) =
   const sent = () => buildRemoteSnapshot().library!.mediaServers!.map(({ name }) => name);
   await later(1);
   assert.deepEqual(sent(), ["A film of anna"]);
-  await house.opens("ben", 0);
+  const answer = house.holdsAnswers();
+  await house.opens("ben");
   assert.deepEqual(sent(), [], "before his own are read");
+  answer();
   await settle(600);
   assert.deepEqual(sent(), ["A film of ben"]);
 });

@@ -855,8 +855,10 @@ export function Row({
       resetRaf = requestAnimationFrame(() => {
         resetRaf = null;
         cancelSave();
-        writePos(track, 0);
         if (memoryKey) rememberRowScroll(memoryKey, 0);
+        // It cannot be moved while it is covered, and looks for its place once it is seen again.
+        if (isCovered(track)) return;
+        writePos(track, 0);
         userInteractedRef.current = false;
         beyondRef.current = null;
       });
