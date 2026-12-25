@@ -1,4 +1,5 @@
 export default {
+  Subtitled: "С субтитрами",
   Messages: "Сообщения",
   "Sign out of Nuvio": "Выйти из Nuvio",
   "Sign in to Nuvio": "Войти в Nuvio",

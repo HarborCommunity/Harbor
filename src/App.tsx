@@ -224,6 +224,7 @@ import {
   tvPageReturning,
   isVisible,
 } from "@/lib/keyboard-navigation";
+import { isEditable } from "@/lib/keyboard-navigation/geometry";
 import { enterBigPicture, useBigPictureActive, useBigPictureReturn } from "@/lib/big-picture";
 import { moveMainToMonitor } from "@/lib/monitors";
 import { BpErrorBoundary } from "@/views/big-picture/bp-error-boundary";
@@ -1289,6 +1290,29 @@ function Shell({ onReady }: { onReady?: () => void }) {
     };
   }, [touchApp, bigPicture, player, picker, canGoBack, goBack, searchOpen, setSearchOpen]);
 
+  // Page navigation is off while the source list is up, so Escape needs its own way out.
+  const listOnTop = topKind === "picker" && !bigPicture;
+  useEffect(() => {
+    if (!listOnTop) return;
+    let covered = false;
+    const before = () => {
+      covered = topBackLayer() !== null;
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || covered) return;
+      event.preventDefault();
+      const field = event.target instanceof HTMLElement ? event.target : null;
+      if (isEditable(field)) field?.blur();
+      else requestAppBack(true, goBack);
+    };
+    window.addEventListener("keydown", before, true);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", before, true);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [listOnTop, goBack]);
+
   const handleTvBack = useCallback(() => {
     return requestAppBack(canGoBack || topKind !== "home" || hasBackHandlers(), goBack);
   }, [goBack, canGoBack, topKind]);
@@ -1350,9 +1374,10 @@ function Shell({ onReady }: { onReady?: () => void }) {
   });
 
   useEffect(() => {
-    if (!settings.tvNavigation || searchOpen || topKind === "player" || picker || bigPicture)
-      return;
+    if (!settings.tvNavigation || searchOpen || bigPicture) return;
+    // The source list and the player move their own focus, but leaving them is still a return.
     setTvPage(`${topKind}:${meta?.id ?? ""}`);
+    if (topKind === "player" || picker) return;
     const active = document.activeElement;
     const webOS = isTvBuild();
     if (

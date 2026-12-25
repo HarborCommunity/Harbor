@@ -1,4 +1,5 @@
 export default {
+  Subtitled: "Subtitle",
   Messages: "Pesan",
   "Sign out of Nuvio": "Keluar dari Nuvio",
   "Sign in to Nuvio": "Masuk ke Nuvio",

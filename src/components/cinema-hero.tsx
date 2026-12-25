@@ -362,7 +362,12 @@ function CinemaSlide({
             )}
             {meta.genres && meta.genres.length > 0 && <Dot />}
             {meta.genres && meta.genres.length > 0 && (
-              <span>{meta.genres.slice(0, 3).join(" · ")}</span>
+              <span>
+                {meta.genres
+                  .slice(0, 3)
+                  .map((genre) => t(genre))
+                  .join(" · ")}
+              </span>
             )}
           </div>
           {description && (

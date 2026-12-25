@@ -1,4 +1,5 @@
 export default {
+  Subtitled: "مترجم",
   Messages: "الرسائل",
   "Sign out of Nuvio": "تسجيل الخروج من Nuvio",
   "Sign in to Nuvio": "تسجيل الدخول إلى Nuvio",

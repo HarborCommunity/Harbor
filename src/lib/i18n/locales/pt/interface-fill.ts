@@ -1,4 +1,5 @@
 export default {
+  Subtitled: "Legendado",
   Messages: "Mensagens",
   "Sign out of Nuvio": "Sair do Nuvio",
   "Sign in to Nuvio": "Entrar no Nuvio",

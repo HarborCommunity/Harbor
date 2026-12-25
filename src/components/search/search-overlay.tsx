@@ -101,7 +101,9 @@ export function SearchOverlay() {
     setFiltersOpen(false);
   }, [query]);
   useEffect(() => {
-    if (!open) setFiltersOpen(false);
+    if (open) return;
+    setFiltersOpen(false);
+    setGuideOpen(false);
   }, [open]);
   const { mounted, closing } = useExitPresence(open, 150);
   // The destination has its own entrance. Take the result tree out of the
@@ -182,7 +184,11 @@ export function SearchOverlay() {
     if (mobile) inputRef.current?.focus({ preventScroll: true });
     const id = mobile
       ? undefined
-      : window.setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 30);
+      : window.setTimeout(() => {
+          inputRef.current?.focus({ preventScroll: true });
+          // The last search is still there; typing replaces it.
+          inputRef.current?.select();
+        }, 30);
     document.body.style.overflow = "hidden";
     return () => {
       if (id !== undefined) window.clearTimeout(id);
@@ -513,7 +519,7 @@ export function SearchOverlay() {
                     }
                     return;
                   }
-                  if (personMatch) {
+                  if (personMatch && includeOtherResults) {
                     e.preventDefault();
                     pushExplore({ kind: "person", id: personMatch.id, name: personMatch.name });
                     return;

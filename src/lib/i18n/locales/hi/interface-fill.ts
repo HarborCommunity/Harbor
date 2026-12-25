@@ -1,4 +1,5 @@
 export default {
+  Subtitled: "सबटाइटल वाला",
   Messages: "मैसेज",
   "Sign out of Nuvio": "Nuvio से साइन आउट करें",
   "Sign in to Nuvio": "Nuvio में साइन इन करें",

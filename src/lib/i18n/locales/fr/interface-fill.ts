@@ -1,4 +1,5 @@
 export default {
+  Subtitled: "Sous-titré",
   Messages: "Messages",
   "Sign out of Nuvio": "Se déconnecter de Nuvio",
   "Sign in to Nuvio": "Se connecter à Nuvio",

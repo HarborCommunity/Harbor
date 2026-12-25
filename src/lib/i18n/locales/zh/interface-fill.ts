@@ -1,4 +1,5 @@
 export default {
+  Subtitled: "字幕版",
   Messages: "消息",
   "Sign out of Nuvio": "退出 Nuvio",
   "Sign in to Nuvio": "登录 Nuvio",

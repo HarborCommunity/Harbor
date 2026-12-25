@@ -1,4 +1,5 @@
 export default {
+  Subtitled: "Phụ đề",
   Messages: "Tin nhắn",
   "Sign out of Nuvio": "Đăng xuất khỏi Nuvio",
   "Sign in to Nuvio": "Đăng nhập Nuvio",

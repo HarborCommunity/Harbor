@@ -8,6 +8,7 @@ import { FACET_DIMS, facetOptions, matchesFacets, type FacetState } from "./stre
 import { addonInstanceKey, buildAddonOptions, needsDownload } from "./picker-utils";
 import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
+import { useCloseOnBack } from "@/lib/use-close-on-back";
 import {
   INTENT_PREWARM_ABANDON_MS,
   abandonPrewarmedStream,
@@ -55,6 +56,7 @@ export function StremioLayout({
   const activeFilterId = settings.activeStreamFilterId;
   const setActiveFilterId = (id: string | null) => update({ activeStreamFilterId: id });
   const [builderOpen, setBuilderOpen] = useState(false);
+  useCloseOnBack(filterOpen, () => setFilterOpen(false));
   const [editingFilter, setEditingFilter] = useState<CustomStreamFilter | null>(null);
   const addonLogoMap = useMemo(() => {
     const m = new Map<string, string | null>();
@@ -148,6 +150,14 @@ export function StremioLayout({
             }`}
           />
         </button>
+        {filterOpen && (
+          <button
+            type="button"
+            aria-label={t("Close menu")}
+            onClick={() => setFilterOpen(false)}
+            className="fixed inset-0 z-10 cursor-default"
+          />
+        )}
         {filterOpen && (
           <div className="absolute inset-x-0 top-full z-10 mt-1 max-h-80 overflow-y-auto rounded-2xl bg-elevated p-1.5 ring-1 ring-edge shadow-[0_18px_44px_-14px_rgba(0,0,0,0.7)]">
             <button

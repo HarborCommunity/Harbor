@@ -1,4 +1,5 @@
 export default {
+  Subtitled: "Altyazılı",
   Messages: "Mesajlar",
   "Sign out of Nuvio": "Nuvio oturumunu kapat",
   "Sign in to Nuvio": "Nuvio'da oturum aç",

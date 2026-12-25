@@ -446,7 +446,7 @@ export const Hero = memo(function Hero({
                 <span className="font-semibold text-ink">{omdb.rtCritics}%</span>
               </span>
             )}
-            {compact && meta.genres?.[0] && <span>{meta.genres[0]}</span>}
+            {compact && meta.genres?.[0] && <span>{t(meta.genres[0])}</span>}
             {!compact && meta.runtime && <Stat label={t("Runtime")} value={meta.runtime} />}
           </div>
           <div

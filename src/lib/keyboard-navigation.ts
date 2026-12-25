@@ -826,6 +826,14 @@ function closeTopFocusScope(): boolean {
   );
   const scope = scopes[scopes.length - 1] ?? null;
   if (!scope) return false;
+  // A window opened from this one, without a scope of its own, closes first.
+  const layer = topBackLayer();
+  if (
+    layer &&
+    !scope.contains(layer) &&
+    scope.compareDocumentPosition(layer) & Node.DOCUMENT_POSITION_FOLLOWING
+  )
+    return false;
   const closer = scope.querySelector<HTMLElement>(MODAL_CLOSE_SELECTOR);
   if (!closer) return false;
   closer.click();
