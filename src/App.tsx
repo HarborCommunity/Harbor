@@ -1257,7 +1257,8 @@ function Shell({ onReady }: { onReady?: () => void }) {
   useEffect(() => {
     if (!isAndroid() || (!touchApp && !isAndroidTvBuild())) return;
     const bpBack = bigPicture && !player && !picker;
-    // Leave Android's normal task switching in place at the root.
+    // Back from any other tab leads Home. Home leaves Android's own task switching in place.
+    const atHome = topKind === "home";
     let listener: ReturnType<typeof onBackButtonPress> | undefined;
     const stop = () => {
       void listener?.then((handle) => handle.unregister()).catch(() => {});
@@ -1265,7 +1266,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
     };
     const sync = () => {
       // Tabs such as Manga keep their own pages, which are not in the view stack.
-      if (!bpBack && !searchOpen && !canGoBack && !hasInPageBack() && !topBackLayer())
+      if (!bpBack && !searchOpen && !canGoBack && atHome && !hasInPageBack() && !topBackLayer())
         return stop();
       listener ??= onBackButtonPress(() => {
         // The big-screen player keeps its menus on the same stack. An Escape sent into one closed
@@ -1277,7 +1278,8 @@ function Shell({ onReady }: { onReady?: () => void }) {
           settleFocusAfterPress();
           const leave = () => {
             if (searchOpen) setSearchOpen(false);
-            else requestAppBack(canGoBack || hasBackHandlers(), goBack);
+            else if (!requestAppBack(canGoBack || hasBackHandlers(), goBack) && !atHome)
+              setView("home");
           };
           if (!closeTopBackLayer(leave)) leave();
         }
@@ -1292,7 +1294,18 @@ function Shell({ onReady }: { onReady?: () => void }) {
       unwatch();
       stop();
     };
-  }, [touchApp, bigPicture, player, picker, canGoBack, goBack, searchOpen, setSearchOpen]);
+  }, [
+    touchApp,
+    bigPicture,
+    player,
+    picker,
+    canGoBack,
+    goBack,
+    searchOpen,
+    setSearchOpen,
+    setView,
+    topKind,
+  ]);
 
   // Page navigation is off while the source list is up, so Escape needs its own way out.
   const listOnTop = topKind === "picker" && !bigPicture;
@@ -1409,7 +1422,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
           return;
         }
       }
-      focusTvPageDefault();
+      focusTvPageDefault(attempts >= 10);
       const after = document.activeElement;
       if (
         (!after || after === document.body || !isVisible(after as HTMLElement)) &&

@@ -369,6 +369,23 @@ test("page entry skips parked controls and avoids measuring the rest of the cata
   focusTvPageDefault();
   assert.equal(document.activeElement, parent);
   assert.equal(reads.has(tail), false);
+
+  // Buttons floating over the page are there first; the highlight waits for the page.
+  const shown = (el) => {
+    el.getBoundingClientRect = () => new window.DOMRect(0, 0, 80, 30);
+    el.getClientRects = () => [el.getBoundingClientRect()];
+    el.scrollIntoView = () => {};
+    return el;
+  };
+  document.body.innerHTML =
+    '<div class="harbor-bp-proxy"><button>Big Picture</button></div><div data-harbor-topbar-content><button>Watch together</button></div><nav data-tv-nav-zone><button>Home</button></nav><main></main>';
+  document.querySelectorAll("button").forEach(shown);
+  focusTvPageDefault(false);
+  assert.ok(document.activeElement === document.body);
+  const play = shown(document.createElement("button"));
+  document.querySelector("main").append(play);
+  focusTvPageDefault(false);
+  assert.ok(document.activeElement === play);
 });
 
 test("a TV remote reaches the page's Play button from the sidebar, the top bar and back up", (t) => {

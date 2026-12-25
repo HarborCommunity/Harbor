@@ -402,12 +402,17 @@ function isOutermostControl(el: HTMLElement, root: ParentNode): boolean {
   return true;
 }
 
+// Bars and theme buttons that float over the page, which can be there before the page is.
+const OVER_PAGE =
+  "[data-harbor-topbar-content], [data-over-page], .harbor-chrome-proxy, .harbor-bp-proxy";
+
 // A page needs just one control on entry. Check explicit defaults first
 // and keep the same outermost-control rule as getFocusable without asking
 // Blink to lay out every offscreen shelf.
 function initialPageTarget(root: ParentNode, contentOnly = false) {
   const eligible = (el: HTMLElement) => {
-    if ((contentOnly && zoneOf(el) !== "content") || !isVisible(el)) return false;
+    if (contentOnly && (zoneOf(el) !== "content" || el.closest(OVER_PAGE))) return false;
+    if (!isVisible(el)) return false;
     return isOutermostControl(el, root);
   };
   for (const el of root.querySelectorAll<HTMLElement>("[data-tv-initial-focus]")) {
@@ -745,8 +750,11 @@ export function focusTvPageReturn(settled: boolean): boolean {
   return true;
 }
 
-/** Focus the page's primary control (Play, etc.) or first content focusable. */
-export function focusTvPageDefault(): void {
+/**
+ * Focus the page's primary control (Play, etc.) or first content focusable. While the page
+ * is still empty, `navFallback` puts the highlight on the navigation instead.
+ */
+export function focusTvPageDefault(navFallback = true): void {
   if (!hasTvNavigationIntent) return;
   ensureFocusStyles();
   const scope = getTopFocusScope();
@@ -767,7 +775,7 @@ export function focusTvPageDefault(): void {
     focusElement(first, isTvBuild() ? "nearest" : "center");
     return;
   }
-  const nav = getNavFocusTarget();
+  const nav = navFallback ? getNavFocusTarget() : null;
   if (nav && isVisible(nav)) {
     focusElement(nav, isInTopChrome(nav) ? "none" : "center");
   }
