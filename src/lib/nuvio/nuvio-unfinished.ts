@@ -10,13 +10,16 @@ type Unfinished = {
   /** Whether nothing may be sent for the account just now. */
   holdsBack: (accountId: string) => boolean;
   finish: () => Promise<boolean>;
-  /** A list that is about to be shown: what this PC keeps follows who is where in it. */
-  hear: (profiles: NuvioProfile[]) => void;
+  /**
+   * A list that is about to be shown: what this PC keeps follows who is where in it. Gives back the
+   * places where somebody else may be now.
+   */
+  hear: (profiles: NuvioProfile[]) => number[];
 };
 
 export const unfinished: Unfinished = {
   waits: () => false,
   holdsBack: () => false,
   finish: () => Promise.resolve(true),
-  hear: () => {},
+  hear: () => [],
 };

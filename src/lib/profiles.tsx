@@ -30,6 +30,7 @@ import type { NuvioProfile } from "./nuvio/nuvio-types";
 import { loadNuvioState } from "./nuvio/nuvio-client";
 import {
   clearNuvioSessionUnlocks,
+  getActiveNuvioProfile,
   isNuvioProfileUnlocked,
   nuvioKidOf,
   setActiveNuvioProfile,
@@ -715,10 +716,7 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
 
     // Always challenge PIN / open picker on launch if active profile is PIN-locked
     if (provider === "nuvio") {
-      const nuvioState = loadNuvioState();
-      const slot = nuvioState.activeProfileIndex || 1;
-      const target = nuvioState.profiles.find((p) => p.profile_index === slot);
-      if (target?.pin_enabled) {
+      if (getActiveNuvioProfile()?.pin_enabled) {
         return true;
       }
     } else {
@@ -844,10 +842,8 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
   const isCurrentProfileLocked = useCallback(() => {
     const isNuvio = isNuvioProviderActive();
     if (isNuvio) {
-      const nuvioState = loadNuvioState();
-      const slot = nuvioState.activeProfileIndex || 1;
-      const target = nuvioState.profiles.find((p) => p.profile_index === slot);
-      return Boolean(target?.pin_enabled && !isNuvioProfileUnlocked(slot));
+      const target = getActiveNuvioProfile();
+      return Boolean(target?.pin_enabled && !isNuvioProfileUnlocked(target.profile_index));
     } else {
       const target = profilesRef.current.find((p) => p.id === state.activeId);
       return Boolean(target?.passwordHash && !unlockedRef.current.has(target.id));
@@ -859,23 +855,32 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
     clearNuvioSessionUnlocks();
   }, []);
 
+  /** Somebody is open whom nobody chose, so a PIN is asked as at the start. */
+  const askWhoIsHere = useCallback(() => {
+    clearSessionUnlocks();
+    setPickerViewState({ kind: "list" });
+    setPickerOpen(true);
+  }, [clearSessionUnlocks]);
+  useEffect(() => {
+    const onTakeOver = () => {
+      if (isNuvioProviderActive()) askWhoIsHere();
+    };
+    window.addEventListener("harbor:nuvio-profile-took-over", onTakeOver);
+    return () => window.removeEventListener("harbor:nuvio-profile-took-over", onTakeOver);
+  }, [askWhoIsHere]);
+
   /** Another list, without the `removed` ones. Was one of them open, then somebody else is now. */
   const replaceProfiles = useCallback(
     (change: (s: ProfilesState) => ProfilesState, removed: string[]) => {
       const next = change(stateRef.current);
       if (next.activeId !== stateRef.current.activeId) {
         openInStore(next);
-        // Nobody chose this one, so a PIN is asked as at the start.
-        if (isProfileLocked(next.profiles.find((p) => p.id === next.activeId))) {
-          clearSessionUnlocks();
-          setPickerViewState({ kind: "list" });
-          setPickerOpen(true);
-        }
+        if (isProfileLocked(next.profiles.find((p) => p.id === next.activeId))) askWhoIsHere();
       }
       removedRef.current.push(...removed);
       setState(change);
     },
-    [clearSessionUnlocks],
+    [askWhoIsHere],
   );
 
   // When switching account provider mode (Stremio <-> Nuvio), clear unlock state and force "Who's watching?"

@@ -138,21 +138,28 @@ export function leftPlaces(before: NuvioProfile[], profiles: NuvioProfile[]): nu
     .map((was) => was.profile_index);
 }
 
-/** Shows a list, and lets go of what this PC keeps for a profile that is not in it any more. */
-function show(profiles: NuvioProfile[]): void {
+/**
+ * Shows a list, and lets go of what this PC keeps for a profile that is not in it any more.
+ * `others` are the places where somebody else may be now.
+ */
+function show(profiles: NuvioProfile[], others: number[] = []): void {
   const before = loadNuvioState();
   const at = (place: number) => (p: NuvioProfile) => p.profile_index === place;
   const was = before.profiles.find(at(before.activeProfileIndex));
   const open = profiles.find(at(before.activeProfileIndex)) ?? profiles[0];
   const activeProfileIndex = open?.profile_index ?? 1;
   updateNuvioState({ profiles, activeProfileIndex });
-  for (const place of leftPlaces(before.profiles, profiles)) clearNuvioSlot(place);
+  const left = leftPlaces(before.profiles, profiles);
+  left.forEach(clearNuvioSlot);
   tell("harbor:nuvio-profiles-updated", profiles);
   const another = activeProfileIndex !== before.activeProfileIndex;
   if (another || was?.uses_primary_addons !== open?.uses_primary_addons) {
     tell("harbor:nuvio-profile-changed");
     readAddonsOf(activeProfileIndex);
   }
+  // Nobody chose who is open now, so a PIN is asked as at the start.
+  const stays = was && ![...left, ...others].includes(before.activeProfileIndex);
+  if (!stays && open?.pin_enabled) tell("harbor:nuvio-profile-took-over");
 }
 
 /**
@@ -165,8 +172,8 @@ export async function pullNuvioProfiles(): Promise<void> {
   const before = changes;
   const profiles = await askNuvioProfiles(account);
   if (!profiles || changes !== before) return;
-  unfinished.hear(profiles);
-  show(profiles.map(withLocalPicture));
+  const others = unfinished.hear(profiles);
+  show(profiles.map(withLocalPicture), others);
 }
 
 /** What the account is told of a profile. It has no place for a picture that lives on this PC. */
@@ -225,9 +232,9 @@ export async function changeNuvioProfiles(
     mine.waiting.shift();
     if (getNuvioAccountId() === account) {
       const held = now ?? (changed ?? nothing)(mine.held);
-      unfinished.hear(held);
+      const others = unfinished.hear(held);
       mine.held = now ? now.map(withLocalPicture) : held;
-      show(seen(mine));
+      show(seen(mine), others);
     }
     return changed !== null;
   });

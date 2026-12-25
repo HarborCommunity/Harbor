@@ -199,8 +199,12 @@ function tellEverybody(): void {
     window.dispatchEvent(new CustomEvent(event));
 }
 
-/** Two who changed places on another device, where nobody could write a note for this one. */
-function followAnotherDevice(before: NuvioProfile[], profiles: NuvioProfile[]): void {
+/**
+ * Two who changed places on another device, where nobody could write a note for this one. Gives back
+ * the places where it is not sure who is there.
+ */
+function followAnotherDevice(before: NuvioProfile[], profiles: NuvioProfile[]): number[] {
+  const unsure = new Set<number>();
   const one = at(before, 1);
   for (const two of one ? before.filter((p) => p !== one) : []) {
     const both: Two = { place: two.profile_index, people: [one!, two] };
@@ -208,23 +212,31 @@ function followAnotherDevice(before: NuvioProfile[], profiles: NuvioProfile[]): 
     const sure = rowsOf(both, profiles).every(
       (row, i) => !row || likeness(row, both.people[1 - i]) === LOOKS.length,
     );
-    if (sure && changeHere(both, () => profiles)) return tellEverybody();
-    // Somebody has another name as well, or there is no room. Then no PIN from before counts.
-    for (const place of [1, both.place]) forgetWhoOpenedNuvio(place);
+    if (sure && changeHere(both, () => profiles)) {
+      tellEverybody();
+      break;
+    }
+    // Somebody has another name as well, or there is no room.
+    unsure.add(1).add(both.place);
   }
+  return [...unsure];
 }
 
 /** Whoever is at a place finds what is their own there, whichever answer of the account says so. */
-function hear(profiles: NuvioProfile[]): void {
+function hear(profiles: NuvioProfile[]): number[] {
   const account = getNuvioAccountId();
-  if (!account) return;
+  if (!account) return [];
   const before = loadNuvioState().profiles;
   const note = readNote(account);
+  const others: number[] = [];
   if (note) {
     const changed = changedPlaces(note, profiles, note.here);
     if (changed !== note.here && moveHere(account, note, changed, () => profiles)) tellEverybody();
-  } else followAnotherDevice(before, profiles);
-  for (const place of leftPlaces(before, profiles)) forgetWhoOpenedNuvio(place);
+  } else others.push(...followAnotherDevice(before, profiles));
+  others.push(...leftPlaces(before, profiles));
+  // No PIN from before counts there.
+  others.forEach(forgetWhoOpenedNuvio);
+  return others;
 }
 
 /** A command about a PIN: whether the account took it, and what it said. It throws without an answer. */
