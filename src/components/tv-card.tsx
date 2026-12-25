@@ -1,3 +1,4 @@
+import { TitleLogo } from "@/components/title-logo";
 import { memo, useContext, useEffect, useRef, useState, type RefObject } from "react";
 import type { Meta } from "@/lib/cinemeta";
 import { peekCachedLogo, resolveLogo } from "@/lib/logo";
@@ -385,18 +386,17 @@ export function TvCardArtwork({
             </span>
             <span className="flex min-w-0 flex-1 flex-col justify-end gap-1">
               {logo ? (
-                <img
+                <TitleLogo
                   src={logo}
                   alt={meta.name}
                   draggable={false}
                   loading={imageLoading}
-                  onLoad={(event) => {
-                    const { naturalWidth, naturalHeight } = event.currentTarget;
+                  onLoad={({ naturalWidth, naturalHeight }) => {
                     const ratio = naturalHeight > 0 ? naturalWidth / naturalHeight : Infinity;
                     const threshold = naturalWidth <= 500 ? 2.1 : 2.7;
                     setLogoAspect({ src: logo, compact: ratio < threshold });
                   }}
-                  className={`${logoAspect?.src === logo && logoAspect.compact ? "max-h-[54px]" : "max-h-[34px]"} w-auto max-w-full self-start object-contain object-left [filter:drop-shadow(0_2px_8px_rgba(0,0,0,0.8))]`}
+                  className={`${logoAspect?.src === logo && logoAspect.compact ? "max-h-[54px]" : "max-h-[34px]"} w-auto max-w-full self-start object-contain object-left rtl:object-right drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)]`}
                 />
               ) : (
                 <span className="line-clamp-2 text-[14.5px] font-semibold leading-tight text-ink [text-shadow:0_1px_8px_rgba(0,0,0,0.9)]">

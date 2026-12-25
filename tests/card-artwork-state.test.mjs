@@ -81,6 +81,7 @@ function artworkFixture(lookup) {
   const { TvCardArtwork } = load("src/components/tv-card.tsx", {
     react: h.react,
     "react/jsx-runtime": runtime,
+    "@/components/title-logo": { TitleLogo: "img" },
     "@/lib/settings": { useSettings: () => ({ settings: {} }) },
     "@/lib/i18n": { useT: () => (text) => text },
     "@/lib/card-anime": { isCardAnimeId: (id) => /^(kitsu|mal|anilist|anidb|simkl):/.test(id) },

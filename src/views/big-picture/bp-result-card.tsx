@@ -1,3 +1,4 @@
+import { TitleLogo } from "@/components/title-logo";
 import { useEffect, useRef } from "react";
 import type { Meta } from "@/lib/cinemeta";
 import { useProxiedImageSrc } from "@/lib/remote-image-proxy";
@@ -57,11 +58,11 @@ export function BpResultCard({
       <div className="absolute inset-0" style={{ background: "var(--bp-scrim-up)" }} />
       <div className="relative grid p-[clamp(10px,0.85vw,18px)] [&>*]:col-start-1 [&>*]:row-start-1 [&>*]:self-end">
         {meta.logo && (
-          <img
+          <TitleLogo
             src={meta.logo}
             alt={meta.name}
             data-bp-result-logo
-            className="max-h-[clamp(26px,3.4vh,48px)] w-auto max-w-[76%] justify-self-start object-contain object-left drop-shadow-[0_3px_12px_rgba(0,0,0,0.8)] transition-[opacity,transform] duration-[var(--bp-dur)] ease-[var(--bp-ease)] group-hover:-translate-y-1 group-hover:opacity-0 group-data-[bp-focus=true]:-translate-y-1 group-data-[bp-focus=true]:opacity-0 motion-reduce:transition-none"
+            className="max-h-[clamp(26px,3.4vh,48px)] w-auto max-w-[76%] justify-self-start object-contain object-left rtl:object-right drop-shadow-[0_3px_12px_rgba(0,0,0,0.8)] transition-[opacity,transform] duration-[var(--bp-dur)] ease-[var(--bp-ease)] group-hover:-translate-y-1 group-hover:opacity-0 group-data-[bp-focus=true]:-translate-y-1 group-data-[bp-focus=true]:opacity-0 motion-reduce:transition-none"
           />
         )}
         <span

@@ -2436,6 +2436,7 @@
   img[class*="object-contain"] {
   inset-inline: 0;
   margin-inline: auto;
+  object-position: center;
   max-width: min(560px, 68vw);
   max-height: 6.4rem;
 }

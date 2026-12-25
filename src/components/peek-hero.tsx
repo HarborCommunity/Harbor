@@ -1,3 +1,4 @@
+import { TitleLogo } from "@/components/title-logo";
 import { Play } from "@/components/icons/play-filled";
 import { useEffect, useRef, useState } from "react";
 import { ImdbIcon } from "@/components/icons/imdb-icon";
@@ -205,7 +206,6 @@ function PeekSlide({
   const [logoState, setLogo] = useState<string | undefined>(meta.logo);
   const pinnedLogo = useTitleLogo(meta.id);
   const logo = pinnedLogo ?? logoState;
-  const [logoLoaded, setLogoLoaded] = useState(false);
   const bg = upsizeTmdb(meta.background || meta.poster);
   const onContextMenu = useHeroContext(meta, bg);
 
@@ -263,16 +263,14 @@ function PeekSlide({
       <div className="absolute inset-x-0 bottom-0 flex flex-col gap-3.5 px-9 pb-9">
         <div className="flex min-h-[80px] items-end">
           {logo ? (
-            <img
+            <TitleLogo
+              keep={meta.id}
               src={logo}
               alt={meta.name}
               decoding="async"
-              onLoad={() => setLogoLoaded(true)}
               className="max-h-[80px] w-auto max-w-[360px] object-contain object-left rtl:object-right drop-shadow-[0_4px_18px_rgba(0,0,0,0.55)]"
-              style={{
-                opacity: logoLoaded ? 1 : 0,
-                transition: "opacity 320ms ease-out",
-              }}
+              fade="320ms ease-out"
+              onDark
             />
           ) : (
             <h3 className="font-display text-[40px] font-medium leading-[0.95] tracking-tight text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.6)]">

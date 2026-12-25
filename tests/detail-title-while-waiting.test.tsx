@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { evaluateModule, withDomPage } from "./helpers/module-dom.ts";
+import { titleLogoParts } from "./helpers/title-logo.ts";
 
-const { TitlePlate } = evaluateModule("src/views/detail/title-plate.tsx", {});
+const { TitlePlate } = evaluateModule("src/views/detail/title-plate.tsx", titleLogoParts());
 
 test("a title whose details take long is named while one waits", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });

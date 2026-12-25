@@ -1,3 +1,4 @@
+import { TitleLogo } from "@/components/title-logo";
 import { ChevronLeft, ChevronRight, ExternalLink, Quote, Star } from "lucide-react";
 import { Play } from "@/components/icons/play-filled";
 import { useTitleContext } from "@/components/context-menu/use-title-context";
@@ -57,17 +58,14 @@ export function CriticsPick({ meta, title }: { meta: Meta; title?: string }) {
   const [logo, setLogo] = useState<string | null>(
     () => peekCachedLogo(settings.tmdbKey, meta) ?? null,
   );
-  const [logoLoaded, setLogoLoaded] = useState<boolean>(!!peekCachedLogo(settings.tmdbKey, meta));
 
   useEffect(() => {
     const cached = peekCachedLogo(settings.tmdbKey, meta);
     if (cached) {
       setLogo(cached);
-      setLogoLoaded(true);
       return;
     }
     setLogo(null);
-    setLogoLoaded(false);
     let cancelled = false;
     resolveLogo(settings.tmdbKey, meta)
       .then((url) => {
@@ -271,17 +269,14 @@ export function CriticsPick({ meta, title }: { meta: Meta; title?: string }) {
           <div className="absolute inset-x-7 bottom-7 flex flex-col gap-2.5">
             <div className="relative flex min-h-[56px] flex-col justify-end">
               {logo ? (
-                <img
+                <TitleLogo
                   src={logo}
                   alt={meta.name}
                   decoding="async"
-                  onLoad={() => setLogoLoaded(true)}
                   onError={() => setLogo(null)}
                   className="max-h-[84px] w-auto max-w-[54%] object-contain object-left rtl:object-right drop-shadow-[0_4px_20px_rgba(0,0,0,0.55)]"
-                  style={{
-                    opacity: logoLoaded ? 1 : 0,
-                    transition: "opacity 420ms cubic-bezier(0.32, 0.72, 0.24, 1)",
-                  }}
+                  fade="420ms cubic-bezier(0.32, 0.72, 0.24, 1)"
+                  onDark
                 />
               ) : (
                 <h3 className="font-display text-[36px] font-medium leading-[1.0] tracking-tight text-ink drop-shadow-[0_2px_22px_rgba(0,0,0,0.55)]">

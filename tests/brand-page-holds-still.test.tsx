@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { evaluateModule, withDomPage, type DomPage } from "./helpers/module-dom.ts";
+import { WHITE, logoMemory } from "./helpers/logo-memory.ts";
+import { NoSizes, titleLogoParts, waits } from "./helpers/title-logo.ts";
+
+Object.assign(globalThis, { ResizeObserver: NoSizes });
 
 const words = { useT: () => (text: string) => text, useUiLanguage: () => "en" };
 const later = <T,>() => {
@@ -40,13 +44,13 @@ async function withPictures(
 
 const art = { logo: "logo.png", backdrop: "wide.jpg", count: 82, span: "1947 to 2026" };
 
-function heroPage(tmdbKey: string) {
+function heroPage(tmdbKey: string, memory?: Parameters<typeof titleLogoParts>[0]) {
   const answer = later<typeof art>();
   const hero = evaluateModule("src/views/filter/brand-hero.tsx", {
     "@/lib/i18n": words,
     "@/lib/settings": { useSettings: () => ({ settings: { tmdbKey } }) },
     "@/lib/providers/tmdb": { tmdbCompanyArt: () => answer.promise },
-    "@/lib/logo-tone": { useLogoTone: (src: string | null) => (src ? "light" : null) },
+    ...titleLogoParts(memory),
   });
   function Page() {
     const found = hero.useBrandArt(174, "movie", "studio");
@@ -92,6 +96,25 @@ test("the top of a studio keeps its height while its picture, facts and logo com
     assert.equal(logo(document), "logo.png");
     assert.equal(name(document), undefined);
     assert.ok(!kickerWaits(document));
+  });
+});
+
+test("a studio's logo that is slow to be measured is waited for once", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const { memory } = logoMemory(
+    { "logo.png": WHITE },
+    { slow: { "logo.png": new Promise(() => {}) } },
+  );
+  await withPictures(async ({ document, window, render, act }, picture) => {
+    const { Page, answer } = heroPage("a key", memory);
+    await render(<Page />);
+    await act(() => answer.answer(art));
+    await picture("logo.png", "load");
+    assert.equal(name(document), "Warner");
+    await act(() => t.mock.timers.tick(1300));
+    const shown = document.querySelector(".brand-hero-logo")!;
+    await act(() => void shown.dispatchEvent(new window.Event("load")));
+    assert.ok(!waits(shown), "the logo stands there as soon as the name is gone");
   });
 });
 
