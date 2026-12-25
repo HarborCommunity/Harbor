@@ -40,6 +40,7 @@ import { bpOverscan, subscribeBpOverscan } from "./bp-safe-area";
 import { useBpFocusRoot } from "./use-bp-focus";
 import { releaseBpFocusCache } from "./bp-focus-core";
 import { BpAmbient } from "./bp-ambient";
+import { BpConfirmAction } from "./bp-confirm-action";
 import { BpExitConfirm } from "./bp-exit-confirm";
 import { BpPhoneTyping } from "./bp-phone-typing";
 import { BpTopBar, bpTabKinds, useBpTabGate } from "./bp-top-bar";
@@ -721,6 +722,7 @@ function BigPictureBody({ state }: { state: ReturnType<typeof useBigPicture> }) 
               onCancel={() => setConfirmExit(false)}
             />
           )}
+          <BpConfirmAction />
           <BpHintBar
             actions={
               onboarding.open

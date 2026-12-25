@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import type { LayoutProfile } from "@/lib/player-chrome-profiles";
 import { advanceFocus, captureFocusReturn, tvFocus } from "@/lib/keyboard-navigation";
 import { getDirection, isBackKey, navOwnsFocus } from "@/lib/keyboard-navigation/geometry";
+import { alertDialog } from "@/lib/dialog";
 import { useT } from "@/lib/i18n";
 import { ROW_ACTION, ROW_ACTION_DANGER, ROW_ACTION_PRIMARY, ROW_DESC } from "../kit";
 
@@ -165,7 +166,7 @@ export function ProfilePicker({
     reader.onload = () => {
       if (typeof reader.result === "string") onImport(reader.result);
     };
-    reader.onerror = () => window.alert(t("Could not read the file."));
+    reader.onerror = () => void alertDialog(t("Could not read the file."));
     reader.readAsText(file);
   };
 
