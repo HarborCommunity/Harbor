@@ -72,6 +72,12 @@ function KidsHeroCard({ meta, index, onOpen }: { meta: Meta; index: number; onOp
   const pictures = [upsizeCard(meta.background), meta.poster].filter(Boolean);
   const [failed, setFailed] = useState(0);
   const art = pictures[Math.min(failed, pictures.length - 1)];
+  useEffect(() => {
+    // With the line back both pictures may come.
+    const again = () => setFailed(0);
+    window.addEventListener("online", again);
+    return () => window.removeEventListener("online", again);
+  }, []);
   const [logo, setLogo] = useState<string | undefined>(meta.logo);
   useEffect(() => {
     if (logo) return;

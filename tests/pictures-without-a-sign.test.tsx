@@ -114,7 +114,9 @@ test("a film at the top of Kids shows its poster when the wide picture is not th
   await fails(pictures()[0]);
   assert.deepEqual(addresses(), [film.poster]);
   await fails(pictures()[0]);
-  assert.deepEqual(addresses(), [film.poster], "which waits there for the line to come back");
+  assert.deepEqual(addresses(), [film.poster], "nothing follows the last one");
+  await act(() => void window.dispatchEvent(new window.Event("online")));
+  assert.deepEqual(addresses(), [film.background], "with the line back both may come");
 });
 
 test("a film at the top of Kids that has no wide picture shows its poster", async (t) => {
