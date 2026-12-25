@@ -34,13 +34,17 @@ const SMALL = "480x320";
 const SCREEN = "1920x1080";
 const EXIT = "Exit Picture in Picture";
 
-async function plays(t: TestContext, settings: Partial<Settings>, episode = 1) {
+async function plays(
+  t: TestContext,
+  settings: Partial<Settings>,
+  { episode = 1, isChild = false } = {},
+) {
   const windows = desktopWindows(OWN, SMALL, SCREEN);
   const desktop: Record<string, () => unknown> = {
     ...windows.does,
     mpv_probe: () => ({ available: true }),
   };
-  const harbor = await wholeHarbor(t, desktop, settings);
+  const harbor = await wholeHarbor(t, desktop, settings, { isChild });
   await harbor.wants(episode);
   await harbor.finds();
   await harbor.runs();
@@ -238,6 +242,17 @@ for (const [page, [key, isOpen]] of Object.entries(OWN_KEYS)) {
   });
 }
 
+test("a child stays with the pages for children while a film plays in its own window", async (t) => {
+  const harbor = await plays(t, { pipBehavior: "native" }, { isChild: true });
+  await harbor.press("u");
+  assert.deepEqual([harbor.showsFilm(), harbor.floats()], [false, true]);
+  for (const key of ["1", "2", "3", "4", "5", "Tab", "s"]) {
+    await pressesOwnKey(key);
+    await settle(1_000);
+    assert.equal(document.querySelector(".harbor-layer-active [data-kids]") !== null, true, key);
+  }
+});
+
 test("Harbor has its ground again while a film plays in its own window", async (t) => {
   const harbor = await plays(t, { pipBehavior: "native" });
   const ground = () => document.querySelector(".fixed.inset-0.bg-canvas:empty") !== null;
@@ -252,7 +267,7 @@ test("Harbor has its ground again while a film plays in its own window", async (
 test("a film that ends in its own window leaves one on the page they are on", async (t) => {
   t.after(() => setWindowFullscreen(false));
   const settings = { pipBehavior: "native", keepFullscreenOnExit: false } as const;
-  const harbor = await plays(t, settings, 3);
+  const harbor = await plays(t, settings, { episode: 3 });
   await harbor.press("f");
   await harbor.press("u");
   await harbor.opensTitle();

@@ -1592,7 +1592,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
   }, [topKind, settings.hideContent.anime, setView]);
 
   useEffect(() => {
-    if (!kid || player) return;
+    if (!kid || playsInHarbor(player)) return;
     const allowed =
       topKind === "kids" ||
       topKind === "meta" ||

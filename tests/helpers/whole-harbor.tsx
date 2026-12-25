@@ -42,17 +42,27 @@ const EPISODES = [1, 2, 3].map((episode) => ({
 
 /**
  * All of Harbor, as its window shows it, for somebody with one series and one add-on that brings
- * its sources when the test says so. `desktop` answers what Harbor asks of the PC.
+ * its sources when the test says so. `desktop` answers what Harbor asks of the PC. A child has a
+ * profile of its own beside the one of a grown-up.
  */
 export async function wholeHarbor(
   t: TestContext,
   desktop: Record<string, (asked?: unknown) => unknown>,
   settings: Partial<Settings> = {},
+  { isChild = false } = {},
 ) {
   /** The questions for sources that are still open. Null is no connection. */
   const asked: ((found: boolean | null) => void)[] = [];
   localStorage.clear();
   signedIn("streams");
+  if (isChild) {
+    const kid = { age: 7, curfewMinutes: null, parentPinHash: null };
+    const profiles = [
+      { id: "parent", name: "Parent", isPrimary: true },
+      { id: "one", name: "One", isPrimary: false, kid },
+    ];
+    localStorage.setItem("harbor.profiles.v1", JSON.stringify({ activeId: "one", profiles }));
+  }
   const own = { instantPlay: true, profilePromptInterval: "never", ...settings };
   localStorage.setItem("harbor.settings.shared", JSON.stringify(own));
   localStorage.setItem("harbor.onboarding", JSON.stringify({ onboarded: true }));
