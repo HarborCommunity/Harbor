@@ -39,7 +39,8 @@ const only = (items: Record<string, string>, keep: (key: string) => boolean) =>
   },
 };
 
-const { applyBackup, buildBackup, parseBackup, sectionOf } = await import("../src/lib/backup.ts");
+const { applyBackup, buildBackup, buildSafetyCopy, parseBackup, sectionOf } =
+  await import("../src/lib/backup.ts");
 const themes = await import("../src/lib/custom-themes.ts");
 const { themeKvPut, themeKvRead } = await import("../src/lib/theme-storage.ts");
 const fonts = await import("../src/lib/font-storage.ts");
@@ -135,6 +136,29 @@ test("uploaded fonts come back from a backup, and one that is there is left alon
     await Promise.all(["f1", "f2", "f3"].map(fonts.loadFontData)),
     ["AAAA", "CCCC", "DDDD"].map((data) => `data:font/ttf;base64,${data}`),
   );
+});
+
+test("the copy before an update leaves out the largest fonts when it gets too large", async () => {
+  await otherPc([theme("mine", "Mine")]);
+  for (const id of ["f1", "f2", "f3"]) await fonts.deleteFontData(id);
+  await fonts.saveFontData("small", "s".repeat(1_000));
+  await fonts.saveFontData("large", "l".repeat(40_000));
+  localStorage.setItem("harbor.queue.v1", '["é"]');
+  const read = async (most?: number) => {
+    const text = await buildSafetyCopy(most);
+    if (most) assert.ok(Buffer.byteLength(text) <= most, `${Buffer.byteLength(text)} of ${most}`);
+    const parsed = parseBackup(text);
+    assert.ok(parsed.ok);
+    const { data, fonts = {} } = parsed.backup;
+    return [data["harbor.queue.v1"], THEMES in data, Object.keys(fonts).sort()];
+  };
+  const all = Buffer.byteLength(await buildSafetyCopy());
+  assert.deepEqual(await read(), ['["é"]', true, ["large", "small"]]);
+  assert.deepEqual(await read(all), ['["é"]', true, ["large", "small"]], "all of it fits exactly");
+  assert.deepEqual(await read(all - 1), ['["é"]', true, ["small"]]);
+  assert.deepEqual(await read(all - 41_000), ['["é"]', true, []]);
+  await fonts.deleteFontData("small");
+  await fonts.deleteFontData("large");
 });
 
 test("music sign-ins come back to where the native side looks for them", async () => {

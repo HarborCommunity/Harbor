@@ -486,12 +486,11 @@ export async function prepareBetaReturn(version: string): Promise<void> {
 }
 
 async function saveTransitionBackup(): Promise<void> {
-  const [{ buildBackup }, { invoke }] = await Promise.all([
+  const [{ buildSafetyCopy }, { invoke }] = await Promise.all([
     import("@/lib/backup"),
     import("@tauri-apps/api/core"),
   ]);
-  const backup = await buildBackup();
-  await invoke("handoff_save_backup", { content: JSON.stringify(backup) });
+  await invoke("handoff_save_backup", { content: await buildSafetyCopy() });
 }
 
 export async function downloadUpdate(): Promise<void> {

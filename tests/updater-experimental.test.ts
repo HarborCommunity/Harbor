@@ -366,15 +366,16 @@ function harness(
       },
       "./beta-return": betaReturn,
       "./handoff": handoff,
-      "@/lib/backup": { buildBackup: async () => ({ format: "harbor-backup", data: {} }) },
+      "@/lib/backup": { buildSafetyCopy: async () => '{"format":"harbor-backup"}' },
       "@tauri-apps/api/app": {
         async getVersion() {
           return options.version ?? "0.9.121";
         },
       },
       "@tauri-apps/api/core": {
-        async invoke(command: string) {
+        async invoke(command: string, args?: { content: string }) {
           if (command === "handoff_save_backup") {
+            assert.equal(args?.content, '{"format":"harbor-backup"}');
             calls.backup++;
             if (config.backupFailure) throw new Error("Backup failed");
           }

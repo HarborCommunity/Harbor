@@ -299,7 +299,20 @@ function isPortable(key: string): boolean {
   return true;
 }
 
-export async function buildBackup(selected?: BackupSectionKey[]): Promise<Backup> {
+/** Rejects when a part does not answer, or leaves it out with `whatAnswers`. */
+export async function buildBackup(
+  selected?: BackupSectionKey[],
+  { whatAnswers = false } = {},
+): Promise<Backup> {
+  const part = async <T>(read: () => Promise<T>): Promise<T | undefined> => {
+    try {
+      return await read();
+    } catch (error) {
+      if (!whatAnswers) throw error;
+      console.warn("[backup] a part did not answer and is left out", error);
+      return undefined;
+    }
+  };
   const sectionSet = selected && selected.length > 0 ? new Set<BackupSectionKey>(selected) : null;
   const data: Record<string, string> = {};
   for (let i = 0; i < localStorage.length; i++) {
@@ -314,10 +327,13 @@ export async function buildBackup(selected?: BackupSectionKey[]): Promise<Backup
     if (sectionSet && !sectionSet.has(sectionOf(key))) continue;
     if (data[key] == null) data[key] = value;
   }
-  if (!sectionSet || sectionSet.has("sessions")) Object.assign(data, await readMusicSignIns());
+  if (!sectionSet || sectionSet.has("sessions")) Object.assign(data, await part(readMusicSignIns));
   if (!sectionSet || sectionSet.has("watchlist")) {
-    await localLibraryReady();
-    data["harbor.library.local.v1"] = JSON.stringify(readLocalLibrary());
+    const library = await part(async () => {
+      await localLibraryReady();
+      return JSON.stringify(readLocalLibrary());
+    });
+    if (library !== undefined) data["harbor.library.local.v1"] = library;
   }
   normalizeMangaHistory(data);
   // Without the credentials section, playlists that need a login (Xtream or a redacted typed URL) are left out entirely.
@@ -348,10 +364,11 @@ export async function buildBackup(selected?: BackupSectionKey[]): Promise<Backup
   const bgImages: Record<string, string> = {};
   let fonts: Record<string, string> = {};
   if (!sectionSet || sectionSet.has("theme")) {
-    data[THEMES_KEY] = await backupCustomThemes();
-    fonts = await loadAllFontData();
+    const themes = await part(backupCustomThemes);
+    if (themes !== undefined) data[THEMES_KEY] = themes;
+    fonts = (await part(loadAllFontData)) ?? {};
     for (const { id } of readAllProfilesIdentity()) {
-      const image = await loadBgImage(id);
+      const image = await part(() => loadBgImage(id));
       if (image) bgImages[id] = image;
     }
   }
@@ -368,6 +385,32 @@ export async function buildBackup(selected?: BackupSectionKey[]): Promise<Backup
     ...(Object.keys(bgImages).length > 0 ? { bgImages } : {}),
     ...(Object.keys(fonts).length > 0 ? { fonts } : {}),
   };
+}
+
+/** The native side takes no larger one (`handoff_save_backup`). */
+const SAFETY_COPY_MAX_BYTES = 100 * 1024 * 1024;
+
+/**
+ * The copy that Harbor keeps before it changes to another version. It must not be the reason that
+ * somebody cannot update, so it goes without what does not answer or does not fit: the largest
+ * fonts first, then pictures, then the themes.
+ */
+export async function buildSafetyCopy(most = SAFETY_COPY_MAX_BYTES): Promise<string> {
+  const backup = await buildBackup(undefined, { whatAnswers: true });
+  const text = JSON.stringify(backup);
+  let over = new Blob([text]).size - most;
+  if (over <= 0) return text;
+  const { fonts = {}, bgImages = {}, data } = backup;
+  const bySize = (from: Record<string, string>) =>
+    Object.keys(from)
+      .sort((a, b) => from[b].length - from[a].length)
+      .map((key) => [from, key] as const);
+  for (const [from, key] of [...bySize(fonts), ...bySize(bgImages), [data, THEMES_KEY] as const]) {
+    if (over <= 0) break;
+    over -= from[key]?.length ?? 0;
+    delete from[key];
+  }
+  return JSON.stringify(backup);
 }
 
 export async function downloadBackup(selected?: BackupSectionKey[]): Promise<boolean> {

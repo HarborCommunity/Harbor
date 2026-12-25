@@ -107,6 +107,62 @@ test("a file that cannot be read surfaces the failure", async () => {
   await assert.rejects(() => backup.pickBackupFile(), /ENOENT/);
 });
 
+test("a part that does not answer stops an export, but not the copy before an update", async () => {
+  const silent = async () => {
+    throw new Error("no answer");
+  };
+  const parts: Record<string, Record<string, unknown>> = {
+    "@/lib/secret-store": {
+      getAllSecrets: () => ({ "harbor.trakt.session.v1": "{}" }),
+      isMusicSignInKey: () => false,
+      readMusicSignIns: async () => ({}),
+    },
+    "@/lib/local-library": { localLibraryReady: async () => {}, readLocalLibrary: () => [] },
+    "@/lib/custom-themes": { backupCustomThemes: async () => "[]" },
+    "@/lib/font-storage": { loadAllFontData: async () => ({ f1: "a font" }) },
+    "@/lib/theme-storage": { loadBgImage: async () => "a picture" },
+    "@/lib/profiles": { readAllProfilesIdentity: () => [{ id: "me" }] },
+  };
+  const held = [
+    ["@/lib/secret-store", "readMusicSignIns"],
+    ["@/lib/local-library", "localLibraryReady", "harbor.library.local.v1"],
+    ["@/lib/custom-themes", "backupCustomThemes", "harbor.custom-themes.v1"],
+    ["@/lib/font-storage", "loadAllFontData", "fonts"],
+    ["@/lib/theme-storage", "loadBgImage", "bgImages"],
+  ];
+  const { cleanup } = historyFixture();
+  try {
+    const inside = async (backup: BackupModule, most?: number) => {
+      const { data, fonts = {}, bgImages = {} } = JSON.parse(await backup.buildSafetyCopy(most));
+      const names = Object.keys(data);
+      if (fonts.f1) names.push("fonts");
+      if (bgImages.me) names.push("bgImages");
+      return names;
+    };
+    const whole = loadBackup(parts);
+    const all = await inside(whole);
+    assert.equal(all.length, 5);
+    for (const [from, read, name] of held) {
+      const backup = loadBackup({ ...parts, [from]: { ...parts[from], [read]: silent } });
+      await assert.rejects(() => backup.buildBackup(), /no answer/);
+      const rest = all.filter((key) => key !== name);
+      assert.deepEqual(await inside(backup), rest, `everything but what ${read} reads`);
+    }
+
+    // The larger the copy may be, the more is in it, and the themes stay longest.
+    const { length } = await whole.buildSafetyCopy();
+    const without = async (most: number) => {
+      const held = await inside(whole, most);
+      return all.filter((name) => !held.includes(name));
+    };
+    assert.deepEqual(await without(length - 1), ["fonts"]);
+    assert.deepEqual(await without(length - "a font+".length), ["fonts", "bgImages"]);
+    assert.deepEqual(await without(0), ["harbor.custom-themes.v1", "fonts", "bgImages"]);
+  } finally {
+    cleanup();
+  }
+});
+
 function historyFixture(failKey?: string) {
   const storage = new Map<string, string>();
   const previous = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
