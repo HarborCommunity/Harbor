@@ -591,6 +591,7 @@ export function parseStoredSettings(raw: string | null): {
         typeof parsed.screensaverShuffle === "boolean"
           ? parsed.screensaverShuffle
           : DEFAULT.screensaverShuffle,
+      screensaverCustomClock: parsed.screensaverCustomClock === true,
       screensaverDarkClock:
         typeof parsed.screensaverDarkClock === "boolean"
           ? parsed.screensaverDarkClock

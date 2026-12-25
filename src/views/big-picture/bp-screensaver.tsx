@@ -59,6 +59,11 @@ export function BpScreensaver({ blocked }: { blocked: boolean }) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [mounted, setMounted] = useState(false);
   const [visible, setVisible] = useState(false);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (!visible || !media) setReady(false);
+  }, [visible, media]);
+  const interactive = visible && (!media || ready);
   const dark = settings.screensaverStyle === "dark";
   const show = active && (dark || !!media || items.length > 0);
 
@@ -81,7 +86,7 @@ export function BpScreensaver({ blocked }: { blocked: boolean }) {
   }, [show]);
 
   useEffect(() => {
-    if (!visible) return;
+    if (!interactive) return;
     // Parking focus on the overlay stops a controller Select, which clicks
     // document.activeElement directly, from firing a tile nobody can see.
     const previous = document.activeElement as HTMLElement | null;
@@ -94,10 +99,10 @@ export function BpScreensaver({ blocked }: { blocked: boolean }) {
       dim.remove();
       if (previous?.isConnected) previous.focus({ preventScroll: true });
     };
-  }, [visible]);
+  }, [interactive]);
 
   useEffect(() => {
-    if (!visible) return;
+    if (!interactive) return;
     const swallow = (e: Event) => {
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -111,7 +116,7 @@ export function BpScreensaver({ blocked }: { blocked: boolean }) {
     return () => {
       for (const ev of SWALLOW) window.removeEventListener(ev, swallow, true);
     };
-  }, [visible, wake]);
+  }, [interactive, wake]);
 
   return (
     <>
@@ -123,17 +128,24 @@ export function BpScreensaver({ blocked }: { blocked: boolean }) {
             tabIndex={-1}
             data-bp-overlay={visible ? "true" : undefined}
             className="fixed inset-0 z-[980] outline-none"
-            style={{ pointerEvents: visible ? "auto" : "none" }}
+            style={{ pointerEvents: interactive ? "auto" : "none" }}
           >
             <Suspense fallback={null}>
               {dark ? (
                 <DarkOverlay
+                  reduce={reduce}
                   visible={visible}
                   onDismiss={wake}
                   showClock={settings.screensaverDarkClock}
                 />
               ) : media ? (
                 <CustomMediaOverlay
+                  reduce={reduce}
+                  showClock={settings.screensaverCustomClock}
+                  onReady={() => setReady(true)}
+                  onTimeout={() =>
+                    setFailed(new Set((settings.screensaverMedia ?? []).map((item) => item.id)))
+                  }
                   media={media}
                   playlist={playlist}
                   rotationSeconds={settings.screensaverRotationSec}

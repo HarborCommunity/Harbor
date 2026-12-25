@@ -121,6 +121,23 @@ export function useBpSettingsWriter(): BpSettingsWriter {
         toggleStreaming(value as StreamingService);
         return;
       }
+      if (id === "screensaver") {
+        update({ screensaver: on });
+        return;
+      }
+      if (id === "screensaverStyle") {
+        if (value === "dark" || value === "custom" || value === "ambient")
+          update({ screensaverStyle: value });
+        return;
+      }
+      if (id === "saverClock") {
+        update(
+          settings.screensaverStyle === "dark"
+            ? { screensaverDarkClock: on }
+            : { screensaverCustomClock: on },
+        );
+        return;
+      }
       if (id === "sound") {
         const next = value as Settings["bigPictureSound"];
         update({ bigPictureSound: next });
@@ -138,7 +155,13 @@ export function useBpSettingsWriter(): BpSettingsWriter {
       }
       if (id === "autoStart") update({ bigPictureAutoStart: on });
     },
-    [settings.preferredSubLangs, settings.theme, toggleStreaming, update],
+    [
+      settings.preferredSubLangs,
+      settings.theme,
+      settings.screensaverStyle,
+      toggleStreaming,
+      update,
+    ],
   );
 
   const auditionSound = useCallback((value: string) => {

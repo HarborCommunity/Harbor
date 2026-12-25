@@ -125,6 +125,7 @@ export const SETTING_SCOPES: Record<keyof Settings, SettingScope> = {
   screensaverRotationSec: "platform",
   screensaverShuffle: "platform",
   screensaverDarkClock: "platform",
+  screensaverCustomClock: "platform",
   screensaverDelayMin: "platform",
   resumePrompt: "platform",
   resumePlayback: "platform",

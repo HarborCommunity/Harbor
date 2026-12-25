@@ -65,8 +65,12 @@ function mediaSrc(path: string, kind: ScreensaverMediaKind, size: string): strin
   return url.href;
 }
 
-export function screensaverMediaSrc(path: string, kind: ScreensaverMediaKind = "image") {
-  return mediaSrc(path, kind, "original");
+export function screensaverMediaSrc(
+  path: string,
+  kind: ScreensaverMediaKind = "image",
+  compact = false,
+) {
+  return mediaSrc(path, kind, compact ? "w1280" : "original");
 }
 
 export function screensaverThumbnailSrc(path: string, kind: ScreensaverMediaKind = "image") {
