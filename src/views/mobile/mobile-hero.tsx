@@ -194,6 +194,7 @@ export function MobileHero({
             </span>
             {logo ? (
               <TitleLogo
+                keep={current.id}
                 src={logo}
                 alt={current.name}
                 className="max-h-[62px] max-w-[74%] object-contain object-left rtl:object-right drop-shadow-[0_2px_12px_rgba(0,0,0,0.7)]"

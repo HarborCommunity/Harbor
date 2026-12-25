@@ -180,6 +180,7 @@ function FeaturedCard({
       <div className="absolute inset-x-0 bottom-0 flex flex-col gap-2.5 p-5">
         {logo ? (
           <TitleLogo
+            keep={meta.id}
             src={logo}
             alt={meta.name}
             loading="lazy"

@@ -89,6 +89,7 @@ export function Hero({
         <div className="flex min-w-0 flex-1 flex-col gap-2.5 pb-1">
           {logo ? (
             <TitleLogo
+              keep={meta.id}
               src={logo}
               alt={title}
               className="max-h-[54px] max-w-[86%] object-contain object-left rtl:object-right drop-shadow-[0_2px_10px_rgba(0,0,0,0.6)]"

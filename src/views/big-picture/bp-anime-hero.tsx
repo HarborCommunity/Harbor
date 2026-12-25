@@ -43,7 +43,8 @@ function BpHeroMark({ meta }: { meta: Meta | null }) {
   );
 }
 
-function BpHeroLogo({ title, logo }: { title: string; logo?: string }) {
+/** `id` is the title the logo belongs to, which changes a moment before the name does. */
+function BpHeroLogo({ id, title, logo }: { id?: string; title: string; logo?: string }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     setFailed(false);
@@ -62,6 +63,7 @@ function BpHeroLogo({ title, logo }: { title: string; logo?: string }) {
   }
   return (
     <TitleLogo
+      keep={id}
       src={logo}
       alt={title}
       decoding="async"
@@ -146,7 +148,7 @@ export function BpAnimeHero({
       <div className="flex h-full flex-col justify-end px-[var(--bp-gutter)] pb-[clamp(13px,3.8vh-14px,38px)]">
         <div data-bp-xfade className={fade}>
           <BpHeroMark meta={hero ?? subject} />
-          <BpHeroLogo title={hero?.name ?? subject?.name ?? ""} logo={logo} />
+          <BpHeroLogo id={subject?.id} title={hero?.name ?? subject?.name ?? ""} logo={logo} />
           <BpAnimeHeroMeta hero={hero} resume={resume} />
           {hero?.description && (
             <p

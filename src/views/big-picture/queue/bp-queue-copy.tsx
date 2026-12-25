@@ -11,7 +11,8 @@ import type { BpQueueEntry } from "./use-bp-queue";
 export const BP_QUEUE_TITLE =
   "font-display text-[clamp(28px,5vh,74px)] font-semibold leading-[1.02] tracking-[-0.025em] text-ink drop-shadow-[0_3px_20px_rgba(0,0,0,0.65)]";
 
-function BpQueueLogo({ title, logo }: { title: string; logo?: string }) {
+/** `id` is the title the logo belongs to, which changes a moment before the name does. */
+function BpQueueLogo({ id, title, logo }: { id?: string; title: string; logo?: string }) {
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -22,6 +23,7 @@ function BpQueueLogo({ title, logo }: { title: string; logo?: string }) {
 
   return (
     <TitleLogo
+      keep={id}
       src={logo}
       alt={title}
       decoding="async"
@@ -80,7 +82,7 @@ export function BpQueueCopy({
       data-bp-xfade
       className={`flex flex-col items-start gap-[clamp(7px,1vh,16px)] ${on ? BP_COPY_IN : BP_COPY_OUT}`}
     >
-      {seen && <BpQueueLogo title={seen.name} logo={logo} />}
+      {seen && <BpQueueLogo id={meta?.id} title={seen.name} logo={logo} />}
       {facts.length > 0 && (
         <div className="flex flex-wrap items-center gap-x-[clamp(7px,0.8vw,14px)] gap-y-1 text-[clamp(12px,1.7vh,20px)] font-semibold tabular-nums text-ink-muted">
           {facts.map((fact, i) => (

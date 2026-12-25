@@ -83,6 +83,7 @@ export function KidsDetailView({
         <div className="absolute inset-x-0 bottom-0 flex flex-col items-start gap-5 px-12 pb-9">
           {logo ? (
             <TitleLogo
+              keep={meta.id}
               src={logo}
               alt={meta.name}
               draggable={false}

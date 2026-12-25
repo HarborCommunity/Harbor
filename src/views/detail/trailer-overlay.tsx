@@ -226,6 +226,7 @@ function ExternalTrailerFallback({
     <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 px-8 text-center">
       {logo ? (
         <TitleLogo
+          keep={title}
           src={logo}
           alt={title}
           className="max-h-24 w-auto max-w-[55%] object-contain opacity-90 drop-shadow-[0_18px_45px_rgba(0,0,0,0.55)]"
@@ -259,6 +260,7 @@ function TrailerLoader({ title, logo }: { title: string; logo?: string }) {
     <div className="absolute inset-0 flex flex-col items-center justify-center gap-7">
       {logo ? (
         <TitleLogo
+          keep={title}
           src={logo}
           alt={title}
           className="max-h-32 w-auto max-w-[60%] animate-loader-pulse object-contain drop-shadow-[0_24px_60px_rgba(0,0,0,0.65)]"

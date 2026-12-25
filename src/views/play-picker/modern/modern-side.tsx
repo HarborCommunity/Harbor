@@ -77,6 +77,7 @@ export function ModernSide({
                 className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/75 via-black/30 to-transparent"
               />
               <TitleLogo
+                keep={meta.id}
                 src={logo}
                 alt={meta.name}
                 draggable={false}

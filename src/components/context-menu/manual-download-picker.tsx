@@ -275,6 +275,7 @@ export function ManualDownloadPicker({
             </h2>
             {logo && (
               <TitleLogo
+                keep={meta.id}
                 src={logo}
                 alt=""
                 aria-hidden

@@ -271,7 +271,6 @@ export function renderControl(id: PlayerControlId, ctx: ControlContext): ReactNo
       const logo = ctx.titleLogo;
       const titleNode = logo ? (
         <TitleWordmark
-          key={logo}
           src={logo}
           alt={primary}
           maxHeight={Math.round(42 * scale)}

@@ -124,6 +124,7 @@ export function PrimaryCard({
                 className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/75 via-black/30 to-transparent"
               />
               <TitleLogo
+                keep={meta.id}
                 src={meta.logo}
                 alt={meta.name}
                 className="pointer-events-none absolute bottom-3 start-3.5 max-h-[26%] max-w-[58%] object-contain object-left rtl:object-right opacity-70 drop-shadow-[0_4px_18px_rgba(0,0,0,0.7)]"

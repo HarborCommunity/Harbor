@@ -47,7 +47,7 @@ export function BpTasteDetail({ meta }: { meta: Meta | null }) {
         {logo ? (
           <TitleLogo
             src={logo}
-            alt=""
+            alt={meta.name}
             loading="lazy"
             decoding="async"
             className="max-h-[clamp(28px,4vh,58px)] w-auto max-w-[70%] self-start object-contain object-left rtl:object-right"

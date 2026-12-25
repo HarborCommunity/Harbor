@@ -108,8 +108,9 @@ export function BpSpotlight(_props: { phase?: BpPagePhase }) {
 
         {logo && logo !== badLogo ? (
           <TitleLogo
+            keep={shown.meta.id}
             src={logo}
-            alt=""
+            alt={shown.meta.name}
             onError={() => setBadLogo(logo)}
             // This block is keyed on the promoted title, so the logo is a fresh
             // element on every title change and its decode would otherwise land

@@ -195,6 +195,7 @@ export function BpCwCard({
           <span className="flex min-w-0 flex-1 flex-col items-start gap-[clamp(4px,0.6vh,8px)]">
             {logo ? (
               <TitleLogo
+                keep={item._id}
                 src={logo}
                 alt=""
                 decoding="async"

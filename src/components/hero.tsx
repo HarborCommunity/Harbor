@@ -388,6 +388,7 @@ export const Hero = memo(function Hero({
             </div>
           )}
           <HeroTitlePlate
+            id={meta.id}
             name={meta.name}
             logo={logo}
             resolved={logoResolved}
@@ -483,11 +484,13 @@ export const Hero = memo(function Hero({
 });
 
 function HeroTitlePlate({
+  id,
   name,
   logo,
   resolved,
   onError,
 }: {
+  id: string;
   name: string;
   logo?: string;
   resolved: boolean;
@@ -497,6 +500,7 @@ function HeroTitlePlate({
     <div className="relative flex min-h-[112px] items-end">
       {logo ? (
         <TitleLogo
+          keep={id}
           src={logo}
           alt={name}
           decoding="async"

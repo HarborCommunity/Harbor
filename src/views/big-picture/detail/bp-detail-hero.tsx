@@ -64,6 +64,7 @@ export function BpDetailHero({
     <div className="relative flex min-h-[clamp(420px,58vh,760px)] flex-col justify-end px-[var(--bp-gutter)] pb-[clamp(16px,2.2vh,38px)] [animation:bp-rise_var(--bp-dur-slow)_var(--bp-ease)_both] motion-reduce:[animation:none]">
       {logo ? (
         <TitleLogo
+          keep={meta.id}
           src={logo}
           alt={meta.name}
           data-bp-detail-logo

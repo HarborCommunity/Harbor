@@ -40,8 +40,8 @@ const ACTION_QUIET = `${ACTION} border border-[var(--bp-edge-2)] text-ink`;
 const ACTION_LOUD = `${ACTION} bg-[var(--bp-on)] text-ink`;
 
 function BpConnectMark({ logo, title }: { logo: string | null; title: string }) {
-  const [failed, setFailed] = useState(false);
-  if (!logo || failed) {
+  const [failed, setFailed] = useState<string | null>(null);
+  if (!logo || failed === logo) {
     return (
       <h1 className="font-display text-[clamp(30px,5.4vh,78px)] font-semibold leading-[1.02] tracking-[-0.025em] text-ink [text-wrap:balance]">
         {title}
@@ -50,10 +50,11 @@ function BpConnectMark({ logo, title }: { logo: string | null; title: string }) 
   }
   return (
     <TitleLogo
+      keep={title}
       src={logo}
       alt={title}
       draggable={false}
-      onError={() => setFailed(true)}
+      onError={() => setFailed(logo)}
       className="max-h-[clamp(78px,17vh,238px)] w-auto max-w-[min(100%,720px)] object-contain drop-shadow-[0_24px_60px_rgba(0,0,0,0.62)]"
     />
   );

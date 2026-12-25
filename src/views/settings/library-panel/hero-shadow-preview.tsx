@@ -32,7 +32,7 @@ export function HeroShadowPreview() {
           {art.logo ? (
             <TitleLogo
               src={art.logo}
-              alt=""
+              alt={art.name}
               draggable={false}
               className="max-h-10 w-auto max-w-[70%] object-contain object-left rtl:object-right"
             />

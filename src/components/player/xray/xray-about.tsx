@@ -92,6 +92,7 @@ export function XrayAbout({
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
           {logo && (
             <TitleLogo
+              keep={meta.id}
               src={logo}
               alt={title}
               className="absolute bottom-4 left-5 max-h-[52px] max-w-[52%] object-contain object-left drop-shadow-[0_4px_16px_rgba(0,0,0,0.7)]"
