@@ -14,5 +14,5 @@ fn main() {
         }
         return;
     }
-    harbor_lib::run()
+    harbor_lib::run(|| tauri::generate_context!())
 }
