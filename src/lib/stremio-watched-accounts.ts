@@ -16,6 +16,7 @@ const WATCHED: Record<string, string | null> = {
   "harbor.moviewatched.v1": null,
   "harbor.localcw.v1": "harbor.moviewatched.v1",
   "harbor.localcw.private.v1": "harbor.moviewatched.v1",
+  "harbor.resume.v1": "harbor.moviewatched.v1",
   "harbor.resume.private.v1": "harbor.moviewatched.v1",
   "harbor.cw.dismissed.private.v1": null,
   "harbor.newEpisodes.dismissed.stremio": null,
@@ -23,8 +24,6 @@ const WATCHED: Record<string, string | null> = {
   "harbor.playback-history.v1": null,
   "harbor.watchlist.v1": null,
 };
-/** The resume points of all profiles together. They go along when there is only one. */
-const RESUME = "harbor.resume";
 
 /**
  * An older Harbor made up an id when Stremio did not say who had signed in. Whoever is next in that
@@ -37,9 +36,8 @@ type Store = { here: string; aside: string; undoneBy: string | null };
 
 function storesOf(profileId: string, accountId: string): Store[] {
   const owner = `${profileId}.of.${isMadeUp(accountId) ? UNKNOWN : accountId}`;
-  const all = { ...WATCHED, [RESUME]: "harbor.moviewatched.v1" };
-  return Object.entries(all).map(([name, undoneBy]) => ({
-    here: name === RESUME ? RESUME : `${name}.${profileId}`,
+  return Object.entries(WATCHED).map(([name, undoneBy]) => ({
+    here: `${name}.${profileId}`,
     aside: `${name}.${owner}`,
     undoneBy: undoneBy && `${undoneBy}.${profileId}`,
   }));
@@ -51,11 +49,6 @@ function read(key: string | null): unknown {
   } catch {
     return null;
   }
-}
-
-function isAlone(profileId: string): boolean {
-  const roster = read("harbor.profiles.v1") as { profiles?: { id: string }[] } | null;
-  return roster?.profiles?.every((profile) => profile.id === profileId) ?? false;
 }
 
 const asList = (store: unknown): unknown[] => (Array.isArray(store) ? store : []);
@@ -97,7 +90,6 @@ function carry(profileId: string, accountId: string, to: "here" | "aside"): void
   const from = to === "here" ? "aside" : "here";
   const moves = storesOf(profileId, accountId)
     .filter((store) => localStorage.getItem(store[from]) != null)
-    .filter((store) => store[from] !== RESUME || isAlone(profileId))
     .map((store) => [store[from], store[to], joined(store)] as const);
   for (const [source, target, value] of moves) move(source, target, value);
 }

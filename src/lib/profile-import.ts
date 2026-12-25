@@ -45,6 +45,7 @@ const DOMAIN_PREFIXES: Record<Exclude<ImportDomain, "settings" | "addons">, read
     "harbor.localcw.v1.",
     "harbor.playback-history.v1.",
     "harbor.localcw.private.v1.",
+    "harbor.resume.v1.",
     "harbor.resume.private.v1.",
     "harbor.cw.dismissed.private.v1.",
   ],
