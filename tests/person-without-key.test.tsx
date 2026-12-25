@@ -48,7 +48,14 @@ const fromTmdb = {
   crew: [],
 };
 
-function personPage(options: { key?: string; lists?: unknown[]; answer?: Promise<unknown> }) {
+interface Options {
+  key?: string;
+  lists?: unknown[];
+  answer?: Promise<unknown>;
+  ask?: () => Promise<unknown>;
+}
+
+function personPage(options: Options) {
   const { rankedPerson } = evaluateModule("src/views/person/ranked-person.ts", {
     "@/lib/harbor-rank": { rankedPeople: () => options.lists ?? [] },
     "../people/people-utils": peopleUtils,
@@ -67,11 +74,18 @@ function personPage(options: { key?: string; lists?: unknown[]; answer?: Promise
       "@/lib/providers/tmdb": {
         tmdbPersonCached: noop,
         // Without a key nothing is asked, so the page must not wait for an answer either.
-        tmdbPerson: () => options.answer ?? new Promise(noop),
+        tmdbPerson: () => options.ask?.() ?? options.answer ?? new Promise(noop),
       },
       "@/lib/providers/tmdb/tmdb-people": { tmdbDepartmentLabelKey: () => "Director" },
       "@/components/poster": { Poster: ({ src }: { src?: string }) => <img alt="" src={src} /> },
       "@/components/nudge": { TmdbNudge: () => <aside /> },
+      "@/components/nothing-came": {
+        NothingCame: ({ onRetry }: { onRetry: () => void }) => (
+          <div role="alert">
+            <button onClick={onRetry} />
+          </div>
+        ),
+      },
       "@/components/row": {
         Row: ({ title, children }: { title: string; children: ReactNode }) => (
           <section aria-label={title}>{children}</section>
@@ -156,6 +170,40 @@ test("a person nobody knows stays unknown, and the page says what would help", a
   await withDomPage(async ({ document, render }) => {
     await render(personPage({}));
     assert.deepEqual(read(document), { name: "Unknown", photo: undefined, cards: [], hint: true });
+  });
+});
+
+test("a person TMDB could not send is not called unknown, and is asked for again", async () => {
+  await withDomPage(async ({ document, render, act }) => {
+    const again = () => document.querySelector<HTMLButtonElement>('[role="alert"] button');
+    let came: unknown = null;
+    let asked = 0;
+    await render(personPage({ key: "k", ask: async () => ((asked += 1), came) }));
+    assert.equal(read(document).name, "");
+    assert.equal(again() === null, false);
+
+    came = fromTmdb;
+    await act(async () => again()!.click());
+    assert.equal(asked, 2);
+    assert.equal(read(document).name, "Somebody From TMDB");
+    assert.equal(again() === null, true);
+  });
+});
+
+test("what the rankings know stands there instead of a message", async () => {
+  await withDomPage(async ({ document, render }) => {
+    await render(personPage({ key: "k", lists: [ranked], answer: Promise.resolve(null) }));
+    assert.equal(read(document).cards.length > 0, true);
+    assert.equal(document.querySelector('[role="alert"]') === null, true);
+  });
+});
+
+test("no message while TMDB is being asked, nor without a key", async () => {
+  await withDomPage(async ({ document, render }) => {
+    for (const options of [{ key: "k" }, {}]) {
+      await render(personPage(options));
+      assert.equal(document.querySelector('[role="alert"]') === null, true);
+    }
   });
 });
 
