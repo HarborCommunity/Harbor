@@ -2503,7 +2503,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
         <SportsReminderLoop />
         <MemoryHud />
         <TabHotkeys />
-        {!player && <OfflineBanner />}
+        <OfflineBanner isHidden={playsInHarbor(player)} />
       </div>
     </GameAccessProvider>
   );
