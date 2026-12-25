@@ -171,6 +171,10 @@ async function home(
       await act(() => now.auth.signIn(`${name}@home.example`, "made up"));
       await settle();
     },
+    signsOut: async () => {
+      await act(() => now.auth.signOut());
+      await settle();
+    },
     /** Somebody has ticked an episode on a phone, in that year. */
     hasTicked: async (name: Person, episode: number, year: number) => {
       const watched = await encodeWatchedEpisodes(new Set([`1:${episode}`]), videos as never);
@@ -620,6 +624,19 @@ test("a film counts for whoever has watched it, also when somebody else has the 
   await house.watches(2_800, 2_840);
   await house.closes();
   await house.isBack();
+  assert.equal(house.filmIsSeenBy("anna"), true);
+});
+
+test("a film that is over is not that of the one who comes when its owner has signed out", async (t) => {
+  const house = await home(t, "movie");
+  house.isSilent();
+  await house.watches(600, 603);
+  await house.watches(2_710, 2_711);
+  await house.signsOut();
+  await house.opens("ben");
+  await house.stops();
+  await house.isBack();
+  assert.deepEqual([house.hasSeenFilm(), house.filmIsSeenBy("ben")], [false, false]);
   assert.equal(house.filmIsSeenBy("anna"), true);
 });
 

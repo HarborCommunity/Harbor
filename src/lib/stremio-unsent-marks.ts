@@ -28,11 +28,12 @@ export type UnsentMarks = {
 
 const storeKey = () => PREFIX + stremioProfileId();
 
-/** Whose list it is: that of whoever is there, if the account is theirs. */
-function keyOf(authKey: string): string {
+/** Whose list it is: that of whoever is there, if the account is theirs. Null when they are gone. */
+function keyOf(authKey: string): string | null {
   const here = stremioProfileId();
   const owners = stremioProfilesOf(authKey);
-  return PREFIX + (owners.includes(here) ? here : (owners[0] ?? here));
+  const owner = owners.includes(here) ? here : owners[0];
+  return owner ? PREFIX + owner : null;
 }
 
 function read(key: string): Record<string, UnsentMarks> {
@@ -87,6 +88,8 @@ export type WaitingTitle = NonNullable<ReturnType<typeof unsentMarksOf>>;
 export function noteUnsent(authKey: string, meta: Meta, cid: string, watched?: boolean) {
   const { id, type, name, poster, background } = meta;
   const key = keyOf(authKey);
+  // They have signed out since, and it is not for whoever signs in next.
+  if (!key) return { ids: [id], sent: () => {} };
   const titles = read(key);
   const before = titles[cid];
   const ids = [...(before?.ids ?? []).filter((other) => other !== id), id];
