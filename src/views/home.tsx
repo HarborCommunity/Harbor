@@ -1593,6 +1593,9 @@ export function Home({
 
   const cwHidden = homeRowsCustom.hidden.includes("cw");
   const cwTop = !!homeRowsCustom.cwTop;
+  const noRows = [rows, traktRows, simklRows, animeRows, arabicRows, russianRows].every(
+    (list) => list.length === 0,
+  );
   const heroShown =
     settings.homeMode !== "classic" && !homeRowsCustom.hidden.includes("hero") && showHero;
   const nudgeOnHero = tmdbNudge && heroShown && !cwTop;
@@ -1787,6 +1790,16 @@ export function Home({
               </div>
             )}
           {(seasonalInvitationPlacement === "below-hero" || !heroShown) && seasonalInvitation}
+          {noRows && asked === "failed" && (
+            <NothingCame
+              title={t("Couldn't load your catalogs")}
+              onRetry={() => {
+                setAsked("waiting");
+                rebuildIfEmpty();
+              }}
+              pageListens
+            />
+          )}
           {!cwTop && cwBlock}
           {settings.homeMode !== "classic" && (
             <div data-scroll-anchor="streaming">
@@ -1867,25 +1880,9 @@ export function Home({
                 onToggleHidden={() => handleToggleHidden("collections")}
               />
             )}
-          {rows.length === 0 &&
-          traktRows.length === 0 &&
-          simklRows.length === 0 &&
-          animeRows.length === 0 &&
-          arabicRows.length === 0 &&
-          russianRows.length === 0 &&
-          asked !== "came" ? (
-            asked === "failed" ? (
-              <NothingCame
-                title={t("Couldn't load your catalogs")}
-                onRetry={() => {
-                  setAsked("waiting");
-                  rebuildIfEmpty();
-                }}
-                pageListens
-              />
-            ) : (
-              Array.from({ length: 4 }).map((_, i) => <RowSkeleton key={`skel-${i}`} />)
-            )
+          {noRows && asked !== "came" ? (
+            asked === "waiting" &&
+            Array.from({ length: 4 }).map((_, i) => <RowSkeleton key={`skel-${i}`} />)
           ) : (
             <Profiled id="home.catalog-rows">
               <CustomizableRows
