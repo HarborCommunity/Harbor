@@ -167,7 +167,7 @@ export function BpQuickPanel({ onClose }: { onClose: () => void }) {
     >
       <div
         aria-hidden
-        className="absolute inset-0 bg-[var(--bp-void)]/55 [animation:bp-fade_var(--bp-dur)_var(--bp-ease)_both] motion-reduce:[animation:none]"
+        className="pointer-events-none absolute inset-0 bg-[var(--bp-void)]/55 [animation:bp-fade_var(--bp-dur)_var(--bp-ease)_both] motion-reduce:[animation:none]"
       />
       <div
         ref={ref}
@@ -179,7 +179,7 @@ export function BpQuickPanel({ onClose }: { onClose: () => void }) {
       >
         {focused ? (
           <>
-            <h2 className="line-clamp-2 text-[clamp(15px,2.2vh,26px)] font-bold leading-tight text-ink">
+            <h2 className="line-clamp-2 shrink-0 text-[clamp(15px,2.2vh,26px)] font-bold leading-tight text-ink">
               {focused.name}
             </h2>
             <BpQuickAction

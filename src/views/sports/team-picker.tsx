@@ -113,6 +113,7 @@ export function TeamPicker({
 
   return createPortal(
     <div
+      data-back-layer
       className="fixed inset-0 z-[170] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();

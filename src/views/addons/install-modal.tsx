@@ -145,6 +145,7 @@ export function AddonInstallModal({
 
   return createPortal(
     <div
+      data-back-layer
       className="fixed inset-0 z-[185] flex items-center justify-center bg-black/72 backdrop-blur-md animate-in fade-in duration-150"
       onClick={(e) => {
         if (!installStage && !done && e.target === e.currentTarget) onClose();

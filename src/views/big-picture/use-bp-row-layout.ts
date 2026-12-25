@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { useSettings } from "@/lib/settings";
-import { readBpRowPosition, restoreKeyOf, rowKeyOf } from "./bp-restore";
+import { findByRestoreKey, readBpRowPosition, restoreKeyOf, rowKeyOf } from "./bp-restore";
 import { revealBpRows } from "./bp-focus-core";
 import { bpFirstFocusable, bpOverlayOpen, recoverBpFocus, setBpFocus } from "./use-bp-focus";
 
@@ -108,8 +108,7 @@ export function useBpLayoutReflow({ railRef, signature, routeKey }: BpReflow): v
 }
 
 function cellOf(rail: HTMLElement, key: string): HTMLElement | null {
-  if (!key) return null;
-  return rail.querySelector<HTMLElement>(`[data-bp-restore-key="${CSS.escape(key)}"]`);
+  return key ? findByRestoreKey(rail, key) : null;
 }
 
 function firstCellOf(rail: HTMLElement, rowKey: string): HTMLElement | null {

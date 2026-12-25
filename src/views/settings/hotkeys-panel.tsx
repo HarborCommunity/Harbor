@@ -130,7 +130,11 @@ export function HotkeysPanel() {
       setCapturing(null);
     };
     window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
+    document.documentElement.setAttribute("data-capturing-keys", "");
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      document.documentElement.removeAttribute("data-capturing-keys");
+    };
   }, [capturing, overrides]);
 
   const bindingCount = Object.keys(overrides).length;

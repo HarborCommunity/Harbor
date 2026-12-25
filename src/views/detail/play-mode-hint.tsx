@@ -4,9 +4,9 @@ import { useOnboarding } from "@/lib/onboarding";
 import { useSettings } from "@/lib/settings";
 import { useView } from "@/lib/view";
 import { useT } from "@/lib/i18n";
-import { isTvBuild } from "@/lib/platform";
+import { isMobilePhoneLayout, isTvBuild } from "@/lib/platform";
 
-const TV_HINT_MS = 9000;
+const HINT_MS = 9000;
 
 export function PlayModeHint({ children }: { children: React.ReactNode }) {
   const t = useT();
@@ -16,10 +16,10 @@ export function PlayModeHint({ children }: { children: React.ReactNode }) {
   const visible = settings.instantPlay && !isDismissed("play-mode-hint");
   const popoverRef = useRef<HTMLDivElement>(null);
 
-  // A remote can't reach the close button, and the bubble covers the title.
+  // A remote can't reach the close button, and on a phone too the bubble covers the title.
   useEffect(() => {
-    if (!visible || !isTvBuild()) return;
-    const timer = window.setTimeout(() => dismiss("play-mode-hint"), TV_HINT_MS);
+    if (!visible || !(isTvBuild() || isMobilePhoneLayout())) return;
+    const timer = window.setTimeout(() => dismiss("play-mode-hint"), HINT_MS);
     return () => window.clearTimeout(timer);
   }, [visible, dismiss]);
 

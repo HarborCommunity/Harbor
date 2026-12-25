@@ -5,6 +5,7 @@ import {
   readBpPosition,
   rememberBpPosition,
   rememberBpRowPosition,
+  findByRestoreKey,
   restoreKeyOf,
   rowKeyOf,
   scrollerOf,
@@ -491,10 +492,7 @@ export function useBpFocusRoot(params: {
       const focused = currentBpFocus(root);
 
       if (!restored && saved) {
-        const cell = `[data-bp-restore-key="${CSS.escape(saved.key)}"]`;
-        const previous = root.querySelector<HTMLElement>(
-          saved.rowKey ? `[data-bp-row-key="${CSS.escape(saved.rowKey)}"] ${cell}` : cell,
-        );
+        const previous = findByRestoreKey(root, saved.key, saved.rowKey);
         if (previous) {
           const scroller = scrollerOf(previous);
           if (scroller && !(isTvBuild() && bpInSelfRail(previous)))

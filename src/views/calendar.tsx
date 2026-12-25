@@ -25,7 +25,7 @@ import { useTrakt } from "@/lib/trakt/provider";
 import { useSimkl } from "@/lib/simkl/provider";
 import { useScrollMemory, useView } from "@/lib/view";
 import { useSessionState } from "@/lib/session-state";
-import { useT } from "@/lib/i18n";
+import { useT, useUiLanguage } from "@/lib/i18n";
 import { AuthModal } from "@/components/auth-modal";
 import { RemindersManagerButton } from "@/components/reminders-manager";
 import { clearUnseenReminders } from "@/lib/reminders";
@@ -42,7 +42,7 @@ import {
   calendarEpisodeHint,
   calendarToMeta,
   FILTERS,
-  MONTH_NAMES,
+  monthTitle,
   normalizeName,
 } from "./calendar/utils";
 
@@ -54,6 +54,7 @@ export function CalendarView({
   gamesAllowed?: boolean;
 }) {
   const t = useT();
+  const language = useUiLanguage();
   const { settings, update } = useSettings();
   const { authKey } = useAuth();
   const [showAuth, setShowAuth] = useState(false);
@@ -298,7 +299,7 @@ export function CalendarView({
               className="flex h-10 min-w-[150px] items-center justify-center gap-2 rounded-full border border-edge-soft px-5 text-[14px] font-semibold text-ink"
             >
               <CalendarIcon size={14} strokeWidth={2} className="text-ink-subtle" />
-              {t(MONTH_NAMES[month])} {year}
+              {monthTitle(year, month, language)}
             </div>
             <button
               onClick={goNext}

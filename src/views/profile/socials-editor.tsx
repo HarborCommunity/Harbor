@@ -150,6 +150,7 @@ export function SocialsEditor({
 
   return createPortal(
     <div
+      data-back-layer
       className="animate-fade-in fixed inset-0 z-[230] flex items-start justify-center bg-canvas/80 p-4 pt-[10vh]"
       onClick={onClose}
     >
