@@ -4,6 +4,7 @@
  * يتيح التحكم بتأخير/تقديم الترجمة أثناء تشغيل الفيديو مباشرة
  */
 import { Check, RotateCcw, Type, X } from "lucide-react";
+import { watchEscape } from "@/lib/player/overlay-dismiss";
 import { useEffect } from "react";
 import { useT } from "@/lib/i18n";
 import { closeSyncBar, useSyncBarState } from "@/lib/player/sub-sync";
@@ -49,11 +50,7 @@ export function SubSyncBar({ delaySec, onDelay, onEnterSync, syncAvailable }: Pr
   // Escape to close
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeSyncBar();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return watchEscape(closeSyncBar);
   }, [open]);
 
   // Apply delay to player live
@@ -83,6 +80,7 @@ export function SubSyncBar({ delaySec, onDelay, onEnterSync, syncAvailable }: Pr
     <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex justify-center px-6 pt-[68px] animate-in fade-in slide-in-from-top-2 duration-300">
       <div
         role="toolbar"
+        data-back-layer
         aria-label={t("Subtitle sync")}
         className="pointer-events-auto flex items-stretch gap-2.5 rounded-md bg-elevated px-2.5 py-2 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)]"
       >

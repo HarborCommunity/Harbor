@@ -1598,6 +1598,8 @@ html[data-harbor-phone-nav] .music-dock-control-tip {
   overflow: hidden;
 }
 [data-phone-transport] {
+  /* Its panels open over the Up next tab. */
+  z-index: 21;
   padding: 12px 14px;
 }
 [data-phone-transport] > .grid {
@@ -1622,9 +1624,19 @@ html[data-harbor-phone-nav] .music-dock-control-tip {
   [data-phone-transport] > .grid > :last-child {
     flex: 1;
     min-width: 0;
+    gap: 0;
   }
   [data-phone-transport] > .grid > :first-child {
     max-width: 30%;
+  }
+}
+/* Even columns keep every tool on the volume button's line on a narrow phone. */
+@media (orientation: portrait) and (max-width: 760px) {
+  [data-phone-transport] > .grid > :last-child > :has(button) {
+    display: flex;
+    flex: 1 0 38px;
+    min-width: 0;
+    justify-content: center;
   }
 }
 
@@ -1845,8 +1857,23 @@ html[data-harbor-phone-layout] [data-subtitle-row] button[aria-pressed] {
   min-height: 36px;
 }
 @media (max-width: 540px) {
+  html[data-harbor-phone-layout] .player-subtitle-panel div:has(> aside) {
+    flex-direction: column;
+  }
   html[data-harbor-phone-layout] .player-subtitle-panel aside {
-    width: clamp(98px, 30vw, 126px);
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    overflow: auto hidden;
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--color-edge-soft);
+    scrollbar-width: none;
+  }
+  html[data-harbor-phone-layout] .player-subtitle-panel aside > * {
+    flex: none;
+    max-width: 60vw;
+    margin-block: 0;
   }
   html[data-harbor-phone-layout] [data-subtitle-row] {
     flex-wrap: wrap;

@@ -26,6 +26,7 @@ import {
 } from "@/views/play-picker/stream-facets";
 import type { Meta } from "@/lib/cinemeta";
 import type { PlayEpisode, PlayerStreamRef } from "@/lib/view";
+import { isMobilePhoneLayout } from "@/lib/platform";
 import { useT } from "@/lib/i18n";
 import { useActiveKid } from "@/lib/profiles";
 import { FiltersMenu, type SwitcherFilters } from "./stream-switcher/filters-menu";
@@ -447,13 +448,14 @@ export function StreamSwitcher({
   return (
     <div
       data-harbor-stream-switcher
+      data-back-layer
       className="pointer-events-auto absolute inset-0 z-[60] flex items-center justify-center bg-black/72 backdrop-blur-md animate-in fade-in duration-200"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <div className="flex h-full max-h-[82vh] w-full max-w-[880px] flex-col overflow-hidden rounded-xl bg-elevated shadow-[0_28px_72px_-20px_rgba(0,0,0,0.85)] ring-1 ring-edge animate-in fade-in slide-in-from-bottom-2 duration-150 backdrop-blur-xl">
-        <header className="flex items-center justify-between gap-4 border-b border-edge-soft px-6 py-4">
+        <header className="flex items-center justify-between gap-4 border-b border-edge-soft px-6 py-4 max-sm:px-4 max-sm:py-3">
           <div className="flex items-center gap-2.5">
             <HoverTooltip
               label={t("Refresh sources")}
@@ -549,18 +551,20 @@ export function StreamSwitcher({
           </ul>
         )}
 
-        <footer className="flex items-center justify-between gap-4 border-t border-edge-soft px-6 py-2.5">
-          <span className="flex items-center gap-2 text-[12px] text-ink-subtle">
-            <MousePointerClick size={13} strokeWidth={2.2} />
-            {t("Click any source to swap in place")}
-          </span>
-          <span className="flex items-center gap-1.5 text-[12px] text-ink-subtle">
-            <kbd className="inline-flex h-[18px] items-center justify-center rounded-[5px] border border-edge bg-raised px-1.5 font-sans text-[10.5px] font-semibold tracking-normal text-ink-muted">
-              Esc
-            </kbd>
-            {t("to close")}
-          </span>
-        </footer>
+        {!isMobilePhoneLayout() && (
+          <footer className="flex items-center justify-between gap-4 border-t border-edge-soft px-6 py-2.5">
+            <span className="flex items-center gap-2 text-[12px] text-ink-subtle">
+              <MousePointerClick size={13} strokeWidth={2.2} />
+              {t("Click any source to swap in place")}
+            </span>
+            <span className="flex items-center gap-1.5 text-[12px] text-ink-subtle">
+              <kbd className="inline-flex h-[18px] items-center justify-center rounded-[5px] border border-edge bg-raised px-1.5 font-sans text-[10.5px] font-semibold tracking-normal text-ink-muted">
+                Esc
+              </kbd>
+              {t("to close")}
+            </span>
+          </footer>
+        )}
       </div>
     </div>
   );
