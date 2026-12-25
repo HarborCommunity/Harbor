@@ -118,6 +118,10 @@ for (const turns of [true, false])
     await settle(400);
     await turnsAPage();
     assert.deepEqual([of(house.anna), of(house.ben)], [0, 3]);
+    await act(() => opens(0));
+    await settle(400);
+    await turnsAPage();
+    assert.deepEqual([line(house.anna), line(house.ben)], [6, turns ? 8 : 1]);
   });
 
 for (const what of ["Bookmarks", "Notes and highlights"])
