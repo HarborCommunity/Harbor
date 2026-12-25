@@ -10,7 +10,7 @@ const edge = source.slice(source.indexOf("function EdgeArrow("));
 const plain = edge.slice(edge.indexOf("  const enter ="));
 
 test("standard row arrows retain beta's standalone chevron design", () => {
-  assert.match(plain, /<NavChevron dir=\{side\} size=\{54\}/);
+  assert.match(plain, /<NavChevron dir=\{points\} size=\{54\}/);
   assert.match(plain, /start-\[-40px\]/);
   assert.match(plain, /end-\[-40px\]/);
   assert.match(plain, /group-hover\/edge:opacity-100/);
