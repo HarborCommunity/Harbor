@@ -316,9 +316,12 @@ export function useResumeAutosave(params: ResumeAutosaveParams) {
       current.stremioTold = true;
       void syncSeriesWatchedToStremio(s.meta, rv ? rid : null);
     }
+    // Another page can have the film under the id that Stremio gives it.
+    const otherId = rv && rid !== id ? rid : null;
     if (s.meta.type === "movie" && finished) {
       setMovieWatchedLocal(id, true);
       clearLocalCw(id, current.ownerId);
+      if (otherId) setMovieWatchedLocal(otherId, true);
     }
     if (finished) {
       recordWatchEvent({
@@ -385,14 +388,17 @@ export function useResumeAutosave(params: ResumeAutosaveParams) {
     // must put it back in Continue Watching even when the Stremio cloud write is skipped (e.g.
     // signed out). Clearing the local watched marker and tracking it locally yields an in-progress
     // item with flaggedWatched=0 that isCwMember accepts, independent of authKey.
-    const movieWasWatched = isOpen && s.meta.type === "movie" && isMovieWatchedLocal(id);
+    const movieWasWatched = isOpen && s.meta.type === "movie" && isMovieWatchedLocal(id, [otherId]);
     const rewatchMovie =
       s.meta.type === "movie" &&
       sn.durationSec > 0 &&
       pos >= REWATCH_RESUME_SEC &&
       pos / sn.durationSec < finishRatio &&
       (movieWasWatched || localCwEntry(id, true, current.ownerId) !== null);
-    if (rewatchMovie && movieWasWatched) setMovieWatchedLocal(id, false);
+    if (rewatchMovie && movieWasWatched) {
+      setMovieWatchedLocal(id, false);
+      if (otherId) setMovieWatchedLocal(otherId, false);
+    }
     if (
       (s.meta.type === "series" ||
         s.meta.type === "movie" ||
