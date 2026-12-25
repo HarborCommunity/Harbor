@@ -8,6 +8,7 @@ const trakt = await import("@/lib/trakt/pending-sync");
 const simkl = await import("@/lib/simkl/pending-sync");
 const traktSession = await import("@/lib/trakt/session");
 const simklSession = await import("@/lib/simkl/session");
+const { activeProfileId } = await import("@/lib/active-profile-id");
 
 // The clock of the page only knows setTimeout, and what waits is sent every minute.
 const repeats = new Map<number, ReturnType<typeof setTimeout>>();
@@ -39,23 +40,26 @@ const refuses: Reply = () => Response.json({}, { status: 404 });
 
 const services = {
   Trakt: {
-    signIn: () =>
+    signIn: (username: string | null = "somebody") =>
       traktSession.setSession({
         accessToken: "made-up",
         refreshToken: "made-up",
         createdAt: Math.floor(Date.now() / 1000),
         expiresIn: 90 * 24 * 3600,
-        username: "somebody",
+        username,
       }),
     signOut: () => traktSession.setSession(null),
+    key: "harbor.trakt.pendingstops.v1",
     wait: (id: string) => void trakt.recordPendingStop(id, undefined, 100),
     waiting: () => trakt.listPendingStops().map((p) => p.metaId),
     takes: () => Response.json({ action: "scrobble", added: { movies: 1 } }),
     slower: () => new Response("", { status: 429, headers: { "Retry-After": "240" } }),
   },
   Simkl: {
-    signIn: () => simklSession.setSession({ accessToken: "made-up", username: "somebody" }),
+    signIn: (username: string | null = "somebody") =>
+      simklSession.setSession({ accessToken: "made-up", username }),
     signOut: () => simklSession.setSession(null),
+    key: "harbor.simkl.pendingwatched.v1",
     wait: (id: string) => simkl.recordPendingWatch(id, undefined, id),
     waiting: () => simkl.listPendingWatches().map((p) => p.metaId),
     takes: () => Response.json({ added: { movies: 1 } }),
@@ -93,6 +97,7 @@ for (const [name, service] of Object.entries(services)) {
     } finally {
       await unmount();
       service.signOut();
+      localStorage.removeItem(`${service.key}.${activeProfileId()}`);
       globalThis.fetch = before;
     }
   };
@@ -111,6 +116,69 @@ for (const [name, service] of Object.entries(services)) {
       up = true;
       await later(120);
       assert.deepEqual(service.waiting(), []);
+    });
+  });
+
+  test(`${name}: titles wait for a new sign-in after the service ended it`, async () => {
+    let up = false;
+    const reply = () => (up ? service.takes : noConnection);
+    await withWaiting(films(31, 34), reply, async (asked) => {
+      await act(() => service.signOut());
+      await later(120);
+      assert.equal(service.waiting().length, 4);
+      asked.length = 0;
+      up = true;
+      await act(() => service.signIn());
+      await later(120);
+      assert.deepEqual([...new Set(asked)].sort(), films(31, 34));
+      assert.deepEqual(service.waiting(), []);
+    });
+  });
+
+  for (const other of ["somebody else", null]) {
+    test(`${name}: titles go to nobody else (${other ?? "a name that is not known"})`, async () => {
+      let up = false;
+      const reply = () => (up ? service.takes : noConnection);
+      await withWaiting(films(41, 43), reply, async (asked) => {
+        await act(() => service.signOut());
+        asked.length = 0;
+        up = true;
+        await act(() => {
+          service.signIn(other);
+          service.wait(film(43));
+          service.wait(film(44));
+        });
+        await later(120);
+        assert.deepEqual([...new Set(asked)].sort(), films(43, 44), "only what they watched");
+        assert.deepEqual(service.waiting().sort(), films(41, 43));
+        asked.length = 0;
+        await act(() => {
+          service.wait(film(45));
+          service.signIn();
+        });
+        await later(120);
+        assert.deepEqual([...new Set(asked)].sort(), films(41, 43));
+        assert.deepEqual(service.waiting(), [film(45)]);
+      });
+    });
+  }
+
+  test(`${name}: titles from before an update belong to who is signed in then`, async () => {
+    let up = false;
+    const reply = () => (up ? service.takes : noConnection);
+    await withWaiting([], reply, async (asked) => {
+      localStorage.setItem(
+        `${service.key}.${activeProfileId()}`,
+        JSON.stringify([{ metaId: film(51), imdb: film(51), progress: 100, at: 1 }]),
+      );
+      await later(60);
+      assert.deepEqual(new Set(asked), new Set([film(51)]));
+      asked.length = 0;
+      up = true;
+      await act(() => service.signIn("somebody else"));
+      await later(120);
+      assert.deepEqual(asked, []);
+      assert.deepEqual(service.waiting(), [film(51)]);
     });
   });
 

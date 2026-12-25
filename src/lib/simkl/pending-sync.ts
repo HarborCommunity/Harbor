@@ -1,19 +1,10 @@
 const KEY = "harbor.simkl.pendingwatched.v1";
-// Tracker accounts belong to Harbor profiles; never replay an unowned legacy queue.
 import { activeProfileId } from "@/lib/active-profile-id";
 import { sendingInTurn } from "@/lib/send-waiting";
+import { getSession } from "./session";
 
-let generation = 0;
 function storageKey(): string {
   return `${KEY}.${activeProfileId()}`;
-}
-export function clearPendingWatches(): void {
-  generation += 1;
-  try {
-    localStorage.removeItem(storageKey());
-  } catch {
-    /* ignore unavailable storage */
-  }
 }
 // Room for weeks without a connection; past that the oldest go.
 const MAX = 500;
@@ -35,6 +26,8 @@ export type PendingWatch = {
   episode?: PendingEpisode;
   imdb?: string;
   at: number;
+  /** Who watched it, null when the service did not say the name. */
+  account?: string | null;
 };
 
 export type FlushDeps = {
@@ -72,7 +65,7 @@ function validEpisode(v: number | undefined): v is number {
   return typeof v === "number" && Number.isFinite(v) && v >= 1;
 }
 
-function load(): PendingWatch[] {
+function stored(): PendingWatch[] {
   try {
     const raw = localStorage.getItem(storageKey());
     const parsed = raw ? (JSON.parse(raw) as PendingWatch[]) : [];
@@ -80,6 +73,29 @@ function load(): PendingWatch[] {
   } catch {
     return [];
   }
+}
+
+/** Whose titles count now: the name of the account, null when the service did not say it, undefined
+ *  when nobody is signed in. */
+function accountNow(): string | null | undefined {
+  const session = getSession();
+  return session ? (session.username ?? null) : undefined;
+}
+
+function load(): PendingWatch[] {
+  const list = stored();
+  const account = accountNow();
+  if (account === undefined || list.every((p) => p.account !== undefined)) return list;
+  // From before titles knew their account. Every new sign-in dropped them then, so they are from this one.
+  const owned = list.map((p) => (p.account === undefined ? { ...p, account } : p));
+  save(owned);
+  return owned;
+}
+
+/** A sign-in can end by itself, so titles outlast it. They go to nobody but who watched them. */
+function loadOwn(): PendingWatch[] {
+  const account = accountNow();
+  return load().filter((p) => p.account === account);
 }
 
 function save(list: PendingWatch[]): void {
@@ -157,14 +173,19 @@ export function recordPendingWatch(
     ...(clean ? { episode: clean } : {}),
     ...(imdb ? { imdb } : {}),
     at: Date.now(),
+    account: accountNow(),
   };
-  const rest = load().filter((p) => keyOf(p) !== keyOf(next));
-  save([next, ...rest]);
+  save([next, ...withoutOwn(keyOf(next))]);
   scheduleSoon();
 }
 
+function withoutOwn(key: string): PendingWatch[] {
+  const account = accountNow();
+  return load().filter((p) => p.account !== account || keyOf(p) !== key);
+}
+
 function clearPending(key: string): void {
-  save(load().filter((p) => keyOf(p) !== key));
+  save(withoutOwn(key));
 }
 
 /** Drops one queued watch after a direct history write confirmed it. */
@@ -188,7 +209,7 @@ let flushing: Promise<{ flushed: number; remaining: number }> | null = null;
 function hasWork(): boolean {
   if (!flushDeps || !flushDeps.hasSession()) return false;
   if (typeof navigator !== "undefined" && navigator.onLine === false) return false;
-  return load().length > 0;
+  return loadOwn().length > 0;
 }
 
 function attemptFlush(): void {
@@ -249,9 +270,9 @@ async function replayPending(deps?: FlushDeps): Promise<{ flushed: number; remai
   const d = deps ?? flushDeps;
   if (!d || !d.hasSession()) return { flushed: 0, remaining: load().length };
   const owner = storageKey();
-  const started = generation;
-  const stillOwned = () => owner === storageKey() && started === generation && d.hasSession();
-  const flushed = await sendWaiting(load(), async (p) => {
+  const account = accountNow();
+  const stillOwned = () => owner === storageKey() && account === accountNow() && d.hasSession();
+  const flushed = await sendWaiting(loadOwn(), async (p) => {
     if (!stillOwned()) return "stop";
     const key = keyOf(p);
     // An item Simkl already lists as watched needs no write; replaying one
