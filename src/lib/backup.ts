@@ -107,6 +107,9 @@ export const BACKUP_SECTIONS: readonly BackupSection[] = [
     patterns: [
       "harbor.installed-addons",
       "harbor.addons.",
+      "harbor.addon_origins.",
+      "harbor.nuvio.addons.",
+      "harbor.nuvio.manifest_cache.",
       "harbor.addonOrder",
       "harbor.addonOrderBackups",
       "harbor.sa.v1.",
@@ -353,6 +356,16 @@ function leaveSignInsOut(data: Record<string, string>): void {
   rewrite(data, "harbor.sports.sources.v1", (kept: Stored) => ({ ...kept, streams: {} }));
 }
 
+/** Whether the address of an add-on says more than where it is. */
+function isConfigured(base: unknown): boolean {
+  try {
+    const { pathname, search } = new URL(String(base));
+    return pathname !== "/" || search !== "";
+  } catch {
+    return true;
+  }
+}
+
 /** Rejects when a part does not answer, or leaves it out with `whatAnswers`. */
 export async function buildBackup(
   selected?: BackupSectionKey[],
@@ -432,6 +445,11 @@ export async function buildBackup(
     );
   }
   if (sectionSet && !sectionSet.has("sessions")) leaveSignInsOut(data);
+  if (sectionSet && !sectionSet.has("addons")) {
+    rewrite(data, "harbor.pinnedcatalogs.v1", (pins: { source: string; params?: Stored }[]) =>
+      pins.filter(({ source, params }) => source !== "catalog" || !isConfigured(params?.base)),
+    );
+  }
   const bgImages: Record<string, string> = {};
   let fonts: Record<string, string> = {};
   if (!sectionSet || sectionSet.has("theme")) {

@@ -217,6 +217,32 @@ test("a backup of one part does not name the people of the house", async () => {
   assert.ok(!("sync" in (await buildBackup(["theme"]))));
 });
 
+test("the address of an add-on, with the keys typed in for it, is only among the add-ons", async () => {
+  signedIn();
+  const base = "https://addon.example/debridkey=let-me-in";
+  const pin = (id: string, params: object) => ({ id, source: "catalog", name: id, params });
+  const open = pin("open", { base: "https://open.example", type: "movie", id: "top" });
+  const list = { id: "mine", source: "anilist", name: "Mine", params: { list: "watching" } };
+  const pins = [pin("paid", { base, type: "movie", id: "top" }), open, list];
+  localStorage.setItem("harbor.pinnedcatalogs.v1", JSON.stringify(pins));
+  const addresses = JSON.stringify([{ url: `${base}/manifest.json` }]);
+  const nuvio = ["addons.v1.account.slot.1", "addons.waiting.v1.account.slot.1"];
+  for (const key of [
+    ...nuvio.map((name) => `harbor.nuvio.${name}`),
+    "harbor.addon_origins.v1",
+    "harbor.addon_origins.nuvio.v1",
+    `harbor.nuvio.manifest_cache.v1.${base}`,
+    "harbor.installed-addons.p_anna_x1",
+  ])
+    localStorage.setItem(key, addresses);
+  const { text, backup } = await file(without());
+  assert.equal(text.includes("let-me-in"), false);
+  assert.deepEqual(JSON.parse(backup.data["harbor.pinnedcatalogs.v1"]), [open, list]);
+  const withAddons = (await file(["homeLayout", "addons"])).backup.data;
+  assert.deepEqual(JSON.parse(withAddons["harbor.pinnedcatalogs.v1"]), pins);
+  assert.equal(Object.values(withAddons).filter((value) => value === addresses).length, 6);
+});
+
 const settingsWith = (js: string, html = "") =>
   JSON.stringify({ uiLanguage: "fr", customJs: js, customHtml: html, customCss: "a{}" });
 const page = () => {
