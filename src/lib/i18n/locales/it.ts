@@ -1,4 +1,5 @@
 import interfaceFill from "./it/interface-fill";
+import interfaceFill2 from "./it/interface-fill-2";
 import accountSync from "./it/account-sync";
 import letterboxd from "./it/letterboxd";
 import profilePrivacy from "./it/profile-privacy";
@@ -457,6 +458,7 @@ const it: Record<string, string> = {
   ...letterboxd,
   ...accountSync,
   ...interfaceFill,
+  ...interfaceFill2,
 };
 
 export default it;

@@ -1,4 +1,5 @@
 import interfaceFill from "./hi/interface-fill";
+import interfaceFill2 from "./hi/interface-fill-2";
 import accountSync from "./hi/account-sync";
 import letterboxd from "./hi/letterboxd";
 import profilePrivacy from "./hi/profile-privacy";
@@ -443,6 +444,7 @@ const hi: Record<string, string> = {
   ...letterboxd,
   ...accountSync,
   ...interfaceFill,
+  ...interfaceFill2,
 };
 
 export default hi;
