@@ -2,6 +2,16 @@
 @import "./harbor-cursor.css";
 @source not "../tests";
 
+@keyframes harbor-saver-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(1%, -0.8%, 0) scale(1.05);
+  }
+}
+
 @utility cursor-default {
   cursor: var(--harbor-cursor-default, default);
 }

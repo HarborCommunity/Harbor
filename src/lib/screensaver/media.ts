@@ -28,12 +28,15 @@ export function screensaverKind(path: string): ScreensaverMediaKind | null {
   return null;
 }
 
-export function screensaverMediaSrc(path: string): string {
+export function screensaverMediaSrc(path: string, compact = false): string {
   if (/^https?:\/\//i.test(path)) {
     // Gallery thumbnails use TMDB's w780 rendition. Keep that lightweight URL
     // in settings so gallery selection still matches, but use the full image
     // when the backdrop is scaled to a whole screensaver.
-    return path.replace(/(image\.tmdb\.org\/t\/p)\/w780\//i, "$1/original/");
+    return path.replace(
+      /(image\.tmdb\.org\/t\/p)\/w780\//i,
+      compact ? "$1/w1280/" : "$1/original/",
+    );
   }
   if (!isTauri()) return path;
   try {

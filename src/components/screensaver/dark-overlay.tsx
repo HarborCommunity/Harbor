@@ -24,57 +24,67 @@ export function DarkOverlay({
   visible,
   onDismiss,
   showClock,
+  reduce = false,
   hideUnderlyingApp = false,
 }: {
   visible: boolean;
   onDismiss: () => void;
   showClock: boolean;
+  reduce?: boolean;
   hideUnderlyingApp?: boolean;
 }) {
   useEffect(() => {
     if (!visible || !hideUnderlyingApp) return;
+    const previous = document.activeElement as HTMLElement | null;
     const style = document.createElement("style");
-    style.textContent = "#root{visibility:hidden}";
+    style.textContent = "body > *:not([data-screensaver]) { visibility: hidden !important; }";
     const timer = window.setTimeout(() => document.head.appendChild(style), DESKTOP_DIM_MS);
     return () => {
       window.clearTimeout(timer);
       style.remove();
+      if (previous?.isConnected && document.activeElement === document.body)
+        previous.focus({ preventScroll: true });
     };
   }, [visible, hideUnderlyingApp]);
 
   const overlay = (
     <div
+      data-screensaver=""
       role="presentation"
       aria-hidden
       onPointerDown={(event) => {
         event.preventDefault();
         onDismiss();
       }}
-      className={`fixed inset-0 z-[200] cursor-none select-none bg-black ${
+      className={`fixed inset-0 z-[2147483647] cursor-none select-none bg-black ${
         visible ? "" : "pointer-events-none"
       }`}
       style={{
         opacity: visible ? 1 : 0,
-        transition: `opacity ${visible ? 900 : 420}ms ease-out`,
+        transition: reduce ? "none" : `opacity ${visible ? 900 : 420}ms ease-out`,
         willChange: "opacity",
       }}
     >
-      {showClock && <DarkClock visible={visible} />}
+      {showClock && <SaverClock visible={visible} reduce={reduce} />}
     </div>
   );
   return hideUnderlyingApp ? createPortal(overlay, document.body) : overlay;
 }
 
-function DarkClock({ visible }: { visible: boolean }) {
-  const [dimmed, setDimmed] = useState(false);
+export function SaverClock({ visible, reduce }: { visible: boolean; reduce: boolean }) {
+  const [level, setLevel] = useState<"bright" | "dim" | "low">("bright");
   useEffect(() => {
     if (!visible) return;
-    setDimmed(false);
-    const timer = window.setTimeout(() => setDimmed(true), CLOCK_DIM_MS);
-    return () => window.clearTimeout(timer);
+    setLevel("bright");
+    const dim = window.setTimeout(() => setLevel("dim"), CLOCK_DIM_MS);
+    const low = window.setTimeout(() => setLevel("low"), 60 * 60_000);
+    return () => {
+      window.clearTimeout(dim);
+      window.clearTimeout(low);
+    };
   }, [visible]);
 
-  const fade = "transition-colors duration-[5000ms] ease-in-out";
+  const fade = reduce ? "" : "transition-colors duration-[5000ms] ease-in-out";
   const { time, date } = useScreensaverClock();
   const [orbitPosition, setOrbitPosition] = useState(
     () => Math.floor(Date.now() / 60_000) % CLOCK_OFFSETS.length,
@@ -91,29 +101,53 @@ function DarkClock({ visible }: { visible: boolean }) {
     return () => window.clearInterval(id);
   }, []);
 
+  const [fading, setFading] = useState(false);
   useEffect(() => {
-    const id = window.setInterval(
-      () => setAnchorPosition((current) => (current + 1) % CLOCK_ANCHORS.length),
-      CLOCK_MOVE_MS,
-    );
-    return () => window.clearInterval(id);
-  }, []);
+    let move: number | undefined;
+    const relocate = () => {
+      setAnchorPosition((current) => (current + 1) % CLOCK_ANCHORS.length);
+      setFading(false);
+    };
+    setFading(false);
+    const id = window.setInterval(() => {
+      if (reduce) return relocate();
+      setFading(true);
+      move = window.setTimeout(relocate, 800);
+    }, CLOCK_MOVE_MS);
+    return () => {
+      window.clearInterval(id);
+      window.clearTimeout(move);
+    };
+  }, [reduce]);
 
   const offset = CLOCK_OFFSETS[orbitPosition];
   return (
     <div
-      className="absolute"
+      className="pointer-events-none absolute z-10"
       style={{
         ...CLOCK_ANCHORS[anchorPosition],
         transform: `translate3d(${offset.x}px, ${offset.y}px, 0)`,
-        transition: "inset 2s ease-in-out, transform 28s ease-in-out",
+        opacity: fading ? 0 : 1,
+        transition: reduce ? "none" : "opacity 700ms ease-in-out, transform 28s ease-in-out",
       }}
     >
       <ScreensaverClockFace
         time={time}
         date={date}
-        timeClassName={dimmed ? `text-white/55 ${fade}` : "text-white/80"}
-        dateClassName={dimmed ? `text-white/35 ${fade}` : "text-white/55"}
+        timeClassName={
+          level === "low"
+            ? `text-white/20 ${fade}`
+            : level === "dim"
+              ? `text-white/55 ${fade}`
+              : "text-white/80"
+        }
+        dateClassName={
+          level === "low"
+            ? `text-white/12 ${fade}`
+            : level === "dim"
+              ? `text-white/35 ${fade}`
+              : "text-white/55"
+        }
       />
     </div>
   );

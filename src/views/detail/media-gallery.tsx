@@ -81,7 +81,7 @@ export function MediaGallery({
   const flash = useCallback((text: string, action?: () => void) => {
     const next = { text, action };
     setToast(next);
-    window.setTimeout(() => setToast((cur) => (cur === next ? null : cur)), 2400);
+    window.setTimeout(() => setToast((cur) => (cur === next ? null : cur)), action ? 6000 : 2400);
   }, []);
 
   const slug = useMemo(() => baseName(title), [title]);
@@ -324,8 +324,11 @@ export function MediaGallery({
               {toast.action && (
                 <button
                   type="button"
-                  onClick={toast.action}
-                  className="pointer-events-auto rounded-full bg-accent px-2.5 py-1 text-[11px] font-semibold text-white"
+                  onClick={() => {
+                    setToast(null);
+                    toast.action?.();
+                  }}
+                  className="pointer-events-auto rounded-full bg-accent px-2.5 py-1 text-[11px] font-semibold text-canvas"
                 >
                   {t("Use as screensaver")}
                 </button>

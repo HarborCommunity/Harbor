@@ -383,6 +383,42 @@ export function bpSettingsControls(
       value: boolValue(s.bigPictureAutoStart),
       options: onOff(t),
     },
+    {
+      kind: "options",
+      id: "screensaver",
+      label: t("Screensaver"),
+      value: boolValue(s.screensaver),
+      options: onOff(t),
+    },
+    {
+      kind: "options",
+      id: "screensaverStyle",
+      label: t("Screensaver style"),
+      value:
+        s.screensaverStyle === "dark" ||
+        (s.screensaverStyle === "custom" && !!s.screensaverMedia?.length)
+          ? s.screensaverStyle
+          : "ambient",
+      options: [
+        { value: "ambient", label: t("Default") },
+        ...(s.screensaverMedia?.length ? [{ value: "custom", label: t("Custom") }] : []),
+        { value: "dark", label: t("Black screen") },
+      ],
+    },
+    ...(s.screensaverStyle === "dark" ||
+    (s.screensaverStyle === "custom" && !!s.screensaverMedia?.length)
+      ? [
+          {
+            kind: "options" as const,
+            id: "saverClock",
+            label: t("Show clock"),
+            value: boolValue(
+              s.screensaverStyle === "dark" ? s.screensaverDarkClock : s.screensaverCustomClock,
+            ),
+            options: onOff(t),
+          },
+        ]
+      : []),
     { kind: "action", id: "leave", label: t("Leave Big Picture") },
   ];
 }

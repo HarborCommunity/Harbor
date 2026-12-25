@@ -21,6 +21,7 @@ function load(file, deps) {
   }).outputText;
   const api = {};
   new Function("require", "exports", output)((name) => {
+    if (name === "./dark-overlay" && !(name in deps)) return { SaverClock: () => null };
     assert.ok(name in deps, name);
     return deps[name];
   }, api);
@@ -273,13 +274,6 @@ test("custom screensaver excludes failed media and restores it on the next show"
 
 test("a failed custom screensaver item advances to its successor instead of restarting", async () => {
   const f = setup();
-  const OriginalImage = globalThis.Image;
-  class PreloadImage {
-    set src(_) {
-      queueMicrotask(() => this.onload?.());
-    }
-  }
-  globalThis.Image = PreloadImage;
   const playlist = [
     { id: "a", path: "a.jpg", kind: "image", name: "A" },
     { id: "b", path: "b.jpg", kind: "image", name: "B" },
@@ -317,7 +311,6 @@ test("a failed custom screensaver item advances to its successor instead of rest
     assert.match(document.querySelector("img").src, /d\.jpg$/);
   } finally {
     await React.act(() => f.root.unmount());
-    globalThis.Image = OriginalImage;
     f.dom.window.close();
   }
 });
@@ -409,7 +402,7 @@ test("dark screensaver renders its clock only when enabled", async () => {
   }
 });
 
-test("dark clock and date dim together after ten minutes and reset on wake", async (t) => {
+test("dark clock and date dim after ten minutes and one hour and reset on wake", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const f = setup();
   let face;
@@ -444,6 +437,11 @@ test("dark clock and date dim together after ten minutes and reset on wake", asy
     const fade = "transition-colors duration-[5000ms] ease-in-out";
     assert.equal(face.timeClassName, `text-white/55 ${fade}`);
     assert.equal(face.dateClassName, `text-white/35 ${fade}`);
+    await React.act(async () => t.mock.timers.tick(2_999_999));
+    assert.equal(face.timeClassName, `text-white/55 ${fade}`);
+    await React.act(async () => t.mock.timers.tick(1));
+    assert.equal(face.timeClassName, `text-white/20 ${fade}`);
+    assert.equal(face.dateClassName, `text-white/12 ${fade}`);
     await show(false);
     await show(true);
     bright();
@@ -609,12 +607,6 @@ test("custom media rotation stays on the shown item when its interval is zero", 
 test("custom media rotation advances after its configured interval", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const f = setup();
-  const OriginalImage = globalThis.Image;
-  globalThis.Image = class {
-    set src(_) {
-      this.onload?.();
-    }
-  };
   const first = { id: "one", path: "one.jpg", kind: "image", name: "One" };
   const second = { id: "two", path: "two.jpg", kind: "image", name: "Two" };
   const { CustomMediaOverlay } = load("../src/components/screensaver/custom-media-overlay.tsx", {
@@ -642,7 +634,6 @@ test("custom media rotation advances after its configured interval", async (t) =
     await React.act(async () => t.mock.timers.tick(15_000));
     assert.match(document.querySelector("img").src, /two\.jpg$/);
   } finally {
-    globalThis.Image = OriginalImage;
     await React.act(() => f.root.unmount());
     f.dom.window.close();
   }
@@ -652,13 +643,7 @@ test("custom media shuffle never repeats the current item", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const f = setup();
   const originalRandom = Math.random;
-  const OriginalImage = globalThis.Image;
   Math.random = () => 0.5;
-  globalThis.Image = class {
-    set src(_) {
-      this.onload?.();
-    }
-  };
   const first = { id: "one", path: "one.jpg", kind: "image", name: "One" };
   const second = { id: "two", path: "two.jpg", kind: "image", name: "Two" };
   const third = { id: "three", path: "three.jpg", kind: "image", name: "Three" };
@@ -682,14 +667,22 @@ test("custom media shuffle never repeats the current item", async (t) => {
         }),
       ),
     );
-    await React.act(async () =>
-      document.querySelector("img").dispatchEvent(new window.Event("load")),
-    );
-    await React.act(async () => t.mock.timers.tick(15_000));
-    assert.match(document.querySelector("img").src, /three\.jpg$/);
+    let last;
+    for (let round = 0; round < 2; round++) {
+      const seen = new Set();
+      for (let i = 0; i < 3; i++) {
+        const img = document.querySelector("img");
+        if (round === 0 && i === 0) assert.match(img.src, /two\.jpg$/);
+        assert.notEqual(img.src, last);
+        last = img.src;
+        seen.add(last);
+        await React.act(async () => img.dispatchEvent(new window.Event("load")));
+        await React.act(async () => t.mock.timers.tick(15000));
+      }
+      assert.equal(seen.size, 3);
+    }
   } finally {
     Math.random = originalRandom;
-    globalThis.Image = OriginalImage;
     await React.act(() => f.root.unmount());
     f.dom.window.close();
   }
@@ -698,14 +691,9 @@ test("custom media shuffle never repeats the current item", async (t) => {
 test("rotating videos wait for both their interval and ended event", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const f = setup();
-  const OriginalImage = globalThis.Image;
   const play = window.HTMLMediaElement.prototype.play;
   window.HTMLMediaElement.prototype.play = () => Promise.resolve();
-  globalThis.Image = class {
-    set src(_) {
-      this.onload?.();
-    }
-  };
+  window.HTMLMediaElement.prototype.pause = () => {};
   const video = { id: "video", path: "video.mp4", kind: "video", name: "Video" };
   const image = { id: "image", path: "image.jpg", kind: "image", name: "Image" };
   const { CustomMediaOverlay } = load("../src/components/screensaver/custom-media-overlay.tsx", {
@@ -736,7 +724,6 @@ test("rotating videos wait for both their interval and ended event", async (t) =
     assert.match(document.querySelector("img").src, /image\.jpg$/);
   } finally {
     window.HTMLMediaElement.prototype.play = play;
-    globalThis.Image = OriginalImage;
     await React.act(() => f.root.unmount());
     f.dom.window.close();
   }
@@ -746,15 +733,6 @@ for (const kind of ["image", "video"]) {
   test(`Big Picture skips stalled ${kind}, then skips only the broken preload`, async (t) => {
     t.mock.timers.enable({ apis: ["setTimeout"] });
     const f = setup();
-    const original = globalThis.Image;
-    const requests = [];
-    globalThis.Image = class {
-      set src(path) {
-        requests.push(path);
-        if (path === "c.jpg") this.onerror();
-        else this.onload();
-      }
-    };
     window.HTMLMediaElement.prototype.play = () => Promise.resolve();
     window.HTMLMediaElement.prototype.pause = () => {};
     const settings = {
@@ -796,19 +774,278 @@ for (const kind of ["image", "video"]) {
       await tick(0);
       assert.ok(document.querySelector("[data-bp-overlay]"));
       await tick(kind === "image" ? 2999 : 4999);
-      assert.deepEqual(requests, []);
+      assert.equal(document.querySelector("[data-bp-overlay]").style.pointerEvents, "none");
+      assert.match(document.querySelector("video,img").src, /a\.jpg$/);
       await tick(1);
-      assert.deepEqual(requests, ["b.jpg"]);
+      assert.match(document.querySelector("img").src, /b\.jpg$/);
       await React.act(async () =>
         document.querySelector("img").dispatchEvent(new window.Event("load")),
       );
       await tick(10000);
-      assert.deepEqual(requests, ["b.jpg", "c.jpg", "d.jpg"]);
+      assert.match(document.querySelector("img").src, /c\.jpg$/);
+      await React.act(async () =>
+        document.querySelector("img").dispatchEvent(new window.Event("error")),
+      );
       assert.match(document.querySelector("img").src, /d\.jpg$/);
     } finally {
       await React.act(() => f.root.unmount());
-      globalThis.Image = original;
       f.dom.window.close();
     }
   });
 }
+
+function saverFixture(t, playlist, options = {}) {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const f = setup();
+  const { CustomMediaOverlay } = load("../src/components/screensaver/custom-media-overlay.tsx", {
+    react: React,
+    "react/jsx-runtime": jsx,
+    "@/lib/ambient-video": { ambientVideoProps: { "data-ambient-video": "" } },
+    "@/lib/screensaver/media": load("../src/lib/screensaver/media.ts", {
+      "@tauri-apps/api/core": { convertFileSrc: (path) => path },
+    }),
+  });
+  const timers = new Map();
+  const ended = new Set();
+  const paused = [];
+  const played = [];
+  const failed = [];
+  const prototype = window.HTMLMediaElement.prototype;
+  Object.defineProperty(prototype, "ended", {
+    get() {
+      return ended.has(this);
+    },
+  });
+  prototype.play = function () {
+    clearTimeout(timers.get(this));
+    ended.delete(this);
+    played.push(this);
+    timers.set(
+      this,
+      setTimeout(() => {
+        ended.add(this);
+        this.dispatchEvent(new window.Event("ended"));
+      }, 8000),
+    );
+    return Promise.resolve();
+  };
+  prototype.pause = function () {
+    clearTimeout(timers.get(this));
+    paused.push(this);
+  };
+  function Host({ visible }) {
+    const [items, setItems] = React.useState(playlist);
+    return React.createElement(CustomMediaOverlay, {
+      media: items[0],
+      playlist: items,
+      visible,
+      rotationSeconds: 15,
+      onDismiss: () => {},
+      onFail: (id) => {
+        failed.push(id);
+        setItems((list) => list.filter((item) => item.id !== id));
+      },
+      ...options,
+    });
+  }
+  t.after(async () => {
+    await React.act(() => f.root.unmount());
+    f.dom.window.close();
+  });
+  return {
+    played,
+    paused,
+    failed,
+    show: (visible = true) =>
+      React.act(async () => f.root.render(React.createElement(Host, { visible }))),
+    tick: (ms) => React.act(async () => t.mock.timers.tick(ms)),
+    fire: (el, type) =>
+      React.act(async () => {
+        el.dispatchEvent(new window.Event(type));
+      }),
+  };
+}
+const clip = { id: "clip", kind: "video", path: "clip.mp4" };
+const photo = { id: "photo", kind: "image", path: "photo.jpg" };
+
+test("short clips replay until the deadline and resume after a broken neighbour", async (t) => {
+  const x = saverFixture(t, [clip, photo]);
+  await x.show();
+  const video = document.querySelector("video");
+  await x.fire(video, "loadeddata");
+  await x.tick(8000);
+  assert.equal(x.played.length, 2);
+  await x.tick(7000);
+  assert.equal(document.querySelector("img"), null);
+  await x.tick(1000);
+  await x.fire(document.querySelector("img"), "error");
+  assert.deepEqual(x.failed, ["photo"]);
+  assert.equal(document.querySelector("video") === video, true);
+  assert.equal(video.ended, false);
+  assert.equal(x.played.length, 3);
+});
+
+test("crossfade keeps the playing node, waits for data and pauses both clips on wake", async (t) => {
+  const x = saverFixture(t, [clip, { ...clip, id: "other", path: "other.mp4" }], {
+    rotationSeconds: 5,
+  });
+  await x.show();
+  const first = document.querySelector("video");
+  await x.fire(first, "loadeddata");
+  await x.tick(5000);
+  await x.tick(3000);
+  const second = document.querySelector('video[src="other.mp4"]');
+  assert.equal(first.isConnected, true);
+  assert.equal(second.parentElement.style.opacity, "0");
+  await x.fire(second, "loadeddata");
+  assert.equal(second.parentElement.style.opacity, "1");
+  assert.equal(first.isConnected, true);
+  assert.equal(x.played.filter((v) => v === first).length, 1);
+  await x.show(false);
+  assert.ok(x.paused.includes(first) && x.paused.includes(second));
+});
+
+test("startup is non-interactive and bounded even with many slow items", async (t) => {
+  let timeouts = 0;
+  const x = saverFixture(
+    t,
+    Array.from({ length: 12 }, (_, i) => ({ ...photo, id: String(i), path: i + ".jpg" })),
+    { onTimeout: () => timeouts++ },
+  );
+  await x.show();
+  assert.ok(document.querySelector("[data-screensaver]").classList.contains("pointer-events-none"));
+  await x.tick(3000);
+  await x.tick(3000);
+  await x.tick(1999);
+  assert.equal(timeouts, 0);
+  await x.tick(1);
+  assert.equal(timeouts, 1);
+});
+
+test("large gallery art retries w1280 once and reduced motion disables still animation", async (t) => {
+  const x = saverFixture(t, [{ ...photo, path: "https://image.tmdb.org/t/p/w780/photo.jpg" }], {
+    reduce: true,
+  });
+  window.innerWidth = 1920;
+  await x.show();
+  const img = document.querySelector("img");
+  assert.match(img.src, /original/);
+  await x.tick(3000);
+  assert.match(img.src, /w1280/);
+  await x.fire(img, "load");
+  assert.equal(img.style.animation, "");
+  assert.equal(document.querySelector("[data-screensaver]").style.transition, "none");
+  await x.tick(3001);
+  assert.deepEqual(x.failed, []);
+});
+
+test("small screens start at w1280 and only still images drift", async (t) => {
+  const x = saverFixture(t, [{ ...photo, path: "https://image.tmdb.org/t/p/w780/photo.jpg" }]);
+  await x.show();
+  const img = document.querySelector("img");
+  assert.match(img.src, /w1280/);
+  await x.fire(img, "load");
+  assert.match(img.style.animation, /300s/);
+  assert.equal(
+    document.querySelector("[data-screensaver]").classList.contains("pointer-events-none"),
+    false,
+  );
+});
+
+test("desktop black mode covers a portaled dialog, keeps its clock visible and restores focus", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const f = setup();
+  const { DarkOverlay } = load("../src/components/screensaver/dark-overlay.tsx", {
+    react: React,
+    "react/jsx-runtime": jsx,
+    "react-dom": ReactDOM,
+    "./screensaver-clock": {
+      ScreensaverClockFace: () => React.createElement("span", { "data-clock": "" }),
+      useScreensaverClock: () => ({ time: "12:00", date: "Today" }),
+    },
+  });
+  const dialog = document.createElement("div");
+  dialog.style.zIndex = "320";
+  const button = document.createElement("button");
+  dialog.append(button);
+  document.body.append(dialog);
+  button.focus();
+  const show = (visible) =>
+    React.act(async () =>
+      f.root.render(
+        React.createElement(DarkOverlay, {
+          visible,
+          showClock: true,
+          hideUnderlyingApp: true,
+          onDismiss: () => {},
+        }),
+      ),
+    );
+  try {
+    await show(true);
+    await React.act(async () => t.mock.timers.tick(1200));
+    assert.equal(window.getComputedStyle(dialog).visibility, "hidden");
+    assert.notEqual(
+      window.getComputedStyle(document.querySelector("[data-screensaver]")).visibility,
+      "hidden",
+    );
+    button.blur();
+    assert.ok(document.querySelector("[data-clock]"));
+    await React.act(async () => t.mock.timers.tick(3600000));
+    assert.ok(document.querySelector("[data-clock]"));
+    await show(false);
+    assert.equal(document.activeElement === button, true);
+    assert.notEqual(window.getComputedStyle(dialog).visibility, "hidden");
+  } finally {
+    await React.act(() => f.root.unmount());
+    f.dom.window.close();
+  }
+});
+
+test("shuffle skips a broken item after a clip and continues across bag boundaries", async (t) => {
+  const random = Math.random;
+  Math.random = () => 0;
+  t.after(() => {
+    Math.random = random;
+  });
+  const x = saverFixture(t, [clip, { id: "bad", path: "broken.jpg", kind: "image" }, photo], {
+    shuffle: true,
+    rotationSeconds: 5,
+  });
+  await x.show();
+  await x.fire(document.querySelector("video"), "loadeddata");
+  await x.tick(5000);
+  await x.tick(3000);
+  await x.fire(document.querySelector("img"), "error");
+  assert.deepEqual(x.failed, ["bad"]);
+  const picture = document.querySelector("img");
+  assert.match(picture.src, /photo.jpg$/);
+  await x.fire(picture, "load");
+  await x.tick(900);
+  await x.tick(4100);
+  assert.ok(document.querySelector("video"));
+});
+
+test("Big Picture offers black mode, optional clock and only configured custom media", () => {
+  const { bpSettingsControls } = load("../src/views/big-picture/bp-settings-catalog.ts", {
+    "@/lib/i18n": {},
+    "@/lib/providers/streaming": {},
+    "@/lib/subtitles/language": {},
+    "@/lib/media-server/connections": {},
+  });
+  function rows(style, list) {
+    return bpSettingsControls(
+      "interface",
+      { screensaver: true, screensaverStyle: style, screensaverMedia: list },
+      (key) => key,
+      0,
+      true,
+    );
+  }
+  const styles = (controls) =>
+    controls.find((row) => row.id === "screensaverStyle").options.map((o) => o.value);
+  assert.deepEqual(styles(rows("ambient", [])), ["ambient", "dark"]);
+  assert.deepEqual(styles(rows("custom", [clip])), ["ambient", "custom", "dark"]);
+  assert.ok(rows("dark", []).some((row) => row.id === "saverClock"));
+  assert.ok(rows("custom", [clip]).some((row) => row.id === "saverClock"));
+});

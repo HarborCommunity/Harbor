@@ -174,6 +174,7 @@ export function ScreensaverRoot() {
         <HalloweenOverlay reduce={reduce} visible={visible} onDismiss={dismissAll} />
       ) : dark ? (
         <DarkOverlay
+          reduce={reduce}
           visible={visible}
           onDismiss={dismissAll}
           showClock={settings.screensaverDarkClock}
@@ -181,6 +182,9 @@ export function ScreensaverRoot() {
         />
       ) : customMedia ? (
         <CustomMediaOverlay
+          reduce={reduce}
+          showClock={settings.screensaverCustomClock}
+          onTimeout={() => setFailedIds(new Set(screensaverMedia.map((item) => item.id)))}
           media={customMedia}
           playlist={customPlaylist}
           rotationSeconds={settings.screensaverRotationSec}
