@@ -192,7 +192,7 @@ export function ProfileHero({
             />
             <StatusBubble
               slogan={p.slogan}
-              isOwner={p.isOwner}
+              isOwner={p.isOwner && isPublic}
               onSave={async (next) => {
                 const s = await saveSlogan(next);
                 onPatch?.(s);

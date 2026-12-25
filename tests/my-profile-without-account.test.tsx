@@ -20,8 +20,11 @@ const PAGES: Record<string, object> = {
   robin: { handle: "robin", alias: "Robin", description: "I like films", counts, isOwner: true },
 };
 
+const TO_ACCOUNT = "Sign in, or make an account";
+let settingsOpen: string | null | undefined;
 function Page() {
-  const { profileHandle } = useView();
+  const { profileHandle, view, settingsSectionRequest } = useView();
+  settingsOpen = view === "settings" ? settingsSectionRequest?.section : undefined;
   return profileHandle && <ProfileView key={profileHandle} handle={profileHandle} />;
 }
 
@@ -64,8 +67,26 @@ test("without a Harbor account, My profile never shows a stranger with the same 
   try {
     await go(() => window.dispatchEvent(new Event("focus")));
     assert.equal(words().includes("I collect stamps"), false);
-    assert.equal(offers("Edit profile"), true);
+    assert.equal(offers(TO_ACCOUNT), true);
     assert.deepEqual(asked, []);
+  } finally {
+    await unmount();
+  }
+});
+
+test("My profile without an account offers one, and nothing that needs it", async () => {
+  const { go, words, unmount } = await openAsOne(() => openMyProfile());
+  try {
+    assert.match(words(), /No Harbor account yet/);
+    assert.doesNotMatch(
+      words(),
+      /Edit profile|Add background|Add status|Could not load|Favorite|My lists|Comments|Friends|Groups/,
+    );
+    const button = [...document.querySelectorAll("button")].find(
+      (b) => b.textContent?.trim() === TO_ACCOUNT,
+    )!;
+    await go(() => button.click());
+    assert.equal(settingsOpen, "account");
   } finally {
     await unmount();
   }
@@ -116,7 +137,7 @@ test("an open My profile without an account any more is not a stranger's either"
       window.dispatchEvent(new CustomEvent("harbor:account-provider-changed", { detail })),
     );
     assert.equal(words().includes("I collect stamps"), false);
-    assert.equal(offers("Edit profile"), true);
+    assert.equal(offers(TO_ACCOUNT), true);
   } finally {
     await unmount();
   }

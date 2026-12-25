@@ -53,7 +53,12 @@ import { ProfileHero } from "./profile-hero";
 import { ProfileSettings } from "./profile-settings";
 import { ScrollToTop } from "./scroll-to-top";
 import { ProfileSkeleton } from "./profile-skeleton";
-import { ProfileEmpty, ProfileError, ProfilePrivate } from "./profile-states";
+import {
+  ProfileEmpty,
+  ProfileError,
+  ProfilePrivate,
+  ProfileWithoutAccount,
+} from "./profile-states";
 import { MyListsShowcase } from "./my-lists-showcase";
 import { MyListsPicker } from "./my-lists-picker";
 import { ProfileViewAll } from "./profile-view-all";
@@ -216,6 +221,7 @@ export function ProfileView({
   if (state === "empty" || !summary) return <ProfileEmpty handle={handle} onBack={goBack} />;
 
   const locked = summary.private && !summary.isOwner;
+  const noAccount = summary.handle === OWN_PROFILE;
   const mutualHandle =
     viewerSignedIn && !summary.isOwner && !locked && summary.friendStatus !== "blocked"
       ? summary.handle
@@ -394,6 +400,19 @@ export function ProfileView({
   const presentCards = CARD_ORDER_DEFAULT.filter((k) => cardNodes[k] != null);
   const orderedCards = effectiveOrder(layout, presentCards);
 
+  const serviceCards = (
+    <>
+      {summary.isOwner && settings.showSimklCard ? (
+        <SimklCard isOwner hideTitle={c.hideCardTitles} published={summary.simkl} />
+      ) : !summary.isOwner && summary.simkl ? (
+        <SimklCard isOwner={false} hideTitle={c.hideCardTitles} published={summary.simkl} />
+      ) : null}
+      {summary.isOwner && settings.showLetterboxdCard && (
+        <LetterboxdCard hideTitle={c.hideCardTitles} />
+      )}
+    </>
+  );
+
   const heroSummary =
     isNuvio && (summary.isOwner || isNuvioPrimaryMatch)
       ? {
@@ -447,7 +466,7 @@ export function ProfileView({
           userFont={c.font}
           hideBanner={c.hideTopBanner}
           signedIn={viewerSignedIn && !isNuvio}
-          onEdit={() => setEditing(true)}
+          onEdit={noAccount ? undefined : () => setEditing(true)}
           onPatch={patchSummary}
         />
         <ScrollToTop targetRef={scrollRef} />
@@ -465,6 +484,11 @@ export function ProfileView({
                 seedQuote={quoteSeed}
                 ownerAvatar={summary.avatarUrl}
               />
+            </div>
+          ) : noAccount ? (
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_340px]">
+              <ProfileWithoutAccount />
+              <aside className="space-y-6">{serviceCards}</aside>
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_340px]">
@@ -506,18 +530,7 @@ export function ProfileView({
                   hideTitle={c.hideCardTitles}
                 />
                 <WatchNowCard watching={summary.watching} />
-                {summary.isOwner && settings.showSimklCard ? (
-                  <SimklCard isOwner hideTitle={c.hideCardTitles} published={summary.simkl} />
-                ) : !summary.isOwner && summary.simkl ? (
-                  <SimklCard
-                    isOwner={false}
-                    hideTitle={c.hideCardTitles}
-                    published={summary.simkl}
-                  />
-                ) : null}
-                {summary.isOwner && settings.showLetterboxdCard && (
-                  <LetterboxdCard hideTitle={c.hideCardTitles} />
-                )}
+                {serviceCards}
                 <FriendsPanel
                   friends={summary.isOwner || summary.friendsPublic ? friends : []}
                   onOpen={onOpenProfile}
