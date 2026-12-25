@@ -115,7 +115,7 @@ import { LocalStreamList } from "./play-picker/local-stream-card";
 import { SubtitleSelectStep } from "./play-picker/subtitle-select-step";
 import { prefetchResumeStart } from "@/lib/player/resume-start";
 import { isLivePlaybackSrc } from "@/lib/player/live-src";
-import { useWholeWindow } from "@/lib/player/small-window";
+import { useWholeWindow } from "@/lib/player/use-whole-window";
 
 const TIER_ORDER: Tier[] = ["4K_DV", "4K_HDR", "4K", "1080p_HDR", "1080p", "720p", "SD", "ROUGH"];
 

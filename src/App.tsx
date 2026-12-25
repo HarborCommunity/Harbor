@@ -51,7 +51,7 @@ import { startMaintenance, subscribeMemoryPressure } from "@/lib/maintenance";
 import { startupMarkOnce } from "@/lib/startup-trace";
 import { MiddleClickScroll } from "@/lib/use-middle-click-scroll";
 import { exitWindowFullscreenOnPlayerClose, toggleWindowFullscreen } from "@/lib/fullscreen-state";
-import { useWholeWindow } from "@/lib/player/small-window";
+import { useWholeWindow } from "@/lib/player/use-whole-window";
 import { flushCloudSync } from "@/views/player/hooks/use-stremio-sync";
 import { flushDurableStore } from "@/lib/durable-store";
 import { startMarksRetry } from "@/lib/stremio-marks-retry";
@@ -1621,7 +1621,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
     if (!playerActive) void exitWindowFullscreenOnPlayerClose();
   }, [playerActive]);
   const pickerTop = topKind === "picker";
-  useWholeWindow(!player && !pickerTop);
+  useWholeWindow(!playerActive && !pickerTop);
   const personTop = topKind === "person";
   const profileTop = topKind === "profile";
   const feedTop = topKind === "feed";

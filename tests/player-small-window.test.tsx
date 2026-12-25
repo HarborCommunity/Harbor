@@ -7,7 +7,7 @@ import { mockIPC } from "@tauri-apps/api/mocks";
 import { act, useEffect, useState } from "react";
 
 const { useSettings } = await import("../src/lib/settings.tsx");
-const { useWholeWindow } = await import("../src/lib/player/small-window.ts");
+const { useWholeWindow } = await import("../src/lib/player/use-whole-window.ts");
 const { usePipMode } = await import("../src/views/player/hooks/use-pip-mode.ts");
 
 const OWN = "1600x1000";

@@ -1,9 +1,9 @@
 import { emit } from "@tauri-apps/api/event";
-import { mockIPC } from "@tauri-apps/api/mocks";
+import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import type { TestContext } from "node:test";
-import { useState } from "react";
+import type { Settings } from "../../src/lib/settings/types.ts";
 import { signedIn } from "./addon-accounts.ts";
-import { act, renderElement } from "./picker-dom.tsx";
+import { act, draw } from "./picker-dom.tsx";
 import "./whole-page.tsx";
 import { click, press, settle } from "./window-keys.tsx";
 
@@ -38,54 +38,59 @@ const EPISODES = [1, 2, 3].map((episode) => ({
   name: `Episode ${episode}`,
   released: "2008-01-20T00:00:00.000Z",
 }));
-const SETTINGS = JSON.stringify({ instantPlay: true, profilePromptInterval: "never" });
 
 /**
  * All of Harbor, as its window shows it, for somebody with one series and one add-on that brings
  * its sources when the test says so. `desktop` answers what Harbor asks of the PC.
  */
-export async function wholeHarbor(t: TestContext, desktop: Record<string, () => unknown>) {
+export async function wholeHarbor(
+  t: TestContext,
+  desktop: Record<string, (asked?: unknown) => unknown>,
+  settings: Partial<Settings> = {},
+) {
   const asked: ((found: boolean) => void)[] = [];
-  function Harbor() {
-    useState(() => {
-      signedIn("streams");
-      localStorage.setItem("harbor.settings.shared", SETTINGS);
-      localStorage.setItem("harbor.settings", SETTINGS);
-      localStorage.setItem("harbor.onboarding", JSON.stringify({ onboarded: true }));
-      const account = globalThis.fetch;
-      globalThis.fetch = (async (input: string, init?: RequestInit) => {
-        const address = String(input);
-        const episode = /\/stream\/.*:1:(\d)\.json/.exec(address)?.[1];
-        if (episode) {
-          const title = `A.Series.S01E0${episode}.1080p.mp4`;
-          const source = { name: "One", title, url: `https://films.example/${episode}.mp4` };
-          return new Promise((done) =>
-            asked.push((found) => done(Response.json({ streams: found ? [source] : [] }))),
-          );
-        }
-        if (address.includes(`/meta/series/${SERIES}`))
-          return Response.json({
-            meta: { id: SERIES, type: "series", name: "A series", videos: EPISODES },
-          });
-        if (/api\.strem\.io|\.example\//.test(address)) return account(input, init);
-        return Response.json({});
-      }) as typeof fetch;
-    });
-    return <App />;
-  }
-  const page = await renderElement(<Harbor />);
+  localStorage.clear();
+  signedIn("streams");
+  const own = { instantPlay: true, profilePromptInterval: "never", ...settings };
+  localStorage.setItem("harbor.settings.shared", JSON.stringify(own));
+  localStorage.setItem("harbor.onboarding", JSON.stringify({ onboarded: true }));
+  const account = globalThis.fetch;
+  globalThis.fetch = (async (input: string, init?: RequestInit) => {
+    const address = String(input);
+    const episode = /\/stream\/.*:1:(\d)\.json/.exec(address)?.[1];
+    if (episode) {
+      const title = `A.Series.S01E0${episode}.1080p.mp4`;
+      const source = { name: "One", title, url: `https://films.example/${episode}.mp4` };
+      return new Promise((done) =>
+        asked.push((found) => done(Response.json({ streams: found ? [source] : [] }))),
+      );
+    }
+    if (address.includes(`/meta/series/${SERIES}`))
+      return Response.json({
+        meta: { id: SERIES, type: "series", name: "A series", videos: EPISODES },
+      });
+    if (/api\.strem\.io|\.example\//.test(address)) return account(input, init);
+    return Response.json({});
+  }) as typeof fetch;
+  const page = await draw(<App />);
   t.after(async () => {
     await page.unmount();
     Reflect.deleteProperty(window, "__TAURI_INTERNALS__");
   });
   await settle();
   // Only now: what starts with Harbor wants more of a PC than a test makes up.
-  mockIPC((command) => desktop[command]?.() ?? null, { shouldMockEvents: true });
+  mockIPC((command, asked) => desktop[command]?.(asked) ?? null, { shouldMockEvents: true });
+  mockWindows("main");
   const remote = async (detail: object) => {
     await act(() => window.dispatchEvent(new CustomEvent("harbor:remote-open", { detail })));
     await settle();
   };
   const title = { metaId: SERIES, metaType: "series", name: "A series" };
+  const says = (event: object) => act(() => emit("mpv://event", event));
+  const tells = async (properties: object) => {
+    for (const [name, data] of Object.entries(properties))
+      await says({ event: "property-change", name, data });
+  };
   const answer = async (found: boolean) => {
     await act(() => asked.splice(0).forEach((tell) => tell(found)));
     await settle(1_000);
@@ -97,11 +102,13 @@ export async function wholeHarbor(t: TestContext, desktop: Record<string, () => 
     finds: () => answer(true),
     /** mpv has the film and plays it. */
     runs: async () => {
-      const says = (event: object) => act(() => emit("mpv://event", event));
       await says({ event: "file-loaded" });
-      for (const [name, data] of Object.entries({ duration: 3_000, "time-pos": 5, pause: false }))
-        await says({ event: "property-change", name, data });
+      await tells({ duration: 3_000, "time-pos": 5, pause: false });
       await says({ event: "playback-restart" });
+      await settle(1_000);
+    },
+    ends: async () => {
+      await tells({ "time-pos": 2_999.5, "eof-reached": true });
       await settle(1_000);
     },
     findsNothing: () => answer(false),

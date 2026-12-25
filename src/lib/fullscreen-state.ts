@@ -1,3 +1,4 @@
+import { giveWindowBack, isHarborSmall, subscribeSmallWindow } from "@/lib/player/small-window";
 import { loadStoredSettings } from "@/lib/settings/load";
 
 export type FullscreenMode = "fullscreen" | "borderless" | "maximized";
@@ -23,8 +24,10 @@ export function suppressFullscreenExitOnce(): void {
 }
 
 export function beginMarathonAdvance(): void {
+  marathonReenter = getWindowFullscreen();
+  // It stays small, and nothing leaves full screen before it has its window back.
+  if (isHarborSmall()) return;
   suppressFullscreenExitOnce();
-  marathonReenter = windowFullscreen;
   void isAnyFullscreen().then((fs) => {
     if (fs) marathonReenter = true;
   });
@@ -49,14 +52,17 @@ function emit(): void {
   for (const fn of subs) fn();
 }
 
+/** Whether Harbor fills the screen. While it is small it does not, even if it will again after. */
 export function getWindowFullscreen(): boolean {
-  return windowFullscreen;
+  return windowFullscreen && !isHarborSmall();
 }
 
 export function subscribeFullscreen(fn: () => void): () => void {
   subs.add(fn);
+  const unsubscribe = subscribeSmallWindow(fn);
   return () => {
     subs.delete(fn);
+    unsubscribe();
   };
 }
 
@@ -229,6 +235,8 @@ export async function reassertFullscreenMode(): Promise<void> {
 }
 
 export async function enterWindowFullscreen(): Promise<void> {
+  // Else the size of the small window would be the one to go back to.
+  if (isHarborSmall()) await giveWindowBack().catch(() => {});
   if (isTauri()) {
     const mode = fullscreenMode();
     if (mode === "borderless" && (await enterBorderless())) {
@@ -255,6 +263,7 @@ export async function exitWindowFullscreen(): Promise<void> {
     suppressNextExit = false;
     return;
   }
+  if (isHarborSmall()) await giveWindowBack().catch(() => {});
   if (borderlessActive) {
     setWindowFullscreen(false);
     if (await exitBorderless()) return;
@@ -279,11 +288,13 @@ export async function exitWindowFullscreen(): Promise<void> {
 
 export async function exitWindowFullscreenOnPlayerClose(): Promise<void> {
   if (loadStoredSettings().keepFullscreenOnExit) return;
+  // The next episode may still come: see use-whole-window.ts.
+  if (isHarborSmall()) return;
   await exitWindowFullscreen();
 }
 
 export async function toggleWindowFullscreen(): Promise<void> {
-  if (windowFullscreen) await exitWindowFullscreen();
+  if (getWindowFullscreen()) await exitWindowFullscreen();
   else await enterWindowFullscreen();
 }
 
@@ -300,6 +311,7 @@ async function osWindowFullscreen(): Promise<boolean> {
 }
 
 export async function isAnyFullscreen(): Promise<boolean> {
+  if (isHarborSmall()) return false;
   if (windowFullscreen) return true;
   if (typeof document !== "undefined" && document.fullscreenElement) return true;
   return osWindowFullscreen();

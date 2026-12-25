@@ -44,6 +44,9 @@ async function fullscreenHarness(mode, maximized = false) {
   const api = load(
     "src/lib/fullscreen-state.ts",
     {
+      "@/lib/player/small-window": load("src/lib/player/small-window.ts", {
+        "@/lib/in-turn": load("src/lib/in-turn.ts", {}),
+      }),
       "@/lib/settings/load": { loadStoredSettings: () => settings },
       "@tauri-apps/api/core": { invoke: async (command) => calls.push(["invoke", command]) },
       "@tauri-apps/api/window": {
