@@ -40,6 +40,11 @@ export function isHarborSmall(): boolean {
   return wayBack === "window_pip_exit";
 }
 
+/** Whether a film is in a window of its own by now, with no step left that could change that. */
+export function hasOwnWindow(): boolean {
+  return wayBack === "pip_window_exit" && steps === 0;
+}
+
 export function subscribeSmallWindow(tell: () => void): () => void {
   listeners.add(tell);
   return () => {

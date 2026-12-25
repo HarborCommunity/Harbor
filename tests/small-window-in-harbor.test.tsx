@@ -2,6 +2,7 @@ import { wholeHarbor } from "./helpers/whole-harbor.tsx";
 import { desktopWindows } from "./helpers/desktop-windows.ts";
 import { act } from "./helpers/picker-dom.tsx";
 import { settle } from "./helpers/window-keys.tsx";
+import "./_indexeddb-stub.ts";
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { createRoot } from "react-dom/client";
@@ -12,6 +13,21 @@ const { exitWindowFullscreen, getWindowFullscreen, setWindowFullscreen, subscrib
 const { closeLeaveConfirm, getLeaveConfirm } = await import("../src/lib/player/leave-confirm.ts");
 const { hasLocalBackCapability } = await import("../src/lib/app-back.ts");
 const { VideoPipApp } = await import("../src/views/video-pip.tsx");
+const { addLocalEntries, clearLocalLibrary } = await import("../src/lib/local-library.ts");
+
+/** An episode of the series on this PC. */
+const ownFile = (episode: number) => ({
+  id: `file-${episode}`,
+  path: `C:/films/S01E0${episode}.mkv`,
+  filename: `S01E0${episode}.mkv`,
+  title: "Breaking Bad",
+  type: "show" as const,
+  season: 1,
+  episode,
+  tmdbId: 1396,
+  imdbId: "tt0903747",
+  addedAt: 1,
+});
 
 const OWN = "1600x1000";
 const SMALL = "480x320";
@@ -181,6 +197,20 @@ for (const [way, goesBack] of Object.entries(WAYS_BACK))
     assert.doesNotMatch(harbor.text(), /Episode 2/);
     assert.deepEqual([harbor.floats(), harbor.hasFilm()], [true, true]);
   });
+
+test("an own file that is started from a page plays in Harbor, not in the window of the one before", async (t) => {
+  addLocalEntries([1, 2].map(ownFile), true);
+  t.after(clearLocalLibrary);
+  const harbor = await plays(t, { pipBehavior: "native", localPlaybackMode: "local" });
+  for (const episode of [2, 1]) {
+    await harbor.press("u");
+    assert.deepEqual([harbor.showsFilm(), harbor.floats()], [false, true]);
+    await harbor.wants(episode);
+    assert.equal(harbor.isLooking(), false);
+    await harbor.runs();
+    assert.deepEqual([harbor.showsFilm(), harbor.floats()], [true, false]);
+  }
+});
 
 const OWN_KEYS = {
   "the next page of the menu": ["Tab", () => !document.body.textContent!.includes("Episode 2")],

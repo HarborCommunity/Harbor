@@ -142,6 +142,7 @@ import { useKeyboardNavigation } from "@/lib/keyboard-navigation";
 import { clearOverlayDismiss, dismissedJustNow } from "@/lib/player/overlay-dismiss";
 import { subtitleStreamKey } from "@/lib/subtitles/subtitle-memory";
 import { SUBTITLE_FPS_TRANSITION_FAILED_EVENT } from "@/lib/player/subtitle-fps";
+import { hasOwnWindow } from "@/lib/player/small-window";
 import { PlayerInteractionLockControls } from "@/components/player/player-interaction-lock";
 import { usePlayerInteractionLock } from "./player/hooks/use-player-interaction-lock";
 import { isNextAired } from "@/lib/cw-resurface";
@@ -492,6 +493,10 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
   useEffect(() => {
     if (asks) void exitPip();
   }, [asks, exitPip]);
+  // What is started from a page plays in Harbor, also when this same player goes on with it.
+  useEffect(() => {
+    if (!src.pipDocked && hasOwnWindow()) void exitPip();
+  }, [src, exitPip]);
   const autoAdvance = useCallback(
     (ep: PlayEpisode | null) => {
       if (ep && gateAdvance(ep)) return;
