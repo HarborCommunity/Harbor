@@ -178,13 +178,16 @@ test("a placeholder stands out about as much as a card", () => {
       <i data-fill="40" data-grey="--color-raised" class="bg-raised/40"></i>
     </div>
     <span data-fill="100" class="games-skeleton"></span>
+    <span data-fill="100" class="music-skeleton-fill"></span>
+    <span data-fill="42" class="music-skeleton-fill music-skeleton-subtitle"></span>
     <span data-fill="65" data-grey="--color-surface" class="games-skeleton"></span>
     <span data-fill="100" data-grey="--color-surface" class="games-skeleton"></span>
     <div data-card class="bg-elevated"></div>
     <span data-card class="harbor-shimmer absolute inset-0"></span>
     <button data-card class="bg-elevated/40"></button>
   </body></html>`).window;
-  /** Games draws most of its boxes in the second darkest grey, and they breathe down to 65 %. */
+  /** Games draws most of its boxes in the second darkest grey, and they breathe down to 65 %. So do
+   * those of Music, and its second lines are drawn in 65 % from the start. */
   const greyOf = (box: Element | null) => box?.getAttribute("data-grey") ?? "--color-elevated";
   /** The grey a box draws with: the last rule on it or on what it stands in. */
   const drawnWith = (box: Element | null, name = greyOf(box)): string => {

@@ -162,7 +162,9 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"]) [data-loading-boxe
   --color-raised: var(--harbor-loading-box);
 }
 html[data-theme-card="harbor"]:not([data-big-picture="true"])
-  :is(.animate-pulse, .harbor-skel, .animate-pulse *).bg-elevated {
+  :is(.animate-pulse, .harbor-skel, .animate-pulse *).bg-elevated,
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  :is(.music-skeleton-fill, .music-events-loading) {
   --color-elevated: var(--color-raised);
 }
 html[data-theme-card="harbor"]:not([data-big-picture="true"]) .games-skeleton {
