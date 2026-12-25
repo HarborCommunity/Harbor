@@ -7,6 +7,7 @@ import { contrast, over, rgb } from "./helpers/colors.ts";
 import { cssRules, cssValue } from "./helpers/css-rules.ts";
 import { evaluateModule, quietImports, withDomPage } from "./helpers/module-dom.ts";
 import { THEME_PRESETS } from "../src/lib/theme.ts";
+import { useStateOf } from "../src/lib/use-state-of.ts";
 
 // Small words need a contrast of 4.5 with what is behind them. The grounds are the lightest ones
 // measured behind these words on the running pages, at 1600 x 900 and at 1067 x 667.
@@ -50,6 +51,7 @@ const quiet = (known: Record<string, unknown> = {}) =>
     "@/lib/logo": { resolveLogo: async () => null },
     "@/lib/providers/tmdb": { tmdbCollection: async () => null, useTmdbImdbId: noop },
     "@/lib/settings": { useSettings: () => ({ settings: {} }) },
+    "@/lib/use-state-of": { useStateOf },
     ...known,
   });
 

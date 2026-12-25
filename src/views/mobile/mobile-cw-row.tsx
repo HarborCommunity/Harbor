@@ -11,6 +11,7 @@ import { dedupeCwItems } from "@/lib/cw-dedupe";
 import { isCompletedMovieCheckpoint, reconcileCompletedMovies } from "@/lib/cw-movie-completion";
 import { sortCwFinal } from "@/lib/cw-order";
 import { useInViewport } from "@/lib/visibility";
+import { useStateOf } from "@/lib/use-state-of";
 import { anyProfileSharesStremioWith, useProfiles } from "@/lib/profiles";
 import { useHideAnime } from "@/lib/anime-hide";
 import { useHeroLogos } from "@/components/anime-hero/use-hero-logos";
@@ -129,9 +130,7 @@ export function useMobileCw(limit = 14, includeAdvanceSources = false): LibraryI
         (settings.cwSources.trakt || settings.cwSources.simkl || settings.cwSources.publicmetadb)),
     ),
   );
-  const [items, setItems] = useState<LibraryItem[]>(() =>
-    authKey && cloudKey === authKey ? cloudCache : [],
-  );
+  const [items, setItems] = useStateOf(authKey, cloudKey === authKey ? cloudCache : []);
   const [localVersion, setLocalVersion] = useState(0);
   const dismissVersion = useCwDismissVersion();
   const animeIdsVersion = useSyncExternalStore(subscribeAnimeCwIds, animeCwIdsVersion);
@@ -144,12 +143,10 @@ export function useMobileCw(limit = 14, includeAdvanceSources = false): LibraryI
     if (!authKey) {
       cloudKey = null;
       cloudCache = [];
-      setItems([]);
       markCwReady();
       return;
     }
-    if (cloudKey === authKey) setItems(cloudCache);
-    else resetCwReady();
+    if (cloudKey !== authKey) resetCwReady();
     let cancelled = false;
     library(authKey)
       .then((li) => {

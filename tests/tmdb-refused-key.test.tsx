@@ -6,6 +6,7 @@ import "./_indexeddb-stub.ts";
 import { DEFAULT } from "../src/lib/settings/defaults.ts";
 import { get } from "../src/lib/providers/tmdb/tmdb-client.ts";
 import * as refusedKeys from "../src/lib/providers/tmdb/refused-key.ts";
+import { useStateOf } from "../src/lib/use-state-of.ts";
 import { evaluateModule, withDomPage } from "./helpers/module-dom.ts";
 
 const { isKeyRefused, noteTmdbAnswer, subscribeRefusedKeys } = refusedKeys;
@@ -138,6 +139,7 @@ async function opened(file: string, name: string, key: string) {
     }),
     "@/components/nudge": { TmdbNudge: () => ((card = true), null) },
     "@/lib/i18n": { useT: () => (text: string) => text, t: (text: string) => text },
+    "@/lib/use-state-of": { useStateOf },
   };
   const rest = new Proxy(
     {},

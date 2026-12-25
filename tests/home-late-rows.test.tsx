@@ -1,32 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { ComponentType, ReactNode } from "react";
 import { later, settle } from "./helpers/window-keys.tsx";
 import { openHarbor } from "./helpers/harbor-page.tsx";
+import { wholePage } from "./helpers/whole-page.tsx";
 import { signedIn, url } from "./helpers/addon-accounts";
 
-/** Rows are drawn when they come near: here all of them are. */
-class Near {
-  constructor(private tell: (seen: object[]) => void) {}
-  observe(target: Element) {
-    queueMicrotask(() => this.tell([{ target, isIntersecting: true }]));
-  }
-  unobserve() {}
-  disconnect() {}
-}
-const { MutationObserver } = window as unknown as typeof globalThis;
-Object.assign(globalThis, { IntersectionObserver: Near, MutationObserver });
-
 const { Home } = await import("@/views/home");
-const around: ComponentType<{ children: ReactNode }>[] = [
-  (await import("@/lib/onboarding")).OnboardingProvider,
-  (await import("@/lib/publicmetadb/provider")).PublicMetaDbProvider,
-  (await import("@/lib/rankings")).RankingsProvider,
-  (await import("@/lib/media-favorites")).MediaFavoritesProvider,
-  (await import("@/lib/local-watchlist")).LocalWatchlistProvider,
-  (await import("@/lib/context-menu")).ContextMenuProvider,
-  (await import("@/lib/top-rank-modal")).TopRankModalProvider,
-];
 
 const films = (row: string) =>
   Response.json({
@@ -52,24 +31,21 @@ async function home(
   const family = { asleep, asked: [] as string[] };
   // Rows are kept by their address: nobody gets those of the test before.
   homes += 1;
-  const view = await openHarbor(
-    around.reduceRight<ReactNode>((inner, Around) => <Around>{inner}</Around>, <Home active />),
-    () => {
-      signedIn().list = addons.map((id) => ({
-        transportUrl: url(`${id}-${homes}`),
-        manifest: addon(id),
-      })) as never;
-      for (const place of ["harbor.settings", "harbor.settings.shared"])
-        localStorage.setItem(place, JSON.stringify(settings));
-      const others = globalThis.fetch;
-      globalThis.fetch = (async (input: string, init?: RequestInit) => {
-        const [, list] = /\/catalog\/(.+)\.json$/.exec(String(input)) ?? [];
-        if (!list) return others(input, init);
-        family.asked.push(list);
-        return family.asleep(list) ? new Response("", { status: 503 }) : films(list);
-      }) as typeof fetch;
-    },
-  );
+  const view = await openHarbor(wholePage(<Home active />), () => {
+    signedIn().list = addons.map((id) => ({
+      transportUrl: url(`${id}-${homes}`),
+      manifest: addon(id),
+    })) as never;
+    for (const place of ["harbor.settings", "harbor.settings.shared"])
+      localStorage.setItem(place, JSON.stringify(settings));
+    const others = globalThis.fetch;
+    globalThis.fetch = (async (input: string, init?: RequestInit) => {
+      const [, list] = /\/catalog\/(.+)\.json$/.exec(String(input)) ?? [];
+      if (!list) return others(input, init);
+      family.asked.push(list);
+      return family.asleep(list) ? new Response("", { status: 503 }) : films(list);
+    }) as typeof fetch;
+  });
   t.after(view.unmount);
   await settle(600);
   return Object.assign(family, {

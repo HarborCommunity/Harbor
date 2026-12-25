@@ -5,6 +5,7 @@ import { createContext, createElement as h } from "react";
 import * as customization from "../src/lib/home-customization.ts";
 import * as failures from "../src/lib/recent-failures.ts";
 import { DEFAULT } from "../src/lib/settings/defaults.ts";
+import { useStateOf } from "../src/lib/use-state-of.ts";
 import { evaluateModule, withDomPage } from "./helpers/module-dom.ts";
 
 // Stands for everything Home asks for and this test does not. It can be called, read and walked
@@ -46,6 +47,7 @@ const { Home } = evaluateModule(
     ...shared,
     "@/lib/home-customization": customization,
     "@/lib/recent-failures": failures,
+    "@/lib/use-state-of": { useStateOf },
     "@/lib/anime-hide": { useHideAnimeRows: (rows) => rows, useHideAnimeSlides: (all) => all },
     "@/components/nudge": evaluateModule("src/components/nudge.tsx", known(shared)),
     "@/components/row": { Row: () => null, ScrollRootContext: createContext(null) },
