@@ -42,7 +42,7 @@ export async function resolve(specifier, context, nextResolve) {
     return { url: `${pathToFileURL(rawPath).href}?raw`, shortCircuit: true };
   }
 
-  if (sourcePath && !path.extname(sourcePath)) {
+  if (sourcePath && !extensions.includes(path.extname(sourcePath))) {
     const url = await existingModuleUrl(sourcePath);
     if (url) return { url, shortCircuit: true };
   }

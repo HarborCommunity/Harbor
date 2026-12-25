@@ -115,6 +115,7 @@ import { LocalStreamList } from "./play-picker/local-stream-card";
 import { SubtitleSelectStep } from "./play-picker/subtitle-select-step";
 import { prefetchResumeStart } from "@/lib/player/resume-start";
 import { isLivePlaybackSrc } from "@/lib/player/live-src";
+import { useWholeWindow } from "@/lib/player/small-window";
 
 const TIER_ORDER: Tier[] = ["4K_DV", "4K_HDR", "4K", "1080p_HDR", "1080p", "720p", "SD", "ROUGH"];
 
@@ -1119,6 +1120,8 @@ export function PlayPicker({
   );
 
   const noSourcesConfigured = addons !== null && addons.length === 0 && debrids.length === 0;
+  // The next episode may begin in a small window, but whoever has to choose needs the whole one.
+  useWholeWindow(!showAutoTransition || !!pendingPreselect || !!p2pConfirm || noSourcesConfigured);
 
   if (pendingPreselect) {
     return (
