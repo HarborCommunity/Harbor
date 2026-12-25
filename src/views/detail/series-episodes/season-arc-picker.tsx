@@ -1,6 +1,7 @@
 import { ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { chosen } from "@/lib/chosen";
 import { useT } from "@/lib/i18n";
 import { seasonPill } from "@/lib/season-name";
 import { NewBadge } from "../badges";
@@ -175,6 +176,7 @@ export function SeasonArcPicker({
                     className={`h-8 flex-1 rounded-full px-3 text-[13px] font-medium transition-colors ${
                       mode === m ? "bg-ink text-canvas" : "text-ink-muted hover:text-ink"
                     }`}
+                    {...chosen(mode === m)}
                   >
                     {m === "seasons" ? t("Seasons") : t("Arcs")}
                   </button>

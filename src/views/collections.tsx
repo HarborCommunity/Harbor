@@ -1,4 +1,5 @@
 import { ArrowLeft, X } from "lucide-react";
+import { chosen } from "@/lib/chosen";
 import { Search } from "@/components/icons/search-icon";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BackToTop } from "@/components/back-to-top";
@@ -203,6 +204,7 @@ export function CollectionsView() {
                         ? "bg-ink text-canvas"
                         : "bg-elevated/50 text-ink-muted ring-1 ring-edge-soft hover:bg-raised hover:text-ink"
                     }`}
+                    {...chosen(category === c)}
                   >
                     {t(c)}
                   </button>

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Loader2, Plus, UsersRound } from "lucide-react";
+import { chosen } from "@/lib/chosen";
 import { Search } from "@/components/icons/search-icon";
 import { useT } from "@/lib/i18n";
 import { currentAuthor } from "@/lib/theme-auth";
@@ -168,6 +169,7 @@ function TagChip({
           ? "bg-ink text-canvas"
           : "bg-surface text-ink-muted ring-1 ring-edge-soft hover:bg-elevated hover:text-ink"
       }`}
+      {...chosen(active)}
     >
       {label}
     </button>

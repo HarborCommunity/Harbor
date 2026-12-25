@@ -1,3 +1,4 @@
+import { chosen } from "@/lib/chosen";
 import { useLocalBackCapability } from "@/lib/use-local-back-capability";
 import {
   ArrowUp,
@@ -2339,6 +2340,7 @@ function EBookChapterSection({
                 className={`flex h-9 w-9 items-center justify-center rounded-lg transition-colors ${
                   view === value ? "bg-elevated text-ink" : "text-ink-subtle hover:text-ink"
                 }`}
+                {...chosen(view === value)}
               >
                 <Icon size={18} />
               </button>
@@ -2353,6 +2355,7 @@ function EBookChapterSection({
                 className={`h-9 rounded-lg px-4 text-[13px] font-medium capitalize transition-colors ${
                   sort === value ? "bg-elevated text-ink" : "text-ink-muted hover:text-ink"
                 }`}
+                {...chosen(sort === value)}
               >
                 {value === "newest" ? t("Newest") : t("Oldest")}
               </button>

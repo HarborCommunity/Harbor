@@ -6,6 +6,7 @@ import type { ComponentType, ReactElement } from "react";
 import { contrast, over, rgb } from "./helpers/colors.ts";
 import { cssRules, cssValue } from "./helpers/css-rules.ts";
 import { evaluateModule, quietImports, withDomPage } from "./helpers/module-dom.ts";
+import * as awardWords from "../src/lib/award-words.ts";
 import { THEME_PRESETS } from "../src/lib/theme.ts";
 import { useStateOf } from "../src/lib/use-state-of.ts";
 
@@ -43,6 +44,7 @@ const quiet = (known: Record<string, unknown> = {}) =>
   quietImports({
     "@/lib/i18n": { useT: () => (text: string) => text },
     "@/lib/bidi": { bidiIsolate: (text: string) => text },
+    "@/lib/award-words": awardWords,
     "@/lib/visibility": { observe: () => noop, usePageVisible: () => false },
     "@/lib/view": {
       useView: () => ({ openMeta: noop, openPicker: noop, setNavStack: noop }),
@@ -202,7 +204,7 @@ test("what a title has won can be read at the light end of its picture", async (
     <HeroAwardsCorner summary={[oscar]} inline onDark />,
     <CrunchyrollAwardsCorner name="A" inline />,
   ])
-    await words(corner, /Winner|^1 |2020|more$/, (found) => {
+    await words(corner, /Winner|^\u2068?1 |2020|more$/, (found) => {
       assert.ok(found.length >= 2, "the line and what was won");
       for (const look of LOOKS)
         for (const el of found) {

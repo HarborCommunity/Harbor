@@ -510,6 +510,7 @@ const ja: Record<string, string> = {
   ...discoverWords,
   ...playerWords,
   ...pickerWords,
+  ...awardWords,
   ...sourceFailure,
 };
 
@@ -518,3 +519,4 @@ import videoCast from "./ja/video-cast";
 import castStudio from "./ja/cast-studio";
 import externalAudio from "./ja/external-audio";
 import themeHarbor from "./ja/theme-harbor";
+import awardWords from "./ja/award-words";

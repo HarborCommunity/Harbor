@@ -1,5 +1,6 @@
 import { ArrowLeft, Pencil, Rows3, PanelTopOpen, Share2, UserRound } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { chosen } from "@/lib/chosen";
 import { useT } from "@/lib/i18n";
 import { posterPlate } from "@/components/poster";
 import { ResultPoster } from "@/components/search/result-poster";
@@ -313,6 +314,7 @@ export function CommunityCollectionPage({
                           ? "border-transparent bg-ink text-canvas"
                           : "border-edge-soft bg-canvas/40 text-ink-muted hover:border-edge hover:text-ink"
                       }`}
+                      {...chosen(on)}
                     >
                       {f.id !== "all" && (
                         <span className={`h-1.5 w-1.5 rounded-full ${TYPE_DOT[f.id]}`} />

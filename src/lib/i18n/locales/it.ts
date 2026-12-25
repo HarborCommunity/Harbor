@@ -467,6 +467,7 @@ const it: Record<string, string> = {
   ...discoverWords,
   ...playerWords,
   ...pickerWords,
+  ...awardWords,
   ...sourceFailure,
 };
 
@@ -475,3 +476,4 @@ import videoCast from "./it/video-cast";
 import castStudio from "./it/cast-studio";
 import externalAudio from "./it/external-audio";
 import themeHarbor from "./it/theme-harbor";
+import awardWords from "./it/award-words";

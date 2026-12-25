@@ -10,6 +10,8 @@ import {
   withDomPage,
   type DomPage,
 } from "./helpers/module-dom.ts";
+import * as awardWords from "../src/lib/award-words.ts";
+import * as i18n from "../src/lib/i18n/translate.ts";
 import { THEME_PRESETS } from "../src/lib/theme.ts";
 
 // The quiet greys are made for the nearly black ground. The words on a large picture are drawn with
@@ -18,9 +20,16 @@ const PART = "[data-harbor-over-art]";
 const QUIET = '[class*="text-ink-muted"], [class*="text-ink-subtle"]';
 
 const noop = () => {};
+const speech = {
+  "@/lib/award-words": awardWords,
+  "@/lib/i18n": {
+    useT: () => i18n.t,
+  },
+};
 const nothing = () => null;
 
 const everywhere = {
+  "@/components/facts": evaluateModule("src/components/facts.tsx", {}),
   "@/lib/i18n": { useT: () => (text: string) => text },
   "@/lib/view": { useView: () => ({ openMeta: noop, openManga: noop, openPicker: noop }) },
   "@/lib/visibility": { observe: () => noop, usePageVisible: () => false },
@@ -265,7 +274,7 @@ const awardCorners: [string, () => ReactElement][] = [
       };
       const { MetaAwardsCorner } = evaluateModule(
         "src/components/meta-awards-corner.tsx",
-        page({ "@/lib/providers/wikidata": wikidata }),
+        page({ ...speech, "@/lib/providers/wikidata": wikidata }),
       );
       return <MetaAwardsCorner meta={film(1)} imdbId="tt0000001" />;
     },
@@ -273,16 +282,7 @@ const awardCorners: [string, () => ReactElement][] = [
   [
     "a title page",
     () => {
-      const { HeroAwardsCorner } = evaluateModule(
-        "src/views/detail/hero-awards.tsx",
-        page({
-          "@/lib/i18n": {
-            useT: () => (text: string, fill?: { award: string }) =>
-              text.replace("{award}", fill?.award ?? ""),
-            bidiIsolate: (text: string) => text,
-          },
-        }),
-      );
+      const { HeroAwardsCorner } = evaluateModule("src/views/detail/hero-awards.tsx", page(speech));
       return <HeroAwardsCorner summary={[oscar]} inline />;
     },
   ],
@@ -313,6 +313,7 @@ test("Home: how many more awards an anime has won can be read on its picture", a
   const { MetaAwardsCorner } = evaluateModule(
     "src/components/meta-awards-corner.tsx",
     page({
+      ...speech,
       "@/lib/anime-awards": {
         parseAwardYear: noop,
         findAnyAwardWins: () => [win, win, win],

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { chosen } from "@/lib/chosen";
 import { usePageVirtualizer } from "@/lib/page-virtualizer";
 import {
   BookOpen,
@@ -367,6 +368,7 @@ function SourceRow({
       className={`flex w-full items-center gap-2 px-4 py-2.5 text-left text-[14px] transition-colors hover:bg-raised ${
         active ? "text-ink" : "text-ink-muted"
       }`}
+      {...chosen(active)}
     >
       {active ? <Check size={15} className="text-accent" /> : <span className="w-[15px]" />}
       <SourceIcon iconUrl={iconUrl} />
@@ -814,6 +816,7 @@ export function ChapterList({
                 className={`flex h-9 w-9 items-center justify-center rounded-lg transition-colors ${
                   view === v ? "bg-elevated text-ink" : "text-ink-subtle hover:text-ink"
                 }`}
+                {...chosen(view === v)}
               >
                 <Icon size={18} />
               </button>
@@ -828,6 +831,7 @@ export function ChapterList({
                 className={`h-9 rounded-lg px-4 text-[13px] font-medium transition-colors ${
                   sort === s ? "bg-elevated text-ink" : "text-ink-muted hover:text-ink"
                 }`}
+                {...chosen(sort === s)}
               >
                 {s === "newest" ? t("Newest") : t("Oldest")}
               </button>
@@ -933,6 +937,7 @@ export function ChapterList({
                   ? "bg-accent text-canvas"
                   : "bg-elevated/50 text-ink-muted hover:text-ink"
               }`}
+              {...chosen(scanFilter === o.name)}
             >
               {o.name}
               <span className="ms-1.5 text-[11px] font-normal tabular-nums text-ink-subtle">
@@ -967,6 +972,7 @@ export function ChapterList({
                   ? "bg-accent text-canvas"
                   : "bg-elevated/50 text-ink-muted hover:text-ink"
               }`}
+              {...chosen(range === r.b)}
             >
               {r.hi}-{r.lo}
             </button>

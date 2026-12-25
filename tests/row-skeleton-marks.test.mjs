@@ -7,6 +7,7 @@ import * as React from "react";
 import * as jsx from "react/jsx-runtime";
 import { createRoot } from "react-dom/client";
 import { evaluateModule } from "./helpers/module-dom.ts";
+import * as chosenParts from "../src/lib/chosen.ts";
 
 // Row's placeholder for a cell that has not mounted its card names its poster box (with the
 // row's shape) and its caption box, so a theme's stylesheet can size them without knowing
@@ -213,6 +214,7 @@ test("a row marks its track for poster cards that sit in a wrapper", async () =>
           "@/assets/awards/nyt-logo.svg": {},
           "@/components/curated-card-badge": { CuratedCardBadge: Other },
           "@/components/pick-card": { PickCard: PosterLike },
+          "@/lib/chosen": chosenParts,
           "@/lib/i18n": i18n,
           "@/lib/curated/registry": {
             cardBadge: () => null,
@@ -244,6 +246,7 @@ test("a row marks its track for poster cards that sit in a wrapper", async () =>
           "@/components/collection-card": { CollectionCard: Other },
           "@/components/pick-card": { PickCard: PosterLike },
           "@/components/row": row,
+          "@/lib/chosen": chosenParts,
           "@/lib/i18n": i18n,
           "@/lib/providers/tmdb/browse-kind": {},
           "./browsed": {},

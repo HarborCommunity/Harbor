@@ -1,3 +1,4 @@
+import { chosen } from "@/lib/chosen";
 import { Search } from "@/components/icons/search-icon";
 import { useT } from "@/lib/i18n";
 
@@ -55,6 +56,7 @@ export function MyLibraryFilters({
                 ? "border-ink bg-ink text-canvas"
                 : "border-edge-soft bg-elevated text-ink-muted hover:bg-raised hover:text-ink"
             }`}
+            {...chosen(on)}
           >
             {t(c.label)}
             <span className={`tabular-nums ${on ? "text-canvas/70" : "text-ink-subtle"}`}>

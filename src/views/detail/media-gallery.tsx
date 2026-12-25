@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { Check } from "lucide-react";
 import { createPortal } from "react-dom";
+import { chosen } from "@/lib/chosen";
 import { Dropdown } from "@/components/dropdown";
 import { saveImageToDisk, saveTrailerToDisk } from "@/lib/download/save-binary";
 import { t } from "@/lib/i18n";
@@ -176,6 +177,7 @@ export function MediaGallery({
                   ? "bg-elevated text-ink ring-1 ring-edge"
                   : "text-ink-muted hover:bg-elevated/60 hover:text-ink"
               }`}
+              {...chosen(current === tab.id)}
             >
               {tab.label}
               <span className="text-[11px] tabular-nums text-ink-subtle">{tab.count}</span>

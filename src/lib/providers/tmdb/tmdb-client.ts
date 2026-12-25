@@ -4,6 +4,7 @@ import { createCatalogCache, isCatalogPath } from "./tmdb-catalog-cache";
 import { lruSet } from "@/lib/cache";
 import { cachedMedia, metadataCacheTtl, MEDIA_TTL } from "@/lib/media-cache";
 import { noteTmdbAnswer } from "./refused-key";
+import { isSeasonPath, keptOfSeason, type TmdbSeason } from "./tmdb-season";
 
 export const TMDB = "https://api.themoviedb.org/3";
 export const IMG = "https://image.tmdb.org/t/p";
@@ -156,8 +157,13 @@ export async function get<T>(
     /^(?:tv|movie)\/\d+(?:\/(?:season\/\d+(?:\/episode\/\d+)?(?:\/(?:images|videos))?|videos|images|external_ids|translations))?$/.test(
       path,
     );
+  const season = isSeasonPath(path);
+  const load = async () => {
+    const answer = await fetchWithRetry<T>(target, path);
+    return season && answer ? (keptOfSeason(answer as TmdbSeason) as T) : answer;
+  };
   const run = metadata
-    ? cachedMedia<T>("tmdb-resource", [target], () => fetchWithRetry<T>(target, path), {
+    ? cachedMedia<T>(season ? "tmdb-season" : "tmdb-resource", [target], load, {
         ttl: (value) => {
           if (
             path.endsWith("/images") &&
@@ -169,7 +175,7 @@ export async function get<T>(
           return metadataCacheTtl(value);
         },
       })
-    : fetchWithRetry<T>(target, path);
+    : load();
   tmdbInflight.set(target, run);
   try {
     const data = await run;

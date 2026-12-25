@@ -1,4 +1,5 @@
 import { Star } from "lucide-react";
+import { Facts } from "@/components/facts";
 import { Play } from "@/components/icons/play-filled";
 import type { SearchResults } from "@/lib/search";
 import { AwardChips } from "@/components/award-chips";
@@ -62,24 +63,16 @@ export function TopMatch({
           >
             {match.meta.name}
           </h2>
-          <div className="mt-1.5 flex flex-wrap items-center gap-2.5 text-[13px] text-ink-muted">
+          <Facts gap={6} className="mt-1.5 gap-y-1 text-[13px] text-ink-muted">
             <span className="font-medium">{match.kind === "movie" ? t("Movie") : t("Series")}</span>
-            {yearTxt && (
-              <>
-                <Dot />
-                <span>{yearTxt}</span>
-              </>
-            )}
+            {yearTxt && <span>{yearTxt}</span>}
             {rating && (
-              <>
-                <Dot />
-                <span className="flex items-center gap-1.5 text-ink">
-                  <Star size={12} className="fill-accent text-accent" />
-                  {rating}
-                </span>
-              </>
+              <span className="flex items-center gap-1.5 text-ink">
+                <Star size={12} className="fill-accent text-accent" />
+                {rating}
+              </span>
             )}
-          </div>
+          </Facts>
           {synopsis && (
             <p
               dir="auto"
@@ -116,8 +109,4 @@ export function TopMatch({
       </div>
     </section>
   );
-}
-
-function Dot() {
-  return <span aria-hidden className="h-1 w-1 rounded-full bg-ink-subtle" />;
 }

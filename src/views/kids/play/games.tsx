@@ -1,5 +1,6 @@
 import { Expand, Gamepad2, Loader2, Minimize, RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { chosen } from "@/lib/chosen";
 import { useT } from "@/lib/i18n";
 
 type Category = "Action" | "Puzzle" | "Learning" | "Sports & Racing" | "Build & Cook" | "Clickers";
@@ -183,6 +184,7 @@ export function GameArcade({
                 ? "bg-[#ffd166] text-[#4a3200]"
                 : "bg-white/20 text-white hover:bg-white/30"
             }`}
+            {...chosen(f === filter)}
           >
             {t(f)}
           </button>

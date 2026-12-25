@@ -1,6 +1,7 @@
 import type { Meta } from "../../cinemeta";
 import { movieReleaseDates, type MovieRelease } from "./movie-release-dates";
 import { get, IMG, effectiveTmdbLanguage } from "./tmdb-client";
+import type { TmdbSeason } from "./tmdb-season";
 import { tmdbBackdropUrl, tmdbPosterUrl } from "./tmdb-image-rungs";
 import { loadStoredSettings } from "@/lib/settings/load";
 import { pickLogo, fetchMovieAssets, textlessTmdbBackdrops } from "./tmdb-images";
@@ -660,7 +661,7 @@ export async function tmdbSeasonEpisodes(
 ): Promise<Episode[]> {
   if (!key) return [];
   const requested = lang ?? (effectiveTmdbLanguage() || "en");
-  const data = await get<any>(key, `tv/${tvId}/season/${seasonNumber}`, {
+  const data = await get<TmdbSeason>(key, `tv/${tvId}/season/${seasonNumber}`, {
     language: requested,
   });
   if (!data?.episodes) return [];
@@ -686,7 +687,9 @@ export async function tmdbSeasonEpisodes(
     wantsEnglishFallback &&
     episodes.some((e) => japanese.test(e.name) || japanese.test(e.overview));
   if (fellBackToJapanese) {
-    const en = await get<any>(key, `tv/${tvId}/season/${seasonNumber}`, { language: "en-US" });
+    const en = await get<TmdbSeason>(key, `tv/${tvId}/season/${seasonNumber}`, {
+      language: "en-US",
+    });
     if (en?.episodes) return toEpisodes(en, "en");
   }
   return episodes;

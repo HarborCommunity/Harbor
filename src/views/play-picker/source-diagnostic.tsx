@@ -1,5 +1,6 @@
 import { ChevronDown } from "lucide-react";
 import { useMemo, useState } from "react";
+import { Facts } from "@/components/facts";
 import { useT } from "@/lib/i18n";
 import type { PipelineResult } from "@/lib/streams/pipeline";
 import type { Stream } from "@/lib/streams/types";
@@ -43,22 +44,18 @@ export function SourceDiagnostic({ result }: { result: PipelineResult }) {
         />
       </button>
       {expanded && (
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 ps-1 text-[11px] text-ink-muted">
+        <Facts className="gap-y-1 text-[11px] text-ink-muted">
           <span>{t("{n} kept after dedupe", { n: result.picker.all.length })}</span>
-          <span className="text-ink-subtle/40">·</span>
           {counts.length === 0 ? (
             <span className="text-ink-muted">{t("no sources returned anything")}</span>
           ) : (
-            counts.map(([name, n], i) => (
-              <span key={name || "__unknown"} className="flex items-center gap-1.5">
-                {i > 0 && <span aria-hidden className="h-1 w-1 rounded-full bg-ink-subtle/40" />}
-                <span>
-                  {name || t("Unknown")} <span className="text-ink-muted">{n}</span>
-                </span>
+            counts.map(([name, n]) => (
+              <span key={name || "__unknown"}>
+                {name || t("Unknown")} {n}
               </span>
             ))
           )}
-        </div>
+        </Facts>
       )}
     </div>
   );

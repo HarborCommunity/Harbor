@@ -1,5 +1,6 @@
 import { ArrowLeft, Loader2, Shuffle, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { chosen } from "@/lib/chosen";
 import { AddonsIcon } from "@/components/icons/addons-icon";
 import { AnimeIcon } from "@/components/icons/anime-icon";
 import { CalendarIcon } from "@/components/icons/calendar-icon";
@@ -511,6 +512,7 @@ function FilterPill({
       style={
         active && accent ? { background: accent, borderColor: accent, color: "white" } : undefined
       }
+      {...chosen(active)}
     >
       {children}
     </button>

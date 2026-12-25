@@ -11,6 +11,7 @@ import { evaluateModule, quietImports } from "./helpers/module-dom.ts";
 const { PersonRankRow } = evaluateModule(
   "src/views/people/person-rank-row.tsx",
   quietImports({
+    "@/components/facts": evaluateModule("src/components/facts.tsx", {}),
     "@/lib/i18n": { useT: () => t },
     "@/lib/people-rankings": { isHarborExplanation: () => true },
     "./people-utils": { DEPT_LABEL: {}, profilePhoto: () => undefined },

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { chosen } from "@/lib/chosen";
 import { PickCard } from "@/components/pick-card";
 import { MOVIE_GENRES, TV_GENRES } from "@/lib/feed/tags";
 import type { Meta } from "@/lib/cinemeta";
@@ -41,7 +42,12 @@ function Chip({
   children: React.ReactNode;
 }) {
   return (
-    <button type="button" onClick={onClick} className={`brand-chip ${on ? "is-on" : ""}`}>
+    <button
+      type="button"
+      onClick={onClick}
+      className={`brand-chip ${on ? "is-on" : ""}`}
+      {...chosen(on)}
+    >
       {children}
     </button>
   );

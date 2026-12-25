@@ -11,6 +11,7 @@ import ts from "typescript";
 import * as contextMenu from "../src/lib/context-menu.tsx";
 import { dispatchKeyboardContextMenu } from "../src/lib/context-content.ts";
 import { pickTmdbTitle, tmdbEnglishTitle } from "../src/lib/providers/tmdb/tmdb-title-fallback.ts";
+import * as chosenParts from "../src/lib/chosen.ts";
 
 Object.assign(globalThis, { ResizeObserver: NoSizes });
 
@@ -28,6 +29,7 @@ function componentLoader(extra: Record<string, unknown> = {}) {
     "react-dom": ReactDom,
     "lucide-react": lucide,
     "@/lib/context-menu": contextMenu,
+    "@/lib/chosen": chosenParts,
     "@/lib/i18n": { useT: () => (key: string) => key },
     "@/components/poster": {
       Poster: ({ src }: { src?: string }) => React.createElement("img", { src, alt: "Poster" }),

@@ -1,3 +1,4 @@
+import { chosen } from "@/lib/chosen";
 import { addonBaseUrl } from "@/lib/addon-url";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, LayoutGrid, List } from "lucide-react";
@@ -142,6 +143,7 @@ function FolderHubTabs({
           className={`shrink-0 text-[15px] font-medium transition-colors hover:text-ink ${
             active === o.id ? "text-ink" : "text-ink-subtle"
           }`}
+          {...chosen(active === o.id)}
         >
           {o.title}
           {active === o.id && <div className="mt-2 h-0.5 w-full rounded-t-full bg-ink" />}

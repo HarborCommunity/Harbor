@@ -1,3 +1,4 @@
+import { chosen } from "@/lib/chosen";
 import { ProfileReviewActions } from "@/components/ratings/profile-review-actions";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRatingPoster } from "@/lib/ratings/poster";
@@ -452,6 +453,7 @@ export function UserRatings({
                       ? "bg-ink text-canvas"
                       : "text-ink-muted hover:bg-elevated hover:text-ink"
                   }`}
+                  {...chosen(active)}
                 >
                   {t(tab.label)}
                   <span className={`tabular-nums ${active ? "text-canvas/70" : "text-ink-subtle"}`}>

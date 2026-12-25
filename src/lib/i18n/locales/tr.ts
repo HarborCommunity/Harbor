@@ -470,6 +470,7 @@ const tr: Record<string, string> = {
   ...discoverWords,
   ...playerWords,
   ...pickerWords,
+  ...awardWords,
   ...sourceFailure,
 };
 
@@ -478,3 +479,4 @@ import videoCast from "./tr/video-cast";
 import castStudio from "./tr/cast-studio";
 import externalAudio from "./tr/external-audio";
 import themeHarbor from "./tr/theme-harbor";
+import awardWords from "./tr/award-words";

@@ -1,4 +1,5 @@
 import { effectiveTmdbLanguage, get } from "./tmdb-client";
+import type { TmdbSeason } from "./tmdb-season";
 import { loadStoredSettings } from "../../settings/load";
 import { tmdbBackdropUrl, tmdbPosterThumbUrl } from "./tmdb-image-rungs";
 import {
@@ -88,18 +89,6 @@ type TvDetail = {
   seasons?: Array<{ season_number?: number; air_date?: string | null }>;
 };
 
-type SeasonDetail = {
-  episodes?: Array<{
-    season_number?: number;
-    episode_number?: number;
-    name?: string;
-    air_date?: string | null;
-    still_path?: string | null;
-    overview?: string;
-    vote_average?: number;
-  }>;
-};
-
 export async function tmdbTvPoster(key: string, tvId: number): Promise<string | null> {
   const tv = await get<TvDetail>(key, `tv/${tvId}`);
   return tv ? poster(tv.poster_path) : null;
@@ -131,7 +120,7 @@ export async function tmdbTvUpcoming(
   }
   const episodes: TmdbUpcomingEpisode[] = [];
   for (const season of seasons) {
-    const sd = await get<SeasonDetail>(key, `tv/${tvId}/season/${season}`);
+    const sd = await get<TmdbSeason>(key, `tv/${tvId}/season/${season}`);
     for (const ep of sd?.episodes ?? []) {
       const date = (ep.air_date ?? "").slice(0, 10);
       if (!date || !inWindow(date) || typeof ep.episode_number !== "number") continue;

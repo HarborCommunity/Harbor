@@ -1,4 +1,5 @@
 import { ArrowUpRight, Trophy, X } from "lucide-react";
+import { chosen } from "@/lib/chosen";
 import { Search } from "@/components/icons/search-icon";
 import { useMemo, useRef, useState } from "react";
 import { BackToTop } from "@/components/back-to-top";
@@ -251,6 +252,7 @@ function YearChip({
         background: active ? tint : "transparent",
         border: active ? `1px solid ${tint}` : "1px solid var(--color-edge-soft)",
       }}
+      {...chosen(active)}
     >
       {children}
     </button>

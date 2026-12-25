@@ -7,6 +7,7 @@ import {
   Star,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { chosen } from "@/lib/chosen";
 import {
   applyCalendarFilter,
   groupByDate,
@@ -420,6 +421,7 @@ export function CalendarView({
                           ? "bg-ink text-canvas"
                           : "border border-edge-soft text-ink-muted hover:border-edge hover:text-ink"
                       }`}
+                      {...chosen(active)}
                     >
                       {t(f.label)}
                       <span
@@ -469,6 +471,7 @@ export function CalendarView({
                           ? "bg-ink text-canvas"
                           : "border border-edge-soft text-ink-muted hover:border-edge hover:text-ink"
                       }`}
+                      {...chosen(active)}
                     >
                       {t(f.label)}
                       <span

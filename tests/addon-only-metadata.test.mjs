@@ -4,6 +4,7 @@ import vm from "node:vm";
 import test from "node:test";
 import ts from "typescript";
 import { recentFailures } from "../src/lib/recent-failures.ts";
+import * as tmdbSeason from "../src/lib/providers/tmdb/tmdb-season.ts";
 
 function load(file, dependencies, globals = {}) {
   const module = { exports: {} };
@@ -185,6 +186,7 @@ test("addon-only mode allows a configured TMDB key but blocks an empty one", asy
     "@/lib/safe-fetch": { safeFetch: unexpected },
     "@/lib/request-scheduler": { createRequestScheduler: () => ({ schedule: unexpected }) },
     "./refused-key": { noteTmdbAnswer() {} },
+    "./tmdb-season": tmdbSeason,
     "./tmdb-catalog-cache": {
       createCatalogCache: () => ({ get: unexpected }),
       isCatalogPath: unexpected,
@@ -305,6 +307,7 @@ test("a cancelled queued TMDB search does not send a request or cancel a repeat 
         }),
       },
       "./refused-key": { noteTmdbAnswer() {} },
+      "./tmdb-season": tmdbSeason,
       "./tmdb-catalog-cache": { createCatalogCache: () => ({}) },
       "@/lib/cache": {},
       "@/lib/media-cache": {},
@@ -537,6 +540,7 @@ test("a configured TMDB key reaches the network in addon-only mode", async () =>
         createRequestScheduler: () => ({ schedule: (_key, work) => work() }),
       },
       "./refused-key": { noteTmdbAnswer() {} },
+      "./tmdb-season": tmdbSeason,
       "./tmdb-catalog-cache": { createCatalogCache: () => ({}), isCatalogPath: () => false },
       "@/lib/cache": { lruSet() {} },
       "@/lib/media-cache": { cachedMedia: (_kind, _key, work) => work() },

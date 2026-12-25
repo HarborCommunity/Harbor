@@ -1,5 +1,6 @@
 import { Bookmark, RefreshCw } from "lucide-react";
 import { memo, useCallback, type RefObject } from "react";
+import { chosen } from "@/lib/chosen";
 import { type Meta } from "@/lib/cinemeta";
 import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
@@ -52,6 +53,7 @@ export function TabBtn({
       className={`relative -mb-px flex items-center gap-2 px-4 pb-3 pt-2 text-[13.5px] font-semibold transition-colors ${
         active ? "text-ink" : "text-ink-muted hover:text-ink"
       }`}
+      {...chosen(active)}
     >
       {children}
       <span
@@ -146,6 +148,7 @@ export function FilterPill({
       className={`rounded-full px-3.5 py-1.5 text-[12.5px] font-semibold transition-colors ${
         active ? "bg-ink text-canvas" : "text-ink-muted hover:bg-raised hover:text-ink"
       }`}
+      {...chosen(active)}
     >
       {children}
     </button>
@@ -245,6 +248,7 @@ export function SortControl() {
               ? "bg-ink text-canvas"
               : "text-ink-muted hover:bg-raised hover:text-ink"
           }`}
+          {...chosen(settings.librarySort === key)}
         >
           {label}
         </button>

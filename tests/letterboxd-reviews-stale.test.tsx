@@ -6,6 +6,7 @@ import * as React from "react";
 import * as jsxRuntime from "react/jsx-runtime";
 import { createRoot } from "react-dom/client";
 import ts from "typescript";
+import * as chosenParts from "../src/lib/chosen.ts";
 
 type Result = {
   reviews: { text: string; author: string; url: string; lang: string; rating: null; date: null }[];
@@ -75,6 +76,7 @@ test("a slow answer for an earlier request never replaces the latest one's revie
       fetchLetterboxdFriendsReviews: async () => [],
     },
     "@/lib/window": { openUrl: () => {} },
+    "@/lib/chosen": chosenParts,
     "@/lib/i18n": { useT: () => (text: string) => text, useUiLanguage: () => "en", LANGUAGES: [] },
     "@/lib/settings": { useSettings: () => ({ settings: { blurComments: false } }) },
     "./review-translation": {

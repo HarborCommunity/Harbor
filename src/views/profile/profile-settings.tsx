@@ -12,6 +12,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { chosen } from "@/lib/chosen";
 import { socialPatch } from "@/lib/social/client";
 import {
   CARD_MAX_BYTES,
@@ -564,6 +565,7 @@ export function ProfileSettings({
                 className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors ${
                   on ? "bg-raised text-ink ring-1 ring-edge" : "text-ink-muted hover:bg-elevated/70"
                 }`}
+                {...chosen(on)}
               >
                 <Icon size={15} strokeWidth={1.9} />
                 {t(label)}
@@ -585,6 +587,7 @@ export function ProfileSettings({
                       ? "bg-raised text-ink shadow-[inset_0_0_0_1px_var(--color-edge)]"
                       : "text-ink-muted hover:bg-elevated/70 hover:text-ink"
                   }`}
+                  {...chosen(isActive)}
                 >
                   <span
                     className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors ${

@@ -4,6 +4,7 @@ import * as React from "react";
 import { JSDOM } from "jsdom";
 import { createRoot } from "react-dom/client";
 import { evaluateModule } from "./helpers/module-dom.ts";
+import * as chosenParts from "../src/lib/chosen.ts";
 
 // The numbered rows of Movies and Shows (`variant: "rank"`) and of the service pages: Harbor's
 // number card while Harbor rows are on, TopRankCard exactly as before otherwise.
@@ -153,6 +154,7 @@ function serviceView(file = "src/views/service.tsx", bucket) {
       useSettings: () => ({ settings: { posterScale: 1, region: "US", tmdbKey: "k" } }),
     },
     "@/lib/view": { useScrollMemory: empty },
+    "@/lib/chosen": chosenParts,
     "@/lib/i18n": { useT: () => (key, vars) => (vars ? `${key}|${vars.name}` : key) },
     ...harborMocks,
   }).ServiceView;

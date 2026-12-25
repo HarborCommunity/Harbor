@@ -469,6 +469,7 @@ const ko: Record<string, string> = {
   ...discoverWords,
   ...playerWords,
   ...pickerWords,
+  ...awardWords,
   ...sourceFailure,
 };
 
@@ -477,3 +478,4 @@ import videoCast from "./ko/video-cast";
 import castStudio from "./ko/cast-studio";
 import externalAudio from "./ko/external-audio";
 import themeHarbor from "./ko/theme-harbor";
+import awardWords from "./ko/award-words";

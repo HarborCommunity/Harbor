@@ -1,5 +1,6 @@
 import { ArrowUpRight, Check, Loader2, Plus, Star } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { chosen } from "@/lib/chosen";
 import stremioAddonsLogo from "@/assets/stremio-addons-net.png";
 import { ArrowedScrollRow } from "@/components/arrowed-scroll-row";
 import {
@@ -161,6 +162,7 @@ function TabBar({ value, onChange }: { value: SortMode; onChange: (v: SortMode) 
             className={`h-8 rounded-full px-3 text-[12px] font-semibold transition-[color,background-color,transform] active:scale-95 motion-reduce:active:scale-100 ${
               active ? "bg-ink text-canvas" : "text-ink-muted hover:text-ink"
             }`}
+            {...chosen(active)}
           >
             {translate(t.label)}
           </button>

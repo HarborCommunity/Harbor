@@ -4,6 +4,7 @@ import { JSDOM, VirtualConsole } from "jsdom";
 import * as React from "react";
 import { act } from "react";
 import type { Root } from "react-dom/client";
+import { chosen } from "../src/lib/chosen.ts";
 import { pass, stopPage } from "./helpers/flaky-service.ts";
 
 const pageErrors: unknown[] = [];
@@ -185,6 +186,65 @@ test("the last tab lets the keys go on to what stands beside the row", async () 
   await show(<Tabs own tools />);
   document.getElementById("tab-2")!.focus();
   assert.equal(press("ArrowRight"), "tools");
+});
+
+/** Three tabs, one of them in a box of its own, with something above and below them. */
+const ChoiceRow = ({ on, tab, above = true }: { on: string; tab: boolean; above?: boolean }) => {
+  const told = (id: string) =>
+    tab ? { role: "tab" as const, "aria-selected": id === on } : chosen(id === on);
+  return (
+    <>
+      {above && <button id="above" data-at="0 0 100 40" />}
+      <div>
+        <button id="discover" {...told("discover")} data-at="0 100 100 40" />
+        <div>
+          <button id="browse" {...told("browse")} data-at="200 100 100 40" />
+        </div>
+        <button id="installed" {...told("installed")} data-at="400 100 100 40" />
+      </div>
+      <div>
+        <button id="newest" {...chosen(false)} data-at="0 200 100 40" />
+        <button id="best" {...chosen(true)} data-at="200 200 100 40" />
+      </div>
+      <button id="below" data-at="0 300 100 40" />
+    </>
+  );
+};
+
+for (const tab of [true, false]) {
+  test(`the keys come to a row of choices at the chosen one (${tab ? "tab" : "button"})`, async () => {
+    await show(<ChoiceRow on="installed" tab={tab} />);
+    document.getElementById("above")!.focus();
+    assert.equal(press("ArrowDown"), "installed");
+    assert.equal(press("ArrowLeft"), "browse");
+    assert.equal(press("ArrowDown"), "best");
+    assert.equal(press("ArrowDown"), "below");
+    assert.equal(press("ArrowUp"), "best");
+    assert.equal(press("ArrowUp"), "installed");
+  });
+}
+
+test("a page that begins with a row of choices begins at the chosen one", async () => {
+  await show(<ChoiceRow on="browse" tab={false} above={false} />);
+  assert.equal(press("ArrowDown"), "browse");
+});
+
+test("inside a row in two lines the keys go down to the second one", async () => {
+  await show(
+    <div>
+      <button id="one" {...chosen(true)} data-at="0 0 100 40" />
+      <button id="two" {...chosen(false)} data-at="200 0 100 40" />
+      <button id="three" {...chosen(false)} data-at="200 100 100 40" />
+    </div>,
+  );
+  document.getElementById("two")!.focus();
+  assert.equal(press("ArrowDown"), "three");
+});
+
+test("without a chosen one the keys come to the nearest", async () => {
+  await show(<ChoiceRow on="" tab={false} />);
+  document.getElementById("above")!.focus();
+  assert.equal(press("ArrowDown"), "discover");
 });
 
 for (const role of ["tabpanel", "region", "group"]) {

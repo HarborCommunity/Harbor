@@ -510,6 +510,7 @@ const fr: Record<string, string> = {
   ...discoverWords,
   ...playerWords,
   ...pickerWords,
+  ...awardWords,
   ...sourceFailure,
 };
 
@@ -518,3 +519,4 @@ import videoCast from "./fr/video-cast";
 import castStudio from "./fr/cast-studio";
 import externalAudio from "./fr/external-audio";
 import themeHarbor from "./fr/theme-harbor";
+import awardWords from "./fr/award-words";
