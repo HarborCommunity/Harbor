@@ -17,7 +17,10 @@ function picture(at: (x: number, y: number) => Color | undefined): Uint8ClampedA
   return data;
 }
 const look = (at: (x: number, y: number) => Color | undefined) => measureLogo(picture(at), W, H);
-const plain = (...color: Color) => look(() => color)?.repair;
+/** Letters, so there is clear room between them. */
+const letters = (at: (x: number, y: number) => Color | undefined) =>
+  look((x, y) => (y % 8 === 7 ? undefined : at(x, y)));
+const plain = (...color: Color) => letters(() => color)?.repair;
 
 test("the drawing is found inside the empty room around it", () => {
   const found = look((x, y) =>
@@ -46,13 +49,13 @@ test("what can be read keeps its colors", () => {
   assert.equal(plain(255, 255, 255), undefined);
   assert.equal(plain(200, 0, 18), undefined, "a strong red, like Jaws");
   assert.equal(plain(0, 130, 60), undefined, "a green, like The Santa Clause");
-  const outlined = look((x) => (x % 5 < 2 ? [240, 240, 240] : [30, 28, 32]));
+  const outlined = letters((x) => (x % 5 < 2 ? [240, 240, 240] : [30, 28, 32]));
   assert.equal(outlined?.repair, undefined, "dark letters with a light line, like South Park");
 });
 
 test("a dark logo keeps its color and becomes lighter", () => {
   const lighter = (at: (x: number, y: number) => Color | undefined) => {
-    const repair = look(at)?.repair;
+    const repair = letters(at)?.repair;
     assert.ok(typeof repair === "number" && repair > 1 && repair <= 2.6, String(repair));
   };
   lighter(() => [48, 78, 112]); // The Odyssey
@@ -66,7 +69,7 @@ test("a black logo has no color to make lighter and is drawn in white", () => {
 });
 
 test("a black logo with a spot of color gets a light edge", () => {
-  const found = look((x) => (x % 14 === 0 ? [250, 200, 0] : [3, 3, 4]));
+  const found = letters((x) => (x % 14 === 0 ? [250, 200, 0] : [3, 3, 4]));
   assert.equal(found?.repair, "edge");
 });
 
@@ -99,4 +102,13 @@ test("a flat logo grows to half the height, but never wider than its place", () 
   const less = placeLogo(measured({ left: 0.2, right: 0.6, top: 0.4, bottom: 0.6 }), BOX);
   assert.ok(less);
   assert.ok(Math.abs(24.8 * less.scale - 124 * 0.48) < 0.01);
+});
+
+test("a dark logo with a background of its own is left alone, one of black letters is not", () => {
+  const word = (x: number, y: number) => y === 15 && x > 30 && x < 40;
+  assert.equal(look((x, y) => (word(x, y) ? [240, 240, 240] : [0, 0, 0]))?.repair, undefined);
+  const wide = (x: number, y: number) => y > 10 && y < 14 && x > 5 && x < 75;
+  assert.equal(look((x, y) => (wide(x, y) ? [240, 240, 240] : [0, 0, 0]))?.repair, undefined);
+  const touchesAllSides = (x: number, y: number) => x % 9 !== 4 || y === 0 || y === H - 1;
+  assert.equal(look((x, y) => (touchesAllSides(x, y) ? [0, 0, 0] : undefined))?.repair, "white");
 });

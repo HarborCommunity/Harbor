@@ -31,6 +31,8 @@ const SEEN = 0.08;
 const ALMOST_ALL_BLACK = 0.2;
 const ONE_COLOR = 0.1;
 const LIGHTEST = 2.6;
+/** So much of its picture is filled when a logo brings its own background, which is what it is read on. */
+const FILLED = 0.97;
 
 type Ink = [r: number, g: number, b: number, alpha: number];
 
@@ -121,7 +123,7 @@ export function measureLogo(
     if (data[i + 3] < INK || seen++ % step) continue;
     ink.push([data[i], data[i + 1], data[i + 2], data[i + 3] / 255]);
   }
-  const repair = repairFor(ink);
+  const repair = count >= FILLED * width * height ? undefined : repairFor(ink);
   return {
     width: natural.width,
     height: natural.height,
