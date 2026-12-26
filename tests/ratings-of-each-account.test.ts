@@ -220,3 +220,17 @@ test("nobody gets the common ratings of the last version when they can be somebo
   assert.deepEqual(keys(), []);
   assert.equal(home.state.sent.length, length);
 });
+
+test("a rating that was removed on another device does not come back from this one", async (t) => {
+  const home = twoPeople(t);
+  await rate(target, 8, { review: "Gone." });
+  await rate(other, 7);
+  home.state.answers = false;
+  await assert.rejects(rate(third, 6));
+  home.state.answers = true;
+  home.forget("anna", target.itemKey);
+  const { length } = home.state.sent;
+  await harborRuns(t);
+  assert.deepEqual(keys().sort(), [other.itemKey, third.itemKey].sort());
+  assert.equal(home.state.sent.length, length + 1, "only the one that never arrived is sent");
+});

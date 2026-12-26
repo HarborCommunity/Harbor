@@ -7,7 +7,7 @@ export function trackerRemovalMessage(t: Translate, title: string, tracker: stri
   const name = title || t("Untitled");
   // Simkl's only removal is from the whole library, watched history and rating included.
   if (tracker === "Simkl")
-    return `${t("Remove from Simkl?")} ${t("Simkl has no way to take a title only off your list. This also deletes its watched history and your rating on Simkl.")}`;
+    return `${t("Remove {title} from {tracker}? This clears your saved progress.", { title: name, tracker })} ${t("Simkl has no way to take a title only off your list. This also deletes its watched history and your rating on Simkl.")}`;
   const question =
     tracker === "AniList"
       ? t(

@@ -1,4 +1,6 @@
 import { getUserAddonsRaw, setUserAddonsRaw, type Addon } from "@/lib/addons";
+import { stremioProfileId } from "@/lib/active-profile-id";
+import { stremioAccountId } from "@/lib/cw-derived-caches";
 import { durableSetItem } from "@/lib/durable-store";
 
 const BACKUP_KEY = "harbor.addonOrderBackups";
@@ -7,7 +9,14 @@ const MAX_BACKUPS = 5;
 
 export type ReorderInvalid = "empty" | "length" | "null-item" | "url-multiset" | "item-identity";
 
-export type AddonOrderBackup = { at: number; urls: string[]; names: string[]; items?: Addon[] };
+export type AddonOrderBackup = {
+  at: number;
+  urls: string[];
+  names: string[];
+  items?: Addon[];
+  /** The Stremio account it is of. Copies of earlier versions do not say it. */
+  account?: string;
+};
 
 export type SaveStep = "checking" | "saving" | "verifying";
 
@@ -130,7 +139,15 @@ export function moveItem<T>(list: T[], from: number, to: number): T[] {
   return next;
 }
 
+const accountHere = () => stremioAccountId(stremioProfileId()) ?? undefined;
+
+/** The copies of the account that is signed in. */
 export function loadBackups(): AddonOrderBackup[] {
+  const account = accountHere();
+  return allBackups().filter((backup) => !backup.account || backup.account === account);
+}
+
+function allBackups(): AddonOrderBackup[] {
   try {
     const raw = localStorage.getItem(BACKUP_KEY);
     if (!raw) return [];
@@ -161,11 +178,17 @@ export function pushBackup(items: Addon[]): void {
     urls: items.map((i) => i.transportUrl),
     names: items.map((i) => i.manifest?.name ?? hostOf(i.transportUrl)),
     items: clone,
+    account: accountHere(),
   };
+  const own = loadBackups().slice(0, MAX_BACKUPS - 1);
+  const others = allBackups().filter(
+    (backup) => backup.account && backup.account !== snapshot.account,
+  );
   const slim: AddonOrderBackup = { ...snapshot, items: undefined };
   const attempts = [
-    [snapshot, ...loadBackups()].slice(0, MAX_BACKUPS),
-    [slim, ...loadBackups()].slice(0, MAX_BACKUPS),
+    [snapshot, ...own, ...others],
+    [slim, ...own, ...others],
+    [slim, ...own],
     [slim],
   ];
   for (const list of attempts) {

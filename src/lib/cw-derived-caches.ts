@@ -15,7 +15,7 @@ import { privateCwProfileId } from "@/lib/cw-profile";
  * An older Harbor stored a placeholder `stremio:<key prefix>` id when the user
  * lookup failed. It counts as an owner here, since the session is still one account's.
  */
-function stremioAccountId(profileId: string): string | null {
+export function stremioAccountId(profileId: string): string | null {
   try {
     const raw = localStorage.getItem(`harbor.auth.${profileId}`);
     return raw ? (JSON.parse(raw)?.user?._id ?? null) : null;

@@ -91,15 +91,16 @@ function read(): RatingMap {
   const held = memoryFallback.get(key);
   if (held) return { ...held };
   try {
-    const raw =
-      localStorage.getItem(key) ?? (mayTakeOldList() ? localStorage.getItem(oldListKey()) : null);
+    const own = localStorage.getItem(key);
+    const raw = own ?? (mayTakeOldList() ? localStorage.getItem(oldListKey()) : null);
     if (!raw) return {};
     const obj = JSON.parse(raw) as unknown;
     if (!obj || typeof obj !== "object") return {};
     const out: RatingMap = {};
     for (const [k, v] of Object.entries(obj as Record<string, unknown>)) {
       const r = coerce(v);
-      if (r) out[k] = r;
+      // The old list does not say what the account has got.
+      if (r) out[k] = own === null ? { ...r, unsent: r.unsent ?? true } : r;
     }
     return out;
   } catch {
@@ -198,13 +199,19 @@ export function removeRatingLocal(itemKey: string): void {
   write(map);
 }
 
-/** The account's copy wins, except over a later change of this PC that it has not got yet. */
+/**
+ * The account's copy wins, except over a later change of this PC that it has not got yet. What the
+ * account had and has no more was removed on another device, unless it lost everything at once.
+ */
 export function mergeServerRatings(list: MyRating[]): { toSend: MyRating[] } {
   const local = read();
   const server = new Map(list.map((r) => [r.itemKey, r]));
   const toSend: MyRating[] = [];
+  const known = Object.values(local).filter((r) => !r.unsent);
+  const lost = list.length === 0 && known.length > 1;
   for (const mine of Object.values(local)) {
     const theirs = server.get(mine.itemKey);
+    if (!theirs && !mine.unsent && !lost) continue;
     if (theirs && !(mine.unsent && mine.updatedAt > theirs.updatedAt)) continue;
     const { review, spoiler } = (mine.unsent === "score" && theirs) || mine;
     toSend.push({ ...mine, review, spoiler, unsent: mine.unsent ?? true });

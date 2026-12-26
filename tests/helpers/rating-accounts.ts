@@ -92,6 +92,8 @@ function ratingServer(t?: TestContext) {
   return {
     state,
     keep,
+    /** The person took it back on another device. */
+    forget: (who: string, itemKey: string) => of(who).delete(itemKey),
     /** Score, review and spoiler mark, as the account has them. */
     account: (who: string, itemKey = target.itemKey) => {
       const row = of(who).get(itemKey);
