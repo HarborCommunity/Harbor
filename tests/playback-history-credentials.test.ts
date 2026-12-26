@@ -515,7 +515,10 @@ test("a redacted source returns to its live session or opens the picker with its
   };
   assert.equal(
     history.recordActualPlayback(
-      actualPlaybackSnapshot(src, snapshot, 45, { id: "return", actor })!,
+      actualPlaybackSnapshot(src, snapshot, 45, { id: "return", actor }, Date.now(), {
+        off: true,
+        updatedAt: Date.now(),
+      })!,
     ),
     true,
   );

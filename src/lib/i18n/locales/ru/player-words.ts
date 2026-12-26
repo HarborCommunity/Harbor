@@ -1,4 +1,6 @@
 const playerWords: Record<string, string> = {
+  "Picture subtitles need a paired computer.":
+    "Для графических субтитров нужен сопряжённый компьютер.",
   "Show time left": "Показать оставшееся время",
   "Show total length": "Показать общую длительность",
   "Auto pre-download next episode": "Заранее загружать следующую серию",

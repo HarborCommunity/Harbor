@@ -154,7 +154,7 @@ function parseAssTime(s: string): number {
   return toSec(m[1], m[2], m[3], (m[4] + "00").slice(0, 3));
 }
 
-function stripAssTags(s: string): string {
+export function stripAssTags(s: string): string {
   return s
     .replace(/\{[^}]*\}/g, "")
     .replace(/\\N/g, "\n")
@@ -163,7 +163,7 @@ function stripAssTags(s: string): string {
     .trim();
 }
 
-function cleanInline(s: string): string {
+export function cleanInline(s: string): string {
   return s
     .replace(/<[^>]+>/g, "")
     .replace(/\{[^}]*\}/g, "")

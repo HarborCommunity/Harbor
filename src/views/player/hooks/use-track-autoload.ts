@@ -985,6 +985,7 @@ export function useTrackAutoload(params: {
       return;
     }
 
+    if (snap.discoveringCaptions) return;
     if (snap.subtitleTracks.length === 0 && !snap.firstFrameReady) return;
     if (embeddedRestoreRef.current === src.url) return;
     const want = rememberedSession?.subtitle
@@ -1017,7 +1018,7 @@ export function useTrackAutoload(params: {
     snap.firstFrameReady,
     bridgeRef,
     subRestoreTick,
-    snap.firstFrameReady,
+    snap.discoveringCaptions,
     settings.subsourceApiKey,
     settings.subdlApiKey,
     rememberedSession,
@@ -1028,7 +1029,8 @@ export function useTrackAutoload(params: {
     bridgeRef.current?.setAudioDevice?.(settings.audioDevice);
   }, [engine, settings.audioDevice, bridgeRef]);
   useEffect(() => {
-    const subIdSig = subtitleAutoSelectionSignature(snap.subtitleTracks);
+    const subIdSig =
+      subtitleAutoSelectionSignature(snap.subtitleTracks) + (snap.discoveringCaptions ? "|pending" : "");
     const audioIdSig = JSON.stringify(
       snap.audioTracks.map((track) => [playbackAudioChoice(track), track.label, track.default]),
     );
@@ -1082,6 +1084,7 @@ export function useTrackAutoload(params: {
       // Native preload already selected embedded tracks. Keep late external
       // choices and fallback selection off the first-frame critical path.
       snap.firstFrameReady &&
+      !(settings.preferEmbeddedSubs && snap.discoveringCaptions) &&
       bridgeRef.current?.canAutoSelectSubtitle?.() !== false &&
       !rememberedSubAppliesToStream(
         readRememberedSub(subtitleMediaKey(src.meta.id, src.episode?.season, src.episode?.episode)),
@@ -1147,6 +1150,7 @@ export function useTrackAutoload(params: {
     snap.subtitleTracks,
     snap.rate,
     snap.firstFrameReady,
+    snap.discoveringCaptions,
     settings,
     rememberedAudio,
     rememberedSession,

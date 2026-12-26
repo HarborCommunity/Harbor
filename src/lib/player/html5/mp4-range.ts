@@ -54,3 +54,27 @@ export async function fetchMp4Range(
     void reader.cancel().catch(() => {});
   }
 }
+
+export async function movieIndex(
+  size: number,
+  range: (start: number, end: number, index: boolean) => Promise<Uint8Array>,
+) {
+  // Skip the media payload even when the index lives at EOF.
+  let offset = 0;
+  for (let i = 0; i < 32 && offset + 8 <= size; i++) {
+    const box = await range(offset, Math.min(size, offset + 16), true);
+    const view = new DataView(box.buffer, box.byteOffset, box.byteLength);
+    const length = view.getUint32(0),
+      type = view.getUint32(4);
+    const n = length === 1 ? Number(view.getBigUint64(8)) : length;
+    if (n < 8 || !Number.isSafeInteger(n) || n > size - offset) throw Error("Invalid MP4 box");
+    if (type === 0x6d6f6f76) {
+      // moov
+      if (length === 1) throw Error("Invalid MP4 box");
+      const moov = await range(offset, offset + n, true);
+      return { moov, offset, n };
+    }
+    offset += n;
+  }
+  throw Error("Missing MP4 index");
+}

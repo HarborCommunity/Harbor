@@ -26,6 +26,7 @@ type RawAddonSub = ProviderSubtitleFlags & {
   m?: string;
   subtitleFileName?: string;
   SubFormat?: string;
+  encoding?: string;
   fps?: number | string;
   fpsMilli?: number;
   author?: string;
@@ -299,6 +300,7 @@ export async function searchAddons(
         label: s.label?.trim() || undefined,
         source: "addon",
         format: (s.SubFormat?.toLowerCase() as SubResult["format"]) || undefined,
+        encoding: typeof s.encoding === "string" ? s.encoding.trim() || undefined : undefined,
         release: subtitleRowRelease(s),
         fps: subtitleFpsFromMetadata(subtitleRowFps(s), s.m),
         author: s.author?.trim() || s.uploader?.trim() || undefined,

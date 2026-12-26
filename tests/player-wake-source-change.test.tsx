@@ -20,7 +20,14 @@ test("waking reconnects what was playing, unless another source was picked meanw
   t.mock.timers.enable({ apis: ["setTimeout", "setInterval", "Date"] });
   Object.assign(dom.window, { setInterval, setTimeout, clearInterval, clearTimeout });
   const loads: string[] = [];
-  const bridgeRef = { current: { load: async (o: { url: string }) => void loads.push(o.url) } };
+  const bridgeRef = {
+    current: {
+      load: async (o: { url: string; reconnect?: boolean }) => {
+        assert.equal(o.reconnect, true);
+        loads.push(o.url);
+      },
+    },
+  };
   const activeUrlRef = { current: "https://a.test/one.mkv" as string | null };
   const loadStateRef = { current: { token: 1, switching: false } };
   const src = { url: "https://a.test/one.mkv", meta: { id: "tt1" } };

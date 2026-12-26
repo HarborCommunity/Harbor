@@ -23,6 +23,7 @@ function controls(params: Record<string, unknown>) {
     "@/lib/player-prefs": { writePlayerPrefs: noop },
     "@/lib/subtitles/subtitle-memory": {},
     "@/lib/player/imported-subs": {},
+    "@/lib/player/subtitle-selection": {},
     "@/lib/subtitles/selected-subtitle-cache": {},
     "@/lib/media-session": { notifyMediaSeeked: noop },
     "@/lib/playback-history": {},

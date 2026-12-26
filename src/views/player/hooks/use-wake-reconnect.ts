@@ -58,6 +58,7 @@ export function useWakeReconnect(params: {
       const url = activeUrlRef?.current ?? s.url;
       void b.load({
         url,
+        reconnect: true,
         subtitles: s.subtitles,
         notWebReady: s.notWebReady,
         isLive: live,

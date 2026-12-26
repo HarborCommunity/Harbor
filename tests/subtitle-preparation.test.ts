@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 // @ts-expect-error Node test types are intentionally outside the browser-only tsconfig.
 import test from "node:test";
-import { strToU8, zipSync } from "fflate";
+import { gzipSync, strToU8, zipSync } from "fflate";
 import {
   extractSafeSubtitleEntries,
   prepareRankedSubtitleCandidates,
@@ -409,4 +409,37 @@ test("a folder that cannot be created keeps the system's reason in the player lo
   const detail = subtitleFailureDetail(error);
   assert.match(detail, /because of: Permission denied \(os error 13\)$/);
   assert.doesNotMatch(detail, /path:|harbor-subs/);
+});
+
+test("a manual pick accepts one forced line or a long credit without relaxing automatic checks", async () => {
+  for (const text of [srtOf([[1, 2]]), srtOf([[1, 2], [4, 184]])]) {
+    await assert.rejects(prepareText(text), (e: unknown) => reasonOf(e) === "invalid-cues");
+    const result = await prepareSubtitleBytes(
+      "https://subs.example/forced.srt",
+      strToU8(text),
+      { explicitSelection: true },
+      { createPlayable: playable },
+    );
+    assert.equal(result.cues[0].text, "Line 1");
+  }
+  await assert.rejects(
+    prepareSubtitleBytes("forced.srt", strToU8(srtOf([[1, 14400]])), { explicitSelection: true }),
+    (e: unknown) => reasonOf(e) === "invalid-cues",
+  );
+});
+
+test("raw gzip subtitles respect the inflated size even with a forged trailer", async () => {
+  const file = gzipSync(strToU8(english));
+  const prepare = (bytes: Uint8Array, subtitleFileBytes = 1024) =>
+    prepareSubtitleBytes("file.srt.gz", bytes, {}, {
+      createPlayable: playable,
+      limits: { subtitleFileBytes },
+    });
+  const result = await prepare(file);
+  assert.equal(result.text, english);
+  assert.equal(result.archive, true);
+  await assert.rejects(prepare(file, 24), (e: unknown) => reasonOf(e) === "subtitle-limit");
+  await assert.rejects(prepare(gzipSync(file)), (e: unknown) => reasonOf(e) === "nested-archive");
+  file.fill(0, -4);
+  await assert.rejects(prepare(file), (e: unknown) => reasonOf(e) === "invalid-archive");
 });

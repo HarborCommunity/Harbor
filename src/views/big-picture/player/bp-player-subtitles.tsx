@@ -28,6 +28,7 @@ import type { TrackInfo } from "@/lib/player/bridge";
 import { externalMpvEnabled } from "@/lib/player/external-mpv";
 import { hasImportedSubTitle, markImportedSub, useImportedSubs } from "@/lib/player/imported-subs";
 import { setSecondarySub } from "@/lib/player/secondary-sub";
+import { canBeSecondarySub } from "@/lib/player/sub-format";
 import { isWeb } from "@/lib/platform";
 import { CaptionProcessing } from "@/components/device-center";
 import { useSettings } from "@/lib/settings";
@@ -303,11 +304,13 @@ export function BpPlayerSubtitles(props: BpPlayerSubtitlesProps) {
                     onPress={() => search.refresh()}
                   />
                 )}
-                <Chip
-                  label={t("Load file")}
-                  icon={<FolderOpen size={19} strokeWidth={2.2} />}
-                  onPress={() => void loadLocal()}
-                />
+                {!isWeb() && (
+                  <Chip
+                    label={t("Load file")}
+                    icon={<FolderOpen size={19} strokeWidth={2.2} />}
+                    onPress={() => void loadLocal()}
+                  />
+                )}
               </Row>
               {localError && <p className={NOTE}>{localError}</p>}
               {better && (
@@ -366,14 +369,16 @@ export function BpPlayerSubtitles(props: BpPlayerSubtitlesProps) {
                         seed={on}
                         onPress={() => onSelect(track.id)}
                         side={
-                          <Chip
-                            label={t("2nd")}
-                            icon={<Languages size={19} strokeWidth={2.2} />}
-                            on={track.id === secondary?.id}
-                            onPress={() =>
-                              pickSecondary(track.id === secondary?.id ? null : track.id)
-                            }
-                          />
+                          !on && canBeSecondarySub(track) && (
+                            <Chip
+                              label={t("2nd")}
+                              icon={<Languages size={19} strokeWidth={2.2} />}
+                              on={track.id === secondary?.id}
+                              onPress={() =>
+                                pickSecondary(track.id === secondary?.id ? null : track.id)
+                              }
+                            />
+                          )
                         }
                       />
                     );
@@ -382,7 +387,9 @@ export function BpPlayerSubtitles(props: BpPlayerSubtitlesProps) {
               ))}
               {visible.length === 0 && !externalMpv && (
                 <p className={NOTE}>
-                  {t("No tracks match these filters. Try toggling HI/SDH or Forced.")}
+                  {props.pictureSubtitlesOnly && !tracks.length
+                    ? t("Picture subtitles need a paired computer.")
+                    : t("No tracks match these filters. Try toggling HI/SDH or Forced.")}
                 </p>
               )}
               {hidden.length > 0 && (

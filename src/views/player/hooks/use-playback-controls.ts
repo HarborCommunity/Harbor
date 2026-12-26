@@ -1,3 +1,4 @@
+import { selectManualSubtitle } from "@/lib/player/subtitle-selection";
 import { useCallback, useEffect, useRef, type RefObject } from "react";
 import type { CastDeviceInfo } from "@/lib/cast";
 import type { PlayerBridge, PlayerSnapshot, TrackInfo } from "@/lib/player/bridge";
@@ -198,14 +199,9 @@ export function usePlaybackControls(params: {
     const idx = subs.findIndex((t) => t.selected);
     const stops = subs.length + 1;
     const next = ((idx + 1 + direction + stops) % stops) - 1;
-    if (next === -1) {
-      bridgeRef.current?.setSubtitleTrack(null);
-      rememberSubChoice(null);
-      return null;
-    }
-    bridgeRef.current?.setSubtitleTrack(subs[next].id);
-    rememberSubChoice(subs[next]);
-    return subs[next];
+    const track = subs[next] ?? null;
+    selectManualSubtitle(bridgeRef.current, subs, track?.id ?? null, rememberSubChoice);
+    return track;
   };
 
   const playPauseToggle = () => {

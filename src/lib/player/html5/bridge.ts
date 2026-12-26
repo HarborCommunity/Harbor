@@ -1,4 +1,5 @@
-import { isWebOsTv } from "@/lib/platform";
+import { CaptionWindow, discoverCaptions } from "./embedded-captions";
+import { isWeb, isWebOsTv } from "@/lib/platform";
 import { deviceOptions, processors, subscribeDevices } from "@/lib/devices/network";
 import {
   startStream,
@@ -90,16 +91,18 @@ export function createHtml5Bridge(): PlayerBridge {
   let audioProbeDone = false;
   let audioProbeFrom: number | null = null;
   const subTracks: SubTrack[] = [];
+  let captionProbe: AbortController | undefined;
   let activeSubId: string | null = null;
   let secondarySubId: string | null = null;
   let subDelaySec = 0;
   let hideSdh = false;
   let cueTickerRaf: number | null = null;
-  let lastCueId = "";
+  let lastCueId: string | null = null;
   let lastSecondRaw: string | null = null;
   let lastSecondText = "";
   let activeTraceId: string | null = null;
   let mediaRevision = 0;
+  let loadedUrl = "";
   let autoplayUnmuteTimer: ReturnType<typeof setTimeout> | null = null;
   const mainSubtitleSelection = new SubtitleSelectionCoordinator();
   const secondarySubtitleSelection = new SubtitleSelectionCoordinator();
@@ -169,6 +172,7 @@ export function createHtml5Bridge(): PlayerBridge {
       snap.firstFrameReady = true;
     }
     if (!hadFirstFrame && snap.firstFrameReady) {
+      if (snap.discoveringCaptions) void probeCaptions();
       markPlaybackTrace(activeTraceId, "first-frame");
       finishPlaybackTrace(activeTraceId, "ready");
       activeTraceId = null;
@@ -208,6 +212,63 @@ export function createHtml5Bridge(): PlayerBridge {
     }));
   };
 
+  async function probeCaptions() {
+    const controller = new AbortController();
+    captionProbe = controller;
+    const timeout = setTimeout(() => controller.abort(), 12000);
+    try {
+      const { tracks, pictures } = await discoverCaptions(sourceUrl, controller.signal);
+      if (controller.signal.aborted) return;
+      snap.pictureSubtitlesOnly = pictures && !tracks.length && !stream;
+      const processorAss = subTracks.filter((t) => t.embeddedIndex != null && !t.bitmap);
+      for (const { samples, forced, ...info } of tracks) {
+        // Keep the processor's styled ASS and burn-in option when already available.
+        const match = processorAss.findIndex(
+          (t) =>
+            t.codec?.toLowerCase() === info.codec &&
+            normalizeLang(t.lang) === normalizeLang(info.lang),
+        );
+        const existing = match < 0 ? undefined : processorAss.splice(match, 1)[0];
+        const track: SubTrack = existing ?? {
+          ...info,
+          external: false,
+          url: "",
+          cues: null,
+          loading: false,
+        };
+        track.default = info.default;
+        track.metadata = { ...track.metadata, forced };
+        if (existing) {
+          if (info.title) track.title = info.title;
+          if (track.ass || track.loading || deviceOptions().burn || deviceOptions().sync) continue;
+        } else subTracks.push(track);
+        track.range = new CaptionWindow(samples, (cues) => {
+          track.cues = cues;
+        });
+      }
+    } catch {
+      // Playback can work even when the origin refuses cross-origin byte ranges.
+    } finally {
+      clearTimeout(timeout);
+      if (captionProbe === controller) {
+        captionProbe = undefined;
+        snap.discoveringCaptions = false;
+        refreshSnapshot();
+      }
+    }
+  }
+
+  function stopCaptionReads(all = false) {
+    for (const track of subTracks) {
+      if (track.range && (all || (track.id !== activeSubId && track.id !== secondarySubId))) {
+        track.range.stop();
+        track.cues = null;
+      }
+    }
+  }
+
+  const onSeeking = () => stopCaptionReads(true);
+
   const readCustomSubtitleTracks = (): TrackInfo[] => {
     return subTracks.map((t) => ({
       id: t.id,
@@ -215,12 +276,13 @@ export function createHtml5Bridge(): PlayerBridge {
       lang: t.lang,
       title: t.title,
       codec: t.codec,
+      default: t.default,
       kind: "subtitle" as const,
       selected: t.id === activeSubId,
       secondary: t.id === secondarySubId,
       external: t.external,
       imported: t.metadata?.imported,
-      prepared: t.metadata?.prepared === true || (t.cues != null && t.cues.length > 0),
+      prepared: t.range != null || t.metadata?.prepared === true || !!t.cues?.length,
       autoSelectionEligible: t.metadata?.autoSelectionEligible,
       url: t.originalUrl ?? t.url,
       originalUrl: t.metadata?.originalUrl ?? t.originalUrl,
@@ -253,15 +315,19 @@ export function createHtml5Bridge(): PlayerBridge {
     }));
   };
 
+  function captionTime() {
+    const local = video && Number.isFinite(video.currentTime) ? video.currentTime : 0;
+    return (processorSeek?.target ?? (stream?.start ?? 0) + local) - subDelaySec;
+  }
+
   const tickCues = () => {
     if (!video) return;
-    const t =
-      (stream?.start ?? 0) +
-      (Number.isFinite(video.currentTime) ? video.currentTime : 0) -
-      subDelaySec;
+    const t = captionTime();
     let changed = false;
     const track = subTracks.find((s) => s.id === activeSubId);
+    void track?.range?.update(t);
     if (!track || !track.cues || stream?.burned === track.id) {
+      lastCueId = null;
       if (snap.subText !== "") {
         snap.subText = "";
         snap.subStartSec = 0;
@@ -283,6 +349,7 @@ export function createHtml5Bridge(): PlayerBridge {
       }
     }
     const second = secondarySubId ? subTracks.find((s) => s.id === secondarySubId) : null;
+    void second?.range?.update(t);
     const secondCue = second?.cues ? findActiveCue(second.cues, t) : null;
     const secondRaw = secondCue?.text ?? "";
     if (secondRaw !== lastSecondRaw) {
@@ -330,17 +397,18 @@ export function createHtml5Bridge(): PlayerBridge {
     tsPlayer = null;
   };
 
-  const disposeSubtitleTracks = () => {
-    for (const track of subTracks) track.cleanup?.();
+  const disposeSubtitleTracks = (keep: SubTrack[] = []) => {
+    for (const track of subTracks) if (!keep.includes(track)) track.cleanup?.();
     subTracks.length = 0;
   };
 
   const ensureLoaded = (
     track: SubTrack,
-    options: { deferred?: PendingSubtitleTranslation } = {},
+    options: { deferred?: PendingSubtitleTranslation; explicitSelection?: boolean } = {},
   ): Promise<boolean> => {
     if (track.bitmap) return Promise.resolve(false);
-    if (track.cues) return Promise.resolve(track.cues.length > 0);
+    if (track.range) return track.range.update(captionTime());
+    if (track.cues?.length) return Promise.resolve(true);
     if (track.loadingPromise) return track.loadingPromise;
     const requestMediaRevision = mediaRevision;
     track.loading = true;
@@ -359,6 +427,7 @@ export function createHtml5Bridge(): PlayerBridge {
         } else if (/^https?:/i.test(track.url)) {
           const prepared = await prepareSubtitle({
             url: track.url,
+            explicitSelection: options.explicitSelection,
             format: track.metadata?.format,
             encoding: track.metadata?.encoding,
             language: track.lang,
@@ -411,7 +480,8 @@ export function createHtml5Bridge(): PlayerBridge {
           if (requestMediaRevision !== mediaRevision || !subTracks.includes(track)) return false;
           track.cues = cues;
         }
-        return track.cues.length > 0;
+        if (!track.cues.length) track.cues = null;
+        return track.cues !== null;
       } catch (e) {
         console.warn("[subtitles] failed to load track", {
           provider: track.metadata?.provider,
@@ -439,7 +509,6 @@ export function createHtml5Bridge(): PlayerBridge {
             metadata: track.metadata,
           });
         }
-        if (requestMediaRevision === mediaRevision && subTracks.includes(track)) track.cues = [];
         return false;
       } finally {
         delete track.loadingPromise;
@@ -507,6 +576,7 @@ export function createHtml5Bridge(): PlayerBridge {
 
   const bind = () => {
     if (!video) return;
+    video.addEventListener("seeking", onSeeking);
     video.addEventListener("loadedmetadata", onLoaded);
     video.addEventListener("loadeddata", onAny);
     video.addEventListener("durationchange", onAny);
@@ -602,6 +672,7 @@ export function createHtml5Bridge(): PlayerBridge {
 
   const unbind = () => {
     if (!video) return;
+    video.removeEventListener("seeking", onSeeking);
     video.removeEventListener("loadedmetadata", onLoaded);
     video.removeEventListener("loadeddata", onAny);
     video.removeEventListener("durationchange", onAny);
@@ -724,7 +795,10 @@ export function createHtml5Bridge(): PlayerBridge {
     if (selectionRequest) {
       let loaded: boolean;
       try {
-        loaded = await ensureLoaded(track, pending ? { deferred: pending } : {});
+        loaded = await ensureLoaded(track, {
+          deferred: pending ?? undefined,
+          explicitSelection: origin !== "automatic",
+        });
       } catch (error) {
         // A deferred translation keeps retrying: drop this attempt's placeholder so
         // the track list does not stack one per attempt.
@@ -758,11 +832,11 @@ export function createHtml5Bridge(): PlayerBridge {
       if (settlement.current) {
         activeSubId = settlement.selectedId;
         selectedCaption();
-        lastCueId = "";
+        lastCueId = null;
       }
       refreshSnapshot();
       tickCues();
-      return loaded;
+      return loaded && settlement.current && settlement.selectedId === id;
     }
     refreshSnapshot();
     return true;
@@ -864,6 +938,7 @@ export function createHtml5Bridge(): PlayerBridge {
       ++revision;
       clearTimeout(timer);
     }
+    onSeeking();
     processorSeek = { target, playing };
     if (mode === "local") {
       finishProcessorSeek(local);
@@ -949,6 +1024,10 @@ export function createHtml5Bridge(): PlayerBridge {
     element.src = url;
   }
   function stopProcessor() {
+    captionProbe?.abort();
+    captionProbe = undefined;
+    snap.discoveringCaptions = false;
+    stopCaptionReads(true);
     releaseDirectSource();
     ++revision;
     allowMse = true;
@@ -1070,6 +1149,7 @@ export function createHtml5Bridge(): PlayerBridge {
       reachable &&
       track &&
       !track.bitmap &&
+      !track.range &&
       options.sync &&
       (!track.alignment || track.alignment.audioIndex !== audioIndex)
     ) {
@@ -1100,7 +1180,7 @@ export function createHtml5Bridge(): PlayerBridge {
         applied = desired;
         current.burned = caption ? track?.id : undefined;
         refreshSnapshot();
-        lastCueId = "";
+        lastCueId = null;
         tickCues();
         return;
       }
@@ -1172,12 +1252,13 @@ export function createHtml5Bridge(): PlayerBridge {
       directRestore = { audio: audio[index], index };
       attachDirectSource(video, sourceUrl);
     }
-    lastCueId = "";
+    lastCueId = null;
     followProcessor();
     if (playing) void video.play().catch(() => {});
     await releaseStream(current);
   }
   function selectedCaption() {
+    stopCaptionReads();
     if (stream) queueChange();
   }
   return {
@@ -1223,6 +1304,12 @@ export function createHtml5Bridge(): PlayerBridge {
     },
     async load(src: PlayerSource) {
       if (!video) return;
+      // A wake reconnect reopens the video while the same provider search stays mounted.
+      const reconnect = src.reconnect && src.url === loadedUrl;
+      const retained = reconnect ? subTracks.filter((t) => t.external && t.cues?.length) : [];
+      const manual = reconnect && !mainSubtitleSelection.canAutoSelect(mediaRevision);
+      loadedUrl = src.url;
+      stopCueTicker();
       stopProcessor();
       mediaRevision += 1;
       mainSubtitleSelection.invalidate();
@@ -1301,21 +1388,24 @@ export function createHtml5Bridge(): PlayerBridge {
         attachDirectSource(video, src.url);
       }
       markPlaybackTrace(activeTraceId, "loadfile-accepted");
-      disposeSubtitleTracks();
-      activeSubId = null;
-      secondarySubId = null;
-      subDelaySec = 0;
-      lastCueId = "";
+      disposeSubtitleTracks(retained);
+      if (!retained.some((t) => t.id === activeSubId)) activeSubId = null;
+      if (!retained.some((t) => t.id === secondarySubId)) secondarySubId = null;
+      if (manual && (activeSubId || !snap.subtitleTracks.some((t) => t.selected)))
+        mainSubtitleSelection.claim(mediaRevision, "manual");
+      if (!reconnect) subDelaySec = 0;
+      lastCueId = null;
       snap.subText = "";
       snap.subStartSec = 0;
       snap.secondarySubText = "";
-      snap.subDelaySec = 0;
-      subTracks.push(...processorSubtitleTracks(stream));
+      snap.subDelaySec = subDelaySec;
+      subTracks.push(...processorSubtitleTracks(stream), ...retained);
       if (src.subtitles?.length) {
         const seedRevision = mediaRevision;
         const seedTracks: SubTrack[] = [];
         for (let i = 0; i < src.subtitles.length; i++) {
           const s = src.subtitles[i];
+          if (retained.some((t) => t.originalUrl === s.url)) continue;
           if (s.trustedSource !== true && !isSafeProviderSubtitleUrl(s.url)) continue;
           const track: SubTrack = {
             id: s.id ?? `seed-${i}`,
@@ -1371,6 +1461,8 @@ export function createHtml5Bridge(): PlayerBridge {
       snap.bufferedSec = 0;
       snap.buffering = false;
       snap.firstFrameReady = false;
+      snap.discoveringCaptions = isWeb() && !!sourceUrl;
+      snap.pictureSubtitlesOnly = false;
       startCueTicker();
       emit();
     },
@@ -1437,6 +1529,7 @@ export function createHtml5Bridge(): PlayerBridge {
         seekProcessor(sec);
         return;
       }
+      onSeeking();
       if (isLiveSrc && video.seekable.length > 0) {
         const lo = video.seekable.start(0);
         const hi = video.seekable.end(0) - 0.5;
@@ -1504,15 +1597,16 @@ export function createHtml5Bridge(): PlayerBridge {
     },
     canAutoSelectSubtitle: () => mainSubtitleSelection.canAutoSelect(mediaRevision),
     setSubtitleTrack(id, origin = "manual") {
-      if (!mainSubtitleSelection.claim(mediaRevision, origin)) return;
+      if (!mainSubtitleSelection.claim(mediaRevision, origin)) return Promise.resolve(false);
       // The viewer picked (or turned subtitles off) themselves: a translation
       // still being fetched is no longer wanted.
       if (origin === "manual") cancelPendingTranslations();
+      stopCaptionReads();
       if (id == null) {
         mainSubtitleSelection.invalidate();
         activeSubId = null;
         selectedCaption();
-        lastCueId = "";
+        lastCueId = null;
         snap.subText = "";
         snap.subStartSec = 0;
         refreshSnapshot();
@@ -1520,7 +1614,7 @@ export function createHtml5Bridge(): PlayerBridge {
         return;
       }
       const track = subTracks.find((candidate) => candidate.id === id);
-      if (!track) return;
+      if (!track) return Promise.resolve(false);
       const request = mainSubtitleSelection.begin(mediaRevision, id, activeSubId);
       // Native burn-in selects the demuxed track, keeping its embedded fonts
       // and avoiding a download of the entire movie just to extract ASS.
@@ -1530,31 +1624,36 @@ export function createHtml5Bridge(): PlayerBridge {
           track.embeddedIndex !== undefined &&
           deviceOptions().burn &&
           !deviceOptions().sync);
-      void (nativeBurn ? Promise.resolve(true) : ensureLoaded(track)).then((loaded) => {
+      const ready = nativeBurn
+        ? Promise.resolve(true)
+        : ensureLoaded(track, { explicitSelection: origin !== "automatic" });
+      return ready.then((loaded) => {
         const settlement = mainSubtitleSelection.settle(
           request,
           mediaRevision,
           loaded,
           (candidateId) => subTracks.some((candidate) => candidate.id === candidateId),
         );
-        if (!settlement.current) return;
+        if (!settlement.current) return false;
         activeSubId = settlement.selectedId;
         selectedCaption();
-        lastCueId = "";
+        lastCueId = null;
         refreshSnapshot();
         tickCues();
+        return loaded && activeSubId === id;
       });
     },
     setSecondarySubtitleTrack(id) {
       if (id == null) {
         secondarySubtitleSelection.invalidate();
         secondarySubId = null;
+        stopCaptionReads();
         snap.secondarySubText = "";
       } else {
         const track = subTracks.find((t) => t.id === id);
         if (!track) return;
         const request = secondarySubtitleSelection.begin(mediaRevision, id, secondarySubId);
-        void ensureLoaded(track).then((loaded) => {
+        void ensureLoaded(track, { explicitSelection: true }).then((loaded) => {
           const settlement = secondarySubtitleSelection.settle(
             request,
             mediaRevision,
@@ -1563,6 +1662,7 @@ export function createHtml5Bridge(): PlayerBridge {
           );
           if (!settlement.current) return;
           secondarySubId = settlement.selectedId;
+          stopCaptionReads();
           if (secondarySubId == null) snap.secondarySubText = "";
           refreshSnapshot();
           tickCues();
@@ -1576,14 +1676,14 @@ export function createHtml5Bridge(): PlayerBridge {
     setSubHideSdh(on) {
       if (hideSdh === on) return;
       hideSdh = on;
-      lastCueId = "";
+      lastCueId = null;
       lastSecondRaw = null;
       tickCues();
     },
     setSubDelay(sec) {
       subDelaySec = sec;
       selectedCaption();
-      lastCueId = "";
+      lastCueId = null;
       snap.subDelaySec = sec;
       tickCues();
       emit();

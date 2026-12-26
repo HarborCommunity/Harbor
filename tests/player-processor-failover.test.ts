@@ -3,6 +3,8 @@ import { registerHooks } from "node:module";
 import test from "node:test";
 import { setImmediate as settle } from "node:timers/promises";
 import { JSDOM } from "jsdom";
+import { mkv, rangeServer } from "./helpers/caption-files";
+import type { PlayerSnapshot } from "../src/lib/player/bridge";
 
 test("Android Auto and HTML5 failover follow the selected processor", async (t) => {
   const dom = new JSDOM("<div></div>", { pretendToBeVisual: true });
@@ -79,6 +81,12 @@ test("Android Auto and HTML5 failover follow the selected processor", async (t) 
   const { androidPlaybackEngine } = await import("../src/lib/devices/processing");
   const url = "https://example.test/movie.mp4";
   const source = { url, isLive: false };
+  const file = rangeServer(mkv());
+  const reads: string[] = [];
+  t.mock.method(globalThis, "fetch", async (input: string, init: RequestInit) => {
+    reads.push(input);
+    return file(input, init);
+  });
   assert.equal(androidPlaybackEngine("auto", source), "html5");
   assert.equal(androidPlaybackEngine("mpv", source), "mpv");
   for (const suffix of [".m3u8", ".ts?x=1", "/playlist/123"]) {
@@ -117,6 +125,27 @@ test("Android Auto and HTML5 failover follow the selected processor", async (t) 
     video.load = () => {};
     try {
       await bridge.load({ url, startAtSec: paused ? 1 : 40 });
+      if (!paused) {
+        assert.equal(reads.length, 0);
+        let snap!: PlayerSnapshot;
+        const off = bridge.subscribe((value) => (snap = value));
+        Object.defineProperties(video, {
+          readyState: { value: 4 },
+          videoWidth: { value: 1280 },
+        });
+        video.currentTime = 2;
+        video.dispatchEvent(new window.Event("loadeddata"));
+        await settle();
+        assert.equal(snap.subtitleTracks[0]?.external, false);
+        bridge.setSubtitleTrack(snap.subtitleTracks[0].id, "automatic");
+        await settle();
+        assert.equal(snap.subText, "Hello 42");
+        assert.ok(reads.length && reads.every((input) => input === url));
+        bridge.setSubtitleTrack(null);
+        assert.equal(bridge.canAutoSelectSubtitle?.(), false);
+        off();
+        video.currentTime = 0;
+      }
       // The resume position is sought again once the duration is known.
       bridge.seek(paused ? 1 : 40);
       t.mock.timers.tick(200);

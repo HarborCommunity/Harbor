@@ -674,3 +674,27 @@ test("mixed source failures with uncached or stalled stay source failures; timeo
   assert.equal(timeout.code, "provider-failure");
   assert.equal(isDebridFailure(timeout.code, timeout.tried), true);
 });
+
+test("a debrid link keeps both provider and stream subtitles, including addon trust", async () => {
+  const provider = { url: "https://cdn.invalid/sub.srt", lang: "es", id: "1" };
+  const local = { url: "http://127.0.0.1:7000/en.srt", lang: "en", id: "1" };
+  const data = { url: "https://cdn.invalid/file", filesize: 1024 ** 3, subtitles: [provider] };
+  const result = await resolveStream(
+    {
+      infoHash: "ABC",
+      cached: { tb: true },
+      addonUrl: "http://127.0.0.1:7000",
+      subtitles: [local, provider],
+    } as ParsedStream,
+    [{ slug: "tb", playableUrl: async () => ({ ok: true, data }) }] as unknown as DebridStore[],
+    new AbortController().signal,
+    true,
+    false,
+  );
+  assert.ok(result.ok);
+  assert.deepEqual(result.data.subtitles, [
+    provider,
+    { ...local, id: undefined, trustedSource: true },
+  ]);
+  assert.deepEqual(data.subtitles, [provider]);
+});

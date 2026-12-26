@@ -121,7 +121,9 @@ const options = {
 
 function tracks(label: string) {
   return Response.json({
-    subtitles: [{ id: label, url: `https://cdn.example.test/${label}.srt`, lang: "ara", label }],
+    subtitles: [
+      { id: label, url: `https://cdn.example.test/${label}.srt`, lang: "ara", label, encoding: "windows-1256" },
+    ],
   });
 }
 
@@ -158,6 +160,7 @@ test("a slow addon can return file-specific tracks after fallback starts while o
   assert.deepEqual(partial, [1, 2]);
   const rows = await search;
   assert.equal(rows.find((row) => row.label === "hinted")?.lang, "ar");
+  assert.equal(rows.find((row) => row.label === "hinted")?.encoding, "windows-1256");
 });
 
 test("an empty fallback cannot discard an in-flight filename match", async (t) => {

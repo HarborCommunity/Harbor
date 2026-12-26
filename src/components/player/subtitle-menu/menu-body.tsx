@@ -545,7 +545,11 @@ export function MenuBody(
           ) : (
             <div className="flex-1 overflow-y-auto">
               {justImported && <ImportBanner name={justImported} />}
-              {languageTracks.length === 0 ? (
+              {props.pictureSubtitlesOnly && !tracks.length ? (
+                <p className="px-5 py-6 text-[13.5px] text-ink-muted">
+                  {tr("Picture subtitles need a paired computer.")}
+                </p>
+              ) : languageTracks.length === 0 ? (
                 // Tracks the language setting hides are named by the note below instead.
                 hiddenTracks.length === 0 &&
                 !externalMpv && (

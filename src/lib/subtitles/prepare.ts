@@ -1,5 +1,5 @@
 import { noteHostLimited } from "./limit-signal";
-import { Unzip, UnzipInflate } from "fflate";
+import { gunzipSync, Unzip, UnzipInflate } from "fflate";
 import { safeFetchBytes } from "@/lib/safe-fetch";
 import { languageName, normalizeLang } from "./language";
 import { decodeSubtitleBytesDetailed, type SubtitleDecodeResult } from "./encoding";
@@ -77,6 +77,7 @@ export function subtitleFailureDetail(error: unknown): string {
 }
 
 export type SubtitlePreparationHints = {
+  explicitSelection?: boolean;
   format?: SubFormat;
   encoding?: string;
   language?: string;
@@ -166,6 +167,30 @@ function isZip(bytes: Uint8Array): boolean {
       (bytes[2] === 0x05 && bytes[3] === 0x06) ||
       (bytes[2] === 0x07 && bytes[3] === 0x08))
   );
+}
+
+function isGzip(bytes: Uint8Array): boolean {
+  return bytes[0] === 0x1f && bytes[1] === 0x8b;
+}
+
+function inflateGzip(bytes: Uint8Array, limits: SubtitlePreparationLimits) {
+  if (bytes.length < 18) throw new SubtitlePreparationError("invalid-archive", "short gzip file");
+  const size = new DataView(bytes.buffer, bytes.byteOffset).getUint32(bytes.length - 4, true);
+  if (size > limits.archiveInflatedBytes)
+    throw new SubtitlePreparationError("inflated-limit", "gzip exceeds inflated byte limit");
+  if (size > limits.subtitleFileBytes)
+    throw new SubtitlePreparationError("subtitle-limit", "gzip exceeds subtitle byte limit");
+  let data: Uint8Array;
+  try {
+    // One spare byte detects a lying size trailer even when the decoder truncates its output.
+    data = gunzipSync(bytes, { out: new Uint8Array(size + 1) });
+    if (data.length !== size) throw Error("gzip length mismatch");
+  } catch (error) {
+    throw new SubtitlePreparationError("invalid-archive", "invalid gzip file", error);
+  }
+  if (isZip(data) || isGzip(data))
+    throw new SubtitlePreparationError("nested-archive", "nested gzip archive");
+  return data;
 }
 
 function hasZipEndRecord(bytes: Uint8Array): boolean {
@@ -273,7 +298,7 @@ export function extractSafeSubtitleEntries(
           next.set(prefix);
           next.set(chunk.subarray(0, needed), prefix.length);
           prefix = next;
-          if (isZip(prefix)) {
+          if (isZip(prefix) || isGzip(prefix)) {
             file.terminate?.();
             fail("nested-archive", `nested archive content rejected: ${file.name}`);
           }
@@ -409,12 +434,13 @@ function usableCues(
       Number.isFinite(cue.end) &&
       cue.start >= 0 &&
       cue.end > cue.start &&
-      cue.end - cue.start <= 120,
+      (hints.explicitSelection || cue.end - cue.start <= 120),
   );
-  if (usable.length < minimumCues || usable.length < cues.length * 0.9) return null;
+  const required = hints.explicitSelection ? 1 : minimumCues;
+  if (usable.length < required || usable.length < cues.length * 0.9) return null;
   const last = usable[usable.length - 1].end;
   if (hints.durationSec && last > hints.durationSec * 1.25 + 300) return null;
-  return last - usable[0].start >= 1 ? usable : null;
+  return hints.explicitSelection || last - usable[0].start >= 1 ? usable : null;
 }
 
 function parseEntry(
@@ -581,19 +607,23 @@ export async function prepareSubtitleBytes(
       `subtitle download exceeds ${limits.networkBytes} bytes`,
     );
   }
-  const archive = isZip(bytes);
+  const gzip = isGzip(bytes);
+  const archive = gzip || isZip(bytes);
   if (!archive && bytes.length > limits.subtitleFileBytes) {
     throw new SubtitlePreparationError(
       "subtitle-limit",
       `subtitle file exceeds ${limits.subtitleFileBytes} bytes`,
     );
   }
-  const entries = archive
-    ? extractSafeSubtitleEntries(bytes, limits)
-    : [{ name: hints.filename || originalUrl, bytes }];
+  const name = hints.filename || originalUrl;
+  const entries = gzip
+    ? [{ name: name.replace(/\.gz(?=[?#]|$)/i, ""), bytes: inflateGzip(bytes, limits) }]
+    : archive
+      ? extractSafeSubtitleEntries(bytes, limits)
+      : [{ name, bytes }];
   const parsed = entries
     .map((entry) =>
-      parseEntry(entry, hints, limits.minimumCues, archive ? undefined : hints.format),
+      parseEntry(entry, hints, limits.minimumCues, archive && !gzip ? undefined : hints.format),
     )
     .filter((entry): entry is ParsedEntry => entry != null)
     .sort((a, b) => b.score - a.score || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
