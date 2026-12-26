@@ -58,7 +58,6 @@ const REMOTE_GLYPH: Partial<Record<BpAction, string>> = {
   type: "OK",
   back: "Back",
   exit: "Back",
-  nav: "Menu",
   actions: "▼",
   advance: "▼",
 };
