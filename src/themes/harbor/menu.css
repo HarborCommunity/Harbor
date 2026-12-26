@@ -7,11 +7,18 @@
  * part of the panel is worked out from them.
  */
 html[data-theme-card="harbor"]:not([data-big-picture="true"]) aside[data-harbor-menu] {
-  --harbor-menu-place: clamp(38px, calc((100cqh - 226px) / 18), 46px);
+  --harbor-menu-place: clamp(42px, calc((100cqh - 226px) / 18), 48px);
   --harbor-menu-active: var(--color-ink);
   --harbor-menu-top: 0px;
   container-type: size;
   padding-block-start: var(--harbor-menu-top);
+}
+
+/* Whole, even heights: with a fraction each row's icon and text round to another pixel. */
+@supports (height: round(down, 1px, 1px)) {
+  html[data-theme-card="harbor"]:not([data-big-picture="true"]) aside[data-harbor-menu] {
+    --harbor-menu-place: round(down, clamp(42px, calc((100cqh - 226px) / 18), 48px), 2px);
+  }
 }
 
 /* The mixed title bar lies over the page's first 36px (h-9 in chrome/hybrid-title-bar.tsx). */
@@ -243,7 +250,7 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"])
   width: 100%;
   height: var(--harbor-menu-place);
   justify-content: flex-start;
-  gap: 22px;
+  gap: 20px;
   padding-inline: 14px;
   border-block: 1px solid transparent;
   border-radius: 14px;
@@ -288,11 +295,12 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"])
   aside[data-harbor-menu]
   :is([data-harbor-nav], [data-focusable])
   > [data-harbor-sidebar-icon] {
+  /* As large as NavIcon's frame (2px around a 22px drawing): a smaller slot lets it hang out. */
   display: grid;
   flex: none;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
 }
 
 html[data-theme-card="harbor"]:not([data-big-picture="true"])
@@ -311,6 +319,8 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"])
   display: block;
   min-width: 0;
   overflow: hidden;
+  /* Inter's capitals stand above the middle of their line. */
+  padding-block-start: 1px;
   font-size: inherit;
   font-weight: inherit;
   text-overflow: ellipsis;
