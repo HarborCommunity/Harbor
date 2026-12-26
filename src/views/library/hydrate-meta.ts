@@ -10,7 +10,12 @@ import {
   tmdbEnglishTranslation,
   tmdbLanguageBase,
 } from "@/lib/providers/tmdb/tmdb-title-fallback";
-import { aiPickTmdbTitle, aiTranslateOverview } from "@/lib/metadata-ai-translation";
+import {
+  aiPickTmdbOverview,
+  aiPickTmdbTitle,
+  lateTranslations,
+  translatesMissingOverviews,
+} from "@/lib/metadata-ai-translation";
 import { safeFetch } from "@/lib/safe-fetch";
 import { loadStoredSettings } from "@/lib/settings/load";
 
@@ -25,7 +30,7 @@ export async function hydrateLibraryMeta(
   const language = loadStoredSettings().tmdbLanguage || "en";
   const settings = loadStoredSettings();
   const imageLanguages = (settings.tmdbImageLangs ?? []).join(",");
-  const cacheKey = `${type}:${id}:${origin?.id ?? ""}:${language}:${imageLanguages}:${settings.translateTitles}:${settings.translateDescriptions}`;
+  const cacheKey = `${type}:${id}:${origin?.id ?? ""}:${language}:${imageLanguages}:${settings.translateTitles}:${settings.translateDescriptions}:${settings.translateMissingText}`;
   const cached = metaHydrateCache.get(cacheKey);
   if (cached) return cached;
   const authKey = (() => {
@@ -35,6 +40,7 @@ export async function hydrateLibraryMeta(
       return null;
     }
   })();
+  const late = lateTranslations();
   const p = (async () => {
     if (origin) {
       const addons = await gatherCatalogAddons(authKey).catch(() => []);
@@ -55,7 +61,9 @@ export async function hydrateLibraryMeta(
       try {
         const languageBase = tmdbLanguageBase(language);
         const wantsTranslations =
-          settings.translateTitles && !!languageBase && languageBase !== "en";
+          (settings.translateTitles || translatesMissingOverviews()) &&
+          !!languageBase &&
+          languageBase !== "en";
         const r = await safeFetch(
           `https://api.themoviedb.org/3/${tmdbType}/${tmdbId}?api_key=${tmdbKey}&language=${encodeURIComponent(language)}${wantsTranslations ? "&append_to_response=translations" : ""}`,
         );
@@ -66,20 +74,10 @@ export async function hydrateLibraryMeta(
           );
           const localized = j.title || j.name || "";
           const original = j.original_title || j.original_name || "";
-          const englishOverview = tmdbEnglishTranslation(j.translations)?.overview?.trim();
-          const overviewEnglishFallback =
-            !!englishOverview && (j.overview ?? "").trim() === englishOverview;
-          const translatedOverview = settings.translateDescriptions
-            ? await aiTranslateOverview(j.overview || undefined, {
-                language,
-                englishFallback: overviewEnglishFallback,
-              })
-            : undefined;
-          return {
-            id,
-            type,
-            name: settings.translateTitles
-              ? await aiPickTmdbTitle({
+          const englishOverview = tmdbEnglishTranslation(j.translations)?.overview;
+          const [name, overview] = await Promise.all([
+            settings.translateTitles
+              ? aiPickTmdbTitle({
                   localized,
                   original,
                   english: tmdbEnglishTitle(j.translations),
@@ -88,6 +86,14 @@ export async function hydrateLibraryMeta(
                   translateTitles: true,
                 })
               : original || localized,
+            settings.translateDescriptions
+              ? aiPickTmdbOverview(j.overview, englishOverview, { language })
+              : "",
+          ]);
+          return {
+            id,
+            type,
+            name,
             poster:
               localizedPoster ??
               (j.poster_path ? `https://image.tmdb.org/t/p/w342${j.poster_path}` : undefined),
@@ -97,9 +103,7 @@ export async function hydrateLibraryMeta(
             releaseInfo: (j.release_date || j.first_air_date)?.slice(0, 4),
             originalLanguage: j.original_language,
             imdbRating: typeof j.vote_average === "number" ? j.vote_average.toFixed(1) : undefined,
-            description: settings.translateDescriptions
-              ? translatedOverview || j.overview || undefined
-              : undefined,
+            description: overview || undefined,
             genres: Array.isArray(j.genres)
               ? j.genres.map((genre: { name?: string }) => genre.name).filter(Boolean)
               : undefined,
@@ -117,6 +121,10 @@ export async function hydrateLibraryMeta(
     return (await resolveMeta(authKey, type, id).catch(() => null)) ?? null;
   })();
   lruSet(metaHydrateCache, cacheKey, p, 400);
+  void p.then(() => {
+    if (late !== lateTranslations() && metaHydrateCache.get(cacheKey) === p)
+      metaHydrateCache.delete(cacheKey);
+  });
   return p;
 }
 

@@ -3,7 +3,7 @@ import { effectiveTmdbLanguage, get, IMG } from "./tmdb-client";
 import { loadStoredSettings } from "../../settings/load";
 import { tmdbBackdropUrl, tmdbPosterUrl } from "./tmdb-image-rungs";
 import { shouldUseEnglishTitle } from "./tmdb-title-fallback";
-import { aiPickTmdbTitle } from "../../metadata-ai-translation";
+import { aiPickTmdbTitle, lateTranslations } from "../../metadata-ai-translation";
 
 export type TmdbCollection = {
   id: number;
@@ -24,9 +24,10 @@ export function tmdbCollection(key: string, id: number): Promise<TmdbCollection 
   if (!key || !Number.isFinite(id)) return Promise.resolve(null);
   const existing = cache.get(id);
   if (existing) return existing;
+  const late = lateTranslations();
   const promise = run(key, id).then(
     (v) => {
-      if (!v) cache.delete(id);
+      if (!v || late !== lateTranslations()) cache.delete(id);
       return v;
     },
     (err) => {

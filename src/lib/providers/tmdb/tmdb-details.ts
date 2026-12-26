@@ -20,8 +20,8 @@ import {
   tmdbEnglishTitle,
 } from "./tmdb-title-fallback";
 import {
+  aiPickTmdbOverview,
   aiPickTmdbTitle,
-  aiTranslateOverview,
   aiTranslateOverviews,
   aiTranslateTitle,
   aiTranslateTitles,
@@ -507,8 +507,11 @@ export async function tmdbDetails(
     adult: r.adult,
   });
 
-  const recommendations: Meta[] = await Promise.all(recommendationResults.map(toMeta));
-  const similar: Meta[] = await Promise.all(similarResults.map(toMeta));
+  // Every translation below may take its full wait, so they all wait together.
+  const related = Promise.all([
+    Promise.all(recommendationResults.map(toMeta)),
+    Promise.all(similarResults.map(toMeta)),
+  ]);
 
   const seasons: Season[] = (raw.seasons ?? [])
     .filter((s: any) => s.season_number > 0 && (s.episode_count ?? 0) > 0)
@@ -568,17 +571,14 @@ export async function tmdbDetails(
       : settings.translateTitles
         ? requestedTitle
         : originalTitle;
-  const finalTitle = await aiTranslateTitle(pickedTitle, {
-    language: metaLang,
-    englishFallback: settings.translateTitles && useEnglishForFallback,
-  });
-  const overviewEnglishFallback =
-    !!enTrans?.overview?.trim() && overview.trim() === enTrans.overview.trim();
-  const translatedOverview = await aiTranslateOverview(overview, {
-    language: metaLang,
-    englishFallback: overviewEnglishFallback,
-  });
-  if (translatedOverview?.trim()) overview = translatedOverview.trim();
+  const [finalTitle, finalOverview, [recommendations, similar]] = await Promise.all([
+    aiTranslateTitle(pickedTitle, {
+      language: metaLang,
+      englishFallback: settings.translateTitles && useEnglishForFallback,
+    }),
+    aiPickTmdbOverview(overview, enTrans?.overview, { language: metaLang }),
+    related,
+  ]);
 
   return {
     kind,
@@ -587,7 +587,7 @@ export async function tmdbDetails(
     title: finalTitle?.trim() || pickedTitle,
     originalTitle: original,
     tagline,
-    overview,
+    overview: finalOverview,
     poster: tmdbPosterUrl(finalPosterPath),
     backdrop,
     textlessBackdrops: textless.length ? textless : undefined,
@@ -740,50 +740,32 @@ export async function tmdbSeasonEpisodes(
       });
     }
   }
-  const nameIndexes: number[] = [];
-  const overviewIndexes: number[] = [];
-  for (let i = 0; i < episodes.length; i++) {
-    const e = episodes[i]!;
-    if (e.name.trim() && !isGenericEpisodeName(e.name) && !isTextInLanguage(e.name, requested)) {
-      nameIndexes.push(i);
-    }
-    if (e.overview.trim() && !isTextInLanguage(e.overview, requested)) {
-      overviewIndexes.push(i);
-    }
-  }
-  if (nameIndexes.length > 0) {
-    const texts = nameIndexes.map((i) => episodes[i]!.name.trim());
-    const translated = await aiTranslateTitles(
-      texts.map((text) => ({ text })),
+  const untranslated = (text: string, language?: string) =>
+    !!text.trim() &&
+    // English is no foreign script to French or Turkish, so ask where the text came from too.
+    (!isTextInLanguage(text, requested) || (wantsEnglishFallback && language === "en"));
+  const names = episodes.filter(
+    (e) => !isGenericEpisodeName(e.name) && untranslated(e.name, e.nameLanguage),
+  );
+  const overviews = episodes.filter((e) => untranslated(e.overview, e.overviewLanguage));
+  const [nameTexts, overviewTexts] = await Promise.all([
+    aiTranslateTitles(
+      names.map((e) => ({ text: e.name.trim(), englishFallback: true })),
       requested,
-    ).catch(() => texts);
-    nameIndexes.forEach((episodeIndex, j) => {
-      const text = translated[j]?.trim();
-      if (!text) return;
-      const current = episodes[episodeIndex]!;
-      episodes[episodeIndex] = {
-        ...current,
-        name: text,
-        nameLanguage: episodeTextLanguage(text, requested),
-      };
-    });
-  }
-  if (overviewIndexes.length > 0) {
-    const texts = overviewIndexes.map((i) => episodes[i]!.overview.trim());
-    const translated = await aiTranslateOverviews(
-      texts.map((text) => ({ text })),
+    ),
+    aiTranslateOverviews(
+      overviews.map((e) => ({ text: e.overview.trim(), englishFallback: true })),
       requested,
-    ).catch(() => texts);
-    overviewIndexes.forEach((episodeIndex, j) => {
-      const text = translated[j]?.trim();
-      if (!text) return;
-      const current = episodes[episodeIndex]!;
-      episodes[episodeIndex] = {
-        ...current,
-        overview: text,
-        overviewLanguage: episodeTextLanguage(text, requested),
-      };
-    });
-  }
+    ),
+  ]);
+  names.forEach((e, i) => {
+    const text = nameTexts[i]?.trim();
+    if (text && text !== e.name.trim()) Object.assign(e, { name: text, nameLanguage: base });
+  });
+  overviews.forEach((e, i) => {
+    const text = overviewTexts[i]?.trim();
+    if (text && text !== e.overview.trim())
+      Object.assign(e, { overview: text, overviewLanguage: base });
+  });
   return episodes;
 }

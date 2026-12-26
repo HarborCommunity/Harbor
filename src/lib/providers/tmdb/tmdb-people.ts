@@ -4,7 +4,7 @@ import { loadStoredSettings } from "../../settings/load";
 import { effectiveTmdbLanguage, get } from "./tmdb-client";
 import { tmdbBackdropUrl, tmdbPosterUrl } from "./tmdb-image-rungs";
 import { shouldUseEnglishTitle } from "./tmdb-title-fallback";
-import { aiPickTmdbTitle } from "../../metadata-ai-translation";
+import { aiPickTmdbTitle, lateTranslations } from "../../metadata-ai-translation";
 
 const PERSON_NAME_CACHE_MAX = 3000;
 const PERSON_CACHE_MAX = 10;
@@ -239,6 +239,11 @@ async function fetchPerson(key: string, personId: number): Promise<PersonDetail 
     genreIds: Array.isArray(c.genre_ids) ? c.genre_ids : undefined,
   });
 
+  const late = lateTranslations();
+  const [cast, crew] = await Promise.all([
+    Promise.all(rawCast.map(toCredit)),
+    Promise.all(rawCrew.map(toCredit)),
+  ]);
   const detail: PersonDetail = {
     id: raw.id,
     name,
@@ -250,10 +255,10 @@ async function fetchPerson(key: string, personId: number): Promise<PersonDetail 
     profilePath: raw.profile_path ?? null,
     imdbId: raw.external_ids?.imdb_id ?? null,
     homepage: raw.homepage ?? null,
-    cast: await Promise.all(rawCast.map(toCredit)),
-    crew: await Promise.all(rawCrew.map(toCredit)),
+    cast,
+    crew,
   };
-  lruSet(personCache, personId, detail, PERSON_CACHE_MAX);
+  if (late === lateTranslations()) lruSet(personCache, personId, detail, PERSON_CACHE_MAX);
   return detail;
 }
 
