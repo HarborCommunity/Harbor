@@ -40,6 +40,8 @@ async function mountPanel(
   tracks: TrackInfo[],
   preferredLanguages: string[],
   resumeId?: string | null,
+  pictureSubtitlesOnly = false,
+  bigPicture = false,
 ) {
   const choices: (string | null)[] = [];
   const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost" });
@@ -58,6 +60,9 @@ async function mountPanel(
     Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
   }
   const { MenuBody } = await import("../src/components/player/subtitle-menu/menu-body");
+  const Panel = bigPicture
+    ? (await import("../src/views/big-picture/player/bp-player-subtitles")).BpPlayerSubtitles
+    : MenuBody;
   const { SettingsProvider } = await import("../src/lib/settings");
   const { ContextMenuProvider } = await import("../src/lib/context-menu");
   const { publishSubtitleSearch } =
@@ -76,8 +81,9 @@ async function mountPanel(
     root.render(
       <SettingsProvider>
         <ContextMenuProvider>
-          <MenuBody
+          <Panel
             tracks={tracks}
+            pictureSubtitlesOnly={pictureSubtitlesOnly}
             selectedId={null}
             delaySec={0}
             resumeId={resumeId}
@@ -183,7 +189,7 @@ test("the new subtitle panel texts are translated in every language", async () =
       string,
       string
     >;
-    for (const key of [HIDDEN_NOTE, NONE_IN_YOUR_LANGUAGES]) {
+    for (const key of [HIDDEN_NOTE, NONE_IN_YOUR_LANGUAGES, "Picture subtitles need a paired computer."]) {
       assert.ok(catalog[key]?.trim() && catalog[key] !== key, `${code}: missing ${key}`);
     }
     assert.ok(catalog[HIDDEN_NOTE].includes("{count}"), `${code}: the count is gone`);
@@ -199,6 +205,32 @@ test("the phone toggle restores the last track even outside preferred languages"
   try {
     await panel.press("Off");
     assert.deepEqual(panel.choices, ["2"]);
+  } finally {
+    await panel.close();
+  }
+});
+
+test("a file with only picture tracks explains the pairing requirement", async () => {
+  const panel = await mountPanel([], [], null, true);
+  try {
+    assert.ok(panel.text().includes("Picture subtitles need a paired computer."));
+  } finally {
+    await panel.close();
+  }
+});
+
+test("the browser TV menu has no file picker and offers a second slot only for text", async () => {
+  const panel = await mountPanel(
+    [sub("p", "eng", { codec: "hdmv_pgs_subtitle" }), sub("s", "eng", { codec: "subrip" })],
+    ["English"],
+    null,
+    false,
+    true,
+  );
+  try {
+    const labels = [...document.querySelectorAll("[data-bp-chip]")].map((el) => el.textContent);
+    assert.ok(!labels.includes("Load file"));
+    assert.equal(labels.filter((label) => label === "2nd").length, 1);
   } finally {
     await panel.close();
   }

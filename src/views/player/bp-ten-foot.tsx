@@ -1,3 +1,4 @@
+import { selectManualSubtitle } from "@/lib/player/subtitle-selection";
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { ProcessorControls } from "@/components/device-center";
 import { Captions, Layers, Check, Gauge, Languages, LoaderCircle } from "lucide-react";
@@ -90,8 +91,12 @@ function BpTenFoot(props: BpTenFootProps) {
 
   const onSubtitle = useCallback(
     (id: string | null) => {
-      bridgeRef.current?.setSubtitleTrack(id);
-      rememberSubChoice(snapRef.current.subtitleTracks.find((x) => x.id === id));
+      selectManualSubtitle(
+        bridgeRef.current,
+        snapRef.current.subtitleTracks,
+        id,
+        rememberSubChoice,
+      );
     },
     [bridgeRef, snapRef, rememberSubChoice],
   );
@@ -136,6 +141,7 @@ function BpTenFoot(props: BpTenFootProps) {
   const subtitleProps = useMemo<SubtitleMenuProps>(
     () => ({
       tracks: snap.subtitleTracks,
+      pictureSubtitlesOnly: snap.pictureSubtitlesOnly,
       selectedId: snap.subtitleTracks.find((x) => x.selected)?.id ?? null,
       delaySec: snap.subDelaySec,
       onSelect: onSubtitle,
@@ -149,6 +155,7 @@ function BpTenFoot(props: BpTenFootProps) {
     }),
     [
       snap.subtitleTracks,
+      snap.pictureSubtitlesOnly,
       snap.subDelaySec,
       onSubtitle,
       onSubDelay,

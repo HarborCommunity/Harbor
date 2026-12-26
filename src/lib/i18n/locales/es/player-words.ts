@@ -1,4 +1,6 @@
 const playerWords: Record<string, string> = {
+  "Picture subtitles need a paired computer.":
+    "Los subtítulos de imagen requieren un ordenador vinculado.",
   "Show time left": "Mostrar tiempo restante",
   "Show total length": "Mostrar duración total",
   "Auto pre-download next episode": "Descargar antes el siguiente episodio",

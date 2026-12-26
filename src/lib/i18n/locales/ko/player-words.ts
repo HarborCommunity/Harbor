@@ -1,4 +1,5 @@
 const playerWords: Record<string, string> = {
+  "Picture subtitles need a paired computer.": "이미지 자막에는 페어링된 컴퓨터가 필요합니다.",
   "Show time left": "남은 시간 표시",
   "Show total length": "전체 길이 표시",
   "Auto pre-download next episode": "다음 에피소드 자동으로 미리 다운로드",

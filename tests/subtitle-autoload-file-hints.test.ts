@@ -15,7 +15,8 @@ import * as language from "../src/lib/subtitles/language";
 import * as providerLabel from "../src/lib/subtitles/provider-label";
 import * as fileHints from "../src/lib/subtitles/file-hints";
 import * as autoloadRun from "../src/lib/subtitles/autoload-run";
-import { initialPlayerSnapshot } from "../src/lib/player/bridge";
+import { initialPlayerSnapshot, type TrackInfo } from "../src/lib/player/bridge";
+import * as trackSelection from "../src/lib/subtitles/track-selection";
 import type { SubtitleContentContext } from "../src/components/player/subtitle-menu/subtitle-context-store";
 import type { SubFetchParams } from "../src/lib/subtitles/fetch-into-player";
 import type { PlayerSrc } from "../src/lib/view";
@@ -32,6 +33,7 @@ type Fixture = {
 type MovieHash = { hash: string; size: number } | null;
 
 async function fixture(options: {
+  captions?: { discovering: boolean; tracks: TrackInfo[]; picks: (string | null)[] };
   movieHash?: MovieHash | Promise<MovieHash>;
   /** Keeps the first search running until it resolves. */
   firstSearch?: Promise<void>;
@@ -58,7 +60,9 @@ async function fixture(options: {
       setAudioProfile() {},
       setAudioDevice() {},
       setSubDelay() {},
-      setSubtitleTrack() {},
+      setSubtitleTrack(id: string | null) {
+        options.captions?.picks.push(id);
+      },
       addSubtitle: async () => true,
     },
   };
@@ -132,10 +136,7 @@ async function fixture(options: {
     "./use-local-subtitle-autoload": { useLocalSubtitleAutoload: () => ({ current: null }) },
     "@/lib/subtitles/autoload-run": autoloadRun,
     "@/lib/subtitles/anime-numbering": { resolveAnimeSearchCoords: async () => null },
-    "@/lib/subtitles/track-selection": {
-      desiredSubtitleIsEmbedded: () => false,
-      subtitleAutoSelectionSignature: () => "empty",
-    },
+    "@/lib/subtitles/track-selection": trackSelection,
     "@/lib/subtitles/added-subs": { markAddedSub() {} },
     "@/lib/player/imported-subs": {},
     "@/lib/subtitles/provider-auth": {},
@@ -160,6 +161,7 @@ async function fixture(options: {
   const settings = {
     preferredAudioLangs: [],
     preferredSubLangs: ["English"],
+    preferEmbeddedSubs: !!options.captions,
     trackBlockWords: [],
     subProvidersEnabled: options.subProvidersEnabled ?? {},
     audioNormalize: false,
@@ -172,9 +174,16 @@ async function fixture(options: {
       bridgeReady: true,
       src,
       settings,
-      engine: "mpv",
+      engine: options.captions ? "html5" : "mpv",
       authKey: null,
-      snap: { ...initialPlayerSnapshot(), status: "playing", durationSec: 600, firstFrameReady },
+      snap: {
+        ...initialPlayerSnapshot(),
+        status: "playing",
+        durationSec: 600,
+        firstFrameReady,
+        discoveringCaptions: options.captions?.discovering,
+        subtitleTracks: options.captions?.tracks ?? [],
+      },
     });
     return null;
   }
@@ -422,6 +431,34 @@ test("the manual search gets the file's real name and keeps the labels only for 
       assert.equal(ctx.filename, null, "labels are not a file name");
       assert.equal(ctx.release, providerLabel.subtitleStreamDescriptor(labels));
     }
+  } finally {
+    await f.dispose();
+  }
+});
+
+test("a slow file probe leaves provider fallback eligible until preferred embedded text arrives", async () => {
+  const captions = { discovering: true, tracks: [] as TrackInfo[], picks: [] as (string | null)[] };
+  const f = await fixture({ captions });
+  try {
+    const src = movie(labels, "https://cdn.test/movie.mkv");
+    await f.render(src, true);
+    assert.equal(f.fetches[0].shouldAutoSelect?.("en"), true);
+    const track: TrackInfo = {
+      id: "mkv-3",
+      label: "Dialogue",
+      lang: "eng",
+      kind: "subtitle",
+      selected: false,
+      external: false,
+    };
+    captions.discovering = false;
+    captions.tracks = [
+      { ...track, id: "external", selected: true, external: true, prepared: true, autoSelectionEligible: true },
+      track,
+    ];
+    await f.render(src, true);
+    assert.deepEqual(captions.picks, ["mkv-3"]);
+    assert.equal(f.fetches[0].shouldAutoSelect?.("en"), false);
   } finally {
     await f.dispose();
   }

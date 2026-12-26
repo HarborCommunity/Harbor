@@ -1,4 +1,5 @@
 const playerWords: Record<string, string> = {
+  "Picture subtitles need a paired computer.": "图像字幕需要已配对的电脑。",
   "Show time left": "显示剩余时间",
   "Show total length": "显示总时长",
   "Auto pre-download next episode": "自动提前下载下一集",

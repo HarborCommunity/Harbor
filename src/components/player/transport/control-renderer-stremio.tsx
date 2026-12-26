@@ -503,6 +503,7 @@ export function RenderedStremioControl({
         <SubtitleMenu
           engine={ctx.engine}
           tracks={ctx.snap.subtitleTracks}
+          pictureSubtitlesOnly={ctx.snap.pictureSubtitlesOnly}
           selectedId={ctx.snap.subtitleTracks.find((t) => t.selected)?.id ?? null}
           delaySec={ctx.snap.subDelaySec}
           onSelect={ctx.onSubtitle}

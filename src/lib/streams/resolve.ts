@@ -549,7 +549,16 @@ export async function resolveStream(
     }
     const validation = validateLink(r.data, expectedSize);
     if (validation.ok) {
-      return { ok: true, data: r.data, via: d.slug, readiness: validation.readiness };
+      const attached = streamSubtitles(stream);
+      const data = r.data;
+      if (!attached?.length) return { ok: true, data, via: d.slug, readiness: validation.readiness };
+      const subtitles = [...(data.subtitles ?? [])];
+      for (const sub of attached) {
+        if (subtitles.some((t) => t.url === sub.url)) continue;
+        if (sub.id && subtitles.some((t) => t.id === sub.id)) sub.id = undefined;
+        subtitles.push(sub);
+      }
+      return { ok: true, data: { ...data, subtitles }, via: d.slug, readiness: validation.readiness };
     }
     invalidatePreparedDebridLink(stream, d, hint, selection);
     dwarn(

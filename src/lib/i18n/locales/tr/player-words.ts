@@ -1,4 +1,6 @@
 const playerWords: Record<string, string> = {
+  "Picture subtitles need a paired computer.":
+    "Görüntü tabanlı altyazılar için eşleştirilmiş bir bilgisayar gerekir.",
   "Show time left": "Kalan süreyi göster",
   "Show total length": "Toplam süreyi göster",
   "Auto pre-download next episode": "Sonraki bölümü önceden otomatik indir",

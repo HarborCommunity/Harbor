@@ -1,3 +1,4 @@
+import { selectManualSubtitle } from "@/lib/player/subtitle-selection";
 import { memo, type RefObject } from "react";
 import type { Meta } from "@/lib/cinemeta";
 import type { PlayerBridge, PlayerSnapshot } from "@/lib/player/bridge";
@@ -174,8 +175,12 @@ export const ShellLayer = memo(function ShellLayer({
         if (t?.lang) writePlayerPrefs(metaId, { audioLang: t.lang });
       }}
       onSubtitle={(id) => {
-        bridgeRef.current?.setSubtitleTrack(id);
-        rememberSubChoice(snapRef.current.subtitleTracks.find((x) => x.id === id));
+        selectManualSubtitle(
+          bridgeRef.current,
+          snapRef.current.subtitleTracks,
+          id,
+          rememberSubChoice,
+        );
       }}
       onSubDelay={(s) => {
         bridgeRef.current?.setSubDelay(s);

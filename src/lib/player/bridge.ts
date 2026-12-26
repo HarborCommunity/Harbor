@@ -72,6 +72,8 @@ export type PlayerSnapshot = {
   rate: number;
   audioTracks: TrackInfo[];
   subtitleTracks: TrackInfo[];
+  discoveringCaptions?: boolean;
+  pictureSubtitlesOnly?: boolean;
   chapters: Chapter[];
   subDelaySec: number;
   audioDelaySec: number;
@@ -97,6 +99,7 @@ export type PlayerSnapshot = {
 };
 
 export type PlayerSource = {
+  reconnect?: boolean;
   selectInitialTracks?: (
     audio: TrackInfo[],
     subtitles: TrackInfo[],
@@ -154,7 +157,10 @@ export type PlayerBridge = {
    */
   setSyncRateFactor?: (factor: number) => void;
   setAudioTrack: (id: string) => void;
-  setSubtitleTrack: (id: string | null, origin?: SubtitleSelectionOrigin) => void;
+  setSubtitleTrack: (
+    id: string | null,
+    origin?: SubtitleSelectionOrigin,
+  ) => void | Promise<boolean>;
   canAutoSelectSubtitle?: () => boolean;
   setSecondarySubtitleTrack: (id: string | null) => void;
   setSubVisible: (on: boolean) => void;

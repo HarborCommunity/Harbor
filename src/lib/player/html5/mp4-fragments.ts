@@ -10,7 +10,7 @@ import {
   NullTarget,
   type EncodedPacket,
 } from "mediabunny";
-import type { Mp4Slice } from "./mp4-range";
+import { movieIndex, type Mp4Slice } from "./mp4-range";
 
 type Read = (start: number, end: number) => Promise<Mp4Slice>;
 const mib = 1024 * 1024;
@@ -71,33 +71,17 @@ async function movieSource(read: Read) {
     }
     return bytes;
   };
-  // Skip the media payload even when the index lives at EOF.
-  let offset = 0;
-  for (let i = 0; i < 32 && offset + 8 <= size; i++) {
-    const box = await range(offset, Math.min(size, offset + 16), true);
-    const view = new DataView(box.buffer, box.byteOffset, box.byteLength);
-    const length = view.getUint32(0),
-      type = view.getUint32(4);
-    const n = length === 1 ? Number(view.getBigUint64(8)) : length;
-    if (n < 8 || !Number.isSafeInteger(n) || n > size - offset) fail();
-    if (type === 0x6d6f6f76) {
-      // moov
-      if (length === 1) fail();
-      const moov = await range(offset, offset + n, true);
-      const count = trackCount(moov);
-      if (count < 1 || count > 2) fail();
-      const source = new CustomSource({
-        getSize: () => size,
-        maxCacheSize: pageSize,
-        prefetchProfile: "none",
-        read: (s, e) =>
-          s >= offset && e <= offset + n ? moov.subarray(s - offset, e - offset) : range(s, e),
-      });
-      return { source, count };
-    }
-    offset += n;
-  }
-  throw Error("Missing MP4 index");
+  const { moov, offset, n } = await movieIndex(size, range);
+  const count = trackCount(moov);
+  if (count < 1 || count > 2) fail();
+  const source = new CustomSource({
+    getSize: () => size,
+    maxCacheSize: pageSize,
+    prefetchProfile: "none",
+    read: (s, e) =>
+      s >= offset && e <= offset + n ? moov.subarray(s - offset, e - offset) : range(s, e),
+  });
+  return { source, count };
 }
 
 export async function openMp4(read: Read) {
