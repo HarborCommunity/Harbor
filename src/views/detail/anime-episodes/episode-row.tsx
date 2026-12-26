@@ -95,7 +95,7 @@ export function AnimeEpisodeRow({
           ep.absoluteNumber,
         )
       }
-      className="group flex gap-6 rounded-lg px-4 py-5 transition-colors hover:bg-elevated/30"
+      className="group flex gap-6 rounded-lg px-4 py-5 max-[900px]:gap-2 max-[900px]:px-1 transition-colors hover:bg-elevated/30"
     >
       <button
         onClick={() =>
@@ -104,9 +104,9 @@ export function AnimeEpisodeRow({
             resume: !progress.watched && progress.ratio > 0.01,
           })
         }
-        className="flex min-w-0 flex-1 gap-6 text-start"
+        className="flex min-w-0 flex-1 gap-6 text-start max-[900px]:gap-4"
       >
-        <div data-episode-list-still className="relative w-[200px] shrink-0">
+        <div data-episode-list-still className="relative w-[200px] shrink-0 max-[900px]:w-[150px]">
           <div
             className={
               spoiler?.thumb ? `overflow-hidden rounded-lg ${SPOILER_THUMB_CLASS}` : undefined
