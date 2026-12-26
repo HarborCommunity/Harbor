@@ -135,7 +135,7 @@ export function useReaderProgress(a: Args): (page: number, lastVisiblePage?: num
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
         const s = liveRef.current;
-        if (s.paged || s.book || !s.settled) return;
+        if (s.paged || s.book || !s.settled || reading.current.from) return;
         fireCompleted();
       });
     };
@@ -184,7 +184,6 @@ export function useReaderProgress(a: Args): (page: number, lastVisiblePage?: num
     if (reading.current.pid !== pid) reading.current = { pid, from: "next" };
     if (
       blockedRef.current() ||
-      book ||
       !settled.current ||
       !resumeReady ||
       loading ||
@@ -196,7 +195,7 @@ export function useReaderProgress(a: Args): (page: number, lastVisiblePage?: num
     // The place where a chapter that was still loading opens is not a page they turned either.
     const place = { chapter: chapter.id, page: currentPage, position: readingPosition };
     if (reading.current.from === "next") reading.current.from = place;
-    if (reading.current.from && isSamePlace(reading.current.from, place)) return;
+    if (book || (reading.current.from && isSamePlace(reading.current.from, place))) return;
     reading.current.from = null;
     fireCompleted();
     setMangaReading({
@@ -281,6 +280,17 @@ export function useReaderProgress(a: Args): (page: number, lastVisiblePage?: num
       idsRef.current.chapterId !== chapter.id
     )
       return;
+    const from = reading.current.from;
+    if (reading.current.pid !== pid || from === "next") return;
+    // The initial spread may start one page before the restored page.
+    if (
+      from &&
+      from.chapter === chapter.id &&
+      p <= from.page &&
+      from.page < (lastVisiblePage ?? p + 1)
+    )
+      return;
+    reading.current.from = null;
     const page = Math.min(p + 1, total);
     const justCompleted = fireCompleted(p, lastVisiblePage);
     setMangaReading({

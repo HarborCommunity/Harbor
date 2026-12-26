@@ -781,7 +781,14 @@ export function SeriesEpisodes({
     // Everything else is read from latestJumpDeps on purpose; see above.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [heatmapJump]);
-  const markSeason = useMarkSeason({ meta, imdbId, active, enrichedEpisodes, simklConnected });
+  const markSeason = useMarkSeason({
+    meta,
+    imdbId,
+    active,
+    loading,
+    enrichedEpisodes,
+    simklConnected,
+  });
   const downloadEpisodes = useMemo(
     () =>
       enrichedEpisodes.map((ep) => ({

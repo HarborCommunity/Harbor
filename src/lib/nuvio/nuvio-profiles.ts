@@ -321,10 +321,21 @@ export async function uploadNuvioCustomAvatar(
   return uploadAvatarToPublicHost(blob, filename);
 }
 
+const rowIdAt = (place: number, profiles = loadNuvioState().profiles) =>
+  profiles.find((p) => p.profile_index === place)?.id ?? null;
+
 /** The address of a picture for the account, or the picture itself when no server takes it. */
-async function addressOf(picture: string, profileIndex: number, account: string): Promise<string> {
+async function addressOf(
+  picture: string,
+  profileIndex: number,
+  account: string,
+  expectedId?: string | null,
+): Promise<string> {
   // Not while the account is silent: what its own storage does not take goes to a public one.
-  if (/^https?:/.test(picture) || !(await askNuvioProfiles(account))) return picture;
+  if (/^https?:/.test(picture)) return picture;
+  const held = await askNuvioProfiles(account);
+  if (!held || (expectedId !== undefined && rowIdAt(profileIndex, held) !== expectedId))
+    return picture;
   return (await uploadNuvioCustomAvatar(picture, profileIndex)) ?? picture;
 }
 
@@ -402,7 +413,7 @@ const unnamed = (account: string): NuvioProfile => ({
 export async function updateNuvioProfile(
   profileIndex: number,
   updates: Partial<ProfilePushPayload>,
-  { insteadOf }: { insteadOf?: string } = {},
+  { insteadOf, expectedId }: { insteadOf?: string; expectedId?: string | null } = {},
 ): Promise<boolean> {
   const { name, avatar_color_hex = updates.avatarColorHex, uses_primary_addons } = updates;
   const given = updates.avatar_url !== undefined ? updates.avatar_url : updates.avatarUrl;
@@ -412,7 +423,10 @@ export async function updateNuvioProfile(
   if (avatar_color_hex) fields.avatar_color_hex = avatar_color_hex;
   if (uses_primary_addons !== undefined) fields.uses_primary_addons = uses_primary_addons;
   if (picture !== undefined) Object.assign(fields, { avatar_url: picture, avatar_id: null });
-  if (Object.keys(fields).length === 0) return true;
+  const unchanged = Object.keys(fields).length === 0;
+  if (unchanged && expectedId === undefined) return true;
+  const rowId = rowIdAt(profileIndex);
+  if (expectedId !== undefined && rowId !== expectedId) return false;
 
   if (!isNuvioSignedIn()) return false;
   const local = picture === null ? localPictureOf(profileIndex) : null;
@@ -424,10 +438,12 @@ export async function updateNuvioProfile(
   const change: ProfilesChange = (profiles) =>
     somebody(profiles).map((p) => (p.profile_index === profileIndex ? { ...p, ...fields } : p));
   const updated = await changeNuvioProfiles(async (account) => {
-    if (picture) fields.avatar_url = await addressOf(picture, profileIndex, account);
+    if (picture) fields.avatar_url = await addressOf(picture, profileIndex, account, rowId);
     const held = await askNuvioProfiles(account);
     const one = held && somebody(held).find((p) => p.profile_index === profileIndex);
-    const fits = one && (!insteadOf || one.avatar_url === insteadOf);
+    const sameRow = rowId ? one?.id === rowId : held?.length === 0;
+    const fits = one && sameRow && (!insteadOf || one.avatar_url === insteadOf);
+    if (unchanged) return fits ? (profiles) => profiles : null;
     const saved = held && fits ? await saveNuvioProfiles(held, change, account) : null;
     if (saved && picture !== undefined) keepLocalPicture(profileIndex, fields.avatar_url ?? null);
     if (!saved && local && !localPictureOf(profileIndex)) keepLocalPicture(profileIndex, local);
@@ -644,9 +660,15 @@ export async function verifyNuvioPinLocally(profileIndex: number, pin: string): 
  * Deletes a Nuvio profile slot via `sync_delete_profile_data`. What this PC keeps for it goes
  * once the account has let go of the profile, not before.
  */
-export async function deleteNuvioProfile(profileIndex: number): Promise<boolean> {
+export async function deleteNuvioProfile(
+  profileIndex: number,
+  expectedId = rowIdAt(profileIndex),
+): Promise<boolean> {
   if (profileIndex === 1) return false; // Primary profile cannot be deleted
+  if (!expectedId) return false;
   const deleted = await changeNuvioProfiles(async (account) => {
+    const before = await askNuvioProfiles(account);
+    if (!before || rowIdAt(profileIndex, before) !== expectedId) return null;
     const without: ProfilesChange = (profiles) =>
       profiles.filter((p) => p.profile_index !== profileIndex);
     const command = { p_profile_id: profileIndex };

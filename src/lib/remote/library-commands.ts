@@ -7,6 +7,11 @@ import {
   setContextWatched,
 } from "@/lib/media-context-actions";
 import { setLibraryMembership } from "@/lib/library-action";
+import { whoIsThere } from "@/lib/active-profile-id";
+import { getSession as anilistSession } from "@/lib/anilist/session";
+import { getSession as malSession } from "@/lib/mal/session";
+import { sameMalSession } from "@/lib/mal/session-owner";
+import { getSession as simklSession } from "@/lib/simkl/session";
 import { resolveSimklTarget } from "@/lib/simkl/ids";
 import { setSimklStatus, clearSimklStatus } from "@/lib/simkl/list-status";
 import { resolveAnilistMediaId } from "@/lib/anilist/sync";
@@ -54,6 +59,16 @@ function known<T>(id: T | null): T {
   return id;
 }
 
+function guard<T>(read: () => T | null, same: (a: T, b: T) => boolean = Object.is) {
+  const profile = whoIsThere();
+  const account = read();
+  return () => {
+    const current = read();
+    if (account == null || current == null || !same(account, current) || whoIsThere() !== profile)
+      throw new DOMException("The active profile or account changed.", "AbortError");
+  };
+}
+
 async function changeLibrary(cmd: LibraryActionCommand): Promise<void> {
   const { metaId, metaType, name, poster, imdbId, op } = cmd;
   const simklType = metaType === "movie" ? "movie" : "series";
@@ -88,28 +103,36 @@ async function changeLibrary(cmd: LibraryActionCommand): Promise<void> {
       return;
     }
     case "simkl": {
+      const check = guard(simklSession);
       const target = known(await resolveSimklTarget(metaId, simklType));
+      check();
       if (op.status) await setSimklStatus(target, op.status);
       else await clearSimklStatus(target);
       return;
     }
     case "anilist": {
+      const check = guard(anilistSession);
       const mediaId = known(await resolveAnilistMediaId(metaId));
+      check();
       if (op.status) {
         await anilistSaveEntry({ mediaId, status: op.status });
       } else {
         const { entry } = await anilistFetchEntry(mediaId, true);
+        check();
         if (entry && !(await anilistDeleteEntry(entry.id)))
           throw new Error("AniList did not confirm removal.");
       }
       return;
     }
     case "mal": {
+      const check = guard(malSession, sameMalSession);
       const malId = known(await resolveMalMediaId(metaId));
+      check();
       if (op.status) {
         await malSaveEntry({ malId, status: op.status });
       } else {
         const { entry } = await malFetchEntry(malId, true);
+        check();
         if (entry && !(await malDeleteEntry(malId)))
           throw new Error("MyAnimeList did not confirm removal.");
       }

@@ -1,4 +1,4 @@
-import { activeProfileId } from "@/lib/active-profile-id";
+import { activeProfileId, whoIsThere } from "@/lib/active-profile-id";
 import { effectiveTmdbLanguage } from "@/lib/providers/tmdb/tmdb-client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Meta } from "@/lib/cinemeta";
@@ -122,7 +122,11 @@ export function useBpCatalog(): BpCatalog {
   const [changes, setChanges] = useState(0);
   useEffect(() => subscribeInstalledAddons(() => setChanges((n) => n + 1)), []);
   // Whose add-ons: those of the profile, and those of its account.
-  const who = useMemo(() => `${installedAddonsOwner()}:${authKey ?? ""}`, [changes, authKey]);
+  const profile = whoIsThere();
+  const who = useMemo(
+    () => JSON.stringify([profile, installedAddonsOwner(), authKey]),
+    [profile, changes, authKey],
+  );
 
   const primed = cache?.key === key ? cache.home : null;
   const [result, setResult] = useState(() => {

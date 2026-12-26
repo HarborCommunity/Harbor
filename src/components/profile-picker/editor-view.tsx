@@ -129,6 +129,7 @@ export function EditorView({
   const [nuvioState] = useState(() => loadNuvioState());
   const editing = mode.kind === "edit" ? mode.profile : null;
   const nuvioSlot = editing ? parseInt(editing.id.replace(/\D/g, ""), 10) || null : null;
+  const nuvioRow = nuvioState.profiles.find((p) => p.profile_index === nuvioSlot);
   const activeNuvioSlot = nuvioState.activeProfileIndex || 1;
   const primary = profiles.find((p) => p.isPrimary);
   const transferTargets = profiles.filter((p) => !p.isPrimary && !p.kid);
@@ -159,8 +160,7 @@ export function EditorView({
 
   const [usesPrimaryAddons, setUsesPrimaryAddons] = useState(() => {
     if (isNuvio && nuvioSlot) {
-      const found = nuvioState.profiles.find((p) => p.profile_index === nuvioSlot);
-      return found?.uses_primary_addons ?? true;
+      return nuvioRow?.uses_primary_addons ?? true;
     }
     return true;
   });
@@ -423,7 +423,7 @@ export function EditorView({
 
   const removeNuvioProfile = async () => {
     setDeleting(true);
-    const removed = await deleteNuvioProfile(nuvioSlot!);
+    const removed = await deleteNuvioProfile(nuvioSlot!, nuvioRow?.id ?? null);
     setDeleting(false);
     if (removed) return onDone();
     setSubView({ kind: "main" });
@@ -451,12 +451,16 @@ export function EditorView({
         const changed = <T,>(now: T, before: T) => (now === before ? undefined : now);
         // The account may give a new profile another place than the one that looks free here.
         const slot = editing
-          ? (await updateNuvioProfile(nuvioSlot!, {
-              name: changed(trimmed, opened.name),
-              avatar_color_hex: changed(color, opened.color),
-              avatar_url: changed(avatar, opened.avatar),
-              uses_primary_addons: changed(usesPrimaryAddons, opened.usesPrimaryAddons),
-            })) && nuvioSlot
+          ? (await updateNuvioProfile(
+              nuvioSlot!,
+              {
+                name: changed(trimmed, opened.name),
+                avatar_color_hex: changed(color, opened.color),
+                avatar_url: changed(avatar, opened.avatar),
+                uses_primary_addons: changed(usesPrimaryAddons, opened.usesPrimaryAddons),
+              },
+              { expectedId: nuvioRow?.id ?? null },
+            )) && nuvioSlot
           : await createNuvioProfile({
               name: trimmed,
               avatarColorHex: color,

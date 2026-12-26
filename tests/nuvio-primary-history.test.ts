@@ -113,6 +113,21 @@ function watchedByBoth(pins: { one?: string; two?: string } = {}) {
 
 const ALL_PINS = [{}, { one: "1111" }, { two: "2222" }, { one: "1111", two: "2222" }];
 
+test("a failed final refresh keeps the PIN flags confirmed during the exchange", async (t) => {
+  quiet(t);
+  for (const pins of [{ one: "1111" }, { two: "2222" }]) {
+    const family = watchedByBoth(pins);
+    family.answers = (_, command) =>
+      command !== "sync_pull_profiles" || !family.asked.includes("clear_profile_pin");
+    const options = { sourcePin: pins.one, targetPin: pins.two };
+    assert.equal(await transferPrimaryNuvioProfile(2, options), true);
+    assert.deepEqual(
+      loadNuvioState().profiles.map((p) => p.pin_enabled),
+      [Boolean(pins.two), Boolean(pins.one)],
+    );
+  }
+});
+
 test("nobody moves when something cannot arrive", async (t) => {
   quiet(t);
   const family = watchedByBoth();

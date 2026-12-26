@@ -63,7 +63,10 @@ import type { NuvioProfile } from "../src/lib/nuvio/nuvio-types.ts";
 function accountWith(profiles: NuvioProfile[]) {
   globalThis.fetch = (async (address: string, init?: RequestInit) => {
     if (address.endsWith("/sync_push_profiles"))
-      profiles = JSON.parse(String(init?.body)).p_profiles;
+      profiles = JSON.parse(String(init?.body)).p_profiles.map((p: NuvioProfile) => ({
+        ...profiles.find((row) => row.profile_index === p.profile_index),
+        ...p,
+      }));
     return Response.json(address.endsWith("/sync_pull_profiles") ? profiles : []);
   }) as typeof fetch;
 }

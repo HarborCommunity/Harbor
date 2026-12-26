@@ -137,6 +137,69 @@ test("Cinemeta episode grids restore the saved season after recreation", () => {
   assert.equal(explorerInputs.at(-1).enabled, false);
 });
 
+function seasonButton({ loading = false, season = 2, simklConnected = false } = {}) {
+  const local = [];
+  const sent = [];
+  const mocks = {
+    react: { useCallback: (fn) => fn },
+    "@/lib/i18n": { useT: () => (key) => key },
+    "@/lib/manual-watched": {
+      recordManualWatchedMeta() {},
+      setManualWatchedMany: (_, episodes) => local.push(...episodes),
+    },
+    "@/lib/nuvio/nuvio-client": { getNuvioAccountId: () => null },
+    "@/lib/stremio-episode-watched": { syncSeriesWatchedToStremio() {} },
+    "@/lib/publicmetadb/provider": { usePublicMetaDb: () => ({ isConnected: true }) },
+    "@/lib/publicmetadb/ids": { stremioIdToPmdbTarget: (_, coords) => coords },
+    "@/lib/publicmetadb/history": {
+      markPmdbWatched: (ep) => sent.push(["mark", ep]),
+      unmarkPmdbWatched: (ep) => sent.push(["unmark", ep]),
+    },
+    "@/lib/simkl/ids": { stremioIdToSimklTarget: () => ({ ok: false }) },
+    "../helpers": { airedOnly: (episodes) => episodes },
+  };
+  const { useMarkSeason } = load("src/views/detail/series-episodes/use-mark-season.ts", mocks);
+  const { EpisodeGridControls } = load("src/views/detail/episode-grid-controls.tsx", mocks);
+  const onMarkSeason = useMarkSeason({
+    meta: { id: "tt1" },
+    active: 2,
+    loading,
+    enrichedEpisodes: [{ seasonNumber: season, episodeNumber: 3 }],
+    simklConnected,
+  });
+  const button = (allWatched) => {
+    const menu = EpisodeGridControls({ onMarkSeason, allWatched }).props.children[1];
+    return menu.type(menu.props).props;
+  };
+  return { button, local, sent };
+}
+
+test("the season button stays disabled until its own episodes arrive", () => {
+  for (const state of [{ season: 1 }, { loading: true }]) {
+    const { button, local, sent } = seasonButton(state);
+    for (const watched of [true, false]) {
+      assert.equal(button(watched).disabled, true);
+      button(watched).onClick();
+    }
+    assert.deepEqual([local, sent], [[], []]);
+  }
+});
+
+test("PublicMetaDB receives season changes without a Simkl connection or mapping", () => {
+  for (const simklConnected of [false, true]) {
+    const { button, local, sent } = seasonButton({ simklConnected });
+    const ep = { season: 2, episode: 3 };
+    assert.ok(!button(false).disabled);
+    button(false).onClick();
+    button(true).onClick();
+    assert.deepEqual(local, [ep, ep]);
+    assert.deepEqual(sent, [
+      ["mark", ep],
+      ["unmark", ep],
+    ]);
+  }
+});
+
 test("TMDB season picker restores and persists selections across detail recreation", () => {
   const SeasonArcPicker = () => null;
   const pmdbWatched = new Set(["1:1"]);

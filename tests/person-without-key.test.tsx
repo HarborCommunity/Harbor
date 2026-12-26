@@ -121,6 +121,7 @@ test("without a key the page shows what a ranking knows about the person", async
     for (const lists of [
       [trending, ranked],
       [ranked, trending],
+      [{ ...person, topTitles: null }, ranked],
     ]) {
       await render(personPage({ lists }));
       assert.deepEqual(read(document), {

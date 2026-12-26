@@ -3,6 +3,7 @@ import type { PdfViewSettings } from "@/lib/ebook/pdf-view-settings";
 import type { EBookChapter, EBookChapterContent } from "@/lib/ebook/providers";
 import { useT } from "@/lib/i18n";
 import { useProfiles } from "@/lib/profiles";
+import { useStateOf } from "@/lib/use-state-of";
 import { useView } from "@/lib/view";
 import { HarborReader, type EBookReaderVolume } from "./harbor-reader";
 
@@ -45,6 +46,8 @@ export function EBookReader({
   const { activeId } = useProfiles();
   const { topKind, setChromeHidden } = useView();
   const profile = activeId ?? "default";
+  // The inner reader only mounts once the chapter has finished loading.
+  const [openedBy] = useStateOf(chapter.id, profile);
   const direction = textDirection(content?.text ?? "");
 
   useEffect(() => {
@@ -77,6 +80,7 @@ export function EBookReader({
   return (
     <HarborReader
       profile={profile}
+      openedBy={openedBy}
       bookId={bookId}
       bookTitle={bookTitle}
       bookCover={bookCover}

@@ -7,6 +7,7 @@ import { wholePage } from "./helpers/whole-page.tsx";
 import { click, press, settle } from "./helpers/window-keys.tsx";
 
 Object.assign(globalThis, { matchMedia: window.matchMedia });
+window.HTMLElement.prototype.scrollBy ??= () => {};
 
 const books = await import("@/lib/ebook/reader-state");
 const { DEFAULT_PDF_VIEW } = await import("@/lib/ebook/pdf-view-settings");
@@ -79,6 +80,28 @@ async function turnsAPage() {
   await act(() => text.dispatchEvent(wheel));
   await settle(400);
 }
+
+test("a late chapter leaves the next reader's place alone", async (t) => {
+  let finish!: () => void;
+  function LoadingBook() {
+    const [ready, setReady] = useState(false);
+    finish = () => setReady(true);
+    return cloneElement(book, { content: ready ? book.props.content : null });
+  }
+  const house = await annaReads(t, <LoadingBook />, (anna) => {
+    const ben = anna.replace("anna", "ben");
+    books.saveEBookProgress(anna, "book", "one:harbor", 6);
+    books.saveEBookProgress(ben, "book", "one:harbor", 2);
+    books.saveEBookResume(ben, "book", { chapterId: "two", chapterTitle: "Two" });
+  });
+  await house.choosesBen();
+  await act(finish);
+  await settle(400);
+  assert.equal(books.loadEBookResume(house.ben, "book")?.chapterId, "two");
+  assert.deepEqual([line(house.anna), line(house.ben)], [6, 2]);
+  await turnsAPage();
+  assert.deepEqual([line(house.anna), line(house.ben)], [6, 3]);
+});
 
 test("a book that stays open is the next one's from the page they turn", async (t) => {
   const house = await annaReads(t, book, (anna) =>

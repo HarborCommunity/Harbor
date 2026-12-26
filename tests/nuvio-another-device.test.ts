@@ -173,20 +173,14 @@ test("a child that became the first one on another device is none here", async (
   assert.equal(localStorage.getItem("harbor.nuvio.kid.1"), null);
 });
 
-test("who became the first one keeps the own things when the other one is removed too", async (t) => {
+test("one matching row cannot move a missing person's PIN or history", async (t) => {
   const of = await family(t);
-  of.exchange();
+  Object.assign(of.about(1), of.about(2));
   of.leave(2);
   await pullNuvioProfiles();
   assert.deepEqual(shown(), { names: { 1: "Two" }, open: 1 });
-  assert.deepEqual([things(1), things(2)], ["Two", null]);
-  assert.deepEqual(
-    [await opensHere(1), session(1)],
-    [
-      [false, true],
-      [true, "2222"],
-    ],
-  );
+  assert.deepEqual([things(1), things(2)], ["One", null]);
+  assert.deepEqual([await opensHere(1), session(1)], unknown);
   assert.deepEqual([await opensHere(2), session(2)], unknown);
 });
 
@@ -195,6 +189,7 @@ test("no kept PIN opens a place when it is not sure who is there", async (t) => 
   of.exchange();
   of.about(2).name = "New";
   await pullNuvioProfiles();
+  assert.deepEqual([things(1), things(2)], ["One", "Two"]);
   for (const place of [1, 2])
     assert.deepEqual([await opensHere(place), session(place)], unknown, `place ${place}`);
   // The account still opens both.

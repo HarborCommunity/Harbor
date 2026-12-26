@@ -8,11 +8,14 @@ export const IPTV_CREDENTIALS_KEY = "harbor.iptv.credentials.v1";
 export const STREMIO_SESSION_SECRET_PREFIX = "harbor.stremio.session.v1";
 // The PINs of two Nuvio profiles that are changing places, until they have; never exported in backups.
 export const NUVIO_EXCHANGE_PINS_PREFIX = "harbor.nuvio.exchange.pins.v1";
+// Private identity of this installation, including copies retargeted by older restores.
+export const DEVICE_PAIRING_KEY = "harbor.device.pairing-key.v1";
 // What somebody typed in for a stream plugin, by plugin and field.
 export const PLUGIN_SECRET_PREFIX = "harbor.plugin.secret.v1";
 
 // Their names end in no profile, or in more than one: a restore leaves them as they are.
 const NAMED_FOR_GOOD = [
+  DEVICE_PAIRING_KEY,
   "harbor.lastfm.v1",
   "harbor.sports.api-sports.v1",
   "harbor.media-server.token.v1",
@@ -42,7 +45,7 @@ const SECRET_PREFIXES = [
   "harbor.anilist.session.v1",
   "harbor.media-server.token.v1",
   "harbor.plex-auth.device.v1",
-  "harbor.device.pairing-key.v1",
+  DEVICE_PAIRING_KEY,
   "harbor.publicmetadb.session.v1",
   "harbor.refract.key.v1",
   PLUGIN_SECRET_PREFIX,
