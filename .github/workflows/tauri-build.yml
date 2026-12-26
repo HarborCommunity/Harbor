@@ -475,7 +475,7 @@ jobs:
           # Azure's Ubuntu mirror sometimes stops resolving and stalls apt for hours, so use the main archive.
           sudo sed -i -E 's#azure\.(archive|ports)\.ubuntu\.com#\1.ubuntu.com#g' /etc/apt/apt-mirrors.txt /etc/apt/sources.list.d/*.sources /etc/apt/sources.list 2>/dev/null || true
           sudo apt-get update
-          sudo apt-get install -y autoconf cmake gperf libtool nasm ninja-build pkgconf python3-jinja2 python3-pip
+          sudo apt-get install -y autoconf cmake gperf libclang-dev libtool nasm ninja-build pkgconf python3-jinja2 python3-pip
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -648,7 +648,12 @@ jobs:
           find artifacts -type f \( -name 'harbor-shipyard-v*-windows.exe' -o -name 'Harbor_*_macos-*.dmg' \
             -o -name 'Harbor_*_macos-*.app.tar.gz' -o -name 'Harbor_*.AppImage' -o -name 'Harbor_*.deb' \
             -o -name 'Harbor-*-arm64.apk' -o -name 'app.harbor.tv_*_all.ipk' \) -exec cp {} upload/ \;
-          for device in 'Harbor-*-phone-arm64.apk' 'Harbor-*-tv-armeabi-v7a.apk' 'app.harbor.tv_*_all.ipk'; do
+          # Published assets are immutable. Catch missing compatibility builds before creating the release.
+          if [ ! -s "upload/Harbor-$VERSION-tv-armeabi-v7a.apk" ] || ! compgen -G "upload/Harbor_${VERSION}_*macos-intel-x64.dmg" > /dev/null; then
+            echo "::error::Missing ARMv7 TV APK or Intel Mac disk image."
+            exit 1
+          fi
+          for device in 'Harbor-*-phone-arm64.apk' 'app.harbor.tv_*_all.ipk'; do
             if [ -z "$(find upload -name "$device")" ]; then
               echo "::warning::No $device was built, so $TAG is published without it."
             fi

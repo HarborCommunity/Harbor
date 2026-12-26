@@ -20,7 +20,7 @@ export PKG_CONFIG_PATH=/opt/local/lib/pkgconfig:/opt/local/share/pkgconfig
 test "$(pkg-config --variable=prefix mpv)" = /opt/local
 test "$(pkg-config --variable=prefix libavformat)" = /opt/local
 for file in /opt/local/lib/libmpv.dylib /opt/local/bin/{mpv,ffmpeg,ffprobe}; do
-  lipo -verify_arch x86_64 "$file"
+  lipo "$file" -verify_arch x86_64
 done
 /opt/local/bin/mpv --no-config --version
 echo /opt/local/bin >> "$GITHUB_PATH"
