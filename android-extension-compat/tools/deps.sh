@@ -22,39 +22,50 @@ rm -rf "$NEW"
 trap 'rm -rf "$NEW"' EXIT
 mkdir -p "$NEW/zip" "$NEW/lib"
 
-sha() {
-  if command -v sha256sum >/dev/null 2>&1; then
-    sha256sum "$1" | cut -d' ' -f1
-  elif command -v shasum >/dev/null 2>&1; then
-    shasum -a 256 "$1" | cut -d' ' -f1
-  else
-    echo "FAILED no sha256sum or shasum to verify $(basename "$1") with" >&2
-    exit 1
-  fi
+if command -v sha256sum >/dev/null 2>&1; then
+  SHA=sha256sum
+elif command -v shasum >/dev/null 2>&1; then
+  SHA="shasum -a 256"
+else
+  echo "FAILED no sha256sum or shasum to verify the jars with" >&2
+  exit 1
+fi
+
+# Every jar this script leaves behind, with its checksum. capstan-stage reads the same list to tell
+# whether the script has to run. After a version changes, record its new jar in there.
+LIST="$R/tools/deps.sha256"
+
+# listed <path under $R>: the checksum recorded for a file, or nothing.
+listed() {
+  while read -r sum path; do
+    if [ "$path" = "$1" ]; then echo "$sum"; fi
+  done < "$LIST"
+}
+
+# intact <sha256> <file>
+intact() {
+  [ -s "$2" ] || return 1
+  case "$($SHA "$2")" in "$1 "*) ;; *) return 1 ;; esac
 }
 
 # get <folder> <url> [sha256]
-# Downloads that do not come from Maven Central are checked against a checksum recorded
-# here, so a moved or re-uploaded file stops the build instead of reaching an installer.
+# Without a checksum given here the file has to be in the list, so a moved or re-uploaded file
+# stops the build instead of reaching an installer, and a damaged one is downloaded again.
 get() {
-  name=$(basename "$2")
+  name=${2##*/}
   out="$1/$name"
-  PINNED="$PINNED $name "
-  if [ -s "$out" ]; then
-    if [ -z "$3" ] || [ "$(sha "$out")" = "$3" ]; then echo "  have $name"; return; fi
-    echo "  bad  $name, downloading it again"
-  fi
-  echo "  get  $name"
-  curl -sSL --fail --retry 3 --retry-all-errors --max-time 180 -o "$NEW/$name" "$2" || { echo "FAILED $2"; exit 1; }
-  if [ -n "$3" ]; then
-    have=$(sha "$NEW/$name")
-    if [ "$have" != "$3" ]; then
-      echo "FAILED $name does not match its pinned checksum"
-      echo "  want $3"
-      echo "  have $have"
-      exit 1
-    fi
-    echo "  ok   $name"
+  want=${3:-$(listed "${out#"$R/"}")}
+  if [ -z "$want" ]; then echo "FAILED $name has no checksum in tools/deps.sha256"; exit 1; fi
+  if intact "$want" "$out"; then echo "  have $name"; return; fi
+  if [ -e "$out" ]; then echo "  bad  $name, downloading it again"; else echo "  get  $name"; fi
+  # Limits a stall and not the whole download: the compiler alone is 57MB.
+  curl -sSL --fail --retry 3 --retry-all-errors --connect-timeout 30 --speed-limit 10000 --speed-time 60 \
+    -o "$NEW/$name" "$2" || { echo "FAILED $2"; exit 1; }
+  if ! intact "$want" "$NEW/$name"; then
+    echo "FAILED $name does not match its pinned checksum"
+    echo "  want $want"
+    echo "  have $($SHA "$NEW/$name" | cut -d' ' -f1)"
+    exit 1
   fi
   mv "$NEW/$name" "$out"
 }
@@ -83,19 +94,8 @@ maven org/mozilla/rhino/1.8.1/rhino-1.8.1.jar "$R/libs"
 maven com/google/protobuf/protobuf-javalite/4.35.1/protobuf-javalite-4.35.1.jar "$R/libs"
 
 echo "libs/ from outside Maven Central"
-get "$R/libs" "https://jitpack.io/com/github/TeamNewPipe/NewPipeExtractor/v0.26.5/NewPipeExtractor-v0.26.5.jar" \
-  923bf0a60938d570ad176ed7b08fa9fec7d0772d7a386ca89a2dd3b9212979c7
-get "$R/libs" "https://github.com/HarborCommunity/Harbor/releases/download/nanojson-e9d656d/nanojson-e9d656d.jar" \
-  d495881a322b3c72e5d43284afd7d7021520028ca8b7c6ba861e3fd8d90614d5
-
-# Every jar in libs/ is compiled against and shipped, so the old version of one that moved on would
-# come along, and first: the class path is in alphabetical order.
-for jar in "$R/libs"/*.jar; do
-  case "$PINNED" in
-    *" $(basename "$jar") "*) ;;
-    *) echo "  drop $(basename "$jar"), which is not listed here"; rm -f "$jar" ;;
-  esac
-done
+get "$R/libs" "https://jitpack.io/com/github/TeamNewPipe/NewPipeExtractor/v0.26.5/NewPipeExtractor-v0.26.5.jar"
+get "$R/libs" "https://github.com/HarborCommunity/Harbor/releases/download/nanojson-e9d656d/nanojson-e9d656d.jar"
 
 echo "tools/ (the compiler, used to build, never shipped)"
 maven org/jetbrains/kotlin/kotlin-compiler-embeddable/2.2.20/kotlin-compiler-embeddable-2.2.20.jar "$R/tools"
@@ -103,16 +103,24 @@ maven org/jetbrains/kotlin/kotlin-daemon-embeddable/2.2.20/kotlin-daemon-embedda
 maven org/jetbrains/kotlin/kotlin-script-runtime/2.2.20/kotlin-script-runtime-2.2.20.jar "$R/tools"
 maven org/jetbrains/intellij/deps/trove4j/1.0.20200330/trove4j-1.0.20200330.jar "$R/tools"
 maven org/jetbrains/annotations/24.1.0/annotations-24.1.0.jar "$R/tools"
-for j in kotlin-stdlib-2.2.20 kotlin-reflect-2.2.20 kotlinx-coroutines-core-jvm-1.11.0; do
-  if [ ! -s "$R/tools/$j.jar" ]; then
-    cp "$R/libs/$j.jar" "$NEW/$j.jar"
-    mv "$NEW/$j.jar" "$R/tools/$j.jar"
+for name in kotlin-stdlib-2.2.20.jar kotlin-reflect-2.2.20.jar kotlinx-coroutines-core-jvm-1.11.0.jar; do
+  if ! intact "$(listed "tools/$name")" "$R/tools/$name"; then
+    cp "$R/libs/$name" "$NEW/$name"
+    mv "$NEW/$name" "$R/tools/$name"
   fi
 done
 
 echo "dex-tools/ (Dalvik to JVM conversion, shipped inside the installer)"
 DEXLIB="$R/tools/dex-tools/lib"
-if [ -e "$DEXLIB/dex-tools-v2.4.jar" ]; then
+# dex_tools_in <folder>: whether it holds every listed jar of the archive.
+dex_tools_in() {
+  while read -r sum path; do
+    case "$path" in
+      tools/dex-tools/lib/*) intact "$sum" "$1/${path##*/}" || return 1 ;;
+    esac
+  done < "$LIST"
+}
+if dex_tools_in "$DEXLIB"; then
   echo "  have dex-tools"
 else
   get "$NEW/zip" "https://github.com/pxb1988/dex2jar/releases/download/v2.4/dex-tools-v2.4.zip" \
@@ -132,14 +140,25 @@ else
     echo "FAILED no working unzip or bsdtar to extract dex-tools with"
     exit 1
   fi
+  if ! dex_tools_in "$NEW/lib"; then
+    echo "FAILED the unpacked dex-tools do not match tools/deps.sha256"
+    exit 1
+  fi
   rm -rf "$DEXLIB"
   mv "$NEW/lib" "$DEXLIB"
 fi
+
+# All of these folders end up on a class path as a whole, so the old version of a jar that moved on
+# would come along, and first: the class path is in alphabetical order.
+for jar in "$R/libs"/*.jar "$R/tools"/*.jar "$DEXLIB"/*.jar; do
+  if [ -z "$(listed "${jar#"$R/"}")" ]; then
+    echo "  drop ${jar##*/}, which is not listed"
+    rm -f "$jar"
+  fi
+done
 
 echo
 echo "Test fixtures are not fetched:"
 echo "  samples/*.cs3 (13 fixtures, only needed by the live tests)"
 echo
-# capstan-stage runs this script again until this copy is there and the same.
-cp "$R/tools/deps.sh" "$R/libs/.fetched"
 echo "deps ok"
