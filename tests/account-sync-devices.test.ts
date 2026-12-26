@@ -669,6 +669,19 @@ test("restarting a device neither drops the others from the account nor sends an
   assert.equal(await again.run("host.hostTrustStore().peers().length"), 1);
 });
 
+test("what waits for one account is not sent to the next one that signs in", async () => {
+  const [pc] = await household("waits", "desktop");
+  await pc.sync();
+  await pc.run(`set({ hideSpoilers: true }); engine.queueChangedSections()`);
+  await pc.run(`signIn("next")`);
+  const pushed = await pc.run("engine.runPush()");
+  assert.deepEqual(
+    server.requests.filter((r: any) => r.user === "next").map((r: any) => r.path),
+    [],
+  );
+  assert.deepEqual(pushed, { ok: false, reason: "auth" });
+});
+
 test("another account never receives the last account's devices", async () => {
   const [one, two] = await household("w", "tv", "tv");
   for (const d of [one, two, one]) await d.sync();
