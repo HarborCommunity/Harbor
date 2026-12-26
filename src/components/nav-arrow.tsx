@@ -26,12 +26,17 @@ export function NavChevron({
       viewBox="0 0 320 512"
       width={size}
       height={size}
-      // dir-icon mirrors with `transform`; stylesheets open a down arrow with `rotate`.
-      style={sideways ? { rotate: turn } : { transform: `rotate(${turn})` }}
+      // dir-icon mirrors a sideways arrow with `transform`, so the path itself is turned there.
+      // The separate `rotate` property is unknown to the browsers of older TVs.
+      style={sideways ? undefined : { transform: `rotate(${turn})` }}
       className={sideways && !physical ? `dir-icon ${className}` : className}
       aria-hidden
     >
-      <path d={CHEVRON} fill="currentColor" />
+      <path
+        d={CHEVRON}
+        fill="currentColor"
+        transform={sideways && ROT[dir] ? `rotate(${ROT[dir]} 160 256)` : undefined}
+      />
     </svg>
   );
 }

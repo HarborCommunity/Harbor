@@ -8,10 +8,10 @@ type OpenMenu = {
 };
 
 const FOCUSABLE = ["button", "input", "select", "textarea", "a[href]", "[tabindex]"]
-  .map((what) => `${what}:not(:disabled, [tabindex="-1"])`)
+  .map((what) => `${what}:not(:disabled):not([tabindex="-1"])`)
   .join(", ");
 const TEXT_FIELD =
-  "input:not([type='range'], [type='checkbox']), textarea, [contenteditable='true']";
+  "input:not([type='range']):not([type='checkbox']), textarea, [contenteditable='true']";
 
 /** The open menus over the film, the newest last. */
 const menus: OpenMenu[] = [];

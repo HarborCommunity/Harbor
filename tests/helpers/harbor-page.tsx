@@ -10,6 +10,7 @@ class Picture {
   naturalWidth = 1;
   naturalHeight = 1;
   onload = () => {};
+  decode = async () => {};
   set src(_address: string) {
     queueMicrotask(() => this.onload());
   }

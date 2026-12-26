@@ -92,7 +92,9 @@ const turned = (value: string, property: string) =>
 /** Which way the arrow really points once the page's direction and every rule had their say. */
 function points(svg: Element): string {
   let mirrored = false;
-  let degrees = 0;
+  let degrees = Number(
+    /^rotate\((-?\d+) /.exec(svg.firstElementChild!.getAttribute("transform") ?? "")?.[1] ?? 0,
+  );
   for (let node: Element | null = svg; node; node = node.parentElement) {
     const inline = node.getAttribute("style") ?? "";
     degrees += turned(inline, "rotate") + turned(inline, "transform");
@@ -137,7 +139,10 @@ test("an open group still turns its down arrow round", async () => {
   // .pokemon-map-group and .games-recommend-history do it with the `rotate` property, which an
   // inline `rotate` on the arrow would overrule.
   await render(<NavChevron dir="down" />, "en");
-  assert.equal(/(?:^|;)\s*rotate:/.test(host.querySelector("svg")!.getAttribute("style")!), false);
+  assert.equal(
+    /(?:^|;)\s*rotate:/.test(host.querySelector("svg")!.getAttribute("style") ?? ""),
+    false,
+  );
 });
 
 test("an arrow fixed to the real left or right keeps its direction", async () => {

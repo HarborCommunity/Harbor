@@ -55,6 +55,16 @@ shape.getClientRects = function (this: HTMLElement) {
   return [this.getBoundingClientRect()] as unknown as DOMRectList;
 };
 
+// The browsers of older TVs throw at these, so no key press may need them.
+for (const name of ["closest", "matches", "querySelector", "querySelectorAll"] as const) {
+  const real = dom.window.Element.prototype[name] as (selector: string) => unknown;
+  dom.window.Element.prototype[name] = function (this: Element, selector: string) {
+    if (/:(has|is|where)\(|:focus-visible/.test(selector))
+      throw new SyntaxError(`An older TV does not know "${selector}"`);
+    return real.call(this, selector);
+  } as never;
+}
+
 // Load after the DOM globals exist; both touch them on import.
 const { createRoot } = await import("react-dom/client");
 const { dispatchTvNav, focusTvPageDefault, turnTvPage, useKeyboardNavigation } =
@@ -740,13 +750,17 @@ test("Down leads from the search window's field to what it offers, and Up back t
   assert.equal(press("ArrowDown"), "genre");
   assert.equal(field.hasAttribute("data-search-editing"), false);
   assert.equal(press("ArrowUp"), "field");
-  const typed = new dom.window.KeyboardEvent("keydown", {
-    key: "a",
-    bubbles: true,
-    cancelable: true,
-  });
-  field.dispatchEvent(typed);
-  assert.equal(typed.defaultPrevented, false, "letters go into the field at once");
+  for (const letter of ["w", "a", "s", "d"]) {
+    const typed = new dom.window.KeyboardEvent("keydown", {
+      key: letter,
+      code: `Key${letter.toUpperCase()}`,
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => void field.dispatchEvent(typed));
+    assert.equal(typed.defaultPrevented, false, "letters go into the field at once");
+    assert.equal(document.activeElement?.id, "field", letter);
+  }
 });
 
 test("in a window over the page the keys pass its backdrop and scroll what is in it", async () => {

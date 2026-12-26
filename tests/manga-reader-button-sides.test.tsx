@@ -203,7 +203,8 @@ function points(el: Element): string {
   const svg = el.querySelector("svg")!;
   const icon = /lucide-(?:chevrons?|skip)-(\w+)/.exec(svg.getAttribute("class")!)?.[1];
   if (icon) return { back: "left", forward: "right" }[icon] ?? icon;
-  const turned = /(?:rotate:\s*|rotate\()(-?\d+)deg/.exec(svg.getAttribute("style")!)![1];
+  const path = svg.firstElementChild!.getAttribute("transform") ?? "";
+  const turned = /rotate\((-?\d+)/.exec(`${svg.getAttribute("style") ?? ""} ${path}`)?.[1] ?? "0";
   const way = { "0": "right", "180": "left", "90": "down", "-90": "up" }[turned]!;
   const mirrored = svg.classList.contains("dir-icon") && svg.closest('[dir="rtl"]') != null;
   return mirrored ? (way === "left" ? "right" : "left") : way;

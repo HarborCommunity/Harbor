@@ -372,11 +372,14 @@ function isInSidebar(el: HTMLElement): boolean {
 }
 
 /** An aside is Harbor's menu, or a theme's own, only when it holds the ways to the pages. */
-const SIDE_MENU_SELECTOR =
-  "[data-harbor-sidebar], [data-tv-nav-zone], aside:has([data-harbor-nav])";
+const SIDE_MENU_SELECTOR = "[data-harbor-sidebar], [data-tv-nav-zone]";
 
 function sideMenuOf(el: HTMLElement): HTMLElement | null {
-  return el.closest<HTMLElement>(SIDE_MENU_SELECTOR);
+  let box = el.closest<HTMLElement>(`${SIDE_MENU_SELECTOR}, aside`);
+  // Not aside:has(…): the browsers of older TVs throw at it.
+  while (box && !box.matches(SIDE_MENU_SELECTOR) && !box.querySelector("[data-harbor-nav]"))
+    box = box.parentElement?.closest<HTMLElement>(`${SIDE_MENU_SELECTOR}, aside`) ?? null;
+  return box;
 }
 
 /** A box beside the rest of a page or window. Left and Right reach it from any line. */
@@ -395,7 +398,7 @@ function isInTopChrome(el: HTMLElement): boolean {
 
 function isInNav(el: HTMLElement): boolean {
   if (isInTopChrome(el)) return false;
-  return !!el.closest(`${SIDE_MENU_SELECTOR}, [data-harbor-nav]`);
+  return !!el.closest("[data-harbor-nav]") || !!sideMenuOf(el);
 }
 
 function isInHero(el: HTMLElement): boolean {
@@ -2229,7 +2232,8 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
        * to the input, including text, Enter, Backspace, left and right. Up and down
        * do nothing in a field of one line: they lead to the results.
        */
-      const leaving = e.isComposing || e.key === "Process" ? null : getDirection(e);
+      const typing = e.isComposing || e.key === "Process" || e.key.length === 1;
+      const leaving = typing ? null : getDirection(e);
       if (isSearchOverlayAutoText && (leaving === "up" || leaving === "down")) {
         if (!arrowsRef.current) return;
         e.preventDefault();

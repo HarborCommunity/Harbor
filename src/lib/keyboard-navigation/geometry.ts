@@ -91,12 +91,19 @@ export function navOwnsFocus(el: HTMLElement | null): boolean {
   return !!el && el.hasAttribute("data-tv-focused");
 }
 
-const KEYS_FOCUS =
-  'html:not([data-input-modality="pointer"]) :is(:focus-visible, [data-tv-focused])';
-
 /** Whether the keys are in this part of the page. A picture that turns by itself waits for them. */
 export function keysAreIn(part: Element | null): boolean {
-  return !!part?.querySelector(KEYS_FOCUS);
+  if (!part || document.documentElement.getAttribute("data-input-modality") === "pointer")
+    return false;
+  if (part.querySelector("[data-tv-focused]")) return true;
+  const active = document.activeElement;
+  if (!active || !part.contains(active)) return false;
+  try {
+    return active.matches(":focus-visible");
+  } catch {
+    // The browsers of older TVs do not know it, and those have no mouse press to tell apart.
+    return true;
+  }
 }
 
 export function isVisible(el: HTMLElement) {
