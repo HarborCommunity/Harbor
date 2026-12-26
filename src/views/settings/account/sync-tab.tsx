@@ -70,14 +70,16 @@ export function SyncTab() {
             {t("Sync now")}
           </button>
         </SettingRow>
-        <ToggleRow
-          label={t("Sync API keys")}
-          sub={t(
-            "Shares your keys for TMDB, ratings, subtitles and similar services with your other devices through your Harbor account. Turning this off removes them from the account, not from your devices.",
-          )}
-          value={sync.keys}
-          onChange={sync.setKeys}
-        />
+        {sync.keys !== null && (
+          <ToggleRow
+            label={t("Sync API keys")}
+            sub={t(
+              "Shares your keys for TMDB, ratings, subtitles and similar services with your other devices through your Harbor account. Turning this off removes them from the account, not from your devices.",
+            )}
+            value={sync.keys}
+            onChange={sync.setKeys}
+          />
+        )}
         {supportsAccountPairing() && (
           <ToggleRow
             label={t("devices.syncPairings")}

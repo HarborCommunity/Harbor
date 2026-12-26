@@ -171,6 +171,42 @@ test("a device that joins with key sync off never sends its keys", async () => {
   assert.equal(await laptop.run("settings.tmdbKey"), "tmdb-6");
 });
 
+test("the keys of a profile with a Harbor account of its own stay out of the main one", async () => {
+  const [pc, laptop] = await household("house", "desktop", "desktop");
+  const lee = "roster.profiles.find((p) => p.name === 'Lee').id";
+  const write = (patch: string) => `layout.writeSettingsFor(${lee}, ${patch})`;
+  const read = `layout.readSettingsFor(${lee})`;
+  await pc.run(
+    `roster.profiles.push({ ...roster.profiles[0], id: "p_lee", name: "Lee", isPrimary: false, settingsLinked: false }); saveRoster()`,
+  );
+  await pc.run(write(`{ tmdbKey: "lee-1", hideSpoilers: true }`));
+  await pc.run(`edit({ tmdbKey: "house-1" })`);
+  for (const d of [pc, laptop, pc]) await d.sync();
+  assert.equal(await laptop.run(`${read}.tmdbKey`), "lee-1");
+
+  await pc.run(`signIn("lee", "p_lee")`);
+  await pc.run(write(`{ tmdbKey: "lee-2", omdbKey: "lee-3", uiScale: 1.2 }`));
+  for (const d of [pc, laptop, pc, laptop]) await d.sync();
+  const sent = server.requests.filter((r: any) => r.user === "house" && r.path.endsWith("/push"));
+  assert.ok(!sent.some((r: any) => /lee-2|lee-3/.test(r.body)));
+  const last = sent
+    .flatMap((r: any) => JSON.parse(r.body).writes)
+    .filter((w: any) => w.value?.fields?.hideSpoilers === true)
+    .at(-1);
+  assert.ok(!("tmdbKey" in last.value.fields), "what was sent before is taken back");
+  assert.deepEqual(await pc.run(`[${read}.tmdbKey, ${read}.omdbKey]`), ["lee-2", "lee-3"]);
+  assert.equal(await laptop.run(`${read}.tmdbKey`), "lee-1");
+
+  // A device where Lee is not signed in cannot bring its keys back in, nor start a tug of war.
+  await laptop.run(write(`{ syncApiKeys: true }`));
+  for (const d of [laptop, pc, laptop, pc]) await d.sync();
+  assert.equal(await pc.run(`${read}.tmdbKey`), "lee-2");
+  const quiet = server.requests.filter((r: any) => r.path.endsWith("/push")).length;
+  for (const d of [laptop, pc, laptop, pc]) await d.sync();
+  assert.equal(server.requests.filter((r: any) => r.path.endsWith("/push")).length, quiet);
+  assert.deepEqual(await laptop.run("[settings.tmdbKey, settings.syncApiKeys]"), ["house-1", true]);
+});
+
 test("two devices changing different settings at once both keep their change", async () => {
   const [pc, laptop] = await household("b", "desktop", "desktop");
   await pc.sync();

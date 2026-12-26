@@ -96,7 +96,7 @@ const saveRoster = () => localStorage.setItem("harbor.profiles.v1", JSON.stringi
 saveRoster();
 
 const { DEFAULT } = await import("@/lib/settings/defaults");
-const { configureLayoutStore } = await import("@/lib/layout-sync/store");
+const layout = await import("@/lib/layout-sync/store");
 const { configureRosterStore } = await import("@/lib/profile-sync/roster-store");
 const engine = await import("@/lib/profile-sync/engine");
 const scheduler = await import("@/lib/profile-sync/scheduler");
@@ -122,9 +122,9 @@ const status = await import("@/lib/profile-sync/status");
 const auth = await import("@/lib/theme-auth");
 
 let settings: Record<string, any> = structuredClone(DEFAULT);
-configureLayoutStore({
+layout.configureLayoutStore({
   activeProfileId: () => roster.activeId,
-  isLinked: () => true,
+  isLinked: (id) => roster.profiles.find((p) => p.id === id)?.settingsLinked !== false,
   readActive: () => settings as never,
   writeActive: (patch) => {
     settings = { ...settings, ...patch };
@@ -182,6 +182,7 @@ const stored = () =>
 
 const run = new Function("ctx", "code", "with (ctx) { return eval(code); }");
 const ctx = {
+  layout,
   stored,
   roster,
   saveRoster,

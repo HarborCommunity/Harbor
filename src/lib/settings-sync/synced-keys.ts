@@ -1,4 +1,5 @@
 import type { Settings } from "@/lib/settings/types";
+import { harborAccountOf, primaryAccountId } from "@/lib/theme-auth";
 import { SETTING_SCOPES } from "./scopes";
 
 type Fields = Record<string, unknown>;
@@ -45,8 +46,18 @@ export function dropKeys<T extends Fields>(fields: T): T {
   return out as T;
 }
 
+/**
+ * Sync uses the main profile's account. The keys of somebody with an account of their own are not
+ * for that one, so key sync counts as switched off for them, which also takes back what was sent.
+ */
+export function keysArePrivate(profileId: string): boolean {
+  const own = harborAccountOf(profileId);
+  return own !== null && own !== primaryAccountId();
+}
+
 /** The keys to send, given what the account last held. Off means the account holds none. */
 export function withOwnKeys(profileId: string, settings: Settings, received: Fields, out: Fields) {
+  if (keysArePrivate(profileId)) return dropKeys({ ...out, syncApiKeys: false });
   if (!settings.syncApiKeys) return dropKeys(out);
   const cleared = readCleared()[profileId] ?? [];
   const fields = { ...out };
