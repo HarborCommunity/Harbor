@@ -72,9 +72,11 @@ export function FeedHero({
         className="harbor-feed-scrim-s pointer-events-none absolute inset-y-0 start-0 w-[58%] bg-gradient-to-r from-[oklch(0.10_0.02_260_/_0.62)] to-transparent rtl:bg-gradient-to-l"
       />
 
-      <MetaAwardsCorner meta={meta} imdbId={resolvedImdb} />
+      <div className="contents max-[1200px]:[&_.harbor-awards-corner]:bottom-auto max-[1200px]:[&_.harbor-awards-corner]:end-24 max-[1200px]:[&_.harbor-awards-corner]:top-5">
+        <MetaAwardsCorner meta={meta} imdbId={resolvedImdb} />
+      </div>
 
-      <div className="absolute inset-0 flex flex-col justify-between px-6 pt-5 pb-7 sm:px-10 sm:pb-9">
+      <div className="relative flex h-full flex-col justify-between gap-4 px-6 pt-5 pb-7 sm:px-10 sm:pb-9">
         <div className="flex shrink-0 items-center justify-between gap-4">
           <span className="harbor-feed-pos text-[12px] font-semibold uppercase tracking-[0.22em] text-ink/85">
             {positionLabel}
