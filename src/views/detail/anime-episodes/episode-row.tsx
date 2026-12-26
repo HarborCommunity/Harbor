@@ -106,7 +106,10 @@ export function AnimeEpisodeRow({
         }
         className="flex min-w-0 flex-1 gap-6 text-start max-[900px]:gap-4"
       >
-        <div data-episode-list-still className="relative w-[200px] shrink-0 max-[900px]:w-[150px]">
+        <div
+          data-episode-list-still
+          className="relative w-[200px] shrink-0 self-start max-[900px]:w-[150px]"
+        >
           <div
             className={
               spoiler?.thumb ? `overflow-hidden rounded-lg ${SPOILER_THUMB_CLASS}` : undefined

@@ -122,7 +122,7 @@ export function EpisodeRow({
       >
         <div
           data-episode-list-still
-          className="relative w-[200px] shrink-0 max-[900px]:w-[150px] overflow-hidden rounded-lg"
+          className="relative w-[200px] shrink-0 self-start max-[900px]:w-[150px] overflow-hidden rounded-lg"
         >
           <div className={spoiler?.thumb ? SPOILER_THUMB_CLASS : undefined}>
             <Poster
