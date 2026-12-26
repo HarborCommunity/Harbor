@@ -2,7 +2,12 @@ import { openUrl as tauriOpenUrl } from "@tauri-apps/plugin-opener";
 import { getCurrentWindow, type Window } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useState } from "react";
-import { getWindowFullscreen, setNativeFullscreen } from "@/lib/fullscreen-state";
+import {
+  exitWindowFullscreen,
+  getWindowFullscreen,
+  setNativeFullscreen,
+  subscribeFullscreen,
+} from "@/lib/fullscreen-state";
 import { isAndroid, isMacDesktop } from "@/lib/platform";
 import {
   openExternalUrlStrict as dispatchExternalUrlStrict,
@@ -25,6 +30,12 @@ export const toggleMaximize = async () => {
   if (!win) return;
   if (IS_MAC) {
     await setNativeFullscreen(!(await readMacFullscreen())).catch(() => {});
+    return;
+  }
+  // Maximizing a fullscreen window leaves the OS/fullscreen styles fighting
+  // (a dead strip where the taskbar belongs), so leave fullscreen first.
+  if (getWindowFullscreen() || (await win.isFullscreen().catch(() => false))) {
+    await exitWindowFullscreen();
     return;
   }
   await win.toggleMaximize().catch(() => {});
@@ -97,8 +108,14 @@ export function useMaximized(): boolean {
     let cancelled = false;
     let timer: number | null = null;
     const check = () => {
-      (IS_MAC ? readWindowFullscreen() : win.isMaximized()).then((v) => {
-        if (!cancelled) setMaxed(v);
+      const state = IS_MAC
+        ? readWindowFullscreen()
+        : win
+            .isFullscreen()
+            .catch(() => false)
+            .then((fs) => fs || getWindowFullscreen() || win.isMaximized().catch(() => false));
+      state.then((v) => {
+        if (!cancelled) setMaxed(Boolean(v));
       });
     };
     check();
@@ -109,9 +126,11 @@ export function useMaximized(): boolean {
         check();
       }, 150);
     };
+    const unsubscribe = subscribeFullscreen(schedule);
     const unlisten = win.onResized(schedule);
     return () => {
       cancelled = true;
+      unsubscribe();
       if (timer != null) window.clearTimeout(timer);
       void unlisten
         .then((fn) => {
