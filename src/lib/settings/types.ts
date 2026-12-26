@@ -955,6 +955,10 @@ export type Settings = {
   harborMenuPinned: boolean;
   /** The user has seen that menu slide in: see useMenuHello. */
   harborMenuKnown: boolean;
+  /** The card about the new look got its answer, or setup showed the look: see newLookCard. */
+  newLookAnswered: boolean;
+  /** The look that was on before one tried the new one, until one keeps that or goes back. */
+  lookBeforeTrying: ThemeSettings["preset"] | null;
   showQuickGameLibrary: boolean;
   gamesOpenInLibrary: boolean;
   wrappedButton: boolean;

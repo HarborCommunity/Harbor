@@ -39,7 +39,9 @@ const shared = {
   "@/lib/settings": { useSettings: () => ({ settings, update() {} }) },
   "@/lib/platform": { isMobilePhoneLayout: () => false, isTvBuild: () => false },
   "@/lib/tmdb-page-settings": { useTmdbKeyRefused: () => false },
-  "@/lib/onboarding": { useOnboarding: () => ({ isDismissed: () => closed, dismiss() {} }) },
+  "@/lib/onboarding": {
+    useOnboarding: () => ({ onboarded: true, isDismissed: () => closed, dismiss() {} }),
+  },
   "@/lib/i18n": { useT: () => (text) => text, t: (text) => text, useUiLanguage: () => "en" },
 };
 const { Home } = evaluateModule(

@@ -731,6 +731,8 @@ export const DEFAULT: Settings = {
   sidebarCollapsed: false,
   harborMenuPinned: false,
   harborMenuKnown: false,
+  newLookAnswered: false,
+  lookBeforeTrying: null,
   showQuickGameLibrary: false,
   gamesOpenInLibrary: false,
   wrappedButton: true,
