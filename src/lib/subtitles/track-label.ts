@@ -19,7 +19,7 @@ export function subtitleTrackTitle(track: SubtitleTrackLabelInput): string {
   const title = track.title?.trim();
   if (title && title !== track.lang) return title;
   if (track.external) return "External subtitle";
-  const id = track.id?.trim();
+  const id = track.id?.trim().replace(/^(?:mkv|mp4)-/, "");
   const codec = track.codec?.trim().toUpperCase();
   return [id ? `Embedded ${id}` : "Embedded track", codec].filter(Boolean).join(" · ");
 }

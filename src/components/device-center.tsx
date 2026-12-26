@@ -490,6 +490,7 @@ export function PictureButton({
 export function CaptionProcessing({ bigPicture = false }: { bigPicture?: boolean }) {
   const t = useT();
   const { options } = useDevices();
+  if (bigPicture && !processors().length) return null;
   return (
     <div
       data-bp-row={bigPicture || undefined}

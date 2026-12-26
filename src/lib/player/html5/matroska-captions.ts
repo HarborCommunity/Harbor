@@ -154,7 +154,7 @@ export async function matroskaCaptions(read: ReadBytes, size: number, signal: Ab
     if (!decode || !number) continue;
     const track: EmbeddedCaption = {
       id: "mkv-" + number,
-      codec: codec.slice(7).toLowerCase(),
+      codec: codec === "S_TEXT/UTF8" ? "srt" : codec.slice(7).toLowerCase(),
       title: string(bytes, 0x536e),
       lang: string(bytes, 0x22b59d) || string(bytes, 0x22b59c) || "eng",
       default: !!uint(bytes, 0x88, 1),

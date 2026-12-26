@@ -75,7 +75,8 @@ function captionTrack(
   const track: EmbeddedCaption = {
     id: "mp4-" + tkhd.getUint32(tkhd.getUint8(0) === 1 ? 20 : 12),
     lang: [10, 5, 0].map((shift) => String.fromCharCode(96 + ((lang >> shift) & 31))).join(""),
-    title: title || undefined,
+    // Tools write their own name here when the track has none.
+    title: /handler$/i.test(title) ? undefined : title || undefined,
     default: !!(tkhd.getUint32(0) & 1),
     codec,
     samples: [],

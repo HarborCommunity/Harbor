@@ -1088,7 +1088,7 @@ export function createHtml5Bridge(): PlayerBridge {
     return {
       hostId: stream?.link.id,
       hevc: receiverSupportsHdr(video),
-      rtx: stream?.info.renderer === "libmpv" && /_nvenc$/.test(stream.info.encoder),
+      rtx: stream?.info.renderer === "libmpv" && stream.info.encoder.endsWith("_nvenc"),
     };
   }
   function watchProcessor() {

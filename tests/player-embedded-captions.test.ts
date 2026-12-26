@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { CaptionWindow, discoverCaptions } from "../src/lib/player/html5/embedded-captions";
+import { subtitleTrackTitle } from "../src/lib/subtitles/track-label";
 import { mkv, mp4, rangeServer } from "./helpers/caption-files";
 
 const signal = new AbortController().signal;
@@ -112,4 +113,11 @@ test("a subtitle index skips a large cluster payload and starts with the current
   assert.equal(started[0], 42);
   assert.ok(reads.reduce((a, b) => a + b, 0) < 80000);
   window.stop();
+});
+
+test("a caption without a name of its own reads as its number, not as an internal id", () => {
+  const track = { external: false, codec: "srt" };
+  assert.equal(subtitleTrackTitle({ ...track, id: "mkv-2" }), "Embedded 2 · SRT");
+  assert.equal(subtitleTrackTitle({ ...track, id: "mp4-3" }), "Embedded 3 · SRT");
+  assert.equal(subtitleTrackTitle({ ...track, id: "mkv-2", title: "Signs" }), "Signs");
 });
