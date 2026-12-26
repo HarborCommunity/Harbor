@@ -1,6 +1,7 @@
 const androidConnect: Record<string, string> = {
   "devices.external": "외부 스트리밍 서버",
-  "devices.processingIntro": "페어링된 컴퓨터에서 화질을 조정하고 셰이더를 적용한 후 TV로 영상을 보낼 수 있습니다.",
+  "devices.processingIntro":
+    "페어링된 컴퓨터에서 화질을 조정하고 셰이더를 적용한 후 TV로 영상을 보낼 수 있습니다.",
   "devices.processingPair": "페어링된 컴퓨터가 없습니다. ‘{devices}’에서 컴퓨터를 페어링하세요.",
   "devices.processingSharing": "{name}의 Harbor에서 ‘{setting}’을 켜세요.",
   "devices.processingOffline":

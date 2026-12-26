@@ -40,7 +40,9 @@ function panel() {
     react: React,
     "react/jsx-runtime": { ...jsx, jsx: button, jsxs: button },
     "lucide-react": new Proxy({}, { get: () => () => null }),
-    "@/lib/settings": { useSettings: () => ({ settings, update: (v: unknown) => actions.push(v) }) },
+    "@/lib/settings": {
+      useSettings: () => ({ settings, update: (v: unknown) => actions.push(v) }),
+    },
     "@/lib/i18n": { useT: () => t },
     "@/lib/view": { useView: () => ({}) },
     "@/lib/sfx": { SFX: { click() {} } },
@@ -152,7 +154,7 @@ test("TV setup distinguishes unpaired, selectable, sharing off and offline compu
   h.options.process = true;
   h.options.processingPeers = ["four"];
   const offline = h.render();
-  assert.ok(offline.querySelector('[role=switch][aria-checked=true]'));
+  assert.ok(offline.querySelector("[role=switch][aria-checked=true]"));
   h.clicks.get("process")!();
   assert.deepEqual(h.actions[2], { process: false });
 });
@@ -162,7 +164,7 @@ test("TV adjustments and tabs restore separately and show the active computer's 
   h.pair("one", true);
   h.pair("two", true);
   h.options.processingPeers = ["one", "two"];
-  const off = h.render().querySelector('[role=switch][aria-checked=false]');
+  const off = h.render().querySelector("[role=switch][aria-checked=false]");
   assert.ok(off?.querySelector(".bg-current"));
   h.options.process = true;
   h.tv.hostId = "two";
@@ -212,7 +214,7 @@ test("only eligible sources expose the processor and native fallback can turn it
   assert.ok(h.player("html5", url, h.tv).querySelector(selector));
   const native = h.player("mpv", url);
   assert.ok(native.querySelector(selector));
-  assert.ok(native.querySelector('[role=switch][aria-checked=true]'));
+  assert.ok(native.querySelector("[role=switch][aria-checked=true]"));
   assert.equal(h.player("mpv", url + ".m3u8").querySelector("[role=switch]"), null);
 });
 

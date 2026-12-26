@@ -453,7 +453,14 @@ test("a slow file probe leaves provider fallback eligible until preferred embedd
     };
     captions.discovering = false;
     captions.tracks = [
-      { ...track, id: "external", selected: true, external: true, prepared: true, autoSelectionEligible: true },
+      {
+        ...track,
+        id: "external",
+        selected: true,
+        external: true,
+        prepared: true,
+        autoSelectionEligible: true,
+      },
       track,
     ];
     await f.render(src, true);

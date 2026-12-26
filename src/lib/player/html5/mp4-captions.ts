@@ -10,7 +10,7 @@ function view(bytes: Uint8Array) {
 
 function* boxes(bytes: Uint8Array) {
   const data = view(bytes);
-  for (let i = 0; i < bytes.length; ) {
+  for (let i = 0; i < bytes.length;) {
     const n = data.getUint32(i);
     if (n < 8 || i + n > bytes.length) throw Error("Invalid caption box");
     const type = utf8.decode(bytes.subarray(i + 4, i + 8));

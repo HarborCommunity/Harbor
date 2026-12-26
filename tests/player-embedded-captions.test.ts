@@ -57,8 +57,13 @@ test("MP4 tx3g and wvtt use the tail index and skip empty samples", async () => 
 test("refused or ignored ranges cancel the body and never retry", async () => {
   for (const status of [200, 403]) {
     let cancelled = 0;
-    await assert.rejects(discoverCaptions(url, signal, async () =>
-      new Response(new ReadableStream({ cancel: () => cancelled++ }), { status })));
+    await assert.rejects(
+      discoverCaptions(
+        url,
+        signal,
+        async () => new Response(new ReadableStream({ cancel: () => cancelled++ }), { status }),
+      ),
+    );
     assert.equal(cancelled, 1);
   }
 });
@@ -67,10 +72,11 @@ test("a seek or stop aborts reads and discards late cues", async () => {
   const requests: AbortSignal[] = [];
   const samples = Array.from({ length: 300 }, (_, start) => ({
     start,
-    read: (s: AbortSignal) => new Promise<null>((resolve) => {
-      requests.push(s);
-      s.addEventListener("abort", () => resolve(null));
-    }),
+    read: (s: AbortSignal) =>
+      new Promise<null>((resolve) => {
+        requests.push(s);
+        s.addEventListener("abort", () => resolve(null));
+      }),
   }));
   const window = new CaptionWindow(samples, (cues) => assert.deepEqual(cues, []));
   const first = window.update(1);

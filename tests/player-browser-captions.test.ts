@@ -43,7 +43,9 @@ test("browser captions follow the active track, delay, seek, reconnect and Off",
   t.mock.method(globalThis, "fetch", async (input: string, init: RequestInit) => {
     if (input === external) {
       if (++downloads === 1) return new Response("", { status: 503 });
-      return new Response("1\n00:00:12,000 --> 00:00:14,000\nOne\n\n2\n00:00:15,000 --> 00:00:17,000\nTwo\n");
+      return new Response(
+        "1\n00:00:12,000 --> 00:00:14,000\nOne\n\n2\n00:00:15,000 --> 00:00:17,000\nTwo\n",
+      );
     }
     assert.equal(input, url);
     reads++;
@@ -97,9 +99,10 @@ test("browser captions follow the active track, delay, seek, reconnect and Off",
     await bridge.addSubtitle(external, "en", "External", false);
     const added = snap.subtitleTracks.find((track) => track.external)!;
     const remembered: (string | null)[] = [];
-    const pick = () => selectManualSubtitle(bridge, snap.subtitleTracks, added.id, (track) => {
-      remembered.push(track?.id ?? null);
-    });
+    const pick = () =>
+      selectManualSubtitle(bridge, snap.subtitleTracks, added.id, (track) => {
+        remembered.push(track?.id ?? null);
+      });
     pick();
     await settle();
     assert.deepEqual(remembered, []);
@@ -136,7 +139,10 @@ test("browser captions follow the active track, delay, seek, reconnect and Off",
     bridge.setSubtitleTrack(embedded.id, "automatic");
     await settle();
     assert.equal(snap.subText, "");
-    assert.equal(snap.subtitleTracks.some((track) => track.selected), false);
+    assert.equal(
+      snap.subtitleTracks.some((track) => track.selected),
+      false,
+    );
     hold = true;
     const pending = bridge.setSubtitleTrack(embedded.id);
     await settle();

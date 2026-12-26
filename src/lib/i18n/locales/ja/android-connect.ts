@@ -1,9 +1,12 @@
 const androidConnect: Record<string, string> = {
   "devices.external": "外部ストリーミングサーバー",
-  "devices.processingIntro": "ペアリングしたパソコンで画質を調整し、シェーダーを適用してからテレビに映像を送れます。",
-  "devices.processingPair": "パソコンがペアリングされていません。「{devices}」でペアリングしてください。",
+  "devices.processingIntro":
+    "ペアリングしたパソコンで画質を調整し、シェーダーを適用してからテレビに映像を送れます。",
+  "devices.processingPair":
+    "パソコンがペアリングされていません。「{devices}」でペアリングしてください。",
   "devices.processingSharing": "{name} の Harbor で「{setting}」をオンにしてください。",
-  "devices.processingOffline": "{name} はオフラインです。パソコンで Harbor を開き、両方の端末が同じネットワークに接続されているか確認してください。",
+  "devices.processingOffline":
+    "{name} はオフラインです。パソコンで Harbor を開き、両方の端末が同じネットワークに接続されているか確認してください。",
   "devices.useProcessing": "映像処理に使う",
   "devices.useP2p": "P2P に使う",
   "devices.prefer": "選択したサーバーを優先",

@@ -429,7 +429,8 @@ function NativePicturePanel({ src, url }: { src: PlayerSrc; url: string }) {
   const { options } = useDevices();
   // Android Auto falls back to local mpv when the selected computer is offline.
   const standby =
-    options.process && processorEligible(url, classifySource({ url, isLive: isLivePlaybackSrc(src) }));
+    options.process &&
+    processorEligible(url, classifySource({ url, isLive: isLivePlaybackSrc(src) }));
   return (
     <>
       {standby && <ProcessorSetup native />}

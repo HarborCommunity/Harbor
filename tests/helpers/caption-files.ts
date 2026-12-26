@@ -13,15 +13,17 @@ function el(id: number, ...parts: (Buffer | string)[]) {
   return bytes(num(id, Math.ceil(Math.log2(id + 1) / 8)), num(0x10000000 + body.length), body);
 }
 
-export function mkv(options: {
-  codec?: string;
-  webm?: boolean;
-  compression?: number;
-  indexed?: boolean;
-  padding?: number;
-  videoBytes?: number;
-  forced?: boolean;
-} = {}) {
+export function mkv(
+  options: {
+    codec?: string;
+    webm?: boolean;
+    compression?: number;
+    indexed?: boolean;
+    padding?: number;
+    videoBytes?: number;
+    forced?: boolean;
+  } = {},
+) {
   const { codec = "UTF8", compression, indexed = true, padding = 70000, forced } = options;
   const header = el(0x1a45dfa3, el(0x4282, options.webm ? "webm" : "matroska"));
   const encoding =

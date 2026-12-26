@@ -1030,7 +1030,8 @@ export function useTrackAutoload(params: {
   }, [engine, settings.audioDevice, bridgeRef]);
   useEffect(() => {
     const subIdSig =
-      subtitleAutoSelectionSignature(snap.subtitleTracks) + (snap.discoveringCaptions ? "|pending" : "");
+      subtitleAutoSelectionSignature(snap.subtitleTracks) +
+      (snap.discoveringCaptions ? "|pending" : "");
     const audioIdSig = JSON.stringify(
       snap.audioTracks.map((track) => [playbackAudioChoice(track), track.label, track.default]),
     );

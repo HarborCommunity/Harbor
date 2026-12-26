@@ -34,7 +34,7 @@ function header(bytes: Uint8Array, offset = 0) {
 }
 
 function* children(bytes: Uint8Array) {
-  for (let i = 0; i < bytes.length; ) {
+  for (let i = 0; i < bytes.length;) {
     const { id, start, end } = header(bytes, i);
     if (end > bytes.length) throw Error("Truncated EBML element");
     yield { id, bytes: bytes.subarray(start, end), offset: i, end };
@@ -93,7 +93,7 @@ function block(bytes: Uint8Array, id: number) {
   const data = id === 0xa0 ? child(bytes, 0xa1) : id === 0xa3 ? bytes : undefined;
   if (!data) return;
   const { value: number, next } = vint(data, 0);
-  if (next + 3 >= data.length || (data[next + 2] & 6)) return;
+  if (next + 3 >= data.length || data[next + 2] & 6) return;
   const relative = new DataView(data.buffer, data.byteOffset).getInt16(next);
   return {
     number,

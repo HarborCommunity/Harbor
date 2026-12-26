@@ -412,7 +412,13 @@ test("a folder that cannot be created keeps the system's reason in the player lo
 });
 
 test("a manual pick accepts one forced line or a long credit without relaxing automatic checks", async () => {
-  for (const text of [srtOf([[1, 2]]), srtOf([[1, 2], [4, 184]])]) {
+  for (const text of [
+    srtOf([[1, 2]]),
+    srtOf([
+      [1, 2],
+      [4, 184],
+    ]),
+  ]) {
     await assert.rejects(prepareText(text), (e: unknown) => reasonOf(e) === "invalid-cues");
     const result = await prepareSubtitleBytes(
       "https://subs.example/forced.srt",
@@ -431,10 +437,15 @@ test("a manual pick accepts one forced line or a long credit without relaxing au
 test("raw gzip subtitles respect the inflated size even with a forged trailer", async () => {
   const file = gzipSync(strToU8(english));
   const prepare = (bytes: Uint8Array, subtitleFileBytes = 1024) =>
-    prepareSubtitleBytes("file.srt.gz", bytes, {}, {
-      createPlayable: playable,
-      limits: { subtitleFileBytes },
-    });
+    prepareSubtitleBytes(
+      "file.srt.gz",
+      bytes,
+      {},
+      {
+        createPlayable: playable,
+        limits: { subtitleFileBytes },
+      },
+    );
   const result = await prepare(file);
   assert.equal(result.text, english);
   assert.equal(result.archive, true);

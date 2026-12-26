@@ -163,7 +163,7 @@ export function useBridgeLoad(params: {
     const resume = !isLive && restart.current?.identity === sourceIdentity ? restart.current : null;
     const media = resume && params.androidSrc ? params.androidSrc : src;
     const playUrl = media === src ? (transcodedUrl ?? src.url) : media.url;
-    const paused = resume?.paused ?? (src.startPaused === true);
+    const paused = resume?.paused ?? src.startPaused === true;
     let cancelled = false;
     const isCurrent = () =>
       !cancelled && (!media.continuation || isPlaybackActorCurrent(media.continuation.actor));

@@ -122,7 +122,13 @@ const options = {
 function tracks(label: string) {
   return Response.json({
     subtitles: [
-      { id: label, url: `https://cdn.example.test/${label}.srt`, lang: "ara", label, encoding: "windows-1256" },
+      {
+        id: label,
+        url: `https://cdn.example.test/${label}.srt`,
+        lang: "ara",
+        label,
+        encoding: "windows-1256",
+      },
     ],
   });
 }

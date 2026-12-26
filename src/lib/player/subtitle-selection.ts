@@ -11,9 +11,10 @@ export function selectManualSubtitle(
   if (track === undefined) return;
   const selected = bridge.setSubtitleTrack(id);
   if (!selected) remember(track);
-  else void selected.then((ok) => {
-    if (ok) remember(track);
-  });
+  else
+    void selected.then((ok) => {
+      if (ok) remember(track);
+    });
 }
 
 export type SubtitleSelectionOrigin = "manual" | "automatic" | "restore";

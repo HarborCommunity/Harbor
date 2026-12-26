@@ -369,7 +369,8 @@ export function BpPlayerSubtitles(props: BpPlayerSubtitlesProps) {
                         seed={on}
                         onPress={() => onSelect(track.id)}
                         side={
-                          !on && canBeSecondarySub(track) && (
+                          !on &&
+                          canBeSecondarySub(track) && (
                             <Chip
                               label={t("2nd")}
                               icon={<Languages size={19} strokeWidth={2.2} />}

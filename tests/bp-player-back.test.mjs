@@ -224,7 +224,13 @@ test("a panel owns Back and disarms the stage shortcut until it closes", (t) => 
   });
   let cancelled = 0;
   const render = () => {
-    next.render({ ep: {}, visible: true, remainingSec: 8, leadSec: 10, onCancel: () => cancelled++ });
+    next.render({
+      ep: {},
+      visible: true,
+      remainingSec: 8,
+      leadSec: 10,
+      onCancel: () => cancelled++,
+    });
     skip.render({ visible: true, segment: null, onUndo() {} });
     keys.dispatchEvent(Object.assign(new Event("keydown"), { key: "MediaFastForward" }));
     return back.runBpBack();

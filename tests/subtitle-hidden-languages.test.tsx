@@ -189,7 +189,11 @@ test("the new subtitle panel texts are translated in every language", async () =
       string,
       string
     >;
-    for (const key of [HIDDEN_NOTE, NONE_IN_YOUR_LANGUAGES, "Picture subtitles need a paired computer."]) {
+    for (const key of [
+      HIDDEN_NOTE,
+      NONE_IN_YOUR_LANGUAGES,
+      "Picture subtitles need a paired computer.",
+    ]) {
       assert.ok(catalog[key]?.trim() && catalog[key] !== key, `${code}: missing ${key}`);
     }
     assert.ok(catalog[HIDDEN_NOTE].includes("{count}"), `${code}: the count is gone`);

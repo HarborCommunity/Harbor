@@ -830,9 +830,7 @@ export function ProcessorControls({ tv }: { tv?: TvProcessor }) {
     <>
       {tab === "output" && (
         <>
-          <h4 className="truncate px-4 py-2 font-semibold">
-            {host.name || t("Video processing")}
-          </h4>
+          <h4 className="truncate px-4 py-2 font-semibold">{host.name || t("Video processing")}</h4>
           <DeviceToggle
             label={t("Process HTML5 video")}
             value={o.process}
