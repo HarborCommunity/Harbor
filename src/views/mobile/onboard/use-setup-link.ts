@@ -7,11 +7,6 @@ import type { SetupPayload, SetupStepId } from "./setup-wire";
 export type LinkStatus = "connecting" | "connected" | "unreachable";
 export type DeliveryState = "idle" | "sending" | "confirmed" | "rejected" | "timeout" | "offline";
 
-/**
- * A live socket whose TV never broadcasts an offer used to spin forever while
- * the header claimed it was connected. After this the phone says so and offers
- * the retry, because the TV having left the setup screen is the ordinary case.
- */
 const IDLE_HOST_GRACE_MS = 20_000;
 
 export type SetupLink = {
@@ -29,7 +24,7 @@ export type SetupLink = {
   resetDelivery: (step: SetupStepId) => void;
   reconnect: () => void;
   finish: ReturnType<typeof useHandoffClient>["finish"];
-  abandon: () => void;
+  abandon: () => Promise<void> | undefined;
 };
 
 type Marks = Partial<Record<SetupStepId, DeliveryState>>;

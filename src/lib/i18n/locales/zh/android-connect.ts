@@ -1,4 +1,7 @@
 const androidConnect: Record<string, string> = {
+  "tvSetup.encrypted": "连接已加密。手机需要联网。",
+  "tvSetup.enter": "输入电视上显示的代码",
+  "tvSetup.offline": "无法连接到 Harbor。正在重试…",
   "devices.external": "外部流媒体服务器",
   "devices.useProcessing": "用于视频处理",
   "devices.useP2p": "用于 P2P",

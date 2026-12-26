@@ -6,7 +6,7 @@ import { SFX } from "@/lib/sfx";
 import { useBpT } from "./bp-i18n";
 import { landBpFocusIn } from "./use-bp-focus";
 import { BpHandoffProvider, useBpHandoff } from "./onboarding/bp-handoff-context";
-import { handoffNote } from "./onboarding/bp-handoff-panel";
+import { handoffNote, waitingLabel } from "./onboarding/bp-handoff-panel";
 import { BpOnboardField } from "./onboarding/bp-onboard-field";
 import { useBpOnboardFacts } from "./onboarding/use-bp-onboard-facts";
 import { BpConnectQr, BpConnectStatus, TITLE, BODY } from "./bp-connect-parts";
@@ -36,7 +36,6 @@ function BpConnectBody({ onBack }: { onBack?: () => void }) {
   };
 
   const hasKey = facts.tmdbKey.trim().length > 0;
-  const servingOff = handoff.phase === "servingOff";
 
   // Written only once TMDB has accepted it. Persisting each keystroke leaves a
   // rejected key saved and every rail dark, which is the desktop step's bug.
@@ -69,14 +68,6 @@ function BpConnectBody({ onBack }: { onBack?: () => void }) {
         : check === "unreachable"
           ? t("Could not reach TMDB. Check the connection.")
           : null;
-
-  // The card says what it is for while the code is genuinely up, and reports the
-  // reason it is not otherwise. The page must never carry a second instruction
-  // that only a laptop can act on.
-  const qrNote =
-    handoff.phase === "waiting"
-      ? t("Scan with your phone to sign in without typing on the remote.")
-      : handoffNote(t, handoff.phase);
 
   // Contiguous from 0 whatever is on screen: bpRailStep reads a missing index as
   // the end of the rail, so an optional row cannot leave a hole. Every one of
@@ -132,8 +123,8 @@ function BpConnectBody({ onBack }: { onBack?: () => void }) {
         <BpConnectQr
           qr={handoff.qr}
           codeDisplay={handoff.codeDisplay}
-          note={qrNote}
-          idleLabel={servingOff ? t("Phone setup is off") : t("Getting a code ready…")}
+          note={handoffNote(t, handoff.phase)}
+          idleLabel={waitingLabel(t, handoff.phase)}
           icon={<Smartphone size={44} strokeWidth={1.6} className="text-ink-subtle" />}
           light={QR_LIGHT}
           dark={QR_DARK}
@@ -188,21 +179,10 @@ function BpConnectBody({ onBack }: { onBack?: () => void }) {
           className="flex items-center gap-[clamp(10px,1vw,18px)]"
         >
           {onBack && <BpConnectAction label={t("Settings")} back onPress={onBack} />}
-          {/* Exactly one of these two is the primary and carries the autofocus.
-              With phone setup off, turning it on IS the way forward and the card
-              beside it has already said so. */}
-          {servingOff && (
-            <BpConnectAction
-              label={t("Turn on phone setup")}
-              primary
-              autofocus
-              onPress={handoff.enable}
-            />
-          )}
           <BpConnectAction
             label={t("Type a key on this TV")}
-            primary={!servingOff}
-            autofocus={!servingOff}
+            primary
+            autofocus
             onPress={() => showTyping(true)}
           />
         </div>

@@ -411,6 +411,7 @@ export function parseClientMessage(raw: string): RemoteClientMessage | null {
   try {
     const parsed = JSON.parse(raw) as RemoteClientMessage;
     if (!parsed || typeof parsed !== "object" || !("t" in parsed)) return null;
+    if ((parsed.t as string) === "harborSetup") return null;
     return parsed;
   } catch {
     return null;

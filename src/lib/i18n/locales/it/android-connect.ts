@@ -1,4 +1,7 @@
 const androidConnect: Record<string, string> = {
+  "tvSetup.encrypted": "La connessione è cifrata. Il telefono deve avere accesso a Internet.",
+  "tvSetup.enter": "Inserisci il codice mostrato sulla TV",
+  "tvSetup.offline": "Harbor non è raggiungibile. Nuovo tentativo…",
   "devices.external": "Server di streaming esterni",
   "devices.useProcessing": "Usa per elaborazione",
   "devices.useP2p": "Usa per P2P",

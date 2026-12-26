@@ -1,19 +1,13 @@
 {
   "id": "app.harbor.tv.setup",
-  "description": "Harbor phone setup",
+  "description": "Harbor device pairing",
   "services": [
     {
       "name": "app.harbor.tv.setup",
-      "description": "Harbor phone setup",
+      "description": "Harbor device pairing",
       "commands": [
         {
-          "name": "open"
-        },
-        {
           "name": "discover"
-        },
-        {
-          "name": "publish"
         },
         {
           "name": "pairing"

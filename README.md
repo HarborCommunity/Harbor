@@ -407,6 +407,7 @@ Harbor is built to keep your data on your machine.
 
 Some features do use Harbor's community backend at `harborcommunity.site`:
 
+- **TV setup by phone.** Scan the QR or enter the private 16-character code at [harborcommunity.site/themes/api/tv](https://harborcommunity.site/themes/api/tv). The phone and TV encrypt setup messages end to end. The mailbox receives a derived room ID and encrypted messages, never the code or encryption keys. The code lasts 10 minutes. Leaving setup asks the server to delete the room, which expires after 11 minutes even if the TV disconnects. Sign-in and key checks still go to Harbor, Stremio and TMDB respectively. Phone setup does not enable remote control.
 - **Harbor account (optional).** Signing in stores your profile, social features (friends, ratings, reviews, messages) and profile sync on the backend. The app uploads recent activity, watch counts and live watching status only while **Share watch activity** is on and your profile is not private. The Simkl profile card publishes its own watch counts and last-watched hour under its own switch; the Letterboxd card is built on your device and not uploaded.
 - **Account sync** is part of the Harbor account and on by default while you are signed in. It stores profiles, who watched what, lists, collections, pinned catalogs, manga progress, bookmarks and favorites, and settings, with separate settings for computers, phones and TVs. Your API keys for artwork, ratings, subtitles, sports and similar lookups (such as TMDB) are included, stored in a form the server can read; turn off **Sync API keys** to remove them from the account. The keys of a profile that is signed in to a Harbor account of its own are left out. It leaves out passwords, debrid and AI keys, service sign-ins, addon and server addresses, profile PINs, folders and hardware settings, and the scripts, CSS and HTML of custom themes. For automatic pairing it stores each device's name, platform, public key, last check-in and which devices you unpaired or forgot, but no pairing key or network address. Turn sync off per device under **Settings > Account > Sync**, and automatic pairing there or under **My Devices**.
 - **Update checks and curated feeds** (rankings, award lists, hero art, logos) are fetched from it, and some metadata lookups (IGDB, TVDB, IMDb ratings, Simkl ratings) are proxied through it so no API keys ship in the app.
@@ -459,6 +460,8 @@ All keys and preferences live in **Settings** and persist locally. None of these
 <p align="right"><a href="#readme-top">&#9650; back to top</a></p>
 
 ## Build from source
+
+To rebuild the HTTPS phone setup page, run `node scripts/tv-setup-page.mjs` from this checkout with dependencies installed and the server checkout at `../title-site`. It builds offline and writes the page and hashed assets to `../title-site/services/harbor-themes/src/ecosystem/tv-page/`. Deploy them with the service.
 
 Harbor is a Tauri 2 app: a React + TypeScript frontend and a Rust shell, with the stream engine living in the `harbor-core` Rust crate.
 

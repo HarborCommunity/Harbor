@@ -9,8 +9,6 @@ import {
   type HandoffStepId,
 } from "./handoff-protocol";
 
-const PAIRED_TTL_MS = 30 * 60 * 1000;
-
 export type HandoffSessionOptions = {
   ttlMs?: number;
   maxFailedClaims?: number;
@@ -28,14 +26,12 @@ export type HandoffSession = {
   expiresAt: number;
   offer(): HandoffOffer;
   needsRemint(): boolean;
-  claim(clientId: number, token: string): HandoffResult;
+  claim(clientId: string, token: string): HandoffResult;
   /** Validates without mutating, so a failed apply does not consume the step. */
-  checkDeliver(clientId: number, token: string, payload: HandoffPayload): HandoffResult;
+  checkDeliver(clientId: string, token: string, payload: HandoffPayload): HandoffResult;
   commitDeliver(payload: HandoffPayload): void;
-  finish(clientId: number, token: string): HandoffResult;
-  abandon(clientId: number, token: string): HandoffResult;
-  /** Socket dropped. Frees the binding so a reload can re-claim with the same code. */
-  releaseClient(clientId: number): boolean;
+  finish(clientId: string, token: string): HandoffResult;
+  abandon(clientId: string, token: string): HandoffResult;
 };
 
 export function createHandoffSession(
@@ -48,12 +44,11 @@ export function createHandoffSession(
 
   const token = (opts.mintToken ?? mintHandoffToken)();
   const offerId = (opts.mintId ?? mintHandoffId)();
-  let expiresAt = now() + ttlMs;
-  let claimed = false;
+  const expiresAt = now() + ttlMs;
 
   let done: HandoffStepId[] = [...new Set(opts.initialDone ?? [])];
   let pending: HandoffStepId[] = [...new Set(steps)].filter((s) => !done.includes(s));
-  let bound: number | null = null;
+  let bound: string | null = null;
   let failed = 0;
   let dead = false;
 
@@ -76,7 +71,7 @@ export function createHandoffSession(
     return { ok: false, reason: "badToken" };
   }
 
-  function gate(clientId: number, given: string, needBinding: boolean): HandoffResult {
+  function gate(clientId: string, given: string, needBinding: boolean): HandoffResult {
     if (dead) return { ok: false, reason: "lockedOut" };
     if (isExpired()) return { ok: false, reason: "expired" };
     if (given !== token) return badToken();
@@ -89,9 +84,7 @@ export function createHandoffSession(
   return {
     token,
     offerId,
-    get expiresAt() {
-      return expiresAt;
-    },
+    expiresAt,
 
     offer(): HandoffOffer {
       return {
@@ -109,12 +102,6 @@ export function createHandoffSession(
       const g = gate(clientId, given, false);
       if (!g.ok) return g;
       if (bound == null || bound === clientId) {
-        // A late scan still gets a full setup window. Reconnecting the same
-        // link must not keep it alive indefinitely.
-        if (!claimed) {
-          claimed = true;
-          expiresAt = now() + PAIRED_TTL_MS;
-        }
         bound = clientId;
         failed = 0;
         return { ok: true };
@@ -149,12 +136,6 @@ export function createHandoffSession(
       if (!g.ok) return g;
       if (bound === clientId) bound = null;
       return { ok: true };
-    },
-
-    releaseClient(clientId) {
-      if (bound !== clientId) return false;
-      bound = null;
-      return true;
     },
   };
 }

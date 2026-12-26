@@ -10,6 +10,10 @@ One crate, `harbor` (lib `harbor_lib`). `extensions-module/` and `music-module/`
 - In `Cargo.toml`, `[target.'cfg(desktop)'.dependencies]` silently matches nothing. Spell out `cfg(not(any(target_os = "android", target_os = "ios")))`.
 - `build.rs` branches on `CARGO_CFG_TARGET_OS`. Linux panics without libmpv; a macOS release build panics without the staged libmpv closure (`HARBOR_MACOS_LIB_DIR`, from `scripts/macos-bundle-libmpv.py`).
 
+## TV setup
+
+- Phone onboarding opens https://harborcommunity.site/themes/api/tv and uses the encrypted mailbox at `/themes/api/tv/v1/` through `src/lib/tv-handoff/`. The local web server only serves `/remote` and `/reader` as companion pages. Do not send setup frames over the remote socket.
+
 ## Processes
 
 - Take a tokio child's pipes through `src/child_pipe.rs` (`take_stdout`/`take_stderr`/`take_stdin`, `output`, `wait_with_output`), never `child.stdout.take()` or `Command::output()`. On Windows tokio reads pipes with blocking calls; std aborts the whole process when one is still pending. `std::process` pipes are safe.

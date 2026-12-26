@@ -128,10 +128,9 @@ export function isRemoteRoute(): boolean {
   try {
     const path = window.location.pathname.replace(/\/+$/, "") || "/";
     if (path === "/remote" || path.endsWith("/remote")) return true;
-    if (path === "/setup" || path.endsWith("/setup")) return true;
     if (path === "/reader" || path.endsWith("/reader")) return true;
     const q = new URLSearchParams(window.location.search);
-    return q.get("remote") === "1" || q.get("reader") === "1" || q.get("setup") !== null;
+    return q.get("remote") === "1" || q.get("reader") === "1";
   } catch {
     return false;
   }
@@ -188,13 +187,4 @@ export function drawsPhoneShell(): boolean {
 /** Whether phone pages are drawn: those of the remote (MobileShell), or the app's in the phone shell. */
 export function drawsPhonePages(): boolean {
   return isRemoteRoute() || drawsPhoneShell();
-}
-
-export function isSetupRoute(): boolean {
-  try {
-    const path = window.location.pathname.replace(/\/+$/, "") || "/";
-    return path === "/setup" || path.endsWith("/setup");
-  } catch {
-    return false;
-  }
 }

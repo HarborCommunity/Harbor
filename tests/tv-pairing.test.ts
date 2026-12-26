@@ -162,6 +162,7 @@ test("the TV helper takes pairing only from desktop Harbor and stops with the pa
     (id: string) => modules[id] ?? require(id),
     "/services",
   );
+  assert.deepEqual(Object.keys(methods).sort(), ["discover", "pairing", "reply"]);
   const replies: Reply[] = [];
   const message = {
     sender: "app.harbor.tv",
@@ -188,6 +189,20 @@ test("the TV helper takes pairing only from desktop Harbor and stops with the pa
   const joined = replies.at(-1);
   assert.equal(joined?.event, "join");
   assert.equal(joined?.host, "127.0.0.1");
+  const frame = new Promise<void>((resolve) => {
+    const respond = message.respond;
+    message.respond = (reply) => {
+      const result = respond(reply);
+      if (reply.event === "frame" && reply.raw === hello) resolve();
+      return result;
+    };
+  });
+  const hello = JSON.stringify({ t: "hello" });
+  desktop.send(JSON.stringify({ t: "harborSetup", proto: 1 }));
+  desktop.send(hello);
+  await frame;
+  const frames = replies.filter((r) => r.event === "frame").map((r) => r.raw);
+  assert.deepEqual(frames, [hello]);
   const incoming = once(desktop, "message");
   methods.reply.call({ ...message, payload: { clientId: joined?.clientId, frame: { t: "ack" } } });
   assert.deepEqual(JSON.parse(String((await incoming)[0])), { t: "ack" });
