@@ -53,14 +53,14 @@ function servePublicMediapipe() {
 }
 
 export default defineConfig(({ mode }) => {
-  const webos = mode === "webos";
+  const webTv = mode === "webos" || mode === "tizen";
   const tvExport = mode === "android-tv";
   const phone = mode === "android-phone" || tvExport;
-  const tv = webos || tvExport;
+  const tv = webTv || tvExport;
   const android = phone || mode === "android" || process.env.HARBOR_TARGET === "android";
   const devHost = process.env.TAURI_DEV_HOST;
   return {
-    ...(webos ? { base: "./" } : {}),
+    ...(webTv ? { base: "./" } : {}),
     staged: { "*": "vp check --fix" },
     plugins: [
       react(),
@@ -89,8 +89,8 @@ export default defineConfig(({ mode }) => {
           return { code: JSON.stringify(packAwards(JSON.parse(source))), map: null };
         },
       },
-      webos && {
-        name: "harbor-webos",
+      webTv && {
+        name: "harbor-web-tv",
         // Vite handles imported assets via base. Literal paths to public artwork
         // would otherwise resolve outside the installed package.
         renderChunk(code: string) {
@@ -105,11 +105,11 @@ export default defineConfig(({ mode }) => {
           order: "pre",
           handler: (html: string) =>
             html
-              .replace("<html", "<html data-harbor-tv data-harbor-webos")
+              .replace("<html", "<html data-harbor-tv data-harbor-" + mode)
               .replace('src="/src/main.tsx"', 'src="/src/main-webos.ts"'),
         },
       },
-      tv && olderBrowserStyles(webos ? "web" : "android"),
+      tv && olderBrowserStyles(webTv ? "web" : "android"),
       phone && {
         name: "harbor-phone-entry",
         transformIndexHtml: {
@@ -156,11 +156,11 @@ export default defineConfig(({ mode }) => {
     // failure is a bare SyntaxError before React mounts, with no error surface
     // on a device you cannot open devtools on. Pin a floor the hardware meets.
     // This lowers syntax only; esbuild adds no API polyfills.
-    ...(android || webos
+    ...(android || webTv
       ? {
           build: {
-            ...(webos
-              ? { outDir: "dist-webos/app", modulePreload: false, cssCodeSplit: false }
+            ...(webTv
+              ? { outDir: "dist-" + mode + "/app", modulePreload: false, cssCodeSplit: false }
               : tvExport
                 ? { cssCodeSplit: false }
                 : {}),
@@ -168,7 +168,7 @@ export default defineConfig(({ mode }) => {
             // Sharing the standalone TV entry with the lazy Big Picture chunk
             // can execute main-tv.tsx and mount a second React root on mode switch.
             rollupOptions: {
-              ...(webos
+              ...(webTv
                 ? {
                     output: {
                       format: "system" as const,
@@ -188,7 +188,7 @@ export default defineConfig(({ mode }) => {
                   }
                 : {}),
               input:
-                phone || webos
+                phone || webTv
                   ? { main: "index.html" }
                   : { tv: "index-tv.html", main: "index.html" },
             },

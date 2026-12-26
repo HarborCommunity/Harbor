@@ -170,6 +170,7 @@ function device(host: ReturnType<typeof server>, name: string) {
     status: 0,
     confirm: true,
     asked: 0,
+    trackerReadStatus: 0,
     failSave: false,
     failRemove: false,
     lookups: 0,
@@ -236,6 +237,8 @@ function device(host: ReturnType<typeof server>, name: string) {
     return user(key);
   };
   const transport = async (url: string, init: RequestInit) => {
+    if (state.trackerReadStatus && url.endsWith("/trackers/read"))
+      return failure(state.trackerReadStatus);
     if (state.failRemove && url.endsWith("/remove")) return failure(503);
     if (state.status || (state.failSave && url.endsWith("/save")))
       return failure(state.status || 503);

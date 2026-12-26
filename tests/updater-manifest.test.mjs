@@ -47,6 +47,7 @@ test("latest.json follows the Tauri v2 static format with inline signatures and 
     assert.equal(manifest.pub_date, "2026-12-01T10:00:00Z");
     assert.deepEqual(Object.keys(manifest.platforms).sort(), [
       "darwin-aarch64",
+      "darwin-x86_64",
       "linux-aarch64",
       "linux-x86_64",
       "windows-x86_64",
@@ -54,6 +55,11 @@ test("latest.json follows the Tauri v2 static format with inline signatures and 
     assert.equal(manifest.platforms["linux-x86_64"].url, `${base}/Harbor_1.0.5_amd64.AppImage`);
     assert.equal(manifest.platforms["linux-aarch64"].url, `${base}/Harbor_1.0.5_aarch64.AppImage`);
     assert.equal(manifest.platforms["darwin-aarch64"].signature, SIGNATURE);
+    assert.equal(manifest.platforms["darwin-x86_64"].signature, SIGNATURE);
+    assert.equal(
+      manifest.platforms["darwin-x86_64"].url,
+      `${base}/Harbor_1.0.5_beta_macos-intel-x64.app.tar.gz`,
+    );
     assert.deepEqual(manifest.installer["windows-x86_64"], {
       url: `${base}/harbor-shipyard-v1.0.5-beta-windows.exe`,
       signature: SIGNATURE,
@@ -88,6 +94,30 @@ test("a release without a signed Windows or Apple silicon artifact is refused", 
   }
 });
 
+test("a release needs a signed Intel updater archive even when Apple silicon is signed", () => {
+  const { assets, sigs } = release([
+    ["harbor-shipyard-v1.0.5-beta-windows.exe", true],
+    ["Harbor_1.0.5_beta_macos-apple-silicon-aarch64.app.tar.gz", true],
+    ["Harbor_1.0.5_beta_macos-intel-x64.app.tar.gz", false],
+  ]);
+  try {
+    assert.throws(
+      () =>
+        buildManifest({
+          repo: "HarborCommunity/Harbor",
+          tag: "v1.0.5-beta",
+          version: "1.0.5",
+          assetDir: assets,
+          sigDir: sigs,
+          notes: "",
+        }),
+      /macos-intel-x64\.app\.tar\.gz\.sig/,
+    );
+  } finally {
+    rmSync(assets, { recursive: true, force: true });
+  }
+});
+
 test("the download table lists the phone and TV apps beside the desktop files", () => {
   const table = execFileSync(
     process.execPath,
@@ -96,24 +126,33 @@ test("the download table lists the phone and TV apps beside the desktop files", 
       "HarborCommunity/Harbor",
       "v1.0.5",
       "Harbor_1.0.5_arm64.deb",
+      "Harbor_1.0.5_x86_64.flatpak",
+      "Harbor-1.0.5-1.x86_64.rpm",
       "Harbor-1.0.5-phone-arm64.apk",
-      "Harbor-1.0.5-tv-arm64.apk",
+      "Harbor-1.0.5-tv-armeabi-v7a.apk",
+      "Harbor_1.0.5_beta_macos-intel-x64.dmg",
       "app.harbor.tv_1.0.5_all.ipk",
+      "Harbor-1.0.5-tizen-unsigned.wgt",
       "latest.json",
     ],
     { encoding: "utf8" },
   );
+  assert.match(table, /Unsigned WGT.*tizen-unsigned\.wgt\).*\/blob\/v1\.0\.5\/docs\/tizen\.md\)/);
   assert.deepEqual(
     table
       .trim()
       .split("\n")
       .slice(2)
-      .map((row) => [row.split("|")[1].trim(), row.match(/\/([^/]+)\) \|$/)[1]]),
+      .map((row) => [row.split("|")[1].trim(), row.match(/\/download\/[^/]+\/([^/)]+)\)/)[1]]),
     [
+      ["macOS (Intel)", "Harbor_1.0.5_beta_macos-intel-x64.dmg"],
+      ["Linux (x86_64)", "Harbor_1.0.5_x86_64.flatpak"],
+      ["Linux (x86_64)", "Harbor-1.0.5-1.x86_64.rpm"],
       ["Linux (arm64)", "Harbor_1.0.5_arm64.deb"],
       ["Android phone", "Harbor-1.0.5-phone-arm64.apk"],
-      ["Android TV", "Harbor-1.0.5-tv-arm64.apk"],
+      ["Android TV (ARMv7)", "Harbor-1.0.5-tv-armeabi-v7a.apk"],
       ["LG TV (webOS 22 or newer)", "app.harbor.tv_1.0.5_all.ipk"],
+      ["Samsung TV (Tizen 7+, experimental)", "Harbor-1.0.5-tizen-unsigned.wgt"],
     ],
   );
 });

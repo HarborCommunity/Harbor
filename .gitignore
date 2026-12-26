@@ -4,6 +4,7 @@ __pycache__/
 dist
 dist-ssr
 dist-webos/
+dist-tizen/
 *.local
 *.bak
 *.bak-orig
@@ -100,6 +101,7 @@ docs/TV-OPEN-BACKLOG.md
 audit-rest.txt
 *.md
 !docs/webos.md
+!docs/tizen.md
 !docs/android/dual-mode.md
 !**/AGENTS.md
 

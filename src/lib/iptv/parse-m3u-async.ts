@@ -24,7 +24,7 @@ export async function parseM3uAsync(
   try {
     if (typeof Worker !== "undefined")
       worker =
-        import.meta.env.MODE === "webos"
+        import.meta.env.MODE === "webos" || import.meta.env.MODE === "tizen"
           ? new Worker(new URL("./m3u.worker.ts", import.meta.url))
           : new Worker(new URL("./m3u.worker.ts", import.meta.url), { type: "module" });
     if (worker) {

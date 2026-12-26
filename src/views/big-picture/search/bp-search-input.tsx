@@ -1,7 +1,7 @@
 import { useState, type ReactNode, type RefObject } from "react";
 import { Keyboard, Smartphone, Trash2 } from "lucide-react";
 import { Search } from "@/components/icons/search-icon";
-import { isAndroid, isWebOsTv } from "@/lib/platform";
+import { isAndroid, isWebTvBuild } from "@/lib/platform";
 import { SFX } from "@/lib/sfx";
 import { useBpT } from "../bp-i18n";
 
@@ -90,16 +90,16 @@ export function BpSearchField({
           data-bp-restore-key="bp-search-field"
           data-tv-text-auto
           data-controller-keyboard-managed
-          // LG opens its own keyboard on focus and intercepts arrows before
+          // Web TVs open their own keyboard on focus and intercept arrows before
           // Harbor sees them. OK opens the existing Big Picture keyboard.
-          readOnly={isWebOsTv()}
+          readOnly={isWebTvBuild()}
           value={query}
           onChange={(e) => onQuery(e.target.value)}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           onClick={onStartTyping}
           onKeyDown={(e) => {
-            if (isWebOsTv() && e.key.length === 1 && !e.altKey && !e.ctrlKey && !e.metaKey) {
+            if (isWebTvBuild() && e.key.length === 1 && !e.altKey && !e.ctrlKey && !e.metaKey) {
               e.preventDefault();
               const { selectionStart, selectionEnd } = e.currentTarget;
               const start = selectionStart ?? query.length;

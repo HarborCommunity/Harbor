@@ -13,7 +13,7 @@ import { leaveWebOsSplash } from "@/lib/boot-splash/tv-dock";
 import { hydrateCustomThemes } from "@/lib/custom-themes";
 import { getUiLanguage } from "@/lib/i18n/store";
 import { ensureUiLocale } from "@/lib/i18n/load-locale";
-import { applyOsDataset, isWebOsTv } from "@/lib/platform";
+import { applyOsDataset, isWebTvBuild } from "@/lib/platform";
 import {
   keepWebOsScriptActive,
   needsWebOsScriptKeepAlive,
@@ -271,7 +271,7 @@ function MainRoot() {
     const wait = Math.max(0, MIN_BOOT_MS - (performance.now() - mountedAt.current));
     let stopWaiting: (() => void) | undefined;
     const timer = window.setTimeout(() => {
-      if (isWebOsTv()) {
+      if (isWebTvBuild()) {
         revealRoot();
         stopWaiting = waitForWebOsHome(() => leaveWebOsSplash(dismissBootSplash));
         return;

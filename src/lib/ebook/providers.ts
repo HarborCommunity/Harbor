@@ -1,3 +1,4 @@
+import { bookFileName, bookFileUri, readBookFolder } from "./book-folder";
 import { adultContentHidden } from "@/lib/addons-store/adult-filter";
 import { loadEBookExtensions, installedEBookPlugins, subscribeEBookExtensions } from "./extensions";
 import {
@@ -301,7 +302,9 @@ function cleanSourceText(value: string): string {
   return /[\p{L}\p{N}]/u.test(cleaned) ? cleaned : "";
 }
 
-async function localJoin(parent: string, child: string): Promise<string> {
+async function localJoin(parent: string, entry: { name: string; path?: string }): Promise<string> {
+  if (entry.path) return entry.path;
+  const child = entry.name;
   if (/^file:\/\//i.test(parent))
     return new URL(encodeURIComponent(child), parent.endsWith("/") ? parent : `${parent}/`).href;
   return (await import("@tauri-apps/api/path")).join(parent, child);
@@ -326,7 +329,7 @@ async function localPackage(path: string): Promise<EpubBook> {
   }
   if (!pending) {
     pending = import("@tauri-apps/plugin-fs")
-      .then(({ readFile }) => readFile(path))
+      .then(({ readFile }) => readFile(bookFileUri(path)))
       .then((bytes) => parseEpub(bytes.slice().buffer));
     localEpubs.set(path, pending);
     pending.catch(() => localEpubs.delete(path));
@@ -359,7 +362,6 @@ const LOCAL_SCAN_CONCURRENCY = 8;
 async function scanLocalBooks(
   source: EBookSource,
 ): Promise<Map<string, { title: string; paths: string[] }>> {
-  const { readDir } = await import("@tauri-apps/plugin-fs");
   const books = new Map<string, { title: string; paths: string[] }>();
   const queue = [{ dir: source.location, name: "", depth: 0 }];
   let visited = 0;
@@ -373,12 +375,17 @@ async function scanLocalBooks(
             found: [] as [string, { title: string; paths: string[] }][],
             children: [] as typeof queue,
           };
-        const entries = (await readDir(dir).catch(() => [])).sort(byName);
+        const entries = (
+          await readBookFolder(dir).catch((error) => {
+            if (depth === 0 && dir.startsWith("content://")) throw error;
+            return [];
+          })
+        ).sort(byName);
         const files = entries.filter((item) => item.isFile && /\.(?:epub|pdf)$/i.test(item.name));
         const found: [string, { title: string; paths: string[] }][] = !name
           ? await Promise.all(
               files.map(async (file) => {
-                const path = await localJoin(dir, file.name);
+                const path = await localJoin(dir, file);
                 return [path, { title: localTitle(file.name), paths: [path] }] as [
                   string,
                   { title: string; paths: string[] },
@@ -391,7 +398,7 @@ async function scanLocalBooks(
                   dir,
                   {
                     title: localTitle(name),
-                    paths: await Promise.all(files.map((file) => localJoin(dir, file.name))),
+                    paths: await Promise.all(files.map((file) => localJoin(dir, file))),
                   },
                 ],
               ]
@@ -402,7 +409,7 @@ async function scanLocalBooks(
                 entries
                   .filter((item) => item.isDirectory)
                   .map(async (item) => ({
-                    dir: await localJoin(dir, item.name),
+                    dir: await localJoin(dir, item),
                     name: item.name,
                     depth: depth + 1,
                   })),
@@ -604,8 +611,7 @@ function localProvider(source: EBookSource): Provider {
               title: `Page ${page}`,
               position: chapters.length,
               volume,
-              volumeTitle:
-                book.paths.length > 1 ? localTitle(path.split(/[\\/]/).at(-1) ?? path) : undefined,
+              volumeTitle: book.paths.length > 1 ? localTitle(bookFileName(path)) : undefined,
             });
         } catch {
           // One unreadable volume must not hide the healthy volumes beside it.

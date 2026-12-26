@@ -2,14 +2,33 @@ import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
+export function androidAbi(arch) {
+  const abi = { aarch64: "arm64-v8a", armv7: "armeabi-v7a", x86_64: "x86_64" }[arch];
+  if (!abi) throw Error("Unsupported Android ABI");
+  return abi;
+}
+
 // whisper-rs-sys 0.13.1 checks the host before passing /utf-8 and linking
 // advapi32. Use a path override for Android without editing Cargo's registry.
 export function prepareWhisper(env, arch) {
-  const abi = { aarch64: "arm64-v8a", x86_64: "x86_64" }[arch];
-  if (!abi) throw Error("Unsupported Android ABI");
+  const abi = androidAbi(arch);
   const root = resolve("src-tauri/target/android-whisper", abi);
   mkdirSync(root, { recursive: true });
-  env.WHISPER_DONT_GENERATE_BINDINGS = "1";
+  if (arch === "armv7") {
+    // whisper-rs-sys bundles 64-bit layouts. Generate the 32-bit ones against the NDK headers.
+    delete env.WHISPER_DONT_GENERATE_BINDINGS;
+    const host = { win32: "windows", darwin: "darwin", linux: "linux" }[process.platform];
+    const sysroot = resolve(
+      env.NDK_HOME,
+      "toolchains/llvm/prebuilt",
+      host + "-x86_64",
+      "sysroot",
+    ).replaceAll("\\", "/");
+    env.BINDGEN_EXTRA_CLANG_ARGS_armv7_linux_androideabi =
+      '--target=armv7a-linux-androideabi26 --sysroot="' + sysroot + '"';
+  } else {
+    env.WHISPER_DONT_GENERATE_BINDINGS = "1";
+  }
   env.CMAKE_GENERATOR = "Ninja";
   env.CMAKE_TOOLCHAIN_FILE = resolve(root, "android.cmake").replaceAll("\\", "/");
   writeFileSync(
@@ -46,7 +65,7 @@ export function prepareWhisper(env, arch) {
         "--features",
         "phone",
         "--filter-platform",
-        arch + "-linux-android",
+        arch === "armv7" ? "armv7-linux-androideabi" : arch + "-linux-android",
       ],
       { env, maxBuffer: 64 * 1024 * 1024 },
     ),

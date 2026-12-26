@@ -20,7 +20,9 @@ import android.webkit.WebView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.activity.result.ActivityResult
 import androidx.appcompat.app.AppCompatActivity
+import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
@@ -51,18 +53,37 @@ class PhonePlayerPlugin(private val host: Activity) : Plugin(host) {
         }
     }
 
+    @ActivityCallback
+    fun bookFolderPicked(invoke: Invoke, result: ActivityResult) {
+        BookFolders.picked(host.contentResolver, invoke, result)
+    }
+
     @Command
     fun systemAction(invoke: Invoke) {
         host.runOnUiThread {
             try {
                 val data = JSONObject(invoke.getRawArgs())
                 when (data.getString("action")) {
+                    "pickBookFolder" -> {
+                        startActivityForResult(invoke, BookFolders.picker(), "bookFolderPicked")
+                        return@runOnUiThread
+                    }
+                    "listBookFolder", "forgetBookFolder" -> {
+                        BookFolders.access(host.contentResolver, invoke, data)
+                        return@runOnUiThread
+                    }
                     "log" -> {
                         invoke.resolve(JSObject().apply { put("text", PhoneLog.read()) })
                         return@runOnUiThread
                     }
                     "abi" -> {
-                        invoke.resolve(JSObject().apply { put("abi", if (android.os.Build.SUPPORTED_ABIS.first() == "x86_64") "x86_64" else "arm64") })
+                        // A TV may prefer arm64 while running Harbor in a 32-bit process.
+                        val abi = when {
+                            !android.os.Process.is64Bit() -> "armeabi-v7a"
+                            android.os.Build.SUPPORTED_ABIS.first() == "x86_64" -> "x86_64"
+                            else -> "arm64"
+                        }
+                        invoke.resolve(JSObject().apply { put("abi", abi) })
                         return@runOnUiThread
                     }
                     "install" -> {

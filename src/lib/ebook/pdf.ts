@@ -1,3 +1,4 @@
+import { bookFileUri } from "./book-folder";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { PdfDocumentCache, type PdfLoadTask } from "./pdf-cache";
 import { PDF_RENDER_LIMITS, pageRenderSize, type PdfRenderLimits } from "./pdf-render";
@@ -82,7 +83,7 @@ export function pdfError(error: unknown, signal?: AbortSignal): PdfDocumentError
 
 async function statFile(path: string): Promise<string> {
   const { stat } = await import("@tauri-apps/plugin-fs");
-  const info = await stat(path);
+  const info = await stat(bookFileUri(path));
   return `${info.size}:${info.mtime?.getTime() ?? 0}`;
 }
 
@@ -90,7 +91,7 @@ async function loadFile(path: string, signal: AbortSignal): Promise<PdfLoadTask<
   throwIfAborted(signal);
   const [module, { readFile }] = await Promise.all([pdfjs(), import("@tauri-apps/plugin-fs")]);
   throwIfAborted(signal);
-  const bytes = await readFile(path);
+  const bytes = await readFile(bookFileUri(path));
   throwIfAborted(signal);
   const task = module.getDocument({
     data: bytes,

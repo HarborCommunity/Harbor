@@ -1,21 +1,26 @@
 import "./lib/random-uuid";
 import "./lib/older-engines";
 import "../webos/launch.css";
+import { registerTizenKeys } from "./lib/tizen-input";
 import { prefetchCustomThemes } from "./lib/theme-storage";
 import { watchRemovedImages } from "./lib/webos-images";
 import { bpCardArt } from "./views/big-picture/bp-art";
 import { bpIntroPoolLoad } from "./views/big-picture/bp-intro-pool";
 
-const remoteKeys: Record<number, string> = {
-  461: "Escape",
-  415: "MediaPlay",
-  19: "MediaPause",
-  413: "MediaStop",
-  412: "MediaRewind",
-  417: "MediaFastForward",
-};
+const remoteKeys: Record<number, string> = document.documentElement?.hasAttribute(
+  "data-harbor-tizen",
+)
+  ? registerTizenKeys(window.tizen?.tvinputdevice)
+  : {
+      461: "Escape",
+      415: "MediaPlay",
+      19: "MediaPause",
+      413: "MediaStop",
+      412: "MediaRewind",
+      417: "MediaFastForward",
+    };
 
-// Translate LG key codes before either Harbor focus engine sees the event.
+// Translate remote key codes before either Harbor focus engine sees the event.
 function handleRemote(event: KeyboardEvent) {
   const key = remoteKeys[event.keyCode];
   if (!key || event.key === key) return;

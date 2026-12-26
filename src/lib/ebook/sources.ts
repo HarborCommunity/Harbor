@@ -84,13 +84,14 @@ export function subscribeEBookSources(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-export function addEBookFolder(path: string): boolean {
+export function addEBookFolder(path: string, displayName?: string): boolean {
   const location = path.trim();
   if (!location) return false;
   const sources = read();
   if (sources.some((source) => source.kind === "local" && source.location === location))
     return true;
-  const name = location.split(/[\\/]/).filter(Boolean).at(-1) || "Local eBooks";
+  const name =
+    displayName?.trim() || location.split(/[\\/]/).filter(Boolean).at(-1) || "Local eBooks";
   return write([...sources, { id: sourceId("local", location), name, kind: "local", location }]);
 }
 

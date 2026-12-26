@@ -35,6 +35,14 @@ test("Android finds the update under a -beta tag, as published releases carry it
   const kotlin = readFileSync("src-tauri/android-phone/HarborUpdate.kt", "utf8");
   const allowed = new RegExp("^" + kotlin.match(/Regex\("""(.+?)"""\)/)![1] + "$");
   assert.match(update!.url, allowed);
+  const armv7 = "Harbor-1.10.0-tv-armeabi-v7a.apk";
+  const tvRelease = { ...release(armv7, phone), tag_name: "v1.10.0-beta" };
+  const tvUpdate = androidRelease(tvRelease, "1.9.0", true, "armeabi-v7a");
+  assert.equal(tvUpdate?.url.split("/").pop(), armv7);
+  assert.match(tvUpdate!.url, allowed);
+  assert.equal(androidRelease(tvRelease, "1.9.0", true, "arm64"), null);
+  assert.equal(androidRelease(tvRelease, "1.9.0", false, "armeabi-v7a"), null);
+  assert.equal(androidRelease(release(tv), "1.9.0", true, "armeabi-v7a"), null);
   assert.doesNotMatch(update!.url.replace("-beta/", "-other/"), allowed);
 });
 test("Android ignores debug, malformed, unverified and older assets", () => {

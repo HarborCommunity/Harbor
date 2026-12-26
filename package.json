@@ -31,6 +31,7 @@
     "android:phone:dev": "node scripts/android-phone-dev.mjs",
     "android:phone:frontend": "node scripts/pdfjs-assets.mjs && vite --config vite.config.ts --mode android-phone",
     "build:phone": "node scripts/pdfjs-assets.mjs && vite build --config vite.config.ts --mode android-phone",
+    "build:tizen": "node scripts/pdfjs-assets.mjs && node --max-old-space-size=12288 node_modules/vite/bin/vite.js build --config vite.config.ts --mode tizen && node scripts/tizen-package.mjs",
     "build:webos": "node scripts/pdfjs-assets.mjs && node --max-old-space-size=12288 node_modules/vite/bin/vite.js build --config vite.config.ts --mode webos && node scripts/webos-package.mjs && pnpm dlx --package=@webos-tools/cli@3.2.6 ares-package --no-minify -o dist-webos dist-webos/app dist-webos/setup",
     "build:android-tv": "node scripts/pdfjs-assets.mjs && vite build --config vite.config.ts --mode android-tv",
     "android:tv:build": "node scripts/android-phone-build.mjs --tv",

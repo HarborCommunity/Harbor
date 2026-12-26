@@ -18,6 +18,11 @@ const PLATFORMS = [
     required: true,
   },
   {
+    key: "darwin-x86_64",
+    pattern: (v) => new RegExp(`^Harbor_${v}_(?:[a-z]+_)?macos-intel-x64\\.app\\.tar\\.gz$`),
+    required: true,
+  },
+  {
     key: "linux-x86_64",
     pattern: (v) => new RegExp(`^Harbor_${v}_amd64\\.AppImage$`),
     required: false,

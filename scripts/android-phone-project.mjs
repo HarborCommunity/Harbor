@@ -1,4 +1,4 @@
-import { prepareWhisper } from "./android-whisper.mjs";
+import { androidAbi, prepareWhisper } from "./android-whisper.mjs";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -254,7 +254,7 @@ export function prepareAndroidMedia(env, abi) {
   const stage = (script, name) => {
     const result = spawnSync(
       process.platform === "win32" ? "python" : "python3",
-      [script, abi === "aarch64" ? "arm64-v8a" : abi],
+      [script, androidAbi(abi)],
       { env, stdio: "inherit" },
     );
     if (result.error) throw result.error;
