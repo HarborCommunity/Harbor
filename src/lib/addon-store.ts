@@ -266,6 +266,20 @@ function slimManifest(manifest: Addon["manifest"] | undefined): Addon["manifest"
   return out as Addon["manifest"];
 }
 
+/** Everything Harbor reads from a manifest, whatever order the addon sends it in. */
+export function manifestShape(manifest: Addon["manifest"] | undefined): string {
+  const m = manifest;
+  const used = [
+    [m?.id, m?.name, m?.version, m?.adult, m?.description, m?.logo, m?.background, m?.contactEmail],
+    [m?.types, m?.resources, m?.idPrefixes, m?.catalogs, m?.behaviorHints],
+  ];
+  return JSON.stringify(used, (_, value) =>
+    value && typeof value === "object" && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : value,
+  );
+}
+
 // Observe both stores for one profile without parsing its manifests. Raw
 // snapshots stay local to the cache and never become persisted media keys.
 export function addonStoreSnapshot() {
@@ -330,6 +344,34 @@ function saveInstalled(list: InstalledAddon[]) {
     } else {
       throw e;
     }
+  }
+}
+
+/**
+ * What an installed add-on answers now takes the place of the manifest kept here from the day it was
+ * installed. Metadata, subtitles and search read that one. True when it was another one.
+ */
+export function refreshInstalledManifest(
+  transportUrl: string,
+  manifest: Addon["manifest"],
+): boolean {
+  const slim = slimManifest(manifest);
+  const shape = manifestShape(slim);
+  const isOld = (a: InstalledAddon) =>
+    a.transportUrl === transportUrl &&
+    a.id === manifest.id &&
+    a.manifest != null &&
+    manifestShape(a.manifest) !== shape;
+  const list = loadInstalled();
+  if (!list.some(isOld)) return false;
+  const next = list.map((a) => (isOld(a) ? { ...a, manifest: slim } : a));
+  try {
+    // Not `saveInstalled`: without room it drops every manifest, too much for one nobody asked for.
+    durableSetItem(storeKey("installed"), JSON.stringify(next));
+    return true;
+  } catch (e) {
+    console.warn("[addons] couldn't keep a newer manifest", e);
+    return false;
   }
 }
 

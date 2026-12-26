@@ -16,6 +16,8 @@ let account: string[] = [];
 let version = "1.0.0";
 let online = true;
 let manifestRequests = 0;
+let running = 0;
+let mostAtOnce = 0;
 let answer: ((url: string) => unknown) | null = null;
 const held = new Map<string, Promise<void>>();
 
@@ -43,7 +45,9 @@ const manifest = (v: string) => ({
     );
   if (url.endsWith("/manifest.json")) {
     manifestRequests += 1;
-    await held.get(url);
+    mostAtOnce = Math.max(mostAtOnce, ++running);
+    await (held.get(url) ?? new Promise((resolve) => setImmediate(resolve)));
+    running -= 1;
     return online ? reply(answer?.(url) ?? manifest(version)) : reply({}, 503);
   }
   return reply([]);
@@ -51,7 +55,9 @@ const manifest = (v: string) => ({
 
 const { saveNuvioState } = await import("@/lib/nuvio/nuvio-client");
 const { fetchNuvioAddons } = await import("@/lib/nuvio/nuvio-sync");
-const { fetchInstalledAddons, installAddon, installFromUrl } = await import("@/lib/addon-store");
+const { fetchInstalledAddons, installAddon, installFromUrl, loadInstalled, uninstallAddon } =
+  await import("@/lib/addon-store");
+const { buildPickerConfigHash } = await import("@/lib/picker-cache");
 
 const settle = async () => {
   for (let i = 0; i < 20; i++) await new Promise((resolve) => setImmediate(resolve));
@@ -91,9 +97,18 @@ function signIn(saved?: string): string {
   online = true;
   answer = null;
   manifestRequests = 0;
+  mostAtOnce = 0;
   events.length = 0;
   return url;
 }
+
+function another(saved: string): string {
+  const url = `https://addon-${++copies}.example/manifest.json`;
+  account.push(url);
+  localStorage.setItem(SAVED + url, JSON.stringify(manifest(saved)));
+  return url;
+}
+const announced = () => events.filter((e) => e === CHANGED).length;
 
 for (const [name, update] of [
   ["installFromUrl", (url: string) => installFromUrl(url)],
@@ -236,4 +251,110 @@ test("another key order or a field Harbor does not read is not a change", async 
   await settle();
   assert.equal(manifestRequests, 1);
   assert.equal(events.includes(CHANGED), false);
+});
+
+test("an update that there is no room to save is still used, and announced once", async (t: any) => {
+  const url = signIn("1.0.0");
+  const write = localStorage.setItem.bind(localStorage);
+  t.mock.method(localStorage, "setItem", (key: string, value: string) => {
+    if (key === SAVED + url) throw new DOMException("The storage is full", "QuotaExceededError");
+    write(key, value);
+  });
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  await versions();
+  await settle();
+  assert.deepEqual(await versions(), ["2.0.0"]);
+  t.mock.timers.tick(60 * 60_000);
+  await versions();
+  await settle();
+  assert.equal(manifestRequests, 2);
+  assert.equal(announced(), 1);
+});
+
+test("an addon that was down for a moment is asked again within the hour", async (t: any) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  signIn("1.0.0");
+  online = false;
+  await versions();
+  await settle();
+  online = true;
+  t.mock.timers.tick(5 * 60_000);
+  await versions();
+  await settle();
+  assert.deepEqual(await versions(), ["2.0.0"]);
+});
+
+test("a slow addon does not hold back the news of the others", async (t: any) => {
+  signIn("1.0.0");
+  let finish = () => {};
+  held.set(another("2.0.0"), new Promise((resolve) => (finish = resolve)));
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  await versions();
+  await settle();
+  t.mock.timers.tick(2_000);
+  assert.equal(announced(), 1);
+  finish();
+  await settle();
+  assert.equal(announced(), 1, "nothing else changed");
+});
+
+test("many addons are looked up a few at a time and announced together", async () => {
+  signIn("1.0.0");
+  for (let i = 0; i < 11; i++) another("1.0.0");
+  await versions();
+  await settle();
+  await settle();
+  assert.equal(manifestRequests, 12);
+  assert.ok(mostAtOnce <= 4, `${mostAtOnce} at once`);
+  assert.equal(announced(), 1);
+});
+
+for (const [name, nuvioCopy] of [
+  ["follows", "1.0.0"],
+  ["catches up when only the Nuvio copy was new", "2.0.0"],
+] as const) {
+  test(`the manifest kept with an installed addon ${name}`, async (t: any) => {
+    t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+    const url = signIn();
+    version = "1.0.0";
+    await installFromUrl(url);
+    const kept = () => loadInstalled().map((a) => a.manifest?.version);
+    assert.deepEqual(kept(), ["1.0.0"]);
+    localStorage.setItem(SAVED + url, JSON.stringify(manifest(nuvioCopy)));
+    events.length = 0;
+    version = "2.0.0";
+    t.mock.timers.tick(60 * 60_000);
+    await versions();
+    await settle();
+    assert.deepEqual(kept(), ["2.0.0"]);
+    assert.equal(announced(), 1);
+  });
+}
+
+test("a removed addon leaves no manifest, not even one still on its way", async () => {
+  const url = signIn("1.0.0");
+  let finish = () => {};
+  held.set(url, new Promise((resolve) => (finish = resolve)));
+  await versions();
+  await uninstallAddon("com.test.fixture", url);
+  assert.equal(localStorage.getItem(SAVED + url), null);
+  finish();
+  await settle();
+  assert.equal(localStorage.getItem(SAVED + url), null);
+});
+
+test("sources kept from before an addon was updated are not shown for it", () => {
+  const key = (addon: object) =>
+    buildPickerConfigHash({
+      addons: [{ transportUrl: "https://a.example/manifest.json", manifest: addon as any }],
+      debridAccounts: [],
+      scraperKeys: [],
+      filterMode: "strict",
+    });
+  assert.equal(key(manifest("1.0.0")), key(manifest("1.0.0")));
+  assert.notEqual(key(manifest("1.0.0")), key(manifest("2.0.0")));
+  assert.notEqual(
+    key(manifest("1.0.0")),
+    key({ ...manifest("1.0.0"), types: ["movie", "series"] }),
+  );
 });
