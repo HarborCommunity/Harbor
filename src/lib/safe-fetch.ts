@@ -478,16 +478,49 @@ function withDeadline<T>(
 
 const DIRECT_ATTEMPT_MS = 12000;
 
-function directAttempt(host: string, input: string, init?: RequestInit): Promise<Response> {
+/** Reads the body before handing the response over, as the native bridge does, so that a connection
+ *  that stalls or breaks after the headers still counts as a failed attempt. */
+async function wholeResponse(res: Response, received: () => void): Promise<Response> {
+  const chunks: Uint8Array<ArrayBuffer>[] = [];
+  const reader = res.body?.getReader();
+  for (;;) {
+    received();
+    const part = await reader?.read();
+    if (!part || part.done) break;
+    chunks.push(part.value);
+  }
+  const { status, statusText, headers } = res;
+  return new Response(chunks.length ? new Blob(chunks) : null, { status, statusText, headers });
+}
+
+/** Cloudflare's page for a client it does not let through, in place of an answer from the API. */
+function isBlockPage(res: Response): boolean {
+  return res.status === 403 && /text\/html/i.test(res.headers.get("content-type") ?? "");
+}
+
+function directAttempt(
+  host: string,
+  input: string,
+  init: RequestInit | undefined,
+  timeoutMs: number,
+): Promise<Response> {
   const credentialed = directHostAllowsSensitive(host);
   const controller = new AbortController();
   const caller = init?.signal;
   const started = Date.now();
   let timedOut = false;
-  const timer = setTimeout(() => {
-    timedOut = true;
-    controller.abort();
-  }, DIRECT_ATTEMPT_MS);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const received = () => {
+    clearTimeout(timer);
+    timer = setTimeout(
+      () => {
+        timedOut = true;
+        controller.abort();
+      },
+      Math.min(DIRECT_ATTEMPT_MS, timeoutMs),
+    );
+  };
+  received();
   const relay = () => controller.abort();
   caller?.addEventListener("abort", relay);
   const release = () => {
@@ -499,7 +532,8 @@ function directAttempt(host: string, input: string, init?: RequestInit): Promise
   const directInit: RequestInit = credentialed
     ? { ...init, credentials: "omit", redirect: "error", signal: controller.signal }
     : { ...init, signal: controller.signal };
-  return fetch(input, directInit).then(
+  const attempt = fetch(input, directInit).then((res) => wholeResponse(res, received));
+  return attempt.then(
     (res) => {
       release();
       recordBridge("direct", input, Date.now() - started, "ok");
@@ -528,7 +562,24 @@ function directAttempt(host: string, input: string, init?: RequestInit): Promise
       // through the native bridge.
       if (credentialed && !isIdempotent(init?.method)) throw error;
       countCrossing("directFail", input);
-      return tauriHarborFetch(input, credentialed ? { ...init, redirect: "error" } : init);
+      const left = Math.min(timeoutMs, timeoutMs + 5_000 - (Date.now() - started));
+      return tauriHarborFetch(
+        input,
+        credentialed ? { ...init, redirect: "error" } : init,
+        undefined,
+        Math.max(1_000, left),
+      ).then(
+        (res) => {
+          if (!credentialed || !isBlockPage(res)) return res;
+          clearDirectFailures(host);
+          throw error;
+        },
+        (nativeError: unknown) => {
+          // Neither way got through, so it is the connection and not the WebView.
+          clearDirectFailures(host);
+          throw nativeError;
+        },
+      );
     },
   );
 }
@@ -547,7 +598,11 @@ function tauriStringFetch(input: string, init?: RequestInit, timeoutMs = 30000):
   const directHost = directHostForRequest(input, init?.headers);
   if (directHost) {
     countCrossing("direct", input);
-    return withDeadline(directAttempt(directHost, input, init), init?.signal, deadlineMs);
+    return withDeadline(
+      directAttempt(directHost, input, init, timeoutMs),
+      init?.signal,
+      deadlineMs,
+    );
   }
   // A demoted (or otherwise not direct) credentialed API call keeps redirects refused on the
   // native bridge too, and plugin-http may not step around that policy.
