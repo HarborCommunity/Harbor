@@ -19,12 +19,14 @@ import {
   PLAYER_AXIS,
   PLAYER_BUTTON,
   PLAYER_REPEATABLE,
+  type NavAction,
   type PlayerKey,
 } from "./mapping";
 
 const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
 const CONTROLLER_ACTIVITY = "harbor:controller-activity";
+const BIG_PICTURE_STEPS = { up: 1, down: 1, left: 1, right: 1, back: 1, home: 1 };
 const NAV_WHEN_CONTROLS_UP = new Set<GpButton>(["dup", "ddown", "dleft", "dright", "south"]);
 
 function controlsUp(): boolean {
@@ -160,6 +162,13 @@ export function useGamepad(): void {
 
     const contentOverlayOpen = () =>
       !!document.querySelector("[data-harbor-context-layer],[data-harbor-image-viewer]");
+    // Big Picture moves its own highlight and closes its own layers, so these steps go to it
+    // as the phone remote's do. On the page behind it nobody would see them.
+    const lead = (nav: NavAction, repeat: boolean) => {
+      if (nav in BIG_PICTURE_STEPS && !contentOverlayOpen())
+        injectHostNav(nav as keyof typeof BIG_PICTURE_STEPS, repeat);
+      else dispatchTvNav(nav, repeat);
+    };
     const fireButton = (button: GpButton, repeat = false) => {
       if (isGamepadCaptured()) return;
       if (playerRef.current && !contentOverlayOpen()) {
@@ -172,9 +181,7 @@ export function useGamepad(): void {
       }
       const nav = NAV_BUTTON[button];
       if (nav && !keyboardNav(nav)) {
-        // Big Picture closes its own layers, so Back goes to it as the phone remote's does.
-        if (nav === "back" && !contentOverlayOpen()) injectHostNav("back");
-        else dispatchTvNav(nav, repeat);
+        lead(nav, repeat);
         document.activeElement?.dispatchEvent(
           new CustomEvent("harbor-controller-focus", { bubbles: true }),
         );
@@ -192,7 +199,7 @@ export function useGamepad(): void {
         }
       }
       const nav = NAV_AXIS[axis]?.[dir];
-      if (nav) dispatchTvNav(nav, repeat);
+      if (nav) lead(nav, repeat);
     };
 
     const onButton = (button: GpButton, pressed: boolean) => {
