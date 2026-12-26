@@ -1,5 +1,5 @@
 import type { IptvChannel } from "./types";
-import { parseSeriesEpisode } from "./vod-title";
+import { namesEpisode, parseSeriesEpisode } from "./vod-title";
 
 export type VodKind = "live" | "movie" | "series";
 
@@ -7,6 +7,9 @@ const VOD_EXT_RE = /\.(mkv|mp4|avi|m4v|mov|flv|wmv|mpg|mpeg|webm)(\?|$)/i;
 const LIVE_EXT_RE = /\.(ts|m3u8)(\?|$)/i;
 const MOVIE_GROUP_RE = /\b(vod|movie|movies|film|films|cinema|pel[ií]culas?|filme)\b/i;
 const SERIES_GROUP_RE = /\b(serie|series|s[ée]ries|tv ?show|tv ?shows|staffel|temporada)\b/i;
+// Only for video files: live channels without an extension also sit in groups named like these.
+const SERIES_FILE_GROUP_RE =
+  /(?:^|[^\p{L}\p{M}\p{N}])(?:serien|serial[ey]?|d[iİ]z[iİ](?:ler)?|сериалы?|серіали?|(?:ال)?مسلسل(?:ات)?|phim bộ|सीरीज़?)(?![\p{L}\p{M}\p{N}])|电视剧|電視劇|ドラマ|드라마/iu;
 
 export function isLiveChannel(ch: IptvChannel): boolean {
   const declared = (ch.attrs["tvg-type"] || ch.attrs["type"] || "").toLowerCase();
@@ -29,7 +32,9 @@ export function classifyChannel(ch: IptvChannel): VodKind {
 
   const vodExt = VOD_EXT_RE.test(url);
   const liveExt = LIVE_EXT_RE.test(url);
-  const movieFile = vodExt && !liveExt && !SERIES_GROUP_RE.test(group);
+  const videoFile = vodExt && !liveExt;
+  if (videoFile && (namesEpisode(name) || SERIES_FILE_GROUP_RE.test(group))) return "series";
+  const movieFile = videoFile && !SERIES_GROUP_RE.test(group);
 
   if (!movieFile && parseSeriesEpisode(name)) return "series";
 
