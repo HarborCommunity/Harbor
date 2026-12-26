@@ -477,20 +477,38 @@ function withDeadline<T>(
 }
 
 const DIRECT_ATTEMPT_MS = 12000;
+// For a body that never stalls but never ends either. Callers such as the Simkl queue wait for one
+// request before they send the next.
+const DIRECT_TOTAL_MS = 300000;
 
 /** Reads the body before handing the response over, as the native bridge does, so that a connection
  *  that stalls or breaks after the headers still counts as a failed attempt. */
 async function wholeResponse(res: Response, received: () => void): Promise<Response> {
   const chunks: Uint8Array<ArrayBuffer>[] = [];
+  let size = 0;
   const reader = res.body?.getReader();
   for (;;) {
     received();
     const part = await reader?.read();
     if (!part || part.done) break;
     chunks.push(part.value);
+    size += part.value.length;
   }
-  const { status, statusText, headers } = res;
-  return new Response(chunks.length ? new Blob(chunks) : null, { status, statusText, headers });
+  // Not a Blob: WebViews read its bytes back from another process, for every small API answer.
+  let body: Uint8Array<ArrayBuffer> | null = chunks[0] ?? null;
+  if (chunks.length > 1) {
+    body = new Uint8Array(size);
+    let at = 0;
+    for (const chunk of chunks) {
+      body.set(chunk, at);
+      at += chunk.length;
+    }
+  }
+  const { status, statusText } = res;
+  const headers = new Headers(res.headers);
+  // A response that is put together here has no url of its own.
+  if (res.url) headers.set(FINAL_URL_HEADER, res.url);
+  return new Response(body, { status, statusText, headers });
 }
 
 /** Cloudflare's page for a client it does not let through, in place of an answer from the API. */
@@ -508,9 +526,13 @@ function directAttempt(
   const controller = new AbortController();
   const caller = init?.signal;
   const started = Date.now();
+  let lastPart = started;
   let timedOut = false;
+  let endless = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const received = () => {
+    if (controller.signal.aborted) throw new DOMException("Aborted", "AbortError");
+    lastPart = Date.now();
     clearTimeout(timer);
     timer = setTimeout(
       () => {
@@ -520,11 +542,15 @@ function directAttempt(
       Math.min(DIRECT_ATTEMPT_MS, timeoutMs),
     );
   };
-  received();
+  const total = setTimeout(() => {
+    endless = true;
+    controller.abort();
+  }, DIRECT_TOTAL_MS);
   const relay = () => controller.abort();
   caller?.addEventListener("abort", relay);
   const release = () => {
     clearTimeout(timer);
+    clearTimeout(total);
     caller?.removeEventListener("abort", relay);
   };
   // A credentialed API call (Simkl) must not carry cookies or follow a redirect that could
@@ -532,7 +558,17 @@ function directAttempt(
   const directInit: RequestInit = credentialed
     ? { ...init, credentials: "omit", redirect: "error", signal: controller.signal }
     : { ...init, signal: controller.signal };
-  const attempt = fetch(input, directInit).then((res) => wholeResponse(res, received));
+  // A stuck WebView may not answer the abort either.
+  const aborted = new Promise<never>((_, reject) => {
+    controller.signal.addEventListener("abort", () =>
+      reject(new DOMException("Aborted", "AbortError")),
+    );
+  });
+  received();
+  const attempt = Promise.race([
+    fetch(input, directInit).then((res) => wholeResponse(res, received)),
+    aborted,
+  ]);
   return attempt.then(
     (res) => {
       release();
@@ -542,6 +578,10 @@ function directAttempt(
     },
     (error: unknown) => {
       release();
+      if (endless && !caller?.aborted) {
+        recordBridge("direct", input, Date.now() - started, "timeout");
+        throw new DOMException(`direct host ${host} never finished its answer`, "TimeoutError");
+      }
       const verdict = classifyDirectFailure({
         callerAborted: caller?.aborted === true,
         timedOut,
@@ -554,25 +594,27 @@ function directAttempt(
         throw error;
       }
       if (verdict.demote) noteDirectFailure(host);
-      if (verdict.action === "giveUp") {
-        throw new DOMException(`direct host ${host} exceeded its attempt budget`, "TimeoutError");
-      }
+      // Callers read an AbortError as their own cancel, and this one was not.
+      const failure = timedOut
+        ? new DOMException(`direct host ${host} exceeded its attempt budget`, "TimeoutError")
+        : error;
+      if (verdict.action === "giveUp") throw failure;
       // A mutated request may already have reached the API before the WebView fetch
       // rejected (for example when only the CORS response check failed); never replay it
       // through the native bridge.
-      if (credentialed && !isIdempotent(init?.method)) throw error;
+      if (credentialed && !isIdempotent(init?.method)) throw failure;
       countCrossing("directFail", input);
-      const left = Math.min(timeoutMs, timeoutMs + 5_000 - (Date.now() - started));
-      return tauriHarborFetch(
+      const left = Math.max(5_000, timeoutMs + 5_000 - (Date.now() - lastPart));
+      const native = tauriHarborFetch(
         input,
         credentialed ? { ...init, redirect: "error" } : init,
         undefined,
-        Math.max(1_000, left),
+        Math.min(timeoutMs, left),
       ).then(
         (res) => {
           if (!credentialed || !isBlockPage(res)) return res;
           clearDirectFailures(host);
-          throw error;
+          throw failure;
         },
         (nativeError: unknown) => {
           // Neither way got through, so it is the connection and not the WebView.
@@ -580,42 +622,55 @@ function directAttempt(
           throw nativeError;
         },
       );
+      return withDeadline(native, caller, left);
     },
   );
 }
 
-function isCredentialedDirectUrl(input: string): boolean {
+function credentialedDirectHost(input: string): string | null {
   try {
-    return directHostAllowsSensitive(new URL(input).hostname);
+    const host = new URL(input).hostname;
+    return directHostAllowsSensitive(host) ? host : null;
   } catch {
-    return false;
+    return null;
   }
 }
 
 function tauriStringFetch(input: string, init?: RequestInit, timeoutMs = 30000): Promise<Response> {
   if (init?.signal?.aborted) return Promise.reject(new DOMException("Aborted", "AbortError"));
-  const deadlineMs = timeoutMs + 5_000;
   const directHost = directHostForRequest(input, init?.headers);
   if (directHost) {
     countCrossing("direct", input);
-    return withDeadline(
-      directAttempt(directHost, input, init, timeoutMs),
-      init?.signal,
-      deadlineMs,
-    );
+    return directAttempt(directHost, input, init, timeoutMs);
   }
+  const deadlineMs = timeoutMs + 5_000;
   // A demoted (or otherwise not direct) credentialed API call keeps redirects refused on the
   // native bridge too, and plugin-http may not step around that policy.
-  const lockedRedirects = isCredentialedDirectUrl(input);
-  const nativeInit = lockedRedirects ? { ...init, redirect: "error" as const } : init;
-  const exec = isIdempotent(nativeInit?.method)
-    ? tauriHarborFetch(input, nativeInit, undefined, timeoutMs).catch((e: unknown) => {
-        if (nativeInit?.signal?.aborted || isCancellation(e)) throw e;
-        if (lockedRedirects || !shouldFallbackToPluginHttp(e, nativeInit)) throw e;
-        return pluginHttpFetch(input, nativeInit);
+  const lockedHost = credentialedDirectHost(input);
+  if (lockedHost) {
+    const nativeInit = { ...init, redirect: "error" as const };
+    return withDeadline(
+      tauriHarborFetch(input, nativeInit, undefined, timeoutMs),
+      init?.signal,
+      deadlineMs,
+    ).then((res) => {
+      if (!isBlockPage(res)) return res;
+      // The native way is shut, so demoting the host only cut off the one that works. The block
+      // comes before the API, so even a write has not reached it yet.
+      clearDirectFailures(lockedHost);
+      if (init?.signal?.aborted || !directHostForRequest(input, init?.headers)) return res;
+      countCrossing("direct", input);
+      return directAttempt(lockedHost, input, init, timeoutMs);
+    });
+  }
+  const exec = isIdempotent(init?.method)
+    ? tauriHarborFetch(input, init, undefined, timeoutMs).catch((e: unknown) => {
+        if (init?.signal?.aborted || isCancellation(e)) throw e;
+        if (!shouldFallbackToPluginHttp(e, init)) throw e;
+        return pluginHttpFetch(input, init);
       })
-    : tauriHarborFetch(input, nativeInit, undefined, timeoutMs);
-  return withDeadline(exec, nativeInit?.signal, deadlineMs);
+    : tauriHarborFetch(input, init, undefined, timeoutMs);
+  return withDeadline(exec, init?.signal, deadlineMs);
 }
 
 function webStringFetch(input: string, init?: RequestInit): Promise<Response> {
@@ -653,7 +708,8 @@ function safeFetchInternal(
 
 export const safeFetch: typeof fetch = (input, init) => safeFetchInternal(input, init);
 
-/** Same policy and bridge as safeFetch, with a caller-owned native deadline. */
+/** Same policy and bridge as safeFetch, with a caller-owned native deadline. A direct request counts
+ *  it from the last part of the answer that came in. */
 export function safeFetchWithTimeout(
   input: RequestInfo | URL,
   init: RequestInit | undefined,

@@ -8,6 +8,13 @@ const SIMKL = "https://api.simkl.com/sync/activities";
 const TMDB = "https://api.themoviedb.org/3/movie/1";
 const CREDENTIALS = { Authorization: "Bearer token", "simkl-api-key": "key" };
 const NATIVE = { status: 200, ok: true, body: "native", contentType: "text/plain", headers: {} };
+const BLOCK_PAGE = {
+  ...NATIVE,
+  status: 403,
+  ok: false,
+  body: "<title>Attention Required! | Cloudflare</title>",
+  headers: { "content-type": "text/html; charset=UTF-8" },
+};
 
 type Setup = {
   webview: (signal: AbortSignal) => Promise<Response>;
@@ -67,16 +74,61 @@ test("a slow body that keeps coming is not cut off", async (t: any) => {
   const { safeFetch, nativeArgs } = await desktop(t, {
     webview: async (signal) => (sender = slowBody(signal)).response,
   });
-  const text = safeFetch(TMDB).then((res) => res.text());
-  for (const part of ["a", "b", "c"]) {
+  const text = safeFetch(SIMKL, { headers: CREDENTIALS }).then((res) => res.text());
+  for (const part of ["a", "b", "c", "d", "e", "f"]) {
     await settle();
     t.mock.timers.tick(9_000);
     sender.send(part);
   }
   await settle();
   sender.body.close();
-  assert.equal(await text, "abc");
+  assert.equal(await text, "abcdef");
   assert.equal(nativeArgs.length, 0);
+});
+
+test("a body that never ends is given up without asking the native bridge", async (t: any) => {
+  let sender!: ReturnType<typeof slowBody>;
+  let signal!: AbortSignal;
+  const { safeFetch, nativeArgs } = await desktop(t, {
+    webview: async (given) => (sender = slowBody((signal = given))).response,
+  });
+  const request = assert.rejects(safeFetch(SIMKL, { headers: CREDENTIALS }), {
+    name: "TimeoutError",
+  });
+  for (let minutes = 0; minutes < 10 && !signal?.aborted; minutes += 1 / 6) {
+    await settle();
+    sender.send("x");
+    await settle();
+    t.mock.timers.tick(10_000);
+  }
+  await request;
+  assert.equal(signal.aborted, true, "the download stops as well");
+  assert.equal(nativeArgs.length, 0);
+});
+
+test("a body that breaks late leaves the native bridge its time", async (t: any) => {
+  let sender!: ReturnType<typeof slowBody>;
+  const { safeFetch, nativeArgs } = await desktop(t, {
+    webview: async (signal) => (sender = slowBody(signal)).response,
+  });
+  const text = safeFetch(TMDB).then((res) => res.text());
+  for (let i = 0; i < 6; i += 1) {
+    await settle();
+    t.mock.timers.tick(9_000);
+    sender.send("x");
+  }
+  await settle();
+  sender.body.error(new TypeError("network error"));
+  assert.equal(await text, "native");
+  assert.equal(nativeArgs[0].timeoutMs, 30_000);
+});
+
+test("a WebView that ignores the abort does not hold up the native bridge", async (t: any) => {
+  const { safeFetch } = await desktop(t, { webview: () => new Promise(() => {}) });
+  const text = safeFetch(TMDB).then((res) => res.text());
+  await settle();
+  t.mock.timers.tick(12_000);
+  assert.equal(await text, "native");
 });
 
 test("the caller can cancel while the body is on its way", async (t: any) => {
@@ -122,17 +174,56 @@ test("a dropped Simkl request reads as one, not as a refusal of the account", as
     webview: async () => {
       throw new TypeError("Failed to fetch");
     },
-    native: () => ({
-      ...NATIVE,
-      status: 403,
-      body: "<title>Attention Required! | Cloudflare</title>",
-      headers: { "content-type": "text/html; charset=UTF-8" },
-    }),
+    native: () => BLOCK_PAGE,
   });
   for (let i = 0; i < 3; i += 1) {
     await assert.rejects(safeFetch(SIMKL, { headers: CREDENTIALS }), /Failed to fetch/);
   }
   assert.equal(isDirectHostDemoted("api.simkl.com"), false);
+});
+
+test("a stalled Simkl request does not read as cancelled by the caller", async (t: any) => {
+  const { safeFetch } = await desktop(t, {
+    webview: async (signal) => slowBody(signal).response,
+    native: () => BLOCK_PAGE,
+  });
+  const request = assert.rejects(safeFetch(SIMKL, { headers: CREDENTIALS }), {
+    name: "TimeoutError",
+  });
+  await settle();
+  t.mock.timers.tick(12_000);
+  await request;
+});
+
+for (const method of ["GET", "POST"]) {
+  test(`a Simkl ${method} after two dropped writes gets the API's answer`, async (t: any) => {
+    let online = false;
+    const { safeFetch, nativeArgs } = await desktop(t, {
+      webview: async () => {
+        if (!online) throw new TypeError("Failed to fetch");
+        return new Response("api");
+      },
+      native: () => BLOCK_PAGE,
+    });
+    const write = { method: "POST", headers: CREDENTIALS, body: "{}" };
+    for (let i = 0; i < 2; i += 1) await assert.rejects(safeFetch(SIMKL, write), /Failed to fetch/);
+    assert.equal(isDirectHostDemoted("api.simkl.com"), true);
+
+    online = true;
+    const init = method === "GET" ? { headers: CREDENTIALS } : write;
+    assert.equal(await (await safeFetch(SIMKL, init)).text(), "api");
+    await safeFetch(SIMKL, init);
+    assert.equal(nativeArgs.length, 1, "the blocked way is not tried again");
+  });
+}
+
+test("the address after a redirect is passed on, as the native bridge does", async (t: any) => {
+  const { safeFetch, FINAL_URL_HEADER } = await desktop(t, {
+    webview: async () =>
+      Object.defineProperty(new Response("moved"), "url", { value: `${TMDB}?moved` }),
+  });
+  const res = await safeFetch(TMDB);
+  assert.equal(res.headers.get(FINAL_URL_HEADER), `${TMDB}?moved`);
 });
 
 test("the native bridge gets the time that is left of the caller's own limit", async (t: any) => {
