@@ -1,4 +1,6 @@
 const settingsRefinements: Record<string, string> = {
+  "View on Harbor": "Harbor पर देखें",
+  "View Episode on Harbor": "Harbor पर एपिसोड देखें",
   "Answer three questions to turn off the adult content filter.":
     "वयस्क सामग्री का फ़िल्टर बंद करने के लिए तीन सवालों के जवाब दें।",
   "Hides adult content and prevents adult addons and plugins from running. On by default.":

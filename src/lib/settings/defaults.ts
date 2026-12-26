@@ -278,7 +278,7 @@ export const DEFAULT: Settings = {
   discordMusicPresence: true,
   discordHideMusicWhenPaused: true,
   discordShowWebsiteButton: true,
-  discordLinkSite: "imdb",
+  discordLinkSite: "harbor",
   discordShowLinkButton: true,
   discordShowEpisodeLinkButton: true,
   discordShowDescription: false,

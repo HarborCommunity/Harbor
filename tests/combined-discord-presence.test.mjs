@@ -3,6 +3,12 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import test from "node:test";
 import ts from "typescript";
+import "./_localstorage-stub.ts";
+import { LANGUAGES } from "../src/lib/i18n/languages.ts";
+import { parseStoredSettings } from "../src/lib/settings/load.ts";
+
+const API_BASE = "https://example.org";
+const showUrl = `${API_BASE}/themes/api/title/series/tt11280740`;
 
 function harness() {
   let now = 1_800_000_000_000;
@@ -69,6 +75,7 @@ function harness() {
     require(name) {
       if (name === "@tauri-apps/api/core")
         return { invoke: (cmd, args) => sent.push({ cmd, args }) };
+      if (name === "@/lib/config/endpoints") return { HARBOR_API_BASE: API_BASE };
       if (name === "@/lib/manga/title") return { stripColorTag: (x) => x };
       if (name === "./manga-cover")
         return { mangaDiscordCover: (x) => x, onMangaCoverResolved() {} };
@@ -130,6 +137,8 @@ function harness() {
   };
   return {
     api: exports,
+    phrases,
+    titleProfiles,
     config,
     song,
     manga,
@@ -140,6 +149,156 @@ function harness() {
     sentCount: () => sent.length,
   };
 }
+
+test("Harbor links accept only an IMDb title and an optional series episode pair", () => {
+  const { harborTitleUrl } = harness().api;
+  assert.equal(harborTitleUrl("tt11280740", "series"), showUrl);
+  assert.equal(harborTitleUrl("tt11280740", "series", 0, 9999), `${showUrl}/0/9999`);
+  for (const id of ["tt1234567", "tt1234567890"]) {
+    assert.equal(harborTitleUrl(id, "movie"), `${API_BASE}/themes/api/title/movie/${id}`);
+  }
+  for (const id of [undefined, "kitsu:123", "tt123456", "tt12345678901", "tt1234567/1/2"]) {
+    assert.equal(harborTitleUrl(id, "series"), undefined);
+  }
+  assert.equal(harborTitleUrl("tt11280740", "anime"), undefined);
+  assert.equal(harborTitleUrl("tt11280740", "movie", 2, 3), undefined);
+  for (const invalid of [undefined, -1, 10000, 1.5, NaN, "3"]) {
+    assert.equal(harborTitleUrl("tt11280740", "series", invalid, 3), undefined);
+    assert.equal(harborTitleUrl("tt11280740", "series", 2, invalid), undefined);
+  }
+});
+
+test("new cards default to Harbor and saved global and per-title sites survive loading", () => {
+  const { titleProfiles } = harness();
+  assert.equal(titleProfiles.PROFILE_DEFAULTS.linkSite, "harbor");
+  assert.equal(parseStoredSettings(null).settings.discordLinkSite, "harbor");
+  for (const linkSite of [undefined, "unknown", "harbor", "imdb", "simkl", "tmdb"]) {
+    const expected = !linkSite || linkSite === "unknown" ? "harbor" : linkSite;
+    const raw = JSON.stringify({
+      discordLinkSite: linkSite,
+      discordTitleProfiles: [{ id: "tt11280740", linkSite }],
+    });
+    const { settings } = parseStoredSettings(raw);
+    assert.equal(settings.discordLinkSite, expected);
+    assert.equal(settings.discordTitleProfiles[0].linkSite, expected);
+  }
+});
+
+test("Harbor separates title and episode links and retains IMDb scores and dates", async () => {
+  const h = harness();
+  const config = { ...h.config, linkSite: "harbor" };
+  h.api.configureDiscord(config);
+  h.api.setPlaybackPresence({
+    title: "Severance",
+    metaId: "tt11280740",
+    metaType: "series",
+    year: 2022,
+    season: 2,
+    episode: 3,
+    rating: 8.5,
+    siteInfo: { imdb: { rating: 8.5, date: "2025-01-31" }, tmdb: { rating: 7, year: 2024 } },
+    imdbUrl: "https://www.imdb.com/title/tt11280740/",
+    paused: false,
+  });
+  await h.advance();
+  const card = h.last();
+  assert.equal(card.buttons[0].url, showUrl);
+  assert.equal(card.buttons[1].url, "https://harborcommunity.site");
+  assert.equal(card.largeUrl, showUrl);
+  assert.equal(card.smallUrl, `${showUrl}/2/3`);
+  assert.match(card.details, /8\.5/);
+  assert.equal(card.state, "2022");
+  assert.equal(card.smallText, "⭐ 8.5 · Jan 31, 2025");
+  for (const { code } of LANGUAGES) {
+    h.api.configureDiscord({ ...config, language: code, showWebsiteButton: false });
+    await h.advance();
+    const text = h.phrases.rpcText(code);
+    const [title, episode] = h.last().buttons;
+    assert.equal(title.label, h.phrases.fill(text.viewOn, { site: "Harbor" }));
+    assert.equal(episode.label, h.phrases.fill(text.viewEpisodeOn, { site: "Harbor" }));
+    assert.equal(episode.url, card.smallUrl);
+  }
+});
+
+test("a title opened by another catalogue's id links by its IMDb id, an anime without its episode", async () => {
+  const h = harness();
+  h.api.configureDiscord({ ...h.config, linkSite: "harbor" });
+  const play = {
+    title: "Severance",
+    metaType: "series",
+    season: 2,
+    episode: 3,
+    imdbUrl: "https://www.imdb.com/title/tt11280740/",
+    paused: false,
+  };
+  h.api.setPlaybackPresence({ ...play, metaId: "tmdb:tv:95396" });
+  await h.advance();
+  assert.equal(h.last().buttons[0].url, showUrl);
+  assert.equal(h.last().smallUrl, `${showUrl}/2/3`);
+  h.api.setPlaybackPresence({ ...play, metaId: "kitsu:1:3" });
+  await h.advance();
+  assert.equal(h.last().buttons[0].url, showUrl);
+  assert.ok(!JSON.stringify(h.last()).includes(`${showUrl}/`));
+});
+
+test("Harbor links respect the card's privacy and link switches", async () => {
+  const h = harness();
+  const config = { ...h.config, linkSite: "harbor" };
+  const show = { metaId: "tt11280740", metaType: "series", name: "Severance" };
+  h.api.configureDiscord(config);
+  h.api.setBrowsePresence(show);
+  await h.advance();
+  assert.equal(h.last().buttons[0].url, showUrl);
+  assert.equal(h.last().largeUrl, showUrl);
+  const noTitleLink = () => assert.ok(!JSON.stringify(h.last()).includes("/themes/api/title/"));
+  h.api.configureDiscord({ ...config, showTitleLink: false });
+  await h.advance();
+  noTitleLink();
+  h.api.setPlaybackPresence({ ...show, title: show.name, season: 2, episode: 3 });
+  await h.advance();
+  assert.equal(h.last().largeUrl, undefined);
+  assert.equal(h.last().buttons[0].url, `${showUrl}/2/3`);
+  h.api.configureDiscord({ ...config, showEpisodeLink: false });
+  await h.advance();
+  assert.equal(h.last().smallUrl, undefined);
+  assert.equal(h.last().largeUrl, showUrl);
+  h.api.configureDiscord({ ...config, hideTitle: true });
+  await h.advance();
+  noTitleLink();
+  const useProfile = (overrides) => {
+    const profiles = h.titleProfiles.sanitizeTitleProfiles([
+      { id: show.metaId, linkSite: "harbor", ...overrides },
+    ]);
+    h.api.configureDiscord({ ...h.config, useProfiles: true, profiles });
+  };
+  useProfile({ showLinks: false });
+  await h.advance();
+  noTitleLink();
+  useProfile({ showName: false });
+  await h.advance();
+  noTitleLink();
+  useProfile({ hidden: true });
+  await h.advance();
+  assert.equal(h.lastCommand(), "discord_clear");
+  useProfile({});
+  await h.advance();
+  assert.equal(h.last().largeUrl, showUrl);
+  h.api.setPrivateReaderPresence(true);
+  await h.advance();
+  assert.equal(h.lastCommand(), "discord_clear");
+});
+
+test("a non-IMDb title falls back to the available site and its label", async () => {
+  const h = harness();
+  h.api.configureDiscord({ ...h.config, linkSite: "harbor" });
+  const tmdbUrl = "https://www.themoviedb.org/tv/30983";
+  h.api.setBrowsePresence({ metaId: "kitsu:1", metaType: "series", tmdbUrl });
+  await h.advance();
+  assert.equal(h.last().largeUrl, tmdbUrl);
+  assert.equal(h.last().buttons[0].url, tmdbUrl);
+  const label = h.phrases.fill(h.phrases.rpcText("en").viewOn, { site: "TMDB" });
+  assert.equal(h.last().buttons[0].label, label);
+});
 
 test("page and chapter changes preserve music timestamps, even after 60 seconds", async () => {
   const h = harness();

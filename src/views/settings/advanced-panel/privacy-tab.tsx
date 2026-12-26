@@ -9,7 +9,9 @@ import { useT } from "@/lib/i18n";
 import { LANGUAGES } from "@/lib/i18n/languages";
 import { searchAnime, searchCinemeta } from "@/lib/search";
 import {
+  DISCORD_LINK_SITES,
   PROFILE_DEFAULTS,
+  discordLinkSite,
   profileFor,
   type DiscordTitleProfile,
 } from "@/lib/discord/title-profiles";
@@ -61,6 +63,9 @@ function DiscordPresenceRow() {
   const profile = settings.discordTitleProfilesEnabled
     ? (profiles.find((entry) => entry.id === selected) ?? null)
     : null;
+  const site = discordLinkSite(profile?.linkSite ?? settings.discordLinkSite).label;
+  const titleLinkLabel = t(`View on ${site}`);
+  const episodeLinkLabel = t(`View Episode on ${site}`);
   // The title on screen now, so the panel can say whether the picked title matches it.
   const { meta: viewMeta, picker } = useView();
   const onScreen = viewMeta ?? picker?.meta;
@@ -232,40 +237,24 @@ function DiscordPresenceRow() {
                 value={profile.showTimestamp}
                 onChange={(showTimestamp) => patchProfile({ showTimestamp })}
               />
+              <Segmented
+                label={t("Open links on")}
+                sub={t("The site that the card's title and episode buttons open.")}
+                value={profile.linkSite}
+                options={DISCORD_LINK_SITES}
+                onChange={(linkSite) => patchProfile({ linkSite })}
+              />
               <ToggleRow
-                label={t(
-                  profile.linkSite === "simkl"
-                    ? "View on SIMKL"
-                    : profile.linkSite === "tmdb"
-                      ? "View on TMDB"
-                      : "View on IMDb",
-                )}
+                label={titleLinkLabel}
                 sub={t("Add a button that opens the title on the site above.")}
                 value={profile.showTitleLink ?? profile.showLinks}
                 onChange={(showTitleLink) => patchProfile({ showTitleLink })}
               />
               <ToggleRow
-                label={t(
-                  profile.linkSite === "simkl"
-                    ? "View Episode on SIMKL"
-                    : profile.linkSite === "tmdb"
-                      ? "View Episode on TMDB"
-                      : "View Episode on IMDb",
-                )}
+                label={episodeLinkLabel}
                 sub={t("Add a button that opens the episode that plays on the site above.")}
                 value={profile.showEpisodeLink ?? profile.showLinks}
                 onChange={(showEpisodeLink) => patchProfile({ showEpisodeLink })}
-              />
-              <Segmented
-                label={t("Open links on")}
-                sub={t("The site that the card's title and episode buttons open.")}
-                value={profile.linkSite}
-                options={[
-                  { value: "imdb", label: "IMDb" },
-                  { value: "simkl", label: "SIMKL" },
-                  { value: "tmdb", label: "TMDB" },
-                ]}
-                onChange={(linkSite) => patchProfile({ linkSite })}
               />
               <ToggleRow
                 label={t("Get Harbor button")}
@@ -403,33 +392,17 @@ function DiscordPresenceRow() {
                 label={t("Open links on")}
                 sub={t("The site that the card's title and episode buttons open.")}
                 value={settings.discordLinkSite}
-                options={[
-                  { value: "imdb", label: "IMDb" },
-                  { value: "simkl", label: "SIMKL" },
-                  { value: "tmdb", label: "TMDB" },
-                ]}
+                options={DISCORD_LINK_SITES}
                 onChange={(discordLinkSite) => update({ discordLinkSite })}
               />
               <ToggleRow
-                label={t(
-                  settings.discordLinkSite === "simkl"
-                    ? "View on SIMKL"
-                    : settings.discordLinkSite === "tmdb"
-                      ? "View on TMDB"
-                      : "View on IMDb",
-                )}
+                label={titleLinkLabel}
                 sub={t("Add a button that opens the title on the site above.")}
                 value={settings.discordShowLinkButton}
                 onChange={(discordShowLinkButton) => update({ discordShowLinkButton })}
               />
               <ToggleRow
-                label={t(
-                  settings.discordLinkSite === "simkl"
-                    ? "View Episode on SIMKL"
-                    : settings.discordLinkSite === "tmdb"
-                      ? "View Episode on TMDB"
-                      : "View Episode on IMDb",
-                )}
+                label={episodeLinkLabel}
                 sub={t("Add a button that opens the episode that plays on the site above.")}
                 value={settings.discordShowEpisodeLinkButton}
                 onChange={(discordShowEpisodeLinkButton) =>

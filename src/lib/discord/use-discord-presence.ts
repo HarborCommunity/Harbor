@@ -106,12 +106,13 @@ function metaBrowse(
   }
   return {
     metaId: m.id,
+    metaType: m.type,
     name: m.name,
     details: fill(L.browseTitle, { name: m.name }),
     state,
     largeImage: largeImage ?? m.poster ?? undefined,
     largeText: year ? `${m.name} (${year})` : m.name,
-    imdbUrl: imdbUrlFor(m.id),
+    imdbUrl: imdbUrlFor(m.id) ?? imdbUrlFor(m.imdb_id),
     simklUrl: simklUrl(m.id?.startsWith("tt") ? m.id.split(":")[0] : undefined),
     tmdbUrl: tmdbTitleUrl(tmdbId ?? undefined, m.type === "movie" ? "movie" : "tv"),
     rating: m.imdbRating,
@@ -134,11 +135,12 @@ function pickerBrowse(
   }
   return {
     metaId: m.id,
+    metaType: m.type,
     name: m.name,
     details: fill(rpcText(lang).picking, { name: m.name }),
     largeImage: largeImage ?? m.poster ?? undefined,
     largeText: year ? `${m.name} (${year})` : m.name,
-    imdbUrl: imdbUrlFor(m.id),
+    imdbUrl: imdbUrlFor(m.id) ?? imdbUrlFor(m.imdb_id),
     simklUrl: simklUrl(m.id?.startsWith("tt") ? m.id.split(":")[0] : undefined),
     tmdbUrl: tmdbTitleUrl(tmdbId ?? undefined, m.type === "movie" ? "movie" : "tv"),
     rating: m.imdbRating,

@@ -6,7 +6,17 @@ import type { UiLanguage } from "@/lib/i18n/languages";
  */
 
 export type DiscordTitleKind = "movie" | "series" | "anime";
-export type DiscordLinkSite = "imdb" | "simkl" | "tmdb";
+export const DISCORD_LINK_SITES = [
+  { value: "harbor", label: "Harbor" },
+  { value: "imdb", label: "IMDb" },
+  { value: "simkl", label: "SIMKL" },
+  { value: "tmdb", label: "TMDB" },
+] as const;
+export type DiscordLinkSite = (typeof DISCORD_LINK_SITES)[number]["value"];
+
+export function discordLinkSite(value: unknown) {
+  return DISCORD_LINK_SITES.find((site) => site.value === value) ?? DISCORD_LINK_SITES[0];
+}
 
 export type DiscordTitleProfile = {
   /** Meta id of the title ("tt0903747", "kitsu:1", "tmdb:tv:1396"). */
@@ -63,7 +73,7 @@ export const PROFILE_DEFAULTS: ProfileDefaults = {
   showWebsiteButton: true,
   showWishlist: false,
   language: "app",
-  linkSite: "imdb",
+  linkSite: "harbor",
 };
 
 /** Compared form of a title: ignore case and repeated spaces. */
@@ -188,8 +198,6 @@ function kindOf(value: unknown): DiscordTitleKind | undefined {
   return value === "movie" || value === "series" || value === "anime" ? value : undefined;
 }
 
-const LINK_SITES: readonly string[] = ["imdb", "simkl", "tmdb"];
-
 /** Keeps only usable profiles, so a hand-edited settings file cannot break the card. */
 export function sanitizeTitleProfiles(value: unknown): DiscordTitleProfile[] {
   if (!Array.isArray(value)) return [];
@@ -235,9 +243,7 @@ export function sanitizeTitleProfiles(value: unknown): DiscordTitleProfile[] {
       language: /^[a-z]{2,3}$/.test(String(entry.language))
         ? (entry.language as UiLanguage)
         : "app",
-      linkSite: LINK_SITES.includes(String(entry.linkSite))
-        ? (entry.linkSite as DiscordLinkSite)
-        : "imdb",
+      linkSite: discordLinkSite(entry.linkSite).value,
     };
     if (typeof entry.squarePosters === "boolean") profile.squarePosters = entry.squarePosters;
     const poster = text(entry.poster);
