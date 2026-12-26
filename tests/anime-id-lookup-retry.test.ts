@@ -16,7 +16,11 @@ const lookup = (service: ReturnType<typeof flaky>) =>
   evaluateModule("src/lib/providers/jikan-cache.ts", {
     ...cacheParts,
     ...schedulerPart,
-    "@/lib/idb-cache": { evictLocalPrefix: () => {}, idbCacheGet: async () => null },
+    "@/lib/idb-cache": {
+      evictLocalPrefix: () => {},
+      idbCacheGet: async () => null,
+      idbCacheScan: async () => {},
+    },
     "@/lib/safe-fetch": { safeFetch: service.fetch },
   }).armKitsuIds as (ids: number[]) => Promise<Map<number, number>>;
 

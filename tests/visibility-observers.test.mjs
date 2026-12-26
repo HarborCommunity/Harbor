@@ -21,7 +21,10 @@ test("the shared resize observer releases the first page while another page stay
   }
   const { observeResize } = loadModule(
     readSource("src/lib/visibility.ts"),
-    { react: {} },
+    {
+      react: {},
+      "./window-away": { isWindowAway: () => false, onWindowAwayChange: () => () => {} },
+    },
     { ResizeObserver: Observer },
   );
   function firstPage() {

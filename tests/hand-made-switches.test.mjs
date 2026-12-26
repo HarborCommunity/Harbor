@@ -181,7 +181,10 @@ const SWITCHES = {
           "@/lib/player/anime4k-modes": { ANIME4K_MODES: [] },
           "@/lib/player/shader-catalog": { SHADER_CATALOG: [{ id: "one", name: "One" }] },
           "../menu-side": { useMenuSide: () => ({ measure() {} }) },
-          "@/lib/player/overlay-dismiss": { watchOutsideMouseDown: () => () => {} },
+          "@/lib/player/overlay-dismiss": {
+            watchOutsideMouseDown: () => () => {},
+            watchMenuDismiss: () => () => {},
+          },
           "./tooltip": { Tooltip: ({ children }) => children },
         }).ShaderMenu,
         { mode: "off", onMode() {}, anime4kAvailable: false },
@@ -201,7 +204,10 @@ const SWITCHES = {
             autoSkipAd: on,
           }),
           "../menu-side": { useMenuSide: () => ({ measure() {} }) },
-          "@/lib/player/overlay-dismiss": { watchOutsideMouseDown: () => () => {} },
+          "@/lib/player/overlay-dismiss": {
+            watchOutsideMouseDown: () => () => {},
+            watchMenuDismiss: () => () => {},
+          },
           "./tooltip": { Tooltip: ({ children }) => children },
         }).AutoSkipMenu,
       ),
