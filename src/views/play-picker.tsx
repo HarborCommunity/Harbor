@@ -68,13 +68,13 @@ import { DebridDownModal } from "./play-picker/debrid-down-modal";
 import { P2pConfirmModal } from "./play-picker/p2p-confirm-modal";
 import { CachedFilterPill, LanguageFilterPill } from "./play-picker/filter-pills";
 import { PickerEmptyLadder } from "./play-picker/picker-empty-ladder";
+import { addonFailureLabel } from "@/lib/addon-issues";
 import { PickerBody } from "./play-picker/picker-body";
 import { ModernList } from "./play-picker/modern/modern-list";
 import { startsAtOnce } from "./play-picker/modern/modern-rules";
 import { useModernPickerState } from "./play-picker/modern/modern-state";
 import { NoSourcesConfiguredModal } from "./play-picker/no-sources-modal";
 import {
-  addonFailureLabel,
   debridBanner,
   hasCachedMarker,
   hasUncachedMarker,
