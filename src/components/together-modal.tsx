@@ -3,9 +3,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { createPortal } from "react-dom";
 import type { Meta } from "@/lib/cinemeta";
 import { useSettings } from "@/lib/settings";
-import { isNuvioProviderActive } from "@/lib/active-profile-id";
 import { useKnobAnim } from "@/lib/knob-anim";
-import { useProfiles } from "@/lib/profiles";
 import { useTogether } from "@/lib/together/provider";
 import { parseInviteParams, emitTogetherInvite } from "@/lib/together/invite";
 import { useSelfIdentity } from "@/lib/together/use-self-identity";
@@ -82,7 +80,6 @@ export function TogetherPopover({
   } = useTogether();
   const { openSettings, openPicker, topKind } = useView();
   const { settings, update } = useSettings();
-  const { activeProfile, updateProfile } = useProfiles();
   const { avatar: selfAvatar, color: selfColor } = useSelfIdentity();
   const t = useT();
   const [joinCode, setJoinCode] = useState("");
@@ -140,10 +137,6 @@ export function TogetherPopover({
     const name = draftName.trim();
     if (!name || name === displayName) return;
     setDisplayName(name);
-    // ProfileIdentitySync puts the profile's name back, so that is the one to change. It leaves
-    // out children and the profiles of a Nuvio account: there the name counts for the party only.
-    if (activeProfile && !activeProfile.kid && !isNuvioProviderActive())
-      updateProfile(activeProfile.id, { name });
   };
 
   const goToSettings = () => {

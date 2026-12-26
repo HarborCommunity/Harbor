@@ -36,7 +36,8 @@ export function ProfileIdentitySync() {
     if (activeProfile.name && displayName !== activeProfile.name) {
       setDisplayName(activeProfile.name);
     }
-  }, [isNuvio, activeProfile?.id, activeProfile?.name, displayName, setDisplayName]);
+    // Not on displayName: another name typed for a watch party stays until the profile changes.
+  }, [isNuvio, activeProfile?.id, activeProfile?.name, setDisplayName]);
 
   useEffect(() => {
     if (isNuvio) return;

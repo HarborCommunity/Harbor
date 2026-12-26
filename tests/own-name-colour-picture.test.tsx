@@ -258,17 +258,14 @@ async function joinAs(name: string) {
   assert.equal(document.querySelector("output")!.textContent, name.trim());
 }
 
-for (const [open, names] of [
-  ["one", ["Robin", "Two"]],
-  ["two", ["One", "Robin"]],
-] as const)
-  test(`the name that ${open} types for a watch party is theirs everywhere`, async () => {
+for (const open of ["one", "two"])
+  test(`the name that ${open} types for a watch party counts for the party only`, async () => {
     const { now, unmount } = await twoPeople(open, <Party />);
     try {
       await joinAs(" Robin ");
       assert.deepEqual(
         now().profiles.profiles.map((p) => p.name),
-        names,
+        ["One", "Two"],
       );
     } finally {
       await unmount();
