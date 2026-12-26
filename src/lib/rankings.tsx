@@ -46,7 +46,13 @@ type RankMaps = {
 };
 
 let cache: RankMaps | null = null;
-let inflight: Promise<RankMaps | null> | null = null;
+type RankingRequest = {
+  key: string;
+  pages: ({ results: any[] } | null)[];
+  refused: boolean;
+  inflight?: Promise<boolean>;
+};
+let pending: RankingRequest | null = null;
 
 function normalizeKnownFor(arr: any[] | undefined): KnownForEntry[] {
   if (!Array.isArray(arr)) return [];
@@ -62,14 +68,17 @@ function normalizeKnownFor(arr: any[] | undefined): KnownForEntry[] {
     .filter((k) => k.title);
 }
 
-async function fetchPopular(key: string): Promise<RankMaps | null> {
-  if (!key) return null;
-  const pages = await Promise.all(
-    Array.from({ length: PAGES }, (_, i) => i + 1).map((p) =>
-      safeFetch(`${TMDB}/person/popular?api_key=${key}&page=${p}`)
-        .then((r) => (r.ok ? r.json() : null))
-        .catch(() => null),
-    ),
+async function fetchPopular(request: RankingRequest): Promise<RankMaps> {
+  const { key, pages } = request;
+  await Promise.all(
+    pages.map(async (page, i) => {
+      if (page) return;
+      const response = await safeFetch(`${TMDB}/person/popular?api_key=${key}&page=${i + 1}`).catch(
+        () => null,
+      );
+      if (response?.status === 401 || response?.status === 403) request.refused = true;
+      if (response?.ok) pages[i] = await response.json().catch(() => null);
+    }),
   );
 
   // A rank is a place in the whole list, so what comes after a missing page has none.
@@ -117,15 +126,20 @@ async function fetchPopular(key: string): Promise<RankMaps | null> {
   };
 }
 
-async function loadRankings(key: string): Promise<RankMaps | null> {
-  if (cache?.pages === PAGES && Date.now() - cache.loadedAt < STALE_MS) return cache;
-  if (inflight) return inflight;
-  inflight = fetchPopular(key).then((r) => {
-    if (r && (!cache || r.pages === PAGES || r.pages > cache.pages)) cache = r;
-    inflight = null;
-    return r;
+/** Whether the missing pages should be tried again. */
+async function loadRankings(key: string): Promise<boolean> {
+  if (cache?.pages === PAGES && Date.now() - cache.loadedAt < STALE_MS) return false;
+  if (pending?.key !== key) pending = { key, pages: Array(PAGES).fill(null), refused: false };
+  const request = pending;
+  if (request.refused) return false;
+  request.inflight ??= fetchPopular(request).then((result) => {
+    if (request !== pending) return false;
+    request.inflight = undefined;
+    if (!cache || result.pages === PAGES || result.pages > cache.pages) cache = result;
+    if (result.pages === PAGES) pending = null;
+    return !request.refused && result.pages < PAGES;
   });
-  return inflight;
+  return request.inflight;
 }
 
 type RankingsValue = {
@@ -151,10 +165,10 @@ export function RankingsProvider({ children }: { children: ReactNode }) {
     let timer: number | undefined;
     // The provider is mounted for as long as Harbor runs, so nothing else would ask again.
     const load = (retryAfter: number) =>
-      loadRankings(settings.tmdbKey).then((result) => {
+      loadRankings(settings.tmdbKey).then((retry) => {
         if (cancelled) return;
         setLoaded(cache);
-        if (result?.pages === PAGES) return;
+        if (!retry) return;
         const next = Math.min(retryAfter * 2, RETRY_AT_MOST_MS);
         timer = window.setTimeout(() => void load(next), retryAfter);
       });

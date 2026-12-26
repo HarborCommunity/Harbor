@@ -1385,7 +1385,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     drawMode,
     setDrawMode,
     closePlayer,
-    sourceFailed: sourceError != null,
+    sourceError,
     returnToPreview: src.sportsDocked === false ? backFromPlayer : undefined,
     playPauseToggle,
     seekStep,

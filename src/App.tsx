@@ -234,7 +234,11 @@ import { isEditable } from "@/lib/keyboard-navigation/geometry";
 import { enterBigPicture, useBigPictureActive, useBigPictureReturn } from "@/lib/big-picture";
 import { moveMainToMonitor } from "@/lib/monitors";
 import { BpErrorBoundary } from "@/views/big-picture/bp-error-boundary";
-import { shouldAutoStartBigPicture, shouldOfferBigPicture } from "@/views/big-picture/bp-logic";
+import {
+  playbackCoversBigPicture,
+  shouldAutoStartBigPicture,
+  shouldOfferBigPicture,
+} from "@/views/big-picture/bp-logic";
 import { BigPictureEntryButton } from "@/views/big-picture/bp-entry-button";
 import { releaseBigPictureFullscreen } from "@/views/big-picture/use-bp-fullscreen";
 import { afterFocusLayout } from "@/lib/keyboard-navigation/focus-layout";
@@ -1241,7 +1245,9 @@ function Shell({ onReady }: { onReady?: () => void }) {
 
   // Avoid mounting a second feed underneath Big Picture, including the first
   // render before the launch effect enters it. Standard still mounts on exit.
-  const standardCovered = isTvBuild() && bigPicture && !picker;
+  const bpPicker =
+    bigPicture && !!picker && !playbackCoversBigPicture({ player: !!player, picker, stackKinds });
+  const standardCovered = isTvBuild() && bigPicture && (!picker || bpPicker);
   const skipStandardHome =
     isTvBuild() &&
     (bigPicture ||
@@ -1259,9 +1265,15 @@ function Shell({ onReady }: { onReady?: () => void }) {
     onReady?.();
   }, [onReady, topKind, skipStandardHome]);
 
+  const backFromPage = useCallback(() => {
+    // As "Back" in the source list, which ends on the title and not where playback began.
+    if (picker && !hasBackHandlers()) exitPickerToDetail(picker.meta);
+    else goBack();
+  }, [goBack, picker, exitPickerToDetail]);
+
   useEffect(() => {
     if (!isAndroid() || (!touchApp && !isAndroidTvBuild())) return;
-    const bpBack = bigPicture && !player && !picker;
+    const bpBack = bigPicture && !player && (!picker || bpPicker);
     // Back from any other tab leads Home. Home, or a child's start page, leaves Android's own
     // task switching in place.
     const atHome = topKind === (kid ? "kids" : "home");
@@ -1284,7 +1296,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
           settleFocusAfterPress();
           const leave = () => {
             if (searchOpen) setSearchOpen(false);
-            else if (!requestAppBack(canGoBack || hasBackHandlers(), goBack) && !atHome)
+            else if (!requestAppBack(canGoBack || hasBackHandlers(), backFromPage) && !atHome)
               setView(kid ? "kids" : "home");
           };
           if (!closeTopBackLayer(leave)) leave();
@@ -1306,19 +1318,14 @@ function Shell({ onReady }: { onReady?: () => void }) {
     player,
     picker,
     canGoBack,
-    goBack,
+    bpPicker,
+    backFromPage,
     searchOpen,
     setSearchOpen,
     setView,
     topKind,
     kid,
   ]);
-
-  const backFromPage = useCallback(() => {
-    // As "Back" in the source list, which ends on the title and not where playback began.
-    if (picker && !hasBackHandlers()) exitPickerToDetail(picker.meta);
-    else goBack();
-  }, [goBack, picker, exitPickerToDetail]);
 
   // Where page navigation is switched off, Escape in the source list needs its own way out.
   const listOnTop = topKind === "picker" && !bigPicture;
@@ -2826,7 +2833,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
                 </Suspense>
               </div>
             )}
-            {pickerAlive && picker && (
+            {pickerAlive && picker && !bpPicker && (
               <div {...layerProps(pickerTop)}>
                 <Suspense fallback={null}>
                   <PlayPicker
@@ -2847,7 +2854,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
                 </Suspense>
               </div>
             )}
-            {pickerTop && !themeHasTopbar && (
+            {pickerTop && !bpPicker && !themeHasTopbar && (
               <div className="fixed end-3 top-3 z-[120]">
                 <WindowControls />
               </div>

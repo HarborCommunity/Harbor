@@ -33,7 +33,7 @@ async function home(
     hold = null,
   }: { settings?: object; addons?: string[]; hold?: (() => Promise<void>) | null } = {},
 ) {
-  const family = { asleep, asked: [] as string[], hold };
+  const family = { asleep, asked: [] as string[], hold, empty: "" };
   // Rows are kept by their address: nobody gets those of the test before.
   homes += 1;
   const view = await openHarbor(wholePage(<Home active />), () => {
@@ -49,6 +49,7 @@ async function home(
       if (!list) return others(input, init);
       family.asked.push(list);
       await family.hold?.();
+      if (family.empty === list) return Response.json({ metas: [] });
       return family.asleep(list) ? new Response("", { status: 503 }) : films(list);
     }) as typeof fetch;
   });
@@ -81,9 +82,23 @@ test("the row of an add-on that slept at the start takes its place later", async
 test("so does a row that Harbor makes itself", async (t) => {
   const page = await home(t, (list) => list === "movie/top/genre=Romance");
   assert.deepEqual(page.rows(), without("Romance"));
+  page.asked.length = 0;
   page.asleep = () => false;
   await later(65);
   assert.deepEqual(page.rows(), WHOLE);
+  assert.deepEqual(page.asked, ["movie/top/genre=Romance"]);
+});
+
+test("a row that answers empty twice is left alone while another keeps failing", async (t) => {
+  const missing = "movie/top/genre=Horror";
+  const empty = "movie/top/genre=Romance";
+  const page = await home(t, (list) => list === missing || list === empty);
+  page.empty = empty;
+  page.asked.length = 0;
+  await later(1_800, 10);
+  assert.equal(page.asked.filter((list) => list === empty).length, 2);
+  assert.equal(page.asked.filter((list) => list === missing).length, 3);
+  assert.deepEqual(new Set(page.asked), new Set([empty, missing]));
 });
 
 test("and a row of a Home that has nothing but add-ons", async (t) => {
@@ -209,7 +224,8 @@ test("Home asks once more, not twice, when asked to and when the PC is back onli
   // An add-on that has slept that long is left alone for a while.
   const own = () => page.asked.filter((list) => list.includes("/top")).toSorted();
   const once = own();
-  assert.equal(once.length > 0, true);
+  assert.equal(once.length, 17);
+  assert.equal(new Set(once).size, 17);
   await later(1_800, 10);
   for (const again of [press, async () => void window.dispatchEvent(new window.Event("online"))]) {
     page.asked.length = 0;
@@ -272,6 +288,21 @@ test("an add-on that never answers is asked three more times", async (t) => {
   page.asked.length = 0;
   await later(3_600, 10);
   assert.equal(page.asked.filter((list) => list === "movie/two").length, 3);
+});
+
+test("closing Home during a catalog retry prevents the next add-on request", async (t) => {
+  const catalog = "movie/top/genre=Romance";
+  const page = await home(t, (list) => list === catalog || list === "movie/two");
+  let answer!: () => void;
+  const pending = new Promise<void>((resolve) => (answer = resolve));
+  page.hold = () => pending;
+  page.asked.length = 0;
+  await later(61);
+  assert.deepEqual(page.asked, [catalog]);
+  await page.unmount();
+  answer();
+  await settle(600);
+  assert.deepEqual(page.asked, [catalog]);
 });
 
 test("a Home that was closed asks for nothing more", async (t) => {

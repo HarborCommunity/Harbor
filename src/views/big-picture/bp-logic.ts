@@ -236,12 +236,18 @@ export function bpTvShell(): boolean {
   return tvShell;
 }
 
-/**
- * Whether playback takes the screen from Big Picture. The standalone shell has
- * no other source list, so hiding for one there leaves nothing on screen.
- */
-export function playbackCoversBigPicture(open: { player: boolean; picker: boolean }): boolean {
-  return open.player || (open.picker && !tvShell);
+/** Big Picture handles a manual source list over the cancelled player so the remote still works. */
+export function playbackCoversBigPicture(open: {
+  player: boolean;
+  picker: { autoPlay?: boolean; intent?: string } | null;
+  stackKinds: readonly string[];
+}): boolean {
+  if (open.player) return true;
+  const { picker, stackKinds } = open;
+  if (!picker || tvShell) return false;
+  return (
+    picker.autoPlay !== false || picker.intent === "download" || stackKinds.at(-2) !== "player"
+  );
 }
 
 export function shouldRenderBigPicture(state: {

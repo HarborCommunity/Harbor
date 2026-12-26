@@ -431,13 +431,25 @@ test("the standalone TV shell mounts the player opened by ViewProvider", () => {
   assert.match(tv, /<PlayerView/);
 });
 
+test("a manual list over a cancelled player leaves Big Picture navigation enabled", () => {
+  const stackKinds = ["home", "player", "picker"];
+  const list = { player: false, picker: { autoPlay: false }, stackKinds };
+  const playbackOpen = playbackCoversBigPicture(list);
+  assert.equal(playbackCoversBigPicture({ ...list, player: true }), true);
+  assert.equal(playbackCoversBigPicture({ ...list, picker: { autoPlay: true } }), true);
+  assert.equal(playbackCoversBigPicture({ ...list, picker: { intent: "download" } }), true);
+  const chrome = bigPictureChromeState({ active: true, kidProfileActive: false, playbackOpen });
+  assert.equal(chrome.hidden, false);
+  assert.equal(chrome.navigationEnabled, true);
+});
+
 test("the standalone TV shell stays visible when the player returns to a source list", () => {
-  const list = { player: false, picker: true };
+  const list = { player: false, picker: { autoPlay: false }, stackKinds: ["home", "picker"] };
   assert.equal(playbackCoversBigPicture(list), true);
   setBpTvShell(true);
   try {
     assert.equal(playbackCoversBigPicture(list), false);
-    assert.equal(playbackCoversBigPicture({ player: true, picker: false }), true);
+    assert.equal(playbackCoversBigPicture({ ...list, player: true, picker: null }), true);
   } finally {
     setBpTvShell(false);
   }

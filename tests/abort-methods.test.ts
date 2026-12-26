@@ -2,6 +2,17 @@ import { strict as assert } from "node:assert";
 import test from "node:test";
 import { JSDOM } from "jsdom";
 import { installAbortMethods } from "../src/lib/abort-methods";
+import { evaluateModule } from "./helpers/module-dom";
+
+test("the standalone TV entry loads older engine support before the app", () => {
+  const stop = new Error("stop before mounting");
+  const mocks = {
+    get "./lib/older-engines"() {
+      throw stop;
+    },
+  };
+  assert.throws(() => evaluateModule("src/main-tv.tsx", mocks), stop);
+});
 
 function legacy() {
   const { window } = new JSDOM();

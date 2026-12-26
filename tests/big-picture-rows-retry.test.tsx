@@ -190,6 +190,18 @@ test("Home keeps the rows of last time when nothing answers", (t) =>
     },
   ));
 
+test("live add-ons appear below saved general rows when both providers fail", (t) =>
+  home(
+    t,
+    flaky(built([])),
+    { lastTime: built(["old"]), addons: flaky(failing(row("live"))) },
+    async (visit, saved) => {
+      assert.equal(await visit(), "old live");
+      t.mock.timers.tick(LATER);
+      assert.deepEqual(saved, []);
+    },
+  ));
+
 test("Home gets the rows that failed at the next visit after a minute", (t) => {
   const tmdb = flaky(built(["a"], 1), built(["a", "b"]));
   return home(t, tmdb, {}, async (visit) => {

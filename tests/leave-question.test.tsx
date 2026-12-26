@@ -16,6 +16,18 @@ async function isAskedToLeave(t: TestContext) {
   return harbor;
 }
 
+test("Escape still asks before leaving a film that broke off", async (t) => {
+  const harbor = await wholeHarbor(t, { mpv_probe: () => ({ available: true }) });
+  t.after(closeLeaveConfirm);
+  await harbor.wants(1);
+  await harbor.finds();
+  await harbor.runs();
+  await harbor.breaksOff();
+  assert.ok(document.querySelector('[role="alertdialog"]'));
+  await harbor.press("Escape");
+  assert.equal(getLeaveConfirm().open, true);
+});
+
 // "Leave" would note the place of the new episode under the one that has ended.
 test("the question whether to leave goes when the next episode begins by itself", async (t) => {
   const harbor = await isAskedToLeave(t);
