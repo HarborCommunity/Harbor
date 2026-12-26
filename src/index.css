@@ -5685,7 +5685,8 @@ html[data-scrolling] .harbor-shimmer::after {
 
 /*
  * A window this narrow is mostly a large one that somebody has zoomed in to be able to read. The
- * smallest words grow with the zoom but stay the smallest: here none of them is under 12px.
+ * smallest words grow with the zoom but stay the smallest: here those with one of these classes have
+ * 12px. Sizes written in a style sheet of their own are not reached.
  */
 @media (max-width: 1100px) {
   html:not([data-harbor-phone-layout], [data-big-picture="true"])
