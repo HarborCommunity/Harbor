@@ -74,6 +74,8 @@ export type ActualPlayback = {
   src: Omit<PlayerSrc, "continuation">;
   sourceFingerprint?: string;
   requiresSourceRefresh?: boolean;
+  /** History imported without a replayable source. */
+  synced?: boolean;
   audioTrack?: PlaybackAudioChoice;
   subtitle?: PlaybackSubtitleChoice;
   subDelaySec?: number;
@@ -572,7 +574,8 @@ function validActualPlayback(value: ActualPlayback): boolean {
   const stream = value?.src?.streamRef;
   const refreshable =
     !!value?.requiresSourceRefresh &&
-    (!!value.sourceFingerprint ||
+    (value.synced === true ||
+      !!value.sourceFingerprint ||
       !!stream?.infoHash ||
       (!!stream?.addonId && !!stream.parsedTitle && !!stream.size && stream.size > 0));
   const serverIdentity =
@@ -639,6 +642,7 @@ function persistableActualPlayback(value: ActualPlayback): ActualPlayback | unde
     (audio.channelCount === undefined || typeof audio.channelCount === "number");
   return {
     id: persistablePlaybackIdentity(value.id),
+    ...(value.synced === true ? { synced: true } : {}),
     actor,
     playedAt: value.playedAt,
     positionMs: value.positionMs,
@@ -1239,3 +1243,10 @@ export function preferredSourceAddonPending(
   if (!progress.queriedAddonIds.includes(addonId)) return false;
   return !progress.settledAddonIds.includes(addonId);
 }
+
+if (typeof window !== "undefined")
+  window.addEventListener?.("storage", (event) => {
+    if (event.key === storeKey()) {
+      notifyPlayback();
+    }
+  });
