@@ -114,6 +114,7 @@ function Name({
     <span
       {...place}
       ref={ref}
+      dir="auto"
       data-logo-name={onDark ? "on-dark" : ""}
       style={{ ...style, ...fit }}
     >

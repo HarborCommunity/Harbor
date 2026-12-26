@@ -156,7 +156,8 @@ function OwnedCardImpl({
           className="min-w-0 flex-1 text-start"
         >
           <p
-            className="truncate text-[13px] font-medium text-ink transition-colors hover:text-accent"
+            dir="auto"
+            className="truncate text-[13px] font-medium text-ink transition-colors hover:text-accent rtl:text-right"
             title={entry.filename}
           >
             {entry.title}

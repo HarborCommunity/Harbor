@@ -1331,7 +1331,9 @@ const ServerCard = memo(function ServerCard({
       </div>
       <div className="flex items-start gap-1">
         <button onClick={runOpen} className="min-w-0 flex-1 text-start">
-          <p className="truncate text-[13px] font-medium text-ink">{card.meta.name}</p>
+          <p dir="auto" className="truncate text-[13px] font-medium text-ink rtl:text-right">
+            {card.meta.name}
+          </p>
           <p className="truncate text-[11.5px] text-ink-subtle">
             {card.meta.releaseInfo ?? ""}
             {card.title.kind === "series"

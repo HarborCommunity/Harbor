@@ -174,7 +174,10 @@ export const HarborSpotlightCard = memo(function HarborSpotlightCard({
       </div>
       <div className="relative z-[1] min-w-0 flex-1 px-6 py-[22px]">
         <div className="flex max-w-[46ch] flex-col">
-          <p className="line-clamp-2 font-display text-[30px] font-bold leading-[1.08] tracking-[-0.025em] text-ink">
+          <p
+            dir="auto"
+            className="line-clamp-2 font-display text-[30px] font-bold leading-[1.08] tracking-[-0.025em] text-ink rtl:text-right"
+          >
             {meta.name}
           </p>
           <PosterFacts
@@ -184,6 +187,7 @@ export const HarborSpotlightCard = memo(function HarborSpotlightCard({
           />
           {meta.description && (
             <p
+              dir="auto"
               data-spotlight-description
               className="mt-2.5 line-clamp-2 text-[13px] leading-normal text-ink-muted"
             >
