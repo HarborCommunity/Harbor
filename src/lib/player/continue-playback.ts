@@ -119,6 +119,7 @@ export function continuationFor(
     id: target.id,
     actor,
     restart,
+    playedAt: target.playedAt,
     positionMs: restart ? 0 : target.positionMs,
     sourceKey: actualPlaybackSourceKey(target),
     target: {

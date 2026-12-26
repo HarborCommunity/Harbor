@@ -470,6 +470,8 @@ export type Settings = {
   localSubtitleFolder: string;
   localSubtitleToastPosition: ToastPosition;
   preferredAudioLangs: string[];
+  /** Remember a hand-picked audio track for later plays of the same title. */
+  rememberAudioTrack: boolean;
   subFontSize: number;
   subFontColor: string;
   subBorderColor: string;
