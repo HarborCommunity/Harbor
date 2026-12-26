@@ -194,6 +194,32 @@ test("both providers failing rejects promptly and recovers after cooldown", asyn
   assert.equal(calls, 3);
 });
 
+test("asking again does not wait for a failed provider's rest, but keeps a rate limit", async () => {
+  let time = 0;
+  let status = 500;
+  const calls: string[] = [];
+  const client = createAnimeCatalogClient({
+    now: () => time,
+    sleep: async (ms) => {
+      time += ms;
+    },
+    fetch: async (url) => {
+      calls.push(new URL(String(url)).host);
+      return new Response("", { status, headers: { "retry-after": "30" } });
+    },
+  });
+  await assert.rejects(client("/top/anime"));
+  await assert.rejects(client("/top/anime"));
+  assert.equal(calls.length, 2);
+  client.wake();
+  status = 429;
+  await assert.rejects(client("/top/anime"));
+  assert.equal(calls.length, 4);
+  client.wake();
+  await assert.rejects(client("/top/anime"));
+  assert.equal(calls.length, 4);
+});
+
 test("a missing title does not disable unrelated discovery requests", async () => {
   const calls: string[] = [];
   const client = createAnimeCatalogClient({

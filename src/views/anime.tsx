@@ -79,6 +79,7 @@ import {
   TOP_PICKS_KEY,
 } from "./anime/anime-rows";
 import { useAnimeAddonRows } from "./anime/use-anime-addon-rows";
+import { animeCatalogRequest } from "@/lib/providers/anime-catalog-client";
 import { awardKey, cleanMeta, filterSpecRows } from "./anime/catalog-items";
 import { animeCwIdsVersion, subscribeAnimeCwIds } from "@/lib/anime-cw-ids";
 import { dedupeAnimeCw, warmCwAnimeIdentities } from "@/lib/cw-anime-identity";
@@ -252,6 +253,7 @@ export function AnimeView({ active = true }: { active?: boolean }) {
         void loadMore(key);
         return;
       }
+      animeCatalogRequest.wake();
       setRowsByKey((prev) => ({ ...prev, [key]: { ...prev[key], ready: false, failed: false } }));
       const first = spec
         .fetcher(1)
@@ -291,6 +293,7 @@ export function AnimeView({ active = true }: { active?: boolean }) {
   const heroMetas = hero.metas;
   const someListFailed = trendingBrowse.error || SPECS.some((s) => rowsByKey[s.key]?.failed);
   const askAgain = () => {
+    animeCatalogRequest.wake();
     setAttempt((n) => n + 1);
     trendingBrowse.retry();
   };

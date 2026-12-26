@@ -102,8 +102,9 @@ test("picks that were moved out of the banner leave no loading boxes when none c
     answer();
     silent = null;
   });
-  // The servers that failed before have rested meanwhile.
+  // The servers that failed before may be asked again.
   await later(3_600, 60);
+  window.dispatchEvent(new window.Event("online"));
   await open(t, rows(["anilistTrending", "topPicks"]));
   const picks = () => document.querySelector('main [data-scroll-anchor="row:topPicks"]');
   assert.equal(!!picks(), true, "they load at first");
@@ -146,8 +147,9 @@ test("the picks beside the top of Anime load until they are chosen", async (t) =
     answer();
     silent = null;
   });
-  // The list for the top is kept from the last visit. The other servers have rested meanwhile.
+  // The list for the top is kept from the last visit. The other servers may be asked again.
   await later(3_600, 60);
+  window.dispatchEvent(new window.Event("online"));
   await open(t);
   await settle(600);
   assert.match(top()!.textContent!, /Anime [A-E]/);
