@@ -1,10 +1,18 @@
 const accountSync: Record<string, string> = {
+  "Bring your profiles, sign-ins and API keys to this TV.":
+    "Перенесите профили, сеансы входа и ключи API на этот телевизор.",
+  "Bringing your things over": "Переносим ваши данные",
   "Harbor sync": "Синхронизация Harbor",
   "The same Harbor on every device you sign in on.":
     "Один и тот же Harbor на каждом устройстве, где вы вошли.",
   "Sync this device": "Синхронизировать это устройство",
   "Sync sign-ins": "Синхронизировать входы",
   "Sync paid API keys": "Синхронизировать платные ключи API",
+  "sync.setupHint": "Перенесите профили, сеансы и ключи API на это устройство.",
+  "sync.tmdbNotice":
+    "Если включена синхронизация ключей API, этот ключ доступен на других устройствах через аккаунт Harbor.",
+  "sync.stremioNotice":
+    "Если включена синхронизация входа, аккаунт Harbor передаёт сеанс на другие ваши устройства без пароля.",
   "sync.deviceHint":
     "Синхронизирует профили, списки, ход чтения и настройки. Пароли, PIN-коды профилей, секрет клиента Trakt, токен Cloudflare и другие сеансы остаются здесь. Платные ключи тоже, пока вы не включите их синхронизацию.",
   "sync.signInsHint":

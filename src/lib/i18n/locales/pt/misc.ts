@@ -655,8 +655,8 @@ const misc: Record<string, string> = {
   "You can switch later in Settings under Library & metadata.":
     "Você pode mudar isso depois em Configurações, em Biblioteca e metadados.",
   "Step 1 · Metadata": "Etapa 1 · Metadados",
-  "Free, two-minute signup. Unlocks Trending, In Theaters Now, Top Rated, and per-streaming catalogs (Netflix, Disney+, Hulu, …). Your key stays on this machine.":
-    "Cadastro gratuito de dois minutos. Libera Em Alta, Nos Cinemas Agora, Mais Bem Avaliados e catálogos por serviço de streaming (Netflix, Disney+, Hulu, …). Sua chave fica somente nesta máquina.",
+  "Free, two-minute signup. Unlocks Trending, In Theaters Now, Top Rated, and per-streaming catalogs (Netflix, Disney+, Hulu, …).":
+    "Cadastro gratuito de dois minutos. Libera Em Alta, Nos Cinemas Agora, Mais Bem Avaliados e catálogos por serviço de streaming (Netflix, Disney+, Hulu, …).",
   "Get a free key at themoviedb.org": "Obtenha uma chave gratuita em themoviedb.org",
   "v3 API key": "chave de API v3",
   "Skip if you'd rather just use Cinemeta. Harbor still works, you'll just see fewer rails.":

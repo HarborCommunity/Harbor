@@ -59,7 +59,7 @@ export function BpStepPhone({ setSatisfied }: BpOnboardStepProps) {
       </div>
 
       <BpDecisionNote
-        text={handoffNote(t, handoff.phase)}
+        text={handoff.bringing ? t("Bringing your things over") : handoffNote(t, handoff.phase)}
         alert={handoff.phase === "stalled" || handoff.phase === "offline"}
       />
 

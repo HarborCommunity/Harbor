@@ -1,10 +1,18 @@
 const accountSync: Record<string, string> = {
+  "Bring your profiles, sign-ins and API keys to this TV.":
+    "अपनी प्रोफ़ाइलें, साइन-इन और API कुंजियाँ इस टीवी पर लाएँ।",
+  "Bringing your things over": "आपका डेटा लाया जा रहा है",
   "Harbor sync": "Harbor सिंक",
   "The same Harbor on every device you sign in on.":
     "जिस भी डिवाइस पर आप साइन इन करें, वहाँ वही Harbor।",
   "Sync this device": "इस डिवाइस को सिंक करें",
   "Sync sign-ins": "साइन-इन सिंक करें",
   "Sync paid API keys": "सशुल्क API कुंजियाँ सिंक करें",
+  "sync.setupHint": "अपनी प्रोफ़ाइल, साइन-इन और API कुंजियाँ इस डिवाइस पर लाएँ।",
+  "sync.tmdbNotice":
+    "API कुंजी सिंक चालू होने पर आपका Harbor खाता यह कुंजी आपके दूसरे डिवाइस के साथ साझा करता है।",
+  "sync.stremioNotice":
+    "साइन-इन सिंक चालू होने पर आपका Harbor खाता पासवर्ड साझा किए बिना यह साइन-इन आपके दूसरे डिवाइस के साथ साझा करता है।",
   "sync.deviceHint":
     "प्रोफ़ाइल, सूचियाँ, पढ़ने की प्रगति और सेटिंग सिंक होती हैं। पासवर्ड, प्रोफ़ाइल PIN, Trakt क्लाइंट सीक्रेट, Cloudflare टोकन और अन्य साइन-इन इसी डिवाइस पर रहते हैं। सशुल्क कुंजियाँ भी यहीं रहती हैं जब तक आप उनका सिंक चालू न करें।",
   "sync.signInsHint":

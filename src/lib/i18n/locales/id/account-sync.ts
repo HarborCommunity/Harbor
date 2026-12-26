@@ -1,10 +1,18 @@
 const accountSync: Record<string, string> = {
+  "Bring your profiles, sign-ins and API keys to this TV.":
+    "Bawa profil, sesi masuk, dan kunci API Anda ke TV ini.",
+  "Bringing your things over": "Memindahkan data Anda",
   "Harbor sync": "Sinkronisasi Harbor",
   "The same Harbor on every device you sign in on.":
     "Harbor yang sama di setiap perangkat tempat Anda masuk.",
   "Sync this device": "Sinkronkan perangkat ini",
   "Sync sign-ins": "Sinkronkan login",
   "Sync paid API keys": "Sinkronkan kunci API berbayar",
+  "sync.setupHint": "Bawa profil, sesi login, dan kunci API Anda ke perangkat ini.",
+  "sync.tmdbNotice":
+    "Jika sinkronisasi kunci API aktif, akun Harbor membagikan kunci ini ke perangkat Anda yang lain.",
+  "sync.stremioNotice":
+    "Jika sinkronisasi login aktif, akun Harbor membagikan sesi ini ke perangkat Anda yang lain tanpa membagikan kata sandi.",
   "sync.deviceHint":
     "Menyinkronkan profil, daftar, progres membaca, dan pengaturan. Kata sandi, PIN profil, rahasia klien Trakt, token Cloudflare, dan login lain tetap di sini. Kunci berbayar juga tetap di sini kecuali jika sinkronisasinya diaktifkan.",
   "sync.signInsHint":

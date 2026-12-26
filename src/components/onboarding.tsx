@@ -20,62 +20,44 @@ import { setVote } from "@/lib/feed/preferences";
 import { useT } from "@/lib/i18n";
 import { useOnboarding } from "@/lib/onboarding";
 import { answerNewLook } from "@/lib/pick-a-look";
-import { drawsPhonePages } from "@/lib/platform";
+import { useSetupSteps } from "@/components/onboarding/use-setup-steps";
 import { useSettings } from "@/lib/settings";
 import type { ThemeSettings } from "@/lib/theme";
 
-type StepId =
-  | "splash"
-  | "language"
-  | "welcome"
-  | "layout"
-  | "look"
-  | "tmdb"
-  | "stremio"
-  | "streaming"
-  | "subtitles"
-  | "taste"
-  | "done";
-const STEPS: StepId[] = [
-  "splash",
-  "language",
-  "welcome",
-  "layout",
-  "look",
-  "tmdb",
-  "stremio",
-  "streaming",
-  "subtitles",
-  "taste",
-  "done",
-];
-
 export function OnboardingModal() {
-  const { onboarded, finishOnboarding } = useOnboarding();
-  const { update } = useSettings();
+  const { onboarded } = useOnboarding();
   const bigPicture = useBigPictureActive();
+  // Big Picture owns focus and the scroll lock while its own setup is open.
+  return onboarded || bigPicture ? null : <Setup />;
+}
+
+function Setup() {
+  const { finishOnboarding, replaying } = useOnboarding();
+  const { update } = useSettings();
   const t = useT();
-  const [stepIdx, setStepIdx] = useState(0);
+  const {
+    steps,
+    step,
+    stepIdx,
+    waiting,
+    services,
+    markEdited,
+    next: skip,
+    back,
+    jump,
+  } = useSetupSteps(replaying);
   const [closing, setClosing] = useState(false);
   const [tastePicks, setTastePicks] = useState<Meta[]>([]);
+  const saveTmdb = useRef<(() => void) | null>(null);
   const lookAtStart = useRef<ThemeSettings | null>(null);
-  // A phone takes the colours of a look only, and there setup covers the page that would show them.
-  const [steps] = useState(() => STEPS.filter((s) => s !== "look" || !drawsPhonePages()));
 
   useEffect(() => {
-    if (onboarded || bigPicture) return;
     document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = "";
     };
-  }, [onboarded, bigPicture]);
+  }, []);
 
-  // Big Picture ships its own ten-foot setup at z-900. Leaving this mounted
-  // underneath it keeps a second focusable dialog in native tab order and a
-  // second owner of the body scroll lock.
-  if (onboarded || bigPicture) return null;
-
-  const step = steps[stepIdx];
   const isSplash = step === "splash";
   const isTaste = step === "taste";
   const isLook = step === "look";
@@ -88,21 +70,14 @@ export function OnboardingModal() {
           : [...prev, m],
     );
   const next = () => {
+    if (step === "tmdb") saveTmdb.current?.();
     if (isTaste) for (const m of tastePicks) setVote(m.id, "up", { name: m.name, type: m.type });
-    setStepIdx((i) => Math.min(i + 1, steps.length - 1));
+    skip();
   };
-  const skip = () => setStepIdx((i) => Math.min(i + 1, steps.length - 1));
-  const back = () => setStepIdx((i) => Math.max(i - 1, 0));
   const finish = () => {
     update(answerNewLook());
     setClosing(true);
-    setTimeout(() => {
-      finishOnboarding();
-      // It may be replayed from Settings.
-      setClosing(false);
-      setStepIdx(0);
-      lookAtStart.current = null;
-    }, 320);
+    setTimeout(finishOnboarding, 320);
   };
 
   return (
@@ -153,6 +128,8 @@ export function OnboardingModal() {
             <div
               key={step}
               data-onboarding-content
+              onInputCapture={markEdited}
+              onClickCapture={markEdited}
               className={
                 isLook
                   ? "flex min-h-0 flex-1 flex-col"
@@ -163,15 +140,15 @@ export function OnboardingModal() {
                 className={`animate-step-in ${isLook ? "flex min-h-0 flex-1 flex-col" : isTaste ? "" : "my-auto"}`}
               >
                 {step === "language" && <LanguageStep />}
-                {step === "welcome" && <WelcomeStep />}
+                {step === "welcome" && <WelcomeStep waiting={waiting} services={services} />}
                 {step === "layout" && <LayoutStep />}
                 {step === "look" && <LookStep start={lookAtStart} />}
-                {step === "tmdb" && <TmdbStep />}
+                {step === "tmdb" && <TmdbStep save={saveTmdb} />}
                 {step === "stremio" && <StremioStep />}
                 {step === "streaming" && <StreamingStep />}
                 {step === "subtitles" && <SubtitlesStep />}
                 {step === "taste" && <TasteStep selected={tastePicks} onToggle={toggleTaste} />}
-                {step === "done" && <DoneStep />}
+                {step === "done" && <DoneStep services={services} />}
               </div>
             </div>
 
@@ -182,7 +159,7 @@ export function OnboardingModal() {
               <Dots
                 count={steps.length - 1}
                 active={Math.max(stepIdx - 1, 0)}
-                onJump={(i) => setStepIdx(i + 1)}
+                onJump={(i) => jump(i + 1)}
               />
               <div className="flex items-center gap-2.5">
                 {(step === "tmdb" ||

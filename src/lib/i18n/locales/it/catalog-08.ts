@@ -843,7 +843,6 @@ const catalog08: Record<string, string> = {
     "L'host non ha risposto. L'URL potrebbe essere scaduto (molti provider cambiano dominio), il server potrebbe non essere disponibile oppure la rete potrebbe bloccarlo. Contatta il provider per un URL aggiornato.",
   "The host starts playback for the whole room.":
     "L'host avvia la riproduzione per tutta la stanza.",
-  "The key is saved on this device only.": "La chiave viene salvata solo su questo dispositivo.",
   "The label looks high (1080p / 4K) but doesn't match expected file size or release window. Often a CAM or TS rebadged. Try a Theater Capture stream or check the source list before committing.":
     "L'etichetta indica una qualità alta (1080p / 4K), ma non corrisponde alle dimensioni previste del file o al periodo di uscita. Spesso è un CAM o TS con un'altra etichetta. Prova uno stream Theater Capture o controlla la lista delle fonti prima di procedere.",
   "The language TMDB serves show and film text in. Separate from the interface language above.":

@@ -169,8 +169,8 @@ const misc: Record<string, string> = {
   France: "Frankreich",
   "Free key unlocks Trending, In Theaters, and per-service catalogs. 60 seconds.":
     "Ein kostenloser Schlüssel schaltet „Angesagt“, „Im Kino“ und Kataloge einzelner Dienste frei. 60 Sekunden.",
-  "Free, two-minute signup. Unlocks Trending, In Theaters Now, Top Rated, and per-streaming catalogs (Netflix, Disney+, Hulu, …). Your key stays on this machine.":
-    "Kostenlose Anmeldung in zwei Minuten. Schaltet „Im Trend“, „Jetzt im Kino“, „Am besten bewertet“ und Kataloge einzelner Streamingdienste (Netflix, Disney+, Hulu, …) frei. Dein Schlüssel bleibt auf diesem Computer.",
+  "Free, two-minute signup. Unlocks Trending, In Theaters Now, Top Rated, and per-streaming catalogs (Netflix, Disney+, Hulu, …).":
+    "Kostenlose Anmeldung in zwei Minuten. Schaltet „Im Trend“, „Jetzt im Kino“, „Am besten bewertet“ und Kataloge einzelner Streamingdienste (Netflix, Disney+, Hulu, …) frei.",
   "Freshest on stremio-addons.net": "Das Neueste auf stremio-addons.net",
   Germany: "Deutschland",
   "Get Started": "Loslegen",

@@ -1488,7 +1488,6 @@ const sweep: Record<string, string> = {
     "エディターには、実際に操作できるプレーヤーのコピーが表示されます。コントロールをクリックすると、移動、サイズ変更、スタイル変更、非表示の設定ができます。",
   "The engine listens on a local port and joins the DHT to find peers. Active transfers are the streams it currently has open.":
     "エンジンはローカルポートで待ち受け、DHTに参加してピアを検索します。アクティブな転送は、現在開いているストリームです。",
-  "The key is saved on this device only.": "キーはこの端末にのみ保存されます。",
   "The label looks high (1080p / 4K) but doesn't match expected file size or release window. Often a CAM or TS rebadged. Try a Theater Capture stream or check the source list before committing.":
     "表示上は高画質（1080p / 4K）ですが、想定されるファイルサイズや公開時期と一致しません。CAMやTSの偽装であることがよくあります。Theater Captureストリームを試すか、選択する前にソース一覧を確認してください。",
   "The language TMDB serves show and film text in. Separate from the interface language above.":

@@ -1,10 +1,17 @@
 const accountSync: Record<string, string> = {
+  "Bring your profiles, sign-ins and API keys to this TV.":
+    "프로필, 로그인 정보, API 키를 이 TV로 가져오세요.",
+  "Bringing your things over": "데이터를 가져오는 중",
   "Harbor sync": "Harbor 동기화",
   "The same Harbor on every device you sign in on.":
     "로그인한 모든 기기에서 같은 Harbor를 사용하세요.",
   "Sync this device": "이 기기 동기화",
   "Sync sign-ins": "로그인 동기화",
   "Sync paid API keys": "유료 API 키 동기화",
+  "sync.setupHint": "이 기기로 프로필, 로그인 정보, API 키를 가져옵니다.",
+  "sync.tmdbNotice": "API 키 동기화를 켜면 Harbor 계정이 다른 기기와 이 키를 공유합니다.",
+  "sync.stremioNotice":
+    "로그인 동기화를 켜면 Harbor 계정이 비밀번호를 공유하지 않고 다른 기기와 이 로그인 세션을 공유합니다.",
   "sync.deviceHint":
     "프로필, 목록, 읽기 진행 상황 및 설정을 동기화합니다. 비밀번호, 프로필 PIN, Trakt 클라이언트 보안 비밀, Cloudflare 토큰, 기타 로그인 정보는 이 기기에만 남습니다. 유료 키도 동기화를 켜야 공유됩니다.",
   "sync.signInsHint":

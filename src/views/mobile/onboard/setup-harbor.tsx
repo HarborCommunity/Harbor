@@ -65,7 +65,7 @@ export function SetupHarbor({
   onContinue: () => void;
 }) {
   const t = useT();
-  const [mode, setMode] = useState<"create" | "signin">("create");
+  const [mode, setMode] = useState<"create" | "signin">("signin");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -118,11 +118,7 @@ export function SetupHarbor({
       <SetupSlipway step="harbor" built={chrome.built} won={confirmed} />
       <SetupHeading
         title={confirmed ? t("You are aboard.") : t("Your Harbor account")}
-        body={
-          confirmed
-            ? undefined
-            : t("Syncs your profile, themes, lists and friends. Optional, and you can do it later.")
-        }
+        body={confirmed ? undefined : t("Bring your profiles, sign-ins and API keys to this TV.")}
       />
 
       {confirmed ? (
@@ -130,7 +126,7 @@ export function SetupHarbor({
       ) : (
         <SetupForm onSubmit={submit}>
           <div className="flex gap-2" role="tablist">
-            {(["create", "signin"] as const).map((m) => (
+            {(["signin", "create"] as const).map((m) => (
               <button
                 key={m}
                 type="button"

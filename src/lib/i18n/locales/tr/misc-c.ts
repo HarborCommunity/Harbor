@@ -605,7 +605,6 @@ const miscC: Record<string, string> = {
   "The full annual amount upfront": "Yıllık tutarın tamamını peşin olarak",
   "The generated audio could not be played": "Oluşturulan ses oynatılamadı",
   "The hourly rate": "Saatlik ücret",
-  "The key is saved on this device only.": "Anahtar yalnızca bu cihaza kaydedilir.",
   "The label looks high (1080p / 4K) but doesn't match expected file size or release window. Often a CAM or TS rebadged. Try a Theater Capture stream or check the source list before committing.":
     "Etiket yüksek kalite (1080p / 4K) gösteriyor ancak beklenen dosya boyutuyla veya yayın dönemiyle uyuşmuyor. Genellikle yeniden etiketlenmiş bir CAM ya da TS'dir. Bir Sinema Çekimi yayını deneyin veya başlamadan önce kaynak listesini kontrol edin.",
   "The language TMDB serves show and film text in. Separate from the interface language above.":

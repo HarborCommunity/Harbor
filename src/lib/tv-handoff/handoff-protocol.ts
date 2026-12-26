@@ -12,9 +12,54 @@ export const HANDOFF_STALL_MS = 45_000;
 /** Wrong-token attempts before the offer is burned and reminted. */
 export const HANDOFF_MAX_FAILED_CLAIMS = 8;
 
-export type HandoffStepId = "tmdb" | "stremio" | "harbor";
+export type HandoffStepId = "harbor" | "stremio" | "tmdb";
 
-export const HANDOFF_STEPS: readonly HandoffStepId[] = ["tmdb", "stremio", "harbor"];
+export const HANDOFF_STEPS: readonly HandoffStepId[] = ["harbor", "stremio", "tmdb"];
+
+// Only these public names can appear in the encrypted summary.
+export const SETUP_KEY_NAMES = {
+  omdbKey: "OMDb",
+  rpdbKey: "RPDB",
+  fanartKey: "Fanart.tv",
+  tvdbKey: "TVDB",
+  tvdbPin: "TVDB",
+  rdKey: "Real-Debrid",
+  tbKey: "TorBox",
+  adKey: "AllDebrid",
+  pmKey: "Premiumize",
+  dlKey: "Debrid-Link",
+  seekrApiKey: "Seekr",
+  mdblistKey: "MDBList",
+  auddKey: "AudD",
+  auddApiKey: "AudD",
+  songIdAiKey: "Gemini",
+  aiSearchKey: "OpenRouter",
+  aiGroqKey: "Groq",
+  jinaKey: "Jina Reader",
+  keenableKey: "Keenable",
+  opensubtitlesApiKey: "OpenSubtitles",
+  wyzieApiKey: "Wyzie",
+  theIntroDbKey: "The Intro DB",
+  jimakuToken: "Jimaku",
+  subdlApiKey: "SubDL",
+  subsourceApiKey: "SubSource",
+  nytKey: "New York Times",
+  sportsApiKey: "Sports",
+} as const;
+
+const SETUP_SERVICES = [
+  "Trakt",
+  "AniList",
+  "MyAnimeList",
+  "Simkl",
+  ...new Set(Object.values(SETUP_KEY_NAMES)),
+] as const;
+type SetupService = (typeof SETUP_SERVICES)[number];
+export type HandoffProgress = {
+  done: HandoffStepId[];
+  bringing: boolean;
+  services: SetupService[];
+};
 
 /** Credential payloads only travel inside a frame encrypted for the TV. */
 export type HandoffPayload =
@@ -29,6 +74,8 @@ export type HandoffOffer = {
   offerId: string;
   state: HandoffOfferState;
   expiresAt: number;
+  bringing?: boolean;
+  services?: SetupService[];
   pending: HandoffStepId[];
   done: HandoffStepId[];
 };
@@ -57,6 +104,8 @@ export type HandoffServerMessage = {
   proto: number;
   offer: HandoffOffer | null;
   ack?: HandoffAck;
+  /** The bound phone’s claim nonce. Older clients ignore offers without an ack. */
+  updateFor?: string;
 };
 
 export type HandoffClientCommand =
@@ -176,6 +225,8 @@ function parseOffer(v: unknown): HandoffOffer | null {
     expiresAt: v.expiresAt,
     pending: parseStepList(v.pending),
     done: parseStepList(v.done),
+    bringing: v.bringing === true,
+    services: SETUP_SERVICES.filter((s) => Array.isArray(v.services) && v.services.includes(s)),
   };
 }
 
@@ -190,6 +241,8 @@ export function parseHandoffServerMessage(raw: string): HandoffServerMessage | n
   if (typeof parsed.proto !== "number") return null;
   const offer = parsed.offer == null ? null : parseOffer(parsed.offer);
   const msg: HandoffServerMessage = { t: HANDOFF_MSG, proto: parsed.proto, offer };
+  const updateFor = str(parsed.updateFor, NONCE_RE);
+  if (updateFor) msg.updateFor = updateFor;
   if (isRecord(parsed.ack)) {
     const nonce = str(parsed.ack.nonce, NONCE_RE);
     if (nonce && typeof parsed.ack.ok === "boolean") {

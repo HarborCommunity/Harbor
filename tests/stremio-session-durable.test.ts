@@ -225,8 +225,8 @@ test("the legacy migration marker is never restored", async () => {
   }
 });
 
-test("backups leave out the session mirror like the harbor.auth keys themselves", async () => {
-  const h = harness({ local: { "harbor.profiles.v1": ROSTER } });
+test("backups always omit Stremio and include Trakt only with service sign-ins", async () => {
+  const h = harness({ local: { "harbor.profiles.v1": ROSTER, "harbor.auth.p_main": SESSION } });
   const mirror = { [`${MIRROR}.p_main`]: SESSION, "harbor.trakt.session.v1": "{}" };
   const empty = {};
   const mocks: Record<string, unknown> = {
@@ -246,7 +246,6 @@ test("backups leave out the session mirror like the harbor.auth keys themselves"
     },
     "@/lib/storage-recovery": empty,
     "@/lib/durable-store": { flushDurableStore: async () => {}, durableSnapshot: () => ({}) },
-    "@/lib/settings-sync/scopes": { PAID_FIELDS: [] },
     "@/lib/settings/backup-restore": { isSettingsKey: () => false },
     "@/lib/theme-js-consent": { THEME_JS_CONSENT_KEY: "harbor.theme-js-consent.v1" },
     "@/lib/settings/secret-fields": { isSettingsSecretsKey: () => false },
@@ -261,9 +260,13 @@ test("backups leave out the session mirror like the harbor.auth keys themselves"
       assert.ok(Object.hasOwn(mocks, name), `Unexpected import: ${name}`);
       return mocks[name];
     }) as { buildBackup: (sections?: string[]) => Promise<{ data: Record<string, string> }> };
-    const exported = await backup.buildBackup();
-    assert.equal(exported.data[`${MIRROR}.p_main`], undefined);
-    assert.equal(exported.data["harbor.trakt.session.v1"], undefined);
+    for (const sections of [undefined, ["sessions"], ["settings"]]) {
+      const { data } = await backup.buildBackup(sections);
+      assert.equal(data[`${MIRROR}.p_main`], undefined);
+      assert.equal(data["harbor.auth.p_main"], undefined);
+      const withSignIns = !sections || sections.includes("sessions");
+      assert.equal(data["harbor.trakt.session.v1"], withSignIns ? "{}" : undefined);
+    }
   } finally {
     h.restore();
   }

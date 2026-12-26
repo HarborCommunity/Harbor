@@ -110,6 +110,7 @@ export async function syncTracker(
   }
   if (!live(local)) {
     if (!remote || !live(remote.session)) return;
+    if (note.account === account && remote.revision <= (note.refusedRevision ?? 0)) return;
     install(service, id, remote.session);
     writeNote(id, service, { account, revision: remote.revision, restored: true });
     return;
@@ -149,7 +150,11 @@ export function renewal<T extends TraktSession | MalSession>(service: "trakt" | 
       !keysArePrivate(id);
     const alone = async () => {
       const result = await exchange();
-      return result && owned() ? apply(result === "refused" ? null : result) : null;
+      if (!result || !owned()) return null;
+      if (result !== "refused") return apply(result);
+      if (note.account && note.revision)
+        writeNote(id, service, { account: note.account, refusedRevision: note.revision });
+      return apply(null);
     };
     if (!scope || !profile || !here() || note.edited) return alone();
     if (note.account && note.account !== scope.account) return alone();
@@ -220,7 +225,7 @@ export function renewal<T extends TraktSession | MalSession>(service: "trakt" | 
         if (!here()) return null;
         const replacement = latest && newer(latest);
         if (replacement) return replacement;
-        writeNote(id, service, { signedOut: true });
+        writeNote(id, service, { account, refusedRevision: revision });
         apply(null);
         if (latest && latest.revision === revision) {
           await postSecret(scope, "trackers", "remove", { profile, service }, revision).catch(

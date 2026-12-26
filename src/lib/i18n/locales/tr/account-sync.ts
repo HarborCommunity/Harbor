@@ -1,9 +1,17 @@
 const accountSync: Record<string, string> = {
+  "Bring your profiles, sign-ins and API keys to this TV.":
+    "Profillerinizi, oturumlarınızı ve API anahtarlarınızı bu TV’ye taşıyın.",
+  "Bringing your things over": "Verileriniz aktarılıyor",
   "Harbor sync": "Harbor eşitleme",
   "The same Harbor on every device you sign in on.": "Oturum açtığınız her cihazda aynı Harbor.",
   "Sync this device": "Bu cihazı eşitle",
   "Sync sign-ins": "Oturumları eşitle",
   "Sync paid API keys": "Ücretli API anahtarlarını eşitle",
+  "sync.setupHint": "Profillerinizi, oturumlarınızı ve API anahtarlarınızı bu cihaza aktarın.",
+  "sync.tmdbNotice":
+    "API anahtarı eşitlemesi açıksa Harbor hesabınız bu anahtarı diğer cihazlarınızla paylaşır.",
+  "sync.stremioNotice":
+    "Oturum eşitlemesi açıksa Harbor hesabınız parolanızı paylaşmadan bu oturumu diğer cihazlarınızla paylaşır.",
   "sync.deviceHint":
     "Profilleri, listeleri, okuma ilerlemesini ve ayarları eşitler. Parolalar, profil PIN’leri, Trakt istemci sırrı, Cloudflare belirteci ve diğer oturumlar bu cihazda kalır. Eşitlemeyi açmadıkça ücretli anahtarlar da burada kalır.",
   "sync.signInsHint":

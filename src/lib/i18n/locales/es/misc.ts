@@ -180,8 +180,8 @@ const misc: Record<string, string> = {
   France: "Francia",
   "Free key unlocks Trending, In Theaters, and per-service catalogs. 60 seconds.":
     "La clave gratis desbloquea Tendencias, En cines y los catálogos de cada servicio. Toma 60 segundos.",
-  "Free, two-minute signup. Unlocks Trending, In Theaters Now, Top Rated, and per-streaming catalogs (Netflix, Disney+, Hulu, …). Your key stays on this machine.":
-    "Registro gratis de dos minutos. Desbloquea Tendencias, Ahora en cines, Mejor valorados y los catálogos de cada servicio de streaming (Netflix, Disney+, Hulu, …). Tu clave permanece en esta computadora.",
+  "Free, two-minute signup. Unlocks Trending, In Theaters Now, Top Rated, and per-streaming catalogs (Netflix, Disney+, Hulu, …).":
+    "Registro gratis de dos minutos. Desbloquea Tendencias, Ahora en cines, Mejor valorados y los catálogos de cada servicio de streaming (Netflix, Disney+, Hulu, …).",
   French: "Francés",
   Full: "Completo",
   FX: "FX",

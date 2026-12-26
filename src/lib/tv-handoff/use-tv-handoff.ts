@@ -6,6 +6,7 @@ import {
   HANDOFF_STALL_MS,
   type HandoffOffer,
   type HandoffPayload,
+  type HandoffProgress,
   type HandoffStepId,
 } from "./handoff-protocol";
 
@@ -24,6 +25,8 @@ export type TvHandoff = {
   code: string | null;
   codeDisplay: string | null;
   qr: HandoffQr | null;
+  bringing: boolean;
+  services: HandoffProgress["services"];
   pending: HandoffStepId[];
   done: HandoffStepId[];
   expiresAt: number | null;
@@ -34,7 +37,8 @@ export type UseTvHandoffOptions = {
   active: boolean;
   steps: readonly HandoffStepId[];
   onFinish?: () => void;
-  onPayload: (payload: HandoffPayload) => void | Promise<void>;
+  progress?: HandoffProgress;
+  onPayload: (payload: HandoffPayload, current: () => boolean) => void | Promise<void>;
   ttlMs?: number;
 };
 
@@ -67,7 +71,8 @@ export function useTvHandoff(opts: UseTvHandoffOptions): TvHandoff {
           steps: stepKey ? (stepKey.split(",") as HandoffStepId[]) : [],
           ttlMs,
           onFinish: () => latest.current.onFinish?.(),
-          onPayload: (payload) => latest.current.onPayload(payload),
+          progress: latest.current.progress,
+          onPayload: (payload, current) => latest.current.onPayload(payload, current),
           onStatus: setPhase,
           onChange(next, code) {
             setOffer(next);
@@ -98,6 +103,10 @@ export function useTvHandoff(opts: UseTvHandoffOptions): TvHandoff {
   }, [active, stepKey, ttlMs]);
 
   useEffect(() => {
+    if (opts.progress) host.current?.update(opts.progress);
+  }, [opts.progress]);
+
+  useEffect(() => {
     if (phase !== "waiting") return;
     const id = setTimeout(() => setPhase("stalled"), HANDOFF_STALL_MS);
     return () => clearTimeout(id);
@@ -113,8 +122,10 @@ export function useTvHandoff(opts: UseTvHandoffOptions): TvHandoff {
     code,
     codeDisplay: code ? formatHandoffCode(code) : null,
     qr,
+    bringing: !!opts.progress?.bringing,
+    services: opts.progress?.services ?? [],
     pending: offer?.pending ?? EMPTY,
-    done: offer?.done ?? EMPTY,
+    done: opts.progress?.done ?? offer?.done ?? EMPTY,
     expiresAt: offer?.expiresAt ?? null,
     restart,
   };

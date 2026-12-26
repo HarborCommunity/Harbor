@@ -3,6 +3,8 @@ import { hkdfSync, createDecipheriv } from "node:crypto";
 import test from "node:test";
 import { setImmediate } from "node:timers/promises";
 import { JSDOM } from "jsdom";
+import { grant, home, pull, tick } from "./helpers/account-secret-device.ts";
+import { keyPatch } from "../src/lib/settings-sync/synced-keys.ts";
 import { hookHarness } from "./helpers/hook-harness.ts";
 import { loadSource } from "./helpers/load-source.ts";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -277,7 +279,10 @@ test("only the bound phone delivers steps, and secrets stay off the wire and log
     if (req.method === "POST") assert.deepEqual(Object.keys(JSON.parse(req.body)), ["data"]);
   }
   const wire = JSON.stringify([net.requests, net.logs]);
-  for (const secret of [token, ...steps.flatMap(({ step, ...data }) => Object.values(data))]) {
+  for (const secret of [
+    token,
+    ...steps.flatMap(({ step: _step, ...data }) => Object.values(data)),
+  ]) {
     assert.ok(!wire.includes(secret));
   }
   host.stop();
@@ -489,4 +494,412 @@ test("TV stall, cancellation and missing secure randomness", async (t) => {
   assert.equal(render().phase, "off");
   assert.equal(render().code, null);
   noRandom.mock.restore();
+});
+
+const blank = { done: [], services: [], bringing: false };
+const harbor = { step: "harbor", session: "sessionExample123", handle: "viewer" };
+const onboard = "src/views/mobile/onboard/";
+const bp = "src/views/big-picture/onboarding/";
+
+function phonePage(t, phone) {
+  const page = hookHarness(onboard + "mobile-onboard.tsx", "OnboardFlow", {
+    "react/jsx-runtime": jsx,
+    "./setup-boat": { boatBuilt: (n) => n },
+    "./setup-harbor": { SetupHarbor: "harbor" },
+    "./setup-recovery": { SetupRecovery: "recovery" },
+    "./setup-states": {
+      SetupConnecting: "waiting",
+      SetupDone: "done",
+      SetupUnreachable: "offline",
+    },
+    "./setup-stremio": { SetupStremio: "stremio" },
+    "./setup-tmdb": { SetupTmdb: "tmdb" },
+    "./setup-wire": { STEP_ORDER: protocol.HANDOFF_STEPS },
+    "./use-setup-link": {
+      useSetupLink: () => ({
+        armed: true,
+        status: phone.state().connection === "open" ? "connected" : "unreachable",
+        offer: phone.state().offer,
+        deliveryOf: () => "idle",
+        rejectOf: () => null,
+        deliver: phone.deliver,
+        finish: phone.finish,
+      }),
+    },
+  });
+  t.after(() => page.unmount());
+  return () => page.render({ token: code, setupOnly: true });
+}
+
+function setupProgress(t, tv, status) {
+  const imports = {
+    "@/lib/tv-handoff/handoff-protocol": protocol,
+    "@/lib/theme-auth": { currentAuthor: () => (tv.state.enabled ? { id: "home" } : null) },
+    "@/lib/settings": { useSettings: () => ({ settings: tv.settings }) },
+    "@/lib/auth": { useAuth: () => ({ user: tv.local[tv.main]?.user }) },
+    "@/lib/account/secret-api": { accountHere: () => "home" },
+    "@/lib/account/secret-sync": tv.sync,
+    "@/lib/profile-sync/preference": { useSyncEnabled: () => tv.state.enabled },
+    "@/lib/profile-sync/use-sync-status": { useSyncStatus: () => status },
+    "@/lib/profile-sync/revs": { boundAccount: () => "home" },
+  };
+  for (const [name, store] of Object.entries(tv.stores))
+    imports["@/lib/" + name + "/session"] = { isAuthenticated: () => !!store.getSession() };
+  const shared = hookHarness("src/lib/use-setup-progress.ts", "useSetupProgress", imports);
+  imports["@/lib/use-setup-progress"] = { useSetupProgress: shared.render };
+  const hook = hookHarness(bp + "use-setup-progress.ts", "useSetupProgress", imports);
+  t.after(() => {
+    hook.unmount();
+    shared.unmount();
+  });
+  return () => hook.render();
+}
+
+test("one phone login brings the PC's keys and all five sign-ins over the TV mailbox", async (t) => {
+  const { pc, tv } = home(t);
+  tv.state.enabled = false;
+  tv.settings.tmdbKey = "";
+  pc.settings.tmdbKey = "testArtworkKey";
+  pc.signIn("one-stremio");
+  pc.people[1].shareStremioWith = null;
+  pc.signIn("two-stremio", pc.child);
+  pc.stores.trakt.setSession(grant("trakt"));
+  pc.stores.mal.setSession(grant("mal"));
+  pc.stores.simkl.setSession({ accessToken: "third", username: null });
+  pc.stores.anilist.setSession({
+    accessToken: "fourth",
+    userId: 1,
+    userName: "one",
+    createdAt: 10,
+    expiresAt: Date.now() + 60000,
+  });
+  await tick();
+  await pc.sync.setSecretSwitch("paid", true);
+  await tick();
+  pc.change("testPaidKey");
+  await tick();
+  const status = { phase: "first-pull", lastPullAt: 0 };
+  const progress = setupProgress(t, tv, status);
+  const net = site(t);
+  const identity = loadSource("src/lib/account/identity.ts", {
+    "@/lib/theme-auth": {
+      captureSessionScope: () => () => true,
+      applyAuthResult: ({ token }) => {
+        assert.equal(token, harbor.session);
+        tv.state.enabled = true;
+        tv.restart();
+      },
+    },
+    "./client": { getJson: async () => ({ user: { id: "home", username: "viewer" } }) },
+  });
+  const apply = hookHarness(bp + "bp-handoff-apply.ts", "useHandoffApply", {
+    "@/lib/account/identity": identity,
+    "@/lib/active-profile-id": {},
+    "@/lib/layout-sync/store": {},
+    "@/lib/theme-auth": { currentAuthor: () => null },
+    "@/lib/auth": { useAuth: () => ({}) },
+  });
+  let finished = 0;
+  const host = net.host({
+    progress: progress(),
+    onPayload: apply.render(),
+    onFinish: () => finished++,
+  });
+  await until(() => net.polls.size === 1);
+  const phone = net.phone(host.token());
+  await until(() => phone.state().bound);
+  const page = phonePage(t, phone);
+  assert.deepEqual(phone.state().offer.pending, ["harbor", "stremio", "tmdb"]);
+  assert.equal(page().type, "harbor");
+  const web = loadSource(onboard + "setup-harbor.tsx", {
+    "react/jsx-runtime": jsx,
+    react: {},
+    "@/lib/i18n": {},
+    "@/lib/account/client": {
+      postJson: async () => ({ token: harbor.session, user: { username: "viewer" } }),
+    },
+    "./setup-shell": {},
+    "./setup-slipway": {},
+    "./setup-ui": {},
+  });
+  const { session } = await web.requestTvSession("signin", "viewer", "example");
+  assert.ok((await page().props.onDeliver(session)).ok);
+  assert.equal(page().props.bringing, true);
+  assert.equal(progress().bringing, true);
+  host.update(progress());
+  const stale = { step: "stremio", authKey: "stalePhoneKey" };
+  assert.equal((await phone.deliver(stale)).reason, "applyFailed");
+  Object.assign(tv.settings, keyPatch(tv.settings, { tmdbKey: pc.settings.tmdbKey }));
+  Object.assign(status, { phase: "idle", lastPullAt: 1 });
+  host.update(progress());
+  await pull();
+  progress();
+  host.update(progress());
+  await until(() => phone.state().offer.state === "complete");
+  assert.equal((await phone.deliver(stale)).reason, "stepDone");
+  assert.deepEqual(phone.state().offer.pending, []);
+  assert.equal(tv.local[tv.main].authKey, "one-stremio");
+  assert.equal(tv.local[tv.child].authKey, "two-stremio");
+  assert.equal(tv.settings.rdKey, "testPaidKey");
+  assert.equal(tv.settings.tmdbKey, pc.settings.tmdbKey);
+  await until(() => page().type === "done");
+  assert.deepEqual(page().props.done, protocol.HANDOFF_STEPS);
+  assert.deepEqual(page().props.services, [
+    "Trakt",
+    "AniList",
+    "MyAnimeList",
+    "Simkl",
+    "Real-Debrid",
+  ]);
+  assert.doesNotMatch(
+    JSON.stringify(page().props),
+    /testPaidKey|one-stremio|testArtworkKey|viewer/,
+  );
+  await until(() => finished === 1);
+});
+
+test("skip Harbor, keep an unrelated draft, then close a step the TV fills late", async (t) => {
+  const net = site(t);
+  const host = net.host({ progress: blank });
+  await until(() => net.polls.size === 1);
+  const phone = net.phone(host.token());
+  await until(() => phone.state().bound);
+  const page = phonePage(t, phone);
+  page().props.onSkip();
+  const editing = page();
+  assert.equal(editing.type, "stremio");
+  host.update({ ...blank, done: ["tmdb"] });
+  await until(() => phone.state().offer.done.includes("tmdb"));
+  assert.deepEqual([page().type, page().key], [editing.type, editing.key]);
+  host.update({ ...blank, done: ["tmdb", "stremio"] });
+  await until(() => page().type === "done");
+  assert.deepEqual(page().props.done, ["tmdb", "stremio"]);
+});
+
+test("repeat setup asks only for missing steps, an old TV needs no extra messages", async (t) => {
+  const net = site(t);
+  const host = net.host({ progress: { ...blank, done: ["stremio", "tmdb"] } });
+  await until(() => net.polls.size === 1);
+  const phone = net.phone(host.token());
+  await until(() => phone.state().bound);
+  assert.deepEqual(phone.state().offer.pending, ["harbor"]);
+  assert.equal((await phone.deliver({ step: "tmdb", key: "staleKey123" })).reason, "stepDone");
+  const old = net.host();
+  await until(() => net.polls.size === 1);
+  const next = net.phone(old.token());
+  await until(() => next.state().bound);
+  const page = phonePage(t, next);
+  await next.deliver(harbor);
+  assert.equal(page().type, "stremio");
+  page().props.onSkip();
+  assert.equal(page().type, "tmdb");
+});
+
+test("leaving setup invalidates a sign-in already being checked", async (t) => {
+  const net = site(t);
+  let resolve,
+    applied = false,
+    ended = false;
+  const identity = loadSource("src/lib/account/identity.ts", {
+    "@/lib/theme-auth": {
+      captureSessionScope: () => () => true,
+      applyAuthResult: () => {
+        applied = true;
+      },
+    },
+    "./client": {
+      getJson: () =>
+        new Promise((done) => {
+          resolve = done;
+        }),
+    },
+  });
+  const host = net.host({
+    async onPayload(payload, current) {
+      try {
+        await identity.signInWithHandoff(payload.session, null, current);
+      } finally {
+        ended = true;
+      }
+    },
+  });
+  await until(() => net.polls.size === 1);
+  const phone = net.phone(host.token());
+  await until(() => phone.state().bound);
+  void phone.deliver(harbor);
+  await until(() => !!resolve);
+  host.stop();
+  resolve({ user: { id: "home", username: "viewer" } });
+  await until(() => ended);
+  assert.equal(applied, false);
+});
+
+for (const scenario of ["empty", "off", "refused", 404, 503]) {
+  test("setup offers manual Stremio for " + scenario, async (t) => {
+    const { pc, tv } = home(t);
+    tv.state.enabled = false;
+    tv.settings.tmdbKey = "alreadyHere";
+    if (scenario !== "empty") pc.signIn("one-stale");
+    await tick();
+    if (scenario === "off") {
+      await pc.sync.setSecretSwitch("signIns", false);
+      await tick();
+    }
+    if (typeof scenario === "number") tv.state.status = scenario;
+    if (scenario === "refused") tv.state.refused.add("one-stale");
+    tv.state.enabled = true;
+    tv.restart();
+    const progress = setupProgress(t, tv, { phase: "idle", lastPullAt: 1 });
+    assert.equal(progress().bringing, true);
+    await pull();
+    progress();
+    assert.deepEqual(progress(), { ...blank, done: ["harbor", "tmdb"] });
+  });
+}
+
+test("a slow pull releases setup at 20 seconds and late values still count", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { tv } = home(t);
+  tv.settings.tmdbKey = "";
+  const progress = setupProgress(t, tv, { phase: "first-pull", lastPullAt: 0 });
+  assert.equal(progress().bringing, true);
+  t.mock.timers.tick(19999);
+  assert.equal(progress().bringing, true);
+  t.mock.timers.tick(1);
+  assert.equal(progress().bringing, false);
+  tv.settings.tmdbKey = "lateKey";
+  assert.deepEqual(progress().done, ["harbor", "tmdb"]);
+});
+
+test("a TV finishes its pull while offline and reports the result when the phone reconnects", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const net = site(t);
+  let offline = false;
+  const host = net.host({
+    progress: blank,
+    onStatus: (phase) => {
+      offline = phase === "offline";
+    },
+  });
+  await until(() => net.polls.size === 1);
+  const phone = net.phone(host.token());
+  await until(() => phone.state().bound);
+  const page = phonePage(t, phone);
+  await phone.deliver(harbor);
+  assert.equal(page().props.bringing, true);
+  net.network(false);
+  await until(() => offline && phone.state().connection === "closed");
+  assert.equal(page().type, "offline");
+  host.update({ ...blank, done: [...protocol.HANDOFF_STEPS], services: ["Trakt"] });
+  net.network(true);
+  t.mock.timers.tick(3000);
+  await until(() => phone.state().bound);
+  await until(() => page().type === "done");
+  assert.deepEqual(page().props.services, ["Trakt"]);
+});
+
+test("a skipped sign-in finishing late cannot be sent over another step", async (t) => {
+  const net = site(t);
+  const seen = [];
+  const host = net.host({ onPayload: (p) => seen.push(p.step) });
+  await until(() => net.polls.size === 1);
+  const phone = net.phone(host.token());
+  await until(() => phone.state().bound);
+  const page = phonePage(t, phone);
+  const login = page().props;
+  login.onSkip();
+  const stremio = page().props;
+  stremio.onSkip();
+  assert.equal(page().type, "tmdb");
+  await login.onDeliver(harbor);
+  await stremio.onDeliver("oldSignIn");
+  assert.deepEqual(seen, []);
+});
+
+test("a local Stremio sign-out does not finish setup before the services answer", async (t) => {
+  const { pc, tv } = home(t);
+  pc.stores.trakt.setSession(grant("trakt"));
+  tv.settings.tmdbKey = "";
+  tv.signOut();
+  const progress = setupProgress(t, tv, { phase: "idle", lastPullAt: 1 });
+  progress();
+  assert.equal(progress().bringing, true);
+  await tick();
+  await pull();
+  progress();
+  assert.deepEqual(progress(), { bringing: false, done: ["harbor"], services: ["Trakt"] });
+});
+
+test("TV keyboard signs in through the existing Harbor login and drops a late response", async (t) => {
+  let applied = 0;
+  let resolve;
+  const identity = loadSource("src/lib/account/identity.ts", {
+    "@/lib/theme-auth": {
+      captureSessionScope: () => () => true,
+      applyAuthResult: () => {
+        applied++;
+      },
+    },
+    "./client": {
+      postJson: (path, body) => {
+        assert.equal(path, "/identity/api/login");
+        assert.deepEqual(body, { username: "viewer", password: "example" });
+        return new Promise((done) => {
+          resolve = done;
+        });
+      },
+    },
+  });
+  const step = hookHarness(bp + "steps/bp-step-harbor.tsx", "BpStepHarbor", {
+    "react/jsx-runtime": jsx,
+    "@/lib/account/identity": identity,
+    "../../bp-i18n": { useBpT: () => (s) => s },
+    "../bp-onboard-field": { BpOnboardField: "input" },
+    "../bp-onboard-keyboard": { BpOnboardKeyboard: "keyboard" },
+    "../bp-step-parts": {
+      BpDecisionAction: "button",
+      BpDecisionRow: "div",
+      BpDecisionScroll: "main",
+    },
+  });
+  t.after(() => step.unmount());
+  let guard;
+  const render = () =>
+    step.render({
+      setPrimaryGuard: (fn) => {
+        guard = fn;
+      },
+    });
+  const [name, password] = render().props.children;
+  assert.equal(password.props.secret, true);
+  name.props.onChange("viewer");
+  password.props.onChange("example");
+  render();
+  const first = guard();
+  resolve({});
+  await first;
+  assert.equal(applied, 1);
+  password.props.onChange("example");
+  render();
+  const late = guard();
+  step.unmount();
+  resolve({});
+  await late;
+  assert.equal(applied, 1);
+});
+
+test("the phone accepts only service names from the TV, never arbitrary labels or key values", () => {
+  const session = createHandoffSession(protocol.HANDOFF_STEPS);
+  const parsed = protocol.parseHandoffServerMessage(
+    JSON.stringify({
+      t: protocol.HANDOFF_MSG,
+      proto: protocol.HANDOFF_PROTO,
+      offer: {
+        ...session.offer(),
+        services: ["test-secret", "Real-Debrid", "Trakt", "Trakt", { value: "test-secret" }],
+      },
+    }),
+  );
+  assert.deepEqual(parsed.offer.services, ["Trakt", "Real-Debrid"]);
+  assert.doesNotMatch(JSON.stringify(parsed), /test-secret/);
 });

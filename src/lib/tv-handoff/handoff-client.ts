@@ -39,6 +39,7 @@ export type HandoffClient = {
 
 export function createHandoffClient(token: string): HandoffClient {
   const waiters = new Map<string, (result: HandoffClientResult) => void>();
+  let claimNonce: string | undefined;
   const listeners = new Set<() => void>();
   let state: HandoffClientState = {
     connection: "connecting",
@@ -67,6 +68,7 @@ export function createHandoffClient(token: string): HandoffClient {
     return new Promise((resolve) => {
       const settle = (result: HandoffClientResult) => {
         clearTimeout(timer);
+        if (cmd.kind === "claim" && result.ok) claimNonce = nonce;
         waiters.delete(nonce);
         resolve(result);
       };
@@ -94,7 +96,17 @@ export function createHandoffClient(token: string): HandoffClient {
     receive(_from, raw) {
       const msg = parseHandoffServerMessage(raw);
       if (!msg || msg.proto !== HANDOFF_PROTO) return;
-      // Both phones can read this box. Only our own acknowledgement changes our offer.
+      // Both phones can read this box. Updates belong to the last successful claim.
+      if (
+        msg.updateFor &&
+        msg.updateFor === claimNonce &&
+        state.bound &&
+        msg.offer &&
+        state.offer?.offerId === msg.offer.offerId
+      ) {
+        set({ offer: msg.offer });
+        return;
+      }
       const ack = msg.ack;
       if (!ack || !waiters.has(ack.nonce)) return;
       if (state.offer && msg.offer && state.offer.offerId !== msg.offer.offerId) {

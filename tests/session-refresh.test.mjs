@@ -30,6 +30,7 @@ function fixture(options = {}) {
     ["harbor.theme-session.p1", JSON.stringify(fixtureSession("a", options.session))],
     ["harbor.theme-session.p2", JSON.stringify(fixtureSession("b"))],
   ]);
+  if (options.signedOut) storage.delete("harbor.theme-session.p1");
   let now = 100 * HOUR;
   const timers = new Map();
   let nextTimer = 0;
@@ -123,6 +124,10 @@ function fixture(options = {}) {
       modules.react = { useCallback: (fn) => fn };
       modules["@/lib/account/identity"] = identity;
       modules["@/lib/auth"] = { useAuth: () => ({}) };
+      modules["@/lib/active-profile-id"] = {
+        activeProfileId: () => JSON.parse(storage.get("harbor.profiles.v1")).activeId,
+      };
+      modules["@/lib/layout-sync/store"] = { readSettingsFor: () => null };
       modules["@/lib/settings"] = { useSettings: () => ({}) };
       return load("src/views/big-picture/onboarding/bp-handoff-apply.ts").useHandoffApply();
     },
@@ -525,12 +530,20 @@ const phoneAccount = {
   refresh: "incoming-refresh",
 };
 
+test("a TV that already restored its Harbor account ignores a late phone login", async () => {
+  const h = fixture();
+  await h.handoff()(phoneAccount, () => true);
+  assert.equal(h.requests.length, 0);
+  assert.equal(h.auth.currentAuthor().id, "a");
+  assert.equal(h.stored().refresh, "refresh-a");
+});
+
 test("TV handoff verifies the incoming session before saving a server-backed account", async () => {
   const d = deferred();
-  const h = fixture({ fetch: () => d.promise });
-  const applying = h.handoff()(phoneAccount);
-  assert.equal(h.auth.currentAuthor().id, "a");
-  assert.equal(h.stored().token, "access-a");
+  const h = fixture({ signedOut: true, fetch: () => d.promise });
+  const applying = h.handoff()(phoneAccount, () => true);
+  assert.equal(h.auth.currentAuthor(), null);
+  assert.equal(h.stored(), null);
   assert.equal(h.requests[0].url, "https://example.invalid/themes/api/identity/api/me");
   assert.equal(
     new Headers(h.requests[0].init.headers).get("Authorization"),
@@ -550,23 +563,25 @@ test("rejected or incomplete handoffs leave the current account and refresh toke
     Response.json({ user: { id: "", username: "blank" } }),
   ]) {
     const h = fixture({ fetch: () => response });
-    await assert.rejects(h.handoff()(phoneAccount));
+    await assert.rejects(h.identity.signInWithHandoff(phoneAccount.session, phoneAccount.refresh));
     assert.equal(h.requests.length, 1);
     assert.equal(h.auth.currentAuthor().id, "a");
     assert.equal(h.stored().refresh, "refresh-a");
   }
 });
 
-test("a slow TV verification cannot sign in after timeout or a profile switch", async () => {
-  for (const reason of ["timeout", "switch"]) {
+test("a slow TV verification cannot sign in after timeout, setup cancellation or a profile switch", async () => {
+  for (const reason of ["timeout", "cancel", "switch"]) {
     const d = deferred();
-    const h = fixture({ fetch: () => d.promise });
-    const applying = h.handoff()(phoneAccount);
+    const h = fixture({ signedOut: true, fetch: () => d.promise });
+    let current = true;
+    const applying = h.handoff()(phoneAccount, () => current);
     if (reason === "timeout") await h.advance(15001);
+    else if (reason === "cancel") current = false;
     else h.switchProfile("p2");
     d.resolve(Response.json({ user: { id: "verified", username: "verifiedname" } }));
     await assert.rejects(applying);
-    assert.equal(h.stored().user.id, "a");
+    assert.equal(h.stored(), null);
     assert.equal(h.stored("p2").user.id, "b");
   }
 });

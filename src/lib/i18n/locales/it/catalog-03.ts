@@ -963,8 +963,8 @@ const catalog03: Record<string, string> = {
   "Free torrent + usenet": "Torrent + usenet gratuiti",
   "Free, about two minutes. It unlocks Trending, In Theaters, Top Rated and every streaming service row.":
     "Gratis, circa due minuti. Sblocca Tendenze, Al cinema, Più votati e la sezione di ogni servizio di streaming.",
-  "Free, two-minute signup. Unlocks Trending, In Theaters Now, Top Rated, and per-streaming catalogs (Netflix, Disney+, Hulu, …). Your key stays on this machine.":
-    "Registrazione gratuita in due minuti. Sblocca Tendenze, Ora al cinema, Più votati e i cataloghi dei singoli servizi di streaming (Netflix, Disney+, Hulu, …). La chiave rimane su questo computer.",
+  "Free, two-minute signup. Unlocks Trending, In Theaters Now, Top Rated, and per-streaming catalogs (Netflix, Disney+, Hulu, …).":
+    "Registrazione gratuita in due minuti. Sblocca Tendenze, Ora al cinema, Più votati e i cataloghi dei singoli servizi di streaming (Netflix, Disney+, Hulu, …).",
   "French Cinema": "Cinema francese",
   "French Films": "Film francesi",
   "French cinema": "Cinema francese",

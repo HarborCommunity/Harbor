@@ -1,9 +1,16 @@
 const accountSync: Record<string, string> = {
+  "Bring your profiles, sign-ins and API keys to this TV.":
+    "将你的个人资料、登录状态和 API 密钥带到这台电视上。",
+  "Bringing your things over": "正在传输你的数据",
   "Harbor sync": "Harbor 同步",
   "The same Harbor on every device you sign in on.": "在您登录的每台设备上使用同一个 Harbor。",
   "Sync this device": "同步此设备",
   "Sync sign-ins": "同步登录状态",
   "Sync paid API keys": "同步付费 API 密钥",
+  "sync.setupHint": "将你的个人资料、登录状态和 API 密钥同步到此设备。",
+  "sync.tmdbNotice": "开启 API 密钥同步后，Harbor 账户会将此密钥共享给你的其他设备。",
+  "sync.stremioNotice":
+    "开启登录同步后，Harbor 账户会将此次登录状态共享给你的其他设备，无需共享密码。",
   "sync.deviceHint":
     "同步个人资料、列表、阅读进度和设置。密码、个人资料 PIN、Trakt 客户端密钥、Cloudflare 令牌和其他登录信息只保留在此设备上。付费密钥也只保留在此设备上，除非你开启相应的同步。",
   "sync.signInsHint":

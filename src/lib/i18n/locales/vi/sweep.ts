@@ -1485,7 +1485,6 @@ const sweep: Record<string, string> = {
     "Trình chỉnh sửa là bản sao đang hoạt động của trình phát. Nhấp vào bất kỳ nút điều khiển nào để di chuyển, đổi kích thước, đổi kiểu hoặc ẩn nút đó.",
   "The engine listens on a local port and joins the DHT to find peers. Active transfers are the streams it currently has open.":
     "Công cụ lắng nghe trên một cổng cục bộ và tham gia DHT để tìm máy ngang hàng. Các lượt truyền đang hoạt động là các luồng hiện đang được mở.",
-  "The key is saved on this device only.": "Khóa chỉ được lưu trên thiết bị này.",
   "The label looks high (1080p / 4K) but doesn't match expected file size or release window. Often a CAM or TS rebadged. Try a Theater Capture stream or check the source list before committing.":
     "Nhãn ghi chất lượng cao (1080p / 4K) nhưng không khớp với kích thước tệp hoặc thời điểm phát hành dự kiến. Thường là bản CAM hoặc TS được đổi nhãn. Hãy thử luồng Theater Capture hoặc kiểm tra danh sách nguồn trước khi xem.",
   "The language TMDB serves show and film text in. Separate from the interface language above.":

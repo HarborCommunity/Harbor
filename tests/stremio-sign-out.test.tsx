@@ -499,3 +499,22 @@ test("connecting Stremio while Nuvio is in use signs in the one who is there aft
   await uses("stremio");
   assert.equal(house.auth().user?._id, "anna");
 });
+
+test("setup cannot overwrite an account restore during validation or commit after leaving", async (t) => {
+  const house = await home(t);
+  await house.signsOut();
+  house.stremio.meanwhile = async () => {
+    localStorage.setItem(
+      stremioSessionKey(house.anna),
+      JSON.stringify({ authKey: "restored-key", user: { _id: "anna" } }),
+    );
+    window.dispatchEvent(new Event("harbor:session-restored"));
+  };
+  await act(() => house.auth().signIn("old@home.example", "test", undefined, () => true));
+  assert.equal(house.auth().authKey, "restored-key");
+  await act(() => house.auth().signInWithKey("old-key", () => true));
+  assert.equal(house.auth().authKey, "restored-key");
+  await house.signsOut();
+  await assert.rejects(house.auth().signInWithKey("old-key", () => false));
+  assert.equal(house.auth().authKey, null);
+});

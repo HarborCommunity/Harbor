@@ -15,7 +15,8 @@ const failure = (status: number) => new Response(null, { status });
 function server() {
   const routes = new Map();
   const locks = new Map();
-  const account = { id: "home" };
+  // The mounted identity router shares rate-limit buckets across test households.
+  const account = { id: randomUUID() };
   const router = { post: (path: string, fn: unknown) => routes.set(path, fn), get() {} };
   const log: Data[] = [];
   if (process.env.HARBOR_SECRET_ROUTER) {
@@ -69,7 +70,7 @@ function server() {
           response = Response.json(value, { status });
         },
       };
-      await routes.get("/identity/api/" + path)({ session, ip: "fixture", body, headers }, res);
+      await routes.get("/identity/api/" + path)({ session, ip: account.id, body, headers }, res);
       return response;
     }
     const { profile, service } = body;
@@ -132,7 +133,7 @@ function server() {
     }
     return ok({ revision });
   }
-  return { log, post };
+  return { log, post, userId: account.id };
 }
 
 const clock = new Map<number, () => Promise<void>>();
@@ -170,6 +171,8 @@ function device(host: ReturnType<typeof server>, name: string) {
     confirm: true,
     asked: 0,
     failSave: false,
+    failRemove: false,
+    lookups: 0,
     afterRead: () => {},
     removed: [] as Data[],
   };
@@ -181,7 +184,7 @@ function device(host: ReturnType<typeof server>, name: string) {
     { id: child, shareStremioWith: main, settingsLinked: false },
   ];
   const ids: Data = { [main]: "s_one", [child]: "s_two" };
-  const session = { id: name, userId: "home" };
+  const session = { id: name, userId: host.userId };
   const privateIds = new Set();
   const notes = new Map<string, string>();
   const local: Data = {};
@@ -227,11 +230,13 @@ function device(host: ReturnType<typeof server>, name: string) {
     },
   };
   const lookup = async (key: string) => {
+    state.lookups++;
     if (state.unavailable) throw new Error("offline");
     if (state.refused.has(key)) throw new Refusal();
     return user(key);
   };
   const transport = async (url: string, init: RequestInit) => {
+    if (state.failRemove && url.endsWith("/remove")) return failure(503);
     if (state.status || (state.failSave && url.endsWith("/save")))
       return failure(state.status || 503);
     const response = await host.post(session, url.split("/identity/api/")[1], init);
@@ -327,9 +332,9 @@ function device(host: ReturnType<typeof server>, name: string) {
       stop = start();
     },
     stop: () => stop(),
-    signIn(key: string, id = main) {
+    signIn(key: string, id = main, setup = false) {
       local[id] = { authKey: key, user: user(key) };
-      edit.noteSignIn(id, "stremio", true);
+      edit.noteSignIn(id, "stremio", true, undefined, setup);
     },
     signOut() {
       delete local[main];

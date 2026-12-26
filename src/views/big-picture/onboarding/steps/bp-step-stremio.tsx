@@ -26,6 +26,13 @@ export function BpStepStremio({ setSatisfied, setPrimaryGuard }: BpOnboardStepPr
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
   const signedIn = user !== null;
   useEffect(() => {
     setSatisfied(signedIn);
@@ -43,7 +50,7 @@ export function BpStepStremio({ setSatisfied, setPrimaryGuard }: BpOnboardStepPr
     setBusy(true);
     setError(null);
     try {
-      await signIn(email.trim(), password);
+      await signIn(email.trim(), password, undefined, () => here.current);
       setPassword("");
       return true;
     } catch (err) {

@@ -23,7 +23,7 @@ function StateIcon({ children, tone }: { children: ReactNode; tone: "quiet" | "g
   );
 }
 
-export function SetupConnecting({ chrome }: { chrome: SetupChrome }) {
+export function SetupConnecting({ chrome, bringing }: { chrome: SetupChrome; bringing?: boolean }) {
   const t = useT();
   return (
     <SetupShell {...chrome}>
@@ -32,7 +32,7 @@ export function SetupConnecting({ chrome }: { chrome: SetupChrome }) {
           <Loader2 size={28} className="animate-spin motion-reduce:animate-none" />
         </StateIcon>
         <SetupHeading
-          title={t("Reaching your TV")}
+          title={bringing ? t("Bringing your things over") : t("Reaching your TV")}
           body={t("Waiting for your TV to hand over what it needs. This takes a moment.")}
         />
       </div>
@@ -188,10 +188,12 @@ const STEP_LABEL: Record<SetupStepId, string> = {
 export function SetupDone({
   chrome,
   done,
+  services = [],
   onExit,
 }: {
   chrome: SetupChrome;
   done: readonly SetupStepId[];
+  services?: readonly string[];
   onExit: () => void;
 }) {
   const t = useT();
@@ -224,7 +226,7 @@ export function SetupDone({
         </h1>
       </header>
 
-      {done.length > 0 && (
+      {(done.length > 0 || services.length > 0) && (
         <div className={reduced ? "" : "setup-land-late"}>
           <SetupCard>
             <ul className="flex flex-col gap-3.5">
@@ -232,6 +234,11 @@ export function SetupDone({
                 <li key={s} className="flex items-center gap-3">
                   <StepMark step={s} className="h-7 w-7 shrink-0" />
                   <span className="text-[15px] text-ink">{t(STEP_LABEL[s])}</span>
+                </li>
+              ))}
+              {services.map((name) => (
+                <li key={name} className="ps-10 text-[15px] text-ink">
+                  {name === "Sports" ? t("Sports") : name}
                 </li>
               ))}
             </ul>

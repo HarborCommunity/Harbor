@@ -670,7 +670,6 @@ const library: Record<string, string> = {
   "That's every TVDB list we could reach. Some are unavailable right now.":
     "这就是我们能访问的全部 TVDB 列表。部分列表目前不可用。",
   "That's every shared collection right now.": "这就是目前所有共享收藏集。",
-  "The key is saved on this device only.": "密钥仅保存在此设备上。",
   "This build cannot carry TV settings to the account yet. Everything on this page saves on this computer and will go up the moment the sync section names are enabled.":
     "此版本尚无法将电视设置同步到账户。此页面上的所有设置都会保存在此电脑上，并会在相关同步项目启用后立即上传。",
   "This collection is empty.": "此收藏集为空。",

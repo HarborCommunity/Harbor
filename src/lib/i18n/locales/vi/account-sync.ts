@@ -1,10 +1,18 @@
 const accountSync: Record<string, string> = {
+  "Bring your profiles, sign-ins and API keys to this TV.":
+    "Chuyển hồ sơ, phiên đăng nhập và khóa API của bạn sang TV này.",
+  "Bringing your things over": "Đang chuyển dữ liệu của bạn",
   "Harbor sync": "Đồng bộ Harbor",
   "The same Harbor on every device you sign in on.":
     "Cùng một Harbor trên mọi thiết bị bạn đăng nhập.",
   "Sync this device": "Đồng bộ thiết bị này",
   "Sync sign-ins": "Đồng bộ phiên đăng nhập",
   "Sync paid API keys": "Đồng bộ khóa API trả phí",
+  "sync.setupHint": "Chuyển hồ sơ, phiên đăng nhập và khóa API của bạn sang thiết bị này.",
+  "sync.tmdbNotice":
+    "Khi bật đồng bộ hóa khóa API, tài khoản Harbor sẽ chia sẻ khóa này với các thiết bị khác của bạn.",
+  "sync.stremioNotice":
+    "Khi bật đồng bộ hóa phiên đăng nhập, tài khoản Harbor sẽ chia sẻ phiên này với các thiết bị khác của bạn mà không chia sẻ mật khẩu.",
   "sync.deviceHint":
     "Đồng bộ hồ sơ, danh sách, tiến độ đọc và cài đặt. Mật khẩu, mã PIN hồ sơ, mã bí mật ứng dụng Trakt, mã thông báo Cloudflare và các phiên đăng nhập khác chỉ lưu ở đây. Khóa trả phí cũng vậy trừ khi bạn bật đồng bộ khóa.",
   "sync.signInsHint":

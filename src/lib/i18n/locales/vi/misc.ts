@@ -438,8 +438,8 @@ const misc: Record<string, string> = {
   "You can switch later in Settings under Library & metadata.":
     "Bạn có thể đổi sau trong Cài đặt, tại Thư viện & siêu dữ liệu.",
   "Step 1 · Metadata": "Bước 1 · Siêu dữ liệu",
-  "Free, two-minute signup. Unlocks Trending, In Theaters Now, Top Rated, and per-streaming catalogs (Netflix, Disney+, Hulu, …). Your key stays on this machine.":
-    "Đăng ký miễn phí trong hai phút. Mở khóa Thịnh hành, Đang chiếu rạp, Được đánh giá cao nhất và danh mục theo từng dịch vụ phát trực tuyến (Netflix, Disney+, Hulu, …). Khóa của bạn chỉ được lưu trên thiết bị này.",
+  "Free, two-minute signup. Unlocks Trending, In Theaters Now, Top Rated, and per-streaming catalogs (Netflix, Disney+, Hulu, …).":
+    "Đăng ký miễn phí trong hai phút. Mở khóa Thịnh hành, Đang chiếu rạp, Được đánh giá cao nhất và danh mục theo từng dịch vụ phát trực tuyến (Netflix, Disney+, Hulu, …).",
   "Get a free key at themoviedb.org": "Nhận khóa miễn phí tại themoviedb.org",
   "Skip if you'd rather just use Cinemeta. Harbor still works, you'll just see fewer rails.":
     "Bỏ qua nếu bạn chỉ muốn dùng Cinemeta. Harbor vẫn hoạt động, nhưng sẽ hiển thị ít hàng hơn.",

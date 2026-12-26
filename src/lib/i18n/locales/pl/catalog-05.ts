@@ -474,8 +474,8 @@ const catalog05: Record<string, string> = {
     "Bezpłatnie, około dwóch minut. Odblokowuje sekcje Popularne, W kinach i Najwyżej oceniane oraz rzędy wszystkich serwisów streamingowych.",
   "Free, two minutes. Unlocks Trending, In Theaters, Top Rated and every service rail.":
     "Bezpłatnie, dwie minuty. Odblokowuje sekcje Popularne, W kinach i Najwyżej oceniane oraz rzędy wszystkich serwisów.",
-  "Free, two-minute signup. Unlocks Trending, In Theaters Now, Top Rated, and per-streaming catalogs (Netflix, Disney+, Hulu, …). Your key stays on this machine.":
-    "Bezpłatna rejestracja w dwie minuty. Odblokowuje sekcje Popularne, Teraz w kinach, Najwyżej oceniane oraz katalogi poszczególnych serwisów streamingowych (Netflix, Disney+, Hulu, …). Twój klucz pozostaje na tym urządzeniu.",
+  "Free, two-minute signup. Unlocks Trending, In Theaters Now, Top Rated, and per-streaming catalogs (Netflix, Disney+, Hulu, …).":
+    "Bezpłatna rejestracja w dwie minuty. Odblokowuje sekcje Popularne, Teraz w kinach, Najwyżej oceniane oraz katalogi poszczególnych serwisów streamingowych (Netflix, Disney+, Hulu, …).",
   "French Films": "Filmy francuskie",
   "French cinema": "Kino francuskie",
   "Frequent Collaborators": "Najczęstsi współpracownicy",

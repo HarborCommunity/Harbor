@@ -1,9 +1,16 @@
 const accountSync: Record<string, string> = {
+  "Bring your profiles, sign-ins and API keys to this TV.":
+    "انقل ملفاتك الشخصية وجلسات تسجيل الدخول ومفاتيح API إلى هذا التلفزيون.",
+  "Bringing your things over": "جارٍ نقل بياناتك",
   "Harbor sync": "مزامنة Harbor",
   "The same Harbor on every device you sign in on.": "نفس Harbor على كل جهاز تسجّل الدخول عليه.",
   "Sync this device": "مزامنة هذا الجهاز",
   "Sync sign-ins": "مزامنة تسجيلات الدخول",
   "Sync paid API keys": "مزامنة مفاتيح API المدفوعة",
+  "sync.setupHint": "انقل ملفاتك الشخصية وعمليات تسجيل الدخول ومفاتيح API إلى هذا الجهاز.",
+  "sync.tmdbNotice": "عند تفعيل مزامنة مفاتيح API، يشارك حساب Harbor هذا المفتاح بين أجهزتك.",
+  "sync.stremioNotice":
+    "إذا فعّلت مزامنة تسجيل الدخول، يتيح لك حساب Harbor استخدام تسجيل الدخول هذا على أجهزتك الأخرى دون مشاركة كلمة المرور.",
   "sync.deviceHint":
     "تتم مزامنة الملفات الشخصية والقوائم وتقدّم القراءة والإعدادات. تبقى كلمات المرور وأرقام PIN للملفات وسرّ عميل Trakt ورمز Cloudflare وتسجيلات الدخول الأخرى هنا. وتبقى المفاتيح المدفوعة هنا ما لم تفعّل مزامنتها.",
   "sync.signInsHint":

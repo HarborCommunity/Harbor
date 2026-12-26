@@ -21,10 +21,14 @@ export async function registerIdentity(
   return { recoveryCode: d.recoveryCode };
 }
 
-export async function loginIdentity(username: string, password: string): Promise<void> {
+export async function loginIdentity(
+  username: string,
+  password: string,
+  stillHere?: () => boolean,
+): Promise<void> {
   const isCurrent = captureSessionScope();
   const d = await postJson<AuthResult>("/identity/api/login", { username, password });
-  if (!isCurrent()) throw new Error("Account changed");
+  if (!isCurrent() || (stillHere && !stillHere())) throw new Error("Account changed");
   applyAuthResult(d);
 }
 
@@ -57,7 +61,11 @@ export async function setAccountPassword(password: string): Promise<void> {
   applyServerUser(d.user);
 }
 
-export async function signInWithHandoff(token: string, refresh: string | null): Promise<void> {
+export async function signInWithHandoff(
+  token: string,
+  refresh: string | null,
+  stillHere?: () => boolean,
+): Promise<void> {
   if (!token) throw new Error("Missing Harbor session");
   const isCurrent = captureSessionScope();
   const controller = new AbortController();
@@ -68,7 +76,8 @@ export async function signInWithHandoff(token: string, refresh: string | null): 
       bearer: token,
       signal: controller.signal,
     });
-    if (!isCurrent() || controller.signal.aborted) throw new Error("Account changed");
+    if (!isCurrent() || controller.signal.aborted || (stillHere && !stillHere()))
+      throw new Error("Account changed");
     if (
       typeof user?.id !== "string" ||
       !user.id.trim() ||

@@ -27,8 +27,13 @@ type Session = { authKey: string; user: User };
 type AuthValue = {
   user: User | null;
   authKey: string | null;
-  signIn: (email: string, password: string, remember?: boolean) => Promise<void>;
-  signInWithKey: (authKey: string) => Promise<void>;
+  signIn: (
+    email: string,
+    password: string,
+    remember?: boolean,
+    setup?: () => boolean,
+  ) => Promise<void>;
+  signInWithKey: (authKey: string, setup?: () => boolean) => Promise<void>;
   signOut: () => void;
 };
 
@@ -52,7 +57,7 @@ function writeProfileSession(id: string, session: Session | null): void {
   }
 }
 
-import { isNuvioProviderActive, stremioProfileId } from "./active-profile-id";
+import { activeProfileId, isNuvioProviderActive, stremioProfileId } from "./active-profile-id";
 
 export function readActiveStremioAuthKey(): string | null {
   if (isNuvioProviderActive()) return null;
@@ -216,37 +221,47 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [session, sourceId]);
 
   const commitSession = useCallback(
-    (fresh: Session, account: string) => {
+    (fresh: Session, account: string, setup?: () => boolean) => {
       // With Nuvio in use a profile of Nuvio's is open, and those have no Stremio account.
       const profileId = isNuvioProviderActive() ? stremioProfileId() : activeProfile?.id;
+      if (setup) {
+        if (
+          !setup() ||
+          !profileId ||
+          profileId !== activeProfileId() ||
+          account !== signInOwner(profileId)
+        )
+          throw new Error("Setup changed");
+        if (readProfileSession(profileId) || (sourceId && readProfileSession(sourceId))) return;
+      }
       if (account !== signInOwner(profileId)) return;
       if (activeProfile?.shareStremioWith) {
         updateProfile(activeProfile.id, { shareStremioWith: null });
       }
       if (profileId) {
         changeSession(profileId, fresh);
-        noteSignIn(profileId, "stremio", true, account);
+        noteSignIn(profileId, "stremio", true, account, !!setup);
       }
       // Somebody else may have been opened while Stremio was asked.
       if (!profileId || profileId === stremioProfileId()) setSession(fresh);
     },
-    [activeProfile, updateProfile],
+    [activeProfile, updateProfile, sourceId],
   );
 
   const signIn = useCallback(
-    async (email: string, password: string) => {
+    async (email: string, password: string, _remember?: boolean, setup?: () => boolean) => {
       const account = signInOwner(activeProfile?.id);
-      commitSession(await apiLogin(email, password), account);
+      commitSession(await apiLogin(email, password), account, setup);
     },
     [activeProfile, commitSession],
   );
 
   const signInWithKey = useCallback(
-    async (authKey: string) => {
+    async (authKey: string, setup?: () => boolean) => {
       const key = authKey.trim();
       if (!key) throw new Error("No sign-in key received. Try again.");
       const account = signInOwner(activeProfile?.id);
-      commitSession({ authKey: key, user: await ownerOf(key) }, account);
+      commitSession({ authKey: key, user: await ownerOf(key) }, account, setup);
     },
     [activeProfile, commitSession],
   );

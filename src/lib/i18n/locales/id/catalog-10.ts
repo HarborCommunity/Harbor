@@ -388,7 +388,6 @@ const catalog: Record<string, string> = {
     "Host tidak merespons. URL mungkin sudah kedaluwarsa (banyak penyedia sering mengganti domain), server sedang tidak aktif, atau jaringan Anda memblokirnya. Hubungi penyedia Anda untuk mendapatkan URL terbaru.",
   "The host starts playback for the whole room.": "Host memulai pemutaran untuk seluruh ruang.",
   "The hourly rate": "Tarif per jam",
-  "The key is saved on this device only.": "Kunci hanya disimpan di perangkat ini.",
   "The language TMDB serves show and film text in. Separate from the interface language above.":
     "Bahasa yang digunakan TMDB untuk menyajikan teks acara dan film. Terpisah dari bahasa antarmuka di atas.",
   "The languages above all obey your preferred subtitle language order, which lives in the Languages page.":

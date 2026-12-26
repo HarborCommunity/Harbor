@@ -17,6 +17,8 @@ export type Service = Tracker | "stremio";
 export type SignIn = {
   account?: string;
   signedOut?: boolean;
+  refusedRevision?: number;
+  refusedUserId?: string;
   edited?: boolean;
   revision?: number;
   renewed?: boolean;
@@ -66,8 +68,13 @@ export function noteSignIn(
   service: Service,
   signedIn: boolean,
   account = signInOwner(id),
+  onlyIfEmpty = false,
 ) {
-  writeNote(id, service, signedIn ? { account, edited: !!account } : { signedOut: true });
+  writeNote(
+    id,
+    service,
+    signedIn ? { account, edited: !!account && !onlyIfEmpty } : { signedOut: true },
+  );
   window.dispatchEvent(new Event("harbor:secret-edited"));
 }
 

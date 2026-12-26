@@ -990,8 +990,8 @@ const catalogDF: Record<string, string> = {
     "मुफ़्त, लगभग दो मिनट। इससे ट्रेंडिंग, सिनेमाघरों में, शीर्ष रेटेड और हर स्ट्रीमिंग सेवा की पंक्ति अनलॉक होती है।",
   "Free, two minutes. Unlocks Trending, In Theaters, Top Rated and every service rail.":
     "मुफ़्त, दो मिनट। ट्रेंडिंग, सिनेमाघरों में, शीर्ष रेटेड और हर सेवा की पंक्ति अनलॉक करता है।",
-  "Free, two-minute signup. Unlocks Trending, In Theaters Now, Top Rated, and per-streaming catalogs (Netflix, Disney+, Hulu, …). Your key stays on this machine.":
-    "मुफ़्त, दो मिनट का साइनअप। ट्रेंडिंग, अभी सिनेमाघरों में, शीर्ष रेटेड और हर स्ट्रीमिंग सेवा के कैटलॉग (Netflix, Disney+, Hulu, …) अनलॉक करता है। आपकी कुंजी इसी मशीन पर रहती है।",
+  "Free, two-minute signup. Unlocks Trending, In Theaters Now, Top Rated, and per-streaming catalogs (Netflix, Disney+, Hulu, …).":
+    "मुफ़्त, दो मिनट का साइनअप। ट्रेंडिंग, अभी सिनेमाघरों में, शीर्ष रेटेड और हर स्ट्रीमिंग सेवा के कैटलॉग (Netflix, Disney+, Hulu, …) अनलॉक करता है।",
   "French Films": "फ़्रेंच फ़िल्में",
   "French cinema": "फ़्रेंच सिनेमा",
   "Frequent Collaborators": "अक्सर सहयोग करने वाले",

@@ -1,10 +1,18 @@
 const accountSync: Record<string, string> = {
+  "Bring your profiles, sign-ins and API keys to this TV.":
+    "プロフィール、ログイン情報、API キーをこのテレビに引き継ぎます。",
+  "Bringing your things over": "データを引き継いでいます",
   "Harbor sync": "Harbor の同期",
   "The same Harbor on every device you sign in on.":
     "サインインしたすべてのデバイスで同じ Harbor を使えます。",
   "Sync this device": "このデバイスを同期",
   "Sync sign-ins": "ログインを同期",
   "Sync paid API keys": "有料 API キーを同期",
+  "sync.setupHint": "このデバイスにプロフィール、サインイン情報、API キーを引き継ぎます。",
+  "sync.tmdbNotice":
+    "API キーの同期がオンの場合、Harbor アカウントを通じて他のデバイスでもこのキーを利用できます。",
+  "sync.stremioNotice":
+    "サインインの同期がオンの場合、Harbor アカウントを通じてパスワードを共有せずに他のデバイスでもこのサインインを利用できます。",
   "sync.deviceHint":
     "プロフィール、リスト、読書の進捗、設定を同期します。パスワード、プロフィールの PIN、Trakt のクライアントシークレット、Cloudflare トークン、その他のログイン情報はこの端末に残ります。有料キーも同期を有効にするまでこの端末だけに保存されます。",
   "sync.signInsHint":

@@ -1,10 +1,18 @@
 const accountSync: Record<string, string> = {
+  "Bring your profiles, sign-ins and API keys to this TV.":
+    "Retrouvez vos profils, sessions et clés API sur ce téléviseur.",
+  "Bringing your things over": "Transfert de vos données en cours",
   "Harbor sync": "Synchronisation Harbor",
   "The same Harbor on every device you sign in on.":
     "Le même Harbor sur chaque appareil où vous êtes connecté.",
   "Sync this device": "Synchroniser cet appareil",
   "Sync sign-ins": "Synchroniser les connexions",
   "Sync paid API keys": "Synchroniser les clés API payantes",
+  "sync.setupHint": "Retrouvez vos profils, connexions et clés API sur cet appareil.",
+  "sync.tmdbNotice":
+    "Si la synchronisation des clés API est activée, votre compte Harbor partage cette clé avec vos autres appareils.",
+  "sync.stremioNotice":
+    "Si vous synchronisez les connexions, votre compte Harbor partage cette session avec vos autres appareils sans transmettre votre mot de passe.",
   "sync.deviceHint":
     "Synchronise les profils, listes, progressions de lecture et réglages. Les mots de passe, codes PIN, secret client Trakt, jeton Cloudflare et autres connexions restent ici. Les clés payantes aussi, sauf si vous activez leur synchronisation.",
   "sync.signInsHint":

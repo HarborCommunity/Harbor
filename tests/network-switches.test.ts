@@ -42,7 +42,7 @@ test("turning on phone typing does not publish the web app", () => {
 test("TV setup starts without reading or changing either network switch", () => {
   const path = "src/views/big-picture/onboarding/bp-handoff-context.tsx";
   const handoff = { phase: "starting" };
-  const steps = ["tmdb", "stremio", "harbor"];
+  const steps = ["harbor", "stremio", "tmdb"];
   const apply = () => {};
   const { BpHandoffProvider } = loadSource(path, {
     react: React,
@@ -51,7 +51,13 @@ test("TV setup starts without reading or changing either network switch", () => 
     "./bp-handoff-apply": { useHandoffApply: () => apply },
     "@/lib/tv-handoff/use-tv-handoff": {
       useTvHandoff(options: object) {
-        assert.deepEqual(options, { active: true, steps, onPayload: apply, onFinish: undefined });
+        assert.deepEqual(options, {
+          active: true,
+          steps,
+          progress: undefined,
+          onPayload: apply,
+          onFinish: undefined,
+        });
         return handoff;
       },
     },

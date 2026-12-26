@@ -1583,7 +1583,6 @@ const sweep: Record<string, string> = {
   "The addon didn't tell us anything about this file's resolution or source. It could be anything from 4K Blu-ray to a phone capture. Pick a labeled stream if one exists.":
     "Дополнение ничего не сообщило о разрешении и источнике этого файла. Это может быть что угодно, от 4K Blu-ray до съёмки на телефон. Выберите поток с меткой, если он есть.",
   "The balanced default.": "Сбалансированный вариант по умолчанию.",
-  "The key is saved on this device only.": "Ключ сохраняется только на этом устройстве.",
   "The label looks high (1080p / 4K) but doesn't match expected file size or release window. Often a CAM or TS rebadged. Try a Theater Capture stream or check the source list before committing.":
     "Заявленное качество высокое (1080p / 4K), но не соответствует ожидаемому размеру файла или дате выхода. Часто это переименованный CAM или TS. Попробуйте поток Theater Capture или проверьте список источников, прежде чем выбирать.",
   "The language TMDB serves show and film text in. Separate from the interface language above.":

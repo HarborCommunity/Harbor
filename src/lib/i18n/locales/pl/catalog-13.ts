@@ -448,7 +448,6 @@ const catalog13: Record<string, string> = {
     "Host nie odpowiedział. Adres URL mógł wygasnąć (wielu dostawców zmienia domeny), serwer może nie działać albo Twoja sieć może go blokować. Skontaktuj się z dostawcą, aby uzyskać aktualny adres URL.",
   "The host starts playback for the whole room.":
     "Gospodarz rozpoczyna odtwarzanie dla całego pokoju.",
-  "The key is saved on this device only.": "Klucz jest zapisany tylko na tym urządzeniu.",
   "The label looks high (1080p / 4K) but doesn't match expected file size or release window. Often a CAM or TS rebadged. Try a Theater Capture stream or check the source list before committing.":
     "Etykieta wskazuje wysoką jakość (1080p / 4K), ale nie odpowiada ona oczekiwanemu rozmiarowi pliku ani okresowi wydania. Często jest to CAM lub TS z podmienionym oznaczeniem. Wypróbuj strumień Theater Capture lub przed wyborem sprawdź listę źródeł.",
   "The language TMDB serves show and film text in. Separate from the interface language above.":

@@ -534,8 +534,8 @@ const misc: Record<string, string> = {
   "You can switch later in Settings under Library & metadata.":
     "後で「設定」の「ライブラリとメタデータ」から変更できます。",
   "Step 1 · Metadata": "ステップ1 · メタデータ",
-  "Free, two-minute signup. Unlocks Trending, In Theaters Now, Top Rated, and per-streaming catalogs (Netflix, Disney+, Hulu, …). Your key stays on this machine.":
-    "無料で、登録は2分ほどです。トレンド、劇場公開中、高評価、配信サービス別のカタログ（Netflix、Disney+、Hulu、…）を利用できます。キーはこのデバイスにのみ保存されます。",
+  "Free, two-minute signup. Unlocks Trending, In Theaters Now, Top Rated, and per-streaming catalogs (Netflix, Disney+, Hulu, …).":
+    "無料で、登録は2分ほどです。トレンド、劇場公開中、高評価、配信サービス別のカタログ（Netflix、Disney+、Hulu、…）を利用できます。",
   "Get a free key at themoviedb.org": "themoviedb.orgで無料キーを取得",
   "Skip if you'd rather just use Cinemeta. Harbor still works, you'll just see fewer rails.":
     "Cinemetaだけを使う場合はスキップしてください。Harborは引き続き利用できますが、表示されるレールは少なくなります。",

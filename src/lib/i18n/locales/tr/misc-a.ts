@@ -1459,8 +1459,8 @@ const miscA: Record<string, string> = {
     "Ücretsizdir ve yaklaşık iki dakika sürer. Trendler, Sinemalarda, En Yüksek Puanlılar ve tüm yayın hizmeti sıralarının kilidini açar.",
   "Free, two minutes. Unlocks Trending, In Theaters, Top Rated and every service rail.":
     "Ücretsizdir ve iki dakika sürer. Trendler, Sinemalarda, En Yüksek Puanlılar ve tüm hizmet şeritlerinin kilidini açar.",
-  "Free, two-minute signup. Unlocks Trending, In Theaters Now, Top Rated, and per-streaming catalogs (Netflix, Disney+, Hulu, …). Your key stays on this machine.":
-    "Ücretsizdir, kaydolmak iki dakika sürer. Gündemdekiler, Şimdi Vizyonda, En Yüksek Puanlılar ve yayın hizmetine özel katalogların (Netflix, Disney+, Hulu, …) kilidini açar. Anahtarınız bu cihazda kalır.",
+  "Free, two-minute signup. Unlocks Trending, In Theaters Now, Top Rated, and per-streaming catalogs (Netflix, Disney+, Hulu, …).":
+    "Ücretsizdir, kaydolmak iki dakika sürer. Gündemdekiler, Şimdi Vizyonda, En Yüksek Puanlılar ve yayın hizmetine özel katalogların (Netflix, Disney+, Hulu, …) kilidini açar.",
   French: "Fransızca",
   "French Films": "Fransız Filmleri",
   "French cinema": "Fransız sineması",

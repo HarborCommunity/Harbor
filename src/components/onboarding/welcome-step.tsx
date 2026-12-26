@@ -1,4 +1,4 @@
-import { ArrowRight, Check } from "lucide-react";
+import { ArrowRight, Check, Loader2 } from "lucide-react";
 import { Suspense, lazy, useState, useSyncExternalStore } from "react";
 import { HarborMark } from "@/components/icons/harbor-mark";
 import { useT } from "@/lib/i18n";
@@ -8,7 +8,9 @@ const HarborAccountDialog = lazy(() =>
   import("@/views/account/harbor-account-dialog").then((m) => ({ default: m.HarborAccountDialog })),
 );
 
-export function WelcomeStep() {
+type Progress = { waiting: boolean; services: string[] };
+
+export function WelcomeStep(progress: Progress) {
   const t = useT();
   return (
     <div className="flex flex-col gap-6">
@@ -42,24 +44,28 @@ export function WelcomeStep() {
         <Bullet title={t("Yours")}>{t("Your Stremio library + addons sync in untouched.")}</Bullet>
         <Bullet title={t("Quiet")}>{t("You choose your sources. No bundled keys.")}</Bullet>
       </div>
-      <HarborAccount />
+      <HarborAccount {...progress} />
     </div>
   );
 }
 
-function HarborAccount() {
+function HarborAccount({ waiting, services }: Progress) {
   const t = useT();
   const author = useSyncExternalStore(subscribeAuthor, currentAuthor);
   const [open, setOpen] = useState(false);
-  const detail = t("Themes, lists and friends follow this account.");
+  const detail = t("sync.setupHint");
   if (author && !open) {
     return (
       <div className="flex items-center gap-3 rounded-xl border border-edge-soft bg-canvas/60 p-4">
         <Label
           title={t("Signed in as {name}", { name: author.handle || author.username })}
-          detail={detail}
+          detail={waiting ? t("Bringing your things over") : services.join(" · ") || detail}
         />
-        <Check size={18} strokeWidth={2.4} className="shrink-0 text-accent" />
+        {waiting ? (
+          <Loader2 size={18} className="shrink-0 animate-spin text-accent" />
+        ) : (
+          <Check size={18} strokeWidth={2.4} className="shrink-0 text-accent" />
+        )}
       </div>
     );
   }
@@ -86,7 +92,9 @@ function Label({ title, detail }: { title: string; detail: string }) {
   return (
     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
       <span className="truncate text-[14px] font-semibold text-ink">{title}</span>
-      <span className="text-[12.5px] leading-snug text-ink-muted">{detail}</span>
+      <span role="status" className="text-[12.5px] leading-snug text-ink-muted">
+        {detail}
+      </span>
     </span>
   );
 }

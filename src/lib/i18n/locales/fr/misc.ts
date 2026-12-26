@@ -190,8 +190,8 @@ const misc: Record<string, string> = {
   France: "France",
   "Free key unlocks Trending, In Theaters, and per-service catalogs. 60 seconds.":
     "La clé gratuite débloque les tendances, les films au cinéma et les catalogues par service. 60 secondes.",
-  "Free, two-minute signup. Unlocks Trending, In Theaters Now, Top Rated, and per-streaming catalogs (Netflix, Disney+, Hulu, …). Your key stays on this machine.":
-    "Inscription gratuite en deux minutes. Débloque les tendances, les films actuellement au cinéma, les mieux notés et les catalogues par service de streaming (Netflix, Disney+, Hulu, …). Votre clé reste sur cet appareil.",
+  "Free, two-minute signup. Unlocks Trending, In Theaters Now, Top Rated, and per-streaming catalogs (Netflix, Disney+, Hulu, …).":
+    "Inscription gratuite en deux minutes. Débloque les tendances, les films actuellement au cinéma, les mieux notés et les catalogues par service de streaming (Netflix, Disney+, Hulu, …).",
   "Freshest on stremio-addons.net": "Les plus récents sur stremio-addons.net",
   Full: "Complet",
   FX: "FX",

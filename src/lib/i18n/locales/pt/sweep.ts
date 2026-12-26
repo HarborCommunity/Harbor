@@ -1657,7 +1657,6 @@ const sweep: Record<string, string> = {
     "O editor é uma cópia de trabalho do player. Clique em qualquer controle para mover, redimensionar, restilizar ou ocultar esse controle.",
   "The engine listens on a local port and joins the DHT to find peers. Active transfers are the streams it currently has open.":
     "O motor escuta em uma porta local e entra na DHT para encontrar peers. Transferências ativas são os streams abertos no momento.",
-  "The key is saved on this device only.": "A chave é salva apenas neste dispositivo.",
   "The label looks high (1080p / 4K) but doesn't match expected file size or release window. Often a CAM or TS rebadged. Try a Theater Capture stream or check the source list before committing.":
     "O rótulo parece alto (1080p / 4K), mas não bate com o tamanho de arquivo nem com a janela de lançamento esperados. Costuma ser um CAM ou TS reetiquetado. Tente um stream Theater Capture ou confira a lista de fontes antes de decidir.",
   "The language TMDB serves show and film text in. Separate from the interface language above.":

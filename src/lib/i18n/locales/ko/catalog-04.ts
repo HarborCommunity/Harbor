@@ -369,8 +369,8 @@ const catalog04: Record<string, string> = {
     "무료이며 약 2분 걸립니다. 인기 급상승, 극장 상영작, 최고 평점 및 모든 스트리밍 서비스 행이 잠금 해제됩니다.",
   "Free, two minutes. Unlocks Trending, In Theaters, Top Rated and every service rail.":
     "무료이며 2분 걸립니다. 인기 급상승, 극장 상영작, 최고 평점 및 모든 서비스 행이 잠금 해제됩니다.",
-  "Free, two-minute signup. Unlocks Trending, In Theaters Now, Top Rated, and per-streaming catalogs (Netflix, Disney+, Hulu, …). Your key stays on this machine.":
-    "무료이며 가입에는 2분 정도 걸립니다. 인기 콘텐츠, 현재 극장 상영작, 높은 평점, 스트리밍 서비스별 카탈로그(Netflix, Disney+, Hulu, …)를 이용할 수 있습니다. 키는 이 기기에만 저장됩니다.",
+  "Free, two-minute signup. Unlocks Trending, In Theaters Now, Top Rated, and per-streaming catalogs (Netflix, Disney+, Hulu, …).":
+    "무료이며 가입에는 2분 정도 걸립니다. 인기 콘텐츠, 현재 극장 상영작, 높은 평점, 스트리밍 서비스별 카탈로그(Netflix, Disney+, Hulu, …)를 이용할 수 있습니다.",
   "French Cinema": "프랑스 영화",
   "French Films": "프랑스 영화",
   "French cinema": "프랑스 영화",

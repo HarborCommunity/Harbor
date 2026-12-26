@@ -50,9 +50,10 @@ function notify() {
   for (const fn of listeners) fn();
 }
 
-export function useStremioSessionRestore(): Restore {
+export function useStremioSessionRestore(waitForTrackers = false): Restore {
   return useSyncExternalStore(subscribe, (): Restore => {
     if (!accountHere() || keysArePrivate(activeProfileId())) return "empty";
+    if (waitForTrackers && checking) return "asking";
     const note = readNote<SignIn>(stremioProfileId(), "stremio");
     if (note.restored && note.account === accountHere()) return "restored";
     return !note.signedOut && checking ? "asking" : "empty";

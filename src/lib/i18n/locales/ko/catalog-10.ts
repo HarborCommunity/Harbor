@@ -511,7 +511,6 @@ const catalog10: Record<string, string> = {
   "The host did not respond. The URL may have expired (many providers rotate domains), the server is down, or your network is blocking it. Contact your provider for an updated URL.":
     "호스트가 응답하지 않았습니다. URL이 만료되었거나(많은 제공업체가 도메인을 주기적으로 변경함), 서버가 다운되었거나, 네트워크에서 차단하고 있을 수 있습니다. 제공업체에 최신 URL을 요청하세요.",
   "The host starts playback for the whole room.": "호스트가 전체 방의 재생을 시작합니다.",
-  "The key is saved on this device only.": "키는 이 기기에만 저장됩니다.",
   "The label looks high (1080p / 4K) but doesn't match expected file size or release window. Often a CAM or TS rebadged. Try a Theater Capture stream or check the source list before committing.":
     "표시된 화질은 높지만(1080p / 4K) 예상 파일 크기나 공개 시점과 맞지 않습니다. CAM 또는 TS를 바꿔 표시한 경우가 많습니다. 재생하기 전에 극장 촬영 스트림을 사용하거나 소스 목록을 확인하세요.",
   "The language TMDB serves show and film text in. Separate from the interface language above.":

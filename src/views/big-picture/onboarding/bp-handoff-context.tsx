@@ -1,5 +1,5 @@
 import { createContext, useContext, type ReactNode } from "react";
-import { HANDOFF_STEPS } from "@/lib/tv-handoff/handoff-protocol";
+import { HANDOFF_STEPS, type HandoffProgress } from "@/lib/tv-handoff/handoff-protocol";
 import { useTvHandoff, type TvHandoff } from "@/lib/tv-handoff/use-tv-handoff";
 import { useHandoffApply } from "./bp-handoff-apply";
 
@@ -16,10 +16,12 @@ const Ctx = createContext<TvHandoff | null>(null);
 
 export function BpHandoffProvider({
   active,
+  progress,
   onFinish,
   children,
 }: {
   active: boolean;
+  progress: HandoffProgress;
   onFinish?: () => void;
   children: ReactNode;
 }) {
@@ -27,6 +29,7 @@ export function BpHandoffProvider({
   const handoff = useTvHandoff({
     active,
     steps: HANDOFF_STEPS,
+    progress,
     onPayload: apply,
     onFinish,
   });

@@ -18,6 +18,10 @@ export async function syncStremio(
   const local = readProfileSession(id);
   const { account } = scope;
   if (note.signedOut || !scope.current()) return;
+  if (!local && remote && note.account === account) {
+    if (remote.savedAt <= (note.refusedRevision ?? 0)) return;
+    if (note.refusedUserId && note.refusedUserId !== remote.userId) return;
+  }
   if (local && note.account && note.account !== account) return;
   const current = () =>
     scope.current() &&
@@ -59,14 +63,19 @@ export async function syncStremio(
     }
     if (!current()) return;
   }
-  function refused() {
-    if (!local || !current()) return;
-    writeNote(id, "stremio", { signedOut: true });
+  function refused(revision = note.revision ?? 0) {
+    if (!current()) return;
+    writeNote(id, "stremio", {
+      account,
+      refusedRevision: revision,
+      refusedUserId: local?.user._id ?? remote?.userId,
+    });
+    if (!local) return;
     changeSession(id, null);
     window.dispatchEvent(new Event("harbor:session-restored"));
   }
   if (!remote || (local && remote.userId !== local.user._id)) {
-    refused();
+    if (local) refused();
     return;
   }
   try {
@@ -79,7 +88,7 @@ export async function syncStremio(
   } catch (error) {
     if (!(error instanceof StremioRefusal)) throw error;
     if (!current()) return;
+    refused(remote.savedAt);
     await postSecret(scope, "stremio/sessions", "remove", { profile }, remote.savedAt);
-    refused();
   }
 }

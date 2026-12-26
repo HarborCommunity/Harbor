@@ -1726,7 +1726,6 @@ const catalogSU: Record<string, string> = {
   "The host did not respond. The URL may have expired (many providers rotate domains), the server is down, or your network is blocking it. Contact your provider for an updated URL.":
     "होस्ट ने जवाब नहीं दिया। हो सकता है URL एक्सपायर हो गया हो (कई प्रोवाइडर डोमेन बदलते रहते हैं), सर्वर बंद हो या आपका नेटवर्क उसे ब्लॉक कर रहा हो। नए URL के लिए अपने प्रोवाइडर से संपर्क करें।",
   "The host starts playback for the whole room.": "होस्ट पूरे रूम के लिए प्लेबैक शुरू करता है।",
-  "The key is saved on this device only.": "कुंजी केवल इसी डिवाइस पर सेव होती है।",
   "The label looks high (1080p / 4K) but doesn't match expected file size or release window. Often a CAM or TS rebadged. Try a Theater Capture stream or check the source list before committing.":
     "क्वालिटी लेबल 1080p / 4K दिखाता है, लेकिन यह अपेक्षित फ़ाइल आकार या रिलीज़ अवधि से मेल नहीं खाता। अक्सर यह CAM या TS होता है, जिस पर नया लेबल लगा दिया गया हो। चलाने से पहले Theater Capture स्ट्रीम आज़माएँ या सोर्स सूची जाँचें।",
   "The language TMDB serves show and film text in. Separate from the interface language above.":

@@ -35,8 +35,8 @@ const catalog: Record<string, string> = {
     "Gratis, sekitar dua menit. Membuka Sedang Tren, Di Bioskop, Berperingkat Teratas, dan setiap baris layanan streaming.",
   "Free, two minutes. Unlocks Trending, In Theaters, Top Rated and every service rail.":
     "Gratis, dua menit. Membuka Sedang Tren, Di Bioskop, Berperingkat Teratas, dan setiap deretan layanan.",
-  "Free, two-minute signup. Unlocks Trending, In Theaters Now, Top Rated, and per-streaming catalogs (Netflix, Disney+, Hulu, …). Your key stays on this machine.":
-    "Pendaftaran gratis selama dua menit. Membuka Sedang Tren, Sedang Tayang di Bioskop, Berperingkat Teratas, dan katalog per layanan streaming (Netflix, Disney+, Hulu, …). Kunci Anda tetap tersimpan di perangkat ini.",
+  "Free, two-minute signup. Unlocks Trending, In Theaters Now, Top Rated, and per-streaming catalogs (Netflix, Disney+, Hulu, …).":
+    "Pendaftaran gratis selama dua menit. Membuka Sedang Tren, Sedang Tayang di Bioskop, Berperingkat Teratas, dan katalog per layanan streaming (Netflix, Disney+, Hulu, …).",
   French: "Bahasa Prancis",
   "French Cinema": "Sinema Prancis",
   "French Films": "Film Prancis",

@@ -1458,7 +1458,6 @@ const sweep: Record<string, string> = {
     "المحرر نسخة عمل من المشغّل. انقر أي عنصر تحكم فيه لنقله أو تغيير حجمه أو نمطه أو إخفائه.",
   "The engine listens on a local port and joins the DHT to find peers. Active transfers are the streams it currently has open.":
     "يستمع المحرك على منفذ محلي وينضم إلى DHT للعثور على الأقران. عمليات النقل النشطة هي البثوث المفتوحة حاليًا.",
-  "The key is saved on this device only.": "يُحفظ المفتاح على هذا الجهاز فقط.",
   "The label looks high (1080p / 4K) but doesn't match expected file size or release window. Often a CAM or TS rebadged. Try a Theater Capture stream or check the source list before committing.":
     "يبدو الوصف عاليًا (1080p / 4K) لكنه لا يطابق حجم الملف أو موعد الإصدار المتوقع. غالبًا نسخة CAM أو TS أُعيدت تسميتها. جرّب بثّ Theater Capture أو راجع قائمة المصادر قبل الاختيار.",
   "The language TMDB serves show and film text in. Separate from the interface language above.":

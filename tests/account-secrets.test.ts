@@ -406,3 +406,63 @@ test("changing the main profile cannot move its shared stores to another Harbor 
   await pull();
   assert.ok(!log.slice(before).some((r) => r.action === "save"));
 });
+
+test("a refused Stremio revision stays out across restarts until the same user signs in again", async (t) => {
+  const { pc, tv } = home(t);
+  pc.signIn("one-old");
+  await tick();
+  await pull();
+  tv.state.refused.add("one-old");
+  tv.state.failRemove = true;
+  await pull();
+  const count = tv.state.lookups;
+  tv.restart();
+  await pull();
+  assert.equal(tv.state.lookups, count);
+  assert.ok(!tv.local[tv.main]);
+  pc.signIn("two-other");
+  await pull();
+  await pull();
+  assert.ok(!tv.local[tv.main]);
+  pc.signIn("one-new");
+  await pull();
+  await pull();
+  assert.equal(tv.local[tv.main].authKey, "one-new");
+});
+
+for (const service of ["trakt", "mal"]) {
+  test(service + " refusal skips the rejected revision but accepts a new PC sign-in", async (t) => {
+    const { pc, tv } = home(t);
+    pc.stores[service].setSession(grant(service));
+    await tick();
+    await pull();
+    tv.state.failRemove = true;
+    await tv.renew(service, async () => "refused");
+    tv.restart();
+    await pull();
+    assert.ok(!tv.stores[service].getSession());
+    const next = grant(service, "next");
+    pc.stores[service].setSession(next);
+    await pull();
+    await pull();
+    assert.deepEqual(tv.stores[service].getSession(), next);
+  });
+}
+
+test("a delayed TV setup sign-in seeds an empty account but cannot replace the PC's key", async (t) => {
+  const { pc, tv, log } = home(t);
+  tv.signIn("one-from-phone", tv.main, true);
+  await tick();
+  await pull();
+  assert.equal(pc.local[pc.main].authKey, "one-from-phone");
+  assert.equal(log.find((r) => r.action === "save" && r.group === secret)?.body.onlyIfEmpty, true);
+  pc.signIn("one-recent");
+  await pull();
+  const before = log.length;
+  tv.signIn("one-from-phone", tv.main, true);
+  await pull();
+  assert.ok(!log.slice(before).some((r) => r.group === secret && r.action === "save"));
+  tv.state.refused.add("one-from-phone");
+  await pull();
+  assert.equal(tv.local[tv.main].authKey, "one-recent");
+});

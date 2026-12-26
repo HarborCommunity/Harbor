@@ -703,8 +703,8 @@ const misc: Record<string, string> = {
   "You can switch later in Settings under Library & metadata.":
     "Переключить можно позже в Настройках, раздел «Библиотека и метаданные».",
   "Step 1 · Metadata": "Шаг 1 · Метаданные",
-  "Free, two-minute signup. Unlocks Trending, In Theaters Now, Top Rated, and per-streaming catalogs (Netflix, Disney+, Hulu, …). Your key stays on this machine.":
-    "Бесплатная регистрация за две минуты. Открывает «В тренде», «Сейчас в кино», «Лучшее по рейтингу» и каталоги сервисов (Netflix, Disney+, Hulu, …). Ключ остаётся на этом компьютере.",
+  "Free, two-minute signup. Unlocks Trending, In Theaters Now, Top Rated, and per-streaming catalogs (Netflix, Disney+, Hulu, …).":
+    "Бесплатная регистрация за две минуты. Открывает «В тренде», «Сейчас в кино», «Лучшее по рейтингу» и каталоги сервисов (Netflix, Disney+, Hulu, …).",
   "Get a free key at themoviedb.org": "Получить бесплатный ключ на themoviedb.org",
   "v3 API key": "Ключ API v3",
   "Skip if you'd rather just use Cinemeta. Harbor still works, you'll just see fewer rails.":
