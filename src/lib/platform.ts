@@ -63,12 +63,20 @@ export function isWebOsTv(): boolean {
   );
 }
 
+export function isWebTvBuild(): boolean {
+  return (
+    isWebOsTv() ||
+    (typeof document !== "undefined" &&
+      document.documentElement?.dataset?.harborTizen !== undefined)
+  );
+}
+
 export function isTvDevice(): boolean {
-  return isWebOsTv() || isAndroidTv();
+  return isWebTvBuild() || isAndroidTv();
 }
 
 export function isTvBuild(): boolean {
-  return isWebOsTv() || isAndroidTvBuild();
+  return isWebTvBuild() || isAndroidTvBuild();
 }
 
 export function isAndroidTvBuild(): boolean {

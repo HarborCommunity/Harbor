@@ -52,7 +52,7 @@ export async function readMusicGif(id: string): Promise<StoredMusicGif | undefin
 export function decodeGifFile(blob: Blob): Promise<MusicGifFrames> {
   return new Promise((resolve, reject) => {
     const worker =
-      import.meta.env.MODE === "webos"
+      import.meta.env.MODE === "webos" || import.meta.env.MODE === "tizen"
         ? new Worker(new URL("./gif-decoder.worker.ts", import.meta.url))
         : new Worker(new URL("./gif-decoder.worker.ts", import.meta.url), { type: "module" });
     const finish = () => {

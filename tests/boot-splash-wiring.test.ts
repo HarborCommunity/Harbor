@@ -110,18 +110,18 @@ test("main.tsx hands the splash over when Home is ready, instead of ending it it
     // The next start's colors are read from what Home paints, once it is ready.
     assert.equal(initializer(options.get("rememberColors"))?.getText(), "rememberHomeColors");
   }
-  const webOs = descendants(root).find(
+  const webTv = descendants(root).find(
     (node): node is ts.IfStatement =>
-      ts.isIfStatement(node) && node.expression.getText() === "isWebOsTv()",
+      ts.isIfStatement(node) && node.expression.getText() === "isWebTvBuild()",
   );
-  assert.ok(webOs);
+  assert.ok(webTv);
   assert.equal(callsTo(root, "revealRoot").length, 1);
-  assert.equal(callsTo(webOs.thenStatement, "revealRoot").length, 1);
-  const [wait] = callsTo(webOs.thenStatement, "waitForWebOsHome");
+  assert.equal(callsTo(webTv.thenStatement, "revealRoot").length, 1);
+  const [wait] = callsTo(webTv.thenStatement, "waitForWebOsHome");
   // The logo flies into Big Picture's own, or today's fade runs when it cannot.
   assert.equal(wait.arguments[0].getText(), "() => leaveWebOsSplash(dismissBootSplash)");
   assert.ok(wait.parent.getText().startsWith("stopWaiting = "));
-  assert.ok(descendants(webOs.thenStatement).some(ts.isReturnStatement));
+  assert.ok(descendants(webTv.thenStatement).some(ts.isReturnStatement));
   const [stop] = callsTo(root, "stopWaiting");
   assert.ok(ancestors(stop).some(ts.isReturnStatement));
   assert.equal(callsTo(root, "dismissBootSplash").length, 0, "nor fades the splash itself");

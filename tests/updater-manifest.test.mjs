@@ -132,16 +132,18 @@ test("the download table lists the phone and TV apps beside the desktop files", 
       "Harbor-1.0.5-tv-armeabi-v7a.apk",
       "Harbor_1.0.5_beta_macos-intel-x64.dmg",
       "app.harbor.tv_1.0.5_all.ipk",
+      "Harbor-1.0.5-tizen-unsigned.wgt",
       "latest.json",
     ],
     { encoding: "utf8" },
   );
+  assert.match(table, /Unsigned WGT.*tizen-unsigned\.wgt\).*\/blob\/v1\.0\.5\/docs\/tizen\.md\)/);
   assert.deepEqual(
     table
       .trim()
       .split("\n")
       .slice(2)
-      .map((row) => [row.split("|")[1].trim(), row.match(/\/([^/]+)\) \|$/)[1]]),
+      .map((row) => [row.split("|")[1].trim(), row.match(/\/download\/[^/]+\/([^/)]+)\)/)[1]]),
     [
       ["macOS (Intel)", "Harbor_1.0.5_beta_macos-intel-x64.dmg"],
       ["Linux (x86_64)", "Harbor_1.0.5_x86_64.flatpak"],
@@ -150,6 +152,7 @@ test("the download table lists the phone and TV apps beside the desktop files", 
       ["Android phone", "Harbor-1.0.5-phone-arm64.apk"],
       ["Android TV (ARMv7)", "Harbor-1.0.5-tv-armeabi-v7a.apk"],
       ["LG TV (webOS 22 or newer)", "app.harbor.tv_1.0.5_all.ipk"],
+      ["Samsung TV (Tizen 7+, experimental)", "Harbor-1.0.5-tizen-unsigned.wgt"],
     ],
   );
 });

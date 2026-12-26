@@ -1,4 +1,4 @@
-import { isAndroid, isWebOsTv } from "@/lib/platform";
+import { isAndroid, isWebTvBuild } from "@/lib/platform";
 import { useTvField } from "@/lib/use-tv-field";
 import { BP_ROW_FLUSH } from "./bp-step-parts";
 import { Eye, EyeOff } from "lucide-react";
@@ -38,7 +38,7 @@ export function BpOnboardField({
   onSubmit?: () => void;
   active?: boolean;
 }) {
-  const field = useTvField(isAndroid() || isWebOsTv());
+  const field = useTvField(isAndroid() || isWebTvBuild());
 
   const t = useBpT();
   const masked = !!secret && !revealed;

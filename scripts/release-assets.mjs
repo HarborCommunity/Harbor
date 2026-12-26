@@ -21,11 +21,16 @@ const ROWS = [
   ["Android TV (ARMv7)", "APK", /-tv-armeabi-v7a\.apk$/],
   ["Android TV (ARM64)", "APK", /-tv-arm64\.apk$/],
   ["LG TV (webOS 22 or newer)", "IPK", /^app\.harbor\.tv_.+_all\.ipk$/],
+  ["Samsung TV (Tizen 7+, experimental)", "Unsigned WGT", /^Harbor-.+-tizen-unsigned\.wgt$/],
 ];
 
 const lines = ["| Platform | Download |", "| --- | --- |"];
 for (const [platform, label, re] of ROWS) {
   const file = names.find((name) => re.test(name));
-  if (file) lines.push(`| ${platform} | [${label}](${base}/${encodeURIComponent(file)}) |`);
+  if (!file) continue;
+  const signing = file.endsWith("-tizen-unsigned.wgt")
+    ? ` · [Sign for your TV](https://github.com/${repo}/blob/${encodeURIComponent(tag)}/docs/tizen.md)`
+    : "";
+  lines.push(`| ${platform} | [${label}](${base}/${encodeURIComponent(file)})${signing} |`);
 }
 console.log(lines.join("\n"));

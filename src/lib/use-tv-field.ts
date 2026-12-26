@@ -1,5 +1,5 @@
 import { useRef, useState, type KeyboardEvent } from "react";
-import { isTvDevice, isWebOsTv } from "@/lib/platform";
+import { isTvDevice, isWebTvBuild } from "@/lib/platform";
 
 /**
  * Holds a text field read-only on a TV until OK is pressed. Both TV systems open their own
@@ -16,8 +16,8 @@ export function useTvField(tv = isTvDevice()) {
     setArmed(true);
     arming.current = true;
     requestAnimationFrame(() => {
-      // LG only opens the keyboard on a fresh focus.
-      if (isWebOsTv()) input.blur();
+      // Some TV browsers only open the keyboard on a fresh focus.
+      if (isWebTvBuild()) input.blur();
       input.focus({ preventScroll: true });
       arming.current = false;
     });

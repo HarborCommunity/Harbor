@@ -24,7 +24,7 @@ import type { HomeRow } from "@/views/home/home-types";
 import { SFX } from "@/lib/sfx";
 import { useView, type PlayEpisode } from "@/lib/view";
 import { useActiveKid } from "@/lib/profiles";
-import { isTvDevice, isWebOsTv, isTvBuild } from "@/lib/platform";
+import { isTvDevice, isWebTvBuild, isTvBuild } from "@/lib/platform";
 import {
   exitBigPicture,
   getBigPictureState,
@@ -318,7 +318,7 @@ function BigPictureBody({ state }: { state: ReturnType<typeof useBigPicture> }) 
     return out;
   }, [rows]);
   // webOS plays the poster wall during bundle loading.
-  const intro = useBpIntro(active && !isWebOsTv(), !loading && rows.length > 0);
+  const intro = useBpIntro(active && !isWebTvBuild(), !loading && rows.length > 0);
   const introUp = intro !== "done";
   useEffect(() => {
     bpIntroPoolSave(introPool.map((m) => m.poster).filter((p): p is string => !!p));

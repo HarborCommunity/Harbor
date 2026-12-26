@@ -26,7 +26,7 @@ export async function prepareSportsChannels(
   try {
     if (typeof Worker !== "undefined")
       worker =
-        import.meta.env.MODE === "webos"
+        import.meta.env.MODE === "webos" || import.meta.env.MODE === "tizen"
           ? new Worker(new URL("./channel-index.worker.ts", import.meta.url))
           : new Worker(new URL("./channel-index.worker.ts", import.meta.url), { type: "module" });
   } catch {
