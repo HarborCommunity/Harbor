@@ -459,9 +459,7 @@ test("the row of the Discovery Queue centres its tile and leaves the page where 
   };
   element.scrollBy = ((to: ScrollToOptions) => rowMoves.push(to.left)) as typeof element.scrollBy;
   ctx.mock.method(element, "getBoundingClientRect", function (this: Element) {
-    return this.hasAttribute("data-active")
-      ? { left: 500, width: 200 }
-      : { left: 100, width: 400 };
+    return this.hasAttribute("data-active") ? { left: 500, width: 200 } : { left: 100, width: 400 };
   });
   await render(<QueueView />, "en");
   assert.equal(pageMoves.length, 0);

@@ -192,7 +192,10 @@ export function QueueView() {
   }, [onNext, onPrev, rtl]);
 
   return (
-    <main ref={rootRef} className="harbor-queue-page min-w-0 flex-1 overflow-x-hidden overflow-y-auto pb-12 pt-20">
+    <main
+      ref={rootRef}
+      className="harbor-queue-page min-w-0 flex-1 overflow-x-hidden overflow-y-auto pb-12 pt-20"
+    >
       <div className="mx-auto flex h-full min-w-0 max-w-[1180px] flex-col gap-5 px-6 sm:px-12">
         <header className="harbor-queue-head flex shrink-0 items-baseline gap-3">
           <h1 className="font-display text-[20px] font-medium tracking-tight text-ink">
