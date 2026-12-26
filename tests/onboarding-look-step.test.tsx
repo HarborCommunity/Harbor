@@ -137,6 +137,7 @@ test("a walkthrough that is replayed starts from the look that is on by then", (
     const own = { ...settings.theme, preset: "custom" as const, customColors };
     await act(() => update({ theme: own }));
     await act(() => replay());
+    assert.equal(step(), "splash", "from its beginning");
     await settle(2700);
     await settle();
     await walkTo("look");
