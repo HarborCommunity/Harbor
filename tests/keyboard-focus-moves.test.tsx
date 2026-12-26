@@ -1404,3 +1404,24 @@ test("the keys start on what is just fading in, but not on what is not to be see
   );
   assert.equal(press("ArrowDown"), "fades");
 });
+
+for (const line of [430, 760])
+  test(`the keys leave the hero for a card that floats beside it, at ${line} px`, async () => {
+    await show(
+      <main data-at="0 0 1600 1000">
+        <section data-tv-hero-zone="" data-at="80 100 1400 400">
+          <button id="play" data-at="100 430 120 48" />
+          <button id="save" data-at="240 430 120 48" />
+        </section>
+        <aside data-at="1200 400 360 400">
+          <button id="no" data-at={`1300 ${line} 100 44`} />
+          <button id="yes" data-at={`1420 ${line} 100 44`} />
+        </aside>
+      </main>,
+    );
+    document.getElementById("play")!.focus();
+    const seen = ["ArrowRight", "ArrowRight", "ArrowRight", "ArrowLeft", "ArrowLeft"].map((key) =>
+      press(key),
+    );
+    assert.deepEqual(seen, ["save", "no", "yes", "no", "save"]);
+  });

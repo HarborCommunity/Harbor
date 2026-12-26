@@ -609,6 +609,8 @@ export const SETTING_SCOPES: Record<keyof Settings, SettingScope> = {
   sidebarCollapsed: "platform",
   harborMenuPinned: "platform",
   harborMenuKnown: "device",
+  newLookAnswered: "platform",
+  lookBeforeTrying: "device",
   showQuickGameLibrary: "platform",
   gamesOpenInLibrary: "platform",
   wrappedButton: "platform",

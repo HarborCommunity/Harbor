@@ -1655,14 +1655,16 @@ function moveFocusInPage(dir: Dir, wrap: boolean, cacheGeometry = false): void {
       return;
     }
     if (rowIsLoading(active, horizontalDir)) return;
-    if (!hasHorizontalNeighborInRow(active, horizontalDir, visible())) {
+    // Below, a neighbour is only looked for in the same zone: a card beside the hero is none.
+    if (!hasHorizontalNeighborInRow(active, horizontalDir, inZone(zoneOf(active)))) {
       const box = sideBoxOf(active);
       const that = visible().filter((el) =>
         isTargetInHorizontalDirection(active, el, horizontalDir),
       );
       const besideBox = box
         ? that.filter(
-            (el) => zoneOf(el) === "content" && !box.contains(el) && standsBeside(box, el),
+            (el) =>
+              !isInNav(el) && !isInTopChrome(el) && !box.contains(el) && standsBeside(box, el),
           )
         : that.filter((el) => {
             const other = sideBoxOf(el);

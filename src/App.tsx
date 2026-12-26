@@ -102,6 +102,7 @@ import { HoverPreview } from "@/components/hover-preview";
 import { CustomHoverCssMount } from "@/components/custom-hover-css-mount";
 import { EmbedViewportRoot } from "@/components/embed-viewport";
 import { InstallerViewportRoot } from "@/components/installer-viewport";
+import { NewLookRoot } from "@/components/new-look-root";
 import { UpdateRoot } from "@/components/update/update-root";
 import { VoyageRoot } from "@/components/voyage/voyage-root";
 import { ScreensaverRoot } from "@/components/screensaver/screensaver-root";
@@ -814,6 +815,7 @@ export function App({ onReady }: { onReady?: () => void }) {
                                                     <EmbedViewportRoot />
                                                     <InstallerViewportRoot />
                                                     <UpdateRoot />
+                                                    <NewLookRoot />
                                                     <VoyageRoot />
                                                     <ScreensaverRoot />
                                                   </HarborErrorBoundary>

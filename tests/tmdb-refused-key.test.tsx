@@ -65,7 +65,7 @@ test("only a 401 about the key itself counts", () => {
 const REFUSED = "refused";
 const GOOD = "good";
 
-function nudge(key: string, dismissed: Set<string>) {
+function nudge(key: string, dismissed: Set<string>, onboarded = true) {
   const settings = { settings: { ...DEFAULT, tmdbKey: key } };
   const page = evaluateModule("src/lib/tmdb-page-settings.ts", {
     "@/lib/settings": { useSettings: () => settings },
@@ -77,6 +77,7 @@ function nudge(key: string, dismissed: Set<string>) {
     "@/lib/i18n": { useT: () => (text: string) => text },
     "@/lib/onboarding": {
       useOnboarding: () => ({
+        onboarded,
         isDismissed: (k: string) => dismissed.has(k),
         dismiss: (k: string) => dismissed.add(k),
       }),
@@ -109,6 +110,14 @@ test("the card for a missing key and the card for a refused one are closed each 
     assert.equal(await card(REFUSED), null, "and once is enough");
     closed.clear();
     assert.equal(await card(GOOD), null);
+  });
+});
+
+test("nobody is asked for a key on the page that setup shows beside it", async () => {
+  await withDomPage(async ({ document, render }) => {
+    const Card = nudge("", new Set(), false);
+    await render(<Card />);
+    assert.equal(document.querySelectorAll("p").length, 0);
   });
 });
 

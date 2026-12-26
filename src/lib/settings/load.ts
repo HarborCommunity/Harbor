@@ -149,6 +149,12 @@ function sanitizeCustomColors(c: unknown): CustomColors | null {
   return out;
 }
 
+function sanitizeLook(id: unknown): ThemeSettings["preset"] | null {
+  if (typeof id !== "string") return null;
+  const known = id === "custom" || id.startsWith("user:") || isKnownPreset(id);
+  return known ? (id as ThemeSettings["preset"]) : null;
+}
+
 export function sanitizeTheme(t: Partial<ThemeSettings> | undefined): ThemeSettings {
   if (!t) return DEFAULT_THEME;
   const isBuiltIn =
@@ -553,6 +559,8 @@ export function parseStoredSettings(raw: string | null): {
       animePreferImdbStreams: parsed.animePreferImdbStreams !== false,
       harborMenuPinned: parsed.harborMenuPinned === true,
       harborMenuKnown: parsed.harborMenuKnown === true,
+      newLookAnswered: parsed.newLookAnswered === true,
+      lookBeforeTrying: sanitizeLook(parsed.lookBeforeTrying),
       showQuickGameLibrary: parsed.showQuickGameLibrary === true,
       topbarAppearance: sanitizeTopbarAppearance(
         parsed.topbarAppearance,

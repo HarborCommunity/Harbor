@@ -12,8 +12,9 @@ const REFUSED = "tmdb-key-refused";
 export function useTmdbNudgeShown(suppress = false, required = false): boolean {
   const { settings } = useSettings();
   const refused = useTmdbKeyRefused();
-  const { isDismissed } = useOnboarding();
-  if (suppress || (settings.tmdbKey && !refused)) return false;
+  const { onboarded, isDismissed } = useOnboarding();
+  // Setup asks for the key itself.
+  if (suppress || !onboarded || (settings.tmdbKey && !refused)) return false;
   return required || !isDismissed(refused ? REFUSED : MISSING);
 }
 
