@@ -114,7 +114,7 @@ export function TasteStep({
           ))}
         </div>
       ) : (
-        <div className="-mx-1 max-h-[46vh] overflow-y-auto px-1 py-0.5">
+        <div className="-mx-1 max-h-[46vh] overflow-y-auto px-1 py-0.5 [@media(max-height:700px)]:max-h-none">
           <div className="grid grid-cols-4 gap-2.5 sm:grid-cols-5">
             {items.map((m) => {
               const sel = selectedIds.has(m.id);
