@@ -5,6 +5,7 @@ import { JSDOM } from "jsdom";
 import { createRoot } from "react-dom/client";
 import { evaluateModule } from "./helpers/module-dom.ts";
 import * as chosenParts from "../src/lib/chosen.ts";
+import * as catalogRuns from "../src/components/catalog/catalog-runs.ts";
 
 // The numbered rows of Movies and Shows (`variant: "rank"`) and of the service pages: Harbor's
 // number card while Harbor rows are on, TopRankCard exactly as before otherwise.
@@ -25,6 +26,7 @@ const state = { harbor: true };
 // Like the real hook: kid rows (the `kids` prop) never get Harbor's cards.
 const useHarborRows = (opts) => state.harbor && !opts?.kids;
 const harborMocks = {
+  "./catalog-runs": catalogRuns,
   "@/themes/harbor/use-harbor-rows": { useHarborRows },
   "@/themes/harbor/harbor-rank-card": { HarborRankCard, HARBOR_CHART_MIN: 192 },
 };

@@ -9,7 +9,8 @@ import {
   useSyncExternalStore,
 } from "react";
 import { BackToTop } from "@/components/back-to-top";
-import { CatalogRows, MAX_PER_ROW } from "@/components/catalog/catalog-rows";
+import { CatalogRows, MAX_PER_ROW, type CatalogRow } from "@/components/catalog/catalog-rows";
+import { SectionEditBar } from "@/components/catalog/section-edit-bar";
 import { CatalogCustomizeBar } from "@/components/catalog/customize-bar";
 import { ContinueCard } from "@/components/continue-card";
 import { dismissCw, isCwDismissed, useCwDismissVersion } from "@/lib/cw-dismiss";
@@ -31,7 +32,13 @@ import {
   withoutRepeats,
   withTimeout,
 } from "@/lib/progressive-rows";
-import { hasPageRowChanges, resetPageRows, usePageRows } from "@/lib/page-rows";
+import {
+  hasPageRowChanges,
+  PAGE_HERO,
+  resetPageRows,
+  togglePageRowHidden,
+  usePageRows,
+} from "@/lib/page-rows";
 import { useTmdbPageSettings } from "@/lib/tmdb-page-settings";
 import {
   ANIME_CLOUD_ID,
@@ -347,7 +354,39 @@ export function Shows({ active = true }: { active?: boolean }) {
     ];
   }, [top10, rows, allRestRows]);
 
-  const showHero = !settled || shownHero.length > 0;
+  const pageBlocks = useMemo<CatalogRow[]>(() => {
+    if (cwItems.length === 0) return catalogRows;
+    const resume: CatalogRow = {
+      key: "continueWatching",
+      title: "Pick up where you left off",
+      metas: [],
+      node: (title) => (
+        <Row
+          title={title}
+          min={260}
+          shape="landscape"
+          scrollKey="shows:cw"
+          scrollAnchorKey={cwItems[0]?._id ?? ""}
+        >
+          {cwItems.map((it) => (
+            <ContinueCard
+              key={it._id}
+              item={it}
+              onDismiss={(item) =>
+                item.manualWatched
+                  ? dismissManualWatched(item._id, { acknowledged: true })
+                  : dismissCw(item, authKey, { acknowledged: true })
+              }
+            />
+          ))}
+        </Row>
+      ),
+    };
+    return [resume, ...catalogRows];
+  }, [cwItems, catalogRows, authKey]);
+
+  const heroHidden = pageRows.custom.hidden.includes(PAGE_HERO);
+  const showHero = !heroHidden && (!settled || shownHero.length > 0);
   return (
     <main
       data-catalog-page
@@ -371,33 +410,19 @@ export function Shows({ active = true }: { active?: boolean }) {
               />
             </div>
           </div>
+          {pageRows.editMode && (
+            <SectionEditBar
+              name={t("Featured hero")}
+              hidden={heroHidden}
+              onToggle={() => pageRows.persist(togglePageRowHidden(pageRows.custom, PAGE_HERO))}
+            />
+          )}
           {!settings.tmdbKey && <TmdbNudge />}
           {settled && failed && (
             <NothingCame title={t("Couldn't load shows")} onRetry={() => setReload((n) => n + 1)} />
           )}
-          {cwItems.length > 0 && (
-            <Row
-              title={t("Pick up where you left off")}
-              min={260}
-              shape="landscape"
-              scrollKey="shows:cw"
-              scrollAnchorKey={cwItems[0]?._id ?? ""}
-            >
-              {cwItems.map((it) => (
-                <ContinueCard
-                  key={it._id}
-                  item={it}
-                  onDismiss={(item) =>
-                    item.manualWatched
-                      ? dismissManualWatched(item._id, { acknowledged: true })
-                      : dismissCw(item, authKey, { acknowledged: true })
-                  }
-                />
-              ))}
-            </Row>
-          )}
           <CatalogRows
-            rows={catalogRows}
+            rows={pageBlocks}
             editMode={pageRows.editMode}
             custom={pageRows.custom}
             onPersist={pageRows.persist}

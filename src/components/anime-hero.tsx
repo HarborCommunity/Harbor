@@ -50,13 +50,16 @@ export function AnimeHero({
   slides,
   topPicks,
   picksEnded,
+  picksTitle,
   trendingSource,
   topBleed = true,
 }: {
   slides: Meta[];
-  topPicks: Meta[];
+  /** Null once the row has been moved out of the banner. */
+  topPicks: Meta[] | null;
   /** What is missing from the picks now does not come. */
   picksEnded: boolean;
+  picksTitle: string;
   trendingSource: (meta: Meta) => string;
   topBleed?: boolean;
 }) {
@@ -73,7 +76,7 @@ export function AnimeHero({
   const [savedTick, setSavedTick] = useState(0);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const n = slides.length;
-  const showPicks = topPicks.length > 0 || !picksEnded;
+  const showPicks = !!topPicks && (topPicks.length > 0 || !picksEnded);
   const windowIdx = useMemo(() => heroSlideIndices(n, active, isTvBuild() ? 1 : 3), [active, n]);
   const windowSlides = useMemo(() => windowIdx.map((i) => slides[i]), [slides, windowIdx]);
   const logos = useHeroLogos(windowSlides, settings);
@@ -293,7 +296,7 @@ export function AnimeHero({
                   : undefined
               }
             >
-              {t("Top Picks for You")}
+              {picksTitle}
             </h2>
           )}
           <div data-harbor-over-art className="ms-auto flex flex-col items-end gap-2.5">
@@ -306,11 +309,11 @@ export function AnimeHero({
             )}
           </div>
         </div>
-        {topPicks.length > 0 ? (
+        {!topPicks ? null : topPicks.length > 0 ? (
           <FeedShelf
             hero
             spotlight={spotlight}
-            shelf={{ id: "topPicks", title: t("Top Picks for You") }}
+            shelf={{ id: "topPicks", title: picksTitle }}
             items={topPicks}
             scrollKey="anime:topPicks"
           />
@@ -335,7 +338,7 @@ function PicksSkeleton() {
   );
 }
 
-export function AnimeHeroSkeleton() {
+export function AnimeHeroSkeleton({ picks = true }: { picks?: boolean }) {
   return (
     <section className="relative -mx-12 -mt-28" aria-hidden>
       <div className="absolute inset-0 z-0 overflow-hidden">
@@ -366,11 +369,11 @@ export function AnimeHeroSkeleton() {
         </div>
       </div>
       <div className="relative z-10 flex flex-col gap-5 px-12 pb-12">
-        {/* The heading's line holds the badges and the dots too. */}
+        {/* The heading's line holds the badges and the dots too, so it is there without the picks. */}
         <div className="flex h-[74px] items-end">
-          <div className="h-5 w-44 animate-pulse rounded-full bg-elevated/45" />
+          {picks && <div className="h-5 w-44 animate-pulse rounded-full bg-elevated/45" />}
         </div>
-        <PicksSkeleton />
+        {picks && <PicksSkeleton />}
       </div>
     </section>
   );

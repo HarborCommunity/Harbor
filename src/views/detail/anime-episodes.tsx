@@ -30,6 +30,7 @@ import { type FranchiseEntry } from "@/lib/providers/anime-detail";
 import type { KitsuEpisode } from "@/lib/providers/kitsu";
 import { isUpcomingDate } from "@/lib/dates";
 import { airedOnly } from "@/lib/aired";
+import { setShownSeason } from "@/lib/season-poster-registry";
 import { useSettings } from "@/lib/settings";
 import { effectiveOrderProvider, tvdbPanelEnabled } from "@/lib/settings/episode-order";
 import { useView } from "@/lib/view";
@@ -155,6 +156,7 @@ export const AnimeEpisodes = memo(function AnimeEpisodes({
   seasonPosters,
   onSeasonArt,
   onCanonicalEntry,
+  onSeasonPosters,
   onHeatmapRatings,
   heatmapJump,
 }: {
@@ -174,6 +176,7 @@ export const AnimeEpisodes = memo(function AnimeEpisodes({
   seasonPosters?: Record<number, string>;
   onSeasonArt?: (sel: SeasonArtSelection | null) => void;
   onCanonicalEntry?: (entryId: string | null, requiresSeasonOwner: boolean) => void;
+  onSeasonPosters?: (posters: Record<number, string> | undefined) => void;
   /** Share already-resolved Harbor IMDb ratings with the detail heatmap. */
   onHeatmapRatings?: (ratings: ReadonlyMap<string, number>) => void;
   /** A request from the episode heatmap to bring one episode into view. */
@@ -401,6 +404,10 @@ export const AnimeEpisodes = memo(function AnimeEpisodes({
     effectiveOrder?.visibleEpisodes,
     episodes,
   ]);
+  const pageSeason = tvdbActiveSeason?.seasonNumber ?? seasonHint;
+  useEffect(() => {
+    if (pageSeason != null) setShownSeason(meta.id, pageSeason);
+  }, [meta.id, pageSeason]);
   const premiereEntry = useMemo(() => {
     if (
       tvdbPanel.panel?.activeType !== "aired" ||
@@ -1237,6 +1244,7 @@ export const AnimeEpisodes = memo(function AnimeEpisodes({
           background={meta.background}
           activeKey={tvdbPanel.panel?.activeKey ?? franchiseActiveKey ?? explorerPicker.activeKey}
           onSelect={tvdbPanel.panel ? pickTvdbSeason : pickSeason}
+          onSeasonPosters={onSeasonPosters}
         />
       )}
       <div data-scroll-anchor="detail-episodes" className="flex flex-col gap-4">

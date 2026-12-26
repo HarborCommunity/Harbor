@@ -2412,7 +2412,7 @@ export default {
   "Open links on": "Apri link su",
   "The site that the card's title and episode buttons open.":
     "Il sito che si apre con i pulsanti del titolo e dell’episodio sulla scheda.",
-  "Harbor website button": "Pulsante del sito di Harbor",
+  "Get Harbor button": "Pulsante Scarica Harbor",
   "Add a button that opens the Harbor website.":
     "Aggiungi un pulsante per aprire il sito di Harbor.",
   "Wishlist note": "Nota sulla lista dei desideri",

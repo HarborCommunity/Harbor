@@ -1890,7 +1890,7 @@ export default {
   "Open links on": "فتح الروابط على",
   "The site that the card's title and episode buttons open.":
     "الموقع الذي يفتحه زرّا العمل والحلقة في البطاقة.",
-  "Harbor website button": "زر موقع Harbor",
+  "Get Harbor button": "زر «احصل على Harbor»",
   "Add a button that opens the Harbor website.": "إضافة زر يفتح موقع Harbor.",
   "Wishlist note": "ملاحظة قائمة الأمنيات",
   "Add 'On your wishlist' to the card when the title you browse is on your watchlist.":

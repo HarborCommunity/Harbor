@@ -2227,7 +2227,7 @@ export default {
   "Open links on": "链接目标网站",
   "The site that the card's title and episode buttons open.":
     "点击卡片上的作品和单集按钮时打开的网站。",
-  "Harbor website button": "Harbor 网站按钮",
+  "Get Harbor button": "“获取 Harbor”按钮",
   "Add a button that opens the Harbor website.": "添加打开 Harbor 网站的按钮。",
   "Wishlist note": "心愿单提示",
   "Add 'On your wishlist' to the card when the title you browse is on your watchlist.":

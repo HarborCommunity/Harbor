@@ -716,6 +716,9 @@ const settingsRefinements: Record<string, string> = {
   "Unknown sizes still match. Leave blank or enter 0 for any.":
     "Los tamaños desconocidos se siguen aceptando. Déjalo vacío o introduce 0 para aceptar cualquiera.",
   "Unrecognized file.": "Archivo no reconocido.",
+  "Translate missing text": "Traducir los textos que faltan",
+  "When TMDB has no translation, machine-translate titles and descriptions into the language above. Harbor sends that text to your AI Search provider, or to Google Translate without a key.":
+    "Cuando TMDB no tiene traducción, traduce automáticamente los títulos y las descripciones al idioma de arriba. Harbor envía ese texto a tu proveedor de búsqueda con IA o, sin clave, al Traductor de Google.",
   "Untranslated text stays in English. Choose a language, then select Apply and reload.":
     "El texto sin traducir permanece en inglés. Elige un idioma y selecciona Aplicar y recargar.",
   "Unwatched episodes": "Episodios no vistos",
@@ -918,8 +921,8 @@ const settingsRefinements: Record<string, string> = {
   "Open Harbor's error page with a sample error, to check how it looks.":
     "Abre la página de error de Harbor con un error de ejemplo para ver cómo se ve.",
   "Jump through video 0-9": "Saltar por el vídeo 0-9",
-  "Press 0-9 to jump to that tenth of the video (0 is the start, 5 the middle). When changing it, press any digit with the modifier you want, or Delete to turn it off.":
-    "Pulsa 0-9 para saltar a esa décima parte del vídeo (0 es el inicio, 5 la mitad). Para cambiarlo, pulsa cualquier dígito con el modificador que quieras, o Supr para desactivarlo.",
+  "Press 0-9 to jump to that tenth of the video (0 is the start, 5 the middle). When changing it, press any digit with the modifier you want.":
+    "Pulsa 0-9 para saltar a esa décima parte del vídeo (0 es el inicio, 5 la mitad). Para cambiarlo, pulsa cualquier dígito con el modificador que quieras.",
   "Write a chat message": "Escribir un mensaje de chat",
   "Open the watch-party chat box (in a Together room).":
     "Abre el cuadro de chat de la sesión compartida (en una sala Together).",

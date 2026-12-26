@@ -2361,7 +2361,7 @@ export default {
   "Open links on": "Открывать ссылки на",
   "The site that the card's title and episode buttons open.":
     "Сайт, на который ведут кнопки произведения и серии на карточке.",
-  "Harbor website button": "Кнопка сайта Harbor",
+  "Get Harbor button": "Кнопка «Скачать Harbor»",
   "Add a button that opens the Harbor website.": "Добавить кнопку для перехода на сайт Harbor.",
   "Wishlist note": "Отметка о списке желаний",
   "Add 'On your wishlist' to the card when the title you browse is on your watchlist.":

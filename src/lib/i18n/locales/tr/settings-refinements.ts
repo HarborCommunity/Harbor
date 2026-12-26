@@ -713,6 +713,9 @@ const settingsRefinements: Record<string, string> = {
   "Unknown sizes still match. Leave blank or enter 0 for any.":
     "Boyutu bilinmeyenler de eşleşir. Herhangi bir boyut için boş bırakın veya 0 girin.",
   "Unrecognized file.": "Dosya tanınmıyor.",
+  "Translate missing text": "Eksik metinleri çevir",
+  "When TMDB has no translation, machine-translate titles and descriptions into the language above. Harbor sends that text to your AI Search provider, or to Google Translate without a key.":
+    "TMDB’de çeviri yoksa başlıklar ve açıklamalar yukarıdaki dile makineyle çevrilir. Harbor bu metni yapay zekâ arama sağlayıcınıza, anahtar yoksa Google Çeviri’ye gönderir.",
   "Untranslated text stays in English. Choose a language, then select Apply and reload.":
     "Çevrilmemiş metinler İngilizce kalır. Bir dil seçin, ardından Uygula ve yeniden yükle'yi seçin.",
   "Unwatched episodes": "İzlenmemiş bölümler",
@@ -913,8 +916,8 @@ const settingsRefinements: Record<string, string> = {
   "Open Harbor's error page with a sample error, to check how it looks.":
     "Görünümünü kontrol etmek için Harbor’ın hata sayfasını örnek bir hatayla açar.",
   "Jump through video 0-9": "Videoda atla 0-9",
-  "Press 0-9 to jump to that tenth of the video (0 is the start, 5 the middle). When changing it, press any digit with the modifier you want, or Delete to turn it off.":
-    "Videonun o onda birine atlamak için 0-9’a basın (0 başlangıç, 5 orta). Değiştirmek için istediğiniz değiştiriciyle herhangi bir rakama basın ya da kapatmak için Delete’e basın.",
+  "Press 0-9 to jump to that tenth of the video (0 is the start, 5 the middle). When changing it, press any digit with the modifier you want.":
+    "Videonun o onda birine atlamak için 0-9’a basın (0 başlangıç, 5 orta). Değiştirmek için istediğiniz değiştiriciyle herhangi bir rakama basın.",
   "Write a chat message": "Sohbet mesajı yaz",
   "Open the watch-party chat box (in a Together room).":
     "Birlikte izleme sohbet kutusunu açar (Together odasında).",

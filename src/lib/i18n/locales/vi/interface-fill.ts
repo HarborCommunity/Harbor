@@ -2366,7 +2366,7 @@ export default {
   "Open links on": "Mở liên kết trên",
   "The site that the card's title and episode buttons open.":
     "Trang web sẽ mở khi nhấn nút nội dung hoặc nút tập trên thẻ.",
-  "Harbor website button": "Nút trang web Harbor",
+  "Get Harbor button": "Nút Tải Harbor",
   "Add a button that opens the Harbor website.": "Thêm nút mở trang web Harbor.",
   "Wishlist note": "Ghi chú danh sách mong muốn",
   "Add 'On your wishlist' to the card when the title you browse is on your watchlist.":

@@ -308,9 +308,6 @@ export function subscribeInstalledAddons(onChange: () => void): () => void {
 
 /** Said here, so that no page misses it whichever button brought or removed an add-on. */
 function tellAddonChange(id: string, installed?: boolean): void {
-  if (isNuvioProviderActive()) {
-    window.dispatchEvent(new CustomEvent("harbor:nuvio-addons-changed"));
-  }
   window.dispatchEvent(new CustomEvent("harbor:addons-changed", { detail: { id, installed } }));
 }
 
@@ -384,10 +381,10 @@ export function setAddonEnabled(transportUrl: string, enabled: boolean): void {
 
   if (isNuvioProviderActive()) {
     void inTurn(async () => {
-      const { resolveEffectiveNuvioAddonSlot, switchNuvioAddon } =
+      const { resolveEffectiveNuvioAddonSlot, switchNuvioAddon, announceNuvioAddonsChanged } =
         await import("@/lib/nuvio/nuvio-sync");
       await switchNuvioAddon(resolveEffectiveNuvioAddonSlot(), transportUrl, enabled);
-      window.dispatchEvent(new CustomEvent("harbor:nuvio-addons-changed"));
+      announceNuvioAddonsChanged();
     }).catch(() => {});
   }
 }
@@ -568,12 +565,13 @@ export async function installAddon(id: string, transportUrl: string): Promise<Ad
   saveInstalled(next);
   const addon: Addon = { manifest, transportUrl };
   if (isNuvioProviderActive()) {
-    const { resolveEffectiveNuvioAddonSlot, addAddonToNuvio } =
+    const { resolveEffectiveNuvioAddonSlot, addAddonToNuvio, announceNuvioAddonsChanged } =
       await import("@/lib/nuvio/nuvio-sync");
     const slot = resolveEffectiveNuvioAddonSlot();
     const name = manifest.name || canonicalId;
     const item = { url: transportUrl, name, replaces: replacedUrls, manifest };
     await inTurn(() => addAddonToNuvio(slot, item));
+    announceNuvioAddonsChanged();
   } else {
     await pushToStremio(addon, "install", replacedUrls);
   }
@@ -617,13 +615,14 @@ export async function installFromUrl(
   const addon: Addon = { manifest, transportUrl: parsed.url };
   let synced = false;
   if (isNuvioProviderActive()) {
-    const { resolveEffectiveNuvioAddonSlot, addAddonToNuvio } =
+    const { resolveEffectiveNuvioAddonSlot, addAddonToNuvio, announceNuvioAddonsChanged } =
       await import("@/lib/nuvio/nuvio-sync");
     const slot = resolveEffectiveNuvioAddonSlot();
     // One that was added on another device is not among those installed here.
     const replaces = replaceUrl ? [...replacedUrls, replaceUrl] : replacedUrls;
     const item = { url: parsed.url, name: manifest.name || id, replaces, manifest };
     synced = await inTurn(() => addAddonToNuvio(slot, item));
+    announceNuvioAddonsChanged();
   } else {
     synced = await pushToStremio(addon, "install", replacedUrls);
   }
@@ -669,6 +668,7 @@ export async function uninstallAddon(id: string, transportUrl?: string): Promise
     !authKey || removeFromStremio(authKey, id, transportUrl),
   ]);
   const gone = answers.every(Boolean);
+  if (nuvio) (await import("@/lib/nuvio/nuvio-sync")).announceNuvioAddonsChanged();
   tellAddonChange(id, gone ? false : undefined);
   if (!gone) throw new Error("The account still has the add-on.");
 }

@@ -2397,7 +2397,7 @@ export default {
   "Open links on": "Otwieraj linki w",
   "The site that the card's title and episode buttons open.":
     "Serwis otwierany przyciskami tytułu i odcinka na karcie.",
-  "Harbor website button": "Przycisk strony Harbor",
+  "Get Harbor button": "Przycisk Pobierz Harbor",
   "Add a button that opens the Harbor website.": "Dodaj przycisk otwierający stronę Harbor.",
   "Wishlist note": "Informacja o liście życzeń",
   "Add 'On your wishlist' to the card when the title you browse is on your watchlist.":

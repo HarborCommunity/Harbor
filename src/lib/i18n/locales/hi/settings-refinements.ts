@@ -687,6 +687,9 @@ const settingsRefinements: Record<string, string> = {
   "Unknown sizes still match. Leave blank or enter 0 for any.":
     "अज्ञात आकार वाली स्ट्रीम भी मेल खाती हैं। कोई सीमा न रखने के लिए खाली छोड़ें या 0 दर्ज करें।",
   "Unrecognized file.": "फ़ाइल पहचानी नहीं गई।",
+  "Translate missing text": "अनुपलब्ध टेक्स्ट का अनुवाद करें",
+  "When TMDB has no translation, machine-translate titles and descriptions into the language above. Harbor sends that text to your AI Search provider, or to Google Translate without a key.":
+    "जब TMDB पर अनुवाद न हो, तो शीर्षक और विवरण ऊपर चुनी गई भाषा में मशीन से अनुवादित होते हैं। Harbor यह टेक्स्ट आपके AI खोज प्रदाता को भेजता है, या कुंजी न होने पर Google अनुवाद को।",
   "Untranslated text stays in English. Choose a language, then select Apply and reload.":
     "अनूदित न हुआ टेक्स्ट अंग्रेज़ी में रहेगा। भाषा चुनें, फिर लागू करें और रीलोड करें चुनें।",
   "Unwatched episodes": "न देखे गए एपिसोड",
@@ -877,8 +880,8 @@ const settingsRefinements: Record<string, string> = {
   "Open Harbor's error page with a sample error, to check how it looks.":
     "Harbor का त्रुटि पेज एक नमूना त्रुटि के साथ खोलें, ताकि उसका रूप जाँच सकें।",
   "Jump through video 0-9": "वीडियो में जाएँ 0-9",
-  "Press 0-9 to jump to that tenth of the video (0 is the start, 5 the middle). When changing it, press any digit with the modifier you want, or Delete to turn it off.":
-    "वीडियो के उस दसवें हिस्से पर जाने के लिए 0-9 दबाएँ (0 शुरुआत है, 5 बीच)। बदलने के लिए, अपने चुने मॉडिफ़ायर के साथ कोई अंक दबाएँ, या बंद करने के लिए Delete दबाएँ।",
+  "Press 0-9 to jump to that tenth of the video (0 is the start, 5 the middle). When changing it, press any digit with the modifier you want.":
+    "वीडियो के उस दसवें हिस्से पर जाने के लिए 0-9 दबाएँ (0 शुरुआत है, 5 बीच)। बदलने के लिए, अपने चुने मॉडिफ़ायर के साथ कोई अंक दबाएँ।",
   "Write a chat message": "चैट संदेश लिखें",
   "Open the watch-party chat box (in a Together room).":
     "वॉच-पार्टी का चैट बॉक्स खोलें (Together रूम में)।",

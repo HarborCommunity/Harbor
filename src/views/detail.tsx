@@ -52,6 +52,7 @@ import { addonBasesForOrigin, fetchAddonMeta, gatherCatalogAddons } from "@/lib/
 import { useCapstanDetail } from "@/lib/streams/plugins/extension/detail-hook";
 import { isCapstanId, titlesAgree } from "@/lib/streams/plugins/extension/detail";
 import { resolveMeta } from "@/lib/meta-resource";
+import { registerSeasonPosters } from "@/lib/season-poster-registry";
 import { useMetadataSourceValues } from "@/hooks/use-metadata-source-values";
 import { useEpisodeSource } from "@/hooks/use-episode-source";
 import { useMdblistScores } from "@/lib/providers/mdblist";
@@ -491,6 +492,23 @@ function DetailContent({
     openManga,
     metaHasSeasonScroll,
   } = useView();
+  const detailSeasonPosters = sourceText.seasonPosters ?? detail?.seasonPosters;
+  const seasonPosterIds = useMemo(
+    () => [
+      meta.id,
+      detail?.imdbId ?? undefined,
+      detail?.tmdbTvId ? `tmdb:tv:${detail.tmdbTvId}` : undefined,
+    ],
+    [meta.id, detail?.imdbId, detail?.tmdbTvId],
+  );
+  const handleSeasonPosters = useCallback(
+    (posters: Record<number, string> | undefined) =>
+      registerSeasonPosters(seasonPosterIds, posters),
+    [seasonPosterIds],
+  );
+  useEffect(() => {
+    registerSeasonPosters(seasonPosterIds, detailSeasonPosters, { fill: true });
+  }, [seasonPosterIds, detailSeasonPosters]);
   const playerOpen = !!player;
   useTvdbCastFallback(meta, detail, detectedKitsu, setDetail);
   const { snapshot: roomSnapshot, claimHost } = useTogether();
@@ -2087,6 +2105,7 @@ function DetailContent({
       type: capstanMeta ? capstanMeta.kind : meta.type,
       logo,
       background: backdrop,
+      seasonPosters: detailSeasonPosters ?? meta.seasonPosters,
       originalLanguage: detail?.originalLanguage || meta.originalLanguage,
       releaseDate: detail?.releaseDate ?? meta.releaseDate,
       releaseInfo: detail?.year ?? meta.releaseInfo ?? cinemetaFull?.releaseInfo,
@@ -2108,6 +2127,7 @@ function DetailContent({
       cinemetaFull?.releaseInfo,
       cinemetaFull?.behaviorHints,
       episodeVideos,
+      detailSeasonPosters,
     ],
   );
 
@@ -3384,6 +3404,7 @@ function DetailContent({
                 }
                 onSeasonArt={handleSeasonArt}
                 onCanonicalEntry={onSeasonCanonicalEntry}
+                onSeasonPosters={handleSeasonPosters}
                 localizedOverview={localizedAnimeOverview}
                 seasonOverviews={detail?.seasonOverviews}
                 tmdbTvId={detail?.tmdbTvId}
@@ -3439,6 +3460,7 @@ function DetailContent({
               resumeEpisode={lastPlay?.episode}
               seasonOverviewsBySource={sourceText.seasonOverviewsBySource}
               synopsisOrder={sourceText.chains?.seasonSynopsis}
+              onSeasonPosters={handleSeasonPosters}
               orderProviderOverride={
                 episodeSource?.kind === "tvdb"
                   ? "tvdb"
@@ -3480,6 +3502,7 @@ function DetailContent({
                 seasonOverviewsBySource={sourceText.seasonOverviewsBySource}
                 synopsisOrder={sourceText.chains?.seasonSynopsis}
                 onSeasonSynopsisSource={setSeasonSynopsisSource}
+                onSeasonPosters={handleSeasonPosters}
                 imdbId={detail?.imdbId ?? (meta.id.startsWith("tt") ? meta.id : null)}
                 heatmapJump={heatmapJump}
                 videos={episodeVideos}

@@ -1262,7 +1262,9 @@ function Shell({ onReady }: { onReady?: () => void }) {
   useEffect(() => {
     if (!isAndroid() || (!touchApp && !isAndroidTvBuild())) return;
     const bpBack = bigPicture && !player && !picker;
-    // Leave Android's normal task switching in place at the root.
+    // Back from any other tab leads Home. Home, or a child's start page, leaves Android's own
+    // task switching in place.
+    const atHome = topKind === (kid ? "kids" : "home");
     let listener: ReturnType<typeof onBackButtonPress> | undefined;
     const stop = () => {
       void listener?.then((handle) => handle.unregister()).catch(() => {});
@@ -1270,7 +1272,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
     };
     const sync = () => {
       // Tabs such as Manga keep their own pages, which are not in the view stack.
-      if (!bpBack && !searchOpen && !canGoBack && !hasInPageBack() && !topBackLayer())
+      if (!bpBack && !searchOpen && !canGoBack && atHome && !hasInPageBack() && !topBackLayer())
         return stop();
       listener ??= onBackButtonPress(() => {
         // The big-screen player keeps its menus on the same stack. An Escape sent into one closed
@@ -1282,7 +1284,8 @@ function Shell({ onReady }: { onReady?: () => void }) {
           settleFocusAfterPress();
           const leave = () => {
             if (searchOpen) setSearchOpen(false);
-            else requestAppBack(canGoBack || hasBackHandlers(), goBack);
+            else if (!requestAppBack(canGoBack || hasBackHandlers(), goBack) && !atHome)
+              setView(kid ? "kids" : "home");
           };
           if (!closeTopBackLayer(leave)) leave();
         }
@@ -1297,7 +1300,19 @@ function Shell({ onReady }: { onReady?: () => void }) {
       unwatch();
       stop();
     };
-  }, [touchApp, bigPicture, player, picker, canGoBack, goBack, searchOpen, setSearchOpen]);
+  }, [
+    touchApp,
+    bigPicture,
+    player,
+    picker,
+    canGoBack,
+    goBack,
+    searchOpen,
+    setSearchOpen,
+    setView,
+    topKind,
+    kid,
+  ]);
 
   const backFromPage = useCallback(() => {
     // As "Back" in the source list, which ends on the title and not where playback began.
@@ -1419,7 +1434,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
       }
       if (webOS && current instanceof HTMLElement && current !== document.body) current.blur();
       // A page drawn anew needs a moment until it stands where it was scrolled to.
-      focusTvPageDefault({ wait: attempts < 15 });
+      focusTvPageDefault({ wait: attempts < 15, navFallback: attempts >= 10 });
       const after = document.activeElement;
       if (
         (!after || after === document.body || !isVisible(after as HTMLElement)) &&

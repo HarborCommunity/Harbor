@@ -7,6 +7,9 @@ export type PageRowCustomization = {
   renamed: Record<string, string>;
 };
 
+/** The big banner on top. It can be hidden, but not moved. */
+export const PAGE_HERO = "section-hero";
+
 const EMPTY: PageRowCustomization = { order: [], hidden: [], renamed: {} };
 const keyFor = (page: string) => `harbor.pageRows.${page}`;
 

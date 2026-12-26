@@ -16,8 +16,14 @@ const SIDE = 512;
 const ART_HOSTS = new Set([
   "image.tmdb.org",
   "images.metahub.space",
-  "media.kitsu.app",
-  "media.kitsu.io",
+  // Season artwork from TheTVDB and Fanart.tv, and Harbor's own public artwork.
+  "artworks.thetvdb.com",
+  "assets.fanart.tv",
+  "fanart.tv",
+  "harborcommunity.site",
+  // Kitsu is left out on purpose: wsrv.nl gets a 521 from media.kitsu.app, so a
+  // proxied square poster would 404 in Discord and the cover would not show at all.
+  // These posters use their direct HTTPS URL instead.
   "cdn.myanimelist.net",
   "s4.anilist.co",
 ]);

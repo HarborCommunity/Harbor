@@ -89,7 +89,7 @@ export function ScreensaverMediaManager() {
               disabled={list.length < 2}
               onClick={() => update({ screensaverShuffle: !settings.screensaverShuffle })}
               className={`${ROW_ACTION} disabled:cursor-not-allowed disabled:opacity-30 ${
-                settings.screensaverShuffle ? "!bg-accent !text-white" : ""
+                settings.screensaverShuffle ? "!bg-accent !text-canvas" : ""
               }`}
             >
               {t("Shuffle")}

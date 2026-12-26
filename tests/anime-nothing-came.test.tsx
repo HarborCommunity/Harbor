@@ -81,6 +81,37 @@ test("the top of Anime does not load for ever when only add-ons may be asked", a
   assert.equal(top() === null, true);
 });
 
+const rows = (order: string[], hidden: string[] = []) => ({
+  animeRows: { order, hidden, renamed: {} },
+});
+
+test("Anime says that nothing came also to somebody who hid the banner", async (t) => {
+  await open(t, rows([], ["section-hero"]));
+  await later(60);
+  assert.match(said(), /Couldn't load anime/);
+  const tune = [...document.querySelectorAll("main button")].filter((button) =>
+    button.textContent!.includes("Tune"),
+  );
+  assert.equal(tune.length, 1, "one way to the filters, not two");
+});
+
+test("picks that were moved out of the banner leave no loading boxes when none come", async (t) => {
+  let answer = () => {};
+  silent = new Promise((done) => (answer = done));
+  t.after(() => {
+    answer();
+    silent = null;
+  });
+  // The servers that failed before have rested meanwhile.
+  await later(3_600, 60);
+  await open(t, rows(["anilistTrending", "topPicks"]));
+  const picks = () => document.querySelector('main [data-scroll-anchor="row:topPicks"]');
+  assert.equal(!!picks(), true, "they load at first");
+  answer();
+  await later(60);
+  assert.equal(!!picks(), false);
+});
+
 test("Anime says that nothing came, and tries again when asked or back online", async (t) => {
   await open(t);
   await later(60);

@@ -181,6 +181,8 @@ test("an unavailable season is distinct from an empty episode list on phone", as
     "@/lib/storage-recovery": {},
     "@/lib/episode-text-language": {},
     "@/lib/season-name": {},
+    "@/lib/metadata-ai-translation": {},
+    "../anime-episode-build": {},
   }) as typeof import("../src/lib/providers/tmdb/tmdb-details");
   const load = () => tmdbSeasonEpisodes("key", 42, 1, "en", { throwOnFailure: true });
   await assert.rejects(load());

@@ -265,6 +265,7 @@ export type Settings = {
   /** Seconds between custom screensaver media; 0 keeps the selected item fixed. */
   screensaverRotationSec: ScreensaverRotationSec;
   screensaverShuffle: boolean;
+  screensaverCustomClock: boolean;
   screensaverDarkClock: boolean;
   screensaverDelayMin: number;
   resumePrompt: boolean;
@@ -353,7 +354,7 @@ export type Settings = {
   discordShowPartyJoin: boolean;
   discordMusicPresence: boolean;
   discordHideMusicWhenPaused: boolean;
-  /** Add the Harbor website button to the Discord card. */
+  /** Add the Get Harbor button to the Discord card. */
   discordShowWebsiteButton: boolean;
   /** Site the Discord card's buttons open. */
   discordLinkSite: "imdb" | "simkl" | "tmdb";
@@ -970,6 +971,8 @@ export type Settings = {
   pauseListStatusOnPause: boolean;
   translateTitles: boolean;
   translateDescriptions: boolean;
+  /** Machine-translate titles and descriptions that have no translation. */
+  translateMissingText: boolean;
   letterboxd: LetterboxdSettings;
   adSkipEnabled: boolean;
   adReportAlwaysShow: boolean;

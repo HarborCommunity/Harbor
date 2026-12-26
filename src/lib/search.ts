@@ -16,6 +16,8 @@ import { getCachedPlaylist } from "@/lib/iptv/store";
 import type { StoredPlaylist } from "@/lib/iptv/playlists-store";
 import { arabicAwareMatch } from "@/lib/iptv/rtl";
 import { loadStoredSettings } from "@/lib/settings/load";
+import { shouldUseEnglishTitle } from "@/lib/providers/tmdb/tmdb-title-fallback";
+import { aiTranslateOverviews, aiTranslateTitles } from "@/lib/metadata-ai-translation";
 import { safeFetch } from "@/lib/safe-fetch";
 import { decodeEntities } from "@/lib/html-text";
 import { anilistAnimeSearch } from "@/lib/anilist/browse";
@@ -423,6 +425,8 @@ export async function searchAll(
 
   const movies: Meta[] = [];
   const series: Meta[] = [];
+  const movieRaws: RawMovie[] = [];
+  const seriesRaws: RawSeries[] = [];
   const people: SearchPerson[] = [];
   type Watchable =
     | (RawMovie & { media_type: "movie"; popularity?: number })
@@ -433,6 +437,7 @@ export async function searchAll(
   for (const r of results) {
     if (r.media_type === "movie" && r.poster_path) {
       movies.push(movieMeta(r, enNameById?.get(r.id), metadataLanguage));
+      movieRaws.push(r);
       const pop = r.popularity ?? 0;
       if (pop > topPop) {
         topRaw = r;
@@ -440,6 +445,7 @@ export async function searchAll(
       }
     } else if (r.media_type === "tv" && r.poster_path) {
       series.push(seriesMeta(r, enNameById?.get(r.id), metadataLanguage));
+      seriesRaws.push(r);
       const pop = r.popularity ?? 0;
       if (pop > topPop) {
         topRaw = r;
@@ -472,22 +478,84 @@ export async function searchAll(
     await fuzzyPeopleFallback(key, trimmed, people, signal);
   }
 
+  // TMDB leaves untranslated titles and overviews in English; ask the AI model for them.
+  const englishFallbackFor = (raw: RawMovie | RawSeries, meta: Meta | undefined): boolean => {
+    if (!translateTitles || !meta) return false;
+    const localized = (raw as RawMovie).title ?? (raw as RawSeries).name ?? "";
+    const original = (raw as RawMovie).original_title ?? (raw as RawSeries).original_name ?? "";
+    return (
+      !!enNameById?.get(raw.id) &&
+      shouldUseEnglishTitle({
+        localized,
+        original,
+        originalLanguage: raw.original_language,
+        targetLanguage: metadataLanguage,
+        translateTitles: true,
+      })
+    );
+  };
+  const [movieTitles, seriesTitles, movieOverviews, seriesOverviews] = await Promise.all([
+    aiTranslateTitles(
+      movies.map((m, i) => ({
+        text: m.name,
+        englishFallback: englishFallbackFor(movieRaws[i]!, m),
+      })),
+      metadataLanguage,
+    ),
+    aiTranslateTitles(
+      series.map((m, i) => ({
+        text: m.name,
+        englishFallback: englishFallbackFor(seriesRaws[i]!, m),
+      })),
+      metadataLanguage,
+    ),
+    aiTranslateOverviews(
+      movies.map((m) => ({ text: m.description })),
+      metadataLanguage,
+    ),
+    aiTranslateOverviews(
+      series.map((m) => ({ text: m.description })),
+      metadataLanguage,
+    ),
+  ]);
+  const applyTranslation = (
+    metas: Meta[],
+    titles: Array<string | undefined>,
+    overviews: Array<string | undefined>,
+  ): void => {
+    metas.forEach((meta, i) => {
+      if (titles[i] && titles[i] !== meta.name) meta.name = titles[i]!;
+      if (overviews[i] && overviews[i] !== meta.description) meta.description = overviews[i];
+    });
+  };
+  applyTranslation(movies, movieTitles, movieOverviews);
+  applyTranslation(series, seriesTitles, seriesOverviews);
+
   people.sort((a, b) => b.popularity - a.popularity);
 
   let topMatch: SearchResults["topMatch"] = null;
   const winner: Watchable | null = topRaw;
   if (winner) {
     const isMovie = winner.media_type === "movie";
+    const winnerMeta = isMovie
+      ? movieMeta(winner as RawMovie, enNameById?.get(winner.id), metadataLanguage)
+      : seriesMeta(winner as RawSeries, enNameById?.get(winner.id), metadataLanguage);
+    const [winnerTitle, winnerOverview] = await Promise.all([
+      aiTranslateTitles(
+        [{ text: winnerMeta.name, englishFallback: englishFallbackFor(winner, winnerMeta) }],
+        metadataLanguage,
+      ).then((list) => list[0]),
+      aiTranslateOverviews([{ text: winner.overview }], metadataLanguage).then((list) => list[0]),
+    ]);
+    if (winnerTitle && winnerTitle !== winnerMeta.name) winnerMeta.name = winnerTitle;
     topMatch = {
       kind: isMovie ? "movie" : "series",
-      meta: isMovie
-        ? movieMeta(winner as RawMovie, enNameById?.get(winner.id), metadataLanguage)
-        : seriesMeta(winner as RawSeries, enNameById?.get(winner.id), metadataLanguage),
+      meta: winnerMeta,
       popularity: winner.popularity ?? 0,
       backdrop: winner.backdrop_path
         ? `https://image.tmdb.org/t/p/w1280${winner.backdrop_path}`
         : undefined,
-      overview: winner.overview,
+      overview: winnerOverview ?? winner.overview,
       voteAverage: winner.vote_average,
     };
   }

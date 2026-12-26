@@ -47,9 +47,15 @@ function harness() {
   // loaded without the app.
   const titleProfiles = plainModule("title-profiles.ts");
   const squarePoster = plainModule("square-poster.ts");
+  class MockDate extends Date {
+    static now() {
+      return now;
+    }
+  }
   runInNewContext(outputText, {
     exports,
-    Date: { now: () => now },
+    Date: MockDate,
+    Intl,
     window: {
       __TAURI_INTERNALS__: {},
       setTimeout(fn, ms) {
@@ -145,11 +151,11 @@ test("page and chapter changes preserve music timestamps, even after 60 seconds"
   assert.equal(h.last().name, undefined);
   assert.equal(h.last().details, "Berserk | Blinding Lights");
   assert.equal(h.last().state, undefined);
-  assert.equal(h.last().largeText, "Chapter 42 · Page 12/24");
+  assert.equal(h.last().largeText, "Chapter 42 \u00b7 Page 12/24");
   await h.advance(60000);
   h.api.setReadingPresence({ ...h.manga, page: 13 });
   await h.advance();
-  assert.equal(h.last().largeText, "Chapter 42 · Page 13/24");
+  assert.equal(h.last().largeText, "Chapter 42 \u00b7 Page 13/24");
   assert.equal(h.last().details, "Berserk | Blinding Lights");
   assert.equal(h.last().startTs, startTs);
   assert.equal(h.last().endTs, endTs);
@@ -171,7 +177,7 @@ test("paused music disappears after grace period; resume restores actual progres
   h.api.setMusicPresence({ ...h.song, paused: true, positionSec: 40 });
   await h.advance();
   assert.equal(h.last().details, "Berserk | Blinding Lights");
-  assert.equal(h.last().largeText, "Chapter 42 · Page 12/24");
+  assert.equal(h.last().largeText, "Chapter 42 \u00b7 Page 12/24");
   assert.equal(h.last().startTs, undefined);
   h.api.setReadingPresence({ ...h.manga, page: 14 });
   await h.advance();
@@ -195,7 +201,7 @@ test("hide paused off retains combined presence without running timestamps", asy
   h.api.setReadingPresence({ ...h.manga, page: 15 });
   await h.advance();
   assert.equal(h.last().details, "Berserk | Blinding Lights");
-  assert.equal(h.last().largeText, "Chapter 42 · Page 15/24");
+  assert.equal(h.last().largeText, "Chapter 42 \u00b7 Page 15/24");
   assert.equal(h.last().startTs, undefined);
   assert.equal(h.last().endTs, undefined);
   h.api.configureDiscord({ ...h.config, hideMusicWhenPaused: false, showWhenPaused: false });
@@ -203,7 +209,7 @@ test("hide paused off retains combined presence without running timestamps", asy
   assert.equal(h.last().details, "Berserk");
 });
 
-test("the big cover names the show and the small cover names the episode", async () => {
+test("the big cover names the show and year and the small badge names episode score and full air date", async () => {
   const h = harness();
   h.api.configureDiscord(h.config);
   h.api.setPlaybackPresence({
@@ -217,8 +223,32 @@ test("the big cover names the show and the small cover names the episode", async
     durationSec: 1200,
   });
   await h.advance();
-  assert.equal(h.last().largeText, "Season 1, Episode 5");
+  assert.equal(h.last().largeText, "How I Met Your Mother (2005)");
   assert.equal(h.last().smallText, "Season 1, Episode 5");
+
+  h.api.setPlaybackPresence({
+    title: "How I Met Your Mother",
+    year: 2005,
+    season: 1,
+    episode: 5,
+    episodeTitle: "Okay Awesome",
+    siteInfo: {
+      imdb: { rating: 8.6, year: 2005, date: "2005-10-10" },
+      tmdb: { rating: 8.2, year: 2005, date: "2005-10-10" },
+      simkl: { rating: 8.9, year: 2005, date: "2005-10-10" },
+    },
+    paused: false,
+    positionSec: 0,
+    durationSec: 1200,
+  });
+  await h.advance();
+  assert.equal(h.last().smallText, "\u2b50 8.6 \u00b7 Oct 10, 2005");
+  h.api.configureDiscord({ ...h.config, linkSite: "tmdb" });
+  await h.advance();
+  assert.equal(h.last().smallText, "\u2b50 8.2 \u00b7 Oct 10, 2005");
+  h.api.configureDiscord({ ...h.config, linkSite: "simkl" });
+  await h.advance();
+  assert.equal(h.last().smallText, "\u2b50 8.9 \u00b7 Oct 10, 2005");
 });
 
 test("a title profile can hide the card or change its parts", async () => {
@@ -395,7 +425,7 @@ test("a title profile can set its own link site, language and website button", a
   await h.advance();
   assert.equal(h.last().buttons.length, 1);
   assert.match(h.last().buttons[0].url, /simkl/);
-  assert.match(h.last().buttons[0].label, /SIMKL/);
+  assert.equal(h.last().buttons[0].label, "SIMKL عرض على");
   // The card text follows the title's own language, so it is not the English label.
   assert.notEqual(h.last().buttons[0].label, "View on SIMKL");
 });
@@ -525,7 +555,7 @@ test("only public artwork goes through the square poster service", async () => {
   }
 });
 
-test("an episode names the show and always carries Discord's episode pattern", async () => {
+test("an episode names the show, episode and keeps the cover title and year", async () => {
   const h = harness();
   h.api.configureDiscord(h.config);
   const watching = {
@@ -544,12 +574,42 @@ test("an episode names the show and always carries Discord's episode pattern", a
   assert.equal(h.last().name, "Severance");
   assert.equal(h.last().statusDisplayType, "name");
   assert.equal(h.last().details, "Half Loop");
-  assert.equal(h.last().largeText, "Season 1, Episode 2");
+  assert.equal(h.last().largeText, "Severance (2022)");
 
   h.api.setPlaybackPresence({ ...watching, title: "A".repeat(200) });
   await h.advance(20_000);
   assert.ok(Array.from(h.last().name).length <= 128);
-  assert.equal(h.last().largeText, "Season 1, Episode 2");
+  assert.ok(h.last().largeText.startsWith("A".repeat(100)));
+  assert.ok(!h.last().largeText.startsWith("Season "));
+});
+
+test("a playing episode's second button is Get Harbor, and its badge opens the episode", async () => {
+  const h = harness();
+  h.api.configureDiscord(h.config);
+  h.api.setPlaybackPresence({
+    title: "Severance",
+    season: 1,
+    episode: 2,
+    imdbUrl: "https://www.imdb.com/title/tt11280740/",
+    episodeImdbUrl: "https://www.imdb.com/title/tt11650328/",
+    paused: false,
+    positionSec: 60,
+    durationSec: 3000,
+  });
+  await h.advance();
+  const { buttons, smallUrl } = h.last();
+  assert.deepEqual(
+    Array.from(buttons, (button) => [button.label, button.url]),
+    [
+      ["View on IMDb", "https://www.imdb.com/title/tt11280740/"],
+      ["Get Harbor", "https://harborcommunity.site"],
+    ],
+  );
+  assert.equal(smallUrl, "https://www.imdb.com/title/tt11650328/");
+
+  h.api.configureDiscord({ ...h.config, showWebsiteButton: false });
+  await h.advance(20_000);
+  assert.match(h.last().buttons[1].url, /tt11650328/);
 });
 
 test("reading-only shows progress and chapter name; music keeps progress in cover text", async () => {
@@ -565,11 +625,11 @@ test("reading-only shows progress and chapter name; music keeps progress in cove
   assert.equal(h.last().name, undefined);
   assert.equal(h.last().details, "Berserk | Blinding Lights");
   assert.equal(h.last().state, "The Promise");
-  assert.equal(h.last().largeText, "Chapter 42 · Page 12/24");
+  assert.equal(h.last().largeText, "Chapter 42 \u00b7 Page 12/24");
   assert.equal(h.last().smallText, "Blinding Lights | The Weeknd");
   h.api.setReadingPresence({ ...h.manga, page: 13 });
   await h.advance();
-  assert.equal(h.last().largeText, "Chapter 42 · Page 13/24");
+  assert.equal(h.last().largeText, "Chapter 42 \u00b7 Page 13/24");
 });
 
 test("a two-page spread reports a page range in Discord", async () => {
@@ -583,13 +643,13 @@ test("a two-page spread reports a page range in Discord", async () => {
   await h.advance();
   assert.equal(h.last().details, "Berserk | Blinding Lights");
   assert.equal(h.last().state, "The Promise");
-  assert.equal(h.last().largeText, "Chapter 42 · Pages 12-13/24");
+  assert.equal(h.last().largeText, "Chapter 42 \u00b7 Pages 12-13/24");
   h.api.setReadingPresence({ ...h.manga, page: 14, pageEnd: 14 });
   await h.advance();
-  assert.equal(h.last().largeText, "Chapter 42 · Page 14/24");
+  assert.equal(h.last().largeText, "Chapter 42 \u00b7 Page 14/24");
   h.api.setReadingPresence({ ...h.manga, page: 14, pageEnd: 15 });
   await h.advance();
-  assert.equal(h.last().largeText, "Chapter 42 · Pages 14-15/24");
+  assert.equal(h.last().largeText, "Chapter 42 \u00b7 Pages 14-15/24");
   h.api.configureDiscord({ ...h.config, hideTitle: true });
   await h.advance();
   assert.equal(h.last().state, "Pages 14-15/24");

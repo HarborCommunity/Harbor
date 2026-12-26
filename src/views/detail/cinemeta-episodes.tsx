@@ -21,6 +21,7 @@ import {
 } from "@/lib/manual-watched";
 import { isNuvioProviderActive } from "@/lib/active-profile-id";
 import { Poster } from "@/components/poster";
+import { setShownSeason } from "@/lib/season-poster-registry";
 import { useSettings } from "@/lib/settings";
 import {
   episodeSpoilerMasks,
@@ -84,6 +85,7 @@ export function CinemetaEpisodes({
   seasons,
   seasonOverviewsBySource,
   onSeasonSynopsisSource,
+  onSeasonPosters,
   synopsisOrder: synopsisOrderProp,
   scrollRef,
 }: {
@@ -108,6 +110,7 @@ export function CinemetaEpisodes({
     { sourceName?: string; overviews: Record<number, string> }
   >;
   onSeasonSynopsisSource?: (source: string | undefined) => void;
+  onSeasonPosters?: (posters: Record<number, string> | undefined) => void;
   synopsisOrder?: string[];
   scrollRef: React.RefObject<HTMLElement | null>;
 }) {
@@ -217,6 +220,9 @@ export function CinemetaEpisodes({
       getViewedSeason(meta.id, seasonStats) ??
       resumeDefaultSeason(meta.id, seasonStats, combinedWatched, resumeSeason),
   );
+  useEffect(() => {
+    setShownSeason(meta.id, active);
+  }, [meta.id, active]);
   const userPickedRef = useRef(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const handledHeatmapJump = useRef(heatmapJump?.nonce ?? 0);
@@ -477,6 +483,7 @@ export function CinemetaEpisodes({
           background={seasonBackdrops?.[active] ?? meta.background}
           activeKey={String(active)}
           onSelect={(key) => selectSeason(Number(key))}
+          onSeasonPosters={onSeasonPosters}
         />
       )}
       <div

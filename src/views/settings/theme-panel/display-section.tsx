@@ -99,6 +99,12 @@ export function AmbienceSection() {
           {settings.screensaverStyle === "custom" && (
             <Nested>
               <ScreensaverMediaManager />
+              <ToggleRow
+                label={t("Show clock")}
+                value={settings.screensaverCustomClock}
+                onChange={(v) => update({ screensaverCustomClock: v })}
+                leading={<Clock size={18} strokeWidth={2} />}
+              />
             </Nested>
           )}
           {settings.screensaverStyle === "dark" && (

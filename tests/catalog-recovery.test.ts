@@ -36,6 +36,7 @@ test("collection search rejects unavailable pages and accepts a successful empty
     "../../settings/load": {},
     "./tmdb-image-rungs": {},
     "./tmdb-title-fallback": {},
+    "../../metadata-ai-translation": {},
   }) as typeof import("../src/lib/providers/tmdb/tmdb-collection.ts");
   await assert.rejects(tmdbSearchCollections("", "title"));
   await assert.rejects(tmdbSearchCollections("key", "title", 2));

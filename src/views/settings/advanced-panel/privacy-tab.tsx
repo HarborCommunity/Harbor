@@ -207,6 +207,14 @@ function DiscordPresenceRow() {
                 onChange={(showPoster) => patchProfile({ showPoster })}
               />
               <ToggleRow
+                label={t("Fit the poster")}
+                sub={t(
+                  "Keep the whole poster inside a square with empty sides, so Discord does not crop it. Uses the public wsrv.nl image resizer.",
+                )}
+                value={profile.squarePosters ?? settings.discordSquarePosters}
+                onChange={(squarePosters) => patchProfile({ squarePosters })}
+              />
+              <ToggleRow
                 label={t("Show the name")}
                 sub={t("Off keeps 'Watching something'.")}
                 value={profile.showName}
@@ -260,7 +268,7 @@ function DiscordPresenceRow() {
                 onChange={(linkSite) => patchProfile({ linkSite })}
               />
               <ToggleRow
-                label={t("Harbor website button")}
+                label={t("Get Harbor button")}
                 sub={t("Add a button that opens the Harbor website.")}
                 value={profile.showWebsiteButton}
                 onChange={(showWebsiteButton) => patchProfile({ showWebsiteButton })}
@@ -386,7 +394,7 @@ function DiscordPresenceRow() {
                 />
               </SettingRow>
               <ToggleRow
-                label={t("Harbor website button")}
+                label={t("Get Harbor button")}
                 sub={t("Add a button that opens the Harbor website.")}
                 value={settings.discordShowWebsiteButton}
                 onChange={(discordShowWebsiteButton) => update({ discordShowWebsiteButton })}

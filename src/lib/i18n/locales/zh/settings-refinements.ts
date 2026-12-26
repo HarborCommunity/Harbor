@@ -665,6 +665,9 @@ const settingsRefinements: Record<string, string> = {
   "Unknown sizes still match. Leave blank or enter 0 for any.":
     "大小未知的播放源仍可匹配。留空或输入 0 表示不限。",
   "Unrecognized file.": "无法识别的文件。",
+  "Translate missing text": "翻译缺失的文本",
+  "When TMDB has no translation, machine-translate titles and descriptions into the language above. Harbor sends that text to your AI Search provider, or to Google Translate without a key.":
+    "当 TMDB 没有译文时，将标题和简介机器翻译成上方所选语言。Harbor 会把这些文本发送给你的 AI 搜索服务商；没有密钥时发送给 Google 翻译。",
   "Untranslated text stays in English. Choose a language, then select Apply and reload.":
     "未翻译的文字保持英文。选择语言后，点击应用并重新加载。",
   "Unwatched episodes": "未看剧集",
@@ -850,8 +853,8 @@ const settingsRefinements: Record<string, string> = {
   "Open Harbor's error page with a sample error, to check how it looks.":
     "用示例错误打开 Harbor 的错误页，查看其外观。",
   "Jump through video 0-9": "视频跳转 0-9",
-  "Press 0-9 to jump to that tenth of the video (0 is the start, 5 the middle). When changing it, press any digit with the modifier you want, or Delete to turn it off.":
-    "按 0-9 跳到视频的对应十分之一处（0 为开头，5 为中间）。修改时，按住想用的修饰键再按任意数字，或按 Delete 关闭。",
+  "Press 0-9 to jump to that tenth of the video (0 is the start, 5 the middle). When changing it, press any digit with the modifier you want.":
+    "按 0-9 跳到视频的对应十分之一处（0 为开头，5 为中间）。修改时，按住想用的修饰键再按任意数字。",
   "Write a chat message": "写聊天消息",
   "Open the watch-party chat box (in a Together room).":
     "打开一起看的聊天框（在 Together 房间中）。",

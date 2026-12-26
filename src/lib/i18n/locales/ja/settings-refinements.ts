@@ -710,6 +710,9 @@ const settingsRefinements: Record<string, string> = {
   "Unknown sizes still match. Leave blank or enter 0 for any.":
     "サイズ不明のストリームも対象になります。制限しない場合は空欄または0にしてください。",
   "Unrecognized file.": "認識できないファイルです。",
+  "Translate missing text": "未翻訳のテキストを翻訳",
+  "When TMDB has no translation, machine-translate titles and descriptions into the language above. Harbor sends that text to your AI Search provider, or to Google Translate without a key.":
+    "TMDB に翻訳がない場合、タイトルと説明を上の言語に機械翻訳します。Harbor はそのテキストを AI 検索のプロバイダーに、キーがない場合は Google 翻訳に送信します。",
   "Untranslated text stays in English. Choose a language, then select Apply and reload.":
     "未翻訳のテキストは英語のまま表示されます。言語を選び、「適用して再読み込み」を選択してください。",
   "Unwatched episodes": "未視聴エピソード",
@@ -907,8 +910,8 @@ const settingsRefinements: Record<string, string> = {
   "Open Harbor's error page with a sample error, to check how it looks.":
     "サンプルのエラーで Harbor のエラーページを開き、表示を確認します。",
   "Jump through video 0-9": "動画内ジャンプ 0-9",
-  "Press 0-9 to jump to that tenth of the video (0 is the start, 5 the middle). When changing it, press any digit with the modifier you want, or Delete to turn it off.":
-    "0-9 を押すと、動画のその 10 分の 1 の位置に移動します（0 は先頭、5 は中間）。変更するときは、使いたい修飾キーと任意の数字を押すか、Delete でオフにします。",
+  "Press 0-9 to jump to that tenth of the video (0 is the start, 5 the middle). When changing it, press any digit with the modifier you want.":
+    "0-9 を押すと、動画のその 10 分の 1 の位置に移動します（0 は先頭、5 は中間）。変更するときは、使いたい修飾キーと任意の数字を押します。",
   "Write a chat message": "チャットメッセージを書く",
   "Open the watch-party chat box (in a Together room).":
     "ウォッチパーティーのチャット欄を開きます（Together ルーム内）。",

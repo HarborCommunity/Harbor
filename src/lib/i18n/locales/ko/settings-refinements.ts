@@ -700,6 +700,9 @@ const settingsRefinements: Record<string, string> = {
   "Unknown sizes still match. Leave blank or enter 0 for any.":
     "크기를 알 수 없는 스트림도 일치합니다. 제한하지 않으려면 비워 두거나 0을 입력하세요.",
   "Unrecognized file.": "인식할 수 없는 파일입니다.",
+  "Translate missing text": "번역이 없는 텍스트 번역",
+  "When TMDB has no translation, machine-translate titles and descriptions into the language above. Harbor sends that text to your AI Search provider, or to Google Translate without a key.":
+    "TMDB에 번역이 없으면 제목과 설명을 위에서 선택한 언어로 기계 번역합니다. Harbor는 해당 텍스트를 AI 검색 제공업체로 보내며, 키가 없으면 Google 번역으로 보냅니다.",
   "Untranslated text stays in English. Choose a language, then select Apply and reload.":
     "번역되지 않은 텍스트는 영어로 표시됩니다. 언어를 선택한 다음 적용 및 새로고침을 선택하세요.",
   "Unwatched episodes": "미시청 에피소드",
@@ -893,8 +896,8 @@ const settingsRefinements: Record<string, string> = {
   "Open Harbor's error page with a sample error, to check how it looks.":
     "예시 오류로 Harbor 오류 페이지를 열어 모양을 확인합니다.",
   "Jump through video 0-9": "영상 이동 0-9",
-  "Press 0-9 to jump to that tenth of the video (0 is the start, 5 the middle). When changing it, press any digit with the modifier you want, or Delete to turn it off.":
-    "0-9를 누르면 영상의 해당 10분의 1 지점으로 이동합니다(0은 처음, 5는 중간). 바꾸려면 원하는 보조 키와 아무 숫자를 누르고, 끄려면 Delete를 누르세요.",
+  "Press 0-9 to jump to that tenth of the video (0 is the start, 5 the middle). When changing it, press any digit with the modifier you want.":
+    "0-9를 누르면 영상의 해당 10분의 1 지점으로 이동합니다(0은 처음, 5는 중간). 바꾸려면 원하는 보조 키와 아무 숫자를 누르세요.",
   "Write a chat message": "채팅 메시지 쓰기",
   "Open the watch-party chat box (in a Together room).":
     "함께 보기 채팅 상자를 엽니다(Together 방에서).",

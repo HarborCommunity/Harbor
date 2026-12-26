@@ -713,6 +713,9 @@ const settingsRefinements: Record<string, string> = {
   "Unknown sizes still match. Leave blank or enter 0 for any.":
     "Tamanhos desconhecidos continuam sendo aceitos. Deixe em branco ou digite 0 para aceitar qualquer tamanho.",
   "Unrecognized file.": "Arquivo não reconhecido.",
+  "Translate missing text": "Traduzir textos em falta",
+  "When TMDB has no translation, machine-translate titles and descriptions into the language above. Harbor sends that text to your AI Search provider, or to Google Translate without a key.":
+    "Quando o TMDB não tem tradução, traduz automaticamente títulos e descrições para o idioma acima. O Harbor envia esse texto ao seu provedor de busca com IA ou, sem chave, ao Google Tradutor.",
   "Untranslated text stays in English. Choose a language, then select Apply and reload.":
     "Textos sem tradução permanecem em inglês. Escolha um idioma e selecione Aplicar e recarregar.",
   "Unwatched episodes": "Episódios não assistidos",
@@ -913,8 +916,8 @@ const settingsRefinements: Record<string, string> = {
   "Open Harbor's error page with a sample error, to check how it looks.":
     "Abre a página de erro do Harbor com um erro de exemplo para ver como ela fica.",
   "Jump through video 0-9": "Pular pelo vídeo 0-9",
-  "Press 0-9 to jump to that tenth of the video (0 is the start, 5 the middle). When changing it, press any digit with the modifier you want, or Delete to turn it off.":
-    "Pressione 0-9 para ir a esse décimo do vídeo (0 é o início, 5 o meio). Para mudar, pressione qualquer dígito com o modificador desejado, ou Delete para desativar.",
+  "Press 0-9 to jump to that tenth of the video (0 is the start, 5 the middle). When changing it, press any digit with the modifier you want.":
+    "Pressione 0-9 para ir a esse décimo do vídeo (0 é o início, 5 o meio). Para mudar, pressione qualquer dígito com o modificador desejado.",
   "Write a chat message": "Escrever mensagem no chat",
   "Open the watch-party chat box (in a Together room).":
     "Abre a caixa de chat da sessão em grupo (em uma sala Together).",

@@ -1,4 +1,5 @@
-import { memo, useEffect, useState, type ReactNode } from "react";
+import { memo, useEffect, useState, type ComponentProps, type ReactNode } from "react";
+import { ANIME_PICKS, animePicksIndex } from "@/lib/anime-customization";
 import type { Meta } from "@/lib/cinemeta";
 import { useSettings } from "@/lib/settings";
 import { BpAnimeHero } from "./bp-anime-hero";
@@ -55,10 +56,20 @@ const AnimePage = memo(function AnimePage({
   // animeRows.order and animeRows.hidden are applied in useBpAnime, so a layout
   // pulled from another device arrives here as a reordered data.rows with the
   // rail indices already renumbered under whatever the ring was sitting on.
+  const picksHidden = settings.animeRows.hidden.includes(ANIME_PICKS);
+  const picksTitle = settings.animeRows.renamed[ANIME_PICKS] ?? t("Top Picks for You");
+  const picksAt = animePicksIndex(
+    settings.animeRows,
+    visible.map((r) => r.group),
+  );
+  const withPicks = <T,>(rows: T[], picks: T) =>
+    picksHidden ? rows : [...rows.slice(0, picksAt), picks, ...rows.slice(picksAt)];
   const signature = bpRailSignature([
     data.cwRow ? "cw" : "cw:empty",
-    "picks",
-    ...visible.map((r) => r.id),
+    ...withPicks(
+      visible.map((r) => r.id),
+      "picks",
+    ),
   ]);
 
   // The settings search deep-links into a named anime row. Without this the
@@ -126,28 +137,31 @@ const AnimePage = memo(function AnimePage({
       key: "cw",
       node: data.cwRow ? <BpAnimeRailBody row={data.cwRow} onSelect={onSelect} /> : null,
     },
-    {
-      key: "picks",
-      node: (
-        <BpRow
-          title={t("Top Picks for You")}
-          metas={data.topPicks}
-          onSelect={onSelect}
-          cornerOf={animeCardBadges}
-        />
-      ),
-    },
-    ...visible.map((row) => {
-      const source = row.source;
-      const open = source
-        ? () => grid.open({ row: source, title: row.title, rowKey: row.id })
-        : undefined;
-      if (open) leads.set(row.id, { rowKey: row.id, title: row.title, action: t("See all"), open });
-      return {
-        key: row.id,
-        node: <BpAnimeRailBody row={row} onSelect={onSelect} onSeeAll={open} />,
-      };
-    }),
+    ...withPicks<BpRailEntry>(
+      visible.map((row) => {
+        const source = row.source;
+        const open = source
+          ? () => grid.open({ row: source, title: row.title, rowKey: row.id })
+          : undefined;
+        if (open)
+          leads.set(row.id, { rowKey: row.id, title: row.title, action: t("See all"), open });
+        return {
+          key: row.id,
+          node: <BpAnimeRailBody row={row} onSelect={onSelect} onSeeAll={open} />,
+        };
+      }),
+      {
+        key: "picks",
+        node: (
+          <BpRow
+            title={picksTitle}
+            metas={data.topPicks}
+            onSelect={onSelect}
+            cornerOf={animeCardBadges}
+          />
+        ),
+      },
+    ),
   ];
 
   entries.push({
@@ -177,15 +191,10 @@ const AnimePage = memo(function AnimePage({
                 cw={data.cwRow?.loading ? data.cwItems : data.cwRow?.cwItems}
                 resumeTitle={data.cwRow?.title}
                 ranks={new Set(visible.filter((row) => row.ranked).map((row) => row.id))}
-                rows={[
-                  {
-                    key: "picks",
-                    name: t("Top Picks for You"),
-                    metas: data.topPicks,
-                    stageRefresh: true,
-                  },
-                  ...visible.map((row) => ({ key: row.id, name: row.title, metas: row.metas })),
-                ]}
+                rows={withPicks<ComponentProps<typeof BpSceneCatalog>["rows"][number]>(
+                  visible.map((row) => ({ key: row.id, name: row.title, metas: row.metas })),
+                  { key: "picks", name: picksTitle, metas: data.topPicks, stageRefresh: true },
+                )}
               >
                 {rail}
               </BpSceneCatalog>

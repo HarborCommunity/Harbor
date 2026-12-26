@@ -2291,7 +2291,7 @@ export default {
   "Open links on": "लिंक यहाँ खोलें",
   "The site that the card's title and episode buttons open.":
     "कार्ड के टाइटल और एपिसोड बटन से खुलने वाली साइट।",
-  "Harbor website button": "Harbor वेबसाइट का बटन",
+  "Get Harbor button": "Harbor पाएं बटन",
   "Add a button that opens the Harbor website.": "Harbor की वेबसाइट खोलने का बटन जोड़ें।",
   "Wishlist note": "विशलिस्ट नोट",
   "Add 'On your wishlist' to the card when the title you browse is on your watchlist.":
