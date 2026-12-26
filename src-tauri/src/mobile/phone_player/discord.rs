@@ -53,11 +53,15 @@ fn activity(data: &Value) -> Activity {
         result = result.set_timestamps(timestamps);
     }
     if field("posterUrl").starts_with("https://") {
-        result = result.set_assets(
-            Assets::new()
-                .set_large_image(field("posterUrl"))
-                .set_large_text(field("largeText")),
-        );
+        let mut assets = Assets::new()
+            .set_large_image(field("posterUrl"))
+            .set_large_text(field("largeText"));
+        if field("smallImageUrl").starts_with("https://") {
+            assets = assets
+                .set_small_image(field("smallImageUrl"))
+                .set_small_text(field("smallText"));
+        }
+        result = result.set_assets(assets);
     }
     for (index, button) in data["buttons"]
         .as_array()
