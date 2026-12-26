@@ -105,6 +105,24 @@ def check_navigation(page):
     print("Device dialog passed")
 
 
+def check_synced_shelf(page):
+    page.locator(".mobile-desktop-dock").get_by_role("button", name="eBook", exact=True).tap()
+    setup = page.locator('[data-media-start="ebook"]')
+    expect(setup).to_be_visible()
+    shelf = setup.locator("[data-ebook-shelf]")
+    expect(shelf).to_have_count(0)
+    page.evaluate("""() => {
+        localStorage.setItem("harbor.ebook.library.v1", JSON.stringify([
+            {id:"anilist:42",title:"QA Book",authors:[],genres:[],source:"anilist"}
+        ]))
+        window.dispatchEvent(new Event("harbor:ebook-library"))
+    }""")
+    expect(shelf).to_be_visible()
+    shelf.tap()
+    expect(page.locator("[data-ebook-page]")).to_contain_text("QA Book")
+    print("Synced shelf without providers passed")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dist", type=Path, default=Path("dist"))
@@ -125,6 +143,7 @@ def main():
         page.goto(ORIGIN + "/?mobile=1", wait_until="domcontentloaded")
         check_account(page)
         check_navigation(page)
+        check_synced_shelf(page)
         if errors:
             raise AssertionError(errors[:5])
         browser.close()

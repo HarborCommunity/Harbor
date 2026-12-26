@@ -894,8 +894,14 @@ export function EBookView() {
     return <main data-ebook-page className="bg-canvas flex-1" />;
   }
 
-  if (providers.length === 0) {
-    return <EBookSetup hiddenCount={hiddenCount} onSetup={() => setScreen("sources")} />;
+  if (providers.length === 0 && screen !== "shelf") {
+    return (
+      <EBookSetup
+        hiddenCount={hiddenCount}
+        onSetup={() => setScreen("sources")}
+        onShelf={displaySaved.length ? () => setScreen("shelf") : undefined}
+      />
+    );
   }
 
   if (screen === "collections") {
