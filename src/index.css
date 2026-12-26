@@ -5694,6 +5694,26 @@ html[data-scrolling] .harbor-shimmer::after {
   gap: 10px;
 }
 
+/*
+ * A window this narrow is mostly a large one that somebody has zoomed in to be able to read. The
+ * smallest words grow with the zoom but stay the smallest: here none of them is under 12px.
+ */
+@media (max-width: 1100px) {
+  html:not([data-harbor-phone-layout], [data-big-picture="true"])
+    :is(
+      .text-\[8px\],
+      .text-\[8\.5px\],
+      .text-\[9px\],
+      .text-\[9\.5px\],
+      .text-\[10px\],
+      .text-\[10\.5px\],
+      .text-\[11px\],
+      .text-\[11\.5px\]
+    ) {
+    font-size: 12px;
+  }
+}
+
 .hset-footer {
   position: sticky;
   /* The settings scrollport already ends above the music dock. */
