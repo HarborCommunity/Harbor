@@ -15,6 +15,7 @@ import * as language from "../src/lib/subtitles/language";
 import { initialPlayerSnapshot, type PlayerStatus, type TrackInfo } from "../src/lib/player/bridge";
 import * as localSubtitleAutoload from "../src/lib/subtitles/local-subtitle-autoload";
 import { useLocalSubtitleAutoload } from "../src/views/player/hooks/use-local-subtitle-autoload";
+import { mpvAudioTrack } from "./helpers/mpv-audio-tracks.ts";
 
 const tracks: TrackInfo[] = [
   {
@@ -42,7 +43,11 @@ const tracks: TrackInfo[] = [
 ];
 const saved = audioChoice.playbackAudioChoice(tracks[1]);
 
-async function fixture(remembered = true, savedSubtitle?: subtitleChoice.PlaybackSubtitleChoice) {
+async function fixture(
+  remembered = true,
+  savedSubtitle?: subtitleChoice.PlaybackSubtitleChoice,
+  options: { prefs?: Record<string, unknown>; settings?: Record<string, unknown> } = {},
+) {
   const dom = new JSDOM("<!doctype html><div id='root'></div>");
   Object.assign(globalThis, {
     window: dom.window,
@@ -56,6 +61,7 @@ async function fixture(remembered = true, savedSubtitle?: subtitleChoice.Playbac
   const calls: string[] = [];
   const subtitleCalls: (string | null)[] = [];
   const errors: string[] = [];
+  const prefs = options.prefs ?? { audioLang: "eng", subsOff: true };
   const bridgeRef = {
     current: {
       setAudioTrack: (id: string) => {
@@ -86,7 +92,9 @@ async function fixture(remembered = true, savedSubtitle?: subtitleChoice.Playbac
     "@/lib/subtitles/file-hints": { subtitleFileQuery: () => ({}) },
     "@/components/player/subtitle-menu/subtitle-search-store": { publishSubtitleSearch() {} },
     "@/components/player/subtitle-menu/subtitle-context-store": { publishSubtitleContext() {} },
-    "@/lib/player-prefs": { readPlayerPrefs: () => ({ audioLang: "eng", subsOff: true }) },
+    "@/lib/player-prefs": {
+      readPlayerPrefs: () => prefs,
+    },
     "@/lib/playback-history": {
       ...playbackHistory,
       readActualPlaybackFor: () => null,
@@ -160,6 +168,8 @@ async function fixture(remembered = true, savedSubtitle?: subtitleChoice.Playbac
     subProvidersEnabled: { addons: false },
     audioNormalize: false,
     audioProfile: "off",
+    rememberAudioTrack: true,
+    ...options.settings,
   };
   function Fixture({
     audioTracks,
@@ -207,7 +217,7 @@ async function fixture(remembered = true, savedSubtitle?: subtitleChoice.Playbac
     await React.act(async () => root.unmount());
     dom.window.close();
   };
-  return { render, dispose, calls, subtitleCalls, errors };
+  return { render, dispose, calls, subtitleCalls, errors, prefs, window: dom.window };
 }
 
 test("an exact remembered Commentary choice overrides automatic block words", async () => {
@@ -323,6 +333,587 @@ test("an empty audio track list does not report a lost remembered audio track", 
   try {
     await f.render([], true, "playing");
     assert.deepEqual(f.errors, []);
+  } finally {
+    await f.dispose();
+  }
+});
+
+test("per-show remembered audio picks the hand-picked same-language track when the setting is on", async () => {
+  const picks = [
+    {
+      ...tracks[0],
+      id: "1",
+      lang: "eng",
+      title: "English 5.1",
+      label: "English 5.1",
+      codec: "AC3",
+      channels: "5.1",
+      channelCount: 6,
+      selected: true,
+    },
+    {
+      ...tracks[0],
+      id: "2",
+      lang: "eng",
+      title: "English Stereo",
+      label: "English Stereo",
+      codec: "AAC",
+      channels: "stereo",
+      channelCount: 2,
+      selected: false,
+    },
+  ];
+  const savedTrack = audioChoice.playbackAudioChoice(picks[1]);
+  const prefs = { audioLang: "eng", audioTrack: savedTrack, subsOff: true };
+  for (const [enabled, expected] of [
+    [true, ["2"]],
+    [false, []],
+  ] as const) {
+    const f = await fixture(false, undefined, {
+      prefs,
+      settings: { rememberAudioTrack: enabled },
+    });
+    try {
+      await f.render(picks);
+      assert.deepEqual(f.calls, expected);
+    } finally {
+      await f.dispose();
+    }
+  }
+});
+
+test("per-show remembered track is refined after late metadata arrives", async () => {
+  const picks = [
+    {
+      ...tracks[0],
+      id: "1",
+      lang: "eng",
+      title: "English 5.1",
+      label: "English 5.1",
+      codec: "AC3",
+      channels: "5.1",
+      channelCount: 6,
+      selected: true,
+    },
+    {
+      ...tracks[0],
+      id: "9",
+      lang: "eng",
+      title: "English Stereo",
+      label: "English Stereo",
+      codec: "AAC",
+      channels: "stereo",
+      channelCount: 2,
+      selected: false,
+    },
+  ];
+  const prefs = {
+    audioLang: "eng",
+    audioTrack: audioChoice.playbackAudioChoice(picks[1]),
+    subsOff: true,
+  };
+  const f = await fixture(false, undefined, { prefs });
+  try {
+    const bare = picks.map((t) => ({
+      ...t,
+      title: undefined,
+      label: "",
+      codec: undefined,
+      channels: undefined,
+      channelCount: undefined,
+    }));
+    await f.render(bare);
+    assert.deepEqual(f.calls, []);
+    await f.render(picks);
+    assert.deepEqual(f.calls, ["9"]);
+  } finally {
+    await f.dispose();
+  }
+});
+
+test("a cold remembered track stays selected after the decoder warms up real mpv labels", async () => {
+  const savedTrack = mpvAudioTrack({
+    id: "2",
+    lang: "eng",
+    title: "English",
+    codec: "aac",
+    channels: "stereo",
+    channelCount: 2,
+    selected: true,
+  });
+  const prefs = {
+    audioLang: "eng",
+    audioTrack: audioChoice.rememberedAudioChoice(savedTrack),
+    audioTrackUpdatedAt: Date.now(),
+    subsOff: true,
+  };
+  const cold = [
+    mpvAudioTrack({
+      id: "1",
+      lang: "eng",
+      title: "English",
+      codec: "ac3",
+      channels: "5.1",
+      channelCount: 6,
+      selected: true,
+    }),
+    mpvAudioTrack({
+      id: "2",
+      lang: "eng",
+      title: "English",
+      codec: "aac",
+      channels: "stereo",
+      channelCount: 2,
+    }),
+  ];
+  const warm = [
+    mpvAudioTrack({
+      id: "1",
+      lang: "eng",
+      title: "English",
+      codec: "ac3",
+      channels: "5.1",
+      channelCount: 6,
+      selected: false,
+      warm: true,
+    }),
+    mpvAudioTrack({
+      id: "2",
+      lang: "eng",
+      title: "English",
+      codec: "aac",
+      channels: "stereo",
+      channelCount: 2,
+      selected: true,
+      warm: true,
+    }),
+  ];
+  const f = await fixture(false, undefined, { prefs });
+  try {
+    await f.render(cold);
+    assert.deepEqual(f.calls, ["2"]);
+    await f.render(warm);
+    assert.deepEqual(f.calls, ["2"], "warming the decoder must not switch back to track 1");
+  } finally {
+    await f.dispose();
+  }
+});
+
+test("an unconfirmed remembered audio selection is retried instead of treated as a hand pick", async () => {
+  const savedTrack = mpvAudioTrack({
+    id: "2",
+    lang: "eng",
+    title: "English",
+    codec: "aac",
+    channels: "stereo",
+    channelCount: 2,
+    selected: true,
+  });
+  const prefs = {
+    audioLang: "eng",
+    audioTrack: audioChoice.rememberedAudioChoice(savedTrack),
+    audioTrackUpdatedAt: Date.now(),
+    subsOff: true,
+  };
+  const snap = (selectedId: string, warm = false) => [
+    mpvAudioTrack({
+      id: "1",
+      lang: "eng",
+      title: "English",
+      codec: "ac3",
+      channels: "5.1",
+      channelCount: 6,
+      selected: selectedId === "1",
+      warm,
+    }),
+    mpvAudioTrack({
+      id: "2",
+      lang: "eng",
+      title: "English",
+      codec: "aac",
+      channels: "stereo",
+      channelCount: 2,
+      selected: selectedId === "2",
+      warm,
+    }),
+  ];
+  const f = await fixture(false, undefined, { prefs });
+  try {
+    await f.render(snap("1"));
+    assert.deepEqual(f.calls, ["2"]);
+    await f.render(snap("1", true));
+    assert.deepEqual(
+      f.calls,
+      ["2", "2"],
+      "the remembered track is requested again until mpv applies it",
+    );
+    await f.render(snap("2", true));
+    assert.deepEqual(f.calls, ["2", "2"], "once track 2 is selected no more switching happens");
+  } finally {
+    await f.dispose();
+  }
+});
+
+test("a repeated identical snapshot retries the remembered audio only a bounded number of times", async () => {
+  const savedTrack = mpvAudioTrack({
+    id: "2",
+    lang: "eng",
+    title: "English",
+    codec: "aac",
+    channels: "stereo",
+    channelCount: 2,
+    selected: true,
+  });
+  const prefs = {
+    audioLang: "eng",
+    audioTrack: audioChoice.rememberedAudioChoice(savedTrack),
+    audioTrackUpdatedAt: Date.now(),
+    subsOff: true,
+  };
+  const snap = (selectedId: string, warm = false) => [
+    mpvAudioTrack({
+      id: "1",
+      lang: "eng",
+      title: "English",
+      codec: "ac3",
+      channels: "5.1",
+      channelCount: 6,
+      selected: selectedId === "1",
+      warm,
+    }),
+    mpvAudioTrack({
+      id: "2",
+      lang: "eng",
+      title: "English",
+      codec: "aac",
+      channels: "stereo",
+      channelCount: 2,
+      selected: selectedId === "2",
+      warm,
+    }),
+  ];
+  const f = await fixture(false, undefined, { prefs });
+  try {
+    await f.render(snap("1"));
+    assert.deepEqual(f.calls, ["2"]);
+    await f.render(snap("1"));
+    assert.deepEqual(f.calls, ["2", "2"], "same snapshot retries while mpv reports track 1");
+    await f.render(snap("1"));
+    assert.deepEqual(f.calls, ["2", "2", "2"]);
+    await f.render(snap("1"));
+    assert.deepEqual(f.calls, ["2", "2", "2"], "retries stop after the bounded limit");
+    await f.render(snap("2", true));
+    assert.deepEqual(f.calls, ["2", "2", "2"]);
+  } finally {
+    await f.dispose();
+  }
+});
+
+test("when the pinned track disappears mpv's fallback selection is not mistaken for a hand pick", async () => {
+  const savedTrack = mpvAudioTrack({
+    id: "2",
+    lang: "eng",
+    title: "English",
+    codec: "aac",
+    channels: "stereo",
+    channelCount: 2,
+    selected: true,
+  });
+  const prefs = {
+    audioLang: "eng",
+    audioTrack: audioChoice.rememberedAudioChoice(savedTrack),
+    audioTrackUpdatedAt: Date.now(),
+    subsOff: true,
+  };
+  const snap = (selectedId: string, warm = false, includeSecond = true) => [
+    mpvAudioTrack({
+      id: "1",
+      lang: "eng",
+      title: "English",
+      codec: "ac3",
+      channels: "5.1",
+      channelCount: 6,
+      selected: selectedId === "1",
+      warm,
+    }),
+    ...(includeSecond
+      ? [
+          mpvAudioTrack({
+            id: "2",
+            lang: "eng",
+            title: "English",
+            codec: "aac",
+            channels: "stereo",
+            channelCount: 2,
+            selected: selectedId === "2",
+            warm,
+          }),
+        ]
+      : []),
+  ];
+  const f = await fixture(false, undefined, { prefs });
+  try {
+    await f.render(snap("1"));
+    assert.deepEqual(f.calls, ["2"]);
+    await f.render(snap("1", false, false));
+    assert.deepEqual(f.calls, ["2"]);
+    await f.render(snap("1", true));
+    assert.deepEqual(f.calls, ["2", "2"], "the track is resolved again once it is back");
+  } finally {
+    await f.dispose();
+  }
+});
+
+test("reloading the same URL re-applies the remembered track when mpv reuses track IDs", async () => {
+  const savedTrack = mpvAudioTrack({
+    id: "2",
+    lang: "eng",
+    title: "English",
+    codec: "aac",
+    channels: "stereo",
+    channelCount: 2,
+    selected: true,
+  });
+  const prefs = {
+    audioLang: "eng",
+    audioTrack: audioChoice.rememberedAudioChoice(savedTrack),
+    audioTrackUpdatedAt: Date.now(),
+    subsOff: true,
+  };
+  const snap = (selectedId: string, warm = false) => [
+    mpvAudioTrack({
+      id: "1",
+      lang: "eng",
+      title: "English",
+      codec: "ac3",
+      channels: "5.1",
+      channelCount: 6,
+      selected: selectedId === "1",
+      warm,
+    }),
+    mpvAudioTrack({
+      id: "2",
+      lang: "eng",
+      title: "English",
+      codec: "aac",
+      channels: "stereo",
+      channelCount: 2,
+      selected: selectedId === "2",
+      warm,
+    }),
+  ];
+  const f = await fixture(false, undefined, { prefs });
+  try {
+    await f.render(snap("1"));
+    await f.render(snap("2", true));
+    assert.deepEqual(f.calls, ["2"]);
+    // A reload of the same address starts again with mpv's default track 1 and reused IDs.
+    await f.render([], false, "loading");
+    await f.render(snap("1"));
+    assert.deepEqual(f.calls, ["2", "2"], "the reloaded file restores the remembered track again");
+    await f.render(snap("2", true));
+    assert.deepEqual(f.calls, ["2", "2"]);
+  } finally {
+    await f.dispose();
+  }
+});
+
+test("a cold remembered track without a title also stays selected after warming", async () => {
+  const savedTrack = mpvAudioTrack({
+    id: "2",
+    lang: "eng",
+    codec: "aac",
+    channels: "stereo",
+    channelCount: 2,
+    selected: true,
+  });
+  assert.equal(savedTrack.title, undefined);
+  const prefs = {
+    audioLang: "eng",
+    audioTrack: audioChoice.rememberedAudioChoice(savedTrack),
+    audioTrackUpdatedAt: Date.now(),
+    subsOff: true,
+  };
+  const cold = [
+    mpvAudioTrack({
+      id: "1",
+      lang: "eng",
+      codec: "ac3",
+      channels: "5.1",
+      channelCount: 6,
+      selected: true,
+    }),
+    mpvAudioTrack({ id: "2", lang: "eng", codec: "aac", channels: "stereo", channelCount: 2 }),
+  ];
+  const warm = [
+    mpvAudioTrack({
+      id: "1",
+      lang: "eng",
+      codec: "ac3",
+      channels: "5.1",
+      channelCount: 6,
+      selected: false,
+      warm: true,
+    }),
+    mpvAudioTrack({
+      id: "2",
+      lang: "eng",
+      codec: "aac",
+      channels: "stereo",
+      channelCount: 2,
+      selected: true,
+      warm: true,
+    }),
+  ];
+  const f = await fixture(false, undefined, { prefs });
+  try {
+    await f.render(cold);
+    assert.deepEqual(f.calls, ["2"]);
+    await f.render(warm);
+    assert.deepEqual(f.calls, ["2"]);
+  } finally {
+    await f.dispose();
+  }
+});
+
+test("Forget drops the pinned remembered track and restores usual language audio", async () => {
+  const savedTrack = mpvAudioTrack({
+    id: "2",
+    lang: "eng",
+    title: "English",
+    codec: "aac",
+    channels: "stereo",
+    channelCount: 2,
+    selected: true,
+  });
+  const prefs: Record<string, unknown> = {
+    audioLang: "eng",
+    audioTrack: audioChoice.rememberedAudioChoice(savedTrack),
+    audioTrackUpdatedAt: Date.now(),
+    subsOff: true,
+  };
+  const cold = [
+    mpvAudioTrack({
+      id: "1",
+      lang: "eng",
+      title: "English",
+      codec: "ac3",
+      channels: "5.1",
+      channelCount: 6,
+      selected: true,
+    }),
+    mpvAudioTrack({
+      id: "2",
+      lang: "eng",
+      title: "English",
+      codec: "aac",
+      channels: "stereo",
+      channelCount: 2,
+    }),
+  ];
+  const warm = [
+    mpvAudioTrack({
+      id: "1",
+      lang: "eng",
+      title: "English",
+      codec: "ac3",
+      channels: "5.1",
+      channelCount: 6,
+      selected: false,
+      warm: true,
+    }),
+    mpvAudioTrack({
+      id: "2",
+      lang: "eng",
+      title: "English",
+      codec: "aac",
+      channels: "stereo",
+      channelCount: 2,
+      selected: true,
+      warm: true,
+    }),
+  ];
+  const f = await fixture(false, undefined, { prefs });
+  try {
+    await f.render(cold);
+    assert.deepEqual(f.calls, ["2"]);
+    await f.render(warm);
+    assert.deepEqual(f.calls, ["2"]);
+
+    prefs.audioLang = undefined;
+    prefs.audioTrack = undefined;
+    prefs.audioTrackUpdatedAt = undefined;
+    prefs.audioPreferenceResetAt = Date.now() + 1;
+    await React.act(async () => {
+      f.window.dispatchEvent(
+        new f.window.CustomEvent("harbor:audio-memory-changed", {
+          detail: { metaId: "local:fixture", reason: "forget" },
+        }),
+      );
+    });
+    assert.deepEqual(f.calls, ["2", "1"], "forgetting while pinned switches to usual audio");
+  } finally {
+    await f.dispose();
+  }
+});
+
+test("a manual audio pick made before metadata enrichment is not overwritten by per-show memory", async () => {
+  const picks = [
+    {
+      ...tracks[0],
+      id: "1",
+      lang: "eng",
+      title: "English 5.1",
+      label: "English 5.1",
+      codec: "AC3",
+      channels: "5.1",
+      channelCount: 6,
+      selected: true,
+    },
+    {
+      ...tracks[0],
+      id: "9",
+      lang: "eng",
+      title: "English Stereo",
+      label: "English Stereo",
+      codec: "AAC",
+      channels: "stereo",
+      channelCount: 2,
+      selected: false,
+    },
+    {
+      ...tracks[1],
+      id: "3",
+      lang: "eng",
+      title: "Director Commentary",
+      label: "Director Commentary",
+      codec: "AAC",
+      channels: "stereo",
+      channelCount: 2,
+      selected: false,
+    },
+  ];
+  const prefs = {
+    audioLang: "eng",
+    audioTrack: audioChoice.playbackAudioChoice(picks[1]),
+    subsOff: true,
+  };
+  const f = await fixture(false, undefined, { prefs });
+  try {
+    const bare = picks.map((t) => ({
+      ...t,
+      title: undefined,
+      label: "",
+      codec: undefined,
+      channels: undefined,
+      channelCount: undefined,
+    }));
+    await f.render(bare);
+    assert.deepEqual(f.calls, []);
+    await f.render(bare.map((t) => ({ ...t, selected: t.id === "3" })));
+    assert.deepEqual(f.calls, []);
+    await f.render(picks.map((t) => ({ ...t, selected: t.id === "3" })));
+    assert.deepEqual(f.calls, []);
   } finally {
     await f.dispose();
   }

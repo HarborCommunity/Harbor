@@ -525,6 +525,7 @@ const fr: Record<string, string> = {
   ...accountSync,
   ...interfaceFill,
   ...interfaceFill2,
+  ...audioMemory,
 };
 
 export default fr;
@@ -533,3 +534,4 @@ import castStudio from "./fr/cast-studio";
 import externalAudio from "./fr/external-audio";
 import themeHarbor from "./fr/theme-harbor";
 import awardWords from "./fr/award-words";
+import audioMemory from "./fr/audio-memory";

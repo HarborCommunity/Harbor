@@ -484,6 +484,7 @@ const ko: Record<string, string> = {
   ...accountSync,
   ...interfaceFill,
   ...interfaceFill2,
+  ...audioMemory,
 };
 
 export default ko;
@@ -492,3 +493,4 @@ import castStudio from "./ko/cast-studio";
 import externalAudio from "./ko/external-audio";
 import themeHarbor from "./ko/theme-harbor";
 import awardWords from "./ko/award-words";
+import audioMemory from "./ko/audio-memory";

@@ -468,6 +468,7 @@ const hi: Record<string, string> = {
   ...accountSync,
   ...interfaceFill,
   ...interfaceFill2,
+  ...audioMemory,
 };
 
 export default hi;
@@ -476,3 +477,4 @@ import castStudio from "./hi/cast-studio";
 import externalAudio from "./hi/external-audio";
 import themeHarbor from "./hi/theme-harbor";
 import awardWords from "./hi/award-words";
+import audioMemory from "./hi/audio-memory";
