@@ -9,7 +9,11 @@ echo "87b2e87ed7adc4aca947b42eb7ff991614cc0edfccb486237f2bbc75f28aae63  $RUNNER_
 sudo installer -pkg "$RUNNER_TEMP/$pkg" -target /
 # Hosted runners can reach the signed ports index over HTTPS even when rsync is unavailable.
 sudo sed -i '' 's|^rsync://.*\[default\]|https://distfiles.macports.org/ports.tar.gz [default]|' /opt/local/etc/macports/sources.conf
-sudo /opt/local/bin/port -N sync
+# MacPorts 2.12.7 only initializes its archive extraction flags with verbose output in CI.
+sudo /opt/local/bin/port -Nv sync > "$RUNNER_TEMP/macports-sync.log" 2>&1 || {
+  tail -n 30 "$RUNNER_TEMP/macports-sync.log"
+  exit 1
+}
 sudo /opt/local/bin/port -N install pkgconfig mpv
 export PATH="/opt/local/bin:$PATH"
 export PKG_CONFIG_PATH=/opt/local/lib/pkgconfig:/opt/local/share/pkgconfig
