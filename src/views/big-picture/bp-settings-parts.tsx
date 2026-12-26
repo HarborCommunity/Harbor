@@ -161,7 +161,7 @@ export function BpOptionRow({
         >
           {rowIndex === 0 && <span className={LABEL}>{label}</span>}
           {rowIndex === 0 && status && (
-            <span role="status" className="block text-sm text-ink">
+            <span role="status" className="mb-2 block text-sm text-ink">
               {status}
             </span>
           )}

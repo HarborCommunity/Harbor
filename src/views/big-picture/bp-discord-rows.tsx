@@ -36,9 +36,7 @@ export function BpDiscordRows() {
       ? t("Discord didn't link. Try again.")
       : name
         ? t("Linked as {username}", { username: name })
-        : t(
-            "Link Discord once and it works on every device signed in to your Harbor account. Harbor's server keeps the permission, encrypted, until you unlink.",
-          );
+        : undefined;
 
   const press = () => {
     if (request) discord.cancel();

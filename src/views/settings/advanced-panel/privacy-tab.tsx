@@ -59,7 +59,9 @@ function DiscordPresenceRow() {
   const t = useT();
   const { settings, update } = useSettings();
   const on = useDiscordCardOn(settings);
-  const signedIn = useHarborAuthor() !== null;
+  const author = useHarborAuthor();
+  const signedIn = author !== null;
+  const linked = !!author?.discordPresence;
   const profiles = settings.discordTitleProfiles;
   const [selected, setSelected] = useState("global");
   const [adding, setAdding] = useState(false);
@@ -134,7 +136,7 @@ function DiscordPresenceRow() {
         label={t("Show on Discord")}
         sub={
           usesAndroidMpv()
-            ? t("Link your Discord account to share activity.")
+            ? !linked && t("Link your Discord account to share activity.")
             : t(
                 "Display what you are watching on your Discord profile, with the show poster and a live progress bar. Needs the Discord app open on this computer, or a linked Discord account.",
               )
