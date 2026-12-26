@@ -70,6 +70,17 @@ test("the open profile is removed, and the next one asks for its PIN before it c
   assert.equal(now().activeId, "p-ann");
 });
 
+test("the question that has to be answered shows no cross, also after a list that had one", async (t) => {
+  const now = await home(t, PIN);
+  const cross = () => document.querySelector("[role='dialog'] button[aria-label='Close']") !== null;
+  await act(() => now().openPicker());
+  assert.equal(cross(), true);
+  await act(() => now().closePicker());
+  assert.equal(asks(), null);
+  await benIsRemoved();
+  assert.deepEqual([asks(), cross()], ["Choose a profile", false]);
+});
+
 test("the open profile is removed, and the next one without a PIN is just there", async (t) => {
   const now = await home(t, null);
   await benIsRemoved();

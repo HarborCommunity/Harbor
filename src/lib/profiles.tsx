@@ -790,6 +790,7 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
   const askWhoIsHere = useCallback(() => {
     clearSessionUnlocks();
     setPickerViewState({ kind: "list" });
+    setPickerCancellable(false);
     setPickerOpen(true);
   }, [clearSessionUnlocks]);
   useEffect(() => {
