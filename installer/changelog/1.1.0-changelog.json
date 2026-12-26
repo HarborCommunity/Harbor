@@ -197,7 +197,6 @@
         {
           "heading": "⚠️ Changed or Removed",
           "items": [
-            "Intel Macs — There are no new builds for Intel Macs. 1.0.4 is the last version that runs on them. (@crazyrabbit0)",
             "Stremboxd Sign-In — Harbor no longer asks for your Letterboxd password. Get your address on stremboxd.com and add it like any other addon. Letterboxd reviews stay. (@Justsnoopy30)",
             "Changed Shortcuts — Undo skip is now Shift+K, Anime4K on is Alt+A and Anime4K off is Shift+A. Shortcuts you set yourself keep working. (@crazyrabbit0)",
             "Line-Free Video — Now off by default, including on existing installs. (@Thunderhawkk)"
