@@ -1474,6 +1474,110 @@ html[data-harbor-phone-nav] .music-dock-control-tip {
   touch-action: pan-y;
 }
 
+/* Add-on details sit on their own navigation layer, outside the catalog. */
+[data-mobile-page="addon-detail"] .addon-detail {
+  --addon-gutter: clamp(16px, 4vw, 32px);
+  --addon-top: calc(84px + env(safe-area-inset-top, 0px));
+  padding: 0 var(--addon-gutter);
+  overflow-wrap: anywhere;
+}
+
+[data-mobile-page="addon-detail"] .addon-detail > :is(header, .addon-info) {
+  margin: 0 calc(-1 * var(--addon-gutter));
+  padding-inline: var(--addon-gutter);
+}
+
+[data-mobile-page="addon-detail"] .addon-detail > header {
+  min-height: 0;
+  padding-block: var(--addon-top) 24px;
+  gap: 20px;
+}
+
+[data-mobile-page="addon-detail"] .addon-logo > :is(img, span) {
+  width: 88px !important;
+  height: 88px !important;
+  border-radius: 20px !important;
+  font-size: 40px !important;
+}
+
+[data-mobile-page="addon-detail"] .addon-rating {
+  inset-block-start: var(--addon-top);
+  inset-inline-end: var(--addon-gutter);
+  align-items: center;
+  min-height: 44px;
+}
+
+[data-mobile-page="addon-detail"] .addon-rating > span {
+  font-size: 22px;
+}
+
+[data-mobile-page="addon-detail"] .addon-detail h1 {
+  font-size: clamp(24px, 6vw, 30px);
+}
+
+[data-mobile-page="addon-detail"] .addon-actions :is(button, a) {
+  max-width: 100%;
+  justify-content: center;
+  padding-block: 8px;
+}
+
+[data-mobile-page="addon-detail"] .addon-actions > div,
+[data-mobile-page="addon-detail"] .addon-manifest > div:first-child {
+  flex-wrap: wrap;
+}
+
+[data-mobile-page="addon-detail"] .addon-info {
+  padding-block: 24px;
+}
+
+[data-mobile-page="addon-detail"] .addon-info :is(dl, .addon-manifest) {
+  min-width: 0;
+}
+
+[data-mobile-page="addon-detail"] .addon-detail :is(header, .addon-info) button {
+  height: auto;
+  min-height: 44px;
+}
+
+@media (max-width: 680px) {
+  [data-mobile-page="addon-detail"] .addon-detail > header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+  }
+
+  [data-mobile-page="addon-detail"] .addon-actions > button {
+    flex-grow: 1;
+  }
+
+  [data-mobile-page="addon-detail"] .addon-info div.items-baseline {
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  [data-mobile-page="addon-detail"] .addon-info dd {
+    white-space: normal;
+    text-align: start;
+  }
+
+  [data-mobile-page="addon-detail"] .addon-info .grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+}
+
+@media (min-width: 681px) {
+  [data-mobile-page="addon-detail"] .addon-detail > header:has(.addon-rating) {
+    padding-inline-end: 144px;
+  }
+}
+
+@media (max-width: 480px) {
+  [data-mobile-page="addon-detail"] .addon-rail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* Reserve space on the page scroller, so the viewport can run behind the tab bar. */
 [data-mobile-chrome]
   .harbor-layer-active
