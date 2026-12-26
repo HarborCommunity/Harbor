@@ -1858,6 +1858,7 @@ const HomeContent = memo(function HomeContent({
           {!editMode && <PosterScene />}
           {tmdbNudge && (
             <div
+              data-hero-overlay-slot={nudgeOnHero ? "notices" : undefined}
               className={
                 nudgeOnHero ? "pointer-events-none absolute inset-x-0 top-0 z-30" : "relative z-30"
               }

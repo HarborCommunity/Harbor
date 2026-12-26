@@ -80,6 +80,7 @@ async function top({ bar = true, homeRows = {}, placement = "small", edit = fals
       boxes: document.querySelectorAll("b").length,
       bar: !!close,
       barLiesOnPage: !!close && !!layer(close),
+      barInSlot: !!close?.closest("[data-hero-overlay-slot='notices']"),
       together: !!close && layer(close) === layer(box),
       barFirst: !!close && !!box && !!(close.compareDocumentPosition(box) & 4),
       boxOnHero: !!box?.closest("[data-scroll-anchor='hero']"),
@@ -108,7 +109,10 @@ test("the seasonal box stands under the TMDB bar, not behind it", async () => {
 test("the bar lies on the picture only where the picture comes first", async () => {
   const first = await top();
   assert.deepEqual([first.barLiesOnPage, first.boxInHeroZone], [true, true]);
-  assert.equal((await top({ homeRows: { hidden: ["hero"] } })).barLiesOnPage, false);
+  // By this name a look with a menu over the picture moves it.
+  assert.ok(first.barInSlot);
+  const without = await top({ homeRows: { hidden: ["hero"] } });
+  assert.deepEqual([without.barLiesOnPage, without.barInSlot], [false, false]);
   const below = await top({ homeRows: { cwTop: true } });
   assert.deepEqual([below.barLiesOnPage, below.boxOnHero], [false, true]);
 });

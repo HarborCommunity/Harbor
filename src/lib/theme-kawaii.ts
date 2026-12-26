@@ -1694,6 +1694,12 @@ main:not(.fixed):not([data-live-page]) > :nth-child(1 of :not([class~="fixed"]))
   padding-top: 70px !important;
 }
 
+/* Home's picture begins behind the nav: what lies on its upper edge keeps clear of it. */
+[data-hero-overlay-slot="notices"],
+[data-scroll-anchor="hero"] > [data-hero-overlay-slot="seasonal"] {
+  top: 70px !important;
+}
+
 main:not(.fixed):not([data-live-page]) .flex.flex-col.gap-12 > :nth-child(1 of :not([class~="absolute"])):has([class*="cursor-grab"]) {
   margin-top: -70px !important;
 }
