@@ -186,6 +186,7 @@ test("the first start takes the keys after its picture, and Back goes one step b
   ));
   try {
     assert.ok(onTop()?.getAttribute("aria-label"));
+    assert.equal(document.querySelectorAll("[role='dialog']").length, 1, "said once, not twice");
     await press("Escape");
     assert.equal(left, 0);
     await settle(2700);

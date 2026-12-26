@@ -89,8 +89,6 @@ export function OnboardingModal() {
   return (
     <div
       data-onboarding={step}
-      role="dialog"
-      aria-modal="true"
       className={`fixed inset-0 z-[61] flex items-center justify-center bg-canvas/85 backdrop-blur-md ${
         closing ? "opacity-0 transition-opacity duration-300" : "animate-fade-in"
       }`}
