@@ -1,6 +1,8 @@
 import { Check, Layers } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ANIME4K_MODES } from "@/lib/player/anime4k-modes";
+import { conflictBlocked } from "@/lib/player/shader-chain";
+import { BpOptionRow } from "@/views/big-picture/bp-settings-parts";
 import { SHADER_CATALOG } from "@/lib/player/shader-catalog";
 import { smartPictureOn, type Anime4kChoice } from "@/views/player/hooks/use-anime4k";
 import { useSettings } from "@/lib/settings";
@@ -25,6 +27,7 @@ export function ShaderMenu({
   onOpenChange,
   iconUrl,
   processor = false,
+  bigPicture = false,
 }: {
   mode: Anime4kChoice;
   onMode: (m: Anime4kChoice) => void;
@@ -32,6 +35,7 @@ export function ShaderMenu({
   onOpenChange?: (open: boolean) => void;
   iconUrl?: string;
   processor?: boolean;
+  bigPicture?: boolean;
 }) {
   const t = useT();
   const { settings, update } = useSettings();
@@ -66,6 +70,90 @@ export function ShaderMenu({
     const cur = shaderMap[id];
     update({ playerShaders: { ...shaderMap, [id]: { ...cur, enabled: !cur?.enabled } } });
   };
+
+  if (bigPicture) {
+    let index = 2;
+    function row(
+      id: string,
+      label: string,
+      value: string,
+      options: { value: string; label: string }[],
+      onPick: (value: string) => void,
+    ) {
+      const first = index;
+      index += Math.ceil(options.length / 2);
+      return (
+        <BpOptionRow
+          key={id}
+          index={first}
+          restoreKey={`shaders:${id}`}
+          label={label}
+          value={value}
+          options={options}
+          columns={2}
+          autofocus={false}
+          onPick={onPick}
+        />
+      );
+    }
+    return (
+      <>
+        {row(
+          "anime4k",
+          t("Anime4K"),
+          mode,
+          A4K_OPTIONS.filter((o) => o.id !== "auto").map((o) => ({
+            value: o.id,
+            label: t(o.label),
+          })),
+          (value) => onMode(value as Anime4kChoice),
+        )}
+        {a4kActive &&
+          row(
+            "quality",
+            t("Quality"),
+            settings.playerAnime4kTier,
+            [
+              { value: "hq", label: t("Quality") },
+              { value: "fast", label: t("Performance") },
+            ],
+            (tier) => update({ playerAnime4kTier: tier === "hq" ? "hq" : "fast" }),
+          )}
+        {listed.flatMap((entry) => {
+          if (conflictBlocked(entry, settings)) return [];
+          const state = shaderMap[entry.id];
+          const on = !!state?.enabled;
+          const rows = [
+            row(
+              entry.id,
+              t(entry.name),
+              on ? "on" : "off",
+              [
+                { value: "on", label: t("On") },
+                { value: "off", label: t("Off") },
+              ],
+              (value) => {
+                if ((value === "on") !== on) toggleShader(entry.id);
+              },
+            ),
+          ];
+          if (on && entry.variants?.length) {
+            rows.push(
+              row(
+                entry.id + "-variant",
+                t("Variant"),
+                state.variant ?? entry.variants[0].id,
+                entry.variants.map((v) => ({ value: v.id, label: t(v.label) })),
+                (variant) =>
+                  update({ playerShaders: { ...shaderMap, [entry.id]: { ...state, variant } } }),
+              ),
+            );
+          }
+          return rows;
+        })}
+      </>
+    );
+  }
 
   const choices = (processor || open) && (
     <div className="p-2">

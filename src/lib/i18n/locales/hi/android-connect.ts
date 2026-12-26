@@ -1,5 +1,12 @@
 const androidConnect: Record<string, string> = {
   "devices.external": "बाहरी स्ट्रीमिंग सर्वर",
+  "devices.processingIntro":
+    "पेयर किया गया कंप्यूटर टीवी पर वीडियो भेजने से पहले तस्वीर को समायोजित कर सकता है और शेडर लगा सकता है।",
+  "devices.processingPair":
+    "कोई कंप्यूटर पेयर नहीं है। “{devices}” में जाकर एक कंप्यूटर पेयर करें।",
+  "devices.processingSharing": "{name} पर Harbor में “{setting}” चालू करें।",
+  "devices.processingOffline":
+    "{name} ऑफ़लाइन है। उस कंप्यूटर पर Harbor खोलें और जाँचें कि दोनों डिवाइस एक ही नेटवर्क पर हैं।",
   "devices.useProcessing": "प्रोसेसिंग के लिए उपयोग करें",
   "devices.useP2p": "P2P के लिए उपयोग करें",
   "devices.prefer": "चुने हुए सर्वर को प्राथमिकता दें",

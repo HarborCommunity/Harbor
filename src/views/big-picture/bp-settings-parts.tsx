@@ -126,6 +126,7 @@ export function BpOptionRow({
   onPick,
   status,
   onCellFocus,
+  restoreKey,
 }: {
   index: number;
   label: string;
@@ -137,6 +138,7 @@ export function BpOptionRow({
   onPick: (value: string) => void;
   status?: string;
   onCellFocus?: (value: string) => void;
+  restoreKey?: string;
 }) {
   const initialIndex = Math.max(
     0,
@@ -155,11 +157,12 @@ export function BpOptionRow({
         <div
           key={rowIndex}
           data-bp-rail-row={index + rowIndex}
+          data-bp-row-key={restoreKey && `${restoreKey}:${rowIndex}`}
           data-bp-row
           style={CONTROL_ROW}
           className="shrink-0"
         >
-          {rowIndex === 0 && <span className={LABEL}>{label}</span>}
+          {rowIndex === 0 && label && <span className={LABEL}>{label}</span>}
           {rowIndex === 0 && status && (
             <span role="status" className="mb-2 block text-sm text-ink">
               {status}
@@ -178,6 +181,7 @@ export function BpOptionRow({
                   type="button"
                   data-bp-focusable
                   data-bp-chip
+                  data-bp-restore-key={restoreKey && `${restoreKey}:${o.value}`}
                   data-bp-autofocus={autofocus && optionIndex === initialIndex ? "true" : undefined}
                   aria-pressed={on}
                   aria-label={o.label}
@@ -267,6 +271,7 @@ export function BpMultiRow({
 
 export function BpPushRow({
   index,
+  restoreKey,
   label,
   detail,
   autofocus,
@@ -275,15 +280,22 @@ export function BpPushRow({
   index: number;
   label: string;
   detail: string;
+  restoreKey?: string;
   autofocus: boolean;
   onPress: () => void;
 }) {
   return (
-    <div data-bp-rail-row={index} className="shrink-0">
+    <div
+      data-bp-rail-row={index}
+      data-bp-row={restoreKey ? "" : undefined}
+      style={restoreKey ? CONTROL_ROW : undefined}
+      className="shrink-0"
+    >
       <button
         type="button"
         data-bp-focusable
         data-bp-chip
+        data-bp-restore-key={restoreKey}
         data-bp-autofocus={autofocus ? "true" : undefined}
         onClick={() => {
           SFX.click();

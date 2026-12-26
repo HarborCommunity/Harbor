@@ -27,6 +27,7 @@ export function BpNativePicture({ index }: { index: number }) {
     rows.push(
       <BpOptionRow
         key={id}
+        restoreKey={id}
         index={index}
         autofocus={index === 0}
         label={label}
@@ -59,8 +60,14 @@ export function BpNativePicture({ index }: { index: number }) {
     ],
     (v) => update({ playerHdrToSdr: v === "sdr" }),
   );
-  flag("boost", t("Boost SDR video toward HDR"), tweaks["inverse-tone-mapping"] === "yes", (on) =>
-    setTweak("inverse-tone-mapping", on ? "yes" : null),
+  flag(
+    "boost",
+    t("Boost SDR video toward HDR"),
+    !s.playerHdrToSdr && tweaks["inverse-tone-mapping"] === "yes",
+    (on) => {
+      if (on && s.playerHdrToSdr) update({ playerHdrToSdr: false });
+      setTweak("inverse-tone-mapping", on ? "yes" : null);
+    },
   );
   flag(
     "anime4k",

@@ -172,6 +172,25 @@ export const BP_TOKENS = `
   }
 }
 
+html[data-theme-mode="light"] [data-bp-player-surface] {
+  --color-canvas: #0c0c0f;
+}
+
+[data-bp-root] [data-bp-processing] [data-bp-rail-row][data-bp-row] {
+  content-visibility: visible;
+}
+
+[data-bp-processing] [data-bp-rail-row] > span:first-child {
+  font-size: clamp(15px, 2.1vh, 23px);
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: normal;
+}
+
+[data-bp-processing] [data-bp-scroll-x] button > span {
+  font-size: clamp(14px, 1.95vh, 22px);
+}
+
 /* Words over a picture or a video stay light on a dark fade in a light theme too:
    dark ink on whatever the artwork holds cannot be read from a sofa. Written out, since
    older TVs drop a rule that uses :is(). */
