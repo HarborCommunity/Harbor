@@ -49,7 +49,7 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
         data-tv-focus-scope
         onMouseDown={(e) => e.stopPropagation()}
         onSubmit={submit}
-        className="animate-dialog-in flex w-[min(92vw,420px)] flex-col gap-5 rounded-md bg-surface p-7 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.6)]"
+        className="animate-dialog-in flex max-h-full w-[min(92vw,420px)] flex-col gap-5 overflow-y-auto [&>*]:shrink-0 rounded-md bg-surface p-7 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.6)]"
       >
         <TvMenuKeys onClose={onClose} />
         <div className="flex flex-col gap-1.5">

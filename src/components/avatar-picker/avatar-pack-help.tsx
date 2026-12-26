@@ -65,7 +65,7 @@ export function AvatarPackHelp({ onClose }: { onClose: () => void }) {
         aria-label={t("About avatar packs")}
         data-tv-focus-scope
         onClick={(e) => e.stopPropagation()}
-        className="relative flex w-full max-w-[440px] animate-in fade-in zoom-in-95 flex-col overflow-hidden rounded-[16px] border border-edge bg-surface shadow-[0_24px_70px_-20px_rgba(0,0,0,0.85)] duration-150"
+        className="relative flex max-h-full w-full max-w-[440px] animate-in fade-in zoom-in-95 flex-col overflow-y-auto [&>*]:shrink-0 rounded-[16px] border border-edge bg-surface shadow-[0_24px_70px_-20px_rgba(0,0,0,0.85)] duration-150"
       >
         <TvMenuKeys onClose={onClose} />
         <div className="flex items-start justify-between gap-4 px-6 pt-5 pb-3">
