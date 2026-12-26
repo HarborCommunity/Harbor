@@ -14,22 +14,26 @@ pub enum ConnectError {
     Other,
 }
 
+impl From<Error> for ConnectError {
+    fn from(error: Error) -> Self {
+        match error {
+            Error::InvalidToken(_) => Self::TokenRefused,
+            Error::Network(_) => Self::Network,
+            _ => Self::Other,
+        }
+    }
+}
+
 /// One connection. The crate blocks on its own Tokio runtime, so use this from a plain
 /// worker thread, never from the UI thread or inside Tauri's runtime.
 pub struct Gateway(DiscordRpcClient);
 
 impl Gateway {
     pub fn connect(token: &str) -> Result<Self, ConnectError> {
-        let client = DiscordSocialRpc::new(APP_ID)
-            .and_then(|rpc| rpc.create_new_client(token))
-            .map_err(|_| ConnectError::Other)?;
+        let client = DiscordSocialRpc::new(APP_ID).and_then(|rpc| rpc.create_new_client(token))?;
         if let Err(error) = client.start_activity() {
             let _ = client.stop_activity();
-            return Err(match error {
-                Error::InvalidToken(_) => ConnectError::TokenRefused,
-                Error::Network(_) => ConnectError::Network,
-                _ => ConnectError::Other,
-            });
+            return Err(error.into());
         }
         Ok(Self(client))
     }
@@ -141,7 +145,13 @@ mod tests {
                 ],
             }))
         );
-        for kept in ["Severance", "S1 E2", "poster.jpg", "View on Harbor", "Get Harbor"] {
+        for kept in [
+            "Severance",
+            "S1 E2",
+            "poster.jpg",
+            "View on Harbor",
+            "Get Harbor",
+        ] {
             assert!(card.contains(kept), "{kept} is missing");
         }
         for dropped in ["still.jpg", "harbor://", "Third"] {
@@ -154,7 +164,7 @@ mod tests {
     fn discord_refuses_a_made_up_token() {
         let _ = rustls::crypto::ring::default_provider().install_default();
         assert!(matches!(
-            Gateway::connect("not-a-real-token"),
+            Gateway::connect("not-a-real-token-but-long-enough"),
             Err(ConnectError::TokenRefused)
         ));
     }

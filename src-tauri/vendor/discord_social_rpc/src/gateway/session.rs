@@ -61,10 +61,12 @@ pub async fn run_gateway(state: Arc<GatewayState>, app_id: String, token: String
                     break;
                 }
             }
-            SessionResult::Stop | SessionResult::Fatal => {
+            SessionResult::Stop => {
                 state.set_async(ActivityStatus::Stopped);
                 break;
             }
+            // Keep the reason: a watcher only sees the newest status.
+            SessionResult::Fatal => break,
         }
     }
 }
