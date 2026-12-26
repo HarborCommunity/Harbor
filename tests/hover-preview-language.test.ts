@@ -49,7 +49,8 @@ test("overview requests deduplicate, cache per language and key, and retry faile
     },
     "../../metadata-ai-translation": {
       aiPickTmdbTitle: async (args: Parameters<typeof pickTmdbTitle>[0]) => pickTmdbTitle(args),
-      aiTranslateOverview: async (text: string | undefined) => text,
+      aiPickTmdbOverview: async (text: string | undefined) => text?.trim() ?? "",
+      lateTranslations: () => 0,
       translatesMissingOverviews: () => false,
     },
   });

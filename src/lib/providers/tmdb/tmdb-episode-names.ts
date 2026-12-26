@@ -1,6 +1,7 @@
 import { lruSet } from "@/lib/cache";
 import { onMediaCacheClear, mediaCacheGeneration, MEDIA_TTL } from "@/lib/media-cache";
 import { registerCache } from "@/lib/memory-profiler";
+import { lateTranslations } from "@/lib/metadata-ai-translation";
 import { isGenericEpisodeName } from "../anime-episode-build";
 import { tmdbSeasonEpisodes } from "./tmdb-details";
 import { tmdbIdFromImdb } from "./tmdb-imdb-resolve";
@@ -40,6 +41,7 @@ export async function tmdbEpisodeNames(
   const running = inflight.get(cacheKey);
   if (running) return running;
   const generation = mediaCacheGeneration();
+  const late = lateTranslations();
   const run = (async () => {
     const tvId = await seriesTvId(key, metaId).catch(() => null);
     const raw = tvId == null ? [] : await tmdbSeasonEpisodes(key, tvId, season).catch(() => []);
@@ -54,7 +56,11 @@ export async function tmdbEpisodeNames(
         still: tmdbStillUrl(e.stillPath),
       });
     }
-    if (generation === mediaCacheGeneration() && (tvId == null || raw.length > 0))
+    if (
+      generation === mediaCacheGeneration() &&
+      late === lateTranslations() &&
+      (tvId == null || raw.length > 0)
+    )
       lruSet(
         namesCache,
         cacheKey,

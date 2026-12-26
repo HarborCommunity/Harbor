@@ -9,8 +9,9 @@ import {
   type TmdbTranslations,
 } from "./tmdb-title-fallback";
 import {
+  aiPickTmdbOverview,
   aiPickTmdbTitle,
-  aiTranslateOverview,
+  lateTranslations,
   translatesMissingOverviews,
 } from "../../metadata-ai-translation";
 
@@ -44,7 +45,8 @@ export async function tmdbMetadataOverview(
   if (!key) return undefined;
   const m = metaId.match(/^tmdb:(movie|tv):(\d+)$/);
   if (!m) return undefined;
-  const cacheKey = `${key}|${metaId}|${language}`;
+  const translatesMissing = translatesMissingOverviews();
+  const cacheKey = `${key}|${metaId}|${language}|${translatesMissing}`;
   const hit = overviewCache.get(cacheKey);
   if (hit !== undefined) return hit || undefined;
   const pending = overviewInflight.get(cacheKey);
@@ -52,16 +54,14 @@ export async function tmdbMetadataOverview(
   const request = get<{ overview?: string; translations?: TmdbTranslations }>(
     key,
     `${m[1]}/${m[2]}`,
-    translatesMissingOverviews() ? { language, append_to_response: "translations" } : { language },
+    translatesMissing ? { language, append_to_response: "translations" } : { language },
   )
     .then(async (raw) => {
       if (!raw) return undefined;
-      let overview = raw.overview?.trim() || "";
-      const english = tmdbEnglishTranslation(raw.translations)?.overview?.trim();
-      const englishFallback = !!english && overview === english;
-      const translated = await aiTranslateOverview(overview, { language, englishFallback });
-      if (translated?.trim()) overview = translated.trim();
-      lruSet(overviewCache, cacheKey, overview, 300);
+      const late = lateTranslations();
+      const english = tmdbEnglishTranslation(raw.translations)?.overview;
+      const overview = await aiPickTmdbOverview(raw.overview, english, { language, patient: true });
+      if (late === lateTranslations()) lruSet(overviewCache, cacheKey, overview, 300);
       return overview || undefined;
     })
     .catch(() => undefined)
@@ -75,14 +75,15 @@ export async function tmdbLiteMeta(key: string, metaId: string): Promise<TmdbLit
   const match = metaId.match(/^tmdb:(movie|tv):(\d+)$/);
   if (!match) return null;
   const language = effectiveTmdbLanguage();
-  const translateTitles = loadStoredSettings().translateTitles;
-  const cacheKey = `${metaId}|${language}|${translateTitles}`;
+  const { translateTitles, translateMissingText } = loadStoredSettings();
+  const cacheKey = `${metaId}|${language}|${translateTitles}|${translateMissingText}`;
   const hit = cache.get(cacheKey);
   if (hit !== undefined) return hit;
   const existing = inflight.get(cacheKey);
   if (existing) return existing;
   const p = (async () => {
     try {
+      const late = lateTranslations();
       const languageBase = tmdbLanguageBase(language);
       const wantsEnglishFallback = translateTitles && !!languageBase && languageBase !== "en";
       const raw = await get<RawLite>(
@@ -109,7 +110,7 @@ export async function tmdbLiteMeta(key: string, metaId: string): Promise<TmdbLit
             background: tmdbBackdropUrl(raw.backdrop_path) ?? null,
           }
         : null;
-      if (out) cache.set(cacheKey, out);
+      if (out && late === lateTranslations()) cache.set(cacheKey, out);
       return out;
     } catch {
       return null;
