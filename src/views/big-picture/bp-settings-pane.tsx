@@ -304,6 +304,13 @@ export function BpSettingsPane({
           )}
         </p>
       )}
+      {cat === "discord" && (
+        <p className="max-w-[56ch] text-[clamp(14px,1.9vh,21px)] text-ink-muted">
+          {t(
+            "Link Discord once and it works on every device signed in to your Harbor account. Harbor's server keeps the permission, encrypted, until you unlink.",
+          )}
+        </p>
+      )}
       {cat === "subtitles" && <SubtitlePreview s={s} t={t} />}
       {cat === "home" && <HomePreview mode={s.homeMode} />}
       {cat === "theme" && <ThemePreview />}

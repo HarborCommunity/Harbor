@@ -716,8 +716,8 @@ const catalog: Record<string, string> = {
     "Tampilkan film, acara TV, dan anime yang sedang tren hari ini dari Simkl.",
   "Display upcoming episodes from your watching and plan-to-watch lists.":
     "Tampilkan episode mendatang dari daftar sedang ditonton dan rencana tontonan Anda.",
-  "Display what you are watching on your Discord profile, with the show poster and a live progress bar. Requires the Discord desktop app to be running.":
-    "Tampilkan apa yang sedang Anda tonton di profil Discord, lengkap dengan poster acara dan bilah progres langsung. Aplikasi desktop Discord harus berjalan.",
+  "Display what you are watching on your Discord profile, with the show poster and a live progress bar. Needs the Discord app open on this computer, or a linked Discord account.":
+    "Tampilkan apa yang sedang Anda tonton di profil Discord, lengkap dengan poster acara dan bilah progres langsung. Perlu aplikasi Discord yang terbuka di komputer ini, atau akun Discord yang tertaut.",
   "Display your Watching, Plan to Watch, Up Next, and Trending rows on the home screen.":
     "Tampilkan baris Sedang Ditonton, Rencana Tontonan, Berikutnya, dan Sedang Tren di layar utama.",
   "Displays the resolution, HDR format and audio (e.g. 4K · Dolby Vision · TrueHD 7.1) under the movie or episode title while playing. Off by default.":

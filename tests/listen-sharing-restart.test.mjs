@@ -83,6 +83,9 @@ test("restarting Listen Along and re-enabling Discord sharing each advertise a f
     "@/lib/together/provider": { useTogether: () => ({ displayName: "Alex" }) },
     "@/lib/together/use-self-identity": { useSelfIdentity: () => ({ avatar: null, color: null }) },
     "@/lib/settings": { useSettings: () => ({ settings }) },
+    "@/lib/discord/account-link": {
+      useDiscordCardOn: (s) => s.discordRichPresence,
+    },
     "@/lib/i18n": { useT: () => translate },
     "@/lib/view": { useView: () => ({ player: null }) },
     "./queue": {},

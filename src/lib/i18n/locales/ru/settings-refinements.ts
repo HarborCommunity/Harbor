@@ -1,4 +1,6 @@
 const settingsRefinements: Record<string, string> = {
+  "View on Harbor": "Открыть в Harbor",
+  "View Episode on Harbor": "Открыть серию в Harbor",
   "Answer three questions to turn off the adult content filter.":
     "Ответьте на три вопроса, чтобы отключить фильтр контента для взрослых.",
   "Hides adult content and prevents adult addons and plugins from running. On by default.":
@@ -990,6 +992,16 @@ const settingsRefinements: Record<string, string> = {
   "Open the layout editor over the video, without leaving playback.":
     "Открывает редактор раскладки поверх видео, не прерывая воспроизведение.",
   Example: "Пример",
+  "Sign in to your Harbor account to link Discord once for all your devices.":
+    "Войдите в аккаунт Harbor, чтобы привязать Discord один раз для всех устройств.",
+  "Approve Harbor on the Discord page that opened. If it asks for a code, enter this one:":
+    "Разрешите доступ Harbor на открывшейся странице Discord. Если потребуется код, введите этот:",
+  "Discord didn't link. Try again.": "Не удалось привязать Discord. Повторите попытку.",
+  "Link Discord once and it works on every device signed in to your Harbor account. Harbor's server keeps the permission, encrypted, until you unlink.":
+    "Привяжите Discord один раз, и он будет работать на всех устройствах, где выполнен вход в ваш аккаунт Harbor. Сервер Harbor хранит разрешение в зашифрованном виде, пока вы не отвяжете аккаунт.",
+  "Open Discord": "Открыть Discord",
+  "Scan this with your phone, or open the address and enter the code.":
+    "Отсканируйте код телефоном или откройте адрес и введите код.",
 };
 
 export default settingsRefinements;

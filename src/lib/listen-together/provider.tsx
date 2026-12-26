@@ -27,6 +27,7 @@ import { TogetherClient, type RoomSnapshot } from "@/lib/together/client";
 import { useTogether } from "@/lib/together/provider";
 import { useSelfIdentity } from "@/lib/together/use-self-identity";
 import { useSettings } from "@/lib/settings";
+import { useDiscordCardOn } from "@/lib/discord/account-link";
 import { useT } from "@/lib/i18n";
 import { useView } from "@/lib/view";
 import { generateListenRoomCode, isListenRoomCode, normalizeListenRoomCode } from "./room";
@@ -114,6 +115,7 @@ export function useListenTogether(): ListenTogetherValue {
 export function ListenTogetherProvider({ children }: { children: ReactNode }) {
   const t = useT();
   const { settings } = useSettings();
+  const discordOn = useDiscordCardOn(settings);
   const { player } = useView();
   const identity = useSelfIdentity();
   const { displayName } = useTogether();
@@ -129,7 +131,7 @@ export function ListenTogetherProvider({ children }: { children: ReactNode }) {
   });
   const eligible =
     isTauri() &&
-    settings.discordRichPresence &&
+    discordOn &&
     settings.discordMusicPresence &&
     settings.discordShowPartyJoin &&
     !settings.discordHideTitle &&

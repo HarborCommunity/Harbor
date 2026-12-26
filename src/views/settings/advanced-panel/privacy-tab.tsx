@@ -9,11 +9,15 @@ import { useT } from "@/lib/i18n";
 import { LANGUAGES } from "@/lib/i18n/languages";
 import { searchAnime, searchCinemeta } from "@/lib/search";
 import {
+  DISCORD_LINK_SITES,
   PROFILE_DEFAULTS,
+  discordLinkSite,
   profileFor,
   type DiscordTitleProfile,
 } from "@/lib/discord/title-profiles";
+import { discordCardChoice, useDiscordCardOn, useHarborAuthor } from "@/lib/discord/account-link";
 import { useView } from "@/lib/view";
+import { DiscordAccountRow } from "./discord-account-row";
 import { SettingRow } from "../kit";
 import { ROW_DESC, Section, Segmented, ToggleRow } from "../shared";
 import { PrivacyRow } from "../privacy-row";
@@ -54,13 +58,19 @@ export function PrivacyTab() {
 function DiscordPresenceRow() {
   const t = useT();
   const { settings, update } = useSettings();
-  const on = settings.discordRichPresence;
+  const on = useDiscordCardOn(settings);
+  const author = useHarborAuthor();
+  const signedIn = author !== null;
+  const linked = !!author?.discordPresence;
   const profiles = settings.discordTitleProfiles;
   const [selected, setSelected] = useState("global");
   const [adding, setAdding] = useState(false);
   const profile = settings.discordTitleProfilesEnabled
     ? (profiles.find((entry) => entry.id === selected) ?? null)
     : null;
+  const site = discordLinkSite(profile?.linkSite ?? settings.discordLinkSite).label;
+  const titleLinkLabel = t(`View on ${site}`);
+  const episodeLinkLabel = t(`View Episode on ${site}`);
   // The title on screen now, so the panel can say whether the picked title matches it.
   const { meta: viewMeta, picker } = useView();
   const onScreen = viewMeta ?? picker?.meta;
@@ -126,9 +136,9 @@ function DiscordPresenceRow() {
         label={t("Show on Discord")}
         sub={
           usesAndroidMpv()
-            ? t("Link your Discord account to share activity.")
+            ? !linked && t("Link your Discord account to share activity.")
             : t(
-                "Display what you are watching on your Discord profile, with the show poster and a live progress bar. Requires the Discord desktop app to be running.",
+                "Display what you are watching on your Discord profile, with the show poster and a live progress bar. Needs the Discord app open on this computer, or a linked Discord account.",
               )
         }
         leading={
@@ -140,9 +150,10 @@ function DiscordPresenceRow() {
           />
         }
         value={on}
-        onChange={(discordRichPresence) => update({ discordRichPresence })}
+        onChange={(next) => update(discordCardChoice(next))}
       />
-      {usesAndroidMpv() && <DiscordLink enabled={on} />}
+      <DiscordAccountRow />
+      {usesAndroidMpv() && <DiscordLink enabled={on} offer={!signedIn} />}
       {on && (
         <>
           <ToggleRow
@@ -232,40 +243,24 @@ function DiscordPresenceRow() {
                 value={profile.showTimestamp}
                 onChange={(showTimestamp) => patchProfile({ showTimestamp })}
               />
+              <Segmented
+                label={t("Open links on")}
+                sub={t("The site that the card's title and episode buttons open.")}
+                value={profile.linkSite}
+                options={DISCORD_LINK_SITES}
+                onChange={(linkSite) => patchProfile({ linkSite })}
+              />
               <ToggleRow
-                label={t(
-                  profile.linkSite === "simkl"
-                    ? "View on SIMKL"
-                    : profile.linkSite === "tmdb"
-                      ? "View on TMDB"
-                      : "View on IMDb",
-                )}
+                label={titleLinkLabel}
                 sub={t("Add a button that opens the title on the site above.")}
                 value={profile.showTitleLink ?? profile.showLinks}
                 onChange={(showTitleLink) => patchProfile({ showTitleLink })}
               />
               <ToggleRow
-                label={t(
-                  profile.linkSite === "simkl"
-                    ? "View Episode on SIMKL"
-                    : profile.linkSite === "tmdb"
-                      ? "View Episode on TMDB"
-                      : "View Episode on IMDb",
-                )}
+                label={episodeLinkLabel}
                 sub={t("Add a button that opens the episode that plays on the site above.")}
                 value={profile.showEpisodeLink ?? profile.showLinks}
                 onChange={(showEpisodeLink) => patchProfile({ showEpisodeLink })}
-              />
-              <Segmented
-                label={t("Open links on")}
-                sub={t("The site that the card's title and episode buttons open.")}
-                value={profile.linkSite}
-                options={[
-                  { value: "imdb", label: "IMDb" },
-                  { value: "simkl", label: "SIMKL" },
-                  { value: "tmdb", label: "TMDB" },
-                ]}
-                onChange={(linkSite) => patchProfile({ linkSite })}
               />
               <ToggleRow
                 label={t("Get Harbor button")}
@@ -403,33 +398,17 @@ function DiscordPresenceRow() {
                 label={t("Open links on")}
                 sub={t("The site that the card's title and episode buttons open.")}
                 value={settings.discordLinkSite}
-                options={[
-                  { value: "imdb", label: "IMDb" },
-                  { value: "simkl", label: "SIMKL" },
-                  { value: "tmdb", label: "TMDB" },
-                ]}
+                options={DISCORD_LINK_SITES}
                 onChange={(discordLinkSite) => update({ discordLinkSite })}
               />
               <ToggleRow
-                label={t(
-                  settings.discordLinkSite === "simkl"
-                    ? "View on SIMKL"
-                    : settings.discordLinkSite === "tmdb"
-                      ? "View on TMDB"
-                      : "View on IMDb",
-                )}
+                label={titleLinkLabel}
                 sub={t("Add a button that opens the title on the site above.")}
                 value={settings.discordShowLinkButton}
                 onChange={(discordShowLinkButton) => update({ discordShowLinkButton })}
               />
               <ToggleRow
-                label={t(
-                  settings.discordLinkSite === "simkl"
-                    ? "View Episode on SIMKL"
-                    : settings.discordLinkSite === "tmdb"
-                      ? "View Episode on TMDB"
-                      : "View Episode on IMDb",
-                )}
+                label={episodeLinkLabel}
                 sub={t("Add a button that opens the episode that plays on the site above.")}
                 value={settings.discordShowEpisodeLinkButton}
                 onChange={(discordShowEpisodeLinkButton) =>
@@ -482,7 +461,8 @@ function DiscordPresenceRow() {
 
 type DiscordReply = { status: string; saved?: boolean; reason?: string };
 
-function DiscordLink({ enabled }: { enabled: boolean }) {
+/** This phone's own link, for people without a Harbor account and for links made before. */
+function DiscordLink({ enabled, offer }: { enabled: boolean; offer: boolean }) {
   const t = useT();
   const [state, setState] = useState("idle");
   const [saved, setSaved] = useState(false);
@@ -522,7 +502,7 @@ function DiscordLink({ enabled }: { enabled: boolean }) {
   }
   const connected = state === "ready" || state === "saved";
   const pending = state === "connecting";
-  if (!enabled && state === "idle") return null;
+  if (!saved && (!offer || (!enabled && state === "idle"))) return null;
   return (
     <div className="flex flex-wrap items-center gap-3 py-3">
       <span role="status" className="min-w-0 flex-1 text-sm text-ink-muted">
@@ -534,7 +514,7 @@ function DiscordLink({ enabled }: { enabled: boolean }) {
               ? "Discord"
               : `${t("Connection failed")}${state === "error" && reason ? ` (${reason})` : ""}`}
       </span>
-      {enabled && !pending && !connected && (
+      {offer && enabled && !pending && !connected && (
         <button
           type="button"
           className="min-h-11 rounded-full bg-ink px-4 text-sm font-semibold text-canvas"

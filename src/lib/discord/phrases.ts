@@ -24,7 +24,7 @@ type Text = {
   paused: string;
   /** {s} season, {e} episode. */
   seasonEpisode: string;
-  /** {site} is IMDb or SIMKL. */
+  /** {site} is the display name of the site that supplied the link. */
   viewOn: string;
   viewEpisodeOn: string;
   joinParty: string;

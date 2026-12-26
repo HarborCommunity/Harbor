@@ -1,3 +1,4 @@
+import { HARBOR_API_BASE } from "@/lib/config/endpoints";
 import type { MangaReadingState } from "@/lib/manga-reading-state";
 import type { UiLanguage } from "@/lib/i18n/languages";
 import { stripColorTag } from "@/lib/manga/title";
@@ -5,7 +6,13 @@ import { mangaDiscordCover, onMangaCoverResolved } from "./manga-cover";
 import { fill, rpcText } from "./phrases";
 import { cardImage } from "./square-poster";
 import type { EpisodeSiteInfo } from "./episode-info";
-import { profileFor, type DiscordTitleProfile } from "./title-profiles";
+import {
+  baseId,
+  discordLinkSite,
+  profileFor,
+  type DiscordLinkSite,
+  type DiscordTitleProfile,
+} from "./title-profiles";
 
 const IS_TAURI = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
@@ -18,7 +25,7 @@ const BUTTON_LABEL_MAX = 32;
 /** How long a paused song keeps its presence before it clears. */
 const MUSIC_PAUSED_HIDE_MS = 3500;
 
-export type DiscordLinkSite = "imdb" | "simkl" | "tmdb";
+export type { DiscordLinkSite };
 
 type DiscordConfig = {
   android?: boolean;
@@ -95,6 +102,7 @@ export type PlaybackPresence = {
 export type BrowsePresence = {
   /** Meta id of the browsed title, used to find its own card settings. */
   metaId?: string;
+  metaType?: string;
   details?: string;
   state?: string;
   largeImage?: string;
@@ -134,7 +142,7 @@ let config: DiscordConfig = {
   showMusic: true,
   hideMusicWhenPaused: true,
   showWebsiteButton: true,
-  linkSite: "imdb",
+  linkSite: "harbor",
   showTitleLink: true,
   showEpisodeLink: true,
   showDescription: false,
@@ -198,38 +206,35 @@ function getHarborButton(
   return [{ label: clipPresence(rpcText(language).getHarbor, BUTTON_LABEL_MAX), url: WEBSITE_URL }];
 }
 
-const SITE_NAMES: Record<DiscordLinkSite, string> = {
-  imdb: "IMDb",
-  simkl: "SIMKL",
-  tmdb: "TMDB",
-};
-
-function linkSiteName(site: DiscordLinkSite = config.linkSite): string {
-  return SITE_NAMES[site] ?? SITE_NAMES.imdb;
-}
-
-type LinkUrls = { imdb?: string; simkl?: string; tmdb?: string };
+type LinkUrls = Partial<Record<DiscordLinkSite, string>>;
 
 /** The page the buttons open: the chosen site, or the first other one that has a link. */
-function linkSiteUrl(urls: LinkUrls, site: DiscordLinkSite = config.linkSite): string | undefined {
+function linkSiteEffective(urls: LinkUrls, site: DiscordLinkSite): DiscordLinkSite {
   const order: DiscordLinkSite[] = [site, "imdb", "simkl", "tmdb"];
-  for (const s of order) {
-    const url = urls[s];
-    if (url) return url;
-  }
-  return undefined;
+  return order.find((candidate) => urls[candidate]) ?? site;
 }
 
-/** Which site actually supplied the URL that linkSiteUrl returns. */
-function linkSiteEffective(
-  urls: LinkUrls,
-  site: DiscordLinkSite = config.linkSite,
-): DiscordLinkSite | undefined {
-  const order: DiscordLinkSite[] = [site, "imdb", "simkl", "tmdb"];
-  for (const s of order) {
-    if (urls[s]) return s;
+export function harborTitleUrl(
+  imdbId: string | undefined,
+  type: string | undefined,
+  season?: number,
+  episode?: number,
+): string | undefined {
+  if (type !== "movie" && type !== "series") return undefined;
+  if (!imdbId || !/^tt\d{7,10}$/.test(imdbId)) return undefined;
+  const title = `${HARBOR_API_BASE}/themes/api/title/${type}/${imdbId}`;
+  if (season === undefined && episode === undefined) return title;
+  if (type !== "series") return undefined;
+  for (const n of [season, episode]) {
+    if (n == null || !Number.isInteger(n) || n < 0 || n > 9999) return undefined;
   }
-  return undefined;
+  return `${title}/${season}/${episode}`;
+}
+
+/** The IMDb id of a title, also when it was opened by its TMDB or anime id. */
+function imdbIdOf(metaId: string | undefined, imdbUrl: string | undefined): string | undefined {
+  const id = baseId(metaId);
+  return id.startsWith("tt") ? id : imdbUrl?.match(/\/title\/(tt\d+)/)?.[1];
 }
 
 const TMDB_PAGE = "https://www.themoviedb.org";
@@ -318,7 +323,7 @@ function episodeBadgeText(
   if (!info) return undefined;
   const order: DiscordLinkSite[] = [site, fallbackSite, "imdb", "tmdb", "simkl"];
   for (const candidate of order) {
-    const entry = info[candidate];
+    const entry = info[candidate === "harbor" ? "imdb" : candidate];
     if (!entry) continue;
     const dateText =
       badgeDateText(entry.date, language) ?? (entry.year ? String(entry.year) : undefined);
@@ -433,36 +438,47 @@ function computeBase(): Base {
     const titlePart =
       playback.year != null ? `${playback.title} (${playback.year})` : playback.title;
     const largeText = clipPresence(titlePart, 128);
+    const id = imdbIdOf(playback.metaId, playback.imdbUrl);
+    // Anime catalogues count seasons their own way, so their numbers may name another episode.
+    const sameNumbers = /^(tt|tmdb:)/.test(playback.metaId ?? "");
     const titleUrls = {
+      harbor: harborTitleUrl(id, playback.metaType),
       imdb: playback.imdbUrl,
       simkl: playback.simklUrl,
       tmdb: playback.tmdbUrl,
     };
     const episodeUrls = {
+      harbor:
+        hasEpisode && sameNumbers
+          ? harborTitleUrl(id, playback.metaType, playback.season, playback.episode)
+          : undefined,
       imdb: playback.episodeImdbUrl,
       simkl: playback.episodeSimklUrl,
       tmdb: playback.episodeTmdbUrl,
     };
-    const titleHref = linkSiteUrl(titleUrls, site);
-    const episodeHref = linkSiteUrl(episodeUrls, site);
-    const titleSite = linkSiteEffective(titleUrls, site) ?? site;
-    const episodeSite = linkSiteEffective(episodeUrls, site) ?? site;
+    const titleSite = linkSiteEffective(titleUrls, site);
+    const episodeSite = linkSiteEffective(episodeUrls, site);
+    const titleHref = showTitleLink ? titleUrls[titleSite] : undefined;
+    const episodeHref = showEpisodeLink ? episodeUrls[episodeSite] : undefined;
     // The small circle names the episode's score and full air date for the chosen site.
     const smallText = hasEpisode
       ? (episodeBadgeText(playback, site, titleSite, cardLang) ??
         `Season ${playback.season ?? 0}, Episode ${playback.episode ?? 0}`)
       : undefined;
     const buttons: Array<{ label: string; url: string }> = [];
-    if (showTitleLink && titleHref && titleHref.length <= 512) {
+    if (titleHref && titleHref.length <= 512) {
       buttons.push({
-        label: clipPresence(fill(LP.viewOn, { site: linkSiteName(titleSite) }), BUTTON_LABEL_MAX),
+        label: clipPresence(
+          fill(LP.viewOn, { site: discordLinkSite(titleSite).label }),
+          BUTTON_LABEL_MAX,
+        ),
         url: titleHref,
       });
     }
-    if (showEpisodeLink && episodeHref && episodeHref.length <= 512 && episodeHref !== titleHref) {
+    if (episodeHref && episodeHref.length <= 512 && episodeHref !== titleHref) {
       buttons.push({
         label: clipPresence(
-          fill(LP.viewEpisodeOn, { site: linkSiteName(episodeSite) }),
+          fill(LP.viewEpisodeOn, { site: discordLinkSite(episodeSite).label }),
           BUTTON_LABEL_MAX,
         ),
         url: episodeHref,
@@ -688,17 +704,18 @@ function computeBase(): Base {
       : browse.largeImage;
     const poster = showPoster ? cardImage(largeImage, fitPoster) : undefined;
     const browseUrls = {
+      harbor: harborTitleUrl(imdbIdOf(browse.metaId, browse.imdbUrl), browse.metaType),
       imdb: browse.imdbUrl,
       simkl: browse.simklUrl,
       tmdb: browse.tmdbUrl,
     };
-    const titleHref = linkSiteUrl(browseUrls, browseSite);
-    const browseTitleSite = linkSiteEffective(browseUrls, browseSite) ?? browseSite;
+    const browseTitleSite = linkSiteEffective(browseUrls, browseSite);
+    const titleHref = showTitleLink ? browseUrls[browseTitleSite] : undefined;
     const buttons: Array<{ label: string; url: string }> = [];
-    if (showTitleLink && titleHref && titleHref.length <= 512) {
+    if (titleHref && titleHref.length <= 512) {
       buttons.push({
         label: clipPresence(
-          fill(LB.viewOn, { site: linkSiteName(browseTitleSite) }),
+          fill(LB.viewOn, { site: discordLinkSite(browseTitleSite).label }),
           BUTTON_LABEL_MAX,
         ),
         url: titleHref,
@@ -721,7 +738,7 @@ function computeBase(): Base {
         details: clipPresence(details, 128),
         state: state ? clipPresence(state, 128) : undefined,
         posterUrl: poster,
-        // Clicking the poster opens the title on IMDb.
+        // Clicking the poster opens the title on the chosen site.
         largeUrl: titleHref,
         largeText: largeText ? clipPresence(largeText, 128) : undefined,
         buttons: buttons.slice(0, 2),

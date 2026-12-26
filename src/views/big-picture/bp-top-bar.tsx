@@ -379,7 +379,7 @@ export function BpTopBar({ active, onMore }: { active: BigPictureTabKind; onMore
         style={{ background: "var(--bp-scrim-up)" }}
       />
 
-      <div className="pointer-events-none relative col-start-1 flex items-center gap-[clamp(7px,0.7vw,13px)] justify-self-start">
+      <div className="pointer-events-none relative col-start-1 me-[clamp(10px,1.25vw,24px)] flex items-center gap-[clamp(7px,0.7vw,13px)] justify-self-start">
         {customMark ? (
           <img
             src={customMark}

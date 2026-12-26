@@ -1,4 +1,9 @@
-import { activeProfileIsPrimary, activeScopedProfileId } from "./active-profile-id";
+import {
+  activeProfileIsPrimary,
+  activeScopedProfileId,
+  isNuvioProviderActive,
+  nuvioWatchedScope,
+} from "./active-profile-id";
 import { getRefractKey, refractEnabled } from "./refract/client";
 import type { RefractHint } from "./refract/sync";
 import { durableRemoveItem, durableSetItem, syncDurableStore } from "./durable-store";
@@ -54,7 +59,9 @@ function primaryProfileId(): string {
   }
 }
 
+// The active Stremio profile stays set while Nuvio is in use, and may share its activity.
 function storeKey(): string {
+  if (isNuvioProviderActive()) return KEY_PREFIX + nuvioWatchedScope();
   const id = activeProfileId();
   return id ? KEY_PREFIX + id : LEGACY_KEY;
 }
@@ -122,10 +129,19 @@ export function recordWatchEvent(e: WatchEvent, refract?: RefractHint): void {
   if (refract) recordRefractWatch(e, refract);
 }
 
+/** Somebody else's events show after a switch of the profile, the Nuvio profile or the account. */
+const OWNER_CHANGES = [
+  "harbor:active-profile-changed",
+  "harbor:nuvio-state-changed",
+  "harbor:account-provider-changed",
+];
+
 export function subscribeWatchEvents(fn: () => void): () => void {
   subs.add(fn);
+  for (const name of OWNER_CHANGES) window.addEventListener(name, fn);
   return () => {
     subs.delete(fn);
+    for (const name of OWNER_CHANGES) window.removeEventListener(name, fn);
   };
 }
 

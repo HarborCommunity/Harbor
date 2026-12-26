@@ -1820,8 +1820,8 @@ const settings: Record<string, string> = {
   "Show what you are listening to": "再生中の曲を表示",
   "Share the track, artist and album art while music plays, with a Listen in Harbor button.":
     "音楽の再生中に曲名、アーティスト、アルバムアートを表示し、「Listen in Harbor」ボタンを添えます。",
-  "Display what you are watching on your Discord profile, with the show poster and a live progress bar. Requires the Discord desktop app to be running.":
-    "視聴中の作品を、ポスターとリアルタイムの進行状況バー付きでDiscordプロフィールに表示します。Discordデスクトップアプリが起動している必要があります。",
+  "Display what you are watching on your Discord profile, with the show poster and a live progress bar. Needs the Discord app open on this computer, or a linked Discord account.":
+    "視聴中の作品を、ポスターとリアルタイムの進行状況バー付きでDiscordプロフィールに表示します。このコンピューターでDiscordアプリを開いているか、Discordアカウントを連携している必要があります。",
   "Hide the title": "タイトルを隠す",
   "Show 'Watching something' with no show name or poster.":
     "作品名やポスターを表示せず、「何かを視聴中」と表示します。",

@@ -1841,8 +1841,8 @@ const settings: Record<string, string> = {
   "Show what you are listening to": "Mostrar o que você está ouvindo",
   "Share the track, artist and album art while music plays, with a Listen in Harbor button.":
     "Compartilhe a faixa, o artista e a capa do álbum enquanto a música toca, com um botão «Listen in Harbor».",
-  "Display what you are watching on your Discord profile, with the show poster and a live progress bar. Requires the Discord desktop app to be running.":
-    "Exibir o que você está assistindo no seu perfil do Discord, com o pôster do título e uma barra de progresso ao vivo. Requer que o aplicativo desktop do Discord esteja em execução.",
+  "Display what you are watching on your Discord profile, with the show poster and a live progress bar. Needs the Discord app open on this computer, or a linked Discord account.":
+    "Exibir o que você está assistindo no seu perfil do Discord, com o pôster do título e uma barra de progresso ao vivo. Requer o aplicativo do Discord aberto neste computador ou uma conta do Discord vinculada.",
   "Hide the title": "Ocultar o título",
   "Show 'Watching something' with no show name or poster.":
     "Mostrar 'Assistindo algo' sem nome ou pôster da série.",

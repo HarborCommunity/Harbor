@@ -346,6 +346,8 @@ export type Settings = {
   togetherDropPolicy: "keep-playing" | "auto" | "always";
   togetherChatHistoryOpen: boolean;
   discordRichPresence: boolean;
+  /** Switched off by hand, so a linked Discord account does not switch the card on. */
+  discordPresenceOff: boolean;
   discordHideTitle: boolean;
   discordShowWhenPaused: boolean;
   discordShowWhenBrowsing: boolean;
@@ -357,10 +359,10 @@ export type Settings = {
   /** Add the Get Harbor button to the Discord card. */
   discordShowWebsiteButton: boolean;
   /** Site the Discord card's buttons open. */
-  discordLinkSite: "imdb" | "simkl" | "tmdb";
-  /** Add the "View on IMDb" / "View on SIMKL" button. */
+  discordLinkSite: import("@/lib/discord/title-profiles").DiscordLinkSite;
+  /** Add the title link button. */
   discordShowLinkButton: boolean;
-  /** Add the "View Episode on IMDb" / "View Episode on SIMKL" button. */
+  /** Add the episode link button. */
   discordShowEpisodeLinkButton: boolean;
   /** Show the episode description on the Discord card. */
   discordShowDescription: boolean;

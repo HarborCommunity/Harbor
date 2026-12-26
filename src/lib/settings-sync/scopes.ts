@@ -190,6 +190,7 @@ export const SETTING_SCOPES: Record<keyof Settings, SettingScope> = {
   togetherDropPolicy: "platform",
   togetherChatHistoryOpen: "platform",
   discordRichPresence: "platform",
+  discordPresenceOff: "platform",
   discordHideTitle: "platform",
   discordShowWhenPaused: "platform",
   discordShowWhenBrowsing: "platform",

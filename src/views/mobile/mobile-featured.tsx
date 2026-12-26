@@ -104,7 +104,7 @@ export function MobileFeatured({ items, onOpen }: { items: Meta[]; onOpen: (m: M
           pausedUntil.current = Date.now() + 14000;
         }}
         style={{ scrollPaddingInlineStart: GUTTER }}
-        className="flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {shown.map((m) => (
           <FeaturedCard key={m.id} meta={m} logo={logos[m.id] ?? m.logo} onOpen={onOpen} />

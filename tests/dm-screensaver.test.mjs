@@ -1111,6 +1111,9 @@ test("shuffle skips a broken item after a clip and continues across bag boundari
 
 test("Big Picture offers black mode, optional clock and only configured custom media", () => {
   const { bpSettingsControls } = load("../src/views/big-picture/bp-settings-catalog.ts", {
+    "@tauri-apps/api/core": {},
+    "@/lib/theme-auth": {},
+    "@/lib/discord/account-link": {},
     "@/lib/platform": {},
     "@/lib/player/external-mpv": {},
     "@/lib/christmas-season": {},

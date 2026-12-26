@@ -12,7 +12,14 @@ import type { Settings } from "@/lib/settings/types";
 import { setItemWithRecovery } from "@/lib/storage-recovery";
 import { getThemeById } from "@/lib/theme";
 import { MAX_FIELD_CHARS, parsePrefs, patchFromPrefs, readFields, type PrefsDoc } from "./fields";
-import { dropKeys, keyPatch, noteKeyEdits, settleKeys, withOwnKeys } from "./synced-keys";
+import {
+  dropKeys,
+  keyPatch,
+  keysArePrivate,
+  noteKeyEdits,
+  settleKeys,
+  withOwnKeys,
+} from "./synced-keys";
 import {
   SYNC_PLATFORMS,
   prefsSection,
@@ -94,7 +101,8 @@ function ownSection(scope: "shared" | "platform", section: PrefsSection): Sectio
       if (scope === "platform") applyPortableTheme(doc.fields[THEME_FIELD]);
       const patch = patchFromPrefs(settings, doc, scope);
       if (patch.theme && !themeAvailable(patch.theme)) delete patch.theme;
-      if (scope === "shared") Object.assign(patch, keyPatch(settings, doc.fields));
+      if (scope === "shared" && !keysArePrivate(profileId))
+        Object.assign(patch, keyPatch(settings, doc.fields));
       if (Object.keys(patch).length > 0 && !writeSettingsFor(profileId, patch)) return false;
       noteKeyEdits(profileId, patch);
       if (scope === "platform" && ownsDeviceStores(profileId)) {

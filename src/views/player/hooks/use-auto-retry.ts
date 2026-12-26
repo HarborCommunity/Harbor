@@ -104,6 +104,8 @@ export function useAutoRetry(params: {
   onSwitchedTranscode?: (url: string) => void;
   /** Committed base URL of the active source, before any rescue transcode. */
   activeBaseUrl?: string;
+  /** Where the first load was asked to start, until playback got there. */
+  pendingStartRef?: RefObject<number | null>;
 }) {
   const {
     bridgeRef,
@@ -124,6 +126,7 @@ export function useAutoRetry(params: {
     loadStateRef,
     onSwitchedTranscode,
     activeBaseUrl,
+    pendingStartRef,
   } = params;
   // Recovery must target what is playing now: a manual switch updates the live
   // source, while `src` stays the originally opened one.
@@ -153,10 +156,16 @@ export function useAutoRetry(params: {
     baseUrl,
     renderLoadToken,
   ]);
+  // mpv only starts where a load tells it to: a retry that leaves this out loses the resume position.
+  const pendingStart = () => pendingStartRef?.current ?? undefined;
   const reloadTarget = () => {
     const src = activeSrc();
     const url = activeUrlRef?.current ?? src.url;
-    return { url, headers: url === src.url ? src.headers : undefined };
+    return {
+      url,
+      headers: url === src.url ? src.headers : undefined,
+      startAtSec: pendingStart(),
+    };
   };
   const isLocal = isLocalUrl(active.url);
   const isLive = src.meta.id.startsWith("iptv:");
@@ -226,6 +235,8 @@ export function useAutoRetry(params: {
 
   const autoRetriedRef = useRef(false);
   const transcodedTriedRef = useRef(false);
+  // The error that asked for the transcode shows until its load begins. It says nothing about it.
+  const transcodeOpeningRef = useRef(false);
   const rescueScopeRef = useRef<string | null>(null);
   const sameUrlRetriedRef = useRef(false);
   const proxyRetriedRef = useRef(false);
@@ -325,6 +336,7 @@ export function useAutoRetry(params: {
     setSourceError(null);
     autoRetriedRef.current = false;
     transcodedTriedRef.current = false;
+    transcodeOpeningRef.current = false;
     sameUrlRetriedRef.current = false;
     proxyRetriedRef.current = false;
     transcodeRescueRef.current = false;
@@ -498,7 +510,11 @@ export function useAutoRetry(params: {
   }, [sourceError, directContinuation, triggerAutoRetry]);
 
   useEffect(() => {
-    if (snap.errorCode == null) return;
+    if (snap.errorCode == null) {
+      transcodeOpeningRef.current = false;
+      return;
+    }
+    if (transcodeOpeningRef.current) return;
     if (snap.status === "ended") return;
     // A switch owns the bridge while it loads; its predecessor's errors are stale.
     if (loadStateRef?.current.switching) return;
@@ -646,6 +662,7 @@ export function useAutoRetry(params: {
               url,
               subtitles: src.subtitles,
               notWebReady: r.data.notWebReady ?? src.notWebReady,
+              startAtSec: pendingStart(),
             });
           } else if (!reopenSlowSwarm()) {
             if (exactFileRetry) surfaceExactFileFailure();
@@ -698,6 +715,7 @@ export function useAutoRetry(params: {
                 url: p.url,
                 subtitles: src.subtitles,
                 notWebReady: src.notWebReady,
+                startAtSec: pendingStart(),
               });
           })
           .catch(retry);
@@ -718,7 +736,12 @@ export function useAutoRetry(params: {
         void registerStreamProxy(src.url, src.headers, { transcode: true })
           .then((p) => {
             if (current())
-              void recoveryBridge.load({ url: p.url, subtitles: src.subtitles, notWebReady: true });
+              void recoveryBridge.load({
+                url: p.url,
+                subtitles: src.subtitles,
+                notWebReady: true,
+                startAtSec: pendingStart(),
+              });
           })
           .catch(retry);
         return cancel;
@@ -760,6 +783,7 @@ export function useAutoRetry(params: {
               onSwitchedTranscode?.(transcoded);
             } else {
               // useBridgeLoad reloads this bridge once transcodedUrl changes; nothing would replace a destroyed one.
+              transcodeOpeningRef.current = true;
               setTranscodedUrl(buildTranscodedUrl(src.url));
             }
           } else {

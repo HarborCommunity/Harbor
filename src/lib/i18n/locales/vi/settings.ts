@@ -1734,8 +1734,8 @@ const settings: Record<string, string> = {
   "Show what you are listening to": "Hiển thị bài bạn đang nghe",
   "Share the track, artist and album art while music plays, with a Listen in Harbor button.":
     "Chia sẻ bài hát, nghệ sĩ và ảnh bìa album khi nhạc đang phát, kèm nút «Listen in Harbor».",
-  "Display what you are watching on your Discord profile, with the show poster and a live progress bar. Requires the Discord desktop app to be running.":
-    "Hiển thị nội dung bạn đang xem trên hồ sơ Discord, kèm áp phích và thanh tiến trình trực tiếp. Yêu cầu ứng dụng Discord trên máy tính đang chạy.",
+  "Display what you are watching on your Discord profile, with the show poster and a live progress bar. Needs the Discord app open on this computer, or a linked Discord account.":
+    "Hiển thị nội dung bạn đang xem trên hồ sơ Discord, kèm áp phích và thanh tiến trình trực tiếp. Cần mở ứng dụng Discord trên máy tính này hoặc có tài khoản Discord đã liên kết.",
   "Hide the title": "Ẩn tiêu đề",
   "Show 'Watching something' with no show name or poster.":
     "Hiển thị 'Đang xem nội dung nào đó' mà không có tên phim hay áp phích.",

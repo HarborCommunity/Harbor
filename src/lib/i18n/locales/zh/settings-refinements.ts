@@ -1,4 +1,6 @@
 const settingsRefinements: Record<string, string> = {
+  "View on Harbor": "在 Harbor 上查看",
+  "View Episode on Harbor": "在 Harbor 上查看本集",
   "Answer three questions to turn off the adult content filter.":
     "请回答三个问题以关闭成人内容过滤器。",
   "Hides adult content and prevents adult addons and plugins from running. On by default.":
@@ -928,6 +930,16 @@ const settingsRefinements: Record<string, string> = {
   "Open the layout editor over the video, without leaving playback.":
     "在视频上方打开布局编辑器，无需离开播放。",
   Example: "示例",
+  "Sign in to your Harbor account to link Discord once for all your devices.":
+    "登录你的 Harbor 账号，只需关联一次 Discord 即可用于所有设备。",
+  "Approve Harbor on the Discord page that opened. If it asks for a code, enter this one:":
+    "请在打开的 Discord 页面上授权 Harbor。如果要求输入代码，请输入：",
+  "Discord didn't link. Try again.": "未能关联 Discord。请重试。",
+  "Link Discord once and it works on every device signed in to your Harbor account. Harbor's server keeps the permission, encrypted, until you unlink.":
+    "只需关联一次 Discord，所有登录你 Harbor 账号的设备都能使用。Harbor 的服务器会加密保存该授权，直到你取消关联。",
+  "Open Discord": "打开 Discord",
+  "Scan this with your phone, or open the address and enter the code.":
+    "用手机扫描，或打开该网址并输入代码。",
 };
 
 export default settingsRefinements;

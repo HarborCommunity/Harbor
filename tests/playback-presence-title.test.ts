@@ -139,6 +139,9 @@ function createHarness(settingsOverrides: Record<string, unknown> = {}) {
       },
     },
     "@/lib/settings": { useSettings: () => ({ settings }) },
+    "@/lib/discord/account-link": {
+      useDiscordCardOn: (s: typeof settings) => s.discordRichPresence,
+    },
     "@/lib/player/playback-clock": {
       getPlaybackPosition: () => clockPos,
       subscribePlaybackClock: (fn: () => void) => {

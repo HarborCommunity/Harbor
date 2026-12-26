@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { usesAndroidMpv } from "@/lib/platform";
+import { isTauri } from "@tauri-apps/api/core";
 import { useSettings } from "@/lib/settings";
 import { useView, type MetaFilter } from "@/lib/view";
 import { useTogether } from "@/lib/together/provider";
@@ -22,6 +23,12 @@ import {
 } from "./presence";
 import { tmdbFromImdbCached, tmdbIdFromImdb } from "@/lib/providers/tmdb/tmdb-imdb-resolve";
 import { useActivityHint } from "./activity-hint";
+import {
+  discordCardOn,
+  keepDiscordConnected,
+  useHarborAuthor,
+  watchDiscordLink,
+} from "./account-link";
 import { fill, rpcText, screenText, type ScreenKey } from "./phrases";
 import { watchlistHas } from "@/lib/watchlist";
 import {
@@ -106,12 +113,13 @@ function metaBrowse(
   }
   return {
     metaId: m.id,
+    metaType: m.type,
     name: m.name,
     details: fill(L.browseTitle, { name: m.name }),
     state,
     largeImage: largeImage ?? m.poster ?? undefined,
     largeText: year ? `${m.name} (${year})` : m.name,
-    imdbUrl: imdbUrlFor(m.id),
+    imdbUrl: imdbUrlFor(m.id) ?? imdbUrlFor(m.imdb_id),
     simklUrl: simklUrl(m.id?.startsWith("tt") ? m.id.split(":")[0] : undefined),
     tmdbUrl: tmdbTitleUrl(tmdbId ?? undefined, m.type === "movie" ? "movie" : "tv"),
     rating: m.imdbRating,
@@ -134,11 +142,12 @@ function pickerBrowse(
   }
   return {
     metaId: m.id,
+    metaType: m.type,
     name: m.name,
     details: fill(rpcText(lang).picking, { name: m.name }),
     largeImage: largeImage ?? m.poster ?? undefined,
     largeText: year ? `${m.name} (${year})` : m.name,
-    imdbUrl: imdbUrlFor(m.id),
+    imdbUrl: imdbUrlFor(m.id) ?? imdbUrlFor(m.imdb_id),
     simklUrl: simklUrl(m.id?.startsWith("tt") ? m.id.split(":")[0] : undefined),
     tmdbUrl: tmdbTitleUrl(tmdbId ?? undefined, m.type === "movie" ? "movie" : "tv"),
     rating: m.imdbRating,
@@ -177,6 +186,10 @@ function personBrowse(name: string, profilePath: string | null, lang: UiLanguage
 
 export function useDiscordPresence(): void {
   const { settings } = useSettings();
+  const author = useHarborAuthor();
+  const cardOn = discordCardOn(settings, author);
+  const accountId = author?.id;
+  const linked = !!author?.discordPresence;
   const { topKind, service, meta, picker, awardType, animeAwardSource, filter, personId } =
     useView();
   const hint = useActivityHint();
@@ -205,8 +218,7 @@ export function useDiscordPresence(): void {
     );
   }, [browseMeta]);
 
-  const browseCardOn =
-    settings.discordRichPresence && settings.discordShowWhenBrowsing && !settings.discordHideTitle;
+  const browseCardOn = cardOn && settings.discordShowWhenBrowsing && !settings.discordHideTitle;
 
   // A TMDB button on a browsed title needs that title's TMDB id.
   useEffect(() => {
@@ -240,7 +252,7 @@ export function useDiscordPresence(): void {
   useEffect(() => {
     configureDiscord({
       android: usesAndroidMpv(),
-      enabled: settings.discordRichPresence,
+      enabled: cardOn,
       hideTitle: settings.discordHideTitle,
       showWhenPaused: settings.discordShowWhenPaused,
       showWhenBrowsing: settings.discordShowWhenBrowsing,
@@ -261,7 +273,7 @@ export function useDiscordPresence(): void {
       showWishlist: settings.discordShowWishlist,
     });
   }, [
-    settings.discordRichPresence,
+    cardOn,
     settings.discordHideTitle,
     settings.discordShowWhenPaused,
     settings.discordShowWhenBrowsing,
@@ -282,6 +294,14 @@ export function useDiscordPresence(): void {
     settings.discordSquarePosters,
     settings.discordShowWishlist,
   ]);
+
+  useEffect(() => {
+    if (isTauri() && cardOn && linked && accountId) return keepDiscordConnected();
+  }, [cardOn, linked, accountId]);
+
+  useEffect(() => {
+    if (isTauri() && accountId && !linked) return watchDiscordLink();
+  }, [linked, accountId]);
 
   useEffect(() => startMusicPresence(), []);
 

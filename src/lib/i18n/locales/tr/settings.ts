@@ -830,8 +830,8 @@ const settings: Record<string, string> = {
     "İçeriğin ne kadarını izlediğinizi gösteren canlı ilerleme çubuğunu görüntüleyin.",
   "Display the local time when the current video is expected to end.":
     "Geçerli videonun tahmini bitiş saatini yerel saatle göster.",
-  "Display what you are watching on your Discord profile, with the show poster and a live progress bar. Requires the Discord desktop app to be running.":
-    "İzlediğiniz içeriği afişi ve canlı ilerleme çubuğuyla Discord profilinizde gösterin. Discord masaüstü uygulamasının çalışıyor olması gerekir.",
+  "Display what you are watching on your Discord profile, with the show poster and a live progress bar. Needs the Discord app open on this computer, or a linked Discord account.":
+    "İzlediğiniz içeriği afişi ve canlı ilerleme çubuğuyla Discord profilinizde gösterin. Bu bilgisayarda Discord uygulamasının açık olması veya bağlı bir Discord hesabı gerekir.",
   "Distance from bottom": "Alttan uzaklık",
   Documentation: "Belgeler",
   "Documentation: run your own relay": "Belgeler: Kendi aktarıcınızı çalıştırın",

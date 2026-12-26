@@ -52,7 +52,7 @@ import { SCREENSAVER_ROTATION_OPTIONS, type Settings } from "./types";
 import { adoptLegacyPlaylists, readPlaylists } from "@/lib/iptv/playlists-store";
 import { sanitizeDisplaySelection } from "@/lib/monitors";
 import { migratePublicRelayUrl } from "@/lib/together/relay-version";
-import { sanitizeTitleProfiles } from "@/lib/discord/title-profiles";
+import { discordLinkSite, sanitizeTitleProfiles } from "@/lib/discord/title-profiles";
 
 const HEX_RE = /^#[0-9a-f]{6}$/i;
 
@@ -629,10 +629,7 @@ export function parseStoredSettings(raw: string | null): {
       },
       cwClearProviderProgress: parsed.cwClearProviderProgress === true,
       discordShowWebsiteButton: parsed.discordShowWebsiteButton !== false,
-      discordLinkSite:
-        parsed.discordLinkSite === "simkl" || parsed.discordLinkSite === "tmdb"
-          ? parsed.discordLinkSite
-          : "imdb",
+      discordLinkSite: discordLinkSite(parsed.discordLinkSite).value,
       discordShowLinkButton: parsed.discordShowLinkButton !== false,
       discordShowEpisodeLinkButton: parsed.discordShowEpisodeLinkButton !== false,
       discordShowDescription: parsed.discordShowDescription === true,

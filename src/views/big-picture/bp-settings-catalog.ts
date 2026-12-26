@@ -1,3 +1,6 @@
+import { isTauri } from "@tauri-apps/api/core";
+import { currentAuthor } from "@/lib/theme-auth";
+import { discordCardOn } from "@/lib/discord/account-link";
 import { isWeb, isWebOsTv, isAndroid, usesAndroidMpv } from "@/lib/platform";
 import { externalMpvEnabled } from "@/lib/player/external-mpv";
 import { isChristmasSeason } from "@/lib/christmas-season";
@@ -22,6 +25,7 @@ export type BpCatId =
   | "services"
   | "setup"
   | "sync"
+  | "discord"
   | "interface"
   | "devices"
   | "updates";
@@ -173,7 +177,7 @@ export function bpSettingsControls(
   overscan: number,
   sportsShown: boolean,
 ): BpControl[] {
-  if (id === "updates" || id === "devices" || id === "sync") return [];
+  if (id === "updates" || id === "devices" || id === "sync" || id === "discord") return [];
   if (id === "picture") {
     return [
       {
@@ -501,6 +505,7 @@ export function bpSettingsCategories(
     services: t("Your services"),
     setup: t("Setup"),
     sync: t("Sync"),
+    discord: "Discord",
     interface: t("Interface"),
     devices: t("Devices and video processing"),
     updates: t("Updates"),
@@ -518,11 +523,12 @@ export function bpSettingsCategories(
     setup: connected.length > 0 ? connected.join(", ") : t("None"),
     sync: t(syncEnabled() ? "On" : "Off"),
     interface: bpSoundLabel(t, s.bigPictureSound),
+    discord: t(discordCardOn(s, currentAuthor()) ? "On" : "Off"),
     devices: "",
     updates: updateSummary ?? "",
   };
-  const ids: readonly BpCatId[] = updateSummary
-    ? [...BP_CAT_IDS, "devices", "updates"]
-    : BP_CAT_IDS;
+  const ids: BpCatId[] = [...BP_CAT_IDS];
+  if (isTauri()) ids.splice(ids.indexOf("sync") + 1, 0, "discord");
+  if (updateSummary) ids.push("devices", "updates");
   return ids.map((id) => ({ id, label: label[id], summary: summary[id] }));
 }

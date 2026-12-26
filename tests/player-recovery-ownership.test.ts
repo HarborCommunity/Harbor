@@ -496,6 +496,38 @@ test("a same-source reload targets the stream playing now with headers only for 
   }
 });
 
+test("every retry of a video that never started keeps the position it was to resume at", async () => {
+  const h = recoveryHarness();
+  const pendingStartRef = { current: 1200 as number | null };
+  h.render({ pendingStartRef });
+  h.fail();
+  h.cycle();
+  h.proxyRequests[0].job.resolve({ url: "https://proxy.test/current" });
+  await settle();
+  h.cycle();
+  h.proxyRequests[1].job.resolve({ url: "https://proxy.test/remuxed" });
+  await settle();
+  const starts = h.bridge.loads.map((load) => load.startAtSec);
+  assert.deepEqual(starts, [1200, 1200, 1200]);
+
+  const debrid = recoveryHarness();
+  const src = { ...debrid.params.src, streamRef: { infoHash: "fixture-hash" } };
+  debrid.render({ src, debrids: [{}], pendingStartRef });
+  debrid.fail();
+  debrid.debridRequests[0].job.resolve({
+    ok: true,
+    via: "fixture",
+    data: { url: "https://d.test" },
+  });
+  await settle();
+  assert.equal(debrid.bridge.loads[0].startAtSec, 1200);
+
+  const fresh = recoveryHarness();
+  fresh.render({ pendingStartRef: { current: null } });
+  fresh.fail();
+  assert.equal(fresh.bridge.loads[0].startAtSec, undefined);
+});
+
 test("normal proxy recovery still loads the current source", async () => {
   const h = recoveryHarness();
   h.fail();
@@ -541,6 +573,7 @@ test("normal debrid recovery retains the resolved URL and stream format", async 
     url: "https://debrid.test/current",
     subtitles: [],
     notWebReady: true,
+    startAtSec: undefined,
   });
 });
 
@@ -799,6 +832,26 @@ test("server transcoding activates for the current failed source and keeps its b
   assert.equal(h.bridge.destroyed, 0);
   assert.equal(h.bridgeRef.current, h.bridge);
   assert.equal(h.render().transcodedUrl, "transcode:http://127.0.0.1:11470/a");
+});
+
+test("a converted version gets its own chance before another source is tried", async () => {
+  const t = recoveryHarness();
+  t.fail();
+  t.cycle();
+  t.proxyRequests[0].job.resolve({ url: "https://proxy.test/a" });
+  await settle();
+  t.cycle();
+  t.proxyRequests[1].job.resolve({ url: "https://proxy.test/remuxed" });
+  await settle();
+  t.cycle();
+  t.probes[0].resolve(true);
+  await settle();
+  const { transcodedUrl } = t.fail();
+  assert.equal(transcodedUrl, "transcode:https://media.test/a.mkv");
+  assert.equal(t.pickers.length, 0);
+  assert.equal(t.bridge.destroyed, 0);
+  t.cycle();
+  assert.equal(t.pickers.length, 1);
 });
 
 test("manual source recovery failure does not silently choose another title or stream", async () => {
