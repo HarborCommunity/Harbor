@@ -239,7 +239,7 @@ export function PeopleView({ init }: { init: PeopleInit }) {
             />
           </div>
 
-          <div className="sticky bottom-0 z-30 px-12 pb-4 pt-3">
+          <div className="sticky bottom-0 z-30 px-12 pb-4 pt-3 [@media(max-height:600px)]:static">
             <div className="rounded-2xl bg-canvas/95 px-5 shadow-[0_-8px_28px_-16px_rgba(0,0,0,0.55)] ring-1 ring-edge-soft backdrop-blur">
               <PeopleFilterBar
                 dept={dept}
