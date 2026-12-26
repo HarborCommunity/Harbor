@@ -10,7 +10,7 @@ import {
 } from "@/lib/updater/use-update";
 import { inAppUpdatesSupported, useInAppUpdatesSupported } from "@/lib/updater/in-app-updates";
 import { useT } from "@/lib/i18n";
-import { playsInHarbor } from "@/lib/player/docked-navigation";
+import { filmComesFirst } from "@/lib/player/docked-navigation";
 import { useView } from "@/lib/view";
 import { UpdateCard } from "./update-card";
 import { isTvBuild, usesAndroidMpv } from "@/lib/platform";
@@ -28,9 +28,8 @@ function DesktopUpdateRoot() {
   const t = useT();
   const u = useUpdate();
   const chromeHidden = useChromeHidden();
-  const { player } = useView();
   // An update is found and downloaded during a film as well, but it speaks up after it.
-  const playing = playsInHarbor(player);
+  const playing = filmComesFirst(useView());
   const [autoHidden, setAutoHidden] = useState<string | null>(null);
 
   const supported = useInAppUpdatesSupported();

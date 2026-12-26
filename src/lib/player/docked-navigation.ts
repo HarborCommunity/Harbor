@@ -19,6 +19,11 @@ export function playsInHarbor(player: PlayerSrc | null): boolean {
   return !!player && !player.pipDocked;
 }
 
+/** Whether a film runs or is on its way: the source of the next episode is looked for in between. */
+export function filmComesFirst(view: { player: PlayerSrc | null; picker: object | null }): boolean {
+  return playsInHarbor(view.player) || view.picker !== null;
+}
+
 /** What has another key gets a player of its own. All live channels share one. */
 export function playerKey({ meta }: PlayerSrc): string {
   return meta.id.startsWith("iptv:") ? "player-live" : `player-${meta.id}`;

@@ -30,6 +30,11 @@ function Watch() {
   return null;
 }
 const film = { url: "https://films.example/1.mp4", meta: { id: "tt1", type: "movie", name: "A" } };
+// The next episode comes through the list of sources: for some seconds there is no film at all.
+const lookForTheNext = () =>
+  act(() =>
+    view.openPicker(film.meta as never, { season: 1, episode: 2 } as never, { autoPlay: true }),
+  );
 const says = (words: string) => document.body.textContent!.includes(words);
 
 test("a card about an update waits until the film is over", async () => {
@@ -47,7 +52,11 @@ test("a card about an update waits until the film is over", async () => {
     await act(() => view.openPlayer(film as never));
     await act(() => openUpdatePanel());
     assert.equal(card(), 0, "over the film");
-    await act(() => view.goBack());
+    await lookForTheNext();
+    await settle();
+    assert.equal(card(), 0, "between two episodes");
+    await act(() => view.openPlayer(film as never));
+    await act(() => view.setView("home"));
     await settle();
     assert.equal(card(), 1, "after it");
   } finally {
@@ -70,7 +79,11 @@ test("an announcement that arrives late waits until the film is over", async (t)
     await settle();
     await later(1);
     assert.ok(!says(news.title), "over the film");
-    await act(() => view.goBack());
+    await lookForTheNext();
+    await settle();
+    assert.ok(!says(news.title), "between two episodes");
+    await act(() => view.openPlayer(film as never));
+    await act(() => view.setView("home"));
     await settle();
     assert.ok(says(news.title), "after it");
   } finally {
@@ -79,7 +92,7 @@ test("an announcement that arrives late waits until the film is over", async (t)
 });
 
 test("the question about settings of another device waits until the film is over", async () => {
-  let player: object | null = {};
+  let on: { player: object | null; picker: object | null } = { player: {}, picker: null };
   const { SyncCopyOffer } = evaluateModule(
     "src/components/sync-copy-offer.tsx",
     quietImports({
@@ -91,14 +104,17 @@ test("the question about settings of another device waits until the film is over
         PLATFORM_NAMES: {},
         useSyncTools: () => ({ enabled: true, status: { phase: "idle", queued: 0 }, sources: [] }),
       },
-      "@/lib/view": { useView: () => ({ player }) },
+      "@/lib/view": { useView: () => on },
       "@/views/settings/kit": { SettingsModal: ({ open }) => (open ? <i /> : null) },
     }),
   );
   await withDomPage(async ({ document, render }) => {
     await render(<SyncCopyOffer />);
     assert.equal(document.querySelectorAll("i").length, 0, "over the film");
-    player = null;
+    on = { player: null, picker: {} };
+    await render(<SyncCopyOffer />);
+    assert.equal(document.querySelectorAll("i").length, 0, "between two episodes");
+    on = { player: null, picker: null };
     await render(<SyncCopyOffer />);
     assert.equal(document.querySelectorAll("i").length, 1, "after it");
   });
