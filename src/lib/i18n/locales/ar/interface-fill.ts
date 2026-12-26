@@ -2682,7 +2682,6 @@ export default {
   "Built-in format chips first, then any of your rules that match.":
     "شارات الصيغ المدمجة أولًا، ثم أي قواعد مطابقة من قواعدك.",
   "A stream row in the play picker": "صف بث في منتقي التشغيل",
-  "Torrentio 4K": "Torrentio 4K",
   "Nothing in this title to badge.": "لا يوجد في هذا العنوان ما يستدعي شارة.",
   "Chips are off, so the row stays bare.": "الشارات معطّلة، لذا يظهر الصف دون شارات.",
   "Finish the setup on the configure page, then paste the manifest URL it hands back here.":

@@ -3090,7 +3090,6 @@ export default {
   "Built-in format chips first, then any of your rules that match.":
     "内蔵の形式バッジの後に、一致した自分のルールのバッジを表示します。",
   "A stream row in the play picker": "再生ソース選択画面のストリーム行",
-  "Torrentio 4K": "Torrentio 4K",
   "Nothing in this title to badge.": "このタイトルに該当するバッジはありません。",
   "Chips are off, so the row stays bare.": "バッジがオフのため行には何も付きません。",
   "Finish the setup on the configure page, then paste the manifest URL it hands back here.":

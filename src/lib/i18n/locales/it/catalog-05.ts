@@ -747,8 +747,8 @@ const catalog05: Record<string, string> = {
   "No people found": "Nessuna persona trovata",
   "No picks loaded. TMDB might be unreachable.":
     "Nessun suggerimento caricato. TMDB potrebbe non essere raggiungibile.",
-  "No playable streams turned up, and no debrid is configured. Real-Debrid, TorBox, AllDebrid, Premiumize, or Debrid-Link will unlock raw torrent results. Some addons bake debrid in (Sootio, Comet/ElfHosted, MediaFusion/ElfHosted) and play without your own keys.":
-    "Non è stato trovato alcuno stream riproducibile e non è configurato alcun servizio debrid. Real-Debrid, TorBox, AllDebrid, Premiumize o Debrid-Link permettono di accedere ai risultati torrent grezzi. Alcuni Add-on includono già il servizio debrid (Sootio, Comet/ElfHosted, MediaFusion/ElfHosted) e funzionano senza chiavi personali.",
+  "No playable streams turned up and no debrid is configured. Real-Debrid, TorBox, AllDebrid, Premiumize or Debrid-Link will unlock raw torrent results. Some addons bake debrid in and play without your own keys.":
+    "Non è stato trovato alcuno stream riproducibile e non è configurato alcun servizio debrid. Real-Debrid, TorBox, AllDebrid, Premiumize o Debrid-Link permettono di accedere ai risultati torrent grezzi. Alcuni Add-on includono già il servizio debrid e funzionano senza chiavi personali.",
   "No playlist": "Nessuna playlist",
   "No profile": "Nessun profilo",
   "No program info": "Nessuna informazione sul programma",

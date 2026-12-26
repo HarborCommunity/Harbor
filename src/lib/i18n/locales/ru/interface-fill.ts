@@ -3195,7 +3195,6 @@ export default {
   "Built-in format chips first, then any of your rules that match.":
     "Сначала встроенные метки формата, затем совпадения по вашим правилам.",
   "A stream row in the play picker": "Строка потока в окне выбора источника",
-  "Torrentio 4K": "Torrentio 4K",
   "Nothing in this title to badge.": "В названии нет данных для значков.",
   "Chips are off, so the row stays bare.": "Метки отключены, поэтому строка отображается без них.",
   "Finish the setup on the configure page, then paste the manifest URL it hands back here.":

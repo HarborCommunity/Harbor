@@ -17,8 +17,7 @@ const pickerWords: Record<string, string> = {
   "Often it is one of these:": "常见原因有：",
   "A debrid key (TorBox, Real-Debrid and others) is missing or has expired.":
     "Debrid 密钥（TorBox、Real-Debrid 等）缺失或已过期。",
-  "No stream addon is installed (Torrentio, Comet, MediaFusion).":
-    "未安装视频流插件（Torrentio、Comet、MediaFusion）。",
+  "No stream addon is installed.": "未安装视频流插件。",
   "The title is too new, and no source has it yet.": "此条目太新，还没有任何来源。",
   "Open the source list": "打开来源列表",
   "Searching streams": "正在搜索视频流",

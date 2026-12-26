@@ -17,8 +17,7 @@ const pickerWords: Record<string, string> = {
   "Often it is one of these:": "غالبًا ما يكون السبب أحد هذه الأمور:",
   "A debrid key (TorBox, Real-Debrid and others) is missing or has expired.":
     "مفتاح debrid (TorBox وReal-Debrid وغيرهما) غير موجود أو انتهت صلاحيته.",
-  "No stream addon is installed (Torrentio, Comet, MediaFusion).":
-    "لا توجد إضافة بث مثبّتة (Torrentio، Comet، MediaFusion).",
+  "No stream addon is installed.": "لا توجد إضافة بث مثبّتة.",
   "The title is too new, and no source has it yet.":
     "هذا العنوان جديد جدًا، ولا يتوفر في أي مصدر بعد.",
   "Open the source list": "فتح قائمة المصادر",

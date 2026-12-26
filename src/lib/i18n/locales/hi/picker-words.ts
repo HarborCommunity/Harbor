@@ -17,8 +17,7 @@ const pickerWords: Record<string, string> = {
   "Often it is one of these:": "अक्सर वजह इनमें से एक होती है:",
   "A debrid key (TorBox, Real-Debrid and others) is missing or has expired.":
     "डीब्रिड कुंजी (TorBox, Real-Debrid और अन्य) नहीं है या उसकी अवधि खत्म हो चुकी है।",
-  "No stream addon is installed (Torrentio, Comet, MediaFusion).":
-    "कोई स्ट्रीम ऐडऑन इंस्टॉल नहीं है (Torrentio, Comet, MediaFusion)।",
+  "No stream addon is installed.": "कोई स्ट्रीम ऐडऑन इंस्टॉल नहीं है।",
   "The title is too new, and no source has it yet.": "यह शीर्षक बहुत नया है और अभी किसी स्रोत में नहीं है।",
   "Open the source list": "स्रोत सूची खोलें",
   "Searching streams": "स्ट्रीम खोजी जा रही हैं",

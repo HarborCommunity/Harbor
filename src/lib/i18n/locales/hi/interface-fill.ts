@@ -3114,7 +3114,6 @@ export default {
   "Built-in format chips first, then any of your rules that match.":
     "पहले बिल्ट-इन फ़ॉर्मैट बैज, फिर आपके मेल खाते नियम।",
   "A stream row in the play picker": "प्ले चयन स्क्रीन पर स्ट्रीम की पंक्ति",
-  "Torrentio 4K": "Torrentio 4K",
   "Nothing in this title to badge.": "इस टाइटल में बैज लगाने लायक कुछ नहीं है।",
   "Chips are off, so the row stays bare.": "बैज बंद हैं, इसलिए पंक्ति खाली दिखती है।",
   "Finish the setup on the configure page, then paste the manifest URL it hands back here.":

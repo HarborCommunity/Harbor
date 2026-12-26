@@ -27,7 +27,7 @@ export function NoSourcesConfiguredModal({ meta }: { meta: Meta }) {
           )}
         </p>
         <ul className="mt-3 list-disc space-y-1.5 ps-4 text-[13.5px] leading-relaxed text-ink-muted">
-          <li>{t("Install a stream addon (Torrentio, Comet, MediaFusion).")}</li>
+          <li>{t("Install a stream addon.")}</li>
           <li>
             {t("Add a debrid key (TorBox, Real-Debrid, AllDebrid, Premiumize, Debrid-Link).")}
           </li>

@@ -3175,7 +3175,6 @@ export default {
   "Built-in format chips first, then any of your rules that match.":
     "Les pastilles de format intégrées apparaissent en premier, suivies de vos règles correspondantes.",
   "A stream row in the play picker": "Une ligne de flux dans le sélecteur de lecture",
-  "Torrentio 4K": "Torrentio 4K",
   "Nothing in this title to badge.": "Aucun badge applicable à ce titre.",
   "Chips are off, so the row stays bare.":
     "Les pastilles sont désactivées. La ligne reste sans badge.",

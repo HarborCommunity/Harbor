@@ -3200,7 +3200,6 @@ export default {
   "Built-in format chips first, then any of your rules that match.":
     "Nhãn định dạng tích hợp hiện trước, sau đó đến các quy tắc phù hợp của bạn.",
   "A stream row in the play picker": "Một hàng luồng phát trong trình chọn nguồn phát",
-  "Torrentio 4K": "Torrentio 4K",
   "Nothing in this title to badge.": "Tên này không có thông tin để gắn huy hiệu.",
   "Chips are off, so the row stays bare.": "Nhãn đang tắt nên hàng này không hiện nhãn.",
   "Finish the setup on the configure page, then paste the manifest URL it hands back here.":

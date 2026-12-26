@@ -276,8 +276,8 @@ const catalog04: Record<string, string> = {
   "Hardware acceleration": "Accelerazione hardware",
   "Hardware acceleration (hwdec)": "Accelerazione hardware (hwdec)",
   Head: "Testa",
-  "Head to Discover. Cinemeta and OpenSubtitles cover the basics; Torrentio + a debrid key cover almost everything else.":
-    "Vai a Scopri. Cinemeta e OpenSubtitles coprono le funzioni di base; Torrentio e una chiave debrid coprono quasi tutto il resto.",
+  "Head to Discover. Cinemeta and OpenSubtitles cover the basics; a stream addon + a debrid key cover almost everything else.":
+    "Vai a Scopri. Cinemeta e OpenSubtitles coprono le funzioni di base; un Add-on di streaming e una chiave debrid coprono quasi tutto il resto.",
   "Headings above every row on Home.": "Titoli sopra ogni riga della Home.",
   "Headphone series": "Serie di cuffie",
   "Heads up": "Attenzione",
