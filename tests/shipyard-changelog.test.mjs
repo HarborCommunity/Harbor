@@ -1,8 +1,22 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { parseReleaseBody } from "../src/lib/updater/github-release-format.ts";
 
 const DIR = new URL("../installer/changelog/", import.meta.url);
+
+test("the GitHub release notes round-trip through the app with every Shipyard section", () => {
+  const version = "1.1.0";
+  const file = new URL(`${version}-changelog.json`, DIR);
+  const { title, intro, sections } = JSON.parse(readFileSync(file, "utf8")).notes[version];
+  const script = fileURLToPath(new URL("../scripts/release-notes.mjs", import.meta.url));
+  const body = execFileSync(process.execPath, [script, "--installer", version], {
+    encoding: "utf8",
+  });
+  assert.deepEqual(parseReleaseBody(body), { title, intro, sections });
+});
 
 test("every release ships one renderable changelog file", () => {
   const files = readdirSync(DIR).filter((name) => name.endsWith(".json"));
