@@ -5147,17 +5147,6 @@ html[data-scrolling] .harbor-shimmer::after {
   }
 }
 
-/* The way back to the top stays above the row with Save, which lies in the same corner. */
-.harbor-settings-shell:has(.hset-footer) {
-  --harbor-page-foot: var(--hset-footer-h);
-}
-@media (max-width: 1100px) {
-  /* Here the row takes two lines. */
-  .harbor-settings-shell:has(.hset-footer) {
-    --harbor-page-foot: 112px;
-  }
-}
-
 .hset-main:has(.hset-footer) {
   margin-block-end: var(--harbor-dock-gap, 0px);
   padding-block-end: 0;
