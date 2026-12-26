@@ -796,9 +796,11 @@ async function detectFailedHandoff(pending: {
   if (!experimental) {
     try {
       const found = await checkLatestRelease(probe);
-      if (found) void found.candidate.close().catch(() => {});
-      plan = found?.release.handoff ?? null;
-      releaseDownloadUrl = found?.release.url ?? null;
+      if (found && "candidate" in found) {
+        void found.candidate.close().catch(() => {});
+        plan = found.release.handoff ?? null;
+        releaseDownloadUrl = found.release.url ?? null;
+      }
     } catch {
       // The error card still offers the GitHub releases page when discovery is offline.
     }
