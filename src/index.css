@@ -5943,7 +5943,8 @@ html:not([data-input-modality="pointer"]) [data-settings-search-field]:has(input
 
 @media (max-width: 899px) {
   .harbor-settings-shell {
-    --hset-toolbar-h: 56px;
+    /* The search field, 44px, with the line that explains it below. */
+    --hset-toolbar-h: 72px;
   }
   .hset-tools {
     padding-block: 4px;
