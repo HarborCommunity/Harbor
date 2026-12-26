@@ -21,6 +21,8 @@ import {
   X,
 } from "lucide-react";
 import { TvMenuKeys } from "@/components/tv-modal-close";
+import { isAndroid } from "@/lib/platform";
+import { pickBookFolder, forgetBookFolder } from "@/lib/ebook/book-folder";
 import { allowFsPaths } from "@/lib/fs-scope";
 import "./ebook-sources-panel.css";
 import { createPortal } from "react-dom";
@@ -439,7 +441,15 @@ function SourceRow({ source }: { source: EBookSource }) {
             aria-label={t("Remove {name}", { name: source.name })}
             onClick={() => {
               setRemoving(true);
-              window.setTimeout(() => removeEBookSource(source.id), 240);
+              window.setTimeout(() => {
+                removeEBookSource(source.id);
+                if (
+                  source.kind === "local" &&
+                  source.location.startsWith("content://") &&
+                  !listEBookSources().some((s) => s.location === source.location)
+                )
+                  void forgetBookFolder(source.location).catch(() => {});
+              }, 240);
             }}
             className="ebook-source-icon-button hover:text-danger"
           >
@@ -550,6 +560,19 @@ function LocalFolder() {
   const [tutorial, setTutorial] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const choose = async () => {
+    setError(null);
+    if (isAndroid()) {
+      try {
+        const { uri, name } = await pickBookFolder();
+        if (uri && !addEBookFolder(uri, name)) {
+          void forgetBookFolder(uri).catch(() => {});
+          setError(t("Could not add that folder"));
+        }
+      } catch {
+        setError(t("Could not add that folder"));
+      }
+      return;
+    }
     try {
       const { open } = await import("@tauri-apps/plugin-dialog");
       const path = await open({

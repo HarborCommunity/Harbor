@@ -20,7 +20,9 @@ import android.webkit.WebView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.activity.result.ActivityResult
 import androidx.appcompat.app.AppCompatActivity
+import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
@@ -51,12 +53,25 @@ class PhonePlayerPlugin(private val host: Activity) : Plugin(host) {
         }
     }
 
+    @ActivityCallback
+    fun bookFolderPicked(invoke: Invoke, result: ActivityResult) {
+        BookFolders.picked(host.contentResolver, invoke, result)
+    }
+
     @Command
     fun systemAction(invoke: Invoke) {
         host.runOnUiThread {
             try {
                 val data = JSONObject(invoke.getRawArgs())
                 when (data.getString("action")) {
+                    "pickBookFolder" -> {
+                        startActivityForResult(invoke, BookFolders.picker(), "bookFolderPicked")
+                        return@runOnUiThread
+                    }
+                    "listBookFolder", "forgetBookFolder" -> {
+                        BookFolders.access(host.contentResolver, invoke, data)
+                        return@runOnUiThread
+                    }
                     "log" -> {
                         invoke.resolve(JSObject().apply { put("text", PhoneLog.read()) })
                         return@runOnUiThread
