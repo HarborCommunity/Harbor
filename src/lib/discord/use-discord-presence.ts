@@ -21,7 +21,11 @@ import {
   tmdbTitleUrl,
   type BrowsePresence,
 } from "./presence";
-import { tmdbFromImdbCached, tmdbIdFromImdb } from "@/lib/providers/tmdb/tmdb-imdb-resolve";
+import {
+  tmdbFromImdbCached,
+  tmdbIdFromImdb,
+  tmdbImdbId,
+} from "@/lib/providers/tmdb/tmdb-imdb-resolve";
 import { useActivityHint } from "./activity-hint";
 import {
   discordCardOn,
@@ -95,11 +99,19 @@ function imdbUrlFor(id: string | undefined): string | undefined {
   return imdbId ? `https://www.imdb.com/title/${imdbId}/` : undefined;
 }
 
+/** IMDb id the title carries itself, or one resolved from its TMDB id. */
+function browseImdbIdOf(m: Meta, resolved: string | null): string | undefined {
+  if (m.id.startsWith("tt")) return m.id.split(":")[0];
+  if (m.imdb_id?.startsWith("tt")) return m.imdb_id.split(":")[0];
+  return resolved?.startsWith("tt") ? resolved : undefined;
+}
+
 function metaBrowse(
   m: Meta,
   lang: UiLanguage,
   tmdbId: string | null,
   season?: number,
+  resolvedImdbId: string | null = null,
 ): BrowsePresence {
   const L = rpcText(lang);
   const year = typeof m.releaseInfo === "string" ? m.releaseInfo.slice(0, 4) : undefined;
@@ -111,6 +123,7 @@ function metaBrowse(
       lookupSeasonPoster([m.id, m.imdb_id], season) ??
       (m.seasonPosters ?? m.app_extras?.seasonPosters)?.[season];
   }
+  const imdbId = browseImdbIdOf(m, resolvedImdbId);
   return {
     metaId: m.id,
     metaType: m.type,
@@ -119,8 +132,8 @@ function metaBrowse(
     state,
     largeImage: largeImage ?? m.poster ?? undefined,
     largeText: year ? `${m.name} (${year})` : m.name,
-    imdbUrl: imdbUrlFor(m.id) ?? imdbUrlFor(m.imdb_id),
-    simklUrl: simklUrl(m.id?.startsWith("tt") ? m.id.split(":")[0] : undefined),
+    imdbUrl: imdbUrlFor(imdbId),
+    simklUrl: simklUrl(imdbId),
     tmdbUrl: tmdbTitleUrl(tmdbId ?? undefined, m.type === "movie" ? "movie" : "tv"),
     rating: m.imdbRating,
     inWishlist: watchlistHas(m.id),
@@ -132,6 +145,7 @@ function pickerBrowse(
   lang: UiLanguage,
   tmdbId: string | null,
   activeSeason?: number,
+  resolvedImdbId: string | null = null,
 ): BrowsePresence {
   const year = typeof m.releaseInfo === "string" ? m.releaseInfo.slice(0, 4) : undefined;
   let largeImage: string | undefined;
@@ -140,6 +154,7 @@ function pickerBrowse(
       lookupSeasonPoster([m.id, m.imdb_id], activeSeason) ??
       (m.seasonPosters ?? m.app_extras?.seasonPosters)?.[activeSeason];
   }
+  const imdbId = browseImdbIdOf(m, resolvedImdbId);
   return {
     metaId: m.id,
     metaType: m.type,
@@ -147,8 +162,8 @@ function pickerBrowse(
     details: fill(rpcText(lang).picking, { name: m.name }),
     largeImage: largeImage ?? m.poster ?? undefined,
     largeText: year ? `${m.name} (${year})` : m.name,
-    imdbUrl: imdbUrlFor(m.id) ?? imdbUrlFor(m.imdb_id),
-    simklUrl: simklUrl(m.id?.startsWith("tt") ? m.id.split(":")[0] : undefined),
+    imdbUrl: imdbUrlFor(imdbId),
+    simklUrl: simklUrl(imdbId),
     tmdbUrl: tmdbTitleUrl(tmdbId ?? undefined, m.type === "movie" ? "movie" : "tv"),
     rating: m.imdbRating,
     inWishlist: watchlistHas(m.id),
@@ -204,6 +219,7 @@ export function useDiscordPresence(): void {
   const lang = cardLanguage(settings);
   const [launched, setLaunched] = useState(false);
   const [tmdbId, setTmdbId] = useState<string | null>(null);
+  const [browseImdbId, setBrowseImdbId] = useState<string | null>(null);
   const browseMeta = meta ?? picker?.meta;
   const browseMetaId = browseMeta?.id ?? "";
   const browseMetaType = browseMeta?.type;
@@ -243,6 +259,26 @@ export function useDiscordPresence(): void {
       cancelled = true;
     };
   }, [browseCardOn, browseMetaId, browseMetaType, settings.tmdbKey]);
+
+  // An IMDb or SIMKL button on a browsed title needs its IMDb id, also when the title
+  // was opened by its TMDB id and carries none of its own.
+  useEffect(() => {
+    setBrowseImdbId(null);
+    if (!browseCardOn || !browseMetaId || browseMetaId.startsWith("tt")) return;
+    if (!browseMetaId.startsWith("tmdb:") || !settings.tmdbKey) return;
+    if (browseMeta?.imdb_id?.startsWith("tt")) return;
+    let cancelled = false;
+    void tmdbImdbId(settings.tmdbKey, browseMetaId)
+      .then((id) => {
+        if (!cancelled && id) setBrowseImdbId(id);
+      })
+      .catch(() => {
+        /* no IMDb id: the button falls back to the other site */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [browseCardOn, browseMetaId, browseMeta?.imdb_id, settings.tmdbKey]);
 
   useEffect(() => {
     const id = window.setTimeout(() => setLaunched(true), LAUNCH_LABEL_MS);
@@ -321,13 +357,15 @@ export function useDiscordPresence(): void {
       return;
     }
     if (topKind === "meta" && meta) {
-      setBrowsePresence(metaBrowse(meta, lang, tmdbId, browseActiveSeason));
+      setBrowsePresence(metaBrowse(meta, lang, tmdbId, browseActiveSeason, browseImdbId));
       return;
     }
     if (topKind === "picker" && picker?.meta) {
       const pickerSeason =
         picker.episode?.season ?? picker.seasonEpisodes?.[0]?.season ?? shownSeason(picker.meta.id);
-      setBrowsePresence(pickerBrowse(picker.meta, lang, tmdbId, pickerSeason));
+      setBrowsePresence(
+        pickerBrowse(picker.meta, lang, tmdbId, pickerSeason, browseImdbId),
+      );
       return;
     }
     if (topKind === "service" && service) {
@@ -394,6 +432,7 @@ export function useDiscordPresence(): void {
     launched,
     lang,
     tmdbId,
+    browseImdbId,
     browseActiveSeason,
     posterVersion,
   ]);

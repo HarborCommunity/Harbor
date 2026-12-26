@@ -215,6 +215,8 @@ export function parseStoredSettings(raw: string | null): {
     const parsed = JSON.parse(raw) as Partial<Settings> & {
       showAdultAddons?: boolean;
       topbarGlassControls?: boolean;
+      /** Write stamp from settings saved before the missing-text switch existed. */
+      _savedAt?: number | string | null;
       _subStyleV2?: boolean;
       _subAssForceV1?: boolean;
       _subAssRespectV2?: boolean;
@@ -254,6 +256,8 @@ export function parseStoredSettings(raw: string | null): {
       mangaBestEnabled?: boolean;
       /** Legacy: folded into cardAwardDisplay. */
       awardTabs?: boolean;
+      /** Missing text used to be machine-translated without a switch; keep that on once. */
+      _translateMissingTextV1?: boolean;
       /** Legacy: folded into topbarAppearance. */
       transparentTopBar?: boolean;
     };
@@ -311,6 +315,11 @@ export function parseStoredSettings(raw: string | null): {
     }
     if (typeof parsed.playerPlayPauseHud !== "boolean") {
       parsed.playerPlayPauseHud = DEFAULT.playerPlayPauseHud;
+    }
+    if (!parsed._translateMissingTextV1) {
+      // Saved settings from before the switch existed keep machine-translating missing text.
+      if (parsed._savedAt != null) parsed.translateMissingText = true;
+      parsed._translateMissingTextV1 = true;
     }
     if (!parsed._autoSyncOnV1) {
       parsed.subtitleAutoSync = true;

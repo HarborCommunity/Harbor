@@ -162,6 +162,7 @@ export function CaptionsApp() {
           <div className="flex min-h-full items-center justify-center px-7 py-5">
             {shown ? (
               <p
+                dir={/[\u0590-\u08FF]/.test(shown) ? "rtl" : "auto"}
                 className={`whitespace-pre-wrap text-center text-[18px] font-medium leading-[1.4] text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)] transition-opacity duration-300 ${
                   cue.text ? "" : "opacity-40"
                 }`}

@@ -55,6 +55,14 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: "Vazirmatn";
+  src: url("./assets/fonts/Vazirmatn-Variable.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 @theme inline {
   --text-color-accent: var(--accent-legible, var(--color-accent));
 }
@@ -81,14 +89,14 @@
   --radius-xl: 20px;
   --radius-2xl: 28px;
 
-  --font-display: "Sentient", "Iowan Old Style", "Georgia", serif;
-  --font-sans: "Switzer", "Inter", system-ui, sans-serif;
+  --font-display: "Sentient", "Vazirmatn", "Noto Sans Arabic", "Iowan Old Style", "Georgia", serif;
+  --font-sans: "Switzer", "Vazirmatn", "Noto Sans Arabic", "Inter", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
-  --font-channel: "General Sans", "Switzer", "Inter", system-ui, sans-serif;
-  --font-anime: "WonderfulFontyCure", "Sentient", "Georgia", serif;
-  --font-book: "Blending", "Sentient", "Georgia", serif;
-  --font-rank: "Oswald", "Arial Narrow", "Helvetica Neue", sans-serif;
-  --font-arabic: "Geeza Pro", "SF Arabic", "Segoe UI", "Tahoma", "Noto Naskh Arabic", serif;
+  --font-channel: "General Sans", "Switzer", "Vazirmatn", "Inter", system-ui, sans-serif;
+  --font-anime: "WonderfulFontyCure", "Sentient", "Vazirmatn", "Georgia", serif;
+  --font-book: "Blending", "Sentient", "Vazirmatn", "Georgia", serif;
+  --font-rank: "Oswald", "Vazirmatn", "Arial Narrow", "Helvetica Neue", sans-serif;
+  --font-arabic: "Vazirmatn", "Noto Sans Arabic", "Noto Naskh Arabic", "Geeza Pro", "Segoe UI", "Tahoma", sans-serif;
 
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
@@ -103,6 +111,21 @@
   font-feature-settings: "cv11", "ss01";
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+/* Arabic connects its letters and reads right to left. Letter spacing breaks those
+   joins, and the Latin display faces have no Arabic glyphs, so RTL text uses
+   Vazirmatn with normal spacing. `dir="auto"` titles resolve to `:dir(rtl)` here. */
+[dir="rtl"],
+[dir="rtl"] * {
+  letter-spacing: normal !important;
+}
+
+[dir="auto"]:dir(rtl),
+[lang="ar"],
+[lang="ar"] * {
+  font-family: var(--font-arabic);
+  letter-spacing: normal !important;
 }
 
 html,

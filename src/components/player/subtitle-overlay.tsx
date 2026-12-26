@@ -108,6 +108,8 @@ export const SubtitleOverlay = memo(function SubtitleOverlay({
     return undefined;
   }, [style, borderColor, borderSize]);
 
+  // Letter spacing breaks the joins between Arabic letters, so Arabic lines keep normal spacing.
+  const hasRtlText = hasRtl(text) || hasRtl(secondaryText);
   const baseTextStyle: React.CSSProperties = useMemo(
     () => ({
       color: fontColor,
@@ -115,7 +117,9 @@ export const SubtitleOverlay = memo(function SubtitleOverlay({
       fontWeight: kid || settings.subBold ? 700 : 400,
       fontSize: `${fontSize}px`,
       lineHeight: 1.2,
-      letterSpacing: `${(-0.005 + (settings.subLineSpacing ?? 0) * 0.06).toFixed(3)}em`,
+      letterSpacing: hasRtlText
+        ? "normal"
+        : `${(-0.005 + (settings.subLineSpacing ?? 0) * 0.06).toFixed(3)}em`,
       whiteSpace: "pre-wrap",
       textAlign: align as "left" | "center" | "right",
       ...(textShadow ? { textShadow } : {}),
@@ -127,6 +131,7 @@ export const SubtitleOverlay = memo(function SubtitleOverlay({
       settings.subBold,
       fontSize,
       settings.subLineSpacing,
+      hasRtlText,
       align,
       textShadow,
     ],
@@ -162,7 +167,9 @@ export const SubtitleOverlay = memo(function SubtitleOverlay({
     <div className="max-w-[80%]" style={boxStyle}>
       <div style={secondTextStyle}>
         {secondaryText.split("\n").map((line, i) => (
-          <div key={i}>{line}</div>
+          <div key={i} dir={lineDir(line)}>
+            {line}
+          </div>
         ))}
       </div>
     </div>
@@ -192,7 +199,9 @@ export const SubtitleOverlay = memo(function SubtitleOverlay({
           <div className="max-w-[80%]" style={boxStyle}>
             <div style={baseTextStyle}>
               {lines.map((line, i) => (
-                <div key={i}>{line}</div>
+                <div key={i} dir={lineDir(line)}>
+                  {line}
+                </div>
               ))}
             </div>
           </div>
@@ -219,6 +228,16 @@ function fontFamilyFor(family: string | undefined): string {
     default:
       return '"Inter", -apple-system, system-ui, sans-serif';
   }
+}
+
+function hasRtl(text: string): boolean {
+  return /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(text);
+}
+
+/** Arabic lines get an explicit RTL direction so a leading LRM/RLM mark cannot flip
+ * their punctuation to the right side. Other lines let the browser detect direction. */
+function lineDir(text: string): "rtl" | "auto" {
+  return hasRtl(text) ? "rtl" : "auto";
 }
 
 function buildOutline(color: string, size: number): string {

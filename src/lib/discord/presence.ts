@@ -92,6 +92,12 @@ export type PlaybackPresence = {
   episodeTmdbUrl?: string;
   /** IMDb score of what plays: the episode's own when the season is known, else the title's. */
   rating?: string | number;
+  /** Show-level scores for the cover hover line, separate from the episode badge. */
+  showRatings?: {
+    imdb?: string | number;
+    tmdb?: string | number;
+    simkl?: string | number;
+  };
   /** Episode score and air year per link site, for the small badge. */
   siteInfo?: EpisodeSiteInfo;
   paused: boolean;
@@ -286,6 +292,26 @@ function badgeRatingText(value: string | number | undefined): string | undefined
   return `\u2b50 ${score.toFixed(1)}`;
 }
 
+/** The show-level scores on the cover hover line: "IMDb 8.3 · TMDB 8.2 · SIMKL 8.1". */
+function showRatingsText(
+  ratings: PlaybackPresence["showRatings"] | undefined,
+): string | undefined {
+  if (!ratings) return undefined;
+  const parts: string[] = [];
+  const entries = [
+    ["IMDb", ratings.imdb],
+    ["TMDB", ratings.tmdb],
+    ["SIMKL", ratings.simkl],
+  ] as const;
+  for (const [label, value] of entries) {
+    const score = typeof value === "number" ? value : Number.parseFloat(value ?? "");
+    if (Number.isFinite(score) && score > 0 && score <= 10) {
+      parts.push(`${label} ${score.toFixed(1)}`);
+    }
+  }
+  return parts.length > 0 ? parts.join(" \u00b7 ") : undefined;
+}
+
 /** A full air date (day, month and year) in the card's language. */
 function isRtlLanguage(language: string): boolean {
   const base = language.trim().toLowerCase().split("-")[0] ?? "";
@@ -434,10 +460,18 @@ function computeBase(): Base {
     const stateBase =
       showDescription && epDescription ? epDescription : playback.paused ? LP.paused : quietLine;
     const state = stateBase ? clipPresence(stateBase, 128) : undefined;
-    // The cover text names the show or movie with its year, for episodes too.
-    const titlePart =
-      playback.year != null ? `${playback.title} (${playback.year})` : playback.title;
-    const largeText = clipPresence(titlePart, 128);
+    // The cover hover names the show, its year and its scores. Discord shows the
+    // "S{season}E{episode}" badge when this text also carries its "Season N, Episode N"
+    // pattern, so the season stays in the text after the scores.
+    const coverTitle = playback.year != null ? `${playback.title} (${playback.year})` : playback.title;
+    const coverRatings = showRatingsText(playback.showRatings);
+    const coverText = [coverTitle, coverRatings].filter(Boolean).join(" \u00b7 ");
+    const episodeSuffix = hasEpisode
+      ? ` \u00b7 Season ${playback.season}, Episode ${playback.episode}`
+      : "";
+    const largeText = episodeSuffix
+      ? `${clipPresence(coverText, Math.max(1, 128 - Array.from(episodeSuffix).length))}${episodeSuffix}`
+      : clipPresence(coverText, 128);
     const id = imdbIdOf(playback.metaId, playback.imdbUrl);
     // Anime catalogues count seasons their own way, so their numbers may name another episode.
     const sameNumbers = /^(tt|tmdb:)/.test(playback.metaId ?? "");
