@@ -133,6 +133,8 @@ function harness() {
     "./manual-watched": {},
     "./movie-watched": {},
     "./watched-flag": {},
+    "./cache": {},
+    "./active-profile-id": {},
     "./episode-progress": {},
     "./series-episodes": {},
   });

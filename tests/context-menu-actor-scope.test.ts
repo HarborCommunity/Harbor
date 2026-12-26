@@ -144,7 +144,7 @@ async function fixture({
       useQueue: () => [],
     },
     "@/lib/queue-resolve-episode": { resolveQueueEpisode: async () => null },
-    "@/hooks/use-queue-surface": { useQueueSurface: () => false },
+    "@/hooks/use-queue-surface": { useQueueSurface: () => false, useCanQueueHere: () => false },
     "@/lib/membership-operations": {
       captureMembershipProfile: () => ({ activeId: "same-profile" }),
       isMembershipProfileCurrent: () => true,

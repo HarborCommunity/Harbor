@@ -55,7 +55,13 @@ function harness(tmdbKey = "fixture", addonOnlyMetadata = false) {
   let queueSurface = false;
   const queued: string[] = [];
   let player: any = null;
-  let watched: any = { loading: true, summary: null, refresh: empty };
+  let watched: any = {
+    loading: true,
+    summary: null,
+    expected: { status: "unwatched", watched: 0, total: 1, unavailable: [] },
+    guessed: true,
+    refresh: empty,
+  };
   const nav = [
     { id: "page:back", label: "Back", run: empty },
     { id: "page:my-profile", label: "Open my profile", run: empty },
@@ -113,7 +119,10 @@ function harness(tmdbKey = "fixture", addonOnlyMetadata = false) {
     "@/lib/membership-operations": {},
     "@/lib/stremio": {},
     "@/lib/queue-resolve-episode": {},
-    "@/hooks/use-queue-surface": { useQueueSurface: () => queueSurface },
+    "@/hooks/use-queue-surface": {
+      useQueueSurface: () => queueSurface,
+      useCanQueueHere: () => queueSurface,
+    },
     "@/lib/player-actions": { usePlayerActions: () => player, currentPlayerActions: () => player },
     "@/lib/playback-history": {
       capturePlaybackActor: () => "fixture",
@@ -371,8 +380,13 @@ test("rendered movie menu has no toolbar, image/sharing/waiting tools, or orphan
       "Save to library",
       "Add to favorites",
       "Add to list",
+      "Mark as watched",
     ]);
-    assert.equal(document.querySelector('[role="separator"]') === null, true);
+    const watchedRow = () =>
+      [...document.querySelectorAll<HTMLButtonElement>("button")].find((row) =>
+        row.textContent?.startsWith("Mark as"),
+      )!;
+    assert.equal(watchedRow().disabled, true, "a guess cannot be chosen");
     assert.equal(document.querySelector("[data-context-quick]") === null, true);
     assert.equal(h.reads, 0);
     const download = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
@@ -381,7 +395,9 @@ test("rendered movie menu has no toolbar, image/sharing/waiting tools, or orphan
     download.focus();
     h.watched = { loading: false, summary: { status: "watched", unavailable: [] }, refresh() {} };
     await h.render();
-    assert.ok(h.labels().includes("Mark as unwatched"));
+    assert.equal(h.labels().length, 7, "the answer adds no row");
+    assert.equal(watchedRow().textContent, "Mark as unwatched");
+    assert.equal(watchedRow().disabled, false);
     assert.equal(document.activeElement, download, "late watched status preserves focused command");
   } finally {
     await h.dispose();

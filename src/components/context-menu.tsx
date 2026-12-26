@@ -112,7 +112,7 @@ import { queueAdd, queueIndexOf } from "@/lib/queue";
 import { captureMembershipProfile, isMembershipProfileCurrent } from "@/lib/membership-operations";
 import { ANIME_CLOUD_ID, cloudWriteId, libraryGetOneStrict, type LibraryItem } from "@/lib/stremio";
 import { resolveQueueEpisode } from "@/lib/queue-resolve-episode";
-import { useQueueSurface } from "@/hooks/use-queue-surface";
+import { useCanQueueHere, useQueueSurface } from "@/hooks/use-queue-surface";
 
 const MENU_WIDTH = 220;
 const SUBTITLE_MENU_WIDTH = 360;
@@ -140,6 +140,7 @@ export function ContextMenu() {
   const subscriptions = useQueueSubscriptions();
   const { state, close: closeCurrent, completeClose, open } = useContextMenu();
   const queueSurface = useQueueSurface();
+  const canQueueHere = useCanQueueHere();
   const queueMenuRef = useRef(state);
   queueMenuRef.current = state;
 
@@ -616,8 +617,13 @@ export function ContextMenu() {
         />,
       );
     }
+    // Pages without the queue button say that it worked.
+    const queuedNote = () => {
+      if (!queueSurface) emitListToast(t("In your watching queue"));
+    };
+    const canQueue = canQueueHere && organizedMedia && !playerActions;
     const queueActions: import("@/lib/context-actions").ContextAction[] = [];
-    if (queueSurface && organizedMedia && (!episodeScope || targetEpisode)) {
+    if (canQueue && (!episodeScope || targetEpisode)) {
       const exactTarget = meta.type === "movie" || !!targetEpisode;
       const queued = exactTarget && queueIndexOf(meta, targetEpisode) >= 0;
       queueActions.push({
@@ -629,6 +635,7 @@ export function ContextMenu() {
         run: async () => {
           if (exactTarget) {
             queueAdd(meta, targetEpisode);
+            queuedNote();
             close();
             return;
           }
@@ -688,11 +695,12 @@ export function ContextMenu() {
           }
 
           queueAdd(meta, episode);
+          queuedNote();
           close();
         },
       });
     }
-    if (queueSurface && (meta.type === "series" || meta.type === "anime")) {
+    if (canQueue && meta.type !== "movie") {
       const subscribed = subscriptions.some((entry) => entry.meta.id === meta.id);
       queueActions.push({
         id: "queue:auto-add",
@@ -704,7 +712,8 @@ export function ContextMenu() {
         },
       });
     }
-    if (queueSurface && organizedMedia) {
+    // The list of these shows belongs to the queue button, which not every page has.
+    if (canQueue && queueSurface)
       queueActions.push({
         id: "queue:manage",
         label: t("Manage auto-added shows"),
@@ -713,7 +722,6 @@ export function ContextMenu() {
           window.dispatchEvent(new Event("harbor:queue-subscriptions-open"));
         },
       });
-    }
     if (queueActions.length)
       items.push(
         <ActionItems
@@ -796,46 +804,49 @@ export function ContextMenu() {
           membershipOnly: !organizedMedia,
         },
       };
+    if (meta.type !== "movie" && meta.type !== "series")
+      items.push(
+        <Item
+          key="share-link"
+          icon={<Share2 size={14} strokeWidth={2} />}
+          label={t("Share as link")}
+          onClick={() => shareLink(meta.type, meta.id)}
+        />,
+      );
+    if (organizedMedia && inSession && !playerActions) {
+      items.push(
+        <Item
+          key="bring"
+          icon={<UserPlus size={14} strokeWidth={2} />}
+          label={t("Bring friends here")}
+          onClick={handleBring}
+        />,
+      );
+    }
+    // These answers come late, so they stand last: whatever they add moves no other row.
     if (organizedMedia && !playerActions && (!episodeScope || targetEpisode)) {
-      const summary = watchedState.summary;
-      const status = watchedState.loading
+      const summary = watchedState.summary ?? watchedState.expected;
+      // What only Harbor itself knows may change with the answers of the services. The row keeps
+      // its place meanwhile and cannot be chosen, so that a late answer never swaps it under a click.
+      const checking = watchedState.guessed;
+      const watchedStatus = summary?.status;
+      const choices =
+        watchedStatus === "watched"
+          ? [false]
+          : checking || watchedStatus === "unwatched"
+            ? [true]
+            : [true, false];
+      const status = checking
         ? null
-        : summary?.status === "unknown"
+        : watchedStatus === "unknown"
           ? t("Watched status unavailable")
-          : summary?.status === "partial"
+          : summary && watchedStatus === "partial"
             ? t("{watched} of {total} released episodes known watched", {
                 watched: summary.watched,
                 total: summary.total,
               })
             : null;
-      const choices = watchedState.loading
-        ? []
-        : summary?.status === "watched"
-          ? [false]
-          : summary?.status === "unwatched"
-            ? [true]
-            : [true, false];
-      if (
-        status ||
-        summary?.unavailable.length ||
-        choices.length ||
-        watchedError?.session === state.session
-      )
-        items.push(<Separator key="title-state-separator" />);
-      if (status)
-        items.push(
-          <p key="watched-status" role="status" className="px-3 py-1.5 text-[12px] text-ink-subtle">
-            {status}
-          </p>,
-        );
-      if (summary?.unavailable.length)
-        items.push(
-          <p key="watched-unavailable" className="px-3 py-1.5 text-[12px] text-ink-subtle">
-            {t("Could not check watched status: {providers}", {
-              providers: summary.unavailable.map((provider) => t(provider)).join(", "),
-            })}
-          </p>,
-        );
+      items.push(<Separator key="title-state-separator" />);
       choices.forEach((on, index) =>
         items.push(
           <Item
@@ -907,9 +918,24 @@ export function ContextMenu() {
               }
             }}
             accent={!on}
+            disabled={checking}
           />,
         ),
       );
+      if (status)
+        items.push(
+          <p key="watched-status" role="status" className="px-3 py-1.5 text-[12px] text-ink-subtle">
+            {status}
+          </p>,
+        );
+      if (summary?.unavailable.length)
+        items.push(
+          <p key="watched-unavailable" className="px-3 py-1.5 text-[12px] text-ink-subtle">
+            {t("Could not check watched status: {providers}", {
+              providers: summary.unavailable.map((provider) => t(provider)).join(", "),
+            })}
+          </p>,
+        );
       if (watchedError?.session === state.session)
         items.push(
           <p key="watched-error" role="alert" className="px-3 py-2 text-[12px] text-danger">
@@ -940,25 +966,6 @@ export function ContextMenu() {
             });
             close(false);
           }}
-        />,
-      );
-    }
-    if (meta.type !== "movie" && meta.type !== "series")
-      items.push(
-        <Item
-          key="share-link"
-          icon={<Share2 size={14} strokeWidth={2} />}
-          label={t("Share as link")}
-          onClick={() => shareLink(meta.type, meta.id)}
-        />,
-      );
-    if (organizedMedia && inSession && !playerActions) {
-      items.push(
-        <Item
-          key="bring"
-          icon={<UserPlus size={14} strokeWidth={2} />}
-          label={t("Bring friends here")}
-          onClick={handleBring}
         />,
       );
     }
