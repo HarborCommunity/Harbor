@@ -44,14 +44,15 @@ bash -e include/download-deps.sh
 if (( $# == 0 )); then set -- arm64 x86_64; fi
 for arch in "$@"; do
     case "$arch" in
-        arm64) abi=arm64-v8a; triple=aarch64 ;;
-        x86_64) abi=x86_64; triple=x86_64 ;;
+        arm64) abi=arm64-v8a; triple=aarch64-linux-android ;;
+        armv7l) abi=armeabi-v7a; triple=armv7a-linux-androideabi ;;
+        x86_64) abi=x86_64; triple=x86_64-linux-android ;;
         *) echo "Unsupported architecture $arch" >&2; exit 1 ;;
     esac
     ./build.sh --arch "$arch" mpv
     dest="$root/src-tauri/android-mpv/$abi"
     mkdir -p "$dest"
-    "$bin/${triple}-linux-android28-clang" -shared -fPIC -O2 -Wall -Werror -Wl,-z,max-page-size=16384 \
+    "$bin/${triple}28-clang" -shared -fPIC -O2 -Wall -Werror -Wl,-z,max-page-size=16384 \
         "$root/src-tauri/android-phone/phone_hdr.c" -Wl,-z,defs -landroid -lnativewindow -o "$dest/libharbor_hdr.so"
     "$bin/llvm-strip" --strip-unneeded -o "$dest/libmpv.so" "prefix/$abi/lib/libmpv.so"
 done

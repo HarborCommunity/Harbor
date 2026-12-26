@@ -62,7 +62,13 @@ class PhonePlayerPlugin(private val host: Activity) : Plugin(host) {
                         return@runOnUiThread
                     }
                     "abi" -> {
-                        invoke.resolve(JSObject().apply { put("abi", if (android.os.Build.SUPPORTED_ABIS.first() == "x86_64") "x86_64" else "arm64") })
+                        // A TV may prefer arm64 while running Harbor in a 32-bit process.
+                        val abi = when {
+                            !android.os.Process.is64Bit() -> "armeabi-v7a"
+                            android.os.Build.SUPPORTED_ABIS.first() == "x86_64" -> "x86_64"
+                            else -> "arm64"
+                        }
+                        invoke.resolve(JSObject().apply { put("abi", abi) })
                         return@runOnUiThread
                     }
                     "install" -> {

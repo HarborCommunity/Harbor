@@ -13,6 +13,7 @@ import urllib.request
 import zipfile
 
 DIGESTS = {
+    "armeabi-v7a": "15fd326dd60cae3e444e33911663ba3bb37f2f9f1672581d09e1f4d4e4cf5b9f",
     "arm64-v8a": "a18551c916b3cb60c41930d0affdf44763497fe318ccec9555ab93097a9c28c8",
     "x86_64": "f41fb1339c4d609e376bc99ea0982a11db5cebeb2dce2e302c60cce9dd0ffe0e",
 }

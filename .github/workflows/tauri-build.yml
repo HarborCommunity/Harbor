@@ -2,6 +2,12 @@ name: tauri-build
 
 on:
   workflow_dispatch:
+    inputs:
+      targets:
+        description: Packages to build without publishing
+        type: choice
+        default: all
+        options: [all, supplemental, intel, tv]
   push:
     tags:
       - "v*"
@@ -15,30 +21,18 @@ env:
 
 jobs:
   build:
+    if: inputs.targets != 'tv'
     name: ${{ matrix.platform.name }} (${{ matrix.platform.target }})
     runs-on: ${{ matrix.platform.runner }}
-    timeout-minutes: 120
+    timeout-minutes: 180
     continue-on-error: ${{ contains(matrix.platform.target, 'linux') }}
     strategy:
       fail-fast: false
       matrix:
-        platform:
-          - name: Windows
-            runner: windows-latest
-            target: x86_64-pc-windows-msvc
-            bundle: msi
-          - name: macOS-AppleSilicon
-            runner: macos-15
-            target: aarch64-apple-darwin
-            bundle: dmg
-          - name: Linux
-            runner: ubuntu-24.04
-            target: x86_64-unknown-linux-gnu
-            bundle: deb,appimage
-          - name: Linux-arm64
-            runner: ubuntu-24.04-arm
-            target: aarch64-unknown-linux-gnu
-            bundle: deb,appimage
+        platform: >-
+          ${{ fromJSON((inputs.targets == 'supplemental' || inputs.targets == 'intel') &&
+          '[{"name":"macOS-Intel","runner":"macos-15-intel","target":"x86_64-apple-darwin","bundle":"dmg"}]' ||
+          '[{"name":"Windows","runner":"windows-latest","target":"x86_64-pc-windows-msvc","bundle":"msi"},{"name":"macOS-AppleSilicon","runner":"macos-15","target":"aarch64-apple-darwin","bundle":"dmg"},{"name":"Linux","runner":"ubuntu-24.04","target":"x86_64-unknown-linux-gnu","bundle":"deb,appimage"},{"name":"Linux-arm64","runner":"ubuntu-24.04-arm","target":"aarch64-unknown-linux-gnu","bundle":"deb,appimage"},{"name":"macOS-Intel","runner":"macos-15-intel","target":"x86_64-apple-darwin","bundle":"dmg"}]') }}
 
     steps:
       - uses: actions/checkout@v4
@@ -79,8 +73,12 @@ jobs:
             xdg-utils \
             xz-utils
 
+      - name: Install Intel Mac dependencies
+        if: matrix.platform.target == 'x86_64-apple-darwin'
+        run: bash scripts/macos-install-ports.sh
+
       - name: Install Mac deps
-        if: contains(matrix.platform.runner, 'macos')
+        if: matrix.platform.target == 'aarch64-apple-darwin'
         run: |
           PREFIX="$RUNNER_TEMP/harbor-mpv-upstream"
           bash scripts/macos-build-libmpv.sh "$PREFIX"
@@ -389,6 +387,7 @@ jobs:
           VERSION="$(node -p "JSON.parse(require('fs').readFileSync('src-tauri/tauri.conf.json')).version")"
           CHANNEL="${HARBOR_CHANNEL:-stable}"
           case "${{ matrix.platform.target }}" in
+            x86_64-apple-darwin) PLATFORM="macos-intel-x64" ;;
             aarch64-apple-darwin) PLATFORM="macos-apple-silicon-aarch64" ;;
             *) echo "::error::Unknown macOS target ${{ matrix.platform.target }}"; exit 1 ;;
           esac
@@ -434,7 +433,12 @@ jobs:
           if-no-files-found: warn
 
   android:
-    name: Android (phone and TV)
+    if: inputs.targets != 'intel'
+    name: Android (${{ matrix.kind }})
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: ${{ fromJSON((inputs.targets == 'supplemental' || inputs.targets == 'tv') && '["tv"]' || '["phone","tv"]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     env:
@@ -494,7 +498,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: src-tauri/android-mpv
-          key: android-mpv-arm64-${{ hashFiles('scripts/build-android-hdr.sh', 'scripts/android-egl-*.patch', 'src-tauri/android-phone/phone_hdr.c') }}
+          key: android-mpv-${{ matrix.kind == 'tv' && 'armv7l' || 'arm64' }}-${{ hashFiles('scripts/build-android-hdr.sh', 'scripts/android-egl-*.patch', 'src-tauri/android-phone/phone_hdr.c') }}
 
       - name: Build libmpv
         if: steps.libmpv.outputs.cache-hit != 'true'
@@ -503,7 +507,7 @@ jobs:
           set -euo pipefail
           sudo pip3 install --break-system-packages "meson==1.11.2"
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$MPV_NDK"
-          NDK_HOME="$ANDROID_HOME/ndk/$MPV_NDK" HARBOR_MPV_BUILD="$RUNNER_TEMP/libmpv" bash scripts/build-android-hdr.sh arm64
+          NDK_HOME="$ANDROID_HOME/ndk/$MPV_NDK" HARBOR_MPV_BUILD="$RUNNER_TEMP/libmpv" bash scripts/build-android-hdr.sh "${{ matrix.kind == 'tv' && 'armv7l' || 'arm64' }}"
 
       - name: Keep libmpv for the next run
         if: steps.libmpv.outputs.cache-hit != 'true'
@@ -514,7 +518,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android
+          targets: ${{ matrix.kind == 'tv' && 'armv7-linux-androideabi' || 'aarch64-linux-android' }}
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -530,24 +534,16 @@ jobs:
       - name: Install JS deps
         run: pnpm install --frozen-lockfile
 
-      # Phone and TV build into the same Gradle folder, so each APK is taken out before the next build.
-      - name: Build the phone and TV apps
+      - name: Build the Android app
         shell: bash
         run: |
           set -euo pipefail
           version="$(node -p "require('./src-tauri/tauri.conf.json').version")"
-          outputs=src-tauri/gen/android/app/build/outputs/apk
+          pnpm android:${{ matrix.kind }}:build
+          mapfile -t built < <(find src-tauri/gen/android/app/build/outputs/apk -name '*-release-unsigned.apk')
+          test "${#built[@]}" = 1
           mkdir -p apks
-          for kind in phone tv; do
-            rm -rf "$outputs"
-            if [ "$kind" = tv ]; then pnpm android:tv:build; else pnpm android:phone:build; fi
-            mapfile -t built < <(find "$outputs" -name '*-release-unsigned.apk')
-            if [ "${#built[@]}" -ne 1 ]; then
-              echo "::error::Expected one $kind APK, found ${#built[@]}."
-              exit 1
-            fi
-            mv "${built[0]}" "apks/Harbor-$version-$kind-arm64.apk"
-          done
+          mv "${built[0]}" "apks/Harbor-$version-${{ matrix.kind }}-${{ matrix.kind == 'tv' && 'armeabi-v7a' || 'arm64' }}.apk"
 
       - name: Sign the apps
         if: steps.sign.outputs.enabled == 'true'
@@ -562,19 +558,20 @@ jobs:
         run: |
           set -euo pipefail
           for apk in apks/*.apk; do
-            python3 scripts/verify-apk.py "$apk" --media --abi arm64-v8a
-            unzip -l "$apk" | grep -q 'lib/arm64-v8a/libharbor_hdr.so' || { echo "::error::$apk lacks the HDR renderer."; exit 1; }
+            python3 scripts/verify-apk.py "$apk" --media --abi "${{ matrix.kind == 'tv' && 'armeabi-v7a' || 'arm64-v8a' }}"
+            unzip -Z1 "$apk" "lib/${{ matrix.kind == 'tv' && 'armeabi-v7a' || 'arm64-v8a' }}/libharbor_hdr.so" || { echo "::error::$apk lacks the HDR renderer."; exit 1; }
           done
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: harbor-Android
+          name: harbor-Android-${{ matrix.kind }}
           path: apks/*.apk
           retention-days: 14
           if-no-files-found: error
 
   webos:
+    if: inputs.targets == '' || inputs.targets == 'all'
     name: LG TV (webOS)
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -651,7 +648,7 @@ jobs:
           find artifacts -type f \( -name 'harbor-shipyard-v*-windows.exe' -o -name 'Harbor_*_macos-*.dmg' \
             -o -name 'Harbor_*_macos-*.app.tar.gz' -o -name 'Harbor_*.AppImage' -o -name 'Harbor_*.deb' \
             -o -name 'Harbor-*-arm64.apk' -o -name 'app.harbor.tv_*_all.ipk' \) -exec cp {} upload/ \;
-          for device in 'Harbor-*-phone-arm64.apk' 'Harbor-*-tv-arm64.apk' 'app.harbor.tv_*_all.ipk'; do
+          for device in 'Harbor-*-phone-arm64.apk' 'Harbor-*-tv-armeabi-v7a.apk' 'app.harbor.tv_*_all.ipk'; do
             if [ -z "$(find upload -name "$device")" ]; then
               echo "::warning::No $device was built, so $TAG is published without it."
             fi

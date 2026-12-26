@@ -5,7 +5,7 @@ import { preparePhone, prepareAndroidMedia } from "./android-phone-project.mjs";
 const tv = process.argv.includes("--tv");
 const env = { ...process.env, HARBOR_PHONE: "1", HARBOR_TV: tv ? "1" : "0" };
 const target = process.argv.indexOf("--target");
-const abi = target >= 0 ? process.argv[target + 1] : "aarch64";
+const abi = target >= 0 ? process.argv[target + 1] : tv ? "armv7" : "aarch64";
 preparePhone(env);
 const args = process.argv.slice(2).filter((arg) => arg !== "--tv");
 const cli = createRequire(import.meta.url).resolve("@tauri-apps/cli/tauri.js");
@@ -22,7 +22,7 @@ try {
       "--config",
       tv ? "src-tauri/tauri.tv.conf.json" : "src-tauri/tauri.phone.conf.json",
       "--apk",
-      ...(args.includes("--target") ? [] : ["--target", "aarch64"]),
+      ...(args.includes("--target") ? [] : ["--target", abi]),
       ...args,
     ],
     { stdio: "inherit", env },
