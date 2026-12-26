@@ -150,6 +150,10 @@ test("a new banner comes with its quick copy and is not exchanged again", async 
   assert.ok(!page.asks("third"));
   assert.deepEqual(page.seen, ["first", "second"]);
   await page.close();
+  const again = await banner(tmdb("first"));
+  await again.show(tmdb("second"), [tmdb("second"), tmdb("third")]);
+  assert.ok(again.asks("second"), "the next visit brings the same one");
+  await again.close();
 });
 
 test("TMDB's own sizes decide which banner comes first", () => {

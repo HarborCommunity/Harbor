@@ -62,14 +62,17 @@ function Layer({
           height >= 640 &&
           width / height >= 1.45 &&
           width / height <= 2.4);
-      rememberHeroArtQuality(
-        url,
-        suitable ? Math.max(width, 1600) : width,
-        suitable ? Math.max(height, 800) : height,
-      );
       // Whoever sees the quick copy already sees this banner; it is not taken away again.
-      if (!quickReady || first) onMeasured(suitable);
-      if (!quickReady && !mayShow(suitable)) return;
+      const settled = quickReady && !first;
+      if (!settled) {
+        rememberHeroArtQuality(
+          url,
+          suitable ? Math.max(width, 1600) : width,
+          suitable ? Math.max(height, 800) : height,
+        );
+        onMeasured(suitable);
+        if (!mayShow(suitable)) return;
+      }
       setReady(true);
       onReady();
     }
