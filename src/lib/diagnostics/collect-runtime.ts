@@ -37,9 +37,11 @@ patchConsole();
 
 export function collectRedactionValues(): string[] {
   const out = new Set<string>();
-  const redactKeyRe = /token|authkey|apikey|api_key|secret|password|bearer|email/i;
+  const pins = new Set<string>();
+  const redactKeyRe =
+    /token|authkey|apikey|api_key|secret|password|bearer|email|^(?:rd|tb|ad|pm|dl|aiSearch|aiGroq|jina|keenable|songIdAi|audd)Key$|^tvdbPin$/i;
   // A secret-store entry is a credential as a whole, so every string in it counts, whatever its field name.
-  for (const raw of Object.values(getAllSecrets())) addSecretEntry(raw, out);
+  for (const raw of Object.values(getAllSecrets())) addSecretEntry(raw, out, pins);
   try {
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
@@ -47,33 +49,37 @@ export function collectRedactionValues(): string[] {
       const raw = localStorage.getItem(k) || "";
       if (!raw) continue;
       if (isSecretKey(k) || redactKeyRe.test(k)) {
-        addSecretEntry(raw, out);
+        addSecretEntry(raw, out, pins);
         continue;
       }
       try {
-        walkForRedaction(JSON.parse(raw) as unknown, redactKeyRe, out);
+        walkForRedaction(JSON.parse(raw) as unknown, redactKeyRe, out, pins);
       } catch {}
     }
   } catch {}
-  return sortSecrets(out);
+  return [...sortSecrets(out), ...sortSecretsShort(pins)];
 }
 
 // Descriptive fields that triage needs; anything else in a secret-store entry is treated as a credential.
 const SECRET_ENTRY_KEEP =
   /^(?:server|url|baseUrl|host|name|label|kind|type|provider|expiresAt|expires|createdAt|updatedAt|scope)$/i;
 
-function addSecretEntry(raw: string, out: Set<string>): void {
+function sortSecretsShort(pins: Set<string>): string[] {
+  return [...pins].filter((s) => s && s.length < 8).sort((a, b) => b.length - a.length);
+}
+
+function addSecretEntry(raw: string, out: Set<string>, pins: Set<string>): void {
   let parsed: unknown = null;
   try {
     parsed = JSON.parse(raw);
   } catch {}
   // An all-digit key or PIN parses as a number, so anything but an object or a JSON string counts as written.
   if (typeof parsed === "string" || (parsed && typeof parsed === "object")) {
-    walkSecretEntry(parsed, out);
+    walkSecretEntry(parsed, out, pins);
   } else out.add(raw);
 }
 
-function walkSecretEntry(node: unknown, out: Set<string>): void {
+function walkSecretEntry(node: unknown, out: Set<string>, pins: Set<string>): void {
   if (typeof node === "string") {
     out.add(node);
     return;
@@ -81,15 +87,22 @@ function walkSecretEntry(node: unknown, out: Set<string>): void {
   if (!node || typeof node !== "object") return;
   for (const [key, value] of Object.entries(node as Record<string, unknown>)) {
     if (typeof value === "string" && SECRET_ENTRY_KEEP.test(key)) continue;
-    walkSecretEntry(value, out);
+    if (key === "tvdbPin" && typeof value === "string") pins.add(value);
+    walkSecretEntry(value, out, pins);
   }
 }
 
-function walkForRedaction(node: unknown, redactKeyRe: RegExp, out: Set<string>): void {
+function walkForRedaction(
+  node: unknown,
+  redactKeyRe: RegExp,
+  out: Set<string>,
+  pins: Set<string>,
+): void {
   if (!node || typeof node !== "object") return;
   for (const [key, value] of Object.entries(node as Record<string, unknown>)) {
+    if (key === "tvdbPin" && typeof value === "string") pins.add(value);
     if (typeof value === "string" && redactKeyRe.test(key) && value.length >= 8) out.add(value);
-    else if (value && typeof value === "object") walkForRedaction(value, redactKeyRe, out);
+    else if (value && typeof value === "object") walkForRedaction(value, redactKeyRe, out, pins);
   }
 }
 

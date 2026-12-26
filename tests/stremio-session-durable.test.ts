@@ -246,7 +246,8 @@ test("backups leave out the session mirror like the harbor.auth keys themselves"
     },
     "@/lib/storage-recovery": empty,
     "@/lib/durable-store": { flushDurableStore: async () => {}, durableSnapshot: () => ({}) },
-    "@/lib/settings/backup-restore": empty,
+    "@/lib/settings-sync/scopes": { PAID_FIELDS: [] },
+    "@/lib/settings/backup-restore": { isSettingsKey: () => false },
     "@/lib/theme-js-consent": { THEME_JS_CONSENT_KEY: "harbor.theme-js-consent.v1" },
     "@/lib/settings/secret-fields": { isSettingsSecretsKey: () => false },
     "@/lib/iptv/url-credentials": { URL_SECRET_PLACEHOLDER: "***", hasUrlSecrets: () => false },
@@ -262,7 +263,7 @@ test("backups leave out the session mirror like the harbor.auth keys themselves"
     }) as { buildBackup: (sections?: string[]) => Promise<{ data: Record<string, string> }> };
     const exported = await backup.buildBackup();
     assert.equal(exported.data[`${MIRROR}.p_main`], undefined);
-    assert.equal(exported.data["harbor.trakt.session.v1"], "{}", "other sessions still export");
+    assert.equal(exported.data["harbor.trakt.session.v1"], undefined);
   } finally {
     h.restore();
   }

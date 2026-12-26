@@ -58,6 +58,7 @@ import { markSectionDirty } from "./profile-sync/scheduler";
 import { configureLayoutStore } from "./layout-sync/store";
 import { settingsOwner } from "./layout-sync/owner";
 import { sectionsForPatch } from "./settings-sync/dirty";
+import { notePaidEdits } from "./account/secret-edits";
 import { noteKeyEdits } from "./settings-sync/synced-keys";
 import { startTrayMenuBridge, type TrayMenuBridge } from "./tray-menu-bridge";
 import { setCurrentWatchedThresholds } from "./watched-threshold";
@@ -714,7 +715,9 @@ export function SettingsProvider({
       // Queues the change for account sync at once. The scheduler also compares every section now
       // and then, which catches the settings written without going through here.
       const profileId = owner === NOBODY_YET ? undefined : settingsOwner(owner);
-      noteKeyEdits(profileId ?? settingsOwner(sourceRef.current.profileId), patch);
+      const target = profileId ?? settingsOwner(sourceRef.current.profileId);
+      noteKeyEdits(target, patch);
+      notePaidEdits(target, owner, patch);
       for (const section of sectionsForPatch(patch)) markSectionDirty(section, profileId);
     },
     [change, owner],

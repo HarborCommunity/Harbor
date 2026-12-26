@@ -2,8 +2,16 @@ const accountSync: Record<string, string> = {
   "Harbor sync": "مزامنة Harbor",
   "The same Harbor on every device you sign in on.": "نفس Harbor على كل جهاز تسجّل الدخول عليه.",
   "Sync this device": "مزامنة هذا الجهاز",
-  "Keeps profiles, lists, reading progress and settings the same on all your devices. Passwords, debrid and AI keys, service sign-ins and profile PINs never leave this device.":
-    "تُبقي الملفات الشخصية والقوائم وتقدّم القراءة والإعدادات متطابقة على جميع أجهزتك. لا تغادر كلمات المرور ومفاتيح Debrid والذكاء الاصطناعي وعمليات تسجيل الدخول إلى الخدمات ورموز PIN للملفات الشخصية هذا الجهاز أبدًا.",
+  "Sync sign-ins": "مزامنة تسجيلات الدخول",
+  "Sync paid API keys": "مزامنة مفاتيح API المدفوعة",
+  "sync.deviceHint":
+    "تتم مزامنة الملفات الشخصية والقوائم وتقدّم القراءة والإعدادات. تبقى كلمات المرور وأرقام PIN للملفات وسرّ عميل Trakt ورمز Cloudflare وتسجيلات الدخول الأخرى هنا. وتبقى المفاتيح المدفوعة هنا ما لم تفعّل مزامنتها.",
+  "sync.signInsHint":
+    "يشارك حساب Harbor جلسات Stremio وTrakt وAniList وMyAnimeList وSimkl مع أجهزتك الأخرى دون كلمات المرور. يؤدي إيقاف المزامنة إلى حذفها من الحساب وتبقى أجهزتك مسجّلة الدخول.",
+  "sync.paidHint":
+    "يشارك المفاتيح المدفوعة مثل مفاتيح ديبريد والذكاء الاصطناعي. عند إيقاف المزامنة تُحذف من الحساب وتبقى على أجهزتك.",
+  "sync.paidWarning":
+    "قد يترتب على استخدام هذه المفاتيح رسوم. يمكن لكل من يسجّل الدخول إلى أي ملف شخصي في حساب Harbor هذا استخدامها. يحفظها خادم Harbor مشفّرة.",
   "Sync API keys": "مزامنة مفاتيح API",
   "Shares your keys for TMDB, ratings, subtitles and similar services with your other devices through your Harbor account. Turning this off removes them from the account, not from your devices.":
     "تشارك مفاتيح TMDB والتقييمات والترجمات والخدمات المشابهة مع أجهزتك الأخرى عبر حساب Harbor. إيقاف هذا الخيار يزيلها من الحساب، وليس من أجهزتك.",

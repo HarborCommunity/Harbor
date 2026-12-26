@@ -144,6 +144,7 @@ export type LocalProfileLike = {
   hideContent: unknown;
   lockedTabs: unknown;
   settingsLinked?: boolean;
+  shareStremioWith?: string | null;
   createdAt: number;
   bootstrap?: boolean;
   /**

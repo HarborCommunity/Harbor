@@ -2,8 +2,16 @@ const accountSync: Record<string, string> = {
   "Harbor sync": "Harbor 同步",
   "The same Harbor on every device you sign in on.": "在您登录的每台设备上使用同一个 Harbor。",
   "Sync this device": "同步此设备",
-  "Keeps profiles, lists, reading progress and settings the same on all your devices. Passwords, debrid and AI keys, service sign-ins and profile PINs never leave this device.":
-    "让个人资料、列表、阅读进度和设置在你的所有设备上保持一致。密码、Debrid 和 AI 密钥、服务登录信息以及个人资料 PIN 码绝不会离开此设备。",
+  "Sync sign-ins": "同步登录状态",
+  "Sync paid API keys": "同步付费 API 密钥",
+  "sync.deviceHint":
+    "同步个人资料、列表、阅读进度和设置。密码、个人资料 PIN、Trakt 客户端密钥、Cloudflare 令牌和其他登录信息只保留在此设备上。付费密钥也只保留在此设备上，除非你开启相应的同步。",
+  "sync.signInsHint":
+    "通过 Harbor 账户与其他设备共享 Stremio、Trakt、AniList、MyAnimeList 和 Simkl 的登录状态，不共享密码。关闭后会从账户中移除这些登录信息，设备仍保持登录。",
+  "sync.paidHint":
+    "共享 debrid 和 AI 等服务的付费密钥。关闭后会从账户中移除密钥，设备上的密钥仍会保留。",
+  "sync.paidWarning":
+    "使用这些密钥可能产生费用。登录此 Harbor 账户下任一个人资料的用户都能使用这些密钥。Harbor 服务器会加密保存密钥。",
   "Sync API keys": "同步 API 密钥",
   "Shares your keys for TMDB, ratings, subtitles and similar services with your other devices through your Harbor account. Turning this off removes them from the account, not from your devices.":
     "通过你的 Harbor 账户，与其他设备共享 TMDB、评分、字幕及类似服务的密钥。关闭后，密钥会从账户中移除，但仍保留在你的设备上。",

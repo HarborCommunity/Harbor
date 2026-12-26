@@ -6,7 +6,7 @@ import type { TraktSession } from "./types";
 const BASE_KEY = "harbor.trakt.session.v1";
 const LEGACY_MIGRATED_KEY = "harbor.trakt.legacy-migrated.v1";
 
-const subscribers = new Set<() => void>();
+const subscribers = new Set<(edited?: boolean) => void>();
 let cached: TraktSession | null = null;
 let loaded = false;
 
@@ -92,14 +92,15 @@ export function getSession(): TraktSession | null {
   return cached;
 }
 
-export function setSession(session: TraktSession | null): void {
+export function setSession(session: TraktSession | null, local = true): void {
   ensureLoaded();
+  const edited = local && (!session || session.accessToken !== cached?.accessToken);
   cached = session;
   write(session);
-  for (const fn of subscribers) fn();
+  for (const fn of subscribers) fn(edited);
 }
 
-export function subscribeSession(fn: () => void): () => void {
+export function subscribeSession(fn: (edited?: boolean) => void): () => void {
   subscribers.add(fn);
   return () => {
     subscribers.delete(fn);

@@ -3,8 +3,16 @@ const accountSync: Record<string, string> = {
   "The same Harbor on every device you sign in on.":
     "Ten sam Harbor na każdym urządzeniu, na którym się zalogujesz.",
   "Sync this device": "Synchronizuj to urządzenie",
-  "Keeps profiles, lists, reading progress and settings the same on all your devices. Passwords, debrid and AI keys, service sign-ins and profile PINs never leave this device.":
-    "Utrzymuje te same profile, listy, postępy czytania i ustawienia na wszystkich urządzeniach. Hasła, klucze debrid i AI, logowania do usług i kody PIN profili nigdy nie opuszczają tego urządzenia.",
+  "Sync sign-ins": "Synchronizuj logowania",
+  "Sync paid API keys": "Synchronizuj płatne klucze API",
+  "sync.deviceHint":
+    "Synchronizuje profile, listy, postępy czytania i ustawienia. Hasła, kody PIN profili, sekret klienta Trakt, token Cloudflare i pozostałe logowania zostają tutaj. Płatne klucze też, chyba że włączysz ich synchronizację.",
+  "sync.signInsHint":
+    "Udostępnia sesje Stremio, Trakt, AniList, MyAnimeList i Simkl przez konto Harbor bez haseł. Wyłączenie usuwa je z konta i pozostawia urządzenia zalogowane.",
+  "sync.paidHint":
+    "Udostępnia płatne klucze, np. do debrid i AI. Wyłączenie usuwa je z konta i pozostawia na urządzeniach.",
+  "sync.paidWarning":
+    "Użycie tych kluczy może wiązać się z opłatami. Może z nich korzystać każda osoba zalogowana do dowolnego profilu tego konta Harbor. Serwer Harbor przechowuje je w postaci zaszyfrowanej.",
   "Sync API keys": "Synchronizuj klucze API",
   "Shares your keys for TMDB, ratings, subtitles and similar services with your other devices through your Harbor account. Turning this off removes them from the account, not from your devices.":
     "Udostępnia Twoje klucze do TMDB, ocen, napisów i podobnych usług pozostałym urządzeniom przez konto Harbor. Wyłączenie usuwa je z konta, ale nie z urządzeń.",

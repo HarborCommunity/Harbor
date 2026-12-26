@@ -3,8 +3,16 @@ const accountSync: Record<string, string> = {
   "The same Harbor on every device you sign in on.":
     "जिस भी डिवाइस पर आप साइन इन करें, वहाँ वही Harbor।",
   "Sync this device": "इस डिवाइस को सिंक करें",
-  "Keeps profiles, lists, reading progress and settings the same on all your devices. Passwords, debrid and AI keys, service sign-ins and profile PINs never leave this device.":
-    "आपके सभी डिवाइस पर प्रोफ़ाइल, सूचियाँ, पढ़ने की प्रगति और सेटिंग्स एक जैसी रखता है। पासवर्ड, डेब्रिड और AI कुंजियाँ, सेवाओं के साइन-इन और प्रोफ़ाइल PIN इस डिवाइस से कभी बाहर नहीं जाते।",
+  "Sync sign-ins": "साइन-इन सिंक करें",
+  "Sync paid API keys": "सशुल्क API कुंजियाँ सिंक करें",
+  "sync.deviceHint":
+    "प्रोफ़ाइल, सूचियाँ, पढ़ने की प्रगति और सेटिंग सिंक होती हैं। पासवर्ड, प्रोफ़ाइल PIN, Trakt क्लाइंट सीक्रेट, Cloudflare टोकन और अन्य साइन-इन इसी डिवाइस पर रहते हैं। सशुल्क कुंजियाँ भी यहीं रहती हैं जब तक आप उनका सिंक चालू न करें।",
+  "sync.signInsHint":
+    "Harbor खाते के ज़रिए Stremio, Trakt, AniList, MyAnimeList और Simkl के साइन-इन आपके दूसरे डिवाइस से साझा होते हैं। पासवर्ड साझा नहीं होते। इसे बंद करने से साइन-इन खाते से हट जाते हैं और डिवाइस पर बने रहते हैं।",
+  "sync.paidHint":
+    "डिब्रिड और AI जैसी सशुल्क कुंजियाँ साझा होती हैं। बंद करने पर वे खाते से हट जाती हैं और डिवाइस पर रहती हैं।",
+  "sync.paidWarning":
+    "इन कुंजियों के इस्तेमाल पर शुल्क लग सकता है। इस Harbor खाते की किसी भी प्रोफ़ाइल में साइन इन करने वाला हर व्यक्ति इनका उपयोग कर सकता है। Harbor सर्वर इन्हें एन्क्रिप्ट करके रखता है।",
   "Sync API keys": "API कुंजियाँ सिंक करें",
   "Shares your keys for TMDB, ratings, subtitles and similar services with your other devices through your Harbor account. Turning this off removes them from the account, not from your devices.":
     "TMDB, रेटिंग, सबटाइटल और ऐसी सेवाओं की आपकी कुंजियाँ आपके Harbor खाते के ज़रिए आपके दूसरे डिवाइस के साथ साझा करता है। इसे बंद करने पर वे खाते से हट जाती हैं, आपके डिवाइस से नहीं।",

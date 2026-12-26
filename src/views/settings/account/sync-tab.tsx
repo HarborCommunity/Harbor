@@ -54,9 +54,7 @@ export function SyncTab() {
       >
         <ToggleRow
           label={t("Sync this device")}
-          sub={t(
-            "Keeps profiles, lists, reading progress and settings the same on all your devices. Passwords, debrid and AI keys, service sign-ins and profile PINs never leave this device.",
-          )}
+          sub={t("sync.deviceHint")}
           value={sync.enabled}
           onChange={sync.setEnabled}
         />
@@ -78,6 +76,22 @@ export function SyncTab() {
             )}
             value={sync.keys}
             onChange={sync.setKeys}
+          />
+        )}
+        {sync.signIns !== null && (
+          <ToggleRow
+            label={t("Sync sign-ins")}
+            sub={t("sync.signInsHint")}
+            value={sync.signIns}
+            onChange={sync.setSignIns}
+          />
+        )}
+        {sync.paid !== null && (
+          <ToggleRow
+            label={t("Sync paid API keys")}
+            sub={t("sync.paidHint")}
+            value={sync.paid}
+            onChange={sync.setPaid}
           />
         )}
         {supportsAccountPairing() && (

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { setSecretSwitch, useSecretSwitches } from "@/lib/account/secret-sync";
 import { useSyncEnabled, setSyncEnabled } from "@/lib/profile-sync/preference";
 import { flushSyncNow, requestSyncPull } from "@/lib/profile-sync/scheduler";
 import { useSyncStatus } from "@/lib/profile-sync/use-sync-status";
@@ -21,6 +22,7 @@ import { keysArePrivate } from "./synced-keys";
 /** What the desktop, phone and TV sync pages can show and do. */
 export function useSyncTools() {
   const enabled = useSyncEnabled();
+  const secrets = useSecretSwitches();
   const status = useSyncStatus();
   const { settings, update } = useSettings();
   const [, refresh] = useState(0);
@@ -36,6 +38,9 @@ export function useSyncTools() {
     enabled,
     status,
     setEnabled: setSyncEnabled,
+    ...secrets,
+    setSignIns: (on: boolean) => void setSecretSwitch("signIns", on),
+    setPaid: (on: boolean) => void setSecretSwitch("paid", on),
     /** Null for a profile whose keys never go to the account, so there is nothing to switch. */
     keys: keysArePrivate(activeProfileId()) ? null : settings.syncApiKeys,
     setKeys: (syncApiKeys: boolean) => update({ syncApiKeys }),

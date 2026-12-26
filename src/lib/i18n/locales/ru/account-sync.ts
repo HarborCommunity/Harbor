@@ -3,8 +3,16 @@ const accountSync: Record<string, string> = {
   "The same Harbor on every device you sign in on.":
     "Один и тот же Harbor на каждом устройстве, где вы вошли.",
   "Sync this device": "Синхронизировать это устройство",
-  "Keeps profiles, lists, reading progress and settings the same on all your devices. Passwords, debrid and AI keys, service sign-ins and profile PINs never leave this device.":
-    "Поддерживает одинаковые профили, списки, прогресс чтения и настройки на всех ваших устройствах. Пароли, ключи debrid и ИИ, входы в сервисы и PIN-коды профилей никогда не покидают это устройство.",
+  "Sync sign-ins": "Синхронизировать входы",
+  "Sync paid API keys": "Синхронизировать платные ключи API",
+  "sync.deviceHint":
+    "Синхронизирует профили, списки, ход чтения и настройки. Пароли, PIN-коды профилей, секрет клиента Trakt, токен Cloudflare и другие сеансы остаются здесь. Платные ключи тоже, пока вы не включите их синхронизацию.",
+  "sync.signInsHint":
+    "Передаёт сеансы Stremio, Trakt, AniList, MyAnimeList и Simkl через аккаунт Harbor без паролей. При отключении сеансы удаляются из аккаунта, а на устройствах вход сохраняется.",
+  "sync.paidHint":
+    "Передаёт платные ключи, в том числе для debrid и ИИ. При отключении ключи удаляются из аккаунта и остаются на устройствах.",
+  "sync.paidWarning":
+    "Использование ключей может привести к расходам. Ими сможет пользоваться любой, кто войдёт в любой профиль этого аккаунта Harbor. Сервер Harbor хранит их в зашифрованном виде.",
   "Sync API keys": "Синхронизировать ключи API",
   "Shares your keys for TMDB, ratings, subtitles and similar services with your other devices through your Harbor account. Turning this off removes them from the account, not from your devices.":
     "Передаёт ваши ключи TMDB, рейтингов, субтитров и подобных сервисов на другие ваши устройства через аккаунт Harbor. При отключении они удаляются из аккаунта, но остаются на устройствах.",

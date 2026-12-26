@@ -3,8 +3,16 @@ const accountSync: Record<string, string> = {
   "The same Harbor on every device you sign in on.":
     "Dasselbe Harbor auf jedem Gerät, auf dem du angemeldet bist.",
   "Sync this device": "Dieses Gerät synchronisieren",
-  "Keeps profiles, lists, reading progress and settings the same on all your devices. Passwords, debrid and AI keys, service sign-ins and profile PINs never leave this device.":
-    "Hält Profile, Listen, Lesefortschritt und Einstellungen auf allen Geräten gleich. Passwörter, Debrid- und KI-Schlüssel, Dienstanmeldungen und Profil-PINs verlassen dieses Gerät nie.",
+  "Sync sign-ins": "Anmeldungen synchronisieren",
+  "Sync paid API keys": "Kostenpflichtige API-Schlüssel synchronisieren",
+  "sync.deviceHint":
+    "Synchronisiert Profile, Listen, Lesefortschritt und Einstellungen. Passwörter, Profil-PINs, das Trakt-Clientgeheimnis, das Cloudflare-Token und andere Anmeldungen bleiben auf diesem Gerät. Kostenpflichtige Schlüssel bleiben hier, bis du ihre Synchronisierung einschaltest.",
+  "sync.signInsHint":
+    "Teilt deine Anmeldungen für Stremio, Trakt, AniList, MyAnimeList und Simkl über dein Harbor-Konto, ohne Passwörter zu teilen. Beim Ausschalten werden sie aus dem Konto entfernt. Deine Geräte bleiben angemeldet.",
+  "sync.paidHint":
+    "Teilt kostenpflichtige Schlüssel etwa für Debrid und KI. Beim Ausschalten werden sie aus dem Konto entfernt und bleiben auf deinen Geräten.",
+  "sync.paidWarning":
+    "Diese Schlüssel können Kosten verursachen. Alle, die mit einem Profil dieses Harbor-Kontos angemeldet sind, können sie nutzen. Der Harbor-Server speichert sie verschlüsselt.",
   "Sync API keys": "API-Schlüssel synchronisieren",
   "Shares your keys for TMDB, ratings, subtitles and similar services with your other devices through your Harbor account. Turning this off removes them from the account, not from your devices.":
     "Teilt deine Schlüssel für TMDB, Bewertungen, Untertitel und ähnliche Dienste über dein Harbor-Konto mit deinen anderen Geräten. Beim Ausschalten werden sie aus dem Konto entfernt, nicht von deinen Geräten.",
