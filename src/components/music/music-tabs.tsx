@@ -137,7 +137,7 @@ export function MusicTabs({
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(tab)}
             onKeyDown={(event) => onKeyDown(event, index)}
-            className={`flex h-[45px] items-end gap-2 pb-3 text-[13px] font-bold transition-colors duration-200 ease-out ${
+            className={`flex h-[45px] shrink-0 items-end gap-2 whitespace-nowrap pb-3 text-[13px] font-bold transition-colors duration-200 ease-out ${
               selected ? "text-ink" : "text-ink-subtle hover:text-ink"
             }`}
           >
