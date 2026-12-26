@@ -118,7 +118,10 @@ fn change_secrets_file(
 }
 
 /// Changes sign-ins of the music connectors. Their keys must be listed in `NATIVE_SECRETS`.
-#[cfg(all(desktop, feature = "music"))]
+#[cfg(any(
+    all(desktop, feature = "music"),
+    all(target_os = "android", feature = "phone")
+))]
 pub(crate) fn change_secrets(
     app: &tauri::AppHandle,
     change: impl FnOnce(&mut Map<String, Value>),
