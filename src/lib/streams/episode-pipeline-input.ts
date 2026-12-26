@@ -19,6 +19,7 @@ import {
   preferredAnimeImdbStreamId,
   unverifiedAnimeSeasonId,
 } from "./stream-ids";
+import { titleLookupNeeded } from "./title-imdb-lookup";
 import type { Stream } from "./types";
 
 function runtimeMinutes(runtime: string | number | undefined): number | undefined {
@@ -126,6 +127,8 @@ export function buildEpisodePipelineInput(params: {
   }
   const embedded = embeddedStreams(meta, episode, originBases[0]);
   const addonNative = isAddonNativeMeta(meta);
+  // Streams found through a looked-up IMDb id come from other addons, so they get the usual title checks.
+  const foundByTitle = imdbId != null && titleLookupNeeded(meta, addons);
   const requestType = addonNative
     ? meta.type
     : episode
@@ -186,6 +189,7 @@ export function buildEpisodePipelineInput(params: {
       ids: streamIds,
       preferredAnimeImdbId,
       animeIdUnverified,
+      imdbByTitle: foundByTitle,
       context: {
         imdbId: split && (episode?.imdbSeason ?? 0) >= 17 ? null : (imdbId ?? null),
         title: meta.name,
@@ -232,7 +236,7 @@ export function buildEpisodePipelineInput(params: {
       expectedSeason: effSeason ?? null,
       expectedEpisode: effEpisode ?? null,
       strict: strictMode,
-      disabled: filterDisabled || addonNative || embedded.length > 0,
+      disabled: filterDisabled || (addonNative && !foundByTitle) || embedded.length > 0,
       preferredLanguages: settings.preferredLanguages,
       preferredAudioLangs: settings.preferredAudioLangs,
       requirePreferredLanguage: strictMode && settings.requirePreferredLanguage,

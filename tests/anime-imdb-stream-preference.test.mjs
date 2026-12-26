@@ -1,5 +1,6 @@
 import * as adultFilter from "../src/lib/addons-store/adult-filter.ts";
 import * as issues from "../src/lib/addon-issues.ts";
+import * as idPrefixes from "../src/lib/addon-id-prefixes.ts";
 import * as addonUrl from "../src/lib/addon-url.ts";
 import { streamKey } from "../src/lib/streams/identity.ts";
 import assert from "node:assert/strict";
@@ -26,6 +27,7 @@ function load(path, mocks) {
   const exports = {};
   new Function("require", "exports", "window", "localStorage", code)(
     (id) => {
+      if (id === "@/lib/addon-id-prefixes") return idPrefixes;
       if (id === "@/lib/addon-url") return addonUrl;
       if (id.endsWith("/addons-store/adult-filter")) return adultFilter;
       assert.ok(id in mocks, `Unexpected dependency: ${id}`);
@@ -57,6 +59,7 @@ const { buildEpisodePipelineInput } = load("../src/lib/streams/episode-pipeline-
   "./anime-identity-core": { animeAbsoluteFromScopedId, splitAnimeStreamCoordinates },
   "./plugins/addon": pluginMocks,
   "./stream-ids": { catalogEpisodeStreamId, preferredAnimeImdbStreamId, unverifiedAnimeSeasonId },
+  "./title-imdb-lookup": { titleLookupNeeded: () => false },
 });
 
 function input({

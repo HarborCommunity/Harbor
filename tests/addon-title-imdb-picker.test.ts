@@ -1,0 +1,601 @@
+// @ts-expect-error Node test types are intentionally outside the browser-only tsconfig.
+import assert from "node:assert/strict";
+// @ts-expect-error Node test types are intentionally outside the browser-only tsconfig.
+import test from "node:test";
+import "./_localstorage-stub.ts";
+import * as idPrefixes from "../src/lib/addon-id-prefixes.ts";
+import { addonIssueKey, addonIssues, recordAddonResult } from "../src/lib/addon-issues.ts";
+import * as addonsModule from "../src/lib/addons.ts";
+import type { Addon } from "../src/lib/addons.ts";
+import * as cache from "../src/lib/cache.ts";
+import * as cinemeta from "../src/lib/cinemeta.ts";
+import type { Meta } from "../src/lib/cinemeta.ts";
+import * as metadataPolicy from "../src/lib/metadata-policy.ts";
+import * as pickerCache from "../src/lib/picker-cache.ts";
+import { DEFAULT } from "../src/lib/settings/defaults.ts";
+import * as addonDetect from "../src/lib/streams/addon-detect.ts";
+import { fetchAddonStreams } from "../src/lib/streams/addons.ts";
+import * as animeIdentity from "../src/lib/streams/anime-identity-core.ts";
+import * as pluginModule from "../src/lib/streams/plugins/addon.ts";
+import * as pluginDetail from "../src/lib/streams/plugins/extension/detail.ts";
+import * as streamIds from "../src/lib/streams/stream-ids.ts";
+import * as titleLookup from "../src/lib/streams/title-imdb-lookup.ts";
+import { flushPromises, hookHarness } from "./helpers/hook-harness.ts";
+
+const RINGS = "The Lord of the Rings: The Rings of Power";
+
+const imdbStreams = {
+  manifest: {
+    id: "imdb-streams",
+    name: "Streams",
+    resources: ["stream"],
+    types: ["movie", "series"],
+    idPrefixes: ["tt"],
+  },
+  transportUrl: "https://streams.example/manifest.json",
+} as unknown as Addon;
+
+const mxStreams = {
+  manifest: {
+    id: "mx-streams",
+    name: "MX",
+    resources: [{ name: "stream", types: ["series"], idPrefixes: ["mx:"] }],
+    types: ["series"],
+  },
+  transportUrl: "https://mx.example/manifest.json",
+} as unknown as Addon;
+
+const rings: Meta = {
+  id: "mx:507:the-rings-of-power",
+  type: "series",
+  name: RINGS,
+  releaseInfo: "2022",
+  addonOrigin: { id: "mx-streams", name: "MX" },
+};
+
+/** The real `useImdbId` over a scripted title search; `answer` settles the oldest open search unless told which. */
+function imdbHook() {
+  const asked: unknown[][] = [];
+  const open: Array<(id: string | null) => void> = [];
+  const h = hookHarness("src/views/play-picker/use-imdb-id.ts", "useImdbId", {
+    "@/lib/cinemeta": cinemeta,
+    "@/lib/providers/anime-kitsu-addon": { animeKitsuMeta: async () => null },
+    "@/lib/providers/anime-mapping": {
+      externalToKitsu: async () => null,
+      kitsuToImdb: async () => null,
+    },
+    "@/lib/providers/tmdb": { tmdbImdbId: async () => null },
+    "@/lib/streams/title-imdb-lookup": {
+      ...titleLookup,
+      findImdbByTitle: (...args: unknown[]) => {
+        asked.push(args);
+        return new Promise<string | null>((resolve) => open.push(resolve));
+      },
+    },
+    "./picker-utils": { cinemetaImdbFallback: async () => null },
+  });
+  return {
+    asked,
+    render: (meta: Meta, options?: { addons?: Addon[] | null; enabled?: boolean }) =>
+      h.render(meta, undefined, options),
+    answer: async (id: string | null, which = 0) => {
+      open.splice(which, 1)[0]?.(id);
+      await flushPromises();
+    },
+  };
+}
+
+const searching = { id: null, verified: false, settled: false, pending: true };
+const matched = (id: string | null) => ({ id, verified: false, settled: true, pending: false });
+
+test("a title no addon can stream is held until its name lookup answers", async () => {
+  const h = imdbHook();
+  assert.equal(h.render(rings, { addons: null }).pending, false, "the addons are not loaded yet");
+  assert.deepEqual(h.asked, []);
+  assert.deepEqual(h.render(rings, { addons: [imdbStreams] }), searching);
+  assert.deepEqual(h.asked, [["series", RINGS, "2022"]]);
+  await h.answer("tt7631058");
+  assert.deepEqual(h.render(rings, { addons: [imdbStreams] }), matched("tt7631058"));
+  assert.deepEqual(h.render(rings, { addons: [imdbStreams] }), matched("tt7631058"));
+  assert.equal(h.asked.length, 1, "one search per title");
+});
+
+test("a title without a match is released with no id", async () => {
+  const h = imdbHook();
+  h.render(rings, { addons: [imdbStreams] });
+  await h.answer(null);
+  assert.deepEqual(h.render(rings, { addons: [imdbStreams] }), matched(null));
+});
+
+test("a title its own addon streams is not held or searched for", () => {
+  const h = imdbHook();
+  assert.equal(h.render(rings, { addons: [imdbStreams, mxStreams] }).pending, false);
+  assert.deepEqual(h.asked, []);
+});
+
+test("a view that names no addons or is switched off searches for nothing", () => {
+  const h = imdbHook();
+  assert.equal(h.render(rings).pending, false);
+  assert.equal(h.render(rings, { addons: [imdbStreams], enabled: false }).pending, false);
+  assert.deepEqual(h.asked, []);
+});
+
+test("an answer for the previous title is not used for the next one", async () => {
+  const h = imdbHook();
+  h.render(rings, { addons: [imdbStreams] });
+  const next = { ...rings, id: "mx:9:other", name: "Other" };
+  assert.equal(h.render(next, { addons: [imdbStreams] }).pending, true);
+  await h.answer("tt7631058");
+  assert.deepEqual(h.render(next, { addons: [imdbStreams] }), searching);
+  await h.answer("tt9");
+  assert.equal(h.render(next, { addons: [imdbStreams] }).id, "tt9");
+});
+
+test("the match of the previous title is gone as soon as the next one opens", async () => {
+  const h = imdbHook();
+  h.render(rings, { addons: [imdbStreams] });
+  await h.answer("tt7631058");
+  assert.equal(h.render(rings, { addons: [imdbStreams] }).id, "tt7631058");
+  const next = { ...rings, id: "mx:9:other", name: "Other" };
+  assert.deepEqual(h.render(next, { addons: [imdbStreams] }), searching);
+});
+
+test("a late answer for the previous title does not reopen the lookup of the next one", async () => {
+  const h = imdbHook();
+  h.render(rings, { addons: [imdbStreams] });
+  const next = { ...rings, id: "mx:9:other", name: "Other" };
+  h.render(next, { addons: [imdbStreams] });
+  await h.answer("tt9", 1);
+  await h.answer("tt7631058");
+  assert.deepEqual(h.render(next, { addons: [imdbStreams] }), matched("tt9"));
+});
+
+test("an IMDb title resolves to itself at once", () => {
+  const h = imdbHook();
+  const meta = { ...rings, id: "tt7631058" };
+  h.render(meta, { addons: [imdbStreams] });
+  assert.deepEqual(h.render(meta, { addons: [imdbStreams] }), {
+    id: "tt7631058",
+    verified: true,
+    settled: true,
+    pending: false,
+  });
+  assert.deepEqual(h.asked, []);
+});
+
+test("stream ids stay unset while the lookup is open", async () => {
+  const built: unknown[] = [];
+  const h = hookHarness("src/views/play-picker/use-stream-ids.ts", "useStreamIds", {
+    "@/lib/streams/anime-identity": {
+      buildStreamIdsWithIdentity: async (id: string, _episode: unknown, imdbId: string | null) => {
+        built.push(imdbId);
+        return imdbId ? [id, imdbId] : [id];
+      },
+    },
+  });
+  const render = (imdbId: string | null, pending?: boolean) =>
+    h.render(rings, undefined, imdbId, pending);
+  render(null, true);
+  await flushPromises();
+  assert.equal(render(null, true), null);
+  assert.deepEqual(built, []);
+  render("tt7631058", false);
+  await flushPromises();
+  assert.deepEqual(render("tt7631058", false), [rings.id, "tt7631058"]);
+  assert.equal(render(null, true), null, "a new lookup takes the old ids away in the same render");
+  assert.equal(render("tt9", false), null, "ids from before the lookup never start a search");
+  await flushPromises();
+  assert.deepEqual(render("tt9"), [rings.id, "tt9"], "a view without a lookup never waits");
+});
+
+/** The real title search over a scripted network. */
+function titleSearch(reply: (url: string) => Promise<unknown>) {
+  const urls: string[] = [];
+  const timers = new Map<number, { ms: number; run: () => void }>();
+  let timerId = 0;
+  const h = hookHarness(
+    "src/lib/streams/title-imdb-lookup.ts",
+    "findImdbByTitle",
+    {
+      "@/lib/addon-id-prefixes": idPrefixes,
+      "@/lib/cache": cache,
+      "@/lib/cinemeta": cinemeta,
+      "@/lib/metadata-policy": metadataPolicy,
+      "@/lib/safe-fetch": {
+        safeFetch: (url: string) => {
+          urls.push(url);
+          return reply(url);
+        },
+      },
+      "./addon-detect": addonDetect,
+      "./plugins/addon": pluginModule,
+      "./plugins/extension/detail": pluginDetail,
+    },
+    {
+      setTimeout: (run: () => void, ms: number) => (timers.set(++timerId, { ms, run }), timerId),
+      clearTimeout: (id: number) => void timers.delete(id),
+    },
+  );
+  const find = (type: string, name: string | undefined, year: string): Promise<string | null> =>
+    h.render(type, name, year);
+  return { find, urls, timers };
+}
+
+const metas = [{ id: "tt7631058", name: RINGS, releaseInfo: "2022-" }];
+
+test("a found title is searched once per session", async () => {
+  const s = titleSearch(async () => ({ ok: true, json: async () => ({ metas }) }));
+  assert.equal(await s.find("series", RINGS, "2022"), "tt7631058");
+  assert.equal(await s.find("series", RINGS, "2022"), "tt7631058");
+  assert.deepEqual(s.urls, [
+    `https://v3-cinemeta.strem.io/catalog/series/top/search=${encodeURIComponent(RINGS)}.json`,
+  ]);
+  assert.equal(s.timers.size, 0, "no timer is left behind");
+});
+
+test("another spelling of the same name and year is not searched for again", async () => {
+  const s = titleSearch(async () => ({ ok: true, json: async () => ({ metas }) }));
+  assert.equal(await s.find("series", RINGS, "2022"), "tt7631058");
+  assert.equal(await s.find("series", ` ${RINGS.toUpperCase()} `, "Sep 2022"), "tt7631058");
+  assert.equal(s.urls.length, 1);
+  assert.equal(await s.find("series", RINGS, "1999"), null, "another year is another title");
+  assert.equal(s.urls.length, 2);
+});
+
+test("a movie and a series with the same name and year are searched separately", async () => {
+  const s = titleSearch(async (url) => {
+    const id = url.includes("/movie/") ? "tt1" : "tt2";
+    return { ok: true, json: async () => ({ metas: [{ ...metas[0], id }] }) };
+  });
+  assert.equal(await s.find("series", RINGS, "2022"), "tt2");
+  assert.equal(await s.find("movie", RINGS, "2022"), "tt1");
+});
+
+test("a title without a name is not searched for", async () => {
+  const s = titleSearch(async () => ({ ok: true, json: async () => ({ metas }) }));
+  assert.equal(await s.find("series", undefined, "2022"), null);
+  assert.equal(await s.find("series", " ", "2022"), null);
+  assert.deepEqual(s.urls, []);
+});
+
+test("a failed search gives no id and is tried again next time", async () => {
+  const replies = [
+    async () => ({ ok: false, json: async () => ({ metas }) }),
+    async () => Promise.reject(new Error("offline")),
+    async () => ({ ok: true, json: async () => ({ metas: "junk" }) }),
+    async () => ({ ok: true, json: async () => ({ metas }) }),
+  ];
+  const s = titleSearch(() => replies.shift()!());
+  for (let i = 0; i < 3; i++) assert.equal(await s.find("series", RINGS, "2022"), null);
+  assert.equal(await s.find("series", RINGS, "2022"), "tt7631058");
+});
+
+test("a search that hangs is given up so the picker can go on", async () => {
+  let reply!: (response: unknown) => void;
+  const s = titleSearch(() => new Promise((resolve) => (reply = resolve)));
+  const result = s.find("series", RINGS, "2022");
+  assert.equal(s.timers.size, 1);
+  for (const { ms, run } of s.timers.values()) {
+    assert.ok(ms <= 5_000);
+    run();
+  }
+  assert.equal(await result, null);
+  reply({ ok: true, json: async () => ({ metas }) });
+  await flushPromises();
+  assert.equal(await s.find("series", RINGS, "2022"), "tt7631058", "the late answer still counts");
+  assert.equal(s.urls.length, 1);
+});
+
+function pipelineInput(imdbId: string | null, addons: Addon[]) {
+  const h = hookHarness(
+    "src/lib/streams/episode-pipeline-input.ts",
+    "buildEpisodePipelineInput",
+    {
+      "@/lib/addons": addonsModule,
+      "@/lib/cinemeta": cinemeta,
+      "@/lib/playback-history": { readPlayback: () => null },
+      "./addon-priority": { resolveAddonRanks: () => null },
+      "./anime-identity-core": animeIdentity,
+      "./plugins/addon": pluginModule,
+      "./stream-ids": streamIds,
+      "./title-imdb-lookup": titleLookup,
+    },
+    { window: {} },
+  );
+  const episode = { season: 1, episode: 3 };
+  return h.render({
+    meta: rings,
+    episode,
+    imdbId,
+    streamIds: streamIds.buildStreamIds(rings.id, episode, imdbId),
+    addons,
+    debrids: [],
+    settings: DEFAULT,
+    strictMode: false,
+    filterDisabled: false,
+  });
+}
+
+test("streams found through a looked-up id go through the usual title checks", () => {
+  assert.equal(pipelineInput(null, [imdbStreams]).trust.disabled, true);
+  const found = pipelineInput("tt7631058", [imdbStreams]);
+  assert.equal(found.trust.disabled, false);
+  assert.ok(found.request.ids.includes("tt7631058:1:3"));
+  assert.equal(found.request.imdbByTitle, true);
+  const own = pipelineInput("tt7631058", [imdbStreams, mxStreams]);
+  assert.equal(own.trust.disabled, true, "a title its own addon streams stays unchecked");
+  assert.equal(own.request.imdbByTitle, false);
+});
+
+/** The real source search over the real picker cache; gives the IMDb id of every search it ran. */
+async function searches(addons: Addon[], imdbIds: Array<string | null>) {
+  pickerCache.clearPickerCache();
+  const ran: Array<string | null> = [];
+  const found = { picker: { all: [{}] }, rejected: [], debridErrors: [], raw: { addon: [] } };
+  for (const imdbId of imdbIds) {
+    const h = hookHarness("src/views/play-picker/use-pipeline-result.ts", "usePipelineResult", {
+      "@/lib/debrid/registry": { debridAccounts: () => [] },
+      "@/lib/picker-cache": pickerCache,
+      "@/lib/streams/addons": {},
+      "@/lib/streams/plugins": { pluginCacheTokens: () => [] },
+      "@/lib/streams/pipeline": {
+        runPipeline: async (input: { imdbId: string | null }) => {
+          ran.push(input.imdbId);
+          return found;
+        },
+      },
+      "@/lib/streams/episode-pipeline-input": { buildEpisodePipelineInput: (input: any) => input },
+      "@/lib/streams/stream-ids": streamIds,
+      "@/lib/streams/title-imdb-lookup": titleLookup,
+      "./picker-utils": { stampAddonOrder() {}, pickerErrorTransport: () => null },
+    });
+    h.render({
+      meta: rings,
+      imdbId,
+      streamIds: [rings.id],
+      addons,
+      debrids: [],
+      settings: DEFAULT,
+    });
+    await flushPromises();
+  }
+  return ran;
+}
+
+test("a source list from before the title was found is not shown once it is", async () => {
+  const opened = [null, null, "tt7631058", "tt7631058"];
+  assert.deepEqual(await searches([imdbStreams], opened), [null, "tt7631058"]);
+});
+
+test("a source list found through the title is kept when a later lookup fails", async () => {
+  assert.deepEqual(await searches([imdbStreams], ["tt7631058", null]), ["tt7631058"]);
+});
+
+test("a title its own addon streams keeps its source list whatever its IMDb id", async () => {
+  assert.deepEqual(await searches([imdbStreams, mxStreams], [null, "tt7631058"]), [null]);
+});
+
+const anyId = {
+  manifest: { id: "any", name: "Any", resources: ["stream"], types: ["series"] },
+  transportUrl: "https://any.example/manifest.json",
+} as unknown as Addon;
+
+test("an addon that takes any id is still asked with the title's own one", async () => {
+  const asked = async (imdbByTitle: boolean) => {
+    const original = globalThis.fetch;
+    const urls: string[] = [];
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      urls.push(String(input));
+      const streams = [{ name: "1080p", url: `https://cdn.example/${urls.length}` }];
+      return new Response(JSON.stringify({ streams }));
+    }) as typeof fetch;
+    try {
+      const ids = [`${rings.id}:1:3`, "tt7631058:1:3"];
+      const request = { type: "series", ids, imdbByTitle };
+      await fetchAddonStreams([anyId, imdbStreams], request, new AbortController().signal);
+    } finally {
+      globalThis.fetch = original;
+    }
+    return urls.sort();
+  };
+  const byImdb = [
+    "https://any.example/stream/series/tt7631058:1:3.json",
+    "https://streams.example/stream/series/tt7631058:1:3.json",
+  ];
+  assert.deepEqual(await asked(false), byImdb);
+  assert.deepEqual(await asked(true), [
+    `https://any.example/stream/series/${rings.id}:1:3.json`,
+    ...byImdb,
+  ]);
+});
+
+test("an addon asked with both ids only counts as failed when neither brought streams", async () => {
+  const own = `${rings.id}:1:3`;
+  const search = async (failing: string, other: unknown[], failsLast: boolean) => {
+    const original = globalThis.fetch;
+    let answered!: () => void;
+    const first = new Promise<void>((resolve) => (answered = resolve));
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const fails = String(input).includes(failing);
+      if (fails === failsLast) await first;
+      else setTimeout(answered, 20);
+      return fails
+        ? new Response("", { status: 500 })
+        : new Response(JSON.stringify({ streams: other }));
+    }) as typeof fetch;
+    let failures: unknown;
+    try {
+      await fetchAddonStreams(
+        [anyId],
+        { type: "series", ids: [own, "tt7631058:1:3"], imdbByTitle: true },
+        new AbortController().signal,
+        undefined,
+        (progress) => (failures = progress.failures?.map((failure) => failure.id)),
+      );
+    } finally {
+      globalThis.fetch = original;
+    }
+    return [failures, addonIssues(addonIssueKey(anyId.transportUrl))?.stream];
+  };
+  const streams = [{ name: "1080p", url: "https://cdn.example/1" }];
+  for (const failing of [own, "tt7631058"]) {
+    for (const failsLast of [false, true]) {
+      const label = `${failing} fails ${failsLast ? "last" : "first"}`;
+      assert.deepEqual(await search(failing, streams, failsLast), [undefined, undefined], label);
+      assert.deepEqual(await search(failing, [], failsLast), [["any"], "http:500"], label);
+    }
+  }
+});
+
+test("an id the addon does not know is no failure when it answered the other one", async () => {
+  const own = `${rings.id}:1:3`;
+  const search = async (ownStatus: number, imdbStatus: number, ownLast: boolean) => {
+    const original = globalThis.fetch;
+    let answered!: () => void;
+    const first = new Promise<void>((resolve) => (answered = resolve));
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const isOwn = String(input).includes(own);
+      if (isOwn === ownLast) await first;
+      else setTimeout(answered, 20);
+      const status = isOwn ? ownStatus : imdbStatus;
+      return new Response(status === 200 ? JSON.stringify({ streams: [] }) : "", { status });
+    }) as typeof fetch;
+    let codes: unknown;
+    try {
+      await fetchAddonStreams(
+        [anyId],
+        { type: "series", ids: [own, "tt7631058:1:3"], imdbByTitle: true },
+        new AbortController().signal,
+        undefined,
+        (progress) => (codes = progress.failures?.map((failure) => failure.code)),
+      );
+    } finally {
+      globalThis.fetch = original;
+    }
+    return [codes, addonIssues(addonIssueKey(anyId.transportUrl))?.stream];
+  };
+  for (const ownLast of [false, true]) {
+    assert.deepEqual(await search(404, 200, ownLast), [undefined, undefined]);
+    assert.deepEqual(await search(200, 404, ownLast), [undefined, undefined]);
+    assert.deepEqual(await search(404, 500, ownLast), [["http:500"], "http:500"]);
+    assert.deepEqual(await search(500, 404, ownLast), [["http:500"], "http:500"]);
+    assert.deepEqual(await search(404, 404, ownLast), [["http:404"], "http:404"]);
+  }
+});
+
+test("an addon that brought streams loses its old failure even when the search is then cancelled", async () => {
+  const key = addonIssueKey(anyId.transportUrl);
+  recordAddonResult(key, "stream", "http:503");
+  const original = globalThis.fetch;
+  const search = new AbortController();
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (String(input).includes("tt7631058"))
+      return new Promise((_, reject) => init?.signal?.addEventListener("abort", reject));
+    const streams = [{ name: "1080p", url: "https://cdn.example/1" }];
+    return new Response(JSON.stringify({ streams }));
+  }) as typeof fetch;
+  try {
+    const request = {
+      type: "series",
+      ids: [`${rings.id}:1:3`, "tt7631058:1:3"],
+      imdbByTitle: true,
+    };
+    const stop = () => search.abort();
+    await fetchAddonStreams([anyId], request, search.signal, stop).catch(() => {});
+  } finally {
+    globalThis.fetch = original;
+  }
+  assert.equal(search.signal.aborted, true);
+  assert.equal(addonIssues(key)?.stream, undefined);
+});
+
+test("a cancelled search says nothing about the addon it was asking", async () => {
+  const slow = { ...anyId, transportUrl: "https://slow.example/manifest.json" } as Addon;
+  const original = globalThis.fetch;
+  const failWith = async (cancel: boolean) => {
+    const search = new AbortController();
+    globalThis.fetch = (async () => {
+      if (cancel) search.abort();
+      return new Response("", { status: 500 });
+    }) as typeof fetch;
+    const request = { type: "series", ids: ["tt7631058:1:3"] };
+    await fetchAddonStreams([slow], request, search.signal).catch(() => {});
+    await flushPromises();
+    return addonIssues(addonIssueKey(slow.transportUrl))?.stream;
+  };
+  try {
+    assert.equal(await failWith(true), undefined);
+    assert.equal(await failWith(false), "http:500");
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test("an addon that writes its id prefix as text does not stop the search of the others", async () => {
+  const text = {
+    manifest: { ...anyId.manifest, id: "text", idPrefixes: "mx:" },
+    transportUrl: "https://text.example/manifest.json",
+  } as unknown as Addon;
+  const entry = {
+    manifest: {
+      ...anyId.manifest,
+      id: "entry",
+      resources: [{ name: "stream", types: ["series"], idPrefixes: "mx:" }],
+    },
+    transportUrl: "https://entry.example/manifest.json",
+  } as unknown as Addon;
+  const original = globalThis.fetch;
+  const asked = async (id: string) => {
+    const hosts: string[] = [];
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      hosts.push(new URL(String(input)).hostname);
+      return new Response(JSON.stringify({ streams: [] }));
+    }) as typeof fetch;
+    try {
+      const request = { type: "series", ids: [id] };
+      await fetchAddonStreams([imdbStreams, text, entry], request, new AbortController().signal);
+    } finally {
+      globalThis.fetch = original;
+    }
+    return hosts.sort();
+  };
+  assert.deepEqual(await asked("tt7631058:1:3"), ["streams.example"]);
+  assert.deepEqual(await asked("mx:507:1:3"), ["entry.example", "text.example"]);
+  for (const addon of [text, entry]) {
+    assert.equal(addonsModule.addonAccepts(addon, "stream", "series", "mx:1"), true);
+    assert.equal(addonsModule.addonAccepts(addon, "stream", "series", "tt1"), false);
+  }
+});
+
+test("an addon asked with both ids tries the title's other ids only once", async () => {
+  const other = `${rings.id}:1:3`;
+  const original = globalThis.fetch;
+  const urls: string[] = [];
+  let finish!: () => void;
+  const firstDone = new Promise<void>((resolve) => (finish = resolve));
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    urls.push(url);
+    // Answers once the first id is through with its retry, so the two cannot share one request.
+    if (url.includes("tt7631058")) await firstDone;
+    return new Response(JSON.stringify({ streams: [] }));
+  }) as typeof fetch;
+  try {
+    const request = { type: "series", ids: ["vid:1", other, "tt7631058:1:3"], imdbByTitle: true };
+    await fetchAddonStreams(
+      [anyId],
+      request,
+      new AbortController().signal,
+      undefined,
+      (progress) => {
+        if (progress.settled > 0) finish();
+      },
+    );
+  } finally {
+    globalThis.fetch = original;
+  }
+  assert.deepEqual(
+    urls.filter((url) => url.includes(other)),
+    [`https://any.example/stream/series/${other}.json`],
+  );
+});

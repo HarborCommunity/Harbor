@@ -24,6 +24,12 @@ Folder notes: `lib/i18n/`, `views/settings/`, `views/big-picture/`, `views/playe
 - What was watched in a profile belongs to the Stremio account that was signed in there. `lib/stremio-watched-accounts.ts` puts it aside when that account leaves and brings it back with it, so a new per-profile store of watched things needs a row in its `WATCHED` table.
 - User data that must survive a cleared WebView is mirrored to `user-data.json` by `lib/durable-store.ts`: add the key's prefix to `DURABLE_PREFIXES` and write through `durableSetItem` (or call `syncDurableStore` after a bulk change). Caches and view toggles stay in localStorage only.
 
+## Streams
+
+- A movie or series whose own id no installed addon declares for streams is looked up on Cinemeta by exact name and year (`lib/streams/title-imdb-lookup.ts`), except under addon-only metadata. `useImdbId` reports `pending` meanwhile and `useStreamIds` stays `null`, so a view that builds stream ids passes both the addons and `pending` on. Two titles that fit equally well give no id.
+- An IMDb id found by name has `verified: false`. It may search for streams and subtitles but is never written to a tracker or home server nor used for ad reports, watched ticks, age ratings, Discord links or preview thumbnails, so a new `PlayerSrc` carries `imdbIdVerified` next to `imdbId`.
+- Read a manifest's `idPrefixes` through `lib/addon-id-prefixes.ts`: some addons write a single prefix as text instead of a list.
+
 ## Input and focus
 
 - The shell's focus engine is `lib/keyboard-navigation.ts`, driven by `data-tv-*` attributes (`data-tv-nav-zone`, `data-tv-nav-cell`, `data-tv-text-field`, `data-tv-skip`). Mark new layouts with them instead of custom key handlers.

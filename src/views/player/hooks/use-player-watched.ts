@@ -31,6 +31,7 @@ export function usePlayerWatched(params: {
   meta: Meta;
   authKey: string | null;
   imdbId: string | null;
+  imdbIdVerified: boolean | undefined;
   enabled: boolean;
 }): {
   watchedFor: (
@@ -40,7 +41,8 @@ export function usePlayerWatched(params: {
     allowAlias?: boolean,
   ) => boolean;
 } {
-  const { meta, authKey, imdbId, enabled } = params;
+  const { meta, authKey, enabled } = params;
+  const imdbId = params.imdbIdVerified === false ? null : params.imdbId;
   const { isConnected: traktConnected } = useTrakt();
   const { isConnected: simklConnected } = useSimkl();
   const { isConnected: pmdbConnected } = usePublicMetaDb();
@@ -53,7 +55,10 @@ export function usePlayerWatched(params: {
     ) / 100;
   useSyncExternalStore(subscribeManualWatched, manualWatchedVersion);
   const [traktWatched, setTraktWatched] = useState<Set<string>>(() => new Set());
-  const [simklWatched, setSimklWatched] = useState<Set<string>>(() => new Set());
+  const [simklWatched, setSimklWatched] = useStateOf<Set<string>>(
+    `${meta.id}|${imdbId ?? ""}`,
+    new Set(),
+  );
   const [pmdbWatched, setPmdbWatched] = useState<Set<string>>(() => new Set());
   const [stremioWatched, setStremioWatched] = useStateOf<Set<string>>(authKey, new Set());
   const [nuvioWatched, setNuvioWatched] = useState<Set<string>>(() => new Set());

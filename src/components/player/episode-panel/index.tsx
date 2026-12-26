@@ -98,6 +98,7 @@ export function EpisodePanel({
   currentStreamUrl,
   currentStreamRef,
   currentImdbId,
+  currentImdbIdVerified,
   currentIsAnime,
   corner = "top-right",
   roomGuest = false,
@@ -121,6 +122,7 @@ export function EpisodePanel({
   currentStreamUrl?: string;
   currentStreamRef?: PlayerStreamRef | null;
   currentImdbId?: string;
+  currentImdbIdVerified?: boolean;
   currentIsAnime?: boolean;
   corner?: PanelCorner;
   roomGuest?: boolean;
@@ -350,6 +352,7 @@ export function EpisodePanel({
     }
     void completedEpisodeSource(playbackMeta, ep, {
       imdbId: currentImdbId ?? ep.imdbId,
+      imdbIdVerified: currentImdbId ? currentImdbIdVerified : undefined,
       isAnime: currentIsAnime,
       startFromZero: restartCurrent,
     }).then((download) => {
@@ -453,6 +456,9 @@ export function EpisodePanel({
       };
       replacePlayerSrc({
         meta: playbackMeta,
+        // Another entry has an IMDb id of its own.
+        imdbId: playbackMeta.id === meta.id ? currentImdbId : undefined,
+        imdbIdVerified: playbackMeta.id === meta.id ? currentImdbIdVerified : undefined,
         episode: ep,
         url: playUrl,
         title: stream.parsedTitle ?? stream.title ?? stream.name ?? playbackMeta.name,

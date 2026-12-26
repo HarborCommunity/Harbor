@@ -14,6 +14,7 @@ import { pluginCacheTokens } from "@/lib/streams/plugins";
 import { runPipeline, type PipelineResult } from "@/lib/streams/pipeline";
 import { buildEpisodePipelineInput } from "@/lib/streams/episode-pipeline-input";
 import { hasAnimeStreamIds, preferredAnimeImdbStreamId } from "@/lib/streams/stream-ids";
+import { imdbIdFoundByTitle } from "@/lib/streams/title-imdb-lookup";
 import type { PlayEpisode } from "@/lib/view";
 import {
   pickerErrorTransport,
@@ -97,7 +98,8 @@ export function usePipelineResult({
   useEffect(() => {
     if (!streamIds || addons === null) return;
     const ac = new AbortController();
-    const cached = getPickerCache(meta, episode, configHash);
+    const foundImdbId = imdbIdFoundByTitle(meta, addons, imdbId);
+    const cached = getPickerCache(meta, episode, configHash, foundImdbId);
     if (cached && cached.complete) {
       setResult({ ...cached.result, raw: { addon: [], library: [] } });
       setLoading(false);
@@ -150,7 +152,7 @@ export function usePipelineResult({
         setResult(partial);
         setLoading(false);
         setFirstResultAt((prev) => prev ?? performance.now());
-        setPickerCache(meta, episode, partial, configHash, false, animePreference);
+        setPickerCache(meta, episode, partial, configHash, false, animePreference, foundImdbId);
       },
       (progress) => {
         if (ac.signal.aborted) return;
@@ -164,7 +166,7 @@ export function usePipelineResult({
         setLoading(false);
         setPipelineDone(true);
         setAutoSettleReady(true);
-        setPickerCache(meta, episode, r, configHash, true, animePreference);
+        setPickerCache(meta, episode, r, configHash, true, animePreference, foundImdbId);
       })
       .catch((e) => {
         if (ac.signal.aborted) return;

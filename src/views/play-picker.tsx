@@ -193,7 +193,8 @@ export function PlayPicker({
     lastInviteProto,
   } = useTogether();
   const inSession = roomSnapshot.state === "joined";
-  const resolvedImdb = useImdbId(meta, settings.tmdbKey);
+  const { addons } = useAddons(authKey, settings);
+  const resolvedImdb = useImdbId(meta, settings.tmdbKey, { addons });
   // Leaving the picker (play, back, or a source switch) drops any hover/focus
   // prewarm so it cannot outlive the list that started it.
   useEffect(() => () => releaseIntentPrewarm(), []);
@@ -217,7 +218,7 @@ export function PlayPicker({
     settings.resumePlayback,
     settings.resumePrompt,
   ]);
-  const streamIds = useStreamIds(meta, episode, imdbId);
+  const streamIds = useStreamIds(meta, episode, imdbId, resolvedImdb.pending);
   const animeAbsoluteEpisode = useMemo(() => animeAbsoluteFromStreamIds(streamIds), [streamIds]);
   const localMatches = useMemo(() => {
     const m = meta.id.match(/^tmdb:(?:movie|tv):(\d+)$/);
@@ -251,7 +252,6 @@ export function PlayPicker({
     () => (downloadEntry ? [downloadEntry, ...localMatches] : localMatches),
     [downloadEntry, localMatches],
   );
-  const { addons } = useAddons(authKey, settings);
   const [seasonLogo, setSeasonLogo] = useState<string | undefined>(() =>
     peekCachedLogo(settings.tmdbKey, meta, { preferOwn: true }),
   );
@@ -935,6 +935,7 @@ export function PlayPicker({
     openPlayerGated({
       ...downloadPlayerSrc(metaForDisplay, episode, downloadMatch, {
         imdbId,
+        imdbIdVerified: resolvedImdb.verified,
         isAnime: isAnimeRequest,
       }),
       autoFired: true,
@@ -951,6 +952,7 @@ export function PlayPicker({
     metaForDisplay,
     episode,
     imdbId,
+    resolvedImdb.verified,
     isAnimeRequest,
     openPlayerGated,
   ]);
@@ -1307,6 +1309,7 @@ export function PlayPicker({
                 downloadMatch && entry.id === downloadEntry?.id
                   ? downloadPlayerSrc(metaForDisplay, episode, downloadMatch, {
                       imdbId,
+                      imdbIdVerified: resolvedImdb.verified,
                       isAnime: isAnimeRequest,
                     })
                   : localPlayerSrc(entry, undefined, episode),

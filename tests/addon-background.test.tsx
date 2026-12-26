@@ -6,6 +6,7 @@ import * as React from "react";
 import * as jsx from "react/jsx-runtime";
 import ts from "typescript";
 import type { Root } from "react-dom/client";
+import * as idPrefixes from "../src/lib/addon-id-prefixes.ts";
 import * as background from "../src/lib/addons-store/addon-background.ts";
 
 const dom = new JSDOM("<div id=app></div>", { url: "http://localhost/" });
@@ -34,6 +35,7 @@ function screen(path: string, known: Record<string, unknown>) {
     "react/jsx-runtime": jsx,
     "@/lib/i18n": { useT: () => (key: string) => key },
     "@/lib/settings": { useSettings: () => ({ settings: { hideContent: {} } }) },
+    "@/lib/addon-id-prefixes": idPrefixes,
     "@/lib/addons-store/addon-background": background,
     ...known,
   };

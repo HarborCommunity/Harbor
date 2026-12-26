@@ -318,6 +318,34 @@ test("the CW card resolves the exact Kitsu cour before choosing its title", () =
   assert.match(src, /if \(nativeRow\) return;[\s\S]*?resolveCwAnimeVideo\(itemRef\.current, ep\)/);
 });
 
+test("the card links and rates nothing under a guessed IMDb id", async () => {
+  const shown = async (imdbIdVerified: boolean | undefined, imdbId: string) => {
+    const h = createHarness({ tmdbKey: "key", discordTitleProfiles: [] });
+    const launch = params("mx:507:show", "Show");
+    const seasonPosters = { 1: "https://img/guess.jpg" };
+    const src = { ...launch.src, imdbId, imdbIdVerified };
+    const show = { ...launch, src: { ...src, meta: { ...src.meta, seasonPosters } } };
+    h.render(show);
+    await settle();
+    h.render(show);
+    return { card: h.published.at(-1)!, asked: h.cardLookups };
+  };
+  const guess = await shown(false, "tt901");
+  assert.equal(guess.card.imdbUrl, undefined);
+  assert.equal(guess.card.episodeImdbUrl, undefined);
+  assert.ok(!guess.asked.includes("rating") && !guess.asked.includes("episode id"));
+  assert.equal(seasonPosters.lookupSeasonPoster(["tt901"], 1), undefined);
+  for (const [known, id] of [
+    [true, "tt902"],
+    [undefined, "tt903"],
+  ] as const) {
+    const { card, asked } = await shown(known, id);
+    assert.equal(card.imdbUrl, `https://www.imdb.com/title/${id}/`);
+    assert.ok(asked.includes("rating"));
+    assert.equal(seasonPosters.lookupSeasonPoster([id], 1), "https://img/guess.jpg");
+  }
+});
+
 test("an anime card shows the season picked on its page, another show its episode's season", () => {
   seasonPosters.setShownSeason("kitsu:77", 3);
   seasonPosters.registerSeasonPosters(["kitsu:77"], { 3: "https://img/s3.jpg" });

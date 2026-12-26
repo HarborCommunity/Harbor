@@ -7,6 +7,7 @@ import {
   isAdultInstallation,
   isAdultText,
 } from "../src/lib/addons-store/adult-filter.ts";
+import * as idPrefixes from "../src/lib/addon-id-prefixes.ts";
 import type { Addon } from "../src/lib/addons.ts";
 
 function addon(transportUrl: string, id = "test.streams", adult = false): Addon {
@@ -65,6 +66,7 @@ async function catalog(
         return list;
       },
     },
+    "@/lib/addon-id-prefixes": idPrefixes,
     "@/lib/addon-store": { fetchInstalledAddons: async () => local },
     "@/lib/providers/stremio-addons": { listAddons: async () => ({ addons: [] }) },
     "./adult-filter": { isAdultInstallation },

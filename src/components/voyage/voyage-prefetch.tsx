@@ -7,6 +7,7 @@ import { buildPickerConfigHash, getPickerCache, setPickerCache } from "@/lib/pic
 import { useSettings } from "@/lib/settings";
 import { buildEpisodePipelineInput } from "@/lib/streams/episode-pipeline-input";
 import { hasAnimeStreamIds, preferredAnimeImdbStreamId } from "@/lib/streams/stream-ids";
+import { imdbIdFoundByTitle } from "@/lib/streams/title-imdb-lookup";
 import { runPipeline } from "@/lib/streams/pipeline";
 import { isPluginAddon, pluginCacheTokens } from "@/lib/streams/plugins";
 import { useAddons } from "@/views/play-picker/use-addons";
@@ -19,9 +20,9 @@ export function VoyagePrefetch({ meta }: { meta: Meta }) {
   const { settings } = useSettings();
   const { authKey } = useAuth();
   const debrids = useDebridClients();
-  const imdb = useImdbId(meta, settings.tmdbKey);
-  const streamIds = useStreamIds(meta, undefined, imdb.id);
   const { addons: allAddons } = useAddons(authKey, settings);
+  const imdb = useImdbId(meta, settings.tmdbKey, { addons: allAddons });
+  const streamIds = useStreamIds(meta, undefined, imdb.id, imdb.pending);
   const addons = useMemo(
     () =>
       allAddons
@@ -59,7 +60,8 @@ export function VoyagePrefetch({ meta }: { meta: Meta }) {
     if (!streamIds || addons === null) return;
     const stamp = `${meta.id}|${configHash}`;
     if (startedRef.current === stamp) return;
-    if (getPickerCache(meta, undefined, configHash)?.complete) return;
+    const foundImdbId = imdbIdFoundByTitle(meta, addons, imdb.id);
+    if (getPickerCache(meta, undefined, configHash, foundImdbId)?.complete) return;
     startedRef.current = stamp;
     const forever = new AbortController();
 
@@ -81,13 +83,13 @@ export function VoyagePrefetch({ meta }: { meta: Meta }) {
       (partial) => {
         if (forever.signal.aborted || partial.picker.all.length === 0) return;
         stampAddonOrder(partial.picker.all, partial.raw.addon);
-        setPickerCache(meta, undefined, partial, configHash, false, animePreference);
+        setPickerCache(meta, undefined, partial, configHash, false, animePreference, foundImdbId);
       },
     )
       .then((r) => {
         if (forever.signal.aborted) return;
         stampAddonOrder(r.picker.all, r.raw.addon);
-        setPickerCache(meta, undefined, r, configHash, true, animePreference);
+        setPickerCache(meta, undefined, r, configHash, true, animePreference, foundImdbId);
         if (settings.instantPlaybackPreparation && r.picker.all.length > 0) {
           void prepareCachedDebridStreams(r.picker.all, debrids, undefined, forever.signal).catch(
             () => {},

@@ -62,6 +62,8 @@ export function usePublicMetaDbScrobble({
   statusRef.current = snap.status;
 
   const metaId = src.meta.id;
+  // A guessed id could mark another title as watched.
+  const imdbId = src.imdbIdVerified === false ? undefined : src.imdbId;
   const season = src.episode?.season;
   const episode = src.episode?.episode;
   const nativeProofKey =
@@ -181,15 +183,15 @@ export function usePublicMetaDbScrobble({
               imdbEpisode: src.episode.imdbEpisode,
               absoluteNumber: src.episode.absoluteNumber,
             },
-            src.imdbId,
+            imdbId,
           ).catch(() => null));
       } else {
         const type = src.meta.type === "series" ? "series" : "movie";
         resolved = await resolvePmdbTarget(metaId, type).catch(() => null);
-        if (!resolved && src.imdbId) {
+        if (!resolved && imdbId) {
           resolved = {
             id_type: "imdb",
-            id_value: src.imdbId,
+            id_value: imdbId,
             media_type: type === "series" ? "tv" : "movie",
           };
         }
@@ -214,7 +216,7 @@ export function usePublicMetaDbScrobble({
     src.episode?.imdbSeason,
     src.episode?.imdbEpisode,
     src.episode?.absoluteNumber,
-    src.imdbId,
+    imdbId,
     src.meta.type,
     verifiedTarget,
     liveScrobble.proof,

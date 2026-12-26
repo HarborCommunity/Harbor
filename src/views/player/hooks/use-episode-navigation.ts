@@ -102,7 +102,9 @@ export function useEpisodeNavigation(params: {
 
   const localShowKey = isLocalUrl(src.url)
     ? {
-        imdbId: src.imdbId ?? (src.meta.id.startsWith("tt") ? src.meta.id : null),
+        imdbId:
+          (src.imdbIdVerified === false ? null : src.imdbId) ??
+          (src.meta.id.startsWith("tt") ? src.meta.id : null),
         title: src.meta.name,
       }
     : null;
@@ -220,6 +222,7 @@ export function useEpisodeNavigation(params: {
       }
       void completedEpisodeSource(targetMeta, carried, {
         imdbId: changesEntry ? ep.imdbId : src.imdbId,
+        imdbIdVerified: changesEntry ? undefined : src.imdbIdVerified,
         isAnime: src.isAnime,
         startFromZero: true,
       }).then((download) => {

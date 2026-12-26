@@ -209,6 +209,7 @@ export function BpStreams({
           await createMediaServerPlayerSrc({
             meta,
             imdbId: s.imdbId ?? undefined,
+            imdbIdVerified: s.imdbIdVerified,
             episode,
             connection,
             item,
@@ -219,7 +220,16 @@ export function BpStreams({
         setHomeServerError(true);
       }
     },
-    [episode, homeServerCopies, meta, play, s.homeServerConnections, s.homeServerItems, s.imdbId],
+    [
+      episode,
+      homeServerCopies,
+      meta,
+      play,
+      s.homeServerConnections,
+      s.homeServerItems,
+      s.imdbId,
+      s.imdbIdVerified,
+    ],
   );
 
   const preferredSourceFired = useRef(false);

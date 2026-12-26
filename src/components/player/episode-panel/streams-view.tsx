@@ -41,9 +41,9 @@ export function StreamsView({
   const { settings } = useSettings();
   const debrids = useDebridClients();
   const { addons } = useAddons(authKey, settings);
-  const resolvedImdb = useImdbId(meta, settings.tmdbKey);
+  const resolvedImdb = useImdbId(meta, settings.tmdbKey, { addons });
   const imdbId = resolvedImdb.id;
-  const streamIds = useStreamIds(meta, episode, imdbId);
+  const streamIds = useStreamIds(meta, episode, imdbId, resolvedImdb.pending);
   const animeTitles = useAnimeAltTitles(meta);
   const { result, loading, pipelineDone } = usePipelineResult({
     meta,

@@ -32,6 +32,7 @@ async function prepareServer(src: PlayerSrc, positionMs: number): Promise<Player
   return createMediaServerPlayerSrc({
     meta: src.meta,
     imdbId: src.imdbId,
+    imdbIdVerified: src.imdbIdVerified,
     episode: src.episode,
     connection,
     item,

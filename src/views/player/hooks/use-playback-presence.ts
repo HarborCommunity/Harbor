@@ -51,6 +51,7 @@ export function usePlaybackPresence(params: {
   liveGuideOpen: boolean;
 }) {
   const { src, snap, season, episode, liveGuideOpen } = params;
+  const imdbId = src.imdbIdVerified === false ? undefined : src.imdbId;
   const { settings } = useSettings();
   const discordOn = useDiscordCardOn(settings);
   const posterVersion = useSyncExternalStore(
@@ -64,8 +65,8 @@ export function usePlaybackPresence(params: {
   const cardSeason = pickedSeason ?? src.episode?.imdbSeason ?? season;
   const seasonPosterMap = src.meta.seasonPosters ?? src.meta.app_extras?.seasonPosters;
   const metaIds = useMemo(
-    () => [src.meta.id, src.imdbId, src.meta.imdb_id, src.episode?.sourceMetaId],
-    [src.meta.id, src.imdbId, src.meta.imdb_id, src.episode?.sourceMetaId],
+    () => [src.meta.id, imdbId, src.meta.imdb_id, src.episode?.sourceMetaId],
+    [src.meta.id, imdbId, src.meta.imdb_id, src.episode?.sourceMetaId],
   );
   // A play started from Home or the picker has no detail page to report its posters.
   useEffect(() => {
@@ -340,8 +341,8 @@ export function usePlaybackPresence(params: {
     const metaId = src.meta.id ?? "";
     const direct = metaId.startsWith("tt")
       ? metaId.split(":")[0]
-      : src.imdbId?.startsWith("tt")
-        ? src.imdbId.split(":")[0]
+      : imdbId?.startsWith("tt")
+        ? imdbId.split(":")[0]
         : src.meta.imdb_id?.startsWith("tt")
           ? src.meta.imdb_id
           : undefined;
@@ -368,7 +369,7 @@ export function usePlaybackPresence(params: {
     return () => {
       cancelled = true;
     };
-  }, [cardOn, src.meta.id, src.meta.imdb_id, src.imdbId, tmdbId, settings.tmdbKey]);
+  }, [cardOn, src.meta.id, src.meta.imdb_id, imdbId, tmdbId, settings.tmdbKey]);
 
   // The episode's full IMDb air date, for the small Discord badge.
   useEffect(() => {
@@ -480,7 +481,7 @@ export function usePlaybackPresence(params: {
     const seriesIds = [
       resolvedImdbId,
       metaId.startsWith("tt") ? metaId.split(":")[0] : undefined,
-      src.imdbId?.startsWith("tt") ? src.imdbId.split(":")[0] : undefined,
+      imdbId?.startsWith("tt") ? imdbId.split(":")[0] : undefined,
       src.meta.imdb_id?.startsWith("tt") ? src.meta.imdb_id.split(":")[0] : undefined,
     ];
     if (epImdb && !seriesIds.includes(epImdb)) return;
@@ -501,7 +502,7 @@ export function usePlaybackPresence(params: {
     resolvedImdbId,
     src.meta.id,
     src.meta.imdb_id,
-    src.imdbId,
+    imdbId,
     src.episode?.imdbId,
     src.episode?.imdbSeason,
     src.episode?.imdbEpisode,
@@ -578,7 +579,7 @@ export function usePlaybackPresence(params: {
         const match = data.seasons.find((x: any) => x.season_number === s);
         const url = tmdbPosterUrl(match?.poster_path ?? null);
         if (url) {
-          registerSeasonPoster([src.meta.id, src.imdbId, src.meta.imdb_id], s, url);
+          registerSeasonPoster([src.meta.id, imdbId, src.meta.imdb_id], s, url);
           setSeasonPosterUrl(url);
         }
       })
@@ -594,7 +595,7 @@ export function usePlaybackPresence(params: {
     cardSeason,
     src.meta.type,
     src.meta.id,
-    src.imdbId,
+    imdbId,
     src.meta.imdb_id,
     settings.tmdbKey,
   ]);
@@ -619,7 +620,7 @@ export function usePlaybackPresence(params: {
     // Addon IMDb ids can carry a season:episode suffix (tt0460649:3:8); keep the base id.
     const showImdbSource = src.meta.id?.startsWith("tt")
       ? src.meta.id
-      : (src.imdbId ?? src.meta.imdb_id ?? resolvedImdbId);
+      : (imdbId ?? src.meta.imdb_id ?? resolvedImdbId);
     const showImdbId = showImdbSource?.startsWith("tt") ? showImdbSource.split(":")[0] : undefined;
     const epSeason = src.episode?.imdbSeason ?? season;
     const epNumber = src.episode?.imdbEpisode ?? episode;
@@ -737,7 +738,7 @@ export function usePlaybackPresence(params: {
     src.meta.poster,
     src.meta.releaseInfo,
     src.meta.imdbRating,
-    src.imdbId,
+    imdbId,
     src.episode?.name,
     src.episode?.still,
     src.episode?.overview,

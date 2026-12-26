@@ -17,6 +17,7 @@ type Entry = {
   fetchedAt: number;
   configHash: string;
   animePreferImdbStreams?: boolean;
+  foundImdbId?: string;
   complete: boolean;
 };
 
@@ -57,6 +58,7 @@ export function setPickerCache(
   configHash: string,
   complete = true,
   animePreferImdbStreams?: boolean,
+  foundImdbId?: string,
 ): void {
   if (result.picker.all.length === 0) return;
   const stripped: StoredResult = {
@@ -74,6 +76,7 @@ export function setPickerCache(
       fetchedAt: Date.now(),
       configHash,
       animePreferImdbStreams,
+      foundImdbId,
       complete,
     },
     MAX_ENTRIES,
@@ -114,11 +117,14 @@ export function getPickerCache(
   meta: Meta,
   episode: PlayEpisode | undefined,
   configHash: string,
+  foundImdbId?: string,
 ): Entry | null {
   const key = entryKey(meta, episode);
   const e = cache.get(key);
   if (!e) return null;
-  if (e.configHash !== configHash) {
+  // A list from before the title was found lacks the streams its IMDb id gives.
+  const outdated = foundImdbId != null && e.foundImdbId !== foundImdbId;
+  if (e.configHash !== configHash || outdated) {
     cache.delete(key);
     return null;
   }
