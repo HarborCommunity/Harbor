@@ -1,18 +1,19 @@
 import type { Settings } from "./settings/types";
 import { kawaiiCss } from "./theme-kawaii";
-import auroraPreview from "@/assets/theme-previews/aurora.png";
-import crunchPreview from "@/assets/theme-previews/crunchy.png";
-import draculaPreview from "@/assets/theme-previews/dracula.png";
-import forestPreview from "@/assets/theme-previews/forest.png";
-import harborPreview from "@/assets/theme-previews/harbor.png";
-import kawaiiPreview from "@/assets/theme-previews/kawaii.jpg";
-import minuiPreview from "@/assets/theme-previews/minui.png";
-import minuiDarkPreview from "@/assets/theme-previews/minui-dark.png";
-import noirPreview from "@/assets/theme-previews/noir.png";
-import nordPreview from "@/assets/theme-previews/nord.png";
-import royalPreview from "@/assets/theme-previews/royal.png";
-import stremioPreview from "@/assets/theme-previews/stremio.png";
-import velvetPreview from "@/assets/theme-previews/velvet.png";
+import auroraPreview from "@/assets/theme-previews/aurora.webp";
+import crunchPreview from "@/assets/theme-previews/crunchy.webp";
+import draculaPreview from "@/assets/theme-previews/dracula.webp";
+import forestPreview from "@/assets/theme-previews/forest.webp";
+import harborClassicPreview from "@/assets/theme-previews/harbor-classic.webp";
+import harborPreview from "@/assets/theme-previews/harbor.webp";
+import kawaiiPreview from "@/assets/theme-previews/kawaii.webp";
+import minuiPreview from "@/assets/theme-previews/minui.webp";
+import minuiDarkPreview from "@/assets/theme-previews/minui-dark.webp";
+import noirPreview from "@/assets/theme-previews/noir.webp";
+import nordPreview from "@/assets/theme-previews/nord.webp";
+import royalPreview from "@/assets/theme-previews/royal.webp";
+import stremioPreview from "@/assets/theme-previews/stremio.webp";
+import velvetPreview from "@/assets/theme-previews/velvet.webp";
 import { getCustomThemes } from "./custom-themes";
 import { t } from "./i18n";
 import { drawsPhonePages } from "./platform";
@@ -149,7 +150,8 @@ export const THEME_PRESETS: Record<ThemePresetId, ThemePreset> = {
   harbor: {
     id: "harbor",
     name: "Harbor",
-    blurb: "Harbor's own look. Near black, clear type, quiet chrome.",
+    blurb: "Harbor's own look. Near black, clear type, quiet menus.",
+    previewImage: harborPreview,
     credit: { name: "giinyu" },
     swatch: ["#060607", "#141416", "#ececf0"],
     tokens: {
@@ -176,7 +178,7 @@ export const THEME_PRESETS: Record<ThemePresetId, ThemePreset> = {
     id: "cool-grey",
     name: "Harbor Classic",
     blurb: "Harbor's first look. Cool grey with a warm accent.",
-    previewImage: harborPreview,
+    previewImage: harborClassicPreview,
     swatch: ["#2c2e36", "#3a3d47", "#dcdde4"],
     tokens: {
       "--color-canvas": "oklch(0.18 0.004 260)",
@@ -218,7 +220,7 @@ export const THEME_PRESETS: Record<ThemePresetId, ThemePreset> = {
   stremio: {
     id: "stremio",
     name: "Stremio",
-    blurb: "Purple accent, Indigo gradient, Narrow icon rail.",
+    blurb: "Purple accent, indigo background, narrow icon menu.",
     previewImage: stremioPreview,
     swatch: ["#0c0b11", "#1a173e", "#7b5bf5"],
     tokens: {
@@ -246,7 +248,7 @@ export const THEME_PRESETS: Record<ThemePresetId, ThemePreset> = {
   crunch: {
     id: "crunch",
     name: "Crunchy",
-    blurb: "Charcoal chrome with a spice-orange accent. Bold and clean.",
+    blurb: "Charcoal and black with a spice-orange accent.",
     previewImage: crunchPreview,
     swatch: ["#000000", "#272727", "#ff640a"],
     tokens: {
@@ -319,7 +321,7 @@ export const THEME_PRESETS: Record<ThemePresetId, ThemePreset> = {
   forest: {
     id: "forest",
     name: "Forest",
-    blurb: "Greens, low saturation.",
+    blurb: "Quiet, muted greens.",
     previewImage: forestPreview,
     swatch: ["#1a221d", "#26312a", "#dde7df"],
     tokens: {
@@ -1832,7 +1834,7 @@ export const FEATURED_CUSTOM_THEMES: ThemePreset[] = [
   {
     id: "kawaii" as ThemePresetId,
     name: "Kawaii",
-    blurb: "Pink gingham over cream, white cards, rounded Japanese type. Sweet and soft.",
+    blurb: "Pink gingham over cream. Sweet and soft.",
     swatch: ["#fdefe0", "#fbd8e2", "#f090ae"],
     tokens: {
       "--color-canvas": "#fdefe0",
@@ -1859,7 +1861,7 @@ export const FEATURED_CUSTOM_THEMES: ThemePreset[] = [
   {
     id: "aurora" as ThemePresetId,
     name: "Aurora",
-    blurb: "Liquid glass / Frutiger Aero. Top dock, glossy cards, bokeh sky.",
+    blurb: "Glass over a blue sky, with the menu on top.",
     swatch: ["#0c1a3a", "#1f4ea8", "#7cd6ff"],
     tokens: {
       "--color-canvas": "#06112a",
@@ -1889,7 +1891,7 @@ export const FEATURED_CUSTOM_THEMES: ThemePreset[] = [
   {
     id: "minui" as ThemePresetId,
     name: "MinUI",
-    blurb: "Floating icon dock. Crisp and light. Big targets, restrained chrome.",
+    blurb: "Light and crisp, with a floating icon menu.",
     previewImage: minuiPreview,
     swatch: ["#f7f7f8", "#ffffff", "#0d7c66"],
     tokens: {
