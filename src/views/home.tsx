@@ -1693,7 +1693,8 @@ const HomeContent = memo(function HomeContent({
   );
   const heroShown =
     settings.homeMode !== "classic" && !homeRowsCustom.hidden.includes("hero") && showHero;
-  const nudgeOnHero = tmdbNudge && heroShown && !cwTop && !mobilePreview;
+  // While Home is edited, the picture's own controls are where these would lie.
+  const nudgeOnHero = tmdbNudge && heroShown && !cwTop && !mobilePreview && !editMode;
   const seasonalCorner = (position: string) =>
     seasonalInvitation &&
     seasonalInvitationPlacement === "small" && (
@@ -1922,7 +1923,10 @@ const HomeContent = memo(function HomeContent({
                   />
                 </div>
               )}
-              {!mobilePreview && !nudgeOnHero && seasonalCorner("absolute end-5 top-5")}
+              {!mobilePreview &&
+                !editMode &&
+                !nudgeOnHero &&
+                seasonalCorner("absolute end-5 top-5")}
             </div>
           )}
           {editMode && homeRowsCustom.hidden.includes("hero") && (
