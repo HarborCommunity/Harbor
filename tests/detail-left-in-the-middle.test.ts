@@ -276,6 +276,7 @@ for (const layout of ["grid", "list"] as const) {
       {
         ...progressModules,
         "@/lib/manual-watched": manualWatched,
+        "@/lib/season-poster-registry": { setShownSeason() {} },
         "@/lib/settings": { useSettings: () => ({ settings: { episodeLayout: layout } }) },
         "../episode-grid-skeleton": { EpisodeGridSkeleton: nothing },
         "../series-episode-row": {
