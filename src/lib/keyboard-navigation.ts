@@ -2234,7 +2234,7 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
        * to the input, including text, Enter, Backspace, left and right. Up and down
        * do nothing in a field of one line: they lead to the results.
        */
-      const typing = e.isComposing || e.key === "Process" || e.key.length === 1;
+      const typing = e.isComposing || e.key === "Process" || e.key?.length === 1;
       const leaving = typing ? null : getDirection(e);
       if (isSearchOverlayAutoText && (leaving === "up" || leaving === "down")) {
         if (!arrowsRef.current) return;
@@ -2390,7 +2390,7 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
 
       if (activeIsSearch && !isEditingSearch && !isCenter) {
         const wouldEditText =
-          e.key.length === 1 ||
+          e.key?.length === 1 ||
           e.key === "Backspace" ||
           e.key === "Delete" ||
           e.key === "Home" ||

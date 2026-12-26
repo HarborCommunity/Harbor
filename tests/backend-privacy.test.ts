@@ -849,6 +849,33 @@ test("stats pushes carry only the counts", async () => {
   ]);
 });
 
+test("Android error reports distinguish WebView from Linux without sending a device model", async () => {
+  const bug = await import("../src/lib/bug-report");
+  const original = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  const realFetch = globalThis.fetch;
+  const sent: FormData[] = [];
+  try {
+    Object.defineProperty(globalThis, "navigator", {
+      configurable: true,
+      value: {
+        userAgent: "Mozilla/5.0 (Linux; Android 13; ExamplePhone Build/TEST; wv) Chrome/131.0",
+      },
+    });
+    globalThis.fetch = (async (_url: string, init: RequestInit = {}) => {
+      sent.push(init.body as FormData);
+      return new Response(JSON.stringify({ id: "r1" }), { status: 200 });
+    }) as typeof fetch;
+    await bug.submitErrorReport({ code: "TypeError", title: "Error", message: "test" });
+    assert.equal(sent[0].get("os"), "Android");
+    assert.equal(sent[0].get("os_version"), "");
+    assert.equal(sent[0].has("ua"), false);
+  } finally {
+    globalThis.fetch = realFetch;
+    if (original) Object.defineProperty(globalThis, "navigator", original);
+    else Reflect.deleteProperty(globalThis, "navigator");
+  }
+});
+
 test("bug reports name the WebView engine, not the raw user agent or window size", async () => {
   const bug = await import("../src/lib/bug-report");
   const winUa =

@@ -501,6 +501,7 @@ export function useKeyboardShortcuts(params: {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (typeof e.key !== "string" || !e.key) return;
       if (!e.key.startsWith("Media") && !isPlayerHotkeyTarget(e)) return;
       const match = createHotkeyMatcher(e, overrides, "Player");
       // Even a remapped close key must leave native button activation to the dialog.

@@ -754,7 +754,14 @@ function bindingForKey(
   return mods.length === 0 ? key : mods.join("+") + "+" + key;
 }
 
-export function eventToBinding(e: KeyboardEvent): string {
+// Some WebView keydown events have no key. An empty binding would match
+// actions that have been left unbound, so use null for these events.
+function hasKey(e: KeyboardEvent): boolean {
+  return typeof e.key === "string" && e.key.length > 0;
+}
+
+export function eventToBinding(e: KeyboardEvent): string | null {
+  if (!hasKey(e)) return null;
   if (e.key.length > 1 && !e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey) return e.key;
   return bindingForKey(e.key, {
     ctrl: e.ctrlKey,
@@ -765,7 +772,8 @@ export function eventToBinding(e: KeyboardEvent): string {
 }
 
 /** The binding a press would have without Shift, for actions that use Shift as a step-size modifier. */
-export function eventToUnshiftedBinding(e: KeyboardEvent): string {
+export function eventToUnshiftedBinding(e: KeyboardEvent): string | null {
+  if (!hasKey(e)) return null;
   return bindingForKey(e.key, { ctrl: e.ctrlKey, shift: false, alt: e.altKey, meta: e.metaKey });
 }
 
@@ -786,7 +794,7 @@ export function isTypingTarget(e: KeyboardEvent): boolean {
 
 export function shouldHandleGlobalKeyboardEvent(e: KeyboardEvent): boolean {
   if (typeof document !== "undefined" && !document.hasFocus()) return false;
-  return !e.isComposing && e.key !== "Process" && !isTypingTarget(e);
+  return hasKey(e) && !e.isComposing && e.key !== "Process" && !isTypingTarget(e);
 }
 
 function bindingOverride(id: HotkeyId, overrides: Record<string, string>): string | undefined {
@@ -1053,6 +1061,7 @@ export function createHotkeyMatcher(
   only?: HotkeyId,
 ): (id: HotkeyId) => boolean {
   const binding = eventToBinding(e);
+  if (binding === null) return () => false;
   const isEligible = (id: HotkeyId) => HOTKEY_MAP[id].scope === scope && (!only || id === only);
   const matchesExact = (id: HotkeyId) =>
     isEligible(id) && effectiveBinding(id, overrides) === binding;
@@ -1079,6 +1088,7 @@ export function findHotkeyMatch(
   overrides: Record<string, string>,
   scope: HotkeyScope,
 ): HotkeyId | null {
+  if (!hasKey(e)) return null;
   // Named keys have no character-layout fallbacks. Reject unrelated actions
   // before resolving conflicts, which otherwise scans every override per action.
   if (e.key.length > 1) {
