@@ -142,6 +142,7 @@ import { useSimkl } from "@/lib/simkl/provider";
 import { useAnilistWatchedMap } from "@/lib/anilist/use-watched-map";
 import { useMediaFavorites, type MediaEntry } from "@/lib/media-favorites";
 import { useLocalWatchlist } from "@/lib/local-watchlist";
+import { useParental } from "@/lib/parental";
 import { useScrollMemory, useHomeReset, useViewActions } from "@/lib/view";
 import { CustomizableRows, RowAddonTag } from "./home/customizable-rows";
 import { sceneHomeEnabled } from "@/lib/scene/scene-page";
@@ -1357,7 +1358,8 @@ const HomeContent = memo(function HomeContent({
   const shownHeroSlides = useHideAnimeSlides(heroSlides);
   const showHero = !heroReady || shownHeroSlides.length > 0 || editMode;
   const mobilePreview = isMobilePhoneLayout();
-  const { openGrid } = useViewActions();
+  const { locked } = useParental();
+  const { openGrid, openSettings } = useViewActions();
   const tmdbNudge = useTmdbNudgeShown(tmdbProvidedByAddon || settings.homeMode === "classic");
 
   const displayed = useMemo(() => {
@@ -1752,6 +1754,14 @@ const HomeContent = memo(function HomeContent({
     }
   }, [cwItems, cwHidden, nuvioProfileSwitching]);
 
+  const offerCwSources =
+    mobilePreview &&
+    !locked &&
+    !activeProfile?.kid &&
+    !isNuvioProvider &&
+    !settings.cwPerProfile &&
+    ((traktConnected && !settings.cwSources.trakt) ||
+      (simklConnected && !settings.cwSources.simkl));
   const cwBlock =
     cwHidden && !editMode ? null : (
       <div data-scroll-anchor="cw">
@@ -1767,6 +1777,11 @@ const HomeContent = memo(function HomeContent({
             <CWSection
               signedIn={isNuvioProvider ? isNuvioProviderActive() && isNuvioSignedIn() : !!authKey}
               isNuvio={isNuvioProvider}
+              onChooseSources={
+                offerCwSources
+                  ? () => openSettings("library", "home", "Continue Watching sources")
+                  : undefined
+              }
               items={cwItems}
               animeIdsVersion={animeIdsVersion}
               watchedSet={traktWatched}
@@ -1787,7 +1802,12 @@ const HomeContent = memo(function HomeContent({
     );
 
   const showContinueWatchingFirst =
-    !mobilePreview || cwTop || editMode || cwItems.length > 0 || newEpisodes.length > 0;
+    !mobilePreview ||
+    cwTop ||
+    editMode ||
+    offerCwSources ||
+    cwItems.length > 0 ||
+    newEpisodes.length > 0;
   const unmovedBlocks = useMemo(() => {
     const at = (spot: PinnedSpot) =>
       applyHomeRowCustomization(

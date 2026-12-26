@@ -1236,7 +1236,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     bridgeRef,
     src.url,
     src,
-    snap.videoWidth,
+    snap.videoPresentedWidth || snap.videoWidth,
     snap.videoSourceWidth,
     bridgeReady,
     snap.videoSourceHeight,

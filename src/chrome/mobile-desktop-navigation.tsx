@@ -33,6 +33,7 @@ import { useAuth } from "@/lib/auth";
 import { pushBackHandler } from "@/lib/back-intercept";
 import { useT } from "@/lib/i18n";
 import { useParental } from "@/lib/parental";
+import { isAndroid } from "@/lib/platform";
 import { useProfiles } from "@/lib/profiles";
 import { useSearchActions } from "@/lib/search-context";
 import { useDmUnreadBadgeCount } from "@/lib/social/dm-store";
@@ -120,6 +121,14 @@ export function MobileDesktopNavigation({
     }
     if (menuClosing.current) return;
     menuClosing.current = true;
+    // A clipped modal intercepts taps outside the visible part of the menu.
+    // Release it immediately on Android so the next tap reaches the page.
+    if (isAndroid()) {
+      menuAnimation.current?.cancel();
+      panel.close();
+      afterClose?.();
+      return;
+    }
     const shown = getComputedStyle(panel).clipPath;
     menuAnimation.current?.cancel();
     panel.dataset.phase = "closing";
@@ -168,8 +177,14 @@ export function MobileDesktopNavigation({
     if (!panel.open) panel.showModal();
     if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       const animation = panel.animate(
-        [{ clipPath: menuFolded(panel, trigger) }, { clipPath: MENU_OPEN }],
-        { duration: 180, easing: "cubic-bezier(0.22, 0.8, 0.25, 1)", fill: "both" },
+        isAndroid()
+          ? [{ opacity: 0 }, { opacity: 1 }]
+          : [{ clipPath: menuFolded(panel, trigger) }, { clipPath: MENU_OPEN }],
+        {
+          duration: isAndroid() ? 100 : 180,
+          easing: "cubic-bezier(0.22, 0.8, 0.25, 1)",
+          fill: "both",
+        },
       );
       menuAnimation.current = animation;
       void animation.finished.then(

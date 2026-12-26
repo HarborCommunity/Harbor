@@ -511,6 +511,7 @@ type ViewActions = Pick<
   | "openService"
   | "openManga"
   | "openGrid"
+  | "openSettings"
   | "rememberRowScroll"
   | "recallRowScroll"
   | "rememberScroll"
@@ -1837,6 +1838,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
       openService,
       openManga,
       openGrid,
+      openSettings,
       rememberRowScroll,
       recallRowScroll,
       rememberScroll,
@@ -1852,6 +1854,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
       openService,
       openManga,
       openGrid,
+      openSettings,
       rememberRowScroll,
       recallRowScroll,
       rememberScroll,

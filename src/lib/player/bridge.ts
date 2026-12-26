@@ -90,6 +90,7 @@ export type PlayerSnapshot = {
   /** Native decoded video size, before mpv scales it to the window. */
   videoSourceWidth: number;
   videoSourceHeight: number;
+  videoPresentedWidth?: number;
   hdrGamma: string;
   errorMessage: string | null;
   errorCode: "decode" | "codec" | "network" | "source" | "unknown" | null;

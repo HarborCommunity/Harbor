@@ -676,8 +676,17 @@ private class Playback(
             put("volume", (mpv.getPropertyDouble("volume") ?: 100.0) / 100)
             put("rate", mpv.getPropertyDouble("speed") ?: 1.0)
             if (!audioOnly && loaded) {
-                put("videoWidth", mpv.getPropertyInt("width") ?: 0)
-                put("videoHeight", mpv.getPropertyInt("height") ?: 0)
+                val width = mpv.getPropertyInt("width") ?: 0
+                val height = mpv.getPropertyInt("height") ?: 0
+                put("videoSourceWidth", width)
+                put("videoSourceHeight", height)
+                put("videoWidth", mpv.getPropertyInt("dwidth") ?: width)
+                put("videoHeight", mpv.getPropertyInt("dheight") ?: height)
+                // Shader selection needs the surface pixels occupied by the picture, excluding bars.
+                val surfaceWidth = mpv.getPropertyInt("osd-dimensions/w") ?: 0
+                val left = mpv.getPropertyInt("osd-dimensions/ml") ?: 0
+                val right = mpv.getPropertyInt("osd-dimensions/mr") ?: 0
+                put("videoPresentedWidth", (surfaceWidth - left - right).coerceAtLeast(0))
                 put("bufferedSec", position + (mpv.getPropertyDouble("demuxer-cache-duration") ?: 0.0))
                 put("subDelaySec", mpv.getPropertyDouble("sub-delay") ?: 0.0)
                 put("audioDelaySec", mpv.getPropertyDouble("audio-delay") ?: 0.0)

@@ -9,6 +9,17 @@ html[data-os="android"] [data-mobile-chrome] [data-home-page] .harbor-row-track 
   --harbor-row-track-transform: none;
 }
 
+html[data-os="android"] :is(.mobile-desktop-tabs > div, .mobile-desktop-menu) {
+  background: var(--color-elevated);
+  backdrop-filter: none;
+}
+
+html[data-os="android"]
+  :is(.mobile-desktop-header, .mobile-desktop-tabs, .mobile-desktop-menu)
+  button {
+  touch-action: manipulation;
+}
+
 .mobile-desktop-header {
   position: fixed;
   z-index: 55;
