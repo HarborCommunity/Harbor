@@ -1,4 +1,10 @@
-import { SYNC_BASE_KEYS_PREFIX, getSecret, setSecret } from "@/lib/secret-store";
+import {
+  SYNC_BASE_KEYS_PREFIX,
+  getAllSecrets,
+  getSecret,
+  setSecret,
+  subscribeSecretsSettled,
+} from "@/lib/secret-store";
 import { joinDocKeys, splitDocKeys } from "@/lib/settings-sync/synced-keys";
 import { setItemWithRecovery } from "@/lib/storage-recovery";
 import { BASE_PREFIX, readJson, removeKey, syncKeys } from "./keys";
@@ -30,9 +36,19 @@ export function saveBase(key: string, value: unknown): void {
   setSecret(secretKey(key), saved && Object.keys(keys).length > 0 ? JSON.stringify(keys) : null);
 }
 
-export function clearBases(): void {
+/** Those of one profile. Also a key whose base is gone, and one that is only read from the file later. */
+export function clearBasesOf(syncId: string): void {
+  const theirs = `${syncId}:`;
+  clearBases(theirs);
+  subscribeSecretsSettled(() => {
+    for (const name of Object.keys(getAllSecrets()))
+      if (name.startsWith(secretKey(theirs))) setSecret(name, null);
+  });
+}
+
+export function clearBases(startingWith = ""): void {
   for (const stored of syncKeys()) {
-    if (!stored.startsWith(BASE_PREFIX)) continue;
+    if (!stored.startsWith(BASE_PREFIX + startingWith)) continue;
     setSecret(secretKey(stored.slice(BASE_PREFIX.length)), null);
     removeKey(stored);
   }

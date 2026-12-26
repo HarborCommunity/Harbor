@@ -11,7 +11,7 @@ import {
 } from "./client";
 import { clearBases, readBase, saveBase } from "./base-store";
 import { ACCOUNT_KEY, REMOTE_PREFIX, removeKey, removeKeysWithPrefix } from "./keys";
-import { knownSyncIds, localIdFor } from "./id-map";
+import { knownSyncIds, localIdFor, syncIdFor } from "./id-map";
 import { clearAllParked, clearParked, park } from "./parked";
 import { MAX_PUSH_BYTES, MAX_WRITES_PER_PUSH, byteLength, sectionLimit } from "./limits";
 import {
@@ -325,6 +325,11 @@ type Prepared = {
   bytes?: number;
 };
 
+/** Whether the profile was removed while this was on its way: then nothing of it is kept here. */
+function wasRemoved(entry: Prepared): boolean {
+  return !isAccountSection(entry.section) && !syncIdFor(entry.profileId);
+}
+
 function prepareWrites(): Prepared[] {
   const out: Prepared[] = [];
   for (const entry of queueEntries()) {
@@ -489,7 +494,8 @@ export async function runPush(): Promise<PushOutcome> {
       if (victim) {
         if (victim.serialized) refused.set(victim.write.key, victim.serialized);
         const mine = "value" in victim.write ? victim.write.value : undefined;
-        if (mine !== undefined) park(victim.write.key, mine, revOf(victim.write.key));
+        if (mine !== undefined && !wasRemoved(victim))
+          park(victim.write.key, mine, revOf(victim.write.key));
         dropFromQueue(victim.write.key);
         refreshQueueStatus();
       }
@@ -508,6 +514,10 @@ export async function runPush(): Promise<PushOutcome> {
     const entry = byKey.get(resultKey(result)) ?? prepared[index];
     if (!entry) continue;
     const key = entry.write.key;
+    if (wasRemoved(entry)) {
+      dropFromQueue(key);
+      continue;
+    }
     if (result.ok) {
       setRev(key, result.rev);
       if (entry.serialized) markSent(key, entry.serialized);

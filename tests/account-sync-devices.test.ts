@@ -221,6 +221,73 @@ test("the same person's profile is recognised instead of duplicated", async () =
   assert.equal(await phone.run(`watched.readWatchedByMap().tt1.p`), "p_ph_kid");
 });
 
+/** Two computers with Robin, who has settings of their own with a key in them. `left` names what is kept under their id. */
+async function withRobin(account: string) {
+  const [pc, laptop] = await household(account, "desktop", "desktop");
+  await pc.run(
+    `roster.profiles.push({ ...roster.profiles[0], id: "p_robin", name: "Robin", isPrimary: false, settingsLinked: false });
+    saveRoster();
+    localStorage.setItem("harbor.settings.p_robin", "{}");
+    localStorage.setItem("harbor.settings-secrets.v1.p_robin", '{"tmdbKey":"robins-key"}')`,
+  );
+  for (const d of [pc, laptop, pc]) await d.sync();
+  const syncId: string = await pc.run(
+    `JSON.parse(localStorage.getItem("harbor.sync.idmap")).p_robin`,
+  );
+  const names = async (d: Device): Promise<string[]> =>
+    JSON.parse(await d.run("stored()")).map(([name]: [string]) => name);
+  for (const d of [pc, laptop]) {
+    await d.run(`parked.park("${syncId}:home", { rows: ["a row"] }, 1)`);
+    const kept = (await names(d)).filter((name) => name.includes(syncId));
+    for (const kind of ["sync.base.", "sync-base-keys.v1.", "sync.parked."])
+      assert.ok(
+        kept.some((name) => name.startsWith(`harbor.${kind}`)),
+        kind,
+      );
+  }
+  return {
+    pc,
+    laptop,
+    names,
+    left: async (d: Device) => (await names(d)).filter((name) => name.includes(syncId)),
+  };
+}
+
+test("a removed profile leaves no copy of its keys, also where others hear of it", async () => {
+  const { pc, laptop, names, left } = await withRobin("robin");
+  await pc.run(`removeProfile("p_robin")`);
+  assert.deepEqual(await left(pc), []);
+  for (const d of [pc, laptop, pc]) await d.sync();
+  assert.equal(await laptop.run("roster.profiles.length"), 1);
+  for (const d of [pc, laptop]) {
+    assert.deepEqual(await left(d), []);
+    const bases = (await names(d)).filter((name) => name.startsWith("harbor.sync.base."));
+    assert.ok(bases.length > 0, "what belongs to who stays is still there");
+  }
+});
+
+for (const [answer, status] of [
+  ["taken", "ok"],
+  ["refused", 413],
+] as const)
+  test(`a profile removed while its settings are on their way leaves no copy of its keys, ${answer}`, async () => {
+    const { pc, left } = await withRobin(`robin-${answer}`);
+    const sent = await pc.run(
+      `(async () => {
+      localStorage.setItem("harbor.settings-secrets.v1.p_robin", '{"tmdbKey":"robins-next-key"}');
+      engine.queueChangedSections();
+      net.state = ${JSON.stringify(status)};
+      const push = engine.runPush();
+      removeProfile("p_robin");
+      return push;
+    })()`,
+    );
+    assert.equal(sent.ok, status === "ok", JSON.stringify(sent));
+    if (sent.ok) assert.ok(server.requests.some((r: any) => r.body.includes("robins-next-key")));
+    else assert.equal(sent.reason, "server");
+    assert.deepEqual(await left(pc), []);
+  });
+
 test("lists, pins and reading progress merge, and deleting stays deleted", async () => {
   const [pc, phone] = await household("e", "desktop", "phone");
   await pc.run(`lists.createList("PC list")`);

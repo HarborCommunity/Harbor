@@ -115,6 +115,7 @@ const apply = await import("@/lib/settings-sync/apply-to-all");
 const backup = await import("@/lib/profile-sync/backup-payload");
 const syncedKeys = await import("@/lib/settings-sync/synced-keys");
 const parked = await import("@/lib/profile-sync/parked");
+const { noteProfileDeleted } = await import("@/lib/profile-sync/roster-section");
 const copy = await import("@/lib/settings-sync/copy-platform");
 const themes = await import("@/lib/custom-themes");
 const chrome = await import("@/lib/player-chrome");
@@ -212,6 +213,12 @@ const ctx = {
   },
   set: (patch: object) => {
     settings = { ...settings, ...patch };
+  },
+  /** What the page does when somebody removes a profile here. */
+  removeProfile: (id: string) => {
+    noteProfileDeleted(id);
+    roster.profiles = roster.profiles.filter((p) => p.id !== id);
+    saveRoster();
   },
   /** A change the user made, unlike `set`, which may also be a value that went missing. */
   edit: (patch: object) => {
