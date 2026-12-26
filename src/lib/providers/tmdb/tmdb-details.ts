@@ -200,7 +200,7 @@ function rememberFind(key: string, value: string): void {
 
 type RawImageEntry = { file_path?: string; vote_average?: number };
 
-const byVotes = (entries: RawImageEntry[] | undefined) =>
+const byVotes = <T extends RawImageEntry>(entries: T[] | undefined): T[] =>
   [...(entries ?? [])].sort((a, b) => (b.vote_average ?? 0) - (a.vote_average ?? 0));
 
 const urlsFromImages = (entries: RawImageEntry[] | undefined, size: string, max: number) =>
