@@ -1,5 +1,6 @@
 import { TRAKT_TIMEOUT_MS } from "./client";
 import { TRAKT_API_BASE, TRAKT_CLIENT_ID, TRAKT_DEVICE_TOKEN_PROXY } from "./config";
+import { forgetUnnamedStops } from "./pending-sync";
 import { setSession } from "./session";
 import type { DeviceCode, TraktSession, TraktUserMe } from "./types";
 
@@ -135,6 +136,7 @@ export async function fetchUsername(session: TraktSession): Promise<string | nul
 export async function completeAuthorization(session: TraktSession): Promise<TraktSession> {
   const username = await fetchUsername(session).catch(() => null);
   const final: TraktSession = { ...session, username };
+  forgetUnnamedStops();
   setSession(final);
   return final;
 }

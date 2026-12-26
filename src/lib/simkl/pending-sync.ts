@@ -107,6 +107,13 @@ function save(list: PendingWatch[]): void {
   }
 }
 
+/** Somebody signs in anew. Titles of a sign-in without a name could be another person's. */
+export function forgetUnnamedWatches(): void {
+  const list = load();
+  const named = list.filter((p) => p.account != null);
+  if (named.length < list.length) save(named);
+}
+
 export function listPendingWatches(): PendingWatch[] {
   return load();
 }

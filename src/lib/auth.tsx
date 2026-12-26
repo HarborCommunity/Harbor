@@ -19,7 +19,7 @@ import {
 import { clearStremioFreshWatched } from "./stremio-watched-sync";
 import { clearCwCache } from "./continue-watching";
 import { clearWatchlistCache } from "./watchlist";
-import { stremioSessionKey, writeStremioSession } from "./stremio-session";
+import { isMadeUpAccount, stremioSessionKey, writeStremioSession } from "./stremio-session";
 import { changeWatchedAccount } from "./stremio-watched-accounts";
 
 type Session = { authKey: string; user: User };
@@ -191,6 +191,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // stored write must land before subscribers recompute it.
   useEffect(() => {
     window.dispatchEvent(new CustomEvent("harbor:stremio-account-changed"));
+  }, [session, sourceId]);
+
+  // What was watched under a made-up id goes to whoever signs in next, so ask who it is before that.
+  useEffect(() => {
+    if (!session || !sourceId || !isMadeUpAccount(session.user._id)) return;
+    let left = false;
+    void getUser(session.authKey)
+      .then((user) => {
+        if (left || !user?._id) return;
+        if (readProfileSession(sourceId)?.authKey !== session.authKey) return;
+        const known = { authKey: session.authKey, user };
+        changeSession(sourceId, known);
+        setSession(known);
+      })
+      .catch(() => {});
+    return () => {
+      left = true;
+    };
   }, [session, sourceId]);
 
   const commitSession = useCallback(

@@ -20,7 +20,8 @@ function listKey(): string | null {
   return scope && LIST_PREFIX + scope;
 }
 
-function oldListKey(): string {
+/** The old list of the open profile, when it has settings of its own and so its own list. */
+function ownOldListKey(): string | null {
   try {
     const s = JSON.parse(localStorage.getItem(PROFILES_KEY) ?? "{}") as {
       profiles?: Array<{ id: string; settingsLinked?: boolean }>;
@@ -28,17 +29,21 @@ function oldListKey(): string {
     };
     const p = s.profiles?.find((x) => x.id === s.activeId);
     const own = `harbor.ratings.${p?.id}`;
-    return p?.settingsLinked === false && localStorage.getItem(own) !== null ? own : OLD_KEY;
+    return p?.settingsLinked === false && localStorage.getItem(own) !== null ? own : null;
   } catch {
-    return OLD_KEY;
+    return null;
   }
 }
 
+const oldListKey = () => ownOldListKey() ?? OLD_KEY;
+
 /**
  * The old list was common to everybody who shares their settings, and it does not say whose a rating
- * is. So only the first account may take it over, and only while there is no other one here.
+ * is. So only the first account may take it over, and only while there is no other one here. A list
+ * of the profile's own goes to the first account of that profile, whoever else is here.
  */
 function mayTakeOldList(): boolean {
+  if (ownOldListKey()) return true;
   for (let i = 0; i < localStorage.length; i += 1) {
     if (localStorage.key(i)?.startsWith(LIST_PREFIX)) return false;
   }
@@ -67,6 +72,17 @@ function coerce(raw: unknown): MyRating | null {
     updatedAt: typeof e.updatedAt === "number" ? e.updatedAt : 0,
     unsent: e.unsent === true || e.unsent === "score" ? e.unsent : undefined,
   };
+}
+
+/** Ratings are of a Harbor account, whose id the name of the list holds: it still has to get these. */
+export function holdsUnsentRatings(name: string): boolean {
+  if (!name.startsWith(LIST_PREFIX)) return false;
+  try {
+    const list = JSON.parse(localStorage.getItem(name) ?? "{}") as Record<string, MyRating | null>;
+    return Object.values(list).some((rating) => rating?.unsent);
+  } catch {
+    return false;
+  }
 }
 
 function read(): RatingMap {

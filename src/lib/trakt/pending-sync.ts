@@ -98,6 +98,13 @@ function save(list: PendingStop[]): void {
   }
 }
 
+/** Somebody signs in anew. Titles of a sign-in without a name could be another person's. */
+export function forgetUnnamedStops(): void {
+  const list = load();
+  const named = list.filter((p) => p.account != null);
+  if (named.length < list.length) save(named);
+}
+
 export function listPendingStops(): PendingStop[] {
   return load();
 }

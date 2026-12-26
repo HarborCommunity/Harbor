@@ -3353,6 +3353,8 @@ export async function deleteAddonFromNuvio(
     // One that only waited here never reached the account.
     if (!current) return waited && !readAnsweredNuvioAddons(slot, account).some(isIt);
     const remaining = current.filter((a) => !isIt(a));
+    // Its address can hold somebody's keys: an account that never had it does not get to see it.
+    if (remaining.length === current.length) return true;
 
     try {
       // Delete directly from Supabase addons table if permissible

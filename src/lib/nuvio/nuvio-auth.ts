@@ -42,6 +42,7 @@ import {
 import { recordNuvioAddons } from "./nuvio-addon-registry";
 import { nuvioAccountInNames } from "./nuvio-slot";
 import { removeNames } from "@/lib/durable-store";
+import { holdsUnsentRatings } from "@/lib/ratings/store";
 import { clearCachedPlaybackItems } from "./nuvio-playback";
 import { clearAllNuvioLocalCw } from "@/lib/local-cw";
 import { clearAllNuvioResume } from "@/lib/resume";
@@ -355,7 +356,7 @@ function forgetNuvioAccount(): void {
   clearAllNuvioWatchedFlags();
   clearAllNuvioMovieWatched();
   clearAllNuvioManualWatched();
-  removeNames((name) => OF_NUVIO.test(name));
+  removeNames((name) => OF_NUVIO.test(name) && !holdsUnsentRatings(name));
 }
 
 /**
