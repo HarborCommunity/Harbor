@@ -28,6 +28,7 @@ function signIn(t: TestContext, silent: number, reply?: unknown) {
   const auth = evaluateModule("src/lib/trakt/device-auth.ts", {
     "./client": { TRAKT_TIMEOUT_MS: LIMIT },
     "./config": { TRAKT_API_BASE: "", TRAKT_CLIENT_ID: "", TRAKT_DEVICE_TOKEN_PROXY: "" },
+    "./pending-sync": { forgetUnnamedStops: () => {} },
     "./session": { setSession: (next: (typeof saved)[number]) => saved.push(next) },
   });
   const pass = async (ms: number) => {

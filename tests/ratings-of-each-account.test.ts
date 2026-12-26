@@ -194,7 +194,7 @@ test("the ratings of the last version stay with somebody who uses no profiles", 
   ]);
 });
 
-test("nobody gets the ratings of the last version when they can be somebody else's", async (t) => {
+test("nobody gets the common ratings of the last version when they can be somebody else's", async (t) => {
   const stored = {
     [OLD]: { tt1: old(8, "Whose?"), tt2: { ...old(3), itemKey: "tt2" } },
     "harbor.ratings.p-ben": { tt1: old(8, "Whose?") },
@@ -203,9 +203,11 @@ test("nobody gets the ratings of the last version when they can be somebody else
   home.keep("anna", { ...other, score: 3 });
   await harborRuns(t);
   assert.deepEqual(keys(), ["tt2"]);
+  // The list of Ben's own profile was never common.
   home.open("ben");
   await harborRuns(t);
-  assert.deepEqual(keys(), []);
+  assert.deepEqual(keys(), ["tt1"]);
+  const { length } = home.state.sent;
 
   // Also not somebody who signs in when those two are gone.
   localStorage.removeItem("harbor.theme-session.p-ben");
@@ -216,5 +218,5 @@ test("nobody gets the ratings of the last version when they can be somebody else
   home.open("anna");
   await harborRuns(t);
   assert.deepEqual(keys(), []);
-  assert.deepEqual(home.state.sent, []);
+  assert.equal(home.state.sent.length, length);
 });
