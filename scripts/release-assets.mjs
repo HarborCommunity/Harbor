@@ -13,6 +13,8 @@ const ROWS = [
   ["macOS (Intel)", "Disk image", /_macos-intel-x64\.dmg$/],
   ["Linux (x86_64)", "AppImage", /_amd64\.AppImage$/],
   ["Linux (x86_64)", "Debian package", /_amd64\.deb$/],
+  ["Linux (x86_64)", "Flatpak", /_x86_64\.flatpak$/],
+  ["Linux (x86_64)", "RPM", /\.x86_64\.rpm$/],
   ["Linux (arm64)", "AppImage", /_aarch64\.AppImage$/],
   ["Linux (arm64)", "Debian package", /_arm64\.deb$/],
   ["Android phone", "APK", /-phone-arm64\.apk$/],

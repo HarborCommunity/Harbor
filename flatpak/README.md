@@ -1,5 +1,11 @@
 # Flatpak packaging
 
+## Release packages
+
+Tags reuse the x86_64 Debian executable and resources. The release job builds libmpv and its dependencies from the modules below, keeps the bundled sidecars in the sandbox and checks library resolution after installation. The RPM uses system multimedia tools. To repackage a published release from a matching checkout, run `gh workflow run flatpak.yml --ref <branch> -f release=v1.1.0-beta`. The workflow verifies the Debian package digest and uploads both packages as a workflow artifact.
+
+## Source builds
+
 Harbor is built as `site.harbor.Harbor` against the pinned GNOME 49 SDK. mpv is
 built in the sandbox, FFmpeg tools come from the SDK and use the codecs supplied
 through the matching platform runtime, and yt-dlp is installed at a digest-pinned

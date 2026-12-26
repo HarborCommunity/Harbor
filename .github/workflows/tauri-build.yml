@@ -606,9 +606,16 @@ jobs:
           retention-days: 14
           if-no-files-found: error
 
+  linux-packages:
+    needs: build
+    if: inputs.targets == '' || inputs.targets == 'all'
+    uses: ./.github/workflows/flatpak.yml
+    with:
+      from_build: true
+
   publish:
     name: Publish the release
-    needs: [build, android, webos]
+    needs: [build, android, webos, linux-packages]
     if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -647,10 +654,17 @@ jobs:
           mkdir -p upload sigs
           find artifacts -type f \( -name 'harbor-shipyard-v*-windows.exe' -o -name 'Harbor_*_macos-*.dmg' \
             -o -name 'Harbor_*_macos-*.app.tar.gz' -o -name 'Harbor_*.AppImage' -o -name 'Harbor_*.deb' \
+            -o -name 'Harbor_*.flatpak' -o -name 'Harbor-*.x86_64.rpm' \
             -o -name 'Harbor-*-phone-arm64.apk' -o -name 'Harbor-*-tv-armeabi-v7a.apk' -o -name 'app.harbor.tv_*_all.ipk' \) -exec cp {} upload/ \;
           # Published assets are immutable. Catch missing compatibility builds before creating the release.
           if [ ! -s "upload/Harbor-$VERSION-tv-armeabi-v7a.apk" ] || ! compgen -G "upload/Harbor_${VERSION}_*macos-intel-x64.dmg" > /dev/null; then
             echo "::error::Missing ARMv7 TV APK or Intel Mac disk image."
+            exit 1
+          fi
+          if [ -s "upload/Harbor_${VERSION}_amd64.deb" ] && {
+            [ ! -s "upload/Harbor_${VERSION}_x86_64.flatpak" ] || [ ! -s "upload/Harbor-$VERSION-1.x86_64.rpm" ];
+          }; then
+            echo "::error::The x86_64 Debian package is missing its matching Flatpak or RPM."
             exit 1
           fi
           for device in 'Harbor-*-phone-arm64.apk' 'app.harbor.tv_*_all.ipk'; do
