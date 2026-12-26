@@ -692,8 +692,10 @@ export function SettingsProvider({
     }
     const { theme } = patch;
     if (theme?.backgroundImage) void saveBgImage(theme.backgroundImage, profileId);
-    if (!open.linked || !hasSharedSettings(profileId))
-      return changeStoredSettings(profileId, patch);
+    // Also when they are open: the account sync reads at once what it has written, before the change
+    // is drawn, and would send what stood there before.
+    const stored = changeStoredSettings(profileId, patch);
+    if (!open.linked || !hasSharedSettings(profileId)) return stored;
     // Who shares the settings still has a background picture of their own.
     const { backgroundImage } = settingsRef.current.theme;
     setSettings((s) => ({

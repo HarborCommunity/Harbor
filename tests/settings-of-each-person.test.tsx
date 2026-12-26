@@ -12,10 +12,11 @@ const { useProfiles } = await import("@/lib/profiles");
 const { setMappings } = await import("@/lib/profile-sync/id-map");
 const { queueEntries } = await import("@/lib/profile-sync/queue");
 const { bindAccount } = await import("@/lib/profile-sync/revs");
-const { parseDocKey } = await import("@/lib/profile-sync/sections");
+const { parseDocKey, sectionAdapter } = await import("@/lib/profile-sync/sections");
 const { loadSecrets } = await import("@/lib/secret-store");
 const { useSettings } = await import("@/lib/settings");
 const { sectionsForPatch } = await import("@/lib/settings-sync/dirty");
+const { registerPrefsSections } = await import("@/lib/settings-sync/prefs-sections");
 const { loadEffective } = await import("@/lib/settings/profile-store");
 const { SettingsProfileBridge } = await import("@/lib/settings-profile-bridge");
 const { themeKvDelete, themeKvGet, themeKvPut } = await import("@/lib/theme-storage");
@@ -199,6 +200,23 @@ test("a layout from the account of somebody who is not there is theirs", async (
   await home.choose("carl");
   await write("dora", "of the house");
   assert.equal(home.now().settings.svpVpyPath, "of the house", "Carl has the same settings");
+});
+
+test("a setting from another device is there at once, also while somebody shares the settings", async (t) => {
+  const home = await household(t);
+  registerPrefsSections();
+  const shared = sectionAdapter("prefs.shared")!;
+  const spoilers = () =>
+    (shared.read("carl") as { fields: { hideSpoilers: boolean } }).fields.hideSpoilers;
+  await home.choose("dora");
+  const before = spoilers();
+  // The sync reads what it has just written, and sends the difference: not what stood there before.
+  await act(() => {
+    assert.ok(shared.write("carl", { v: 1, fields: { hideSpoilers: !before } }));
+    assert.equal(spoilers(), !before);
+  });
+  assert.equal(spoilers(), !before);
+  assert.equal(home.now().settings.hideSpoilers, !before, "Dora has the same settings");
 });
 
 test("a picture that is still being read goes to who chose it", async (t) => {
