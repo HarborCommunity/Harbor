@@ -539,7 +539,9 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     fileIdx: activeMediaSrc.streamRef?.fileIdx ?? null,
     active: snap.status !== "ended" && (snap.videoWidth <= 0 || isP2pEngine),
   });
+  const pendingStartRef = useRef<number | null>(null);
   const { slowLoad, transcodedUrl, sourceError, clearSourceError } = useAutoRetry({
+    pendingStartRef,
     bridgeRef,
     src,
     snap,
@@ -1578,6 +1580,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     episode,
     authKey,
   });
+  pendingStartRef.current = initialSeek ? pendingSeekSec : null;
 
   usePendingSeekApply({
     pendingSeekSec,

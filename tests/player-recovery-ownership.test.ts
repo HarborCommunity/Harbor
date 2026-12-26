@@ -483,6 +483,38 @@ test("a same-source reload targets the stream playing now with headers only for 
   }
 });
 
+test("every retry of a video that never started keeps the position it was to resume at", async () => {
+  const h = recoveryHarness();
+  const pendingStartRef = { current: 1200 as number | null };
+  h.render({ pendingStartRef });
+  h.fail();
+  h.cycle();
+  h.proxyRequests[0].job.resolve({ url: "https://proxy.test/current" });
+  await settle();
+  h.cycle();
+  h.proxyRequests[1].job.resolve({ url: "https://proxy.test/remuxed" });
+  await settle();
+  const starts = h.bridge.loads.map((load) => load.startAtSec);
+  assert.deepEqual(starts, [1200, 1200, 1200]);
+
+  const debrid = recoveryHarness();
+  const src = { ...debrid.params.src, streamRef: { infoHash: "fixture-hash" } };
+  debrid.render({ src, debrids: [{}], pendingStartRef });
+  debrid.fail();
+  debrid.debridRequests[0].job.resolve({
+    ok: true,
+    via: "fixture",
+    data: { url: "https://d.test" },
+  });
+  await settle();
+  assert.equal(debrid.bridge.loads[0].startAtSec, 1200);
+
+  const fresh = recoveryHarness();
+  fresh.render({ pendingStartRef: { current: null } });
+  fresh.fail();
+  assert.equal(fresh.bridge.loads[0].startAtSec, undefined);
+});
+
 test("normal proxy recovery still loads the current source", async () => {
   const h = recoveryHarness();
   h.fail();
@@ -528,6 +560,7 @@ test("normal debrid recovery retains the resolved URL and stream format", async 
     url: "https://debrid.test/current",
     subtitles: [],
     notWebReady: true,
+    startAtSec: undefined,
   });
 });
 
