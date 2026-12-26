@@ -1093,7 +1093,7 @@ const coverage: Record<string, string> = {
   "Increase the subtitle text size.": "Zwiększa rozmiar tekstu napisów.",
   "Audio: {name}": "Audio: {name}",
   "Subtitle size: {size}": "Rozmiar napisów: {size}",
-  "In library": "In library",
+  "In library": "W bibliotece",
   "Maps HDR sources to SDR. Works with embedded playback and SDR displays.":
     "Konwertuje źródła HDR na SDR. Działa z osadzonym odtwarzaniem i ekranami SDR.",
   "Uses mpv's native window and automatic Wayland color management (mpv 0.41 or newer recommended). Requires a compatible GPU driver, compositor and HDR-enabled display. X11 falls back to SDR. Restart playback to apply.":
