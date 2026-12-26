@@ -15,7 +15,11 @@ let tabs: Record<string, (value: string) => void> = {};
 let clearFilters = noop;
 let answer: (list: { status: string; people: typeof PEOPLE }) => void = noop;
 
+// Whether the window is so low that a line stuck to its edge would cover the list.
+let lowWindow = false;
+
 const { PeopleView } = evaluateModule("src/views/people.tsx", {
+  "@/hooks/use-media": { useMedia: () => lowWindow },
   "@/components/back-to-top": { BackToTop: part("back to top") },
   "@/lib/i18n": { useT: () => (text: string) => text },
   "@/lib/session-state": {
@@ -80,6 +84,22 @@ test("the filter line stays inside the list it filters, off the picture and the 
       assert.ok(!reach.contains(at(name)), `it can stand on the ${name}`);
     }
   });
+});
+
+test("in a low window the filter line stands above the list and covers nothing", async () => {
+  lowWindow = true;
+  try {
+    await withDomPage(async ({ document, window, render }) => {
+      await render(<PeopleView init={null} />);
+      const at = (name: string) => document.querySelector(`[data-part="${name}"]`)!;
+      const follows = window.Node.DOCUMENT_POSITION_FOLLOWING;
+      assert.ok(at("filters").compareDocumentPosition(at("list")) & follows, "before the list");
+      assert.ok(at("tabs").compareDocumentPosition(at("filters")) & follows, "after the tabs");
+      assert.equal(at("filters").closest(".sticky") === null, true, "it goes away with the page");
+    });
+  } finally {
+    lowWindow = false;
+  }
 });
 
 test("the filter line has its own ground before the first scroll as well", async () => {
