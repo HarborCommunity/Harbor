@@ -353,7 +353,14 @@ async function call<T>(path: string, body: object): Promise<T> {
     throw new Error(`stremio ${path} ${res.status}: invalid response`);
   }
   if (!json && path === "login") throw new Error("Invalid response");
-  if (json.error) throw new StremioRefusal(json.error.message ?? "Request failed");
+  if (path === "getUser" && (res.status === 429 || res.status >= 500)) {
+    throw new Error("Stremio unavailable");
+  }
+  if (json.error) {
+    const message = json.error.message ?? "Request failed";
+    const key = (body as { authKey?: string }).authKey;
+    throw new StremioRefusal(key && message.includes(key) ? "Request failed" : message);
+  }
   if (!res.ok) throw new Error(`stremio ${path} failed (${res.status})`);
   // Stremio answers with a result or an error. Nothing at all does not mean that nothing is there.
   if (json.result == null) throw new Error(`stremio ${path} ${res.status}: empty response`);

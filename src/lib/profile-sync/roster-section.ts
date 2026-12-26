@@ -24,7 +24,7 @@ function rememberRoster(list: WireProfile[]): void {
   setItemWithRecovery(KNOWN_KEY, next);
 }
 
-function tombstones(): WireProfile[] {
+export function tombstones(): WireProfile[] {
   return readJson<WireProfile[]>(TOMBSTONE_KEY, []).filter((t) => t && t.deletedAt != null);
 }
 

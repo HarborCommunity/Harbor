@@ -606,7 +606,7 @@ test("uploads hold only the documented fields", async () => {
   );
   for (const [name, scope] of keyish)
     if (name !== "syncApiKeys")
-      assert.ok(["key", "secret", "device"].includes(scope), `${name} is ${scope}`);
+      assert.ok(["key", "paid", "secret", "device"].includes(scope), `${name} is ${scope}`);
   // Keys that spend money or open an account must not join the synced ones by accident.
   const synced = Object.entries(SETTING_SCOPES).flatMap(([k, s]) => (s === "key" ? [k] : []));
   assert.deepEqual(synced.sort(), [

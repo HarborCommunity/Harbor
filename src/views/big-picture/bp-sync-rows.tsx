@@ -55,6 +55,9 @@ export function BpSyncRows() {
       },
     });
   }
+  const signInsIndex = sync.keys === null ? 1 : 2;
+  const paidIndex = signInsIndex + Number(sync.signIns !== null);
+  const actionIndex = paidIndex + Number(sync.paid !== null);
   return (
     <>
       <BpOptionRow
@@ -79,10 +82,32 @@ export function BpSyncRows() {
           )}
         />
       )}
+      {sync.signIns !== null && (
+        <BpOptionRow
+          index={signInsIndex}
+          label={t("Sync sign-ins")}
+          autofocus={false}
+          value={sync.signIns ? "on" : "off"}
+          options={onOff(t)}
+          onPick={(value) => sync.setSignIns(value === "on")}
+          status={t("sync.signInsHint")}
+        />
+      )}
+      {sync.paid !== null && (
+        <BpOptionRow
+          index={paidIndex}
+          label={t("Sync paid API keys")}
+          autofocus={false}
+          value={sync.paid ? "on" : "off"}
+          options={onOff(t)}
+          onPick={(value) => sync.setPaid(value === "on")}
+          status={t("sync.paidHint")}
+        />
+      )}
       {rows.map((row, i) => (
         <BpActionRow
           key={row.id}
-          index={i + 2}
+          index={i + actionIndex}
           label={row.label}
           autofocus={false}
           flush

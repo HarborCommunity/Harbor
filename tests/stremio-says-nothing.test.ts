@@ -83,3 +83,21 @@ test("a title that is saved while the account is silent has its heart under both
   await turns();
   assert.deepEqual([watchlistHas("tmdb:movie:2"), watchlistHas("tt2")], [true, true]);
 });
+
+test("only a Stremio refusal can displace a key and errors never repeat that key", async (t) => {
+  const { getUser, StremioRefusal } = await import("../src/lib/stremio.ts");
+  const original = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = original;
+  });
+  const key = "private-stremio-key";
+  for (const status of [429, 503, 401, 200]) {
+    globalThis.fetch = async () =>
+      Response.json({ error: { message: "denied " + key } }, { status });
+    await assert.rejects(getUser(key), (error) => {
+      assert.equal(error instanceof StremioRefusal, status === 401 || status === 200);
+      assert.ok(!String(error).includes(key));
+      return true;
+    });
+  }
+});

@@ -3,8 +3,16 @@ const accountSync: Record<string, string> = {
   "The same Harbor on every device you sign in on.":
     "サインインしたすべてのデバイスで同じ Harbor を使えます。",
   "Sync this device": "このデバイスを同期",
-  "Keeps profiles, lists, reading progress and settings the same on all your devices. Passwords, debrid and AI keys, service sign-ins and profile PINs never leave this device.":
-    "プロフィール、リスト、読書の進行状況、設定をすべてのデバイスで同じに保ちます。パスワード、デブリッドと AI のキー、サービスのサインイン情報、プロフィールの PIN がこのデバイスの外に出ることはありません。",
+  "Sync sign-ins": "ログインを同期",
+  "Sync paid API keys": "有料 API キーを同期",
+  "sync.deviceHint":
+    "プロフィール、リスト、読書の進捗、設定を同期します。パスワード、プロフィールの PIN、Trakt のクライアントシークレット、Cloudflare トークン、その他のログイン情報はこの端末に残ります。有料キーも同期を有効にするまでこの端末だけに保存されます。",
+  "sync.signInsHint":
+    "Harbor アカウントを通じて Stremio、Trakt、AniList、MyAnimeList、Simkl のログイン状態を他の端末と共有します。パスワードは共有しません。オフにするとアカウントから削除され、端末ではログイン状態が続きます。",
+  "sync.paidHint":
+    "Debrid や AI などの有料キーを共有します。オフにするとキーはアカウントから削除され、端末には残ります。",
+  "sync.paidWarning":
+    "キーを使うと料金が発生する場合があります。この Harbor アカウントのどのプロフィールにログインした人でも使用できます。Harbor サーバーはキーを暗号化して保存します。",
   "Sync API keys": "API キーを同期",
   "Shares your keys for TMDB, ratings, subtitles and similar services with your other devices through your Harbor account. Turning this off removes them from the account, not from your devices.":
     "TMDB、評価、字幕などのサービスのキーを、Harbor アカウント経由で他のデバイスと共有します。オフにするとアカウントから削除されますが、デバイスには残ります。",

@@ -3,8 +3,16 @@ const accountSync: Record<string, string> = {
   "The same Harbor on every device you sign in on.":
     "Cùng một Harbor trên mọi thiết bị bạn đăng nhập.",
   "Sync this device": "Đồng bộ thiết bị này",
-  "Keeps profiles, lists, reading progress and settings the same on all your devices. Passwords, debrid and AI keys, service sign-ins and profile PINs never leave this device.":
-    "Giữ hồ sơ, danh sách, tiến độ đọc và cài đặt giống nhau trên mọi thiết bị của bạn. Mật khẩu, khóa debrid và AI, thông tin đăng nhập dịch vụ và mã PIN hồ sơ không bao giờ rời khỏi thiết bị này.",
+  "Sync sign-ins": "Đồng bộ phiên đăng nhập",
+  "Sync paid API keys": "Đồng bộ khóa API trả phí",
+  "sync.deviceHint":
+    "Đồng bộ hồ sơ, danh sách, tiến độ đọc và cài đặt. Mật khẩu, mã PIN hồ sơ, mã bí mật ứng dụng Trakt, mã thông báo Cloudflare và các phiên đăng nhập khác chỉ lưu ở đây. Khóa trả phí cũng vậy trừ khi bạn bật đồng bộ khóa.",
+  "sync.signInsHint":
+    "Chia sẻ phiên đăng nhập Stremio, Trakt, AniList, MyAnimeList và Simkl với thiết bị khác qua tài khoản Harbor mà không chia sẻ mật khẩu. Tắt tính năng sẽ xóa các phiên khỏi tài khoản và giữ đăng nhập trên thiết bị.",
+  "sync.paidHint":
+    "Chia sẻ các khóa trả phí như debrid và AI. Khi tắt, khóa bị xóa khỏi tài khoản và vẫn còn trên thiết bị.",
+  "sync.paidWarning":
+    "Việc dùng các khóa này có thể phát sinh phí. Bất kỳ ai đăng nhập vào một hồ sơ của tài khoản Harbor này đều có thể dùng chúng. Máy chủ Harbor lưu các khóa ở dạng mã hóa.",
   "Sync API keys": "Đồng bộ khóa API",
   "Shares your keys for TMDB, ratings, subtitles and similar services with your other devices through your Harbor account. Turning this off removes them from the account, not from your devices.":
     "Chia sẻ các khóa TMDB, xếp hạng, phụ đề và dịch vụ tương tự với các thiết bị khác của bạn qua tài khoản Harbor. Khi tắt, chúng bị xóa khỏi tài khoản, không bị xóa khỏi thiết bị.",

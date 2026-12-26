@@ -3,8 +3,16 @@ const accountSync: Record<string, string> = {
   "The same Harbor on every device you sign in on.":
     "El mismo Harbor en cada dispositivo en el que inicies sesión.",
   "Sync this device": "Sincronizar este dispositivo",
-  "Keeps profiles, lists, reading progress and settings the same on all your devices. Passwords, debrid and AI keys, service sign-ins and profile PINs never leave this device.":
-    "Mantiene iguales los perfiles, las listas, el progreso de lectura y los ajustes en todos tus dispositivos. Las contraseñas, las claves de debrid e IA, los inicios de sesión en servicios y los PIN de perfil nunca salen de este dispositivo.",
+  "Sync sign-ins": "Sincronizar inicios de sesión",
+  "Sync paid API keys": "Sincronizar claves de API de pago",
+  "sync.deviceHint":
+    "Sincroniza perfiles, listas, progreso de lectura y ajustes. Las contraseñas, los PIN de perfil, el secreto de cliente de Trakt, el token de Cloudflare y otras sesiones se quedan aquí. Las claves de pago también, salvo que actives su sincronización.",
+  "sync.signInsHint":
+    "Comparte las sesiones de Stremio, Trakt, AniList, MyAnimeList y Simkl mediante tu cuenta de Harbor sin compartir contraseñas. Al desactivarlo, se borran de la cuenta y se mantienen abiertas en tus dispositivos.",
+  "sync.paidHint":
+    "Comparte claves de pago, como las de debrid e IA. Al desactivarlo, se borran de tu cuenta y se conservan en tus dispositivos.",
+  "sync.paidWarning":
+    "Estas claves pueden generar cargos. Cualquier persona que inicie sesión en un perfil de esta cuenta de Harbor puede usarlas. El servidor de Harbor las guarda cifradas.",
   "Sync API keys": "Sincronizar claves API",
   "Shares your keys for TMDB, ratings, subtitles and similar services with your other devices through your Harbor account. Turning this off removes them from the account, not from your devices.":
     "Comparte tus claves de TMDB, valoraciones, subtítulos y servicios similares con tus otros dispositivos mediante tu cuenta de Harbor. Al desactivarlo se eliminan de la cuenta, no de tus dispositivos.",

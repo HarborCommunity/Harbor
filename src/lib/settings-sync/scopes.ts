@@ -4,10 +4,11 @@ import type { Settings } from "@/lib/settings/types";
  * shared: one value for every device on the account. platform: one value each for desktop, phone and TV.
  * device: hardware, folders, local ids, consent, and anything that can hold a credential or run code.
  * key: free lookup keys (artwork, ratings, subtitles). Shared like the rest while syncApiKeys is on.
- * secret: keys that spend money or open an account. device and secret never leave this device.
+ * paid: only through the encrypted account store, with separate consent. Never in a settings document.
+ * secret: credentials that stay on this device.
  * The Record is exhaustive on purpose: a new setting does not compile until it gets a scope.
  */
-export type SettingScope = "shared" | "platform" | "device" | "key" | "secret";
+export type SettingScope = "shared" | "platform" | "device" | "key" | "paid" | "secret";
 
 export const SETTING_SCOPES: Record<keyof Settings, SettingScope> = {
   tvCardOptions: "platform",
@@ -26,11 +27,11 @@ export const SETTING_SCOPES: Record<keyof Settings, SettingScope> = {
   imdbApiFallback: "platform",
   fanartKey: "key",
   tvdbKey: "key",
-  rdKey: "secret",
-  tbKey: "secret",
-  adKey: "secret",
-  pmKey: "secret",
-  dlKey: "secret",
+  rdKey: "paid",
+  tbKey: "paid",
+  adKey: "paid",
+  pmKey: "paid",
+  dlKey: "paid",
   region: "shared",
   preferredLanguages: "shared",
   requirePreferredLanguage: "shared",
@@ -163,7 +164,7 @@ export const SETTING_SCOPES: Record<keyof Settings, SettingScope> = {
   tvdbSeasonType: "shared",
   tvdbOrderPanel: "platform",
   tvdbSeasonExplorer: "platform",
-  tvdbPin: "secret",
+  tvdbPin: "paid",
   harborAvatar: "device",
   harborColor: "shared",
   anilistAutoSync: "shared",
@@ -365,11 +366,11 @@ export const SETTING_SCOPES: Record<keyof Settings, SettingScope> = {
   showPosterFriendRatings: "platform",
   customHoverId: "device",
   mdblistKey: "key",
-  auddKey: "secret",
+  auddKey: "paid",
   songIdProvider: "device",
-  songIdAiKey: "secret",
+  songIdAiKey: "paid",
   songIdAiModel: "device",
-  aiSearchKey: "secret",
+  aiSearchKey: "paid",
   steamSearchShortcut: "platform",
   gameAgeRatingAgency: "shared",
   gameArtworkSelection: "platform",
@@ -377,11 +378,11 @@ export const SETTING_SCOPES: Record<keyof Settings, SettingScope> = {
   gameArtworkCoverIcon: "platform",
   aiSearchModel: "device",
   aiSearchProvider: "device",
-  aiGroqKey: "secret",
-  jinaKey: "secret",
+  aiGroqKey: "paid",
+  jinaKey: "paid",
   aiWebSearch: "device",
   aiWebSource: "device",
-  keenableKey: "secret",
+  keenableKey: "paid",
   playerD3d11Flip: "device",
   _lineFreeOptInV1: "device",
   _networkSwitchesV1: "device",
@@ -634,7 +635,11 @@ export const SETTING_SCOPES: Record<keyof Settings, SettingScope> = {
   adReportFirstSeen: "device",
   xrayEnabled: "platform",
   xrayLiveScan: "platform",
-  auddApiKey: "secret",
+  auddApiKey: "paid",
   secondaryPrivileges: "device",
   nuvioSecondaryPrivileges: "device",
 };
+
+export const PAID_FIELDS = (Object.keys(SETTING_SCOPES) as Array<keyof Settings>).filter(
+  (name) => SETTING_SCOPES[name] === "paid",
+);

@@ -8378,6 +8378,20 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     ],
   },
   {
+    label: "Sync sign-ins",
+    section: "account",
+    tab: "sync",
+    anchorTitle: "Harbor sync",
+    keywords: ["sync Stremio", "sync trackers", "sync logins"],
+  },
+  {
+    label: "Sync paid API keys",
+    section: "account",
+    tab: "sync",
+    anchorTitle: "Harbor sync",
+    keywords: ["sync debrid keys", "sync AI keys"],
+  },
+  {
     label: "Pair my devices automatically",
     section: "account",
     tab: "sync",

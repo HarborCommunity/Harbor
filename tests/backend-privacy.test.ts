@@ -1196,3 +1196,90 @@ test("the published Simkl last-watched time is cut to the hour", async () => {
   assert.equal(publishedLastWatched("not a date"), null);
   assert.equal(visitorLastWatched("2026-12-08T17:44:59.999Z"), "2026-12-08T17:00:00.000Z");
 });
+
+test("account secrets travel only in the exact POST bodies the identity service reads", async (t) => {
+  const { grant, home, pull, tick } = await import("./helpers/account-secret-device.ts");
+  const { pc, tv, log } = home(t);
+  tv.stop();
+  pc.signIn("one-key");
+  pc.stores.trakt.setSession({ ...grant("trakt"), email: "omit", password: "omit" });
+  pc.stores.mal.setSession(grant("mal"));
+  pc.stores.anilist.setSession({
+    accessToken: "token",
+    userName: "one",
+    userId: 1,
+    createdAt: 1,
+    expiresAt: Date.now() + 50000,
+  });
+  pc.stores.simkl.setSession({ accessToken: "token", username: "one" });
+  pc.settings.rdKey = "example";
+  await tick();
+  await pc.sync.setSecretSwitch("paid", true);
+  await tick();
+  await pc.renew("trakt", async () => grant("trakt", "replacement"));
+  pc.state.removed.push({ syncId: "s_one" });
+  await pull();
+  await pc.sync.setSecretSwitch("signIns", false);
+  await tick();
+
+  const shapes: Record<string, string> = {
+    "stremio/sessions/read": "",
+    "stremio/sessions/save": "authKey onlyIfEmpty profile",
+    "stremio/sessions/remove": "profile",
+    "stremio/sessions/switch": "on",
+    "paid-keys/read": "",
+    "paid-keys/save": "fields profile",
+    "paid-keys/remove": "profile",
+    "paid-keys/switch": "on",
+    "trackers/read": "",
+    "trackers/save": "lease profile revision service session",
+    "trackers/remove": "profile service",
+    "trackers/claim": "profile revision service",
+    "trackers/release": "lease profile service",
+  };
+  const sessions: Record<string, string> = {
+    trakt: "accessToken createdAt expiresIn refreshToken username",
+    mal: "accessToken createdAt expiresAt refreshToken userName",
+    simkl: "accessToken username",
+    anilist: "accessToken createdAt expiresAt userId userName",
+  };
+  const seen = new Set<string>();
+  const trackers = new Set<string>();
+  const names = (body: object) => Object.keys(body).sort().join(" ");
+  for (const { method, cache, group, action, body } of log) {
+    const route = group + "/" + action;
+    assert.equal(method, "POST");
+    assert.equal(cache, "no-store");
+    assert.equal(names(body), shapes[route], route);
+    seen.add(route);
+    if (body.session) {
+      assert.equal(names(body.session), sessions[body.service]);
+      trackers.add(body.service);
+    }
+    if (body.fields) {
+      assert.equal(names(body.fields), "rdKey");
+      assert.equal(names(body.fields.rdKey), "revision value");
+    }
+  }
+  assert.deepEqual(seen, new Set(Object.keys(shapes)));
+  assert.deepEqual(trackers, new Set(Object.keys(sessions)));
+});
+
+test("paid keys, TVDB PIN and service tokens are scrubbed even in a sealed-store request", async () => {
+  const { PAID_FIELDS } = await import("../src/lib/settings-sync/scopes.ts");
+  const { scrubText } = await import("../src/lib/diagnostics/scrub");
+  const { collectRedactionValues } = await import("../src/lib/diagnostics/collect-runtime");
+  for (const field of [...PAID_FIELDS, "authKey", "accessToken", "refreshToken"]) {
+    assert.ok(!scrubText(JSON.stringify({ [field]: "sample1" })).includes("sample1"), field);
+    if (PAID_FIELDS.includes(field as never)) {
+      const fields = { [field]: { value: "sample1", revision: 33 } };
+      assert.ok(!scrubText(JSON.stringify(fields)).includes("sample1"), field);
+    }
+  }
+  store.set("harbor.settings-secrets.v1.shared", JSON.stringify({ tvdbPin: "2814" }));
+  try {
+    assert.equal(scrubText("PIN 2814", collectRedactionValues()), "PIN [REDACTED]");
+  } finally {
+    store.delete("harbor.settings-secrets.v1.shared");
+  }
+});

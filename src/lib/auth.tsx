@@ -20,6 +20,7 @@ import { clearStremioFreshWatched } from "./stremio-watched-sync";
 import { clearCwCache } from "./continue-watching";
 import { clearWatchlistCache } from "./watchlist";
 import { isMadeUpAccount, stremioSessionKey, writeStremioSession } from "./stremio-session";
+import { noteSignIn, signInOwner } from "./account/secret-edits";
 import { changeWatchedAccount } from "./stremio-watched-accounts";
 
 type Session = { authKey: string; user: User };
@@ -31,7 +32,7 @@ type AuthValue = {
   signOut: () => void;
 };
 
-function readProfileSession(id: string): Session | null {
+export function readProfileSession(id: string): Session | null {
   try {
     const raw = localStorage.getItem(stremioSessionKey(id));
     if (!raw) return null;
@@ -102,7 +103,7 @@ export function resolveEffectiveStremioAuthKey(authKey?: string | null): string 
 }
 
 /** Signs `next` in to a profile, or whoever is there out. */
-function changeSession(profileId: string, next: Session | null): void {
+export function changeSession(profileId: string, next: Session | null): void {
   const before = readProfileSession(profileId);
   writeProfileSession(profileId, next);
   changeWatchedAccount(profileId, before?.user._id ?? null, next?.user._id ?? null);
@@ -133,7 +134,7 @@ export function clearPrimaryStremioSession(): void {
 }
 
 /** Stremio may not answer at first, and a key alone does not say whose account it is. */
-async function ownerOf(authKey: string): Promise<User> {
+export async function ownerOf(authKey: string): Promise<User> {
   let refusal: unknown;
   for (const pause of [0, 1_000, 3_000]) {
     if (pause) await new Promise((done) => setTimeout(done, pause));
@@ -183,7 +184,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const isNuvio = isNuvioProviderActive() || provider === "nuvio";
 
   useEffect(() => {
-    setSession(sourceId ? readProfileSession(sourceId) : null);
+    const load = () => setSession(sourceId ? readProfileSession(sourceId) : null);
+    load();
+    window.addEventListener("harbor:session-restored", load);
+    return () => window.removeEventListener("harbor:session-restored", load);
   }, [sourceId]);
 
   // commitSession/signOut can change the Stremio account without a profile
@@ -212,13 +216,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [session, sourceId]);
 
   const commitSession = useCallback(
-    (fresh: Session) => {
+    (fresh: Session, account: string) => {
       // With Nuvio in use a profile of Nuvio's is open, and those have no Stremio account.
       const profileId = isNuvioProviderActive() ? stremioProfileId() : activeProfile?.id;
+      if (account !== signInOwner(profileId)) return;
       if (activeProfile?.shareStremioWith) {
         updateProfile(activeProfile.id, { shareStremioWith: null });
       }
-      if (profileId) changeSession(profileId, fresh);
+      if (profileId) {
+        changeSession(profileId, fresh);
+        noteSignIn(profileId, "stremio", true, account);
+      }
       // Somebody else may have been opened while Stremio was asked.
       if (!profileId || profileId === stremioProfileId()) setSession(fresh);
     },
@@ -227,18 +235,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signIn = useCallback(
     async (email: string, password: string) => {
-      commitSession(await apiLogin(email, password));
+      const account = signInOwner(activeProfile?.id);
+      commitSession(await apiLogin(email, password), account);
     },
-    [commitSession],
+    [activeProfile, commitSession],
   );
 
   const signInWithKey = useCallback(
     async (authKey: string) => {
       const key = authKey.trim();
       if (!key) throw new Error("No sign-in key received. Try again.");
-      commitSession({ authKey: key, user: await ownerOf(key) });
+      const account = signInOwner(activeProfile?.id);
+      commitSession({ authKey: key, user: await ownerOf(key) }, account);
     },
-    [commitSession],
+    [activeProfile, commitSession],
   );
 
   const signOut = useCallback(() => {
@@ -250,6 +260,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } else if (activeProfile) {
       changeSession(activeProfile.id, null);
     }
+    if (activeProfile && !isNuvioProviderActive()) noteSignIn(activeProfile.id, "stremio", false);
     setSession(null);
   }, [activeProfile, updateProfile]);
 

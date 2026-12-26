@@ -122,12 +122,13 @@ const chrome = await import("@/lib/player-chrome");
 const status = await import("@/lib/profile-sync/status");
 const auth = await import("@/lib/theme-auth");
 
+const { changeStoredSettings } = await import("@/lib/settings/profile-store");
 let settings: Record<string, any> = structuredClone(DEFAULT);
 layout.configureLayoutStore({
   activeProfileId: () => roster.activeId,
-  isLinked: (id) => roster.profiles.find((p) => p.id === id)?.settingsLinked !== false,
   readActive: () => settings as never,
-  write: (_profileId, patch) => {
+  write: (id, patch) => {
+    if (id !== roster.activeId) return changeStoredSettings(id, patch);
     settings = { ...settings, ...patch };
     return true;
   },

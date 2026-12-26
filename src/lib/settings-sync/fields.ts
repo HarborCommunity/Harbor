@@ -47,7 +47,12 @@ export function parsePrefs(raw: unknown): PrefsDoc | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const fields = (raw as { fields?: unknown }).fields;
   if (!fields || typeof fields !== "object" || Array.isArray(fields)) return null;
-  return { v: 1, fields: fields as Record<string, unknown> };
+  const clean = { ...(fields as Record<string, unknown>) };
+  for (const name of Object.keys(clean) as Array<keyof Settings>) {
+    const scope = SETTING_SCOPES[name];
+    if (scope === "paid" || scope === "secret") delete clean[name];
+  }
+  return { v: 1, fields: clean };
 }
 
 /**

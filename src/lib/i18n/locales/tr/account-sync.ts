@@ -2,8 +2,16 @@ const accountSync: Record<string, string> = {
   "Harbor sync": "Harbor eşitleme",
   "The same Harbor on every device you sign in on.": "Oturum açtığınız her cihazda aynı Harbor.",
   "Sync this device": "Bu cihazı eşitle",
-  "Keeps profiles, lists, reading progress and settings the same on all your devices. Passwords, debrid and AI keys, service sign-ins and profile PINs never leave this device.":
-    "Profilleri, listeleri, okuma ilerlemesini ve ayarları tüm cihazlarınızda aynı tutar. Parolalar, debrid ve yapay zekâ anahtarları, hizmet oturumları ve profil PIN'leri bu cihazdan asla çıkmaz.",
+  "Sync sign-ins": "Oturumları eşitle",
+  "Sync paid API keys": "Ücretli API anahtarlarını eşitle",
+  "sync.deviceHint":
+    "Profilleri, listeleri, okuma ilerlemesini ve ayarları eşitler. Parolalar, profil PIN’leri, Trakt istemci sırrı, Cloudflare belirteci ve diğer oturumlar bu cihazda kalır. Eşitlemeyi açmadıkça ücretli anahtarlar da burada kalır.",
+  "sync.signInsHint":
+    "Stremio, Trakt, AniList, MyAnimeList ve Simkl oturumlarını parolalar olmadan Harbor hesabın üzerinden diğer cihazlarınla paylaşır. Kapatınca oturumlar hesaptan silinir ve cihazlarında açık kalır.",
+  "sync.paidHint":
+    "Debrid ve yapay zekâ gibi ücretli anahtarları paylaşır. Kapatınca anahtarlar hesaptan silinir ve cihazlarında kalır.",
+  "sync.paidWarning":
+    "Bu anahtarların kullanımı ücrete yol açabilir. Bu Harbor hesabının herhangi bir profilinde oturum açan herkes anahtarları kullanabilir. Harbor sunucusu bunları şifreli saklar.",
   "Sync API keys": "API anahtarlarını eşitle",
   "Shares your keys for TMDB, ratings, subtitles and similar services with your other devices through your Harbor account. Turning this off removes them from the account, not from your devices.":
     "TMDB, puanlama, altyazı ve benzeri hizmetlerin anahtarlarını Harbor hesabınız üzerinden diğer cihazlarınızla paylaşır. Kapatırsanız hesaptan silinir, cihazlarınızdan silinmez.",

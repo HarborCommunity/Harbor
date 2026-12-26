@@ -3,7 +3,7 @@ import type { SimklSession } from "./types";
 
 const BASE_KEY = "harbor.simkl.session.v1";
 
-const subscribers = new Set<() => void>();
+const subscribers = new Set<(edited?: boolean) => void>();
 let cached: SimklSession | null = null;
 let loaded = false;
 
@@ -50,14 +50,15 @@ export function getSession(): SimklSession | null {
   return cached;
 }
 
-export function setSession(session: SimklSession | null): void {
+export function setSession(session: SimklSession | null, local = true): void {
   ensureLoaded();
+  const edited = local && (!session || session.accessToken !== cached?.accessToken);
   cached = session;
   write(session);
-  for (const fn of subscribers) fn();
+  for (const fn of subscribers) fn(edited);
 }
 
-export function subscribeSession(fn: () => void): () => void {
+export function subscribeSession(fn: (edited?: boolean) => void): () => void {
   subscribers.add(fn);
   return () => {
     subscribers.delete(fn);

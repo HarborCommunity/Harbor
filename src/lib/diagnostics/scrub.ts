@@ -82,7 +82,11 @@ const RULES: Rule[] = [
     (_m, key, sep) => `${key}${sep}${REDACTED}`,
   ],
   [
-    /(auth[_-]?key|api[_-]?key|access[_-]?token|refresh[_-]?token|session[_-]?token|client[_-]?secret|secret|token|password|passwd|pwd)("?\s*[:=]\s*"?)([^"'\s,;&})]+)/gi,
+    /("(?:rdKey|tbKey|adKey|pmKey|dlKey|aiSearchKey|aiGroqKey|jinaKey|keenableKey|songIdAiKey|audd(?:Api)?Key|tvdbPin)"\s*:\s*)(?:\{[^{}]*\}|"(?:\\.|[^"\\])*")/gi,
+    (_m, head) => head + REDACTED,
+  ],
+  [
+    /((?:rd|tb|ad|pm|dl|aiSearch|aiGroq|jina|keenable|songIdAi|audd)Key|tvdbPin|auth[_-]?key|api[_-]?key|access[_-]?token|refresh[_-]?token|session[_-]?token|client[_-]?secret|secret|token|password|passwd|pwd)("?\s*[:=]\s*"?)([^"'\s,;&})]+)/gi,
     (_m, key, sep) => `${key}${sep}${REDACTED}`,
   ],
   [/[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,253}\.[A-Za-z]{2,24}/g, "<email>"],
@@ -184,7 +188,7 @@ export function sortSecrets(values: Iterable<string>): string[] {
 export function scrubText(text: string, secrets: readonly string[] = []): string {
   let out = text;
   for (const secret of secrets) {
-    if (secret.length >= 8) out = out.split(secret).join(REDACTED);
+    if (secret) out = out.split(secret).join(REDACTED);
   }
   const { text: masked, kept } = maskUrls(out);
   out = masked;

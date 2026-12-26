@@ -3,8 +3,16 @@ const accountSync: Record<string, string> = {
   "The same Harbor on every device you sign in on.":
     "The same Harbor on every device you sign in on.",
   "Sync this device": "Sync this device",
-  "Keeps profiles, lists, reading progress and settings the same on all your devices. Passwords, debrid and AI keys, service sign-ins and profile PINs never leave this device.":
-    "Keeps profiles, lists, reading progress and settings the same on all your devices. Passwords, debrid and AI keys, service sign-ins and profile PINs never leave this device.",
+  "Sync sign-ins": "Sync sign-ins",
+  "Sync paid API keys": "Sync paid API keys",
+  "sync.deviceHint":
+    "Syncs profiles, lists, reading progress and settings. Passwords, profile PINs, the Trakt client secret, the Cloudflare token and other sign-ins stay on this device. Paid keys stay here unless you enable their sync.",
+  "sync.signInsHint":
+    "Shares your Stremio, Trakt, AniList, MyAnimeList and Simkl sign-ins through your Harbor account without sharing passwords. Turning this off removes them from the account and leaves your devices signed in.",
+  "sync.paidHint":
+    "Shares paid keys such as debrid and AI keys. Turning this off removes them from your account and keeps them on your devices.",
+  "sync.paidWarning":
+    "These keys can incur charges. Everyone signed in to any profile on this Harbor account can use them. Harbor’s server stores them encrypted.",
   "Sync API keys": "Sync API keys",
   "Shares your keys for TMDB, ratings, subtitles and similar services with your other devices through your Harbor account. Turning this off removes them from the account, not from your devices.":
     "Shares your keys for TMDB, ratings, subtitles and similar services with your other devices through your Harbor account. Turning this off removes them from the account, not from your devices.",
