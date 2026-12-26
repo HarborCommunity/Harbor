@@ -71,6 +71,8 @@ internal class PhoneDiscord(private val host: Activity) {
     @Volatile private var generation = 0
     private var refresh: ScheduledFuture<*>? = null
     private var activity = ""
+    // Access from the Discord account linked to the Harbor account; replaces this phone's own link.
+    @Volatile private var account = ""
 
     private fun fail(why: String) {
         Log.w("HarborDiscord", "link failed: $why")
@@ -189,6 +191,47 @@ internal class PhoneDiscord(private val host: Activity) {
         }
     }
 
+    private fun connect(id: Int) {
+        if (id != generation || account.isEmpty()) return
+        val connected = gateway(START, account)
+        if (id != generation) return
+        if (connected == 1) {
+            if (activity.isNotEmpty()) gateway(UPDATE, activity)
+            status = "ready"
+            return
+        }
+        fail("gateway $connected")
+        // A refused token waits for the app to bring a new one.
+        if (connected != -1) retry(id)
+    }
+
+    private fun retry(id: Int) {
+        if (account.isEmpty()) return
+        refresh?.cancel(false)
+        refresh = worker.schedule({ connect(id) }, 60, TimeUnit.SECONDS)
+    }
+
+    private fun resume() {
+        val id = generation
+        if (account.isNotEmpty()) {
+            status = "connecting"
+            worker.execute { connect(id) }
+        } else if (status == "saved") {
+            status = "connecting"
+            worker.execute { exchange(id) }
+        }
+    }
+
+    private fun useAccount(token: String) {
+        if (token == account) return
+        generation++
+        challenge = null
+        account = token
+        status = if (file.baseFile.exists()) "saved" else "idle"
+        worker.execute { refresh?.cancel(false); gateway(STOP, "") }
+        if (enabled) resume()
+    }
+
     private fun reset(forget: Boolean = false) {
         generation++
         challenge = null
@@ -209,14 +252,11 @@ internal class PhoneDiscord(private val host: Activity) {
                 "discord_set_enabled" -> {
                     val on = args.optBoolean("on")
                     if (!on && enabled) reset()
-                    if (on && !enabled && status == "saved") {
-                        status = "connecting"
-                        val id = generation
-                        worker.execute { exchange(id) }
-                    }
+                    if (on && !enabled) resume()
                     enabled = on
                 }
-                "link" -> if (enabled) link()
+                "discord_account" -> useAccount(args.optString("token"))
+                "link" -> if (enabled && account.isEmpty()) link()
                 "unlink" -> reset(true)
                 "discord_set_presence", "discord_clear" -> if (enabled) {
                     val next = args.optJSONObject("p")?.toString().orEmpty()
@@ -224,13 +264,19 @@ internal class PhoneDiscord(private val host: Activity) {
                     worker.execute {
                         if (id != generation) return@execute
                         activity = next
-                        if (status == "ready" && gateway(UPDATE, next) == 0 && id == generation) fail("update")
+                        if (status == "ready" && gateway(UPDATE, next) == 0 && id == generation) {
+                            fail("update")
+                            retry(id)
+                        }
                     }
                 }
                 "status" -> if (status == "ready") {
                     val id = generation
                     worker.execute {
-                        if (gateway(STATUS, "") == 0 && id == generation) fail("disconnected")
+                        if (gateway(STATUS, "") == 0 && id == generation) {
+                            fail("disconnected")
+                            retry(id)
+                        }
                     }
                 }
             }

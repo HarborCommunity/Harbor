@@ -122,6 +122,8 @@ export type Author = {
   stremioLinked?: boolean;
   discordLinkMethod?: string | null;
   discordUsername?: string | null;
+  /** The Discord account that shows this Harbor account's "Watching" card. */
+  discordPresence?: { name: string } | null;
   badges?: AuthorBadge[];
 };
 
@@ -149,6 +151,8 @@ function toAuthor(u: RawUser): Author {
     stremioLinked: u.stremioLinked === true,
     discordLinkMethod: typeof u.discordLinkMethod === "string" ? u.discordLinkMethod : null,
     discordUsername: typeof u.discordUsername === "string" ? u.discordUsername : null,
+    discordPresence:
+      typeof u.discordPresence?.name === "string" ? { name: u.discordPresence.name } : null,
     badges: Array.isArray(u.badges) ? u.badges : [],
   };
 }

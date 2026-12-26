@@ -646,8 +646,8 @@ const settings: Record<string, string> = {
     "Heutige Trendfilme, -serien und -Anime von Simkl anzeigen.",
   "Display upcoming episodes from your watching and plan-to-watch lists.":
     "Kommende Folgen aus deinen Listen „Aktuell“ und „Merkliste“ anzeigen.",
-  "Display what you are watching on your Discord profile, with the show poster and a live progress bar. Requires the Discord desktop app to be running.":
-    "Zeigt auf deinem Discord-Profil mit Serienposter und Live-Fortschrittsanzeige, was du gerade ansiehst. Dafür muss die Discord-Desktop-App ausgeführt werden.",
+  "Display what you are watching on your Discord profile, with the show poster and a live progress bar. Needs the Discord app open on this computer, or a linked Discord account.":
+    "Zeigt auf deinem Discord-Profil mit Serienposter und Live-Fortschrittsanzeige, was du gerade ansiehst. Dafür muss die Discord-App auf diesem Computer geöffnet oder ein Discord-Konto verknüpft sein.",
   "Display your Watching, Plan to Watch, Up Next, and Trending rows on the home screen.":
     "Zeige deine Reihen „Aktuell“, „Merkliste“, „Als Nächstes“ und „Trends“ auf der Startseite an.",
   "Displays the resolution, HDR format and audio (e.g. 4K · Dolby Vision · TrueHD 7.1) under the movie or episode title while playing. Off by default.":

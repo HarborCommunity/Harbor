@@ -979,6 +979,16 @@ const settingsRefinements: Record<string, string> = {
   "Open the layout editor over the video, without leaving playback.":
     "Mở trình chỉnh sửa bố cục ngay trên video mà không rời khỏi phát lại.",
   Example: "Ví dụ",
+  "Sign in to your Harbor account to link Discord once for all your devices.":
+    "Đăng nhập vào tài khoản Harbor để liên kết Discord một lần cho mọi thiết bị.",
+  "Approve Harbor on the Discord page that opened. If it asks for a code, enter this one:":
+    "Cho phép Harbor trên trang Discord vừa mở. Nếu được hỏi mã, hãy nhập mã này:",
+  "Discord didn't link. Try again.": "Chưa liên kết được Discord. Hãy thử lại.",
+  "Link Discord once and it works on every device signed in to your Harbor account. Harbor's server keeps the permission, encrypted, until you unlink.":
+    "Liên kết Discord một lần là dùng được trên mọi thiết bị đã đăng nhập tài khoản Harbor của bạn. Máy chủ Harbor giữ quyền này ở dạng mã hóa cho đến khi bạn hủy liên kết.",
+  "Open Discord": "Mở Discord",
+  "Scan this with your phone, or open the address and enter the code.":
+    "Quét mã này bằng điện thoại, hoặc mở địa chỉ và nhập mã.",
 };
 
 export default settingsRefinements;

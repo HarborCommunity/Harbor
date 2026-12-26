@@ -15,7 +15,9 @@ import {
   profileFor,
   type DiscordTitleProfile,
 } from "@/lib/discord/title-profiles";
+import { discordCardChoice, useDiscordCardOn, useHarborAuthor } from "@/lib/discord/account-link";
 import { useView } from "@/lib/view";
+import { DiscordAccountRow } from "./discord-account-row";
 import { SettingRow } from "../kit";
 import { ROW_DESC, Section, Segmented, ToggleRow } from "../shared";
 import { PrivacyRow } from "../privacy-row";
@@ -56,7 +58,8 @@ export function PrivacyTab() {
 function DiscordPresenceRow() {
   const t = useT();
   const { settings, update } = useSettings();
-  const on = settings.discordRichPresence;
+  const on = useDiscordCardOn(settings);
+  const signedIn = useHarborAuthor() !== null;
   const profiles = settings.discordTitleProfiles;
   const [selected, setSelected] = useState("global");
   const [adding, setAdding] = useState(false);
@@ -133,7 +136,7 @@ function DiscordPresenceRow() {
           usesAndroidMpv()
             ? t("Link your Discord account to share activity.")
             : t(
-                "Display what you are watching on your Discord profile, with the show poster and a live progress bar. Requires the Discord desktop app to be running.",
+                "Display what you are watching on your Discord profile, with the show poster and a live progress bar. Needs the Discord app open on this computer, or a linked Discord account.",
               )
         }
         leading={
@@ -145,9 +148,10 @@ function DiscordPresenceRow() {
           />
         }
         value={on}
-        onChange={(discordRichPresence) => update({ discordRichPresence })}
+        onChange={(next) => update(discordCardChoice(next))}
       />
-      {usesAndroidMpv() && <DiscordLink enabled={on} />}
+      <DiscordAccountRow />
+      {usesAndroidMpv() && <DiscordLink enabled={on} offer={!signedIn} />}
       {on && (
         <>
           <ToggleRow
@@ -455,7 +459,8 @@ function DiscordPresenceRow() {
 
 type DiscordReply = { status: string; saved?: boolean; reason?: string };
 
-function DiscordLink({ enabled }: { enabled: boolean }) {
+/** This phone's own link, for people without a Harbor account and for links made before. */
+function DiscordLink({ enabled, offer }: { enabled: boolean; offer: boolean }) {
   const t = useT();
   const [state, setState] = useState("idle");
   const [saved, setSaved] = useState(false);
@@ -495,7 +500,7 @@ function DiscordLink({ enabled }: { enabled: boolean }) {
   }
   const connected = state === "ready" || state === "saved";
   const pending = state === "connecting";
-  if (!enabled && state === "idle") return null;
+  if (!saved && (!offer || (!enabled && state === "idle"))) return null;
   return (
     <div className="flex flex-wrap items-center gap-3 py-3">
       <span role="status" className="min-w-0 flex-1 text-sm text-ink-muted">
@@ -507,7 +512,7 @@ function DiscordLink({ enabled }: { enabled: boolean }) {
               ? "Discord"
               : `${t("Connection failed")}${state === "error" && reason ? ` (${reason})` : ""}`}
       </span>
-      {enabled && !pending && !connected && (
+      {offer && enabled && !pending && !connected && (
         <button
           type="button"
           className="min-h-11 rounded-full bg-ink px-4 text-sm font-semibold text-canvas"

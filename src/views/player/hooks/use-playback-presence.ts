@@ -22,6 +22,7 @@ import { meta as cinemetaMeta } from "@/lib/cinemeta";
 import { imdbEpisodeId } from "@/lib/episode-reviews";
 import { harborImdbEpisodes, harborImdbEpisodesCached } from "@/lib/providers/harbor-imdb";
 import { useSettings } from "@/lib/settings";
+import { useDiscordCardOn } from "@/lib/discord/account-link";
 import { tmdbFromImdbCached, tmdbIdFromImdb } from "@/lib/providers/tmdb/tmdb-imdb-resolve";
 import { effectiveTmdbLanguage } from "@/lib/providers/tmdb/tmdb-client";
 import { tmdbLiteMeta, tmdbMetadataOverview } from "@/lib/providers/tmdb/tmdb-lite";
@@ -51,6 +52,7 @@ export function usePlaybackPresence(params: {
 }) {
   const { src, snap, season, episode, liveGuideOpen } = params;
   const { settings } = useSettings();
+  const discordOn = useDiscordCardOn(settings);
   const posterVersion = useSyncExternalStore(
     subscribeSeasonPosters,
     seasonPosterVersion,
@@ -104,7 +106,7 @@ export function usePlaybackPresence(params: {
     undefined;
 
   // These lookups only fill the Discord card, so nothing is asked while it shows no title.
-  const cardOn = settings.discordRichPresence && !settings.discordHideTitle;
+  const cardOn = discordOn && !settings.discordHideTitle;
   const wantsDescription =
     cardOn &&
     (settings.discordShowDescription ||
@@ -239,7 +241,7 @@ export function usePlaybackPresence(params: {
   // one. Resolve it the same way the cards do so both agree.
   useEffect(() => {
     const id = src.meta.id ?? "";
-    const wanted = settings.discordRichPresence || settings.shareWatchPresence;
+    const wanted = discordOn || settings.shareWatchPresence;
     if (!wanted || !ANIME_META_ID.test(id)) {
       setPreferredTitle(null);
       return;
@@ -255,12 +257,7 @@ export function usePlaybackPresence(params: {
     return () => {
       cancelled = true;
     };
-  }, [
-    src.meta.id,
-    settings.animeTitleLanguage,
-    settings.discordRichPresence,
-    settings.shareWatchPresence,
-  ]);
+  }, [src.meta.id, settings.animeTitleLanguage, discordOn, settings.shareWatchPresence]);
 
   // Playing straight from Home can carry an episode without its description. Ask the
   // cached metadata for that episode's overview so the second Discord line still fills.

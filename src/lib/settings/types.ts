@@ -350,6 +350,8 @@ export type Settings = {
   togetherDropPolicy: "keep-playing" | "auto" | "always";
   togetherChatHistoryOpen: boolean;
   discordRichPresence: boolean;
+  /** Switched off by hand, so a linked Discord account does not switch the card on. */
+  discordPresenceOff: boolean;
   discordHideTitle: boolean;
   discordShowWhenPaused: boolean;
   discordShowWhenBrowsing: boolean;

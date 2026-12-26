@@ -86,6 +86,8 @@ mod cf_solver;
 mod source_challenge;
 #[cfg(desktop)]
 mod desktop_notify;
+#[cfg(any(desktop, feature = "phone"))]
+mod discord_gateway;
 #[cfg(desktop)]
 mod discord_rp;
 #[cfg(desktop)]
@@ -2372,6 +2374,8 @@ pub fn run(make_context: fn() -> tauri::Context<tauri::Wry>) {
             gamepad::gamepad_set_enabled,
             gamepad::gamepad_set_background_input,
             discord_rp::discord_set_enabled,
+            discord_rp::discord_set_account,
+            discord_rp::discord_account_refused,
             cast::cast_discover,
             harbor_lan::harbor_lan_identity,
             harbor_lan::harbor_lan_advertise,

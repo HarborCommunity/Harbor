@@ -957,6 +957,16 @@ const settingsRefinements: Record<string, string> = {
   "Open the layout editor over the video, without leaving playback.":
     "प्लेबैक छोड़े बिना वीडियो के ऊपर लेआउट एडिटर खोलता है।",
   Example: "उदाहरण",
+  "Sign in to your Harbor account to link Discord once for all your devices.":
+    "अपने सभी डिवाइस के लिए Discord को एक बार लिंक करने के लिए अपने Harbor खाते में साइन इन करें।",
+  "Approve Harbor on the Discord page that opened. If it asks for a code, enter this one:":
+    "खुले हुए Discord पेज पर Harbor को अनुमति दें। अगर कोड माँगा जाए, तो यह डालें:",
+  "Discord didn't link. Try again.": "Discord लिंक नहीं हुआ। फिर से कोशिश करें।",
+  "Link Discord once and it works on every device signed in to your Harbor account. Harbor's server keeps the permission, encrypted, until you unlink.":
+    "Discord को एक बार लिंक करें और यह आपके Harbor खाते में साइन इन किए हर डिवाइस पर काम करेगा। लिंक हटाने तक Harbor का सर्वर इस अनुमति को एन्क्रिप्ट करके रखता है।",
+  "Open Discord": "Discord खोलें",
+  "Scan this with your phone, or open the address and enter the code.":
+    "इसे अपने फ़ोन से स्कैन करें, या पता खोलकर कोड डालें।",
 };
 
 export default settingsRefinements;

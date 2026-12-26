@@ -242,8 +242,8 @@ const catalogDF: Record<string, string> = {
     "Simkl से आज की ट्रेंडिंग फ़िल्में, TV शो और ऐनिमे दिखाएँ।",
   "Display upcoming episodes from your watching and plan-to-watch lists.":
     "अपनी ‘देख रहे हैं’ और ‘देखने की योजना’ सूचियों से आने वाले एपिसोड दिखाएँ।",
-  "Display what you are watching on your Discord profile, with the show poster and a live progress bar. Requires the Discord desktop app to be running.":
-    "अपने Discord प्रोफ़ाइल पर दिखाएँ कि आप क्या देख रहे हैं, साथ में शो का पोस्टर और लाइव प्रगति बार भी। इसके लिए Discord डेस्कटॉप ऐप का चलना ज़रूरी है।",
+  "Display what you are watching on your Discord profile, with the show poster and a live progress bar. Needs the Discord app open on this computer, or a linked Discord account.":
+    "अपने Discord प्रोफ़ाइल पर दिखाएँ कि आप क्या देख रहे हैं, साथ में शो का पोस्टर और लाइव प्रगति बार भी। इसके लिए इस कंप्यूटर पर Discord ऐप खुला होना चाहिए या Discord खाता लिंक होना चाहिए।",
   "Display your Watching, Plan to Watch, Up Next, and Trending rows on the home screen.":
     "होम स्क्रीन पर ‘देख रहे हैं’, ‘देखने की योजना’, ‘अगला’ और ‘ट्रेंडिंग’ पंक्तियाँ दिखाएँ।",
   "Displays the resolution, HDR format and audio (e.g. 4K · Dolby Vision · TrueHD 7.1) under the movie or episode title while playing. Off by default.":

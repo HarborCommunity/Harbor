@@ -269,6 +269,7 @@ export const DEFAULT: Settings = {
   togetherDropPolicy: "keep-playing",
   togetherChatHistoryOpen: false,
   discordRichPresence: false,
+  discordPresenceOff: false,
   discordHideTitle: false,
   discordShowWhenPaused: true,
   discordShowWhenBrowsing: true,

@@ -27,6 +27,7 @@ import {
 } from "./bp-settings-catalog";
 import { useBpSettingsWriter } from "./bp-settings-commit";
 import { BpSyncRows } from "./bp-sync-rows";
+import { BpDiscordRows } from "./bp-discord-rows";
 import { BpNativePicture } from "./bp-native-picture";
 import { BpSettingsPane } from "./bp-settings-pane";
 import {
@@ -168,6 +169,8 @@ export function BpSettings({ opened }: { opened?: "connect" }) {
           <DevicePanel bigPicture />
         ) : cat === "sync" ? (
           <BpSyncRows />
+        ) : cat === "discord" ? (
+          <BpDiscordRows />
         ) : cat === "updates" ? (
           <BpActionRow
             index={0}

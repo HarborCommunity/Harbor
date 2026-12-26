@@ -534,8 +534,8 @@ const settings: Record<string, string> = {
   "Display Simkl Community Ratings": "Mostrar calificaciones de la comunidad de Simkl",
   "Display the live progress bar showing how far into the title you are.":
     "Mostrar la barra de progreso en vivo que indica cuánto has avanzado en el título.",
-  "Display what you are watching on your Discord profile, with the show poster and a live progress bar. Requires the Discord desktop app to be running.":
-    "Mostrar lo que estás viendo en tu perfil de Discord, con el póster de la serie y una barra de progreso en vivo. Requiere que la aplicación de escritorio de Discord esté en ejecución.",
+  "Display what you are watching on your Discord profile, with the show poster and a live progress bar. Needs the Discord app open on this computer, or a linked Discord account.":
+    "Mostrar lo que estás viendo en tu perfil de Discord, con el póster de la serie y una barra de progreso en vivo. Necesita la aplicación de Discord abierta en este ordenador o una cuenta de Discord vinculada.",
   "Distance from bottom": "Distancia desde la parte inferior",
   "Documentation: run your own relay": "Documentación: ejecuta tu propio relay",
   "Done.": "Listo.",

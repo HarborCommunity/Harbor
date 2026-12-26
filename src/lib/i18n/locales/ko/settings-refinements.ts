@@ -973,6 +973,16 @@ const settingsRefinements: Record<string, string> = {
   "Open the layout editor over the video, without leaving playback.":
     "재생을 멈추지 않고 영상 위에서 레이아웃 편집기를 엽니다.",
   Example: "예시",
+  "Sign in to your Harbor account to link Discord once for all your devices.":
+    "Harbor 계정에 로그인하면 Discord를 한 번만 연결해 모든 기기에서 사용할 수 있습니다.",
+  "Approve Harbor on the Discord page that opened. If it asks for a code, enter this one:":
+    "열린 Discord 페이지에서 Harbor를 허용하세요. 코드를 요청하면 다음을 입력하세요:",
+  "Discord didn't link. Try again.": "Discord를 연결하지 못했습니다. 다시 시도하세요.",
+  "Link Discord once and it works on every device signed in to your Harbor account. Harbor's server keeps the permission, encrypted, until you unlink.":
+    "Discord를 한 번 연결하면 Harbor 계정에 로그인된 모든 기기에서 작동합니다. 연결을 해제할 때까지 Harbor 서버가 권한을 암호화하여 보관합니다.",
+  "Open Discord": "Discord 열기",
+  "Scan this with your phone, or open the address and enter the code.":
+    "휴대폰으로 스캔하거나 주소를 열고 코드를 입력하세요.",
 };
 
 export default settingsRefinements;

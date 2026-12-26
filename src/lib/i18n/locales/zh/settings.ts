@@ -166,8 +166,8 @@ const settings: Record<string, string> = {
   "Bar color": "进度条颜色",
   "Rounded square in the same color.": "相同颜色的圆角方块。",
   "Probes the server's settings endpoint from this device.": "从此设备探测服务器的设置端点。",
-  "Display what you are watching on your Discord profile, with the show poster and a live progress bar. Requires the Discord desktop app to be running.":
-    "在 Discord 个人资料中显示你正在观看的内容，并附带节目海报和实时进度条。需要运行 Discord 桌面应用。",
+  "Display what you are watching on your Discord profile, with the show poster and a live progress bar. Needs the Discord app open on this computer, or a linked Discord account.":
+    "在 Discord 个人资料中显示你正在观看的内容，并附带节目海报和实时进度条。需要在这台电脑上打开 Discord 应用，或已关联 Discord 账号。",
   "Punchier color": "更鲜艳的色彩",
   "Color & HDR": "色彩与 HDR",
   "in Harbor settings.": "Harbor 设置中。",
