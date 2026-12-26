@@ -51,6 +51,7 @@ export type BpStreamsProps = {
   queueItemId?: string;
   continuation?: PlaybackContinuation;
   intent?: "play" | "download";
+  startPositionMs?: number;
   onClose: () => void;
   onPick?: (stream: ScoredStream) => void | Promise<void>;
   currentUrl?: string;
@@ -132,6 +133,7 @@ export function BpStreams({
   queueItemId,
   continuation,
   intent,
+  startPositionMs,
   onClose,
   onPick,
   currentUrl,
@@ -164,6 +166,7 @@ export function BpStreams({
     queueItemId,
     continuation,
     intent,
+    startPositionMs,
     onPick,
   });
   usePlayRemoteMatch(pick.match, play.play);

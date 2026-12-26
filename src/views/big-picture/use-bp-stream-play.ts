@@ -63,10 +63,12 @@ export function useBpStreamPlay(params: {
   queueItemId?: string;
   continuation?: PlaybackContinuation;
   intent?: "play" | "download";
+  /** Where the source before this one stood. */
+  startPositionMs?: number;
   onPick?: (s: ScoredStream) => void | Promise<void>;
 }): BpStreamPlay {
   const { meta, episode, s, autoPlay, resume, remote, intent, onPick } = params;
-  const { attempt, queueItemId, continuation } = params;
+  const { attempt, queueItemId, continuation, startPositionMs } = params;
   const { settings, update } = useSettings();
   const { openPlayer } = useView();
   const kid = useActiveKid();
@@ -163,12 +165,13 @@ export function useBpStreamPlay(params: {
     expectedTitles: s.animeTitles,
     isAnime: s.isAnimeRequest,
     filterDisabled: s.filterDisabled,
-    lastResort: !!autoPlay && s.done,
+    lastResort: !!autoPlay && s.done && (attempt ?? 0) === 0,
   });
 
   const openPlayerGated = useCallback(
     (src: PlayerSrc) => {
       src = startAsRequested(src, remote);
+      if (startPositionMs !== undefined) src = { ...src, startPositionMs };
       const applicable =
         settings.subtitlePreselect &&
         !inSession &&
@@ -183,7 +186,7 @@ export function useBpStreamPlay(params: {
       setResolving(null);
       setPreselect(src);
     },
-    [settings.subtitlePreselect, inSession, openPlayer, remote],
+    [settings.subtitlePreselect, inSession, openPlayer, remote, startPositionMs],
   );
 
   const keepSeasonLock = useCallback(

@@ -153,6 +153,7 @@ type BpSourcesTarget = {
   queueItemId?: string;
   continuation?: PlaybackContinuation;
   intent?: "play" | "download";
+  startPositionMs?: number;
   revision: number | string;
 };
 
@@ -258,6 +259,7 @@ function BigPictureBody({ state }: { state: ReturnType<typeof useBigPicture> }) 
             queueItemId: ownPicker.queueItemId,
             continuation: ownPicker.continuation,
             intent: ownPicker.intent,
+            startPositionMs: ownPicker.startPositionMs,
             revision: `picker-${ownPicker.pickerRevision}`,
           }
         : opened,
@@ -697,6 +699,7 @@ function BigPictureBody({ state }: { state: ReturnType<typeof useBigPicture> }) 
                 queueItemId={sources.queueItemId}
                 continuation={sources.continuation}
                 intent={sources.intent}
+                startPositionMs={sources.startPositionMs}
                 onClose={closeSources}
               />
             </Suspense>
