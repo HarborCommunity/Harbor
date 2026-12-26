@@ -118,12 +118,30 @@ async function syncPart(scope: Scope, kind: Switch, unlink: (id: string) => void
     if (!Array.isArray(kind === "paid" ? result.profiles : result.sessions)) return;
     show(result.on);
     const on = result.on;
-    const other =
-      kind === "signIns" && on
-        ? await postSecret<{ on: boolean; sessions: TrackerRow[] }>(scope, "trackers", "read", {})
-        : null;
-    if (!scope.current() || other?.on === false) return;
-    const rows = other?.sessions ?? [];
+    let trackerFailure: SecretRequestError | undefined;
+    let rows: TrackerRow[] = [];
+    if (kind === "signIns" && on) {
+      try {
+        const other = await postSecret<{ on: boolean; sessions: TrackerRow[] }>(
+          scope,
+          "trackers",
+          "read",
+          {},
+        );
+        if (!other.on || !scope.current()) return;
+        rows = other.sessions;
+      } catch (error) {
+        // Stremio already confirmed consent. Retry a transient tracker failure without
+        // treating an unread tracker list as an empty account.
+        if (
+          !(error instanceof SecretRequestError) ||
+          (error.status !== 0 && error.status !== 429 && error.status < 500)
+        )
+          throw error;
+        if (!scope.current()) return;
+        trackerFailure = error;
+      }
+    }
     const removed = new Set(tombstones().map((p) => p.syncId));
     for (const { profile } of result.sessions ?? result.profiles ?? []) {
       if (removed.has(profile)) await postSecret(scope, store, "remove", { profile });
@@ -147,6 +165,7 @@ async function syncPart(scope: Scope, kind: Switch, unlink: (id: string) => void
         jobs.push(
           syncStremio(person, id, profile, !!shareStremioWith, session, on, () => unlink(id)),
         );
+        if (trackerFailure) continue;
         for (const service of trackers) {
           const remote = rows.find((r) => r.profile === profile && r.service === service);
           jobs.push(syncTracker(person, id, profile, service, remote, on));
@@ -154,6 +173,7 @@ async function syncPart(scope: Scope, kind: Switch, unlink: (id: string) => void
       }
     }
     const settled = await Promise.allSettled(jobs);
+    if (trackerFailure) throw trackerFailure;
     for (const result of settled) if (result.status === "rejected") throw result.reason;
   } catch (error) {
     if (error instanceof SecretRequestError && error.status === 404 && scope.current()) {

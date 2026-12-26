@@ -2,6 +2,31 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { grant, home, paid, pull, secret, tick, user } from "./helpers/account-secret-device.ts";
 
+test("a tracker outage does not strand Stremio or touch the unread tracker sessions", async (t) => {
+  const { pc, tv, log } = home(t);
+  tv.state.trackerReadStatus = 503;
+  pc.signIn("one-key");
+  pc.stores.trakt.setSession(grant("trakt"));
+  await tick();
+  await pull();
+  assert.equal(tv.sync.useStremioSessionRestore(), "restored");
+  assert.equal(tv.local[tv.main]?.authKey, "one-key");
+  assert.equal(tv.stores.trakt.getSession(), null);
+  assert.equal(log.filter((r) => r.group === "trackers" && r.action === "save").length, 1);
+  tv.state.trackerReadStatus = 0;
+  await tick();
+  assert.deepEqual(tv.stores.trakt.getSession(), pc.stores.trakt.getSession());
+});
+
+test("a rejected tracker authorization stops the sign-in restore", async (t) => {
+  const { pc, tv } = home(t);
+  tv.state.trackerReadStatus = 401;
+  pc.signIn("one-key");
+  await tick();
+  await pull();
+  assert.ok(!tv.local[tv.main]);
+});
+
 test("fresh TV, other profiles, local sign-out, explicit sign-in and a shared profile", async (t) => {
   const { pc, tv, log } = home(t);
   pc.signIn("one-key");
