@@ -21,6 +21,15 @@ rpm -qpR "$rpm" | grep -F 'libwebkit2gtk-4.1.so.0'
 mkdir "$work/check"
 rpm2cpio "$rpm" | (cd "$work/check" && cpio -id --quiet)
 cmp "$work/payload/usr/bin/harbor" "$work/check/usr/bin/harbor"
+if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+  docker run --rm -v "$PWD/dist:/packages:ro" fedora:44 bash -ec '
+    dnf -y --setopt=install_weak_deps=False install /packages/*.rpm
+    ldd /usr/bin/harbor > /tmp/harbor-libs
+    if grep "not found" /tmp/harbor-libs; then exit 1; fi
+    test -x /usr/lib/Harbor/resources/capstan/runtime/bin/java
+    command -v ffmpeg ffprobe yt-dlp
+  '
+fi
 
 # Keep the source build's permissions and native dependencies. The release
 # already includes the sidecars, so it needs neither Rust nor Node in the SDK.

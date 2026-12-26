@@ -1,5 +1,7 @@
 %global debug_package %{nil}
 %global __os_install_post %{nil}
+# The bundled JRE has private executables with no distro debug packages.
+%global _build_id_links none
 # Capstan's private JRE must not advertise JVM libraries to system packages.
 %global __provides_exclude_from ^/usr/lib/Harbor/.*
 %global __requires_exclude_from ^/usr/lib/Harbor/.*
