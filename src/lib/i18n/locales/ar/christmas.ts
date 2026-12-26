@@ -30,7 +30,7 @@ const christmas: Record<string, string> = {
   "christmas.festival.place3": "سميرينسبورغ",
   "christmas.festival.place4": "أقصى الشمال",
   "christmas.festival.place5": "لندن",
-  "christmas.title": "الشتاء",
+  "christmas.title": "ديسمبر",
   "christmas.tagline": "أفلام ومسلسلات لأدفأ ليالي السنة.",
   "christmas.cta.description": "أفلام ومسلسلات لليالٍ دافئة.",
   "christmas.enter": "تفضل بالدخول",
