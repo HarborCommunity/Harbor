@@ -992,7 +992,7 @@ export function DeviceRoot() {
         if (!e.repeat) document.activeElement.click();
         return;
       }
-      if (!e.key.startsWith("Arrow")) return;
+      if (typeof e.key !== "string" || !e.key.startsWith("Arrow")) return;
       if (
         document.activeElement instanceof HTMLInputElement &&
         (e.key === "ArrowLeft" || e.key === "ArrowRight")

@@ -1940,6 +1940,42 @@ html[data-harbor-phone-layout] [data-onboarding-content] {
 html[data-harbor-phone-layout] [data-onboarding-content] > div {
   margin-block: auto;
 }
+html[data-harbor-phone-layout] [data-welcome-features] {
+  order: 1;
+}
+html[data-harbor-phone-layout] [data-welcome-sign-in] {
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+}
+html[data-harbor-phone-layout] [data-welcome-sign-in] svg {
+  color: var(--color-accent);
+}
+/* When the keyboard resizes the WebView, scroll the entire account dialog.
+   A second scroll region around the fields can shrink to one line. */
+html[data-harbor-phone-layout] [data-account-dialog] > * {
+  flex-shrink: 0;
+}
+html[data-harbor-phone-layout] [data-account-dialog] [data-account-fields] {
+  flex: none;
+  overflow: visible;
+}
+@media (max-height: 640px) {
+  html[data-harbor-phone-layout] [data-account-dialog] > :first-child {
+    padding-top: 4px;
+  }
+  html[data-harbor-phone-layout]
+    [data-account-dialog]
+    :is(.harbor-social-cover, [data-account-intro]) {
+    display: none;
+  }
+  html[data-harbor-phone-layout] [data-account-dialog] [data-account-fields] {
+    padding: 8px 16px 12px;
+    gap: 8px;
+  }
+  html[data-harbor-phone-layout] [data-account-dialog] [data-account-fields] form {
+    gap: 8px;
+  }
+}
 html[data-harbor-phone-layout] [data-onboarding-content] :is(input, select, div) {
   min-width: 0;
 }
