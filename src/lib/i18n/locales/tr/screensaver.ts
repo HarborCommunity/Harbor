@@ -12,7 +12,6 @@ const screensaver: Record<string, string> = {
   "Change interval": "Değiştirme aralığı",
   "Static (no rotation)": "Sabit (geçiş yok)",
   "Media unavailable": "Medya kullanılamıyor",
-  Shuffle: "Karıştır",
   "Use as screensaver": "Ekran koruyucu olarak kullan",
 };
 export default screensaver;

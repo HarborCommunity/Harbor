@@ -19,13 +19,6 @@ export default {
   "music.hero.startTitle": "Источники подключены. Нажмите «Воспроизвести».",
   "music.hero.startBody":
     "Вся музыка ниже — из подключённых источников. Включите что-нибудь, и Harbor начнёт составлять подборки на основе того, что вы слушаете.",
-  "Award Winning": "Лауреаты премий",
-  "Best Picture winners": "Победители в номинации «Лучший фильм»",
-  "Critically acclaimed, all time": "Выбор критиков за все годы",
-  "Documentaries Worth Your Night": "Документальные фильмы на вечер",
-  "Highly rated, real life": "Реальные истории с высокими оценками",
-  "Recently Released": "Недавние премьеры",
-  "Last 90 days": "За последние 90 дней",
   "On the rise right now": "Сейчас набирают популярность",
   "Highest community stars": "Самые высокие оценки сообщества",
   "Newest manifests": "Новые манифесты",
@@ -583,13 +576,8 @@ export default {
   "This Continue Watching entry is no longer available.":
     "Эта запись в разделе «Продолжить просмотр» больше недоступна.",
   "This episode has not aired yet.": "Эта серия ещё не вышла.",
-  "The National Film Registry": "Национальный реестр фильмов США",
   "New to the National Film Registry": "Новое в Национальном реестре фильмов США",
   "Library of Congress": "Библиотека Конгресса США",
-  "Every December the Library of Congress selects twenty-five films as culturally, historically or aesthetically significant, and preserves them. Each entry carries the Library's own note on why the film was chosen.":
-    "Каждый декабрь Библиотека Конгресса США отбирает для сохранения 25 фильмов, имеющих культурную, историческую или эстетическую ценность. К каждому фильму прилагается пояснение библиотеки о причинах выбора.",
-  "The films the Library of Congress added in its most recent December selection.":
-    "Фильмы, которые Библиотека Конгресса США включила в реестр по итогам последнего декабрьского отбора.",
   "Top Ten Films": "Десять лучших фильмов",
   "Golden Leopard": "Золотой леопард",
   "Best Feature Film": "Лучший полнометражный фильм",
@@ -664,7 +652,6 @@ export default {
   "music.artwork.failed": "Не удалось скачать обложку.",
   "music.video.unavailable": "Для этого трека нет видео.",
   Screenplay: "Сценарий",
-  Sound: "Звук",
   "Choose a PNG, JPG, WebP, or GIF image.": "Выберите изображение PNG, JPG, WebP или GIF.",
   "Choose an image smaller than 8 MB.": "Выберите изображение размером менее 8 МБ.",
   "That image is too large or could not be read.":
@@ -736,9 +723,6 @@ export default {
   "Another one!": "Ещё один факт!",
   "Authenticated - {device}": "Вход выполнен — {device}",
   "Authors (comma-separated)": "Авторы (через запятую)",
-  "Auto-play peer-to-peer sources from now on":
-    "Всегда автоматически воспроизводить контент из P2P-источников",
-  "Back to sources": "Назад к источникам",
   "Bigger numbers!": "Числа побольше!",
   "Bubble {n}": "Пузырёк {n}",
   "Cancel pairing": "Отменить сопряжение",
@@ -805,7 +789,6 @@ export default {
   "Pop the bubbles in order! Find number {n}": "Лопайте пузырьки по порядку! Найдите число {n}",
   "Processing cover…": "Обработка обложки…",
   "Publication year": "Год издания",
-  "Quality labels come from addons": "Сведения о качестве предоставляют дополнения",
   "Refresh status": "Обновить статус",
   "Reset PDF zoom": "Сбросить масштаб PDF",
   "Reset edits": "Сбросить изменения",
@@ -823,11 +806,9 @@ export default {
   "Start pairing mode": "Включить режим сопряжения",
   "Starting / local API unavailable": "Запуск / локальный API недоступен",
   "Stop Soloist": "Остановить Soloist",
-  "Stream via P2P": "Смотреть через P2P",
   "Stremio hits the same wall when this happens. Real-Debrid, TorBox, AllDebrid and Premiumize all have brief outages where they stop returning links. Wait a few minutes and try again, or check the service's status page.":
     "В таких случаях у Stremio возникает та же проблема. У Real-Debrid, TorBox, AllDebrid и Premiumize бывают кратковременные сбои, во время которых сервисы перестают выдавать ссылки. Повторите попытку через несколько минут или проверьте состояние сервиса на его странице статуса.",
   "Switch Spotify playback output": "Сменить устройство вывода Spotify",
-  "Switch quality": "Сменить качество",
   "Switch to this device": "Переключиться на это устройство",
   "Switching to local playback may pause music on the selected Spotify Connect device. Continue?":
     "При переключении на это устройство музыка на выбранном устройстве Spotify Connect может приостановиться. Продолжить?",
@@ -836,8 +817,6 @@ export default {
     "Изменения коснутся только локальной библиотеки Harbor. Исходный файл PDF или EPUB останется без изменений.",
   "This list may be private, unlisted, or no longer shared by its maker.":
     "Возможно, список закрыт, доступен только по ссылке или автор больше им не делится.",
-  "Torrents are disabled in settings. Uncached streams will not play unless they come from a debrid service or a direct link.":
-    "Торренты отключены в настройках. Потоки без кэша можно воспроизводить только через дебрид-сервис или по прямой ссылке.",
   Unfavorite: "Убрать из избранного",
   "Use original cover": "Вернуть исходную обложку",
   Wildcard: "Любой жанр",
@@ -864,21 +843,7 @@ export default {
   "{year} ceremony · {title}": "Церемония {year} года · {title}",
   "Show all sources": "Показать все источники",
   "{language} only": "Только {language}",
-  "Show {language} only": "Показать только {language}",
-  "Connect TorBox": "Подключить TorBox",
-  "TorBox cloud": "Облако TorBox",
-  "{n} playable files": "Файлов для воспроизведения: {n}",
-  "{n} completed downloads": "Завершённых загрузок: {n}",
   "Refresh TorBox cloud": "Обновить облако TorBox",
-  "Search files": "Поиск файлов",
-  "Search cloud downloads": "Поиск загрузок в облаке",
-  "Loading TorBox cloud…": "Загрузка облака TorBox…",
-  "No playable video files in this download.":
-    "В этой загрузке нет видеофайлов, которые можно воспроизвести.",
-  "No completed downloads found.": "Завершённых загрузок не найдено.",
-  "{n} videos": "{n} видео",
-  "Add your TorBox API key in Streaming Sources to browse and play your cloud files here.":
-    "Добавьте API-ключ TorBox в разделе «Источники потоков», чтобы здесь можно было просматривать и воспроизводить файлы из облака.",
   "Add a friend before sending an invitation.":
     "Чтобы отправить приглашение, сначала добавьте друга.",
   "Check your email and password and try again.":

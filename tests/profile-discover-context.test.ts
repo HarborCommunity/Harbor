@@ -30,7 +30,11 @@ function componentLoader(extra: Record<string, unknown> = {}) {
     "lucide-react": lucide,
     "@/lib/context-menu": contextMenu,
     "@/lib/chosen": chosenParts,
-    "@/lib/i18n": { useT: () => (key: string) => key },
+    "@/lib/i18n": {
+      useT: () => (key: string) => key,
+      useUiLanguage: () => "en",
+      isRtl: () => false,
+    },
     "@/components/poster": {
       Poster: ({ src }: { src?: string }) => React.createElement("img", { src, alt: "Poster" }),
     },

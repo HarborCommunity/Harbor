@@ -12,7 +12,6 @@ const screensaver: Record<string, string> = {
   "Change interval": "Khoảng thời gian chuyển đổi",
   "Static (no rotation)": "Cố định (không chuyển ảnh)",
   "Media unavailable": "Không có phương tiện",
-  Shuffle: "Ngẫu nhiên",
   "Use as screensaver": "Dùng làm trình bảo vệ màn hình",
 };
 export default screensaver;

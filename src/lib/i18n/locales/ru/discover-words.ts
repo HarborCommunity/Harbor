@@ -1,12 +1,10 @@
 const discoverWords: Record<string, string> = {
   "Hide watched movies": "Скрыть просмотренные фильмы",
-  "Checking watched movies...": "Проверяем просмотренные фильмы...",
   "No unwatched titles available": "Нет непросмотренных фильмов",
   "No titles available": "Нет доступных фильмов",
   "Browse by Country": "Обзор по странам",
   "The canon": "Золотой фонд кино",
   "The National Film Registry": "Национальный реестр фильмов США",
-  "New to the National Film Registry": "Новое в Национальном реестре фильмов",
   "Award Winning": "Обладатели наград",
   "Best Picture winners": "Лауреаты «Оскара» за лучший фильм",
   "Documentaries Worth Your Night": "Документальное кино на вечер",

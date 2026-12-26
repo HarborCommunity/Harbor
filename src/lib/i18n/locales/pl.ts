@@ -161,7 +161,6 @@ const pl: Record<string, string> = {
   Translations: "Tłumaczenia",
   "Translating…": "Tłumaczenie…",
   "Showing {lang}": "Wyświetlanie: {lang}",
-  "Show all": "Pokaż wszystkie",
   "games.download.speed.title": "Prędkość pobierania",
   "games.download.speed.note":
     "Wspólna dla pobrań bezpośrednich i torrentów tego profilu. Osobny limit torrenta może być niższy.",

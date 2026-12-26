@@ -15,7 +15,7 @@ import {
 } from "@/lib/feed/skipped";
 import { getDownvotedIds, getUpvotedIds } from "@/lib/feed/preferences";
 import { useSettings } from "@/lib/settings";
-import { useT } from "@/lib/i18n";
+import { isRtl, useT, useUiLanguage } from "@/lib/i18n";
 
 const LOW_WATER_MARK = 6;
 
@@ -25,6 +25,7 @@ type LeaveAnim = "skip" | "block" | "back" | null;
 
 export function QueueView() {
   const t = useT();
+  const rtl = isRtl(useUiLanguage());
   const { settings } = useSettings();
   const [pool, setPool] = useState<FeedItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -178,17 +179,17 @@ export function QueueView() {
       if (!rootRef.current || rootRef.current.offsetParent === null) return;
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA") return;
-      if (e.key === "ArrowRight") {
+      if (e.key === (rtl ? "ArrowLeft" : "ArrowRight")) {
         e.preventDefault();
         onNext();
-      } else if (e.key === "ArrowLeft") {
+      } else if (e.key === (rtl ? "ArrowRight" : "ArrowLeft")) {
         e.preventDefault();
         onPrev();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onNext, onPrev]);
+  }, [onNext, onPrev, rtl]);
 
   return (
     <main ref={rootRef} className="harbor-queue-page min-w-0 flex-1 overflow-hidden pb-12 pt-20">

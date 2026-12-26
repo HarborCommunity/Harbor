@@ -5,7 +5,6 @@ const reviewAlerts: Record<string, string> = {
   "Hide review": "إخفاء المراجعة",
   "View review and reply": "عرض المراجعة والرد",
   "View review": "عرض المراجعة",
-  "Show spoiler": "إظهار الحرق",
   "commented on your review": "علّق على مراجعتك",
   "liked your review": "أُعجب بمراجعتك",
   "{actor} commented on your review of {title}": "علّق {actor} على مراجعتك لـ {title}",

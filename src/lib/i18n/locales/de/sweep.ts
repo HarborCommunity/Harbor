@@ -68,7 +68,6 @@ const sweep: Record<string, string> = {
     "Ein von uns betriebener Relay-Dienst. Keine Einrichtung erforderlich, und er bleibt automatisch aktuell.",
   "A starting point for the dials. Hover one to see what it changes.":
     "Ein Ausgangspunkt für die Regler. Fahre mit der Maus über einen Regler, um zu sehen, was er verändert.",
-  "A to Z": "A bis Z",
   "A trained luma doubler that is cheap enough to leave on. Excellent on anime and flat-shaded sources. Pick a radius, larger is sharper and heavier.":
     "Ein trainierter Luma-Verdoppler, der sparsam genug für den Dauerbetrieb ist. Hervorragend bei Anime und Quellen mit flächigen Farben. Wähle einen Radius. Größer bedeutet schärfer, aber rechenintensiver.",
   "AMC+": "AMC+",
@@ -123,8 +122,6 @@ const sweep: Record<string, string> = {
   "All times": "Alle Zeiten",
   "All video": "Alle Videos",
   "All-time bests": "Die Besten aller Zeiten",
-  "Linking your Discord account also joins you to Harbor's Discord server, so the bot can send your Backup keys privately.":
-    "Linking your Discord account also joins you to Harbor's Discord server, so the bot can send your Backup keys privately.",
   "Always re-encode when casting": "Beim Casten immer neu codieren",
   "Always stream P2P": "Immer über P2P streamen",
   Amber: "Bernstein",
@@ -812,7 +809,6 @@ const sweep: Record<string, string> = {
     "Mediathek, Wiedergabefortschritt und Add-ons werden synchronisiert.",
   "Lifestyle & Reality": "Lifestyle und Reality-TV",
   "Lightest, for weaker cards.": "Am ressourcenschonendsten, für schwächere Grafikkarten.",
-  "Link Discord": "Discord verknüpfen",
   "Link a title": "Titel verknüpfen",
   "Linked as {username}": "Als {username} verknüpft",
   "Linked to your Harbor account.": "Mit deinem Harbor-Konto verknüpft.",
@@ -1417,7 +1413,6 @@ const sweep: Record<string, string> = {
   "Stream ranking": "Stream-Rangfolge",
   "Stream this via peer-to-peer?": "Über P2P streamen?",
   "Streaming catalogs (Netflix, Disney+, etc.)": "Streaming-Kataloge (Netflix, Disney+ usw.)",
-  "Streaming server": "Streamingserver",
   "Streaming services on the TV": "Streamingdienste auf dem Fernseher",
   "Stremio account (email / sign out)": "Stremio-Konto (E-Mail / abmelden)",
   "Stremio did not accept that email and password.":
@@ -1573,7 +1568,6 @@ const sweep: Record<string, string> = {
   "This file restores its {n} saved entries and replaces only those parts of your setup. Anything it does not contain stays exactly as it is.":
     "Diese Datei stellt ihre {n} gespeicherten Einträge wieder her und ersetzt nur diese Teile deiner Einrichtung. Alles, was sie nicht enthält, bleibt exakt unverändert.",
   "This is how a subtitle will look.": "So wird ein Untertitel aussehen.",
-  "This is how your subtitles will look.": "So werden deine Untertitel aussehen.",
   "This is the only way back into your account if you forget your password. It is shown once.":
     "Nur so kannst du wieder auf dein Konto zugreifen, wenn du dein Passwort vergisst. Der Schlüssel wird nur einmal angezeigt.",
   "This opens Harbor to devices on your Wi-Fi. You can turn it off again in Settings.":
@@ -1655,7 +1649,6 @@ const sweep: Record<string, string> = {
   Underline: "Unterstreichen",
   "Unfavorite {channel}": "{channel} aus Favoriten entfernen",
   Unlimited: "Unbegrenzt",
-  Unlink: "Verknüpfung aufheben",
   Unreachable: "Nicht erreichbar",
   "Unsaved changes to your layout, time format and volume style.":
     "Ungespeicherte Änderungen an Layout, Zeitformat und Lautstärkedarstellung.",
@@ -1664,7 +1657,6 @@ const sweep: Record<string, string> = {
   Unverified: "Nicht verifiziert",
   "Upcoming episodes and movies from your Simkl watching and plan-to-watch lists":
     "Bevorstehende Folgen und Filme aus deinen Simkl-Listen „Wird angesehen“ und „Demnächst ansehen“",
-  "Update all": "Alle aktualisieren",
   "Updates & backup": "Updates & Sicherung",
   "Updates & rollback": "Updates und Rollback",
   "Updating…": "Wird aktualisiert…",

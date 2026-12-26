@@ -273,7 +273,6 @@ const catalog02: Record<string, string> = {
   "Can post, moderate and invite": "게시, 관리 및 초대 가능",
   "Can't decide?": "결정하기 어렵나요?",
   Canada: "캐나다",
-  Cancel: "취소",
   "Cancel Edge TTS generation": "Edge TTS 생성 취소",
   "Cancel audio generation": "오디오 생성 취소",
   "Cancel autoplay": "자동 재생 취소",
@@ -401,7 +400,6 @@ const catalog02: Record<string, string> = {
   "Checking {n} items…#one": "항목 {n}개 확인 중…",
   "Checking {total} episodes for sources.": "{total}개 에피소드의 소스를 확인하는 중입니다.",
   "Checking...": "확인 중...",
-  "Checking…": "확인 중…",
   "Checks that this network can reach trackers and peers.":
     "이 네트워크에서 트래커와 피어에 연결할 수 있는지 확인합니다.",
   "Childhood cancer research and treatment. Families are never billed for care, travel, housing, or food.":
@@ -577,7 +575,6 @@ const catalog02: Record<string, string> = {
   "Clock format": "시간 형식",
   "Clock size": "시계 크기",
   "Clock style": "시계 스타일",
-  Close: "닫기",
   "Close Harbor?": "Harbor를 닫으시겠습니까?",
   "Close Manga selection": "만화 선택 닫기",
   "Close cell": "셀 닫기",

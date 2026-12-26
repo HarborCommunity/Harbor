@@ -134,7 +134,6 @@ const misc: Record<string, string> = {
   "Delete current": "Eliminar actual",
   Deselect: "Deseleccionar",
   Disabled: "Desactivado",
-  Discover: "Descubrir",
   Documentary: "Documental",
   Documentation: "Documentación",
   "Does Harbor {version} feel better or worse than the version you had before?":
@@ -333,7 +332,6 @@ const misc: Record<string, string> = {
   Reading: "Leyendo",
   "Recent searches": "Búsquedas recientes",
   Reconfigure: "Reconfigurar",
-  Recording: "Grabando",
   "Remember me": "Recordarme",
   Remove: "Quitar",
   "Remove from Continue Watching": "Quitar de Seguir viendo",
@@ -523,7 +521,6 @@ const misc: Record<string, string> = {
   "update.ready": "Actualización lista para instalar",
   "update.restartAuto": "Harbor se reiniciará automáticamente.",
   "update.tryAgain": "Intentar de nuevo",
-  Updated: "Actualizado",
   Updating: "Actualizando",
   Venice: "Venice",
   Version: "Versión",

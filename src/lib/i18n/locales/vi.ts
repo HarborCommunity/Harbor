@@ -178,7 +178,6 @@ const vi: Record<string, string> = {
   Translations: "Bản dịch",
   "Translating…": "Đang dịch…",
   "Showing {lang}": "Đang hiển thị {lang}",
-  "Show all": "Hiển thị tất cả",
   "games.download.speed.title": "Tốc độ tải xuống",
   "games.download.speed.note":
     "Dùng chung cho tải trực tiếp và torrent của hồ sơ này. Giới hạn riêng của một torrent có thể thấp hơn.",

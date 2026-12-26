@@ -415,7 +415,6 @@ const wiringSweep: Record<string, string> = {
   "Connect books you own, trusted reading sources, and metadata services. Harbor keeps the shelf coherent while every source stays under your control.":
     "Conecte livros que você possui, fontes de leitura confiáveis e serviços de metadados. O Harbor mantém a estante organizada, enquanto cada fonte permanece sob seu controle.",
   "Source overview": "Visão geral das fontes",
-  Repositories: "Repositórios",
   "Private reading collection": "Coleção de leitura privada",
   Contents: "Sumário",
   "eBook source settings": "Configurações das fontes de eBook",
@@ -533,11 +532,7 @@ const wiringSweep: Record<string, string> = {
     "A maior honraria japonesa dos quadrinhos de ficção científica",
   "Seiun Winner": "Vencedor do Seiun",
   "Anime Expo": "Anime Expo",
-  Ongoing: "Em andamento",
-  Completed: "Concluído",
   Type: "Tipo",
-  Year: "Ano",
-  Status: "Status",
   Yes: "Sim",
   No: "Não",
 };

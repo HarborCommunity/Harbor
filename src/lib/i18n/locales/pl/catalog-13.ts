@@ -693,7 +693,6 @@ const catalog13: Record<string, string> = {
   "This is a metadata-based release estimate, not a measured timing score.":
     "To oszacowanie wydania oparte na metadanych, a nie zmierzona ocena synchronizacji.",
   "This is how a subtitle will look.": "Tak będą wyglądać napisy.",
-  "This is how your subtitles will look.": "Tak będą wyglądać napisy.",
   "This is in your local library": "Ten tytuł znajduje się w lokalnej bibliotece",
   "This is the only time you'll see it. If you ever forget your password, this code is the only way back into your account. Store it somewhere safe.":
     "To jedyny raz, kiedy zobaczysz ten kod. Jeśli zapomnisz hasła, będzie on jedynym sposobem na odzyskanie dostępu do konta. Przechowuj go w bezpiecznym miejscu.",
@@ -746,7 +745,6 @@ const catalog13: Record<string, string> = {
     "Spowoduje to zastąpienie obecnej konfiguracji Harbor (motywu, układu strony głównej, ustawień, dodatków, profili i innych danych) zapisanymi w tym pliku wpisami w liczbie {n}. Logowanie do Stremio pozostanie bez zmian. Po zakończeniu Harbor uruchomi się ponownie.",
   "This repository lists no eBook extensions.":
     "To repozytorium nie zawiera żadnych rozszerzeń e-booków.",
-  "This repository lists no plugins.": "W tym repozytorium nie ma żadnych wtyczek.",
   "This score only appears on cards.": "Ta ocena pojawia się tylko na kartach.",
   "This screen stopped. Going back to Home usually clears it.":
     "Ten ekran przestał działać. Powrót do ekranu głównego zwykle rozwiązuje problem.",

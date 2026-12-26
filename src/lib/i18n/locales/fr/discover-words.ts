@@ -1,6 +1,5 @@
 const discoverWords: Record<string, string> = {
   "Hide watched movies": "Masquer les films vus",
-  "Checking watched movies...": "Vérification des films vus...",
   "No unwatched titles available": "Aucun titre non vu disponible",
   "No titles available": "Aucun titre disponible",
   "Browse by Country": "Parcourir par pays",
@@ -8,7 +7,6 @@ const discoverWords: Record<string, string> = {
   "The National Film Registry": "Le National Film Registry",
   "New to the National Film Registry": "Nouveautés du National Film Registry",
   "Award Winning": "Primés",
-  "Best Picture winners": "Lauréats de l'Oscar du meilleur film",
   "Documentaries Worth Your Night": "Des documentaires qui valent votre soirée",
   "Highly rated, real life": "Très bien notés, tirés du réel",
   "Recently Released": "Sorties récentes",

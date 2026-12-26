@@ -101,8 +101,6 @@ const coverage: Record<string, string> = {
   "All-time body of work, not who is trending. Trending and Top on TMDB are the live tabs.":
     "पूरे करियर का काम, न कि अभी कौन ट्रेंड कर रहा है. TMDB पर ट्रेंडिंग और टॉप लाइव टैब हैं.",
   "Almost done": "लगभग पूरा हो गया",
-  "Linking your Discord account also joins you to Harbor's Discord server, so the bot can send your Backup keys privately.":
-    "Linking your Discord account also joins you to Harbor's Discord server, so the bot can send your Backup keys privately.",
   "An agreement between landlord and tenant": "मकान मालिक और किरायेदार के बीच समझौता",
   "An unexpected error occurred": "एक अनपेक्षित त्रुटि हुई",
   "AniList Comments": "AniList टिप्पणियाँ",
@@ -477,7 +475,6 @@ const coverage: Record<string, string> = {
   Licensed: "लाइसेंस प्राप्त",
   "Lifestyle & Reality": "लाइफ़स्टाइल और रियलिटी",
   Likes: "लाइक",
-  "Link Discord": "Discord लिंक करें",
   "Linked as {username}": "{username} के रूप में लिंक किया गया",
   "Linked to a real Stremio account.": "वास्तविक Stremio अकाउंट से लिंक है।",
   "Linked to your Harbor account.": "आपके Harbor अकाउंट से लिंक है।",
@@ -614,7 +611,6 @@ const coverage: Record<string, string> = {
   "Our all-time ranking of a body of work, fully explained.":
     "कृतियों के इस पूरे समूह की हमारी सर्वकालिक रैंकिंग, पूरे स्पष्टीकरण के साथ।",
   "Override their existing will": "उनकी मौजूदा वसीयत को निष्प्रभावी करें",
-  Overview: "सारांश",
   "Owe more, because interest keeps building on the rest":
     "ज़्यादा रकम बकाया होगी, क्योंकि बाकी रकम पर ब्याज बढ़ता रहता है",
   "Ownership verified": "मालिकाना हक़ सत्यापित",
@@ -677,7 +673,6 @@ const coverage: Record<string, string> = {
   "Provide a JSON link or paste it directly.": "JSON लिंक दें या उसे सीधे पेस्ट करें।",
   "Pull money on a schedule": "तय समय पर पैसे डेबिट करें",
   Pulse: "पल्स",
-  Queue: "क्यू",
   Queued: "क्यू में जोड़ा गया",
   "Queued {queued} of {total} episodes.": "{total} में से {queued} एपिसोड क्यू में जोड़े गए।",
   "Queued {queued} of {total} episodes. Harbor could not match every episode in this package.":
@@ -864,7 +859,6 @@ const coverage: Record<string, string> = {
   Synced: "सिंक हो गया",
   "Synced: on": "सिंक: चालू",
   Synopsis: "कहानी का सार",
-  TBD: "TBD",
   TMDB: "TMDB",
   "TMDB Rating": "TMDB रेटिंग",
   "Tap again to clear": "साफ़ करने के लिए फिर टैप करें",
@@ -955,7 +949,6 @@ const coverage: Record<string, string> = {
   Undo: "पहले जैसा करें",
   "Unemployment is climbing": "बेरोज़गारी बढ़ रही है",
   Unknown: "अज्ञात",
-  Unlink: "लिंक हटाएँ",
   Unmute: "आवाज़ चालू करें",
   Unpin: "पिन हटाएँ",
   "Untitled collection": "शीर्षकहीन कलेक्शन",
@@ -976,7 +969,6 @@ const coverage: Record<string, string> = {
   "Verify ownership": "मालिकाना हक़ सत्यापित करें",
   "Verify with Stremio": "Stremio से सत्यापित करें",
   Verifying: "सत्यापन हो रहा है",
-  "Verifying...": "सत्यापन हो रहा है...",
   Videos: "वीडियो",
   Vietnamese: "वियतनामी",
   View: "देखें",
@@ -1512,18 +1504,7 @@ const coverage: Record<string, string> = {
   "Increase the subtitle text size.": "सबटाइटल टेक्स्ट का आकार बढ़ाएं।",
   "Audio: {name}": "ऑडियो: {name}",
   "Subtitle size: {size}": "सबटाइटल आकार: {size}",
-  "Save to library": "Save to library",
   "In library": "In library",
-  "In your library": "In your library",
-  'Right-click any title in Harbor or hit "Save to library" on its detail page to add it here.':
-    'Right-click any title in Harbor or hit "Save to library" on its detail page to add it here.',
-  "Add to all trackers": "Add to all trackers",
-  "Remove from all trackers": "Remove from all trackers",
-  "Remove from all trackers?": "Remove from all trackers?",
-  "This removes the title from every connected tracker. Simkl completed or watching titles stay unchanged; AniList and MyAnimeList list progress may be removed.":
-    "This removes the title from every connected tracker. Simkl completed or watching titles stay unchanged; AniList and MyAnimeList list progress may be removed.",
-  "Updated: {providers}.": "Updated: {providers}.",
-  "No changes were made.": "No changes were made.",
   "Maps HDR sources to SDR. Works with embedded playback and SDR displays.":
     "HDR स्रोतों को SDR में बदलता है। एम्बेडेड प्लेबैक और SDR डिस्प्ले के साथ काम करता है।",
   "Uses mpv's native window and automatic Wayland color management (mpv 0.41 or newer recommended). Requires a compatible GPU driver, compositor and HDR-enabled display. X11 falls back to SDR. Restart playback to apply.":

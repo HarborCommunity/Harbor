@@ -12,7 +12,6 @@ const screensaver: Record<string, string> = {
   "Change interval": "Intervalo de cambio",
   "Static (no rotation)": "Estático (sin rotación)",
   "Media unavailable": "Contenido no disponible",
-  Shuffle: "Aleatorio",
   "Use as screensaver": "Usar como protector de pantalla",
 };
 

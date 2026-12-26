@@ -19,13 +19,6 @@ export default {
   "music.hero.startTitle": "Suas fontes estão conectadas. Aperte o play.",
   "music.hero.startBody":
     "Todas as músicas abaixo vêm das fontes que você conectou. Toque uma música para o Harbor começar a montar seleções com base no que você ouve.",
-  "Award Winning": "Premiados",
-  "Best Picture winners": "Vencedores de Melhor Filme",
-  "Critically acclaimed, all time": "Aclamados pela crítica de todos os tempos",
-  "Documentaries Worth Your Night": "Documentários para curtir à noite",
-  "Highly rated, real life": "Histórias reais com ótimas avaliações",
-  "Recently Released": "Lançamentos recentes",
-  "Last 90 days": "Últimos 90 dias",
   "On the rise right now": "Em alta agora",
   "Highest community stars": "Mais estrelas da comunidade",
   "Newest manifests": "Manifestos mais recentes",
@@ -585,13 +578,7 @@ export default {
   "This Continue Watching entry is no longer available.":
     "Este item de Continuar assistindo não está mais disponível.",
   "This episode has not aired yet.": "Este episódio ainda não foi ao ar.",
-  "The National Film Registry": "National Film Registry",
-  "New to the National Film Registry": "Novidades do National Film Registry",
   "Library of Congress": "Biblioteca do Congresso dos EUA",
-  "Every December the Library of Congress selects twenty-five films as culturally, historically or aesthetically significant, and preserves them. Each entry carries the Library's own note on why the film was chosen.":
-    "Todo mês de dezembro, a Biblioteca do Congresso dos EUA seleciona e preserva 25 filmes por sua importância cultural, histórica ou estética. Cada título traz uma nota da própria Biblioteca explicando a escolha.",
-  "The films the Library of Congress added in its most recent December selection.":
-    "Filmes que a Biblioteca do Congresso dos EUA incluiu na seleção de dezembro mais recente.",
   "Top Ten Films": "Os dez melhores filmes",
   "Golden Leopard": "Leopardo de Ouro",
   "Best Feature Film": "Melhor longa-metragem",
@@ -666,7 +653,6 @@ export default {
   "music.artwork.failed": "Não foi possível baixar a arte.",
   "music.video.unavailable": "Não há vídeo para esta faixa.",
   Screenplay: "Roteiro",
-  Sound: "Som",
   "Choose a PNG, JPG, WebP, or GIF image.": "Escolha uma imagem PNG, JPG, WebP ou GIF.",
   "Choose an image smaller than 8 MB.": "Escolha uma imagem com menos de 8 MB.",
   "That image is too large or could not be read.":
@@ -739,9 +725,6 @@ export default {
   "Another one!": "Mais uma!",
   "Authenticated - {device}": "Autenticado - {device}",
   "Authors (comma-separated)": "Autores (separados por vírgulas)",
-  "Auto-play peer-to-peer sources from now on":
-    "Reproduzir fontes P2P automaticamente daqui em diante",
-  "Back to sources": "Voltar às fontes",
   "Bigger numbers!": "Números maiores!",
   "Bubble {n}": "Bolha {n}",
   "Cancel pairing": "Cancelar pareamento",
@@ -807,7 +790,6 @@ export default {
   "Pop the bubbles in order! Find number {n}": "Estoure as bolhas em ordem! Ache o número {n}",
   "Processing cover…": "Processando capa…",
   "Publication year": "Ano de publicação",
-  "Quality labels come from addons": "Os addons informam a qualidade",
   "Refresh status": "Atualizar status",
   "Reset PDF zoom": "Redefinir zoom do PDF",
   "Reset edits": "Desfazer alterações",
@@ -825,11 +807,9 @@ export default {
   "Start pairing mode": "Iniciar modo de pareamento",
   "Starting / local API unavailable": "Iniciando / API local indisponível",
   "Stop Soloist": "Parar o Soloist",
-  "Stream via P2P": "Reproduzir via P2P",
   "Stremio hits the same wall when this happens. Real-Debrid, TorBox, AllDebrid and Premiumize all have brief outages where they stop returning links. Wait a few minutes and try again, or check the service's status page.":
     "Quando isso acontece, o Stremio também enfrenta o mesmo problema. Real-Debrid, TorBox, AllDebrid e Premiumize passam por breves períodos de instabilidade em que deixam de fornecer links. Aguarde alguns minutos e tente de novo ou consulte a página de status do serviço.",
   "Switch Spotify playback output": "Mudar saída de áudio do Spotify",
-  "Switch quality": "Mudar qualidade",
   "Switch to this device": "Mudar para este dispositivo",
   "Switching to local playback may pause music on the selected Spotify Connect device. Continue?":
     "Mudar para a reprodução local pode pausar a música no dispositivo selecionado no Spotify Connect. Continuar?",
@@ -838,8 +818,6 @@ export default {
     "Essas alterações só afetam sua biblioteca local do Harbor. O arquivo PDF ou EPUB original permanece intacto.",
   "This list may be private, unlisted, or no longer shared by its maker.":
     "Esta lista pode ser privada, não estar listada ou ter deixado de ser compartilhada por quem a criou.",
-  "Torrents are disabled in settings. Uncached streams will not play unless they come from a debrid service or a direct link.":
-    "Os torrents estão desativados nas configurações. Streams sem cache só podem ser reproduzidos por meio de um serviço de debrid ou de um link direto.",
   Unfavorite: "Remover dos favoritos",
   "Use original cover": "Usar capa original",
   Wildcard: "Curinga",
@@ -867,21 +845,7 @@ export default {
   "{year} ceremony · {title}": "Cerimônia de {year} · {title}",
   "Show all sources": "Mostrar todas as fontes",
   "{language} only": "Só {language}",
-  "Show {language} only": "Mostrar só {language}",
-  "Connect TorBox": "Conectar ao TorBox",
-  "TorBox cloud": "Nuvem do TorBox",
-  "{n} playable files": "{n} arquivos disponíveis para reprodução",
-  "{n} completed downloads": "{n} downloads concluídos",
   "Refresh TorBox cloud": "Atualizar nuvem do TorBox",
-  "Search files": "Buscar arquivos",
-  "Search cloud downloads": "Buscar downloads na nuvem",
-  "Loading TorBox cloud…": "Carregando a nuvem do TorBox…",
-  "No playable video files in this download.":
-    "Não há arquivos de vídeo que possam ser reproduzidos neste download.",
-  "No completed downloads found.": "Nenhum download concluído encontrado.",
-  "{n} videos": "{n} vídeos",
-  "Add your TorBox API key in Streaming Sources to browse and play your cloud files here.":
-    "Adicione sua chave da API do TorBox em Fontes de streaming para acessar e reproduzir seus arquivos da nuvem aqui.",
   "Add a friend before sending an invitation.": "Adicione um amigo antes de enviar um convite.",
   "Check your email and password and try again.":
     "Confira seu e-mail e sua senha e tente novamente.",

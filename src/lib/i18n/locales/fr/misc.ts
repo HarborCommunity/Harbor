@@ -144,7 +144,6 @@ const misc: Record<string, string> = {
   "Delete current": "Supprimer l’élément actuel",
   Deselect: "Désélectionner",
   Disabled: "Désactivé",
-  Discover: "Découvrir",
   Documentary: "Documentaire",
   Documentation: "Documentation",
   "Does Harbor {version} feel better or worse than the version you had before?":
@@ -375,7 +374,6 @@ const misc: Record<string, string> = {
   "Recent searches": "Recherches récentes",
   "Recommended for you": "Recommandé pour vous",
   Reconfigure: "Reconfigurer",
-  Recording: "Enregistrement",
   "Remember me": "Se souvenir de moi",
   Remove: "Supprimer",
   "Remove from Continue Watching": "Retirer de Continuer à regarder",
@@ -576,7 +574,6 @@ const misc: Record<string, string> = {
   "update.ready": "Mise à jour prête à être installée",
   "update.restartAuto": "Harbor redémarrera automatiquement.",
   "update.tryAgain": "Réessayer",
-  Updated: "Mis à jour",
   Updating: "Mise à jour",
   "URLs can carry debrid keys or tokens; reveal when you need to copy":
     "Les URL peuvent contenir des clés ou des jetons de débridage ; affichez-les lorsque vous devez les copier",

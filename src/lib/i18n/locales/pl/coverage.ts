@@ -98,7 +98,6 @@ const coverage: Record<string, string> = {
   Stills: "Kadry",
   "Guest Stars": "Występy gościnne",
   "Guest Stars · {n}": "Występy gościnne · {n}",
-  Overview: "Opis",
   "Go Back": "Wróć",
   Retry: "Spróbuj ponownie",
   "Loading episode details...": "Ładowanie szczegółów odcinka...",
@@ -305,8 +304,6 @@ const coverage: Record<string, string> = {
   "6-digit code": "6-cyfrowy kod",
   "Addons ({n})": "Dodatki ({n})",
   "All selected": "Wybrano wszystkie",
-  "Linking your Discord account also joins you to Harbor's Discord server, so the bot can send your Backup keys privately.":
-    "Linking your Discord account also joins you to Harbor's Discord server, so the bot can send your Backup keys privately.",
   "Apply and reload": "Zastosuj i wczytaj ponownie",
   "Changing the metadata language reloads Harbor so the new language takes effect. Apply when you're done with the options above.":
     "Zmiana języka metadanych powoduje ponowne wczytanie Harbor, aby nowy język zaczął obowiązywać. Po skonfigurowaniu powyższych opcji wybierz Zastosuj.",
@@ -343,7 +340,6 @@ const coverage: Record<string, string> = {
   "Instant playback preparation": "Natychmiastowe przygotowanie odtwarzania",
   "Keyboard size": "Rozmiar klawiatury",
   "Latest chapters": "Najnowsze rozdziały",
-  "Link Discord": "Połącz z Discordem",
   "Linked as {username}": "Połączono jako {username}",
   "Linked to your Harbor account.": "Połączono z twoim kontem Harbor.",
   "Loads a backup file and restores exactly what it contains, without touching the rest of your setup. Your Stremio sign-in on this device stays as is.":
@@ -372,7 +368,6 @@ const coverage: Record<string, string> = {
     "Przełączyć na udostępnianie? Ten profil będzie korzystać z biblioteki, listy do obejrzenia i dodatków użytkownika {name}. Jego własne dane zostaną zachowane, ale będą ukryte do czasu ponownego przełączenia.",
   "This file restores its {n} saved entries and replaces only those parts of your setup. Anything it does not contain stays exactly as it is.":
     "Ten plik przywraca {n} zapisanych wpisów i zastępuje tylko odpowiadające im części konfiguracji. Wszystko, czego nie zawiera, pozostanie bez zmian.",
-  Unlink: "Odłącz",
   "Use color to distinguish severity, or keep every advisory monochrome.":
     "Użyj kolorów, aby rozróżnić poziomy zagrożenia, albo pozostaw wszystkie ostrzeżenia monochromatyczne.",
   "Watched history": "Historia oglądania",
@@ -1098,18 +1093,7 @@ const coverage: Record<string, string> = {
   "Increase the subtitle text size.": "Zwiększa rozmiar tekstu napisów.",
   "Audio: {name}": "Audio: {name}",
   "Subtitle size: {size}": "Rozmiar napisów: {size}",
-  "Save to library": "Save to library",
   "In library": "In library",
-  "In your library": "In your library",
-  'Right-click any title in Harbor or hit "Save to library" on its detail page to add it here.':
-    'Right-click any title in Harbor or hit "Save to library" on its detail page to add it here.',
-  "Add to all trackers": "Add to all trackers",
-  "Remove from all trackers": "Remove from all trackers",
-  "Remove from all trackers?": "Remove from all trackers?",
-  "This removes the title from every connected tracker. Simkl completed or watching titles stay unchanged; AniList and MyAnimeList list progress may be removed.":
-    "This removes the title from every connected tracker. Simkl completed or watching titles stay unchanged; AniList and MyAnimeList list progress may be removed.",
-  "Updated: {providers}.": "Updated: {providers}.",
-  "No changes were made.": "No changes were made.",
   "Maps HDR sources to SDR. Works with embedded playback and SDR displays.":
     "Konwertuje źródła HDR na SDR. Działa z osadzonym odtwarzaniem i ekranami SDR.",
   "Uses mpv's native window and automatic Wayland color management (mpv 0.41 or newer recommended). Requires a compatible GPU driver, compositor and HDR-enabled display. X11 falls back to SDR. Restart playback to apply.":

@@ -633,7 +633,6 @@ const catalog07: Record<string, string> = {
   "Playback speed {label}": "재생 속도 {label}",
   "Playback stats · press I to hide": "재생 통계 · I를 눌러 숨기기",
   "Played last": "최근 재생",
-  Player: "플레이어",
   "Player & quality": "플레이어 및 화질",
   "Player audio": "플레이어 오디오",
   "Player chrome": "플레이어 UI",
@@ -713,7 +712,6 @@ const catalog07: Record<string, string> = {
   Port: "포트",
   "Portuguese (Brazil)": "포르투갈어(브라질)",
   "Portuguese-Language": "포르투갈어권",
-  Position: "위치",
   "Position and size only": "위치와 크기만",
   "Position {position}": "위치 {position}",
   Possession: "점유율",
@@ -927,7 +925,6 @@ const catalog07: Record<string, string> = {
   "Quality-of-life upgrades. Sync, ratings, trailers.":
     "더 편리하게 해 주는 기능입니다. 동기화, 평점, 예고편.",
   "Queens & Icons": "여왕들과 아이콘",
-  Queue: "대기열",
   "Queue drives Next/Previous": "대기열에 따라 다음/이전 이동",
   Queued: "대기 중",
   "Queued {queued} of {total} episodes.":

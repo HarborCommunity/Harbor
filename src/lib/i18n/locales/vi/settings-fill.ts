@@ -448,7 +448,6 @@ const settingsFill: Record<string, string> = {
   "Scan with your phone to sign in without typing on the remote.":
     "Quét bằng điện thoại để đăng nhập mà không cần nhập trên điều khiển từ xa.",
   Screen: "Màn hình",
-  "Set up Live TV": "Thiết lập TV trực tiếp",
   Setup: "Thiết lập",
   "Setup QR code": "Mã QR thiết lập",
   "Signed in as {name}": "Đã đăng nhập với tên {name}",

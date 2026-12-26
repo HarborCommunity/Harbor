@@ -269,8 +269,6 @@ const coverage: Record<string, string> = {
   "Name this collection": "Bu koleksiyona ad verin",
   Nav: "Gezinme",
   "Navigation and selection are silent": "Gezinme ve seçim işlemleri sessizdir",
-  Network: "Yayın ağı",
-  Networks: "Yayın ağları",
   "New collection": "Yeni koleksiyon",
   "New password": "Yeni parola",
   "No Wi-Fi address yet. Other devices cannot reach this computer.":
@@ -363,7 +361,6 @@ const coverage: Record<string, string> = {
   "Prove you own a real Stremio account.":
     "Gerçek bir Stremio hesabına sahip olduğunuzu doğrulayın.",
   Pulse: "Nabız",
-  Queue: "Kuyruk",
   Queued: "Kuyruğa alındı",
   "Queued {queued} of {total} episodes.": "{total} bölümden {queued} tanesi sıraya alındı.",
   "Queued {queued} of {total} episodes. Harbor could not match every episode in this package.":
@@ -566,7 +563,6 @@ const coverage: Record<string, string> = {
   "Verify ownership": "Sahipliği doğrula",
   "Verify with Stremio": "Stremio ile doğrula",
   Verifying: "Doğrulanıyor",
-  "Verifying...": "Doğrulanıyor...",
   Videos: "Videolar",
   View: "Görüntüle",
   "View collection page": "Koleksiyon sayfasını görüntüle",

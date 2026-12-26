@@ -328,8 +328,6 @@ const en: Record<string, string> = {
     "Blurs the hero image and stills on the episode detail page until you click reveal.",
 
   Likes: "Likes",
-  Newest: "Newest",
-  Oldest: "Oldest",
   "Contains spoiler": "Contains spoiler",
   "Write a comment...": "Write a comment...",
   "Comments may take a moment to appear on Trakt": "Comments may take a moment to appear on Trakt",
@@ -402,8 +400,6 @@ const en: Record<string, string> = {
   Producers: "Producers",
   Writers: "Writers",
   Actor: "Actor",
-  Director: "Director",
-  Producer: "Producer",
   Writer: "Writer",
   Department: "Department",
   Country: "Country",

@@ -848,7 +848,6 @@ const settings: Record<string, string> = {
     "Dùng ảnh hồ sơ AniList làm ảnh đại diện Harbor của bạn.",
   "Disconnect from AniList": "Ngắt kết nối AniList",
   "Discord webhook URL": "URL webhook Discord",
-  Sources: "Nguồn",
   "Pick which calendars feed your webhook. Items are deduped across sources before sending.":
     "Chọn lịch dùng để cung cấp dữ liệu cho webhook. Các mục trùng lặp giữa các nguồn sẽ được loại bỏ trước khi gửi.",
   "Filter by media type after the sources merge. Leave them all on to send everything.":
@@ -1189,7 +1188,6 @@ const settings: Record<string, string> = {
   "Come back here and hit {b1}. The Hello World can stay where it is. It's free and harmless.":
     "Quay lại đây và nhấn {b1}. Có thể giữ nguyên Hello World. Mục này miễn phí và không gây ảnh hưởng.",
   "Reset all ({count})": "Đặt lại tất cả ({count})",
-  Player: "Trình phát",
   "Inside the playback view.": "Trong giao diện phát.",
   Other: "Khác",
   Navigation: "Điều hướng",
@@ -1358,7 +1356,6 @@ const settings: Record<string, string> = {
   "Tracked people": "Người đang theo dõi",
   "Any genre": "Bất kỳ thể loại nào",
   "Any streamer": "Bất kỳ dịch vụ phát trực tuyến nào",
-  "Any country": "Bất kỳ quốc gia nào",
   "Trakt anticipated": "Được mong đợi trên Trakt",
   "Your Trakt watchlist": "Danh sách xem Trakt của bạn",
   "Live TV": "TV trực tiếp",
@@ -1448,7 +1445,6 @@ const settings: Record<string, string> = {
   "Relay is up to date": "Relay đã được cập nhật",
   "Relay needs update": "Relay cần cập nhật",
   "Relay not reachable": "Không thể kết nối với relay",
-  "Checking…": "Đang kiểm tra…",
   "Check relay": "Kiểm tra relay",
   "Relay test passed": "Kiểm tra relay thành công",
   "Scans your Stremio library and rewrites any item whose shape doesn't match Stremio's exact schema. Safe to run anytime; only items that need fixing get touched.":
@@ -1775,7 +1771,6 @@ const settings: Record<string, string> = {
   "Repair library": "Sửa chữa thư viện",
   "Sign in to Stremio first. The repair scans only the active profile's library.":
     "Trước tiên, hãy đăng nhập Stremio. Tính năng sửa chữa chỉ quét thư viện của hồ sơ đang hoạt động.",
-  "Failed: {error}": "Không thành công: {error}",
   "Library is empty. Nothing to repair.": "Thư viện trống. Không có gì cần sửa chữa.",
   "{repaired} fixed, {clean} already clean": "Đã sửa {repaired}, {clean} mục không có lỗi",
   ", {n} unrepairable": ", không thể sửa {n} mục",

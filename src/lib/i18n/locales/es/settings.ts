@@ -189,7 +189,6 @@ const settings: Record<string, string> = {
   "Anime4K upscaling": "Escalado con Anime4K",
   "Any badges.json link works: a raw gist, Pastebin, or repo file. Broken JSON gets auto-repaired.":
     "Funciona cualquier enlace a badges.json: un gist sin procesar, Pastebin o un archivo de repositorio. El JSON dañado se repara automáticamente.",
-  "Any country": "Cualquier país",
   "Any genre": "Cualquier género",
   "Any new anime": "Cualquier anime nuevo",
   "Any new movie": "Cualquier película nueva",
@@ -318,7 +317,6 @@ const settings: Record<string, string> = {
     "Revisa los registros en el panel de Cloudflare y vuelve a implementar",
   "Check relay": "Comprobar servidor de retransmisión",
   "Checking {n} items…": "Comprobando {n} elementos…",
-  "Checking…": "Comprobando…",
   "Choose a model": "Elige un modelo",
   "Choose an avatar": "Elige un avatar",
   "Choose file": "Elige un archivo",
@@ -630,7 +628,6 @@ const settings: Record<string, string> = {
     "Exporta toda tu configuración de Harbor a un solo archivo y luego restáurala en una computadora nueva o guárdala como copia de seguridad. Se incluye todo excepto tu inicio de sesión de Stremio.",
   "Extra large": "Extragrande",
   "Failed to fetch JSON": "No se pudo obtener el JSON",
-  "Failed: {error}": "Error: {error}",
   "Familiar Stremio button order.": "Orden habitual de los botones de Stremio.",
   "Fan-made avatars for personal use. Harbor claims no rights to these characters; they belong to their creators and studios, shown here under fair use. Every one is optimized down to a tiny WebP.":
     "Avatares creados por fans para uso personal. Harbor no reclama derechos sobre estos personajes; pertenecen a sus creadores y estudios, y se muestran aquí según el uso legítimo. Todos están optimizados como archivos WebP diminutos.",

@@ -135,7 +135,7 @@ function tokenize(sourceRaw) {
       i = j + 1;
       continue;
     }
-    if (c === "{" || c === "}" || c === ":" || c === "," || c === ".") {
+    if (c === "{" || c === "}" || c === "[" || c === ":" || c === "," || c === ".") {
       tokens.push({ t: c, line });
       i += 1;
       continue;

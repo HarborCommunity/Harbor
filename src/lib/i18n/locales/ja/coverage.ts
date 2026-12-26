@@ -203,8 +203,6 @@ const coverage: Record<string, string> = {
   Muted: "ミュート中",
   "My collections": "マイコレクション",
   "Name this collection": "コレクション名を入力",
-  Network: "放送局",
-  Networks: "放送局",
   "New collection": "新しいコレクション",
   "New password": "新しいパスワード",
   "No downloadable episode files were found in this season package. Pick another package.":
@@ -258,7 +256,6 @@ const coverage: Record<string, string> = {
   "Prove you own a real Stremio account.":
     "実在するStremioアカウントの所有者であることを証明してください。",
   Pulse: "パルス",
-  Queue: "キュー",
   Queued: "キューに追加済み",
   "Queued {queued} of {total} episodes. Harbor could not match every episode in this package.":
     "全{total}話中{queued}話をキューに追加しました。Harborでは、このパッケージ内のすべてのエピソードを照合できませんでした。",
@@ -344,7 +341,6 @@ const coverage: Record<string, string> = {
   Sports: "スポーツ",
   Spotlight: "スポットライト",
   "Square play button": "四角い再生ボタン",
-  Statistics: "統計",
   Stats: "統計",
   Status: "ステータス",
   Stay: "留まる",
@@ -396,12 +392,10 @@ const coverage: Record<string, string> = {
   Up: "上",
   Uploads: "アップロード",
   "Use a different Stremio account": "別のStremioアカウントを使用",
-  Verified: "認証済み",
   Verify: "認証する",
   "Verify ownership": "所有権を確認",
   "Verify with Stremio": "Stremioで認証",
   Verifying: "認証中",
-  "Verifying...": "認証中...",
   Videos: "動画",
   View: "表示",
   "View collection page": "コレクションページを表示",
@@ -924,18 +918,7 @@ const coverage: Record<string, string> = {
   "NYT Books API key": "NYT Books APIキー",
   "Choose whether Harbor prefers direct and debrid sources, peer-to-peer torrents, or shows both.":
     "Harborが直接およびdebridソース、P2Pトレントのどちらを優先するか、または両方を表示するかを選択します。",
-  "Save to library": "Save to library",
   "In library": "In library",
-  "In your library": "In your library",
-  'Right-click any title in Harbor or hit "Save to library" on its detail page to add it here.':
-    'Right-click any title in Harbor or hit "Save to library" on its detail page to add it here.',
-  "Add to all trackers": "Add to all trackers",
-  "Remove from all trackers": "Remove from all trackers",
-  "Remove from all trackers?": "Remove from all trackers?",
-  "This removes the title from every connected tracker. Simkl completed or watching titles stay unchanged; AniList and MyAnimeList list progress may be removed.":
-    "This removes the title from every connected tracker. Simkl completed or watching titles stay unchanged; AniList and MyAnimeList list progress may be removed.",
-  "Updated: {providers}.": "Updated: {providers}.",
-  "No changes were made.": "No changes were made.",
   "Maps HDR sources to SDR. Works with embedded playback and SDR displays.":
     "HDR ソースを SDR に変換します。埋め込み再生と SDR ディスプレイで利用できます。",
   "Uses mpv's native window and automatic Wayland color management (mpv 0.41 or newer recommended). Requires a compatible GPU driver, compositor and HDR-enabled display. X11 falls back to SDR. Restart playback to apply.":

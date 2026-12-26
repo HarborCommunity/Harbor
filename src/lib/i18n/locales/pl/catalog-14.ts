@@ -434,7 +434,6 @@ const catalog14: Record<string, string> = {
     "Konwertuje obraz SDR na HDR przy użyciu procesora graficznego Nvidia RTX (włącz RTX Video HDR w aplikacji Nvidia; wymagane dekodowanie przez GPU). Funkcja eksperymentalna. Niedostępna, gdy dla bieżącego filmu działa SVP.",
   Update: "Aktualizuj",
   "Update a theme": "Zaktualizuj motyw",
-  "Update all": "Aktualizuj wszystko",
   "Update available": "Dostępna aktualizacja",
   "Update in review": "Aktualizacja w trakcie weryfikacji",
   "Update now": "Aktualizuj teraz",
@@ -450,7 +449,6 @@ const catalog14: Record<string, string> = {
   "Update the pack or take it down whenever you want.":
     "W każdej chwili możesz zaktualizować pakiet lub go usunąć.",
   "Update {name}": "Zaktualizuj {name}",
-  Updated: "Zaktualizowano",
   "Updated {when}": "Zaktualizowano {when}",
   Updates: "Aktualizacje",
   "Updates & backup": "Aktualizacje i kopia zapasowa",
@@ -583,7 +581,6 @@ const catalog14: Record<string, string> = {
   Velvet: "Aksamit",
   Venice: "Wenecja",
   Venue: "Obiekt",
-  Verified: "Potwierdzono",
   "Verified Harbor Staff": "Zweryfikowany pracownik Harbor",
   "Verified status": "Status weryfikacji",
   Verify: "Zweryfikuj",
@@ -592,7 +589,6 @@ const catalog14: Record<string, string> = {
   "Verify ownership": "Potwierdź własność",
   "Verify with Stremio": "Zweryfikuj przez Stremio",
   Verifying: "Weryfikowanie",
-  "Verifying...": "Weryfikowanie...",
   Version: "Wersja",
   "Version and capabilities come straight from the addon's manifest. Ratings and categories come from the":
     "Wersja i możliwości pochodzą bezpośrednio z manifestu dodatku. Oceny i kategorie pochodzą z",

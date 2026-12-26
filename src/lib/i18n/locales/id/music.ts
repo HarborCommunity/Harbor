@@ -513,7 +513,6 @@ const music: Record<string, string> = {
   "Unsynced lyrics": "Lirik tidak tersinkron",
   "No lyrics for this track": "Tidak ada lirik untuk lagu ini",
   Karaoke: "Karaoke",
-  Fullscreen: "Layar penuh",
   Immersive: "Imersif",
   "From the motion picture": "Dari film",
   "music.playlist.save": "Simpan",

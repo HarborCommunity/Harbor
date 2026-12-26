@@ -62,7 +62,6 @@ const catalog02: Record<string, string> = {
     "Wyszukiwane są tu również napisy ze wszystkich zainstalowanych dodatków Stremio.",
   "Any badges.json link works: a raw gist, Pastebin, or repo file. Broken JSON gets auto-repaired.":
     "Działa każdy link do badges.json: bezpośredni gist, Pastebin lub plik w repozytorium. Uszkodzony JSON jest automatycznie naprawiany.",
-  "Any country": "Dowolny kraj",
   "Any genre": "Dowolny gatunek",
   "Any language": "Dowolny język",
   "Any model id from console.groq.com/docs/models works here.":
@@ -148,7 +147,6 @@ const catalog02: Record<string, string> = {
   "Asks first: carry on, or start over.": "Najpierw pyta: kontynuować czy zacząć od początku.",
   Aspect: "Proporcje obrazu",
   "Aspect ratio": "Proporcje obrazu",
-  Assists: "Asysty",
   "At Bats": "Podejścia do odbicia",
   "At least 6 characters.": "Co najmniej 6 znaków.",
   "At least 8 characters": "Co najmniej 8 znaków",
@@ -260,7 +258,6 @@ const catalog02: Record<string, string> = {
   "BG Art": "Grafika tła",
   BIFA: "BIFA",
   BL: "BL",
-  Back: "Wstecz",
   "Back 10s": "Wstecz o 10 s",
   "Back 30 seconds": "Cofnij o 30 sekund",
   "Back on TMDB, click your avatar in the top right and choose Settings from the menu.":

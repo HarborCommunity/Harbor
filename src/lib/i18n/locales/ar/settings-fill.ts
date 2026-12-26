@@ -202,7 +202,6 @@ const settingsFill: Record<string, string> = {
   "The languages above all obey your preferred subtitle language order, which lives in the Languages page.":
     "تتبع جميع اللغات المذكورة أعلاه ترتيب لغات الترجمة المفضّل لديك، الموجود في صفحة اللغات.",
   "Open Languages": "فتح اللغات",
-  Quality: "الجودة",
   Maximum: "القصوى",
   "Resolution posters are decoded at. High is sized to your screen with headroom and looks identical to full res while using far less memory; Balanced saves the most; Maximum keeps original resolution.":
     "الدقة التي يُفكّ بها ترميز الملصقات. «عالية» تُضبط على مقاس شاشتك مع هامش وتبدو مطابقة للدقة الكاملة مع استهلاك ذاكرة أقل بكثير؛ «متوازنة» هي الأكثر توفيرًا؛ «القصوى» تحافظ على الدقة الأصلية.",
@@ -222,7 +221,6 @@ const settingsFill: Record<string, string> = {
   "Featured source": "مصدر المحتوى المميّز",
   "What fills the hero. Trending is a fresh top list from Harbor, refreshed through the day. Classic uses your own Home rows.":
     "ما يملأ الواجهة المميّزة. «الرائج» قائمة جديدة بأبرز العناوين من Harbor، تتجدّد على مدار اليوم. «الكلاسيكي» يستخدم صفوفك الخاصّة في الصفحة الرئيسية.",
-  Trakt: "Trakt",
   Classic: "الكلاسيكي",
   Screensaver: "شاشة التوقّف",
   "When Harbor sits idle in the foreground, it drifts through cinematic backdrops with a clock and what's trending. Any movement or key brings you back. Off by default.":
@@ -261,7 +259,6 @@ const settingsFill: Record<string, string> = {
   "Following addon order": "يتبع ترتيب الإضافات",
   "Use addon order": "استخدام ترتيب الإضافات",
   "Not installed": "غير مثبّتة",
-  "Remove from list": "إزالة من القائمة",
   "Priority applies once you have two or more stream addons.":
     "تُطبَّق الأولوية عندما تمتلك إضافتَي بث أو أكثر.",
   "{n} addons don't provide streams and aren't listed.": "{n} من الإضافات لا توفّر بثًا ولا تظهر هنا.",
@@ -448,7 +445,6 @@ const settingsFill: Record<string, string> = {
   "Scan with your phone to sign in without typing on the remote.":
     "امسح بهاتفك لتسجيل الدخول دون الكتابة بجهاز التحكم.",
   Screen: "الشاشة",
-  "Set up Live TV": "إعداد البث التلفزيوني المباشر",
   Setup: "الإعداد",
   "Setup QR code": "رمز QR للإعداد",
   "Signed in as {name}": "مسجّل الدخول باسم {name}",

@@ -337,7 +337,6 @@ const sweepA: Record<string, string> = {
   "{n} tab#few": "{n} 个标签页",
   "{n} tab#one": "{n} 个标签页",
   "{n} tabs": "{n} 个标签页",
-  "{n} tabs locked": "已锁定 {n} 个标签页",
   "{n} tabs locked#few": "{n} 个标签页已锁定",
   "{n} tabs locked#one": "{n} 个标签页已锁定",
   "{n} tabs#few": "{n} 个标签页",
@@ -548,7 +547,6 @@ const sweepA: Record<string, string> = {
   "4 digits": "4 位数字",
   "4 episodes": "4 集",
   "4 hours": "4 小时",
-  "4-digit PIN is set.": "已设置 4 位 PIN。",
   "4:3": "4:3",
   "40 character session ID": "40 个字符的会话 ID",
   "40-character token": "40 字符令牌",
@@ -648,7 +646,6 @@ const sweepA: Record<string, string> = {
   "A streamer releases something": "某个流媒体平台有新内容上线",
   'A subscription "auto-renews" at the end of the term. That means:':
     "订阅会在期限结束时“自动续订”。这意味着：",
-  "A to Z": "A 到 Z",
   "A warm, hand-drawn set of trophies.": "一套温暖的手绘风奖杯。",
   'A will names someone as "executor". Their job is to:':
     "遗嘱中指定某人为“遗嘱执行人”。其职责是：",
@@ -717,7 +714,6 @@ const sweepA: Record<string, string> = {
   "Add a few friends and their watching, ratings, and favorites land here.":
     "添加几位好友后，他们的观看动态、评分和收藏就会显示在这里。",
   "Add a local folder": "添加本地文件夹",
-  "Add a repository": "添加仓库",
   "Add a series above and Harbor will grab each new episode as it airs, on your terms.":
     "在上方添加剧集，Harbor 就会按照你的设置，在每集播出时自动下载。",
   "Add a source": "添加来源",
@@ -783,7 +779,6 @@ const sweepA: Record<string, string> = {
   "Addon order (locked)": "插件顺序（已锁定）",
   "addon synced": "个插件已同步",
   "Addon wait time": "插件等待时间",
-  Addons: "插件",
   "Addons ({n})": "插件（{n}）",
   "Addons only": "仅插件",
   "addons synced": "个插件已同步",
@@ -817,7 +812,6 @@ const sweepA: Record<string, string> = {
   "After-hours picks": "深夜精选",
   "Afternoon Picks": "午后精选",
   "Afternoon Roll": "午后放送",
-  Age: "年龄",
   "Age level": "年龄分级",
   "agyild (gist)": "agyild (gist)",
   "AI (Gemini)": "AI (Gemini)",
@@ -960,7 +954,6 @@ const sweepA: Record<string, string> = {
   "Anti-War": "反战之声",
   Anticipated: "热门期待",
   Any: "不限",
-  "Any country": "任意国家或地区",
   "Any CSS: colors, gradients, grid, flex, animations, web fonts via @import from https.":
     "任意 CSS：颜色、渐变、网格、弹性布局、动画，以及通过 @import 从 https 引入的网络字体。",
   "Any model id from console.groq.com/docs/models works here.":
@@ -1026,7 +1019,6 @@ const sweepA: Record<string, string> = {
   "Asks first: carry on, or start over.": "先询问：继续观看，还是从头开始。",
   Aspect: "宽高比",
   "Aspect ratio": "画面比例",
-  Assists: "助攻",
   "at {n}": "于 {n}",
   "at {time}": "在 {time}",
   "At Bats": "打数",
@@ -1095,7 +1087,6 @@ const sweepA: Record<string, string> = {
   AWAY: "客场",
   "Awkward Hero": "笨拙英雄",
   "B / Circle": "B / Circle",
-  Back: "返回",
   "Back {n} seconds": "后退 {n} 秒",
   "Back {n} seconds#few": "后退 {n} 秒",
   "Back {n} seconds#one": "后退 {n} 秒",

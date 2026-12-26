@@ -159,7 +159,6 @@ const id: Record<string, string> = {
   Translations: "Terjemahan",
   "Translating…": "Menerjemahkan…",
   "Showing {lang}": "Menampilkan {lang}",
-  "Show all": "Tampilkan semua",
   "games.download.speed.title": "Kecepatan unduh",
   "games.download.speed.note":
     "Dibagi antara unduhan langsung dan torrent profil ini. Batas tiap torrent dapat lebih rendah.",

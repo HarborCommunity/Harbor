@@ -591,7 +591,6 @@ const extra: Record<string, string> = {
   "Pop-up position": "Vị trí cửa sổ bật lên",
   "Popular on": "Phổ biến trên",
   Port: "Cổng",
-  Position: "Vị trí",
   "Poster card style": "Kiểu thẻ áp phích",
   "Power tools & diagnostics": "Công cụ nâng cao và chẩn đoán",
   "Prefer my installed metadata addon": "Ưu tiên tiện ích bổ sung siêu dữ liệu đã cài đặt",
@@ -604,7 +603,6 @@ const extra: Record<string, string> = {
   "Profile details not available.": "Không có thông tin hồ sơ.",
   Profiles: "Hồ sơ",
   "Rate on SIMKL": "Đánh giá trên SIMKL",
-  Rating: "Điểm đánh giá",
   "Read full": "Đọc đầy đủ",
   "Read titles, ids, and any poster/logo/backdrop already saved next to your files. Missing images are filled from TMDB.":
     "Đọc tiêu đề, mã định danh và mọi áp phích/logo/phông nền đã lưu bên cạnh tệp. Hình ảnh còn thiếu sẽ được lấy từ TMDB.",

@@ -346,7 +346,6 @@ const settingsFill: Record<string, string> = {
   "Second subtitle language": "Zweite Untertitelsprache",
   "See what you get": "Sieh, was du bekommst",
   "Serve Harbor on your network": "Harbor in deinem Netzwerk bereitstellen",
-  "Set up Live TV": "Live-TV einrichten",
   "Settings storage": "Speicher für Einstellungen",
   Setup: "Einrichtung",
   "Setup QR code": "Einrichtungs-QR-Code",

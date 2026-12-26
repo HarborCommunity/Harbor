@@ -138,7 +138,6 @@ const catalog09: Record<string, string> = {
   "Set up": "설정",
   "Set up Anime4K": "Anime4K 설정",
   "Set up Harbor": "Harbor 설정",
-  "Set up Live TV": "실시간 TV 설정",
   "Set up a Cloudflare relay for Watch Together": "함께 보기를 위한 Cloudflare 릴레이 설정",
   "Set up a debrid": "debrid 설정",
   "Set up a source": "소스 설정",
@@ -742,7 +741,6 @@ const catalog09: Record<string, string> = {
   "Source:": "소스:",
   "Source: {code}. About 200 lines of JavaScript, no dependencies. Read it before deploying if you want to know what runs.":
     "소스: {code}. 의존성 없이 약 200줄의 JavaScript로 구성됩니다. 무엇이 실행되는지 알고 싶다면 배포 전에 읽어 보세요.",
-  Sources: "소스",
   "Sources & library": "소스 및 라이브러리",
   "Sources Harbor flagged as broken. Clear to give them another chance.":
     "Harbor에서 작동하지 않는 것으로 표시한 소스입니다. 다시 시도하려면 삭제하세요.",
@@ -799,7 +797,6 @@ const catalog09: Record<string, string> = {
   "Square play button": "정사각형 재생 버튼",
   Stable: "안정 버전",
   "Stable selectors": "안정적인 선택자",
-  Stance: "자세",
   "Standalone guide source to attach to existing playlists.":
     "기존 재생목록에 연결할 독립형 편성표 소스입니다.",
   "Starring a Favorite": "좋아하는 배우 출연작",
@@ -850,7 +847,6 @@ const catalog09: Record<string, string> = {
   "Starting…": "시작 중…",
   "Starts at": "시작 시간",
   "Startup & default": "시작 및 기본값",
-  Statistics: "통계",
   "Statistics not available yet.": "아직 통계 정보가 없습니다.",
   Stats: "통계",
   "Stats overlay": "통계 오버레이",
@@ -962,7 +958,6 @@ const catalog09: Record<string, string> = {
   "Streaming catalogs (Netflix, Disney+, etc.)": "스트리밍 카탈로그(Netflix, Disney+ 등)",
   "Streaming now": "현재 스트리밍 중",
   "Streaming quality": "스트리밍 화질",
-  "Streaming server": "스트리밍 서버",
   "Streaming server restarted.": "스트리밍 서버를 다시 시작했습니다.",
   "Streaming services on the TV": "TV의 스트리밍 서비스",
   "Streaming sources": "스트리밍 소스",

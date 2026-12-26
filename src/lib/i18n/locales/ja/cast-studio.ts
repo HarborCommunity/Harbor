@@ -93,7 +93,6 @@ const castStudio: Record<string, string> = {
   "Resume on TV": "テレビで再開",
   "Not responding": "応答なし",
   "Stopped on": "停止中:",
-  Synced: "同期済み",
   "Set automatically for {device}": "{device} 用に自動設定済み",
   "Settings for {device}, with your changes": "{device} の設定（変更あり）",
   "Back to automatic": "自動に戻す",

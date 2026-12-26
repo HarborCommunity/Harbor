@@ -142,7 +142,7 @@ export function RemoteControlsProvider({
     const { updated = [], left = [] } = refused.library ?? {};
     const names = (of: string[]) => of.map((name) => t(name)).join(", ");
     const lines = updated.length ? [t("Updated: {providers}.", { providers: names(updated) })] : [];
-    const text = t(refused.library ? "Could not save changes." : "Something went wrong");
+    const text = t(refused.library ? "Could not save changes." : "Something went wrong.");
     lines.push(left.length ? `${names(left)}: ${text}` : text);
     setFailure(lines.join("\n"));
     setFlash(null);

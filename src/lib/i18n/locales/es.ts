@@ -174,7 +174,6 @@ const es: Record<string, string> = {
   Translations: "Traducciones",
   "Translating…": "Traduciendo…",
   "Showing {lang}": "Mostrando {lang}",
-  "Show all": "Mostrar todo",
   "games.download.speed.title": "Velocidad de descarga",
   "games.download.speed.note":
     "Compartida por las descargas directas y torrents de este perfil. El límite propio de un torrent puede ser menor.",

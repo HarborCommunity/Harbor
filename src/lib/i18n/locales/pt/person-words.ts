@@ -4,7 +4,6 @@ export default {
   Art: "Arte",
   Camera: "Câmera",
   "Costume & Make-Up": "Figurino e maquiagem",
-  Editing: "Edição",
   Lighting: "Iluminação",
   Production: "Produção",
   Sound: "Som",

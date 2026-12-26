@@ -514,7 +514,6 @@ const music: Record<string, string> = {
   "Unsynced lyrics": "Niezsynchronizowany tekst",
   "No lyrics for this track": "Brak tekstu dla tego utworu",
   Karaoke: "Karaoke",
-  Fullscreen: "Pełny ekran",
   Immersive: "Tryb immersyjny",
   "From the motion picture": "Z filmu",
   "music.playlist.save": "Zapisz",

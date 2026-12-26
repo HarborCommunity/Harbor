@@ -557,7 +557,6 @@ const extra: Record<string, string> = {
   "Pop-up position": "Position de la fenêtre contextuelle",
   "Popular on": "Populaire sur",
   Port: "Port",
-  Position: "Position",
   "Poster card style": "Style des cartes d’affiche",
   "Power tools & diagnostics": "Outils avancés et diagnostics",
   "Prefer my installed metadata addon": "Privilégier mon extension de métadonnées installée",
@@ -570,7 +569,6 @@ const extra: Record<string, string> = {
   "Profile details not available.": "Détails du profil indisponibles.",
   Profiles: "Profils",
   "Rate on SIMKL": "Noter sur SIMKL",
-  Rating: "Note",
   "Read full": "Lire en entier",
   "Read titles, ids, and any poster/logo/backdrop already saved next to your files. Missing images are filled from TMDB.":
     "Lit les titres, les identifiants et les affiches, logos ou arrière-plans déjà enregistrés à côté de vos fichiers. Les images manquantes sont récupérées sur TMDB.",

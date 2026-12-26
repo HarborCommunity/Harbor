@@ -32,6 +32,7 @@ Object.assign(globalThis, {
   IS_REACT_ACT_ENVIRONMENT: true,
 });
 window.HTMLElement.prototype.scrollTo = () => {};
+window.HTMLElement.prototype.scrollIntoView = () => {};
 window.HTMLElement.prototype.scrollBy = () => {};
 
 const { createRoot } = await import("react-dom/client");
@@ -287,6 +288,9 @@ test("in the long strip the buttons keep following the language of the app", asy
     const order = reading.language === "ar" ? ["next", "prev"] : ["prev", "next"];
     assert.deepEqual(fromLeft(WAYS, false), order);
     assert.deepEqual(fromLeft(WAYS, true), order);
+    const nextLeft = order[0] === "next";
+    assert.equal(await turnBy(press(nextLeft ? "ArrowLeft" : "ArrowRight"), "long"), "next");
+    assert.equal(await turnBy(press(nextLeft ? "ArrowRight" : "ArrowLeft"), "long"), "prev");
   }
 });
 

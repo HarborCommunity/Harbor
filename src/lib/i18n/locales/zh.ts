@@ -159,7 +159,6 @@ const zh: Record<string, string> = {
   Translations: "翻译",
   "Translating…": "正在翻译…",
   "Showing {lang}": "正在显示{lang}",
-  "Show all": "显示全部",
   "games.download.speed.title": "下载速度",
   "games.download.speed.note":
     "此个人资料中的直接下载和种子下载共用此限制。单个种子可以设有更低的限制。",

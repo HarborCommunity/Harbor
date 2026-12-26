@@ -291,7 +291,6 @@ const catalog05: Record<string, string> = {
   "In this collection": "이 컬렉션의 작품",
   "In watchlist": "시청 목록에 있음",
   "In your local library": "로컬 라이브러리에 있음",
-  "In your queue": "대기열에 있음",
   "In your watchlist": "내 시청 목록에 있음",
   "In {name}": "{name}에서",
   "In-app browser": "인앱 브라우저",
@@ -709,7 +708,6 @@ const catalog05: Record<string, string> = {
   "Line-free video mode": "밝은 선 제거 모드",
   "Lineups not available yet.": "아직 라인업 정보가 없습니다.",
   Link: "링크",
-  "Link Discord": "Discord 연결",
   "Link Simkl and everything you watch shows up right here.":
     "Simkl을 연결하면 시청한 모든 항목이 여기에 표시됩니다.",
   "Link a title": "제목 연결",

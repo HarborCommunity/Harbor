@@ -2,7 +2,7 @@ import { TitleLogo } from "@/components/title-logo";
 import { NavArrow } from "@/components/nav-arrow";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Meta } from "@/lib/cinemeta";
-import { useT } from "@/lib/i18n";
+import { isRtl, useT, useUiLanguage } from "@/lib/i18n";
 import { peekCachedLogo, resolveLogo } from "@/lib/logo";
 import { useTmdbImdbId } from "@/lib/providers/tmdb";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
@@ -38,6 +38,7 @@ export function BigCardStack({
   const { settings } = useSettings();
   const { openMeta } = useView();
   const t = useT();
+  const rtl = isRtl(useUiLanguage());
   const current = items[active] ?? items[0];
   const onContextMenu = useTitleContext(current, upsizeTmdb(current.background ?? current.poster));
   const resolvedImdb = useTmdbImdbId(current.id);
@@ -100,7 +101,7 @@ export function BigCardStack({
     (e: React.PointerEvent<HTMLDivElement>) => {
       const d = dragRef.current;
       if (!d || d.pointerId !== e.pointerId) return;
-      const dx = e.clientX - d.x;
+      const dx = (e.clientX - d.x) * (rtl ? -1 : 1);
       const moved = d.moved;
       dragRef.current = null;
       setDragging(false);
@@ -111,7 +112,7 @@ export function BigCardStack({
         openMeta({ ...current, logo: logos[current.id] ?? current.logo });
       }
     },
-    [current, onNext, onPrev, openMeta, logos],
+    [current, onNext, onPrev, openMeta, logos, rtl],
   );
 
   const handlePointerCancel = useCallback(() => {
@@ -132,10 +133,10 @@ export function BigCardStack({
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
           openMeta({ ...current, logo: logos[current.id] ?? current.logo });
-        } else if (e.key === "ArrowLeft") {
+        } else if (e.key === (rtl ? "ArrowRight" : "ArrowLeft")) {
           e.preventDefault();
           onPrev?.();
-        } else if (e.key === "ArrowRight") {
+        } else if (e.key === (rtl ? "ArrowLeft" : "ArrowRight")) {
           e.preventDefault();
           onNext?.();
         }

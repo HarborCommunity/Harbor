@@ -507,7 +507,6 @@ const music: Record<string, string> = {
   "Unsynced lyrics": "Lời bài hát chưa đồng bộ",
   "No lyrics for this track": "Không có lời cho bản nhạc này",
   Karaoke: "Karaoke",
-  Fullscreen: "Toàn màn hình",
   Immersive: "Đắm chìm",
   "From the motion picture": "Từ phim",
   "music.playlist.save": "Lưu",

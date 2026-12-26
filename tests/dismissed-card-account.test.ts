@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { waitFor } from "./helpers/bounded-wait";
 import { stremioLibrary } from "./helpers/stremio-library";
 
 const { dismissCw } = await import("../src/lib/cw-dismiss.ts");
@@ -97,7 +98,12 @@ test("a removal and episodes that are sent at that moment do not cross", async (
   await cloudLibraryPut("made-up", card(show({ watched: NEW_TICKS }, { _mtime: ago(1) })));
   library.answers = true;
   const sending = flushWriteQueue();
-  while (library.asked.length === 0) await Promise.resolve();
+  // Start the removal before the read's response can finish the write.
+  await waitFor(
+    () => library.asked.length > 0,
+    "the queued library read",
+    () => Promise.resolve(),
+  );
   library.slowReads = true;
   await Promise.all([sending, remove(oldCard())]);
   assert.deepEqual(kept(library), [0, NEW_TICKS, false]);

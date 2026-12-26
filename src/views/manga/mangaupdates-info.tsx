@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import mangaUpdatesLogo from "@/assets/mangaupdates.png";
 import { ChevronDown, ExternalLink, Loader2, Star } from "lucide-react";
 import { t, useT } from "@/lib/i18n";
+import { voteLabel } from "@/lib/rating-with-votes";
 import { searchManga, type MangaSummary } from "@/lib/manga/api";
 import {
   mangaUpdatesFor,
@@ -265,7 +266,7 @@ export function MangaUpdatesSection({
   ];
   const rating = typeof info.rating === "number" ? info.rating : null;
   const ratingMeta = [
-    info.ratingVotes ? t("{n} votes", { n: info.ratingVotes.toLocaleString() }) : null,
+    info.ratingVotes ? voteLabel(info.ratingVotes, t) : null,
     info.rankYear ? t("Rank #{n} this year", { n: info.rankYear }) : null,
   ]
     .filter(Boolean)

@@ -1,6 +1,6 @@
 const pickerWords: Record<string, string> = {
   "A source couldn't be reached": "تعذّر الوصول إلى أحد المصادر",
-  "{n} sources couldn't be reached": "عدد المصادر التي تعذّر الوصول إليها: {n}",
+  "{n} sources couldn't be reached": "تعذّر الاتصال بـ {n} مصدر",
   "No source played": "لم يعمل أي مصدر",
   "Harbor tried the sources it found for {title}, and none of them played.":
     "جرّب Harbor المصادر التي وجدها لـ {title}، ولم يعمل أيٌّ منها.",
