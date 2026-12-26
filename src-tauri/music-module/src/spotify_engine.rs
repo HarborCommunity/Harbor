@@ -10,7 +10,7 @@ use librespot_playback::audio_backend;
 use librespot_metadata::audio::{AudioFileFormat,AudioFiles};
 use crate::spotify_meter::{SpotifyMeter, MeteredSink};
 use crate::meter::{MusicMeterChannel,MusicMeterSnapshot};
-use librespot_playback::config::{AudioFormat, Bitrate, PlayerConfig};
+use librespot_playback::config::{AudioFormat, Bitrate, PlayerConfig, VolumeCtrl};
 use librespot_playback::mixer::softmixer::SoftMixer;
 use librespot_playback::mixer::{Mixer, MixerConfig};
 use librespot_playback::player::{Player, PlayerEvent};
@@ -154,8 +154,15 @@ impl SpotifyEngine {
             return Err("Spotify Premium is required for local playback".into());
         }
         emit_event(json!({"event":"spotify-diagnostic","stage":"session-connected"}));
+        // Match mpv's cubic volume curve so YouTube Music and Spotify stay at the
+        // same loudness when the source switches at one slider value. Librespot's
+        // default 60 dB logarithmic curve is several dB quieter at the same percent.
+        let mixer_config=MixerConfig {
+            volume_ctrl:VolumeCtrl::Cubic(120.0),
+            ..MixerConfig::default()
+        };
         let mixer:Arc<dyn Mixer>=Arc::new(
-            SoftMixer::open(MixerConfig::default())
+            SoftMixer::open(mixer_config)
                 .map_err(|e|format!("Spotify mixer unavailable: {e}"))?
         );
         let sink_builder=audio_backend::find(None)

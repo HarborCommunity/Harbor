@@ -4,7 +4,7 @@ use librespot_core::session::Session;
 use librespot_core::SpotifyUri;
 use librespot_metadata::audio::{AudioFileFormat, AudioFiles, AudioItem};
 use librespot_playback::audio_backend;
-use librespot_playback::config::{AudioFormat, Bitrate, PlayerConfig};
+use librespot_playback::config::{AudioFormat, Bitrate, PlayerConfig, VolumeCtrl};
 use librespot_playback::mixer::softmixer::SoftMixer;
 use librespot_playback::mixer::{Mixer, MixerConfig};
 use librespot_playback::player::{Player, PlayerEvent};
@@ -31,8 +31,16 @@ pub struct SpotifyPlayer {
 }
 
 pub fn start(app: AppHandle, session: Session) -> Result<SpotifyPlayer, String> {
+    // mpv (YouTube Music and the other streams) uses a cubic volume curve, while
+    // librespot defaults to a 60 dB logarithmic one that is several dB quieter at
+    // the same slider value. A near-zero-floor cubic curve keeps source switches
+    // at the same loudness.
+    let mixer_config = MixerConfig {
+        volume_ctrl: VolumeCtrl::Cubic(120.0),
+        ..MixerConfig::default()
+    };
     let mixer: Arc<dyn Mixer> = Arc::new(
-        SoftMixer::open(MixerConfig::default())
+        SoftMixer::open(mixer_config)
             .map_err(|error| format!("open Spotify volume mixer: {error}"))?,
     );
     let sink_builder = audio_backend::find(None)
