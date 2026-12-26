@@ -13,28 +13,12 @@ import { useT } from "@/lib/i18n";
 import { UpdateCard } from "./update-card";
 import { isTvBuild, usesAndroidMpv } from "@/lib/platform";
 import { DeviceUpdateNotice } from "./device-update-notice";
+import { useChromeHidden } from "./use-chrome-hidden";
 
 const AUTO_DISMISS_MS = 12_000;
 
-function useChromeHidden(): boolean {
-  const [hidden, setHidden] = useState(
-    () =>
-      typeof document !== "undefined" && document.documentElement.dataset.chromeHidden === "true",
-  );
-  useEffect(() => {
-    const root = document.documentElement;
-    const read = () => setHidden(root.dataset.chromeHidden === "true");
-    read();
-    const obs = new MutationObserver(read);
-    obs.observe(root, { attributes: true, attributeFilter: ["data-chrome-hidden"] });
-    return () => obs.disconnect();
-  }, []);
-  return hidden;
-}
-
 export function UpdateRoot() {
-  if (isTvBuild()) return <DeviceUpdateNotice />;
-  if (usesAndroidMpv()) return null;
+  if (isTvBuild() || usesAndroidMpv()) return <DeviceUpdateNotice />;
   return <DesktopUpdateRoot />;
 }
 

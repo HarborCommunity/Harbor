@@ -1,15 +1,17 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { ArrowUpCircle } from "lucide-react";
+import { ArrowUpCircle, X } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { useView } from "@/lib/view";
 import { useBigPicture } from "@/lib/big-picture";
+import { isTvBuild } from "@/lib/platform";
 import { isContextReview } from "@/lib/context-review";
 import { deviceUpdates } from "@/lib/updater/device-updates";
+import { useChromeHidden } from "./use-chrome-hidden";
 
 export function DeviceUpdateNotice() {
   const t = useT();
-  const { player, picker } = useView();
+  const { player, picker, openSettings } = useView();
   const { active: bigPicture } = useBigPicture();
   const { notice } = useSyncExternalStore(
     deviceUpdates.subscribe,
@@ -41,13 +43,55 @@ export function DeviceUpdateNotice() {
       document.removeEventListener("visibilitychange", resume);
     };
   }, []);
-  const show = notice && visible && !player && !picker;
+  const phone = !isTvBuild() && !bigPicture;
+  const chromeHidden = useChromeHidden();
+  const show = notice && visible && !player && !picker && !(phone && chromeHidden);
   useEffect(() => {
     if (!show) return;
     const timer = window.setTimeout(deviceUpdates.hideNotice, 12000);
     return () => window.clearTimeout(timer);
   }, [show, notice]);
   if (!show) return null;
+  if (phone)
+    return createPortal(
+      <div
+        role="status"
+        data-device-update-notice
+        className="fixed inset-x-4 z-[260] mx-auto flex max-w-[420px] animate-popover-in items-center rounded-2xl border border-accent/30 bg-elevated text-ink shadow-xl"
+        style={{
+          bottom:
+            "calc(1rem + var(--harbor-phone-nav-height, 0px) + var(--harbor-music-dock, 0px) + var(--harbor-viewport-bottom, 0px))",
+        }}
+      >
+        <button
+          type="button"
+          onClick={() => {
+            deviceUpdates.hideNotice();
+            openSettings("updates");
+          }}
+          className="flex min-w-0 flex-1 items-center gap-3 py-3 ps-4 text-start"
+        >
+          <ArrowUpCircle size={24} className="shrink-0 text-accent" />
+          <span className="min-w-0">
+            <span className="block text-[15px] font-semibold">
+              {t("Harbor {version} available", { version: notice })}
+            </span>
+            <span className="block text-[13px] text-ink-muted">
+              {t("Settings")} → {t("Updates")}
+            </span>
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={deviceUpdates.hideNotice}
+          aria-label={t("Dismiss")}
+          className="flex h-12 w-12 shrink-0 items-center justify-center text-ink-subtle"
+        >
+          <X size={18} />
+        </button>
+      </div>,
+      document.body,
+    );
   // Mount inside Big Picture to inherit its live edge margin and remote hint height.
   const root = bigPicture ? document.querySelector("[data-bp-root]") : null;
   return createPortal(
