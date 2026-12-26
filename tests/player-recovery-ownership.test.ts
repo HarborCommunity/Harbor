@@ -789,6 +789,26 @@ test("server transcoding activates for the current failed source and keeps its b
   assert.equal(h.render().transcodedUrl, "transcode:http://127.0.0.1:11470/a");
 });
 
+test("a converted version gets its own chance before another source is tried", async () => {
+  const t = recoveryHarness();
+  t.fail();
+  t.cycle();
+  t.proxyRequests[0].job.resolve({ url: "https://proxy.test/a" });
+  await settle();
+  t.cycle();
+  t.proxyRequests[1].job.resolve({ url: "https://proxy.test/remuxed" });
+  await settle();
+  t.cycle();
+  t.probes[0].resolve(true);
+  await settle();
+  const { transcodedUrl } = t.fail();
+  assert.equal(transcodedUrl, "transcode:https://media.test/a.mkv");
+  assert.equal(t.pickers.length, 0);
+  assert.equal(t.bridge.destroyed, 0);
+  t.cycle();
+  assert.equal(t.pickers.length, 1);
+});
+
 test("manual source recovery failure does not silently choose another title or stream", async () => {
   const h = recoveryHarness();
   h.render({ instantPlay: false });

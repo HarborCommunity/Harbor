@@ -196,6 +196,8 @@ export function useAutoRetry(params: {
 
   const autoRetriedRef = useRef(false);
   const transcodedTriedRef = useRef(false);
+  // The error that asked for the transcode shows until its load begins. It says nothing about it.
+  const transcodeOpeningRef = useRef(false);
   const rescueScopeRef = useRef<string | null>(null);
   const sameUrlRetriedRef = useRef(false);
   const proxyRetriedRef = useRef(false);
@@ -260,6 +262,7 @@ export function useAutoRetry(params: {
     setSourceError(null);
     autoRetriedRef.current = false;
     transcodedTriedRef.current = false;
+    transcodeOpeningRef.current = false;
     sameUrlRetriedRef.current = false;
     proxyRetriedRef.current = false;
     transcodeRescueRef.current = false;
@@ -418,7 +421,11 @@ export function useAutoRetry(params: {
   }, [sourceError, directContinuation, triggerAutoRetry]);
 
   useEffect(() => {
-    if (snap.errorCode == null) return;
+    if (snap.errorCode == null) {
+      transcodeOpeningRef.current = false;
+      return;
+    }
+    if (transcodeOpeningRef.current) return;
     if (snap.status === "ended") return;
     // A switch owns the bridge while it loads; its predecessor's errors are stale.
     if (loadStateRef?.current.switching) return;
@@ -673,6 +680,7 @@ export function useAutoRetry(params: {
               onSwitchedTranscode?.(transcoded);
             } else {
               // useBridgeLoad reloads this bridge once transcodedUrl changes; nothing would replace a destroyed one.
+              transcodeOpeningRef.current = true;
               setTranscodedUrl(buildTranscodedUrl(src.url));
             }
           } else {
