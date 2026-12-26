@@ -45,7 +45,7 @@ function extract(t, folder, { stubs = {}, env: extraEnv = {} } = {}) {
   execFileSync(windowsTar, ["--format", "zip", "-cf", zip, "-C", join(root, "zip"), "."]);
 
   const stub = (name, body) => writeFileSync(join(bin, name), `#!/bin/sh\n${body}\n`);
-  for (const name of ["basename", "cp", "cut", "dirname", "grep", "mkdir", "rm", "tar"]) {
+  for (const name of ["basename", "cp", "cut", "dirname", "grep", "mkdir", "mv", "rm", "tar"]) {
     stub(name, `exec /usr/bin/${name} "$@"`);
   }
   stub(
@@ -53,9 +53,9 @@ function extract(t, folder, { stubs = {}, env: extraEnv = {} } = {}) {
     `while [ "$1" != "-o" ]; do shift; done
 case "$2" in *.zip) /usr/bin/cp "${posix(zip)}" "$2" ;; *) echo jar > "$2" ;; esac`,
   );
-  const pins = [...readFileSync(deps, "utf8").matchAll(/^ *verify ([0-9a-f]{64}) ".*\/(.+)"$/gm)];
+  const pins = [...readFileSync(deps, "utf8").matchAll(/\/([^/"]+)" \\\n +([0-9a-f]{64})$/gm)];
   assert.ok(pins.length > 0);
-  const sums = pins.map(([, sum, file]) => `  *${file}) echo "${sum}  $1" ;;`).join("\n");
+  const sums = pins.map(([, file, sum]) => `  *${file}) echo "${sum}  $1" ;;`).join("\n");
   stub("sha256sum", `case "$1" in\n${sums}\nesac`);
   for (const [name, body] of Object.entries(stubs)) stub(name, body);
 

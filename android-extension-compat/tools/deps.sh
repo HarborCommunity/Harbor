@@ -15,35 +15,51 @@ R=$(cd "$(dirname "$0")/.." && pwd)
 M=https://repo1.maven.org/maven2
 mkdir -p "$R/libs" "$R/tools"
 
-get() {
-  out="$2/$(basename "$1")"
-  if [ -s "$out" ]; then echo "  have $(basename "$1")"; return; fi
-  echo "  get  $(basename "$1")"
-  curl -sSL --fail --retry 3 --retry-all-errors --max-time 180 -o "$out" "$3" || { rm -f "$out"; echo "FAILED $1"; exit 1; }
+# Everything is downloaded and unpacked in here first and moved into place once it is complete, so
+# an interrupted run leaves nothing behind that the next one would take for a finished file.
+NEW="$R/tools/dex-tools/.new"
+rm -rf "$NEW"
+trap 'rm -rf "$NEW"' EXIT
+mkdir -p "$NEW/zip" "$NEW/lib"
+
+sha() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$1" | cut -d' ' -f1
+  elif command -v shasum >/dev/null 2>&1; then
+    shasum -a 256 "$1" | cut -d' ' -f1
+  else
+    echo "FAILED no sha256sum or shasum to verify $(basename "$1") with" >&2
+    exit 1
+  fi
 }
 
-maven() { get "$1" "$2" "$M/$1"; }
-
+# get <folder> <url> [sha256]
 # Downloads that do not come from Maven Central are checked against a checksum recorded
 # here, so a moved or re-uploaded file stops the build instead of reaching an installer.
-verify() {
-  want="$1"; file="$2"
-  if command -v sha256sum >/dev/null 2>&1; then
-    have=$(sha256sum "$file" | cut -d' ' -f1)
-  elif command -v shasum >/dev/null 2>&1; then
-    have=$(shasum -a 256 "$file" | cut -d' ' -f1)
-  else
-    echo "FAILED no sha256sum or shasum to verify $(basename "$file") with"
-    exit 1
+get() {
+  name=$(basename "$2")
+  out="$1/$name"
+  PINNED="$PINNED $name "
+  if [ -s "$out" ]; then
+    if [ -z "$3" ] || [ "$(sha "$out")" = "$3" ]; then echo "  have $name"; return; fi
+    echo "  bad  $name, downloading it again"
   fi
-  if [ "$have" != "$want" ]; then
-    echo "FAILED $(basename "$file") does not match its pinned checksum"
-    echo "  want $want"
-    echo "  have $have"
-    exit 1
+  echo "  get  $name"
+  curl -sSL --fail --retry 3 --retry-all-errors --max-time 180 -o "$NEW/$name" "$2" || { echo "FAILED $2"; exit 1; }
+  if [ -n "$3" ]; then
+    have=$(sha "$NEW/$name")
+    if [ "$have" != "$3" ]; then
+      echo "FAILED $name does not match its pinned checksum"
+      echo "  want $3"
+      echo "  have $have"
+      exit 1
+    fi
+    echo "  ok   $name"
   fi
-  echo "  ok   $(basename "$file")"
+  mv "$NEW/$name" "$out"
 }
+
+maven() { get "$2" "$M/$1"; }
 
 echo "libs/ (compiled against, and shipped inside the installer)"
 maven com/google/code/gson/gson/2.11.0/gson-2.11.0.jar "$R/libs"
@@ -66,6 +82,21 @@ maven com/squareup/okio/okio-jvm/3.9.0/okio-jvm-3.9.0.jar "$R/libs"
 maven org/mozilla/rhino/1.8.1/rhino-1.8.1.jar "$R/libs"
 maven com/google/protobuf/protobuf-javalite/4.35.1/protobuf-javalite-4.35.1.jar "$R/libs"
 
+echo "libs/ from outside Maven Central"
+get "$R/libs" "https://jitpack.io/com/github/TeamNewPipe/NewPipeExtractor/v0.26.5/NewPipeExtractor-v0.26.5.jar" \
+  923bf0a60938d570ad176ed7b08fa9fec7d0772d7a386ca89a2dd3b9212979c7
+get "$R/libs" "https://github.com/HarborCommunity/Harbor/releases/download/nanojson-e9d656d/nanojson-e9d656d.jar" \
+  d495881a322b3c72e5d43284afd7d7021520028ca8b7c6ba861e3fd8d90614d5
+
+# Every jar in libs/ is compiled against and shipped, so the old version of one that moved on would
+# come along, and first: the class path is in alphabetical order.
+for jar in "$R/libs"/*.jar; do
+  case "$PINNED" in
+    *" $(basename "$jar") "*) ;;
+    *) echo "  drop $(basename "$jar"), which is not listed here"; rm -f "$jar" ;;
+  esac
+done
+
 echo "tools/ (the compiler, used to build, never shipped)"
 maven org/jetbrains/kotlin/kotlin-compiler-embeddable/2.2.20/kotlin-compiler-embeddable-2.2.20.jar "$R/tools"
 maven org/jetbrains/kotlin/kotlin-daemon-embeddable/2.2.20/kotlin-daemon-embeddable-2.2.20.jar "$R/tools"
@@ -73,50 +104,42 @@ maven org/jetbrains/kotlin/kotlin-script-runtime/2.2.20/kotlin-script-runtime-2.
 maven org/jetbrains/intellij/deps/trove4j/1.0.20200330/trove4j-1.0.20200330.jar "$R/tools"
 maven org/jetbrains/annotations/24.1.0/annotations-24.1.0.jar "$R/tools"
 for j in kotlin-stdlib-2.2.20 kotlin-reflect-2.2.20 kotlinx-coroutines-core-jvm-1.11.0; do
-  [ -s "$R/tools/$j.jar" ] || cp "$R/libs/$j.jar" "$R/tools/$j.jar"
+  if [ ! -s "$R/tools/$j.jar" ]; then
+    cp "$R/libs/$j.jar" "$NEW/$j.jar"
+    mv "$NEW/$j.jar" "$R/tools/$j.jar"
+  fi
 done
 
 echo "dex-tools/ (Dalvik to JVM conversion, shipped inside the installer)"
 DEXLIB="$R/tools/dex-tools/lib"
-mkdir -p "$DEXLIB"
 if [ -e "$DEXLIB/dex-tools-v2.4.jar" ]; then
   echo "  have dex-tools"
 else
-  get dex-tools-v2.4.zip "$R/tools/dex-tools" "https://github.com/pxb1988/dex2jar/releases/download/v2.4/dex-tools-v2.4.zip"
-  verify ee7c45eb3c1d2474a6145d8d447e651a736a22d9664b6d3d3be5a5a817dda23a "$R/tools/dex-tools/dex-tools-v2.4.zip"
+  get "$NEW/zip" "https://github.com/pxb1988/dex2jar/releases/download/v2.4/dex-tools-v2.4.zip" \
+    ee7c45eb3c1d2474a6145d8d447e651a736a22d9664b6d3d3be5a5a817dda23a
   # libarchive's bsdtar reads zip files and is present where unzip is not (Arch builds, for one).
   BSDTAR=$(command -v bsdtar || true)
   # Windows ships it as tar.exe; the tar in Git Bash is GNU tar, which can't read zips.
   if [ -z "$BSDTAR" ] && [ -x "$SYSTEMROOT/System32/tar.exe" ]; then BSDTAR="$SYSTEMROOT/System32/tar.exe"; fi
-  if command -v unzip >/dev/null 2>&1; then
-    unzip -j -o "$R/tools/dex-tools/dex-tools-v2.4.zip" 'dex-tools-v2.4/lib/*.jar' -d "$DEXLIB" >/dev/null
+  if command -v unzip >/dev/null 2>&1 &&
+    unzip -j -o "$NEW/zip/dex-tools-v2.4.zip" 'dex-tools-v2.4/lib/*.jar' -d "$NEW/lib" >/dev/null; then
+    :
   elif [ -n "$BSDTAR" ]; then
-    rm -rf "$R/tools/dex-tools/.extract"
-    mkdir -p "$R/tools/dex-tools/.extract"
     # Relative names, since Git Bash can't always translate its own paths for a Windows program.
-    (cd "$R/tools/dex-tools" && "$BSDTAR" -xf dex-tools-v2.4.zip -C .extract)
-    cp "$R/tools/dex-tools/.extract"/dex-tools-v2.4/lib/*.jar "$DEXLIB"/
-    rm -rf "$R/tools/dex-tools/.extract"
+    (cd "$NEW/zip" && "$BSDTAR" -xf dex-tools-v2.4.zip)
+    cp "$NEW/zip"/dex-tools-v2.4/lib/*.jar "$NEW/lib"/
   else
-    echo "FAILED no unzip or bsdtar to extract dex-tools with"
+    echo "FAILED no working unzip or bsdtar to extract dex-tools with"
     exit 1
   fi
-  rm -f "$R/tools/dex-tools/dex-tools-v2.4.zip"
+  rm -rf "$DEXLIB"
+  mv "$NEW/lib" "$DEXLIB"
 fi
-
-echo "libs/ from outside Maven Central"
-get NewPipeExtractor-v0.26.5.jar "$R/libs" "https://jitpack.io/com/github/TeamNewPipe/NewPipeExtractor/v0.26.5/NewPipeExtractor-v0.26.5.jar"
-verify 923bf0a60938d570ad176ed7b08fa9fec7d0772d7a386ca89a2dd3b9212979c7 "$R/libs/NewPipeExtractor-v0.26.5.jar"
-get nanojson-e9d656d.jar "$R/libs" "https://github.com/HarborCommunity/Harbor/releases/download/nanojson-e9d656d/nanojson-e9d656d.jar"
-verify d495881a322b3c72e5d43284afd7d7021520028ca8b7c6ba861e3fd8d90614d5 "$R/libs/nanojson-e9d656d.jar"
 
 echo
 echo "Test fixtures are not fetched:"
 echo "  samples/*.cs3 (13 fixtures, only needed by the live tests)"
 echo
-if [ -e "$DEXLIB/dex-tools-v2.4.jar" ] && [ -s "$R/libs/NewPipeExtractor-v0.26.5.jar" ] && [ -s "$R/libs/nanojson-e9d656d.jar" ]; then
-  echo "deps ok"
-else
-  echo "deps incomplete: run this script again."
-  exit 1
-fi
+# capstan-stage runs this script again until this copy is there and the same.
+cp "$R/tools/deps.sh" "$R/libs/.fetched"
+echo "deps ok"

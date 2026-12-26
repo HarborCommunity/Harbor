@@ -505,8 +505,18 @@ function runLayerScript(script, extraEnv = {}) {
 // missing everything it compiles against. deps.sh is the documented fresh-clone step;
 // stage mode runs it here so a build runner needs no human in front of it.
 function fetchLayerDeps() {
-  log("the extension layer is missing its jars, running tools/deps.sh");
+  log("the extension layer's jars are missing or not the listed ones, running tools/deps.sh");
   runLayerScript("tools/deps.sh");
+}
+
+// Folders alone do not tell a finished run from one that stopped halfway, or from the jars of an
+// older list, so deps.sh leaves a copy of itself once it is done.
+function layerDepsFetched() {
+  try {
+    return readFileSync(join(libs, ".fetched")).equals(readFileSync(join(src, "tools", "deps.sh")));
+  } catch {
+    return false;
+  }
 }
 
 async function main() {
@@ -527,13 +537,13 @@ async function main() {
     ["libs", libs],
     ["dex tools", dexLib],
   ].filter(([, path]) => !existsSync(path));
-  if (gaps.length) {
-    if (mode === "check") {
-      die(
-        `missing ${gaps.map(([label]) => label).join(" and ")} at ${src}`,
-        "Run: pnpm run setup:capstan",
-      );
-    }
+  if (gaps.length && mode === "check") {
+    die(
+      `missing ${gaps.map(([label]) => label).join(" and ")} at ${src}`,
+      "Run: pnpm run setup:capstan",
+    );
+  }
+  if (mode !== "check" && (gaps.length || !layerDepsFetched())) {
     fetchLayerDeps();
     for (const [label, path] of gaps) {
       if (!existsSync(path)) {
