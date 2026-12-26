@@ -37,6 +37,9 @@ jobs:
           - name: macOS
             runner: macos-15
             target: aarch64-apple-darwin
+          - name: macOS Intel
+            runner: macos-15-intel
+            target: x86_64-apple-darwin
           - name: Linux
             runner: ubuntu-24.04
 
@@ -64,7 +67,7 @@ jobs:
             xz-utils
 
       - name: Install macOS build dependencies
-        if: matrix.platform.name == 'macOS'
+        if: startsWith(matrix.platform.name, 'macOS')
         shell: bash
         run: |
           PREFIX="$RUNNER_TEMP/harbor-mpv-upstream"
@@ -72,7 +75,7 @@ jobs:
           echo "PKG_CONFIG_PATH=$PREFIX/lib/pkgconfig:${PKG_CONFIG_PATH:-}" >> "$GITHUB_ENV"
 
       - name: Prepare bundled macOS libraries
-        if: matrix.platform.name == 'macOS'
+        if: startsWith(matrix.platform.name, 'macOS')
         id: macos-libraries
         shell: bash
         run: |
@@ -129,10 +132,20 @@ jobs:
       - name: Prepare build assets
         run: pnpm run setup
 
-      - name: Build app without installers (macOS)
-        if: matrix.platform.name == 'macOS'
-        run: pnpm tauri build --no-bundle --target ${{ matrix.platform.target }} ${{ steps.macos-libraries.outputs.config }}
+      - name: Build Mac app and .dmg
+        if: startsWith(matrix.platform.name, 'macOS')
+        run: pnpm tauri build --bundles app,dmg --target ${{ matrix.platform.target }} ${{ steps.macos-libraries.outputs.config }}
+
+      - name: Upload Mac .dmg
+        if: startsWith(matrix.platform.name, 'macOS')
+        uses: actions/upload-artifact@v4
+        with:
+          name: harbor-macos-${{ matrix.platform.target }}-dmg
+          path: |
+            src-tauri/target/${{ matrix.platform.target }}/release/bundle/dmg/*.dmg
+            target/${{ matrix.platform.target }}/release/bundle/dmg/*.dmg
+          if-no-files-found: error
 
       - name: Build app without installers
-        if: matrix.platform.name != 'macOS'
+        if: ${{ !startsWith(matrix.platform.name, 'macOS') }}
         run: pnpm tauri build --no-bundle
