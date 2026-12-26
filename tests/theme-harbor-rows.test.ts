@@ -136,7 +136,7 @@ test("phone pages take harbor's colours, not its cards; other themes are as befo
   };
   const previous = globalThis.location;
   try {
-    for (const url of ["/remote", "/?remote=1", "/setup"]) {
+    for (const url of ["/remote", "/?remote=1", "/reader"]) {
       at(url);
       applyTheme({ ...DEFAULT_THEME, preset: "harbor" });
       assert.equal(root.dataset.themeCard, "flat", url);
@@ -145,6 +145,9 @@ test("phone pages take harbor's colours, not its cards; other themes are as befo
       applyTheme({ ...DEFAULT_THEME, preset: "crunch" });
       assert.equal(root.dataset.themeCard, THEME_PRESETS.crunch.cardStyle, url);
     }
+    at("/setup?setup=ABCD");
+    applyTheme({ ...DEFAULT_THEME, preset: "harbor" });
+    assert.equal(root.dataset.themeCard, "harbor");
     at("/");
     applyTheme({ ...DEFAULT_THEME, preset: "harbor" });
     assert.equal(root.dataset.themeCard, "harbor");

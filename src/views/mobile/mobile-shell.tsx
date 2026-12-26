@@ -2,8 +2,6 @@ import { useT } from "@/lib/i18n";
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { Pause, Play } from "lucide-react";
 import { isMangaReaderRoute } from "@/lib/platform";
-import { isSetupRoute } from "@/lib/platform";
-import { hasSetupToken } from "./onboard/setup-wire";
 import { HarborLoader } from "@/components/harbor-loader";
 import { MobileBrowse } from "./mobile-browse";
 import { MobileProfile } from "./mobile-profile";
@@ -24,28 +22,12 @@ const MangaRemote = lazy(() =>
 const MangaLocalReader = lazy(() =>
   import("./manga-read/manga-local-reader").then((m) => ({ default: m.MangaLocalReader })),
 );
-const MobileOnboard = lazy(() => import("./onboard").then((m) => ({ default: m.MobileOnboard })));
 
 export function MobileShell() {
-  // Held in state rather than re-read per render. Leaving setup strips the
-  // query parameter, and a page that decided what to render straight from the
-  // URL would have no way to tell "user finished" from "URL still says setup".
-  // /setup is the onboarding surface and /remote is the bridge. The token is
-  // still honoured so an already-issued QR keeps working, but the path is what
-  // decides, so onboarding can never take over the remote again.
-  const [setup, setSetup] = useState(() => isSetupRoute() || hasSetupToken());
   return (
     <MobileRemoteProvider>
       <SheetLockProvider>
-        {setup ? (
-          <Suspense fallback={<HarborLoader />}>
-            <MobileOnboard onExit={() => setSetup(false)} />
-          </Suspense>
-        ) : isMangaReaderRoute() ? (
-          <MangaReaderShell />
-        ) : (
-          <ShellBody />
-        )}
+        {isMangaReaderRoute() ? <MangaReaderShell /> : <ShellBody />}
       </SheetLockProvider>
     </MobileRemoteProvider>
   );

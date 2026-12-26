@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { boatBuilt } from "./setup-boat";
 import { SetupHarbor, type HarborSession } from "./setup-harbor";
 import { SetupRecovery } from "./setup-recovery";
@@ -12,7 +12,7 @@ import {
 } from "./setup-states";
 import { SetupStremio } from "./setup-stremio";
 import { SetupTmdb } from "./setup-tmdb";
-import { STEP_ORDER, clearSetupToken, setupToken, type SetupStepId } from "./setup-wire";
+import { STEP_ORDER, type SetupStepId } from "./setup-wire";
 import type { SetupChrome } from "./setup-shell";
 import { useSetupLink } from "./use-setup-link";
 
@@ -21,60 +21,50 @@ type Pending = { code: string; session: HarborSession };
 export function MobileOnboard({
   onExit,
   setupOnly = false,
+  initialCode,
 }: {
   onExit: () => void;
   setupOnly?: boolean;
+  initialCode: string | null;
 }) {
-  const token = useMemo(() => setupToken(), []);
-
-  // Strips ?setup= as well as closing the page. Without it a reload re-enters
-  // setup against a code the TV has already retired, with nothing on screen
-  // that can get the user to the remote they were promised.
-  const leave = useCallback(() => {
-    clearSetupToken();
-    onExit();
-  }, [onExit]);
-
+  const [token, setToken] = useState(initialCode);
   if (!token) {
     return (
       <SetupNoToken
         chrome={{ setupOnly, status: "unreachable", stepIndex: 0, stepCount: 0, built: 0 }}
-        onExit={leave}
+        onCode={setToken}
       />
     );
   }
-  return <OnboardFlow setupOnly={setupOnly} token={token} onExit={leave} />;
+  return (
+    <OnboardFlow
+      setupOnly={setupOnly}
+      token={token}
+      onExit={onExit}
+      onReset={() => setToken(null)}
+    />
+  );
 }
 
 function OnboardFlow({
   token,
   onExit,
+  onReset,
   setupOnly,
 }: {
   setupOnly: boolean;
   token: string;
+  onReset: () => void;
   onExit: () => void;
 }) {
   const link = useSetupLink(token);
   const [passed, setPassed] = useState<SetupStepId[]>([]);
   const [recovery, setRecovery] = useState<Pending | null>(null);
 
-  // Releases the binding so a second phone, or this one after a reload, is not
-  // refused with boundElsewhere for the rest of the offer's life. Not done in an
-  // unmount cleanup: the client's own effect was registered first, so by the
-  // time this component tears down the socket is already closed.
-  const abandonRef = useRef(link.abandon);
-  abandonRef.current = link.abandon;
-  useEffect(() => {
-    const bye = () => abandonRef.current();
-    window.addEventListener("pagehide", bye);
-    return () => window.removeEventListener("pagehide", bye);
-  }, []);
-
-  const leave = useCallback(() => {
-    abandonRef.current();
+  const leave = async () => {
+    await link.abandon();
     onExit();
-  }, [onExit]);
+  };
 
   // The TV drops a step out of `pending` the moment it lands. Recomputing the
   // queue from every offer would advance the phone off the success screen the
@@ -120,7 +110,7 @@ function OnboardFlow({
   if (finishState === "done") {
     return <SetupDone chrome={chrome} done={link.offer?.done ?? []} onExit={leave} />;
   }
-  if (link.expired) return <SetupExpired chrome={chrome} onExit={leave} />;
+  if (link.expired) return <SetupExpired chrome={chrome} onExit={onReset} />;
   if (finishState === "sending") return <SetupConnecting chrome={chrome} />;
   if (finishState === "failed" || (link.status === "unreachable" && !link.armed)) {
     return (

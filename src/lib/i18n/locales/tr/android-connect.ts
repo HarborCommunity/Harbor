@@ -1,4 +1,7 @@
 const androidConnect: Record<string, string> = {
+  "tvSetup.encrypted": "Bağlantı şifreli. Telefonunuzun internete erişmesi gerekiyor.",
+  "tvSetup.enter": "Televizyondaki kodu girin",
+  "tvSetup.offline": "Harbor’a ulaşılamıyor. Yeniden deneniyor…",
   "devices.external": "Harici yayın sunucuları",
   "devices.processingIntro":
     "Eşleştirilmiş bir bilgisayar, videoyu televizyonunuza göndermeden önce görüntüyü ayarlayıp gölgelendirici uygulayabilir.",

@@ -1,11 +1,4 @@
-/**
- * Wire contract for the TV setup hand-off.
- *
- * Rides the existing remote WebSocket without touching it. The Rust server
- * emits inbound text frames as `remote://cmd` to the host only, and fans
- * outbound frames to every connected client, so upstream is private and
- * downstream is public. Nothing here that travels downstream is a secret.
- */
+/** Wire contract inside the encrypted TV setup mailbox. */
 
 export const HANDOFF_MSG = "harborSetup";
 export const HANDOFF_PROTO = 1;
@@ -19,17 +12,11 @@ export const HANDOFF_STALL_MS = 45_000;
 /** Wrong-token attempts before the offer is burned and reminted. */
 export const HANDOFF_MAX_FAILED_CLAIMS = 8;
 
-/** Query parameter the phone page reads the code from. */
-export const HANDOFF_PARAM = "setup";
-
 export type HandoffStepId = "tmdb" | "stremio" | "harbor";
 
 export const HANDOFF_STEPS: readonly HandoffStepId[] = ["tmdb", "stremio", "harbor"];
 
-/**
- * Phone to TV only. These carry credentials and must never appear in an
- * outbound frame.
- */
+/** Credential payloads only travel inside a frame encrypted for the TV. */
 export type HandoffPayload =
   | { step: "tmdb"; key: string }
   | { step: "stremio"; authKey: string; label?: string | null }
@@ -37,11 +24,7 @@ export type HandoffPayload =
 
 export type HandoffOfferState = "open" | "claimed" | "complete" | "expired";
 
-/**
- * TV to phone. Broadcast to every connected client, so it carries an opaque
- * correlation id rather than the token. The token exists only on the TV
- * screen, in the QR, and in the URL the phone opened.
- */
+/** TV to phone. Correlate offers without echoing the token. */
 export type HandoffOffer = {
   offerId: string;
   state: HandoffOfferState;
@@ -112,7 +95,7 @@ function str(v: unknown, re: RegExp): string | null {
   return typeof v === "string" && re.test(v) ? v : null;
 }
 
-/** Hostile input from the LAN. Every field is shape-checked and length-capped. */
+/** Untrusted input. Every field is shape-checked and length-capped. */
 export function parseHandoffPayload(v: unknown): HandoffPayload | null {
   if (!isRecord(v)) return null;
   if (v.step === "tmdb") {

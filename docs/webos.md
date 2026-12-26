@@ -77,7 +77,9 @@ ares-launch -d tv app.harbor.tv
 
 ## Phone setup
 
-Choose **Turn on phone setup** in the walkthrough or Connect screen. Scan the QR code on a phone on the same trusted Wi-Fi. The included JavaScript service serves the shared setup page and pairing WebSocket over local HTTP on port 11471. Unscanned codes rotate every 10 minutes. The first successful scan starts a fixed 30-minute window for setup. Reconnecting or completing steps does not extend it. Leaving setup or hiding the TV app closes the listener. Returning to the app creates a new pairing code. This service does not expose general remote commands or file browsing. While **Your Devices** is open, the same service announces the TV on the local network and accepts pairing requests from desktop Harbor on that port. It stops when you leave the page.
+Scan the QR in the walkthrough or Connect screen, or enter the code at [harborcommunity.site/themes/api/tv](https://harborcommunity.site/themes/api/tv). Both devices need internet access. The phone and TV encrypt messages end to end. Codes expire after 10 minutes, including after a scan. Leaving setup or hiding the TV app closes the room. You can also type on the TV.
+
+The LG service only handles device discovery and pairing. While **Your Devices** is open, it announces the TV on the local network and accepts desktop pairing requests on port 11471. It stops when you leave the page.
 
 ## Direct MP4 playback
 

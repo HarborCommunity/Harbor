@@ -30,7 +30,7 @@ export type UseHandoffClient = {
   reject: HandoffClientReject | null;
   deliver: (payload: HandoffPayload) => Promise<HandoffClientResult>;
   finish: () => Promise<HandoffClientResult>;
-  abandon: () => void;
+  abandon: () => Promise<void> | undefined;
   retry: () => void;
 };
 
@@ -50,7 +50,7 @@ function derivePhase(code: string | null, s: HandoffClientState): HandoffClientP
   if (s.connection === "connecting") return "connecting";
   if (!s.offer) return "idleHost";
   if (s.offer.state === "expired") return "expired";
-  if (s.offer.state === "complete") return "complete";
+  if (s.bound && s.offer.state === "complete") return "complete";
   if (s.bound) return "ready";
   return s.lastReject ? "rejected" : "connecting";
 }

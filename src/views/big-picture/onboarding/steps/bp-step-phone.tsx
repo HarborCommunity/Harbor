@@ -60,16 +60,10 @@ export function BpStepPhone({ setSatisfied }: BpOnboardStepProps) {
 
       <BpDecisionNote
         text={handoffNote(t, handoff.phase)}
-        alert={handoff.phase === "stalled" || handoff.phase === "noAddress"}
+        alert={handoff.phase === "stalled" || handoff.phase === "offline"}
       />
 
-      {handoff.phase === "servingOff" && (
-        <BpOnboardAux>
-          <BpDecisionAction label={t("Turn on phone setup")} onSelect={handoff.enable} />
-        </BpOnboardAux>
-      )}
-
-      {handoff.phase !== "complete" && handoff.phase !== "servingOff" && (
+      {handoff.code && (
         <BpOnboardAux>
           <BpDecisionAction label={t("Show a new code")} tone="quiet" onSelect={handoff.restart} />
         </BpOnboardAux>

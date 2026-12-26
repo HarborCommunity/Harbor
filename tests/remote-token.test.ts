@@ -1,7 +1,12 @@
 import "./_localstorage-stub.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mangaRemoteUiUrl, remoteUiUrl, remoteWsUrl } from "../src/lib/remote/protocol.ts";
+import {
+  mangaRemoteUiUrl,
+  parseClientMessage,
+  remoteUiUrl,
+  remoteWsUrl,
+} from "../src/lib/remote/protocol.ts";
 import {
   REMOTE_KEY_STORAGE,
   readRemoteKey,
@@ -24,19 +29,17 @@ test("URLs without a key stay bare", () => {
 });
 
 test("withRemoteKey appends to an existing query with &", () => {
-  assert.equal(
-    withRemoteKey("http://h:1/setup?setup=ABC", KEY),
-    `http://h:1/setup?setup=ABC&k=${KEY}`,
-  );
+  assert.equal(withRemoteKey("http://h:1/remote?x=ABC", KEY), `http://h:1/remote?x=ABC&k=${KEY}`);
   assert.equal(withRemoteKey("http://h:1/", "a b"), "http://h:1/?k=a%20b");
   assert.equal(withRemoteKey("http://h:1/", ""), "http://h:1/");
 });
 
-test("the TV hand-off link carries the key so the phone stays a remote afterwards", () => {
+test("TV hand-off uses a fragment and the remote rejects setup even when paired", () => {
   assert.equal(
-    handoffUrl("192.168.1.5", "ABCD", 11471, KEY),
-    `http://192.168.1.5:11471/setup?setup=ABCD&k=${KEY}`,
+    handoffUrl("ABCD1234EFGH5678"),
+    "https://harborcommunity.site/themes/api/tv#ABCD1234EFGH5678",
   );
+  assert.equal(parseClientMessage(JSON.stringify({ t: "harborSetup", proto: 1 })), null);
 });
 
 test("readRemoteKey takes k from the page URL and remembers it", () => {

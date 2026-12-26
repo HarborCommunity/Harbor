@@ -1,6 +1,4 @@
-import { isWebOsTv } from "@/lib/platform";
-import { createContext, useContext, useState, type ReactNode } from "react";
-import { useSettings } from "@/lib/settings";
+import { createContext, useContext, type ReactNode } from "react";
 import { HANDOFF_STEPS } from "@/lib/tv-handoff/handoff-protocol";
 import { useTvHandoff, type TvHandoff } from "@/lib/tv-handoff/use-tv-handoff";
 import { useHandoffApply } from "./bp-handoff-apply";
@@ -14,7 +12,7 @@ import { useHandoffApply } from "./bp-handoff-apply";
  * the whole flow, and a delivery that arrives while the TV has moved on to the
  * Stremio screen still lands.
  */
-const Ctx = createContext<(TvHandoff & { enable: () => void }) | null>(null);
+const Ctx = createContext<TvHandoff | null>(null);
 
 export function BpHandoffProvider({
   active,
@@ -25,21 +23,14 @@ export function BpHandoffProvider({
   onFinish?: () => void;
   children: ReactNode;
 }) {
-  const [enabled, setEnabled] = useState(false);
-  const { settings, update } = useSettings();
   const apply = useHandoffApply();
   const handoff = useTvHandoff({
     active,
-    servingEnabled: isWebOsTv() ? enabled : settings.remoteControlEnabled,
     steps: HANDOFF_STEPS,
     onPayload: apply,
     onFinish,
   });
-  function enable() {
-    if (isWebOsTv()) setEnabled(true);
-    else update({ remoteControlEnabled: true });
-  }
-  return <Ctx.Provider value={{ ...handoff, enable }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={handoff}>{children}</Ctx.Provider>;
 }
 
 export function useBpHandoff() {

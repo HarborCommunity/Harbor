@@ -113,15 +113,13 @@ fn is_spa_path(raw_path: &str) -> bool {
         || raw_path.is_empty()
         || raw_path == "/remote"
         || raw_path.starts_with("/remote/")
-        || raw_path == "/setup"
-        || raw_path.starts_with("/setup/")
         || raw_path == "/reader"
         || raw_path.starts_with("/reader/")
 }
 
 /// Pages a paired phone or TV opens. They work without the full web app.
 fn is_companion_page(raw_path: &str) -> bool {
-    matches!(raw_path.strip_suffix('/').unwrap_or(raw_path), "/remote" | "/reader" | "/setup")
+    matches!(raw_path.strip_suffix('/').unwrap_or(raw_path), "/remote" | "/reader")
 }
 
 /// With the web app off, any other HTML would start it, including the index.html fallback.
@@ -435,6 +433,9 @@ pub fn remote_manga_release_pages(urls: Vec<String>) {
 }
 
 async fn serve_http(State(state): State<ServeState>, uri: axum::http::Uri) -> Response<Body> {
+    if uri.path() == "/setup" || uri.path().starts_with("/setup/") {
+        return StatusCode::NOT_FOUND.into_response();
+    }
     let path_and_query = uri
         .path_and_query()
         .map(|pq| pq.as_str().to_string())
@@ -451,10 +452,10 @@ async fn serve_http(State(state): State<ServeState>, uri: axum::http::Uri) -> Re
 
 const TOKEN_FILE: &str = "web-remote-token.txt";
 const TOKEN_HEX_LEN: usize = 64;
-// Broadcast frames a socket without the pairing key may still receive: probes and the TV hand-off.
-const UNAUTHED_OUTBOUND: [&str; 4] = ["hello", "pong", "error", "harborSetup"];
+// Broadcast frames a socket without the pairing key may still receive: probes only.
+const UNAUTHED_OUTBOUND: [&str; 3] = ["hello", "pong", "error"];
 // Frames remote_ws_send may address to one unauthed socket: the broadcast set plus its own acks.
-const UNAUTHED_DIRECT: [&str; 5] = ["hello", "pong", "error", "ack", "harborSetup"];
+const UNAUTHED_DIRECT: [&str; 4] = ["hello", "pong", "error", "ack"];
 const UNAUTHORIZED_FRAME: &str = r#"{"t":"error","code":"unauthorized","message":"Scan the QR code in Harbor again to pair this remote."}"#;
 
 fn token_slot() -> &'static Mutex<Option<String>> {
@@ -808,11 +809,11 @@ mod tests {
 
     #[test]
     fn with_the_web_app_off_only_companion_pages_and_their_files_are_served() {
-        for path in ["/remote", "/remote/", "/reader", "/setup"] {
+        for path in ["/remote", "/remote/", "/reader"] {
             assert_eq!(page(path, "text/html"), StatusCode::OK, "{path}");
         }
         assert_eq!(page("/assets/index-abc.js", "text/javascript"), StatusCode::OK);
-        for path in ["/", "", "/index.html", "/%69ndex.html", "/remote/x", "/tray.html", "/unknown"] {
+        for path in ["/", "", "/index.html", "/%69ndex.html", "/remote/x", "/tray.html", "/setup", "/unknown"] {
             assert_eq!(page(path, "text/html; charset=utf-8"), StatusCode::NOT_FOUND, "{path}");
         }
     }
@@ -959,7 +960,7 @@ mod tests {
         assert!(!outbound_allowed_unauthed(r#"{"t":"snapshot","snapshot":{"tmdbKey":"x"}}"#));
         assert!(outbound_allowed_unauthed(r#"{"t":"hello","proto":1,"server":"harbor-remote"}"#));
         assert!(outbound_allowed_unauthed(r#"{"t":"pong","at":1}"#));
-        assert!(outbound_allowed_unauthed(r#"{"t":"harborSetup","proto":1,"offer":null}"#));
+        assert!(!outbound_allowed_unauthed(r#"{"t":"harborSetup","proto":1,"offer":null}"#));
         assert!(!outbound_allowed_unauthed("not json"));
     }
 

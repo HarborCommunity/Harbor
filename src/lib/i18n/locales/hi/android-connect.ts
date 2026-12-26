@@ -1,4 +1,7 @@
 const androidConnect: Record<string, string> = {
+  "tvSetup.encrypted": "कनेक्शन एन्क्रिप्टेड है। फ़ोन पर इंटरनेट ज़रूरी है।",
+  "tvSetup.enter": "टीवी पर दिख रहा कोड डालें",
+  "tvSetup.offline": "Harbor से कनेक्ट नहीं हो सका। फिर से कोशिश हो रही है…",
   "devices.external": "बाहरी स्ट्रीमिंग सर्वर",
   "devices.processingIntro":
     "पेयर किया गया कंप्यूटर टीवी पर वीडियो भेजने से पहले तस्वीर को समायोजित कर सकता है और शेडर लगा सकता है।",

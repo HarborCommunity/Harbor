@@ -1,4 +1,7 @@
 const androidConnect: Record<string, string> = {
+  "tvSetup.encrypted": "连接已加密。手机需要联网。",
+  "tvSetup.enter": "输入电视上显示的代码",
+  "tvSetup.offline": "无法连接到 Harbor。正在重试…",
   "devices.external": "外部流媒体服务器",
   "devices.processingIntro": "已配对的电脑可以调整画面并应用着色器，然后将视频发送到电视。",
   "devices.processingPair": "尚未配对电脑。请在“{devices}”中配对一台电脑。",

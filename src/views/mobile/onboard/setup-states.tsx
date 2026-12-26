@@ -1,11 +1,12 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { isHandoffCode, normalizeHandoffCode } from "@/lib/tv-handoff/handoff-code";
 import { Loader2, MonitorSmartphone, TimerOff, WifiOff } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { SetupBoat } from "./setup-boat";
 import { StepMark } from "./setup-marks";
 import { SetupShell, type SetupChrome } from "./setup-shell";
-import { SetupButton, SetupCard, SetupHeading } from "./setup-ui";
+import { SetupButton, SetupCard, SetupField, SetupForm, SetupHeading } from "./setup-ui";
 import type { SetupStepId } from "./setup-wire";
 
 function StateIcon({ children, tone }: { children: ReactNode; tone: "quiet" | "good" | "bad" }) {
@@ -39,11 +40,6 @@ export function SetupConnecting({ chrome }: { chrome: SetupChrome }) {
   );
 }
 
-/**
- * The socket is open and the TV is simply not offering anything. Saying
- * "connected" and spinning forever was the single most reachable dead end on
- * this page, because leaving the setup screen on the TV produces it.
- */
 export function SetupIdleHost({
   busyElsewhere,
   chrome,
@@ -117,20 +113,8 @@ export function SetupUnreachable({
         <StateIcon tone="bad">
           <WifiOff size={28} />
         </StateIcon>
-        <SetupHeading
-          title={t("This phone cannot reach your TV")}
-          body={t(
-            "Both devices need to be on the same Wi-Fi network, and some guest networks block devices from seeing each other.",
-          )}
-        />
+        <SetupHeading title={t("This phone cannot reach your TV")} body={t("tvSetup.encrypted")} />
       </div>
-      <SetupCard title={t("What usually fixes it")}>
-        <ul className="flex flex-col gap-2.5 text-[14.5px] leading-relaxed text-ink-muted">
-          <li>{t("Turn off mobile data so your phone uses Wi-Fi.")}</li>
-          <li>{t("Join the same network your TV is on, not the guest one.")}</li>
-          <li>{t("If nothing works, everything here can be done on the TV itself.")}</li>
-        </ul>
-      </SetupCard>
     </SetupShell>
   );
 }
@@ -138,7 +122,7 @@ export function SetupUnreachable({
 export function SetupExpired({ chrome, onExit }: { chrome: SetupChrome; onExit: () => void }) {
   const t = useT();
   return (
-    <SetupShell {...chrome} action={<SetupButton onClick={onExit}>{t("Leave setup")}</SetupButton>}>
+    <SetupShell {...chrome} action={<SetupButton onClick={onExit}>{t("Try again")}</SetupButton>}>
       <div className="setup-rise flex flex-col items-start gap-5 pt-6">
         <StateIcon tone="bad">
           <TimerOff size={28} />
@@ -152,26 +136,38 @@ export function SetupExpired({ chrome, onExit }: { chrome: SetupChrome; onExit: 
   );
 }
 
-export function SetupNoToken({ chrome, onExit }: { chrome: SetupChrome; onExit: () => void }) {
+export function SetupNoToken({
+  chrome,
+  onCode,
+}: {
+  chrome: SetupChrome;
+  onCode: (code: string) => void;
+}) {
   const t = useT();
+  const [value, setValue] = useState("");
+  const submit = () => {
+    if (isHandoffCode(value)) onCode(normalizeHandoffCode(value));
+  };
   return (
     <SetupShell
       {...chrome}
       action={
-        <SetupButton onClick={onExit}>
-          {chrome.setupOnly ? t("Done") : t("Open the remote")}
+        <SetupButton disabled={!isHandoffCode(value)} onClick={submit}>
+          {t("Continue")}
         </SetupButton>
       }
     >
-      <div className="setup-rise flex flex-col items-start gap-5 pt-6">
-        <StateIcon tone="quiet">
-          <MonitorSmartphone size={28} />
-        </StateIcon>
-        <SetupHeading
-          title={t("Nothing to set up")}
-          body={t("Open this page by scanning the code on your TV's setup screen.")}
+      <SetupHeading title={t("tvSetup.enter")} body={t("tvSetup.encrypted")} />
+      <SetupForm onSubmit={submit}>
+        <SetupField
+          label={t("Pairing code")}
+          value={value}
+          onChange={setValue}
+          placeholder="XXXX XXXX XXXX XXXX"
+          autoComplete="off"
+          mono
         />
-      </div>
+      </SetupForm>
     </SetupShell>
   );
 }

@@ -1,4 +1,7 @@
 const androidConnect: Record<string, string> = {
+  "tvSetup.encrypted": "연결이 암호화됩니다. 휴대폰에 인터넷 연결이 필요합니다.",
+  "tvSetup.enter": "TV에 표시된 코드를 입력하세요",
+  "tvSetup.offline": "Harbor에 연결할 수 없습니다. 다시 시도 중…",
   "devices.external": "외부 스트리밍 서버",
   "devices.processingIntro":
     "페어링된 컴퓨터에서 화질을 조정하고 셰이더를 적용한 후 TV로 영상을 보낼 수 있습니다.",

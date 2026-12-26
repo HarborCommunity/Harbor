@@ -22,6 +22,43 @@ Object.assign(globalThis, {
   },
 });
 
+test("TV setup posts only an encrypted data field to a derived room", async (t) => {
+  const { startMailbox } = await import("../src/lib/tv-handoff/handoff-mailbox");
+  const code = "0123456789ABCDEF";
+  const secret = "examplePrivateCredential";
+  const traffic: Array<{ url: string; init: RequestInit }> = [];
+  t.mock.method(globalThis, "fetch", (url: string, init: RequestInit) => {
+    traffic.push({ url, init });
+    if (init.method === "POST") return Promise.resolve(new Response(null, { status: 204 }));
+    return new Promise((_, reject) => {
+      init.signal?.addEventListener("abort", () => reject(new Error()));
+    });
+  });
+  let ready!: () => void;
+  const opened = new Promise<void>((resolve) => {
+    ready = resolve;
+  });
+  const phone = startMailbox(code, "phone", {
+    online: ready,
+    offline: assert.fail,
+    gone: assert.fail,
+    receive: assert.fail,
+  });
+  t.after(() => phone.close());
+  await opened;
+  assert.equal(await phone.send({ cmd: { token: code, payload: { session: secret } } }), true);
+  phone.close();
+  const sent = traffic.find((r) => r.init.method === "POST")!;
+  assert.match(
+    sent.url,
+    /^https:\/\/harborcommunity\.site\/themes\/api\/tv\/v1\/[a-f0-9]{32}\/tv$/,
+  );
+  assert.equal(sent.init.credentials, "omit");
+  assert.deepEqual(Object.keys(JSON.parse(String(sent.init.body))), ["data"]);
+  assert.ok(!JSON.stringify(traffic).includes(code));
+  assert.ok(!JSON.stringify(traffic).includes(secret));
+});
+
 test("scrubber redacts every vector from src-tauri/src/log_privacy.rs", async () => {
   const { scrubText } = await import("../src/lib/diagnostics/scrub");
   for (const input of [
