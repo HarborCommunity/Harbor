@@ -3094,11 +3094,6 @@ html[data-theme-card="glass"] .glass-card {
     0 18px 50px -22px color-mix(in srgb, var(--color-canvas) 60%, transparent);
 }
 
-html[data-theme-button="glossy"] button,
-html[data-theme-button="glossy"] .glossy {
-  position: relative;
-}
-
 html[data-theme-button="glossy"] .bg-ink,
 html[data-theme-button="glossy"] .bg-accent {
   background-image: linear-gradient(
