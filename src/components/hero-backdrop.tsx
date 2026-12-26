@@ -16,9 +16,12 @@ const MAX_CANDIDATES = 8;
 function Layer({
   url,
   first,
+  replaced,
+  quick,
   openingScene,
   fullQuality,
   fadeMs,
+  mayShow,
   onReady,
   onMeasured,
   onUnavailable,
@@ -26,9 +29,12 @@ function Layer({
 }: {
   url: string;
   first: boolean;
+  replaced: boolean;
+  quick: boolean;
   openingScene: boolean;
   fullQuality: boolean;
   fadeMs: number;
+  mayShow: (suitable: boolean) => boolean;
   onReady: () => void;
   onMeasured: (suitable: boolean) => void;
   onUnavailable: () => void;
@@ -39,7 +45,7 @@ function Layer({
   const canBlurUp = first && lowUrl !== highUrl;
   // An original can take seconds to arrive; a sharp 1280 px copy covers the wait.
   const quickUrl = tmdbBackdropAtSize(url, "w1280");
-  const showQuick = canBlurUp && fullQuality && !openingScene && quickUrl !== highUrl;
+  const showQuick = quick && fullQuality && !openingScene && quickUrl !== highUrl;
   const [quickReady, setQuickReady] = useState(false);
   const [ready, setReady] = useState(false);
   const measured = useRef(false);
@@ -61,7 +67,9 @@ function Layer({
         suitable ? Math.max(width, 1600) : width,
         suitable ? Math.max(height, 800) : height,
       );
-      onMeasured(suitable);
+      // Whoever sees the quick copy already sees this banner; it is not taken away again.
+      if (!quickReady || first) onMeasured(suitable);
+      if (!quickReady && !mayShow(suitable)) return;
       setReady(true);
       onReady();
     }
@@ -93,14 +101,17 @@ function Layer({
           alt=""
           aria-hidden="true"
           decoding="async"
-          onLoad={() => setQuickReady(true)}
+          onLoad={() => {
+            setQuickReady(true);
+            onReady();
+          }}
           className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ${quickReady ? "opacity-100" : "opacity-0"}`}
           style={{ objectPosition }}
         />
       )}
       {bitmap ? (
         <span ref={host} className={face} style={faceStyle} aria-hidden="true" />
-      ) : (
+      ) : replaced && quickReady && !ready ? null : (
         <img
           src={highUrl}
           alt=""
@@ -168,8 +179,8 @@ export function HeroBackdrop({
     const id = nextId.current++;
     setLayers((prev) => {
       if (prev[prev.length - 1]?.url === chosen) return prev;
-      // Discard stalled slides on rotation, keeping the first layer's preview and visible art.
-      const keep = cycling ? prev.filter((layer) => layer.id === 0 || layer.ready) : prev;
+      // Discard pictures that never came to be seen, keeping the first layer's preview and visible art.
+      const keep = prev.filter((layer) => layer.id === 0 || layer.ready);
       return [...keep, { id, url: chosen, ready: false }];
     });
   }, [chosen, cycling]);
@@ -183,6 +194,8 @@ export function HeroBackdrop({
     [candidateKey],
   );
 
+  // Whether a picture stands there. From then on only a good one takes its place.
+  const visible = useRef(false);
   const settling = useRef(new Set<number>());
   useEffect(() => {
     const timers = settling.current;
@@ -190,6 +203,7 @@ export function HeroBackdrop({
   }, []);
   const fadeMs = cycling ? 1200 : 700;
   const settle = (id: number) => {
+    visible.current = true;
     if (id === 0) return;
     setLayers((prev) => prev.map((layer) => (layer.id === id ? { ...layer, ready: true } : layer)));
     const timer = window.setTimeout(() => {
@@ -204,14 +218,17 @@ export function HeroBackdrop({
   if (candidates.length === 0) return null;
   return (
     <>
-      {layers.map((layer) => (
+      {layers.map((layer, index) => (
         <Layer
           key={`${layer.id}:${fullQuality}`}
           url={layer.url}
           first={layer.id === 0}
+          replaced={index < layers.length - 1}
+          quick={!cycling || layer.id === 0}
           openingScene={openingScene}
           fullQuality={fullQuality}
           fadeMs={fadeMs}
+          mayShow={(suitable) => suitable || cycling || layer.id === 0 || !visible.current}
           onReady={() => settle(layer.id)}
           onMeasured={(suitable) => {
             if (!suitable) advance(layer.url);

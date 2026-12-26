@@ -200,11 +200,16 @@ function rememberFind(key: string, value: string): void {
 
 type RawImageEntry = { file_path?: string; vote_average?: number };
 
-function urlsFromImages(entries: RawImageEntry[] | undefined, size: string, max: number): string[] {
-  if (!entries?.length) return [];
+const byVotes = (entries: RawImageEntry[] | undefined) =>
+  [...(entries ?? [])].sort((a, b) => (b.vote_average ?? 0) - (a.vote_average ?? 0));
+
+const urlsFromImages = (entries: RawImageEntry[] | undefined, size: string, max: number) =>
+  urlsInOrder(byVotes(entries), size, max);
+
+function urlsInOrder(entries: RawImageEntry[], size: string, max: number): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
-  for (const e of [...entries].sort((a, b) => (b.vote_average ?? 0) - (a.vote_average ?? 0))) {
+  for (const e of entries) {
     if (!e.file_path || seen.has(e.file_path)) continue;
     seen.add(e.file_path);
     out.push(`${IMG}/${size}${e.file_path}`);
@@ -399,12 +404,13 @@ export async function tmdbDetails(
     }));
 
   const gallery = buildGallery(raw.images, logo);
-  const textless = urlsFromImages(textlessTmdbBackdrops(raw.images?.backdrops), "original", 24);
-  const defaultBackdrop = raw.backdrop_path ? `${IMG}/original${raw.backdrop_path}` : undefined;
+  const textless = urlsInOrder(
+    textlessTmdbBackdrops(byVotes(raw.images?.backdrops), raw.backdrop_path),
+    "original",
+    24,
+  );
   const backdrop =
-    defaultBackdrop && textless.includes(defaultBackdrop)
-      ? defaultBackdrop
-      : (textless[0] ?? defaultBackdrop);
+    textless[0] ?? (raw.backdrop_path ? `${IMG}/original${raw.backdrop_path}` : undefined);
 
   const aggCast: any[] = raw.aggregate_credits?.cast ?? [];
   const flatCast: any[] = raw.credits?.cast ?? [];

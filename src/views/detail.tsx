@@ -168,6 +168,7 @@ import type { DetailSection } from "./detail/content-rails";
 import { DetailLayoutEditor } from "./detail/layout-editor";
 import { EpisodeDownloadButton } from "./detail/episode-download-button";
 import { HeroBackdrop } from "@/components/hero-backdrop";
+import { cardBannerAmong } from "@/lib/hero-art-quality";
 import { isTitleUpcoming } from "./detail/helpers";
 import { AccoladeBadges } from "./detail/accolade-badges";
 import { HeroAwardsCorner } from "./detail/hero-awards";
@@ -1776,7 +1777,10 @@ function DetailContent({
           enrichedBg ??
           animeArt?.bg)
         : firstTextlessBackdrop
-          ? (detail?.backdrop ?? firstTextlessBackdrop)
+          ? // The banner that is on the page already stays, unless it has words on it.
+            (cardBannerAmong(stableBackdrop, textlessBackdrops ?? []) ??
+            detail?.backdrop ??
+            firstTextlessBackdrop)
           : stableBackdrop) ||
     (isAnime ? undefined : loading ? undefined : meta.poster) ||
     undefined;

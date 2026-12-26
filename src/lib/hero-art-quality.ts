@@ -1,3 +1,5 @@
+import { tmdbBackdropAtSize } from "./tmdb-backdrop-size";
+
 const MIN_WIDTH = 1600;
 const MIN_HEIGHT = 800;
 const MIN_RATIO = 1.45;
@@ -12,6 +14,12 @@ const MAX_RATIO = 2.4;
 export function isHighQualityHeroArt(width: number, height: number): boolean {
   const ratio = height > 0 ? width / height : 0;
   return width >= MIN_WIDTH && height >= MIN_HEIGHT && ratio >= MIN_RATIO && ratio <= MAX_RATIO;
+}
+
+/** The card's own banner under the address TMDB offers it with, if it is one of those offered. */
+export function cardBannerAmong(card: string | undefined, offered: string[]): string | undefined {
+  const own = card && tmdbBackdropAtSize(card, "original");
+  return offered.find((url) => tmdbBackdropAtSize(url, "original") === own);
 }
 
 const measured = new Map<string, boolean>();

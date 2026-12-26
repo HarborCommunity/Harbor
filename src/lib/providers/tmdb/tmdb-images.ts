@@ -1,4 +1,5 @@
 import { lruSet } from "@/lib/cache";
+import { isHighQualityHeroArt } from "@/lib/hero-art-quality";
 import { registerCache } from "@/lib/memory-profiler";
 import { loadStoredSettings } from "@/lib/settings/load";
 import { get } from "./tmdb-client";
@@ -12,12 +13,24 @@ type TmdbBackdropEntry = {
   file_path: string;
   iso_639_1?: string | null;
   vote_average?: number;
+  width?: number;
+  height?: number;
 };
 
+/**
+ * Pictures without words. TMDB says how large each one is, so those too small for a banner come
+ * last and nobody has to load them to find out. The title's usual one leads those of its size.
+ */
 export function textlessTmdbBackdrops(
   entries: TmdbBackdropEntry[] | undefined,
+  usual?: string | null,
 ): TmdbBackdropEntry[] {
-  return entries?.filter((entry) => entry.iso_639_1 === null && !!entry.file_path) ?? [];
+  const rank = ({ file_path, width, height }: TmdbBackdropEntry) =>
+    (width && height && !isHighQualityHeroArt(width, height) ? 2 : 0) +
+    (file_path === usual ? 0 : 1);
+  return (entries ?? [])
+    .filter((entry) => entry.iso_639_1 === null && !!entry.file_path)
+    .sort((a, b) => rank(a) - rank(b));
 }
 
 export type RawImages = {
