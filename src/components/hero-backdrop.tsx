@@ -139,6 +139,7 @@ export function HeroBackdrop({
   url,
   fallbacks = [],
   fullQuality = false,
+  keepFirstOf,
   cycling = false,
   openingScene = false,
   objectPosition,
@@ -146,6 +147,8 @@ export function HeroBackdrop({
   url: string;
   fallbacks?: string[];
   fullQuality?: boolean;
+  /** For this title the first picture stays once it stands there in full quality, whatever is offered later. */
+  keepFirstOf?: string;
   cycling?: boolean;
   openingScene?: boolean;
   objectPosition?: string;
@@ -166,14 +169,23 @@ export function HeroBackdrop({
   const [chosen, setChosen] = useState(() => firstUsableHeroBackdrop(candidates) ?? url);
   const [layers, setLayers] = useState([{ id: 0, url: chosen, ready: false }]);
   const nextId = useRef(1);
+  const goodFirst = useRef<{ url: string; title?: string } | null>(null);
 
   useEffect(() => {
     setChosen((current) =>
-      candidates.includes(current) && knownHeroArtQuality(current) !== false
+      (keepFirstOf !== undefined &&
+        !cycling &&
+        goodFirst.current?.title === keepFirstOf &&
+        goodFirst.current.url === current) ||
+      (candidates.includes(current) && knownHeroArtQuality(current) !== false)
         ? current
         : (firstUsableHeroBackdrop(candidates) ?? candidates[0] ?? url),
     );
-  }, [candidateKey]);
+  }, [candidateKey, keepFirstOf, cycling]);
+
+  useEffect(() => {
+    if (layers.length > 1) goodFirst.current = null;
+  }, [layers.length]);
 
   useEffect(() => {
     const id = nextId.current++;
@@ -232,6 +244,8 @@ export function HeroBackdrop({
           onReady={() => settle(layer.id)}
           onMeasured={(suitable) => {
             if (!suitable) advance(layer.url);
+            else if (layer.id === 0 && layers.length === 1)
+              goodFirst.current = { url: layer.url, title: keepFirstOf };
           }}
           onUnavailable={() => advance(layer.url)}
           objectPosition={objectPosition}

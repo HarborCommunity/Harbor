@@ -2969,6 +2969,11 @@ function DetailContent({
               url={backdrop}
               fallbacks={backdropPool}
               fullQuality={settings.heroFullQuality}
+              keepFirstOf={
+                isAnime || pinnedBackdrop || sourceText.backdrop || seasonArt?.background
+                  ? undefined
+                  : meta.id
+              }
               cycling={carouselOn}
             />
           ) : (

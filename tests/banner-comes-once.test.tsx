@@ -20,7 +20,7 @@ const LARGE = [3840, 2160];
 const SMALL = [1280, 720];
 
 /** The title page's banner: `seen` names every picture that was ever shown, in its order. */
-async function banner(card: string) {
+async function banner(card: string, title?: string) {
   const main = dom.window.document.querySelector("main")!;
   const root = createRoot(main);
   const seen: string[] = [];
@@ -33,13 +33,15 @@ async function banner(card: string) {
     [...main.querySelectorAll<HTMLImageElement>("img:not(.blur-2xl)")].find((img) =>
       img.src.includes(part),
     );
-  const show = async (url: string, fallbacks: string[] = []) => {
+  const show = async (url: string, fallbacks: string[] = [], keepFirstOf?: string) => {
     await act(async () =>
-      root.render(<HeroBackdrop url={url} fallbacks={fallbacks} fullQuality />),
+      root.render(
+        <HeroBackdrop url={url} fallbacks={fallbacks} keepFirstOf={keepFirstOf} fullQuality />,
+      ),
     );
     look();
   };
-  await show(card);
+  await show(card, [], title);
   return {
     seen,
     show,
@@ -85,6 +87,46 @@ test("the banner of the card stays when nothing better can be had", async () => 
   assert.deepEqual(page.seen, ["kept"]);
   assert.ok(page.visible("kept"));
   await page.close();
+});
+
+test("a good banner stays when TMDB answers late, and goes when somebody picks another", async () => {
+  const page = await banner(tmdb("early"), "one");
+  await page.load("w1280/early", SMALL);
+  await page.load("original/early", LARGE);
+  await page.show(tmdb("late"), [tmdb("late")], "one");
+  assert.ok(!page.asks("late"));
+  await page.show(tmdb("picked"), [tmdb("picked")]);
+  await page.load("w1280/picked", SMALL);
+  await page.show(tmdb("late"), [tmdb("late")], "one");
+  await page.load("w1280/late", SMALL);
+  assert.deepEqual(page.seen, ["early", "picked", "late"], "taking the pick back works as well");
+  await page.close();
+});
+
+test("another title on the same page brings its own banner", async () => {
+  const page = await banner(tmdb("one"), "one");
+  await page.load("original/one", LARGE);
+  await page.show(tmdb("two"), [], "two");
+  await page.load("w1280/two", SMALL);
+  assert.deepEqual(page.seen, ["one", "two"]);
+  await page.close();
+});
+
+test("rotating banners goes on past a good first one", async () => {
+  const main = dom.window.document.querySelector("main")!;
+  const root = createRoot(main);
+  const pool = ["round1", "round2"].map(other);
+  const turn = (index: number) =>
+    act(async () =>
+      root.render(<HeroBackdrop url={pool[index]} keepFirstOf="one" cycling fullQuality />),
+    );
+  await turn(0);
+  const first = main.querySelector("img")!;
+  Object.defineProperties(first, { naturalWidth: { value: 1920 }, naturalHeight: { value: 1080 } });
+  await act(async () => first.dispatchEvent(new dom.window.Event("load")));
+  await turn(1);
+  assert.equal(main.querySelectorAll('img[src*="round2"]').length, 1);
+  await act(async () => root.unmount());
 });
 
 test("a small banner is still shown when there is no other", async () => {
