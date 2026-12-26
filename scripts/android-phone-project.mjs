@@ -224,6 +224,14 @@ android.sourceSets.getByName("main").java.apply`,
   }`,
     "holdStartScreen",
   );
+  // Until the page has Android's focus, the first arrow press goes to handing it over, and the
+  // highlight jumps to the first button of the page.
+  patch(
+    "app/src/main/java/app/harbor/MainActivity.kt",
+    /removeOnPreDrawListener\(this\)\r?\n/,
+    "removeOnPreDrawListener(this)\n        webView(root)?.requestFocus()\n",
+    "requestFocus()",
+  );
   // yt-dlp and the Python that runs it. TV builds have no music player.
   patch(
     "app/build.gradle.kts",
