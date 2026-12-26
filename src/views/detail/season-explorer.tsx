@@ -562,7 +562,7 @@ export function SeasonExplorer({
             ref={dragScroll.ref}
             onScroll={syncEdges}
             {...dragScroll.handlers}
-            className="season-explorer-rail flex min-w-0 cursor-grab select-none items-start snap-x snap-proximity gap-4 overflow-x-auto px-1 pb-3 pt-1 active:cursor-grabbing"
+            className="season-explorer-rail flex min-w-0 cursor-grab select-none items-start snap-x snap-proximity scroll-px-1 -mx-1 gap-4 overflow-x-auto px-1 pb-3 pt-1 active:cursor-grabbing"
             role="group"
             aria-labelledby={titleId}
           >
