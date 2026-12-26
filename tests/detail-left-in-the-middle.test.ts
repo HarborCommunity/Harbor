@@ -60,6 +60,7 @@ async function show(
       useSettings: () => ({ settings: { episodeLayout: layout }, update() {} }),
     },
     "@/lib/spoilers": spoilers,
+    "@/lib/season-poster-registry": { setShownSeason() {} },
     "@/lib/local-library/use-series-play": { useLocalAwareSeriesPlay: () => nothing },
     "@/lib/i18n": { useT: () => (key: string) => key },
     "@/lib/episode-progress": {
@@ -276,7 +277,6 @@ for (const layout of ["grid", "list"] as const) {
       {
         ...progressModules,
         "@/lib/manual-watched": manualWatched,
-        "@/lib/season-poster-registry": { setShownSeason() {} },
         "@/lib/settings": { useSettings: () => ({ settings: { episodeLayout: layout } }) },
         "../episode-grid-skeleton": { EpisodeGridSkeleton: nothing },
         "../series-episode-row": {
