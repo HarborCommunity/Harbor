@@ -24,23 +24,24 @@ export function SettingsFooter({ reg }: { reg: NonNullable<PageActionReg> }) {
         </button>
       ))}
       {reg.note && (
-        <span className="hset-footer-note min-w-0 truncate text-[15.5px] text-ink-subtle">
+        <span className="hset-footer-note text-[15.5px] leading-snug text-ink-subtle">
           {t(reg.note)}
         </span>
       )}
-      <span className="hset-footer-spacer" />
-      {trailing.map((a) => (
-        <button
-          key={a.id}
-          type="button"
-          onClick={a.onSelect}
-          disabled={a.disabled}
-          className={cls(a.tone)}
-        >
-          {a.icon}
-          {t(a.label)}
-        </button>
-      ))}
+      <div className="hset-footer-end">
+        {trailing.map((a) => (
+          <button
+            key={a.id}
+            type="button"
+            onClick={a.onSelect}
+            disabled={a.disabled}
+            className={cls(a.tone)}
+          >
+            {a.icon}
+            {t(a.label)}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

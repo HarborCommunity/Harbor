@@ -1621,16 +1621,14 @@ html[data-harbor-phone-nav] .music-dock-control-tip {
   gap: 8px;
 }
 
-[data-mobile-chrome] .hset-main > .hset-footer > button {
+[data-mobile-chrome] .hset-main > .hset-footer button {
   padding-inline: 12px;
 }
 
-[data-mobile-chrome] .hset-main > .hset-footer > .hset-footer-spacer {
-  display: none;
-}
-
-[data-mobile-chrome] .hset-main > .hset-footer > .hset-footer-note {
-  white-space: normal;
+[data-mobile-chrome] .hset-main > .hset-footer > .hset-footer-end {
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-inline-start: 0;
 }
 
 .mobile-settings-subtabs {

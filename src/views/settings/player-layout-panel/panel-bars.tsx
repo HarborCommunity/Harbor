@@ -37,7 +37,7 @@ export function EditLayoutCard({
       )}
     >
       <div className="flex w-full flex-col gap-3">
-        <div className="relative h-[188px] w-full overflow-hidden rounded-md bg-canvas">
+        <div className="relative isolate h-[188px] w-full overflow-hidden rounded-md bg-canvas">
           <ChromeMiniPreview theme={theme} config={config} />
         </div>
         <div className="flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
