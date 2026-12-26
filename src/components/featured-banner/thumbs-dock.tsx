@@ -40,47 +40,53 @@ export function ThumbsDock({ meta }: { meta: Meta }) {
     if (showHint) dismiss("featured-thumbs");
   };
   return (
-    <div
-      className="absolute bottom-6 end-6 flex items-center gap-1.5"
-      onClick={(e) => e.stopPropagation()}
-    >
-      <Tooltip label={t("Show me less like this")}>
-        <ThumbButton
-          active={vote === "down"}
-          accent="negative"
-          ariaLabel={t("Show me less like this")}
-          onClick={(e) => {
-            e.stopPropagation();
-            cast("down");
-          }}
-        >
-          <ThumbsDownIcon size={16} />
-        </ThumbButton>
-      </Tooltip>
-      <div className="relative inline-flex">
-        <Tooltip label={t("Show me more like this")}>
+    <>
+      {showHint && <ThumbsHint onDismiss={() => dismiss("featured-thumbs")} />}
+      <div
+        className="absolute bottom-6 end-6 flex items-center gap-1.5"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <Tooltip label={t("Show me less like this")}>
           <ThumbButton
-            active={vote === "up"}
-            accent="positive"
-            ariaLabel={t("Show me more like this")}
+            active={vote === "down"}
+            accent="negative"
+            ariaLabel={t("Show me less like this")}
             onClick={(e) => {
               e.stopPropagation();
-              cast("up");
+              cast("down");
             }}
           >
-            <ThumbsUpIcon size={16} />
+            <ThumbsDownIcon size={16} />
           </ThumbButton>
         </Tooltip>
-        {showHint && <ThumbsHint onDismiss={() => dismiss("featured-thumbs")} />}
+        <div className="relative inline-flex">
+          <Tooltip label={t("Show me more like this")}>
+            <ThumbButton
+              active={vote === "up"}
+              accent="positive"
+              ariaLabel={t("Show me more like this")}
+              onClick={(e) => {
+                e.stopPropagation();
+                cast("up");
+              }}
+            >
+              <ThumbsUpIcon size={16} />
+            </ThumbButton>
+          </Tooltip>
+        </div>
       </div>
-    </div>
+    </>
   );
 }
 
 function ThumbsHint({ onDismiss }: { onDismiss: () => void }) {
   const t = useT();
   return (
-    <div className="pointer-events-none absolute bottom-full end-0 z-30 mb-3 flex w-[min(300px,calc(100vw-72px))] justify-end">
+    // In a small or zoomed window the title needs the room above the thumbs.
+    <div
+      className="pointer-events-none absolute bottom-[76px] end-6 z-30 flex w-[min(300px,calc(100%-3rem))] justify-end max-[1200px]:bottom-auto max-[1200px]:top-16"
+      onClick={(e) => e.stopPropagation()}
+    >
       <div className="pointer-events-auto animate-nudge-in relative flex w-full items-start gap-3 rounded-2xl border border-edge-soft bg-elevated/95 px-4 py-3.5 backdrop-blur-md shadow-[0_18px_50px_-20px_rgba(0,0,0,0.65)]">
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <p className="text-[13px] font-semibold text-ink">{t("Tune your recommendations")}</p>
@@ -100,7 +106,7 @@ function ThumbsHint({ onDismiss }: { onDismiss: () => void }) {
         >
           <X size={13} />
         </button>
-        <div className="absolute bottom-0 end-6 -mb-1.5 h-3 w-3 rotate-45 border-b border-e border-edge-soft bg-elevated/95" />
+        <div className="absolute bottom-0 end-3.5 -mb-1.5 h-3 w-3 rotate-45 border-b border-e border-edge-soft bg-elevated/95 max-[1200px]:hidden" />
       </div>
     </div>
   );
