@@ -8,6 +8,7 @@ import { cardImage } from "./square-poster";
 import type { EpisodeSiteInfo } from "./episode-info";
 import {
   baseId,
+  cardTitleIds,
   discordLinkSite,
   profileFor,
   type DiscordLinkSite,
@@ -359,17 +360,17 @@ function combinedDetails(manga: string, song: string): string {
 
 /** The title's own card settings, or null to keep the global choices. */
 function cardProfile(
-  id: string | undefined,
+  card: { metaId?: string; imdbUrl?: string; tmdbUrl?: string },
   name: string | undefined,
   image?: string,
 ): DiscordTitleProfile | null {
-  return config.useProfiles ? profileFor(config.profiles, id, name, image) : null;
+  return config.useProfiles ? profileFor(config.profiles, cardTitleIds(card), name, image) : null;
 }
 
 function computeBase(): Base {
   const L = rpcText(config.language);
   const playbackProfile = playback
-    ? cardProfile(playback.metaId, playback.title, playback.posterUrl)
+    ? cardProfile(playback, playback.title, playback.posterUrl)
     : null;
   // A hidden title never reaches Discord, and it does not fall back to the browsing
   // card either: the presence clears while it plays.
@@ -463,7 +464,7 @@ function computeBase(): Base {
     // The small circle names the episode's score and full air date for the chosen site.
     const smallText = hasEpisode
       ? (episodeBadgeText(playback, site, titleSite, cardLang) ??
-        `Season ${playback.season ?? 0}, Episode ${playback.episode ?? 0}`)
+        fill(LP.seasonEpisode, { s: playback.season ?? 0, e: playback.episode ?? 0 }))
       : undefined;
     const buttons: Array<{ label: string; url: string }> = [];
     if (titleHref && titleHref.length <= 512) {
@@ -671,7 +672,7 @@ function computeBase(): Base {
     };
   }
   if (browse && config.showWhenBrowsing) {
-    const browseProfile = cardProfile(browse.metaId, browse.name, browse.largeImage);
+    const browseProfile = cardProfile(browse, browse.name, browse.largeImage);
     if (browseProfile?.hidden) return null;
     const hideTitle = config.hideTitle || browseProfile?.showName === false;
     const showPoster = browseProfile ? browseProfile.showPoster : config.showPoster;
