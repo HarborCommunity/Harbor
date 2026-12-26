@@ -1,5 +1,13 @@
 const androidConnect: Record<string, string> = {
   "devices.external": "Harici yayın sunucuları",
+  "devices.processingIntro":
+    "Eşleştirilmiş bir bilgisayar, videoyu televizyonunuza göndermeden önce görüntüyü ayarlayıp gölgelendirici uygulayabilir.",
+  "devices.processingPair":
+    "Eşleştirilmiş bilgisayar yok. “{devices}” bölümünden bir bilgisayar eşleştirin.",
+  "devices.processingSharing":
+    "{name} bilgisayarında Harbor’ı açıp “{setting}” seçeneğini etkinleştirin.",
+  "devices.processingOffline":
+    "{name} çevrimdışı. Bilgisayarda Harbor’ı açın ve iki cihazın da aynı ağa bağlı olduğunu kontrol edin.",
   "devices.useProcessing": "İşleme için kullan",
   "devices.useP2p": "P2P için kullan",
   "devices.prefer": "Seçili sunucuları tercih et",

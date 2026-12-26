@@ -31,6 +31,7 @@ import { pickBridge } from "../player-utils";
 function snapChangedIgnoringClock(a: PlayerSnapshot, b: PlayerSnapshot): boolean {
   return (
     a.status !== b.status ||
+    a.processor !== b.processor ||
     a.buffering !== b.buffering ||
     a.firstFrameReady !== b.firstFrameReady ||
     (b.firstFrameReady &&
@@ -113,10 +114,10 @@ export function usePlayerBridge(params: {
   const [anime4kPack, setAnime4kPack] = useState<boolean | null>(anime4kNeeded ? null : true);
   // Enabling Anime4K after the player mounted still gets the pack checked; the
   // initial state only probes when it was already wanted at mount.
-  const anime4kChecked = useRef(anime4kNeeded);
+  const anime4kChecked = useRef(anime4kNeeded ? "initial" : "");
   useEffect(() => {
     if (anime4kNeeded && !anime4kChecked.current) {
-      anime4kChecked.current = true;
+      anime4kChecked.current = "late";
       setAnime4kPack(null);
     }
   }, [anime4kNeeded]);
@@ -145,7 +146,9 @@ export function usePlayerBridge(params: {
     };
   }, [anime4kPack]);
   const anime4kOn = anime4kWanted && anime4kPack === true;
-  const anime4kPending = anime4kPack === null;
+  // Android applies shader files live through useAnime4k, including late installs.
+  const anime4kPending =
+    anime4kPack === null && (anime4kChecked.current === "initial" || !usesAndroidMpv());
   const svpRequested = isSvpActiveForMedia(settings, src.meta);
   const [svpRuntimeReady, setSvpRuntimeReady] = useState<boolean | null>(
     isLinuxDesktop() && svpRequested ? null : true,
@@ -186,7 +189,9 @@ export function usePlayerBridge(params: {
   const bridgeKey =
     html5 && !externalMpv
       ? "html5"
-      : `${chosenEngine}|${hdrKey}|${anime4kOn}|${embedActive}|${linuxHdrWindow}|${linuxHdrEmbedded}|${anime4kOn ? settings.playerAnime4kShaders.join(",") : ""}|${generalShaderKey(settings)}|${svpOn}|${svpOn ? settings.svpVpyPath : ""}|${externalMpv ? `ext:${settings.playerExternalMpvPath}:${settings.playerExternalMpvArgs}` : ""}`;
+      : usesAndroidMpv()
+        ? `android|${hdrKey}`
+        : `${chosenEngine}|${hdrKey}|${anime4kOn}|${embedActive}|${linuxHdrWindow}|${linuxHdrEmbedded}|${anime4kOn ? settings.playerAnime4kShaders.join(",") : ""}|${generalShaderKey(settings)}|${svpOn}|${svpOn ? settings.svpVpyPath : ""}|${externalMpv ? `ext:${settings.playerExternalMpvPath}:${settings.playerExternalMpvArgs}` : ""}`;
   const [bridgeReady, setBridgeReady] = useState(false);
   useEffect(() => {
     if (svpPending || anime4kPending || linuxHdrPending) return;

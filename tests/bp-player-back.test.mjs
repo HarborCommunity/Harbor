@@ -182,3 +182,57 @@ test("playback failure takes remote focus from Cancel and owns Select and Back",
     h.unmount();
   }
 });
+
+test("a panel owns Back and disarms the stage shortcut until it closes", (t) => {
+  let skipped = 0;
+  const shell = { panel: null, chromeUp: true, peekChrome: () => skipped++ };
+  const jsx = (_, props) => props;
+  const mocks = {
+    "react/jsx-runtime": { jsx, jsxs: jsx },
+    "lucide-react": {},
+    "@/lib/sfx": { SFX: { click() {} } },
+    "../bp-i18n": { useBpT: () => (key) => key },
+    "./bp-player-context": { useBpPlayerOptional: () => shell },
+  };
+  const next = hookHarness("src/views/big-picture/player/bp-up-next.tsx", "BpUpNext", {
+    ...mocks,
+    "@/components/icons/play-filled": {},
+    "../bp-back": back,
+    "../bp-art": { bpBoxCss: () => "" },
+    "../bp-safe-area": { bpOverscan: () => 0 },
+    "../bp-tokens": {},
+  });
+  const keys = new EventTarget();
+  const skip = hookHarness(
+    "src/views/big-picture/player/bp-skip-pill.tsx",
+    "BpSkipPill",
+    {
+      ...mocks,
+      "@/components/icons/adskip-icon": {},
+      "@/lib/gamepad/store": { useGamepads: () => [] },
+      "./bp-up-next": {
+        bpSurfaceVars: () => ({}),
+        useBpStageRing() {},
+        ensureBpPlayerSurfaceTokens() {},
+      },
+    },
+    { window: Object.assign(keys, { setTimeout() {}, clearTimeout() {} }) },
+  );
+  t.after(() => {
+    next.unmount();
+    skip.unmount();
+  });
+  let cancelled = 0;
+  const render = () => {
+    next.render({ ep: {}, visible: true, remainingSec: 8, leadSec: 10, onCancel: () => cancelled++ });
+    skip.render({ visible: true, segment: null, onUndo() {} });
+    keys.dispatchEvent(Object.assign(new Event("keydown"), { key: "MediaFastForward" }));
+    return back.runBpBack();
+  };
+  shell.panel = "processor";
+  assert.equal(render(), false);
+  assert.deepEqual([cancelled, skipped], [0, 0]);
+  shell.panel = null;
+  assert.equal(render(), true);
+  assert.deepEqual([cancelled, skipped], [1, 1]);
+});

@@ -49,22 +49,30 @@ test("Big Picture installs, retries and edits native shader settings", async () 
     "@/lib/player/shader-chain": chain,
     "@/views/player/hooks/use-anime4k": { smartPictureOn: () => false },
     "@/views/settings/mpv-panel/dials": {
-      useTweaks: () => ({ tweaks: {}, setTweak: tweaks.set.bind(tweaks) }),
+      useTweaks: () => ({ tweaks: Object.fromEntries(tweaks), setTweak: tweaks.set.bind(tweaks) }),
     },
     "./bp-i18n": { useBpT: () => (key: string) => key },
     "./bp-settings-commit": { useBpShaders: writer.render },
     "./bp-settings-catalog": { onOff: () => [{ value: "on" }, { value: "off" }] },
     "./bp-settings-parts": { BpOptionRow: "button" },
   });
-  type Row = { key: string; props: { onPick: (v: string) => void; status?: string } };
+  type Row = {
+    key: string;
+    props: { onPick: (v: string) => void; status?: string; value: string; restoreKey: string };
+  };
   const render = BpNativePicture as (props: { index: number }) => {
     props: { children: [unknown, Row[]] };
   };
   const row = (id: string) =>
     render({ index: 0 }).props.children[1].find((r) => r.key === id)!.props;
+  row("boost").onPick("on");
   row("hdr").onPick("sdr");
   assert.equal(settings.playerHdrToSdr, true);
+  assert.equal(row("boost").value, "off");
+  assert.equal(row("boost").restoreKey, "boost");
+  assert.equal(row("fsr").restoreKey, "fsr");
   row("boost").onPick("on");
+  assert.equal(settings.playerHdrToSdr, false);
   assert.equal(tweaks.get("inverse-tone-mapping"), "yes");
   row("boost").onPick("off");
   assert.equal(tweaks.get("inverse-tone-mapping"), null);

@@ -26,6 +26,7 @@ import {
   webHost,
   lanAddress,
   processors,
+  setDeviceRole,
   runDevices,
   supportsProcessorBuffer,
   useDevices,
@@ -43,6 +44,9 @@ import { useView } from "@/lib/view";
 import { isBigPictureActive, pushBigPicture } from "@/lib/big-picture";
 import { isTvDevice, isWebOsTv } from "@/lib/platform";
 import { BUFFER_SIZE_LABELS, BUFFER_SIZES, bufferSizeFor } from "@/lib/player/buffer-profile";
+import type { PlayerSnapshot } from "@/lib/player/bridge";
+import { BpOptionRow, BpPushRow } from "@/views/big-picture/bp-settings-parts";
+import { readBpPosition } from "@/views/big-picture/bp-restore";
 import { ShaderMenu } from "./player/transport/shader-menu";
 import { ANIME4K_MODES } from "@/lib/player/anime4k-modes";
 import { watchOutsideMouseDown } from "@/lib/player/overlay-dismiss";
@@ -55,15 +59,14 @@ const action =
 const group = "rounded-2xl border border-edge-soft bg-canvas/60 p-1";
 /** Big Picture has its own devices page; on Android TV there is no other shell to leave to. */
 function useOpenDevices() {
-  const { setView, goBack, player } = useView();
+  const { setView, player } = useView();
   return () => {
     if (!isBigPictureActive()) {
       setView("devices");
       return;
     }
-    // The player covers every Big Picture page, so close it first.
-    if (player) goBack();
-    pushBigPicture({ kind: "devices" });
+    if (player) window.dispatchEvent(new Event("harbor:player-devices"));
+    else pushBigPicture({ kind: "devices" });
   };
 }
 export function DeviceToggle({
@@ -105,8 +108,10 @@ function Preference({
   value,
   set,
   bigPicture,
+  index,
 }: {
   bigPicture: boolean;
+  index?: number;
   label: string;
   name: string;
   value: DevicePreferences[string];
@@ -153,7 +158,12 @@ function Preference({
       </label>
     );
   return (
-    <div className={row}>
+    <div
+      data-bp-row
+      data-bp-row-key={name}
+      data-bp-rail-row={index}
+      className="flex shrink-0 items-center justify-between gap-4 text-[clamp(15px,2.1vh,23px)] font-semibold"
+    >
       <span>{label}</span>
       <div className="flex items-center gap-2 tabular-nums">
         {[-1, 1].map((n) => (
@@ -162,7 +172,9 @@ function Preference({
             <button
               data-bp-focusable
               data-bp-chip
-              className={action}
+              data-bp-restore-key={`picture:${name}:${n}`}
+              aria-label={`${label} ${n === 1 ? "+" : "−"}`}
+              className="size-[clamp(48px,5.6vh,66px)] rounded-[var(--bp-r-sm)] border border-[var(--bp-edge-2)] bg-[var(--bp-panel)] text-[1.25em]"
               onClick={() =>
                 set(name, Math.max(min, Math.min(max, Number((value + n * step).toFixed(3)))))
               }
@@ -590,18 +602,147 @@ export function DevicePanel({
   );
 }
 
-export function ProcessorControls({ bigPicture = false }: { bigPicture?: boolean }) {
+type TvProcessor = NonNullable<PlayerSnapshot["processor"]> & {
+  routeKey: string;
+  openDevices: () => void;
+};
+
+function ProcessorSwitch({
+  label,
+  value,
+  change,
+  restoreKey = "process",
+  index = 0,
+  detail,
+}: {
+  label: string;
+  value: boolean;
+  change: (value: boolean) => void;
+  restoreKey?: string;
+  index?: number;
+  detail?: string;
+}) {
+  return (
+    <div data-bp-row data-bp-rail-row={index} className="shrink-0">
+      <button
+        type="button"
+        role="switch"
+        aria-checked={value}
+        data-bp-focusable
+        data-bp-chip
+        data-bp-restore-key={restoreKey}
+        onClick={() => change(!value)}
+        className="flex min-h-[clamp(52px,6.6vh,76px)] w-full items-center justify-between gap-4 rounded-[var(--bp-r-sm)] bg-[var(--bp-panel)] px-[clamp(12px,1.2vw,22px)] py-3 text-start text-[clamp(15px,2.1vh,23px)] font-semibold"
+      >
+        <span className="min-w-0">
+          {label}
+          {detail && <span className="block truncate text-[0.88em] opacity-80">{detail}</span>}
+        </span>
+        <span
+          className={`flex h-7 w-13 shrink-0 rounded-full border-2 border-current p-1 ${value ? "justify-end" : "opacity-70"}`}
+        >
+          <span className="size-4 rounded-full bg-current" />
+        </span>
+      </button>
+    </div>
+  );
+}
+
+export function ProcessorSetup({
+  openDevices,
+  native = false,
+}: { native?: false; openDevices: () => void } | { native: true; openDevices?: never }) {
+  const t = useT();
+  const { options, links } = useDevices();
+  const paired = usePairedHarbors();
+  const computers = paired.filter(
+    (p) =>
+      options.processingPeers.includes(p.peerId) ||
+      /windows|mac|linux|desktop|laptop|pc/i.test(p.platform) ||
+      links.some(([link, caps]) => link.host && link.id === p.peerId && caps.processor),
+  );
+  const ready = computers.filter((p) =>
+    links.some(([link, caps]) => link.host && link.id === p.peerId && caps.processor),
+  );
+  const selected = ready.find((p) => options.processingPeers.includes(p.peerId));
+  const showSwitch = options.process || !!selected;
+  const choices = native ? [] : ready.filter((p) => !options.processingPeers.includes(p.peerId));
+  return (
+    <>
+      <p className="text-[clamp(16px,2.2vh,25px)] leading-snug text-ink-muted">
+        {t("devices.processingIntro")}
+      </p>
+      {!computers.length && (
+        <p role="status" className="text-[clamp(16px,2.2vh,25px)] font-semibold">
+          {t("devices.processingPair", { devices: t("nav.devices") })}
+        </p>
+      )}
+      {computers.map((p) => {
+        if (ready.includes(p) || (native && !options.processingPeers.includes(p.peerId)))
+          return null;
+        const connected = links.some(([link]) => link.host && link.id === p.peerId);
+        const name = p.name || "Harbor";
+        return (
+          <p key={p.peerId} role="status" className="text-[clamp(15px,2.1vh,23px)] leading-snug">
+            {connected
+              ? t("devices.processingSharing", {
+                  name,
+                  setting: t("Process video for paired devices"),
+                })
+              : t("devices.processingOffline", { name })}
+          </p>
+        );
+      })}
+      {showSwitch && (
+        <ProcessorSwitch
+          label={native ? t("Process HTML5 video") : t("Video processing")}
+          detail={native ? undefined : selected?.name}
+          value={options.process}
+          change={(process) => configureDevices({ process })}
+        />
+      )}
+      {choices.map(({ peerId, name }, i) => (
+        <BpPushRow
+          key={peerId}
+          restoreKey={`processor:${peerId}`}
+          index={i + Number(showSwitch)}
+          label={name || "Harbor"}
+          detail={t("devices.useProcessing")}
+          autofocus={!showSwitch && i === 0}
+          onPress={() => setDeviceRole(peerId, "processing", true)}
+        />
+      ))}
+      {openDevices && !showSwitch && !choices.length && (
+        <BpPushRow
+          index={0}
+          restoreKey="devices"
+          autofocus
+          label={t("nav.devices")}
+          detail={t("Pair device")}
+          onPress={openDevices}
+        />
+      )}
+    </>
+  );
+}
+
+export function ProcessorControls({ tv }: { tv?: TvProcessor }) {
+  const bigPicture = !!tv;
   const openDevices = useOpenDevices();
   const t = useT();
   const { settings, update } = useSettings();
   const { options: o } = useDevices();
-  const host = processors()[0];
+  const host = tv ? processors().find((p) => p.id === tv.hostId) : processors()[0];
   const buffer = bufferSizeFor(settings);
   const prefs = readPreferences(settings);
-  const [tab, setTab] = useState<"picture" | "shaders" | "hdr" | "output">("picture");
+  const [selectedTab, setTab] = useState(() => {
+    const key = tv && readBpPosition(tv.routeKey)?.key;
+    return key?.split(":")[key.startsWith("tab:") ? 1 : 0] ?? "picture";
+  });
   const mode = ANIME4K_MODES.find((m) => m.id === settings.playerAnime4kMode)?.id ?? "A";
   const set = (key: string, value: DevicePreferences[string]) =>
     update(preferencePatch(settings, key, value) ?? {});
+  if (tv && (!host || !o.process)) return <ProcessorSetup openDevices={tv.openDevices} />;
   if (!host || !o.process)
     return (
       <div className="space-y-2 p-2">
@@ -640,15 +781,35 @@ export function ProcessorControls({ bigPicture = false }: { bigPicture?: boolean
   const sections = [
     ["picture", t("Picture adjustments"), SlidersHorizontal],
     ["shaders", t("Shaders"), Layers],
-    ["hdr", "HDR10", MonitorPlay],
+    ["hdr", tv && !tv.hevc ? t("RTX Video Super Resolution") : "HDR10", MonitorPlay],
     ["output", t("Video processing"), Settings2],
   ] as const;
-  const tabs = (
-    <div
-      data-bp-row={bigPicture || undefined}
-      className="flex flex-wrap items-center justify-center gap-1 p-1.5"
-    >
-      {sections.map(([key, label, Icon], index) => (
+  const options = sections
+    .filter(([key]) => key !== "output" && (key !== "hdr" || tv?.hevc || tv?.rtx))
+    .map(([value, label]) => ({ value, label }));
+  const tab = !tv || options.some((o) => o.value === selectedTab) ? selectedTab : "picture";
+  const tabs = tv ? (
+    <>
+      <ProcessorSwitch
+        label={t("Video processing")}
+        detail={host.name}
+        value={o.process}
+        change={(process) => configureDevices({ process })}
+      />
+      <BpOptionRow
+        index={1}
+        restoreKey="tab"
+        label=""
+        value={tab}
+        autofocus
+        options={options}
+        onCellFocus={setTab}
+        onPick={setTab}
+      />
+    </>
+  ) : (
+    <div className="flex flex-wrap items-center justify-center gap-1 p-1.5">
+      {sections.map(([key, label, Icon]) => (
         <button
           data-bp-focusable
           data-bp-chip
@@ -657,96 +818,119 @@ export function ProcessorControls({ bigPicture = false }: { bigPicture?: boolean
           aria-label={label}
           title={label}
           aria-pressed={tab === key}
-          data-bp-autofocus={bigPicture && index === 0 ? "true" : undefined}
           className={`flex min-h-10 min-w-12 items-center justify-center gap-2 rounded-full px-3 font-semibold transition-colors ${tab === key ? "bg-accent text-canvas" : "text-ink-muted hover:bg-raised"}`}
           onClick={() => setTab(key)}
         >
           <Icon size={18} />
-          {bigPicture && <span className="hidden sm:inline">{label}</span>}
         </button>
       ))}
     </div>
   );
-  return (
-    <div className="flex flex-col gap-3">
-      {tabs}
-      <div className={group}>
-        {tab === "output" && (
-          <>
-            <h4 className="truncate px-4 py-2 font-semibold">
-              {host.name || t("Video processing")}
-            </h4>
-            <DeviceToggle
-              label={t("Process HTML5 video")}
-              value={o.process}
-              change={(process) => configureDevices({ process })}
-            />
-            {supportsProcessorBuffer(host) && (
-              <button
-                data-bp-focusable
-                data-bp-chip
-                type="button"
-                className={row}
-                onClick={() =>
-                  update({
-                    mpvBufferSize:
-                      BUFFER_SIZES[(BUFFER_SIZES.indexOf(buffer) + 1) % BUFFER_SIZES.length],
-                  })
-                }
-              >
-                {t("Buffer size")}
-                <span className="text-ink-muted">{t(BUFFER_SIZE_LABELS[buffer])}</span>
-              </button>
-            )}
-          </>
-        )}
-        {tab === "picture" && (
-          <>
-            <h4 className="px-4 py-2 font-semibold">{t("Picture adjustments")}</h4>
-            {(
-              [
-                ["contrast", t("Contrast")],
-                ["saturation", t("Saturation")],
-                ["brightness", t("Brightness")],
-                ["gamma", t("Gamma")],
-                ["hue", t("Hue")],
-              ] as const
-            ).map(([key, label]) => (
-              <Preference
-                key={key}
-                bigPicture={bigPicture}
-                name={key}
-                label={label}
-                value={prefs[key] ?? 0}
-                set={set}
-              />
-            ))}
-          </>
-        )}
-        {tab === "shaders" && (
-          <>
+  const controls = (
+    <>
+      {tab === "output" && (
+        <>
+          <h4 className="truncate px-4 py-2 font-semibold">
+            {host.name || t("Video processing")}
+          </h4>
+          <DeviceToggle
+            label={t("Process HTML5 video")}
+            value={o.process}
+            change={(process) => configureDevices({ process })}
+          />
+          {supportsProcessorBuffer(host) && (
+            <button
+              data-bp-focusable
+              data-bp-chip
+              type="button"
+              className={row}
+              onClick={() =>
+                update({
+                  mpvBufferSize:
+                    BUFFER_SIZES[(BUFFER_SIZES.indexOf(buffer) + 1) % BUFFER_SIZES.length],
+                })
+              }
+            >
+              {t("Buffer size")}
+              <span className="text-ink-muted">{t(BUFFER_SIZE_LABELS[buffer])}</span>
+            </button>
+          )}
+        </>
+      )}
+      {tab === "picture" && (
+        <>
+          {!tv && <h4 className="px-4 py-2 font-semibold">{t("Picture adjustments")}</h4>}
+          {(
+            [
+              ["contrast", t("Contrast")],
+              ["saturation", t("Saturation")],
+              ["brightness", t("Brightness")],
+              ["gamma", t("Gamma")],
+              ["hue", t("Hue")],
+            ] as const
+          ).map(([key, label], index) => (
             <Preference
+              index={index + 2}
+              key={key}
               bigPicture={bigPicture}
+              name={key}
+              label={label}
+              value={prefs[key] ?? 0}
+              set={set}
+            />
+          ))}
+        </>
+      )}
+      {tv && tab === "picture" && supportsProcessorBuffer(host) && (
+        <BpOptionRow
+          index={7}
+          label={t("Buffer size")}
+          restoreKey="buffer"
+          autofocus={false}
+          value={buffer}
+          options={BUFFER_SIZES.map((value) => ({ value, label: t(BUFFER_SIZE_LABELS[value]) }))}
+          onPick={(value) => update({ mpvBufferSize: value as typeof buffer })}
+        />
+      )}
+      {tab === "shaders" && (
+        <>
+          {!tv && (
+            <Preference
+              bigPicture={false}
               name="playerAnime4kTier"
               label={t("Quality")}
               value={settings.playerAnime4kTier}
               set={set}
             />
-            <ShaderMenu
-              processor
-              anime4kAvailable
-              mode={settings.playerAnime4k ? mode : "off"}
-              onMode={(choice) =>
-                update({
-                  playerAnime4k: choice !== "off",
-                  ...(choice !== "off" && choice !== "auto" ? { playerAnime4kMode: choice } : {}),
-                })
-              }
-            />
-          </>
-        )}
-        {tab === "hdr" && <ProcessorHdrControls Toggle={DeviceToggle} />}
-      </div>
+          )}
+          <ShaderMenu
+            bigPicture={bigPicture}
+            processor
+            anime4kAvailable
+            mode={settings.playerAnime4k ? mode : "off"}
+            onMode={(choice) =>
+              update({
+                playerAnime4k: choice !== "off",
+                ...(choice !== "off" && choice !== "auto" ? { playerAnime4kMode: choice } : {}),
+              })
+            }
+          />
+        </>
+      )}
+      {tab === "hdr" && (
+        <ProcessorHdrControls Toggle={tv ? ProcessorSwitch : DeviceToggle} tv={tv} />
+      )}
+    </>
+  );
+  return tv ? (
+    <>
+      {tabs}
+      {controls}
+    </>
+  ) : (
+    <div className="flex flex-col gap-3">
+      {tabs}
+      <div className={group}>{controls}</div>
     </div>
   );
 }
@@ -877,7 +1061,7 @@ export function DeviceRoot() {
                 ? t("No reliable subtitle match")
                 : t("Video processing failed")}
           </p>
-          {problem === "offline" && (
+          {problem === "offline" && !isBigPictureActive() && (
             <p className="text-ink-muted">
               {t(
                 "Enable network sharing on your processor. Keep both devices on the same trusted network.",

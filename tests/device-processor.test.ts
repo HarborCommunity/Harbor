@@ -56,6 +56,12 @@ test("The receiver sends logical shader names and its own display requirements",
   assert.ok(output.shaders[1].endsWith("Restore_CNN_M.glsl"));
   assert.doesNotMatch(JSON.stringify(output), /Users|local/);
   assert.equal(receiverPicture(settings, { ...deviceOptions(), hdr: true }, false).hdr, false);
+  assert.equal(receiverPicture(settings, deviceOptions(), true).boost, false);
+  assert.equal(
+    receiverPicture({ ...settings, playerHdrToSdr: true }, { ...deviceOptions(), hdr: true }, true)
+      .boost,
+    false,
+  );
 });
 test("RTX processing follows the receiver's HDR and scaling choices", () => {
   const s = { ...settings, playerRtxVsr: true, playerRtxHdr: true };

@@ -61,6 +61,8 @@ export type PlayerStatus = "idle" | "loading" | "ready" | "playing" | "paused" |
 export type PlayerSeekPrecision = "exact" | "keyframes";
 
 export type PlayerSnapshot = {
+  /** Present only for sources the HTML5 bridge can send to a processor. */
+  processor?: { hostId?: string; hevc: boolean; rtx: boolean };
   status: PlayerStatus;
   positionSec: number;
   durationSec: number;

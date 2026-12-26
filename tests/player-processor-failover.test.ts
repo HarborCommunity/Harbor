@@ -3,6 +3,7 @@ import { registerHooks } from "node:module";
 import test from "node:test";
 import { setImmediate as settle } from "node:timers/promises";
 import { JSDOM } from "jsdom";
+import type { PlayerSnapshot } from "../src/lib/player/bridge";
 
 test("Android Auto and HTML5 failover follow the selected processor", async (t) => {
   const dom = new JSDOM("<div></div>", { pretendToBeVisual: true });
@@ -13,6 +14,7 @@ test("Android Auto and HTML5 failover follow the selected processor", async (t) 
   let backup = false;
   let starts = 0;
   const link = {
+    id: "first",
     host: "example.test",
     async request(command: string) {
       if (command !== "start") return;
@@ -21,6 +23,8 @@ test("Android Auto and HTML5 failover follow the selected processor", async (t) 
         id: "1234567890123456",
         info: {
           duration: 100,
+          renderer: this.id === "first" ? "ffmpeg" : "libmpv",
+          encoder: "h264_nvenc",
           audioIndex: 3,
           audio: [{ index: 3, language: "fra" }],
           subtitles: [],
@@ -28,7 +32,7 @@ test("Android Auto and HTML5 failover follow the selected processor", async (t) 
       };
     },
   };
-  const replacement = { ...link, host: "backup.test" };
+  const replacement = { ...link, id: "second", host: "backup.test" };
   const network = {
     deviceOptions: () => options,
     processors: () => (online ? [link] : backup ? [replacement] : []),
@@ -115,8 +119,13 @@ test("Android Auto and HTML5 failover follow the selected processor", async (t) 
       stopped = false;
     };
     video.load = () => {};
+    let processor: PlayerSnapshot["processor"];
+    bridge.subscribe((snap) => (processor = snap.processor));
     try {
       await bridge.load({ url, startAtSec: paused ? 1 : 40 });
+      assert.equal(processor?.hostId, "first");
+      assert.equal(processor?.hevc, false);
+      assert.equal(processor?.rtx, false);
       // The resume position is sought again once the duration is known.
       bridge.seek(paused ? 1 : 40);
       t.mock.timers.tick(200);
@@ -140,6 +149,8 @@ test("Android Auto and HTML5 failover follow the selected processor", async (t) 
         t.mock.timers.tick(200);
         await settle();
         assert.equal(new URL(video.src).hostname, "backup.test");
+        assert.equal(processor?.hostId, "second");
+        assert.equal(processor?.rtx, true);
         assert.equal(stopped, false);
         video.currentTime = 0;
         video.dispatchEvent(new window.Event("timeupdate"));
@@ -150,6 +161,8 @@ test("Android Auto and HTML5 failover follow the selected processor", async (t) 
       t.mock.timers.tick(200);
       await settle();
       assert.equal(video.src, url);
+      assert.equal(processor?.hostId, undefined);
+      assert.ok(processor);
       video.currentTime = 0;
       video.dispatchEvent(new window.Event("loadedmetadata"));
       assert.equal(video.currentTime, paused ? 3 : 42);
@@ -158,6 +171,8 @@ test("Android Auto and HTML5 failover follow the selected processor", async (t) 
         audioTracks.map((track) => track.enabled),
         [false, true],
       );
+      await bridge.load({ url: "file:///movie.mp4" });
+      assert.equal(processor, undefined);
     } finally {
       bridge.destroy();
     }

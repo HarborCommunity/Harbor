@@ -125,7 +125,8 @@ export function BpSkipPill({
     // the cheapest way to show them where, without raising the full chrome.
     shell?.peekChrome();
   };
-  const armed = (Boolean(mounted) || undoOnly) && !asUpNext && visible && (show || undoOnly);
+  const armed =
+    !shell?.panel && (Boolean(mounted) || undoOnly) && !asUpNext && visible && (show || undoOnly);
 
   useEffect(() => {
     if (!armed) return;

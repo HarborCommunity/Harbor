@@ -1,5 +1,9 @@
 const androidConnect: Record<string, string> = {
   "devices.external": "外部流媒体服务器",
+  "devices.processingIntro": "已配对的电脑可以调整画面并应用着色器，然后将视频发送到电视。",
+  "devices.processingPair": "尚未配对电脑。请在“{devices}”中配对一台电脑。",
+  "devices.processingSharing": "请在 {name} 的 Harbor 中开启“{setting}”。",
+  "devices.processingOffline": "{name} 已离线。请在这台电脑上打开 Harbor，并确认两台设备已连接到同一网络。",
   "devices.useProcessing": "用于视频处理",
   "devices.useP2p": "用于 P2P",
   "devices.prefer": "优先使用所选服务器",

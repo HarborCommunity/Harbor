@@ -1,5 +1,12 @@
 const androidConnect: Record<string, string> = {
   "devices.external": "Внешние серверы потокового вещания",
+  "devices.processingIntro":
+    "Сопряжённый компьютер может настроить изображение и применить шейдеры перед отправкой видео на телевизор.",
+  "devices.processingPair":
+    "Нет сопряжённых компьютеров. Добавьте компьютер в разделе «{devices}».",
+  "devices.processingSharing": "На компьютере {name} включите «{setting}» в Harbor.",
+  "devices.processingOffline":
+    "Компьютер {name} не в сети. Откройте на нём Harbor и проверьте, что оба устройства подключены к одной сети.",
   "devices.useProcessing": "Для обработки",
   "devices.useP2p": "Для P2P",
   "devices.prefer": "Предпочитать выбранные серверы",

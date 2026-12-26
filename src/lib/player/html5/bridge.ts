@@ -5,6 +5,7 @@ import {
   processorAudioTracks,
   processorSubtitleTracks,
   processorBuffer,
+  receiverSupportsHdr,
   updateStream,
   releaseStream,
   alignCaption,
@@ -1004,6 +1005,13 @@ export function createHtml5Bridge(): PlayerBridge {
     hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, refreshSnapshot);
     hls.on(Hls.Events.AUDIO_TRACK_SWITCHED, refreshSnapshot);
   }
+  function processorState() {
+    return {
+      hostId: stream?.link.id,
+      hevc: receiverSupportsHdr(video),
+      rtx: stream?.info.renderer === "libmpv" && /_nvenc$/.test(stream.info.encoder),
+    };
+  }
   function watchProcessor() {
     const state = () =>
       JSON.stringify([
@@ -1151,6 +1159,8 @@ export function createHtml5Bridge(): PlayerBridge {
     mediaSource?.release();
     mediaSource = undefined;
     stream = next;
+    snap.processor = processorState();
+    emit();
     if (!current && next) {
       for (const sub of processorSubtitleTracks(next)) {
         if (!subTracks.some((track) => track.id === sub.id)) subTracks.push(sub);
@@ -1360,6 +1370,7 @@ export function createHtml5Bridge(): PlayerBridge {
         });
       }
       snap.subtitleTracks = readCustomSubtitleTracks();
+      snap.processor = sourceUrl ? processorState() : undefined;
       snap.status = "loading";
       snap.errorCode = null;
       snap.errorMessage = null;

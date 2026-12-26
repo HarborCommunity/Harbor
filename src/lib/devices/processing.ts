@@ -76,7 +76,7 @@ export function receiverPicture(
     forceSdr: !!s.playerHdrToSdr,
     ...(s.playerRtxHdr && o.hdr && hevc && !s.playerHdrToSdr ? { rtxHdr: true } : {}),
     ...(s.playerRtxVsr ? { rtxVsr: true } : {}),
-    boost: t["inverse-tone-mapping"] === "yes",
+    boost: o.hdr && hevc && !s.playerHdrToSdr && t["inverse-tone-mapping"] === "yes",
     allowDolbyConversion: false,
     contrast: dial("contrast"),
     saturation: dial("saturation"),
@@ -165,11 +165,13 @@ export function processorAudioTracks(stream?: Processed): TrackInfo[] | undefine
 export function showDevices(problem = "") {
   window.dispatchEvent(new CustomEvent("harbor:devices", { detail: problem }));
 }
+export function receiverSupportsHdr(player: HTMLVideoElement | null) {
+  return !!player?.canPlayType('video/mp4; codecs="hvc1.2.4.L153.B0"');
+}
 export function picture(player: HTMLVideoElement | null) {
   const s = currentSettings();
   if (!s || !deviceOptions().process) return;
-  const hevc = !!player?.canPlayType('video/mp4; codecs="hvc1.2.4.L153.B0"');
-  return receiverPicture(s, deviceOptions(), hevc);
+  return receiverPicture(s, deviceOptions(), receiverSupportsHdr(player));
 }
 // Only a negotiated format change or an older processor requires a new
 // stream. A failed edit leaves the working session playing.

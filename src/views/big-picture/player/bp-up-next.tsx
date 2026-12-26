@@ -123,12 +123,12 @@ export function BpUpNext({
   useLayoutEffect(() => ensureBpPlayerSurfaceTokens(), []);
 
   useEffect(() => {
-    if (!onCancel || !visible) return;
+    if (!onCancel || !visible || shell?.panel) return;
     return pushBpBack(() => {
       onCancel();
       return true;
     });
-  }, [onCancel, visible]);
+  }, [onCancel, visible, shell?.panel]);
 
   const seconds = Math.max(0, Math.ceil(remainingSec));
   const progress = leadSec > 0 ? Math.min(1, Math.max(0, 1 - seconds / leadSec)) : 0;

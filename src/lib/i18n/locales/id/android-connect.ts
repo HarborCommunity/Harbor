@@ -1,5 +1,12 @@
 const androidConnect: Record<string, string> = {
   "devices.external": "Server streaming eksternal",
+  "devices.processingIntro":
+    "Komputer yang dipasangkan bisa menyesuaikan gambar dan menerapkan shader sebelum mengirim video ke TV.",
+  "devices.processingPair":
+    "Belum ada komputer yang dipasangkan. Pasangkan komputer di {devices}.",
+  "devices.processingSharing": "Di {name}, aktifkan “{setting}” di Harbor.",
+  "devices.processingOffline":
+    "{name} sedang offline. Buka Harbor di komputer tersebut dan pastikan kedua perangkat terhubung ke jaringan yang sama.",
   "devices.useProcessing": "Gunakan untuk pemrosesan",
   "devices.useP2p": "Gunakan untuk P2P",
   "devices.prefer": "Utamakan server pilihan",
