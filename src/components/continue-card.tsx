@@ -44,10 +44,23 @@ import { getWatchedBy } from "@/lib/watched-by";
 import { resolveLocalPlayVersions } from "@/lib/local-library/playback";
 import { localPlayerSrc } from "@/lib/local-library/player-src";
 import { openLocalVersions } from "@/lib/player/local-versions-modal";
-import { mediaServerConnections } from "@/lib/media-server/connections";
-import { mediaServerItems } from "@/lib/media-server/index-store";
-import { matchingServerItems, serverPlayableCopies } from "@/lib/media-server/selectors";
-import { createMediaServerPlayerSrc, decidePlaybackSource } from "@/lib/media-server/playback";
+import { mediaServerIdentityFor } from "@/lib/media-server/selectors";
+import { decidePlaybackSource } from "@/lib/media-server/playback";
+import {
+  createHomeServerSrcForCopy,
+  findHomeServerMatches,
+  prepareHomeServerSrc,
+} from "@/lib/media-server/playback-target";
+import {
+  decideHomeServerContinuity,
+  homeServerContinuityPreferenceAllows,
+} from "@/lib/media-server/playback-policy";
+import type {
+  MediaServerConnection,
+  MediaServerItem,
+  MediaServerQuality,
+  PlayableCopy,
+} from "@/lib/media-server/types";
 import { fetchSeasonEpisodes } from "@/lib/series-episodes";
 import { aniZipByAnidb, aniZipByAnilist, aniZipByKitsu, aniZipByMal } from "@/lib/providers/anizip";
 import { peekCachedLogo, resolveLogo } from "@/lib/logo";
@@ -87,6 +100,7 @@ import {
 import {
   capturePlaybackActor,
   isPlaybackActorCurrent,
+  latestActualPlaybackForMeta,
   readActualPlaybackForTarget,
 } from "@/lib/playback-history";
 import { continuationFor, canReuseRecentRemotePlayback } from "@/lib/player/continue-playback";
@@ -834,29 +848,53 @@ export const ContinueCard = memo(function ContinueCard({
     episode: PlayEpisode | undefined,
     chooseEveryTime: boolean,
     assertCurrent: () => void,
+    failedServerConnections: Set<string> = new Set(),
   ) => {
+    const identity = mediaServerIdentityFor(playbackMeta.id);
+    // The mapped anime entry owns the episode coordinates; resolveCwAnimePlayEpisode
+    // also carries the show-level IMDb id from that mapping. Stremio altIds are a
+    // second source for the same title-level id.
+    const titleImdbId =
+      identity.imdbId ??
+      (/^(kitsu|mal|anilist|anidb):/.test(playbackMeta.id) &&
+      episode?.sourceMetaId?.startsWith("kitsu:") &&
+      episode.imdbId
+        ? episode.imdbId
+        : undefined) ??
+      item.altIds?.find((id): id is string => /^tt\d+$/.test(id));
     const stream = () => {
       assertCurrent();
-      openPicker(playbackMeta, episode, { autoPlay: !chooseEveryTime, resume: !chooseEveryTime });
+      openPicker(playbackMeta, episode, {
+        autoPlay: !chooseEveryTime,
+        resume: !chooseEveryTime,
+        ...(failedServerConnections.size > 0
+          ? {
+              excludeMediaServerConnections: [...failedServerConnections].filter(
+                (id): id is string => !!id,
+              ),
+            }
+          : {}),
+      });
     };
-    const tmdbMatch = playbackMeta.id.match(/^tmdb:(?:movie|tv):(\d+)$/);
-    const identity = {
-      tmdbId: tmdbMatch ? Number(tmdbMatch[1]) : undefined,
-      imdbId: playbackMeta.id.startsWith("tt") ? playbackMeta.id : undefined,
-    };
-    const kind = episode ? "series" : "movie";
-    const connections = mediaServerConnections();
-    const indexed = await mediaServerItems();
+    let connections: MediaServerConnection[] = [];
+    let serverItems: MediaServerItem[] = [];
+    let serverCopies: PlayableCopy[] = [];
+    try {
+      const matches = await findHomeServerMatches({
+        metaId: playbackMeta.id,
+        imdbId: titleImdbId,
+        episode: episode ?? null,
+        series: Boolean(episode),
+        timeoutMs: 8_000,
+      });
+      connections = matches.connections;
+      serverItems = matches.items;
+      serverCopies = matches.copies;
+    } catch {
+      // A hung or unreadable index behaves like no available server copies.
+    }
     assertCurrent();
-    const serverItems = matchingServerItems(
-      indexed,
-      identity,
-      kind,
-      episode?.season,
-      episode?.episode,
-    );
-    const serverCopies = serverPlayableCopies(serverItems, connections);
-    const local = resolveLocalPlayVersions(playbackMeta, episode ?? null, identity.imdbId);
+    const local = resolveLocalPlayVersions(playbackMeta, episode ?? null, titleImdbId);
     const playLocal = (entry: (typeof local)[number]) => {
       assertCurrent();
       const source = localPlayerSrc(entry, undefined, episode);
@@ -870,23 +908,23 @@ export const ContinueCard = memo(function ContinueCard({
         },
       });
     };
-    const playServer = async (copy: (typeof serverCopies)[number]) => {
+    const playServer = async (
+      copy: (typeof serverCopies)[number],
+      quality?: MediaServerQuality,
+    ): Promise<boolean> => {
       assertCurrent();
-      const connection = connections.find((entry) => entry.id === copy.connectionId);
-      const item = serverItems.find(
-        (entry) => entry.connectionId === copy.connectionId && entry.id === copy.itemId,
-      );
-      if (!connection || !item) return;
-      const source = await createMediaServerPlayerSrc({
+      const source = await createHomeServerSrcForCopy({
         meta: playbackMeta,
-        imdbId: identity.imdbId,
+        imdbId: titleImdbId,
         episode,
-        connection,
-        item,
-        versionId: copy.version.id,
+        matches: { connections, items: serverItems, copies: serverCopies },
+        copy,
+        quality,
       });
       assertCurrent();
+      if (!source) return false;
       openPlayer(source);
+      return true;
     };
     const showChooser = () => {
       if (local.length === 0 && serverCopies.length === 0) {
@@ -907,11 +945,53 @@ export const ContinueCard = memo(function ContinueCard({
       showChooser();
       return;
     }
-    const decision = decidePlaybackSource(settings, local.length, serverCopies);
-    if (decision.kind === "online") stream();
-    else if (decision.kind === "local" && local[0]) playLocal(local[0]);
-    else if (decision.kind === "home-server") await playServer(decision.copy);
-    else showChooser();
+    if (homeServerContinuityPreferenceAllows(settings.playbackSourcePreference)) {
+      const hint = latestActualPlaybackForMeta(playbackMeta.id)?.src.homeServer;
+      const eligible = serverCopies.filter(
+        (copy) => !failedServerConnections.has(copy.connectionId ?? ""),
+      );
+      const continuity = decideHomeServerContinuity(eligible, hint?.connectionId);
+      if (continuity.kind === "play") {
+        try {
+          if (await playServer(continuity.copy, hint?.quality)) return;
+        } catch {
+          // Fall through to the configured source policy.
+        }
+        // Never automatically retry a copy that just failed; the chooser still offers it by hand.
+        failedServerConnections.add(continuity.copy.connectionId ?? "");
+      } else if (continuity.kind === "choose") {
+        showChooser();
+        return;
+      }
+    }
+    const policyCopies = serverCopies.filter(
+      (copy) => !failedServerConnections.has(copy.connectionId ?? ""),
+    );
+    const decision = decidePlaybackSource(settings, local.length, policyCopies);
+    if (decision.kind === "online") {
+      // With a home-server preference, a copy that just failed is not retried
+      // automatically through the picker; the chooser offers it by hand.
+      if (
+        failedServerConnections.size > 0 &&
+        serverCopies.length > 0 &&
+        settings.playbackSourcePreference === "home-server"
+      ) {
+        showChooser();
+        return;
+      }
+      stream();
+      return;
+    }
+    if (decision.kind === "local" && local[0]) playLocal(local[0]);
+    else if (decision.kind === "home-server") {
+      try {
+        if (await playServer(decision.copy)) return;
+      } catch {
+        // A failed automatic copy falls back to the chooser, where it can be retried by hand.
+      }
+      failedServerConnections.add(decision.copy.connectionId ?? "");
+      showChooser();
+    } else showChooser();
   };
 
   const onChooseSource = async (assertCurrent: () => void) => {
@@ -927,6 +1007,7 @@ export const ContinueCard = memo(function ContinueCard({
   const playSavedSource = async (
     episode: PlayEpisode | undefined,
     assertCurrent: () => void,
+    failedServerConnections: Set<string>,
   ): Promise<boolean> => {
     // Continue Watching already knows the source that played a moment ago.
     // Opening it directly avoids waiting for the picker's source pipeline.
@@ -938,7 +1019,31 @@ export const ContinueCard = memo(function ContinueCard({
       return false;
     }
     const src = actual.src;
-    if (src.homeServer) return false;
+    if (src.homeServer) {
+      if (!homeServerContinuityPreferenceAllows(settings.playbackSourcePreference)) return false;
+      const resumeMs =
+        readResumeEntry(playbackMeta.id, episode?.season, episode?.episode)?.ms ??
+        actual.positionMs;
+      assertCurrent();
+      let prepared: Awaited<ReturnType<typeof prepareHomeServerSrc>>;
+      try {
+        prepared = await prepareHomeServerSrc(src, resumeMs);
+      } catch {
+        failedServerConnections.add(src.homeServer.connectionId);
+        return false;
+      }
+      assertCurrent();
+      const actor = capturePlaybackActor();
+      openPlayer({
+        ...prepared,
+        continuation: continuationFor(actual, actor),
+        resume: true,
+        startPositionMs: resumeMs,
+        startFromZero: false,
+        startPaused: false,
+      });
+      return true;
+    }
     if (actual.requiresSourceRefresh || src.streamRef?.infoHash) {
       assertCurrent();
       openPicker(playbackMeta, episode, {
@@ -979,8 +1084,9 @@ export const ContinueCard = memo(function ContinueCard({
       await onPlayOverride(episode, assertCurrent);
       return;
     }
-    if (await playSavedSource(episode, assertCurrent)) return;
-    await openAvailableSources(episode, false, assertCurrent);
+    const failedServerConnections = new Set<string>();
+    if (await playSavedSource(episode, assertCurrent, failedServerConnections)) return;
+    await openAvailableSources(episode, false, assertCurrent, failedServerConnections);
   };
 
   const reportActionError = (error: unknown) =>

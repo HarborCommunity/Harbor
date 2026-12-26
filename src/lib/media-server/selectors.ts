@@ -90,6 +90,15 @@ export function groupMediaServerTitles(items: MediaServerItem[]): MediaServerTit
   return [...groups.values()].map((group) => group.title);
 }
 
+/** `imdbId` must identify the title, never a single episode. */
+export function mediaServerIdentityFor(metaId: string, imdbId?: string | null): MediaIdentity {
+  const tmdb = metaId.match(/^tmdb:(?:movie|tv|series):(\d+)$/);
+  return {
+    tmdbId: tmdb ? Number(tmdb[1]) : undefined,
+    imdbId: imdbId ?? (metaId.startsWith("tt") ? metaId : undefined),
+  };
+}
+
 export function matchingServerItems(
   items: MediaServerItem[],
   identity: MediaIdentity,

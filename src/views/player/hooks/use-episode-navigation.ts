@@ -199,7 +199,7 @@ export function useEpisodeNavigation(params: {
       const request = ++navigationRevisionRef.current;
       const stillCurrent = () =>
         navigationRevisionRef.current === request && latestSrcRef.current === src;
-      const fallback = () => {
+      const fallback = (excludeConnectionId?: string) => {
         if (!stillCurrent()) return;
         if (targetLocalKey) {
           const local = findLocalEpisode(targetLocalKey, ep.season, ep.episode);
@@ -211,24 +211,130 @@ export function useEpisodeNavigation(params: {
             return;
           }
         }
-        openPicker(targetMeta, carried, { autoPlay: true });
+        openPicker(targetMeta, carried, {
+          autoPlay: true,
+          ...(excludeConnectionId ? { excludeMediaServerConnections: [excludeConnectionId] } : {}),
+        });
       };
-      // Watch-together peers cannot access the host's private downloaded file.
+      const chooser = () => {
+        if (!stillCurrent()) return;
+        openPicker(targetMeta, carried, { autoPlay: false });
+      };
+      const openDownloadOrFallback = (excludeConnectionId?: string) => {
+        if (!stillCurrent()) return;
+        // Watch-together peers cannot access the host's private downloaded file.
+        void completedEpisodeSource(targetMeta, carried, {
+          imdbId: changesEntry ? ep.imdbId : src.imdbId,
+          isAnime: src.isAnime,
+          startFromZero: true,
+        }).then(
+          (download) => {
+            if (!stillCurrent()) return;
+            if (download) replacePlayerSrc(download);
+            else fallback(excludeConnectionId);
+          },
+          () => fallback(excludeConnectionId),
+        );
+      };
       if (inRoom) {
         fallback();
         return;
       }
-      void completedEpisodeSource(targetMeta, carried, {
-        imdbId: changesEntry ? ep.imdbId : src.imdbId,
-        isAnime: src.isAnime,
-        startFromZero: true,
-      }).then((download) => {
-        if (!stillCurrent()) return;
-        if (download) replacePlayerSrc(download);
-        else fallback();
-      }, fallback);
+      const server = src.homeServer;
+      if (server) {
+        const preference = settings.playbackSourcePreference;
+        if (preference === "ask") {
+          chooser();
+          return;
+        }
+        if (preference === "online" || preference === "home-server") {
+          const seriesImdbId =
+            !changesEntry && src.imdbId?.startsWith("tt") ? src.imdbId : undefined;
+          void (async () => {
+            try {
+              const [
+                { findHomeServerMatches, createHomeServerSrcForCopy },
+                policy,
+                health,
+                { mediaServerConnections },
+              ] = await Promise.all([
+                import("@/lib/media-server/playback-target"),
+                import("@/lib/media-server/playback-policy"),
+                import("@/lib/media-server/health"),
+                import("@/lib/media-server/connections"),
+              ]);
+              if (!stillCurrent()) return;
+              const knownHealth = health.getMediaServerHealthSnapshot()[server.connectionId];
+              const connection =
+                knownHealth === "active"
+                  ? null
+                  : mediaServerConnections().find(
+                      (entry) => entry.id === server.connectionId && entry.enabled,
+                    );
+              // An old "offline" result is not trusted forever: probe the server
+              // that is playing (or was playing) before moving the next episode online.
+              const reachable =
+                knownHealth === "active"
+                  ? true
+                  : connection
+                    ? (await health.probeMediaServerHealth(connection)) === "active"
+                    : false;
+              if (!stillCurrent()) return;
+              if (!reachable) {
+                openDownloadOrFallback(server.connectionId);
+                return;
+              }
+              const matches = await findHomeServerMatches({
+                metaId: targetMeta.id,
+                imdbId: seriesImdbId,
+                episode: carried,
+                series: true,
+                connectionId: server.connectionId,
+              });
+              if (!stillCurrent()) return;
+              const decision = policy.decideHomeServerContinuity(
+                matches.copies,
+                server.connectionId,
+              );
+              if (decision.kind === "choose") {
+                chooser();
+                return;
+              }
+              if (decision.kind === "play") {
+                let prepared = null;
+                try {
+                  prepared = await createHomeServerSrcForCopy({
+                    meta: targetMeta,
+                    imdbId: seriesImdbId,
+                    episode: carried,
+                    matches,
+                    copy: decision.copy,
+                    quality: server.quality,
+                  });
+                } catch {
+                  prepared = null;
+                }
+                if (!stillCurrent()) return;
+                if (prepared) {
+                  replacePlayerSrc(prepared);
+                  return;
+                }
+                // The copy exists but failed to open: show the list by hand instead
+                // of letting the picker automatically retry the same failed copy.
+                chooser();
+                return;
+              }
+              openDownloadOrFallback();
+            } catch {
+              if (stillCurrent()) openDownloadOrFallback(server.connectionId);
+            }
+          })();
+          return;
+        }
+      }
+      openDownloadOrFallback();
     },
-    [openPicker, replacePlayerSrc, src, inRoom, isHost],
+    [openPicker, replacePlayerSrc, src, inRoom, isHost, settings.playbackSourcePreference],
   );
 
   return { adjacent, swappingEp: false, goToEpisode };
