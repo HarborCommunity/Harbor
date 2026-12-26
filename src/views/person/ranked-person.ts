@@ -18,7 +18,7 @@ export function rankedPerson(id: number, tmdbKey: string): RankedPerson | null {
   for (const entry of rankedPeople(id)) {
     const metas =
       "topTitles" in entry
-        ? entry.topTitles.map(titleToMeta)
+        ? (entry.topTitles ?? []).map(titleToMeta)
         : (entry.knownFor ?? []).map(knownToMeta);
     const titles = metas.filter((meta) => (tmdbKey ? meta.id : /^tt\d/.test(meta.id)));
     if (best && titles.length <= best.titles.length) continue;

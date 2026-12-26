@@ -1,5 +1,5 @@
 import { anilistRequest } from "./client";
-import { activeProfileId } from "@/lib/active-profile-id";
+import { activeProfileId, whoIsThere } from "@/lib/active-profile-id";
 import { takingTurns } from "@/lib/in-turn";
 import { getSession, subscribeSession } from "./session";
 import type { MediaListStatus } from "./types";
@@ -108,8 +108,16 @@ const inTurn = takingTurns();
  * they are read first: another device, or the click before, may have changed the others.
  */
 export function setListEntryCustomList(mediaId: number, name: string, isOn: boolean) {
+  const profile = whoIsThere();
+  const viewer = getSession()?.userId;
+  const check = () => {
+    if (viewer == null || getSession()?.userId !== viewer || whoIsThere() !== profile)
+      throw new DOMException("AniList account changed", "AbortError");
+  };
   return inTurn(async () => {
+    check();
     const { entry } = await fetchListEntryUncached(mediaId, true);
+    check();
     if (!entry?.customLists) throw new Error("The entry's custom lists could not be read.");
     const others = entry.customLists.filter((list) => list !== name);
     await saveListEntry({ mediaId, customLists: isOn ? [...others, name] : others });

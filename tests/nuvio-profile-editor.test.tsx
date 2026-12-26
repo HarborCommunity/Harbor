@@ -54,6 +54,46 @@ test("a profile that could not be saved says so, and keeps what was typed", asyn
   }
 });
 
+for (const action of ["edit", "delete"]) {
+  test(`an open editor cannot ${action} a replacement in the same slot`, async () => {
+    const { family, unmount } = await editor(2);
+    try {
+      family.leave(2);
+      family.join(2, "Three");
+      if (action === "edit") {
+        await pickPhoto();
+        await typeInto(nameField(), "Dos");
+        await click("Save changes");
+      } else {
+        await click("Delete profile");
+        await click("Confirm");
+      }
+      assert.equal(family.names[2], "Three");
+      assert.deepEqual(family.pictures, []);
+      assert.equal(isOpen(), true);
+      assert.ok(!family.asked.includes("sync_push_profiles"));
+      assert.ok(!family.asked.includes("sync_delete_profile_data"));
+    } finally {
+      await unmount();
+    }
+  });
+}
+
+test("saving only child settings checks the original row even after a local refresh", async () => {
+  const { family, unmount } = await editor(2);
+  try {
+    await click(/^Kids profile/);
+    family.join(2, "Three");
+    const { pullNuvioProfiles } = await import("@/lib/nuvio/nuvio-profiles");
+    await act(() => pullNuvioProfiles());
+    await click("Save changes");
+    assert.equal(kidOf(2), null);
+    assert.equal(isOpen(), true);
+  } finally {
+    await unmount();
+  }
+});
+
 test("a new profile has its things at the place that the account gave it", async () => {
   const { family, unmount } = await editor(null);
   try {

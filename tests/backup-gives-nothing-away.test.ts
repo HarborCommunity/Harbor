@@ -170,6 +170,24 @@ test("keys that are still among the settings are taken out of the file, not out 
   assert.equal(localStorage.getItem("harbor.settings.shared"), typed);
 });
 
+test("the pairing identity stays on this device through export and restore", async () => {
+  pc(ANNA);
+  const key = "harbor.device.pairing-key.v1";
+  const scoped = `${key}.${ANNA}`;
+  setSecret(key, "this device");
+  setSecret("harbor.simkl.session.v1", "{}");
+  localStorage.setItem(scoped, "old copy");
+  assert.ok(!(await file()).text.includes(key));
+  assert.ok(!(await file(["sessions"])).text.includes(key));
+  localStorage.removeItem(scoped);
+  const { backup } = await file(["sessions"]);
+  const data = { [key]: "another device", [scoped]: "old copy", "harbor.simkl.session.v1": "{}" };
+  await applyBackup({ ...backup, sections: undefined, data });
+  assert.equal(getSecret(key), "this device");
+  assert.equal(getSecret(scoped), null);
+  assert.equal(localStorage.getItem(scoped), null);
+});
+
 test("the Stremio sign-in is in no backup, also not beside what still waits for the account", async () => {
   signedIn();
   const waiting = JSON.stringify([{ authKey: "let-me-in Stremio", item: { _id: "tt1" } }]);

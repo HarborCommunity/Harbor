@@ -10,6 +10,7 @@ const { MobileRemoteProvider, useMobileRemote } = await import("@/views/mobile/m
 const { TrackGroup } = await import("@/views/mobile/mobile-detail/track-group");
 const { SettingsProvider } = await import("@/lib/settings");
 const { setSession: setSimkl } = await import("@/lib/simkl/session");
+const { setSession: setAnilist } = await import("@/lib/anilist/session");
 const { setSession: setMal } = await import("@/lib/mal/session");
 const { idleSnapshot } = await import("@/lib/remote/protocol");
 const { watchlistHas } = await import("@/lib/watchlist");
@@ -48,6 +49,7 @@ beforeEach(() => {
 afterEach(() => {
   setSimkl(null);
   setMal(null);
+  setAnilist(null);
   Object.assign(globalThis, before);
 });
 
@@ -72,6 +74,47 @@ const malIsThere = () =>
     expiresAt: Date.now() + 1e9,
     userName: "somebody",
   } as never);
+
+test("a change of profile during verification stops a MyAnimeList deletion", async () => {
+  malIsThere();
+  const methods: string[] = [];
+  answers = (_, init) => {
+    methods.push(init?.method ?? "GET");
+    localStorage.setItem("harbor.profiles.v1", JSON.stringify({ activeId: "other" }));
+    return Response.json({
+      id: 5,
+      num_episodes: 3,
+      my_list_status: { status: "watching", num_episodes_watched: 1 },
+    });
+  };
+  const failure = await onThePc("mal:5", { kind: "mal", status: null });
+  assert.deepEqual(methods, ["GET"]);
+  assert.deepEqual(failure?.library?.left, ["MyAnimeList"]);
+});
+
+test("a new tracker account never receives a pending status change", async () => {
+  const signIn = { accessToken: "one", createdAt: 1, expiresAt: Date.now() + 1e9 };
+  setAnilist({ ...signIn, userId: 1, userName: "one" });
+  simklIsThere();
+  malIsThere();
+  const requests: string[] = [];
+  answers = (url, init) => {
+    if (init?.method === "POST" || init?.method === "PATCH") requests.push(url.pathname);
+    return Response.json({});
+  };
+  for (const [metaId, op] of [
+    ["anilist:7", { kind: "anilist", status: "CURRENT" }],
+    ["mal:5", { kind: "mal", status: "watching" }],
+    ["tt0113277", { kind: "simkl", status: "completed" }],
+  ] as const) {
+    const work = runLibraryAction({ action: "libraryAction", metaId, metaType: "movie", op });
+    if (op.kind === "anilist") setAnilist({ ...signIn, userId: 2, userName: "two" });
+    if (op.kind === "mal") malIsThere();
+    if (op.kind === "simkl") setSimkl({ accessToken: "two", username: "two" });
+    await assert.rejects(work);
+  }
+  assert.deepEqual(requests, []);
+});
 
 test("the PC names the service that did not take a status or a removal", async () => {
   simklIsThere();

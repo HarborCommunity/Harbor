@@ -7,6 +7,8 @@ import { openHarbor } from "./helpers/harbor-page.tsx";
 const { AddToAnilistButton } = await import("@/views/detail/add-to-anilist-button");
 const { setSession } = await import("@/lib/anilist/session");
 
+const { setListEntryCustomList } = await import("@/lib/anilist/mutations");
+
 const SIGN_IN = { accessToken: "made-up", createdAt: 0, expiresAt: Date.now() + 3_600_000 };
 
 /**
@@ -44,6 +46,23 @@ async function menuOf(lists: Record<string, boolean>) {
   const ticked = () => Object.keys(lists).filter((name) => row(name).querySelector("svg"));
   return { account, title, row, ticked, unmount };
 }
+
+test("a change in flight and one still queued both belong to the original viewer", async (t) => {
+  setSession({ ...SIGN_IN, userId: 1, userName: "one" });
+  t.after(() => setSession(null));
+  const requests: string[] = [];
+  t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
+    const { query } = JSON.parse(String(init.body));
+    requests.push(query.includes("mutation") ? "write" : "read");
+    setSession({ ...SIGN_IN, userId: 2, userName: "two" });
+    const mediaListEntry = { id: 5, status: "CURRENT", progress: 3, customLists: ["Best"] };
+    return Response.json({ data: { Media: { episodes: 12, mediaListEntry } } });
+  });
+  const first = setListEntryCustomList(7, "Later", true);
+  const second = setListEntryCustomList(7, "Best", false);
+  await Promise.all([assert.rejects(first), assert.rejects(second)]);
+  assert.deepEqual(requests, ["read"]);
+});
 
 test("the lists that a title is on are ticked", async () => {
   const { ticked, unmount } = await menuOf({ Best: true, Later: false, Rewatch: true });

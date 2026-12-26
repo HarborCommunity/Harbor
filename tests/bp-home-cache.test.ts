@@ -56,11 +56,15 @@ test("paginated shelves persist data without the live callback", async () => {
 test("Big Picture drops all old shelves when the policy changes, and those of the account when it does", async () => {
   const settings = { hideContent: { adult: false } };
   let authKey = "first";
+  let account = "one";
   let offline = false;
   const keys: string[] = [];
   const snapshot = { rows: [{ key: "startup", metas: [] }], hero: [] };
   const h = hookHarness("src/views/big-picture/use-bp-catalog.ts", "useBpCatalog", {
-    "@/lib/active-profile-id": { activeProfileId: () => "profile" },
+    "@/lib/active-profile-id": {
+      activeProfileId: () => "profile",
+      whoIsThere: () => `profile|nuvio.v2.${account}.slot.1`,
+    },
     "@/lib/providers/tmdb/tmdb-client": { effectiveTmdbLanguage: () => "en" },
     "@/lib/auth": { useAuth: () => ({ authKey }) },
     "@/lib/settings": { useSettings: () => ({ settings }) },
@@ -74,13 +78,13 @@ test("Big Picture drops all old shelves when the policy changes, and those of th
     },
     "@/views/anime": { isAnimeRow: () => false },
     "@/lib/addon-store": {
-      installedAddonsOwner: () => "profile",
+      installedAddonsOwner: () => "nuvio-1",
       subscribeInstalledAddons: () => () => {},
     },
     "@/lib/recent-failures": { recentFailures },
     "@/lib/addons": {
-      loadAddonRows: async (account: string) =>
-        offline ? [] : [{ key: "of-" + account, metas: [] }],
+      loadAddonRows: async (auth: string) =>
+        offline ? [] : [{ key: account === "one" ? "of-" + auth : "other-account", metas: [] }],
     },
     "@/lib/home-customization": { applyHomeRowCustomization: (rows: unknown[]) => rows },
     "@/lib/anime-hide": { useHideAnimeRows: (rows: unknown[]) => rows },
@@ -110,6 +114,11 @@ test("Big Picture drops all old shelves when the policy changes, and those of th
   await flushPromises();
   assert.deepEqual(shown(), ["live", "of-second"]);
 
+  account = "two";
+  assert.deepEqual(shown(), ["live"], "the same Nuvio slot on another account has its own rows");
+  await flushPromises();
+  assert.deepEqual(shown(), ["live", "other-account"]);
+
   offline = true;
   settings.hideContent.adult = false;
   h.render();
@@ -120,7 +129,7 @@ test("Big Picture drops all old shelves when the policy changes, and those of th
   failure.retry();
   h.render();
   await flushPromises();
-  assert.deepEqual(shown(), ["live", "of-second"]);
+  assert.deepEqual(shown(), ["live", "other-account"]);
   assert.equal(h.render().failed, false);
   h.unmount();
 });

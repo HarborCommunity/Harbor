@@ -118,6 +118,43 @@ test("a manga chapter that is still loading is nobody else's reading", async (t)
   assert.equal(page("carl"), undefined, "another way of reading turns no page");
 });
 
+test("a restored manga spread after a switch is not a turn or a completion", async (t) => {
+  let report!: ReturnType<typeof useReaderProgress>;
+  let finished = 0;
+  function Book({ pid, loading }: { pid: string; loading: boolean }) {
+    report = useReaderProgress({
+      pid,
+      manga: { id: "m", title: "A manga" },
+      chapter: { id: "one", chapter: "1" } as never,
+      label: "1",
+      total: loading ? 0 : 12,
+      currentPage: loading ? 0 : 11,
+      index: 0,
+      loading,
+      failed: false,
+      paged: true,
+      book: true,
+      resumeReady: !loading,
+      settled: useRef(true),
+      scrollRef: useRef(null),
+      onCompleted: () => finished++,
+    });
+    return null;
+  }
+  const root = createRoot(document.getElementById("root")!);
+  t.after(() => act(() => root.unmount()));
+  await act(() => root.render(<Book pid="anna" loading />));
+  await act(() => root.render(<Book pid="ben" loading />));
+  await act(() => root.render(<Book pid="ben" loading={false} />));
+  report(10, 12);
+  assert.equal(finished, 0);
+  assert.deepEqual(listMangaProgress("ben"), []);
+  report(8, 10);
+  assert.equal(listMangaProgress("ben")[0]?.page, 9);
+  report(10, 12);
+  assert.equal(finished, 1);
+});
+
 test("ratings of a profile's own list are found, whoever else is here", () => {
   const rating = { itemKey: "tt1", mediaType: "movie", score: 8, title: "A film", updatedAt: 1 };
   const profile = (id: string, more = {}) => ({ id, name: id, isPrimary: id === "one", ...more });

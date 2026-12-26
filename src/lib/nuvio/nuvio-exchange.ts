@@ -154,6 +154,11 @@ function changedPlaces(of: Two, profiles: NuvioProfile[], otherwise: boolean): b
   return changed === asBefore ? otherwise : changed > asBefore;
 }
 
+function changedOwners(places: number[]): void {
+  if (places.length)
+    window.dispatchEvent(new CustomEvent("harbor:nuvio-slots-changed", { detail: places }));
+}
+
 /** They change places in what this PC keeps. `false` when the storage has no room for it. */
 function changeHere(two: Two, shown: ProfilesChange, writeDown = () => {}): boolean {
   const { place } = two;
@@ -169,6 +174,7 @@ function changeHere(two: Two, shown: ProfilesChange, writeDown = () => {}): bool
   // Neither of them is a child: one was the first profile, and a child cannot become it.
   for (const where of [1, place]) localStorage.removeItem(`harbor.nuvio.kid.${where}`);
   changeNuvioSessionPlaces(1, place);
+  changedOwners([1, place]);
   const { profiles, activeProfileIndex } = loadNuvioState();
   const list = shown(profiles);
   // Somebody new has one of the places: what is there now belongs to the one who had it before.
@@ -210,7 +216,7 @@ function followAnotherDevice(before: NuvioProfile[], profiles: NuvioProfile[]): 
     const both: Two = { place: two.profile_index, people: [one!, two] };
     if (!changedPlaces(both, profiles, false)) continue;
     const sure = rowsOf(both, profiles).every(
-      (row, i) => !row || likeness(row, both.people[1 - i]) === LOOKS.length,
+      (row, i) => row && likeness(row, both.people[1 - i]) === LOOKS.length,
     );
     if (sure && changeHere(both, () => profiles)) {
       tellEverybody();
@@ -236,6 +242,7 @@ function hear(profiles: NuvioProfile[]): number[] {
   others.push(...leftPlaces(before, profiles));
   // No PIN from before counts there.
   others.forEach(forgetWhoOpenedNuvio);
+  changedOwners(others);
   return others;
 }
 
@@ -326,7 +333,11 @@ async function settle(account: string): Promise<Settled | null> {
     const wrong = own ? others !== null || !row?.pin_enabled : row?.pin_enabled;
     if (!row || !note.pinsMoved || own === others || !wrong) continue;
     const answer = await changePin(account, row.profile_index, own, others);
-    if (answer === "done") continue;
+    if (answer === "done") {
+      // The final refresh can fail, leaving names() to supply the confirmed PIN state.
+      row.pin_enabled = own !== null;
+      continue;
+    }
     // Then they go back, and the next look at the account finds them as before.
     if (answer === "refused" && changed) await goBack();
     return null;

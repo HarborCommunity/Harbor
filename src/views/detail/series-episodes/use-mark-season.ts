@@ -24,17 +24,19 @@ export function useMarkSeason({
   meta,
   imdbId,
   active,
+  loading,
   enrichedEpisodes,
   simklConnected,
 }: {
   meta: Meta;
   imdbId: string | null;
   active: number;
+  loading?: boolean;
   enrichedEpisodes: Episode[];
   simklConnected: boolean;
-}): (watched: boolean) => void {
+}) {
   const { isConnected: pmdbConnected } = usePublicMetaDb();
-  return useCallback(
+  const mark = useCallback(
     (watched: boolean) => {
       const airedEpisodes = watched
         ? airedOnly(enrichedEpisodes, (ep) => ep.airDate)
@@ -214,6 +216,19 @@ export function useMarkSeason({
           })();
         }
       }
+      if (pmdbConnected) {
+        for (const ep of airedEpisodes) {
+          const target = stremioIdToPmdbTarget(
+            meta.id,
+            { season: ep.seasonNumber, episode: ep.episodeNumber },
+            "tv",
+          );
+          if (target) {
+            if (watched) void markPmdbWatched(target);
+            else void unmarkPmdbWatched(target);
+          }
+        }
+      }
       if (!simklConnected) return;
       const r = stremioIdToSimklTarget(meta.id, { season: active, episode: 1 });
       const showIds =
@@ -237,20 +252,14 @@ export function useMarkSeason({
           airedEpisodes.map((e) => e.episodeNumber),
         );
       }
-      if (pmdbConnected) {
-        for (const ep of airedEpisodes) {
-          const target = stremioIdToPmdbTarget(
-            meta.id,
-            { season: ep.seasonNumber, episode: ep.episodeNumber },
-            "tv",
-          );
-          if (target) {
-            if (watched) void markPmdbWatched(target);
-            else void unmarkPmdbWatched(target);
-          }
-        }
-      }
     },
     [meta, imdbId, active, enrichedEpisodes, simklConnected, pmdbConnected],
   );
+  if (
+    loading ||
+    !enrichedEpisodes.length ||
+    enrichedEpisodes.some((ep) => ep.seasonNumber !== active)
+  )
+    return undefined;
+  return mark;
 }

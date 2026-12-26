@@ -32,7 +32,8 @@ async function nuvio() {
     fetch: async (url: string, init?: RequestInit) => {
       const asks = (path: string) => String(url).includes(path);
       const sent = typeof init?.body === "string" ? JSON.parse(init.body) : {};
-      if (asks("sync_push_profiles")) cloud.people = sent.p_profiles;
+      if (asks("sync_push_profiles"))
+        cloud.people = sent.p_profiles.map((p: Profile) => ({ ...profile(p.profile_index), ...p }));
       if (asks("sync_delete_profile_data"))
         cloud.people = cloud.people.filter((p) => p.profile_index !== sent.p_profile_id);
       const answer = asks("sync_pull_profiles")

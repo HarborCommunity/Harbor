@@ -182,6 +182,22 @@ for (const [name, service] of Object.entries(SERVICES)) {
   });
 }
 
+test("exchanging the primary profile cannot hand its former photo to the new primary", async () => {
+  const { family, press, openAs, unmount } = await onPage(SERVICES.AniList);
+  try {
+    await press();
+    family.about(2).avatar_url = FIRST;
+    await act(pullNuvioProfiles);
+    family.exchange();
+    await act(pullNuvioProfiles);
+    await openAs(1);
+    await press();
+    assert.equal(family.about(1).avatar_url, null);
+  } finally {
+    await unmount();
+  }
+});
+
 test("Trakt: nobody gets the new picture of an account without a name", async () => {
   // Its name was not to be had when somebody signed in, so this can be anybody's.
   const signInWithoutName = () => trakt.setSession({ ...signIn, ...until, username: null });

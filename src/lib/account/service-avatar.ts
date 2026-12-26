@@ -5,6 +5,7 @@
  */
 
 import { useEffect } from "react";
+import { nuvioAccountId } from "@/lib/active-profile-id";
 import { useProfiles } from "@/lib/profiles";
 import { readJson } from "@/lib/profile-sync/keys";
 
@@ -15,7 +16,13 @@ const PICTURES_KEY = "harbor.service-avatars.v1";
 const PICTURES_KEPT = 5;
 
 /** What the profiles wore before, until Harbor is closed. */
-const before = new Map<string, string | null>();
+const before = new Map<string, { account: string | null; avatar: string | null }>();
+
+// Nuvio row ids stay with the slots even when the people exchange places.
+if (typeof window !== "undefined")
+  window.addEventListener("harbor:nuvio-slots-changed", (event) => {
+    for (const slot of (event as CustomEvent<number[]>).detail) before.delete(`nuvio-${slot}`);
+  });
 
 function picturesOf(service: AvatarService, userName: string | null): string[] {
   return readJson<Record<string, string[]>>(PICTURES_KEY, {})[`${service}/${userName}`] ?? [];
@@ -67,8 +74,11 @@ export function useServiceAvatar(
   const wear = (on: boolean) => {
     if (!activeProfile) return;
     const { id } = activeProfile;
-    updateProfile(id, { avatar: on ? picture : (before.get(id) ?? null) });
-    if (on) before.set(id, avatar);
+    const account = id.startsWith("nuvio-") ? nuvioAccountId() : null;
+    const previous = before.get(id);
+    const restore = previous?.account === account ? previous.avatar : null;
+    updateProfile(id, { avatar: on ? picture : restore });
+    if (on) before.set(id, { account, avatar });
   };
   return { worn, wear };
 }

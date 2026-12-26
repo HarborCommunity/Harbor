@@ -6,6 +6,7 @@ import { loadAllFontData, loadFontData, saveFontData } from "@/lib/font-storage"
 import { readAllProfilesIdentity } from "@/lib/profiles";
 import { activeProfileId } from "@/lib/active-profile-id";
 import {
+  DEVICE_PAIRING_KEY,
   flushSecrets,
   getAllSecrets,
   isMusicSignInKey,
@@ -320,6 +321,7 @@ function isPortable(key: string): boolean {
   if (key.startsWith(DURABLE_STORE_OWN)) return false;
   // Update enrollment and staged-install state belong to this installation.
   if (key.startsWith("harbor.update.")) return false;
+  if (key === DEVICE_PAIRING_KEY || key.startsWith(`${DEVICE_PAIRING_KEY}.`)) return false;
   if (key === "harbor.auth" || key.startsWith("harbor.auth.")) return false;
   if (key.startsWith(`${STREMIO_SESSION_SECRET_PREFIX}.`)) return false;
   // Two Nuvio profiles that are changing places, with their PINs: only this device can finish that.

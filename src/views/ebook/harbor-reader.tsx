@@ -88,6 +88,7 @@ import {
 
 type Props = {
   profile: string;
+  openedBy: string;
   bookId: string;
   bookTitle: string;
   bookCover?: string;
@@ -649,6 +650,7 @@ export function PdfPageView({
 
 export function HarborReader({
   profile,
+  openedBy,
   bookId,
   bookTitle,
   bookCover,
@@ -784,7 +786,8 @@ export function HarborReader({
   const onScrollPage = (page: number, count: number) => {
     setScrollPage(page);
     setScrollCount(count);
-    if (!pdfSource) return;
+    if (!pdfSource || (!isTheirs() && page === scrollPage)) return;
+    turned.current = { profile, progressId };
     const item = pdfChapters.get(page);
     const index = item ? bookChapters.findIndex((value) => value.id === item.id) : -1;
     saveEBookResume(profile, bookId, {
@@ -862,7 +865,7 @@ export function HarborReader({
   const progressId = `${chapter.id}:harbor`;
   // Who turned to the page that is open, and in which chapter. It stays open for somebody else, and
   // is theirs once they turn one themselves or open another chapter.
-  const turned = useRef({ profile, progressId });
+  const turned = useRef({ profile: openedBy, progressId });
   const isTheirs = useCallback(
     () => turned.current.profile === profile || turned.current.progressId !== progressId,
     [profile, progressId],
@@ -932,7 +935,9 @@ export function HarborReader({
   );
   const lineToOpen = useRef((): number => 0);
   lineToOpen.current = () =>
-    isTheirs() ? loadEBookProgress(profile, bookId, progressId) : Math.max(0, tracedLine.current);
+    isTheirs() || tracedLine.current < 0
+      ? loadEBookProgress(profile, bookId, progressId)
+      : tracedLine.current;
   const colors = paper[prefs.background];
   const effectiveDirection =
     prefs.direction === "auto" ? textDirection(readerText, direction) : prefs.direction;
@@ -2289,8 +2294,9 @@ export function HarborReader({
                   onError={() => {
                     if (flipLayersRef.current.at(-1)?.id === layer.id) setFlipFailed(true);
                   }}
-                  onProgress={(page) => {
+                  onProgress={(page, spread) => {
                     if (activeFlipLayerIdRef.current !== layer.id) return;
+                    if (!isTheirs() && spread.split("-").includes(String(flipPage + 1))) return;
                     const paragraph = layer.pages.paragraphStarts[page] ?? 0;
                     setFlipPage(page);
                     setCurrent(paragraph);
