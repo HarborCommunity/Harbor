@@ -309,6 +309,9 @@ export function parseStoredSettings(raw: string | null): {
     if (typeof parsed.contentAdvisoryShowIgnore !== "boolean") {
       parsed.contentAdvisoryShowIgnore = true;
     }
+    if (typeof parsed.playerPlayPauseHud !== "boolean") {
+      parsed.playerPlayPauseHud = DEFAULT.playerPlayPauseHud;
+    }
     if (!parsed._autoSyncOnV1) {
       parsed.subtitleAutoSync = true;
       parsed.autoSyncApplyStructural = true;

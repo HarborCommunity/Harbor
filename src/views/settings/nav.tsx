@@ -9364,6 +9364,13 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     ],
   },
   {
+    label: "Show pause and resume pop-ups",
+    section: "player",
+    tab: "onscreen",
+    anchorTitle: "Playback controls",
+    keywords: ["paused", "resumed", "playback overlay", "pause indicator", "pause popup", "osd"],
+  },
+  {
     label: "Show controls when pausing with keyboard",
     section: "player",
     tab: "onscreen",

@@ -111,6 +111,23 @@ test("the failure dialog keeps button activation and silences player bindings", 
   }
 });
 
+test("hiding pause and resume pop-ups keeps playback and other feedback working", () => {
+  for (const status of ["playing", "paused"]) {
+    let toggles = 0;
+    const params = { snap: { status }, playPauseToggle: () => toggles++, onFrameStep() {} };
+    const hidden = keyboard(params, { playerPlayPauseHud: false });
+    hidden.press("MediaPlayPause");
+    assert.equal(toggles, 1);
+    assert.deepEqual(hidden.shown, []);
+    hidden.press(">", { shiftKey: true });
+    assert.equal(hidden.shown.length, 1);
+
+    const visible = keyboard(params, { playerPlayPauseHud: true });
+    visible.press("MediaPlayPause");
+    assert.equal(visible.shown[0]?.icon, status === "playing" ? "pause" : "play");
+  }
+});
+
 test("subtitle keys name the track they reached, or Off", () => {
   const order = [{ lang: "English" }, null];
   const k = keyboard({ cycleSubtitles: () => order.shift() });

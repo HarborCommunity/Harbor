@@ -1,4 +1,5 @@
 const settingsRefinements: Record<string, string> = {
+  "Show pause and resume pop-ups": "रोकने और फिर से चलाने पर पॉप-अप दिखाएँ",
   "Hidden by the adult content filter · {count}": "वयस्क सामग्री फ़िल्टर से छिपाए गए · {count}",
   "View on Harbor": "Harbor पर देखें",
   "View Episode on Harbor": "Harbor पर एपिसोड देखें",

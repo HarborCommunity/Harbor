@@ -247,6 +247,7 @@ export const PAGE_SETTINGS: Partial<Record<SectionId, ReadonlyArray<keyof Settin
     "stillWatching",
     "stillWatchingAfter",
     "keyboardPauseShowsControls",
+    "playerPlayPauseHud",
     "mpvDetailedStats",
     "mpvConsole",
     "hideWatchedInMoreLikeThis",

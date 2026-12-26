@@ -674,6 +674,7 @@ export type Settings = {
   stillWatching: boolean;
   stillWatchingAfter: number;
   keyboardPauseShowsControls: boolean;
+  playerPlayPauseHud: boolean;
   /** When enabled, pressing I during playback opens detailed multi-page technical stats in mpv. */
   mpvDetailedStats: boolean;
   /** When enabled, pressing ` or ~ during playback opens mpv's interactive console and log history. */

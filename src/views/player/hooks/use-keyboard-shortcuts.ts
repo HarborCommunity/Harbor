@@ -464,6 +464,7 @@ export function useKeyboardShortcuts(params: {
   togglePlayRef.current = () => {
     const pausing = mediaRef.current.status === "playing";
     playPauseToggle();
+    if (!settings.playerPlayPauseHud) return;
     onOsd?.({
       icon: pausing ? "pause" : "play",
       title: t("Playback"),

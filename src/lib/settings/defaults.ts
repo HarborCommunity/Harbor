@@ -527,6 +527,7 @@ export const DEFAULT: Settings = {
   stillWatching: false,
   stillWatchingAfter: 3,
   keyboardPauseShowsControls: true,
+  playerPlayPauseHud: true,
   mpvDetailedStats: false,
   mpvConsole: false,
   hideWatchedInCatalogs: false,

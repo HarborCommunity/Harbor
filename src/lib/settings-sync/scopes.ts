@@ -445,6 +445,7 @@ export const SETTING_SCOPES: Record<keyof Settings, SettingScope> = {
   stillWatching: "platform",
   stillWatchingAfter: "platform",
   keyboardPauseShowsControls: "platform",
+  playerPlayPauseHud: "platform",
   mpvDetailedStats: "platform",
   mpvConsole: "platform",
   hideWatchedInCatalogs: "platform",

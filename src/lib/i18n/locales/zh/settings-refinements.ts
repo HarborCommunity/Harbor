@@ -1,4 +1,5 @@
 const settingsRefinements: Record<string, string> = {
+  "Show pause and resume pop-ups": "暂停和继续播放时显示提示",
   "Hidden by the adult content filter · {count}": "成人内容过滤器已隐藏 · {count}",
   "View on Harbor": "在 Harbor 上查看",
   "View Episode on Harbor": "在 Harbor 上查看本集",
