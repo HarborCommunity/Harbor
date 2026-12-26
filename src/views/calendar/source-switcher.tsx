@@ -108,7 +108,7 @@ export function SourceSwitcher({
   return (
     <div
       data-calendar-source-switcher
-      className="flex items-center gap-1 rounded-full border border-edge-soft bg-elevated/30 p-1"
+      className="flex flex-wrap items-center gap-1 rounded-[20px] border border-edge-soft bg-elevated/30 p-1"
     >
       {visible.map((opt) => {
         const active = value === opt.id;
@@ -118,7 +118,7 @@ export function SourceSwitcher({
             onClick={() => onChange(opt.id)}
             aria-pressed={active}
             title={t(opt.hint)}
-            className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12.5px] font-semibold transition-colors ${
+            className={`flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[12.5px] font-semibold transition-colors ${
               active ? "bg-ink text-canvas" : "text-ink-muted hover:bg-raised/60 hover:text-ink"
             }`}
           >
