@@ -214,7 +214,6 @@ const catalog11: Record<string, string> = {
   Unlimited: "무제한",
   "Unlimited Durable Object storage at $0.20 per million reads.":
     "Durable Object 저장 공간은 무제한이며 읽기 100만 건당 $0.20입니다.",
-  Unlink: "연결 해제",
   Unlisted: "목록에 표시되지 않음",
   "Unlock controls": "조작 잠금 해제",
   "Unlock player controls ({binding})": "플레이어 조작 잠금 해제 ({binding})",
@@ -267,7 +266,6 @@ const catalog11: Record<string, string> = {
     "Nvidia RTX GPU에서 SDR 영상을 HDR로 업컨버팅합니다(Nvidia 앱에서 RTX Video HDR을 켜야 하며 GPU 디코딩이 필요합니다). 실험적 기능입니다. 현재 영상에 SVP가 활성화된 동안에는 사용할 수 없습니다.",
   Update: "업데이트",
   "Update a theme": "테마 업데이트",
-  "Update all": "모두 업데이트",
   "Update available": "업데이트 있음",
   "Update in review": "업데이트 심사 중",
   "Update now": "지금 업데이트",
@@ -283,7 +281,6 @@ const catalog11: Record<string, string> = {
   "Update the pack or take it down whenever you want.":
     "언제든지 팩을 업데이트하거나 게시를 중단할 수 있습니다.",
   "Update {name}": "{name} 업데이트",
-  Updated: "업데이트됨",
   "Updated {when}": "{when} 업데이트",
   Updates: "업데이트",
   "Updates & backup": "업데이트 및 백업",
@@ -415,7 +412,6 @@ const catalog11: Record<string, string> = {
   Venice: "베네치아 영화제",
   "Venice Film Festival": "베니스 영화제",
   Venue: "경기장",
-  Verified: "인증됨",
   "Verified Harbor Staff": "인증된 Harbor 직원",
   "Verified status": "인증 상태",
   Verify: "인증",
@@ -424,7 +420,6 @@ const catalog11: Record<string, string> = {
   "Verify ownership": "소유권 인증",
   "Verify with Stremio": "Stremio로 인증",
   Verifying: "인증 중",
-  "Verifying...": "인증 중...",
   Version: "버전",
   "Version and capabilities come straight from the addon's manifest. Ratings and categories come from the":
     "버전과 기능 정보는 애드온의 매니페스트에서 직접 가져옵니다. 평점과 카테고리의 출처:",
@@ -590,7 +585,6 @@ const catalog11: Record<string, string> = {
   "Webtoon strip": "웹툰 스크롤",
   Wed: "수",
   "Weekend watchlist": "주말 시청 리스트",
-  Weight: "체중",
   "Welcome aboard": "승선을 환영합니다",
   "Welcome back": "다시 오신 것을 환영합니다",
   "Werner's World": "베르너의 세계",
@@ -792,7 +786,6 @@ const catalog11: Record<string, string> = {
   "Wider spacing": "간격 넓게",
   Width: "너비",
   "Wild Bunch Era": "와일드 번치 시대",
-  Win: "수상",
   Window: "창",
   "Window buttons (minimize, maximize, close)": "창 버튼(최소화, 최대화, 닫기)",
   "Window events": "Window 이벤트",
@@ -802,7 +795,6 @@ const catalog11: Record<string, string> = {
   Winner: "수상자",
   Winners: "수상작",
   "Winning films & shows": "수상 영화 및 시리즈",
-  Wins: "수상",
   "Wipes engine data and starts fresh on a new port.":
     "엔진 데이터를 삭제하고 새 포트에서 처음부터 시작합니다.",
   Wiseguys: "갱스터",

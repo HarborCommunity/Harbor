@@ -158,7 +158,6 @@ const tr: Record<string, string> = {
   Translations: "Çeviriler",
   "Translating…": "Çevriliyor…",
   "Showing {lang}": "{lang} gösteriliyor",
-  "Show all": "Tümünü göster",
   "games.download.speed.title": "İndirme hızı",
   "games.download.speed.note":
     "Bu profilin doğrudan indirmeleri ve torrentleri arasında paylaşılır. Bir torrentin kendi sınırı daha düşük olabilir.",

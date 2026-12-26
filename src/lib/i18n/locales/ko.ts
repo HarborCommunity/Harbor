@@ -158,7 +158,6 @@ const ko: Record<string, string> = {
   Translations: "번역",
   "Translating…": "번역 중…",
   "Showing {lang}": "{lang} 표시 중",
-  "Show all": "모두 표시",
   "games.download.speed.title": "다운로드 속도",
   "games.download.speed.note":
     "이 프로필의 직접 다운로드와 토렌트가 함께 사용하는 제한입니다. 개별 토렌트의 제한은 더 낮을 수 있습니다.",

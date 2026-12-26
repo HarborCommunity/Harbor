@@ -184,7 +184,6 @@ const ru: Record<string, string> = {
   Translations: "Переводы",
   "Translating…": "Перевод…",
   "Showing {lang}": "Показано: {lang}",
-  "Show all": "Показать все",
   "games.download.speed.title": "Скорость загрузки",
   "games.download.speed.note":
     "Общий лимит для прямых загрузок и торрентов этого профиля. У отдельного торрента лимит может быть ниже.",

@@ -443,7 +443,6 @@ const catalog12: Record<string, string> = {
   "Source:": "Źródło:",
   "Source: {code}. About 200 lines of JavaScript, no dependencies. Read it before deploying if you want to know what runs.":
     "Kod źródłowy: {code}. Około 200 wierszy JavaScriptu, bez zależności. Jeśli chcesz wiedzieć, co zostanie uruchomione, przeczytaj go przed wdrożeniem.",
-  Sources: "Źródła",
   "Sources & library": "Źródła i biblioteka",
   "Sources Harbor flagged as broken. Clear to give them another chance.":
     "Źródła oznaczone przez Harbor jako niedziałające. Wyczyść, aby dać im kolejną szansę.",
@@ -500,7 +499,6 @@ const catalog12: Record<string, string> = {
   Stable: "Stabilna",
   "Stable selectors": "Stabilne selektory",
   Stacked: "Jeden nad drugim",
-  Stance: "Pozycja",
   "Standalone guide source to attach to existing playlists.":
     "Niezależne źródło przewodnika, które można dołączyć do istniejących playlist.",
   "Starring a Favorite": "Z ulubioną gwiazdą",
@@ -549,7 +547,6 @@ const catalog12: Record<string, string> = {
   "Starting…": "Uruchamianie…",
   "Starts at": "Początek",
   "Startup & default": "Uruchamianie i ustawienia domyślne",
-  Statistics: "Statystyki",
   "Statistics not available yet.": "Statystyki nie są jeszcze dostępne.",
   Stats: "Statystyki",
   "Stats overlay": "Nakładka statystyk",
@@ -659,7 +656,6 @@ const catalog12: Record<string, string> = {
     "Katalogi serwisów streamingowych (Netflix, Disney+ itp.)",
   "Streaming now": "Odtwarzane teraz",
   "Streaming quality": "Jakość strumieniowania",
-  "Streaming server": "Serwer strumieniowania",
   "Streaming server restarted.": "Serwer strumieniowania został uruchomiony ponownie.",
   "Streaming services on the TV": "Serwisy streamingowe na telewizorze",
   "Streaming sources": "Źródła strumieniowania",
@@ -701,14 +697,12 @@ const catalog12: Record<string, string> = {
   Strict: "Rygorystyczny",
   "Strict filters dropped everything": "Ścisłe filtry odrzuciły wszystkie wyniki",
   Strikeouts: "Strikeouty",
-  Strikes: "Strike'i",
   Strikethrough: "Przekreślenie",
   "Strips the source list back to name and size.": "Ogranicza listę źródeł do nazwy i rozmiaru.",
   Strong: "Silne",
   "Strong desktops with a dedicated graphics card":
     "Wydajne komputery stacjonarne z dedykowaną kartą graficzną",
   Structured: "Strukturalny",
-  Studio: "Studio",
   "Stunts & Spies": "Kaskaderzy i szpiedzy",
   "Style name": "Nazwa stylu",
   "Style the timeline at the bottom of the player. Swap the dot for a sticker, change the bar height, recolor it. Settings live-preview right here.":

@@ -70,7 +70,6 @@ const catalog03: Record<string, string> = {
   "Checking your connection": "Sprawdzanie połączenia",
   "Checking {total} episodes for sources.": "Sprawdzanie źródeł dla {total} odcinków.",
   "Checking...": "Sprawdzanie...",
-  "Checking…": "Sprawdzanie…",
   "Checks that this network can reach trackers and peers.":
     "Sprawdza, czy ta sieć może połączyć się z trackerami i peerami.",
   "Childhood cancer research and treatment. Families are never billed for care, travel, housing, or food.":

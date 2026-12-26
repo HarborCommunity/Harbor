@@ -107,7 +107,6 @@ const profileFill: Record<string, string> = {
   "Create lists in your library to feature them here":
     "Tạo danh sách trong thư viện để giới thiệu tại đây",
   "{selected}/{max} selected": "Đã chọn {selected}/{max}",
-  "Recent activity": "Hoạt động gần đây",
   "This user has chosen to keep activity private": "Người dùng này đã chọn giữ riêng tư hoạt động",
   "No recent activity yet": "Chưa có hoạt động gần đây",
   "Save to my lists": "Lưu vào danh sách của tôi",

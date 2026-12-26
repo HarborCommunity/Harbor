@@ -19,13 +19,6 @@ export default {
   "music.hero.startTitle": "Sumber Anda sudah terhubung. Tekan Putar.",
   "music.hero.startBody":
     "Semua musik di bawah ini berasal dari sumber yang Anda hubungkan. Putar lagu agar Harbor mulai menyusun deretan musik sesuai kebiasaan Anda mendengarkan.",
-  "Award Winning": "Peraih penghargaan",
-  "Best Picture winners": "Pemenang kategori Film Terbaik",
-  "Critically acclaimed, all time": "Pilihan kritikus sepanjang masa",
-  "Documentaries Worth Your Night": "Dokumenter pilihan untuk malam ini",
-  "Highly rated, real life": "Kisah nyata dengan rating tinggi",
-  "Recently Released": "Baru dirilis",
-  "Last 90 days": "90 hari terakhir",
   "On the rise right now": "Sedang naik daun",
   "Highest community stars": "Bintang terbanyak dari komunitas",
   "Newest manifests": "Manifes terbaru",
@@ -579,13 +572,7 @@ export default {
   "This Continue Watching entry is no longer available.":
     "Entri Lanjutkan Menonton ini sudah tidak tersedia.",
   "This episode has not aired yet.": "Episode ini belum tayang.",
-  "The National Film Registry": "National Film Registry",
-  "New to the National Film Registry": "Tambahan terbaru di National Film Registry",
   "Library of Congress": "Library of Congress",
-  "Every December the Library of Congress selects twenty-five films as culturally, historically or aesthetically significant, and preserves them. Each entry carries the Library's own note on why the film was chosen.":
-    "Setiap Desember, Library of Congress memilih dan melestarikan 25 film yang dianggap penting dari segi budaya, sejarah, atau estetika. Setiap entri disertai catatan dari Library of Congress tentang alasan pemilihannya.",
-  "The films the Library of Congress added in its most recent December selection.":
-    "Film yang ditambahkan Library of Congress dalam pemilihan bulan Desember terakhir.",
   "Top Ten Films": "Sepuluh Film Terbaik",
   "Golden Leopard": "Golden Leopard",
   "Best Feature Film": "Film Panjang Terbaik",
@@ -660,7 +647,6 @@ export default {
   "music.artwork.failed": "Gambar tidak dapat diunduh.",
   "music.video.unavailable": "Tidak ada video untuk lagu ini.",
   Screenplay: "Skenario",
-  Sound: "Tata suara",
   "Choose a PNG, JPG, WebP, or GIF image.": "Pilih gambar PNG, JPG, WebP, atau GIF.",
   "Choose an image smaller than 8 MB.": "Pilih gambar berukuran kurang dari 8 MB.",
   "That image is too large or could not be read.":
@@ -733,9 +719,6 @@ export default {
   "Another one!": "Satu lagi!",
   "Authenticated - {device}": "Autentikasi berhasil - {device}",
   "Authors (comma-separated)": "Penulis (pisahkan dengan koma)",
-  "Auto-play peer-to-peer sources from now on":
-    "Mulai sekarang, putar otomatis sumber peer-to-peer",
-  "Back to sources": "Kembali ke daftar sumber",
   "Bigger numbers!": "Angka yang lebih besar!",
   "Bubble {n}": "Gelembung {n}",
   "Cancel pairing": "Batalkan penyandingan",
@@ -803,7 +786,6 @@ export default {
     "Pecahkan gelembung secara berurutan! Cari angka {n}",
   "Processing cover…": "Memproses sampul…",
   "Publication year": "Tahun terbit",
-  "Quality labels come from addons": "Label kualitas berasal dari addon",
   "Refresh status": "Segarkan status",
   "Reset PDF zoom": "Atur ulang skala tampilan PDF",
   "Reset edits": "Batalkan semua perubahan",
@@ -821,11 +803,9 @@ export default {
   "Start pairing mode": "Mulai mode penyandingan",
   "Starting / local API unavailable": "Sedang dimulai / API lokal tidak tersedia",
   "Stop Soloist": "Hentikan Soloist",
-  "Stream via P2P": "Stream lewat P2P",
   "Stremio hits the same wall when this happens. Real-Debrid, TorBox, AllDebrid and Premiumize all have brief outages where they stop returning links. Wait a few minutes and try again, or check the service's status page.":
     "Saat ini terjadi, Stremio juga mengalami masalah yang sama. Real-Debrid, TorBox, AllDebrid, dan Premiumize terkadang mengalami gangguan singkat sehingga tidak bisa menyediakan tautan. Tunggu beberapa menit lalu coba lagi, atau periksa halaman status layanan.",
   "Switch Spotify playback output": "Ganti output audio Spotify",
-  "Switch quality": "Ganti kualitas",
   "Switch to this device": "Beralih ke perangkat ini",
   "Switching to local playback may pause music on the selected Spotify Connect device. Continue?":
     "Beralih ke pemutaran lokal mungkin akan menjeda musik di perangkat Spotify Connect yang dipilih. Lanjutkan?",
@@ -834,8 +814,6 @@ export default {
     "Perubahan ini hanya berlaku untuk perpustakaan lokal Harbor Anda. File PDF atau EPUB asli tidak berubah.",
   "This list may be private, unlisted, or no longer shared by its maker.":
     "Daftar ini mungkin bersifat pribadi, tidak tercantum dalam pencarian, atau sudah tidak dibagikan oleh pembuatnya.",
-  "Torrents are disabled in settings. Uncached streams will not play unless they come from a debrid service or a direct link.":
-    "Torrent dinonaktifkan di pengaturan. Stream yang belum tersimpan di cache hanya bisa diputar jika berasal dari layanan debrid atau tautan langsung.",
   Unfavorite: "Hapus dari favorit",
   "Use original cover": "Gunakan sampul asli",
   Wildcard: "Kejutan",
@@ -862,21 +840,7 @@ export default {
   "{year} ceremony · {title}": "Malam penghargaan {year} · {title}",
   "Show all sources": "Tampilkan semua sumber",
   "{language} only": "Hanya {language}",
-  "Show {language} only": "Tampilkan hanya {language}",
-  "Connect TorBox": "Hubungkan TorBox",
-  "TorBox cloud": "Penyimpanan cloud TorBox",
-  "{n} playable files": "{n} file yang bisa diputar",
-  "{n} completed downloads": "{n} unduhan selesai",
   "Refresh TorBox cloud": "Segarkan penyimpanan cloud TorBox",
-  "Search files": "Cari file",
-  "Search cloud downloads": "Cari unduhan di cloud",
-  "Loading TorBox cloud…": "Memuat penyimpanan cloud TorBox…",
-  "No playable video files in this download.":
-    "Tidak ada file video yang bisa diputar dalam unduhan ini.",
-  "No completed downloads found.": "Tidak ditemukan unduhan yang sudah selesai.",
-  "{n} videos": "{n} video",
-  "Add your TorBox API key in Streaming Sources to browse and play your cloud files here.":
-    "Tambahkan kunci API TorBox Anda di Sumber streaming untuk menelusuri dan memutar file cloud Anda di sini.",
   "Add a friend before sending an invitation.": "Tambahkan teman dulu sebelum mengirim undangan.",
   "Check your email and password and try again.":
     "Periksa email dan kata sandi Anda, lalu coba lagi.",

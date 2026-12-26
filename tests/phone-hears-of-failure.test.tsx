@@ -149,6 +149,21 @@ test("the phone says what was saved, and where it was not", async () => {
   assert.notEqual(alerts()[0], "");
 });
 
+test("the phone translates a refusal without library details", async () => {
+  const { ensureUiLocale } = await import("@/lib/i18n/load-locale");
+  const { getUiLanguage, setUiLanguage, t } = await import("@/lib/i18n");
+  const original = getUiLanguage();
+  await ensureUiLocale("ar");
+  await phone(null);
+  try {
+    await act(async () => setUiLanguage("ar"));
+    await hear({ t: "error", message: "for the log" });
+    assert.deepEqual(alerts(), [t("Something went wrong.")]);
+  } finally {
+    await act(async () => setUiLanguage(original));
+  }
+});
+
 test("a status that did not arrive is not shown as chosen", async () => {
   const Page = () => {
     const { sendCommand, refused } = useMobileRemote();

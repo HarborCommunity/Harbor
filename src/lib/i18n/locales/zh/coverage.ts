@@ -616,8 +616,6 @@ const coverage: Record<string, string> = {
   "780px (large)": "780px（大）",
   "780px (small)": "780px（小）",
   "A local folder": "本地文件夹",
-  'Add titles with the search above, or hit "Add to list" on any movie or show\'s page.':
-    "使用上方搜索添加影片，或在任意电影或剧集页面点击“添加到列表”。",
   "Advanced: build a plugin": "高级：开发插件",
   "Also Known As": "又名",
   "Back in Harbor: Manga > Set up a source > Your server, and paste your server address (for example {localUrl}, or your LAN IP if it runs on another machine, e.g. {lanUrl}).":
@@ -648,12 +646,8 @@ const coverage: Record<string, string> = {
   "Sharing diagnostics": "共享诊断信息",
   "That font is {size} MB. Max is 4 MB.": "该字体大小为 {size} MB，上限为 4 MB。",
   "This is how you get hundreds of community sources.": "这样即可获取数百个社区来源。",
-  'Try a different spelling, a person\'s name, a year like "1972", or a genre like "Horror".':
-    "请尝试其他拼写、人名、类似“1972”的年份或“Horror”这样的类型。",
   'Unsupported font type ".{extension}". Use TTF, OTF, WOFF, or WOFF2.':
     "不支持字体类型“.{extension}”。请使用 TTF、OTF、WOFF 或 WOFF2。",
-  '{deviceLabel} can\'t play this stream ({reasons}). Click "Pick another" first to load alternatives, then try casting again.':
-    "{deviceLabel} 无法播放此视频流（{reasons}）。请先点击“选择其他来源”加载备选来源，然后再尝试投屏。",
   "#1 this week": "本周第 1 名",
   "An unexpected runtime error occurred.": "发生意外运行时错误。",
   "Code: {code}": "代码：{code}",
@@ -895,18 +889,7 @@ const coverage: Record<string, string> = {
   "Increase the subtitle text size.": "增大字幕文字大小。",
   "Audio: {name}": "音频：{name}",
   "Subtitle size: {size}": "字幕大小：{size}",
-  "Save to library": "Save to library",
   "In library": "In library",
-  "In your library": "In your library",
-  'Right-click any title in Harbor or hit "Save to library" on its detail page to add it here.':
-    'Right-click any title in Harbor or hit "Save to library" on its detail page to add it here.',
-  "Add to all trackers": "Add to all trackers",
-  "Remove from all trackers": "Remove from all trackers",
-  "Remove from all trackers?": "Remove from all trackers?",
-  "This removes the title from every connected tracker. Simkl completed or watching titles stay unchanged; AniList and MyAnimeList list progress may be removed.":
-    "This removes the title from every connected tracker. Simkl completed or watching titles stay unchanged; AniList and MyAnimeList list progress may be removed.",
-  "Updated: {providers}.": "Updated: {providers}.",
-  "No changes were made.": "No changes were made.",
   "Maps HDR sources to SDR. Works with embedded playback and SDR displays.":
     "将 HDR 源转换为 SDR。适用于嵌入式播放和 SDR 显示器。",
   "Uses mpv's native window and automatic Wayland color management (mpv 0.41 or newer recommended). Requires a compatible GPU driver, compositor and HDR-enabled display. X11 falls back to SDR. Restart playback to apply.":

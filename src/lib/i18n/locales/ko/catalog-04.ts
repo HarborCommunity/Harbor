@@ -64,7 +64,6 @@ const catalog04: Record<string, string> = {
   "Failed to load": "불러오지 못했습니다",
   "Failed to load match details.": "경기 세부 정보를 불러오지 못했습니다.",
   "Failed to save": "저장하지 못함",
-  "Failed: {error}": "실패: {error}",
   "Failed: {message}": "실패: {message}",
   Fair: "보통",
   "Falls back to the TMDB rating only when a title has no IMDb score yet (mostly brand-new or unreleased). Off by default so cards prefer IMDb.":
@@ -183,7 +182,6 @@ const catalog04: Record<string, string> = {
   "Filters off · still empty": "필터 해제됨 · 결과 없음",
   "Filters out streams from adult catalogs and addons. On by default.":
     "성인 카탈로그 및 애드온의 스트림을 필터링합니다. 기본적으로 켜져 있습니다.",
-  Final: "종료",
   "Find a group": "그룹 찾기",
   "Find a movie, show, or person and jump straight to it without leaving the player.":
     "플레이어를 벗어나지 않고 영화, 시리즈 또는 인물을 검색해 바로 이동하세요.",
@@ -221,7 +219,6 @@ const catalog04: Record<string, string> = {
   "Finishing an anime episode updates your MyAnimeList progress. Forward only: it never lowers a count you already have.":
     "애니메이션 에피소드를 끝까지 보면 MyAnimeList 진행 상황이 업데이트됩니다. 정방향으로만 동기화되며 기존 회차 수를 낮추지 않습니다.",
   Finnish: "핀란드어",
-  "First aired": "최초 방영일",
   "First anchor": "첫 번째 기준점",
   "First match wins. Most people need only one.":
     "첫 번째 일치 항목이 적용됩니다. 대부분 하나면 충분합니다.",
@@ -446,7 +443,6 @@ const catalog04: Record<string, string> = {
     "애니메이션 재생 중 선을 선명하게 하고 그라데이션을 정리하는 GPU 셰이더입니다. 모드를 선택하면 Harbor가 셰이더를 처리합니다.",
   Gallery: "갤러리",
   "Game search needs an API key before it can run.": "게임을 검색하려면 API 키가 필요합니다.",
-  Games: "게임",
   "Games, coloring and ocean wonders": "게임, 색칠 놀이와 신비한 바다",
   Gamma: "감마",
   "Gamma (midtones)": "감마(중간 톤)",
@@ -882,7 +878,6 @@ const catalog04: Record<string, string> = {
   Heavy: "매우 굵게",
   "Heavy Hitters": "거물들",
   Hebrew: "히브리어",
-  Height: "키",
   "Heists & Cons": "강도와 사기꾼",
   "Hello World": "Hello World",
   Help: "도움말",

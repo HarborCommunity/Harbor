@@ -15,7 +15,6 @@ const library: Record<string, string> = {
     "Tam keşif akışının kilidini açmak için Ayarlar'a bir TMDB anahtarı ekleyin.",
   "Add a list": "Liste ekleyin",
   "Add a local folder": "Yerel klasör ekle",
-  "Add a repository": "Depo ekle",
   "Add chapter folders of images, or .cbz / .zip files.":
     "Görsellerden oluşan bölüm klasörleri veya .cbz / .zip dosyaları ekleyin.",
   "Add favorite": "Favorilere ekle",
@@ -286,7 +285,6 @@ const library: Record<string, string> = {
   "Readers also recommend": "Okurlar bunları da öneriyor",
   "Reading mode": "Okuma modu",
   "Related series": "İlgili seriler",
-  "Remove all": "Tümünü kaldır",
   "Remove favorite": "Favorilerden kaldır",
   "Remove from continue reading": "Okumaya Devam Et listesinden kaldır",
   "Remove from favorites": "Favorilerden kaldır",
@@ -370,7 +368,6 @@ const library: Record<string, string> = {
   "This only takes a moment the first time.": "Bu işlem yalnızca ilk seferde kısa bir süre alır.",
   "This reads pages a browser can already load. It does not, and must not be made to, bypass a login, password, paywall, or any access control.":
     "Bu özellik, tarayıcının zaten yükleyebildiği sayfaları okur. Oturum açma, parola, ödeme duvarı veya herhangi bir erişim denetimini aşmaz ve bunu yapacak şekilde kullanılmamalıdır.",
-  "This repository lists no plugins.": "Bu depoda listelenen eklenti yok.",
   "This source did not respond": "Bu kaynak yanıt vermedi",
   "This source returned nothing": "Bu kaynak hiçbir şey döndürmedi",
   "This title would not open": "Bu içerik açılamadı",

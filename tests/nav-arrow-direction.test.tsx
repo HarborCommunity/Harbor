@@ -422,3 +422,88 @@ test("the wheel moves the badges on in both reading directions", async () => {
     assert.equal(wheel(50), false, language);
   }
 });
+
+const cards = [
+  { id: "one", name: "One" },
+  { id: "two", name: "Two" },
+];
+const cardStubs = {
+  "@/lib/settings": { useSettings: () => ({ settings: {} }) },
+  "@/lib/logo": { peekCachedLogo: nothing, resolveLogo: async () => undefined },
+};
+function arrowKey(button: Element) {
+  const key = points(button.querySelector("svg")!) === "left" ? "ArrowLeft" : "ArrowRight";
+  return new window.KeyboardEvent("keydown", { key, bubbles: true });
+}
+
+test("Discovery Queue keys go where the visible arrows point", async (ctx) => {
+  const identity = (items: unknown) => items;
+  const { QueueView } = screen("views/queue.tsx", {
+    ...cardStubs,
+    "@/lib/feed": { getPool: async () => cards.map((meta) => ({ meta })) },
+    "@/lib/feed/rank": { rankByAffinity: identity },
+    "@/lib/feed/skipped": { filterQueuePool: identity, shuffleQueuePool: identity },
+    "@/lib/feed/preferences": { getDownvotedIds: () => [], getUpvotedIds: () => [] },
+    "@/components/feed-hero": { FeedHero: nothing },
+    "@/components/poster": { Poster: nothing },
+  });
+  window.HTMLElement.prototype.scrollIntoView = nothing;
+  ctx.mock.method(window, "setTimeout", (fn: () => void) => {
+    fn();
+    return 1;
+  });
+  for (const language of ["en", "ar"] as const) {
+    await render(<QueueView />, language);
+    Object.defineProperty(host.querySelector("main")!, "offsetParent", { value: host });
+    const [prev, next] = host.querySelectorAll(".harbor-queue-arrow");
+    for (const button of [next, prev]) {
+      await React.act(() => {
+        window.dispatchEvent(arrowKey(button));
+      });
+      assert.ok(button.hasAttribute("disabled"), language);
+    }
+  }
+});
+
+test("featured cards follow their arrows with keys and swipes", async () => {
+  const { BigCardStack } = screen("components/featured-banner/big-card-stack.tsx", {
+    ...cardStubs,
+    "@/lib/view": { useView: () => ({}) },
+    "@/lib/providers/tmdb": { useTmdbImdbId: nothing },
+    "@/lib/use-reduced-motion": { useReducedMotion: nothing },
+    "@/components/context-menu/use-title-context": { useTitleContext: nothing },
+    "../meta-awards-corner": { MetaAwardsCorner: nothing },
+    "./thumbs-dock": { ThumbsDock: nothing },
+    "./types": { upsizeTmdb: nothing },
+  });
+  for (const language of ["en", "ar"] as const) {
+    const moves: string[] = [];
+    await render(
+      <BigCardStack
+        items={cards}
+        active={0}
+        onNext={() => moves.push("next")}
+        onPrev={() => moves.push("prev")}
+      />,
+      language,
+    );
+    const card = host.querySelector('[role="button"]')!;
+    for (const button of host.querySelectorAll("button")) {
+      const key = arrowKey(button);
+      const clientX = key.key === "ArrowLeft" ? 60 : -60;
+      await React.act(() => {
+        button.click();
+        card.dispatchEvent(key);
+        for (const type of ["pointerdown", "pointermove", "pointerup"]) {
+          card.dispatchEvent(
+            new window.MouseEvent(type, {
+              bubbles: true,
+              clientX: type === "pointerdown" ? 0 : clientX,
+            }),
+          );
+        }
+      });
+    }
+    assert.deepEqual(moves, ["prev", "prev", "prev", "next", "next", "next"], language);
+  }
+});

@@ -515,7 +515,6 @@ const music: Record<string, string> = {
   "Unsynced lyrics": "Eşzamanlanmamış şarkı sözleri",
   "No lyrics for this track": "Bu parça için söz yok",
   Karaoke: "Karaoke",
-  Fullscreen: "Tam ekran",
   Immersive: "Sürükleyici",
   "From the motion picture": "Filmden",
   "music.playlist.save": "Kaydet",

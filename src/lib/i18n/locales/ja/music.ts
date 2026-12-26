@@ -510,7 +510,6 @@ const music: Record<string, string> = {
   "Unsynced lyrics": "同期されていない歌詞",
   "No lyrics for this track": "この曲の歌詞はありません",
   Karaoke: "カラオケ",
-  Fullscreen: "全画面表示",
   Immersive: "没入モード",
   "From the motion picture": "映画より",
   "music.playlist.save": "保存",

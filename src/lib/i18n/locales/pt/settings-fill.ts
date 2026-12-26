@@ -259,7 +259,6 @@ const settingsFill: Record<string, string> = {
   "Following addon order": "Seguindo a ordem dos addons",
   "Use addon order": "Usar a ordem dos addons",
   "Not installed": "Não instalado",
-  "Remove from list": "Remover da lista",
   "Priority applies once you have two or more stream addons.":
     "A prioridade passa a valer quando você tem dois ou mais addons de stream.",
   "{n} addons don't provide streams and aren't listed.":
@@ -453,7 +452,6 @@ const settingsFill: Record<string, string> = {
   "Scan with your phone to sign in without typing on the remote.":
     "Escaneie com o celular para entrar sem digitar no controle.",
   Screen: "Tela",
-  "Set up Live TV": "Configurar TV ao vivo",
   Setup: "Configuração",
   "Setup QR code": "QR code de configuração",
   "Signed in as {name}": "Conectado como {name}",

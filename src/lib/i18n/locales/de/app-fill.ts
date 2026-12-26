@@ -59,7 +59,6 @@ const appFill: Record<string, string> = {
   "Add to MAL": "Zu MAL hinzufügen",
   "Add to list": "Zur Liste hinzufügen",
   "Add to my list": "Zu meiner Liste hinzufügen",
-  "Add to queue": "Zur Warteschlange hinzufügen",
   "Add to watchlist": "Zur Merkliste hinzufügen",
   "Add your Groq API key in Settings, AI search to use this model.":
     "Füge deinen Groq-API-Schlüssel unter „Einstellungen“ > „KI-Suche“ hinzu, um dieses Modell zu verwenden.",
@@ -399,7 +398,6 @@ const appFill: Record<string, string> = {
   "In a watch party of {count}": "In einer Watchparty mit {count}",
   "In scene": "In Szene",
   "In your local library": "In deiner lokalen Mediathek",
-  "In your queue": "In deiner Warteschlange",
   "Install a Stremio addon and its catalogs show up here as poster rails, ready to browse.":
     "Installiere ein Stremio-Add-on. Seine Kataloge erscheinen dann hier als durchsuchbare Posterreihen.",
   "Install an extension above to get sources":
@@ -675,7 +673,6 @@ const appFill: Record<string, string> = {
   "Remove from Home": "Von der Startseite entfernen",
   "Remove from MyAnimeList": "Aus MyAnimeList entfernen",
   "Remove from history": "Aus dem Verlauf entfernen",
-  "Remove from queue": "Aus der Warteschlange entfernen",
   "Remove from saved": "Aus „Gespeichert“ entfernen",
   "Remove from showcase": "Aus der Präsentation entfernen",
   "Remove from watchlist": "Von der Merkliste entfernen",
@@ -1027,7 +1024,6 @@ const appFill: Record<string, string> = {
   "Your groups": "Deine Gruppen",
   "Your handle across Harbor, and your verified status.":
     "Dein Benutzername in Harbor und dein Verifizierungsstatus.",
-  "Your queue": "Deine Warteschlange",
   "Your queue is empty. Add movies or shows and they'll play back-to-back here.":
     "Deine Warteschlange ist leer. Füge Filme oder Serien hinzu, damit sie hier nacheinander wiedergegeben werden.",
   "Your queue is full. Start whenever you're ready.":

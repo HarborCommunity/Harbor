@@ -19,13 +19,6 @@ export default {
   "music.hero.startTitle": "Kaynaklarınız bağlı. Oynat'a basın.",
   "music.hero.startBody":
     "Aşağıdaki müziklerin tamamı bağladığınız kaynaklardan geliyor. Dinlemeye başladığınızda Harbor, dinlediklerinize göre satırlar oluşturmaya başlar.",
-  "Award Winning": "Ödüllüler",
-  "Best Picture winners": "En İyi Film ödülünü kazananlar",
-  "Critically acclaimed, all time": "Eleştirmenlere göre tüm zamanların en iyileri",
-  "Documentaries Worth Your Night": "Akşamınızı ayırmaya değer belgeseller",
-  "Highly rated, real life": "Gerçek hayattan yüksek puanlı yapımlar",
-  "Recently Released": "Yeni çıkanlar",
-  "Last 90 days": "Son 90 gün",
   "On the rise right now": "Şu anda yükselişte",
   "Highest community stars": "Topluluktan en çok yıldız alanlar",
   "Newest manifests": "En yeni manifest dosyaları",
@@ -579,13 +572,7 @@ export default {
   "This Continue Watching entry is no longer available.":
     "İzlemeye Devam Et bölümündeki bu öğe artık kullanılamıyor.",
   "This episode has not aired yet.": "Bu bölüm henüz yayımlanmadı.",
-  "The National Film Registry": "ABD Ulusal Film Arşivi",
-  "New to the National Film Registry": "Ulusal Film Arşivi'ne yeni eklenenler",
   "Library of Congress": "ABD Kongre Kütüphanesi",
-  "Every December the Library of Congress selects twenty-five films as culturally, historically or aesthetically significant, and preserves them. Each entry carries the Library's own note on why the film was chosen.":
-    "ABD Kongre Kütüphanesi her aralık ayında kültürel, tarihî veya estetik açıdan önemli bulduğu 25 filmi seçip koruma altına alır. Her filmle birlikte kütüphanenin o filmi neden seçtiğini açıklayan notu da yer alır.",
-  "The films the Library of Congress added in its most recent December selection.":
-    "ABD Kongre Kütüphanesinin geçtiğimiz aralık ayında arşive eklediği filmler.",
   "Top Ten Films": "En İyi On Film",
   "Golden Leopard": "Altın Leopar",
   "Best Feature Film": "En İyi Uzun Metrajlı Film",
@@ -659,7 +646,6 @@ export default {
   "music.artwork.failed": "Görsel indirilemedi.",
   "music.video.unavailable": "Bu parçanın videosu yok.",
   Screenplay: "Senaryo",
-  Sound: "Ses",
   "Choose a PNG, JPG, WebP, or GIF image.": "PNG, JPG, WebP veya GIF biçiminde bir görsel seçin.",
   "Choose an image smaller than 8 MB.": "8 MB'tan küçük bir görsel seçin.",
   "That image is too large or could not be read.": "Görsel çok büyük veya okunamadı.",
@@ -732,9 +718,6 @@ export default {
   "Another one!": "Bir tane daha!",
   "Authenticated - {device}": "Kimlik doğrulandı - {device}",
   "Authors (comma-separated)": "Yazarlar (virgülle ayırın)",
-  "Auto-play peer-to-peer sources from now on":
-    "Bundan sonra eşler arası kaynakları otomatik oynat",
-  "Back to sources": "Kaynaklara dön",
   "Bigger numbers!": "Daha büyük sayılar!",
   "Bubble {n}": "{n} numaralı baloncuk",
   "Cancel pairing": "Eşleştirmeyi iptal et",
@@ -801,7 +784,6 @@ export default {
   "Pop the bubbles in order! Find number {n}": "Baloncukları sırayla patlatın! {n} sayısını bulun",
   "Processing cover…": "Kapak işleniyor…",
   "Publication year": "Yayın yılı",
-  "Quality labels come from addons": "Kalite etiketlerini eklentiler belirler",
   "Refresh status": "Durumu yenile",
   "Reset PDF zoom": "PDF yakınlaştırmasını sıfırla",
   "Reset edits": "Değişiklikleri geri al",
@@ -819,11 +801,9 @@ export default {
   "Start pairing mode": "Eşleştirme modunu başlat",
   "Starting / local API unavailable": "Başlatılıyor / yerel API kullanılamıyor",
   "Stop Soloist": "Soloist’i durdur",
-  "Stream via P2P": "P2P üzerinden oynat",
   "Stremio hits the same wall when this happens. Real-Debrid, TorBox, AllDebrid and Premiumize all have brief outages where they stop returning links. Wait a few minutes and try again, or check the service's status page.":
     "Bu durumda Stremio da aynı sorunla karşılaşır. Real-Debrid, TorBox, AllDebrid ve Premiumize zaman zaman kısa süreli kesintiler nedeniyle bağlantı sağlayamaz. Birkaç dakika bekleyip yeniden deneyin veya hizmetin durum sayfasını kontrol edin.",
   "Switch Spotify playback output": "Spotify ses çıkışını değiştir",
-  "Switch quality": "Kaliteyi değiştir",
   "Switch to this device": "Bu cihaza geç",
   "Switching to local playback may pause music on the selected Spotify Connect device. Continue?":
     "Bu cihazda çalmaya geçerseniz seçili Spotify Connect cihazındaki müzik duraklayabilir. Devam edilsin mi?",
@@ -832,8 +812,6 @@ export default {
     "Bu değişiklikler yalnızca yerel Harbor kütüphanenizi etkiler. Orijinal PDF veya EPUB dosyası değişmez.",
   "This list may be private, unlisted, or no longer shared by its maker.":
     "Bu liste gizli veya liste dışı olabilir ya da listeyi oluşturan kişi paylaşımı durdurmuş olabilir.",
-  "Torrents are disabled in settings. Uncached streams will not play unless they come from a debrid service or a direct link.":
-    "Torrentler ayarlarda devre dışı. Önbelleğe alınmamış yayınlar yalnızca bir debrid hizmeti veya doğrudan bağlantı üzerinden oynatılabilir.",
   Unfavorite: "Favorilerden çıkar",
   "Use original cover": "Orijinal kapağı kullan",
   Wildcard: "Sürpriz",
@@ -860,20 +838,7 @@ export default {
   "{year} ceremony · {title}": "{year} ödül töreni · {title}",
   "Show all sources": "Tüm kaynakları göster",
   "{language} only": "Yalnızca {language}",
-  "Show {language} only": "Yalnızca {language} kaynakları göster",
-  "Connect TorBox": "TorBox’ı bağla",
-  "TorBox cloud": "TorBox bulutu",
-  "{n} playable files": "Oynatılabilir {n} dosya",
-  "{n} completed downloads": "Tamamlanan {n} indirme",
   "Refresh TorBox cloud": "TorBox bulutunu yenile",
-  "Search files": "Dosyalarda ara",
-  "Search cloud downloads": "Buluta indirilenlerde ara",
-  "Loading TorBox cloud…": "TorBox bulutu yükleniyor…",
-  "No playable video files in this download.": "Bu indirmede oynatılabilir video dosyası yok.",
-  "No completed downloads found.": "Tamamlanmış indirme bulunamadı.",
-  "{n} videos": "{n} video",
-  "Add your TorBox API key in Streaming Sources to browse and play your cloud files here.":
-    "Buluttaki dosyalarınıza buradan göz atıp onları oynatmak için Yayın kaynakları bölümüne TorBox API anahtarınızı ekleyin.",
   "Add a friend before sending an invitation.": "Davet göndermek için önce bir arkadaş ekleyin.",
   "Check your email and password and try again.":
     "E-posta adresinizi ve şifrenizi kontrol edip tekrar deneyin.",

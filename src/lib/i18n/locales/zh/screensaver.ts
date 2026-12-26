@@ -11,7 +11,6 @@ const screensaver: Record<string, string> = {
   "Change interval": "切换间隔",
   "Static (no rotation)": "固定（不切换）",
   "Media unavailable": "媒体不可用",
-  Shuffle: "随机",
   "Use as screensaver": "用作屏幕保护程序",
 };
 export default screensaver;

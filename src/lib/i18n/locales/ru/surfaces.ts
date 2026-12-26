@@ -457,7 +457,6 @@ const surfaces: Record<string, string> = {
   "Connect books you own, trusted reading sources, and metadata services. Harbor keeps the shelf coherent while every source stays under your control.":
     "Подключайте свои книги, проверенные источники для чтения и сервисы метаданных. Harbor поддерживает порядок на полке, а все источники остаются под вашим контролем.",
   "Source overview": "Обзор источников",
-  Repositories: "Репозитории",
   "Private reading collection": "Личная коллекция книг",
   "eBook source settings": "Настройки источников электронных книг",
   "Your shelf, your rules.": "Ваша полка, ваши правила.",

@@ -96,7 +96,6 @@ const catalog12: Record<string, string> = {
     "휴대전화가 연결되었습니다. 휴대전화에서 계속 진행하세요.",
   "Your phone needs to be on the same Wi-Fi as this TV.":
     "휴대전화가 이 TV와 동일한 Wi-Fi에 연결되어 있어야 합니다.",
-  "Your queue": "내 대기열",
   "Your queue is empty. Add movies or shows and they'll play back-to-back here.":
     "대기열이 비어 있습니다. 영화나 시리즈를 추가하면 여기에서 연속 재생됩니다.",
   "Your queue is full. Start whenever you're ready.":

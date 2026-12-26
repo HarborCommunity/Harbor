@@ -94,7 +94,6 @@ const castStudio: Record<string, string> = {
   "Resume on TV": "Reanudar en la TV",
   "Not responding": "No responde",
   "Stopped on": "Detenido en",
-  Synced: "Sincronizado",
   "Set automatically for {device}": "Ajustado automáticamente para {device}",
   "Settings for {device}, with your changes": "Ajustes para {device}, con tus cambios",
   "Back to automatic": "Volver a automático",

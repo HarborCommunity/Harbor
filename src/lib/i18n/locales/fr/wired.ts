@@ -1128,7 +1128,6 @@ const wired: Record<string, string> = {
   "Report sent": "Signalement envoyé",
   "Report this pack": "Signaler ce pack",
   Reported: "Signalé",
-  Repositories: "Dépôts",
   "Repository update failed.": "Échec de la mise à jour du dépôt.",
   "Reserved for your next book": "Réservé à votre prochain livre",
   "Reset icon": "Réinitialiser l’icône",
@@ -1588,12 +1587,10 @@ const wired: Record<string, string> = {
   "Where the navigation lives. Pick one to see it live.":
     "Emplacement de la navigation. Choisissez-en un pour voir le résultat en direct.",
   Wide: "Large",
-  Win: "Victoire",
   "Window events": "Événements de la fenêtre",
   "window.harbor API": "API window.harbor",
   "Windows only.": "Sous Windows uniquement.",
   Winners: "Gagnants",
-  Wins: "Victoires",
   Won: "Récompensé",
   "Works without a key at low volume; add a key for higher quotas.":
     "Fonctionne sans clé pour un faible volume d’utilisation ; ajoutez une clé pour obtenir des quotas plus élevés.",

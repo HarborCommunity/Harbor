@@ -70,7 +70,6 @@ const sweep: Record<string, string> = {
     "Một relay do chúng tôi vận hành. Không cần thiết lập và luôn tự động cập nhật.",
   "A starting point for the dials. Hover one to see what it changes.":
     "Điểm khởi đầu cho các thông số. Di chuột qua từng mục để xem mục đó thay đổi gì.",
-  "A to Z": "A đến Z",
   "A trained luma doubler that is cheap enough to leave on. Excellent on anime and flat-shaded sources. Pick a radius, larger is sharper and heavier.":
     "Bộ tăng gấp đôi độ phân giải luma đã qua huấn luyện, đủ nhẹ để luôn bật. Rất phù hợp với anime và nguồn có mảng màu phẳng. Chọn bán kính; càng lớn càng sắc nét nhưng càng nặng.",
   "AMC+": "AMC+",
@@ -125,8 +124,6 @@ const sweep: Record<string, string> = {
   "All times": "Mọi thời điểm",
   "All video": "Tất cả video",
   "All-time bests": "Hay nhất mọi thời đại",
-  "Linking your Discord account also joins you to Harbor's Discord server, so the bot can send your Backup keys privately.":
-    "Linking your Discord account also joins you to Harbor's Discord server, so the bot can send your Backup keys privately.",
   "Always re-encode when casting": "Luôn mã hóa lại khi truyền phát",
   "Always stream P2P": "Luôn phát trực tuyến P2P",
   Amber: "Hổ phách",
@@ -802,7 +799,6 @@ const sweep: Record<string, string> = {
     "Đang đồng bộ thư viện, tiến độ xem và tiện ích bổ sung.",
   "Lifestyle & Reality": "Đời sống & Truyền hình thực tế",
   "Lightest, for weaker cards.": "Nhẹ nhất, dành cho card yếu hơn.",
-  "Link Discord": "Liên kết Discord",
   "Link a title": "Liên kết một tựa phim",
   "Linked as {username}": "Đã liên kết với tên {username}",
   "Linked to your Harbor account.": "Đã liên kết với tài khoản Harbor của bạn.",
@@ -1397,7 +1393,6 @@ const sweep: Record<string, string> = {
   "Stream this via peer-to-peer?": "Phát nội dung này qua peer-to-peer?",
   "Streaming catalogs (Netflix, Disney+, etc.)":
     "Danh mục nội dung trực tuyến (Netflix, Disney+, v.v.)",
-  "Streaming server": "Máy chủ phát trực tuyến",
   "Streaming services on the TV": "Dịch vụ phát trực tuyến trên TV",
   "Stremio account (email / sign out)": "Tài khoản Stremio (email / đăng xuất)",
   "Stremio did not accept that email and password.":
@@ -1551,7 +1546,6 @@ const sweep: Record<string, string> = {
   "This file restores its {n} saved entries and replaces only those parts of your setup. Anything it does not contain stays exactly as it is.":
     "Tệp này khôi phục {n} mục đã lưu và chỉ thay thế các phần thiết lập tương ứng. Mọi nội dung không có trong tệp sẽ được giữ nguyên.",
   "This is how a subtitle will look.": "Phụ đề sẽ hiển thị như thế này.",
-  "This is how your subtitles will look.": "Phụ đề của bạn sẽ hiển thị như thế này.",
   "This is the only way back into your account if you forget your password. It is shown once.":
     "Đây là cách duy nhất để truy cập lại tài khoản nếu bạn quên mật khẩu. Thông tin này chỉ hiển thị một lần.",
   "This opens Harbor to devices on your Wi-Fi. You can turn it off again in Settings.":
@@ -1628,7 +1622,6 @@ const sweep: Record<string, string> = {
   Underline: "Gạch chân",
   "Unfavorite {channel}": "Bỏ yêu thích {channel}",
   Unlimited: "Không giới hạn",
-  Unlink: "Hủy liên kết",
   Unreachable: "Không thể kết nối",
   "Unsaved changes to your layout, time format and volume style.":
     "Các thay đổi về bố cục, định dạng thời gian và kiểu âm lượng chưa được lưu.",
@@ -1637,7 +1630,6 @@ const sweep: Record<string, string> = {
   Unverified: "Chưa xác minh",
   "Upcoming episodes and movies from your Simkl watching and plan-to-watch lists":
     "Các tập và phim sắp ra mắt trong danh sách đang xem và dự định xem trên Simkl",
-  "Update all": "Cập nhật tất cả",
   "Updates & backup": "Cập nhật & sao lưu",
   "Updates & rollback": "Cập nhật & khôi phục phiên bản",
   "Updating…": "Đang cập nhật…",

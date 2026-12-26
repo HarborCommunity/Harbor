@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import "./_indexeddb-stub.ts";
+import "./helpers/same-turn.ts";
+import { settleWithinSteps } from "./helpers/bounded-wait";
 import { nuvioFamily } from "./helpers/nuvio-family";
 
 const {
@@ -56,16 +58,11 @@ const searches = (place: number) => `harbor.search.recent.nuvio-${place}`;
 function begin(t: TestContext) {
   for (const kind of ["error", "warn"] as const) t.mock.method(console, kind, () => {});
   t.mock.timers.enable({ apis: ["setTimeout"] });
-  const running = async (job: Promise<unknown>) => {
-    let done = false;
-    void job.finally(() => (done = true));
-    while (!done) await time(t, 5000, 1);
-    return job;
-  };
   return (pins: Pins = {}) =>
-    running(
+    settleWithinSteps(
       transferPrimaryNuvioProfile(2, { sourcePin: pins.one, targetPin: pins.two }),
-    ) as Promise<boolean>;
+      () => time(t, 5000, 1),
+    );
 }
 
 /** Harbor stays open for a while. */
@@ -594,8 +591,11 @@ test("nothing is sent when this PC cannot keep the PINs", async (t) => {
   const of = family(BOTH);
   const before = people(of);
   file.takes = false;
-  assert.equal(await change(BOTH), false);
-  file.takes = true;
+  try {
+    assert.equal(await change(BOTH), false);
+  } finally {
+    file.takes = true;
+  }
   assert.equal(isUnfinished(), false);
   assert.deepEqual([people(of), of.names], [before, { 1: "One", 2: "Two" }]);
   assert.ok(!of.asked.some((command) => command.startsWith("sync_push")));

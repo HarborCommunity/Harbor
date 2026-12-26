@@ -13,8 +13,8 @@ test("vertical strips scroll vertically and left/right jump through source pages
   for (const rtl of [false, true]) {
     assert.deepEqual(readerKeyAction("ArrowDown", "long", rtl, true), scroll("y", 1));
     assert.deepEqual(readerKeyAction("ArrowUp", "long", rtl, true), scroll("y", -1));
-    assert.deepEqual(readerKeyAction("ArrowRight", "long", rtl, true), next);
-    assert.deepEqual(readerKeyAction("ArrowLeft", "long", rtl, true), prev);
+    assert.deepEqual(readerKeyAction("ArrowRight", "long", rtl, true), rtl ? prev : next);
+    assert.deepEqual(readerKeyAction("ArrowLeft", "long", rtl, true), rtl ? next : prev);
   }
 });
 test("horizontal strips scroll in physical arrow direction, and up/down handle vertical overflow or page jumps", () => {

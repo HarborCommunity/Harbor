@@ -68,11 +68,15 @@ export function SidePanel({
   }, [stills, fallbackBackdrop]);
   const large = tiles.length === 1;
 
-  const lightboxImages = stills.length > 0 ? stills : fallbackBackdrop ? [fallbackBackdrop] : [];
+  const lightboxImages =
+    fallbackBackdrop && tiles.includes(fallbackBackdrop) && !stills.includes(fallbackBackdrop)
+      ? [...stills, fallbackBackdrop]
+      : stills;
 
   const openAt = (tileSrc: string | undefined) => {
-    if (!tileSrc || lightboxImages.length === 0) return;
-    const startIndex = Math.max(0, lightboxImages.indexOf(tileSrc));
+    if (!tileSrc) return;
+    const startIndex = lightboxImages.indexOf(tileSrc);
+    if (startIndex < 0) return;
     onOpenLightbox({ images: lightboxImages, startIndex, title: meta.name });
   };
 

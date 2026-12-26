@@ -19,13 +19,6 @@ export default {
   "music.hero.startTitle": "مصادرك متصلة. اضغط على زر التشغيل.",
   "music.hero.startBody":
     "كل الموسيقى أدناه من المصادر التي ربطتها. شغّل ما تحب ليبدأ Harbor بترتيب الموسيقى في صفوف حسب ما تستمع إليه.",
-  "Award Winning": "أعمال حائزة على جوائز",
-  "Best Picture winners": "أفلام فازت بجائزة أفضل فيلم",
-  "Critically acclaimed, all time": "أعمال أشاد بها النقاد على مرّ السنين",
-  "Documentaries Worth Your Night": "وثائقيات تستحق سهرتك",
-  "Highly rated, real life": "قصص واقعية بتقييمات عالية",
-  "Recently Released": "صدر حديثًا",
-  "Last 90 days": "آخر 90 يومًا",
   "On the rise right now": "تزداد شعبيتها الآن",
   "Highest community stars": "الأعلى تقييمًا من المجتمع",
   "Newest manifests": "أحدث ملفات التعريف",
@@ -529,13 +522,7 @@ export default {
   "music.jumpBackIn.kind.mix": "مزيج",
   "music.jumpBackIn.kind.playlist": "قائمة تشغيل",
   "music.jumpBackIn.kind.track": "أغنية",
-  "The National Film Registry": "السجل الوطني للأفلام",
-  "New to the National Film Registry": "جديد السجل الوطني للأفلام",
   "Library of Congress": "مكتبة الكونغرس",
-  "Every December the Library of Congress selects twenty-five films as culturally, historically or aesthetically significant, and preserves them. Each entry carries the Library's own note on why the film was chosen.":
-    "في ديسمبر من كل عام، تختار مكتبة الكونغرس خمسة وعشرين فيلمًا لأهميتها الثقافية أو التاريخية أو الجمالية وتحفظها. ويرافق كل فيلم تعليق من المكتبة يوضّح سبب اختياره.",
-  "The films the Library of Congress added in its most recent December selection.":
-    "الأفلام التي أضافتها مكتبة الكونغرس في أحدث مختاراتها لشهر ديسمبر.",
   "Top Ten Films": "أفضل عشرة أفلام",
   "Golden Leopard": "الفهد الذهبي",
   "Best Feature Film": "أفضل فيلم طويل",
@@ -609,7 +596,6 @@ export default {
   "music.artwork.failed": "تعذر تنزيل الصورة.",
   "music.video.unavailable": "لا يوجد فيديو لهذا المقطع.",
   Screenplay: "السيناريو",
-  Sound: "الصوت",
   "Card appearance requires the latest backend deployment. Your changes have not been saved.":
     "يتطلب تخصيص مظهر البطاقة نشر أحدث إصدار على الخادم. لم تُحفظ تغييراتك.",
   "These discovery filters require the latest backend deployment.":
@@ -676,8 +662,6 @@ export default {
   "Another one!": "معلومة أخرى!",
   "Authenticated - {device}": "تمت المصادقة - {device}",
   "Authors (comma-separated)": "المؤلفون (افصل بين الأسماء بفواصل)",
-  "Auto-play peer-to-peer sources from now on": "تشغيل مصادر الند للند تلقائيًا من الآن فصاعدًا",
-  "Back to sources": "العودة إلى المصادر",
   "Bigger numbers!": "أعداد أكبر!",
   "Bubble {n}": "الفقاعة رقم {n}",
   "Cancel pairing": "إلغاء الاقتران",
@@ -743,7 +727,6 @@ export default {
   "Pop the bubbles in order! Find number {n}": "فرقع الفقاعات بالترتيب! ابحث عن الرقم {n}",
   "Processing cover…": "جارٍ معالجة الغلاف…",
   "Publication year": "سنة النشر",
-  "Quality labels come from addons": "تحدّد الإضافات تسميات الجودة",
   "Refresh status": "تحديث الحالة",
   "Reset PDF zoom": "إعادة تعيين مستوى تكبير PDF",
   "Reset edits": "التراجع عن التعديلات",
@@ -761,11 +744,9 @@ export default {
   "Start pairing mode": "تفعيل وضع الاقتران",
   "Starting / local API unavailable": "جارٍ بدء التشغيل / واجهة API المحلية غير متاحة",
   "Stop Soloist": "إيقاف Soloist",
-  "Stream via P2P": "البث عبر P2P",
   "Stremio hits the same wall when this happens. Real-Debrid, TorBox, AllDebrid and Premiumize all have brief outages where they stop returning links. Wait a few minutes and try again, or check the service's status page.":
     "يواجه Stremio المشكلة نفسها في هذه الحالة. تتعرّض خدمات Real-Debrid وTorBox وAllDebrid وPremiumize لانقطاعات قصيرة تتوقّف خلالها عن توفير الروابط. انتظر بضع دقائق وحاول مرة أخرى، أو راجع صفحة حالة الخدمة.",
   "Switch Spotify playback output": "تغيير مخرج صوت Spotify",
-  "Switch quality": "تغيير الجودة",
   "Switch to this device": "التبديل إلى هذا الجهاز",
   "Switching to local playback may pause music on the selected Spotify Connect device. Continue?":
     "قد يؤدي التبديل إلى التشغيل المحلي إلى إيقاف الموسيقى مؤقتًا على جهاز Spotify Connect المحدّد. هل تريد المتابعة؟",
@@ -774,8 +755,6 @@ export default {
     "تسري هذه التغييرات على مكتبة Harbor المحلية فقط. سيبقى ملف PDF أو EPUB الأصلي دون تعديل.",
   "This list may be private, unlisted, or no longer shared by its maker.":
     "قد تكون هذه القائمة خاصة أو غير مدرجة، أو ربما توقّف منشئها عن مشاركتها.",
-  "Torrents are disabled in settings. Uncached streams will not play unless they come from a debrid service or a direct link.":
-    "التورنت معطّل في الإعدادات. لن تعمل البثوث غير المخزّنة مؤقتًا إلا إذا كانت من خدمة Debrid أو عبر رابط مباشر.",
   Unfavorite: "إزالة من المفضّلة",
   "Use original cover": "استخدام الغلاف الأصلي",
   Wildcard: "نوع مفاجئ",
@@ -802,20 +781,7 @@ export default {
   "{year} ceremony · {title}": "حفل عام {year} · {title}",
   "Show all sources": "عرض كل المصادر",
   "{language} only": "{language} فقط",
-  "Show {language} only": "عرض {language} فقط",
-  "Connect TorBox": "ربط TorBox",
-  "TorBox cloud": "سحابة TorBox",
-  "{n} playable files": "ملفات قابلة للتشغيل: {n}",
-  "{n} completed downloads": "تنزيلات مكتملة: {n}",
   "Refresh TorBox cloud": "تحديث سحابة TorBox",
-  "Search files": "البحث في الملفات",
-  "Search cloud downloads": "البحث في التنزيلات السحابية",
-  "Loading TorBox cloud…": "جارٍ تحميل سحابة TorBox…",
-  "No playable video files in this download.": "لا يحتوي هذا التنزيل على ملفات فيديو قابلة للتشغيل.",
-  "No completed downloads found.": "لم يتم العثور على تنزيلات مكتملة.",
-  "{n} videos": "مقاطع الفيديو: {n}",
-  "Add your TorBox API key in Streaming Sources to browse and play your cloud files here.":
-    "أضف مفتاح API الخاص بك لـ TorBox في «مصادر البث» لتصفّح ملفاتك السحابية وتشغيلها هنا.",
   "Add a friend before sending an invitation.": "أضف صديقًا قبل إرسال دعوة.",
   "Check your email and password and try again.":
     "تحقق من بريدك الإلكتروني وكلمة المرور وحاول مرة أخرى.",

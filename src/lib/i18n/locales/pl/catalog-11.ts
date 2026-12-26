@@ -84,7 +84,6 @@ const catalog11: Record<string, string> = {
     "Działa w oparciu o Cinemeta. Klucz TMDB możesz w dowolnej chwili dodać w Ustawieniach.",
   "Running self-test": "Trwa autotest",
   "Running the latest Watch Together protocol.": "Działa najnowszy protokół Watch Together.",
-  Runs: "Obiegi",
   "Runs after an upscaler to recover the detail and sharpness a doubler softens. Best paired with FSRCNNX or RAVU, not used alone.":
     "Uruchamia się po module skalującym, aby odzyskać szczegóły i ostrość zmiękczone przez podwojenie rozdzielczości. Najlepiej łączyć z FSRCNNX lub RAVU, nie używać samodzielnie.",
   "Runs in the app's WebView. You're modding your own client. No sandbox, no safety net. Errors land in the console.":
@@ -294,7 +293,6 @@ const catalog11: Record<string, string> = {
     "Skanuje bibliotekę Stremio i poprawia każdy element, którego struktura nie odpowiada dokładnie schematowi Stremio. Można bezpiecznie uruchomić w dowolnym momencie, zmieniane są tylko elementy wymagające naprawy.",
   "Schedule & options": "Harmonogram i opcje",
   "Sci-fi, fantasy & horror": "Science fiction, fantasy i horror",
-  Score: "Muzyka",
   "Score /10": "Wynik /10",
   "Scale TV score badges": "Skaluj odznaki ocen na kartach TV",
   "Shrink the score stack when several ratings are enabled.":
@@ -567,7 +565,6 @@ const catalog11: Record<string, string> = {
   "Set up": "Skonfiguruj",
   "Set up Anime4K": "Skonfiguruj Anime4K",
   "Set up Harbor": "Skonfiguruj Harbor",
-  "Set up Live TV": "Skonfiguruj telewizję na żywo",
   "Set up a Cloudflare relay for Watch Together":
     "Skonfiguruj przekaźnik Cloudflare dla Watch Together",
   "Set up a debrid": "Skonfiguruj usługę debrid",

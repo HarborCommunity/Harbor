@@ -153,7 +153,6 @@ const hi: Record<string, string> = {
   Translations: "अनुवाद",
   "Translating…": "अनुवाद हो रहा है…",
   "Showing {lang}": "{lang} दिखाया जा रहा है",
-  "Show all": "सभी दिखाएँ",
   "games.download.speed.title": "डाउनलोड की गति",
   "games.download.speed.note":
     "इस प्रोफ़ाइल के सीधे डाउनलोड और टोरेंट के बीच साझा सीमा। किसी टोरेंट की अपनी सीमा इससे कम हो सकती है।",

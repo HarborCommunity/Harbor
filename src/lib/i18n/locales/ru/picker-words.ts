@@ -1,5 +1,4 @@
 const pickerWords: Record<string, string> = {
-  "A source couldn't be reached": "Источник недоступен",
   "{n} sources couldn't be reached": "Недоступно источников: {n}",
   "No source played": "Ни один источник не воспроизвёлся",
   "Harbor tried the sources it found for {title}, and none of them played.":
@@ -29,7 +28,6 @@ const pickerWords: Record<string, string> = {
     "Дебрид не смог дать рабочую ссылку на этот файл. Выберите другой источник или попробуйте снова.",
   "blocked by the network policy": "заблокировано политикой сети",
   "timed out": "время ожидания истекло",
-  "returned an error": "получена ошибка",
   "couldn't be reached": "нет связи",
   "Sources unavailable": "Источники недоступны",
   "The service refused the request, so there was nothing for the plugin to return.":

@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
+import "./helpers/same-turn.ts";
+import { settleWithinSteps } from "./helpers/bounded-wait";
 import { nuvioFamily } from "./helpers/nuvio-family";
 
 // One film under two ids: Harbor already knows that they are the same.
@@ -14,6 +16,12 @@ const { isSecretKey } = await import("../src/lib/secret-store.ts");
 const quiet = (t: TestContext) => {
   for (const kind of ["error", "warn"] as const) t.mock.method(console, kind, () => {});
 };
+
+const finish = (t: TestContext, job: Promise<boolean>) =>
+  settleWithinSteps(job, async () => {
+    await new Promise(setImmediate);
+    t.mock.timers.tick(5000);
+  });
 
 test("what both have watched stays with both when another profile becomes the primary one", async () => {
   const family = nuvioFamily();
@@ -130,15 +138,7 @@ test("a request that fails leaves both profiles whole", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   for (const pins of ALL_PINS) {
     const known = { sourcePin: pins.one, targetPin: pins.two };
-    const change = async () => {
-      let moved: boolean | null = null;
-      void transferPrimaryNuvioProfile(2, known).then((answer) => (moved = answer));
-      while (moved === null) {
-        await new Promise(setImmediate);
-        t.mock.timers.tick(5000);
-      }
-      return moved;
-    };
+    const change = () => finish(t, transferPrimaryNuvioProfile(2, known));
     const person = (family: ReturnType<typeof watchedByBoth>, place: number) => ({
       name: family.names[place],
       pin: family.pin(place),
@@ -171,12 +171,7 @@ test("a connection that is lost on the way takes nothing out of the account", as
   for (let last = 1; last <= whole.asked.length; last++) {
     const family = watchedByBoth();
     family.answers = (request) => request <= last;
-    let done = false;
-    void transferPrimaryNuvioProfile(2).then(() => (done = true));
-    while (!done) {
-      await new Promise(setImmediate);
-      t.mock.timers.tick(5000);
-    }
+    await finish(t, transferPrimaryNuvioProfile(2));
     const left = [family.of(1), family.of(2)];
     const at = `after request ${last}, ${family.asked[last - 1]}`;
     for (const { watched, stopped } of both) {
@@ -206,13 +201,7 @@ test("a change of places that the account could not confirm at once is finished"
     if (command === "sync_push_profiles") return ++pushed > 1 || "lost";
     return command !== "sync_pull_profiles" || pushed !== 1 || ++silent > 2;
   };
-  let done: boolean | null = null;
-  void transferPrimaryNuvioProfile(2).then((answer) => (done = answer));
-  while (done === null) {
-    await new Promise(setImmediate);
-    t.mock.timers.tick(5000);
-  }
-  assert.equal(done, true);
+  assert.equal(await finish(t, transferPrimaryNuvioProfile(2)), true);
   assert.deepEqual(family.names, { 1: "Two", 2: "One" });
   assert.deepEqual([family.of(2), family.of(1)], before);
 });
@@ -279,18 +268,10 @@ test("PINs that cannot be read this time are waited for", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const pins = { one: "1111", two: "2222" };
   const family = watchedByBoth(pins);
-  const later = async (job: Promise<unknown>) => {
-    let done = false;
-    void job.finally(() => (done = true));
-    while (!done) {
-      await new Promise(setImmediate);
-      t.mock.timers.tick(5000);
-    }
-    return job;
-  };
-  const change = () => transferPrimaryNuvioProfile(2, { sourcePin: pins.one, targetPin: pins.two });
+  const change = () =>
+    finish(t, transferPrimaryNuvioProfile(2, { sourcePin: pins.one, targetPin: pins.two }));
   family.answers = (_, command) => command !== "set_profile_pin";
-  assert.equal(await later(change()), false);
+  assert.equal(await change(), false);
   family.answers = () => true;
   const isPins = (name: string) => name.startsWith("harbor.nuvio.exchange.pins.");
   const [name] = Object.keys({ ...localStorage }).filter(isPins);
@@ -299,11 +280,11 @@ test("PINs that cannot be read this time are waited for", async (t) => {
   assert.ok(isSecretKey(name));
 
   localStorage.removeItem(name);
-  assert.equal(await later(change()), false);
+  assert.equal(await change(), false);
   assert.deepEqual([family.names, family.pin(1)], [{ 1: "Two", 2: "One" }, "1111"]);
   localStorage.setItem(name, kept);
   // The first change is finished. Another one would need the PINs the other way round.
-  assert.equal(await later(change()), false);
+  assert.equal(await change(), false);
   assert.deepEqual(
     [family.names, family.pin(1), family.pin(2)],
     [{ 1: "Two", 2: "One" }, "2222", "1111"],

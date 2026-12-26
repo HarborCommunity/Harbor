@@ -44,7 +44,6 @@ const catalog15: Record<string, string> = {
   "Webtoon strip": "Pasek webtoonu",
   Wed: "śr.",
   "Weekend watchlist": "Lista na weekend",
-  Weight: "Waga",
   "Welcome aboard": "Witamy na pokładzie",
   "Welcome back": "Witaj ponownie",
   "Werner's World": "Świat Wernera",
@@ -534,7 +533,6 @@ const catalog15: Record<string, string> = {
   "Your phone is connected. Keep going there.": "Telefon jest połączony. Kontynuuj na nim.",
   "Your phone needs to be on the same Wi-Fi as this TV.":
     "Telefon musi być połączony z tą samą siecią Wi-Fi co telewizor.",
-  "Your queue": "Twoja kolejka",
   "Your queue is empty. Add movies or shows and they'll play back-to-back here.":
     "Twoja kolejka jest pusta. Dodaj filmy lub seriale, aby odtwarzać je tutaj jeden po drugim.",
   "Your queue is full. Start whenever you're ready.":

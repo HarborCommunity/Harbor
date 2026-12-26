@@ -90,7 +90,6 @@ const castStudio: Record<string, string> = {
   "Resume on TV": "在电视上继续",
   "Not responding": "无响应",
   "Stopped on": "已停止于",
-  Synced: "已同步",
   "Set automatically for {device}": "已为 {device} 自动设置",
   "Settings for {device}, with your changes": "{device} 的设置（含你的更改）",
   "Back to automatic": "恢复自动",

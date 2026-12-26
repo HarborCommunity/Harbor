@@ -203,8 +203,6 @@ const coverage: Record<string, string> = {
   Muted: "Đã tắt tiếng",
   "My collections": "Bộ sưu tập của tôi",
   "Name this collection": "Đặt tên cho bộ sưu tập này",
-  Network: "Mạng",
-  Networks: "Các mạng",
   "New collection": "Bộ sưu tập mới",
   "New password": "Mật khẩu mới",
   "No downloadable episode files were found in this season package. Pick another package.":
@@ -400,7 +398,6 @@ const coverage: Record<string, string> = {
   "Verify ownership": "Xác minh quyền sở hữu",
   "Verify with Stremio": "Xác minh bằng Stremio",
   Verifying: "Đang xác minh",
-  "Verifying...": "Đang xác minh...",
   Videos: "Video",
   View: "Xem",
   "View collection page": "Xem trang bộ sưu tập",
@@ -677,18 +674,7 @@ const coverage: Record<string, string> = {
   "NYT Books API key": "Khóa API NYT Books",
   "Choose whether Harbor prefers direct and debrid sources, peer-to-peer torrents, or shows both.":
     "Chọn Harbor ưu tiên nguồn trực tiếp và debrid, torrent ngang hàng hay hiển thị cả hai.",
-  "Save to library": "Save to library",
   "In library": "In library",
-  "In your library": "In your library",
-  'Right-click any title in Harbor or hit "Save to library" on its detail page to add it here.':
-    'Right-click any title in Harbor or hit "Save to library" on its detail page to add it here.',
-  "Add to all trackers": "Add to all trackers",
-  "Remove from all trackers": "Remove from all trackers",
-  "Remove from all trackers?": "Remove from all trackers?",
-  "This removes the title from every connected tracker. Simkl completed or watching titles stay unchanged; AniList and MyAnimeList list progress may be removed.":
-    "This removes the title from every connected tracker. Simkl completed or watching titles stay unchanged; AniList and MyAnimeList list progress may be removed.",
-  "Updated: {providers}.": "Updated: {providers}.",
-  "No changes were made.": "No changes were made.",
   "Maps HDR sources to SDR. Works with embedded playback and SDR displays.":
     "Chuyển đổi nguồn HDR sang SDR. Hoạt động với trình phát nhúng và màn hình SDR.",
   "Uses mpv's native window and automatic Wayland color management (mpv 0.41 or newer recommended). Requires a compatible GPU driver, compositor and HDR-enabled display. X11 falls back to SDR. Restart playback to apply.":

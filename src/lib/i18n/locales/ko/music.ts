@@ -506,7 +506,6 @@ const music: Record<string, string> = {
   "Unsynced lyrics": "동기화되지 않은 가사",
   "No lyrics for this track": "이 곡에는 가사가 없습니다",
   Karaoke: "노래방",
-  Fullscreen: "전체 화면",
   Immersive: "몰입 모드",
   "From the motion picture": "영화 수록곡",
   "music.playlist.save": "저장",

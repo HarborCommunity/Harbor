@@ -12,7 +12,6 @@ const screensaver: Record<string, string> = {
   "Change interval": "Interval pergantian",
   "Static (no rotation)": "Diam (tanpa rotasi)",
   "Media unavailable": "Media tidak tersedia",
-  Shuffle: "Acak",
   "Use as screensaver": "Gunakan sebagai screensaver",
 };
 export default screensaver;

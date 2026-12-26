@@ -270,7 +270,6 @@ const catalog01: Record<string, string> = {
   "A streamer releases something": "Serwis streamingowy publikuje nowy tytuł",
   "A subtle tvOS style light sweep across a poster when you hover it. Off by default; the card lift stays either way.":
     "Subtelny, inspirowany tvOS refleks światła przesuwający się po plakacie po najechaniu kursorem. Funkcja jest domyślnie wyłączona, ale uniesienie karty działa niezależnie od niej.",
-  "A to Z": "Od A do Z",
   "A trained luma doubler that is cheap enough to leave on. Excellent on anime and flat-shaded sources. Pick a radius, larger is sharper and heavier.":
     "Wytrenowany moduł podwajania luminancji, na tyle lekki, że może być stale włączony. Doskonale sprawdza się w anime i źródłach z płaskim cieniowaniem. Wybierz promień: większy zapewnia ostrzejszy obraz, ale bardziej obciąża urządzenie.",
   "A typical Watch Together session uses a few hundred messages per hour. Solo and small-group use stays well under free tier limits.":
@@ -427,7 +426,6 @@ const catalog01: Record<string, string> = {
   "Add a playlist": "Dodaj playlistę",
   "Add a profile for someone else and everyone keeps their own Continue Watching, watch history, and progress.":
     "Dodaj profil dla innej osoby, aby każdy miał własną listę Oglądaj dalej, historię oglądania i postęp.",
-  "Add a repository": "Dodaj repozytorium",
   "Add a review": "Dodaj recenzję",
   "Add a series above and Harbor will grab each new episode as it airs, on your terms.":
     "Dodaj serial powyżej, a Harbor będzie pobierać każdy nowy odcinek po jego emisji, zgodnie z Twoimi ustawieniami.",
@@ -503,7 +501,6 @@ const catalog01: Record<string, string> = {
   "Add to favorites": "Dodaj do ulubionych",
   "Add to list": "Dodaj do listy",
   "Add to my list": "Dodaj do mojej listy",
-  "Add to queue": "Dodaj do kolejki",
   "Add to tile {n}": "Dodaj do kafelka {n}",
   "Add to your watchlist": "Dodaj do listy do obejrzenia",
   "Add to {name}": "Dodaj do {name}",
@@ -611,7 +608,6 @@ const catalog01: Record<string, string> = {
   "After-hours picks": "Propozycje po godzinach",
   "Afternoon Picks": "Popołudniowe propozycje",
   "Afternoon Roll": "Popołudniowy ciąg dalszy",
-  Age: "Wiek",
   "Age level": "Kategoria wiekowa",
   "Aggregators that search many sources can need 45s or more. Results appear as each addon answers, so a longer wait never delays the fast ones. Raise this if an addon usually shows nothing until you hit refresh a few times.":
     "Agregatory przeszukujące wiele źródeł mogą potrzebować 45 sekund lub więcej. Wyniki pojawiają się w miarę odpowiedzi poszczególnych dodatków, więc dłuższe oczekiwanie nigdy nie opóźnia tych szybkich. Zwiększ ten czas, jeśli dodatek zwykle niczego nie wyświetla, dopóki kilka razy nie odświeżysz wyników.",

@@ -18,8 +18,6 @@ const audit: Record<string, string> = {
     "Pengganda luma klasik berbasis jaringan saraf yang diarahkan oleh tepi. Kualitas sangat tinggi, tetapi membebani GPU. Lebih banyak neuron berarti lebih tajam dan lebih lambat.",
   "A dead source is dropped and the next one starts.":
     "Sumber yang tidak aktif dilewati dan sumber berikutnya dimulai.",
-  "Search the Wyzie community subtitle index. Requires an API key.":
-    "Cari di indeks subtitle komunitas Wyzie. Memerlukan kunci API.",
   "A full screen, couch friendly Harbor for TVs, handhelds and big monitors.":
     "Pengalaman Harbor layar penuh yang nyaman digunakan dari sofa untuk TV, perangkat genggam, dan monitor besar.",
   "A good correction only has to be found once. Harbor can share verified fixes so the next person with the same file and subtitle gets an instant result. Records are keyed by salted fingerprints, never your files or anything personal.":
@@ -307,13 +305,10 @@ const audit: Record<string, string> = {
   "Delete after I finish watching": "Hapus setelah saya selesai menonton",
   "Denoise then restore. Balanced cleanup and detail.":
     "Kurangi noise, lalu pulihkan. Pembersihan seimbang dengan detail yang tetap terjaga.",
-  Deploy: "Deploy",
   "Deploy a relay": "Deploy relay",
   "Deploy a relay (desktop only)": "Deploy relay (khusus desktop)",
   "Deploy mine instead": "Deploy milik saya sebagai gantinya",
-  "Deploy relay": "Deploy relay",
   "Deploy your relay": "Deploy relay Anda",
-  "Deploy:": "Deploy:",
   "Diacritic-insensitive · results ahead stay sealed":
     "Tidak peka terhadap diakritik · hasil berikutnya tetap disembunyikan",
   "Diagnostics, manual overrides, things most users never need.":
@@ -526,7 +521,6 @@ const audit: Record<string, string> = {
   "Health for {n} services below#one": "Kondisi {n} layanan di bawah ini",
   "Health for {n} services#few": "Kondisi {n} layanan",
   "Health for {n} services#one": "Kondisi {n} layanan",
-  "Hello World": "Hello World",
   "Hide subtitles when the player shrinks into the floating PiP window.":
     "Sembunyikan subtitle saat pemutar mengecil ke jendela PiP mengambang.",
   "Hide the top and bottom bars while reading. Arrows, page number, and bookmark stay; the bars return when your cursor reaches the screen edge.":
@@ -558,7 +552,6 @@ const audit: Record<string, string> = {
     "Tampilan Anda di Watch Together, sesi, dan obrolan. Profil ini menjadi identitas tambahan di atas akun Stremio Anda.",
   "Identifies the song with Google Gemini (free tier, no usage cap). Get a key at":
     "Mengidentifikasi lagu dengan Google Gemini (paket gratis, tanpa batas penggunaan). Dapatkan kunci di",
-  Idle: "Idle",
   "Idle for now": "Idle untuk saat ini",
   "If a stream hasn't started playing in time (a dead source or an addon that's down), automatically try the next available stream. Off by default.":
     "Jika stream belum mulai diputar dalam waktu yang ditentukan (sumber mati atau addon tidak aktif), coba stream berikutnya yang tersedia secara otomatis. Nonaktif secara default.",
@@ -735,7 +728,6 @@ const audit: Record<string, string> = {
   "Moved, but Harbor couldn't confirm the result. Reload to see the current state.":
     "Dipindahkan, tetapi Harbor tidak dapat mengonfirmasi hasilnya. Muat ulang untuk melihat status saat ini.",
   "Moves: {moves}": "Pemindahan: {moves}",
-  "Multi-view": "Multi-view",
   "Mute / Unmute": "Bisukan / Aktifkan suara",
   "Mute or unmute audio.": "Bisukan atau aktifkan suara.",
   "Mute page-turn sound": "Bisukan suara saat membalik halaman",
@@ -895,7 +887,6 @@ const audit: Record<string, string> = {
     "Menyiapkan hingga dua sumber debrid dengan cache yang telah dikonfirmasi penyedia saat pemilih terbuka, sehingga Play dapat dimulai lebih cepat. Tindakan ini mungkin membuat atau memperbarui transfer di akun debrid Anda sebelum Anda mengeklik Play. Fitur ini tidak pernah menyentuh sumber P2P atau sumber tanpa cache, dibatasi lajunya, dan hanya menyimpan tautan yang telah disiapkan dalam memori selama dua menit. Dinonaktifkan secara bawaan.",
   "Press buttons and move the sticks. This mirrors your controller in real time.":
     "Tekan tombol dan gerakkan stik. Tampilan ini mencerminkan pengontrol Anda secara waktu nyata.",
-  "Prime Time": "Prime Time",
   "Private Stremio add-ons with 10x the rate limits and built-in stream proxying, from $9 a month.":
     "Addon Stremio privat dengan batas laju 10 kali lebih tinggi dan proxy stream bawaan, mulai dari $9 per bulan.",
   "Private mode (no community sync contact)": "Mode privat (tanpa koneksi sinkronisasi komunitas)",
@@ -1032,7 +1023,6 @@ const audit: Record<string, string> = {
     "Menggunakan Cinemeta. Tambahkan kunci TMDB di Pengaturan kapan pun Anda mau.",
   "Running self-test": "Menjalankan uji mandiri",
   "Running the latest Watch Together protocol.": "Menggunakan protokol Watch Together terbaru.",
-  Runs: "Berjalan",
   "Runs after an upscaler to recover the detail and sharpness a doubler softens. Best paired with FSRCNNX or RAVU, not used alone.":
     "Dijalankan setelah upscaler untuk memulihkan detail dan ketajaman yang dilunakkan oleh penggandaan. Paling cocok dipasangkan dengan FSRCNNX atau RAVU, bukan digunakan sendiri.",
   "Runs in the app's WebView. You're modding your own client. No sandbox, no safety net. Errors land in the console.":
@@ -1130,7 +1120,6 @@ const audit: Record<string, string> = {
   "Set as theme backdrop": "Jadikan latar belakang tema",
   "Set on the root. Override any to swap typography.":
     "Atur pada root. Timpa nilai mana pun untuk mengganti tipografi.",
-  "Set up Live TV": "Siapkan Live TV",
   "Set up a Cloudflare relay for Watch Together": "Siapkan relay Cloudflare untuk Watch Together",
   "Set. If the subtitles drift later on, play ahead and Sync from here again at a later line to fix the drift.":
     "Atur. Jika subtitle kembali melenceng nanti, lanjutkan pemutaran lalu pilih Sinkronkan dari sini lagi pada baris yang lebih akhir untuk memperbaiki pergeseran tersebut.",
@@ -1266,7 +1255,6 @@ const audit: Record<string, string> = {
     "Alihkan menu dan tombol ke bahasa Anda. Bahasa Arab membalik tata letak menjadi dari kanan ke kiri.",
   "System default": "Bawaan sistem",
   "TAAF (detail logo)": "TAAF (logo terperinci)",
-  TBD: "TBD",
   "THEN notify on": "LALU kirim notifikasi melalui",
   "TMDB is connected. Your TV has it.": "TMDB terhubung. Kini tersedia di TV Anda.",
   "TMDB is temporarily unavailable. Try your search again shortly.":
@@ -1473,7 +1461,6 @@ const audit: Record<string, string> = {
     "Digunakan untuk memeriksa cache dan membuka batasan tautan. Harbor tidak pernah menambahkan atau menghapus apa pun di akun Anda secara otomatis.",
   "Using AIOStreams or another aggregator addon? Its own sorting and filtering happen inside the addon before Harbor ever sees the results, then Harbor applies the stream filter and result order above on top. If results look thinner than expected, keep one side permissive: either relax the addon's internal filters or set Harbor's stream filter to Balanced or Off.":
     "Menggunakan AIOStreams atau addon agregator lain? Pengurutan dan pemfilteran internalnya dilakukan di dalam addon sebelum Harbor melihat hasilnya, lalu Harbor menambahkan filter stream dan urutan hasil di atas. Jika hasil lebih sedikit dari yang diharapkan, buat salah satu sisi lebih longgar: longgarkan filter internal addon atau atur filter stream Harbor ke Seimbang atau Nonaktif.",
-  Venice: "Venice",
   "Venice Film Festival": "Venice Film Festival",
   "Version and capabilities come straight from the addon's manifest. Ratings and categories come from the":
     "Versi dan kemampuan berasal langsung dari manifest addon. Peringkat dan kategori berasal dari",
@@ -1600,7 +1587,6 @@ const audit: Record<string, string> = {
   favorited: "ditambahkan ke favorit",
   "for higher rate limits; leave blank for the free anonymous tier.":
     "untuk batas jumlah permintaan yang lebih tinggi; biarkan kosong untuk paket anonim gratis.",
-  "hdr-toys tone-mapping": "hdr-toys tone-mapping",
   "hex or rgb/hsl": "hex atau rgb/hsl",
   "if the first page is 0. Use this when the URL counts pages.":
     "jika halaman pertama adalah 0. Gunakan ini saat URL menggunakan nomor halaman.",

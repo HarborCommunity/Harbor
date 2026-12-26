@@ -19,13 +19,6 @@ export default {
   "music.hero.startTitle": "ソースを接続しました。再生を押してください。",
   "music.hero.startBody":
     "下に表示されているのは、接続したソースの楽曲です。曲を再生すると、Harborが聴いた曲に合わせておすすめの行を作ります。",
-  "Award Winning": "受賞作品",
-  "Best Picture winners": "作品賞受賞作",
-  "Critically acclaimed, all time": "批評家が絶賛した歴代の名作",
-  "Documentaries Worth Your Night": "今夜観たいドキュメンタリー",
-  "Highly rated, real life": "実話を描いた高評価作品",
-  "Recently Released": "最近の新作",
-  "Last 90 days": "過去90日間",
   "On the rise right now": "今、人気急上昇中",
   "Highest community stars": "コミュニティで高評価",
   "Newest manifests": "最新のマニフェスト",
@@ -588,13 +581,7 @@ export default {
   "This Continue Watching entry is no longer available.":
     "「視聴を続ける」のこの項目は利用できなくなりました。",
   "This episode has not aired yet.": "このエピソードはまだ放送されていません。",
-  "The National Film Registry": "全米映画登録簿",
-  "New to the National Film Registry": "全米映画登録簿に新たに加わった作品",
   "Library of Congress": "米国議会図書館",
-  "Every December the Library of Congress selects twenty-five films as culturally, historically or aesthetically significant, and preserves them. Each entry carries the Library's own note on why the film was chosen.":
-    "米国議会図書館は毎年12月、文化的、歴史的、または美学的に重要な映画を25本選び、保存しています。各作品には、同館による選定理由の解説が付いています。",
-  "The films the Library of Congress added in its most recent December selection.":
-    "直近の12月の選定で米国議会図書館が新たに登録した映画です。",
   "Top Ten Films": "映画ベスト10",
   "Golden Leopard": "金豹賞",
   "Best Feature Film": "最優秀長編映画賞",
@@ -669,7 +656,6 @@ export default {
   "music.artwork.failed": "アートワークをダウンロードできませんでした。",
   "music.video.unavailable": "この曲には動画がありません。",
   Screenplay: "脚本",
-  Sound: "音響",
   "Choose a PNG, JPG, WebP, or GIF image.":
     "PNG、JPG、WebP、GIFのいずれかの画像を選択してください。",
   "Choose an image smaller than 8 MB.": "8 MB未満の画像を選択してください。",
@@ -740,8 +726,6 @@ export default {
   "Another one!": "もっと知りたい！",
   "Authenticated - {device}": "認証済み · {device}",
   "Authors (comma-separated)": "著者（半角カンマ区切り）",
-  "Auto-play peer-to-peer sources from now on": "今後はP2Pソースを自動再生",
-  "Back to sources": "ソース一覧に戻る",
   "Bigger numbers!": "もっと大きな数に挑戦！",
   "Bubble {n}": "{n}番のあわ",
   "Cancel pairing": "ペアリングをキャンセル",
@@ -808,7 +792,6 @@ export default {
   "Pop the bubbles in order! Find number {n}": "あわを順番に割ろう！ {n}をさがしてね",
   "Processing cover…": "表紙を処理中…",
   "Publication year": "出版年",
-  "Quality labels come from addons": "画質はアドオンの情報に基づいて表示されます",
   "Refresh status": "状態を更新",
   "Reset PDF zoom": "PDFの表示倍率をリセット",
   "Reset edits": "編集内容をリセット",
@@ -826,11 +809,9 @@ export default {
   "Start pairing mode": "ペアリングモードを開始",
   "Starting / local API unavailable": "起動中 / ローカルAPIを利用できません",
   "Stop Soloist": "Soloistを停止",
-  "Stream via P2P": "P2Pでストリーミング再生",
   "Stremio hits the same wall when this happens. Real-Debrid, TorBox, AllDebrid and Premiumize all have brief outages where they stop returning links. Wait a few minutes and try again, or check the service's status page.":
     "この場合、Stremioでも同じ問題が起きます。Real-Debrid、TorBox、AllDebrid、Premiumizeはいずれも、一時的な障害でリンクを取得できなくなることがあります。数分待ってからもう一度試すか、サービスの稼働状況ページを確認してください。",
   "Switch Spotify playback output": "Spotifyの再生出力先を切り替え",
-  "Switch quality": "画質を切り替え",
   "Switch to this device": "このデバイスに切り替え",
   "Switching to local playback may pause music on the selected Spotify Connect device. Continue?":
     "ローカル再生に切り替えると、選択中のSpotify Connectデバイスで音楽が一時停止する場合があります。続けますか？",
@@ -839,8 +820,6 @@ export default {
     "変更はこのデバイスのHarborライブラリにのみ反映されます。元のPDFやEPUBは変更されません。",
   "This list may be private, unlisted, or no longer shared by its maker.":
     "このリストは非公開または限定公開になっているか、作成者が共有を停止した可能性があります。",
-  "Torrents are disabled in settings. Uncached streams will not play unless they come from a debrid service or a direct link.":
-    "設定でトレントが無効になっています。キャッシュされていないストリームは、debridサービスまたは直接リンク経由でのみ再生できます。",
   Unfavorite: "お気に入りから削除",
   "Use original cover": "元の表紙を使用",
   Wildcard: "ジャンル不問",
@@ -867,21 +846,7 @@ export default {
   "{year} ceremony · {title}": "{year}年授賞式 · {title}",
   "Show all sources": "すべてのソースを表示",
   "{language} only": "{language}のみ",
-  "Show {language} only": "{language}のみ表示",
-  "Connect TorBox": "TorBoxに接続",
-  "TorBox cloud": "TorBoxクラウド",
-  "{n} playable files": "再生可能なファイル{n}件",
-  "{n} completed downloads": "ダウンロード完了{n}件",
   "Refresh TorBox cloud": "TorBoxクラウドを更新",
-  "Search files": "ファイルを検索",
-  "Search cloud downloads": "クラウド内のダウンロードを検索",
-  "Loading TorBox cloud…": "TorBoxクラウドを読み込み中…",
-  "No playable video files in this download.":
-    "このダウンロードには再生可能な動画ファイルがありません。",
-  "No completed downloads found.": "完了したダウンロードが見つかりません。",
-  "{n} videos": "動画{n}本",
-  "Add your TorBox API key in Streaming Sources to browse and play your cloud files here.":
-    "「ストリーミングソース」でTorBoxのAPIキーを追加すると、ここでクラウド内のファイルを閲覧・再生できます。",
   "Add a friend before sending an invitation.": "招待を送るには、まず友達を追加してください。",
   "Check your email and password and try again.":
     "メールアドレスとパスワードを確認して、もう一度お試しください。",

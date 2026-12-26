@@ -89,6 +89,9 @@ test("four different pictures fill the four fields", async () => {
 test("the title's own picture completes three others", async () => {
   await show(own("a", "b", "c"), { background: tmdb("original", "d") });
   assert.deepEqual(names(), ["a", "b", "c", "d"]);
+  await React.act(() => host.querySelectorAll("button")[3].click());
+  assert.deepEqual(opened!.images, [...stills, tmdb("original", "d")]);
+  assert.equal(opened!.startIndex, 3);
 });
 
 test("a title without pictures of its own shows its one picture once", async () => {

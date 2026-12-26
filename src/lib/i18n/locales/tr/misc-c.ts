@@ -404,7 +404,6 @@ const miscC: Record<string, string> = {
     "Debrid ayarlamadığınızda veya bir torrent önbellekte olmadığında torrentleri doğrudan Harbor'ın yerleşik motoruyla yayınlayın. Bu, kendi bağlantınız üzerinden eşlere bağlanır. Yalnızca debrid ve doğrudan bağlantıları oynatmak için kapatın.",
   "Streaming catalogs (Netflix, Disney+, etc.)": "Yayın katalogları (Netflix, Disney+ vb.)",
   "Streaming quality": "Yayın kalitesi",
-  "Streaming server": "Yayın sunucusu",
   "Streaming services on the TV": "TV'deki yayın hizmetleri",
   "Streams from peers": "Eşlerden gelen yayınlar",
   "Stremio account (email / sign out)": "Stremio hesabı (e-posta / oturumu kapat)",
@@ -703,7 +702,6 @@ const miscC: Record<string, string> = {
   "This instance of Harbor is made for desktop. Our standalone iOS and Android apps are coming soon, each with a bespoke, mobile-first experience built for its native platform.":
     "Harbor'ın bu sürümü masaüstü için tasarlandı. Her biri kendi platformuna özel, mobil öncelikli bir deneyim sunan bağımsız iOS ve Android uygulamalarımız yakında geliyor.",
   "This is how a subtitle will look.": "Bir altyazı böyle görünecek.",
-  "This is how your subtitles will look.": "Altyazılarınız böyle görünecek.",
   "This is in your local library": "Bu içerik yerel kitaplığınızda bulunuyor.",
   "This is the only time you'll see it. If you ever forget your password, this code is the only way back into your account. Store it somewhere safe.":
     "Bu kodu yalnızca şimdi göreceksiniz. Parolanızı unutursanız hesabınıza yeniden erişmenin tek yolu bu koddur. Güvenli bir yerde saklayın.",
@@ -934,7 +932,6 @@ const miscC: Record<string, string> = {
   "Unknown author": "Bilinmeyen yazar",
   "Unknown release": "Bilinmeyen sürüm",
   Unlimited: "Sınırsız",
-  Unlink: "Bağlantıyı kaldır",
   "Unlock controls": "Kontrollerin kilidini aç",
   "Unlock player controls ({binding})": "Oynatıcı kontrollerinin kilidini aç ({binding})",
   "Unmute trailer": "Fragmanın sesini aç",
@@ -958,7 +955,6 @@ const miscC: Record<string, string> = {
   "Upconverts SDR video to HDR on an Nvidia RTX GPU (turn on RTX Video HDR in the Nvidia app; needs GPU decode). Experimental. Unavailable while SVP is active for the current video.":
     "Nvidia RTX GPU'da SDR videoyu HDR'ye dönüştürür (Nvidia uygulamasında RTX Video HDR'yi açın; GPU kod çözme gerekir). Deneyseldir. Geçerli videoda SVP etkinken kullanılamaz.",
   Update: "Güncelle",
-  "Update all": "Tümünü güncelle",
   "Update password": "Parolayı güncelle",
   "Update photo": "Fotoğrafı güncelle",
   "Update queued.": "Güncelleme sıraya alındı.",
@@ -968,7 +964,6 @@ const miscC: Record<string, string> = {
     "Görünümü istediğiniz zaman güncelleyin veya yayından kaldırın.",
   "Update the pack or take it down whenever you want.":
     "Paketi istediğiniz zaman güncelleyin veya yayından kaldırın.",
-  Updated: "Güncellendi",
   "Updates & backup": "Güncellemeler ve yedekleme",
   "Updates & rollback": "Güncellemeler ve geri alma",
   Updating: "Güncelleniyor",
@@ -1018,7 +1013,6 @@ const miscC: Record<string, string> = {
   "Verify key": "Anahtarı doğrula",
   Version: "Sürüm",
   Vertical: "Dikey",
-  Video: "Video",
   "Video files": "Video dosyaları",
   "Video links need to start with https.": "Video bağlantıları https ile başlamalıdır.",
   "Video tuning": "Video ayarları",

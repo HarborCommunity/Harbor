@@ -485,7 +485,6 @@ const catalog03: Record<string, string> = {
   "Discord posts a message to a channel whenever Harbor pings it. Takes about a minute to set up.":
     "Harbor가 신호를 보낼 때마다 Discord가 채널에 메시지를 게시합니다. 설정에는 약 1분이 걸립니다.",
   "Discord webhook URL": "Discord 웹후크 URL",
-  Discover: "인기 콘텐츠 찾기",
   "Discover more": "더 찾아보기",
   "Discovery Queue": "발견 대기열",
   "Dismiss all": "모두 닫기",

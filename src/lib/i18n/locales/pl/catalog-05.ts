@@ -180,7 +180,6 @@ const catalog05: Record<string, string> = {
   "Failed to load match details.": "Nie udało się wczytać szczegółów meczu.",
   "Failed to read session: {message}": "Nie udało się odczytać sesji: {message}",
   "Failed to save": "Nie udało się zapisać",
-  "Failed: {error}": "Błąd: {error}",
   "Failed: {message}": "Niepowodzenie: {message}",
   Fair: "Przeciętne",
   "Falls back to the TMDB rating only when a title has no IMDb score yet (mostly brand-new or unreleased). Off by default so cards prefer IMDb.":
@@ -291,7 +290,6 @@ const catalog05: Record<string, string> = {
   "Filters off · still empty": "Filtry wyłączone · nadal brak wyników",
   "Filters out streams from adult catalogs and addons. On by default.":
     "Odfiltrowuje strumienie z katalogów i dodatków dla dorosłych. Domyślnie włączone.",
-  Final: "Zakończony",
   "Find a group": "Znajdź grupę",
   "Find a movie, show, or person and jump straight to it without leaving the player.":
     "Znajdź film, serial lub osobę i przejdź bezpośrednio do wyniku bez opuszczania odtwarzacza.",
@@ -328,7 +326,6 @@ const catalog05: Record<string, string> = {
   "Finishing an anime episode updates your MyAnimeList progress. Forward only: it never lowers a count you already have.":
     "Ukończenie odcinka anime aktualizuje postęp w MyAnimeList. Tylko do przodu: liczba już obejrzanych odcinków nigdy nie zostanie zmniejszona.",
   Finnish: "fiński",
-  "First aired": "Pierwsza emisja",
   "First anchor": "Pierwszy punkt synchronizacji",
   "First match wins. Most people need only one.":
     "Liczy się pierwsze dopasowanie. Większości osób wystarczy jedno.",
@@ -549,7 +546,6 @@ const catalog05: Record<string, string> = {
     "Shadery GPU, które podczas odtwarzania anime wyostrzają linie i wygładzają gradienty. Wybierz tryb, a Harbor zajmie się shaderami.",
   Gallery: "Galeria",
   "Game search needs an API key before it can run.": "Wyszukiwanie gier wymaga klucza API.",
-  Games: "Gry",
   "Games, coloring and ocean wonders": "Gry, kolorowanki i cuda oceanu",
   Gamma: "Gamma",
   "Gamma (midtones)": "Gamma (półtony)",

@@ -1,6 +1,5 @@
 const discoverWords: Record<string, string> = {
   "Hide watched movies": "Gesehene Filme ausblenden",
-  "Checking watched movies...": "Gesehene Filme werden geprüft...",
   "No unwatched titles available": "Keine ungesehenen Titel verfügbar",
   "No titles available": "Keine Titel verfügbar",
   "Browse by Country": "Nach Land stöbern",
@@ -13,7 +12,6 @@ const discoverWords: Record<string, string> = {
   "Highly rated, real life": "Hoch bewertet, aus dem echten Leben",
   "Recently Released": "Kürzlich erschienen",
   "Last 90 days": "Die letzten 90 Tage",
-  "Critically acclaimed, all time": "Von der Kritik gefeiert, aus allen Zeiten",
   "The films the Library of Congress added in its most recent December selection.":
     "Die Filme, die die Library of Congress bei ihrer letzten Auswahl im Dezember aufgenommen hat.",
   "Every December the Library of Congress selects twenty-five films as culturally, historically or aesthetically significant, and preserves them. Each entry carries the Library's own note on why the film was chosen.":

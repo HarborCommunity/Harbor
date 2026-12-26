@@ -812,7 +812,12 @@ export function MangaReader({
       const root = scrollRef.current;
       const nav =
         !e.shiftKey &&
-        readerKeyAction(e.key, effMode, rtl, !!root && root.scrollHeight - root.clientHeight > 2);
+        readerKeyAction(
+          e.key,
+          effMode,
+          nextLeft,
+          !!root && root.scrollHeight - root.clientHeight > 2,
+        );
       if (nav) {
         if (
           settingsOpen ||

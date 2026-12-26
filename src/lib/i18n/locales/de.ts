@@ -180,7 +180,6 @@ const de: Record<string, string> = {
   Translations: "Übersetzungen",
   "Translating…": "Wird übersetzt…",
   "Showing {lang}": "{lang} wird angezeigt",
-  "Show all": "Alle anzeigen",
   "games.download.speed.title": "Downloadgeschwindigkeit",
   "games.download.speed.note":
     "Gilt gemeinsam für direkte Downloads und Torrents dieses Profils. Ein einzelner Torrent kann ein niedrigeres Limit haben.",

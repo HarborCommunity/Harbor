@@ -74,10 +74,8 @@ const androidConnect: Record<string, string> = {
   "Invalid Harbor link or QR code.": "Link Harbor o codice QR non valido.",
   "Link your Discord account to share activity.":
     "Collega il tuo account Discord per condividere le attività.",
-  "Link Discord": "Collega Discord",
   Linked: "Collegato",
   "Connection failed": "Connessione non riuscita",
-  Unlink: "Scollega",
   "That code did not match. Check it and try again.":
     "Il codice non corrisponde. Controllalo e riprova.",
   "That code has expired. Start again for a new one.":

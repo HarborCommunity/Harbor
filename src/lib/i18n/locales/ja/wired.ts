@@ -685,7 +685,6 @@ const wired: Record<string, string> = {
   Report: "報告",
   "Report this pack": "このパックを報告",
   Reported: "報告済み",
-  Repositories: "リポジトリ",
   "Repository update failed.": "リポジトリの更新に失敗しました。",
   "Request a key": "キーをリクエスト",
   "Reserved for your next book": "次に読む本のために確保されています",
@@ -976,9 +975,7 @@ const wired: Record<string, string> = {
   "Where the navigation lives. Pick one to see it live.":
     "ナビゲーションの表示位置です。選択すると、すぐにプレビューできます。",
   "Where you watch from": "視聴地域",
-  Win: "勝利",
   "Window events": "ウィンドウイベント",
-  Wins: "勝利数",
   "Write CSS, watch real posters react": "CSSを書いて、実際のポスターの変化を確認",
   "Write here… nothing will interrupt you.": "ここに書いてください。何にも邪魔されません。",
   "Write something first.": "まず何か入力してください。",
@@ -1555,7 +1552,6 @@ const wired: Record<string, string> = {
   "Uses the directdl endpoint, which skips queueing for anything already cached.":
     "directdlエンドポイントを使用し、キャッシュ済みのものはキューをスキップします。",
   "Uses up to 150 MB": "最大150 MBを使用",
-  VS: "VS",
   "Verified Harbor Staff": "Harbor認定スタッフ",
   Versions: "バージョン",
   "Versions ({count})": "バージョン（{count}）",

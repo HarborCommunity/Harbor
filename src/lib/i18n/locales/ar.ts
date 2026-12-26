@@ -188,7 +188,6 @@ const ar: Record<string, string> = {
   Translations: "الترجمات",
   "Translating…": "جارٍ الترجمة…",
   "Showing {lang}": "عرض {lang}",
-  "Show all": "عرض الكل",
   "games.download.speed.title": "سرعة التنزيل",
   "games.download.speed.note":
     "حد مشترك للتنزيلات المباشرة والتورنت في هذا الملف الشخصي. قد يكون حد التورنت الخاص أقل.",

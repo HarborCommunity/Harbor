@@ -335,11 +335,9 @@ const catalog06: Record<string, string> = {
   Nerve: "긴장감",
   Netflix: "Netflix",
   "Netflix Originals": "Netflix 오리지널",
-  Network: "네트워크",
   "Network discovery needs the desktop app.": "네트워크 검색에는 데스크톱 앱이 필요합니다.",
   "Network error": "네트워크 오류",
   "Network's best": "네트워크 인기작",
-  Networks: "네트워크",
   "Neural upscalers, sharpeners, and HDR tone-mapping ported for mpv. Each is hosted by its author, not bundled with Harbor. Download the ones you want; Harbor chains them in the right order and applies them in the player.":
     "mpv용으로 포팅된 뉴럴 업스케일러, 선명화 필터, HDR 톤 매핑입니다. 각 셰이더는 Harbor에 포함되지 않으며 제작자가 직접 호스팅합니다. 원하는 셰이더를 다운로드하면 Harbor가 올바른 순서로 연결하여 플레이어에 적용합니다.",
   Never: "안 함",

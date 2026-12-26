@@ -167,7 +167,6 @@ const profileFill: Record<string, string> = {
   "Rating removed": "Note supprimée",
   "Rating saved": "Note enregistrée",
   "Ratings need a Harbor account": "Un compte Harbor est requis pour attribuer des notes",
-  "Recent activity": "Activité récente",
   "Remove friend": "Supprimer l’ami",
   "Remove rating": "Supprimer la note",
   "Remove {alias}": "Supprimer {alias}",

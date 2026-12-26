@@ -404,8 +404,6 @@ const coverage: Record<string, string> = {
   "Name this collection": "Nommer cette collection",
   Nav: "Nav.",
   "Navigation and selection are silent": "La navigation et la sélection sont silencieuses",
-  Network: "Réseau",
-  Networks: "Réseaux",
   "New collection": "Nouvelle collection",
   "New password": "Nouveau mot de passe",
   No: "Non",
@@ -792,7 +790,6 @@ const coverage: Record<string, string> = {
   "Verify ownership": "Vérifier la propriété",
   "Verify with Stremio": "Vérifier avec Stremio",
   Verifying: "Vérification",
-  "Verifying...": "Vérification...",
   Videos: "Vidéos",
   Vietnamese: "Vietnamien",
   View: "Afficher",
@@ -1159,18 +1156,7 @@ const coverage: Record<string, string> = {
   "NYT Books API key": "Clé API NYT Books",
   "Choose whether Harbor prefers direct and debrid sources, peer-to-peer torrents, or shows both.":
     "Choisissez si Harbor privilégie les sources directes et debrid, les torrents pair à pair ou affiche les deux.",
-  "Save to library": "Save to library",
   "In library": "In library",
-  "In your library": "In your library",
-  'Right-click any title in Harbor or hit "Save to library" on its detail page to add it here.':
-    'Right-click any title in Harbor or hit "Save to library" on its detail page to add it here.',
-  "Add to all trackers": "Add to all trackers",
-  "Remove from all trackers": "Remove from all trackers",
-  "Remove from all trackers?": "Remove from all trackers?",
-  "This removes the title from every connected tracker. Simkl completed or watching titles stay unchanged; AniList and MyAnimeList list progress may be removed.":
-    "This removes the title from every connected tracker. Simkl completed or watching titles stay unchanged; AniList and MyAnimeList list progress may be removed.",
-  "Updated: {providers}.": "Updated: {providers}.",
-  "No changes were made.": "No changes were made.",
   "Maps HDR sources to SDR. Works with embedded playback and SDR displays.":
     "Convertit les sources HDR en SDR. Compatible avec la lecture intégrée et les écrans SDR.",
   "Uses mpv's native window and automatic Wayland color management (mpv 0.41 or newer recommended). Requires a compatible GPU driver, compositor and HDR-enabled display. X11 falls back to SDR. Restart playback to apply.":

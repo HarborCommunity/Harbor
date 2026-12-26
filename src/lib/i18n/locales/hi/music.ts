@@ -505,7 +505,6 @@ const music: Record<string, string> = {
   "Unsynced lyrics": "असमन्वित गीत के बोल",
   "No lyrics for this track": "इस ट्रैक के लिए बोल नहीं हैं",
   Karaoke: "कराओके",
-  Fullscreen: "पूर्ण स्क्रीन",
   Immersive: "इमर्सिव",
   "From the motion picture": "फ़िल्म से",
   "music.playlist.save": "सहेजें",

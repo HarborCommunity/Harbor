@@ -35,6 +35,7 @@ export function SettingsWorkbench({
   widePreview?: boolean;
   widePreviewWidth?: number;
 }) {
+  if (!preview) return <>{children}</>;
   return (
     <div
       className={`hset-workbench${compact ? " hset-workbench-compact" : ""}${widePreview ? " hset-workbench-wide-preview" : ""}`}

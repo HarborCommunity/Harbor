@@ -151,11 +151,9 @@ const catalog08: Record<string, string> = {
   Nerve: "Napięcie",
   Netflix: "Netflix",
   "Netflix Originals": "Oryginalne produkcje Netflixa",
-  Network: "Stacja",
   "Network discovery needs the desktop app.": "Wykrywanie w sieci wymaga aplikacji komputerowej.",
   "Network error": "Błąd sieci",
   "Network's best": "Najlepsze z tej stacji",
-  Networks: "Stacje",
   "Neural upscalers, sharpeners, and HDR tone-mapping ported for mpv. Each is hosted by its author, not bundled with Harbor. Download the ones you want; Harbor chains them in the right order and applies them in the player.":
     "Neuralne skalery obrazu, filtry wyostrzające i mapowanie tonów HDR przeniesione do mpv. Każdy z nich jest hostowany przez swojego autora i nie jest dołączony do Harbor. Pobierz wybrane shadery, a Harbor połączy je we właściwej kolejności i zastosuje w odtwarzaczu.",
   Never: "Nigdy",

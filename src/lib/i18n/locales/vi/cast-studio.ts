@@ -92,7 +92,6 @@ const castStudio: Record<string, string> = {
   "Resume on TV": "Tiếp tục trên TV",
   "Not responding": "Không phản hồi",
   "Stopped on": "Đã dừng trên",
-  Synced: "Đã đồng bộ",
   "Set automatically for {device}": "Đã tự động thiết lập cho {device}",
   "Settings for {device}, with your changes": "Cài đặt cho {device}, kèm thay đổi của bạn",
   "Back to automatic": "Quay lại tự động",

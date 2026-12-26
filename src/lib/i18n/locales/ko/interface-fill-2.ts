@@ -19,13 +19,6 @@ export default {
   "music.hero.startTitle": "소스가 연결되었습니다. 재생을 눌러 보세요.",
   "music.hero.startBody":
     "아래 음악은 모두 연결한 소스에서 가져왔습니다. 음악을 재생하면 Harbor에서 감상 기록을 바탕으로 추천 목록을 만듭니다.",
-  "Award Winning": "수상작",
-  "Best Picture winners": "작품상 수상작",
-  "Critically acclaimed, all time": "역대 평론가 호평작",
-  "Documentaries Worth Your Night": "오늘 밤 볼 만한 다큐멘터리",
-  "Highly rated, real life": "높은 평점을 받은 실화",
-  "Recently Released": "최근 공개작",
-  "Last 90 days": "최근 90일",
   "On the rise right now": "지금 뜨는 작품",
   "Highest community stars": "커뮤니티 별점순",
   "Newest manifests": "최신 매니페스트",
@@ -563,13 +556,7 @@ export default {
   "This Continue Watching entry is no longer available.":
     "더 이상 이용할 수 없는 이어 보기 항목입니다.",
   "This episode has not aired yet.": "아직 방영되지 않은 에피소드입니다.",
-  "The National Film Registry": "미국 국립영화등기부",
-  "New to the National Film Registry": "미국 국립영화등기부 신규 등재작",
   "Library of Congress": "미국 의회도서관",
-  "Every December the Library of Congress selects twenty-five films as culturally, historically or aesthetically significant, and preserves them. Each entry carries the Library's own note on why the film was chosen.":
-    "미국 의회도서관은 매년 12월에 문화적·역사적·미학적으로 중요한 영화 25편을 선정해 보존합니다. 작품마다 의회도서관이 직접 쓴 선정 이유를 함께 실었습니다.",
-  "The films the Library of Congress added in its most recent December selection.":
-    "미국 의회도서관이 가장 최근 12월 심사에서 새로 선정한 영화입니다.",
   "Top Ten Films": "영화 베스트 10",
   "Golden Leopard": "황금표범상",
   "Best Feature Film": "최우수 장편영화상",
@@ -643,7 +630,6 @@ export default {
   "music.artwork.failed": "아트워크를 다운로드할 수 없습니다.",
   "music.video.unavailable": "이 곡에는 동영상이 없습니다.",
   Screenplay: "각본",
-  Sound: "음향",
   "Choose a PNG, JPG, WebP, or GIF image.": "PNG, JPG, WebP 또는 GIF 이미지를 선택하세요.",
   "Choose an image smaller than 8 MB.": "8 MB 미만의 이미지를 선택하세요.",
   "That image is too large or could not be read.": "이미지가 너무 크거나 읽을 수 없습니다.",
@@ -710,8 +696,6 @@ export default {
   "Another one!": "하나 더!",
   "Authenticated - {device}": "인증 완료 - {device}",
   "Authors (comma-separated)": "저자(쉼표로 구분)",
-  "Auto-play peer-to-peer sources from now on": "앞으로 P2P 소스 자동 재생",
-  "Back to sources": "소스 목록으로 돌아가기",
   "Bigger numbers!": "더 큰 숫자로!",
   "Bubble {n}": "{n}번 비눗방울",
   "Cancel pairing": "페어링 취소",
@@ -777,7 +761,6 @@ export default {
   "Pop the bubbles in order! Find number {n}": "순서대로 비눗방울을 터뜨려요! {n}번을 찾아보세요",
   "Processing cover…": "표지 처리 중…",
   "Publication year": "출판 연도",
-  "Quality labels come from addons": "화질 정보는 애드온에서 제공합니다",
   "Refresh status": "상태 새로고침",
   "Reset PDF zoom": "PDF 배율 초기화",
   "Reset edits": "편집 내용 초기화",
@@ -795,11 +778,9 @@ export default {
   "Start pairing mode": "페어링 모드 시작",
   "Starting / local API unavailable": "시작 중 / 로컬 API 사용 불가",
   "Stop Soloist": "Soloist 중지",
-  "Stream via P2P": "P2P로 스트리밍",
   "Stremio hits the same wall when this happens. Real-Debrid, TorBox, AllDebrid and Premiumize all have brief outages where they stop returning links. Wait a few minutes and try again, or check the service's status page.":
     "이 경우 Stremio에서도 같은 문제가 발생합니다. Real-Debrid, TorBox, AllDebrid, Premiumize 모두 일시적인 장애로 링크를 제공하지 못할 때가 있습니다. 몇 분 후 다시 시도하거나 해당 서비스의 상태 페이지를 확인하세요.",
   "Switch Spotify playback output": "Spotify 재생 기기 전환",
-  "Switch quality": "화질 변경",
   "Switch to this device": "이 기기로 전환",
   "Switching to local playback may pause music on the selected Spotify Connect device. Continue?":
     "로컬 재생으로 전환하면 선택한 Spotify Connect 기기에서 음악이 일시 정지될 수 있습니다. 계속하시겠습니까?",
@@ -808,8 +789,6 @@ export default {
     "변경 사항은 이 기기의 Harbor 라이브러리에만 적용됩니다. 원본 PDF 또는 EPUB 파일은 변경되지 않습니다.",
   "This list may be private, unlisted, or no longer shared by its maker.":
     "비공개 또는 일부 공개 목록이거나 만든 사람이 공유를 중단했을 수 있습니다.",
-  "Torrents are disabled in settings. Uncached streams will not play unless they come from a debrid service or a direct link.":
-    "설정에서 토렌트가 꺼져 있습니다. 캐시되지 않은 스트림은 디브리드 서비스나 직접 링크를 통해서만 재생할 수 있습니다.",
   Unfavorite: "즐겨찾기에서 제거",
   "Use original cover": "원본 표지 사용",
   Wildcard: "와일드카드",
@@ -836,21 +815,7 @@ export default {
   "{year} ceremony · {title}": "{year}년 시상식 · {title}",
   "Show all sources": "모든 소스 보기",
   "{language} only": "{language}만",
-  "Show {language} only": "{language}만 보기",
-  "Connect TorBox": "TorBox 연결",
-  "TorBox cloud": "TorBox 클라우드",
-  "{n} playable files": "재생 가능한 파일 {n}개",
-  "{n} completed downloads": "다운로드 완료 {n}건",
   "Refresh TorBox cloud": "TorBox 클라우드 새로고침",
-  "Search files": "파일 검색",
-  "Search cloud downloads": "클라우드 다운로드 검색",
-  "Loading TorBox cloud…": "TorBox 클라우드 불러오는 중…",
-  "No playable video files in this download.":
-    "이 다운로드에는 재생 가능한 동영상 파일이 없습니다.",
-  "No completed downloads found.": "완료된 다운로드가 없습니다.",
-  "{n} videos": "동영상 {n}개",
-  "Add your TorBox API key in Streaming Sources to browse and play your cloud files here.":
-    "여기서 클라우드 파일을 찾아보고 재생하려면 스트리밍 소스에 TorBox API 키를 추가하세요.",
   "Add a friend before sending an invitation.": "초대를 보내려면 먼저 친구를 추가하세요.",
   "Check your email and password and try again.": "이메일과 비밀번호를 확인하고 다시 시도하세요.",
   "Clear saved stream files and connection data, then restart the engine?":

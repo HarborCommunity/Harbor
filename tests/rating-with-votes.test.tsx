@@ -5,10 +5,11 @@ import * as React from "react";
 import * as jsx from "react/jsx-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
+import { ensureUiLocale } from "../src/lib/i18n/load-locale.ts";
+import { getUiLanguage, setUiLanguage } from "../src/lib/i18n/store.ts";
+import { t } from "../src/lib/i18n/translate.ts";
 import * as votes from "../src/lib/rating-with-votes.ts";
 
-const t = (key: string, vars: Record<string, unknown> = {}) =>
-  key.replace(/\{(\w+)\}/g, (_, name: string) => String(vars[name]));
 const nothing = () => {};
 const modules: Record<string, unknown> = {
   react: React,
@@ -37,6 +38,7 @@ function screen(path: string) {
 }
 const { InfoBlock } = screen("views/detail/info-block.tsx");
 const { bpFactRows } = screen("views/big-picture/bp-facts.tsx");
+const { MangaUpdatesSection } = screen("views/manga/mangaupdates-info.tsx");
 
 /** A title page's details with nothing in them but the rating. */
 const rated = (rating: string | undefined, voteCount: number) =>
@@ -56,8 +58,48 @@ const places: Record<string, (detail: unknown) => string | undefined> = {
 
 for (const [place, rating] of Object.entries(places)) {
   test(`${place} names the votes behind a rating only when there are any`, () => {
+    assert.equal(rating(rated("8.4", 1)), `8.4 · ${t("{n} votes", { n: 1 })}`);
     assert.equal(rating(rated("8.4", 12)), "8.4 · 12 votes");
+    const grouped = (1204).toLocaleString();
+    assert.equal(rating(rated("8.4", 1204)), `8.4 · ${t("{n} votes", { n: grouped })}`);
     assert.equal(rating(rated("8.4", 0)), "8.4");
     assert.equal(rating(rated(undefined, 0)), undefined);
   });
 }
+
+test("MangaUpdates selects the singular vote form too", () => {
+  const info = {
+    rating: 8.4,
+    ratingVotes: 1,
+    altTitles: [],
+    related: [],
+    recommendations: [],
+    genres: [],
+  };
+  const html = renderToStaticMarkup(<MangaUpdatesSection info={info} />);
+  assert.ok(html.includes(`>${t("{n} votes", { n: 1 })}<`));
+});
+
+test("vote counts select the language's one and few forms before number formatting", async () => {
+  const original = getUiLanguage();
+  try {
+    const cases = [
+      ["ru", 2],
+      ["ru", 1001],
+      ["es", 1],
+      ["ar", 3],
+    ] as const;
+    for (const [lang, n] of cases) {
+      await ensureUiLocale(lang);
+      setUiLanguage(lang);
+      const label = t("{n} votes", { n });
+      assert.notEqual(label, t("{n} votes", { n: String(n) }), lang);
+      assert.equal(
+        votes.ratingWithVotes({ rating: "8.4", voteCount: n }, t),
+        `8.4 · ${label.replace(String(n), n.toLocaleString())}`,
+      );
+    }
+  } finally {
+    setUiLanguage(original);
+  }
+});

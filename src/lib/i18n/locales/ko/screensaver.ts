@@ -12,7 +12,6 @@ const screensaver: Record<string, string> = {
   "Change interval": "전환 간격",
   "Static (no rotation)": "고정 (전환 없음)",
   "Media unavailable": "미디어를 사용할 수 없음",
-  Shuffle: "무작위",
   "Use as screensaver": "화면 보호기로 사용",
 };
 export default screensaver;

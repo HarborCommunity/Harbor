@@ -1,6 +1,7 @@
 import "./helpers/picker-dom.tsx";
 import assert from "node:assert/strict";
 import test from "node:test";
+import { waitFor } from "./helpers/bounded-wait";
 import { down, json } from "./helpers/flaky-service.ts";
 
 const { stremioSessionKey } = await import("../src/lib/stremio-session.ts");
@@ -50,7 +51,7 @@ test("an answer is not forgotten because an older question fails after it", asyn
   let fails!: (answer: Response) => void;
   trakt = () => new Promise((answer) => (fails = answer));
   const older = refresh();
-  while (!fails) await new Promise((next) => setImmediate(next));
+  await waitFor(() => !!fails, "the older Trakt watchlist request");
   trakt = () => saved("tt2");
   await refresh();
   assert.deepEqual(watchlistAllIds(), ["tt1", "tt2"]);

@@ -1,7 +1,4 @@
 const profileReviews: Record<string, string> = {
-  Likes: "الإعجابات",
-  Comments: "التعليقات",
-  "Most liked": "الأكثر إعجابًا",
   "Most comments": "الأكثر تعليقًا",
   "Sort ratings": "ترتيب التقييمات",
   "Review likes": "إعجابات المراجعة",

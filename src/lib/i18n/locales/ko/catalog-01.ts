@@ -100,7 +100,6 @@ const catalog01: Record<string, string> = {
   "A streamer releases something": "스트리밍 서비스에 새 작품이 공개됨",
   "A subtle tvOS style light sweep across a poster when you hover it. Off by default; the card lift stays either way.":
     "포스터에 마우스를 올리면 은은한 tvOS 스타일의 빛이 가로지릅니다. 기본적으로 꺼져 있으며, 카드가 떠오르는 효과는 설정과 관계없이 유지됩니다.",
-  "A to Z": "가나다순",
   "A trained luma doubler that is cheap enough to leave on. Excellent on anime and flat-shaded sources. Pick a radius, larger is sharper and heavier.":
     "상시 사용하기에 충분히 가벼운 학습형 휘도 2배 확대 방식입니다. 애니메이션과 플랫 셰이딩 소스에 탁월합니다. 반경을 선택하세요. 클수록 더 선명하고 부하가 큽니다.",
   "A typical Watch Together session uses a few hundred messages per hour. Solo and small-group use stays well under free tier limits.":
@@ -257,7 +256,6 @@ const catalog01: Record<string, string> = {
   "Add a playlist": "재생목록 추가",
   "Add a profile for someone else and everyone keeps their own Continue Watching, watch history, and progress.":
     "다른 사람의 프로필을 추가하면 모두가 각자의 이어 보기, 시청 기록, 진행 상황을 유지할 수 있습니다.",
-  "Add a repository": "저장소 추가",
   "Add a review": "리뷰 추가",
   "Add a series above and Harbor will grab each new episode as it airs, on your terms.":
     "위에서 시리즈를 추가하면 Harbor가 설정한 조건에 따라 새 에피소드가 방영될 때마다 자동으로 다운로드합니다.",
@@ -331,7 +329,6 @@ const catalog01: Record<string, string> = {
   "Add to favorites": "즐겨찾기에 추가",
   "Add to list": "목록에 추가",
   "Add to my list": "내 리스트에 추가",
-  "Add to queue": "대기열에 추가",
   "Add to tile {n}": "타일 {n}에 추가",
   "Add to watchlist": "관심 목록에 추가",
   "Add to your watchlist": "관심 목록에 추가",
@@ -456,7 +453,6 @@ const catalog01: Record<string, string> = {
   "After-hours picks": "심야 추천작",
   "Afternoon Picks": "오후 추천작",
   "Afternoon Roll": "오후의 연속 재생",
-  Age: "나이",
   "Age level": "연령 등급",
   "Aggregators that search many sources can need 45s or more. Results appear as each addon answers, so a longer wait never delays the fast ones. Raise this if an addon usually shows nothing until you hit refresh a few times.":
     "여러 소스를 검색하는 통합 애드온은 45초 이상 걸릴 수 있습니다. 각 애드온이 응답하는 즉시 결과가 표시되므로 대기 시간을 늘려도 빠른 애드온은 지연되지 않습니다. 새로 고침을 몇 번 해야 애드온 결과가 표시되는 경우 이 값을 늘리세요.",
@@ -530,8 +526,6 @@ const catalog01: Record<string, string> = {
   "Already on the closest match for this release":
     "이미 이 릴리스와 가장 일치하는 자막을 사용 중입니다",
   "Also Nominated": "함께 후보에 오름",
-  "Linking your Discord account also joins you to Harbor's Discord server, so the bot can send your Backup keys privately.":
-    "Linking your Discord account also joins you to Harbor's Discord server, so the bot can send your Backup keys privately.",
   "Also known as": "다른 제목",
   "Also won": "추가 수상",
   Alternate: "대체",
@@ -644,7 +638,6 @@ const catalog01: Record<string, string> = {
     "설치한 Stremio 자막 애드온도 여기에서 함께 검색됩니다.",
   "Any badges.json link works: a raw gist, Pastebin, or repo file. Broken JSON gets auto-repaired.":
     "모든 badges.json 링크를 사용할 수 있습니다. 원본 gist, Pastebin 또는 저장소 파일을 지원하며, 손상된 JSON은 자동 복구됩니다.",
-  "Any country": "모든 국가",
   "Any genre": "모든 장르",
   "Any language": "모든 언어",
   "Any model id from console.groq.com/docs/models works here.":
@@ -732,7 +725,6 @@ const catalog01: Record<string, string> = {
   "Asks first: carry on, or start over.": "먼저 이어서 볼지 처음부터 볼지 묻습니다.",
   Aspect: "화면 비율",
   "Aspect ratio": "화면비",
-  Assists: "어시스트",
   "At Bats": "타수",
   "At least 6 characters.": "6자 이상이어야 합니다.",
   "At least 8 characters": "8자 이상",
@@ -846,7 +838,6 @@ const catalog01: Record<string, string> = {
   "BG Art": "배경 미술",
   BIFA: "BIFA",
   BL: "BL",
-  Back: "뒤로",
   "Back 10s": "10초 뒤로",
   "Back 30 seconds": "30초 뒤로",
   "Back on TMDB, click your avatar in the top right and choose Settings from the menu.":

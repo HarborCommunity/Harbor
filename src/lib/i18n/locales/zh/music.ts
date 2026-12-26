@@ -493,7 +493,6 @@ const music: Record<string, string> = {
   "Unsynced lyrics": "未同步歌词",
   "No lyrics for this track": "此曲目暂无歌词",
   Karaoke: "卡拉OK",
-  Fullscreen: "全屏",
   Immersive: "沉浸模式",
   "From the motion picture": "选自电影",
   "music.playlist.save": "保存",

@@ -303,7 +303,6 @@ const personalization: Record<string, string> = {
   Playback: "Oynatma",
   "Playback pauses when the timer runs out. Works for movies too: one movie counts as one episode.":
     "Süre dolduğunda oynatma duraklatılır. Filmlerde de çalışır: Bir film, bir bölüm sayılır.",
-  Player: "Oynatıcı",
   "Player & quality": "Oynatıcı ve kalite",
   "Player engine": "Oynatıcı motoru",
   "Player freezes after the second episode autoplays":
@@ -425,7 +424,6 @@ const personalization: Record<string, string> = {
   "Recalling the season": "Sezon gözden geçiriliyor",
   "Receive early builds with the newest fixes before they reach the stable release. Betas can be rough around the edges; switch this off to return to stable at the next update.":
     "En yeni düzeltmeleri kararlı sürüme ulaşmadan önce içeren erken derlemeleri alın. Beta sürümlerde bazı pürüzler olabilir. Bir sonraki güncellemede kararlı sürüme dönmek için bunu kapatın.",
-  "Recent activity": "Son etkinlikler",
   "Record GIF": "GIF kaydet",
   Recovery: "Kurtarma",
   "Redeploy instructions": "Yeniden dağıtım talimatları",
@@ -481,7 +479,6 @@ const personalization: Record<string, string> = {
   "Remove from MyAnimeList": "MyAnimeList'ten kaldır",
   "Remove from history": "Geçmişten kaldır",
   "Remove from list": "Listeden kaldır",
-  "Remove from queue": "Kuyruktan kaldır",
   "Remove from showcase": "Vitrinden kaldır",
   "Remove list": "Listeyi kaldır",
   "Remove pack": "Paketi kaldır",
@@ -741,7 +738,6 @@ const personalization: Record<string, string> = {
   "Set as your showcase": "Vitrininiz olarak ayarlayın",
   "Set reminder": "Hatırlatıcı ayarla",
   "Set status": "Durum ayarla",
-  "Set up Live TV": "Canlı TV'yi kur",
   "Set up a Cloudflare relay for Watch Together": "Birlikte İzle için Cloudflare aktarıcısı kurun",
   "Set up a source": "Kaynak ayarla",
   "Set. If the subtitles drift later on, play ahead and Sync from here again at a later line to fix the drift.":
@@ -936,7 +932,6 @@ const personalization: Record<string, string> = {
   "Source:": "Kaynak:",
   "Source: {code}. About 200 lines of JavaScript, no dependencies. Read it before deploying if you want to know what runs.":
     "Kaynak: {code}. Bağımlılığı olmayan yaklaşık 200 satır JavaScript. Nelerin çalışacağını öğrenmek istiyorsanız dağıtmadan önce okuyun.",
-  Sources: "Kaynaklar",
   "Sources Harbor flagged as broken. Clear to give them another chance.":
     "Harbor'ın bozuk olarak işaretlediği kaynaklar. Bir şans daha vermek için temizleyin.",
   "Sources cached in the background for the streams you are watching":
@@ -1662,7 +1657,6 @@ const personalization: Record<string, string> = {
   "Your own badges, matched against the stream's name with a pattern. Great for release groups, providers, or anything the built-in badges don't cover. Imported packs land here too.":
     "Yayın adıyla bir desene göre eşleştirilen özel rozetleriniz. Sürüm grupları, sağlayıcılar veya yerleşik rozetlerin kapsamadığı her şey için idealdir. İçe aktarılan paketler de buraya eklenir.",
   "Your own private {name}, bundled with Debridge": "Debridge ile birlikte size özel {name}",
-  "Your queue": "Oynatma sıranız",
   "Your queue is empty. Add movies or shows and they'll play back-to-back here.":
     "Kuyruğunuz boş. Film veya dizi eklediğinizde burada arka arkaya oynatılır.",
   "Your queue is full. Start whenever you're ready.":

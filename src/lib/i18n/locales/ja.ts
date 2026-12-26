@@ -178,7 +178,6 @@ const ja: Record<string, string> = {
   Translations: "翻訳",
   "Translating…": "翻訳中…",
   "Showing {lang}": "{lang}を表示中",
-  "Show all": "すべて表示",
   "games.download.speed.title": "ダウンロード速度",
   "games.download.speed.note":
     "このプロフィールの直接ダウンロードとトレント全体で共有されます。個別のトレントには、これより低い制限を設定できます。",

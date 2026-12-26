@@ -25,14 +25,12 @@ const catalog10: Record<string, string> = {
   Strict: "엄격",
   "Strict filters dropped everything": "엄격한 필터로 모든 결과가 제외됨",
   Strikeouts: "삼진",
-  Strikes: "스트라이크",
   Strikethrough: "취소선",
   "Strips the source list back to name and size.":
     "소스 목록을 이름과 크기만 표시하도록 간소화합니다.",
   Strong: "강함",
   "Strong desktops with a dedicated graphics card": "전용 그래픽 카드가 있는 고성능 데스크톱",
   Structured: "구조화",
-  Studio: "스튜디오",
   "Stunts & Spies": "스턴트와 스파이",
   "Style name": "스타일 이름",
   "Style the timeline at the bottom of the player. Swap the dot for a sticker, change the bar height, recolor it. Settings live-preview right here.":
@@ -748,7 +746,6 @@ const catalog10: Record<string, string> = {
   "This is a metadata-based release estimate, not a measured timing score.":
     "측정된 타이밍 점수가 아닌 메타데이터 기반 릴리스 추정치입니다.",
   "This is how a subtitle will look.": "자막은 이렇게 표시됩니다.",
-  "This is how your subtitles will look.": "내 자막은 이렇게 표시됩니다.",
   "This is in your local library": "로컬 라이브러리에 있는 항목입니다",
   "This is the only time you'll see it. If you ever forget your password, this code is the only way back into your account. Store it somewhere safe.":
     "이 코드는 지금만 볼 수 있습니다. 비밀번호를 잊은 경우 계정에 다시 액세스할 수 있는 유일한 수단입니다. 안전한 곳에 보관하세요.",
@@ -799,7 +796,6 @@ const catalog10: Record<string, string> = {
   "This replaces your current Harbor setup (theme, home layout, settings, addons, profiles, and more) with the {n} saved entries in this file. Your Stremio sign-in stays as is. Harbor reloads when it finishes.":
     "현재 Harbor 설정(테마, 홈 레이아웃, 설정, 애드온, 프로필 등)을 이 파일에 저장된 항목 {n}개로 대체합니다. Stremio 로그인 정보는 그대로 유지됩니다. 완료되면 Harbor가 다시 로드됩니다.",
   "This repository lists no eBook extensions.": "이 저장소에는 eBook 확장 프로그램이 없습니다.",
-  "This repository lists no plugins.": "이 저장소에 등록된 플러그인이 없습니다.",
   "This score only appears on cards.": "이 평점은 카드에만 표시됩니다.",
   "This screen stopped. Going back to Home usually clears it.":
     "이 화면이 중지되었습니다. 홈으로 돌아가면 대부분 해결됩니다.",

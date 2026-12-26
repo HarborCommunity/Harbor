@@ -1,5 +1,4 @@
 const queueSubscriptions: Record<string, string> = {
-  "Remove all": "إزالة الكل",
   "{count} show": "مسلسل واحد",
   "Manage auto-added shows": "إدارة مسلسلات الإضافة التلقائية",
   "Auto-added shows": "مسلسلات الإضافة التلقائية",

@@ -4,11 +4,11 @@ export type ReaderKeyAction =
   | { kind: "turn"; dir: "next" | "prev" }
   | { kind: "scroll"; axis: "x" | "y"; direction: -1 | 1 };
 
-/** Physical arrow directions follow the strip axis; discrete page turns honor RTL. */
+/** Physical arrow directions follow the strip axis; discrete turns follow the page buttons. */
 export function readerKeyAction(
   key: string,
   mode: ReaderMode,
-  rtl: boolean,
+  nextLeft: boolean,
   verticalOverflow: boolean,
 ): ReaderKeyAction | undefined {
   const turn = (next: boolean): ReaderKeyAction => ({ kind: "turn", dir: next ? "next" : "prev" });
@@ -30,7 +30,7 @@ export function readerKeyAction(
   if (key === "ArrowLeft" || key === "ArrowRight") {
     const right = key === "ArrowRight";
     if (mode === "long-h") return scroll("x", right ? 1 : -1);
-    return turn(mode === "long" ? right : right !== rtl);
+    return turn(right !== nextLeft);
   }
   return undefined;
 }
