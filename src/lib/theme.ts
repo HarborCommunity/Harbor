@@ -146,10 +146,31 @@ export type FontPair = {
 };
 
 export const THEME_PRESETS: Record<ThemePresetId, ThemePreset> = {
+  "cool-grey": {
+    id: "cool-grey",
+    name: "Harbor default",
+    blurb: "What ships out of the box.",
+    previewImage: harborPreview,
+    swatch: ["#2c2e36", "#3a3d47", "#dcdde4"],
+    tokens: {
+      "--color-canvas": "oklch(0.18 0.004 260)",
+      "--color-surface": "oklch(0.22 0.004 260)",
+      "--color-elevated": "oklch(0.27 0.004 260)",
+      "--color-raised": "oklch(0.32 0.004 260)",
+      "--color-ink": "oklch(0.97 0.003 260)",
+      "--color-ink-muted": "oklch(0.72 0.003 260)",
+      "--color-ink-subtle": "oklch(0.50 0.003 260)",
+      "--color-edge": "oklch(0.36 0.004 260 / 0.55)",
+      "--color-edge-soft": "oklch(0.36 0.004 260 / 0.25)",
+      "--color-accent": "oklch(0.78 0.13 60)",
+      "--color-accent-soft": "oklch(0.78 0.13 60 / 0.18)",
+      "--color-danger": "oklch(0.55 0.18 25)",
+    },
+  },
   harbor: {
     id: "harbor",
-    name: "Harbor",
-    blurb: "Harbor's own look. Near black, clear type, quiet chrome.",
+    name: "Harbor Void",
+    blurb: "Near black, clear type, quiet chrome.",
     credit: { name: "giinyu" },
     swatch: ["#060607", "#141416", "#ececf0"],
     tokens: {
@@ -171,27 +192,6 @@ export const THEME_PRESETS: Record<ThemePresetId, ThemePreset> = {
     buttonStyle: "flat",
     bokeh: false,
     fontPair: "inter-tight",
-  },
-  "cool-grey": {
-    id: "cool-grey",
-    name: "Harbor Classic",
-    blurb: "Harbor's first look. Cool grey with a warm accent.",
-    previewImage: harborPreview,
-    swatch: ["#2c2e36", "#3a3d47", "#dcdde4"],
-    tokens: {
-      "--color-canvas": "oklch(0.18 0.004 260)",
-      "--color-surface": "oklch(0.22 0.004 260)",
-      "--color-elevated": "oklch(0.27 0.004 260)",
-      "--color-raised": "oklch(0.32 0.004 260)",
-      "--color-ink": "oklch(0.97 0.003 260)",
-      "--color-ink-muted": "oklch(0.72 0.003 260)",
-      "--color-ink-subtle": "oklch(0.50 0.003 260)",
-      "--color-edge": "oklch(0.36 0.004 260 / 0.55)",
-      "--color-edge-soft": "oklch(0.36 0.004 260 / 0.25)",
-      "--color-accent": "oklch(0.78 0.13 60)",
-      "--color-accent-soft": "oklch(0.78 0.13 60 / 0.18)",
-      "--color-danger": "oklch(0.55 0.18 25)",
-    },
   },
   nord: {
     id: "nord",
@@ -2076,7 +2076,7 @@ export const DEFAULT_CUSTOM_COLORS: CustomColors = {
 };
 
 export const DEFAULT_THEME: ThemeSettings = {
-  preset: "harbor",
+  preset: "cool-grey",
   backgroundImage: null,
   backgroundDim: 0.65,
   fontPair: "sentient-switzer",

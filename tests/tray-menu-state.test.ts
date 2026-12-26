@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 // @ts-expect-error Node test types are intentionally outside the browser-only tsconfig.
 import test from "node:test";
 import { JSDOM } from "jsdom";
-import { DEFAULT_THEME } from "../src/lib/theme.ts";
+import { DEFAULT_THEME, resolveTokens } from "../src/lib/theme.ts";
 
 const colorStyle = new JSDOM().window.document.createElement("span").style;
 const supportsColor = (value: string) => {
@@ -69,8 +69,8 @@ test("invalid custom colors use Harbor's real defaults rather than an empty popu
     { "--color-surface": "inherit", "--color-canvas": "url(https://example.com)" },
     supportsColor,
   );
-  assert.equal(tokens["--color-canvas"], "#060607");
-  assert.equal(tokens["--color-surface"], "#0d0d0f");
+  assert.equal(tokens["--color-canvas"], "oklch(0.18 0.004 260)");
+  assert.equal(tokens["--color-surface"], resolveTokens(DEFAULT_THEME)["--color-surface"]);
   assert.equal(Object.keys(tokens).length, 12);
 });
 
@@ -141,7 +141,6 @@ test("tray row highlight stays visible when a theme's elevated tone matches the 
 test("main tray bridge publishes theme and CSS changes, syncs custom themes, and disposes observers", async (context) => {
   const { startTrayMenuBridge } = await import("../src/lib/tray-menu-bridge.ts");
   const { saveCustomTheme, removeCustomTheme } = await import("../src/lib/custom-themes.ts");
-  const { resolveTokens } = await import("../src/lib/theme.ts");
   const dom = new JSDOM("<!doctype html><html dir='ltr'><head></head><body></body></html>", {
     url: "https://harbor.test",
   });
@@ -209,7 +208,7 @@ test("main tray bridge publishes theme and CSS changes, syncs custom themes, and
     assert.equal(snapshots.at(-1)?.labels.error, "Could not apply this change. Try again.");
     assert.equal(
       snapshots.at(-1)?.tokens["--tray-row-hover"],
-      "#141416",
+      "oklch(0.27 0.004 260)",
       "the popup needs its own row highlight tone",
     );
 
@@ -277,7 +276,7 @@ test("main tray bridge publishes theme and CSS changes, syncs custom themes, and
     settings = { ...settings, theme: { ...settings.theme, preset: "user:deleted" } };
     bridge?.refresh();
     await new Promise((resolve) => setTimeout(resolve, 0));
-    assert.equal(snapshots.at(-1)?.themeId, "harbor");
+    assert.equal(snapshots.at(-1)?.themeId, "cool-grey");
     assert.equal(
       frames.size,
       0,

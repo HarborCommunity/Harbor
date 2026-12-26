@@ -48,11 +48,11 @@ test("inter-tight is a font pair with a local heading face", () => {
   assert.equal(pair.sans, '"Inter", system-ui, sans-serif');
 });
 
-test("harbor is the first built-in preset and carries VOID's colours", () => {
-  assert.equal(Object.keys(THEME_PRESETS)[0], "harbor");
+test("harbor follows the default among the built-in presets and carries VOID's colours", () => {
+  assert.deepEqual(Object.keys(THEME_PRESETS).slice(0, 2), ["cool-grey", "harbor"]);
   const p = THEME_PRESETS.harbor;
   assert.equal(p.id, "harbor");
-  assert.equal(p.name, "Harbor");
+  assert.equal(p.name, "Harbor Void");
   assert.deepEqual(p.swatch, ["#060607", "#141416", "#ececf0"]);
   assert.deepEqual(p.tokens, HARBOR_TOKENS);
   assert.equal(p.layout, "sidebar");
@@ -66,11 +66,11 @@ test("harbor is the first built-in preset and carries VOID's colours", () => {
   assert.equal(p.html, undefined);
 });
 
-test("harbor is a known preset and first in the tray list", () => {
+test("harbor is a known preset and follows the default in the tray list", () => {
   assert.equal(getThemeById("harbor"), THEME_PRESETS.harbor);
   assert.equal(isKnownPreset("harbor"), true);
-  assert.equal(getTrayThemes()[0].id, "harbor");
-  assert.equal(getTrayThemes()[0].name, "Harbor");
+  assert.equal(getTrayThemes()[1].id, "harbor");
+  assert.equal(getTrayThemes()[1].name, "Harbor Void");
 });
 
 test("an imported theme cannot take the id harbor", () => {
