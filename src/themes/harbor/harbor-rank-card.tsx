@@ -114,7 +114,7 @@ export const HarborRankCard = memo(function HarborRankCard({
           <p
             dir="auto"
             style={captionTitleStyle(settings.cardTitleScale)}
-            className="line-clamp-2 font-semibold text-ink rtl:text-right"
+            className="line-clamp-2 font-semibold text-ink [text-align:-webkit-match-parent]"
           >
             {meta.name}
           </p>

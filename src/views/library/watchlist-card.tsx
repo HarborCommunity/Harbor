@@ -201,7 +201,7 @@ export const WatchlistCard = memo(function WatchlistCard({
       <button ref={titleContextRef} type="button" onClick={open} className="text-start">
         <p
           dir="auto"
-          className="truncate text-[13px] font-medium text-ink transition-colors hover:text-accent rtl:text-right"
+          className="truncate text-[13px] font-medium text-ink transition-colors hover:text-accent [text-align:-webkit-match-parent]"
         >
           {display.name || meta.id}
         </p>

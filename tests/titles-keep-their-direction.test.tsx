@@ -35,7 +35,7 @@ for (const [what, part] of [
     <AnimeHero slides={[film]} topPicks={null} trendingSource={() => null} />,
   ],
 ] as const)
-  test(`${what} keeps the direction of its words in a language from right to left`, async () => {
+  test(`${what} keeps the direction of its words and the side of the page`, async () => {
     const page = await openHarbor(<ContextMenuProvider>{part}</ContextMenuProvider>, () => {
       localStorage.clear();
       const theme = { preset: "harbor" };
@@ -50,6 +50,14 @@ for (const [what, part] of [
       assert.ok(words.length > 0);
       const lost = words.filter((e) => !e.closest("[dir='auto']")).map((e) => e.outerHTML);
       assert.deepEqual(lost, []);
+      // The words decide where the line begins and ends, the page decides on which side it stands:
+      // "rtl:" counts for a line of Arabic letters in an English Harbor as well.
+      const own = words.filter((e) => e.matches("p, h1, h2"));
+      const jumps = own.filter((e) => !e.classList.contains("[text-align:-webkit-match-parent]"));
+      assert.deepEqual(
+        jumps.map((e) => e.outerHTML),
+        [],
+      );
     } finally {
       await page.unmount();
     }

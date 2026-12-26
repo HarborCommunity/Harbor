@@ -176,7 +176,7 @@ export const HarborSpotlightCard = memo(function HarborSpotlightCard({
         <div className="flex max-w-[46ch] flex-col">
           <p
             dir="auto"
-            className="line-clamp-2 font-display text-[30px] font-bold leading-[1.08] tracking-[-0.025em] text-ink rtl:text-right"
+            className="line-clamp-2 font-display text-[30px] font-bold leading-[1.08] tracking-[-0.025em] text-ink [text-align:-webkit-match-parent]"
           >
             {meta.name}
           </p>
@@ -189,7 +189,7 @@ export const HarborSpotlightCard = memo(function HarborSpotlightCard({
             <p
               dir="auto"
               data-spotlight-description
-              className="mt-2.5 line-clamp-2 text-[13px] leading-normal text-ink-muted"
+              className="mt-2.5 line-clamp-2 [text-align:-webkit-match-parent] text-[13px] leading-normal text-ink-muted"
             >
               {meta.description}
             </p>

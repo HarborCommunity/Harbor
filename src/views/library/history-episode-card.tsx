@@ -186,7 +186,7 @@ export function HistoryEpisodeCard({
             <>
               <p
                 dir="auto"
-                className="truncate text-[10.5px] font-semibold uppercase tracking-[0.14em] text-ink-subtle rtl:text-right"
+                className="truncate text-[10.5px] font-semibold uppercase tracking-[0.14em] text-ink-subtle [text-align:-webkit-match-parent]"
               >
                 {entry.meta.name || entry.meta.id}
               </p>
@@ -196,7 +196,10 @@ export function HistoryEpisodeCard({
               </p>
             </>
           ) : (
-            <p dir="auto" className="truncate text-[13px] font-medium text-ink rtl:text-right">
+            <p
+              dir="auto"
+              className="truncate text-[13px] font-medium text-ink [text-align:-webkit-match-parent]"
+            >
               {entry.meta.name || entry.meta.id}
             </p>
           )}

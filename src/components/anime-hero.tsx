@@ -215,7 +215,10 @@ export function AnimeHero({
           </div>
           <HeroTags meta={current} />
           {current.description && (
-            <p dir="auto" className="line-clamp-3 text-[14.5px] leading-relaxed text-ink-muted">
+            <p
+              dir="auto"
+              className="line-clamp-3 [text-align:-webkit-match-parent] text-[14.5px] leading-relaxed text-ink-muted"
+            >
               {current.description}
             </p>
           )}
@@ -406,7 +409,7 @@ function HeroLogo({
     <h1
       ref={nameRef}
       dir="auto"
-      className="font-display text-[56px] font-medium leading-[0.98] tracking-tight text-ink rtl:text-right drop-shadow-[0_2px_22px_rgba(0,0,0,0.6)]"
+      className="font-display text-[56px] font-medium leading-[0.98] tracking-tight text-ink [text-align:-webkit-match-parent] drop-shadow-[0_2px_22px_rgba(0,0,0,0.6)]"
     >
       {title}
     </h1>

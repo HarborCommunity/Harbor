@@ -744,7 +744,7 @@ const PosterCard = memo(function PosterCard({
                 <p
                   dir="auto"
                   style={captionTitleStyle(settings.cardTitleScale)}
-                  className={`${reason ? "line-clamp-1" : "line-clamp-2"} font-semibold text-ink rtl:text-right`}
+                  className={`${reason ? "line-clamp-1" : "line-clamp-2"} font-semibold text-ink [text-align:-webkit-match-parent]`}
                 >
                   {preferredTitle || translatedTitle || meta.name}
                 </p>

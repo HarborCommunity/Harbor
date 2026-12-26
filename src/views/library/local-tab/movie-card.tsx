@@ -157,7 +157,7 @@ function OwnedCardImpl({
         >
           <p
             dir="auto"
-            className="truncate text-[13px] font-medium text-ink transition-colors hover:text-accent rtl:text-right"
+            className="truncate text-[13px] font-medium text-ink transition-colors hover:text-accent [text-align:-webkit-match-parent]"
             title={entry.filename}
           >
             {entry.title}
