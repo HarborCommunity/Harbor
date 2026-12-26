@@ -8,6 +8,11 @@ import * as React from "react";
 import * as jsx from "react/jsx-runtime";
 import * as icons from "lucide-react";
 import { createRoot } from "react-dom/client";
+import {
+  decideHomeServerContinuity,
+  decidePlaybackSource,
+  homeServerContinuityPreferenceAllows,
+} from "../src/lib/media-server/playback-policy.ts";
 
 Object.assign(globalThis, { ResizeObserver: NoSizes });
 
@@ -20,6 +25,18 @@ function harness(
     animeMeta?: Promise<unknown>;
     localCw?: Record<string, unknown>;
     noHover?: boolean;
+    media?: {
+      connections?: unknown[];
+      items?: unknown[];
+      copies?: unknown[];
+      createSrc?: (args: any) => Promise<any>;
+      prepare?: (src: any, positionMs: number) => Promise<any>;
+      latestActual?: unknown;
+      continuity?: (copies: any[], connectionId: unknown) => unknown;
+      allows?: (preference: unknown) => boolean;
+      decide?: (...args: any[]) => unknown;
+      matchesError?: boolean;
+    };
   } = {},
 ) {
   const dom = new JSDOM("<!doctype html><body><div id='app'></div>", { url: "http://localhost/" });
@@ -55,10 +72,14 @@ function harness(
       disconnect() {}
     },
   });
+  const media = opts.media ?? {};
   let target: any;
   const starts: any[] = [];
   const removed: any[] = [];
+  const serverPrepares: unknown[][] = [];
+  const localVersions: unknown[][] = [];
   const playbackQueries: unknown[][] = [];
+  const findArgs: any[] = [];
   const noopProvider = {
     pickEpisodeTitle: () => null,
     episodeTitleMap: () => null,
@@ -145,16 +166,66 @@ function harness(
     "@/lib/watched-by": { getWatchedBy: () => null },
     "@/lib/local-library/playback": { resolveLocalPlayVersions: () => [] },
     "@/lib/local-library/player-src": { localPlayerSrc: empty },
-    "@/lib/player/local-versions-modal": { openLocalVersions: empty },
-    "@/lib/media-server/connections": { mediaServerConnections: () => [] },
-    "@/lib/media-server/index-store": { mediaServerItems: async () => [] },
+    "@/lib/player/local-versions-modal": {
+      openLocalVersions: (...args: unknown[]) => {
+        localVersions.push(args);
+      },
+    },
+    "@/lib/media-server/connections": { mediaServerConnections: () => media.connections ?? [] },
+    "@/lib/media-server/index-store": { mediaServerItems: async () => media.items ?? [] },
     "@/lib/media-server/selectors": {
-      matchingServerItems: () => [],
-      serverPlayableCopies: () => [],
+      matchingServerItems: () => media.items ?? [],
+      serverPlayableCopies: () => media.copies ?? [],
+      mediaServerIdentityFor: (metaId: string, imdbId?: string | null) => {
+        const tmdb = metaId.match(/^tmdb:(?:movie|tv|series):(\d+)$/);
+        return {
+          tmdbId: tmdb ? Number(tmdb[1]) : undefined,
+          imdbId: imdbId ?? (metaId.startsWith("tt") ? metaId : undefined),
+        };
+      },
     },
     "@/lib/media-server/playback": {
-      createMediaServerPlayerSrc: empty,
-      decidePlaybackSource: () => ({ kind: "online" }),
+      createMediaServerPlayerSrc: media.createSrc ?? empty,
+      decidePlaybackSource: media.decide ?? (() => ({ kind: "online" })),
+    },
+    "@/lib/media-server/playback-target": {
+      findHomeServerMatches: async (args: unknown) => {
+        findArgs.push(args);
+        if (media.matchesError) throw new Error("The home server took too long to answer.");
+        return {
+          connections: media.connections ?? [],
+          items: media.items ?? [],
+          copies: media.copies ?? [],
+        };
+      },
+      prepareHomeServerSrc: async (src: any, positionMs: number) => {
+        serverPrepares.push([src, positionMs]);
+        return media.prepare ? media.prepare(src, positionMs) : src;
+      },
+      createHomeServerSrcForCopy: async (args: any) => {
+        const connection = args.matches.connections.find(
+          (entry: any) => entry.id === args.copy.connectionId,
+        );
+        const item = args.matches.items.find(
+          (entry: any) =>
+            entry.connectionId === args.copy.connectionId && entry.id === args.copy.itemId,
+        );
+        if (!connection || !item || !media.createSrc) return null;
+        return media.createSrc({
+          meta: args.meta,
+          imdbId: args.imdbId,
+          episode: args.episode,
+          connection,
+          item,
+          versionId: args.copy.version.id,
+          quality: args.quality,
+          startPositionMs: args.startPositionMs,
+        });
+      },
+    },
+    "@/lib/media-server/playback-policy": {
+      decideHomeServerContinuity: media.continuity ?? (() => ({ kind: "none" })),
+      homeServerContinuityPreferenceAllows: media.allows ?? (() => false),
     },
     "@/lib/series-episodes": { fetchSeasonEpisodes: async () => opts.seasonEpisodes ?? [] },
     "@/lib/providers/anizip": noopProvider,
@@ -211,6 +282,7 @@ function harness(
         playbackQueries.push(args);
         return actual;
       },
+      latestActualPlaybackForMeta: () => media.latestActual ?? null,
     },
     "@/lib/cw-dismiss": {
       isCwDismissed: (item: any) => removed.some((entry) => entry._id === item._id),
@@ -271,6 +343,9 @@ function harness(
     starts,
     removed,
     playbackQueries,
+    serverPrepares,
+    localVersions,
+    findArgs,
     videoCalls,
     titleCalls,
     item,
@@ -1216,5 +1291,338 @@ test("a title in another language is not taken for the one that is known", async
     assert.ok(!pill().includes("The Fly"));
   } finally {
     await first.dispose();
+  }
+});
+
+test("an unfinished home-server Continue Watching entry reopens its exact server copy and position", async () => {
+  const actual = {
+    id: "server-session",
+    completed: false,
+    positionMs: 123_000,
+    actor: "fixture-a",
+    src: {
+      meta: { id: "older-b", type: "series", name: "Older B" },
+      episode: { season: 2, episode: 3 },
+      url: "https://server.invalid/expired-token",
+      title: "Older B",
+      homeServer: {
+        connectionId: "jellyfin",
+        itemId: "jellyfin-ep-3",
+        versionId: "jellyfin-v1",
+        quality: "original",
+      },
+    },
+  };
+  const h = harness(actual, {
+    settings: { playbackSourcePreference: "online" },
+    media: {
+      allows: homeServerContinuityPreferenceAllows,
+      prepare: async (src, positionMs) => ({
+        ...src,
+        url: "https://server.invalid/fresh-token",
+        startPositionMs: positionMs,
+      }),
+    },
+  });
+  try {
+    await h.render();
+    await h.click("button[title='Play']");
+    await h.flush();
+    assert.equal(h.serverPrepares.length, 1);
+    assert.equal(h.serverPrepares[0][1], 123_000);
+    const opened = h.starts.find((entry) => entry.src);
+    assert.ok(opened, "the server copy opens directly instead of the addon picker");
+    assert.equal(opened.src.url, "https://server.invalid/fresh-token");
+    assert.equal(opened.src.homeServer.connectionId, "jellyfin");
+    assert.equal(opened.src.startPositionMs, 123_000);
+    assert.equal(opened.src.resume, true);
+    assert.deepEqual(opened.src.continuation, { id: "server-session" });
+  } finally {
+    await h.dispose();
+  }
+});
+
+test("after a finished server episode Continue Watching keeps the next episode on that server", async () => {
+  const actual = {
+    id: "finished-server-session",
+    completed: true,
+    positionMs: 0,
+    actor: "fixture-a",
+    src: {
+      meta: { id: "older-b", type: "series", name: "Older B" },
+      episode: { season: 2, episode: 3 },
+      url: "https://server.invalid/episode-3",
+      title: "Older B",
+      homeServer: {
+        connectionId: "jellyfin",
+        itemId: "jellyfin-ep-3",
+        versionId: "jellyfin-v1",
+        quality: "1080p-12",
+      },
+    },
+  };
+  const copy = {
+    key: "jellyfin:jellyfin-ep-4:jellyfin-v1",
+    category: "home-server",
+    label: "Older.B.S02E04.mkv",
+    sourceLabel: "Jellyfin",
+    connectionId: "jellyfin",
+    itemId: "jellyfin-ep-4",
+    version: { id: "jellyfin-v1", directPlayable: true },
+  };
+  const created: any[] = [];
+  const h = harness(actual, {
+    settings: { playbackSourcePreference: "online" },
+    item: {
+      _id: "older-b",
+      type: "series",
+      name: "Older B",
+      upNext: true,
+      state: {
+        season: 2,
+        episode: 4,
+        video_id: "older-b:2:4",
+        duration: 600000,
+        timeOffset: 0,
+      },
+    },
+    media: {
+      connections: [{ id: "jellyfin", provider: "jellyfin", name: "Jellyfin", enabled: true }],
+      items: [
+        {
+          id: "jellyfin-ep-4",
+          connectionId: "jellyfin",
+          kind: "episode",
+          title: "Older B",
+          identity: { season: 2, episode: 4 },
+          versions: [{ id: "jellyfin-v1", directPlayable: true }],
+        },
+      ],
+      copies: [copy],
+      latestActual: actual,
+      continuity: decideHomeServerContinuity,
+      allows: homeServerContinuityPreferenceAllows,
+      createSrc: async (args) => {
+        created.push(args);
+        return {
+          meta: args.meta,
+          episode: args.episode,
+          url: "https://server.invalid/episode-4-next",
+          title: args.meta.name,
+          homeServer: {
+            connectionId: args.connection.id,
+            itemId: args.item.id,
+            versionId: args.versionId,
+            quality: args.quality ?? "original",
+          },
+        };
+      },
+    },
+  });
+  try {
+    await h.render();
+    await h.click("button[title='Play']");
+    await h.flush();
+    assert.equal(
+      h.serverPrepares.length,
+      0,
+      "a finished episode restarts through the server policy",
+    );
+    assert.equal(created.length, 1);
+    assert.deepEqual(created[0].episode, { season: 2, episode: 4 });
+    assert.equal(created[0].connection.id, "jellyfin");
+    assert.equal(created[0].item.id, "jellyfin-ep-4");
+    assert.equal(created[0].quality, "1080p-12");
+    const opened = h.starts.find((entry) => entry.src);
+    assert.ok(opened);
+    assert.equal(opened.src.url, "https://server.invalid/episode-4-next");
+    assert.equal(opened.src.episode.episode, 4);
+  } finally {
+    await h.dispose();
+  }
+});
+
+test("a failed server copy is not automatically retried by the home-server policy", async () => {
+  const actual = {
+    id: "finished-server-session",
+    completed: true,
+    positionMs: 0,
+    actor: "fixture-a",
+    src: {
+      meta: { id: "older-b", type: "series", name: "Older B" },
+      episode: { season: 2, episode: 3 },
+      url: "https://server.invalid/episode-3",
+      title: "Older B",
+      homeServer: {
+        connectionId: "jellyfin",
+        itemId: "jellyfin-ep-3",
+        versionId: "jellyfin-v1",
+        quality: "original",
+      },
+    },
+  };
+  const copy = {
+    key: "jellyfin:jellyfin-ep-4:jellyfin-v1",
+    category: "home-server",
+    label: "Older.B.S02E04.mkv",
+    sourceLabel: "Jellyfin",
+    connectionId: "jellyfin",
+    itemId: "jellyfin-ep-4",
+    version: { id: "jellyfin-v1", directPlayable: true },
+  };
+  let attempts = 0;
+  const h = harness(actual, {
+    settings: { playbackSourcePreference: "home-server" },
+    item: {
+      _id: "older-b",
+      type: "series",
+      name: "Older B",
+      upNext: true,
+      state: {
+        season: 2,
+        episode: 4,
+        video_id: "older-b:2:4",
+        duration: 600000,
+        timeOffset: 0,
+      },
+    },
+    media: {
+      connections: [{ id: "jellyfin", provider: "jellyfin", name: "Jellyfin", enabled: true }],
+      items: [
+        {
+          id: "jellyfin-ep-4",
+          connectionId: "jellyfin",
+          kind: "episode",
+          title: "Older B",
+          identity: { season: 2, episode: 4 },
+          versions: [{ id: "jellyfin-v1", directPlayable: true }],
+        },
+      ],
+      copies: [copy],
+      latestActual: actual,
+      continuity: decideHomeServerContinuity,
+      allows: homeServerContinuityPreferenceAllows,
+      decide: decidePlaybackSource,
+      createSrc: async () => {
+        attempts += 1;
+        throw new Error("server down");
+      },
+    },
+  });
+  try {
+    await h.render();
+    await h.click("button[title='Play']");
+    await h.flush();
+    assert.equal(attempts, 1, "the failed copy is attempted once, not again by the policy");
+    assert.equal(h.localVersions.length, 1, "the chooser lets the viewer pick by hand");
+    assert.equal(h.localVersions[0][0].serverCopies.length, 1);
+    assert.equal(
+      h.starts.some((entry) => entry.src),
+      false,
+    );
+  } finally {
+    await h.dispose();
+  }
+});
+
+test("an unreadable server index falls through to the normal source picker", async () => {
+  const h = harness(null, {
+    settings: { playbackSourcePreference: "home-server" },
+    media: { matchesError: true },
+  });
+  try {
+    await h.render();
+    await h.click("button[title='Play']");
+    await h.flush();
+    const opened = h.starts.find((entry) => entry.mode);
+    assert.ok(opened, "playback continues through the picker instead of hanging");
+    assert.deepEqual(opened.mode, { autoPlay: true, resume: true });
+  } finally {
+    await h.dispose();
+  }
+});
+
+test("a failed saved server is excluded when the fallback picker opens", async () => {
+  const actual = {
+    id: "failed-server-session",
+    completed: false,
+    positionMs: 30_000,
+    actor: "fixture-a",
+    src: {
+      meta: { id: "older-b", type: "series", name: "Older B" },
+      episode: { season: 2, episode: 3 },
+      url: "https://server.invalid/expired-token",
+      title: "Older B",
+      homeServer: {
+        connectionId: "jellyfin",
+        itemId: "jellyfin-ep-3",
+        versionId: "jellyfin-v1",
+        quality: "original",
+      },
+    },
+  };
+  const h = harness(actual, {
+    settings: { playbackSourcePreference: "home-server" },
+    media: {
+      allows: homeServerContinuityPreferenceAllows,
+      matchesError: true,
+      prepare: async () => {
+        throw new Error("This home-server copy is no longer available.");
+      },
+    },
+  });
+  try {
+    await h.render();
+    await h.click("button[title='Play']");
+    await h.flush();
+    assert.equal(h.serverPrepares.length, 1);
+    const opened = h.starts.find((entry) => entry.mode);
+    assert.ok(opened, "the fallback opens the automatic picker");
+    assert.deepEqual(opened.mode.excludeMediaServerConnections, ["jellyfin"]);
+  } finally {
+    await h.dispose();
+  }
+});
+
+test("an anime Continue Watching lookup passes the title IMDb id and mapped episode", async () => {
+  const h = harness(null, {
+    settings: { playbackSourcePreference: "online" },
+    item: {
+      _id: "kitsu:99",
+      type: "series",
+      name: "Anime Fixture",
+      altIds: ["tt1234567"],
+      state: {
+        season: 2,
+        episode: 1,
+        video_id: "kitsu:99:1",
+        duration: 600_000,
+        timeOffset: 0,
+      },
+    },
+    media: {
+      allows: homeServerContinuityPreferenceAllows,
+      decide: decidePlaybackSource,
+    },
+  });
+  h.setResolveVideo(async () => ({
+    id: "kitsu:99:1",
+    season: 1,
+    episode: 1,
+    imdbSeason: 2,
+    imdbEpisode: 1,
+    title: "Episode 1",
+  }));
+  try {
+    await h.render();
+    await h.click("button[title='Play']");
+    await h.flush();
+    const lookup = h.findArgs.find((args) => args.metaId === "kitsu:99");
+    assert.ok(lookup, "Continue Watching looks the anime title up on the home server");
+    assert.equal(lookup.imdbId, "tt1234567");
+    assert.equal(lookup.episode?.imdbSeason, 2);
+    assert.equal(lookup.episode?.imdbEpisode, 1);
+  } finally {
+    await h.dispose();
   }
 });

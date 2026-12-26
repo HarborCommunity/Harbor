@@ -21,6 +21,8 @@ export function useAutoFire(args: {
   autoActive: boolean;
   rememberedHandledFirst?: boolean;
   attempt?: number;
+  /** Playback target whose remembered online pick may continue on a retry. */
+  targetKey?: string;
   autoCandidates: ScoredStream[];
   resolving: unknown;
   autoAttemptIdx: number;
@@ -55,6 +57,7 @@ export function useAutoFire(args: {
     autoActive,
     rememberedHandledFirst,
     attempt,
+    targetKey,
     autoCandidates,
     resolving,
     autoAttemptIdx,
@@ -218,10 +221,11 @@ export function useAutoFire(args: {
   ]);
 
   useEffect(() => {
-    if (startRef.current === undefined) startRef.current = autoStart(attempt ?? 0);
+    if (startRef.current === undefined) startRef.current = autoStart(attempt ?? 0, targetKey);
     if (!autoActive || autoFiredRef.current) return;
     if (rememberedHandledFirst) {
-      if (preferredSourceMatched && autoCandidates[0]) rememberAutoPick(0, autoCandidates[0]);
+      // The resumed online source was tried first, so its retry goes on from the second candidate.
+      if (autoCandidates[0]) rememberAutoPick(0, autoCandidates[0], targetKey);
       return;
     }
     if (waitingForHostSource || waitingForPreferredSource) return;
@@ -261,7 +265,7 @@ export function useAutoFire(args: {
       return;
     }
     autoFiredRef.current = true;
-    rememberAutoPick(idx, pick);
+    rememberAutoPick(idx, pick, targetKey);
     const p2pConsentPick =
       !isCached(pick) && !pick.url && p2pAutoConsent && engineP2pEligible(pick);
     onPlay(pick, p2pConsentPick, p2pConsentPick, true);
@@ -270,6 +274,7 @@ export function useAutoFire(args: {
     rememberedHandledFirst,
     preferredSourceMatched,
     attempt,
+    targetKey,
     autoCandidates,
     resolving,
     autoAttemptIdx,

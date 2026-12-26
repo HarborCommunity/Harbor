@@ -334,6 +334,24 @@ test("a failed download still leads to the one source in the list", () => {
   assert.deepEqual(run(many(direct, 1), { startAttempt: 1, works: 1 }).end, "plays");
 });
 
+test("an attempt after a playback that was not an online source starts from the first source", () => {
+  // A home-server copy started by itself (or a local file played) has no online pick to continue from.
+  autoPosition.autoStart(0);
+  assert.equal(autoPosition.autoStart(1), 0);
+  assert.deepEqual(run(many(direct, 3), { startAttempt: 1, works: 1 }), {
+    tried: [1],
+    end: "plays",
+  });
+});
+
+test("an online pick from another title never decides a retry", () => {
+  autoPosition.autoStart(0);
+  autoPosition.rememberAutoPick(2, direct(3) as never, "title-a|1|1");
+  assert.equal(autoPosition.autoStart(1, "title-b|1|1"), 0);
+  autoPosition.resetAutoPosition();
+  assert.equal(autoPosition.autoStart(1, "title-a|1|1"), 0);
+});
+
 test("with every source marked dead a new click still tries each of them once", () => {
   run(many(direct, 3));
   assert.deepEqual(run(many(direct, 3)), { tried: [1, 2, 3], end: "list has nothing left" });
