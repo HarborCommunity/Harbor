@@ -358,7 +358,7 @@ export type Settings = {
   discordShowPartyJoin: boolean;
   discordMusicPresence: boolean;
   discordHideMusicWhenPaused: boolean;
-  /** Add the Harbor website button to the Discord card. */
+  /** Add the Get Harbor button to the Discord card. */
   discordShowWebsiteButton: boolean;
   /** Site the Discord card's buttons open. */
   discordLinkSite: "imdb" | "simkl" | "tmdb";

@@ -37,7 +37,7 @@ export type DiscordTitleProfile = {
   showEpisodeLink?: boolean;
   /** Show the progress bar. */
   showTimestamp: boolean;
-  /** Add the Harbor website button. */
+  /** Add the Get Harbor button. */
   showWebsiteButton: boolean;
   /** Add the wishlist line for a browsed title on the watchlist. */
   showWishlist: boolean;

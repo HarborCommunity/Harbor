@@ -2347,7 +2347,7 @@ export default {
   "Open links on": "링크를 열 사이트",
   "The site that the card's title and episode buttons open.":
     "카드의 작품 및 에피소드 버튼을 눌렀을 때 열리는 사이트입니다.",
-  "Harbor website button": "Harbor 웹사이트 버튼",
+  "Get Harbor button": "Harbor 받기 버튼",
   "Add a button that opens the Harbor website.": "Harbor 웹사이트를 여는 버튼을 추가합니다.",
   "Wishlist note": "위시리스트 표시",
   "Add 'On your wishlist' to the card when the title you browse is on your watchlist.":

@@ -223,7 +223,7 @@ test("the big cover names the show and year and the small badge names episode sc
     durationSec: 1200,
   });
   await h.advance();
-  assert.equal(h.last().largeText, "How I Met Your Mother (2005) \u00b7 Harbor");
+  assert.equal(h.last().largeText, "How I Met Your Mother (2005)");
   assert.equal(h.last().smallText, "Season 1, Episode 5");
 
   h.api.setPlaybackPresence({
@@ -574,17 +574,16 @@ test("an episode names the show, episode and keeps the cover title and year", as
   assert.equal(h.last().name, "Severance");
   assert.equal(h.last().statusDisplayType, "name");
   assert.equal(h.last().details, "Half Loop");
-  assert.equal(h.last().largeText, "Severance (2022) \u00b7 Harbor");
+  assert.equal(h.last().largeText, "Severance (2022)");
 
   h.api.setPlaybackPresence({ ...watching, title: "A".repeat(200) });
   await h.advance(20_000);
   assert.ok(Array.from(h.last().name).length <= 128);
   assert.ok(h.last().largeText.startsWith("A".repeat(100)));
-  assert.ok(h.last().largeText.endsWith("Harbor"));
   assert.ok(!h.last().largeText.startsWith("Season "));
 });
 
-test("a playing episode's card names Harbor and links to its website", async () => {
+test("a playing episode's second button is Get Harbor, and its badge opens the episode", async () => {
   const h = harness();
   h.api.configureDiscord(h.config);
   h.api.setPlaybackPresence({
@@ -598,11 +597,13 @@ test("a playing episode's card names Harbor and links to its website", async () 
     durationSec: 3000,
   });
   await h.advance();
-  const { buttons, largeText, smallUrl } = h.last();
-  assert.equal(largeText, "Severance \u00b7 Harbor");
+  const { buttons, smallUrl } = h.last();
   assert.deepEqual(
-    Array.from(buttons, (button) => button.url),
-    ["https://www.imdb.com/title/tt11280740/", "https://harborcommunity.site"],
+    Array.from(buttons, (button) => [button.label, button.url]),
+    [
+      ["View on IMDb", "https://www.imdb.com/title/tt11280740/"],
+      ["Get Harbor", "https://harborcommunity.site"],
+    ],
   );
   assert.equal(smallUrl, "https://www.imdb.com/title/tt11650328/");
 

@@ -268,7 +268,7 @@ function DiscordPresenceRow() {
                 onChange={(linkSite) => patchProfile({ linkSite })}
               />
               <ToggleRow
-                label={t("Harbor website button")}
+                label={t("Get Harbor button")}
                 sub={t("Add a button that opens the Harbor website.")}
                 value={profile.showWebsiteButton}
                 onChange={(showWebsiteButton) => patchProfile({ showWebsiteButton })}
@@ -394,7 +394,7 @@ function DiscordPresenceRow() {
                 />
               </SettingRow>
               <ToggleRow
-                label={t("Harbor website button")}
+                label={t("Get Harbor button")}
                 sub={t("Add a button that opens the Harbor website.")}
                 value={settings.discordShowWebsiteButton}
                 onChange={(discordShowWebsiteButton) => update({ discordShowWebsiteButton })}

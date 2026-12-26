@@ -190,18 +190,12 @@ function clipPresence(value: string, limit: number): string {
   return `${cut.replace(/[\s,;:.\-\u2013\u2014]+$/u, "")}\u2026`;
 }
 
-/** The show's name takes Discord's status line, so the cover text says where it is watched. */
-function coverText(title: string): string {
-  const app = " \u00b7 Harbor";
-  return clipPresence(title, 128 - app.length) + app;
-}
-
-function websiteButtons(
+function getHarborButton(
   show: boolean = config.showWebsiteButton,
   language: UiLanguage = config.language,
 ): Array<{ label: string; url: string }> {
   if (!show) return [];
-  return [{ label: clipPresence(rpcText(language).website, BUTTON_LABEL_MAX), url: WEBSITE_URL }];
+  return [{ label: clipPresence(rpcText(language).getHarbor, BUTTON_LABEL_MAX), url: WEBSITE_URL }];
 }
 
 const SITE_NAMES: Record<DiscordLinkSite, string> = {
@@ -438,7 +432,7 @@ function computeBase(): Base {
     // The cover text names the show or movie with its year, for episodes too.
     const titlePart =
       playback.year != null ? `${playback.title} (${playback.year})` : playback.title;
-    const largeText = coverText(titlePart);
+    const largeText = clipPresence(titlePart, 128);
     const titleUrls = {
       imdb: playback.imdbUrl,
       simkl: playback.simklUrl,
@@ -474,10 +468,10 @@ function computeBase(): Base {
         url: episodeHref,
       });
     }
-    // Discord shows two buttons. Harbor's own keeps the second one; the episode's page is
+    // Discord shows two buttons. "Get Harbor" keeps the second one; the episode's page is
     // still a click on the small badge away.
-    const website = websiteButtons(showWebsite, cardLang);
-    const shownButtons = [...buttons.slice(0, 2 - website.length), ...website];
+    const getHarbor = getHarborButton(showWebsite, cardLang);
+    const shownButtons = [...buttons.slice(0, 2 - getHarbor.length), ...getHarbor];
     const payload: Record<string, unknown> = {
       // The show or movie name becomes Discord's "Watching <name>" status line.
       name: clipPresence(playback.title, 128),
@@ -529,14 +523,14 @@ function computeBase(): Base {
     const buttons = joinUrl
       ? [
           { label: clipPresence(L.listenAlong, BUTTON_LABEL_MAX), url: joinUrl },
-          ...websiteButtons(),
+          ...getHarborButton(),
         ]
       : music.trackUrl
         ? [
             { label: clipPresence(L.listenInHarbor, BUTTON_LABEL_MAX), url: music.trackUrl },
-            ...websiteButtons(),
+            ...getHarborButton(),
           ]
-        : websiteButtons();
+        : getHarborButton();
     const details = combinedDetails(title, music.title);
     const state = reading.chapterName ? clipPresence(reading.chapterName, 128) : undefined;
     const largeText = clipPresence(readingProgress(reading, " \u00b7 "), 128);
@@ -602,14 +596,14 @@ function computeBase(): Base {
     const buttons = joinUrl
       ? [
           { label: clipPresence(L.listenAlong, BUTTON_LABEL_MAX), url: joinUrl },
-          ...websiteButtons(),
+          ...getHarborButton(),
         ]
       : music.trackUrl
         ? [
             { label: clipPresence(L.listenInHarbor, BUTTON_LABEL_MAX), url: music.trackUrl },
-            ...websiteButtons(),
+            ...getHarborButton(),
           ]
-        : websiteButtons();
+        : getHarborButton();
     return {
       payload: {
         details: music.title,
@@ -711,7 +705,7 @@ function computeBase(): Base {
       });
     }
     buttons.push(
-      ...websiteButtons(browseProfile?.showWebsiteButton ?? config.showWebsiteButton, browseLang),
+      ...getHarborButton(browseProfile?.showWebsiteButton ?? config.showWebsiteButton, browseLang),
     );
     const rating = ratingText(browse.rating);
     const wishlist =
@@ -729,11 +723,7 @@ function computeBase(): Base {
         posterUrl: poster,
         // Clicking the poster opens the title on IMDb.
         largeUrl: titleHref,
-        largeText: largeText
-          ? browse.name
-            ? coverText(largeText)
-            : clipPresence(largeText, 128)
-          : undefined,
+        largeText: largeText ? clipPresence(largeText, 128) : undefined,
         buttons: buttons.slice(0, 2),
       },
       key: `browse:${browse.name ?? ""}|${browse.details ?? ""}|${state ?? ""}|${poster ?? ""}|${titleHref ?? ""}|${browse.largeText ?? ""}`,
@@ -766,9 +756,9 @@ function compute(): Computed {
       party.joinUrl && config.showPartyJoin
         ? [
             { label: clipPresence(L.joinParty, BUTTON_LABEL_MAX), url: party.joinUrl },
-            ...websiteButtons(),
+            ...getHarborButton(),
           ]
-        : websiteButtons();
+        : getHarborButton();
     const live = typeof payload.startTs === "number";
     return {
       payload,
@@ -776,7 +766,7 @@ function compute(): Computed {
     };
   }
   if (!base) return { payload: null, key: "clear" };
-  return { payload: { buttons: websiteButtons(), ...base.payload }, key: base.key };
+  return { payload: { buttons: getHarborButton(), ...base.payload }, key: base.key };
 }
 
 function flush(): void {

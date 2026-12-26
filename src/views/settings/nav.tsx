@@ -8132,11 +8132,17 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     ],
   },
   {
-    label: "Harbor website button",
+    label: "Get Harbor button",
     section: "advanced",
     tab: "privacy",
     anchorTitle: "Discord Rich Presence",
-    keywords: ["website button", "harbor link", "discord buttons", "site link on discord"],
+    keywords: [
+      "website button",
+      "harbor link",
+      "discord buttons",
+      "site link on discord",
+      "download button",
+    ],
   },
   {
     label: "Open links on",

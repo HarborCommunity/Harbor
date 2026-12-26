@@ -2361,7 +2361,7 @@ export default {
   "Open links on": "Bağlantıların açılacağı site",
   "The site that the card's title and episode buttons open.":
     "Karttaki içerik ve bölüm düğmelerinin açacağı site.",
-  "Harbor website button": "Harbor web sitesi düğmesi",
+  "Get Harbor button": "Harbor'ı edinin düğmesi",
   "Add a button that opens the Harbor website.": "Harbor web sitesini açan bir düğme ekle.",
   "Wishlist note": "İstek listesi notu",
   "Add 'On your wishlist' to the card when the title you browse is on your watchlist.":

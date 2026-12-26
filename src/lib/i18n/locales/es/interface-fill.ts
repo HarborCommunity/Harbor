@@ -2297,7 +2297,7 @@ export default {
   "Open links on": "Abrir enlaces en",
   "The site that the card's title and episode buttons open.":
     "El sitio que abren los botones de título y episodio de la tarjeta.",
-  "Harbor website button": "Botón del sitio web de Harbor",
+  "Get Harbor button": "Botón Obtener Harbor",
   "Add a button that opens the Harbor website.":
     "Agrega un botón para abrir el sitio web de Harbor.",
   "Wishlist note": "Nota de la lista de deseos",

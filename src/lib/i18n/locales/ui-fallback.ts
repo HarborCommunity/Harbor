@@ -4131,7 +4131,7 @@ const uiFallback: Record<string, string> = {
     "Display detailed playback metrics, GPU shader render timings, demuxer cache, and stream color pipelines when pressing I.",
   "Show mpv's interactive console, live render logs, and command prompt when pressing ` or ~ during playback.":
     "Show mpv's interactive console, live render logs, and command prompt when pressing ` or ~ during playback.",
-  "Harbor website button": "Harbor website button",
+  "Get Harbor button": "Get Harbor button",
   "Add a button that opens the Harbor website.": "Add a button that opens the Harbor website.",
   "Open links on": "Open links on",
   "The site that the card's title and episode buttons open.":

@@ -2256,7 +2256,7 @@ export default {
   "Open links on": "リンクの移動先",
   "The site that the card's title and episode buttons open.":
     "カードの作品ボタンとエピソードボタンで開くサイトです。",
-  "Harbor website button": "Harborウェブサイトのボタン",
+  "Get Harbor button": "「Harborを入手」ボタン",
   "Add a button that opens the Harbor website.": "Harborのウェブサイトを開くボタンを追加します。",
   "Wishlist note": "ウィッシュリストの表示",
   "Add 'On your wishlist' to the card when the title you browse is on your watchlist.":

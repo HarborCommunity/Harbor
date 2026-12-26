@@ -2379,7 +2379,7 @@ export default {
   "Open links on": "Buka tautan di",
   "The site that the card's title and episode buttons open.":
     "Situs yang dibuka oleh tombol judul dan episode pada kartu.",
-  "Harbor website button": "Tombol situs web Harbor",
+  "Get Harbor button": "Tombol Dapatkan Harbor",
   "Add a button that opens the Harbor website.": "Tambahkan tombol untuk membuka situs web Harbor.",
   "Wishlist note": "Catatan daftar keinginan",
   "Add 'On your wishlist' to the card when the title you browse is on your watchlist.":
