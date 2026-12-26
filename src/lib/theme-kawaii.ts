@@ -234,6 +234,13 @@ html::before {
     overflow: clip;
   }
 
+  /* A page with one part gets round corners at its end. A box that clips both ways is cut along its
+     corners, and then the browser keeps a stencil as large as the whole page for every blurred button
+     on it: 84 of them in a full Library. Nothing sticks out below, so sideways is enough. */
+  html:not([data-mpv-embed="1"]):not([data-big-picture="true"]):not([data-player-chrome-mounted]) main:not(.fixed):not([data-live-page]):not(.hset-main) > :nth-child(1 of :not([class~="fixed"])):nth-last-child(1 of :not([class~="fixed"])) {
+    overflow: clip visible;
+  }
+
   html:not([data-mpv-embed="1"]):not([data-big-picture="true"]):not([data-player-chrome-mounted]) main:not(.fixed):not([data-live-page]):not(.hset-main)::-webkit-scrollbar {
     width: 8px !important;
   }
