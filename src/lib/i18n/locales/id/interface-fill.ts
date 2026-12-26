@@ -3219,7 +3219,6 @@ export default {
   "Built-in format chips first, then any of your rules that match.":
     "Label format bawaan lebih dulu, lalu aturan Anda yang cocok.",
   "A stream row in the play picker": "Baris stream di pemilih pemutaran",
-  "Torrentio 4K": "Torrentio 4K",
   "Nothing in this title to badge.": "Tidak ada yang bisa diberi lencana pada judul ini.",
   "Chips are off, so the row stays bare.": "Label nonaktif sehingga baris tampil polos.",
   "Finish the setup on the configure page, then paste the manifest URL it hands back here.":

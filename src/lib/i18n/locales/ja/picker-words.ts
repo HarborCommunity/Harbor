@@ -17,8 +17,7 @@ const pickerWords: Record<string, string> = {
   "Often it is one of these:": "よくある原因：",
   "A debrid key (TorBox, Real-Debrid and others) is missing or has expired.":
     "デブリッドのキー（TorBox、Real-Debridなど）がないか、期限が切れています。",
-  "No stream addon is installed (Torrentio, Comet, MediaFusion).":
-    "ストリームアドオン（Torrentio、Comet、MediaFusion）がインストールされていません。",
+  "No stream addon is installed.": "ストリームアドオンがインストールされていません。",
   "The title is too new, and no source has it yet.":
     "作品が新しすぎて、まだどのソースにもありません。",
   "Open the source list": "ソース一覧を開く",

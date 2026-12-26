@@ -17,8 +17,7 @@ const pickerWords: Record<string, string> = {
   "Often it is one of these:": "흔한 이유는 다음과 같습니다:",
   "A debrid key (TorBox, Real-Debrid and others) is missing or has expired.":
     "debrid 키(TorBox, Real-Debrid 등)가 없거나 만료되었습니다.",
-  "No stream addon is installed (Torrentio, Comet, MediaFusion).":
-    "설치된 스트림 애드온이 없습니다(Torrentio, Comet, MediaFusion).",
+  "No stream addon is installed.": "설치된 스트림 애드온이 없습니다.",
   "The title is too new, and no source has it yet.": "너무 새로운 작품이라 아직 소스가 없습니다.",
   "Open the source list": "소스 목록 열기",
   "Searching streams": "스트림 검색 중",

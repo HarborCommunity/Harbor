@@ -69,7 +69,7 @@ export function AutoExhaustedModal({
             t("No sources found"),
             t("No addon has a source for {title}.", named),
             [
-              t("No stream addon is installed (Torrentio, Comet, MediaFusion)."),
+              t("No stream addon is installed."),
               t("The title is too new, and no source has it yet."),
             ],
           ];

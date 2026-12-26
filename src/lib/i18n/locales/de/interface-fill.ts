@@ -3166,7 +3166,6 @@ export default {
   "Built-in format chips first, then any of your rules that match.":
     "Zuerst die integrierten Formatabzeichen, dann deine passenden Regeln.",
   "A stream row in the play picker": "Eine Streamzeile in der Wiedergabeauswahl",
-  "Torrentio 4K": "Torrentio 4K",
   "Nothing in this title to badge.": "Keine passenden Abzeichen für diesen Titel.",
   "Chips are off, so the row stays bare.":
     "Abzeichen sind deaktiviert. Die Zeile bleibt ohne Kennzeichnung.",

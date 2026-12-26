@@ -293,8 +293,8 @@ const misc: Record<string, string> = {
     "A última fonte ainda não estava realmente em cache no seu debrid. Escolha outra na lista.",
   "Harbor couldn't resolve a usable ID for this title. Add a TMDB key in Library settings or sign in to Stremio to broaden coverage.":
     "O Harbor não conseguiu resolver um ID utilizável para este título. Adicione uma chave TMDB nas configurações da Biblioteca ou entre no Stremio para ampliar a cobertura.",
-  "No playable streams turned up, and no debrid is configured. Real-Debrid, TorBox, AllDebrid, Premiumize, or Debrid-Link will unlock raw torrent results. Some addons bake debrid in (Sootio, Comet/ElfHosted, MediaFusion/ElfHosted) and play without your own keys.":
-    "Nenhum stream reproduzível apareceu, e nenhum debrid está configurado. Real-Debrid, TorBox, AllDebrid, Premiumize ou Debrid-Link desbloqueiam os resultados brutos de torrent. Alguns addons já vêm com debrid embutido (Sootio, Comet/ElfHosted, MediaFusion/ElfHosted) e funcionam sem suas próprias chaves.",
+  "No playable streams turned up and no debrid is configured. Real-Debrid, TorBox, AllDebrid, Premiumize or Debrid-Link will unlock raw torrent results. Some addons bake debrid in and play without your own keys.":
+    "Nenhum stream reproduzível apareceu e nenhum debrid está configurado. Real-Debrid, TorBox, AllDebrid, Premiumize ou Debrid-Link desbloqueiam os resultados brutos de torrent. Alguns addons já vêm com debrid embutido e funcionam sem suas próprias chaves.",
   "Set up a debrid": "Configurar um debrid",
   "Only 1 source after filtering": "Apenas 1 fonte após a filtragem",
   "Only 2 sources after filtering": "Apenas 2 fontes após a filtragem",
@@ -304,12 +304,12 @@ const misc: Record<string, string> = {
     "Versões limpas para este título ainda são escassas. Confirme o nome do arquivo e o tamanho antes de reproduzir.",
   "Show everything anyway": "Mostrar tudo mesmo assim",
   "No source returned a stream": "Nenhuma fonte retornou um stream",
-  "Anime sources are usually richer through Torrentio's anime config or AIOStreams. Make sure one is installed in Stremio.":
-    "Fontes de anime costumam ser mais ricas pela configuração de anime do Torrentio ou pelo AIOStreams. Certifique-se de que um deles esteja instalado no Stremio.",
-  "On the web, Harbor can only reach addons that allow browser access (Torrentio, TorBox, Cinemeta). For unreleased titles, no source typically exists yet.":
-    "Na web, o Harbor só consegue acessar addons que permitem acesso pelo navegador (Torrentio, TorBox, Cinemeta). Para títulos ainda não lançados, geralmente nenhuma fonte existe ainda.",
-  "Try signing in to Stremio so Harbor can use your addon collection. Older or foreign titles often need Torrentio + a debrid addon to find anything.":
-    "Tente entrar no Stremio para que o Harbor possa usar sua coleção de addons. Títulos antigos ou estrangeiros geralmente precisam do Torrentio + um addon debrid para encontrar algo.",
+  "Anime sources are usually richer through a stream addon with an anime config. Make sure one is installed in Stremio.":
+    "Fontes de anime costumam ser mais ricas com um addon de streaming que tenha configuração de anime. Certifique-se de que um deles esteja instalado no Stremio.",
+  "On the web, Harbor can only reach addons that allow browser access. For unreleased titles, no source typically exists yet.":
+    "Na web, o Harbor só consegue acessar addons que permitem acesso pelo navegador. Para títulos ainda não lançados, geralmente nenhuma fonte existe ainda.",
+  "Try signing in to Stremio so Harbor can use your addon collection. Older or foreign titles often need a debrid addon to find anything.":
+    "Tente entrar no Stremio para que o Harbor possa usar sua coleção de addons. Títulos antigos ou estrangeiros geralmente precisam de um addon debrid para encontrar algo.",
   "Strict filters dropped everything": "Filtros rígidos eliminaram tudo",
   "Search wider": "Ampliar busca",
   "Wide search · still empty": "Busca ampla · ainda vazia",
@@ -319,16 +319,14 @@ const misc: Record<string, string> = {
   "We could not find a working stream": "Não encontramos um stream funcionando",
   "· A debrid key (TorBox, Real-Debrid, etc.) is missing or expired.":
     "· Uma chave debrid (TorBox, Real-Debrid, etc.) está ausente ou expirada.",
-  "· No stream addon is installed yet (Torrentio, MediaFusion, Comet).":
-    "· Nenhum addon de streaming foi instalado ainda (Torrentio, MediaFusion, Comet).",
+  "· No stream addon is installed yet.": "· Nenhum addon de streaming foi instalado ainda.",
   "· This title is too new and no source has it cached yet.":
     "· Este título é muito novo e nenhuma fonte o tem em cache ainda.",
   "Browse streams manually": "Navegar pelos streams manualmente",
   "Send a bug report": "Enviar um relatório de bug",
   "Debrid is down": "O Debrid está fora do ar",
   "No streaming sources yet": "Ainda sem fontes de streaming",
-  "· Install a stream addon (Torrentio, Comet, MediaFusion).":
-    "· Instale um addon de streaming (Torrentio, Comet, MediaFusion).",
+  "· Install a stream addon.": "· Instale um addon de streaming.",
   "· Add a debrid key (TorBox, Real-Debrid, AllDebrid, Premiumize, Debrid-Link).":
     "· Adicione uma chave debrid (TorBox, Real-Debrid, AllDebrid, Premiumize, Debrid-Link).",
   "Browse addons": "Navegar pelos addons",

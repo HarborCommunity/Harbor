@@ -3142,7 +3142,6 @@ export default {
   "Built-in format chips first, then any of your rules that match.":
     "Primero aparecen los indicadores de formato integrados y después tus reglas coincidentes.",
   "A stream row in the play picker": "Una fila de fuentes en el selector de reproducción",
-  "Torrentio 4K": "Torrentio 4K",
   "Nothing in this title to badge.": "Este título no coincide con ninguna insignia.",
   "Chips are off, so the row stays bare.":
     "Los indicadores están desactivados, así que la fila aparece sin ellos.",

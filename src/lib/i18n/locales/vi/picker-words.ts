@@ -17,8 +17,7 @@ const pickerWords: Record<string, string> = {
   "Often it is one of these:": "Thường là do một trong những lý do sau:",
   "A debrid key (TorBox, Real-Debrid and others) is missing or has expired.":
     "Khóa debrid (TorBox, Real-Debrid và các dịch vụ khác) bị thiếu hoặc đã hết hạn.",
-  "No stream addon is installed (Torrentio, Comet, MediaFusion).":
-    "Chưa cài tiện ích bổ sung nguồn phát nào (Torrentio, Comet, MediaFusion).",
+  "No stream addon is installed.": "Chưa cài tiện ích bổ sung nguồn phát nào.",
   "The title is too new, and no source has it yet.": "Nội dung này quá mới và chưa nguồn nào có.",
   "Open the source list": "Mở danh sách nguồn",
   "Searching streams": "Đang tìm nguồn phát",

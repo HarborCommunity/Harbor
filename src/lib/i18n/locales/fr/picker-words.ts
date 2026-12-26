@@ -17,8 +17,7 @@ const pickerWords: Record<string, string> = {
   "Often it is one of these:": "C'est souvent l'une de ces raisons :",
   "A debrid key (TorBox, Real-Debrid and others) is missing or has expired.":
     "Une clé de débridage (TorBox, Real-Debrid et autres) manque ou a expiré.",
-  "No stream addon is installed (Torrentio, Comet, MediaFusion).":
-    "Aucune extension de streaming n'est installée (Torrentio, Comet, MediaFusion).",
+  "No stream addon is installed.": "Aucune extension de streaming n'est installée.",
   "The title is too new, and no source has it yet.":
     "Le titre est trop récent, et aucune source ne l'a encore.",
   "Open the source list": "Ouvrir la liste des sources",

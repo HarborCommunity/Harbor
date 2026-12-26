@@ -3101,7 +3101,6 @@ export default {
   "Built-in format chips first, then any of your rules that match.":
     "Primeiro os selos de formato integrados, depois as suas regras correspondentes.",
   "A stream row in the play picker": "Uma linha de stream no seletor de reprodução",
-  "Torrentio 4K": "Torrentio 4K",
   "Nothing in this title to badge.": "Nenhum selo se aplica a este título.",
   "Chips are off, so the row stays bare.":
     "Os selos estão desativados, então a linha fica sem eles.",

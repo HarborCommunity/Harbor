@@ -3197,7 +3197,6 @@ export default {
   "Built-in format chips first, then any of your rules that match.":
     "Önce yerleşik biçim etiketleri, ardından eşleşen kurallarınız gösterilir.",
   "A stream row in the play picker": "Oynatma seçicisinde bir yayın satırı",
-  "Torrentio 4K": "Torrentio 4K",
   "Nothing in this title to badge.": "Bu başlıkta rozet eklenecek bir ifade yok.",
   "Chips are off, so the row stays bare.": "Etiketler kapalı olduğu için satır sade kalır.",
   "Finish the setup on the configure page, then paste the manifest URL it hands back here.":

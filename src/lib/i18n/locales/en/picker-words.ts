@@ -18,8 +18,7 @@ const pickerWords: Record<string, string> = {
   "Often it is one of these:": "Often it is one of these:",
   "A debrid key (TorBox, Real-Debrid and others) is missing or has expired.":
     "A debrid key (TorBox, Real-Debrid and others) is missing or has expired.",
-  "No stream addon is installed (Torrentio, Comet, MediaFusion).":
-    "No stream addon is installed (Torrentio, Comet, MediaFusion).",
+  "No stream addon is installed.": "No stream addon is installed.",
   "The title is too new, and no source has it yet.":
     "The title is too new, and no source has it yet.",
   "Open the source list": "Open the source list",

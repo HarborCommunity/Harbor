@@ -3029,7 +3029,6 @@ export default {
   "Built-in format chips first, then any of your rules that match.":
     "先显示内置格式标签，再显示你设置的规则中匹配的徽章。",
   "A stream row in the play picker": "播放选择器中的播放源条目",
-  "Torrentio 4K": "Torrentio 4K",
   "Nothing in this title to badge.": "此标题没有可添加徽章的内容。",
   "Chips are off, so the row stays bare.": "标签已关闭，此行不显示标签。",
   "Finish the setup on the configure page, then paste the manifest URL it hands back here.":

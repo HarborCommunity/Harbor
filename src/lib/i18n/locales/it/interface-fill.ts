@@ -3256,7 +3256,6 @@ export default {
   "Built-in format chips first, then any of your rules that match.":
     "Prima i formati integrati, poi le tue regole corrispondenti.",
   "A stream row in the play picker": "Una riga di stream nel selettore di riproduzione",
-  "Torrentio 4K": "Torrentio 4K",
   "Nothing in this title to badge.": "Nessun distintivo applicabile a questo titolo.",
   "Chips are off, so the row stays bare.":
     "Gli indicatori sono disattivati, quindi la riga resta senza distintivi.",

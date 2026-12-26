@@ -660,8 +660,8 @@ const catalog: Record<string, string> = {
   "On the card": "Di kartu",
   "On the poster": "Di poster",
   "On the taskbar": "Di bilah tugas",
-  "On the web, Harbor can only reach addons that allow browser access (Torrentio, TorBox, Cinemeta). For unreleased titles, no source typically exists yet.":
-    "Di web, Harbor hanya dapat mengakses addon yang mengizinkan akses browser (Torrentio, TorBox, Cinemeta). Untuk judul yang belum dirilis, biasanya belum ada sumber yang tersedia.",
+  "On the web, Harbor can only reach addons that allow browser access. For unreleased titles, no source typically exists yet.":
+    "Di web, Harbor hanya dapat mengakses addon yang mengizinkan akses browser. Untuk judul yang belum dirilis, biasanya belum ada sumber yang tersedia.",
   "On themoviedb.org, open Settings.": "Di themoviedb.org, buka Pengaturan.",
   "On this computer": "Di komputer ini",
   "On this device": "Di perangkat ini",

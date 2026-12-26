@@ -392,8 +392,8 @@ const catalogGI: Record<string, string> = {
   "Have a file?": "कोई फ़ाइल है?",
   "Have a token from another device?": "किसी दूसरे डिवाइस से मिला टोकन है?",
   Head: "शीर्ष",
-  "Head to Discover. Cinemeta and OpenSubtitles cover the basics; Torrentio + a debrid key cover almost everything else.":
-    "डिस्कवर पर जाएँ। Cinemeta और OpenSubtitles बुनियादी ज़रूरतें पूरी करते हैं; Torrentio + एक डीब्रिड कुंजी से लगभग बाकी सब कुछ मिल जाता है।",
+  "Head to Discover. Cinemeta and OpenSubtitles cover the basics; a stream addon + a debrid key cover almost everything else.":
+    "डिस्कवर पर जाएँ। Cinemeta और OpenSubtitles बुनियादी ज़रूरतें पूरी करते हैं; एक स्ट्रीम ऐडऑन + एक डीब्रिड कुंजी से लगभग बाकी सब कुछ मिल जाता है।",
   "Headings above every row on Home.": "होम पर हर पंक्ति के ऊपर शीर्षक।",
   "Headphone series": "हेडफ़ोन सीरीज़",
   "Heads up": "ध्यान दें",

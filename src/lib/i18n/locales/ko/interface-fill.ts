@@ -3180,7 +3180,6 @@ export default {
   "Built-in format chips first, then any of your rules that match.":
     "내장 형식 배지 다음에 일치하는 사용자 규칙이 표시됩니다.",
   "A stream row in the play picker": "재생 선택 화면의 스트리밍 행",
-  "Torrentio 4K": "Torrentio 4K",
   "Nothing in this title to badge.": "이 제목에 표시할 배지가 없습니다.",
   "Chips are off, so the row stays bare.": "배지가 꺼져 있어 행에 아무것도 표시되지 않습니다.",
   "Finish the setup on the configure page, then paste the manifest URL it hands back here.":
