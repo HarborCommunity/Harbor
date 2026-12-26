@@ -195,6 +195,31 @@ test("a stalled Simkl request does not read as cancelled by the caller", async (
   await request;
 });
 
+test("the ratings import fails on a stalled answer instead of ending as cancelled", async (t: any) => {
+  const storage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  t.after(() => Object.defineProperty(globalThis, "localStorage", storage ?? { value: undefined }));
+  const session = JSON.stringify({ accessToken: "token" });
+  const localStorage = { getItem: () => session, setItem() {}, removeItem() {} };
+  Object.defineProperty(globalThis, "localStorage", { value: localStorage, configurable: true });
+  await desktop(t, {
+    webview: async (signal) => slowBody(signal).response,
+    native: () => BLOCK_PAGE,
+  });
+  const { simklSource } = await import("../src/lib/ratings/import/sources/simkl.ts");
+  const failure = simklSource
+    .fetchRatings({} as any, () => {})
+    .then(
+      () => assert.fail("a stalled import must not succeed"),
+      (error: Error) => error,
+    );
+  await settle();
+  t.mock.timers.tick(12_000);
+  const error = await failure;
+  assert.notEqual(error.name, "AbortError");
+  assert.equal((error.cause as Error)?.name, "TimeoutError");
+  assert.doesNotMatch(error.message, /api\.simkl\.com/);
+});
+
 for (const method of ["GET", "POST"]) {
   test(`a Simkl ${method} after two dropped writes gets the API's answer`, async (t: any) => {
     let online = false;
