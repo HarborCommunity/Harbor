@@ -27,6 +27,7 @@ export const NO_REVERT: BpRevert = () => {};
 const SEL = "[data-bp-focusable]:not([data-bp-disabled='true'])";
 const MARK = "[data-bp-focus='true']";
 const ROW = "[data-bp-row]";
+const SEE_ALL = "[data-bp-row-see-all]";
 const ROW_ATTR = "data-bp-row-focus";
 const ROW_MARK = "[data-bp-row-focus]";
 const CHROME = "[data-bp-top-bar]";
@@ -683,7 +684,11 @@ export function candidatesFor(from: HTMLElement, pool: Measured[], dir: BpDir): 
     // The highlighted cell is drawn larger, so its neighbours sit a few pixels lower. On the last
     // row they were the only thing "below", and every Down stepped sideways.
     const strip = from.closest<HTMLElement>("[data-bp-scroll-x]");
-    const reachable = strip ? pool.filter((m) => m.el === from || !strip.contains(m.el)) : pool;
+    // The link beside a row's title is entered from the end of the row. Up from the first row
+    // has to reach the nav, and stopped there on its way, at the far end of the screen.
+    const reachable = pool.filter(
+      (m) => m.el === from || !(strip?.contains(m.el) || m.el.matches(SEE_ALL)),
+    );
     return rankMeasured(from, reachable, dir);
   }
   return rankMeasured(
