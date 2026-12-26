@@ -255,6 +255,7 @@ test("playlist-only taste discovers other recordings from those artists and thei
 function contextFixture(disk = new Map<string, unknown>(), readGate?: Promise<void>) {
   const react = { useSyncExternalStore: (_: unknown, snapshot: () => unknown) => snapshot() };
   const contexts = load<typeof import("../src/lib/music/recent-context")>("recent-context", {
+    "./whose-library": oneLibrary(async () => {}),
     react,
     "./navigation": { requestMusicExplore: () => {} },
     "./local-store": {

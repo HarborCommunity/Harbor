@@ -83,7 +83,6 @@ export function usePlayerExit(params: {
   useEffect(() => closeLeaveConfirm, [src.url]);
 
   const closePlayer = useCallback(async () => {
-    await captureExitSnapshot();
     const pos = getPlaybackPosition();
     if (!justCame && Number.isFinite(pos) && pos > 0) {
       // The autosave clears resume on completion; writing it again here would
@@ -112,6 +111,8 @@ export function usePlayerExit(params: {
         );
       }
     }
+    // Only after the place is kept: somebody else may be there once the picture is taken.
+    await captureExitSnapshot();
     await exitPip();
     if (castActiveRef.current) await stopCast().catch(() => {});
     await exitWindowFullscreenOnPlayerClose();

@@ -1,10 +1,16 @@
 import { invoke } from "@tauri-apps/api/core";
-import { activeProfileId, activeProfileIsPrimary } from "@/lib/active-profile-id";
+import { activeProfileIsPrimary, activeScopedProfileId } from "@/lib/active-profile-id";
 import { t } from "@/lib/i18n";
 
 /** The library of whoever is there. The first person on this PC has the one without a name. */
 export function musicLibraryName(): string | null {
-  return activeProfileIsPrimary() ? null : activeProfileId();
+  return activeProfileIsPrimary() ? null : activeScopedProfileId();
+}
+
+/** The name under which whoever is there keeps a list of theirs next to the library. */
+export function inOwnName(list: string): string {
+  const whose = musicLibraryName();
+  return whose ? `${list}.${whose}` : list;
 }
 
 /** Somebody else has music open by now, so this went no further. */

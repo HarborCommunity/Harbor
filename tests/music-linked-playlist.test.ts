@@ -180,6 +180,8 @@ test("pending linked results are discarded after a profile switch but kept when 
       active = "other";
       finish(playlist);
       await assert.rejects(pending, { name: "AnotherListener" });
+      assert.deepEqual(getPinnedMusicPlaylists(), [], "the pins of the other one are not theirs");
+      active = "default";
       assert.deepEqual(getPinnedMusicPlaylists(), before);
       assert.equal(notices, 0);
     }

@@ -1370,9 +1370,9 @@ test("the original close flow saves progress before PiP, casting, fullscreen and
     assert.deepEqual(
       h.calls.map((call) => (Array.isArray(call) ? call[0] : call)),
       [
-        "snapshot",
         "resume",
         "playback",
+        "snapshot",
         "pip",
         "cast",
         "fullscreen",
@@ -1382,7 +1382,7 @@ test("the original close flow saves progress before PiP, casting, fullscreen and
         "exit",
       ],
     );
-    assert.deepEqual(h.calls[1], [
+    assert.deepEqual(h.calls[0], [
       "resume",
       "show",
       42000,
@@ -1393,7 +1393,7 @@ test("the original close flow saves progress before PiP, casting, fullscreen and
       undefined,
       "fixture-profile",
     ]);
-    assert.deepEqual(h.calls[2], [
+    assert.deepEqual(h.calls[1], [
       "playback",
       "show",
       { title: "Show", url: "fixture://source" },
