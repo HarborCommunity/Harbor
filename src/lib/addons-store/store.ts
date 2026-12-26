@@ -43,6 +43,7 @@ export function useAddonsCatalog(adultsAllowed: boolean): {
   byId: Map<string, ResolvedAddon>;
   installedIds: Set<string>;
   installedAddons: ResolvedAddon[];
+  hiddenInstalledCount: number;
   refetch: () => void;
 } {
   const { authKey } = useAuth();
@@ -346,6 +347,7 @@ export function useAddonsCatalog(adultsAllowed: boolean): {
     byId: visibleById,
     installedIds,
     installedAddons: visibleInstalled,
+    hiddenInstalledCount: installedAddons.length - visibleInstalled.length,
     refetch: () => setTick((t) => t + 1),
   };
 }

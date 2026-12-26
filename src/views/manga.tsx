@@ -46,6 +46,7 @@ import { MangaDownloadsView } from "./manga/manga-downloads";
 import { MangaRail } from "./manga/manga-rail";
 import { MangaReader } from "./manga/manga-reader";
 import { PrivateReadingToggle, PrivateReadingIndicator } from "./manga/private-reading-toggle";
+import { MangaFilterNotice } from "./manga/manga-filter-notice";
 import { MangaSourcesView } from "./manga/manga-sources-panel";
 import { MangaUniverses, UniversesCta } from "./manga/manga-universes";
 import { AnilistMangaRows } from "./manga/anilist-manga-rows";
@@ -262,6 +263,9 @@ export function MangaView() {
         <div className="flex justify-end px-12 pb-4">
           <PrivateReadingToggle />
         </div>
+        <div className="px-12">
+          <MangaFilterNotice />
+        </div>
         <MediaStartPage kind="manga" onSetup={() => setMode({ screen: "sources" })} />
       </main>
     );
@@ -393,6 +397,7 @@ export function MangaView() {
         <div className="mb-6 mt-3 flex items-center justify-between gap-4">
           <h2 className="text-[22px] font-medium tracking-tight text-ink">{t("Browse manga")}</h2>
         </div>
+        <MangaFilterNotice />
         <MangaBrowse
           scrollRef={browseScrollRef}
           active={isBrowse && topKind === "manga"}

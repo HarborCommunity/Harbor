@@ -163,8 +163,12 @@ test("installed rows retain hidden-provider and adult filtering", async () => {
     addon("https://b.invalid/manifest.json", "private.streams", true),
     addon("https://c.invalid/manifest.json", "com.opensubtitles.v3"),
   ];
-  assert.equal((await catalog(items, [])).installedAddons.length, 1);
-  assert.equal((await catalog(items, [], true)).installedAddons.length, 2);
+  const filtered = await catalog(items, []);
+  assert.equal(filtered.installedAddons.length, 1);
+  assert.equal(filtered.hiddenInstalledCount, 1);
+  const allowed = await catalog(items, [], true);
+  assert.equal(allowed.installedAddons.length, 2);
+  assert.equal(allowed.hiddenInstalledCount, 0);
 });
 
 test("catalog filtering preserves distinct fields, whole words, accents and substitutions", () => {

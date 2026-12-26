@@ -1,4 +1,5 @@
 const settingsRefinements: Record<string, string> = {
+  "Hidden by the adult content filter · {count}": "成人向けコンテンツフィルターで非表示 · {count}",
   "View on Harbor": "Harborで見る",
   "View Episode on Harbor": "Harborでエピソードを見る",
   "Answer three questions to turn off the adult content filter.":
