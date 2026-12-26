@@ -647,7 +647,7 @@ jobs:
           mkdir -p upload sigs
           find artifacts -type f \( -name 'harbor-shipyard-v*-windows.exe' -o -name 'Harbor_*_macos-*.dmg' \
             -o -name 'Harbor_*_macos-*.app.tar.gz' -o -name 'Harbor_*.AppImage' -o -name 'Harbor_*.deb' \
-            -o -name 'Harbor-*-arm64.apk' -o -name 'app.harbor.tv_*_all.ipk' \) -exec cp {} upload/ \;
+            -o -name 'Harbor-*-phone-arm64.apk' -o -name 'Harbor-*-tv-armeabi-v7a.apk' -o -name 'app.harbor.tv_*_all.ipk' \) -exec cp {} upload/ \;
           # Published assets are immutable. Catch missing compatibility builds before creating the release.
           if [ ! -s "upload/Harbor-$VERSION-tv-armeabi-v7a.apk" ] || ! compgen -G "upload/Harbor_${VERSION}_*macos-intel-x64.dmg" > /dev/null; then
             echo "::error::Missing ARMv7 TV APK or Intel Mac disk image."
