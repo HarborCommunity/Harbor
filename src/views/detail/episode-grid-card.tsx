@@ -138,6 +138,7 @@ export function EpisodeGridCard({
         <div className={`flex flex-col gap-0.5 px-0.5 ${g.reviews ? "pe-8" : ""}`}>
           <span className="flex items-center gap-1.5">
             <span
+              dir="auto"
               className={`line-clamp-2 text-[13.5px] font-semibold text-ink ${spoiler?.title ? SPOILER_TEXT_CLASS : ""}`}
             >
               {g.title}
@@ -306,11 +307,17 @@ export function EpisodePreview({
         </div>
       </button>
       <div className="flex flex-col gap-1.5 p-3.5">
-        <span className="truncate text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-subtle">
+        <span
+          dir="auto"
+          className="truncate text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-subtle"
+        >
           {meta.name}
         </span>
         <div className="flex items-center gap-1">
-          <h4 className="line-clamp-1 min-w-0 flex-1 text-[14px] font-semibold leading-snug text-ink">
+          <h4
+            dir="auto"
+            className="line-clamp-1 min-w-0 flex-1 text-[14px] font-semibold leading-snug text-ink"
+          >
             {g.title}
           </h4>
           {onReviews && (

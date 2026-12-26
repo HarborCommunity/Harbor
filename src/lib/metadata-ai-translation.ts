@@ -9,6 +9,7 @@ import {
   tmdbLanguageBase,
 } from "@/lib/providers/tmdb/tmdb-title-fallback";
 import { loadStoredSettings } from "@/lib/settings/load";
+import { loadEffective, readActiveSource } from "@/lib/settings/profile-store";
 import type { Settings } from "@/lib/settings/types";
 
 // TMDB leaves text in English when it has no translation for the metadata language. With
@@ -26,6 +27,16 @@ const MAX_WAIT_MS = 1500;
 const GATHER_MS = 15;
 const AI_BATCH = 8;
 
+/** Settings with the active profile's secrets, so the AI key reaches the translator. */
+function translationSettings(): Settings {
+  try {
+    const { profileId, linked } = readActiveSource();
+    return loadEffective(profileId, linked);
+  } catch {
+    return loadStoredSettings();
+  }
+}
+
 /** The language missing text is translated into, or null while that is off. */
 function targetFor(kind: Kind, settings: Settings, language: string | undefined): string | null {
   if (!settings.translateMissingText) return null;
@@ -36,7 +47,7 @@ function targetFor(kind: Kind, settings: Settings, language: string | undefined)
 }
 
 export function translatesMissingOverviews(): boolean {
-  return targetFor("overview", loadStoredSettings(), undefined) !== null;
+  return targetFor("overview", translationSettings(), undefined) !== null;
 }
 
 let cache: Map<string, string> | null = null;
@@ -84,7 +95,7 @@ const gathering = new Map<string, { texts: string[]; answers: Promise<Answers> }
 
 /** One promise per text, so that a slow one does not keep the others waiting. */
 function ask(kind: Kind, target: string, texts: string[]): Answers {
-  const settings = loadStoredSettings();
+  const settings = translationSettings();
   const key = aiKey(settings).trim();
   const ai = key ? { key, model: settings.aiSearchModel, groq: aiIsGroq(settings) } : null;
   const size = ai ? AI_BATCH : 1;
@@ -139,7 +150,7 @@ async function translateMissing(
   language: string | undefined,
 ): Promise<Array<string | undefined>> {
   const out = entries.map((entry) => entry.text);
-  const target = targetFor(kind, loadStoredSettings(), language);
+  const target = targetFor(kind, translationSettings(), language);
   if (!target) return out;
   const waiting: Promise<void>[] = [];
   entries.forEach(({ text, englishFallback }, i) => {

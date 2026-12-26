@@ -20,7 +20,13 @@ import { isAnimeId } from "@/lib/series-episodes";
 import { resolvePreferredAnimeTitle } from "@/lib/anime-title";
 import { meta as cinemetaMeta } from "@/lib/cinemeta";
 import { imdbEpisodeId } from "@/lib/episode-reviews";
-import { harborImdbEpisodes, harborImdbEpisodesCached } from "@/lib/providers/harbor-imdb";
+import {
+  harborImdbEpisodes,
+  harborImdbEpisodesCached,
+  harborImdbTitle,
+  harborImdbTitleCached,
+} from "@/lib/providers/harbor-imdb";
+import { simklCommunityRatingByImdb } from "@/lib/simkl/ratings";
 import { useSettings } from "@/lib/settings";
 import { useDiscordCardOn } from "@/lib/discord/account-link";
 import { tmdbFromImdbCached, tmdbIdFromImdb } from "@/lib/providers/tmdb/tmdb-imdb-resolve";
@@ -87,6 +93,9 @@ export function usePlaybackPresence(params: {
 
   const [lookedUpEpisodeId, setLookedUpEpisodeId] = useState<string | null>(null);
   const [episodeRating, setEpisodeRating] = useState<number | null>(null);
+  const [showImdbRating, setShowImdbRating] = useState<number | null>(null);
+  const [tmdbShowRating, setTmdbShowRating] = useState<number | null>(null);
+  const [simklShowRating, setSimklShowRating] = useState<number | null>(null);
   const [tmdbId, setTmdbId] = useState<string | null>(null);
   const [resolvedImdbId, setResolvedImdbId] = useState<string | null>(null);
   const [imdbAirDate, setImdbAirDate] = useState<string | null>(null);
@@ -294,6 +303,64 @@ export function usePlaybackPresence(params: {
     season,
     episode,
   ]);
+
+  // The cover hover names the show's own score on IMDb, separately from the episode score.
+  useEffect(() => {
+    setShowImdbRating(null);
+    if (!cardOn) return;
+    const metaId = src.meta.id ?? "";
+    const showImdbId =
+      resolvedImdbId ??
+      (metaId.startsWith("tt") ? metaId.split(":")[0] : undefined) ??
+      (src.imdbId?.startsWith("tt") ? src.imdbId.split(":")[0] : undefined) ??
+      (src.meta.imdb_id?.startsWith("tt") ? src.meta.imdb_id.split(":")[0] : undefined);
+    if (!showImdbId) return;
+    const fromMeta = Number.parseFloat(String(src.meta.imdbRating ?? ""));
+    if (Number.isFinite(fromMeta) && fromMeta > 0) {
+      setShowImdbRating(fromMeta);
+      return;
+    }
+    const cached = harborImdbTitleCached(showImdbId);
+    if (cached !== undefined) {
+      setShowImdbRating(cached);
+      return;
+    }
+    let cancelled = false;
+    void harborImdbTitle(showImdbId)
+      .then((rating) => {
+        if (!cancelled) setShowImdbRating(rating);
+      })
+      .catch(() => {
+        /* keep the other scores */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [cardOn, resolvedImdbId, src.meta.id, src.meta.imdb_id, src.imdbId, src.meta.imdbRating]);
+
+  // The show's SIMKL community score for the cover hover.
+  useEffect(() => {
+    setSimklShowRating(null);
+    if (!cardOn) return;
+    const metaId = src.meta.id ?? "";
+    const showImdbId =
+      resolvedImdbId ??
+      (metaId.startsWith("tt") ? metaId.split(":")[0] : undefined) ??
+      (src.imdbId?.startsWith("tt") ? src.imdbId.split(":")[0] : undefined) ??
+      (src.meta.imdb_id?.startsWith("tt") ? src.meta.imdb_id.split(":")[0] : undefined);
+    if (!showImdbId) return;
+    let cancelled = false;
+    void simklCommunityRatingByImdb(showImdbId)
+      .then((rating) => {
+        if (!cancelled) setSimklShowRating(rating);
+      })
+      .catch(() => {
+        /* keep the other scores */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [cardOn, resolvedImdbId, src.meta.id, src.meta.imdb_id, src.imdbId]);
 
   // A show's Discord card carries the score of the episode that plays, never the series'
   // average, so read it from the episode ratings Harbor already caches.
@@ -561,19 +628,23 @@ export function usePlaybackPresence(params: {
     }
   }, [cardOn, src.meta.id, src.meta.name, src.meta.type, src.meta.releaseInfo, settings.tmdbKey]);
 
-  // Each season can carry its own poster. Fetch it from TMDB so the Discord
-  // cover changes when the season changes, instead of keeping the show poster.
+  // Each season can carry its own poster, and the show's TMDB score fills the cover
+  // hover. Fetch both from TMDB so the cover changes when the season changes.
   useEffect(() => {
     setSeasonPosterUrl(null);
+    setTmdbShowRating(null);
     const s = cardSeason;
-    if (!cardOn || s == null || !tmdbId || !settings.tmdbKey) return;
-    if (src.meta.type === "movie") return;
+    if (!cardOn || !tmdbId || !settings.tmdbKey) return;
     const numeric = String(tmdbId).split(":").pop();
     if (!numeric || !/^\d+$/.test(numeric)) return;
+    const movie = src.meta.type === "movie";
     let cancelled = false;
-    void tmdbGet<any>(settings.tmdbKey, `tv/${numeric}`)
+    void tmdbGet<any>(settings.tmdbKey, `${movie ? "movie" : "tv"}/${numeric}`)
       .then((data) => {
-        if (cancelled || !data?.seasons) return;
+        if (cancelled) return;
+        const rating = Number(data?.vote_average);
+        if (Number.isFinite(rating) && rating > 0) setTmdbShowRating(rating);
+        if (movie || s == null || !data?.seasons) return;
         const match = data.seasons.find((x: any) => x.season_number === s);
         const url = tmdbPosterUrl(match?.poster_path ?? null);
         if (url) {
@@ -582,7 +653,7 @@ export function usePlaybackPresence(params: {
         }
       })
       .catch(() => {
-        /* keep the show poster */
+        /* keep the show poster and the other scores */
       });
     return () => {
       cancelled = true;
@@ -702,6 +773,11 @@ export function usePlaybackPresence(params: {
         // shows the title's score.
         rating:
           epSeason != null && epNumber != null ? (episodeRating ?? undefined) : src.meta.imdbRating,
+        showRatings: {
+          imdb: src.meta.imdbRating ?? showImdbRating ?? undefined,
+          tmdb: tmdbShowRating ?? undefined,
+          simkl: simklShowRating ?? undefined,
+        },
         siteInfo,
         paused: snap.status === "paused",
         positionSec: getPlaybackPosition(),
@@ -747,6 +823,9 @@ export function usePlaybackPresence(params: {
     tmdbId,
     lookedUpEpisodeId,
     episodeRating,
+    showImdbRating,
+    tmdbShowRating,
+    simklShowRating,
     resolvedImdbId,
     imdbAirDate,
     tmdbSiteInfo,

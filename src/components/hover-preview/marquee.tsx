@@ -159,7 +159,10 @@ function MarqueeCrown({ data, height }: { data: PreviewData; height: number }) {
             className="max-h-[48px] w-auto max-w-full object-contain object-left rtl:object-right drop-shadow-[0_2px_10px_rgba(0,0,0,0.6)]"
           />
         ) : (
-          <h3 className="line-clamp-2 font-display text-[21px] font-semibold leading-[1.12] tracking-[-0.01em] text-ink drop-shadow-[0_2px_10px_rgba(0,0,0,0.55)]">
+          <h3
+            dir="auto"
+            className="line-clamp-2 font-display text-[21px] font-semibold leading-[1.12] tracking-[-0.01em] text-ink drop-shadow-[0_2px_10px_rgba(0,0,0,0.55)]"
+          >
             {data.meta.name}
           </h3>
         )}

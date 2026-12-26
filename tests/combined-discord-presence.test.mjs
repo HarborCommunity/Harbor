@@ -368,7 +368,7 @@ test("hide paused off retains combined presence without running timestamps", asy
   assert.equal(h.last().details, "Berserk");
 });
 
-test("the big cover names the show and year and the small badge names episode score and full air date", async () => {
+test("the big cover shows the season and episode pattern and the small badge names score and full air date", async () => {
   const h = harness();
   h.api.configureDiscord(h.config);
   h.api.setPlaybackPresence({
@@ -382,7 +382,7 @@ test("the big cover names the show and year and the small badge names episode sc
     durationSec: 1200,
   });
   await h.advance();
-  assert.equal(h.last().largeText, "How I Met Your Mother (2005)");
+  assert.equal(h.last().largeText, "How I Met Your Mother (2005) \u00b7 Season 1, Episode 5");
   assert.equal(h.last().smallText, "Season 1, Episode 5");
 
   h.api.setPlaybackPresence({
@@ -391,6 +391,7 @@ test("the big cover names the show and year and the small badge names episode sc
     season: 1,
     episode: 5,
     episodeTitle: "Okay Awesome",
+    showRatings: { imdb: 8.3, tmdb: 8.2, simkl: 9.1 },
     siteInfo: {
       imdb: { rating: 8.6, year: 2005, date: "2005-10-10" },
       tmdb: { rating: 8.2, year: 2005, date: "2005-10-10" },
@@ -401,6 +402,10 @@ test("the big cover names the show and year and the small badge names episode sc
     durationSec: 1200,
   });
   await h.advance();
+  assert.equal(
+    h.last().largeText,
+    "How I Met Your Mother (2005) \u00b7 IMDb 8.3 \u00b7 TMDB 8.2 \u00b7 SIMKL 9.1 \u00b7 Season 1, Episode 5",
+  );
   assert.equal(h.last().smallText, "\u2b50 8.6 \u00b7 Oct 10, 2005");
   h.api.configureDiscord({ ...h.config, linkSite: "tmdb" });
   await h.advance();
@@ -714,7 +719,7 @@ test("only public artwork goes through the square poster service", async () => {
   }
 });
 
-test("an episode names the show, episode and keeps the cover title and year", async () => {
+test("an episode names the show, episode and shows the season and episode pattern", async () => {
   const h = harness();
   h.api.configureDiscord(h.config);
   const watching = {
@@ -733,13 +738,13 @@ test("an episode names the show, episode and keeps the cover title and year", as
   assert.equal(h.last().name, "Severance");
   assert.equal(h.last().statusDisplayType, "name");
   assert.equal(h.last().details, "Half Loop");
-  assert.equal(h.last().largeText, "Severance (2022)");
+  assert.equal(h.last().largeText, "Severance (2022) \u00b7 Season 1, Episode 2");
 
   h.api.setPlaybackPresence({ ...watching, title: "A".repeat(200) });
   await h.advance(20_000);
   assert.ok(Array.from(h.last().name).length <= 128);
-  assert.ok(h.last().largeText.startsWith("A".repeat(100)));
-  assert.ok(!h.last().largeText.startsWith("Season "));
+  assert.ok(Array.from(h.last().largeText).length <= 128);
+  assert.ok(h.last().largeText.endsWith(" \u00b7 Season 1, Episode 2"));
 });
 
 test("a playing episode's second button is Get Harbor, and its badge opens the episode", async () => {

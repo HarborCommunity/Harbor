@@ -1179,7 +1179,9 @@ export const ContinueCard = memo(function ContinueCard({
               ) : episodeTitle ? (
                 <>
                   {sub && <span className="shrink-0 text-ink-subtle">·</span>}
-                  <span className="min-w-0 truncate text-ink-muted">{episodeTitle}</span>
+                  <span dir="auto" className="min-w-0 truncate text-ink-muted">
+                    {episodeTitle}
+                  </span>
                 </>
               ) : (
                 remaining &&
@@ -1267,6 +1269,7 @@ export const ContinueCard = memo(function ContinueCard({
       <button
         type="button"
         tabIndex={-1}
+        dir="auto"
         data-tv-skip="true"
         onClick={onOpenDetails}
         aria-label={`${t("Open details")}: ${displayTitle}`}
