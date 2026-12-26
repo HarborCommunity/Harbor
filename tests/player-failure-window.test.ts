@@ -150,7 +150,7 @@ test("the note at the top is silent while the failure window says it", () => {
 });
 
 /** The player's own keys with only what the close key needs. */
-async function pressClose(sourceFailed: boolean) {
+async function pressClose(sourceError: { brokeOff?: boolean } | null) {
   let left = 0;
   const own = globalThis.CustomEvent;
   await withDomPage(async (page) => {
@@ -185,7 +185,7 @@ async function pressClose(sourceFailed: boolean) {
         bridgeRef: { current: null },
         snap: emptySnapshot,
         closePlayer: () => left++,
-        sourceFailed,
+        sourceError,
         setShowStats() {},
         setShowShortcuts() {},
       });
@@ -206,6 +206,10 @@ async function pressClose(sourceFailed: boolean) {
 }
 
 test("the close key leaves a source that never started without promising a saved spot", async () => {
-  assert.deepEqual(await pressClose(false), { left: 0, asked: true });
-  assert.deepEqual(await pressClose(true), { left: 1, asked: false });
+  assert.deepEqual(await pressClose(null), { left: 0, asked: true });
+  assert.deepEqual(await pressClose({}), { left: 1, asked: false });
+});
+
+test("the close key still asks when a stream broke off after starting", async () => {
+  assert.deepEqual(await pressClose({ brokeOff: true }), { left: 0, asked: true });
 });

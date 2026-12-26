@@ -124,9 +124,16 @@ export function createPageHandover(host: HTMLElement) {
     };
     const madeInert = !old.inert;
     old.inert = true;
+    let blocked = !next.hasAttribute("inert");
+    if (blocked) next.setAttribute("inert", "");
     // On the page as well as on its layer: a rule for the layer's children would have the browser
     // style everything in the page anew at each step.
     const step = (state: "waiting" | "shown" | "done") => {
+      if (blocked && state !== "waiting") {
+        blocked = false;
+        // React owns inert again if a second navigation has already parked this layer.
+        if (!next.hasAttribute("data-layer-inactive")) next.removeAttribute("inert");
+      }
       next.setAttribute("data-page-arriving", state);
       for (const part of next.children)
         if (state === "done") part.removeAttribute("data-page-part");

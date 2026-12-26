@@ -1,3 +1,4 @@
+import "./lib/older-engines";
 import "./lib/random-uuid";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

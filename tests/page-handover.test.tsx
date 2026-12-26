@@ -206,12 +206,15 @@ test("a page that waits is not seen, nor what comes in its place meanwhile", () 
     const home = text("Home");
     await show("home", { home });
     await show("shows", { home, shows: <Late /> });
+    const arriving = document.getElementById("shows")!;
+    assert.equal(arriving.hasAttribute("inert"), true);
     assert.deepEqual(hidden(), [true]);
     await act(() => arrive());
     assert.equal(document.querySelectorAll("#shows > main").length, 1);
     assert.deepEqual(hidden(), [true]);
     await wait(500);
     assert.deepEqual(hidden(), [false]);
+    assert.equal(arriving.hasAttribute("inert"), false);
     assert.equal(document.querySelectorAll("[data-page-part]").length, 0);
   }));
 

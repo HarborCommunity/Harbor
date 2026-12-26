@@ -10,7 +10,10 @@ const person = (id: number) => ({
   known_for: [{ id: 1, title: "Film", media_type: "movie", vote_count: 500 }],
 });
 
-const ranking = (up: (page: number, turn: number) => boolean, look: (open: any) => Promise<void>) =>
+const ranking = (
+  up: (page: number, turn: number) => boolean | number,
+  look: (open: any) => Promise<void>,
+) =>
   withDomPage(async ({ render, act, window }) => {
     const timers: [() => void, number][] = [];
     Object.assign(window, {
@@ -23,7 +26,9 @@ const ranking = (up: (page: number, turn: number) => boolean, look: (open: any) 
         safeFetch: async (url: string) => {
           const page = Number(url.split("page=")[1]);
           asked[page] += 1;
-          return up(page, asked[page]) ? json({ results: [person(page)] }) : down();
+          const answer = up(page, asked[page]);
+          if (typeof answer === "number") return down(answer);
+          return answer ? json({ results: [person(page)] }) : down();
         },
       },
       "./settings": { useSettings: () => ({ settings: { tmdbKey: "key" } }) },
@@ -67,12 +72,20 @@ test("the ranks of people come by themselves after a failure", () =>
     },
   ));
 
+for (const status of [401, 403])
+  test(`rankings stop retrying after a ${status}`, () =>
+    ranking(
+      (page) => (page === 2 ? status : true),
+      async ({ timers }) => assert.equal(timers.length, 0),
+    ));
+
 test("a page that is missing does not move the others up", () =>
   ranking(
     (page, turn) => page !== 2 || turn > 1,
-    async ({ shown, wait }) => {
+    async ({ shown, wait, asked }) => {
       assert.deepEqual(shown.ranks, [1, undefined, undefined]);
       await wait();
+      assert.deepEqual(asked.slice(1), [1, 2, 1, 1, 1]);
       assert.deepEqual(shown.ranks, [1, 2, 3]);
     },
   ));

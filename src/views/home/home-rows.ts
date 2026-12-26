@@ -77,17 +77,34 @@ export function buildTmdbSpecs(settings: Settings): RowSpec[] {
   ];
 }
 
-export async function buildTmdbRows(settings: Settings) {
+// Within one Home build, null means the first answer was empty. A second empty answer stands.
+type Answers = Map<string, Meta[] | null>;
+
+function rowRequests(answers: Answers) {
+  const counts = { failed: 0, missing: 0 };
+  const load = async (key: string, fetch: () => Promise<Meta[]>) => {
+    const previous = answers.get(key);
+    if (previous) return previous;
+    try {
+      const metas = await fetch();
+      if (!metas.length && previous === undefined) {
+        counts.missing += 1;
+        answers.set(key, null);
+      } else answers.set(key, metas);
+      return metas;
+    } catch {
+      counts.failed += 1;
+      counts.missing += 1;
+      return [];
+    }
+  };
+  return { load, counts };
+}
+
+export async function buildTmdbRows(settings: Settings, answers: Answers = new Map()) {
   const specs = buildTmdbSpecs(settings);
-  let failed = 0;
-  const firstPages = await Promise.all(
-    specs.map((s) =>
-      s.fetcher(1).catch(() => {
-        failed += 1;
-        return [] as Meta[];
-      }),
-    ),
-  );
+  const { load, counts } = rowRequests(answers);
+  const firstPages = await Promise.all(specs.map((s) => load(s.key, () => s.fetcher(1))));
   const rows: HomeRow[] = specs
     .map((spec, i) => ({
       key: spec.key,
@@ -110,16 +127,13 @@ export async function buildTmdbRows(settings: Settings) {
   const byKey = (k: string) => rows.find((r) => r.key === k)?.metas ?? [];
   const hero = heroRows.map((k) => byKey(k)[0]).filter(Boolean) as Meta[];
   // An empty row is also what a TMDB outage looks like, since most of its calls do not reject.
-  return { rows, hero, heroRows, failed, missing: specs.length - rows.length };
+  return { rows, hero, heroRows, ...counts };
 }
 
-export async function buildCinemetaRows() {
-  let failed = 0;
-  const guard = (p: Promise<Meta[]>): Promise<Meta[]> =>
-    p.catch(() => {
-      failed += 1;
-      return [] as Meta[];
-    });
+export async function buildCinemetaRows(answers: Answers = new Map()) {
+  const { load, counts } = rowRequests(answers);
+  const catalog = (type: "movie" | "series", genre = "") =>
+    load(`${type}:${genre}`, () => loadTopCatalog(type, genre));
   const [
     movies,
     series,
@@ -139,23 +153,23 @@ export async function buildCinemetaRows() {
     sComedy,
     sCrime,
   ] = await Promise.all([
-    guard(loadTopCatalog("movie")),
-    guard(loadTopCatalog("series")),
-    guard(loadTopCatalog("movie", "Drama")),
-    guard(loadTopCatalog("movie", "Comedy")),
-    guard(loadTopCatalog("movie", "Action")),
-    guard(loadTopCatalog("movie", "Sci-Fi")),
-    guard(loadTopCatalog("movie", "Thriller")),
-    guard(loadTopCatalog("movie", "Animation")),
-    guard(loadTopCatalog("movie", "Horror")),
-    guard(loadTopCatalog("movie", "Romance")),
-    guard(loadTopCatalog("movie", "Adventure")),
-    guard(loadTopCatalog("movie", "Documentary")),
-    guard(loadTopCatalog("movie", "Mystery")),
-    guard(loadTopCatalog("movie", "Fantasy")),
-    guard(loadTopCatalog("series", "Drama")),
-    guard(loadTopCatalog("series", "Comedy")),
-    guard(loadTopCatalog("series", "Crime")),
+    catalog("movie"),
+    catalog("series"),
+    catalog("movie", "Drama"),
+    catalog("movie", "Comedy"),
+    catalog("movie", "Action"),
+    catalog("movie", "Sci-Fi"),
+    catalog("movie", "Thriller"),
+    catalog("movie", "Animation"),
+    catalog("movie", "Horror"),
+    catalog("movie", "Romance"),
+    catalog("movie", "Adventure"),
+    catalog("movie", "Documentary"),
+    catalog("movie", "Mystery"),
+    catalog("movie", "Fantasy"),
+    catalog("series", "Drama"),
+    catalog("series", "Comedy"),
+    catalog("series", "Crime"),
   ]);
   const make = (key: string, type: "movie" | "series", name: string, metas: Meta[]): HomeRow => ({
     key,
@@ -197,8 +211,8 @@ export async function buildCinemetaRows() {
   const hero = [movies[0], series[0], mDrama[0], mComedy[0], mAction[0], mScifi[0]].filter(
     Boolean,
   ) as Meta[];
-  const missing = addonOnlyMetadata() ? 0 : made.length - rows.length;
-  return { rows, hero, heroRows, failed, missing };
+  if (addonOnlyMetadata()) counts.missing = 0;
+  return { rows, hero, heroRows, ...counts };
 }
 
 export async function buildAnimeHomeRows(): Promise<HomeRow[]> {

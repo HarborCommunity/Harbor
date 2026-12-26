@@ -70,11 +70,7 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"])
 html[data-theme-card="harbor"]:not([data-big-picture="true"]):not([data-input-modality="keys"])
   aside[data-harbor-menu="hidden"]:hover,
 html[data-theme-card="harbor"]:not([data-big-picture="true"]):not([data-input-modality="pointer"])
-  aside[data-harbor-menu="hidden"]:has(:focus-visible),
-html[data-theme-card="harbor"]:not([data-big-picture="true"])
-  aside[data-harbor-menu="hidden"]:has([aria-expanded="true"]),
-html[data-theme-card="harbor"]:not([data-big-picture="true"])
-  aside[data-harbor-menu="hidden"]:has([data-harbor-menu-hold]),
+  aside[data-harbor-menu="hidden"]:focus-within,
 html[data-theme-card="harbor"]:not([data-big-picture="true"])
   aside[data-harbor-menu="hidden"][data-harbor-menu-hold],
 html[data-theme-card="harbor"]:not([data-big-picture="true"])
@@ -107,6 +103,18 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"])
 html[data-theme-card="harbor"]:not([data-big-picture="true"])[dir="rtl"]
   aside[data-harbor-menu="hidden"]::after {
   background-image: linear-gradient(to left, #000000b8, #00000000);
+}
+
+/* Minifiers merge adjacent rules. Older TVs discard the whole list on :has(). */
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  aside[data-harbor-menu="hidden"]:has([aria-expanded="true"]),
+html[data-theme-card="harbor"]:not([data-big-picture="true"])
+  aside[data-harbor-menu="hidden"]:has([data-harbor-menu-hold]) {
+  --harbor-menu-wait: var(--harbor-menu-wait-open);
+  --harbor-menu-shut: 0;
+  --harbor-menu-edge: hidden;
+  --harbor-menu-unseen: 0s;
+  transform: none;
 }
 
 /*

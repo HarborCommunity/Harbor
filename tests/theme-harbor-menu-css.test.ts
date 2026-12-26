@@ -200,12 +200,18 @@ test("the mouse opens it too, and there is no other way", () => {
       declarations(rule.body).some((d) => d.name === "transform" && d.value === "none") &&
       rule.selectors.every((s) => /aside\[data-harbor-menu="hidden"\]\S*$/.test(s)),
   );
-  assert.equal(opened.length, 1);
+  assert.equal(opened.length, 2);
+  assert.ok(all.indexOf(opened[1]) > all.indexOf(opened[0]) + 1, "minifiers merge neighbours");
+  for (const rule of opened) {
+    const modern = rule.selectors[0].includes(":has(");
+    assert.ok(rule.selectors.every((s) => s.includes(":has(") === modern));
+  }
+  assert.deepEqual(declarations(opened[0].body), declarations(opened[1].body));
   assert.deepEqual(
-    [...opened[0].selectors].sort(),
+    opened.flatMap((rule) => rule.selectors).sort(),
     [
       `${ROOT}:not([data-input-modality="keys"]) ${HIDDEN}:hover`,
-      `${ROOT}:not([data-input-modality="pointer"]) ${HIDDEN}:has(:focus-visible)`,
+      `${ROOT}:not([data-input-modality="pointer"]) ${HIDDEN}:focus-within`,
       `${ROOT} ${HIDDEN}:has([aria-expanded="true"])`,
       `${ROOT} ${HIDDEN}:has([data-harbor-menu-hold])`,
       `${ROOT} ${HIDDEN}[data-harbor-menu-hold]`,
@@ -225,6 +231,7 @@ test("three times are written once and everything that waits is worked out from 
   assert.deepEqual(time("--harbor-menu-wait"), [
     "var(--harbor-menu-wait-close)",
     "var(--harbor-menu-wait-open)",
+    "var(--harbor-menu-wait-open)",
   ]);
   const [panel] = valuesOf("transition", (s) => s === `${ALWAYS} ${HIDDEN}`);
   assert.ok(
@@ -243,7 +250,7 @@ test("the edge zone goes and comes back only after the panel has stopped", () =>
   assert.deepEqual(valuesOf("visibility", isEdge), ["var(--harbor-menu-edge, inherit)"]);
   assert.deepEqual(
     valuesOf("--harbor-menu-edge", () => true),
-    ["hidden"],
+    ["hidden", "hidden"],
   );
   // Nothing here may give the mouse back to a zone the panel itself has given up.
   assert.deepEqual(valuesOf("pointer-events", isEdge), []);

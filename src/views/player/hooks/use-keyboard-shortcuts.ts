@@ -31,6 +31,7 @@ import { fmtTime } from "@/components/player/transport/transport-utils";
 import { useT } from "@/lib/i18n";
 import { flashJumpMarks, jumpTargets } from "@/lib/player/jump-marks";
 import { subtitleTrackLanguageLabel } from "@/lib/subtitles/track-label";
+import type { SourceError } from "./use-auto-retry";
 
 type InputConfBinding = {
   key: string;
@@ -213,8 +214,7 @@ export function useKeyboardShortcuts(params: {
   drawMode: boolean;
   setDrawMode: (v: boolean) => void;
   closePlayer: () => void;
-  /** The source never started, so leaving has no spot to save and asks nothing. */
-  sourceFailed?: boolean;
+  sourceError?: SourceError | null;
   returnToPreview?: () => void;
   playPauseToggle: () => void;
   seekStep: (delta: number) => void;
@@ -273,7 +273,7 @@ export function useKeyboardShortcuts(params: {
     drawMode,
     setDrawMode,
     closePlayer,
-    sourceFailed,
+    sourceError,
     returnToPreview,
     playPauseToggle,
     seekStep,
@@ -502,6 +502,9 @@ export function useKeyboardShortcuts(params: {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!e.key.startsWith("Media") && !isPlayerHotkeyTarget(e)) return;
+      const match = createHotkeyMatcher(e, overrides, "Player");
+      // Even a remapped close key must leave native button activation to the dialog.
+      if (sourceError && (e.key === "Enter" || e.key === " " || !match("playerClose"))) return;
       if (isPlayerInteractionLocked()) {
         if (e.cancelable) e.preventDefault();
         return;
@@ -548,7 +551,6 @@ export function useKeyboardShortcuts(params: {
         }
       }
 
-      const match = createHotkeyMatcher(e, overrides, "Player");
       // The panel is modal even when focus has drifted out of it: only the two
       // bindings that dismiss it reach the player while it is open.
       if (showShortcuts) {
@@ -559,7 +561,7 @@ export function useKeyboardShortcuts(params: {
         return;
       }
 
-      if (bridgeRef.current?.capabilities().engine === "mpv") {
+      if (!sourceError && bridgeRef.current?.capabilities().engine === "mpv") {
         const mpvKey = eventToMpvKey(e);
         const matchedBinding =
           inputConfMapRef.current.get(mpvKey) ?? scriptBindingsRef.current.get(mpvKey);
@@ -675,7 +677,7 @@ export function useKeyboardShortcuts(params: {
             await exitAnyFullscreen();
             return;
           }
-          if (settings.playerConfirmLeave && !sourceFailed) {
+          if (settings.playerConfirmLeave && (!sourceError || sourceError.brokeOff)) {
             openLeaveConfirm((remember) => {
               if (remember) update({ playerConfirmLeave: false });
               closePlayer();
@@ -1081,6 +1083,7 @@ export function useKeyboardShortcuts(params: {
     };
     const onKeyUp = (e: KeyboardEvent) => {
       const h = holdRef.current;
+      if (sourceError) return;
       if (isPlayerInteractionLocked()) {
         if (e.cancelable) e.preventDefault();
         if (h.key != null && e.key === h.key) releaseHold();
@@ -1108,6 +1111,7 @@ export function useKeyboardShortcuts(params: {
         return true;
       });
     };
+    if (sourceError) onBlur();
     window.addEventListener("keydown", onKey);
     window.addEventListener("keyup", onKeyUp);
     window.addEventListener("blur", onBlur);
@@ -1175,7 +1179,7 @@ export function useKeyboardShortcuts(params: {
     onLoopClear,
     settings.playerEscExitsFullscreen,
     settings.playerConfirmLeave,
-    sourceFailed,
+    sourceError,
     settings.playerVolumeSfx,
     settings.playerHdrToSdr,
     settings.playerRtxHdr,

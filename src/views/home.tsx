@@ -391,31 +391,34 @@ const HomeContent = memo(function HomeContent({
 
   useEffect(() => subscribeInstalledAddons(() => setAddonsTick((t) => t + 1)), []);
 
-  const buildRetryRef = useRef(0);
   const builtTickRef = useRef(buildTick);
   const rebuildIfEmpty = useCallback(() => {
     if (rowsRef.current.length > 0) return;
-    buildRetryRef.current = 0;
     setBuildTick((n) => n + 1);
   }, []);
   useEffect(() => {
     let cancelled = false;
     let retryTimer: number | null = null;
+    let cancelPause: (() => void) | undefined;
+    let rebuilds = 0;
+    const answers = new Map<string, Meta[] | null>();
+    let finishedAddons: AddonRow[] | undefined;
     // While Home tries again by itself, what it says stays. Another account or source loads anew.
     if (builtTickRef.current === buildTick) setAsked("waiting");
     builtTickRef.current = buildTick;
-    (async () => {
+    const build = async () => {
       startupMarkOnce("home.build-start");
       const isClassic = settings.homeMode === "classic";
 
       let source: () => Promise<BuiltRows> = isClassic
         ? async () => NO_ROWS
         : settings.tmdbKey
-          ? () => buildTmdbRows(settings)
-          : buildCinemetaRows;
+          ? () => buildTmdbRows(settings, answers)
+          : () => buildCinemetaRows(answers);
       let built = await source().catch(() => FAILED_ROWS);
-      if (!isClassic && built.rows.length === 0) {
-        source = buildCinemetaRows;
+      if (cancelled) return;
+      if (!isClassic && settings.tmdbKey && built.rows.length === 0) {
+        source = () => buildCinemetaRows(answers);
         built = await source().catch(() => FAILED_ROWS);
       }
       if (cancelled) return;
@@ -450,9 +453,11 @@ const HomeContent = memo(function HomeContent({
         }
       }
 
+      if (cancelled) return;
       const dedupRows = isClassic ? false : !settings.homeShowAllAddonRows;
       let unanswered = 0;
       const withAddons = async (own: HomeRow[]) => {
+        if (finishedAddons) return mergeRows(own, finishedAddons, { dedup: dedupRows });
         const addons = await loadAddonRows(authKey, {
           dedup: dedupRows,
           onFailed: (n) => {
@@ -478,6 +483,7 @@ const HomeContent = memo(function HomeContent({
         const usable = isClassic
           ? classicFiltered
           : addons.filter((a) => !isAnimeRow(a) && !isStreamingServiceRow(a.name));
+        if (!unanswered) finishedAddons = usable;
         return mergeRows(own, usable, { dedup: dedupRows });
       };
       const nextRows = await withAddons(built.rows);
@@ -487,12 +493,8 @@ const HomeContent = memo(function HomeContent({
       commitRows(nextRows);
       startTransition(() => setAsked(nothing ? "failed" : "came"));
       const halfMissing = nextRows.length === 0 || ownMissing;
-      if (!degraded || !halfMissing) {
-        buildRetryRef.current = 0;
-      } else if (buildRetryRef.current < REBUILD_AFTER_MS.length) {
-        const pause = REBUILD_AFTER_MS[buildRetryRef.current];
-        buildRetryRef.current += 1;
-        retryTimer = window.setTimeout(() => setBuildTick((n) => n + 1), pause);
+      if (degraded && halfMissing && rebuilds < REBUILD_AFTER_MS.length) {
+        retryTimer = window.setTimeout(run, REBUILD_AFTER_MS[rebuilds++]);
       }
 
       if (authKey) {
@@ -506,24 +508,32 @@ const HomeContent = memo(function HomeContent({
       for (const pause of PAUSES_MS) {
         const ownWhole = own.failed === 0 && own.missing === 0;
         if (ownWhole && unanswered === 0) return;
-        await new Promise((done) => {
+        await new Promise<void>((done) => {
+          cancelPause = done;
           retryTimer = window.setTimeout(done, pause);
         });
+        if (cancelled) return;
         if (!ownWhole) {
           const again = await source().catch(() => FAILED_ROWS);
-          own = { ...again, rows: addMissingRows(own.rows, again.rows) };
+          if (cancelled) return;
+          own = again;
         }
         const late = await withAddons(own.rows);
         if (cancelled) return;
         startTransition(() => setRows((prev) => addMissingRows(prev, late)));
       }
-    })().catch((error) => {
-      console.error(error);
-      if (!cancelled) setAsked("failed");
-    });
+    };
+    const run = () => {
+      void build().catch((error) => {
+        console.error(error);
+        if (!cancelled) setAsked("failed");
+      });
+    };
+    run();
     return () => {
       cancelled = true;
       if (retryTimer != null) window.clearTimeout(retryTimer);
+      cancelPause?.();
     };
   }, [
     authKey,

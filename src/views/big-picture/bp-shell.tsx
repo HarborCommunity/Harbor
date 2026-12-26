@@ -227,17 +227,16 @@ const AnimeRoute = memo(function AnimeRoute({
 function BigPictureBody({ state }: { state: ReturnType<typeof useBigPicture> }) {
   const t = useT();
   const { active, stack } = state;
-  const { picker, player, exitPlayback } = useView();
-  // The standalone shell has no Standard interface to draw the source list the
-  // player goes back to when a source is cancelled or fails, so it shows its own.
-  const ownPicker = bpTvShell() ? picker : null;
+  const { picker, player, exitPlayback, stackKinds } = useView();
+  const playbackOpen = playbackCoversBigPicture({ player: !!player, picker, stackKinds });
+  const ownPicker = playbackOpen ? null : picker;
   const route = stack[stack.length - 1] ?? { kind: "home" as const };
   const rootRef = useRef<HTMLDivElement | null>(null);
   const kid = useActiveKid();
   const chrome = bigPictureChromeState({
     active,
     kidProfileActive: kid !== null,
-    playbackOpen: playbackCoversBigPicture({ player: !!player, picker: !!picker }),
+    playbackOpen,
   });
   const playing = chrome.hidden;
   const [quickOpen, setQuickOpen] = useState(false);

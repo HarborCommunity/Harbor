@@ -158,6 +158,33 @@ test("leaving a party for Live TV starts on staying, and a held Enter does not l
   }
 });
 
+test("Tab wraps both ways inside the Live TV question", async () => {
+  const view = await openWindow((close) => (
+    <LeaveForLive name="News" onLeave={none} onStay={close} />
+  ));
+  try {
+    const [stay, leave] = over().querySelectorAll("button:not([data-tv-modal-close])");
+    const tab = async (shiftKey: boolean, expected: Element) => {
+      const key = new KeyboardEvent("keydown", {
+        key: "Tab",
+        shiftKey,
+        bubbles: true,
+        cancelable: true,
+      });
+      await act(() => document.activeElement!.dispatchEvent(key));
+      assert.equal(key.defaultPrevented, true);
+      assert.equal(document.activeElement, expected);
+    };
+    assert.equal(document.activeElement, stay);
+    await tab(true, leave);
+    await tab(false, stay);
+    view.opener.focus();
+    await tab(false, stay);
+  } finally {
+    await view.unmount();
+  }
+});
+
 test("Enter still answers the question about Live TV for somebody with a mouse", async () => {
   let leaves = 0;
   const view = await openWindow((close) => (

@@ -99,6 +99,18 @@ function keyboard(
   return { press, shown };
 }
 
+test("the failure dialog keeps button activation and silences player bindings", () => {
+  for (const brokeOff of [true, false]) {
+    const unexpected = () => assert.fail("the player took a key from the dialog");
+    const keys = keyboard(
+      { sourceError: { brokeOff }, toggleFullscreen: unexpected, setShowShortcuts: unexpected },
+      { hotkeys: { playerFullscreen: "Enter", playerShortcuts: "k" } },
+    );
+    for (const key of ["Enter", " ", "k", "ArrowRight"])
+      keys.press(key, { preventDefault: unexpected });
+  }
+});
+
 test("subtitle keys name the track they reached, or Off", () => {
   const order = [{ lang: "English" }, null];
   const k = keyboard({ cycleSubtitles: () => order.shift() });

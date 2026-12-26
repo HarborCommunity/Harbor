@@ -156,8 +156,8 @@ export function useBpCatalog(): BpCatalog {
     const started = Date.now();
     let alive = true;
     let live = !!held;
-    let drawn = !!held || built.rows.length > 0;
-    setLoading(!drawn);
+    let snapshot = home?.own && !held ? general(home) : null;
+    setLoading(!held && !snapshot);
 
     // Last session's shelves, drawn while this session's are still in flight.
     // A television kills the process between sessions, so the module cache
@@ -165,8 +165,9 @@ export function useBpCatalog(): BpCatalog {
     // watch an empty screen for twenty seconds. Never allowed to land on top
     // of a live build that already finished.
     void bpHomeCacheLoad(key).then((snap) => {
-      if (!alive || live || drawn || !snap) return;
-      drawn = true;
+      if (!alive || live || snapshot || !snap) return;
+      snapshot = snap;
+      setFailed(false);
       setHome(ofLastTime(snap));
       setLoading(false);
     });
@@ -234,11 +235,17 @@ export function useBpCatalog(): BpCatalog {
         const usable = classic
           ? (addons ?? [])
           : (addons ?? []).filter((a) => !isAnimeRow(a) && !isStreamingServiceRow(a.name));
+        // The snapshot may have arrived while the add-ons were loading. Keep it off the live cache.
+        if (!own.length && snapshot) {
+          const rows = mergeRows(snapshot.rows, usable, { dedup });
+          setHome({ rows, hero: snapshot.hero, own: snapshot.rows.length, who });
+          return;
+        }
         const rows = mergeRows(own, usable, { dedup });
         setFailed(rows.length === 0);
         setLoading(false);
         if (own.length > 0) keep(rows, whole);
-        else if (!drawn && usable.length > 0) {
+        else if (usable.length > 0) {
           live = true;
           setHome(homeWith(rows));
         }
