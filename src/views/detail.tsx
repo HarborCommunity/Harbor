@@ -1801,13 +1801,10 @@ function DetailContent({
     }, 12000);
     return () => window.clearInterval(id);
   }, [carouselOn, backdropPool.length]);
-  const backdrop =
-    seasonArt?.background ||
-    (carouselOn
-      ? backdropPool[backdropIdx] || primaryBackdrop
-      : isAnime
-        ? primaryBackdrop
-        : backdropPool[0] || primaryBackdrop);
+  const backdrop = carouselOn
+    ? (backdropPool[backdropIdx] ?? backdropPool[0])
+    : seasonArt?.background || (isAnime ? primaryBackdrop : backdropPool[0] || primaryBackdrop);
+  const streamBackdrop = seasonArt?.background || backdrop;
   const stableLogo = useStableAsset(
     isAnime ? [ownLogo, detail?.logo] : [detail?.logo, meta.logo],
     meta.id,
@@ -2104,7 +2101,7 @@ function DetailContent({
       // provider's own word is the one that decides.
       type: capstanMeta ? capstanMeta.kind : meta.type,
       logo,
-      background: backdrop,
+      background: streamBackdrop,
       seasonPosters: detailSeasonPosters ?? meta.seasonPosters,
       originalLanguage: detail?.originalLanguage || meta.originalLanguage,
       releaseDate: detail?.releaseDate ?? meta.releaseDate,
@@ -2117,7 +2114,7 @@ function DetailContent({
       title,
       capstanMeta?.kind,
       logo,
-      backdrop,
+      streamBackdrop,
       detail?.releaseDate,
       detail?.year,
       detail?.originalTitle,
@@ -2963,26 +2960,23 @@ function DetailContent({
               className="absolute inset-0 h-full w-full scale-110 object-cover opacity-50 blur-2xl"
             />
           )}
-          {carouselOn ? (
-            backdropPool.map((b, i) => (
-              <img
-                key={b}
-                src={b}
-                alt=""
-                decoding="async"
-                fetchPriority={i === 0 ? "high" : "low"}
-                loading={i < 3 ? "eager" : "lazy"}
-                className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-[1200ms] ${i === backdropIdx ? "opacity-100" : "opacity-0"}`}
-              />
-            ))
-          ) : backdrop ? (
+          {backdrop ? (
             <HeroBackdrop
               url={backdrop}
               fallbacks={backdropPool}
               fullQuality={settings.heroFullQuality}
+              cycling={carouselOn}
             />
           ) : (
             <div className="absolute inset-0 animate-pulse bg-white/[0.02]" />
+          )}
+          {carouselOn && (
+            <img
+              src={backdropPool[(backdropIdx + 1) % backdropPool.length]}
+              alt=""
+              fetchPriority="low"
+              className="hidden"
+            />
           )}
           {!playerOpen && settings.detailTrailerAutoplay && trailerCandidate && (
             <DetailHeroTrailer candidateIds={trailerCandidates} paused={backgroundTrailerPaused} />
