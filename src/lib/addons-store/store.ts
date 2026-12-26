@@ -71,6 +71,7 @@ export function useAddonsCatalog(adultsAllowed: boolean): {
         (isNuvio || nuvioAddonMode === "combined") && isNuvioSignedIn()
           ? await fetchNuvioAddons().catch(() => [] as Addon[])
           : [];
+      if (cancelled) return;
 
       if (answer && (!isNuvio || nuvioAddonMode === "combined")) {
         recordStremioAddons(answer);
@@ -112,7 +113,6 @@ export function useAddonsCatalog(adultsAllowed: boolean): {
       for (const a of nuvio) addRow(a, "nuvio-user");
       for (const a of local) addRow(a, "harbor-local");
       const installedRows = rows.filter((r) => !ALWAYS_HIDDEN_IDS.has(r.manifest?.id ?? ""));
-      if (cancelled) return;
 
       const map = new Map<string, ResolvedAddon>();
 
