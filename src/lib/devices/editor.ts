@@ -19,7 +19,7 @@ function decode(defaults: Settings, raw: unknown) {
 
 export type EditorState = {
   settings: Settings;
-  update: (patch: Partial<Settings>) => void;
+  update: (patch: Partial<Settings>) => boolean;
   saving: boolean;
 };
 
@@ -63,21 +63,22 @@ export function editPreferences(
       fail();
     }
   }
-  function update(patch: Partial<Settings>) {
-    if (!attached || !current) return;
+  function update(patch: Partial<Settings>): boolean {
+    if (!attached || !current) return false;
     const before = readPreferences(current.settings);
     const after = readPreferences({ ...current.settings, ...patch });
     for (const [key, value] of Object.entries(after)) {
       if (before[key] === value) continue;
       if (!current.supported.has(key)) {
         fail();
-        return;
+        return false;
       }
       pending.set(key, value);
       current.settings = { ...current.settings, ...preferencePatch(current.settings, key, value) };
     }
     if (saving) publish();
     else if (pending.size) void flush();
+    return true;
   }
   void peer
     .request("preferences")

@@ -228,7 +228,7 @@ export function useAnime4k(
 
   // A menu choice applies to the title being watched; the next title starts from
   // the configured default instead of inheriting the last selection.
-  useEffect(() => () => update({ playerAnime4kOverride: "auto" }), [update]);
+  useEffect(() => () => void update({ playerAnime4kOverride: "auto" }), [update]);
 
   const setMode = (c: string) => {
     update({ playerAnime4kOverride: c });

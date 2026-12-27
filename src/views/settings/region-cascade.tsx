@@ -17,19 +17,19 @@ function prepend(value: string, list: string[]): string[] {
 }
 
 export function applyLocaleCascade(
-  update: (patch: Partial<Settings>) => void,
+  update: (patch: Partial<Settings>) => boolean,
   next: LocaleProfile,
   current: Pick<Settings, "preferredLanguages" | "preferredSubLangs" | "preferredAudioLangs">,
 ): void {
   const uiLanguage = normalizeLanguage(next.uiLanguage);
-  setUiLanguage(uiLanguage);
-  update({
+  const accepted = update({
     uiLanguage,
     tmdbLanguage: next.tmdbLanguage,
     preferredLanguages: prepend(next.audioLanguage, current.preferredLanguages),
     preferredSubLangs: prepend(next.subtitleLanguage, current.preferredSubLangs),
     preferredAudioLangs: prepend(next.audioLanguage, current.preferredAudioLangs),
   });
+  if (accepted) setUiLanguage(uiLanguage);
 }
 
 export function regionFromNavigator(): string | null {
@@ -70,7 +70,7 @@ export function RegionField() {
   const [pending, setPending] = useState<{ code: string; next: LocaleProfile } | null>(null);
 
   const onChange = (code: string) => {
-    update({ region: code });
+    if (!update({ region: code })) return;
     const next = localeForRegion(code);
     if (next.uiLanguage === "en") return;
     setPending({ code, next });

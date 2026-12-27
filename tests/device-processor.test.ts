@@ -445,7 +445,7 @@ test("A busy first processor falls back to the next paired host with the same pi
         version: "1",
         pairedAt: Date.now(),
       });
-    bindDeviceSettings({ ...settings, mpvBufferSize: "medium" }, () => {});
+    bindDeviceSettings({ ...settings, mpvBufferSize: "medium" }, () => true);
     const active = new Promise<void>((resolve, reject) => {
       const timeout = setTimeout(() => reject(Error("no peers")), 2000);
       off = subscribeDevices(() => {

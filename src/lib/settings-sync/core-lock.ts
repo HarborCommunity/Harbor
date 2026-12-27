@@ -57,9 +57,7 @@ export function computerDecides(settings: Pick<Settings, "coreFromComputer">): b
   );
 }
 
-/** The part of a change the phone may still make itself. */
-export function withoutCore(patch: Partial<Settings>): Partial<Settings> {
-  return Object.fromEntries(
-    Object.entries(patch).filter(([key]) => !CORE_SETTINGS.includes(key as keyof Settings)),
-  );
+/** A change with any core setting in it. Its parts belong together, so none of it is made alone. */
+export function touchesCore(patch: Partial<Settings>): boolean {
+  return CORE_SETTINGS.some((key) => key in patch);
 }

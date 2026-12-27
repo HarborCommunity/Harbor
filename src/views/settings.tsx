@@ -390,7 +390,7 @@ function PairedSettings({ device, visible }: { device: SettingsDevice; visible: 
     <PairedNavigation.Provider value={true}>
       <SettingsEditorProvider
         settings={editor?.settings ?? DEFAULT}
-        update={editor?.update ?? (() => {})}
+        update={editor?.update ?? (() => false)}
       >
         <SettingsScreen
           visible={visible}

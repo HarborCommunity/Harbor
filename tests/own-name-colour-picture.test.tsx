@@ -240,7 +240,7 @@ test("who has no name yet becomes a guest, not the one who was here last", async
 function Party() {
   const { update } = useSettings();
   const { displayName } = useTogether();
-  useEffect(() => update({ togetherRelayUrl: "wss://relay.test" }), [update]);
+  useEffect(() => void update({ togetherRelayUrl: "wss://relay.test" }), [update]);
   return (
     <>
       <ProfileIdentitySync />

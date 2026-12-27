@@ -39,7 +39,7 @@ async function film(
     const { update } = useSettings();
     const [plays, set] = useState(false);
     setPlays = set;
-    useEffect(() => update({ pipBehavior }), [update]);
+    useEffect(() => void update({ pipBehavior }), [update]);
     useWholeWindow(!plays || isDocked);
     return plays ? <Film /> : null;
   };

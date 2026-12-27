@@ -293,7 +293,7 @@ export function HomeTab({ paired = false }: { paired?: boolean } = {}) {
               )}
               value={settings.cwSources.trakt}
               onChange={(v) => {
-                update({ cwSources: { ...settings.cwSources, trakt: v } });
+                if (!update({ cwSources: { ...settings.cwSources, trakt: v } })) return;
                 setExternalCwSources({
                   trakt: v,
                   simkl: settings.cwSources.simkl,
@@ -317,7 +317,7 @@ export function HomeTab({ paired = false }: { paired?: boolean } = {}) {
               )}
               value={settings.cwSources.simkl}
               onChange={(v) => {
-                update({ cwSources: { ...settings.cwSources, simkl: v } });
+                if (!update({ cwSources: { ...settings.cwSources, simkl: v } })) return;
                 setExternalCwSources({
                   trakt: settings.cwSources.trakt,
                   simkl: v,
@@ -340,7 +340,7 @@ export function HomeTab({ paired = false }: { paired?: boolean } = {}) {
               )}
               value={settings.cwSources.publicmetadb}
               onChange={(v) => {
-                update({ cwSources: { ...settings.cwSources, publicmetadb: v } });
+                if (!update({ cwSources: { ...settings.cwSources, publicmetadb: v } })) return;
                 setExternalCwSources({
                   trakt: settings.cwSources.trakt,
                   simkl: settings.cwSources.simkl,

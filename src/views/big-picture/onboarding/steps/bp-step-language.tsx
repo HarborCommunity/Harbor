@@ -38,8 +38,7 @@ export function BpStepLanguage() {
 
   const pick = (code: UiLanguage) => {
     SFX.click();
-    setUiLanguage(code);
-    update({ uiLanguage: code });
+    if (update({ uiLanguage: code })) setUiLanguage(code);
     advanceBpOnboardRing();
   };
 
