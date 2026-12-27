@@ -11,8 +11,10 @@ export function ApplyToAllDialog({
   open,
   onClose,
   onApply,
+  computers = false,
 }: {
   open: boolean;
+  computers?: boolean;
   onClose: () => void;
   onApply: () => void;
 }) {
@@ -21,20 +23,24 @@ export function ApplyToAllDialog({
     <SettingsModal
       open={open}
       onClose={onClose}
-      title={t("Apply to all devices?")}
+      title={t(computers ? "sync.toComputersTitle" : "Apply to all devices?")}
       actions={
         <>
           <ModalButton ghost onClick={onClose}>
             {t("Cancel")}
           </ModalButton>
-          <ModalButton onClick={onApply}>{t("Apply to all devices")}</ModalButton>
+          <ModalButton onClick={onApply}>
+            {t(computers ? "sync.toComputers" : "Apply to all devices")}
+          </ModalButton>
         </>
       }
     >
       <p className={ROW_DESC}>
-        {t(
-          "Your other computers, phones and TVs take over these settings from this device. You can undo this under Account, Sync.",
-        )}
+        {computers
+          ? t("sync.toComputersBody")
+          : t(
+              "Your other computers, phones and TVs take over these settings from this device. You can undo this under Account, Sync.",
+            )}
       </p>
     </SettingsModal>
   );
@@ -109,6 +115,14 @@ export function SyncTab() {
           "Computers, phones and TVs each keep their own theme, layout and player settings.",
         )}
       >
+        {sync.coreFromComputer !== null && (
+          <ToggleRow
+            label={t("sync.coreTitle")}
+            sub={t("sync.coreHint")}
+            value={sync.coreFromComputer}
+            onChange={sync.setCoreFromComputer}
+          />
+        )}
         <SettingRow
           label={t("Apply to all devices")}
           desc={t("Gives your other computers, phones and TVs all settings of this device.")}

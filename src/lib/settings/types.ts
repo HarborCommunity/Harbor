@@ -233,6 +233,7 @@ export type Settings = {
   serveWebUi: boolean;
   remoteControlEnabled: boolean;
   androidBackground: boolean;
+  coreFromComputer: boolean;
   controllerSupportEnabled: boolean;
   controllerBackgroundInput: boolean;
   controllerDeadzone: number;

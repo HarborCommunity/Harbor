@@ -1,4 +1,15 @@
 const accountSync: Record<string, string> = {
+  "sync.coreTitle": "Kelola pengaturan inti di komputer",
+  "sync.coreHint":
+    "Bahasa, wilayah, spoiler, batas tontonan, dan sinkronisasi pelacak mengikuti komputer Anda. Ponsel ini tetap memakai tema, tata letak, dan pengaturan pemutarnya sendiri.",
+  "sync.coreLocked": "Ini diatur di komputer Anda",
+  "sync.corePage":
+    "Beberapa pengaturan di halaman ini diatur di komputer Anda. Untuk mengubahnya di sini, matikan opsi itu di Akun, Sinkronisasi.",
+  "sync.toComputers": "Terapkan ke komputer",
+  "sync.toComputersTitle": "Terapkan ke komputer Anda?",
+  "sync.toComputersBody":
+    "Komputer Anda akan memakai pengaturan ini dari ponsel ini. Anda dapat mengurungkannya di Akun, Sinkronisasi.",
+  "sync.toComputersDone": "Diterapkan ke komputer Anda",
   "Bring your profiles, sign-ins and API keys to this TV.":
     "Bawa profil, sesi masuk, dan kunci API Anda ke TV ini.",
   "Bringing your things over": "Memindahkan data Anda",

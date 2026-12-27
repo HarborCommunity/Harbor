@@ -1,4 +1,15 @@
 const accountSync: Record<string, string> = {
+  "sync.coreTitle": "Manage core settings on your computer",
+  "sync.coreHint":
+    "Languages, region, spoilers, watched limits and tracker sync follow your computer. This phone keeps its own theme, layout and player settings.",
+  "sync.coreLocked": "This is set on your computer",
+  "sync.corePage":
+    "Some settings on this page are set on your computer. To change them here, turn that off under Account, Sync.",
+  "sync.toComputers": "Apply to computers",
+  "sync.toComputersTitle": "Apply to your computers?",
+  "sync.toComputersBody":
+    "Your computers take over these settings from this phone. You can undo this under Account, Sync.",
+  "sync.toComputersDone": "Applied to your computers",
   "Bring your profiles, sign-ins and API keys to this TV.":
     "Bring your profiles, sign-ins and API keys to this TV.",
   "Bringing your things over": "Bringing your things over",

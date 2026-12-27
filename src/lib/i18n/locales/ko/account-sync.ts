@@ -1,4 +1,15 @@
 const accountSync: Record<string, string> = {
+  "sync.coreTitle": "컴퓨터에서 핵심 설정 관리",
+  "sync.coreHint":
+    "언어, 지역, 스포일러, 시청 기준, 트래커 동기화는 컴퓨터를 따릅니다. 테마, 레이아웃, 플레이어 설정은 이 휴대전화의 것을 유지합니다.",
+  "sync.coreLocked": "컴퓨터에서 설정되는 항목입니다",
+  "sync.corePage":
+    "이 페이지의 일부 설정은 컴퓨터에서 설정됩니다. 여기서 바꾸려면 계정, 동기화에서 이 기능을 끄세요.",
+  "sync.toComputers": "컴퓨터에 적용",
+  "sync.toComputersTitle": "내 컴퓨터에 적용할까요?",
+  "sync.toComputersBody":
+    "컴퓨터가 이 휴대전화의 설정을 가져갑니다. 계정, 동기화에서 실행 취소할 수 있습니다.",
+  "sync.toComputersDone": "내 컴퓨터에 적용됨",
   "Bring your profiles, sign-ins and API keys to this TV.":
     "프로필, 로그인 정보, API 키를 이 TV로 가져오세요.",
   "Bringing your things over": "데이터를 가져오는 중",

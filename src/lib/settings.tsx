@@ -57,6 +57,9 @@ import { mergeRecoveredSettings, recoveryMatchesSource } from "./settings/recove
 import { markSectionDirty } from "./profile-sync/scheduler";
 import { configureLayoutStore } from "./layout-sync/store";
 import { settingsOwner } from "./layout-sync/owner";
+import { emitListToast } from "@/components/lists/list-toast";
+import { t as translate } from "./i18n/translate";
+import { computerDecides, withoutCore } from "./settings-sync/core-lock";
 import { sectionsForPatch } from "./settings-sync/dirty";
 import { notePaidEdits } from "./account/secret-edits";
 import { noteKeyEdits } from "./settings-sync/synced-keys";
@@ -710,7 +713,14 @@ export function SettingsProvider({
   // Whoever a page was drawn for made the change on it, also when somebody else is there by now.
   const [owner, setOwner] = useState(() => sourceRef.current.profileId);
   const update = useCallback(
-    (patch: Partial<Settings>) => {
+    (wanted: Partial<Settings>) => {
+      let patch = wanted;
+      if (computerDecides(settingsRef.current)) {
+        patch = withoutCore(wanted);
+        const kept = Object.keys(patch).length;
+        if (kept < Object.keys(wanted).length) emitListToast(translate("sync.coreLocked"), "error");
+        if (kept === 0) return;
+      }
       if (!change(owner, patch)) return;
       // Queues the change for account sync at once. The scheduler also compares every section now
       // and then, which catches the settings written without going through here.
@@ -753,6 +763,10 @@ export function SettingsProvider({
   }, [update]);
 
   const toggleStreaming = useCallback((svc: StreamingService) => {
+    if (computerDecides(settingsRef.current)) {
+      emitListToast(translate("sync.coreLocked"), "error");
+      return;
+    }
     setSettings((s) => ({
       ...s,
       streaming: { ...s.streaming, [svc]: !s.streaming[svc] },

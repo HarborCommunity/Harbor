@@ -16,7 +16,8 @@ import {
   restoreReplacedSettings,
   writeLastApplied,
 } from "./copy-platform";
-import type { SyncPlatform } from "./platform";
+import { computerDecides } from "./core-lock";
+import { syncPlatform, type SyncPlatform } from "./platform";
 import { keysArePrivate } from "./synced-keys";
 
 /** What the desktop, phone and TV sync pages can show and do. */
@@ -44,7 +45,13 @@ export function useSyncTools() {
     /** Null for a profile whose keys never go to the account, so there is nothing to switch. */
     keys: keysArePrivate(activeProfileId()) ? null : settings.syncApiKeys,
     setKeys: (syncApiKeys: boolean) => update({ syncApiKeys }),
+    /** Null where it cannot be switched: only a phone leaves settings to the computer. */
+    coreFromComputer: syncPlatform() === "phone" ? settings.coreFromComputer : null,
+    setCoreFromComputer: (coreFromComputer: boolean) => update({ coreFromComputer }),
+    computerDecides: computerDecides(settings),
     canApply: connected && canApplyToAll(),
+    canApplyToComputers:
+      connected && syncPlatform() === "phone" && copySources().includes("desktop"),
     canUndo: connected && !!readLastApplied(),
     sources: connected ? copySources() : [],
     replacedAt: connected ? replacedSettingsAt() : 0,
@@ -52,8 +59,8 @@ export function useSyncTools() {
       flushSyncNow();
       requestSyncPull();
     },
-    applyAll: act((keys?: ReadonlyArray<keyof Settings>) => {
-      const applied = applyToAll(keys);
+    applyAll: act((keys?: ReadonlyArray<keyof Settings>, platforms?: readonly SyncPlatform[]) => {
+      const applied = applyToAll(keys, platforms);
       if (applied) writeLastApplied(applied);
       return !!applied;
     }),

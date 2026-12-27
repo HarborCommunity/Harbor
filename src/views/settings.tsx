@@ -32,7 +32,7 @@ import {
 import { PageActionsProvider, type PageActionReg } from "./settings/page-actions";
 import { SettingsFooter } from "./settings/settings-footer";
 import { SettingsActiveContext, settingsAnchor, type SectionId } from "./settings/shared";
-import { ApplyPageRow } from "./settings/apply-page-row";
+import { ApplyPageRow, CoreFromComputerNote } from "./settings/apply-page-row";
 import { SectionCards } from "./settings/section-cards";
 import { LicensesPanel } from "./settings/licenses-panel";
 import { IconsPanel } from "./settings/icons-panel";
@@ -912,6 +912,9 @@ function SettingsScreen({ visible, remote }: { visible: boolean; remote?: Remote
                       )
                     ) : (
                       <>
+                        {!landingGroup && !chromeHidden && (
+                          <CoreFromComputerNote section={active} />
+                        )}
                         {landingGroup && (
                           <SectionCards
                             sections={landingGroup.children}

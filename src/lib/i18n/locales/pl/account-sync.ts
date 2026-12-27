@@ -1,4 +1,15 @@
 const accountSync: Record<string, string> = {
+  "sync.coreTitle": "Zarządzaj głównymi ustawieniami na komputerze",
+  "sync.coreHint":
+    "Języki, region, spoilery, progi obejrzenia i synchronizacja trackerów są takie jak na komputerze. Ten telefon zachowuje własny motyw, układ i ustawienia odtwarzacza.",
+  "sync.coreLocked": "To ustawia się na komputerze",
+  "sync.corePage":
+    "Niektóre ustawienia na tej stronie pochodzą z komputera. Aby zmienić je tutaj, wyłącz tę opcję w sekcji Konto, Synchronizacja.",
+  "sync.toComputers": "Zastosuj na komputerach",
+  "sync.toComputersTitle": "Zastosować na Twoich komputerach?",
+  "sync.toComputersBody":
+    "Twoje komputery przejmą te ustawienia z tego telefonu. Możesz to cofnąć w sekcji Konto, Synchronizacja.",
+  "sync.toComputersDone": "Zastosowano na Twoich komputerach",
   "Bring your profiles, sign-ins and API keys to this TV.":
     "Przenieś profile, sesje logowania i klucze API na ten telewizor.",
   "Bringing your things over": "Przenoszenie Twoich danych",

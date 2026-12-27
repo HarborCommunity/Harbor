@@ -1,4 +1,15 @@
 const accountSync: Record<string, string> = {
+  "sync.coreTitle": "Temel ayarları bilgisayarında yönet",
+  "sync.coreHint":
+    "Diller, bölge, spoiler'lar, izlendi sınırları ve takipçi eşitlemesi bilgisayarını izler. Bu telefon kendi temasını, düzenini ve oynatıcı ayarlarını korur.",
+  "sync.coreLocked": "Bu, bilgisayarında ayarlanıyor",
+  "sync.corePage":
+    "Bu sayfadaki bazı ayarlar bilgisayarında ayarlanıyor. Burada değiştirmek için Hesap, Eşitleme bölümünde bunu kapat.",
+  "sync.toComputers": "Bilgisayarlara uygula",
+  "sync.toComputersTitle": "Bilgisayarlarına uygulansın mı?",
+  "sync.toComputersBody":
+    "Bilgisayarların bu ayarları bu telefondan alır. Bunu Hesap, Eşitleme bölümünde geri alabilirsin.",
+  "sync.toComputersDone": "Bilgisayarlarına uygulandı",
   "Bring your profiles, sign-ins and API keys to this TV.":
     "Profillerinizi, oturumlarınızı ve API anahtarlarınızı bu TV’ye taşıyın.",
   "Bringing your things over": "Verileriniz aktarılıyor",

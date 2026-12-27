@@ -34,10 +34,14 @@ export function canApplyToAll(profileId = settingsOwner(activeProfileId())): boo
 }
 
 /**
- * Gives every other platform this device's values, for all platform settings or just `keys`.
+ * Gives the other platforms (or just `platforms`) this device's values, for all platform settings
+ * or just `keys`.
  * Returns what was replaced, or null when sync is not ready.
  */
-export function applyToAll(keys?: ReadonlyArray<keyof Settings>): AppliedToAll | null {
+export function applyToAll(
+  keys?: ReadonlyArray<keyof Settings>,
+  platforms: readonly SyncPlatform[] = otherPlatforms(),
+): AppliedToAll | null {
   const profileId = settingsOwner(activeProfileId());
   if (!canApplyToAll(profileId)) return null;
   const mine = parsePrefs(sectionAdapter(prefsSection(syncPlatform()))?.read(profileId));
@@ -54,7 +58,7 @@ export function applyToAll(keys?: ReadonlyArray<keyof Settings>): AppliedToAll |
     applied[THEME_FIELD] = mine.fields[THEME_FIELD];
   }
   const before: AppliedToAll["before"] = {};
-  for (const platform of otherPlatforms()) {
+  for (const platform of platforms) {
     // A kind of device the account has never seen starts with its own settings and may copy later.
     const fields = readRemotePrefs(profileId, platform)?.fields;
     if (!fields || Object.keys(fields).length === 0) continue;

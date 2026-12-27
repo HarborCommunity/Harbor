@@ -8403,6 +8403,7 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
       "sync profiles",
       "account sync",
       "same settings on phone",
+      "manage phone settings on computer",
       "cloud sync",
     ],
   },
