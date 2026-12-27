@@ -223,10 +223,27 @@ test("what a whole backup does not have stays away", async () => {
   assert.deepEqual(fileKeys(), { "harbor.watchevents.v1.p2": "restored" });
 });
 
-test("profile keys separated by a colon are durable too", async () => {
+test("durable prefixes accept only complete names or profile boundaries", async () => {
+  const { isDurableKey, DURABLE_PREFIXES } = await fresh();
+  for (const prefix of DURABLE_PREFIXES) {
+    for (const suffix of ["", ".", ":", ".p1", ":p1", ".p1:account", ":p1.account"]) {
+      assert.equal(isDurableKey(prefix + suffix), true, prefix + suffix);
+    }
+    for (const suffix of ["0", "-cache", "_v2.p1", "/p1"]) {
+      assert.equal(isDurableKey(prefix + suffix), false, prefix + suffix);
+    }
+  }
+});
+
+test("exact durable keys never admit profile variants", async () => {
   const { isDurableKey } = await fresh();
-  assert.equal(isDurableKey("harbor.watchevents.v1"), true);
-  assert.equal(isDurableKey("harbor.watchevents.v1.p1"), true);
-  assert.equal(isDurableKey("harbor.watchevents.v1:p1"), true);
-  assert.equal(isDurableKey("harbor.watchevents.v10"), false);
+  for (const key of [
+    "harbor.profiles.v1",
+    "harbor.onboarding",
+    "harbor.cw.dismissed.private-migrated.v1",
+  ]) {
+    assert.equal(isDurableKey(key), true, key);
+    assert.equal(isDurableKey(key + ".bp"), false, key);
+    assert.equal(isDurableKey(key + ":p1"), false, key);
+  }
 });

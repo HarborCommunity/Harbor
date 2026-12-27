@@ -167,11 +167,20 @@ function hasNativeStore(): boolean {
   }
 }
 
+const durablePrefixes = new Set(DURABLE_PREFIXES);
+const prefixLengths = DURABLE_PREFIXES.map((prefix) => prefix.length);
+const shortestPrefix = Math.min(...prefixLengths);
+const longestPrefix = Math.max(...prefixLengths);
+
 export function isDurableKey(key: string): boolean {
-  return (
-    DURABLE_KEYS.includes(key) ||
-    DURABLE_PREFIXES.some((p) => key === p || key.startsWith(`${p}.`) || key.startsWith(`${p}:`))
-  );
+  if (DURABLE_KEYS.includes(key)) return true;
+  // Only probe possible prefix boundaries, even for very long cache keys.
+  const limit = Math.min(key.length, longestPrefix);
+  for (let i = shortestPrefix; i <= limit; i++) {
+    if (i !== key.length && key[i] !== "." && key[i] !== ":") continue;
+    if (durablePrefixes.has(key.slice(0, i))) return true;
+  }
+  return false;
 }
 
 export function durableSnapshot(): Readonly<Record<string, string>> {
