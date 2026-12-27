@@ -55,6 +55,7 @@ async function openPanel(repo = saved, failure?: string) {
         addExtensionRepo: async (_config: unknown, url: string) => {
           if (failure) throw new Error(failure);
           added.push(url);
+          return true;
         },
       },
     },

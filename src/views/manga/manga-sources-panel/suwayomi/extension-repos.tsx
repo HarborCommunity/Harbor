@@ -1,5 +1,5 @@
 import { Library, Loader2, Plus, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   addExtensionRepo,
   listExtensionRepos,
@@ -31,16 +31,33 @@ export function ExtensionRepos({
   const t = useT();
   const [supported, setSupported] = useState<boolean | null>(null);
   const [repos, setRepos] = useState<ExtensionRepo[]>([]);
+  const [listFailed, setListFailed] = useState(false);
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const key = `${config.baseUrl}|${config.auth?.username ?? ""}`;
+  const requestRef = useRef(0);
+  const busyRef = useRef(false);
+  const aliveRef = useRef(true);
+
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+    };
+  }, []);
 
   const refresh = () => {
+    const requestId = ++requestRef.current;
     listExtensionRepos(config)
-      .then(setRepos)
-      .catch(() => setRepos([]));
+      .then((list) => {
+        if (requestRef.current !== requestId) return;
+        setRepos(list);
+        setListFailed(false);
+      })
+      .catch(() => {
+        if (requestRef.current === requestId) setListFailed(true);
+      });
   };
 
   useEffect(() => {
@@ -55,18 +72,26 @@ export function ExtensionRepos({
       .catch(() => !cancelled && setSupported(false));
     return () => {
       cancelled = true;
+      requestRef.current++;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [config.baseUrl, config.auth?.username, config.auth?.password]);
 
   const add = async (value: string) => {
     const v = value.trim();
-    if (!v || busy) return;
+    if (!v || busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     setError(null);
     try {
-      await addExtensionRepo(config, v);
+      const brought = await addExtensionRepo(config, v);
+      if (!aliveRef.current) return;
       setUrl("");
+      if (brought === null)
+        setError(
+          t("Could not reach the extension list. Check your server connection and try again."),
+        );
+      else if (!brought) setError(t("The repository was added, but it brings no new extensions."));
       refresh();
       onChanged();
     } catch (e) {
@@ -81,17 +106,25 @@ export function ExtensionRepos({
               : t("The server could not load that repository"),
       );
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };
 
   const remove = async (indexUrl: string) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
+    setError(null);
     try {
       await removeExtensionRepo(config, indexUrl);
+      if (!aliveRef.current) return;
       refresh();
       onChanged();
+    } catch {
+      setError(t("Couldn't remove. Try again."));
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };
@@ -109,6 +142,19 @@ export function ExtensionRepos({
           "Paste the address of a repository's index file or its GitHub page. Only add repositories you trust.",
         )}
       </p>
+
+      {listFailed && (
+        <div role="alert" className="flex items-center gap-3 text-[13px] font-medium text-danger">
+          <span>{t("Could not load this list.")}</span>
+          <button
+            type="button"
+            onClick={refresh}
+            className="h-9 shrink-0 rounded-lg bg-raised px-3 text-ink ring-1 ring-edge-soft transition-all hover:bg-elevated active:scale-95 motion-reduce:active:scale-100"
+          >
+            {t("Try again")}
+          </button>
+        </div>
+      )}
 
       {repos.length > 0 && (
         <div className="flex flex-col gap-1.5">
@@ -165,7 +211,11 @@ export function ExtensionRepos({
         </button>
       </div>
 
-      {error && <p className="text-[13px] font-medium text-danger">{error}</p>}
+      {error && (
+        <p role="alert" className="text-[13px] font-medium text-danger">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

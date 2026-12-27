@@ -906,6 +906,8 @@ const catalog08: Record<string, string> = {
     "Le serie che fanno sparire il resto della serata.",
   "The server answered with status {status}. Is that a streaming server?":
     "Il server ha risposto con il codice di stato {status}. È un server di streaming?",
+  "The repository was added, but it brings no new extensions.":
+    "Il repository è stato aggiunto, ma non porta nuove estensioni.",
   "The server could not load that repository":
     "Il server non è riuscito a caricare quel repository",
   "The server is reachable but is not sending any data. Check the URL or contact your provider.":
