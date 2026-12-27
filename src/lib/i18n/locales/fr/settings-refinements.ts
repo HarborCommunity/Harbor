@@ -1001,6 +1001,11 @@ const settingsRefinements: Record<string, string> = {
   "Show {label}, or drag it onto the player": "Afficher {label} ou le faire glisser sur le lecteur",
   "Open the layout editor over the video, without leaving playback.":
     "Ouvre l’éditeur de disposition par-dessus la vidéo, sans quitter la lecture.",
+  "Graphics card": "Carte graphique",
+  "Choose which graphics card Harbor and the player use. Restart Harbor to apply.":
+    "Choisissez la carte graphique qu'utilisent Harbor et le lecteur. Redémarrez Harbor pour appliquer.",
+  "Let the system pick the graphics card.": "Laissez le système choisir la carte graphique.",
+  "Restart Harbor": "Redémarrer Harbor",
   Example: "Exemple",
   "Sign in to your Harbor account to link Discord once for all your devices.":
     "Connectez-vous à votre compte Harbor pour associer Discord une seule fois à tous vos appareils.",

@@ -978,6 +978,11 @@ const settingsRefinements: Record<string, string> = {
   "Show {label}, or drag it onto the player": "Hiện {label}, hoặc kéo nó lên trình phát",
   "Open the layout editor over the video, without leaving playback.":
     "Mở trình chỉnh sửa bố cục ngay trên video mà không rời khỏi phát lại.",
+  "Graphics card": "Card đồ họa",
+  "Choose which graphics card Harbor and the player use. Restart Harbor to apply.":
+    "Chọn card đồ họa mà Harbor và trình phát dùng. Khởi động lại Harbor để áp dụng.",
+  "Let the system pick the graphics card.": "Để hệ thống chọn card đồ họa.",
+  "Restart Harbor": "Khởi động lại Harbor",
   Example: "Ví dụ",
   "Sign in to your Harbor account to link Discord once for all your devices.":
     "Đăng nhập vào tài khoản Harbor để liên kết Discord một lần cho mọi thiết bị.",

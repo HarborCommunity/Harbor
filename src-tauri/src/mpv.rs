@@ -8,6 +8,14 @@ use libmpv2::events::{Event, EventContext, PropertyData};
 use libmpv2::mpv_node::MpvNode;
 use libmpv2::{Format, Mpv, MpvInitializer};
 
+/// Return freed mpv buffers from glibc's thread arenas to the OS after a session ends.
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+fn trim_freed_heap() {
+    unsafe {
+        libc::malloc_trim(0);
+    }
+}
+
 pub(crate) fn mpv_argv_command(mpv: &Mpv, argv: &[&str]) -> Result<(), String> {
     let cstrings: Vec<CString> = argv
         .iter()
@@ -658,6 +666,10 @@ fn apply_pre_init(
         set("force-window", "no");
     } else if cfg!(target_os = "linux") {
         set("hwdec", "auto-safe");
+        #[cfg(target_os = "linux")]
+        if let Some(node) = crate::linux_gpu::selected_vaapi_device() {
+            set("vaapi-device", &node);
+        }
         if args.embed.unwrap_or(false) {
             set("force-window", "no");
         } else {
@@ -3078,6 +3090,8 @@ fn spawn_event_loop(
             watch_running.store(false, std::sync::atomic::Ordering::Relaxed);
         }
         drop(mpv_keepalive);
+        #[cfg(all(target_os = "linux", target_env = "gnu"))]
+        trim_freed_heap();
     });
 }
 

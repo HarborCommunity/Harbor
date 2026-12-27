@@ -599,6 +599,8 @@ export type Settings = {
   mpvQuality: "balanced" | "performance" | "quality";
   mpvHwdec: "auto" | "on" | "off";
   mpvRenderer: "gpu-next" | "gpu";
+  /** Linux only: "auto" or the PCI address of the GPU Harbor should render and decode on. */
+  linuxGpu: string;
   uiGraphicsBackend: "auto" | "d3d11" | "opengl" | "vulkan" | "software";
   mpvForceYuv420p: boolean;
   mpvBufferBoost: boolean;

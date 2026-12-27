@@ -56,6 +56,12 @@ import { discordLinkSite, sanitizeTitleProfiles } from "@/lib/discord/title-prof
 
 const HEX_RE = /^#[0-9a-f]{6}$/i;
 
+function sanitizeLinuxGpu(value: unknown): string {
+  return typeof value === "string" && /^\d{4}:[0-9a-fA-F]{2}:[0-9a-fA-F]{2}\.\d$/.test(value)
+    ? value.toLowerCase()
+    : "auto";
+}
+
 export function sanitizeHarborCursorScale(value: unknown): number {
   if (typeof value !== "number" || !Number.isFinite(value)) return DEFAULT.harborCursorScale;
   const { min, max, step } = HARBOR_CURSOR_SCALE;
@@ -629,6 +635,7 @@ export function parseStoredSettings(raw: string | null): {
         typeof parsed.subOffsetIndicatorEnabled === "boolean"
           ? parsed.subOffsetIndicatorEnabled
           : DEFAULT.subOffsetIndicatorEnabled,
+      linuxGpu: sanitizeLinuxGpu(parsed.linuxGpu),
       subOffsetIndicatorPosition: sanitizeSubtitleOffsetPosition(parsed.subOffsetIndicatorPosition),
       subOffsetIndicatorSize: sanitizeSubtitleOffsetSize(parsed.subOffsetIndicatorSize),
       cwSources: {

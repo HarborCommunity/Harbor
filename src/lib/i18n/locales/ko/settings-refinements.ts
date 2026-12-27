@@ -972,6 +972,11 @@ const settingsRefinements: Record<string, string> = {
   "Show {label}, or drag it onto the player": "{label} 표시 또는 플레이어로 끌어다 놓기",
   "Open the layout editor over the video, without leaving playback.":
     "재생을 멈추지 않고 영상 위에서 레이아웃 편집기를 엽니다.",
+  "Graphics card": "그래픽 카드",
+  "Choose which graphics card Harbor and the player use. Restart Harbor to apply.":
+    "Harbor와 플레이어가 사용할 그래픽 카드를 선택하세요. 적용하려면 Harbor를 다시 시작하세요.",
+  "Let the system pick the graphics card.": "시스템이 그래픽 카드를 선택하게 합니다.",
+  "Restart Harbor": "Harbor 다시 시작",
   Example: "예시",
   "Sign in to your Harbor account to link Discord once for all your devices.":
     "Harbor 계정에 로그인하면 Discord를 한 번만 연결해 모든 기기에서 사용할 수 있습니다.",

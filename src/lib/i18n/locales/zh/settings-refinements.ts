@@ -929,6 +929,11 @@ const settingsRefinements: Record<string, string> = {
   "Show {label}, or drag it onto the player": "显示 {label}，或将其拖到播放器上",
   "Open the layout editor over the video, without leaving playback.":
     "在视频上方打开布局编辑器，无需离开播放。",
+  "Graphics card": "显卡",
+  "Choose which graphics card Harbor and the player use. Restart Harbor to apply.":
+    "选择 Harbor 和播放器使用的显卡。重启 Harbor 以应用。",
+  "Let the system pick the graphics card.": "让系统选择显卡。",
+  "Restart Harbor": "重启 Harbor",
   Example: "示例",
   "Sign in to your Harbor account to link Discord once for all your devices.":
     "登录你的 Harbor 账号，只需关联一次 Discord 即可用于所有设备。",

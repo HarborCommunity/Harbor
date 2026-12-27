@@ -475,6 +475,7 @@ export const DEFAULT: Settings = {
   mpvQuality: "balanced",
   mpvHwdec: "auto",
   mpvRenderer: "gpu-next",
+  linuxGpu: "auto",
   uiGraphicsBackend: "auto",
   mpvForceYuv420p: false,
   mpvBufferBoost: false,
