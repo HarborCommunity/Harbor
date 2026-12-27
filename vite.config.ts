@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { execSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { defineConfig, type ViteDevServer, type HttpProxy } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
@@ -226,6 +227,11 @@ export default defineConfig(({ mode }) => {
           : {}),
       watch: {
         ignored: [
+          // Tailwind excludes the test suite too. Keep these exclusions local to
+          // the checkout, even when Harbor itself lives under a tests directory.
+          ...["tests", "dist-tizen", "dist-webos", ".verify-target"].map((dir) =>
+            fileURLToPath(new URL(`./${dir}`, import.meta.url)),
+          ),
           "**/src-tauri/**",
           "**/android-native/**",
           "**/android/**",
