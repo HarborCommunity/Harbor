@@ -503,10 +503,6 @@ const catalog16: Record<string, string> = {
   "{w} wins, {n} nominations": "{w} zwycięstw, {n} nominacji",
   "· A debrid key (TorBox, Real-Debrid, etc.) is missing or expired.":
     "· Brakuje klucza debrid (TorBox, Real-Debrid itp.) lub klucz wygasł.",
-  "· Add a debrid key (TorBox, Real-Debrid, AllDebrid, Premiumize, Debrid-Link).":
-    "· Dodaj klucz debrid (TorBox, Real-Debrid, AllDebrid, Premiumize, Debrid-Link).",
-  "· Install a stream addon.": "· Zainstaluj dodatek do strumieniowania.",
-  "· No stream addon is installed yet.": "· Nie zainstalowano jeszcze dodatku do strumieniowania.",
   "· This title is too new and no source has it cached yet.":
     "· Ten tytuł jest zbyt nowy i żadne źródło nie ma go jeszcze w pamięci podręcznej.",
   "· currently hidden": "· obecnie ukryte",

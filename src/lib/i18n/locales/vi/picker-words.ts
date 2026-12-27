@@ -18,6 +18,8 @@ const pickerWords: Record<string, string> = {
   "A debrid key (TorBox, Real-Debrid and others) is missing or has expired.":
     "Khóa debrid (TorBox, Real-Debrid và các dịch vụ khác) bị thiếu hoặc đã hết hạn.",
   "No stream addon is installed.": "Chưa cài tiện ích bổ sung nguồn phát nào.",
+  "No addon in use can find sources for this title.":
+    "Không tiện ích bổ sung nào đang dùng có thể tìm nguồn cho nội dung này.",
   "The title is too new, and no source has it yet.": "Nội dung này quá mới và chưa nguồn nào có.",
   "Open the source list": "Mở danh sách nguồn",
   "Searching streams": "Đang tìm nguồn phát",

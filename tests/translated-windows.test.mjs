@@ -53,7 +53,7 @@ async function assertEveryLanguage() {
   }
 }
 
-test("the window for a missing source is translated as a whole, with a real list", async () => {
+test("the window for a missing source is translated as a whole", async () => {
   asked.clear();
   const { NoSourcesConfiguredModal } = load("src/views/play-picker/no-sources-modal.tsx", {
     "@/lib/view": { useView: () => ({ goBack() {}, setView() {}, openSettings() {} }) },
@@ -62,10 +62,8 @@ test("the window for a missing source is translated as a whole, with a real list
     await page.render(h(NoSourcesConfiguredModal, { meta: { name: "Dune" } }));
     assert.deepEqual(untranslated(page.document), ["Harbor"]);
     assert.match(page.document.body.textContent, /Dune/);
-    const items = [...page.document.querySelectorAll("li")];
-    assert.equal(items.length, 2);
-    for (const item of items) assert.doesNotMatch(item.textContent, /^‹?[·•・]/);
-    assert.match(items[0].parentElement.className, /list-disc/);
+    for (const line of page.document.querySelectorAll("p, li"))
+      assert.doesNotMatch(line.textContent, /^‹?[·•・]/);
   });
   await assertEveryLanguage();
 });

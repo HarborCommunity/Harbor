@@ -1,14 +1,26 @@
 import { filterAdultAddons } from "@/lib/addons-store/adult-filter";
 import { useEffect, useState } from "react";
-import { fetchInstalledAddons, fetchManifestAt, filterEnabled } from "@/lib/addon-store";
+import {
+  fetchInstalledAddons,
+  fetchManifestAt,
+  filterEnabled,
+  loadInstalled,
+} from "@/lib/addon-store";
 import { cachedUserAddons, withDebridKeys, type Addon } from "@/lib/addons";
 import { resolveEffectiveStremioAuthKey } from "@/lib/auth";
 import { isNuvioSignedIn, isNuvioProviderActive } from "@/lib/nuvio/nuvio-client";
-import { fetchNuvioAddons } from "@/lib/nuvio/nuvio-sync";
+import { answeredNuvioAddons, fetchNuvioAddons } from "@/lib/nuvio/nuvio-sync";
 import { recordStremioAddons, recordNuvioAddons } from "@/lib/nuvio/nuvio-addon-registry";
 import { applyOrderToItems, loadDisplayOrder } from "@/lib/addons-store/reorder";
 import type { useSettings } from "@/lib/settings";
 import {
+  isRetiredTorboxAddon,
+  isStatusOnlyAddon,
+  isStremioLocalAddon,
+} from "@/lib/streams/addon-detect";
+import { declaresStream } from "@/lib/streams/addon-priority";
+import {
+  installedStreamPluginsSync,
   loadStreamPlugins,
   pluginAddons,
   pluginListKey,
@@ -22,11 +34,20 @@ function hasAnyResources(a: Addon): boolean {
   return (a.manifest.resources ?? []).length > 0;
 }
 
-function declaresStream(a: Addon): boolean {
-  return (a.manifest.resources ?? []).some((r) =>
-    typeof r === "string" ? r === "stream" : r.name === "stream",
-  );
+/** Whether an addon is asked for streams, or may be once its manifest can be read. */
+function mayStream(a: Addon): boolean {
+  if (isStatusOnlyAddon(a) || isStremioLocalAddon(a) || isRetiredTorboxAddon(a)) return false;
+  return !hasAnyResources(a) || declaresStream(a);
 }
+
+type Known = {
+  /** Every list was read and nothing in them, switched off or not, brings streams. */
+  noStreamAddon: boolean;
+  /** An account gave no list, or an addon no manifest: there may be more than Harbor could ask. */
+  unreadAddons: boolean;
+};
+
+const NOTHING_KNOWN: Known = { noStreamAddon: false, unreadAddons: false };
 
 async function resolveManifests(addons: Addon[]): Promise<Addon[]> {
   return Promise.all(
@@ -43,23 +64,25 @@ export function useAddons(
   settings: Settings,
 ): {
   addons: Addon[] | null;
-  userHasStreamAddons: boolean;
-} {
+} & Known {
   const [addons, setAddons] = useState<Addon[] | null>(null);
-  const [userHasStreamAddons, setUserHasStreamAddons] = useState(false);
+  const [known, setKnown] = useState(NOTHING_KNOWN);
   const [pluginTick, setPluginTick] = useState(0);
-  const [nuvioTick, setNuvioTick] = useState(0);
+  const [listTick, setListTick] = useState(0);
   useEffect(() => {
-    const onNuvioChange = () => setNuvioTick((n) => n + 1);
-    window.addEventListener("harbor:nuvio-profile-changed", onNuvioChange);
-    window.addEventListener("harbor:nuvio-state-changed", onNuvioChange);
-    window.addEventListener("harbor:nuvio-addons-changed", onNuvioChange);
-    window.addEventListener("harbor:account-provider-changed", onNuvioChange);
+    const onChange = () => setListTick((n) => n + 1);
+    // Without "harbor:addons-changed": it also tells of newer manifests, which would start a search over.
+    const events = [
+      "harbor:active-profile-changed",
+      "harbor:account-addons-arrived",
+      "harbor:account-provider-changed",
+      "harbor:nuvio-profile-changed",
+      "harbor:nuvio-state-changed",
+      "harbor:nuvio-addons-changed",
+    ];
+    for (const event of events) window.addEventListener(event, onChange);
     return () => {
-      window.removeEventListener("harbor:nuvio-profile-changed", onNuvioChange);
-      window.removeEventListener("harbor:nuvio-state-changed", onNuvioChange);
-      window.removeEventListener("harbor:nuvio-addons-changed", onNuvioChange);
-      window.removeEventListener("harbor:account-provider-changed", onNuvioChange);
+      for (const event of events) window.removeEventListener(event, onChange);
     };
   }, []);
   useEffect(() => {
@@ -73,6 +96,7 @@ export function useAddons(
   }, []);
   useEffect(() => {
     let cancelled = false;
+    setKnown(NOTHING_KNOWN);
     const debridKeys = {
       rdKey: settings.rdKey,
       tbKey: settings.tbKey,
@@ -90,11 +114,12 @@ export function useAddons(
           ? await cachedUserAddons(stremioKey).catch(() => null)
           : [];
       const stremioAddons = filterEnabled(answer ?? []);
-      const nuvioAddons =
-        (isNuvio || nuvioAddonMode === "combined") && isNuvioSignedIn()
-          ? filterEnabled(await fetchNuvioAddons().catch(() => []))
-          : [];
-      const installed = filterEnabled(await fetchInstalledAddons().catch(() => []));
+      const asksNuvio = (isNuvio || nuvioAddonMode === "combined") && isNuvioSignedIn();
+      const allNuvio = asksNuvio ? await fetchNuvioAddons().catch(() => []) : [];
+      const nuvioAddons = filterEnabled(allNuvio);
+      const nuvioAnswer = asksNuvio ? answeredNuvioAddons() : [];
+      const allInstalled = await fetchInstalledAddons().catch(() => []);
+      const installed = filterEnabled(allInstalled);
       if (cancelled) return;
       if (answer && (!isNuvio || nuvioAddonMode === "combined")) {
         recordStremioAddons(stremioAddons);
@@ -121,6 +146,20 @@ export function useAddons(
       }
       const resolved = await resolveManifests(merged);
       if (cancelled) return;
+      // What is installed on this PC does not count while Nuvio has a list of its own.
+      const allHere =
+        (isNuvio && allNuvio.length > 0) || allInstalled.length >= loadInstalled().length;
+      const read = new Map(resolved.map((a) => [a.transportUrl, a]));
+      const anyMayStream = [...(answer ?? []), ...(nuvioAnswer ?? []), ...allNuvio, ...allInstalled]
+        .map((a) => (hasAnyResources(a) ? a : (read.get(a.transportUrl) ?? a)))
+        .some(mayStream);
+      const unreadAddons =
+        !answer ||
+        !allHere ||
+        // An older list was still asked.
+        (!nuvioAnswer && allNuvio.length === 0) ||
+        resolved.some((a) => !hasAnyResources(a) && mayStream(a));
+      const noneStreams = !unreadAddons && !!nuvioAnswer && !anyMayStream;
       merged.length = 0;
       merged.push(...filterAdultAddons(resolved, settings.hideContent.adult !== false));
       const savedOrder = loadDisplayOrder();
@@ -130,7 +169,6 @@ export function useAddons(
         merged.push(...ordered);
       }
       const userStreamCount = merged.filter(declaresStream).length;
-      setUserHasStreamAddons(userStreamCount > 0);
       const list = withDebridKeys(merged, debridKeys);
       console.info(
         `[picker] authKey=${authKey ? "yes" : "no"} tbKey=${settings.tbKey ? "set" : "EMPTY"} stremioAddons=${stremioAddons.length} installed=${installed.length} merged=${merged.length} userStreamCount=${userStreamCount}`,
@@ -157,6 +195,8 @@ export function useAddons(
       console.info(
         `[picker] final addon list (${list.length}): ${list.map((a) => a.manifest.name).join(", ")}`,
       );
+      const noStreamAddon = noneStreams && installedStreamPluginsSync().length === 0;
+      setKnown({ noStreamAddon, unreadAddons });
       setAddons(list);
     })();
     return () => {
@@ -174,11 +214,11 @@ export function useAddons(
     settings.pluginsOutsideTab,
     settings.pluginsGroupByRepo,
     pluginTick,
-    nuvioTick,
+    listTick,
     settings.nuvioAddonMode,
     settings.accountProvider,
     settings.hideContent.adult,
   ]);
 
-  return { addons, userHasStreamAddons };
+  return { addons, ...known };
 }

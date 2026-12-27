@@ -3037,24 +3037,30 @@ export function clearCachedNuvioAddons(): void {
   } catch {}
 }
 
+/** The lists that the account gave when it was last asked for them. */
+const answeredAddonLists = new Set<string>();
+
 /** The add-ons the account has now, or null when it does not say. */
 async function askNuvioAddons(
   slot: number,
   account: string | null,
 ): Promise<NuvioAddonItem[] | null> {
   const signedIn = () => getNuvioAccountId() === account;
+  const key = getNuvioAddonsCacheKey(slot, account ?? undefined);
   try {
     const query = `profile_id=eq.${slot}&order=sort_order.asc`;
     const res = await nuvioFetch(`/rest/v1/addons?${query}`, {}, signedIn);
     const list = res.ok ? ((await res.json()) as NuvioAddonItem[]) : null;
     if (Array.isArray(list)) {
       writeCachedNuvioAddons(slot, list, account);
+      answeredAddonLists.add(key);
       return list;
     }
     console.warn(`[nuvio] failed to pull addons (status ${res.status}) for profile ${slot}`);
   } catch (err) {
     console.warn("[nuvio] failed to pull addons", err);
   }
+  answeredAddonLists.delete(key);
   return null;
 }
 
@@ -3094,6 +3100,16 @@ function setCachedNuvioManifest(url: string, manifest: Addon["manifest"]): void 
   if (typeof localStorage === "undefined") return;
   // Best effort: quota recovery may have evicted this key, and a refetch must not undo that.
   writeCacheBestEffort(`${NUVIO_MANIFEST_CACHE_PREFIX}${url}`, JSON.stringify(manifest));
+}
+
+/** All add-ons of the account, those switched off there included. Null when it gave no list when last asked. */
+export function answeredNuvioAddons(harborProfileId?: string | number): Addon[] | null {
+  const slot = resolveEffectiveNuvioAddonSlot(harborProfileId);
+  if (!answeredAddonLists.has(getNuvioAddonsCacheKey(slot))) return null;
+  return readCachedNuvioAddons(slot).map(({ url, name }) => ({
+    transportUrl: url,
+    manifest: getCachedNuvioManifest(url) ?? { id: url, name: name || "Addon" },
+  }));
 }
 
 const MANIFEST_RECHECK_MS = 60 * 60_000;

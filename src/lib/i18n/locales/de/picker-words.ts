@@ -18,6 +18,8 @@ const pickerWords: Record<string, string> = {
   "A debrid key (TorBox, Real-Debrid and others) is missing or has expired.":
     "Ein Debrid-Schlüssel (TorBox, Real-Debrid und andere) fehlt oder ist abgelaufen.",
   "No stream addon is installed.": "Es ist kein Stream-Add-on installiert.",
+  "No addon in use can find sources for this title.":
+    "Kein aktives Add-on kann Quellen für diesen Titel finden.",
   "The title is too new, and no source has it yet.":
     "Der Titel ist zu neu, und noch keine Quelle hat ihn.",
   "Open the source list": "Quellenliste öffnen",

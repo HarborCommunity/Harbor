@@ -39,12 +39,15 @@ export function PickerEmptyLadder({
   streamIds,
   debridCount,
   addonCount,
+  noStreamAddon,
+  unreadAddons,
   allCount,
   rawCount,
   strictMode,
   forceShowAll,
   onOpenLibrarySettings,
   onOpenStreamingSettings,
+  onBrowseAddons,
   onShowAll,
   onSearchWider,
 }: {
@@ -58,13 +61,17 @@ export function PickerEmptyLadder({
   pipelineDone: boolean;
   streamIds: string[] | null;
   debridCount: number;
+  /** How many add-ons were asked. */
   addonCount: number;
+  noStreamAddon: boolean;
+  unreadAddons: boolean;
   allCount: number;
   rawCount: number;
   strictMode: boolean;
   forceShowAll: boolean;
   onOpenLibrarySettings: () => void;
   onOpenStreamingSettings: () => void;
+  onBrowseAddons: (() => void) | null;
   onShowAll: () => void;
   onSearchWider: () => void;
 }) {
@@ -97,7 +104,8 @@ export function PickerEmptyLadder({
   }, [result, meta.type, meta.inTheaters, meta.releaseDate, allCount, rawCount]);
 
   const down = [...new Set(result?.addonErrors?.map((e) => e.name))];
-  const unanswered = rawCount === 0 && down.length + silent.length > 0;
+  const unanswered = rawCount === 0 && (unreadAddons || down.length + silent.length > 0);
+  const unequipped = (noStreamAddon || addonCount === 0) && rawCount === 0 && !unanswered;
   const doubted = allCount <= 2 && streams.some((s) => mayBeAnother(s, meta, otherTitles));
   const rejected = result?.rejected ?? [];
   const hidden = groupRejections(rejected).reduce((sum, group) => sum + group.count, 0);
@@ -116,11 +124,24 @@ export function PickerEmptyLadder({
           action={{ label: t("Open Library settings"), onClick: onOpenLibrarySettings }}
         />
       )}
+      {addonsSettled && !!streamIds?.length && allCount === 0 && unequipped && (
+        <EmptyState
+          message={
+            noStreamAddon
+              ? t("No stream addon is installed.")
+              : t("No addon in use can find sources for this title.")
+          }
+          action={
+            onBrowseAddons ? { label: t("Browse addons"), onClick: onBrowseAddons } : undefined
+          }
+        />
+      )}
       {addonsSettled &&
         streamIds &&
         streamIds.length > 0 &&
         debridCount === 0 &&
         !unanswered &&
+        !unequipped &&
         allCount === 0 && (
           <EmptyState
             message={t(
@@ -135,8 +156,10 @@ export function PickerEmptyLadder({
         allCount === 0 &&
         debridCount > 0 &&
         rawCount === 0 &&
-        !unanswered && (
+        !unanswered &&
+        !unequipped && (
           <NoSourcesState
+            onBrowseAddons={onBrowseAddons}
             addonCount={addonCount}
             streamIds={streamIds}
             isAnime={meta.id.startsWith("kitsu:") || meta.id.startsWith("mal:")}

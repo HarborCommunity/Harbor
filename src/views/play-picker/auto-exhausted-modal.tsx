@@ -5,22 +5,23 @@ import { parseKitsuId } from "@/lib/providers/kitsu";
 import { splitFranchiseDisplaySeason } from "@/lib/streams/anime-identity-core";
 import { useT } from "@/lib/i18n";
 import { openUrl } from "@/lib/window";
+import { exhaustedWords, type SearchOutcome } from "./exhausted-words";
 
 export function AutoExhaustedModal({
   meta,
   episode,
   absoluteEpisode,
-  tried,
-  found,
+  outcome,
+  onBrowseAddons,
   onBrowseManually,
   onBack,
 }: {
   meta: Meta;
   episode?: PlayEpisode;
   absoluteEpisode?: number | null;
-  /** How many sources Harbor started by itself, of how many the add-ons sent. */
-  tried: number;
-  found: number;
+  outcome: SearchOutcome;
+  /** Null for a person who may not open the addons. */
+  onBrowseAddons: (() => void) | null;
   onBrowseManually: () => void;
   onBack: () => void;
 }) {
@@ -41,38 +42,15 @@ export function AutoExhaustedModal({
   const body =
     `Title: ${title}${epSuffix}\n` +
     `IMDb: ${meta.id ?? ""}\n` +
-    `Streams found: ${found}\n` +
-    `Streams tried: ${tried}\n` +
+    `Streams found: ${outcome.found}\n` +
+    `Streams tried: ${outcome.tried}\n` +
     `\nWhat happened: Harbor could not find a working stream automatically.\n` +
     `\n(Add any extra detail here)`;
-  const named = { title: `${title}${epSuffix}` };
-  const [headline, words, reasons] =
-    tried > 0
-      ? [
-          t("No source played"),
-          t("Harbor tried the sources it found for {title}, and none of them played.", named),
-          [
-            t("A debrid key (TorBox, Real-Debrid and others) is missing or has expired."),
-            t("The title is too new, and no source has it yet."),
-          ],
-        ]
-      : found > 0
-        ? [
-            t("No source starts by itself"),
-            t(
-              "Harbor found sources for {title}, but none that it starts without asking. You can pick one yourself.",
-              named,
-            ),
-            [],
-          ]
-        : [
-            t("No sources found"),
-            t("No addon has a source for {title}.", named),
-            [
-              t("No stream addon is installed."),
-              t("The title is too new, and no source has it yet."),
-            ],
-          ];
+  const { headline, words, reasons, addonsMayHelp } = exhaustedWords(t, {
+    title: `${title}${epSuffix}`,
+    ...outcome,
+  });
+  const browseAddons = addonsMayHelp ? onBrowseAddons : null;
   const reportUrl = `https://github.com/HarborCommunity/Harbor/issues/new?title=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   return (
     <main
@@ -106,9 +84,21 @@ export function AutoExhaustedModal({
           </>
         )}
         <div className="mt-7 flex flex-col gap-2.5">
+          {browseAddons && (
+            <button
+              onClick={browseAddons}
+              className="flex h-11 items-center justify-center rounded-full bg-ink text-[14px] font-semibold text-canvas transition-opacity hover:opacity-90"
+            >
+              {t("Browse addons")}
+            </button>
+          )}
           <button
             onClick={onBrowseManually}
-            className="flex h-11 items-center justify-center rounded-full bg-ink text-[14px] font-semibold text-canvas transition-opacity hover:opacity-90"
+            className={`flex h-11 items-center justify-center rounded-full ${
+              browseAddons
+                ? "bg-elevated text-[13.5px] font-medium text-ink ring-1 ring-edge-soft transition-colors hover:bg-raised"
+                : "bg-ink text-[14px] font-semibold text-canvas transition-opacity hover:opacity-90"
+            }`}
           >
             {t("Open the source list")}
           </button>

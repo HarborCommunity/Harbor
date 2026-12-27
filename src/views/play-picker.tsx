@@ -65,6 +65,7 @@ import { AutoPlayTransition } from "./play-picker/auto-play-transition";
 import { BackdropLayer } from "./play-picker/backdrop-layer";
 import { CinematicLoader } from "./play-picker/cinematic-loader";
 import { DebridDownModal } from "./play-picker/debrid-down-modal";
+import { searchOutcome } from "./play-picker/exhausted-words";
 import { P2pConfirmModal } from "./play-picker/p2p-confirm-modal";
 import { CachedFilterPill, LanguageFilterPill } from "./play-picker/filter-pills";
 import { PickerEmptyLadder } from "./play-picker/picker-empty-ladder";
@@ -102,6 +103,7 @@ import { useAutoFire } from "./play-picker/use-auto-fire";
 import { useRoomInvite } from "./play-picker/use-room-invite";
 import { useAddons } from "./play-picker/use-addons";
 import { useAnimeAltTitles } from "./play-picker/use-anime-alt-titles";
+import { useBrowseAddons } from "./play-picker/use-browse-addons";
 import { useImdbId } from "./play-picker/use-imdb-id";
 import { usePipelineResult } from "./play-picker/use-pipeline-result";
 import { animeAbsoluteFromStreamIds } from "@/lib/streams/anime-identity";
@@ -174,6 +176,7 @@ export function PlayPicker({
   const isDownload = intent === "download";
   const isSeasonDownload = isDownload && (seasonEpisodes?.length ?? 0) > 0;
   const { goBack, openPlayer, openSettings, exitPickerToDetail } = useView();
+  const browseAddons = useBrowseAddons();
   const backToDetail = () => {
     if (playerActive) void exitWindowFullscreen();
     exitPickerToDetail(meta);
@@ -251,7 +254,8 @@ export function PlayPicker({
     () => (downloadEntry ? [downloadEntry, ...localMatches] : localMatches),
     [downloadEntry, localMatches],
   );
-  const { addons } = useAddons(authKey, settings);
+  const known = useAddons(authKey, settings);
+  const { addons } = known;
   const [seasonLogo, setSeasonLogo] = useState<string | undefined>(() =>
     peekCachedLogo(settings.tmdbKey, meta, { preferOwn: true }),
   );
@@ -1147,15 +1151,26 @@ export function PlayPicker({
   }, [attempt, episode, meta.id]);
   useScrollMemory(pickerScrollKey, mainRef, !showTransition);
 
+  const outcome = searchOutcome(known, result, {
+    tried: autoCandidates.length,
+    found: allCount,
+    addonCount: addonQuorum.queriedAddonIds.length,
+    debridCount: debrids.length,
+  });
+  // Whoever has the film on this PC needs no source: the list offers it.
+  const onDisk = !isDownload && diskEntries.length > 0;
+  const saysExhausted = autoExhausted && (allCount > 0 || !onDisk);
+
   const condensed = settings.pickerLayout === "condensed" && !isDownload;
   usePickerKeys(
     (allCount > 0 || pipelineDone) &&
       !(condensed && loading) &&
-      !(pendingPreselect || p2pConfirm || showAutoTransition || debridDown || autoExhausted),
+      !(pendingPreselect || p2pConfirm || showAutoTransition || debridDown || saysExhausted),
     pipelineDone,
   );
 
-  const noSourcesConfigured = addons !== null && addons.length === 0 && debrids.length === 0;
+  const noSourcesConfigured =
+    addons?.length === 0 && !known.unreadAddons && debrids.length === 0 && !onDisk;
   // The next episode may begin in a small window, but whoever has to choose needs the whole one.
   useWholeWindow(!showAutoTransition || !!pendingPreselect || !!p2pConfirm || noSourcesConfigured);
 
@@ -1221,14 +1236,14 @@ export function PlayPicker({
     );
   }
 
-  if (autoExhausted) {
+  if (saysExhausted) {
     return (
       <AutoExhaustedModal
         meta={meta}
         episode={episode}
         absoluteEpisode={animeAbsoluteEpisode}
-        tried={autoCandidates.length}
-        found={allCount}
+        outcome={outcome}
+        onBrowseAddons={browseAddons}
         onBack={goBack}
         onBrowseManually={() => {
           setAutoCancelled(true);
@@ -1444,7 +1459,9 @@ export function PlayPicker({
               pipelineDone={pipelineDone}
               streamIds={streamIds}
               debridCount={debrids.length}
-              addonCount={addons?.length ?? 0}
+              addonCount={outcome.addonCount}
+              noStreamAddon={outcome.noStreamAddon}
+              unreadAddons={outcome.unread}
               allCount={allCount}
               rawCount={rawCount}
               strictMode={strictMode}
@@ -1455,6 +1472,7 @@ export function PlayPicker({
               onOpenStreamingSettings={() =>
                 openSettings("streaming", "services", "Debrid services")
               }
+              onBrowseAddons={browseAddons}
               onShowAll={() => setForceShowAll(true)}
               onSearchWider={() => {
                 if (strictMode) setStrictMode(false);

@@ -18,6 +18,7 @@ const pickerWords: Record<string, string> = {
   "A debrid key (TorBox, Real-Debrid and others) is missing or has expired.":
     "Debrid 密钥（TorBox、Real-Debrid 等）缺失或已过期。",
   "No stream addon is installed.": "未安装视频流插件。",
+  "No addon in use can find sources for this title.": "正在使用的插件都无法查找此内容的来源。",
   "The title is too new, and no source has it yet.": "此条目太新，还没有任何来源。",
   "Open the source list": "打开来源列表",
   "Searching streams": "正在搜索视频流",

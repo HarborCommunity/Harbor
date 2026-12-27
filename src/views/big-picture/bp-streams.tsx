@@ -20,6 +20,7 @@ import {
   translatePickerError,
   translatePipelineErrorTransport,
 } from "@/views/play-picker/picker-utils";
+import { searchOutcome } from "@/views/play-picker/exhausted-words";
 import { usePlayRemoteMatch, useRemotePick } from "@/views/play-picker/use-remote-pick";
 import { pushBpBack } from "./bp-back";
 import { useBpT } from "./bp-i18n";
@@ -178,6 +179,13 @@ export function BpStreams({
   // offered them either.
   const localFiles = download || switching ? [] : s.localFiles;
   const homeServerCopies = download || switching ? [] : s.homeServerCopies;
+  const hasOwnCopy = localFiles.length > 0 || homeServerCopies.length > 0;
+  const outcome = searchOutcome(s, s.result, {
+    tried: play.autoTriedCount,
+    found: s.result?.picker.all.length ?? 0,
+    addonCount: s.addonQuorum.queriedAddonIds.length,
+    debridCount: s.debrids.length,
+  });
   const homeServerHealth = useMediaServerHealth(s.homeServerConnections);
   const [homeServerError, setHomeServerError] = useState(false);
   const [sourceKind, setSourceKind] = useState<BpSourceKind>(() => {
@@ -576,18 +584,19 @@ export function BpStreams({
       {play.debridDown && (
         <BpDebridDownDialog onTryAgain={play.dismissDebridDown} onBack={onClose} />
       )}
-      {s.noSources && localFiles.length === 0 && homeServerCopies.length === 0 && (
-        <BpNoSourcesDialog title={meta.name} onClose={onClose} />
-      )}
-      {play.autoExhausted && !s.noSources && !play.debridDown && (
-        <BpAutoExhaustedDialog
-          title={meta.name}
-          episode={episode}
-          triedCount={play.autoTriedCount}
-          onBrowse={play.browseManually}
-          onBack={onClose}
-        />
-      )}
+      {s.noSources && !hasOwnCopy && <BpNoSourcesDialog title={meta.name} onClose={onClose} />}
+      {play.autoExhausted &&
+        !s.noSources &&
+        !play.debridDown &&
+        (outcome.found > 0 || !hasOwnCopy) && (
+          <BpAutoExhaustedDialog
+            title={meta.name}
+            episode={episode}
+            outcome={outcome}
+            onBrowse={play.browseManually}
+            onBack={onClose}
+          />
+        )}
     </div>
   );
 

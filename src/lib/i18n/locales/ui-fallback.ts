@@ -1267,8 +1267,6 @@ const uiFallback: Record<string, string> = {
   "Show the code editors": "Show the code editors",
   "Shows a lighter fill for how much is buffered or downloaded ahead. It hides itself once a stream is fully cached (green dot).":
     "Shows a lighter fill for how much is buffered or downloaded ahead. It hides itself once a stream is fully cached (green dot).",
-  "Shows everything the addon sends in the Stremio picker layout instead of trimming it to a few lines. That matters for AIOStreams and other custom formats. Off gives shorter, tidier rows.":
-    "Shows everything the addon sends in the Stremio picker layout instead of trimming it to a few lines. That matters for AIOStreams and other custom formats. Off gives shorter, tidier rows.",
   "Sidebar icons play a short animation when you hover them. Turn this off to keep them as plain static icons.":
     "Sidebar icons play a short animation when you hover them. Turn this off to keep them as plain static icons.",
   "Sign in at anilist.co and authorize Harbor. Your anime lists show up on the Anime page as soon as you are back.":

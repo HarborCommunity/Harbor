@@ -18,6 +18,8 @@ const pickerWords: Record<string, string> = {
   "A debrid key (TorBox, Real-Debrid and others) is missing or has expired.":
     "debrid 키(TorBox, Real-Debrid 등)가 없거나 만료되었습니다.",
   "No stream addon is installed.": "설치된 스트림 애드온이 없습니다.",
+  "No addon in use can find sources for this title.":
+    "사용 중인 애드온 중 이 작품의 소스를 찾을 수 있는 것이 없습니다.",
   "The title is too new, and no source has it yet.": "너무 새로운 작품이라 아직 소스가 없습니다.",
   "Open the source list": "소스 목록 열기",
   "Searching streams": "스트림 검색 중",

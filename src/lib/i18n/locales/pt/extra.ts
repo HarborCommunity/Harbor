@@ -392,8 +392,6 @@ const extra: Record<string, string> = {
     "Segure Ctrl ou Cmd e role para redimensionar a interface do Harbor suavemente.",
   "Host is watching": "O anfitrião está assistindo",
   "How keys behave during playback.": "Como as teclas se comportam durante a reprodução.",
-  "How much of each source's description the Stremio picker layout shows. Full keeps everything the addon sends, which matters for AIOStreams and other custom formats.":
-    "Quanto da descrição de cada fonte o layout do seletor do Stremio mostra. Completa mantém tudo o que o addon envia, o que importa para AIOStreams e outros formatos personalizados.",
   "How often the profile screen appears when you have more than one profile.":
     "Com que frequência a tela de perfis aparece quando você tem mais de um perfil.",
   "How Play works": "Como o Reproduzir funciona",

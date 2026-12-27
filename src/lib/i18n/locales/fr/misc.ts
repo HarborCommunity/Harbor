@@ -35,8 +35,8 @@ const misc: Record<string, string> = {
   Alignment: "Alignement",
   AMC: "AMC",
   "AniList Comments": "Commentaires AniList",
-  "Anime sources are usually richer through a stream addon with an anime config. Make sure one is installed in Stremio.":
-    "Les sources d’anime sont généralement plus nombreuses avec une extension de streaming dotée d’une configuration anime. Vérifiez qu’une telle extension est installée dans Stremio.",
+  "Anime sources are usually richer through a stream addon with an anime config. Make sure one is installed.":
+    "Les sources d’anime sont généralement plus nombreuses avec une extension de streaming dotée d’une configuration anime. Vérifiez qu’une telle extension est installée.",
   "Anyone with the link can open this collection once your Harbor server is live.":
     "Toute personne disposant du lien pourra ouvrir cette collection dès que votre serveur Harbor sera en ligne.",
   "Anything you install in Harbor pushes back to your Stremio account so it shows up on mobile too. Sign in via the avatar in the bottom-left of the sidebar.":
@@ -540,8 +540,9 @@ const misc: Record<string, string> = {
   "Trending, in theaters, what's on every streamer.":
     "Les tendances, les sorties au cinéma et les programmes de chaque plateforme.",
   Troubleshooting: "Dépannage",
-  "Try signing in to Stremio so Harbor can use your addon collection. Older or foreign titles often need a debrid addon to find anything.":
-    "Essayez de vous connecter à Stremio pour que Harbor puisse utiliser votre collection d’extensions. Pour les titres anciens ou étrangers, une extension de débridage est souvent nécessaire pour trouver des sources.",
+  "Older or foreign titles often need another stream addon to find anything.":
+    "Pour les titres anciens ou étrangers, une autre extension de streaming est souvent nécessaire pour trouver des sources.",
+  "Sample addon 4K": "Extension d’exemple 4K",
   "Tune picks": "Personnaliser les sélections",
   "Tune your picks": "Personnalisez vos sélections",
   "Tune your Top Picks": "Personnalisez vos meilleures sélections",
@@ -588,7 +589,6 @@ const misc: Record<string, string> = {
   War: "Guerre",
   "Watch Time": "Durée de visionnage",
   "Watched on Trakt": "Vu sur Trakt",
-  "We could not find a working stream": "Nous n’avons trouvé aucun flux fonctionnel",
   "We need to check your age before you sail ahead. Three quick questions a working adult would know in their sleep. Get them all right and the adult shelf opens.":
     "Nous devons vérifier votre âge avant de poursuivre la traversée. Trois petites questions auxquelles tout adulte qui travaille saurait répondre les yeux fermés. Répondez correctement aux trois pour accéder au rayon adulte.",
   "Welcome aboard": "Bienvenue à bord",
@@ -618,11 +618,7 @@ const misc: Record<string, string> = {
   "{subtitle} · ranked by current popularity": "{subtitle} · classé selon la popularité actuelle",
   "· A debrid key (TorBox, Real-Debrid, etc.) is missing or expired.":
     "· Une clé de débridage (TorBox, Real-Debrid, etc.) est manquante ou a expiré.",
-  "· Add a debrid key (TorBox, Real-Debrid, AllDebrid, Premiumize, Debrid-Link).":
-    "· Ajoutez une clé de débridage (TorBox, Real-Debrid, AllDebrid, Premiumize, Debrid-Link).",
   "· currently hidden": "· actuellement masqué",
-  "· Install a stream addon.": "· Installez une extension de streaming.",
-  "· No stream addon is installed yet.": "· Aucune extension de streaming n’est encore installée.",
   "· This title is too new and no source has it cached yet.":
     "· Ce titre est trop récent et aucune source ne l’a encore mis en cache.",
 };

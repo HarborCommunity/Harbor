@@ -2,91 +2,319 @@ import "./_localstorage-stub.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
+import { elfProductFor } from "../src/lib/addons-store/elfhosted.ts";
 import { LANGUAGES } from "../src/lib/i18n/languages.ts";
 import { evaluateModule, quietImports, withDomPage } from "./helpers/module-dom.ts";
 
-const STREAM_ADDON = /torrentio|mediafusion|\bcomet\b|sootio|aio[\s-]?streams/i;
 const meta = { id: "tt1", type: "movie", name: "Dune" };
+const NONE = "No stream addon is installed.";
+const UNASKED = "No addon in use can find sources for this title.";
+const LIKELY = "Often it is one of these:";
+const BROWSE = "Browse addons";
 const keys = new Set<string>();
 const t = (key: string) => {
   keys.add(key);
   return key;
 };
+
+/** Who looks, on what and which pages they opened. */
+const who = { kid: null as object | null, locked: false, hidden: true, tv: false };
+let opened: string[] = [];
+let left: string[] = [];
+const as = async (some: Partial<typeof who>, run: () => Promise<void>) => {
+  const before = { ...who };
+  Object.assign(who, some);
+  await run().finally(() => Object.assign(who, before));
+};
+
 const load = (file: string, known: Record<string, unknown> = {}) =>
   evaluateModule(
-    `src/views/${file}.tsx`,
+    `src/views/${file}`,
     quietImports({
       "@/lib/i18n": { useT: () => t },
-      "@/lib/view": { useView: () => ({ goBack() {}, setView() {}, openSettings() {} }) },
+      "@/lib/view": {
+        useView: () => ({
+          goBack() {},
+          setView: (view: string) => opened.push(view),
+          openSettings() {},
+        }),
+      },
+      "@/lib/parental": {
+        useParental: () => ({ locked: who.locked, hiddenTabs: { addons: who.hidden } }),
+      },
+      "@/lib/profiles": { useActiveKid: () => who.kid },
+      "@/lib/big-picture": {
+        exitBigPicture() {},
+        visitFromBigPicture: (view: string) => left.push(view),
+      },
+      "@/lib/sfx": { SFX: { click() {}, close() {} } },
       "./picker-utils": { groupRejections: () => [] },
       ...known,
     }),
   );
 
-const emptyStates = load("play-picker/empty-states");
-const { NoSourcesConfiguredModal } = load("play-picker/no-sources-modal");
-const { AutoExhaustedModal } = load("play-picker/auto-exhausted-modal");
-const { PickerEmptyLadder } = load("play-picker/picker-empty-ladder", {
-  "./empty-states": emptyStates,
+const exhausted = load("play-picker/exhausted-words.ts");
+const browse = load("play-picker/use-browse-addons.ts");
+const { NoSourcesConfiguredModal } = load("play-picker/no-sources-modal.tsx", {
+  "./use-browse-addons": browse,
 });
-const { InstalledPane } = load("addons/installed-pane");
+const { AutoExhaustedModal } = load("play-picker/auto-exhausted-modal.tsx", {
+  "./exhausted-words": exhausted,
+});
+const { PickerEmptyLadder } = load("play-picker/picker-empty-ladder.tsx", {
+  "./empty-states": load("play-picker/empty-states.tsx", { "./exhausted-words": exhausted }),
+  "./exhausted-words": exhausted,
+});
+const { InstalledPane } = load("addons/installed-pane.tsx");
+const { BpNoSourcesDialog, BpAutoExhaustedDialog } = load("big-picture/bp-stream-dialogs.tsx", {
+  "./bp-back": { pushBpBack: () => () => {} },
+  "./bp-i18n": { useBpT: () => t },
+  "./bp-logic": { bpTvShell: () => who.tv },
+  "@/views/play-picker/exhausted-words": exhausted,
+  "@/views/play-picker/use-browse-addons": browse,
+});
 
-/** What a person reads on one screen, in the desktop app unless told otherwise. */
-async function read(component: any, props: object, desktop = true): Promise<string> {
+const ADDONS = /torrentio|sootio|media\s?fusion|\bcomet\b|aio[\s-]?streams|knight\s?crawler/i;
+
+function assertNamesNone(text: string, where = text) {
+  assert.doesNotMatch(text, ADDONS, where);
+  // Nuvio is an account as well. The help may speak of that one.
+  assert.equal(elfProductFor({ name: text.replace(/Nuvio(?! Streams)/g, "") }), null, where);
+}
+
+/** What a person reads on one screen and may press there, in the desktop app unless told otherwise. */
+async function read(component: any, props: object, press?: string, desktop = true) {
   let said = "";
+  let buttons: string[] = [];
   await withDomPage(async (page) => {
     if (desktop) Object.assign(page.window, { __TAURI_INTERNALS__: {} });
     await page.render(createElement(component, props));
     said = page.document.body.textContent ?? "";
+    const all = [...page.document.querySelectorAll("button")];
+    buttons = all.map((b) => b.textContent ?? "");
+    if (!press) return;
+    const button = all.find((b) => b.textContent?.includes(press));
+    assert.ok(button, `no button ${press}`);
+    await page.act(() => button.click());
   });
-  return said;
+  return { said, buttons };
 }
 
-const nothingFound = (isAnime: boolean, desktop?: boolean) =>
-  read(emptyStates.NoSourcesState, { addonCount: 1, streamIds: ["tt1"], isAnime }, desktop);
+const onBrowseAddons = () => opened.push("addons");
+const ladder = (more: object = {}) => ({
+  meta,
+  otherTitles: null,
+  result: null,
+  streams: [],
+  silent: [],
+  addonsSettled: true,
+  pipelineDone: true,
+  streamIds: ["tt1"],
+  debridCount: 1,
+  addonCount: 1,
+  noStreamAddon: false,
+  unreadAddons: false,
+  allCount: 0,
+  rawCount: 0,
+  onBrowseAddons,
+  ...more,
+});
+const outcome = (more: object = {}) => ({
+  tried: 0,
+  found: 0,
+  rawCount: 0,
+  down: [],
+  unread: false,
+  addonCount: 1,
+  debridCount: 1,
+  noStreamAddon: false,
+  ...more,
+});
+/** The popup of the desktop and the dialog of Big Picture. */
+const popups = (more: object = {}) =>
+  [
+    [AutoExhaustedModal, { meta, outcome: outcome(more), onBrowseAddons }],
+    [BpAutoExhaustedDialog, { title: "Dune", outcome: outcome(more) }],
+  ] as const;
+
 const tips = [
-  await nothingFound(true),
-  await nothingFound(false),
-  await nothingFound(false, false),
+  await read(PickerEmptyLadder, ladder({ meta: { ...meta, id: "kitsu:1" } })),
+  await read(PickerEmptyLadder, ladder()),
+  await read(PickerEmptyLadder, ladder(), undefined, false),
+];
+const states = [
+  {},
+  { debridCount: 0 },
+  { noStreamAddon: true },
+  { addonCount: 0 },
+  { unread: true },
+  { down: ["One"] },
+  { rawCount: 2 },
+  { rawCount: 2, found: 2 },
+  { rawCount: 2, found: 2, tried: 2 },
 ];
 const screens = [
   ...tips,
+  await read(PickerEmptyLadder, ladder({ debridCount: 0 })),
+  await read(PickerEmptyLadder, ladder({ noStreamAddon: true })),
+  await read(PickerEmptyLadder, ladder({ addonCount: 0 })),
+  await read(PickerEmptyLadder, ladder({ unreadAddons: true })),
   await read(NoSourcesConfiguredModal, { meta }),
-  await read(AutoExhaustedModal, { meta, tried: 0, found: 0 }),
-  await read(PickerEmptyLadder, {
-    meta,
-    otherTitles: null,
-    result: null,
-    streams: [],
-    silent: [],
-    addonsSettled: true,
-    pipelineDone: true,
-    streamIds: ["tt1"],
-    debridCount: 0,
-    addonCount: 1,
-    allCount: 0,
-    rawCount: 0,
-  }),
+  await read(BpNoSourcesDialog, { title: "Dune" }),
   await read(InstalledPane, { installed: [] }),
 ];
+for (const state of states)
+  for (const [view, props] of popups(state)) screens.push(await read(view, props));
 
 test("help for a missing source names no stream addon", () => {
-  assert.equal(new Set(tips).size, 3, "each tip is on screen once");
-  for (const said of screens) {
+  assert.equal(new Set(tips.map((tip) => tip.said)).size, 3, "each tip is on screen once");
+  for (const { said } of screens) {
     assert.ok(said.length > 20, `the screen says only "${said}"`);
-    assert.doesNotMatch(said, STREAM_ADDON);
+    assertNamesNone(said);
   }
 });
 
+test("the names of stream addons are noticed, also in other languages", () => {
+  for (const name of ["StremThru, Jackettio", "Torrentio", "KnightCrawler", "Nuvio Streams"])
+    assert.throws(() => assertNamesNone(`Installiere ein Stream-Add-on (${name}).`), name);
+  assertNamesNone("Melde dich bei Nuvio an.");
+});
+
+test("without a stream addon the picker says so and leads to the addons, with or without debrid", async () => {
+  for (const debridCount of [0, 1]) {
+    opened = [];
+    const props = ladder({ debridCount, noStreamAddon: true, addonCount: 0 });
+    const { said } = await read(PickerEmptyLadder, props, BROWSE);
+    assert.ok(said.includes(NONE), said);
+    assert.doesNotMatch(said, /Harbor queried|another stream addon|Set up a debrid|in use/);
+    assert.deepEqual(opened, ["addons"]);
+  }
+});
+
+test("a picker that could ask no addon does not say that it asked", async () => {
+  for (const debridCount of [0, 1]) {
+    opened = [];
+    const { said } = await read(PickerEmptyLadder, ladder({ debridCount, addonCount: 0 }), BROWSE);
+    assert.ok(said.includes(UNASKED), said);
+    assert.doesNotMatch(said, /Harbor queried|is installed|Set up a debrid/);
+    assert.deepEqual(opened, ["addons"]);
+  }
+});
+
+test("a picker that could not read the addons does not say what is missing", async () => {
+  for (const debridCount of [0, 1]) {
+    const props = ladder({ debridCount, addonCount: 0, unreadAddons: true });
+    const { said } = await read(PickerEmptyLadder, props);
+    assert.match(said, /^Could not load sources.*cannot tell whether/);
+    assert.doesNotMatch(said, /Harbor queried|is installed|in use|debrid/);
+  }
+});
+
+test("with a stream addon nothing says that none is installed and more can be found", async () => {
+  opened = [];
+  const { said } = await read(PickerEmptyLadder, ladder(), BROWSE);
+  assert.ok(!said.includes(NONE), said);
+  assert.deepEqual(opened, ["addons"]);
+});
+
+test("the picker does not call an addon missing while one is unanswered or sources were hidden", async () => {
+  const hidden = { rawCount: 3 };
+  for (const more of [{ silent: ["One"] }, hidden, { ...hidden, debridCount: 0 }])
+    for (const missing of [{ noStreamAddon: true }, { addonCount: 0 }]) {
+      const { said } = await read(PickerEmptyLadder, ladder({ ...missing, ...more }));
+      assert.ok(said.length > 20 && !said.includes(NONE) && !said.includes(UNASKED), said);
+    }
+});
+
+test("the desktop and Big Picture say the same of a search and lead to the addons when more of them may help", async () => {
+  const nothing = { noStreamAddon: true, addonCount: 0 };
+  const some = { rawCount: 3, found: 3 };
+  for (const [state, headline, words, leads, reasons] of [
+    [{}, "No sources found", "No addon has a source for {title}.", true, 2],
+    [{ debridCount: 0 }, "No sources found", "No addon has a source for {title}.", true, 3],
+    [nothing, "No sources found", NONE, true, 0],
+    [{ addonCount: 0 }, "No sources found", UNASKED, true, 0],
+    [{ unread: true, addonCount: 0 }, "Could not load sources", "cannot tell whether", false, 0],
+    [{ down: ["One"] }, "{name} could not be reached", "cannot tell whether", false, 0],
+    [{ down: ["One", "Two"] }, "{n} sources couldn't be reached", "cannot tell", false, 0],
+    [{ rawCount: 3 }, "Strict filters dropped everything", "too tight", false, 0],
+    [{ rawCount: 3, down: ["One"] }, "Strict filters dropped everything", "too tight", false, 0],
+    [{ ...some, ...nothing }, "No source starts by itself", "pick one yourself", false, 0],
+    [{ ...some, tried: 3 }, "No source played", "none of them played", false, 2],
+  ] as const) {
+    const given = exhausted.exhaustedWords(t, { title: "Dune", ...outcome(state) });
+    assert.equal(given.reasons.length, reasons, headline);
+    for (const [view, props] of popups(state)) {
+      const { said, buttons } = await read(view, props);
+      for (const part of [headline, words, ...given.reasons]) assert.ok(said.includes(part), said);
+      assert.equal(said.includes(LIKELY), reasons > 0, said);
+      assert.equal(buttons[0] === BROWSE, leads, `${headline}: ${buttons}`);
+      assert.equal(buttons.includes(BROWSE), leads, `${headline}: ${buttons}`);
+      assert.ok(buttons.some((b) => /source list|Browse sources/.test(b)));
+    }
+  }
+});
+
+test("sources that were found and tried are not called too new to exist", async () => {
+  for (const [view, props] of popups({ rawCount: 2, found: 2, tried: 2 }))
+    assert.doesNotMatch((await read(view, props)).said, /no source has it yet/);
+});
+
+test("the ways to the addons open them, also out of Big Picture", async () => {
+  for (const [view, props] of [
+    ...popups({ noStreamAddon: true }),
+    [NoSourcesConfiguredModal, { meta }],
+  ] as const) {
+    opened = [];
+    await read(view, props, BROWSE);
+    assert.deepEqual(opened, ["addons"]);
+  }
+  left = [];
+  await read(...popups()[1], BROWSE);
+  await read(BpNoSourcesDialog, { title: "Dune" }, BROWSE);
+  assert.deepEqual(left, ["addons", "addons"]);
+});
+
+test("nothing leads to the addons where they cannot be opened", async () => {
+  const dialogs = [popups()[1], [BpNoSourcesDialog, { title: "Dune" }]] as const;
+  const modal = [NoSourcesConfiguredModal, { meta }] as const;
+  const leads = async (views: readonly (readonly [any, object])[]) => {
+    for (const [view, props] of views)
+      if ((await read(view, props)).buttons.includes(BROWSE)) return true;
+    return false;
+  };
+  await as({ tv: true }, async () => assert.equal(await leads(dialogs), false));
+  await as({ kid: {} }, async () => assert.equal(await leads([...dialogs, modal]), false));
+  await as({ locked: true }, async () => assert.equal(await leads([...dialogs, modal]), false));
+  await as({ locked: true, hidden: false }, async () => assert.equal(await leads([modal]), true));
+  const { said, buttons } = await read(AutoExhaustedModal, {
+    meta,
+    outcome: outcome({ noStreamAddon: true }),
+    onBrowseAddons: null,
+  });
+  assert.ok(said.includes(NONE));
+  assert.equal(buttons[0], "Open the source list");
+  for (const more of [{}, { noStreamAddon: true }, { addonCount: 0 }]) {
+    const props = ladder({ ...more, onBrowseAddons: null });
+    assert.deepEqual((await read(PickerEmptyLadder, props)).buttons, []);
+  }
+});
+
+test("the window without any source says each thing once", async () => {
+  const { said } = await read(NoSourcesConfiguredModal, { meta });
+  assert.equal(said.match(/install a stream addon/gi)?.length, 1);
+});
+
 test("the sample row in the badge settings names no stream addon", async () => {
-  const { StreamRowPreview } = load("settings/stream-badges-panel/stream-row-preview", {
-    "@/lib/i18n": { useT: () => (key: string) => key },
+  const { StreamRowPreview } = load("settings/stream-badges-panel/stream-row-preview.tsx", {
+    "@/lib/i18n": { useT: () => (key: string) => (keys.add(key), `${key.at(-1)}‹${key}›`) },
     "@/lib/settings": { useSettings: () => ({ settings: { showQualityBadge: false } }) },
     "@/lib/stream-badges": { useMatchedRules: () => [] },
   });
-  const said = await read(StreamRowPreview, {});
-  assert.match(said, /4K/);
-  assert.doesNotMatch(said, STREAM_ADDON);
+  const { said } = await read(StreamRowPreview, {});
+  assert.match(said, /‹[^›]*4K[^›]*›/, "translators see the whole line");
+  assert.match(said, /KK‹[^›]*4K›/, "the logo is the first letter of that line");
+  assertNamesNone(said);
 });
 
 test("the help is translated in every language and names no stream addon there either", async () => {
@@ -95,8 +323,10 @@ test("the help is translated in every language and names no stream addon there e
     if (code === "en") continue;
     const { default: words } = await import(`../src/lib/i18n/locales/${code}.ts`);
     for (const key of keys) {
-      assert.ok(words[key] && words[key] !== key, `${code} has no words for ${key}`);
-      assert.doesNotMatch(words[key], STREAM_ADDON, code);
+      // A single word can be the same in both languages, a sentence is not.
+      const same = words[key] === key && key.endsWith(".");
+      assert.ok(words[key] && !same, `${code} has no words for ${key}`);
+      assertNamesNone(words[key], code);
     }
   }
 });
