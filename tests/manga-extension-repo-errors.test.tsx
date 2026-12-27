@@ -4,9 +4,11 @@ import { LANGUAGES } from "../src/lib/i18n/languages.ts";
 import { act, draw } from "./helpers/picker-dom.tsx";
 
 const { SettingsProvider } = await import("../src/lib/settings.tsx");
+const { suwayomiAuthFor } = await import("../src/lib/manga/sources/suwayomi/auth-registry.ts");
+const { configServer } = await import("../src/lib/manga/sources/suwayomi/transport.ts");
 const panel = "../src/views/manga/manga-sources-panel/suwayomi";
 const { SuwayomiWorkspace } = await import(`${panel}/suwayomi-workspace.tsx`);
-const { addServer, listServers, setActiveServer, updateServer } = await import(
+const { addServer, listServers, removeServer, setActiveServer, updateServer } = await import(
   `${panel}/servers-store.ts`
 );
 
@@ -297,6 +299,30 @@ test("a server added again without a login gets none", async (t) => {
   await page.add(two);
   assert.deepEqual(new Set(page.logins), new Set(["a.test null"]));
 });
+test("the login kept for an address is that of a server saved there", () => {
+  localStorage.clear();
+  const login = (host: string) => suwayomiAuthFor(`http://${host}/cover.jpg`);
+  const old = `Basic ${btoa("me:old")}`;
+  const first = addServer("first", "http://x.test", { username: "me", password: "old" });
+  const second = addServer("second", "http://y.test");
+  updateServer(second.id, { baseUrl: "http://x.test" });
+  assert.equal(login("x.test"), old, "another server there without one takes nothing away");
+  updateServer(first.id, { baseUrl: "http://z.test" });
+  assert.deepEqual([login("x.test"), login("z.test")], [undefined, old], "it moves along");
+  removeServer(first.id);
+  assert.equal(login("z.test"), undefined);
+
+  const inAddress = addServer("third", "http://me:old@w.test");
+  assert.equal(login("w.test"), old);
+  updateServer(inAddress.id, { baseUrl: "http://v.test" });
+  assert.equal(login("w.test"), undefined);
+
+  configServer({ baseUrl: "http://u.test", auth: { username: "me", password: "old" } });
+  assert.equal(login("u.test"), old);
+  updateServer(inAddress.id, { baseUrl: "http://u.test" });
+  assert.equal(login("u.test"), undefined, "a login that was only tried out is not kept");
+});
+
 test("another login does not keep what was said to the one before", async (t) => {
   const page = await openPage(t, { "a.test": { stores: [one], refuses: "removeExtensionStore" } });
   await page.remove(one);
