@@ -29,14 +29,11 @@ function groupSortEntry(g: LocalGroup): { entry: LocalEntry; added: number } {
 
 export function sortGroups(groups: LocalGroup[], key: LocalSortKey, dir: SortDir): LocalGroup[] {
   const mul = dir === "asc" ? 1 : -1;
+  const compare =
+    key === "title" ? new Intl.Collator(undefined, { sensitivity: "base" }).compare : null;
   const decorated = groups.map((g) => ({ g, ...groupSortEntry(g) }));
   decorated.sort((a, b) => {
-    if (key === "title") {
-      return (
-        mul *
-        (a.entry.title ?? "").localeCompare(b.entry.title ?? "", undefined, { sensitivity: "base" })
-      );
-    }
+    if (compare) return mul * compare(a.entry.title ?? "", b.entry.title ?? "");
     if (key === "runtime") {
       const ra = a.g.kind === "show" ? 0 : 1;
       const rb = b.g.kind === "show" ? 0 : 1;

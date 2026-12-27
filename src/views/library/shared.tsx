@@ -215,9 +215,8 @@ export function sortedGroups<T extends { meta: Meta; date: number | null }>(
   sort: SortKey,
 ): Array<{ label: string; items: T[] }> {
   if (sort === "title") {
-    const items = [...entries].sort((a, b) =>
-      (a.meta.name ?? "").localeCompare(b.meta.name ?? "", undefined, { sensitivity: "base" }),
-    );
+    const compare = new Intl.Collator(undefined, { sensitivity: "base" }).compare;
+    const items = [...entries].sort((a, b) => compare(a.meta.name ?? "", b.meta.name ?? ""));
     return [{ label: "A to Z", items }];
   }
   if (sort === "year") {

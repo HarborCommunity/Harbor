@@ -87,9 +87,10 @@ function numericMeta(entry: BpLibEntry, key: LocalSortKey): number | null {
 
 function sortOwned(entries: BpLibEntry[], key: LocalSortKey, dir: SortDir): BpLibSection[] {
   const mul = dir === "asc" ? 1 : -1;
+  const compare =
+    key === "title" ? new Intl.Collator(undefined, { sensitivity: "base" }).compare : null;
   const items = [...entries].sort((a, b) => {
-    if (key === "title")
-      return mul * a.meta.name.localeCompare(b.meta.name, undefined, { sensitivity: "base" });
+    if (compare) return mul * compare(a.meta.name, b.meta.name);
     const av = numericMeta(a, key);
     const bv = numericMeta(b, key);
     if (av == null && bv == null) return 0;
