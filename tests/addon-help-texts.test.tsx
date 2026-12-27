@@ -210,6 +210,26 @@ test("a picker that could not read the addons does not say what is missing", asy
   }
 });
 
+test("a picker whose filters hid every source says only that, with or without debrid", async () => {
+  for (const debridCount of [0, 1])
+    for (const more of [{}, { unreadAddons: true }, { silent: ["One"] }]) {
+      const props = ladder({ ...more, debridCount, rawCount: 3 });
+      const { said } = await read(PickerEmptyLadder, props);
+      assert.match(said, /Strict filters dropped everything/);
+      assert.doesNotMatch(said, /cannot tell whether|debrid/);
+    }
+});
+
+test("a film that is still in cinemas is called that, with or without debrid", async () => {
+  const rejected = Array.from({ length: 3 }, () => ({ reason: "scam-score-9" }));
+  const inCinemas = { meta: { ...meta, inTheaters: true }, result: { rejected }, rawCount: 3 };
+  for (const debridCount of [0, 1]) {
+    const { said } = await read(PickerEmptyLadder, ladder({ ...inCinemas, debridCount }));
+    assert.match(said, /^Not out yet/);
+    assert.doesNotMatch(said, /Strict filters|Set up a debrid/);
+  }
+});
+
 test("with a stream addon nothing says that none is installed and more can be found", async () => {
   opened = [];
   const { said } = await read(PickerEmptyLadder, ladder(), BROWSE);
@@ -258,6 +278,29 @@ test("the desktop and Big Picture say the same of a search and lead to the addon
 test("sources that were found and tried are not called too new to exist", async () => {
   for (const [view, props] of popups({ rawCount: 2, found: 2, tried: 2 }))
     assert.doesNotMatch((await read(view, props)).said, /no source has it yet/);
+});
+
+test("whoever has a debrid service is not told that a key is missing", async () => {
+  const played = { rawCount: 2, found: 2, tried: 2 };
+  for (const state of [{}, played])
+    for (const debridCount of [0, 1])
+      for (const [view, props] of popups({ ...state, debridCount })) {
+        const { said } = await read(view, props);
+        assert.equal(/debrid key .* missing/.test(said), debridCount === 0, said);
+      }
+  for (const [view, props] of popups(played))
+    assert.match((await read(view, props)).said, /Your debrid subscription has expired/);
+});
+
+test("both Big Picture dialogs start on the way to the addons, or on their own way on", async () => {
+  const [, [Exhausted, props]] = popups({ noStreamAddon: true });
+  const first = async (view: any, given: object) => (await read(view, given)).buttons[0];
+  assert.equal(await first(Exhausted, props), BROWSE);
+  assert.equal(await first(BpNoSourcesDialog, { title: "Dune" }), BROWSE);
+  await as({ kid: {} }, async () => {
+    assert.equal(await first(Exhausted, props), "Browse sources");
+    assert.equal(await first(BpNoSourcesDialog, { title: "Dune" }), "Back");
+  });
 });
 
 test("the ways to the addons open them, also out of Big Picture", async () => {

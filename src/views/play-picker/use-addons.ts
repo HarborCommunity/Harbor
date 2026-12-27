@@ -27,6 +27,7 @@ import {
   setStreamPluginConfig,
   subscribeStreamPluginList,
 } from "@/lib/streams/plugins";
+import { useWhoIsThere } from "@/lib/who-is-there";
 
 type Settings = ReturnType<typeof useSettings>["settings"];
 
@@ -34,39 +35,41 @@ function hasAnyResources(a: Addon): boolean {
   return (a.manifest.resources ?? []).length > 0;
 }
 
-/** Whether an addon is asked for streams, or may be once its manifest can be read. */
-function mayStream(a: Addon): boolean {
-  if (isStatusOnlyAddon(a) || isStremioLocalAddon(a) || isRetiredTorboxAddon(a)) return false;
-  return !hasAnyResources(a) || declaresStream(a);
+/** Addons that are never asked for streams, whatever they offer. */
+function neverAsked(a: Addon): boolean {
+  return isStatusOnlyAddon(a) || isStremioLocalAddon(a) || isRetiredTorboxAddon(a);
 }
 
 type Known = {
+  addons: Addon[] | null;
   /** Every list was read and nothing in them, switched off or not, brings streams. */
   noStreamAddon: boolean;
   /** An account gave no list, or an addon no manifest: there may be more than Harbor could ask. */
   unreadAddons: boolean;
 };
 
-const NOTHING_KNOWN: Known = { noStreamAddon: false, unreadAddons: false };
+const NOTHING_KNOWN: Known = { addons: null, noStreamAddon: false, unreadAddons: false };
 
-async function resolveManifests(addons: Addon[]): Promise<Addon[]> {
-  return Promise.all(
+/** The addons with their manifests and those among them, by address, whose manifest is known. */
+async function resolveManifests(addons: Addon[]) {
+  const read = new Map<string, Addon>();
+  const resolved = await Promise.all(
     addons.map(async (a) => {
-      if (hasAnyResources(a)) return a;
-      const manifest = await fetchManifestAt(a.transportUrl).catch(() => null);
-      return manifest ? { ...a, manifest } : a;
+      const manifest = hasAnyResources(a)
+        ? a.manifest
+        : await fetchManifestAt(a.transportUrl).catch(() => null);
+      if (!manifest) return a;
+      const known = { ...a, manifest };
+      read.set(a.transportUrl, known);
+      return known;
     }),
   );
+  return { resolved, read };
 }
 
-export function useAddons(
-  authKey: string | null,
-  settings: Settings,
-): {
-  addons: Addon[] | null;
-} & Known {
-  const [addons, setAddons] = useState<Addon[] | null>(null);
-  const [known, setKnown] = useState(NOTHING_KNOWN);
+export function useAddons(authKey: string | null, settings: Settings): Known {
+  const owner = `${authKey ?? ""}|${useWhoIsThere()}`;
+  const [known, setKnown] = useState({ owner: "", ...NOTHING_KNOWN });
   const [pluginTick, setPluginTick] = useState(0);
   const [listTick, setListTick] = useState(0);
   useEffect(() => {
@@ -96,7 +99,6 @@ export function useAddons(
   }, []);
   useEffect(() => {
     let cancelled = false;
-    setKnown(NOTHING_KNOWN);
     const debridKeys = {
       rdKey: settings.rdKey,
       tbKey: settings.tbKey,
@@ -144,21 +146,22 @@ export function useAddons(
           merged[existingIdx] = a;
         }
       }
-      const resolved = await resolveManifests(merged);
+      const { resolved, read } = await resolveManifests(merged);
       if (cancelled) return;
       // What is installed on this PC does not count while Nuvio has a list of its own.
       const allHere =
         (isNuvio && allNuvio.length > 0) || allInstalled.length >= loadInstalled().length;
-      const read = new Map(resolved.map((a) => [a.transportUrl, a]));
-      const anyMayStream = [...(answer ?? []), ...(nuvioAnswer ?? []), ...allNuvio, ...allInstalled]
-        .map((a) => (hasAnyResources(a) ? a : (read.get(a.transportUrl) ?? a)))
-        .some(mayStream);
+      const listed = [...(answer ?? []), ...(nuvioAnswer ?? []), ...allNuvio, ...allInstalled];
+      const anyMayStream = listed.some((a) => {
+        const known = hasAnyResources(a) ? a : read.get(a.transportUrl);
+        return !neverAsked(a) && (!known || declaresStream(known));
+      });
       const unreadAddons =
         !answer ||
         !allHere ||
         // An older list was still asked.
         (!nuvioAnswer && allNuvio.length === 0) ||
-        resolved.some((a) => !hasAnyResources(a) && mayStream(a));
+        resolved.some((a) => !read.has(a.transportUrl) && !neverAsked(a));
       const noneStreams = !unreadAddons && !!nuvioAnswer && !anyMayStream;
       merged.length = 0;
       merged.push(...filterAdultAddons(resolved, settings.hideContent.adult !== false));
@@ -196,14 +199,14 @@ export function useAddons(
         `[picker] final addon list (${list.length}): ${list.map((a) => a.manifest.name).join(", ")}`,
       );
       const noStreamAddon = noneStreams && installedStreamPluginsSync().length === 0;
-      setKnown({ noStreamAddon, unreadAddons });
-      setAddons(list);
+      setKnown({ owner, addons: list, noStreamAddon, unreadAddons });
     })();
     return () => {
       cancelled = true;
     };
   }, [
     authKey,
+    owner,
     settings.rdKey,
     settings.tbKey,
     settings.adKey,
@@ -220,5 +223,7 @@ export function useAddons(
     settings.hideContent.adult,
   ]);
 
-  return { addons, ...known };
+  // What is known of one account or person is not said of the next, nor are their addons asked.
+  const { addons, noStreamAddon, unreadAddons } = known.owner === owner ? known : NOTHING_KNOWN;
+  return { addons, noStreamAddon, unreadAddons };
 }

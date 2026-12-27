@@ -34,6 +34,7 @@ async function openPicker(
     },
     "@/lib/addons": { cachedUserAddons: account, withDebridKeys: (list: unknown[]) => list },
     "@/lib/auth": { resolveEffectiveStremioAuthKey: () => "made-up" },
+    "@/lib/who-is-there": { useWhoIsThere: () => "somebody" },
     "@/lib/nuvio/nuvio-client": {
       isNuvioSignedIn: () => nuvio !== undefined,
       isNuvioProviderActive: () => false,

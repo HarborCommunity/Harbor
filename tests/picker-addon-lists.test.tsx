@@ -7,6 +7,7 @@ import { addon, hiccups, inNuvio, signedIn, signedOut, url } from "./helpers/add
 const { setAddonEnabled } = await import("@/lib/addon-store");
 const { DEFAULT } = await import("@/lib/settings/defaults");
 const { stremioSessionKey } = await import("@/lib/stremio-session");
+const { whoIsThere } = await import("@/lib/active-profile-id");
 const { useAddons } = await import("@/views/play-picker/use-addons");
 
 type Found = ReturnType<typeof useAddons>;
@@ -54,18 +55,22 @@ const until = async (done: () => boolean, what: string) => {
 async function opens(t: TestContext, authKey: string | null = "made-up") {
   let found: Found = null!;
   let signsIn: (who: string) => void = () => {};
+  const drawn: string[] = [];
   const Picker = () => {
     const [who, setWho] = useState(authKey);
     signsIn = setWho;
     found = useAddons(who, settings);
+    drawn.push(`${whoIsThere()}: ${names() ?? "not read yet"}`);
     return null;
   };
+  const names = () => found.addons?.map((a) => a.manifest.id).join(" ");
   const page = await draw(<Picker />);
   t.after(page.unmount);
   await until(() => found.addons !== null, "the lists are read");
-  const names = () => found.addons?.map((a) => a.manifest.id).join(" ");
   return {
     names,
+    /** Whose picker showed which add-ons, each time it was drawn. */
+    drawn,
     knows: () => ({ none: found.noStreamAddon, unread: found.unreadAddons }),
     signsIn: (who: string) => act(() => signsIn(who)),
     has: (list: string) => until(() => names() === list, `${names()} instead of ${list}`),
@@ -133,6 +138,27 @@ test("an add-on of the account that cannot be read may be a stream addon", async
   assert.deepEqual((await opens(t)).knows(), UNREAD);
 });
 
+test("a status card that cannot be read hides no stream addon", async (t) => {
+  const account = signedIn();
+  const made = addon("aiostatus");
+  account.list = [details("details"), { ...made, manifest: { ...made.manifest, resources: [] } }];
+  answersWith((address, others) =>
+    address === url("aiostatus") ? new Response("", { status: 503 }) : others(),
+  );
+  assert.deepEqual((await opens(t)).knows(), MISSING);
+});
+
+test("an add-on that was read and offers nothing is not an unread one", async (t) => {
+  const account = signedIn();
+  const made = addon("bare");
+  const bare = { ...made, manifest: { ...made.manifest, resources: [] } };
+  account.list = [bare];
+  answersWith((address, others) =>
+    address === url("bare") ? Response.json(bare.manifest) : others(),
+  );
+  assert.deepEqual((await opens(t)).knows(), MISSING);
+});
+
 test("an older copy without streams does not hide a stream addon that is switched off", async (t) => {
   signedIn("streams");
   storeHere("one", details("streams"));
@@ -154,6 +180,7 @@ test("what is known of one account is not said of the next", async (t) => {
   localStorage.setItem(stremioSessionKey("one"), JSON.stringify(session));
   await picker.signsIn("another");
   assert.equal(picker.knows().none, false);
+  assert.equal(picker.names(), undefined, "nor is it searched with their add-ons");
   tell();
   await picker.has("streams");
   assert.deepEqual(picker.knows(), THERE);
@@ -170,6 +197,19 @@ test("another person's add-ons are read as soon as they are there", async (t) =>
   await act(() => window.dispatchEvent(new CustomEvent("harbor:active-profile-changed")));
   await picker.has("streams");
   assert.deepEqual(picker.knows(), THERE);
+  assert.ok(picker.drawn.includes("two: not read yet"), picker.drawn.join("\n"));
+  assert.ok(!picker.drawn.includes("two: details"), "no search with the add-ons of the last one");
+});
+
+test("news about the same person's account does not take the add-ons away", async (t) => {
+  signedIn("streams");
+  const picker = await opens(t);
+  picker.drawn.length = 0;
+  for (const event of ["harbor:nuvio-state-changed", "harbor:account-addons-arrived"])
+    await act(() => window.dispatchEvent(new CustomEvent(event)));
+  await until(() => picker.drawn.length > 1, "the news is heard");
+  await act(() => new Promise((next) => setTimeout(next, 30)));
+  assert.deepEqual([...new Set(picker.drawn)], ["one: streams"], "a search would start over");
 });
 
 test("the list of an account that answers late still reaches the picker", async (t) => {

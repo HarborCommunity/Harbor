@@ -16,7 +16,7 @@ const pickerWords: Record<string, string> = {
   "No addon has a source for {title}.": "Tidak ada addon yang punya sumber untuk {title}.",
   "Often it is one of these:": "Sering kali penyebabnya salah satu dari ini:",
   "A debrid key (TorBox, Real-Debrid and others) is missing or has expired.":
-    "Kunci debrid (TorBox, Real-Debrid, dan lainnya) belum ada atau sudah kedaluwarsa.",
+    "Kunci debrid (TorBox, Real-Debrid dan lainnya) belum ada atau sudah kedaluwarsa.",
   "No stream addon is installed.": "Belum ada addon stream yang terpasang.",
   "No addon in use can find sources for this title.":
     "Tidak ada addon aktif yang dapat menemukan sumber untuk judul ini.",
