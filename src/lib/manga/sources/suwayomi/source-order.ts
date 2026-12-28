@@ -8,6 +8,8 @@
  * reorders (mirrors the lang-filter module's shape).
  */
 
+import { credentialFreeBase } from "./base-url";
+
 const STORAGE_KEY = "harbor.manga.suwayomi-source-order.v1";
 
 let revision = 0;
@@ -18,7 +20,7 @@ export function suwayomiSourceOrderRevision(): number {
 }
 
 export function loadSuwayomiSourceOrder(baseUrl: string): string[] {
-  baseUrl = baseUrl.replace(/\/+$/, "");
+  baseUrl = credentialFreeBase(baseUrl);
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return [];
@@ -27,7 +29,7 @@ export function loadSuwayomiSourceOrder(baseUrl: string): string[] {
     const orders = parsed as Record<string, unknown>;
     const list =
       orders[baseUrl] ??
-      Object.entries(orders).find(([key]) => key.replace(/\/+$/, "") === baseUrl)?.[1];
+      Object.entries(orders).find(([key]) => credentialFreeBase(key) === baseUrl)?.[1];
     if (!Array.isArray(list)) return [];
     return list.filter((v): v is string => typeof v === "string" && v.trim() !== "");
   } catch {
@@ -36,7 +38,7 @@ export function loadSuwayomiSourceOrder(baseUrl: string): string[] {
 }
 
 export function saveSuwayomiSourceOrder(baseUrl: string, order: string[]): void {
-  baseUrl = baseUrl.replace(/\/+$/, "");
+  baseUrl = credentialFreeBase(baseUrl);
   const sanitized = [
     ...new Set(order.filter((v): v is string => typeof v === "string" && v.trim() !== "")),
   ];
@@ -53,7 +55,7 @@ export function saveSuwayomiSourceOrder(baseUrl: string, order: string[]): void 
           )
         : {};
     for (const key of Object.keys(next)) {
-      if (key.replace(/\/+$/, "") === baseUrl) delete next[key];
+      if (credentialFreeBase(key) === baseUrl) delete next[key];
     }
     if (sanitized.length > 0) next[baseUrl] = sanitized;
     else delete next[baseUrl];

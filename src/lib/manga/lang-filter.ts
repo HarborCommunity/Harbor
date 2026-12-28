@@ -1,3 +1,5 @@
+import { credentialFreeBase } from "./sources/suwayomi/base-url";
+
 /** Sentinel meaning "no language restriction". */
 export const ALL_LANGS = "*";
 
@@ -12,7 +14,22 @@ export function mangaLangFilterRevision(): number {
 
 function storageKey(serverBase?: string): string {
   if (!serverBase) return STORAGE_KEY;
-  return `${STORAGE_KEY}:${serverBase}`;
+  return `${STORAGE_KEY}:${credentialFreeBase(serverBase)}`;
+}
+
+/** Moves a choice kept under another spelling of the address, which can have a login in it. */
+function moveToKey(key: string): void {
+  if (key === STORAGE_KEY) return;
+  const prefix = `${STORAGE_KEY}:`;
+  const older = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).filter(
+    (k): k is string =>
+      !!k?.startsWith(prefix) && k !== key && storageKey(k.slice(prefix.length)) === key,
+  );
+  for (const k of older) {
+    const value = localStorage.getItem(k);
+    if (value != null && localStorage.getItem(key) == null) localStorage.setItem(key, value);
+    localStorage.removeItem(k);
+  }
 }
 
 /** Fresh servers default to "All languages". */
@@ -20,7 +37,9 @@ const NEW_SERVER_DEFAULT: string[] = [ALL_LANGS];
 
 export function loadMangaLangFilter(serverBase?: string): string[] {
   try {
-    const raw = localStorage.getItem(storageKey(serverBase));
+    const key = storageKey(serverBase);
+    if (localStorage.getItem(key) == null) moveToKey(key);
+    const raw = localStorage.getItem(key);
     if (!raw) return [...NEW_SERVER_DEFAULT];
     const arr: unknown = JSON.parse(raw);
     if (!Array.isArray(arr)) return [...NEW_SERVER_DEFAULT];

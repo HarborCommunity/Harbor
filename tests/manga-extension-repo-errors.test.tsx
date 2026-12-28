@@ -315,11 +315,11 @@ test("the login kept for an address is that of a server saved there", () => {
   const inAddress = addServer("third", "http://me:old@w.test");
   assert.equal(login("w.test"), old);
   updateServer(inAddress.id, { baseUrl: "http://v.test" });
-  assert.equal(login("w.test"), undefined);
+  assert.deepEqual([login("w.test"), login("v.test")], [undefined, old]);
 
   configServer({ baseUrl: "http://u.test", auth: { username: "me", password: "old" } });
   assert.equal(login("u.test"), old);
-  updateServer(inAddress.id, { baseUrl: "http://u.test" });
+  updateServer(second.id, { baseUrl: "http://u.test" });
   assert.equal(login("u.test"), undefined, "a login that was only tried out is not kept");
 });
 

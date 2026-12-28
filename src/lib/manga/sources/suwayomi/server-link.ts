@@ -57,11 +57,19 @@ function storedServers(): LinkableServer[] {
 export function reconcileSuwayomiServers(): void {
   const servers = storedServers();
   if (servers.length === 0) return;
-  const sources = listMangaSources();
-  for (const server of servers) {
-    const linked = sources.some(
-      (s) => s.kind === "suwayomi" && sourceMatchesServer(s.baseUrl, server.baseUrl),
-    );
-    if (!linked) linkServerSource(server);
+  const linked = new Set(
+    listMangaSources()
+      .filter((s) => s.kind === "suwayomi")
+      .map((s) => s.baseUrl),
+  );
+  const settled = new Set<string>();
+  // The login first: servers that share an address share its source as well.
+  for (const server of [...servers.filter((s) => s.auth), ...servers]) {
+    const address = credentialFreeBase(server.baseUrl);
+    if (settled.has(address)) continue;
+    settled.add(address);
+    const same = servers.filter((s) => sourceMatchesServer(s.baseUrl, server.baseUrl));
+    // A source with a login that none of them has is one that a removed server left.
+    if (!same.some((s) => linked.has(serverSourceUrl(s)))) linkServerSource(server);
   }
 }

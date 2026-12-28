@@ -76,12 +76,27 @@ export function extensionRepoUrls(raw: string): string[] {
   });
 }
 
+/** One spelling for a server's address, without the login in it. Anything else stays as it is. */
 export function credentialFreeBase(base: string): string {
+  const normalized = normalizeSuwayomiBase(base);
+  if (!normalized) return base;
+  const u = new URL(normalized);
+  return `${u.protocol}//${u.host}${u.pathname.replace(/\/+$/, "")}`;
+}
+
+function decoded(part: string): string {
   try {
-    const u = new URL(base);
-    if (!u.username && !u.password) return base;
-    return `${u.protocol}//${u.host}${u.pathname.replace(/\/+$/, "")}`;
+    return decodeURIComponent(part);
   } catch {
-    return base;
+    return part;
   }
+}
+
+/** The login written in an address, if there is one. */
+export function addressLogin(base: string): { username: string; password: string } | undefined {
+  const normalized = normalizeSuwayomiBase(base);
+  if (!normalized) return undefined;
+  const { username, password } = new URL(normalized);
+  if (!username && !password) return undefined;
+  return { username: decoded(username), password: decoded(password) };
 }

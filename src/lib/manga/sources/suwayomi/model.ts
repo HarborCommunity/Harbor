@@ -1,6 +1,6 @@
 import { safeFetchLocal, safeFetchBytes } from "@/lib/safe-fetch";
 import { mangaThrottle, type MangaSummary } from "@/lib/manga/types";
-import { normalizeSuwayomiBase } from "./base-url";
+import { addressLogin, credentialFreeBase } from "./base-url";
 import { registerSuwayomiAuth, suwayomiAuthFor } from "./auth-registry";
 
 export type SuwayomiServer = {
@@ -55,31 +55,24 @@ export function trimBase(raw: string): string {
   return raw.replace(/\/+$/, "");
 }
 
+function basicHeader(user: string, pass: string): string {
+  const bytes = new TextEncoder().encode(`${user}:${pass}`);
+  return `Basic ${btoa(String.fromCharCode(...bytes))}`;
+}
+
 export function makeServer(baseUrl: string, basicAuth?: string): SuwayomiServer {
-  const normalized = normalizeSuwayomiBase(baseUrl) ?? baseUrl;
-  let base = trimBase(normalized);
-  let user: string | undefined;
-  let pass: string | undefined;
-  try {
-    const u = new URL(normalized);
-    if (u.username) {
-      user = decodeURIComponent(u.username);
-      pass = decodeURIComponent(u.password);
-      u.username = "";
-      u.password = "";
-      base = trimBase(u.origin + u.pathname);
-    }
-  } catch {
-    /* keep base */
-  }
+  const base = trimBase(credentialFreeBase(baseUrl));
+  const written = addressLogin(baseUrl);
+  let user = written?.username;
+  let pass = written?.password;
   if (basicAuth && basicAuth.includes(":")) {
     const at = basicAuth.indexOf(":");
     user = basicAuth.slice(0, at);
     pass = basicAuth.slice(at + 1);
   }
-  const authHeader = user ? `Basic ${btoa(`${user}:${pass ?? ""}`)}` : suwayomiAuthFor(base);
-  registerSuwayomiAuth(base, authHeader);
-  return { base, user, pass, authHeader };
+  const own = user || pass ? basicHeader(user ?? "", pass ?? "") : undefined;
+  registerSuwayomiAuth(base, own);
+  return { base, user, pass, authHeader: own ?? suwayomiAuthFor(base) };
 }
 
 export function imageUrl(server: SuwayomiServer, path: string): string {
