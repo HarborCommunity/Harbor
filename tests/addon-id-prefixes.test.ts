@@ -14,6 +14,15 @@ const listed = (idPrefixes: unknown) => ({
   installed: true,
 });
 
+test("a space around a declared prefix does not keep the addon from being asked", () => {
+  const { fitsIdPrefixes, idPrefixList } = known["@/lib/addon-id-prefixes"];
+  for (const declared of [" mx: ", ["tt", "mx: "], ["\tmx:"]]) {
+    assert.equal(fitsIdPrefixes(declared, "mx:507:show"), true, JSON.stringify(declared));
+    assert.equal(fitsIdPrefixes(declared, "kitsu:1"), false, JSON.stringify(declared));
+  }
+  assert.deepEqual(idPrefixList([" mx: ", " ", 7]), ["mx:"]);
+});
+
 test("the addon page sorts an addon whose id prefix is text like one with a list", () => {
   const { categorizeAddon, matchesRail } = evaluateModule(
     "src/lib/addons-store/store.ts",
