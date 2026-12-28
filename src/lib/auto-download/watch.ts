@@ -34,7 +34,7 @@ export async function publishWatchDue(dueAt: number | null): Promise<void> {
   });
 }
 
-function downloadsSettled(): Promise<void> {
+export function downloadsSettled(): Promise<void> {
   return new Promise((resolve) => {
     let stop = () => {};
     const look = () => {
@@ -48,7 +48,6 @@ function downloadsSettled(): Promise<void> {
 }
 
 /** Lets a Harbor that was started unseen close again. The native side ignores it once it is open. */
-export async function finishBackgroundRun(): Promise<void> {
-  await downloadsSettled();
+export async function closeBackgroundRun(): Promise<void> {
   await invoke("auto_download_background_done").catch(() => {});
 }

@@ -95,7 +95,12 @@ test("a closed Harbor is only woken for a series that waits for something", () =
   assert.equal(nextWatchAt([series({ nextAirDate: air })]), air + AFTER_AIR_MS);
 });
 
-function runner(t: any, list: AutoDlSeries[], background = false) {
+function runner(
+  t: any,
+  list: AutoDlSeries[],
+  background = false,
+  loadMeta: () => Promise<any> = async () => ({ id: "tt1", videos: [] }),
+) {
   t.mock.timers.enable({ apis: ["Date", "setTimeout", "setInterval"], now: NOW });
   const nav = { onLine: true };
   const checks: number[] = [];
@@ -120,7 +125,7 @@ function runner(t: any, list: AutoDlSeries[], background = false) {
       },
       "@/lib/cinemeta": {
         narrowMediaType: (type: string) => type,
-        meta: async () => (checks.push(Date.now()), { id: "tt1", videos: [] }),
+        meta: () => (checks.push(Date.now()), loadMeta()),
       },
       "@/lib/download/downloads-store": {},
       "@/lib/meta-resource": { resolveMeta: async () => null },
@@ -132,7 +137,8 @@ function runner(t: any, list: AutoDlSeries[], background = false) {
       "./watch": {
         watchStatus: async () => ({ supported: true, enabled: true, background }),
         publishWatchDue: async (due: number | null) => void calls.push(`due ${due}`),
-        finishBackgroundRun: async () => void calls.push("done"),
+        downloadsSettled: async () => {},
+        closeBackgroundRun: async () => void calls.push("done"),
       },
     },
     {
@@ -191,6 +197,26 @@ test("a Harbor that was started unseen checks at once, saves the next time and c
   await run.pass(1000);
   assert.equal(run.checks.length, 1);
   assert.deepEqual(run.calls.slice(-2), [`due ${NOW + WATCH_INTERVAL_MS}`, "done"]);
+  run.harness.unmount();
+});
+
+test("a Harbor that was started unseen stays until a check the timer started has ended", async (t) => {
+  let answer = (_meta: any) => {};
+  const run = runner(t, [series()], true, () => new Promise((resolve) => (answer = resolve)));
+  run.nav.onLine = false;
+  await flushPromises();
+  for (let second = 0; second < 40; second += 2) await run.pass(1000);
+  assert.equal(run.checks.length, 0);
+  run.nav.onLine = true;
+  run.events.online();
+  await flushPromises();
+  for (let second = 0; second < 6; second += 2) await run.pass(1000);
+  assert.equal(run.checks.length, 1);
+  assert.equal(run.calls.includes("done"), false);
+  answer({ id: "tt1", videos: [] });
+  await flushPromises();
+  await run.pass(1000);
+  assert.equal(run.calls.at(-1), "done");
   run.harness.unmount();
 });
 

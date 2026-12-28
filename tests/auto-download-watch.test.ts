@@ -48,13 +48,14 @@ test("a phone or TV never asks for the watcher", async () => {
   assert.equal(due.calls.length + status.calls.length, 0);
 });
 
-test("Harbor closes only after the last running download", async () => {
-  const run = watch("finishBackgroundRun", { items: [{ status: "downloading" }] });
-  void run.call();
+test("the wait ends with the last running download", async () => {
+  const run = watch("downloadsSettled", { items: [{ status: "downloading" }] });
+  let settled = false;
+  void run.call().then(() => (settled = true));
   await flushPromises();
-  assert.equal(run.calls.length, 0);
+  assert.equal(settled, false);
   run.state.items = [{ status: "error" }, { status: "done" }, { status: "paused" }];
   run.change();
   await flushPromises();
-  assert.deepEqual(run.calls[0][0], "auto_download_background_done");
+  assert.equal(settled, true);
 });

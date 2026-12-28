@@ -15,7 +15,7 @@ import { gatherContext, readAuthKey, type AutoDlContext } from "./context";
 import { eligibleEpisodes, grabKey, nextUnairedDate } from "./episodes";
 import { resolveBestDownload } from "./resolve";
 import { limitReached, nextCheckAt, nextWatchAt } from "./schedule";
-import { finishBackgroundRun, publishWatchDue, watchStatus } from "./watch";
+import { closeBackgroundRun, downloadsSettled, publishWatchDue, watchStatus } from "./watch";
 
 const FIRST_DELAY_MS = 30_000;
 const TICK_MS = 30_000;
@@ -253,14 +253,32 @@ export async function runAutoDownloadCheck(manual = false): Promise<boolean> {
   return true;
 }
 
+function checkEnded(): Promise<void> {
+  return new Promise((resolve) => {
+    let stop = () => {};
+    const look = () => {
+      if (running) return;
+      stop();
+      resolve();
+    };
+    stop = subscribeState(look);
+    look();
+  });
+}
+
 /** Harbor was started unseen, only for this: check at once, finish the downloads and close. */
 async function runInBackground(): Promise<void> {
   if (!(await watchStatus()).background) return;
   const giveUpAt = Date.now() + NETWORK_WAIT_MS;
   while (navigator.onLine === false && Date.now() < giveUpAt) await delay(1000);
   await runAutoDownloadCheck();
+  // The timer may have started a check of its own: first here, or during a long download.
+  do {
+    await checkEnded();
+    await downloadsSettled();
+  } while (running);
   await publishWatchDue(nextWatchAt(autoDlList()));
-  await finishBackgroundRun();
+  await closeBackgroundRun();
 }
 
 /**
