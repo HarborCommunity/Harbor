@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createElement } from "react";
+import { createElement, useState } from "react";
 import { act, renderElement } from "./helpers/picker-dom.tsx";
 import { evaluateModule } from "./helpers/module-dom.ts";
 import { turns } from "./helpers/flaky-service.ts";
@@ -29,13 +29,15 @@ Object.assign(window, {
   },
   __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener() {} },
 });
+Object.assign(globalThis, { sessionStorage: window.sessionStorage });
 const deepLink = await import("../src/lib/deep-link.ts");
 
-/** Harbor, opened with `file` or `links`. */
-async function harbor(t: test.TestContext, opened: Partial<typeof started>) {
+/** Harbor, opened with `file` or `links`; `asks` when it first asks who is watching. */
+async function harbor(t: test.TestContext, opened: Partial<typeof started>, asks = false) {
   started = { file: null, links: [], ...opened };
   heard = new Map();
   localStorage.clear();
+  sessionStorage.clear();
   const did: unknown[] = [];
   const says = (name: string) => (what: unknown) => void did.push([name, what]);
   const view = {
@@ -47,16 +49,38 @@ async function harbor(t: test.TestContext, opened: Partial<typeof started>) {
     openManga: says("manga"),
     openEBook: says("ebook"),
   };
+  let pickerOpen = asks;
   const { useOpenedLinks } = evaluateModule("src/lib/use-opened-links.ts", {
     "@/lib/view": { useView: () => view },
+    "@/lib/profiles": { useProfiles: () => ({ pickerOpen }) },
     "@/lib/deep-link": deepLink,
     "@/lib/theme-auth": { currentAuthor: () => null },
     "@/lib/social/open-profile": { requestEditProfile() {} },
   });
-  const page = await renderElement(createElement(() => (useOpenedLinks(), null)));
+  let draw!: (load: number) => void;
+  const Shell = (_: { drawn: number }) => (useOpenedLinks(), null);
+  function Page() {
+    const [drawn, setDrawn] = useState(0);
+    draw = setDrawn;
+    // A whole number is the page loaded again.
+    return createElement(Shell, { key: Math.floor(drawn), drawn });
+  }
+  const page = await renderElement(createElement(Page));
   t.after(page.unmount);
   await act(turns);
-  return { did, close: page.unmount };
+  const again = async (drawn: number) => {
+    await act(() => draw(drawn));
+    await act(turns);
+  };
+  return {
+    did,
+    close: page.unmount,
+    reload: () => again(1),
+    /** Somebody says who is watching. */
+    choose: () => ((pickerOpen = false), again(0.1)),
+    /** Harbor asks once more while it runs. */
+    askAgain: () => ((pickerOpen = true), again(0.2)),
+  };
 }
 
 test("a video file that starts Harbor is played", async (t) => {
@@ -86,4 +110,25 @@ test("a page that is gone opens nothing", async (t) => {
   await close();
   deepLink.emitOpenLocalFile(FILM);
   assert.deepEqual(did, []);
+});
+
+test("what starts Harbor waits until somebody has said who is watching", async (t) => {
+  const page = await harbor(t, { file: FILM, links: ["harbor://detail/movie/tt1"] }, true);
+  assert.deepEqual(page.did, []);
+  await page.choose();
+  const opened = [
+    ["Rec", FILM],
+    ["title", "tt1"],
+  ];
+  assert.deepEqual(page.did, opened);
+  await page.askAgain();
+  await act(() => heard.get("harbor:open-file")!({ payload: FILM }));
+  assert.deepEqual(page.did, [...opened, ["Rec", FILM]]);
+});
+
+test("a link does not open again when the page is loaded again", async (t) => {
+  const page = await harbor(t, {});
+  started.links = ["harbor://detail/movie/tt1"];
+  await page.reload();
+  assert.deepEqual(page.did, []);
 });

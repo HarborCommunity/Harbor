@@ -1,6 +1,7 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import type { MetaType } from "@/lib/cinemeta";
 import { requestEditProfile } from "@/lib/social/open-profile";
+import { useProfiles } from "@/lib/profiles";
 import { currentAuthor } from "@/lib/theme-auth";
 import { useView } from "@/lib/view";
 
@@ -14,10 +15,17 @@ function parseDeepLinkEpisode(videoId?: string): { season: number; episode: numb
   return { season, episode };
 }
 
-/** Opens what somebody has opened Harbor with, or opens while it runs: a link or a video file. */
+/**
+ * Opens what somebody has opened Harbor with, or opens while it runs: a link or a video file. When
+ * Harbor first asks who is watching, or for a password, it waits for the answer.
+ */
 export function useOpenedLinks(): void {
   const { setView, openMeta, openPlayer, openList, openPerson, openManga, openEBook } = useView();
+  const { pickerOpen } = useProfiles();
+  const [begun, setBegun] = useState(!pickerOpen);
+  if (!begun && !pickerOpen) setBegun(true);
   useEffect(() => {
+    if (!begun) return;
     const stops: (() => void)[] = [];
     let gone = false;
     void import("@/lib/deep-link").then(
@@ -95,5 +103,5 @@ export function useOpenedLinks(): void {
       gone = true;
       for (const stop of stops) stop();
     };
-  }, [setView, openMeta, openPlayer, openList, openPerson, openManga, openEBook]);
+  }, [begun, setView, openMeta, openPlayer, openList, openPerson, openManga, openEBook]);
 }
