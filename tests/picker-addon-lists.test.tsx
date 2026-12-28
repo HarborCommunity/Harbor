@@ -7,6 +7,7 @@ import {
   addon,
   hiccups,
   inNuvio,
+  settled,
   signedIn,
   signedOut,
   url,
@@ -16,7 +17,8 @@ const { setAddonEnabled } = await import("@/lib/addon-store");
 const { DEFAULT } = await import("@/lib/settings/defaults");
 const { stremioSessionKey } = await import("@/lib/stremio-session");
 const { whoIsThere } = await import("@/lib/active-profile-id");
-const { answeredNuvioAddons, clearCachedNuvioAddons } = await import("@/lib/nuvio/nuvio-sync");
+const { answeredNuvioAddons, clearCachedNuvioAddons, fetchNuvioAddons } =
+  await import("@/lib/nuvio/nuvio-sync");
 const { changeOfNuvioSlots, clearNuvioSlot } = await import("@/lib/nuvio/nuvio-slot");
 const { useAddons } = await import("@/views/play-picker/use-addons");
 
@@ -135,6 +137,24 @@ test("a Nuvio account that was signed out of has not answered yet when it is bac
   assert.equal(answeredNuvioAddons()?.length, 1);
   clearCachedNuvioAddons();
   assert.equal(answeredNuvioAddons(), null);
+});
+
+test("signing out of Nuvio also forgets when its add-ons were last looked at", async () => {
+  nuvio(["streams"]);
+  let looks = 0;
+  answersWith((address, others) => {
+    if (address === url("streams")) looks++;
+    return others();
+  });
+  const read = async () => {
+    assert.equal((await fetchNuvioAddons()).length, 1);
+    await settled();
+    return looks;
+  };
+  assert.equal(await read(), 1);
+  assert.equal(await read(), 1, "looked at a moment ago");
+  clearCachedNuvioAddons();
+  assert.equal(await read(), 2);
 });
 
 test("a Nuvio profile whose place was emptied or changed has not answered yet", async (t) => {

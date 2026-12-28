@@ -3037,6 +3037,7 @@ export function forgetNuvioAddons(slot: number): void {
 export function clearCachedNuvioAddons(): void {
   memoryAddonCache.clear();
   answeredAddonLists.clear();
+  manifestCheckedAt.clear();
   try {
     if (typeof localStorage === "undefined") return;
     const toRemove: string[] = [];
