@@ -15,6 +15,7 @@ const { isSuwayomiServerUrl, registerSuwayomiSourceBase, suwayomiAuthFor, suwayo
 const { credentialFreeBase } = await import("../src/lib/manga/sources/suwayomi/base-url.ts");
 const { loadSuwayomiSourceOrder, saveSuwayomiSourceOrder } =
   await import("../src/lib/manga/sources/suwayomi/source-order.ts");
+const { testConnection } = await import("../src/lib/manga/sources/suwayomi/api.ts");
 const { configServer } = await import("../src/lib/manga/sources/suwayomi/transport.ts");
 const { addServer, listServers, removeServer, updateServer } =
   await import("../src/views/manga/manga-sources-panel/suwayomi/servers-store.ts");
@@ -226,4 +227,32 @@ test("a changed login leaves the pages of all other servers alone", () => {
   assert.equal(pageHeadersFor(pageOf("one")), undefined);
   for (const [name, auth] of Object.entries(others))
     assert.equal(pageHeadersFor(pageOf(name))?.authorization, sent(auth), name);
+});
+
+test("a wrong login is not taken for an address without a server", async (t) => {
+  const notFound = () => new Response("Not Found", { status: 404 });
+  const page = (status: number) => (path: string) =>
+    path === "/" ? new Response("", { status }) : notFound();
+  // Suwayomi 2.4 hides its interface from a wrong login and refuses only its own page.
+  const suwayomi = (path: string, sent: string | null) => {
+    if (sent !== basic("bob:bobs-word")) return page(401)(path);
+    const about = { name: "Suwayomi-Server", version: "v2.4" };
+    return path === "/api/v1/settings/about" ? Response.json(about) : Response.json([]);
+  };
+  const hosts: Record<string, (path: string, sent: string | null) => Response> = {
+    "manga.test": suwayomi,
+    "empty.test": notFound,
+    "site.test": page(200),
+    "closed.test": page(403),
+  };
+  t.mock.method(globalThis, "fetch", async (input: string, init?: RequestInit) => {
+    const { hostname, pathname } = new URL(String(input));
+    return hosts[hostname](pathname, new Headers(init?.headers).get("authorization"));
+  });
+  const reason = async (host: string, auth?: typeof bob) =>
+    (await testConnection({ baseUrl: `http://${host}`, auth })).reason;
+  assert.equal(await reason("manga.test", { ...bob, password: "wrong" }), "auth");
+  assert.equal(await reason("manga.test", bob), undefined);
+  for (const host of ["empty.test", "site.test", "closed.test"])
+    assert.equal(await reason(host, bob), "not_found", host);
 });

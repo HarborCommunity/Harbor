@@ -73,7 +73,9 @@ async function classifyFailure(client: ReturnType<typeof configClient>): Promise
   if (status === 404) {
     const info = await gqlAbout(client).catch(() => null);
     if (info) return { ok: true, name: info.name, version: info.version };
-    return { ok: false, reason: "not_found" };
+    // Suwayomi 2.4 hides its interface from a wrong login and refuses only its own page.
+    const refused = (await client.probeStatus("/")) === 401;
+    return { ok: false, reason: refused ? "auth" : "not_found" };
   }
   return { ok: false, reason: "unsupported" };
 }
