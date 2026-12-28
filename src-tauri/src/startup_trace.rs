@@ -29,6 +29,12 @@ pub fn mark_window_shown() {
     let _ = WINDOW_SHOWN.set((now_unix_ms(), elapsed));
 }
 
+/// Whether the main window has been shown since the start. It may be in the tray again.
+#[cfg(not(debug_assertions))]
+pub fn window_shown() -> bool {
+    WINDOW_SHOWN.get().is_some()
+}
+
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StartupTimeline {
