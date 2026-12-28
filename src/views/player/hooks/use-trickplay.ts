@@ -1,44 +1,26 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect } from "react";
 import { isBundledEngineUrl } from "@/lib/stremio-server";
 import {
   setTrickplayState,
-  trickplayPin,
   trickplaySetUrl,
   trickplaySpawnEager,
   trickplayStop,
-  trickplayWarm,
 } from "@/lib/trickplay";
-import { jumpPreviewTimes } from "@/lib/player/jump-marks";
-
-import {
-  getPlaybackBuffered,
-  getPlaybackPosition,
-  getSeekHovering,
-} from "@/lib/player/playback-clock";
 
 export function useTrickplay({
   url,
   headers,
   enabled,
   isLive,
-  playing,
-  buffering,
-  durationSec,
-  pinJumpTargets = false,
 }: {
   url: string;
   headers?: Record<string, string>;
   enabled: boolean;
   isLive?: boolean;
-  playing: boolean;
-  buffering: boolean;
-  durationSec: number;
-  /** Render the 0-9 jump frames as soon as the source opens, for the jump grid. */
-  pinJumpTargets?: boolean;
 }) {
-  const [ready, setReady] = useState<string | null>(null);
-  const playback = useRef({ playing, buffering, durationSec });
-  playback.current = { playing, buffering, durationSec };
+  // Preview frames are made only when the user asks for one (seek bar hover or
+  // the jump grid). Background warm-up keeps a second decoder busy while a
+  // remote stream plays, which causes periodic CPU spikes.
   useEffect(() => {
     if (!enabled || !url) {
       setTrickplayState({ active: false, bufferedOnly: false });
@@ -47,39 +29,14 @@ export function useTrickplay({
     const isTorrent = isBundledEngineUrl(url);
     setTrickplayState({ active: true, bufferedOnly: isTorrent });
     let alive = true;
-    let timer: ReturnType<typeof setInterval> | undefined;
-    const warm = () => {
-      const current = playback.current;
-      // Remote previews open a second stream: wait for playback to build headroom.
-      const hasHeadroom = !/^https?:/i.test(url) || getPlaybackBuffered() >= 5;
-      const allowed = !isLive && !isTorrent && current.playing && !current.buffering && hasHeadroom;
-      if (allowed && getSeekHovering()) return;
-      void trickplayWarm(getPlaybackPosition(), current.durationSec, allowed);
-    };
     void trickplaySetUrl(url, headers).then(() => {
       if (!alive) return;
-      setReady(url);
       if (!isLive) void trickplaySpawnEager();
-      warm();
-      timer = setInterval(warm, 3000);
     });
     return () => {
       alive = false;
-      setReady(null);
-      clearInterval(timer);
       setTrickplayState({ active: false, bufferedOnly: false });
       void trickplayStop();
     };
   }, [url, enabled, isLive]);
-
-  useEffect(() => {
-    if (!playing || buffering) void trickplayWarm(getPlaybackPosition(), durationSec, false);
-  }, [playing, buffering, durationSec]);
-
-  const dur = Math.floor(durationSec);
-  const pin = pinJumpTargets && ready === url && !isLive && dur > 0;
-  useEffect(() => {
-    // Pin the frames the jump grid actually shows (0 shows 10 s in).
-    if (pin) void trickplayPin(jumpPreviewTimes(dur));
-  }, [pin, dur]);
 }

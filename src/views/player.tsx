@@ -207,7 +207,6 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     avatarsHidden,
     chatHidden,
     episodesHidden,
-    jumpDigitsShown,
   } = useChromeConfig(chromeTheme);
   const { authKey } = useAuth();
   const debrids = useDebridClients();
@@ -1657,10 +1656,6 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     headers: src.headers,
     enabled: settings.seekPreviewEnabled,
     isLive: isLiveLike,
-    playing: snap.status === "playing",
-    buffering: snap.buffering,
-    durationSec: snap.durationSec,
-    pinJumpTargets: jumpDigitsShown,
   });
   const adSegments = useAdSegments(
     src.meta.id,
