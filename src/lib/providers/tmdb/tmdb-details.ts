@@ -138,6 +138,8 @@ export type TmdbDetail = {
   editor: PersonRef[];
   recommendations: Meta[];
   similar: Meta[];
+  /** TMDB's genre ids of those two, by the id of the title. */
+  relatedGenres?: Record<string, number[]>;
   collection?: { id: number; name: string } | null;
   seasons: Season[];
   tmdbTvId?: number;
@@ -487,8 +489,12 @@ export async function tmdbDetails(
     }
   }
 
+  const idOf = (r: any) => (kind === "movie" ? `tmdb:movie:${r.id}` : `tmdb:tv:${r.id}`);
+  const relatedGenres: Record<string, number[]> = Object.fromEntries(
+    [...similarResults, ...recommendationResults].map((r) => [idOf(r), r.genre_ids ?? []]),
+  );
   const toMeta = async (r: any): Promise<Meta> => ({
-    id: kind === "movie" ? `tmdb:movie:${r.id}` : `tmdb:tv:${r.id}`,
+    id: idOf(r),
     type: kind === "movie" ? "movie" : "series",
     name: await aiPickTmdbTitle({
       localized: r.title ?? r.name ?? "",
@@ -634,6 +640,7 @@ export async function tmdbDetails(
     editor,
     recommendations,
     similar,
+    relatedGenres,
     collection: raw.belongs_to_collection
       ? { id: raw.belongs_to_collection.id, name: raw.belongs_to_collection.name ?? "" }
       : null,

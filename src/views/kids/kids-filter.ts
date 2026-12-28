@@ -27,3 +27,22 @@ export function dropUnsafeCinemetaKids(metas: Meta[]): Meta[] {
     );
   });
 }
+
+/** TMDB's genres: Family, and Kids for series. */
+const FOR_CHILDREN = [10751, 10762];
+/** Horror and Thriller, which the rows of the kids page leave out as well (kids-specs.ts). */
+const FRIGHTENING = [27, 53];
+
+/**
+ * Out of a list that TMDB made for grown-ups, such as what others watched who watched this: only what
+ * says that it is for children. TMDB sends no age with these lists.
+ */
+export function onlyForChildren(metas: Meta[], genres: Record<string, number[]> = {}): Meta[] {
+  return dropUnsafeGenres(metas).filter(({ id }) => {
+    const own = genres[id] ?? [];
+    return (
+      own.some((genre) => FOR_CHILDREN.includes(genre)) &&
+      !own.some((genre) => FRIGHTENING.includes(genre))
+    );
+  });
+}

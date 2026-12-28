@@ -83,7 +83,7 @@ const PickerCard = page(`${views}play-picker/primary-card.tsx`, "PrimaryCard", {
 const Kids = page(`${views}kids-detail.tsx`, "KidsDetailView", {
   "@/lib/cinemeta": { meta: async () => null, narrowMediaType: say },
   "@/lib/view": { useView: () => ({}) },
-  "./kids/kids-filter": { dropUnreleased: () => [], dropUnsafeGenres: () => [] },
+  "./kids/kids-filter": { dropUnreleased: () => [], onlyForChildren: () => [] },
 });
 const PhoneHero = page(`${views}mobile/mobile-hero.tsx`, "MobileHero", {
   "./mobile-remote": { useMobileRemote: () => ({}) },
