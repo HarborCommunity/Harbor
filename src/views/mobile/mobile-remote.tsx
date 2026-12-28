@@ -13,6 +13,7 @@ import type { Meta } from "@/lib/cinemeta";
 import type { RemoteCommand, RemotePlayback, RemoteSnapshot } from "@/lib/remote/protocol";
 import { useRemoteClient, type RefusedCommand } from "@/lib/remote/use-remote-client";
 import { isChapterScopedCommand, readingScope } from "@/lib/remote/manga-devices";
+import { computerDecides, withoutCore } from "@/lib/settings-sync/core-lock";
 import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
 
@@ -110,7 +111,9 @@ export function RemoteControlsProvider({
       snapshot.translateDescriptions !== settings.translateDescriptions
     )
       patch.translateDescriptions = snapshot.translateDescriptions;
-    if (Object.keys(patch).length > 0) update(patch);
+    // The account brings these to a phone that follows the computer.
+    const own = computerDecides(settings) ? withoutCore(patch) : patch;
+    if (Object.keys(own).length > 0) update(own);
   }, [
     target,
     snapshot.tmdbKey,

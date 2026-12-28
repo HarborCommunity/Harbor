@@ -80,8 +80,11 @@ type SettingsValue = {
   settings: Settings;
   torrentEnginePolicyPending: boolean;
   torrentEnginePolicyError: boolean;
-  /** False when nothing was changed, because the computer decides or nothing could be stored. */
-  update: (patch: Partial<Settings>) => boolean;
+  /**
+   * False when nothing was changed, because the computer decides or nothing could be stored.
+   * `byDevice` when a paired device that may manage this one asks for it: that is not locked.
+   */
+  update: (patch: Partial<Settings>, byDevice?: "byDevice") => boolean;
   toggleStreaming: (s: StreamingService) => void;
   switchProfile: (profileId: string, linked: boolean) => void;
   setSettingsLinked: (linked: boolean) => void;
@@ -714,8 +717,8 @@ export function SettingsProvider({
   // Whoever a page was drawn for made the change on it, also when somebody else is there by now.
   const [owner, setOwner] = useState(() => sourceRef.current.profileId);
   const update = useCallback(
-    (patch: Partial<Settings>) => {
-      if (computerDecides(settingsRef.current) && touchesCore(patch)) {
+    (patch: Partial<Settings>, byDevice?: "byDevice") => {
+      if (byDevice !== "byDevice" && computerDecides(settingsRef.current) && touchesCore(patch)) {
         emitListToast(translate("sync.coreLocked"), "error");
         return false;
       }

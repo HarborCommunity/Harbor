@@ -14,7 +14,13 @@ const { getUiLanguage } = await import("@/lib/i18n");
 const { writeSettingsFor } = await import("@/lib/layout-sync/store");
 const { patchSyncStatus } = await import("@/lib/profile-sync/status");
 const { useSettings } = await import("@/lib/settings");
-const { CORE_SETTINGS } = await import("@/lib/settings-sync/core-lock");
+const { CORE_SETTINGS, withoutCore } = await import("@/lib/settings-sync/core-lock");
+const { prefsSection } = await import("@/lib/settings-sync/platform");
+const { writeRemotePrefs } = await import("@/lib/settings-sync/prefs-sections");
+const { settingsOwner } = await import("@/lib/layout-sync/owner");
+const { setMapping } = await import("@/lib/profile-sync/id-map");
+const { markHydrated } = await import("@/lib/profile-sync/revs");
+const { docKey } = await import("@/lib/profile-sync/sections");
 const { SETTING_SCOPES } = await import("@/lib/settings-sync/scopes");
 const { setSession } = await import("@/lib/trakt/session");
 const { LanguageStep } = await import("@/components/onboarding/language-step");
@@ -54,6 +60,14 @@ async function phone(t: TestContext, part?: ReactNode) {
   );
   await settle();
   await act(() => now.update({ coreFromComputer: true }));
+  computer({ theme: "harbor" });
+}
+/** What the account holds of a computer: nothing on an account that only has a phone. */
+function computer(fields: Record<string, unknown>) {
+  const profile = settingsOwner(activeProfileId());
+  setMapping(profile, "sync-id");
+  markHydrated(docKey(prefsSection("phone"), "sync-id"));
+  writeRemotePrefs(profile, "desktop", { v: 1, fields } as Parameters<typeof writeRemotePrefs>[2]);
 }
 const lock = (armed = true) => act(() => patchSyncStatus({ armed }));
 
@@ -100,6 +114,30 @@ test("a phone that follows the computer keeps core settings and still changes it
   await act(() => now.update({ coreFromComputer: false }));
   assert.equal(await both(true, 1.3), true);
   assert.deepEqual(read(), [true, 1.3]);
+});
+
+test("a paired computer still changes them on the phone", async (t) => {
+  await phone(t);
+  await lock();
+  assert.equal(now.update({ hideSpoilers: true }), false);
+  let accepted: boolean | undefined;
+  await act(() => void (accepted = now.update({ hideSpoilers: true }, "byDevice")));
+  assert.equal(accepted, true);
+  assert.equal(now.settings.hideSpoilers, true);
+});
+
+test("without a computer on the account nothing is locked", async (t) => {
+  await phone(t);
+  await lock();
+  computer({});
+  await act(() => now.update({ hideSpoilers: true }));
+  assert.equal(now.settings.hideSpoilers, true);
+});
+
+test("what the remote page copies by itself keeps the parts that are not locked", () => {
+  const { tmdbKey } = withoutCore({ tmdbKey: "k", tmdbLanguage: "de", translateTitles: true });
+  assert.equal(tmdbKey, "k");
+  assert.deepEqual(Object.keys(withoutCore({ tmdbLanguage: "de" })), []);
 });
 
 for (const [name, part] of [

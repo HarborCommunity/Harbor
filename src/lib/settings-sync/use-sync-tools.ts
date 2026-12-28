@@ -16,7 +16,7 @@ import {
   restoreReplacedSettings,
   writeLastApplied,
 } from "./copy-platform";
-import { computerDecides } from "./core-lock";
+import { computerDecides, hasComputer } from "./core-lock";
 import { syncPlatform, type SyncPlatform } from "./platform";
 import { keysArePrivate } from "./synced-keys";
 
@@ -45,8 +45,11 @@ export function useSyncTools() {
     /** Null for a profile whose keys never go to the account, so there is nothing to switch. */
     keys: keysArePrivate(activeProfileId()) ? null : settings.syncApiKeys,
     setKeys: (syncApiKeys: boolean) => update({ syncApiKeys }),
-    /** Null where it cannot be switched: only a phone leaves settings to the computer. */
-    coreFromComputer: syncPlatform() === "phone" ? settings.coreFromComputer : null,
+    /** Null where it cannot be switched: only a phone leaves settings to the account's computer. */
+    coreFromComputer:
+      syncPlatform() === "phone" && (settings.coreFromComputer || hasComputer())
+        ? settings.coreFromComputer
+        : null,
     setCoreFromComputer: (coreFromComputer: boolean) => update({ coreFromComputer }),
     computerDecides: computerDecides(settings),
     canApply: connected && canApplyToAll(),

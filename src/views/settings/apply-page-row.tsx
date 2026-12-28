@@ -2,26 +2,18 @@ import { Monitor } from "lucide-react";
 import { useState } from "react";
 import { emitListToast } from "@/components/lists/list-toast";
 import { useT } from "@/lib/i18n";
+import { CORE_BY_PAGE } from "@/lib/settings-sync/core-lock";
 import { useSyncTools } from "@/lib/settings-sync/use-sync-tools";
 import { ApplyToAllDialog } from "./account/sync-tab";
 import { ROW_ACTION, SettingRow } from "./kit";
 import { PAGE_SETTINGS } from "./page-settings";
 import type { SectionId } from "./shared";
 
-const CORE_PAGES: ReadonlyArray<SectionId> = [
-  "language",
-  "subtitles",
-  "library",
-  "player",
-  "streaming",
-  "trackers",
-];
-
 /** Says on a phone that follows the computer why some rows of a page do not change. */
 export function CoreFromComputerNote({ section }: { section: SectionId }) {
   const t = useT();
   const sync = useSyncTools();
-  if (!sync.computerDecides || !CORE_PAGES.includes(section)) return null;
+  if (!sync.computerDecides || !(section in CORE_BY_PAGE)) return null;
   return (
     <p className="mb-6 flex items-start gap-3 rounded-2xl bg-elevated px-4 py-3 text-[13.5px] leading-relaxed text-ink-muted">
       <Monitor size={18} className="mt-0.5 shrink-0" aria-hidden />
