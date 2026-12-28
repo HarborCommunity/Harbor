@@ -19,6 +19,10 @@ type Server = {
   brings?: Record<string, number>;
   password?: string;
   refuses?: "removeExtensionStore" | "extensionStores" | "fetchExtensions";
+  /** Leaves this one empty without saying why. */
+  leavesOut?: "removeExtensionStore" | "extensionStores";
+  /** What stands before the server lets nobody at its newer interface. */
+  closed?: boolean;
   /** Sends what was asked for beside the error. */
   half?: boolean;
   /** Knows no repositories: with the newer interface, or with the older one alone. */
@@ -48,6 +52,7 @@ const extensionsOf = (server: Server) =>
 /** Answers like Suwayomi, which refuses with an empty field beside the error and HTTP 200. */
 function answer(server: Server, query: string, url: string): unknown {
   const field = asked(query);
+  if (field && field === server.leavesOut) return { data: { [field]: null } };
   if (field === server.refuses) {
     const data = server.half ? take(server, field, url).data : { [field!]: null };
     return { data, errors: [{ message: "No" }] };
@@ -99,9 +104,10 @@ async function openPage(t: TestContext, servers: Record<string, Server>) {
     if (!server || server.offline) throw new TypeError("offline");
     const sent = new Headers(init?.headers).get("authorization");
     logins.push(`${hostname} ${sent}`);
-    // Suwayomi 2.4 says "Not Found" to a wrong login.
+    // Suwayomi 2.4 says "Not Found" to a wrong login and refuses only its own page.
     if (server.password && sent !== `Basic ${btoa(`me:${server.password}`)}`)
-      return new Response("Not Found", { status: 404 });
+      return new Response("", { status: pathname === "/" ? 401 : 404 });
+    if (server.closed && pathname === "/api/graphql") return new Response("", { status: 401 });
     // Its older interface answers as well and always has the source for local files.
     if (pathname === "/api/v1/source/list")
       return Response.json([{ id: "0", name: "Local source", lang: "localsourcelang" }]);
@@ -110,8 +116,10 @@ async function openPage(t: TestContext, servers: Record<string, Server>) {
       await server.waits;
       return Response.json(listed);
     }
-    if (pathname !== "/api/graphql" || server.old === "rest")
-      return new Response("Not Found", { status: 404 });
+    if (pathname !== "/api/graphql") return new Response("Not Found", { status: 404 });
+    // A browser gets a page to try questions on, from an older server the one it has for any address.
+    if (init?.method !== "POST") return new Response("<html></html>");
+    if (server.old === "rest") return new Response("Not Found", { status: 404 });
     const { query, variables } = JSON.parse(String(init?.body));
     if (query.includes("removeExtensionStore")) changes.push(`${hostname} ${variables.url}`);
     fields.push(`${hostname} ${asked(query)}`);
@@ -226,11 +234,35 @@ test("a refused removal is told and the repository stays", async (t) => {
   await page.remove(one);
   await complaint(page);
   assert.deepEqual(page.repos(), [one, two]);
+  assert.ok(!page.fields.includes("a.test aboutServer"), "a server that answers is not tried out");
 
   server.refuses = undefined;
   await page.remove(one);
   assert.equal(page.alerts().length, 0);
   assert.deepEqual(page.repos(), [two]);
+});
+
+test("what a server leaves out without a word counts as failed", async (t) => {
+  const server: Server = { stores: [one], leavesOut: "removeExtensionStore" };
+  const page = await openPage(t, { "a.test": server });
+  await page.remove(one);
+  assert.match((await complaint(page)).textContent!, /Couldn't remove/);
+  server.leavesOut = "extensionStores";
+  await page.add(two);
+  assert.match((await complaint(page)).textContent!, /Could not load this list/);
+  assert.deepEqual(page.repos(), [one]);
+});
+
+test("a repository on GitHub is listed by its owner and name", async (t) => {
+  const stores = [
+    "https://github.com/anna/manga/raw/repo/index.pb",
+    "https://raw.githubusercontent.com/ben/comics/repo/index.min.json",
+    one,
+  ];
+  await openPage(t, { "a.test": { stores } });
+  const texts = [...document.querySelectorAll("span")].map((part) => part.textContent);
+  for (const name of ["anna/manga", "ben/comics", "one.test"])
+    assert.ok(texts.includes(name), name);
 });
 
 test("a list that fails is not shown as empty and can be asked for again", async (t) => {
@@ -518,7 +550,7 @@ test("the login kept for an address is that of a server saved there", () => {
   configServer({ baseUrl: "http://u.test", auth: { username: "me", password: "old" } });
   assert.equal(login("u.test"), old);
   updateServer(second.id, { baseUrl: "http://u.test" });
-  assert.equal(login("u.test"), undefined, "a login that was only tried out is not kept");
+  assert.equal(login("u.test"), undefined, "a login of no saved server is not kept");
 });
 
 test("another login does not keep what was said to the one before", async (t) => {
@@ -532,11 +564,19 @@ test("another login does not keep what was said to the one before", async (t) =>
 
 test("a corrected password brings the repositories back", async (t) => {
   const page = await openPage(t, { "a.test": { stores: [one], password: "new" } });
-  await complaint(page);
+  assert.match((await complaint(page)).textContent!, /^Wrong username or password/);
   assert.deepEqual(page.repos(), []);
+  await page.add(two);
+  assert.match((await complaint(page)).textContent!, /^Wrong username or password/, "said once");
   await page.correct("a.test", "new");
   assert.deepEqual([page.repos(), page.extensions()], [[one], [one]]);
   assert.equal(page.alerts().length, 0);
+});
+
+test("a server whose newer interface is closed is not taken for an old one", async (t) => {
+  const page = await openPage(t, { "a.test": { stores: [one], closed: true } });
+  assert.ok(page.field());
+  assert.match((await complaint(page)).textContent!, /^Wrong username or password/);
 });
 
 test("the form takes no broken address and tries the user name as it is saved", async (t) => {

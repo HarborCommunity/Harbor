@@ -24,7 +24,8 @@ const { loadSuwayomiSourceOrder, saveSuwayomiSourceOrder } =
   await import("../src/lib/manga/sources/suwayomi/source-order.ts");
 const { reconcileSuwayomiServers } =
   await import("../src/lib/manga/sources/suwayomi/server-link.ts");
-const { testConnection } = await import("../src/lib/manga/sources/suwayomi/api.ts");
+const { listExtensionRepos, testConnection } =
+  await import("../src/lib/manga/sources/suwayomi/api.ts");
 const { configServer } = await import("../src/lib/manga/sources/suwayomi/transport.ts");
 const { activeServerId, addServer, listServers, removeServer, setActiveServer, updateServer } =
   await import("../src/views/manga/manga-sources-panel/suwayomi/servers-store.ts");
@@ -480,6 +481,15 @@ test("trying a connection neither sends nor changes the login of a saved server"
   assert.equal(saved, basic("bob:bobs-word"), "all else is asked with it");
   await trying("http://unsaved.test", bob);
   assert.equal(isSuwayomiServerUrl("http://unsaved.test/cover.jpg"), false);
+});
+
+test("a server that is away is asked for its repositories only once more", async (t) => {
+  localStorage.clear();
+  const away = t.mock.method(globalThis, "fetch", async () => {
+    throw new TypeError("offline");
+  });
+  await assert.rejects(listExtensionRepos({ baseUrl: "http://away.test" }), /unreachable/);
+  assert.equal(away.mock.callCount(), 2);
 });
 
 test("a wrong login is not taken for an address without a server", async (t) => {

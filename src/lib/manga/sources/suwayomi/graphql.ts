@@ -67,9 +67,15 @@ async function gqlMutation(
   return res.data;
 }
 
+const ABOUT = "query { aboutServer { version } }";
+
 export async function gqlAvailable(client: SuwayomiClient): Promise<boolean> {
-  const data = await gql(client, "query { aboutServer { version } }");
-  return !!data;
+  return !!(await gql(client, ABOUT));
+}
+
+/** The HTTP status that GraphQL answers with, null when the server is away. */
+export function gqlStatus(client: SuwayomiClient): Promise<number | null> {
+  return client.probeStatus(GQL, { query: ABOUT, variables: {} });
 }
 
 export async function gqlAbout(

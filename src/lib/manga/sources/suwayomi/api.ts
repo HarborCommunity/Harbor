@@ -27,13 +27,13 @@ import {
 import {
   gqlAbout,
   gqlAddExtensionRepo,
-  gqlAvailable,
   gqlBrowse,
   gqlExtensions,
   gqlFetchExtensions,
   gqlInstallExtension,
   gqlListExtensionRepos,
   gqlRemoveExtensionRepo,
+  gqlStatus,
   gqlUninstallExtension,
   gqlUpdateExtension,
   isUnknownField,
@@ -48,6 +48,13 @@ export type { ServerConfig, SuwayomiPage } from "./transport";
 
 export type ProbeReason = "auth" | "not_found" | "unreachable" | "unsupported";
 export type ProbeResult = { ok: boolean; name?: string; version?: string; reason?: ProbeReason };
+
+const refusesLogin = (status: number | null) => status === 401 || status === 403;
+
+/** Suwayomi 2.4 hides its interface from a wrong login and refuses only its own page. */
+async function hidesFromLogin(client: ReturnType<typeof configClient>): Promise<boolean> {
+  return (await client.probeStatus("/")) === 401;
+}
 
 export async function testConnection(config: ServerConfig): Promise<ProbeResult> {
   const client = trialClient(config);
@@ -70,13 +77,11 @@ export async function testConnection(config: ServerConfig): Promise<ProbeResult>
 async function classifyFailure(client: ReturnType<typeof configClient>): Promise<ProbeResult> {
   const status = await client.probeStatus("/api/v1/settings/about");
   if (status == null) return { ok: false, reason: "unreachable" };
-  if (status === 401 || status === 403) return { ok: false, reason: "auth" };
+  if (refusesLogin(status)) return { ok: false, reason: "auth" };
   if (status === 404) {
     const info = await gqlAbout(client).catch(() => null);
     if (info) return { ok: true, name: info.name, version: info.version };
-    // Suwayomi 2.4 hides its interface from a wrong login and refuses only its own page.
-    const refused = (await client.probeStatus("/")) === 401;
-    return { ok: false, reason: refused ? "auth" : "not_found" };
+    return { ok: false, reason: (await hidesFromLogin(client)) ? "auth" : "not_found" };
   }
   return { ok: false, reason: "unsupported" };
 }
@@ -229,6 +234,15 @@ export function extensionIconUrl(config: ServerConfig, apkName?: string): string
   return imageUrl(configServer(config), `/api/v1/extension/icon/${apkName}`);
 }
 
+/** Why GraphQL gave no answer: the login, a server too old for it, or neither of them. */
+async function whySilent(client: ReturnType<typeof configClient>): Promise<string | null> {
+  const status = await gqlStatus(client);
+  if (refusesLogin(status)) return "suwayomi_auth";
+  if (status !== 404 && status !== 405) return null;
+  if (await restSourceListOk(client)) return "repos_unsupported";
+  return (await hidesFromLogin(client)) ? "suwayomi_auth" : null;
+}
+
 /** Asks about repositories. A server answers over REST as well, so only GraphQL shows if it has them. */
 async function askAboutRepos<T>(
   config: ServerConfig,
@@ -238,9 +252,10 @@ async function askAboutRepos<T>(
   try {
     return await ask(client);
   } catch (err) {
+    if (isUnknownField(err)) throw new Error("repos_unsupported");
     const silent = err instanceof Error && err.message === "suwayomi_graphql_unreachable";
-    const restOnly = silent && !(await gqlAvailable(client)) && (await restSourceListOk(client));
-    throw restOnly || isUnknownField(err) ? new Error("repos_unsupported") : err;
+    const reason = silent ? await whySilent(client) : null;
+    throw reason ? new Error(reason) : err;
   }
 }
 

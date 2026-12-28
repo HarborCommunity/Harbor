@@ -32,16 +32,19 @@ export function ExtensionRepos({
   const t = useT();
   const [supported, setSupported] = useState(true);
   const [repos, setRepos] = useState<ExtensionRepo[]>([]);
-  const [listFailed, setListFailed] = useState(false);
+  const [listError, setListError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const busyRef = useRef(false);
 
-  const unreachable = t("Could not reach this server");
-  // One message is enough when the change and the list fail for the same reason.
-  const away = listFailed && error === unreachable;
+  /** What is wrong with the server itself, whatever it was asked. */
+  const serverTrouble = (message: string): string | null => {
+    if (message === "suwayomi_auth") return t("Wrong username or password");
+    if (message === "suwayomi_graphql_unreachable") return t("Could not reach this server");
+    return null;
+  };
 
   const refresh = () => setReload((n) => n + 1);
 
@@ -51,12 +54,12 @@ export function ExtensionRepos({
       .then((list) => {
         if (cancelled) return;
         setRepos(list);
-        setListFailed(false);
+        setListError(null);
       })
       .catch((e) => {
         if (cancelled) return;
         if (said(e) === "repos_unsupported") setSupported(false);
-        else setListFailed(true);
+        else setListError(serverTrouble(said(e)) ?? t("Could not load this list."));
       });
     return () => {
       cancelled = true;
@@ -74,7 +77,7 @@ export function ExtensionRepos({
     } catch (e) {
       const message = said(e);
       unchanged = message === "invalid_url" || message === "repos_unsupported";
-      setError(message === "suwayomi_graphql_unreachable" ? unreachable : failed(message));
+      setError(serverTrouble(message) ?? failed(message));
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -126,9 +129,9 @@ export function ExtensionRepos({
         )}
       </p>
 
-      {listFailed && (
+      {listError && (
         <div role="alert" className="flex items-center gap-3 text-[13px] font-medium text-danger">
-          <span>{away ? unreachable : t("Could not load this list.")}</span>
+          <span>{listError}</span>
           <button
             type="button"
             onClick={() => {
@@ -197,7 +200,8 @@ export function ExtensionRepos({
         </button>
       </div>
 
-      {error && !away && (
+      {/* One message is enough when the change and the list fail for the same reason. */}
+      {error && error !== listError && (
         <p role="alert" className="text-[13px] font-medium text-danger">
           {error}
         </p>

@@ -42,7 +42,8 @@ export type SuwayomiClient = {
   getOk(path: string): Promise<boolean>;
   deleteOk(path: string): Promise<boolean>;
   postJson(path: string, body: unknown): Promise<any | null>;
-  probeStatus(path: string): Promise<number | null>;
+  /** The status of an answer, null without one. With a body the question is posted. */
+  probeStatus(path: string, body?: unknown): Promise<number | null>;
 };
 
 const DELIM = "~";
@@ -147,10 +148,15 @@ export function makeClient(
         }
       });
     },
-    probeStatus(path) {
+    probeStatus(path, body) {
+      const init = body && {
+        method: "POST",
+        headers: { ...headers, "content-type": "application/json" },
+        body: JSON.stringify(body),
+      };
       return throttle(async () => {
         try {
-          const res = await request(server.base + path, headers ? { headers } : undefined);
+          const res = await request(server.base + path, init || (headers && { headers }));
           return res.status;
         } catch {
           return null;
