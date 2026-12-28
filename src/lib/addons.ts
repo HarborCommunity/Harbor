@@ -13,6 +13,7 @@ import type { AddonOrigin, Meta } from "./cinemeta";
 import { fetchManifestAt, filterEnabled, loadInstalled } from "./addon-store";
 import { isNuvioProviderActive } from "@/lib/active-profile-id";
 import { resolveEffectiveStremioAuthKey } from "@/lib/auth";
+import { recordStremioAddons } from "@/lib/nuvio/nuvio-addon-registry";
 import { readSettingsMirror } from "@/lib/metadata-policy";
 import {
   adultContentHidden,
@@ -506,12 +507,13 @@ export async function gatherCatalogAddons(
 
   const effectiveAuthKey = resolveEffectiveStremioAuthKey(authKey);
   // The two account lists are independent, so neither waits for the other.
-  const [nuvioRaw, stremioRaw] = await Promise.all([
+  const [nuvioRaw, answer] = await Promise.all([
     loadNuvio(),
-    shouldStremio && effectiveAuthKey
-      ? cachedUserAddons(effectiveAuthKey).catch(() => [] as Addon[])
-      : Promise.resolve([] as Addon[]),
+    shouldStremio && effectiveAuthKey ? cachedUserAddons(effectiveAuthKey).catch(() => null) : null,
   ]);
+  const stremioRaw = answer ?? [];
+  // Somebody else may be signed in by now.
+  if (answer && resolveEffectiveStremioAuthKey() === effectiveAuthKey) recordStremioAddons(answer);
   // The shared list is empty both for an account without addons and for one that did not answer.
   if (
     onFailure &&

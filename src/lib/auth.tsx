@@ -21,6 +21,7 @@ import { clearCwCache } from "./continue-watching";
 import { clearWatchlistCache } from "./watchlist";
 import { isMadeUpAccount, stremioSessionKey, writeStremioSession } from "./stremio-session";
 import { noteSignIn, signInOwner } from "./account/secret-edits";
+import { recordStremioAddons } from "./nuvio/nuvio-addon-registry";
 import { changeWatchedAccount } from "./stremio-watched-accounts";
 
 type Session = { authKey: string; user: User };
@@ -112,6 +113,9 @@ export function changeSession(profileId: string, next: Session | null): void {
   const before = readProfileSession(profileId);
   writeProfileSession(profileId, next);
   changeWatchedAccount(profileId, before?.user._id ?? null, next?.user._id ?? null);
+
+  // Their addresses can hold keys. The next account's are noted once its list is read.
+  if (before && before.user._id !== next?.user._id) recordStremioAddons([]);
 
   // The copies that are left are those of the account before.
   clearStremioFreshWatched(profileId);

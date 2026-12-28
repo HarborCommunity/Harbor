@@ -23,12 +23,13 @@ function addon(transportUrl: string, id = "test.streams", adult = false): Addon 
   } as Addon;
 }
 
-/** `account` is what the account answers, null for no answer, and `late` what it says the next time. */
+/** `account` is its answer, null for none; `late` is what it says next time; `left` leaves it before it answers. */
 async function catalog(
   local: Addon[],
   account: Addon[] | null,
   adultsAllowed = false,
   late?: Addon[],
+  left = false,
 ) {
   const page = new EventTarget();
   const recorded: number[] = [];
@@ -105,8 +106,10 @@ async function catalog(
     exports.useAddonsCatalog(adultsAllowed);
     initialized = true;
     const stops = effects.splice(0).map((fn) => fn());
+    const leave = () => stops.forEach((stop) => typeof stop === "function" && stop());
+    if (left) leave();
     await new Promise((resolve) => setImmediate(resolve));
-    return () => stops.forEach((stop) => typeof stop === "function" && stop());
+    return leave;
   };
   let leave = await draw();
   if (late) {
@@ -119,7 +122,7 @@ async function catalog(
   cursor = 0;
   const result = exports.useAddonsCatalog(adultsAllowed);
   leave();
-  assert.equal(result.loading, false);
+  assert.equal(result.loading, left);
   return { ...result, recorded };
 }
 
@@ -144,6 +147,12 @@ test("the account's add-ons join the installed ones when they come late", async 
     result.installedAddons.map((a) => a.transportUrl),
     [there.transportUrl, here.transportUrl],
   );
+});
+
+test("a list that comes after its account was left is not noted", async () => {
+  const theirs = addon("https://theirs.invalid/key/manifest.json");
+  assert.deepEqual((await catalog([], [theirs])).recorded, [1]);
+  assert.deepEqual((await catalog([], [theirs], false, undefined, true)).recorded, []);
 });
 
 test("case-sensitive configuration paths remain distinct while host case is normalized", async () => {

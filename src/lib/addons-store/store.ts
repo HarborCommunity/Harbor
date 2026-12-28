@@ -73,6 +73,7 @@ export function useAddonsCatalog(adultsAllowed: boolean): {
           ? await fetchNuvioAddons().catch(() => [] as Addon[])
           : [];
 
+      if (cancelled) return;
       if (answer && (!isNuvio || nuvioAddonMode === "combined")) {
         recordStremioAddons(answer);
       }
