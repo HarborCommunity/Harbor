@@ -1,5 +1,6 @@
 import { idPrefixList } from "@/lib/addon-id-prefixes";
-import type { Addon } from "@/lib/addons";
+import { addonBaseUrl } from "@/lib/addon-url";
+import { addonBasesForOrigin, type Addon } from "@/lib/addons";
 import { adultContentHidden, isAdultInstallation } from "@/lib/addons-store/adult-filter";
 import { lruGet, lruSet } from "@/lib/cache";
 import {
@@ -37,18 +38,27 @@ function mayStream(types: unknown, type: string): boolean {
   );
 }
 
+/** Compared by address as well, since a title from a catalog page names the catalog instead. */
+function listed(addon: Addon, { addonOrigin }: Meta): boolean {
+  try {
+    return addonBasesForOrigin([addon], addonOrigin).includes(addonBaseUrl(addon.transportUrl));
+  } catch {
+    return false;
+  }
+}
+
 function streamsOwnId(addon: Addon, meta: Meta): boolean {
   // These are never asked for streams.
   if (isStatusOnlyAddon(addon) || isStremioLocalAddon(addon) || isRetiredTorboxAddon(addon)) {
     return false;
   }
   if (adultContentHidden() && !isPluginAddon(addon) && isAdultInstallation(addon)) return false;
-  const { id, resources, idPrefixes, types } = addon.manifest;
+  const { resources, idPrefixes, types } = addon.manifest;
+  // The addon that listed the title is asked with the title's own id whatever its prefixes say.
+  const listedIt = listed(addon, meta);
   return (resources ?? []).some((resource) => {
     const entry = typeof resource === "string" ? { name: resource, types } : resource;
     if (entry.name !== "stream") return false;
-    // The addon that listed the title is asked with the title's own id whatever its prefixes say.
-    const listedIt = id === meta.addonOrigin?.id;
     if (listedIt && !entry.types?.length) return true;
     if (!mayStream(entry.types, meta.type)) return false;
     if (listedIt) return true;
@@ -101,6 +111,11 @@ export function imdbIdFoundByTitle(
 /** The year a title came out: a range such as 2017-2020 counts by its first year. */
 function yearOf(releaseInfo: unknown): number | null {
   return Number(/\b(?:18|19|20)\d{2}\b/.exec(String(releaseInfo ?? ""))?.[0]) || null;
+}
+
+/** What says when a title came out: the first of its dates that names a year. */
+export function releaseOf(meta: Meta): string | undefined {
+  return [meta.releaseInfo, meta.releaseDate, meta.released].find((date) => yearOf(date) != null);
 }
 
 const nameKey = (name: string): string => name.normalize("NFC").trim().toLowerCase();

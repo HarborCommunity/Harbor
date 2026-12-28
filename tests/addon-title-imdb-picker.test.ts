@@ -5,6 +5,7 @@ import test, { type TestContext } from "node:test";
 import "./_localstorage-stub.ts";
 import * as idPrefixes from "../src/lib/addon-id-prefixes.ts";
 import { addonIssueKey, addonIssues, recordAddonResult } from "../src/lib/addon-issues.ts";
+import * as addonUrl from "../src/lib/addon-url.ts";
 import * as adultFilter from "../src/lib/addons-store/adult-filter.ts";
 import * as addonsModule from "../src/lib/addons.ts";
 import type { Addon } from "../src/lib/addons.ts";
@@ -118,6 +119,21 @@ test("a title without a match is released with no id", async () => {
   h.render(rings, { addons: [imdbStreams] });
   await h.answer(null);
   assert.deepEqual(h.render(rings, { addons: [imdbStreams] }), matched(null));
+});
+
+test("a title is searched with the year of its date when nothing else names one", () => {
+  const { releaseInfo: _, ...undated } = rings;
+  const yearAskedFor = (dates: Partial<Meta>) => {
+    const h = imdbHook();
+    h.render({ ...undated, ...dates }, { addons: [imdbStreams] });
+    return h.asked.map(([, , release]) => release);
+  };
+  const released = "1995-03-04T00:00:00.000Z";
+  assert.deepEqual(yearAskedFor({}), [undefined]);
+  assert.deepEqual(yearAskedFor({ released }), [released]);
+  assert.deepEqual(yearAskedFor({ releaseDate: "1996-01-01", released }), ["1996-01-01"]);
+  assert.deepEqual(yearAskedFor({ releaseInfo: "1997", released }), ["1997"]);
+  assert.deepEqual(yearAskedFor({ releaseInfo: "Ended", released }), [released]);
 });
 
 test("a title its own addon streams is not held or searched for", () => {
@@ -262,6 +278,8 @@ function titleSearch(reply: (url: string) => Promise<unknown>) {
     "findImdbByTitle",
     {
       "@/lib/addon-id-prefixes": idPrefixes,
+      "@/lib/addon-url": addonUrl,
+      "@/lib/addons": addonsModule,
       "@/lib/addons-store/adult-filter": adultFilter,
       "@/lib/cache": cache,
       "@/lib/cinemeta": cinemeta,

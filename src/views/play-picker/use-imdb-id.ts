@@ -8,6 +8,7 @@ import {
   findImdbByTitle,
   namedImdbId,
   needsImdbId,
+  releaseOf,
   titleLookupNeeded,
 } from "@/lib/streams/title-imdb-lookup";
 import type { PlayEpisode } from "@/lib/view";
@@ -38,20 +39,19 @@ export function useImdbId(
     value: UNRESOLVED,
   });
   const [titleMatch, setTitleMatch] = useState<{ key: string; id: string | null } | null>(null);
-  const titleKey =
-    enabled && addons && titleLookupNeeded(meta, addons, options?.episode)
-      ? JSON.stringify([meta.id, meta.type, meta.name, meta.releaseInfo])
-      : null;
+  const byTitle = enabled && !!addons && titleLookupNeeded(meta, addons, options?.episode);
+  const release = byTitle ? releaseOf(meta) : undefined;
+  const titleKey = byTitle ? JSON.stringify([meta.id, meta.type, meta.name, release]) : null;
   useEffect(() => {
     if (titleKey === null) return;
     let cancelled = false;
-    void findImdbByTitle(narrowMediaType(meta.type), meta.name, meta.releaseInfo).then((id) => {
+    void findImdbByTitle(narrowMediaType(meta.type), meta.name, release).then((id) => {
       if (!cancelled) setTitleMatch({ key: titleKey, id });
     });
     return () => {
       cancelled = true;
     };
-  }, [titleKey, meta.type, meta.name, meta.releaseInfo]);
+  }, [titleKey, meta.type, meta.name, release]);
   useEffect(() => {
     if (!enabled) {
       setResolved({ key: requestKey, value: UNRESOLVED });

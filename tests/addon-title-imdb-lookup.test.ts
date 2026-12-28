@@ -5,7 +5,7 @@ import test from "node:test";
 import "./_localstorage-stub.ts";
 import type { Addon } from "../src/lib/addons.ts";
 import { setActiveAdultFilter } from "../src/lib/addons-store/adult-filter.ts";
-import type { Meta } from "../src/lib/cinemeta.ts";
+import { persistableAddonOrigin, type AddonOrigin, type Meta } from "../src/lib/cinemeta.ts";
 import { pickImdbByTitle, titleLookupNeeded } from "../src/lib/streams/title-imdb-lookup.ts";
 
 const RINGS = "The Lord of the Rings: The Rings of Power";
@@ -160,6 +160,34 @@ test("addons that are never asked for streams do not hold a title back", () => {
 test("the addon that listed a title is trusted to stream it whatever its prefixes say", () => {
   const origin = { id: "imdb-streams", name: "Streams" };
   assert.equal(titleLookupNeeded(title({ addonOrigin: origin }), [imdbStreams]), false);
+});
+
+test("the addon that listed a title is known by its address when the origin names a catalog", () => {
+  const listed = (origin: Partial<AddonOrigin>, addons = [imdbStreams]) =>
+    titleLookupNeeded(
+      title({ addonOrigin: { id: "imdb-streams-series-top", name: "Streams", ...origin } }),
+      addons,
+    );
+  assert.equal(listed({ base: "https://imdb-streams.example" }), false);
+  assert.equal(listed({ base: "https://other.example" }), true, "another addon listed it");
+  const saved = persistableAddonOrigin({
+    id: "imdb-streams-series-top",
+    base: "https://imdb-streams.example",
+  });
+  assert.equal(saved?.base, undefined, "a saved title keeps no address");
+  assert.equal(listed(saved!), false);
+  assert.equal(listed(saved!, [catalogOnly]), true);
+});
+
+test("an addon with a broken address does not stop the others from being compared", () => {
+  const broken = addon("broken", { resources: ["stream"], types: ["series"] }, "no address");
+  const origin = { id: "catalog", name: "MX", base: "https://imdb-streams.example" };
+  assert.equal(titleLookupNeeded(title({ addonOrigin: origin }), [broken, imdbStreams]), false);
+  assert.equal(titleLookupNeeded(title({ addonOrigin: origin }), [broken]), true);
+  const saved = persistableAddonOrigin(origin);
+  assert.equal(titleLookupNeeded(title({ addonOrigin: saved }), [broken, imdbStreams]), false);
+  const lost = { ...origin, base: "no address" };
+  assert.equal(titleLookupNeeded(title({ addonOrigin: lost }), [imdbStreams]), true);
 });
 
 test("anime ids with their own IMDb mapping are not looked up by name", () => {

@@ -57,6 +57,8 @@ export type Meta = {
   animeFormat?: string;
   releaseInfo?: string;
   releaseDate?: string;
+  /** The date as addons send it. */
+  released?: string;
   inTheaters?: boolean;
   imdbRating?: string;
   adult?: boolean;
