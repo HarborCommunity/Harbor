@@ -231,7 +231,9 @@ export function PlayPicker({
       : findLocalMovieVersions(tmdbId, imdbId);
   }, [meta.id, imdbId, episode]);
   const [downloadMatch, setDownloadMatch] = useState<DownloadItem | null>(null);
+  const [downloadChecked, setDownloadChecked] = useState(false);
   useEffect(() => {
+    setDownloadChecked(isDownload);
     if (isDownload) {
       setDownloadMatch(null);
       return;
@@ -241,7 +243,10 @@ export function PlayPicker({
       .then((item) => {
         if (!cancelled) setDownloadMatch(item);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setDownloadChecked(true);
+      });
     return () => {
       cancelled = true;
     };
@@ -364,6 +369,7 @@ export function PlayPicker({
   // A refresh that a person asks for. The modern look knows a failed source again on newer objects.
   const askAgain = () => {
     if (modern) setFailedStreams(new Set());
+    if (known.unreadAddons) known.readAgain();
     refresh();
   };
 
@@ -1041,7 +1047,9 @@ export function PlayPicker({
     const t = window.setTimeout(() => setMaxWaitElapsed(true), 30_000);
     return () => window.clearTimeout(t);
   }, [streamIds]);
-  const addonsSettled = pipelineDone || maxWaitElapsed;
+  // A slow disk may take a while to say whether the film is on it.
+  const ownCopiesKnown = downloadChecked || maxWaitElapsed;
+  const addonsSettled = (pipelineDone && ownCopiesKnown) || maxWaitElapsed;
   const silentAddons = useSilentAddons(addons, addonQuorum, pipelineStartedAt, pipelineDone);
 
   const noStreamIds = addonsSettled && (!streamIds || streamIds.length === 0);
@@ -1105,13 +1113,22 @@ export function PlayPicker({
       !pick.blocked &&
       autoPlay &&
       pipelineDone &&
+      ownCopiesKnown &&
       autoCandidates.length === 0 &&
       !autoExhausted &&
       !autoCancelled
     ) {
       setAutoExhausted(true);
     }
-  }, [pick.blocked, autoPlay, pipelineDone, autoCandidates.length, autoExhausted, autoCancelled]);
+  }, [
+    pick.blocked,
+    autoPlay,
+    pipelineDone,
+    ownCopiesKnown,
+    autoCandidates.length,
+    autoExhausted,
+    autoCancelled,
+  ]);
 
   const engineWarming = isEngineWarmingError(pickerError);
   const pickerErrorText = pickerError ? translatePickerError(t, pickerError) : null;
@@ -1151,7 +1168,7 @@ export function PlayPicker({
   }, [attempt, episode, meta.id]);
   useScrollMemory(pickerScrollKey, mainRef, !showTransition);
 
-  const outcome = searchOutcome(known, result, {
+  const outcome = searchOutcome(meta, known, result, {
     tried: autoCandidates.length,
     found: allCount,
     addonCount: addonQuorum.queriedAddonIds.length,
@@ -1170,7 +1187,11 @@ export function PlayPicker({
   );
 
   const noSourcesConfigured =
-    addons?.length === 0 && !known.unreadAddons && debrids.length === 0 && !onDisk;
+    addons?.length === 0 &&
+    known.noStreamAddon &&
+    debrids.length === 0 &&
+    ownCopiesKnown &&
+    !onDisk;
   // The next episode may begin in a small window, but whoever has to choose needs the whole one.
   useWholeWindow(!showAutoTransition || !!pendingPreselect || !!p2pConfirm || noSourcesConfigured);
 
@@ -1473,6 +1494,7 @@ export function PlayPicker({
                 openSettings("streaming", "services", "Debrid services")
               }
               onBrowseAddons={browseAddons}
+              onTryAgain={askAgain}
               onShowAll={() => setForceShowAll(true)}
               onSearchWider={() => {
                 if (strictMode) setStrictMode(false);

@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { createElement } from "react";
 import { evaluateModule, quietImports, withDomPage } from "./helpers/module-dom.ts";
+import { act } from "./helpers/picker-dom.tsx";
+import { settle } from "./helpers/window-keys.tsx";
 
 const { invalidateUserAddons } = await import("../src/lib/addons.ts");
 const { addLocalEntries, clearLocalLibrary } = await import("../src/lib/local-library.ts");
@@ -33,7 +35,8 @@ for (const instantPlay of [true, false]) {
     await harbor.findsNothing();
     await harbor.waits(20);
     assert.ok(!harbor.text().includes(NONE));
-    assert.ok(offers(instantPlay ? "Browse addons" : "Set up a debrid"));
+    assert.ok(offers("Browse addons"));
+    assert.equal(offers("Set up a debrid"), !instantPlay);
   });
 
   test(`${where} does not say what is missing when the account gave no list`, async (t) => {
@@ -89,8 +92,125 @@ for (const brings of [null, ["meta"]])
     });
   }
 
-/** The dialogs that Big Picture opens, with what it hands them. */
-async function dialogsOf(own: object = {}, more: object = {}, tried = 0) {
+test("nothing is called missing before Harbor knows whether the film is downloaded", async (t) => {
+  const { enqueueManagedDownload } = await import("../src/lib/download/downloads-store.ts");
+  const metaId = "tt0111161";
+  enqueueManagedDownload({
+    metaId,
+    title: "A film",
+    path: "C:/a",
+    format: "epub",
+    run: async () => {},
+  });
+  for (const instantPlay of [true, false])
+    for (const [answer, missing] of [
+      [true, false],
+      [false, true],
+    ]) {
+      let tell: (there: boolean) => void = () => {};
+      const isThere = new Promise<boolean>((done) => (tell = done));
+      const settings = { instantPlay, localPlaybackMode: "stream" as const };
+      const harbor = await wholeHarbor(t, { "plugin:fs|exists": () => isThere }, settings, {
+        brings: null,
+      });
+      await harbor.wantsFilm(metaId);
+      await harbor.waits(5);
+      const says = () => /No streaming sources yet|No stream addon/.test(harbor.text());
+      assert.equal(says(), false, "Harbor still looks");
+      tell(answer);
+      await harbor.waits(5);
+      const covers = /No streaming sources yet/.test(harbor.text());
+      assert.equal(covers, missing, harbor.text().slice(-400));
+      await harbor.closes();
+    }
+});
+
+const ownFilm = {
+  ...ownFile,
+  id: "file-2",
+  path: "C:/films/A.film.mkv",
+  filename: "A.film.mkv",
+  title: "A film",
+  type: "movie" as const,
+  season: undefined,
+  episode: undefined,
+  tmdbId: 238,
+  imdbId: "tt0068646",
+};
+
+test("whoever wants to download a film again is told that nothing can find it", async (t) => {
+  addLocalEntries([ownFilm], true);
+  t.after(clearLocalLibrary);
+  const settings = { instantPlay: false, localPlaybackMode: "stream" as const };
+  const harbor = await wholeHarbor(t, {}, settings, { brings: null });
+  // In a narrow window the menu has the download, also for a film that is there.
+  t.mock.getter(window.Element.prototype, "scrollWidth", () => 1_000);
+  await harbor.opensFilm(ownFilm.imdbId);
+  // Two buttons have that name. One of them opens the menu with the download.
+  const menus = [...document.querySelectorAll("button")].filter(
+    (b) => b.ariaLabel === "More actions",
+  );
+  for (const menu of menus) if (!offers("Download for offline")) await act(() => menu.click());
+  await harbor.click("Download for offline");
+  await harbor.waits(5);
+  assert.match(harbor.text(), /No streaming sources yet/);
+});
+
+test("an own file does not hide that Harbor starts none of the sources by itself", async (t) => {
+  addLocalEntries([ownFile], true);
+  t.after(clearLocalLibrary);
+  const settings = { instantPlay: true, localPlaybackMode: "stream" as const };
+  const harbor = await wholeHarbor(t, {}, settings);
+  await harbor.wants(1);
+  // Too few have it for Harbor to start it unasked.
+  const title = "A.Series.S01E01.1080p.mkv\n👤 1";
+  await harbor.finds({ name: "One", title, infoHash: "a".repeat(40) });
+  await harbor.waits(5);
+  assert.match(harbor.text(), /No source starts by itself/, harbor.text().slice(-500));
+});
+
+test("a stream addon that is switched off is not one to install", async (t) => {
+  const { setAddonEnabled } = await import("../src/lib/addon-store.ts");
+  for (const instantPlay of [true, false]) {
+    const harbor = await wholeHarbor(t, {}, { instantPlay });
+    setAddonEnabled("https://streams.example/manifest.json", false);
+    await harbor.wants(1);
+    await harbor.waits(20);
+    assert.match(harbor.text(), /No addon in use can find sources/);
+    assert.doesNotMatch(harbor.text(), /No streaming sources yet|No stream addon is installed/);
+    await harbor.closes();
+  }
+});
+
+test("Try again also asks for the list that the account did not give", async (t) => {
+  const harbor = await wholeHarbor(t, {}, { instantPlay: false });
+  const others = globalThis.fetch;
+  let down = true;
+  globalThis.fetch = (async (input: string, init?: RequestInit) =>
+    down && String(input).endsWith("/addonCollectionGet")
+      ? new Response("", { status: 503 })
+      : others(input, init)) as typeof fetch;
+  invalidateUserAddons();
+  await harbor.wants(1);
+  await harbor.waits(1);
+  assert.match(harbor.text(), /Could not load sources/);
+  assert.equal(harbor.isLooking(), false);
+  down = false;
+  // Home behind it has a button of that name too.
+  const again = [...document.querySelectorAll("button")].filter(
+    (b) =>
+      b.textContent === "Try again" &&
+      b.parentElement?.textContent?.includes("cannot tell whether"),
+  );
+  assert.equal(again.length, 1);
+  await act(() => again[0].click());
+  // Less than Home waits before it asks again by itself.
+  await settle();
+  assert.equal(harbor.isLooking(), true, "the addon of the account is asked");
+});
+
+/** The dialogs that Big Picture opens with what it hands them. Beside them: what its source list says. */
+async function dialogsOf(own: object = {}, more: object = {}, tried = 0, props: object = {}) {
   const seen: [string, any][] = [];
   const s = {
     streams: [],
@@ -99,6 +219,7 @@ async function dialogsOf(own: object = {}, more: object = {}, tried = 0) {
     homeServerCopies: [],
     homeServerConnections: [],
     homeServerItems: [],
+    homeServersLoaded: true,
     result: { picker: { all: [] }, raw: { addon: [], library: [] } },
     addons: [],
     debrids: [],
@@ -129,12 +250,75 @@ async function dialogsOf(own: object = {}, more: object = {}, tried = 0) {
       "./bp-stream-dialogs": {
         BpAutoExhaustedDialog: (props: unknown) => (seen.push(["exhausted", props]), null),
         BpNoSourcesDialog: (props: unknown) => (seen.push(["no sources", props]), null),
+        useLeaveForAddons: () => () => {},
       },
     }),
   );
-  await withDomPage((page) => page.render(createElement(BpStreams, { meta: film })));
-  return seen;
+  const list = { said: "", buttons: [] as string[] };
+  await withDomPage(async (page) => {
+    await page.render(createElement(BpStreams, { meta: film, ...props }));
+    list.said = page.document.body.textContent ?? "";
+    list.buttons = [...page.document.querySelectorAll("button")].map((b) => b.textContent ?? "");
+  });
+  return Object.assign(seen, list);
 }
+
+test("the source list of Big Picture says why it is empty and leads on", async () => {
+  const asked = { addonQuorum: { queriedAddonIds: ["one"] } };
+  const failed = {
+    picker: { all: [] },
+    raw: { addon: [], library: [] },
+    addonErrors: [{ name: "One" }],
+  };
+  const ways = (buttons: string[]) => buttons.filter((b) => /^(Browse addons|Try again)$/.test(b));
+  for (const [more, words, way] of [
+    [{ noStreamAddon: true }, NONE, "Browse addons"],
+    [asked, "No addon has a source for {title}.", "Browse addons"],
+    [{ unreadAddons: true }, "Could not load sources", "Try again"],
+    [{ ...asked, result: failed }, "{name} could not be reached", "Try again"],
+  ] as const) {
+    const { said, buttons } = await dialogsOf(more);
+    assert.ok(said.includes(words), said);
+    assert.deepEqual(ways(buttons), [way], words);
+  }
+  const over = await dialogsOf({ noStreamAddon: true }, {}, 0, { mode: "switch" });
+  assert.ok(over.said.includes(NONE), over.said);
+  assert.deepEqual(ways(over.buttons), [], "nobody is led away from a film that runs");
+});
+
+test("the source list of Big Picture looks on until it knows the home servers", async () => {
+  const { said, buttons } = await dialogsOf({ noStreamAddon: true, homeServersLoaded: false });
+  assert.ok(said.includes("Looking for sources"), said);
+  assert.ok(!said.includes(NONE), said);
+  assert.ok(!buttons.includes("Browse addons"));
+});
+
+test("the source list of Big Picture offers to loosen the filters only when they hid something", async () => {
+  const strict = { canLoosen: true, strictMode: true, forceShowAll: false };
+  const looser = async (addon: object[]) => {
+    const result = { picker: { all: [] }, raw: { addon, library: [] } };
+    const { buttons } = await dialogsOf({ ...strict, result });
+    return buttons.filter((b) => /^(Search wider|Show everything)$/.test(b));
+  };
+  assert.deepEqual(await looser([]), []);
+  assert.deepEqual(await looser([{}]), ["Search wider", "Show everything"]);
+});
+
+test("the source list of Big Picture speaks of the search, not of what was tried", async () => {
+  const asked = { addonQuorum: { queriedAddonIds: ["one"] } };
+  const { said } = await dialogsOf(asked, {}, 2);
+  assert.ok(said.includes("No addon has a source for {title}."), said);
+  assert.ok(!said.includes("No source played"), said);
+});
+
+test("Big Picture calls nothing missing before it knows the home servers", async () => {
+  const names = async (more: object) =>
+    (await dialogsOf({ homeServersLoaded: false, ...more })).map(([name]) => name);
+  assert.deepEqual(await names({}), []);
+  assert.deepEqual(await names({ noSources: true }), []);
+  const some = { result: { picker: { all: [{}] }, raw: { addon: [{}], library: [] } } };
+  assert.deepEqual(await names(some), ["exhausted"], "that one is about sources that are there");
+});
 
 test("Big Picture hands its dialog what was tried, what came and what is missing", async () => {
   const [[, { outcome }]] = await dialogsOf(
@@ -159,6 +343,7 @@ test("Big Picture hands its dialog what was tried, what came and what is missing
     addonCount: 2,
     debridCount: 1,
     noStreamAddon: true,
+    inCinemas: false,
   });
 });
 
@@ -181,37 +366,52 @@ test("Big Picture covers no own copy with a dialog about missing sources", async
   }
 });
 
-test("Big Picture learns from the addons whether one brings streams", async () => {
+test("Big Picture learns from the addons whether one brings streams and asks again for unread lists", async () => {
   for (const known of [
     { noStreamAddon: true, unreadAddons: false },
     { noStreamAddon: false, unreadAddons: true },
+    { noStreamAddon: false, unreadAddons: false },
   ]) {
     let learned: unknown;
+    const calls: string[] = [];
     const { useBpStreams } = evaluateModule(
       "src/views/big-picture/use-bp-streams.ts",
       quietImports({
         "@/lib/settings": { useSettings: () => ({ settings: {} }) },
         "@/lib/auth": { useAuth: () => ({}) },
         "@/lib/debrid/registry": { useDebridClients: () => [] },
-        "@/lib/media-server/index-store": { mediaServerItems: async () => [] },
+        "@/lib/media-server/index-store": {
+          mediaServerItems: () => Promise.reject(new Error("no database")),
+        },
         "@/lib/media-server/selectors": {
           matchingServerItems: () => [],
           serverPlayableCopies: () => [],
         },
         "@/lib/together/provider": { useTogether: () => ({ snapshot: {} }) },
-        "@/views/play-picker/use-addons": { useAddons: () => ({ addons: [], ...known }) },
+        "@/views/play-picker/use-addons": {
+          useAddons: () => ({ addons: [], ...known, readAgain: () => calls.push("lists") }),
+        },
         "@/views/play-picker/use-imdb-id": { useImdbId: () => ({ id: null }) },
-        "@/views/play-picker/use-pipeline-result": { usePipelineResult: () => ({}) },
+        "@/views/play-picker/use-pipeline-result": {
+          usePipelineResult: () => ({ refresh: () => calls.push("sources") }),
+        },
         "./bp-stream-filters": { useBpStreamFilters: () => ({ total: 0 }) },
       }),
     );
+    let asksAgain = () => {};
     const Asks = () => {
-      const { noStreamAddon, unreadAddons, noSources } = useBpStreams({ meta: film });
-      learned = { noStreamAddon, unreadAddons, noSources };
+      const { noStreamAddon, unreadAddons, noSources, homeServersLoaded, refresh } = useBpStreams({
+        meta: film,
+      });
+      asksAgain = refresh;
+      learned = { noStreamAddon, unreadAddons, noSources, homeServersLoaded };
       return null;
     };
     await withDomPage((page) => page.render(createElement(Asks)));
-    const noSources = !known.unreadAddons;
-    assert.deepEqual(learned, { ...known, noSources }, "an unread list is not an empty one");
+    // Neither an unread list nor a stream addon that is switched off is an empty list.
+    const noSources = known.noStreamAddon;
+    assert.deepEqual(learned, { ...known, noSources, homeServersLoaded: true });
+    asksAgain();
+    assert.deepEqual(calls, known.unreadAddons ? ["lists", "sources"] : ["sources"]);
   }
 });

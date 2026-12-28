@@ -1646,10 +1646,6 @@ const miscC: Record<string, string> = {
   "{wins} major award wins, {noms} nominations": "{wins} büyük ödül, {noms} adaylık",
   "{wins} wins": "{wins} ödül",
   "{w} wins, {n} nominations": "{w} ödül, {n} adaylık",
-  "· A debrid key (TorBox, Real-Debrid, etc.) is missing or expired.":
-    "· Bir debrid anahtarı (TorBox, Real-Debrid vb.) eksik veya süresi dolmuş.",
-  "· This title is too new and no source has it cached yet.":
-    "· Bu içerik çok yeni ve henüz hiçbir kaynakta önbelleğe alınmamış.",
   "· currently hidden": "· şu anda gizli",
   "× breadth/recency {mod} = {score}": "× kapsam/güncellik {mod} = {score}",
   "التنس (ATP)": "Tenis (ATP)",

@@ -3024,6 +3024,7 @@ export function writeCachedNuvioAddons(
 
 export function clearCachedNuvioAddons(): void {
   memoryAddonCache.clear();
+  answeredAddonLists.clear();
   try {
     if (typeof localStorage === "undefined") return;
     const toRemove: string[] = [];

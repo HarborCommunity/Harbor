@@ -8,6 +8,7 @@ const { setAddonEnabled } = await import("@/lib/addon-store");
 const { DEFAULT } = await import("@/lib/settings/defaults");
 const { stremioSessionKey } = await import("@/lib/stremio-session");
 const { whoIsThere } = await import("@/lib/active-profile-id");
+const { answeredNuvioAddons, clearCachedNuvioAddons } = await import("@/lib/nuvio/nuvio-sync");
 const { useAddons } = await import("@/views/play-picker/use-addons");
 
 type Found = ReturnType<typeof useAddons>;
@@ -111,7 +112,20 @@ test("a Nuvio account that does not answer is not one without a stream addon", a
   nuvioIsDown();
   const known = await opens(t);
   assert.equal(known.names(), "details");
-  assert.deepEqual(known.knows(), THERE, "its list may have grown since");
+  assert.deepEqual(known.knows(), UNREAD, "its list may have grown since");
+  nuvio(["streams"], ["streams"]);
+  nuvioIsDown();
+  const older = await opens(t);
+  assert.equal(older.names(), "streams");
+  assert.deepEqual(older.knows(), THERE, "the stream addon known so far was asked");
+});
+
+test("a Nuvio account that was signed out of has not answered yet when it is back", async (t) => {
+  nuvio(["streams"]);
+  await opens(t);
+  assert.equal(answeredNuvioAddons()?.length, 1);
+  clearCachedNuvioAddons();
+  assert.equal(answeredNuvioAddons(), null);
 });
 
 test("a Stremio account that does not answer is not one without a stream addon", async (t) => {

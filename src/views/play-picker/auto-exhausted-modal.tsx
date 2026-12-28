@@ -46,11 +46,11 @@ export function AutoExhaustedModal({
     `Streams tried: ${outcome.tried}\n` +
     `\nWhat happened: Harbor could not find a working stream automatically.\n` +
     `\n(Add any extra detail here)`;
-  const { headline, words, reasons, addonsMayHelp } = exhaustedWords(t, {
+  const { headline, words, reasons, helps } = exhaustedWords(t, {
     title: `${title}${epSuffix}`,
     ...outcome,
   });
-  const browseAddons = addonsMayHelp ? onBrowseAddons : null;
+  const browseAddons = helps === "addons" ? onBrowseAddons : null;
   const reportUrl = `https://github.com/HarborCommunity/Harbor/issues/new?title=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   return (
     <main

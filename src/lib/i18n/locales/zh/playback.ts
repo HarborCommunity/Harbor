@@ -531,8 +531,6 @@ const playback: Record<string, string> = {
   "Older or foreign titles often need another stream addon to find anything.":
     "较老或外语条目通常需要其他视频流插件才能找到资源。",
   "Sample addon 4K": "示例插件 4K",
-  "· A debrid key (TorBox, Real-Debrid, etc.) is missing or expired.":
-    "· Debrid 密钥（TorBox、Real-Debrid 等）缺失或已过期。",
   "Debrid is down": "Debrid 服务不可用",
   "No debrid configured": "未配置 Debrid",
   "uncached on debrid": "未缓存在 Debrid 中",

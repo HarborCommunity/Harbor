@@ -23,10 +23,14 @@ export function NoSourcesConfiguredModal({ meta }: { meta: Meta }) {
           {t("No streaming sources yet")}
         </h2>
         <p className="mt-3 text-[14px] leading-relaxed text-ink-muted">
-          {t(
-            "Harbor needs at least one streaming source before it can play {title}. Install a stream addon or add a debrid key in settings.",
-            { title },
-          )}
+          {browseAddons
+            ? t(
+                "Harbor needs at least one streaming source before it can play {title}. Install a stream addon or add a debrid key in settings.",
+                { title },
+              )
+            : t("Harbor needs at least one streaming source before it can play {title}.", {
+                title,
+              })}
         </p>
         <div className="mt-7 flex flex-col gap-2.5">
           {browseAddons && (

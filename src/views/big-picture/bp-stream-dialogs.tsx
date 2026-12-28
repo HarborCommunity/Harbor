@@ -209,7 +209,7 @@ export function BpDebridDownDialog({
 }
 
 /** Leaves Big Picture for the addons. Null for whoever may not go there and on a TV, which has no such page. */
-function useLeaveForAddons(): (() => void) | null {
+export function useLeaveForAddons(): (() => void) | null {
   const browseAddons = useBrowseAddons();
   if (!browseAddons || bpTvShell()) return null;
   return () => {
@@ -230,10 +230,14 @@ export function BpNoSourcesDialog({ title, onClose }: { title: string; onClose: 
     <BpDialogShell
       label={t("No streaming sources yet")}
       title={t("No streaming sources yet")}
-      body={t(
-        "Harbor needs at least one streaming source before it can play {title}. Install a stream addon or add a debrid key in settings.",
-        { title },
-      )}
+      body={
+        browseAddons
+          ? t(
+              "Harbor needs at least one streaming source before it can play {title}. Install a stream addon or add a debrid key in settings.",
+              { title },
+            )
+          : t("Harbor needs at least one streaming source before it can play {title}.", { title })
+      }
     >
       {browseAddons && (
         <button
@@ -298,16 +302,31 @@ export function BpAutoExhaustedDialog({
   const label = episode
     ? `${title} S${episode.imdbSeason ?? episode.season}E${String(episode.imdbEpisode ?? episode.episode).padStart(2, "0")}`
     : title;
-  const { headline, words, reasons, addonsMayHelp } = exhaustedWords(t, {
+  const { headline, words, reasons, helps } = exhaustedWords(t, {
     title: label,
     ...outcome,
   });
   const leaveForAddons = useLeaveForAddons();
-  const browseAddons = addonsMayHelp ? leaveForAddons : null;
-  const body = reasons.length > 0 ? [words, t("Often it is one of these:"), ...reasons] : [words];
+  const browseAddons = helps === "addons" ? leaveForAddons : null;
 
   return (
-    <BpDialogShell label={headline} title={headline} body={body.join(" ")}>
+    <BpDialogShell
+      label={headline}
+      title={headline}
+      body={words}
+      extra={
+        reasons.length > 0 && (
+          <div className="flex flex-col gap-[clamp(6px,0.8vh,12px)] text-[clamp(13px,1.8vh,20px)] leading-relaxed text-ink-subtle">
+            <p>{t("Often it is one of these:")}</p>
+            <ul className="flex list-disc flex-col gap-[clamp(4px,0.6vh,9px)] ps-[1.2em]">
+              {reasons.map((reason) => (
+                <li key={reason}>{reason}</li>
+              ))}
+            </ul>
+          </div>
+        )
+      }
+    >
       {browseAddons && (
         <button
           ref={seedRef}

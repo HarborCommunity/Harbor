@@ -501,10 +501,6 @@ const catalog16: Record<string, string> = {
   "{watched} of {total} watched ({pct}%).": "Obejrzano {watched} z {total} ({pct}%).",
   "{word} {n}s · hold for options": "{word} {n}s · przytrzymaj, aby wyświetlić opcje",
   "{w} wins, {n} nominations": "{w} zwycięstw, {n} nominacji",
-  "· A debrid key (TorBox, Real-Debrid, etc.) is missing or expired.":
-    "· Brakuje klucza debrid (TorBox, Real-Debrid itp.) lub klucz wygasł.",
-  "· This title is too new and no source has it cached yet.":
-    "· Ten tytuł jest zbyt nowy i żadne źródło nie ma go jeszcze w pamięci podręcznej.",
   "· currently hidden": "· obecnie ukryte",
   "· {n} nom": "· {n} nominacja",
   "· {n} noms": "· {n} nominacje",

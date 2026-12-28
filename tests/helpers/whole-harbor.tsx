@@ -57,7 +57,7 @@ export async function wholeHarbor(
   } = {},
 ) {
   /** The questions for sources that are still open. Null is no connection. */
-  const asked: ((found: boolean | null) => void)[] = [];
+  const asked: ((found: object | boolean | null) => void)[] = [];
   localStorage.clear();
   if (brings) for (const { manifest } of signedIn("streams").list) manifest.resources = brings;
   else signedIn();
@@ -82,7 +82,7 @@ export async function wholeHarbor(
       return new Promise((done, fail) =>
         asked.push((found) => {
           if (found === null) fail(new TypeError("Failed to fetch"));
-          else done(Response.json({ streams: found ? [source] : [] }));
+          else done(Response.json({ streams: found ? [found === true ? source : found] : [] }));
         }),
       );
     }
@@ -94,8 +94,13 @@ export async function wholeHarbor(
     return Response.json({});
   }) as typeof fetch;
   const page = await draw(<App />);
+  let open = true;
+  const closes = async () => {
+    if (open) await page.unmount();
+    open = false;
+  };
   t.after(async () => {
-    await page.unmount();
+    await closes();
     // The next test would wait for the same answer.
     asked.splice(0).forEach((tell) => tell(null));
     Reflect.deleteProperty(window, "__TAURI_INTERNALS__");
@@ -114,15 +119,22 @@ export async function wholeHarbor(
     for (const [name, data] of Object.entries(properties))
       await says({ event: "property-change", name, data });
   };
-  const answer = async (found: boolean) => {
+  const answer = async (found: object | boolean) => {
     await act(() => asked.splice(0).forEach((tell) => tell(found)));
     await settle(1_000);
   };
   return {
     /** The phone remote plays an episode: Harbor looks for a source. */
     wants: (episode: number) => remote({ action: "playMeta", ...title, season: 1, episode }),
+    wantsFilm: (metaId: string) =>
+      remote({ action: "playMeta", metaId, metaType: "movie", name: "A film" }),
+    /** For a test that needs Harbor more than once. */
+    closes,
     opensTitle: () => remote({ action: "openMeta", ...title }),
-    finds: () => answer(true),
+    opensFilm: (metaId: string) =>
+      remote({ action: "openMeta", metaId, metaType: "movie", name: "A film" }),
+    /** Something that plays, unless the test has a source of its own. */
+    finds: (own?: object) => answer(own ?? true),
     /** mpv has the film and plays it. */
     runs: async () => {
       await says({ event: "file-loaded" });

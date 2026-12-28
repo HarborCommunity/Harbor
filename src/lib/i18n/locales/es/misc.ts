@@ -1,10 +1,6 @@
 const misc: Record<string, string> = {
   " · Series": " · Series",
-  "· A debrid key (TorBox, Real-Debrid, etc.) is missing or expired.":
-    "· Falta una clave de debrid (TorBox, Real-Debrid, etc.) o está vencida.",
   "· currently hidden": "· oculto actualmente",
-  "· This title is too new and no source has it cached yet.":
-    "· Este título es demasiado reciente y ninguna fuente lo tiene aún en caché.",
   "'s setup page in Harbor's built-in browser. Pick your options. When you click Install on their page, Harbor catches the link automatically and updates the addon.":
     " abre su página de configuración en el navegador integrado de Harbor. Elige tus opciones. Cuando hagas clic en Instalar en su página, Harbor detectará el enlace automáticamente y actualizará el complemento.",
   "'s setup page. Pick your options, then copy the install link it gives you and paste it below to update the addon.":

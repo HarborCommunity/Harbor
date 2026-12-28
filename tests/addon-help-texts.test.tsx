@@ -74,7 +74,8 @@ const { BpNoSourcesDialog, BpAutoExhaustedDialog } = load("big-picture/bp-stream
   "@/views/play-picker/use-browse-addons": browse,
 });
 
-const ADDONS = /torrentio|sootio|media\s?fusion|\bcomet\b|aio[\s-]?streams|knight\s?crawler/i;
+const ADDONS =
+  /torrentio|sootio|media\s?fusion|\bcomet\b|aio[\s-]?streams|knight\s?crawler|debridio|\borion\b|easynews|peerflix/i;
 
 function assertNamesNone(text: string, where = text) {
   assert.doesNotMatch(text, ADDONS, where);
@@ -82,14 +83,23 @@ function assertNamesNone(text: string, where = text) {
   assert.equal(elfProductFor({ name: text.replace(/Nuvio(?! Streams)/g, "") }), null, where);
 }
 
+/** The words of an element. Those of two elements do not run together, as they do in textContent. */
+const wordsOf = (node: Node): string =>
+  [...node.childNodes]
+    .map((n) => (n.nodeType === 3 ? n.textContent : ` ${wordsOf(n)} `))
+    .join("")
+    .replace(/\s+/g, " ");
+
 /** What a person reads on one screen and may press there, in the desktop app unless told otherwise. */
 async function read(component: any, props: object, press?: string, desktop = true) {
   let said = "";
+  let points: string[] = [];
   let buttons: string[] = [];
   await withDomPage(async (page) => {
     if (desktop) Object.assign(page.window, { __TAURI_INTERNALS__: {} });
     await page.render(createElement(component, props));
-    said = page.document.body.textContent ?? "";
+    said = wordsOf(page.document.body).trim();
+    points = [...page.document.querySelectorAll("li")].map((li) => li.textContent ?? "");
     const all = [...page.document.querySelectorAll("button")];
     buttons = all.map((b) => b.textContent ?? "");
     if (!press) return;
@@ -97,7 +107,7 @@ async function read(component: any, props: object, press?: string, desktop = tru
     assert.ok(button, `no button ${press}`);
     await page.act(() => button.click());
   });
-  return { said, buttons };
+  return { said, points, buttons };
 }
 
 const onBrowseAddons = () => opened.push("addons");
@@ -128,6 +138,7 @@ const outcome = (more: object = {}) => ({
   addonCount: 1,
   debridCount: 1,
   noStreamAddon: false,
+  inCinemas: false,
   ...more,
 });
 /** The popup of the desktop and the dialog of Big Picture. */
@@ -150,6 +161,7 @@ const states = [
   { unread: true },
   { down: ["One"] },
   { rawCount: 2 },
+  { rawCount: 2, inCinemas: true },
   { rawCount: 2, found: 2 },
   { rawCount: 2, found: 2, tried: 2 },
 ];
@@ -178,6 +190,13 @@ test("the names of stream addons are noticed, also in other languages", () => {
   for (const name of ["StremThru, Jackettio", "Torrentio", "KnightCrawler", "Nuvio Streams"])
     assert.throws(() => assertNamesNone(`Installiere ein Stream-Add-on (${name}).`), name);
   assertNamesNone("Melde dich bei Nuvio an.");
+});
+
+test("a name right after another element is noticed too", async () => {
+  const lines = ["Harbor got nothing back", "Comet finds more"];
+  const Two = () => lines.map((line) => createElement("p", { key: line }, line));
+  const { said } = await read(Two, {});
+  assert.throws(() => assertNamesNone(said));
 });
 
 test("without a stream addon the picker says so and leads to the addons, with or without debrid", async () => {
@@ -210,6 +229,14 @@ test("a picker that could not read the addons does not say what is missing", asy
   }
 });
 
+test("a picker that asks to try again in a moment has a button for it", async () => {
+  for (const more of [{ unreadAddons: true }, { silent: ["One"] }]) {
+    let again = 0;
+    await read(PickerEmptyLadder, ladder({ ...more, onTryAgain: () => again++ }), "Try again");
+    assert.equal(again, 1);
+  }
+});
+
 test("a picker whose filters hid every source says only that, with or without debrid", async () => {
   for (const debridCount of [0, 1])
     for (const more of [{}, { unreadAddons: true }, { silent: ["One"] }]) {
@@ -228,6 +255,63 @@ test("a film that is still in cinemas is called that, with or without debrid", a
     assert.match(said, /^Not out yet/);
     assert.doesNotMatch(said, /Strict filters|Set up a debrid/);
   }
+});
+
+test("the popup calls a film in cinemas what the source list calls it", async () => {
+  const rejected = Array.from({ length: 3 }, () => ({ reason: "scam-score-9" }));
+  const raw = { addon: [{}, {}, {}], library: [] };
+  const known = { addons: [], noStreamAddon: false, unreadAddons: false };
+  const counts = { tried: 0, found: 0, addonCount: 1, debridCount: 1 };
+  const says = (more: object) =>
+    exhausted.searchOutcome({ ...meta, ...more }, known, { raw, rejected }, counts);
+  assert.equal(says({}).inCinemas, false);
+  const inCinemas = says({ inTheaters: true });
+  assert.equal(inCinemas.inCinemas, true);
+  for (const [view, props] of popups(inCinemas)) {
+    const { said } = await read(view, props);
+    assert.match(said, /Not out yet/);
+    assert.doesNotMatch(said, /Strict filters/);
+  }
+  assert.equal(says({ inTheaters: true, type: "series" }).inCinemas, false, "no series is");
+});
+
+test("a film counts as in cinemas only when most of what came is thrown away for it", () => {
+  const known = { addons: [], noStreamAddon: false, unreadAddons: false };
+  const inCinemas = (bad: number, came: number, found = 0) => {
+    const rejected = Array.from({ length: bad }, () => ({ reason: "scam-score-9" }));
+    const raw = { addon: Array.from({ length: came }, () => ({})), library: [] };
+    const counts = { tried: 0, found, addonCount: 1, debridCount: 1 };
+    const film = { ...meta, inTheaters: true };
+    return exhausted.searchOutcome(film, known, { raw, rejected }, counts).inCinemas;
+  };
+  assert.equal(inCinemas(3, 3), true);
+  assert.equal(inCinemas(2, 2), false, "two are too few to tell");
+  assert.equal(inCinemas(4, 8), true);
+  assert.equal(inCinemas(3, 8), false, "most of them are fine");
+  assert.equal(inCinemas(3, 4, 1), false, "there is one to pick");
+});
+
+test("without debrid the source list leads to a debrid service and to the addons", async () => {
+  opened = [];
+  const { buttons } = await read(PickerEmptyLadder, ladder({ debridCount: 0 }), BROWSE);
+  assert.deepEqual(buttons, ["Set up a debrid", BROWSE]);
+  assert.deepEqual(opened, ["addons"]);
+  const props = ladder({ debridCount: 0, onBrowseAddons: null });
+  assert.deepEqual((await read(PickerEmptyLadder, props)).buttons, ["Set up a debrid"]);
+});
+
+test("nobody is told to install an addon where they cannot be opened", async () => {
+  const says = async (view: any, props: object) => /Install/.test((await read(view, props)).said);
+  const both = [
+    [NoSourcesConfiguredModal, { meta }],
+    [BpNoSourcesDialog, { title: "Dune" }],
+  ] as const;
+  for (const [view, props] of both) {
+    assert.equal(await says(view, props), true);
+    await as({ kid: {} }, async () => assert.equal(await says(view, props), false));
+    await as({ locked: true }, async () => assert.equal(await says(view, props), false));
+  }
+  await as({ tv: true }, async () => assert.equal(await says(...both[1]), false));
 });
 
 test("with a stream addon nothing says that none is installed and more can be found", async () => {
@@ -265,8 +349,9 @@ test("the desktop and Big Picture say the same of a search and lead to the addon
     const given = exhausted.exhaustedWords(t, { title: "Dune", ...outcome(state) });
     assert.equal(given.reasons.length, reasons, headline);
     for (const [view, props] of popups(state)) {
-      const { said, buttons } = await read(view, props);
-      for (const part of [headline, words, ...given.reasons]) assert.ok(said.includes(part), said);
+      const { said, points, buttons } = await read(view, props);
+      for (const part of [headline, words]) assert.ok(said.includes(part), said);
+      assert.deepEqual(points, given.reasons, "each reason is a point of its own");
       assert.equal(said.includes(LIKELY), reasons > 0, said);
       assert.equal(buttons[0] === BROWSE, leads, `${headline}: ${buttons}`);
       assert.equal(buttons.includes(BROWSE), leads, `${headline}: ${buttons}`);
@@ -286,10 +371,11 @@ test("whoever has a debrid service is not told that a key is missing", async () 
     for (const debridCount of [0, 1])
       for (const [view, props] of popups({ ...state, debridCount })) {
         const { said } = await read(view, props);
-        assert.equal(/debrid key .* missing/.test(said), debridCount === 0, said);
+        assert.equal(said.includes("No debrid key is set up."), debridCount === 0, said);
+        if (debridCount === 0) assert.doesNotMatch(said, /expired/, "what is not there cannot");
       }
   for (const [view, props] of popups(played))
-    assert.match((await read(view, props)).said, /Your debrid subscription has expired/);
+    assert.match((await read(view, props)).said, /Your debrid subscription may have expired\./);
 });
 
 test("both Big Picture dialogs start on the way to the addons, or on their own way on", async () => {
@@ -356,7 +442,7 @@ test("the sample row in the badge settings names no stream addon", async () => {
   });
   const { said } = await read(StreamRowPreview, {});
   assert.match(said, /‹[^›]*4K[^›]*›/, "translators see the whole line");
-  assert.match(said, /KK‹[^›]*4K›/, "the logo is the first letter of that line");
+  assert.match(said, /K K‹[^›]*4K›/, "the logo is the first letter of that line");
   assertNamesNone(said);
 });
 

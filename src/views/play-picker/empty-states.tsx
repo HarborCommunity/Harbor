@@ -8,22 +8,30 @@ import { useRejectionWords } from "./use-rejection-words";
 
 export function EmptyState({
   message,
-  action,
+  actions,
 }: {
   message: string;
-  action?: { label: string; onClick: () => void };
+  /** What helps most comes first. */
+  actions: { label: string; onClick: () => void }[];
 }) {
   return (
     <div className="flex flex-col items-center gap-4 rounded-2xl border border-dashed border-edge bg-canvas/70 px-6 py-12 text-center">
       <p className="text-[14px] text-ink-muted">{message}</p>
-      {action && (
-        <button
-          onClick={action.onClick}
-          className="flex h-10 items-center gap-1.5 rounded-xl bg-ink px-5 text-[13px] font-semibold text-canvas transition-transform hover:scale-[1.02] active:scale-[0.98]"
-        >
-          {action.label}
-          <ArrowRight size={14} strokeWidth={2.2} />
-        </button>
+      {actions.length > 0 && (
+        <div className="flex flex-wrap justify-center gap-3">
+          {actions.map(({ label, onClick }, i) => (
+            <button
+              key={label}
+              onClick={onClick}
+              className={`flex h-10 items-center gap-1.5 rounded-xl px-5 text-[13px] font-semibold transition-transform hover:scale-[1.02] active:scale-[0.98] ${
+                i === 0 ? "bg-ink text-canvas" : "border border-edge text-ink"
+              }`}
+            >
+              {label}
+              <ArrowRight size={14} strokeWidth={2.2} />
+            </button>
+          ))}
+        </div>
       )}
     </div>
   );
@@ -82,13 +90,27 @@ export function NoSourcesState({
 }
 
 /** Nothing came while an add-on did not answer or could not be read: Harbor cannot say that there is nothing. */
-export function UnansweredState({ down, silent }: { down: string[]; silent: string[] }) {
+export function UnansweredState({
+  down,
+  silent,
+  onTryAgain,
+}: {
+  down: string[];
+  silent: string[];
+  onTryAgain: () => void;
+}) {
   const t = useT();
   const { headline, words } = unansweredWords(t, down, silent);
   return (
     <div className="flex flex-col items-center gap-4 rounded-3xl border border-edge-soft/70 bg-canvas/80 px-9 py-11 text-center">
       <h2 className="font-display text-[28px] leading-tight text-ink">{headline}</h2>
       <p className="max-w-md text-[13.5px] leading-relaxed text-ink-muted">{words}</p>
+      <button
+        onClick={onTryAgain}
+        className="flex h-10 items-center rounded-xl bg-ink px-5 text-[13px] font-semibold text-canvas transition-transform hover:scale-[1.02] active:scale-[0.98]"
+      >
+        {t("Try again")}
+      </button>
     </div>
   );
 }

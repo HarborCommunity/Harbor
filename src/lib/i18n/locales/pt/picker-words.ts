@@ -15,8 +15,11 @@ const pickerWords: Record<string, string> = {
     "O Harbor encontrou fontes para {title}, mas nenhuma que inicie sem perguntar. Você pode escolher uma.",
   "No addon has a source for {title}.": "Nenhum addon tem uma fonte para {title}.",
   "Often it is one of these:": "Geralmente é um destes motivos:",
-  "A debrid key (TorBox, Real-Debrid and others) is missing or has expired.":
-    "Uma chave debrid (TorBox, Real-Debrid e outros) está faltando ou expirou.",
+  "No debrid key is set up.": "Nenhuma chave debrid está configurada.",
+  "Your debrid subscription may have expired.":
+    "A assinatura do seu serviço de debrid pode ter expirado.",
+  "Harbor needs at least one streaming source before it can play {title}.":
+    "O Harbor precisa de pelo menos uma fonte de streaming para reproduzir {title}.",
   "No stream addon is installed.": "Nenhum addon de streaming está instalado.",
   "No addon in use can find sources for this title.":
     "Nenhum addon em uso consegue encontrar fontes para este título.",

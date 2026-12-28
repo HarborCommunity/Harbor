@@ -1,5 +1,5 @@
 import { filterAdultAddons } from "@/lib/addons-store/adult-filter";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   fetchInstalledAddons,
   fetchManifestAt,
@@ -67,27 +67,32 @@ async function resolveManifests(addons: Addon[]) {
   return { resolved, read };
 }
 
-export function useAddons(authKey: string | null, settings: Settings): Known {
+export function useAddons(
+  authKey: string | null,
+  settings: Settings,
+): Known & {
+  /** Asks for the lists once more. */
+  readAgain: () => void;
+} {
   const owner = `${authKey ?? ""}|${useWhoIsThere()}`;
   const [known, setKnown] = useState({ owner: "", ...NOTHING_KNOWN });
   const [pluginTick, setPluginTick] = useState(0);
   const [listTick, setListTick] = useState(0);
+  const readAgain = useCallback(() => setListTick((n) => n + 1), []);
   useEffect(() => {
-    const onChange = () => setListTick((n) => n + 1);
     // Without "harbor:addons-changed": it also tells of newer manifests, which would start a search over.
     const events = [
-      "harbor:active-profile-changed",
       "harbor:account-addons-arrived",
       "harbor:account-provider-changed",
       "harbor:nuvio-profile-changed",
       "harbor:nuvio-state-changed",
       "harbor:nuvio-addons-changed",
     ];
-    for (const event of events) window.addEventListener(event, onChange);
+    for (const event of events) window.addEventListener(event, readAgain);
     return () => {
-      for (const event of events) window.removeEventListener(event, onChange);
+      for (const event of events) window.removeEventListener(event, readAgain);
     };
-  }, []);
+  }, [readAgain]);
   useEffect(() => {
     let last = pluginListKey();
     return subscribeStreamPluginList(() => {
@@ -148,7 +153,7 @@ export function useAddons(authKey: string | null, settings: Settings): Known {
       }
       const { resolved, read } = await resolveManifests(merged);
       if (cancelled) return;
-      // What is installed on this PC does not count while Nuvio has a list of its own.
+      // While Nuvio has a list of its own, fetchInstalledAddons gives that one and not what is on this PC.
       const allHere =
         (isNuvio && allNuvio.length > 0) || allInstalled.length >= loadInstalled().length;
       const listed = [...(answer ?? []), ...(nuvioAnswer ?? []), ...allNuvio, ...allInstalled];
@@ -159,8 +164,8 @@ export function useAddons(authKey: string | null, settings: Settings): Known {
       const unreadAddons =
         !answer ||
         !allHere ||
-        // An older list was still asked.
-        (!nuvioAnswer && allNuvio.length === 0) ||
+        // Without an answer from Nuvio, the list kept on this PC is the one that is searched.
+        (!nuvioAnswer && !nuvioAddons.some((a) => declaresStream(read.get(a.transportUrl) ?? a))) ||
         resolved.some((a) => !read.has(a.transportUrl) && !neverAsked(a));
       const noneStreams = !unreadAddons && !!nuvioAnswer && !anyMayStream;
       merged.length = 0;
@@ -225,5 +230,5 @@ export function useAddons(authKey: string | null, settings: Settings): Known {
 
   // What is known of one account or person is not said of the next, nor are their addons asked.
   const { addons, noStreamAddon, unreadAddons } = known.owner === owner ? known : NOTHING_KNOWN;
-  return { addons, noStreamAddon, unreadAddons };
+  return { addons, noStreamAddon, unreadAddons, readAgain };
 }

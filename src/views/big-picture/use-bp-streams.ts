@@ -42,6 +42,14 @@ const ANIME_ID_RE = /^(kitsu|mal|anilist|anidb):/;
 
 export type BpCachedOn = { name: string; owned: boolean };
 
+type HomeServerState = {
+  copies: PlayableCopy[];
+  connections: MediaServerConnection[];
+  items: MediaServerItem[];
+};
+
+const NO_HOME_SERVERS: HomeServerState = { copies: [], connections: [], items: [] };
+
 export type BpStreams = BpStreamFilters & {
   loading: boolean;
   done: boolean;
@@ -90,7 +98,7 @@ export function useBpStreams(params: { meta: Meta; episode?: PlayEpisode }): BpS
   const { settings } = useSettings();
   const { authKey } = useAuth();
   const debrids = useDebridClients();
-  const { addons, noStreamAddon, unreadAddons } = useAddons(authKey, settings);
+  const { addons, noStreamAddon, unreadAddons, readAgain } = useAddons(authKey, settings);
   const resolvedImdb = useImdbId(meta, settings.tmdbKey);
   const streamIds = useStreamIds(meta, episode, resolvedImdb.id);
   const animeTitles = useAnimeAltTitles(meta);
@@ -259,11 +267,7 @@ export function useBpStreams(params: { meta: Meta; episode?: PlayEpisode }): BpS
       : findLocalMovieVersions(tmdbId, resolvedImdb.id);
   }, [meta.id, resolvedImdb.id, episode]);
 
-  const [homeServerState, setHomeServerState] = useState<{
-    copies: PlayableCopy[];
-    connections: MediaServerConnection[];
-    items: MediaServerItem[];
-  }>({ copies: [], connections: [], items: [] });
+  const [homeServerState, setHomeServerState] = useState(NO_HOME_SERVERS);
   const [homeServersLoaded, setHomeServersLoaded] = useState(false);
 
   useEffect(() => {
@@ -274,27 +278,38 @@ export function useBpStreams(params: { meta: Meta; episode?: PlayEpisode }): BpS
       tmdbId: match ? Number(match[1]) : undefined,
       imdbId: resolvedImdb.id ?? (meta.id.startsWith("tt") ? meta.id : undefined),
     };
-    void mediaServerItems().then((indexed) => {
-      if (cancelled) return;
-      const connections = mediaServerConnections();
-      const items = matchingServerItems(
-        indexed,
-        identity,
-        episode ? "series" : "movie",
-        episode?.season,
-        episode?.episode,
-      );
-      setHomeServerState({
-        copies: serverPlayableCopies(items, connections),
-        connections,
-        items,
+    void mediaServerItems()
+      .then((indexed) => {
+        if (cancelled) return;
+        const connections = mediaServerConnections();
+        const items = matchingServerItems(
+          indexed,
+          identity,
+          episode ? "series" : "movie",
+          episode?.season,
+          episode?.episode,
+        );
+        setHomeServerState({
+          copies: serverPlayableCopies(items, connections),
+          connections,
+          items,
+        });
+      })
+      .catch(() => {
+        if (!cancelled) setHomeServerState(NO_HOME_SERVERS);
+      })
+      .finally(() => {
+        if (!cancelled) setHomeServersLoaded(true);
       });
-      setHomeServersLoaded(true);
-    });
     return () => {
       cancelled = true;
     };
   }, [meta.id, resolvedImdb.id, episode?.season, episode?.episode]);
+
+  const askAgain = useCallback(() => {
+    if (unreadAddons) readAgain();
+    refresh();
+  }, [unreadAddons, readAgain, refresh]);
 
   const pendingAddonCount = useMemo(() => {
     if (!addons || pipelineDone) return 0;
@@ -314,7 +329,7 @@ export function useBpStreams(params: { meta: Meta; episode?: PlayEpisode }): BpS
     loading: loading && filters.total === 0,
     done: pipelineDone,
     error: resolveError,
-    refresh,
+    refresh: askAgain,
     result,
     addons,
     pendingAddonCount,
@@ -342,7 +357,7 @@ export function useBpStreams(params: { meta: Meta; episode?: PlayEpisode }): BpS
     homeServerConnections: homeServerState.connections,
     homeServerItems: homeServerState.items,
     homeServersLoaded,
-    noSources: addons?.length === 0 && !unreadAddons && debrids.length === 0,
+    noSources: addons?.length === 0 && noStreamAddon && debrids.length === 0,
     noStreamAddon,
     unreadAddons,
     rememberedStream,

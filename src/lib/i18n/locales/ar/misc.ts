@@ -323,10 +323,6 @@ const misc: Record<string, string> = {
   "Not out yet": "لم يصدر بعد",
   "Filters off · still empty": "الفلاتر متوقفة · لا يزال فارغًا",
   "This source": "هذا المصدر",
-  "· A debrid key (TorBox, Real-Debrid, etc.) is missing or expired.":
-    "· مفتاح debrid (TorBox، Real-Debrid، إلخ) مفقود أو منتهي الصلاحية.",
-  "· This title is too new and no source has it cached yet.":
-    "· هذا العمل جديد جدًا ولم يقم أي مصدر بتخزينه مؤقتًا بعد.",
   "Browse streams manually": "تصفح المصادر يدويًا",
   "Send a bug report": "إرسال تقرير خطأ",
   "Debrid is down": "Debrid معطل",

@@ -616,11 +616,7 @@ const misc: Record<string, string> = {
   "{count} picks ready": "{count} choix prêts",
   "{name}'s {sub}": "{sub} de {name}",
   "{subtitle} · ranked by current popularity": "{subtitle} · classé selon la popularité actuelle",
-  "· A debrid key (TorBox, Real-Debrid, etc.) is missing or expired.":
-    "· Une clé de débridage (TorBox, Real-Debrid, etc.) est manquante ou a expiré.",
   "· currently hidden": "· actuellement masqué",
-  "· This title is too new and no source has it cached yet.":
-    "· Ce titre est trop récent et aucune source ne l’a encore mis en cache.",
 };
 
 export default misc;

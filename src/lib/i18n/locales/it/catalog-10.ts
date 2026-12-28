@@ -834,10 +834,6 @@ const catalog10: Record<string, string> = {
   "{word} {n} seconds. Hold for options#one": "{word} {n} secondo. Tieni premuto per le opzioni",
   "{word} {n}s · hold for options": "{word} {n} s · tieni premuto per le opzioni",
   "{w} wins, {n} nominations": "{w} vittorie, {n} candidature",
-  "· A debrid key (TorBox, Real-Debrid, etc.) is missing or expired.":
-    "· Manca una chiave debrid (TorBox, Real-Debrid, ecc.) oppure è scaduta.",
-  "· This title is too new and no source has it cached yet.":
-    "· Questo titolo è troppo recente e nessuna fonte lo ha ancora nella cache.",
   "· currently hidden": "· attualmente nascosto",
   "· {n} nom": "· {n} candidatura",
   "· {n} noms": "· {n} candidature",

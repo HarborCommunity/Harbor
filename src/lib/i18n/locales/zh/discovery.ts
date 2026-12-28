@@ -312,7 +312,6 @@ const discovery: Record<string, string> = {
   "Show everything anyway": "仍要显示全部",
   "Search wider": "扩大搜索范围",
   "Wide search · still empty": "扩大搜索范围 · 仍无结果",
-  "· This title is too new and no source has it cached yet.": "· 此条目太新，尚无来源缓存。",
   "Browse streams manually": "手动浏览视频流",
   "Browse addons": "浏览插件",
   "this title": "此条目",

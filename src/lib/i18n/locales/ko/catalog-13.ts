@@ -132,10 +132,6 @@ const catalog13: Record<string, string> = {
   "{word} {n} seconds. Hold for options#one": "{word} {n}초. 길게 눌러 옵션 열기",
   "{word} {n}s · hold for options": "{word} {n}초 · 길게 눌러 옵션 열기",
   "{w} wins, {n} nominations": "{w}회 수상, {n}회 후보",
-  "· A debrid key (TorBox, Real-Debrid, etc.) is missing or expired.":
-    "· debrid 키(TorBox, Real-Debrid 등)가 없거나 만료되었습니다.",
-  "· This title is too new and no source has it cached yet.":
-    "· 이 작품은 너무 최신이라 아직 캐시된 소스가 없습니다.",
   "· currently hidden": "· 현재 숨김",
   "· {n} nom": "· 후보 {n}회",
   "· {n} noms": "· 후보 {n}회",

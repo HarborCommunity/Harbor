@@ -15,8 +15,10 @@ const pickerWords: Record<string, string> = {
     "وجد Harbor مصادر لـ {title}، لكن ليس بينها ما يشغّله دون سؤال. يمكنك اختيار مصدر بنفسك.",
   "No addon has a source for {title}.": "لا توجد إضافة لديها مصدر لـ {title}.",
   "Often it is one of these:": "غالبًا ما يكون السبب أحد هذه الأمور:",
-  "A debrid key (TorBox, Real-Debrid and others) is missing or has expired.":
-    "مفتاح debrid (TorBox وReal-Debrid وغيرهما) غير موجود أو انتهت صلاحيته.",
+  "No debrid key is set up.": "لم يتم إعداد أي مفتاح debrid.",
+  "Your debrid subscription may have expired.": "ربما انتهت صلاحية اشتراكك في خدمة debrid.",
+  "Harbor needs at least one streaming source before it can play {title}.":
+    "يحتاج Harbor إلى مصدر بث واحد على الأقل لتشغيل {title}.",
   "No stream addon is installed.": "لا توجد إضافة بث مثبّتة.",
   "No addon in use can find sources for this title.":
     "لا توجد إضافة مستخدمة يمكنها العثور على مصادر لهذا العنوان.",

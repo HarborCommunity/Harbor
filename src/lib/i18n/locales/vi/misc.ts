@@ -201,10 +201,6 @@ const misc: Record<string, string> = {
   "Not out yet": "Chưa phát hành",
   "Filters off · still empty": "Đã tắt bộ lọc · vẫn không có kết quả",
   "This source": "Nguồn này",
-  "· A debrid key (TorBox, Real-Debrid, etc.) is missing or expired.":
-    "· Khóa debrid (TorBox, Real-Debrid, v.v.) bị thiếu hoặc đã hết hạn.",
-  "· This title is too new and no source has it cached yet.":
-    "· Nội dung này quá mới và chưa có nguồn nào lưu vào bộ nhớ đệm.",
   "Browse streams manually": "Duyệt luồng phát thủ công",
   "Send a bug report": "Gửi báo cáo lỗi",
   "Debrid is down": "Dịch vụ debrid đang ngừng hoạt động",

@@ -317,10 +317,6 @@ const misc: Record<string, string> = {
   "Not out yet": "Ainda não lançado",
   "Filters off · still empty": "Filtros desativados · ainda vazio",
   "This source": "Esta fonte",
-  "· A debrid key (TorBox, Real-Debrid, etc.) is missing or expired.":
-    "· Uma chave debrid (TorBox, Real-Debrid, etc.) está ausente ou expirada.",
-  "· This title is too new and no source has it cached yet.":
-    "· Este título é muito novo e nenhuma fonte o tem em cache ainda.",
   "Browse streams manually": "Navegar pelos streams manualmente",
   "Send a bug report": "Enviar um relatório de bug",
   "Debrid is down": "O Debrid está fora do ar",

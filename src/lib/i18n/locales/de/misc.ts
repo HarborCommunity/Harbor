@@ -578,10 +578,6 @@ const misc: Record<string, string> = {
   "{count} picks ready": "{count} ausgewählte Titel bereit",
   "{name}'s {sub}": "{sub} von {name}",
   "{subtitle} · ranked by current popularity": "{subtitle} · nach aktueller Beliebtheit sortiert",
-  "· A debrid key (TorBox, Real-Debrid, etc.) is missing or expired.":
-    "· Ein Debrid-Schlüssel (TorBox, Real-Debrid usw.) fehlt oder ist abgelaufen.",
-  "· This title is too new and no source has it cached yet.":
-    "· Dieser Titel ist zu neu und noch bei keiner Quelle im Cache verfügbar.",
   "· currently hidden": "· derzeit ausgeblendet",
 };
 

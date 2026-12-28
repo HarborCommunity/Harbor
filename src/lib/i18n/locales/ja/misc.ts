@@ -245,10 +245,6 @@ const misc: Record<string, string> = {
   "Not out yet": "まだ公開されていません",
   "Filters off · still empty": "フィルターOFF・結果なし",
   "This source": "このソース",
-  "· A debrid key (TorBox, Real-Debrid, etc.) is missing or expired.":
-    "・デブリッドキー（TorBox、Real-Debrid など）がないか、期限切れです。",
-  "· This title is too new and no source has it cached yet.":
-    "・この作品は新しすぎるため、まだどのソースにもキャッシュされていません。",
   "Browse streams manually": "ストリームを手動で選ぶ",
   "Send a bug report": "バグを報告",
   "Debrid is down": "デブリッドが停止中です",

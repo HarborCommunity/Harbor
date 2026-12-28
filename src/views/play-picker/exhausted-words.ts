@@ -1,3 +1,4 @@
+import type { Meta } from "@/lib/cinemeta";
 import type { PipelineResult } from "@/lib/streams/pipeline";
 import type { useAddons } from "./use-addons";
 
@@ -17,19 +18,49 @@ export type SearchOutcome = {
   addonCount: number;
   debridCount: number;
   noStreamAddon: boolean;
+  inCinemas: boolean;
 };
 
+/** Whether a film that is just out only came as what the filters throw away. */
+export function onlyInCinemas(
+  meta: Pick<Meta, "type" | "releaseDate" | "inTheaters">,
+  rejected: PipelineResult["rejected"] | undefined,
+  rawCount: number,
+): boolean {
+  if (!rejected || meta.type !== "movie" || rawCount === 0) return false;
+  const released = meta.releaseDate ? new Date(meta.releaseDate).getTime() : NaN;
+  const days = (Date.now() - released) / (1000 * 60 * 60 * 24);
+  const isRecent = Number.isNaN(released) ? meta.inTheaters === true : days >= -30 && days < 90;
+  if (!isRecent) return false;
+  const trash = rejected.filter(
+    ({ reason }) =>
+      reason.startsWith("cinema-window-") ||
+      reason.startsWith("scam-score-") ||
+      reason.startsWith("size-too-small-") ||
+      reason === "dead-torrent-zero-seeders" ||
+      reason.startsWith("suspicious-extension:"),
+  );
+  return trash.length >= Math.max(3, Math.floor(rawCount * 0.5));
+}
+
 export function searchOutcome(
-  { addons, noStreamAddon, unreadAddons }: ReturnType<typeof useAddons>,
+  meta: Meta,
+  {
+    addons,
+    noStreamAddon,
+    unreadAddons,
+  }: Pick<ReturnType<typeof useAddons>, "addons" | "noStreamAddon" | "unreadAddons">,
   result: PipelineResult | null,
   counts: Pick<SearchOutcome, "tried" | "found" | "addonCount" | "debridCount">,
 ): SearchOutcome {
+  const rawCount = (result?.raw.addon.length ?? 0) + (result?.raw.library.length ?? 0);
   return {
     ...counts,
     noStreamAddon,
-    rawCount: (result?.raw.addon.length ?? 0) + (result?.raw.library.length ?? 0),
+    rawCount,
     down: [...new Set(result?.addonErrors?.map((e) => e.name))],
     unread: unreadAddons || !addons || !result,
+    inCinemas: counts.found === 0 && onlyInCinemas(meta, result?.rejected, rawCount),
   };
 }
 
@@ -49,7 +80,7 @@ export function unansweredWords(t: Translate, down: string[], silent: string[] =
   };
 }
 
-/** What to say when Harbor starts nothing by itself: the headline, what happened and what is often behind it. */
+/** What to say when Harbor starts nothing by itself: the headline, what happened, what is often behind it and what helps. */
 export function exhaustedWords(
   t: Translate,
   {
@@ -62,10 +93,11 @@ export function exhaustedWords(
     addonCount,
     debridCount,
     noStreamAddon,
+    inCinemas,
   }: SearchOutcome & { title: string },
-): { headline: string; words: string; reasons: string[]; addonsMayHelp: boolean } {
-  const plain = { reasons: [], addonsMayHelp: false };
-  const noKey = t("A debrid key (TorBox, Real-Debrid and others) is missing or has expired.");
+): { headline: string; words: string; reasons: string[]; helps: "addons" | "again" | null } {
+  const plain = { reasons: [], helps: null };
+  const noKey = t("No debrid key is set up.");
   if (tried > 0) {
     return {
       headline: t("No source played"),
@@ -73,12 +105,12 @@ export function exhaustedWords(
         title,
       }),
       reasons: [
-        debridCount > 0 ? t("Your debrid subscription has expired.") : noKey,
+        debridCount > 0 ? t("Your debrid subscription may have expired.") : noKey,
         t(
           "The provider's server could not be reached. It may be offline, or you have no connection.",
         ),
       ],
-      addonsMayHelp: false,
+      helps: null,
     };
   }
   if (found > 0) {
@@ -91,6 +123,15 @@ export function exhaustedWords(
       ),
     };
   }
+  if (inCinemas) {
+    return {
+      ...plain,
+      headline: t("Not out yet"),
+      words: t(
+        "No clean release has surfaced yet. This may be too new. Harbor's filters dropped everything that came back as wrong-movie noise.",
+      ),
+    };
+  }
   if (rawCount > 0) {
     return {
       ...plain,
@@ -100,7 +141,8 @@ export function exhaustedWords(
       ),
     };
   }
-  if (down.length > 0 || unread) return { ...plain, ...unansweredWords(t, down) };
+  if (down.length > 0 || unread)
+    return { reasons: [], helps: "again", ...unansweredWords(t, down) };
   const headline = t("No sources found");
   if (noStreamAddon || addonCount === 0) {
     return {
@@ -109,7 +151,7 @@ export function exhaustedWords(
         ? t("No stream addon is installed.")
         : t("No addon in use can find sources for this title."),
       reasons: [],
-      addonsMayHelp: true,
+      helps: "addons",
     };
   }
   const reasons = [
@@ -121,6 +163,6 @@ export function exhaustedWords(
     headline,
     words: t("No addon has a source for {title}.", { title }),
     reasons,
-    addonsMayHelp: true,
+    helps: "addons",
   };
 }

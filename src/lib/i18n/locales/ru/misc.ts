@@ -297,10 +297,6 @@ const misc: Record<string, string> = {
   "Not out yet": "Ещё не вышло",
   "Filters off · still empty": "Фильтры выключены · всё равно пусто",
   "This source": "Этот источник",
-  "· A debrid key (TorBox, Real-Debrid, etc.) is missing or expired.":
-    "· Ключ дебрида (TorBox, Real-Debrid и т. д.) отсутствует или истёк.",
-  "· This title is too new and no source has it cached yet.":
-    "· Название слишком новое, ни один источник его ещё не закэшировал.",
   "Browse streams manually": "Выбрать поток вручную",
   "Send a bug report": "Отправить отчёт об ошибке",
   "Debrid is down": "Дебрид недоступен",

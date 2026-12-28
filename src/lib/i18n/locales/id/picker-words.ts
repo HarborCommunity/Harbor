@@ -15,8 +15,10 @@ const pickerWords: Record<string, string> = {
     "Harbor menemukan sumber untuk {title}, tetapi tidak ada yang dimulai tanpa bertanya. Anda bisa memilih sendiri.",
   "No addon has a source for {title}.": "Tidak ada addon yang punya sumber untuk {title}.",
   "Often it is one of these:": "Sering kali penyebabnya salah satu dari ini:",
-  "A debrid key (TorBox, Real-Debrid and others) is missing or has expired.":
-    "Kunci debrid (TorBox, Real-Debrid dan lainnya) belum ada atau sudah kedaluwarsa.",
+  "No debrid key is set up.": "Belum ada kunci debrid yang diatur.",
+  "Your debrid subscription may have expired.": "Langganan debrid Anda mungkin sudah kedaluwarsa.",
+  "Harbor needs at least one streaming source before it can play {title}.":
+    "Harbor memerlukan setidaknya satu sumber streaming sebelum dapat memutar {title}.",
   "No stream addon is installed.": "Belum ada addon stream yang terpasang.",
   "No addon in use can find sources for this title.":
     "Tidak ada addon aktif yang dapat menemukan sumber untuk judul ini.",

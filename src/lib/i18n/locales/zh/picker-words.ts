@@ -15,8 +15,10 @@ const pickerWords: Record<string, string> = {
     "Harbor 找到了 {title} 的来源，但没有一个会在不询问的情况下开始播放。你可以自己选择一个。",
   "No addon has a source for {title}.": "没有插件提供 {title} 的来源。",
   "Often it is one of these:": "常见原因有：",
-  "A debrid key (TorBox, Real-Debrid and others) is missing or has expired.":
-    "Debrid 密钥（TorBox、Real-Debrid 等）缺失或已过期。",
+  "No debrid key is set up.": "尚未设置 Debrid 密钥。",
+  "Your debrid subscription may have expired.": "你的 Debrid 订阅可能已过期。",
+  "Harbor needs at least one streaming source before it can play {title}.":
+    "Harbor 至少需要一个流媒体源才能播放 {title}。",
   "No stream addon is installed.": "未安装视频流插件。",
   "No addon in use can find sources for this title.": "正在使用的插件都无法查找此内容的来源。",
   "The title is too new, and no source has it yet.": "此条目太新，还没有任何来源。",

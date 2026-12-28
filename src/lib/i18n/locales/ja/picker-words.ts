@@ -15,8 +15,11 @@ const pickerWords: Record<string, string> = {
     "Harborは{title}のソースを見つけましたが、確認なしで再生するものはありません。ご自身で選べます。",
   "No addon has a source for {title}.": "{title}のソースがあるアドオンはありません。",
   "Often it is one of these:": "よくある原因：",
-  "A debrid key (TorBox, Real-Debrid and others) is missing or has expired.":
-    "デブリッドのキー（TorBox、Real-Debridなど）がないか、期限が切れています。",
+  "No debrid key is set up.": "デブリッドのキーが設定されていません。",
+  "Your debrid subscription may have expired.":
+    "デブリッドのサブスクリプションが期限切れの可能性があります。",
+  "Harbor needs at least one streaming source before it can play {title}.":
+    "{title}を再生するには、ストリーミングソースが1つ以上必要です。",
   "No stream addon is installed.": "ストリームアドオンがインストールされていません。",
   "No addon in use can find sources for this title.":
     "使用中のアドオンには、このタイトルのソースを探せるものがありません。",

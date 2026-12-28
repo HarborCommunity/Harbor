@@ -15,8 +15,10 @@ const pickerWords: Record<string, string> = {
     "Harbor đã tìm thấy nguồn cho {title}, nhưng không có nguồn nào được phát mà không hỏi. Bạn có thể tự chọn một nguồn.",
   "No addon has a source for {title}.": "Không tiện ích bổ sung nào có nguồn cho {title}.",
   "Often it is one of these:": "Thường là do một trong những lý do sau:",
-  "A debrid key (TorBox, Real-Debrid and others) is missing or has expired.":
-    "Khóa debrid (TorBox, Real-Debrid và các dịch vụ khác) bị thiếu hoặc đã hết hạn.",
+  "No debrid key is set up.": "Chưa thiết lập khóa debrid nào.",
+  "Your debrid subscription may have expired.": "Gói đăng ký debrid của bạn có thể đã hết hạn.",
+  "Harbor needs at least one streaming source before it can play {title}.":
+    "Harbor cần ít nhất một nguồn phát trực tuyến để phát {title}.",
   "No stream addon is installed.": "Chưa cài tiện ích bổ sung nguồn phát nào.",
   "No addon in use can find sources for this title.":
     "Không tiện ích bổ sung nào đang dùng có thể tìm nguồn cho nội dung này.",

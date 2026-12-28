@@ -15,8 +15,10 @@ const pickerWords: Record<string, string> = {
     "Harbor가 {title}의 소스를 찾았지만 묻지 않고 시작하는 소스는 없습니다. 직접 하나를 고를 수 있습니다.",
   "No addon has a source for {title}.": "{title}의 소스가 있는 애드온이 없습니다.",
   "Often it is one of these:": "흔한 이유는 다음과 같습니다:",
-  "A debrid key (TorBox, Real-Debrid and others) is missing or has expired.":
-    "debrid 키(TorBox, Real-Debrid 등)가 없거나 만료되었습니다.",
+  "No debrid key is set up.": "설정된 debrid 키가 없습니다.",
+  "Your debrid subscription may have expired.": "디브리드 구독이 만료되었을 수 있습니다.",
+  "Harbor needs at least one streaming source before it can play {title}.":
+    "Harbor에서 {title}을(를) 재생하려면 스트리밍 소스가 하나 이상 필요합니다.",
   "No stream addon is installed.": "설치된 스트림 애드온이 없습니다.",
   "No addon in use can find sources for this title.":
     "사용 중인 애드온 중 이 작품의 소스를 찾을 수 있는 것이 없습니다.",
