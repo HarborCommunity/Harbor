@@ -361,6 +361,8 @@ export function mergeRows(
       name,
       ...(origin?.name ? { addonName: origin.name } : null),
       metas: a.metas,
+      // Every row means every title, too: Home would leave out what stands in a row above.
+      ...(dedup ? null : { noDedup: true }),
       page: 1,
       hasMore: canPage,
       fetcher:
