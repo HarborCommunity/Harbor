@@ -128,6 +128,8 @@ test("a server below the address of another does not keep the other's login", ()
   localStorage.clear();
   const parent = addServer("parent", "http://nest.test", bob)!;
   addServer("child", "http://nest.test/sub");
+  assert.equal(login("http://nest.test"), basic("bob:bobs-word"));
+  assert.equal(login("http://nest.test/sub"), undefined, "nor is it sent the other's login");
   updateServer(parent.id, { auth: null });
   assert.equal(login("http://nest.test"), undefined);
   assert.equal(login("http://nest.test/sub"), undefined);
@@ -206,4 +208,22 @@ test("what was chosen under an address with a login is found and moved", () => {
   assert.ok(!kept().includes("bobs-word"));
   saveMangaLangFilter(["it"], "http://moved.test");
   assert.deepEqual(loadMangaLangFilter(typed), ["it"], "a newer choice wins");
+});
+
+test("a changed login leaves the pages of all other servers alone", () => {
+  localStorage.clear();
+  const ann = { username: "ann", password: "anns-word" };
+  const one = addServer("one", "http://host.test/one", bob)!;
+  const others = { two: ann, "one/below": ann, same: bob };
+  const pageOf = (name: string) => `http://host.test/${name}/api/v1/manga/1/chapter/1/page/0`;
+  const sent = (auth: typeof bob) => basic(`${auth.username}:${auth.password}`);
+  registerServerPageHeaders(pageOf("one"), { authorization: sent(bob) });
+  for (const [name, auth] of Object.entries(others)) {
+    addServer(name, `http://host.test/${name}`, auth);
+    registerServerPageHeaders(pageOf(name), { authorization: sent(auth) });
+  }
+  updateServer(one.id, { auth: null });
+  assert.equal(pageHeadersFor(pageOf("one")), undefined);
+  for (const [name, auth] of Object.entries(others))
+    assert.equal(pageHeadersFor(pageOf(name))?.authorization, sent(auth), name);
 });

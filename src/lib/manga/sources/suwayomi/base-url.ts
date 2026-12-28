@@ -55,7 +55,7 @@ function githubRepoUrls({ pathname, search }: URL): string[] {
 export function extensionRepoUrls(raw: string): string[] {
   const typed = raw.trim();
   // A host copied without its scheme. A bare IP address is left out, since those rarely have https.
-  const bare = /^(?:[\w-]+\.)+[a-z][\w-]*(?::\d+)?\/./i.test(typed);
+  const bare = /^(?:[\w-]+\.)+[a-z][\w-]*(?::\d+)?\//i.test(typed);
   let u: URL;
   try {
     u = new URL(bare ? `https://${typed}` : typed);
@@ -64,8 +64,8 @@ export function extensionRepoUrls(raw: string): string[] {
   }
   if (u.protocol !== "http:" && u.protocol !== "https:") return [];
   // "https://https://..." reads as a host named https.
-  if (/^https?$/.test(u.hostname)) return [];
-  if (/^(?:www\.)?github\.com$/.test(u.hostname)) return githubRepoUrls(u);
+  if (/^(?:https?|ftp)$/.test(u.hostname)) return [];
+  if (/^(?:www\.)?github\.com$/.test(u.host)) return githubRepoUrls(u);
   u.hash = "";
   let path = u.pathname;
   while (path.endsWith("/")) path = path.slice(0, -1);

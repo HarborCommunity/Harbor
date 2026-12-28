@@ -105,11 +105,11 @@ export function registerServerPageHeaders(url: string, headers: Record<string, s
   recordPageHeaders(url, headers);
 }
 
-/** Drops the logins kept for the pages of a server. */
-export function forgetServerPageHeaders(base: string): void {
-  const host = hostOf(base);
+/** Drops a login kept for the pages of the server at this address. */
+export function forgetServerPageHeaders(base: string, authorization: string): void {
   for (const [url, headers] of pageHeaderStore) {
-    if (headers.authorization && hostOf(url) === host) pageHeaderStore.delete(url);
+    if (headers.authorization === authorization && url.startsWith(`${base}/`))
+      pageHeaderStore.delete(url);
   }
 }
 

@@ -56,6 +56,7 @@ const BESIDE = [
   "harbor.tvdb.token.v1",
   "harbor.mal.authorization.v1",
   "harbor.manga.suwayomi.servers.v1",
+  "harbor.manga.suwayomi.active.v1",
   "harbor.letterboxd.session.v1",
   "harbor.theme-uploads.v1",
   "harbor.bundle-uploads.v1",
@@ -215,6 +216,8 @@ test("addresses with a login stay out: of channels, of manga servers and of down
     { id: "b", name: "Open", baseUrl: "http://open.example" },
   ];
   localStorage.setItem("harbor.manga.sources.v1", JSON.stringify(manga));
+  const languages = manga.map((source) => `harbor.manga.langfilter.v1:${source.baseUrl}`);
+  for (const key of languages) localStorage.setItem(key, '["de"]');
   localStorage.setItem(
     "harbor.downloads.v1",
     JSON.stringify([{ id: "d", path: "C:/film.mkv", url }]),
@@ -224,7 +227,9 @@ test("addresses with a login stay out: of channels, of manga servers and of down
   const favorites = JSON.parse(backup.data["harbor.iptv.favorites.v2"]);
   assert.deepEqual(favorites, [{ ...favorite, url: "" }, free], "the channel fills it in again");
   assert.deepEqual(JSON.parse(backup.data["harbor.manga.sources.v1"]), [manga[1]]);
+  assert.equal(backup.data[languages[1]], '["de"]');
   const whole = (await file()).backup.data;
+  assert.equal(whole[languages[0]], '["de"]');
   assert.deepEqual(JSON.parse(whole["harbor.iptv.favorites.v2"]), [favorite, free]);
   assert.deepEqual(JSON.parse(whole["harbor.manga.sources.v1"]), manga);
 });

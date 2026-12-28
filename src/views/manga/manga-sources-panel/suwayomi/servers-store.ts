@@ -120,7 +120,7 @@ function settleAddress(address: string, own?: SuwayomiServer): MangaSource | nul
     configServer(keeper);
   } else forgetSuwayomiServer(address);
   if (suwayomiAuthFor(address) !== before) {
-    forgetServerPageHeaders(address);
+    if (before) forgetServerPageHeaders(address, before);
     notifySuwayomiSourcesChanged(address);
   }
   return src;

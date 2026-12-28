@@ -460,6 +460,8 @@ const appFill: Record<string, string> = {
     "このサーバーは古すぎるため、Harborからリポジトリを追加できません",
   "The repository was added, but it brings no new extensions.":
     "リポジトリを追加しましたが、新しい拡張機能はありません。",
+  "The repository was added, but its extensions could not be read.":
+    "リポジトリを追加しましたが、拡張機能を読み込めませんでした。",
   "The server could not load that repository": "サーバーでこのリポジトリを読み込めませんでした",
   "Extension repositories": "拡張機能リポジトリ",
   "Paste the address of a repository's index file or its GitHub page. Only add repositories you trust.":

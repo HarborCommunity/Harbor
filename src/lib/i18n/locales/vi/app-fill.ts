@@ -462,6 +462,8 @@ const appFill: Record<string, string> = {
     "Máy chủ này quá cũ để thêm kho lưu trữ từ Harbor",
   "The repository was added, but it brings no new extensions.":
     "Đã thêm kho, nhưng kho không có tiện ích mở rộng mới nào.",
+  "The repository was added, but its extensions could not be read.":
+    "Đã thêm kho, nhưng không đọc được các tiện ích mở rộng của kho.",
   "The server could not load that repository": "Máy chủ không thể tải kho lưu trữ đó",
   "Extension repositories": "Kho tiện ích mở rộng",
   "Paste the address of a repository's index file or its GitHub page. Only add repositories you trust.":

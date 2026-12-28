@@ -1799,6 +1799,8 @@ const catalogSU: Record<string, string> = {
     "सर्वर ने {status} स्टेटस के साथ जवाब दिया। क्या यह स्ट्रीमिंग सर्वर है?",
   "The repository was added, but it brings no new extensions.":
     "रिपॉज़िटरी जोड़ दी गई, लेकिन उससे कोई नया एक्सटेंशन नहीं मिला।",
+  "The repository was added, but its extensions could not be read.":
+    "रिपॉज़िटरी जोड़ दी गई, लेकिन उसके एक्सटेंशन पढ़े नहीं जा सके।",
   "The server could not load that repository": "सर्वर उस रिपॉज़िटरी को लोड नहीं कर सका",
   "The server is reachable but is not sending any data. Check the URL or contact your provider.":
     "सर्वर तक पहुँचा जा सकता है, लेकिन वह कोई डेटा नहीं भेज रहा है। URL जाँचें या अपने प्रोवाइडर से संपर्क करें।",

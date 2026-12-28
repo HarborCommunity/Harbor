@@ -4,7 +4,6 @@ import {
   addExtensionRepo,
   listExtensionRepos,
   removeExtensionRepo,
-  reposSupported,
   type ExtensionRepo,
   type ServerConfig,
 } from "@/lib/manga/sources/suwayomi/provider";
@@ -15,11 +14,13 @@ function repoHost(indexUrl: string): string {
   try {
     const u = new URL(indexUrl);
     if (!/^(?:raw\.githubusercontent|(?:www\.)?github)\.com$/.test(u.host)) return u.host;
-    return u.pathname.split("/").slice(1, 3).join("/");
+    return u.pathname.split("/").filter(Boolean).slice(0, 2).join("/");
   } catch {
     return indexUrl;
   }
 }
+
+const said = (e: unknown) => (e instanceof Error ? e.message : "");
 
 export function ExtensionRepos({
   config,
@@ -29,81 +30,50 @@ export function ExtensionRepos({
   onChanged: () => void;
 }) {
   const t = useT();
-  const [supported, setSupported] = useState<boolean | null>(null);
+  const [supported, setSupported] = useState(true);
   const [repos, setRepos] = useState<ExtensionRepo[]>([]);
   const [listFailed, setListFailed] = useState(false);
+  const [reload, setReload] = useState(0);
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const requestRef = useRef(0);
   const busyRef = useRef(false);
-  const aliveRef = useRef(true);
 
-  useEffect(() => {
-    aliveRef.current = true;
-    return () => {
-      aliveRef.current = false;
-    };
-  }, []);
-
-  const refresh = () => {
-    const requestId = ++requestRef.current;
-    listExtensionRepos(config)
-      .then((list) => {
-        if (requestRef.current !== requestId) return;
-        setRepos(list);
-        setListFailed(false);
-      })
-      .catch(() => {
-        if (requestRef.current === requestId) setListFailed(true);
-      });
-  };
+  const refresh = () => setReload((n) => n + 1);
 
   useEffect(() => {
     let cancelled = false;
-    setSupported(null);
-    reposSupported(config)
-      .then((ok) => {
+    listExtensionRepos(config)
+      .then((list) => {
         if (cancelled) return;
-        setSupported(ok);
-        if (ok) refresh();
+        setRepos(list);
+        setListFailed(false);
       })
-      .catch(() => !cancelled && setSupported(false));
+      .catch((e) => {
+        if (cancelled) return;
+        if (said(e) === "repos_unsupported") setSupported(false);
+        else setListFailed(true);
+      });
     return () => {
       cancelled = true;
-      requestRef.current++;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [config.baseUrl, config.auth?.username, config.auth?.password]);
+  }, [config.baseUrl, config.auth?.username, config.auth?.password, reload]);
 
-  const add = async (value: string) => {
-    const v = value.trim();
-    if (!v || busyRef.current) return;
+  const change = async (run: () => Promise<void>, failed: (message: string) => string) => {
+    if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
     setError(null);
     try {
-      const brought = await addExtensionRepo(config, v);
-      if (!aliveRef.current) return;
-      setUrl("");
-      if (brought === null)
-        setError(
-          t("Could not reach the extension list. Check your server connection and try again."),
-        );
-      else if (!brought) setError(t("The repository was added, but it brings no new extensions."));
+      await run();
       refresh();
       onChanged();
     } catch (e) {
-      const msg = e instanceof Error ? e.message : "";
+      const message = said(e);
       setError(
-        msg === "invalid_url"
-          ? t("That does not look like a repository URL")
-          : msg === "repos_unsupported"
-            ? t("This server is too old to add repos from Harbor")
-            : msg === "suwayomi_graphql_unreachable"
-              ? t("Could not reach this server")
-              : t("The server could not load that repository"),
+        message === "suwayomi_graphql_unreachable"
+          ? t("Could not reach this server")
+          : failed(message),
       );
     } finally {
       busyRef.current = false;
@@ -111,25 +81,34 @@ export function ExtensionRepos({
     }
   };
 
-  const remove = async (indexUrl: string) => {
-    if (busyRef.current) return;
-    busyRef.current = true;
-    setBusy(true);
-    setError(null);
-    try {
-      await removeExtensionRepo(config, indexUrl);
-      if (!aliveRef.current) return;
-      refresh();
-      onChanged();
-    } catch {
-      setError(t("Couldn't remove. Try again."));
-    } finally {
-      busyRef.current = false;
-      setBusy(false);
-    }
+  const add = async (value: string) => {
+    if (!value.trim()) return;
+    await change(
+      async () => {
+        const brought = await addExtensionRepo(config, value.trim());
+        // Another address may have been typed meanwhile.
+        setUrl((now) => (now === value ? "" : now));
+        if (brought === null)
+          setError(t("The repository was added, but its extensions could not be read."));
+        else if (!brought)
+          setError(t("The repository was added, but it brings no new extensions."));
+      },
+      (message) =>
+        message === "invalid_url"
+          ? t("That does not look like a repository URL")
+          : message === "repos_unsupported"
+            ? t("This server is too old to add repos from Harbor")
+            : t("The server could not load that repository"),
+    );
   };
 
-  if (supported === false) return null;
+  const remove = (indexUrl: string) =>
+    change(
+      () => removeExtensionRepo(config, indexUrl),
+      () => t("Couldn't remove. Try again."),
+    );
+
+  if (!supported) return null;
 
   return (
     <div className={`flex flex-col gap-3 px-5 py-4 ${CARD}`}>

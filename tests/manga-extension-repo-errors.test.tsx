@@ -3,7 +3,7 @@ import test, { type TestContext } from "node:test";
 import { LANGUAGES } from "../src/lib/i18n/languages.ts";
 import { act, draw } from "./helpers/picker-dom.tsx";
 
-const { SettingsProvider } = await import("../src/lib/settings.tsx");
+const { inApp } = await import("./helpers/in-app.tsx");
 const { suwayomiAuthFor } = await import("../src/lib/manga/sources/suwayomi/auth-registry.ts");
 const { configServer } = await import("../src/lib/manga/sources/suwayomi/transport.ts");
 const panel = "../src/views/manga/manga-sources-panel/suwayomi";
@@ -19,6 +19,15 @@ type Server = {
   brings?: Record<string, number>;
   password?: string;
   refuses?: "removeExtensionStore" | "extensionStores" | "fetchExtensions";
+  /** Sends what was asked for beside the error. */
+  half?: boolean;
+  /** Knows no repositories: with the newer interface, or with the older one alone. */
+  old?: "graphql" | "rest";
+  offline?: boolean;
+  /** Takes too long over this one. */
+  slow?: "addExtensionStore";
+  /** Says it added a repository without its address. */
+  nameless?: boolean;
   /** Holds the answers to what is asked from now on back until it settles. */
   waits?: Promise<void>;
 };
@@ -26,18 +35,31 @@ type Server = {
 const asked = (query: string) =>
   /aboutServer|\w+ExtensionStore|fetchExtensions|extensionStores|extensions/.exec(query)?.[0];
 
+const extensionsOf = (server: Server) =>
+  server.stores.flatMap((repo) =>
+    Array.from({ length: server.brings?.[repo] ?? 1 }, (_, i) => {
+      const name = `${repo}#${i}`;
+      return { pkgName: name, name, storeIndexUrl: repo, isInstalled: true, installed: true };
+    }),
+  );
+
 /** Answers like Suwayomi, which refuses with an empty field beside the error and HTTP 200. */
 function answer(server: Server, query: string, url: string): unknown {
   const field = asked(query);
-  const extensions = server.stores.flatMap((repo) =>
-    Array.from({ length: server.brings?.[repo] ?? 1 }, (_, i) => {
-      const name = `${repo}#${i}`;
-      return { pkgName: name, name, storeIndexUrl: repo, isInstalled: true };
-    }),
-  );
+  if (field === server.refuses) {
+    const data = server.half ? take(server, field, url).data : { [field!]: null };
+    return { data, errors: [{ message: "No" }] };
+  }
+  if (server.old && /Store/.test(field ?? ""))
+    return {
+      errors: [{ message: `Validation error (FieldUndefined@[${field}]) : No such field` }],
+    };
+  return take(server, field, url);
+}
+
+function take(server: Server, field: string | undefined, url: string): { data: unknown } {
+  const extensions = extensionsOf(server);
   const nodes = server.stores.map((indexUrl) => ({ name: indexUrl, indexUrl }));
-  if (field === server.refuses && !query.includes("totalCount"))
-    return { data: { [field!]: null }, errors: [{ message: "No" }] };
   switch (field) {
     case "aboutServer":
       return { data: { aboutServer: { version: "2" } } };
@@ -45,6 +67,7 @@ function answer(server: Server, query: string, url: string): unknown {
       server.stores = server.stores.filter((store) => store !== url);
       return { data: { removeExtensionStore: { clientMutationId: null } } };
     case "addExtensionStore":
+      if (server.nameless) return { data: { addExtensionStore: { extensionStore: {} } } };
       server.stores = [...server.stores, url];
       return { data: { addExtensionStore: { extensionStore: { indexUrl: url } } } };
     case "fetchExtensions":
@@ -54,7 +77,7 @@ function answer(server: Server, query: string, url: string): unknown {
     case "extensions":
       return { data: { extensions: { nodes: extensions } } };
     default:
-      return { data: null, errors: [{ message: "Unknown" }] };
+      return { data: null };
   }
 }
 
@@ -71,14 +94,26 @@ async function openPage(t: TestContext, servers: Record<string, Server>) {
   t.mock.method(globalThis, "fetch", async (input: string, init?: RequestInit) => {
     const { hostname, pathname } = new URL(String(input), "http://localhost");
     const server = servers[hostname];
-    if (!server || pathname !== "/api/graphql") return new Response("", { status: 404 });
+    if (!server || server.offline) throw new TypeError("offline");
     const sent = new Headers(init?.headers).get("authorization");
     logins.push(`${hostname} ${sent}`);
+    // Suwayomi 2.4 says "Not Found" to a wrong login.
     if (server.password && sent !== `Basic ${btoa(`me:${server.password}`)}`)
-      return new Response("", { status: 401 });
+      return new Response("Not Found", { status: 404 });
+    // Its older interface answers as well and always has the source for local files.
+    if (pathname === "/api/v1/source/list")
+      return Response.json([{ id: "0", name: "Local source", lang: "localsourcelang" }]);
+    if (pathname === "/api/v1/extension/list") {
+      const listed = extensionsOf(server);
+      await server.waits;
+      return Response.json(listed);
+    }
+    if (pathname !== "/api/graphql" || server.old === "rest")
+      return new Response("Not Found", { status: 404 });
     const { query, variables } = JSON.parse(String(init?.body));
     if (query.includes("removeExtensionStore")) changes.push(`${hostname} ${variables.url}`);
     fields.push(`${hostname} ${asked(query)}`);
+    if (server.slow && asked(query) === server.slow) throw new DOMException("", "TimeoutError");
     const reply = answer(server, query, variables.url);
     await server.waits;
     return Response.json(reply);
@@ -103,14 +138,17 @@ async function openPage(t: TestContext, servers: Record<string, Server>) {
   for (const host of hosts) addServer(host, `http://${host}`, { username: "me", password: "old" });
   const id = (host: string) => listServers().find((s: { name: string }) => s.name === host).id;
   setActiveServer(id(hosts[0]));
-  const page = await draw(
-    <SettingsProvider>
-      <SuwayomiWorkspace />
-    </SettingsProvider>,
-  );
+  const page = await draw(inApp(<SuwayomiWorkspace />));
   t.after(page.unmount);
   await settle();
   const buttons = (of: ParentNode = document) => [...of.querySelectorAll("button")];
+  const addressField = () => document.querySelector<HTMLInputElement>('input[inputmode="url"]');
+  const type = (address: string) =>
+    act(() => {
+      const { set } = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")!;
+      set!.call(addressField(), address);
+      addressField()!.dispatchEvent(new window.Event("input", { bubbles: true }));
+    });
   const about = (address: string) =>
     buttons().filter((button) => button.getAttribute("aria-label")?.endsWith(address));
   return {
@@ -138,15 +176,16 @@ async function openPage(t: TestContext, servers: Record<string, Server>) {
           button.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
       });
     },
-    add: async (address: string) => {
-      const field = document.querySelector<HTMLInputElement>('input[inputmode="url"]')!;
-      const { set } = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")!;
-      await act(() => {
-        set!.call(field, address);
-        field.dispatchEvent(new window.Event("input", { bubbles: true }));
+    field: addressField,
+    type,
+    add: async (address: string, times = 1) => {
+      await type(address);
+      await change(() => {
+        for (let i = 0; i < times; i++) {
+          const enter = new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true });
+          addressField()!.dispatchEvent(enter);
+        }
       });
-      const enter = new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true });
-      await change(() => field.dispatchEvent(enter));
     },
     use: (host: string) => change(() => setActiveServer(id(host))),
     correct: (host: string, password: string) =>
@@ -230,8 +269,10 @@ test("a repository that brings no new extensions says so", async (t) => {
   const page = await openPage(t, { "a.test": server });
   await page.add(two);
   assert.equal(page.alerts().length, 0);
+  assert.deepEqual(page.extensions(), [one, two], "what it brings is listed at once");
 
   await page.remove(two);
+  assert.deepEqual(page.extensions(), [one]);
   server.brings = { [two]: 0 };
   await page.add(two);
   const nothingNew = (await complaint(page)).textContent;
@@ -241,9 +282,118 @@ test("a repository that brings no new extensions says so", async (t) => {
   assert.equal(page.alerts().length, 0);
   server.refuses = "fetchExtensions";
   await page.add(two);
-  const unread = (await complaint(page)).textContent;
+  const unread = (await complaint(page)).textContent!;
   assert.notEqual(unread, nothingNew, "what a server could not read is not called empty");
+  assert.match(unread, /repository was added/);
   assert.deepEqual(page.repos(), [one, two]);
+
+  await page.remove(two);
+  server.half = true;
+  await page.add(two);
+  assert.equal((await complaint(page)).textContent, unread, "also with a list beside the error");
+});
+
+test("an error counts also when an answer comes with it", async (t) => {
+  const server: Server = { stores: [one], refuses: "removeExtensionStore", half: true };
+  const page = await openPage(t, { "a.test": server });
+  await page.remove(one);
+  await complaint(page);
+
+  server.refuses = "extensionStores";
+  await page.use("a.test");
+  await page.correct("a.test", "new");
+  await complaint(page);
+  assert.deepEqual(page.repos(), [], "half a list is not shown as the list");
+});
+
+test("a server without repositories has no field for them", async (t) => {
+  const servers: Record<string, Server> = {
+    "older.test": { stores: [], old: "graphql" },
+    "oldest.test": { stores: [], old: "rest" },
+    "a.test": { stores: [one] },
+  };
+  const page = await openPage(t, servers);
+  for (const host of ["older.test", "oldest.test"]) {
+    await page.use(host);
+    assert.deepEqual([!page.field(), page.alerts().length], [true, 0], host);
+  }
+  await page.use("a.test");
+  assert.ok(page.field());
+  servers["a.test"].old = "graphql";
+  await page.add(two);
+  assert.match((await complaint(page)).textContent!, /too old/);
+});
+
+test("a server that does not answer says so and can be asked again", async (t) => {
+  const server: Server = { stores: [one], offline: true };
+  const page = await openPage(t, { "gone.test": server });
+  const retry = (await complaint(page)).querySelector("button")!;
+  server.offline = false;
+  await page.press(retry);
+  assert.deepEqual([page.repos(), page.alerts().length], [[one], 0]);
+
+  server.offline = true;
+  await page.remove(one);
+  assert.equal((await complaint(page)).textContent, "Could not reach this server");
+  await page.add(two);
+  assert.equal((await complaint(page)).textContent, "Could not reach this server");
+});
+
+test("a server that takes too long is not called too old", async (t) => {
+  const page = await openPage(t, { "a.test": { stores: [one], slow: "addExtensionStore" } });
+  await page.add(two);
+  assert.equal((await complaint(page)).textContent, "Could not reach this server");
+});
+
+test("what is no address is told without asking the server", async (t) => {
+  const page = await openPage(t, { "a.test": { stores: [one] } });
+  page.fields.length = 0;
+  await page.add("manga");
+  assert.match((await complaint(page)).textContent!, /repository URL/);
+  assert.deepEqual(page.fields, []);
+});
+
+test("a repository without an address was not added", async (t) => {
+  const page = await openPage(t, { "a.test": { stores: [one], nameless: true } });
+  await page.add(two);
+  assert.equal((await complaint(page)).textContent, "The server could not load that repository");
+});
+
+test("an address typed while another is added stays", async (t) => {
+  const server: Server = { stores: [] };
+  const page = await openPage(t, { "a.test": server });
+  let release!: () => void;
+  server.waits = new Promise((resolve) => (release = resolve));
+  await page.add(one, 2);
+  await page.type(two);
+  await page.change(release);
+  assert.equal(page.fields.filter((asks) => asks.endsWith("addExtensionStore")).length, 1);
+  assert.deepEqual([page.repos(), page.field()!.value], [[one], two]);
+  await page.add(two);
+  assert.equal(page.field()!.value, "");
+});
+
+test("an addition that ends after the page was left asks the server for no list", async (t) => {
+  const server: Server = { stores: [] };
+  const page = await openPage(t, { "a.test": server, "b.test": { stores: [] } });
+  let release!: () => void;
+  server.waits = new Promise((resolve) => (release = resolve));
+  await page.add(one);
+  await page.use("b.test");
+  page.fields.length = 0;
+  await page.change(release);
+  assert.deepEqual(page.fields, ["a.test fetchExtensions"]);
+});
+
+test("React is not given the password as a name for a part of the page", async (t) => {
+  const page = await openPage(t, { "a.test": { stores: [one] } });
+  await page.correct("a.test", "bobs-word");
+  const field = page.field() as unknown as Record<string, any>;
+  let part = field[Object.keys(field).find((key) => key.startsWith("__reactFiber$"))!];
+  const names: string[] = [];
+  for (; part; part = part.return) if (part.key) names.push(part.key);
+  assert.ok(names.length > 0);
+  assert.ok(!names.join().includes("bobs-word"));
 });
 
 test("an older list never replaces a newer one", async (t) => {
@@ -334,7 +484,23 @@ test("another login does not keep what was said to the one before", async (t) =>
 
 test("a corrected password brings the repositories back", async (t) => {
   const page = await openPage(t, { "a.test": { stores: [one], password: "new" } });
+  await complaint(page);
   assert.deepEqual(page.repos(), []);
   await page.correct("a.test", "new");
   assert.deepEqual([page.repos(), page.extensions()], [[one], [one]]);
+  assert.equal(page.alerts().length, 0);
+});
+
+test("a server that could not be removed comes back into the list", async (t) => {
+  const page = await openPage(t, { "a.test": { stores: [] } });
+  const button = () => document.querySelector('[aria-label="Remove a.test"]');
+  const full = t.mock.method(window.Storage.prototype, "setItem", () => {
+    throw new Error("full");
+  });
+  await page.press(button()!);
+  assert.ok(button());
+  assert.ok(!button()!.closest(".opacity-0"), "it is shown again");
+  full.mock.restore();
+  await page.press(button()!);
+  assert.ok(!button());
 });
