@@ -25,8 +25,12 @@ const { SettingsProvider, useSettings } = await import("../src/lib/settings.tsx"
 
 type Preset = typeof DEFAULT_THEME.preset;
 
-/** The provider reads the colors once the page has been drawn with them. */
-const painted = () => new Promise((done) => setTimeout(done, 20));
+/**
+ * The provider reads the colors in a timeout after the next frame. This goes the same way behind it.
+ * A wait of some milliseconds could be over first when the PC is busy.
+ */
+const painted = () =>
+  new Promise((done) => requestAnimationFrame(() => window.setTimeout(done, 0)));
 
 test("a theme preview leaves the boot hints alone", () => {
   localStorage.removeItem(BOOT_HINTS_KEY);
