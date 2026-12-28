@@ -102,22 +102,47 @@ function yearOf(releaseInfo: unknown): number | null {
 
 const nameKey = (name: string): string => name.normalize("NFC").trim().toLowerCase();
 
-/** The IMDb id of the entry with this exact name, or null when it stays open which one is meant. */
+const YEAR_IN_NAME = /\(((?:18|19|20)\d{2})\)/;
+
+/** A name without what catalogs write differently: accents, punctuation, "&" and a year behind it. */
+function looseKey(name: string): string {
+  // Only these marks are accents. Others, as in Hindi or Japanese, make another letter.
+  const plain = name
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .normalize("NFC");
+  const words = plain
+    .toLowerCase()
+    .replace(YEAR_IN_NAME, " ")
+    .replace(/&/g, " and ")
+    .replace(/['\u2018\u2019]/g, "")
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")
+    .trim();
+  return words || nameKey(name);
+}
+
+/** The IMDb id of the entry with this name, or null when it stays open which one is meant. */
 export function pickImdbByTitle(
   entries: readonly (TitleSearchEntry | null)[],
   name: string,
   releaseInfo: string | undefined,
 ): string | null {
-  const wanted = nameKey(name);
-  if (!wanted) return null;
+  const exactly = nameKey(name);
+  if (!exactly) return null;
+  const wanted = looseKey(name);
+  const spelledSame = new Set<string>();
   const named = new Map<string, Array<number | null>>();
   for (const entry of entries) {
     if (typeof entry?.id !== "string" || !/^tt\d+$/.test(entry.id)) continue;
-    if (typeof entry.name !== "string" || nameKey(entry.name) !== wanted) continue;
+    if (typeof entry.name !== "string" || looseKey(entry.name) !== wanted) continue;
+    if (nameKey(entry.name) === exactly) spelledSame.add(entry.id);
     named.set(entry.id, [...(named.get(entry.id) ?? []), yearOf(entry.releaseInfo)]);
   }
-  const single = (ids: string[]) => (ids.length === 1 ? ids[0] : null);
-  const year = yearOf(releaseInfo);
+  const single = (ids: string[]) => {
+    const best = ids.length > 1 ? ids.filter((id) => spelledSame.has(id)) : ids;
+    return best.length === 1 ? best[0] : null;
+  };
+  const year = yearOf(releaseInfo) ?? yearOf(YEAR_IN_NAME.exec(name)?.[1]);
   if (year == null) return single([...named.keys()]);
   const yearsOff = (distance: number) =>
     [...named.keys()].filter((id) =>

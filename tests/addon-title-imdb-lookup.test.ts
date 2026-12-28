@@ -301,7 +301,59 @@ test("a name matches however its accents are written", () => {
   assert.equal(pickImdbByTitle(amelie, "Ame\u0301lie", "2001"), "tt0211915");
   const split = [{ ...amelie[0], name: "Ame\u0301lie" }];
   assert.equal(pickImdbByTitle(split, "Am\u00e9lie", "2001"), "tt0211915");
-  assert.equal(pickImdbByTitle(amelie, "Amelie", "2001"), null);
+});
+
+test("a name matches in the other spellings that catalogs use", () => {
+  for (const [listed, name] of [
+    ["Am\u00e9lie", "Amelie"],
+    ["WALL\u00b7E", "WALL-E"],
+    ["Pok\u00e9mon", "Pokemon"],
+    ["Fast & Furious", "Fast and Furious"],
+    ["Mission: Impossible", "Mission Impossible"],
+    ["Grey's Anatomy", "Greys Anatomy"],
+    ["Grey\u2019s Anatomy", "Grey's Anatomy"],
+    ["Kill Bill: Vol. 1", "Kill Bill Vol 1"],
+    ["The Matrix", "The Matrix (1999)"],
+  ]) {
+    const metas = [{ id: "tt1", name: listed, releaseInfo: "1999" }];
+    assert.equal(pickImdbByTitle(metas, name, "1999"), "tt1", name);
+    assert.equal(pickImdbByTitle(metas, name, "2010"), null, `${name} of another year`);
+  }
+});
+
+test("names that differ in more than their spelling stay apart", () => {
+  for (const [listed, name] of [
+    ["Kill Bill: Vol. 1", "Kill Bill: Vol. 2"],
+    ["Alien", "Aliens"],
+    ["\u304b\u304d", "\u304c\u304e"],
+    ["\u0939\u093f\u0928\u093e", "\u0939\u0940\u0928\u093e"],
+    ["???", "!!!"],
+  ]) {
+    const metas = [{ id: "tt1", name: listed, releaseInfo: "1999" }];
+    assert.equal(pickImdbByTitle(metas, name, "1999"), null, name);
+    assert.equal(pickImdbByTitle(metas, listed, "1999"), "tt1", listed);
+  }
+});
+
+test("the exact spelling decides between two titles that are otherwise the same", () => {
+  const both = [
+    { id: "tt1", name: "Am\u00e9lie", releaseInfo: "2001" },
+    { id: "tt2", name: "Amelie", releaseInfo: "2001" },
+  ];
+  for (const year of ["2001", "2002", undefined]) {
+    assert.equal(pickImdbByTitle(both, "Amelie", year), "tt2", year);
+    assert.equal(pickImdbByTitle(both, "Am\u00e9lie", year), "tt1", year);
+    assert.equal(pickImdbByTitle(both, "AM\u00c8LIE", year), null, "neither is spelled like that");
+  }
+});
+
+test("a year in the name counts when the title has no other", () => {
+  const dune = [{ id: "tt1160419", name: "Dune", releaseInfo: "2021" }];
+  assert.equal(pickImdbByTitle(dune, "Dune (1984)", undefined), null);
+  assert.equal(pickImdbByTitle(dune, "Dune (2021)", undefined), "tt1160419");
+  assert.equal(pickImdbByTitle(dune, "Dune (1984)", "2021"), "tt1160419");
+  const future = [{ id: "tt1856101", name: "Blade Runner 2049", releaseInfo: "2017" }];
+  assert.equal(pickImdbByTitle(future, "Blade Runner 2049", undefined), "tt1856101");
 });
 
 test("without a year only a single exact name match is trusted", () => {
