@@ -533,6 +533,7 @@ const ar: Record<string, string> = {
   ...playerWords,
   ...pickerWords,
   ...awardWords,
+  ...autoDownload,
   ...sourceFailure,
   ...profilePrivacy,
   ...letterboxd,
@@ -547,3 +548,4 @@ import castStudio from "./ar/cast-studio";
 import externalAudio from "./ar/external-audio";
 import themeHarbor from "./ar/theme-harbor";
 import awardWords from "./ar/award-words";
+import autoDownload from "./ar/auto-download";

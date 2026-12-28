@@ -514,6 +514,7 @@ const es: Record<string, string> = {
   ...playerWords,
   ...pickerWords,
   ...awardWords,
+  ...autoDownload,
   ...sourceFailure,
   ...profilePrivacy,
   ...letterboxd,
@@ -528,3 +529,4 @@ import castStudio from "./es/cast-studio";
 import externalAudio from "./es/external-audio";
 import themeHarbor from "./es/theme-harbor";
 import awardWords from "./es/award-words";
+import autoDownload from "./es/auto-download";

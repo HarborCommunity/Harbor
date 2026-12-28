@@ -467,6 +467,7 @@ const zh: Record<string, string> = {
   ...playerWords,
   ...pickerWords,
   ...awardWords,
+  ...autoDownload,
   ...sourceFailure,
   ...profilePrivacy,
   ...letterboxd,
@@ -481,3 +482,4 @@ import castStudio from "./zh/cast-studio";
 import externalAudio from "./zh/external-audio";
 import themeHarbor from "./zh/theme-harbor";
 import awardWords from "./zh/award-words";
+import autoDownload from "./zh/auto-download";

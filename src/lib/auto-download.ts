@@ -140,14 +140,14 @@ export function toggleAutoDownload(meta: Meta): boolean {
   return true;
 }
 
-function subscribe(fn: () => void): () => void {
+export function subscribeAutoDownload(fn: () => void): () => void {
   listeners.add(fn);
   return () => listeners.delete(fn);
 }
 
 export function useAutoDownload(): AutoDlSeries[] {
   return useSyncExternalStore(
-    subscribe,
+    subscribeAutoDownload,
     () => items,
     () => items,
   );
@@ -155,7 +155,7 @@ export function useAutoDownload(): AutoDlSeries[] {
 
 export function useIsAutoDownloaded(id: string): boolean {
   return useSyncExternalStore(
-    subscribe,
+    subscribeAutoDownload,
     () => isAutoDownloaded(id),
     () => isAutoDownloaded(id),
   );

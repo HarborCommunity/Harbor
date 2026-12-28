@@ -4,6 +4,8 @@ const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 
 export const CHECK_INTERVAL_MS = 6 * HOUR_MS;
+/** Harbor has to start for a check while it is closed, so without a new episode once a day is enough. */
+export const WATCH_INTERVAL_MS = 24 * HOUR_MS;
 /** Sources rarely exist the minute an episode airs. */
 export const AFTER_AIR_MS = 10 * MINUTE_MS;
 export const RETRY_MS = HOUR_MS;
@@ -32,10 +34,22 @@ function seriesCheckAt(series: AutoDlSeries, lastRunAt: number): number {
  * When the next check is due: soon after the next episode airs, every hour while a new episode has
  * no source yet, and otherwise every six hours.
  */
-export function nextCheckAt(list: AutoDlSeries[], lastRunAt: number): number {
-  let due = lastRunAt + CHECK_INTERVAL_MS;
+export function nextCheckAt(
+  list: AutoDlSeries[],
+  lastRunAt: number,
+  intervalMs = CHECK_INTERVAL_MS,
+): number {
+  let due = lastRunAt + intervalMs;
   for (const series of list) {
     if (!limitReached(series)) due = Math.min(due, seriesCheckAt(series, lastRunAt));
   }
   return due;
+}
+
+/** The same for a closed Harbor, or `null` when no series is waiting for an episode. */
+export function nextWatchAt(list: AutoDlSeries[]): number | null {
+  const waiting = list.filter((series) => !limitReached(series));
+  if (waiting.length === 0) return null;
+  const lastRunAt = Math.max(...waiting.map((series) => series.lastCheckedAt ?? 0));
+  return nextCheckAt(waiting, lastRunAt, WATCH_INTERVAL_MS);
 }

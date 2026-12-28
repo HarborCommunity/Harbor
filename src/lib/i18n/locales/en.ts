@@ -537,6 +537,7 @@ const en: Record<string, string> = {
   ...playerWords,
   ...pickerWords,
   ...awardWords,
+  ...autoDownload,
   ...sourceFailure,
   ...profilePrivacy,
   ...letterboxd,
@@ -550,3 +551,4 @@ export default en;
 import videoCast from "./en/video-cast";
 import themeHarbor from "./en/theme-harbor";
 import awardWords from "./en/award-words";
+import autoDownload from "./en/auto-download";

@@ -6,6 +6,7 @@ import { runAutoDownloadCheck, useIsRunning } from "@/lib/auto-download/runner";
 import { useT } from "@/lib/i18n";
 import { AutoDownloadAdd } from "./auto-download-add";
 import { AutoDownloadRow } from "./auto-download-row";
+import { AutoDownloadWatchRow } from "./auto-download-watch-row";
 
 export function AutoDownloadButton() {
   const t = useT();
@@ -99,6 +100,7 @@ export function AutoDownloadModal({ onClose }: { onClose: () => void }) {
             </ul>
           )}
         </div>
+        <AutoDownloadWatchRow />
       </div>
     </div>,
     document.body,

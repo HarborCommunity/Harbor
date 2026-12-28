@@ -531,6 +531,7 @@ const ru: Record<string, string> = {
   ...playerWords,
   ...pickerWords,
   ...awardWords,
+  ...autoDownload,
   ...sourceFailure,
   ...profilePrivacy,
   ...letterboxd,
@@ -545,3 +546,4 @@ import castStudio from "./ru/cast-studio";
 import externalAudio from "./ru/external-audio";
 import themeHarbor from "./ru/theme-harbor";
 import awardWords from "./ru/award-words";
+import autoDownload from "./ru/auto-download";

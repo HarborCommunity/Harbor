@@ -654,6 +654,7 @@ pub async fn modify_open(app: tauri::AppHandle, path: Option<String>) -> Result<
 }
 
 fn quit_for_handoff(app: tauri::AppHandle) {
+    crate::auto_download_watch::hold();
     std::thread::spawn(move || {
         use tauri::{Emitter, Manager};
         if let Some(window) = app.get_webview_window("main") {

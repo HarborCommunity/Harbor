@@ -8,7 +8,9 @@ import {
   NEW_SERIES_MS,
   RETRY_FOR_MS,
   RETRY_MS,
+  WATCH_INTERVAL_MS,
   nextCheckAt,
+  nextWatchAt,
 } from "../src/lib/auto-download/schedule.ts";
 import { hookHarness, flushPromises } from "./helpers/hook-harness.ts";
 
@@ -84,10 +86,20 @@ test("a series that was never checked goes first, one at its limit never counts"
   assert.equal(nextCheckAt([full], NOW), NOW + CHECK_INTERVAL_MS);
 });
 
-function runner(t: any, list: AutoDlSeries[]) {
+test("a closed Harbor is only woken for a series that waits for something", () => {
+  const full = series({ stop: { kind: "count", value: 1, from: 0 }, grabbedCount: 1 });
+  assert.equal(nextWatchAt([]), null);
+  assert.equal(nextWatchAt([full]), null);
+  assert.equal(nextWatchAt([full, series()]), NOW + WATCH_INTERVAL_MS);
+  const air = NOW + 20 * HOUR;
+  assert.equal(nextWatchAt([series({ nextAirDate: air })]), air + AFTER_AIR_MS);
+});
+
+function runner(t: any, list: AutoDlSeries[], background = false) {
   t.mock.timers.enable({ apis: ["Date", "setTimeout", "setInterval"], now: NOW });
   const nav = { onLine: true };
   const checks: number[] = [];
+  const calls: string[] = [];
   const events: Record<string, () => void> = {};
   const target = {
     addEventListener: (name: string, fn: () => void) => (events[name] = fn),
@@ -101,6 +113,7 @@ function runner(t: any, list: AutoDlSeries[]) {
         autoDlList: () => list,
         isAutoDownloaded: () => true,
         recordGrab() {},
+        subscribeAutoDownload: () => () => {},
         updateAutoDownload: (id: string, patch: Partial<AutoDlSeries>) => {
           list = list.map((s) => (s.id === id ? { ...s, ...patch } : s));
         },
@@ -115,7 +128,12 @@ function runner(t: any, list: AutoDlSeries[]) {
       "./context": { gatherContext: async () => ({ settings: {} }), readAuthKey: () => null },
       "./episodes": { eligibleEpisodes: () => [], grabKey: () => "", nextUnairedDate: () => null },
       "./resolve": {},
-      "./schedule": { limitReached: () => false, nextCheckAt },
+      "./schedule": { limitReached: () => false, nextCheckAt, nextWatchAt },
+      "./watch": {
+        watchStatus: async () => ({ supported: true, enabled: true, background }),
+        publishWatchDue: async (due: number | null) => void calls.push(`due ${due}`),
+        finishBackgroundRun: async () => void calls.push("done"),
+      },
     },
     {
       navigator: nav,
@@ -134,7 +152,7 @@ function runner(t: any, list: AutoDlSeries[]) {
     t.mock.timers.tick(1000);
     await flushPromises();
   };
-  return { harness, checks, events, nav, pass, list: () => list };
+  return { harness, checks, calls, events, nav, pass, list: () => list };
 }
 
 test("the runner checks soon after start and again when the episode has aired", async (t) => {
@@ -164,5 +182,22 @@ test("after sleep the runner catches up on the first event, once there is a netw
   run.events.online();
   await flushPromises();
   assert.equal(run.checks.length, before + 1);
+  run.harness.unmount();
+});
+
+test("a Harbor that was started unseen checks at once, saves the next time and closes", async (t) => {
+  const run = runner(t, [series({ lastCheckedAt: null })], true);
+  await flushPromises();
+  await run.pass(1000);
+  assert.equal(run.checks.length, 1);
+  assert.deepEqual(run.calls.slice(-2), [`due ${NOW + WATCH_INTERVAL_MS}`, "done"]);
+  run.harness.unmount();
+});
+
+test("a Harbor the user opened never closes itself", async (t) => {
+  const run = runner(t, [series()]);
+  await run.pass(30_000);
+  await run.pass(HOUR);
+  assert.equal(run.calls.includes("done"), false);
   run.harness.unmount();
 });

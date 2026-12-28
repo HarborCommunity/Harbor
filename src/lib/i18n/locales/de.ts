@@ -525,6 +525,7 @@ const de: Record<string, string> = {
   ...playerWords,
   ...pickerWords,
   ...awardWords,
+  ...autoDownload,
   ...sourceFailure,
   ...profilePrivacy,
   ...letterboxd,
@@ -539,3 +540,4 @@ import castStudio from "./de/cast-studio";
 import externalAudio from "./de/external-audio";
 import themeHarbor from "./de/theme-harbor";
 import awardWords from "./de/award-words";
+import autoDownload from "./de/auto-download";

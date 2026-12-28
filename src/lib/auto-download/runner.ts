@@ -3,6 +3,7 @@ import {
   autoDlList,
   isAutoDownloaded,
   recordGrab,
+  subscribeAutoDownload,
   updateAutoDownload,
   type AutoDlSeries,
 } from "@/lib/auto-download";
@@ -13,10 +14,12 @@ import { tmdbImdbId } from "@/lib/providers/tmdb/tmdb-imdb-resolve";
 import { gatherContext, readAuthKey, type AutoDlContext } from "./context";
 import { eligibleEpisodes, grabKey, nextUnairedDate } from "./episodes";
 import { resolveBestDownload } from "./resolve";
-import { limitReached, nextCheckAt } from "./schedule";
+import { limitReached, nextCheckAt, nextWatchAt } from "./schedule";
+import { finishBackgroundRun, publishWatchDue, watchStatus } from "./watch";
 
 const FIRST_DELAY_MS = 30_000;
 const TICK_MS = 30_000;
+const NETWORK_WAIT_MS = 60_000;
 const RUN_BUDGET_MS = 8 * 60 * 1000;
 const ENQUEUE_TIMEOUT_MS = 60_000;
 const BETWEEN_SERIES_MS = 500;
@@ -250,6 +253,16 @@ export async function runAutoDownloadCheck(manual = false): Promise<boolean> {
   return true;
 }
 
+/** Harbor was started unseen, only for this: check at once, finish the downloads and close. */
+async function runInBackground(): Promise<void> {
+  if (!(await watchStatus()).background) return;
+  const giveUpAt = Date.now() + NETWORK_WAIT_MS;
+  while (navigator.onLine === false && Date.now() < giveUpAt) await delay(1000);
+  await runAutoDownloadCheck();
+  await publishWatchDue(nextWatchAt(autoDlList()));
+  await finishBackgroundRun();
+}
+
 /**
  * Compares the clock instead of trusting one long timer: a timer stands still while the computer
  * sleeps or Android has frozen the app, and the check must run as soon as Harbor is back.
@@ -264,15 +277,19 @@ export function useAutoDownloadRunner(): void {
         nextRunAt = due;
         notifyState();
       }
+      void publishWatchDue(nextWatchAt(autoDlList()));
       // Offline, every series would fail and wait for its next turn.
       if (now >= due && navigator.onLine !== false) void runAutoDownloadCheck();
     };
     tick();
+    void runInBackground();
     const timer = window.setInterval(tick, TICK_MS);
+    const unsubscribe = subscribeAutoDownload(tick);
     window.addEventListener("online", tick);
     document.addEventListener("visibilitychange", tick);
     return () => {
       window.clearInterval(timer);
+      unsubscribe();
       window.removeEventListener("online", tick);
       document.removeEventListener("visibilitychange", tick);
       nextRunAt = null;

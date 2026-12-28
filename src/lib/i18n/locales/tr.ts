@@ -479,6 +479,7 @@ const tr: Record<string, string> = {
   ...playerWords,
   ...pickerWords,
   ...awardWords,
+  ...autoDownload,
   ...sourceFailure,
   ...profilePrivacy,
   ...letterboxd,
@@ -493,3 +494,4 @@ import castStudio from "./tr/cast-studio";
 import externalAudio from "./tr/external-audio";
 import themeHarbor from "./tr/theme-harbor";
 import awardWords from "./tr/award-words";
+import autoDownload from "./tr/auto-download";
