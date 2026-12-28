@@ -118,6 +118,9 @@ function migrateLegacy(): void {
   }
 }
 
+/** Whether `t` can be made a date. */
+const isTime = (t: unknown) => typeof t === "number" && !Number.isNaN(new Date(t).getTime());
+
 function readAll(key: string): Record<string, LocalCwEntry> {
   const cached = cache.get(key);
   if (cached) return cached;
@@ -128,9 +131,9 @@ function readAll(key: string): Record<string, LocalCwEntry> {
     const all: Record<string, LocalCwEntry | null> = (raw && JSON.parse(raw)) || {};
     // Home reads this at every start and would fall over a broken entry.
     next = Object.fromEntries(
-      Object.entries(all).filter(
-        (one): one is [string, LocalCwEntry] => typeof one[1]?.id === "string",
-      ),
+      Object.entries(all)
+        .filter((one): one is [string, LocalCwEntry] => typeof one[1]?.id === "string")
+        .map(([id, entry]) => [id, isTime(entry.t) ? entry : { ...entry, t: 0 }]),
     );
   } catch {
     next = {};

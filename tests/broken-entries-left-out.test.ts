@@ -101,8 +101,15 @@ test("the rows of the last days on Discover", async () => {
 test("titles in Continue Watching", async () => {
   const { listLocalCw } = await import("../src/lib/local-cw.ts");
   const film = { id: "tt1", type: "movie", name: "One", positionMs: 5, durationMs: 100, t: 5 };
-  keep(`harbor.localcw.v1.${ME}`, beside({ tt1: film }));
-  assert.deepEqual(listLocalCw(), [film]);
+  // Home makes a date of the time at every start. A title without one stays, as the oldest.
+  const undated = [undefined, "soon", 9e99].map((t, i) => ({ ...film, id: `tt${i + 2}`, t }));
+  keep(
+    `harbor.localcw.v1.${ME}`,
+    beside({ tt1: film, ...Object.fromEntries(undated.map((one) => [one.id, one])) }),
+  );
+  keep(`harbor.localcw.private.v1.${ME}`, null);
+  assert.deepEqual(listLocalCw(true), []);
+  assert.deepEqual(listLocalCw(), [film, ...undated.map((one) => ({ ...one, t: 0 }))]);
 });
 
 test("series one has marked as watched", async () => {

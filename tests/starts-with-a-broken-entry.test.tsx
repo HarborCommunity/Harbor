@@ -5,10 +5,10 @@ import { wholeHarbor } from "./helpers/whole-harbor.tsx";
 // Something has left an entry in Harbor's own memory that Harbor does not write: another program, a
 // backup, a version to come. Harbor has to start all the same, or nobody gets to the settings.
 
+const undated = { id: "a", type: "movie", name: "One" };
 const nameless = [{}, { id: "a", meta: null }];
 const BROKEN: [what: string, name: string, value: unknown][] = [
-  // The first one: Harbor reads it once and keeps it.
-  ["nothing where Continue Watching was", "harbor.localcw.v1.one", null],
+  ["a title without a time in Continue Watching", "harbor.localcw.v1.one", { a: undated }],
   ["an empty entry in the queue", "harbor.queue.v2.profile.one", { items: [null] }],
   ["an entry without a title in the queue", "harbor.queue.v2.profile.one", { items: nameless }],
   ["an empty entry in the queue of an older Harbor", "harbor.queue.v1", [null]],
