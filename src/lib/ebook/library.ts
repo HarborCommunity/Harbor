@@ -22,6 +22,8 @@ function read(key: string, legacyKey: string): EBook[] {
     const value = JSON.parse(stored) as EBook[];
     return Array.isArray(value)
       ? value
+          // One broken book takes neither the others nor the page with it.
+          .filter((ebook) => typeof ebook?.title === "string")
           .map((ebook) => ({
             ...ebook,
             id: String(ebook.id).includes(":") ? String(ebook.id) : `anilist:${ebook.id}`,

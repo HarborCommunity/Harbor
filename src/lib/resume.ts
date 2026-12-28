@@ -58,7 +58,10 @@ function readAll(key: string): Record<string, Entry> {
     const raw = localStorage.getItem(key);
     const cached = parsedResume.get(key);
     if (cached && cached.raw === raw) return cached.entries;
-    const entries = raw ? (JSON.parse(raw) as Record<string, Entry>) : {};
+    const all: Record<string, Entry | null> = (raw && JSON.parse(raw)) || {};
+    const entries = Object.fromEntries(
+      Object.entries(all).filter((one): one is [string, Entry] => typeof one[1]?.ms === "number"),
+    );
     parsedResume.set(key, { raw, entries });
     return entries;
   } catch {

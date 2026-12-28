@@ -32,8 +32,10 @@ function readRing(): RingEntry[] {
   try {
     const raw = localStorage.getItem(RING_KEY);
     if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.slice(-RECENCY_WINDOW) : [];
+    const all: (Partial<RingEntry> | null)[] = JSON.parse(raw);
+    return all
+      .filter((one): one is RingEntry => typeof one?.day === "number" && Array.isArray(one.keys))
+      .slice(-RECENCY_WINDOW);
   } catch {
     return [];
   }

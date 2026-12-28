@@ -38,7 +38,15 @@ function keyOf(authKey: string): string | null {
 
 function read(key: string): Record<string, UnsentMarks> {
   try {
-    return JSON.parse(localStorage.getItem(key) ?? "{}") ?? {};
+    const all: Record<string, UnsentMarks | null> =
+      JSON.parse(localStorage.getItem(key) ?? "{}") ?? {};
+    // One that is broken must not keep the others from being sent.
+    return Object.fromEntries(
+      Object.entries(all).filter(
+        (one): one is [string, UnsentMarks] =>
+          typeof one[1]?.meta?.id === "string" && Array.isArray(one[1].ids),
+      ),
+    );
   } catch {
     return {};
   }
