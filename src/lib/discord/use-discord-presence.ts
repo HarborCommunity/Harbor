@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { usesAndroidMpv } from "@/lib/platform";
 import { isTauri } from "@tauri-apps/api/core";
+import { useHiddenRun } from "@/lib/auto-download/watch";
 import { useSettings } from "@/lib/settings";
 import { useView, type MetaFilter } from "@/lib/view";
 import { useTogether } from "@/lib/together/provider";
@@ -187,7 +188,8 @@ function personBrowse(name: string, profilePath: string | null, lang: UiLanguage
 export function useDiscordPresence(): void {
   const { settings } = useSettings();
   const author = useHarborAuthor();
-  const cardOn = discordCardOn(settings, author);
+  const hiddenRun = useHiddenRun();
+  const cardOn = discordCardOn(settings, author) && !hiddenRun;
   const accountId = author?.id;
   const linked = !!author?.discordPresence;
   const { topKind, service, meta, picker, awardType, animeAwardSource, filter, personId } =

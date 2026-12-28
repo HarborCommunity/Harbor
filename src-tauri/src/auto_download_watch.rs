@@ -10,10 +10,10 @@ use std::fs::{File, OpenOptions};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 
 const WATCH_ARG: &str = "--watch-auto-download";
 const BACKGROUND_ARG: &str = "--background-check";
@@ -30,6 +30,7 @@ const FIRST_START_AFTER_MS: u64 = 60_000;
 const RETRY_AFTER_MS: u64 = 60 * 60 * 1000;
 /// A hidden Harbor whose page did not report by then would stay unseen forever.
 const PAGE_DEADLINE: Duration = Duration::from_secs(180);
+const WINDOW_POLL: Duration = Duration::from_secs(1);
 
 static DATA_DIR: OnceLock<PathBuf> = OnceLock::new();
 static BACKGROUND: AtomicBool = AtomicBool::new(false);
@@ -210,17 +211,34 @@ pub fn show_requested(app: &AppHandle) {
     }
 }
 
-/// Ends a hidden Harbor whose page never came up.
+/// The window can be shown from many places, a click on a notification for example, so the window
+/// itself decides: once it is on screen, this is a normal session.
+fn still_hidden(app: &AppHandle) -> bool {
+    let shown = app
+        .get_webview_window("main")
+        .is_some_and(|window| window.is_visible().unwrap_or(false));
+    if shown {
+        show_requested(app);
+    }
+    in_background()
+}
+
+/// Watches a hidden Harbor: notices when its window is shown, and ends it when its page never comes
+/// up. Showing a window sends no event of its own, and it does not always get the focus.
 pub fn guard_background(app: &AppHandle) {
     if !in_background() {
         return;
     }
     let app = app.clone();
     std::thread::spawn(move || {
-        std::thread::sleep(PAGE_DEADLINE);
-        if in_background() && !PAGE_REPORTED.load(Ordering::SeqCst) {
-            eprintln!("[harbor::auto-download] the hidden page did not start, closing");
-            app.exit(0);
+        let started = Instant::now();
+        while still_hidden(&app) {
+            if started.elapsed() > PAGE_DEADLINE && !PAGE_REPORTED.load(Ordering::SeqCst) {
+                eprintln!("[harbor::auto-download] the hidden page did not start, closing");
+                app.exit(0);
+                return;
+            }
+            std::thread::sleep(WINDOW_POLL);
         }
     });
 }
@@ -321,7 +339,7 @@ pub async fn auto_download_watch_due(due_ms: Option<u64>) -> Result<(), String> 
 /// The hidden check and its downloads are done. Does nothing once the user opened the window.
 #[tauri::command]
 pub async fn auto_download_background_done(app: AppHandle) -> Result<(), String> {
-    if !in_background() {
+    if !still_hidden(&app) {
         return Ok(());
     }
     tauri::async_runtime::spawn_blocking(move || crate::tray::dispatch(&app, "tray_quit"))

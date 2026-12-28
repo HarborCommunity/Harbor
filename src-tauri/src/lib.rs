@@ -2448,6 +2448,19 @@ pub fn run(make_context: fn() -> tauri::Context<tauri::Wry>) {
         .build(context)
         .expect("error while building tauri application")
         .run(|app_handle, event| {
+            // macOS asks the running app to open again instead of starting a second one.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = &event {
+                use tauri::Manager;
+                let visible = app_handle
+                    .get_webview_window("main")
+                    .is_some_and(|window| window.is_visible().unwrap_or(false));
+                if !visible {
+                    if let Err(error) = tray::dispatch(app_handle, "tray_show") {
+                        eprintln!("[harbor::reopen] {error}");
+                    }
+                }
+            }
             // Native teardown can block (audio, librespot, torrents). Running it on the window
             // thread used to leave a hung process with a dead tray icon whenever one step stalled.
             if let tauri::RunEvent::ExitRequested { api, code, .. } = &event {

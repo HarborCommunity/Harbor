@@ -148,6 +148,7 @@ function runner(
   list: AutoDlSeries[],
   shows: Record<string, Show> = {},
   background = false,
+  stillSending: () => Promise<void> = async () => {},
 ) {
   t.mock.timers.enable({ apis: ["Date", "setTimeout", "setInterval"], now: NOW });
   const nav = { onLine: true };
@@ -216,6 +217,7 @@ function runner(
         downloadsSettled: async () => {},
         closeBackgroundRun: async () => void calls.push("done"),
       },
+      "./closing-work": { closingWorkDone: stillSending },
     },
     {
       navigator: nav,
@@ -368,4 +370,21 @@ test("a Harbor the user opened never closes itself", async (t) => {
   await run.pass(HOUR);
   assert.equal(run.calls.includes("done"), false);
   run.harness.unmount();
+});
+
+test("a hidden Harbor sends its last notification before it closes, but does not wait forever", async (t) => {
+  let sent = () => {};
+  const run = runner(t, [series()], {}, true, () => new Promise((done) => (sent = done)));
+  for (let i = 0; i < 5; i += 1) await run.pass(1000);
+  assert.ok(!run.calls.includes("done"));
+  sent();
+  for (let i = 0; i < 5; i += 1) await run.pass(1000);
+  assert.ok(run.calls.includes("done"));
+  run.harness.unmount();
+  t.mock.timers.reset();
+
+  const stuck = runner(t, [series()], {}, true, () => new Promise(() => {}));
+  for (let i = 0; i < 40; i += 1) await stuck.pass(1000);
+  assert.ok(stuck.calls.includes("done"));
+  stuck.harness.unmount();
 });

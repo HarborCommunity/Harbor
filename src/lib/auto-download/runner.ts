@@ -11,6 +11,7 @@ import { meta as fetchMeta, narrowMediaType, type Meta } from "@/lib/cinemeta";
 import { enqueueDownload } from "@/lib/download/downloads-store";
 import { resolveMeta } from "@/lib/meta-resource";
 import { tmdbImdbId } from "@/lib/providers/tmdb/tmdb-imdb-resolve";
+import { closingWorkDone } from "./closing-work";
 import { gatherContext, readAuthKey, type AutoDlContext } from "./context";
 import { eligibleEpisodes, grabKey, nextUnairedDate } from "./episodes";
 import { resolveBestDownload } from "./resolve";
@@ -27,6 +28,7 @@ import { closeBackgroundRun, downloadsSettled, publishWatchDue, watchStatus } fr
 const FIRST_DELAY_MS = 30_000;
 const TICK_MS = 30_000;
 const NETWORK_WAIT_MS = 60_000;
+const CLOSING_WORK_MS = 20_000;
 const RUN_BUDGET_MS = 8 * 60 * 1000;
 const ENQUEUE_TIMEOUT_MS = 60_000;
 const BETWEEN_SERIES_MS = 500;
@@ -290,6 +292,7 @@ async function runInBackground(): Promise<void> {
   do {
     await checkEnded();
     await downloadsSettled();
+    await Promise.race([closingWorkDone(), delay(CLOSING_WORK_MS)]);
   } while (running);
   await publishWatchDue(nextWatchAt(autoDlList(), Date.now()));
   await closeBackgroundRun();
