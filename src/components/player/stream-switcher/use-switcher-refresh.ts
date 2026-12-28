@@ -35,7 +35,7 @@ export function useSwitcherRefresh(params: {
     animePreference && streamIds
       ? preferredAnimeImdbStreamId(meta.id, episode, imdbId, imdbIdVerified, streamIds)
       : undefined;
-  const foundImdbId = imdbIdFoundByTitle(meta, addons, imdbId);
+  const foundImdbId = imdbIdFoundByTitle(meta, addons, imdbId, episode);
   const strictMode = settings.streamFilterLevel === "strict";
   const filterDisabled = settings.streamFilterLevel === "off";
   const configHash = useMemo(

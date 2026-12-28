@@ -179,6 +179,37 @@ test("a title that carries its own streams is not looked up", () => {
   assert.equal(titleLookupNeeded(title({ videos }), [imdbStreams]), false);
 });
 
+test("only the episode that carries streams of its own is not looked up", () => {
+  const streams = [{ url: "https://a.test/1.mp4" }];
+  const videos = [
+    { id: "v1", season: 1, episode: 1, streams },
+    { id: "v2", season: 1, episode: 2 },
+    { id: "v3", season: 1, number: 3, streams: [] },
+    { id: "v4", season: 1, number: 4, streams },
+    { id: "extra", season: 1, episode: 2, streams },
+  ];
+  const needed = (episode: { season: number; episode: number; videoId?: string }) =>
+    titleLookupNeeded(title({ videos }), [imdbStreams], episode);
+  assert.equal(needed({ season: 1, episode: 1 }), false);
+  assert.equal(needed({ season: 1, episode: 2 }), true);
+  assert.equal(needed({ season: 1, episode: 3 }), true, "an empty list is no stream");
+  assert.equal(needed({ season: 1, episode: 4 }), false);
+  assert.equal(needed({ season: 1, episode: 5 }), true, "the addon does not list it");
+  assert.equal(needed({ season: 2, episode: 1 }), true, "another season");
+  assert.equal(needed({ season: 1, episode: 2, videoId: "extra" }), false);
+});
+
+test("a film with several files goes by the one that is the film itself", () => {
+  const streams = [{ url: "https://a.test/1.mp4" }];
+  const film = title({ type: "movie" });
+  const needed = (videos: Meta["videos"]) => titleLookupNeeded({ ...film, videos }, [imdbStreams]);
+  const extra = { id: "extra", streams };
+  assert.equal(needed([extra, { id: film.id, streams }]), false);
+  assert.equal(needed([extra, { id: film.id }]), true);
+  assert.equal(needed([extra, { id: "bonus" }]), true, "none of them is known to be the film");
+  assert.equal(needed([extra]), false, "a single file is the film");
+});
+
 test("the year separates two titles with the same name", () => {
   const dune = [
     { id: "tt1160419", name: "Dune", releaseInfo: "2021" },

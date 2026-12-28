@@ -194,7 +194,7 @@ export function PlayPicker({
   } = useTogether();
   const inSession = roomSnapshot.state === "joined";
   const { addons } = useAddons(authKey, settings);
-  const resolvedImdb = useImdbId(meta, settings.tmdbKey, { addons });
+  const resolvedImdb = useImdbId(meta, settings.tmdbKey, { addons, episode });
   // Leaving the picker (play, back, or a source switch) drops any hover/focus
   // prewarm so it cannot outlive the list that started it.
   useEffect(() => () => releaseIntentPrewarm(), []);

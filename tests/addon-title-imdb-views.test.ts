@@ -66,15 +66,20 @@ const stopped = new Error("the view got as far as its stream ids");
 
 /** What a view hands to its lookup and to its stream ids, which is as far as it runs. */
 function handedOver(run: (known: Record<string, unknown>) => void) {
-  const seen: { addons?: unknown; pending?: unknown } = {};
+  const seen: { addons?: unknown; episode?: unknown; pending?: unknown } = {};
   const known = {
     "@/lib/view": { useView: () => ({}) },
     "@/lib/together/provider": { useTogether: () => ({ snapshot: {} }) },
     ...listHooks({
       "use-addons": { useAddons: () => ({ addons: installed }) },
       "use-imdb-id": {
-        useImdbId: (_meta: unknown, _key: unknown, options?: { addons?: unknown }) => {
+        useImdbId: (
+          _meta: unknown,
+          _key: unknown,
+          options?: { addons?: unknown; episode?: unknown },
+        ) => {
           seen.addons = options?.addons;
+          seen.episode = options?.episode;
           return { id: null, verified: false, settled: false, pending: true };
         },
       },
@@ -125,7 +130,13 @@ const LISTS: Record<string, (known: Record<string, unknown>) => void> = {
 
 for (const [name, run] of Object.entries(LISTS)) {
   test(`${name} has a title looked up by name and waits for the answer`, () => {
-    assert.deepEqual(handedOver(run), { addons: installed, pending: true });
+    const { episode: asked, ...rest } = handedOver(run);
+    assert.deepEqual(rest, { addons: installed, pending: true });
+    const wanted: Record<string, unknown> = {
+      "the download of the next episode": next,
+      "the Voyage preparation": undefined,
+    };
+    assert.deepEqual(asked, name in wanted ? wanted[name] : episode);
   });
 }
 
@@ -469,7 +480,8 @@ test("a source list prepared by Voyage is marked with the id the title was found
   );
 });
 
-test("the stream switcher searches again once the title was found", async () => {
+/** Every IMDb id the switcher searched under and what it stored, for lookups that answer in this order. */
+async function switcherSearches(imdbIds: Array<string | null>, shown: object = listed) {
   const lists = new Map<string, string | undefined>();
   const ran: unknown[] = [];
   const stored: unknown[][] = [];
@@ -507,17 +519,36 @@ test("the stream switcher searches again once the title was found", async () => 
       },
     },
   );
-  const settings = { meta: listed, episode, imdbIdVerified: false, active: true };
-  for (const imdbId of [null, null, "tt9", "tt9"]) {
+  const settings = { meta: shown, episode, imdbIdVerified: false, active: true };
+  for (const imdbId of imdbIds) {
     h.render({ ...settings, imdbId });
     await flushPromises();
   }
+  return { ran, stored };
+}
+
+test("the stream switcher searches again once the title was found", async () => {
+  const { ran, stored } = await switcherSearches([null, null, "tt9", "tt9"]);
   assert.deepEqual(ran, [null, "tt9"]);
   assert.deepEqual(stored, [
     [false, undefined],
     [true, undefined],
     [false, "tt9"],
     [true, "tt9"],
+  ]);
+});
+
+test("the stream switcher keeps to an episode's own streams", async () => {
+  const streams = [{ url: "https://a.test/2.mp4" }];
+  const videos = [
+    { season: 1, episode: 1 },
+    { season: 1, episode: 2, streams },
+  ];
+  const { ran, stored } = await switcherSearches([null, "tt9"], { ...listed, videos });
+  assert.deepEqual(ran, [null]);
+  assert.deepEqual(stored, [
+    [false, undefined],
+    [true, undefined],
   ]);
 });
 

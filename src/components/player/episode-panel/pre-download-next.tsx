@@ -55,7 +55,7 @@ function MatchNextEpisodeSource({
   const { settings } = useSettings();
   const debrids = useDebridClients();
   const { addons } = useAddons(authKey, settings);
-  const resolvedImdb = useImdbId(meta, settings.tmdbKey, { addons });
+  const resolvedImdb = useImdbId(meta, settings.tmdbKey, { addons, episode });
   const streamIds = useStreamIds(meta, episode, resolvedImdb.id, resolvedImdb.pending);
   const animeTitles = useAnimeAltTitles(meta, episode.sourceMetaId);
   const { result, pipelineDone } = usePipelineResult({

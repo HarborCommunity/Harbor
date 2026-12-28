@@ -5,6 +5,7 @@ import { animeKitsuMeta } from "@/lib/providers/anime-kitsu-addon";
 import { externalToKitsu, kitsuToImdb } from "@/lib/providers/anime-mapping";
 import { tmdbImdbId } from "@/lib/providers/tmdb";
 import { findImdbByTitle, titleLookupNeeded } from "@/lib/streams/title-imdb-lookup";
+import type { PlayEpisode } from "@/lib/view";
 
 /** `pending` is true while a title no addon can stream by its own id is being looked up by name. */
 export type ResolvedImdb = {
@@ -22,7 +23,7 @@ const SEARCHING: ResolvedImdb = { id: null, verified: false, settled: false, pen
 export function useImdbId(
   meta: Meta,
   tmdbKey: string | undefined,
-  options?: { enabled?: boolean; addons?: Addon[] | null },
+  options?: { enabled?: boolean; addons?: Addon[] | null; episode?: PlayEpisode },
 ): ResolvedImdb {
   const enabled = options?.enabled ?? true;
   const addons = options?.addons;
@@ -33,7 +34,7 @@ export function useImdbId(
   });
   const [titleMatch, setTitleMatch] = useState<{ key: string; id: string | null } | null>(null);
   const titleKey =
-    enabled && addons && titleLookupNeeded(meta, addons)
+    enabled && addons && titleLookupNeeded(meta, addons, options?.episode)
       ? JSON.stringify([meta.id, meta.type, meta.name, meta.releaseInfo])
       : null;
   useEffect(() => {

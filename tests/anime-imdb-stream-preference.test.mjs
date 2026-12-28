@@ -53,7 +53,10 @@ const { buildEpisodePipelineInput } = load("../src/lib/streams/episode-pipeline-
   "@/lib/addons": {
     addonBasesForOrigin: (_, origin) => (origin ? ["https://native.example"] : []),
   },
-  "@/lib/cinemeta": { isAddonNativeMeta: (meta) => meta.id.startsWith("native:") },
+  "@/lib/cinemeta": {
+    isAddonNativeMeta: (meta) => meta.id.startsWith("native:"),
+    ownVideo: () => undefined,
+  },
   "@/lib/playback-history": { readPlayback: () => null },
   "./addon-priority": { resolveAddonRanks: () => null },
   "./anime-identity-core": { animeAbsoluteFromScopedId, splitAnimeStreamCoordinates },

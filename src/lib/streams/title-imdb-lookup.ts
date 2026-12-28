@@ -2,10 +2,11 @@ import { idPrefixList } from "@/lib/addon-id-prefixes";
 import type { Addon } from "@/lib/addons";
 import { adultContentHidden, isAdultInstallation } from "@/lib/addons-store/adult-filter";
 import { lruGet, lruSet } from "@/lib/cache";
-import { hasEmbeddedStreams, isAddonNativeMeta, type Meta } from "@/lib/cinemeta";
+import { hasEmbeddedStreams, isAddonNativeMeta, ownVideo, type Meta } from "@/lib/cinemeta";
 import { addonOnlyMetadata } from "@/lib/metadata-policy";
 import { recentFailures } from "@/lib/recent-failures";
 import { safeFetch } from "@/lib/safe-fetch";
+import type { PlayEpisode } from "@/lib/view";
 import { isRetiredTorboxAddon, isStatusOnlyAddon, isStremioLocalAddon } from "./addon-detect";
 import { isPluginAddon, PLUGIN_ADDON_PREFIX } from "./plugins/addon";
 import { isCapstanId } from "./plugins/extension/detail";
@@ -50,11 +51,16 @@ function streamsOwnId(addon: Addon, meta: Meta): boolean {
   });
 }
 
-/** Whether an addon's title can only be streamed after finding its IMDb id by name and year. */
-export function titleLookupNeeded(meta: Meta, addons: readonly Addon[]): boolean {
+/** Whether an addon's title, or this episode of it, can only be streamed after finding its IMDb id by name and year. */
+export function titleLookupNeeded(
+  meta: Meta,
+  addons: readonly Addon[],
+  episode?: PlayEpisode,
+): boolean {
   if (addonOnlyMetadata()) return false;
   if (meta.type !== "movie" && meta.type !== "series") return false;
-  if (!isAddonNativeMeta(meta) || hasEmbeddedStreams(meta.videos)) return false;
+  const own = ownVideo(meta, episode);
+  if (!isAddonNativeMeta(meta) || hasEmbeddedStreams(own && [own])) return false;
   // Anime ids have their own mapping to IMDb; kitsu and mal ones are no addon-native ids.
   if (/^(anilist|anidb):/.test(meta.id)) return false;
   if (isCapstanId(meta.id) || meta.addonOrigin?.base?.startsWith(PLUGIN_ADDON_PREFIX)) return false;
@@ -66,8 +72,9 @@ export function imdbIdFoundByTitle(
   meta: Meta,
   addons: readonly Addon[] | null,
   imdbId: string | null,
+  episode?: PlayEpisode,
 ): string | undefined {
-  return imdbId && addons && titleLookupNeeded(meta, addons) ? imdbId : undefined;
+  return imdbId && addons && titleLookupNeeded(meta, addons, episode) ? imdbId : undefined;
 }
 
 /** The year a title came out: a range such as 2017-2020 counts by its first year. */

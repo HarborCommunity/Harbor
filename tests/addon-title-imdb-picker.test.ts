@@ -22,6 +22,7 @@ import * as pluginModule from "../src/lib/streams/plugins/addon.ts";
 import * as pluginDetail from "../src/lib/streams/plugins/extension/detail.ts";
 import * as streamIds from "../src/lib/streams/stream-ids.ts";
 import * as titleLookup from "../src/lib/streams/title-imdb-lookup.ts";
+import type { PlayEpisode } from "../src/lib/view.tsx";
 import { flushPromises, hookHarness } from "./helpers/hook-harness.ts";
 
 const RINGS = "The Lord of the Rings: The Rings of Power";
@@ -55,6 +56,15 @@ const rings: Meta = {
   addonOrigin: { id: "mx-streams", name: "MX" },
 };
 
+/** The same title with streams of its own for its first episode only. */
+const partly: Meta = {
+  ...rings,
+  videos: [
+    { id: "v1", season: 1, episode: 1, streams: [{ url: "https://a.test/1.mp4" }] },
+    { id: "v3", season: 1, episode: 3 },
+  ],
+};
+
 /** The real `useImdbId` over a scripted title search; `answer` settles the oldest open search unless told which. */
 function imdbHook() {
   const asked: unknown[][] = [];
@@ -77,8 +87,10 @@ function imdbHook() {
   });
   return {
     asked,
-    render: (meta: Meta, options?: { addons?: Addon[] | null; enabled?: boolean }) =>
-      h.render(meta, undefined, options),
+    render: (
+      meta: Meta,
+      options?: { addons?: Addon[] | null; enabled?: boolean; episode?: PlayEpisode },
+    ) => h.render(meta, undefined, options),
     answer: async (id: string | null, which = 0) => {
       open.splice(which, 1)[0]?.(id);
       await flushPromises();
@@ -112,6 +124,18 @@ test("a title its own addon streams is not held or searched for", () => {
   const h = imdbHook();
   assert.equal(h.render(rings, { addons: [imdbStreams, mxStreams] }).pending, false);
   assert.deepEqual(h.asked, []);
+});
+
+test("a title is looked up for an episode without streams although another one has some", async () => {
+  const h = imdbHook();
+  const at = (episode: number) =>
+    h.render(partly, { addons: [imdbStreams], episode: { season: 1, episode } });
+  assert.equal(at(1).pending, false);
+  assert.deepEqual(h.asked, []);
+  assert.deepEqual(at(3), searching);
+  await h.answer("tt7631058");
+  assert.deepEqual(at(3), matched("tt7631058"));
+  assert.equal(at(1).id, null, "the episode with streams keeps to them");
 });
 
 test("a view that names no addons or is switched off searches for nothing", () => {
@@ -339,7 +363,7 @@ test("a search that hangs is given up so the picker can go on", async () => {
   assert.equal(s.urls.length, 1);
 });
 
-function pipelineInput(imdbId: string | null, addons: Addon[]) {
+function pipelineInput(imdbId: string | null, addons: Addon[], meta = rings, number = 3) {
   const h = hookHarness(
     "src/lib/streams/episode-pipeline-input.ts",
     "buildEpisodePipelineInput",
@@ -355,12 +379,12 @@ function pipelineInput(imdbId: string | null, addons: Addon[]) {
     },
     { window: {} },
   );
-  const episode = { season: 1, episode: 3 };
+  const episode = { season: 1, episode: number };
   return h.render({
-    meta: rings,
+    meta,
     episode,
     imdbId,
-    streamIds: streamIds.buildStreamIds(rings.id, episode, imdbId),
+    streamIds: streamIds.buildStreamIds(meta.id, episode, imdbId),
     addons,
     debrids: [],
     settings: DEFAULT,
@@ -380,8 +404,23 @@ test("streams found through a looked-up id go through the usual title checks", (
   assert.equal(own.request.imdbByTitle, false);
 });
 
+test("an episode without streams is searched by the title although another one has some", () => {
+  const none = pipelineInput("tt7631058", [imdbStreams], partly, 3);
+  assert.equal(none.presetStreams, undefined);
+  assert.equal(none.request.imdbByTitle, true);
+  assert.equal(none.trust.disabled, false);
+  const own = pipelineInput("tt7631058", [imdbStreams], partly, 1);
+  assert.equal(own.presetStreams.length, 1);
+  assert.equal(own.request.imdbByTitle, false);
+});
+
 /** The real source search over the real picker cache; gives the IMDb id of every search it ran. */
-async function searches(addons: Addon[], imdbIds: Array<string | null>) {
+async function searches(
+  addons: Addon[],
+  imdbIds: Array<string | null>,
+  meta = rings,
+  episode?: PlayEpisode,
+) {
   pickerCache.clearPickerCache();
   const ran: Array<string | null> = [];
   const found = { picker: { all: [{}] }, rejected: [], debridErrors: [], raw: { addon: [] } };
@@ -403,9 +442,10 @@ async function searches(addons: Addon[], imdbIds: Array<string | null>) {
       "./picker-utils": { stampAddonOrder() {}, pickerErrorTransport: () => null },
     });
     h.render({
-      meta: rings,
+      meta,
+      episode,
       imdbId,
-      streamIds: [rings.id],
+      streamIds: [meta.id],
       addons,
       debrids: [],
       settings: DEFAULT,
@@ -418,6 +458,13 @@ async function searches(addons: Addon[], imdbIds: Array<string | null>) {
 test("a source list from before the title was found is not shown once it is", async () => {
   const opened = [null, null, "tt7631058", "tt7631058"];
   assert.deepEqual(await searches([imdbStreams], opened), [null, "tt7631058"]);
+});
+
+test("the list of an episode without streams is renewed although another episode has some", async () => {
+  const at = (episode: number) =>
+    searches([imdbStreams], [null, "tt7631058"], partly, { season: 1, episode });
+  assert.deepEqual(await at(3), [null, "tt7631058"]);
+  assert.deepEqual(await at(1), [null]);
 });
 
 test("a source list found through the title is kept when a later lookup fails", async () => {
