@@ -17,6 +17,7 @@ export const PanelsLayer = memo(function PanelsLayer({
   currentEpisode,
   currentStreamUrl,
   currentStreamRef,
+  currentServerId,
   currentImdbId,
   currentImdbIdVerified,
   currentIsAnime,
@@ -53,6 +54,7 @@ export const PanelsLayer = memo(function PanelsLayer({
   currentEpisode: PlayEpisode | undefined;
   currentStreamUrl?: string;
   currentStreamRef?: PlayerStreamRef | null;
+  currentServerId?: string;
   currentImdbId?: string;
   currentImdbIdVerified?: boolean;
   currentIsAnime?: boolean;
@@ -132,6 +134,7 @@ export const PanelsLayer = memo(function PanelsLayer({
           currentEpisode={currentEpisode}
           currentStreamUrl={currentStreamUrl}
           currentStreamRef={currentStreamRef}
+          currentServerId={currentServerId}
           currentImdbId={currentImdbId}
           currentImdbIdVerified={currentImdbIdVerified}
           currentIsAnime={currentIsAnime}

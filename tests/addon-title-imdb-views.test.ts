@@ -432,6 +432,9 @@ async function pickStreamInPanel(activeMeta?: typeof meta) {
       },
       "@/lib/queue": { useQueue: () => [] },
       "@/lib/download/downloads-store": { downloadsSnapshot: () => [] },
+      "@/lib/local-library/episode-playback": {
+        planSeriesEpisodePlayback: async () => ({ decision: { kind: "online" } }),
+      },
       "@/lib/local-library/playback": {
         playLocalAware: ({ playStream }: { playStream: () => void }) => playStream(),
       },
@@ -464,6 +467,7 @@ async function pickStreamInPanel(activeMeta?: typeof meta) {
   };
   h.render(props);
   find(h.render(props), "EpisodeRow")!.props.onPlay();
+  await flushPromises();
   const list = find(h.render(props), "StreamsView");
   assert.ok(list, "the panel lists the streams of that episode");
   await list.props.onPick({ url: "u2", title: "Show" });
