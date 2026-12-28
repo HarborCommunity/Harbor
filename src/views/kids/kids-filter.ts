@@ -46,3 +46,9 @@ export function onlyForChildren(metas: Meta[], genres: Record<string, number[]> 
     );
   });
 }
+
+/** What a child is offered when a film ends. Other lists than TMDB's name their genres in words, or none. */
+export function nextForChildren(metas: Meta[], genres?: Record<string, number[]>): Meta[] {
+  const out = dropUnreleased(metas);
+  return genres ? onlyForChildren(out, genres) : dropUnsafeCinemetaKids(out);
+}

@@ -12,11 +12,17 @@ const MAX_ITEMS = 18;
  *
  * An empty list means the caller should fall back to its normal behaviour
  * rather than show a card with nothing in it.
+ *
+ * `pick` chooses out of all of them, with TMDB's genre ids by title where TMDB made the list.
  */
-export async function loadMoreLikeThis(meta: Meta, tmdbKey: string | null): Promise<Meta[]> {
+export async function loadMoreLikeThis(
+  meta: Meta,
+  tmdbKey: string | null,
+  pick: (all: Meta[], genres?: Record<string, number[]>) => Meta[] = (all) => all,
+): Promise<Meta[]> {
   const kitsuId = parseKitsuId(meta.id);
   if (kitsuId != null) {
-    return (await animeRecommendations(kitsuId).catch(() => [])).slice(0, MAX_ITEMS);
+    return pick(await animeRecommendations(kitsuId).catch(() => [])).slice(0, MAX_ITEMS);
   }
   const detail = tmdbKey
     ? ((await tmdbDetails(tmdbKey, meta).catch(() => null)) ??
@@ -26,7 +32,7 @@ export async function loadMoreLikeThis(meta: Meta, tmdbKey: string | null): Prom
 
   const seen = new Set<string>([meta.id]);
   const out: Meta[] = [];
-  for (const item of [...detail.recommendations, ...detail.similar]) {
+  for (const item of pick([...detail.recommendations, ...detail.similar], detail.relatedGenres)) {
     if (!item?.id || seen.has(item.id)) continue;
     seen.add(item.id);
     out.push(item);

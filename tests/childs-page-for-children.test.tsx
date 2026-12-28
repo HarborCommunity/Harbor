@@ -9,6 +9,33 @@ import { wholePage } from "./helpers/whole-page.tsx";
 
 const { KidsDetailView } = await import("@/views/kids-detail");
 const { CollectionView } = await import("@/views/collection");
+const { useEndScreen } = await import("@/views/player/hooks/use-end-screen");
+
+const ENDING = {
+  src: {
+    url: "https://films.example/1",
+    meta: { id: "tmdb:movie:9", type: "movie", name: "Paddington" },
+  },
+  snap: { durationSec: 5_400, status: "playing" },
+  enabled: true,
+  leadSec: -1,
+  countdownSec: 0,
+  onZero: "close",
+  tmdbKey: "made-up",
+  isLive: false,
+  hideWatched: false,
+  allowLastAired: false,
+  onPlay: () => {},
+  onClose: () => {},
+} as unknown as Parameters<typeof useEndScreen>[0];
+/** What the player offers when a film ends. */
+const AfterTheFilm = () => (
+  <main>
+    {useEndScreen(ENDING)
+      .items.map(({ name }) => name)
+      .join()}
+  </main>
+);
 
 const FAMILY = 10751;
 const KIDS = 10762;
@@ -89,4 +116,28 @@ test("and on the page of a collection", async (t) => {
 test("a grown-up sees the whole collection", async (t) => {
   const all = LIST.map(({ title }) => title);
   assert.deepEqual(await shown(t, <CollectionView collectionId={5} />, false), all);
+});
+
+test("a list that names its genres in words is looked through as well", async () => {
+  const { nextForChildren } = await import("@/views/kids/kids-filter");
+  const titled = (name: string, genres?: string[]) =>
+    ({ id: name, type: "movie", name, genres }) as const;
+  const list = [
+    titled("Paddington", ["Comedy", "Family"]),
+    titled("Halloween", ["Horror"]),
+    titled("Nobody knows"),
+  ];
+  assert.deepEqual(
+    nextForChildren(list).map(({ name }) => name),
+    ["Paddington"],
+  );
+});
+
+test("when a film ends a child is offered only what is made for children", async (t) => {
+  assert.deepEqual(await shown(t, <AfterTheFilm />, true), FOR_CHILDREN);
+});
+
+test("and a grown-up everything", async (t) => {
+  const all = LIST.map(({ title }) => title);
+  assert.deepEqual(await shown(t, <AfterTheFilm />, false), all);
 });
