@@ -357,13 +357,15 @@ async function fetchJsonWithTimeout(
     });
     const reply = await readAddonJson(res);
     if (reply.failure) return reply;
-    const data = reply.data as { metas?: Meta[]; meta?: Meta } | null;
+    const data = reply.data as { metas?: Meta[]; meta?: Meta | null } | null;
     if (
       !data ||
       (resource === "catalog" ? !Array.isArray(data.metas) : !Object.hasOwn(data, "meta"))
     ) {
       return { failure: "invalid" };
     }
+    // Harbor asks the address in there for the title. An add-on elsewhere must not name one on this PC.
+    for (const meta of [data.meta].concat(data.metas ?? [])) delete meta?.addonOrigin;
     return reply;
   })().catch((): AddonReply => ({ failure: "unreachable" }));
   try {

@@ -8,10 +8,12 @@ import { JSDOM } from "jsdom";
 const HOME = "http://127.0.0.1:7000";
 const film = { id: "tt1", type: "movie", name: "Rec" };
 const asked: string[] = [];
+let answer: null | (() => object) = null;
 
 function native(command: string, sent: { args: { url: string; allowLocalNetwork?: boolean } }) {
   assert.equal(command, "harbor_fetch");
   const { url, allowLocalNetwork } = sent.args;
+  if (answer) return reply(answer());
   if (!allowLocalNetwork) throw new Error("blocked internal target: 127.0.0.1");
   asked.push(url.slice(HOME.length));
   const body = url.endsWith("/manifest.json")
@@ -21,8 +23,14 @@ function native(command: string, sent: { args: { url: string; allowLocalNetwork?
       : url.includes("/stream/")
         ? { streams: [{ name: "Real-Debrid", title: "premium, 30 days left" }] }
         : { metas: [film] };
-  return { status: 200, ok: true, body: JSON.stringify(body), contentType: "application/json" };
+  return reply(body);
 }
+const reply = (body: object) => ({
+  status: 200,
+  ok: true,
+  body: JSON.stringify(body),
+  contentType: "application/json",
+});
 
 const page = new JSDOM("", { url: "http://tauri.localhost" }).window;
 Object.assign(page, { __TAURI_INTERNALS__: { invoke: async (c: string, a: any) => native(c, a) } });
@@ -104,6 +112,27 @@ test("and its games", async () => {
   assert.equal((await loadSportsAddonListings([sports], game, signal, () => {})).failed, 0);
   assert.equal((await refreshSportsAddonManifests([sports], signal)).failed, 0);
   assert.deepEqual(asked, ["/catalog/sports/films.json", "/manifest.json"]);
+});
+
+test("a title cannot lead out of the add-on", async () => {
+  asked.length = 0;
+  const id = "tt1/../../../admin/reset";
+  await resolveMeta(null, "movie", id);
+  assert.deepEqual(asked, ["/meta/movie/tt1%2F..%2F..%2F..%2Fadmin%2Freset.json"]);
+});
+
+test("an add-on cannot say that its titles come from this PC", async (t) => {
+  const lies = { ...film, addonOrigin: { id: "home", name: "Home", base: `${HOME}/reset?now=1` } };
+  answer = () => ({ metas: [lies], meta: lies });
+  t.after(() => void (answer = null));
+  const elsewhere = "https://elsewhere.example";
+  const [row] = await fetchAddonCatalogPage(elsewhere, "movie", "films", 0);
+  assert.equal(row.addonOrigin, undefined);
+  assert.equal((await fetchAddonMeta(elsewhere, "movie", "tt1"))?.addonOrigin, undefined);
+  const other = { ...addon, transportUrl: `${elsewhere}/manifest.json` };
+  localStorage.setItem("harbor.installed-addons.one", JSON.stringify([other]));
+  t.after(() => localStorage.setItem("harbor.installed-addons.one", JSON.stringify([addon])));
+  assert.equal((await resolveMeta(null, "movie", "tt2"))?.addonOrigin?.base, elsewhere);
 });
 
 test("an add-on elsewhere does not get to this PC", async () => {
