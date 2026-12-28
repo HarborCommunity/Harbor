@@ -42,20 +42,20 @@ export function soleSuwayomiBase(): string | undefined {
   return knownBases.size === 1 ? [...knownBases][0] : undefined;
 }
 
-export function suwayomiAuthFor(url: string): string | undefined {
-  if (!url || authByBase.size === 0) return undefined;
-  // A server below the address of another does not get the other's login.
+/** The address of the server that a URL belongs to: of one below another it is the lower one. */
+export function suwayomiBaseOf(url: string): string {
   let best = "";
   for (const base of knownBases) {
     if ((url.startsWith(base + "/") || url === base) && base.length > best.length) best = base;
   }
-  return authByBase.get(best);
+  return best;
+}
+
+export function suwayomiAuthFor(url: string): string | undefined {
+  if (!url || authByBase.size === 0) return undefined;
+  return authByBase.get(suwayomiBaseOf(url));
 }
 
 export function isSuwayomiServerUrl(url: string): boolean {
-  if (!url || knownBases.size === 0) return false;
-  for (const base of knownBases) {
-    if (url.startsWith(base + "/") || url === base) return true;
-  }
-  return false;
+  return suwayomiBaseOf(url) !== "";
 }

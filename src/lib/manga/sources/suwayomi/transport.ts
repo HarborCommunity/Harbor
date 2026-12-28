@@ -1,6 +1,7 @@
 import { adultContentHidden } from "@/lib/addons-store/adult-filter";
 import type { MangaSummary } from "@/lib/manga/types";
 import {
+  describeServer,
   makeClient,
   makeServer,
   type SuwayomiClient,
@@ -27,6 +28,11 @@ export function configServer(config: ServerConfig): SuwayomiServer {
 
 export function configClient(config: ServerConfig): SuwayomiClient {
   return makeClient(configServer(config));
+}
+
+/** For trying a server out: it neither uses nor changes the login of a saved one. */
+export function trialClient(config: ServerConfig): SuwayomiClient {
+  return makeClient(describeServer(config.baseUrl, configAuth(config)));
 }
 
 const transportCache = new Map<string, Promise<Transport>>();

@@ -57,10 +57,11 @@ export function trimBase(raw: string): string {
 
 function basicHeader(user: string, pass: string): string {
   const bytes = new TextEncoder().encode(`${user}:${pass}`);
-  return `Basic ${btoa(String.fromCharCode(...bytes))}`;
+  return `Basic ${btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(""))}`;
 }
 
-export function makeServer(baseUrl: string, basicAuth?: string): SuwayomiServer {
+/** A server with the login it is given and no other. Nothing about it is remembered. */
+export function describeServer(baseUrl: string, basicAuth?: string): SuwayomiServer {
   const base = trimBase(credentialFreeBase(baseUrl));
   const written = addressLogin(baseUrl);
   let user = written?.username;
@@ -70,9 +71,14 @@ export function makeServer(baseUrl: string, basicAuth?: string): SuwayomiServer 
     user = basicAuth.slice(0, at);
     pass = basicAuth.slice(at + 1);
   }
-  const own = user || pass ? basicHeader(user ?? "", pass ?? "") : undefined;
-  registerSuwayomiAuth(base, own);
-  return { base, user, pass, authHeader: own ?? suwayomiAuthFor(base) };
+  const authHeader = user || pass ? basicHeader(user ?? "", pass ?? "") : undefined;
+  return { base, user, pass, authHeader };
+}
+
+export function makeServer(baseUrl: string, basicAuth?: string): SuwayomiServer {
+  const server = describeServer(baseUrl, basicAuth);
+  registerSuwayomiAuth(server.base, server.authHeader);
+  return { ...server, authHeader: server.authHeader ?? suwayomiAuthFor(server.base) };
 }
 
 export function imageUrl(server: SuwayomiServer, path: string): string {

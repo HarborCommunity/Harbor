@@ -28,6 +28,8 @@ const { testConnection } = await import("../src/lib/manga/sources/suwayomi/api.t
 const { configServer } = await import("../src/lib/manga/sources/suwayomi/transport.ts");
 const { activeServerId, addServer, listServers, removeServer, setActiveServer, updateServer } =
   await import("../src/views/manga/manga-sources-panel/suwayomi/servers-store.ts");
+const { activateServerSource } =
+  await import("../src/views/manga/manga-sources-panel/suwayomi/open-bridge.ts");
 
 const SERVERS = "harbor.manga.suwayomi.servers.v1";
 const SOURCES = "harbor.manga.sources.v1";
@@ -35,6 +37,7 @@ const bob = { username: "bob", password: "bobs-word" };
 
 const basic = (text: string) =>
   `Basic ${btoa(String.fromCharCode(...new TextEncoder().encode(text)))}`;
+const basicOf = ({ username, password }: typeof bob) => `Basic ${btoa(`${username}:${password}`)}`;
 const login = (address: string) => suwayomiAuthFor(`${address}/cover.jpg`);
 /** All that Harbor keeps, names included. */
 const kept = () =>
@@ -112,6 +115,22 @@ test("two servers at one address: the login of the one in use counts", () => {
   assert.ok(login(both), "one without a login takes no other's away");
 });
 
+test("opening a manga from a server without a login takes no other's away", () => {
+  saveThree();
+  setActiveServer("none");
+  const used = login(both);
+  assert.ok(used);
+  setActiveMangaSource(addMangaSource("else", "http://else.test")!.id);
+  activateServerSource(listServers().find((s) => s.id === "none")!);
+  readAgain();
+  assert.equal(login(both), used);
+  assert.deepEqual(
+    sourcesAt(both).map((s) => addressLogin(s.baseUrl)),
+    [ann],
+  );
+  assert.equal(activeMangaSourceId(), sourcesAt(both)[0].id);
+});
+
 test("the server that takes over from a removed one brings its own login", () => {
   saveThree();
   setActiveServer("bob");
@@ -151,6 +170,12 @@ test("a start gives an address the login of the server in use there", () => {
   localStorage.setItem(SERVERS, JSON.stringify([{ ...none, id: "ann", auth: ann }, typed]));
   setActiveServer("typed");
   assert.deepEqual(start(anns), ["bob"], "its login stands in the address");
+
+  const blank = { ...none, id: "blank", auth: { username: "  ", password: "" } };
+  const spaced = { ...none, id: "bob", auth: { ...bob, username: " bob " } };
+  localStorage.setItem(SERVERS, JSON.stringify([blank, spaced]));
+  setActiveServer("blank");
+  assert.deepEqual(start(), ["bob"], "spaces alone are no login");
 });
 
 test("a server that is not saved any more is not the one in use", () => {
@@ -184,6 +209,50 @@ test("a login typed into the address is kept as the server's login and goes with
   const fields = { username: "ann", password: "anns-word" };
   updateServer(server.id, { baseUrl: "http://bob:bobs-word@typed.test", auth: fields });
   assert.equal(login("http://typed.test"), basic("ann:anns-word"), "the fields come first");
+});
+
+test("what is no address is not saved as a server", () => {
+  localStorage.clear();
+  const server = addServer("fine", "http://fine.test")!;
+  const before = kept();
+  for (const typed of ["http://bad host", "http://bob:bobs-word@bad host.test", "http://[bad"]) {
+    assert.equal(addServer("", typed), null, typed);
+    assert.equal(updateServer(server.id, { baseUrl: typed }), null, typed);
+  }
+  assert.equal(kept(), before);
+});
+
+test("a new server never takes the place of one that moved away", () => {
+  localStorage.clear();
+  const first = addServer("first", "http://start.test", bob)!;
+  updateServer(first.id, { baseUrl: "http://moved-on.test" });
+  const names = () => listServers().map((s) => [s.name, s.baseUrl]);
+  const second = addServer("second", "http://start.test")!;
+  const both = [
+    ["first", "http://moved-on.test"],
+    ["second", "http://start.test"],
+  ];
+  assert.deepEqual(names(), both);
+  assert.equal(activeServerId(), second.id);
+  assert.equal(login("http://moved-on.test"), basic("bob:bobs-word"));
+  addServer("second", "http://start.test/");
+  assert.deepEqual(names(), both, "the same one again is no third");
+  updateServer(second.id, { baseUrl: "http://also-gone.test" });
+  addServer("third", "http://start.test");
+  assert.equal(new Set(listServers().map((s) => s.id)).size, 3);
+});
+
+test("a server that cannot be saved changes nothing", (t) => {
+  localStorage.clear();
+  addServer("first", "http://first.test");
+  const before = kept();
+  t.mock.method(localStorage, "setItem", () => {
+    throw new Error("full");
+  });
+  assert.equal(addServer("second", "http://second.test", bob), null);
+  t.mock.restoreAll();
+  assert.equal(kept(), before);
+  assert.equal(login("http://second.test"), undefined);
 });
 
 test("a login in the address of a server saved earlier can be removed as well", () => {
@@ -248,6 +317,11 @@ test("a login works in any script and with a password alone", () => {
   assert.equal(login("http://alone.test"), basic(":bobs-word"));
   readAgain();
   assert.equal(login("http://alone.test"), basic(":bobs-word"));
+  const colon = addServer("colon", "http://:bobs-word@colon.test")!;
+  assert.deepEqual(colon.auth, { username: "", password: "bobs-word" });
+  const long = { username: "me", password: "x".repeat(200_000) };
+  addServer("long", "http://long.test", long);
+  assert.equal(login("http://long.test"), basicOf(long));
   const percent = configServer({ baseUrl: "http://me:50%off@percent.test" });
   assert.deepEqual([percent.base, percent.authHeader], ["http://percent.test", basic("me:50%off")]);
 });
@@ -356,7 +430,7 @@ test("a changed login leaves the pages of all other servers alone", () => {
   localStorage.clear();
   const ann = { username: "ann", password: "anns-word" };
   const one = addServer("one", "http://host.test/one", bob)!;
-  const others = { two: ann, "one/below": ann, same: bob };
+  const others = { two: ann, "one/below": ann, "one/same": bob, same: bob };
   const pageOf = (name: string) => `http://host.test/${name}/api/v1/manga/1/chapter/1/page/0`;
   const sent = (auth: typeof bob) => basic(`${auth.username}:${auth.password}`);
   registerServerPageHeaders(pageOf("one"), { authorization: sent(bob) });
@@ -364,10 +438,48 @@ test("a changed login leaves the pages of all other servers alone", () => {
     addServer(name, `http://host.test/${name}`, auth);
     registerServerPageHeaders(pageOf(name), { authorization: sent(auth) });
   }
-  updateServer(one.id, { auth: null });
-  assert.equal(pageHeadersFor(pageOf("one")), undefined);
-  for (const [name, auth] of Object.entries(others))
-    assert.equal(pageHeadersFor(pageOf(name))?.authorization, sent(auth), name);
+  // No server is saved here, only its address starts like that of the first.
+  registerServerPageHeaders(pageOf("one-more"), { authorization: sent(bob) });
+  // Nor is this the server's page, since it was read without its login.
+  const plugins = "http://host.test/one/plugin/1.jpg";
+  registerServerPageHeaders(plugins, { referer: "http://plugin.test/" });
+  const changes = [
+    () => updateServer(one.id, { auth: null }),
+    () => updateServer(one.id, { auth: bob }),
+    () => removeServer(one.id),
+  ];
+  for (const [at, change] of changes.entries()) {
+    change();
+    assert.equal(pageHeadersFor(pageOf("one"))?.authorization, undefined, String(at));
+    for (const [name, auth] of Object.entries({ ...others, "one-more": bob }))
+      assert.equal(pageHeadersFor(pageOf(name))?.authorization, sent(auth), name);
+    assert.ok(pageHeadersFor(plugins));
+    if (at === 1) registerServerPageHeaders(pageOf("one"), { authorization: sent(bob) });
+  }
+});
+
+test("trying a connection neither sends nor changes the login of a saved server", async (t) => {
+  localStorage.clear();
+  addServer("tried", "http://tried.test", bob);
+  const sent: Array<string | null> = [];
+  t.mock.method(globalThis, "fetch", async (_: unknown, init?: RequestInit) => {
+    sent.push(new Headers(init?.headers).get("authorization"));
+    return new Response("Not Found", { status: 404 });
+  });
+  const trying = async (baseUrl: string, auth?: typeof bob) => {
+    sent.length = 0;
+    await testConnection({ baseUrl, auth });
+    return [...new Set(sent)];
+  };
+  assert.deepEqual(await trying("http://tried.test"), [null]);
+  const wrong = { ...bob, password: "wrong" };
+  assert.deepEqual(await trying("http://tried.test", wrong), [basic("bob:wrong")]);
+  assert.deepEqual(await trying("http://ann:anns-word@tried.test"), [basic("ann:anns-word")]);
+  assert.equal(login("http://tried.test"), basic("bob:bobs-word"));
+  const saved = configServer({ baseUrl: "http://tried.test" }).authHeader;
+  assert.equal(saved, basic("bob:bobs-word"), "all else is asked with it");
+  await trying("http://unsaved.test", bob);
+  assert.equal(isSuwayomiServerUrl("http://unsaved.test/cover.jpg"), false);
 });
 
 test("a wrong login is not taken for an address without a server", async (t) => {

@@ -11,18 +11,17 @@ import {
   clearSuwayomiAuth,
   forgetSuwayomiServer,
   suwayomiAuthFor,
+  suwayomiBaseOf,
 } from "@/lib/manga/sources/suwayomi/auth-registry";
-import {
-  addressLogin,
-  credentialFreeBase,
-  normalizeSuwayomiBase,
-} from "@/lib/manga/sources/suwayomi/base-url";
+import { credentialFreeBase, normalizeSuwayomiBase } from "@/lib/manga/sources/suwayomi/base-url";
 import {
   SUWAYOMI_SERVERS_KEY,
   chooseServer,
   linkServerSource,
   serverInUse,
   sourceMatchesServer,
+  splitLogin,
+  storedServers,
 } from "@/lib/manga/sources/suwayomi/server-link";
 import { notifySuwayomiSourcesChanged } from "@/lib/manga/sources/suwayomi/source-events";
 import { configServer } from "@/lib/manga/sources/suwayomi/transport";
@@ -43,56 +42,18 @@ function notify(): void {
   for (const l of listeners) l();
 }
 
-function cleanBase(baseUrl: string): string {
-  return normalizeSuwayomiBase(baseUrl) ?? baseUrl.trim().replace(/\/+$/, "");
-}
+const isAddress = (baseUrl: string) => normalizeSuwayomiBase(baseUrl) !== null;
 
-function isValidBase(baseUrl: string): boolean {
-  return /^https?:\/\/.+/i.test(cleanBase(baseUrl));
-}
-
-function normalizeAuth(auth?: SuwayomiAuth): SuwayomiAuth | undefined {
-  const username = auth?.username.trim() ?? "";
-  const password = auth?.password ?? "";
-  if (!username && !password) return undefined;
-  return { username, password };
-}
-
-/** A login typed into the address counts as the server's login, so it can be changed and removed. */
-function splitLogin(
-  baseUrl: string,
-  auth?: SuwayomiAuth,
-): Pick<SuwayomiServer, "baseUrl" | "auth"> {
-  const clean = cleanBase(baseUrl);
-  return { baseUrl: credentialFreeBase(clean), auth: normalizeAuth(auth) ?? addressLogin(clean) };
-}
-
-function serverId(baseUrl: string): string {
-  return `suwa-${cleanBase(baseUrl)
-    .replace(/[^a-z0-9]+/gi, "-")
-    .toLowerCase()}`.slice(0, 80);
+/** The id for an address. A server that moved keeps its id, so another one can have the first choice. */
+function serverId(address: string, list: SuwayomiServer[]): string {
+  const id = `suwa-${address.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}`.slice(0, 80);
+  const ids = [id, ...list.map((_, i) => `${id}-${i + 2}`)];
+  const holder = (wanted: string) => list.find((s) => s.id === wanted);
+  return ids.find((i) => holder(i)?.baseUrl === address) ?? ids.find((i) => !holder(i))!;
 }
 
 export function listServers(): SuwayomiServer[] {
-  try {
-    const raw = localStorage.getItem(SERVERS_KEY);
-    const arr = raw ? JSON.parse(raw) : [];
-    if (!Array.isArray(arr)) return [];
-    return arr
-      .filter((s) => s && typeof s.id === "string" && typeof s.baseUrl === "string")
-      .map((s) => ({
-        id: String(s.id),
-        name: String(s.name ?? s.baseUrl),
-        ...splitLogin(
-          s.baseUrl,
-          s.auth && typeof s.auth.username === "string"
-            ? { username: String(s.auth.username), password: String(s.auth.password ?? "") }
-            : undefined,
-        ),
-      }));
-  } catch {
-    return [];
-  }
+  return storedServers();
 }
 
 function write(list: SuwayomiServer[]): boolean {
@@ -108,7 +69,7 @@ function serversAt(address: string): SuwayomiServer[] {
 }
 
 /** Leaves an address the source and login of one server: with a login if any has one, the one in use first. */
-function settleAddress(address: string): MangaSource | null {
+export function settleAddress(address: string): MangaSource | null {
   const before = suwayomiAuthFor(address);
   const saved = serversAt(address);
   const here = [...saved.filter((s) => s.id === activeServerId()), ...saved];
@@ -126,7 +87,9 @@ function settleAddress(address: string): MangaSource | null {
     configServer(keeper);
   } else forgetSuwayomiServer(address);
   if (suwayomiAuthFor(address) !== before) {
-    if (before) forgetServerPageHeaders(address, before);
+    const isItsPage = (url: string) =>
+      url.startsWith(`${address}/`) && suwayomiBaseOf(url).length <= address.length;
+    if (before) forgetServerPageHeaders(isItsPage, before);
     notifySuwayomiSourcesChanged(address);
   }
   return src;
@@ -141,16 +104,16 @@ export function addServer(
   baseUrl: string,
   auth?: SuwayomiAuth,
 ): SuwayomiServer | null {
-  if (!isValidBase(baseUrl)) return null;
+  if (!isAddress(baseUrl)) return null;
   const typed = splitLogin(baseUrl, auth);
-  const id = serverId(typed.baseUrl);
+  const list = listServers();
+  const id = serverId(typed.baseUrl, list);
   const server: SuwayomiServer = {
     id,
     name: name.trim() || new URL(typed.baseUrl).host,
     ...typed,
   };
-  const rest = listServers().filter((s) => s.id !== id);
-  if (!write([...rest, server])) return null;
+  if (!write([...list.filter((s) => s.id !== id), server])) return null;
   chooseServer(id);
   const src = settleAddress(server.baseUrl);
   if (src) setActiveMangaSource(src.id);
@@ -165,7 +128,7 @@ export function updateServer(
   const list = listServers();
   const current = list.find((s) => s.id === id);
   if (!current) return null;
-  if (patch.baseUrl != null && !isValidBase(patch.baseUrl)) return null;
+  if (patch.baseUrl != null && !isAddress(patch.baseUrl)) return null;
   const typed = splitLogin(patch.baseUrl ?? current.baseUrl, patch.auth ?? undefined);
   const next: SuwayomiServer = {
     id: current.id,

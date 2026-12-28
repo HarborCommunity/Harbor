@@ -7,6 +7,7 @@ import {
   loadSources,
   pickTransport,
   suwayomiSourceHidden,
+  trialClient,
   visibleSuwayomiSources,
   withTransportFallback,
   type ServerConfig,
@@ -49,7 +50,7 @@ export type ProbeReason = "auth" | "not_found" | "unreachable" | "unsupported";
 export type ProbeResult = { ok: boolean; name?: string; version?: string; reason?: ProbeReason };
 
 export async function testConnection(config: ServerConfig): Promise<ProbeResult> {
-  const client = configClient(config);
+  const client = trialClient(config);
   try {
     const t = await pickTransport(client);
     if (t === "rest") {

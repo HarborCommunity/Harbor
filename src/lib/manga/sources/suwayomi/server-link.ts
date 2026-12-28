@@ -4,11 +4,22 @@ import { addressLogin, credentialFreeBase, normalizeSuwayomiBase } from "./base-
 export const SUWAYOMI_SERVERS_KEY = "harbor.manga.suwayomi.servers.v1";
 const ACTIVE_KEY = "harbor.manga.suwayomi.active.v1";
 
-export type LinkableServer = {
-  name: string;
-  baseUrl: string;
-  auth?: { username: string; password: string };
-};
+type Login = { username: string; password: string };
+
+export type LinkableServer = { name: string; baseUrl: string; auth?: Login };
+
+/** A user name counts without the spaces around it; without a name and a password there is no login. */
+export function trimLogin(auth?: Login): Login | undefined {
+  const username = auth?.username.trim() ?? "";
+  const password = auth?.password ?? "";
+  return username || password ? { username, password } : undefined;
+}
+
+/** A login typed into the address counts as the server's login, so it can be changed and removed. */
+export function splitLogin(baseUrl: string, auth?: Login): { baseUrl: string; auth?: Login } {
+  const clean = normalizeSuwayomiBase(baseUrl) ?? baseUrl.trim().replace(/\/+$/, "");
+  return { baseUrl: credentialFreeBase(clean), auth: trimLogin(auth) ?? addressLogin(clean) };
+}
 
 export function serverSourceUrl(server: LinkableServer): string {
   const base = normalizeSuwayomiBase(server.baseUrl) ?? server.baseUrl.trim().replace(/\/+$/, "");
@@ -54,21 +65,22 @@ export function chooseServer(id: string): void {
   }
 }
 
-function storedServers(): (LinkableServer & { id: string })[] {
+export function storedServers(): (LinkableServer & { id: string })[] {
   try {
     const raw = localStorage.getItem(SUWAYOMI_SERVERS_KEY);
     const arr = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(arr)) return [];
     return arr
-      .filter((s) => s && typeof s.baseUrl === "string")
+      .filter((s) => s && typeof s.id === "string" && typeof s.baseUrl === "string")
       .map((s) => ({
-        id: String(s.id ?? ""),
+        id: s.id,
         name: String(s.name ?? s.baseUrl),
-        baseUrl: String(s.baseUrl),
-        auth:
+        ...splitLogin(
+          s.baseUrl,
           s.auth && typeof s.auth.username === "string"
-            ? { username: String(s.auth.username), password: String(s.auth.password ?? "") }
-            : addressLogin(s.baseUrl),
+            ? { username: s.auth.username, password: String(s.auth.password ?? "") }
+            : undefined,
+        ),
       }));
   } catch {
     return [];

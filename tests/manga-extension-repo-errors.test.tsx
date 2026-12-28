@@ -146,12 +146,13 @@ async function openPage(t: TestContext, servers: Record<string, Server>) {
   await settle();
   const buttons = (of: ParentNode = document) => [...of.querySelectorAll("button")];
   const addressField = () => document.querySelector<HTMLInputElement>('input[inputmode="url"]');
-  const type = (address: string) =>
+  const fill = (field: Element | null, text: string) =>
     act(() => {
       const { set } = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")!;
-      set!.call(addressField(), address);
-      addressField()!.dispatchEvent(new window.Event("input", { bubbles: true }));
+      set!.call(field, text);
+      field!.dispatchEvent(new window.Event("input", { bubbles: true }));
     });
+  const type = (address: string) => fill(addressField(), address);
   const about = (address: string) =>
     buttons().filter((button) => button.getAttribute("aria-label")?.endsWith(address));
   return {
@@ -180,6 +181,7 @@ async function openPage(t: TestContext, servers: Record<string, Server>) {
       });
     },
     field: addressField,
+    fill,
     type,
     add: async (address: string, times = 1) => {
       await type(address);
@@ -535,6 +537,30 @@ test("a corrected password brings the repositories back", async (t) => {
   await page.correct("a.test", "new");
   assert.deepEqual([page.repos(), page.extensions()], [[one], [one]]);
   assert.equal(page.alerts().length, 0);
+});
+
+test("the form takes no broken address and tries the user name as it is saved", async (t) => {
+  const page = await openPage(t, { "a.test": { stores: [], password: "right" } });
+  const button = (text: string) =>
+    [...document.querySelectorAll("button")].find((part) => part.textContent!.startsWith(text))!;
+  const input = (hint: string) => document.querySelector(`input[placeholder="${hint}"]`);
+  const count = listServers().length;
+  await page.press(button("Connect a Suwayomi server"));
+  for (const typed of ["http://bad host", "http://me:word@bad host"]) {
+    await page.fill(input("http://localhost:4567"), typed);
+    for (const press of ["Test connection", "Add server"]) {
+      await page.press(button(press));
+      assert.match(document.body.textContent!, /Enter a valid http/, `${press} ${typed}`);
+    }
+    assert.equal(listServers().length, count);
+  }
+  await page.fill(input("http://localhost:4567"), "http://a.test");
+  await page.press(button("This server needs"));
+  await page.fill(input("Username"), " me ");
+  await page.fill(input("Password"), "right");
+  await page.press(button("Test connection"));
+  assert.match(document.body.textContent!, /Connected/);
+  assert.ok(!document.body.textContent!.includes("Enter a valid http"));
 });
 
 test("a server that could not be removed comes back into the list", async (t) => {
