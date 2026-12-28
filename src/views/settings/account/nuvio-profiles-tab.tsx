@@ -18,7 +18,6 @@ import { useProfiles } from "@/lib/profiles";
 import { getSecondaryPrivileges } from "@/lib/profiles/privileges";
 import { SecondaryPrivilegesCard } from "./secondary-privileges-card";
 import { StartupDefaults } from "./startup-defaults";
-import { SettingsScopeCard } from "./settings-scope-card";
 import { NuvioAuthModal } from "@/components/nuvio-auth-modal";
 import { activateNuvioAccountProvider } from "@/lib/nuvio/nuvio-auth";
 
@@ -259,7 +258,6 @@ export function NuvioProfilesTab() {
 
       {canManageStartup && <StartupDefaults />}
       {isPrimary && <SecondaryPrivilegesCard />}
-      <SettingsScopeCard />
     </Section>
   );
 }
