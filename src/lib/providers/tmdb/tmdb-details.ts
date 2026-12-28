@@ -4,7 +4,12 @@ import { get, IMG, effectiveTmdbLanguage } from "./tmdb-client";
 import type { TmdbSeason } from "./tmdb-season";
 import { tmdbBackdropUrl, tmdbPosterUrl } from "./tmdb-image-rungs";
 import { loadStoredSettings } from "@/lib/settings/load";
-import { pickLogo, fetchMovieAssets, textlessTmdbBackdrops } from "./tmdb-images";
+import {
+  fetchMovieAssets,
+  largeBannersFirst,
+  pickLogo,
+  textlessTmdbBackdrops,
+} from "./tmdb-images";
 import { imageLangParam, preferredImagePath } from "./tmdb-image-lang";
 import {
   mergeTrailerVideoGroups,
@@ -198,7 +203,12 @@ function rememberFind(key: string, value: string): void {
   }, 3000);
 }
 
-type RawImageEntry = { file_path?: string; vote_average?: number };
+type RawImageEntry = {
+  file_path?: string;
+  vote_average?: number;
+  width?: number;
+  height?: number;
+};
 
 const byVotes = <T extends RawImageEntry>(entries: T[] | undefined): T[] =>
   [...(entries ?? [])].sort((a, b) => (b.vote_average ?? 0) - (a.vote_average ?? 0));
@@ -221,7 +231,7 @@ function urlsInOrder(entries: RawImageEntry[], size: string, max: number): strin
 function buildGallery(images: any, heroLogo: string | undefined): GalleryImages {
   const logos = urlsFromImages(images?.logos, "w500", 12).filter((u) => u !== heroLogo);
   return {
-    backdrops: urlsFromImages(images?.backdrops, "w780", 24),
+    backdrops: urlsInOrder(largeBannersFirst(byVotes(images?.backdrops)), "w780", 24),
     posters: urlsFromImages(images?.posters, "w342", 24),
     logos,
   };

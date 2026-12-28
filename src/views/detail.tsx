@@ -1777,7 +1777,7 @@ function DetailContent({
           enrichedBg ??
           animeArt?.bg)
         : firstTextlessBackdrop
-          ? // The banner that is on the page already stays, unless it has words on it.
+          ? // Of those without words the one that is on the page already stays.
             (cardBannerAmong(stableBackdrop, textlessBackdrops ?? []) ??
             detail?.backdrop ??
             firstTextlessBackdrop)
@@ -1795,6 +1795,7 @@ function DetailContent({
     }
     return pool;
   }, [primaryBackdrop, backdrops, textlessBackdrops, settings.heroFullQuality]);
+  const chosenBackdrop = !!(pinnedBackdrop || sourceText.backdrop || seasonArt?.background);
   const reducedMotion = useReducedMotion();
   const carouselOn =
     settings.heroBackdropCarousel && !pinnedBackdrop && backdropPool.length >= 2 && !reducedMotion;
@@ -2970,10 +2971,9 @@ function DetailContent({
               fallbacks={backdropPool}
               fullQuality={settings.heroFullQuality}
               keepFirstOf={
-                isAnime || pinnedBackdrop || sourceText.backdrop || seasonArt?.background
-                  ? undefined
-                  : meta.id
+                isAnime || prioritizeMetadataAddons || chosenBackdrop ? undefined : meta.id
               }
+              asked={chosenBackdrop}
               cycling={carouselOn}
             />
           ) : (

@@ -351,6 +351,7 @@ test("a mapped anime TV id skips the search and keeps the original image languag
     },
     "./tmdb-images": {
       pickLogo: (logos) => logos[0]?.file_path,
+      largeBannersFirst: (backdrops) => backdrops,
       textlessTmdbBackdrops: (backdrops) => backdrops.filter((b) => !b.iso_639_1),
     },
     "./tmdb-image-lang": {

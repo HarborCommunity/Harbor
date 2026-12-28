@@ -4,7 +4,7 @@ import { JSDOM } from "jsdom";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { cardBannerAmong } from "../src/lib/hero-art-quality.ts";
-import { textlessTmdbBackdrops } from "../src/lib/providers/tmdb/tmdb-images.ts";
+import { largeBannersFirst, textlessTmdbBackdrops } from "../src/lib/providers/tmdb/tmdb-images.ts";
 
 const dom = new JSDOM("<main></main>", { url: "http://localhost/" });
 Object.assign(globalThis, {
@@ -33,10 +33,21 @@ async function banner(card: string, title?: string) {
     [...main.querySelectorAll<HTMLImageElement>("img:not(.blur-2xl)")].find((img) =>
       img.src.includes(part),
     );
-  const show = async (url: string, fallbacks: string[] = [], keepFirstOf?: string) => {
+  const show = async (
+    url: string,
+    fallbacks: string[] = [],
+    keepFirstOf?: string,
+    asked?: boolean,
+  ) => {
     await act(async () =>
       root.render(
-        <HeroBackdrop url={url} fallbacks={fallbacks} keepFirstOf={keepFirstOf} fullQuality />,
+        <HeroBackdrop
+          url={url}
+          fallbacks={fallbacks}
+          keepFirstOf={keepFirstOf}
+          asked={asked}
+          fullQuality
+        />,
       ),
     );
     look();
@@ -100,6 +111,36 @@ test("a good banner stays when TMDB answers late, and goes when somebody picks a
   await page.show(tmdb("late"), [tmdb("late")], "one");
   await page.load("w1280/late", SMALL);
   assert.deepEqual(page.seen, ["early", "picked", "late"], "taking the pick back works as well");
+  await page.close();
+});
+
+test("a banner found too small stays away, also when its quick copy comes after", async () => {
+  const page = await banner(other("solid"));
+  await page.load("solid", LARGE);
+  await page.show(tmdb("poor"), [tmdb("poor")]);
+  await page.load("original/poor", SMALL);
+  await page.load("w1280/poor", SMALL);
+  assert.deepEqual(page.seen, ["solid"]);
+  await page.close();
+});
+
+test("a banner that somebody picked is shown, also a small one", async () => {
+  const page = await banner(other("before"), "one");
+  await page.load("before", LARGE);
+  await page.show(other("wanted"), [other("wanted")], undefined, true);
+  await page.load("wanted", SMALL);
+  assert.deepEqual(page.seen, ["before", "wanted"]);
+  await page.close();
+});
+
+test("the first banner still gets sharp when the one offered instead cannot be had", async () => {
+  const page = await banner(tmdb("stays"));
+  await page.load("w1280/stays", SMALL);
+  await page.show(tmdb("nowhere"), [tmdb("nowhere")]);
+  await page.refuse("original/nowhere");
+  await page.load("original/stays", LARGE);
+  assert.ok(page.visible("original/stays"));
+  assert.deepEqual(page.seen, ["stays"]);
   await page.close();
 });
 
@@ -179,6 +220,16 @@ test("TMDB's own sizes decide which banner comes first", () => {
   assert.deepEqual(order(), ["/large.jpg", "/unknown.jpg", "/usual.jpg", "/tiny.jpg"]);
   assert.deepEqual(order("/usual.jpg"), ["/usual.jpg", "/large.jpg", "/unknown.jpg", "/tiny.jpg"]);
   assert.equal(order("/tiny.jpg")[0], "/large.jpg", "a small one is not put first");
+});
+
+test("where every banner has words on it the small ones come last, too", () => {
+  const offered = [
+    { file_path: "/tiny.jpg", width: 1280, height: 720 },
+    { file_path: "/large.jpg", width: 3840, height: 2160 },
+    { file_path: "/unknown.jpg" },
+  ];
+  const order = largeBannersFirst(offered).map((e) => e.file_path);
+  assert.deepEqual(order, ["/large.jpg", "/unknown.jpg", "/tiny.jpg"]);
 });
 
 test("the banner of the card is kept when TMDB offers it without words", () => {
