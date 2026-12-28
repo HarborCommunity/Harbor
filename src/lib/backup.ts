@@ -350,7 +350,8 @@ type Stored = Record<string, unknown>;
 
 /** A whole address with a login in it. Subsonic and Plex have their own names for theirs. */
 const isLoginUrl = (text: string) =>
-  /^[a-z][a-z0-9+.-]*:\/\/\S+$/i.test(text) &&
+  // Only the login may have spaces in it.
+  /^[a-z][a-z0-9+.-]*:\/\/(?:[^/?#:]*:[^/?#]*@)?\S+$/i.test(text) &&
   (isSecretUrl(text) || /\/rest\/[^?]*\?(?:.*&)?u=/i.test(text) || /[?&]x-plex-token=/i.test(text));
 
 /** RPDB has the key in the path. The poster that Harbor shows without RPDB takes its place. */

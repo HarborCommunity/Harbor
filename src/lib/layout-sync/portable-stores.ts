@@ -61,7 +61,8 @@ function hasMangaLogin(address: string): boolean {
     .flatMap((key) => array(readJson<unknown>(key, [])).map(object))
     .some(({ baseUrl, auth }) => {
       const saved = String(baseUrl);
-      return credentialFreeBase(saved) === address && !!(auth || addressLogin(saved));
+      const same = credentialFreeBase(saved) === credentialFreeBase(address);
+      return same && !!(auth || addressLogin(saved));
     });
 }
 
