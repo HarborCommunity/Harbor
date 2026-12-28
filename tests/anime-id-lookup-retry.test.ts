@@ -107,3 +107,9 @@ test("an answer that is no list counts as a failure", async (t) => {
   const service = flaky(json({ message: "Validation error" }));
   assert.equal((await lookup(service)([1])).size, 0);
 });
+
+test("an id is asked for again after a month", async (t) => {
+  const month = 30 * 24 * 60 * 60 * 1000;
+  browser(t, { "harbor.armcache": { 1: { kitsu: 5, t: Date.now() - month - 1 } } });
+  assert.equal((await lookup(knows({ 1: 7 }))([1])).get(1), 7);
+});
