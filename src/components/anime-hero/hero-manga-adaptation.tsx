@@ -2,11 +2,13 @@ import { useEffect, useState } from "react";
 import type { Meta } from "@/lib/cinemeta";
 import { useT } from "@/lib/i18n";
 import { resolveAnimeSourceReading, type AnimeReadingSource } from "@/lib/manga/anime-adaptation";
+import { useMangaLookup } from "@/lib/manga/use-manga-lookup";
 import { useView } from "@/lib/view";
 
 export function HeroMangaAdaptation({ meta }: { meta: Meta }) {
   const t = useT();
   const { openEBook, openManga } = useView();
+  const { looking, look } = useMangaLookup();
   const [source, setSource] = useState<AnimeReadingSource | null>(null);
 
   useEffect(() => {
@@ -32,9 +34,7 @@ export function HeroMangaAdaptation({ meta }: { meta: Meta }) {
       openEBook(ebook?.id ?? `anilist:${node.anilistId}`);
       return;
     }
-    const { searchManga } = await import("@/lib/manga/api");
-    const found = (await searchManga(node.title, 0).catch(() => []))[0];
-    openManga(found?.id);
+    await look(node.title, (found) => openManga(found?.id));
   };
 
   return (
@@ -53,7 +53,9 @@ export function HeroMangaAdaptation({ meta }: { meta: Meta }) {
       )}
       <div className="flex min-w-0 flex-col items-start">
         <span className="text-[9.5px] font-semibold uppercase tracking-[0.13em] text-accent drop-shadow-[0_1px_6px_rgba(0,0,0,0.8)]">
-          {t(kind === "ebook" ? "Read the eBook" : "Read the Manga")}
+          {looking === node.title
+            ? t("Searching…")
+            : t(kind === "ebook" ? "Read the eBook" : "Read the Manga")}
         </span>
         <span className="max-w-[168px] truncate text-[12.5px] font-medium text-ink drop-shadow-[0_1px_6px_rgba(0,0,0,0.85)]">
           {node.title}

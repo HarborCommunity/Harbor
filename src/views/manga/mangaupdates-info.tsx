@@ -5,7 +5,8 @@ import mangaUpdatesLogo from "@/assets/mangaupdates.png";
 import { ChevronDown, ExternalLink, Loader2, Star } from "lucide-react";
 import { t, useT } from "@/lib/i18n";
 import { voteLabel } from "@/lib/rating-with-votes";
-import { searchManga, type MangaSummary } from "@/lib/manga/api";
+import type { MangaSummary } from "@/lib/manga/api";
+import { useMangaLookup } from "@/lib/manga/use-manga-lookup";
 import {
   mangaUpdatesFor,
   type MangaUpdatesInfo,
@@ -173,23 +174,16 @@ function SeriesLink({
   item: MangaUpdatesRelated;
   onOpenManga: (id: string) => void;
 }) {
-  const [busy, setBusy] = useState(false);
+  const { looking, look } = useMangaLookup();
+  const busy = looking !== null;
   const [missing, setMissing] = useState(false);
   const t = useT();
 
-  const open = async () => {
-    if (busy) return;
-    setBusy(true);
-    try {
-      const found = (await searchManga(item.title, 0))[0];
+  const open = () =>
+    look(item.title, (found) => {
       if (found) onOpenManga(found.id);
       else setMissing(true);
-    } catch {
-      setMissing(true);
-    } finally {
-      setBusy(false);
-    }
-  };
+    });
 
   const meta = missing ? t("Not on this source") : item.relation;
   const inner = (

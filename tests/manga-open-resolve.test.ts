@@ -49,6 +49,7 @@ function load(mocks: Mocks) {
         },
       };
     }
+    if (id === "@/lib/manga/search-relevance") return {};
     if (id === "@/lib/manga/title") return titleModule;
     if (id === "@/lib/manga/types") return {};
     throw new Error(`Unexpected dependency: ${id}`);

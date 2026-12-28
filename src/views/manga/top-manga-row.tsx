@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Award, Loader2 } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { Poster } from "@/components/poster";
-import { searchManga, type MangaSummary } from "@/lib/manga/api";
+import type { MangaSummary } from "@/lib/manga/api";
+import { useMangaLookup } from "@/lib/manga/use-manga-lookup";
 import type { MangaCollection } from "@/lib/manga/collections";
 import { hasAnyMangaSource } from "@/lib/manga/sources";
 
@@ -21,26 +22,19 @@ export function TopMangaRow({
   rank: number;
   onOpenManga: (id: string) => void;
 }) {
-  const [busy, setBusy] = useState(false);
+  const { looking, look } = useMangaLookup();
+  const busy = looking !== null;
   const [missing, setMissing] = useState(false);
   const t = useT();
 
   const award = collection.award === true;
   const why = award ? t("{honor} winner", { honor: honorFor(collection) }) : t(collection.badge);
 
-  const open = async () => {
-    if (busy || missing) return;
-    setBusy(true);
-    try {
-      const found = (await searchManga(item.title, 0))[0];
+  const open = () =>
+    look(item.title, (found) => {
       if (found) onOpenManga(found.id);
       else setMissing(true);
-    } catch {
-      setMissing(true);
-    } finally {
-      setBusy(false);
-    }
-  };
+    });
 
   const inner = (
     <>

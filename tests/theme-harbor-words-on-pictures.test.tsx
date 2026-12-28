@@ -37,6 +37,7 @@ const everywhere = {
     useViewActions: () => ({ openMeta: noop, openManga: noop, openPicker: noop }),
     useHomeTrailerAllowed: () => false,
   },
+  "@/lib/manga/use-manga-lookup": { useMangaLookup: () => ({ looking: null, look: noop }) },
   "./anime-hero/slide-window": slideWindow,
   "./catalog/catalog-faces": { FeedFaces: createContext(null) },
   "@/lib/visibility": { observe: () => noop, usePageVisible: () => false },
