@@ -44,6 +44,8 @@ export type CwCard = {
   episode?: number;
   videoId?: string;
   progress: number;
+  positionMs: number;
+  durationMs: number;
   at: number;
   cwMembers?: LibraryItem[];
   altIds?: string[];
@@ -119,6 +121,8 @@ function toCard(i: LibraryItem): CwCard {
     episode: ep?.episode,
     videoId: i.state?.video_id,
     progress: duration > 0 ? Math.min(1, offset / duration) : 0,
+    positionMs: offset,
+    durationMs: duration,
     at: watchedAt(i),
     cwMembers: i.cwMembers,
     altIds: i.altIds,

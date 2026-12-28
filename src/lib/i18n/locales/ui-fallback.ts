@@ -4201,6 +4201,9 @@ const uiFallback: Record<string, string> = {
   "Fit the poster": "Fit the poster",
   "Keep the whole poster inside a square with empty sides, so Discord does not crop it. Uses the public wsrv.nl image resizer.":
     "Keep the whole poster inside a square with empty sides, so Discord does not crop it. Uses the public wsrv.nl image resizer.",
+  "Continue where you left off": "Continue where you left off",
+  "Continue watching": "Continue watching",
+  "Disappears in {n} sec": "Disappears in {n} sec",
 };
 
 export default uiFallback;

@@ -213,6 +213,24 @@ pub fn clear_session_playback_cache() {
     }
 }
 
+/// Drops the Linux OS page cache so RAM is freed after playback or app exit. Requires passwordless sudo for harbor-drop-caches.
+pub fn drop_os_page_cache() {
+    #[cfg(target_os = "linux")]
+    {
+        std::thread::spawn(|| {
+            let _ = std::process::Command::new("sudo")
+                .args(["-n", "/usr/local/bin/harbor-drop-caches"])
+                .status();
+        });
+    }
+}
+
+#[tauri::command]
+pub fn drop_os_page_cache_cmd() -> Result<(), String> {
+    drop_os_page_cache();
+    Ok(())
+}
+
 fn clear_playback_disk_cache_at(default_base: &Path, dir: Option<&str>) -> Result<(), String> {
     let target = playback_cache_dir(default_base, dir)?;
     match std::fs::remove_dir_all(&target) {

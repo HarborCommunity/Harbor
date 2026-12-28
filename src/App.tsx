@@ -118,6 +118,7 @@ import { WebhookLoopMount } from "@/components/webhook-loop-mount";
 import { ListToastHost } from "@/components/lists/list-toast";
 import { DiagnosticsConsentHost } from "@/components/diagnostics/diagnostics-consent-host";
 import { AnnouncementGlobal } from "@/components/announcement-global";
+import { ContinuePrompt } from "@/components/continue-prompt";
 import { TogetherChatToast } from "@/components/together-chat-toast";
 import { TogetherCursors } from "@/components/together-cursors";
 import { TogetherHostLeavingPrompt } from "@/components/together-host-leaving-prompt";
@@ -802,6 +803,7 @@ export function App({ onReady }: { onReady?: () => void }) {
                                                     </Profiled>
                                                     <PageContextNavigationDialogs />
                                                     <AnnouncementGlobal />
+                                                    {!isRemoteRoute() && <ContinuePrompt />}
                                                     <WatchLocalModal />
                                                     <LocalEpisodesModal />
                                                     <LocalVersionsModal />

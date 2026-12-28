@@ -606,6 +606,7 @@ export type Settings = {
   uiGraphicsBackend: "auto" | "d3d11" | "opengl" | "vulkan" | "software";
   mpvForceYuv420p: boolean;
   mpvBufferBoost: boolean;
+  mpvBufferSpeed: boolean;
   mpvBufferSize: BufferSizeId;
   mpvDownmixStereo: boolean;
   volumeBoostMax: number;
