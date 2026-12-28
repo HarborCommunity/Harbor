@@ -190,7 +190,8 @@ export async function findImdbByTitle(
   name: string,
   releaseInfo: string | undefined,
 ): Promise<string | null> {
-  if (addonOnlyMetadata() || !name?.trim()) return null;
+  // An addon can send a number as the name, which has no trim().
+  if (addonOnlyMetadata() || typeof name !== "string" || !name.trim()) return null;
   const key = JSON.stringify([type, nameKey(name), yearOf(releaseInfo)]);
   const known = lruGet(found, key);
   if (known) return known;

@@ -325,6 +325,14 @@ test("a title without a name is not searched for", async () => {
   assert.deepEqual(s.urls, []);
 });
 
+test("a name that is no text gives no id instead of an error the picker waits on", async () => {
+  const s = titleSearch(async () => ({ ok: true, json: async () => ({ metas }) }));
+  for (const name of [1917, true, [], {}]) {
+    assert.equal(await s.find("movie", name as unknown as string, "2019"), null);
+  }
+  assert.deepEqual(s.urls, []);
+});
+
 test("views that open together share one search", async () => {
   const open: Array<(response: unknown) => void> = [];
   const s = titleSearch(() => new Promise((resolve) => open.push(resolve)));
