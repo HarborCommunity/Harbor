@@ -89,8 +89,7 @@ test("a hidden Content Advisory on a TMDB title can be shown, with no IMDb reque
         return imdbAnswer;
       },
     },
-    "@/lib/streams/title-imdb-lookup": {},
-    "./picker-utils": { cinemetaImdbFallback: async () => null },
+    "@/lib/streams/title-imdb-lookup": { findImdbByTitle: async () => null },
   }).useImdbId;
 
   const useParentsGuide = load("src/views/detail/use-parents-guide.ts", {

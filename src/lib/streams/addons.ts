@@ -173,7 +173,7 @@ export async function fetchAddonStreams(
     if (failures.some((f) => f.id === addonId)) return;
     failures.push({ id: addonId, name, code });
   };
-  // An addon asked with two ids only failed when neither brought streams; it may not know one of them.
+  // Asked with two ids, an addon failed when neither brought streams, unless one is just unknown to it (404).
   const resultsOf = (addon: Addon, asked: number) => {
     const key = addonIssueKey(addon.transportUrl);
     let open = asked;
@@ -185,7 +185,7 @@ export async function fetchAddonStreams(
       brought ||= streams.length > 0;
       if (!failure) answered = true;
       else if (!failed || failed.code === "http:404") failed = { name, code: failure };
-      if (open > 0 && !brought) return;
+      if (!brought && (open > 0 || signal.aborted)) return;
       const issue = brought || (answered && failed?.code === "http:404") ? undefined : failed;
       recordAddonResult(key, "stream", issue?.code);
       if (issue) noteFailure(addon.manifest.id, issue.name, issue.code);

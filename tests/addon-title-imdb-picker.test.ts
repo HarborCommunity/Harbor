@@ -1,10 +1,11 @@
 // @ts-expect-error Node test types are intentionally outside the browser-only tsconfig.
 import assert from "node:assert/strict";
 // @ts-expect-error Node test types are intentionally outside the browser-only tsconfig.
-import test from "node:test";
+import test, { type TestContext } from "node:test";
 import "./_localstorage-stub.ts";
 import * as idPrefixes from "../src/lib/addon-id-prefixes.ts";
 import { addonIssueKey, addonIssues, recordAddonResult } from "../src/lib/addon-issues.ts";
+import * as adultFilter from "../src/lib/addons-store/adult-filter.ts";
 import * as addonsModule from "../src/lib/addons.ts";
 import type { Addon } from "../src/lib/addons.ts";
 import * as cache from "../src/lib/cache.ts";
@@ -12,6 +13,7 @@ import * as cinemeta from "../src/lib/cinemeta.ts";
 import type { Meta } from "../src/lib/cinemeta.ts";
 import * as metadataPolicy from "../src/lib/metadata-policy.ts";
 import * as pickerCache from "../src/lib/picker-cache.ts";
+import * as failures from "../src/lib/recent-failures.ts";
 import { DEFAULT } from "../src/lib/settings/defaults.ts";
 import * as addonDetect from "../src/lib/streams/addon-detect.ts";
 import { fetchAddonStreams } from "../src/lib/streams/addons.ts";
@@ -72,7 +74,6 @@ function imdbHook() {
         return new Promise<string | null>((resolve) => open.push(resolve));
       },
     },
-    "./picker-utils": { cinemetaImdbFallback: async () => null },
   });
   return {
     asked,
@@ -163,6 +164,16 @@ test("an IMDb title resolves to itself at once", () => {
   assert.deepEqual(h.asked, []);
 });
 
+test("a title without a known IMDb id goes by the same name search", async () => {
+  const h = imdbHook();
+  const film: Meta = { id: "tmdb:movie:1", type: "movie", name: "Dune", releaseInfo: "2021" };
+  h.render(film);
+  await flushPromises();
+  assert.deepEqual(h.asked, [["movie", "Dune", "2021"]]);
+  await h.answer("tt1160419");
+  assert.deepEqual(h.render(film), matched("tt1160419"));
+});
+
 test("stream ids stay unset while the lookup is open", async () => {
   const built: unknown[] = [];
   const h = hookHarness("src/views/play-picker/use-stream-ids.ts", "useStreamIds", {
@@ -191,6 +202,7 @@ test("stream ids stay unset while the lookup is open", async () => {
 /** The real title search over a scripted network. */
 function titleSearch(reply: (url: string) => Promise<unknown>) {
   const urls: string[] = [];
+  const signals: unknown[] = [];
   const timers = new Map<number, { ms: number; run: () => void }>();
   let timerId = 0;
   const h = hookHarness(
@@ -198,12 +210,15 @@ function titleSearch(reply: (url: string) => Promise<unknown>) {
     "findImdbByTitle",
     {
       "@/lib/addon-id-prefixes": idPrefixes,
+      "@/lib/addons-store/adult-filter": adultFilter,
       "@/lib/cache": cache,
       "@/lib/cinemeta": cinemeta,
       "@/lib/metadata-policy": metadataPolicy,
+      "@/lib/recent-failures": failures,
       "@/lib/safe-fetch": {
-        safeFetch: (url: string) => {
+        safeFetch: (url: string, init?: RequestInit) => {
           urls.push(url);
+          signals.push(init?.signal);
           return reply(url);
         },
       },
@@ -218,7 +233,7 @@ function titleSearch(reply: (url: string) => Promise<unknown>) {
   );
   const find = (type: string, name: string | undefined, year: string): Promise<string | null> =>
     h.render(type, name, year);
-  return { find, urls, timers };
+  return { find, urls, signals, timers };
 }
 
 const metas = [{ id: "tt7631058", name: RINGS, releaseInfo: "2022-" }];
@@ -255,6 +270,44 @@ test("a title without a name is not searched for", async () => {
   const s = titleSearch(async () => ({ ok: true, json: async () => ({ metas }) }));
   assert.equal(await s.find("series", undefined, "2022"), null);
   assert.equal(await s.find("series", " ", "2022"), null);
+  assert.deepEqual(s.urls, []);
+});
+
+test("views that open together share one search", async () => {
+  const open: Array<(response: unknown) => void> = [];
+  const s = titleSearch(() => new Promise((resolve) => open.push(resolve)));
+  const both = [s.find("series", RINGS, "2022"), s.find("series", RINGS, "2022")];
+  for (const reply of open) reply({ ok: true, json: async () => ({ metas }) });
+  assert.deepEqual(await Promise.all(both), ["tt7631058", "tt7631058"]);
+  assert.equal(s.urls.length, 1);
+});
+
+test("a search that never ends is stopped, so a later one can start", async () => {
+  const s = titleSearch(() => new Promise(() => {}));
+  void s.find("series", RINGS, "2022");
+  assert.ok(s.signals[0] instanceof AbortSignal);
+});
+
+test("a title Cinemeta does not know is not asked for again at once", async (t: TestContext) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1_000_000 });
+  const known: unknown[] = [];
+  const s = titleSearch(async () => ({ ok: true, json: async () => ({ metas: known }) }));
+  assert.equal(await s.find("series", RINGS, "2022"), null);
+  assert.equal(await s.find("series", RINGS, "2022"), null);
+  assert.equal(s.urls.length, 1);
+  known.push(...metas);
+  t.mock.timers.tick(61_000);
+  assert.equal(await s.find("series", RINGS, "2022"), "tt7631058");
+});
+
+test("no title is searched for while only addons may give metadata", async () => {
+  const s = titleSearch(async () => ({ ok: true, json: async () => ({ metas }) }));
+  localStorage.setItem("harbor.settings", JSON.stringify({ addonOnlyMetadata: true }));
+  try {
+    assert.equal(await s.find("series", RINGS, "2022"), null);
+  } finally {
+    localStorage.removeItem("harbor.settings");
+  }
   assert.deepEqual(s.urls, []);
 });
 
@@ -531,6 +584,33 @@ test("a cancelled search says nothing about the addon it was asking", async () =
   }
 });
 
+test("a failure that arrives together with the cancelling is not held against the addon", async () => {
+  const late = { ...anyId, transportUrl: "https://late.example/manifest.json" } as Addon;
+  const original = globalThis.fetch;
+  const failWith = async (cancel: boolean) => {
+    let cancelled = false;
+    const { signal } = new AbortController();
+    // Cancelled after the answer was taken, so nothing rejects any more.
+    Object.defineProperty(signal, "aborted", { get: () => cancelled });
+    globalThis.fetch = (async () => {
+      cancelled = cancel;
+      return new Response("", { status: 500 });
+    }) as typeof fetch;
+    let failures: unknown;
+    const request = { type: "series", ids: ["tt7631058:1:3"] };
+    await fetchAddonStreams([late], request, signal, undefined, (progress) => {
+      failures = progress.failures;
+    });
+    return [failures, addonIssues(addonIssueKey(late.transportUrl))?.stream];
+  };
+  try {
+    assert.deepEqual(await failWith(true), [undefined, undefined]);
+    assert.equal((await failWith(false))[1], "http:500");
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
 test("an addon that writes its id prefix as text does not stop the search of the others", async () => {
   const text = {
     manifest: { ...anyId.manifest, id: "text", idPrefixes: "mx:" },
@@ -568,6 +648,8 @@ test("an addon that writes its id prefix as text does not stop the search of the
 });
 
 test("an addon asked with both ids tries the title's other ids only once", async () => {
+  // An address of its own, since a search cancelled just before can still be joined.
+  const addon = { ...anyId, transportUrl: "https://once.example/manifest.json" } as Addon;
   const other = `${rings.id}:1:3`;
   const original = globalThis.fetch;
   const urls: string[] = [];
@@ -583,7 +665,7 @@ test("an addon asked with both ids tries the title's other ids only once", async
   try {
     const request = { type: "series", ids: ["vid:1", other, "tt7631058:1:3"], imdbByTitle: true };
     await fetchAddonStreams(
-      [anyId],
+      [addon],
       request,
       new AbortController().signal,
       undefined,
@@ -596,6 +678,6 @@ test("an addon asked with both ids tries the title's other ids only once", async
   }
   assert.deepEqual(
     urls.filter((url) => url.includes(other)),
-    [`https://any.example/stream/series/${other}.json`],
+    [`https://once.example/stream/series/${other}.json`],
   );
 });

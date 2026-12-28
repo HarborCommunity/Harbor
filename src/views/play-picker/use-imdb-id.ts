@@ -5,7 +5,6 @@ import { animeKitsuMeta } from "@/lib/providers/anime-kitsu-addon";
 import { externalToKitsu, kitsuToImdb } from "@/lib/providers/anime-mapping";
 import { tmdbImdbId } from "@/lib/providers/tmdb";
 import { findImdbByTitle, titleLookupNeeded } from "@/lib/streams/title-imdb-lookup";
-import { cinemetaImdbFallback } from "./picker-utils";
 
 /** `pending` is true while a title no addon can stream by its own id is being looked up by name. */
 export type ResolvedImdb = {
@@ -102,12 +101,9 @@ export function useImdbId(
           return;
         }
       }
-      const fallback = await cinemetaImdbFallback(
-        meta.name,
-        narrowMediaType(meta.type),
-        meta.releaseInfo,
-      ).catch(() => null);
-      set(fallback ? { id: fallback, verified: false } : NOT_FOUND);
+      const type = narrowMediaType(meta.type);
+      const id = await findImdbByTitle(type, meta.name, meta.releaseInfo);
+      set(id ? { id, verified: false } : NOT_FOUND);
     })();
     return () => {
       cancelled = true;

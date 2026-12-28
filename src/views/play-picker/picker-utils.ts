@@ -6,9 +6,7 @@ import {
   sourceBadge,
   type BadgeKind,
 } from "@/components/format-badge";
-import { safeFetch } from "@/lib/safe-fetch";
 import type { Meta } from "@/lib/cinemeta";
-import { addonOnlyMetadata } from "@/lib/metadata-policy";
 import type { Rejection } from "@/lib/streams/trust";
 import type { Addon } from "@/lib/addons";
 import type { DebridSlug, ScoredStream, Stream, Tier } from "@/lib/streams/types";
@@ -16,35 +14,6 @@ import { hasCachedMarker, hasUncachedMarker } from "@/lib/streams/cached";
 import type { PlayEpisode } from "@/lib/view";
 import { parseKitsuId } from "@/lib/providers/kitsu";
 import { splitFranchiseDisplaySeason } from "@/lib/streams/anime-identity-core";
-
-export async function cinemetaImdbFallback(
-  name: string,
-  type: "movie" | "series",
-  releaseInfo?: string,
-): Promise<string | null> {
-  if (addonOnlyMetadata() || !name) return null;
-  const targetYear = releaseInfo ? parseInt(releaseInfo, 10) : null;
-  const url = `https://v3-cinemeta.strem.io/catalog/${type}/top/search=${encodeURIComponent(name)}.json`;
-  try {
-    const res = await safeFetch(url);
-    if (!res.ok) return null;
-    const data = (await res.json()) as {
-      metas?: Array<{ id: string; name: string; releaseInfo?: string }>;
-    };
-    const metas = Array.isArray(data?.metas) ? data.metas : [];
-    const wantNorm = name.trim().toLowerCase();
-    for (const m of metas) {
-      if (!m.id?.startsWith("tt")) continue;
-      if ((m.name ?? "").trim().toLowerCase() !== wantNorm) continue;
-      const entryYear = m.releaseInfo ? parseInt(m.releaseInfo, 10) : null;
-      if (targetYear != null && entryYear != null && Math.abs(entryYear - targetYear) > 1) continue;
-      return m.id;
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
 
 export function contributorLabel(s: ScoredStream): string {
   const contribs = s.contributors;

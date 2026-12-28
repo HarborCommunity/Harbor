@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import "./_localstorage-stub.ts";
 import type { Addon } from "../src/lib/addons.ts";
+import { setActiveAdultFilter } from "../src/lib/addons-store/adult-filter.ts";
 import type { Meta } from "../src/lib/cinemeta.ts";
 import { pickImdbByTitle, titleLookupNeeded } from "../src/lib/streams/title-imdb-lookup.ts";
 
@@ -68,6 +69,54 @@ test("a stream entry without prefixes goes by the ones of its addon", () => {
   assert.equal(titleLookupNeeded(title(), [inherits]), false);
 });
 
+test("a stream entry with an empty list of prefixes goes by the ones of its addon", () => {
+  const entry = { name: "stream", types: ["series"], idPrefixes: [] };
+  const own = addon("own", { resources: [entry], types: ["series"], idPrefixes: ["mx:"] });
+  assert.equal(titleLookupNeeded(title(), [own]), false);
+  const other = addon("other", { resources: [entry], types: ["series"], idPrefixes: ["tt"] });
+  assert.equal(titleLookupNeeded(title(), [other]), true);
+});
+
+test("an addon that streams the title's ids only for the other kind does not hold it back", () => {
+  const film = title({ type: "movie" });
+  assert.equal(titleLookupNeeded(film, [imdbStreams, ownStreams]), true);
+  assert.equal(titleLookupNeeded(title(), [imdbStreams, ownStreams]), false);
+  const named = addon("named", { resources: ["stream"], types: ["series"], idPrefixes: ["mx:"] });
+  assert.equal(titleLookupNeeded(film, [named]), true);
+  const origin = { id: "mx-streams", name: "MX" };
+  assert.equal(
+    titleLookupNeeded(title({ type: "movie", addonOrigin: origin }), [ownStreams]),
+    true,
+  );
+  const films = addon("films", { resources: ["stream"], types: ["movie"], idPrefixes: ["mx:"] });
+  assert.equal(titleLookupNeeded(title(), [films]), true);
+  assert.equal(titleLookupNeeded(film, [films]), false);
+});
+
+test("an addon with a type of its own still counts, since a saved title loses that type", () => {
+  for (const types of [["sport"], ["series", "sport"], "sport", [], undefined]) {
+    const own = addon("own", { resources: [{ name: "stream", types, idPrefixes: ["mx:"] }] });
+    assert.equal(titleLookupNeeded(title({ type: "movie" }), [own]), false, String(types));
+  }
+});
+
+test("an adult addon only holds a title back while adult content is shown", () => {
+  const adult = addon("adult", {
+    resources: ["stream"],
+    types: ["series"],
+    idPrefixes: ["mx:"],
+    behaviorHints: { adult: true },
+  });
+  try {
+    setActiveAdultFilter(true);
+    assert.equal(titleLookupNeeded(title(), [adult]), true);
+    setActiveAdultFilter(false);
+    assert.equal(titleLookupNeeded(title(), [adult]), false);
+  } finally {
+    setActiveAdultFilter(true);
+  }
+});
+
 test("prefixes that name no id are no claim to a title", () => {
   const empty = addon("empty", { resources: ["stream"], types: ["series"], idPrefixes: [""] });
   const broken = addon("broken", { resources: ["stream"], types: ["series"], idPrefixes: 507 });
@@ -100,6 +149,7 @@ test("the addon that listed a title is trusted to stream it whatever its prefixe
 test("anime ids with their own IMDb mapping are not looked up by name", () => {
   assert.equal(titleLookupNeeded(title({ id: "anilist:1" }), [imdbStreams]), false);
   assert.equal(titleLookupNeeded(title({ id: "anidb:1" }), [imdbStreams]), false);
+  assert.equal(titleLookupNeeded(title({ id: "mal:1" }), [imdbStreams]), false);
 });
 
 test("only movies and series are looked up by name", () => {
@@ -182,12 +232,20 @@ test("a year is found wherever the release text carries it", () => {
 
 test("a number that is no year does not count as one", () => {
   const dune = [{ id: "tt1160419", name: "Dune", releaseInfo: "2021" }];
-  for (const text of ["1080", "2160", "1440 2021"]) {
+  for (const text of ["1080", "2160", "1440 2021", "12000", "20001"]) {
     assert.equal(pickImdbByTitle(dune, "Dune", text), "tt1160419", text);
   }
   const classic = [{ id: "tt0000001", name: "Carmencita", releaseInfo: "1894" }];
   assert.equal(pickImdbByTitle(classic, "Carmencita", "1894"), "tt0000001");
   assert.equal(pickImdbByTitle(classic, "Carmencita", "1994"), null);
+});
+
+test("a name matches however its accents are written", () => {
+  const amelie = [{ id: "tt0211915", name: "Am\u00e9lie", releaseInfo: "2001" }];
+  assert.equal(pickImdbByTitle(amelie, "Ame\u0301lie", "2001"), "tt0211915");
+  const split = [{ ...amelie[0], name: "Ame\u0301lie" }];
+  assert.equal(pickImdbByTitle(split, "Am\u00e9lie", "2001"), "tt0211915");
+  assert.equal(pickImdbByTitle(amelie, "Amelie", "2001"), null);
 });
 
 test("without a year only a single exact name match is trusted", () => {
@@ -204,6 +262,7 @@ test("entries without an IMDb id or a name are ignored", () => {
   const metas = [
     { id: "mx:1", name: RINGS, releaseInfo: "2022" },
     { id: "ttrings", name: RINGS, releaseInfo: "2022" },
+    { id: "tt7631058:1:1", name: RINGS, releaseInfo: "2022" },
     { id: "tt5" },
     { id: "tt6", name: 6 },
     { id: 7, name: RINGS, releaseInfo: "2022" },

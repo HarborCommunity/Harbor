@@ -1,32 +1,51 @@
 import { idPrefixList } from "@/lib/addon-id-prefixes";
 import type { Addon } from "@/lib/addons";
+import { adultContentHidden, isAdultInstallation } from "@/lib/addons-store/adult-filter";
 import { lruGet, lruSet } from "@/lib/cache";
 import { hasEmbeddedStreams, isAddonNativeMeta, type Meta } from "@/lib/cinemeta";
 import { addonOnlyMetadata } from "@/lib/metadata-policy";
+import { recentFailures } from "@/lib/recent-failures";
 import { safeFetch } from "@/lib/safe-fetch";
 import { isRetiredTorboxAddon, isStatusOnlyAddon, isStremioLocalAddon } from "./addon-detect";
-import { PLUGIN_ADDON_PREFIX } from "./plugins/addon";
+import { isPluginAddon, PLUGIN_ADDON_PREFIX } from "./plugins/addon";
 import { isCapstanId } from "./plugins/extension/detail";
 
 export type TitleSearchEntry = { id?: string; name?: string; releaseInfo?: string };
 
 // The picker waits for the search, so a slow answer counts as no match.
 const SEARCH_LIMIT_MS = 5_000;
+// The request itself goes on for longer, so that a late answer is still remembered.
+const REQUEST_LIMIT_MS = 20_000;
 const MAX_FOUND = 200;
 const found = new Map<string, string>();
+const unknown = recentFailures(MAX_FOUND);
+const running = new Map<string, Promise<string | null>>();
+
+/** Whether an addon streams movies and the title is a series, or the other way round. */
+function onlyOtherKind(types: unknown, type: string): boolean {
+  // A saved title loses a type of the addon's own, so such an addon may still know it.
+  return (
+    Array.isArray(types) &&
+    types.length > 0 &&
+    !types.includes(type) &&
+    types.every((kind) => kind === "movie" || kind === "series")
+  );
+}
 
 function streamsOwnId(addon: Addon, meta: Meta): boolean {
   // These are never asked for streams.
   if (isStatusOnlyAddon(addon) || isStremioLocalAddon(addon) || isRetiredTorboxAddon(addon)) {
     return false;
   }
-  const { id, resources, idPrefixes } = addon.manifest;
+  if (adultContentHidden() && !isPluginAddon(addon) && isAdultInstallation(addon)) return false;
+  const { id, resources, idPrefixes, types } = addon.manifest;
   return (resources ?? []).some((resource) => {
-    const named = typeof resource === "string";
-    if ((named ? resource : resource.name) !== "stream") return false;
+    const entry = typeof resource === "string" ? { name: resource } : resource;
+    if (entry.name !== "stream" || onlyOtherKind(entry.types ?? types, meta.type)) return false;
     // The addon that listed the title is asked with the title's own id whatever its prefixes say.
     if (id === meta.addonOrigin?.id) return true;
-    const prefixes = idPrefixList((named ? undefined : resource.idPrefixes) ?? idPrefixes);
+    const own = idPrefixList(entry.idPrefixes);
+    const prefixes = own.length > 0 ? own : idPrefixList(idPrefixes);
     return prefixes.some((prefix) => meta.id.startsWith(prefix));
   });
 }
@@ -36,7 +55,7 @@ export function titleLookupNeeded(meta: Meta, addons: readonly Addon[]): boolean
   if (addonOnlyMetadata()) return false;
   if (meta.type !== "movie" && meta.type !== "series") return false;
   if (!isAddonNativeMeta(meta) || hasEmbeddedStreams(meta.videos)) return false;
-  // Anime ids have their own mapping to IMDb.
+  // Anime ids have their own mapping to IMDb; kitsu and mal ones are no addon-native ids.
   if (/^(anilist|anidb):/.test(meta.id)) return false;
   if (isCapstanId(meta.id) || meta.addonOrigin?.base?.startsWith(PLUGIN_ADDON_PREFIX)) return false;
   return addons.length > 0 && !addons.some((addon) => streamsOwnId(addon, meta));
@@ -51,9 +70,12 @@ export function imdbIdFoundByTitle(
   return imdbId && addons && titleLookupNeeded(meta, addons) ? imdbId : undefined;
 }
 
+/** The year a title came out: a range such as 2017-2020 counts by its first year. */
 function yearOf(releaseInfo: unknown): number | null {
   return Number(/\b(?:18|19|20)\d{2}\b/.exec(String(releaseInfo ?? ""))?.[0]) || null;
 }
+
+const nameKey = (name: string): string => name.normalize("NFC").trim().toLowerCase();
 
 /** The IMDb id of the entry with this exact name, or null when it stays open which one is meant. */
 export function pickImdbByTitle(
@@ -61,12 +83,12 @@ export function pickImdbByTitle(
   name: string,
   releaseInfo: string | undefined,
 ): string | null {
-  const wanted = name.trim().toLowerCase();
+  const wanted = nameKey(name);
   if (!wanted) return null;
   const named = new Map<string, Array<number | null>>();
   for (const entry of entries) {
     if (typeof entry?.id !== "string" || !/^tt\d+$/.test(entry.id)) continue;
-    if (typeof entry.name !== "string" || entry.name.trim().toLowerCase() !== wanted) continue;
+    if (typeof entry.name !== "string" || nameKey(entry.name) !== wanted) continue;
     named.set(entry.id, [...(named.get(entry.id) ?? []), yearOf(entry.releaseInfo)]);
   }
   const single = (ids: string[]) => (ids.length === 1 ? ids[0] : null);
@@ -80,37 +102,45 @@ export function pickImdbByTitle(
   return single(exact.length > 0 ? exact : yearsOff(1));
 }
 
+/** Null means that Cinemeta has no clear match; it throws when there was no answer. */
 async function searchCinemeta(
   type: "movie" | "series",
   name: string,
   releaseInfo: string | undefined,
 ): Promise<string | null> {
-  // Sent without a signal, so an answer that arrives after the limit is still remembered.
   const res = await safeFetch(
     `https://v3-cinemeta.strem.io/catalog/${type}/top/search=${encodeURIComponent(name)}.json`,
+    { signal: AbortSignal.timeout(REQUEST_LIMIT_MS) },
   );
-  if (!res.ok) return null;
+  if (!res.ok) throw new Error(`cinemeta ${res.status}`);
   const { metas } = (await res.json()) as { metas?: unknown };
-  return Array.isArray(metas) ? pickImdbByTitle(metas, name, releaseInfo) : null;
+  if (!Array.isArray(metas)) throw new Error("cinemeta sent no list");
+  return pickImdbByTitle(metas, name, releaseInfo);
 }
 
-/** Searches Cinemeta for a title's IMDb id; a failed or slow search answers null and is not remembered. */
+/** Searches Cinemeta for a title's IMDb id. No match rests for a while, a failed search does not. */
 export async function findImdbByTitle(
   type: "movie" | "series",
   name: string,
   releaseInfo: string | undefined,
 ): Promise<string | null> {
-  if (!name?.trim()) return null;
-  const key = JSON.stringify([type, name.trim().toLowerCase(), yearOf(releaseInfo)]);
+  if (addonOnlyMetadata() || !name?.trim()) return null;
+  const key = JSON.stringify([type, nameKey(name), yearOf(releaseInfo)]);
   const known = lruGet(found, key);
   if (known) return known;
-  const search = searchCinemeta(type, name, releaseInfo).then(
-    (id) => {
-      if (id) lruSet(found, key, id, MAX_FOUND);
-      return id;
-    },
-    () => null,
-  );
+  if (unknown.has(key)) return null;
+  let search = running.get(key);
+  if (!search) {
+    search = searchCinemeta(type, name, releaseInfo)
+      .then((id) => {
+        if (id) lruSet(found, key, id, MAX_FOUND);
+        else unknown.add(key);
+        return id;
+      })
+      .catch(() => null)
+      .finally(() => running.delete(key));
+    running.set(key, search);
+  }
   let timer: ReturnType<typeof setTimeout> | undefined;
   const limit = new Promise<null>((resolve) => {
     timer = setTimeout(() => resolve(null), SEARCH_LIMIT_MS);
