@@ -198,6 +198,7 @@ pub fn in_background() -> bool {
 }
 
 /// A second start by the watcher must not bring the open Harbor to the front.
+#[cfg(not(debug_assertions))]
 pub fn is_watcher_start(args: &[String]) -> bool {
     asks_for_background(args)
 }
@@ -274,7 +275,9 @@ fn autostart_enabled() -> bool {
 }
 
 fn app_dir() -> Result<&'static PathBuf, String> {
-    DATA_DIR.get().ok_or("Harbor's data folder is unknown".into())
+    DATA_DIR
+        .get()
+        .ok_or("Harbor's data folder is unknown".into())
 }
 
 #[derive(Serialize)]
@@ -345,15 +348,30 @@ mod tests {
     #[test]
     fn waits_for_nothing_when_off_or_without_a_time() {
         assert_eq!(start_at(WatchState::default(), 0), None);
-        assert_eq!(start_at(WatchState { enabled: false, ..ON }, 0), None);
+        assert_eq!(
+            start_at(
+                WatchState {
+                    enabled: false,
+                    ..ON
+                },
+                0
+            ),
+            None
+        );
         assert_eq!(start_at(WatchState { due_ms: None, ..ON }, 0), None);
     }
 
     #[test]
     fn starts_when_due_but_not_right_after_login_or_the_last_try() {
         assert_eq!(start_at(ON, 0), Some(5_000_000));
-        assert_eq!(start_at(ON, 6_000_000), Some(6_000_000 + FIRST_START_AFTER_MS));
-        let tried = WatchState { last_start_ms: Some(4_900_000), ..ON };
+        assert_eq!(
+            start_at(ON, 6_000_000),
+            Some(6_000_000 + FIRST_START_AFTER_MS)
+        );
+        let tried = WatchState {
+            last_start_ms: Some(4_900_000),
+            ..ON
+        };
         assert_eq!(start_at(tried, 0), Some(4_900_000 + RETRY_AFTER_MS));
     }
 
@@ -362,7 +380,13 @@ mod tests {
         let dir = folder("state");
         update_state(&dir, |state| *state = ON).unwrap();
         update_state(&dir, |state| state.last_start_ms = Some(7)).unwrap();
-        assert_eq!(read_state(&dir), WatchState { last_start_ms: Some(7), ..ON });
+        assert_eq!(
+            read_state(&dir),
+            WatchState {
+                last_start_ms: Some(7),
+                ..ON
+            }
+        );
         std::fs::write(dir.join(STATE_FILE), b"{ broken").unwrap();
         assert_eq!(read_state(&dir), WatchState::default());
         let _ = std::fs::remove_dir_all(&dir);
@@ -381,7 +405,13 @@ mod tests {
 
     #[test]
     fn only_the_watcher_argument_means_background() {
-        assert!(asks_for_background(&["harbor".into(), BACKGROUND_ARG.into()]));
-        assert!(!asks_for_background(&["harbor".into(), "harbor://detail".into()]));
+        assert!(asks_for_background(&[
+            "harbor".into(),
+            BACKGROUND_ARG.into()
+        ]));
+        assert!(!asks_for_background(&[
+            "harbor".into(),
+            "harbor://detail".into()
+        ]));
     }
 }
