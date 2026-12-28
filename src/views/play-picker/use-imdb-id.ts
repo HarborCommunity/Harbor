@@ -4,7 +4,12 @@ import { narrowMediaType, isAddonNativeMeta, type Meta } from "@/lib/cinemeta";
 import { animeKitsuMeta } from "@/lib/providers/anime-kitsu-addon";
 import { externalToKitsu, kitsuToImdb } from "@/lib/providers/anime-mapping";
 import { tmdbImdbId } from "@/lib/providers/tmdb";
-import { findImdbByTitle, titleLookupNeeded } from "@/lib/streams/title-imdb-lookup";
+import {
+  findImdbByTitle,
+  namedImdbId,
+  needsImdbId,
+  titleLookupNeeded,
+} from "@/lib/streams/title-imdb-lookup";
 import type { PlayEpisode } from "@/lib/view";
 
 /** `pending` is true while a title no addon can stream by its own id is being looked up by name. */
@@ -110,6 +115,10 @@ export function useImdbId(
       cancelled = true;
     };
   }, [meta.id, meta.type, meta.addonOrigin?.id, tmdbKey, enabled, requestKey]);
+  if (enabled && addons && needsImdbId(meta, addons, options?.episode)) {
+    const id = namedImdbId(meta);
+    if (id) return { id, verified: true, settled: true, pending: false };
+  }
   if (titleKey !== null) {
     if (titleMatch?.key !== titleKey) return SEARCHING;
     return { id: titleMatch.id, verified: false, settled: true, pending: false };

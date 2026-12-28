@@ -138,6 +138,34 @@ test("a title is looked up for an episode without streams although another one h
   assert.equal(at(1).id, null, "the episode with streams keeps to them");
 });
 
+test("a title whose addon names its IMDb id is searched with it at once", () => {
+  const named = { ...rings, imdb_id: "tt7631058" };
+  const known = { id: "tt7631058", verified: true, settled: true, pending: false };
+  try {
+    for (const settings of [{}, { addonOnlyMetadata: true }, { cinemetaEnabled: false }]) {
+      localStorage.setItem("harbor.settings", JSON.stringify(settings));
+      const h = imdbHook();
+      const label = JSON.stringify(settings);
+      assert.deepEqual(h.render(named, { addons: [imdbStreams] }), known, label);
+      assert.equal(h.render(named, { addons: [imdbStreams, mxStreams] }).id, null, label);
+      assert.equal(h.render(named, { addons: [imdbStreams], enabled: false }).id, null, label);
+      assert.deepEqual(h.asked, [], label);
+    }
+  } finally {
+    localStorage.removeItem("harbor.settings");
+  }
+});
+
+test("an episode with streams of its own needs no IMDb id that its addon names", () => {
+  const h = imdbHook();
+  const at = (episode: number) =>
+    h.render(
+      { ...partly, imdb_id: "tt7631058" },
+      { addons: [imdbStreams], episode: { season: 1, episode } },
+    ).id;
+  assert.deepEqual([at(3), at(1)], ["tt7631058", null]);
+});
+
 test("a view that names no addons or is switched off searches for nothing", () => {
   const h = imdbHook();
   assert.equal(h.render(rings).pending, false);
@@ -335,6 +363,16 @@ test("no title is searched for while only addons may give metadata", async () =>
   assert.deepEqual(s.urls, []);
 });
 
+test("a title Harbor knows is still searched for while Cinemeta gives no titles", async () => {
+  const s = titleSearch(async () => ({ ok: true, json: async () => ({ metas }) }));
+  localStorage.setItem("harbor.settings", JSON.stringify({ cinemetaEnabled: false }));
+  try {
+    assert.equal(await s.find("series", RINGS, "2022"), "tt7631058");
+  } finally {
+    localStorage.removeItem("harbor.settings");
+  }
+});
+
 test("a failed search gives no id and is tried again next time", async () => {
   const replies = [
     async () => ({ ok: false, json: async () => ({ metas }) }),
@@ -404,6 +442,12 @@ test("streams found through a looked-up id go through the usual title checks", (
   assert.equal(own.request.imdbByTitle, false);
 });
 
+test("streams found through the IMDb id an addon names are checked and asked for in the same way", () => {
+  const named = pipelineInput("tt7631058", [imdbStreams], { ...rings, imdb_id: "tt7631058" });
+  assert.equal(named.trust.disabled, false);
+  assert.equal(named.request.imdbByTitle, true);
+});
+
 test("an episode without streams is searched by the title although another one has some", () => {
   const none = pipelineInput("tt7631058", [imdbStreams], partly, 3);
   assert.equal(none.presetStreams, undefined);
@@ -465,6 +509,11 @@ test("the list of an episode without streams is renewed although another episode
     searches([imdbStreams], [null, "tt7631058"], partly, { season: 1, episode });
   assert.deepEqual(await at(3), [null, "tt7631058"]);
   assert.deepEqual(await at(1), [null]);
+});
+
+test("a source list from before the title's IMDb id was named is renewed", async () => {
+  const named = { ...rings, imdb_id: "tt7631058" };
+  assert.deepEqual(await searches([imdbStreams], [null, "tt7631058"], named), [null, "tt7631058"]);
 });
 
 test("a source list found through the title is kept when a later lookup fails", async () => {

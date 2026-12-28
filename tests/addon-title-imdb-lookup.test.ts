@@ -164,6 +164,31 @@ test("live channels and ids Harbor already understands are never looked up by na
   assert.equal(titleLookupNeeded(title({ id: "kitsu:1" }), [imdbStreams]), false);
 });
 
+test("what already has an IMDb id to ask for is not looked up", () => {
+  const needed = (over: Partial<Meta>, videoId?: string) =>
+    titleLookupNeeded(
+      title(over),
+      [imdbStreams],
+      videoId ? { season: 1, episode: 2, videoId } : undefined,
+    );
+  assert.equal(needed({}, "tt1586680:1:2"), false);
+  assert.equal(needed({}, "mx:507:1:2"), true);
+  assert.equal(needed({}, "ttv:507:1:2"), true, "that is no IMDb id");
+  const plays = (defaultVideoId: string) => ({ behaviorHints: { defaultVideoId } });
+  assert.equal(needed({ type: "movie", ...plays("tt1160419") }), false);
+  assert.equal(needed({ type: "movie", ...plays("mx:film") }), true);
+  assert.equal(needed(plays("tt1586680:1:1"), "mx:507:1:2"), true, "another episode has it");
+  const unnamed = { season: 1, episode: 2 };
+  assert.equal(titleLookupNeeded(title(plays("tt1586680:1:1")), [imdbStreams], unnamed), true);
+});
+
+test("a title whose addon names its IMDb id is not looked up", () => {
+  assert.equal(titleLookupNeeded(title({ imdb_id: "tt1586680" }), [imdbStreams]), false);
+  for (const imdb_id of ["", "mx:507", "tt", "tt1586680:1:2"]) {
+    assert.equal(titleLookupNeeded(title({ imdb_id }), [imdbStreams]), true, imdb_id);
+  }
+});
+
 test("a title listed by a plugin stays with that plugin", () => {
   const origin = { id: "plugin-a", name: "Plugin", base: "harbor-plugin://plugin-a" };
   assert.equal(titleLookupNeeded(title({ addonOrigin: origin }), [imdbStreams]), false);
@@ -302,10 +327,12 @@ test("entries without an IMDb id or a name are ignored", () => {
   assert.equal(pickImdbByTitle(metas as never, RINGS, "2022"), null);
 });
 
-test("nothing is looked up while only addons may give metadata", () => {
-  localStorage.setItem("harbor.settings", JSON.stringify({ addonOnlyMetadata: true }));
+test("nothing is looked up while Cinemeta is turned off or only addons may give metadata", () => {
   try {
-    assert.equal(titleLookupNeeded(title(), [imdbStreams]), false);
+    for (const off of [{ addonOnlyMetadata: true }, { cinemetaEnabled: false }]) {
+      localStorage.setItem("harbor.settings", JSON.stringify(off));
+      assert.equal(titleLookupNeeded(title(), [imdbStreams]), false, JSON.stringify(off));
+    }
   } finally {
     localStorage.removeItem("harbor.settings");
   }

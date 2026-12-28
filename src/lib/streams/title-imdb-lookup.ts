@@ -2,7 +2,13 @@ import { idPrefixList } from "@/lib/addon-id-prefixes";
 import type { Addon } from "@/lib/addons";
 import { adultContentHidden, isAdultInstallation } from "@/lib/addons-store/adult-filter";
 import { lruGet, lruSet } from "@/lib/cache";
-import { hasEmbeddedStreams, isAddonNativeMeta, ownVideo, type Meta } from "@/lib/cinemeta";
+import {
+  cinemetaEnabled,
+  hasEmbeddedStreams,
+  isAddonNativeMeta,
+  ownVideo,
+  type Meta,
+} from "@/lib/cinemeta";
 import { addonOnlyMetadata } from "@/lib/metadata-policy";
 import { recentFailures } from "@/lib/recent-failures";
 import { safeFetch } from "@/lib/safe-fetch";
@@ -51,20 +57,32 @@ function streamsOwnId(addon: Addon, meta: Meta): boolean {
   });
 }
 
-/** Whether an addon's title, or this episode of it, can only be streamed after finding its IMDb id by name and year. */
-export function titleLookupNeeded(
-  meta: Meta,
-  addons: readonly Addon[],
-  episode?: PlayEpisode,
-): boolean {
-  if (addonOnlyMetadata()) return false;
+/** Whether no addon streams an addon's title, or this episode of it, by the ids it came with. */
+export function needsImdbId(meta: Meta, addons: readonly Addon[], episode?: PlayEpisode): boolean {
   if (meta.type !== "movie" && meta.type !== "series") return false;
   const own = ownVideo(meta, episode);
   if (!isAddonNativeMeta(meta) || hasEmbeddedStreams(own && [own])) return false;
   // Anime ids have their own mapping to IMDb; kitsu and mal ones are no addon-native ids.
   if (/^(anilist|anidb):/.test(meta.id)) return false;
   if (isCapstanId(meta.id) || meta.addonOrigin?.base?.startsWith(PLUGIN_ADDON_PREFIX)) return false;
+  // The video's own id is asked for as well. It may already be an IMDb one.
+  const videoId = episode ? episode.videoId : meta.behaviorHints?.defaultVideoId;
+  if (videoId && /^tt\d/.test(videoId)) return false;
   return addons.length > 0 && !addons.some((addon) => streamsOwnId(addon, meta));
+}
+
+/** The IMDb id that the addon itself gives for its title. */
+export function namedImdbId(meta: Meta): string | null {
+  return meta.imdb_id && /^tt\d+$/.test(meta.imdb_id) ? meta.imdb_id : null;
+}
+
+/** Whether the IMDb id that a title needs has to be found by its name and year. */
+export function titleLookupNeeded(
+  meta: Meta,
+  addons: readonly Addon[],
+  episode?: PlayEpisode,
+): boolean {
+  return cinemetaEnabled() && !namedImdbId(meta) && needsImdbId(meta, addons, episode);
 }
 
 /** The IMDb id a title's streams are searched with because its own id streams nowhere. */
@@ -74,7 +92,7 @@ export function imdbIdFoundByTitle(
   imdbId: string | null,
   episode?: PlayEpisode,
 ): string | undefined {
-  return imdbId && addons && titleLookupNeeded(meta, addons, episode) ? imdbId : undefined;
+  return imdbId && addons && needsImdbId(meta, addons, episode) ? imdbId : undefined;
 }
 
 /** The year a title came out: a range such as 2017-2020 counts by its first year. */

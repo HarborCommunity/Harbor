@@ -62,7 +62,7 @@ const { buildEpisodePipelineInput } = load("../src/lib/streams/episode-pipeline-
   "./anime-identity-core": { animeAbsoluteFromScopedId, splitAnimeStreamCoordinates },
   "./plugins/addon": pluginMocks,
   "./stream-ids": { catalogEpisodeStreamId, preferredAnimeImdbStreamId, unverifiedAnimeSeasonId },
-  "./title-imdb-lookup": { titleLookupNeeded: () => false },
+  "./title-imdb-lookup": { needsImdbId: () => false },
 });
 
 function input({

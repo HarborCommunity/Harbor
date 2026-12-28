@@ -75,7 +75,7 @@ export type StreamRequest = {
   ids: string[];
   preferredAnimeImdbId?: string;
   animeIdUnverified?: boolean;
-  /** The IMDb id was found by name, so an addon that also takes the title's own id is asked with both. */
+  /** The IMDb id only stands in for the title's own id, so an addon that takes both is asked with both. */
   imdbByTitle?: boolean;
   context?: StreamRequestContext;
 };
