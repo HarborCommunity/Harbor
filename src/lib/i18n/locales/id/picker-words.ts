@@ -14,6 +14,7 @@ const pickerWords: Record<string, string> = {
   "Harbor found sources for {title}, but none that it starts without asking. You can pick one yourself.":
     "Harbor menemukan sumber untuk {title}, tetapi tidak ada yang dimulai tanpa bertanya. Anda bisa memilih sendiri.",
   "No addon has a source for {title}.": "Tidak ada addon yang punya sumber untuk {title}.",
+  "The filters dropped everything": "Filter menyaring habis semua hasil",
   "Often it is one of these:": "Sering kali penyebabnya salah satu dari ini:",
   "No debrid key is set up.": "Belum ada kunci debrid yang diatur.",
   "Your debrid subscription may have expired.": "Langganan debrid Anda mungkin sudah kedaluwarsa.",

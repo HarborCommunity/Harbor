@@ -14,6 +14,7 @@ const pickerWords: Record<string, string> = {
   "Harbor found sources for {title}, but none that it starts without asking. You can pick one yourself.":
     "Harbor가 {title}의 소스를 찾았지만 묻지 않고 시작하는 소스는 없습니다. 직접 하나를 고를 수 있습니다.",
   "No addon has a source for {title}.": "{title}의 소스가 있는 애드온이 없습니다.",
+  "The filters dropped everything": "필터로 모든 결과가 제외됨",
   "Often it is one of these:": "흔한 이유는 다음과 같습니다:",
   "No debrid key is set up.": "설정된 debrid 키가 없습니다.",
   "Your debrid subscription may have expired.": "디브리드 구독이 만료되었을 수 있습니다.",

@@ -195,7 +195,6 @@ const misc: Record<string, string> = {
   "Older or foreign titles often need another stream addon to find anything.":
     "Nội dung cũ hoặc nước ngoài thường cần một tiện ích bổ sung nguồn phát khác mới tìm được nguồn.",
   "Sample addon 4K": "Tiện ích bổ sung mẫu 4K",
-  "Strict filters dropped everything": "Bộ lọc nghiêm ngặt đã loại bỏ tất cả",
   "Search wider": "Tìm kiếm rộng hơn",
   "Wide search · still empty": "Tìm kiếm rộng · vẫn không có kết quả",
   "Not out yet": "Chưa phát hành",

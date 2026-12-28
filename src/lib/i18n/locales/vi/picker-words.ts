@@ -14,6 +14,7 @@ const pickerWords: Record<string, string> = {
   "Harbor found sources for {title}, but none that it starts without asking. You can pick one yourself.":
     "Harbor đã tìm thấy nguồn cho {title}, nhưng không có nguồn nào được phát mà không hỏi. Bạn có thể tự chọn một nguồn.",
   "No addon has a source for {title}.": "Không tiện ích bổ sung nào có nguồn cho {title}.",
+  "The filters dropped everything": "Bộ lọc đã loại bỏ tất cả",
   "Often it is one of these:": "Thường là do một trong những lý do sau:",
   "No debrid key is set up.": "Chưa thiết lập khóa debrid nào.",
   "Your debrid subscription may have expired.": "Gói đăng ký debrid của bạn có thể đã hết hạn.",

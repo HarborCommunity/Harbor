@@ -1243,7 +1243,6 @@ const audit: Record<string, string> = {
     "Stremio tidak mengonfirmasi penyimpanan. Koleksi Anda mungkin tidak berubah. Saat mencoba lagi, sistem akan memeriksa ulang sebelum menulis kembali.",
   "Stretch the featured hero edge to edge and taller, across every layout.":
     "Bentangkan banner unggulan dari tepi ke tepi dan buat lebih tinggi di setiap tata letak.",
-  "Strict filters dropped everything": "Filter ketat menyaring habis semua hasil",
   "Style the timeline at the bottom of the player. Swap the dot for a sticker, change the bar height, recolor it. Settings live-preview right here.":
     "Atur gaya linimasa di bagian bawah pemutar. Ganti titik dengan stiker, ubah tinggi bilah, dan warnai ulang. Pengaturan dipratinjau langsung di sini.",
   "Sub and Dub": "Subtitle dan Sulih Suara",

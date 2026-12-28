@@ -14,6 +14,7 @@ const pickerWords: Record<string, string> = {
   "Harbor found sources for {title}, but none that it starts without asking. You can pick one yourself.":
     "Harbor 找到了 {title} 的来源，但没有一个会在不询问的情况下开始播放。你可以自己选择一个。",
   "No addon has a source for {title}.": "没有插件提供 {title} 的来源。",
+  "The filters dropped everything": "筛选已排除所有结果",
   "Often it is one of these:": "常见原因有：",
   "No debrid key is set up.": "尚未设置 Debrid 密钥。",
   "Your debrid subscription may have expired.": "你的 Debrid 订阅可能已过期。",

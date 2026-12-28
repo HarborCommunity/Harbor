@@ -411,7 +411,6 @@ const miscC: Record<string, string> = {
   "Stremio library signed in": "Stremio kütüphanesinde oturum açıldı",
   "Stremio link": "Stremio bağlantısı",
   Stretch: "Esnet",
-  "Strict filters dropped everything": "Katı filtreler tüm sonuçları eledi",
   Strikethrough: "Üstü çizili",
   "Strips the source list back to name and size.":
     "Kaynak listesini yalnızca ad ve boyut bilgisine indirger.",

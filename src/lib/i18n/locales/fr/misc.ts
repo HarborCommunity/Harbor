@@ -466,7 +466,6 @@ const misc: Record<string, string> = {
   Stremio: "Stremio",
   "Stremio link": "Lien Stremio",
   "stremio:// link": "lien stremio://",
-  "Strict filters dropped everything": "Les filtres stricts ont tout exclu",
   Subtitles: "Sous-titres",
   Sundown: "Coucher du soleil",
   "Swapping configuration": "Changement de configuration",

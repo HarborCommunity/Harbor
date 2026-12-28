@@ -138,7 +138,7 @@ export function FilteredOutState({
             : t("{n} sources · 0 made it through", { n: rawCount })}
         </p>
         <h2 className="font-display text-[34px] font-medium leading-[1.05] tracking-tight text-ink">
-          {t("Strict filters dropped everything")}
+          {t("The filters dropped everything")}
         </h2>
         <p className="max-w-lg text-[14px] leading-relaxed text-ink-muted">
           {t(

@@ -135,7 +135,7 @@ export function exhaustedWords(
   if (rawCount > 0) {
     return {
       ...plain,
-      headline: t("Strict filters dropped everything"),
+      headline: t("The filters dropped everything"),
       words: t(
         "Harbor blocks suspicious files and mismatched releases by default. For older shows and unusual titles this is sometimes too tight.",
       ),

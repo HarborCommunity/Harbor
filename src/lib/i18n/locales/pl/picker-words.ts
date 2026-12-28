@@ -14,6 +14,7 @@ const pickerWords: Record<string, string> = {
   "Harbor found sources for {title}, but none that it starts without asking. You can pick one yourself.":
     "Harbor znalazł źródła dla {title}, ale żadnego nie uruchamia bez pytania. Możesz wybrać je samodzielnie.",
   "No addon has a source for {title}.": "Żaden dodatek nie ma źródła dla {title}.",
+  "The filters dropped everything": "Filtry odrzuciły wszystkie wyniki",
   "Often it is one of these:": "Często powodem jest jedna z tych rzeczy:",
   "No debrid key is set up.": "Nie ustawiono żadnego klucza debrid.",
   "Your debrid subscription may have expired.": "Twoja subskrypcja usługi debrid mogła wygasnąć.",

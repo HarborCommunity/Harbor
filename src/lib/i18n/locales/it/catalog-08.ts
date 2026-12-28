@@ -377,7 +377,6 @@ const catalog08: Record<string, string> = {
   "Stretch the featured hero edge to edge and taller, across every layout.":
     "Estendi il contenuto in evidenza da un bordo all'altro e aumentane l'altezza in ogni layout.",
   Strict: "Rigorosi",
-  "Strict filters dropped everything": "I filtri rigorosi hanno escluso tutto",
   Strikeouts: "Eliminazioni al piatto",
   Strikethrough: "Barrato",
   "Strips the source list back to name and size.":

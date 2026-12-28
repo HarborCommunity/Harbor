@@ -410,7 +410,6 @@ const misc: Record<string, string> = {
   "Streams from peers": "Fuentes de otros pares",
   Stremio: "Stremio",
   "Stremio link": "Enlace de Stremio",
-  "Strict filters dropped everything": "Los filtros estrictos descartaron todo",
   Sundown: "Anochecer",
   Swedish: "Sueco",
   "Switch stream / TV Guide": "Cambiar fuente / Guía de TV",

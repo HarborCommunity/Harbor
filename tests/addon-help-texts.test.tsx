@@ -242,7 +242,7 @@ test("a picker whose filters hid every source says only that, with or without de
     for (const more of [{}, { unreadAddons: true }, { silent: ["One"] }]) {
       const props = ladder({ ...more, debridCount, rawCount: 3 });
       const { said } = await read(PickerEmptyLadder, props);
-      assert.match(said, /Strict filters dropped everything/);
+      assert.match(said, /The filters dropped everything/);
       assert.doesNotMatch(said, /cannot tell whether|debrid/);
     }
 });
@@ -253,7 +253,7 @@ test("a film that is still in cinemas is called that, with or without debrid", a
   for (const debridCount of [0, 1]) {
     const { said } = await read(PickerEmptyLadder, ladder({ ...inCinemas, debridCount }));
     assert.match(said, /^Not out yet/);
-    assert.doesNotMatch(said, /Strict filters|Set up a debrid/);
+    assert.doesNotMatch(said, /The filters dropped|Set up a debrid/);
   }
 });
 
@@ -270,7 +270,7 @@ test("the popup calls a film in cinemas what the source list calls it", async ()
   for (const [view, props] of popups(inCinemas)) {
     const { said } = await read(view, props);
     assert.match(said, /Not out yet/);
-    assert.doesNotMatch(said, /Strict filters/);
+    assert.doesNotMatch(said, /The filters dropped/);
   }
   assert.equal(says({ inTheaters: true, type: "series" }).inCinemas, false, "no series is");
 });
@@ -341,8 +341,8 @@ test("the desktop and Big Picture say the same of a search and lead to the addon
     [{ unread: true, addonCount: 0 }, "Could not load sources", "cannot tell whether", false, 0],
     [{ down: ["One"] }, "{name} could not be reached", "cannot tell whether", false, 0],
     [{ down: ["One", "Two"] }, "{n} sources couldn't be reached", "cannot tell", false, 0],
-    [{ rawCount: 3 }, "Strict filters dropped everything", "too tight", false, 0],
-    [{ rawCount: 3, down: ["One"] }, "Strict filters dropped everything", "too tight", false, 0],
+    [{ rawCount: 3 }, "The filters dropped everything", "too tight", false, 0],
+    [{ rawCount: 3, down: ["One"] }, "The filters dropped everything", "too tight", false, 0],
     [{ ...some, ...nothing }, "No source starts by itself", "pick one yourself", false, 0],
     [{ ...some, tried: 3 }, "No source played", "none of them played", false, 2],
   ] as const) {

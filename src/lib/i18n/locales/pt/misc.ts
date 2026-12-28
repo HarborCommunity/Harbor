@@ -311,7 +311,6 @@ const misc: Record<string, string> = {
   "Older or foreign titles often need another stream addon to find anything.":
     "Títulos antigos ou estrangeiros geralmente precisam de outro addon de streaming para encontrar algo.",
   "Sample addon 4K": "Addon de exemplo 4K",
-  "Strict filters dropped everything": "Filtros rígidos eliminaram tudo",
   "Search wider": "Ampliar busca",
   "Wide search · still empty": "Busca ampla · ainda vazia",
   "Not out yet": "Ainda não lançado",

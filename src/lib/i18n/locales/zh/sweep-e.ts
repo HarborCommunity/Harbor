@@ -1116,7 +1116,6 @@ const sweepE: Record<string, string> = {
   "Stremio's typeface. Geometric humanist sans.": "Stremio 的字体。几何人文主义无衬线体。",
   Stretch: "拉伸",
   Strict: "严格",
-  "Strict filters dropped everything": "严格筛选已排除所有结果",
   Strikeouts: "三振",
   Strikethrough: "删除线",
   Strong: "强",

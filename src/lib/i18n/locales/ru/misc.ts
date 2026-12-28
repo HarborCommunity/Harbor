@@ -291,7 +291,6 @@ const misc: Record<string, string> = {
   "Older or foreign titles often need another stream addon to find anything.":
     "Для старых или зарубежных названий часто нужно ещё одно дополнение с потоками.",
   "Sample addon 4K": "Пример дополнения 4K",
-  "Strict filters dropped everything": "Строгие фильтры отсеяли всё",
   "Search wider": "Расширить поиск",
   "Wide search · still empty": "Расширенный поиск · всё равно пусто",
   "Not out yet": "Ещё не вышло",

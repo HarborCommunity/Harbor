@@ -1264,7 +1264,6 @@ const catalogSU: Record<string, string> = {
   "Stretch the featured hero edge to edge and taller, across every layout.":
     "फ़ीचर्ड हीरो को हर लेआउट में किनारे से किनारे तक फैलाएँ और ऊँचा करें।",
   Strict: "सख्त",
-  "Strict filters dropped everything": "सख्त फ़िल्टरों के कारण सब कुछ हट गया",
   Strikeouts: "स्ट्राइकआउट्स",
   Strikethrough: "स्ट्राइकथ्रू",
   "Strips the source list back to name and size.": "स्रोत सूची को केवल नाम और आकार तक सीमित करता है।",

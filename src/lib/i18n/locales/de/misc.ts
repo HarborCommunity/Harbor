@@ -419,7 +419,6 @@ const misc: Record<string, string> = {
   "Step 4 · Subtitles": "Schritt 4 · Untertitel",
   "Streams from peers": "Streams von Peers",
   "Stremio link": "Stremio-Link",
-  "Strict filters dropped everything": "Strenge Filter haben alles ausgeschlossen",
   "Swapping configuration": "Konfiguration wird ausgetauscht",
   Swedish: "Schwedisch",
   "Switch stream / TV Guide": "Zwischen Stream und Programmübersicht wechseln",

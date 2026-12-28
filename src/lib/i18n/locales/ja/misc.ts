@@ -239,7 +239,6 @@ const misc: Record<string, string> = {
   "Older or foreign titles often need another stream addon to find anything.":
     "古い作品や海外作品を見つけるには、別のストリームアドオンが必要になることがよくあります。",
   "Sample addon 4K": "サンプルアドオン 4K",
-  "Strict filters dropped everything": "厳格なフィルターですべて除外されました",
   "Search wider": "検索範囲を広げる",
   "Wide search · still empty": "広範囲検索・結果なし",
   "Not out yet": "まだ公開されていません",
