@@ -6,6 +6,7 @@ import type { Meta } from "@/lib/cinemeta";
 import { useT } from "@/lib/i18n";
 import { normalizeArabic } from "@/lib/iptv/rtl";
 import { getCachedPlaylist } from "@/lib/iptv/store";
+import { searchTitles } from "@/lib/iptv/title-search";
 import type { IptvPlaylistSource } from "@/lib/iptv/types";
 import { buildVodLibrary, type VodEpisode, type VodMovie, type VodSeries } from "@/lib/iptv/vod";
 import { credsFromServer } from "@/lib/iptv/xtream";
@@ -114,11 +115,11 @@ export function PlaylistVodView({ active }: { active: boolean }) {
     [library.series],
   );
   const movies = useMemo(
-    () => (q ? library.movies.filter((_, i) => movieIndex[i].includes(q)) : library.movies),
+    () => searchTitles(library.movies, movieIndex, q),
     [library.movies, movieIndex, q],
   );
   const series = useMemo(
-    () => (q ? library.series.filter((_, i) => seriesIndex[i].includes(q)) : library.series),
+    () => searchTitles(library.series, seriesIndex, q),
     [library.series, seriesIndex, q],
   );
   const visibleMovies = movies.slice(0, visibleCount);
