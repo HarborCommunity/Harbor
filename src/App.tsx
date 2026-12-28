@@ -195,7 +195,8 @@ import {
 } from "@/lib/torrent/local-engine";
 import { findHotkeyMatch, shouldHandleGlobalKeyboardEvent } from "@/lib/hotkeys";
 import { ViewProvider, useView, type Frame, type MetaFilter, type View } from "@/lib/view";
-import { requestOpenProfile, requestEditProfile } from "@/lib/social/open-profile";
+import { requestOpenProfile } from "@/lib/social/open-profile";
+import { useOpenedLinks } from "@/lib/use-opened-links";
 import { openNotificationCenter } from "@/lib/social/notification-open";
 import { anchorFromElement, openAccountMenu } from "@/lib/social/account-menu-open";
 import { getUnreadCount, subscribeUnread } from "@/lib/social/unread-bridge";
@@ -205,7 +206,6 @@ import { DmLauncher } from "@/components/dm/dm-launcher";
 import { UserDiscoveryHost } from "@/components/user-discovery-host";
 import { ShareToDmHost } from "@/components/share-to-dm";
 import { PartyInviteCenter } from "@/components/party-invite-center";
-import type { MetaType } from "@/lib/cinemeta";
 import { profileMediaMeta } from "@/lib/social/profile-media-meta";
 import { useDiscordHotkey } from "@/lib/discord/use-discord-hotkey";
 import { useDiscordPresence } from "@/lib/discord/use-discord-presence";
@@ -1138,16 +1138,6 @@ function filterReactKey(f: MetaFilter): string {
   return `filter-${f.kind}-${f.mediaType}-${f.id}`;
 }
 
-function parseDeepLinkEpisode(videoId?: string): { season: number; episode: number } | undefined {
-  if (!videoId) return undefined;
-  const parts = videoId.split(":");
-  if (parts.length < 3) return undefined;
-  const season = Number(parts[parts.length - 2]);
-  const episode = Number(parts[parts.length - 1]);
-  if (!Number.isFinite(season) || !Number.isFinite(episode)) return undefined;
-  return { season, episode };
-}
-
 function RevealOnMount({ onReady }: { onReady?: () => void }) {
   useEffect(() => {
     startupMarkOnce("shell.committed");
@@ -1171,7 +1161,6 @@ function Shell({ onReady }: { onReady?: () => void }) {
     groupId,
     listHandle,
     listId,
-    openList,
     collectionId,
     addonCollectionMeta,
     filter,
@@ -1193,9 +1182,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
     openMeta,
     openManga,
     openEBook,
-    openPerson,
     peopleInit,
-    openPlayer,
     openGames,
     openSportsEvent,
     stackKinds,
@@ -1770,89 +1757,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
     );
   }, []);
 
-  useEffect(() => {
-    let dispose: (() => void) | null = null;
-    void import("@/lib/deep-link").then(
-      ({
-        startDeepLinkBridge,
-        onDeepLinkInstall,
-        onDeepLinkOpen,
-        onDeepLinkOpenList,
-        onDeepLinkOpenMusic,
-        onOpenLocalFile,
-        onOpenProfileEdit,
-        isProfileEditUrl,
-      }) => {
-        void startDeepLinkBridge().then((stopBridge) => {
-          const stopListener = onDeepLinkInstall((rawUrl) => {
-            if (window.__harborInstallerOpen) return;
-            if (isProfileEditUrl(rawUrl)) return;
-            setView("addons");
-          });
-          const stopOpen = onDeepLinkOpen(({ type, id, videoId }) => {
-            if (type === "person") {
-              const personId = Number(id);
-              if (Number.isInteger(personId) && personId > 0) openPerson(personId);
-              return;
-            }
-            if (type === "manga") {
-              openManga(id);
-              return;
-            }
-            if (type === "ebook") {
-              openEBook(id);
-              return;
-            }
-            const hint = parseDeepLinkEpisode(videoId);
-            openMeta(
-              { id, type: type as MetaType, name: "" },
-              hint ? { episodeHint: hint } : undefined,
-            );
-          });
-          const stopOpenList = onDeepLinkOpenList(({ handle, listId }) => {
-            openList(handle, listId);
-          });
-          const stopOpenMusic = onDeepLinkOpenMusic((link) => {
-            setView("music");
-            void Promise.all([
-              import("@/lib/music/navigation"),
-              import("@/lib/music/deep-link"),
-            ]).then(([{ requestMusicSearch }, { musicDeepLinkQuery }]) =>
-              requestMusicSearch(musicDeepLinkQuery(link)),
-            );
-          });
-          const stopEdit = onOpenProfileEdit(() => {
-            const handle = currentAuthor()?.handle;
-            if (handle) requestEditProfile(handle);
-          });
-          const stopFile = onOpenLocalFile((path) => {
-            const name = (path.replace(/\\/g, "/").split("/").pop() || "Video").replace(
-              /\.[^.]+$/,
-              "",
-            );
-            openPlayer({
-              meta: { id: `local:${path}`, type: "movie", name },
-              url: path,
-              title: name,
-              notWebReady: true,
-            });
-          });
-          dispose = () => {
-            stopBridge();
-            stopListener();
-            stopOpen();
-            stopOpenList();
-            stopOpenMusic();
-            stopEdit();
-            stopFile();
-          };
-        });
-      },
-    );
-    return () => {
-      dispose?.();
-    };
-  }, [setView, openMeta, openPlayer, openList, openPerson, openManga, openEBook]);
+  useOpenedLinks();
 
   useEffect(() => {
     if (topKind === "anime" && settings.hideContent.anime) setView("home");
