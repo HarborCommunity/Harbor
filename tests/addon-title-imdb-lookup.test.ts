@@ -335,16 +335,56 @@ test("names that differ in more than their spelling stay apart", () => {
   }
 });
 
-test("the exact spelling decides between two titles that are otherwise the same", () => {
+test("a sign in the name decides between two titles that are otherwise the same", () => {
   const both = [
     { id: "tt1", name: "Am\u00e9lie", releaseInfo: "2001" },
     { id: "tt2", name: "Amelie", releaseInfo: "2001" },
   ];
   for (const year of ["2001", "2002", undefined]) {
-    assert.equal(pickImdbByTitle(both, "Amelie", year), "tt2", year);
     assert.equal(pickImdbByTitle(both, "Am\u00e9lie", year), "tt1", year);
+    assert.equal(pickImdbByTitle(both, "Ame\u0301lie", year), "tt1", year);
+    assert.equal(pickImdbByTitle(both, "Am\u00e9lie (2001)", year), "tt1", year);
     assert.equal(pickImdbByTitle(both, "AM\u00c8LIE", year), null, "neither is spelled like that");
+    assert.equal(pickImdbByTitle(both, "Amelie", year), null, "its accent may just be missing");
   }
+  const mothers = [
+    { id: "tt1", name: "Mother", releaseInfo: "2009" },
+    { id: "tt2", name: "Mother!", releaseInfo: "2017" },
+  ];
+  assert.equal(pickImdbByTitle(mothers, "mother!", undefined), "tt2");
+  assert.equal(pickImdbByTitle(mothers, "Mother", undefined), null);
+  assert.equal(pickImdbByTitle(mothers, "Mother", "2009"), "tt1");
+});
+
+test("a name with and may stand for the title with an ampersand, but not the other way round", () => {
+  const both = [
+    { id: "tt1", name: "Fast & Furious", releaseInfo: "2009" },
+    { id: "tt2", name: "Fast and Furious", releaseInfo: "1939" },
+  ];
+  assert.equal(pickImdbByTitle(both, "Fast and Furious", undefined), null);
+  assert.equal(pickImdbByTitle(both, "Fast & Furious", undefined), "tt1");
+  assert.equal(pickImdbByTitle(both, "Fast and Furious", "2009"), "tt1");
+});
+
+test("a space may stand for a sign that a title has in its place", () => {
+  const both = [
+    { id: "tt1", name: "Spider-Man", releaseInfo: "2002" },
+    { id: "tt2", name: "Spider Man", releaseInfo: "1969" },
+  ];
+  assert.equal(pickImdbByTitle(both, "Spider Man", undefined), null);
+  assert.equal(pickImdbByTitle(both, "Spider-Man", undefined), "tt1");
+});
+
+test("a name without the accent of one title is not taken for the other one", () => {
+  const shoguns = [
+    { id: "tt2788316", name: "Sh\u014dgun", releaseInfo: "2024-" },
+    { id: "tt0080274", name: "Shogun", releaseInfo: "1980" },
+  ];
+  assert.equal(pickImdbByTitle(shoguns, "Shogun", undefined), null);
+  assert.equal(pickImdbByTitle(shoguns, "Shogun", "2024"), "tt2788316");
+  assert.equal(pickImdbByTitle(shoguns, "Shogun", "1980"), "tt0080274");
+  const parts = shoguns.map((entry) => ({ ...entry, name: `${entry.name}: Part 1` }));
+  assert.equal(pickImdbByTitle(parts, "Shogun: Part 1", undefined), null);
 });
 
 test("a year in the name counts when the title has no other", () => {

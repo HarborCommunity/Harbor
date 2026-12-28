@@ -121,25 +121,38 @@ function looseKey(name: string): string {
   return words || nameKey(name);
 }
 
+/** The letters and signs of a name, accents apart, without spaces and the year behind it. */
+const signsOf = (name: string): string[] => [
+  ...name.normalize("NFKD").toLowerCase().replace(YEAR_IN_NAME, "").replace(/\s+/g, ""),
+];
+
+/** Whether a name is the full one with nothing but signs left out, or the same. */
+function mayBeShortFor(name: string, full: string): boolean {
+  const signs = signsOf(name);
+  let next = 0;
+  for (const sign of signsOf(full)) if (sign === signs[next]) next += 1;
+  return next === signs.length;
+}
+
 /** The IMDb id of the entry with this name, or null when it stays open which one is meant. */
 export function pickImdbByTitle(
   entries: readonly (TitleSearchEntry | null)[],
   name: string,
   releaseInfo: string | undefined,
 ): string | null {
-  const exactly = nameKey(name);
-  if (!exactly) return null;
   const wanted = looseKey(name);
-  const spelledSame = new Set<string>();
+  const fitting = new Set<string>();
   const named = new Map<string, Array<number | null>>();
   for (const entry of entries) {
     if (typeof entry?.id !== "string" || !/^tt\d+$/.test(entry.id)) continue;
     if (typeof entry.name !== "string" || looseKey(entry.name) !== wanted) continue;
-    if (nameKey(entry.name) === exactly) spelledSame.add(entry.id);
+    const written = [entry.name, entry.name.replace(/&/g, "and")];
+    if (written.some((full) => mayBeShortFor(name, full))) fitting.add(entry.id);
     named.set(entry.id, [...(named.get(entry.id) ?? []), yearOf(entry.releaseInfo)]);
   }
   const single = (ids: string[]) => {
-    const best = ids.length > 1 ? ids.filter((id) => spelledSame.has(id)) : ids;
+    // Catalogs leave signs out but add none, so a sign in the name rules titles without it out.
+    const best = ids.length > 1 ? ids.filter((id) => fitting.has(id)) : ids;
     return best.length === 1 ? best[0] : null;
   };
   const year = yearOf(releaseInfo) ?? yearOf(YEAR_IN_NAME.exec(name)?.[1]);
