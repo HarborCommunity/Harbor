@@ -71,6 +71,8 @@ mod browser;
 mod browser_args;
 #[cfg(desktop)]
 mod native_module;
+#[cfg(all(windows, any(test, not(debug_assertions))))]
+mod start_lock;
 #[cfg(desktop)]
 mod startup_trace;
 #[cfg(desktop)]
@@ -1075,6 +1077,8 @@ pub fn run(make_context: fn() -> tauri::Context<tauri::Wry>) {
     let dvr_state = dvr::DvrState::new();
     let multiview_state = multiview::MultiviewState::new();
     let modal_overlay_state = modal_overlay::ModalOverlayState::new();
+    #[cfg(all(windows, not(debug_assertions)))]
+    let start_lock = start_lock::StartLock::take(&context.config().identifier);
     let app_builder = tauri::Builder::default();
     // Dev builds can run alongside installed Harbor and other dev instances.
     #[cfg(not(debug_assertions))]
@@ -1189,6 +1193,9 @@ pub fn run(make_context: fn() -> tauri::Context<tauri::Wry>) {
             }
         })
         .setup(move |app| {
+            // The main window is there: a second Harbor can bring it to the front now.
+            #[cfg(all(windows, not(debug_assertions)))]
+            drop(start_lock);
             #[cfg(windows)]
             if let Err(error) = native_context_menu::install(app.handle()) {
                 eprintln!("[harbor::context-menu] install failed: {error}");
