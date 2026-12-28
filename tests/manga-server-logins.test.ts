@@ -9,18 +9,28 @@ const { loadMangaLangFilter, saveMangaLangFilter } =
   await import("../src/lib/manga/lang-filter.ts");
 const { pageHeadersFor, registerServerPageHeaders } =
   await import("../src/lib/manga/plugins/adapter.ts");
-const { addMangaSource, listMangaSources } = await import("../src/lib/manga/sources.ts");
+const {
+  activeMangaSourceId,
+  addMangaSource,
+  customMangaId,
+  listMangaSources,
+  setActiveMangaSource,
+} = await import("../src/lib/manga/sources.ts");
 const { isSuwayomiServerUrl, registerSuwayomiSourceBase, suwayomiAuthFor, suwayomiBaseForSource } =
   await import("../src/lib/manga/sources/suwayomi/auth-registry.ts");
-const { credentialFreeBase } = await import("../src/lib/manga/sources/suwayomi/base-url.ts");
+const { addressLogin, credentialFreeBase } =
+  await import("../src/lib/manga/sources/suwayomi/base-url.ts");
 const { loadSuwayomiSourceOrder, saveSuwayomiSourceOrder } =
   await import("../src/lib/manga/sources/suwayomi/source-order.ts");
+const { reconcileSuwayomiServers } =
+  await import("../src/lib/manga/sources/suwayomi/server-link.ts");
 const { testConnection } = await import("../src/lib/manga/sources/suwayomi/api.ts");
 const { configServer } = await import("../src/lib/manga/sources/suwayomi/transport.ts");
-const { addServer, listServers, removeServer, updateServer } =
+const { activeServerId, addServer, listServers, removeServer, setActiveServer, updateServer } =
   await import("../src/views/manga/manga-sources-panel/suwayomi/servers-store.ts");
 
 const SERVERS = "harbor.manga.suwayomi.servers.v1";
+const SOURCES = "harbor.manga.sources.v1";
 const bob = { username: "bob", password: "bobs-word" };
 
 const basic = (text: string) =>
@@ -65,6 +75,97 @@ test("a server that moves away leaves the one that shared its address in place",
     sourcesAt("http://stay.test").map((s) => s.name),
     ["a"],
   );
+});
+
+const both = "http://both.test";
+const ann = { username: "ann", password: "anns-word" };
+/** Saves three servers at one address, as an older version may have left them. */
+function saveThree() {
+  localStorage.clear();
+  const saved = [
+    { id: "ann", name: "ann", baseUrl: both, auth: ann },
+    { id: "bob", name: "bob", baseUrl: both, auth: bob },
+    { id: "none", name: "none", baseUrl: both },
+  ];
+  localStorage.setItem(SERVERS, JSON.stringify(saved));
+}
+
+test("two servers at one address: the login of the one in use counts", () => {
+  saveThree();
+  setActiveServer("bob");
+  setActiveServer("ann");
+  assert.equal(login(both), basic("ann:anns-word"));
+  setActiveMangaSource(sourcesAt(both)[0].id);
+  updateServer("bob", { name: "bobby" });
+  readAgain();
+  assert.equal(login(both), basic("ann:anns-word"), "another one is edited");
+  setActiveServer("bob");
+  readAgain();
+  assert.equal(login(both), basic("bob:bobs-word"), "another one is chosen");
+  assert.deepEqual(
+    sourcesAt(both).map((s) => s.name),
+    ["bobby"],
+  );
+  assert.equal(activeMangaSourceId(), sourcesAt(both)[0].id);
+  setActiveServer("none");
+  readAgain();
+  assert.ok(login(both), "one without a login takes no other's away");
+});
+
+test("the server that takes over from a removed one brings its own login", () => {
+  saveThree();
+  setActiveServer("bob");
+  addServer("else", "http://else.test");
+  removeServer(listServers().find((s) => s.name === "else")!.id);
+  readAgain();
+  assert.equal(login(both), basic("ann:anns-word"));
+});
+
+test("a start gives an address the login of the server in use there", () => {
+  /** Starts with these sources and says whose login the address then has. */
+  const start = (...sources: string[]) => {
+    const kind = "suwayomi";
+    const id = customMangaId(kind, both);
+    const list = sources.map((baseUrl) => ({ id, name: "old", kind, baseUrl }));
+    localStorage.setItem(SOURCES, JSON.stringify(list));
+    // The sources listed before are remembered, which a start does not have.
+    readAgain();
+    reconcileSuwayomiServers();
+    return sourcesAt(both).map((s) => addressLogin(s.baseUrl)?.username);
+  };
+  const anns = "http://ann:anns-word@both.test";
+  const bobs = "http://bob:bobs-word@both.test";
+  saveThree();
+  setActiveServer("bob");
+  assert.deepEqual(start(), ["bob"], "after a restore");
+  assert.deepEqual(start(anns), ["bob"], "the login of another was kept");
+  setActiveServer("none");
+  assert.deepEqual(start(anns), ["ann"], "the one in use has none");
+  addServer("else", "http://else.test");
+  assert.deepEqual(start(bobs), ["bob"], "none of them is in use");
+
+  const none = { id: "none", name: "none", baseUrl: both };
+  localStorage.setItem(SERVERS, JSON.stringify([none, { ...none, id: "ann", auth: ann }]));
+  assert.deepEqual(start(), ["ann"], "a login comes before none");
+  const typed = { ...none, id: "typed", baseUrl: bobs };
+  localStorage.setItem(SERVERS, JSON.stringify([{ ...none, id: "ann", auth: ann }, typed]));
+  setActiveServer("typed");
+  assert.deepEqual(start(anns), ["bob"], "its login stands in the address");
+});
+
+test("a server that is not saved any more is not the one in use", () => {
+  saveThree();
+  setActiveServer("gone");
+  assert.equal(activeServerId(), "ann");
+});
+
+test("choosing a server that has its address to itself leaves the sources as they are", () => {
+  localStorage.clear();
+  const first = addServer("first", "http://first.test", bob)!;
+  addServer("second", "http://second.test");
+  const before = localStorage.getItem(SOURCES);
+  setActiveServer(first.id);
+  assert.equal(localStorage.getItem(SOURCES), before);
 });
 
 test("a login typed into the address is kept as the server's login and goes with it", () => {

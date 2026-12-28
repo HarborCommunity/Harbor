@@ -19,7 +19,9 @@ import {
 } from "@/lib/manga/sources/suwayomi/base-url";
 import {
   SUWAYOMI_SERVERS_KEY,
+  chooseServer,
   linkServerSource,
+  serverInUse,
   sourceMatchesServer,
 } from "@/lib/manga/sources/suwayomi/server-link";
 import { notifySuwayomiSourcesChanged } from "@/lib/manga/sources/suwayomi/source-events";
@@ -27,7 +29,6 @@ import { configServer } from "@/lib/manga/sources/suwayomi/transport";
 import type { SuwayomiAuth, SuwayomiServer } from "./types";
 
 const SERVERS_KEY = SUWAYOMI_SERVERS_KEY;
-const ACTIVE_KEY = "harbor.manga.suwayomi.active.v1";
 
 const listeners = new Set<() => void>();
 
@@ -102,11 +103,16 @@ function write(list: SuwayomiServer[]): boolean {
   }
 }
 
-/** Leaves an address only the source and the login of a server saved there, `own` before the others. */
-function settleAddress(address: string, own?: SuwayomiServer): MangaSource | null {
+function serversAt(address: string): SuwayomiServer[] {
+  return listServers().filter((s) => credentialFreeBase(s.baseUrl) === address);
+}
+
+/** Leaves an address the source and login of one server: with a login if any has one, the one in use first. */
+function settleAddress(address: string): MangaSource | null {
   const before = suwayomiAuthFor(address);
-  const here = listServers().filter((s) => credentialFreeBase(s.baseUrl) === address);
-  const keeper = own?.auth ? own : (here.find((s) => s.auth) ?? own ?? here[0]);
+  const saved = serversAt(address);
+  const here = [...saved.filter((s) => s.id === activeServerId()), ...saved];
+  const keeper = here.find((s) => s.auth) ?? here[0];
   const src = keeper ? linkServerSource(keeper) : null;
   if (src || !keeper) {
     for (const s of listMangaSources()) {
@@ -145,8 +151,8 @@ export function addServer(
   };
   const rest = listServers().filter((s) => s.id !== id);
   if (!write([...rest, server])) return null;
-  const src = settleAddress(server.baseUrl, server);
-  setActiveServer(id);
+  chooseServer(id);
+  const src = settleAddress(server.baseUrl);
   if (src) setActiveMangaSource(src.id);
   notify();
   return server;
@@ -172,7 +178,7 @@ export function updateServer(
   const stale = listMangaSources().filter(
     (s) => s.kind === "suwayomi" && sourceMatchesServer(s.baseUrl, current.baseUrl),
   );
-  const src = settleAddress(next.baseUrl, next);
+  const src = settleAddress(next.baseUrl);
   if (current.baseUrl !== next.baseUrl) settleAddress(current.baseUrl);
   if (src && stale.some((s) => s.id === activeSrc)) setActiveMangaSource(src.id);
   notify();
@@ -181,29 +187,17 @@ export function updateServer(
 
 export function removeServer(id: string): boolean {
   const target = getServer(id);
+  const used = activeServerId();
   const remaining = listServers().filter((s) => s.id !== id);
   if (!write(remaining)) return false;
-  if (activeServerId() === id) {
-    try {
-      localStorage.setItem(ACTIVE_KEY, remaining[0]?.id ?? "");
-    } catch {
-      /* noop */
-    }
-  }
   if (target) settleAddress(target.baseUrl);
-  notify();
+  if (used === id) setActiveServer(remaining[0]?.id ?? "");
+  else notify();
   return true;
 }
 
 export function activeServerId(): string {
-  const list = listServers();
-  try {
-    const v = localStorage.getItem(ACTIVE_KEY);
-    if (v && list.some((s) => s.id === v)) return v;
-  } catch {
-    /* noop */
-  }
-  return list[0]?.id ?? "";
+  return serverInUse(listServers());
 }
 
 export function activeServer(): SuwayomiServer | undefined {
@@ -211,10 +205,8 @@ export function activeServer(): SuwayomiServer | undefined {
 }
 
 export function setActiveServer(id: string): void {
-  try {
-    localStorage.setItem(ACTIVE_KEY, id);
-  } catch {
-    /* noop */
-  }
+  chooseServer(id);
+  const chosen = getServer(id);
+  if (chosen && serversAt(chosen.baseUrl).length > 1) settleAddress(chosen.baseUrl);
   notify();
 }

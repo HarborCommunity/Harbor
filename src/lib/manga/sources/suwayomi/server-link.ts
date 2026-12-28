@@ -1,7 +1,8 @@
 import { addMangaSource, listMangaSources, type MangaSource } from "@/lib/manga/sources";
-import { credentialFreeBase, normalizeSuwayomiBase } from "./base-url";
+import { addressLogin, credentialFreeBase, normalizeSuwayomiBase } from "./base-url";
 
 export const SUWAYOMI_SERVERS_KEY = "harbor.manga.suwayomi.servers.v1";
+const ACTIVE_KEY = "harbor.manga.suwayomi.active.v1";
 
 export type LinkableServer = {
   name: string;
@@ -34,7 +35,26 @@ export function linkServerSource(server: LinkableServer): MangaSource | null {
   return addMangaSource(server.name, serverSourceUrl(server), "suwayomi");
 }
 
-function storedServers(): LinkableServer[] {
+/** The id of the server in use: the one chosen, else the first. */
+export function serverInUse(servers: readonly { id: string }[]): string {
+  try {
+    const chosen = localStorage.getItem(ACTIVE_KEY);
+    if (chosen && servers.some((s) => s.id === chosen)) return chosen;
+  } catch {
+    /* noop */
+  }
+  return servers[0]?.id ?? "";
+}
+
+export function chooseServer(id: string): void {
+  try {
+    localStorage.setItem(ACTIVE_KEY, id);
+  } catch {
+    /* noop */
+  }
+}
+
+function storedServers(): (LinkableServer & { id: string })[] {
   try {
     const raw = localStorage.getItem(SUWAYOMI_SERVERS_KEY);
     const arr = raw ? JSON.parse(raw) : [];
@@ -42,12 +62,13 @@ function storedServers(): LinkableServer[] {
     return arr
       .filter((s) => s && typeof s.baseUrl === "string")
       .map((s) => ({
+        id: String(s.id ?? ""),
         name: String(s.name ?? s.baseUrl),
         baseUrl: String(s.baseUrl),
         auth:
           s.auth && typeof s.auth.username === "string"
             ? { username: String(s.auth.username), password: String(s.auth.password ?? "") }
-            : undefined,
+            : addressLogin(s.baseUrl),
       }));
   } catch {
     return [];
@@ -63,13 +84,16 @@ export function reconcileSuwayomiServers(): void {
       .map((s) => s.baseUrl),
   );
   const settled = new Set<string>();
-  // The login first: servers that share an address share its source as well.
-  for (const server of [...servers.filter((s) => s.auth), ...servers]) {
+  const used = serverInUse(servers);
+  const inUse = servers.filter((s) => s.id === used && s.auth);
+  // Servers that share an address share its source: a login comes first, that of the one in use before others.
+  for (const server of [...inUse, ...servers.filter((s) => s.auth), ...servers]) {
     const address = credentialFreeBase(server.baseUrl);
     if (settled.has(address)) continue;
     settled.add(address);
     const same = servers.filter((s) => sourceMatchesServer(s.baseUrl, server.baseUrl));
+    const rightful = inUse.includes(server) ? inUse : same;
     // A source with a login that none of them has is one that a removed server left.
-    if (!same.some((s) => linked.has(serverSourceUrl(s)))) linkServerSource(server);
+    if (!rightful.some((s) => linked.has(serverSourceUrl(s)))) linkServerSource(server);
   }
 }
