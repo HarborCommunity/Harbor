@@ -299,10 +299,8 @@ export const DEFAULT: Settings = {
     typeof navigator !== "undefined" &&
     !isMobileDevice() &&
     (navigator.hardwareConcurrency || 8) >= 4,
-  seekPreviewPreload:
-    typeof navigator !== "undefined" &&
-    !isMobileDevice() &&
-    (navigator.hardwareConcurrency || 8) >= 4,
+  // Off by default: background frame warming uses extra CPU while watching.
+  seekPreviewPreload: false,
   seekrApiKey: "",
   instantPlay: true,
   instantPlaybackPreparation: false,
