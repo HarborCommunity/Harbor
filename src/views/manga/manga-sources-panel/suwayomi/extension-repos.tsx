@@ -39,6 +39,10 @@ export function ExtensionRepos({
   const [error, setError] = useState<string | null>(null);
   const busyRef = useRef(false);
 
+  const unreachable = t("Could not reach this server");
+  // One message is enough when the change and the list fail for the same reason.
+  const away = listFailed && error === unreachable;
+
   const refresh = () => setReload((n) => n + 1);
 
   useEffect(() => {
@@ -64,21 +68,21 @@ export function ExtensionRepos({
     busyRef.current = true;
     setBusy(true);
     setError(null);
+    let unchanged = false;
     try {
       await run();
-      refresh();
-      onChanged();
     } catch (e) {
       const message = said(e);
-      setError(
-        message === "suwayomi_graphql_unreachable"
-          ? t("Could not reach this server")
-          : failed(message),
-      );
+      unchanged = message === "invalid_url" || message === "repos_unsupported";
+      setError(message === "suwayomi_graphql_unreachable" ? unreachable : failed(message));
     } finally {
       busyRef.current = false;
       setBusy(false);
     }
+    if (unchanged) return;
+    // Only the answer may have got lost, so a failure is followed by a look at the server as well.
+    refresh();
+    onChanged();
   };
 
   const add = async (value: string) => {
@@ -124,10 +128,13 @@ export function ExtensionRepos({
 
       {listFailed && (
         <div role="alert" className="flex items-center gap-3 text-[13px] font-medium text-danger">
-          <span>{t("Could not load this list.")}</span>
+          <span>{away ? unreachable : t("Could not load this list.")}</span>
           <button
             type="button"
-            onClick={refresh}
+            onClick={() => {
+              setError(null);
+              refresh();
+            }}
             className="h-9 shrink-0 rounded-lg bg-raised px-3 text-ink ring-1 ring-edge-soft transition-all hover:bg-elevated active:scale-95 motion-reduce:active:scale-100"
           >
             {t("Try again")}
@@ -190,7 +197,7 @@ export function ExtensionRepos({
         </button>
       </div>
 
-      {error && (
+      {error && !away && (
         <p role="alert" className="text-[13px] font-medium text-danger">
           {error}
         </p>

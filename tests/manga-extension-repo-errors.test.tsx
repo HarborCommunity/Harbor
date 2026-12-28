@@ -26,6 +26,8 @@ type Server = {
   offline?: boolean;
   /** Takes too long over this one. */
   slow?: "addExtensionStore";
+  /** Does what it is asked, but its answer never arrives. */
+  loses?: "addExtensionStore" | "removeExtensionStore";
   /** Says it added a repository without its address. */
   nameless?: boolean;
   /** Holds the answers to what is asked from now on back until it settles. */
@@ -115,6 +117,7 @@ async function openPage(t: TestContext, servers: Record<string, Server>) {
     fields.push(`${hostname} ${asked(query)}`);
     if (server.slow && asked(query) === server.slow) throw new DOMException("", "TimeoutError");
     const reply = answer(server, query, variables.url);
+    if (server.loses && asked(query) === server.loses) throw new TypeError("cut off");
     await server.waits;
     return Response.json(reply);
   });
@@ -334,9 +337,52 @@ test("a server that does not answer says so and can be asked again", async (t) =
 
   server.offline = true;
   await page.remove(one);
-  assert.equal((await complaint(page)).textContent, "Could not reach this server");
+  assert.match((await complaint(page)).textContent!, /Could not reach this server/);
   await page.add(two);
-  assert.equal((await complaint(page)).textContent, "Could not reach this server");
+  assert.match((await complaint(page)).textContent!, /Could not reach this server/);
+});
+
+test("a change whose answer got lost shows what the server really holds", async (t) => {
+  const server: Server = { stores: [one], loses: "removeExtensionStore" };
+  const page = await openPage(t, { "a.test": server });
+  await page.remove(one);
+  await complaint(page);
+  assert.deepEqual([page.repos(), page.extensions()], [[], []]);
+  server.loses = "addExtensionStore";
+  await page.add(two);
+  await complaint(page);
+  assert.deepEqual([page.repos(), page.extensions()], [[two], [two]]);
+});
+
+test("what is no address changes nothing, so nothing is asked again", async (t) => {
+  const page = await openPage(t, { "a.test": { stores: [one] } });
+  const before = page.logins.length;
+  await page.add("no address");
+  await complaint(page);
+  assert.equal(page.logins.length, before);
+});
+
+test("one message is shown when the list fails as well, with the button that asks again", async (t) => {
+  const server: Server = { stores: [one] };
+  const page = await openPage(t, { "a.test": server });
+  server.offline = true;
+  await page.remove(one);
+  const alert = await complaint(page);
+  assert.match(alert.textContent!, /Could not reach this server/);
+  server.offline = false;
+  await page.press(alert.querySelector("button")!);
+  assert.deepEqual([page.repos(), page.alerts().length], [[one], 0]);
+});
+
+test("a list that cannot be read does not hide what is wrong with an address", async (t) => {
+  const server: Server = { stores: [one], refuses: "extensionStores" };
+  const page = await openPage(t, { "a.test": server });
+  await complaint(page);
+  await page.add("no address");
+  const said = page.alerts().map((alert) => alert.textContent!);
+  assert.equal(said.length, 2);
+  assert.match(said[0], /Could not load this list/);
+  assert.match(said[1], /repository URL/);
 });
 
 test("a server that takes too long is not called too old", async (t) => {
