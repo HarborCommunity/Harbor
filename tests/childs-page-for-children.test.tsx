@@ -141,3 +141,35 @@ test("and a grown-up everything", async (t) => {
   const all = LIST.map(({ title }) => title);
   assert.deepEqual(await shown(t, <AfterTheFilm />, false), all);
 });
+
+test("LEGO brings what is made for children, not everything that has the word", async (t) => {
+  const { KIDS_FRANCHISES, franchiseFetcher } = await import("@/views/kids/kids-franchises");
+  const before = globalThis.fetch;
+  t.after(() => (globalThis.fetch = before));
+  const found = [
+    film(11, "The Lego Movie", [16, FAMILY]),
+    film(12, "Bricks and murder", [18, 80]),
+    film(13, "A documentary about bricks", [99]),
+    film(14, "The haunted brick", [16, HORROR]),
+  ];
+  /** Answers as TMDB does: a "|" means one of them, a "," all of them or, without, none. */
+  globalThis.fetch = (async (input: string) => {
+    const { pathname, searchParams } = new URL(String(input));
+    if (pathname.endsWith("/search/keyword"))
+      return Response.json({ results: [{ id: 7, name: "lego" }] });
+    const wanted = (searchParams.get("with_genres") ?? "").split("|").filter(Boolean).map(Number);
+    const unwanted = (searchParams.get("without_genres") ?? "").split(",").map(Number);
+    const results = found.filter(
+      ({ genre_ids = [] }) =>
+        (!wanted.length || genre_ids.some((one) => wanted.includes(one))) &&
+        !genre_ids.some((one) => unwanted.includes(one)),
+    );
+    return Response.json({ results });
+  }) as typeof fetch;
+  const lego = KIDS_FRANCHISES.find(({ key }) => key === "lego")!;
+  const names = (await franchiseFetcher("made-up", lego)(1)).map(({ id, name }) => [id, name]);
+  assert.deepEqual(names, [
+    ["tmdb:movie:11", "The Lego Movie"],
+    ["tmdb:tv:11", "The Lego Movie"],
+  ]);
+});
