@@ -145,7 +145,7 @@ function transport(empty = false) {
       ...pluginMocks,
       runPluginAddon: async (_, req, id) => {
         plugins.push({ req, id });
-        return [];
+        return empty ? [] : [{ url: "https://video.example/plugin.mp4" }];
       },
     },
   });
@@ -317,6 +317,31 @@ test("forced native addon IDs and pinned plugins retain their lookup contract", 
     input({ id: "native:page", episode: mapped, ids: req.ids }).request.preferredAnimeImdbId,
     undefined,
   );
+});
+
+test("the streams of a plugin are marked when it was asked with the looked-up IMDb id", async () => {
+  const plugin = { ...addon(["tt"]), transportUrl: "harbor-plugin://fixture" };
+  const marks = async (imdbByTitle, forced) => {
+    const h = transport();
+    const req = { type: "series", ids: ["mx:1:1:3", "tt1234567:1:3"], imdbByTitle };
+    const { signal } = new AbortController();
+    const none = undefined;
+    const streams = await h.api.fetchAddonStreams(
+      [plugin],
+      req,
+      signal,
+      none,
+      none,
+      1000,
+      none,
+      forced,
+    );
+    return [h.plugins.map(({ id }) => id), streams.map((s) => s.imdbByTitle)];
+  };
+  assert.deepEqual(await marks(true), [["tt1234567:1:3"], [true]]);
+  assert.deepEqual(await marks(false), [["tt1234567:1:3"], [undefined]]);
+  const own = [{ base: plugin.transportUrl, id: "mx:1:1:3" }];
+  assert.deepEqual(await marks(true, own), [["mx:1:1:3"], [undefined]]);
 });
 
 test("plugins receive the preferred provider coordinates instead of cour display coordinates", async () => {

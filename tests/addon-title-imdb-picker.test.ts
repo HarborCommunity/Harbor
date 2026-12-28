@@ -586,6 +586,98 @@ test("an addon that takes any id is still asked with the title's own one", async
   ]);
 });
 
+/** Runs one stream request over scripted answers; `late` names the id that answers last. */
+async function streamsFor(
+  addon: Addon,
+  request: Parameters<typeof fetchAddonStreams>[1],
+  streamsOf: (url: string) => unknown[],
+  late?: string,
+) {
+  const original = globalThis.fetch;
+  const urls: string[] = [];
+  let answered!: () => void;
+  const first = new Promise<void>((resolve) => (answered = resolve));
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    urls.push(url);
+    if (late && url.includes(late)) await first;
+    else setTimeout(answered, 20);
+    return new Response(JSON.stringify({ streams: streamsOf(url) }));
+  }) as typeof fetch;
+  try {
+    const streams = await fetchAddonStreams([addon], request, new AbortController().signal);
+    return { urls: urls.sort(), streams };
+  } finally {
+    globalThis.fetch = original;
+  }
+}
+
+const bothIds = {
+  type: "series",
+  ids: [`${rings.id}:1:3`, "tt7631058:1:3"],
+  imdbByTitle: true,
+};
+
+test("only the streams that came for the looked-up id are marked for the title checks", async () => {
+  const addon = { ...anyId, transportUrl: "https://marks.example/manifest.json" } as Addon;
+  const streamsOf = (url: string) => [{ name: url.includes("tt7631058") ? "imdb" : "own", url }];
+  const marks = async (request: typeof bothIds) => {
+    const { streams } = await streamsFor(addon, request, streamsOf);
+    return Object.fromEntries(streams.map((s) => [s.name, s.imdbByTitle]));
+  };
+  assert.deepEqual(await marks(bothIds), { own: undefined, imdb: true });
+  assert.deepEqual(await marks({ ...bothIds, imdbByTitle: false }), { imdb: undefined });
+});
+
+test("a stream that comes for the title's own id as well is not marked", async () => {
+  for (const [i, late] of [rings.id, "tt7631058"].entries()) {
+    const addon = { ...anyId, transportUrl: `https://same${i}.example/manifest.json` } as Addon;
+    const same = () => [{ name: "1080p", url: "https://cdn.example/same" }];
+    const { streams } = await streamsFor(addon, bothIds, same, late);
+    assert.deepEqual(
+      streams.map((s) => s.imdbByTitle),
+      [undefined],
+      `${late} answers last`,
+    );
+  }
+});
+
+test("the streams of a retry are marked by the id that brought them", async () => {
+  const marks = async (host: string, ids: string[]) => {
+    const addon = {
+      manifest: { ...anyId.manifest, id: host, idPrefixes: ["tt", "vid:"] },
+      transportUrl: `https://${host}.example/manifest.json`,
+    } as unknown as Addon;
+    const last = ids[ids.length - 1];
+    const streamsOf = (url: string) => (url.includes(last) ? [{ name: "1080p", url }] : []);
+    const { streams } = await streamsFor(addon, { ...bothIds, ids }, streamsOf);
+    return streams.map((s) => s.imdbByTitle);
+  };
+  assert.deepEqual(await marks("retry-own", ["tt7631058:1:3", "vid:1", "vid:2"]), [undefined]);
+  const twoImdbIds = ["vid:1", "tt7631058:1:3", "tt1111111:2:4"];
+  assert.deepEqual(await marks("retry-imdb", twoImdbIds), [true]);
+});
+
+test("an addon with types of its own is asked with the title's own id as well", async () => {
+  const at = (host: string) =>
+    ({
+      manifest: { id: host, name: host, resources: ["stream"], types: ["anime"] },
+      transportUrl: `https://${host}.example/manifest.json`,
+    }) as unknown as Addon;
+  const streamsOf = (url: string) => [{ name: url.includes("tt7631058") ? "imdb" : "own", url }];
+  const both = await streamsFor(at("own-types"), bothIds, streamsOf);
+  assert.deepEqual(both.urls, [
+    `https://own-types.example/stream/anime/${rings.id}:1:3.json`,
+    "https://own-types.example/stream/anime/tt7631058:1:3.json",
+  ]);
+  assert.deepEqual(Object.fromEntries(both.streams.map((s) => [s.name, s.imdbByTitle])), {
+    own: undefined,
+    imdb: true,
+  });
+  const one = await streamsFor(at("one-id"), { ...bothIds, imdbByTitle: false }, streamsOf);
+  assert.deepEqual(one.urls, ["https://one-id.example/stream/anime/tt7631058:1:3.json"]);
+});
+
 test("an own id that starts like an IMDb one does not take the place of the IMDb id", async () => {
   const original = globalThis.fetch;
   const urls: string[] = [];
@@ -607,7 +699,11 @@ test("an own id that starts like an IMDb one does not take the place of the IMDb
 
 test("an addon asked with both ids only counts as failed when neither brought streams", async () => {
   const own = `${rings.id}:1:3`;
-  const search = async (failing: string, other: unknown[], failsLast: boolean) => {
+  const ownTypes = {
+    manifest: { ...anyId.manifest, id: "own-types-failing", types: ["anime"] },
+    transportUrl: "https://own-types-failing.example/manifest.json",
+  } as unknown as Addon;
+  const search = async (addon: Addon, failing: string, other: unknown[], failsLast: boolean) => {
     const original = globalThis.fetch;
     let answered!: () => void;
     const first = new Promise<void>((resolve) => (answered = resolve));
@@ -622,7 +718,7 @@ test("an addon asked with both ids only counts as failed when neither brought st
     let failures: unknown;
     try {
       await fetchAddonStreams(
-        [anyId],
+        [addon],
         { type: "series", ids: [own, "tt7631058:1:3"], imdbByTitle: true },
         new AbortController().signal,
         undefined,
@@ -631,14 +727,18 @@ test("an addon asked with both ids only counts as failed when neither brought st
     } finally {
       globalThis.fetch = original;
     }
-    return [failures, addonIssues(addonIssueKey(anyId.transportUrl))?.stream];
+    return [failures, addonIssues(addonIssueKey(addon.transportUrl))?.stream];
   };
   const streams = [{ name: "1080p", url: "https://cdn.example/1" }];
-  for (const failing of [own, "tt7631058"]) {
-    for (const failsLast of [false, true]) {
-      const label = `${failing} fails ${failsLast ? "last" : "first"}`;
-      assert.deepEqual(await search(failing, streams, failsLast), [undefined, undefined], label);
-      assert.deepEqual(await search(failing, [], failsLast), [["any"], "http:500"], label);
+  for (const addon of [anyId, ownTypes]) {
+    const { id } = addon.manifest;
+    for (const failing of [own, "tt7631058"]) {
+      for (const last of [false, true]) {
+        const label = `${id}: ${failing} fails ${last ? "last" : "first"}`;
+        const brought = await search(addon, failing, streams, last);
+        assert.deepEqual(brought, [undefined, undefined], label);
+        assert.deepEqual(await search(addon, failing, [], last), [[id], "http:500"], label);
+      }
     }
   }
 });

@@ -173,6 +173,10 @@ export async function fetchAddonStreams(
     if (failures.some((f) => f.id === addonId)) return;
     failures.push({ id: addonId, name, code });
   };
+  const broughtBy = (id: string, streams: Stream[], addonPriority: number): Stream[] => {
+    const mark = req.imdbByTitle && isImdbId(id) ? { imdbByTitle: true } : undefined;
+    return streams.map((s, idx) => ({ ...s, ...mark, addonPriority, addonReturnIdx: idx }));
+  };
   // Asked with two ids, an addon failed when neither brought streams, unless one is just unknown to it (404).
   const resultsOf = (addon: Addon, asked: number) => {
     const key = addonIssueKey(addon.transportUrl);
@@ -215,9 +219,7 @@ export async function fetchAddonStreams(
           prefetch,
           (sharedSignal) => runPluginAddon(addon, req, pluginId, sharedSignal, timeoutMs),
           (streams) => streams.length > 0,
-        ).then((ss) =>
-          ss.map((s, idx) => ({ ...s, addonPriority: priority, addonReturnIdx: idx })),
-        ),
+        ).then((streams) => broughtBy(pluginId, streams, priority)),
       });
       continue;
     }
@@ -276,6 +278,7 @@ export async function fetchAddonStreams(
           addonId: addon.manifest.id,
           name,
           p: (async () => {
+            let from = id;
             let result = await fetchOne(addon, req.type, id, signal, timeoutMs, altTypes, prefetch);
             if (!result.failure && result.streams.length === 0 && !signal.aborted) {
               for (const alternate of alternates) {
@@ -294,17 +297,14 @@ export async function fetchAddonStreams(
                     `[addons] ${name}: ${idScheme(id)} returned empty, ${idScheme(alternate)} matched`,
                   );
                   result = retry;
+                  from = alternate;
                   break;
                 }
                 if (signal.aborted) break;
               }
             }
             noteResult(name, result);
-            return result.streams.map((s, idx) => ({
-              ...s,
-              addonPriority: priority,
-              addonReturnIdx: idx,
-            }));
+            return broughtBy(from, result.streams, priority);
           })(),
         });
       }
@@ -318,21 +318,26 @@ export async function fetchAddonStreams(
       skipped.push(`${addon.manifest.name}(no-matching-id)`);
       continue;
     }
-    const { id, types } = anyType;
-    const name = `${addon.manifest.name}[${idScheme(id)}]`;
-    const noteResult = resultsOf(addon, 1);
-    namedTasks.push({
-      addonId: addon.manifest.id,
-      name,
-      p: fetchOne(addon, types[0], id, signal, timeoutMs, types.slice(1), prefetch).then((r) => {
-        noteResult(name, r);
-        return r.streams.map((s, idx) => ({
-          ...s,
-          addonPriority: priority,
-          addonReturnIdx: idx,
-        }));
-      }),
-    });
+    const own =
+      req.imdbByTitle && isImdbId(anyType.id)
+        ? pickIdByDeclaredTypes(
+            addon,
+            req.ids.filter((id) => !isImdbId(id)),
+          )
+        : null;
+    const asked = own ? [own, anyType] : [anyType];
+    const noteResult = resultsOf(addon, asked.length);
+    for (const { id, types } of asked) {
+      const name = `${addon.manifest.name}[${idScheme(id)}]`;
+      namedTasks.push({
+        addonId: addon.manifest.id,
+        name,
+        p: fetchOne(addon, types[0], id, signal, timeoutMs, types.slice(1), prefetch).then((r) => {
+          noteResult(name, r);
+          return broughtBy(id, r.streams, priority);
+        }),
+      });
+    }
   }
   if (skipped.length > 0) console.info(`[addons] skipped: ${skipped.join(", ")}`);
   console.info(
@@ -418,6 +423,8 @@ const STANDARD_ID_SCHEMES = [
   "simkl:",
 ];
 
+const isImdbId = (id: string): boolean => /^tt\d/.test(id);
+
 function idScheme(id: string): string {
   return id.startsWith("tt") ? "imdb" : id.split(":")[0];
 }
@@ -446,8 +453,8 @@ function pickIds(
   const accepted = sorted.filter((id) => addonAcceptsId(addon, type, id));
   if (accepted.length === 0) return [];
   const animeId = accepted.find((id) => ANIME_SCHEMES.some((s) => id.startsWith(s)));
-  const ttId = accepted.find((id) => /^tt\d/.test(id));
-  const ownId = imdbByTitle ? accepted.find((id) => !/^tt\d/.test(id)) : undefined;
+  const ttId = accepted.find(isImdbId);
+  const ownId = imdbByTitle ? accepted.find((id) => !isImdbId(id)) : undefined;
   if (ownId && ttId) return [ownId, ttId];
   if (!animeId || !ttId) return [accepted[0]];
   // Specials have no reliable kitsu numbering, so both identities stay.
@@ -659,6 +666,7 @@ function dedupeStreams(streams: Stream[]): Stream[] {
       seen.set(key, s);
       continue;
     }
+    if (!s.imdbByTitle) delete prior.imdbByTitle;
     if (s.sources && s.sources.length > 0) {
       const merged = new Set([...(prior.sources ?? []), ...s.sources]);
       prior.sources = [...merged];
