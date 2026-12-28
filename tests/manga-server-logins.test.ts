@@ -299,17 +299,57 @@ test("languages and order chosen for a server are kept without its login", () =>
   assert.deepEqual(loadSuwayomiSourceOrder("http://else.test"), []);
 });
 
-test("what was chosen under an address with a login is found and moved", () => {
+const LANGUAGES = "harbor.manga.langfilter.v1";
+const ORDER = "harbor.manga.suwayomi-source-order.v1";
+let starts = 0;
+/** The languages as they are read after a start of Harbor. */
+const languagesAfterStart = (): Promise<typeof import("../src/lib/manga/lang-filter.ts")> =>
+  import(`../src/lib/manga/lang-filter.ts?start=${(starts += 1)}`);
+
+test("what was chosen under an address with a login is found and moved", async () => {
   localStorage.clear();
   const typed = "http://bob:bobs-word@moved.test";
-  localStorage.setItem(`harbor.manga.langfilter.v1:${typed}`, '["fr"]');
-  localStorage.setItem("harbor.manga.suwayomi-source-order.v1", `{"${typed}":["3"]}`);
-  assert.deepEqual(loadMangaLangFilter("http://moved.test"), ["fr"]);
+  localStorage.setItem(`${LANGUAGES}:${typed}`, '["fr"]');
+  localStorage.setItem(ORDER, `{"${typed}":["3"]}`);
+  const languages = await languagesAfterStart();
+  assert.deepEqual(languages.loadMangaLangFilter("http://moved.test"), ["fr"]);
   assert.deepEqual(loadSuwayomiSourceOrder("http://moved.test"), ["3"]);
-  saveSuwayomiSourceOrder("http://moved.test", ["4"]);
   assert.ok(!kept().includes("bobs-word"));
-  saveMangaLangFilter(["it"], "http://moved.test");
-  assert.deepEqual(loadMangaLangFilter(typed), ["it"], "a newer choice wins");
+  assert.deepEqual(loadSuwayomiSourceOrder("http://moved.test"), ["3"]);
+  languages.saveMangaLangFilter(["it"], "http://moved.test");
+  assert.deepEqual(languages.loadMangaLangFilter(typed), ["it"], "a newer choice wins");
+});
+
+test("a login does not stay where a newer choice is kept as well", async () => {
+  const typed = "http://bob:bobs-word@twice.test";
+  const saveBoth = () => {
+    localStorage.clear();
+    localStorage.setItem(`${LANGUAGES}:${typed}`, '["fr"]');
+    localStorage.setItem(`${LANGUAGES}:http://twice.test`, '["de"]');
+    localStorage.setItem(ORDER, `{"${typed}":["3"],"http://twice.test":["4"]}`);
+  };
+  saveBoth();
+  assert.deepEqual((await languagesAfterStart()).loadMangaLangFilter("http://else.test"), ["*"]);
+  assert.deepEqual(loadMangaLangFilter("http://twice.test"), ["de"]);
+  assert.deepEqual(loadSuwayomiSourceOrder("http://else.test"), []);
+  assert.deepEqual(loadSuwayomiSourceOrder("http://twice.test"), ["4"]);
+  assert.ok(!kept().includes("bobs-word"));
+
+  saveBoth();
+  localStorage.removeItem(ORDER);
+  (await languagesAfterStart()).saveMangaLangFilter(["it"], "http://twice.test");
+  assert.ok(!kept().includes("bobs-word"));
+  assert.deepEqual(loadMangaLangFilter("http://twice.test"), ["it"]);
+});
+
+test("the whole storage is looked through for languages once a start", async (t) => {
+  localStorage.clear();
+  const { loadMangaLangFilter: load } = await languagesAfterStart();
+  localStorage.setItem("something", "else");
+  load("http://never.test");
+  const looks = t.mock.method(localStorage, "key");
+  for (let i = 0; i < 3; i += 1) assert.deepEqual(load("http://never.test"), ["*"]);
+  assert.equal(looks.mock.callCount(), 0);
 });
 
 test("a changed login leaves the pages of all other servers alone", () => {

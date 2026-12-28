@@ -17,18 +17,21 @@ function storageKey(serverBase?: string): string {
   return `${STORAGE_KEY}:${credentialFreeBase(serverBase)}`;
 }
 
-/** Moves a choice kept under another spelling of the address, which can have a login in it. */
-function moveToKey(key: string): void {
-  if (key === STORAGE_KEY) return;
+let moved = false;
+
+/** Moves what is kept under another spelling of an address, which can have a login in it. */
+function moveOlderKeys(): void {
+  // The key of today is the only one written, so one look through the storage is enough.
+  if (moved) return;
+  moved = true;
   const prefix = `${STORAGE_KEY}:`;
-  const older = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).filter(
-    (k): k is string =>
-      !!k?.startsWith(prefix) && k !== key && storageKey(k.slice(prefix.length)) === key,
-  );
-  for (const k of older) {
-    const value = localStorage.getItem(k);
-    if (value != null && localStorage.getItem(key) == null) localStorage.setItem(key, value);
-    localStorage.removeItem(k);
+  const names = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i));
+  for (const name of names) {
+    const key = name?.startsWith(prefix) ? storageKey(name.slice(prefix.length)) : name;
+    if (!name || !key || key === name) continue;
+    const value = localStorage.getItem(name);
+    localStorage.removeItem(name);
+    if (value && !localStorage.getItem(key)) localStorage.setItem(key, value);
   }
 }
 
@@ -37,9 +40,8 @@ const NEW_SERVER_DEFAULT: string[] = [ALL_LANGS];
 
 export function loadMangaLangFilter(serverBase?: string): string[] {
   try {
-    const key = storageKey(serverBase);
-    if (localStorage.getItem(key) == null) moveToKey(key);
-    const raw = localStorage.getItem(key);
+    moveOlderKeys();
+    const raw = localStorage.getItem(storageKey(serverBase));
     if (!raw) return [...NEW_SERVER_DEFAULT];
     const arr: unknown = JSON.parse(raw);
     if (!Array.isArray(arr)) return [...NEW_SERVER_DEFAULT];
@@ -52,6 +54,7 @@ export function loadMangaLangFilter(serverBase?: string): string[] {
 
 export function saveMangaLangFilter(langs: string[], serverBase?: string): void {
   try {
+    moveOlderKeys();
     localStorage.setItem(storageKey(serverBase), JSON.stringify(langs));
   } catch {
     return;
