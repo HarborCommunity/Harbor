@@ -1,4 +1,4 @@
-import { usesAndroidMpv, isTvBuild, isWindowsDesktop } from "@/lib/platform";
+import { usesAndroidMpv, isMobileDevice, isTvBuild, isWindowsDesktop } from "@/lib/platform";
 import {
   DEFAULT_CONTROLLER_CURSOR_HIDE_MS,
   DEFAULT_CONTROLLER_CURSOR_SIZE,
@@ -295,7 +295,14 @@ export const DEFAULT: Settings = {
   playerChromeTheme: "auto",
   playerMenuBlack: false,
   playerScreenLockEnabled: false,
-  seekPreviewEnabled: typeof navigator !== "undefined" && (navigator.hardwareConcurrency || 8) >= 4,
+  seekPreviewEnabled:
+    typeof navigator !== "undefined" &&
+    !isMobileDevice() &&
+    (navigator.hardwareConcurrency || 8) >= 4,
+  seekPreviewPreload:
+    typeof navigator !== "undefined" &&
+    !isMobileDevice() &&
+    (navigator.hardwareConcurrency || 8) >= 4,
   seekrApiKey: "",
   instantPlay: true,
   instantPlaybackPreparation: false,

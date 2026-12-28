@@ -1047,6 +1047,9 @@ async fn spawn_shadow(
         // frames (and their packets) before the first one comes out, which made
         // seeks over the network wait for far more data than necessary.
         "--vd-lavc-threads=1".into(),
+        // Hardware decoding lowers CPU use for each preview frame; mpv falls
+        // back to software when the platform has no safe decoder.
+        "--hwdec=auto-safe".into(),
         format!("--vf={}", thumb_filter(false)),
         "--screenshot-format=jpg".into(),
         format!("--screenshot-jpeg-quality={}", SCREENSHOT_QUALITY),

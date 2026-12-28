@@ -70,6 +70,17 @@ export function SeekBarPanel() {
         onChange={(v) => update({ seekPreviewEnabled: v })}
       />
 
+      {settings.seekPreviewEnabled && (
+        <ToggleRow
+          label={t("Preload seek bar previews while watching")}
+          sub={t(
+            "Builds nearby preview frames in the background so previews appear faster when you hover. Uses extra CPU while a remote stream plays.",
+          )}
+          value={settings.seekPreviewPreload}
+          onChange={(v) => update({ seekPreviewPreload: v })}
+        />
+      )}
+
       <KeyField
         label={t("Seekr · preview thumbnails")}
         placeholder={t("sk_live_…")}
