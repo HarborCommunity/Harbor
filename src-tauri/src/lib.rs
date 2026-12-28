@@ -1200,9 +1200,11 @@ pub fn run(make_context: fn() -> tauri::Context<tauri::Wry>) {
                 && matches!(payload.event(), tauri::webview::PageLoadEvent::Finished)
                 && !auto_download_watch::in_background()
             {
-                use tauri::Manager;
+                use tauri::Emitter;
                 let _ = webview.window().show();
-                announce_main_window(webview.app_handle());
+                startup_trace::mark_window_shown();
+                // The launch animation starts from this moment (src/lib/boot-splash/shown.ts).
+                let _ = webview.emit_to("main", "harbor://main-window-shown", ());
             }
         })
         .setup(move |app| {
