@@ -125,7 +125,13 @@ function readAll(key: string): Record<string, LocalCwEntry> {
   let next: Record<string, LocalCwEntry>;
   try {
     const raw = localStorage.getItem(key);
-    next = raw ? (JSON.parse(raw) as Record<string, LocalCwEntry>) : {};
+    const all: Record<string, LocalCwEntry | null> = (raw && JSON.parse(raw)) || {};
+    // Home reads this at every start and would fall over a broken entry.
+    next = Object.fromEntries(
+      Object.entries(all).filter(
+        (one): one is [string, LocalCwEntry] => typeof one[1]?.id === "string",
+      ),
+    );
   } catch {
     next = {};
   }

@@ -110,7 +110,10 @@ function syncScope(): string | null {
       const parsed = JSON.parse(localStorage.getItem(next) ?? "null");
       if (parsed && Array.isArray(parsed.items)) {
         state = {
-          items: parsed.items,
+          // Without a title there is nothing to play, and Harbor would fall over it at every start.
+          items: parsed.items.filter(
+            (entry: QueueItem | null) => typeof entry?.meta?.id === "string",
+          ),
           history: Array.isArray(parsed.history)
             ? parsed.history
                 .filter(
