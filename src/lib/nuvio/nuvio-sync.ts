@@ -2942,14 +2942,19 @@ export function getNuvioAddonsCacheKey(slot?: number, accountId?: string): strin
   return `harbor.nuvio.addons.v1.${acc}.slot.${slot ?? 1}`;
 }
 
+/** Those that have an address, or null when it is no list. */
+function addonItems(list: unknown): NuvioAddonItem[] | null {
+  if (!Array.isArray(list)) return null;
+  return list.filter((item) => typeof item?.url === "string" && item.url !== "");
+}
+
 /** What the account had when it last answered. */
 function readAnsweredNuvioAddons(slot?: number, accountId?: string | null): NuvioAddonItem[] {
   const key = getNuvioAddonsCacheKey(slot, accountId ?? undefined);
   try {
     const raw = typeof localStorage !== "undefined" ? localStorage.getItem(key) : null;
     if (!raw) return memoryAddonCache.get(key) || [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as NuvioAddonItem[]) : [];
+    return addonItems(JSON.parse(raw)) ?? [];
   } catch {
     return memoryAddonCache.get(key) || [];
   }
@@ -3022,6 +3027,13 @@ export function writeCachedNuvioAddons(
   } catch {}
 }
 
+/** What is in memory of one slot, for when somebody else gets it. */
+export function forgetNuvioAddons(slot: number): void {
+  const key = getNuvioAddonsCacheKey(slot);
+  memoryAddonCache.delete(key);
+  answeredAddonLists.delete(key);
+}
+
 export function clearCachedNuvioAddons(): void {
   memoryAddonCache.clear();
   answeredAddonLists.clear();
@@ -3051,8 +3063,8 @@ async function askNuvioAddons(
   try {
     const query = `profile_id=eq.${slot}&order=sort_order.asc`;
     const res = await nuvioFetch(`/rest/v1/addons?${query}`, {}, signedIn);
-    const list = res.ok ? ((await res.json()) as NuvioAddonItem[]) : null;
-    if (Array.isArray(list)) {
+    const list = res.ok ? addonItems(await res.json()) : null;
+    if (list) {
       writeCachedNuvioAddons(slot, list, account);
       answeredAddonLists.add(key);
       return list;

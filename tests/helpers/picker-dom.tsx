@@ -17,6 +17,7 @@ Object.assign(globalThis, {
   Node: dom.window.Node,
   Event: dom.window.Event,
   CustomEvent: dom.window.CustomEvent,
+  StorageEvent: dom.window.StorageEvent,
   KeyboardEvent: dom.window.KeyboardEvent,
   MouseEvent: dom.window.MouseEvent,
   getComputedStyle: dom.window.getComputedStyle.bind(dom.window),

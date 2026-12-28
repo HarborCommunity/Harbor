@@ -2,13 +2,22 @@ import { act, draw } from "./helpers/picker-dom.tsx";
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { useState } from "react";
-import { addon, hiccups, inNuvio, signedIn, signedOut, url } from "./helpers/addon-accounts.ts";
+import {
+  ACCOUNT,
+  addon,
+  hiccups,
+  inNuvio,
+  signedIn,
+  signedOut,
+  url,
+} from "./helpers/addon-accounts.ts";
 
 const { setAddonEnabled } = await import("@/lib/addon-store");
 const { DEFAULT } = await import("@/lib/settings/defaults");
 const { stremioSessionKey } = await import("@/lib/stremio-session");
 const { whoIsThere } = await import("@/lib/active-profile-id");
 const { answeredNuvioAddons, clearCachedNuvioAddons } = await import("@/lib/nuvio/nuvio-sync");
+const { changeOfNuvioSlots, clearNuvioSlot } = await import("@/lib/nuvio/nuvio-slot");
 const { useAddons } = await import("@/views/play-picker/use-addons");
 
 type Found = ReturnType<typeof useAddons>;
@@ -126,6 +135,38 @@ test("a Nuvio account that was signed out of has not answered yet when it is bac
   assert.equal(answeredNuvioAddons()?.length, 1);
   clearCachedNuvioAddons();
   assert.equal(answeredNuvioAddons(), null);
+});
+
+test("a Nuvio profile whose place was emptied or changed has not answered yet", async (t) => {
+  const changes = { emptied: () => clearNuvioSlot(1), changed: changeOfNuvioSlots(1, 2).move };
+  for (const [what, change] of Object.entries(changes)) {
+    nuvio(["streams"]);
+    await opens(t);
+    assert.equal(answeredNuvioAddons()?.length, 1);
+    change();
+    assert.equal(answeredNuvioAddons(), null, what);
+  }
+});
+
+test("a broken entry in Nuvio's list does not keep the picker waiting", async (t) => {
+  nuvio([]);
+  const entries = [null, "text", { name: "no address" }, { url: url("streams"), name: "streams" }];
+  answersWith((address, others) =>
+    address.includes("/rest/v1/addons?") ? Response.json(entries) : others(),
+  );
+  const picker = await opens(t);
+  assert.equal(picker.names(), "streams");
+  assert.deepEqual(picker.knows(), THERE);
+});
+
+test("nor does a broken entry in the copy on this PC", async (t) => {
+  nuvio([]);
+  nuvioIsDown();
+  const kept = [null, { url: url("streams"), name: "streams", enabled: true, sort_order: 0 }];
+  localStorage.setItem(`harbor.nuvio.addons.v1.${ACCOUNT}.slot.1`, JSON.stringify(kept));
+  const picker = await opens(t);
+  assert.equal(picker.names(), "streams");
+  assert.deepEqual(picker.knows(), THERE);
 });
 
 test("a Stremio account that does not answer is not one without a stream addon", async (t) => {

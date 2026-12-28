@@ -1,10 +1,6 @@
 import { syncDurableStore } from "@/lib/durable-store";
 import { getNuvioAccountId } from "./nuvio-client";
-import {
-  getPendingSyncKey,
-  remapPendingChangesProfileId,
-  writeCachedNuvioAddons,
-} from "./nuvio-sync";
+import { forgetNuvioAddons, getPendingSyncKey, remapPendingChangesProfileId } from "./nuvio-sync";
 
 const ACCOUNT_ID = /[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}/gi;
 
@@ -60,7 +56,7 @@ function store(entries: ReadonlyMap<string, string | null>): void {
  * takes the first free slot, so whatever stayed there would be the next person's.
  */
 export function clearNuvioSlot(slot: number): void {
-  writeCachedNuvioAddons(slot, []);
+  forgetNuvioAddons(slot);
   try {
     store(new Map(namesOf(slot).map((name) => [name, null])));
   } catch {
@@ -95,12 +91,17 @@ export function changeOfNuvioSlots(a: number, b: number): { move: () => void; un
       after.set(moved, waits ? remapPendingChangesProfileId(value, to) : value);
     }
   }
+  const put = (entries: ReadonlyMap<string, string | null>) => {
+    forgetNuvioAddons(a);
+    forgetNuvioAddons(b);
+    store(entries);
+  };
   const undo = () => {
     try {
-      store(before);
+      put(before);
     } catch (err) {
       console.error("[nuvio] something had no room any more where it was before", err);
     }
   };
-  return { move: () => store(after), undo };
+  return { move: () => put(after), undo };
 }
