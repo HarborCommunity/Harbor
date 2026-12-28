@@ -236,7 +236,7 @@ test("an imdb keyed Continue Watching play no longer drops the AniList and MAL s
     "utf8",
   );
   assert.match(src, /animeIdentityEligibleForSync\(id, s\.episode\)/);
-  assert.match(src, /resolveAnimeIdentity\(id, rid, \{/);
+  assert.match(src, /resolveAnimeIdentity\(id, rv \? rid : null, \{/);
   assert.match(src, /fireTrackers\(`kitsu:\$\{identity\.kitsuId\}`, identity\.number\)/);
   assert.doesNotMatch(
     src,

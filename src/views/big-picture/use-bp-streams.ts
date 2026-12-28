@@ -249,14 +249,16 @@ export function useBpStreams(params: { meta: Meta; episode?: PlayEpisode }): BpS
     addonLogoFor,
   });
 
+  // A guessed id could offer the file or the server copy of another title.
+  const knownImdbId = resolvedImdb.verified ? resolvedImdb.id : null;
   const localFiles = useMemo(() => {
     const m = meta.id.match(/^tmdb:(?:movie|tv):(\d+)$/);
     const tmdbId = m ? parseInt(m[1], 10) : null;
-    if (tmdbId == null && !resolvedImdb.id) return [];
+    if (tmdbId == null && !knownImdbId) return [];
     return episode
-      ? findLocalEpisodeVersions(episode.season, episode.episode, tmdbId, resolvedImdb.id)
-      : findLocalMovieVersions(tmdbId, resolvedImdb.id);
-  }, [meta.id, resolvedImdb.id, episode]);
+      ? findLocalEpisodeVersions(episode.season, episode.episode, tmdbId, knownImdbId)
+      : findLocalMovieVersions(tmdbId, knownImdbId);
+  }, [meta.id, knownImdbId, episode]);
 
   const [homeServerState, setHomeServerState] = useState<{
     copies: PlayableCopy[];
@@ -271,7 +273,7 @@ export function useBpStreams(params: { meta: Meta; episode?: PlayEpisode }): BpS
     const match = meta.id.match(/^tmdb:(?:movie|tv):(\d+)$/);
     const identity = {
       tmdbId: match ? Number(match[1]) : undefined,
-      imdbId: resolvedImdb.id ?? (meta.id.startsWith("tt") ? meta.id : undefined),
+      imdbId: knownImdbId ?? (meta.id.startsWith("tt") ? meta.id : undefined),
     };
     void mediaServerItems().then((indexed) => {
       if (cancelled) return;
@@ -293,10 +295,10 @@ export function useBpStreams(params: { meta: Meta; episode?: PlayEpisode }): BpS
     return () => {
       cancelled = true;
     };
-  }, [meta.id, resolvedImdb.id, episode?.season, episode?.episode]);
+  }, [meta.id, knownImdbId, episode?.season, episode?.episode]);
 
   const pendingAddonCount = useMemo(() => {
-    if (!addons || pipelineDone) return 0;
+    if (!addons || !streamIds || pipelineDone) return 0;
     const returned = new Set((result?.picker.all ?? []).map((s) => s.addonId));
     return addons.filter((a) => {
       const id = a.manifest?.id;
@@ -306,7 +308,7 @@ export function useBpStreams(params: { meta: Meta; episode?: PlayEpisode }): BpS
       );
       return hasStream && !returned.has(id);
     }).length;
-  }, [addons, pipelineDone, result]);
+  }, [addons, streamIds, pipelineDone, result]);
 
   return {
     ...filters,

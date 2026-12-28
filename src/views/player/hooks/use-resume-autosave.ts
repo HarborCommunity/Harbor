@@ -518,7 +518,7 @@ export function useResumeAutosave(params: ResumeAutosaveParams) {
       // cannot prove an unambiguous episode owner.
       fireTrackers(track.id, track.episode);
     } else if (useIdentity) {
-      void resolveAnimeIdentity(id, rid, {
+      void resolveAnimeIdentity(id, rv ? rid : null, {
         season: cs,
         episode: ep,
         imdbSeason: s.episode?.imdbSeason,

@@ -27,7 +27,7 @@ Folder notes: `lib/i18n/`, `views/settings/`, `views/big-picture/`, `views/playe
 ## Streams
 
 - A movie or series whose own id no installed addon declares for streams is looked up on Cinemeta by exact name and year (`lib/streams/title-imdb-lookup.ts`), except under addon-only metadata. `useImdbId` reports `pending` meanwhile and `useStreamIds` stays `null`, so a view that builds stream ids passes both the addons and `pending` on. Two titles that fit equally well give no id.
-- An IMDb id found by name has `verified: false`. It may search for streams and subtitles but is never written to a tracker or home server nor used for ad reports, watched ticks, age ratings, Discord links or preview thumbnails, so a new `PlayerSrc` carries `imdbIdVerified` next to `imdbId`.
+- An IMDb id found by name has `verified: false`. It may search for streams and for subtitles, except in the player's automatic subtitle search, but is never written to a tracker or home server nor used for local files, home-server copies, the original language, subtitle timing, ad reports, watched ticks, age ratings, Discord links or preview thumbnails, so a new `PlayerSrc` carries `imdbIdVerified` next to `imdbId`. Only `false` marks a guess: sources saved without the mark count as verified.
 - Read a manifest's `idPrefixes` through `lib/addon-id-prefixes.ts`: some addons write a single prefix as text instead of a list.
 
 ## Input and focus

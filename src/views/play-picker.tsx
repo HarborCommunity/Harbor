@@ -223,11 +223,13 @@ export function PlayPicker({
   const localMatches = useMemo(() => {
     const m = meta.id.match(/^tmdb:(?:movie|tv):(\d+)$/);
     const tmdbId = m ? parseInt(m[1], 10) : null;
-    if (tmdbId == null && !imdbId) return [];
+    // A guessed id could offer the file of another title.
+    const knownImdbId = resolvedImdb.verified ? imdbId : null;
+    if (tmdbId == null && !knownImdbId) return [];
     return episode
-      ? findLocalEpisodeVersions(episode.season, episode.episode, tmdbId, imdbId)
-      : findLocalMovieVersions(tmdbId, imdbId);
-  }, [meta.id, imdbId, episode]);
+      ? findLocalEpisodeVersions(episode.season, episode.episode, tmdbId, knownImdbId)
+      : findLocalMovieVersions(tmdbId, knownImdbId);
+  }, [meta.id, imdbId, resolvedImdb.verified, episode]);
   const [downloadMatch, setDownloadMatch] = useState<DownloadItem | null>(null);
   useEffect(() => {
     if (isDownload) {

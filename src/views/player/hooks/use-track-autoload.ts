@@ -167,13 +167,14 @@ export function useTrackAutoload(params: {
   // IMDb's keyless spoken-language list once, then let the track effect re-run.
   const wantsOriginalAudio = (settings.preferredAudioLangs ?? []).includes(ORIGINAL_AUDIO_LANG);
   const [resolvedOriginal, setResolvedOriginal] = useState<string | null>(null);
+  const knownImdbId = src.imdbId && src.imdbIdVerified === false ? null : resolvedImdbId;
   useEffect(() => {
     setResolvedOriginal(null);
     if (src.meta.originalLanguage || !wantsOriginalAudio) return;
     let cancelled = false;
     void resolveOriginalLanguage({
       meta: src.meta,
-      imdbId: resolvedImdbId,
+      imdbId: knownImdbId,
       tmdbKey: settings.tmdbKey,
     }).then((lang) => {
       if (!cancelled && lang) setResolvedOriginal(lang);
@@ -185,7 +186,7 @@ export function useTrackAutoload(params: {
     src.meta.id,
     src.meta.type,
     src.meta.originalLanguage,
-    resolvedImdbId,
+    knownImdbId,
     wantsOriginalAudio,
     settings.tmdbKey,
   ]);
