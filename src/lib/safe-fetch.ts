@@ -641,6 +641,13 @@ export function safeFetchLocal(
   );
 }
 
+/**
+ * What an add-on is asked with. The person installed it, so it may run on this very PC, which
+ * `safeFetch` keeps every other address away from.
+ */
+export const addonFetch: typeof fetch = (input, init) =>
+  isLocalNetworkUrl(urlOf(input)) ? safeFetchLocal(input, init) : safeFetch(input, init);
+
 export const safeFetchStream: typeof fetch = (input, init) => {
   const target = typeof input === "string" ? input : input instanceof URL ? input.href : null;
   if (target && isBlockedUrl(target)) {

@@ -1,5 +1,5 @@
 import { addonBaseUrl, addonResourceUrl } from "@/lib/addon-url";
-import { safeFetch as fetch } from "@/lib/safe-fetch";
+import { addonFetch } from "@/lib/safe-fetch";
 import type { Addon } from "@/lib/addons";
 import { dlog, dwarn } from "@/lib/debug";
 import type { DebridSlug } from "./types";
@@ -86,7 +86,7 @@ export async function fetchAioStatusHealth(
         `catalog/${encodeURIComponent(def.type)}/${encodeURIComponent(def.id)}.json`,
       );
       try {
-        const res = await fetch(catalogUrl, { signal });
+        const res = await addonFetch(catalogUrl, { signal });
         if (!res.ok) return;
         const json = (await res.json()) as { metas?: CatalogMeta[] };
         for (const meta of json.metas ?? []) {
@@ -110,7 +110,7 @@ export async function fetchAioStatusHealth(
         `stream/${encodeURIComponent(meta.resType)}/${encodeURIComponent(meta.id)}.json`,
       );
       try {
-        const res = await fetch(url, { signal });
+        const res = await addonFetch(url, { signal });
         if (!res.ok) return;
         const json = (await res.json()) as { streams?: StatusStream[] };
         const stream = json.streams?.[0];
@@ -214,9 +214,12 @@ async function tryStreamFallback(
   ];
   for (const probe of probes) {
     try {
-      const res = await fetch(addonResourceUrl(base, `stream/${probe.type}/${probe.id}.json`), {
-        signal,
-      });
+      const res = await addonFetch(
+        addonResourceUrl(base, `stream/${probe.type}/${probe.id}.json`),
+        {
+          signal,
+        },
+      );
       if (!res.ok) continue;
       const json = (await res.json()) as { streams?: StatusStream[] };
       const streams = json.streams ?? [];

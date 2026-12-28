@@ -64,7 +64,7 @@ function resolver() {
       },
     },
     "./safe-fetch": {
-      safeFetch: async (url: string) => {
+      addonFetch: async (url: string) => {
         calls.push(url);
         return { ok: true, json: async () => responses[url] ?? {} };
       },

@@ -18,7 +18,7 @@ const details = (service: ReturnType<typeof flaky>, names = ["a"]) => {
         filterAdultAddons: (list: unknown) => list,
       },
       "./addon-store": evaluateModule("src/lib/addon-store.ts", quietImports({})),
-      "./safe-fetch": { safeFetch: service.fetch },
+      "./safe-fetch": { addonFetch: service.fetch },
       "./metadata-policy": { addonOnlyMetadata: () => true },
       "./addons": { gatherCatalogAddons: async () => addons, addonAccepts: () => true },
       "@/lib/addon-url": {
