@@ -227,7 +227,8 @@ export function useEpisodeNavigation(params: {
         }
         const targetImdbId = changesEntry
           ? (ep.imdbId ?? (targetMeta.id.startsWith("tt") ? targetMeta.id : undefined))
-          : (src.imdbId ?? (src.meta.id.startsWith("tt") ? src.meta.id : undefined));
+          : ((src.imdbIdVerified === false ? undefined : src.imdbId) ??
+            (src.meta.id.startsWith("tt") ? src.meta.id : undefined));
         void planSeriesEpisodePlayback({
           meta: targetMeta,
           episode: carried,

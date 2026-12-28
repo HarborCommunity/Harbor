@@ -19,20 +19,16 @@ const guess = { id: "tt9", verified: false, settled: true, pending: false };
 
 type Element = { type: unknown; props: Record<string, any> };
 
-/** The element of one component in what a view returned. */
-function find(node: unknown, type: string): Element | undefined {
-  if (Array.isArray(node)) {
-    for (const child of node) {
-      const hit = find(child, type);
-      if (hit) return hit;
-    }
-    return undefined;
-  }
-  if (!node || typeof node !== "object") return undefined;
+/** The elements of one component in what a view returned. */
+function findAll(node: unknown, type: string): Element[] {
+  if (Array.isArray(node)) return node.flatMap((child) => findAll(child, type));
+  if (!node || typeof node !== "object") return [];
   const element = node as Element;
   const name = typeof element.type === "function" ? element.type.name : element.type;
-  return name === type ? element : find(element.props?.children, type);
+  return name === type ? [element] : findAll(element.props?.children, type);
 }
+
+const find = (node: unknown, type: string): Element | undefined => findAll(node, type)[0];
 
 const element = (type: unknown, props: Record<string, any>): Element => ({ type, props });
 const page = { setTimeout: () => 1, clearTimeout() {}, requestAnimationFrame: () => 1 };
@@ -659,6 +655,60 @@ test("the guess is left behind when the next episode belongs to another entry", 
   const other = { ...meta, id: "mx:508:show" };
   const target = { ...next, sourceMetaId: other.id, imdbId: "tt5" };
   assert.deepEqual(await goTo(target, { nextMeta: other }), [["tt5", undefined]]);
+});
+
+test("no copy of another episode is looked for under a guessed IMDb id", async () => {
+  const under = async (verified: boolean | undefined) => {
+    const asked: unknown[] = [];
+    const plans = {
+      "@/lib/local-library/episode-playback": {
+        planSeriesEpisodePlayback: async ({ imdbId }: { imdbId?: string }) => {
+          asked.push(imdbId);
+          return { decision: { kind: "online" } };
+        },
+      },
+    };
+    const player = hookHarness(
+      "src/views/player/hooks/use-episode-navigation.ts",
+      "useEpisodeNavigation",
+      quietImports({
+        "@/lib/series-episodes": { fetchAdjacentEpisodes: async () => ({ prev: null, next }) },
+        "@/lib/download/completed-episode-source": { completedEpisodeSource: async () => null },
+        ...plans,
+      }),
+    );
+    const src = { meta, episode, url: "u", imdbId: "tt9", imdbIdVerified: verified };
+    player.render({ src, settings: DEFAULT, isHost: true, openPicker() {} }).goToEpisode(next);
+    await flushPromises();
+    const panel = view("src/components/player/episode-panel/index.tsx", "EpisodePanel", {
+      "@/lib/view": { usePlayerNavigation: () => ({}) },
+      "@/lib/queue": { useQueue: () => [] },
+      "@/lib/download/downloads-store": { downloadsSnapshot: () => [] },
+      "./queue-mode": { episodePanelQueueMode: () => ({}) },
+      "./use-anime-entries": { useAnimeEntryBrowser: () => ({ entries: [] }) },
+      "./use-season-browser": {
+        useSeasonBrowser: () => ({
+          seasons: [1],
+          season: 1,
+          episodes: [next, { ...next, imdbId: "tt5" }],
+          imdbRatings: new Map(),
+          absoluteFor: () => null,
+        }),
+      },
+      "./episode-row": { EpisodeRow: "EpisodeRow" },
+      ...plans,
+    });
+    const current = { currentImdbId: "tt9", currentImdbIdVerified: verified };
+    const props = { open: true, onClose() {}, meta, currentEpisode: episode, ...current };
+    for (const row of findAll(panel.render(props), "EpisodeRow")) {
+      row.props.onPlay();
+      await flushPromises();
+    }
+    return asked;
+  };
+  assert.deepEqual(await under(false), [undefined, undefined, "tt5"]);
+  for (const known of [true, undefined])
+    assert.deepEqual(await under(known), ["tt9", "tt9", "tt5"]);
 });
 
 test("the next local episode is looked up by name when the IMDb id is a guess", async () => {

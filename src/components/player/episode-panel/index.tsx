@@ -347,7 +347,7 @@ export function EpisodePanel({
       void planSeriesEpisodePlayback({
         meta: playbackMeta,
         episode: ep,
-        imdbId: ep.imdbId ?? currentImdbId,
+        imdbId: ep.imdbId ?? (currentImdbIdVerified === false ? undefined : currentImdbId),
         settings,
         currentServerId: currentServerId ?? null,
       }).then(
