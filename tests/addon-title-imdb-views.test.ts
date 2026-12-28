@@ -140,6 +140,39 @@ for (const [name, run] of Object.entries(LISTS)) {
   });
 }
 
+test("the Voyage preparation looks a title up for the addons it will ask", () => {
+  const plugin = {
+    manifest: { id: "p", name: "P", resources: ["stream"], types: ["movie"], idPrefixes: ["mx:"] },
+    transportUrl: "harbor-plugin://p",
+  };
+  const asked = (pluginsBackground: boolean) => {
+    let addons: unknown;
+    const known = listHooks({
+      "use-addons": { useAddons: () => ({ addons: [plugin, ...installed] }) },
+      "use-imdb-id": {
+        useImdbId: (_meta: unknown, _key: unknown, options?: { addons?: unknown }) => {
+          addons = options?.addons;
+          throw stopped;
+        },
+      },
+    });
+    const file = "src/components/voyage/voyage-prefetch.tsx";
+    const h = view(
+      file,
+      "VoyagePrefetch",
+      { ...known, "@/lib/streams/plugins": { isPluginAddon: (a: unknown) => a === plugin } },
+      { pluginsBackground },
+    );
+    assert.throws(
+      () => h.render({ meta }),
+      (error) => error === stopped,
+    );
+    return addons;
+  };
+  assert.deepEqual(asked(false), installed);
+  assert.deepEqual(asked(true), [plugin, ...installed]);
+});
+
 test("Big Picture tells its source search whether the IMDb id is verified", () => {
   for (const verified of [true, false]) {
     let asked: { imdbIdVerified?: boolean } | undefined;

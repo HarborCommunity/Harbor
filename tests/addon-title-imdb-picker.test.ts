@@ -334,10 +334,12 @@ test("views that open together share one search", async () => {
   assert.equal(s.urls.length, 1);
 });
 
-test("a search that never ends is stopped, so a later one can start", async () => {
+test("a search that never ends is stopped, so a later one can start", async (t: TestContext) => {
+  const limit = t.mock.method(AbortSignal, "timeout");
   const s = titleSearch(() => new Promise(() => {}));
   void s.find("series", RINGS, "2022");
-  assert.ok(s.signals[0] instanceof AbortSignal);
+  assert.deepEqual(limit.mock.calls[0].arguments, [20_000]);
+  assert.equal(s.signals[0], limit.mock.calls[0].result);
 });
 
 test("a title Cinemeta does not know is not asked for again at once", async (t: TestContext) => {
@@ -555,6 +557,25 @@ test("an addon that takes any id is still asked with the title's own one", async
   assert.deepEqual(await asked(true), [
     `https://any.example/stream/series/${rings.id}:1:3.json`,
     ...byImdb,
+  ]);
+});
+
+test("an own id that starts like an IMDb one does not take the place of the IMDb id", async () => {
+  const original = globalThis.fetch;
+  const urls: string[] = [];
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    urls.push(String(input));
+    return new Response("", { status: 404 });
+  }) as typeof fetch;
+  try {
+    const request = { type: "series", ids: ["ttv:5:1:3", "tt7631058:1:3"], imdbByTitle: true };
+    await fetchAddonStreams([imdbStreams], request, new AbortController().signal);
+  } finally {
+    globalThis.fetch = original;
+  }
+  assert.deepEqual(urls.sort(), [
+    "https://streams.example/stream/series/tt7631058:1:3.json",
+    "https://streams.example/stream/series/ttv:5:1:3.json",
   ]);
 });
 

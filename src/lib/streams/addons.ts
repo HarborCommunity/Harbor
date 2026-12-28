@@ -446,8 +446,8 @@ function pickIds(
   const accepted = sorted.filter((id) => addonAcceptsId(addon, type, id));
   if (accepted.length === 0) return [];
   const animeId = accepted.find((id) => ANIME_SCHEMES.some((s) => id.startsWith(s)));
-  const ttId = accepted.find((id) => id.startsWith("tt"));
-  const ownId = imdbByTitle ? accepted.find((id) => !id.startsWith("tt")) : undefined;
+  const ttId = accepted.find((id) => /^tt\d/.test(id));
+  const ownId = imdbByTitle ? accepted.find((id) => !/^tt\d/.test(id)) : undefined;
   if (ownId && ttId) return [ownId, ttId];
   if (!animeId || !ttId) return [accepted[0]];
   // Specials have no reliable kitsu numbering, so both identities stay.

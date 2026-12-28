@@ -28,14 +28,12 @@ const found = new Map<string, string>();
 const unknown = recentFailures(MAX_FOUND);
 const running = new Map<string, Promise<string | null>>();
 
-/** Whether an addon streams movies and the title is a series, or the other way round. */
-function onlyOtherKind(types: unknown, type: string): boolean {
+/** Whether an addon with these stream types may be asked for a title of this type. */
+function mayStream(types: unknown, type: string): boolean {
   // A saved title loses a type of the addon's own, so such an addon may still know it.
   return (
     Array.isArray(types) &&
-    types.length > 0 &&
-    !types.includes(type) &&
-    types.every((kind) => kind === "movie" || kind === "series")
+    types.some((kind) => kind === type || (kind !== "movie" && kind !== "series"))
   );
 }
 
@@ -47,13 +45,17 @@ function streamsOwnId(addon: Addon, meta: Meta): boolean {
   if (adultContentHidden() && !isPluginAddon(addon) && isAdultInstallation(addon)) return false;
   const { id, resources, idPrefixes, types } = addon.manifest;
   return (resources ?? []).some((resource) => {
-    const entry = typeof resource === "string" ? { name: resource } : resource;
-    if (entry.name !== "stream" || onlyOtherKind(entry.types ?? types, meta.type)) return false;
+    const entry = typeof resource === "string" ? { name: resource, types } : resource;
+    if (entry.name !== "stream") return false;
     // The addon that listed the title is asked with the title's own id whatever its prefixes say.
-    if (id === meta.addonOrigin?.id) return true;
+    const listedIt = id === meta.addonOrigin?.id;
+    if (listedIt && !entry.types?.length) return true;
+    if (!mayStream(entry.types, meta.type)) return false;
+    if (listedIt) return true;
     const own = idPrefixList(entry.idPrefixes);
     const prefixes = own.length > 0 ? own : idPrefixList(idPrefixes);
-    return prefixes.some((prefix) => meta.id.startsWith(prefix));
+    // "tt" stands for IMDb ids, also when an id of the addon's own happens to start like that.
+    return prefixes.some((prefix) => prefix !== "tt" && meta.id.startsWith(prefix));
   });
 }
 
@@ -73,7 +75,8 @@ export function needsImdbId(meta: Meta, addons: readonly Addon[], episode?: Play
 
 /** The IMDb id that the addon itself gives for its title. */
 export function namedImdbId(meta: Meta): string | null {
-  return meta.imdb_id && /^tt\d+$/.test(meta.imdb_id) ? meta.imdb_id : null;
+  const named: unknown = meta.imdb_id;
+  return typeof named === "string" && /^tt\d+$/.test(named) ? named : null;
 }
 
 /** Whether the IMDb id that a title needs has to be found by its name and year. */

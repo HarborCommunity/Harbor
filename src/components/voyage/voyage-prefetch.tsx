@@ -21,8 +21,6 @@ export function VoyagePrefetch({ meta }: { meta: Meta }) {
   const { authKey } = useAuth();
   const debrids = useDebridClients();
   const { addons: allAddons } = useAddons(authKey, settings);
-  const imdb = useImdbId(meta, settings.tmdbKey, { addons: allAddons });
-  const streamIds = useStreamIds(meta, undefined, imdb.id, imdb.pending);
   const addons = useMemo(
     () =>
       allAddons
@@ -30,6 +28,8 @@ export function VoyagePrefetch({ meta }: { meta: Meta }) {
         : allAddons,
     [allAddons, settings.pluginsBackground],
   );
+  const imdb = useImdbId(meta, settings.tmdbKey, { addons });
+  const streamIds = useStreamIds(meta, undefined, imdb.id, imdb.pending);
   const animeTitles = useAnimeAltTitles(meta);
   const startedRef = useRef<string | null>(null);
 

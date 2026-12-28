@@ -94,10 +94,26 @@ test("an addon that streams the title's ids only for the other kind does not hol
 });
 
 test("an addon with a type of its own still counts, since a saved title loses that type", () => {
-  for (const types of [["sport"], ["series", "sport"], "sport", [], undefined]) {
+  for (const types of [["sport"], ["series", "sport"]]) {
     const own = addon("own", { resources: [{ name: "stream", types, idPrefixes: ["mx:"] }] });
     assert.equal(titleLookupNeeded(title({ type: "movie" }), [own]), false, String(types));
   }
+});
+
+test("a stream entry without types is never asked, so it only counts for the addon's own title", () => {
+  for (const types of [undefined, []]) {
+    const entry = { name: "stream", types, idPrefixes: ["mx:"] };
+    const own = addon("own", { resources: [entry], types: ["series"] });
+    assert.equal(titleLookupNeeded(title(), [own]), true, String(types));
+    const origin = { id: "own", name: "Own" };
+    assert.equal(titleLookupNeeded(title({ addonOrigin: origin }), [own]), false, String(types));
+  }
+});
+
+test("an id that only starts like an IMDb one is no claim of an addon for IMDb ids", () => {
+  assert.equal(titleLookupNeeded(title({ id: "ttv:12345" }), [imdbStreams]), true);
+  const own = addon("ttv", { resources: ["stream"], types: ["series"], idPrefixes: ["ttv:"] });
+  assert.equal(titleLookupNeeded(title({ id: "ttv:12345" }), [imdbStreams, own]), false);
 });
 
 test("an adult addon only holds a title back while adult content is shown", () => {
@@ -184,8 +200,9 @@ test("what already has an IMDb id to ask for is not looked up", () => {
 
 test("a title whose addon names its IMDb id is not looked up", () => {
   assert.equal(titleLookupNeeded(title({ imdb_id: "tt1586680" }), [imdbStreams]), false);
-  for (const imdb_id of ["", "mx:507", "tt", "tt1586680:1:2"]) {
-    assert.equal(titleLookupNeeded(title({ imdb_id }), [imdbStreams]), true, imdb_id);
+  for (const imdb_id of ["", "mx:507", "tt", "tt1586680:1:2", ["tt1586680"], 1586680]) {
+    const named = title({ imdb_id: imdb_id as string });
+    assert.equal(titleLookupNeeded(named, [imdbStreams]), true, JSON.stringify(imdb_id));
   }
 });
 
