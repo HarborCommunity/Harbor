@@ -113,6 +113,7 @@ const misc: Record<string, string> = {
     "Zuerst „Weiterschauen“, dann deine Add-on-Kataloge in Installationsreihenfolge. Kein Hero-Bereich, keine Harbor-Reihen.",
   Corner: "Ecke",
   "Could not find this title on AniList.": "Dieser Titel wurde auf AniList nicht gefunden.",
+  "Could not find this title on Simkl.": "Dieser Titel wurde auf Simkl nicht gefunden.",
   "Couldn't copy. Select the URL manually.": "Kopieren fehlgeschlagen. Wähle die URL manuell aus.",
   "Couldn't read that addon URL.": "Diese Add-on-URL konnte nicht gelesen werden.",
   "Couldn't read that font file.": "Diese Schriftdatei konnte nicht gelesen werden.",

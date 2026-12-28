@@ -125,6 +125,7 @@ const misc: Record<string, string> = {
   Corner: "Coin",
   Costs: "Coûts",
   "Could not find this title on AniList.": "Impossible de trouver ce titre sur AniList.",
+  "Could not find this title on Simkl.": "Impossible de trouver ce titre sur Simkl.",
   "Couldn't copy. Select the URL manually.":
     "Impossible de copier. Sélectionnez l’URL manuellement.",
   "Couldn't read that addon URL.": "Impossible de lire l’URL de cette extension.",

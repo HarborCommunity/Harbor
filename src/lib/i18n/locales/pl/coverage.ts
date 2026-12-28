@@ -132,6 +132,7 @@ const coverage: Record<string, string> = {
     "Połącz konto AniList, aby zobaczyć wątki na forum i komentarze.",
   "Connect AniList": "Połącz z AniList",
   "Could not find this title on AniList.": "Nie udało się znaleźć tego tytułu w AniList.",
+  "Could not find this title on Simkl.": "Nie udało się znaleźć tego tytułu w Simkl.",
   "New thread": "Nowy wątek",
   "Back to threads": "Wróć do wątków",
   "Thread title": "Tytuł wątku",

@@ -194,6 +194,7 @@ const coverage: Record<string, string> = {
   "Corners keep it clear of subtitles along the bottom.":
     "Negli angoli non copre i sottotitoli in basso.",
   "Could not find this title on AniList.": "Impossibile trovare questo titolo su AniList.",
+  "Could not find this title on Simkl.": "Impossibile trovare questo titolo su Simkl.",
   "Could not reach Harbor. Check your phone's connection and try again.":
     "Impossibile raggiungere Harbor. Controlla la connessione del telefono e riprova.",
   "Could not reach the extension list. Check your server connection and try again.":

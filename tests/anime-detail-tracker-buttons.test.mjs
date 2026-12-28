@@ -48,6 +48,14 @@ const status = new Map([
   ["kitsu:6", { ani: "CURRENT", mal: "watching", simkl: "watching" }],
 ]);
 
+const simklLists = {
+  loadSimklStatusMap: async () => new Map([...status].map(([id, s]) => [id, s.simkl])),
+  statusForId: (map, id) => map.get(id) ?? null,
+  MOVIE_STATUS_ORDER: ["completed", "watching"],
+  SHOW_STATUS_ORDER: ["completed", "watching"],
+  SIMKL_STATUS_LABELS: { completed: "Completed", watching: "Watching" },
+};
+
 const cases = [
   {
     name: "AniList",
@@ -76,18 +84,17 @@ const cases = [
   {
     name: "Simkl",
     component: sourceComponent("src/views/detail/add-to-simkl-button.tsx", "AddToSimklButton", {
-      "@/lib/simkl/client": { SimklApiError: class extends Error {} },
-      "@/lib/simkl/ids": {
-        resolveSimklTarget: async () => ({ kind: "anime", ids: { mal: null } }),
-      },
-      "@/lib/simkl/provider": { useSimkl: () => ({ isConnected: true }) },
       "@/lib/settings": { useSettings: () => ({ settings: { simklEnableUserRatings: false } }) },
-      "@/lib/simkl/list-status": {
-        loadSimklStatusMap: async () => new Map([...status].map(([id, s]) => [id, s.simkl])),
-        statusForId: (map, id) => map.get(id) ?? null,
-        MOVIE_STATUS_ORDER: ["completed", "watching"],
-        SHOW_STATUS_ORDER: ["completed", "watching"],
-        SIMKL_STATUS_LABELS: { completed: "Completed", watching: "Watching" },
+      "@/lib/simkl/list-status": simklLists,
+      "./use-simkl-entry": {
+        useSimklEntry: sourceComponent("src/views/detail/use-simkl-entry.ts", "useSimklEntry", {
+          "@/lib/simkl/client": { SimklApiError: class extends Error {} },
+          "@/lib/simkl/ids": {
+            resolveSimklTarget: async () => ({ kind: "anime", ids: { mal: null } }),
+          },
+          "@/lib/simkl/provider": { useSimkl: () => ({ isConnected: true }) },
+          "@/lib/simkl/list-status": simklLists,
+        }),
       },
       "./simkl-rating-picker": { SimklRatingPicker: () => null },
     }),

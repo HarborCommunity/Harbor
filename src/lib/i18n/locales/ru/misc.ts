@@ -172,6 +172,7 @@ const misc: Record<string, string> = {
     "Подключите аккаунт AniList, чтобы видеть темы форума и комментарии.",
   "Connect AniList": "Подключить AniList",
   "Could not find this title on AniList.": "Не удалось найти это название на AniList.",
+  "Could not find this title on Simkl.": "Не удалось найти это название на Simkl.",
   "New thread": "Новая тема",
   "Back to threads": "Назад к темам",
   "Thread title": "Название темы",
