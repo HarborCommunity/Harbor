@@ -555,11 +555,12 @@ const HomeContent = memo(function HomeContent({
       return;
     }
     let cancelled = false;
-    (async () => {
-      const built = await buildAnimeHomeRows();
-      if (cancelled) return;
-      setAnimeRows(built);
-    })().catch(() => {});
+    const show = (built: HomeRow[]) => {
+      if (!cancelled) setAnimeRows(built);
+    };
+    buildAnimeHomeRows(show)
+      .then(show)
+      .catch(() => {});
     return () => {
       cancelled = true;
     };

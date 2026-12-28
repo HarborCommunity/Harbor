@@ -103,9 +103,13 @@ test("a very long list is asked for in parts, the service takes 100 at a time", 
 });
 
 test("an answer that is no list counts as a failure", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1_000 });
   browser(t);
-  const service = flaky(json({ message: "Validation error" }));
-  assert.equal((await lookup(service)([1])).size, 0);
+  const service = flaky(json({ message: "?" }), json([{ myanimelist: 1, kitsu: 7 }]));
+  const ids = lookup(service);
+  assert.equal((await ids([1])).size, 0);
+  t.mock.timers.tick(LATER);
+  assert.equal((await ids([1])).get(1), 7);
 });
 
 test("an id is asked for again after a month", async (t) => {
