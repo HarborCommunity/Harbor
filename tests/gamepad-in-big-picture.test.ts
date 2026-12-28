@@ -28,12 +28,13 @@ function controller(page: string) {
   const { window } = dom;
   window.document.body.innerHTML = page;
   const step = (way: string) => heard.push(`page ${way}`);
+  const tvHover = (under: unknown) => heard.push(`cursor on ${under}`);
   const { document, KeyboardEvent, CustomEvent, Event } = window;
   const globals = { window, document, KeyboardEvent, CustomEvent, Event };
   const inject = hookHarness(
     "src/lib/remote/inject-host-nav.ts",
     "injectHostNav",
-    { "@/lib/keyboard-navigation": { dispatchTvNav: step } },
+    { "@/lib/keyboard-navigation": { dispatchTvNav: step, tvHover } },
     globals,
   );
   Object.assign(window, { __TAURI_INTERNALS__: {} });
@@ -85,7 +86,8 @@ test("a controller moves the highlight of Big Picture, not the page behind it", 
   pad.stick("ly", 0);
   pad.tap("start");
   pad.unplug();
-  assert.deepEqual(heard, [
+  const keys = heard.filter((step) => step.startsWith("key"));
+  assert.deepEqual(keys, [
     "key ArrowUp",
     "key ArrowDown",
     "key ArrowLeft",
@@ -100,8 +102,17 @@ test("a held stick says that it is held, so that Big Picture can keep up", async
   pad.stick("ly", 1);
   await new Promise((done) => dom.window.setTimeout(done, 70));
   pad.unplug();
-  assert.equal(heard[0], "key ArrowDown");
-  assert.equal(heard[1], "key ArrowDown held");
+  const keys = heard.filter((step) => step.startsWith("key"));
+  assert.equal(keys[0], "key ArrowDown");
+  assert.equal(keys[1], "key ArrowDown held");
+});
+
+test("after a step A no longer presses what the cursor of the right stick was on", () => {
+  const pad = controller(BIG_PICTURE);
+  pad.tap("dright");
+  pad.tap("south");
+  pad.unplug();
+  assert.deepEqual(heard, ["cursor on null", "key ArrowRight", "page select"]);
 });
 
 test("outside Big Picture, and in a menu over it, the page takes the steps", () => {

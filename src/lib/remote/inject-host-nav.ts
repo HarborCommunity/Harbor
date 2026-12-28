@@ -1,4 +1,4 @@
-import { dispatchTvNav } from "@/lib/keyboard-navigation";
+import { dispatchTvNav, tvHover } from "@/lib/keyboard-navigation";
 import type { RemoteNavKey } from "./protocol";
 
 export function pressBigPictureKey(code: string, repeat = false): void {
@@ -30,6 +30,8 @@ export function injectHostNav(key: RemoteNavKey | "home", repeat = false): void 
       back: "Escape",
       home: "Home",
     }[key];
+    // Or a controller's A would press what the cursor of its right stick was on, not the highlight.
+    tvHover(null);
     pressBigPictureKey(code, repeat);
     return;
   }
