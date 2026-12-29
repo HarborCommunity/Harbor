@@ -26,6 +26,9 @@ const titles = (...names: string[]) =>
 test("a name is its letters and digits, with or without accents, in every alphabet", () => {
   assert.equal(nameKey("Pokémon: The Movie!"), "pokemonthemovie");
   assert.equal(nameKey(" ШРЁК 2 "), nameKey("шрек-2"));
+  assert.equal(nameKey("The LEGO™ Movie"), nameKey("The LEGO Movie"));
+  assert.equal(nameKey("⭐️ Popular"), "popular");
+  assert.equal(nameKey("1️⃣ BBC ONE ᴴᴰ"), "1bbcone");
   const names = [
     "Шрек 2",
     "Такси 2",
@@ -59,7 +62,9 @@ test("every row of a Russian add-on is there, and one that comes twice only once
 
 test("two films that have only their number in common are two, wherever one goes on or has seen one", () => {
   const two = titles("Шрек 2", "Такси 2");
-  assert.equal(dedupeCwItems(two, 9).length, 2);
+  // Two titles of IMDb are two whatever they are called.
+  const ofTmdb = two.map((one, i) => ({ ...one, _id: `tmdb:movie:${i + 1}` }));
+  assert.equal(dedupeCwItems(ofTmdb, 9).length, 2);
   assert.notEqual(cwTitleKey(two[0]), cwTitleKey(two[1]));
   assert.notEqual(watchTitleKey("Шрек 2 (2004)"), watchTitleKey("Такси 2"));
   assert.notEqual(franchiseDedupKey("Блич 2 (2005)"), franchiseDedupKey("Наруто 2 (2005)"));
@@ -142,5 +147,31 @@ test("the pages of a phone show two such films, and one that comes twice only on
   assert.deepEqual(
     pages.map(shownOn),
     pages.map(() => "tt0,tt1,tt3"),
+  );
+});
+
+test("a channel still finds its guide by its Latin letters when the rest is written another way", () => {
+  const names = {
+    a: "CCTV1",
+    b: "BBC One",
+    c: "Eurosport 1",
+    d: "Россия 24 HD",
+    e: "Fox 綜合",
+    f: "Fox",
+    g: "MBC",
+  };
+  const ids = Object.keys(names) as (keyof typeof names)[];
+  const epg = {
+    byChannel: new Map(ids.map((id) => [id, [{ title: names[id], startMs: 0, endMs: 9 }]])),
+    channelMeta: new Map(ids.map((id) => [id, { displayName: names[id] }])),
+  };
+  const guide = (name: string) =>
+    epgProgramsForChannel({ id: name, name, attrs: {} } as never, epg as never, new Map(), 0)?.[0]
+      .title;
+  const found = ["CCTV-1 综合", "BBC ONE ᴴᴰ", "⚽️ Eurosport 1", "Fox", "Fox 体育"].map(guide);
+  assert.deepEqual(found, [names.a, names.b, names.c, names.f, names.f]);
+  assert.deepEqual(
+    ["Москва 24 HD", "Звезда HD", "Канал TV", "MBC مصر"].map(guide),
+    Array(4).fill(undefined),
   );
 });

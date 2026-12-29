@@ -1,5 +1,8 @@
 import { foldArabic, hasArabic, stripDiacritics } from "./music/search-normalize";
 
+/** Small raised letters as in "BBC ONE ᴴᴰ", trade marks, and the invisible signs of emoji. */
+const DECORATION = /[\u1d2c-\u1d6a\u2120\u2122]|\ufe0e|\ufe0f|\u200d|\u20e3/g;
+
 // Compare titles without punctuation: "Bleach: Thousand-Year Blood War" and
 // "Bleach Thousand Year Blood War" are the same result. Accents and Arabic vowel marks are often
 // left out when typing. Other marks stay, since in Hindi, Thai or Japanese they make another letter.
@@ -13,7 +16,7 @@ export function titleKey(value: string): string {
         .replace(/[^a-z0-9]+/g, " ")
         .trim() || value.trim()
     );
-  const plain = value.normalize("NFKC").toLowerCase();
+  const plain = value.replace(DECORATION, "").normalize("NFKC").toLowerCase();
   const letters = stripDiacritics(hasArabic(plain) ? foldArabic(plain) : plain)
     .replace(/['’‘`]/g, "")
     .normalize("NFC")
