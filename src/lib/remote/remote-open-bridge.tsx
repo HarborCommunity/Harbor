@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import {
   getBigPictureState,
   isBigPictureActive,
@@ -52,7 +52,9 @@ function toMeta(d: MetaOpen): Meta {
 export function RemoteOpenBridge() {
   const { openMeta, openPerson, openPicker, openPlayer, openService, setView, player } = useView();
   const { settings } = useSettings();
-  const { selectProfile } = useProfiles();
+  const { selectProfile, activeProfile } = useProfiles();
+  const isChild = !!activeProfile?.kid;
+  const lastAsked = useRef<object>(null);
   useEffect(() => {
     const onSetProfile = (e: Event) => {
       const id = (e as CustomEvent<string>).detail;
@@ -181,8 +183,28 @@ export function RemoteOpenBridge() {
         else await fallback();
       })().catch(() => stream());
     };
-    window.addEventListener("harbor:remote-open", onOpen);
-    return () => window.removeEventListener("harbor:remote-open", onOpen);
-  }, [openMeta, openPerson, openPicker, openPlayer, openService, player, setView, settings]);
+    // In a child's profile a phone opens and plays what the kids page could bring, and nothing else.
+    const onAsked = (e: Event) => {
+      const d = (e as CustomEvent<RemoteOpen>).detail;
+      lastAsked.current = d;
+      if (!isChild || !d || !("metaId" in d)) return onOpen(e);
+      void import("@/lib/made-for-children")
+        .then(({ isMadeForChildren }) => isMadeForChildren(settings.tmdbKey, toMeta(d)))
+        .catch(() => false)
+        .then((may) => may && lastAsked.current === d && onOpen(e));
+    };
+    window.addEventListener("harbor:remote-open", onAsked);
+    return () => window.removeEventListener("harbor:remote-open", onAsked);
+  }, [
+    isChild,
+    openMeta,
+    openPerson,
+    openPicker,
+    openPlayer,
+    openService,
+    player,
+    setView,
+    settings,
+  ]);
   return null;
 }

@@ -5,7 +5,8 @@ import "./window-keys.tsx";
 class Near {
   constructor(private tell: (seen: object[]) => void) {}
   observe(target: Element) {
-    queueMicrotask(() => this.tell([{ target, isIntersecting: true }]));
+    const boundingClientRect = target.getBoundingClientRect();
+    queueMicrotask(() => this.tell([{ target, isIntersecting: true, boundingClientRect }]));
   }
   unobserve() {}
   disconnect() {}

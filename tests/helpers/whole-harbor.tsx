@@ -82,7 +82,10 @@ export async function wholeHarbor(
     }
     if (address.includes(`/meta/series/${SERIES}`))
       return Response.json({
-        meta: { id: SERIES, type: "series", name: "A series", videos: EPISODES },
+        meta: {
+          ...{ id: SERIES, type: "series", name: "A series", videos: EPISODES },
+          genres: ["Family"],
+        },
       });
     if (/api\.strem\.io|\.example\//.test(address)) return account(input, init);
     return Response.json({});
