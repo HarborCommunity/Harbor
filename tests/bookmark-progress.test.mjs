@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
+import * as movieResume from "../src/lib/player/movie-resume.ts";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const load = (path, mocks = {}, storage, more = "") => {
@@ -85,7 +86,7 @@ for (const remote of [
 /** The player's writer before an account that holds `membership`. */
 function player(
   membership,
-  threshold = { isAnimePlayback: () => false, watchedThresholdForId: () => 85 },
+  threshold = { isAnimePlayback: () => false, configuredWatchedThresholdForId: () => 85 },
 ) {
   const account = { offline: false, writes: [] };
   const lock = { withItemLock: async (_id, fn) => fn() };
@@ -113,6 +114,7 @@ function player(
       "@/lib/stremio-unsent-marks": { noteUnsent: () => {} },
       "@/lib/stremio-write-queue": queue,
       "@/lib/watched-threshold": threshold,
+      "@/lib/player/movie-resume": movieResume,
     },
     undefined,
     "\nexport { writeLibraryItem };",
@@ -174,7 +176,7 @@ test("automatic Stremio watched marking uses the configured anime or other thres
   ]) {
     const { account, writeLibraryItem } = player(null, {
       isAnimePlayback: (src) => src.meta.type === "anime" || src.isAnime === true,
-      watchedThresholdForId: (_id, isAnime) => {
+      configuredWatchedThresholdForId: (_id, isAnime) => {
         assert.equal(isAnime, scenario.expectedAnime);
         return scenario.threshold;
       },
@@ -209,7 +211,7 @@ const hour = { durationSec: 3600, status: "playing" };
 
 for (const [what, src, snap, position, isTerminal, expected] of [
   ["a film at 88 percent is not over for the account", film, hour, 3168, true, [0, 0, 3_168_000]],
-  ["at 90 percent it is", film, hour, 3240, true, [1, 1, 3_240_000]],
+  ["at 90 percent the film is watched and starts over", film, hour, 3240, true, [1, 1, 0]],
   [
     "an episode that breaks off near its end was not watched and keeps its place",
     lastEpisode,
@@ -226,7 +228,7 @@ for (const [what, src, snap, position, isTerminal, expected] of [
   test(`what the account hears of a play: ${what}`, async () => {
     const { account, writeLibraryItem } = player(null, {
       isAnimePlayback: () => false,
-      watchedThresholdForId: (_id, _isAnime, percent) => percent,
+      configuredWatchedThresholdForId: () => null,
     });
     await writeLibraryItem("fixture", src, snap, "tt1", position, isTerminal);
     const state = account.writes[0]?.state;

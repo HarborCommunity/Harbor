@@ -25,17 +25,22 @@ export function BpAnimeHeroActions({
   phase,
   subject,
   lead,
-  resume,
+  action,
   onSelect,
 }: {
   phase: BpPagePhase;
   subject: Meta | null;
   lead: Meta | null;
-  resume: boolean;
+  action: "play" | "resume" | "replay";
   onSelect: (m: Meta) => void;
 }) {
   const t = useBpT();
-  const play = resume ? t("Resume") : t("Start Watching");
+  const play =
+    action === "resume"
+      ? t("Resume")
+      : action === "replay"
+        ? t("Watch again")
+        : t("Start Watching");
   const grown = phase === "hero";
 
   return (
@@ -56,7 +61,7 @@ export function BpAnimeHeroActions({
           data-bp-focusable
           data-bp-autofocus="true"
           data-bp-restore-key="anime-hero-play"
-          aria-label={subject ? t("Play {title}", { title: subject.name }) : play}
+          aria-label={subject ? `${play} ${subject.name}` : play}
           onFocus={() => lockBpMeta(lead)}
           onBlur={() => unlockBpMeta()}
           onClick={() => {
@@ -70,7 +75,7 @@ export function BpAnimeHeroActions({
           style={PRIMARY_BOX}
           className={`${SHAPE} ${grown ? REST_HAIRLINE : REST_FILL} ${BP_ACTION_RING}`}
         >
-          {resume ? (
+          {action === "resume" ? (
             <RotateCcw size={12} strokeWidth={2.8} className={ICON} />
           ) : (
             <Play size={12} strokeWidth={0} className={`fill-current ${ICON}`} />

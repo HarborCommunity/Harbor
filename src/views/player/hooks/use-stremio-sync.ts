@@ -14,7 +14,8 @@ import type { PlayerSrc } from "@/lib/view";
 import { resumeLibraryGetOne } from "@/lib/player/resume-start";
 import { useJustCame } from "@/lib/player/just-came";
 import { playerLoadIdentity } from "@/lib/player/load-identity";
-import { isAnimePlayback, watchedThresholdForId } from "@/lib/watched-threshold";
+import { defaultFinishRatio } from "@/lib/player/movie-resume";
+import { configuredWatchedThresholdForId, isAnimePlayback } from "@/lib/watched-threshold";
 
 const ANIME_SCHEME = /^(kitsu|mal|anilist|anidb):/;
 
@@ -72,9 +73,12 @@ export function useStremioSync(params: {
     src.episode?.season,
     src.episode?.episode,
   );
-  // Where this PC counts it as watched, which is before the account does.
-  const watchedRatio =
-    watchedThresholdForId(canonicalId ?? src.meta.id, isAnimePlayback(src), 85) / 100;
+  // Use the same end as local autosave when a viewer joins during the credits.
+  const threshold = configuredWatchedThresholdForId(
+    canonicalId ?? src.meta.id,
+    isAnimePlayback(src),
+  );
+  const watchedRatio = threshold == null ? defaultFinishRatio(src, snap) : threshold / 100;
   const justCame = useJustCame(sourceIdentity, watcherProfileId, snap.durationSec * watchedRatio);
   const authKey = isNuvio || justCame ? null : rawAuthKey;
   useEffect(() => {
@@ -368,7 +372,9 @@ function playOf(
   const derivedVid = vidOverride ?? videoIdFor(src, canonicalId);
   if (isEpisode && !derivedVid) return null;
   const failed = snap.status === "error";
-  const watchedFrom = watchedThresholdForId(canonicalId, isAnimePlayback(src), 90) / 100;
+  const threshold = configuredWatchedThresholdForId(canonicalId, isAnimePlayback(src));
+  const fallback = !isEpisode && src.meta.type === "movie" ? defaultFinishRatio(src, snap) : 0.9;
+  const watchedFrom = threshold == null ? fallback : threshold / 100;
   const durationMs = Math.max(0, Math.floor(snap.durationSec * 1000));
   const isOver =
     !failed && durationMs > 0 && positionSec / Math.max(1, snap.durationSec) >= watchedFrom;

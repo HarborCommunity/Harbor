@@ -114,7 +114,7 @@ function TitlePage({
   // empty. Running both costs a second uncached TVDB proxy round trip per title.
   const episodeIds = useBpEpisodeIds(anime?.owns ? null : meta, chains?.episodes);
   const detail = anime?.detail ?? tmdbDetail;
-  const cwEntry = useBpLibraryItem(meta?.id ?? "", detail?.imdbId ?? null);
+  const cwEntry = useBpLibraryItem(meta?.id ?? "", detail?.imdbId ?? null, meta?.type);
   const { settings } = useSettings();
   const slides = useMemo(() => (meta ? [meta] : []), [meta?.id]);
   const logos = useHeroLogos(slides, settings);

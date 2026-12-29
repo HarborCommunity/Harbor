@@ -40,7 +40,8 @@ import { useProfiles } from "@/lib/profiles";
 import type { PlayerSrc, PlayEpisode } from "@/lib/view";
 import { ANIME_CLOUD_ID, CLOUD_OK } from "@/lib/stremio";
 import { syncSeriesWatchedToStremio } from "@/lib/stremio-episode-watched";
-import { PLAYBACK_FINISH_RATIO, isPlaybackFinished } from "@/lib/player/playback-end";
+import { defaultFinishRatio, movieTiming } from "@/lib/player/movie-resume";
+import { isPlaybackFinished } from "@/lib/player/playback-end";
 import { configuredWatchedThreshold, isAnimePlayback } from "@/lib/watched-threshold";
 import { useJustCame } from "@/lib/player/just-came";
 import { playerLoadIdentity } from "@/lib/player/load-identity";
@@ -163,7 +164,7 @@ export function useResumeAutosave(params: ResumeAutosaveParams) {
     };
   }, [sourceIdentity, ownerId, refractViewing]);
   activeSessionRef.current = session;
-  const watchedRatio = thresholdPct == null ? PLAYBACK_FINISH_RATIO : thresholdPct / 100;
+  const watchedRatio = thresholdPct == null ? defaultFinishRatio(src, snap) : thresholdPct / 100;
   session.justCame = useJustCame(sourceIdentity, ownerId, snap.durationSec * watchedRatio);
   useEffect(() => {
     if (
@@ -229,7 +230,7 @@ export function useResumeAutosave(params: ResumeAutosaveParams) {
     const seasonForeign = splitSeasonForeign(s, se);
     const cs = seasonForeign ? se : canonSeason(s, se);
     const thresholdPct = watchedThresholdPctRef.current;
-    const finishRatio = thresholdPct == null ? PLAYBACK_FINISH_RATIO : thresholdPct / 100;
+    const finishRatio = thresholdPct == null ? defaultFinishRatio(s, sn) : thresholdPct / 100;
     const syncRatio = thresholdPct == null ? SYNC_RATIO : thresholdPct / 100;
     const finished = isPlaybackFinished(sn, pos, finishRatio);
     // Somebody else may be open by now. The place and the card are told whose they are, but all
@@ -246,7 +247,25 @@ export function useResumeAutosave(params: ResumeAutosaveParams) {
         : typeof ep === "number"
           ? [ep]
           : [];
-    if (finished) {
+    if (finished && s.meta.type === "movie" && !s.episode && !covered.length) {
+      // A zero checkpoint keeps an older cached pause from winning on a quick
+      // reopen. Only the optional jump button can use the previous position.
+      saveResumeMs(
+        id,
+        0,
+        undefined,
+        undefined,
+        undefined,
+        1,
+        undefined,
+        current.ownerId,
+        undefined,
+        {
+          durationMs: sn.durationSec * 1000,
+          recoverMs: pos * 1000,
+        },
+      );
+    } else if (finished) {
       if (covered.length) {
         for (const coveredEpisode of covered) clearResume(id, se, coveredEpisode, current.ownerId);
       } else clearResume(id, se, ep, current.ownerId);
@@ -272,6 +291,8 @@ export function useResumeAutosave(params: ResumeAutosaveParams) {
         undefined,
         undefined,
         current.ownerId,
+        undefined,
+        movieTiming(s, sn),
       );
     }
     if (typeof cs === "number") setViewedSeason(id, cs);

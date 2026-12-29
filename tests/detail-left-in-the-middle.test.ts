@@ -13,7 +13,7 @@ import * as seasonKey from "../src/views/detail/anime-episodes/anime-season-key.
 import * as groups from "../src/views/detail/episode-groups.ts";
 import { runtimeMinutes } from "../src/views/detail/episode-heatmap-utils.ts";
 import * as helpers from "../src/views/detail/helpers.ts";
-import { startsInTheMiddle } from "../src/views/detail/left-in-the-middle.ts";
+import { movieResumeAction } from "../src/lib/player/movie-resume.ts";
 import { evaluateModule, withDomPage } from "./helpers/module-dom.ts";
 
 const kept = new Map<string, string>();
@@ -363,12 +363,13 @@ test("an old mark without a time goes on hiding what was seen", () => {
 const ON = { resumePlayback: true, resumePrompt: false };
 
 test("a film goes on in the middle when the player would start there", () => {
-  assert.equal(startsInTheMiddle(null, ON), false);
-  assert.equal(startsInTheMiddle({ ms: 20 * MIN }, ON), true);
+  const meta = { id: "tt19", type: "movie" };
+  assert.equal(movieResumeAction(null, ON, meta), "play");
+  assert.equal(movieResumeAction({ ms: 20 * MIN }, ON, meta), "resume");
   // The player starts from zero up to five seconds in.
-  assert.equal(startsInTheMiddle({ ms: 5_000 }, ON), false);
-  assert.equal(startsInTheMiddle({ ms: 5_001 }, ON), true);
-  assert.equal(startsInTheMiddle({ ms: 20 * MIN }, { ...ON, resumePlayback: false }), false);
+  assert.equal(movieResumeAction({ ms: 5_000 }, ON, meta), "play");
+  assert.equal(movieResumeAction({ ms: 5_001 }, ON, meta), "resume");
+  assert.equal(movieResumeAction({ ms: 20 * MIN }, { ...ON, resumePlayback: false }, meta), "play");
 });
 
 const detailFile = ts.createSourceFile(
@@ -385,8 +386,11 @@ let labelCode = "";
   ts.forEachChild(node, visit);
 })(detailFile);
 
-function label(context: Record<string, unknown>): string {
+function label(
+  context: Record<string, unknown> & { meta: { id: string; type: string }; settings?: typeof ON },
+): string {
   assert.ok(labelCode, "the label of the Play button was found");
+  const movieEntry = context.isSeries ? null : readResumeEntry(context.meta.id);
   const all: Record<string, unknown> = {
     inSession: false,
     liveContext: null,
@@ -394,8 +398,9 @@ function label(context: Record<string, unknown>): string {
     lastPlay: null,
     animeResumeTarget: undefined,
     settings: ON,
-    readResumeEntry,
-    startsInTheMiddle,
+    movieEntry,
+    movieAction: movieResumeAction(movieEntry, context.settings ?? ON, context.meta),
+    watchedMark: false,
     t: (key: string) => key,
     ...context,
   };
@@ -412,6 +417,8 @@ test("the Play button of a film says Resume while it is left in the middle", () 
   assert.equal(label({ meta }), "Resume");
   assert.equal(label({ meta, inSession: true }), "Play Together");
   assert.equal(label({ meta, settings: { ...ON, resumePlayback: false } }), "Play");
+  saveResumeMs("tt20", 120 * MIN, undefined, undefined, undefined, 1);
+  assert.equal(label({ meta }), "Watch again");
   clearResume("tt20");
   assert.equal(label({ meta }), "Play");
 });

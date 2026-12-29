@@ -4,14 +4,28 @@ import type { ComponentType } from "react";
 import { evaluateModule, quietImports, withDomPage } from "./helpers/module-dom.ts";
 import { BP_TOKENS } from "../src/views/big-picture/bp-tokens.ts";
 
+const { BpAnimeHeroActions } = evaluateModule(
+  "src/views/big-picture/bp-anime-hero-actions.tsx",
+  quietImports({
+    "./bp-i18n": { useBpT: () => (key: string) => `translated(${key})` },
+    "./bp-action-style": { BP_ACTION_RING: "" },
+  }),
+) as { BpAnimeHeroActions: ComponentType<Record<string, unknown>> };
+
+test("the TV anime hero announces the same action that its movie button shows", async () => {
+  const subject = { id: "kitsu:42", type: "movie", name: "Film" };
+  const keys = { play: "Start Watching", resume: "Resume", replay: "Watch again" };
+  await withDomPage(async ({ document, render }) => {
+    for (const [action, key] of Object.entries(keys)) {
+      await render(<BpAnimeHeroActions phase="hero" subject={subject} action={action} />);
+      const button = document.querySelector("button");
+      assert.equal(button?.textContent, `translated(${key})`);
+      assert.equal(button.getAttribute("aria-label"), `translated(${key}) ${subject.name}`);
+    }
+  });
+});
+
 test("Anime in the TV view: the buttons keep a distance from the story above them", async () => {
-  const { BpAnimeHeroActions } = evaluateModule(
-    "src/views/big-picture/bp-anime-hero-actions.tsx",
-    quietImports({
-      "./bp-i18n": { useBpT: () => (text: string) => text },
-      "./bp-action-style": { BP_ACTION_RING: "" },
-    }),
-  ) as { BpAnimeHeroActions: ComponentType<Record<string, unknown>> };
   await withDomPage(async ({ document, window, render }) => {
     // The page's own sheet, which draws every row out to the edges, after the spacing classes.
     const sheet = document.createElement("style");
@@ -19,7 +33,7 @@ test("Anime in the TV view: the buttons keep a distance from the story above the
     document.head.append(sheet);
     await render(
       <div data-bp-root>
-        <BpAnimeHeroActions phase="hero" subject={null} lead={null} resume={false} />
+        <BpAnimeHeroActions phase="hero" subject={null} lead={null} action="play" />
       </div>,
     );
     const row = document.querySelector("[data-bp-row]");

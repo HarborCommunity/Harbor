@@ -1,9 +1,13 @@
 import { readResumeEntry, saveResumeBatch } from "@/lib/resume";
 import { cwProfileScope, privateCwProfileId } from "@/lib/cw-profile";
 import { episodeFromVideoId, libraryGetOne, type LibraryItem } from "@/lib/stremio";
+import {
+  canRecoverMoviePosition,
+  movieFinished,
+  movieResumeFromLibrary,
+} from "@/lib/player/movie-resume";
 
-// Match the default watched threshold (PLAYBACK_FINISH_RATIO) for movies and episodes.
-const RESTART_THRESHOLD = 0.85;
+const EPISODE_RESTART_THRESHOLD = 0.85;
 const REMOTE_CACHE_TTL_MS = 30_000;
 const MAX_CACHE_KEYS_PER_ACCOUNT = 24;
 // A stored local resume is enough to start playback. A cold Stremio lookup
@@ -22,6 +26,7 @@ type ResolveStartArgs = ResumeIdentity & {
   episode: number | undefined;
   openingVid: string | null;
   finishRatio?: number;
+  movieRuntimeMs?: number;
 };
 
 type RemoteEntry = {
@@ -43,7 +48,11 @@ function lookupIds(identity: ResumeIdentity): string[] {
   return [...new Set(out)];
 }
 
-export function resumeLibraryGetOne(authKey: string, id: string): Promise<LibraryItem | null> {
+export function resumeLibraryGetOne(
+  authKey: string,
+  id: string,
+  refresh = false,
+): Promise<LibraryItem | null> {
   let account = remoteByAccount.get(authKey);
   if (!account) {
     account = new Map();
@@ -51,7 +60,7 @@ export function resumeLibraryGetOne(authKey: string, id: string): Promise<Librar
   }
   const now = Date.now();
   const cached = account.get(id);
-  if (cached && (!cached.settled || now - cached.at < REMOTE_CACHE_TTL_MS)) {
+  if (cached && (!cached.settled || (!refresh && now - cached.at < REMOTE_CACHE_TTL_MS))) {
     return cached.promise;
   }
   const entry: RemoteEntry = {
@@ -124,20 +133,45 @@ export async function resolveStartMs({
   imdbId,
   imdbVerified,
   openingVid,
-  finishRatio = RESTART_THRESHOLD,
-}: ResolveStartArgs): Promise<{ ms: number; fromRemote: boolean; finished: boolean }> {
+  finishRatio,
+  movieRuntimeMs = 0,
+}: ResolveStartArgs): Promise<{
+  ms: number;
+  fromRemote: boolean;
+  finished: boolean;
+  recoverSec?: number;
+}> {
   const localEntry = readResumeEntry(metaId, season, episode);
   const local = localEntry?.ms ?? 0;
   const localPct = localEntry?.pct;
+  const movie = season == null && episode == null;
+  const viewer = cwProfileScope();
+  const movieStart = (items: Array<LibraryItem | null> = []) => {
+    // A verified IMDb id and the id that opened the movie can each have a place.
+    let entry = localEntry;
+    for (const item of items) entry = movieResumeFromLibrary(item, entry);
+    if (!entry) return { ms: 0, fromRemote: false, finished: false };
+    if (entry !== localEntry) saveResumeBatch([{ id: metaId, ...entry }], viewer.profileId);
+    const fromRemote = entry !== localEntry && entry.t !== localEntry?.t;
+    const trackerDuration =
+      entry.pct != null && entry.ms > 0
+        ? items.find((item) => item?.state?.duration)?.state?.duration
+        : undefined;
+    const duration = entry.durationMs || trackerDuration || movieRuntimeMs;
+    const ms = entry.ms > 0 && entry.pct != null && duration > 0 ? entry.pct * duration : entry.ms;
+    const finished = movieFinished(entry, duration, finishRatio);
+    const recoverSec = (entry.recoverMs ?? ms) / 1000;
+    const recoverable = finished && canRecoverMoviePosition(recoverSec, duration / 1000);
+    return { ms, fromRemote, finished, ...(recoverable ? { recoverSec } : {}) };
+  };
   // A tracker can leave flaggedWatched set during a rewatch. Only the selected position counts.
   const startAt = (ms: number, fromRemote: boolean, pct?: number) => ({
     ms,
     fromRemote,
-    finished: typeof pct === "number" && pct >= finishRatio,
+    finished: typeof pct === "number" && pct >= (finishRatio ?? EPISODE_RESTART_THRESHOLD),
   });
   // Somebody else may be open by the time the account answers.
-  const viewer = cwProfileScope();
-  if (!authKey || viewer.private) return startAt(local, false, localPct);
+  if (!authKey || viewer.private) return movie ? movieStart() : startAt(local, false, localPct);
   const matchesEpisode = (item: LibraryItem | null) => {
     if (!item) return false;
     if (typeof season !== "number" || typeof episode !== "number") return true;
@@ -149,12 +183,13 @@ export async function resolveStartMs({
     return se === season && ep === episode;
   };
   const remotes =
-    local > 0
+    local > 0 || (movie && localPct === 1)
       ? await remoteItemsWithin(
           remoteItems({ metaId, authKey, imdbId, imdbVerified }),
           LOCAL_RESUME_REMOTE_BUDGET_MS,
         )
       : await remoteItems({ metaId, authKey, imdbId, imdbVerified });
+  if (movie) return movieStart(remotes ?? []);
   for (const remote of remotes ?? []) {
     if (!remote || !matchesEpisode(remote)) continue;
     const remoteMs = remote.state?.timeOffset ?? 0;

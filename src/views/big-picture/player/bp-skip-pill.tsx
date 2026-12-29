@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronsRight, FastForward, Undo2, X } from "lucide-react";
 import { AdSkipIcon } from "@/components/icons/adskip-icon";
+import { fmtTime } from "@/components/player/transport/transport-utils";
 import { useGamepads } from "@/lib/gamepad/store";
 import { SFX } from "@/lib/sfx";
 import type { SkipSegment } from "@/lib/skip-intro";
@@ -55,6 +56,7 @@ export function BpSkipPill({
   onNextEpisode,
   onCancelAutoNext,
   onUndo,
+  recoverSec,
   onDismissUndo,
 }: {
   segment: SkipSegment | null;
@@ -70,6 +72,7 @@ export function BpSkipPill({
   onNextEpisode: () => void;
   onCancelAutoNext?: () => void;
   onUndo?: () => void;
+  recoverSec?: number;
   onDismissUndo?: () => void;
 }) {
   const t = useBpT();
@@ -144,6 +147,7 @@ export function BpSkipPill({
   }, [armed]);
 
   if (!mounted && onUndo) {
+    const dismissLabel = recoverSec == null ? t("Hide Undo skip") : t("Dismiss");
     return (
       <div
         ref={rootRef}
@@ -168,7 +172,9 @@ export function BpSkipPill({
             style={{ height: PILL_H }}
           >
             <Undo2 size={24} strokeWidth={2.3} />
-            {t("Undo skip")}
+            {recoverSec == null
+              ? t("Undo skip")
+              : t("Jump to {time}", { time: fmtTime(recoverSec) })}
           </button>
           {onDismissUndo && (
             <button
@@ -180,8 +186,8 @@ export function BpSkipPill({
                 SFX.close();
                 onDismissUndo();
               }}
-              aria-label={t("Hide Undo skip")}
-              title={t("Hide Undo skip")}
+              aria-label={dismissLabel}
+              title={dismissLabel}
               className="flex shrink-0 items-center justify-center rounded-[var(--bp-r-md)] border border-[var(--bp-edge-2)] bg-[var(--bp-panel-2)] text-ink-subtle"
               style={{ width: PILL_H, height: PILL_H }}
             >

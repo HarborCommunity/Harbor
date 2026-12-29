@@ -7,6 +7,7 @@ import {
   isPlaybackFinished,
 } from "../../src/lib/player/playback-end.ts";
 import { playerLoadIdentity } from "../../src/lib/player/load-identity.ts";
+import { defaultFinishRatio, movieTiming } from "../../src/lib/player/movie-resume.ts";
 import { animeTrackerTarget } from "../../src/lib/tracker-progress.ts";
 import { nativeLiveProgressTargets } from "../../src/lib/identity/live-scrobble.ts";
 import { inheritMalSessionOwner, sameMalSession } from "../../src/lib/mal/session-owner.ts";
@@ -132,7 +133,7 @@ export function playbackPersistenceHarness(kind: "local" | "cloud" = "local") {
       /^(kitsu|mal|anilist|anidb):/.test(src.meta.id),
     configuredWatchedThreshold: (settings: any, anime: boolean) =>
       (anime ? settings.animeWatchedThreshold : settings.nonAnimeWatchedThreshold) ?? null,
-    watchedThresholdForId: () => 90,
+    configuredWatchedThresholdForId: () => null,
     ANIME_CLOUD_ID: /^(kitsu|mal|anilist|anidb):/,
     CLOUD_OK: /^(tt|tmdb:)/,
     syncSeriesWatchedToStremio: (...args: any[]) => {
@@ -142,6 +143,8 @@ export function playbackPersistenceHarness(kind: "local" | "cloud" = "local") {
     isNaturalEnd,
     isPlaybackFinished,
     PLAYBACK_FINISH_RATIO,
+    defaultFinishRatio,
+    movieTiming,
     playerLoadIdentity,
     cloudWriteId: (id: string, resolved: string, verified: boolean) =>
       id.startsWith("tt") ? id : verified ? resolved : null,

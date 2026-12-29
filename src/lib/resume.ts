@@ -42,7 +42,16 @@ function storesOf(ownerId?: string): Stores {
   return { common: KEY, account, own, seen: scope.private ? [own] : [KEY, account, own] };
 }
 
-type Entry = { ms: number; t: number; s?: number; pct?: number; source?: ExternalCwSource };
+// A movie's own duration describes this exact offset. Unlike a tracker's pct,
+// it never causes a pause to move when a different cut is played.
+type MovieTiming = { durationMs?: number; creditsMs?: number; recoverMs?: number };
+type Entry = MovieTiming & {
+  ms: number;
+  t: number;
+  s?: number;
+  pct?: number;
+  source?: ExternalCwSource;
+};
 
 function entryKey(id: string, season?: number, episode?: number): string {
   if (typeof season === "number" && typeof episode === "number") {
@@ -124,6 +133,7 @@ export function saveResumeMs(
   source?: ExternalCwSource,
   ownerId?: string,
   atTimestamp?: number,
+  timing?: MovieTiming,
 ): void {
   if (!Number.isFinite(ms) || ms < 0) return;
   if (typeof season === "number" && typeof episode === "number") {
@@ -137,6 +147,7 @@ export function saveResumeMs(
     ...(s !== undefined ? { s } : {}),
     ...(p !== undefined ? { pct: p } : {}),
     ...(source !== undefined ? { source } : {}),
+    ...timing,
   };
   const { common, account, own } = storesOf(ownerId);
   // Imported/cloud progress never establishes a profile's playback ownership.
@@ -158,17 +169,26 @@ export function adoptRemoteResume(
   at: number,
   season?: number,
   episode?: number,
+  durationMs?: number,
 ): boolean {
   const local = readResumeEntry(id, season, episode);
-  if (local && !(at > local.t)) return false;
+  const timing = durationMs && durationMs > 0 ? { durationMs } : undefined;
+  const fillsDuration =
+    timing &&
+    local?.ms === ms &&
+    local.t === at &&
+    !local.durationMs &&
+    local.pct == null &&
+    !local.source;
+  if (local && !(at > local.t) && !fillsDuration) return false;
   const time = Number.isFinite(at) && at > 0 ? at : 1;
-  saveResumeMs(id, ms, season, episode, undefined, undefined, undefined, undefined, time);
+  saveResumeMs(id, ms, season, episode, undefined, undefined, undefined, undefined, time, timing);
   return true;
 }
 
 /** What accounts and trackers say. `ownerId` is whose account was asked, if not the open one's. */
 export function saveResumeBatch(
-  entries: {
+  entries: (MovieTiming & {
     id: string;
     ms: number;
     season?: number;
@@ -176,7 +196,7 @@ export function saveResumeBatch(
     t?: number;
     pct?: number;
     source?: ExternalCwSource;
-  }[],
+  })[],
   ownerId?: string,
 ): void {
   if (entries.length === 0) return;
@@ -197,6 +217,9 @@ export function saveResumeBatch(
       t: e.t ?? now,
       ...(p !== undefined ? { pct: p } : {}),
       ...(e.source !== undefined ? { source: e.source } : {}),
+      ...(e.durationMs !== undefined ? { durationMs: e.durationMs } : {}),
+      ...(e.creditsMs !== undefined ? { creditsMs: e.creditsMs } : {}),
+      ...(e.recoverMs !== undefined ? { recoverMs: e.recoverMs } : {}),
     };
     changed.set(key, all);
   }
@@ -218,18 +241,10 @@ export function readResumeEntry(
   season?: number,
   episode?: number,
   ownerId?: string,
-): { ms: number; t: number; s?: number; pct?: number; source?: ExternalCwSource } | null {
+): Entry | null {
   const all = readAllMerged(ownerId);
   const e = all[entryKey(id, season, episode)];
-  return e
-    ? {
-        ms: e.ms,
-        t: e.t,
-        ...(e.s !== undefined ? { s: e.s } : {}),
-        ...(e.pct !== undefined ? { pct: e.pct } : {}),
-        ...(e.source !== undefined ? { source: e.source } : {}),
-      }
-    : null;
+  return e ? { ...e } : null;
 }
 
 /** Every place that the open profile sees, under its title or `title|s1e2`. */

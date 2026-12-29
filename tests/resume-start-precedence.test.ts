@@ -1,5 +1,11 @@
+import "./_localstorage-stub.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
+import * as movies from "../src/lib/player/movie-resume.ts";
+import * as profiles from "../src/lib/cw-profile.ts";
+import * as store from "../src/lib/resume.ts";
+import { takeStremioPlace, takeStremioPlaces } from "../src/lib/stremio-places.ts";
+import type { LibraryItem } from "../src/lib/stremio.ts";
 import { hookHarness } from "./helpers/hook-harness.ts";
 
 const args = {
@@ -42,6 +48,7 @@ function harness(local: any, patch: any = {}, privateProfile: string | null = nu
     },
   };
   const h = hookHarness("src/lib/player/resume-start.ts", "resolveStartMs", {
+    "@/lib/player/movie-resume": movies,
     "@/lib/resume": {
       readResumeEntry: () => local,
       saveResumeBatch: (batch: any) => writes.push(...batch),
@@ -167,6 +174,7 @@ test("slow cloud lookup stays shared across TTL expiry and remains fresh after c
     "src/lib/player/resume-start.ts",
     "resolveStartMs",
     {
+      "@/lib/player/movie-resume": movies,
       "@/lib/resume": { readResumeEntry: () => null, saveResumeBatch() {} },
       "@/lib/cw-profile": viewer(null),
       "@/lib/stremio": {
@@ -211,6 +219,7 @@ test("local progress bounds the cloud wait without late writes changing playback
     "src/lib/player/resume-start.ts",
     "resolveStartMs",
     {
+      "@/lib/player/movie-resume": movies,
       "@/lib/resume": {
         readResumeEntry: () => ({ ms: 300000, t: 1000 }),
         saveResumeBatch: () => {
@@ -235,4 +244,146 @@ test("local progress bounds the cloud wait without late writes changing playback
   finish({ state: { timeOffset: 600000, season: 1, episode: 1 } });
   await Promise.resolve();
   assert.equal(writes, 0);
+});
+
+test("a 10:34 import survives a slow account before and after an equal-time lookup", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const item = {
+    _id: args.metaId,
+    type: "movie",
+    _mtime: new Date(10000).toISOString(),
+    state: { ...movieState, timeOffset: 634_000, lastWatched: new Date(9000).toISOString() },
+  } as LibraryItem;
+  const start = (slow: boolean) => {
+    const h = hookHarness("src/lib/player/resume-start.ts", "resolveStartMs", {
+      "@/lib/player/movie-resume": movies,
+      "@/lib/resume": store,
+      "@/lib/cw-profile": profiles,
+      "@/lib/stremio": { libraryGetOne: async () => item },
+    });
+    const result = h.render({ ...args, ...movie });
+    if (slow) t.mock.timers.tick(500);
+    return result;
+  };
+  for (const open of [
+    () => takeStremioPlaces([item]),
+    () => takeStremioPlace(args.metaId, item, false),
+    () => start(false),
+  ]) {
+    for (const originalTime of [null, 9000, 10000]) {
+      store.clearResume(args.metaId);
+      if (originalTime) store.saveResumeBatch([{ id: args.metaId, ms: 634_000, t: originalTime }]);
+      await open();
+      const saved = store.readResumeEntry(args.metaId)!;
+      assert.equal(saved.t, originalTime ?? 9000);
+      assert.equal(saved.durationMs, 634_000);
+      for (const slow of [true, false, true]) assert.equal((await start(slow)).finished, true);
+    }
+  }
+});
+
+test("the movie button and player agree on the same place with no account", async () => {
+  const meta = { id: args.metaId, type: "movie", runtime: "2h 0min" };
+  const settings = { resumePlayback: true };
+  for (const [entry, expected] of [
+    [{ ms: 5_000 }, "play"],
+    [{ ms: 5_001 }, "resume"],
+    [{ ms: 6_264_000, source: "trakt", pct: 0.87 }, "resume"],
+    [{ ms: 6_480_000 }, "replay"],
+    [{ ms: 6_600_000, durationMs: 7_200_000, creditsMs: 6_900_000 }, "resume"],
+    [{ ms: 634_000, durationMs: 634_000 }, "replay"],
+  ] as const) {
+    const local = { ...entry, t: 10000 };
+    const start = await harness(local).run({
+      ...movie,
+      authKey: null,
+      movieRuntimeMs: movies.movieRuntimeMs(meta.runtime),
+    });
+    assert.equal(movies.movieResumeAction(local, settings, meta), expected);
+    assert.equal(!start.finished && start.ms > 5000, expected === "resume");
+    assert.equal(start.finished, expected === "replay");
+  }
+});
+
+test("movie runtime fills missing duration, with a short way back except at the end", async () => {
+  for (const [timeOffset, recoverSec] of [
+    [570_600, 570.6],
+    [634_000, undefined],
+  ] as const) {
+    const h = harness(null, { state: { ...movieState, timeOffset, duration: 0 } });
+    const result = await h.run({ ...movie, movieRuntimeMs: movies.movieRuntimeMs("10:34") });
+    assert.equal(result.finished, true);
+    assert.equal(result.recoverSec, recoverSec);
+  }
+});
+
+test("a completed zero offset beats an older pause but not a newer rewatch", async () => {
+  for (const t of [5000, 20000]) {
+    const h = harness({ ms: 120_000, t }, { state: { ...movieState, timeOffset: 0 } });
+    const result = await h.run(movie);
+    assert.equal(result.finished, t < 10000);
+    assert.equal(result.ms, t < 10000 ? 0 : 120_000);
+    assert.equal(h.writes.length, t < 10000 ? 1 : 0);
+  }
+});
+
+test("a completed movie's optional jump survives closing, syncing and reopening offline", async () => {
+  const h = harness(null, { state: { ...movieState, timeOffset: 0, timeWatched: 590_000 } });
+  assert.deepEqual(await h.run(movie), {
+    ms: 0,
+    finished: true,
+    fromRemote: true,
+    recoverSec: 590,
+  });
+  const next = harness(h.writes[0]);
+  assert.deepEqual(await next.run({ ...movie, authKey: null }), {
+    ms: 0,
+    finished: true,
+    fromRemote: false,
+    recoverSec: 590,
+  });
+  assert.equal(next.reads, 0);
+});
+
+test("a newer pause under the title's other verified id beats an older finished film", async () => {
+  const writes: unknown[] = [];
+  const h = hookHarness("src/lib/player/resume-start.ts", "resolveStartMs", {
+    "@/lib/player/movie-resume": movies,
+    "@/lib/resume": {
+      readResumeEntry: () => null,
+      saveResumeBatch: (batch: unknown[]) => writes.push(...batch),
+    },
+    "@/lib/cw-profile": viewer(null),
+    "@/lib/stremio": {
+      libraryGetOne: async (_: string, id: string) => ({
+        _mtime: new Date(id === args.metaId ? 10000 : 20000).toISOString(),
+        state: { ...movieState, timeOffset: id === args.metaId ? 634_000 : 120_000 },
+      }),
+    },
+  });
+  const result = await h.render({
+    ...args,
+    ...movie,
+    metaId: "tmdb:movie:1",
+    imdbId: args.metaId,
+    imdbVerified: true,
+  });
+  assert.deepEqual(result, { ms: 120_000, finished: false, fromRemote: true });
+  assert.equal(writes.length, 1);
+});
+
+test("a later sync of the same cut retains the known credits until a different cut wins", () => {
+  const local = { ms: 550_000, t: 5000, durationMs: 634_000, creditsMs: 610_000 };
+  const item = {
+    _mtime: new Date(10000).toISOString(),
+    state: { timeOffset: 590_000, duration: 634_000 },
+  } as LibraryItem;
+  const same = movies.movieResumeFromLibrary(item, local)!;
+  assert.equal(movies.movieFinished(same, 0), false);
+  assert.equal(movies.movieFinished(same, 0, 0.9), true);
+  const other = movies.movieResumeFromLibrary(
+    { ...item, state: { timeOffset: 590_000, duration: 620_000 } },
+    local,
+  )!;
+  assert.equal(movies.movieFinished(other, 0), true);
 });

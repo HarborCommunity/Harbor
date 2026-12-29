@@ -5,6 +5,35 @@ import {
   playbackPersistenceHarness as resumeAutosaveHarness,
 } from "./helpers/playback-persistence-harness.ts";
 
+test("movie autosave keeps progress to 90% by default and respects a custom threshold", () => {
+  for (const [positionSec, threshold, finished] of [
+    [890, null, false],
+    [900, null, true],
+    [890, 85, true],
+    [900, 95, false],
+  ] as const) {
+    const h = resumeAutosaveHarness();
+    if (threshold != null) h.enableAnimeSync(threshold);
+    const p = playbackParams(1, 1, {
+      src: { meta: { id: "tt100", type: "movie", name: "Film" }, url: "fixture://movie" },
+      season: undefined,
+      episode: undefined,
+    });
+    h.render(p);
+    h.render({ ...p, snap: { ...p.snap, status: "playing", positionSec, durationSec: 1000 } });
+    h.clock(positionSec);
+    h.unmount();
+    const saved = h.writes.at(-1)!;
+    assert.equal(
+      saved[1],
+      finished ? 0 : positionSec * 1000,
+      `${positionSec} at ${threshold ?? "default"}`,
+    );
+    assert.equal(saved[5], finished ? 1 : undefined);
+    assert.equal(saved[9].recoverMs, finished ? positionSec * 1000 : undefined);
+  }
+});
+
 test("unrelated rerenders cannot replace the live clock with a stale snapshot before exit", () => {
   const h = resumeAutosaveHarness();
   const p = playbackParams();

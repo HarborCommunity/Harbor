@@ -12,11 +12,12 @@ import { useJustCame } from "@/lib/player/just-came";
 import { closeLeaveConfirm } from "@/lib/player/leave-confirm";
 import { playerLoadIdentity } from "@/lib/player/load-identity";
 import { getPlaybackPosition } from "@/lib/player/playback-clock";
+import { defaultFinishRatio, movieTiming } from "@/lib/player/movie-resume";
 import { isPlaybackFinished } from "@/lib/player/playback-end";
 import { saveResumeMs } from "@/lib/resume";
 import { useProfiles } from "@/lib/profiles";
 import { useSettings } from "@/lib/settings";
-import { isAnimePlayback, watchedThreshold } from "@/lib/watched-threshold";
+import { configuredWatchedThreshold, isAnimePlayback } from "@/lib/watched-threshold";
 import { exitWindowFullscreenOnPlayerClose } from "@/lib/fullscreen-state";
 import type { PartialSyncState } from "@/lib/together/provider";
 import { useView, type PlayerSrc, type PlayerStreamRef } from "@/lib/view";
@@ -71,7 +72,8 @@ export function usePlayerExit(params: {
 
   const { activeProfile } = useProfiles();
   const { settings } = useSettings();
-  const finishRatio = watchedThreshold(settings, isAnimePlayback(src), 85) / 100;
+  const threshold = configuredWatchedThreshold(settings, isAnimePlayback(src));
+  const finishRatio = threshold == null ? defaultFinishRatio(src, snap) : threshold / 100;
   const justCame = useJustCame(
     playerLoadIdentity(src, src.url, season, episode),
     activeProfile?.id,
@@ -99,6 +101,8 @@ export function usePlayerExit(params: {
           undefined,
           undefined,
           activeProfile?.id,
+          undefined,
+          movieTiming(src, snap),
         );
       }
       if (liveStreamRef && pos >= REMEMBER_MIN_SEC) {

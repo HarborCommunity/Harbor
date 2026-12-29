@@ -18,6 +18,7 @@ export const ToolsLayer = memo(function ToolsLayer({
   drawMode,
   showWaiting,
   pendingResumeSec,
+  recovery,
   pendingSeekSec,
   skipSegments,
   durationSec,
@@ -43,6 +44,7 @@ export const ToolsLayer = memo(function ToolsLayer({
   drawMode: boolean;
   showWaiting: boolean;
   pendingResumeSec: number | null;
+  recovery: SkipProps["recovery"];
   pendingSeekSec: number | null;
   skipSegments: SkipProps["skipSegments"];
   durationSec: number;
@@ -71,6 +73,7 @@ export const ToolsLayer = memo(function ToolsLayer({
         pendingSeekSec == null && (
           <SkipPillContainer
             engine={engine}
+            recovery={recovery}
             skipSegments={skipSegments}
             durationSec={durationSec}
             hasNextEpisode={hasNextEpisode}

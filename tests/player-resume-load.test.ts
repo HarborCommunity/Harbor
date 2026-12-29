@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { hookHarness, flushPromises } from "./helpers/hook-harness.ts";
 import { playerLoadIdentity } from "../src/lib/player/load-identity.ts";
+import * as movieResume from "../src/lib/player/movie-resume.ts";
 
 function harness() {
   const loads: any[] = [];
+  const lookups: any[] = [];
   const onClock = new Set<() => void>();
   let position = 0;
   let plays = 0,
@@ -12,7 +14,11 @@ function harness() {
     resolves = 0,
     prefetches = 0;
   let resolve = async () => ({ ms: 600000, finished: false });
-  const settings = { resumePrompt: false, resumePlayback: true };
+  const settings = {
+    resumePrompt: false,
+    resumePlayback: true,
+    nonAnimeWatchedThreshold: null as number | null,
+  };
   const bridge = {
     load: async (src: any) => {
       loads.push(src);
@@ -41,8 +47,8 @@ function harness() {
     "@/lib/settings": { useSettings: () => ({ settings }) },
     "@/lib/watched-threshold": {
       isAnimePlayback: (src: any) => src.meta.type === "anime" || !!src.episode?.kitsuStreamId,
-      watchedThreshold: (value: any, anime: boolean) =>
-        (anime ? value.animeWatchedThreshold : value.nonAnimeWatchedThreshold) ?? 85,
+      configuredWatchedThreshold: (value: any, anime: boolean) =>
+        (anime ? value.animeWatchedThreshold : value.nonAnimeWatchedThreshold) ?? null,
     },
     "@/lib/stremio": { cloudWriteId: (id: string) => id },
     "./use-stremio-sync": { videoIdFor: () => "tt100:1:1" },
@@ -51,7 +57,8 @@ function harness() {
       prefetchResumeStart: () => {
         prefetches++;
       },
-      resolveStartMs: () => {
+      resolveStartMs: (args: any) => {
+        lookups.push(args);
         resolves++;
         return resolve();
       },
@@ -59,6 +66,7 @@ function harness() {
     "@/lib/player/startup-profile": { playbackStartupProfile: () => "standard" },
     "@/lib/player/live-src": { isLivePlaybackSrc: (src: any) => !!src.live },
     "@/lib/player/load-identity": { playerLoadIdentity },
+    "@/lib/player/movie-resume": movieResume,
     "@/lib/player/playback-clock": {
       getPlaybackPosition: () => position,
       getPlaybackStatus: () => args.status,
@@ -76,6 +84,7 @@ function harness() {
     args,
     settings,
     loads,
+    lookups,
     get plays() {
       return plays;
     },
@@ -98,6 +107,111 @@ function harness() {
     render: () => h.render(args),
   };
 }
+
+function movieHarness() {
+  const h = harness();
+  h.args.src = { url: "fixture://movie", meta: { id: "tt100", type: "movie", runtime: "120 min" } };
+  h.args.season = undefined;
+  h.args.episode = undefined;
+  h.args.durationSec = 7200;
+  h.resolver(async () => ({ ms: 0, finished: true, recoverSec: 6600 }));
+  return h;
+}
+
+test("finished movies start unpaused at zero with a single recovery action for this load", async () => {
+  const h = movieHarness();
+  h.settings.resumePrompt = true;
+  h.render();
+  await flushPromises();
+  assert.equal(h.lookups[0].movieRuntimeMs, 7_200_000);
+  assert.equal(h.lookups[0].finishRatio, undefined, "defer to credits or the movie default");
+  assert.equal(h.loads[0].startAtSec, undefined);
+  assert.equal(h.loads[0].startPaused, false);
+  assert.equal(h.render().pendingResumeSec, null);
+  assert.equal(h.render().recovery.sec, 6600);
+  h.render().recovery.dismiss();
+  assert.equal(h.render().recovery, null);
+  assert.equal(h.loads.length, 1);
+});
+
+test("movie recovery is available for just the first ten seconds of playback", async () => {
+  const h = movieHarness();
+  h.render();
+  await flushPromises();
+  assert.equal(h.render().recovery.sec, 6600);
+  h.clock(9.99);
+  assert.equal(h.render().recovery.sec, 6600);
+  h.clock(10);
+  assert.equal(h.render().recovery, null);
+  h.clock(0);
+  assert.equal(h.render().recovery, null);
+});
+
+test("movie recovery waits for the loaded file's duration and avoids the final seconds of a shorter cut", async () => {
+  const h = movieHarness();
+  h.args.durationSec = 0;
+  h.render();
+  await flushPromises();
+  for (const durationSec of [0, 6500, 6600, 6629]) {
+    h.args.durationSec = durationSec;
+    assert.equal(h.render().recovery, null);
+  }
+  h.args.durationSec = 6630;
+  assert.equal(h.render().recovery.sec, 6600);
+  assert.equal(h.loads.length, 1);
+});
+
+test("the saved movie jump goes away on seek or source change", async () => {
+  for (const action of ["seek", "switch"]) {
+    const h = movieHarness();
+    h.render();
+    await flushPromises();
+    assert.equal(h.render().recovery.sec, 6600);
+    if (action === "seek") {
+      h.clock(120);
+      h.clock(0);
+    } else {
+      h.args.src = { ...h.args.src, url: "fixture://another" };
+      assert.equal(h.render().recovery, null);
+      await flushPromises();
+    }
+    assert.equal(h.render().recovery, null);
+  }
+});
+
+test("recovery stays off for guests, retries, explicit starts, disabled resume and completed files", async () => {
+  for (const mode of ["guest", "retry", "start-over", "position", "disabled", "end"]) {
+    const h = movieHarness();
+    if (mode === "guest") h.args.inRoomRef.current = true;
+    if (mode === "retry") h.args.src.attempt = 1;
+    if (mode === "start-over") h.args.src.startFromZero = true;
+    if (mode === "position") h.args.src.startPositionMs = 6_800_000;
+    if (mode === "disabled") {
+      h.settings.resumePlayback = false;
+      h.settings.resumePrompt = true;
+    }
+    if (mode === "end") h.resolver(async () => ({ ms: 0, finished: true }));
+    h.render();
+    await flushPromises();
+    assert.equal(h.render().recovery, null, mode);
+    assert.equal(h.loads[0].startAtSec, mode === "position" ? 6800 : undefined, mode);
+  }
+});
+
+test("only films send their runtime to the resume resolver and custom thresholds still win", async () => {
+  const episode = harness();
+  episode.render();
+  await flushPromises();
+  assert.equal(episode.lookups[0].movieRuntimeMs, undefined);
+  assert.equal(episode.lookups[0].finishRatio, 0.85);
+  const movie = movieHarness();
+  movie.settings.nonAnimeWatchedThreshold = 95;
+  delete movie.args.src.meta.runtime;
+  movie.render();
+  await flushPromises();
+  assert.equal(movie.lookups[0].movieRuntimeMs, 0);
+  assert.equal(movie.lookups[0].finishRatio, 0.95);
+});
 
 test("resume is passed into the initial load and auto-skip stays gated until confirmation", async () => {
   const h = harness();

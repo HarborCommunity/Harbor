@@ -30,6 +30,26 @@ const databases: [string, unknown, (m: Record<string, any>, id: string) => Promi
   ["theintrodb", { intro: [intro] }, (m, id) => m.fetchIntroDbSegments(id, episode, 1_400)],
 ];
 
+test("only the matching cut's final movie outro supplies a credits time without a second request", async () => {
+  const outro = { start_ms: 6_780_000, end_ms: 7_200_000 };
+  const service = flaky(
+    json({ segments: { outro } }),
+    json({ segments: { preview: outro } }),
+    json({ segments: { outro: { ...outro, end_ms: 7_000_000 } } }),
+    json({ segments: { outro } }),
+  );
+  const { fetchSkipDbSegments, cachedMovieCreditsSec } = skip("skipdb", service);
+  assert.equal(cachedMovieCreditsSec("tt1", 7200), undefined);
+  await fetchSkipDbSegments("tt1", undefined, 7200);
+  assert.equal(cachedMovieCreditsSec("tt1", 7200), 6780);
+  assert.equal(cachedMovieCreditsSec("tt1", 7000), undefined);
+  await fetchSkipDbSegments("tt2", undefined, 7200);
+  await fetchSkipDbSegments("tt3", undefined, 7200);
+  await fetchSkipDbSegments("tt4", episode, 7200);
+  for (const id of ["tt2", "tt3", "tt4"]) assert.equal(cachedMovieCreditsSec(id, 7200), undefined);
+  assert.equal(service.asked.length, 4);
+});
+
 for (const [name, answer, load] of databases) {
   test(`${name} is asked again a minute after it was down`, async (t) => {
     t.mock.method(console, "warn", () => {});

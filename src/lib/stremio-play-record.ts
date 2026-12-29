@@ -112,7 +112,7 @@ export function recordAfter(play: Play, base: LibraryItem | null): LibraryItem |
     state: {
       lastWatched: at,
       timeWatched: positionMs,
-      timeOffset: play.isFinale ? 0 : positionMs,
+      timeOffset: play.isFinale || (nowFlagged && !play.isSeries) ? 0 : positionMs,
       overallTimeWatched: prevOverall + (videoChanged ? prevTimeWatched : 0),
       timesWatched,
       flaggedWatched: nowFlagged ? 1 : effPrevFlagged,

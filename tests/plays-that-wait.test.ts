@@ -191,8 +191,10 @@ test("a film that was only looked into and is watched to its end counts, and is 
   assert.deepEqual([item.state.timesWatched, item.removed, item.temp], [1, false, true]);
 });
 
-test("a film that is played to its end meanwhile was watched once more", async () => {
-  const library = stremioLibrary(record(-60, { video_id: "tt1", flaggedWatched: 0 }));
+test("finishing a film offline counts once and clears its resume position", async () => {
+  const library = stremioLibrary(
+    record(-60, { video_id: "tt1", flaggedWatched: 0 }, { type: "movie" }),
+  );
   await away(library, () => {
     notePlay("made-up", play(0, film));
     notePlay("made-up", play(1, { ...film, ...over }));
@@ -201,11 +203,29 @@ test("a film that is played to its end meanwhile was watched once more", async (
   await flushWriteQueue();
   notePlay("made-up", play(3, { ...film, ...over }));
   await flushWriteQueue();
-  assert.deepEqual([inAccount(library).timesWatched, inAccount(library).flaggedWatched], [4, 1]);
+  const { timesWatched, flaggedWatched, timeOffset, timeWatched } = inAccount(library);
+  assert.deepEqual(
+    [timesWatched, flaggedWatched, timeOffset, timeWatched],
+    [4, 1, 0, over.positionMs],
+  );
 });
 
-test("so was one that begins once more after that", async () => {
-  const library = stremioLibrary(record(-60, { video_id: "tt1", flaggedWatched: 0 }));
+for (const [reason, change] of [
+  ["failed", { failed: true }],
+  ["much shorter", { durationMs: 1_500_000, positionMs: 1_450_000 }],
+] as const)
+  test(`a ${reason} play of a previously watched film keeps its place`, async () => {
+    const library = stremioLibrary(record(-60, { video_id: "tt1" }, { type: "movie" }));
+    const attempt = play(0, { ...film, ...over, ...change });
+    notePlay("made-up", attempt);
+    await flushTitle("made-up", "tt1", true);
+    assert.equal(inAccount(library).timeOffset, attempt.positionMs);
+  });
+
+test("a rewatch after finishing a film keeps its new position and watch count", async () => {
+  const library = stremioLibrary(
+    record(-60, { video_id: "tt1", flaggedWatched: 0 }, { type: "movie" }),
+  );
   await away(library, () => {
     notePlay("made-up", play(0, { ...film, ...over }));
     notePlay("made-up", play(1, film));
@@ -233,6 +253,13 @@ test("every episode of an evening without a connection counts", async () => {
     [timesWatched, overallTimeWatched, video_id],
     [6, 7_100_000 + 3 * over.positionMs + 600_000, "tt1:1:8"],
   );
+});
+
+test("a finished episode keeps its place for advancement to the next one", async () => {
+  const library = stremioLibrary(record(-60));
+  notePlay("made-up", play(0, over));
+  await flushTitle("made-up", "tt1", true);
+  assert.equal(inAccount(library).timeOffset, over.positionMs);
 });
 
 test("after the last episode there is no place to go on from", async () => {
