@@ -102,6 +102,8 @@ export type ControlContext = {
   mid: boolean;
   compact: boolean;
   tight: boolean;
+  /** Drawn in the phone's tools panel instead of on the bar. */
+  inPhoneTools?: boolean;
   active: boolean;
   isLiveChannel: boolean;
   showEpisodeNav: boolean;
@@ -141,6 +143,7 @@ export type ControlContext = {
   onMute: () => void;
   onVolume: (v: number) => void;
   onAudio: (id: string) => void;
+  onForgetAudio?: () => void;
   onSubtitle: (id: string | null) => void;
   onSubDelay: (sec: number) => void;
   onAudioDelay: (sec: number) => void;
@@ -375,6 +378,7 @@ export function renderControl(id: PlayerControlId, ctx: ControlContext): ReactNo
             capabilities={ctx.capabilities}
             style="slider"
             compact
+            detached={ctx.inPhoneTools}
           />
         );
       }
@@ -548,6 +552,7 @@ export function renderControl(id: PlayerControlId, ctx: ControlContext): ReactNo
           delaySec={ctx.snap.audioDelaySec}
           engine={ctx.engine}
           onSelect={ctx.onAudio}
+          onForget={ctx.onForgetAudio}
           onDelay={ctx.onAudioDelay}
           onOpenChange={ctx.setAudioMenuOpen}
           useOverlayPopup={ctx.useOverlayPopups}
@@ -587,6 +592,7 @@ export function renderControl(id: PlayerControlId, ctx: ControlContext): ReactNo
           onRate={ctx.onRate}
           sleep={ctx.sleep}
           onOpenChange={ctx.setSpeedMenuOpen}
+          metaId={ctx.meta?.id}
           iconUrl={iconUrl}
         />
       );

@@ -474,6 +474,8 @@ export type Settings = {
   localSubtitleFolder: string;
   localSubtitleToastPosition: ToastPosition;
   preferredAudioLangs: string[];
+  /** Remember a hand-picked audio track for later plays of the same title. */
+  rememberAudioTrack: boolean;
   subFontSize: number;
   subFontColor: string;
   subBorderColor: string;
@@ -623,7 +625,7 @@ export type Settings = {
   seekForwardStepLongSec: number;
   /** Seconds Save video clip keeps, counting back from the playhead. */
   clipLengthSec: number;
-  // Slow rate the Toggle slow speed hotkey switches to from normal speed.
+  // Slow rate the Toggle slow speed hotkey switches to from the current speed.
   halfSpeedRate: number;
   // How much the Speed down / Speed up hotkeys change the rate per press.
   speedDownStep: number;
@@ -806,6 +808,7 @@ export type Settings = {
   trayAlwaysOnTop: boolean;
   pauseMinimized: boolean;
   pauseUnfocused: boolean;
+  mediaKeysInBackground: boolean;
   cwSnapshotRetentionDays: number;
   cwSnapshotFullQuality: boolean;
   cwPreferEpisodeStill: boolean;

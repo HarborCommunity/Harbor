@@ -141,6 +141,7 @@ export type StremioRenderCtx = {
   onMute: () => void;
   onVolume: (v: number) => void;
   onAudio: (id: string) => void;
+  onForgetAudio?: () => void;
   onSubtitle: (id: string | null) => void;
   onSubDelay: (sec: number) => void;
   onAudioDelay: (sec: number) => void;
@@ -442,6 +443,7 @@ export function RenderedStremioControl({
           onRate={ctx.onRate}
           sleep={ctx.sleep}
           onOpenChange={ctx.setSpeedMenuOpen}
+          metaId={ctx.meta?.id}
         />
       );
     case "chapter-menu":
@@ -529,6 +531,7 @@ export function RenderedStremioControl({
           delaySec={ctx.snap.audioDelaySec}
           engine={ctx.engine}
           onSelect={ctx.onAudio}
+          onForget={ctx.onForgetAudio}
           onDelay={ctx.onAudioDelay}
           onOpenChange={ctx.setAudioMenuOpen}
           useOverlayPopup={ctx.useOverlayPopups}

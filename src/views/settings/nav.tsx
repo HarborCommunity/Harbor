@@ -2999,6 +2999,21 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     ],
   },
   {
+    label: "Remember the audio track I pick",
+    section: "language",
+    tab: "audio",
+    anchorTitle: "Choosing an audio track",
+    keywords: [
+      "remember audio track",
+      "save audio track",
+      "selected audio track",
+      "audio track per show",
+      "keep audio track",
+      "next episode audio",
+      "same audio track",
+    ],
+  },
+  {
     label: "Preferred languages",
     section: "subtitles",
     tab: "sources",
@@ -8073,6 +8088,13 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     tab: "system",
     anchorTitle: "Window behavior",
     keywords: ["pause on focus loss", "alt tab pause", "unfocused pause", "another window"],
+  },
+  {
+    label: "Media keys start a paused video in the background",
+    section: "advanced",
+    tab: "system",
+    anchorTitle: "Window behavior",
+    keywords: ["media keys", "play key", "keyboard media buttons", "background playback keys"],
   },
   {
     label: "Catch stremio:// install links inside Harbor",
