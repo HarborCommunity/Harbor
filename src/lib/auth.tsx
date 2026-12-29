@@ -190,6 +190,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  // Addresses can hold keys, so none stay noted while nobody is signed in to Stremio.
+  useEffect(() => {
+    if (!readPrimaryStremioSession()) recordStremioAddons([]);
+  }, []);
+
   const isNuvio = isNuvioProviderActive() || provider === "nuvio";
 
   useEffect(() => {

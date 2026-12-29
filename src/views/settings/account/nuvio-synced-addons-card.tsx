@@ -44,12 +44,10 @@ export function NuvioSyncedAddonsCard() {
       setNuvioAddons(mapped);
       setLastSynced(Date.now());
 
-      // Nuvio's list notes its own origins.
+      // Notes the origins of Nuvio's list, which waits for the server of each addon.
+      void fetchNuvioAddons();
       const stremioKey = resolveEffectiveStremioAuthKey(authKey);
-      const [answer] = await Promise.all([
-        stremioKey ? userAddons(stremioKey).catch(() => null) : null,
-        fetchNuvioAddons(),
-      ]);
+      const answer = stremioKey ? await userAddons(stremioKey).catch(() => null) : null;
       // Somebody else may be signed in by now, or nobody.
       if (answer && resolveEffectiveStremioAuthKey() === stremioKey) recordStremioAddons(answer);
     } catch {

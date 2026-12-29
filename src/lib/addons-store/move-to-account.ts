@@ -1,6 +1,6 @@
 import { fetchManifestAt, type InstalledAddon } from "@/lib/addon-store";
 import { getUserAddonsRaw, setUserAddonsRaw, type Addon } from "@/lib/addons";
-import { hostOf, pushBackup } from "./reorder";
+import { accountHere, hostOf, pushBackup } from "./reorder";
 
 export type MoveStep = "preparing" | "saving" | "verifying";
 
@@ -27,6 +27,7 @@ export async function moveDeviceAddonsToAccount(
   onStep?: (step: MoveStep) => void,
 ): Promise<MoveResult> {
   onStep?.("preparing");
+  const account = accountHere();
   const skipped: string[] = [];
   const prepared: Addon[] = [];
   await Promise.all(
@@ -51,7 +52,7 @@ export async function moveDeviceAddonsToAccount(
     additions.push(a);
   }
   if (additions.length === 0) return { ok: true, moved: 0, skipped };
-  pushBackup(cloud);
+  if (accountHere() === account) pushBackup(cloud);
   onStep?.("saving");
   const wrote = await setUserAddonsRaw(authKey, [...cloud, ...additions.map(asCollectionEntry)]);
   if (!wrote) return { ok: false, stage: "write", skipped };

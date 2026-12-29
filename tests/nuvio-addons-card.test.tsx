@@ -3,7 +3,16 @@ import test, { type TestContext } from "node:test";
 import { openHarbor } from "./helpers/harbor-page.tsx";
 import { act } from "./helpers/picker-dom.tsx";
 import { settle } from "./helpers/window-keys.tsx";
-import { addon, answersWith, hiccups, holds, inNuvio, url } from "./helpers/addon-accounts.ts";
+import {
+  addon,
+  answersWith,
+  hiccups,
+  holds,
+  inNuvio,
+  signedIn,
+  signedOut,
+  url,
+} from "./helpers/addon-accounts.ts";
 
 const { changeSession } = await import("@/lib/auth");
 const { recordNuvioAddons, recordStremioAddons, resolveAddonOrigin } =
@@ -52,6 +61,38 @@ for (const [name, [part, id, signOut]] of Object.entries(accounts))
     await settle();
     await settle();
     assert.deepEqual(origins(id), ["custom"]);
+  });
+
+test("that card is done although an add-on's server does not answer", async (t) => {
+  let server!: ReturnType<typeof holds>;
+  await opensCard(
+    t,
+    { stremio: [], nuvio: ["streams"] },
+    () => (server = holds("streams.example")),
+  );
+  const shown = says();
+  server.letGo();
+  await settle();
+  assert.match(shown, /1addon synced/);
+  assert.doesNotMatch(shown, /Syncing/);
+});
+
+const starts = {
+  "lets go of the addresses of a Stremio account that was left earlier": [signedOut, false],
+  "keeps the addresses of a Stremio account that is signed in": [signedIn, true],
+} as const;
+for (const [what, [who, stays]] of Object.entries(starts))
+  test(`Harbor ${what} as it opens`, async (t) => {
+    const noted = () => JSON.stringify({ ...localStorage }).includes(url("films"));
+    let before = false;
+    const page = await openHarbor(<p />, () => {
+      who();
+      recordStremioAddons([addon("films")]);
+      before = noted();
+    });
+    t.after(page.unmount);
+    assert.equal(before, true);
+    assert.equal(noted(), stays);
   });
 
 test("that card asks to connect once Nuvio is signed out of", async (t) => {
