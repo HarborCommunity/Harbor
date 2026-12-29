@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { discoverCastDevices } from "@/lib/cast";
+import { nameKey } from "@/lib/name-key";
 import { getPlaybackPosition, subscribePlaybackClock } from "@/lib/player/playback-clock";
 import { receiveDevice, releaseDevice } from "@/lib/devices/network";
 import { useSettings } from "@/lib/settings";
@@ -121,8 +122,6 @@ const LIBRARY_CAP = 60;
 
 type Dated = { item: RemoteLibraryItem; date: number };
 
-const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "");
-
 function parseTs(s?: string | null): number {
   if (!s) return 0;
   const n = Date.parse(s);
@@ -168,7 +167,7 @@ function mergeWatchlist(
       poster: i.poster,
       background: i.background,
     };
-    const key = `${i.type}:${norm(i.name ?? "")}`;
+    const key = `${i.type}:${nameKey(i.name ?? "")}`;
     const cur = byKey.get(key);
     if (!cur) byKey.set(key, { item, date: parseTs(i._mtime) });
     else if (!cur.item.id.startsWith("tt") && item.id.startsWith("tt"))
@@ -177,7 +176,7 @@ function mergeWatchlist(
   for (const t of trakt) {
     const m = traktItemToMeta(t);
     if (!m) continue;
-    const key = `${m.type}:${norm(m.name ?? "")}`;
+    const key = `${m.type}:${nameKey(m.name ?? "")}`;
     if (byKey.has(key)) continue;
     byKey.set(key, {
       item: { id: m.id, type: m.type, name: m.name, poster: m.poster, background: m.background },
@@ -186,7 +185,7 @@ function mergeWatchlist(
   }
   for (const e of local) {
     if (idExists(byKey, e.id)) continue;
-    const key = e.name ? `${e.type}:${norm(e.name)}` : `local:${e.id}`;
+    const key = e.name ? `${e.type}:${nameKey(e.name)}` : `local:${e.id}`;
     if (byKey.has(key)) continue;
     byKey.set(key, {
       item: { id: e.id, type: e.type, name: e.name || e.id, poster: e.poster },

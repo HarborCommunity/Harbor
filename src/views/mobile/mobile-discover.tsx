@@ -7,6 +7,7 @@ import { getStore } from "@/lib/discover/store";
 import { fetchCriticsPickList, selectDailyRows } from "@/lib/feed";
 import { buildFeatured, buildFeaturedFast } from "@/lib/feed/featured";
 import { ANCHOR_TRENDING } from "@/lib/feed/daily-rows-anchors";
+import { nameKey } from "@/lib/name-key";
 import { MobileRail, MobileRankRail } from "./mobile-rail";
 import { MobileDetail } from "./mobile-detail";
 import { MobileFeatured } from "./mobile-featured";
@@ -15,15 +16,11 @@ type Row = { id: string; title: string; metas: Meta[] };
 
 const ROW_CAP = 18;
 
-function nameKey(m: Meta): string {
-  return m.name ? m.name.toLowerCase().replace(/[^a-z0-9]+/g, "") : "";
-}
-
 function dedupeRows(rows: Row[], featured: Meta[]): Row[] {
   const seen = new Set<string>();
   for (const m of featured) {
     seen.add(m.id);
-    const nk = nameKey(m);
+    const nk = nameKey(m.name ?? "");
     if (nk) seen.add(nk);
   }
   const out: Row[] = [];
@@ -31,7 +28,7 @@ function dedupeRows(rows: Row[], featured: Meta[]): Row[] {
     const metas: Meta[] = [];
     for (const m of r.metas) {
       if (metas.length >= ROW_CAP) break;
-      const nk = nameKey(m);
+      const nk = nameKey(m.name ?? "");
       if (seen.has(m.id) || (nk && seen.has(nk))) continue;
       seen.add(m.id);
       if (nk) seen.add(nk);

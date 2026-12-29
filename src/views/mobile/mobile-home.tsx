@@ -6,6 +6,7 @@ import { displayRowTitle } from "@/views/home/customizable-rows";
 import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
 import { useHideAnimeMetas, useHideAnimeRows } from "@/lib/anime-hide";
+import { nameKey } from "@/lib/name-key";
 import { MobileHero } from "./mobile-hero";
 import { MobileCwRow, useMobileCw } from "./mobile-cw-row";
 import { MobileRail, MobileRankRail } from "./mobile-rail";
@@ -16,10 +17,10 @@ function dedupeMetas(metas: Meta[]): Meta[] {
   const seen = new Set<string>();
   const out: Meta[] = [];
   for (const m of metas) {
-    const nameKey = m.name ? m.name.toLowerCase().replace(/[^a-z0-9]+/g, "") : "";
-    if (seen.has(m.id) || (nameKey && seen.has(nameKey))) continue;
+    const name = nameKey(m.name ?? "");
+    if (seen.has(m.id) || (name && seen.has(name))) continue;
     seen.add(m.id);
-    if (nameKey) seen.add(nameKey);
+    if (name) seen.add(name);
     out.push(m);
   }
   return out;

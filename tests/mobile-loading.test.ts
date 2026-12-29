@@ -4,6 +4,7 @@ import * as jsx from "react/jsx-runtime";
 import { hookHarness, flushPromises } from "./helpers/hook-harness.ts";
 import { loadSource } from "./helpers/load-source.ts";
 import { downloadFailureMessage } from "../src/lib/download/download-failure.ts";
+import * as nameKey from "../src/lib/name-key.ts";
 import * as mobileSearchResults from "../src/views/mobile/mobile-search-results.ts";
 
 const translate = (key: string) => key;
@@ -147,6 +148,7 @@ test("Anime waits for the last shelf and AniList before offering retry", async (
       "@/lib/watchlist": {},
       "@/components/icons/imdb-icon": {},
       "@/lib/anilist/browse": { fetchAnilistTrendingAnime: () => trending.promise },
+      "@/lib/name-key": nameKey,
       "../anime/anime-rows": { SPECS: specs, EMPTY_ROW: { metas: [], ready: false } },
       "../anime/hero-build": { buildHeroSelection: () => ({ metas: [] }) },
       "./mobile-rail": {},

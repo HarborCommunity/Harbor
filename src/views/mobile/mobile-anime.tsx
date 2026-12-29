@@ -11,6 +11,7 @@ import { toggleWatchlist, useInWatchlist } from "@/lib/watchlist";
 import { ImdbIcon } from "@/components/icons/imdb-icon";
 import type { AnimeFilterOpts } from "@/lib/anime-filter";
 import { fetchAnilistTrendingAnime } from "@/lib/anilist/browse";
+import { nameKey } from "@/lib/name-key";
 import { SPECS, TOP_PICKS_KEY, EMPTY_ROW, type RowState } from "../anime/anime-rows";
 import { buildHeroSelection, resolveHeroSlides, type HeroBuilt } from "../anime/hero-build";
 import { MobileRail, MobileRankRail } from "./mobile-rail";
@@ -21,15 +22,11 @@ const REDUCED =
   typeof window !== "undefined" &&
   !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
-function nameKey(name?: string): string {
-  return name ? name.toLowerCase().replace(/[^a-z0-9]+/g, "") : "";
-}
-
 function dedupeMetas(metas: Meta[]): Meta[] {
   const seen = new Set<string>();
   const out: Meta[] = [];
   for (const m of metas) {
-    const k = nameKey(m.name);
+    const k = nameKey(m.name ?? "");
     if (seen.has(m.id) || (k && seen.has(k))) continue;
     seen.add(m.id);
     if (k) seen.add(k);
@@ -136,10 +133,10 @@ export function MobileAnime() {
     const top10 = dedupeMetas(rowsByKey[TOP_PICKS_KEY]?.metas ?? []);
     const trend = dedupeMetas(anilistTrending);
     const base = new Set<string>();
-    for (const m of hero.metas) base.add(nameKey(m.name));
-    for (const m of top10) base.add(nameKey(m.name));
+    for (const m of hero.metas) base.add(nameKey(m.name ?? ""));
+    for (const m of top10) base.add(nameKey(m.name ?? ""));
     const general = new Set(base);
-    for (const m of trend) general.add(nameKey(m.name));
+    for (const m of trend) general.add(nameKey(m.name ?? ""));
     const pools: Record<string, Set<string>> = {
       general,
       era: new Set(base),
@@ -153,7 +150,7 @@ export function MobileAnime() {
       const pool = pools[spec.pool ?? "general"];
       const metas: Meta[] = [];
       for (const m of dedupeMetas(row.metas)) {
-        const k = nameKey(m.name);
+        const k = nameKey(m.name ?? "");
         if (k && pool.has(k)) continue;
         if (k) pool.add(k);
         metas.push(m);

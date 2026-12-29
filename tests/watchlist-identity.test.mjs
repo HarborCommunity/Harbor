@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
+import * as nameKey from "../src/lib/name-key.ts";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
@@ -45,6 +46,7 @@ function load(path, mocks = {}, storage = undefined) {
 }
 
 const tab = load("src/views/library/watchlist-tab.tsx", {
+  "@/lib/name-key": nameKey,
   "@/lib/trakt/to-meta": load("src/lib/trakt/to-meta.ts"),
   "@/lib/stremio": { CW_FINISHED_RATIO: 0.9, libraryMetaType: (type) => type },
   "./shared": { parseTs: (value) => (value ? Date.parse(value) : null) },
@@ -345,4 +347,9 @@ test("a late Nuvio snapshot cannot clear the next account's watchlist membership
     globalThis.window = previousWindow;
     globalThis.document = previousDocument;
   }
+});
+
+test("two films of one year with names in another alphabet are two", () => {
+  const named = (n, title) => ({ ...trakt(n, `tt${n}`, 2024), title });
+  assert.equal(tab.mergeWatchlist([], [], [named(1, "Анора"), named(2, "Дюна")]).length, 2);
 });

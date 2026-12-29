@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 // @ts-expect-error Node test types are outside the browser tsconfig.
 import test from "node:test";
 import ts from "typescript";
+import * as nameKey from "../src/lib/name-key.ts";
 
 function load(file: string, mocks: Record<string, unknown>) {
   const code = ts.transpileModule(readFileSync(file, "utf8"), {
@@ -42,7 +43,7 @@ test("opening a second-season MAL entry uses its own AniList ID, not stale Kitsu
 });
 
 test("calendar anime entry opens without a trailing episode in its title", () => {
-  const api = load("src/views/calendar/utils.ts", {}) as {
+  const api = load("src/views/calendar/utils.ts", { "@/lib/name-key": nameKey }) as {
     calendarToMeta: (item: Record<string, unknown>) => { id: string; name: string };
     calendarEpisodeHint: (item: Record<string, unknown>) => { season: number; episode: number };
   };

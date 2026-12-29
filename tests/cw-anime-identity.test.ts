@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
+import * as nameKey from "../src/lib/name-key.ts";
 import "./_localstorage-stub.ts";
 import {
   recordAnimeCwId,
@@ -122,6 +123,7 @@ function loadIdentityHarness(
   overrides: Record<string, unknown> = {},
 ) {
   const mocks: Record<string, unknown> = {
+    "@/lib/name-key": nameKey,
     "@/lib/anime-cw-ids": {
       getAnimeCwId: () => null,
       getAnimeCanonicalId: () => null,
@@ -247,6 +249,7 @@ test("a native identity notifies once and not again after the cache expires", as
   let notifications = 0;
   const aliases = new Map<string, string>();
   const identity = loadIdentityHarness(undefined, {
+    "@/lib/name-key": nameKey,
     "@/lib/anime-cw-ids": {
       getAnimeCwId: (id: string) => aliases.get(id) ?? null,
       getAnimeCanonicalId: () => null,
@@ -361,6 +364,7 @@ test("Magic Repo Man CW resolves AniList/MAL identity without Kitsu and keeps bo
   const aliases = new Map<string, string>();
   let metadataCalls = 0;
   const identity = loadIdentityHarness(undefined, {
+    "@/lib/name-key": nameKey,
     "@/lib/anime-cw-ids": {
       getAnimeCwId: () => null,
       getAnimeCanonicalId: () => null,
@@ -381,13 +385,18 @@ test("Magic Repo Man CW resolves AniList/MAL identity without Kitsu and keeps bo
     },
   });
   const simkl = {
-    _id: "mal:62922", name: "Kashita Maryoku wa [Revo Barai] de Kyousei Choushuu",
-    type: "series", external: "simkl", state: { season: 1, episode: 7 },
+    _id: "mal:62922",
+    name: "Kashita Maryoku wa [Revo Barai] de Kyousei Choushuu",
+    type: "series",
+    external: "simkl",
+    state: { season: 1, episode: 7 },
   };
   const local = {
     _id: "anilist:202250",
     name: "Magic Repo Man: Dumped by My Party, I’ll Cash In With a Cute Support Fairy to Become the Strongest!",
-    type: "series", local: true, state: { season: 1, episode: 7 },
+    type: "series",
+    local: true,
+    state: { season: 1, episode: 7 },
   };
   assert.equal(identity.dedupeAnimeCw([simkl, local]).length, 2);
   await identity.warmCwAnimeIdentities([simkl, local]);
@@ -396,56 +405,78 @@ test("Magic Repo Man CW resolves AniList/MAL identity without Kitsu and keeps bo
   const merged = identity.dedupeAnimeCw([simkl, local]);
   assert.equal(merged.length, 1);
   assert.equal(merged[0]._id, "mal:62922");
-  assert.deepEqual(merged[0].cwMembers?.map((member) => member._id),
-    ["mal:62922", "anilist:202250"]);
+  assert.deepEqual(
+    merged[0].cwMembers?.map((member) => member._id),
+    ["mal:62922", "anilist:202250"],
+  );
 });
 
 test("Magic Repo Man IMDb/MAL identity merges only after exact episode proof, keeping playback priority", async () => {
   const nativeAliases = new Map<string, string>();
   const addon = {
-    id: "kitsu:50993", type: "series", name: "Kashita Maryoku",
-    videos: [{
-      id: "kitsu:50993:7", title: "Episode 7",
-      season: 1, episode: 7, imdb_id: "tt43650419",
-      imdbSeason: 1, imdbEpisode: 7,
-    }],
+    id: "kitsu:50993",
+    type: "series",
+    name: "Kashita Maryoku",
+    videos: [
+      {
+        id: "kitsu:50993:7",
+        title: "Episode 7",
+        season: 1,
+        episode: 7,
+        imdb_id: "tt43650419",
+        imdbSeason: 1,
+        imdbEpisode: 7,
+      },
+    ],
   };
   const identity = loadIdentityHarness(undefined, {
+    "@/lib/name-key": nameKey,
     "@/lib/anime-cw-ids": {
       getAnimeCwId: (id: string) => nativeAliases.get(id) ?? null,
       getAnimeCanonicalId: () => null,
       getAnilistMalAlias: () => null,
       recordAnilistMalAlias: () => {},
-      recordAnimeCwId: (id: string, kitsu: string) => { nativeAliases.set(id, kitsu); },
+      recordAnimeCwId: (id: string, kitsu: string) => {
+        nativeAliases.set(id, kitsu);
+      },
       notifyAnimeCwIds: () => {},
     },
     "@/lib/providers/anime-entry": {
       resolveAnimeEntry: async () => ({ kitsuId: 50993 }),
     },
     "@/lib/providers/anime-kitsu-addon": {
-      animeKitsuMeta: async (id: string) => id === "mal:62922" ? addon : null,
+      animeKitsuMeta: async (id: string) => (id === "mal:62922" ? addon : null),
     },
     "@/lib/anime-tracker-entry": {
       resolveTrackerAnimeEntry: async () => null,
     },
   });
   const simkl = {
-    _id: "mal:62922", type: "series", external: "simkl",
+    _id: "mal:62922",
+    type: "series",
+    external: "simkl",
     name: "Kashita Maryoku wa Revo Barai",
     state: { season: 1, episode: 7, lastWatched: "2026-11-13T12:00:00Z" },
   };
   const local = {
-    _id: "tt43650419", type: "series", isAnime: true,
+    _id: "tt43650419",
+    type: "series",
+    isAnime: true,
     name: "Magic Repo Man: Dumped by My Party",
     state: {
-      season: 1, episode: 7, video_id: "tt43650419:1:7",
+      season: 1,
+      episode: 7,
+      video_id: "tt43650419:1:7",
       lastWatched: "2026-11-14T12:00:00Z",
     },
   };
   assert.equal(identity.dedupeAnimeCw([simkl, local]).length, 2);
   await identity.warmCwAnimeIdentities([simkl, local]);
   assert.equal(identity.provenCwAnimeIdentity(local), "kitsu:50993");
-  for (const rows of [[simkl, local], [local, simkl]]) {
+  for (const rows of [
+    [simkl, local],
+    [local, simkl],
+  ]) {
     const merged = identity.dedupeAnimeCw(rows);
     assert.equal(merged.length, 1);
     assert.equal(merged[0]._id, "tt43650419", "most recently played entry wins");
@@ -467,12 +498,19 @@ test("IMDb/MAL bridge does not infer identities from titles or shared series IDs
     "@/lib/providers/anime-entry": { resolveAnimeEntry: async () => null },
     "@/lib/providers/anime-kitsu-addon": {
       animeKitsuMeta: async () => ({
-        id: "kitsu:50993", type: "series",
-        videos: [{
-          id: "kitsu:50993:7", title: "Episode 7",
-          season: 1, episode: 7,
-          imdb_id: "tt43650419", imdbSeason: 1, imdbEpisode: 7,
-        }],
+        id: "kitsu:50993",
+        type: "series",
+        videos: [
+          {
+            id: "kitsu:50993:7",
+            title: "Episode 7",
+            season: 1,
+            episode: 7,
+            imdb_id: "tt43650419",
+            imdbSeason: 1,
+            imdbEpisode: 7,
+          },
+        ],
       }),
     },
     "@/lib/anime-tracker-entry": { resolveTrackerAnimeEntry: async () => null },
@@ -484,7 +522,10 @@ test("IMDb/MAL bridge does not infer identities from titles or shared series IDs
     { _id: "tt12345678", state: { season: 1, episode: 7 } },
   ]) {
     const other = {
-      ...catalog, name: "Magic Repo Man", type: "series", isAnime: true,
+      ...catalog,
+      name: "Magic Repo Man",
+      type: "series",
+      isAnime: true,
     };
     await identity.warmCwAnimeIdentities([simkl, other]);
     assert.equal(identity.dedupeAnimeCw([simkl, other]).length, 2);
@@ -496,6 +537,7 @@ test("an AniList mapping cannot merge an unrelated MAL show", async () => {
   let calls = 0;
   const links = new Map<string, string>();
   const identity = loadIdentityHarness(undefined, {
+    "@/lib/name-key": nameKey,
     "@/lib/anime-cw-ids": {
       getAnimeCwId: () => null,
       getAnimeCanonicalId: () => null,
@@ -523,7 +565,10 @@ test("no extra AniList identity lookup when the corresponding MAL source is abse
   let calls = 0;
   const identity = loadIdentityHarness(undefined, {
     "@/lib/anilist/entry": {
-      anilistAnimeEntry: async () => { calls += 1; return null; },
+      anilistAnimeEntry: async () => {
+        calls += 1;
+        return null;
+      },
     },
   });
   await identity.warmCwAnimeIdentities([
@@ -535,6 +580,7 @@ test("no extra AniList identity lookup when the corresponding MAL source is abse
 test("Magic Repo Man honors the newer explicit playback timestamp across source languages", async () => {
   const aliases = new Map<string, string>();
   const identity = loadIdentityHarness(undefined, {
+    "@/lib/name-key": nameKey,
     "@/lib/anime-cw-ids": {
       getAnimeCwId: () => null,
       getAnimeCanonicalId: () => null,
@@ -550,22 +596,32 @@ test("Magic Repo Man honors the newer explicit playback timestamp across source 
     },
   });
   const simkl = {
-    _id: "mal:62922", name: "Kashita Maryoku wa Revo Barai",
-    type: "series", external: "simkl",
+    _id: "mal:62922",
+    name: "Kashita Maryoku wa Revo Barai",
+    type: "series",
+    external: "simkl",
     state: { season: 1, episode: 7, lastWatched: "2026-11-10T12:00:00Z" },
   };
   const local = {
-    _id: "anilist:202250", name: "Magic Repo Man",
-    type: "series", local: true,
+    _id: "anilist:202250",
+    name: "Magic Repo Man",
+    type: "series",
+    local: true,
     state: { season: 1, episode: 3, lastWatched: "2026-11-14T12:00:00Z" },
   };
   await identity.warmCwAnimeIdentities([simkl, local]);
   const localNewer = identity.dedupeAnimeCw([simkl, local]);
   assert.equal(localNewer.length, 1);
-  assert.equal(localNewer[0]._id, "anilist:202250", "newer local rewatch wins despite lower episode number");
+  assert.equal(
+    localNewer[0]._id,
+    "anilist:202250",
+    "newer local rewatch wins despite lower episode number",
+  );
   assert.equal(localNewer[0].state?.episode, 3);
-  assert.deepEqual(localNewer[0].cwMembers?.map((item) => item._id),
-    ["anilist:202250", "mal:62922"]);
+  assert.deepEqual(
+    localNewer[0].cwMembers?.map((item) => item._id),
+    ["anilist:202250", "mal:62922"],
+  );
   const simklNew = {
     ...simkl,
     state: { ...simkl.state, lastWatched: "2026-11-15T12:00:00Z" },
@@ -574,6 +630,8 @@ test("Magic Repo Man honors the newer explicit playback timestamp across source 
   assert.equal(simklNewer.length, 1);
   assert.equal(simklNewer[0]._id, "mal:62922", "newer Simkl playback wins despite being second");
   assert.equal(simklNewer[0].state?.episode, 7);
-  assert.deepEqual(simklNewer[0].cwMembers?.map((item) => item._id),
-    ["mal:62922", "anilist:202250"]);
+  assert.deepEqual(
+    simklNewer[0].cwMembers?.map((item) => item._id),
+    ["mal:62922", "anilist:202250"],
+  );
 });

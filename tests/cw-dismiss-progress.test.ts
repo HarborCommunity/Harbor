@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 // @ts-expect-error Node test types are intentionally outside the browser-only tsconfig.
 import test from "node:test";
 import ts from "typescript";
+import * as nameKey from "../src/lib/name-key.ts";
 import { dedupeCwItems } from "../src/lib/cw-dedupe";
 import { flattenCwSourceMembers } from "../src/lib/cw-members.ts";
 import {
@@ -40,6 +41,7 @@ function animeIdentityHelpers() {
   }).outputText;
   const aliases: Record<string, string> = { "mal:101": "kitsu:900", "anilist:202": "kitsu:900" };
   const mocks: Record<string, unknown> = {
+    "@/lib/name-key": nameKey,
     "@/lib/anime-cw-ids": {
       getAnimeCanonicalId: (id: string) => aliases[id] ?? null,
       getAnimeCwId: (id: string) => aliases[id] ?? null,

@@ -1,5 +1,6 @@
 import { lruSet } from "@/lib/cache";
 import { addonOnlyMetadata } from "@/lib/metadata-policy";
+import { nameKey } from "@/lib/name-key";
 import type { Meta } from "@/lib/cinemeta";
 import { adultContentHidden, isAdultText } from "@/lib/addons-store/adult-filter";
 import { armKitsuIds, catalogGet, catalogSet } from "./jikan-cache";
@@ -74,10 +75,7 @@ export function animeFranchiseKey(name: string): string {
 
 /** CW dedup key: collapses rows differing only by franchise suffix. */
 export function franchiseDedupKey(name: string): string {
-  return stripFranchiseSuffix(name)
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "")
-    .trim();
+  return nameKey(stripFranchiseSuffix(name));
 }
 
 function franchiseKey(a: JikanAnime): string {

@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 // @ts-expect-error Node test types are outside the browser tsconfig.
 import ts from "typescript";
+import * as nameKey from "../src/lib/name-key.ts";
 
 function harness({
   native = null,
@@ -29,6 +30,7 @@ function harness({
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
   }).outputText;
   const mocks: Record<string, any> = {
+    "@/lib/name-key": nameKey,
     "@/lib/anime-cw-ids": {
       getAnimeCanonicalId: (id: string) => animeIds.get(id) ?? null,
       getAnimeCwId: (id: string) => animeIds.get(id) ?? null,

@@ -1,3 +1,4 @@
+import { nameKey } from "@/lib/name-key";
 import { getEpgOverride } from "./epg-map";
 import { hasArabic, normalizeArabic } from "./rtl";
 import { epgOffsetHoursPref } from "./settings-bridge";
@@ -59,21 +60,20 @@ function nameIndexFor(epg: EpgIndex): Map<string, string> {
     for (const [tvgId, meta] of epg.channelMeta) {
       const name = meta.displayName;
       if (!name) continue;
-      const key = nameKey(name);
+      const key = channelKey(name);
       if (key && !map.has(key)) map.set(key, tvgId);
     }
   }
   for (const tvgId of epg.byChannel.keys()) {
-    const key = nameKey(tvgId);
+    const key = channelKey(tvgId);
     if (key && !map.has(key)) map.set(key, tvgId);
   }
   nameIndexCache.set(epg, map);
   return map;
 }
 
-function nameKey(s: string): string {
-  if (hasArabic(s)) return normalizeArabic(s).replace(/\s+/g, "");
-  return s.toLowerCase().replace(/[^a-z0-9]/g, "");
+function channelKey(s: string): string {
+  return hasArabic(s) ? normalizeArabic(s).replace(/\s+/g, "") : nameKey(s);
 }
 
 function shiftHours(channel: IptvChannel, global = epgOffsetHoursPref()): number {
@@ -149,7 +149,7 @@ function nameFallback(
   epg: EpgIndex,
   shift: number,
 ): EpgProgram[] | undefined {
-  const key = nameKey(channel.name);
+  const key = channelKey(channel.name);
   if (!key || key.length < 3) return undefined;
   const tvgId = nameIndexFor(epg).get(key);
   if (!tvgId) return undefined;

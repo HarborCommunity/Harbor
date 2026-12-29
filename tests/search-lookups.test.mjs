@@ -6,6 +6,7 @@ import { JSDOM } from "jsdom";
 import * as React from "react";
 import { createRoot } from "react-dom/client";
 import ts from "typescript";
+import * as nameKey from "../src/lib/name-key.ts";
 import * as topMatch from "../src/lib/search-top-match.ts";
 
 const require = createRequire(import.meta.url);
@@ -177,6 +178,7 @@ async function mountSearch(
       "@/lib/platform": { isWebOsTv: () => tv, isTvBuild: () => tv },
       "@/lib/yield-to-browser": { yieldToBrowser },
       "@/lib/manga/api": { searchManga: source("manga") },
+      "@/lib/name-key": nameKey,
       "@/lib/metadata-addons": { orderedMetadataAddons: (addons) => addons },
       "@/lib/metadata-sources": { addonKeyFromSource: () => null },
       "@/lib/music/catalog": { searchTyped: source("music") },

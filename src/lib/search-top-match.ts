@@ -3,30 +3,8 @@ import type { Meta } from "./cinemeta";
 import type { AnimeHit, SearchPerson, SearchResults } from "./search";
 import { addonConfigurationKey } from "./addon-configuration-key";
 import { metadataAddonKey, orderedMetadataAddons } from "./metadata-addons";
-import { foldArabic, hasArabic, stripDiacritics } from "./music/search-normalize";
+import { titleKey } from "./name-key";
 import { normalizeSearchQuery } from "./search-query";
-
-// Compare titles without punctuation: "Bleach: Thousand-Year Blood War" and
-// "Bleach Thousand Year Blood War" are the same result. Accents and Arabic vowel marks are often
-// left out when typing. Other marks stay, since in Hindi, Thai or Japanese they make another letter.
-export function titleKey(value: string): string {
-  // Most titles are plain, and a TV compares all of them again with every answer.
-  if (/^[ -~]*$/.test(value))
-    return (
-      value
-        .toLowerCase()
-        .replace(/['`]/g, "")
-        .replace(/[^a-z0-9]+/g, " ")
-        .trim() || value.trim()
-    );
-  const plain = value.normalize("NFKC").toLowerCase();
-  const letters = stripDiacritics(hasArabic(plain) ? foldArabic(plain) : plain)
-    .replace(/['’‘`]/g, "")
-    .normalize("NFC")
-    .replace(/[^\p{L}\p{N}\p{M}]+/gu, " ")
-    .trim();
-  return letters || value.trim();
-}
 
 export function sameSearchTitle(name: string | null | undefined, query: string): boolean {
   if (!name) return false;

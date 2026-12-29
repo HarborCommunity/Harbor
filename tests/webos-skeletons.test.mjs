@@ -4,6 +4,7 @@ import * as jsx from "react/jsx-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
 import { JSDOM } from "jsdom";
 import { SkeletonStrip } from "../src/components/skeleton-strip";
+import * as nameKey from "../src/lib/name-key.ts";
 import { loadModule, readSource } from "../scripts/benchmark-discover.mjs";
 import { initialAnimeRows } from "../src/views/anime/load-anime-rows";
 
@@ -15,6 +16,7 @@ test("Anime probes use the live provider policy and the same keys as fetching ea
   const jikan = loadModule(readSource("src/lib/providers/jikan.ts"), {
     "@/lib/cache": {},
     "@/lib/metadata-policy": { addonOnlyMetadata: () => addonOnly },
+    "@/lib/name-key": nameKey,
     "@/lib/addons-store/adult-filter": { adultContentHidden: () => hidden },
     "./jikan-cache": {
       catalogGet: (key) => {
