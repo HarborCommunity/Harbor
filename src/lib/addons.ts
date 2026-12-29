@@ -1,4 +1,5 @@
 import { addonBaseUrl, addonResourceUrl } from "@/lib/addon-url";
+import { closeGaps } from "@/lib/close-gaps";
 import {
   addonIssueKey,
   readAddonJson,
@@ -140,7 +141,7 @@ export function addonAccepts(addon: Addon, resource: string, type: string, id: s
   const resources = m.resources ?? [];
   const specific = resources.filter(
     (r): r is { name: string; types?: string[]; idPrefixes?: string[] } =>
-      typeof r === "object" && r?.name === resource,
+      typeof r === "object" && r.name === resource,
   );
   if (specific.length > 0) {
     return specific.some((r) => {
@@ -281,7 +282,8 @@ export async function getUserAddonsRaw(authKey: string): Promise<Addon[] | null>
     update: false,
   });
   if (!result || !Array.isArray(result.addons)) return null;
-  return result.addons;
+  // A gap in what one add-on can do, and nobody's sources came.
+  return closeGaps(result.addons);
 }
 
 export async function setUserAddonsRaw(authKey: string, addons: Addon[]): Promise<boolean> {
@@ -727,8 +729,8 @@ export async function loadAddonCatalogPage(
   // Add-ons answer 404 for a page past the end.
   if (failure) return { metas: [], failed: failure !== "http:404" };
   try {
-    const { metas = [] } = data as { metas?: (Meta | null)[] };
-    const whole = metas.filter((m): m is Meta => !!m?.id);
+    const { metas: sent } = data as { metas?: (Meta | null)[] | null };
+    const whole = (sent ?? []).filter((m): m is Meta => !!m?.id);
     return { metas: whole.filter(adultMetaVisible), failed: false };
   } catch {
     return { metas: [], failed: true };

@@ -449,7 +449,7 @@ function streamTypesAcceptingId(addon: Addon, id: string): string[] {
   const resources = m.resources ?? [];
   const streamResources = resources.filter(
     (r): r is { name: string; types?: string[]; idPrefixes?: string[] } =>
-      typeof r === "object" && r?.name === "stream",
+      typeof r === "object" && r.name === "stream",
   );
   const out = new Set<string>();
   if (streamResources.length > 0) {
@@ -473,7 +473,7 @@ function addonAcceptsId(addon: Addon, type: string, id: string): boolean {
   const resources = m.resources ?? [];
   const streamResources = resources.filter(
     (r): r is { name: string; types?: string[]; idPrefixes?: string[] } =>
-      typeof r === "object" && r?.name === "stream",
+      typeof r === "object" && r.name === "stream",
   );
   if (streamResources.length > 0) {
     return streamResources.some((r) => {

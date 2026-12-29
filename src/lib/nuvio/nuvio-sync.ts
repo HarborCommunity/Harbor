@@ -12,6 +12,7 @@ import {
   nuvioFetch,
   saveNuvioState,
 } from "./nuvio-client";
+import { closeGaps } from "@/lib/close-gaps";
 import { flushNuvioLibraryMutations, nuvioLibraryWaits } from "./nuvio-library";
 import type { NuvioAddonItem, NuvioWatchProgress, NuvioWatchedItem } from "./nuvio-types";
 import { reconcileNuvioWatchedFlags, setWatchedFlag } from "@/lib/watched-flag";
@@ -3084,7 +3085,8 @@ function getCachedNuvioManifest(url: string): Addon["manifest"] | null {
       typeof localStorage !== "undefined"
         ? localStorage.getItem(`${NUVIO_MANIFEST_CACHE_PREFIX}${url}`)
         : null;
-    return raw ? JSON.parse(raw) : null;
+    // Kept by an older Harbor, it can still have a gap.
+    return raw ? closeGaps(JSON.parse(raw)) : null;
   } catch {
     return null;
   }

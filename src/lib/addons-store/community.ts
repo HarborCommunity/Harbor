@@ -1,5 +1,6 @@
 import { safeFetch as fetch } from "@/lib/safe-fetch";
 import type { Addon } from "@/lib/addons";
+import { closeGaps } from "@/lib/close-gaps";
 
 const STREMIO_DIRECTORIES = [
   "https://v3-cinemeta.strem.io/addon_catalog/all/community.json",
@@ -10,7 +11,7 @@ const STREMIO_FLAT_DIRECTORY = "https://api.strem.io/addonsofficialcollection.js
 
 /** The add-ons that somebody sent, without an entry that is none. */
 const listOf = (sent: unknown): Addon[] =>
-  Array.isArray(sent) ? sent.filter((addon) => addon?.manifest?.id) : [];
+  Array.isArray(sent) ? closeGaps(sent).filter((addon) => addon.manifest?.id) : [];
 
 async function fetchAddonCatalog(url: string): Promise<Addon[]> {
   try {
@@ -55,7 +56,7 @@ export async function fetchManifest(transportUrl: string): Promise<Addon["manife
   try {
     const res = await fetch(transportUrl, { headers: { Accept: "application/json" } });
     if (!res.ok) return null;
-    return (await res.json()) as Addon["manifest"];
+    return closeGaps(await res.json()) as Addon["manifest"];
   } catch {
     return null;
   }

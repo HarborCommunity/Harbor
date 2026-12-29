@@ -66,7 +66,7 @@ function idPriority(id: string): number {
 function declaresSubtitles(addon: Addon): boolean {
   const resources = addon.manifest?.resources ?? [];
   return resources.some((r) =>
-    typeof r === "string" ? r === "subtitles" : r?.name === "subtitles",
+    typeof r === "string" ? r === "subtitles" : r.name === "subtitles",
   );
 }
 

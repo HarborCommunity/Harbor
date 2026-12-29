@@ -1,9 +1,7 @@
 import { categorizeAddon, isAdultAddon, type ResolvedAddon } from "./store";
 
 function resources(r: ResolvedAddon): string[] {
-  return (r.manifest?.resources ?? [])
-    .map((x) => (typeof x === "string" ? x : x?.name))
-    .filter((name): name is string => !!name);
+  return (r.manifest?.resources ?? []).map((x) => (typeof x === "string" ? x : x.name));
 }
 
 function normName(name: string | undefined): string {

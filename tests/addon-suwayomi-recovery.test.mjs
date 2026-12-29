@@ -1,5 +1,6 @@
 import * as adultFilter from "../src/lib/addons-store/adult-filter.ts";
 import * as addonUrl from "../src/lib/addon-url.ts";
+import * as closeGaps from "../src/lib/close-gaps.ts";
 import * as issues from "../src/lib/addon-issues.ts";
 import { streamKey } from "../src/lib/streams/identity.ts";
 import assert from "node:assert/strict";
@@ -18,6 +19,7 @@ function load(file, dependencies, globals = {}) {
   new Function("require", "module", "exports", ...Object.keys(globals), compiled)(
     (id) => {
       if (id === "@/lib/addon-url") return addonUrl;
+      if (id === "@/lib/close-gaps") return closeGaps;
       if (id === "@/lib/addon-issues") return issues;
       if (id.endsWith("/addons-store/adult-filter")) return adultFilter;
       assert.ok(id in dependencies, `Unexpected dependency ${id}`);

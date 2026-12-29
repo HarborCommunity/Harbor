@@ -153,6 +153,7 @@ async function mountSearch(
             isAdultInstallation: () => false,
           },
           "./i18n/translate": { t: (text) => text },
+          "@/lib/close-gaps": load("src/lib/close-gaps.ts", {}),
           "@/lib/safe-fetch": {},
           "@/lib/local-network": {},
           "./auth": {},

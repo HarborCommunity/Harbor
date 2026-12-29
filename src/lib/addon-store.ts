@@ -1,4 +1,5 @@
 import { adultContentHidden, isAdultInstallation } from "./addons-store/adult-filter";
+import { closeGaps } from "@/lib/close-gaps";
 import { t } from "./i18n/translate";
 import { safeFetch as fetch, safeFetchLocal } from "@/lib/safe-fetch";
 import { isLocalNetworkUrl } from "@/lib/local-network";
@@ -282,7 +283,7 @@ export function loadInstalled(): InstalledAddon[] {
   const raw = localStorage.getItem(storeKey("installed"));
   if (!raw) return [];
   try {
-    return JSON.parse(raw) as InstalledAddon[];
+    return closeGaps(JSON.parse(raw)) as InstalledAddon[];
   } catch {
     return [];
   }
@@ -465,7 +466,7 @@ function validateManifest(
   if (typeof obj.name !== "string" || obj.name.length === 0)
     return { ok: false, error: "Manifest is missing a `name`." };
   if (obj.catalogs != null) obj.catalogs = manifestCatalogs(obj.catalogs);
-  return { ok: true, manifest: obj as Addon["manifest"] };
+  return { ok: true, manifest: closeGaps(obj) as Addon["manifest"] };
 }
 
 const pendingManifests = new Map<string, Promise<Addon["manifest"]>>();
