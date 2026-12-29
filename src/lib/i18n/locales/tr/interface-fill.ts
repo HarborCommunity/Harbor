@@ -365,6 +365,10 @@ export default {
   "` or Esc to close": "Kapatmak için ` veya Esc",
   "Download preparation timed out. Choose another source.":
     "İndirme hazırlığı zaman aşımına uğradı. Başka bir kaynak seçin.",
+  "This entry only opens the page of a title. Choose another source.":
+    "Bu öğe yalnızca bir yapımın sayfasını açar. Başka bir kaynak seçin.",
+  "This source opens a website and cannot be played here. Choose another source.":
+    "Bu kaynak bir web sitesi açtığı için burada oynatılamaz. Başka bir kaynak seçin.",
   "This source opens a website and cannot be downloaded. Choose another source.":
     "Bu kaynak bir web sitesi açtığı için indirilemez. Başka bir kaynak seçin.",
   "This torrent is already playing. Choose another source to avoid interrupting playback.":
@@ -391,6 +395,10 @@ export default {
   "Turn off pre-download notifications": "Önceden indirme bildirimlerini kapat",
   "Turn on pre-download notifications": "Önceden indirme bildirimlerini aç",
   "Toggle off and on to retry": "Yeniden denemek için kapatıp açın",
+  "Tell me when an episode is ready?": "Bir bölüm hazır olduğunda haber verilsin mi?",
+  "New episodes ready to watch: {count}": "İzlenmeye hazır yeni bölümler: {count}",
+  "Could not be downloaded: {episodes}": "İndirilemedi: {episodes}",
+  "{episode} is ready to watch": "{episode} izlenmeye hazır",
   "Download completed": "İndirme tamamlandı",
   "Download queued · {pct}%": "İndirme kuyruğa alındı · %{pct}",
   "Searching in the background": "Arka planda aranıyor",
@@ -1996,6 +2004,8 @@ export default {
     "Spotify parça, albüm, sanatçı veya oynatma listesi bağlantısı yapıştırın. Oynatma önizlemelerle sınırlı olabilir.",
   "Check the link and try again.": "Bağlantıyı kontrol edip tekrar deneyin.",
   "Load player": "Oynatıcıyı yükle",
+  "Open this link on your phone or computer.":
+    "Bu bağlantıyı telefonunuzda veya bilgisayarınızda açın.",
   "Could not open link.": "Bağlantı açılamadı.",
   "music.habit.onRepeat": "Tekrar tekrar",
   "music.habit.onRepeat.subtitle": "Dönüp dolaşıp dinlediğiniz sanatçılar",
@@ -2453,8 +2463,13 @@ export default {
   "Caps how many score chips a poster shows. Extras drop off the end of the chip. You have {n} turned on.":
     "Posterde gösterilecek puan etiketi sayısını sınırlar. Sona sığmayanlar gösterilmez. Şu anda {n} etiket etkin.",
   "Saturation and brightness": "Doygunluk ve parlaklık",
-  "How the buttons map in each context. Xbox glyphs are listed first, PlayStation second. The layout is fixed and cannot be changed.":
-    "Her durumda düğmelerin işlevleri. Önce Xbox, ardından PlayStation simgeleri gösterilir. Düğme düzeni sabittir ve değiştirilemez.",
+  "What each button does. A connected controller shows its own buttons, otherwise Xbox comes first and PlayStation second.":
+    "Her düğmenin işlevi. Bağlı kontrolcü kendi düğmelerini gösterir, yoksa önce Xbox, sonra PlayStation gelir.",
+  "Confirm button": "Onay düğmesi",
+  "The button that selects. The other one goes back. Automatic picks A on the right for Nintendo controllers and the bottom button for all others.":
+    "Seçim yapan düğme. Diğeri geri gider. Otomatik, Nintendo kontrolcülerinde sağdaki A'yı, diğerlerinin hepsinde alttaki düğmeyi kullanır.",
+  "Jump to the top bar": "Üst çubuğa git",
+  "Play or pause, hold to speed up": "Oynat veya duraklat, hızlandırmak için basılı tut",
   "Press Esc to stop.": "Durdurmak için Esc tuşuna basın.",
   "On the pad, hold {button} to stop.": "Durdurmak için kumandada {button} düğmesini basılı tutun.",
   "Show cursor": "İmleci göster",

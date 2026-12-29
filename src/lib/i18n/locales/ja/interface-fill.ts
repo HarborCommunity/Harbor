@@ -370,6 +370,10 @@ export default {
   "` or Esc to close": "`またはEscで閉じる",
   "Download preparation timed out. Choose another source.":
     "ダウンロードの準備がタイムアウトしました。別のソースを選択してください。",
+  "This entry only opens the page of a title. Choose another source.":
+    "この項目は作品のページを開くだけです。別のソースを選んでください。",
+  "This source opens a website and cannot be played here. Choose another source.":
+    "このソースはウェブサイトを開くため、ここでは再生できません。別のソースを選択してください。",
   "This source opens a website and cannot be downloaded. Choose another source.":
     "このソースはウェブサイトを開くためダウンロードできません。別のソースを選択してください。",
   "This torrent is already playing. Choose another source to avoid interrupting playback.":
@@ -400,6 +404,10 @@ export default {
   "Turn off pre-download notifications": "先行ダウンロードの通知をオフにする",
   "Turn on pre-download notifications": "先行ダウンロードの通知をオンにする",
   "Toggle off and on to retry": "一度オフにしてからオンにすると再試行できます",
+  "Tell me when an episode is ready?": "エピソードの準備ができたら知らせますか？",
+  "New episodes ready to watch: {count}": "視聴できる新しいエピソード: {count}",
+  "Could not be downloaded: {episodes}": "ダウンロードできませんでした: {episodes}",
+  "{episode} is ready to watch": "{episode} を視聴できます",
   "Download completed": "ダウンロード完了",
   "Download queued · {pct}%": "ダウンロード待ち · {pct}%",
   "Searching in the background": "バックグラウンドで検索中",
@@ -1891,6 +1899,8 @@ export default {
     "Spotifyの曲、アルバム、アーティスト、プレイリストのリンクを貼り付けてください。試聴のみの場合があります。",
   "Check the link and try again.": "リンクを確認してもう一度お試しください。",
   "Load player": "プレーヤーを読み込む",
+  "Open this link on your phone or computer.":
+    "このリンクはスマートフォンかパソコンで開いてください。",
   "Could not open link.": "リンクを開けませんでした。",
   "music.habit.onRepeat": "何度も聴いている曲",
   "music.habit.onRepeat.subtitle": "ついまた聴きたくなるアーティスト",
@@ -2348,8 +2358,13 @@ export default {
   "Caps how many score chips a poster shows. Extras drop off the end of the chip. You have {n} turned on.":
     "ポスターに表示する評価バッジの数を制限します。上限を超えた分は末尾から非表示になります。現在{n}件が有効です。",
   "Saturation and brightness": "彩度と明るさ",
-  "How the buttons map in each context. Xbox glyphs are listed first, PlayStation second. The layout is fixed and cannot be changed.":
-    "場面ごとのボタンの割り当てです。Xbox、PlayStationの順にボタン記号を表示します。配置は固定で変更できません。",
+  "What each button does. A connected controller shows its own buttons, otherwise Xbox comes first and PlayStation second.":
+    "各ボタンの役割です。接続中のコントローラーがあればそのボタンを表示し、なければ Xbox、PlayStation の順に表示します。",
+  "Confirm button": "決定ボタン",
+  "The button that selects. The other one goes back. Automatic picks A on the right for Nintendo controllers and the bottom button for all others.":
+    "選択に使うボタンです。もう一方は戻るになります。自動では、Nintendo のコントローラーは右側の A、それ以外は下のボタンになります。",
+  "Jump to the top bar": "上部バーへ移動",
+  "Play or pause, hold to speed up": "再生または一時停止、長押しで早送り再生",
   "Press Esc to stop.": "Escで停止します。",
   "On the pad, hold {button} to stop.": "コントローラーでは{button}を長押しして停止します。",
   "Show cursor": "カーソルを表示",

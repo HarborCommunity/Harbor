@@ -364,6 +364,10 @@ export default {
   "` or Esc to close": "Nhấn ` hoặc Esc để đóng",
   "Download preparation timed out. Choose another source.":
     "Đã hết thời gian chờ chuẩn bị tải xuống. Hãy chọn nguồn khác.",
+  "This entry only opens the page of a title. Choose another source.":
+    "Mục này chỉ mở trang của một tựa phim. Hãy chọn nguồn khác.",
+  "This source opens a website and cannot be played here. Choose another source.":
+    "Nguồn này mở một trang web và không thể phát ở đây. Hãy chọn nguồn khác.",
   "This source opens a website and cannot be downloaded. Choose another source.":
     "Nguồn này mở một trang web và không hỗ trợ tải xuống. Hãy chọn nguồn khác.",
   "This torrent is already playing. Choose another source to avoid interrupting playback.":
@@ -391,6 +395,10 @@ export default {
   "Turn off pre-download notifications": "Tắt thông báo tải trước",
   "Turn on pre-download notifications": "Bật thông báo tải trước",
   "Toggle off and on to retry": "Tắt rồi bật lại để thử lại",
+  "Tell me when an episode is ready?": "Báo cho bạn khi có tập sẵn sàng?",
+  "New episodes ready to watch: {count}": "Tập mới sẵn sàng để xem: {count}",
+  "Could not be downloaded: {episodes}": "Không thể tải xuống: {episodes}",
+  "{episode} is ready to watch": "{episode} đã sẵn sàng để xem",
   "Download completed": "Đã tải xuống xong",
   "Download queued · {pct}%": "Đang chờ tải xuống · {pct}%",
   "Searching in the background": "Đang tìm trong nền",
@@ -2004,6 +2012,7 @@ export default {
     "Dán liên kết bài hát, album, nghệ sĩ hoặc danh sách phát Spotify. Có thể bạn chỉ nghe được đoạn nghe thử.",
   "Check the link and try again.": "Kiểm tra liên kết rồi thử lại.",
   "Load player": "Tải trình phát",
+  "Open this link on your phone or computer.": "Hãy mở liên kết này trên điện thoại hoặc máy tính.",
   "Could not open link.": "Không thể mở liên kết.",
   "music.habit.onRepeat": "Nghe đi nghe lại",
   "music.habit.onRepeat.subtitle": "Những nghệ sĩ bạn thường nghe lại",
@@ -2458,8 +2467,13 @@ export default {
   "Caps how many score chips a poster shows. Extras drop off the end of the chip. You have {n} turned on.":
     "Giới hạn số nhãn điểm trên mỗi áp phích. Các nhãn thừa ở cuối sẽ bị ẩn. Bạn đang bật {n} nhãn.",
   "Saturation and brightness": "Độ bão hòa và độ sáng",
-  "How the buttons map in each context. Xbox glyphs are listed first, PlayStation second. The layout is fixed and cannot be changed.":
-    "Chức năng của từng nút trong mỗi ngữ cảnh. Biểu tượng Xbox đứng trước, PlayStation đứng sau. Bố cục cố định, không thể thay đổi.",
+  "What each button does. A connected controller shows its own buttons, otherwise Xbox comes first and PlayStation second.":
+    "Chức năng của từng nút. Tay cầm đang kết nối hiển thị nút của chính nó, nếu không thì Xbox trước rồi đến PlayStation.",
+  "Confirm button": "Nút xác nhận",
+  "The button that selects. The other one goes back. Automatic picks A on the right for Nintendo controllers and the bottom button for all others.":
+    "Nút dùng để chọn. Nút còn lại để quay lại. Tự động dùng nút A bên phải trên tay cầm Nintendo và nút dưới trên mọi tay cầm khác.",
+  "Jump to the top bar": "Chuyển đến thanh trên cùng",
+  "Play or pause, hold to speed up": "Phát hoặc tạm dừng, giữ để tăng tốc",
   "Press Esc to stop.": "Nhấn Esc để dừng.",
   "On the pad, hold {button} to stop.": "Trên tay cầm, nhấn giữ {button} để dừng.",
   "Show cursor": "Hiện con trỏ",

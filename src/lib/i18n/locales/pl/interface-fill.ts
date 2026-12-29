@@ -372,6 +372,10 @@ export default {
   "` or Esc to close": "Naciśnij ` lub Esc, aby zamknąć",
   "Download preparation timed out. Choose another source.":
     "Przekroczono czas przygotowania pobierania. Wybierz inne źródło.",
+  "This entry only opens the page of a title. Choose another source.":
+    "Ten wpis otwiera tylko stronę tytułu. Wybierz inne źródło.",
+  "This source opens a website and cannot be played here. Choose another source.":
+    "To źródło otwiera stronę internetową i nie można go tutaj odtworzyć. Wybierz inne źródło.",
   "This source opens a website and cannot be downloaded. Choose another source.":
     "To źródło otwiera stronę internetową i nie umożliwia pobierania. Wybierz inne źródło.",
   "This torrent is already playing. Choose another source to avoid interrupting playback.":
@@ -405,6 +409,10 @@ export default {
   "Turn off pre-download notifications": "Wyłącz powiadomienia o pobieraniu z wyprzedzeniem",
   "Turn on pre-download notifications": "Włącz powiadomienia o pobieraniu z wyprzedzeniem",
   "Toggle off and on to retry": "Wyłącz i włącz ponownie, aby spróbować jeszcze raz",
+  "Tell me when an episode is ready?": "Powiadomić, gdy odcinek będzie gotowy?",
+  "New episodes ready to watch: {count}": "Nowe odcinki gotowe do obejrzenia: {count}",
+  "Could not be downloaded: {episodes}": "Nie udało się pobrać: {episodes}",
+  "{episode} is ready to watch": "{episode} jest gotowy do obejrzenia",
   "Download completed": "Pobieranie zakończone",
   "Download queued · {pct}%": "Pobieranie w kolejce · {pct}%",
   "Searching in the background": "Wyszukiwanie w tle",
@@ -2029,6 +2037,7 @@ export default {
     "Wklej link do utworu, albumu, wykonawcy lub playlisty w Spotify. Odtwarzanie może być ograniczone do fragmentów.",
   "Check the link and try again.": "Sprawdź link i spróbuj ponownie.",
   "Load player": "Wczytaj odtwarzacz",
+  "Open this link on your phone or computer.": "Otwórz ten link na telefonie lub komputerze.",
   "Could not open link.": "Nie udało się otworzyć linku.",
   "music.habit.onRepeat": "W kółko",
   "music.habit.onRepeat.subtitle": "Wykonawcy, do których wciąż wracasz",
@@ -2491,8 +2500,13 @@ export default {
   "Caps how many score chips a poster shows. Extras drop off the end of the chip. You have {n} turned on.":
     "Ogranicza liczbę oznaczeń ocen na plakacie. Nadmiarowe oceny z końca listy są pomijane. Włączone oceny: {n}.",
   "Saturation and brightness": "Nasycenie i jasność",
-  "How the buttons map in each context. Xbox glyphs are listed first, PlayStation second. The layout is fixed and cannot be changed.":
-    "Przypisanie przycisków w różnych sytuacjach. Najpierw podano symbole Xbox, a następnie PlayStation. Układ jest stały i nie można go zmienić.",
+  "What each button does. A connected controller shows its own buttons, otherwise Xbox comes first and PlayStation second.":
+    "Co robi każdy przycisk. Podłączony kontroler pokazuje własne przyciski, w przeciwnym razie najpierw Xbox, potem PlayStation.",
+  "Confirm button": "Przycisk zatwierdzania",
+  "The button that selects. The other one goes back. Automatic picks A on the right for Nintendo controllers and the bottom button for all others.":
+    "Przycisk, który wybiera. Drugi cofa. Tryb automatyczny używa A po prawej na kontrolerach Nintendo i dolnego przycisku na wszystkich innych.",
+  "Jump to the top bar": "Przejdź do górnego paska",
+  "Play or pause, hold to speed up": "Odtwórz lub wstrzymaj, przytrzymaj, aby przyspieszyć",
   "Press Esc to stop.": "Naciśnij Esc, aby zatrzymać.",
   "On the pad, hold {button} to stop.": "Na kontrolerze przytrzymaj {button}, aby zatrzymać.",
   "Show cursor": "Pokaż kursor",

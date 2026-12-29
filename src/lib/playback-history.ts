@@ -90,6 +90,8 @@ export type PlaybackContinuation = {
   target?: { metaId: string; season?: number; episode?: number };
   actor: PlaybackActor;
   restart?: boolean;
+  /** When the source session was last observed, so a newer hand pick can win. */
+  playedAt?: number;
   audioTrack?: PlaybackAudioChoice;
   subtitle?: PlaybackSubtitleChoice;
   subDelaySec?: number;
@@ -629,6 +631,7 @@ function persistableActualPlayback(value: ActualPlayback): ActualPlayback | unde
         "lang",
         "title",
         "codec",
+        "codecTag",
         "channels",
         "channelCount",
       ])
@@ -636,7 +639,7 @@ function persistableActualPlayback(value: ActualPlayback): ActualPlayback | unde
   const audioValid =
     audio &&
     typeof audio.id === "string" &&
-    (["lang", "title", "codec", "channels"] as const).every(
+    (["lang", "title", "codec", "codecTag", "channels"] as const).every(
       (key) => audio[key] === undefined || typeof audio[key] === "string",
     ) &&
     (audio.channelCount === undefined || typeof audio.channelCount === "number");
@@ -729,6 +732,22 @@ export function readActualPlaybackForTarget(
 ): ActualPlayback | null {
   const actor = capturePlaybackActor();
   return selectedActualState(readAll()[entryKey(metaId, season, episode)], actor).actual ?? null;
+}
+
+/** Latest observed playback of any episode of this title for the active profile/actor. */
+export function latestActualPlaybackForMeta(metaId: string): ActualPlayback | null {
+  const identity = persistablePlaybackIdentity(metaId);
+  if (!identity) return null;
+  const actor = capturePlaybackActor();
+  const now = Date.now();
+  let latest: ActualPlayback | null = null;
+  for (const entry of Object.values(readAll())) {
+    const actual = selectedActualState(entry, actor).actual;
+    if (!actual || now - actual.playedAt > TTL_MS) continue;
+    if (persistablePlaybackIdentity(actual.src.meta.id) !== identity) continue;
+    if (!latest || actual.playedAt > latest.playedAt) latest = actual;
+  }
+  return latest;
 }
 
 export function playbackSourceKey(
