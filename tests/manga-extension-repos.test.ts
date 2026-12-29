@@ -37,7 +37,7 @@ async function translated(keys: string[]) {
   }
 }
 
-const saved = { name: "Mine", indexUrl: "https://saved.test/manga/index.pb", isLegacy: false };
+const saved = { name: "Mine", indexUrl: "https://saved.test/manga/index.pb" };
 
 async function openPanel(repo = saved, failure?: string) {
   const added: string[] = [];
@@ -47,6 +47,7 @@ async function openPanel(repo = saved, failure?: string) {
     {
       "react/jsx-runtime": { jsx: element, jsxs: element },
       "lucide-react": { Library: "Library", Loader2: "Loader2", Plus: "Plus", Trash2: "Trash2" },
+      "@/lib/bidi": { bidiIsolate: (text: string) => text },
       "@/lib/i18n": { useT: () => (key: string) => `t:${key}` },
       "@/components/hover-tooltip": { HoverTooltip: "HoverTooltip" },
       "../shared": { CARD: "card", INPUT: "input" },

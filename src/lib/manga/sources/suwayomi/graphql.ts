@@ -312,7 +312,7 @@ export async function gqlExtensions(client: SuwayomiClient): Promise<SuwayomiExt
     });
   let res = await ask("storeIndexUrl");
   // An older server knows the repository of an extension by another name and refuses the whole question.
-  if (res && res.data == null) res = await ask("repo");
+  if (JSON.stringify(res?.errors ?? "").includes("FieldUndefined")) res = await ask("repo");
   const data = res?.data;
   if (data == null) throw new Error("suwayomi_graphql_error");
   const nodes = data?.extensions?.nodes;
@@ -367,21 +367,17 @@ export function gqlUpdateExtension(client: SuwayomiClient, pkgName: string): Pro
   return updateExtension(client, pkgName, "update");
 }
 
-export type ExtensionRepo = { name: string; indexUrl: string; isLegacy: boolean };
+export type ExtensionRepo = { name: string; indexUrl: string };
 
 export async function gqlListExtensionRepos(client: SuwayomiClient): Promise<ExtensionRepo[]> {
-  const data = await gqlMutation(
-    client,
-    `query { extensionStores { nodes { name indexUrl isLegacy } } }`,
-  );
+  const data = await gqlMutation(client, `query { extensionStores { nodes { name indexUrl } } }`);
   const nodes = data?.extensionStores?.nodes;
   if (!Array.isArray(nodes)) throw new Error("suwayomi_repos_unavailable");
   return nodes
     .filter((n: any) => n?.indexUrl)
     .map((n: any) => ({
-      name: String(n.name ?? ""),
+      name: String(n.name ?? "").trim(),
       indexUrl: String(n.indexUrl),
-      isLegacy: !!n.isLegacy,
     }));
 }
 

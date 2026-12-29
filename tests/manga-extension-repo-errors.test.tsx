@@ -29,6 +29,8 @@ type Server = {
   refuses?: "removeExtensionStore" | "extensionStores" | "fetchExtensions";
   /** Leaves this one empty without saying why. */
   leavesOut?: "removeExtensionStore" | "extensionStores" | "extensions";
+  /** Fails over its extensions for a reason of its own. */
+  breaks?: boolean;
   /** What stands before the server lets nobody at its newer interface. */
   closed?: boolean;
   /** Sends what was asked for beside the error. */
@@ -56,7 +58,7 @@ const asked = (query: string) =>
   /aboutServer|\w+ExtensionStore|fetchExtensions|extensionStores|extensions/.exec(query)?.[0];
 
 const extensionsOf = (server: Server) =>
-  [...server.stores, ...(server.left ?? [])].flatMap((repo) =>
+  [...new Set([...server.stores, ...(server.left ?? [])])].flatMap((repo) =>
     Array.from({ length: server.brings?.[repo] ?? 1 }, (_, i) => {
       const name = `${repo}#${i}`;
       const installed = i < (server.installs?.[repo] ?? Infinity);
@@ -76,6 +78,8 @@ function answer(server: Server, query: string, url: string): unknown {
     const data = server.half ? take(server, field, url).data : { [field!]: null };
     return { data, errors: [{ message: "No" }] };
   }
+  if (field === "extensions" && server.breaks)
+    return { data: null, errors: [{ message: "Internal error" }] };
   const unknown = { repo: "storeIndexUrl", storeIndexUrl: "repo" }[server.calls ?? ""];
   if (field === "extensions" && unknown && new RegExp(`\\b${unknown}\\b`).test(query))
     return { errors: [{ message: `Validation error (FieldUndefined@[${unknown}])` }] };
@@ -596,6 +600,9 @@ test("another login does not keep what was said to the one before", async (t) =>
 test("a corrected password brings the repositories back", async (t) => {
   const page = await openPage(t, { "a.test": { stores: [one], password: "new" } });
   assert.match((await complaint(page)).textContent!, /^Wrong username or password/);
+  const said = document.body.textContent!;
+  assert.equal(said.split("Wrong username or password").length, 3, "the extensions say it too");
+  assert.ok(!said.includes("Could not reach this server"));
   assert.deepEqual(page.repos(), []);
   await page.add(two);
   assert.match((await complaint(page)).textContent!, /^Wrong username or password/, "said once");
@@ -639,11 +646,13 @@ const removeButton = (address: string) =>
 const rowOf = (address: string) =>
   removeButton(address)!.parentElement!.parentElement!.textContent!;
 const notice = () => document.querySelector('[role="status"]');
+/** A text without the marks that keep a name apart from the words around it. */
+const plain = (text: string) => text.replace(/[\u2068\u2069]/g, "");
 /** What a screen reader adds to the name of a button. */
 const describes = (button: Element) =>
   (button.getAttribute("aria-describedby") ?? "")
     .split(" ")
-    .map((id) => document.getElementById(id)?.textContent ?? "")
+    .map((id) => plain(document.getElementById(id)?.textContent ?? ""))
     .join(" ");
 
 test("each repository says how many extensions it has and how many are installed", async (t) => {
@@ -688,7 +697,7 @@ test("a removal is offered to be undone although the list could not be read agai
 
 test("the keyboard stays in the panel after a removal and after it was undone", async (t) => {
   const page = await openPage(t, { "a.test": { stores: [one, two] } });
-  removeButton(one)!.focus();
+  await act(() => removeButton(one)!.focus());
   await page.remove(one);
   const undo = notice()!.querySelector("button")!;
   assert.ok(document.activeElement === undo, "the next key can undo it");
@@ -705,6 +714,8 @@ test("the only repository can be put back without losing the keyboard's place", 
   const held = document.activeElement!;
   assert.ok(held !== document.body && held.contains(removeButton(one)));
   assert.ok(held.contains(page.field()), "it is there also while no repository is listed");
+  assert.match(held.className, /focus-visible:outline-2/, "one sees where the keyboard is");
+  assert.doesNotMatch(held.className, /outline-none/);
 });
 
 test("an offer to undo takes the keyboard only once", async (t) => {
@@ -717,12 +728,26 @@ test("an offer to undo takes the keyboard only once", async (t) => {
 });
 
 test("a name in another script does not mix with the words around it", async (t) => {
-  await openPage(t, { "a.test": { stores: [one] } });
+  const page = await openPage(t, { "a.test": { stores: [one] } });
   const row = removeButton(one)!.parentElement!.parentElement!;
   assert.deepEqual(
     [...row.querySelectorAll("bdi")].map((part) => part.textContent),
     [one, "one.test"],
   );
+  await page.remove(one);
+  assert.ok(notice()!.textContent!.includes(`Removed \u2068${one}\u2069.`));
+});
+
+test("a server that fails over its extensions is asked for them once", async (t) => {
+  const page = await openPage(t, { "a.test": { stores: [one], newer: true, breaks: true } });
+  assert.equal(page.fields.filter((asks) => asks === "a.test extensions").length, 1);
+  assert.match(document.body.textContent!, /Could not reach this server/);
+});
+
+test("a repository whose name is only spaces goes by its host", async (t) => {
+  await openPage(t, { "a.test": { stores: [one], names: { [one]: "   " } } });
+  assert.ok(removeButton("one.test"));
+  assert.match(rowOf("one.test"), /^one\.test1 extension/, "the host is shown once");
 });
 
 for (const calls of ["storeIndexUrl", "repo"] as const)
@@ -836,7 +861,7 @@ test("a removal whose answer got lost can be undone once the list shows it", asy
   const page = await openPage(t, { "a.test": server });
   await page.remove(one);
   assert.deepEqual(page.repos(), [two]);
-  assert.match(notice()?.textContent ?? "", new RegExp(`Removed ${one}`));
+  assert.match(plain(notice()?.textContent ?? ""), new RegExp(`Removed ${one}`));
   assert.ok(notice()!.contains(document.activeElement), "the next key can undo it");
   await page.press(notice()!.querySelector("button")!);
   assert.deepEqual([...page.repos()].sort(), [one, two]);
@@ -880,7 +905,7 @@ test("a removed repository can be put back", async (t) => {
   server.left = [one];
   await page.remove(one);
   assert.deepEqual(page.repos(), [two]);
-  assert.ok(notice()!.textContent!.includes(`Removed ${one}.`));
+  assert.ok(plain(notice()!.textContent!).includes(`Removed ${one}.`));
   assert.match(notice()!.textContent!, /2 installed extensions/);
   server.left = [];
   await page.press(notice()!.querySelector("button")!);

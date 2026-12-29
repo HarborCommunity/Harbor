@@ -216,6 +216,8 @@ test("addresses with a login stay out: of channels, of manga servers and of down
     { id: "b", name: "Open", baseUrl: "http://open.example" },
     { id: "c", name: "Spaced", baseUrl: "http://anna:let-me-in now@spaced.example" },
     { id: "d", name: "Named", baseUrl: "http://anna b:let-me-in@named.example" },
+    { id: "e", name: "Loud", baseUrl: "HTTP://anna:let-me-in@loud.example" },
+    { id: "f", name: "Deep", baseUrl: "http://anna:let-me-in@deep.example/my manga" },
   ];
   localStorage.setItem("harbor.manga.sources.v1", JSON.stringify(manga));
   const languages = manga.map((source) => `harbor.manga.langfilter.v1:${source.baseUrl}`);

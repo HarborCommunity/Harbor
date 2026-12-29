@@ -9,6 +9,7 @@ import {
   type ServerConfig,
   type SuwayomiExtension,
 } from "@/lib/manga/sources/suwayomi/provider";
+import { bidiIsolate } from "@/lib/bidi";
 import { useT } from "@/lib/i18n";
 import { HoverTooltip } from "@/components/hover-tooltip";
 import { CARD, INPUT } from "../shared";
@@ -205,7 +206,7 @@ export function ExtensionRepos({
       role="group"
       aria-label={t("Extension repositories")}
       tabIndex={-1}
-      className={`flex flex-col gap-3 px-5 py-4 outline-none ${CARD}`}
+      className={`flex flex-col gap-3 px-5 py-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${CARD}`}
     >
       <div className="flex items-center gap-2 text-ink-muted">
         <Library size={16} />
@@ -291,7 +292,7 @@ export function ExtensionRepos({
         <div role="status" className="flex items-center gap-3 text-[13px] text-ink-muted">
           <span id={`${id}-removed`} className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="break-words">
-              {t("Removed {name}.", { name: repoName(removed.repo) })}
+              {t("Removed {name}.", { name: bidiIsolate(repoName(removed.repo)) })}
             </span>
             {left > 0 && <span>{affected(left)}</span>}
           </span>

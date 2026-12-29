@@ -197,9 +197,14 @@ export async function sourceSearch(
 
 export async function listExtensions(config: ServerConfig): Promise<SuwayomiExtension[]> {
   const client = configClient(config);
-  return withTransportFallback(client, (transport) =>
-    transport === "rest" ? restExtensions(client) : gqlExtensions(client),
-  );
+  try {
+    return await withTransportFallback(client, (transport) =>
+      transport === "rest" ? restExtensions(client) : gqlExtensions(client),
+    );
+  } catch (err) {
+    const { reason } = await classifyFailure(client);
+    throw reason === "auth" ? new Error("suwayomi_auth") : err;
+  }
 }
 
 async function mutateExtension(

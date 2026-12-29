@@ -350,8 +350,8 @@ type Stored = Record<string, unknown>;
 
 /** A whole address with a login in it. Subsonic and Plex have their own names for theirs. */
 const isLoginUrl = (text: string) =>
-  // Only the login may have spaces in it.
-  /^[a-z][a-z0-9+.-]*:\/\/(?:[^/?#:]*:[^/?#]*@)?\S+$/i.test(text) &&
+  // With a login in front it is an address whatever follows, otherwise a space makes it a text.
+  /^[a-z][a-z0-9+.-]*:\/\/(?:[^/?#:]*:[^/?#]*@.+|\S+)$/i.test(text) &&
   (isSecretUrl(text) || /\/rest\/[^?]*\?(?:.*&)?u=/i.test(text) || /[?&]x-plex-token=/i.test(text));
 
 /** RPDB has the key in the path. The poster that Harbor shows without RPDB takes its place. */
@@ -431,7 +431,7 @@ function leaveSignInsOut(data: Record<string, string>, chosen: Set<BackupSection
     const section = sectionOf(key);
     const warned = BACKUP_SECTIONS.find((one) => one.key === section)?.warning;
     if (warned || (section === "iptv" && chosen.has("iptvCredentials"))) continue;
-    const address = /https?:\/\/.*/.exec(key)?.[0] ?? "";
+    const address = /https?:\/\/.*/i.exec(key)?.[0] ?? "";
     if (isLoginUrl(text) || isLoginUrl(address)) delete data[key];
     else if (text.includes("://") && /^\s*[[{]/.test(text)) rewrite(data, key, withoutLoginUrls);
   }
