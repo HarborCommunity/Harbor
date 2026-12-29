@@ -32,21 +32,33 @@ const movieAssetsInflight = new Map<string, Promise<RawImages | null>>();
 
 registerCache("tmdb:movieAssets", () => movieAssetsCache.size);
 
+function imagePath(metaId: string) {
+  const match = metaId.match(/^tmdb:(movie|tv):(\d+)$/);
+  return match && `${match[1]}/${match[2]}/images`;
+}
+
+/** TMDB filters by language on the server. The picker ranks languages after loading all posters. */
+export async function fetchPosterChoices(key: string, metaId: string) {
+  const path = imagePath(metaId);
+  if (!path || !key) return null;
+  const images = await get<RawImages>(key, path, {}, { skipDefaultLanguage: true });
+  return images ? (images.posters ?? []) : null;
+}
+
 export async function fetchMovieAssets(
   key: string,
   metaId: string,
   originalLang?: string | null,
 ): Promise<RawImages | null> {
   if (!key) return null;
-  const match = metaId.match(/^tmdb:(movie|tv):(\d+)$/);
-  if (!match) return null;
+  const path = imagePath(metaId);
+  if (!path) return null;
   const cacheKey = `${metaId}|${originalLang ?? ""}|${imageLangParam(originalLang)}`;
   const cached = movieAssetsCache.get(cacheKey);
   if (cached) return cached;
   const inflight = movieAssetsInflight.get(cacheKey);
   if (inflight) return inflight;
-  const [, kind, id] = match;
-  const p = get<RawImages>(key, `${kind}/${id}/images`, {
+  const p = get<RawImages>(key, path, {
     include_image_language: imageLangParam(originalLang),
   }).then((data) => {
     movieAssetsInflight.delete(cacheKey);
@@ -124,12 +136,11 @@ registerCache("tmdb:defaultPoster", () => defaultPosterCache.size);
 
 export async function tmdbDefaultPoster(key: string, metaId: string): Promise<string | undefined> {
   if (!key) return undefined;
-  const match = metaId.match(/^tmdb:(movie|tv):(\d+)$/);
-  if (!match) return undefined;
+  const path = imagePath(metaId);
+  if (!path) return undefined;
   const cached = defaultPosterCache.get(metaId);
   if (cached !== undefined) return cached ?? undefined;
-  const [, kind, id] = match;
-  const data = await get<RawImages>(key, `${kind}/${id}/images`, {
+  const data = await get<RawImages>(key, path, {
     include_image_language: "en,null",
   }).catch(() => null);
   if (!data) return undefined;

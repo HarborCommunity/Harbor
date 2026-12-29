@@ -126,13 +126,14 @@ export async function get<T>(
   key: string,
   path: string,
   params: Record<string, string> = {},
-  options: { searchTopMatch?: boolean; signal?: AbortSignal } = {},
+  options: { searchTopMatch?: boolean; signal?: AbortSignal; skipDefaultLanguage?: boolean } = {},
 ): Promise<T | null> {
   if (!key) return null;
   const url = new URL(`${TMDB}/${path}`);
   url.searchParams.set("api_key", key);
   const lang = effectiveTmdbLanguage();
-  if (lang && !params.language) url.searchParams.set("language", lang);
+  if (lang && !params.language && !options.skipDefaultLanguage)
+    url.searchParams.set("language", lang);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
   url.searchParams.sort();
   const target = url.toString();

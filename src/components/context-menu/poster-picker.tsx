@@ -7,7 +7,7 @@ import { useSettings } from "@/lib/settings";
 import { clearTitlePoster, setTitlePoster, useTitlePoster } from "@/lib/title-poster";
 import { imageLangRanker } from "@/lib/providers/tmdb/tmdb-image-lang";
 import { IMG } from "@/lib/providers/tmdb/tmdb-client";
-import { fetchMovieAssets } from "@/lib/providers/tmdb/tmdb-images";
+import { fetchPosterChoices } from "@/lib/providers/tmdb/tmdb-images";
 import { ModalShell, useModalExit } from "../modal-shell";
 
 async function posterUrls(meta: Meta, key: string, signal: AbortSignal) {
@@ -20,11 +20,11 @@ async function posterUrls(meta: Meta, key: string, signal: AbortSignal) {
     if (navigator.onLine === false) throw new Error("Offline");
     return [];
   }
-  const images = await fetchMovieAssets(key, source.id, source.language);
+  const posters = await fetchPosterChoices(key, source.id);
   signal.throwIfAborted();
-  if (!images) throw new Error("Poster request failed");
+  if (!posters) throw new Error("Poster request failed");
   const rank = imageLangRanker(source.language);
-  return (images.posters ?? [])
+  return posters
     .filter((p) => p.file_path)
     .sort(
       (a, b) =>
