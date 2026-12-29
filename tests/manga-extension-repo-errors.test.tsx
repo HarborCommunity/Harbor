@@ -19,8 +19,12 @@ type Server = {
   brings?: Record<string, number>;
   /** How many of them are installed, by the repository's address. All when it is not listed. */
   installs?: Record<string, number>;
+  /** How many of them the server already calls obsolete, by the repository's address. */
+  stale?: Record<string, number>;
   /** Repositories that are gone while their installed extensions are still there. */
   left?: string[];
+  /** What became of single extensions since, by their name. */
+  since?: Record<string, { repo?: string; installed?: boolean; isInstalled?: boolean }>;
   password?: string;
   refuses?: "removeExtensionStore" | "extensionStores" | "fetchExtensions";
   /** Leaves this one empty without saying why. */
@@ -56,8 +60,12 @@ const extensionsOf = (server: Server) =>
     Array.from({ length: server.brings?.[repo] ?? 1 }, (_, i) => {
       const name = `${repo}#${i}`;
       const installed = i < (server.installs?.[repo] ?? Infinity);
-      return { pkgName: name, name, repo, isInstalled: installed, installed };
-    }).filter((extension) => extension.installed || server.stores.includes(repo)),
+      const obsolete = i < (server.stale?.[repo] ?? 0) || !server.stores.includes(repo);
+      const state = { isInstalled: installed, installed, isObsolete: obsolete, obsolete };
+      return { pkgName: name, name, repo, ...state };
+    })
+      .filter((extension) => extension.installed || server.stores.includes(repo))
+      .map((extension) => ({ ...extension, ...server.since?.[extension.name] })),
   );
 
 /** Answers like Suwayomi, which refuses with an empty field beside the error and HTTP 200. */
@@ -741,6 +749,59 @@ test("only what no other repository brings is said to get no more updates", asyn
   server.brings = { [one]: 2 };
   await page.remove(one);
   assert.match(notice()!.textContent!, /2 installed extensions/);
+});
+
+test("an extension that gets no updates already is not said to lose them", async (t) => {
+  const brings = { [one]: 5, [two]: 2 };
+  const stale = { [one]: 1, [two]: 2 };
+  const server: Server = { stores: [one, two], brings, installs: { [one]: 3 }, stale };
+  const page = await openPage(t, { "a.test": server });
+  assert.match(rowOf(one), /5 extensions · 3 installed/);
+  assert.match(describes(removeButton(one)!), /^2 installed extensions/);
+  assert.match(rowOf(two), /2 extensions · 2 installed/);
+  assert.equal(removeButton(two)!.getAttribute("aria-describedby"), null);
+  server.left = [one, two];
+  await page.remove(one);
+  assert.match(notice()!.textContent!, /\.2 installed extensions/);
+  await page.remove(two);
+  assert.doesNotMatch(notice()!.textContent!, /installed/);
+});
+
+test("a removal counts what is left also when the extensions were not known before it", async (t) => {
+  const server: Server = { stores: [one], brings: { [one]: 3 }, leavesOut: "extensions" };
+  const page = await openPage(t, { "a.test": server });
+  assert.doesNotMatch(rowOf(one), /installed/);
+  server.leavesOut = undefined;
+  server.left = [one];
+  await page.remove(one);
+  assert.match(notice()!.textContent!, /3 installed extensions/);
+});
+
+test("a removal stops counting what was uninstalled or came to another repository", async (t) => {
+  const server: Server = { stores: [one, two], brings: { [one]: 3 } };
+  const page = await openPage(t, { "a.test": server });
+  server.left = [one];
+  await page.remove(one);
+  assert.match(notice()!.textContent!, /3 installed extensions/);
+  const refresh = document.querySelector('button[aria-label="Refresh extensions"]')!;
+  server.since = { [`${one}#0`]: { installed: false, isInstalled: false } };
+  await page.press(refresh);
+  assert.match(notice()!.textContent!, /2 installed extensions/);
+  server.since[`${one}#1`] = { repo: two };
+  await page.press(refresh);
+  assert.match(notice()!.textContent!, /1 installed extension/);
+});
+
+test("a repository put back is not called one that brings nothing new", async (t) => {
+  const server: Server = { stores: [one], brings: { [one]: 0 } };
+  const page = await openPage(t, { "a.test": server });
+  await page.remove(one);
+  await page.press(notice()!.querySelector("button")!);
+  assert.deepEqual([page.repos(), page.alerts().length], [[one], 0]);
+  await page.remove(one);
+  server.refuses = "fetchExtensions";
+  await page.press(notice()!.querySelector("button")!);
+  assert.match((await complaint(page)).textContent!, /could not be read/);
 });
 
 test("a repository that came back and was removed elsewhere is not offered", async (t) => {

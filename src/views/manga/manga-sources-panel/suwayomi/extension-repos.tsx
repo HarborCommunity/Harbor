@@ -28,6 +28,9 @@ const repoName = (repo: ExtensionRepo) => repo.name || repoHost(repo.indexUrl);
 
 const said = (e: unknown) => (e instanceof Error ? e.message : "");
 
+/** A repository taken away and the installed extensions that got updates until then, if they were known. */
+type Removal = { repo: ExtensionRepo; updated?: Set<string> };
+
 export function ExtensionRepos({
   config,
   extensions,
@@ -45,21 +48,22 @@ export function ExtensionRepos({
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [removed, setRemoved] = useState<ExtensionRepo | null>(null);
+  const [removed, setRemoved] = useState<Removal | null>(null);
   const busyRef = useRef(false);
   const undoRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const buttonGone = useRef(false);
   /** A removal that failed, though perhaps only its answer got lost. */
-  const doubtful = useRef<ExtensionRepo | null>(null);
+  const doubtful = useRef<Removal | null>(null);
   const id = useId();
   const counts = useMemo(() => {
-    const byRepo = new Map<string, { all: number; installed: number }>();
-    for (const { repo, installed } of extensions) {
+    const byRepo = new Map<string, { all: number; installed: number; updated: Set<string> }>();
+    for (const { repo, installed, obsolete, pkgName } of extensions) {
       if (!repo) continue;
-      const count = byRepo.get(repo) ?? { all: 0, installed: 0 };
+      const count = byRepo.get(repo) ?? { all: 0, installed: 0, updated: new Set() };
       count.all++;
       if (installed) count.installed++;
+      if (installed && !obsolete) count.updated.add(pkgName);
       byRepo.set(repo, count);
     }
     return byRepo;
@@ -79,8 +83,8 @@ export function ExtensionRepos({
     listExtensionRepos(config)
       .then((list) => {
         if (cancelled) return;
-        const lists = (repo: ExtensionRepo | null) =>
-          list.some((r) => r.indexUrl === repo?.indexUrl);
+        const lists = (removal: Removal | null) =>
+          list.some((r) => r.indexUrl === removal?.repo.indexUrl);
         const gone = lists(doubtful.current) ? null : doubtful.current;
         doubtful.current = null;
         if (gone) buttonGone.current = true;
@@ -147,23 +151,26 @@ export function ExtensionRepos({
     );
   };
 
-  const remove = (repo: ExtensionRepo) =>
-    change(
+  const remove = (repo: ExtensionRepo) => {
+    const removal = { repo, updated: counts.get(repo.indexUrl)?.updated };
+    return change(
       async () => {
         await removeExtensionRepo(config, repo.indexUrl).catch((e) => {
-          doubtful.current = repo;
+          doubtful.current = removal;
           throw e;
         });
         setRepos((now) => now.filter((r) => r.indexUrl !== repo.indexUrl));
-        setRemoved(repo);
+        setRemoved(removal);
         buttonGone.current = true;
       },
       () => t("Couldn't remove. Try again."),
     );
+  };
 
   const restore = (indexUrl: string) =>
     adding(
-      () => restoreExtensionRepo(config, indexUrl),
+      // It may have brought nothing before either, so only extensions that could not be read count.
+      async () => ((await restoreExtensionRepo(config, indexUrl)) === null ? null : true),
       () => {
         setRemoved(null);
         buttonGone.current = true;
@@ -183,7 +190,12 @@ export function ExtensionRepos({
   const affected = (installed: number) =>
     t("{n} installed extensions may get no more updates.", { n: installed });
   // An extension still names the repository taken away when no other one brings it.
-  const left = (removed && counts.get(removed.indexUrl)?.installed) ?? 0;
+  const left = extensions.filter(
+    (e) =>
+      e.installed &&
+      e.repo === removed?.repo.indexUrl &&
+      (removed?.updated?.has(e.pkgName) ?? true),
+  ).length;
 
   if (!supported) return null;
 
@@ -224,7 +236,8 @@ export function ExtensionRepos({
       {repos.length > 0 && (
         <div className="flex flex-col gap-1.5">
           {repos.map((r, i) => {
-            const { all, installed } = counts.get(r.indexUrl) ?? { all: 0, installed: 0 };
+            const { all = 0, installed = 0, updated } = counts.get(r.indexUrl) ?? {};
+            const losing = updated?.size ?? 0;
             return (
               <div
                 key={r.indexUrl}
@@ -246,14 +259,14 @@ export function ExtensionRepos({
                     </span>
                   )}
                 </span>
-                {installed > 0 && (
+                {losing > 0 && (
                   <span id={`${id}-${i}`} hidden>
-                    {affected(installed)}
+                    {affected(losing)}
                   </span>
                 )}
                 <HoverTooltip
-                  label={affected(installed)}
-                  disabled={installed === 0}
+                  label={affected(losing)}
+                  disabled={losing === 0}
                   align="end"
                   className="shrink-0"
                 >
@@ -262,7 +275,7 @@ export function ExtensionRepos({
                     onClick={() => void remove(r)}
                     disabled={busy}
                     aria-label={t("Remove {name}", { name: repoName(r) })}
-                    aria-describedby={installed > 0 ? `${id}-${i}` : undefined}
+                    aria-describedby={losing > 0 ? `${id}-${i}` : undefined}
                     className="grid h-9 w-9 place-items-center rounded-lg bg-raised text-ink-subtle ring-1 ring-edge-soft transition-all hover:text-danger active:scale-95 disabled:opacity-50 motion-reduce:active:scale-100"
                   >
                     <Trash2 size={16} strokeWidth={2} />
@@ -277,14 +290,16 @@ export function ExtensionRepos({
       {removed && (
         <div role="status" className="flex items-center gap-3 text-[13px] text-ink-muted">
           <span id={`${id}-removed`} className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="break-words">{t("Removed {name}.", { name: repoName(removed) })}</span>
+            <span className="break-words">
+              {t("Removed {name}.", { name: repoName(removed.repo) })}
+            </span>
             {left > 0 && <span>{affected(left)}</span>}
           </span>
           <button
             ref={undoRef}
             type="button"
             aria-describedby={`${id}-removed`}
-            onClick={() => void restore(removed.indexUrl)}
+            onClick={() => void restore(removed.repo.indexUrl)}
             disabled={busy}
             className="h-9 shrink-0 rounded-lg bg-raised px-3 font-medium text-ink ring-1 ring-edge-soft transition-all hover:bg-elevated active:scale-95 disabled:opacity-50 motion-reduce:active:scale-100"
           >
