@@ -124,6 +124,15 @@ test("a table is the whole library only when it is not cut at 500 titles", async
   assert.equal(onThisPc().length, 499);
 });
 
+test("a table that is cut at 500 titles takes away none of the 700 that had come", async () => {
+  const many = Array.from({ length: 800 }, (_, i) => `tt${i}`);
+  const account = inPages(many, right);
+  byTable(account, many.slice(0, 500));
+  account.page = (rows, from) => (from < 700 ? right(rows, from) : null);
+  await pullNuvioLibrarySnapshot(1);
+  assert.deepEqual(onThisPc(), many.slice(0, 700));
+});
+
 test("after half a library Harbor asks for all of it again, and not only for what is new", async () => {
   const account = inPages(titles, (rows, from) => (from ? null : right(rows, from)));
   const others = globalThis.fetch;

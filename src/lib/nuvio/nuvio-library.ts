@@ -409,12 +409,13 @@ export async function pullNuvioLibrarySnapshot(slot: number): Promise<NuvioLibra
           if (!isCurrentAccount()) return [];
           // An empty table is what somebody sees who may not read it.
           if (Array.isArray(rows) && rows.length > 0) {
-            collected.length = 0;
+            // Cut at 500 it only adds to the pages that have come.
+            isWhole = rows.length < 500;
+            if (isWhole) collected.length = 0;
             for (const row of rows) {
               const item = normalizeLibraryRow(row);
               if (item) collected.push(item);
             }
-            isWhole = rows.length < 500;
           }
         }
       } catch (err) {
