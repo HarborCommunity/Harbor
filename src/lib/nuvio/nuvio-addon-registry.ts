@@ -4,20 +4,22 @@
  * Persists to localStorage so catalog source filtering can resolve origins before sync.
  */
 
+import { sha256 } from "@noble/hashes/sha256";
+import { bytesToHex } from "@noble/hashes/utils";
+
 export type AddonOriginTag = "stremio" | "nuvio" | "both" | "custom";
 
-export type AddonDescriptor = {
-  url: string;
-  id?: string;
-};
+/** One noted addon. `url` is a fingerprint of its address, since the address can hold a key. */
+type AddonNote = { url: string; id?: string };
+const FINGERPRINT = /^([a-f0-9]{64})?$/;
 
 const STORAGE_KEY_MAP = "harbor.addon_origins.v1";
 const STORAGE_KEY_STREMIO = "harbor.addon_origins.stremio.v1";
 const STORAGE_KEY_NUVIO = "harbor.addon_origins.nuvio.v1";
 
 const ORIGIN_CACHE = new Map<string, AddonOriginTag>();
-let memoryStremioList: AddonDescriptor[] = [];
-let memoryNuvioList: AddonDescriptor[] = [];
+let memoryStremioList: AddonNote[] = [];
+let memoryNuvioList: AddonNote[] = [];
 
 // Initialize ORIGIN_CACHE from localStorage on module load
 try {
@@ -44,6 +46,14 @@ export function normalizeAddonUrl(url: string): string {
   }
 }
 
+function markOf(url: string): string {
+  return bytesToHex(sha256(new TextEncoder().encode(normalizeAddonUrl(url))));
+}
+
+function noteOf(url: string | undefined, id: string | undefined): AddonNote {
+  return { url: url ? markOf(url) : "", id };
+}
+
 function saveOriginsToStorage(): void {
   try {
     if (typeof localStorage !== "undefined") {
@@ -59,20 +69,20 @@ function saveOriginsToStorage(): void {
   } catch {}
 }
 
-function readDescriptorList(key: string): AddonDescriptor[] {
+function readDescriptorList(key: string): AddonNote[] {
   try {
     const raw = typeof localStorage !== "undefined" ? localStorage.getItem(key) : null;
     if (!raw) {
       return key === STORAGE_KEY_STREMIO ? memoryStremioList : memoryNuvioList;
     }
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as AddonDescriptor[]) : [];
+    return Array.isArray(parsed) ? parsed.filter((note) => note && typeof note === "object") : [];
   } catch {
     return key === STORAGE_KEY_STREMIO ? memoryStremioList : memoryNuvioList;
   }
 }
 
-function writeDescriptorList(key: string, list: AddonDescriptor[]): void {
+function writeDescriptorList(key: string, list: AddonNote[]): void {
   if (key === STORAGE_KEY_STREMIO) memoryStremioList = list;
   else memoryNuvioList = list;
   try {
@@ -82,77 +92,30 @@ function writeDescriptorList(key: string, list: AddonDescriptor[]): void {
   } catch {}
 }
 
-function recomputeOrigins(stremioList: AddonDescriptor[], nuvioList: AddonDescriptor[]): void {
+function recomputeOrigins(stremioList: AddonNote[], nuvioList: AddonNote[]): void {
   ORIGIN_CACHE.clear();
-
-  const stremioNormUrls = new Set<string>();
-  const stremioIds = new Set<string>();
-  for (const item of stremioList) {
-    if (item.url) {
-      stremioNormUrls.add(normalizeAddonUrl(item.url));
-      stremioNormUrls.add(item.url.trim());
+  const note = (list: AddonNote[], others: AddonNote[], own: AddonOriginTag) => {
+    const marks = new Set(others.map((item) => item.url));
+    const ids = new Set(others.map((item) => item.id?.trim().toLowerCase()));
+    for (const { url: mark, id } of list) {
+      const shared = (!!mark && marks.has(mark)) || (!!id && ids.has(id.trim().toLowerCase()));
+      const tag = shared ? "both" : own;
+      if (mark && !ORIGIN_CACHE.has(mark)) ORIGIN_CACHE.set(mark, tag);
+      if (id && !ORIGIN_CACHE.has(id)) {
+        ORIGIN_CACHE.set(id, tag);
+        ORIGIN_CACHE.set(id.toLowerCase(), tag);
+      }
     }
-    if (item.id) {
-      stremioIds.add(item.id.trim().toLowerCase());
-    }
-  }
-
-  const nuvioNormUrls = new Set<string>();
-  const nuvioIds = new Set<string>();
-  for (const item of nuvioList) {
-    if (item.url) {
-      nuvioNormUrls.add(normalizeAddonUrl(item.url));
-      nuvioNormUrls.add(item.url.trim());
-    }
-    if (item.id) {
-      nuvioIds.add(item.id.trim().toLowerCase());
-    }
-  }
-
-  // Populate from Stremio
-  for (const item of stremioList) {
-    const norm = normalizeAddonUrl(item.url);
-    const id = item.id?.trim().toLowerCase();
-    const isBoth = nuvioNormUrls.has(norm) || (id ? nuvioIds.has(id) : false);
-    const tag: AddonOriginTag = isBoth ? "both" : "stremio";
-
-    if (item.url) {
-      ORIGIN_CACHE.set(item.url, tag);
-      ORIGIN_CACHE.set(norm, tag);
-    }
-    if (item.id) {
-      ORIGIN_CACHE.set(item.id, tag);
-      ORIGIN_CACHE.set(item.id.toLowerCase(), tag);
-    }
-  }
-
-  // Populate from Nuvio
-  for (const item of nuvioList) {
-    const norm = normalizeAddonUrl(item.url);
-    const id = item.id?.trim().toLowerCase();
-    const isBoth = stremioNormUrls.has(norm) || (id ? stremioIds.has(id) : false);
-    const tag: AddonOriginTag = isBoth ? "both" : "nuvio";
-
-    if (item.url && !ORIGIN_CACHE.has(item.url)) {
-      ORIGIN_CACHE.set(item.url, tag);
-      ORIGIN_CACHE.set(norm, tag);
-    }
-    if (item.id && !ORIGIN_CACHE.has(item.id)) {
-      ORIGIN_CACHE.set(item.id, tag);
-      ORIGIN_CACHE.set(item.id.toLowerCase(), tag);
-    }
-  }
-
+  };
+  note(stremioList, nuvioList, "stremio");
+  note(nuvioList, stremioList, "nuvio");
   saveOriginsToStorage();
 }
 
 export function recordStremioAddons(
   addons: Array<{ transportUrl: string; manifest?: { id?: string } }>,
 ): void {
-  const list: AddonDescriptor[] = addons.map((a) => ({
-    url: a.transportUrl,
-    id: a.manifest?.id,
-  }));
+  const list: AddonNote[] = addons.map((a) => noteOf(a.transportUrl, a.manifest?.id));
   writeDescriptorList(STORAGE_KEY_STREMIO, list);
   const nuvioList = readDescriptorList(STORAGE_KEY_NUVIO);
   recomputeOrigins(list, nuvioList);
@@ -161,19 +124,17 @@ export function recordStremioAddons(
 export function recordNuvioAddons(
   addons: Array<{ transportUrl: string; manifest?: { id?: string } }>,
 ): void {
-  const list: AddonDescriptor[] = addons.map((a) => ({
-    url: a.transportUrl,
-    id: a.manifest?.id,
-  }));
+  const list: AddonNote[] = addons.map((a) => noteOf(a.transportUrl, a.manifest?.id));
   writeDescriptorList(STORAGE_KEY_NUVIO, list);
   const stremioList = readDescriptorList(STORAGE_KEY_STREMIO);
   recomputeOrigins(stremioList, list);
 }
 
-/** Lets go of the noted Nuvio addons at these addresses, which can hold keys. */
+/** Lets go of the noted Nuvio addons at these addresses. */
 export function forgetNuvioOrigins(urls: string[]): void {
   const noted = readDescriptorList(STORAGE_KEY_NUVIO);
-  const kept = noted.filter((addon) => !urls.includes(addon.url));
+  const gone = new Set(urls.map(markOf));
+  const kept = noted.filter((addon) => !gone.has(addon.url));
   if (kept.length === noted.length) return;
   writeDescriptorList(STORAGE_KEY_NUVIO, kept);
   recomputeOrigins(readDescriptorList(STORAGE_KEY_STREMIO), kept);
@@ -190,6 +151,17 @@ export function resolveAddonOrigin(identifier?: string | null): AddonOriginTag {
   const lower = trimmed.toLowerCase();
   const lowerMatch = ORIGIN_CACHE.get(lower);
   if (lowerMatch) return lowerMatch;
-  const norm = normalizeAddonUrl(trimmed);
-  return ORIGIN_CACHE.get(norm) ?? "custom";
+  return ORIGIN_CACHE.get(markOf(trimmed)) ?? "custom";
 }
+
+// Notes of an older version hold the addresses themselves.
+const olderNotes = [STORAGE_KEY_STREMIO, STORAGE_KEY_NUVIO].filter((key) => {
+  const noted = readDescriptorList(key) as { url?: unknown; id?: unknown }[];
+  const text = (value: unknown) => (typeof value === "string" ? value : undefined);
+  if (noted.every((addon) => FINGERPRINT.test(text(addon.url) ?? "none"))) return false;
+  const without = noted.map((addon) => noteOf(text(addon.url), text(addon.id)));
+  writeDescriptorList(key, without);
+  return true;
+});
+if (olderNotes.length > 0)
+  recomputeOrigins(readDescriptorList(STORAGE_KEY_STREMIO), readDescriptorList(STORAGE_KEY_NUVIO));

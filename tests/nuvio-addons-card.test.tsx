@@ -78,12 +78,13 @@ test("that card is done although an add-on's server does not answer", async (t) 
 });
 
 const starts = {
-  "lets go of the addresses of a Stremio account that was left earlier": [signedOut, false],
-  "keeps the addresses of a Stremio account that is signed in": [signedIn, true],
+  "lets go of the notes of a Stremio account that was left earlier": [signedOut, false],
+  "keeps the notes of a Stremio account that is signed in": [signedIn, true],
 } as const;
 for (const [what, [who, stays]] of Object.entries(starts))
   test(`Harbor ${what} as it opens`, async (t) => {
-    const noted = () => JSON.stringify({ ...localStorage }).includes(url("films"));
+    const noted = () =>
+      JSON.parse(localStorage.getItem("harbor.addon_origins.stremio.v1") ?? "[]").length > 0;
     let before = false;
     const page = await openHarbor(<p />, () => {
       who();
