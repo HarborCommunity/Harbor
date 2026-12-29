@@ -154,3 +154,11 @@ test("a place that waits is not lost when the title is there again in the next a
   await flushWriteQueue();
   assert.equal(account.items.get("tt8")?.state.timeOffset, 900_000);
 });
+
+test("a title that was only looked at by itself is known too", async () => {
+  const account = stremioLibrary(begun("tt11"));
+  assert.ok(await libraryGetOneStrict("made-up", "tt11"));
+  account.items.delete("tt11");
+  await assert.rejects(saveStremioBookmark("made-up", "tt11", { type: "series", name: "One" }));
+  assert.equal(account.writes, 0);
+});

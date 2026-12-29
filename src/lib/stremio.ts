@@ -412,6 +412,8 @@ export function logout(authKey: string) {
 
 /** The titles that every account here has had since it was read first. */
 const had = new Map<string, Set<string>>();
+const remember = (authKey: string, ids: string[]) =>
+  had.set(authKey, new Set([...(had.get(authKey) ?? []), ...ids]));
 
 /** The account has answered, but not with the title that was asked for and that it has. */
 export class TitleIsMissing extends Error {}
@@ -428,7 +430,7 @@ const askTitles = (authKey: string, ids: string[], all: boolean) =>
 /** All that the account names in its `index`, without an entry that is no title. */
 async function readAll(authKey: string, index: [string, string][]): Promise<LibraryItem[]> {
   const ids = index.map(([id]) => id);
-  had.set(authKey, new Set([...(had.get(authKey) ?? []), ...ids]));
+  remember(authKey, ids);
   const sent = await askTitles(authKey, ids, true);
   return sent.filter((item): item is LibraryItem => typeof item?._id === "string");
 }
@@ -501,7 +503,7 @@ export async function libraryGetOneStrict(
 ): Promise<LibraryItem | null> {
   const sent = await askTitles(authKey, [id], false);
   const item = sent.find((one) => one?._id === id) ?? null;
-  if (item) had.get(authKey)?.add(id);
+  if (item) remember(authKey, [id]);
   else if (had.get(authKey)?.has(id) || sent.length > 0)
     throw new TitleIsMissing(`stremio: ${id} is missing`);
   if (item) noteRecordRead(authKey, item, resolvedEpisodeCoords(item));
