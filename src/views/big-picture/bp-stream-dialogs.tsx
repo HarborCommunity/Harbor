@@ -287,12 +287,14 @@ export function BpAutoExhaustedDialog({
   title,
   episode,
   outcome,
+  onTryAgain,
   onBrowse,
   onBack,
 }: {
   title: string;
   episode?: PlayEpisode;
   outcome: SearchOutcome;
+  onTryAgain: () => void;
   onBrowse: () => void;
   onBack: () => void;
 }) {
@@ -307,7 +309,16 @@ export function BpAutoExhaustedDialog({
     ...outcome,
   });
   const leaveForAddons = useLeaveForAddons();
-  const browseAddons = helps === "addons" ? leaveForAddons : null;
+  const tryAgain = () => {
+    SFX.click();
+    onTryAgain();
+  };
+  const first =
+    helps === "again"
+      ? { label: t("Try again"), onPress: tryAgain }
+      : helps === "addons" && leaveForAddons
+        ? { label: t("Browse addons"), onPress: leaveForAddons }
+        : null;
 
   return (
     <BpDialogShell
@@ -327,30 +338,30 @@ export function BpAutoExhaustedDialog({
         )
       }
     >
-      {browseAddons && (
+      {first && (
         <button
           ref={seedRef}
           type="button"
           data-bp-focusable
           data-bp-chip
           data-bp-autofocus="true"
-          onClick={browseAddons}
+          onClick={first.onPress}
           className={BTN_LOUD}
         >
-          {t("Browse addons")}
+          {first.label}
         </button>
       )}
       <button
-        ref={browseAddons ? undefined : seedRef}
+        ref={first ? undefined : seedRef}
         type="button"
         data-bp-focusable
         data-bp-chip
-        data-bp-autofocus={browseAddons ? undefined : "true"}
+        data-bp-autofocus={first ? undefined : "true"}
         onClick={() => {
           SFX.click();
           onBrowse();
         }}
-        className={browseAddons ? BTN_QUIET : BTN_LOUD}
+        className={first ? BTN_QUIET : BTN_LOUD}
       >
         {t("Browse sources")}
       </button>

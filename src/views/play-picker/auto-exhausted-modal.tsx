@@ -13,6 +13,7 @@ export function AutoExhaustedModal({
   absoluteEpisode,
   outcome,
   onBrowseAddons,
+  onTryAgain,
   onBrowseManually,
   onBack,
 }: {
@@ -22,6 +23,7 @@ export function AutoExhaustedModal({
   outcome: SearchOutcome;
   /** Null for a person who may not open the addons. */
   onBrowseAddons: (() => void) | null;
+  onTryAgain: () => void;
   onBrowseManually: () => void;
   onBack: () => void;
 }) {
@@ -50,7 +52,12 @@ export function AutoExhaustedModal({
     title: `${title}${epSuffix}`,
     ...outcome,
   });
-  const browseAddons = helps === "addons" ? onBrowseAddons : null;
+  const first =
+    helps === "again"
+      ? { label: t("Try again"), onClick: onTryAgain }
+      : helps === "addons" && onBrowseAddons
+        ? { label: t("Browse addons"), onClick: onBrowseAddons }
+        : null;
   const reportUrl = `https://github.com/HarborCommunity/Harbor/issues/new?title=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   return (
     <main
@@ -84,18 +91,18 @@ export function AutoExhaustedModal({
           </>
         )}
         <div className="mt-7 flex flex-col gap-2.5">
-          {browseAddons && (
+          {first && (
             <button
-              onClick={browseAddons}
+              onClick={first.onClick}
               className="flex h-11 items-center justify-center rounded-full bg-ink text-[14px] font-semibold text-canvas transition-opacity hover:opacity-90"
             >
-              {t("Browse addons")}
+              {first.label}
             </button>
           )}
           <button
             onClick={onBrowseManually}
             className={`flex h-11 items-center justify-center rounded-full ${
-              browseAddons
+              first
                 ? "bg-elevated text-[13.5px] font-medium text-ink ring-1 ring-edge-soft transition-colors hover:bg-raised"
                 : "bg-ink text-[14px] font-semibold text-canvas transition-opacity hover:opacity-90"
             }`}

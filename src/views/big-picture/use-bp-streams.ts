@@ -93,6 +93,9 @@ export type BpStreams = BpStreamFilters & {
   showEverything: () => void;
 };
 
+/** After this long nothing waits any more for what the home servers have. */
+const HOME_SERVER_WAIT_MS = 30_000;
+
 export function useBpStreams(params: { meta: Meta; episode?: PlayEpisode }): BpStreams {
   const { meta, episode } = params;
   const { settings } = useSettings();
@@ -273,6 +276,7 @@ export function useBpStreams(params: { meta: Meta; episode?: PlayEpisode }): BpS
   useEffect(() => {
     let cancelled = false;
     setHomeServersLoaded(false);
+    const patience = window.setTimeout(() => setHomeServersLoaded(true), HOME_SERVER_WAIT_MS);
     const match = meta.id.match(/^tmdb:(?:movie|tv):(\d+)$/);
     const identity = {
       tmdbId: match ? Number(match[1]) : undefined,
@@ -303,6 +307,7 @@ export function useBpStreams(params: { meta: Meta; episode?: PlayEpisode }): BpS
       });
     return () => {
       cancelled = true;
+      window.clearTimeout(patience);
     };
   }, [meta.id, resolvedImdb.id, episode?.season, episode?.episode]);
 

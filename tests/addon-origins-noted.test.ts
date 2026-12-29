@@ -27,6 +27,15 @@ test("a list that arrives after its account was left is not noted", async () => 
   }
 });
 
+test("an old sign-in that does not say whose it is takes its addresses along too", () => {
+  const { list } = signedIn("films");
+  const old = { authKey: "made-up", user: { email: "" } };
+  localStorage.setItem("harbor.auth.one", JSON.stringify(old));
+  recordStremioAddons(list);
+  changeSession("one", null);
+  assert.equal(resolveAddonOrigin(url("films")), "custom");
+});
+
 test("an account that does not answer keeps what was noted of it", async () => {
   const account = signedIn("films");
   await gatherCatalogAddons("made-up");

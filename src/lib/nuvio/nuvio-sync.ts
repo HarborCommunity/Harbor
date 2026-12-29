@@ -2951,7 +2951,9 @@ export function getNuvioAddonsCacheKey(slot?: number, accountId?: string): strin
 /** Those that have an address, or null when it is no list. */
 function addonItems(list: unknown): NuvioAddonItem[] | null {
   if (!Array.isArray(list)) return null;
-  return list.filter((item) => typeof item?.url === "string" && item.url !== "");
+  return list
+    .filter((item) => typeof item?.url === "string" && item.url.trim() !== "")
+    .map((item) => (typeof item.name === "string" ? item : { ...item, name: "" }));
 }
 
 /** What the account had when it last answered. */
@@ -3033,9 +3035,14 @@ export function writeCachedNuvioAddons(
   } catch {}
 }
 
-/** What is in memory of one slot, for when somebody else gets it. */
+// Rises when a slot gets somebody else: an answer from before is not theirs.
+const slotChanges = new Map<number, number>();
+
+/** What is in memory or on its way for one slot, for when somebody else gets it. */
 export function forgetNuvioAddons(slot: number): void {
   const key = getNuvioAddonsCacheKey(slot);
+  slotChanges.set(slot, (slotChanges.get(slot) ?? 0) + 1);
+  inflightAddonFetch.delete(inflightKey(slot));
   memoryAddonCache.delete(key);
   answeredAddonLists.delete(key);
 }
@@ -3043,11 +3050,17 @@ export function forgetNuvioAddons(slot: number): void {
 // Rises when somebody signs out: the same person may be back before an answer from then is.
 let signOuts = 0;
 
-/** Says later whether whoever is signed in now has stayed so. */
-function watchSignIn(): () => boolean {
+/** Says later whether whoever is signed in now has stayed so. When `slot` is given, it must be theirs still. */
+function watchSignIn(slot?: number): () => boolean {
   const account = getNuvioAccountId();
   const before = signOuts;
-  return () => signOuts === before && isNuvioSignedIn() && getNuvioAccountId() === account;
+  const changes = () => (slot === undefined ? 0 : (slotChanges.get(slot) ?? 0));
+  const changesBefore = changes();
+  return () =>
+    signOuts === before &&
+    changes() === changesBefore &&
+    isNuvioSignedIn() &&
+    getNuvioAccountId() === account;
 }
 
 /** Signing out also lets go of what is still on its way or only in memory: it holds addresses. */
@@ -3079,7 +3092,7 @@ async function askNuvioAddons(
   slot: number,
   account: string | null,
 ): Promise<NuvioAddonItem[] | null> {
-  const stillHere = watchSignIn();
+  const stillHere = watchSignIn(slot);
   const signedIn = () => getNuvioAccountId() === account && stillHere();
   const key = getNuvioAddonsCacheKey(slot, account ?? undefined);
   try {
@@ -3099,7 +3112,7 @@ async function askNuvioAddons(
   } catch (err) {
     console.warn("[nuvio] failed to pull addons", err);
   }
-  answeredAddonLists.delete(key);
+  if (signedIn()) answeredAddonLists.delete(key);
   return null;
 }
 
@@ -3122,6 +3135,7 @@ export async function pullAddonsFromNuvio(
 
 const NUVIO_MANIFEST_CACHE_PREFIX = "harbor.nuvio.manifest_cache.v1.";
 const inflightAddonFetch = new Map<string, Promise<Addon[]>>();
+const inflightKey = (slot: number) => `${getNuvioAccountId() ?? ""}:${slot}`;
 let addonLoads = 0;
 let lastOriginsFrom = 0;
 
@@ -3252,11 +3266,11 @@ export function fetchNuvioAddons(harborProfileId?: string | number): Promise<Add
   const profileIndex = resolveEffectiveNuvioAddonSlot(harborProfileId);
   // A provider switch wakes home, the picker and the addons manager at once.
   // They all want the same list, so share one fetch (and its manifest burst).
-  const key = `${getNuvioAccountId() ?? ""}:${profileIndex}`;
+  const key = inflightKey(profileIndex);
   const pending = inflightAddonFetch.get(key);
   if (pending) return pending;
 
-  const stillHere = watchSignIn();
+  const stillHere = watchSignIn(profileIndex);
   const load = ++addonLoads;
   const run = (async (): Promise<Addon[]> => {
     // What this PC knows when the account does not answer.
@@ -3318,7 +3332,7 @@ async function pushAddonsToNuvio(
   addons: NuvioAddonItem[],
   account: string | null,
 ): Promise<boolean> {
-  const stillHere = watchSignIn();
+  const stillHere = watchSignIn(profileIndex);
   try {
     const clientId = getOrCreateSyncClientId();
     const request = {

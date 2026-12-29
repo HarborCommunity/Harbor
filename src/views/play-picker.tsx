@@ -1108,6 +1108,10 @@ export function PlayPicker({
     const t = window.setTimeout(() => setStubBanner(false), 6000);
     return () => window.clearTimeout(t);
   }, [streamIds]);
+  // Before the next effect: a new search may start something, unless one of the last was started.
+  useEffect(() => {
+    if (!autoFiredRef.current) setAutoExhausted(false);
+  }, [pipelineStartedAt]);
   useEffect(() => {
     if (
       !pick.blocked &&
@@ -1265,6 +1269,7 @@ export function PlayPicker({
         absoluteEpisode={animeAbsoluteEpisode}
         outcome={outcome}
         onBrowseAddons={browseAddons}
+        onTryAgain={askAgain}
         onBack={goBack}
         onBrowseManually={() => {
           setAutoCancelled(true);

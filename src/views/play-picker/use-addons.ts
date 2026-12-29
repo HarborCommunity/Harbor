@@ -10,7 +10,7 @@ import { cachedUserAddons, withDebridKeys, type Addon } from "@/lib/addons";
 import { resolveEffectiveStremioAuthKey } from "@/lib/auth";
 import { isNuvioSignedIn, isNuvioProviderActive } from "@/lib/nuvio/nuvio-client";
 import { answeredNuvioAddons, fetchNuvioAddons } from "@/lib/nuvio/nuvio-sync";
-import { recordStremioAddons, recordNuvioAddons } from "@/lib/nuvio/nuvio-addon-registry";
+import { recordStremioAddons } from "@/lib/nuvio/nuvio-addon-registry";
 import { applyOrderToItems, loadDisplayOrder } from "@/lib/addons-store/reorder";
 import type { useSettings } from "@/lib/settings";
 import { compareVersions } from "@/lib/updater/compare-versions";
@@ -141,10 +141,11 @@ export function useAddons(
       const allInstalled = await fetchInstalledAddons().catch(() => []);
       const installed = filterEnabled(allInstalled);
       if (cancelled) return;
-      if (answer && (!isNuvio || nuvioAddonMode === "combined")) {
-        recordStremioAddons(stremioAddons);
+      // Somebody else may be signed in by now, or nobody.
+      const isTheirs = resolveEffectiveStremioAuthKey() === stremioKey;
+      if (answer && isTheirs && (!isNuvio || nuvioAddonMode === "combined")) {
+        recordStremioAddons(answer);
       }
-      if (nuvioAddons.length > 0) recordNuvioAddons(nuvioAddons);
       const merged: Addon[] = [];
       const idxByUrl = new Map<string, number>();
       const candidateAddons =
@@ -178,7 +179,10 @@ export function useAddons(
         !answer ||
         !allHere ||
         // Without an answer from Nuvio, the list kept on this PC is the one that is searched.
-        (!nuvioAnswer && !nuvioAddons.some((a) => declaresStream(read.get(a.transportUrl) ?? a))) ||
+        (!nuvioAnswer &&
+          !nuvioAddons.some(
+            (a) => !neverAsked(a) && declaresStream(read.get(a.transportUrl) ?? a),
+          )) ||
         resolved.some((a) => !read.has(a.transportUrl) && !neverAsked(a));
       const noneStreams = !unreadAddons && !!nuvioAnswer && !anyMayStream;
       merged.length = 0;

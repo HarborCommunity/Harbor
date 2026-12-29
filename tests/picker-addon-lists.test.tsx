@@ -17,8 +17,17 @@ const { setAddonEnabled } = await import("@/lib/addon-store");
 const { DEFAULT } = await import("@/lib/settings/defaults");
 const { stremioSessionKey } = await import("@/lib/stremio-session");
 const { whoIsThere } = await import("@/lib/active-profile-id");
-const { answeredNuvioAddons, clearCachedNuvioAddons, fetchNuvioAddons } =
-  await import("@/lib/nuvio/nuvio-sync");
+const {
+  answeredNuvioAddons,
+  clearCachedNuvioAddons,
+  addAddonToNuvio,
+  fetchNuvioAddons,
+  pullAddonsFromNuvio,
+  readCachedNuvioAddons,
+} = await import("@/lib/nuvio/nuvio-sync");
+const { recordNuvioAddons, recordStremioAddons, resolveAddonOrigin } =
+  await import("@/lib/nuvio/nuvio-addon-registry");
+const { changeSession } = await import("@/lib/auth");
 const { changeOfNuvioSlots, clearNuvioSlot } = await import("@/lib/nuvio/nuvio-slot");
 const { useAddons } = await import("@/views/play-picker/use-addons");
 
@@ -56,6 +65,20 @@ const nuvioIsDown = () =>
   answersWith((address, others) =>
     address.includes("/rest/v1/addons?") ? hiccups["an answer 503"]() : others(),
   );
+
+/** Keeps the next answer from such an address back until the test lets it go, or lets it fail. */
+function holds(part: string) {
+  let tell: (fails: boolean) => void = () => {};
+  const told = new Promise<boolean>((done) => (tell = done));
+  let isFirst = true;
+  answersWith(async (address, others) => {
+    if (!address.includes(part) || !isFirst) return others();
+    isFirst = false;
+    if (await told) throw new TypeError("Failed to fetch");
+    return others();
+  });
+  return { letGo: () => tell(false), fail: () => tell(true) };
+}
 
 const until = async (done: () => boolean, what: string) => {
   for (let i = 0; i < 600 && !done(); i++)
@@ -166,6 +189,130 @@ test("a Nuvio profile whose place was emptied or changed has not answered yet", 
     change();
     assert.equal(answeredNuvioAddons(), null, what);
   }
+});
+
+const placeChanges = {
+  emptied: () => clearNuvioSlot(1),
+  changed: () => changeOfNuvioSlots(1, 2).move(),
+};
+
+test("an answer from before a Nuvio profile's place was emptied or changed is not kept", async () => {
+  for (const [what, change] of Object.entries(placeChanges)) {
+    clearCachedNuvioAddons();
+    nuvio(["streams"]);
+    recordNuvioAddons([]);
+    const list = holds("/rest/v1/addons?");
+    const reading = fetchNuvioAddons();
+    await settled();
+    change();
+    list.letGo();
+    assert.deepEqual(await reading, [], what);
+    assert.equal(answeredNuvioAddons(), null, what);
+    assert.deepEqual(readCachedNuvioAddons(1), [], what);
+    assert.equal(resolveAddonOrigin(url("streams")), "custom", what);
+  }
+});
+
+test("nor are the add-ons of a list that came just before that", async () => {
+  for (const [what, change] of Object.entries(placeChanges)) {
+    clearCachedNuvioAddons();
+    nuvio(["streams"]);
+    recordNuvioAddons([]);
+    const manifest = holds(url("streams"));
+    const reading = fetchNuvioAddons();
+    await settled();
+    assert.equal(answeredNuvioAddons()?.length, 1, "the list is there, its add-on is not");
+    change();
+    manifest.letGo();
+    assert.deepEqual(await reading, [], what);
+    assert.equal(resolveAddonOrigin(url("streams")), "custom", what);
+  }
+});
+
+test("an add-on on its way to a place that was emptied does not stay here", async () => {
+  clearCachedNuvioAddons();
+  nuvio([]);
+  const push = holds("/rpc/sync_push_addons");
+  const adding = addAddonToNuvio(1, { url: url("streams"), name: "streams" });
+  await settled();
+  clearNuvioSlot(1);
+  push.letGo();
+  await adding;
+  assert.deepEqual(readCachedNuvioAddons(1), []);
+});
+
+test("whoever gets that place does not wait for the list of the one before", async () => {
+  for (const [what, change] of Object.entries(placeChanges)) {
+    clearCachedNuvioAddons();
+    nuvio(["streams"]);
+    const list = holds("/rest/v1/addons?");
+    const before = fetchNuvioAddons();
+    await settled();
+    change();
+    assert.equal((await fetchNuvioAddons()).length, 1, what);
+    list.letGo();
+    await before;
+    assert.equal(answeredNuvioAddons()?.length, 1, what);
+  }
+});
+
+test("a request from before signing out that fails late says nothing of the account now", async () => {
+  clearCachedNuvioAddons();
+  nuvio(["streams"]);
+  const list = holds("/rest/v1/addons?");
+  const before = pullAddonsFromNuvio(1);
+  await settled();
+  clearCachedNuvioAddons();
+  await pullAddonsFromNuvio(1);
+  assert.equal(answeredNuvioAddons()?.length, 1);
+  list.fail();
+  await before;
+  assert.equal(answeredNuvioAddons()?.length, 1);
+});
+
+test("a list that arrives after signing out of Stremio leaves no addresses here", async (t) => {
+  signedIn("streams");
+  recordStremioAddons([]);
+  recordNuvioAddons([]);
+  const list = holds("/addonCollectionGet");
+  const opening = opens(t);
+  await settled();
+  changeSession("one", null);
+  list.letGo();
+  await opening;
+  assert.equal(resolveAddonOrigin(url("streams")), "custom");
+});
+
+test("a status card known so far does not stand in for a Nuvio list that did not come", async (t) => {
+  clearCachedNuvioAddons();
+  nuvio(["aiostatus"], ["aiostatus"]);
+  nuvioIsDown();
+  assert.deepEqual((await opens(t)).knows(), UNREAD);
+});
+
+test("an entry with an odd name or a blank address does not stop the picker", async (t) => {
+  clearCachedNuvioAddons();
+  nuvio([]);
+  const entries = [
+    { url: url("gone"), name: 7 },
+    { url: "   ", name: "blank" },
+  ];
+  answersWith((address, others) => {
+    if (address.includes("/rest/v1/addons?")) return Response.json(entries);
+    return address === url("gone") ? new Response("", { status: 503 }) : others();
+  });
+  const picker = await opens(t);
+  assert.equal(picker.names(), url("gone"));
+  assert.deepEqual(
+    answeredNuvioAddons()?.map((a) => a.manifest.name),
+    ["Addon"],
+  );
+});
+
+test("a stored list that is none does not count as unread for ever", async (t) => {
+  signedOut();
+  localStorage.setItem("harbor.installed-addons.one", "{}");
+  assert.deepEqual((await opens(t, null)).knows(), MISSING);
 });
 
 test("a broken entry in Nuvio's list does not keep the picker waiting", async (t) => {

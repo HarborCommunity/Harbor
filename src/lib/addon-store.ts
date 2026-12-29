@@ -317,7 +317,8 @@ export function loadInstalled(): InstalledAddon[] {
   const raw = localStorage.getItem(storeKey("installed"));
   if (!raw) return [];
   try {
-    return JSON.parse(raw) as InstalledAddon[];
+    const list: unknown = JSON.parse(raw);
+    return Array.isArray(list) ? (list as InstalledAddon[]) : [];
   } catch {
     return [];
   }

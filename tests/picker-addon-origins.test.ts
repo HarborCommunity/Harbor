@@ -34,6 +34,7 @@ async function openPicker(
 ) {
   let shown: (typeof addon)[] | null = null;
   const recorded: number[] = [];
+  let notedNuvio = false;
   const log: string[] = [];
   const { useAddons } = evaluateModule("src/views/play-picker/use-addons.ts", {
     "@/lib/addon-store": {
@@ -55,7 +56,7 @@ async function openPicker(
     },
     "@/lib/nuvio/nuvio-addon-registry": {
       recordStremioAddons: (list: unknown[]) => recorded.push(list.length),
-      recordNuvioAddons: () => {},
+      recordNuvioAddons: () => (notedNuvio = true),
     },
     "@/lib/addons-store/adult-filter": { filterAdultAddons: (list: unknown) => list },
     "@/lib/addons-store/reorder": { applyOrderToItems: () => {}, loadDisplayOrder: () => [] },
@@ -93,7 +94,13 @@ async function openPicker(
   } finally {
     console.info = info;
   }
-  return { recorded, log: log.join("\n"), missing, shown: shown as (typeof addon)[] | null };
+  return {
+    recorded,
+    notedNuvio,
+    log: log.join("\n"),
+    missing,
+    shown: shown as (typeof addon)[] | null,
+  };
 }
 
 test("the picker does not remember a missed answer as an account without add-ons", async () => {
@@ -102,6 +109,15 @@ test("the picker does not remember a missed answer as an account without add-ons
     throw new Error("no answer");
   });
   assert.deepEqual(missed.recorded, []);
+});
+
+test("the picker also remembers the account's add-ons that are switched off", async () => {
+  const off = { ...addon, transportUrl: "https://off.invalid/manifest.json" };
+  assert.deepEqual((await openPicker(async () => [addon, off], { off: [off] })).recorded, [2]);
+});
+
+test("the picker leaves the note of a Nuvio list to its reader, who knows of a sign-out", async () => {
+  assert.equal((await openPicker(async () => [], { nuvio: [addon] })).notedNuvio, false);
 });
 
 test("the picker's log says that a debrid key is set, not what it is", async () => {

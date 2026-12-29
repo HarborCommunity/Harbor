@@ -16,6 +16,8 @@ async function withTwoProfiles(
   run: (page: {
     window: Window;
     secrets: Map<string, string>;
+    /** How many addresses were noted each time those of the Stremio account were. */
+    noted: number[];
     profiles: () => Profiles;
     act: (work: () => void) => Promise<void>;
   }) => Promise<void>,
@@ -24,6 +26,7 @@ async function withTwoProfiles(
     const g = globalThis as Record<string, unknown>;
     const before = { localStorage: g.localStorage, CustomEvent: g.CustomEvent };
     const secrets = new Map<string, string>();
+    const noted: number[] = [];
     Object.assign(g, { localStorage: window.localStorage, CustomEvent: window.CustomEvent });
     try {
       const profile = { avatar: null, color: "#fff", passwordHash: null, createdAt: 1, kid: null };
@@ -46,6 +49,10 @@ async function withTwoProfiles(
           }),
           "./durable-store": durable,
           "./nuvio/nuvio-client": { loadNuvioState: () => ({ profiles: [] }) },
+          "./nuvio/nuvio-addon-registry": {
+            recordStremioAddons: (list: unknown[]) => noted.push(list.length),
+          },
+          "./stremio-session": { stremioSessionKey: (id: string) => `harbor.auth.${id}` },
           "./secret-store": {
             getAllSecrets: () => Object.fromEntries(secrets),
             setSecret: (key: string, value: string | null) =>
@@ -68,7 +75,7 @@ async function withTwoProfiles(
           <Reader />
         </ProfilesProvider>,
       );
-      await run({ window, secrets, profiles: () => now, act });
+      await run({ window, secrets, noted, profiles: () => now, act });
     } finally {
       Object.assign(g, before);
     }
@@ -99,6 +106,18 @@ test("everything that has the profile's id in its name goes with the profile", a
     assert.deepEqual(left, [...everybodys, ...names(FIRST)]);
     assert.deepEqual([...secrets.keys()], [secret(FIRST), secret("shared")]);
   });
+});
+
+test("the addon addresses of a Stremio account go with the profile that was signed in", async () => {
+  for (const [session, expected] of [
+    ["{}", [0]],
+    [null, []],
+  ] as const)
+    await withTwoProfiles(FIRST, async ({ window, noted, profiles, act }) => {
+      if (session) window.localStorage.setItem(`harbor.auth.${SECOND}`, session);
+      await act(() => profiles().deleteProfile(SECOND));
+      assert.deepEqual(noted, expected);
+    });
 });
 
 test("Harbor hears once who is open now, also when the open profile was removed", async () => {

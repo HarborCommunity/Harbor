@@ -23,13 +23,14 @@ function addon(transportUrl: string, id = "test.streams", adult = false): Addon 
   } as Addon;
 }
 
-/** `account` is its answer, null for none; `late` is what it says next time; `leavesAtOnce` leaves it before it answers. */
+/** `account` is its answer, or null; `late` is the next one. Before it, `leavesAtOnce` leaves the page and `signsOut` the account. */
 async function catalog(
   local: Addon[],
   account: Addon[] | null,
   adultsAllowed = false,
   late?: Addon[],
   leavesAtOnce = false,
+  signsOut = false,
 ) {
   const page = new EventTarget();
   const recorded: number[] = [];
@@ -57,7 +58,7 @@ async function catalog(
     },
     "@/lib/auth": {
       useAuth: () => ({ authKey: "fixture" }),
-      resolveEffectiveStremioAuthKey: () => "fixture",
+      resolveEffectiveStremioAuthKey: (key?: string) => key ?? (signsOut ? null : "fixture"),
     },
     "@/lib/addons": {
       userAddons: async () => {
@@ -153,6 +154,7 @@ test("a list that comes after the person has left is not remembered as the next 
   const theirs = addon("https://theirs.invalid/manifest.json");
   assert.deepEqual((await catalog([], [theirs])).recorded, [1]);
   assert.deepEqual((await catalog([], [theirs], false, undefined, true)).recorded, []);
+  assert.deepEqual((await catalog([], [theirs], false, undefined, false, true)).recorded, []);
 });
 
 test("case-sensitive configuration paths remain distinct while host case is normalized", async () => {

@@ -294,6 +294,11 @@ export function useBpStreamPlay(params: {
     return () => window.clearTimeout(timer);
   }, [autoActive]);
 
+  // Before the next effect: a new search may start something, unless one of the last was started.
+  useEffect(() => {
+    if (!autoFiredRef.current) setAutoExhausted(false);
+  }, [s.pipelineStartedAt]);
+
   useEffect(() => {
     if (!autoPlay || !s.done) return;
     if (autoCandidates.length > 0 || autoExhausted || autoCancelled) return;

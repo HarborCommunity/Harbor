@@ -115,7 +115,7 @@ export function changeSession(profileId: string, next: Session | null): void {
   changeWatchedAccount(profileId, before?.user._id ?? null, next?.user._id ?? null);
 
   // Their addresses can hold keys. The next account's are noted once its list is read.
-  if (before && before.user._id !== next?.user._id) recordStremioAddons([]);
+  if (before && (!next || before.user._id !== next.user._id)) recordStremioAddons([]);
 
   // The copies that are left are those of the account before.
   clearStremioFreshWatched(profileId);

@@ -619,6 +619,7 @@ export function BpStreams({
             title={meta.name}
             episode={episode}
             outcome={outcome}
+            onTryAgain={s.refresh}
             onBrowse={play.browseManually}
             onBack={onClose}
           />

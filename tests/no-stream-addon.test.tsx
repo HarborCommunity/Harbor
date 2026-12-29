@@ -209,6 +209,35 @@ test("Try again also asks for the list that the account did not give", async (t)
   assert.equal(harbor.isLooking(), true, "the addon of the account is asked");
 });
 
+test("Try again in the popup searches with the list that came and starts what it finds", async (t) => {
+  const desktop = { mpv_probe: () => ({ available: true }) };
+  const harbor = await wholeHarbor(t, desktop, { instantPlay: true });
+  const others = globalThis.fetch;
+  let down = true;
+  globalThis.fetch = (async (input: string, init?: RequestInit) =>
+    down && String(input).endsWith("/addonCollectionGet")
+      ? new Response("", { status: 503 })
+      : others(input, init)) as typeof fetch;
+  invalidateUserAddons();
+  await harbor.wants(1);
+  await harbor.waits(1);
+  assert.match(harbor.text(), /Could not load sources/);
+  down = false;
+  const again = [...document.querySelectorAll("button")].filter(
+    (b) =>
+      b.textContent === "Try again" &&
+      b.closest("main")?.textContent?.includes("cannot tell whether"),
+  );
+  assert.equal(again.length, 1);
+  await act(() => again[0].click());
+  await settle();
+  assert.equal(harbor.isLooking(), true, "the addon of the account is asked");
+  assert.doesNotMatch(harbor.text(), /Could not load sources/);
+  await harbor.finds();
+  await harbor.waits(5);
+  assert.equal(harbor.hasFilm(), true, harbor.text().slice(-400));
+});
+
 /** The dialogs that Big Picture opens with what it hands them. Beside them: what its source list says. */
 async function dialogsOf(own: object = {}, more: object = {}, tried = 0, props: object = {}) {
   const seen: [string, any][] = [];
@@ -364,6 +393,83 @@ test("Big Picture covers no own copy with a dialog about missing sources", async
     assert.deepEqual(await names({ ...own, noSources: true }), []);
     assert.deepEqual(await names({ ...own, ...some }), ["exhausted"], "there is more to pick from");
   }
+});
+
+test("Big Picture hands Try again to its dialog", async () => {
+  let again = 0;
+  const [[, { onTryAgain }]] = await dialogsOf({ unreadAddons: true, refresh: () => again++ });
+  onTryAgain();
+  assert.equal(again, 1);
+});
+
+test("a new search in Big Picture may start something, unless one was started before", async () => {
+  let fired = { current: false };
+  const { useBpStreamPlay } = evaluateModule(
+    "src/views/big-picture/use-bp-stream-play.ts",
+    quietImports({
+      "@/lib/settings": { useSettings: () => ({ settings: {} }) },
+      "@/lib/view": { useView: () => ({}) },
+      "@/lib/together/provider": { useTogether: () => ({ snapshot: {}, wasInvitedTo() {} }) },
+      "@/views/play-picker/use-room-invite": { useRoomInvite: () => ({}) },
+      "@/views/play-picker/use-pick-handler": { usePickHandler: () => ({}) },
+      "@/views/play-picker/use-auto-candidates": { useAutoCandidates: () => [] },
+      "@/views/play-picker/use-auto-fire": {
+        useAutoFire: (args: { autoFiredRef: typeof fired }) => void (fired = args.autoFiredRef),
+      },
+    }),
+  );
+  let exhausted = false;
+  const Plays = ({ done, at }: { done: boolean; at: number }) => {
+    const [s] = [{ streams: [], addons: [], result: null, done, pipelineStartedAt: at }];
+    exhausted = useBpStreamPlay({ meta: film, autoPlay: true, s }).autoExhausted;
+    return null;
+  };
+  await withDomPage(async (page) => {
+    const after = async (done: boolean, at: number) => {
+      await page.render(createElement(Plays, { done, at }));
+      return exhausted;
+    };
+    assert.equal(await after(true, 1), true);
+    assert.equal(await after(false, 2), false, "it looks again");
+    assert.equal(await after(true, 2), true);
+    assert.equal(await after(true, 3), true, "a stored list is there at once");
+    fired.current = true;
+    assert.equal(await after(false, 4), true);
+  });
+});
+
+test("Big Picture waits half a minute for the home servers, not for ever", async (t) => {
+  const { useBpStreams } = evaluateModule(
+    "src/views/big-picture/use-bp-streams.ts",
+    quietImports({
+      "@/lib/settings": { useSettings: () => ({ settings: {} }) },
+      "@/lib/auth": { useAuth: () => ({}) },
+      "@/lib/debrid/registry": { useDebridClients: () => [] },
+      "@/lib/media-server/index-store": { mediaServerItems: () => new Promise(() => {}) },
+      "@/lib/together/provider": { useTogether: () => ({ snapshot: {} }) },
+      "@/views/play-picker/use-addons": { useAddons: () => ({ addons: [] }) },
+      "@/views/play-picker/use-imdb-id": { useImdbId: () => ({ id: null }) },
+      "@/views/play-picker/use-pipeline-result": { usePipelineResult: () => ({}) },
+      "./bp-stream-filters": { useBpStreamFilters: () => ({ total: 0 }) },
+    }),
+  );
+  let loaded = false;
+  const Looks = () => {
+    loaded = useBpStreams({ meta: film }).homeServersLoaded;
+    return null;
+  };
+  await withDomPage(async (page) => {
+    const waits: [() => void, number][] = [];
+    t.mock.method(page.window, "setTimeout", (run: () => void, ms: number) =>
+      waits.push([run, ms]),
+    );
+    await page.render(createElement(Looks));
+    assert.equal(loaded, false);
+    const wait = waits.find(([, ms]) => ms === 30_000);
+    assert.ok(wait, "nothing ends the wait");
+    await page.act(() => wait[0]());
+    assert.equal(loaded, true);
+  });
 });
 
 test("Big Picture learns from the addons whether one brings streams and asks again for unread lists", async () => {

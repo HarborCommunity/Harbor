@@ -237,6 +237,20 @@ test("a picker that asks to try again in a moment has a button for it", async ()
   }
 });
 
+test("a popup that asks to try again in a moment starts on a button for it", async () => {
+  for (const more of [{ unread: true }, { down: ["One"] }])
+    for (const [view, props] of popups(more)) {
+      let again = 0;
+      const given = { ...props, onTryAgain: () => again++ };
+      const { buttons } = await read(view, given, "Try again");
+      assert.equal(again, 1);
+      assert.equal(buttons[0], "Try again");
+    }
+  for (const more of [{}, { rawCount: 3 }, { rawCount: 3, found: 3 }])
+    for (const [view, props] of popups(more))
+      assert.ok(!(await read(view, props)).buttons.includes("Try again"));
+});
+
 test("a picker whose filters hid every source says only that, with or without debrid", async () => {
   for (const debridCount of [0, 1])
     for (const more of [{}, { unreadAddons: true }, { silent: ["One"] }]) {
