@@ -64,19 +64,25 @@ export function PlayOnReceiver() {
     if (!isTauri) return;
     let cancelled = false;
     let unlisten: (() => void) | null = null;
+    let last = Promise.resolve();
     void listen<{ clientId: number; raw: string; authed?: boolean }>("remote://cmd", (event) => {
       const raw = event.payload?.raw;
       if (!raw || !raw.includes("queueMeta")) return;
-      void readQueueCommand(
+      const read = readQueueCommand(
         raw,
         event.payload.authed === true,
         hostTrustStore(),
         () => deviceOptions().remote,
-      ).then(async (command) => {
-        if (!command) return;
-        const meta = toMeta(command);
-        if (await mayQueue(meta).catch(() => false)) queueAdd(meta, toEpisode(command));
-      });
+      );
+      // One after the other: a title that is looked up for longer keeps its place.
+      last = last
+        .then(async () => {
+          const command = await read;
+          if (!command) return;
+          const meta = toMeta(command);
+          if (await mayQueue(meta)) queueAdd(meta, toEpisode(command));
+        })
+        .catch(() => {});
     }).then((stop) => {
       if (cancelled) stop();
       else unlisten = stop;

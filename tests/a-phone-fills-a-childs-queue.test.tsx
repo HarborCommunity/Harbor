@@ -18,6 +18,13 @@ const FILMS: Record<string, string[]> = {
   tt0000072: ["Horror"],
 };
 
+async function sends(metaId: string) {
+  const command = { action: "queueMeta", metaId, metaType: "movie", name: metaId };
+  const raw = JSON.stringify({ t: "cmd", command });
+  await act(() => emit("remote://cmd", { clientId: 1, raw, authed: true }));
+}
+const isQueuedAt = (id: string) => queueIndexOf({ id, type: "movie", name: id });
+
 async function queued(t: TestContext, isChild: boolean) {
   const view = await openHarbor(wholePage(<PlayOnReceiver />), () => {
     localStorage.clear();
@@ -37,13 +44,9 @@ async function queued(t: TestContext, isChild: boolean) {
   t.after(view.unmount);
   queueClear();
   await settle(100);
-  for (const metaId of Object.keys(FILMS)) {
-    const command = { action: "queueMeta", metaId, metaType: "movie", name: metaId };
-    const raw = JSON.stringify({ t: "cmd", command });
-    await act(() => emit("remote://cmd", { clientId: 1, raw, authed: true }));
-  }
+  for (const metaId of Object.keys(FILMS)) await sends(metaId);
   await settle(300);
-  return Object.keys(FILMS).filter((id) => queueIndexOf({ id, type: "movie", name: id }) >= 0);
+  return Object.keys(FILMS).filter((id) => isQueuedAt(id) >= 0);
 }
 
 test("the queue of a child takes only what is for children", async (t) => {
@@ -52,4 +55,22 @@ test("the queue of a child takes only what is for children", async (t) => {
 
 test("the queue of a grown-up takes everything", async (t) => {
   assert.deepEqual(await queued(t, false), ["tt0000071", "tt0000072"]);
+});
+
+test("the queue of a child keeps the order in which the titles were sent", async (t) => {
+  await queued(t, true);
+  queueClear();
+  let go = () => {};
+  const slow = new Promise<void>((done) => (go = done));
+  globalThis.fetch = (async (input: string) => {
+    const id = /tt\d+/.exec(String(input))![0];
+    if (id === "tt0000073") await slow;
+    return Response.json({ meta: { id, type: "movie", name: id, genres: ["Family"] } });
+  }) as typeof fetch;
+  await sends("tt0000073");
+  await sends("tt0000074");
+  await settle(100);
+  await act(async () => go());
+  await settle(300);
+  assert.deepEqual([isQueuedAt("tt0000073"), isQueuedAt("tt0000074")], [0, 1]);
 });
