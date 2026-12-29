@@ -48,6 +48,7 @@ export function ContinuePrompt() {
   useEffect(() => {
     if (!ready || closed || card || !onboarded || bigPicture || pickerOpen || !activeId) return;
     if (topKind === "player") return;
+    if (topKind !== "home" && topKind !== "discover" && topKind !== "library") return;
     if (resumable) setCard(resumable);
   }, [ready, closed, card, onboarded, bigPicture, pickerOpen, activeId, topKind, resumable]);
 
@@ -72,6 +73,7 @@ export function ContinuePrompt() {
   const { closing, close } = useModalExit(onClose);
 
   if (!card || closed) return null;
+  if (topKind !== "home" && topKind !== "discover" && topKind !== "library") return null;
 
   const progress = Math.max(0, Math.min(1, card.positionMs / card.durationMs));
   const episode =
