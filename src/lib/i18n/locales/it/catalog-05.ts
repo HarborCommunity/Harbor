@@ -786,7 +786,6 @@ const catalog05: Record<string, string> = {
   "No sources": "Nessuna fonte",
   "No sources cached": "Nessuna fonte nella cache",
   "No sources found": "Nessuna fonte trovata",
-  "No sources found for this episode.": "Nessuna fonte trovata per questo episodio.",
   "No sources loaded for this title yet.":
     "Non è stata ancora caricata alcuna fonte per questo titolo.",
   "No sources match these filters": "Nessuna fonte corrisponde a questi filtri",

@@ -306,11 +306,7 @@ export async function startNuvioWebAuth(
   });
 }
 
-/**
- * Who signs in again, after signing out or because the sign-in ran out, finds everything that only
- * this PC has: what a child may do, locks, changes that wait for the account. Anybody else finds
- * nothing.
- */
+/** Who signs in again finds what only this PC has, but no add-on that waited at a sign-out. Others find nothing. */
 function beginNuvioSession(session: NuvioSession): void {
   const { id } = session.user;
   const owner = loadNuvioState().left?.accountId ?? getNuvioAccountId() ?? nuvioAccountInNames(id);
@@ -322,9 +318,9 @@ function beginNuvioSession(session: NuvioSession): void {
   activateNuvioAccountProvider();
 }
 
-/** Copies of what the account has, and add-ons with their keys: it gives them back at a sign-in. */
+/** Copies of what the account has. Every add-on address too, also of a change that waits: it can hold a key. */
 const COPIES =
-  /^harbor\.(?:nuvio\.(?:library\.(?!pending_)|watched_items\.|manifest_cache\.|dismissedNextUp\.v1\.)|installed-addons\.nuvio-|watchlist\.(?:aggregate\.)?v1\.nuvio\.|theme-session\.nuvio)/;
+  /^harbor\.(?:nuvio\.(?:library\.(?!pending_)|watched_items\.|manifest_cache\.|addons\.waiting\.|dismissedNextUp\.v1\.)|installed-addons\.nuvio-|watchlist\.(?:aggregate\.)?v1\.nuvio\.|theme-session\.nuvio)/;
 
 /** Closes what the account shows. What only this PC has stays for the next sign-in. */
 function closeNuvioAccount(): void {

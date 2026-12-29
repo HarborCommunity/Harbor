@@ -533,6 +533,7 @@ const playback: Record<string, string> = {
   "No source returned a stream": "没有任何来源返回视频流",
   "Older or foreign titles often need another stream addon to find anything.":
     "较老或外语条目通常需要其他视频流插件才能找到资源。",
+  "{size} · {n} seeders · Addon": "{size} · {n} 个做种用户 · 插件",
   "Sample addon 4K": "示例插件 4K",
   "Debrid is down": "Debrid 服务不可用",
   "No debrid configured": "未配置 Debrid",

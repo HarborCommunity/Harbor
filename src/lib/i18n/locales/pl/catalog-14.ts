@@ -254,6 +254,7 @@ const catalog14: Record<string, string> = {
   "Try it for ${n}": "Wypróbuj za ${n}",
   "Older or foreign titles often need another stream addon to find anything.":
     "Starsze lub zagraniczne tytuły często wymagają innego dodatku do strumieniowania, aby cokolwiek znaleźć.",
+  "{size} · {n} seeders · Addon": "{size} · {n} seedów · Dodatek",
   "Sample addon 4K": "Przykładowy dodatek 4K",
   "Trying source {n}": "Próba źródła {n}",
   Tubi: "Tubi",

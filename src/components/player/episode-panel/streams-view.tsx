@@ -11,6 +11,7 @@ import { hasCachedMarker } from "@/lib/streams/cached";
 import type { PlayEpisode } from "@/lib/view";
 import { parseKitsuId } from "@/lib/providers/kitsu";
 import { splitFranchiseDisplaySeason } from "@/lib/streams/anime-identity-core";
+import { exhaustedWords, searchOutcome } from "@/views/play-picker/exhausted-words";
 import { useAddons } from "@/views/play-picker/use-addons";
 import { useAnimeAltTitles } from "@/views/play-picker/use-anime-alt-titles";
 import { useImdbId } from "@/views/play-picker/use-imdb-id";
@@ -40,12 +41,13 @@ export function StreamsView({
   const { authKey } = useAuth();
   const { settings } = useSettings();
   const debrids = useDebridClients();
-  const { addons } = useAddons(authKey, settings);
+  const lists = useAddons(authKey, settings);
+  const { addons } = lists;
   const resolvedImdb = useImdbId(meta, settings.tmdbKey);
   const imdbId = resolvedImdb.id;
   const streamIds = useStreamIds(meta, episode, imdbId);
   const animeTitles = useAnimeAltTitles(meta);
-  const { result, loading, pipelineDone } = usePipelineResult({
+  const { result, loading, pipelineDone, addonQuorum, refresh } = usePipelineResult({
     meta,
     episode,
     imdbId,
@@ -106,6 +108,20 @@ export function StreamsView({
       ? `S${partSeason} · E${String(episode.episode).padStart(2, "0")}`
       : `S${episode.imdbSeason ?? episode.season} · E${String(episode.imdbEpisode ?? episode.episode).padStart(2, "0")}`;
 
+  const nothing = exhaustedWords(t, {
+    title: `${meta.name} ${epLabel}`,
+    ...searchOutcome(meta, lists, result, {
+      tried: 0,
+      found: totalStreams,
+      addonCount: addonQuorum.queriedAddonIds.length,
+      debridCount: debrids.length,
+    }),
+  });
+  const askAgain = () => {
+    if (lists.unreadAddons) lists.readAgain();
+    refresh();
+  };
+
   return (
     <>
       <header className="flex items-center gap-2 px-4 pb-4 pt-7">
@@ -150,9 +166,21 @@ export function StreamsView({
           </div>
         )}
         {!loading && totalStreams === 0 && pipelineDone && (
-          <p className="px-2 py-10 text-center text-[13.5px] text-ink-muted">
-            {t("No sources found for this episode.")}
-          </p>
+          <div
+            role="status"
+            className="flex flex-col items-center gap-2 px-2 py-10 text-center text-[13.5px] text-ink-muted"
+          >
+            <p className="font-semibold text-ink">{nothing.headline}</p>
+            <p>{nothing.words}</p>
+            {nothing.helps === "again" && (
+              <button
+                onClick={askAgain}
+                className="mt-2 flex h-10 items-center rounded-full bg-elevated px-4 text-[13px] font-semibold text-ink transition-colors hover:bg-raised"
+              >
+                {t("Try again")}
+              </button>
+            )}
+          </div>
         )}
         {totalStreams > 0 && (
           <>

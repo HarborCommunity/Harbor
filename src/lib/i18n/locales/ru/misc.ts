@@ -294,6 +294,7 @@ const misc: Record<string, string> = {
     "В веб-версии Harbor доступны только дополнения, разрешающие доступ из браузера. Для ещё не вышедших названий источников обычно нет.",
   "Older or foreign titles often need another stream addon to find anything.":
     "Для старых или зарубежных названий часто нужно ещё одно дополнение с потоками.",
+  "{size} · {n} seeders · Addon": "{size} · Сидеров: {n} · Дополнение",
   "Sample addon 4K": "Пример дополнения 4K",
   "Search wider": "Расширить поиск",
   "Wide search · still empty": "Расширенный поиск · всё равно пусто",

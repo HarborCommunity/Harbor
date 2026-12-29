@@ -155,7 +155,6 @@ const player: Record<string, string> = {
   "Next Episode": "Следующая серия",
   "No description available.": "Описание недоступно.",
   "No episodes found for this season.": "Для этого сезона серии не найдены.",
-  "No sources found for this episode.": "Для этой серии источники не найдены.",
   "No subtitles found yet. Try the search at the bottom.":
     "Субтитры пока не найдены. Попробуйте поиск ниже.",
   "No tracks match these filters. Try toggling HI/SDH or Forced.":

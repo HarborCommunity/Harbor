@@ -44,6 +44,7 @@ const catalog: Record<string, string> = {
   "Try it for ${n}": "Coba seharga ${n}",
   "Older or foreign titles often need another stream addon to find anything.":
     "Judul lama atau asing sering kali memerlukan addon stream lain untuk menemukan hasil.",
+  "{size} · {n} seeders · Addon": "{size} · {n} seeder · Addon",
   "Sample addon 4K": "Contoh addon 4K",
   "Trying source {n}": "Mencoba sumber {n}",
   Tubi: "Tubi",

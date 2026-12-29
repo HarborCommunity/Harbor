@@ -477,6 +477,7 @@ const misc: Record<string, string> = {
   Troubleshooting: "Solución de problemas",
   "Older or foreign titles often need another stream addon to find anything.":
     "Los títulos antiguos o extranjeros suelen necesitar otro complemento de fuentes para encontrar algo.",
+  "{size} · {n} seeders · Addon": "{size} · {n} seeders · Complemento",
   "Sample addon 4K": "Complemento de ejemplo 4K",
   "Tune picks": "Ajustar selecciones",
   "Tune your picks": "Ajustar tus selecciones",

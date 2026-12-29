@@ -51,8 +51,8 @@ const pickerWords: Record<string, string> = {
   "The resolution is what the addon says it is, and some addons are wrong. 1080p or 4K on a film that is still in cinemas is often a recording from the cinema. Harbor ranks clear mismatches lower. If the first source looks odd, pick another one from the list.":
     "The resolution is what the addon says it is, and some addons are wrong. 1080p or 4K on a film that is still in cinemas is often a recording from the cinema. Harbor ranks clear mismatches lower. If the first source looks odd, pick another one from the list.",
   "{name} could not be reached": "{name} could not be reached",
-  "So Harbor cannot tell whether this title has sources. Try again in a moment.":
-    "So Harbor cannot tell whether this title has sources. Try again in a moment.",
+  "Harbor cannot tell whether this title has sources. Try again in a moment.":
+    "Harbor cannot tell whether this title has sources. Try again in a moment.",
   "Still waiting for {names}": "Still waiting for {names}",
   "wrong title": "wrong title",
   "Cam Recording": "Cam Recording",

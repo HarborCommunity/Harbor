@@ -87,6 +87,7 @@ const catalog11: Record<string, string> = {
   "Try it for ${n}": "${n}에 체험하기",
   "Older or foreign titles often need another stream addon to find anything.":
     "오래되었거나 해외 작품은 다른 스트림 애드온이 있어야 검색되는 경우가 많습니다.",
+  "{size} · {n} seeders · Addon": "{size} · 시더 {n}명 · 애드온",
   "Sample addon 4K": "샘플 애드온 4K",
   "Trying source {n}": "소스 {n} 시도 중",
   Tubi: "Tubi",

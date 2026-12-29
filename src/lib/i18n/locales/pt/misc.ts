@@ -314,6 +314,7 @@ const misc: Record<string, string> = {
     "Na web, o Harbor só consegue acessar addons que permitem acesso pelo navegador. Para títulos ainda não lançados, geralmente nenhuma fonte existe ainda.",
   "Older or foreign titles often need another stream addon to find anything.":
     "Títulos antigos ou estrangeiros geralmente precisam de outro addon de streaming para encontrar algo.",
+  "{size} · {n} seeders · Addon": "{size} · {n} seeders · Addon",
   "Sample addon 4K": "Addon de exemplo 4K",
   "Search wider": "Ampliar busca",
   "Wide search · still empty": "Busca ampla · ainda vazia",

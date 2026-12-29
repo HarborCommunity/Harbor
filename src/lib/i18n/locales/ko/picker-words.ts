@@ -49,8 +49,8 @@ const pickerWords: Record<string, string> = {
   "The resolution is what the addon says it is, and some addons are wrong. 1080p or 4K on a film that is still in cinemas is often a recording from the cinema. Harbor ranks clear mismatches lower. If the first source looks odd, pick another one from the list.":
     "해상도는 애드온이 알려 준 값이며 틀린 애드온도 있습니다. 아직 극장에서 상영 중인 영화의 1080p나 4K는 극장에서 촬영한 영상인 경우가 많습니다. Harbor는 분명히 맞지 않는 것을 아래로 내립니다. 첫 번째 소스가 이상해 보이면 목록에서 다른 것을 고르세요.",
   "{name} could not be reached": "{name}에 연결할 수 없습니다",
-  "So Harbor cannot tell whether this title has sources. Try again in a moment.":
-    "그래서 Harbor는 이 작품에 소스가 있는지 알 수 없습니다. 잠시 후 다시 시도하세요.",
+  "Harbor cannot tell whether this title has sources. Try again in a moment.":
+    "Harbor는 이 작품에 소스가 있는지 알 수 없습니다. 잠시 후 다시 시도하세요.",
   "Still waiting for {names}": "아직 응답을 기다리는 중: {names}",
   "wrong title": "다른 작품",
   "Cam Recording": "극장 녹화본",

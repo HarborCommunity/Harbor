@@ -487,6 +487,7 @@ const misc: Record<string, string> = {
     "Trends, Kinofilme und Inhalte aller Streamingdienste.",
   "Older or foreign titles often need another stream addon to find anything.":
     "Für ältere oder ausländische Titel brauchst du oft ein weiteres Stream-Add-on, um überhaupt etwas zu finden.",
+  "{size} · {n} seeders · Addon": "{size} · {n} Seeder · Add-on",
   "Sample addon 4K": "Beispiel-Add-on 4K",
   "Tune picks": "Empfehlungen anpassen",
   "Tune your Top Picks": "Deine Top-Empfehlungen anpassen",

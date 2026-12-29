@@ -76,7 +76,7 @@ export function unansweredWords(t: Translate, down: string[], silent: string[] =
           : t("Could not load sources");
   return {
     headline,
-    words: t("So Harbor cannot tell whether this title has sources. Try again in a moment."),
+    words: t("Harbor cannot tell whether this title has sources. Try again in a moment."),
   };
 }
 

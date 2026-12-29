@@ -46,6 +46,13 @@ test("the note of an addon tells its account by address and by id, never the add
   assert.equal(resolveAddonOrigin("https://films.example/debridkey=another"), "custom");
 });
 
+test("an addon that could not be read has its address for an id, which is not noted either", () => {
+  recordStremioAddons(listed("films"));
+  recordNuvioAddons([{ transportUrl: url("away"), manifest: { id: url("away") } }]);
+  assert.equal(notes().includes("let-me-in"), false);
+  assert.equal(resolveAddonOrigin(url("away")), "nuvio");
+});
+
 test("an older version, which wants a text for every address, can read the notes", () => {
   recordStremioAddons([...listed("films"), { transportUrl: "" }]);
   recordNuvioAddons(listed("shows"));

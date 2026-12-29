@@ -264,7 +264,7 @@ export async function runStreamPlugin(
     h.lastError = text;
     h.lastTitle = req.title;
     health.set(plugin.id, h);
-    dwarn(`[plugins] ${plugin.name} failed`, e);
+    dwarn(`[plugins] ${plugin.format} failed: ${e instanceof Error ? e.name : "error"}`);
     void recordFailure(plugin, text);
     throw e;
   } finally {

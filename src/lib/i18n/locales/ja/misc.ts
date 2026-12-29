@@ -238,6 +238,7 @@ const misc: Record<string, string> = {
     "Web版の Harbor からアクセスできるのは、ブラウザアクセスを許可するアドオンのみです。未公開作品には通常、まだソースがありません。",
   "Older or foreign titles often need another stream addon to find anything.":
     "古い作品や海外作品を見つけるには、別のストリームアドオンが必要になることがよくあります。",
+  "{size} · {n} seeders · Addon": "{size} · シーダー{n}人 · アドオン",
   "Sample addon 4K": "サンプルアドオン 4K",
   "Search wider": "検索範囲を広げる",
   "Wide search · still empty": "広範囲検索・結果なし",

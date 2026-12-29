@@ -876,6 +876,7 @@ const miscC: Record<string, string> = {
   "Try a genre": "Bir tür deneyin",
   "Older or foreign titles often need another stream addon to find anything.":
     "Eski veya yabancı içeriklerde sonuç bulmak için genellikle başka bir yayın eklentisi gerekir.",
+  "{size} · {n} seeders · Addon": "{size} · {n} kaynak paylaşan · Eklenti",
   "Sample addon 4K": "Örnek eklenti 4K",
   Tubi: "Tubi",
   Tue: "Sal",

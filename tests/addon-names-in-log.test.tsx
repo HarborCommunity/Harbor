@@ -1,6 +1,8 @@
 import { act, draw } from "./helpers/picker-dom.tsx";
 import assert from "node:assert/strict";
+import { globSync, readFileSync } from "node:fs";
 import test, { type TestContext } from "node:test";
+import ts from "typescript";
 import type { Addon } from "@/lib/addons";
 import { signedIn } from "./helpers/addon-accounts.ts";
 
@@ -112,6 +114,28 @@ test("no reason to skip an addon and no way to ask it brings its name into the l
   ])
     assert.ok(said.includes(part), `${part} in ${said}`);
   assert.doesNotMatch(said, /Home box|my-family/);
+});
+
+test("nor do the lines that only a developer sees", () => {
+  const named: string[] = [];
+  const files = globSync("src/{lib/{streams,subtitles},views/play-picker}/**/*.{ts,tsx}");
+  assert.ok(files.length > 50);
+  for (const file of files) {
+    const source = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest);
+    const look = (node: ts.Node): void => {
+      if (ts.isCallExpression(node)) {
+        const [called, ...given] = [node.expression, ...node.arguments].map((n) =>
+          n.getText(source),
+        );
+        const isLog = /^(d(log|info|warn)|console\.\w+)$/.test(called);
+        if (isLog && /(manifest\??|plugin)\.name|addonName/.test(given.join()))
+          named.push(`${file}: ${given[0].slice(0, 80)}`);
+      }
+      ts.forEachChild(node, look);
+    };
+    look(source);
+  }
+  assert.deepEqual(named, []);
 });
 
 test("the picker still names an addon that failed", async (t) => {

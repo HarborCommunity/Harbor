@@ -194,6 +194,7 @@ const misc: Record<string, string> = {
     "Trên web, Harbor chỉ có thể truy cập các tiện ích bổ sung cho phép trình duyệt truy cập. Với nội dung chưa phát hành, thường chưa có nguồn nào.",
   "Older or foreign titles often need another stream addon to find anything.":
     "Nội dung cũ hoặc nước ngoài thường cần một tiện ích bổ sung nguồn phát khác mới tìm được nguồn.",
+  "{size} · {n} seeders · Addon": "{size} · {n} seeder · Tiện ích bổ sung",
   "Sample addon 4K": "Tiện ích bổ sung mẫu 4K",
   "Search wider": "Tìm kiếm rộng hơn",
   "Wide search · still empty": "Tìm kiếm rộng · vẫn không có kết quả",

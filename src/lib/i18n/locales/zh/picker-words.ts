@@ -48,8 +48,8 @@ const pickerWords: Record<string, string> = {
   "The resolution is what the addon says it is, and some addons are wrong. 1080p or 4K on a film that is still in cinemas is often a recording from the cinema. Harbor ranks clear mismatches lower. If the first source looks odd, pick another one from the list.":
     "分辨率以插件提供的为准，而有些插件会标错。仍在影院上映的电影若标为 1080p 或 4K，往往是影院偷录版。Harbor 会把明显不符的来源排得更靠后。如果第一个来源看起来不对，请从列表中选择另一个。",
   "{name} could not be reached": "无法连接到 {name}",
-  "So Harbor cannot tell whether this title has sources. Try again in a moment.":
-    "因此 Harbor 无法确定此条目是否有来源。请稍后重试。",
+  "Harbor cannot tell whether this title has sources. Try again in a moment.":
+    "Harbor 无法确定此条目是否有来源。请稍后重试。",
   "Still waiting for {names}": "仍在等待 {names}",
   "wrong title": "条目不符",
   "Cam Recording": "影院偷录",

@@ -3,7 +3,7 @@ import { persistCritical } from "./storage-recovery";
 import { purgeGameNotes } from "./games/game-notes";
 import { readDurableItem, removeNames } from "./durable-store";
 import { getAllSecrets, setSecret, subscribeSecretsSettled } from "./secret-store";
-import { stremioSessionKey, writeStremioSession } from "./stremio-session";
+import { stremioAccountOf, stremioSessionKey, writeStremioSession } from "./stremio-session";
 import {
   createContext,
   useCallback,
@@ -27,7 +27,7 @@ import { noteProfileDeleted } from "./profile-sync/roster-section";
 import { isProfileLocked, refuseProfileSelect } from "./profile-sync/profile-lock";
 import type { LocalProfileLike } from "./profile-sync/types";
 import type { NuvioProfile } from "./nuvio/nuvio-types";
-import { recordStremioAddons } from "./nuvio/nuvio-addon-registry";
+import { forgetStremioAddons } from "./nuvio/nuvio-addon-registry";
 import { loadNuvioState } from "./nuvio/nuvio-client";
 import {
   clearNuvioSessionUnlocks,
@@ -121,8 +121,12 @@ function purgeProfileStorage(id: string): void {
   } catch {
     /* Keep the existing profile cleanup best-effort. */
   }
-  // The addresses of the account's addons can hold keys. Nothing says whose they are.
-  if (localStorage.getItem(stremioSessionKey(id))) recordStremioAddons([]);
+  try {
+    const session = JSON.parse(localStorage.getItem(stremioSessionKey(id)) ?? "null");
+    if (session?.authKey) forgetStremioAddons(stremioAccountOf(session));
+  } catch {
+    /* A sign-in that cannot be read brought no addons here. */
+  }
   removeNames(isTheirs);
   // The Stremio session is mirrored there, so a later WebView wipe would bring it back.
   subscribeSecretsSettled(() => {

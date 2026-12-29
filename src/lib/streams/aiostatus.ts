@@ -69,7 +69,7 @@ export async function fetchAioStatusHealth(
     dlog(`[aiostatus] no AIOStatus addon detected`);
     return null;
   }
-  dlog(`[aiostatus] found: ${status.manifest.name}`);
+  dlog(`[aiostatus] found`);
   const base = addonBaseUrl(status.transportUrl);
 
   const catalogDefs =
@@ -95,7 +95,9 @@ export async function fetchAioStatusHealth(
           metas.push({ ...meta, resType: def.type });
         }
       } catch (e) {
-        dwarn(`[aiostatus] catalog ${def.id} fetch failed: ${e instanceof Error ? e.message : e}`);
+        dwarn(
+          `[aiostatus] catalog ${def.id} fetch failed: ${e instanceof Error ? e.name : "error"}`,
+        );
       }
     }),
   );

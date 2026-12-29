@@ -49,8 +49,8 @@ const pickerWords: Record<string, string> = {
   "The resolution is what the addon says it is, and some addons are wrong. 1080p or 4K on a film that is still in cinemas is often a recording from the cinema. Harbor ranks clear mismatches lower. If the first source looks odd, pick another one from the list.":
     "रिज़ॉल्यूशन वही है जो ऐडऑन बताता है, और कुछ ऐडऑन गलत होते हैं। जो फ़िल्म अभी सिनेमाघरों में है, उसका 1080p या 4K अक्सर सिनेमाघर में की गई रिकॉर्डिंग होता है। Harbor साफ़ तौर पर मेल न खाने वालों को नीचे रखता है। अगर पहला स्रोत अजीब लगे, तो सूची से कोई दूसरा चुनें।",
   "{name} could not be reached": "{name} से संपर्क नहीं हो सका",
-  "So Harbor cannot tell whether this title has sources. Try again in a moment.":
-    "इसलिए Harbor नहीं बता सकता कि इस शीर्षक के स्रोत हैं या नहीं। थोड़ी देर में फिर कोशिश करें।",
+  "Harbor cannot tell whether this title has sources. Try again in a moment.":
+    "Harbor नहीं बता सकता कि इस शीर्षक के स्रोत हैं या नहीं। थोड़ी देर में फिर कोशिश करें।",
   "Still waiting for {names}": "अभी भी इनका इंतज़ार है: {names}",
   "wrong title": "गलत शीर्षक",
   "Cam Recording": "सिनेमाघर की रिकॉर्डिंग",

@@ -17,6 +17,7 @@ import { isFilterEmpty, matchesCustomFilter } from "@/lib/streams/custom-filters
 import { sortStreams } from "@/lib/streams/source-sort";
 import type { SourceDescriptor } from "@/lib/together/protocol";
 import { buildMatchScores, matchBadge } from "@/lib/together/source-match";
+import { exhaustedWords } from "@/views/play-picker/exhausted-words";
 import { addonInstanceKey, buildAddonOptions } from "@/views/play-picker/picker-utils";
 import {
   FACET_DIMS,
@@ -123,7 +124,7 @@ export function StreamSwitcher({
     return subscribePickerCache(updateCache);
   }, [meta, episode, settings.animePreferImdbStreams]);
 
-  const { refreshing, refresh } = useSwitcherRefresh({
+  const { refreshing, refresh, outcome } = useSwitcherRefresh({
     meta,
     episode,
     imdbId: imdbId ?? null,
@@ -428,6 +429,10 @@ export function StreamSwitcher({
   };
   void cache?.meta.name;
   void cache?.episode;
+  const nothing =
+    outcome && !refreshing && allStreams.length === 0
+      ? exhaustedWords(t, { title: meta.name, ...outcome })
+      : null;
 
   if (!open) return null;
 
@@ -500,13 +505,20 @@ export function StreamSwitcher({
 
         {!cache || list.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-4 px-8 py-12 text-center">
-            <p className="text-[13.5px] text-ink-muted">
-              {refreshing
-                ? t("Looking for sources…")
-                : allStreams.length > 0
-                  ? t("No sources match these filters")
-                  : t("No sources loaded for this title yet.")}
-            </p>
+            {nothing ? (
+              <div role="status" className="flex flex-col gap-1.5 text-[13.5px] text-ink-muted">
+                <p className="font-semibold text-ink">{nothing.headline}</p>
+                <p>{nothing.words}</p>
+              </div>
+            ) : (
+              <p className="text-[13.5px] text-ink-muted">
+                {refreshing
+                  ? t("Looking for sources…")
+                  : allStreams.length > 0
+                    ? t("No sources match these filters")
+                    : t("No sources loaded for this title yet.")}
+              </p>
+            )}
             <button
               onClick={() => refresh()}
               disabled={refreshing}

@@ -401,7 +401,6 @@ const catalog: Record<string, string> = {
   "No sources": "Tidak ada sumber",
   "No sources cached": "Tidak ada sumber dalam cache",
   "No sources found": "Sumber tidak ditemukan",
-  "No sources found for this episode.": "Tidak ditemukan sumber untuk episode ini.",
   "No sources loaded for this title yet.": "Belum ada sumber yang dimuat untuk judul ini.",
   "No sources match these filters": "Tidak ada sumber yang cocok dengan filter ini",
   "No sources match your filter": "Tidak ada sumber yang cocok dengan filter Anda",

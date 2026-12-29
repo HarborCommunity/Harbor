@@ -142,7 +142,6 @@ const common: Record<string, string> = {
   "No matches": "Eşleşme yok",
   "No matches for these filters.": "Bu filtrelerle eşleşen sonuç yok.",
   "No more found for this category.": "Bu kategori için başka sonuç bulunamadı.",
-  "No sources found for this episode.": "Bu bölüm için kaynak bulunamadı.",
   "No tabs selected": "Sekme seçilmedi",
   "Now Playing": "Şimdi oynatılıyor",
   "Now watching": "Şimdi izleniyor",

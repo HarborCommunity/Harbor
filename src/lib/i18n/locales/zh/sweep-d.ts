@@ -549,7 +549,6 @@ const sweepD: Record<string, string> = {
   "No sources": "无来源",
   "No sources cached": "暂无缓存的来源",
   "No sources found": "未找到来源",
-  "No sources found for this episode.": "未找到本集的播放源。",
   "No sources match these filters": "没有符合这些筛选条件的来源",
   "No sources match your filter": "没有符合筛选条件的内容源",
   "No sources match your filter. Showing all sources.":

@@ -49,8 +49,8 @@ const pickerWords: Record<string, string> = {
   "The resolution is what the addon says it is, and some addons are wrong. 1080p or 4K on a film that is still in cinemas is often a recording from the cinema. Harbor ranks clear mismatches lower. If the first source looks odd, pick another one from the list.":
     "Độ phân giải là do tiện ích bổ sung cho biết, và một số tiện ích ghi sai. 1080p hoặc 4K của một phim còn đang chiếu rạp thường là bản quay trong rạp. Harbor xếp những nguồn sai rõ ràng xuống thấp hơn. Nếu nguồn đầu tiên trông lạ, hãy chọn nguồn khác trong danh sách.",
   "{name} could not be reached": "Không thể kết nối tới {name}",
-  "So Harbor cannot tell whether this title has sources. Try again in a moment.":
-    "Vì vậy Harbor không biết nội dung này có nguồn hay không. Hãy thử lại sau giây lát.",
+  "Harbor cannot tell whether this title has sources. Try again in a moment.":
+    "Harbor không biết nội dung này có nguồn hay không. Hãy thử lại sau giây lát.",
   "Still waiting for {names}": "Vẫn đang chờ {names}",
   "wrong title": "sai nội dung",
   "Cam Recording": "Bản quay trong rạp",

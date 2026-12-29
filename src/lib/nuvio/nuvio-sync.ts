@@ -3400,7 +3400,9 @@ export async function addAddonToNuvio(
   forgetNuvioManifests((item.replaces ?? []).filter((url) => url !== item.url));
   const slot = resolveEffectiveNuvioAddonSlot(harborProfileId);
   const account = getNuvioAccountId();
-  return addonsInTurn(() => {
+  const stillHere = watchSignIn(slot);
+  return addonsInTurn(async () => {
+    if (!stillHere()) return false;
     const before = readWaitingAddons(slot, account);
     const isBefore = (a: WaitingAddon) => a.url === item.url || !!item.replaces?.includes(a.url);
     const waiting = before.filter((a) => !isBefore(a));
@@ -3429,7 +3431,9 @@ export async function switchNuvioAddon(
   if (!isNuvioSignedIn()) return false;
   const slot = resolveEffectiveNuvioAddonSlot(harborProfileId);
   const account = getNuvioAccountId();
+  const stillHere = watchSignIn(slot);
   return addonsInTurn(async () => {
+    if (!stillHere()) return false;
     const waiting = readWaitingAddons(slot, account);
     const switched = waiting.some((a) => a.url === url)
       ? waiting.map((a) => (a.url === url ? { ...a, enabled } : a))

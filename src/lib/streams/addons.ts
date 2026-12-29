@@ -343,7 +343,7 @@ export async function fetchAddonStreams(
         if (onPartial) onPartial(accumulated.slice());
       })
       .catch((e) => {
-        if (!signal.aborted) dwarn(`[addons] ${label} failed`, e);
+        if (!signal.aborted) dwarn(`[addons] ${label} failed: ${failureCodeFor(e)}`);
       })
       .finally(() => {
         if (!plugin) settled += 1;
@@ -595,11 +595,11 @@ async function fetchOneUncached(
       return { streams };
     } catch (e) {
       if (timedOut) {
-        dwarn(`[addons] ${addon.manifest.name} timed out after ${limit}ms — dropped`);
+        dwarn(`[addons] ${detectAddonFamily(addon)} timed out after ${limit}ms — dropped`);
         return { failure: "timeout" };
       }
       if (!signal.aborted) {
-        dwarn(`[addons] ${addon.manifest.name} failed`, e);
+        dwarn(`[addons] ${detectAddonFamily(addon)} failed: ${failureCodeFor(e)}`);
       }
       return { failure: failureCodeFor(e) };
     } finally {
@@ -607,7 +607,7 @@ async function fetchOneUncached(
       signal.removeEventListener("abort", onParentAbort);
       const elapsed = Math.round(performance.now() - startedAt);
       if (elapsed > 2500 && !timedOut) {
-        dlog(`[addons] ${addon.manifest.name} took ${elapsed}ms`);
+        dlog(`[addons] ${detectAddonFamily(addon)} took ${elapsed}ms`);
       }
     }
   };

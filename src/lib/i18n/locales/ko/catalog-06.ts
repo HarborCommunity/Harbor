@@ -660,7 +660,6 @@ const catalog06: Record<string, string> = {
   "No sources": "소스 없음",
   "No sources cached": "캐시된 소스 없음",
   "No sources found": "소스를 찾을 수 없습니다",
-  "No sources found for this episode.": "이 에피소드의 소스를 찾을 수 없습니다.",
   "No sources loaded for this title yet.": "이 작품에 아직 로드된 소스가 없습니다.",
   "No sources match these filters": "이 필터와 일치하는 소스가 없습니다",
   "No sources match your filter": "필터와 일치하는 소스가 없습니다",

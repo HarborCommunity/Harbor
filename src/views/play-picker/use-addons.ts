@@ -7,10 +7,9 @@ import {
   loadInstalled,
 } from "@/lib/addon-store";
 import { cachedUserAddons, withDebridKeys, type Addon } from "@/lib/addons";
-import { resolveEffectiveStremioAuthKey } from "@/lib/auth";
+import { noteStremioAddons, resolveEffectiveStremioAuthKey } from "@/lib/auth";
 import { isNuvioSignedIn, isNuvioProviderActive } from "@/lib/nuvio/nuvio-client";
 import { answeredNuvioAddons, fetchNuvioAddons } from "@/lib/nuvio/nuvio-sync";
-import { recordStremioAddons } from "@/lib/nuvio/nuvio-addon-registry";
 import { applyOrderToItems, loadDisplayOrder } from "@/lib/addons-store/reorder";
 import type { useSettings } from "@/lib/settings";
 import { compareVersions } from "@/lib/updater/compare-versions";
@@ -141,11 +140,8 @@ export function useAddons(
       const allInstalled = await fetchInstalledAddons().catch(() => []);
       const installed = filterEnabled(allInstalled);
       if (cancelled) return;
-      // Somebody else may be signed in by now, or nobody.
-      const isTheirs = resolveEffectiveStremioAuthKey() === stremioKey;
-      if (answer && isTheirs && (!isNuvio || nuvioAddonMode === "combined")) {
-        recordStremioAddons(answer);
-      }
+      if (answer && stremioKey && (!isNuvio || nuvioAddonMode === "combined"))
+        noteStremioAddons(stremioKey, answer);
       const merged: Addon[] = [];
       const idxByUrl = new Map<string, number>();
       const candidateAddons =
@@ -178,13 +174,10 @@ export function useAddons(
       const unreadAddons =
         !answer ||
         !allHere ||
-        // Without an answer from Nuvio, the list kept on this PC is the one that is searched.
-        (!nuvioAnswer &&
-          !nuvioAddons.some(
-            (a) => !neverAsked(a) && declaresStream(read.get(a.transportUrl) ?? a),
-          )) ||
+        // The copy on this PC is searched then, but the account may have more by now.
+        !nuvioAnswer ||
         resolved.some((a) => !read.has(a.transportUrl) && !neverAsked(a));
-      const noneStreams = !unreadAddons && !!nuvioAnswer && !anyMayStream;
+      const noneStreams = !unreadAddons && !anyMayStream;
       merged.length = 0;
       merged.push(...filterAdultAddons(resolved, settings.hideContent.adult !== false));
       const savedOrder = loadDisplayOrder();

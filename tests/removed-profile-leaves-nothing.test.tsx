@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { stremioAccountOf } from "../src/lib/stremio-session.ts";
 import { evaluateModule, quietImports, withDomPage } from "./helpers/module-dom.ts";
 
 type Profiles = {
@@ -16,8 +17,8 @@ async function withTwoProfiles(
   run: (page: {
     window: Window;
     secrets: Map<string, string>;
-    /** How many addresses were noted each time those of the Stremio account were. */
-    noted: number[];
+    /** The Stremio accounts whose addons were let go of. */
+    forgotten: string[];
     profiles: () => Profiles;
     act: (work: () => void) => Promise<void>;
   }) => Promise<void>,
@@ -26,7 +27,7 @@ async function withTwoProfiles(
     const g = globalThis as Record<string, unknown>;
     const before = { localStorage: g.localStorage, CustomEvent: g.CustomEvent };
     const secrets = new Map<string, string>();
-    const noted: number[] = [];
+    const forgotten: string[] = [];
     Object.assign(g, { localStorage: window.localStorage, CustomEvent: window.CustomEvent });
     try {
       const profile = { avatar: null, color: "#fff", passwordHash: null, createdAt: 1, kid: null };
@@ -50,9 +51,12 @@ async function withTwoProfiles(
           "./durable-store": durable,
           "./nuvio/nuvio-client": { loadNuvioState: () => ({ profiles: [] }) },
           "./nuvio/nuvio-addon-registry": {
-            recordStremioAddons: (list: unknown[]) => noted.push(list.length),
+            forgetStremioAddons: (owner: string) => forgotten.push(owner),
           },
-          "./stremio-session": { stremioSessionKey: (id: string) => `harbor.auth.${id}` },
+          "./stremio-session": {
+            stremioSessionKey: (id: string) => `harbor.auth.${id}`,
+            stremioAccountOf,
+          },
           "./secret-store": {
             getAllSecrets: () => Object.fromEntries(secrets),
             setSecret: (key: string, value: string | null) =>
@@ -75,7 +79,7 @@ async function withTwoProfiles(
           <Reader />
         </ProfilesProvider>,
       );
-      await run({ window, secrets, noted, profiles: () => now, act });
+      await run({ window, secrets, forgotten, profiles: () => now, act });
     } finally {
       Object.assign(g, before);
     }
@@ -108,15 +112,17 @@ test("everything that has the profile's id in its name goes with the profile", a
   });
 });
 
-test("the addon addresses of a Stremio account go with the profile that was signed in", async () => {
+test("what is noted of a Stremio account's addons goes with the profile that was signed in", async () => {
   for (const [session, expected] of [
-    ["{}", [0]],
+    ['{"authKey":"a key","user":{"_id":"anna"}}', ["anna"]],
+    ['{"authKey":"a key","user":{}}', ["a key"]],
+    ["{half", []],
     [null, []],
   ] as const)
-    await withTwoProfiles(FIRST, async ({ window, noted, profiles, act }) => {
+    await withTwoProfiles(FIRST, async ({ window, forgotten, profiles, act }) => {
       if (session) window.localStorage.setItem(`harbor.auth.${SECOND}`, session);
       await act(() => profiles().deleteProfile(SECOND));
-      assert.deepEqual(noted, expected);
+      assert.deepEqual(forgotten, expected);
     });
 });
 

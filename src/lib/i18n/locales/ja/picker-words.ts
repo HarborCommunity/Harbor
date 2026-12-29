@@ -51,8 +51,8 @@ const pickerWords: Record<string, string> = {
   "The resolution is what the addon says it is, and some addons are wrong. 1080p or 4K on a film that is still in cinemas is often a recording from the cinema. Harbor ranks clear mismatches lower. If the first source looks odd, pick another one from the list.":
     "解像度はアドオンが示した値で、間違っているものもあります。まだ劇場公開中の映画で1080pや4Kとあるものは、劇場で録画されたものであることがよくあります。Harborは明らかに合わないものを下位にします。最初のソースがおかしいと思ったら、一覧から別のものを選んでください。",
   "{name} could not be reached": "{name}に接続できませんでした",
-  "So Harbor cannot tell whether this title has sources. Try again in a moment.":
-    "そのため、この作品のソースがあるかどうかを確認できません。しばらくしてからもう一度お試しください。",
+  "Harbor cannot tell whether this title has sources. Try again in a moment.":
+    "この作品のソースがあるかどうかを確認できません。しばらくしてからもう一度お試しください。",
   "Still waiting for {names}": "{names}の応答を待っています",
   "wrong title": "別の作品",
   "Cam Recording": "劇場での録画",

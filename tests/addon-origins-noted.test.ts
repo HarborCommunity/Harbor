@@ -36,6 +36,57 @@ test("an old sign-in that does not say whose it is takes its addresses along too
   assert.equal(resolveAddonOrigin(url("films")), "custom");
 });
 
+/** A second person here, with a Stremio account of their own unless `user` says another. */
+function withTwo(activeId: string, user = "two") {
+  signedIn("films");
+  recordStremioAddons([]);
+  const profiles = ["one", "two"].map((id) => ({ id, name: id, isPrimary: id === "one" }));
+  const opens = (id: string) =>
+    localStorage.setItem("harbor.profiles.v1", JSON.stringify({ activeId: id, profiles }));
+  opens(activeId);
+  const session = { authKey: "of-two", user: { _id: user, email: "" } };
+  localStorage.setItem("harbor.auth.two", JSON.stringify(session));
+  return { opens };
+}
+const origin = () => resolveAddonOrigin(url("films"));
+
+test("signing somebody else out keeps what is noted of who is here", async () => {
+  withTwo("one");
+  await gatherCatalogAddons("made-up");
+  changeSession("two", null);
+  assert.equal(origin(), "stremio");
+  changeSession("one", null);
+  assert.equal(origin(), "custom");
+});
+
+test("an account that two people use stays noted while one of them is signed in", async () => {
+  withTwo("one", "u");
+  await gatherCatalogAddons("made-up");
+  changeSession("two", null);
+  assert.equal(origin(), "stremio");
+});
+
+test("what is noted of somebody goes with their account, also when another person is here", async () => {
+  const people = withTwo("two");
+  await gatherCatalogAddons("of-two");
+  assert.equal(
+    origin(),
+    "stremio",
+    "the second person's account counts as much as the first one's",
+  );
+  people.opens("one");
+  changeSession("two", null);
+  assert.equal(origin(), "custom");
+});
+
+test("a list of the second person that arrives after they signed out is not noted", async () => {
+  withTwo("two");
+  const reading = gatherCatalogAddons("of-two");
+  changeSession("two", null);
+  await reading;
+  assert.equal(origin(), "custom");
+});
+
 test("an account that does not answer keeps what was noted of it", async () => {
   const account = signedIn("films");
   await gatherCatalogAddons("made-up");

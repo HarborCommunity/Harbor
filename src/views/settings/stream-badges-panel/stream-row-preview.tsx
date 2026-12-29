@@ -10,6 +10,7 @@ import { useMatchedRules } from "@/lib/stream-badges";
 import { parseStream } from "@/lib/streams/parser/parser-stream";
 import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
+import { formatSize } from "@/views/play-picker/picker-utils";
 
 export const SAMPLE_TITLE = "Movie.2026.2160p.WEB-DL.DV.Atmos.x265-GROUP";
 
@@ -25,7 +26,6 @@ export function StreamRowPreview({
   caption?: string;
 }) {
   const t = useT();
-  const addon = t("Addon");
   const title = headline ?? t("Sample addon 4K");
   const { settings } = useSettings();
   const matched = useMatchedRules(sample);
@@ -65,7 +65,8 @@ export function StreamRowPreview({
               detail ? "font-mono" : ""
             }`}
           >
-            {detail ?? `4.31 GB · ${t("{n} seeders", { n: 128 })} · ${addon}`}
+            {detail ??
+              t("{size} · {n} seeders · Addon", { size: formatSize(4.31 * 1024 ** 3), n: 128 })}
           </p>
           <div className="flex min-h-[26px] flex-wrap items-center gap-1.5">
             {empty ? (

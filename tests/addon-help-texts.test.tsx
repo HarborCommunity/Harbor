@@ -66,6 +66,35 @@ const { PickerEmptyLadder } = load("play-picker/picker-empty-ladder.tsx", {
   "./exhausted-words": exhausted,
 });
 const { InstalledPane } = load("addons/installed-pane.tsx");
+
+/** The sources of an episode in the player, after a search that came to `search`. */
+const episodeSources = (search: object, lists: object = {}) =>
+  evaluateModule(
+    "src/components/player/episode-panel/streams-view.tsx",
+    quietImports({
+      "@/lib/auth": { useAuth: () => ({}) },
+      "@/lib/i18n": { useT: () => t },
+      "@/lib/settings": { useSettings: () => ({ settings: {} }) },
+      "@/lib/debrid/registry": { useDebridClients: () => [{}] },
+      "@/views/play-picker/exhausted-words": exhausted,
+      "@/views/play-picker/use-addons": {
+        useAddons: () => ({ addons: [], noStreamAddon: false, unreadAddons: false, ...lists }),
+      },
+      "@/views/play-picker/use-imdb-id": { useImdbId: () => ({}) },
+      "@/views/play-picker/use-pipeline-result": {
+        usePipelineResult: () => ({
+          loading: false,
+          pipelineDone: true,
+          addonQuorum: { queriedAddonIds: ["one"] },
+          ...search,
+        }),
+      },
+    }),
+  ).StreamsView;
+const NOTHING_CAME = { picker: { all: [] }, raw: { addon: [], library: [] } };
+// The same ones at every drawing, as the hooks give them.
+const DEBRIDS = [{}];
+const IDS = ["tt1"];
 const { BpNoSourcesDialog, BpAutoExhaustedDialog } = load("big-picture/bp-stream-dialogs.tsx", {
   "./bp-back": { pushBpBack: () => () => {} },
   "./bp-i18n": { useBpT: () => t },
@@ -235,6 +264,14 @@ test("a picker that asks to try again in a moment has a button for it", async ()
     await read(PickerEmptyLadder, ladder({ ...more, onTryAgain: () => again++ }), "Try again");
     assert.equal(again, 1);
   }
+});
+
+test("what follows a headline is a sentence of its own", () => {
+  for (const state of states)
+    assert.doesNotMatch(
+      exhausted.exhaustedWords(t, { title: "Dune", ...outcome(state) }).words,
+      /^So /,
+    );
 });
 
 test("a popup that asks to try again in a moment starts on a button for it", async () => {
@@ -445,6 +482,149 @@ test("nothing leads to the addons where they cannot be opened", async () => {
   }
 });
 
+test("the player says why an episode has no sources and asks again, also for the addons", async () => {
+  const episode = { season: 1, episode: 2 };
+  const props = { meta, episode };
+  const down = { ...NOTHING_CAME, addonErrors: [{ name: "One" }] };
+  for (const [search, lists, words, again] of [
+    [{ result: NOTHING_CAME }, {}, "No addon has a source for {title}.", false],
+    [{ result: NOTHING_CAME }, { noStreamAddon: true }, NONE, false],
+    [{ result: down }, {}, "{name} could not be reached", true],
+    [{ result: null }, {}, "Could not load sources", true],
+    [{ result: NOTHING_CAME }, { unreadAddons: true }, "Could not load sources", true],
+  ] as const) {
+    const done: string[] = [];
+    const refresh = () => done.push("sources");
+    const readAgain = () => done.push("lists");
+    const view = episodeSources({ ...search, refresh }, { ...lists, readAgain });
+    const { said, buttons } = await read(view, props, again ? "Try again" : undefined);
+    assert.ok(said.includes(words), said);
+    assert.equal(buttons.includes("Try again"), again, words);
+    if (again) assert.deepEqual(done, "unreadAddons" in lists ? ["lists", "sources"] : ["sources"]);
+  }
+  const looks = await read(
+    episodeSources({ loading: true, pipelineDone: false, result: null }),
+    props,
+  );
+  assert.match(looks.said, /Searching sources/);
+  assert.doesNotMatch(looks.said, /Could not load/);
+});
+
+test("the player's switcher says why its search found nothing", async () => {
+  const says = async (found: object | null, refreshing = false) => {
+    const asked: string[] = [];
+    const { StreamSwitcher } = evaluateModule(
+      "src/components/player/stream-switcher.tsx",
+      quietImports({
+        "@/lib/auth": { useAuth: () => ({}), resolveEffectiveStremioAuthKey: () => null },
+        "@/lib/addon-store": { fetchInstalledAddons: async () => [] },
+        "@/lib/i18n": { useT: () => t },
+        "@/lib/picker-cache": { peekPickerCache: () => null, subscribePickerCache: () => () => {} },
+        "@/lib/player/audio-language": { expandOriginalAudioLang: () => [] },
+        "@/lib/settings": { useSettings: () => ({ settings: { customStreamFilters: [] } }) },
+        "@/lib/streams/mode": { filterStreamsByMode: (all: unknown[]) => all },
+        "@/lib/streams/plugins": { runnableStreamPlugins: () => [] },
+        "@/lib/streams/source-sort": { sortStreams: (all: unknown[]) => all },
+        "@/components/addon-logo": { addonLogoMap: () => new Map() },
+        "@/views/play-picker/exhausted-words": exhausted,
+        "@/views/play-picker/picker-utils": { buildAddonOptions: () => [] },
+        "@/views/play-picker/stream-facets": { FACET_DIMS: [], facetOptions: () => [] },
+        "./stream-switcher/quality": { QUALITY_ORDER: [] },
+        "./stream-switcher/use-switcher-refresh": {
+          useSwitcherRefresh: () => ({
+            refreshing,
+            refresh: () => asked.push("again"),
+            outcome: found,
+          }),
+        },
+      }),
+    );
+    const props = { open: true, meta, debridSlugs: [], currentUrl: "" };
+    const { said } = await read(StreamSwitcher, props, refreshing ? undefined : "Refresh sources");
+    assert.deepEqual(asked, refreshing ? [] : ["again"]);
+    return said;
+  };
+  assert.match(await says(null), /No sources loaded for this title yet\./);
+  assert.match(await says(outcome({ unread: true }), true), /Looking for sources…/);
+  for (const [state, words] of [
+    [{}, "No addon has a source for {title}."],
+    [{ noStreamAddon: true }, NONE],
+    [{ down: ["One"] }, "{name} could not be reached"],
+  ] as const) {
+    const said = await says(outcome(state));
+    assert.ok(said.includes(words), said);
+    assert.doesNotMatch(said, /No sources loaded/);
+  }
+});
+
+test("the player's switcher knows how its search went and reads unread lists again", async () => {
+  type Search = (
+    input: object,
+    signal: AbortSignal,
+    partial: () => void,
+    progress: (p: object) => void,
+  ) => Promise<object>;
+  let search: Search = async () => NOTHING_CAME;
+  const lists = { addons: [], noStreamAddon: false, unreadAddons: false };
+  const read: string[] = [];
+  const { useSwitcherRefresh } = evaluateModule(
+    "src/components/player/stream-switcher/use-switcher-refresh.ts",
+    quietImports({
+      "@/lib/auth": { useAuth: () => ({}) },
+      "@/lib/settings": { useSettings: () => ({ settings: {} }) },
+      "@/lib/debrid/registry": { useDebridClients: () => DEBRIDS, debridAccounts: () => [] },
+      "@/lib/picker-cache": {
+        buildPickerConfigHash: () => "",
+        getPickerCache: () => ({ complete: true }),
+        setPickerCache() {},
+      },
+      "@/lib/streams/pipeline": { runPipeline: ((...given) => search(...given)) as Search },
+      "@/views/play-picker/exhausted-words": exhausted,
+      "@/views/play-picker/picker-utils": { stampAddonOrder() {} },
+      "@/views/play-picker/use-addons": {
+        useAddons: () => ({ ...lists, readAgain: () => read.push("lists") }),
+      },
+      "@/views/play-picker/use-stream-ids": { useStreamIds: () => IDS },
+    }),
+  );
+  let now: { outcome: Record<string, unknown> | null; refresh: () => void } = null!;
+  const Switcher = () => {
+    now = useSwitcherRefresh({ meta, imdbId: null, active: true });
+    return null;
+  };
+  await withDomPage(async (page) => {
+    await page.render(createElement(Switcher));
+    assert.equal(now.outcome, null, "nothing was looked for yet");
+    search = async (_input, _signal, _partial, progress) => {
+      progress({ queriedAddonIds: ["one", "two"] });
+      return { ...NOTHING_CAME, addonErrors: [{ name: "One" }] };
+    };
+    await page.act(() => now.refresh());
+    const { addonCount, debridCount, down, unread } = now.outcome!;
+    assert.deepEqual(
+      { addonCount, debridCount, down, unread },
+      {
+        addonCount: 2,
+        debridCount: 1,
+        down: ["One"],
+        unread: false,
+      },
+    );
+    assert.deepEqual(read, []);
+    lists.unreadAddons = true;
+    search = async () => {
+      throw new Error("broke off");
+    };
+    await page.act(() => now.refresh());
+    assert.equal(now.outcome!.unread, true);
+    await page.act(() => now.refresh());
+    assert.deepEqual(read, ["lists"], "it reads them once it knows");
+    search = async () => ({ ...NOTHING_CAME, picker: { all: [{}] } });
+    await page.act(() => now.refresh());
+    assert.equal(now.outcome, null);
+  });
+});
+
 test("the window without any source says each thing once", async () => {
   const { said } = await read(NoSourcesConfiguredModal, { meta });
   assert.equal(said.match(/install a stream addon/gi)?.length, 1);
@@ -459,6 +639,7 @@ test("the sample row in the badge settings names no stream addon", async () => {
   const { said } = await read(StreamRowPreview, {});
   assert.match(said, /‹[^›]*4K[^›]*›/, "translators see the whole line");
   assert.match(said, /K K‹[^›]*4K›/, "the logo is the first letter of that line");
+  assert.match(said, /‹[^›]*size[^›]*seeders[^›]*Addon›/, "and the line below it as one text");
   assertNamesNone(said);
 });
 

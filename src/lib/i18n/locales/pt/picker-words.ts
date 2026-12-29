@@ -52,8 +52,8 @@ const pickerWords: Record<string, string> = {
   "The resolution is what the addon says it is, and some addons are wrong. 1080p or 4K on a film that is still in cinemas is often a recording from the cinema. Harbor ranks clear mismatches lower. If the first source looks odd, pick another one from the list.":
     "A resolução é a que o addon informa, e alguns erram. 1080p ou 4K em um filme que ainda está nos cinemas costuma ser uma gravação feita no cinema. O Harbor coloca mais abaixo as que claramente não batem. Se a primeira fonte parecer estranha, escolha outra na lista.",
   "{name} could not be reached": "Não foi possível acessar {name}",
-  "So Harbor cannot tell whether this title has sources. Try again in a moment.":
-    "Por isso o Harbor não sabe se este título tem fontes. Tente de novo em um instante.",
+  "Harbor cannot tell whether this title has sources. Try again in a moment.":
+    "O Harbor não sabe se este título tem fontes. Tente de novo em um instante.",
   "Still waiting for {names}": "Ainda aguardando {names}",
   "wrong title": "título errado",
   "Cam Recording": "Gravação no cinema",

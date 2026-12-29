@@ -16,6 +16,8 @@ const FINGERPRINT = /^([a-f0-9]{64})?$/;
 const STORAGE_KEY_MAP = "harbor.addon_origins.v1";
 const STORAGE_KEY_STREMIO = "harbor.addon_origins.stremio.v1";
 const STORAGE_KEY_NUVIO = "harbor.addon_origins.nuvio.v1";
+/** Whose Stremio addons are noted, as a fingerprint: an old sign-in is known by its key alone. */
+const STORAGE_KEY_STREMIO_OWNER = "harbor.addon_origins.stremio.owner.v1";
 
 const ORIGIN_CACHE = new Map<string, AddonOriginTag>();
 let memoryStremioList: AddonNote[] = [];
@@ -46,12 +48,12 @@ export function normalizeAddonUrl(url: string): string {
   }
 }
 
-function markOf(url: string): string {
-  return bytesToHex(sha256(new TextEncoder().encode(normalizeAddonUrl(url))));
-}
+const fingerprint = (text: string) => bytesToHex(sha256(new TextEncoder().encode(text)));
+const markOf = (url: string) => fingerprint(normalizeAddonUrl(url));
 
+/** An addon that could not be read has its address for an id. */
 function noteOf(url: string | undefined, id: string | undefined): AddonNote {
-  return { url: url ? markOf(url) : "", id };
+  return { url: url ? markOf(url) : "", id: id?.includes("://") ? undefined : id };
 }
 
 function saveOriginsToStorage(): void {
@@ -112,13 +114,25 @@ function recomputeOrigins(stremioList: AddonNote[], nuvioList: AddonNote[]): voi
   saveOriginsToStorage();
 }
 
+/** `owner` is the account that has them. */
 export function recordStremioAddons(
   addons: Array<{ transportUrl: string; manifest?: { id?: string } }>,
+  owner?: string,
 ): void {
+  try {
+    if (owner) localStorage.setItem(STORAGE_KEY_STREMIO_OWNER, fingerprint(owner));
+    else localStorage.removeItem(STORAGE_KEY_STREMIO_OWNER);
+  } catch {}
   const list: AddonNote[] = addons.map((a) => noteOf(a.transportUrl, a.manifest?.id));
   writeDescriptorList(STORAGE_KEY_STREMIO, list);
   const nuvioList = readDescriptorList(STORAGE_KEY_NUVIO);
   recomputeOrigins(list, nuvioList);
+}
+
+/** Lets go of the noted Stremio addons, unless they are known to be somebody else's. */
+export function forgetStremioAddons(owner: string): void {
+  const noted = localStorage.getItem(STORAGE_KEY_STREMIO_OWNER);
+  if (!noted || noted === fingerprint(owner)) recordStremioAddons([]);
 }
 
 export function recordNuvioAddons(

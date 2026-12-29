@@ -23,17 +23,16 @@ function addon(transportUrl: string, id = "test.streams", adult = false): Addon 
   } as Addon;
 }
 
-/** `account` is its answer, or null; `late` is the next one. Before it, `leavesAtOnce` leaves the page and `signsOut` the account. */
+/** `account` is its answer, or null; `late` is the next one. Before it, `leavesAtOnce` leaves the page. */
 async function catalog(
   local: Addon[],
   account: Addon[] | null,
   adultsAllowed = false,
   late?: Addon[],
   leavesAtOnce = false,
-  signsOut = false,
 ) {
   const page = new EventTarget();
-  const recorded: number[] = [];
+  const recorded: string[] = [];
   let asked = 0;
   const states: unknown[] = [];
   let cursor = 0;
@@ -58,7 +57,8 @@ async function catalog(
     },
     "@/lib/auth": {
       useAuth: () => ({ authKey: "fixture" }),
-      resolveEffectiveStremioAuthKey: (key?: string) => key ?? (signsOut ? null : "fixture"),
+      resolveEffectiveStremioAuthKey: (key?: string) => key ?? null,
+      noteStremioAddons: (key: string, list: Addon[]) => recorded.push(`${key}: ${list.length}`),
     },
     "@/lib/addons": {
       userAddons: async () => {
@@ -82,10 +82,6 @@ async function catalog(
       isNuvioProviderActive: () => false,
     },
     "@/lib/nuvio/nuvio-sync": { fetchNuvioAddons: async () => [] },
-    "@/lib/nuvio/nuvio-addon-registry": {
-      recordStremioAddons: (list: Addon[]) => recorded.push(list.length),
-      recordNuvioAddons: () => {},
-    },
   };
   const exports = {} as typeof import("../src/lib/addons-store/store.ts");
   const compiled = ts.transpileModule(
@@ -143,7 +139,11 @@ test("the account's add-ons join the installed ones when they come late", async 
   const here = addon("https://here.invalid/manifest.json", "here");
   const there = addon("https://there.invalid/manifest.json", "there");
   const result = await catalog([here], null, false, [there]);
-  assert.deepEqual(result.recorded, [1], "a missed answer is not remembered as an empty account");
+  assert.deepEqual(
+    result.recorded,
+    ["fixture: 1"],
+    "a missed answer is not remembered as an empty account",
+  );
   assert.deepEqual(
     result.installedAddons.map((a) => a.transportUrl),
     [there.transportUrl, here.transportUrl],
@@ -152,9 +152,8 @@ test("the account's add-ons join the installed ones when they come late", async 
 
 test("a list that comes after the person has left is not remembered as the next one's", async () => {
   const theirs = addon("https://theirs.invalid/manifest.json");
-  assert.deepEqual((await catalog([], [theirs])).recorded, [1]);
+  assert.deepEqual((await catalog([], [theirs])).recorded, ["fixture: 1"]);
   assert.deepEqual((await catalog([], [theirs], false, undefined, true)).recorded, []);
-  assert.deepEqual((await catalog([], [theirs], false, undefined, false, true)).recorded, []);
 });
 
 test("case-sensitive configuration paths remain distinct while host case is normalized", async () => {

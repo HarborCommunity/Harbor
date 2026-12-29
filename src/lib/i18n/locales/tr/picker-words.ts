@@ -50,8 +50,8 @@ const pickerWords: Record<string, string> = {
   "The resolution is what the addon says it is, and some addons are wrong. 1080p or 4K on a film that is still in cinemas is often a recording from the cinema. Harbor ranks clear mismatches lower. If the first source looks odd, pick another one from the list.":
     "Çözünürlük, eklentinin bildirdiği değerdir ve bazı eklentiler yanılır. Hâlâ sinemada olan bir filmde 1080p veya 4K çoğu zaman sinemada yapılmış bir kayıttır. Harbor açık uyuşmazlıkları aşağıda sıralar. İlk kaynak tuhaf görünüyorsa listeden başka birini seçin.",
   "{name} could not be reached": "{name} adlı eklentiye ulaşılamadı",
-  "So Harbor cannot tell whether this title has sources. Try again in a moment.":
-    "Bu yüzden Harbor bu içeriğin kaynağı olup olmadığını bilemiyor. Birazdan yeniden deneyin.",
+  "Harbor cannot tell whether this title has sources. Try again in a moment.":
+    "Harbor bu içeriğin kaynağı olup olmadığını bilemiyor. Birazdan yeniden deneyin.",
   "Still waiting for {names}": "Hâlâ bekleniyor: {names}",
   "wrong title": "yanlış içerik",
   "Cam Recording": "Sinema kaydı",

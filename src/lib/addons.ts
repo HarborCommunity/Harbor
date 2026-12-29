@@ -12,8 +12,7 @@ import { allowDirectHost, safeFetch as fetch } from "@/lib/safe-fetch";
 import type { AddonOrigin, Meta } from "./cinemeta";
 import { fetchManifestAt, filterEnabled, loadInstalled } from "./addon-store";
 import { isNuvioProviderActive } from "@/lib/active-profile-id";
-import { resolveEffectiveStremioAuthKey } from "@/lib/auth";
-import { recordStremioAddons } from "@/lib/nuvio/nuvio-addon-registry";
+import { noteStremioAddons, resolveEffectiveStremioAuthKey } from "@/lib/auth";
 import { readSettingsMirror } from "@/lib/metadata-policy";
 import {
   adultContentHidden,
@@ -481,8 +480,7 @@ export async function gatherCatalogAddons(
     shouldStremio && effectiveAuthKey ? cachedUserAddons(effectiveAuthKey).catch(() => null) : null,
   ]);
   const stremioRaw = answer ?? [];
-  // Somebody else may be signed in by now.
-  if (answer && resolveEffectiveStremioAuthKey() === effectiveAuthKey) recordStremioAddons(answer);
+  if (answer && effectiveAuthKey) noteStremioAddons(effectiveAuthKey, answer);
   // The shared list is empty both for an account without addons and for one that did not answer.
   if (
     onFailure &&

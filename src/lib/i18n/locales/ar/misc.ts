@@ -319,6 +319,7 @@ const misc: Record<string, string> = {
     "على الويب، لا يمكن لـ Harbor الوصول إلا إلى الإضافات التي تسمح بوصول المتصفح. بالنسبة للأعمال غير الصادرة، لا يوجد مصدر عادةً.",
   "Older or foreign titles often need another stream addon to find anything.":
     "غالبًا ما تحتاج الأعمال القديمة أو الأجنبية إلى إضافة بث أخرى للعثور على أي شيء.",
+  "{size} · {n} seeders · Addon": "{size} · {n} موزّعًا · إضافة",
   "Sample addon 4K": "إضافة تجريبية 4K",
   "Search wider": "بحث أوسع",
   "Wide search · still empty": "بحث واسع · لا يزال فارغًا",

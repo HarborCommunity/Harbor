@@ -2326,6 +2326,7 @@ const catalogSU: Record<string, string> = {
   "Try it for ${n}": "इसे ${n} में आज़माएँ",
   "Older or foreign titles often need another stream addon to find anything.":
     "पुराने या विदेशी टाइटल के स्रोत खोजने के लिए अक्सर एक और स्ट्रीम ऐडऑन की ज़रूरत पड़ती है।",
+  "{size} · {n} seeders · Addon": "{size} · {n} सीडर · ऐडऑन",
   "Sample addon 4K": "नमूना ऐडऑन 4K",
   "Trying source {n}": "स्रोत {n} आज़माया जा रहा है",
   Tubi: "Tubi",

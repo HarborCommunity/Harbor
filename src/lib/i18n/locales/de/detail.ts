@@ -66,7 +66,6 @@ const detail: Record<string, string> = {
   "No episodes available for this season.": "Keine Folgen für diese Staffel verfügbar.",
   "No episodes found for this season.": "Für diese Staffel wurden keine Episoden gefunden.",
   "No filmography on record.": "Keine Filmografie vorhanden.",
-  "No sources found for this episode.": "Für diese Episode wurden keine Quellen gefunden.",
   OVA: "OVA",
   Oldest: "Älteste",
   "Open Top 100 {dept}": "Top 100 {dept} öffnen",

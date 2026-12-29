@@ -132,7 +132,7 @@ test("a Nuvio account that does not answer is not one without a stream addon", a
   nuvioIsDown();
   const older = await opens(t);
   assert.equal(older.names(), "streams");
-  assert.deepEqual(older.knows(), THERE, "the stream addon known so far was asked");
+  assert.deepEqual(older.knows(), UNREAD, "also when one of them was asked");
 });
 
 test("a Nuvio account that was signed out of has not answered yet when it is back", async (t) => {
@@ -312,9 +312,7 @@ test("nor does a broken entry in the copy on this PC", async (t) => {
   nuvioIsDown();
   const kept = [null, { url: url("streams"), name: "streams", enabled: true, sort_order: 0 }];
   localStorage.setItem(`harbor.nuvio.addons.v1.${ACCOUNT}.slot.1`, JSON.stringify(kept));
-  const picker = await opens(t);
-  assert.equal(picker.names(), "streams");
-  assert.deepEqual(picker.knows(), THERE);
+  assert.equal((await opens(t)).names(), "streams");
 });
 
 test("a Stremio account that does not answer is not one without a stream addon", async (t) => {

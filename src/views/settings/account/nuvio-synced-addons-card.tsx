@@ -10,8 +10,7 @@ import { SButton } from "../ui";
 import nuvioIcon from "@/assets/nuvio.png";
 import { loadNuvioState } from "@/lib/nuvio/nuvio-client";
 import { fetchNuvioAddons, pullAddonsFromNuvio } from "@/lib/nuvio/nuvio-sync";
-import { recordStremioAddons } from "@/lib/nuvio/nuvio-addon-registry";
-import { useAuth, resolveEffectiveStremioAuthKey } from "@/lib/auth";
+import { noteStremioAddons, useAuth, resolveEffectiveStremioAuthKey } from "@/lib/auth";
 import { useSettings } from "@/lib/settings";
 import { Layers, Network } from "lucide-react";
 import { userAddons } from "@/lib/addons";
@@ -48,8 +47,7 @@ export function NuvioSyncedAddonsCard() {
       void fetchNuvioAddons();
       const stremioKey = resolveEffectiveStremioAuthKey(authKey);
       const answer = stremioKey ? await userAddons(stremioKey).catch(() => null) : null;
-      // Somebody else may be signed in by now, or nobody.
-      if (answer && resolveEffectiveStremioAuthKey() === stremioKey) recordStremioAddons(answer);
+      if (answer && stremioKey) noteStremioAddons(stremioKey, answer);
     } catch {
       setNuvioAddons(null);
     } finally {

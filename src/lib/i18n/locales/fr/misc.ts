@@ -541,6 +541,7 @@ const misc: Record<string, string> = {
   Troubleshooting: "Dépannage",
   "Older or foreign titles often need another stream addon to find anything.":
     "Pour les titres anciens ou étrangers, une autre extension de streaming est souvent nécessaire pour trouver des sources.",
+  "{size} · {n} seeders · Addon": "{size} · {n} sources · Extension",
   "Sample addon 4K": "Extension d’exemple 4K",
   "Tune picks": "Personnaliser les sélections",
   "Tune your picks": "Personnalisez vos sélections",

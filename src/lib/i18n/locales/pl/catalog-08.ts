@@ -484,7 +484,6 @@ const catalog08: Record<string, string> = {
   "No sources": "Brak źródeł",
   "No sources cached": "Brak źródeł w pamięci podręcznej",
   "No sources found": "Nie znaleziono źródeł",
-  "No sources found for this episode.": "Nie znaleziono źródeł dla tego odcinka.",
   "No sources loaded for this title yet.": "Nie wczytano jeszcze żadnych źródeł dla tego tytułu.",
   "No sources match these filters": "Żadne źródła nie pasują do tych filtrów",
   "No sources match your filter": "Żadne źródła nie pasują do filtra",

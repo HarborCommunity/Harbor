@@ -44,7 +44,10 @@ async function openPicker(
       filterEnabled: (list: unknown[]) => list.filter((a) => !off.includes(a)),
     },
     "@/lib/addons": { cachedUserAddons: account, withDebridKeys: (list: unknown[]) => list },
-    "@/lib/auth": { resolveEffectiveStremioAuthKey: () => "made-up" },
+    "@/lib/auth": {
+      resolveEffectiveStremioAuthKey: () => "made-up",
+      noteStremioAddons: (_key: string, list: unknown[]) => recorded.push(list.length),
+    },
     "@/lib/who-is-there": { useWhoIsThere: () => "somebody" },
     "@/lib/nuvio/nuvio-client": {
       isNuvioSignedIn: () => nuvio !== undefined,
@@ -55,7 +58,6 @@ async function openPicker(
       answeredNuvioAddons: () => nuvio ?? null,
     },
     "@/lib/nuvio/nuvio-addon-registry": {
-      recordStremioAddons: (list: unknown[]) => recorded.push(list.length),
       recordNuvioAddons: () => (notedNuvio = true),
     },
     "@/lib/addons-store/adult-filter": { filterAdultAddons: (list: unknown) => list },

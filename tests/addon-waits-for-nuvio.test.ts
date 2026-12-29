@@ -1,10 +1,20 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ACCOUNT, hiccups, inNuvio, settled, url, withNuvio } from "./helpers/addon-accounts";
+import {
+  ACCOUNT,
+  hiccups,
+  holds,
+  inNuvio,
+  settled,
+  url,
+  withNuvio,
+} from "./helpers/addon-accounts";
 
 const { installFromUrl, uninstallAddon, setAddonEnabled } =
   await import("../src/lib/addon-store.ts");
-const { addAddonToNuvio, pullAddonsFromNuvio } = await import("../src/lib/nuvio/nuvio-sync.ts");
+const { addAddonToNuvio, pullAddonsFromNuvio, switchNuvioAddon } =
+  await import("../src/lib/nuvio/nuvio-sync.ts");
+const { signOutNuvio } = await import("../src/lib/nuvio/nuvio-auth.ts");
 const { loadNuvioState, saveNuvioState } = await import("../src/lib/nuvio/nuvio-client.ts");
 
 const aWhile = async () => {
@@ -170,6 +180,43 @@ test("nothing is handed in to an account that somebody signs in to meanwhile", a
   await settled();
   assert.equal(lists, 2);
   assert.deepEqual(account.sent, []);
+});
+
+const isKept = (id: string) =>
+  Object.keys(localStorage).some((name) =>
+    `${name} ${localStorage.getItem(name)}`.includes(`${id}.example`),
+  );
+
+test("what waits does not stay here after signing out: an address can hold a key", async () => {
+  const account = nuvio(["a"], ["a"]);
+  account.silent();
+  await installFromUrl(url("new"));
+  account.silent();
+  setAddonEnabled(url("a"), false);
+  await settled();
+  assert.ok(isKept("new"));
+  await signOutNuvio();
+  localStorage.removeItem("harbor.addons.disabled.nuvio-1");
+  assert.deepEqual([isKept("new"), isKept("a")], [false, false]);
+});
+
+test("nor does a change that had to let another one go first", async () => {
+  const changes = {
+    added: () => addAddonToNuvio(1, { url: url("second"), name: "second" }),
+    switched: () => switchNuvioAddon(1, url("second"), false),
+  };
+  for (const [what, change] of Object.entries(changes)) {
+    nuvio(["a"], ["a"]);
+    const push = holds("/rpc/sync_push_addons");
+    const first = addAddonToNuvio(1, { url: url("first"), name: "first" });
+    const second = change();
+    await settled();
+    await signOutNuvio();
+    push.letGo();
+    await first;
+    assert.equal(await second, false, what);
+    assert.deepEqual([isKept("first"), isKept("second")], [false, false], what);
+  }
 });
 
 for (const missing of ["list", "change"]) {
