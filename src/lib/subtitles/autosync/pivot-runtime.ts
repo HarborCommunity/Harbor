@@ -134,7 +134,7 @@ export function buildPivotSearchQuery(
   const episode = src.episode?.imdbEpisode ?? src.episode?.episode ?? ctx.meta?.episode;
   const series = season != null && episode != null;
   return {
-    imdbId: src.imdbId ?? ctx.meta?.imdbId,
+    imdbId: (src.imdbIdVerified === false ? undefined : src.imdbId) ?? ctx.meta?.imdbId,
     tmdbId: tmdbId(src, ctx),
     stremioId: src.meta.id,
     type: series || src.meta.type === "series" ? "series" : "movie",

@@ -19,7 +19,7 @@ import {
   preferredAnimeImdbStreamId,
   unverifiedAnimeSeasonId,
 } from "./stream-ids";
-import { needsImdbId } from "./title-imdb-lookup";
+import { needsImdbId, titleYear } from "./title-imdb-lookup";
 import type { Stream } from "./types";
 
 function runtimeMinutes(runtime: string | number | undefined): number | undefined {
@@ -118,6 +118,7 @@ export function buildEpisodePipelineInput(params: {
   const addonNative = isAddonNativeMeta(meta);
   // Streams found through the title's IMDb id come from other addons, so they get the usual title checks.
   const foundByTitle = imdbId != null && needsImdbId(meta, addons, episode);
+  const year = parseInt(meta.releaseInfo ?? "", 10) || (foundByTitle ? titleYear(meta) : null);
   const requestType = addonNative
     ? meta.type
     : episode
@@ -182,7 +183,7 @@ export function buildEpisodePipelineInput(params: {
       context: {
         imdbId: split && (episode?.imdbSeason ?? 0) >= 17 ? null : (imdbId ?? null),
         title: meta.name,
-        year: parseInt(meta.releaseInfo ?? "", 10) || null,
+        year,
         season: effSeason ?? null,
         episode: effEpisode ?? null,
         absoluteEpisode: split?.absoluteNumbers[0] ?? animeAbsoluteEpisode,
@@ -192,7 +193,7 @@ export function buildEpisodePipelineInput(params: {
       type: episode ? "series" : meta.type === "series" ? "series" : "movie",
       imdbId: split && (episode?.imdbSeason ?? 0) >= 17 ? "" : (imdbId ?? ""),
       title: meta.name,
-      year: parseInt(meta.releaseInfo ?? "", 10) || undefined,
+      year: year ?? undefined,
       season: animeReq && episode?.imdbSeason == null ? undefined : effSeason,
       episode: animeReq && episode?.imdbEpisode == null ? episode?.episode : effEpisode,
     },
@@ -221,7 +222,7 @@ export function buildEpisodePipelineInput(params: {
       kind: episode ? "series" : meta.type === "series" ? "series" : "movie",
       expectedTitle: meta.name,
       releaseDate: meta.releaseDate ?? null,
-      expectedYear: parseInt(meta.releaseInfo ?? "", 10) || null,
+      expectedYear: year,
       expectedSeason: effSeason ?? null,
       expectedEpisode: effEpisode ?? null,
       strict: strictMode,

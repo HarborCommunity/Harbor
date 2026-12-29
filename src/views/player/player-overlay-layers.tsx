@@ -568,6 +568,7 @@ export const PlayerOverlayLayers = memo(function PlayerOverlayLayers(p: PlayerOv
         episode={p.src.episode}
         imdbId={p.resolvedImdbId}
         imdbIdVerified={p.resolvedImdbVerified}
+        imdbIdGuessed={p.src.imdbIdVerified === false}
         hostSource={p.guestHostSource}
       />
 

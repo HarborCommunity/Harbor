@@ -510,6 +510,26 @@ test("streams found through the IMDb id an addon names are checked and asked for
   assert.equal(named.request.imdbByTitle, true);
 });
 
+test("such streams are checked and searched with the year that found the title", () => {
+  const years = (more: Partial<Meta>, imdbId: string | null = "tt7631058") => {
+    const { request, query, trust } = pipelineInput(imdbId, [imdbStreams], {
+      ...rings,
+      releaseInfo: undefined,
+      releaseDate: undefined,
+      released: undefined,
+      ...more,
+    });
+    return [request.context.year ?? null, query.year ?? null, trust.expectedYear];
+  };
+  assert.deepEqual(years({ releaseInfo: "2022-2024" }), [2022, 2022, 2022]);
+  assert.deepEqual(years({ releaseInfo: "Sep 2022" }), [2022, 2022, 2022]);
+  assert.deepEqual(years({ releaseDate: "2022-09-01" }), [2022, 2022, 2022]);
+  assert.deepEqual(years({ released: "2022-09-01T00:00:00.000Z" }), [2022, 2022, 2022]);
+  assert.deepEqual(years({ name: "Rings (2022)" }), [2022, 2022, 2022]);
+  assert.deepEqual(years({}), [null, null, null]);
+  assert.deepEqual(years({ releaseDate: "2022-09-01" }, null), [null, null, null], "not looked up");
+});
+
 test("an episode without streams is searched by the title although another one has some", () => {
   const none = pipelineInput("tt7631058", [imdbStreams], partly, 3);
   assert.equal(none.presetStreams, undefined);

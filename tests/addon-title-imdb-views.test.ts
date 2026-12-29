@@ -8,6 +8,8 @@ import * as downloadSource from "../src/lib/download/player-src.ts";
 import { DEFAULT } from "../src/lib/settings/defaults.ts";
 import * as standIns from "../src/lib/streams/stand-ins.ts";
 import * as titleLookup from "../src/lib/streams/title-imdb-lookup.ts";
+import * as facets from "../src/views/play-picker/stream-facets.ts";
+import * as quality from "../src/components/player/stream-switcher/quality.ts";
 import { flushPromises, hookHarness } from "./helpers/hook-harness.ts";
 import { evaluateModule, quietImports, withDomPage } from "./helpers/module-dom.ts";
 
@@ -32,7 +34,13 @@ function findAll(node: unknown, type: string): Element[] {
 const find = (node: unknown, type: string): Element | undefined => findAll(node, type)[0];
 
 const element = (type: unknown, props: Record<string, any>): Element => ({ type, props });
-const page = { setTimeout: () => 1, clearTimeout() {}, requestAnimationFrame: () => 1 };
+const page = {
+  setTimeout: () => 1,
+  clearTimeout() {},
+  requestAnimationFrame: () => 1,
+  addEventListener() {},
+  removeEventListener() {},
+};
 
 /** Runs one view from source: what is not listed draws nothing and answers null. */
 const view = (file: string, name: string, known: Record<string, unknown>, settings = {}) =>
@@ -441,6 +449,40 @@ test("the episode panel says that a title was found by its name", () => {
   };
   assert.equal(noted(dated, guess), true);
   assert.equal(noted({ ...dated, imdb_id: "tt9" }, { ...guess, verified: true }), false);
+});
+
+test("the player's source list says that a title was found by its name", () => {
+  const own = { ...foundStream, imdbByTitle: undefined };
+  const noted = (shown: object, stream: object, imdbIdGuessed = false) => {
+    const result = { ...foundResult, picker: { all: [stream] } };
+    const h = view("src/components/player/stream-switcher.tsx", "StreamSwitcher", {
+      "@/lib/streams/title-imdb-lookup": titleLookup,
+      "@/views/play-picker/found-by-name-note": { FoundByNameNote: "FoundByNameNote" },
+      "@/views/play-picker/stream-facets": facets,
+      "./stream-switcher/quality": quality,
+      "@/lib/addon-store": { fetchInstalledAddons: () => new Promise(() => {}) },
+      "@/lib/picker-cache": {
+        peekPickerCache: () => ({ meta: shown, episode, result }),
+        subscribePickerCache: () => () => {},
+      },
+      "@/lib/streams/mode": { filterStreamsByMode: (all: unknown) => all },
+      "@/lib/streams/source-sort": { sortStreams: (all: unknown) => all },
+      "@/lib/player/audio-language": { expandOriginalAudioLang: (langs: unknown) => langs },
+      "@/views/play-picker/picker-utils": {
+        buildAddonOptions: () => [],
+        addonInstanceKey: () => "a",
+      },
+      "./stream-switcher/use-switcher-refresh": { useSwitcherRefresh: () => ({}) },
+    });
+    const props = { open: true, meta: shown, episode, debridSlugs: [], imdbId: "tt9" };
+    return find(h.render({ ...props, imdbIdGuessed }), "FoundByNameNote") !== undefined;
+  };
+  assert.equal(noted(dated, foundStream), true);
+  assert.equal(noted(dated, own), false, "the title's own source");
+  assert.equal(noted({ ...dated, imdb_id: "tt9" }, foundStream), false);
+  const byTmdb = { ...meta, id: "tmdb:tv:7" };
+  assert.equal(noted(byTmdb, own, true), true);
+  assert.equal(noted(byTmdb, own), false, "a source saved without the mark is no guess");
 });
 
 test("Big Picture knows that a title was found by its name and whether by that alone", () => {
@@ -938,8 +980,10 @@ test("the stream switcher keeps to an episode's own streams", async () => {
   ]);
 });
 
-test("the player tells its episode panel whether the IMDb id was a guess", async () => {
+/** What the player hands to its episode panel and to its source list. */
+async function overlay(imdbIdVerified?: boolean) {
   let panel: Record<string, unknown> | undefined;
+  let switcher: Record<string, unknown> | undefined;
   const { PanelsLayer } = evaluateModule(
     "src/views/player/panels-layer.tsx",
     quietImports({
@@ -954,7 +998,15 @@ test("the player tells its episode panel whether the IMDb id was a guess", async
   );
   const { PlayerOverlayLayers } = evaluateModule(
     "src/views/player/player-overlay-layers.tsx",
-    quietImports({ "./panels-layer": { PanelsLayer } }),
+    quietImports({
+      "./panels-layer": { PanelsLayer },
+      "@/components/player/stream-switcher": {
+        StreamSwitcher: (props: Record<string, unknown>) => {
+          switcher = props;
+          return null;
+        },
+      },
+    }),
   );
   await withDomPage(async (dom) => {
     await dom.render(
@@ -962,7 +1014,7 @@ test("the player tells its episode panel whether the IMDb id was a guess", async
         tenFoot: true,
         loaderActive: true,
         isSeriesPlayback: true,
-        src: { meta, episode, url: "u", imdbId: "tt9", imdbIdVerified: false },
+        src: { meta, episode, url: "u", imdbId: "tt9", imdbIdVerified },
         snap: { subtitleTracks: [] },
         cast: {},
         liveOverlay: {},
@@ -970,8 +1022,21 @@ test("the player tells its episode panel whether the IMDb id was a guess", async
       }),
     );
   });
+  return { panel, switcher };
+}
+
+test("the player tells its episode panel whether the IMDb id was a guess", async () => {
+  const { panel } = await overlay(false);
   assert.equal(panel?.currentImdbId, "tt9");
   assert.equal(panel?.currentImdbIdVerified, false);
+});
+
+test("the player tells its source list only of a guess, not of a source without the mark", async () => {
+  const guessed = async (verified?: boolean) => (await overlay(verified)).switcher?.imdbIdGuessed;
+  assert.deepEqual(
+    [await guessed(false), await guessed(true), await guessed()],
+    [true, false, false],
+  );
 });
 
 async function goTo(target: Record<string, unknown>, adjacent: Record<string, unknown> = {}) {

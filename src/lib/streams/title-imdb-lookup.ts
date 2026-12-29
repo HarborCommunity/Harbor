@@ -156,6 +156,11 @@ function mayBeShortFor(name: string, full: string): boolean {
   return next === signs.length;
 }
 
+/** The year that a title is looked up with. */
+export function titleYear(meta: Meta): number | null {
+  return yearOf(releaseOf(meta)) ?? yearOf(YEAR_IN_NAME.exec(String(meta.name))?.[1]);
+}
+
 /** The IMDb id of the entry with this name, or null when it stays open which one is meant. */
 export function pickImdbByTitle(
   entries: readonly (TitleSearchEntry | null)[],
@@ -189,8 +194,7 @@ export function pickImdbByTitle(
 
 /** Whether nothing but its name tells which title this is, so that a match may well be another one. */
 export function onlyNameKnown(meta: Meta): boolean {
-  if (namedImdbId(meta) || releaseOf(meta) !== undefined) return false;
-  return !YEAR_IN_NAME.test(String(meta.name));
+  return !namedImdbId(meta) && titleYear(meta) == null;
 }
 
 /** Whether any of these sources are there because the title was found by its name. */
