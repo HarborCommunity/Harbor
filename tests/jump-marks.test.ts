@@ -41,9 +41,12 @@ test("the jump key flashes the marks and the seek bar and chrome follow them", (
   assert.match(read("src/views/player/hooks/use-chrome-visibility.ts"), /subscribeJumpMarks\(/);
 });
 
-test("the 0-9 frames are pinned when the source opens, and the grid can ask for a missing one", () => {
+test("background preview warming and jump pins stay behind the preload toggle", () => {
   const hook = read("src/views/player/hooks/use-trickplay.ts");
+  assert.match(hook, /preload && !isLive/);
+  assert.match(hook, /preload && pinJumpTargets/);
   assert.match(hook, /trickplayPin\(jumpPreviewTimes\(dur\)\)/);
+  assert.match(read("src/views/player.tsx"), /preload: settings.seekPreviewPreload/);
   assert.match(read("src/views/player.tsx"), /pinJumpTargets: jumpDigitsShown/);
   assert.match(read("src/lib/trickplay.ts"), /invoke\("thumbs_pin", \{ session, times \}\)/);
   assert.match(read("src-tauri/src/thumbs.rs"), /pub async fn thumbs_pin/);

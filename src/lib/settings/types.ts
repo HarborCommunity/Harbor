@@ -394,6 +394,7 @@ export type Settings = {
   playerMenuBlack: boolean;
   playerScreenLockEnabled: boolean;
   seekPreviewEnabled: boolean;
+  seekPreviewPreload: boolean;
   seekrApiKey: string;
   instantPlay: boolean;
   instantPlaybackPreparation: boolean;

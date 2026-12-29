@@ -1657,6 +1657,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     headers: src.headers,
     enabled: settings.seekPreviewEnabled,
     isLive: isLiveLike,
+    preload: settings.seekPreviewPreload,
     playing: snap.status === "playing",
     buffering: snap.buffering,
     durationSec: snap.durationSec,

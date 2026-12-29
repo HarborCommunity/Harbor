@@ -21,6 +21,7 @@ export function useTrickplay({
   headers,
   enabled,
   isLive,
+  preload = true,
   playing,
   buffering,
   durationSec,
@@ -30,6 +31,8 @@ export function useTrickplay({
   headers?: Record<string, string>;
   enabled: boolean;
   isLive?: boolean;
+  /** Pre-build nearby preview frames in the background while a remote stream plays. */
+  preload?: boolean;
   playing: boolean;
   buffering: boolean;
   durationSec: number;
@@ -52,7 +55,8 @@ export function useTrickplay({
       const current = playback.current;
       // Remote previews open a second stream: wait for playback to build headroom.
       const hasHeadroom = !/^https?:/i.test(url) || getPlaybackBuffered() >= 5;
-      const allowed = !isLive && !isTorrent && current.playing && !current.buffering && hasHeadroom;
+      const allowed =
+        preload && !isLive && !isTorrent && current.playing && !current.buffering && hasHeadroom;
       if (allowed && getSeekHovering()) return;
       void trickplayWarm(getPlaybackPosition(), current.durationSec, allowed);
     };
@@ -60,8 +64,12 @@ export function useTrickplay({
       if (!alive) return;
       setReady(url);
       if (!isLive) void trickplaySpawnEager();
-      warm();
-      timer = setInterval(warm, 3000);
+      if (preload) {
+        warm();
+        timer = setInterval(warm, 3000);
+      } else {
+        void trickplayWarm(getPlaybackPosition(), playback.current.durationSec, false);
+      }
     });
     return () => {
       alive = false;
@@ -70,14 +78,14 @@ export function useTrickplay({
       setTrickplayState({ active: false, bufferedOnly: false });
       void trickplayStop();
     };
-  }, [url, enabled, isLive]);
+  }, [url, enabled, isLive, preload]);
 
   useEffect(() => {
     if (!playing || buffering) void trickplayWarm(getPlaybackPosition(), durationSec, false);
   }, [playing, buffering, durationSec]);
 
   const dur = Math.floor(durationSec);
-  const pin = pinJumpTargets && ready === url && !isLive && dur > 0;
+  const pin = preload && pinJumpTargets && ready === url && !isLive && dur > 0;
   useEffect(() => {
     // Pin the frames the jump grid actually shows (0 shows 10 s in).
     if (pin) void trickplayPin(jumpPreviewTimes(dur));

@@ -443,10 +443,15 @@ function computeBase(): Base {
     const stateBase =
       showDescription && epDescription ? epDescription : playback.paused ? LP.paused : quietLine;
     const state = stateBase ? clipPresence(stateBase, 128) : undefined;
-    // The cover text names the show or movie with its year, for episodes too.
+    // The cover text names the show or movie with its year. For an episode, keep the
+    // "Season {s}, Episode {e}" pattern at the end so Discord still builds its S{s}E{e} badge.
     const titlePart =
       playback.year != null ? `${playback.title} (${playback.year})` : playback.title;
-    const largeText = clipPresence(titlePart, 128);
+    const episodeSuffix = hasEpisode
+      ? ` Season ${playback.season ?? 0}, Episode ${playback.episode ?? 0}`
+      : "";
+    const largeText =
+      clipPresence(titlePart, 128 - Array.from(episodeSuffix).length) + episodeSuffix;
     const id = imdbIdOf(playback.metaId, playback.imdbUrl);
     // Anime catalogues count seasons their own way, so their numbers may name another episode.
     const sameNumbers = /^(tt|tmdb:)/.test(playback.metaId ?? "");

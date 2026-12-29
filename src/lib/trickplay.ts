@@ -304,7 +304,7 @@ export async function trickplayWarm(
   if (!session) return;
   const times = allowed ? previewWindow(Math.floor(position / 10) * 10, durationSec, 1, 10) : [];
   try {
-    await invoke("thumbs_prefetch", { session, times, durationSec });
+    await invoke("thumbs_prefetch", { session, times });
   } catch {}
 }
 

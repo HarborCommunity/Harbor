@@ -424,7 +424,6 @@ pub async fn thumbs_prefetch(
     state: State<'_, ThumbsState>,
     session: String,
     times: Vec<f64>,
-    duration_sec: Option<f64>,
 ) -> Result<(), String> {
     let mut inner = state.inner.lock().await;
     if inner.session.as_deref() != Some(session.as_str()) {
@@ -432,12 +431,10 @@ pub async fn thumbs_prefetch(
     }
     inner.prefetch.clear();
     inner.prefetch_allowed = !times.is_empty();
-    if inner.prefetch_allowed && !inner.timeline_initialized {
-        if let Some(duration) = duration_sec.filter(|d| d.is_finite() && *d > 0.0) {
-            inner.timeline = timeline_buckets(duration);
-            inner.timeline_initialized = true;
-        }
-    }
+    // Only warm the window around the playback position. Scanning the whole
+    // timeline in the background keeps the helper decoding for the entire
+    // runtime and causes constant CPU spikes on long titles. Frames far from
+    // the playhead, and jump-grid frames, are requested on demand instead.
     if times.is_empty() && inner.speculative {
         inner.wanted_notify.notify_waiters();
     }
@@ -519,6 +516,7 @@ fn pin_buckets(inner: &mut Inner, times: &[f64]) {
 
 // Fill the largest uncovered intervals first, rather than spending minutes
 // building previews only at the beginning of a long title.
+#[cfg(test)]
 fn timeline_buckets(duration: f64) -> VecDeque<u32> {
     let spacing = (duration / 180.0).max(30.0);
     let count = (duration / spacing).ceil() as usize;
@@ -787,16 +785,23 @@ async fn worker(
         match uri {
             ThumbResult::Ready(u) => {
                 inner.cache.insert(bucket, u.clone());
-                let _ = app.emit(
-                    "thumb-ready",
-                    json!({"session": session, "bucket": bucket, "uri": u}),
-                );
+                // Background frames stay in the native cache and are fetched
+                // by thumbs_get on hover. Sending them to WebKit in the
+                // background makes the UI process parse and store every frame.
+                if !inner.speculative {
+                    let _ = app.emit(
+                        "thumb-ready",
+                        json!({"session": session, "bucket": bucket, "uri": u}),
+                    );
+                }
             }
             ThumbResult::Failed => {
-                let _ = app.emit(
-                    "thumb-ready",
-                    json!({"session": session, "bucket": bucket, "uri": null}),
-                );
+                if !inner.speculative {
+                    let _ = app.emit(
+                        "thumb-ready",
+                        json!({"session": session, "bucket": bucket, "uri": null}),
+                    );
+                }
             }
             ThumbResult::Superseded => {}
         }
@@ -1047,6 +1052,9 @@ async fn spawn_shadow(
         // frames (and their packets) before the first one comes out, which made
         // seeks over the network wait for far more data than necessary.
         "--vd-lavc-threads=1".into(),
+        // Hardware decoding lowers CPU use for each preview frame; mpv falls
+        // back to software when the platform has no safe decoder.
+        "--hwdec=auto-safe".into(),
         format!("--vf={}", thumb_filter(false)),
         "--screenshot-format=jpg".into(),
         format!("--screenshot-jpeg-quality={}", SCREENSHOT_QUALITY),

@@ -222,6 +222,7 @@ export const SETTING_SCOPES: Record<keyof Settings, SettingScope> = {
   playerMenuBlack: "platform",
   playerScreenLockEnabled: "platform",
   seekPreviewEnabled: "device",
+  seekPreviewPreload: "device",
   seekrApiKey: "key",
   instantPlay: "platform",
   instantPlaybackPreparation: "platform",
