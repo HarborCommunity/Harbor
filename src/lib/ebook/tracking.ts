@@ -6,12 +6,17 @@ import { setItemOrThrow } from "@/lib/storage-recovery";
 import type { EBook, RawEBook } from "./api";
 import { mapEBook } from "./api";
 
+/** What somebody says of a book. */
+type Said = { status?: MediaListStatus; progress?: number; progressVolumes?: number };
+
 export type EBookTracking = {
   entryId?: number;
   status: MediaListStatus;
   progress: number;
   progressVolumes: number;
   sync: "local" | "pending" | "synced";
+  /** What of it the account has not been told yet. */
+  said?: Said;
   /** Who made a change that waits, and for which AniList account if they were signed in. */
   by?: string;
   account?: number;
@@ -91,29 +96,43 @@ export async function fetchEBookTracking(ebook: EBook): Promise<EBookTracking> {
   return entry ? persist(ebook.id, { ...entry, sync: "synced" }) : getEBookTracking(ebook.id);
 }
 
-export async function saveEBookTracking(
-  ebook: EBook,
-  patch: Partial<Pick<EBookTracking, "status" | "progress" | "progressVolumes">>,
-): Promise<EBookTracking> {
-  // What nobody has said, here or in the account, is neither kept nor sent: a 0 would go over what is there.
-  const known = { ...all()[ebook.id], ...patch } as EBookTracking;
-  known.status ??= DEFAULT.status;
-  if (!ebook.anilistId) return persist(ebook.id, { ...known, sync: "local" });
-  const waiting: EBookTracking = {
-    ...known,
-    sync: "pending",
-    by: activeProfileId(),
-    account: getSession()?.userId,
+/** What waits of a book. Entries of older versions do not say it, and have a 0 where nothing was known. */
+function waitingOf({ said, status, progress, progressVolumes }: EBookTracking): Said {
+  if (said) return said;
+  if (status !== "COMPLETED") return { status, progress, progressVolumes };
+  return {
+    status,
+    ...(progress > 0 && { progress }),
+    ...(progressVolumes > 0 && { progressVolumes }),
   };
-  if (!getSession()) return persist(ebook.id, waiting);
-  persist(ebook.id, waiting);
+}
+
+async function tell(id: string, mediaId: number, said: Said): Promise<EBookTracking> {
   const data = await anilistRequest<{ SaveMediaListEntry: Omit<EBookTracking, "sync"> }>(SAVE, {
-    mediaId: ebook.anilistId,
-    status: known.status,
-    progress: known.progress,
-    progressVolumes: known.progressVolumes,
+    mediaId,
+    ...said,
   });
-  return persist(ebook.id, { ...data.SaveMediaListEntry, sync: "synced" });
+  return persist(id, { ...data.SaveMediaListEntry, sync: "synced" });
+}
+
+/**
+ * The account is told only what somebody has just said. What this PC knows besides can be old, or a 0
+ * where nothing is known, and would go over the real place there.
+ */
+export async function saveEBookTracking(ebook: EBook, patch: Said): Promise<EBookTracking> {
+  const before = all()[ebook.id];
+  const known = { ...DEFAULT, ...before, ...patch };
+  if (!ebook.anilistId) return persist(ebook.id, { ...known, sync: "local" });
+  const by = activeProfileId();
+  const account = getSession()?.userId;
+  const isTheirs =
+    before?.sync === "pending" &&
+    (before.account ?? account) === account &&
+    (before.by ?? by) === by;
+  const said = { ...(isTheirs && waitingOf(before)), ...patch };
+  persist(ebook.id, { ...known, said, sync: "pending", by, account });
+  if (!getSession()) return getEBookTracking(ebook.id);
+  return tell(ebook.id, ebook.anilistId, said);
 }
 
 export async function flushPendingEBookTracking(): Promise<void> {
@@ -126,15 +145,7 @@ export async function flushPendingEBookTracking(): Promise<void> {
     if (activeProfileId() !== profile || getSession()?.userId !== account) return;
     const anilistId = Number(id.slice(8));
     if (!anilistId) continue;
-    try {
-      const data = await anilistRequest<{ SaveMediaListEntry: Omit<EBookTracking, "sync"> }>(SAVE, {
-        mediaId: anilistId,
-        status: tracking.status,
-        progress: tracking.progress,
-        progressVolumes: tracking.progressVolumes,
-      });
-      persist(id, { ...data.SaveMediaListEntry, sync: "synced" });
-    } catch {}
+    await tell(id, anilistId, waitingOf(tracking)).catch(() => {});
   }
 }
 
