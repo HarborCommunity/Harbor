@@ -147,9 +147,13 @@ const KEYWORD_KID: Record<string, string> = {
   without_genres: "27,53",
   include_adult: "false",
 };
-/** The word alone does not say who a title is for: Family or Animation, and for shows Kids or Family. */
-const FILMS_FOR_CHILDREN = "10751|16";
-const SHOWS_FOR_CHILDREN = "10762|10751";
+/** The word alone does not say who a title is for: Family or Animation up to PG, and for shows Kids or Family. */
+const FILMS_FOR_CHILDREN: Record<string, string> = {
+  with_genres: "10751|16",
+  certification_country: "US",
+  "certification.lte": "PG",
+};
+const SHOWS_FOR_CHILDREN: Record<string, string> = { with_genres: "10762|10751" };
 
 export function franchiseFetcher(key: string, f: Franchise): (page: number) => Promise<Meta[]> {
   if (f.source.kind === "collection") {
@@ -202,14 +206,14 @@ export function franchiseFetcher(key: string, f: Franchise): (page: number) => P
       id
         ? tmdbDiscover(key, "movie", {
             with_keywords: String(id),
-            with_genres: FILMS_FOR_CHILDREN,
+            ...FILMS_FOR_CHILDREN,
             ...base,
           }).catch(() => [] as Meta[])
         : Promise.resolve([] as Meta[]),
       id
         ? tmdbDiscover(key, "tv", {
             with_keywords: String(id),
-            with_genres: SHOWS_FOR_CHILDREN,
+            ...SHOWS_FOR_CHILDREN,
             ...base,
           }).catch(() => [] as Meta[])
         : Promise.resolve([] as Meta[]),

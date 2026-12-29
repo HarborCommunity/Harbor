@@ -151,6 +151,7 @@ test("LEGO brings what is made for children, not everything that has the word", 
     film(12, "Bricks and murder", [18, 80]),
     film(13, "A documentary about bricks", [99]),
     film(14, "The haunted brick", [16, HORROR]),
+    film(15, "Bricks for grown-ups", [16], { rated: "R" }),
   ];
   /** Answers as TMDB does: a "|" means one of them, a "," all of them or, without, none. */
   globalThis.fetch = (async (input: string) => {
@@ -159,8 +160,10 @@ test("LEGO brings what is made for children, not everything that has the word", 
       return Response.json({ results: [{ id: 7, name: "lego" }] });
     const wanted = (searchParams.get("with_genres") ?? "").split("|").filter(Boolean).map(Number);
     const unwanted = (searchParams.get("without_genres") ?? "").split(",").map(Number);
+    const isUpToPg = searchParams.get("certification.lte") === "PG";
     const results = found.filter(
-      ({ genre_ids = [] }) =>
+      ({ genre_ids = [], ...more }) =>
+        !(isUpToPg && "rated" in more) &&
         (!wanted.length || genre_ids.some((one) => wanted.includes(one))) &&
         !genre_ids.some((one) => unwanted.includes(one)),
     );
