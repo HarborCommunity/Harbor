@@ -2,7 +2,7 @@ import { readResumeEntry, saveResumeBatch } from "@/lib/resume";
 import { cwProfileScope, privateCwProfileId } from "@/lib/cw-profile";
 import { episodeFromVideoId, libraryGetOne, type LibraryItem } from "@/lib/stremio";
 
-// Same ratio that marks an episode watched (PLAYBACK_FINISH_RATIO), so anything still unwatched resumes.
+// Match the default watched threshold (PLAYBACK_FINISH_RATIO) for movies and episodes.
 const RESTART_THRESHOLD = 0.85;
 const REMOTE_CACHE_TTL_MS = 30_000;
 const MAX_CACHE_KEYS_PER_ACCOUNT = 24;
@@ -128,10 +128,16 @@ export async function resolveStartMs({
 }: ResolveStartArgs): Promise<{ ms: number; fromRemote: boolean; finished: boolean }> {
   const localEntry = readResumeEntry(metaId, season, episode);
   const local = localEntry?.ms ?? 0;
-  const isEpisode = typeof season === "number" && typeof episode === "number";
+  const localPct = localEntry?.pct;
+  // A tracker can leave flaggedWatched set during a rewatch. Only the selected position counts.
+  const startAt = (ms: number, fromRemote: boolean, pct?: number) => ({
+    ms,
+    fromRemote,
+    finished: typeof pct === "number" && pct >= finishRatio,
+  });
   // Somebody else may be open by the time the account answers.
   const viewer = cwProfileScope();
-  if (!authKey || viewer.private) return { ms: local, fromRemote: false, finished: false };
+  if (!authKey || viewer.private) return startAt(local, false, localPct);
   const matchesEpisode = (item: LibraryItem | null) => {
     if (!item) return false;
     if (typeof season !== "number" || typeof episode !== "number") return true;
@@ -149,40 +155,34 @@ export async function resolveStartMs({
           LOCAL_RESUME_REMOTE_BUDGET_MS,
         )
       : await remoteItems({ metaId, authKey, imdbId, imdbVerified });
-  if (!remotes) {
-    const pct = localEntry?.pct;
-    return {
-      ms: local,
-      fromRemote: false,
-      finished: typeof pct === "number" && pct >= finishRatio,
-    };
-  }
-  for (const remote of remotes) {
+  for (const remote of remotes ?? []) {
     if (!remote || !matchesEpisode(remote)) continue;
     const remoteMs = remote.state?.timeOffset ?? 0;
     if (remoteMs <= 0) continue;
     const remoteDuration = remote.state?.duration ?? 0;
-    const localPct = localEntry?.pct;
     const effectiveLocal =
       typeof localPct === "number" && Number.isFinite(localPct) && remoteDuration > 0
         ? localPct * remoteDuration
         : local;
-    // Trackers can leave flaggedWatched set during a rewatch. Completion must
-    // describe the selected progress, not an unrelated historical watched flag.
-    const finishedAt = (ms: number) =>
-      isEpisode && remoteDuration > 0 && ms / remoteDuration >= finishRatio;
     const rawMtime = remote.state?.lastWatched ?? (remote as { _mtime?: unknown })._mtime;
     const remoteMtime =
       typeof rawMtime === "number" ? rawMtime : Date.parse(String(rawMtime ?? ""));
     const useRemote =
       !localEntry ||
       (Number.isFinite(remoteMtime) ? remoteMtime > localEntry.t : remoteMs >= effectiveLocal);
+    const pctAt = (ms: number) =>
+      remoteDuration > 0 ? Math.min(1, ms / remoteDuration) : undefined;
     if (useRemote) {
       const t = Number.isFinite(remoteMtime) ? remoteMtime : undefined;
-      saveResumeBatch([{ id: metaId, ms: remoteMs, season, episode, t }], viewer.profileId);
-      return { ms: remoteMs, fromRemote: true, finished: finishedAt(remoteMs) };
+      const progress = pctAt(remoteMs);
+      const start = startAt(remoteMs, true, progress);
+      // Keep completion across timeouts. A partial pause must keep its absolute
+      // position even if a later lookup reports a different runtime.
+      const pct = start.finished ? progress : undefined;
+      saveResumeBatch([{ id: metaId, ms: remoteMs, season, episode, t, pct }], viewer.profileId);
+      return start;
     }
-    return { ms: effectiveLocal, fromRemote: false, finished: finishedAt(effectiveLocal) };
+    return startAt(effectiveLocal, false, localPct ?? pctAt(local));
   }
-  return { ms: local, fromRemote: false, finished: false };
+  return startAt(local, false, localPct);
 }

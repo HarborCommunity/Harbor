@@ -11,6 +11,13 @@ const args = {
   imdbVerified: false,
   openingVid: "tt100:1:1",
 };
+const movie = { season: undefined, episode: undefined, openingVid: args.metaId };
+const movieState = {
+  season: undefined,
+  episode: undefined,
+  video_id: args.metaId,
+  duration: 634_000,
+};
 const viewer = (privateProfile: string | null) => ({
   privateCwProfileId: () => privateProfile,
   cwProfileScope: () => ({ profileId: "p", sharedId: "p", private: privateProfile != null }),
@@ -49,7 +56,7 @@ function harness(local: any, patch: any = {}, privateProfile: string | null = nu
     },
   });
   return {
-    run: () => h.render(args),
+    run: (overrides = {}) => h.render({ ...args, ...overrides }),
     writes,
     get reads() {
       return reads;
@@ -79,6 +86,53 @@ test("80% watched is still unwatched, so it resumes; finished (85%+) restarts", 
   ] as const) {
     const h = harness({ ms: 300000, t: 5000 }, { state: { timeOffset: offset } });
     assert.equal((await h.run()).finished, finished, `${offset / 18000}%`);
+  }
+});
+test("a movie synced at 10:34 of 10:34 restarts even if the same position is cached locally", async () => {
+  for (const local of [null, { ms: 634_000, t: 10000 }]) {
+    const h = harness(local, { state: { ...movieState, timeOffset: 634_000 } });
+    assert.deepEqual(await h.run(movie), { ms: 634_000, finished: true, fromRemote: !local });
+  }
+});
+test("a finished movie still restarts when the next lookup times out or has no progress", async (t) => {
+  const first = harness(null, { state: { ...movieState, timeOffset: 634_000 } });
+  await first.run(movie);
+  const saved = first.writes[0];
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const slow = harness(saved, {
+    _mtime: new Date(20000).toISOString(),
+    state: { ...movieState, timeOffset: 120_000 },
+  }).run(movie);
+  t.mock.timers.tick(500);
+  assert.deepEqual(await slow, { ms: 634_000, finished: true, fromRemote: false });
+  const empty = harness(saved, { state: { ...movieState, timeOffset: 0 } });
+  assert.equal((await empty.run(movie)).finished, true);
+});
+test("a newer partial movie rewatch wins over a completed sync", async () => {
+  const h = harness({ ms: 120_000, t: 20000 }, { state: { ...movieState, timeOffset: 634_000 } });
+  assert.deepEqual(await h.run(movie), { ms: 120_000, finished: false, fromRemote: false });
+  assert.equal(h.writes.length, 0);
+});
+test("a synced pause keeps its timestamp if an older copy has a different runtime", async () => {
+  const first = harness(null, { state: { ...movieState, timeOffset: 120_000 } });
+  await first.run(movie);
+  const older = harness(first.writes[0], {
+    _mtime: new Date(5000).toISOString(),
+    state: { ...movieState, duration: 600_000, timeOffset: 600_000 },
+  });
+  assert.deepEqual(await older.run(movie), { ms: 120_000, finished: false, fromRemote: false });
+});
+test("a movie's watched flag alone cannot restart a rewatch with unknown duration", async () => {
+  const h = harness(null, { state: { ...movieState, timeOffset: 120_000, duration: 0 } });
+  assert.deepEqual(await h.run(movie), { ms: 120_000, finished: false, fromRemote: true });
+});
+test("movies restart at the configured watched threshold", async () => {
+  for (const [timeOffset, finished] of [
+    [570_599, false],
+    [570_600, true],
+  ] as const) {
+    const h = harness(null, { state: { ...movieState, timeOffset } });
+    assert.equal((await h.run({ ...movie, finishRatio: 0.9 })).finished, finished);
   }
 });
 test("a library metadata edit cannot outrank the actual watch timestamp", async () => {
