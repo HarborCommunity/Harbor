@@ -48,3 +48,43 @@ test("a title keeps the name it has in somebody's Stremio account", async (t) =>
   assert.deepEqual(Object.fromEntries(names), NAMES);
   assert.equal(library.writes, 0);
 });
+
+const HERE = { name: ENGLISH.tt0120737, poster: "https://c.example/english.jpg" };
+const THERE = { name: NAMES.tt0120737, poster: "https://pictures.example/german.jpg" };
+const kept = (state = {}) => ({
+  ...THERE,
+  _id: "tt0120737",
+  type: "movie",
+  background: "https://pictures.example/wide.jpg",
+  removed: false,
+  temp: false,
+  _ctime: "2026-12-01T20:00:00.000Z",
+  _mtime: "2026-12-20T20:00:00.000Z",
+  state: { timeOffset: 0, duration: 0, ...state },
+});
+const looksOf = (library: ReturnType<typeof stremioLibrary>) => {
+  const { name, poster, background } = library.items.get("tt0120737")!;
+  return { name, poster, background };
+};
+
+test("nor does playing it change that", async () => {
+  const { flushTitle, notePlay } = await import("@/lib/stremio-write-queue");
+  const library = stremioLibrary(kept());
+  const film = { id: "tt0120737", ...HERE, videoId: "tt0120737", at: "2026-12-28T20:00:00.000Z" };
+  const so = { isSeries: false, isEpisode: false, failed: false };
+  const end = { isOver: false, isFinale: false, positionMs: 900_000, durationMs: 6_000_000 };
+  notePlay("made-up", { ...film, ...so, ...end });
+  await flushTitle("made-up", "tt0120737", true);
+  assert.equal(library.items.get("tt0120737")!.state.timeOffset, 900_000);
+  assert.deepEqual([looksOf(library).name, looksOf(library).poster], Object.values(THERE));
+});
+
+test("nor does marking it as watched", async () => {
+  const { markMovieWatchedStremio } = await import("@/lib/stremio-watched-sync");
+  const library = stremioLibrary(kept());
+  const meta = { id: "tt0120737", type: "movie", ...HERE, background: "https://c.example/w.jpg" };
+  assert.ok(await markMovieWatchedStremio("made-up", meta as never, "tt0120737", true));
+  assert.equal(library.items.get("tt0120737")!.state.flaggedWatched, 1);
+  const { background, name, poster } = kept();
+  assert.deepEqual(looksOf(library), { name, poster, background });
+});

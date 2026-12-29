@@ -5,7 +5,6 @@ export type Play = {
   id: string;
   name: string;
   poster: string | null;
-  isAnime: boolean;
   isSeries: boolean;
   isEpisode: boolean;
   videoId: string;
@@ -63,7 +62,8 @@ function pickPosterShape(value: unknown): "square" | "landscape" | "poster" {
 /** The record of a title after `play`, made from the one its account has, if there is one. */
 export function recordAfter(play: Play, base: LibraryItem | null): LibraryItem | null {
   const baseName = typeof base?.name === "string" ? base.name.trim() : "";
-  const name = play.isAnime ? baseName || play.name : play.name || baseName;
+  // Harbor may show it in another language. What stands in the account is not Harbor's to change.
+  const name = baseName || play.name;
   if (!name) return null;
 
   const { at, videoId, positionMs, durationMs } = play;
@@ -103,7 +103,7 @@ export function recordAfter(play: Play, base: LibraryItem | null): LibraryItem |
     _id: play.id,
     name,
     type: play.isEpisode ? "series" : (baseType ?? (play.isSeries ? "series" : "movie")),
-    poster: play.poster ?? basePoster,
+    poster: basePoster ?? play.poster,
     posterShape: pickPosterShape(baseRecord?.posterShape),
     removed,
     temp: removed || base?.temp === true,

@@ -384,7 +384,6 @@ function playOf(
     id: canonicalId,
     name: (src.meta.name ?? "").trim(),
     poster: src.meta.poster || null,
-    isAnime: ANIME_SCHEME.test(canonicalId) || src.meta.type === "anime",
     isSeries,
     isEpisode,
     videoId: derivedVid ?? canonicalId,

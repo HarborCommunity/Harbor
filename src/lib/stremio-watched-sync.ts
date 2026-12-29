@@ -166,12 +166,12 @@ async function putWithState(
       _id: canonicalId,
       type: base?.type ?? (meta.type === "series" ? "series" : "movie"),
       name,
-      poster: meta.poster ?? base?.poster ?? null,
+      poster: base?.poster || meta.poster || null,
       posterShape:
         posterShape === "square" || posterShape === "landscape" || posterShape === "poster"
           ? posterShape
           : "poster",
-      background: meta.background ?? base?.background,
+      background: base?.background ?? meta.background,
       state,
       behaviorHints: {
         defaultVideoId: baseHints.defaultVideoId ?? null,
