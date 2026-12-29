@@ -4201,6 +4201,10 @@ const uiFallback: Record<string, string> = {
   "Fit the poster": "Fit the poster",
   "Keep the whole poster inside a square with empty sides, so Discord does not crop it. Uses the public wsrv.nl image resizer.":
     "Keep the whole poster inside a square with empty sides, so Discord does not crop it. Uses the public wsrv.nl image resizer.",
+  "Buffer speed": "Buffer speed",
+  "Show buffer speed in player": "Show buffer speed in player",
+  "Show the current buffering speed in MB/s or KB/s in the top-right corner while watching.":
+    "Show the current buffering speed in MB/s or KB/s in the top-right corner while watching.",
 };
 
 export default uiFallback;
