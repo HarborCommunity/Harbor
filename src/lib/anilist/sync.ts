@@ -217,6 +217,14 @@ type RelationsResponse = {
 
 type MediaRelations = NonNullable<RelationsResponse["Media"]>;
 
+/** What stands in the list, null for nothing. An answer that does not say it is not "nothing yet": then a
+ *  lower number would be written over what is there. */
+async function askEntry(id: number): Promise<MediaRelations> {
+  const { Media: media } = await anilistRequest<RelationsResponse>(ENTRY_QUERY, { id });
+  if (media?.mediaListEntry === undefined) throw new Error("AniList did not say what stands there");
+  return media;
+}
+
 async function fetchMediaRelations(id: number): Promise<MediaRelations | null> {
   const data = await anilistRequest<RelationsResponse>(ENTRY_QUERY, { id });
   return data?.Media ?? null;
@@ -340,11 +348,11 @@ async function markAnimeWatchingNow(harborId: string, title: string): Promise<vo
       watchingMarked.delete(harborId);
       return;
     }
-    const cur = await anilistRequest<EntryResponse>(ENTRY_QUERY, { id: mediaId });
+    const media = await askEntry(mediaId);
     if (!owned()) return;
-    const entry = cur?.Media?.mediaListEntry;
+    const entry = media.mediaListEntry;
     if (entry && entry.status !== "PLANNING") return;
-    const total = cur?.Media?.episodes ?? 0;
+    const total = media.episodes ?? 0;
     if (entry && total > 0 && entry.progress >= total) return;
     await anilistRequest<{ SaveMediaListEntry: { id: number } | null }>(SAVE_STATUS_MUTATION, {
       mediaId,
@@ -466,10 +474,8 @@ async function syncAnimeProgressNow(
     const mediaId = await resolveAnilistMediaId(harborId);
     if (!owned() || mediaId == null) return;
 
-    const cur = await anilistRequest<RelationsResponse>(ENTRY_QUERY, { id: mediaId });
+    const media = await askEntry(mediaId);
     if (!owned()) return;
-    const media = cur?.Media;
-    if (!media) return;
 
     // Never overwrite an entry the user deliberately moved to Completed or
     // Re-watching; auto-sync would otherwise flip it back to CURRENT. A split
@@ -552,7 +558,7 @@ async function syncAnimeProgressNow(
       // that aired this episode. Never silently drop it.
       const split = await resolveSplitEntry(media, target);
       if (!owned()) return;
-      if (!split) return;
+      if (!split || split.entry === undefined) return;
       const siblingStatus = split.entry?.status;
       if (siblingStatus === "COMPLETED" || siblingStatus === "REPEATING") return;
       writeId = split.mediaId;

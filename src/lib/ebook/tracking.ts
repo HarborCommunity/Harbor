@@ -95,10 +95,12 @@ export async function saveEBookTracking(
   ebook: EBook,
   patch: Partial<Pick<EBookTracking, "status" | "progress" | "progressVolumes">>,
 ): Promise<EBookTracking> {
-  const next = { ...getEBookTracking(ebook.id), ...patch };
-  if (!ebook.anilistId) return persist(ebook.id, { ...next, sync: "local" });
+  // What nobody has said, here or in the account, is neither kept nor sent: a 0 would go over what is there.
+  const known = { ...all()[ebook.id], ...patch } as EBookTracking;
+  known.status ??= DEFAULT.status;
+  if (!ebook.anilistId) return persist(ebook.id, { ...known, sync: "local" });
   const waiting: EBookTracking = {
-    ...next,
+    ...known,
     sync: "pending",
     by: activeProfileId(),
     account: getSession()?.userId,
@@ -107,9 +109,9 @@ export async function saveEBookTracking(
   persist(ebook.id, waiting);
   const data = await anilistRequest<{ SaveMediaListEntry: Omit<EBookTracking, "sync"> }>(SAVE, {
     mediaId: ebook.anilistId,
-    status: next.status,
-    progress: next.progress,
-    progressVolumes: next.progressVolumes,
+    status: known.status,
+    progress: known.progress,
+    progressVolumes: known.progressVolumes,
   });
   return persist(ebook.id, { ...data.SaveMediaListEntry, sync: "synced" });
 }

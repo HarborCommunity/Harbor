@@ -139,6 +139,16 @@ type SaveResponse = {
   status: string;
 };
 
+/** What stands in the list. An answer that does not say it is not "nothing yet": then a lower number would be
+ *  written over what is there. */
+async function askEntry(malId: number): Promise<EntryResponse> {
+  const cur = await malRequest<EntryResponse | null>(
+    `/anime/${malId}?fields=num_episodes,my_list_status`,
+  );
+  if (cur?.num_episodes === undefined) throw new Error("MyAnimeList did not say what stands there");
+  return cur;
+}
+
 const queueWrite = createTrackerWriteQueue();
 const watchingMarked = new Set<string>();
 // A rewatch we just finished keeps its finale emitting progress events; without
@@ -173,9 +183,7 @@ async function markMalWatchingNow(harborId: string, title: string): Promise<void
       watchingMarked.delete(harborId);
       return;
     }
-    const cur = await malRequest<EntryResponse>(
-      `/anime/${malId}?fields=num_episodes,my_list_status`,
-    );
+    const cur = await askEntry(malId);
     if (!owned()) return;
     if (cur?.my_list_status && cur.my_list_status.status !== "plan_to_watch") return;
     const total = cur?.num_episodes ?? 0;
@@ -211,9 +219,7 @@ async function rewindMalProgressNow(harborId: string, target: number): Promise<v
   try {
     const malId = await resolveMalMediaId(harborId);
     if (!owned() || malId == null) return;
-    const cur = await malRequest<EntryResponse>(
-      `/anime/${malId}?fields=num_episodes,my_list_status`,
-    );
+    const cur = await askEntry(malId);
     const listStatus = cur?.my_list_status;
     if (!owned() || !listStatus) return;
     if (listStatus.status === "completed" || listStatus.is_rewatching) return;
@@ -302,9 +308,7 @@ async function syncMalProgressNow(
     const malId = await resolveMalMediaId(harborId);
     if (!owned() || malId == null) return;
 
-    const cur = await malRequest<EntryResponse>(
-      `/anime/${malId}?fields=num_episodes,my_list_status`,
-    );
+    const cur = await askEntry(malId);
 
     if (!owned()) return;
     const listStatus = cur?.my_list_status;
