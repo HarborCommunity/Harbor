@@ -43,13 +43,13 @@ const EPISODES = [1, 2, 3].map((episode) => ({
 /**
  * All of Harbor, as its window shows it, for somebody with one series and one add-on that brings
  * its sources when the test says so. `desktop` answers what Harbor asks of the PC. A child has a
- * profile of its own beside the one of a grown-up.
+ * profile of its own beside the one of a grown-up. `before` runs when all the rest lies ready.
  */
 export async function wholeHarbor(
   t: TestContext,
   desktop: Record<string, (asked?: unknown) => unknown>,
   settings: Partial<Settings> = {},
-  { isChild = false } = {},
+  { isChild = false, before = () => {} } = {},
 ) {
   /** The questions for sources that are still open. Null is no connection. */
   const asked: ((found: boolean | null) => void)[] = [];
@@ -87,6 +87,7 @@ export async function wholeHarbor(
     if (/api\.strem\.io|\.example\//.test(address)) return account(input, init);
     return Response.json({});
   }) as typeof fetch;
+  before();
   const page = await draw(<App />);
   t.after(async () => {
     await page.unmount();

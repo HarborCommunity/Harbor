@@ -1496,7 +1496,8 @@ export async function playMusic(
     volume: clampMusicVolume(state.volume, track.connectorId),
     queue,
     queueIndex,
-    currentTime: 0,
+    // Nothing may be able to play it now, and then the place is still kept.
+    currentTime: resumeAt?.key === queueTrackKey(track) ? resumeAt.position : 0,
     duration: track.durationSeconds,
     error: null,
   });
@@ -2019,7 +2020,7 @@ export function toggleMusicPlayback(): void {
   if (!enginePrimed || state.phase === "error") {
     resumeAt =
       !enginePrimed &&
-      state.phase === "paused" &&
+      (state.phase === "paused" || state.phase === "error") &&
       state.currentTime > 0 &&
       state.currentTime < state.duration - 2
         ? { key: queueTrackKey(current), position: state.currentTime }
