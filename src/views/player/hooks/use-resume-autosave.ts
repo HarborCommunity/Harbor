@@ -261,7 +261,7 @@ export function useResumeAutosave(params: ResumeAutosaveParams) {
         current.ownerId,
         undefined,
         {
-          durationMs: sn.durationSec * 1000,
+          durationMs: Math.floor(sn.durationSec * 1000),
           recoverMs: pos * 1000,
         },
       );

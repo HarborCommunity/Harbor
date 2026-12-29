@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { cwProfileScope } from "@/lib/cw-profile";
-import { saveResumeBatch } from "@/lib/resume";
+import { readResumeEntry, saveResumeBatch } from "@/lib/resume";
+import { updateMovieResumeMark } from "@/lib/player/movie-resume";
+import { takeStremioPlace } from "@/lib/stremio-places";
 import * as marks from "@/views/big-picture/detail/bp-resume-mark";
 import { flushPromises, hookHarness } from "./helpers/hook-harness.ts";
 import { evaluateModule, quietImports } from "./helpers/module-dom.ts";
@@ -55,6 +57,14 @@ test("TV movie details recognize completed films with a runtime or a watched res
   assert.equal(detail(saved(duration, 0)).playLabel, "Watch again");
   assert.equal(detail(saved(0)).playLabel, "Watch again");
   assert.equal(detail({ ...saved(duration * 0.8), isAnime: true }).playLabel, "Watch again");
+});
+
+test("a newer local pause uses the account length before the shorter catalogue runtime", () => {
+  const meta = { ...movie, runtime: "179 min" };
+  saveResumeBatch([{ id: movie.id, ms: 170 * 60_000, t: 20_000 }]);
+  assert.equal(detail(saved(60_000, 228 * 60_000), meta).playLabel, "Resume");
+  saveResumeBatch([{ id: movie.id, ms: 200 * 60_000, t: 21_000 }]);
+  assert.equal(detail(null, meta).playLabel, "Resume");
 });
 
 test("the TV detail page and its stream picker receive the movie runtime when the card lacks it", () => {
@@ -126,6 +136,18 @@ test("a private TV profile only shows movie progress from its own sources", () =
   assert.equal(detail({ ...saved(duration / 2), external: "nuvio" }).playLabel, "Resume");
 });
 
+test("unwatching a private profile's movie leaves the shared completion intact", () => {
+  usePrivateProfile();
+  const entry = { ms: 0, pct: 1, t: 10_000 };
+  localStorage.setItem("harbor.resume.private.v1.other", JSON.stringify({ [movie.id]: entry }));
+  saveResumeBatch([{ id: movie.id, ...entry }], "main");
+  assert.equal(detail(null).playLabel, "Watch again");
+  updateMovieResumeMark(movie, null, false);
+  assert.equal(detail(null).playLabel, "Play");
+  localStorage.setItem("harbor.settings.shared", JSON.stringify({ cwPerProfile: false }));
+  assert.deepEqual(readResumeEntry(movie.id, undefined, undefined, "main"), entry);
+});
+
 test("TV movies warm the player's lookup and drop the account result when switching to private", async () => {
   const item = saved(duration);
   const lookups: string[] = [];
@@ -135,6 +157,7 @@ test("TV movies warm the player's lookup and drop the account result when switch
     quietImports({
       "@/lib/auth": { useAuth: () => ({ authKey: "account" }) },
       "@/lib/cw-profile": { cwProfileScope },
+      "@/lib/stremio-places": { takeStremioPlace },
       "@/lib/local-cw": { listLocalCwMerged: () => [], localCwVersion: () => 1 },
       "@/lib/player/resume-start": {
         resumeLibraryGetOne: async (_: string, id: string) => {
@@ -148,6 +171,9 @@ test("TV movies warm the player's lookup and drop the account result when switch
   open();
   await flushPromises();
   assert.equal(open(), item);
+  assert.equal(detail(item).playLabel, "Watch again");
+  updateMovieResumeMark(movie, null, false);
+  assert.equal(detail(item).playLabel, "Play");
   usePrivateProfile();
   assert.equal(open(), null);
   await flushPromises();

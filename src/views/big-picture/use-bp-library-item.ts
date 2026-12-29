@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useAuth } from "@/lib/auth";
 import { cwProfileScope } from "@/lib/cw-profile";
 import { resumeLibraryGetOne } from "@/lib/player/resume-start";
+import { takeStremioPlace } from "@/lib/stremio-places";
 import { localToLibraryItem } from "@/lib/continue-watching";
 import { listLocalCwMerged, localCwVersion, subscribeLocalCw } from "@/lib/local-cw";
 import { CLOUD_OK, libraryGetOne, type LibraryItem } from "@/lib/stremio";
@@ -88,6 +89,7 @@ export function useBpLibraryItem(
             : await libraryGetOne(authKey, cid).catch(() => null);
         if (cancelled) return;
         if (found) {
+          if (type === "movie") takeStremioPlace(metaId, found, false);
           setItem(found);
           return;
         }

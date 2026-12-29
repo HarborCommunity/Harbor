@@ -13,6 +13,8 @@ const MAX_CACHE_KEYS_PER_ACCOUNT = 24;
 // A stored local resume is enough to start playback. A cold Stremio lookup
 // should not hold the media open; a warm lookup still wins inside this budget.
 const LOCAL_RESUME_REMOTE_BUDGET_MS = 500;
+// Starting over can overwrite a newer rewatch from another device.
+const FINISHED_MOVIE_REMOTE_BUDGET_MS = 3_000;
 
 type ResumeIdentity = {
   metaId: string;
@@ -153,28 +155,37 @@ export async function resolveStartMs({
     if (!entry) return { ms: 0, fromRemote: false, finished: false };
     if (entry !== localEntry) saveResumeBatch([{ id: metaId, ...entry }], viewer.profileId);
     const fromRemote = entry !== localEntry && entry.t !== localEntry?.t;
-    const trackerDuration =
-      entry.pct != null && entry.ms > 0
-        ? items.find((item) => item?.state?.duration)?.state?.duration
-        : undefined;
-    const duration = entry.durationMs || trackerDuration || movieRuntimeMs;
+    // An older account position can still tell us the length of a legacy local pause.
+    const accountDuration = items.find((item) => (item?.state?.duration ?? 0) > 0)?.state?.duration;
+    const duration = entry.durationMs || accountDuration || movieRuntimeMs;
     const ms = entry.ms > 0 && entry.pct != null && duration > 0 ? entry.pct * duration : entry.ms;
     const finished = movieFinished(entry, duration, finishRatio);
     const recoverSec = (entry.recoverMs ?? ms) / 1000;
     const recoverable = finished && canRecoverMoviePosition(recoverSec, duration / 1000);
     return { ms, fromRemote, finished, ...(recoverable ? { recoverSec } : {}) };
   };
-  // A tracker can leave flaggedWatched set during a rewatch. Only the selected position counts.
-  const startAt = (ms: number, fromRemote: boolean, pct?: number) => ({
-    ms,
-    fromRemote,
-    finished: typeof pct === "number" && pct >= (finishRatio ?? EPISODE_RESTART_THRESHOLD),
-  });
-  // Somebody else may be open by the time the account answers.
-  if (!authKey || viewer.private) return movie ? movieStart() : startAt(local, false, localPct);
+  const localEpisode = { ms: local, fromRemote: false, finished: false };
+  if (!authKey || viewer.private) return movie ? movieStart() : localEpisode;
+  const lookup = remoteItems({ metaId, authKey, imdbId, imdbVerified });
+  const restarting = movie && localEntry && movieFinished(localEntry, movieRuntimeMs, finishRatio);
+  const remotes = restarting
+    ? await remoteItemsWithin(lookup, FINISHED_MOVIE_REMOTE_BUDGET_MS)
+    : local > 0
+      ? await remoteItemsWithin(lookup, LOCAL_RESUME_REMOTE_BUDGET_MS)
+      : await lookup;
+  if (movie) return movieStart(remotes ?? []);
+
+  const episodeThreshold = finishRatio ?? EPISODE_RESTART_THRESHOLD;
+  if (!remotes) {
+    return {
+      ...localEpisode,
+      finished: typeof localPct === "number" && localPct >= episodeThreshold,
+    };
+  }
+  const isEpisode = typeof season === "number" && typeof episode === "number";
   const matchesEpisode = (item: LibraryItem | null) => {
     if (!item) return false;
-    if (typeof season !== "number" || typeof episode !== "number") return true;
+    if (!isEpisode) return true;
     const vid = item.state?.video_id;
     if (openingVid && vid && vid === openingVid) return true;
     const fromVid = episodeFromVideoId(vid);
@@ -182,15 +193,7 @@ export async function resolveStartMs({
     const ep = item.state?.episode ?? fromVid?.episode;
     return se === season && ep === episode;
   };
-  const remotes =
-    local > 0 || (movie && localPct === 1)
-      ? await remoteItemsWithin(
-          remoteItems({ metaId, authKey, imdbId, imdbVerified }),
-          LOCAL_RESUME_REMOTE_BUDGET_MS,
-        )
-      : await remoteItems({ metaId, authKey, imdbId, imdbVerified });
-  if (movie) return movieStart(remotes ?? []);
-  for (const remote of remotes ?? []) {
+  for (const remote of remotes) {
     if (!remote || !matchesEpisode(remote)) continue;
     const remoteMs = remote.state?.timeOffset ?? 0;
     if (remoteMs <= 0) continue;
@@ -205,19 +208,15 @@ export async function resolveStartMs({
     const useRemote =
       !localEntry ||
       (Number.isFinite(remoteMtime) ? remoteMtime > localEntry.t : remoteMs >= effectiveLocal);
-    const pctAt = (ms: number) =>
-      remoteDuration > 0 ? Math.min(1, ms / remoteDuration) : undefined;
+    // A historical watched flag must not erase a partial rewatch.
+    const finishedAt = (ms: number) =>
+      isEpisode && remoteDuration > 0 && ms / remoteDuration >= episodeThreshold;
     if (useRemote) {
       const t = Number.isFinite(remoteMtime) ? remoteMtime : undefined;
-      const progress = pctAt(remoteMs);
-      const start = startAt(remoteMs, true, progress);
-      // Keep completion across timeouts. A partial pause must keep its absolute
-      // position even if a later lookup reports a different runtime.
-      const pct = start.finished ? progress : undefined;
-      saveResumeBatch([{ id: metaId, ms: remoteMs, season, episode, t, pct }], viewer.profileId);
-      return start;
+      saveResumeBatch([{ id: metaId, ms: remoteMs, season, episode, t }], viewer.profileId);
+      return { ms: remoteMs, fromRemote: true, finished: finishedAt(remoteMs) };
     }
-    return startAt(effectiveLocal, false, localPct ?? pctAt(local));
+    return { ms: effectiveLocal, fromRemote: false, finished: finishedAt(effectiveLocal) };
   }
-  return startAt(local, false, localPct);
+  return localEpisode;
 }

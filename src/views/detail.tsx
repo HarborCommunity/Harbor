@@ -2831,15 +2831,20 @@ function DetailContent({
     isAnime && lastPlay
       ? animePlayEpisode(animeEpisodes, lastPlay, idAnime, animeCanonicalId)
       : undefined;
-  const movieEntry = !isSeries
-    ? movieResumeFromLibrary(
-        libraryItem?.type === "movie" && !privateCwProfileId() && !isCwDismissed(libraryItem)
-          ? libraryItem
-          : null,
-        readResumeEntry(meta.id),
-      )
-    : null;
-  const movieAction = movieResumeAction(movieEntry, settings, { ...playMeta, isAnime });
+  const movieItem =
+    !isSeries &&
+    libraryItem?.type === "movie" &&
+    !privateCwProfileId() &&
+    !isCwDismissed(libraryItem)
+      ? libraryItem
+      : null;
+  const movieEntry = !isSeries ? movieResumeFromLibrary(movieItem, readResumeEntry(meta.id)) : null;
+  const movieAction = movieResumeAction(
+    movieEntry,
+    settings,
+    { ...playMeta, isAnime },
+    movieItem?.state?.duration,
+  );
   const smartPlayLabel =
     inSession && !liveContext
       ? t("Play Together")

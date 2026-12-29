@@ -26,13 +26,20 @@ export function bpMovieResume(
   const action =
     !entry && (isMovieWatchedLocal(meta.id) || stremioMovieWatched(visible))
       ? "replay"
-      : movieResumeAction(entry, settings, {
-          id: meta.id,
-          type: meta.type,
-          runtime: meta.runtime,
-          isAnime: visible?.isAnime,
-        });
-  const progress = entry?.pct ?? (entry?.durationMs ? entry.ms / entry.durationMs : 0);
+      : movieResumeAction(
+          entry,
+          settings,
+          {
+            id: meta.id,
+            type: meta.type,
+            runtime: meta.runtime,
+            isAnime: visible?.isAnime,
+          },
+          visible?.state?.duration,
+        );
+  const duration = entry?.durationMs || visible?.state?.duration;
+  const progress =
+    entry?.pct ?? (entry && duration && entry.ms <= duration ? entry.ms / duration : 0);
   return { action, progress: action === "resume" ? progress : 0 };
 }
 

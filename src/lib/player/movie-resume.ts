@@ -1,7 +1,12 @@
 import type { PlayerSrc } from "@/lib/view";
+import { readResumeEntry, saveMovieResumeMark } from "@/lib/resume";
 import { CW_FINISHED_RATIO, stoppedAt, type LibraryItem } from "@/lib/stremio";
 import { cachedMovieCreditsSec } from "@/lib/skip-intro/skipdb";
-import { configuredWatchedThreshold, isAnimePlayback } from "@/lib/watched-threshold";
+import {
+  configuredWatchedThreshold,
+  configuredWatchedThresholdForId,
+  isAnimePlayback,
+} from "@/lib/watched-threshold";
 import type { PlayerSnapshot } from "./bridge";
 import { PLAYBACK_FINISH_RATIO } from "./playback-end";
 
@@ -45,9 +50,16 @@ export function defaultFinishRatio(
   return snap && credits ? credits / (snap.durationSec * 1000) : MOVIE_FINISH_RATIO;
 }
 
-export function movieTiming(src: Pick<PlayerSrc, "meta" | "episode">, snap: PlayerSnapshot) {
+export function movieTiming(
+  src: Pick<PlayerSrc, "meta" | "episode">,
+  snap: Pick<PlayerSnapshot, "durationSec" | "chapters">,
+) {
   if (src.episode || src.meta.type !== "movie" || !(snap.durationSec > 0)) return;
-  return { durationMs: snap.durationSec * 1000, creditsMs: movieCreditsMs(src.meta.id, snap) };
+  // Match the whole milliseconds sent to the account so the same cut keeps its credits.
+  return {
+    durationMs: Math.floor(snap.durationSec * 1000),
+    creditsMs: movieCreditsMs(src.meta.id, snap),
+  };
 }
 
 /** Cinemeta and add-ons supply minutes, or a string such as "1h 42min". */
@@ -59,6 +71,10 @@ export function movieRuntimeMs(runtime?: string | number): number {
   const parts =
     /^(?:(\d+)\s*h(?:ours?|rs?)?\s*)?(?:(\d+(?:\.\d+)?)\s*(?:m(?:in(?:ute)?s?)?)?)?$/i.exec(raw);
   return parts ? (Number(parts[1] ?? 0) * 60 + Number(parts[2] ?? 0)) * 60_000 : 0;
+}
+
+export function matchingMovieCreditsMs(local: MoviePosition | null, durationMs?: number) {
+  if (local?.durationMs && durationMs === Math.floor(local.durationMs)) return local.creditsMs;
 }
 
 /** Use the time watched, not a later edit to the library. An equal-time import may
@@ -92,6 +108,7 @@ export function movieResumeFromLibrary(
       if (at <= local.t) return local;
     } else if (
       local.pct === 1 ||
+      isUnwatchedMovie(local) ||
       ms <= (local.pct != null && durationMs ? local.pct * durationMs : local.ms) ||
       reset
     ) {
@@ -100,9 +117,8 @@ export function movieResumeFromLibrary(
   }
   const entry = { ms, t: Number.isFinite(at) ? at : 1, durationMs };
   if (reset) return { ...entry, pct: 1, recoverMs: state.timeWatched };
-  if (local?.creditsMs && durationMs === local.durationMs)
-    return { ...entry, creditsMs: local.creditsMs };
-  return entry;
+  const creditsMs = matchingMovieCreditsMs(local, durationMs);
+  return creditsMs ? { ...entry, creditsMs } : entry;
 }
 
 export function movieFinished(
@@ -111,9 +127,51 @@ export function movieFinished(
   finishRatio?: number,
 ): boolean {
   const duration = entry.durationMs || runtimeMs;
+  // A catalogue runtime can describe a shorter cut than the one that was paused.
+  if (entry.pct == null && duration > 0 && entry.ms > duration) return false;
   if (finishRatio == null && entry.creditsMs) return entry.ms >= entry.creditsMs;
   const progress = entry.pct ?? (duration > 0 ? entry.ms / duration : 0);
   return progress >= (finishRatio ?? MOVIE_FINISH_RATIO);
+}
+
+export function isUnwatchedMovie(entry: TimedPosition): boolean {
+  return entry.ms === 0 && entry.pct === 0 && !entry.source;
+}
+
+type MovieMeta = { id: string; type: string; runtime?: string | number; isAnime?: boolean };
+
+export function finishedMovieForMark(meta: MovieMeta, entry: MoviePosition): boolean {
+  const threshold = configuredWatchedThresholdForId(
+    meta.id,
+    isAnimePlayback({ meta, isAnime: meta.isAnime }),
+  );
+  return movieFinished(
+    entry,
+    movieRuntimeMs(meta.runtime),
+    threshold == null ? undefined : threshold / 100,
+  );
+}
+
+/** A manual mark can undo a completion, but must leave a partial rewatch alone. */
+export function updateMovieResumeMark(
+  meta: MovieMeta,
+  imdbId: string | null | undefined,
+  watched: boolean,
+  acknowledged = false,
+): void {
+  const ids = imdbId && imdbId !== meta.id ? [meta.id, imdbId] : [meta.id];
+  const places = ids.map((id) => ({ id, entry: readResumeEntry(id) }));
+  const rewatch = places.find(
+    ({ entry }) => entry && entry.ms > 0 && !finishedMovieForMark(meta, entry),
+  )?.entry;
+  for (const { id, entry } of places) {
+    if (!entry) continue;
+    const replace = watched ? isUnwatchedMovie(entry) : finishedMovieForMark(meta, entry);
+    if (!replace) continue;
+    // Continue Playback compares both ids. Clearing an older alias must not outrank a rewatch.
+    const at = rewatch && rewatch.t > entry.t ? entry.t : Date.now();
+    saveMovieResumeMark(id, watched, acknowledged, at);
+  }
 }
 
 export function movieResumeAction(
@@ -123,7 +181,8 @@ export function movieResumeAction(
     animeWatchedThreshold?: number | null;
     nonAnimeWatchedThreshold?: number | null;
   },
-  meta: { id: string; type: string; runtime?: string | number; isAnime?: boolean },
+  meta: MovieMeta,
+  accountDurationMs?: number,
 ): "play" | "resume" | "replay" {
   if (!entry) return "play";
   const threshold = configuredWatchedThreshold(
@@ -136,7 +195,7 @@ export function movieResumeAction(
   if (
     movieFinished(
       entry,
-      movieRuntimeMs(meta.runtime),
+      accountDurationMs && accountDurationMs > 0 ? accountDurationMs : movieRuntimeMs(meta.runtime),
       threshold == null ? undefined : threshold / 100,
     )
   )

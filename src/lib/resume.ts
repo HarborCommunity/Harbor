@@ -159,6 +159,23 @@ export function saveResumeMs(
   }
 }
 
+/** Keep a manual change ahead of stale imports without touching episodes or another profile. */
+export function saveMovieResumeMark(
+  id: string,
+  watched: boolean,
+  acknowledged: boolean,
+  at: number,
+): void {
+  const { account, own, seen } = storesOf();
+  const entry = { ms: 0, pct: watched ? 1 : 0, t: at };
+  for (const key of new Set([account, own])) {
+    if (!seen.includes(key)) continue;
+    const all = readAll(key);
+    all[id] = entry;
+    writeAll(all, key, acknowledged);
+  }
+}
+
 /**
  * Takes over a place from an account unless a newer one is here. It keeps its own time: with
  * today's it would outrank whatever was decided since, such as "unwatched".

@@ -2,8 +2,10 @@ import "./_localstorage-stub";
 import assert from "node:assert/strict";
 import test, { beforeEach } from "node:test";
 import { continuationFor } from "../src/lib/player/continue-playback";
+import { updateMovieResumeMark } from "../src/lib/player/movie-resume";
 import type { ActualPlayback } from "../src/lib/playback-history";
 import { saveResumeMs } from "../src/lib/resume";
+import { setCurrentWatchedThresholds } from "../src/lib/watched-threshold";
 
 const MINUTE = 60_000;
 const PLAYED_AT = Date.parse("2026-12-20T20:00:00Z");
@@ -114,7 +116,13 @@ test("a restart begins at zero whatever the trackers say", () => {
 function store(
   id: string,
   ms: number,
-  over: { pct?: number; source?: "trakt" | "nuvio"; t?: number; ep?: [number, number] } = {},
+  over: {
+    pct?: number;
+    source?: "trakt" | "nuvio";
+    t?: number;
+    ep?: [number, number];
+    timing?: { durationMs: number; creditsMs?: number };
+  } = {},
 ) {
   saveResumeMs(
     id,
@@ -125,6 +133,7 @@ function store(
     over.source,
     undefined,
     over.t ?? LATER,
+    over.timing,
   );
 }
 
@@ -136,6 +145,72 @@ test("a fraction of a millisecond never gets out, media servers refuse it", () =
 test("a stored zero is a hint for the next episode, not a place", () => {
   store("tt1", 0, { source: "nuvio" });
   assert.equal(position(played()), 20 * MINUTE);
+  store("tt1", 0, { source: "nuvio", pct: 0 });
+  assert.equal(position(played()), 20 * MINUTE);
+});
+
+test("explicitly marking a movie unwatched supersedes an older position", () => {
+  store("tt1", 0, { pct: 0 });
+  assert.equal(position(played()), 0);
+});
+
+test("clearing an older IMDb completion leaves the newer rewatch in charge", (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: LATER + MINUTE });
+  const target = played();
+  target.src.imdbId = "tt2";
+  target.src.imdbIdVerified = true;
+  store("tt2", 0, { pct: 1, t: EARLIER });
+  store("tt1", 90 * MINUTE);
+  updateMovieResumeMark(target.src.meta, target.src.imdbId, false);
+  assert.equal(position(target), 90 * MINUTE);
+});
+
+test("a newer movie completion at zero clears the old home server position", () => {
+  const target = played({ positionMs: 171 * MINUTE });
+  target.src.homeServer = {
+    connectionId: "server",
+    itemId: "item",
+    versionId: "version",
+    quality: "original",
+  };
+  store("tt1", 0, { pct: 1, t: EARLIER });
+  assert.equal(position(target), 171 * MINUTE);
+  store("tt1", 0, { pct: 1 });
+  assert.equal(position(target), 0);
+});
+
+test("movie continuations keep 87% and restart at 90%, including a tracker pause", () => {
+  const durationMs = 120 * MINUTE;
+  const target = played({ durationMs });
+  store("tt1", 0.87 * durationMs);
+  assert.equal(position(target), 0.87 * durationMs);
+  store("tt1", 0.87 * 105 * MINUTE, { pct: 0.87, source: "trakt" });
+  assert.equal(position(target), 0.87 * durationMs);
+  store("tt1", 0.9 * durationMs);
+  assert.equal(position(target), 0);
+});
+
+test("movie continuations honor the stored cut, its credits and the user's threshold", (t) => {
+  const timing = { durationMs: 120 * MINUTE, creditsMs: 102 * MINUTE };
+  store("tt1", 103 * MINUTE, { timing });
+  assert.equal(position(played()), 0);
+  setCurrentWatchedThresholds({ animeWatchedThreshold: null, nonAnimeWatchedThreshold: 95 });
+  t.after(() =>
+    setCurrentWatchedThresholds({ animeWatchedThreshold: null, nonAnimeWatchedThreshold: null }),
+  );
+  assert.equal(position(played()), 103 * MINUTE);
+  store("tt1", 115 * MINUTE, { timing });
+  assert.equal(position(played()), 0);
+});
+
+test("episode continuations retain their own finish threshold and ignore zeroes", () => {
+  const target = played({ durationMs: 40 * MINUTE });
+  target.src.meta.type = "series";
+  target.src.episode = { season: 1, episode: 2 };
+  store("tt1", 35 * MINUTE, { ep: [1, 2] });
+  assert.equal(position(target), 0);
+  store("tt1", 0, { pct: 1, ep: [1, 2] });
+  assert.equal(position(target), 20 * MINUTE);
 });
 
 test("progress of the same moment does not replace the place Harbor stopped at", () => {

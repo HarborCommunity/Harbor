@@ -9,6 +9,7 @@ import { addToHistory as simklAddToHistory } from "@/lib/simkl/history";
 import { markPmdbWatched, unmarkPmdbWatched } from "@/lib/publicmetadb/history";
 import { stremioIdToPmdbTarget } from "@/lib/publicmetadb/ids";
 import { setMovieWatchedLocal } from "@/lib/movie-watched";
+import { updateMovieResumeMark } from "@/lib/player/movie-resume";
 import { recordManualWatchedMeta, setManualWatchedMany } from "@/lib/manual-watched";
 import { setWatchedFlag } from "@/lib/watched-flag";
 import { recordRefractWatch, recordWatchEvent } from "@/lib/watch-events";
@@ -31,6 +32,7 @@ export async function markMovieWatched(
   imdbId?: string | null,
   tmdbId?: string | number | null,
 ): Promise<void> {
+  updateMovieResumeMark(meta, imdbId, true);
   setMovieWatchedLocal(meta.id, true);
   setWatchedFlag(meta.id, true);
   const imdb = imdbId ?? (meta.id.startsWith("tt") ? meta.id : undefined);
@@ -86,6 +88,7 @@ export async function markMovieWatched(
 }
 
 export async function unmarkMovieWatched(meta: Meta, imdbId?: string | null): Promise<void> {
+  updateMovieResumeMark(meta, imdbId, false);
   setMovieWatchedLocal(meta.id, false);
   setWatchedFlag(meta.id, false);
   const imdb = imdbId ?? (meta.id.startsWith("tt") ? meta.id : undefined);

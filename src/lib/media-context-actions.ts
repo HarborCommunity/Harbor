@@ -20,6 +20,7 @@ import {
 } from "./watchlist";
 import { setMediaFavoriteSafely, type MediaInput } from "./media-favorites";
 import { setMovieWatchedLocalAcknowledged } from "./movie-watched";
+import { updateMovieResumeMark } from "./player/movie-resume";
 import { setWatchedFlagAcknowledged } from "./watched-flag";
 import { setManualWatchedManyAcknowledged, recordManualWatchedMeta } from "./manual-watched";
 import { savePlayback } from "./playback-history";
@@ -405,6 +406,7 @@ export async function setContextWatched(
     `watched:${meta.id}`,
     () => {
       if (isMovie) {
+        updateMovieResumeMark(meta, options.imdbId, watched, true);
         setMovieWatchedLocalAcknowledged(meta.id, watched);
         setWatchedFlagAcknowledged(meta.id, watched);
         if (options.imdbId && options.imdbId !== meta.id) {

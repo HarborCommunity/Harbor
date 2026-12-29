@@ -5,9 +5,79 @@ import { act } from "./helpers/picker-dom.tsx";
 import { later } from "./helpers/window-keys.tsx";
 
 const { applyBackup, buildBackup } = await import("@/lib/backup");
+const { readResumeEntry, saveResumeBatch } = await import("@/lib/resume");
+const { movieResumeAction, movieResumeFromLibrary } = await import("@/lib/player/movie-resume");
 
 const episodes = (address: string) => address.includes("/meta/series/");
 const trakt = (address: string) => address.includes("trakt");
+
+for (const menu of [false, true]) {
+  test(`marking a movie unwatched from its ${menu ? "menu" : "page"} clears the finished place, including its IMDb alias`, async (t) => {
+    const house = await home(t, { byTmdb: true });
+    const { film, imdb } = house;
+    const mark = (watched: boolean) =>
+      menu ? house.ticks(null, watched) : house.marksFilm(watched);
+    const stale = {
+      _id: imdb,
+      type: film.type,
+      name: film.name,
+      temp: false,
+      removed: false,
+      _ctime: new Date(1).toISOString(),
+      _mtime: new Date(1).toISOString(),
+      state: { timeOffset: 0, duration: 600_000, flaggedWatched: 1 },
+    };
+    const action = (id: string) =>
+      movieResumeAction(
+        movieResumeFromLibrary(stale, readResumeEntry(id)),
+        { resumePlayback: true },
+        film,
+      );
+    saveResumeBatch([
+      { id: film.id, ms: 0, pct: 1, recoverMs: 580_000, t: 2 },
+      { id: imdb, ms: 575_000, durationMs: 600_000, t: 2 },
+      { id: film.id, ms: 42_000, season: 1, episode: 1, t: 2 },
+    ]);
+    assert.equal(action(film.id), "replay");
+    await mark(false);
+    assert.equal(action(film.id), "play");
+    assert.equal(action(imdb), "play");
+    assert.equal(readResumeEntry(film.id)?.recoverMs, undefined);
+    assert.equal(readResumeEntry(film.id, 1, 1)?.ms, 42_000);
+    await mark(true);
+    assert.equal(action(film.id), "replay");
+    saveResumeBatch([{ id: film.id, ms: 360_000, durationMs: 600_000 }]);
+    await mark(false);
+    assert.equal(action(film.id), "resume");
+  });
+}
+
+test("unwatching clears a completed account offset but keeps a partial rewatch", async (t) => {
+  const house = await home(t);
+  const lastWatched = new Date(10_000).toISOString();
+  for (const timeOffset of [575_000, 360_000]) {
+    house.filmOnAPhone("anna", {
+      flaggedWatched: 1,
+      timesWatched: 1,
+      timeOffset,
+      lastWatched,
+      duration: 600_000,
+    });
+    await house.marksFilm(false);
+    assert.equal(house.filmOf("anna").timeOffset, timeOffset === 575_000 ? 0 : timeOffset);
+    if (timeOffset === 360_000) assert.equal(house.filmOf("anna").lastWatched, lastWatched);
+  }
+});
+
+test("unwatching keeps a pause before the known credits of the same cut in the account", async (t) => {
+  const house = await home(t);
+  const timeOffset = 550_000;
+  const duration = 600_000;
+  saveResumeBatch([{ id: house.imdb, ms: timeOffset, durationMs: duration, creditsMs: 580_000 }]);
+  house.filmOnAPhone("anna", { flaggedWatched: 1, timesWatched: 1, timeOffset, duration });
+  await house.marksFilm(false);
+  assert.equal(house.filmOf("anna").timeOffset, timeOffset);
+});
 
 for (const last of [true, false])
   test(`a season that is pressed twice in a hurry ends ${last ? "watched" : "unwatched"}, here and in the account`, async (t) => {

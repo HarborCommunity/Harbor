@@ -32,7 +32,7 @@ const viewer = (privateProfile: string | null) => ({
 function harness(local: any, patch: any = {}, privateProfile: string | null = null) {
   const writes: any[] = [];
   let reads = 0;
-  const { state, ...rest } = patch;
+  const { state, delayMs, ...rest } = patch;
   const remote = {
     _id: "tt100",
     _mtime: new Date(10000).toISOString(),
@@ -57,6 +57,7 @@ function harness(local: any, patch: any = {}, privateProfile: string | null = nu
     "@/lib/stremio": {
       libraryGetOne: async () => {
         reads++;
+        if (delayMs) await new Promise((resolve) => setTimeout(resolve, delayMs));
         return remote;
       },
       episodeFromVideoId: () => ({ season: 1, episode: 1 }),
@@ -75,6 +76,15 @@ test("a stale watched flag cannot erase a fresh mid-episode local resume", async
   const h = harness({ ms: 300000, t: 20000 });
   assert.deepEqual(await h.run(), { ms: 300000, finished: false, fromRemote: false });
   assert.equal(h.writes.length, 0);
+});
+test("a Trakt episode pause at 87% still resumes without a matching Stremio position", async () => {
+  const local = { ms: 1_566_000, t: 20000, pct: 0.87, source: "trakt" };
+  const expected = { ms: local.ms, fromRemote: false, finished: false };
+  const offline = harness(local);
+  assert.deepEqual(await offline.run({ authKey: null }), expected);
+  assert.equal(offline.reads, 0);
+  const other = harness(local, { state: { episode: 2, video_id: "tt100:1:2" } });
+  assert.deepEqual(await other.run(), expected);
 });
 test("newer remote mid-episode progress can resume despite its historical watched flag", async () => {
   const h = harness({ ms: 300000, t: 5000 });
@@ -101,6 +111,27 @@ test("a movie synced at 10:34 of 10:34 restarts even if the same position is cac
     assert.deepEqual(await h.run(movie), { ms: 634_000, finished: true, fromRemote: !local });
   }
 });
+test("a slower account rewatch wins before a finished movie restarts, without delaying ordinary resumes", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const remote = { delayMs: 700, state: { ...movieState, timeOffset: 380_400 } };
+  for (const entry of [
+    { ms: 0, pct: 1 },
+    { ms: 634_000, durationMs: 634_000 },
+    { ms: 550_000, durationMs: 634_000, creditsMs: 540_000 },
+  ]) {
+    const h = harness({ ...entry, t: 5000 }, remote);
+    const start = h.run(movie);
+    t.mock.timers.tick(700);
+    assert.deepEqual(await start, { ms: 380_400, finished: false, fromRemote: true });
+    assert.equal(h.writes[0].ms, 380_400);
+  }
+  const paused = harness({ ms: 120_000, durationMs: 634_000, t: 5000 }, remote);
+  const start = paused.run(movie);
+  t.mock.timers.tick(500);
+  assert.deepEqual(await start, { ms: 120_000, finished: false, fromRemote: false });
+  t.mock.timers.tick(200);
+  assert.equal(paused.writes.length, 0);
+});
 test("a finished movie still restarts when the next lookup times out or has no progress", async (t) => {
   const first = harness(null, { state: { ...movieState, timeOffset: 634_000 } });
   await first.run(movie);
@@ -110,7 +141,7 @@ test("a finished movie still restarts when the next lookup times out or has no p
     _mtime: new Date(20000).toISOString(),
     state: { ...movieState, timeOffset: 120_000 },
   }).run(movie);
-  t.mock.timers.tick(500);
+  t.mock.timers.tick(3000);
   assert.deepEqual(await slow, { ms: 634_000, finished: true, fromRemote: false });
   const empty = harness(saved, { state: { ...movieState, timeOffset: 0 } });
   assert.equal((await empty.run(movie)).finished, true);
@@ -262,7 +293,7 @@ test("a 10:34 import survives a slow account before and after an equal-time look
       "@/lib/stremio": { libraryGetOne: async () => item },
     });
     const result = h.render({ ...args, ...movie });
-    if (slow) t.mock.timers.tick(500);
+    if (slow) t.mock.timers.tick(3000);
     return result;
   };
   for (const open of [
@@ -372,8 +403,44 @@ test("a newer pause under the title's other verified id beats an older finished 
   assert.equal(writes.length, 1);
 });
 
+test("an older account duration can identify the cut without taking over a newer local pause", async () => {
+  const minute = 60_000;
+  for (const [position, finished] of [
+    [170, false],
+    [200, false],
+    [210, true],
+  ] as const) {
+    const local = { ms: position * minute, t: 20_000 };
+    const h = harness(local, {
+      state: { ...movieState, timeOffset: 10 * minute, duration: 228 * minute },
+    });
+    const start = await h.run({ ...movie, movieRuntimeMs: 179 * minute });
+    assert.equal(start.ms, local.ms);
+    assert.equal(start.fromRemote, false);
+    assert.equal(start.finished, finished, String(position));
+    assert.equal(h.writes.length, 0);
+  }
+});
+
+test("a pause beyond the advertised runtime belongs to a longer cut", async () => {
+  const local = { ms: 200 * 60_000, t: 20_000 };
+  const meta = { id: args.metaId, type: "movie", runtime: "179 min" };
+  const start = await harness(local).run({
+    ...movie,
+    authKey: null,
+    movieRuntimeMs: movies.movieRuntimeMs(meta.runtime),
+  });
+  assert.deepEqual(start, { ms: local.ms, fromRemote: false, finished: false });
+  assert.equal(movies.movieResumeAction(local, { resumePlayback: true }, meta), "resume");
+});
+
 test("a later sync of the same cut retains the known credits until a different cut wins", () => {
-  const local = { ms: 550_000, t: 5000, durationMs: 634_000, creditsMs: 610_000 };
+  const timing = movies.movieTiming(
+    { meta: { id: args.metaId, type: "movie", name: "Film" } },
+    { durationSec: 634.0009, chapters: [{ title: "End credits", startSec: 610 }] },
+  );
+  assert.equal(timing?.durationMs, 634_000);
+  const local = { ms: 550_000, t: 5000, ...timing };
   const item = {
     _mtime: new Date(10000).toISOString(),
     state: { timeOffset: 590_000, duration: 634_000 },
