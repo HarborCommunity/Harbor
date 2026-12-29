@@ -1,11 +1,14 @@
 import { signedIn } from "./addon-accounts";
 import { turns } from "./flaky-service";
 
+const { forgetLibrary } = await import("../../src/lib/stremio.ts");
+
 type Item = { _id: string; _mtime: string; state: Record<string, unknown>; [key: string]: unknown };
 
 /** Somebody signed in to a Stremio account whose library holds `held`. */
 export function stremioLibrary(...held: Item[]) {
   signedIn();
+  forgetLibrary();
   const others = globalThis.fetch;
   const library = {
     items: new Map(held.map((item) => [item._id, item])),

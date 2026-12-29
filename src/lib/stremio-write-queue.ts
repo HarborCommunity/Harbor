@@ -1,5 +1,6 @@
 import {
   libraryGetOneStrict,
+  TitleIsMissing,
   libraryPut,
   resolvedEpisodeCoords,
   StremioRefusal,
@@ -335,12 +336,16 @@ export async function sendOlder(authKey: string, id: string): Promise<boolean> {
   return isAnswered;
 }
 
-/** Resolves false when the account does not answer, and fails when it says no to the change. */
+/** Resolves false when the account does not answer, and fails when it says no or lacks a title it had. */
 async function send(key: string, pending: Pending, isNow = false): Promise<boolean> {
   // It was sent while this waited for its turn, or there is more to send by now.
   if (queue.get(key) !== pending) return true;
   const { authKey } = pending;
-  const remote = await libraryGetOneStrict(authKey, idOf(pending)!).catch(() => undefined);
+  const remote = await libraryGetOneStrict(authKey, idOf(pending)!).catch((error) => {
+    // The account does answer: only this title waits, and none of the others behind it.
+    if (error instanceof TitleIsMissing) throw error;
+    return undefined;
+  });
   if (remote === undefined) return false;
   // Nothing is written to Stremio while Nuvio is in use, so it waits on.
   if (queue.get(key) !== pending || isNuvioProviderActive()) return true;

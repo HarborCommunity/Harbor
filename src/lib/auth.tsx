@@ -9,13 +9,7 @@ import {
 } from "react";
 import { stremioSourceProfileId, useProfiles, type Profile } from "./profiles";
 import { t } from "@/lib/i18n";
-import {
-  getUser,
-  login as apiLogin,
-  invalidateLibraryCache,
-  StremioRefusal,
-  type User,
-} from "./stremio";
+import { getUser, login as apiLogin, forgetLibrary, StremioRefusal, type User } from "./stremio";
 import { clearStremioFreshWatched } from "./stremio-watched-sync";
 import { clearCwCache } from "./continue-watching";
 import { clearWatchlistCache } from "./watchlist";
@@ -117,7 +111,7 @@ export function changeSession(profileId: string, next: Session | null): void {
   clearStremioFreshWatched(profileId);
   clearWatchlistCache(profileId);
   clearCwCache();
-  invalidateLibraryCache();
+  forgetLibrary();
   for (const changed of [
     "harbor:stremio-account-changed",
     "harbor:watched-changed",

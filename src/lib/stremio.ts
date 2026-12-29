@@ -79,7 +79,8 @@ export function isAnimeCwItem(i: LibraryItem): boolean {
 export function episodeFromVideoId(
   videoId: string | undefined | null,
 ): { season: number; episode: number } | null {
-  if (!videoId) return null;
+  // Other programs write into the same library, and one had a number here.
+  if (typeof videoId !== "string") return null;
   const parts = videoId.split(":");
   if (parts.length < 3) return null;
   const season = Number(parts[parts.length - 2]);
@@ -409,18 +410,37 @@ export function logout(authKey: string) {
   return call<unknown>("logout", { authKey });
 }
 
+/** The titles that an account has had since it was read first. */
+let had: { authKey: string; ids: Set<string> } | null = null;
+
+/** The account has answered, but without a title that it had a moment ago. */
+export class TitleIsMissing extends Error {}
+
+/** Titles as an account has sent them, without an entry that is none. */
+async function readTitles(authKey: string, ids: string[], all: boolean): Promise<LibraryItem[]> {
+  const sent = await call<(LibraryItem | null)[]>("datastoreGet", {
+    authKey,
+    collection: "libraryItem",
+    ids,
+    all,
+  });
+  const items = sent.filter((item): item is LibraryItem => typeof item?._id === "string");
+  if (had?.authKey !== authKey) had = { authKey, ids: new Set() };
+  for (const { _id } of items) had.ids.add(_id);
+  return items;
+}
+
 export async function library(authKey: string): Promise<LibraryItem[]> {
   const ids = await call<Array<[string, string]>>("datastoreMeta", {
     authKey,
     collection: "libraryItem",
   });
   if (!ids?.length) return [];
-  return call<LibraryItem[]>("datastoreGet", {
+  return readTitles(
     authKey,
-    collection: "libraryItem",
-    ids: ids.map(([id]) => id),
-    all: true,
-  });
+    ids.map(([id]) => id),
+    true,
+  );
 }
 
 const LIBRARY_FORCE_REFETCH_MS = 300_000;
@@ -453,12 +473,11 @@ export async function libraryIfChanged(authKey: string): Promise<LibraryItem[]> 
     .join("|");
   const hit = cachedLibrary(authKey);
   if (hit && libraryCache?.sig === sig) return hit;
-  const items = await call<LibraryItem[]>("datastoreGet", {
+  const items = await readTitles(
     authKey,
-    collection: "libraryItem",
-    ids: ids.map(([id]) => id),
-    all: true,
-  });
+    ids.map(([id]) => id),
+    true,
+  );
   libraryCache = { authKey, sig, at: Date.now(), items };
   return items;
 }
@@ -467,21 +486,27 @@ export function invalidateLibraryCache(): void {
   libraryCache = null;
 }
 
+/** For whoever signs in next. */
+export function forgetLibrary(): void {
+  invalidateLibraryCache();
+  had = null;
+}
+
 export async function libraryGetOne(authKey: string, id: string): Promise<LibraryItem | null> {
   return libraryGetOneStrict(authKey, id).catch(() => null);
 }
 
+/**
+ * Null for a title that the account has never had. Stremio keeps also what somebody has taken away, so one
+ * that is missing all at once is still there, and a new record would go over its ticks and its place.
+ */
 export async function libraryGetOneStrict(
   authKey: string,
   id: string,
 ): Promise<LibraryItem | null> {
-  const items = await call<LibraryItem[]>("datastoreGet", {
-    authKey,
-    collection: "libraryItem",
-    ids: [id],
-    all: false,
-  });
-  const item = items?.find((it) => it._id === id) ?? null;
+  const items = await readTitles(authKey, [id], false);
+  const item = items.find((it) => it._id === id) ?? null;
+  if (!item && had?.ids.has(id)) throw new TitleIsMissing(`stremio: ${id} is missing`);
   if (item) noteRecordRead(authKey, item, resolvedEpisodeCoords(item));
   return item;
 }
