@@ -74,7 +74,6 @@ import {
   manualWatchedVersion,
   subscribeManualWatched,
 } from "@/lib/manual-watched";
-import { repairLibraryNames } from "@/lib/stremio-repair";
 import { reconcileRemoteWatched } from "@/lib/stremio-watched-pull";
 import { isCorruptAnimeEntry } from "@/lib/anime-cw-repair";
 import { absorbCloudAnimeCw } from "@/lib/anime-cw-absorb";
@@ -733,7 +732,6 @@ const HomeContent = memo(function HomeContent({
             try {
               localStorage.setItem(importKey, String(Date.now()));
             } catch {}
-            void repairLibraryNames(authKey, libItems, user?._id ?? "", settings.tmdbKey);
           })
           .catch(console.error);
       };
@@ -762,7 +760,7 @@ const HomeContent = memo(function HomeContent({
         cancelled = true;
       };
     },
-    [authKey, hideSharedCw, isNuvioProvider, setItems, user?._id, settings.tmdbKey],
+    [authKey, hideSharedCw, isNuvioProvider, setItems, user?._id],
   );
 
   const [nuvioProfileSwitching, setNuvioProfileSwitching] = useState(false);
