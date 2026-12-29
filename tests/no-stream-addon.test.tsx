@@ -5,7 +5,9 @@ import { createElement } from "react";
 import { evaluateModule, quietImports, withDomPage } from "./helpers/module-dom.ts";
 import { act } from "./helpers/picker-dom.tsx";
 import { settle } from "./helpers/window-keys.tsx";
+import "./_indexeddb-stub.ts";
 
+const { activeProfileId } = await import("../src/lib/active-profile-id.ts");
 const { invalidateUserAddons } = await import("../src/lib/addons.ts");
 const { addLocalEntries, clearLocalLibrary } = await import("../src/lib/local-library.ts");
 const exhausted = await import("../src/views/play-picker/exhausted-words.ts");
@@ -124,6 +126,81 @@ test("nothing is called missing before Harbor knows whether the film is download
       await harbor.closes();
     }
 });
+
+/** A home server with this film. The picker learns what it has when the test says so. */
+async function homeServerWith(t: TestContext, imdbId: string) {
+  const real = globalThis.indexedDB;
+  const place = (value: object) =>
+    Object.defineProperty(globalThis, "indexedDB", { configurable: true, value });
+  t.after(() => place(real));
+  const id = `home-${imdbId}`;
+  const { putMediaServerItems } = await import("../src/lib/media-server/index-store.ts");
+  const { saveMediaServerConnection } = await import("../src/lib/media-server/connections.ts");
+  await putMediaServerItems([
+    {
+      id: "film",
+      connectionId: id,
+      libraryId: "films",
+      kind: "movie",
+      title: "A film",
+      identity: { imdbId },
+      versions: [{ id: "v1", name: "Film from home", directPlayable: true }],
+      updatedAt: 1,
+    } as never,
+  ]);
+  let tell: () => void = () => {};
+  const told = new Promise<void>((done) => (tell = done));
+  let isRemote = true;
+  const open = (name: string, version: number) => {
+    if (name !== "harbor-media-servers") return real.open(name, version);
+    const asked: { onsuccess?: () => void; onerror?: () => void; result?: unknown } = {};
+    // The remote looks there first. Without an answer it opens the picker.
+    if (isRemote) {
+      isRemote = false;
+      queueMicrotask(() => asked.onerror?.());
+      return asked;
+    }
+    void told.then(() => {
+      const answer = real.open(name, version);
+      answer.onsuccess = () => {
+        asked.result = answer.result;
+        asked.onsuccess?.();
+      };
+    });
+    return asked;
+  };
+  place({ open });
+  return {
+    tell,
+    signsIn: () =>
+      saveMediaServerConnection({
+        id,
+        profileId: activeProfileId(),
+        provider: "jellyfin",
+        name: "Home",
+        origin: "http://home.example:8096",
+        userId: "user",
+        enabled: true,
+      } as never),
+  };
+}
+
+for (const instantPlay of [true, false])
+  for (const has of [true, false])
+    test(`nothing is called missing before the home servers answer, ${instantPlay ? "started" : "opened"}, ${has ? "with" : "without"} a copy`, async (t) => {
+      const metaId = "tt0111161";
+      const harbor = await wholeHarbor(t, {}, { instantPlay }, { brings: null });
+      const server = await homeServerWith(t, has ? metaId : "tt0068646");
+      server.signsIn();
+      await harbor.wantsFilm(metaId);
+      await harbor.waits(2);
+      const says = /No streaming sources yet|No stream addon|No sources found/;
+      assert.doesNotMatch(harbor.text(), says, "Harbor still looks");
+      server.tell();
+      await harbor.waits(2);
+      assert.equal(/No streaming sources yet/.test(harbor.text()), !has);
+      if (!instantPlay) assert.equal(/Film from home/.test(harbor.text()), has);
+    });
 
 const ownFilm = {
   ...ownFile,
