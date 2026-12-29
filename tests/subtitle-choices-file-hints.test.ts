@@ -7,6 +7,8 @@ import type { SubSearchQuery } from "../src/lib/subtitles/types.ts";
 
 function choicesHarness() {
   const queries: SubSearchQuery[] = [];
+  const numbered: unknown[] = [];
+  const ids: unknown[] = [];
   const harness = hookHarness(
     "src/views/play-picker/hooks/use-subtitle-choices.ts",
     "useSubtitleChoices",
@@ -23,7 +25,12 @@ function choicesHarness() {
           return [];
         },
       },
-      "@/lib/subtitles/anime-numbering": { resolveAnimeSearchCoords: async () => null },
+      "@/lib/subtitles/anime-numbering": {
+        resolveAnimeSearchCoords: async ({ imdbId }: { imdbId?: string }) => (
+          numbered.push(imdbId),
+          null
+        ),
+      },
       "@/lib/settings": {
         useSettings: () => ({
           settings: {
@@ -34,10 +41,15 @@ function choicesHarness() {
           },
         }),
       },
-      "@/lib/streams/stream-ids": { buildStreamIds: () => ["tt100"] },
+      "@/lib/streams/stream-ids": {
+        buildStreamIds: (_id: string, _episode: unknown, imdbId: unknown) => (
+          ids.push(imdbId),
+          ["tt100"]
+        ),
+      },
     },
   );
-  return { harness, queries };
+  return { harness, queries, numbered, ids };
 }
 
 const labels = {
@@ -79,4 +91,25 @@ test("the subtitle step before playback sends the file's hash and size", async (
   await flushPromises();
   assert.equal(run.queries[0].videoHash, "8e245d9679d31e12");
   assert.equal(run.queries[0].videoSize, 652_174_912);
+});
+
+test("the subtitle step before playback leaves a guessed IMDb id out", async () => {
+  for (const [imdbIdVerified, used] of [
+    [false, undefined],
+    [true, "tt9"],
+    [undefined, "tt9"],
+  ] as const) {
+    const run = choicesHarness();
+    run.harness.render({
+      url: "https://addon.test/play/opaque",
+      meta: { id: "mx:507:show", type: "movie", name: "Movie" },
+      streamRef: labels,
+      imdbId: "tt9",
+      imdbIdVerified,
+    });
+    await flushPromises();
+    const asked = [run.queries[0].imdbId, run.numbered[0], run.ids[0] ?? undefined];
+    assert.deepEqual(asked, [used, used, used], String(imdbIdVerified));
+    assert.equal(run.queries[0].title, "Movie");
+  }
 });

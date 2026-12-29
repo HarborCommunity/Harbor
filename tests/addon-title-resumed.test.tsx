@@ -1,0 +1,66 @@
+import assert from "node:assert/strict";
+import test, { beforeEach } from "node:test";
+import { openHarbor } from "./helpers/harbor-page.tsx";
+import { act } from "./helpers/picker-dom.tsx";
+
+const { localCwEntry, saveLocalCw } = await import("@/lib/local-cw");
+const { originOf, withSavedOrigin } = await import("@/lib/title-origin");
+const { useView } = await import("@/lib/view");
+
+const addonOrigin = { id: "mx", name: "MX" };
+const shogun = { id: "mx:507:shogun", type: "series" as const, name: "Shogun" };
+const listed = { ...shogun, releaseInfo: "2024", addonOrigin };
+const resumed = { type: "series" as const, positionMs: 1, durationMs: 9, t: 1 };
+
+beforeEach(() => localStorage.clear());
+
+test("what tells an addon's title from its namesakes is kept without the address of the addon", () => {
+  const base = "https://mx.example/secret-key";
+  const origin = originOf({ ...listed, addonOrigin: { ...addonOrigin, base } });
+  assert.equal(origin?.releaseInfo, "2024");
+  assert.equal(origin?.addonOrigin.id, "mx");
+  assert.doesNotMatch(JSON.stringify(origin), /secret-key/);
+  const dated = { ...shogun, addonOrigin, releaseInfo: "Ended", released: "2024-02-27" };
+  assert.equal(originOf(dated)?.releaseInfo, "2024-02-27");
+  assert.equal(originOf({ ...listed, imdb_id: "tt2788316" })?.imdb_id, "tt2788316");
+  assert.equal(originOf(shogun), undefined);
+  assert.equal(originOf({ ...listed, id: "tt2788316" }), undefined);
+});
+
+test("a title without its addon gets back what was kept when it was played", () => {
+  saveLocalCw({ ...resumed, id: shogun.id, name: "Shogun", origin: originOf(listed) });
+  const back = withSavedOrigin(shogun);
+  assert.equal(back.releaseInfo, "2024");
+  assert.equal(back.addonOrigin?.id, "mx");
+  assert.equal(withSavedOrigin({ ...shogun, releaseInfo: "1980" }).releaseInfo, "1980");
+  const other = { ...listed, releaseInfo: "1999" };
+  assert.equal(withSavedOrigin(other), other);
+  const unknown = { ...shogun, id: "mx:1:other" };
+  assert.equal(withSavedOrigin(unknown), unknown);
+});
+
+test("a later entry that does not know the addon leaves it with the title", () => {
+  const origin = originOf(listed);
+  saveLocalCw({ ...resumed, id: shogun.id, name: "Shogun", origin });
+  saveLocalCw({ ...resumed, id: shogun.id, name: "Shogun", episode: 4 });
+  assert.equal(localCwEntry(shogun.id)?.episode, 4);
+  assert.equal(localCwEntry(shogun.id)?.origin?.releaseInfo, "2024");
+});
+
+test("the picker and the player open a resumed title as the one that was played", async (t) => {
+  let view!: ReturnType<typeof useView>;
+  function Probe() {
+    view = useView();
+    return null;
+  }
+  const page = await openHarbor(<Probe />, () => {
+    saveLocalCw({ ...resumed, id: shogun.id, name: "Shogun", origin: originOf(listed) });
+  });
+  t.after(page.unmount);
+  await act(() => view.openPicker(shogun, { season: 1, episode: 3 }));
+  assert.equal(view.picker?.meta.releaseInfo, "2024");
+  assert.equal(view.picker?.meta.addonOrigin?.id, "mx");
+  await act(() => view.openPlayer({ meta: shogun, url: "https://a.example/1.mkv", title: "" }));
+  assert.equal(view.player?.meta.releaseInfo, "2024");
+  assert.equal(view.player?.meta.addonOrigin?.id, "mx");
+});

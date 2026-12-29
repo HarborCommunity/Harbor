@@ -136,6 +136,16 @@ test("a title is searched with the year of its date when nothing else names one"
   assert.deepEqual(yearAskedFor({ releaseInfo: "Ended", released }), [released]);
 });
 
+test("only a title with a TMDB id takes the first of several with its name", () => {
+  const takesFirst = (id: string) => {
+    const h = imdbHook();
+    h.render({ id, type: "series", name: "Shogun" }, { addons: [imdbStreams] });
+    return h.asked.map(([, , , loose]) => loose);
+  };
+  assert.deepEqual(takesFirst("tmdb:tv:126308"), [true]);
+  assert.deepEqual(takesFirst("mx:507:shogun"), [false]);
+});
+
 test("a title its own addon streams is not held or searched for", () => {
   const h = imdbHook();
   assert.equal(h.render(rings, { addons: [imdbStreams, mxStreams] }).pending, false);

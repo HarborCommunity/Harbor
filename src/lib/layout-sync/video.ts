@@ -197,6 +197,11 @@ function playback(profile: string, accountId: string | null) {
     },
   };
 }
+/** Which addon a title is from is known on this device only. */
+function keepOrigin(v: unknown, old: unknown) {
+  const { origin } = object(old);
+  return origin ? { ...object(v), origin } : v;
+}
 function watch(p: string, keys: string[]) {
   const scope = cwProfileScope(p);
   if (scope.private || scope.sharedId !== p) return null;
@@ -227,7 +232,7 @@ function watch(p: string, keys: string[]) {
             background: portableImage(r.background),
             ...(id(r.videoId) ? { videoId: r.videoId } : {}),
           };
-      }),
+      }, keepOrigin),
     ),
     events: storage(
       "harbor.watchevents.v1." + p,

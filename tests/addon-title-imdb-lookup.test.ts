@@ -54,6 +54,23 @@ test("nothing is looked up when no addon is there to use the answer", () => {
   assert.equal(titleLookupNeeded(title(), []), false);
 });
 
+test("the name of an adult title is not searched for", () => {
+  const listing = addon("mx-catalog", {
+    resources: ["catalog"],
+    types: ["series"],
+    behaviorHints: { adult: true },
+  });
+  try {
+    setActiveAdultFilter(false);
+    assert.equal(titleLookupNeeded(title({ adult: true }), [imdbStreams]), false);
+    assert.equal(titleLookupNeeded(title(), [imdbStreams, listing]), false);
+    const origin = { id: "other", name: "Other" };
+    assert.equal(titleLookupNeeded(title({ addonOrigin: origin }), [imdbStreams, listing]), true);
+  } finally {
+    setActiveAdultFilter(true);
+  }
+});
+
 test("a title whose own id an addon streams keeps that id", () => {
   assert.equal(titleLookupNeeded(title(), [imdbStreams, ownStreams]), false);
 });

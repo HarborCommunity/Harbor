@@ -108,7 +108,8 @@ export function useImdbId(
         }
       }
       const type = narrowMediaType(meta.type);
-      const id = await findImdbByTitle(type, meta.name, meta.releaseInfo, true);
+      const loose = meta.id.startsWith("tmdb:");
+      const id = await findImdbByTitle(type, meta.name, meta.releaseInfo, loose);
       set(id ? { id, verified: false } : NOT_FOUND);
     })();
     return () => {

@@ -313,6 +313,7 @@ test("no anime is looked up for the trackers under a guessed IMDb id", () => {
   h.enableAnimeSync();
   const p = playbackParams(1, 1, { resolvedImdbVerified: false });
   p.src.meta.id = "tmdb:tv:100";
+  Object.assign(p.src, { imdbId: "tt100", imdbIdVerified: false });
   h.render(p);
   h.render({ ...p, snap: { ...p.snap, status: "playing", positionSec: 3300, durationSec: 3600 } });
   h.clock(3300);
@@ -502,4 +503,29 @@ test("Refract starts a new viewing on episode changes and a fresh player mount",
   assert.equal(reopened.refractWatches.length, 1);
   assert.equal(reopened.refractWatches[0][0].episode, 1);
   reopened.unmount();
+});
+
+test("an anime is looked up for the trackers under an IMDb id that carries no mark", () => {
+  const h = resumeAutosaveHarness();
+  h.enableAnimeSync();
+  const p = playbackParams(1, 1, { resolvedImdbVerified: false });
+  p.src.meta.id = "tmdb:tv:100";
+  Object.assign(p.src, { imdbId: "tt100" });
+  h.render(p);
+  h.render({ ...p, snap: { ...p.snap, status: "playing", positionSec: 3300, durationSec: 3600 } });
+  h.clock(3300);
+  h.unmount();
+  assert.deepEqual(h.identityRequests[0]?.slice(0, 2), ["tmdb:tv:100", "tt100"]);
+});
+
+test("Continue Watching keeps which addon a title is from", () => {
+  const h = resumeAutosaveHarness();
+  const p = playbackParams();
+  const addonOrigin = { id: "mx", name: "MX" };
+  Object.assign(p.src.meta, { id: "mx:507:show", addonOrigin });
+  h.render(p);
+  h.render({ ...p, snap: { ...p.snap, status: "playing", positionSec: 300, durationSec: 3600 } });
+  h.clock(300);
+  h.unmount();
+  assert.deepEqual(h.localCw.at(-1)?.origin, { addonOrigin });
 });

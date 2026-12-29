@@ -12,6 +12,8 @@ type Entry<T> = {
 
 const entries = new Map<string, Entry<unknown>>();
 const TTL_MS = 90_000;
+// Enough for a title that many addons are asked for early under two ids.
+const MAX_ENTRIES = 64;
 
 export function clearPrefetchedRequests(): void {
   for (const entry of entries.values()) entry.controller.abort();
@@ -72,7 +74,8 @@ export async function prefetchRequest<T>(
       );
     // Bound completed prefetch entries even when no foreground picker consumes them.
     for (const [oldKey, old] of entries) {
-      if (old.settled && (old.expires <= Date.now() || entries.size > 16)) entries.delete(oldKey);
+      if (old.settled && (old.expires <= Date.now() || entries.size > MAX_ENTRIES))
+        entries.delete(oldKey);
     }
   }
   const current = entry;

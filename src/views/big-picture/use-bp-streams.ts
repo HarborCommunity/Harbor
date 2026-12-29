@@ -26,6 +26,7 @@ import { readSeasonLock } from "@/lib/season-lock";
 import { useSettings } from "@/lib/settings";
 import type { PipelineResult } from "@/lib/streams/pipeline";
 import { onlyNameKnown, shownByName } from "@/lib/streams/title-imdb-lookup";
+import { withSavedOrigin } from "@/lib/title-origin";
 import type { ScoredStream } from "@/lib/streams/types";
 import { useTogether } from "@/lib/together/provider";
 import { hostSourceMatchesMedia } from "@/lib/together/room-derive";
@@ -88,7 +89,8 @@ export type BpStreams = BpStreamFilters & {
 };
 
 export function useBpStreams(params: { meta: Meta; episode?: PlayEpisode }): BpStreams {
-  const { meta, episode } = params;
+  const { episode } = params;
+  const meta = useMemo(() => withSavedOrigin(params.meta), [params.meta]);
   const { settings } = useSettings();
   const { authKey } = useAuth();
   const debrids = useDebridClients();

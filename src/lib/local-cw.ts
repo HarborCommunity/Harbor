@@ -1,6 +1,7 @@
 import { cwProfileScope, privateCwProfileId } from "./cw-profile";
 import { isNuvioProviderActive, getNuvioActiveSlot, nuvioAccountId } from "./active-profile-id";
 import { durableRemoveItem, durableSetItem, syncDurableStore } from "./durable-store";
+import type { TitleOrigin } from "./title-origin";
 
 const KEY_PREFIX = "harbor.localcw.v1.";
 const PRIVATE_PREFIX = "harbor.localcw.private.v1.";
@@ -28,6 +29,8 @@ export type LocalCwEntry = {
   seenAt?: number;
   /** Nuvio content-level watched timestamp this card was advanced for. */
   serverWatchedAt?: number;
+  /** Only for an addon's title. It stays when a later entry comes without it. */
+  origin?: TitleOrigin;
 };
 
 function entryTime(entry: Pick<LocalCwEntry, "t" | "seenAt">): number {
@@ -163,7 +166,8 @@ function applyEntry(all: Record<string, LocalCwEntry>, entry: LocalCwEntry): boo
     delete all[entry.id];
     return true;
   }
-  all[entry.id] = entry;
+  const origin = entry.origin ?? all[entry.id]?.origin;
+  all[entry.id] = origin ? { ...entry, origin } : entry;
   return true;
 }
 

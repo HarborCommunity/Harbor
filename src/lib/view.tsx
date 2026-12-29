@@ -51,6 +51,7 @@ import { useSectionBackActive } from "./section-back";
 import type { SubtitleLoadMetadata } from "./subtitles/types";
 import type { SourceFolder } from "./custom-sources";
 import { pickerExitStack, samePickerRequest } from "./picker-return";
+import { withSavedOrigin } from "./title-origin";
 
 export type View =
   | "home"
@@ -1517,11 +1518,12 @@ export function ViewProvider({ children }: { children: ReactNode }) {
 
   const pickerRevisionRef = useRef(0);
   const openPicker = useCallback(
-    (m: Meta, ep?: PlayEpisode, opts?: PickerOptions) => {
-      if (m.id?.startsWith("magnet:")) {
+    (title: Meta, ep?: PlayEpisode, opts?: PickerOptions) => {
+      if (title.id?.startsWith("magnet:")) {
         setNavStack(withoutPlayback);
         return;
       }
+      const m = withSavedOrigin(title);
       if (
         opts?.intent !== "download" &&
         sendPhonePlayback(
@@ -1571,7 +1573,9 @@ export function ViewProvider({ children }: { children: ReactNode }) {
   pendingLiveSrcRef.current = pendingLiveSrc;
 
   const openPlayer = useCallback(
-    (src: PlayerSrc) => {
+    (asked: PlayerSrc) => {
+      const meta = withSavedOrigin(asked.meta);
+      const src = meta === asked.meta ? asked : { ...asked, meta };
       if (
         sendPhonePlayback(
           src.meta,

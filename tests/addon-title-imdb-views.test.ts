@@ -53,6 +53,7 @@ const view = (file: string, name: string, known: Record<string, unknown>, settin
       "@/lib/auth": { useAuth: () => ({ authKey: "k" }) },
       "@/lib/debrid/registry": { useDebridClients: () => [], debridAccounts: () => [] },
       "@/lib/settings": { useSettings: () => ({ settings: { ...DEFAULT, ...settings } }) },
+      "@/lib/title-origin": { withSavedOrigin: (title: unknown) => title },
       "@/lib/media-server/selectors": {
         autoEligibleServerCopies: () => [],
         matchingServerItems: () => [],
@@ -218,6 +219,30 @@ for (const name of [
     }
   });
 }
+
+test("Big Picture searches for a resumed title as the one that was played", () => {
+  const seen: unknown[] = [];
+  const list = view("src/views/big-picture/use-bp-streams.ts", "useBpStreams", {
+    "@/lib/title-origin": { withSavedOrigin: () => listed },
+    "@/lib/together/provider": { useTogether: () => ({ snapshot: {} }) },
+    ...listHooks({
+      "use-addons": { useAddons: () => ({ addons: installed }) },
+      "use-imdb-id": { useImdbId: (title: unknown) => (seen.push(title), guess) },
+      "use-stream-ids": { useStreamIds: (title: unknown) => void seen.push(title) },
+      "use-pipeline-result": {
+        usePipelineResult: (input: { meta: unknown }) => {
+          seen.push(input.meta);
+          throw stopped;
+        },
+      },
+    }),
+  });
+  assert.throws(
+    () => list.render({ meta, episode }),
+    (error) => error === stopped,
+  );
+  assert.deepEqual(seen, [listed, listed, listed]);
+});
 
 test("Big Picture tells its source search whether the IMDb id is verified", () => {
   for (const verified of [true, false]) {

@@ -25,6 +25,7 @@ import { profileFromMeta } from "@/lib/discover/profile";
 import { trackEvent } from "@/lib/discover/store";
 import { isExternalPlaylistId } from "@/lib/iptv/vod";
 import { clearLocalCw, localCwEntry, saveLocalCw } from "@/lib/local-cw";
+import { originOf } from "@/lib/title-origin";
 import { recordWatchEvent, recordRefractWatch } from "@/lib/watch-events";
 import { isLocalUrl } from "@/lib/player/local-url";
 import { isManuallyWatched, recordManualWatchedMeta, setManualWatched } from "@/lib/manual-watched";
@@ -422,6 +423,7 @@ export function useResumeAutosave(params: ResumeAutosaveParams) {
           positionMs: Math.floor(pos * 1000),
           durationMs: Math.max(0, Math.floor(sn.durationSec * 1000)),
           t: Date.now(),
+          origin: originOf(s.meta),
         },
         current.ownerId,
         !CLOUD_OK.test(id) || isLocalUrl(s.url) || animeLocal || ttAnimeUnmapped || rewatchMovie,
@@ -518,7 +520,8 @@ export function useResumeAutosave(params: ResumeAutosaveParams) {
       // cannot prove an unambiguous episode owner.
       fireTrackers(track.id, track.episode);
     } else if (useIdentity) {
-      void resolveAnimeIdentity(id, rv ? rid : null, {
+      const guessed = !!s.imdbId && s.imdbIdVerified === false;
+      void resolveAnimeIdentity(id, guessed ? null : rid, {
         season: cs,
         episode: ep,
         imdbSeason: s.episode?.imdbSeason,

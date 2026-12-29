@@ -403,6 +403,7 @@ Harbor is built to keep your data on your machine.
 - **A built in privacy blocker** at the WebView level, with a live counter.
 - **Live radio.** Radio Browser receives station searches and filters, and stations serve their artwork and streams directly.
 - **Translations.** Translating a review or lyrics, or turning on **Translate missing text**, sends that text to your AI Search provider, or to Google Translate when no key is set.
+- **Titles of addons.** When none of your addons streams a title by its own id, Harbor searches for its name on Cinemeta, Stremio's title catalog. It does not do that for adult titles or while **Use Cinemeta for title metadata** is off.
 - **You choose your sources.** What metadata and streams Harbor sees is entirely determined by the addons and services you configure.
 
 Some features do use Harbor's community backend at `harborcommunity.site`:

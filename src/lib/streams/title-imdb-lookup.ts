@@ -93,13 +93,19 @@ export function namedImdbId(meta: Meta): string | null {
   return typeof named === "string" && /^tt\d+$/.test(named) ? named : null;
 }
 
+/** Cinemeta lists no adult titles, so it does not get their names. */
+function isAdultTitle(meta: Meta, addons: readonly Addon[]): boolean {
+  return meta.adult === true || addons.some((a) => isAdultInstallation(a) && listed(a, meta));
+}
+
 /** Whether the IMDb id that a title needs has to be found by its name and year. */
 export function titleLookupNeeded(
   meta: Meta,
   addons: readonly Addon[],
   episode?: PlayEpisode,
 ): boolean {
-  return cinemetaEnabled() && !namedImdbId(meta) && needsImdbId(meta, addons, episode);
+  if (!cinemetaEnabled() || namedImdbId(meta) || isAdultTitle(meta, addons)) return false;
+  return needsImdbId(meta, addons, episode);
 }
 
 /** The IMDb id a title's streams are searched with because its own id streams nowhere. */

@@ -88,3 +88,16 @@ test("a kept empty answer is asked for again by a prefetch that cannot use it", 
   assert.equal(calls, 2);
   clearPrefetchedRequests();
 });
+
+test("early answers of many addons are all there for the search that takes them over", async () => {
+  clearPrefetchedRequests();
+  const asked: string[] = [];
+  const { signal } = new AbortController();
+  const ask = (key: string, early: boolean) =>
+    prefetchRequest(key, signal, early, async () => (asked.push(key), [] as string[]), any);
+  const own = Array.from({ length: 24 }, (_, n) => `own ${n}`);
+  await Promise.all(own.map((key) => ask(key, true)));
+  await Promise.all(own.flatMap((key) => [ask(`imdb ${key}`, false), ask(key, false)]));
+  assert.equal(asked.filter((key) => key.startsWith("own")).length, own.length);
+  clearPrefetchedRequests();
+});

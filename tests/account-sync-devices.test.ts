@@ -817,6 +817,35 @@ test("large collections sync in full beyond the former section and parser limits
   assert.deepEqual(await pc.run('JSON.parse(localStorage.getItem("harbor.collections.v1"))'), []);
 });
 
+test("a title watched on elsewhere keeps the addon it is from on the device that knows it", async () => {
+  const [pc, phone] = await household("origin", "desktop", "phone");
+  for (const device of [pc, phone]) await device.run("prepareExtra()");
+  const key = '"harbor.localcw.v1." + profileId';
+  const read = (device: Device) =>
+    device.run(`JSON.parse(localStorage.getItem(${key}))["mx:1:show"]`);
+  const write = (device: Device, entry: object) => {
+    const all = JSON.stringify({ "mx:1:show": entry });
+    return device.run(`localStorage.setItem(${key}, ${JSON.stringify(all)})`);
+  };
+  const played = {
+    id: "mx:1:show",
+    type: "series",
+    name: "Show",
+    positionMs: 10,
+    durationMs: 150,
+    t: 11,
+  };
+  const origin = { addonOrigin: { id: "mx", name: "MX" }, releaseInfo: "2024" };
+  await write(pc, { ...played, origin });
+  await pc.sync();
+  await phone.sync();
+  assert.deepEqual(await read(phone), played);
+  await write(phone, { ...played, positionMs: 90, t: 12 });
+  await phone.sync();
+  await pc.sync();
+  assert.deepEqual(await read(pc), { ...played, positionMs: 90, t: 12, origin });
+});
+
 test("portable profile and household stores merge between desktop and phone", async () => {
   const [pc, phone] = await household("portable", "desktop", "phone");
   for (const device of [pc, phone]) await device.run("prepareExtra()");
