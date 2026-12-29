@@ -36,7 +36,7 @@ import {
   isMusicVideoActive,
   nextMusic,
   previousMusic,
-  playMusic,
+  retryMusic,
   seekMusic,
   setMusicVolume,
   toggleMusicLiked,
@@ -482,12 +482,13 @@ export function MusicDock() {
   useEffect(() => () => cancelAutoHide(), [cancelAutoHide]);
   const online = useOnline();
   const plays = player.phase === "playing";
+  const needsInternet = current?.connectorId !== "local";
   // Without internet the next song would not play either, and the whole queue would run past. Nor does it
   // go on by itself once the connection is back, until the song has played.
   useEffect(() => {
     if (plays) setStayed("");
-    else if (stuckError && !online) setStayed(stuckKey);
-  }, [plays, stuckError, online, stuckKey]);
+    else if (stuckError && needsInternet && !online) setStayed(stuckKey);
+  }, [plays, stuckError, needsInternet, online, stuckKey]);
   useEffect(() => {
     if (!stuckError || !hasNext || stayed === stuckKey) {
       setSkipIn(null);
@@ -1369,7 +1370,7 @@ export function MusicDock() {
                 type="button"
                 onClick={() => {
                   setStayed(stuckKey);
-                  void playMusic(current, player.queue).catch(() => {});
+                  retryMusic();
                 }}
                 className="rounded-md bg-raised px-3 py-2 font-semibold text-ink"
               >

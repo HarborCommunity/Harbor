@@ -37,3 +37,17 @@ test("nothing comes back of a song that the dock could fall over", () => {
   assert.deepEqual([bare.artist, bare.durationSeconds], ["", 0]);
   for (const odd of [null, 5, "one", [], true]) assert.equal(wholeCheckpoint(odd as never), null);
 });
+
+test("a playlist that is only half there does not come back either", () => {
+  const list = { kind: "playlist", id: "p", name: "Evening" } as const;
+  const whole = { origin: list, playlistSeeds: [SONG], position: 120, savedAt: 1 };
+  assert.equal(wholeCheckpoint(whole as never), whole);
+  const rest = { position: 120, savedAt: 1 };
+  const halves = [
+    { ...rest, playlistSeeds: [null] },
+    { ...rest, playlistSeeds: "one" },
+    { ...rest, origin: { kind: "catalog", id: "p", name: "Evening" }, playlistSeeds: [SONG] },
+    { ...rest, playlistRecommendations: { profile: "a", tracks: [SONG, { id: "two" }] } },
+  ];
+  for (const half of halves) assert.deepEqual(wholeCheckpoint(half as never), rest);
+});
