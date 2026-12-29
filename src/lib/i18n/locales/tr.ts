@@ -489,6 +489,7 @@ const tr: Record<string, string> = {
   ...accountSync,
   ...interfaceFill,
   ...interfaceFill2,
+  ...audioMemory,
 };
 
 export default tr;
@@ -498,3 +499,4 @@ import externalAudio from "./tr/external-audio";
 import themeHarbor from "./tr/theme-harbor";
 import awardWords from "./tr/award-words";
 import autoDownload from "./tr/auto-download";
+import audioMemory from "./tr/audio-memory";

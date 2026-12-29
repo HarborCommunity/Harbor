@@ -524,6 +524,7 @@ const es: Record<string, string> = {
   ...accountSync,
   ...interfaceFill,
   ...interfaceFill2,
+  ...audioMemory,
 };
 
 export default es;
@@ -533,3 +534,4 @@ import externalAudio from "./es/external-audio";
 import themeHarbor from "./es/theme-harbor";
 import awardWords from "./es/award-words";
 import autoDownload from "./es/auto-download";
+import audioMemory from "./es/audio-memory";

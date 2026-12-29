@@ -543,6 +543,7 @@ const ar: Record<string, string> = {
   ...accountSync,
   ...interfaceFill,
   ...interfaceFill2,
+  ...audioMemory,
 };
 
 export default ar;
@@ -552,3 +553,4 @@ import externalAudio from "./ar/external-audio";
 import themeHarbor from "./ar/theme-harbor";
 import awardWords from "./ar/award-words";
 import autoDownload from "./ar/auto-download";
+import audioMemory from "./ar/audio-memory";
