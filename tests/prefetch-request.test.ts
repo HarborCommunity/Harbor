@@ -48,3 +48,43 @@ test("empty prefetch answers and expired answers are queried again", async () =>
     clearPrefetchedRequests();
   }
 });
+
+const filled = (value: string[]) => value.length > 0;
+const any = () => true;
+
+test("an empty answer is kept when one of those who wait for it can use it", async () => {
+  for (const [first, second] of [
+    [filled, any],
+    [any, filled],
+  ]) {
+    clearPrefetchedRequests();
+    let calls = 0;
+    const load = async () => {
+      calls++;
+      return [] as string[];
+    };
+    const { signal } = new AbortController();
+    await Promise.all([
+      prefetchRequest("episode", signal, true, load, first),
+      prefetchRequest("episode", signal, true, load, second),
+    ]);
+    assert.deepEqual(await prefetchRequest("episode", signal, false, load, filled), []);
+    assert.equal(calls, 1);
+  }
+  clearPrefetchedRequests();
+});
+
+test("a kept empty answer is asked for again by a prefetch that cannot use it", async () => {
+  clearPrefetchedRequests();
+  let calls = 0;
+  const load = async () => {
+    calls++;
+    return calls === 1 ? [] : ["source"];
+  };
+  const { signal } = new AbortController();
+  assert.deepEqual(await prefetchRequest("episode", signal, true, load, any), []);
+  assert.deepEqual(await prefetchRequest("episode", signal, true, load, filled), ["source"]);
+  assert.deepEqual(await prefetchRequest("episode", signal, false, load, filled), ["source"]);
+  assert.equal(calls, 2);
+  clearPrefetchedRequests();
+});

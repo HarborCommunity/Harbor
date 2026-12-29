@@ -5,6 +5,9 @@ type Entry<T> = {
   prefetch: boolean;
   expires: number;
   settled: boolean;
+  value?: T;
+  /** What each of those who wait for the answer can use. */
+  usable: Array<(value: T) => boolean>;
 };
 
 const entries = new Map<string, Entry<unknown>>();
@@ -27,16 +30,25 @@ export async function prefetchRequest<T>(
   let entry = entries.get(key) as Entry<T> | undefined;
   if (
     entry &&
-    (entry.controller.signal.aborted || (entry.settled && entry.expires <= Date.now()))
+    (entry.controller.signal.aborted ||
+      (entry.settled && (entry.expires <= Date.now() || (prefetch && !usable(entry.value as T)))))
   ) {
     entries.delete(key);
     entry = undefined;
   }
   if (!entry) {
     const controller = new AbortController();
-    entry = { controller, users: 0, prefetch, expires: 0, settled: false, promise: null! };
+    entry = {
+      controller,
+      users: 0,
+      prefetch,
+      expires: 0,
+      settled: false,
+      usable: [],
+      promise: null!,
+    };
     const current = entry;
-    entries.set(key, current);
+    entries.set(key, current as Entry<unknown>);
     current.promise = Promise.resolve()
       .then(() => {
         controller.signal.throwIfAborted();
@@ -45,8 +57,10 @@ export async function prefetchRequest<T>(
       .then(
         (value) => {
           current.settled = true;
+          current.value = value;
           current.expires = Date.now() + TTL_MS;
-          if (!current.prefetch || controller.signal.aborted || !usable(value)) {
+          const wanted = current.usable.some((fits) => fits(value));
+          if (!current.prefetch || controller.signal.aborted || !wanted) {
             if (entries.get(key) === current) entries.delete(key);
           }
           return value;
@@ -63,6 +77,7 @@ export async function prefetchRequest<T>(
   }
   const current = entry;
   current.users++;
+  if (!current.settled) current.usable.push(usable);
   let onAbort: () => void = () => {};
   try {
     return await Promise.race([

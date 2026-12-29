@@ -194,7 +194,8 @@ export async function fetchAddonStreams(
       else if (!failed || failed.code === "http:404") failed = { name, code: failure };
       if (!brought && (open > 0 || signal.aborted)) return;
       const issue = brought || (answered && failed?.code === "http:404") ? undefined : failed;
-      recordAddonResult(key, "stream", issue?.code);
+      // The search that takes over an early answer knows whether the other id brought streams.
+      if (prefetch !== "keep-empty") recordAddonResult(key, "stream", issue?.code);
       if (issue) noteFailure(addon.manifest.id, issue.name, issue.code);
     };
   };
@@ -217,7 +218,7 @@ export async function fetchAddonStreams(
         name: addon.manifest.name,
         plugin: true,
         p: prefetchRequest(
-          JSON.stringify([addon.transportUrl, req, pluginId, timeoutMs]),
+          JSON.stringify([addon.transportUrl, req, pluginId, timeoutMs, adultContentHidden()]),
           signal,
           prefetch !== false,
           (sharedSignal) => runPluginAddon(addon, req, pluginId, sharedSignal, timeoutMs),
@@ -536,7 +537,15 @@ function fetchOne(
   prefetch: Prefetch = false,
 ): Promise<AddonAnswer> {
   return prefetchRequest(
-    JSON.stringify([addon.transportUrl, addon.manifest.id, type, id, altTypes, timeoutMs]),
+    JSON.stringify([
+      addon.transportUrl,
+      addon.manifest.id,
+      type,
+      id,
+      altTypes,
+      timeoutMs,
+      adultContentHidden(),
+    ]),
     signal,
     prefetch !== false,
     (sharedSignal) => fetchOneUncached(addon, type, id, sharedSignal, timeoutMs, altTypes),

@@ -430,7 +430,7 @@ test("a search that hangs is given up so the picker can go on", async () => {
 });
 
 /** The real input of a source search. */
-function inputBuilder() {
+function inputBuilder(plugins = pluginModule) {
   return hookHarness(
     "src/lib/streams/episode-pipeline-input.ts",
     "buildEpisodePipelineInput",
@@ -440,7 +440,7 @@ function inputBuilder() {
       "@/lib/playback-history": { readPlayback: () => null },
       "./addon-priority": { resolveAddonRanks: () => null },
       "./anime-identity-core": animeIdentity,
-      "./plugins/addon": pluginModule,
+      "./plugins/addon": plugins,
       "./stream-ids": streamIds,
       "./title-imdb-lookup": titleLookup,
     },
@@ -949,7 +949,11 @@ test("an addon asked with both ids tries the title's other ids only once", async
 });
 
 /** Opens a title whose name lookup is still open and then searches it, over scripted addon answers. */
-function opening(host: string, reply: (url: string) => Response | Promise<Response>) {
+function opening(
+  host: string,
+  reply: (url: string) => Response | Promise<Response>,
+  plugins = pluginModule,
+) {
   const at = (addon: Addon, name: string) =>
     ({
       manifest: { ...addon.manifest, id: `${host}-${name}` },
@@ -964,7 +968,7 @@ function opening(host: string, reply: (url: string) => Response | Promise<Respon
     signals.push(init!.signal!);
     return reply(String(input));
   }) as typeof fetch;
-  const buildEpisodePipelineInput = (params: unknown) => inputBuilder().render(params);
+  const buildEpisodePipelineInput = (params: unknown) => inputBuilder(plugins).render(params);
   const h = hookHarness("src/views/play-picker/use-own-id-prefetch.ts", "useOwnIdPrefetch", {
     "@/lib/picker-cache": pickerCache,
     "@/lib/streams/addons": { fetchAddonStreams },
@@ -1114,17 +1118,31 @@ test("an empty answer prepared for the next episode is asked for again", async (
   }
 });
 
-test("no addon is asked early without a lookup or for a title with a stored source list", async () => {
+test("no addon is asked early without a lookup or for a title whose stored list holds its IMDb id", async () => {
   const title = opening("nothing-early", withStreams);
   const result = { picker: { all: [{}] }, rejected: [], raw: { addon: [], library: [] } } as any;
   const at = { season: 1, episode: 3 };
   try {
     assert.deepEqual(await title.show(false), []);
     assert.deepEqual(await title.show(true, { addons: null, configHash: "none" }), []);
-    pickerCache.setPickerCache(rings, at, result, "stored", true);
+    const store = (hash: string, complete: boolean, imdbId?: string) =>
+      pickerCache.setPickerCache(rings, at, result, hash, complete, undefined, imdbId);
+    store("stored", true, "tt7631058");
     assert.deepEqual(await title.show(true, { configHash: "stored" }), []);
-    pickerCache.setPickerCache(rings, at, result, "partly", false);
+    store("partly", false, "tt7631058");
     assert.deepEqual(await title.show(true, { configHash: "partly" }), [ownRequest]);
+  } finally {
+    pickerCache.clearPickerCache();
+    title.close();
+  }
+});
+
+test("a stored list from before the title was found does not keep addons from being asked early", async () => {
+  const title = opening("stored-before", withStreams);
+  const result = { picker: { all: [{}] }, rejected: [], raw: { addon: [], library: [] } } as any;
+  try {
+    pickerCache.setPickerCache(rings, { season: 1, episode: 3 }, result, "hash", true);
+    assert.deepEqual(await title.show(true), [ownRequest]);
   } finally {
     pickerCache.clearPickerCache();
     title.close();
@@ -1151,6 +1169,96 @@ test("plugins are not asked early, since they get the IMDb id together with the 
     assert.equal(looked, 0, "no id is even picked for the plugin");
   } finally {
     title.close();
+  }
+});
+
+test("the plugin a title names is not asked early either", async () => {
+  const plugin = {
+    manifest: { ...anyId.manifest, id: "named-plugin" },
+    transportUrl: `${pluginModule.PLUGIN_ADDON_PREFIX}named`,
+  } as Addon;
+  let resolved = 0;
+  const title = opening("plugin-named", withStreams, {
+    ...pluginModule,
+    pluginAddonById: () => {
+      resolved++;
+      return plugin;
+    },
+  });
+  try {
+    const meta = { ...rings, addonOrigin: { id: "named", name: "Named" } };
+    assert.deepEqual(await title.show(true, { meta }), [ownRequest]);
+    assert.equal(resolved, 0);
+  } finally {
+    title.close();
+  }
+});
+
+test("an episode with an IMDb id of its own is asked early by the title's own id only", async () => {
+  const title = opening("mapped-episode", withStreams);
+  const at = { imdbId: "tt7631058", imdbSeason: 1, imdbEpisode: 3 };
+  try {
+    const episode = { season: 1, episode: 3, ...at };
+    assert.deepEqual(await title.show(true, { episode }), [ownRequest]);
+  } finally {
+    title.close();
+  }
+});
+
+test("an addon that does not know the title's own id is not held to have failed early", async () => {
+  const title = opening("early-404", () => new Response("", { status: 404 }));
+  const issues = () => addonIssues(addonIssueKey(title.addons[1].transportUrl));
+  try {
+    assert.deepEqual(await title.show(true), [ownRequest]);
+    assert.equal(issues()?.stream, undefined);
+    await title.show(false);
+    await title.search("tt7631058");
+    assert.equal(issues()?.stream, "http:404", "the search itself says it");
+  } finally {
+    title.close();
+  }
+});
+
+test("an answer prepared with adult content is not used without it, nor the other way round", async () => {
+  const before = adultFilter.adultContentHidden();
+  const original = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    return Response.json({ streams: url.includes("/adult/") ? [{ name: "Adult", url }] : [] });
+  }) as typeof fetch;
+  const ask = async (addon: Addon, hidden: boolean, prefetch: boolean | "keep-empty") => {
+    adultFilter.setActiveAdultFilter(hidden);
+    const { signal } = new AbortController();
+    const request = { type: "series", ids: ["mx:1:1:1"] } as Parameters<
+      typeof fetchAddonStreams
+    >[1];
+    const none = undefined;
+    const streams = await fetchAddonStreams(
+      [addon],
+      request,
+      signal,
+      none,
+      none,
+      5000,
+      null,
+      [],
+      prefetch,
+    );
+    return streams.map((s) => s.name);
+  };
+  try {
+    for (const hiddenFirst of [false, true]) {
+      const addon = {
+        manifest: { ...anyId.manifest, types: ["series", "adult"] },
+        transportUrl: `https://mixed-${hiddenFirst}.example/manifest.json`,
+      } as Addon;
+      const seen = (hidden: boolean) => (hidden ? [] : ["Adult"]);
+      assert.deepEqual(await ask(addon, hiddenFirst, "keep-empty"), seen(hiddenFirst));
+      assert.deepEqual(await ask(addon, !hiddenFirst, false), seen(!hiddenFirst));
+    }
+  } finally {
+    adultFilter.setActiveAdultFilter(before);
+    globalThis.fetch = original;
   }
 });
 

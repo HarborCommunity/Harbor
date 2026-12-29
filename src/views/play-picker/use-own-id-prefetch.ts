@@ -27,7 +27,9 @@ export function useOwnIdPrefetch({
 }): void {
   useEffect(() => {
     if (!lookingUp || !addons) return;
-    if (getPickerCache(meta, episode, configHash)?.complete) return;
+    const stored = getPickerCache(meta, episode, configHash);
+    // A list without the title's IMDb id is searched again once the lookup finds one.
+    if (stored?.complete && stored.foundImdbId) return;
     const ac = new AbortController();
     void (async () => {
       const streamIds = await buildStreamIdsWithIdentity(
@@ -42,7 +44,8 @@ export function useOwnIdPrefetch({
         meta,
         episode,
         imdbId: null,
-        streamIds,
+        // The episode may name an IMDb id, which would be asked for instead of the title's own one.
+        streamIds: streamIds.filter((id) => !/^tt\d/.test(id)),
         // A plugin gets the IMDb id together with the title, so it has to wait for it.
         addons: addons.filter((addon) => !isPluginAddon(addon)),
         debrids: [],

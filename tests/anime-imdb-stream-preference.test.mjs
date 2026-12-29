@@ -108,6 +108,7 @@ function addon(prefixes = ["kitsu", "tt"], types = ["movie", "series"]) {
 function transport(empty = false) {
   const urls = [];
   const plugins = [];
+  const prepared = [];
   const fetch = async (url) => {
     urls.push(url);
     return {
@@ -120,7 +121,10 @@ function transport(empty = false) {
     "@/lib/safe-fetch": { safeFetch: fetch, safeFetchLocal: fetch, safeFetchWithTimeout: fetch },
     "./prefetch-request": {
       clearPrefetchedRequests() {},
-      prefetchRequest: (_key, signal, _prefetch, run) => run(signal),
+      prefetchRequest: (_key, signal, prefetch, run) => {
+        prepared.push(prefetch);
+        return run(signal);
+      },
     },
     "./identity": { streamKey },
     "@/lib/debug": { dlog() {}, dwarn() {} },
@@ -152,8 +156,9 @@ function transport(empty = false) {
   return {
     urls,
     plugins,
+    prepared,
     api,
-    async run(req, source = addon(), forced) {
+    async run(req, source = addon(), forced, prefetch) {
       await api.fetchAddonStreams(
         [source],
         req,
@@ -163,6 +168,7 @@ function transport(empty = false) {
         1000,
         undefined,
         forced,
+        prefetch,
       );
       return urls.map((url) => /\/stream\/[^/]+\/(.+)\.json$/.exec(url)[1]);
     },
@@ -211,6 +217,17 @@ test("off keeps Kitsu selection; on sends the mapped IMDb episode to the addon",
   assert.equal(enabled.animeAbsoluteEpisode, 1);
   assert.equal(enabled.trust.expectedEpisode, 1);
   assert.ok(enabled.animeEpisodeAliases.has(13));
+});
+
+test("a request that prepares a later one says so for plugins as well", async () => {
+  const { request } = input({ episode: mapped });
+  const plugin = { ...addon(), transportUrl: "harbor-plugin://fixture" };
+  for (const prefetch of [true, false]) {
+    const asked = transport();
+    await asked.run(request, plugin, undefined, prefetch);
+    assert.equal(asked.plugins.length, 1);
+    assert.deepEqual(asked.prepared, [prefetch]);
+  }
 });
 
 test("all native anime schemes can prefer a verified movie ID", async () => {
