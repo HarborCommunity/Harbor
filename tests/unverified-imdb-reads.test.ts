@@ -131,7 +131,14 @@ test("the original language is not looked up under a guessed IMDb id", async () 
         "@/lib/subtitles/file-hints": { subtitleFileQuery: () => ({}) },
         "./use-local-subtitle-autoload": { useLocalSubtitleAutoload: () => ({ current: null }) },
       }),
-      { window: { setTimeout: () => 1, clearTimeout() {} } },
+      {
+        window: {
+          setTimeout: () => 1,
+          clearTimeout() {},
+          addEventListener() {},
+          removeEventListener() {},
+        },
+      },
     );
     const params = {
       bridgeRef: { current: null },
