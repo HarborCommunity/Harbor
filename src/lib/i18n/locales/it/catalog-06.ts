@@ -277,6 +277,10 @@ const catalog06: Record<string, string> = {
   "Pause narration": "Metti in pausa la narrazione",
   "Pause when minimized": "Metti in pausa quando ridotto a icona",
   "Pause when unfocused": "Metti in pausa quando non è in primo piano",
+  "Media keys start a paused video in the background":
+    "I tasti multimediali avviano un video in pausa in background",
+  "When off, the media keys go to your other apps once you pause a video and switch away. Music in Harbor always keeps them.":
+    "Se disattivato, i tasti multimediali passano alle altre app quando metti in pausa un video e passi a un'altra finestra. La musica in Harbor li mantiene sempre.",
   "Pause · Space": "Pausa · Spazio",
   Paused: "In pausa",
   "Paused on Simkl": "In pausa su Simkl",
@@ -483,7 +487,6 @@ const catalog06: Record<string, string> = {
   "Play movie": "Riproduci film",
   "Play now": "Riproduci ora",
   "Play on": "Riproduci su",
-  "Play or pause": "Riproduci o metti in pausa",
   "Play to where the ad starts and add it, then play to the end and tap Now. You can also type the times. Add more than one if there are several.":
     "Riproduci fino all'inizio della pubblicità e aggiungi il punto, poi prosegui fino alla fine e tocca Ora. Puoi anche inserire gli orari. Se ci sono più pubblicità, aggiungile tutte.",
   "Play tonight": "Da vedere stasera",

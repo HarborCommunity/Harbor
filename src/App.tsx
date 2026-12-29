@@ -16,6 +16,7 @@ import { useSportsEnabled } from "@/lib/sports/enabled";
 import { usePlaylists } from "@/lib/iptv/playlists-store";
 import { SportsAccessGate } from "@/views/sports/access-gate";
 import { SportsEventSkeleton } from "@/views/sports/sports-skeletons";
+import { AutoDownloadAlerts } from "@/components/auto-download-alerts";
 import { SportsReminderLoop } from "@/components/sports-reminder-loop";
 import {
   Component,
@@ -82,6 +83,7 @@ import {
   isAndroid,
   isAndroidTvBuild,
   isTvBuild,
+  isTvDevice,
   isMobilePhoneLayout,
   isRemoteRoute,
 } from "@/lib/platform";
@@ -115,7 +117,8 @@ const MobileShell = lazy(() =>
   import("@/views/mobile/mobile-shell").then((m) => ({ default: m.MobileShell })),
 );
 import { WebhookLoopMount } from "@/components/webhook-loop-mount";
-import { ListToastHost } from "@/components/lists/list-toast";
+import { emitListToast, ListToastHost } from "@/components/lists/list-toast";
+import { useT } from "@/lib/i18n";
 import { DiagnosticsConsentHost } from "@/components/diagnostics/diagnostics-consent-host";
 import { AnnouncementGlobal } from "@/components/announcement-global";
 import { TogetherChatToast } from "@/components/together-chat-toast";
@@ -227,6 +230,7 @@ import { SimklProvider } from "@/lib/simkl/provider";
 import { PublicMetaDbProvider } from "@/lib/publicmetadb/provider";
 import {
   useKeyboardNavigation,
+  usePageBack,
   tvFocus,
   focusTvPageDefault,
   turnTvPage,
@@ -234,6 +238,8 @@ import {
   isVisible,
 } from "@/lib/keyboard-navigation";
 import { isEditable } from "@/lib/keyboard-navigation/geometry";
+import { bigPictureOpens } from "@/lib/big-picture-links";
+import { linkRefusal, type LinkTarget } from "@/lib/link-refusal";
 import { enterBigPicture, useBigPictureActive, useBigPictureReturn } from "@/lib/big-picture";
 import { moveMainToMonitor } from "@/lib/monitors";
 import { BpErrorBoundary } from "@/views/big-picture/bp-error-boundary";
@@ -1277,6 +1283,12 @@ function Shell({ onReady }: { onReady?: () => void }) {
     if (picker && !hasBackHandlers()) exitPickerToDetail(picker.meta);
     else goBack();
   }, [goBack, picker, exitPickerToDetail]);
+  const leavePage = useCallback(() => {
+    if (!searchOpen) return requestAppBack(canGoBack || hasBackHandlers(), backFromPage);
+    setSearchOpen(false);
+    return true;
+  }, [searchOpen, setSearchOpen, canGoBack, backFromPage]);
+  usePageBack(leavePage);
 
   useEffect(() => {
     if (!isAndroid() || (!touchApp && !isAndroidTvBuild())) return;
@@ -1302,9 +1314,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
           // Android's Back is not a key press, so nothing else checks where the highlight went.
           settleFocusAfterPress();
           const leave = () => {
-            if (searchOpen) setSearchOpen(false);
-            else if (!requestAppBack(canGoBack || hasBackHandlers(), backFromPage) && !atHome)
-              setView(kid ? "kids" : "home");
+            if (!leavePage() && !atHome) setView(kid ? "kids" : "home");
           };
           if (!closeTopBackLayer(leave)) leave();
         }
@@ -1326,9 +1336,8 @@ function Shell({ onReady }: { onReady?: () => void }) {
     picker,
     canGoBack,
     bpPicker,
-    backFromPage,
+    leavePage,
     searchOpen,
-    setSearchOpen,
     setView,
     topKind,
     kid,
@@ -1773,11 +1782,21 @@ function Shell({ onReady }: { onReady?: () => void }) {
     );
   }, []);
 
+  const t = useT();
+  const linkPlace = useRef({ kid: false, coveredOnTv: false, t });
+  linkPlace.current = { kid: kid !== null, coveredOnTv: isTvDevice() && bigPicture, t };
   useEffect(() => {
     let dispose: (() => void) | null = null;
+    const refuses = (target: LinkTarget): boolean => {
+      const reason = linkRefusal(target, linkPlace.current);
+      if (reason) emitListToast(linkPlace.current.t(reason), "error");
+      return reason !== null;
+    };
+    const failed = () => emitListToast(linkPlace.current.t("Could not open link."), "error");
     void import("@/lib/deep-link").then(
       ({
         startDeepLinkBridge,
+        clearPendingDeepLink,
         onDeepLinkInstall,
         onDeepLinkOpen,
         onDeepLinkOpenList,
@@ -1786,13 +1805,20 @@ function Shell({ onReady }: { onReady?: () => void }) {
         onOpenProfileEdit,
         isProfileEditUrl,
       }) => {
-        void startDeepLinkBridge().then((stopBridge) => {
+        void startDeepLinkBridge(failed).then((stopBridge) => {
           const stopListener = onDeepLinkInstall((rawUrl) => {
             if (window.__harborInstallerOpen) return;
             if (isProfileEditUrl(rawUrl)) return;
+            if (refuses("page")) {
+              // Else the page for add-ons would ask about it the next time somebody opens it.
+              clearPendingDeepLink();
+              return;
+            }
             setView("addons");
           });
           const stopOpen = onDeepLinkOpen(({ type, id, videoId }) => {
+            if (refuses(type === "manga" || type === "ebook" ? "page" : "title")) return;
+            if (bigPictureOpens(type)) return;
             if (type === "person") {
               const personId = Number(id);
               if (Number.isInteger(personId) && personId > 0) openPerson(personId);
@@ -1813,9 +1839,10 @@ function Shell({ onReady }: { onReady?: () => void }) {
             );
           });
           const stopOpenList = onDeepLinkOpenList(({ handle, listId }) => {
-            openList(handle, listId);
+            if (!refuses("page")) openList(handle, listId);
           });
           const stopOpenMusic = onDeepLinkOpenMusic((link) => {
+            if (refuses("page")) return;
             setView("music");
             void Promise.all([
               import("@/lib/music/navigation"),
@@ -1825,6 +1852,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
             );
           });
           const stopEdit = onOpenProfileEdit(() => {
+            if (refuses("page")) return;
             const handle = currentAuthor()?.handle;
             if (handle) requestEditProfile(handle);
           });
@@ -2916,6 +2944,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
         <ThemeChromeBridge />
         <WebhookLoopMount />
         <SportsReminderLoop />
+        <AutoDownloadAlerts />
         <MemoryHud />
         <TabHotkeys />
         <OfflineBanner isHidden={playsInHarbor(player)} />

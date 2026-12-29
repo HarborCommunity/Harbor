@@ -360,6 +360,8 @@ export default {
   "` or Esc to close": "बंद करने के लिए ` या Esc दबाएँ",
   "Download preparation timed out. Choose another source.":
     "डाउनलोड तैयार करने का समय खत्म हो गया। दूसरा स्रोत चुनें।",
+  "This entry only opens the page of a title. Choose another source.":
+    "यह प्रविष्टि केवल किसी शीर्षक का पेज खोलती है। कोई दूसरा स्रोत चुनें।",
   "This source opens a website and cannot be played here. Choose another source.":
     "यह स्रोत वेबसाइट खोलता है और इसे यहाँ चलाया नहीं जा सकता। दूसरा स्रोत चुनें।",
   "This source opens a website and cannot be downloaded. Choose another source.":
@@ -1940,6 +1942,7 @@ export default {
     "Spotify ट्रैक, एल्बम, कलाकार या प्लेलिस्ट का लिंक पेस्ट करें। हो सकता है कि सिर्फ़ प्रीव्यू चले।",
   "Check the link and try again.": "लिंक जाँचकर फिर कोशिश करें।",
   "Load player": "प्लेयर लोड करें",
+  "Open this link on your phone or computer.": "यह लिंक अपने फ़ोन या कंप्यूटर पर खोलें।",
   "Could not open link.": "लिंक नहीं खुल सका।",
   "music.habit.onRepeat": "बार-बार सुने गए",
   "music.habit.onRepeat.subtitle": "जिन कलाकारों को आप बार-बार सुनते हैं",
@@ -2387,8 +2390,13 @@ export default {
   "Caps how many score chips a poster shows. Extras drop off the end of the chip. You have {n} turned on.":
     "पोस्टर पर दिखने वाले स्कोर बैज की संख्या सीमित करता है। अंत के अतिरिक्त बैज हट जाते हैं। आपने {n} चालू किए हैं।",
   "Saturation and brightness": "रंग की गहराई और चमक",
-  "How the buttons map in each context. Xbox glyphs are listed first, PlayStation second. The layout is fixed and cannot be changed.":
-    "हर स्थिति में बटन के काम। पहले Xbox और फिर PlayStation के चिह्न दिए हैं। लेआउट तय है और इसे बदला नहीं जा सकता।",
+  "What each button does. A connected controller shows its own buttons, otherwise Xbox comes first and PlayStation second.":
+    "हर बटन क्या करता है। कनेक्ट किया गया कंट्रोलर अपने ही बटन दिखाता है, वरना पहले Xbox और फिर PlayStation आता है।",
+  "Confirm button": "पुष्टि बटन",
+  "The button that selects. The other one goes back. Automatic picks A on the right for Nintendo controllers and the bottom button for all others.":
+    "चुनने वाला बटन। दूसरा बटन वापस ले जाता है। स्वचालित में Nintendo कंट्रोलर के लिए दाईं ओर का A और बाकी सभी के लिए नीचे वाला बटन चुना जाता है।",
+  "Jump to the top bar": "ऊपर की पट्टी पर जाएँ",
+  "Play or pause, hold to speed up": "चलाएँ या रोकें, तेज़ करने के लिए दबाए रखें",
   "Press Esc to stop.": "रोकने के लिए Esc दबाएँ।",
   "On the pad, hold {button} to stop.": "रोकने के लिए गेमपैड पर {button} दबाकर रखें।",
   "Show cursor": "कर्सर दिखाएँ",
