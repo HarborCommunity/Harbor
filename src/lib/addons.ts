@@ -217,6 +217,7 @@ export function invalidateUserAddons(): void {
 
 if (typeof window !== "undefined") {
   window.addEventListener("harbor:addons-changed", invalidateUserAddons);
+  window.addEventListener("harbor:stremio-account-changed", invalidateUserAddons);
   // Every page asks anew for the next person.
   window.addEventListener("harbor:active-profile-changed", () => unanswered.clear());
 }

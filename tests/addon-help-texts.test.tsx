@@ -370,6 +370,8 @@ test("the desktop and Big Picture say the same of a search and lead to the addon
       assert.equal(buttons[0] === BROWSE, leads, `${headline}: ${buttons}`);
       assert.equal(buttons.includes(BROWSE), leads, `${headline}: ${buttons}`);
       assert.ok(buttons.some((b) => /source list|Browse sources/.test(b)));
+      const isFailure = view === AutoExhaustedModal && headline !== "No source starts by itself";
+      assert.equal(buttons.includes("Report a bug"), isFailure, `${headline}: ${buttons}`);
     }
   }
 });

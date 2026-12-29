@@ -170,26 +170,13 @@ export function recordNuvioAddons(
   recomputeOrigins(stremioList, list);
 }
 
-/**
- * Updates the origin tags map from active Stremio and Nuvio addon lists
- */
-export function recordAddonOrigins(
-  stremioUrls: string[],
-  nuvioUrls: string[],
-  stremioIds: string[] = [],
-  nuvioIds: string[] = [],
-): void {
-  const stremioList: AddonDescriptor[] = stremioUrls.map((url, i) => ({
-    url,
-    id: stremioIds[i],
-  }));
-  const nuvioList: AddonDescriptor[] = nuvioUrls.map((url, i) => ({
-    url,
-    id: nuvioIds[i],
-  }));
-  writeDescriptorList(STORAGE_KEY_STREMIO, stremioList);
-  writeDescriptorList(STORAGE_KEY_NUVIO, nuvioList);
-  recomputeOrigins(stremioList, nuvioList);
+/** Lets go of the noted Nuvio addons at these addresses, which can hold keys. */
+export function forgetNuvioOrigins(urls: string[]): void {
+  const noted = readDescriptorList(STORAGE_KEY_NUVIO);
+  const kept = noted.filter((addon) => !urls.includes(addon.url));
+  if (kept.length === noted.length) return;
+  writeDescriptorList(STORAGE_KEY_NUVIO, kept);
+  recomputeOrigins(readDescriptorList(STORAGE_KEY_STREMIO), kept);
 }
 
 /**

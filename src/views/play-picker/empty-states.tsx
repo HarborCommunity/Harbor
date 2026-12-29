@@ -119,11 +119,13 @@ export function FilteredOutState({
   rawCount,
   rejected,
   strictMode,
+  forceShowAll,
   onSearchWider,
 }: {
   rawCount: number;
   rejected: Rejection[];
   strictMode: boolean;
+  forceShowAll: boolean;
   onSearchWider: () => void;
 }) {
   const t = useT();
@@ -157,15 +159,14 @@ export function FilteredOutState({
             ))}
           </ul>
         )}
-        {strictMode && (
+        {strictMode || !forceShowAll ? (
           <button
             onClick={onSearchWider}
             className="mt-3 inline-flex h-12 items-center gap-2 rounded-full bg-ink px-7 text-[14px] font-semibold tracking-[0.04em] text-canvas shadow-[0_12px_36px_rgba(0,0,0,0.4)] transition-[transform,opacity] duration-200 hover:scale-[1.02] active:scale-[0.98]"
           >
-            {t("Search wider")}
+            {strictMode ? t("Search wider") : t("Show everything anyway")}
           </button>
-        )}
-        {!strictMode && (
+        ) : (
           <p className="text-[11px] font-semibold uppercase tracking-[0.32em] text-ink-subtle">
             {t("Wide search · still empty")}
           </p>
@@ -205,11 +206,13 @@ export function TheatresEmptyState({
         <h2 className="font-display text-[34px] font-medium leading-[1.05] tracking-tight text-ink">
           {meta.name}
         </h2>
-        <p className="max-w-md text-[14px] leading-relaxed text-ink-muted">
-          {t(
-            "No clean release has surfaced yet. This may be too new. Harbor's filters dropped everything that came back as wrong-movie noise.",
-          )}
-        </p>
+        {!showingAll && (
+          <p className="max-w-md text-[14px] leading-relaxed text-ink-muted">
+            {t(
+              "No clean release has surfaced yet. This may be too new. Harbor's filters dropped everything that came back as wrong-movie noise.",
+            )}
+          </p>
+        )}
         {onShowAll && !showingAll && (
           <button
             onClick={onShowAll}

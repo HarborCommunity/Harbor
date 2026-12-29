@@ -9,8 +9,8 @@ import { SettingRow } from "../kit";
 import { SButton } from "../ui";
 import nuvioIcon from "@/assets/nuvio.png";
 import { loadNuvioState } from "@/lib/nuvio/nuvio-client";
-import { pullAddonsFromNuvio } from "@/lib/nuvio/nuvio-sync";
-import { recordAddonOrigins } from "@/lib/nuvio/nuvio-addon-registry";
+import { fetchNuvioAddons, pullAddonsFromNuvio } from "@/lib/nuvio/nuvio-sync";
+import { recordStremioAddons } from "@/lib/nuvio/nuvio-addon-registry";
 import { useAuth, resolveEffectiveStremioAuthKey } from "@/lib/auth";
 import { useSettings } from "@/lib/settings";
 import { Layers, Network } from "lucide-react";
@@ -25,6 +25,7 @@ export function NuvioSyncedAddonsCard() {
   const [busy, setBusy] = useState(false);
   const [lastSynced, setLastSynced] = useState<number | null>(null);
   const { setView } = useView();
+  const { settings, update } = useSettings();
   const state = loadNuvioState();
   const isConnected = state.session != null;
 
@@ -43,13 +44,14 @@ export function NuvioSyncedAddonsCard() {
       setNuvioAddons(mapped);
       setLastSynced(Date.now());
 
-      // Update origin registry between Stremio and Nuvio
+      // Nuvio's list notes its own origins.
       const stremioKey = resolveEffectiveStremioAuthKey(authKey);
-      const stremioList = stremioKey ? await userAddons(stremioKey).catch(() => [] as Addon[]) : [];
-      recordAddonOrigins(
-        stremioList.map((a) => a.transportUrl),
-        nuvioItems.map((a) => a.url),
-      );
+      const [answer] = await Promise.all([
+        stremioKey ? userAddons(stremioKey).catch(() => null) : null,
+        fetchNuvioAddons(),
+      ]);
+      // Somebody else may be signed in by now, or nobody.
+      if (answer && resolveEffectiveStremioAuthKey() === stremioKey) recordStremioAddons(answer);
     } catch {
       setNuvioAddons(null);
     } finally {
@@ -74,7 +76,6 @@ export function NuvioSyncedAddonsCard() {
   const count = nuvioAddons?.length ?? null;
   const MAX_VISIBLE = 4;
 
-  const { settings, update } = useSettings();
   const addonMode = settings.nuvioAddonMode ?? "separate";
 
   const setMode = (mode: "separate" | "combined") => {

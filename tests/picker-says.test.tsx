@@ -220,3 +220,28 @@ test("that Harbor waits for an add-on is said only after a moment", async (t) =>
     },
   );
 });
+
+const buttons = () => [...document.querySelectorAll("button")].map((b) => b.textContent);
+const dropped = { streams: [], allCount: 0, rawCount: 3 };
+
+test("the button of an empty list says what it does", async () => {
+  const offers = (more: object) =>
+    shown(ladder({ ...dropped, result: result([]), ...more }), buttons);
+  assert.deepEqual(await offers({ strictMode: true }), ["Search wider"]);
+  assert.deepEqual(await offers({ strictMode: false }), ["Show everything anyway"]);
+  assert.deepEqual(await offers({ strictMode: false, forceShowAll: true }), []);
+});
+
+test("a film in cinemas is not said to be filtered once the filters are off", async () => {
+  const props = {
+    ...dropped,
+    meta: { ...FILM, type: "movie", releaseDate: new Date().toISOString() },
+    result: result([], {
+      rejected: rejected("cinema-window-1", "cinema-window-1", "cinema-window-1"),
+    }),
+  };
+  assert.match(await shown(ladder(props), words), /Not out yet.*filters dropped everything/s);
+  const all = await shown(ladder({ ...props, forceShowAll: true }), words);
+  assert.match(all, /Not out yet.*Filters off/s);
+  assert.doesNotMatch(all, /filters dropped/);
+});

@@ -48,7 +48,7 @@ import {
   type AddonUpdate,
 } from "@/lib/addon-store";
 import { eachLimit } from "@/lib/each-limit";
-import { recordNuvioAddons } from "./nuvio-addon-registry";
+import { forgetNuvioOrigins, recordNuvioAddons } from "./nuvio-addon-registry";
 import {
   cwDismissalCoversEvidence,
   dismissalAliases,
@@ -3209,7 +3209,9 @@ export function forgetGoneNuvioAddons(gone: NuvioAddonItem[], slot: number): voi
   if (gone.length === 0) return;
   const slots = [slot, ...loadNuvioState().profiles.map((p) => p.profile_index)];
   const kept = new Set(slots.flatMap((n) => readCachedNuvioAddons(n)).map((a) => a.url));
-  forgetNuvioManifests(gone.map((a) => a.url).filter((url) => !kept.has(url)));
+  const urls = gone.map((a) => a.url).filter((url) => !kept.has(url));
+  forgetNuvioManifests(urls);
+  forgetNuvioOrigins(urls);
 }
 
 /** Tells every list to reload. One still loading may hold old manifests, so nobody may share it. */

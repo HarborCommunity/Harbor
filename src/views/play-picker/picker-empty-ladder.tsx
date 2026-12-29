@@ -159,7 +159,8 @@ export function PickerEmptyLadder({
           <FilteredOutState
             rawCount={rawCount}
             rejected={rejected}
-            strictMode={strictMode || !forceShowAll}
+            strictMode={strictMode}
+            forceShowAll={forceShowAll}
             onSearchWider={onSearchWider}
           />
         )}

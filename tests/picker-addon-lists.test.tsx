@@ -5,7 +5,9 @@ import { useState } from "react";
 import {
   ACCOUNT,
   addon,
+  answersWith,
   hiccups,
+  holds,
   inNuvio,
   settled,
   signedIn,
@@ -32,7 +34,6 @@ const { changeOfNuvioSlots, clearNuvioSlot } = await import("@/lib/nuvio/nuvio-s
 const { useAddons } = await import("@/views/play-picker/use-addons");
 
 type Found = ReturnType<typeof useAddons>;
-type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 const settings = { ...DEFAULT, pluginsEnabled: false };
 const MISSING = { none: true, unread: false };
 const THERE = { none: false, unread: false };
@@ -47,12 +48,6 @@ const storeHere = (owner: string, ...list: object[]) =>
     `harbor.installed-addons.${owner}`,
     JSON.stringify(list.map((a, i) => ({ id: `stored-${i}`, installedAt: 1, ...a }))),
   );
-const answersWith = (own: (address: string, others: () => Promise<Response>) => unknown) => {
-  const others = globalThis.fetch as unknown as Fetch;
-  globalThis.fetch = (async (input: string, init?: RequestInit) =>
-    own(String(input), () => others(input, init))) as typeof fetch;
-};
-
 /** In Nuvio with these add-ons, of which `details` brings no streams. */
 function nuvio(held: string[], known: string[] = []) {
   const account = inNuvio(held, known);
@@ -65,20 +60,6 @@ const nuvioIsDown = () =>
   answersWith((address, others) =>
     address.includes("/rest/v1/addons?") ? hiccups["an answer 503"]() : others(),
   );
-
-/** Keeps the next answer from such an address back until the test lets it go, or lets it fail. */
-function holds(part: string) {
-  let tell: (fails: boolean) => void = () => {};
-  const told = new Promise<boolean>((done) => (tell = done));
-  let isFirst = true;
-  answersWith(async (address, others) => {
-    if (!address.includes(part) || !isFirst) return others();
-    isFirst = false;
-    if (await told) throw new TypeError("Failed to fetch");
-    return others();
-  });
-  return { letGo: () => tell(false), fail: () => tell(true) };
-}
 
 const until = async (done: () => boolean, what: string) => {
   for (let i = 0; i < 600 && !done(); i++)
@@ -443,4 +424,19 @@ test("the list of an account that answers late still reaches the picker", async 
   await act(() => cachedUserAddons("made-up"));
   await picker.has("streams");
   assert.deepEqual(picker.knows(), THERE);
+});
+
+test("the addresses of a Nuvio profile's add-ons go with its place", async () => {
+  clearCachedNuvioAddons();
+  nuvio(["streams"]);
+  recordStremioAddons([]);
+  recordNuvioAddons([]);
+  await fetchNuvioAddons();
+  assert.equal(resolveAddonOrigin(url("streams")), "nuvio");
+  clearNuvioSlot(1);
+  assert.equal(resolveAddonOrigin(url("streams")), "custom");
+  const kept = Object.keys(localStorage).filter((name) =>
+    localStorage.getItem(name)!.includes("streams.example"),
+  );
+  assert.deepEqual(kept, []);
 });
