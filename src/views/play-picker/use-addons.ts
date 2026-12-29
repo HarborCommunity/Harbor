@@ -14,6 +14,7 @@ import { recordStremioAddons, recordNuvioAddons } from "@/lib/nuvio/nuvio-addon-
 import { applyOrderToItems, loadDisplayOrder } from "@/lib/addons-store/reorder";
 import type { useSettings } from "@/lib/settings";
 import {
+  addonLogLabel,
   isRetiredTorboxAddon,
   isStatusOnlyAddon,
   isStremioLocalAddon,
@@ -201,7 +202,7 @@ export function useAddons(
         );
       }
       console.info(
-        `[picker] final addon list (${list.length}): ${list.map((a) => a.manifest.name).join(", ")}`,
+        `[picker] final addon list (${list.length}): ${list.map(addonLogLabel).join(", ")}`,
       );
       const noStreamAddon = noneStreams && installedStreamPluginsSync().length === 0;
       setKnown({ owner, addons: list, noStreamAddon, unreadAddons });

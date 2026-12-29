@@ -22,6 +22,14 @@ export function detectAddonFamily(addon: Pick<Addon, "manifest" | "transportUrl"
   return "other";
 }
 
+/** An addon in the log, which goes into support bundles: its place and kind, as a name can be private. */
+export function addonLogLabel(
+  addon: Pick<Addon, "manifest" | "transportUrl">,
+  index: number,
+): string {
+  return `#${index + 1} ${detectAddonFamily(addon)}`;
+}
+
 export function isAddonRanked(addon: Pick<Addon, "manifest" | "transportUrl">): boolean {
   const fam = detectAddonFamily(addon);
   return fam === "aiostreams";

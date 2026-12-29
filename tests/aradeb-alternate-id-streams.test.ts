@@ -47,6 +47,7 @@ function harness(successfulScheme: "tmdb" | "imdb") {
     "@/lib/fetch-fallback-policy": { isHarborFetchPolicyError: () => false },
     "@/lib/local-network": { isLocalNetworkUrl: () => false },
     "./addon-detect": {
+      addonLogLabel: () => "#1 other",
       detectAddonFamily: () => "other",
       isAddonRanked: () => false,
       isRetiredTorboxAddon: () => false,
