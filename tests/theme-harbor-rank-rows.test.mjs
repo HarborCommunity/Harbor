@@ -155,6 +155,7 @@ function serviceView(file = "src/views/service.tsx", bucket) {
         },
       ],
     },
+    "@/components/nothing-came": { NothingCame: "nothing-came" },
     "@/lib/providers/use-service-catalog": {
       useServiceCatalog: () => ({ bucket, metas: [], loading: false, loadMore: empty }),
     },

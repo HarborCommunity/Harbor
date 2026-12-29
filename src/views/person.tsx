@@ -95,11 +95,13 @@ export function PersonView({ personId }: { personId: number }) {
     setPerson(null);
     setLoading(!!settings.tmdbKey);
     if (!settings.tmdbKey) return;
-    tmdbPerson(settings.tmdbKey, personId).then((p) => {
-      if (cancelled) return;
-      setPerson(p);
-      setLoading(false);
-    });
+    tmdbPerson(settings.tmdbKey, personId)
+      .catch(() => null)
+      .then((p) => {
+        if (cancelled) return;
+        setPerson(p);
+        setLoading(false);
+      });
     return () => {
       cancelled = true;
     };

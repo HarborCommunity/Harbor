@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, SlidersHorizontal } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { chosen } from "@/lib/chosen";
 import { BackToTop } from "@/components/back-to-top";
+import { NothingCame } from "@/components/nothing-came";
 import { PickCard } from "@/components/pick-card";
 import { Row, usePosterRow } from "@/components/row";
 import { ServiceLogo } from "@/components/service-logo";
@@ -25,7 +26,13 @@ export function ServiceView({ service }: { service: StreamingService }) {
   const [category, setCategory] = useState<Category>(CATEGORIES[0]);
   const scrollRef = useRef<HTMLElement>(null);
   useScrollMemory(`service:${service}`, scrollRef);
-  const { bucket, metas: merged, loading, loadMore } = useServiceCatalog(service, category);
+  const catalog = useServiceCatalog(service, category);
+  const { bucket, metas: merged, loading, loadMore } = catalog;
+  const nothing = catalog.hasFailed ? (
+    <NothingCame title={t("Could not load results")} onRetry={catalog.retry} />
+  ) : (
+    <EmptyState hasKey={!!settings.tmdbKey} />
+  );
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -88,7 +95,7 @@ export function ServiceView({ service }: { service: StreamingService }) {
         {!loading && category.id === "all" && (
           <div className="flex flex-col gap-12">
             {bucket.movies.length === 0 && bucket.series.length === 0 ? (
-              <EmptyState hasKey={!!settings.tmdbKey} />
+              nothing
             ) : (
               <>
                 {bucket.movies.length >= 10 ? (
@@ -182,7 +189,7 @@ export function ServiceView({ service }: { service: StreamingService }) {
                 ))}
               </div>
             ) : (
-              <EmptyState hasKey={!!settings.tmdbKey} />
+              nothing
             )}
           </>
         )}
