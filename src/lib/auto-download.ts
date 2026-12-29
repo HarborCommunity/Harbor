@@ -7,6 +7,9 @@ export type AutoDlStop =
   | { kind: "seasonEnd" }
   | { kind: "count"; value: number; from?: number };
 
+/** A download that was started for a series and has not ended well yet. */
+export type AutoDlStarted = { downloadId: string; key: string; label: string; failed?: boolean };
+
 export type AutoDlSeries = {
   id: string;
   title: string;
@@ -20,6 +23,7 @@ export type AutoDlSeries = {
   lastGrabbed: string | null;
   grabbedCount: number;
   grabbedKeys: string[];
+  started: AutoDlStarted[];
   nextAirDate: number | null;
   /** The last air date a check has passed. */
   airedAt: number | null;
@@ -53,6 +57,9 @@ function normalize(e: Partial<AutoDlSeries> & { id: string }): AutoDlSeries {
     grabbedCount: typeof e.grabbedCount === "number" ? e.grabbedCount : 0,
     grabbedKeys: Array.isArray(e.grabbedKeys)
       ? e.grabbedKeys.filter((k) => typeof k === "string")
+      : [],
+    started: Array.isArray(e.started)
+      ? e.started.filter((s) => s && typeof s.downloadId === "string" && typeof s.key === "string")
       : [],
     nextAirDate: typeof e.nextAirDate === "number" ? e.nextAirDate : null,
     airedAt: typeof e.airedAt === "number" ? e.airedAt : null,
@@ -104,6 +111,7 @@ export function addAutoDownload(meta: Meta): AutoDlSeries {
     lastGrabbed: null,
     grabbedCount: 0,
     grabbedKeys: [],
+    started: [],
     nextAirDate: null,
     airedAt: null,
     waiting: false,
@@ -114,7 +122,12 @@ export function addAutoDownload(meta: Meta): AutoDlSeries {
   return entry;
 }
 
-export function recordGrab(id: string, key: string, grabbedLabel: string): void {
+export function recordGrab(
+  id: string,
+  key: string,
+  grabbedLabel: string,
+  downloadId: string,
+): void {
   const next = items.map((i) => {
     if (i.id !== id || i.grabbedKeys.includes(key)) return i;
     return {
@@ -122,9 +135,53 @@ export function recordGrab(id: string, key: string, grabbedLabel: string): void 
       grabbedKeys: [...i.grabbedKeys, key],
       grabbedCount: i.grabbedCount + 1,
       lastGrabbed: grabbedLabel,
+      started: [
+        ...i.started.filter((s) => s.key !== key),
+        { downloadId, key, label: grabbedLabel },
+      ],
     };
   });
   persist(next);
+}
+
+/**
+ * An episode counts from the moment its download starts, and no longer when that download breaks
+ * off, so the next check tries it again. Canceling or deleting a download is a decision and stays.
+ */
+export function settleGrabs(downloads: Array<{ id: string; status: string }>): void {
+  if (!items.some((i) => i.started.length > 0)) return;
+  const status = new Map(downloads.map((d) => [d.id, d.status]));
+  const next = items.map((i) => {
+    let entry = i;
+    for (const s of i.started) {
+      const now = status.get(s.downloadId);
+      const failed = now === "error" || now === "interrupted";
+      if (now === "downloading" || now === "paused" || (failed && s.failed)) continue;
+      const others = entry.started.filter((o) => o !== s);
+      if (failed) {
+        entry = {
+          ...entry,
+          started: [...others, { ...s, failed }],
+          grabbedKeys: entry.grabbedKeys.filter((k) => k !== s.key),
+          grabbedCount: Math.max(0, entry.grabbedCount - 1),
+          lastGrabbed: entry.lastGrabbed === s.label ? null : entry.lastGrabbed,
+          waiting: true,
+          lastError: "download failed",
+        };
+      } else if (now && s.failed) {
+        // Somebody pressed Retry in the list of downloads.
+        entry = {
+          ...entry,
+          started: others,
+          grabbedKeys: [...entry.grabbedKeys, s.key],
+          grabbedCount: entry.grabbedCount + 1,
+          lastGrabbed: s.label,
+        };
+      } else entry = { ...entry, started: others };
+    }
+    return entry;
+  });
+  if (next.some((entry, at) => entry !== items[at])) persist(next);
 }
 
 export function removeAutoDownload(id: string): void {

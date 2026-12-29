@@ -1,6 +1,7 @@
 import "./_localstorage-stub.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
+import * as autoDownload from "../src/lib/auto-download.ts";
 import type { AutoDlSeries } from "../src/lib/auto-download.ts";
 import {
   AFTER_AIR_MS,
@@ -39,6 +40,7 @@ function series(patch: Partial<AutoDlSeries> = {}): AutoDlSeries {
     lastGrabbed: null,
     grabbedCount: 0,
     grabbedKeys: [],
+    started: [],
     nextAirDate: null,
     airedAt: null,
     waiting: false,
@@ -149,6 +151,7 @@ function runner(
   shows: Record<string, Show> = {},
   background = false,
   stillSending: () => Promise<void> = async () => {},
+  real?: typeof autoDownload,
 ) {
   t.mock.timers.enable({ apis: ["Date", "setTimeout", "setInterval"], now: NOW });
   const nav = { onLine: true };
@@ -161,8 +164,15 @@ function runner(
     removeEventListener: (name: string) => delete events[name],
   };
   const downloads: { failing: boolean } = { failing: false };
+  const store = { items: [] as any[], changed: () => {} };
+  const setStatus = (status: string) => {
+    store.items = store.items.map((item, at) =>
+      at === store.items.length - 1 ? { ...item, status } : item,
+    );
+    store.changed();
+  };
   const episodes = loadSource("src/lib/auto-download/episodes.ts", {
-    "@/lib/download/downloads-store": { activeDownloadFor: () => null },
+    "@/lib/download/downloads-store": { downloadsSnapshot: () => store.items },
   });
   const patch = (id: string, change: Partial<AutoDlSeries>) => {
     list = list.map((s) => (s.id === id ? { ...s, ...change } : s));
@@ -171,8 +181,9 @@ function runner(
     "src/lib/auto-download/runner.ts",
     "useAutoDownloadRunner",
     {
-      "@/lib/auto-download": {
+      "@/lib/auto-download": real ?? {
         autoDlList: () => list,
+        settleGrabs: () => {},
         isAutoDownloaded: () => true,
         subscribeAutoDownload: () => () => {},
         recordGrab: (id: string, key: string) => {
@@ -191,9 +202,22 @@ function runner(
         },
       },
       "@/lib/download/downloads-store": {
-        enqueueDownload: async () => {
+        enqueueDownload: async (args: any) => {
           if (downloads.failing) throw new Error("disk full");
+          const id = `download-${store.items.length + 1}`;
+          const at = { metaId: args.meta.id, season: 1, episode: args.episode.episode };
+          store.items = [...store.items, { id, ...at, status: "downloading" }];
+          return id;
         },
+        removeDownload: async (id: string) => {
+          calls.push(`removed ${id}`);
+          store.items = store.items.map((item) => (item.id === id ? { ...item, id: "" } : item));
+        },
+        downloadsSnapshot: () => store.items.filter((item) => item.id),
+        subscribeDownloads: (fn: () => void) => ((store.changed = fn), () => {}),
+      },
+      "@/lib/keep-awake": {
+        keepAwake: () => (calls.push("awake"), () => void calls.push("asleep")),
       },
       "@/lib/meta-resource": { resolveMeta: async () => null },
       "@/lib/providers/tmdb/tmdb-imdb-resolve": {},
@@ -236,7 +260,8 @@ function runner(
       await flushPromises();
     }
   };
-  return { harness, checks, saved, calls, downloads, events, nav, pass, list: () => list };
+  const change = { setStatus, items: () => store.items.filter((item) => item.id) };
+  return { harness, checks, saved, calls, downloads, events, nav, pass, change, list: () => list };
 }
 
 const hoursAfter = (air: number, at: number) => Math.floor((at - air) / HOUR);
@@ -339,6 +364,10 @@ test("a Harbor that was started unseen checks at once, saves the next time and c
   await run.pass(1000);
   assert.equal(run.checks.length, 1);
   assert.deepEqual(run.calls.slice(-2), [`due ${NOW + WATCH_INTERVAL_MS}`, "done"]);
+  assert.deepEqual(
+    run.calls.filter((call) => /awake|asleep/.test(call)),
+    ["awake", "asleep"],
+  );
   run.harness.unmount();
 });
 
@@ -387,4 +416,57 @@ test("a hidden Harbor sends its last notification before it closes, but does not
   for (let i = 0; i < 40; i += 1) await stuck.pass(1000);
   assert.ok(stuck.calls.includes("done"));
   stuck.harness.unmount();
+});
+
+/** The real list of series, with one episode that airs in an hour. */
+function realList(t: any) {
+  const air = NOW + HOUR;
+  for (const entry of autoDownload.autoDlList()) autoDownload.removeAutoDownload(entry.id);
+  autoDownload.addAutoDownload({ id: "tt1", type: "series", name: "Fixture" });
+  autoDownload.updateAutoDownload("tt1", { addedAt: 0, lastCheckedAt: NOW });
+  const shows = { tt1: { videos: [video(1, air), video(2, air + 7 * DAY)] } };
+  const run = runner(t, [], shows, false, undefined, autoDownload);
+  return { run, entry: () => autoDownload.autoDlList()[0] };
+}
+
+for (const status of ["error", "interrupted"]) {
+  test(`a download that started and then ended as ${status} is tried again`, async (t) => {
+    const { run, entry } = realList(t);
+    await run.pass(HOUR + 2 * AFTER_AIR_MS);
+    assert.equal(entry().grabbedCount, 1);
+    assert.equal(entry().waiting, false);
+    run.change.setStatus(status);
+    assert.deepEqual([entry().grabbedCount, entry().waiting, entry().lastGrabbed], [0, true, null]);
+    await run.pass(HOUR + AFTER_AIR_MS);
+    assert.ok(run.calls.includes("removed download-1"));
+    assert.deepEqual(
+      run.change.items().map((item) => item.id),
+      ["download-2"],
+    );
+    run.change.setStatus("done");
+    assert.deepEqual([entry().grabbedCount, entry().waiting], [1, false]);
+    assert.deepEqual(entry().started, []);
+    run.harness.unmount();
+  });
+}
+
+test("a canceled download is not tried again, one that was retried by hand counts", async (t) => {
+  const { run, entry } = realList(t);
+  await run.pass(HOUR + 2 * AFTER_AIR_MS);
+  run.change.setStatus("canceled");
+  await run.pass(2 * HOUR);
+  assert.equal(entry().grabbedCount, 1);
+  assert.equal(run.change.items().length, 1);
+  run.harness.unmount();
+  t.mock.timers.reset();
+
+  const again = realList(t);
+  await again.run.pass(HOUR + 2 * AFTER_AIR_MS);
+  again.run.change.setStatus("error");
+  again.run.change.setStatus("downloading");
+  await again.run.pass(2 * HOUR);
+  assert.equal(again.run.change.items().length, 1);
+  again.run.change.setStatus("done");
+  assert.equal(again.entry().grabbedCount, 1);
+  again.run.harness.unmount();
 });

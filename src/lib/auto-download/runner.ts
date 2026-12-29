@@ -3,12 +3,19 @@ import {
   autoDlList,
   isAutoDownloaded,
   recordGrab,
+  settleGrabs,
   subscribeAutoDownload,
   updateAutoDownload,
   type AutoDlSeries,
 } from "@/lib/auto-download";
 import { meta as fetchMeta, narrowMediaType, type Meta } from "@/lib/cinemeta";
-import { enqueueDownload } from "@/lib/download/downloads-store";
+import {
+  downloadsSnapshot,
+  enqueueDownload,
+  removeDownload,
+  subscribeDownloads,
+} from "@/lib/download/downloads-store";
+import { keepAwake } from "@/lib/keep-awake";
 import { resolveMeta } from "@/lib/meta-resource";
 import { tmdbImdbId } from "@/lib/providers/tmdb/tmdb-imdb-resolve";
 import { closingWorkDone } from "./closing-work";
@@ -74,6 +81,22 @@ export function useIsRunning(): boolean {
     () => running,
     () => running,
   );
+}
+
+function settleDownloads(): void {
+  try {
+    settleGrabs(downloadsSnapshot());
+  } catch {
+    // The list could not be saved. The next change of a download tries again.
+  }
+}
+
+/** What is left of an earlier try would keep the file name, and one more row for each try. */
+async function clearFailedTry(id: string, key: string): Promise<void> {
+  const failed = autoDlList()
+    .find((s) => s.id === id)
+    ?.started.find((s) => s.key === key && s.failed);
+  if (failed) await removeDownload(failed.downloadId).catch(() => {});
 }
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
@@ -160,9 +183,8 @@ async function processSeries(
   updateAutoDownload(series.id, { waiting: eps.length > 0 });
   if (eps.length === 0) return;
 
-  let attempted = 0;
+  const attempted: string[] = [];
   let found = 0;
-  let saved = 0;
   await Promise.all(
     eps.map((ep) =>
       limit(async () => {
@@ -171,7 +193,7 @@ async function processSeries(
         if (!current || limitReached(current)) return;
         const key = grabKey(series.id, ep.season, ep.episode);
         if (grabbed.has(key) || claimedKeys.has(key)) return;
-        attempted += 1;
+        attempted.push(key);
         const hit = await resolveBestDownload(m, ep, {
           allowP2p: current.allowP2p,
           maxHeight: current.maxHeight,
@@ -186,7 +208,8 @@ async function processSeries(
         grabbed.add(key);
         claimedKeys.add(key);
         try {
-          await withTimeout(
+          await clearFailedTry(series.id, key);
+          const downloadId = await withTimeout(
             enqueueDownload({
               meta: m,
               episode: ep,
@@ -196,8 +219,8 @@ async function processSeries(
             }),
             ENQUEUE_TIMEOUT_MS,
           );
-          recordGrab(series.id, key, `S${ep.season}E${ep.episode}`);
-          saved += 1;
+          recordGrab(series.id, key, `S${ep.season}E${ep.episode}`, downloadId);
+          settleDownloads();
         } catch {
           grabbed.delete(key);
         } finally {
@@ -207,9 +230,10 @@ async function processSeries(
     ),
   );
   if (signal.aborted || gen !== runGen) return;
+  const kept = autoDlList().find((s) => s.id === series.id)?.grabbedKeys ?? [];
   updateAutoDownload(series.id, {
-    waiting: saved < attempted,
-    ...(attempted > 0 && found === 0 ? { lastError: "no sources found" } : {}),
+    waiting: attempted.some((key) => !kept.includes(key)),
+    ...(attempted.length > 0 && found === 0 ? { lastError: "no sources found" } : {}),
   });
 }
 
@@ -287,6 +311,8 @@ async function runInBackground(): Promise<void> {
   if (!(await watchStatus()).background) return;
   const giveUpAt = Date.now() + NETWORK_WAIT_MS;
   while (navigator.onLine === false && Date.now() < giveUpAt) await delay(1000);
+  // Nobody moves the mouse, and a computer that falls asleep cuts the download off.
+  const release = keepAwake();
   await runAutoDownloadCheck();
   // The timer may have started a check of its own: first here, or during a long download.
   do {
@@ -294,6 +320,8 @@ async function runInBackground(): Promise<void> {
     await downloadsSettled();
     await Promise.race([closingWorkDone(), delay(CLOSING_WORK_MS)]);
   } while (running);
+  release();
+  settleDownloads();
   await publishWatchDue(nextWatchAt(autoDlList(), Date.now()));
   await closeBackgroundRun();
 }
@@ -317,6 +345,9 @@ export function useAutoDownloadRunner(): void {
       if (now < due || navigator.onLine === false) return;
       void runAutoDownloadCheck(lastRunAt == null ? undefined : dueSeries(autoDlList(), now));
     };
+    // Downloads that were cut off when Harbor closed.
+    settleDownloads();
+    const stopSettling = subscribeDownloads(settleDownloads);
     tick();
     void runInBackground();
     const timer = window.setInterval(tick, TICK_MS);
@@ -326,6 +357,7 @@ export function useAutoDownloadRunner(): void {
     return () => {
       window.clearInterval(timer);
       unsubscribe();
+      stopSettling();
       window.removeEventListener("online", tick);
       document.removeEventListener("visibilitychange", tick);
       nextRunAt = null;

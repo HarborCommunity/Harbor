@@ -151,6 +151,8 @@ import { RemindersRunner } from "@/lib/reminders-runner";
 import { GameDownloadNotificationsRunner } from "@/lib/games/download-notifications-runner";
 import { GameSourceAlertsRunner } from "@/lib/games/source-alerts-runner";
 import { MangaTrackingRunner } from "@/lib/manga-tracking";
+import { afterFirstPaint } from "@/lib/after-first-paint";
+import { useHiddenRun } from "@/lib/auto-download/watch";
 import { RemoteHostMount } from "@/lib/remote/host-mount";
 import { RemoteOpenBridge } from "@/lib/remote/remote-open-bridge";
 import { PlayOnModal } from "@/components/play-on-modal";
@@ -602,21 +604,22 @@ function clampUiScale(scale: number): number {
 function AfterFirstPaint({ children, delayMs = 0 }: { children: ReactNode; delayMs?: number }) {
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    let second = 0;
     let timer = 0;
-    const first = requestAnimationFrame(() => {
-      second = requestAnimationFrame(() => {
-        if (delayMs > 0) timer = window.setTimeout(() => setReady(true), delayMs);
-        else setReady(true);
-      });
+    const cancel = afterFirstPaint(() => {
+      if (delayMs > 0) timer = window.setTimeout(() => setReady(true), delayMs);
+      else setReady(true);
     });
     return () => {
-      cancelAnimationFrame(first);
-      cancelAnimationFrame(second);
+      cancel();
       window.clearTimeout(timer);
     };
   }, [delayMs]);
   return ready ? <>{children}</> : null;
+}
+
+/** Nobody is in the room yet, so this computer must not show up as a device to play on. */
+function OnceOpened({ children }: { children: ReactNode }) {
+  return useHiddenRun() ? null : <>{children}</>;
 }
 
 function useIdleEvict(active: boolean, pin = false, keepInactive = true, stacked = false): boolean {
@@ -762,8 +765,10 @@ export function App({ onReady }: { onReady?: () => void }) {
                                                       <SessionRefreshRunner />
                                                       <AddonListRepairRunner />
                                                       <NuvioSyncLoopRunner />
-                                                      <DeviceRoot />
-                                                      <RemoteHostMount />
+                                                      <OnceOpened>
+                                                        <DeviceRoot />
+                                                        <RemoteHostMount />
+                                                      </OnceOpened>
                                                       <RemoteOpenBridge />
                                                     </AfterFirstPaint>
                                                     <AfterFirstPaint delayMs={1500}>

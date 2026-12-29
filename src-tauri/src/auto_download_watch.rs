@@ -98,7 +98,10 @@ fn start_at(state: WatchState, watching_since_ms: u64) -> Option<u64> {
     if !state.enabled {
         return None;
     }
-    let after_last = state.last_start_ms.map_or(0, |last| last + RETRY_AFTER_MS);
+    // The last start is always before this watch. A later time comes from a clock that was wrong.
+    let after_last = state
+        .last_start_ms
+        .map_or(0, |last| last.min(watching_since_ms) + RETRY_AFTER_MS);
     Some(
         state
             .due_ms?
@@ -145,17 +148,18 @@ fn watch(dir: &Path) {
     let Some(_watching) = take_lock(dir, WATCHER_LOCK) else {
         return;
     };
-    let since = now_ms();
+    let mut since = now_ms();
     loop {
         // The Harbor that is closing right now may still hold its lock on the first look.
         std::thread::sleep(POLL);
         if take_lock(dir, HARBOR_LOCK).is_none() {
             return;
         }
+        let now = now_ms();
+        since = since.min(now);
         let Some(at) = start_at(read_state(dir), since) else {
             return;
         };
-        let now = now_ms();
         if now < at {
             continue;
         }
@@ -226,6 +230,7 @@ fn still_hidden(app: &AppHandle) -> bool {
 /// Watches a hidden Harbor: notices when its window is shown, and ends it when its page never comes
 /// up. Showing a window sends no event of its own, and it does not always get the focus.
 pub fn guard_background(app: &AppHandle) {
+    std::thread::spawn(renew_autostart);
     if !in_background() {
         return;
     }
@@ -290,6 +295,22 @@ fn autostart() -> Result<auto_launch::AutoLaunch, String> {
 /// Also false when the user switched it off in the Task Manager.
 fn autostart_enabled() -> bool {
     autostart().is_ok_and(|entry| entry.is_enabled().unwrap_or(false))
+}
+
+/// The login entry names the file it was switched on with. An AppImage may have moved or have a
+/// new name since. An entry that the user switched off stays off.
+fn renew_autostart() {
+    let on = DATA_DIR.get().is_some_and(|dir| read_state(dir).enabled);
+    if cfg!(debug_assertions) || !on || !supported() {
+        return;
+    }
+    if let Ok(entry) = autostart() {
+        if entry.is_enabled().unwrap_or(false) {
+            if let Err(error) = entry.enable() {
+                eprintln!("[harbor::auto-download] login entry not renewed: {error}");
+            }
+        }
+    }
 }
 
 fn app_dir() -> Result<&'static PathBuf, String> {
@@ -390,7 +411,16 @@ mod tests {
             last_start_ms: Some(4_900_000),
             ..ON
         };
-        assert_eq!(start_at(tried, 0), Some(4_900_000 + RETRY_AFTER_MS));
+        assert_eq!(start_at(tried, 4_950_000), Some(4_900_000 + RETRY_AFTER_MS));
+    }
+
+    #[test]
+    fn a_last_start_in_the_future_delays_by_an_hour_at_most() {
+        let wrong = WatchState {
+            last_start_ms: Some(900_000_000),
+            ..ON
+        };
+        assert_eq!(start_at(wrong, 6_000_000), Some(6_000_000 + RETRY_AFTER_MS));
     }
 
     #[test]
