@@ -3,6 +3,7 @@ import { Bell, BellOff, Check, Download, LoaderCircle } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Meta } from "@/lib/cinemeta";
 import type { PlayEpisode, PlayerStreamRef } from "@/lib/view";
+import { opensPage } from "@/lib/streams/opens-page";
 import type { ScoredStream } from "@/lib/streams/types";
 import { ownStreamsFirst } from "@/lib/streams/stand-ins";
 import { onlyNameKnown } from "@/lib/streams/title-imdb-lookup";
@@ -247,7 +248,7 @@ export function PreDownloadNextEpisode({
         setPhase("queued");
         return;
       }
-      if (!stream.url && stream.externalUrl) {
+      if (opensPage(stream)) {
         fail(t("The next-episode source is not downloadable."));
         return;
       }

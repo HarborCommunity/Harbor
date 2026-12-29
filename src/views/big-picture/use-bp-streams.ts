@@ -254,7 +254,7 @@ export function useBpStreams(params: { meta: Meta; episode?: PlayEpisode }): BpS
     addonLogoFor,
   });
 
-  // A guessed id could offer the file or the server copy of another title.
+  // A guessed id could offer the file of another title.
   const knownImdbId = resolvedImdb.verified ? resolvedImdb.id : null;
   const localFiles = useMemo(() => {
     const m = meta.id.match(/^tmdb:(?:movie|tv):(\d+)$/);
@@ -278,7 +278,7 @@ export function useBpStreams(params: { meta: Meta; episode?: PlayEpisode }): BpS
     const match = meta.id.match(/^tmdb:(?:movie|tv):(\d+)$/);
     const identity = {
       tmdbId: match ? Number(match[1]) : undefined,
-      imdbId: knownImdbId ?? (meta.id.startsWith("tt") ? meta.id : undefined),
+      imdbId: resolvedImdb.id ?? (meta.id.startsWith("tt") ? meta.id : undefined),
     };
     void mediaServerItems().then((indexed) => {
       if (cancelled) return;
@@ -300,7 +300,7 @@ export function useBpStreams(params: { meta: Meta; episode?: PlayEpisode }): BpS
     return () => {
       cancelled = true;
     };
-  }, [meta.id, knownImdbId, episode?.season, episode?.episode]);
+  }, [meta.id, resolvedImdb.id, episode?.season, episode?.episode]);
 
   const pendingAddonCount = useMemo(() => {
     if (!addons || !streamIds || pipelineDone) return 0;

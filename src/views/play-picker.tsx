@@ -99,7 +99,20 @@ import { useActiveKid } from "@/lib/profiles";
 import { expandOriginalAudioLang } from "@/lib/player/audio-language";
 import { useAutoCandidates } from "./play-picker/use-auto-candidates";
 import { useAutoFire } from "./play-picker/use-auto-fire";
+import { homeServerAutoPreference, homeServerPlayFailure } from "./play-picker/home-server-auto";
 import { useRoomInvite } from "./play-picker/use-room-invite";
+import { useHomeServerCopies } from "./play-picker/use-home-server-copies";
+import { HomeServerStreamList } from "./play-picker/home-server-stream-card";
+import { useMediaServerHealth } from "@/hooks/use-media-server-health";
+import { getMediaServerHealthSnapshot } from "@/lib/media-server/health";
+import {
+  connectionStillCurrent,
+  createHomeServerSrcForCopy,
+} from "@/lib/media-server/playback-target";
+import { decideHomeServerAuto } from "@/lib/media-server/playback-policy";
+import { autoEligibleServerCopies } from "@/lib/media-server/selectors";
+import { subscribeMediaServerConnections } from "@/lib/media-server/connections";
+import type { MediaServerConnection, PlayableCopy } from "@/lib/media-server/types";
 import { useAddons } from "./play-picker/use-addons";
 import { useAnimeAltTitles } from "./play-picker/use-anime-alt-titles";
 import { useImdbId } from "./play-picker/use-imdb-id";
@@ -157,6 +170,7 @@ export function PlayPicker({
   remote,
   continuation,
   startPositionMs,
+  excludeMediaServerConnections,
   playerActive,
 }: {
   meta: Meta;
@@ -170,6 +184,7 @@ export function PlayPicker({
   remote?: import("@/lib/view").RemotePick;
   continuation?: import("@/lib/playback-history").PlaybackContinuation;
   startPositionMs?: number;
+  excludeMediaServerConnections?: string[];
   playerActive?: boolean;
 }) {
   const t = useT();
@@ -255,6 +270,53 @@ export function PlayPicker({
   const diskEntries = useMemo(
     () => (downloadEntry ? [downloadEntry, ...localMatches] : localMatches),
     [downloadEntry, localMatches],
+  );
+  const homeServersEnabled = !isDownload && !inSession;
+  // A server that failed during this picker's automatic selection is skipped
+  // until the target changes, so online fallback or another copy can run.
+  const [failedHomeServerIds, setFailedHomeServerIds] = useState<string[]>([]);
+  const excludedServerIds = useMemo(
+    () => [...new Set([...(excludeMediaServerConnections ?? []), ...failedHomeServerIds])],
+    [excludeMediaServerConnections, failedHomeServerIds],
+  );
+  const homeServerState = useHomeServerCopies({
+    metaId: meta.id,
+    imdbId,
+    episode: episode
+      ? {
+          season: episode.season,
+          episode: episode.episode,
+          imdbSeason: episode.imdbSeason,
+          imdbEpisode: episode.imdbEpisode,
+        }
+      : null,
+    series:
+      meta.type === "series" ||
+      meta.type === "anime" ||
+      /^(kitsu|mal|anilist|anidb):/.test(meta.id),
+    enabled: homeServersEnabled,
+    excludeConnectionIds: excludedServerIds,
+  });
+  const autoHomeServerCopies = useMemo(
+    () =>
+      autoEligibleServerCopies(
+        homeServerState.copies,
+        homeServerState.items,
+        meta.id,
+        imdbId,
+        resolvedImdb.verified,
+      ),
+    [homeServerState.copies, homeServerState.items, meta.id, imdbId, resolvedImdb.verified],
+  );
+  const homeServerRelevantConnections = useMemo(() => {
+    const ids = new Set(homeServerState.copies.map((copy) => copy.connectionId));
+    return homeServerState.connections.filter((connection) => ids.has(connection.id));
+  }, [homeServerState.connections, homeServerState.copies]);
+  // Wait only for servers that hold a copy: an unreachable server without one
+  // must not delay playback or health decisions.
+  const homeServerHealth = useMediaServerHealth(homeServerRelevantConnections);
+  const homeServerHealthReady = homeServerRelevantConnections.every(
+    (connection) => (homeServerHealth[connection.id] ?? "checking") !== "checking",
   );
   const [seasonLogo, setSeasonLogo] = useState<string | undefined>(() =>
     peekCachedLogo(settings.tmdbKey, meta, { preferOwn: true }),
@@ -820,6 +882,259 @@ export function PlayPicker({
     ],
   );
 
+  const autoTargetKey = JSON.stringify([
+    meta.id,
+    episode?.season ?? "",
+    episode?.episode ?? "",
+    episode?.videoId ?? "",
+    episode?.sourceMetaId ?? "",
+  ]);
+  const homeServerScopeKey = JSON.stringify([
+    meta.id,
+    episode?.season ?? "",
+    episode?.episode ?? "",
+    attempt ?? 0,
+    settings.playbackSourcePreference,
+    settings.preferredMediaServerId ?? "",
+  ]);
+  const homeServerIdentityReady =
+    resolvedImdb.settled ||
+    meta.id.startsWith("tt") ||
+    (homeServerState.loaded && homeServerState.copies.length > 0);
+  const homeServerAutoActive =
+    autoActive &&
+    autoPlay === true &&
+    !isDownload &&
+    !inSession &&
+    !hostSourceForMedia &&
+    !roomGuestPick &&
+    !wasInvitedTo(inviteKey) &&
+    !continuation &&
+    settings.playbackSourcePreference === "home-server" &&
+    (attempt ?? 0) === 0;
+  const [homeServerSettledKey, setHomeServerSettledKey] = useState<string | null>(null);
+  const [homeServerHealthWaitKey, setHomeServerHealthWaitKey] = useState<string | null>(null);
+  const [homeServerIdentityWaitKey, setHomeServerIdentityWaitKey] = useState<string | null>(null);
+  const [serverPlayKey, setServerPlayKey] = useState<string | null>(null);
+  const serverPlayGenerationRef = useRef(0);
+  const homeServerScopeKeyRef = useRef(homeServerScopeKey);
+  homeServerScopeKeyRef.current = homeServerScopeKey;
+  const serverResetScopeRef = useRef<string | null>(null);
+  const serverPlayInFlightRef = useRef(false);
+  const serverPlayConnectionRef = useRef<MediaServerConnection | null>(null);
+  const mountedRef = useRef(true);
+  const homeServerAutoPending = homeServerAutoActive && homeServerSettledKey !== homeServerScopeKey;
+  const effectiveAutoActive = autoActive && !homeServerAutoPending;
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    // StrictMode re-runs effects for the same scope; resetting twice would cancel
+    // the server playback the first setup had just started.
+    if (serverResetScopeRef.current === homeServerScopeKey) return;
+    const hadScope = serverResetScopeRef.current !== null;
+    serverResetScopeRef.current = homeServerScopeKey;
+    serverPlayGenerationRef.current += 1;
+    serverPlayInFlightRef.current = false;
+    serverPlayConnectionRef.current = null;
+    // A new target gets its own automatic decision; a server attempt from the
+    // previous target must not leave the next one marked as already fired.
+    if (hadScope) autoFiredRef.current = false;
+    setServerPlayKey(null);
+    setHomeServerSettledKey(null);
+    setHomeServerHealthWaitKey(null);
+    setHomeServerIdentityWaitKey(null);
+    setFailedHomeServerIds([]);
+  }, [homeServerScopeKey, autoFiredRef]);
+
+  useEffect(
+    () =>
+      subscribeMediaServerConnections(() => {
+        const launched = serverPlayConnectionRef.current;
+        if (!serverPlayInFlightRef.current || !launched) return;
+        // Sync progress writes lastSyncAt/lastSyncResult into the connection store;
+        // only removal, disabling or reconfiguring the launched server cancels it.
+        if (connectionStillCurrent(launched)) return;
+        serverPlayGenerationRef.current += 1;
+        serverPlayInFlightRef.current = false;
+        serverPlayConnectionRef.current = null;
+        setServerPlayKey(null);
+        setAutoCancelled(true);
+        setHomeServerSettledKey(homeServerScopeKeyRef.current);
+      }),
+    [setAutoCancelled],
+  );
+
+  const cancelServerPlay = useCallback(() => {
+    serverPlayGenerationRef.current += 1;
+    serverPlayInFlightRef.current = false;
+    serverPlayConnectionRef.current = null;
+    setServerPlayKey(null);
+  }, []);
+
+  useEffect(() => {
+    if (!homeServerAutoActive || homeServerIdentityReady) return;
+    const timer = window.setTimeout(() => setHomeServerIdentityWaitKey(homeServerScopeKey), 5_000);
+    return () => window.clearTimeout(timer);
+  }, [homeServerAutoActive, homeServerIdentityReady, homeServerScopeKey]);
+
+  useEffect(() => {
+    if (
+      !homeServersEnabled ||
+      !homeServerState.loaded ||
+      homeServerRelevantConnections.length === 0 ||
+      homeServerHealthReady
+    )
+      return;
+    const timer = window.setTimeout(() => setHomeServerHealthWaitKey(homeServerScopeKey), 5_000);
+    return () => window.clearTimeout(timer);
+  }, [
+    homeServersEnabled,
+    homeServerState.loaded,
+    homeServerRelevantConnections.length,
+    homeServerHealthReady,
+    homeServerScopeKey,
+  ]);
+
+  const abortResolveRef = useRef<(() => void) | null>(null);
+  const playHomeServerCopy = useCallback(
+    async (copy: PlayableCopy, auto = false) => {
+      const scopeKey = homeServerScopeKey;
+      const copyConnection =
+        homeServerState.connections.find((connection) => connection.id === copy.connectionId) ??
+        null;
+      const generation = ++serverPlayGenerationRef.current;
+      if (!auto) setAutoCancelled(true);
+      abortResolveRef.current?.();
+      setResolving(null);
+      setServerPlayKey(copy.key);
+      serverPlayInFlightRef.current = true;
+      serverPlayConnectionRef.current = copyConnection;
+      try {
+        const src = await createHomeServerSrcForCopy({
+          meta: metaForDisplay,
+          imdbId,
+          imdbIdVerified: resolvedImdb.verified,
+          episode,
+          matches: homeServerState,
+          copy,
+        });
+        const stillCurrent = !!copyConnection && connectionStillCurrent(copyConnection);
+        if (
+          !mountedRef.current ||
+          !stillCurrent ||
+          serverPlayGenerationRef.current !== generation ||
+          homeServerScopeKeyRef.current !== scopeKey
+        )
+          return;
+        if (!src) throw new Error("This home-server copy is no longer available.");
+        openPlayerGated(auto ? { ...src, autoFired: true } : src);
+      } catch {
+        if (
+          !mountedRef.current ||
+          serverPlayGenerationRef.current !== generation ||
+          homeServerScopeKeyRef.current !== scopeKey
+        )
+          return;
+        serverPlayInFlightRef.current = false;
+        setServerPlayKey(null);
+        const outcome = homeServerPlayFailure(auto, copy.connectionId);
+        if (outcome.excludeConnectionId) {
+          const failedId = outcome.excludeConnectionId;
+          setFailedHomeServerIds((ids) => (ids.includes(failedId) ? ids : [...ids, failedId]));
+        }
+        if (outcome.cancelAuto) setAutoCancelled(true);
+        if (outcome.reportError) setResolveError(playError("home-server-playback"));
+        if (outcome.retrySelection || auto) {
+          autoFiredRef.current = false;
+          setHomeServerSettledKey(outcome.retrySelection ? null : scopeKey);
+        }
+      } finally {
+        if (serverPlayGenerationRef.current === generation) {
+          serverPlayInFlightRef.current = false;
+          serverPlayConnectionRef.current = null;
+          setServerPlayKey(null);
+        }
+      }
+    },
+    [
+      homeServerScopeKey,
+      setAutoCancelled,
+      setResolveError,
+      metaForDisplay,
+      imdbId,
+      resolvedImdb.verified,
+      episode,
+      homeServerState,
+      openPlayerGated,
+      setResolving,
+    ],
+  );
+
+  useEffect(() => {
+    if (!homeServerAutoActive || homeServerSettledKey === homeServerScopeKey) return;
+    const identitySettled =
+      homeServerIdentityReady ||
+      resolvedImdb.settled ||
+      homeServerIdentityWaitKey === homeServerScopeKey;
+    if (!identitySettled) return;
+    if (!homeServerState.loaded) return;
+    // With no verified copies there is nothing to start on the home-server side;
+    // the normal online auto-play takes over at once. Guessed IMDb matches stay
+    // in the manual list only.
+    if (autoHomeServerCopies.length === 0) {
+      setHomeServerSettledKey(homeServerScopeKey);
+      return;
+    }
+    const liveHealth = getMediaServerHealthSnapshot();
+    const liveReady = homeServerRelevantConnections.every(
+      (connection) => (liveHealth[connection.id] ?? "checking") !== "checking",
+    );
+    const healthSettled = liveReady || homeServerHealthWaitKey === homeServerScopeKey;
+    if (!healthSettled) return;
+    const decision = decideHomeServerAuto(
+      homeServerAutoPreference(settings.preferredMediaServerId, excludedServerIds),
+      autoHomeServerCopies,
+      (connectionId) => !!connectionId && liveHealth[connectionId] === "active",
+    );
+    if (decision.kind === "online") {
+      setHomeServerSettledKey(homeServerScopeKey);
+      return;
+    }
+    if (decision.kind === "choose") {
+      setAutoCancelled(true);
+      setHomeServerSettledKey(homeServerScopeKey);
+      return;
+    }
+    if (autoFiredRef.current) return;
+    autoFiredRef.current = true;
+    void playHomeServerCopy(decision.copy, true);
+  }, [
+    homeServerAutoActive,
+    homeServerSettledKey,
+    homeServerScopeKey,
+    homeServerIdentityReady,
+    resolvedImdb.settled,
+    homeServerIdentityWaitKey,
+    autoHomeServerCopies,
+    homeServerState.loaded,
+    homeServerState.copies,
+    homeServerHealthReady,
+    homeServerHealthWaitKey,
+    homeServerHealth,
+    homeServerRelevantConnections,
+    excludedServerIds,
+    settings,
+    autoFiredRef,
+    playHomeServerCopy,
+    setAutoCancelled,
+  ]);
+
   // The episode's own file that a resume started with. When it fails, the fallbacks here and the
   // player's retries (`attempt`) go on from the second candidate, past the kept source that leads.
   const resumeStartRef = useRef<ScoredStream | null>(null);
@@ -834,7 +1149,7 @@ export function PlayPicker({
     [meta, episode, attempt, hostSourceForMedia],
   );
   const {
-    onPlay,
+    onPlay: playOnline,
     onCache,
     queuedHash,
     queuedDownloadKeys,
@@ -868,7 +1183,7 @@ export function PlayPicker({
     openPlayer: openPlayerGated,
     intent,
     seasonEpisodes,
-    autoActive,
+    autoActive: effectiveAutoActive,
     autoAttemptIdx,
     autoCandidatesLength: autoCandidates.length,
     autoFiredRef,
@@ -878,6 +1193,16 @@ export function PlayPicker({
     setResolveError,
     setResolving,
   });
+  abortResolveRef.current = abortResolve;
+
+  // Any online play cancels a home-server preparation that may still be in flight.
+  const onPlay = useCallback(
+    (...args: Parameters<typeof playOnline>) => {
+      cancelServerPlay();
+      playOnline(...args);
+    },
+    [cancelServerPlay, playOnline],
+  );
 
   const playManually = useCallback(
     (s: ScoredStream) => {
@@ -912,7 +1237,7 @@ export function PlayPicker({
     [previousMatch],
   );
   const rememberedHandledFirst =
-    autoActive &&
+    effectiveAutoActive &&
     !!previousMatch &&
     !rememberedDead &&
     !!resume &&
@@ -938,6 +1263,7 @@ export function PlayPicker({
     downloadFiredRef.current = true;
     autoFiredRef.current = true;
     rememberedFiredRef.current = true;
+    cancelServerPlay();
     openPlayerGated({
       ...downloadPlayerSrc(metaForDisplay, episode, downloadMatch, {
         imdbId,
@@ -961,12 +1287,15 @@ export function PlayPicker({
     resolvedImdb.verified,
     isAnimeRequest,
     openPlayerGated,
+    cancelServerPlay,
   ]);
 
   const { waitingForPreferredSource } = useAutoFire({
-    autoActive,
+    autoActive: effectiveAutoActive,
     rememberedHandledFirst: rememberedHandledFirst && autoAttemptIdx === 0,
+    rememberedSource: previousMatch,
     attempt,
+    targetKey: autoTargetKey,
     autoCandidates,
     resolving,
     autoAttemptIdx,
@@ -1110,12 +1439,51 @@ export function PlayPicker({
       autoPlay &&
       pipelineDone &&
       autoCandidates.length === 0 &&
+      !homeServerAutoPending &&
       !autoExhausted &&
       !autoCancelled
     ) {
+      if (homeServersEnabled) {
+        // Wait until we know whether a home-server copy exists, and show the
+        // chooser instead of "No sources found" when an active copy is available.
+        if (!homeServerState.loaded) return;
+        if (homeServerState.copies.length > 0) {
+          const liveHealth = getMediaServerHealthSnapshot();
+          const liveReady = homeServerRelevantConnections.every(
+            (connection) => (liveHealth[connection.id] ?? "checking") !== "checking",
+          );
+          if (!liveReady && homeServerHealthWaitKey !== homeServerScopeKey) return;
+          if (
+            homeServerState.copies.some(
+              (copy) => !!copy.connectionId && liveHealth[copy.connectionId] === "active",
+            )
+          ) {
+            // Leave the auto-play transition and show the list with the copy.
+            setAutoCancelled(true);
+            return;
+          }
+        }
+      }
       setAutoExhausted(true);
     }
-  }, [pick.blocked, autoPlay, pipelineDone, autoCandidates.length, autoExhausted, autoCancelled]);
+  }, [
+    pick.blocked,
+    autoPlay,
+    pipelineDone,
+    autoCandidates.length,
+    homeServerAutoPending,
+    autoExhausted,
+    autoCancelled,
+    homeServersEnabled,
+    homeServerState.loaded,
+    homeServerState.copies,
+    homeServerRelevantConnections,
+    homeServerHealthReady,
+    homeServerHealthWaitKey,
+    homeServerScopeKey,
+    homeServerHealth,
+    setAutoCancelled,
+  ]);
 
   const engineWarming = isEngineWarmingError(pickerError);
   const pickerErrorText = pickerError ? translatePickerError(t, pickerError) : null;
@@ -1163,7 +1531,13 @@ export function PlayPicker({
     pipelineDone,
   );
 
-  const noSourcesConfigured = addons !== null && addons.length === 0 && debrids.length === 0;
+  const noSourcesConfigured =
+    addons !== null &&
+    addons.length === 0 &&
+    debrids.length === 0 &&
+    (isDownload ||
+      inSession ||
+      (homeServerState.loaded && homeServerState.copies.length === 0 && diskEntries.length === 0));
   // The next episode may begin in a small window, but whoever has to choose needs the whole one.
   useWholeWindow(!showAutoTransition || !!pendingPreselect || !!p2pConfirm || noSourcesConfigured);
 
@@ -1217,6 +1591,7 @@ export function PlayPicker({
           abortResolve();
           setResolving(null);
           pick.cancel();
+          cancelServerPlay();
           setAutoCancelled(true);
         }}
       />
@@ -1310,7 +1685,8 @@ export function PlayPicker({
         {!isDownload && (
           <LocalStreamList
             entries={diskEntries}
-            onPlay={(entry) =>
+            onPlay={(entry) => {
+              cancelServerPlay();
               openPlayerGated(
                 downloadMatch && entry.id === downloadEntry?.id
                   ? downloadPlayerSrc(metaForDisplay, episode, downloadMatch, {
@@ -1319,8 +1695,18 @@ export function PlayPicker({
                       isAnime: isAnimeRequest,
                     })
                   : localPlayerSrc(entry, undefined, episode),
-              )
-            }
+              );
+            }}
+          />
+        )}
+
+        {homeServersEnabled && (
+          <HomeServerStreamList
+            copies={homeServerState.copies}
+            connections={homeServerState.connections}
+            health={homeServerHealth}
+            busyKey={serverPlayKey}
+            onPlay={(copy) => void playHomeServerCopy(copy)}
           />
         )}
 
@@ -1473,9 +1859,8 @@ export function PlayPicker({
           )
         )}
 
-        {filteredPicker && shownByName(meta, resolvedImdb, filteredPicker.all) && (
-          <FoundByNameNote />
-        )}
+        {(shownByName(meta, resolvedImdb, filteredPicker?.all ?? NO_STREAMS) ||
+          autoHomeServerCopies.length < homeServerState.copies.length) && <FoundByNameNote />}
 
         {debrids.length > 0 && filteredPicker && filteredPicker.all.length > 0 && <CachedTip />}
 

@@ -8,6 +8,7 @@ import type { Meta } from "@/lib/cinemeta";
 import { localPlayerSrc } from "@/lib/local-library/player-src";
 import { createMediaServerPlayerSrc } from "@/lib/media-server/playback";
 import { decidePlaybackSource } from "@/lib/media-server/playback-policy";
+import { autoEligibleServerCopies } from "@/lib/media-server/selectors";
 import { useMediaServerHealth } from "@/hooks/use-media-server-health";
 import { useSettings } from "@/lib/settings";
 import { SFX } from "@/lib/sfx";
@@ -196,6 +197,10 @@ export function BpStreams({
   const availableHomeServerCopies = homeServerCopies.filter(
     (copy) => copy.connectionId != null && homeServerHealth[copy.connectionId] === "active",
   );
+  const sureCopies = (copies: typeof homeServerCopies) =>
+    autoEligibleServerCopies(copies, s.homeServerItems, meta.id, s.imdbId, s.imdbIdVerified);
+  const autoHomeServerCopies = sureCopies(availableHomeServerCopies);
+  const hasGuessedCopies = sureCopies(homeServerCopies).length < homeServerCopies.length;
 
   const playHomeServer = useCallback(
     async (copy: (typeof homeServerCopies)[number]) => {
@@ -265,7 +270,7 @@ export function BpStreams({
       setSourceKind("media-server");
       return;
     }
-    const decision = decidePlaybackSource(settings, localFiles.length, availableHomeServerCopies);
+    const decision = decidePlaybackSource(settings, localFiles.length, autoHomeServerCopies);
     if (decision.kind === "local" && localFiles[0]) {
       preferredSourceFired.current = true;
       play.openLocal(localPlayerSrc(localFiles[0], s.isAnime, episode));
@@ -276,7 +281,7 @@ export function BpStreams({
   }, [
     pick.blocked,
     applyPreference,
-    availableHomeServerCopies,
+    autoHomeServerCopies,
     homeServerHealthReady,
     localFiles,
     mode,
@@ -456,7 +461,9 @@ export function BpStreams({
           tone="info"
         />
       )}
-      {s.foundByName && <BpStreamsBanner text={t(FOUND_BY_NAME)} tone="info" />}
+      {(s.foundByName || hasGuessedCopies) && (
+        <BpStreamsBanner text={t(FOUND_BY_NAME)} tone="info" />
+      )}
       {s.filterFellBack && s.activeFilterId != null && (
         <BpStreamsBanner
           text={t("No sources match your filter. Showing all sources.")}

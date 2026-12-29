@@ -45,6 +45,14 @@ const view = (file: string, name: string, known: Record<string, unknown>, settin
       "@/lib/auth": { useAuth: () => ({ authKey: "k" }) },
       "@/lib/debrid/registry": { useDebridClients: () => [], debridAccounts: () => [] },
       "@/lib/settings": { useSettings: () => ({ settings: { ...DEFAULT, ...settings } }) },
+      "@/lib/media-server/selectors": {
+        autoEligibleServerCopies: () => [],
+        matchingServerItems: () => [],
+        serverPlayableCopies: () => [],
+      },
+      "./play-picker/use-home-server-copies": {
+        useHomeServerCopies: () => ({ loaded: true, copies: [], items: [], connections: [] }),
+      },
       ...known,
     }),
     { window: page },
@@ -268,17 +276,13 @@ async function bigPicture(verified: boolean, ids: string[] | null, id = meta.id)
   return { ...asked, pendingAddonCount } as Record<string, unknown>;
 }
 
-test("Big Picture offers no file and no home-server copy under a guessed IMDb id", async () => {
+test("Big Picture offers no file under a guessed IMDb id, only home-server copies", async () => {
   const known = await bigPicture(true, []);
   assert.deepEqual([known.file, known.server], ["tt9", "tt9"]);
   const guessed = await bigPicture(false, []);
-  assert.deepEqual([guessed.file, guessed.server], [undefined, undefined]);
+  assert.deepEqual([guessed.file, guessed.server], [undefined, "tt9"]);
   const byTmdb = await bigPicture(false, [], "tmdb:tv:7");
-  assert.deepEqual(
-    [byTmdb.file, byTmdb.server],
-    [null, undefined],
-    "its TMDB id still finds files",
-  );
+  assert.deepEqual([byTmdb.file, byTmdb.server], [null, "tt9"], "its TMDB id still finds files");
 });
 
 test("Big Picture counts the addons it waits for only once they are asked", async () => {
@@ -599,6 +603,96 @@ test("the picker offers no local file under a guessed IMDb id", () => {
   assert.deepEqual(under(true), ["tt9"]);
   assert.deepEqual(under(false), []);
   assert.deepEqual(under(false, "tmdb:tv:7"), [null], "its TMDB id still finds files");
+});
+
+/** The picker over a home server with a copy, which may start by itself when `isSure`. */
+function pickerWithServer(verified: boolean, isSure: boolean, opened: Opened[] = []) {
+  const copy = { key: "k", connectionId: "c", itemId: "i", version: { id: "v" } };
+  const found = { loaded: true, copies: [copy], items: [], connections: [{ id: "c" }] };
+  const known = {
+    "@/lib/remote/phone-playback": { startAsRequested: (src: unknown) => src },
+    "@/lib/streams/title-imdb-lookup": titleLookup,
+    "./play-picker/found-by-name-note": { FoundByNameNote: "FoundByNameNote" },
+    "@/lib/view": {
+      useScrollMemory() {},
+      useView: () => ({ openPlayer: (src: Opened) => opened.push(src) }),
+    },
+    "@/lib/together/provider": {
+      useTogether: () => ({ snapshot: {}, wasInvitedTo: () => false }),
+    },
+    "@/lib/local-library/versions": { findLocalEpisodeVersions: () => [] },
+    "@/lib/download/downloads-store": { completedDownloadFor: async () => null },
+    "@/lib/media-server/selectors": { autoEligibleServerCopies: () => (isSure ? [copy] : []) },
+    "@/lib/media-server/playback-target": {
+      createHomeServerSrcForCopy: async (args: Opened) => args,
+      connectionStillCurrent: () => true,
+    },
+    "@/hooks/use-media-server-health": { useMediaServerHealth: () => ({ c: "active" }) },
+    "./play-picker/use-home-server-copies": { useHomeServerCopies: () => found },
+    "./play-picker/home-server-stream-card": { HomeServerStreamList: "HomeServerStreamList" },
+    "./play-picker/use-remote-pick": { useRemotePick: () => ({}), usePlayRemoteMatch() {} },
+    "./play-picker/use-room-invite": { useRoomInvite: () => ({}) },
+    "./play-picker/use-pick-handler": { usePickHandler: () => ({}) },
+    "./play-picker/use-auto-candidates": { useAutoCandidates: () => [] },
+    "./play-picker/use-auto-fire": { useAutoFire: () => ({}) },
+    ...listHooks({
+      "use-addons": { useAddons: () => ({ addons: installed }) },
+      "use-imdb-id": { useImdbId: () => ({ ...guess, verified }) },
+      "use-stream-ids": { useStreamIds: () => null },
+      "use-pipeline-result": { usePipelineResult: () => ({ addonQuorum: {} }) },
+    }),
+  };
+  return view("src/views/play-picker.tsx", "PlayPicker", known, { subtitlePreselect: false });
+}
+
+test("the picker says that a home-server copy was found by the name of the title", () => {
+  const notes = (isSure: boolean) =>
+    findAll(pickerWithServer(isSure, isSure).render({ meta, episode }), "FoundByNameNote").length;
+  assert.equal(notes(false), 1);
+  assert.equal(notes(true), 0);
+});
+
+test("Big Picture says that a home-server copy was found by the name of the title", () => {
+  const copy = { key: "k", connectionId: "c", itemId: "i", version: { id: "v" } };
+  const notes = (foundByName: boolean, isSure: boolean) => {
+    const h = view("src/views/big-picture/bp-streams.tsx", "BpStreams", {
+      "./bp-i18n": { useBpT: () => (key: string) => key },
+      "./use-bp-streams": {
+        useBpStreams: () => ({
+          foundByName,
+          streams: [],
+          localFiles: [],
+          homeServerCopies: [copy],
+          homeServerConnections: [{ id: "c" }],
+          homeServerItems: [],
+        }),
+      },
+      "./use-bp-stream-play": { useBpStreamPlay: () => ({}) },
+      "@/lib/streams/title-imdb-lookup": titleLookup,
+      "@/lib/media-server/selectors": { autoEligibleServerCopies: () => (isSure ? [copy] : []) },
+      "@/hooks/use-media-server-health": { useMediaServerHealth: () => ({ c: "active" }) },
+      "@/views/play-picker/use-remote-pick": { useRemotePick: () => ({}), usePlayRemoteMatch() {} },
+    });
+    const banners = findAll(h.render({ meta, episode, onClose() {} }), "BpStreamsBanner");
+    return banners.filter((b) => b.props.text === titleLookup.FOUND_BY_NAME).length;
+  };
+  assert.equal(notes(false, false), 1);
+  assert.equal(notes(false, true), 0);
+  assert.equal(notes(true, false), 1, "once is enough");
+});
+
+test("a home-server copy picked in the picker keeps its IMDb id marked as a guess", async () => {
+  for (const verified of [true, false]) {
+    const opened: Opened[] = [];
+    const h = pickerWithServer(verified, verified, opened);
+    const props = { meta, episode };
+    h.render(props);
+    const list = find(h.render(props), "HomeServerStreamList");
+    assert.ok(list);
+    list.props.onPlay(list.props.copies[0]);
+    await flushPromises();
+    assert.deepEqual(marks(opened), [["tt9", verified]]);
+  }
 });
 
 test("a home-server copy picked in Big Picture keeps its IMDb id marked as a guess", async () => {
@@ -996,6 +1090,27 @@ test("the next local episode is looked up by name when the IMDb id is a guess", 
     assert.deepEqual(await lookedUp(known), [{ imdbId: "tt9", title: "Show" }]);
 });
 
+/** The real preparation of a home-server copy, with the server given. */
+const serverTarget = () =>
+  evaluateModule(
+    "src/lib/media-server/playback-target.ts",
+    quietImports({
+      "./connections": { mediaServerConnections: () => [{ id: "c", enabled: true }] },
+      "./health": { probeMediaServerHealth: async () => "active" },
+      "./index-store": { mediaServerItems: async () => [{ id: "i", versions: [{ id: "v" }] }] },
+      "./playback": { createMediaServerPlayerSrc: async (args: Opened) => args },
+    }),
+  );
+
+test("a prepared home-server copy keeps its IMDb id marked as a guess", async () => {
+  const connections = [{ id: "c", enabled: true }];
+  const matches = { connections, items: [{ id: "i", connectionId: "c" }], copies: [] };
+  const copy = { connectionId: "c", itemId: "i", version: { id: "v" } };
+  const of = { meta, episode, imdbId: "tt9", imdbIdVerified: false, matches, copy };
+  const made = await serverTarget().createHomeServerSrcForCopy(of);
+  assert.deepEqual(marks([made]), [["tt9", false]]);
+});
+
 test("a home-server copy that is continued keeps its IMDb id marked as a guess", async () => {
   const src = {
     meta,
@@ -1018,11 +1133,7 @@ test("a home-server copy that is continued keeps its IMDb id marked as a guess",
           { prepareServer }: { prepareServer: (src: unknown, at: number) => Promise<Opened> },
         ) => prepareServer(selected, 5000),
       },
-      "@/lib/media-server/connections": { mediaServerConnections: () => [{ id: "c" }] },
-      "@/lib/media-server/index-store": {
-        mediaServerItems: async () => [{ id: "i", versions: [{ id: "v" }] }],
-      },
-      "@/lib/media-server/playback": { createMediaServerPlayerSrc: async (args: Opened) => args },
+      "@/lib/media-server/playback-target": serverTarget(),
     }),
   );
   assert.deepEqual(marks([await h.render().continuePlayback(src)]), [["tt9", false]]);
