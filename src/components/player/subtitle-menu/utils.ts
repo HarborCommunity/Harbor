@@ -1,5 +1,9 @@
 import type { TrackInfo } from "@/lib/player/bridge";
-import { subtitleTrackLanguageLabel, subtitleTrackTitle } from "@/lib/subtitles/track-label";
+import {
+  subtitleFilename,
+  subtitleTrackLanguageLabel,
+  subtitleTrackTitle,
+} from "@/lib/subtitles/track-label";
 import type { SubtitleContentContext } from "./subtitle-context-store";
 import type { Group, SubtitleMenuProps } from "./types";
 import type { GeneratedSubtitleGroup } from "@/lib/subtitles/types";
@@ -63,23 +67,25 @@ export function groupBySource(
   return [...groups.values()];
 }
 
-const BY_SOURCE_KEY = "harbor.subtitles.bySource";
-
-export function readBySource(): boolean {
-  try {
-    return localStorage.getItem(BY_SOURCE_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-export function writeBySource(on: boolean): void {
-  try {
-    if (on) localStorage.setItem(BY_SOURCE_KEY, "1");
-    else localStorage.removeItem(BY_SOURCE_KEY);
-  } catch {
-    // The choice still applies until the menu closes.
-  }
+export function fullSubtitleRow(
+  track: TrackInfo,
+  imported: boolean,
+  allLanguages: boolean,
+  t: (key: string) => string,
+) {
+  const release = track.release?.trim();
+  const title =
+    release ||
+    track.subtitleFilename ||
+    (!track.prepared && subtitleFilename(track.externalFilename)) ||
+    (track.external && track.title?.trim());
+  if (!title || title === track.lang) return undefined;
+  const source = imported
+    ? t("Imported")
+    : track.provider?.trim() || (track.external ? t("External") : t("Embedded"));
+  const language = allLanguages && !imported && track.lang ? subtitleTrackLanguageLabel(track) : "";
+  const detail = [source, language].filter((part) => part && part !== title).join(" · ");
+  return { title, detail };
 }
 
 export function variantTitle(t: TrackInfo): string {

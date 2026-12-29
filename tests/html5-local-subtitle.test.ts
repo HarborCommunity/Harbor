@@ -64,9 +64,13 @@ test("HTML5 reads a Windows subtitle path through the file API and selects its c
     tracks = snap.subtitleTracks;
   });
   try {
-    assert.equal(await bridge.addSubtitle(path, "ar", "Arabic", true, { imported: true }), true);
+    assert.equal(
+      await bridge.addSubtitle(path, "ar", "Arabic", true, { imported: true, rawFilename: path }),
+      true,
+    );
     const [track] = tracks;
     assert.equal(track.imported, true);
+    assert.equal(track.subtitleFilename, "Movie.ara.srt");
     assert.equal(track.lang, "ar");
     assert.equal(groupByLang([track])[0]?.langDisplay, "Unknown");
     assert.deepEqual(bridge.getSelectedTrackCues?.(), [{ start: 1.25, end: 3, text }]);

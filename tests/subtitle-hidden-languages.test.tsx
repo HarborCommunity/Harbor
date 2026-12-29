@@ -77,26 +77,29 @@ async function mountPanel(
     dismiss: () => {},
   });
   const root = createRoot(document.getElementById("root")!);
-  await act(async () =>
-    root.render(
-      <SettingsProvider>
-        <ContextMenuProvider>
-          <Panel
-            tracks={tracks}
-            pictureSubtitlesOnly={pictureSubtitlesOnly}
-            selectedId={null}
-            delaySec={0}
-            resumeId={resumeId}
-            onSelect={(id) => choices.push(id)}
-            onDelay={() => {}}
-            onAddSubtitle={async () => true}
-            preferredLanguages={preferredLanguages}
-            onClose={() => {}}
-          />
-        </ContextMenuProvider>
-      </SettingsProvider>,
-    ),
-  );
+  const render = (key: string) =>
+    act(async () =>
+      root.render(
+        <SettingsProvider>
+          <ContextMenuProvider>
+            <Panel
+              key={key}
+              tracks={tracks}
+              pictureSubtitlesOnly={pictureSubtitlesOnly}
+              selectedId={null}
+              delaySec={0}
+              resumeId={resumeId}
+              onSelect={(id) => choices.push(id)}
+              onDelay={() => {}}
+              onAddSubtitle={async () => true}
+              preferredLanguages={preferredLanguages}
+              onClose={() => {}}
+            />
+          </ContextMenuProvider>
+        </SettingsProvider>,
+      ),
+    );
+  await render("initial");
   const text = () => document.getElementById("root")!.textContent ?? "";
   const press = (label: string) =>
     act(async () => {
@@ -115,7 +118,57 @@ async function mountPanel(
       else Reflect.deleteProperty(globalThis, name);
     }
   };
-  return { text, press, close, choices };
+  return { text, press, close, choices, reopen: () => render("reopened") };
+}
+
+for (const bigPicture of [false, true]) {
+  test(`${bigPicture ? "TV" : "standard"} subtitle rows can show full filenames alongside source grouping`, async () => {
+    const release = "The.Example.S02E03.1080p.WEB-DL.DDP5.1.H.264-LongReleaseGroup.en.srt";
+    const panel = await mountPanel(
+      [
+        sub("7", "eng", {
+          title: "English captions",
+          release,
+          external: true,
+          provider: "SubDL",
+          codec: "subrip",
+          hearingImpaired: true,
+        }),
+      ],
+      ["English"],
+      null,
+      false,
+      bigPicture,
+    );
+    try {
+      const row = () =>
+        [...document.querySelectorAll("button")].find((button) =>
+          button.textContent?.includes(release),
+        );
+      assert.ok(panel.text().includes("SUBRIP"));
+      if (!bigPicture) assert.equal(row(), undefined);
+      await panel.press("Full filenames");
+      assert.ok(row()?.textContent?.includes("SubDL"));
+      assert.ok(!row()?.textContent?.includes("SUBRIP"));
+      assert.ok(!row()?.textContent?.includes("Hearing impaired"));
+      await panel.press("Sort by source");
+      await panel.reopen();
+      for (const label of ["Sort by source", "Full filenames"]) {
+        const button = [...document.querySelectorAll("button")].find(
+          (b) => b.textContent === label,
+        );
+        assert.equal(button?.getAttribute("aria-pressed"), "true");
+      }
+      assert.deepEqual(panel.choices, []);
+      assert.ok(row());
+      await act(async () => row()!.click());
+      assert.deepEqual(panel.choices, ["7"]);
+      await panel.press("Full filenames");
+      assert.ok(panel.text().includes("SUBRIP"));
+    } finally {
+      await panel.close();
+    }
+  });
 }
 
 test("when the language setting hides every embedded track, the panel says so and can show them", async () => {
@@ -193,6 +246,7 @@ test("the new subtitle panel texts are translated in every language", async () =
       HIDDEN_NOTE,
       NONE_IN_YOUR_LANGUAGES,
       "Picture subtitles need a paired computer.",
+      "Full filenames",
     ]) {
       assert.ok(catalog[key]?.trim() && catalog[key] !== key, `${code}: missing ${key}`);
     }

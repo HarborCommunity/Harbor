@@ -36,13 +36,13 @@ import {
 } from "./menu-body-parts";
 import type { SubtitleMenuProps } from "./types";
 import { subtitleTrackLanguageLabel } from "@/lib/subtitles/track-label";
+import { useListToggle } from "./use-list-toggle";
 import {
+  fullSubtitleRow,
   groupByLang,
   groupBySource,
   isVeryNewRelease,
-  readBySource,
   variantTitle,
-  writeBySource,
 } from "./utils";
 
 type SourceFilter = "all" | "embedded" | "external";
@@ -116,7 +116,8 @@ export function MenuBody(
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
   const [hideHI, setHideHI] = useState(false);
   const [forcedOnly, setForcedOnly] = useState(false);
-  const [bySource, setBySource] = useState(readBySource);
+  const [bySource, toggleBySource] = useListToggle("bySource");
+  const [fullFilenames, toggleFullFilenames] = useListToggle("fullFilenames");
   const [closedSources, setClosedSources] = useState<ReadonlySet<string>>(new Set());
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchFocusLang, setSearchFocusLang] = useState<string | null>(null);
@@ -241,6 +242,7 @@ export function MenuBody(
       <VariantRow
         key={t.id}
         track={t}
+        fullRow={fullFilenames ? fullSubtitleRow(t, isImportedTrack(t), allLangs, tr) : undefined}
         rank={index + 1}
         compatibilityPercent={verdict?.compatibilityPercent}
         matchReasons={verdict?.reasons}
@@ -440,14 +442,16 @@ export function MenuBody(
               >
                 {tr("External")} <Count value={totalExternal} />
               </Tab>
-              <span className="ms-auto flex items-center gap-1">
+              <span className="ms-auto flex flex-wrap items-center gap-1">
                 <ToggleChip
                   active={bySource}
-                  onClick={() => {
-                    writeBySource(!bySource);
-                    setBySource(!bySource);
-                  }}
+                  onClick={toggleBySource}
                   label={tr("Sort by source")}
+                />
+                <ToggleChip
+                  active={fullFilenames}
+                  onClick={toggleFullFilenames}
+                  label={tr("Full filenames")}
                 />
                 <ToggleChip
                   active={!hideHI}

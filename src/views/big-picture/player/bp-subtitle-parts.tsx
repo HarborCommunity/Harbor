@@ -117,6 +117,7 @@ export function Stepper({
 export function SubLine(p: {
   title: string;
   detail?: string;
+  wrap?: boolean;
   badges?: string[];
   icon: React.ReactNode;
   on?: boolean;
@@ -124,6 +125,7 @@ export function SubLine(p: {
   side?: React.ReactNode;
   onPress: () => void;
 }) {
+  const textLayout = p.wrap ? "min-w-0 whitespace-normal [overflow-wrap:anywhere]" : "line-clamp-1";
   return (
     <div
       data-bp-row
@@ -146,7 +148,10 @@ export function SubLine(p: {
         <span className={DISC}>{p.icon}</span>
         <span className="flex min-w-0 flex-1 flex-col gap-[clamp(3px,0.4vh,7px)]">
           <span className="flex items-center gap-[clamp(7px,0.7vw,13px)]">
-            <span className="line-clamp-1 text-[clamp(14px,1.95vh,23px)] font-semibold leading-tight">
+            <span
+              dir={p.wrap ? "auto" : undefined}
+              className={`${textLayout} text-[clamp(14px,1.95vh,23px)] font-semibold leading-tight`}
+            >
               {p.title}
             </span>
             {(p.badges ?? []).map((b) => (
@@ -156,7 +161,7 @@ export function SubLine(p: {
             ))}
           </span>
           {p.detail && (
-            <span className="line-clamp-1 text-[clamp(12px,1.6vh,18px)] font-medium opacity-65">
+            <span className={`${textLayout} text-[clamp(12px,1.6vh,18px)] font-medium opacity-65`}>
               {p.detail}
             </span>
           )}

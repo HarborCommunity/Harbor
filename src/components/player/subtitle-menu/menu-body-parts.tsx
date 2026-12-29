@@ -47,6 +47,7 @@ export function ToggleChip({
     <button
       onClick={onClick}
       title={hint}
+      aria-pressed={active}
       className={`flex h-6 items-center rounded-full px-2 text-[11px] font-semibold transition-colors ${
         active ? "bg-accent text-canvas" : "bg-raised text-ink-muted hover:bg-elevated"
       }`}

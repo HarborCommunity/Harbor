@@ -17,6 +17,7 @@ import {
 } from "@/lib/subtitles/translation-jobs";
 import { markAddedSub } from "@/lib/subtitles/added-subs";
 import { generatedOfferLanguageCode } from "@/lib/subtitles/language";
+import { subtitleFilename } from "@/lib/subtitles/track-label";
 import { mpvFailureSnapshot } from "./mpv-failure";
 import { isLinuxDesktop, isMacDesktop, isWindowsDesktop } from "@/lib/platform";
 import type { MonitorInfo } from "@/lib/monitors";
@@ -128,6 +129,7 @@ type ExternalSubtitleMetadata = {
   downloadAuth?: SubtitleLoadMetadata["downloadAuth"];
   format?: SubtitleLoadMetadata["format"];
   release?: string;
+  subtitleFilename?: string;
   provider?: string;
   providerDerived?: boolean;
   localTrusted?: boolean;
@@ -954,6 +956,7 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
         downloadAuth: extMeta?.downloadAuth,
         format: extMeta?.format,
         release: extMeta?.release,
+        subtitleFilename: extMeta?.subtitleFilename,
         provider: extMeta?.provider,
         providerDerived: extMeta?.providerDerived,
         localTrusted: extMeta?.localTrusted,
@@ -2034,6 +2037,7 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
         downloadAuth: metadata?.downloadAuth,
         format: metadata?.format,
         release: metadata?.release,
+        subtitleFilename: subtitleFilename(metadata?.rawFilename),
         provider: metadata?.provider,
         providerDerived: metadata?.providerDerived,
         localTrusted: metadata?.localTrusted,

@@ -10,6 +10,7 @@ import * as failures from "../../src/lib/player/mpv-failure.ts";
 import * as translationJobs from "../../src/lib/subtitles/translation-jobs.ts";
 import * as addedSubs from "../../src/lib/subtitles/added-subs.ts";
 import * as language from "../../src/lib/subtitles/language.ts";
+import * as trackLabel from "../../src/lib/subtitles/track-label.ts";
 import * as pauseTrace from "../../src/lib/player/pause-trace.ts";
 import * as tuning from "../../src/lib/player/mpv-tuning.ts";
 import {
@@ -130,6 +131,7 @@ export function mpvBridgeHarness(
     "@/lib/subtitles/translation-jobs": translationJobs,
     "@/lib/subtitles/added-subs": addedSubs,
     "@/lib/subtitles/language": language,
+    "@/lib/subtitles/track-label": trackLabel,
     "./mpv-failure": failures,
     "./pause-trace": pauseTrace,
     "@/lib/platform": {

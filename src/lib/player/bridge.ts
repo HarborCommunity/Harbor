@@ -30,6 +30,7 @@ export type TrackInfo = {
   downloadAuth?: SubtitleLoadMetadata["downloadAuth"];
   format?: SubtitleLoadMetadata["format"];
   release?: string;
+  subtitleFilename?: string;
   provider?: string;
   providerDerived?: boolean;
   localTrusted?: boolean;

@@ -9,6 +9,14 @@ type SubtitleTrackLabelInput = {
   imported?: boolean;
 };
 
+/** Prepared filenames may be download URLs, paths inside archives, or even video names. */
+export function subtitleFilename(raw?: string): string | undefined {
+  const name = raw?.trim();
+  if (!name || /[?#]|^[a-z][a-z\d+.-]+:|^\/\//i.test(name)) return undefined;
+  const base = name.split(/[\\/]/).pop();
+  return base && /\.(?:srt|vtt|ass|ssa|sub|sup|idx|smi|ttml)$/i.test(base) ? base : undefined;
+}
+
 export function subtitleTrackLanguageLabel(track: SubtitleTrackLabelInput): string {
   if (track.imported) return "Unknown";
   if (isUndeterminedLang(track.lang)) return track.external ? "Unknown" : "Embedded";

@@ -53,6 +53,7 @@ import {
 } from "@/lib/subtitles/translation-jobs";
 import { markAddedSub } from "@/lib/subtitles/added-subs";
 import { generatedOfferLanguageCode, normalizeLang } from "@/lib/subtitles/language";
+import { subtitleFilename } from "@/lib/subtitles/track-label";
 import type { SubTrack } from "./types";
 import type { SubtitleLoadMetadata } from "@/lib/subtitles/types";
 import { bufferedAhead, readAudioTracks, videoAudio } from "./audio-tracks";
@@ -290,6 +291,7 @@ export function createHtml5Bridge(): PlayerBridge {
       downloadAuth: t.metadata?.downloadAuth,
       format: t.metadata?.format,
       release: t.metadata?.release,
+      subtitleFilename: subtitleFilename(t.metadata?.rawFilename),
       provider: t.metadata?.provider,
       providerDerived: t.metadata?.providerDerived,
       localTrusted: t.metadata?.localTrusted,

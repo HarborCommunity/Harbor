@@ -1,4 +1,5 @@
 const playerWords: Record<string, string> = {
+  "Full filenames": "ファイル名をすべて表示",
   "Picture subtitles need a paired computer.": "画像字幕にはペアリング済みのパソコンが必要です。",
   "Show time left": "残り時間を表示",
   "Show total length": "全体の長さを表示",
