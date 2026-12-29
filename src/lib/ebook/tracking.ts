@@ -1,4 +1,5 @@
 import { anilistRequest } from "@/lib/anilist/client";
+import { wholeLists } from "@/lib/anilist/whole-lists";
 import { activeProfileId } from "@/lib/active-profile-id";
 import { getSession } from "@/lib/anilist/session";
 import type { MediaListStatus } from "@/lib/anilist/types";
@@ -153,7 +154,7 @@ export async function fetchEBookListCollection(userId: number): Promise<EBookLis
     } | null;
   }>(COLLECTION, { userId });
   const tracked = all();
-  const groups = (data.MediaListCollection?.lists ?? [])
+  const groups = wholeLists(data.MediaListCollection?.lists)
     .filter((list) => !list.isCustomList && list.status)
     .map((list) => ({
       status: list.status!,
