@@ -7,8 +7,30 @@ export type AutoDlStop =
   | { kind: "seasonEnd" }
   | { kind: "count"; value: number; from?: number };
 
+/** What the next try of an episode has to know about the ones before. */
+export type AutoDlHistory = {
+  /** Where the file comes from, see `sourceKey`. */
+  source?: string;
+  /** How far the download got. */
+  bytes?: number;
+  /** Tries that brought nothing. */
+  tries?: number;
+  /** The sources of those tries. */
+  bad?: string[];
+};
+
 /** A download that was started for a series and has not ended well yet. */
-export type AutoDlStarted = { downloadId: string; key: string; label: string; failed?: boolean };
+export type AutoDlStarted = AutoDlHistory & {
+  downloadId: string;
+  key: string;
+  label: string;
+  failed?: boolean;
+};
+
+const MAX_TRIES = 3;
+
+/** After a few tries that brought nothing, only a person starts this episode again. */
+export const gaveUp = (s: AutoDlStarted) => !!s.failed && (s.tries ?? 0) >= MAX_TRIES;
 
 export type AutoDlSeries = {
   id: string;
@@ -133,6 +155,7 @@ export function recordGrab(
   key: string,
   grabbedLabel: string,
   downloadId: string,
+  history: AutoDlHistory = {},
 ): void {
   const next = items.map((i) => {
     if (i.id !== id || i.grabbedKeys.includes(key)) return i;
@@ -143,35 +166,47 @@ export function recordGrab(
       lastGrabbed: grabbedLabel,
       started: [
         ...i.started.filter((s) => s.key !== key),
-        { downloadId, key, label: grabbedLabel },
+        { ...history, downloadId, key, label: grabbedLabel },
       ],
     };
   });
   persist(next);
 }
 
+function afterFailure(s: AutoDlStarted, broke: boolean, received: number): AutoDlStarted {
+  const got = Math.max(s.bytes ?? 0, received);
+  // Harbor was closed, or some more of the file came: the same source goes on next time.
+  if (!broke || received > (s.bytes ?? 0)) return { ...s, failed: true, bytes: got };
+  const bad = s.source ? [...(s.bad ?? []), s.source] : s.bad;
+  return { ...s, failed: true, bytes: got, tries: (s.tries ?? 0) + 1, bad };
+}
+
 /**
  * An episode counts from the moment its download starts, and no longer when that download breaks
  * off, so the next check tries it again. Canceling or deleting a download is a decision and stays.
  */
-export function settleGrabs(downloads: Array<{ id: string; status: string }>): void {
+export function settleGrabs(
+  downloads: Array<{ id: string; status: string; receivedBytes?: number }>,
+): void {
   if (!items.some((i) => i.started.length > 0)) return;
-  const status = new Map(downloads.map((d) => [d.id, d.status]));
+  const byId = new Map(downloads.map((d) => [d.id, d]));
   const next = items.map((i) => {
     let entry = i;
     for (const s of i.started) {
-      const now = status.get(s.downloadId);
+      const download = byId.get(s.downloadId);
+      const now = download?.status;
       const failed = now === "error" || now === "interrupted";
       if (now === "downloading" || now === "paused" || (failed && s.failed)) continue;
       const others = entry.started.filter((o) => o !== s);
       if (failed) {
+        const after = afterFailure(s, now === "error", download?.receivedBytes ?? 0);
         entry = {
           ...entry,
-          started: [...others, { ...s, failed }],
+          started: [...others, after],
           grabbedKeys: entry.grabbedKeys.filter((k) => k !== s.key),
           grabbedCount: Math.max(0, entry.grabbedCount - 1),
           lastGrabbed: entry.lastGrabbed === s.label ? null : entry.lastGrabbed,
-          waiting: true,
+          waiting: entry.waiting || !gaveUp(after),
           lastError: "download failed",
         };
       } else if (now && s.failed) {

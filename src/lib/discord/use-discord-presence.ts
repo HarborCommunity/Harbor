@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { usesAndroidMpv } from "@/lib/platform";
 import { isTauri } from "@tauri-apps/api/core";
-import { useHiddenRun } from "@/lib/auto-download/watch";
+import { useHiddenRun } from "@/lib/auto-download/hidden-run";
 import { useSettings } from "@/lib/settings";
 import { useView, type MetaFilter } from "@/lib/view";
 import { useTogether } from "@/lib/together/provider";

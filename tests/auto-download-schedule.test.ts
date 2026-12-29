@@ -177,11 +177,25 @@ function runner(
   };
   const downloads: { failing: boolean } = { failing: false };
   const store = { items: [] as any[], changed: () => {} };
-  const setStatus = (status: string) => {
-    store.items = store.items.map((item, at) =>
-      at === store.items.length - 1 ? { ...item, status } : item,
+  const change = {
+    /** The best source first. */
+    sources: ["a", "b", "c", "d"],
+    oldLink: false,
+    tries: [] as string[],
+    wanted: [] as Array<{ first?: string; skip?: string[] }>,
+    items: () => store.items.filter((item) => item.id),
+    setStatus: (status: string, receivedBytes = 0) => {
+      store.items = store.items.map((item, at) =>
+        at === store.items.length - 1 ? { ...item, status, receivedBytes } : item,
+      );
+      store.changed();
+    },
+  };
+  const goesOn = (id: string, how: string) => {
+    change.tries.push(`${how} ${id}`);
+    store.items = store.items.map((item) =>
+      item.id === id ? { ...item, status: "downloading" } : item,
     );
-    store.changed();
   };
   const episodes = loadSource("src/lib/auto-download/episodes.ts", {
     "@/lib/download/downloads-store": { downloadsSnapshot: () => store.items },
@@ -195,6 +209,7 @@ function runner(
     {
       "@/lib/auto-download": real ?? {
         autoDlList: () => list,
+        gaveUp: () => false,
         settleGrabs: () => {},
         isAutoDownloaded: () => true,
         subscribeAutoDownload: () => () => {},
@@ -219,17 +234,21 @@ function runner(
           const id = `download-${store.items.length + 1}`;
           const at = { metaId: args.meta.id, season: 1, episode: args.episode.episode };
           store.items = [...store.items, { id, ...at, status: "downloading" }];
+          change.tries.push(`new ${args.streamLabel}`);
           return id;
         },
         removeDownload: async (id: string) => {
-          calls.push(`removed ${id}`);
+          change.tries.push(`removed ${id}`);
           store.items = store.items.map((item) => (item.id === id ? { ...item, id: "" } : item));
         },
+        continueDownload: async (id: string) => (goesOn(id, "continue"), true),
+        downloadCapabilities: () => ({ retry: change.oldLink }),
+        retryDownload: async (id: string) => goesOn(id, "retry"),
         downloadsSnapshot: () => store.items.filter((item) => item.id),
         subscribeDownloads: (fn: () => void) => ((store.changed = fn), () => {}),
       },
       "@/lib/keep-awake": {
-        keepAwake: () => (calls.push("awake"), () => void calls.push("asleep")),
+        keepAwake: (what: string) => (calls.push(`awake ${what}`), () => void calls.push("asleep")),
       },
       "@/lib/platform": { usesAndroidMpv: () => phone, isAndroidTv: () => false },
       "@/lib/meta-resource": { resolveMeta: async () => null },
@@ -237,8 +256,17 @@ function runner(
       "./context": { gatherContext: async () => ({ settings: {} }), readAuthKey: () => null },
       "./episodes": episodes,
       "./resolve": {
-        resolveBestDownload: async (meta: { id: string }, ep: { episode: number }) =>
-          Date.now() >= (shows[meta.id].ready?.[ep.episode] ?? 0) ? { label: "", url: "" } : null,
+        resolveBestDownload: async (
+          meta: { id: string },
+          ep: { episode: number },
+          { first, skip }: { first?: string; skip?: string[] },
+        ) => {
+          change.wanted.push({ first, skip });
+          if (Date.now() < (shows[meta.id].ready?.[ep.episode] ?? 0)) return null;
+          const left = change.sources.filter((source) => !skip?.includes(source));
+          const source = left.find((one) => one === first) ?? left[0];
+          return source ? { label: source, url: "", source } : null;
+        },
       },
       "./schedule": {
         MIN_GAP_MS,
@@ -249,8 +277,10 @@ function runner(
         nextWatchAt: watchAt,
         seriesCheckAt,
       },
+      "./hidden-run": { hiddenRun: () => background },
       "./watch": {
         watchStatus: async () => ({ supported: true, enabled: true, background }),
+        reportAlive: async () => {},
         publishWatchDue: async (due: number | null) => void calls.push(`due ${due}`),
         downloadsSettled: async () => {},
         closeBackgroundRun: async () => void calls.push("done"),
@@ -277,7 +307,6 @@ function runner(
   const remove = (id: string) => {
     list = list.filter((s) => s.id !== id);
   };
-  const change = { setStatus, items: () => store.items.filter((item) => item.id) };
   return {
     harness,
     checks,
@@ -449,7 +478,7 @@ test("a Harbor that was started unseen checks at once, saves the next time and c
   assert.deepEqual(run.calls.slice(-2), [`due ${NOW + WATCH_INTERVAL_MS}`, "done"]);
   assert.deepEqual(
     run.calls.filter((call) => /awake|asleep/.test(call)),
-    ["awake", "asleep"],
+    ["awake system", "asleep"],
   );
   run.harness.unmount();
 });
@@ -511,6 +540,10 @@ test("a hidden Harbor sends its last notification before it closes, but does not
   stuck.harness.unmount();
 });
 
+/** The alert time of the episode in `realList`, and the hourly try after it. */
+const FIRST_TRY = HOUR + 2 * AFTER_AIR_MS;
+const NEXT_TRY = HOUR + AFTER_AIR_MS;
+
 /** The real list of series, with one episode that airs in an hour. */
 function realList(t: any) {
   const air = NOW + HOUR;
@@ -522,26 +555,78 @@ function realList(t: any) {
   return { run, entry: () => autoDownload.autoDlList()[0] };
 }
 
-for (const status of ["error", "interrupted"]) {
-  test(`a download that started and then ended as ${status} is tried again`, async (t) => {
-    const { run, entry } = realList(t);
-    await run.pass(HOUR + 2 * AFTER_AIR_MS);
-    assert.equal(entry().grabbedCount, 1);
-    assert.equal(entry().waiting, false);
-    run.change.setStatus(status);
-    assert.deepEqual([entry().grabbedCount, entry().waiting, entry().lastGrabbed], [0, true, null]);
-    await run.pass(HOUR + AFTER_AIR_MS);
-    assert.ok(run.calls.includes("removed download-1"));
-    assert.deepEqual(
-      run.change.items().map((item) => item.id),
-      ["download-2"],
-    );
-    run.change.setStatus("done");
-    assert.deepEqual([entry().grabbedCount, entry().waiting], [1, false]);
-    assert.deepEqual(entry().started, []);
-    run.harness.unmount();
-  });
-}
+test("a download that was cut off goes on where it was, from the same source", async (t) => {
+  const { run, entry } = realList(t);
+  await run.pass(FIRST_TRY);
+  assert.equal(entry().grabbedCount, 1);
+  assert.equal(entry().waiting, false);
+  run.change.setStatus("interrupted", 900);
+  assert.deepEqual([entry().grabbedCount, entry().waiting, entry().lastGrabbed], [0, true, null]);
+  await run.pass(NEXT_TRY);
+  assert.deepEqual(run.change.wanted.at(-1), { first: "a", skip: undefined });
+  assert.deepEqual(run.change.tries, ["new a", "continue download-1"]);
+  assert.equal(entry().grabbedCount, 1);
+  run.change.setStatus("done");
+  assert.deepEqual([entry().grabbedCount, entry().waiting], [1, false]);
+  assert.deepEqual(entry().started, []);
+  run.harness.unmount();
+});
+
+test("the old link is used when the search no longer finds the source", async (t) => {
+  const { run } = realList(t);
+  await run.pass(FIRST_TRY);
+  run.change.setStatus("interrupted", 900);
+  run.change.sources = [];
+  run.change.oldLink = true;
+  await run.pass(NEXT_TRY);
+  assert.deepEqual(run.change.tries, ["new a", "retry download-1"]);
+  run.harness.unmount();
+});
+
+test("it starts over only when it cannot go on", async (t) => {
+  const { run } = realList(t);
+  await run.pass(FIRST_TRY);
+  run.change.setStatus("interrupted", 900);
+  run.change.sources = ["b"];
+  await run.pass(NEXT_TRY);
+  assert.deepEqual(run.change.tries, ["new a", "removed download-1", "new b"]);
+  run.harness.unmount();
+});
+
+test("a source that brings more bytes is kept, one that brings none is left out", async (t) => {
+  const { run } = realList(t);
+  await run.pass(FIRST_TRY);
+  run.change.setStatus("error", 500);
+  await run.pass(NEXT_TRY);
+  run.change.setStatus("error", 800);
+  await run.pass(NEXT_TRY);
+  run.change.setStatus("error", 800);
+  await run.pass(NEXT_TRY);
+  assert.deepEqual(run.change.tries, [
+    "new a",
+    "continue download-1",
+    "continue download-1",
+    "removed download-1",
+    "new b",
+  ]);
+  assert.deepEqual(run.change.wanted.at(-1), { first: "a", skip: ["a"] });
+  run.harness.unmount();
+});
+
+test("an episode is left alone after three sources that brought nothing", async (t) => {
+  const { run, entry } = realList(t);
+  await run.pass(FIRST_TRY);
+  for (let i = 0; i < 3; i += 1) {
+    run.change.setStatus("error", 0);
+    await run.pass(NEXT_TRY);
+  }
+  const tries = ["new a", "removed download-1", "new b", "removed download-2", "new c"];
+  assert.deepEqual(run.change.tries, tries);
+  assert.equal(entry().waiting, false);
+  await run.pass(DAY);
+  assert.deepEqual(run.change.tries, tries);
+  run.harness.unmount();
+});
 
 test("a canceled download is not tried again, one that was retried by hand counts", async (t) => {
   const { run, entry } = realList(t);

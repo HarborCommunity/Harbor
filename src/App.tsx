@@ -156,7 +156,7 @@ import { GameDownloadNotificationsRunner } from "@/lib/games/download-notificati
 import { GameSourceAlertsRunner } from "@/lib/games/source-alerts-runner";
 import { MangaTrackingRunner } from "@/lib/manga-tracking";
 import { afterFirstPaint } from "@/lib/after-first-paint";
-import { useHiddenRun } from "@/lib/auto-download/watch";
+import { useHiddenRun } from "@/lib/auto-download/hidden-run";
 import { RemoteHostMount } from "@/lib/remote/host-mount";
 import { RemoteOpenBridge } from "@/lib/remote/remote-open-bridge";
 import { PlayOnModal } from "@/components/play-on-modal";
@@ -832,7 +832,9 @@ export function App({ onReady }: { onReady?: () => void }) {
                                                     <UpdateRoot />
                                                     <NewLookRoot />
                                                     <VoyageRoot />
-                                                    <ScreensaverRoot />
+                                                    <OnceOpened>
+                                                      <ScreensaverRoot />
+                                                    </OnceOpened>
                                                   </HarborErrorBoundary>
                                                   <ErrorView />
                                                   <DevErrorTrigger />
@@ -1263,15 +1265,18 @@ function Shell({ onReady }: { onReady?: () => void }) {
   // render before the launch effect enters it. Standard still mounts on exit.
   const bpPicker =
     bigPicture && !!picker && !playbackCoversBigPicture({ player: !!player, picker, stackKinds });
+  // Started unseen: no Home with its trailers and no Big Picture until somebody opens the window.
+  const hiddenRun = useHiddenRun();
   const standardCovered = isTvBuild() && bigPicture && (!picker || bpPicker);
   const skipStandardHome =
-    isTvBuild() &&
-    (bigPicture ||
-      shouldAutoStartBigPicture({
-        autoStart: settings.bigPictureAutoStart,
-        alreadyBooted: bigPictureBootChecked.current,
-        kidProfileActive: kid !== null,
-      }));
+    hiddenRun ||
+    (isTvBuild() &&
+      (bigPicture ||
+        shouldAutoStartBigPicture({
+          autoStart: settings.bigPictureAutoStart,
+          alreadyBooted: bigPictureBootChecked.current,
+          kidProfileActive: kid !== null,
+        })));
   // Big Picture warms its own routes. Loading the Standard screens too
   // spends LG's first idle frames parsing a second set of views.
   useViewPreloader(settings.tmdbKey, skipStandardHome);
@@ -1386,6 +1391,8 @@ function Shell({ onReady }: { onReady?: () => void }) {
   }, []);
 
   useEffect(() => {
+    // It has a fullscreen and a sound, so it waits until somebody is there.
+    if (hiddenRun) return;
     // Autostart is a launch-only decision. Consume the check on the first run
     // whatever the outcome, so turning the setting on later does not drop the
     // user straight into Big Picture.
@@ -1406,7 +1413,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
       return;
     }
     enterBigPicture();
-  }, [settings.bigPictureAutoStart, settings.bigPictureDisplay, kid, mobilePreview]);
+  }, [hiddenRun, settings.bigPictureAutoStart, settings.bigPictureDisplay, kid, mobilePreview]);
 
   // The splash runs before settings load: it reads the scale and the autostart from these hints.
   useEffect(() => {

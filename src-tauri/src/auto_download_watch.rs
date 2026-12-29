@@ -8,9 +8,9 @@
 
 use std::fs::{File, OpenOptions};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
@@ -28,13 +28,15 @@ const POLL: Duration = Duration::from_secs(30);
 const FIRST_START_AFTER_MS: u64 = 60_000;
 /// Keeps a check that never reports a new time from starting Harbor over and over.
 const RETRY_AFTER_MS: u64 = 60 * 60 * 1000;
-/// A hidden Harbor whose page did not report by then would stay unseen forever.
-const PAGE_DEADLINE: Duration = Duration::from_secs(180);
+/// The hidden page reports every 30 seconds, or every minute when the web view slows it down. One
+/// that is silent for this long is broken and would stay unseen forever.
+const PAGE_DEADLINE: Duration = Duration::from_secs(300);
 const WINDOW_POLL: Duration = Duration::from_secs(1);
 
 static DATA_DIR: OnceLock<PathBuf> = OnceLock::new();
 static BACKGROUND: AtomicBool = AtomicBool::new(false);
-static PAGE_REPORTED: AtomicBool = AtomicBool::new(false);
+/// Seconds since the page last reported. Counted, not read from a clock, which goes on in standby.
+static PAGE_SILENT: AtomicU64 = AtomicU64::new(0);
 static HELD: AtomicBool = AtomicBool::new(false);
 static RUNNING_LOCK: Mutex<Option<File>> = Mutex::new(None);
 static STATE_WRITE: Mutex<()> = Mutex::new(());
@@ -144,6 +146,41 @@ fn start(arg: &str) -> std::io::Result<()> {
     command.spawn().map(|_| ())
 }
 
+#[cfg(windows)]
+fn on_battery() -> bool {
+    use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
+    let mut status = SYSTEM_POWER_STATUS::default();
+    unsafe { GetSystemPowerStatus(&mut status) }.is_ok() && status.ACLineStatus == 0
+}
+
+#[cfg(target_os = "macos")]
+fn on_battery() -> bool {
+    std::process::Command::new("/usr/bin/pmset")
+        .args(["-g", "batt"])
+        .output()
+        .is_ok_and(|out| String::from_utf8_lossy(&out.stdout).contains("'Battery Power'"))
+}
+
+#[cfg(target_os = "linux")]
+fn on_battery() -> bool {
+    let Ok(supplies) = std::fs::read_dir("/sys/class/power_supply") else {
+        return false;
+    };
+    supplies.flatten().any(|supply| {
+        let is = |name: &str, value: &str| {
+            std::fs::read_to_string(supply.path().join(name))
+                .is_ok_and(|text| text.trim().eq_ignore_ascii_case(value))
+        };
+        // The battery of a mouse or a headset has the scope "Device".
+        is("type", "Battery") && is("status", "Discharging") && !is("scope", "Device")
+    })
+}
+
+#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
+fn on_battery() -> bool {
+    false
+}
+
 fn watch(dir: &Path) {
     let Some(_watching) = take_lock(dir, WATCHER_LOCK) else {
         return;
@@ -160,7 +197,8 @@ fn watch(dir: &Path) {
         let Some(at) = start_at(read_state(dir), since) else {
             return;
         };
-        if now < at {
+        // A laptop waits for its charger: a download would empty the battery with nobody there.
+        if now < at || on_battery() {
             continue;
         }
         if update_state(dir, |state| state.last_start_ms = Some(now)).is_ok() {
@@ -228,7 +266,7 @@ fn still_hidden(app: &AppHandle) -> bool {
 }
 
 /// Watches a hidden Harbor: notices when its window is shown, and ends it when its page never comes
-/// up. Showing a window sends no event of its own, and it does not always get the focus.
+/// up or breaks later. Showing a window sends no event of its own, and it does not always get the focus.
 pub fn guard_background(app: &AppHandle) {
     std::thread::spawn(renew_autostart);
     if !in_background() {
@@ -236,10 +274,10 @@ pub fn guard_background(app: &AppHandle) {
     }
     let app = app.clone();
     std::thread::spawn(move || {
-        let started = Instant::now();
         while still_hidden(&app) {
-            if started.elapsed() > PAGE_DEADLINE && !PAGE_REPORTED.load(Ordering::SeqCst) {
-                eprintln!("[harbor::auto-download] the hidden page did not start, closing");
+            let silent = PAGE_SILENT.fetch_add(WINDOW_POLL.as_secs(), Ordering::SeqCst);
+            if silent > PAGE_DEADLINE.as_secs() {
+                eprintln!("[harbor::auto-download] the hidden page does not answer, closing");
                 app.exit(0);
                 return;
             }
@@ -329,7 +367,6 @@ pub struct WatchStatus {
 
 #[tauri::command]
 pub async fn auto_download_watch_status() -> Result<WatchStatus, String> {
-    PAGE_REPORTED.store(true, Ordering::SeqCst);
     let supported = supported();
     Ok(WatchStatus {
         supported,
@@ -355,6 +392,12 @@ pub async fn auto_download_watch_set(enabled: bool) -> Result<(), String> {
 #[tauri::command]
 pub async fn auto_download_watch_due(due_ms: Option<u64>) -> Result<(), String> {
     update_state(app_dir()?, |state| state.due_ms = due_ms)
+}
+
+/// The part of the page that checks and ends the hidden run is still at work.
+#[tauri::command]
+pub async fn auto_download_background_alive() {
+    PAGE_SILENT.store(0, Ordering::SeqCst);
 }
 
 /// The hidden check and its downloads are done. Does nothing once the user opened the window.

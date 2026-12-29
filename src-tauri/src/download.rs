@@ -39,6 +39,8 @@ enum DownloadEnd {
 const EMIT_INTERVAL_MS: u128 = 250;
 const EMIT_BYTES: u64 = 4 * 1024 * 1024;
 const MIN_VIDEO_BYTES: u64 = 512 * 1024;
+/// Without a byte for this long a download has failed. What it has stays, so it can go on later.
+const QUIET_LIMIT: Duration = Duration::from_secs(10 * 60);
 const BROWSER_UA: &str =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
 
@@ -73,6 +75,7 @@ pub async fn download_start(
         &cancel,
         &on_event,
         media_kind.as_deref() == Some("audio"),
+        QUIET_LIMIT,
     )
     .await;
     state.tasks.lock().unwrap().remove(&id);
@@ -106,6 +109,7 @@ async fn run_download(
     cancel: &Arc<AtomicBool>,
     on_event: &Channel<DownloadEvent>,
     audio: bool,
+    quiet_limit: Duration,
 ) -> Result<(), DownloadEnd> {
     let part = format!("{}.part", dest);
 
@@ -147,7 +151,9 @@ async fn run_download(
     let resp = tokio::select! {
         biased;
         _ = wait_cancelled(cancel) => return Err(DownloadEnd::Canceled(start_byte)),
-        r = req.send() => r.map_err(|e| DownloadEnd::Failed(format!("request: {}", e)))?,
+        r = tokio::time::timeout(quiet_limit, req.send()) => r
+            .map_err(|_| went_quiet())?
+            .map_err(|e| DownloadEnd::Failed(format!("request: {}", e)))?,
     };
     let status = resp.status();
     eprintln!(
@@ -239,10 +245,21 @@ async fn run_download(
                 let _ = writer.flush().await;
                 return Err(DownloadEnd::Canceled(received));
             }
-            n = stream.next() => n,
+            n = tokio::time::timeout(quiet_limit, stream.next()) => n,
+        };
+        let Ok(next) = next else {
+            let _ = writer.flush().await;
+            return Err(went_quiet());
         };
         let Some(chunk) = next else { break };
-        let bytes = chunk.map_err(|e| DownloadEnd::Failed(format!("stream: {}", e)))?;
+        let bytes = match chunk {
+            Ok(bytes) => bytes,
+            Err(e) => {
+                // Keeps what is still in memory, so the next try goes on from the last byte.
+                let _ = writer.flush().await;
+                return Err(DownloadEnd::Failed(format!("stream: {}", e)));
+            }
+        };
         writer
             .write_all(&bytes)
             .await
@@ -284,6 +301,10 @@ async fn run_download(
     Ok(())
 }
 
+fn went_quiet() -> DownloadEnd {
+    DownloadEnd::Failed("the source stopped sending".to_string())
+}
+
 async fn wait_cancelled(cancel: &Arc<AtomicBool>) {
     while !cancel.load(Ordering::Relaxed) {
         tokio::time::sleep(Duration::from_millis(150)).await;
@@ -294,5 +315,68 @@ fn log_host(url: &str) -> String {
     match url.split_once("://") {
         Some((scheme, rest)) => format!("{}://{}/…", scheme, rest.split('/').next().unwrap_or("")),
         None => url.chars().take(48).collect(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tokio::io::AsyncReadExt;
+
+    const HALF: usize = 600_000;
+
+    /// Sends the first half and then nothing more, and the rest to whoever asks for it.
+    async fn quiet_server() -> String {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/film.mkv", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            while let Ok((mut socket, _)) = listener.accept().await {
+                tokio::spawn(async move {
+                    let mut request = vec![0; 4096];
+                    let read = socket.read(&mut request).await.unwrap_or(0);
+                    let request = String::from_utf8_lossy(&request[..read]).to_lowercase();
+                    let rest = request.contains(&format!("range: bytes={HALF}-"));
+                    let (from, length) = if rest { (HALF, HALF) } else { (0, 2 * HALF) };
+                    let head = format!(
+                        "HTTP/1.1 206 Partial Content\r\nContent-Type: video/x-matroska\r\nContent-Length: {length}\r\nContent-Range: bytes {from}-{}/{}\r\n\r\n",
+                        2 * HALF - 1,
+                        2 * HALF
+                    );
+                    let _ = socket.write_all(head.as_bytes()).await;
+                    let _ = socket.write_all(&vec![u8::from(rest); HALF]).await;
+                    tokio::time::sleep(Duration::from_secs(30)).await;
+                });
+            }
+        });
+        url
+    }
+
+    #[tokio::test]
+    async fn a_source_that_goes_quiet_fails_and_the_next_try_goes_on() {
+        let dir = std::env::temp_dir().join(format!("harbor-quiet-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let dest = dir.join("film.mkv");
+        let url = quiet_server().await;
+        let run = || async {
+            run_download(
+                &url,
+                dest.to_str().unwrap(),
+                &HashMap::new(),
+                &Arc::new(AtomicBool::new(false)),
+                &Channel::new(|_| Ok(())),
+                false,
+                Duration::from_millis(400),
+            )
+            .await
+        };
+
+        assert!(matches!(run().await, Err(DownloadEnd::Failed(_))));
+        assert_eq!(std::fs::metadata(dir.join("film.mkv.part")).unwrap().len(), HALF as u64);
+
+        assert!(run().await.is_ok());
+        let saved = std::fs::read(&dest).unwrap();
+        assert_eq!(saved.len(), 2 * HALF);
+        assert_eq!((saved[HALF - 1], saved[HALF]), (0, 1));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

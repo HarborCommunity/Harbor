@@ -11,7 +11,12 @@ import type { Resolution, ScoredStream } from "@/lib/streams/types";
 import type { PlayEpisode } from "@/lib/view";
 import { readSettings } from "./context";
 
-export type DownloadPick = { url: string; headers?: Record<string, string>; label: string };
+export type DownloadPick = {
+  url: string;
+  headers?: Record<string, string>;
+  label: string;
+  source?: string;
+};
 
 export type ResolveOptions = {
   allowP2p: boolean;
@@ -20,6 +25,10 @@ export type ResolveOptions = {
   debrids: DebridStore[];
   addons: Addon[];
   signal: AbortSignal;
+  /** The source of a download that broke off: only the same file can go on where it was. */
+  first?: string;
+  /** Sources that failed. */
+  skip?: string[];
 };
 
 const HEIGHT: Record<Resolution, number> = {
@@ -50,6 +59,15 @@ function isStub(s: ScoredStream): boolean {
 
 function isCached(s: ScoredStream, debrids: DebridStore[]): boolean {
   return debrids.some((d) => s.cached[d.slug] === true || s.inLibrary[d.slug] === true);
+}
+
+/** The same for every link to the same file. Links themselves change with each search. */
+export function sourceKey(s: ScoredStream): string | undefined {
+  const hints = s.behaviorHints;
+  const filename = hints?.filenameBuilt ? undefined : (hints?.filename ?? hints?.fileName);
+  if (s.infoHash) return `${s.infoHash.toLowerCase()}:${s.fileIdx ?? filename ?? ""}`;
+  if (filename) return `${s.addonId}:${filename}:${hints?.videoSize ?? s.size ?? ""}`;
+  return s.url;
 }
 
 function labelFor(s: ScoredStream): string {
@@ -90,48 +108,44 @@ export async function resolveBestDownload(
   const result = await runPipeline(input, opts.signal);
   if (opts.signal.aborted) return null;
   const hint: EpisodeHint = { season: episode?.season ?? null, episode: episode?.episode ?? null };
+  const skip = new Set(opts.skip);
   const candidates = result.picker.all
-    .filter((s) => passesMaxHeight(s, opts.maxHeight) && !isStub(s))
+    .filter(
+      (s) => passesMaxHeight(s, opts.maxHeight) && !isStub(s) && !skip.has(sourceKey(s) ?? ""),
+    )
     .sort((a, b) => b.score - a.score);
 
-  const cached = candidates.filter((s) => isCached(s, opts.debrids)).slice(0, MAX_CACHED_TRIES);
-  for (const pick of cached) {
+  const cached = candidates.filter((s) => isCached(s, opts.debrids));
+  const p2p = opts.allowP2p
+    ? candidates.filter((s) => Boolean(s.infoHash) && !isCached(s, opts.debrids))
+    : [];
+  const tries = [...cached.slice(0, MAX_CACHED_TRIES), ...p2p.slice(0, MAX_P2P_TRIES)];
+  const first = opts.first
+    ? [...cached, ...p2p].find((s) => sourceKey(s) === opts.first)
+    : undefined;
+  if (first) tries.unshift(first);
+
+  for (const pick of tries) {
     if (opts.signal.aborted) return null;
+    const viaP2p = !isCached(pick, opts.debrids);
     const r = await resolveStream(
       pick,
       opts.debrids,
       opts.signal,
-      false,
+      viaP2p,
       false,
       hint,
-      false,
+      viaP2p,
       false,
       selectionContextForMetaType(meta.type, pick, hint),
     );
     if (r.ok && r.data.url)
-      return { url: r.data.url, headers: r.data.headers, label: labelFor(pick) };
-  }
-
-  if (!opts.allowP2p) return null;
-
-  const p2p = candidates
-    .filter((s) => Boolean(s.infoHash) && !isCached(s, opts.debrids))
-    .slice(0, MAX_P2P_TRIES);
-  for (const pick of p2p) {
-    if (opts.signal.aborted) return null;
-    const r = await resolveStream(
-      pick,
-      opts.debrids,
-      opts.signal,
-      true,
-      false,
-      hint,
-      true,
-      false,
-      selectionContextForMetaType(meta.type, pick, hint),
-    );
-    if (r.ok && r.data.url)
-      return { url: r.data.url, headers: r.data.headers, label: labelFor(pick) };
+      return {
+        url: r.data.url,
+        headers: r.data.headers,
+        label: labelFor(pick),
+        source: sourceKey(pick),
+      };
   }
   return null;
 }

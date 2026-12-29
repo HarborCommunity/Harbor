@@ -9,7 +9,6 @@ function watch(
   const calls: [string, unknown][] = [];
   const state = { items: options.items ?? [], fail: options.fail ?? false };
   let changed = () => {};
-  let shown = () => {};
   const is = (os: string) => () => (options.os ?? "windows") === os;
   const harness = hookHarness("src/lib/auto-download/watch.ts", name, {
     "@tauri-apps/api/core": {
@@ -19,10 +18,6 @@ function watch(
         return { supported: true, enabled: true, background: !!options.background };
       },
     },
-    "@tauri-apps/api/event": {
-      listen: async (_event: string, fn: () => void) => ((shown = fn), () => (shown = () => {})),
-    },
-    "@/lib/boot-splash/shown": { SHOWN_EVENT: "shown" },
     "@/lib/download/downloads-store": {
       downloadsSnapshot: () => state.items,
       subscribeDownloads: (fn: () => void) => ((changed = fn), () => (changed = () => {})),
@@ -33,7 +28,7 @@ function watch(
       isLinuxDesktop: is("linux"),
     },
   });
-  return { call: harness.render, calls, state, change: () => changed(), show: () => shown() };
+  return { call: harness.render, calls, state, change: () => changed() };
 }
 
 test("the next time is sent once, and again after a failed save", async () => {
@@ -67,27 +62,4 @@ test("the wait ends with the last running download", async () => {
   run.change();
   await flushPromises();
   assert.equal(settled, true);
-});
-
-test("a run counts as hidden until the window is shown", async () => {
-  const hidden = watch("useHiddenRun", { background: true });
-  assert.equal(hidden.call(), true);
-  await flushPromises();
-  assert.equal(hidden.call(), true);
-  hidden.show();
-  assert.equal(hidden.call(), false);
-});
-
-test("a Harbor that was opened normally, or a phone, is not a hidden run", async () => {
-  const opened = watch("useHiddenRun");
-  opened.call();
-  await flushPromises();
-  assert.equal(opened.call(), false);
-  const failed = watch("useHiddenRun", { fail: true });
-  failed.call();
-  await flushPromises();
-  assert.equal(failed.call(), false);
-  const phone = watch("useHiddenRun", { os: "android" });
-  assert.equal(phone.call(), false);
-  assert.equal(phone.calls.length, 0);
 });

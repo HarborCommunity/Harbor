@@ -1,4 +1,5 @@
 /** Play a local custom DM alert when set, otherwise use Harbor's short chime. */
+import { hiddenRun } from "@/lib/auto-download/hidden-run";
 import { currentDmCustomSound, currentDmCustomSoundVolume } from "./dm-preferences";
 
 let ctx: AudioContext | null = null;
@@ -6,7 +7,7 @@ let customAudio: HTMLAudioElement | null = null;
 let customAudioUrl: string | null = null;
 
 export function playDmChime(): void {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined" || hiddenRun()) return;
 
   const customSound = currentDmCustomSound();
   if (customSound) {

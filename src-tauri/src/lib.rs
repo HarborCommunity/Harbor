@@ -1906,6 +1906,7 @@ pub fn run(make_context: fn() -> tauri::Context<tauri::Wry>) {
             auto_download_watch::auto_download_watch_status,
             auto_download_watch::auto_download_watch_set,
             auto_download_watch::auto_download_watch_due,
+            auto_download_watch::auto_download_background_alive,
             auto_download_watch::auto_download_background_done,
             close_aux_windows,
             desktop_notify::send_clickable_notification,

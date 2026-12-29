@@ -1,18 +1,23 @@
 import { useEffect, useSyncExternalStore } from "react";
 import {
   autoDlList,
+  gaveUp,
   isAutoDownloaded,
   recordGrab,
   settleGrabs,
   subscribeAutoDownload,
   updateAutoDownload,
   type AutoDlSeries,
+  type AutoDlStarted,
 } from "@/lib/auto-download";
 import { meta as fetchMeta, narrowMediaType, type Meta } from "@/lib/cinemeta";
 import {
+  continueDownload,
+  downloadCapabilities,
   downloadsSnapshot,
   enqueueDownload,
   removeDownload,
+  retryDownload,
   subscribeDownloads,
 } from "@/lib/download/downloads-store";
 import { keepAwake } from "@/lib/keep-awake";
@@ -22,7 +27,8 @@ import { tmdbImdbId } from "@/lib/providers/tmdb/tmdb-imdb-resolve";
 import { closingWorkDone } from "./closing-work";
 import { gatherContext, readAuthKey, type AutoDlContext } from "./context";
 import { eligibleEpisodes, grabKey, unairedDates } from "./episodes";
-import { resolveBestDownload } from "./resolve";
+import { hiddenRun } from "./hidden-run";
+import { resolveBestDownload, type DownloadPick } from "./resolve";
 import {
   MIN_GAP_MS,
   dueSeries,
@@ -32,7 +38,13 @@ import {
   nextWatchAt,
   seriesCheckAt,
 } from "./schedule";
-import { closeBackgroundRun, downloadsSettled, publishWatchDue, watchStatus } from "./watch";
+import {
+  closeBackgroundRun,
+  downloadsSettled,
+  publishWatchDue,
+  reportAlive,
+  watchStatus,
+} from "./watch";
 
 const FIRST_DELAY_MS = 30_000;
 /** On a phone, where the alert for an episode that is out may just have opened Harbor. */
@@ -96,11 +108,23 @@ function settleDownloads(): void {
 }
 
 /** What is left of an earlier try would keep the file name, and one more row for each try. */
-async function clearFailedTry(id: string, key: string): Promise<void> {
-  const failed = autoDlList()
-    .find((s) => s.id === id)
-    ?.started.find((s) => s.key === key && s.failed);
-  if (failed) await removeDownload(failed.downloadId).catch(() => {});
+async function clearFailedTry(failed: AutoDlStarted): Promise<void> {
+  await removeDownload(failed.downloadId).catch(() => {});
+}
+
+/** Goes on where a download broke off: with a new link to the same file, or else the old link. */
+async function goOn(failed: AutoDlStarted, hit: DownloadPick | null): Promise<boolean> {
+  if (!failed.source || failed.bad?.includes(failed.source)) return false;
+  try {
+    if (hit?.source === failed.source) {
+      return await continueDownload(failed.downloadId, hit.url, hit.headers);
+    }
+    if (!downloadCapabilities(failed.downloadId)?.retry) return false;
+    await retryDownload(failed.downloadId);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
@@ -181,6 +205,7 @@ async function processSeries(
     updateAutoDownload(series.id, { stop: { ...series.stop, from: series.grabbedCount } });
   }
   for (const k of series.grabbedKeys) grabbed.add(k);
+  for (const s of series.started) if (gaveUp(s)) grabbed.add(s.key);
 
   const fresh = autoDlList().find((s) => s.id === series.id) ?? series;
   const eps = eligibleEpisodes(fresh, m, grabbed);
@@ -199,7 +224,10 @@ async function processSeries(
         const key = grabKey(series.id, ep.season, ep.episode);
         if (grabbed.has(key) || claimedKeys.has(key)) return;
         attempted.push(key);
+        const failed = current.started.find((s) => s.key === key && s.failed);
         const hit = await resolveBestDownload(m, ep, {
+          first: failed?.source,
+          skip: failed?.bad,
           allowP2p: current.allowP2p,
           maxHeight: current.maxHeight,
           imdbId,
@@ -207,13 +235,24 @@ async function processSeries(
           addons: ctx.addons,
           signal,
         });
-        if (hit) found += 1;
-        if (!hit || signal.aborted || gen !== runGen) return;
+        if (signal.aborted || gen !== runGen) return;
         if (grabbed.has(key) || claimedKeys.has(key)) return;
         grabbed.add(key);
         claimedKeys.add(key);
         try {
-          await clearFailedTry(series.id, key);
+          if (failed && (await goOn(failed, hit))) {
+            found += 1;
+            const { downloadId, label, source, bytes, tries, bad } = failed;
+            recordGrab(series.id, key, label, downloadId, { source, bytes, tries, bad });
+            settleDownloads();
+            return;
+          }
+          if (!hit) {
+            grabbed.delete(key);
+            return;
+          }
+          found += 1;
+          if (failed) await clearFailedTry(failed);
           const downloadId = await withTimeout(
             enqueueDownload({
               meta: m,
@@ -225,7 +264,11 @@ async function processSeries(
             }),
             ENQUEUE_TIMEOUT_MS,
           );
-          recordGrab(series.id, key, `S${ep.season}E${ep.episode}`, downloadId);
+          recordGrab(series.id, key, `S${ep.season}E${ep.episode}`, downloadId, {
+            source: hit.source,
+            tries: failed?.tries,
+            bad: failed?.bad,
+          });
           settleDownloads();
         } catch {
           grabbed.delete(key);
@@ -315,10 +358,11 @@ function checkEnded(): Promise<void> {
 /** Harbor was started unseen, only for this: check at once, finish the downloads and close. */
 async function runInBackground(): Promise<void> {
   if (!(await watchStatus()).background) return;
+  void reportAlive();
   const giveUpAt = Date.now() + NETWORK_WAIT_MS;
   while (navigator.onLine === false && Date.now() < giveUpAt) await delay(1000);
   // Nobody moves the mouse, and a computer that falls asleep cuts the download off.
-  const release = keepAwake();
+  const release = keepAwake("system");
   await runAutoDownloadCheck();
   // The timer may have started a check of its own: first here, or during a long download.
   do {
@@ -342,6 +386,7 @@ export function useAutoDownloadRunner(): void {
     const quick = phone && missingEpisodes(autoDlList(), Date.now()).length > 0;
     const firstAt = Date.now() + (quick ? QUICK_DELAY_MS : FIRST_DELAY_MS);
     const tick = () => {
+      if (hiddenRun()) void reportAlive();
       const now = Date.now();
       const due = lastRunAt == null ? firstAt : nextCheckAt(autoDlList(), lastRunAt, now);
       if (due !== nextRunAt) {
