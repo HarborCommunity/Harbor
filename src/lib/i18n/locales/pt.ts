@@ -534,6 +534,7 @@ const pt: Record<string, string> = {
   ...accountSync,
   ...interfaceFill,
   ...interfaceFill2,
+  ...audioMemory,
 };
 
 export default pt;
@@ -542,3 +543,4 @@ import castStudio from "./pt/cast-studio";
 import externalAudio from "./pt/external-audio";
 import themeHarbor from "./pt/theme-harbor";
 import awardWords from "./pt/award-words";
+import audioMemory from "./pt/audio-memory";

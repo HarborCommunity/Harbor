@@ -303,6 +303,9 @@ const playback: Record<string, string> = {
   "Stop playback when you minimize Harbor or send it to the tray.":
     "最小化 Harbor 或将其收起到系统托盘时暂停播放。",
   "Pause when unfocused": "窗口失去焦点时暂停",
+  "Media keys start a paused video in the background": "媒体键可继续播放后台暂停的视频",
+  "When off, the media keys go to your other apps once you pause a video and switch away. Music in Harbor always keeps them.":
+    "关闭时，当你暂停视频并切换到其他窗口后，媒体键将由其他应用使用。Harbor 中的音乐始终保留媒体键。",
   "Stop playback whenever another window takes focus.": "其他窗口获得焦点时暂停播放。",
   "Saves your whole Harbor setup to one file: theme, home layout, settings, addons, profiles, watchlist, player layouts, watch progress, and more. Your Stremio sign-in is left out on purpose.":
     "将整个 Harbor 配置保存到一个文件中，包括主题、首页布局、设置、插件、个人资料、片单、播放器布局、观看进度等。Stremio 登录信息会特意排除。",
@@ -683,7 +686,6 @@ const playback: Record<string, string> = {
   "When on, a connected controller moves focus around Harbor and drives the player. Turn it off to ignore all controllers.":
     "开启后，已连接的控制器可在 Harbor 中移动焦点并控制播放器。关闭后将忽略所有控制器。",
   "In the player": "在播放器中",
-  "Play or pause": "播放或暂停",
   "Seek back or forward": "快退或快进",
   "Volume up or down": "调高或调低音量",
   "Exit player": "退出播放器",

@@ -538,6 +538,7 @@ const ru: Record<string, string> = {
   ...accountSync,
   ...interfaceFill,
   ...interfaceFill2,
+  ...audioMemory,
 };
 
 export default ru;
@@ -546,3 +547,4 @@ import castStudio from "./ru/cast-studio";
 import externalAudio from "./ru/external-audio";
 import themeHarbor from "./ru/theme-harbor";
 import awardWords from "./ru/award-words";
+import audioMemory from "./ru/audio-memory";

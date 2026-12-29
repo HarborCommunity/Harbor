@@ -532,6 +532,7 @@ const de: Record<string, string> = {
   ...accountSync,
   ...interfaceFill,
   ...interfaceFill2,
+  ...audioMemory,
 };
 
 export default de;
@@ -540,3 +541,4 @@ import castStudio from "./de/cast-studio";
 import externalAudio from "./de/external-audio";
 import themeHarbor from "./de/theme-harbor";
 import awardWords from "./de/award-words";
+import audioMemory from "./de/audio-memory";

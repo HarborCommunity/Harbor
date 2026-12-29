@@ -526,6 +526,7 @@ const ja: Record<string, string> = {
   ...accountSync,
   ...interfaceFill,
   ...interfaceFill2,
+  ...audioMemory,
 };
 
 export default ja;
@@ -534,3 +535,4 @@ import castStudio from "./ja/cast-studio";
 import externalAudio from "./ja/external-audio";
 import themeHarbor from "./ja/theme-harbor";
 import awardWords from "./ja/award-words";
+import audioMemory from "./ja/audio-memory";

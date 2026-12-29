@@ -416,6 +416,10 @@ const catalog09: Record<string, string> = {
   "Pause narration": "Wstrzymaj narrację",
   "Pause when minimized": "Wstrzymuj po zminimalizowaniu",
   "Pause when unfocused": "Wstrzymuj po utracie fokusu",
+  "Media keys start a paused video in the background":
+    "Klawisze multimedialne wznawiają wstrzymane wideo w tle",
+  "When off, the media keys go to your other apps once you pause a video and switch away. Music in Harbor always keeps them.":
+    "Gdy wyłączone, po wstrzymaniu wideo i przejściu do innego okna klawisze multimedialne działają w innych aplikacjach. Muzyka w Harbor zawsze je zachowuje.",
   "Pause · Space": "Wstrzymaj · Spacja",
   Paused: "Wstrzymano",
   "Paused on": "Wstrzymano na",
@@ -635,7 +639,6 @@ const catalog09: Record<string, string> = {
   "Play movie": "Odtwórz film",
   "Play now": "Odtwórz teraz",
   "Play on": "Odtwórz na",
-  "Play or pause": "Odtwórz lub wstrzymaj",
   "Play to where the ad starts and add it, then play to the end and tap Now. You can also type the times. Add more than one if there are several.":
     "Odtwórz film do miejsca, w którym zaczyna się reklama, i dodaj je, a następnie odtwórz do końca reklamy i stuknij Teraz. Możesz też wpisać czasy. Jeśli reklam jest kilka, dodaj więcej niż jedną.",
   "Play tonight": "Odtwórz dziś wieczorem",

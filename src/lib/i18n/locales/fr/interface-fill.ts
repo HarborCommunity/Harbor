@@ -372,6 +372,8 @@ export default {
   "` or Esc to close": "` ou Esc pour fermer",
   "Download preparation timed out. Choose another source.":
     "Délai de préparation du téléchargement dépassé. Choisissez une autre source.",
+  "This entry only opens the page of a title. Choose another source.":
+    "Cette entrée ouvre seulement la page d'un titre. Choisissez une autre source.",
   "This source opens a website and cannot be played here. Choose another source.":
     "Cette source ouvre un site web et ne peut pas être lue ici. Choisissez une autre source.",
   "This source opens a website and cannot be downloaded. Choose another source.":
@@ -1960,6 +1962,8 @@ export default {
     "Collez un lien Spotify vers un morceau, un album, un artiste ou une liste de lecture. La lecture peut se limiter à des extraits.",
   "Check the link and try again.": "Vérifiez le lien et réessayez.",
   "Load player": "Charger le lecteur",
+  "Open this link on your phone or computer.":
+    "Ouvrez ce lien sur votre téléphone ou votre ordinateur.",
   "Could not open link.": "Impossible d’ouvrir le lien.",
   "music.habit.onRepeat": "En boucle",
   "music.habit.onRepeat.subtitle": "Les artistes que vous réécoutez sans cesse",
@@ -2428,8 +2432,13 @@ export default {
   "Caps how many score chips a poster shows. Extras drop off the end of the chip. You have {n} turned on.":
     "Limite le nombre de pastilles de note par affiche. Les dernières sont masquées au-delà de cette limite. Vous en avez activé {n}.",
   "Saturation and brightness": "Saturation et luminosité",
-  "How the buttons map in each context. Xbox glyphs are listed first, PlayStation second. The layout is fixed and cannot be changed.":
-    "Fonction des boutons selon le contexte. Les symboles Xbox précèdent ceux de PlayStation. La disposition est fixe.",
+  "What each button does. A connected controller shows its own buttons, otherwise Xbox comes first and PlayStation second.":
+    "Le rôle de chaque bouton. Une manette connectée affiche ses propres boutons, sinon Xbox vient en premier et PlayStation ensuite.",
+  "Confirm button": "Bouton de validation",
+  "The button that selects. The other one goes back. Automatic picks A on the right for Nintendo controllers and the bottom button for all others.":
+    "Le bouton qui sélectionne. L'autre revient en arrière. Automatique choisit le A de droite sur les manettes Nintendo et le bouton du bas sur toutes les autres.",
+  "Jump to the top bar": "Aller à la barre du haut",
+  "Play or pause, hold to speed up": "Lecture ou pause, maintenir pour accélérer",
   "Press Esc to stop.": "Appuyez sur Esc pour arrêter.",
   "On the pad, hold {button} to stop.": "Sur la manette, maintenez {button} pour arrêter.",
   "Show cursor": "Afficher le curseur",
