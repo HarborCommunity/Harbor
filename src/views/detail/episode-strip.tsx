@@ -343,6 +343,7 @@ function EpisodeStripCard({
           className="flex min-w-0 flex-1 flex-col gap-0.5 text-start focus-visible:outline-none"
         >
           <span
+            dir="auto"
             className={`truncate text-[13.5px] font-semibold text-ink ${spoiler?.title ? SPOILER_TEXT_CLASS : ""}`}
           >
             {ep.name || t("Episode {n}", { n: ep.orderNumber ?? ep.episodeNumber })}
@@ -355,6 +356,7 @@ function EpisodeStripCard({
           </span>
           {settings.showEpisodeDescription && ep.overview && (
             <p
+              dir="auto"
               className={`mt-0.5 line-clamp-2 text-[12px] leading-relaxed text-ink-muted ${spoiler?.desc ? SPOILER_TEXT_CLASS : ""}`}
             >
               {ep.overview}

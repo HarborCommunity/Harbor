@@ -63,6 +63,7 @@ export function TitlePlate({ title, logo }: { title: string; logo?: string }) {
   return (
     <div data-harbor-hero-title className="relative flex min-h-[120px] flex-col justify-end">
       <h1
+        dir="auto"
         className={`font-display text-[80px] font-medium leading-[0.95] tracking-tight text-ink transition-opacity duration-500 ${!hasLogo && settled ? "opacity-100" : "opacity-0"}`}
       >
         {title}

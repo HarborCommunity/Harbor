@@ -287,7 +287,10 @@ const SelectedSeasonPanel = memo(function SelectedSeasonPanel({
           </div>
           <div className="min-w-0 flex-1 py-1">
             <div className="flex items-center gap-2.5">
-              <h4 className="min-w-0 text-[20px] font-semibold leading-tight tracking-tight text-ink sm:text-[24px]">
+              <h4
+                dir="auto"
+                className="min-w-0 text-[20px] font-semibold leading-tight tracking-tight text-ink sm:text-[24px]"
+              >
                 {titleFor(active) || labelFor(active)}
               </h4>
               {titleFor(active) && labelFor(active) && (

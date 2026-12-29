@@ -164,7 +164,10 @@ export function EpisodeReviewsDialog({
     <ModalShell closing={closing} onDismiss={close} width={780} labelledBy={titleId}>
       <div className="flex items-start gap-4 px-6 pt-6">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="truncate text-[10.5px] font-bold uppercase tracking-[0.18em] text-ink-subtle">
+          <span
+            dir="auto"
+            className="truncate text-[10.5px] font-bold uppercase tracking-[0.18em] text-ink-subtle"
+          >
             {subtitle}
           </span>
           <h2 id={titleId} className="text-[17px] font-semibold tracking-tight text-ink">

@@ -674,6 +674,7 @@ export function EndScreen({
             >
               <MetaThumb meta={meta} className="aspect-video" />
               <span
+                dir="auto"
                 className="block truncate bg-[#12141c] px-3 py-2 font-semibold text-ink"
                 style={{ fontSize: `clamp(13px, ${0.76 * scale}vw, 20px)` }}
               >
@@ -709,6 +710,7 @@ export function EndScreen({
               {t("Now playing")}
             </div>
             <div
+              dir="auto"
               className="mt-1.5 font-bold"
               style={{ fontSize: `clamp(18px, ${1.15 * scale}vw, 32px)` }}
             >
@@ -785,6 +787,7 @@ export function EndScreen({
               {t("You just finished")}
             </div>
             <div
+              dir="auto"
               className="mt-1.5 font-bold"
               style={{ fontSize: `clamp(20px, ${1.35 * scale}vw, 38px)` }}
             >

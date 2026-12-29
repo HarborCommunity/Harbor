@@ -108,6 +108,7 @@ export function PreviewCrown({ data, height }: { data: PreviewData; height: numb
       <div className="absolute inset-x-5 bottom-0 flex flex-col">
         <h3
           data-stagger="0"
+          dir="auto"
           className={`-ms-px line-clamp-2 font-display text-[20px] font-semibold leading-[1.18] tracking-[-0.01em] text-ink ${
             resume ? "pb-[6px]" : "pb-[14px]"
           }`}

@@ -101,6 +101,11 @@ function createHarness(settingsOverrides: Record<string, unknown> = {}) {
     "@/lib/providers/harbor-imdb": {
       harborImdbEpisodes: cardLookup("rating", new Map()),
       harborImdbEpisodesCached: () => undefined,
+      harborImdbTitle: () => Promise.resolve(null),
+      harborImdbTitleCached: () => null,
+    },
+    "@/lib/simkl/ratings": {
+      simklCommunityRatingByImdb: () => Promise.resolve(null),
     },
     "@/lib/providers/tmdb/tmdb-imdb-resolve": {
       tmdbFromImdbCached: () => undefined,

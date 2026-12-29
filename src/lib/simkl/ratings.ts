@@ -103,6 +103,11 @@ export function useSimklCommunityRating(imdbId: string | null): {
   return useProxyRating(imdbId ? `imdb:${imdbId}` : null);
 }
 
+/** Resolve the community score for one IMDb id outside a React hook. */
+export function simklCommunityRatingByImdb(imdbId: string | null): Promise<number | null> {
+  return imdbId ? resolveRatingBySpec(`imdb:${imdbId}`) : Promise.resolve(null);
+}
+
 export function useSimklCardScores(imdbId: string | undefined): {
   score: number | null;
   loading: boolean;

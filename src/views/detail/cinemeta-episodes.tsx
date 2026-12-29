@@ -705,6 +705,7 @@ export function CinemetaEpisodeRow({
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <h4
+            dir="auto"
             className={`truncate text-[16px] font-semibold text-ink ${spoiler.title ? SPOILER_TEXT_CLASS : ""}`}
           >
             {ep.name || ep.title || formatAired(aired) || t("Episode {n}", { n: epNumber })}
@@ -722,6 +723,7 @@ export function CinemetaEpisodeRow({
           <EpisodeReleaseCountdown date={aired} />
           {(ep.overview ?? ep.description) && (
             <p
+              dir="auto"
               className={`line-clamp-2 text-[13.5px] leading-relaxed text-ink-muted ${spoiler.desc ? SPOILER_TEXT_CLASS : ""}`}
             >
               {ep.overview ?? ep.description}

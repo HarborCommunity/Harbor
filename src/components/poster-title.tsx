@@ -17,6 +17,7 @@ export function posterTitle(
       style={!kids && reserveFriendRow ? { height: posterTitleHeight(scale) } : undefined}
     >
       <p
+        dir="auto"
         style={{ fontSize: `${(kids ? 15 : 13) * scale}px` }}
         className={
           kids
