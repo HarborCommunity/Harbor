@@ -39,10 +39,19 @@ enum DownloadEnd {
 const EMIT_INTERVAL_MS: u128 = 250;
 const EMIT_BYTES: u64 = 4 * 1024 * 1024;
 const MIN_VIDEO_BYTES: u64 = 512 * 1024;
-/// Without a byte for this long a download has failed. What it has stays, so it can go on later.
+/// Without a byte for this long an automatic download has failed. What it has stays, so it can go on
+/// later. One started by hand waits: its peers may come back, and nothing would start it again.
 const QUIET_LIMIT: Duration = Duration::from_secs(10 * 60);
 const BROWSER_UA: &str =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
+
+/// What only holds for a download that nobody started by hand.
+#[derive(Clone, Copy)]
+struct Automatic {
+    quiet_limit: Duration,
+    /// How big the file was when the first part of it came.
+    total: Option<u64>,
+}
 
 fn total_from_content_range(value: &str) -> Option<u64> {
     value
@@ -52,6 +61,7 @@ fn total_from_content_range(value: &str) -> Option<u64> {
 }
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub async fn download_start(
     state: State<'_, DownloadState>,
     id: String,
@@ -60,6 +70,8 @@ pub async fn download_start(
     headers: Option<HashMap<String, String>>,
     on_event: Channel<DownloadEvent>,
     media_kind: Option<String>,
+    automatic: Option<bool>,
+    expected_total: Option<u64>,
 ) -> Result<(), String> {
     let cancel = Arc::new(AtomicBool::new(false));
     state
@@ -75,7 +87,10 @@ pub async fn download_start(
         &cancel,
         &on_event,
         media_kind.as_deref() == Some("audio"),
-        QUIET_LIMIT,
+        (automatic == Some(true)).then_some(Automatic {
+            quiet_limit: QUIET_LIMIT,
+            total: expected_total,
+        }),
     )
     .await;
     state.tasks.lock().unwrap().remove(&id);
@@ -109,8 +124,9 @@ async fn run_download(
     cancel: &Arc<AtomicBool>,
     on_event: &Channel<DownloadEvent>,
     audio: bool,
-    quiet_limit: Duration,
+    automatic: Option<Automatic>,
 ) -> Result<(), DownloadEnd> {
+    let quiet_limit = automatic.map(|a| a.quiet_limit);
     let part = format!("{}.part", dest);
 
     if let Some(parent) = std::path::Path::new(dest).parent() {
@@ -151,8 +167,7 @@ async fn run_download(
     let resp = tokio::select! {
         biased;
         _ = wait_cancelled(cancel) => return Err(DownloadEnd::Canceled(start_byte)),
-        r = tokio::time::timeout(quiet_limit, req.send()) => r
-            .map_err(|_| went_quiet())?
+        r = within(quiet_limit, req.send()) => r?
             .map_err(|e| DownloadEnd::Failed(format!("request: {}", e)))?,
     };
     let status = resp.status();
@@ -162,7 +177,11 @@ async fn run_download(
         resp.content_length()
     );
 
+    let expected = automatic.and_then(|a| a.total).filter(|_| start_byte > 0);
     if status == reqwest::StatusCode::RANGE_NOT_SATISFIABLE && start_byte > 0 {
+        if expected.is_some_and(|total| total != start_byte) {
+            return Err(other_file());
+        }
         let _ = tokio::fs::rename(&part, dest).await;
         let _ = on_event.send(DownloadEvent::Done {
             received: start_byte,
@@ -220,6 +239,10 @@ async fn run_download(
     } else {
         resp.content_length()
     };
+    // Before the part is opened: another file must not be added to it, nor take its place.
+    if expected.is_some() && total.is_some() && expected != total {
+        return Err(other_file());
+    }
 
     let mut received = if resuming { start_byte } else { 0 };
     let file = if resuming {
@@ -245,11 +268,14 @@ async fn run_download(
                 let _ = writer.flush().await;
                 return Err(DownloadEnd::Canceled(received));
             }
-            n = tokio::time::timeout(quiet_limit, stream.next()) => n,
+            n = within(quiet_limit, stream.next()) => n,
         };
-        let Ok(next) = next else {
-            let _ = writer.flush().await;
-            return Err(went_quiet());
+        let next = match next {
+            Ok(next) => next,
+            Err(quiet) => {
+                let _ = writer.flush().await;
+                return Err(quiet);
+            }
         };
         let Some(chunk) = next else { break };
         let bytes = match chunk {
@@ -301,8 +327,21 @@ async fn run_download(
     Ok(())
 }
 
-fn went_quiet() -> DownloadEnd {
-    DownloadEnd::Failed("the source stopped sending".to_string())
+/// Waits for as long as it takes when there is no limit.
+async fn within<F: std::future::Future>(
+    limit: Option<Duration>,
+    work: F,
+) -> Result<F::Output, DownloadEnd> {
+    match limit {
+        Some(limit) => tokio::time::timeout(limit, work)
+            .await
+            .map_err(|_| DownloadEnd::Failed("the source stopped sending".to_string())),
+        None => Ok(work.await),
+    }
+}
+
+fn other_file() -> DownloadEnd {
+    DownloadEnd::Failed("the source has a different file now".to_string())
 }
 
 async fn wait_cancelled(cancel: &Arc<AtomicBool>) {
@@ -351,24 +390,71 @@ mod tests {
         url
     }
 
-    #[tokio::test]
-    async fn a_source_that_goes_quiet_fails_and_the_next_try_goes_on() {
-        let dir = std::env::temp_dir().join(format!("harbor-quiet-{}", std::process::id()));
+    fn folder(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("harbor-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    async fn get(
+        url: &str,
+        dest: &std::path::Path,
+        automatic: Option<Automatic>,
+    ) -> Result<(), DownloadEnd> {
+        run_download(
+            url,
+            dest.to_str().unwrap(),
+            &HashMap::new(),
+            &Arc::new(AtomicBool::new(false)),
+            &Channel::new(|_| Ok(())),
+            false,
+            automatic,
+        )
+        .await
+    }
+
+    fn automatic(total: Option<usize>) -> Option<Automatic> {
+        Some(Automatic {
+            quiet_limit: Duration::from_millis(400),
+            total: total.map(|t| t as u64),
+        })
+    }
+
+    #[tokio::test]
+    async fn a_download_started_by_hand_waits_for_a_quiet_source() {
+        let dir = folder("by-hand");
         let dest = dir.join("film.mkv");
         let url = quiet_server().await;
-        let run = || async {
-            run_download(
-                &url,
-                dest.to_str().unwrap(),
-                &HashMap::new(),
-                &Arc::new(AtomicBool::new(false)),
-                &Channel::new(|_| Ok(())),
-                false,
-                Duration::from_millis(400),
-            )
-            .await
-        };
+        let waiting =
+            tokio::time::timeout(Duration::from_millis(1500), get(&url, &dest, None)).await;
+        assert!(waiting.is_err(), "it is still waiting");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn a_different_file_is_never_added_to_the_first_half() {
+        let dir = folder("other-file");
+        let dest = dir.join("film.mkv");
+        let part = dir.join("film.mkv.part");
+        let url = quiet_server().await;
+        std::fs::write(&part, vec![7; HALF]).unwrap();
+
+        let other = get(&url, &dest, automatic(Some(3 * HALF))).await;
+        assert!(matches!(other, Err(DownloadEnd::Failed(_))));
+        assert_eq!(std::fs::read(&part).unwrap(), vec![7; HALF], "the half is untouched");
+
+        assert!(get(&url, &dest, automatic(Some(2 * HALF))).await.is_ok());
+        assert_eq!(std::fs::metadata(&dest).unwrap().len(), 2 * HALF as u64);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn a_source_that_goes_quiet_fails_and_the_next_try_goes_on() {
+        let dir = folder("quiet");
+        let dest = dir.join("film.mkv");
+        let url = quiet_server().await;
+        let run = || get(&url, &dest, automatic(None));
 
         assert!(matches!(run().await, Err(DownloadEnd::Failed(_))));
         assert_eq!(std::fs::metadata(dir.join("film.mkv.part")).unwrap().len(), HALF as u64);

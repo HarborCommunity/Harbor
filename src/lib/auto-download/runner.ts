@@ -1,12 +1,14 @@
 import { useEffect, useSyncExternalStore } from "react";
 import {
   autoDlList,
-  gaveUp,
   isAutoDownloaded,
+  nextTry,
   recordGrab,
+  resting,
   settleGrabs,
   subscribeAutoDownload,
   updateAutoDownload,
+  type AutoDlHalf,
   type AutoDlSeries,
   type AutoDlStarted,
 } from "@/lib/auto-download";
@@ -101,29 +103,48 @@ export function useIsRunning(): boolean {
 
 function settleDownloads(): void {
   try {
-    settleGrabs(downloadsSnapshot());
+    for (const id of settleGrabs(downloadsSnapshot())) void clearTry(id);
   } catch {
     // The list could not be saved. The next change of a download tries again.
   }
 }
 
 /** What is left of an earlier try would keep the file name, and one more row for each try. */
-async function clearFailedTry(failed: AutoDlStarted): Promise<void> {
-  await removeDownload(failed.downloadId).catch(() => {});
+async function clearTry(downloadId: string): Promise<void> {
+  await removeDownload(downloadId).catch(() => {});
+}
+
+/** Makes room for another source, but keeps the bigger half file until that one has brought more. */
+async function setAside(failed: AutoDlStarted): Promise<AutoDlHalf | undefined> {
+  const { downloadId, source, oldLink } = failed;
+  const bytes = downloadsSnapshot().find((d) => d.id === downloadId)?.receivedBytes ?? 0;
+  const older = failed.half;
+  if (bytes <= (older?.bytes ?? 0)) {
+    await clearTry(downloadId);
+    return older;
+  }
+  if (older) await clearTry(older.downloadId);
+  return { downloadId, source, bytes, oldLink };
 }
 
 /** Goes on where a download broke off: with a new link to the same file, or else the old link. */
-async function goOn(failed: AutoDlStarted, hit: DownloadPick | null): Promise<boolean> {
-  if (!failed.source || failed.bad?.includes(failed.source)) return false;
+async function goOn(
+  failed: AutoDlStarted,
+  hit: DownloadPick | null,
+): Promise<"newLink" | "oldLink" | null> {
+  if (!failed.source || failed.bad?.includes(failed.source)) return null;
   try {
     if (hit?.source === failed.source) {
-      return await continueDownload(failed.downloadId, hit.url, hit.headers);
+      const goes = await continueDownload(failed.downloadId, hit.url, hit.headers);
+      return goes ? "newLink" : null;
     }
-    if (!downloadCapabilities(failed.downloadId)?.retry) return false;
+    // The old link is already known to be dead, and there is another source.
+    if (hit && failed.oldLink) return null;
+    if (!downloadCapabilities(failed.downloadId)?.retry) return null;
     await retryDownload(failed.downloadId);
-    return true;
+    return "oldLink";
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -197,7 +218,11 @@ async function processSeries(
     lastCheckedAt: now,
     ...(m ? { nextAirDate, laterAirDates } : {}),
     airedAt: justAired ? series.nextAirDate : series.airedAt,
-    lastError: m ? null : "couldn't load episodes",
+    lastError: !m
+      ? "couldn't load episodes"
+      : series.started.some((s) => resting(s, now))
+        ? "download failed"
+        : null,
   });
   if (!m || signal.aborted) return;
 
@@ -205,7 +230,7 @@ async function processSeries(
     updateAutoDownload(series.id, { stop: { ...series.stop, from: series.grabbedCount } });
   }
   for (const k of series.grabbedKeys) grabbed.add(k);
-  for (const s of series.started) if (gaveUp(s)) grabbed.add(s.key);
+  for (const s of series.started) if (resting(s, now)) grabbed.add(s.key);
 
   const fresh = autoDlList().find((s) => s.id === series.id) ?? series;
   const eps = eligibleEpisodes(fresh, m, grabbed);
@@ -224,7 +249,8 @@ async function processSeries(
         const key = grabKey(series.id, ep.season, ep.episode);
         if (grabbed.has(key) || claimedKeys.has(key)) return;
         attempted.push(key);
-        const failed = current.started.find((s) => s.key === key && s.failed);
+        const broken = current.started.find((s) => s.key === key && s.failed);
+        const failed = broken && nextTry(broken);
         const hit = await resolveBestDownload(m, ep, {
           first: failed?.source,
           skip: failed?.bad,
@@ -240,10 +266,13 @@ async function processSeries(
         grabbed.add(key);
         claimedKeys.add(key);
         try {
-          if (failed && (await goOn(failed, hit))) {
+          const link = failed && (await goOn(failed, hit));
+          if (failed && link) {
             found += 1;
-            const { downloadId, label, source, bytes, tries, bad } = failed;
-            recordGrab(series.id, key, label, downloadId, { source, bytes, tries, bad });
+            const { downloadId, label, source, bytes, tries, bad, half } = failed;
+            const oldLink = link === "oldLink";
+            const history = { source, bytes, tries, bad, half, oldLink };
+            recordGrab(series.id, key, label, downloadId, history);
             settleDownloads();
             return;
           }
@@ -252,7 +281,7 @@ async function processSeries(
             return;
           }
           found += 1;
-          if (failed) await clearFailedTry(failed);
+          const half = failed && (await setAside(failed));
           const downloadId = await withTimeout(
             enqueueDownload({
               meta: m,
@@ -268,6 +297,7 @@ async function processSeries(
             source: hit.source,
             tries: failed?.tries,
             bad: failed?.bad,
+            half,
           });
           settleDownloads();
         } catch {

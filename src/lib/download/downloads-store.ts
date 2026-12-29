@@ -483,6 +483,8 @@ function beginDownload(id: string): void {
       });
     },
     requestHeaders.get(id),
+    undefined,
+    item.auto ? { expectedTotal: item.receivedBytes > 0 ? item.totalBytes : null } : undefined,
   );
   handles.set(id, handle);
   const completion = handle.promise

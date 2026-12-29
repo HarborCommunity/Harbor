@@ -181,18 +181,21 @@ function runner(
     /** The best source first. */
     sources: ["a", "b", "c", "d"],
     oldLink: false,
+    latest: "",
     tries: [] as string[],
     wanted: [] as Array<{ first?: string; skip?: string[] }>,
     items: () => store.items.filter((item) => item.id),
+    /** Of the download that was started or continued last. */
     setStatus: (status: string, receivedBytes = 0) => {
-      store.items = store.items.map((item, at) =>
-        at === store.items.length - 1 ? { ...item, status, receivedBytes } : item,
+      store.items = store.items.map((item) =>
+        item.id === change.latest ? { ...item, status, receivedBytes } : item,
       );
       store.changed();
     },
   };
   const goesOn = (id: string, how: string) => {
     change.tries.push(`${how} ${id}`);
+    change.latest = id;
     store.items = store.items.map((item) =>
       item.id === id ? { ...item, status: "downloading" } : item,
     );
@@ -209,8 +212,9 @@ function runner(
     {
       "@/lib/auto-download": real ?? {
         autoDlList: () => list,
-        gaveUp: () => false,
-        settleGrabs: () => {},
+        resting: () => false,
+        nextTry: (s: unknown) => s,
+        settleGrabs: () => [],
         isAutoDownloaded: () => true,
         subscribeAutoDownload: () => () => {},
         recordGrab: (id: string, key: string) => {
@@ -235,6 +239,7 @@ function runner(
           const at = { metaId: args.meta.id, season: 1, episode: args.episode.episode };
           store.items = [...store.items, { id, ...at, status: "downloading" }];
           change.tries.push(`new ${args.streamLabel}`);
+          change.latest = id;
           return id;
         },
         removeDownload: async (id: string) => {
@@ -583,13 +588,65 @@ test("the old link is used when the search no longer finds the source", async (t
   run.harness.unmount();
 });
 
-test("it starts over only when it cannot go on", async (t) => {
+test("the half file stays until another source has brought more", async (t) => {
   const { run } = realList(t);
   await run.pass(FIRST_TRY);
   run.change.setStatus("interrupted", 900);
   run.change.sources = ["b"];
   await run.pass(NEXT_TRY);
-  assert.deepEqual(run.change.tries, ["new a", "removed download-1", "new b"]);
+  assert.deepEqual(run.change.tries, ["new a", "new b"]);
+  run.change.setStatus("downloading", 900);
+  assert.equal(run.change.items().length, 2);
+  run.change.setStatus("downloading", 901);
+  await flushPromises();
+  assert.deepEqual(run.change.tries, ["new a", "new b", "removed download-1"]);
+  run.harness.unmount();
+});
+
+test("when the other source brings nothing, the half file goes on", async (t) => {
+  const { run, entry } = realList(t);
+  await run.pass(FIRST_TRY);
+  run.change.setStatus("interrupted", 900);
+  run.change.sources = ["b"];
+  await run.pass(NEXT_TRY);
+  run.change.setStatus("error", 0);
+  await flushPromises();
+  assert.deepEqual(run.change.tries, ["new a", "new b", "removed download-2"]);
+  assert.deepEqual([entry().grabbedCount, entry().waiting], [0, true]);
+  run.change.sources = ["b", "a"];
+  await run.pass(NEXT_TRY);
+  assert.deepEqual(run.change.wanted.at(-1), { first: "a", skip: ["b"] });
+  assert.equal(run.change.tries.at(-1), "continue download-1");
+  run.change.setStatus("done", 1000);
+  assert.deepEqual([entry().grabbedCount, entry().started.length], [1, 0]);
+  run.harness.unmount();
+});
+
+test("a dead old link does not count against its source", async (t) => {
+  const { run, entry } = realList(t);
+  await run.pass(FIRST_TRY);
+  run.change.setStatus("interrupted", 900);
+  run.change.sources = [];
+  run.change.oldLink = true;
+  await run.pass(NEXT_TRY);
+  run.change.setStatus("error", 900);
+  assert.deepEqual([entry().started[0].tries, entry().started[0].bad], [undefined, undefined]);
+  run.change.sources = ["b", "a"];
+  await run.pass(NEXT_TRY);
+  assert.deepEqual(run.change.tries, ["new a", "retry download-1", "continue download-1"]);
+  run.harness.unmount();
+});
+
+test("with a dead old link another source is taken, and the half file is kept", async (t) => {
+  const { run } = realList(t);
+  await run.pass(FIRST_TRY);
+  run.change.setStatus("interrupted", 900);
+  run.change.sources = ["b"];
+  run.change.oldLink = true;
+  await run.pass(NEXT_TRY);
+  run.change.setStatus("error", 900);
+  await run.pass(NEXT_TRY);
+  assert.deepEqual(run.change.tries, ["new a", "retry download-1", "new b"]);
   run.harness.unmount();
 });
 
@@ -606,14 +663,13 @@ test("a source that brings more bytes is kept, one that brings none is left out"
     "new a",
     "continue download-1",
     "continue download-1",
-    "removed download-1",
     "new b",
   ]);
   assert.deepEqual(run.change.wanted.at(-1), { first: "a", skip: ["a"] });
   run.harness.unmount();
 });
 
-test("an episode is left alone after three sources that brought nothing", async (t) => {
+test("after three sources that brought nothing an episode rests for a day and starts again", async (t) => {
   const { run, entry } = realList(t);
   await run.pass(FIRST_TRY);
   for (let i = 0; i < 3; i += 1) {
@@ -623,8 +679,12 @@ test("an episode is left alone after three sources that brought nothing", async 
   const tries = ["new a", "removed download-1", "new b", "removed download-2", "new c"];
   assert.deepEqual(run.change.tries, tries);
   assert.equal(entry().waiting, false);
-  await run.pass(DAY);
+  await run.pass(DAY - 2 * HOUR);
   assert.deepEqual(run.change.tries, tries);
+  assert.equal(entry().lastError, "download failed", "the list of series still says so");
+  await run.pass(8 * HOUR);
+  assert.deepEqual(run.change.tries, [...tries, "continue download-3"]);
+  assert.deepEqual(run.change.wanted.at(-1), { first: "c", skip: [] });
   run.harness.unmount();
 });
 

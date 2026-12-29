@@ -289,7 +289,7 @@ test("completed P2P downloads are reused by exact torrent identity", () => {
   assert.match(pickHandler, /r\.via === "local-download"/);
   assert.match(pickHandler, /intent !== "download"/);
   assert.match(episodePanel, /r\.via === "local-download"/);
-  assert.match(autoDownload, /hint,\s*false,\s*false,\s*selectionContextForMetaType\(/);
+  assert.match(autoDownload, /hint,\s*viaP2p,\s*false,\s*selectionContextForMetaType\(/);
   assert.match(
     seasonDownload,
     /resolveStream\([\s\S]*?true,\s*false,[\s\S]*?selectionContextForMetaType\([\s\S]*?\)\.catch/,
