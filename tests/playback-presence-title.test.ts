@@ -15,7 +15,11 @@ import * as seasonPosters from "../src/lib/season-poster-registry.ts";
   clearInterval: () => {},
 };
 
-function createHarness(settingsOverrides: Record<string, unknown> = {}) {
+function createHarness(
+  settingsOverrides: Record<string, unknown> = {},
+  tmdbSeasons: Record<number, string> | null = null,
+  tmdbByImdb?: string | null,
+) {
   const effects: Array<{ deps?: unknown[]; cleanup?: (() => void) | undefined }> = [];
   const states: unknown[] = [];
   const memos: Array<{ deps: unknown[]; value: unknown }> = [];
@@ -25,6 +29,7 @@ function createHarness(settingsOverrides: Record<string, unknown> = {}) {
   let dirty = false;
   const pending: Array<() => void> = [];
   const published: Array<Record<string, unknown>> = [];
+  const browsed: Array<Record<string, unknown>> = [];
   const lookups: string[] = [];
   const cardLookups: string[] = [];
   const cardLookup = (name: string, value: unknown) => () => {
@@ -92,6 +97,9 @@ function createHarness(settingsOverrides: Record<string, unknown> = {}) {
       setPlaybackPresence: (payload: Record<string, unknown>) => {
         published.push(payload);
       },
+      setBrowsePresence: (payload: Record<string, unknown>) => {
+        browsed.push(payload);
+      },
       simklUrl: () => undefined,
       tmdbEpisodeUrl: () => undefined,
       tmdbTitleUrl: () => undefined,
@@ -103,24 +111,33 @@ function createHarness(settingsOverrides: Record<string, unknown> = {}) {
       harborImdbEpisodesCached: () => undefined,
     },
     "@/lib/providers/tmdb/tmdb-imdb-resolve": {
-      tmdbFromImdbCached: () => undefined,
-      tmdbIdFromImdb: cardLookup("tmdb id", "tmdb:tv:7"),
+      tmdbFromImdbCached: () => tmdbByImdb,
     },
+    "@/lib/discord/card-tmdb-id": { cardTmdbId: cardLookup("tmdb id", "tmdb:tv:7") },
     "@/lib/providers/tmdb/tmdb-client": {
       effectiveTmdbLanguage: () => "de",
-      get: cardLookup("seasons", null),
+      get: cardLookup(
+        "seasons",
+        tmdbSeasons && {
+          seasons: Object.entries(tmdbSeasons).map(([season, path]) => ({
+            season_number: Number(season),
+            poster_path: path,
+          })),
+        },
+      ),
     },
     "@/lib/providers/tmdb/tmdb-lite": {
       tmdbLiteMeta: cardLookup("title", null),
       tmdbMetadataOverview: cardLookup("show overview", null),
     },
-    "@/lib/providers/tmdb/tmdb-image-rungs": { tmdbPosterUrl: () => undefined },
+    "@/lib/providers/tmdb/tmdb-image-rungs": {
+      tmdbPosterUrl: (path: string | null) => (path ? `https://tmdb${path}` : undefined),
+    },
     "@/lib/discord/episode-info": {
       simklEpisodeSiteInfo: () => Promise.resolve({}),
       tmdbEpisodeSiteInfo: () => Promise.resolve({}),
     },
     "@/lib/season-poster-registry": seasonPosters,
-    "@/lib/providers/tmdb/tmdb-catalogs": { tmdbSearchTitle: () => Promise.resolve(null) },
     "@/lib/series-episodes": { isAnimeId: (id: string) => id.startsWith("kitsu:") },
     "@/lib/metadata-ai-translation": {
       aiTranslateTitle: (text: string) => Promise.resolve(text),
@@ -165,6 +182,7 @@ function createHarness(settingsOverrides: Record<string, unknown> = {}) {
 
   return {
     published,
+    browsed,
     lookups,
     cardLookups,
     resolve: (value: string | null) => release(value),
@@ -230,7 +248,13 @@ test("presence being off never pays for a lookup", () => {
 });
 
 test("the card's own lookups run only while the card can show a title", async () => {
-  const card = { tmdbKey: "key", discordShowDescription: true, discordTitleProfiles: [] };
+  const card = {
+    tmdbKey: "key",
+    discordShowDescription: true,
+    discordShowEpisodeLinkButton: true,
+    discordLinkSite: "imdb",
+    discordTitleProfiles: [],
+  };
   const show = params("tt1234567", "Some Show");
   for (const off of [{ discordRichPresence: false }, { discordHideTitle: true }]) {
     const h = createHarness({ ...card, shareWatchPresence: true, ...off });
@@ -318,6 +342,70 @@ test("the CW card resolves the exact Kitsu cour before choosing its title", () =
   assert.match(src, /if \(nativeRow\) return;[\s\S]*?resolveCwAnimeVideo\(itemRef\.current, ep\)/);
 });
 
+test("playing on into the next season leaves the season picked on the page behind", async () => {
+  seasonPosters.setShownSeason("kitsu:78", 1);
+  const h = createHarness();
+  const launch = params("kitsu:78", "Show");
+  const at = (imdbSeason: number) => ({
+    ...launch,
+    src: { ...launch.src, episode: { ...launch.src.episode, imdbSeason } },
+  });
+  h.render(at(1));
+  assert.equal(h.published.at(-1)?.season, 1);
+  h.render(at(2));
+  assert.equal(h.published.at(-1)?.season, 2);
+});
+
+test("the season poster picked on the page outlives TMDB's own", async () => {
+  seasonPosters.registerSeasonPosters(["tt79"], { 1: "https://img/picked.jpg" });
+  const h = createHarness({ tmdbKey: "key", discordTitleProfiles: [] }, { 1: "/tmdb.jpg" });
+  const show = params("tt79", "Show");
+  for (let i = 0; i < 3; i += 1) {
+    h.render(show);
+    await settle();
+  }
+  assert.equal(h.published.at(-1)?.posterUrl, "https://img/picked.jpg");
+});
+
+test("an anime TMDB does not know by its IMDb id is looked up again on the next play", async () => {
+  const card = { tmdbKey: "key", discordTitleProfiles: [] };
+  const show = params("kitsu:81", "Show");
+  const anime = { ...show, src: { ...show.src, imdbId: "tt81" } };
+  // Not asked yet, then what TMDB's "none" leaves behind for the second play.
+  for (const byImdb of [undefined, null]) {
+    const h = createHarness(card, null, byImdb);
+    h.render(anime);
+    await settle();
+    h.render(anime);
+    // The title is asked for by the TMDB id that the lookup found.
+    assert.deepEqual(
+      ["tmdb id", "title"].filter((name) => h.cardLookups.includes(name)),
+      ["tmdb id", "title"],
+      String(byImdb),
+    );
+  }
+  const h = createHarness(card, null, "tmdb:tv:81");
+  h.render(anime);
+  await settle();
+  assert.equal(h.cardLookups.includes("tmdb id"), false);
+});
+
+test("an episode's own IMDb id is only asked for when a button can use it", async () => {
+  const card = { tmdbKey: "key", discordShowEpisodeLinkButton: true, discordTitleProfiles: [] };
+  for (const [site, asks] of [
+    ["harbor", false],
+    ["simkl", false],
+    ["imdb", true],
+  ] as const) {
+    const h = createHarness({ ...card, discordLinkSite: site });
+    const show = params("tt80", "Show");
+    h.render(show);
+    await settle();
+    h.render(show);
+    assert.equal(h.cardLookups.includes("episode id"), asks, site);
+  }
+});
+
 test("an anime card shows the season picked on its page, another show its episode's season", () => {
   seasonPosters.setShownSeason("kitsu:77", 3);
   seasonPosters.registerSeasonPosters(["kitsu:77"], { 3: "https://img/s3.jpg" });
@@ -338,4 +426,11 @@ test("an anime card shows the season picked on its page, another show its episod
     assert.equal(card.season, season);
     assert.equal(card.posterUrl, poster);
   }
+});
+
+test("the TV guide over a channel is browsing, not something being watched", () => {
+  const h = createHarness();
+  h.render({ ...params("iptv:p:1", "Channel One"), liveGuideOpen: true });
+  assert.equal(h.published.at(-1), null);
+  assert.match(String(h.browsed.at(-1)?.details), /TV guide/);
 });
