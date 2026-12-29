@@ -158,7 +158,7 @@ async function catalog(path: string): Promise<Meta[]> {
   const res = await fetch(`${CINEMETA}/catalog/${path}.json`);
   if (!res.ok) return [];
   const json = await res.json();
-  return json.metas ?? [];
+  return (json.metas ?? []).filter((m: Meta | null) => m?.id);
 }
 
 function cinemetaTopPath(type: "movie" | "series", genre?: string): string {

@@ -451,7 +451,9 @@ function ManifestPreview({
 }) {
   const t = useT();
   const types = manifest.types ?? [];
-  const resources = (manifest.resources ?? []).map((r) => (typeof r === "string" ? r : r.name));
+  const resources = (manifest.resources ?? [])
+    .map((r) => (typeof r === "string" ? r : r?.name))
+    .filter(Boolean);
   return (
     <div className="mt-5 flex flex-col gap-4 rounded-xl border border-edge bg-canvas/30 p-4 animate-in fade-in slide-in-from-bottom-1 duration-200">
       <div className="flex items-start gap-4">

@@ -15,12 +15,12 @@ import { SUBTITLE_PROVIDER_TIMEOUT_MS, withSubtitleTimeout } from "./autoload";
 function hasSubtitleResource(a: Addon): boolean {
   const resources = a.manifest?.resources ?? [];
   const hasSubtitles = resources.some((r) =>
-    typeof r === "string" ? r === "subtitles" : r.name === "subtitles",
+    typeof r === "string" ? r === "subtitles" : r?.name === "subtitles",
   );
 
   if (!hasSubtitles) {
     dlog(
-      `[addon-source] ${a.manifest.name} does NOT have subtitle resource. Resources: ${JSON.stringify(resources.map((r) => (typeof r === "string" ? r : r.name)))}`,
+      `[addon-source] ${a.manifest.name} does NOT have subtitle resource. Resources: ${JSON.stringify(resources.map((r) => (typeof r === "string" ? r : r?.name)))}`,
     );
   }
 

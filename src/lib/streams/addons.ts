@@ -449,7 +449,7 @@ function streamTypesAcceptingId(addon: Addon, id: string): string[] {
   const resources = m.resources ?? [];
   const streamResources = resources.filter(
     (r): r is { name: string; types?: string[]; idPrefixes?: string[] } =>
-      typeof r === "object" && r.name === "stream",
+      typeof r === "object" && r?.name === "stream",
   );
   const out = new Set<string>();
   if (streamResources.length > 0) {
@@ -473,7 +473,7 @@ function addonAcceptsId(addon: Addon, type: string, id: string): boolean {
   const resources = m.resources ?? [];
   const streamResources = resources.filter(
     (r): r is { name: string; types?: string[]; idPrefixes?: string[] } =>
-      typeof r === "object" && r.name === "stream",
+      typeof r === "object" && r?.name === "stream",
   );
   if (streamResources.length > 0) {
     return streamResources.some((r) => {
@@ -566,10 +566,11 @@ async function fetchOneUncached(
       });
       const { data, failure } = await readAddonJson(res);
       if (failure) return { failure };
-      const list = (data as { streams?: RawStream[] } | null)?.streams;
+      const list = (data as { streams?: (RawStream | null)[] } | null)?.streams;
       if (!Array.isArray(list)) return { failure: "invalid" };
       const ranked = isAddonRanked(addon);
-      const streams = list.map((s) => {
+      const whole = list.filter((s): s is RawStream => s != null);
+      const streams = whole.map((s) => {
         const mapped = {
           ...s,
           infoHash: s.infoHash?.toLowerCase(),

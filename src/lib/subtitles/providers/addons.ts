@@ -66,7 +66,7 @@ function idPriority(id: string): number {
 function declaresSubtitles(addon: Addon): boolean {
   const resources = addon.manifest?.resources ?? [];
   return resources.some((r) =>
-    typeof r === "string" ? r === "subtitles" : r.name === "subtitles",
+    typeof r === "string" ? r === "subtitles" : r?.name === "subtitles",
   );
 }
 
@@ -111,8 +111,9 @@ async function fetchAddonSubtitles(
     dlog(`[addons] ${addonName} returned ${res.status}`);
     return [];
   }
-  const data = (await res.json()) as { subtitles?: RawAddonSub[] };
-  const subtitles = Array.isArray(data?.subtitles) ? data.subtitles : [];
+  const data = (await res.json()) as { subtitles?: (RawAddonSub | null)[] };
+  const sent = Array.isArray(data?.subtitles) ? data.subtitles : [];
+  const subtitles = sent.filter((row): row is RawAddonSub => row != null);
   dlog(`[addons] ${addonName} returned ${subtitles.length} subtitles`);
   return subtitles;
 }

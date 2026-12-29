@@ -298,9 +298,10 @@ export async function searchCinemeta(
       () => null,
     );
     const data = res?.ok
-      ? ((await res.json().catch(() => null)) as { metas?: Meta[] } | null)
+      ? ((await res.json().catch(() => null)) as { metas?: (Meta | null)[] } | null)
       : null;
-    if (Array.isArray(data?.metas)) return data.metas.slice(0, 12);
+    if (Array.isArray(data?.metas))
+      return data.metas.filter((m): m is Meta => !!m?.id).slice(0, 12);
     onUnanswered?.();
     return null;
   };

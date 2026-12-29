@@ -140,7 +140,7 @@ export function addonAccepts(addon: Addon, resource: string, type: string, id: s
   const resources = m.resources ?? [];
   const specific = resources.filter(
     (r): r is { name: string; types?: string[]; idPrefixes?: string[] } =>
-      typeof r === "object" && r.name === resource,
+      typeof r === "object" && r?.name === resource,
   );
   if (specific.length > 0) {
     return specific.some((r) => {
@@ -611,7 +611,9 @@ async function loadCatalogRow(
   const { data: json } = await fetchJsonWithTimeout(base, "catalog", url, acceptLanguage);
   if (json === undefined) return { value: null, ok: false };
   try {
-    const raw: Meta[] = (json as { metas?: Meta[] }).metas ?? [];
+    const { metas: sent } = json as { metas?: (Meta | null)[] };
+    // An entry can be empty: only that one is missing then.
+    const raw = (sent ?? []).filter((m): m is Meta => !!m?.id);
     if (raw.length === 0) return { value: null, ok: true };
     const origin = {
       id: addon.manifest.id,
@@ -725,8 +727,9 @@ export async function loadAddonCatalogPage(
   // Add-ons answer 404 for a page past the end.
   if (failure) return { metas: [], failed: failure !== "http:404" };
   try {
-    const json = data as { metas?: Meta[] };
-    return { metas: ((json.metas ?? []) as Meta[]).filter(adultMetaVisible), failed: false };
+    const { metas = [] } = data as { metas?: (Meta | null)[] };
+    const whole = metas.filter((m): m is Meta => !!m?.id);
+    return { metas: whole.filter(adultMetaVisible), failed: false };
   } catch {
     return { metas: [], failed: true };
   }

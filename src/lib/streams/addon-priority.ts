@@ -11,7 +11,7 @@ export function addonKey(a: Pick<Addon, "manifest" | "transportUrl">): string {
 
 export function declaresStream(a: Pick<Addon, "manifest">): boolean {
   return (a.manifest?.resources ?? []).some((r) =>
-    typeof r === "string" ? r === "stream" : r.name === "stream",
+    typeof r === "string" ? r === "stream" : r?.name === "stream",
   );
 }
 
