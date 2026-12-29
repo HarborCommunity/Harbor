@@ -11,6 +11,7 @@ import {
 } from "@/lib/download/downloads-store";
 import { useT } from "@/lib/i18n";
 import { isAndroid, isAndroidTv } from "@/lib/platform";
+import { watchStatus } from "./watch";
 
 /** The episodes of one show that ended together. */
 export type EpisodeNews = { ready: DownloadItem[]; failed: DownloadItem[] };
@@ -127,7 +128,9 @@ function newFailures({ ready, failed }: EpisodeNews): DownloadItem[] {
 type Message = { title: string; body: string; link: string; poster?: string; failed: boolean };
 
 async function tell(message: Message): Promise<void> {
-  if (document.visibilityState === "visible" && document.hasFocus()) {
+  // The page of a Harbor that was started unseen says it is in front, although nobody sees it.
+  const inFront = document.visibilityState === "visible" && document.hasFocus();
+  if (inFront && !(await watchStatus()).background) {
     emitListToast(`${message.title}: ${message.body}`, message.failed ? "error" : "success");
     return;
   }
