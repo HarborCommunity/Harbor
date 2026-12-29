@@ -478,6 +478,16 @@ const appFill: Record<string, string> = {
     "O repositório foi adicionado, mas não traz nenhuma extensão nova.",
   "The repository was added, but its extensions could not be read.":
     "O repositório foi adicionado, mas não foi possível ler as suas extensões.",
+  "The repository was removed.": "O repositório foi removido.",
+  Undo: "Desfazer",
+  "{n} extensions": "{n} extensões",
+  "{n} extensions#one": "{n} extensão",
+  "{n} installed": "{n} instaladas",
+  "{n} installed#one": "{n} instalada",
+  "{n} installed extensions may get no more updates.":
+    "{n} extensões instaladas podem não receber mais atualizações.",
+  "{n} installed extensions may get no more updates.#one":
+    "{n} extensão instalada pode não receber mais atualizações.",
   "The server could not load that repository": "O servidor não conseguiu carregar esse repositório",
   "Extension repositories": "Repositórios de extensões",
   "Paste the address of a repository's index file or its GitHub page. Only add repositories you trust.":

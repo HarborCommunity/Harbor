@@ -464,6 +464,12 @@ const appFill: Record<string, string> = {
     "Đã thêm kho, nhưng kho không có tiện ích mở rộng mới nào.",
   "The repository was added, but its extensions could not be read.":
     "Đã thêm kho, nhưng không đọc được các tiện ích mở rộng của kho.",
+  "The repository was removed.": "Đã xóa kho.",
+  Undo: "Hoàn tác",
+  "{n} extensions": "{n} tiện ích mở rộng",
+  "{n} installed": "{n} đã cài",
+  "{n} installed extensions may get no more updates.":
+    "{n} tiện ích mở rộng đã cài có thể không còn nhận được bản cập nhật.",
   "The server could not load that repository": "Máy chủ không thể tải kho lưu trữ đó",
   "Extension repositories": "Kho tiện ích mở rộng",
   "Paste the address of a repository's index file or its GitHub page. Only add repositories you trust.":

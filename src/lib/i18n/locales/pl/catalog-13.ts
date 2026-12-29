@@ -527,6 +527,20 @@ const catalog13: Record<string, string> = {
     "Repozytorium zostało dodane, ale nie wnosi żadnych nowych rozszerzeń.",
   "The repository was added, but its extensions could not be read.":
     "Repozytorium zostało dodane, ale nie udało się odczytać jego rozszerzeń.",
+  "The repository was removed.": "Repozytorium zostało usunięte.",
+  Undo: "Cofnij",
+  "{n} extensions": "{n} rozszerzeń",
+  "{n} extensions#one": "{n} rozszerzenie",
+  "{n} extensions#few": "{n} rozszerzenia",
+  "{n} installed": "{n} zainstalowanych",
+  "{n} installed#one": "{n} zainstalowane",
+  "{n} installed#few": "{n} zainstalowane",
+  "{n} installed extensions may get no more updates.":
+    "{n} zainstalowanych rozszerzeń może już nie otrzymywać aktualizacji.",
+  "{n} installed extensions may get no more updates.#one":
+    "{n} zainstalowane rozszerzenie może już nie otrzymywać aktualizacji.",
+  "{n} installed extensions may get no more updates.#few":
+    "{n} zainstalowane rozszerzenia mogą już nie otrzymywać aktualizacji.",
   "The server could not load that repository": "Serwer nie mógł wczytać tego repozytorium",
   "The server is reachable but is not sending any data. Check the URL or contact your provider.":
     "Serwer jest dostępny, ale nie przesyła żadnych danych. Sprawdź adres URL lub skontaktuj się z dostawcą.",

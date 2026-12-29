@@ -1801,6 +1801,13 @@ const catalogSU: Record<string, string> = {
     "रिपॉज़िटरी जोड़ दी गई, लेकिन उससे कोई नया एक्सटेंशन नहीं मिला।",
   "The repository was added, but its extensions could not be read.":
     "रिपॉज़िटरी जोड़ दी गई, लेकिन उसके एक्सटेंशन पढ़े नहीं जा सके।",
+  "The repository was removed.": "रिपॉज़िटरी हटा दी गई।",
+  Undo: "पूर्ववत करें",
+  "{n} extensions": "{n} एक्सटेंशन",
+  "{n} installed": "{n} इंस्टॉल किए गए",
+  "{n} installed#one": "{n} इंस्टॉल किया गया",
+  "{n} installed extensions may get no more updates.":
+    "{n} इंस्टॉल किए गए एक्सटेंशन को शायद आगे अपडेट न मिलें।",
   "The server could not load that repository": "सर्वर उस रिपॉज़िटरी को लोड नहीं कर सका",
   "The server is reachable but is not sending any data. Check the URL or contact your provider.":
     "सर्वर तक पहुँचा जा सकता है, लेकिन वह कोई डेटा नहीं भेज रहा है। URL जाँचें या अपने प्रोवाइडर से संपर्क करें।",

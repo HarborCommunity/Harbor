@@ -161,7 +161,11 @@ export function ExtensionsManager({ config }: { config: ServerConfig }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <ExtensionRepos config={config} onChanged={() => setReload((n) => n + 1)} />
+      <ExtensionRepos
+        config={config}
+        extensions={load.items}
+        onChanged={() => setReload((n) => n + 1)}
+      />
 
       <div className="flex items-center justify-between gap-3 px-1">
         <p className="text-[12.5px] font-bold uppercase tracking-[0.12em] text-ink-subtle">

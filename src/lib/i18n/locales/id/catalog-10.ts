@@ -457,6 +457,12 @@ const catalog: Record<string, string> = {
     "Repositori telah ditambahkan, tetapi tidak membawa ekstensi baru.",
   "The repository was added, but its extensions could not be read.":
     "Repositori telah ditambahkan, tetapi ekstensinya tidak dapat dibaca.",
+  "The repository was removed.": "Repositori telah dihapus.",
+  Undo: "Urungkan",
+  "{n} extensions": "{n} ekstensi",
+  "{n} installed": "{n} terpasang",
+  "{n} installed extensions may get no more updates.":
+    "{n} ekstensi terpasang mungkin tidak lagi menerima pembaruan.",
   "The server could not load that repository": "Server tidak dapat memuat repositori tersebut",
   "The server is reachable but is not sending any data. Check the URL or contact your provider.":
     "Server dapat dijangkau, tetapi tidak mengirimkan data apa pun. Periksa URL atau hubungi penyedia Anda.",

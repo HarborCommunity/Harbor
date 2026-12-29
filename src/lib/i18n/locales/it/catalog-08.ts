@@ -910,6 +910,16 @@ const catalog08: Record<string, string> = {
     "Il repository è stato aggiunto, ma non porta nuove estensioni.",
   "The repository was added, but its extensions could not be read.":
     "Il repository è stato aggiunto, ma non è stato possibile leggere le sue estensioni.",
+  "The repository was removed.": "Il repository è stato rimosso.",
+  Undo: "Annulla",
+  "{n} extensions": "{n} estensioni",
+  "{n} extensions#one": "{n} estensione",
+  "{n} installed": "{n} installate",
+  "{n} installed#one": "{n} installata",
+  "{n} installed extensions may get no more updates.":
+    "{n} estensioni installate potrebbero non ricevere più aggiornamenti.",
+  "{n} installed extensions may get no more updates.#one":
+    "{n} estensione installata potrebbe non ricevere più aggiornamenti.",
   "The server could not load that repository":
     "Il server non è riuscito a caricare quel repository",
   "The server is reachable but is not sending any data. Check the URL or contact your provider.":

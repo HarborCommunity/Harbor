@@ -713,6 +713,15 @@ const appFill: Record<string, string> = {
     "أُضيف المستودع، لكنه لا يوفر أي إضافات جديدة.",
   "The repository was added, but its extensions could not be read.":
     "أُضيف المستودع، لكن تعذّرت قراءة إضافاته.",
+  "The repository was removed.": "أُزيل المستودع.",
+  Undo: "تراجع",
+  "{n} extensions": "{n} إضافة",
+  "{n} extensions#few": "{n} إضافات",
+  "{n} installed": "{n} مثبّتة",
+  "{n} installed extensions may get no more updates.":
+    "قد لا تتلقى {n} إضافة مثبّتة تحديثات بعد الآن.",
+  "{n} installed extensions may get no more updates.#few":
+    "قد لا تتلقى {n} إضافات مثبّتة تحديثات بعد الآن.",
   "The server could not load that repository": "تعذّر على الخادم تحميل ذلك المستودع",
   "Extension repositories": "مستودعات الإضافات",
   "Paste the address of a repository's index file or its GitHub page. Only add repositories you trust.":

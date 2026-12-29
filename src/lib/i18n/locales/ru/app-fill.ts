@@ -478,6 +478,18 @@ const appFill: Record<string, string> = {
     "Репозиторий добавлен, но новых расширений в нём нет.",
   "The repository was added, but its extensions could not be read.":
     "Репозиторий добавлен, но прочитать его расширения не удалось.",
+  "The repository was removed.": "Репозиторий удалён.",
+  Undo: "Отменить",
+  "{n} extensions": "{n} расширений",
+  "{n} extensions#one": "{n} расширение",
+  "{n} extensions#few": "{n} расширения",
+  "{n} installed": "{n} установлено",
+  "{n} installed extensions may get no more updates.":
+    "{n} установленных расширений могут больше не получать обновления.",
+  "{n} installed extensions may get no more updates.#one":
+    "{n} установленное расширение может больше не получать обновления.",
+  "{n} installed extensions may get no more updates.#few":
+    "{n} установленных расширения могут больше не получать обновления.",
   "The server could not load that repository": "Серверу не удалось загрузить этот репозиторий",
   "Extension repositories": "Репозитории расширений",
   "Paste the address of a repository's index file or its GitHub page. Only add repositories you trust.":

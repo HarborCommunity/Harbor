@@ -4,8 +4,10 @@ import {
   addExtensionRepo,
   listExtensionRepos,
   removeExtensionRepo,
+  restoreExtensionRepo,
   type ExtensionRepo,
   type ServerConfig,
+  type SuwayomiExtension,
 } from "@/lib/manga/sources/suwayomi/provider";
 import { useT } from "@/lib/i18n";
 import { CARD, INPUT } from "../shared";
@@ -24,9 +26,11 @@ const said = (e: unknown) => (e instanceof Error ? e.message : "");
 
 export function ExtensionRepos({
   config,
+  extensions,
   onChanged,
 }: {
   config: ServerConfig;
+  extensions: SuwayomiExtension[];
   onChanged: () => void;
 }) {
   const t = useT();
@@ -37,6 +41,7 @@ export function ExtensionRepos({
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [removed, setRemoved] = useState<{ indexUrl: string; installed: number } | null>(null);
   const busyRef = useRef(false);
 
   /** What is wrong with the server itself, whatever it was asked. */
@@ -88,13 +93,11 @@ export function ExtensionRepos({
     onChanged();
   };
 
-  const add = async (value: string) => {
-    if (!value.trim()) return;
-    await change(
+  const adding = (run: () => Promise<boolean | null>, added: () => void) =>
+    change(
       async () => {
-        const brought = await addExtensionRepo(config, value.trim());
-        // Another address may have been typed meanwhile.
-        setUrl((now) => (now === value ? "" : now));
+        const brought = await run();
+        added();
         if (brought === null)
           setError(t("The repository was added, but its extensions could not be read."));
         else if (!brought)
@@ -107,13 +110,35 @@ export function ExtensionRepos({
             ? t("This server is too old to add repos from Harbor")
             : t("The server could not load that repository"),
     );
+
+  const add = async (value: string) => {
+    if (!value.trim()) return;
+    await adding(
+      () => addExtensionRepo(config, value.trim()),
+      // Another address may have been typed meanwhile.
+      () => setUrl((now) => (now === value ? "" : now)),
+    );
   };
 
-  const remove = (indexUrl: string) =>
+  const remove = (indexUrl: string, installed: number) =>
     change(
-      () => removeExtensionRepo(config, indexUrl),
+      async () => {
+        await removeExtensionRepo(config, indexUrl);
+        setRemoved({ indexUrl, installed });
+      },
       () => t("Couldn't remove. Try again."),
     );
+
+  const restore = (indexUrl: string) =>
+    adding(
+      () => restoreExtensionRepo(config, indexUrl),
+      () => setRemoved(null),
+    );
+
+  // Another repository may bring the same extensions, so they only may stop getting updates.
+  const affected = (installed: number) =>
+    t("{n} installed extensions may get no more updates.", { n: installed });
+  const undo = removed && !repos.some((r) => r.indexUrl === removed.indexUrl) ? removed : null;
 
   if (!supported) return null;
 
@@ -147,26 +172,56 @@ export function ExtensionRepos({
 
       {repos.length > 0 && (
         <div className="flex flex-col gap-1.5">
-          {repos.map((r) => (
-            <div
-              key={r.indexUrl}
-              className="flex items-center gap-3 rounded-xl bg-canvas px-3.5 py-2.5 ring-1 ring-edge-soft"
-            >
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="truncate text-[14px] font-semibold text-ink">{r.name}</span>
-                <span className="truncate text-[12px] text-ink-subtle">{repoHost(r.indexUrl)}</span>
-              </span>
-              <button
-                type="button"
-                onClick={() => void remove(r.indexUrl)}
-                disabled={busy}
-                aria-label={t("Remove {name}", { name: r.name })}
-                className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-raised text-ink-subtle ring-1 ring-edge-soft transition-all hover:text-danger active:scale-95 disabled:opacity-50 motion-reduce:active:scale-100"
+          {repos.map((r) => {
+            const own = extensions.filter((e) => e.repo === r.indexUrl);
+            const installed = own.filter((e) => e.installed).length;
+            return (
+              <div
+                key={r.indexUrl}
+                className="flex items-center gap-3 rounded-xl bg-canvas px-3.5 py-2.5 ring-1 ring-edge-soft"
               >
-                <Trash2 size={16} strokeWidth={2} />
-              </button>
-            </div>
-          ))}
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="truncate text-[14px] font-semibold text-ink">{r.name}</span>
+                  <span className="truncate text-[12px] text-ink-subtle">
+                    {repoHost(r.indexUrl)}
+                  </span>
+                  {own.length > 0 && (
+                    <span className="text-[12px] text-ink-subtle">
+                      {t("{n} extensions", { n: own.length })}
+                      {installed > 0 && ` · ${t("{n} installed", { n: installed })}`}
+                    </span>
+                  )}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void remove(r.indexUrl, installed)}
+                  disabled={busy}
+                  aria-label={t("Remove {name}", { name: r.name })}
+                  title={installed > 0 ? affected(installed) : undefined}
+                  className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-raised text-ink-subtle ring-1 ring-edge-soft transition-all hover:text-danger active:scale-95 disabled:opacity-50 motion-reduce:active:scale-100"
+                >
+                  <Trash2 size={16} strokeWidth={2} />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {undo && (
+        <div role="status" className="flex items-center gap-3 text-[13px] text-ink-muted">
+          <span>
+            {t("The repository was removed.")}
+            {undo.installed > 0 && ` ${affected(undo.installed)}`}
+          </span>
+          <button
+            type="button"
+            onClick={() => void restore(undo.indexUrl)}
+            disabled={busy}
+            className="h-9 shrink-0 rounded-lg bg-raised px-3 font-medium text-ink ring-1 ring-edge-soft transition-all hover:bg-elevated active:scale-95 disabled:opacity-50 motion-reduce:active:scale-100"
+          >
+            {t("Undo")}
+          </button>
         </div>
       )}
 

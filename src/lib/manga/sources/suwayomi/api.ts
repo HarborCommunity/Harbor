@@ -267,6 +267,18 @@ export function listExtensionRepos(config: ServerConfig): Promise<ExtensionRepo[
 export async function addExtensionRepo(config: ServerConfig, url: string): Promise<boolean | null> {
   const indexUrls = extensionRepoUrls(url);
   if (indexUrls.length === 0) throw new Error("invalid_url");
+  return addFirstOf(config, indexUrls);
+}
+
+/** Adds a removed repository again, under the very address the server kept it. */
+export function restoreExtensionRepo(
+  config: ServerConfig,
+  indexUrl: string,
+): Promise<boolean | null> {
+  return addFirstOf(config, [indexUrl]);
+}
+
+function addFirstOf(config: ServerConfig, indexUrls: string[]): Promise<boolean | null> {
   return askAboutRepos(config, async (client) => {
     let stored: string | null = null;
     for (const indexUrl of indexUrls) {

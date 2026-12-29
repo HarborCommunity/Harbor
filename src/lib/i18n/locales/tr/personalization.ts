@@ -1194,6 +1194,12 @@ const personalization: Record<string, string> = {
     "Depo eklendi, ancak yeni bir eklenti getirmiyor.",
   "The repository was added, but its extensions could not be read.":
     "Depo eklendi, ancak eklentileri okunamadı.",
+  "The repository was removed.": "Depo kaldırıldı.",
+  Undo: "Geri al",
+  "{n} extensions": "{n} eklenti",
+  "{n} installed": "{n} yüklü",
+  "{n} installed extensions may get no more updates.":
+    "Yüklü {n} eklenti artık güncelleme almayabilir.",
   "The server could not load that repository": "Sunucu bu depoyu yükleyemedi",
   "The ship is sailing away. Thanks for watching with Harbor, it's time to listen to your grown-ups.":
     "Gemi limandan ayrılıyor. Harbor ile izlediğiniz için teşekkürler, artık büyüklerinizi dinleme zamanı.",

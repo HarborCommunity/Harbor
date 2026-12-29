@@ -877,6 +877,15 @@ const appFill: Record<string, string> = {
     "Das Repository wurde hinzugefügt, bringt aber keine neuen Erweiterungen mit.",
   "The repository was added, but its extensions could not be read.":
     "Das Repository wurde hinzugefügt, aber seine Erweiterungen konnten nicht gelesen werden.",
+  "The repository was removed.": "Das Repository wurde entfernt.",
+  Undo: "Rückgängig",
+  "{n} extensions": "{n} Erweiterungen",
+  "{n} extensions#one": "{n} Erweiterung",
+  "{n} installed": "{n} installiert",
+  "{n} installed extensions may get no more updates.":
+    "{n} installierte Erweiterungen erhalten möglicherweise keine Updates mehr.",
+  "{n} installed extensions may get no more updates.#one":
+    "{n} installierte Erweiterung erhält möglicherweise keine Updates mehr.",
   "The server could not load that repository": "Der Server konnte dieses Repository nicht laden",
   "The ship is sailing away. Thanks for watching with Harbor, it's time to listen to your grown-ups.":
     "Das Schiff segelt davon. Danke, dass du mit Harbor zugesehen hast. Jetzt ist es Zeit, auf die Erwachsenen zu hören.",

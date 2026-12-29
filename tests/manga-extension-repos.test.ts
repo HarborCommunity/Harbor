@@ -59,7 +59,7 @@ async function openPanel(repo = saved, failure?: string) {
       },
     },
   );
-  const props = { config: { baseUrl: "http://srv" }, onChanged: () => {} };
+  const props = { config: { baseUrl: "http://srv" }, extensions: [], onChanged: () => {} };
   const render = () => panel.render(props);
   render();
   await flushPromises();
