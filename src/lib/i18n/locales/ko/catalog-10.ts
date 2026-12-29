@@ -588,8 +588,6 @@ const catalog10: Record<string, string> = {
     "저장소를 추가했지만 새로운 확장 프로그램이 없습니다.",
   "The repository was added, but its extensions could not be read.":
     "저장소를 추가했지만 확장 프로그램을 읽을 수 없었습니다.",
-  "The repository was removed.": "저장소를 제거했습니다.",
-  Undo: "실행 취소",
   "{n} extensions": "확장 프로그램 {n}개",
   "{n} installed": "{n}개 설치됨",
   "{n} installed extensions may get no more updates.":

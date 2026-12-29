@@ -527,8 +527,6 @@ const catalog13: Record<string, string> = {
     "Repozytorium zostało dodane, ale nie wnosi żadnych nowych rozszerzeń.",
   "The repository was added, but its extensions could not be read.":
     "Repozytorium zostało dodane, ale nie udało się odczytać jego rozszerzeń.",
-  "The repository was removed.": "Repozytorium zostało usunięte.",
-  Undo: "Cofnij",
   "{n} extensions": "{n} rozszerzeń",
   "{n} extensions#one": "{n} rozszerzenie",
   "{n} extensions#few": "{n} rozszerzenia",

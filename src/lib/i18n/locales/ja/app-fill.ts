@@ -462,8 +462,6 @@ const appFill: Record<string, string> = {
     "リポジトリを追加しましたが、新しい拡張機能はありません。",
   "The repository was added, but its extensions could not be read.":
     "リポジトリを追加しましたが、拡張機能を読み込めませんでした。",
-  "The repository was removed.": "リポジトリを削除しました。",
-  Undo: "元に戻す",
   "{n} extensions": "拡張機能{n}件",
   "{n} installed": "{n}件インストール済み",
   "{n} installed extensions may get no more updates.":

@@ -29,6 +29,12 @@ type Server = {
   closed?: boolean;
   /** Sends what was asked for beside the error. */
   half?: boolean;
+  /** Names the repositories otherwise than by their address. */
+  names?: Record<string, string>;
+  /** What an extension's repository is called over the newer interface. Both when it is not set. */
+  calls?: "repo" | "storeIndexUrl";
+  /** Does not answer over its older interface. */
+  newer?: boolean;
   /** Knows no repositories: with the newer interface, or with the older one alone. */
   old?: "graphql" | "rest";
   offline?: boolean;
@@ -50,7 +56,7 @@ const extensionsOf = (server: Server) =>
     Array.from({ length: server.brings?.[repo] ?? 1 }, (_, i) => {
       const name = `${repo}#${i}`;
       const installed = i < (server.installs?.[repo] ?? Infinity);
-      return { pkgName: name, name, repo, storeIndexUrl: repo, isInstalled: installed, installed };
+      return { pkgName: name, name, repo, isInstalled: installed, installed };
     }).filter((extension) => extension.installed || server.stores.includes(repo)),
   );
 
@@ -62,6 +68,9 @@ function answer(server: Server, query: string, url: string): unknown {
     const data = server.half ? take(server, field, url).data : { [field!]: null };
     return { data, errors: [{ message: "No" }] };
   }
+  const unknown = { repo: "storeIndexUrl", storeIndexUrl: "repo" }[server.calls ?? ""];
+  if (field === "extensions" && unknown && new RegExp(`\\b${unknown}\\b`).test(query))
+    return { errors: [{ message: `Validation error (FieldUndefined@[${unknown}])` }] };
   if (server.old && /Store/.test(field ?? ""))
     return {
       errors: [{ message: `Validation error (FieldUndefined@[${field}]) : No such field` }],
@@ -70,8 +79,15 @@ function answer(server: Server, query: string, url: string): unknown {
 }
 
 function take(server: Server, field: string | undefined, url: string): { data: unknown } {
-  const extensions = extensionsOf(server);
-  const nodes = server.stores.map((indexUrl) => ({ name: indexUrl, indexUrl }));
+  const extensions = extensionsOf(server).map(({ repo, ...e }) => ({
+    ...e,
+    ...(server.calls !== "storeIndexUrl" && { repo }),
+    ...(server.calls !== "repo" && { storeIndexUrl: repo }),
+  }));
+  const nodes = server.stores.map((indexUrl) => ({
+    name: server.names?.[indexUrl] ?? indexUrl,
+    indexUrl,
+  }));
   switch (field) {
     case "aboutServer":
       return { data: { aboutServer: { version: "2" } } };
@@ -113,6 +129,7 @@ async function openPage(t: TestContext, servers: Record<string, Server>) {
     if (server.password && sent !== `Basic ${btoa(`me:${server.password}`)}`)
       return new Response("", { status: pathname === "/" ? 401 : 404 });
     if (server.closed && pathname === "/api/graphql") return new Response("", { status: 401 });
+    if (server.newer && pathname !== "/api/graphql") return new Response("", { status: 404 });
     // Its older interface answers as well and always has the source for local files.
     if (pathname === "/api/v1/source/list")
       return Response.json([{ id: "0", name: "Local source", lang: "localsourcelang" }]);
@@ -611,37 +628,202 @@ test("the form takes no broken address and tries the user name as it is saved", 
 
 const removeButton = (address: string) =>
   document.querySelector<HTMLButtonElement>(`button[aria-label="Remove ${address}"]`);
+const rowOf = (address: string) =>
+  removeButton(address)!.parentElement!.parentElement!.textContent!;
 const notice = () => document.querySelector('[role="status"]');
+/** What a screen reader adds to the name of a button. */
+const describes = (button: Element) =>
+  (button.getAttribute("aria-describedby") ?? "")
+    .split(" ")
+    .map((id) => document.getElementById(id)?.textContent ?? "")
+    .join(" ");
 
 test("each repository says how many extensions it has and how many are installed", async (t) => {
   const brings = { [one]: 1240, [two]: 3 };
   const server: Server = { stores: [one, two], brings, installs: { [one]: 6, [two]: 0 } };
   await openPage(t, { "a.test": server });
   const first = removeButton(one)!;
-  assert.match(first.parentElement!.textContent!, /1240 extensions · 6 installed$/);
-  assert.match(first.title, /6 installed extensions may get no more updates/);
+  assert.match(rowOf(one), /1240 extensions · 6 installed/);
+  assert.match(describes(first), /^6 installed extensions may get no more updates/);
   const second = removeButton(two)!;
-  assert.match(second.parentElement!.textContent!, /3 extensions$/);
-  assert.equal(second.title, "", "nothing installed is affected");
+  assert.match(rowOf(two), /3 extensions$/);
+  assert.equal(second.getAttribute("aria-describedby"), null, "nothing installed is affected");
 });
 
 test("no numbers are shown for extensions that could not be read", async (t) => {
   const page = await openPage(t, { "a.test": { stores: [one], leavesOut: "extensions" } });
   assert.deepEqual(page.repos(), [one]);
-  assert.doesNotMatch(removeButton(one)!.parentElement!.textContent!, /extension|installed/);
+  assert.doesNotMatch(rowOf(one), /extension|installed/);
+});
+
+test("old numbers are not shown once the extensions could not be read again", async (t) => {
+  const server: Server = { stores: [one] };
+  const page = await openPage(t, { "a.test": server });
+  assert.match(rowOf(one), /1 installed/);
+  server.offline = true;
+  await page.press(document.querySelector('button[aria-label="Refresh extensions"]')!);
+  assert.deepEqual(page.repos(), [one]);
+  assert.doesNotMatch(rowOf(one), /installed/);
+});
+
+test("a removal is offered to be undone although the list could not be read again", async (t) => {
+  const server: Server = { stores: [one, two] };
+  const page = await openPage(t, { "a.test": server });
+  server.refuses = "extensionStores";
+  await page.remove(one);
+  assert.deepEqual([server.stores, page.repos()], [[two], [two]]);
+  assert.ok(notice());
+  server.refuses = undefined;
+  await page.press(notice()!.querySelector("button")!);
+  assert.deepEqual([...page.repos()].sort(), [one, two]);
+});
+
+test("the keyboard stays in the panel after a removal and after it was undone", async (t) => {
+  const page = await openPage(t, { "a.test": { stores: [one, two] } });
+  removeButton(one)!.focus();
+  await page.remove(one);
+  const undo = notice()!.querySelector("button")!;
+  assert.ok(document.activeElement === undo, "the next key can undo it");
+  assert.match(describes(undo), new RegExp(`Removed ${one}`), "it says what comes back");
+  await page.press(undo);
+  assert.ok(document.activeElement !== document.body);
+  assert.ok(document.activeElement!.contains(removeButton(one)));
+});
+
+test("the only repository can be put back without losing the keyboard's place", async (t) => {
+  const page = await openPage(t, { "a.test": { stores: [one] } });
+  await page.remove(one);
+  await page.press(notice()!.querySelector("button")!);
+  const held = document.activeElement!;
+  assert.ok(held !== document.body && held.contains(removeButton(one)));
+  assert.ok(held.contains(page.field()), "it is there also while no repository is listed");
+});
+
+test("an offer to undo takes the keyboard only once", async (t) => {
+  const page = await openPage(t, { "a.test": { stores: [one] } });
+  await page.remove(one);
+  page.field()!.focus();
+  await page.add(two);
+  assert.ok(notice(), "the removal can still be undone");
+  assert.ok(document.activeElement === page.field(), "the field that was used keeps it");
+});
+
+test("a name in another script does not mix with the words around it", async (t) => {
+  await openPage(t, { "a.test": { stores: [one] } });
+  const row = removeButton(one)!.parentElement!.parentElement!;
+  assert.deepEqual(
+    [...row.querySelectorAll("bdi")].map((part) => part.textContent),
+    [one, "one.test"],
+  );
+});
+
+for (const calls of ["storeIndexUrl", "repo"] as const)
+  test(`the extensions of a repository are counted when the server calls it ${calls}`, async (t) => {
+    const server: Server = { stores: [one], brings: { [one]: 4 }, newer: true, calls };
+    await openPage(t, { [`${calls.toLowerCase()}.test`]: server });
+    assert.match(rowOf(one), /4 extensions · 4 installed/);
+  });
+
+test("a repository without a name does not show the key in its address", async (t) => {
+  const secret = "https://one.test/list.php?key=abc123";
+  await openPage(t, {
+    "a.test": { stores: [secret], names: { [secret]: "" }, brings: { [secret]: 0 } },
+  });
+  assert.ok(removeButton("one.test"));
+  assert.ok(!document.body.innerHTML.includes("abc123"));
+});
+
+test("only what no other repository brings is said to get no more updates", async (t) => {
+  const server: Server = { stores: [one], brings: { [one]: 5 } };
+  const page = await openPage(t, { "a.test": server });
+  assert.match(describes(removeButton(one)!), /^5 installed/);
+  server.left = [one];
+  server.brings = { [one]: 2 };
+  await page.remove(one);
+  assert.match(notice()!.textContent!, /2 installed extensions/);
+});
+
+test("a repository that came back and was removed elsewhere is not offered", async (t) => {
+  const server: Server = { stores: [one] };
+  const page = await openPage(t, { "a.test": server });
+  await page.remove(one);
+  await page.add(one);
+  server.stores = [];
+  await page.add(two);
+  assert.deepEqual([page.repos(), notice() === null], [[two], true]);
+});
+
+test("the keyboard stays where the person moved it during a removal", async (t) => {
+  const server: Server = { stores: [one] };
+  const page = await openPage(t, { "a.test": server });
+  for (const press of [
+    () => page.remove(one),
+    () => page.press(notice()!.querySelector("button")!),
+  ]) {
+    let release!: () => void;
+    server.waits = new Promise((resolve) => (release = resolve));
+    await press();
+    page.field()!.focus();
+    await page.change(release);
+    assert.ok(document.activeElement === page.field());
+  }
+  assert.deepEqual(page.repos(), [one]);
+});
+
+test("a removal whose answer got lost can be undone once the list shows it", async (t) => {
+  const server: Server = { stores: [one, two], loses: "removeExtensionStore" };
+  const page = await openPage(t, { "a.test": server });
+  await page.remove(one);
+  assert.deepEqual(page.repos(), [two]);
+  assert.match(notice()?.textContent ?? "", new RegExp(`Removed ${one}`));
+  assert.ok(notice()!.contains(document.activeElement), "the next key can undo it");
+  await page.press(notice()!.querySelector("button")!);
+  assert.deepEqual([...page.repos()].sort(), [one, two]);
+});
+
+test("a search among the extensions leaves the numbers of a repository alone", async (t) => {
+  const page = await openPage(t, { "a.test": { stores: [one], brings: { [one]: 4 } } });
+  const search = document.querySelector('input[placeholder="Search extensions"]');
+  await page.change(() => page.fill(search, "nothing is called this"));
+  assert.match(document.body.textContent!, /No extensions match/);
+  assert.match(rowOf(one), /4 extensions · 4 installed/);
+});
+
+test("no other change can be started while one is going on", async (t) => {
+  const server: Server = { stores: [one, two] };
+  const page = await openPage(t, { "a.test": server });
+  await page.remove(one);
+  let release!: () => void;
+  server.waits = new Promise((resolve) => (release = resolve));
+  await page.add("https://three.test/index.json");
+  assert.deepEqual(
+    [removeButton(two)!.disabled, notice()!.querySelector("button")!.disabled],
+    [true, true],
+  );
+  await page.change(release);
+  assert.equal(removeButton(two)!.disabled, false);
+});
+
+test("a later change does not take the keyboard for an earlier removal", async (t) => {
+  const page = await openPage(t, { "a.test": { stores: [one] } });
+  await page.remove(one);
+  await act(() => (document.activeElement as HTMLElement).blur());
+  await page.add("no address");
+  assert.ok(document.activeElement === document.body);
 });
 
 test("a removed repository can be put back", async (t) => {
   const server: Server = { stores: [one, two], brings: { [one]: 9 }, installs: { [one]: 2 } };
   const page = await openPage(t, { "a.test": server });
-  assert.equal(notice(), null);
+  assert.equal(notice() === null, true);
   server.left = [one];
   await page.remove(one);
   assert.deepEqual(page.repos(), [two]);
+  assert.ok(notice()!.textContent!.includes(`Removed ${one}.`));
   assert.match(notice()!.textContent!, /2 installed extensions/);
   server.left = [];
   await page.press(notice()!.querySelector("button")!);
-  assert.deepEqual([page.repos(), notice(), page.alerts().length], [[one, two], null, 0]);
+  assert.deepEqual([page.repos(), notice() === null, page.alerts().length], [[one, two], true, 0]);
 });
 
 test("a repository is put back under the address the server kept it", async (t) => {
@@ -651,7 +833,7 @@ test("a repository is put back under the address the server kept it", async (t) 
   await page.press(removeButton(odd)!);
   assert.deepEqual(server.stores, []);
   await page.press(notice()!.querySelector("button")!);
-  assert.deepEqual([server.stores, notice()], [[odd], null]);
+  assert.deepEqual([server.stores, notice() === null], [[odd], true]);
 });
 
 test("a repository that cannot be put back can be tried again", async (t) => {
@@ -663,14 +845,14 @@ test("a repository that cannot be put back can be tried again", async (t) => {
   assert.equal(page.alerts().length, 1);
   server.offline = false;
   await page.press(notice()!.querySelector("button")!);
-  assert.deepEqual([page.repos(), notice(), page.alerts().length], [[one], null, 0]);
+  assert.deepEqual([page.repos(), notice() === null, page.alerts().length], [[one], true, 0]);
 });
 
 test("nothing is said about updates when no extension was installed", async (t) => {
   const server: Server = { stores: [one], installs: { [one]: 0 } };
   const page = await openPage(t, { "a.test": server });
   await page.remove(one);
-  assert.match(notice()!.textContent!, /removed/);
+  assert.match(notice()!.textContent!, /Removed/);
   assert.doesNotMatch(notice()!.textContent!, /installed/);
 });
 
@@ -679,11 +861,15 @@ test("a repository that is back is not offered again", async (t) => {
   const page = await openPage(t, { "a.test": server });
   await page.remove(one);
   await page.add(one);
-  assert.deepEqual([page.repos(), notice()], [[one], null], "added by hand");
+  assert.deepEqual([page.repos(), notice() === null], [[one], true], "added by hand");
   await page.remove(one);
   server.refuses = "extensionStores";
   await page.press(notice()!.querySelector("button")!);
-  assert.deepEqual([server.stores, notice()], [[one], null], "the list could not be read again");
+  assert.deepEqual(
+    [server.stores, notice() === null],
+    [[one], true],
+    "the list could not be read again",
+  );
 });
 
 test("a refused removal leaves the offer for the one before", async (t) => {
@@ -700,7 +886,7 @@ test("only the last removal that worked is offered to be undone", async (t) => {
   const server: Server = { stores: [one, two], refuses: "removeExtensionStore" };
   const page = await openPage(t, { "a.test": server, "b.test": { stores: [] } });
   await page.remove(one);
-  assert.equal(notice(), null, "a refused one took nothing away");
+  assert.equal(notice() === null, true, "a refused one took nothing away");
   server.refuses = undefined;
   await page.remove(one);
   await page.remove(two);
@@ -708,7 +894,7 @@ test("only the last removal that worked is offered to be undone", async (t) => {
   assert.deepEqual(page.repos(), [two]);
   await page.remove(two);
   await page.use("b.test");
-  assert.equal(notice(), null, "another server has nothing to put back");
+  assert.equal(notice() === null, true, "another server has nothing to put back");
 });
 
 test("a server that could not be removed comes back into the list", async (t) => {

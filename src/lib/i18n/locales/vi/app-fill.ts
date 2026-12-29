@@ -464,8 +464,6 @@ const appFill: Record<string, string> = {
     "Đã thêm kho, nhưng kho không có tiện ích mở rộng mới nào.",
   "The repository was added, but its extensions could not be read.":
     "Đã thêm kho, nhưng không đọc được các tiện ích mở rộng của kho.",
-  "The repository was removed.": "Đã xóa kho.",
-  Undo: "Hoàn tác",
   "{n} extensions": "{n} tiện ích mở rộng",
   "{n} installed": "{n} đã cài",
   "{n} installed extensions may get no more updates.":

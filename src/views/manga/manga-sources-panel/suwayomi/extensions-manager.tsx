@@ -163,7 +163,7 @@ export function ExtensionsManager({ config }: { config: ServerConfig }) {
     <div className="flex flex-col gap-3">
       <ExtensionRepos
         config={config}
-        extensions={load.items}
+        extensions={load.state === "error" ? [] : load.items}
         onChanged={() => setReload((n) => n + 1)}
       />
 

@@ -1194,8 +1194,6 @@ const personalization: Record<string, string> = {
     "Depo eklendi, ancak yeni bir eklenti getirmiyor.",
   "The repository was added, but its extensions could not be read.":
     "Depo eklendi, ancak eklentileri okunamadı.",
-  "The repository was removed.": "Depo kaldırıldı.",
-  Undo: "Geri al",
   "{n} extensions": "{n} eklenti",
   "{n} installed": "{n} yüklü",
   "{n} installed extensions may get no more updates.":

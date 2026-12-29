@@ -113,8 +113,6 @@ const system: Record<string, string> = {
   "The repository was added, but it brings no new extensions.": "仓库已添加，但没有带来新的扩展。",
   "The repository was added, but its extensions could not be read.":
     "仓库已添加，但无法读取其扩展。",
-  "The repository was removed.": "仓库已移除。",
-  Undo: "撤销",
   "{n} extensions": "{n} 个扩展",
   "{n} installed": "已安装 {n} 个",
   "{n} installed extensions may get no more updates.": "{n} 个已安装的扩展可能不再收到更新。",

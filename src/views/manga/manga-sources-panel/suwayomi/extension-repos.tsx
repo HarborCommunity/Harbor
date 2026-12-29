@@ -1,5 +1,5 @@
 import { Library, Loader2, Plus, Trash2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   addExtensionRepo,
   listExtensionRepos,
@@ -10,6 +10,7 @@ import {
   type SuwayomiExtension,
 } from "@/lib/manga/sources/suwayomi/provider";
 import { useT } from "@/lib/i18n";
+import { HoverTooltip } from "@/components/hover-tooltip";
 import { CARD, INPUT } from "../shared";
 
 function repoHost(indexUrl: string): string {
@@ -21,6 +22,9 @@ function repoHost(indexUrl: string): string {
     return indexUrl;
   }
 }
+
+/** An address can hold a key, so a repository without a name goes by its host. */
+const repoName = (repo: ExtensionRepo) => repo.name || repoHost(repo.indexUrl);
 
 const said = (e: unknown) => (e instanceof Error ? e.message : "");
 
@@ -41,8 +45,25 @@ export function ExtensionRepos({
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [removed, setRemoved] = useState<{ indexUrl: string; installed: number } | null>(null);
+  const [removed, setRemoved] = useState<ExtensionRepo | null>(null);
   const busyRef = useRef(false);
+  const undoRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const buttonGone = useRef(false);
+  /** A removal that failed, though perhaps only its answer got lost. */
+  const doubtful = useRef<ExtensionRepo | null>(null);
+  const id = useId();
+  const counts = useMemo(() => {
+    const byRepo = new Map<string, { all: number; installed: number }>();
+    for (const { repo, installed } of extensions) {
+      if (!repo) continue;
+      const count = byRepo.get(repo) ?? { all: 0, installed: 0 };
+      count.all++;
+      if (installed) count.installed++;
+      byRepo.set(repo, count);
+    }
+    return byRepo;
+  }, [extensions]);
 
   /** What is wrong with the server itself, whatever it was asked. */
   const serverTrouble = (message: string): string | null => {
@@ -58,7 +79,13 @@ export function ExtensionRepos({
     listExtensionRepos(config)
       .then((list) => {
         if (cancelled) return;
+        const lists = (repo: ExtensionRepo | null) =>
+          list.some((r) => r.indexUrl === repo?.indexUrl);
+        const gone = lists(doubtful.current) ? null : doubtful.current;
+        doubtful.current = null;
+        if (gone) buttonGone.current = true;
         setRepos(list);
+        setRemoved((now) => gone ?? (lists(now) ? null : now));
         setListError(null);
       })
       .catch((e) => {
@@ -120,11 +147,16 @@ export function ExtensionRepos({
     );
   };
 
-  const remove = (indexUrl: string, installed: number) =>
+  const remove = (repo: ExtensionRepo) =>
     change(
       async () => {
-        await removeExtensionRepo(config, indexUrl);
-        setRemoved({ indexUrl, installed });
+        await removeExtensionRepo(config, repo.indexUrl).catch((e) => {
+          doubtful.current = repo;
+          throw e;
+        });
+        setRepos((now) => now.filter((r) => r.indexUrl !== repo.indexUrl));
+        setRemoved(repo);
+        buttonGone.current = true;
       },
       () => t("Couldn't remove. Try again."),
     );
@@ -132,18 +164,37 @@ export function ExtensionRepos({
   const restore = (indexUrl: string) =>
     adding(
       () => restoreExtensionRepo(config, indexUrl),
-      () => setRemoved(null),
+      () => {
+        setRemoved(null);
+        buttonGone.current = true;
+      },
     );
+
+  // The pressed button is gone after a removal or its undoing, so the keyboard needs a new place.
+  useEffect(() => {
+    if (busy || !buttonGone.current) return;
+    buttonGone.current = false;
+    if (document.activeElement && document.activeElement !== document.body) return;
+    if (undoRef.current) undoRef.current.focus();
+    else panelRef.current?.focus({ preventScroll: true });
+  }, [busy, removed]);
 
   // Another repository may bring the same extensions, so they only may stop getting updates.
   const affected = (installed: number) =>
     t("{n} installed extensions may get no more updates.", { n: installed });
-  const undo = removed && !repos.some((r) => r.indexUrl === removed.indexUrl) ? removed : null;
+  // An extension still names the repository taken away when no other one brings it.
+  const left = (removed && counts.get(removed.indexUrl)?.installed) ?? 0;
 
   if (!supported) return null;
 
   return (
-    <div className={`flex flex-col gap-3 px-5 py-4 ${CARD}`}>
+    <div
+      ref={panelRef}
+      role="group"
+      aria-label={t("Extension repositories")}
+      tabIndex={-1}
+      className={`flex flex-col gap-3 px-5 py-4 outline-none ${CARD}`}
+    >
       <div className="flex items-center gap-2 text-ink-muted">
         <Library size={16} />
         <span className="text-[13.5px] font-semibold text-ink">{t("Extension repositories")}</span>
@@ -172,51 +223,68 @@ export function ExtensionRepos({
 
       {repos.length > 0 && (
         <div className="flex flex-col gap-1.5">
-          {repos.map((r) => {
-            const own = extensions.filter((e) => e.repo === r.indexUrl);
-            const installed = own.filter((e) => e.installed).length;
+          {repos.map((r, i) => {
+            const { all, installed } = counts.get(r.indexUrl) ?? { all: 0, installed: 0 };
             return (
               <div
                 key={r.indexUrl}
                 className="flex items-center gap-3 rounded-xl bg-canvas px-3.5 py-2.5 ring-1 ring-edge-soft"
               >
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="truncate text-[14px] font-semibold text-ink">{r.name}</span>
-                  <span className="truncate text-[12px] text-ink-subtle">
-                    {repoHost(r.indexUrl)}
+                  <span className="truncate text-[14px] font-semibold text-ink">
+                    <bdi>{repoName(r)}</bdi>
                   </span>
-                  {own.length > 0 && (
+                  {r.name && (
+                    <span className="truncate text-[12px] text-ink-subtle">
+                      <bdi>{repoHost(r.indexUrl)}</bdi>
+                    </span>
+                  )}
+                  {all > 0 && (
                     <span className="text-[12px] text-ink-subtle">
-                      {t("{n} extensions", { n: own.length })}
+                      {t("{n} extensions", { n: all })}
                       {installed > 0 && ` · ${t("{n} installed", { n: installed })}`}
                     </span>
                   )}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => void remove(r.indexUrl, installed)}
-                  disabled={busy}
-                  aria-label={t("Remove {name}", { name: r.name })}
-                  title={installed > 0 ? affected(installed) : undefined}
-                  className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-raised text-ink-subtle ring-1 ring-edge-soft transition-all hover:text-danger active:scale-95 disabled:opacity-50 motion-reduce:active:scale-100"
+                {installed > 0 && (
+                  <span id={`${id}-${i}`} hidden>
+                    {affected(installed)}
+                  </span>
+                )}
+                <HoverTooltip
+                  label={affected(installed)}
+                  disabled={installed === 0}
+                  align="end"
+                  className="shrink-0"
                 >
-                  <Trash2 size={16} strokeWidth={2} />
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => void remove(r)}
+                    disabled={busy}
+                    aria-label={t("Remove {name}", { name: repoName(r) })}
+                    aria-describedby={installed > 0 ? `${id}-${i}` : undefined}
+                    className="grid h-9 w-9 place-items-center rounded-lg bg-raised text-ink-subtle ring-1 ring-edge-soft transition-all hover:text-danger active:scale-95 disabled:opacity-50 motion-reduce:active:scale-100"
+                  >
+                    <Trash2 size={16} strokeWidth={2} />
+                  </button>
+                </HoverTooltip>
               </div>
             );
           })}
         </div>
       )}
 
-      {undo && (
+      {removed && (
         <div role="status" className="flex items-center gap-3 text-[13px] text-ink-muted">
-          <span>
-            {t("The repository was removed.")}
-            {undo.installed > 0 && ` ${affected(undo.installed)}`}
+          <span id={`${id}-removed`} className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="break-words">{t("Removed {name}.", { name: repoName(removed) })}</span>
+            {left > 0 && <span>{affected(left)}</span>}
           </span>
           <button
+            ref={undoRef}
             type="button"
-            onClick={() => void restore(undo.indexUrl)}
+            aria-describedby={`${id}-removed`}
+            onClick={() => void restore(removed.indexUrl)}
             disabled={busy}
             className="h-9 shrink-0 rounded-lg bg-raised px-3 font-medium text-ink ring-1 ring-edge-soft transition-all hover:bg-elevated active:scale-95 disabled:opacity-50 motion-reduce:active:scale-100"
           >

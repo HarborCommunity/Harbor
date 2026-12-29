@@ -586,8 +586,6 @@ const appFill: Record<string, string> = {
     "Le dépôt a été ajouté, mais il n’apporte aucune nouvelle extension.",
   "The repository was added, but its extensions could not be read.":
     "Le dépôt a été ajouté, mais ses extensions n’ont pas pu être lues.",
-  "The repository was removed.": "Le dépôt a été supprimé.",
-  Undo: "Annuler",
   "{n} extensions": "{n} extensions",
   "{n} extensions#one": "{n} extension",
   "{n} installed": "{n} installées",

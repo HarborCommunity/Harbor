@@ -1801,8 +1801,6 @@ const catalogSU: Record<string, string> = {
     "रिपॉज़िटरी जोड़ दी गई, लेकिन उससे कोई नया एक्सटेंशन नहीं मिला।",
   "The repository was added, but its extensions could not be read.":
     "रिपॉज़िटरी जोड़ दी गई, लेकिन उसके एक्सटेंशन पढ़े नहीं जा सके।",
-  "The repository was removed.": "रिपॉज़िटरी हटा दी गई।",
-  Undo: "पूर्ववत करें",
   "{n} extensions": "{n} एक्सटेंशन",
   "{n} installed": "{n} इंस्टॉल किए गए",
   "{n} installed#one": "{n} इंस्टॉल किया गया",

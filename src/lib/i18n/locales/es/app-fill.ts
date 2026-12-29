@@ -604,8 +604,6 @@ const appFill: Record<string, string> = {
     "El repositorio se agregó, pero no aporta ninguna extensión nueva.",
   "The repository was added, but its extensions could not be read.":
     "El repositorio se agregó, pero no se pudieron leer sus extensiones.",
-  "The repository was removed.": "El repositorio se eliminó.",
-  Undo: "Deshacer",
   "{n} extensions": "{n} extensiones",
   "{n} extensions#one": "{n} extensión",
   "{n} installed": "{n} instaladas",

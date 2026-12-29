@@ -48,6 +48,7 @@ async function openPanel(repo = saved, failure?: string) {
       "react/jsx-runtime": { jsx: element, jsxs: element },
       "lucide-react": { Library: "Library", Loader2: "Loader2", Plus: "Plus", Trash2: "Trash2" },
       "@/lib/i18n": { useT: () => (key: string) => `t:${key}` },
+      "@/components/hover-tooltip": { HoverTooltip: "HoverTooltip" },
       "../shared": { CARD: "card", INPUT: "input" },
       "@/lib/manga/sources/suwayomi/provider": {
         listExtensionRepos: async () => [repo],
