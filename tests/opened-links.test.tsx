@@ -32,6 +32,7 @@ Object.assign(window, {
 Object.assign(globalThis, { sessionStorage: window.sessionStorage });
 const deepLink = await import("../src/lib/deep-link.ts");
 const linkRules = await import("../src/lib/link-refusal.ts");
+const bigPictureLinks = await import("../src/lib/big-picture-links.ts");
 
 /** Harbor, opened with `file` or `links`; `asks` when it first asks who is watching. */
 async function harbor(
@@ -62,6 +63,7 @@ async function harbor(
     "@/lib/profiles": { useProfiles: () => ({ pickerOpen }) },
     "@/lib/deep-link": deepLink,
     "@/lib/link-refusal": linkRules,
+    "@/lib/big-picture-links": bigPictureLinks,
     "@/lib/i18n": { useT: () => (text: string) => text },
     "@/components/lists/list-toast": { emitListToast: (text: string) => said.push(text) },
     "@/lib/theme-auth": { currentAuthor: () => null },
@@ -163,4 +165,14 @@ test("a refused Install link does not wait on the add-ons page", async (t) => {
   const other = await harbor(t, { links: [link] });
   assert.deepEqual(other.did, [["page", "addons"]]);
   assert.equal(deepLink.consumePendingDeepLink(), link);
+});
+
+test("a title that Big Picture opens itself does not open under it as well", async (t) => {
+  const { did } = await harbor(t, {});
+  const release = bigPictureLinks.takeTitleLinks();
+  deepLink.emitDeepLinkOpen({ type: "movie", id: "tt1" });
+  assert.deepEqual(did, []);
+  release();
+  deepLink.emitDeepLinkOpen({ type: "movie", id: "tt1" });
+  assert.deepEqual(did, [["title", "tt1"]]);
 });

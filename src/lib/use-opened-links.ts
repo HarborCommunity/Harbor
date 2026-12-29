@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { emitListToast } from "@/components/lists/list-toast";
+import { bigPictureOpens } from "@/lib/big-picture-links";
 import type { MetaType } from "@/lib/cinemeta";
 import { useT } from "@/lib/i18n";
 import { linkRefusal, type LinkTarget } from "@/lib/link-refusal";
@@ -67,6 +68,7 @@ export function useOpenedLinks(where: { kid: boolean; coveredOnTv: boolean }): v
           }),
           onDeepLinkOpen(({ type, id, videoId }) => {
             if (refuses(type === "manga" || type === "ebook" ? "page" : "title")) return;
+            if (bigPictureOpens(type)) return;
             if (type === "person") {
               const personId = Number(id);
               if (Number.isInteger(personId) && personId > 0) openPerson(personId);
