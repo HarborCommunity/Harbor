@@ -9,7 +9,6 @@ import { AdReportButton } from "@/components/player/ad-report-button";
 import { XrayOverlay } from "@/components/player/xray/xray-overlay";
 import { BufferingIndicator } from "@/components/player/buffering-indicator";
 import { P2pStatusChip } from "@/components/player/p2p-status-chip";
-import { BufferSpeedChip } from "@/components/player/buffer-speed-chip";
 import type { VolumeHudPosition, VolumeIndicatorState } from "@/components/player/volume-indicator";
 import type { ActionIndicatorState } from "@/components/player/action-indicator";
 import type { SpeedIndicatorState } from "@/components/player/speed-indicator";
@@ -61,7 +60,6 @@ export type PlayerOverlayLayersProps = {
   subAssNative: boolean;
   showStats: boolean;
   mpvDetailedStats?: boolean;
-  mpvBufferSpeed?: boolean;
   statsPage?: 0 | 1 | 2 | 3 | 4 | 5;
   onStatsPageChange?: (page: 0 | 1 | 2 | 3 | 4 | 5) => void;
   onCloseStats?: () => void;
@@ -547,16 +545,6 @@ export const PlayerOverlayLayers = memo(function PlayerOverlayLayers(p: PlayerOv
       <P2pStatusChip
         stats={p.engineStats}
         visible={p.isP2pEngine && p.showChrome && !p.pipMode && !p.drawMode}
-      />
-
-      <BufferSpeedChip
-        visible={
-          Boolean(p.mpvBufferSpeed) &&
-          p.engine === "mpv" &&
-          p.showChrome &&
-          !p.pipMode &&
-          !p.drawMode
-        }
       />
 
       <LiveLayer

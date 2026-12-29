@@ -78,15 +78,6 @@ export function OnScreenTab() {
           lockReason={mpvLockReason}
         />
         <ToggleRow
-          label={t("Show buffer speed in player")}
-          sub={t(
-            "Show the current buffering speed in MB/s or KB/s in the top-right corner while watching.",
-          )}
-          value={settings.mpvBufferSpeed}
-          onChange={(v) => update({ mpvBufferSpeed: v })}
-          lockReason={mpvLockReason}
-        />
-        <ToggleRow
           label={t("MPV Console & Log")}
           sub={t(
             "Show mpv's interactive console, live render logs, and command prompt when pressing ` or ~ during playback.",

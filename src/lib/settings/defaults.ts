@@ -480,7 +480,6 @@ export const DEFAULT: Settings = {
   uiGraphicsBackend: "auto",
   mpvForceYuv420p: false,
   mpvBufferBoost: false,
-  mpvBufferSpeed: false,
   mpvBufferSize: "auto",
   mpvDownmixStereo: false,
   volumeBoostMax: 2,

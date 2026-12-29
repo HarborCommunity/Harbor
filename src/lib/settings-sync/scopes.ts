@@ -398,7 +398,6 @@ export const SETTING_SCOPES: Record<keyof Settings, SettingScope> = {
   uiGraphicsBackend: "device",
   mpvForceYuv420p: "device",
   mpvBufferBoost: "device",
-  mpvBufferSpeed: "platform",
   mpvBufferSize: "device",
   mpvDownmixStereo: "device",
   volumeBoostMax: "platform",

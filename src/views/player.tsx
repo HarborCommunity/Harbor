@@ -1836,7 +1836,6 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     subAssNative,
     showStats,
     mpvDetailedStats: Boolean(settings.mpvDetailedStats),
-    mpvBufferSpeed: Boolean(settings.mpvBufferSpeed),
     statsPage,
     onStatsPageChange: setStatsPage,
     onCloseStats: () => setShowStats(() => false),

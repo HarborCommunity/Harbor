@@ -113,10 +113,7 @@ export function ContinuePrompt() {
           )}
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
             <div className="flex items-start gap-3">
-              <h2
-                id={titleId}
-                className="flex-1 text-[17px] font-semibold tracking-tight text-ink"
-              >
+              <h2 id={titleId} className="flex-1 text-[17px] font-semibold tracking-tight text-ink">
                 {t("Continue where you left off")}
               </h2>
               <button
@@ -142,11 +139,11 @@ export function ContinuePrompt() {
               <p className="text-[12.5px] font-medium tabular-nums text-ink-muted">
                 {fmtTime(card.positionMs / 1000)} / {fmtTime(card.durationMs / 1000)}
               </p>
-            {countdown != null && countdown > 0 && (
-              <p className="text-[12px] font-medium tabular-nums text-ink-subtle">
-                {t("Disappears in {n} sec", { n: countdown })}
-              </p>
-            )}
+              {countdown != null && countdown > 0 && (
+                <p className="text-[12px] font-medium tabular-nums text-ink-subtle">
+                  {t("Disappears in {n} sec", { n: countdown })}
+                </p>
+              )}
             </div>
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <button
