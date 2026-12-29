@@ -145,6 +145,9 @@ export function pluginQueryId(
   );
 }
 
+/** Whether a request only prepares a later one, which then takes over its answer: one with streams or any. */
+export type Prefetch = boolean | "keep-empty";
+
 export async function fetchAddonStreams(
   addons: Addon[],
   req: StreamRequest,
@@ -154,7 +157,7 @@ export async function fetchAddonStreams(
   timeoutMs = TIMEOUT_MS_SLOW,
   ranks?: AddonRankFn | null,
   forced?: Array<{ base: string; id: string }>,
-  prefetch = false,
+  prefetch: Prefetch = false,
 ): Promise<Stream[]> {
   if (adultContentHidden() && isAdultCategory(req.type)) return [];
   const forcedBases = new Map((forced ?? []).map((f) => [f.base, f.id]));
@@ -216,7 +219,7 @@ export async function fetchAddonStreams(
         p: prefetchRequest(
           JSON.stringify([addon.transportUrl, req, pluginId, timeoutMs]),
           signal,
-          prefetch,
+          prefetch !== false,
           (sharedSignal) => runPluginAddon(addon, req, pluginId, sharedSignal, timeoutMs),
           (streams) => streams.length > 0,
         ).then((streams) => broughtBy(pluginId, streams, priority)),
@@ -530,14 +533,14 @@ function fetchOne(
   signal: AbortSignal,
   timeoutMs: number,
   altTypes: string[] = [],
-  prefetch = false,
+  prefetch: Prefetch = false,
 ): Promise<AddonAnswer> {
   return prefetchRequest(
     JSON.stringify([addon.transportUrl, addon.manifest.id, type, id, altTypes, timeoutMs]),
     signal,
-    prefetch,
+    prefetch !== false,
     (sharedSignal) => fetchOneUncached(addon, type, id, sharedSignal, timeoutMs, altTypes),
-    (result) => !result.failure && result.streams.length > 0,
+    (result) => !result.failure && (prefetch === "keep-empty" || result.streams.length > 0),
   );
 }
 

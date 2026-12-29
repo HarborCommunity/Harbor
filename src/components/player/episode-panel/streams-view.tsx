@@ -50,6 +50,7 @@ export function StreamsView({
     episode,
     imdbId,
     imdbIdVerified: resolvedImdb.verified,
+    lookingUp: resolvedImdb.pending,
     streamIds,
     addons,
     debrids,

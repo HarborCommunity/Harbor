@@ -169,6 +169,39 @@ test("the Voyage preparation looks a title up for the addons it will ask", () =>
   assert.deepEqual(asked(true), [plugin, ...installed]);
 });
 
+for (const name of [
+  "the source picker",
+  "the Big Picture source list",
+  "the episode panel's source list",
+]) {
+  test(`${name} tells its source search that the title is still looked up`, () => {
+    for (const pending of [true, false]) {
+      let asked: { lookingUp?: boolean } | undefined;
+      const run = () =>
+        LISTS[name]({
+          "@/lib/view": { useView: () => ({}), useScrollMemory() {} },
+          "@/lib/together/provider": {
+            useTogether: () => ({ snapshot: {}, wasInvitedTo: () => false }),
+          },
+          "@/lib/local-library/versions": { findLocalEpisodeVersions: () => [] },
+          ...listHooks({
+            "use-addons": { useAddons: () => ({ addons: installed }) },
+            "use-imdb-id": { useImdbId: () => ({ ...guess, pending }) },
+            "use-stream-ids": { useStreamIds: () => null },
+            "use-pipeline-result": {
+              usePipelineResult: (input: { lookingUp?: boolean }) => {
+                asked = input;
+                throw stopped;
+              },
+            },
+          }),
+        });
+      assert.throws(run, (error) => error === stopped);
+      assert.equal(asked?.lookingUp, pending);
+    }
+  });
+}
+
 test("Big Picture tells its source search whether the IMDb id is verified", () => {
   for (const verified of [true, false]) {
     let asked: { imdbIdVerified?: boolean } | undefined;

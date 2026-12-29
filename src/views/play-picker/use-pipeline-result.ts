@@ -22,6 +22,7 @@ import {
   stampAddonOrder,
   type PickerError,
 } from "./picker-utils";
+import { useOwnIdPrefetch } from "./use-own-id-prefetch";
 
 type Settings = ReturnType<typeof useSettings>["settings"];
 
@@ -30,6 +31,7 @@ export function usePipelineResult({
   episode,
   imdbId,
   imdbIdVerified = false,
+  lookingUp = false,
   streamIds,
   addons,
   debrids,
@@ -43,6 +45,8 @@ export function usePipelineResult({
   episode: PlayEpisode | undefined;
   imdbId: string | null;
   imdbIdVerified?: boolean;
+  /** The title's IMDb id is still being looked up, so there are no stream ids yet. */
+  lookingUp?: boolean;
   streamIds: string[] | null;
   addons: Addon[] | null;
   debrids: ReturnType<typeof useDebridClients>;
@@ -94,6 +98,8 @@ export function usePipelineResult({
       preferredAddonId,
     ],
   );
+
+  useOwnIdPrefetch({ meta, episode, addons, settings, configHash, lookingUp });
 
   useEffect(() => {
     if (!streamIds || addons === null) return;

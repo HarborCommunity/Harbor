@@ -118,6 +118,7 @@ export function useBpStreams(params: { meta: Meta; episode?: PlayEpisode }): BpS
     episode,
     imdbId: resolvedImdb.id,
     imdbIdVerified: resolvedImdb.verified,
+    lookingUp: resolvedImdb.pending,
     streamIds,
     addons,
     debrids,

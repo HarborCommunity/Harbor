@@ -324,6 +324,7 @@ export function PlayPicker({
     episode,
     imdbId,
     imdbIdVerified: resolvedImdb.verified,
+    lookingUp: resolvedImdb.pending,
     streamIds,
     addons,
     debrids,
