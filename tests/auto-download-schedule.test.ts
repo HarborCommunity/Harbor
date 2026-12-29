@@ -13,6 +13,7 @@ import {
   WATCH_INTERVAL_MS,
   dueSeries,
   limitReached,
+  missingEpisodes,
   nextCheckAt as checkAt,
   nextWatchAt as watchAt,
   seriesCheckAt,
@@ -42,6 +43,7 @@ function series(patch: Partial<AutoDlSeries> = {}): AutoDlSeries {
     grabbedKeys: [],
     started: [],
     nextAirDate: null,
+    laterAirDates: [],
     airedAt: null,
     waiting: false,
     imdbId: "tt1",
@@ -149,12 +151,22 @@ function runner(
   t: any,
   list: AutoDlSeries[],
   shows: Record<string, Show> = {},
-  background = false,
-  stillSending: () => Promise<void> = async () => {},
-  real?: typeof autoDownload,
+  {
+    phone = false,
+    onLine = true,
+    background = false,
+    stillSending = async () => {},
+    real,
+  }: {
+    phone?: boolean;
+    onLine?: boolean;
+    background?: boolean;
+    stillSending?: () => Promise<void>;
+    real?: typeof autoDownload;
+  } = {},
 ) {
   t.mock.timers.enable({ apis: ["Date", "setTimeout", "setInterval"], now: NOW });
-  const nav = { onLine: true };
+  const nav = { onLine };
   const checks: Array<{ id: string; at: number }> = [];
   const saved: Array<{ key: string; at: number }> = [];
   const calls: string[] = [];
@@ -219,6 +231,7 @@ function runner(
       "@/lib/keep-awake": {
         keepAwake: () => (calls.push("awake"), () => void calls.push("asleep")),
       },
+      "@/lib/platform": { usesAndroidMpv: () => phone, isAndroidTv: () => false },
       "@/lib/meta-resource": { resolveMeta: async () => null },
       "@/lib/providers/tmdb/tmdb-imdb-resolve": {},
       "./context": { gatherContext: async () => ({ settings: {} }), readAuthKey: () => null },
@@ -231,6 +244,7 @@ function runner(
         MIN_GAP_MS,
         dueSeries,
         limitReached,
+        missingEpisodes,
         nextCheckAt: checkAt,
         nextWatchAt: watchAt,
         seriesCheckAt,
@@ -260,8 +274,23 @@ function runner(
       await flushPromises();
     }
   };
+  const remove = (id: string) => {
+    list = list.filter((s) => s.id !== id);
+  };
   const change = { setStatus, items: () => store.items.filter((item) => item.id) };
-  return { harness, checks, saved, calls, downloads, events, nav, pass, change, list: () => list };
+  return {
+    harness,
+    checks,
+    saved,
+    calls,
+    downloads,
+    events,
+    nav,
+    pass,
+    change,
+    remove,
+    list: () => list,
+  };
 }
 
 const hoursAfter = (air: number, at: number) => Math.floor((at - air) / HOUR);
@@ -330,7 +359,7 @@ test("a series that a cut off check did not reach comes right after it", async (
   const run = runner(
     t,
     [
-      series({ id: "tt1", lastCheckedAt: null }),
+      series({ id: "tt1", nextAirDate: NOW - 2 * HOUR, lastCheckedAt: NOW - 3 * HOUR }),
       series({ id: "tt2", nextAirDate: NOW - HOUR, lastCheckedAt: NOW - 2 * HOUR }),
     ],
     { tt1: { videos: [], answer: new Promise(() => {}) }, tt2: { videos: [video(1, NOW - HOUR)] } },
@@ -338,6 +367,60 @@ test("a series that a cut off check did not reach comes right after it", async (
   await run.pass(10 * 60_000);
   assert.equal(run.saved.length, 1);
   assert.equal(run.checks.filter((c) => c.id === "tt1").length, 1);
+  run.harness.unmount();
+});
+
+test("an episode that is out when Harbor starts on a phone is looked for within seconds", async (t) => {
+  const air = NOW - HOUR;
+  const later = [1, 2, 3, 4, 5].map((week) => air + week * 7 * DAY);
+  const run = runner(
+    t,
+    [
+      series({ id: "tt2", lastCheckedAt: NOW - 7 * HOUR }),
+      series({ nextAirDate: air, lastCheckedAt: NOW - 7 * DAY }),
+    ],
+    { tt1: { videos: [video(1, air), ...later.map((at, i) => video(i + 2, at))] } },
+    { phone: true },
+  );
+  await run.pass(4_000);
+  assert.deepEqual(
+    run.checks.map((c) => c.id),
+    ["tt1"],
+  );
+  assert.equal(run.saved.length, 1);
+  assert.equal(run.list()[1].nextAirDate, later[0]);
+  assert.deepEqual(run.list()[1].laterAirDates, later.slice(1, 4));
+  await run.pass(10 * 60_000);
+  assert.deepEqual(
+    run.checks.map((c) => c.id),
+    ["tt1", "tt2"],
+  );
+  run.harness.unmount();
+});
+
+test("a computer or TV gives its network the usual time first", async (t) => {
+  const air = NOW - HOUR;
+  const run = runner(t, [series({ nextAirDate: air, lastCheckedAt: NOW - 7 * DAY })], {
+    tt1: { videos: [video(1, air)] },
+  });
+  await run.pass(20_000);
+  assert.equal(run.checks.length, 0);
+  await run.pass(60_000);
+  assert.equal(run.saved.length, 1);
+  run.harness.unmount();
+});
+
+test("the rest is checked when the missing series is removed before the first check", async (t) => {
+  const missing = series({ id: "tt2", nextAirDate: NOW - HOUR, lastCheckedAt: NOW - 7 * DAY });
+  const run = runner(t, [series(), missing], {}, { phone: true, onLine: false });
+  await run.pass(60_000);
+  run.remove("tt2");
+  run.nav.onLine = true;
+  await run.pass(10 * 60_000);
+  assert.deepEqual(
+    run.checks.map((c) => c.id),
+    ["tt1"],
+  );
   run.harness.unmount();
 });
 
@@ -358,7 +441,7 @@ test("after sleep the runner catches up on the first event, once there is a netw
 });
 
 test("a Harbor that was started unseen checks at once, saves the next time and closes", async (t) => {
-  const run = runner(t, [series({ lastCheckedAt: null })], {}, true);
+  const run = runner(t, [series({ lastCheckedAt: null })], {}, { background: true });
   await flushPromises();
   await run.pass(1000);
   await run.pass(1000);
@@ -374,7 +457,7 @@ test("a Harbor that was started unseen checks at once, saves the next time and c
 test("a Harbor that was started unseen stays until a check the timer started has ended", async (t) => {
   let answer = () => {};
   const loading = new Promise<void>((resolve) => (answer = resolve));
-  const run = runner(t, [series()], { tt1: { videos: [], answer: loading } }, true);
+  const run = runner(t, [series()], { tt1: { videos: [], answer: loading } }, { background: true });
   run.nav.onLine = false;
   await flushPromises();
   for (let second = 0; second < 40; second++) await run.pass(1000);
@@ -403,7 +486,12 @@ test("a Harbor the user opened never closes itself", async (t) => {
 
 test("a hidden Harbor sends its last notification before it closes, but does not wait forever", async (t) => {
   let sent = () => {};
-  const run = runner(t, [series()], {}, true, () => new Promise((done) => (sent = done)));
+  const run = runner(
+    t,
+    [series()],
+    {},
+    { background: true, stillSending: () => new Promise((done) => (sent = done)) },
+  );
   for (let i = 0; i < 5; i += 1) await run.pass(1000);
   assert.ok(!run.calls.includes("done"));
   sent();
@@ -412,7 +500,12 @@ test("a hidden Harbor sends its last notification before it closes, but does not
   run.harness.unmount();
   t.mock.timers.reset();
 
-  const stuck = runner(t, [series()], {}, true, () => new Promise(() => {}));
+  const stuck = runner(
+    t,
+    [series()],
+    {},
+    { background: true, stillSending: () => new Promise(() => {}) },
+  );
   for (let i = 0; i < 40; i += 1) await stuck.pass(1000);
   assert.ok(stuck.calls.includes("done"));
   stuck.harness.unmount();
@@ -425,7 +518,7 @@ function realList(t: any) {
   autoDownload.addAutoDownload({ id: "tt1", type: "series", name: "Fixture" });
   autoDownload.updateAutoDownload("tt1", { addedAt: 0, lastCheckedAt: NOW });
   const shows = { tt1: { videos: [video(1, air), video(2, air + 7 * DAY)] } };
-  const run = runner(t, [], shows, false, undefined, autoDownload);
+  const run = runner(t, [], shows, { real: autoDownload });
   return { run, entry: () => autoDownload.autoDlList()[0] };
 }
 

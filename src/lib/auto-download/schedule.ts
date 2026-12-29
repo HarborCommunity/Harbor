@@ -14,14 +14,29 @@ export const RETRY_MS = HOUR_MS;
 export const RETRY_FOR_MS = DAY_MS;
 /** A date without a time reads as midnight UTC, up to a day or more before the episode airs. */
 export const RETRY_FOR_DATE_MS = 2 * DAY_MS;
+const DATE_ONLY_MS = 26 * HOUR_MS;
+/** By then it is no longer on TV, and the first sources are there. */
+const ENDED_MS = 2 * HOUR_MS;
 /** Between the start of two checks, so one that fails at once is not repeated in a loop. */
 export const MIN_GAP_MS = 5 * MINUTE_MS;
 
+/** How many more episodes the series may take. */
+export function episodesLeft(series: AutoDlSeries): number {
+  if (series.stop.kind !== "count") return Infinity;
+  const taken = series.grabbedCount - (series.stop.from ?? series.grabbedCount);
+  return Math.max(0, series.stop.value - taken);
+}
+
 export function limitReached(series: AutoDlSeries): boolean {
-  return (
-    series.stop.kind === "count" &&
-    series.grabbedCount - (series.stop.from ?? series.grabbedCount) >= series.stop.value
-  );
+  return episodesLeft(series) === 0;
+}
+
+/**
+ * When somebody who opens Harbor can expect to get the episode. A date without a time reads as midnight UTC, and
+ * nine in the evening in New York is 26 hours after that.
+ */
+export function outAt(airDate: number): number {
+  return airDate + (airDate % DAY_MS === 0 ? DATE_ONLY_MS : 0) + ENDED_MS;
 }
 
 /**
@@ -69,4 +84,12 @@ export function nextWatchAt(list: AutoDlSeries[], now: number): number | null {
   const waiting = list.filter((series) => !limitReached(series));
   if (waiting.length === 0) return null;
   return Math.min(...waiting.map((series) => seriesCheckAt(series, now, WATCH_INTERVAL_MS)));
+}
+
+/** The due series with an episode that has aired and is not saved yet. */
+export function missingEpisodes(list: AutoDlSeries[], now: number): AutoDlSeries[] {
+  return dueSeries(list, now).filter(
+    (series) =>
+      series.waiting || (series.nextAirDate != null && series.nextAirDate + AFTER_AIR_MS <= now),
+  );
 }
