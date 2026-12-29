@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 // @ts-expect-error Node test types are outside the browser tsconfig.
 import test from "node:test";
 import ts from "typescript";
+import * as baseUrl from "../src/lib/manga/sources/suwayomi/base-url.ts";
 
 function load(path: string, mocks: Record<string, unknown>) {
   const source = readFileSync(new URL(`../src/lib/manga/${path}.ts`, import.meta.url), "utf8");
@@ -96,7 +97,7 @@ function setup(
   const model = load("sources/suwayomi/model", {
     "@/lib/safe-fetch": {},
     "@/lib/manga/types": { mangaThrottle: () => (fn: () => unknown) => fn() },
-    "./base-url": { normalizeSuwayomiBase: (base: string) => base },
+    "./base-url": baseUrl,
     "./auth-registry": { registerSuwayomiAuth: () => {}, suwayomiAuthFor: () => undefined },
     "./server-message": { suwayomiServerMessage: () => null },
   });
@@ -112,7 +113,7 @@ function setup(
     "./graphql": graphql,
     "./auth-registry": { registerSuwayomiSourceBase: () => {} },
   });
-  const sourceOrder = load("sources/suwayomi/source-order", {});
+  const sourceOrder = load("sources/suwayomi/source-order", { "./base-url": baseUrl });
   const provider = load("sources/suwayomi/provider", {
     "./source-order": sourceOrder,
     "./model": model,

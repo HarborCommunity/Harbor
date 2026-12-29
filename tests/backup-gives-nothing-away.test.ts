@@ -56,6 +56,7 @@ const BESIDE = [
   "harbor.tvdb.token.v1",
   "harbor.mal.authorization.v1",
   "harbor.manga.suwayomi.servers.v1",
+  "harbor.manga.suwayomi.active.v1",
   "harbor.letterboxd.session.v1",
   "harbor.theme-uploads.v1",
   "harbor.bundle-uploads.v1",
@@ -213,8 +214,18 @@ test("addresses with a login stay out: of channels, of manga servers and of down
   const manga = [
     { id: "a", name: "Mine", baseUrl: "http://anna:let-me-in@manga.example" },
     { id: "b", name: "Open", baseUrl: "http://open.example" },
+    { id: "c", name: "Spaced", baseUrl: "http://anna:let-me-in now@spaced.example" },
+    { id: "d", name: "Named", baseUrl: "http://anna b:let-me-in@named.example" },
+    { id: "e", name: "Loud", baseUrl: "HTTP://anna:let-me-in@loud.example" },
+    { id: "f", name: "Deep", baseUrl: "http://anna:let-me-in@deep.example/my manga" },
   ];
   localStorage.setItem("harbor.manga.sources.v1", JSON.stringify(manga));
+  const languages = manga.map((source) => `harbor.manga.langfilter.v1:${source.baseUrl}`);
+  for (const key of languages) localStorage.setItem(key, '["de"]');
+  const order = Object.fromEntries(manga.map((source) => [source.baseUrl, 1]));
+  localStorage.setItem("harbor.made-up-order.v1", JSON.stringify(order));
+  const notes = ["http://open.example mail me@home.example", "http://open.example"];
+  localStorage.setItem("harbor.made-up-notes.v1", JSON.stringify(notes));
   localStorage.setItem(
     "harbor.downloads.v1",
     JSON.stringify([{ id: "d", path: "C:/film.mkv", url }]),
@@ -224,7 +235,11 @@ test("addresses with a login stay out: of channels, of manga servers and of down
   const favorites = JSON.parse(backup.data["harbor.iptv.favorites.v2"]);
   assert.deepEqual(favorites, [{ ...favorite, url: "" }, free], "the channel fills it in again");
   assert.deepEqual(JSON.parse(backup.data["harbor.manga.sources.v1"]), [manga[1]]);
+  assert.equal(backup.data[languages[1]], '["de"]');
+  assert.deepEqual(JSON.parse(backup.data["harbor.made-up-order.v1"]), { [manga[1].baseUrl]: 1 });
+  assert.deepEqual(JSON.parse(backup.data["harbor.made-up-notes.v1"]), notes, "that is no login");
   const whole = (await file()).backup.data;
+  assert.equal(whole[languages[0]], '["de"]');
   assert.deepEqual(JSON.parse(whole["harbor.iptv.favorites.v2"]), [favorite, free]);
   assert.deepEqual(JSON.parse(whole["harbor.manga.sources.v1"]), manga);
 });

@@ -32,6 +32,9 @@ const plurals: Record<string, string> = {
   "{count} friends in common#one": "{count} friend in common",
   "{count} items in queue#one": "{count} item in queue",
   "{label} · {n} collections#one": "{label} · {n} collection",
+  "{n} extensions#one": "{n} extension",
+  "{n} installed extensions may get no more updates.#one":
+    "{n} installed extension may get no more updates.",
 };
 
 export default plurals;

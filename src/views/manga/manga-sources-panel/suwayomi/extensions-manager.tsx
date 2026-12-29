@@ -13,7 +13,11 @@ import { CARD, INPUT } from "../shared";
 import { ExtensionRow } from "./extension-row";
 import { ExtensionRepos } from "./extension-repos";
 
-type Load = { state: "loading" | "ready" | "error"; items: SuwayomiExtension[] };
+type Load = {
+  state: "loading" | "ready" | "error";
+  items: SuwayomiExtension[];
+  wrongLogin?: boolean;
+};
 
 function matches(ext: SuwayomiExtension, q: string): boolean {
   if (!q) return true;
@@ -114,8 +118,10 @@ export function ExtensionsManager({ config }: { config: ServerConfig }) {
       .then((items) => {
         if (!cancelled) setLoad({ state: "ready", items });
       })
-      .catch(() => {
-        if (!cancelled) setLoad((prev) => ({ state: "error", items: prev.items }));
+      .catch((e) => {
+        if (cancelled) return;
+        const wrongLogin = e instanceof Error && e.message === "suwayomi_auth";
+        setLoad((prev) => ({ state: "error", items: prev.items, wrongLogin }));
       });
     return () => {
       cancelled = true;
@@ -161,7 +167,11 @@ export function ExtensionsManager({ config }: { config: ServerConfig }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <ExtensionRepos config={config} onChanged={() => setReload((n) => n + 1)} />
+      <ExtensionRepos
+        config={config}
+        extensions={load.state === "error" ? [] : load.items}
+        onChanged={() => setReload((n) => n + 1)}
+      />
 
       <div className="flex items-center justify-between gap-3 px-1">
         <p className="text-[12.5px] font-bold uppercase tracking-[0.12em] text-ink-subtle">
@@ -198,7 +208,9 @@ export function ExtensionsManager({ config }: { config: ServerConfig }) {
       {load.state === "error" && load.items.length === 0 ? (
         <div className={`flex items-center justify-center gap-2 py-10 text-ink-muted ${CARD}`}>
           <AlertCircle size={16} className="text-danger" />
-          <span className="text-[13.5px]">{t("Could not reach this server")}</span>
+          <span className="text-[13.5px]">
+            {load.wrongLogin ? t("Wrong username or password") : t("Could not reach this server")}
+          </span>
         </div>
       ) : load.state === "loading" && load.items.length === 0 ? (
         <div className={`flex items-center justify-center gap-2.5 py-10 text-ink-subtle ${CARD}`}>

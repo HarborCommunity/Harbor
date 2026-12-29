@@ -453,6 +453,14 @@ const catalog: Record<string, string> = {
     "URL server, nama pengguna, atau kata sandi salah. Edit playlist dan periksa kembali kredensial yang dikirim penyedia Anda.",
   "The server answered with status {status}. Is that a streaming server?":
     "Server merespons dengan status {status}. Apakah itu server streaming?",
+  "The repository was added, but it brings no new extensions.":
+    "Repositori telah ditambahkan, tetapi tidak membawa ekstensi baru.",
+  "The repository was added, but its extensions could not be read.":
+    "Repositori telah ditambahkan, tetapi ekstensinya tidak dapat dibaca.",
+  "{n} extensions": "{n} ekstensi",
+  "{n} installed": "{n} terinstal",
+  "{n} installed extensions may get no more updates.":
+    "{n} ekstensi terinstal mungkin tidak lagi menerima pembaruan.",
   "The server could not load that repository": "Server tidak dapat memuat repositori tersebut",
   "The server is reachable but is not sending any data. Check the URL or contact your provider.":
     "Server dapat dijangkau, tetapi tidak mengirimkan data apa pun. Periksa URL atau hubungi penyedia Anda.",
@@ -593,8 +601,6 @@ const catalog: Record<string, string> = {
     "Ini adalah repo Mangayomi, tetapi sumbernya menggunakan Dart atau bukan manga, sehingga Harbor tidak dapat mengimpornya.",
   "This is a Mangayomi repo. Harbor runs its JavaScript sources natively. Import them to add these sources to your manga library.":
     "Ini adalah repo Mangayomi. Harbor menjalankan sumber JavaScript-nya secara native. Impor untuk menambahkan sumber ini ke perpustakaan manga Anda.",
-  "This is a Mangayomi repo. Native import isn't supported yet. For the largest catalog today, run a Suwayomi server and connect Harbor to it from the Servers section.":
-    "Ini adalah repo Mangayomi. Impor native belum didukung. Untuk mendapatkan katalog terbesar saat ini, jalankan server Suwayomi dan hubungkan Harbor melalui bagian Server.",
   "This is a Paperback (iOS) repo, which Harbor can't use. For desktop sources, connect a Suwayomi server from the Servers section.":
     "Ini adalah repo Paperback (iOS) yang tidak dapat digunakan Harbor. Untuk sumber desktop, hubungkan server Suwayomi melalui bagian Server.",
   "This is a Tachiyomi / Mihon repo. Those are Android (APK) extensions, so Harbor can't run them directly. To use these sources on desktop, run a Suwayomi server and connect Harbor to it from the Servers section.":
@@ -602,8 +608,6 @@ const catalog: Record<string, string> = {
   "This is a metadata-based release estimate, not a measured timing score.":
     "Ini adalah perkiraan rilis berdasarkan metadata, bukan skor waktu yang diukur.",
   "This is how a subtitle will look.": "Begini tampilan subtitle.",
-  "This is how you get hundreds of community sources.":
-    "Begini cara mendapatkan ratusan sumber komunitas.",
   "This is in your local library": "Ini ada di perpustakaan lokal Anda",
   "This is the only time you'll see it. If you ever forget your password, this code is the only way back into your account. Store it somewhere safe.":
     "Ini satu-satunya saat Anda akan melihatnya. Jika Anda lupa kata sandi, kode ini adalah satu-satunya cara untuk mengakses kembali akun Anda. Simpan di tempat yang aman.",

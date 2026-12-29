@@ -1194,6 +1194,14 @@ const personalization: Record<string, string> = {
     "Bir içeriğin meta verilerini diskte dosyanın yanına dışa aktarırken Harbor'ın her görsel için kullandığı indirme çözünürlüğü.",
   "The server answered with status {status}. Is that a streaming server?":
     "Sunucu {status} durumuyla yanıt verdi. Bu bir yayın sunucusu mu?",
+  "The repository was added, but it brings no new extensions.":
+    "Depo eklendi, ancak yeni bir eklenti getirmiyor.",
+  "The repository was added, but its extensions could not be read.":
+    "Depo eklendi, ancak eklentileri okunamadı.",
+  "{n} extensions": "{n} eklenti",
+  "{n} installed": "{n} yüklü",
+  "{n} installed extensions may get no more updates.":
+    "Yüklü {n} eklenti artık güncelleme almayabilir.",
   "The server could not load that repository": "Sunucu bu depoyu yükleyemedi",
   "The ship is sailing away. Thanks for watching with Harbor, it's time to listen to your grown-ups.":
     "Gemi limandan ayrılıyor. Harbor ile izlediğiniz için teşekkürler, artık büyüklerinizi dinleme zamanı.",
@@ -1238,8 +1246,6 @@ const personalization: Record<string, string> = {
     "Bu bir Mangayomi deposu, ancak kaynakları Dart kullanıyor ya da manga içeriği sunmuyor. Bu nedenle Harbor bunları içe aktaramaz.",
   "This is a Mangayomi repo. Harbor runs its JavaScript sources natively. Import them to add these sources to your manga library.":
     "Bu bir Mangayomi deposu. Harbor, JavaScript kaynaklarını doğrudan çalıştırır. Bu kaynakları manga kütüphanenize eklemek için içe aktarın.",
-  "This is a Mangayomi repo. Native import isn't supported yet. For the largest catalog today, run a Suwayomi server and connect Harbor to it from the Servers section.":
-    "Bu bir Mangayomi deposu. Doğrudan içe aktarma henüz desteklenmiyor. Şu anda en geniş kataloğa erişmek için bir Suwayomi sunucusu çalıştırın ve Sunucular bölümünden Harbor'ı bu sunucuya bağlayın.",
   "This is a Paperback (iOS) repo, which Harbor can't use. For desktop sources, connect a Suwayomi server from the Servers section.":
     "Bu, Harbor'ın kullanamadığı bir Paperback (iOS) deposu. Masaüstü kaynaklarını kullanmak için Sunucular bölümünden Harbor'ı bir Suwayomi sunucusuna bağlayın.",
   "This is a Tachiyomi / Mihon repo. Those are Android (APK) extensions, so Harbor can't run them directly. To use these sources on desktop, run a Suwayomi server and connect Harbor to it from the Servers section.":

@@ -474,8 +474,24 @@ const appFill: Record<string, string> = {
   "That does not look like a repository URL": "Это не похоже на URL репозитория",
   "This server is too old to add repos from Harbor":
     "Сервер слишком старый для добавления репозиториев из Harbor",
+  "The repository was added, but it brings no new extensions.":
+    "Репозиторий добавлен, но новых расширений в нём нет.",
+  "The repository was added, but its extensions could not be read.":
+    "Репозиторий добавлен, но прочитать его расширения не удалось.",
+  "{n} extensions": "{n} расширений",
+  "{n} extensions#one": "{n} расширение",
+  "{n} extensions#few": "{n} расширения",
+  "{n} installed": "{n} установлено",
+  "{n} installed extensions may get no more updates.":
+    "{n} установленных расширений могут больше не получать обновления.",
+  "{n} installed extensions may get no more updates.#one":
+    "{n} установленное расширение может больше не получать обновления.",
+  "{n} installed extensions may get no more updates.#few":
+    "{n} установленных расширения могут больше не получать обновления.",
   "The server could not load that repository": "Серверу не удалось загрузить этот репозиторий",
   "Extension repositories": "Репозитории расширений",
+  "Paste the address of a repository's index file or its GitHub page. Only add repositories you trust.":
+    "Вставьте адрес файла индекса репозитория или его страницы на GitHub. Добавляйте только репозитории, которым доверяете.",
   "Action failed": "Не удалось выполнить действие",
   "update available": "доступно обновление",
   "Update {name}": "Обновить {name}",
@@ -630,8 +646,6 @@ const appFill: Record<string, string> = {
   "Import JavaScript sources": "Импортировать источники JavaScript",
   "This is a Tachiyomi / Mihon repo. Those are Android (APK) extensions, so Harbor can't run them directly. To use these sources on desktop, run a Suwayomi server and connect Harbor to it from the Servers section.":
     "Это репозиторий Tachiyomi / Mihon. Это расширения для Android (APK), поэтому Harbor не может запускать их напрямую. Чтобы использовать эти источники на компьютере, запустите сервер Suwayomi и подключите к нему Harbor в разделе «Серверы».",
-  "This is a Mangayomi repo. Native import isn't supported yet. For the largest catalog today, run a Suwayomi server and connect Harbor to it from the Servers section.":
-    "Это репозиторий Mangayomi. Нативный импорт пока не поддерживается. Для самого большого каталога сегодня запустите сервер Suwayomi и подключите к нему Harbor в разделе «Серверы».",
   "This is a Paperback (iOS) repo, which Harbor can't use. For desktop sources, connect a Suwayomi server from the Servers section.":
     "Это репозиторий Paperback (iOS), который Harbor не может использовать. Для источников на компьютере подключите сервер Suwayomi в разделе «Серверы».",
   "This doesn't look like a Harbor plugin repo. Harbor expects a JSON file shaped { name, plugins: [ ... ] }.":

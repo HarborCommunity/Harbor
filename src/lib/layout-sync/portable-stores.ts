@@ -2,6 +2,7 @@ import { annotationsKey } from "@/lib/ebook/reader-state";
 import { normalizeMusicAudio } from "@/lib/music/audio-settings";
 import { getStore, replaceDiscoverEvents } from "@/lib/discover/store";
 import type { DiscoverEvent } from "@/lib/discover/types";
+import { addressLogin, credentialFreeBase } from "@/lib/manga/sources/suwayomi/base-url";
 import { readJson } from "@/lib/profile-sync/keys";
 import { hashStr } from "@/lib/feed/daily-rows-types";
 import { identity, publicId } from "./ebooks";
@@ -54,6 +55,17 @@ const trackStatus = dictionary(
   (k) => !!identity(k),
 );
 
+/** Whether a manga server saved at this address has a login. Such a server stays on this device. */
+function hasMangaLogin(address: string): boolean {
+  return ["harbor.manga.sources.v1", "harbor.manga.suwayomi.servers.v1"]
+    .flatMap((key) => array(readJson<unknown>(key, [])).map(object))
+    .some(({ baseUrl, auth }) => {
+      const saved = String(baseUrl);
+      const same = credentialFreeBase(saved) === credentialFreeBase(address);
+      return same && !!(auth || addressLogin(saved));
+    });
+}
+
 function registerReaders() {
   registerGroups("annotations", (p, keys) =>
     Object.fromEntries(
@@ -80,7 +92,11 @@ function registerReaders() {
           ),
           order: storage(
             "harbor.manga.suwayomi-source-order.v1",
-            dictionary(ids, undefined, (k) => k.length <= 250 && portableSourceUrl(k)),
+            dictionary(
+              ids,
+              undefined,
+              (k) => k.length <= 250 && portableSourceUrl(k) && !hasMangaLogin(k),
+            ),
           ),
           tracking: storage("harbor.ebook.tracking.v1", trackStatus),
         }

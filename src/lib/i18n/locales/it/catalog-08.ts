@@ -906,6 +906,18 @@ const catalog08: Record<string, string> = {
     "Le serie che fanno sparire il resto della serata.",
   "The server answered with status {status}. Is that a streaming server?":
     "Il server ha risposto con il codice di stato {status}. È un server di streaming?",
+  "The repository was added, but it brings no new extensions.":
+    "Il repository è stato aggiunto, ma non porta nuove estensioni.",
+  "The repository was added, but its extensions could not be read.":
+    "Il repository è stato aggiunto, ma non è stato possibile leggere le sue estensioni.",
+  "{n} extensions": "{n} estensioni",
+  "{n} extensions#one": "{n} estensione",
+  "{n} installed": "{n} installate",
+  "{n} installed#one": "{n} installata",
+  "{n} installed extensions may get no more updates.":
+    "{n} estensioni installate potrebbero non ricevere più aggiornamenti.",
+  "{n} installed extensions may get no more updates.#one":
+    "{n} estensione installata potrebbe non ricevere più aggiornamenti.",
   "The server could not load that repository":
     "Il server non è riuscito a caricare quel repository",
   "The server is reachable but is not sending any data. Check the URL or contact your provider.":
@@ -1049,8 +1061,6 @@ const catalog08: Record<string, string> = {
     "Questo è un repository Mangayomi, ma le sue fonti usano Dart o non sono fonti manga, quindi Harbor non può importarle.",
   "This is a Mangayomi repo. Harbor runs its JavaScript sources natively. Import them to add these sources to your manga library.":
     "Questo è un repository Mangayomi. Harbor esegue nativamente le sue fonti JavaScript. Importale per aggiungerle alla tua libreria manga.",
-  "This is a Mangayomi repo. Native import isn't supported yet. For the largest catalog today, run a Suwayomi server and connect Harbor to it from the Servers section.":
-    "Questo è un repository Mangayomi. L'importazione nativa non è ancora supportata. Per accedere subito al catalogo più ampio, avvia un server Suwayomi e collegalo a Harbor dalla sezione Server.",
   "This is a Paperback (iOS) repo, which Harbor can't use. For desktop sources, connect a Suwayomi server from the Servers section.":
     "Questo è un repository Paperback (iOS), che Harbor non può usare. Per le fonti desktop, collega un server Suwayomi dalla sezione Server.",
   "This is a Tachiyomi / Mihon repo. Those are Android (APK) extensions, so Harbor can't run them directly. To use these sources on desktop, run a Suwayomi server and connect Harbor to it from the Servers section.":

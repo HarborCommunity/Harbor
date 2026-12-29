@@ -23,6 +23,9 @@ export function hookHarness(
       const i = ri++;
       return (refs[i] ??= { current: value });
     },
+    useId() {
+      return `id-${ri++}`;
+    },
     useState(value: any) {
       const i = si++;
       if (!(i in states)) states[i] = typeof value === "function" ? value() : value;

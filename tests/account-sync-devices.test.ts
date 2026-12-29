@@ -991,6 +991,9 @@ test("portable profile and household stores merge between desktop and phone", as
     "manga.suwayomi-source-order.v1": {
       "https://manga.example": ["b", "a"],
       "http://private-manga.local": ["a"],
+      "https://private-manga.example": ["c"],
+      "https://private-manga.example/": ["d"],
+      "https://private-manga.example:443": ["e"],
     },
     "sub.presets.v1": [{ id: "en", name: "English", values: { subFontSize: 40 } }],
     "music.listening-profiles.v1": [
@@ -1039,6 +1042,17 @@ test("portable profile and household stores merge between desktop and phone", as
     );
   assert.equal(await phone.run('tvPins.isPinned("phone::news::1")'), false);
   await put(pc, data);
+  await put(pc, {
+    "manga.sources.v1": [
+      {
+        id: "custom-suwayomi-https-private-manga-example",
+        name: "Mine",
+        kind: "suwayomi",
+        baseUrl: "https://me:word@private-manga.example",
+      },
+      { id: "open", name: "Open", kind: "suwayomi", baseUrl: "https://manga.example" },
+    ],
+  });
   await pc.run(
     'learned.trackEvent("tt1","play",{genres:["Comedy"],cast:[42],directors:[],creators:[],keywords:[]})',
   );
@@ -1077,6 +1091,9 @@ test("portable profile and household stores merge between desktop and phone", as
   assert.deepEqual(await get(phone, "iptv.pins.v1"), ["phone::news::1"]);
   assert.equal((await get(phone, "iptv.favorites.v2"))[0].url, "");
   assert.deepEqual(await get(phone, "manga.reader.v1"), { rtl: true, privateReading: false });
+  assert.deepEqual(await get(phone, "manga.suwayomi-source-order.v1"), {
+    "https://manga.example": ["b", "a"],
+  });
   assert.equal((await get(phone, "ebook.tracking.v1"))["anilist:42"].sync, "local");
   await put(phone, {
     "favorites.v1.P": [],
