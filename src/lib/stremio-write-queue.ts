@@ -320,7 +320,7 @@ export async function flushTitle(authKey: string, id: string, isNow = false): Pr
 
 /**
  * Sends what waits of one title before a newer change of it, which would make it too old. False when
- * the account is silent. What it refuses does not wait for ever in the way of the newer change.
+ * the account is silent, or lacks the title at the moment. What it refuses does not wait for ever in the way of the newer change.
  */
 export async function sendOlder(authKey: string, id: string): Promise<boolean> {
   load();
@@ -330,7 +330,7 @@ export async function sendOlder(authKey: string, id: string): Promise<boolean> {
   // What is noted meanwhile is older too.
   for (let next = queue.get(key); isAnswered && next && next !== sent; next = queue.get(key)) {
     sent = next;
-    isAnswered = await send(key, next).catch(() => true);
+    isAnswered = await send(key, next).catch((error) => !(error instanceof TitleIsMissing));
   }
   persist();
   return isAnswered;

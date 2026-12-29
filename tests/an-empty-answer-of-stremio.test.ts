@@ -63,10 +63,12 @@ test("a title that the account never had is a new one", async () => {
 });
 
 test("another account has titles of its own", async () => {
-  stremioLibrary(begun("tt1"));
+  const account = stremioLibrary(begun("tt1"));
   await library("made-up");
-  stremioLibrary();
+  account.items.clear();
   assert.equal(await libraryGetOneStrict("somebody else", "tt1"), null);
+  // And that one was only looked into: the first is still known.
+  await assert.rejects(libraryGetOneStrict("made-up", "tt1"));
 });
 
 test("an answer without a list says nothing of a title", async () => {
@@ -102,4 +104,53 @@ test("one entry that is no title takes none of the others with it", async () => 
 test("a number where the episode belongs is no episode", () => {
   assert.equal(episodeFromVideoId(5 as never), null);
   assert.deepEqual(episodeFromVideoId("tt1:2:3"), { season: 2, episode: 3 });
+});
+
+/** What one question for a title is answered with, in place of what the account has. */
+function answersWith(result: unknown) {
+  const others = globalThis.fetch;
+  globalThis.fetch = (async (input: string, init?: RequestInit) =>
+    String(input).endsWith("/datastoreGet")
+      ? Response.json({ result })
+      : others(input, init)) as typeof fetch;
+  return () => void (globalThis.fetch = others);
+}
+
+test("an answer with something else in the place of the title does not make it a new one", async () => {
+  const account = stremioLibrary(begun("tt6"));
+  for (const odd of [[null], [begun("tt9")]]) {
+    const isOver = answersWith(odd);
+    await assert.rejects(saveStremioBookmark("made-up", "tt6", { type: "series", name: "One" }));
+    isOver();
+  }
+  assert.equal(account.writes, 0);
+});
+
+test("a title that Stremio names in its index is known, also when it does not send it", async () => {
+  const account = stremioLibrary(begun("tt7"));
+  const isOver = answersWith([]);
+  await library("made-up");
+  await assert.rejects(saveStremioBookmark("made-up", "tt7", { type: "series", name: "One" }));
+  isOver();
+  assert.equal(account.writes, 0);
+});
+
+test("a place that waits is not lost when the title is there again in the next answer", async () => {
+  const { flushWriteQueue, notePlay } = await import("../src/lib/stremio-write-queue.ts");
+  const account = stremioLibrary({ ...begun("tt8"), removed: true });
+  await library("made-up");
+  const play = { id: "tt8", name: "One", poster: null, isAnime: false, isSeries: false };
+  const film = { ...play, isEpisode: false, videoId: "tt8", failed: false, isOver: false };
+  const at = "2026-12-28T20:00:00.000Z";
+  notePlay("made-up", { ...film, at, isFinale: false, positionMs: 900_000, durationMs: 3e6 });
+  // Missing once, in the question for what waits.
+  let asked = 0;
+  const others = globalThis.fetch;
+  globalThis.fetch = (async (input: string, init?: RequestInit) =>
+    String(input).endsWith("/datastoreGet") && (asked += 1) === 1
+      ? Response.json({ result: [] })
+      : others(input, init)) as typeof fetch;
+  await saveStremioBookmark("made-up", "tt8", { type: "movie", name: "One" }).catch(() => {});
+  await flushWriteQueue();
+  assert.equal(account.items.get("tt8")?.state.timeOffset, 900_000);
 });

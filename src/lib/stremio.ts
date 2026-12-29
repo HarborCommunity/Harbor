@@ -410,24 +410,27 @@ export function logout(authKey: string) {
   return call<unknown>("logout", { authKey });
 }
 
-/** The titles that an account has had since it was read first. */
-let had: { authKey: string; ids: Set<string> } | null = null;
+/** The titles that every account here has had since it was read first. */
+const had = new Map<string, Set<string>>();
 
-/** The account has answered, but without a title that it had a moment ago. */
+/** The account has answered, but not with the title that was asked for and that it has. */
 export class TitleIsMissing extends Error {}
 
-/** Titles as an account has sent them, without an entry that is none. */
-async function readTitles(authKey: string, ids: string[], all: boolean): Promise<LibraryItem[]> {
-  const sent = await call<(LibraryItem | null)[]>("datastoreGet", {
+/** Titles as an account has sent them. An entry can be none. */
+const askTitles = (authKey: string, ids: string[], all: boolean) =>
+  call<(LibraryItem | null)[]>("datastoreGet", {
     authKey,
     collection: "libraryItem",
     ids,
     all,
   });
-  const items = sent.filter((item): item is LibraryItem => typeof item?._id === "string");
-  if (had?.authKey !== authKey) had = { authKey, ids: new Set() };
-  for (const { _id } of items) had.ids.add(_id);
-  return items;
+
+/** All that the account names in its `index`, without an entry that is no title. */
+async function readAll(authKey: string, index: [string, string][]): Promise<LibraryItem[]> {
+  const ids = index.map(([id]) => id);
+  had.set(authKey, new Set([...(had.get(authKey) ?? []), ...ids]));
+  const sent = await askTitles(authKey, ids, true);
+  return sent.filter((item): item is LibraryItem => typeof item?._id === "string");
 }
 
 export async function library(authKey: string): Promise<LibraryItem[]> {
@@ -436,11 +439,7 @@ export async function library(authKey: string): Promise<LibraryItem[]> {
     collection: "libraryItem",
   });
   if (!ids?.length) return [];
-  return readTitles(
-    authKey,
-    ids.map(([id]) => id),
-    true,
-  );
+  return readAll(authKey, ids);
 }
 
 const LIBRARY_FORCE_REFETCH_MS = 300_000;
@@ -473,11 +472,7 @@ export async function libraryIfChanged(authKey: string): Promise<LibraryItem[]> 
     .join("|");
   const hit = cachedLibrary(authKey);
   if (hit && libraryCache?.sig === sig) return hit;
-  const items = await readTitles(
-    authKey,
-    ids.map(([id]) => id),
-    true,
-  );
+  const items = await readAll(authKey, ids);
   libraryCache = { authKey, sig, at: Date.now(), items };
   return items;
 }
@@ -489,7 +484,7 @@ export function invalidateLibraryCache(): void {
 /** For whoever signs in next. */
 export function forgetLibrary(): void {
   invalidateLibraryCache();
-  had = null;
+  had.clear();
 }
 
 export async function libraryGetOne(authKey: string, id: string): Promise<LibraryItem | null> {
@@ -504,9 +499,11 @@ export async function libraryGetOneStrict(
   authKey: string,
   id: string,
 ): Promise<LibraryItem | null> {
-  const items = await readTitles(authKey, [id], false);
-  const item = items.find((it) => it._id === id) ?? null;
-  if (!item && had?.ids.has(id)) throw new TitleIsMissing(`stremio: ${id} is missing`);
+  const sent = await askTitles(authKey, [id], false);
+  const item = sent.find((one) => one?._id === id) ?? null;
+  if (item) had.get(authKey)?.add(id);
+  else if (had.get(authKey)?.has(id) || sent.length > 0)
+    throw new TitleIsMissing(`stremio: ${id} is missing`);
   if (item) noteRecordRead(authKey, item, resolvedEpisodeCoords(item));
   return item;
 }
