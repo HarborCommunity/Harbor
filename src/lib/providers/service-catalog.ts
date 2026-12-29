@@ -1,5 +1,6 @@
 import type { Meta } from "@/lib/cinemeta";
 import { safeFetch } from "@/lib/safe-fetch";
+import { noteTmdbAnswer } from "@/lib/providers/tmdb/refused-key";
 
 export type Category = {
   id: string;
@@ -141,7 +142,10 @@ async function fetchPage(
   const url = `${TMDB}/discover/${kind}?${params.toString()}`;
   try {
     const res = await safeFetch(url);
-    if (!res.ok) return null;
+    if (!res.ok) {
+      noteTmdbAnswer(key, res.status, await res.text());
+      return null;
+    }
     const json = await res.json();
     return json.results ?? [];
   } catch (e) {

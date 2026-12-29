@@ -14,6 +14,8 @@ const { PersonView } = await import("@/views/person");
 
 const film = { id: 9, title: "Paddington", name: "Paddington", poster_path: "/9.jpg" };
 const person = { id: 7, name: "Ben Whishaw", known_for_department: "Acting" };
+/** What TMDB says to a key that it does not know. */
+const REFUSED = { status_code: 7 };
 type Tmdb = (path: string) => unknown;
 const noConnection: Tmdb = () => {
   throw new TypeError("Failed to fetch");
@@ -29,7 +31,8 @@ async function shown(t: TestContext, page: ReactNode, says: Tmdb, tmdbKey = "mad
       const { hostname, pathname } = new URL(String(input), "http://localhost");
       if (hostname !== "api.themoviedb.org") return Response.json({});
       const said = tmdb.says(pathname);
-      return Response.json(said, { status: said === null ? 503 : 200 });
+      const status = said === REFUSED ? 401 : said === null ? 503 : 200;
+      return Response.json(said, { status });
     }) as typeof fetch;
   });
   t.after(view.unmount);
@@ -72,6 +75,12 @@ test("nor when only the films were answered, or TMDB is out of order", async (t)
 
 test("without a key the page of a service asks for one", async (t) => {
   await shown(t, <ServiceView service="netflix" />, noConnection, "");
+  assert.equal(alert(), "");
+  assert.match(text(), /Add a TMDB key/);
+});
+
+test("a key that TMDB refuses counts as none, as on the other pages", async (t) => {
+  await shown(t, <ServiceView service="netflix" />, () => REFUSED, "refused");
   assert.equal(alert(), "");
   assert.match(text(), /Add a TMDB key/);
 });

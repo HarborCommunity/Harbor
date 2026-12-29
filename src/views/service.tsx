@@ -31,7 +31,7 @@ export function ServiceView({ service }: { service: StreamingService }) {
   const nothing = catalog.hasFailed ? (
     <NothingCame title={t("Could not load results")} onRetry={catalog.retry} />
   ) : (
-    <EmptyState hasKey={!!settings.tmdbKey} />
+    <EmptyState hasKey={catalog.hasKey} />
   );
 
   useEffect(() => {
