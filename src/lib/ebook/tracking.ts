@@ -139,8 +139,10 @@ export async function flushPendingEBookTracking(): Promise<void> {
   const profile = activeProfileId();
   const account = getSession()?.userId;
   if (!account) return;
-  for (const [id, tracking] of Object.entries(all())) {
-    if (tracking.sync !== "pending" || !id.startsWith("anilist:")) continue;
+  for (const id of Object.keys(all())) {
+    // It can have been marked anew and sent while another one was on its way.
+    const tracking = all()[id];
+    if (tracking?.sync !== "pending" || !id.startsWith("anilist:")) continue;
     if ((tracking.by ?? profile) !== profile || (tracking.account ?? account) !== account) continue;
     if (activeProfileId() !== profile || getSession()?.userId !== account) return;
     const anilistId = Number(id.slice(8));

@@ -132,3 +132,20 @@ test("what somebody else has left waiting is not told as one's own", async (t) =
     { mediaId: 9, status: "COMPLETED", progress: 30 },
   ]);
 });
+
+test("a book that is marked while another one is sent keeps the newer mark", async (t) => {
+  const anilist = account(t);
+  const waits = { status: "CURRENT", sync: "pending" };
+  localStorage.setItem(
+    KEY,
+    JSON.stringify({
+      "anilist:8": { ...waits, said: { status: "CURRENT", progress: 2 } },
+      "anilist:9": { ...waits, said: { status: "CURRENT", progress: 3 } },
+    }),
+  );
+  const flushing = flushPendingEBookTracking();
+  await saveEBookTracking(book, { status: "COMPLETED", progress: 12 });
+  await flushing;
+  const told = anilist.written.filter((one) => (one as { mediaId: number }).mediaId === 9);
+  assert.deepEqual(told, [{ mediaId: 9, status: "COMPLETED", progress: 12 }]);
+});
