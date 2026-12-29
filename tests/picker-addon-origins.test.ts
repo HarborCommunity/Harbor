@@ -14,6 +14,8 @@ type Extra = {
   stored?: unknown[];
   /** The list of a signed-in Nuvio account that is combined with the Stremio one. Null: no answer. */
   nuvio?: unknown[] | null;
+  /** Nuvio is the account in use, so its list is searched too. */
+  nuvioActive?: boolean;
   plugins?: unknown[];
   pluginsEnabled?: boolean;
 };
@@ -21,8 +23,16 @@ type Extra = {
 /** What the picker writes down as the add-ons of the Stremio account, and to the log. */
 async function openPicker(
   account: () => Promise<unknown[]>,
-  { off = [], stored = [], nuvio, plugins = [], pluginsEnabled = true }: Extra = {},
+  {
+    off = [],
+    stored = [],
+    nuvio,
+    plugins = [],
+    nuvioActive = false,
+    pluginsEnabled = true,
+  }: Extra = {},
 ) {
+  let shown: (typeof addon)[] | null = null;
   const recorded: number[] = [];
   const log: string[] = [];
   const { useAddons } = evaluateModule("src/views/play-picker/use-addons.ts", {
@@ -37,7 +47,7 @@ async function openPicker(
     "@/lib/who-is-there": { useWhoIsThere: () => "somebody" },
     "@/lib/nuvio/nuvio-client": {
       isNuvioSignedIn: () => nuvio !== undefined,
-      isNuvioProviderActive: () => false,
+      isNuvioProviderActive: () => nuvioActive,
     },
     "@/lib/nuvio/nuvio-sync": {
       fetchNuvioAddons: async () => nuvio ?? [],
@@ -52,6 +62,7 @@ async function openPicker(
     "@/lib/streams/addon-detect": addonDetect,
     "@/lib/streams/addon-priority": addonPriority,
     "@/lib/plugins/auto-check": { schedulePluginAutoCheck: () => {} },
+    "@/lib/updater/compare-versions": evaluateModule("src/lib/updater/compare-versions.ts", {}),
     "@/lib/streams/plugins": {
       loadStreamPlugins: async () => {},
       installedStreamPluginsSync: () => plugins,
@@ -72,6 +83,7 @@ async function openPicker(
     };
     const found = useAddons("made-up", settings as never);
     missing = found.noStreamAddon;
+    shown = found.addons as never;
     return null;
   };
   const info = console.info;
@@ -81,7 +93,7 @@ async function openPicker(
   } finally {
     console.info = info;
   }
-  return { recorded, log: log.join("\n"), missing };
+  return { recorded, log: log.join("\n"), missing, shown: shown as (typeof addon)[] | null };
 }
 
 test("the picker does not remember a missed answer as an account without add-ons", async () => {
@@ -134,4 +146,19 @@ test("the picker calls a stream addon missing only when it knows that none is th
     throw new Error("no answer");
   });
   assert.equal(unread.missing, false, "the account did not answer");
+});
+
+test("with both accounts, the newer copy says what an add-on answers for", async () => {
+  const copy = (version: string, name: string, types: string[]) => ({
+    ...addon,
+    manifest: { id: "a", name, version, resources: ["stream"], types, idPrefixes: ["tt"] },
+  });
+  const old = copy("1.9.0", "My name for it", ["movie"]);
+  const updated = copy("1.10.0", "a", ["movie", "series"]);
+  const { shown } = await openPicker(async () => [old], { nuvio: [updated], nuvioActive: true });
+  assert.deepEqual(shown, [copy("1.10.0", "My name for it", ["movie", "series"])]);
+  assert.deepEqual(
+    (await openPicker(async () => [updated], { nuvio: [old], nuvioActive: true })).shown,
+    [updated],
+  );
 });

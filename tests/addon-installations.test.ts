@@ -23,13 +23,13 @@ function addon(transportUrl: string, id = "test.streams", adult = false): Addon 
   } as Addon;
 }
 
-/** `account` is its answer, null for none; `late` is what it says next time; `left` leaves it before it answers. */
+/** `account` is its answer, null for none; `late` is what it says next time; `leavesAtOnce` leaves it before it answers. */
 async function catalog(
   local: Addon[],
   account: Addon[] | null,
   adultsAllowed = false,
   late?: Addon[],
-  left = false,
+  leavesAtOnce = false,
 ) {
   const page = new EventTarget();
   const recorded: number[] = [];
@@ -107,7 +107,7 @@ async function catalog(
     initialized = true;
     const stops = effects.splice(0).map((fn) => fn());
     const leave = () => stops.forEach((stop) => typeof stop === "function" && stop());
-    if (left) leave();
+    if (leavesAtOnce) leave();
     await new Promise((resolve) => setImmediate(resolve));
     return leave;
   };
@@ -122,7 +122,7 @@ async function catalog(
   cursor = 0;
   const result = exports.useAddonsCatalog(adultsAllowed);
   leave();
-  assert.equal(result.loading, left);
+  assert.equal(result.loading, leavesAtOnce);
   return { ...result, recorded };
 }
 
@@ -149,8 +149,8 @@ test("the account's add-ons join the installed ones when they come late", async 
   );
 });
 
-test("a list that comes after its account was left is not noted", async () => {
-  const theirs = addon("https://theirs.invalid/key/manifest.json");
+test("a list that comes after the person has left is not remembered as the next one's", async () => {
+  const theirs = addon("https://theirs.invalid/manifest.json");
   assert.deepEqual((await catalog([], [theirs])).recorded, [1]);
   assert.deepEqual((await catalog([], [theirs], false, undefined, true)).recorded, []);
 });

@@ -13,6 +13,7 @@ import { answeredNuvioAddons, fetchNuvioAddons } from "@/lib/nuvio/nuvio-sync";
 import { recordStremioAddons, recordNuvioAddons } from "@/lib/nuvio/nuvio-addon-registry";
 import { applyOrderToItems, loadDisplayOrder } from "@/lib/addons-store/reorder";
 import type { useSettings } from "@/lib/settings";
+import { compareVersions } from "@/lib/updater/compare-versions";
 import {
   addonLogLabel,
   isRetiredTorboxAddon,
@@ -50,6 +51,17 @@ type Known = {
 };
 
 const NOTHING_KNOWN: Known = { addons: null, noStreamAddon: false, unreadAddons: false };
+
+/**
+ * An account keeps the manifest from the day of installing, so of two copies the newer one says what
+ * the add-on answers for. Name and catalogs stay: people change those in their account.
+ */
+function withNewerAnswers(kept: Addon, other: Addon): Addon {
+  const { version = "", resources, types, idPrefixes } = other.manifest;
+  if (!hasAnyResources(other) || other.manifest.id !== kept.manifest.id) return kept;
+  if (compareVersions(version, kept.manifest.version ?? "") <= 0) return kept;
+  return { ...kept, manifest: { ...kept.manifest, version, resources, types, idPrefixes } };
+}
 
 /** The addons with their manifests and those among them, by address, whose manifest is known. */
 async function resolveManifests(addons: Addon[]) {
@@ -148,9 +160,9 @@ export function useAddons(
           merged.push(a);
           continue;
         }
-        if (!hasAnyResources(merged[existingIdx]) && hasAnyResources(a)) {
-          merged[existingIdx] = a;
-        }
+        const kept = merged[existingIdx];
+        merged[existingIdx] =
+          !hasAnyResources(kept) && hasAnyResources(a) ? a : withNewerAnswers(kept, a);
       }
       const { resolved, read } = await resolveManifests(merged);
       if (cancelled) return;
