@@ -66,6 +66,11 @@ test("a server that refuses also what it has just renewed is asked with pauses, 
   t.mock.timers.tick(61_000);
   await ask();
   assert.equal(renewals(), 2, "a minute later it is worth another try");
+
+  // The clock of the PC is put back an hour.
+  t.mock.timers.setTime(Date.now() - 3_600_000);
+  await ask();
+  assert.equal(renewals(), 3);
 });
 
 test("who hears late that the old key is refused takes the new one that is there", async () => {

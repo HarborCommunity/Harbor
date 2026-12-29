@@ -223,7 +223,7 @@ async function keyAfter(old: string): Promise<string | null> {
   const now = loadNuvioState().session?.access_token;
   // Somebody else has renewed it since.
   if (now && now !== old) return now;
-  if (refused?.key === old && Date.now() - refused.at < REFUSED_MS) return null;
+  if (refused?.key === old && Math.abs(Date.now() - refused.at) < REFUSED_MS) return null;
   return (await refreshNuvioSession())?.access_token ?? null;
 }
 
