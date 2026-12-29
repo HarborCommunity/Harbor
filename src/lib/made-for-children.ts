@@ -1,4 +1,6 @@
 import { meta as fetchMeta, narrowMediaType, type Meta } from "@/lib/cinemeta";
+import { listLocalCw } from "@/lib/local-cw";
+import { isKeyRefused } from "@/lib/providers/tmdb/refused-key";
 import { get } from "@/lib/providers/tmdb/tmdb-client";
 import { tmdbRefOf } from "@/lib/providers/tmdb/tmdb-details";
 import { dropUnsafeCinemetaKids } from "@/views/kids/kids-filter";
@@ -42,20 +44,29 @@ function isForChildren(kind: "movie" | "tv", title: Title): boolean {
   );
 }
 
-/**
- * Whether the kids page itself could bring this title, by the limits of its rows (views/kids/kids-specs.ts).
- * When nobody can say it now, it is not for children.
- */
-export async function isMadeForChildren(key: string, meta: Asked): Promise<boolean> {
-  if (!key) {
-    // Without a key the kids page goes by Cinemeta's genres.
-    const full = await fetchMeta(narrowMediaType(meta.type), meta.id);
-    return !!full && dropUnsafeCinemetaKids([full]).length > 0;
-  }
+/** Null: TMDB does not know the title, or has not answered. */
+async function byTmdb(key: string, meta: Asked): Promise<boolean | null> {
   const ref = await tmdbRefOf(key, meta);
-  if (!ref) return false;
+  if (!ref) return null;
   const { kind, id } = ref;
   const more = kind === "movie" ? "release_dates" : "content_ratings";
   const title = await get<Title>(key, `${kind}/${id}`, { append_to_response: more });
-  return !!title && isForChildren(kind, title);
+  return title && isForChildren(kind, title);
+}
+
+/** Without a key, or with one that TMDB refuses, the kids page goes by Cinemeta's genres. */
+async function byCinemeta({ id, type }: Asked): Promise<boolean | null> {
+  const full = await fetchMeta(narrowMediaType(type), id);
+  return full && dropUnsafeCinemetaKids([full]).length > 0;
+}
+
+/**
+ * Whether the child whose profile is open may have this title, by the limits of the rows for films on the
+ * kids page (views/kids/kids-specs.ts), and for shows by their rating as well. When nobody can say it now,
+ * only what the child has begun itself.
+ */
+export async function mayChildHave(key: string, meta: Asked): Promise<boolean> {
+  let may = key ? await byTmdb(key, meta) : null;
+  if (may === null && (!key || isKeyRefused(key))) may = await byCinemeta(meta);
+  return may ?? listLocalCw(true).some(({ id }) => id === meta.id);
 }

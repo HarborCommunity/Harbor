@@ -54,15 +54,17 @@ export function RemoteOpenBridge() {
   const { settings } = useSettings();
   const { selectProfile, activeProfile } = useProfiles();
   const isChild = !!activeProfile?.kid;
+  const parentPin = activeProfile?.kid?.parentPinHash;
   const lastAsked = useRef<object>(null);
   useEffect(() => {
     const onSetProfile = (e: Event) => {
       const id = (e as CustomEvent<string>).detail;
-      if (id) selectProfile(id);
+      // The PIN of a parent is asked on this computer, never on the phone.
+      if (id && (!parentPin || id === activeProfile?.id)) selectProfile(id);
     };
     window.addEventListener("harbor:remote-set-profile", onSetProfile);
     return () => window.removeEventListener("harbor:remote-set-profile", onSetProfile);
-  }, [selectProfile]);
+  }, [selectProfile, parentPin, activeProfile?.id]);
   useEffect(() => {
     const onOpen = (e: Event) => {
       const d = (e as CustomEvent<RemoteOpen>).detail;
@@ -189,7 +191,7 @@ export function RemoteOpenBridge() {
       lastAsked.current = d;
       if (!isChild || !d || !("metaId" in d)) return onOpen(e);
       void import("@/lib/made-for-children")
-        .then(({ isMadeForChildren }) => isMadeForChildren(settings.tmdbKey, toMeta(d)))
+        .then(({ mayChildHave }) => mayChildHave(settings.tmdbKey, toMeta(d)))
         .catch(() => false)
         .then((may) => may && lastAsked.current === d && onOpen(e));
     };

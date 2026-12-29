@@ -3,7 +3,8 @@ import { wholeHarbor } from "./helpers/whole-harbor.tsx";
 import { settle } from "./helpers/window-keys.tsx";
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
-import { isMadeForChildren } from "@/lib/made-for-children";
+import { saveLocalCw } from "@/lib/local-cw";
+import { mayChildHave } from "@/lib/made-for-children";
 
 // A phone is paired with Harbor on the PC, where the profile of a child is open.
 
@@ -125,8 +126,62 @@ test("without a key of TMDB the genres of Cinemeta decide, as on the kids page",
     const genres = { tt0000041: ["Family"], tt0000042: ["Drama", "Horror"] }[id];
     return Response.json(genres ? { meta: { id, type: "movie", name: "It", genres } } : {});
   }) as typeof fetch;
-  const may = (id: string) => isMadeForChildren("", { id, type: "movie" });
+  const may = (id: string) => mayChildHave("", { id, type: "movie" });
   const said = await Promise.all(["tt0000041", "tt0000042", "tt0000043", "tt0000044"].map(may));
   globalThis.fetch = others;
   assert.deepEqual(said, [true, false, false, false]);
+});
+
+/** A key that TMDB refuses, and Cinemeta that knows one title. */
+async function withRefusedKey(ask: () => Promise<boolean[]>) {
+  const others = globalThis.fetch;
+  globalThis.fetch = (async (input: string) => {
+    const address = String(input);
+    if (address.includes("themoviedb")) return Response.json({ status_code: 7 }, { status: 401 });
+    const meta = { id: "tt0000051", type: "movie", name: "It", genres: ["Family"] };
+    return Response.json(address.includes(meta.id) ? { meta } : {});
+  }) as typeof fetch;
+  const said = await ask();
+  globalThis.fetch = others;
+  return said;
+}
+
+test("a key that TMDB refuses counts as none, as on the kids page", async () => {
+  const may = (id: string) => mayChildHave("refused", { id, type: "movie" });
+  const said = await withRefusedKey(async () => [await may("tt0000051"), await may("tt0000052")]);
+  assert.deepEqual(said, [true, false]);
+});
+
+test("what a child has begun itself still plays when nobody can say what it is", async (t) => {
+  await withPhone(t, { "movie:61": null, "movie:62": film("R", DRAMA), "movie:63": null });
+  const begun = [61, 62].map((id) => ({ id: `tmdb:movie:${id}`, type: "movie", name: "It" }));
+  for (const one of begun)
+    saveLocalCw({ ...one, positionMs: 60_000, durationMs: 600_000, t: 1 } as never, "one");
+  const may = (id: number) => mayChildHave("made-up", { id: `tmdb:movie:${id}`, type: "movie" });
+  assert.deepEqual(await Promise.all([61, 62, 63].map(may)), [true, false, false]);
+});
+
+const isChildsWorld = () => document.querySelector('div[data-kids="on"]') !== null;
+/** Whether Harbor is still in the child's profile after a phone has asked for the one of the parent. */
+async function staysWhenAsked(t: TestContext, parentPinHash: string | null) {
+  const key = "harbor.profiles.v1";
+  const before = () => {
+    const state = JSON.parse(localStorage.getItem(key)!);
+    state.profiles[1].kid.parentPinHash = parentPinHash;
+    localStorage.setItem(key, JSON.stringify(state));
+  };
+  await wholeHarbor(t, {}, {}, { isChild: true, before });
+  assert.equal(isChildsWorld(), true);
+  const event = new CustomEvent("harbor:remote-set-profile", { detail: "parent" });
+  await act(() => window.dispatchEvent(event));
+  await settle(500);
+  return isChildsWorld();
+}
+
+test("a phone does not leave a child's profile that has the PIN of a parent", async (t) => {
+  assert.equal(await staysWhenAsked(t, "a-hash"), true);
+});
+
+test("a phone still leaves a child's profile without such a PIN", async (t) => {
+  assert.equal(await staysWhenAsked(t, null), false);
 });
