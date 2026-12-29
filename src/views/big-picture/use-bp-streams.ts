@@ -25,6 +25,7 @@ import {
 import { readSeasonLock } from "@/lib/season-lock";
 import { useSettings } from "@/lib/settings";
 import type { PipelineResult } from "@/lib/streams/pipeline";
+import { onlyNameKnown, shownByName } from "@/lib/streams/title-imdb-lookup";
 import type { ScoredStream } from "@/lib/streams/types";
 import { useTogether } from "@/lib/together/provider";
 import { hostSourceMatchesMedia } from "@/lib/together/room-derive";
@@ -68,6 +69,9 @@ export type BpStreams = BpStreamFilters & {
   debrids: DebridStore[];
   imdbId: string | null;
   imdbIdVerified: boolean;
+  /** Only its name tells which title this is. */
+  titleUnsure: boolean;
+  foundByName: boolean;
   isAnime: boolean;
   localFiles: LocalEntry[];
   homeServerCopies: PlayableCopy[];
@@ -338,6 +342,8 @@ export function useBpStreams(params: { meta: Meta; episode?: PlayEpisode }): BpS
     debrids,
     imdbId: resolvedImdb.id,
     imdbIdVerified: resolvedImdb.verified,
+    titleUnsure: onlyNameKnown(meta),
+    foundByName: shownByName(meta, resolvedImdb, result?.picker.all ?? []),
     isAnime,
     localFiles,
     homeServerCopies: homeServerState.copies,

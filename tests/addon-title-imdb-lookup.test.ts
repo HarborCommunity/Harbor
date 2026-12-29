@@ -6,7 +6,12 @@ import "./_localstorage-stub.ts";
 import type { Addon } from "../src/lib/addons.ts";
 import { setActiveAdultFilter } from "../src/lib/addons-store/adult-filter.ts";
 import { persistableAddonOrigin, type AddonOrigin, type Meta } from "../src/lib/cinemeta.ts";
-import { pickImdbByTitle, titleLookupNeeded } from "../src/lib/streams/title-imdb-lookup.ts";
+import {
+  onlyNameKnown,
+  pickImdbByTitle,
+  shownByName,
+  titleLookupNeeded,
+} from "../src/lib/streams/title-imdb-lookup.ts";
 
 const RINGS = "The Lord of the Rings: The Rings of Power";
 
@@ -449,6 +454,33 @@ test("without a year only a single exact name match is trusted", () => {
   assert.equal(pickImdbByTitle(rings, RINGS, undefined), "tt7631058");
   const twice = [...rings, { id: "tt9", name: RINGS, releaseInfo: "1999" }];
   assert.equal(pickImdbByTitle(twice, RINGS, undefined), null);
+});
+
+test("a title is only known by its name when nothing tells its year or IMDb id", () => {
+  const undated = title({ releaseInfo: undefined });
+  assert.equal(onlyNameKnown(undated), true);
+  assert.equal(onlyNameKnown({ ...undated, releaseInfo: "Ended" }), true);
+  assert.equal(onlyNameKnown(title()), false);
+  assert.equal(onlyNameKnown({ ...undated, released: "2022-09-01T00:00:00.000Z" }), false);
+  assert.equal(onlyNameKnown({ ...undated, name: "Dune (2021)" }), false);
+  assert.equal(onlyNameKnown({ ...undated, name: "Blade Runner 2049" }), true);
+  assert.equal(onlyNameKnown({ ...undated, imdb_id: "tt7631058" }), false);
+  assert.equal(onlyNameKnown({ ...undated, name: 1917 as never }), true);
+});
+
+test("a list says that its title was found by name when that brought any of it", () => {
+  const guess = { id: "tt1", verified: false };
+  const none = { id: null, verified: false };
+  const found = [{ imdbByTitle: true }, {}];
+  assert.equal(shownByName(title(), guess, found), true);
+  assert.equal(shownByName(title(), none, found), true, "a stored list after a failed lookup");
+  assert.equal(shownByName(title(), guess, [{}]), false, "only the title's own streams");
+  assert.equal(shownByName(title({ imdb_id: "tt1" }), { id: "tt1", verified: true }, found), false);
+  const film = title({ id: "tmdb:movie:1", type: "movie", addonOrigin: undefined });
+  assert.equal(shownByName(film, guess, [{}]), true);
+  assert.equal(shownByName(film, guess, []), false);
+  assert.equal(shownByName(film, none, [{}]), false);
+  assert.equal(shownByName(film, { id: "tt1", verified: true }, [{}]), false);
 });
 
 test("entries without an IMDb id or a name are ignored", () => {

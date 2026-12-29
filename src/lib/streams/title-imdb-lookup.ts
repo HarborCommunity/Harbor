@@ -17,6 +17,10 @@ import type { PlayEpisode } from "@/lib/view";
 import { isRetiredTorboxAddon, isStatusOnlyAddon, isStremioLocalAddon } from "./addon-detect";
 import { isPluginAddon, PLUGIN_ADDON_PREFIX } from "./plugins/addon";
 import { isCapstanId } from "./plugins/extension/detail";
+import type { Stream } from "./types";
+
+/** Shown beside sources that a title's name led to. */
+export const FOUND_BY_NAME = "Found by its name, so these sources may belong to another title.";
 
 export type TitleSearchEntry = { id?: string; name?: string; releaseInfo?: string };
 
@@ -183,11 +187,45 @@ export function pickImdbByTitle(
   return single(exact.length > 0 ? exact : yearsOff(1));
 }
 
+/** Whether nothing but its name tells which title this is, so that a match may well be another one. */
+export function onlyNameKnown(meta: Meta): boolean {
+  if (namedImdbId(meta) || releaseOf(meta) !== undefined) return false;
+  return !YEAR_IN_NAME.test(String(meta.name));
+}
+
+/** Whether any of these sources are there because the title was found by its name. */
+export function shownByName(
+  meta: Meta,
+  imdb: { id: string | null; verified: boolean },
+  streams: readonly Pick<Stream, "imdbByTitle">[],
+): boolean {
+  if (namedImdbId(meta)) return false;
+  if (streams.some((s) => s.imdbByTitle)) return true;
+  return streams.length > 0 && !!imdb.id && !imdb.verified && !isAddonNativeMeta(meta);
+}
+
+/** The first entry with this very name whose year is unknown or at most one off. */
+function firstNamed(
+  entries: readonly (TitleSearchEntry | null)[],
+  name: string,
+  releaseInfo: string | undefined,
+): string | null {
+  const year = yearOf(releaseInfo);
+  const fits = entries.find((entry) => {
+    if (typeof entry?.id !== "string" || !/^tt\d+$/.test(entry.id)) return false;
+    if (typeof entry.name !== "string" || nameKey(entry.name) !== nameKey(name)) return false;
+    const listedYear = yearOf(entry.releaseInfo);
+    return year == null || listedYear == null || Math.abs(listedYear - year) <= 1;
+  });
+  return fits?.id ?? null;
+}
+
 /** Null means that Cinemeta has no clear match; it throws when there was no answer. */
 async function searchCinemeta(
   type: "movie" | "series",
   name: string,
   releaseInfo: string | undefined,
+  loose: boolean,
 ): Promise<string | null> {
   const res = await safeFetch(
     `https://v3-cinemeta.strem.io/catalog/${type}/top/search=${encodeURIComponent(name)}.json`,
@@ -196,24 +234,26 @@ async function searchCinemeta(
   if (!res.ok) throw new Error(`cinemeta ${res.status}`);
   const { metas } = (await res.json()) as { metas?: unknown };
   if (!Array.isArray(metas)) throw new Error("cinemeta sent no list");
-  return pickImdbByTitle(metas, name, releaseInfo);
+  const clear = pickImdbByTitle(metas, name, releaseInfo);
+  return clear ?? (loose ? firstNamed(metas, name, releaseInfo) : null);
 }
 
-/** Searches Cinemeta for a title's IMDb id. No match rests for a while, a failed search does not. */
+/** A title's IMDb id on Cinemeta; `loose` takes the first of several that fit. No match rests for a while, a failed search does not. */
 export async function findImdbByTitle(
   type: "movie" | "series",
   name: string,
   releaseInfo: string | undefined,
+  loose = false,
 ): Promise<string | null> {
   // An addon can send a number as the name, which has no trim().
   if (addonOnlyMetadata() || typeof name !== "string" || !name.trim()) return null;
-  const key = JSON.stringify([type, nameKey(name), yearOf(releaseInfo)]);
+  const key = JSON.stringify([type, nameKey(name), yearOf(releaseInfo), loose]);
   const known = lruGet(found, key);
   if (known) return known;
   if (unknown.has(key)) return null;
   let search = running.get(key);
   if (!search) {
-    search = searchCinemeta(type, name, releaseInfo)
+    search = searchCinemeta(type, name, releaseInfo, loose)
       .then((id) => {
         if (id) lruSet(found, key, id, MAX_FOUND);
         else unknown.add(key);

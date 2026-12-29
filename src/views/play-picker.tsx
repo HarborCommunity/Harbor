@@ -108,6 +108,8 @@ import { animeAbsoluteFromStreamIds } from "@/lib/streams/anime-identity";
 import { oncePerPress, usePickerKeys } from "./play-picker/picker-keys";
 import { useSilentAddons } from "./play-picker/use-silent-addons";
 import { useStreamIds } from "./play-picker/use-stream-ids";
+import { FoundByNameNote } from "./play-picker/found-by-name-note";
+import { onlyNameKnown, shownByName } from "@/lib/streams/title-imdb-lookup";
 import { findLocalEpisodeVersions, findLocalMovieVersions } from "@/lib/local-library/versions";
 import { localPlayerSrc } from "@/lib/local-library/player-src";
 import { downloadableSeasonPacks } from "@/lib/download/season-pack";
@@ -617,6 +619,7 @@ export function PlayPicker({
     expectedTitles: animeTitles,
     isAnime: isAnimeRequest,
     filterDisabled,
+    titleUnsure: onlyNameKnown(meta),
     lastResort: !!autoPlay && pipelineDone && (attempt ?? 0) === 0,
   });
 
@@ -1468,6 +1471,10 @@ export function PlayPicker({
               }}
             />
           )
+        )}
+
+        {filteredPicker && shownByName(meta, resolvedImdb, filteredPicker.all) && (
+          <FoundByNameNote />
         )}
 
         {debrids.length > 0 && filteredPicker && filteredPicker.all.length > 0 && <CachedTip />}

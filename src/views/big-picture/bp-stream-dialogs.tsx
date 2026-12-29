@@ -255,12 +255,14 @@ export function BpAutoExhaustedDialog({
   title,
   episode,
   triedCount,
+  foundCount,
   onBrowse,
   onBack,
 }: {
   title: string;
   episode?: PlayEpisode;
   triedCount: number;
+  foundCount: number;
   onBrowse: () => void;
   onBack: () => void;
 }) {
@@ -270,15 +272,26 @@ export function BpAutoExhaustedDialog({
   const label = episode
     ? `${title} S${episode.imdbSeason ?? episode.season}E${String(episode.imdbEpisode ?? episode.episode).padStart(2, "0")}`
     : title;
+  const noneStarted = triedCount === 0 && foundCount > 0;
+  const headline = noneStarted
+    ? t("No source starts by itself")
+    : t("We could not find a working stream");
 
   return (
     <BpDialogShell
-      label={t("We could not find a working stream")}
-      title={t("We could not find a working stream")}
-      body={t(
-        "Harbor tried {n} sources for {title} and none of them played. Usually that means a debrid key has expired, no stream addon is installed yet, or nothing has this title cached.",
-        { n: triedCount, title: label },
-      )}
+      label={headline}
+      title={headline}
+      body={
+        noneStarted
+          ? t(
+              "Harbor found sources for {title}, but none that it starts without asking. You can pick one yourself.",
+              { title: label },
+            )
+          : t(
+              "Harbor tried {n} sources for {title} and none of them played. Usually that means a debrid key has expired, no stream addon is installed yet, or nothing has this title cached.",
+              { n: triedCount, title: label },
+            )
+      }
     >
       <button
         ref={seedRef}

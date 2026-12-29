@@ -16,6 +16,8 @@ import { useAnimeAltTitles } from "@/views/play-picker/use-anime-alt-titles";
 import { useImdbId } from "@/views/play-picker/use-imdb-id";
 import { usePipelineResult } from "@/views/play-picker/use-pipeline-result";
 import { useStreamIds } from "@/views/play-picker/use-stream-ids";
+import { FoundByNameNote } from "@/views/play-picker/found-by-name-note";
+import { shownByName } from "@/lib/streams/title-imdb-lookup";
 import { useT } from "@/lib/i18n";
 import { AddonGroup } from "./addon-group";
 
@@ -173,6 +175,11 @@ export function StreamsView({
                 </span>
               )}
             </div>
+            {shownByName(meta, resolvedImdb, result?.picker.all ?? []) && (
+              <div className="mb-3">
+                <FoundByNameNote />
+              </div>
+            )}
             <div className="flex flex-col gap-3">
               {groups.map((g, idx) => (
                 <AddonGroup

@@ -103,7 +103,9 @@ export async function resolveCompatibleCastUrl(
   }
   const cached = peekPickerCache(src.meta, src.episode, animePreferImdbStreams);
   const candidates: ScoredStream[] = cached?.result.picker.all ?? [];
-  const alt = pickBestCompatStream(candidates, caps);
+  // Nobody chooses here, so a stream of the title's looked-up id only counts without any of its own.
+  const own = candidates.filter((s) => !s.imdbByTitle);
+  const alt = pickBestCompatStream(own.length > 0 ? own : candidates, caps);
   if (alt) {
     const ac = new AbortController();
     // The cast path does not pass a legacy episode hint to resolveStream yet;

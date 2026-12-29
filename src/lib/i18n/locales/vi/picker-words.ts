@@ -54,6 +54,8 @@ const pickerWords: Record<string, string> = {
   "Theater Capture": "Quay tại rạp",
   "Show {language} only": "Chỉ hiện {language}",
   "{language} only · +{n}": "Chỉ {language} · +{n}",
+  "Found by its name, so these sources may belong to another title.":
+    "Được tìm theo tên, nên các nguồn này có thể thuộc về một tựa khác.",
 };
 
 export default pickerWords;

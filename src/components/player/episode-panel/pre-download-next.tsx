@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Meta } from "@/lib/cinemeta";
 import type { PlayEpisode, PlayerStreamRef } from "@/lib/view";
 import type { ScoredStream } from "@/lib/streams/types";
+import { ownStreamsFirst } from "@/lib/streams/stand-ins";
+import { onlyNameKnown } from "@/lib/streams/title-imdb-lookup";
 import { useAuth } from "@/lib/auth";
 import { useSettings } from "@/lib/settings";
 import { useDebridClients } from "@/lib/debrid/registry";
@@ -78,8 +80,8 @@ function MatchNextEpisodeSource({
     selectedRef.current = true;
     const streams = result?.picker.all ?? [];
     const match = hasReusableEpisodeSource(source)
-      ? matchingPreDownloadStream(streams, source, episode)
-      : bestAvailablePreDownloadStream(streams, episode);
+      ? matchingPreDownloadStream(ownStreamsFirst(streams), source, episode)
+      : bestAvailablePreDownloadStream(ownStreamsFirst(streams, onlyNameKnown(meta)), episode);
     if (match) onMatch(match);
     else onUnavailable();
   }, [pipelineDone, result, source, episode, onMatch, onUnavailable]);

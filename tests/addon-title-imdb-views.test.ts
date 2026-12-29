@@ -6,6 +6,7 @@ import { completedEpisodeSource } from "../src/lib/download/completed-episode-so
 import type { DownloadItem } from "../src/lib/download/downloads-store.ts";
 import * as downloadSource from "../src/lib/download/player-src.ts";
 import { DEFAULT } from "../src/lib/settings/defaults.ts";
+import * as standIns from "../src/lib/streams/stand-ins.ts";
 import * as titleLookup from "../src/lib/streams/title-imdb-lookup.ts";
 import { flushPromises, hookHarness } from "./helpers/hook-harness.ts";
 import { evaluateModule, quietImports, withDomPage } from "./helpers/module-dom.ts";
@@ -362,6 +363,231 @@ test("a download picked by hand keeps its IMDb id marked as a guess", async () =
   assert.equal(files?.props.entries.length, 1);
   files!.props.onPlay(files!.props.entries[0]);
   assert.deepEqual(marks(opened), [["tt9", false]]);
+});
+
+const undated = { ...listed, name: "Show" };
+const dated = { ...undated, releaseInfo: "2020" };
+const foundStream = { url: "u", addonId: "a", addonName: "A", imdbByTitle: true, tier: "1080p" };
+const foundResult = {
+  picker: { all: [foundStream], primary: foundStream, byTier: {} },
+  raw: { addon: [], library: [] },
+  rejected: [],
+};
+
+/** What the picker shows and what it hands to the real choice of what starts by itself. */
+function pickerOver(shown: object, imdb: object) {
+  let choice: { titleUnsure?: boolean } = {};
+  const h = view("src/views/play-picker.tsx", "PlayPicker", {
+    "@/lib/view": { useScrollMemory() {}, useView: () => ({}) },
+    "@/lib/together/provider": {
+      useTogether: () => ({ snapshot: {}, wasInvitedTo: () => false }),
+    },
+    "@/lib/streams/title-imdb-lookup": titleLookup,
+    "@/lib/streams/mode": { filterStreamsByMode: (all: unknown) => all },
+    "@/lib/player/audio-language": { expandOriginalAudioLang: (langs: unknown) => langs },
+    "@/lib/local-library/versions": { findLocalEpisodeVersions: () => [] },
+    "@/lib/download/downloads-store": { completedDownloadFor: async () => null },
+    "./play-picker/use-remote-pick": { useRemotePick: () => ({}), usePlayRemoteMatch() {} },
+    "./play-picker/use-room-invite": { useRoomInvite: () => ({}) },
+    "./play-picker/use-pick-handler": {
+      usePickHandler: () => ({ queuedDownloadKeys: new Set() }),
+    },
+    "./play-picker/use-silent-addons": { useSilentAddons: () => [] },
+    "./play-picker/use-auto-candidates": {
+      useAutoCandidates: (args: typeof choice) => ((choice = args), []),
+    },
+    "./play-picker/use-auto-fire": { useAutoFire: () => ({}) },
+    "./play-picker/found-by-name-note": { FoundByNameNote: "FoundByNameNote" },
+    ...listHooks({
+      "use-addons": { useAddons: () => ({ addons: installed }) },
+      "use-imdb-id": { useImdbId: () => imdb },
+      "use-stream-ids": { useStreamIds: () => ["mx:507:show:1:2", "tt9:1:2"] },
+      "use-pipeline-result": {
+        usePipelineResult: () => ({ result: foundResult, pipelineDone: true, addonQuorum: {} }),
+      },
+    }),
+  });
+  const tree = h.render({ meta: shown, episode });
+  return { unsure: choice.titleUnsure, note: find(tree, "FoundByNameNote") !== undefined };
+}
+
+test("the picker says that a title was found by its name and starts none known by it alone", () => {
+  assert.deepEqual(pickerOver(undated, guess), { unsure: true, note: true });
+  assert.deepEqual(pickerOver(dated, guess), { unsure: false, note: true });
+  const named = { ...undated, imdb_id: "tt9" };
+  const known = { ...guess, verified: true };
+  assert.deepEqual(pickerOver(named, known), { unsure: false, note: false });
+});
+
+test("the episode panel says that a title was found by its name", () => {
+  const noted = (shown: object, imdb: object) => {
+    const h = view("src/components/player/episode-panel/streams-view.tsx", "StreamsView", {
+      "@/lib/streams/title-imdb-lookup": titleLookup,
+      "@/views/play-picker/found-by-name-note": { FoundByNameNote: "FoundByNameNote" },
+      ...listHooks({
+        "use-addons": { useAddons: () => ({ addons: installed }) },
+        "use-imdb-id": { useImdbId: () => imdb },
+        "use-stream-ids": { useStreamIds: () => ["tt9:1:2"] },
+        "use-pipeline-result": {
+          usePipelineResult: () => ({ result: foundResult, pipelineDone: true }),
+        },
+      }),
+    });
+    return find(h.render({ meta: shown, episode }), "FoundByNameNote") !== undefined;
+  };
+  assert.equal(noted(dated, guess), true);
+  assert.equal(noted({ ...dated, imdb_id: "tt9" }, { ...guess, verified: true }), false);
+});
+
+test("Big Picture knows that a title was found by its name and whether by that alone", () => {
+  const known = (shown: object, imdb: object) => {
+    const h = view("src/views/big-picture/use-bp-streams.ts", "useBpStreams", {
+      "@/lib/together/provider": { useTogether: () => ({ snapshot: {} }) },
+      "@/lib/local-library/versions": { findLocalEpisodeVersions: () => [] },
+      "@/lib/media-server/index-store": { mediaServerItems: async () => [] },
+      "@/lib/streams/title-imdb-lookup": titleLookup,
+      "./bp-stream-filters": { useBpStreamFilters: () => ({ total: 1 }) },
+      ...listHooks({
+        "use-addons": { useAddons: () => ({ addons: installed }) },
+        "use-imdb-id": { useImdbId: () => imdb },
+        "use-stream-ids": { useStreamIds: () => ["tt9:1:2"] },
+        "use-pipeline-result": {
+          usePipelineResult: () => ({ result: foundResult, pipelineDone: true }),
+        },
+      }),
+    });
+    const { titleUnsure, foundByName } = h.render({ meta: shown, episode });
+    return { titleUnsure, foundByName };
+  };
+  assert.deepEqual(known(undated, guess), { titleUnsure: true, foundByName: true });
+  assert.deepEqual(known(dated, guess), { titleUnsure: false, foundByName: true });
+  const named = known({ ...undated, imdb_id: "tt9" }, { ...guess, verified: true });
+  assert.deepEqual(named, { titleUnsure: false, foundByName: false });
+});
+
+test("Big Picture shows the note and hands the doubt to the choice of what starts by itself", () => {
+  const shown = (foundByName: boolean) => {
+    const h = view("src/views/big-picture/bp-streams.tsx", "BpStreams", {
+      "./bp-i18n": { useBpT: () => (key: string) => key },
+      "./use-bp-streams": {
+        useBpStreams: () => ({
+          foundByName,
+          total: 3,
+          streams: [],
+          localFiles: [],
+          homeServerCopies: [],
+          homeServerConnections: [],
+          homeServerItems: [],
+        }),
+      },
+      "./use-bp-stream-play": {
+        useBpStreamPlay: () => ({ autoExhausted: true, autoTriedCount: 0 }),
+      },
+      "./bp-stream-dialogs": { BpAutoExhaustedDialog: "BpAutoExhaustedDialog" },
+      "@/lib/streams/title-imdb-lookup": titleLookup,
+      "@/hooks/use-media-server-health": { useMediaServerHealth: () => ({}) },
+      "@/views/play-picker/use-remote-pick": {
+        useRemotePick: () => ({}),
+        usePlayRemoteMatch() {},
+      },
+    });
+    const tree = h.render({ meta, episode, onClose() {} });
+    const notes = findAll(tree, "BpStreamsBanner").map((banner) => banner.props.text);
+    return [notes, find(tree, "BpAutoExhaustedDialog")?.props.foundCount];
+  };
+  assert.deepEqual(shown(true), [[titleLookup.FOUND_BY_NAME], 3]);
+  assert.deepEqual(shown(false), [[], 3]);
+  for (const titleUnsure of [true, false]) {
+    let choice: { titleUnsure?: boolean } = {};
+    const h = view("src/views/big-picture/use-bp-stream-play.ts", "useBpStreamPlay", {
+      "@/lib/view": { useView: () => ({}) },
+      "@/lib/together/provider": {
+        useTogether: () => ({ snapshot: {}, wasInvitedTo: () => false }),
+      },
+      ...listHooks({
+        "use-auto-candidates": {
+          useAutoCandidates: (args: typeof choice) => ((choice = args), []),
+        },
+        "use-pick-handler": { usePickHandler: () => ({}) },
+        "use-room-invite": { useRoomInvite: () => ({}) },
+      }),
+    });
+    h.render({ meta, episode, s: { titleUnsure, streams: [], addons: [], result: null } });
+    assert.equal(choice.titleUnsure, titleUnsure);
+  }
+});
+
+test("Big Picture does not say that sources failed when it started none", async () => {
+  const { BpAutoExhaustedDialog } = evaluateModule(
+    "src/views/big-picture/bp-stream-dialogs.tsx",
+    quietImports({
+      "./bp-i18n": { useBpT: () => (key: string) => key },
+      "./bp-back": { pushBpBack: () => () => {} },
+    }),
+  );
+  const words = async (triedCount: number, foundCount: number) => {
+    let shown: Array<string | undefined> = [];
+    await withDomPage(async (dom) => {
+      const props = { title: "Show", triedCount, foundCount, onBrowse() {}, onBack() {} };
+      await dom.render(React.createElement(BpAutoExhaustedDialog, props));
+      const text = (tag: string) => dom.document.querySelector(tag)?.textContent ?? undefined;
+      shown = [text("h2"), text("p")?.split(".")[0]];
+    });
+    return shown;
+  };
+  const none = "Harbor found sources for {title}, but none that it starts without asking";
+  assert.deepEqual(await words(0, 3), ["No source starts by itself", none]);
+  const tried = "We could not find a working stream";
+  assert.equal((await words(2, 3))[0], tried);
+  assert.equal((await words(0, 0))[0], tried);
+});
+
+test("the automatic download leaves a title alone that only its name led to", async () => {
+  const offered = async (shown: object, source: object | null) => {
+    const seen: number[] = [];
+    const take = (streams: unknown[]) => (seen.push(streams.length), null);
+    const settings = { ...DEFAULT, autoPreDownloadNextEpisode: true };
+    const debrids: unknown[] = [];
+    const { PreDownloadNextEpisode } = evaluateModule(
+      "src/components/player/episode-panel/pre-download-next.tsx",
+      quietImports({
+        "@/lib/i18n": { useT: () => (key: string) => key },
+        "@/lib/auth": { useAuth: () => ({ authKey: "k" }) },
+        "@/lib/settings": { useSettings: () => ({ settings, update() {} }) },
+        "@/lib/debrid/registry": { useDebridClients: () => debrids },
+        "@/lib/download/downloads-store": {
+          downloadsSnapshot: () => [],
+          completedDownloadFor: async () => null,
+        },
+        "@/lib/streams/title-imdb-lookup": titleLookup,
+        "@/lib/streams/stand-ins": standIns,
+        "./pre-download-source": {
+          preDownloadSourceForPlayback: () => source,
+          hasReusableEpisodeSource: (ref: unknown) => ref !== null,
+          matchingPreDownloadStream: take,
+          bestAvailablePreDownloadStream: take,
+        },
+        ...listHooks({
+          "use-addons": { useAddons: () => ({ addons: installed }) },
+          "use-imdb-id": { useImdbId: () => guess },
+          "use-stream-ids": { useStreamIds: () => null },
+          "use-pipeline-result": {
+            usePipelineResult: () => ({ result: foundResult, pipelineDone: true }),
+          },
+        }),
+      }),
+    );
+    await withDomPage(async (dom) => {
+      const props = { currentEpisode: episode, currentStreamUrl: "", onToast() {} };
+      await dom.render(
+        React.createElement(PreDownloadNextEpisode, { ...props, meta: shown, episode: next }),
+      );
+    });
+    return seen;
+  };
+  assert.deepEqual(await offered(undated, null), [0]);
+  assert.deepEqual(await offered(dated, null), [1]);
+  assert.deepEqual(await offered(undated, { infoHash: "x" }), [1], "a release picked by hand");
 });
 
 test("the picker offers no local file under a guessed IMDb id", () => {

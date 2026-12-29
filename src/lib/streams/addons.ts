@@ -93,6 +93,8 @@ export type AddonProgress = {
   total: number;
   queriedAddonIds: string[];
   settledAddonIds: string[];
+  /** The title's own id is still being asked for beside the IMDb id that stands in for it. */
+  ownPending?: boolean;
   /** Addons that answered with nothing because the request failed, so the picker
    *  can say why instead of silently showing 0 streams. */
   failures?: AddonFailure[];
@@ -169,6 +171,7 @@ export async function fetchAddonStreams(
     name: string;
     p: Promise<Stream[]>;
     plugin?: boolean;
+    own?: boolean;
   }> = [];
   const skipped: string[] = [];
   const failures: AddonFailure[] = [];
@@ -217,6 +220,7 @@ export async function fetchAddonStreams(
         addonId: addon.manifest.id,
         name: addon.manifest.name,
         plugin: true,
+        own: !isImdbId(pluginId),
         p: prefetchRequest(
           JSON.stringify([addon.transportUrl, req, pluginId, timeoutMs, adultContentHidden()]),
           signal,
@@ -281,6 +285,7 @@ export async function fetchAddonStreams(
         namedTasks.push({
           addonId: addon.manifest.id,
           name,
+          own: !isImdbId(id),
           p: (async () => {
             let from = id;
             let result = await fetchOne(addon, req.type, id, signal, timeoutMs, altTypes, prefetch);
@@ -336,6 +341,7 @@ export async function fetchAddonStreams(
       namedTasks.push({
         addonId: addon.manifest.id,
         name,
+        own: !isImdbId(id),
         p: fetchOne(addon, types[0], id, signal, timeoutMs, types.slice(1), prefetch).then((r) => {
           noteResult(name, r);
           return broughtBy(id, r.streams, priority);
@@ -356,17 +362,19 @@ export async function fetchAddonStreams(
   const queriedAddonIds = [...pendingByAddon.keys()];
   const settledAddonIds = new Set<string>();
   let settled = 0;
+  let ownOpen = req.imdbByTitle ? namedTasks.filter((task) => task.own).length : 0;
   const reportProgress = () =>
     onProgress?.({
       settled,
       total,
       queriedAddonIds,
       settledAddonIds: [...settledAddonIds],
+      ownPending: ownOpen > 0,
       failures: failures.length > 0 ? [...failures] : undefined,
     });
   reportProgress();
   const accumulated: Stream[] = [];
-  const wrapped = namedTasks.map(({ addonId, name, p, plugin }) =>
+  const wrapped = namedTasks.map(({ addonId, name, p, plugin, own }) =>
     p
       .then((streams) => {
         console.info(`[addons] ${name}: ${streams.length} streams`);
@@ -378,6 +386,7 @@ export async function fetchAddonStreams(
       })
       .finally(() => {
         if (!plugin) settled += 1;
+        if (own) ownOpen -= 1;
         const remaining = (pendingByAddon.get(addonId) ?? 1) - 1;
         if (remaining <= 0) {
           pendingByAddon.delete(addonId);

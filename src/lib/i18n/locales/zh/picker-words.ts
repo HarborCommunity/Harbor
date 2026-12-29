@@ -54,6 +54,8 @@ const pickerWords: Record<string, string> = {
   "Theater Capture": "影院录制",
   "Show {language} only": "只显示 {language}",
   "{language} only · +{n}": "仅 {language} · +{n}",
+  "Found by its name, so these sources may belong to another title.":
+    "按名称找到，因此这些来源可能属于另一部作品。",
 };
 
 export default pickerWords;

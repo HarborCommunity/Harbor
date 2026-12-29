@@ -13,7 +13,7 @@ import {
   type PlaybackEntry,
 } from "@/lib/playback-history";
 import type { SourceDescriptor } from "@/lib/together/protocol";
-import { buildMatchScores } from "@/lib/together/source-match";
+import { buildMatchScores, MATCH_SAME_FILE } from "@/lib/together/source-match";
 import { hostSourceStream } from "@/lib/together/host-stream";
 import { hasInstantMarker, isWatchHub, needsDownload, streamMatchesLangs } from "./picker-utils";
 import { titleTokensPresent } from "@/lib/streams/trust";
@@ -48,6 +48,8 @@ export function useAutoCandidates(args: {
   expectedTitles?: string[] | null;
   isAnime?: boolean;
   filterDisabled?: boolean;
+  /** Only the name led to the title's IMDb id, so what it brought waits to be picked by hand. */
+  titleUnsure?: boolean;
   /** Nothing more is coming and nothing was tried yet: sources marked dead get another chance. */
   lastResort?: boolean;
 }): ScoredStream[] {
@@ -73,6 +75,7 @@ export function useAutoCandidates(args: {
     expectedTitles,
     isAnime,
     filterDisabled,
+    titleUnsure,
     lastResort,
   } = args;
   const { candidates, revived } = useMemo(() => {
@@ -127,6 +130,9 @@ export function useAutoCandidates(args: {
       if (a.manifest?.id) addonRank.set(a.manifest.id, i);
     });
     const matchScores = hostSource ? buildMatchScores(filteredPicker.all, hostSource) : null;
+    // The host's own file is the right one, however it was found.
+    const standsIn = (s: ScoredStream) =>
+      s.imdbByTitle === true && !((matchScores?.get(s) ?? 0) >= MATCH_SAME_FILE);
     const previousMatch = previousPlayback
       ? findRememberedSourceMatch(
           filteredPicker.allRaw.filter(
@@ -137,6 +143,9 @@ export function useAutoCandidates(args: {
       : null;
     for (const s of filteredPicker.all) s.nameAbsent = !nameKnown(s);
     const sorted = filteredPicker.all.slice().sort((a, b) => {
+      const as = standsIn(a) ? 1 : 0;
+      const bs = standsIn(b) ? 1 : 0;
+      if (as !== bs) return as - bs;
       if (matchScores) {
         const dm = (matchScores.get(b) ?? 0) - (matchScores.get(a) ?? 0);
         if (dm !== 0) return dm;
@@ -183,13 +192,16 @@ export function useAutoCandidates(args: {
     });
     const out: ScoredStream[] = [];
     const seen = new Set<string>();
-    const push = (s: ScoredStream | null | undefined, evenDead = false) => {
+    const canStart = (s: ScoredStream, evenDead = false) =>
+      (evenDead || !isStreamDead(s)) &&
+      !isWatchHub(s) &&
+      !episodeConflict(s) &&
+      (isCached(s) || !!s.url || engineP2pEligible(s));
+    const push = (s: ScoredStream | null | undefined, evenDead = false, chosen = false) => {
       if (!s) return;
+      if (titleUnsure && !chosen && standsIn(s)) return;
       s.nameAbsent = !nameKnown(s);
-      if (!evenDead && isStreamDead(s)) return;
-      if (isWatchHub(s)) return;
-      if (episodeConflict(s)) return;
-      if (!isCached(s) && !s.url && !engineP2pEligible(s)) return;
+      if (!canStart(s, evenDead)) return;
       const k = key(s);
       if (seen.has(k)) return;
       seen.add(k);
@@ -203,27 +215,42 @@ export function useAutoCandidates(args: {
     const eligibleSourceStreams = filteredPicker.allRaw.filter(
       (s) => !isStreamDead(s) && !isWatchHub(s) && !episodeConflict(s) && (isCached(s) || !!s.url),
     );
-    const sourceMatch = sourceEntry
-      ? findPreferredSourceMatch(eligibleSourceStreams, sourceEntry, matchSource)
-      : null;
+    // Beside the title's own streams, or with an unsure id, only the very release counts.
+    const onlyOwn =
+      titleUnsure === true || filteredPicker.all.some((s) => !standsIn(s) && canStart(s));
+    const findSource = (entry: PlaybackEntry, match: typeof matchSource) => {
+      const isRelease = (s: ScoredStream) => streamMatchesPreferredSource(s, entry);
+      const standIns = eligibleSourceStreams.filter(standsIn);
+      const own = findPreferredSourceMatch(
+        eligibleSourceStreams.filter((s) => !standsIn(s)),
+        entry,
+        match,
+      );
+      if (standIns.length === 0 || (own && isRelease(own))) return own;
+      return (
+        findPreferredSourceMatch(standIns.filter(isRelease), entry, match) ??
+        own ??
+        (onlyOwn ? null : findPreferredSourceMatch(standIns, entry, match))
+      );
+    };
+    const sourceMatch = sourceEntry ? findSource(sourceEntry, matchSource) : null;
     const fallbackSourceMatch =
       sourceEntry && sourceEntryBestEffort
-        ? findPreferredSourceMatch(
-            eligibleSourceStreams,
-            sourceEntry,
-            streamMatchesPreferredSourceFallback,
-          )
+        ? findSource(sourceEntry, streamMatchesPreferredSourceFallback)
         : null;
     // When the exact source is unavailable at the remembered quality, prefer
     // another stream at that quality over a same-group release at a different
     // resolution. The remembered addon still wins ties.
+    const qualityPool = onlyOwn
+      ? filteredPicker.all.filter((s) => !standsIn(s))
+      : filteredPicker.all;
     const preferredQuality = sourceEntry?.resolution
-      ? (filteredPicker.all.find(
+      ? (qualityPool.find(
           (s) =>
             s.resolution === sourceEntry.resolution &&
             (!sourceEntry.addonId || streamOfferedByAddon(s, sourceEntry.addonId)),
         ) ??
-        filteredPicker.all.find((s) => s.resolution === sourceEntry.resolution) ??
+        qualityPool.find((s) => s.resolution === sourceEntry.resolution) ??
         null)
       : null;
     const instantPlayable = (s: ScoredStream | null) => !!s && (isCached(s) || !!s.url);
@@ -231,11 +258,11 @@ export function useAutoCandidates(args: {
       // The exact remembered file wins for the episode it belongs to; the
       // series lineage only fills in when no same-episode memory exists. A
       // season lock is an explicit choice and stays first.
-      if (!sourceEntryFirst && instantPlayable(previousMatch)) push(previousMatch);
-      if (instantPlayable(sourceMatch)) push(sourceMatch);
-      if (instantPlayable(fallbackSourceMatch)) push(fallbackSourceMatch);
+      if (!sourceEntryFirst && instantPlayable(previousMatch)) push(previousMatch, false, true);
+      if (instantPlayable(sourceMatch)) push(sourceMatch, false, true);
+      if (instantPlayable(fallbackSourceMatch)) push(fallbackSourceMatch, false, true);
       if (instantPlayable(preferredQuality)) push(preferredQuality);
-      if (sourceEntryFirst && instantPlayable(previousMatch)) push(previousMatch);
+      if (sourceEntryFirst && instantPlayable(previousMatch)) push(previousMatch, false, true);
     }
     for (const s of sorted) push(s);
     if (out.length > 0) return only(out);
@@ -246,7 +273,13 @@ export function useAutoCandidates(args: {
       if (out.length > 0) return only(out, true);
     }
     if (hostSource) {
-      const ownBest = sorted.find((s) => !isStreamDead(s) && !isWatchHub(s) && !episodeConflict(s));
+      const ownBest = sorted.find(
+        (s) =>
+          !isStreamDead(s) &&
+          !isWatchHub(s) &&
+          !episodeConflict(s) &&
+          !(titleUnsure && standsIn(s)),
+      );
       if (ownBest) return only([ownBest]);
     }
     return only([]);
@@ -272,6 +305,7 @@ export function useAutoCandidates(args: {
     expectedTitles,
     isAnime,
     filterDisabled,
+    titleUnsure,
     lastResort,
   ]);
   // Without the old marks they are tried one after another, like any other list.

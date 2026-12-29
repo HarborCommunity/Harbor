@@ -1,3 +1,4 @@
+import { FOUND_BY_NAME } from "@/lib/streams/title-imdb-lookup";
 import type { PlaybackContinuation } from "@/lib/playback-history";
 import type { RemotePlayback } from "@/lib/remote/protocol";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
@@ -455,6 +456,7 @@ export function BpStreams({
           tone="info"
         />
       )}
+      {s.foundByName && <BpStreamsBanner text={t(FOUND_BY_NAME)} tone="info" />}
       {s.filterFellBack && s.activeFilterId != null && (
         <BpStreamsBanner
           text={t("No sources match your filter. Showing all sources.")}
@@ -594,6 +596,7 @@ export function BpStreams({
           title={meta.name}
           episode={episode}
           triedCount={play.autoTriedCount}
+          foundCount={s.total}
           onBrowse={play.browseManually}
           onBack={onClose}
         />

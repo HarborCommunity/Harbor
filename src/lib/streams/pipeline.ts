@@ -331,7 +331,8 @@ export async function runPipeline(
     latestAddonProgress = progress;
     // Pending requests are visible immediately. Settlement must travel with a
     // processed candidate snapshot, never ahead of asynchronous parsing.
-    if (progress.settledAddonIds.length === 0) onAddonProgress?.(progress);
+    const pending = progress.settled === 0 && progress.settledAddonIds.length === 0;
+    if (pending) onAddonProgress?.(progress);
     else emitPartialNow();
   };
 

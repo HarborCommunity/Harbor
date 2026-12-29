@@ -237,7 +237,7 @@ test("a title without a known IMDb id goes by the same name search", async () =>
   const film: Meta = { id: "tmdb:movie:1", type: "movie", name: "Dune", releaseInfo: "2021" };
   h.render(film);
   await flushPromises();
-  assert.deepEqual(h.asked, [["movie", "Dune", "2021"]]);
+  assert.deepEqual(h.asked, [["movie", "Dune", "2021", true]], "with the wider rule");
   await h.answer("tt1160419");
   assert.deepEqual(h.render(film), matched("tt1160419"));
 });
@@ -301,8 +301,12 @@ function titleSearch(reply: (url: string) => Promise<unknown>) {
       clearTimeout: (id: number) => void timers.delete(id),
     },
   );
-  const find = (type: string, name: string | undefined, year: string): Promise<string | null> =>
-    h.render(type, name, year);
+  const find = (
+    type: string,
+    name: string | undefined,
+    year: string | undefined,
+    loose?: boolean,
+  ): Promise<string | null> => h.render(type, name, year, loose);
   return { find, urls, signals, timers };
 }
 
@@ -324,6 +328,32 @@ test("another spelling of the same name and year is not searched for again", asy
   assert.equal(await s.find("series", ` ${RINGS.toUpperCase()} `, "Sep 2022"), "tt7631058");
   assert.equal(s.urls.length, 1);
   assert.equal(await s.find("series", RINGS, "1999"), null, "another year is another title");
+  assert.equal(s.urls.length, 2);
+});
+
+test("a title Harbor knows takes the first of several entries that fit, an addon's title none", async () => {
+  const search = (list: unknown[]) =>
+    titleSearch(async () => ({ ok: true, json: async () => ({ metas: list }) }));
+  const undated = [{ id: "tt5", name: "Dune" }];
+  assert.equal(await search(undated).find("movie", " dune ", "2021", true), "tt5");
+  assert.equal(await search(undated).find("movie", "Dune", "2021"), null);
+  const twins = ["tt1", "tt2"].map((id) => ({ id, name: "Dune", releaseInfo: "2021" }));
+  assert.equal(await search(twins).find("movie", "Dune", "2021", true), "tt1");
+  assert.equal(await search(twins).find("movie", "Dune", undefined, true), "tt1");
+  assert.equal(await search(twins).find("movie", "Dune", "2021"), null);
+  const other = { id: "tt3", name: "Dune", releaseInfo: "1984" };
+  assert.equal(await search([other]).find("movie", "Dune", "2021", true), null);
+  assert.equal(await search([...undated, twins[0]]).find("movie", "Dune", "2021", true), "tt1");
+  const junk = [null, { id: 7, name: "Dune" }, { id: "tt4", name: 1 }, { id: "ttx", name: "Dune" }];
+  assert.equal(await search(junk).find("movie", "Dune", "2021", true), null);
+});
+
+test("the wider rule for a title Harbor knows does not answer for an addon's title", async () => {
+  const list = [{ id: "tt5", name: "Dune" }];
+  const s = titleSearch(async () => ({ ok: true, json: async () => ({ metas: list }) }));
+  assert.equal(await s.find("movie", "Dune", "2021", true), "tt5");
+  assert.equal(await s.find("movie", "Dune", "2021"), null);
+  assert.equal(await s.find("movie", "Dune", "2021", true), "tt5");
   assert.equal(s.urls.length, 2);
 });
 
@@ -650,6 +680,30 @@ test("only the streams that came for the looked-up id are marked for the title c
   };
   assert.deepEqual(await marks(bothIds), { own: undefined, imdb: true });
   assert.deepEqual(await marks({ ...bothIds, imdbByTitle: false }), { imdb: undefined });
+});
+
+test("a search says how long the title's own id is still being asked for", async () => {
+  const states = async (request: typeof bothIds, late: string) => {
+    const host = `own-${late.length}-${request.imdbByTitle}`;
+    const addon = { ...anyId, transportUrl: `https://${host}.example/manifest.json` } as Addon;
+    const seen: unknown[] = [];
+    const original = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      if (String(input).includes(late)) await new Promise((resolve) => setTimeout(resolve, 30));
+      return new Response(JSON.stringify({ streams: [{ name: "1080p", url: String(input) }] }));
+    }) as typeof fetch;
+    try {
+      const { signal } = new AbortController();
+      await fetchAddonStreams([addon], request, signal, undefined, (p) => seen.push(p.ownPending));
+    } finally {
+      globalThis.fetch = original;
+    }
+    return seen;
+  };
+  assert.deepEqual(await states(bothIds, rings.id), [true, true, false]);
+  assert.deepEqual(await states(bothIds, "tt7631058"), [true, false, false]);
+  const ownOnly = { ...bothIds, ids: [bothIds.ids[0]], imdbByTitle: false };
+  assert.deepEqual(await states(ownOnly, rings.id), [false, false], "nothing stands in for it");
 });
 
 test("a stream that comes for the title's own id as well is not marked", async () => {

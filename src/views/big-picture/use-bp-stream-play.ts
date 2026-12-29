@@ -165,6 +165,7 @@ export function useBpStreamPlay(params: {
     expectedTitles: s.animeTitles,
     isAnime: s.isAnimeRequest,
     filterDisabled: s.filterDisabled,
+    titleUnsure: s.titleUnsure,
     lastResort: !!autoPlay && s.done && (attempt ?? 0) === 0,
   });
 
