@@ -264,8 +264,10 @@ class PhonePlayerPlugin(private val host: Activity) : Plugin(host) {
                             if (host.enterPictureInPictureMode(params)) invoke.resolve(JSObject())
                             else invoke.reject("Picture in picture unavailable")
                         }
-                        else -> playback.control(args) { ok ->
-                            if (ok) invoke.resolve(JSObject()) else invoke.reject("Player action failed")
+                        else -> playback.control(args) { ok, trackId ->
+                            if (ok) invoke.resolve(JSObject().apply {
+                                if (trackId != null) put("trackId", trackId)
+                            }) else invoke.reject("Player action failed")
                         }
                     }
                 } catch (_: Exception) { invoke.reject("Player action failed") }
@@ -370,7 +372,7 @@ private class Playback(
     private var audioShown = 0
 
     private fun addTrack(action: String, path: String, select: Boolean, title: String, lang: String,
-        done: (Boolean) -> Unit = {}) {
+        done: (String?) -> Unit = {}) {
         val audio = action == "audio-add"
         val pick = if (!select) 0 else if (audio) ++audioPick else ++subtitlePick
         val loader = if (select) pickLoader else trackLoader
@@ -393,7 +395,7 @@ private class Playback(
                     mpv.setPropertyString(if (audio) "aid" else "sid", id)
                     if (audio) audioShown = pick else subtitleShown = pick
                 }
-                done(id != null)
+                done(id)
             }
         }
     }
@@ -624,9 +626,9 @@ private class Playback(
         put("live", args.optBoolean("live"))
     }
 
-    fun control(data: JSONObject, done: (Boolean) -> Unit = {}) {
+    fun control(data: JSONObject, done: (Boolean, String?) -> Unit) {
         if (closed || (data.optString("session") != session && data.optString("action") != "audio-add")) {
-            done(true)
+            done(true, null)
             return
         }
         val value = data.optString("value")
@@ -661,10 +663,10 @@ private class Playback(
                 }
                 val file = opened
                 addTrack(action, path, data.optBoolean("select"),
-                    data.optString("title"), data.optString("lang")) { ok ->
+                    data.optString("title"), data.optString("lang")) { id ->
                     // close() owns the list once playback ends.
-                    if (!ok && !closed && file != null && trackFiles.remove(file)) runCatching { file.close() }
-                    done(ok)
+                    if (id == null && !closed && file != null && trackFiles.remove(file)) runCatching { file.close() }
+                    done(id != null, id)
                 }
                 return
             }
@@ -695,7 +697,7 @@ private class Playback(
                 mpv.setPropertyString(action, value)
             }
         }
-        done(true)
+        done(true, null)
     }
 
     // A single bounded read per tick while the overlay is open. Never return stream headers or URLs.

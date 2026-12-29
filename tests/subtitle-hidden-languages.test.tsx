@@ -71,7 +71,7 @@ async function mountPanel(
   publishSubtitleSearch({
     status: "idle",
     lastAdded: null,
-    hints: null,
+    hints: { release: "The.Example.S02E03.1080p.WEB-DL.H.264-LongReleaseGroup.mkv" },
     generated: [],
     refresh: () => {},
     dismiss: () => {},
@@ -142,16 +142,27 @@ for (const bigPicture of [false, true]) {
     );
     try {
       const row = () =>
-        [...document.querySelectorAll("button")].find((button) =>
-          button.textContent?.includes(release),
-        );
+        [
+          ...document.querySelectorAll(
+            bigPicture ? "button[aria-pressed]" : "[data-subtitle-row] button",
+          ),
+        ].find((button) => button.textContent?.includes(release));
       assert.ok(panel.text().includes("SUBRIP"));
       if (!bigPicture) assert.equal(row(), undefined);
       await panel.press("Full filenames");
       assert.ok(row()?.textContent?.includes("SubDL"));
       assert.ok(!row()?.textContent?.includes("SUBRIP"));
-      assert.ok(!row()?.textContent?.includes("Hearing impaired"));
+      assert.ok(row()?.textContent?.includes("Hearing impaired"));
+      assert.ok(
+        [...row()!.querySelectorAll("strong")].some((el) => el.textContent === "LongReleaseGroup"),
+      );
+      assert.deepEqual(
+        [...row()!.querySelectorAll("mark")].map((el) => el.textContent),
+        ["1080p", "WEB-DL", "LongReleaseGroup"],
+      );
       await panel.press("Sort by source");
+      assert.ok(!row()?.textContent?.includes("SubDL"));
+      assert.ok(panel.text().includes("SubDL"));
       await panel.reopen();
       for (const label of ["Sort by source", "Full filenames"]) {
         const button = [...document.querySelectorAll("button")].find(
@@ -165,6 +176,34 @@ for (const bigPicture of [false, true]) {
       assert.deepEqual(panel.choices, ["7"]);
       await panel.press("Full filenames");
       assert.ok(panel.text().includes("SUBRIP"));
+    } finally {
+      await panel.close();
+    }
+  });
+
+  test(`${bigPicture ? "TV" : "standard"} recommendations identify the same file as the list`, async () => {
+    const filename = "Show.S01E02.ass";
+    const panel = await mountPanel(
+      [
+        sub("8", "en", {
+          external: true,
+          title: "English captions",
+          subtitleFilename: filename,
+          release: "Show.S01.Complete",
+          matchConfidence: "exact",
+          matchScore: 100,
+          provider: "SubDL",
+        }),
+      ],
+      ["English"],
+      null,
+      false,
+      bigPicture,
+    );
+    try {
+      await panel.press("Full filenames");
+      assert.equal(panel.text().split(filename).length - 1, 2);
+      if (bigPicture) assert.ok(panel.text().includes("Best match"));
     } finally {
       await panel.close();
     }

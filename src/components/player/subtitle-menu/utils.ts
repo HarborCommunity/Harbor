@@ -1,9 +1,11 @@
 import type { TrackInfo } from "@/lib/player/bridge";
 import {
-  subtitleFilename,
+  subtitleDisplayName,
   subtitleTrackLanguageLabel,
   subtitleTrackTitle,
 } from "@/lib/subtitles/track-label";
+import { isImageSubTrack } from "@/lib/player/sub-format";
+import { subtitleClassificationLabels } from "@/lib/subtitles/classification-labels";
 import type { SubtitleContentContext } from "./subtitle-context-store";
 import type { Group, SubtitleMenuProps } from "./types";
 import type { GeneratedSubtitleGroup } from "@/lib/subtitles/types";
@@ -72,19 +74,32 @@ export function fullSubtitleRow(
   imported: boolean,
   allLanguages: boolean,
   t: (key: string) => string,
+  grouped = false,
 ) {
-  const release = track.release?.trim();
-  const title =
-    release ||
-    track.subtitleFilename ||
-    (!track.prepared && subtitleFilename(track.externalFilename)) ||
-    (track.external && track.title?.trim());
+  const { title, release, format } = subtitleDisplayName(
+    track.subtitleFilename,
+    track.release,
+    track.external ? track.title : undefined,
+    track.format,
+    track.codecTag ?? track.codec,
+  );
   if (!title || title === track.lang) return undefined;
-  const source = imported
-    ? t("Imported")
-    : track.provider?.trim() || (track.external ? t("External") : t("Embedded"));
+  const provider = track.provider?.trim();
+  const source =
+    provider || (imported ? t("Imported") : track.external ? t("External") : t("Embedded"));
   const language = allLanguages && !imported && track.lang ? subtitleTrackLanguageLabel(track) : "";
-  const detail = [source, language].filter((part) => part && part !== title).join(" · ");
+  const flags = subtitleClassificationLabels(track, t).map(({ label }) => label);
+  if (track.timingStatus === "aligned") flags.push(t("Audio verified"));
+  if (isImageSubTrack(track)) flags.push(t("Position and size only"));
+  const detail = [
+    grouped ? (imported ? provider : undefined) : source,
+    language,
+    release,
+    format,
+    ...flags,
+  ]
+    .filter((part) => part && part !== title)
+    .join(" · ");
   return { title, detail };
 }
 

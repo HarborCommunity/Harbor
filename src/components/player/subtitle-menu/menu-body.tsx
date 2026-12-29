@@ -205,6 +205,10 @@ export function MenuBody(
   );
   const best = useMemo(() => pickBestMatch(bestPool, streamHints), [bestPool, streamHints]);
   const betterMatch = best && best.track.id !== selectedId ? best : null;
+  const fullRowFor = (track: TrackInfo) =>
+    fullFilenames
+      ? fullSubtitleRow(track, isImportedTrack(track), allLangs, tr, bySource)
+      : undefined;
 
   const applyBestMatch = () => {
     if (!best || best.track.id === selectedId) return;
@@ -242,7 +246,8 @@ export function MenuBody(
       <VariantRow
         key={t.id}
         track={t}
-        fullRow={fullFilenames ? fullSubtitleRow(t, isImportedTrack(t), allLangs, tr) : undefined}
+        fullRow={fullRowFor(t)}
+        streamHints={streamHints}
         rank={index + 1}
         compatibilityPercent={verdict?.compatibilityPercent}
         matchReasons={verdict?.reasons}
@@ -470,10 +475,12 @@ export function MenuBody(
 
           {!searchOpen && betterMatch && (
             <div className="flex shrink-0 items-center gap-3 border-b border-edge-soft bg-accent/[0.07] px-3 py-2">
-              <span className="min-w-0 flex-1 truncate text-[12px] text-ink-muted">
+              <span
+                className={`min-w-0 flex-1 text-[12px] text-ink-muted ${fullFilenames ? "max-h-20 overflow-y-auto whitespace-normal [overflow-wrap:anywhere]" : "truncate"}`}
+              >
                 <span className="font-semibold text-ink">{tr("Better match")}</span>
                 <span className="text-ink-subtle"> · </span>
-                {variantTitle(betterMatch.track)}
+                <bdi>{fullRowFor(betterMatch.track)?.title ?? variantTitle(betterMatch.track)}</bdi>
               </span>
               <button
                 type="button"
@@ -539,6 +546,8 @@ export function MenuBody(
             <div className="flex min-h-0 flex-1 flex-col">
               <SearchSection
                 {...props}
+                fullFilenames={fullFilenames}
+                onToggleFullFilenames={toggleFullFilenames}
                 focusLang={searchFocusLang}
                 focusLabel={
                   generatedOptions.find((option) => option.key === searchFocusLang)?.label ?? null

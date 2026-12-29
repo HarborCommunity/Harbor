@@ -17,7 +17,7 @@ import {
 } from "@/lib/subtitles/translation-jobs";
 import { markAddedSub } from "@/lib/subtitles/added-subs";
 import { generatedOfferLanguageCode } from "@/lib/subtitles/language";
-import { subtitleFilename } from "@/lib/subtitles/track-label";
+import { subtitleLoadFilename } from "@/lib/subtitles/track-label";
 import { mpvFailureSnapshot } from "./mpv-failure";
 import { isLinuxDesktop, isMacDesktop, isWindowsDesktop } from "@/lib/platform";
 import type { MonitorInfo } from "@/lib/monitors";
@@ -2037,7 +2037,7 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
         downloadAuth: metadata?.downloadAuth,
         format: metadata?.format,
         release: metadata?.release,
-        subtitleFilename: subtitleFilename(metadata?.rawFilename),
+        subtitleFilename: subtitleLoadFilename(url, metadata),
         provider: metadata?.provider,
         providerDerived: metadata?.providerDerived,
         localTrusted: metadata?.localTrusted,

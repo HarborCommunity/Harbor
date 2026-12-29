@@ -126,6 +126,7 @@ export function playbackSubtitleChoice(
         remembered.title === (track.title ?? track.label)));
   return {
     ...(sameRemembered ? { ...remembered, updatedAt: undefined } : choice),
+    rawFilename: choice.rawFilename ?? (sameRemembered ? remembered?.rawFilename : undefined),
     source: (sameRemembered ? durableSource(remembered?.source) : undefined) ?? choice.source,
     external: track.external || undefined,
     codec: track.codec,

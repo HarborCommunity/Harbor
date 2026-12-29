@@ -119,13 +119,14 @@ async function panel() {
       for (let i = 0; i < 20; i++) await Promise.resolve();
     });
   };
-  const render = async (ctx: contextStore.SubtitleContentContext) => {
+  const render = async (ctx: contextStore.SubtitleContentContext, fullFilenames = false) => {
     await React.act(async () => {
       root.render(
         React.createElement(exports.BpSubtitleFind, {
           home,
           metaTitle: "Movie",
           playing: ctx,
+          fullFilenames,
           hideHI: false,
           forcedOnly: false,
           onAddSubtitle: async () => true,
@@ -154,6 +155,25 @@ async function panel() {
     },
   };
 }
+
+test("TV search switches from the release to the filename without another search", async () => {
+  const p = await panel();
+  try {
+    const result = {
+      ...row("a"),
+      release: "Series.S01.Complete",
+      rawFilename: "folder/Episode03.ass",
+    };
+    p.calls[0].resolve([result]);
+    await p.flush();
+    assert.deepEqual(p.shown(), [result.release]);
+    await p.render(playing, true);
+    assert.deepEqual(p.shown(), ["Episode03.ass"]);
+    assert.equal(p.calls.length, 1);
+  } finally {
+    await p.dispose();
+  }
+});
 
 test("the TV search asks again with the file's hash and keeps its rows meanwhile", async () => {
   const p = await panel();

@@ -1,6 +1,7 @@
 import type { SubtitleMatchConfidence } from "./release-match";
 import type { SubtitleDownloadAuthKind } from "./provider-auth";
 import type { SubtitleLoadMetadata } from "./types";
+import { subtitleFilename, subtitleLoadFilename } from "./track-label";
 import type { PlayerStreamRef } from "@/lib/view";
 
 const STORAGE_KEY = "harbor.subtitle.memory.v1";
@@ -17,6 +18,7 @@ export type RememberedSub = {
   subId?: string;
   provider?: string;
   release?: string;
+  rawFilename?: string;
   format?: SubtitleFormat;
   encoding?: string;
   downloadAuthKind?: SubtitleDownloadAuthKind;
@@ -42,6 +44,7 @@ export type SubChoiceInput = {
   subId?: string;
   provider?: string;
   release?: string;
+  subtitleFilename?: string;
   format?: SubtitleFormat;
   encoding?: string;
   downloadAuth?: SubtitleLoadMetadata["downloadAuth"];
@@ -166,6 +169,7 @@ export function rememberedFromChoice(choice: SubChoiceInput): Omit<RememberedSub
     subId: choice.subId,
     provider: choice.provider,
     release: choice.release,
+    rawFilename: subtitleFilename(choice.subtitleFilename),
     format: choice.format,
     encoding: choice.encoding,
     downloadAuthKind: choice.downloadAuth?.kind,
@@ -204,6 +208,7 @@ export function rememberedChoiceFromLoad(
     localTrusted: metadata?.localTrusted === true || undefined,
     provider: metadata?.provider,
     release: metadata?.release,
+    subtitleFilename: subtitleLoadFilename(url, metadata),
     subId: metadata?.subId,
     matchScore: metadata?.matchScore,
     matchConfidence: metadata?.matchConfidence,
@@ -231,6 +236,7 @@ export function rememberedSubtitleLoadMetadata(
     originalUrl: remembered.source,
     downloadAuth,
     release: remembered.release,
+    rawFilename: subtitleFilename(remembered.rawFilename),
     provider: remembered.provider,
     imported: (remembered.imported === true && rememberedSubtitleIsLocal(remembered)) || undefined,
     localTrusted: remembered.localTrusted === true || undefined,

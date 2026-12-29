@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import ts from "typescript";
 import * as playbackHistorySource from "../src/lib/player/playback-history-source";
 import { CLOUD_OK, resolvedEpisodeCoords as realEpisodeCoords } from "../src/lib/stremio.ts";
+import * as subtitleMemory from "../src/lib/subtitles/subtitle-memory";
 
 /** `held`: the titles that the Stremio account has. */
 function harness(held: any[] = [entry()]) {
@@ -99,6 +100,7 @@ function harness(held: any[] = [entry()]) {
         persistCritical() {},
       };
     if (file === "player/playback-history-source") return playbackHistorySource;
+    if (file === "subtitles/subtitle-memory") return subtitleMemory;
     const mod = { exports: {} };
     cache.set(file, mod.exports);
     const output = ts.transpileModule(

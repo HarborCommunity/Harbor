@@ -5,7 +5,13 @@ import { HoverTooltip } from "@/components/hover-tooltip";
 import { useContextMenu, type ContextMenuTarget } from "@/lib/context-menu";
 import { isImageSubTrack } from "@/lib/player/sub-format";
 import { subtitleReleaseLabel } from "@/lib/subtitles/release-label";
-import { subtitleTrackLanguageLabel, subtitleTrackTitle } from "@/lib/subtitles/track-label";
+import {
+  subtitleFilename,
+  subtitleTrackLanguageLabel,
+  subtitleTrackTitle,
+} from "@/lib/subtitles/track-label";
+import type { StreamHints } from "@/lib/subtitles/stream-hints";
+import { SubtitleName } from "./subtitle-name";
 import { saveSubtitleToDisk } from "@/lib/subtitles/save-to-disk";
 import { useImportedSubs } from "@/lib/player/imported-subs";
 import { useT } from "@/lib/i18n";
@@ -25,6 +31,7 @@ function subExt(track: TrackInfo): string {
 export function VariantRow({
   track,
   fullRow,
+  streamHints,
   rank,
   compatibilityPercent,
   matchReasons,
@@ -35,6 +42,7 @@ export function VariantRow({
 }: {
   track: TrackInfo;
   fullRow?: { title: string; detail: string };
+  streamHints?: StreamHints | null;
   rank: number;
   compatibilityPercent?: number;
   matchReasons?: string[];
@@ -82,7 +90,8 @@ export function VariantRow({
   const flags = tags.map((tag) => tag.label);
   const contextTarget: ContextMenuTarget = {
     kind: "subtitle",
-    label: titleText,
+    label: fullRow?.title ?? titleText,
+    filename: subtitleFilename(fullRow?.title),
     details: {
       language: langName,
       source: sourceLabel,
@@ -135,7 +144,7 @@ export function VariantRow({
         {fullRow ? (
           <span className="flex min-w-0 flex-1 flex-col gap-0.5 whitespace-normal [overflow-wrap:anywhere]">
             <span dir="auto" className="text-[12.5px] font-medium leading-snug text-ink">
-              {fullRow.title}
+              <SubtitleName title={fullRow.title} hints={streamHints} />
             </span>
             {fullRow.detail && (
               <span className="text-[10.5px] text-ink-subtle">{fullRow.detail}</span>

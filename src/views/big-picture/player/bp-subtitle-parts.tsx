@@ -1,6 +1,8 @@
 import type { TrackInfo } from "@/lib/player/bridge";
 import { variantTitle } from "@/components/player/subtitle-menu/utils";
-import { providerLabel, releaseOf } from "@/lib/subtitles/provider-label";
+import { SubtitleName } from "@/components/player/subtitle-menu/subtitle-name";
+import type { StreamHints } from "@/lib/subtitles/stream-hints";
+import { providerLabel, releaseOf, type subtitleResultName } from "@/lib/subtitles/provider-label";
 import { subtitleTrackLanguageLabel } from "@/lib/subtitles/track-label";
 import type { SubResult } from "@/lib/subtitles/types";
 import { SFX } from "@/lib/sfx";
@@ -51,6 +53,7 @@ export function Row({ children }: { children: React.ReactNode }) {
 
 export function Chip({
   label,
+  wrap,
   ariaLabel,
   icon,
   on,
@@ -58,6 +61,7 @@ export function Chip({
   onPress,
 }: {
   label: React.ReactNode;
+  wrap?: boolean;
   /** Required whenever the visible label is a glyph such as - or +. */
   ariaLabel?: string;
   icon?: React.ReactNode;
@@ -77,7 +81,7 @@ export function Chip({
         SFX.click();
         onPress();
       }}
-      className={`${CHIP} ${on ? CHIP_ON : CHIP_OFF}`}
+      className={`${CHIP} ${on ? CHIP_ON : CHIP_OFF} ${wrap ? "min-w-0 !h-auto min-h-[clamp(44px,5vh,60px)] !shrink whitespace-normal py-2 text-start [overflow-wrap:anywhere]" : ""}`}
     >
       {icon}
       {label}
@@ -116,6 +120,7 @@ export function Stepper({
 
 export function SubLine(p: {
   title: string;
+  streamHints?: StreamHints | null;
   detail?: string;
   wrap?: boolean;
   badges?: string[];
@@ -147,12 +152,14 @@ export function SubLine(p: {
       >
         <span className={DISC}>{p.icon}</span>
         <span className="flex min-w-0 flex-1 flex-col gap-[clamp(3px,0.4vh,7px)]">
-          <span className="flex items-center gap-[clamp(7px,0.7vw,13px)]">
+          <span
+            className={`flex items-center gap-[clamp(7px,0.7vw,13px)] ${p.wrap ? "flex-wrap" : ""}`}
+          >
             <span
               dir={p.wrap ? "auto" : undefined}
               className={`${textLayout} text-[clamp(14px,1.95vh,23px)] font-semibold leading-tight`}
             >
-              {p.title}
+              {p.wrap ? <SubtitleName title={p.title} hints={p.streamHints} /> : p.title}
             </span>
             {(p.badges ?? []).map((b) => (
               <span key={b} className={BADGE}>
@@ -182,13 +189,19 @@ export function trackDetail(track: TrackInfo, imported: boolean, t: BpSubT): str
   return parts.join(" · ");
 }
 
-export function resultDetail(r: SubResult, t: BpSubT): string {
-  const parts = [providerLabel(r)];
-  if (r.format) parts.push(r.format.toUpperCase());
+export function resultDetail(
+  r: SubResult,
+  t: BpSubT,
+  name?: ReturnType<typeof subtitleResultName>,
+): string {
+  const provider = providerLabel(r);
+  const parts = name?.title === provider ? [] : [provider];
+  const format = name ? name.format : r.format;
+  if (format) parts.push(format.toUpperCase());
   if (typeof r.downloads === "number" && r.downloads > 0) {
     parts.push(t("{count} dl", { count: r.downloads }));
   }
-  const rel = releaseOf(r);
+  const rel = name ? name.release : releaseOf(r);
   if (rel) parts.push(rel);
   return parts.join(" · ");
 }
