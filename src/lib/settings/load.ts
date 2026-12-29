@@ -36,6 +36,7 @@ import {
   sanitizeControllerCursorImage,
   sanitizeControllerCursorSize,
 } from "@/lib/gamepad/cursor";
+import { sanitizeControllerConfirm } from "@/lib/gamepad/layout";
 
 const RETIRED_GEMINI = new Set([
   "gemini-2.0-flash",
@@ -616,6 +617,7 @@ export function parseStoredSettings(raw: string | null): {
           ? parsed.controllerCursorEnabled
           : DEFAULT.controllerCursorEnabled,
       controllerCursorHideMs: sanitizeControllerCursorHideMs(parsed.controllerCursorHideMs),
+      controllerConfirm: sanitizeControllerConfirm(parsed.controllerConfirm),
       fullscreenClockFormat: sanitizeFullscreenClockFormat(parsed.fullscreenClockFormat),
       fullscreenClockStyle: sanitizeFullscreenClockStyle(parsed.fullscreenClockStyle),
       fullscreenClockShowSeconds:
@@ -686,6 +688,10 @@ export function parseStoredSettings(raw: string | null): {
         ? parsed.preferredAudioLangs.filter((l): l is string => typeof l === "string")
         : DEFAULT.preferredAudioLangs
       ).map((lang) => (lang === ORIGINAL_AUDIO_LANG ? lang : languageName(lang))),
+      rememberAudioTrack:
+        typeof parsed.rememberAudioTrack === "boolean"
+          ? parsed.rememberAudioTrack
+          : DEFAULT.rememberAudioTrack,
       localSubtitleFolder:
         typeof parsed.localSubtitleFolder === "string"
           ? parsed.localSubtitleFolder

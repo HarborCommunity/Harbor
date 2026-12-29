@@ -54,6 +54,7 @@ const view = (file: string, name: string, known: Record<string, unknown>, settin
       "@/lib/debrid/registry": { useDebridClients: () => [], debridAccounts: () => [] },
       "@/lib/settings": { useSettings: () => ({ settings: { ...DEFAULT, ...settings } }) },
       "@/lib/title-origin": { withSavedOrigin: (title: unknown) => title },
+      "@/lib/named-title": { useNamedTitle: (title: unknown) => title },
       "@/lib/media-server/selectors": {
         autoEligibleServerCopies: () => [],
         matchingServerItems: () => [],

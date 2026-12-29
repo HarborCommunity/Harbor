@@ -528,6 +528,7 @@ export type PlayErrorCode =
   | "episode-unconfirmed"
   | "exact-file-unavailable"
   | "home-server-playback"
+  | "link-not-opened"
   | "unknown-playback";
 
 type Translate = (key: string, vars?: Record<string, string | number>) => string;
@@ -562,6 +563,7 @@ const KNOWN_PLAY_ERROR_CODES: Record<string, true> = {
   aborted: true,
   "episode-unconfirmed": true,
   "exact-file-unavailable": true,
+  "link-not-opened": true,
 };
 
 export function playError(code: string): PickerError {
@@ -704,6 +706,8 @@ export function translatePickerError(t: Translate, error: PickerError): string {
       return t("Harbor couldn't find this episode's file in this source. Pick another source.");
     case "home-server-playback":
       return t("Could not play this copy. Try again or choose another source.");
+    case "link-not-opened":
+      return t("Could not open link.");
     case "unknown-playback":
       return error.detail;
   }

@@ -52,6 +52,7 @@ import { startAsRequested } from "@/lib/remote/phone-playback";
 import { usePlayRemoteMatch, useRemotePick } from "./play-picker/use-remote-pick";
 import { continuationStream } from "@/lib/player/continue-playback";
 import { useSettings } from "@/lib/settings";
+import { useNamedTitle } from "@/lib/named-title";
 import type { ParsedStream, ScoredStream, Tier } from "@/lib/streams/types";
 import { isAddonRanked } from "@/lib/streams/addon-detect";
 import { isFilterEmpty, matchesCustomFilter } from "@/lib/streams/custom-filters";
@@ -159,7 +160,7 @@ type PerEpisodeStatus =
   | { code: "failed" };
 
 export function PlayPicker({
-  meta,
+  meta: opened,
   queueItemId,
   episode,
   autoPlay,
@@ -196,6 +197,7 @@ export function PlayPicker({
     exitPickerToDetail(meta);
   };
   const { settings, update } = useSettings();
+  const meta = useNamedTitle(opened, settings.tmdbKey);
   const fs = useWindowFullscreen();
   const { authKey } = useAuth();
   const debrids = useDebridClients();
