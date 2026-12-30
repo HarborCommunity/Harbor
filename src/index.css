@@ -5,6 +5,18 @@
 @import "./themes/harbor/menu.css";
 @source not "../tests";
 
+/* Only the physical pointer depends on the host's hover capability. */
+@custom-variant hover {
+  @media (hover: hover) {
+    &:hover {
+      @slot;
+    }
+  }
+  &[data-remote-hover] {
+    @slot;
+  }
+}
+
 @keyframes harbor-saver-drift {
   0%,
   100% {

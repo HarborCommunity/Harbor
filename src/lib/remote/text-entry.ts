@@ -110,7 +110,7 @@ export function submitFocusedText() {
   if (!el) return;
   el.removeAttribute(TEXT_ACTIVE_ATTR);
   el.blur();
-  dispatchTvNav("down");
+  dispatchTvNav("down", false, "phone");
 }
 
 function clearTextActiveOnFocusOut(e: FocusEvent) {

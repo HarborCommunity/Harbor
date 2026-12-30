@@ -22,17 +22,28 @@ function storedKey(): string | null {
 }
 
 /** The key from the page URL (remembered for later visits), else the remembered one. */
-export function readRemoteKey(search?: string): string | null {
+export function readRemoteKey(search?: string, fragment?: string): string | null {
   let fromUrl: string | null = null;
   try {
     const query = search ?? (typeof location !== "undefined" ? location.search : "");
-    fromUrl = new URLSearchParams(query).get(REMOTE_KEY_PARAM);
+    const hash =
+      fragment ?? (search === undefined && typeof location !== "undefined" ? location.hash : "");
+    const scanned = new URLSearchParams(hash.slice(1)).get(REMOTE_KEY_PARAM);
+    fromUrl =
+      scanned && KEY_RE.test(scanned) ? scanned : new URLSearchParams(query).get(REMOTE_KEY_PARAM);
   } catch {
     fromUrl = null;
   }
   if (fromUrl && KEY_RE.test(fromUrl)) {
     try {
       localStorage.setItem(REMOTE_KEY_STORAGE, fromUrl);
+      if (
+        search === undefined &&
+        typeof location !== "undefined" &&
+        location.hash === `#k=${fromUrl}`
+      ) {
+        history.replaceState(history.state, "", location.pathname + location.search);
+      }
     } catch {
       void 0;
     }

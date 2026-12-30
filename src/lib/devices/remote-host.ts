@@ -1,4 +1,5 @@
 import { getPlaybackPosition } from "@/lib/player/playback-clock";
+import { hideRemotePointer } from "../remote/host-pointer";
 import {
   buildRemoteSnapshotInner,
   dispatchRemoteCommand,
@@ -17,7 +18,11 @@ import { validRemotePlayback } from "../remote/phone-playback";
 import type { RemoteCommand } from "../remote/protocol";
 import { discoverCastDevices } from "@/lib/cast";
 
-export const releaseRemote = releaseMangaDevice;
+export function releaseRemote(client: number) {
+  hideRemotePointer(client);
+  releaseMangaDevice(client);
+}
+
 export async function controlRemote(client: number, body: unknown) {
   if (body === "release") {
     releaseRemote(client);
@@ -64,7 +69,7 @@ export async function controlRemote(client: number, body: unknown) {
     // A recipient must play locally even when both apps selected each other.
     if (cmd.action === "playMeta")
       window.dispatchEvent(new CustomEvent("harbor:paired-remote", { detail: "" }));
-    await dispatchRemoteCommand(cmd);
+    await dispatchRemoteCommand(cmd, client);
   }
   return true;
 }

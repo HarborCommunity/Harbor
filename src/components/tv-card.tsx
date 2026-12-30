@@ -163,6 +163,7 @@ export const TvCard = memo(function TvCard({
     <div className="flex w-full min-w-0 flex-col gap-2.5">
       <button
         ref={cardRef}
+        data-landscape-card
         type="button"
         onClick={open}
         onContextMenu={(e) => openContextMenu(e, { kind: "meta", meta, membership })}

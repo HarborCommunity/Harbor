@@ -49,6 +49,7 @@ import {
   subscribeRemoteManga,
 } from "./manga-session";
 import { buildRemoteMusicState, dispatchMusicCommand } from "./music-session";
+import { hideRemotePointer } from "./host-pointer";
 import { isChapterScopedCommand } from "./manga-devices";
 import { subscribeMangaBookmarks } from "@/lib/manga-bookmarks";
 import { installTextEntryListeners } from "./text-entry";
@@ -111,7 +112,7 @@ function pushSnapshot(force = false) {
   broadcast({ t: "snapshot", snapshot });
 }
 
-const SKIP_SNAPSHOT = new Set(["nav", "setText", "ping"]);
+const SKIP_SNAPSHOT = new Set(["pointer", "nav", "setText", "ping"]);
 
 let lastSnapshotJson = "";
 let lastSnapshotAt = 0;
@@ -587,7 +588,7 @@ export function RemoteHostMount() {
               pushSnapshot();
               return;
             }
-            await dispatchRemoteCommand(msg.command);
+            await dispatchRemoteCommand(msg.command, clientId);
             if (msg.command.action === "libraryAction" && msg.id)
               sendToRemoteClient(clientId, { t: "ack", id: msg.id, ok: true });
             // nav/setText: focusin/out + 400ms tick cover textEntry; skip churn.
@@ -615,6 +616,7 @@ export function RemoteHostMount() {
         pushSnapshot(true);
       }
       if (e.payload?.action === "leave" && typeof e.payload.clientId === "number") {
+        hideRemotePointer(e.payload.clientId);
         scopedClients.delete(e.payload.clientId);
         releaseDevice(e.payload.clientId);
         hostPairing().release(e.payload.clientId);
@@ -646,7 +648,12 @@ export function RemoteHostMount() {
       }),
     );
 
-    const onFocusChange = () => pushSnapshot();
+    const isTextField = (el: EventTarget | null) =>
+      el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement;
+    const onFocusChange = (e: FocusEvent) => {
+      if (!isTextField(e.target) && !isTextField(document.activeElement)) return;
+      pushSnapshot();
+    };
     document.addEventListener("focusin", onFocusChange);
     document.addEventListener("focusout", onFocusChange);
     unsubs.push(() => {
@@ -675,6 +682,7 @@ export function RemoteHostMount() {
     return () => {
       cancelled = true;
       window.clearInterval(timerRef.current);
+      hideRemotePointer();
       resetMangaDevices();
       for (const u of unsubs) u();
     };

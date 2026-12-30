@@ -1,16 +1,17 @@
 import { DevicePanel } from "@/components/device-center";
 import { usesAndroidMpv } from "@/lib/platform";
 import { ensureDesktopNotifyPermission } from "@/lib/calendar";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { AlertTriangle, RotateCw } from "./icons";
 import { invoke } from "@tauri-apps/api/core";
 import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
-import { WEB_PORT, webUiUrl } from "@/lib/remote/protocol";
+import { WEB_PORT, webUiUrl, remotePairingUrl } from "@/lib/remote/protocol";
 import { ROW_ACTION, ROW_DESC } from "./kit";
 import { Section, ToggleRow } from "./shared";
 import { isTauri } from "./player-panel/internals";
-import { RemoteCard } from "./remotes-panel/remote-card";
+import { useWebRemoteKey } from "@/lib/remote/use-web-remote-key";
+import { Qr, RemoteCard } from "./remotes-panel/remote-card";
 import { PairedComputersSection } from "./remotes-panel/paired-computers";
 import type { DeviceKind } from "./remotes-panel/device-art";
 
@@ -21,24 +22,29 @@ export function RemotesPanel() {
   const [denied, setDenied] = useState(false);
   const [webError, setWebError] = useState(false);
   const [retry, setRetry] = useState(0);
-  const aliveRef = useRef(true);
 
   const enabled = settings.serveWebUi || settings.remoteControlEnabled;
 
   useEffect(() => {
     if (!isTauri) return;
-    aliveRef.current = true;
-    void invoke<string | null>("lan_ip")
-      .then((ip) => {
-        if (aliveRef.current) setLanIp(ip ?? null);
-      })
-      .catch(() => {
-        if (aliveRef.current) setLanIp(null);
-      });
-    return () => {
-      aliveRef.current = false;
+    let generation = 0;
+    const refresh = () => {
+      const request = ++generation;
+      void invoke<string | null>("lan_ip")
+        .catch(() => null)
+        .then((ip) => {
+          if (request === generation) setLanIp(ip);
+        });
     };
-  }, []);
+    refresh();
+    window.addEventListener("online", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      generation++;
+      window.removeEventListener("online", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [retry, enabled]);
 
   useEffect(() => {
     let cancelled = false;
@@ -49,8 +55,12 @@ export function RemotesPanel() {
     setWebError(false);
     const timer = window.setTimeout(() => {
       void invoke<boolean>("web_serve_status")
-        .then((ok) => {
-          if (!cancelled) setWebError(!ok);
+        .then(async (ok) => {
+          if (cancelled || ok) return;
+          await invoke("web_serve_start", {
+            webApp: settings.serveWebUi,
+            remote: settings.remoteControlEnabled,
+          });
         })
         .catch(() => {
           if (!cancelled) setWebError(true);
@@ -60,7 +70,7 @@ export function RemotesPanel() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [enabled, retry]);
+  }, [enabled, retry, settings.serveWebUi, settings.remoteControlEnabled]);
 
   if (!isTauri) {
     return <DevicePanel />;
@@ -141,7 +151,11 @@ export function RemotesPanel() {
         )}
       </Section>
 
+      {settings.remoteControlEnabled && !webError && lanIp && (
+        <PhonePairing key={retry} host={lanIp} refresh={() => setRetry((v) => v + 1)} />
+      )}
       {settings.serveWebUi &&
+        !webError &&
         cards.map((c) => (
           <RemoteCard
             key={c.path}
@@ -156,5 +170,29 @@ export function RemotesPanel() {
 
       <PairedComputersSection />
     </>
+  );
+}
+
+function PhonePairing({ host, refresh }: { host: string; refresh: () => void }) {
+  const t = useT();
+  const key = useWebRemoteKey();
+  return (
+    <Section title={t("Phone remote")} subtitle={t("Scan QR code")}>
+      <div className="flex flex-wrap items-center gap-5">
+        {key && (
+          <span className="block h-[200px] w-[200px] shrink-0">
+            <Qr url={remotePairingUrl(host, key)} />
+          </span>
+        )}
+        <div className="flex flex-col items-start gap-2">
+          <span dir="ltr" className="font-mono">
+            {host}
+          </span>
+          <button type="button" onClick={refresh} className={ROW_ACTION}>
+            <RotateCw size={17} /> {t("Check again")}
+          </button>
+        </div>
+      </div>
+    </Section>
   );
 }

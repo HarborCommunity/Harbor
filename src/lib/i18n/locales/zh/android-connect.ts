@@ -1,4 +1,5 @@
 const androidConnect: Record<string, string> = {
+  "remote.touchpadGestures": "双指上下滑动可滚动页面，向右滑动可返回。",
   "tvSetup.encrypted": "连接已加密。手机需要联网。",
   "tvSetup.enter": "输入电视上显示的代码",
   "tvSetup.offline": "无法连接到 Harbor。正在重试…",

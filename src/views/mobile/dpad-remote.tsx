@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ChevronDown, Monitor, Volume2, VolumeX } from "lucide-react";
 import { asksBeforeBack, type RemoteNavKey, type RemoteSnapshot } from "@/lib/remote/protocol";
 import { useVolumeSteps } from "@/lib/remote/volume-step";
@@ -10,6 +10,7 @@ import { useRegisterSheet } from "./mobile-sheet-lock";
 import { MobileServices } from "./mobile-services";
 import { RendererSheet } from "./renderer-sheet";
 import { KeyboardOverlay, SHEET_EXIT_CSS, SpeedSleepSheet } from "./remote-extras";
+import { useDpadHold } from "./use-dpad-hold";
 import { VoiceSearch, getSpeechRecognition } from "./voice-search";
 
 type Service = (typeof SERVICES)[StreamingService];
@@ -35,6 +36,23 @@ const SEGMENTS: Array<{ dir: Dir; clip: string; fill: string }> = [
   { dir: "left", clip: "polygon(47% 50%, -20% 117%, -20% -17%)", fill: "to left" },
 ];
 
+const REMOTE_SURFACE_CSS = `
+.harbor-remote-surface,
+.harbor-remote-surface * {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+`;
+
+const DPAD_TOUCH_STYLE: CSSProperties = {
+  touchAction: "none",
+  WebkitTouchCallout: "none",
+  WebkitUserSelect: "none",
+  userSelect: "none",
+};
+
 const SVC_EXIT_CSS = `
 .harbor-svc-exit { animation: harbor-svc-exit 260ms var(--ease-out) both; pointer-events: none; }
 @keyframes harbor-svc-exit {
@@ -55,18 +73,26 @@ const CHEVRONS: Array<{ dir: Dir; rotate: number; pos: string; nudge: string }> 
   {
     dir: "left",
     rotate: 270,
-    pos: "inset-y-0 start-[10%] my-auto h-max",
+    pos: "inset-y-0 left-[10%] my-auto h-max",
     nudge: "translateX(-5px)",
   },
-  { dir: "right", rotate: 90, pos: "inset-y-0 end-[10%] my-auto h-max", nudge: "translateX(5px)" },
+  {
+    dir: "right",
+    rotate: 90,
+    pos: "inset-y-0 right-[10%] my-auto h-max",
+    nudge: "translateX(5px)",
+  },
 ];
 
-export function DpadRemote({ onMore }: { onMore?: () => void } = {}) {
+export function DpadRemote({
+  active = true,
+  onMore,
+}: { active?: boolean; onMore?: () => void } = {}) {
   const t = useT();
   const { sendCommand, snapshot, connected } = useMobileRemote();
-  const nav = (key: RemoteNavKey) => sendCommand({ action: "nav", key });
+  const nav = (key: RemoteNavKey, repeat = false) =>
+    sendCommand(repeat ? { action: "nav", key, repeat: true } : { action: "nav", key });
   const stepVolume = useVolumeSteps(snapshot, sendCommand);
-  // The volume of a cast device cannot be reached from here.
   const casting = snapshot.target.kind === "cast";
   const playing = snapshot.playing && !snapshot.idle;
   const watching = !!snapshot.mediaId && !snapshot.idle;
@@ -87,8 +113,6 @@ export function DpadRemote({ onMore }: { onMore?: () => void } = {}) {
       setServicesExiting(false);
     }, 260);
   };
-  const [pressed, setPressed] = useState<Dir | null>(null);
-  const [holding, setHolding] = useState(false);
   const [okDown, setOkDown] = useState(false);
   const [confirm, setConfirm] = useState<null | "back" | "home">(null);
   const [confirmLeaving, setConfirmLeaving] = useState(false);
@@ -113,49 +137,12 @@ export function DpadRemote({ onMore }: { onMore?: () => void } = {}) {
   useRegisterSheet(services.open);
   useRegisterSheet(confirm !== null && !confirmLeaving);
 
-  const holdDir = useRef<Dir | null>(null);
-  const didHold = useRef(false);
-  const holdTimer = useRef<number | undefined>(undefined);
-  const holdDelay = useRef(340);
-  const releaseTimer = useRef<number | undefined>(undefined);
+  const dpad = useDpadHold<Dir>({ onCommand: nav, enabled: active });
+  const { pressed, holding } = dpad;
 
-  const tick = () => {
-    const dir = holdDir.current;
-    if (!dir) return;
-    didHold.current = true;
-    nav(dir);
-    setHolding(true);
-    holdDelay.current = Math.max(85, holdDelay.current - 42);
-    holdTimer.current = window.setTimeout(tick, holdDelay.current);
-  };
-
-  const startPress = (dir: Dir) => {
-    window.clearTimeout(releaseTimer.current);
-    didHold.current = false;
-    setPressed(dir);
-    holdDir.current = dir;
-    holdDelay.current = 340;
-    window.clearTimeout(holdTimer.current);
-    holdTimer.current = window.setTimeout(tick, 380);
-  };
-
-  const endPress = () => {
-    holdDir.current = null;
-    window.clearTimeout(holdTimer.current);
-    window.clearTimeout(releaseTimer.current);
-    releaseTimer.current = window.setTimeout(() => {
-      setPressed(null);
-      setHolding(false);
-    }, 120);
-  };
-
-  useEffect(
-    () => () => {
-      window.clearTimeout(holdTimer.current);
-      window.clearTimeout(releaseTimer.current);
-    },
-    [],
-  );
+  useEffect(() => {
+    if (!active) setOkDown(false);
+  }, [active]);
 
   useEffect(() => {
     const el = pagerRef.current;
@@ -176,249 +163,265 @@ export function DpadRemote({ onMore }: { onMore?: () => void } = {}) {
   }, []);
 
   return (
-    <div
-      className="flex h-full flex-col items-center justify-center gap-4 px-5 pt-3"
-      style={{
-        paddingBottom: onMore
-          ? "env(safe-area-inset-bottom, 0px)"
-          : "calc(env(safe-area-inset-bottom, 0px) + 92px)",
-      }}
-    >
-      <button
-        type="button"
-        onClick={() => setSheetOpen(true)}
-        className="flex items-center gap-2 text-[13.5px] font-semibold transition-opacity active:opacity-60"
+    <>
+      <div
+        className="harbor-remote-surface flex h-full flex-col items-center justify-center-safe gap-4 landscape:min-[600px]:grid landscape:min-[600px]:grid-cols-2 landscape:min-[600px]:grid-rows-[auto_auto_auto] landscape:min-[600px]:justify-items-center landscape:min-[600px]:gap-y-2 overflow-y-auto overscroll-contain px-5 pt-3"
+        style={{
+          paddingBottom: onMore
+            ? "env(safe-area-inset-bottom, 0px)"
+            : "calc(env(safe-area-inset-bottom, 0px) + 92px)",
+        }}
+        onContextMenu={(e) => e.preventDefault()}
+        onDragStart={(e) => e.preventDefault()}
       >
-        <Monitor
-          size={15}
-          strokeWidth={2.2}
-          className={connected ? "text-ink" : "text-ink-subtle"}
-        />
-        <span className="text-ink">
-          {connected ? snapshot.target.label || t("Your computer") : t("Connecting...")}
-        </span>
-        <ChevronDown size={15} strokeWidth={2.4} className="text-ink-subtle" />
-      </button>
-
-      <div className="relative aspect-square w-full max-w-[300px] select-none">
-        <div className="absolute inset-0 overflow-hidden rounded-full shadow-[inset_0_0_0_1.5px_var(--color-edge-soft)]">
-          {SEGMENTS.map(({ dir, clip, fill }) => (
-            <button
-              key={dir}
-              type="button"
-              aria-label={t(
-                dir === "up" ? "Up" : dir === "right" ? "Right" : dir === "down" ? "Down" : "Left",
-              )}
-              onPointerDown={() => {
-                startPress(dir);
-              }}
-              onClick={() => {
-                if (!didHold.current) nav(dir);
-                didHold.current = false;
-              }}
-              onPointerUp={endPress}
-              onPointerLeave={endPress}
-              onPointerCancel={endPress}
-              className="absolute inset-0 bg-elevated outline-none"
-              style={{ clipPath: clip, touchAction: "manipulation" }}
-            >
-              <span
-                aria-hidden
-                className="absolute inset-0 transition-opacity duration-200 ease-out"
-                style={{
-                  background: `linear-gradient(${fill}, color-mix(in oklch, var(--color-accent) 6%, transparent), color-mix(in oklch, var(--color-accent) 46%, transparent))`,
-                  opacity: pressed === dir ? 1 : 0,
-                }}
-              />
-              <span
-                aria-hidden
-                className="absolute inset-0 transition-opacity duration-[240ms] ease-out"
-                style={{
-                  background: `linear-gradient(${fill}, color-mix(in oklch, var(--color-accent) 24%, transparent), color-mix(in oklch, var(--color-accent) 70%, transparent))`,
-                  opacity: holding && pressed === dir ? 1 : 0,
-                }}
-              />
-            </button>
-          ))}
-          <span
-            aria-hidden
-            className="pointer-events-none absolute inset-0"
-            style={{
-              background:
-                "radial-gradient(circle at 50% 50%, var(--color-canvas) 33%, transparent 34%)",
-            }}
-          />
-        </div>
-
-        {CHEVRONS.map(({ dir, rotate, pos, nudge }) => (
-          <span
-            key={dir}
-            aria-hidden
-            className={`pointer-events-none absolute ${pos} text-ink-muted transition-[transform,color] duration-200 ease-[cubic-bezier(0.34,1.5,0.5,1)]`}
-            style={{
-              transform:
-                pressed === dir && !reduced
-                  ? `${nudge} scale(${holding ? 1.22 : 1.16})`
-                  : undefined,
-              color: pressed === dir ? "var(--color-accent)" : undefined,
-            }}
-          >
-            <RemoteIcon name="up" size={34} transform={`rotate(${rotate}deg)`} />
-          </span>
-        ))}
-
+        <style>{REMOTE_SURFACE_CSS}</style>
         <button
           type="button"
-          aria-label={t("Select")}
-          onPointerDown={() => setOkDown(true)}
-          onClick={() => nav("select")}
-          onPointerUp={() => setOkDown(false)}
-          onPointerLeave={() => setOkDown(false)}
-          onPointerCancel={() => setOkDown(false)}
-          className="absolute inset-0 z-10 m-auto grid h-[42%] w-[42%] place-items-center rounded-full bg-raised text-[16px] font-semibold tracking-wide text-ink outline-none shadow-[0_14px_30px_-14px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.1)] transition-[transform] duration-150"
-          style={{
-            transform: okDown && !reduced ? "scale(0.92)" : undefined,
-            touchAction: "manipulation",
-            textShadow: "0 -1px 1px rgba(0,0,0,0.5), 0 1px 0 rgba(255,255,255,0.07)",
-          }}
+          onClick={() => setSheetOpen(true)}
+          className="flex items-center gap-2 landscape:min-[600px]:col-start-1 landscape:min-[600px]:row-start-1 text-[13.5px] font-semibold transition-opacity active:opacity-60"
         >
-          {t("OK")}
-        </button>
-      </div>
-
-      <div className="flex w-full max-w-[352px] items-center justify-between px-2">
-        <Util label={t("Speed & sleep")} onPress={() => setSpeedOpen(true)}>
-          <RemoteIcon name="sleep_timer" size={24} />
-        </Util>
-        <Util label={t("Keyboard")} onPress={() => setKbOpen(true)}>
-          <RemoteIcon name="keyboard" size={24} />
-        </Util>
-        <Util
-          label={t("Voice")}
-          accent
-          onPress={() => {
-            if (getSpeechRecognition()) setVoiceOpen(true);
-            else sendCommand({ action: "openSearch" });
-          }}
-        >
-          <RemoteIcon name="microphone" size={26} />
-        </Util>
-        <Util label={t("Apps")} onPress={() => setServices({ open: true })}>
-          <RemoteIcon name="apps_grid" size={24} />
-        </Util>
-        <Util label={t("More")} onPress={onMore ?? (() => setSheetOpen(true))}>
-          <RemoteIcon name="more" size={24} />
-        </Util>
-      </div>
-
-      <div className="h-px w-full max-w-[352px] bg-edge-soft/60" />
-
-      <div
-        ref={pagerRef}
-        className="flex w-full shrink-0 max-w-[360px] snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] [touch-action:pan-x] [&::-webkit-scrollbar]:hidden"
-      >
-        <Pane>
-          <div className="flex w-full justify-around">
-            <Circle
-              label={t("Back")}
-              onPress={() => (asksBeforeBack(snapshot) ? setConfirm("back") : nav("back"))}
-            >
-              <RemoteIcon name="back" size={26} />
-            </Circle>
-            <Circle
-              label={t("Home")}
-              onPress={() =>
-                watching ? setConfirm("home") : sendCommand({ action: "goView", view: "home" })
-              }
-            >
-              <RemoteIcon name="home" size={26} />
-            </Circle>
-            <Circle label={t("Menu")} onPress={() => sendCommand({ action: "openSearch" })}>
-              <RemoteIcon name="menu" size={26} />
-            </Circle>
-          </div>
-          <div className="flex w-full items-center justify-around">
-            <Circle
-              label={t("Rewind")}
-              onPress={() =>
-                sendCommand({ action: "seek", positionSec: Math.max(0, snapshot.positionSec - 10) })
-              }
-            >
-              <RemoteIcon name="previous" size={26} />
-            </Circle>
-            <Circle
-              label={playing ? t("Pause") : t("Play")}
-              big
-              onPress={() => sendCommand({ action: "togglePlayback" })}
-            >
-              {playing ? (
-                <RemoteIcon name="pause" size={32} />
-              ) : (
-                <RemoteIcon name="play" size={32} />
-              )}
-            </Circle>
-            <Circle
-              label={t("Forward")}
-              onPress={() =>
-                sendCommand({ action: "seek", positionSec: snapshot.positionSec + 10 })
-              }
-            >
-              <RemoteIcon name="previous" size={26} transform="scaleX(-1)" />
-            </Circle>
-          </div>
-        </Pane>
-
-        <Pane>
-          <div className="flex w-full justify-around">
-            <Circle label={t("Volume down")} disabled={casting} onPress={() => stepVolume(-0.1)}>
-              <VolumeX size={26} strokeWidth={2.2} />
-            </Circle>
-            <Circle
-              label={t("Mute")}
-              disabled={casting}
-              onPress={() => sendCommand({ action: "setMuted", muted: !snapshot.muted })}
-            >
-              {snapshot.muted ? (
-                <VolumeX size={26} strokeWidth={2.2} />
-              ) : (
-                <Volume2 size={26} strokeWidth={2.2} />
-              )}
-            </Circle>
-            <Circle label={t("Volume up")} disabled={casting} onPress={() => stepVolume(0.1)}>
-              <Volume2 size={26} strokeWidth={2.2} />
-            </Circle>
-          </div>
-          <div className="flex w-full justify-around">
-            <Circle
-              label={t("Subtitles")}
-              onPress={() => sendCommand({ action: "toggleSubtitles" })}
-            >
-              <RemoteIcon name="captions" size={26} />
-            </Circle>
-          </div>
-        </Pane>
-
-        <Pane>
-          <div className="grid grid-cols-3 gap-2.5">
-            {PROVIDER_KEYS.map((svc) => (
-              <ProviderCard
-                key={svc}
-                svc={svc}
-                service={SERVICES[svc]}
-                onPress={() => setServices({ open: true, initial: svc })}
-              />
-            ))}
-          </div>
-        </Pane>
-      </div>
-
-      <div className="flex items-center gap-1.5">
-        {[0, 1, 2].map((i) => (
-          <span
-            key={i}
-            className={`h-1.5 rounded-full transition-all ${i === page ? "w-4 bg-ink" : "w-1.5 bg-ink/25"}`}
+          <Monitor
+            size={15}
+            strokeWidth={2.2}
+            className={connected ? "text-ink" : "text-ink-subtle"}
           />
-        ))}
+          <span className="text-ink">
+            {connected ? snapshot.target.label || t("Your computer") : t("Connecting...")}
+          </span>
+          <ChevronDown size={15} strokeWidth={2.4} className="text-ink-subtle" />
+        </button>
+
+        <div
+          data-remote-dpad
+          style={DPAD_TOUCH_STYLE}
+          className="relative aspect-square w-full max-w-[clamp(180px,100dvh_-_400px,300px)] shrink-0 touch-none select-none landscape:min-[600px]:col-start-1 landscape:min-[600px]:row-start-2 landscape:min-[600px]:row-span-2 landscape:min-[600px]:max-w-[clamp(160px,100dvh_-_160px,280px)]"
+        >
+          <div className="absolute inset-0 overflow-hidden rounded-full shadow-[inset_0_0_0_1.5px_var(--color-edge-soft)]">
+            {SEGMENTS.map(({ dir, clip, fill }) => (
+              <button
+                key={dir}
+                type="button"
+                aria-label={t(
+                  dir === "up"
+                    ? "Up"
+                    : dir === "right"
+                      ? "Right"
+                      : dir === "down"
+                        ? "Down"
+                        : "Left",
+                )}
+                {...dpad.bind(dir)}
+                className="absolute inset-0 bg-elevated outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+                style={{ ...DPAD_TOUCH_STYLE, clipPath: clip }}
+              >
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute inset-0 transition-opacity duration-200 ease-out"
+                  style={{
+                    background: `linear-gradient(${fill}, color-mix(in oklch, var(--color-accent) 6%, transparent), color-mix(in oklch, var(--color-accent) 46%, transparent))`,
+                    opacity: pressed === dir ? 1 : 0,
+                  }}
+                />
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute inset-0 transition-opacity duration-[240ms] ease-out"
+                  style={{
+                    background: `linear-gradient(${fill}, color-mix(in oklch, var(--color-accent) 24%, transparent), color-mix(in oklch, var(--color-accent) 70%, transparent))`,
+                    opacity: holding && pressed === dir ? 1 : 0,
+                  }}
+                />
+              </button>
+            ))}
+            <span
+              aria-hidden
+              className="pointer-events-none absolute inset-0"
+              style={{
+                background:
+                  "radial-gradient(circle at 50% 50%, var(--color-canvas) 33%, transparent 34%)",
+              }}
+            />
+          </div>
+
+          {CHEVRONS.map(({ dir, rotate, pos, nudge }) => (
+            <span
+              key={dir}
+              aria-hidden
+              className={`pointer-events-none absolute ${pos} text-ink-muted transition-[transform,color] duration-200 ease-[cubic-bezier(0.34,1.5,0.5,1)]`}
+              style={{
+                transform:
+                  pressed === dir && !reduced
+                    ? `${nudge} scale(${holding ? 1.22 : 1.16})`
+                    : undefined,
+                color: pressed === dir ? "var(--color-accent)" : undefined,
+              }}
+            >
+              <RemoteIcon name="up" size={34} transform={`rotate(${rotate}deg)`} />
+            </span>
+          ))}
+
+          <button
+            type="button"
+            aria-label={t("Select")}
+            onPointerDown={(e) => {
+              if (e.isPrimary === false || (typeof e.button === "number" && e.button !== 0)) return;
+              setOkDown(true);
+            }}
+            onClick={() => nav("select")}
+            onPointerUp={() => setOkDown(false)}
+            onPointerLeave={() => setOkDown(false)}
+            onPointerCancel={() => setOkDown(false)}
+            onLostPointerCapture={() => setOkDown(false)}
+            onBlur={() => setOkDown(false)}
+            onContextMenu={(e) => e.preventDefault()}
+            onDragStart={(e) => e.preventDefault()}
+            className="absolute inset-0 z-10 m-auto grid h-[42%] w-[42%] place-items-center rounded-full bg-raised text-[16px] font-semibold tracking-wide text-ink outline-none shadow-[0_14px_30px_-14px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.1)] transition-[transform] duration-150 focus-visible:ring-2 focus-visible:ring-accent"
+            style={{
+              ...DPAD_TOUCH_STYLE,
+              transform: okDown && !reduced ? "scale(0.92)" : undefined,
+              textShadow: "0 -1px 1px rgba(0,0,0,0.5), 0 1px 0 rgba(255,255,255,0.07)",
+            }}
+          >
+            {t("OK")}
+          </button>
+        </div>
+
+        <div className="flex w-full max-w-[352px] landscape:min-[600px]:col-start-2 landscape:min-[600px]:row-start-1 items-center justify-between px-2">
+          <Util label={t("Speed & sleep")} onPress={() => setSpeedOpen(true)}>
+            <RemoteIcon name="sleep_timer" size={24} />
+          </Util>
+          <Util label={t("Keyboard")} onPress={() => setKbOpen(true)}>
+            <RemoteIcon name="keyboard" size={24} />
+          </Util>
+          <Util
+            label={t("Voice")}
+            accent
+            onPress={() => {
+              if (getSpeechRecognition()) setVoiceOpen(true);
+              else sendCommand({ action: "openSearch" });
+            }}
+          >
+            <RemoteIcon name="microphone" size={26} />
+          </Util>
+          <Util label={t("Apps")} onPress={() => setServices({ open: true })}>
+            <RemoteIcon name="apps_grid" size={24} />
+          </Util>
+          <Util label={t("More")} onPress={onMore ?? (() => setSheetOpen(true))}>
+            <RemoteIcon name="more" size={24} />
+          </Util>
+        </div>
+
+        <div className="h-px w-full max-w-[352px] bg-edge-soft/60 landscape:min-[600px]:hidden" />
+
+        <div
+          ref={pagerRef}
+          className="flex w-full max-w-[360px] landscape:min-[600px]:col-start-2 landscape:min-[600px]:row-start-2 shrink-0 snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] [touch-action:manipulation] [&::-webkit-scrollbar]:hidden"
+        >
+          <Pane>
+            <div className="flex w-full justify-around">
+              <Circle
+                label={t("Back")}
+                onPress={() => (asksBeforeBack(snapshot) ? setConfirm("back") : nav("back"))}
+              >
+                <RemoteIcon name="back" size={26} />
+              </Circle>
+              <Circle
+                label={t("Home")}
+                onPress={() =>
+                  watching ? setConfirm("home") : sendCommand({ action: "goView", view: "home" })
+                }
+              >
+                <RemoteIcon name="home" size={26} />
+              </Circle>
+              <Circle label={t("Menu")} onPress={() => sendCommand({ action: "openSearch" })}>
+                <RemoteIcon name="menu" size={26} />
+              </Circle>
+            </div>
+            <div className="flex w-full items-center justify-around">
+              <Circle
+                label={t("Rewind")}
+                onPress={() =>
+                  sendCommand({
+                    action: "seek",
+                    positionSec: Math.max(0, snapshot.positionSec - 10),
+                  })
+                }
+              >
+                <RemoteIcon name="previous" size={26} />
+              </Circle>
+              <Circle
+                label={playing ? t("Pause") : t("Play")}
+                big
+                onPress={() => sendCommand({ action: playing ? "pause" : "play" })}
+              >
+                {playing ? (
+                  <RemoteIcon name="pause" size={32} />
+                ) : (
+                  <RemoteIcon name="play" size={32} />
+                )}
+              </Circle>
+              <Circle
+                label={t("Forward")}
+                onPress={() =>
+                  sendCommand({ action: "seek", positionSec: snapshot.positionSec + 10 })
+                }
+              >
+                <RemoteIcon name="previous" size={26} transform="scaleX(-1)" />
+              </Circle>
+            </div>
+          </Pane>
+
+          <Pane>
+            <div className="flex w-full justify-around">
+              <Circle label={t("Volume down")} disabled={casting} onPress={() => stepVolume(-0.1)}>
+                <VolumeX size={26} strokeWidth={2.2} />
+              </Circle>
+              <Circle
+                label={t("Mute")}
+                disabled={casting}
+                onPress={() => sendCommand({ action: "setMuted", muted: !snapshot.muted })}
+              >
+                {snapshot.muted ? (
+                  <VolumeX size={26} strokeWidth={2.2} />
+                ) : (
+                  <Volume2 size={26} strokeWidth={2.2} />
+                )}
+              </Circle>
+              <Circle label={t("Volume up")} disabled={casting} onPress={() => stepVolume(0.1)}>
+                <Volume2 size={26} strokeWidth={2.2} />
+              </Circle>
+            </div>
+            <div className="flex w-full justify-around">
+              <Circle
+                label={t("Subtitles")}
+                onPress={() => sendCommand({ action: "toggleSubtitles" })}
+              >
+                <RemoteIcon name="captions" size={26} />
+              </Circle>
+            </div>
+          </Pane>
+
+          <Pane>
+            <div className="grid grid-cols-3 gap-2.5">
+              {PROVIDER_KEYS.map((svc) => (
+                <ProviderCard
+                  key={svc}
+                  svc={svc}
+                  service={SERVICES[svc]}
+                  onPress={() => setServices({ open: true, initial: svc })}
+                />
+              ))}
+            </div>
+          </Pane>
+        </div>
+
+        <div className="flex items-center gap-1.5 landscape:min-[600px]:col-start-2 landscape:min-[600px]:row-start-3">
+          {[0, 1, 2].map((i) => (
+            <span
+              key={i}
+              className={`h-1.5 rounded-full transition-all ${i === page ? "w-4 bg-ink" : "w-1.5 bg-ink/25"}`}
+            />
+          ))}
+        </div>
       </div>
 
       <RendererSheet open={sheetOpen} onClose={() => setSheetOpen(false)} />
@@ -457,7 +460,7 @@ export function DpadRemote({ onMore }: { onMore?: () => void } = {}) {
           }}
         />
       )}
-    </div>
+    </>
   );
 }
 
@@ -575,7 +578,8 @@ function ProviderCard({
       <img
         src={service.logo}
         alt={service.name}
-        className="max-h-[24px] max-w-[78%] object-contain"
+        draggable={false}
+        className="pointer-events-none max-h-[24px] max-w-[78%] object-contain"
         style={{ filter: "brightness(0) invert(1)" }}
       />
     </button>

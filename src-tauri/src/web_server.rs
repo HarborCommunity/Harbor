@@ -28,7 +28,10 @@ static NEXT_SERVER_GENERATION: AtomicU64 = AtomicU64::new(1);
 
 #[derive(Clone)]
 struct ServeState {
-    app: AppHandle,
+    // Shared via Arc so cloning ServeState per HTTP request avoids concurrent
+    // AppHandle::clone calls, which race on Tao's non-atomic Rc on Windows and
+    // abort in Rc::inc_strong.
+    app: Arc<AppHandle>,
     outbound: broadcast::Sender<String>,
     clients: Arc<ClientRegistry>,
     manga_pages: Arc<Mutex<RemoteMangaPages>>,
@@ -676,7 +679,7 @@ pub async fn web_serve_start(app: AppHandle, web_app: bool, remote: bool) -> Res
     let state = ServeState {
         generation,
         stopped: watch::channel(!remote).0,
-        app: app.clone(),
+        app: Arc::new(app.clone()),
         outbound,
         clients: Arc::new(ClientRegistry::default()),
         manga_pages: Arc::new(Mutex::new(RemoteMangaPages::default())),

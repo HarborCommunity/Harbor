@@ -21,7 +21,7 @@ const DarkOverlay = lazy(() =>
 
 const EXIT_MS = 460;
 const SETTLE_MS = 1200;
-const SWALLOW = ["keydown", "pointerdown", "click", "wheel", "touchstart"];
+const SWALLOW = ["keydown", "pointerdown", "click", "wheel", "touchstart", "harbor:user-activity"];
 const DIM = "[data-bp-root]{visibility:hidden}";
 
 function BpGamepadWake({ onWake }: { onWake: () => void }) {

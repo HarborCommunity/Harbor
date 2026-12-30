@@ -7,7 +7,14 @@ import { useBpT } from "./bp-i18n";
 
 const TICK_MS = 4000;
 const MAX_ITEMS = 16;
-const ACTIVITY = ["pointerdown", "pointermove", "wheel", "touchstart", "keydown"] as const;
+const ACTIVITY = [
+  "pointerdown",
+  "pointermove",
+  "wheel",
+  "touchstart",
+  "keydown",
+  "harbor:user-activity",
+] as const;
 
 type RankedMeta = Meta & { rank?: number; rankLabel?: string };
 

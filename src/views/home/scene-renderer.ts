@@ -2271,10 +2271,10 @@ export async function mountScene(
     if (host.dataset.sceneHover) blur();
     else cancelPointer();
   }
-  function point(next: Cursor) {
+  function point(next: Cursor, takeFocus = true) {
     const same = cursor.row === next.row && cursor.col === next.col;
-    if (same && host.dataset.sceneHover && document.activeElement === host) return;
-    if (document.activeElement !== host) {
+    if (same && host.dataset.sceneHover && (!takeFocus || document.activeElement === host)) return;
+    if (takeFocus && document.activeElement !== host) {
       pointerFocus = true;
       try {
         host.focus({ preventScroll: true });
@@ -2303,7 +2303,7 @@ export async function mountScene(
       pointerFrame = 0;
       if (!lastPoint || disposed || parked) return;
       const next = hit(lastPoint.x, lastPoint.y);
-      if (next) point(next);
+      if (next) point(next, !host.hasAttribute("data-remote-hover"));
       else if (active) blur();
     });
   }
@@ -2444,6 +2444,7 @@ export async function mountScene(
       host.addEventListener("contextmenu", contextMenu);
       host.addEventListener("pointermove", pointerMove, { passive: true });
       host.addEventListener("pointerleave", leave);
+      host.addEventListener("harbor:scene-scroll", leave);
       host.addEventListener("pointerdown", pointerDown);
     }
     host.addEventListener("click", click);
@@ -2524,6 +2525,7 @@ export async function mountScene(
       host.removeEventListener("contextmenu", contextMenu);
       host.removeEventListener("pointermove", pointerMove);
       host.removeEventListener("pointerleave", leave);
+      host.removeEventListener("harbor:scene-scroll", leave);
       host.removeEventListener("pointerdown", pointerDown);
       host.removeEventListener("click", click);
       host.removeEventListener("focus", focus);

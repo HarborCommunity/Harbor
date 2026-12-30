@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { useSettings } from "@/lib/settings";
+import { installHoverStyles } from "@/lib/remote/hover-styles";
 import { customHoverVersion, getCustomHover, subscribeCustomHovers } from "@/lib/custom-hover";
 
 const STYLE_ID = "harbor-custom-hover-css";
@@ -28,7 +29,7 @@ export function CustomHoverCssMount() {
       el.id = STYLE_ID;
       document.head.appendChild(el);
     }
-    el.textContent = css;
+    installHoverStyles(el, css);
   }, [settings.hoverPreviewEnabled, settings.cardHoverStyle, settings.customHoverId, version]);
 
   return null;

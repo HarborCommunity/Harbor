@@ -1,4 +1,6 @@
 const androidConnect: Record<string, string> = {
+  "remote.touchpadGestures":
+    "İki parmağınızla yukarı veya aşağı kaydırarak sayfayı kaydırın, sağa kaydırarak geri dönün.",
   "tvSetup.encrypted": "Bağlantı şifreli. Telefonunuzun internete erişmesi gerekiyor.",
   "tvSetup.enter": "Televizyondaki kodu girin",
   "tvSetup.offline": "Harbor’a ulaşılamıyor. Yeniden deneniyor…",

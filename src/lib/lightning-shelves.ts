@@ -296,7 +296,7 @@ export async function mountLightningShelves(host: HTMLElement) {
           cards.push(old);
           continue;
         }
-        if (button.matches(":focus-within,:hover")) continue;
+        if (button.matches(":focus-within,:hover,[data-remote-hover]")) continue;
         const style = getComputedStyle(label ?? button);
         const radius = parseFloat(getComputedStyle(image.parentElement!).borderTopLeftRadius) || 0;
         const card: Card = {

@@ -275,7 +275,13 @@ export function asksBeforeBack(s: RemoteSnapshot): boolean {
 /** Host UI navigation (library browse via phone touchpad). */
 export type RemoteNavKey = "up" | "down" | "left" | "right" | "select" | "back";
 
+export type RemotePointerCommand =
+  | { action: "pointer"; phase: "show" | "hide" | "tap" }
+  | { action: "pointer"; phase: "scroll"; dy: number }
+  | { action: "pointer"; phase: "move"; dx: number; dy: number };
+
 export type RemoteCommand =
+  | RemotePointerCommand
   | { action: "play" }
   | { action: "pause" }
   | { action: "togglePlayback" }
@@ -289,8 +295,8 @@ export type RemoteCommand =
   | { action: "nextEpisode" }
   /** Toggle subtitles on/off. Local player only. */
   | { action: "toggleSubtitles" }
-  /** Drive host keyboard/TV focus navigation (swipe/tap on touchpad / now-playing poster). */
-  | { action: "nav"; key: RemoteNavKey }
+  /** Drive host keyboard/TV focus navigation. */
+  | { action: "nav"; key: RemoteNavKey; repeat?: boolean }
   /** Replace value of the focused host text field. */
   | { action: "setText"; value: string }
   /** Submit the focused host text field (Enter). Optional value flushes text first. */
@@ -434,6 +440,11 @@ export function remoteWsUrl(host: string, port = WEB_PORT, key?: string | null):
 
 export function remoteUiUrl(host: string, key: string | null, port = WEB_PORT): string {
   return withRemoteKey(`http://${host}:${port}/remote`, key);
+}
+
+// Keep the pairing key out of the HTTP page request and its access logs.
+export function remotePairingUrl(host: string, key: string): string {
+  return `${remoteUiUrl(host, null)}#k=${encodeURIComponent(key)}`;
 }
 
 export function mangaRemoteUiUrl(host: string, key: string | null, port = WEB_PORT): string {
