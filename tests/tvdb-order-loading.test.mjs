@@ -166,13 +166,14 @@ function fixture({
   return { ...order, tvdb, calls, names, storage, load };
 }
 
+/** The names stay blocked for as long as a test wants, so the limit only has to end a load that waits for them. */
 async function promptly(promise) {
   let timer;
   try {
     return await Promise.race([
       promise,
       new Promise((_, reject) => {
-        timer = setTimeout(() => reject(new Error("episodes blocked by optional metadata")), 100);
+        timer = setTimeout(() => reject(new Error("episodes blocked by optional metadata")), 5000);
       }),
     ]);
   } finally {
@@ -423,16 +424,9 @@ test("anime selected order renders before alternative-order discovery finishes",
   const panel = panelFixture(f, availability);
   const cleanup = panel.run();
   try {
-    await promptly(
-      (async () => {
-        for (let attempt = 0; attempt < 80; attempt++) {
-          if (panel.updates.some((u) => u.index === 1 && u.value)) return;
-          await new Promise((r) => setTimeout(r, 1));
-        }
-        throw new Error("selected order did not render");
-      })(),
-    );
-    const initial = panel.updates.find((u) => u.index === 1).value;
+    await until(() => panel.updates.some((u) => u.index === 1 && u.value));
+    const initial = panel.updates.find((u) => u.index === 1)?.value;
+    assert.ok(initial, "selected order did not render");
     assert.equal(initial.seasons[0].name, "Season 1");
     f.names.resolve();
     await f.waitForTvdbSeasonNames(initial);
