@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { settingsSearchEntries } from "./settings-search-entries.mjs";
 
 const ROOT = path.resolve(process.argv[2] ?? ".");
@@ -78,17 +79,24 @@ const TOP_RESULT = [
 
 const MAX_HITS = 25;
 
-const { createServer } = await import("vite");
-const server = await createServer({
-  root: ROOT,
-  server: { middlewareMode: true },
-  logLevel: "error",
-  optimizeDeps: { noDiscovery: true },
-});
+// search-match.ts has no Vite-only imports, so Node's native TypeScript loader
+// can import it directly without booting a Vite SSR server.
+let server;
+if (!process.features.typescript) {
+  const { createServer } = await import("vite");
+  server = await createServer({
+    root: ROOT,
+    server: { middlewareMode: true },
+    logLevel: "error",
+    optimizeDeps: { noDiscovery: true },
+  });
+}
 
 let failed = 0;
 try {
-  const mod = await server.ssrLoadModule("/src/views/settings/search-match.ts");
+  const mod = server
+    ? await server.ssrLoadModule("/src/views/settings/search-match.ts")
+    : await import(pathToFileURL(path.join(ROOT, "src/views/settings/search-match.ts")).href);
   const { matchesSettingsSearch, rankSettingsSearch, setSettingsSearchVocabulary } = mod;
 
   const nav = fs.readFileSync(path.join(ROOT, "src/views/settings/nav.tsx"), "utf8");
@@ -155,7 +163,7 @@ try {
   failed = (dead.length ? 1 : 0) + (broad.length ? 1 : 0) + (misranked.length ? 1 : 0);
   console.log("\n" + (failed ? failed + " check(s) failing" : "all checks clean"));
 } finally {
-  await server.close();
+  if (server) await server.close();
 }
 
 process.exit(failed ? 1 : 0);
