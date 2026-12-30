@@ -97,7 +97,7 @@ export function namedImdbId(meta: Meta): string | null {
 }
 
 /** Cinemeta lists no adult titles, so it does not get their names. */
-function isAdultTitle(meta: Meta, addons: readonly Addon[]): boolean {
+export function isAdultTitle(meta: Meta, addons: readonly Addon[]): boolean {
   return meta.adult === true || addons.some((a) => isAdultInstallation(a) && listed(a, meta));
 }
 
@@ -111,16 +111,17 @@ export function titleLookupNeeded(
   return needsImdbId(meta, addons, episode);
 }
 
-/** The IMDb id that a title's source list needs but its search can start without. */
+/** The IMDb id that a title's source list needs but its search can start without; a guess is told apart. */
 export function imdbIdFoundByTitle(
   meta: Meta,
   addons: readonly Addon[] | null,
   imdbId: string | null,
   episode?: PlayEpisode,
+  isGuess = false,
 ): string | undefined {
   if (!imdbId || !addons) return undefined;
   const counts = meta.id.startsWith("tmdb:") || needsImdbId(meta, addons, episode);
-  return counts ? imdbId : undefined;
+  return counts ? `${imdbId}${isGuess ? "?" : ""}` : undefined;
 }
 
 /** The year a title came out: a range such as 2017-2020 counts by its first year. */
@@ -137,21 +138,21 @@ const nameKey = (name: string): string => name.normalize("NFC").trim().toLowerCa
 
 const YEAR_IN_NAME = /\(((?:18|19|20)\d{2})\)/;
 
+// Only these marks are accents. Others, as in Hindi or Japanese, make another letter, as do those of Cyrillic but for \u0451.
+const ACCENTS =
+  /(?![\u0306\u0308])[\u0300-\u036f]|(?<!\p{Script=Cyrillic})[\u0306\u0308]|(?<=[\u0415\u0435])\u0308/gu;
+
 /** A name without what catalogs write differently: accents, punctuation, "&" and a year behind it. */
 function looseKeys(name: string): string[] {
-  // Only these marks are accents. Others, as in Hindi or Japanese, make another letter.
-  const plain = name
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .normalize("NFC");
+  const plain = name.normalize("NFKD").replace(ACCENTS, "").normalize("NFC");
   const bare = plain
     .toLowerCase()
     .replace(YEAR_IN_NAME, " ")
     .replace(/&/g, " and ")
     .replace(/['\u2018\u2019]/g, "");
   const words = (text: string) => text.replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
-  // A dot or a hyphen is left out as often as it is replaced by a space.
-  return [words(bare) || nameKey(name), words(bare.replace(/[.\u2010\u2011-]/g, ""))];
+  // A sign is left out as often as it is replaced by a space.
+  return [words(bare) || nameKey(name), words(bare.replace(/[^\p{L}\p{M}\p{N}\s]+/gu, ""))];
 }
 
 /** The letters and signs of a name, accents apart, without spaces and the year behind it. */

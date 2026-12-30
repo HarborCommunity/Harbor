@@ -6,6 +6,7 @@ import { externalToKitsu, kitsuToImdb } from "@/lib/providers/anime-mapping";
 import { tmdbImdbId } from "@/lib/providers/tmdb";
 import {
   findImdbByTitle,
+  isAdultTitle,
   namedImdbId,
   needsImdbId,
   releaseOf,
@@ -25,7 +26,7 @@ const UNRESOLVED: ResolvedImdb = { id: null, verified: false, settled: false, pe
 const NOT_FOUND: ResolvedImdb = { id: null, verified: false, settled: true, pending: false };
 const SEARCHING: ResolvedImdb = { id: null, verified: false, settled: false, pending: true };
 
-/** Only a view that passes `addons` has an addon's title looked up by name. */
+/** Only a view that passes `addons` has a title looked up by name. */
 export function useImdbId(
   meta: Meta,
   tmdbKey: string | undefined,
@@ -52,6 +53,9 @@ export function useImdbId(
       cancelled = true;
     };
   }, [titleKey, meta.type, meta.name, release]);
+  // Only the addons tell whether the one that listed the title is an adult one.
+  const waitsForAddons = addons === null && !!meta.addonOrigin;
+  const keepsName = addons === undefined || isAdultTitle(meta, addons ?? []);
   // Such a title can open from a link, with its name still on the way.
   const isNameless = meta.id.startsWith("tmdb:") && !String(meta.name ?? "").trim();
   useEffect(() => {
@@ -116,20 +120,30 @@ export function useImdbId(
         set({ id: named, verified: true });
         return;
       }
+      if (waitsForAddons) return;
       const type = narrowMediaType(meta.type);
       const loose = meta.id.startsWith("tmdb:");
-      // Cinemeta lists no adult titles, so it does not get their names.
-      if (meta.adult === true || (!loose && !cinemetaEnabled())) {
+      if (keepsName || (!loose && !cinemetaEnabled())) {
         set(NOT_FOUND);
         return;
       }
-      const id = await findImdbByTitle(type, meta.name, meta.releaseInfo, loose);
+      const id = await findImdbByTitle(type, meta.name, releaseOf(meta), loose);
       set(id ? { id, verified: false } : NOT_FOUND);
     })();
     return () => {
       cancelled = true;
     };
-  }, [meta.id, meta.type, meta.addonOrigin?.id, tmdbKey, enabled, requestKey, isNameless]);
+  }, [
+    meta.id,
+    meta.type,
+    meta.addonOrigin?.id,
+    tmdbKey,
+    enabled,
+    requestKey,
+    isNameless,
+    waitsForAddons,
+    keepsName,
+  ]);
   if (enabled && addons && needsImdbId(meta, addons, options?.episode)) {
     const id = namedImdbId(meta);
     if (id) return { id, verified: true, settled: true, pending: false };

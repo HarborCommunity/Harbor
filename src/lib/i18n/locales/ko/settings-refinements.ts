@@ -174,7 +174,7 @@ const settingsRefinements: Record<string, string> = {
   "Choose your home layout, previews, and language for titles.":
     "홈 레이아웃, 미리보기, 제목 언어를 선택하세요.",
   "Cinemeta supplies titles and descriptions. Harbor also looks up titles there that only an addon knows, so that other addons can find sources for them. Turn it off when an installed metadata addon supplies titles and descriptions instead.":
-    "Cinemeta가 제목과 설명을 제공합니다. Harbor는 한 애드온만 아는 작품도 여기에서 찾아 다른 애드온이 소스를 찾을 수 있게 합니다. 설치한 메타데이터 애드온이 제목과 설명을 대신 제공한다면 끄세요.",
+    "Cinemeta가 제목과 설명을 제공합니다. Harbor는 애드온만 아는 작품도 여기에서 찾아 다른 애드온이 소스를 찾을 수 있게 합니다. 설치한 메타데이터 애드온이 제목과 설명을 대신 제공한다면 끄세요.",
   "Claim your @handle, share your themes, and make a profile of your own.":
     "@사용자명을 등록하고 테마를 공유하며 나만의 프로필을 만드세요.",
   "Clear code": "코드 지우기",

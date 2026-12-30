@@ -177,7 +177,7 @@ const settingsRefinements: Record<string, string> = {
   "Choose your home layout, previews, and language for titles.":
     "Ana sayfa düzeninizi, önizlemeleri ve yapım adlarının dilini seçin.",
   "Cinemeta supplies titles and descriptions. Harbor also looks up titles there that only an addon knows, so that other addons can find sources for them. Turn it off when an installed metadata addon supplies titles and descriptions instead.":
-    "Cinemeta, yapım adlarını ve açıklamaları sağlar. Harbor, yalnızca tek bir eklentinin tanıdığı yapımları da orada arar; böylece diğer eklentiler onlar için kaynak bulabilir. Adları ve açıklamaları yüklü bir meta veri eklentisi sağlıyorsa kapatın.",
+    "Cinemeta, yapım adlarını ve açıklamaları sağlar. Harbor, yalnızca eklentilerin tanıdığı yapımları da orada arar; böylece diğer eklentiler onlar için kaynak bulabilir. Adları ve açıklamaları yüklü bir meta veri eklentisi sağlıyorsa kapatın.",
   "Claim your @handle, share your themes, and make a profile of your own.":
     "@kullanıcı adınızı alın, temalarınızı paylaşın ve kendinize özel bir profil oluşturun.",
   "Clear code": "Kodu temizle",

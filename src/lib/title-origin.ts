@@ -2,24 +2,26 @@ import { isAddonNativeMeta, persistableAddonOrigin, type AddonOrigin, type Meta 
 import { localCwEntryMerged } from "./local-cw";
 import { namedImdbId, releaseOf } from "./streams/title-imdb-lookup";
 
-/** What tells an addon's title from others of its name. */
+/** What tells a title that is found by its name from others of that name. */
 export type TitleOrigin = {
-  addonOrigin: AddonOrigin;
+  addonOrigin?: AddonOrigin;
   releaseInfo?: string;
   imdb_id?: string;
   adult?: boolean;
 };
 
-/** What Continue Watching keeps of an addon's title, without the address of the addon. */
+/** What Continue Watching keeps of such a title, without the address of its addon. */
 export function originOf(meta: Meta): TitleOrigin | undefined {
-  const addonOrigin = isAddonNativeMeta(meta) && persistableAddonOrigin(meta.addonOrigin);
-  if (!addonOrigin) return undefined;
-  return {
-    addonOrigin,
+  const known = {
     releaseInfo: releaseOf(meta),
     imdb_id: namedImdbId(meta) ?? undefined,
     adult: meta.adult,
   };
+  if (meta.id.startsWith("tmdb:")) {
+    return Object.values(known).some((value) => value != null) ? known : undefined;
+  }
+  const addonOrigin = isAddonNativeMeta(meta) && persistableAddonOrigin(meta.addonOrigin);
+  return addonOrigin ? { addonOrigin, ...known } : undefined;
 }
 
 /** A card or a download only has a title's id and name; the rest is as it was when it was played. */

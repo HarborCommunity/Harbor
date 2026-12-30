@@ -177,7 +177,7 @@ const settingsRefinements: Record<string, string> = {
   "Choose your home layout, previews, and language for titles.":
     "Выберите макет главной страницы, предпросмотры и язык названий.",
   "Cinemeta supplies titles and descriptions. Harbor also looks up titles there that only an addon knows, so that other addons can find sources for them. Turn it off when an installed metadata addon supplies titles and descriptions instead.":
-    "Cinemeta предоставляет названия и описания. Harbor также ищет там произведения, которые знает только одно дополнение, чтобы другие дополнения могли найти для них источники. Отключите его, если названия и описания предоставляет установленное дополнение метаданных.",
+    "Cinemeta предоставляет названия и описания. Harbor также ищет там произведения, которые знают только дополнения, чтобы другие дополнения могли найти для них источники. Отключите его, если названия и описания предоставляет установленное дополнение метаданных.",
   "Claim your @handle, share your themes, and make a profile of your own.":
     "Выберите свой @псевдоним, делитесь темами и создайте собственный профиль.",
   "Clear code": "Очистить код",

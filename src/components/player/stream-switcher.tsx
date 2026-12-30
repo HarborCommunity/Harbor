@@ -442,7 +442,7 @@ export function StreamSwitcher({
     return (
       <KidsStreamSwitcher
         list={list}
-        foundByName={foundByName}
+        meta={meta}
         onPick={onPick}
         onClose={onClose}
         resolvingKey={resolvingKey}

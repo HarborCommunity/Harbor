@@ -104,7 +104,7 @@ export function usePipelineResult({
   useEffect(() => {
     if (!streamIds || addons === null) return;
     const ac = new AbortController();
-    const foundImdbId = imdbIdFoundByTitle(meta, addons, imdbId, episode);
+    const foundImdbId = imdbIdFoundByTitle(meta, addons, imdbId, episode, imdbIdVerified === false);
     const cached = getPickerCache(meta, episode, configHash, foundImdbId);
     if (cached && cached.complete) {
       setResult({ ...cached.result, raw: { addon: [], library: [] } });

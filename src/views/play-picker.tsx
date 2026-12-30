@@ -156,6 +156,7 @@ type PerEpisodeStatus =
   | { code: "checked"; done: number; total: number }
   | { code: "already-downloading" }
   | { code: "no-source" }
+  | { code: "held-back" }
   | { code: "queued"; queued: number; total: number }
   | { code: "failed" };
 
@@ -1417,7 +1418,7 @@ export function PlayPicker({
       if (batch.total === 0) {
         setPerEpisodeStatus({ code: "already-downloading" });
       } else if (batch.queued === 0) {
-        setPerEpisodeStatus({ code: "no-source" });
+        setPerEpisodeStatus({ code: batch.heldBack ? "held-back" : "no-source" });
       } else {
         setPerEpisodeStatus({ code: "queued", queued: batch.queued, total: batch.total });
       }
@@ -2074,6 +2075,8 @@ function SeasonPackEmptyState({
         return t("These episodes are already downloading.");
       case "no-source":
         return t("No source was found for any of these episodes. Try refreshing or another addon.");
+      case "held-back":
+        return t("Sources were found, but none that Harbor downloads without asking.");
       case "queued":
         return t("Queued {queued} of {total} episodes.", {
           queued: queueStatus.queued,

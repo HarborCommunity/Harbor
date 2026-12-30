@@ -263,6 +263,7 @@ test("the automatic download takes a title's own stream first and none found by 
 test("casting swaps a title's own stream for no stream of its looked-up id", async () => {
   const swapped = async (rows: Row[], playing: object = {}, title: object = {}) => {
     const resolve = hookHarness("src/views/player/cast-resolve.ts", "resolveCompatibleCastUrl", {
+      "@/lib/streams/stand-ins": standIns,
       "@/lib/streams/selection": { selectionContextForMetaType: () => undefined },
       "@/lib/cast/device-caps": {
         checkStreamCompat: () => ({ ok: false, reasons: [] }),

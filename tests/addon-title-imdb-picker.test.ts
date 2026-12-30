@@ -92,7 +92,9 @@ function imdbHook(byTmdb: string | null = null) {
     asked,
     render: (
       meta: Meta,
-      options?: { addons?: Addon[] | null; enabled?: boolean; episode?: PlayEpisode },
+      options: { addons?: Addon[] | null; enabled?: boolean; episode?: PlayEpisode } = {
+        addons: [imdbStreams],
+      },
     ) => h.render(meta, byTmdb ? "key" : undefined, options),
     answer: async (id: string | null, which = 0) => {
       open.splice(which, 1)[0]?.(id);
@@ -196,7 +198,7 @@ test("an episode with streams of its own needs no IMDb id that its addon names",
 
 test("a view that names no addons or is switched off searches for nothing", () => {
   const h = imdbHook();
-  assert.equal(h.render(rings).pending, false);
+  assert.equal(h.render(rings, {}).pending, false);
   assert.equal(h.render(rings, { addons: [imdbStreams], enabled: false }).pending, false);
   assert.deepEqual(h.asked, []);
 });
@@ -694,11 +696,12 @@ async function searches(
   meta = rings,
   episode?: PlayEpisode,
   early: Record<string, unknown>[] = [],
+  verified: boolean[] = [],
 ) {
   pickerCache.clearPickerCache();
   const ran: Array<string | null> = [];
   const found = { picker: { all: [{}] }, rejected: [], debridErrors: [], raw: { addon: [] } };
-  for (const imdbId of imdbIds) {
+  for (const [i, imdbId] of imdbIds.entries()) {
     const h = hookHarness("src/views/play-picker/use-pipeline-result.ts", "usePipelineResult", {
       "@/lib/debrid/registry": { debridAccounts: () => [] },
       "@/lib/picker-cache": pickerCache,
@@ -722,6 +725,7 @@ async function searches(
       meta,
       episode,
       imdbId,
+      imdbIdVerified: verified[i],
       lookingUp: imdbId === null,
       streamIds: [meta.id],
       addons,
@@ -1418,6 +1422,10 @@ test("a stored list is enough for a title that Cinemeta was just found not to kn
     assert.deepEqual(await title.show(true), []);
     assert.deepEqual(asked, [["series", RINGS, "2022"]]);
     await title.show(false);
+    const dated = { ...rings, releaseInfo: "Ended", released: "2022-09-01" };
+    await title.show(true, { meta: dated });
+    assert.deepEqual(asked.at(-1), ["series", RINGS, "2022-09-01"]);
+    await title.show(false);
     isUnknown = false;
     assert.deepEqual(await title.show(true), [ownRequest], "the lookup may find it this time");
     await title.show(false);
@@ -1630,4 +1638,74 @@ test("a title that is left stops what was asked early, another one starts its ow
   } finally {
     title.close();
   }
+});
+
+test("the name of a title from an adult addon is not searched for although Harbor knows its id", async () => {
+  const listing = {
+    manifest: {
+      id: "mx-streams",
+      name: "MX",
+      resources: ["catalog"],
+      behaviorHints: { adult: true },
+    },
+    transportUrl: "https://mx.example/manifest.json",
+  } as unknown as Addon;
+  const film: Meta = { ...rings, id: "tmdb:movie:5", type: "movie", name: "Dune" };
+  const h = imdbHook();
+  assert.equal(h.render(film, { addons: null }).settled, false);
+  await flushPromises();
+  assert.deepEqual(h.asked, [], "it waits until it knows the addons");
+  h.render(film, { addons: [imdbStreams, listing] });
+  await flushPromises();
+  assert.deepEqual(h.asked, []);
+  assert.equal(h.render(film, { addons: [imdbStreams, listing] }).settled, true);
+  const other = imdbHook();
+  other.render(film, { addons: null });
+  other.render(film, { addons: [imdbStreams] });
+  await flushPromises();
+  assert.equal(other.asked.length, 1);
+  const known = imdbHook();
+  known.render({ ...film, addonOrigin: undefined }, { addons: null });
+  await flushPromises();
+  assert.equal(known.asked.length, 1, "without an addon there is nothing to wait for");
+});
+
+test("the name of an adult title is not searched for, also before the addons are known", async () => {
+  const film: Meta = { id: "tmdb:movie:1", type: "movie", name: "Dune", adult: true };
+  for (const addons of [null, [imdbStreams]]) {
+    const h = imdbHook();
+    h.render(film, { addons });
+    await flushPromises();
+    assert.deepEqual(h.asked, []);
+  }
+});
+
+test("a view without addons has no use for a guess, so it searches for no name", async () => {
+  const film: Meta = { id: "tmdb:movie:1", type: "movie", name: "Dune", releaseInfo: "2021" };
+  const h = imdbHook();
+  h.render(film, {});
+  await flushPromises();
+  assert.deepEqual([h.asked, h.render(film, {}).settled], [[], true]);
+});
+
+test("a title Harbor knows is searched with the year of its date as well", async () => {
+  const h = imdbHook();
+  h.render({ id: "tmdb:movie:1", type: "movie", name: "Dune", released: "2021-10-22" });
+  await flushPromises();
+  assert.deepEqual(h.asked, [["movie", "Dune", "2021-10-22", true]]);
+});
+
+test("a source list is renewed when its title's IMDb id is a guess no more, or one again", async () => {
+  const show: Meta = { id: "tmdb:tv:84773", type: "series", name: RINGS };
+  const id = "tt7631058";
+  const opened = [id, id, id, id];
+  const ran = await searches(
+    [imdbStreams],
+    opened,
+    show,
+    undefined,
+    [],
+    [false, false, true, false],
+  );
+  assert.deepEqual(ran, [id, id, id]);
 });

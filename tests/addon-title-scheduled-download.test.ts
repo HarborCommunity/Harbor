@@ -39,8 +39,16 @@ const stream = (url: string, score: number, imdbByTitle?: boolean) => ({
 /** What the scheduled download asks for and takes, with a name lookup that answers `found`. */
 async function download(
   meta: Meta,
-  over: { imdbId?: string; addons?: Addon[]; streams?: object[]; found?: string | null } = {},
+  over: {
+    imdbId?: string;
+    addons?: Addon[];
+    streams?: object[];
+    found?: string | null | Promise<string | null>;
+    allowP2p?: boolean;
+    signal?: AbortSignal;
+  } = {},
 ) {
+  let heldBack = false;
   const lookups: unknown[][] = [];
   const asked: Record<string, unknown> = {};
   const h = hookHarness("src/lib/auto-download/resolve.ts", "resolveBestDownload", {
@@ -70,15 +78,17 @@ async function download(
     "./context": { readSettings: () => ({}) },
   });
   const hit = await h.render(meta, episode, {
-    allowP2p: false,
+    allowP2p: over.allowP2p ?? false,
     maxHeight: null,
     imdbId: over.imdbId ?? null,
     debrids: [{ slug: "rd" }],
     addons: over.addons ?? [imdbStreams],
-    signal: new AbortController().signal,
+    signal: over.signal ?? new AbortController().signal,
+    onHeldBack: () => (heldBack = true),
   });
   const { imdbId, imdbIdVerified, streamIds } = asked;
-  return { lookups, asked: [imdbId, imdbIdVerified, streamIds], took: hit?.url ?? null };
+  const took = hit?.url ?? null;
+  return { lookups, asked: [imdbId, imdbIdVerified, streamIds], took, heldBack };
 }
 
 test("a scheduled download finds an addon's title by its name as the source list does", async () => {
@@ -112,3 +122,41 @@ test("a scheduled download prefers the title's own streams and takes none known 
   assert.equal((await download(undated, { streams })).took, "own");
   assert.equal((await download({ ...undated, imdb_id: "tt5" })).took, "found");
 });
+
+test("a scheduled download takes nothing that the name led to beside a stream of the title's own", async () => {
+  const found = stream("found", 9, true);
+  const link = { ...stream("own", 1), cached: {} };
+  const beside = await download(show, { streams: [found, link] });
+  assert.deepEqual([beside.took, beside.heldBack], [null, true], "a link cannot be downloaded");
+  const torrent = { ...link, infoHash: "a" };
+  const both = await download(show, { streams: [found, torrent], allowP2p: true });
+  assert.equal(both.took, "own", "although debrid has the other one");
+});
+
+test("a scheduled download tells sources it leaves alone from none at all", async () => {
+  const undated = { ...show, releaseInfo: undefined };
+  assert.equal((await download(undated)).heldBack, true);
+  assert.equal((await download(undated, { streams: [] })).heldBack, false);
+  assert.equal((await download(show)).heldBack, false);
+});
+
+test("a scheduled download goes by the year of the release date when nothing else names one", async () => {
+  const released = "2022-03-01T00:00:00.000Z";
+  const { lookups, took } = await download({ ...show, releaseInfo: "Ended", released });
+  assert.deepEqual([lookups, took], [[["series", "Show", released]], "found"]);
+});
+
+test(
+  "a download that is stopped does not wait for the lookup of its title",
+  { timeout: 5_000 },
+  async () => {
+    const stop = new AbortController();
+    const found = new Promise<null>(() => {});
+    const running = download(show, { found, signal: stop.signal });
+    await new Promise((next) => setImmediate(next));
+    stop.abort();
+    assert.equal((await running).took, null);
+    const late = await download(show, { found, signal: stop.signal });
+    assert.deepEqual([late.took, late.lookups], [null, []]);
+  },
+);

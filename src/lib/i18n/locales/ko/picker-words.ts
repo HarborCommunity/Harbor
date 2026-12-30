@@ -54,6 +54,8 @@ const pickerWords: Record<string, string> = {
   "Theater Capture": "극장 촬영본",
   "Show {language} only": "{language}만 보기",
   "{language} only · +{n}": "{language}만 · +{n}",
+  "Sources were found, but none that Harbor downloads without asking.":
+    "소스를 찾았지만 Harbor가 묻지 않고 다운로드하는 소스는 없습니다.",
   "Sources were found for the next episode, but none that Harbor downloads without asking.":
     "다음 에피소드의 소스를 찾았지만 Harbor가 묻지 않고 다운로드하는 소스는 없습니다.",
   "Found by its name, so what is on your home server may be another title.":

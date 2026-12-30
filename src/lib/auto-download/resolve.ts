@@ -7,7 +7,7 @@ import type { EpisodeHint } from "@/lib/streams/episode-file";
 import { runPipeline } from "@/lib/streams/pipeline";
 import { resolveStream } from "@/lib/streams/resolve";
 import { buildStreamIdsWithIdentity } from "@/lib/streams/anime-identity";
-import { ownStreamsFirst } from "@/lib/streams/stand-ins";
+import { ownStreamsOrStandIns } from "@/lib/streams/stand-ins";
 import {
   findImdbByTitle,
   namedImdbId,
@@ -29,6 +29,8 @@ export type ResolveOptions = {
   debrids: DebridStore[];
   addons: Addon[];
   signal: AbortSignal;
+  /** Told when there were sources that nobody but the person should choose. */
+  onHeldBack?: () => void;
 };
 
 const HEIGHT: Record<Resolution, number> = {
@@ -74,8 +76,11 @@ async function imdbIdFor(meta: Meta, episode: PlayEpisode | undefined, opts: Res
   const named = needsImdbId(meta, opts.addons, episode) ? namedImdbId(meta) : null;
   if (named) return { id: named, verified: true };
   if (!titleLookupNeeded(meta, opts.addons, episode)) return { id: null, verified: false };
-  const id = await findImdbByTitle(narrowMediaType(meta.type), meta.name, releaseOf(meta));
-  return { id, verified: false };
+  const stopped = new Promise<null>((resolve) =>
+    opts.signal.addEventListener("abort", () => resolve(null), { once: true }),
+  );
+  const search = findImdbByTitle(narrowMediaType(meta.type), meta.name, releaseOf(meta));
+  return { id: await Promise.race([search, stopped]), verified: false };
 }
 
 export async function resolveBestDownload(
@@ -83,7 +88,9 @@ export async function resolveBestDownload(
   episode: PlayEpisode | undefined,
   opts: ResolveOptions,
 ): Promise<DownloadPick | null> {
+  if (opts.signal.aborted) return null;
   const { id: imdbId, verified: imdbIdVerified } = await imdbIdFor(meta, episode, opts);
+  if (opts.signal.aborted) return null;
   const streamIds = await buildStreamIdsWithIdentity(
     meta.id,
     episode,
@@ -110,10 +117,12 @@ export async function resolveBestDownload(
   const result = await runPipeline(input, opts.signal);
   if (opts.signal.aborted) return null;
   const hint: EpisodeHint = { season: episode?.season ?? null, episode: episode?.episode ?? null };
-  const fitting = result.picker.all
-    .filter((s) => passesMaxHeight(s, opts.maxHeight) && !isStub(s))
+  const streams = result.picker.all.filter((s) => !isStub(s));
+  const allowed = ownStreamsOrStandIns(streams, onlyNameKnown(meta));
+  if (allowed.length < streams.length) opts.onHeldBack?.();
+  const candidates = allowed
+    .filter((s) => passesMaxHeight(s, opts.maxHeight))
     .sort((a, b) => b.score - a.score);
-  const candidates = ownStreamsFirst(fitting, onlyNameKnown(meta));
 
   const cached = candidates.filter((s) => isCached(s, opts.debrids)).slice(0, MAX_CACHED_TRIES);
   for (const pick of cached) {

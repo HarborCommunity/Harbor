@@ -441,7 +441,26 @@ const foundResult = {
 /** What the picker shows and what it hands to the real choice of what starts by itself. */
 function pickerOver(shown: object, imdb: object) {
   let choice: { titleUnsure?: boolean } = {};
-  const h = view("src/views/play-picker.tsx", "PlayPicker", {
+  const h = pickerView(shown, imdb, {
+    "./play-picker/use-auto-candidates": {
+      useAutoCandidates: (args: typeof choice) => ((choice = args), []),
+    },
+    ...listHooks({
+      "use-pipeline-result": {
+        usePipelineResult: () => ({ result: foundResult, pipelineDone: true, addonQuorum: {} }),
+      },
+    }),
+  });
+  const tree = h.render({ meta: shown, episode });
+  const note = find(tree, "FoundByNameNote");
+  assert.notEqual(note?.props.ofCopies, true);
+  return { unsure: choice.titleUnsure, note: note !== undefined };
+}
+
+/** The picker over a finished search that found nothing, unless told otherwise. */
+function pickerView(shown: object, imdb: object, known: Record<string, unknown>) {
+  const nothing = { ...foundResult, picker: { all: [], primary: null, byTier: {} } };
+  return view("src/views/play-picker.tsx", "PlayPicker", {
     "@/lib/view": { useScrollMemory() {}, useView: () => ({}) },
     "@/lib/together/provider": {
       useTogether: () => ({ snapshot: {}, wasInvitedTo: () => false }),
@@ -457,9 +476,7 @@ function pickerOver(shown: object, imdb: object) {
       usePickHandler: () => ({ queuedDownloadKeys: new Set() }),
     },
     "./play-picker/use-silent-addons": { useSilentAddons: () => [] },
-    "./play-picker/use-auto-candidates": {
-      useAutoCandidates: (args: typeof choice) => ((choice = args), []),
-    },
+    "./play-picker/use-auto-candidates": { useAutoCandidates: () => [] },
     "./play-picker/use-auto-fire": { useAutoFire: () => ({}) },
     "./play-picker/found-by-name-note": { FoundByNameNote: "FoundByNameNote" },
     ...listHooks({
@@ -467,14 +484,11 @@ function pickerOver(shown: object, imdb: object) {
       "use-imdb-id": { useImdbId: () => imdb },
       "use-stream-ids": { useStreamIds: () => ["mx:507:show:1:2", "tt9:1:2"] },
       "use-pipeline-result": {
-        usePipelineResult: () => ({ result: foundResult, pipelineDone: true, addonQuorum: {} }),
+        usePipelineResult: () => ({ result: nothing, pipelineDone: true, addonQuorum: {} }),
       },
     }),
+    ...known,
   });
-  const tree = h.render({ meta: shown, episode });
-  const note = find(tree, "FoundByNameNote");
-  assert.notEqual(note?.props.ofCopies, true);
-  return { unsure: choice.titleUnsure, note: note !== undefined };
 }
 
 test("the picker says that a title was found by its name and starts none known by it alone", () => {
@@ -535,7 +549,10 @@ test("the player's source list says that a title was found by its name", () => {
     });
     const props = { open: true, meta: shown, episode, debridSlugs: [], imdbId: "tt9" };
     const tree = h.render({ ...props, imdbIdGuessed });
-    if (kid) return find(tree, "KidsStreamSwitcher")?.props.foundByName;
+    if (kid) {
+      const { list, meta: title } = find(tree, "KidsStreamSwitcher")!.props;
+      return [title, list];
+    }
     return find(tree, "FoundByNameNote") !== undefined;
   };
   assert.equal(noted(dated, foundStream), true);
@@ -544,10 +561,7 @@ test("the player's source list says that a title was found by its name", () => {
   const byTmdb = { ...meta, id: "tmdb:tv:7" };
   assert.equal(noted(byTmdb, foundStream), true);
   assert.equal(noted(byTmdb, own), false);
-  assert.deepEqual(
-    [noted(dated, foundStream, false, true), noted(dated, own, false, true)],
-    [true, false],
-  );
+  assert.deepEqual(noted(dated, foundStream, false, true), [dated, [foundStream]]);
   told.length = 0;
   noted(byTmdb, own, true);
   noted(byTmdb, own, false);
@@ -560,7 +574,7 @@ test("a child is told as well that the videos were found by the name of the titl
     if (Array.isArray(node)) return node.flatMap(words);
     return node?.props ? words(node.props.children) : [];
   };
-  const said = (foundByName: boolean, list: object[]) => {
+  const said = (title: object, list: object[]) => {
     const h = view(
       "src/components/player/stream-switcher/kids-switcher.tsx",
       "KidsStreamSwitcher",
@@ -569,9 +583,12 @@ test("a child is told as well that the videos were found by the name of the titl
         "@/lib/streams/title-imdb-lookup": titleLookup,
       },
     );
-    return words(h.render({ foundByName, list })).includes(titleLookup.FOUND_BY_NAME);
+    return words(h.render({ meta: title, list })).includes(titleLookup.FOUND_BY_NAME);
   };
-  assert.deepEqual([said(true, [foundStream]), said(false, [foundStream])], [true, false]);
+  const own = { ...foundStream, imdbByTitle: undefined };
+  assert.equal(said(dated, [own, foundStream]), true);
+  assert.equal(said({ ...dated, imdb_id: "tt9" }, [foundStream]), false);
+  assert.equal(said(dated, [...Array(6).fill(own), foundStream]), false, "it lists only six");
 });
 
 test("Big Picture knows that a title was found by its name and whether by that alone", () => {
@@ -1063,8 +1080,8 @@ test("a source list prepared by Voyage is marked with the id the title was found
   assert.deepEqual(
     stored.map((args) => [args[4], args[6]]),
     [
-      [false, "tt9"],
-      [true, "tt9"],
+      [false, "tt9?"],
+      [true, "tt9?"],
     ],
   );
 });
@@ -1127,6 +1144,13 @@ test("the stream switcher calls an IMDb id a guess only when the player knows it
   assert.deepEqual(await told({ imdbIdGuessed: true }), [false]);
   assert.deepEqual(await told({ imdbIdGuessed: false }), [undefined]);
   assert.deepEqual(await told({ imdbIdGuessed: false, imdbIdVerified: true }), [true]);
+});
+
+test("the stream switcher keeps the list of a guess apart, as the picker does", async () => {
+  const kept = async (imdbIdGuessed: boolean) =>
+    (await switcherSearches(["tt9"], listed, { imdbIdGuessed })).stored.at(-1);
+  assert.deepEqual(await kept(true), [true, "tt9?"]);
+  assert.deepEqual(await kept(false), [true, "tt9"]);
 });
 
 test("the stream switcher searches again once the title was found", async () => {
@@ -1376,4 +1400,33 @@ test("a home-server copy that is continued keeps its IMDb id marked as a guess",
     }),
   );
   assert.deepEqual(marks([await h.render().continuePlayback(src)]), [["tt9", false]]);
+});
+
+test("a season that is fetched one by one says when Harbor left its sources alone", async () => {
+  const says = async (heldBack: boolean) => {
+    const h = pickerView(dated, guess, {
+      "@/lib/download/season-download": {
+        downloadSeasonPerEpisode: async () => ({ total: 1, queued: 0, failed: 1, heldBack }),
+      },
+      "@/lib/download/season-pack": { downloadableSeasonPacks: () => [] },
+    });
+    const props = { meta: dated, intent: "download", seasonEpisodes: [episode] };
+    find(h.render(props), "SeasonPackEmptyState")!.props.onQueueEpisodes();
+    await flushPromises();
+    const { type, props: shown } = find(h.render(props), "SeasonPackEmptyState")!;
+    return JSON.stringify((type as (props: unknown) => unknown)(shown));
+  };
+  assert.match(await says(true), /none that Harbor downloads without asking/);
+  assert.match(await says(false), /No source was found for any of these episodes/);
+});
+
+test("the row of a scheduled download says in the person's language what went wrong", () => {
+  const h = view("src/views/downloads/auto-download-row.tsx", "AutoDownloadRow", {
+    "@/lib/i18n": { useT: () => (key: string) => `<${key}>` },
+    "@/components/poster": { usePosterChain: () => ({}) },
+  });
+  for (const grabbedCount of [0, 1]) {
+    const row = { id: "tt1", title: "Show", grabbedCount, lastError: "It failed", stop: {} };
+    assert.match(JSON.stringify(h.render({ series: row })), /<It failed>/);
+  }
 });

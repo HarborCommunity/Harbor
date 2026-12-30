@@ -385,6 +385,10 @@ test("a name matches in the other spellings that catalogs use", () => {
     ["Agents of SHIELD", "Agents of S.H.I.E.L.D."],
     ["Spider-Man: No Way Home", "Spiderman No Way Home"],
     ["Kill Bill: Vol. 1", "Kill Bill Vol.1"],
+    ["M*A*S*H", "MASH"],
+    ["Face/Off", "Faceoff"],
+    ["WALL\u00b7E", "WallE"],
+    ["\u0401\u043b\u043a\u0438", "\u0415\u043b\u043a\u0438"],
   ]) {
     const metas = [{ id: "tt1", name: listed, releaseInfo: "1999" }];
     assert.equal(pickImdbByTitle(metas, name, "1999"), "tt1", name);
@@ -399,6 +403,8 @@ test("names that differ in more than their spelling stay apart", () => {
     ["The Rapist", "Therapist"],
     ["Spider Man", "Spiderman"],
     ["\u304b\u304d", "\u304c\u304e"],
+    ["\u041c\u043e\u0439", "\u041c\u043e\u0438"],
+    ["\u0407\u0436\u0430", "\u0406\u0436\u0430"],
     ["\u0939\u093f\u0928\u093e", "\u0939\u0940\u0928\u093e"],
     ["???", "!!!"],
   ]) {

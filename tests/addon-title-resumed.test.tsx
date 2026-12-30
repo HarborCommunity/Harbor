@@ -5,7 +5,7 @@ import { act } from "./helpers/picker-dom.tsx";
 
 const { localCwEntry, saveLocalCw } = await import("@/lib/local-cw");
 const { originOf, withSavedOrigin } = await import("@/lib/title-origin");
-const { titleLookupNeeded } = await import("@/lib/streams/title-imdb-lookup");
+const { onlyNameKnown, titleLookupNeeded } = await import("@/lib/streams/title-imdb-lookup");
 const { useView } = await import("@/lib/view");
 
 const addonOrigin = { id: "mx", name: "MX" };
@@ -77,6 +77,8 @@ test("a resumed title is still known as an adult one, so its name is not searche
   };
   assert.equal(open(), true);
   assert.equal(open(true), false);
+  saveLocalCw({ ...resumed, id: shogun.id, name: "Shogun", origin: originOf(listed) });
+  assert.equal(withSavedOrigin({ ...shogun, adult: true }).adult, true, "the card may know it too");
 });
 
 test("the picker and the player open a resumed title as the one that was played", async (t) => {
@@ -95,4 +97,16 @@ test("the picker and the player open a resumed title as the one that was played"
   await act(() => view.openPlayer({ meta: shogun, url: "https://a.example/1.mkv", title: "" }));
   assert.equal(view.player?.meta.releaseInfo, "2024");
   assert.equal(view.player?.meta.addonOrigin?.id, "mx");
+});
+
+test("a resumed title with a TMDB id keeps its year, so more than its name is known", () => {
+  const known = { id: "tmdb:tv:126308", type: "series" as const, name: "Shogun" };
+  const origin = originOf({ ...known, releaseInfo: "2024", adult: false });
+  saveLocalCw({ ...resumed, id: known.id, name: "Shogun", origin });
+  const back = withSavedOrigin(known);
+  assert.equal(back.releaseInfo, "2024");
+  assert.equal(onlyNameKnown(back), false);
+  assert.equal(back.addonOrigin, undefined);
+  assert.equal(originOf(known), undefined, "there is nothing to keep");
+  assert.equal(originOf({ ...known, id: "tvdb:1", releaseInfo: "2024" }), undefined);
 });

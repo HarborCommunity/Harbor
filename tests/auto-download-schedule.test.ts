@@ -188,8 +188,16 @@ function runner(
       "./context": { gatherContext: async () => ({ settings: {} }), readAuthKey: () => null },
       "./episodes": episodes,
       "./resolve": {
-        resolveBestDownload: async (meta: { id: string }, ep: { episode: number }) =>
-          Date.now() >= (shows[meta.id].ready?.[ep.episode] ?? 0) ? { label: "", url: "" } : null,
+        resolveBestDownload: async (
+          meta: { id: string },
+          ep: { episode: number },
+          { onHeldBack }: { onHeldBack?: () => void },
+        ) => {
+          if (Date.now() >= (shows[meta.id].ready?.[ep.episode] ?? 0))
+            return { label: "", url: "" };
+          if (shows[meta.id].holdsBack) onHeldBack?.();
+          return null;
+        },
       },
       "./schedule": {
         MIN_GAP_MS,
@@ -367,5 +375,19 @@ test("after sleep the runner catches up on the first event, once there is a netw
   run.events.online();
   await flushPromises();
   assert.equal(run.checks.length, before + 1);
+  run.harness.unmount();
+});
+
+test("a check says whether it found nothing or left what it found alone", async (t) => {
+  const never = { videos: [video(1, NOW - HOUR)], ready: { 1: Infinity } };
+  const run = runner(t, [series({ id: "tt1" }), series({ id: "tt2" })], {
+    tt1: never,
+    tt2: { ...never, holdsBack: true },
+  });
+  await run.pass(HOUR);
+  assert.deepEqual(
+    run.list().map((s) => s.lastError),
+    ["No sources found", "Sources were found, but none that Harbor downloads without asking."],
+  );
   run.harness.unmount();
 });

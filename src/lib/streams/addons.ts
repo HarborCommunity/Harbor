@@ -181,8 +181,10 @@ export async function fetchAddonStreams(
     if (failures.some((f) => f.id === addonId)) return;
     failures.push({ id: addonId, name, code });
   };
-  const broughtBy = (id: string, streams: Stream[], addonPriority: number): Stream[] => {
-    const isFound = (req.imdbByTitle || req.imdbGuessed) && isImdbId(id);
+  const broughtBy = (id: string, streams: Stream[], addonPriority: number, isPlugin = false) => {
+    // A plugin searches by the title's own TMDB number when it has one, not by a guessed IMDb id.
+    const isGuess = req.imdbGuessed && !(isPlugin && req.ids.some((i) => i.startsWith("tmdb:")));
+    const isFound = (req.imdbByTitle || isGuess) && isImdbId(id);
     const mark = isFound ? { imdbByTitle: true } : undefined;
     return streams.map((s, idx) => ({ ...s, ...mark, addonPriority, addonReturnIdx: idx }));
   };
@@ -236,7 +238,7 @@ export async function fetchAddonStreams(
           prefetch !== false,
           (sharedSignal) => runPluginAddon(addon, req, pluginId, sharedSignal, timeoutMs),
           (streams) => streams.length > 0,
-        ).then((streams) => broughtBy(pluginId, streams, priority)),
+        ).then((streams) => broughtBy(pluginId, streams, priority, true)),
       });
       continue;
     }

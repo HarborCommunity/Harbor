@@ -12,6 +12,7 @@ import { useDebridClients } from "@/lib/debrid/registry";
 import { peekPickerCache } from "@/lib/picker-cache";
 import { registerStreamProxy } from "@/lib/stream-proxy";
 import { resolveStream } from "@/lib/streams/resolve";
+import { ownStreamsOrStandIns } from "@/lib/streams/stand-ins";
 import { onlyNameKnown } from "@/lib/streams/title-imdb-lookup";
 import type { ScoredStream } from "@/lib/streams/types";
 import type { PlayerSrc } from "@/lib/view";
@@ -109,11 +110,8 @@ export async function resolveCompatibleCastUrl(
   }
   const cached = peekPickerCache(src.meta, src.episode, animePreferImdbStreams);
   const candidates: ScoredStream[] = cached?.result.picker.all ?? [];
-  // Nobody chooses here, so a stream of the title's looked-up id only counts without any of its own.
-  const own = candidates.filter((s) => !s.imdbByTitle);
-  const isChosen = () => candidates.some((s) => plays(src, s));
-  const onlyOwn = own.length > 0 || (onlyNameKnown(src.meta) && !isChosen());
-  const alt = pickBestCompatStream(onlyOwn ? own : candidates, caps);
+  const isUnsure = onlyNameKnown(src.meta) && !candidates.some((s) => plays(src, s));
+  const alt = pickBestCompatStream(ownStreamsOrStandIns(candidates, isUnsure), caps);
   if (alt) {
     const ac = new AbortController();
     // The cast path does not pass a legacy episode hint to resolveStream yet;

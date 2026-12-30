@@ -161,8 +161,8 @@ function transport(empty = false) {
     prepared,
     keys,
     api,
-    async run(req, source = addon(), forced, prefetch) {
-      await api.fetchAddonStreams(
+    async run(req, source = addon(), forced, prefetch, whole = false) {
+      const found = await api.fetchAddonStreams(
         [source],
         req,
         new AbortController().signal,
@@ -173,6 +173,7 @@ function transport(empty = false) {
         forced,
         prefetch,
       );
+      if (whole) return found;
       return urls.map((url) => /\/stream\/[^/]+\/(.+)\.json$/.exec(url)[1]);
     },
   };
@@ -240,6 +241,24 @@ test("a plugin that was asked is not asked once more when its IMDb id turns out 
   for (const imdbGuessed of [false, true]) await asked.run({ ...request, imdbGuessed }, plugin);
   assert.equal(asked.keys.length, 2);
   assert.equal(asked.keys[0], asked.keys[1]);
+});
+
+test("a plugin is given the title's own TMDB number, so a guessed IMDb id brought it nothing", async () => {
+  const { request } = input({ id: "tmdb:tv:1", episode: { season: 1, episode: 1 } });
+  const plugin = { ...addon(), transportUrl: "harbor-plugin://fixture" };
+  const marks = async (more, source) => {
+    const streams = await transport().run(
+      { ...request, ...more },
+      source,
+      undefined,
+      undefined,
+      true,
+    );
+    return streams.map((s) => s.imdbByTitle);
+  };
+  assert.deepEqual(await marks({ imdbGuessed: true }, plugin), [undefined]);
+  assert.deepEqual(await marks({ imdbGuessed: true }, addon()), [true]);
+  assert.deepEqual(await marks({ imdbByTitle: true }, plugin), [true]);
 });
 
 test("all native anime schemes can prefer a verified movie ID", async () => {

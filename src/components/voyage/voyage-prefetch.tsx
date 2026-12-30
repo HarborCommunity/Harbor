@@ -60,7 +60,7 @@ export function VoyagePrefetch({ meta }: { meta: Meta }) {
     if (!streamIds || addons === null) return;
     const stamp = `${meta.id}|${configHash}`;
     if (startedRef.current === stamp) return;
-    const foundImdbId = imdbIdFoundByTitle(meta, addons, imdb.id);
+    const foundImdbId = imdbIdFoundByTitle(meta, addons, imdb.id, undefined, !imdb.verified);
     if (getPickerCache(meta, undefined, configHash, foundImdbId)?.complete) return;
     startedRef.current = stamp;
     const forever = new AbortController();
