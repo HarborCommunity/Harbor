@@ -12,7 +12,19 @@ function panel(t: TestContext, reply?: () => Promise<unknown>) {
   let author: string | null = "anna";
   let changed!: () => void;
   const requests: string[] = [];
+  let away = false;
+  const visibility = loadSource("src/lib/visibility.ts", {
+    react: {},
+    "./window-away": {
+      isWindowAway: () => away,
+      onWindowAwayChange(listener: () => void) {
+        window.addEventListener("away", listener);
+        return () => window.removeEventListener("away", listener);
+      },
+    },
+  });
   const store = loadSource("src/lib/social/party-invite-store.ts", {
+    "@/lib/visibility": visibility,
     react: { useSyncExternalStore: (_: unknown, snapshot: () => unknown) => snapshot() },
     "@/lib/theme-auth": {
       currentAuthor: () => author && { id: author },
@@ -60,6 +72,10 @@ function panel(t: TestContext, reply?: () => Promise<unknown>) {
       doc.hidden = value;
       doc.dispatchEvent(new Event("visibilitychange"));
     },
+    away(value: boolean) {
+      away = value;
+      window.dispatchEvent(new Event("away"));
+    },
     login(id: string | null) {
       author = id;
       changed();
@@ -99,6 +115,22 @@ test("only a visible, open invitation panel polls every 30 seconds", async (t) =
     ],
     [0, 1, 120, 0, 1, 0],
   );
+});
+
+test("minimizing with a visible WebView pauses polling until restore", async (t) => {
+  const p = panel(t);
+  p.open();
+  await flushPromises();
+  p.away(true);
+  p.login("ben");
+  assert.equal(await p.hour(), 1);
+  p.away(false);
+  p.hidden(false);
+  assert.deepEqual(p.requests, ["anna", "ben"]);
+  p.close();
+  p.away(true);
+  p.away(false);
+  assert.equal(await p.hour(), 2);
 });
 
 test("returning starts a fresh request even if the previous one is still pending", async (t) => {

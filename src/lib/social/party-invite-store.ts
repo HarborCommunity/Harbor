@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { currentAuthor, subscribeAuthor } from "@/lib/theme-auth";
 import { emitTogetherInvite } from "@/lib/together/invite";
+import { isPageVisible, onPageVisibleChange } from "@/lib/visibility";
 import {
   acceptPartyInvite,
   declinePartyInvite,
@@ -138,17 +139,17 @@ export function startPartyInvitePolling(): () => void {
     setState({ pending: [], recent: [], loading: false, error: null });
   };
   const syncVisibility = () => {
-    if (document.hidden) return pause();
+    if (!isPageVisible()) return pause();
     if (timer !== undefined) return;
     void refreshPartyInvites();
     timer = setInterval(() => void refreshPartyInvites(), POLL_MS);
   };
+  const unsubscribe = onPageVisibleChange(syncVisibility);
   stopPolling = () => {
-    document.removeEventListener("visibilitychange", syncVisibility);
+    unsubscribe();
     pause();
     stopPolling = null;
   };
-  document.addEventListener("visibilitychange", syncVisibility);
   syncVisibility();
   return stopPolling;
 }
@@ -163,5 +164,5 @@ subscribeAuthor(() => {
     setState({ authed: !!now, pending: [], recent: [], loading: false, error: null });
   }
   account = now;
-  if (now && (replaceRequest || (stopPolling && !document.hidden))) void refreshPartyInvites();
+  if (now && (stopPolling ? isPageVisible() : replaceRequest)) void refreshPartyInvites();
 });
