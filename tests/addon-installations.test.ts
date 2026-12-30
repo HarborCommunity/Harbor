@@ -30,7 +30,8 @@ async function catalog(
   adultsAllowed = false,
   late?: Addon[],
   leavesAtOnce = false,
-  inNuvio = false,
+  /** Nuvio is in use and holds these. */
+  inNuvio: Addon[] | null = null,
 ) {
   const page = new EventTarget();
   const recorded: string[] = [];
@@ -78,11 +79,8 @@ async function catalog(
         settings: { nuvioAddonMode: "separate", accountProvider: "stremio" },
       }),
     },
-    "@/lib/nuvio/nuvio-client": {
-      isNuvioSignedIn: () => false,
-      isNuvioProviderActive: () => inNuvio,
-    },
-    "@/lib/nuvio/nuvio-sync": { fetchNuvioAddons: async () => [] },
+    "@/lib/nuvio/nuvio-client": { isNuvioProviderActive: () => inNuvio !== null },
+    "@/lib/nuvio/nuvio-sync": { fetchNuvioAddons: async () => inNuvio },
   };
   const exports = {} as typeof import("../src/lib/addons-store/store.ts");
   const compiled = ts.transpileModule(
@@ -138,8 +136,13 @@ test("same manifest with different configurations remains individually removable
 
 test("a Stremio account that is not looked at is not noted as an empty one", async () => {
   const here = addon("https://here.invalid/manifest.json", "here");
-  const { recorded } = await catalog([], [here], false, undefined, false, true);
-  assert.deepEqual(recorded, []);
+  const theirs = addon("https://theirs.invalid/manifest.json", "theirs");
+  const result = await catalog([], [here], false, undefined, false, [theirs]);
+  assert.deepEqual(result.recorded, []);
+  assert.deepEqual(
+    result.installedAddons.map((a) => a.transportUrl),
+    [theirs.transportUrl],
+  );
 });
 
 test("the account's add-ons join the installed ones when they come late", async () => {

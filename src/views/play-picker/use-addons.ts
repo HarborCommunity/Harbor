@@ -51,9 +51,16 @@ type Known = {
   noStreamAddon: boolean;
   /** An account gave no list, or an addon no manifest: there may be more than Harbor could ask. */
   unreadAddons: boolean;
+  /** Nuvio is in use, but nobody can read its list before somebody signs in again. */
+  signInRanOut: boolean;
 };
 
-const NOTHING_KNOWN: Known = { addons: null, noStreamAddon: false, unreadAddons: false };
+const NOTHING_KNOWN: Known = {
+  addons: null,
+  noStreamAddon: false,
+  unreadAddons: false,
+  signInRanOut: false,
+};
 
 /**
  * An account keeps the manifest from the day of installing, so of two copies the newer one says what
@@ -159,12 +166,12 @@ export function useAddons(
           : [];
       const stremioAddons = filterEnabled(answer ?? []);
       const usesNuvio = isNuvio || nuvioAddonMode === "combined";
-      const asksNuvio = usesNuvio && isNuvioSignedIn();
-      const allNuvio = asksNuvio ? await fetchNuvioAddons().catch(() => []) : [];
+      const allNuvio = usesNuvio ? await fetchNuvioAddons().catch(() => []) : [];
       const nuvioAddons = filterEnabled(allNuvio);
-      // With an account but no sign-in, that ran out: nobody can read the list then.
-      const isUnreadable = usesNuvio && !asksNuvio && getNuvioAccountId() !== null;
-      const nuvioAnswer = asksNuvio ? answeredNuvioAddons() : isUnreadable ? null : [];
+      // With an account but no sign-in, that ran out. It may do so while the list is read.
+      const signInRanOut = usesNuvio && !isNuvioSignedIn() && getNuvioAccountId() !== null;
+      const asksNuvio = usesNuvio && isNuvioSignedIn();
+      const nuvioAnswer = asksNuvio ? answeredNuvioAddons() : signInRanOut ? null : [];
       const allInstalled = await fetchInstalledAddons().catch(() => []);
       const installed = filterEnabled(allInstalled);
       if (cancelled) return;
@@ -247,7 +254,7 @@ export function useAddons(
         const isSame =
           before.setup === setup && JSON.stringify(before.addons) === JSON.stringify(list);
         const addons = isSame ? before.addons : list;
-        return { owner, setup, addons, noStreamAddon, unreadAddons };
+        return { owner, setup, addons, noStreamAddon, unreadAddons, signInRanOut };
       });
     })();
     return () => {
@@ -256,6 +263,7 @@ export function useAddons(
   }, [setup, listTick]);
 
   // What is known of one account or person is not said of the next, nor are their addons asked.
-  const { addons, noStreamAddon, unreadAddons } = known.owner === owner ? known : NOTHING_KNOWN;
-  return { addons, noStreamAddon, unreadAddons, readAgain };
+  const { addons, noStreamAddon, unreadAddons, signInRanOut } =
+    known.owner === owner ? known : NOTHING_KNOWN;
+  return { addons, noStreamAddon, unreadAddons, signInRanOut, readAgain };
 }

@@ -12,9 +12,11 @@ const UNASKED = "No addon in use can find sources for this title.";
 const LIKELY = "Often it is one of these:";
 const BROWSE = "Browse addons";
 const WIDER = "Show everything anyway";
+const SIGN_IN = "Your Nuvio sign-in has expired. Sign in again in Settings.";
 const keys = new Set<string>();
 /** What the last text called the title. */
 let named = "";
+let mailed = "";
 const t = (key: string, vars?: { title?: string }) => {
   keys.add(key);
   named = vars?.title ?? named;
@@ -52,12 +54,16 @@ const load = (file: string, known: Record<string, unknown> = {}) =>
         visitFromBigPicture: (view: string) => left.push(view),
       },
       "@/lib/sfx": { SFX: { click() {}, close() {} } },
+      "@/lib/window": { openUrl: (url: string) => (mailed = decodeURIComponent(url)) },
       "./picker-utils": { groupRejections: () => [] },
       ...known,
     }),
   );
 
-const exhausted = load("play-picker/exhausted-words.ts");
+const exhausted = load("play-picker/exhausted-words.ts", {
+  "@/lib/providers/kitsu": await import("../src/lib/providers/kitsu.ts"),
+  "@/lib/streams/anime-identity-core": await import("../src/lib/streams/anime-identity-core.ts"),
+});
 const browse = load("play-picker/use-browse-addons.ts");
 const { NoSourcesConfiguredModal } = load("play-picker/no-sources-modal.tsx", {
   "./use-browse-addons": browse,
@@ -168,6 +174,7 @@ const ladder = (more: object = {}) => ({
   addonCount: 1,
   noStreamAddon: false,
   unreadAddons: false,
+  signInRanOut: false,
   allCount: 0,
   rawCount: 0,
   onBrowseAddons,
@@ -182,6 +189,7 @@ const outcome = (more: object = {}) => ({
   addonCount: 1,
   debridCount: 1,
   noStreamAddon: false,
+  signInRanOut: false,
   inCinemas: false,
   ...more,
 });
@@ -203,6 +211,7 @@ const states = [
   { noStreamAddon: true },
   { addonCount: 0 },
   { unread: true },
+  { unread: true, signInRanOut: true },
   { down: ["One"] },
   { rawCount: 2 },
   { rawCount: 2, inCinemas: true },
@@ -279,6 +288,48 @@ test("a picker that asks to try again in a moment has a button for it", async ()
     await read(PickerEmptyLadder, ladder({ ...more, onTryAgain: () => again++ }), "Try again");
     assert.equal(again, 1);
   }
+});
+
+test("whoever has to sign in to Nuvio again is told so, not to try again", async () => {
+  const ranOut = { signInRanOut: true };
+  const list = await read(PickerEmptyLadder, ladder({ ...ranOut, unreadAddons: true }));
+  const player = episodeSources({ result: NOTHING_CAME }, { ...ranOut, unreadAddons: true });
+  const episode = { season: 1, episode: 2 };
+  const all = [list, await read(player, { meta, episode })];
+  for (const [view, props] of popups({ ...ranOut, unread: true }))
+    all.push(await read(view, props));
+  assert.equal(all.length, 4);
+  for (const { said, buttons } of all) {
+    assert.ok(said.includes("Could not load sources") && said.includes(SIGN_IN), said);
+    assert.doesNotMatch(said, /cannot tell whether/);
+    assert.ok(!buttons.includes("Try again"), said);
+  }
+  for (const more of [{ down: ["One"] }, { silent: ["One"] }]) {
+    const { headline, words, helps } = exhausted.unansweredWords(t, {
+      down: [],
+      ...more,
+      ...ranOut,
+    });
+    assert.doesNotMatch(headline, /Could not load/);
+    assert.match(words, /cannot tell whether/);
+    assert.equal(helps, "again", "that one may answer");
+  }
+});
+
+test("the popup and its report name an anime episode as the anime counts it", async () => {
+  const reports = async (more: object) => {
+    const [[view, props]] = popups();
+    named = mailed = "";
+    await read(view, { ...props, ...more }, "Report a bug");
+    const [, reported] = /no working stream for (.+?)&/.exec(mailed) ?? [];
+    return [named, reported];
+  };
+  const episode = { season: 2, episode: 7 };
+  assert.deepEqual(await reports({ episode }), ["Dune S2E07", "Dune S2E07"]);
+  const counted = await reports({ episode, absoluteEpisode: 1071 });
+  assert.deepEqual(counted, ["Dune E1071", "Dune E1071"]);
+  const part = { season: 4, episode: 7, kitsuStreamId: "kitsu:46903:7" };
+  assert.deepEqual(await reports({ episode: part }), ["Dune S2E07", "Dune S2E07"]);
 });
 
 test("what follows a headline is a sentence of its own", () => {
@@ -555,8 +606,8 @@ test("the player finds a way past its filters, for the one episode", async () =>
     return { result: ALL_HIDDEN };
   });
   const filters = () => [last.strictMode, last.filterDisabled];
-  const open = (episode: number) =>
-    createElement(view, { meta, episode: { season: 1, episode } } as never);
+  const open = (episode: number, season = 1) =>
+    createElement(view, { meta, episode: { season, episode } } as never);
   await withDomPage(async (page) => {
     const wider = () =>
       [...page.document.querySelectorAll("button")].find((b) => b.textContent === WIDER);
@@ -565,6 +616,8 @@ test("the player finds a way past its filters, for the one episode", async () =>
     await page.act(() => wider()!.click());
     assert.deepEqual(filters(), [false, true]);
     assert.equal(wider() === undefined, true, "there is nothing wider");
+    await page.render(open(2, 2));
+    assert.deepEqual(filters(), [true, false], "the same number in another season");
     await page.render(open(3));
     assert.deepEqual(filters(), [true, false]);
     assert.equal(wider() === undefined, false);
@@ -573,6 +626,7 @@ test("the player finds a way past its filters, for the one episode", async () =>
 
 test("the player's switcher says why its search found nothing", async () => {
   let cached: object | null = null;
+  let isWidest = false;
   const says = async (found: object | null, refreshing = false, press = "Refresh sources") => {
     const asked: string[] = [];
     const { StreamSwitcher } = evaluateModule(
@@ -612,7 +666,7 @@ test("the player's switcher says why its search found nothing", async () => {
           useSwitcherRefresh: () => ({
             refreshing,
             refresh: () => asked.push("Refresh sources"),
-            showAll: () => asked.push(WIDER),
+            showAll: isWidest ? null : () => asked.push(WIDER),
             outcome: found,
           }),
         },
@@ -641,6 +695,8 @@ test("the player's switcher says why its search found nothing", async () => {
     assert.doesNotMatch(said, /No sources(?! found)/, "it is said once");
     if (words.includes("{title}")) assert.equal(named, "Dune S1E02");
   }
+  isWidest = true;
+  assert.match(await says(outcome({ rawCount: 3 })), /The filters dropped everything/);
   const source = { cached: {}, inLibrary: {}, url: "https://cdn.example/1", addonId: "one" };
   cached = { meta, result: { picker: { all: [source] }, rejected: [] } };
   const still = await says(outcome({ unread: true }), false, "");
@@ -679,8 +735,8 @@ test("the player's switcher knows how its search went and reads unread lists aga
     }),
   );
   let now: { outcome: Record<string, unknown> | null; refresh: () => void } = null!;
-  const Switcher = () => {
-    now = useSwitcherRefresh({ meta, imdbId: null, active: true });
+  const Switcher = ({ episode }: { episode?: object }) => {
+    now = useSwitcherRefresh({ meta, episode, imdbId: null, active: true });
     return null;
   };
   await withDomPage(async (page) => {
@@ -702,6 +758,9 @@ test("the player's switcher knows how its search went and reads unread lists aga
       },
     );
     assert.deepEqual(read, []);
+    await page.render(createElement(Switcher, { episode: { season: 1, episode: 3 } }));
+    assert.equal(now.outcome, null, "another episode was not searched yet");
+    await page.render(createElement(Switcher));
     lists.unreadAddons = true;
     search = async () => {
       throw new Error("broke off");

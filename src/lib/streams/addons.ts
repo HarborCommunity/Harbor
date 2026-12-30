@@ -19,6 +19,9 @@ import { isHarborFetchPolicyError } from "@/lib/fetch-fallback-policy";
 import { isLocalNetworkUrl } from "@/lib/local-network";
 import {
   addonLogLabel,
+  hasStandardIdScheme,
+  idScheme,
+  idSchemeInLog,
   detectAddonFamily,
   isAddonRanked,
   isRetiredTorboxAddon,
@@ -385,31 +388,7 @@ function pickId(addon: Addon, type: string, ids: string[]): string | null {
 
 const ANIME_SCHEMES = ["kitsu", "mal", "anidb", "anilist"];
 
-const STANDARD_ID_SCHEMES = [
-  "tt",
-  "tmdb:",
-  "kitsu:",
-  "mal:",
-  "anidb:",
-  "anilist:",
-  "tvdb:",
-  "simkl:",
-];
-
-function idScheme(id: string): string {
-  return id.startsWith("tt") ? "imdb" : id.split(":")[0];
-}
-
 const SPECIALS_SCOPED_TT_RX = /^tt\d+:0:\d+$/;
-
-function hasStandardIdScheme(id: string): boolean {
-  return STANDARD_ID_SCHEMES.some((p) => id.startsWith(p));
-}
-
-/** An id that only one addon uses can name that addon, or what is watched. */
-function idSchemeInLog(id: string): string {
-  return hasStandardIdScheme(id) ? idScheme(id) : "own id";
-}
 
 function sortedIds(ids: string[], preferredAnimeImdbId?: string): string[] {
   const priority = (id: string) =>

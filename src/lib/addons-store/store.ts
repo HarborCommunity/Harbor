@@ -7,7 +7,7 @@ import { isAdultAddon as isAdultCommunityAddon, listAddons } from "@/lib/provide
 import { isAdultInstallation } from "./adult-filter";
 import { fetchCommunityAddons, fetchManifest } from "./community";
 import { CURATED_ADDONS, type CuratedEntry } from "./curated";
-import { isNuvioSignedIn, isNuvioProviderActive } from "@/lib/nuvio/nuvio-client";
+import { isNuvioProviderActive } from "@/lib/nuvio/nuvio-client";
 import { useSettings } from "@/lib/settings";
 import { fetchNuvioAddons } from "@/lib/nuvio/nuvio-sync";
 
@@ -68,7 +68,7 @@ export function useAddonsCatalog(adultsAllowed: boolean): {
           : [];
       const stremio = answer ?? [];
       const nuvio =
-        (isNuvio || nuvioAddonMode === "combined") && isNuvioSignedIn()
+        isNuvio || nuvioAddonMode === "combined"
           ? await fetchNuvioAddons().catch(() => [] as Addon[])
           : [];
       if (cancelled) return;

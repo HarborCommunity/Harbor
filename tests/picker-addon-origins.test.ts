@@ -52,6 +52,7 @@ async function openPicker(
     "@/lib/nuvio/nuvio-client": {
       isNuvioSignedIn: () => nuvio !== undefined,
       isNuvioProviderActive: () => nuvioActive,
+      getNuvioAccountId: () => (nuvio === undefined ? null : "somebody"),
     },
     "@/lib/nuvio/nuvio-sync": {
       fetchNuvioAddons: async () => nuvio ?? [],

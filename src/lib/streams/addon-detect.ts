@@ -31,6 +31,30 @@ export function addonLogLabel(addon: Pick<Addon, "manifest" | "transportUrl">): 
   return `#${number} ${detectAddonFamily(addon)}`;
 }
 
+const STANDARD_ID_SCHEMES = [
+  "tt",
+  "tmdb:",
+  "kitsu:",
+  "mal:",
+  "anidb:",
+  "anilist:",
+  "tvdb:",
+  "simkl:",
+];
+
+export function idScheme(id: string): string {
+  return id.startsWith("tt") ? "imdb" : id.split(":")[0];
+}
+
+export function hasStandardIdScheme(id: string): boolean {
+  return STANDARD_ID_SCHEMES.some((p) => id.startsWith(p));
+}
+
+/** An id that only one addon uses can name that addon, or what is watched. */
+export function idSchemeInLog(id: string): string {
+  return hasStandardIdScheme(id) ? idScheme(id) : "own id";
+}
+
 export function isAddonRanked(addon: Pick<Addon, "manifest" | "transportUrl">): boolean {
   const fam = detectAddonFamily(addon);
   return fam === "aiostreams";

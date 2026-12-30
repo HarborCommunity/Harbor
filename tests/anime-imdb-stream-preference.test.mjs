@@ -18,6 +18,7 @@ import {
 } from "../src/lib/streams/anime-identity-core.ts";
 import { lruSet } from "../src/lib/cache.ts";
 import { recentFailures } from "../src/lib/recent-failures.ts";
+import { hasStandardIdScheme, idScheme, idSchemeInLog } from "../src/lib/streams/addon-detect.ts";
 
 function load(path, mocks) {
   const code = ts.transpileModule(readFileSync(new URL(path, import.meta.url), "utf8"), {
@@ -122,6 +123,9 @@ function transport(empty = false) {
     "@/lib/local-network": { isLocalNetworkUrl: () => false },
     "./addon-detect": {
       addonLogLabel: () => "#1 other",
+      hasStandardIdScheme,
+      idScheme,
+      idSchemeInLog,
       detectAddonFamily: () => "other",
       isAddonRanked: () => false,
       isRetiredTorboxAddon: () => false,

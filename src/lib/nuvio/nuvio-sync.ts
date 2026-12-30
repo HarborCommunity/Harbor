@@ -3047,6 +3047,9 @@ export function forgetNuvioAddons(slot: number): void {
   answeredAddonLists.delete(key);
 }
 
+/** Whether there is a list to read or change, also after the sign-in ran out: what is changed then waits. */
+const hasNuvioAccount = (): boolean => isNuvioSignedIn() || getNuvioAccountId() !== null;
+
 // Rises when somebody signs out: the same person may be back before an answer from then is.
 let signOuts = 0;
 
@@ -3097,6 +3100,7 @@ async function askNuvioAddons(
 ): Promise<NuvioAddonItem[] | null> {
   const stillHere = watchSignIn(slot);
   const signedIn = () => getNuvioAccountId() === account && stillHere();
+  if (!signedIn()) return null;
   const key = getNuvioAddonsCacheKey(slot, account ?? undefined);
   try {
     const query = `profile_id=eq.${slot}&order=sort_order.asc`;
@@ -3126,7 +3130,7 @@ async function askNuvioAddons(
 export async function pullAddonsFromNuvio(
   harborProfileId?: string | number,
 ): Promise<NuvioAddonItem[]> {
-  if (!isNuvioSignedIn()) return [];
+  if (!hasNuvioAccount()) return [];
   const slot = resolveEffectiveNuvioAddonSlot(harborProfileId);
   const account = getNuvioAccountId();
   const answer = await askNuvioAddons(slot, account);
@@ -3261,12 +3265,9 @@ async function recheckNuvioManifests(urls: string[]): Promise<void> {
   if (news !== undefined) tell();
 }
 
-/**
- * Resolves full Harbor Addon objects from Nuvio for the given profile.
- * Falls back to cache if network is unavailable or slow.
- */
+/** The addons of a profile in Nuvio. Without an answer, as with an expired sign-in, those that this PC knows. */
 export function fetchNuvioAddons(harborProfileId?: string | number): Promise<Addon[]> {
-  if (!isNuvioSignedIn()) return Promise.resolve([]);
+  if (!hasNuvioAccount()) return Promise.resolve([]);
 
   const profileIndex = resolveEffectiveNuvioAddonSlot(harborProfileId);
   // A provider switch wakes home, the picker and the addons manager at once.
@@ -3275,7 +3276,7 @@ export function fetchNuvioAddons(harborProfileId?: string | number): Promise<Add
   const pending = inflightAddonFetch.get(key);
   if (pending) return pending;
 
-  const stillHere = watchSignIn(profileIndex);
+  const stillHere = watchOwner(profileIndex);
   const load = ++addonLoads;
   const run = (async (): Promise<Addon[]> => {
     // What this PC knows when the account does not answer.
@@ -3395,7 +3396,7 @@ export async function addAddonToNuvio(
   harborProfileId: string | number,
   item: { url: string; name?: string; manifest?: Addon["manifest"]; replaces?: string[] },
 ): Promise<boolean> {
-  if (!isNuvioSignedIn()) return false;
+  if (!hasNuvioAccount()) return false;
   if (item.manifest) {
     setCachedNuvioManifest(item.url, item.manifest);
     startManifestCheck(item.url);
@@ -3431,7 +3432,7 @@ export async function switchNuvioAddon(
   url: string,
   enabled: boolean,
 ): Promise<boolean> {
-  if (!isNuvioSignedIn()) return false;
+  if (!hasNuvioAccount()) return false;
   const slot = resolveEffectiveNuvioAddonSlot(harborProfileId);
   const account = getNuvioAccountId();
   const isTheirs = watchOwner(slot);
@@ -3454,7 +3455,7 @@ export async function deleteAddonFromNuvio(
   harborProfileId: string | number,
   manifestUrl: string,
 ): Promise<boolean> {
-  if (!isNuvioSignedIn()) return true;
+  if (!hasNuvioAccount()) return true;
   const slot = resolveEffectiveNuvioAddonSlot(harborProfileId);
   const account = getNuvioAccountId();
   const isNamed = ({ url }: { url: string }) =>
@@ -3474,9 +3475,10 @@ export async function deleteAddonFromNuvio(
       const named = [...own, ...(current ?? []).filter(isIt)].map(({ url }) => url);
       forgetNuvioManifests([manifestUrl, ...named]);
     };
-    // One that only waited here never reached the account.
+    // One that only waited here never reached the account. Without a sign-in what is known has to do.
     if (!current) {
-      const gone = waited && !readAnsweredNuvioAddons(slot, account).some(isIt);
+      const isSure = waited || !isNuvioSignedIn();
+      const gone = isSure && !readAnsweredNuvioAddons(slot, account).some(isIt);
       if (gone) forget();
       return gone;
     }

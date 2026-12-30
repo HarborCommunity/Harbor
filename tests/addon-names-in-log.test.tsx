@@ -1,6 +1,7 @@
 import { act, draw } from "./helpers/picker-dom.tsx";
 import assert from "node:assert/strict";
 import { globSync, readFileSync } from "node:fs";
+import { posix } from "node:path";
 import test, { type TestContext } from "node:test";
 import ts from "typescript";
 import type { Addon } from "@/lib/addons";
@@ -31,6 +32,23 @@ function logged(t: TestContext) {
 const search = (addons: Addon[], ids: string[]) =>
   fetchAddonStreams(addons, { type: "movie", ids }, new AbortController().signal);
 
+/** A module as it is, but with the lines that only a development build writes. */
+async function withDevLines(file: string, lines: string[], known: Record<string, unknown> = {}) {
+  const log = (...said: unknown[]) => void lines.push(said.join(" "));
+  const all: Record<string, unknown> = {
+    "@/lib/debug": { dlog: log, dinfo: log, dwarn: log },
+    ...known,
+  };
+  const { importedFiles } = ts.preProcessFile(readFileSync(file, "utf8"));
+  for (const { fileName } of importedFiles)
+    all[fileName] ??= await import(
+      fileName.startsWith(".")
+        ? posix.join(posix.dirname(file), fileName).replace("src/", "@/")
+        : fileName
+    );
+  return evaluateModule(file, all);
+}
+
 test("the picker logs its addons by number and kind, not by name", async (t) => {
   const account = signedIn();
   account.list = [addonAt("one"), addonAt("comet")] as typeof account.list;
@@ -48,7 +66,7 @@ test("the picker logs its addons by number and kind, not by name", async (t) => 
   const [one, comet] = found!.map(addonLogLabel);
   assert.match(`${one} ${comet}`, /^#\d+ other #\d+ comet$/);
   assert.ok(lines.some((line) => line.endsWith(`final addon list (2): ${one}, ${comet}`)));
-  assert.doesNotMatch(lines.join("\n"), /Home box|my-family/);
+  assert.doesNotMatch(lines.join("\n"), /Home box|my-family|\.example/);
 });
 
 test("a search logs which addon it asked, skipped and heard from, not its name", async (t) => {
@@ -147,6 +165,62 @@ test("an id that only one addon uses is not written into the log", async (t) => 
   assert.doesNotMatch(said, /johnshomebox/);
 });
 
+test("an addon that takes too long is logged by its number", async (t) => {
+  clearAddonStreamCache();
+  t.mock.method(
+    globalThis,
+    "fetch",
+    (_: string, { signal }: RequestInit) =>
+      new Promise((_done, fail) => signal?.addEventListener("abort", () => fail(signal.reason))),
+  );
+  const lines = logged(t);
+  const addons = await withDevLines("src/lib/streams/addons.ts", lines);
+  const slow = addonAt("slow");
+  const { signal } = new AbortController();
+  const request = { type: "movie", ids: ["tt1"] };
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const searching = addons.fetchAddonStreams([slow], request, signal);
+  await new Promise((next) => setImmediate(next));
+  t.mock.timers.tick(5 * 60_000);
+  await searching;
+  const said = lines.filter((line) => line.includes("timed out"));
+  assert.ok(said.length > 0, lines.join("\n"));
+  for (const line of said) assert.ok(line.includes(`${addonLogLabel(slow)} timed out`), line);
+  assert.doesNotMatch(lines.join("\n"), /Home box|\.example/);
+});
+
+test("a subtitle request is logged without the name, the address or the own id of its addon", async () => {
+  const lines: string[] = [];
+  const asked: string[] = [];
+  const failing = "down";
+  const safeFetch = async (url: string) => {
+    asked.push(url);
+    if (url.includes(failing)) throw new Error(url);
+    return Response.json({ subtitles: [] });
+  };
+  const { searchAddons } = await withDevLines("src/lib/subtitles/providers/addons.ts", lines, {
+    "@/lib/safe-fetch": { safeFetch, safeFetchLocal: safeFetch },
+  });
+  const subtitles = { resources: ["subtitles"] };
+  const addons = [
+    addonAt("takes", { ...subtitles, idPrefixes: ["johnshomebox:"] }),
+    addonAt("any", { ...subtitles, idPrefixes: ["zz:"] }),
+    addonAt(failing, { ...subtitles, idPrefixes: ["johnshomebox:"] }),
+    addonAt("none", { idPrefixes: ["zz:"] }),
+  ];
+  const candidateIds = ["johnshomebox:7"];
+  const asks = { type: "movie", candidateIds, stremioId: "johnshomebox:8", filename: "a.mkv" };
+  await searchAddons(addons, asks, 200);
+  assert.ok(
+    asked.some((url) => url.includes("johnshomebox")),
+    "the addon still gets it",
+  );
+  const said = lines.join("\n");
+  for (const a of addons) assert.ok(said.includes(addonLogLabel(a)), said);
+  assert.match(said, /own id/);
+  assert.doesNotMatch(said, /johnshomebox|Home box|my-family|\.example/);
+});
+
 test("the subtitle search does not log the name of an addon either", async () => {
   const lines: string[] = [];
   const log = (...said: unknown[]) => void lines.push(said.join(" "));
@@ -179,7 +253,9 @@ test("the subtitle search does not log the name of an addon either", async () =>
 
 test("nor do the lines that only a developer sees", () => {
   const named: string[] = [];
-  const files = globSync("src/{lib/{streams,subtitles},views/play-picker}/**/*.{ts,tsx}");
+  const files = globSync(
+    "src/{lib/{streams,subtitles},views/{play-picker,big-picture},components/player}/**/*.{ts,tsx}",
+  );
   assert.ok(files.length > 50);
   for (const file of files) {
     const source = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest);
@@ -199,21 +275,64 @@ test("nor do the lines that only a developer sees", () => {
   assert.deepEqual(named, []);
 });
 
+/** The caught errors that a log line of this source shows as they came. */
+function errorsShown(name: string, text: string): string[] {
+  const source = ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true);
+  const shown: string[] = [];
+  const isRaw = (node: ts.Node, caught: string[]): boolean => {
+    if (ts.isIdentifier(node)) return caught.includes(node.text);
+    if (ts.isPropertyAccessExpression(node)) {
+      const of = node.expression.getText();
+      // The name of an error is its kind. The reason of a promise is the error itself.
+      if (node.name.text === "reason" && text.includes(`${of}.status`)) return true;
+      return node.name.text !== "name" && isRaw(node.expression, caught);
+    }
+    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.InstanceOfKeyword)
+      return false;
+    if (ts.isCallExpression(node) && node.expression.getText() === "failureCodeFor") return false;
+    return ts.forEachChild(node, (child) => isRaw(child, caught) || undefined) ?? false;
+  };
+  const look = (node: ts.Node, caught: string[]): void => {
+    let known = caught;
+    if (ts.isCatchClause(node) && node.variableDeclaration)
+      known = [...caught, node.variableDeclaration.name.getText()];
+    if (ts.isCallExpression(node)) {
+      const called = node.expression.getText();
+      if (/\.catch$/.test(called))
+        for (const given of node.arguments)
+          if (ts.isArrowFunction(given))
+            known = [...caught, ...given.parameters.map((p) => p.name.getText())];
+      const isLog = /^(d(log|info|warn)|console\.\w+)$/.test(called);
+      if (isLog && node.arguments.some((given) => isRaw(given, known)))
+        shown.push(`${name}: ${node.getText().slice(0, 80)}`);
+    }
+    ts.forEachChild(node, (child) => look(child, known));
+  };
+  look(source, []);
+  return shown;
+}
+
 test("nor do they show an addon's error as it came, which can hold its address", () => {
+  for (const line of [
+    "try {} catch (ex) { dlog('failed', ex); }",
+    "try {} catch (e) { console.warn(`failed: ${e}`); }",
+    "load().catch((why) => dwarn(why.message));",
+    "if (settled.status !== 'fulfilled') dwarn('failed', settled.reason);",
+  ])
+    assert.equal(errorsShown("made-up.ts", line).length, 1, line);
+  const code = "try {} catch (e) { dwarn(failureCodeFor(e), e instanceof Error ? e.name : ''); }";
+  assert.deepEqual(errorsShown("made-up.ts", code), []);
   const files = globSync(
-    "src/lib/{streams/{addons,aiostatus,plugins/*},subtitles/{addon-source,search,providers/addons}}.ts",
+    "src/lib/{streams/{addons,aiostatus,pipeline,plugins/*},subtitles/{addon-source,search,providers/addons}}.ts",
   );
-  assert.ok(files.length > 5);
-  const shown = files.flatMap((file) =>
-    [...readFileSync(file, "utf8").matchAll(/\b(?:d(?:log|info|warn)|console\.\w+)\([^;]*?;/g)]
-      .map(([line]) => line)
-      .filter((line) =>
-        /^[\w.]+\(e(rr(or)?)?\)|, *(e(rr(or)?)?|\w+\.reason),? *\)|\$\{(e(rr(or)?)?|\w+\.reason)\}/.test(
-          line,
-        ),
-      ),
+  assert.ok(files.length > 6);
+  assert.deepEqual(
+    files
+      .flatMap((file) => errorsShown(file, readFileSync(file, "utf8")))
+      // Harbor itself, not an addon.
+      .filter((line) => !line.includes("core pipeline failed")),
+    [],
   );
-  assert.deepEqual(shown, []);
 });
 
 test("the picker still names an addon that failed", async (t) => {

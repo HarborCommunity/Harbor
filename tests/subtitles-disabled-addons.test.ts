@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
+import { idSchemeInLog } from "../src/lib/streams/addon-detect.ts";
 
 const source = readFileSync(
   new URL("../src/lib/subtitles/addon-source.ts", import.meta.url),
@@ -56,7 +57,8 @@ function load() {
           loadInstalled: () => local,
         };
       if (name === "@/lib/debug") return { dlog: () => {} };
-      if (name === "@/lib/streams/addon-detect") return { addonLogLabel: () => "#1 other" };
+      if (name === "@/lib/streams/addon-detect")
+        return { addonLogLabel: () => "#1 other", idSchemeInLog };
       if (name === "./autoload")
         return {
           SUBTITLE_PROVIDER_TIMEOUT_MS: 1_000,

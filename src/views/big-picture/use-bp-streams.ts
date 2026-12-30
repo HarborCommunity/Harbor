@@ -85,6 +85,7 @@ export type BpStreams = BpStreamFilters & {
   noSources: boolean;
   noStreamAddon: boolean;
   unreadAddons: boolean;
+  signInRanOut: boolean;
   rememberedStream: ScoredStream | null;
   strictMode: boolean;
   forceShowAll: boolean;
@@ -101,7 +102,10 @@ export function useBpStreams(params: { meta: Meta; episode?: PlayEpisode }): BpS
   const { settings } = useSettings();
   const { authKey } = useAuth();
   const debrids = useDebridClients();
-  const { addons, noStreamAddon, unreadAddons, readAgain } = useAddons(authKey, settings);
+  const { addons, noStreamAddon, unreadAddons, signInRanOut, readAgain } = useAddons(
+    authKey,
+    settings,
+  );
   const resolvedImdb = useImdbId(meta, settings.tmdbKey);
   const streamIds = useStreamIds(meta, episode, resolvedImdb.id);
   const animeTitles = useAnimeAltTitles(meta);
@@ -365,6 +369,7 @@ export function useBpStreams(params: { meta: Meta; episode?: PlayEpisode }): BpS
     noSources: addons?.length === 0 && noStreamAddon && debrids.length === 0,
     noStreamAddon,
     unreadAddons,
+    signInRanOut,
     rememberedStream,
     strictMode,
     forceShowAll,

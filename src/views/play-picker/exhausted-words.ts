@@ -21,6 +21,8 @@ export type SearchOutcome = {
   addonCount: number;
   debridCount: number;
   noStreamAddon: boolean;
+  /** Nuvio's list cannot be read before somebody signs in again. */
+  signInRanOut: boolean;
   inCinemas: boolean;
 };
 
@@ -71,7 +73,8 @@ export function searchOutcome(
     addons,
     noStreamAddon,
     unreadAddons,
-  }: Pick<ReturnType<typeof useAddons>, "addons" | "noStreamAddon" | "unreadAddons">,
+    signInRanOut,
+  }: Omit<ReturnType<typeof useAddons>, "readAgain">,
   result: PipelineResult | null,
   counts: Pick<SearchOutcome, "tried" | "found" | "addonCount" | "debridCount">,
 ): SearchOutcome {
@@ -79,6 +82,7 @@ export function searchOutcome(
   return {
     ...counts,
     noStreamAddon,
+    signInRanOut,
     rawCount,
     down: [...new Set(result?.addonErrors?.map((e) => e.name))],
     unread: unreadAddons || !addons || !result,
@@ -87,7 +91,21 @@ export function searchOutcome(
 }
 
 /** Nothing came, but Harbor cannot say that there is nothing. */
-export function unansweredWords(t: Translate, down: string[], silent: string[] = []) {
+export function unansweredWords(
+  t: Translate,
+  {
+    down,
+    silent = [],
+    signInRanOut,
+  }: Pick<SearchOutcome, "down" | "signInRanOut"> & { silent?: string[] },
+): { headline: string; words: string; helps: "again" | null } {
+  if (signInRanOut && down.length + silent.length === 0) {
+    return {
+      headline: t("Could not load sources"),
+      words: t("Your Nuvio sign-in has expired. Sign in again in Settings."),
+      helps: null,
+    };
+  }
   const headline =
     down.length === 1
       ? t("{name} could not be reached", { name: down[0] })
@@ -98,6 +116,7 @@ export function unansweredWords(t: Translate, down: string[], silent: string[] =
           : t("Could not load sources");
   return {
     headline,
+    helps: "again",
     words: t("Harbor cannot tell whether this title has sources. Try again in a moment."),
   };
 }
@@ -115,6 +134,7 @@ export function exhaustedWords(
     addonCount,
     debridCount,
     noStreamAddon,
+    signInRanOut,
     inCinemas,
   }: SearchOutcome & { title: string },
 ): {
@@ -171,7 +191,7 @@ export function exhaustedWords(
     };
   }
   if (down.length > 0 || unread)
-    return { reasons: [], helps: "again", ...unansweredWords(t, down) };
+    return { reasons: [], ...unansweredWords(t, { down, signInRanOut }) };
   const headline = t("No sources found");
   if (noStreamAddon || addonCount === 0) {
     return {

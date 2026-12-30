@@ -90,6 +90,7 @@ async function opens(t: TestContext, authKey: string | null = "made-up") {
   await until(() => found.addons !== null, "the lists are read");
   return {
     names,
+    ranOut: () => found.signInRanOut,
     /** Whose picker showed which add-ons, each time it was drawn. */
     drawn,
     knows: () => ({ none: found.noStreamAddon, unread: found.unreadAddons }),
@@ -145,17 +146,52 @@ test("a Nuvio account that does not answer is not one without a stream addon", a
 
 test("nor is one whose sign-in ran out by itself", async (t) => {
   nuvio(["streams"], ["streams"]);
+  assert.equal((await opens(t)).ranOut(), false);
   saveNuvioState({ ...loadNuvioState(), session: null });
-  assert.deepEqual((await opens(t)).knows(), UNREAD);
+  const mine = await opens(t);
+  assert.deepEqual([mine.knows(), mine.ranOut()], [UNREAD, true]);
+  assert.equal(mine.names(), "streams", "what is known of it is searched");
   localStorage.setItem("harbor.account-provider", "stremio");
   const other = await opens(t);
   assert.deepEqual(other.knows(), MISSING, "Stremio is in use and Nuvio not asked");
+  assert.equal(other.ranOut(), false);
   await other.changes({ nuvioAddonMode: "combined" });
-  assert.deepEqual(other.knows(), UNREAD);
+  assert.deepEqual([other.knows(), other.ranOut()], [UNREAD, true]);
   await signOutNuvio();
   const picker = await opens(t);
   await picker.changes({ nuvioAddonMode: "combined" });
   assert.deepEqual(picker.knows(), MISSING, "after signing out there is no account");
+});
+
+test("a sign-in that runs out takes the add-ons neither from the catalogs nor from the subtitles", async () => {
+  const { gatherCatalogAddons } = await import("@/lib/addons");
+  const { fetchInstalledAddons } = await import("@/lib/addon-store");
+  const { gatherSubtitleAddons } = await import("@/lib/subtitles/addon-source");
+  nuvio(["subtitles"], ["subtitles"]);
+  answersWith((address, others) => {
+    const { manifest } = addon("subtitles");
+    return address === url("subtitles")
+      ? Response.json({ ...manifest, resources: ["subtitles"] })
+      : others();
+  });
+  saveNuvioState({ ...loadNuvioState(), session: null });
+  const readers = { gatherCatalogAddons, fetchInstalledAddons, gatherSubtitleAddons };
+  for (const [name, read] of Object.entries(readers)) {
+    const found = (await read(null)).map((a) => a.manifest.id);
+    assert.deepEqual(found, ["subtitles"], name);
+  }
+  await signOutNuvio();
+  assert.deepEqual(await fetchNuvioAddons(), [], "signing out does");
+});
+
+test("showing or hiding adult content reads the lists again", async (t) => {
+  const account = signedIn("streams");
+  const made = addon("hentai");
+  account.list = [...account.list, made];
+  const picker = await opens(t);
+  assert.equal(picker.names(), "streams");
+  await picker.changes({ hideContent: { ...settings.hideContent, adult: false } });
+  assert.equal(picker.names(), "streams hentai");
 });
 
 test("a Stremio account that is not asked keeps its notes", async (t) => {

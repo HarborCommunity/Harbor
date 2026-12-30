@@ -3,7 +3,7 @@ import { Users } from "lucide-react";
 import { exitBigPicture, visitFromBigPicture } from "@/lib/big-picture";
 import { SFX } from "@/lib/sfx";
 import type { ScoredStream } from "@/lib/streams/types";
-import { useView, type PlayEpisode } from "@/lib/view";
+import { useView } from "@/lib/view";
 import { exhaustedWords, type SearchOutcome } from "@/views/play-picker/exhausted-words";
 import { formatSize, streamSummaryParts } from "@/views/play-picker/picker-utils";
 import { useBrowseAddons } from "@/views/play-picker/use-browse-addons";
@@ -285,14 +285,13 @@ export function BpNoSourcesDialog({ title, onClose }: { title: string; onClose: 
 
 export function BpAutoExhaustedDialog({
   title,
-  episode,
   outcome,
   onTryAgain,
   onBrowse,
   onBack,
 }: {
+  /** An episode with its number. */
   title: string;
-  episode?: PlayEpisode;
   outcome: SearchOutcome;
   onTryAgain: () => void;
   onBrowse: () => void;
@@ -301,13 +300,7 @@ export function BpAutoExhaustedDialog({
   const t = useBpT();
   const seedRef = useRef<HTMLButtonElement | null>(null);
   useSeededFocus(seedRef, onBrowse);
-  const label = episode
-    ? `${title} S${episode.imdbSeason ?? episode.season}E${String(episode.imdbEpisode ?? episode.episode).padStart(2, "0")}`
-    : title;
-  const { headline, words, reasons, helps } = exhaustedWords(t, {
-    title: label,
-    ...outcome,
-  });
+  const { headline, words, reasons, helps } = exhaustedWords(t, { title, ...outcome });
   const leaveForAddons = useLeaveForAddons();
   const tryAgain = () => {
     SFX.click();

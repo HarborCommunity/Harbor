@@ -1862,6 +1862,7 @@ export function PlayPicker({
               addonCount={outcome.addonCount}
               noStreamAddon={outcome.noStreamAddon}
               unreadAddons={outcome.unread}
+              signInRanOut={outcome.signInRanOut}
               allCount={allCount}
               rawCount={rawCount}
               strictMode={strictMode}

@@ -259,6 +259,19 @@ test("a stream addon that is switched off is not one to install", async (t) => {
   }
 });
 
+test("the source list asks to sign in to Nuvio again when that has expired", async (t) => {
+  const { withNuvio } = await import("./helpers/addon-accounts.ts");
+  const { loadNuvioState, saveNuvioState } = await import("../src/lib/nuvio/nuvio-client.ts");
+  const settings = { instantPlay: false, nuvioAddonMode: "combined" as const };
+  const harbor = await wholeHarbor(t, {}, settings, { brings: ["meta"] });
+  withNuvio();
+  saveNuvioState({ ...loadNuvioState(), session: null });
+  await harbor.wants(1);
+  await harbor.waits(20);
+  assert.match(harbor.text(), /Your Nuvio sign-in has expired/, harbor.text().slice(-600));
+  assert.doesNotMatch(harbor.text(), /No stream addon|cannot tell whether/);
+});
+
 test("Try again also asks for the list that the account did not give", async (t) => {
   const harbor = await wholeHarbor(t, {}, { instantPlay: false });
   const others = globalThis.fetch;
@@ -315,6 +328,9 @@ test("Try again in the popup searches with the list that came and starts what it
   assert.equal(harbor.hasFilm(), true, harbor.text().slice(-400));
 });
 
+/** What the last text of Big Picture called the title. */
+let named = "";
+
 /** The dialogs that Big Picture opens with what it hands them. Beside them: what its source list says. */
 async function dialogsOf(own: object = {}, more: object = {}, tried = 0, props: object = {}) {
   const seen: [string, any][] = [];
@@ -332,6 +348,7 @@ async function dialogsOf(own: object = {}, more: object = {}, tried = 0, props: 
     addonQuorum: { queriedAddonIds: [] },
     noStreamAddon: false,
     unreadAddons: false,
+    signInRanOut: false,
     ...own,
     ...more,
   };
@@ -347,7 +364,12 @@ async function dialogsOf(own: object = {}, more: object = {}, tried = 0, props: 
         usePlayRemoteMatch: () => {},
       },
       "./bp-back": { pushBpBack: () => () => {} },
-      "./bp-i18n": { useBpT: () => (key: string) => key },
+      "./bp-i18n": {
+        useBpT: () => (key: string, vars?: { title?: string }) => {
+          if (vars?.title) named = vars.title;
+          return key;
+        },
+      },
       "./use-bp-page-modal": { useBpPageModal: () => () => {} },
       "./use-bp-streams": { useBpStreams: () => s },
       "./use-bp-stream-play": {
@@ -390,6 +412,28 @@ test("the source list of Big Picture says why it is empty and leads on", async (
   const over = await dialogsOf({ noStreamAddon: true }, {}, 0, { mode: "switch" });
   assert.ok(over.said.includes(NONE), over.said);
   assert.deepEqual(ways(over.buttons), [], "nobody is led away from a film that runs");
+});
+
+test("Big Picture names an episode as the popup does, in its list and in its dialog", async () => {
+  const asked = { addonQuorum: { queriedAddonIds: ["one"] } };
+  const part = { season: 4, episode: 2, kitsuStreamId: "kitsu:46903:2" };
+  for (const [episode, name] of [
+    [{ season: 1, episode: 2 }, "Dune S1E02"],
+    [part, "Dune S2E02"],
+  ] as const) {
+    const seen = await dialogsOf(asked, {}, 0, { episode });
+    const [[, { title }]] = seen;
+    assert.deepEqual([named, title], [name, name]);
+    assert.ok(seen.said.includes(name), seen.said);
+  }
+});
+
+test("Big Picture learns that the Nuvio sign-in ran out", async () => {
+  const ranOut = { unreadAddons: true, signInRanOut: true };
+  const seen = await dialogsOf(ranOut);
+  assert.ok(seen.said.includes("Your Nuvio sign-in has expired."), seen.said);
+  assert.ok(!seen.buttons.includes("Try again"));
+  assert.equal(seen[0][1].outcome.signInRanOut, true);
 });
 
 test("the source list of Big Picture looks on until it knows the home servers", async () => {
@@ -449,6 +493,7 @@ test("Big Picture hands its dialog what was tried, what came and what is missing
     addonCount: 2,
     debridCount: 1,
     noStreamAddon: true,
+    signInRanOut: false,
     inCinemas: false,
   });
 });
@@ -551,9 +596,9 @@ test("Big Picture waits half a minute for the home servers, not for ever", async
 
 test("Big Picture learns from the addons whether one brings streams and asks again for unread lists", async () => {
   for (const known of [
-    { noStreamAddon: true, unreadAddons: false },
-    { noStreamAddon: false, unreadAddons: true },
-    { noStreamAddon: false, unreadAddons: false },
+    { noStreamAddon: true, unreadAddons: false, signInRanOut: false },
+    { noStreamAddon: false, unreadAddons: true, signInRanOut: true },
+    { noStreamAddon: false, unreadAddons: false, signInRanOut: false },
   ]) {
     let learned: unknown;
     const calls: string[] = [];
@@ -583,11 +628,10 @@ test("Big Picture learns from the addons whether one brings streams and asks aga
     );
     let asksAgain = () => {};
     const Asks = () => {
-      const { noStreamAddon, unreadAddons, noSources, homeServersLoaded, refresh } = useBpStreams({
-        meta: film,
-      });
-      asksAgain = refresh;
-      learned = { noStreamAddon, unreadAddons, noSources, homeServersLoaded };
+      const s = useBpStreams({ meta: film });
+      const { noStreamAddon, unreadAddons, signInRanOut, noSources, homeServersLoaded } = s;
+      asksAgain = s.refresh;
+      learned = { noStreamAddon, unreadAddons, signInRanOut, noSources, homeServersLoaded };
       return null;
     };
     await withDomPage((page) => page.render(createElement(Asks)));

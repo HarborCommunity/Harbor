@@ -29,7 +29,11 @@ export function useSwitcherRefresh(params: {
   const { addons } = lists;
   const [refreshing, setRefreshing] = useState(false);
   // A search that brought no source is not stored. Without a result it broke off.
-  const [empty, setEmpty] = useState<{ result: PipelineResult | null; asked: number } | null>(null);
+  const [empty, setEmpty] = useState<{
+    here: string;
+    result: PipelineResult | null;
+    asked: number;
+  } | null>(null);
   const acRef = useRef<AbortController | null>(null);
   const streamIds = useStreamIds(meta, episode, imdbId);
   const animePreference =
@@ -92,12 +96,12 @@ export function useSwitcherRefresh(params: {
         (progress) => (asked = progress.queriedAddonIds.length),
       );
       if (ac.signal.aborted) return;
-      if (result.picker.all.length === 0) setEmpty({ result, asked });
+      if (result.picker.all.length === 0) setEmpty({ here, result, asked });
       stampAddonOrder(result.picker.all, result.raw.addon);
       setPickerCache(meta, episode, result, configHash, true, animePreference);
     } catch {
       // keep the existing cache on failure
-      if (!ac.signal.aborted) setEmpty({ result: null, asked });
+      if (!ac.signal.aborted) setEmpty({ here, result: null, asked });
     } finally {
       if (!ac.signal.aborted) setRefreshing(false);
     }
@@ -106,6 +110,7 @@ export function useSwitcherRefresh(params: {
     debrids,
     meta,
     episode,
+    here,
     imdbId,
     imdbIdVerified,
     settings,
@@ -141,13 +146,14 @@ export function useSwitcherRefresh(params: {
     void refresh();
   };
   const outcome =
-    empty &&
-    searchOutcome(meta, lists, empty.result, {
-      tried: 0,
-      found: 0,
-      addonCount: empty.asked,
-      debridCount: debrids.length,
-    });
+    empty?.here === here
+      ? searchOutcome(meta, lists, empty.result, {
+          tried: 0,
+          found: 0,
+          addonCount: empty.asked,
+          debridCount: debrids.length,
+        })
+      : null;
   /** Searches past the filters, unless they are off. */
   const showAll = filterDisabled ? null : () => setUnfiltered(here);
   return { refreshing, refresh: askAgain, showAll, outcome };

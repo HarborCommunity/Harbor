@@ -21,7 +21,7 @@ import {
   translatePickerError,
   translatePipelineErrorTransport,
 } from "@/views/play-picker/picker-utils";
-import { exhaustedWords, searchOutcome } from "@/views/play-picker/exhausted-words";
+import { exhaustedWords, namedTitle, searchOutcome } from "@/views/play-picker/exhausted-words";
 import { usePlayRemoteMatch, useRemotePick } from "@/views/play-picker/use-remote-pick";
 import { pushBpBack } from "./bp-back";
 import { useBpT } from "./bp-i18n";
@@ -380,9 +380,7 @@ export function BpStreams({
     return () => io.disconnect();
   }, [list.length]);
 
-  const heading = episode
-    ? `${meta.name} · S${episode.imdbSeason ?? episode.season}E${episode.imdbEpisode ?? episode.episode}`
-    : meta.name;
+  const heading = namedTitle(meta.name, meta, episode);
   const debridError = s.result?.debridErrors?.[0];
   const looking = s.loading || !ownCopiesKnown;
   const nothingCame = !looking && s.total === 0;
@@ -624,8 +622,7 @@ export function BpStreams({
         !play.debridDown &&
         (outcome.found > 0 || (ownCopiesKnown && !hasOwnCopy)) && (
           <BpAutoExhaustedDialog
-            title={meta.name}
-            episode={episode}
+            title={heading}
             outcome={outcome}
             onTryAgain={s.refresh}
             onBrowse={play.browseManually}

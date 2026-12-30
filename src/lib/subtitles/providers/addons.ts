@@ -3,7 +3,7 @@ import { addonAccepts, type Addon } from "@/lib/addons";
 import { isLocalNetworkUrl } from "@/lib/local-network";
 import { safeFetch as fetch, safeFetchLocal } from "@/lib/safe-fetch";
 import { dlog } from "@/lib/debug";
-import { addonLogLabel } from "@/lib/streams/addon-detect";
+import { addonLogLabel, idSchemeInLog } from "@/lib/streams/addon-detect";
 import type { SubResult, SubSearchQuery } from "../types";
 import { isPlausibleLang, langScore, normalizeLang } from "../language";
 import { withSubtitleTimeout } from "../autoload";
@@ -86,7 +86,7 @@ function pickAddonId(
   const best = candidates.find((id) => id.startsWith("tt")) ?? fallback ?? candidates[0] ?? null;
   if (best) {
     dlog(
-      `[addons] ${addonLogLabel(addon)} manifest does not advertise ${type}/${best}, asking anyway`,
+      `[addons] ${addonLogLabel(addon)} manifest does not advertise ${type}/${idSchemeInLog(best)}, asking anyway`,
     );
   }
   return best;
@@ -210,7 +210,7 @@ export async function searchAddons(
 
   const type = q.episode != null ? "series" : (q.type ?? "movie");
   dlog(
-    `[addons] Candidate IDs: ${(q.candidateIds ?? []).join(", ") || "(none)"}, fallback: ${fallbackId}, Type: ${type}`,
+    `[addons] Candidate IDs: ${(q.candidateIds ?? []).map(idSchemeInLog).join(", ") || "(none)"}, fallback: ${fallbackId && idSchemeInLog(fallbackId)}, Type: ${type}`,
   );
 
   const targets = addons
@@ -224,7 +224,7 @@ export async function searchAddons(
   dlog(`[addons] === Filtered subtitle addons: ${targets.length} of ${addons.length} ===`);
   if (targets.length > 0) {
     dlog(
-      `[addons] Accepting addons: ${targets.map((t) => `${addonLogLabel(t.addon)}→${t.id}`).join(", ")}`,
+      `[addons] Accepting addons: ${targets.map((t) => `${addonLogLabel(t.addon)}→${idSchemeInLog(t.id)}`).join(", ")}`,
     );
   }
   if (targets.length === 0) {

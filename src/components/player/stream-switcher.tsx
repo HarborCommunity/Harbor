@@ -5,7 +5,7 @@ import { HostSourceBanner } from "@/components/host-source-banner";
 import { HoverTooltip } from "@/components/hover-tooltip";
 import { fetchInstalledAddons } from "@/lib/addon-store";
 import { cachedUserAddons, type Addon } from "@/lib/addons";
-import { isNuvioSignedIn, isNuvioProviderActive } from "@/lib/nuvio/nuvio-client";
+import { isNuvioProviderActive } from "@/lib/nuvio/nuvio-client";
 import { fetchNuvioAddons } from "@/lib/nuvio/nuvio-sync";
 import { useAuth, resolveEffectiveStremioAuthKey } from "@/lib/auth";
 import { peekPickerCache, subscribePickerCache } from "@/lib/picker-cache";
@@ -151,7 +151,7 @@ export function StreamSwitcher({
         }
       } catch {}
       const shouldStremio = !isNuvio || nuvioAddonMode === "combined";
-      const shouldNuvio = (isNuvio || nuvioAddonMode === "combined") && isNuvioSignedIn();
+      const shouldNuvio = isNuvio || nuvioAddonMode === "combined";
 
       const installed = await fetchInstalledAddons().catch(() => [] as Addon[]);
       const effectiveAuthKey = resolveEffectiveStremioAuthKey(authKey);

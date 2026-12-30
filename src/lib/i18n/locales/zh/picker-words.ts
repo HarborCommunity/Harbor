@@ -20,6 +20,8 @@ const pickerWords: Record<string, string> = {
   "Your debrid subscription may have expired.": "你的 Debrid 订阅可能已过期。",
   "Harbor needs at least one streaming source before it can play {title}.":
     "Harbor 至少需要一个流媒体源才能播放 {title}。",
+  "Your Nuvio sign-in has expired. Sign in again in Settings.":
+    "你的 Nuvio 登录已过期。请在“设置”中重新登录。",
   "No stream addon is installed.": "未安装视频流插件。",
   "No addon in use can find sources for this title.": "正在使用的插件都无法查找此内容的来源。",
   "The title is too new, and no source has it yet.": "此条目太新，还没有任何来源。",

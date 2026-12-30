@@ -20,6 +20,8 @@ const pickerWords: Record<string, string> = {
   "Your debrid subscription may have expired.": "Langganan debrid Anda mungkin sudah kedaluwarsa.",
   "Harbor needs at least one streaming source before it can play {title}.":
     "Harbor memerlukan setidaknya satu sumber streaming sebelum dapat memutar {title}.",
+  "Your Nuvio sign-in has expired. Sign in again in Settings.":
+    "Sesi masuk Nuvio Anda telah kedaluwarsa. Masuk lagi di Pengaturan.",
   "No stream addon is installed.": "Belum ada addon stream yang terpasang.",
   "No addon in use can find sources for this title.":
     "Tidak ada addon aktif yang dapat menemukan sumber untuk judul ini.",

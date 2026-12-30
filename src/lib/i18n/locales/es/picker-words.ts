@@ -21,6 +21,8 @@ const pickerWords: Record<string, string> = {
     "Es posible que tu suscripción al servicio de debrid haya vencido.",
   "Harbor needs at least one streaming source before it can play {title}.":
     "Harbor necesita al menos una fuente de streaming para reproducir {title}.",
+  "Your Nuvio sign-in has expired. Sign in again in Settings.":
+    "Tu sesión de Nuvio ha caducado. Vuelve a iniciar sesión en Configuración.",
   "No stream addon is installed.": "No hay ningún complemento de fuentes instalado.",
   "No addon in use can find sources for this title.":
     "Ningún complemento en uso puede encontrar fuentes para este título.",

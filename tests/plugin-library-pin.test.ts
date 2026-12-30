@@ -121,6 +121,6 @@ test("background work does not resolve an item's plugin", () => {
 test("the picker reads the installed set even while the switch keeps plugins out", () => {
   const pickers = readFileSync("src/views/play-picker/use-addons.ts", "utf8");
   const loadAt = pickers.indexOf("await loadStreamPlugins();");
-  const gateAt = pickers.indexOf("settings.pluginsOutsideTab");
+  const gateAt = pickers.indexOf("includeExtensions: settings.pluginsOutsideTab");
   assert.ok(loadAt >= 0 && gateAt > loadAt, "the store loads before the switch is consulted");
 });

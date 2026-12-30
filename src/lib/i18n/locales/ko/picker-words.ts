@@ -20,6 +20,8 @@ const pickerWords: Record<string, string> = {
   "Your debrid subscription may have expired.": "디브리드 구독이 만료되었을 수 있습니다.",
   "Harbor needs at least one streaming source before it can play {title}.":
     "Harbor에서 {title}을(를) 재생하려면 스트리밍 소스가 하나 이상 필요합니다.",
+  "Your Nuvio sign-in has expired. Sign in again in Settings.":
+    "Nuvio 로그인이 만료되었습니다. 설정에서 다시 로그인하세요.",
   "No stream addon is installed.": "설치된 스트림 애드온이 없습니다.",
   "No addon in use can find sources for this title.":
     "사용 중인 애드온 중 이 작품의 소스를 찾을 수 있는 것이 없습니다.",

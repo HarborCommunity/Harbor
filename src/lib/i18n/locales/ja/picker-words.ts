@@ -21,6 +21,8 @@ const pickerWords: Record<string, string> = {
     "デブリッドのサブスクリプションが期限切れの可能性があります。",
   "Harbor needs at least one streaming source before it can play {title}.":
     "{title}を再生するには、ストリーミングソースが1つ以上必要です。",
+  "Your Nuvio sign-in has expired. Sign in again in Settings.":
+    "Nuvioのサインインの有効期限が切れました。「設定」でもう一度サインインしてください。",
   "No stream addon is installed.": "ストリームアドオンがインストールされていません。",
   "No addon in use can find sources for this title.":
     "使用中のアドオンには、このタイトルのソースを探せるものがありません。",

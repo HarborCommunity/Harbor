@@ -464,9 +464,8 @@ export async function gatherCatalogAddons(
   const loadNuvio = async (): Promise<Addon[]> => {
     if (!isNuvio && !both) return [];
     try {
-      const { isNuvioSignedIn: checkSignedIn } = await import("@/lib/nuvio/nuvio-client");
       const { fetchNuvioAddons: getNuvioAddons } = await import("@/lib/nuvio/nuvio-sync");
-      if (checkSignedIn()) return await getNuvioAddons();
+      return await getNuvioAddons();
     } catch {
       onFailure?.();
     }

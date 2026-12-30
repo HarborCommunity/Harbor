@@ -7,7 +7,7 @@ import {
   loadInstalled,
   type InstalledAddon,
 } from "@/lib/addon-store";
-import { isNuvioSignedIn, isNuvioProviderActive } from "@/lib/nuvio/nuvio-client";
+import { isNuvioProviderActive } from "@/lib/nuvio/nuvio-client";
 import { fetchNuvioAddons } from "@/lib/nuvio/nuvio-sync";
 import { dlog } from "@/lib/debug";
 import { addonLogLabel } from "@/lib/streams/addon-detect";
@@ -76,11 +76,11 @@ async function collectSubtitleAddons(
 
   let cloud: Addon[] = [];
   if (isNuvio) {
-    const nuvioCloud = isNuvioSignedIn()
-      ? await withSubtitleTimeout(fetchNuvioAddons(), SUBTITLE_PROVIDER_TIMEOUT_MS, []).catch(
-          () => [] as Addon[],
-        )
-      : [];
+    const nuvioCloud = await withSubtitleTimeout(
+      fetchNuvioAddons(),
+      SUBTITLE_PROVIDER_TIMEOUT_MS,
+      [],
+    ).catch(() => [] as Addon[]);
     if (nuvioMode === "combined" && authKey) {
       const stremioCloud = await withSubtitleTimeout(
         userAddons(authKey),
