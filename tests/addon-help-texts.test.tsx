@@ -25,7 +25,14 @@ const t = (key: string, vars?: { title?: string }) => {
 };
 
 /** Who looks, on what and which pages they opened. */
-const who = { kid: null as object | null, locked: false, hidden: true, tv: false };
+const who = {
+  kid: null as object | null,
+  locked: false,
+  hidden: true,
+  tv: false,
+  primary: true,
+  allowed: false,
+};
 let opened: string[] = [];
 let left: string[] = [];
 const as = async (some: Partial<typeof who>, run: () => Promise<void>) => {
@@ -65,7 +72,18 @@ const exhausted = load("play-picker/exhausted-words.ts", {
   "@/lib/providers/kitsu": await import("../src/lib/providers/kitsu.ts"),
   "@/lib/streams/anime-identity-core": await import("../src/lib/streams/anime-identity-core.ts"),
 });
-const browse = load("play-picker/use-browse-addons.ts");
+const browse = load("play-picker/use-browse-addons.ts", {
+  "@/lib/active-profile-id": { activeProfileIsPrimary: () => who.primary },
+  "@/lib/profiles/privileges": await import("../src/lib/profiles/privileges.ts"),
+  "@/lib/settings": {
+    useSettings: () => ({
+      settings: {
+        accountProvider: "nuvio",
+        nuvioSecondaryPrivileges: { canViewProviderAccount: who.allowed },
+      },
+    }),
+  },
+});
 const { NoSourcesConfiguredModal } = load("play-picker/no-sources-modal.tsx", {
   "./use-browse-addons": browse,
 });
@@ -343,6 +361,8 @@ test("who may not open the settings is not led to the sign-in", async () => {
   assert.equal(mayGo(), true);
   await as({ kid: {} }, async () => assert.equal(mayGo(), false));
   await as({ locked: true, hidden: false }, async () => assert.equal(mayGo(), false));
+  await as({ primary: false }, async () => assert.equal(mayGo(), false));
+  await as({ primary: false, allowed: true }, async () => assert.equal(mayGo(), true));
 });
 
 test("a debrid service that may answer in a moment is one more thing that is missing", () => {
@@ -353,9 +373,11 @@ test("a debrid service that may answer in a moment is one more thing that is mis
     const search = exhausted.searchOutcome(meta, lists, { ...NOTHING_CAME, debridErrors }, counts);
     return exhausted.exhaustedWords(t, { title: "Dune", ...search }).helps;
   };
-  for (const code of ["network-error", "rate-limited", "upstream-unavailable"])
+  for (const code of ["network-error", "rate-limited", "upstream-unavailable", "http-503"])
     assert.equal(helps("unauthorized", code), "again", code);
-  assert.equal(helps("unauthorized", "not-premium", "traffic-limit"), "signIn");
+  const refused = ["not-premium", "traffic-limit", "AUTH_BAD_APIKEY", "MUST_BE_PREMIUM"];
+  for (const code of ["unauthorized", ...refused, "http-401", "http-403"])
+    assert.equal(helps(code), "signIn", code);
 });
 
 test("a search that broke off can be tried again, also without a sign-in", () => {

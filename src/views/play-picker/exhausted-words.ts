@@ -67,8 +67,9 @@ export function onlyInCinemas(
   return trash.length >= Math.max(3, Math.floor(rawCount * 0.5));
 }
 
-/** What a debrid service answers when asking again does not help. */
-const NEEDS_SOMEBODY = ["unauthorized", "not-premium", "traffic-limit"];
+/** What comes of asking a debrid service that may answer in a moment. */
+const MAY_ANSWER_SOON =
+  /^(?:network-error|rate-limited|upstream-unavailable|timeout|parse-error|http-5\d\d)$/;
 
 export function searchOutcome(
   meta: Meta,
@@ -82,7 +83,7 @@ export function searchOutcome(
   counts: Pick<SearchOutcome, "tried" | "found" | "addonCount" | "debridCount">,
 ): SearchOutcome {
   const rawCount = (result?.raw.addon.length ?? 0) + (result?.raw.library.length ?? 0);
-  const mayDebridAnswer = result?.debridErrors?.some((e) => !NEEDS_SOMEBODY.includes(e.code));
+  const mayDebridAnswer = result?.debridErrors?.some((e) => MAY_ANSWER_SOON.test(e.code));
   return {
     ...counts,
     noStreamAddon,
