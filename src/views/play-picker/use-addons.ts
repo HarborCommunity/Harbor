@@ -9,9 +9,9 @@ import {
 import { cachedUserAddons, withDebridKeys, type Addon } from "@/lib/addons";
 import { noteStremioAddons, resolveEffectiveStremioAuthKey } from "@/lib/auth";
 import {
-  getNuvioAccountId,
   isNuvioProviderActive,
   isNuvioSignedIn,
+  nuvioSignInRanOut,
 } from "@/lib/nuvio/nuvio-client";
 import { answeredNuvioAddons, fetchNuvioAddons } from "@/lib/nuvio/nuvio-sync";
 import { applyOrderToItems, loadDisplayOrder } from "@/lib/addons-store/reorder";
@@ -51,7 +51,7 @@ type Known = {
   noStreamAddon: boolean;
   /** An account gave no list, or an addon no manifest: there may be more than Harbor could ask. */
   unreadAddons: boolean;
-  /** Nuvio is in use, but nobody can read its list before somebody signs in again. */
+  /** Only that is missing: Nuvio's list, which nobody can read before somebody signs in again. */
   signInRanOut: boolean;
 };
 
@@ -168,10 +168,9 @@ export function useAddons(
       const usesNuvio = isNuvio || nuvioAddonMode === "combined";
       const allNuvio = usesNuvio ? await fetchNuvioAddons().catch(() => []) : [];
       const nuvioAddons = filterEnabled(allNuvio);
-      // With an account but no sign-in, that ran out. It may do so while the list is read.
-      const signInRanOut = usesNuvio && !isNuvioSignedIn() && getNuvioAccountId() !== null;
+      const isGone = usesNuvio && nuvioSignInRanOut();
       const asksNuvio = usesNuvio && isNuvioSignedIn();
-      const nuvioAnswer = asksNuvio ? answeredNuvioAddons() : signInRanOut ? null : [];
+      const nuvioAnswer = asksNuvio ? answeredNuvioAddons() : isGone ? null : [];
       const allInstalled = await fetchInstalledAddons().catch(() => []);
       const installed = filterEnabled(allInstalled);
       if (cancelled) return;
@@ -206,13 +205,12 @@ export function useAddons(
         const known = hasAnyResources(a) ? a : read.get(a.transportUrl);
         return !neverAsked(a) && (!known || declaresStream(known));
       });
-      const unreadAddons =
-        !answer ||
-        !allHere ||
-        // The copy on this PC is searched then, but the account may have more by now.
-        !nuvioAnswer ||
-        resolved.some((a) => !read.has(a.transportUrl) && !neverAsked(a));
-      const noneStreams = !unreadAddons && !anyMayStream;
+      const mayAnswerLater =
+        !answer || !allHere || resolved.some((a) => !read.has(a.transportUrl) && !neverAsked(a));
+      // While Nuvio is in use its copy on this PC is searched without an answer, but the account may hold more.
+      const unreadAddons = mayAnswerLater || (isNuvio && !nuvioAnswer);
+      const signInRanOut = isNuvio && isGone && !mayAnswerLater;
+      const noneStreams = !mayAnswerLater && !!nuvioAnswer && !anyMayStream;
       merged.length = 0;
       merged.push(...filterAdultAddons(resolved, settings.hideContent.adult !== false));
       const savedOrder = loadDisplayOrder();

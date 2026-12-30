@@ -24,6 +24,7 @@ import {
   installedAtHostOf,
   isInstalled,
   transportUrlFor,
+  SignInNeededError,
   uninstallAddon,
 } from "@/lib/addon-store";
 import { openUrl } from "@/lib/window";
@@ -107,8 +108,8 @@ export function RecommendedAddonCard({
     try {
       await uninstallAddon(id);
       setInstalled(false);
-    } catch {
-      setError(t("Couldn't remove. Try again."));
+    } catch (e) {
+      setError(e instanceof SignInNeededError ? e.message : t("Couldn't remove. Try again."));
     }
   };
 
@@ -211,8 +212,8 @@ export function ManualAddonCard({
     try {
       await uninstallAddon(installed.id, installed.transportUrl);
       setInstalled(null);
-    } catch {
-      setError(t("Couldn't remove. Try again."));
+    } catch (e) {
+      setError(e instanceof SignInNeededError ? e.message : t("Couldn't remove. Try again."));
     } finally {
       setBusy(false);
     }

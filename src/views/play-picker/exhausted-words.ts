@@ -21,7 +21,7 @@ export type SearchOutcome = {
   addonCount: number;
   debridCount: number;
   noStreamAddon: boolean;
-  /** Nuvio's list cannot be read before somebody signs in again. */
+  /** Nothing else is missing: Nuvio's list cannot be read before somebody signs in again. */
   signInRanOut: boolean;
   inCinemas: boolean;
 };
@@ -82,7 +82,7 @@ export function searchOutcome(
   return {
     ...counts,
     noStreamAddon,
-    signInRanOut,
+    signInRanOut: signInRanOut && result !== null,
     rawCount,
     down: [...new Set(result?.addonErrors?.map((e) => e.name))],
     unread: unreadAddons || !addons || !result,
@@ -98,12 +98,12 @@ export function unansweredWords(
     silent = [],
     signInRanOut,
   }: Pick<SearchOutcome, "down" | "signInRanOut"> & { silent?: string[] },
-): { headline: string; words: string; helps: "again" | null } {
+): { headline: string; words: string; helps: "again" | "signIn" } {
   if (signInRanOut && down.length + silent.length === 0) {
     return {
       headline: t("Could not load sources"),
       words: t("Your Nuvio sign-in has expired. Sign in again in Settings."),
-      helps: null,
+      helps: "signIn",
     };
   }
   const headline =
@@ -141,7 +141,7 @@ export function exhaustedWords(
   headline: string;
   words: string;
   reasons: string[];
-  helps: "addons" | "again" | "wider" | null;
+  helps: "addons" | "again" | "signIn" | "wider" | null;
 } {
   const plain = { reasons: [], helps: null };
   const noKey = t("No debrid key is set up.");

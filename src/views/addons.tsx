@@ -22,6 +22,7 @@ import {
   installFromUrl,
   loadInstalled,
   ManifestRateLimitError,
+  SignInNeededError,
   uninstallAddon,
 } from "@/lib/addon-store";
 import { useAuth } from "@/lib/auth";
@@ -273,7 +274,10 @@ export function AddonsView({ active = true }: { active?: boolean }) {
     } catch (e) {
       console.warn("[addons] uninstall failed", e);
       refetch();
-      showToast("error", t("Couldn't remove. Try again."));
+      showToast(
+        "error",
+        e instanceof SignInNeededError ? e.message : t("Couldn't remove. Try again."),
+      );
     }
   };
 

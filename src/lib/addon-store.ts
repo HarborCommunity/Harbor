@@ -744,6 +744,13 @@ function removeFromStremio(authKey: string, id: string, url?: string): Promise<b
   }).catch(() => false);
 }
 
+/** The account keeps the add-on until somebody signs in to it again. */
+export class SignInNeededError extends Error {
+  constructor() {
+    super(t("Your Nuvio sign-in has expired. Sign in again in Settings."));
+  }
+}
+
 /** Rejects when an account whose add-ons are shown still has it: it would come back from there. */
 export async function uninstallAddon(id: string, transportUrl?: string): Promise<void> {
   const removed = transportUrl
@@ -763,13 +770,15 @@ export async function uninstallAddon(id: string, transportUrl?: string): Promise
   const nuvio = isNuvioProviderActive();
   const both = addonsOfBothAccounts();
   const authKey = nuvio && both ? resolveEffectiveStremioAuthKey() : readAuthKey();
-  const answers = await Promise.all([
+  const [goneFromNuvio, goneFromStremio] = await Promise.all([
     !targetUrl || !(nuvio || both) || removeFromNuvio(targetUrl),
     !authKey || removeFromStremio(authKey, id, transportUrl),
   ]);
-  const gone = answers.every(Boolean);
+  const gone = goneFromNuvio && goneFromStremio;
   if (nuvio) (await import("@/lib/nuvio/nuvio-sync")).announceNuvioAddonsChanged();
   tellAddonChange(id, gone ? false : undefined);
+  if (!goneFromNuvio && (await import("@/lib/nuvio/nuvio-client")).nuvioSignInRanOut())
+    throw new SignInNeededError();
   if (!gone) throw new Error("The account still has the add-on.");
 }
 

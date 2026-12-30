@@ -11,7 +11,7 @@ import {
   withNuvio,
 } from "./helpers/addon-accounts";
 
-const { installFromUrl, uninstallAddon, setAddonEnabled } =
+const { installFromUrl, SignInNeededError, uninstallAddon, setAddonEnabled } =
   await import("../src/lib/addon-store.ts");
 const { addAddonToNuvio, deleteAddonFromNuvio, pullAddonsFromNuvio, switchNuvioAddon } =
   await import("../src/lib/nuvio/nuvio-sync.ts");
@@ -299,8 +299,14 @@ test("the change that finds the sign-in gone waits like the one after it", async
 
 test("an add-on of the account cannot be removed while the sign-in is gone, any other can", async () => {
   const account = nuvio(["a"], ["a"]);
+  account.silent();
+  const isAboutSignIn = async () => {
+    const error: Error = await uninstallAddon("a", url("a")).then(assert.fail, (e) => e);
+    return error instanceof SignInNeededError && /sign-in has expired/.test(error.message);
+  };
+  assert.equal(await isAboutSignIn(), false, "it may answer in a moment");
   runsOut();
-  await assert.rejects(uninstallAddon("a", url("a")));
+  assert.equal(await isAboutSignIn(), true);
   assert.deepEqual(account.onThisPc(), ["a"], "it is not said to be gone");
   assert.equal(await deleteAddonFromNuvio(1, url("only-stremio-has-it")), true);
 });

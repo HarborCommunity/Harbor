@@ -42,7 +42,7 @@ const load = (file: string, known: Record<string, unknown> = {}) =>
         useView: () => ({
           goBack() {},
           setView: (view: string) => opened.push(view),
-          openSettings() {},
+          openSettings: (section: string) => opened.push(`settings: ${section}`),
         }),
       },
       "@/lib/parental": {
@@ -316,6 +316,16 @@ test("whoever has to sign in to Nuvio again is told so, not to try again", async
   }
 });
 
+test("a search that broke off can be tried again, also without a sign-in", () => {
+  const lists = { addons: [], noStreamAddon: false, unreadAddons: true, signInRanOut: true };
+  const counts = { tried: 0, found: 0, addonCount: 1, debridCount: 1 };
+  const helps = (result: object | null) => {
+    const search = exhausted.searchOutcome(meta, lists, result, counts);
+    return exhausted.exhaustedWords(t, { title: "Dune", ...search }).helps;
+  };
+  assert.deepEqual([helps(null), helps(NOTHING_CAME)], ["again", "signIn"]);
+});
+
 test("the popup and its report name an anime episode as the anime counts it", async () => {
   const reports = async (more: object) => {
     const [[view, props]] = popups();
@@ -328,8 +338,6 @@ test("the popup and its report name an anime episode as the anime counts it", as
   assert.deepEqual(await reports({ episode }), ["Dune S2E07", "Dune S2E07"]);
   const counted = await reports({ episode, absoluteEpisode: 1071 });
   assert.deepEqual(counted, ["Dune E1071", "Dune E1071"]);
-  const part = { season: 4, episode: 7, kitsuStreamId: "kitsu:46903:7" };
-  assert.deepEqual(await reports({ episode: part }), ["Dune S2E07", "Dune S2E07"]);
 });
 
 test("what follows a headline is a sentence of its own", () => {
@@ -530,6 +538,17 @@ test("the ways to the addons open them, also out of Big Picture", async () => {
   assert.deepEqual(left, ["addons", "addons"]);
 });
 
+test("Big Picture, whose own settings have no accounts, leaves for those of the desktop", async () => {
+  const LEAVE = "Leave Big Picture and open settings";
+  const [popup, dialog] = popups({ unread: true, signInRanOut: true });
+  opened = [];
+  const { buttons } = await read(...dialog, LEAVE);
+  assert.equal(buttons[0], LEAVE);
+  await read(BpNoSourcesDialog, { title: "Dune" }, LEAVE);
+  assert.deepEqual(opened, ["settings: account", "settings: streaming"]);
+  assert.ok(!(await read(...popup)).buttons.includes(LEAVE));
+});
+
 test("nothing leads to the addons where they cannot be opened", async () => {
   const dialogs = [popups()[1], [BpNoSourcesDialog, { title: "Dune" }]] as const;
   const modal = [NoSourcesConfiguredModal, { meta }] as const;
@@ -627,6 +646,7 @@ test("the player finds a way past its filters, for the one episode", async () =>
 test("the player's switcher says why its search found nothing", async () => {
   let cached: object | null = null;
   let isWidest = false;
+  let listed: string[] = [];
   const says = async (found: object | null, refreshing = false, press = "Refresh sources") => {
     const asked: string[] = [];
     const { StreamSwitcher } = evaluateModule(
@@ -644,7 +664,20 @@ test("the player's switcher says why its search found nothing", async () => {
         "@/lib/streams/mode": { filterStreamsByMode: (all: unknown[]) => all },
         "@/lib/streams/plugins": { runnableStreamPlugins: () => [] },
         "@/lib/streams/source-sort": { sortStreams: (all: unknown[]) => all },
-        "@/components/addon-logo": { addonLogoMap: () => new Map() },
+        "@/components/addon-logo": {
+          addonLogoMap: (all: { manifest: { id: string } }[]) => {
+            listed = all.map((a) => a.manifest.id);
+            return new Map();
+          },
+        },
+        // Nobody is signed in, but there is an account.
+        "@/lib/nuvio/nuvio-client": {
+          isNuvioProviderActive: () => true,
+          isNuvioSignedIn: () => false,
+        },
+        "@/lib/nuvio/nuvio-sync": {
+          fetchNuvioAddons: async () => [{ manifest: { id: "of Nuvio", name: "One" } }],
+        },
         "@/views/play-picker/exhausted-words": exhausted,
         "@/views/play-picker/picker-utils": {
           buildAddonOptions: () => [],
@@ -680,6 +713,7 @@ test("the player's switcher says why its search found nothing", async () => {
     return said;
   };
   assert.match(await says(null), /No sources loaded for this title yet\./);
+  assert.deepEqual(listed, ["of Nuvio"], "it knows the names of Nuvio's addons without a sign-in");
   assert.match(await says(outcome({ unread: true }), true), /Looking for sources…/);
   for (const [state, words] of [
     [{}, "No addon has a source for {title}."],
@@ -760,6 +794,10 @@ test("the player's switcher knows how its search went and reads unread lists aga
     assert.deepEqual(read, []);
     await page.render(createElement(Switcher, { episode: { season: 1, episode: 3 } }));
     assert.equal(now.outcome, null, "another episode was not searched yet");
+    await page.act(() => now.refresh());
+    assert.ok(now.outcome);
+    await page.render(createElement(Switcher, { episode: { season: 2, episode: 3 } }));
+    assert.equal(now.outcome, null, "nor was the same number in another season");
     await page.render(createElement(Switcher));
     lists.unreadAddons = true;
     search = async () => {

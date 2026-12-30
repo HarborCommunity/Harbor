@@ -3047,7 +3047,7 @@ export function forgetNuvioAddons(slot: number): void {
   answeredAddonLists.delete(key);
 }
 
-/** Whether there is a list to read or change, also after the sign-in ran out: what is changed then waits. */
+/** Whether there is a list to read or change, also after the sign-in ran out: only removing needs one. */
 const hasNuvioAccount = (): boolean => isNuvioSignedIn() || getNuvioAccountId() !== null;
 
 // Rises when somebody signs out: the same person may be back before an answer from then is.
@@ -3233,6 +3233,8 @@ export function announceNuvioAddonsChanged(
 /** Saved manifests load instantly; this looks for newer ones behind them. */
 async function recheckNuvioManifests(urls: string[]): Promise<void> {
   const stillHere = watchSignIn();
+  // Without a sign-in nothing is looked at, so nothing counts as looked at either.
+  if (!stillHere()) return;
   const due = urls.filter(isManifestDue).map((url) => ({ url, check: startManifestCheck(url) }));
   // One slow addon must not hold back the news of the others, nor every addon reload the lists.
   let news: ReturnType<typeof setTimeout> | undefined;

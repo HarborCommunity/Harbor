@@ -64,7 +64,7 @@ const manifest = (v: string) => ({
   return reply([]);
 };
 
-const { saveNuvioState } = await import("@/lib/nuvio/nuvio-client");
+const { loadNuvioState, saveNuvioState } = await import("@/lib/nuvio/nuvio-client");
 const { signOutNuvio } = await import("@/lib/nuvio/nuvio-auth");
 const { addAddonToNuvio, fetchNuvioAddons } = await import("@/lib/nuvio/nuvio-sync");
 const { fetchInstalledAddons, installAddon, installFromUrl, loadInstalled, uninstallAddon } =
@@ -199,6 +199,23 @@ test("an unchanged manifest is refreshed quietly", async () => {
   await settle();
   assert.equal(manifestRequests, 1);
   assert.equal(events.includes(CHANGED), false);
+});
+
+test("a list that is read without a sign-in does not put the next look off", async (t: any) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  signIn("2.0.0");
+  await versions();
+  await settle();
+  version = "3.0.0";
+  t.mock.timers.tick(60 * 60_000);
+  saveNuvioState({ ...loadNuvioState(), session: null });
+  assert.deepEqual(await versions(), ["2.0.0"]);
+  await settle();
+  assert.equal(manifestRequests, 1);
+  open();
+  await versions();
+  await settle();
+  assert.deepEqual(await versions(), ["3.0.0"]);
 });
 
 test("an addon that is down keeps its saved manifest", async () => {

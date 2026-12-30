@@ -8,7 +8,7 @@ import { NuvioAuthModal } from "@/components/nuvio-auth-modal";
 import { activateNuvioAccountProvider } from "@/lib/nuvio/nuvio-auth";
 import { signOutNuvio } from "@/lib/nuvio/nuvio-auth";
 import { pullNuvioProfiles } from "@/lib/nuvio/nuvio-profiles";
-import { loadNuvioState } from "@/lib/nuvio/nuvio-client";
+import { loadNuvioState, nuvioSignInRanOut } from "@/lib/nuvio/nuvio-client";
 import type { NuvioAccountState } from "@/lib/nuvio/nuvio-types";
 
 export function NuvioCard() {
@@ -40,6 +40,18 @@ export function NuvioCard() {
     setRefreshing(false);
   };
 
+  const signOutRow = (
+    <SettingRow
+      icon={<LogOut size={18} strokeWidth={2} />}
+      label={t("Sign out of Nuvio")}
+      desc={t("Stops syncing with your Nuvio account on this device.")}
+    >
+      <SButton variant="danger" onClick={signOutNuvio}>
+        {t("Sign out")}
+      </SButton>
+    </SettingRow>
+  );
+
   if (!session) {
     return (
       <>
@@ -52,6 +64,7 @@ export function NuvioCard() {
             {t("Connect Nuvio")}
           </SButton>
         </SettingRow>
+        {nuvioSignInRanOut() && signOutRow}
         {showAuth && (
           <NuvioAuthModal
             onClose={() => setShowAuth(false)}
@@ -90,15 +103,7 @@ export function NuvioCard() {
         </span>
       </SettingRow>
 
-      <SettingRow
-        icon={<LogOut size={18} strokeWidth={2} />}
-        label={t("Sign out of Nuvio")}
-        desc={t("Stops syncing with your Nuvio account on this device.")}
-      >
-        <SButton variant="danger" onClick={signOutNuvio}>
-          {t("Sign out")}
-        </SButton>
-      </SettingRow>
+      {signOutRow}
 
       {showAuth && (
         <NuvioAuthModal

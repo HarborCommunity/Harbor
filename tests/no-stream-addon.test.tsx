@@ -262,8 +262,9 @@ test("a stream addon that is switched off is not one to install", async (t) => {
 test("the source list asks to sign in to Nuvio again when that has expired", async (t) => {
   const { withNuvio } = await import("./helpers/addon-accounts.ts");
   const { loadNuvioState, saveNuvioState } = await import("../src/lib/nuvio/nuvio-client.ts");
-  const settings = { instantPlay: false, nuvioAddonMode: "combined" as const };
+  const settings = { instantPlay: false, accountProvider: "nuvio" as const };
   const harbor = await wholeHarbor(t, {}, settings, { brings: ["meta"] });
+  localStorage.setItem("harbor.account-provider", "nuvio");
   withNuvio();
   saveNuvioState({ ...loadNuvioState(), session: null });
   await harbor.wants(1);
@@ -379,6 +380,7 @@ async function dialogsOf(own: object = {}, more: object = {}, tried = 0, props: 
         BpAutoExhaustedDialog: (props: unknown) => (seen.push(["exhausted", props]), null),
         BpNoSourcesDialog: (props: unknown) => (seen.push(["no sources", props]), null),
         useLeaveForAddons: () => () => {},
+        useLeaveForSettings: () => () => {},
       },
     }),
   );
@@ -414,7 +416,7 @@ test("the source list of Big Picture says why it is empty and leads on", async (
   assert.deepEqual(ways(over.buttons), [], "nobody is led away from a film that runs");
 });
 
-test("Big Picture names an episode as the popup does, in its list and in its dialog", async () => {
+test("Big Picture names an episode as the lists in the player do, in its list and in its dialog", async () => {
   const asked = { addonQuorum: { queriedAddonIds: ["one"] } };
   const part = { season: 4, episode: 2, kitsuStreamId: "kitsu:46903:2" };
   for (const [episode, name] of [
@@ -433,6 +435,10 @@ test("Big Picture learns that the Nuvio sign-in ran out", async () => {
   const seen = await dialogsOf(ranOut);
   assert.ok(seen.said.includes("Your Nuvio sign-in has expired."), seen.said);
   assert.ok(!seen.buttons.includes("Try again"));
+  const LEAVE = "Leave Big Picture and open settings";
+  assert.ok(seen.buttons.includes(LEAVE));
+  const over = await dialogsOf(ranOut, {}, 0, { mode: "switch" });
+  assert.ok(!over.buttons.includes(LEAVE), "nobody is led away from a film that runs");
   assert.equal(seen[0][1].outcome.signInRanOut, true);
 });
 

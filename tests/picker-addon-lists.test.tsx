@@ -156,11 +156,55 @@ test("nor is one whose sign-in ran out by itself", async (t) => {
   assert.deepEqual(other.knows(), MISSING, "Stremio is in use and Nuvio not asked");
   assert.equal(other.ranOut(), false);
   await other.changes({ nuvioAddonMode: "combined" });
-  assert.deepEqual([other.knows(), other.ranOut()], [UNREAD, true]);
+  assert.deepEqual([other.knows(), other.ranOut()], [THERE, false], "nor does it search Nuvio's");
   await signOutNuvio();
   const picker = await opens(t);
   await picker.changes({ nuvioAddonMode: "combined" });
   assert.deepEqual(picker.knows(), MISSING, "after signing out there is no account");
+});
+
+test("somebody who never signed in to Nuvio has no sign-in that ran out", async (t) => {
+  nuvio([]);
+  await signOutNuvio();
+  localStorage.setItem("harbor.account-provider", "nuvio");
+  const picker = await opens(t);
+  assert.deepEqual([picker.knows(), picker.ranOut()], [MISSING, false]);
+});
+
+test("with Stremio in use a Nuvio that does not answer is not waited for, nor called empty", async (t) => {
+  nuvio([]);
+  nuvioIsDown();
+  localStorage.setItem("harbor.account-provider", "stremio");
+  const picker = await opens(t);
+  await picker.changes({ nuvioAddonMode: "combined" });
+  assert.deepEqual(picker.knows(), THERE);
+  saveNuvioState({ ...loadNuvioState(), session: null });
+  await picker.readsAgain();
+  assert.deepEqual([picker.knows(), picker.ranOut()], [THERE, false], "nor without a sign-in");
+});
+
+test("a sign-in that runs out is not the reason while something else may answer", async (t) => {
+  nuvio(["streams"], ["streams"]);
+  answersWith((address, others) =>
+    address === url("streams") ? new Response("", { status: 503 }) : others(),
+  );
+  saveNuvioState({ ...loadNuvioState(), session: null });
+  const picker = await opens(t);
+  assert.deepEqual([picker.knows(), picker.ranOut()], [UNREAD, false]);
+});
+
+test("a sign-in that runs out while the list is read is noticed", async (t) => {
+  nuvio(["streams"], ["streams"]);
+  answersWith((address, others) =>
+    address.includes("/auth/v1/token")
+      ? new Response("", { status: 400 })
+      : address.includes("/rest/v1/addons?")
+        ? new Response("", { status: 401 })
+        : others(),
+  );
+  const picker = await opens(t);
+  assert.equal(loadNuvioState().session, null);
+  assert.deepEqual([picker.knows(), picker.ranOut()], [UNREAD, true]);
 });
 
 test("a sign-in that runs out takes the add-ons neither from the catalogs nor from the subtitles", async () => {

@@ -292,16 +292,29 @@ function errorsShown(name: string, text: string): string[] {
     if (ts.isCallExpression(node) && node.expression.getText() === "failureCodeFor") return false;
     return ts.forEachChild(node, (child) => isRaw(child, caught) || undefined) ?? false;
   };
+  /** The names that a parameter or a variable brings, also one that is taken apart. */
+  const namesIn = (name: ts.BindingName): string[] =>
+    ts.isIdentifier(name)
+      ? [name.text]
+      : name.elements.flatMap((e) => (ts.isBindingElement(e) ? namesIn(e.name) : []));
+  const getsAnError = (node: ts.Node): boolean => {
+    const { parent } = node;
+    if (ts.isBinaryExpression(parent)) return /\.on[a-z]+$/.test(parent.left.getText());
+    if (!ts.isCallExpression(parent)) return false;
+    const place = parent.arguments.indexOf(node as ts.Expression);
+    const called = parent.expression.getText();
+    return called.endsWith(".catch") || (called.endsWith(".then") && place === 1);
+  };
   const look = (node: ts.Node, caught: string[]): void => {
     let known = caught;
     if (ts.isCatchClause(node) && node.variableDeclaration)
-      known = [...caught, node.variableDeclaration.name.getText()];
+      known = [...caught, ...namesIn(node.variableDeclaration.name)];
+    if ((ts.isArrowFunction(node) || ts.isFunctionExpression(node)) && getsAnError(node))
+      known = [...caught, ...node.parameters.flatMap((p) => namesIn(p.name))];
+    if (ts.isVariableDeclaration(node) && node.initializer && isRaw(node.initializer, caught))
+      caught.push(...namesIn(node.name));
     if (ts.isCallExpression(node)) {
       const called = node.expression.getText();
-      if (/\.catch$/.test(called))
-        for (const given of node.arguments)
-          if (ts.isArrowFunction(given))
-            known = [...caught, ...given.parameters.map((p) => p.name.getText())];
       const isLog = /^(d(log|info|warn)|console\.\w+)$/.test(called);
       if (isLog && node.arguments.some((given) => isRaw(given, known)))
         shown.push(`${name}: ${node.getText().slice(0, 80)}`);
@@ -318,10 +331,17 @@ test("nor do they show an addon's error as it came, which can hold its address",
     "try {} catch (e) { console.warn(`failed: ${e}`); }",
     "load().catch((why) => dwarn(why.message));",
     "if (settled.status !== 'fulfilled') dwarn('failed', settled.reason);",
+    "load().then(ok, (e) => dwarn('failed', e));",
+    "load().catch(function (e) { dwarn(e); });",
+    "image.onerror = (e) => dwarn(e);",
+    "try {} catch ({ message }) { dwarn(message); }",
+    "try {} catch (e) { const why = String(e); dwarn(why); }",
   ])
     assert.equal(errorsShown("made-up.ts", line).length, 1, line);
   const code = "try {} catch (e) { dwarn(failureCodeFor(e), e instanceof Error ? e.name : ''); }";
   assert.deepEqual(errorsShown("made-up.ts", code), []);
+  const answer = "load().then((found) => dlog(found.length), () => {});";
+  assert.deepEqual(errorsShown("made-up.ts", answer), []);
   const files = globSync(
     "src/lib/{streams/{addons,aiostatus,pipeline,plugins/*},subtitles/{addon-source,search,providers/addons}}.ts",
   );
