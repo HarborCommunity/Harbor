@@ -1,3 +1,5 @@
+import { useMetadataRevision } from "@/lib/music/use-track-metadata";
+import { effectiveTrack } from "@/lib/music/track-metadata";
 import { useRef, useState, type MouseEvent } from "react";
 import { Music2, Plus, X } from "@/components/icons/music-icons";
 import { hideMusicRecent, isMusicRecentHidden } from "@/lib/music/hidden-recents";
@@ -126,6 +128,7 @@ function NewPlaylistTile({
 
 function MusicRecentsRow({ ctx, title }: { ctx: MusicBandContext; title: string }) {
   const t = ctx.t;
+  useMetadataRevision();
   const recents = ctx.player.recents.filter((track) => !isMusicRecentHidden(track.id)).slice(0, 18);
   const items = recents.map(trackItem);
   const anchor = useRef<HTMLElement | null>(null);
@@ -157,41 +160,52 @@ function MusicRecentsRow({ ctx, title }: { ctx: MusicBandContext; title: string 
     <section className="music-quick-section">
       <MusicSectionHead title={title} onViewAll={ctx.openLibrary} />
       <div className="music-quick-grid">
-        {recents.slice(0, 8).map((item) => (
-          <div key={item.id} className="music-quick-item" onContextMenu={openMenu(item)}>
-            <button
-              type="button"
-              className="music-quick-remove"
-              aria-label={t("music.recents.remove", { title: item.title })}
-              title={t("music.recents.remove", { title: item.title })}
-              onClick={(event) => {
-                event.stopPropagation();
-                hideMusicRecent(item.id);
-              }}
-            >
-              <X size={13} aria-hidden="true" />
-            </button>
-            <button
-              className="music-quick-art"
-              type="button"
-              aria-label={t("music.card.openItem", { title: item.title })}
-              onClick={() => ctx.openItem(trackItem(item), items)}
-            >
-              {item.artwork ? <img src={item.artwork} alt="" /> : <Music2 size={24} aria-hidden />}
-            </button>
-            <div className="music-quick-copy">
-              <button type="button" onClick={() => ctx.openItem(trackItem(item), items)}>
-                <strong>{item.title}</strong>
+        {recents.slice(0, 8).map((item) => {
+          const display = effectiveTrack(item);
+          return (
+            <div key={item.id} className="music-quick-item" onContextMenu={openMenu(item)}>
+              <button
+                type="button"
+                className="music-quick-remove"
+                aria-label={t("music.recents.remove", { title: display.title })}
+                title={t("music.recents.remove", { title: display.title })}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  hideMusicRecent(item.id);
+                }}
+              >
+                <X size={13} aria-hidden="true" />
               </button>
-              <MusicArtistLink name={item.artist} track={item} className="music-quick-artist" />
-              <div className="music-quick-indicators">
-                <MusicMediaBadge kind={item.mediaKind} />
-                <MusicTrackPlaylistChip track={item} />
-                <MusicTrackMixChip track={item} />
+              <button
+                className="music-quick-art"
+                type="button"
+                aria-label={t("music.card.openItem", { title: display.title })}
+                onClick={() => ctx.openItem(trackItem(item), items)}
+              >
+                {item.artwork ? (
+                  <img src={item.artwork} alt="" />
+                ) : (
+                  <Music2 size={24} aria-hidden />
+                )}
+              </button>
+              <div className="music-quick-copy">
+                <button type="button" onClick={() => ctx.openItem(trackItem(item), items)}>
+                  <strong>{display.title}</strong>
+                </button>
+                <MusicArtistLink
+                  name={display.artist}
+                  track={display}
+                  className="music-quick-artist"
+                />
+                <div className="music-quick-indicators">
+                  <MusicMediaBadge kind={item.mediaKind} />
+                  <MusicTrackPlaylistChip track={item} />
+                  <MusicTrackMixChip track={item} />
+                </div>
               </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
       <MusicTrackMenu
         anchorRef={anchor}

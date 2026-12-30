@@ -1,3 +1,5 @@
+import { effectiveTrack } from "@/lib/music/track-metadata";
+import { useMetadataRevision } from "@/lib/music/use-track-metadata";
 import { MusicHeroMedia } from "./music-hero-media";
 import { useHeroLayers } from "./use-hero-layers";
 import { MusicArtistLink } from "@/components/music/music-artist-link";
@@ -84,7 +86,9 @@ export function MusicHomeHero({
     0,
     candidates.findIndex((item) => item.id === selectedId),
   );
-  const feature = candidates[selected];
+  useMetadataRevision();
+  const original = candidates[selected];
+  const feature = original?.kind === "track" ? effectiveTrack(original) : original;
   const firstVisible = Math.min(
     Math.floor(selected / visibleCount) * visibleCount,
     Math.max(0, candidates.length - visibleCount),
@@ -183,7 +187,7 @@ export function MusicHomeHero({
               )}
             </p>
             <div className="music-home-feature-actions">
-              {feature?.kind === "track" ? (
+              {original?.kind === "track" ? (
                 <button
                   type="button"
                   className="music-collection-play"
@@ -194,7 +198,7 @@ export function MusicHomeHero({
                   title={t("music.play")}
                   onClick={() =>
                     openSourcePicker(
-                      feature,
+                      original,
                       candidates.flatMap((item) => (item.kind === "track" ? [item] : [])),
                     )
                   }
@@ -205,7 +209,7 @@ export function MusicHomeHero({
                 <button
                   type="button"
                   className="music-home-primary"
-                  onClick={() => onOpen(feature, candidates)}
+                  onClick={() => onOpen(original, candidates)}
                 >
                   {t("music.home.exploreRelease")}
                   <ArrowUpRight size={18} />
@@ -224,7 +228,7 @@ export function MusicHomeHero({
                 <button
                   type="button"
                   className="music-home-text"
-                  onClick={() => onOpen(feature, candidates)}
+                  onClick={() => onOpen(original, candidates)}
                 >
                   <ArrowUpRight size={17} />
                   {t("music.discover")}
@@ -244,7 +248,7 @@ export function MusicHomeHero({
         <MusicHeroMedia
           item={feature}
           hovering={active && pageInSight && visible && (heroHover || heroFocus)}
-          onMenu={feature ? itemMenu.openFor(feature, selected) : undefined}
+          onMenu={feature ? itemMenu.openFor(original, selected) : undefined}
         />
         {feature?.kind === "track" && (
           <MusicBillboardRank
@@ -262,33 +266,36 @@ export function MusicHomeHero({
             className="music-feature-selector"
             style={{ gridTemplateColumns: `repeat(${visibleCandidates.length}, minmax(0, 1fr))` }}
           >
-            {visibleCandidates.map((item, index) => (
-              <div
-                key={item.id}
-                className="music-feature-choice"
-                data-selected={item.id === feature?.id}
-                onContextMenu={itemMenu.openFor(item, firstVisible + index)}
-              >
-                {item.kind === "track" && nowPlayingMatches(now, item) && (
-                  <MusicNowPlayingMark loading={now.phase === "resolving"} />
-                )}
-                <button
-                  type="button"
-                  aria-pressed={item.id === feature?.id}
-                  onClick={() => setSelectedId(item.id)}
+            {visibleCandidates.map((raw, index) => {
+              const item = raw.kind === "track" ? effectiveTrack(raw) : raw;
+              return (
+                <div
+                  key={item.id}
+                  className="music-feature-choice"
+                  data-selected={item.id === feature?.id}
+                  onContextMenu={itemMenu.openFor(raw, firstVisible + index)}
                 >
-                  {item.artwork && <img src={item.artwork} alt="" />}
-                  <span>
-                    <strong>{item.title}</strong>
-                  </span>
-                </button>
-                <MusicArtistLink
-                  name={item.artist}
-                  track={item.kind === "track" ? item : undefined}
-                  className="music-feature-artist"
-                />
-              </div>
-            ))}
+                  {item.kind === "track" && nowPlayingMatches(now, item) && (
+                    <MusicNowPlayingMark loading={now.phase === "resolving"} />
+                  )}
+                  <button
+                    type="button"
+                    aria-pressed={item.id === feature?.id}
+                    onClick={() => setSelectedId(item.id)}
+                  >
+                    {item.artwork && <img src={item.artwork} alt="" />}
+                    <span>
+                      <strong>{item.title}</strong>
+                    </span>
+                  </button>
+                  <MusicArtistLink
+                    name={item.artist}
+                    track={item.kind === "track" ? item : undefined}
+                    className="music-feature-artist"
+                  />
+                </div>
+              );
+            })}
           </div>
           <div className="music-feature-controls">
             <span dir="ltr">

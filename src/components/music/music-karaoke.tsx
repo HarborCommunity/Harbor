@@ -1,3 +1,4 @@
+import { useEffectiveTrack } from "@/lib/music/use-track-metadata";
 import { useCallback, useEffect, useRef, useState, type JSX, type KeyboardEvent } from "react";
 import { Loader2, MicVocal, X } from "@/components/icons/music-icons";
 import { useT } from "@/lib/i18n";
@@ -55,7 +56,7 @@ export function MusicKaraoke({
   const neteaseLyrics = useNeteaseLyricsEnabled();
   const player = useMusicPlayer();
   const reduced = useReducedMotion();
-  const track = player.current;
+  const track = useEffectiveTrack(player.current);
   const shell = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const column = useRef<HTMLOListElement>(null);
@@ -70,7 +71,9 @@ export function MusicKaraoke({
   const [lines, setLines] = useState<LyricLine[] | null>(null);
   const [loadStatus, setStatus] = useState<KaraokeStatus>("idle");
   const [loadedKey, setLoadedKey] = useState("");
-  const key = track ? `${track.connectorId ?? ""}:${track.id ?? ""}:${track.title ?? ""}` : "";
+  const key = track
+    ? JSON.stringify([track.connectorId, track.id, track.title, track.artist, track.album])
+    : "";
   const status = loadedKey === key ? loadStatus : "loading";
   const offset = getLyricOffset(player.current);
   const [syncPoints] = useLyricSync(track);

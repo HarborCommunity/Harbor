@@ -50,6 +50,7 @@ const ACTIVE_MODULE_SPOTIFY: u8 = 4;
 const ACTIVE_SOLOIST: u8 = 5;
 
 pub struct MusicState {
+    credits: lastfm::PlaybackCredits,
     db: db::MusicDb,
     registry: registry::ConnectorRegistry,
     engine: engine::MusicEngine,
@@ -76,6 +77,7 @@ impl MusicState {
             .register(Box::new(lastfm::LastFmConnector::new()))
             .expect("register Last.fm connector");
         Self {
+            credits: lastfm::PlaybackCredits::default(),
             db: db::MusicDb::new(),
             engine: engine::MusicEngine::new(),
             registry,

@@ -249,6 +249,7 @@ mod tests {
 
     fn track(title: &str, artist: &str) -> MusicTrack {
         MusicTrack {
+            scrobble: None,
             explicit: None,
             version: None,
             media_kind: None,

@@ -2,6 +2,8 @@ import { MusicActionGlyph, useMusicActionReceipt } from "@/components/music/musi
 import { MusicPlaylistToolbar } from "@/components/music/music-playlist-toolbar";
 import { usePlaylistFilters } from "@/lib/music/use-playlist-filters";
 import { LibraryTrackList } from "@/components/music/music-library-parts";
+import { useMetadataRevision } from "@/lib/music/use-track-metadata";
+import { trackMetadata } from "@/lib/music/track-metadata";
 import { useMusicPlayback } from "@/lib/music/use-music-playback";
 import { useMemo, useRef, useState } from "react";
 import {
@@ -54,14 +56,17 @@ export function MusicSimilarPage({
   const collection = usePlaylistFilters(contextId ?? seed.id, tracks);
   const visibleTracks = collection.tracks;
 
+  const revision = useMetadataRevision();
+  const seedTitle = trackMetadata(seed).title;
   const leads = useMemo(() => {
     const names = new Set<string>();
     for (const track of tracks) {
-      const lead = (artistCreditParts(track.artist)[0] ?? track.artist).trim().toLowerCase();
+      const { artist } = trackMetadata(track);
+      const lead = (artistCreditParts(artist)[0] ?? artist).trim().toLowerCase();
       if (lead) names.add(lead);
     }
     return names.size;
-  }, [tracks]);
+  }, [tracks, revision]);
 
   const start = (track: MusicTrack) => {
     recordMusicSimilarPlayback(
@@ -73,7 +78,7 @@ export function MusicSimilarPage({
   };
   const { playing, busy: resolving, play: playAll } = useCollectionPlayback(visibleTracks, start);
   const controls = useRef<HTMLDivElement>(null);
-  const title = label ?? t("music.similar.title", { title: seed.title });
+  const title = label ?? t("music.similar.title", { title: seedTitle });
   const playLabel = t(playing ? "music.pause" : "music.play");
   const saveLabel = t(
     saved === "done"
@@ -91,7 +96,7 @@ export function MusicSimilarPage({
   const save = () => {
     if (saved === "saving") return;
     setSaved("saving");
-    const name = label ?? t("music.similar.playlistName", { title: seed.title });
+    const name = label ?? t("music.similar.playlistName", { title: seedTitle });
     void forWhoBegan(async (whose) => {
       const playlist = await createMusicPlaylist(name, whose);
       await addTracksToMusicPlaylist(playlist.id, visibleTracks, whose);

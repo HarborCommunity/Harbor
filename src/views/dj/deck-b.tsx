@@ -15,6 +15,7 @@ import {
 import { sendDeckCommand, subscribeDeckAdopted } from "@/lib/music/deck-sync";
 import { getMusicState, musicSourceCandidates } from "@/lib/music/player";
 import type { MusicTrack } from "@/lib/music/types";
+import { useEffectiveTrack } from "@/lib/music/use-track-metadata";
 import { Hardware } from "./controls";
 import { clock } from "./deck-state";
 
@@ -191,7 +192,9 @@ export function DeckB({ next }: { next: MusicTrack | undefined }) {
   const isLive = state?.live ?? false;
   const onAir = false;
   const playing = isLive && !(state?.paused ?? true);
-  const title = loaded?.title ?? (isLive ? t("dj.b.loaded") : t("dj.b.empty"));
+  const display = useEffectiveTrack(loaded);
+  const upcoming = useEffectiveTrack(next);
+  const title = display?.title ?? (isLive ? t("dj.b.loaded") : t("dj.b.empty"));
   const blend = Math.round(((fade + 1) / 2) * 100);
   const elapsed = `${clock(state?.positionSeconds ?? 0)} / ${clock(state?.durationSeconds ?? 0)}`;
 
@@ -254,7 +257,11 @@ export function DeckB({ next }: { next: MusicTrack | undefined }) {
         <span className="dj-deckb-meta">
           <strong>{title}</strong>
           <small>
-            {loaded ? loaded.artist : next && !onAir ? `${t("dj.b.load")}: ${next.title}` : ""}
+            {display
+              ? display.artist
+              : upcoming && !onAir
+                ? `${t("dj.b.load")}: ${upcoming.title}`
+                : ""}
           </small>
         </span>
       </div>

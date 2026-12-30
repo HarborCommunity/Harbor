@@ -1,3 +1,4 @@
+import { useEffectiveTrack } from "@/lib/music/use-track-metadata";
 import {
   useCallback,
   useEffect,
@@ -121,10 +122,11 @@ export function MusicVideoSurface({
   const [lyricsOn, setLyricsOn] = useState(() => lyricsPreferred);
   const [lyrics, setLyrics] = useState<LyricLine[] | null>(null);
   const [lyricsLoadedTrack, setLyricsLoadedTrack] = useState("");
-  const lyricsTrackKey = lyricTranslationTrackKey(track);
+  const lyricsTrack = useEffectiveTrack(track);
+  const lyricsTrackKey = lyricTranslationTrackKey(lyricsTrack);
   const currentLyrics = lyricsLoadedTrack === lyricsTrackKey ? lyrics : null;
   const timedLyrics = currentLyrics ? applyLyricSync(currentLyrics, syncPoints) : null;
-  const translation = useLyricTranslation(track, currentLyrics, lyricsOn && ready && !mini);
+  const translation = useLyricTranslation(lyricsTrack, currentLyrics, lyricsOn && ready && !mini);
   const [lyricsBusy, setLyricsBusy] = useState(false);
   const [lyricsMissing, setLyricsMissing] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -228,7 +230,7 @@ export function MusicVideoSurface({
     let live = true;
     const controller = new AbortController();
     setLyricsBusy(true);
-    void loadTrackLyrics(track, controller.signal)
+    void loadTrackLyrics(lyricsTrack, controller.signal)
       .then((lines) => {
         if (!live) return;
         const timed = lines && lines.length > 0 && !lines[0].unsynced;

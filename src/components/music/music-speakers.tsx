@@ -1,3 +1,4 @@
+import { useEffectiveTrack } from "@/lib/music/use-track-metadata";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowLeft, LoaderCircle, RefreshCw } from "@/components/icons/music-icons";
 import { CastIcon } from "@/components/player/cast-icon";
@@ -39,6 +40,7 @@ export function MusicSpeakers({
     getMusicSpeakerState,
     getMusicSpeakerState,
   );
+  const display = useEffectiveTrack(state.track);
   const [devices, setDevices] = useState<CastDeviceInfo[] | null>(null);
   const [scanning, setScanning] = useState(false);
   const [working, setWorking] = useState<string | null>(null);
@@ -151,9 +153,9 @@ export function MusicSpeakers({
                 `music.cast.${state.phase === "idle" ? "stopped" : state.phase === "error" ? "loadFailed" : state.phase}`,
               )}
             </p>
-            {state.track && (
+            {display && (
               <p>
-                {state.track.title} · {state.track.artist}
+                {display.title} · {display.artist}
               </p>
             )}
           </div>

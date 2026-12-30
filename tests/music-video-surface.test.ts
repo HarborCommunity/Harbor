@@ -118,7 +118,11 @@ test("the video lyric overlay follows the saved live sync", () => {
   assert.match(source, /applyLyricSync\(currentLyrics, syncPoints\)/);
   assert.match(source, /lyrics=\{timedLyrics\}/);
   assert.match(source, /lyricsLoadedTrack === lyricsTrackKey \? lyrics : null/);
-  assert.match(source, /useLyricTranslation\(track, currentLyrics, lyricsOn && ready && !mini\)/);
+  assert.match(source, /const lyricsTrack = useEffectiveTrack\(track\)/);
+  assert.match(
+    source,
+    /useLyricTranslation\(lyricsTrack, currentLyrics, lyricsOn && ready && !mini\)/,
+  );
   assert.match(source, /translatedLyrics=\{translation.lines\}/);
 });
 

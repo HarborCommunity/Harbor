@@ -1,3 +1,4 @@
+import { useEffectiveTrack } from "@/lib/music/use-track-metadata";
 import { useMemo, useState } from "react";
 import { FolderOpen, Music2, Pause, Play, Radio, Server } from "@/components/icons/music-icons";
 import { Poster } from "@/components/poster";
@@ -116,7 +117,8 @@ function ResumeHero({
   const playing = current && player.phase === "playing";
   const position = current ? player.currentTime : 0;
   const time = position >= 1 ? clock(position) : "";
-  const artist = track.artist;
+  const display = useEffectiveTrack(track);
+  const artist = display.artist;
 
   let line = artist;
   if (sourceName && time) line = t("music.hero.resumeAt", { artist, source: sourceName, time });
@@ -136,8 +138,8 @@ function ResumeHero({
       <div className="relative z-10 flex min-w-0 flex-col justify-between p-8">
         <div className="min-w-0">
           <p className={KICKER}>{t("music.hero.resumeKicker")}</p>
-          <h2 className={TITLE} title={track.title}>
-            {track.title}
+          <h2 className={TITLE} title={display.title}>
+            {display.title}
           </h2>
           {player.error && current ? (
             <p className={`${DECK} text-danger`}>{player.error}</p>

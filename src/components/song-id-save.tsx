@@ -1,3 +1,4 @@
+import { trackMetadata } from "@/lib/music/track-metadata";
 import { useState } from "react";
 import { Check, Heart, LoaderCircle } from "@/components/icons/music-icons";
 import { forWhoBegan } from "@/components/music/for-who-began";
@@ -11,20 +12,26 @@ import type { MusicTrack } from "@/lib/music/types";
 type Song = { title: string; artist: string; album: string; artwork: string };
 type State = "idle" | "saving" | "saved" | "error";
 
-function bestMatch(tracks: MusicTrack[], song: Song): MusicTrack | null {
+function bestMatch(tracks: MusicTrack[], song: Pick<Song, "title" | "artist">): MusicTrack | null {
   const title = artistIdentityKey(song.title);
   const artist = artistIdentityKey(song.artist);
-  const exact = tracks.find(
-    (track) =>
-      artistIdentityKey(track.title) === title && artistIdentityKey(track.artist) === artist,
+  const candidates = tracks.map((track) => {
+    const credit = trackMetadata(track);
+    return {
+      track,
+      title: artistIdentityKey(credit.title),
+      artist: artistIdentityKey(credit.artist),
+    };
+  });
+  const exact = candidates.find(
+    (candidate) => candidate.title === title && candidate.artist === artist,
   );
-  if (exact) return exact;
-  const loose = tracks.find(
-    (track) =>
-      artistIdentityKey(track.title).includes(title) ||
-      title.includes(artistIdentityKey(track.title)),
-  );
-  return loose ?? tracks[0] ?? null;
+  const loose =
+    exact ??
+    candidates.find(
+      (candidate) => candidate.title.includes(title) || title.includes(candidate.title),
+    );
+  return loose?.track ?? tracks[0] ?? null;
 }
 
 export function SongIdSave({ song, compact }: { song: Song; compact: boolean }) {
@@ -36,8 +43,9 @@ export function SongIdSave({ song, compact }: { song: Song; compact: boolean }) 
     setState("saving");
     try {
       await forWhoBegan(async (whose) => {
-        const results = await searchTyped(`${song.artist} ${song.title}`.trim(), 12);
-        const track = bestMatch(results.tracks, song);
+        const credit = trackMetadata(song);
+        const results = await searchTyped(`${credit.artist} ${credit.title}`.trim(), 12);
+        const track = bestMatch(results.tracks, credit);
         if (!track) throw new Error("no match");
         if (musicLibraryName() !== whose) throw new AnotherListener();
         toggleMusicLiked(track);

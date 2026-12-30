@@ -404,6 +404,7 @@ fn track(entry: Track) -> Option<MusicTrack> {
     };
     let duration_seconds = entry.duration.unwrap_or_default();
     Some(MusicTrack {
+        scrobble: None,
         explicit: entry.explicit_lyrics,
         version: entry.title_version,
         media_kind: None,

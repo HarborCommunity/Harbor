@@ -1,3 +1,4 @@
+import { useEffectiveTrack } from "@/lib/music/use-track-metadata";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { Loader2, Minimize } from "@/components/icons/music-icons";
@@ -25,6 +26,7 @@ const CHROME =
  * stage it sits in. The chrome layered over it is in the same stacking context and comes along.
  */
 export function MusicVideoFullscreen({ track }: { track?: MusicTrack | null }) {
+  const display = useEffectiveTrack(track);
   const t = useT();
   const surfaces = useSyncExternalStore(
     musicVideoSurfaces.subscribe,
@@ -117,13 +119,13 @@ export function MusicVideoFullscreen({ track }: { track?: MusicTrack | null }) {
       <div
         className={`pointer-events-none absolute inset-x-0 top-0 z-10 flex items-start justify-between gap-6 bg-gradient-to-b from-black/70 to-transparent p-4 pb-16 transition-opacity duration-200 motion-reduce:transition-none ${awake ? "opacity-100" : "opacity-0"}`}
       >
-        {track ? (
+        {display ? (
           <span className="flex min-w-0 flex-col gap-1 px-3 pt-1.5">
             <strong className="truncate text-[clamp(20px,2.1vw,34px)] font-bold leading-tight text-white drop-shadow-[0_2px_12px_rgba(0,0,0,.95)]">
-              {track.title}
+              {display.title}
             </strong>
             <span className="truncate text-[clamp(13px,1.1vw,18px)] text-white/75 drop-shadow-[0_2px_10px_rgba(0,0,0,.95)]">
-              {track.artist}
+              {display.artist}
             </span>
           </span>
         ) : (

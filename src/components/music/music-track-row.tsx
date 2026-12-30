@@ -1,3 +1,4 @@
+import { useEffectiveTrack } from "@/lib/music/use-track-metadata";
 import { useTrackPlaybackState } from "@/lib/music/use-track-playback-state";
 import { useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import {
@@ -78,6 +79,7 @@ export function MusicTrackRow({
   className?: string;
 }) {
   const t = useT();
+  const display = useEffectiveTrack(track);
   const status = useTrackPlaybackState(track);
   loading = loading || status.loading;
   nowPlaying = nowPlaying || status.current;
@@ -141,7 +143,7 @@ export function MusicTrackRow({
           aria-label={
             nowPlaying
               ? t(paused ? "music.play" : "music.pause")
-              : t("music.playTrack", { title: track.title, artist: track.artist })
+              : t("music.playTrack", { title: display.title, artist: display.artist })
           }
           className="music-track-cover relative block size-14 shrink-0 overflow-hidden rounded-[4px] bg-elevated"
         >
@@ -189,16 +191,16 @@ export function MusicTrackRow({
               type="button"
               onClick={onOpen ?? onPlay}
               className="min-w-0 flex-1 truncate text-start text-[13px] font-semibold text-ink"
-              title={track.title}
+              title={display.title}
             >
-              {track.title}
+              {display.title}
             </button>
             {showDuration && rowBadge && <MusicCardBadgeChip badge={rowBadge} />}
           </span>
           <span className="flex min-w-0 items-center gap-2">
             <MusicArtistLink
-              name={track.artist}
-              track={track}
+              name={display.artist}
+              track={display}
               className="text-[13px] text-ink-subtle"
             />
             <MusicTrackPlaylistChip track={track} />
@@ -208,7 +210,7 @@ export function MusicTrackRow({
           <span className="music-track-badges ms-2 inline-flex shrink-0 items-center gap-[5px]">
             {rowBadge && <MusicCardBadgeChip badge={rowBadge} />}
             <MusicMediaBadge kind={track.mediaKind} compact />
-            <MusicTrackLabels track={track} />
+            <MusicTrackLabels track={display} />
           </span>
         )}
       </div>
@@ -217,7 +219,7 @@ export function MusicTrackRow({
           data-music-duration
           className="ms-4 inline-flex shrink-0 items-center gap-3 text-xs tabular-nums text-ink-muted"
         >
-          <MusicTrackLabels track={track} />
+          <MusicTrackLabels track={display} />
           <MusicMediaBadge kind={track.mediaKind} compact />
           <span>{track.durationLabel}</span>
         </span>
@@ -282,7 +284,7 @@ export function MusicTrackRow({
         onClick={openMenu}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={t("music.card.moreActions", { title: track.title })}
+        aria-label={t("music.card.moreActions", { title: display.title })}
         className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink-subtle opacity-0 transition-[color,background-color,opacity] duration-200 ease-out hover:bg-elevated hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 group-data-[menu-open]:opacity-100"
       >
         <MoreHorizontal size={16} aria-hidden="true" />

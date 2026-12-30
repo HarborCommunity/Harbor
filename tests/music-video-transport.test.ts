@@ -163,6 +163,7 @@ function loadSession(resolveStream: () => Promise<any>, decoder?: () => Promise<
     throw Error(name);
   });
   const session = evaluate("video-session.ts", (name: string) => {
+    if (name === "./track-metadata") return { effectiveTrack: (item: unknown) => item };
     if (name === "./video-surfaces") return surfaces;
     if (name === "./video-host")
       return {

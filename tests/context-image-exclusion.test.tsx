@@ -50,6 +50,8 @@ const common = {
 test("music track menus retain playback and text copying without a save-artwork command", async () => {
   const { useMusicTrackMenuItems } = load("../src/components/music/music-track-menu.tsx", {
     ...common,
+    "./music-track-editor": {},
+    "@/lib/music/use-track-metadata": { useEffectiveTrack: (track: unknown) => track },
     "@/components/icons/more-like-this-icon": { MoreLikeThisIcon: () => null },
     "@/lib/music/navigation": {},
     "@/lib/music/playback-origin": {
@@ -82,7 +84,7 @@ test("music track menus retain playback and text copying without a save-artwork 
   );
   assert.deepEqual(
     items.map((item: any) => item.id),
-    ["play", "next", "similar", "copy"],
+    ["play", "next", "similar", "edit-metadata", "copy"],
   );
   await items[0].run();
   assert.equal(played, 1);

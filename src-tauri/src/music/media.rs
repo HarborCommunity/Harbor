@@ -3,6 +3,9 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MusicTrack {
+    // Native playback clones share this handle. Never store it in the library or send it to a connector.
+    #[serde(skip)]
+    pub(super) scrobble: Option<std::sync::Arc<ScrobbleCredit>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) explicit: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -29,6 +32,20 @@ pub struct MusicStream {
     pub(super) bitrate: u64,
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub(super) http_headers: std::collections::BTreeMap<String, String>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct TrackCredit {
+    pub(super) title: String,
+    pub(super) artist: String,
+    pub(super) album: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ScrobbleCredit {
+    pub(super) key: String,
+    pub(super) automatic: TrackCredit,
+    pub(super) edit: std::sync::Mutex<Option<TrackCredit>>,
 }
 
 impl MusicTrack {

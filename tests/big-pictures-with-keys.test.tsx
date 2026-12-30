@@ -52,6 +52,7 @@ const everywhere: Record<string, unknown> = {
   "./anime-hero/use-hero-logos": { useHeroLogos: () => ({}) },
   "./featured-banner/big-card-stack": { BigCardStack: button },
   "@/lib/keyboard-navigation/geometry": { keysAreIn },
+  "@/lib/music/track-metadata": { effectiveTrack: (track: unknown) => track },
   "@/components/music/music-source-picker": { useMusicSourcePicker: () => ({}) },
   "@/components/music/music-item-menu": { useMusicItemMenu: () => ({ openFor: noop }) },
   "./use-hero-layers": { useHeroLayers: () => [] },

@@ -1,3 +1,5 @@
+import "./_localstorage-stub.ts";
+import * as metadata from "../src/lib/music/track-metadata.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -73,12 +75,14 @@ function fixture(
     likedTracks: [],
     error: null,
   };
+  const credits: ReturnType<typeof metadata.playbackCredit>[] = [];
   const attempts: MusicTrack[] = [];
   const seeks: number[] = [];
   const commands: string[] = [];
   let lookups = 0;
   const lookupConnectors: (string | undefined)[] = [];
   const scope = {
+    playbackCredit: metadata.playbackCredit,
     state,
     ownsMusicVideo: () => false,
     seekMusic: (position: number) => {
@@ -132,9 +136,13 @@ function fixture(
     },
     library: null,
     ...oneLibrary(async () => {}),
-    invoke: async (command: string, args: { track: MusicTrack }) => {
+    invoke: async (
+      command: string,
+      args: { track: MusicTrack; credit: ReturnType<typeof metadata.playbackCredit> },
+    ) => {
       commands.push(command);
       if (command !== "music_play_track") return;
+      credits.push(args.credit);
       attempts.push(args.track);
       if (youtubeFailure && args.track.connectorId === "youtube") throw new Error(youtubeFailure);
       if (failImmediately && args.track.connectorId === "spotify")
@@ -170,6 +178,7 @@ function fixture(
     seeks,
     state,
     attempts,
+    credits,
     commands,
     lookups: () => lookups,
     lookupConnectors,
@@ -433,4 +442,26 @@ test("live radio stops and reconnects without looking for another recording", as
   assert.deepEqual(h.attempts, [station, station]);
   assert.equal(h.lookups(), 0);
   assert.deepEqual(h.seeks, []);
+});
+
+test("native play receives a separate scrobble credit without rewriting the media request", async () => {
+  const song = {
+    ...spotify,
+    id: "sc:123",
+    connectorId: "soundcloud",
+    title: "Gardenia - Malice Mizer",
+    artist: "Malice Mizer",
+  };
+  const h = fixture();
+  const edit = { title: "Manual", artist: "Artist", album: "Album" };
+  try {
+    await metadata.saveTrackMetadata(song, edit);
+    await h.play(song, [song], undefined, false, false, true);
+    assert.equal(h.attempts[0].title, "Gardenia - Malice Mizer");
+    assert.equal(h.credits[0].automatic.title, "Gardenia");
+    assert.deepEqual(h.credits[0].edit, edit);
+    assert.equal(h.credits[0].key, metadata.playbackCredit(song).key);
+  } finally {
+    await metadata.saveTrackMetadata(song, null);
+  }
 });

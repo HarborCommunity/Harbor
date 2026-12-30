@@ -1,3 +1,4 @@
+import { effectiveTrack, subscribeTrackMetadata } from "./track-metadata";
 import { setMusicPresence } from "@/lib/discord/presence";
 import { getMusicState, subscribeMusic } from "./player";
 import { musicAlbumPath, musicArtistPath, musicBounceUrl, musicTrackPath } from "./deep-link";
@@ -12,7 +13,7 @@ let lastAnchor = 0;
 let startedThisSession = false;
 
 function identityOf(track: MusicTrack): string {
-  return `${track.connectorId ?? ""}|${track.id}`;
+  return JSON.stringify([track.connectorId, track.id, track.title, track.artist, track.album]);
 }
 
 function artworkOf(track: MusicTrack): string | undefined {
@@ -29,7 +30,7 @@ function reset(): void {
 
 function publish(state: MusicPlayerState): void {
   if (state.phase === "playing") startedThisSession = true;
-  const track = state.current;
+  const track = state.current && effectiveTrack(state.current);
   if (!track || state.phase === "idle" || state.phase === "error") {
     if (lastIdentity === "") return;
     reset();
@@ -64,9 +65,12 @@ function publish(state: MusicPlayerState): void {
 }
 
 export function startMusicPresence(): () => void {
-  const stop = subscribeMusic(() => publish(getMusicState()));
+  const refresh = () => publish(getMusicState());
+  const stop = subscribeMusic(refresh);
+  const stopMetadata = subscribeTrackMetadata(refresh);
   publish(getMusicState());
   return () => {
+    stopMetadata();
     stop();
     reset();
     setMusicPresence(null);

@@ -1,3 +1,4 @@
+import { playbackCredit } from "./track-metadata";
 import { invoke } from "@tauri-apps/api/core";
 import type { MusicTrack } from "./types";
 
@@ -86,7 +87,7 @@ export const IDLE_BROADCAST: BroadcastStatus = {
 };
 
 export function deckPlay(deck: number, track: MusicTrack, volume?: number): Promise<void> {
-  return invoke("music_deck_play", { deck, track, volume });
+  return invoke("music_deck_play", { deck, track, volume, credit: playbackCredit(track) });
 }
 
 export function deckVolume(deck: number, volume: number): Promise<void> {

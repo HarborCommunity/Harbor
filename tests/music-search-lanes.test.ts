@@ -5,7 +5,9 @@ import type { MusicConnectorHealth, MusicSearchResults } from "../src/lib/music/
 type Invoke = (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
 
 const globals = globalThis as unknown as { window?: { __TAURI_INTERNALS__: { invoke: Invoke } } };
-globals.window = { __TAURI_INTERNALS__: { invoke: async () => undefined } };
+globals.window = Object.assign(new EventTarget(), {
+  __TAURI_INTERNALS__: { invoke: async () => undefined },
+});
 
 const { searchAcrossMusicSources, invalidateMusicHealth, musicHealthSnapshot } =
   await import("../src/lib/music/sources");

@@ -1,3 +1,5 @@
+import "./_localstorage-stub.ts";
+import * as metadata from "../src/lib/music/track-metadata";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -45,6 +47,7 @@ function fixture(
   const ownership = castOwnershipFixture();
   new Function("require", "module", "exports", "window", outputText)(
     (name: string) => {
+      if (name === "./track-metadata") return metadata;
       if (name === "@/lib/cast-ownership") return ownership;
       assert.equal(name, "@tauri-apps/api/core");
       return {
@@ -137,6 +140,20 @@ test("only the resolved audio URL, MIME and real headers are forwarded through c
   assert.equal(load.poster, track.artwork);
   assert.equal((await casting.refreshMusicSpeakerStatus()).phase, "playing");
   assert.equal(casting.getMusicSpeakerState().positionSec, 27);
+});
+
+test("cast displays edited credits but requests the original stream", async () => {
+  const { casting, calls } = fixture();
+  await metadata.saveTrackMetadata(track, { title: "Title", artist: "Singer", album: "" });
+  try {
+    await casting.loadMusicOnSpeaker(track, speaker);
+    assert.equal(calls[0].args.track.title, track.title);
+    const load = calls.find((call) => call.command === "cast_load")!.args.args;
+    assert.ok(load.title.includes("Title") && load.title.includes("Singer"));
+    assert.equal(casting.getMusicSpeakerState().track?.title, track.title);
+  } finally {
+    await metadata.saveTrackMetadata(track, null);
+  }
 });
 
 test("transferring a finished song starts it again while mid-song transfers retain position", async () => {

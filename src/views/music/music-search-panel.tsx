@@ -1,3 +1,5 @@
+import { useMetadataRevision } from "@/lib/music/use-track-metadata";
+import { effectiveTrack } from "@/lib/music/track-metadata";
 import { musicVideosAvailable } from "@/lib/music/phone-limits";
 import { musicSearchTop } from "@/lib/music/search-ranking";
 import { searchPlaybackQueue } from "@/lib/music/search-playback-queue";
@@ -68,6 +70,7 @@ export function MusicSearchPanel({
   variant?: "search" | "genre" | "label";
   labelId?: string;
 }) {
+  useMetadataRevision();
   const t = useT();
   const language = useUiLanguage();
   const [category, setCategory] = useState("all");
@@ -419,13 +422,14 @@ export function MusicSearchPanel({
               {videos.length === 0 && <MusicSectionEmpty label={t("music.videos.empty")} />}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                 {(category === "all" ? videos.slice(0, 8) : videos).map((track) => {
+                  const display = effectiveTrack(track);
                   const item: MusicCatalogItem = { ...track, kind: "track" };
                   return (
                     <button
                       key={track.sourceId ?? track.id}
                       type="button"
                       className="group min-w-0 text-start rounded-lg focus-visible:outline-2 focus-visible:outline-accent"
-                      aria-label={t("music.videos.watch", { title: track.title })}
+                      aria-label={t("music.videos.watch", { title: display.title })}
                       onClick={() => onOpenItem(item, [item])}
                     >
                       <span className="relative block aspect-video overflow-hidden rounded-lg bg-elevated">
@@ -445,10 +449,15 @@ export function MusicSearchPanel({
                           </small>
                         )}
                       </span>
-                      <strong className="mt-2 block truncate text-sm text-ink" title={track.title}>
-                        {track.title}
+                      <strong
+                        className="mt-2 block truncate text-sm text-ink"
+                        title={display.title}
+                      >
+                        {display.title}
                       </strong>
-                      <span className="block truncate text-xs text-ink-muted">{track.artist}</span>
+                      <span className="block truncate text-xs text-ink-muted">
+                        {display.artist}
+                      </span>
                     </button>
                   );
                 })}

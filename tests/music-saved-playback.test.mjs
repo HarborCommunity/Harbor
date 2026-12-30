@@ -1,3 +1,4 @@
+import * as metadata from "../src/lib/music/track-metadata.ts";
 import { NextTrackWarmup } from "../src/lib/music/next-track-warmup.ts";
 import { RecommendationContinuation } from "../src/lib/music/recommendation-continuation.ts";
 import { fillSingleSongQueue } from "../src/lib/music/single-song-queue.ts";
@@ -98,6 +99,7 @@ function fixture({ preferred = null, candidates = [] } = {}) {
       markMusicQueueAutomationStarted: noop,
       ownsMusicQueueAutomation: () => false,
     },
+    "./track-metadata": metadata,
     "./decks": { engineSnapshot: async () => null },
     "./spotify-startup": {
       shouldReportSpotifyStartupTimeout: () => false,

@@ -181,6 +181,7 @@ mod tests {
         let database = MusicDb::in_memory();
         database
             .upsert_track(&MusicTrack {
+                scrobble: None,
                 explicit: None,
                 version: None,
                 media_kind: None,

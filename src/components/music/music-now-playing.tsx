@@ -1,8 +1,9 @@
+import { artistCreditParts } from "@/lib/music/search-artists";
+import { useEffectiveTrack } from "@/lib/music/use-track-metadata";
 import { musicVideosAvailable, soundMeterAvailable } from "@/lib/music/phone-limits";
 import { ListenAlongUpNext } from "./listen-along-up-next";
 import { useListenTogether } from "@/lib/listen-together/provider";
 import { isMusicLiked } from "@/lib/music/liked";
-import { artistCreditParts } from "@/lib/music/search-artists";
 import { MusicArtistLink } from "./music-artist-link";
 import { HoverTooltip } from "@/components/hover-tooltip";
 import { MusicListeningDetails } from "./music-listening-details";
@@ -319,7 +320,7 @@ export const MusicNowPlaying = memo(function MusicNowPlaying({
   onClose: () => void;
   onExplore: (
     kind: MusicExploreRequest["kind"],
-    artist?: MusicArtistRef,
+    artist?: MusicArtistRef | string,
     track?: MusicTrack,
   ) => void;
   onAudio: () => void;
@@ -366,10 +367,11 @@ export const MusicNowPlaying = memo(function MusicNowPlaying({
   const [hasLyrics, setHasLyrics] = useState<boolean | null>(null);
   const [lyricsLoadedTrack, setLyricsLoadedTrack] = useState("");
   const [outputs, setOutputs] = useState<Array<{ name: string; description: string }>>([]);
-  const current = player.current;
-  const { profile: recording, display } = useRecordingProfile(current);
+  const original = player.current;
+  const current = useEffectiveTrack(original);
+  const { profile: recording, display } = useRecordingProfile(original);
   const speaker = getMusicSpeakerState();
-  const artMenu = useMusicTrackContextMenu(display, {
+  const artMenu = useMusicTrackContextMenu(original, {
     onGoToArtist: () => onExplore("artist"),
     onGoToAlbum: display?.album ? () => onExplore("album") : undefined,
   });
@@ -591,7 +593,7 @@ export const MusicNowPlaying = memo(function MusicNowPlaying({
 
   const lyricsOff = hasLyrics === false;
 
-  if (!current || !display) return null;
+  if (!original || !current || !display) return null;
   const liked = isMusicLiked(player.likedIds, current);
   const output = speaker.active
     ? speaker.device?.name
@@ -743,7 +745,7 @@ export const MusicNowPlaying = memo(function MusicNowPlaying({
                     artistCreditParts(current.artist).length > 1 ? current.artist : display.artist
                   }
                   track={current}
-                  onArtist={(name) => onExplore("artist", undefined, { ...display, artist: name })}
+                  onArtist={(name) => onExplore("artist", name)}
                 />
                 <ArrowUpRight size={18} aria-hidden="true" />
               </div>
@@ -792,7 +794,7 @@ export const MusicNowPlaying = memo(function MusicNowPlaying({
                     data-burst={burst || undefined}
                     onClick={() => {
                       if (!liked) setBurst((count) => count + 1);
-                      toggleMusicLiked(current);
+                      toggleMusicLiked(original);
                     }}
                     aria-pressed={liked}
                     aria-label={t(liked ? "music.unsaveTrack" : "music.saveTrack")}

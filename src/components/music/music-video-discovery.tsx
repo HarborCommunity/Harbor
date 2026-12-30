@@ -13,6 +13,8 @@ import {
 import { Poster } from "@/components/poster";
 import { MusicArtistLink } from "./music-artist-link";
 import { useMusicItemMenu } from "./music-item-menu";
+import { effectiveTrack } from "@/lib/music/track-metadata";
+import { useEffectiveTrack } from "@/lib/music/use-track-metadata";
 import { useT } from "@/lib/i18n";
 import { useDragScroll } from "@/lib/use-drag-scroll";
 import {
@@ -80,7 +82,7 @@ export function MusicVideoDiscovery({
     moreRequest = useRef(false),
     seenCursors = useRef(new Set<string>());
   const resultSubject = queryOverride?.base === baseQuery ? "" : filterSubject;
-  const requestQuery = anchoredVideoQuery(search, getMusicState().current);
+  const requestQuery = anchoredVideoQuery(search, useEffectiveTrack(getMusicState().current));
   const searchKey = `${regular}:${resultSubject}:${requestQuery}`;
   const [edges, setEdges] = useState({ start: true, end: true });
   const tracks = result?.tracks ?? [];
@@ -358,43 +360,50 @@ export function MusicVideoDiscovery({
       ) : (
         <>
           <div className="music-video-rail" ref={railRef} {...rail.handlers}>
-            {current.tracks.map((track, index) => (
-              <div
-                key={track.sourceId}
-                className="music-video-tile"
-                onContextMenu={itemMenu.openFor({ ...track, kind: "track" }, index)}
-              >
-                <button
-                  type="button"
-                  className="flex min-w-0 flex-col text-start"
-                  onClick={() => onWatch(track, current.tracks)}
-                  aria-label={t("music.videos.watch", { title: track.title })}
+            {current.tracks.map((track, index) => {
+              const display = effectiveTrack(track);
+              return (
+                <div
+                  key={track.sourceId}
+                  className="music-video-tile"
+                  onContextMenu={itemMenu.openFor({ ...track, kind: "track" }, index)}
                 >
-                  <span className="music-video-art">
-                    <Poster
-                      src={track.artwork}
-                      seed={track.id}
-                      ratio="wide"
-                      className="h-full w-full object-cover"
-                    />
-                    <span className="music-video-play">
-                      <Play size={22} fill="currentColor" />
+                  <button
+                    type="button"
+                    className="flex min-w-0 flex-col text-start"
+                    onClick={() => onWatch(track, current.tracks)}
+                    aria-label={t("music.videos.watch", { title: display.title })}
+                  >
+                    <span className="music-video-art">
+                      <Poster
+                        src={track.artwork}
+                        seed={track.id}
+                        ratio="wide"
+                        className="h-full w-full object-cover"
+                      />
+                      <span className="music-video-play">
+                        <Play size={22} fill="currentColor" />
+                      </span>
+                      {track.durationLabel && <small>{track.durationLabel}</small>}
                     </span>
-                    {track.durationLabel && <small>{track.durationLabel}</small>}
-                  </span>
-                  <strong className="max-w-full">{track.title}</strong>
-                </button>
-                <MusicArtistLink name={track.artist} track={track} className="music-video-artist" />
-                <button
-                  type="button"
-                  className="music-video-watch"
-                  onClick={() => onWatch(track, current.tracks)}
-                >
-                  <Play size={13} />
-                  {t("music.videos.action")}
-                </button>
-              </div>
-            ))}
+                    <strong className="max-w-full">{display.title}</strong>
+                  </button>
+                  <MusicArtistLink
+                    name={display.artist}
+                    track={display}
+                    className="music-video-artist"
+                  />
+                  <button
+                    type="button"
+                    className="music-video-watch"
+                    onClick={() => onWatch(track, current.tracks)}
+                  >
+                    <Play size={13} />
+                    {t("music.videos.action")}
+                  </button>
+                </div>
+              );
+            })}
           </div>
           {itemMenu.menu}
           {!controlsInHeader && railControls}

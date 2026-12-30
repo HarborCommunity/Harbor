@@ -21,6 +21,7 @@ import {
 import { createMusicVideoSurfaces, type HoldVideo } from "./video-surfaces";
 import { searchMusicVideoPage } from "./video-pages";
 import { clearMusicVideoSessionQuality } from "./video-quality";
+import { effectiveTrack } from "./track-metadata";
 import { queuedVideoStreamTrack } from "./video-queue";
 import type { MusicTrack } from "./types";
 
@@ -34,6 +35,7 @@ setMusicVideoTargetResolver(async (track) => {
   if (track.videoSearch === false || (track.connectorId !== "youtube" && !track.videoSearch))
     return null;
   // Ask YouTube for a recording-specific video rather than related songs by the act.
+  track = effectiveTrack(track);
   const page = await searchMusicVideoPage(
     `${track.artist} ${track.title} music video`,
     false,

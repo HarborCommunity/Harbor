@@ -1,3 +1,4 @@
+import { useMetadataRevision } from "./use-track-metadata";
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import {
   DEFAULT_PLAYLIST_FILTERS,
@@ -110,6 +111,7 @@ export function usePlaylistFilters(
   const genres = metadata.genreTracks ?? (indexed?.key === genreKey ? indexed.genres : NO_GENRES);
   const { genre, source, content, sort, descending } = filters;
   const selectedGenres = genre === null ? undefined : genres;
+  const revision = useMetadataRevision();
   const visible = useMemo(
     () =>
       filterPlaylist(
@@ -118,6 +120,7 @@ export function usePlaylistFilters(
         { ...metadata, genreTracks: selectedGenres },
       ),
     [
+      revision,
       tracks,
       query,
       genre,

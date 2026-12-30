@@ -1,3 +1,4 @@
+import { useEffectiveTrack } from "@/lib/music/use-track-metadata";
 import { beginMusicSourceRequest } from "@/lib/music/source-request";
 import { cancelMusicQueueAutomation } from "@/lib/music/queue-automation";
 import { MusicSourceSearchMotion } from "./music-source-search-motion";
@@ -71,6 +72,7 @@ export function MusicSourcePickerProvider({
 function MusicSourcePickerRoot({ children, active }: { children: ReactNode; active: boolean }) {
   const t = useT();
   const [resolving, setResolvingState] = useState<MusicTrack | null>(null);
+  const resolvingDisplay = useEffectiveTrack(resolving);
   const release = useRef<() => void>(() => {});
   const setResolving = useCallback((track: MusicTrack | null) => {
     release.current();
@@ -151,7 +153,7 @@ function MusicSourcePickerRoot({ children, active }: { children: ReactNode; acti
   return (
     <MusicSourcePickerContext.Provider value={value}>
       {children}
-      {active && resolving && (
+      {active && resolvingDisplay && (
         <div
           role="status"
           style={{
@@ -162,7 +164,7 @@ function MusicSourcePickerRoot({ children, active }: { children: ReactNode; acti
         >
           <MusicSourceSearchMotion />
           <span className="min-w-0">
-            <strong className="block truncate text-sm">{resolving.title}</strong>
+            <strong className="block truncate text-sm">{resolvingDisplay.title}</strong>
             <small className="text-ink-muted">{t("music.source.loading")}</small>
           </span>
           <button type="button" onClick={dismiss} aria-label={t("common.cancel")} className="p-2">
@@ -249,7 +251,8 @@ export function MusicSourcePicker({
   const loadGeneration = useRef(0);
   const releaseSearch = useRef<() => void>(() => {});
   const preferred = readMusicPreference(SOURCE_KEY);
-  const failedTrack = request.failedTrack ?? request.track;
+  const display = useEffectiveTrack(request.track);
+  const failedTrack = useEffectiveTrack(request.failedTrack ?? request.track);
   const failedSource = request.failure ? failedTrack.connectorId : undefined;
   const providerLink = musicProviderSearch(failedTrack);
   const load = useCallback(() => {
@@ -277,7 +280,7 @@ export function MusicSourcePicker({
         finish();
         if (loadGeneration.current === generation) setLoading(false);
       });
-  }, [request.track]);
+  }, [request.track, display.title, display.artist, display.album]);
 
   useEffect(() => {
     load();
@@ -344,9 +347,9 @@ export function MusicSourcePicker({
             {t("music.source.playOn")}
           </p>
           <h2 id="music-source-title" className="mt-1 truncate font-semibold text-2xl text-ink">
-            {request.track.title}
+            {display.title}
           </h2>
-          <p className="mt-1 truncate text-xs text-ink-muted">{request.track.artist}</p>
+          <p className="mt-1 truncate text-xs text-ink-muted">{display.artist}</p>
         </div>
         <button
           ref={closeButton}
@@ -462,7 +465,7 @@ export function MusicSourcePicker({
         )}
         {!loading && !error && (
           <MusicSourcePossible
-            track={request.track}
+            track={display}
             covered={candidates.map((candidate) => candidate.connectorId).join(",")}
             onPick={(found) => start(found, found.connectorId)}
           />

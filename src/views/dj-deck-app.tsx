@@ -41,6 +41,8 @@ import { composeEq, Fader, Hardware, Knob } from "./dj/controls";
 import { Platter } from "./dj/platter";
 import { Lcd } from "./dj/lcd";
 import { LoopBay } from "./dj/loops";
+import { useEffectiveTrack } from "@/lib/music/use-track-metadata";
+import { effectiveTrack } from "@/lib/music/track-metadata";
 import { DeckB } from "./dj/deck-b";
 import { PadDeck } from "./dj/pad-modes";
 import { DeckBrowser } from "./dj/sidebar";
@@ -156,6 +158,7 @@ export function DjDeckApp() {
   }, []);
 
   const track = state.current;
+  const display = useEffectiveTrack(track);
   const playing = state.phase === "playing";
   const meter = useMusicAudioMeter(track, true);
   const appearance = useMusicAppearance();
@@ -347,8 +350,8 @@ export function DjDeckApp() {
         <div className="dj-console">
           <div className="dj-readout-row">
             <div className="dj-readout">
-              <strong>{track ? track.title : t("dj.idle")}</strong>
-              <span>{track?.artist ?? ""}</span>
+              <strong>{display ? display.title : t("dj.idle")}</strong>
+              <span>{display?.artist ?? ""}</span>
             </div>
             <Hardware
               tone="red"
@@ -546,7 +549,7 @@ export function DjDeckApp() {
           </p>
         ) : (
           <ol>
-            {upNext.map((item, index) => (
+            {upNext.map(effectiveTrack).map((item, index) => (
               <li key={`${item.id}:${index}`}>
                 <span className="dj-queue-index">{String(index + 1).padStart(2, "0")}</span>
                 {item.artwork ? (

@@ -46,7 +46,7 @@ function subscribe(listener: () => void) {
 
 export function lyricTranslationTrackKey(track: MusicTrack | null | undefined): string {
   return track
-    ? JSON.stringify([track.connectorId ?? "", track.id, track.title, track.artist])
+    ? JSON.stringify([track.connectorId ?? "", track.id, track.title, track.artist, track.album])
     : "";
 }
 

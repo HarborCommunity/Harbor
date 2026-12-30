@@ -1,3 +1,4 @@
+import { effectiveTrack, playbackCredit } from "./track-metadata";
 import { safeFetch } from "@/lib/safe-fetch";
 import { parse as parseYaml } from "yaml";
 import type { MusicTrack } from "./types";
@@ -965,7 +966,7 @@ async function fetchLrclibLyrics(
   budgetMs = 18_000,
 ): Promise<LyricLine[] | null> {
   const artist = text(track.artist).trim();
-  const title = lyricTitle(track.title, artist);
+  const title = playbackCredit(track).edit?.title ?? lyricTitle(track.title, artist);
   if (!artist || !title) return null;
   const duration = seconds(track.durationSeconds);
   const album = text(track.album).trim();
@@ -1237,6 +1238,7 @@ export async function prepareLyricTranslation(
   track: MusicTrack,
   lines: LyricLine[],
 ): Promise<LyricLine[]> {
+  track = effectiveTrack(track);
   const duration = seconds(track.durationSeconds);
   if (
     !duration ||
@@ -1248,7 +1250,7 @@ export async function prepareLyricTranslation(
   const origin = track.collectionOrigin;
   const artist = text(origin?.artist || track.artist).trim();
   const originalTitle = text(origin?.title || track.title);
-  const title = lyricTitle(originalTitle, artist);
+  const title = playbackCredit(track).edit?.title ?? lyricTitle(originalTitle, artist);
   const titles = unique([title, ...aliases(originalTitle), ...aliases(track.title)]);
   const artists = unique([...aliases(artist), ...aliases(track.artist)]);
   if (!title || !artist) return lines;
@@ -1331,6 +1333,7 @@ export function loadTrackLyrics(
   signal?: AbortSignal,
 ): Promise<LyricLine[] | null> {
   if (!track || typeof track !== "object" || signal?.aborted) return Promise.resolve(null);
+  track = effectiveTrack(track);
   if (
     backingTrackVersion(track) ||
     (track.collectionOrigin?.title && backingTrackVersion({ title: track.collectionOrigin.title }))

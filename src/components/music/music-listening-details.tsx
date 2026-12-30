@@ -90,7 +90,7 @@ export function MusicListeningDetails({
   const [resolved, setResolved] = useState<{ key: string; artist: MusicArtistRef | null } | null>(
     null,
   );
-  const key = `${track.connectorId}:${track.id}:${track.artist}`;
+  const key = JSON.stringify([track.connectorId, track.id, track.artist, track.title, track.album]);
   const knownArtist = profile?.primaryArtist;
   useEffect(() => {
     if (knownArtist) return;

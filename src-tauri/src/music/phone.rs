@@ -141,12 +141,22 @@ pub async fn music_play_track(
     mut track: MusicTrack,
     volume: f64,
     session: String,
+    credit: Option<media::ScrobbleCredit>,
 ) -> Result<(), String> {
     let audio = audio_settings(state.inner())?;
     let id = track.connector_id.as_deref().ok_or("Missing source")?;
+    let display = credit.map(|value| {
+        value
+            .edit
+            .into_inner()
+            .unwrap_or_else(|err| err.into_inner())
+            .unwrap_or(value.automatic)
+    });
     let mut request = json!({
         "session": session, "audioOnly": true, "volume": audio.clamp_volume(volume) * 100.0,
-        "title": track.title, "artist": track.artist, "artwork": track.artwork,
+        "title": display.as_ref().map_or(&track.title, |value| &value.title),
+        "artist": display.as_ref().map_or(&track.artist, |value| &value.artist),
+        "artwork": track.artwork,
         "speed": audio.speed, "keepPitch": audio.keep_pitch,
         "replayGain": replay_gain(&audio)
     });

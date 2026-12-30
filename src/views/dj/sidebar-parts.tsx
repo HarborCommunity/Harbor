@@ -1,4 +1,6 @@
 import { useEffect, useRef } from "react";
+import { useMetadataRevision } from "@/lib/music/use-track-metadata";
+import { effectiveTrack } from "@/lib/music/track-metadata";
 import { useT } from "@/lib/i18n";
 import type { MusicTrack } from "@/lib/music/types";
 import type { DeckSample } from "./deck-store";
@@ -47,6 +49,7 @@ export function Waveform({ sample }: { sample: DeckSample }) {
 
 export function UpNext({ tracks }: { tracks: MusicTrack[] }) {
   const t = useT();
+  useMetadataRevision();
   return (
     <section className="dj-browser-part dj-browser-next">
       <h3>{t("dj.upNext")}</h3>
@@ -54,7 +57,7 @@ export function UpNext({ tracks }: { tracks: MusicTrack[] }) {
         <p className="dj-browser-blank">{t("dj.queueEmpty")}</p>
       ) : (
         <ol className="dj-browser-queue">
-          {tracks.map((item, index) => (
+          {tracks.map(effectiveTrack).map((item, index) => (
             <li key={`${item.id}:${index}`}>
               <span className="dj-browser-step">{String(index + 1).padStart(2, "0")}</span>
               {item.artwork ? (

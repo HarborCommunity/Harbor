@@ -512,6 +512,7 @@ mod tests {
 
     fn track(id: &str) -> MusicTrack {
         MusicTrack {
+            scrobble: None,
             explicit: None,
             version: None,
             media_kind: None,
@@ -845,6 +846,7 @@ mod tests {
     #[test]
     fn imported_tracks_keep_their_direct_source_candidate() {
         let imported = MusicTrack {
+            scrobble: None,
             explicit: None,
             version: None,
             media_kind: None,

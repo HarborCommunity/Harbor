@@ -54,7 +54,10 @@ export function MusicHeroMedia({
   const audio = useRef<HTMLAudioElement>(null);
   const art = useRef<HTMLDivElement>(null);
   const ducked = useRef(false);
-  const key = item?.id ?? "";
+  const key =
+    item?.kind === "track"
+      ? JSON.stringify([item.connectorId, item.id, item.artist, item.title])
+      : (item?.id ?? "");
   const artwork = item?.artwork;
   const layers = useHeroLayers(Array.isArray(artwork) ? artwork[0] : artwork);
   useEffect(() => {

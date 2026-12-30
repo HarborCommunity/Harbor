@@ -12,6 +12,7 @@ const MAX_ID_LENGTH: usize = 128;
 pub fn track_ref(client: &SubsonicClient, song: model::Child) -> MusicTrack {
     let duration_seconds = song.duration.unwrap_or(0);
     MusicTrack {
+        scrobble: None,
         explicit: None,
         version: None,
         media_kind: None,

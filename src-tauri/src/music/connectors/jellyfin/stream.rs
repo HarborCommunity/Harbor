@@ -145,6 +145,7 @@ mod tests {
     #[test]
     fn a_track_resolves_through_its_source_id_before_its_prefixed_id() {
         let track = MusicTrack {
+            scrobble: None,
             explicit: None,
             version: None,
             media_kind: None,

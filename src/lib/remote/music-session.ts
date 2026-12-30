@@ -10,16 +10,20 @@ import {
 import { musicVolumeCeiling } from "@/lib/music/audio-settings";
 import type { RemoteCommand, RemoteMusicState } from "./protocol";
 import type { MusicTrack } from "@/lib/music/types";
+import { trackMetadata } from "@/lib/music/track-metadata";
 
-const publicTrack = (track: MusicTrack) => ({
-  id: track.id,
-  title: track.title,
-  artist: track.artist,
-  artwork:
-    /^https?:\/\//i.test(track.artwork) && !track.artwork.includes(".localhost")
-      ? track.artwork
-      : "",
-});
+function publicTrack(track: MusicTrack) {
+  const { title, artist } = trackMetadata(track);
+  return {
+    id: track.id,
+    title,
+    artist,
+    artwork:
+      /^https?:\/\//i.test(track.artwork) && !track.artwork.includes(".localhost")
+        ? track.artwork
+        : "",
+  };
+}
 
 export function buildRemoteMusicState(): RemoteMusicState | null {
   const s = getMusicState();

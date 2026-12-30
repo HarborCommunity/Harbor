@@ -1,3 +1,5 @@
+import { effectiveTrack, originalTrack } from "@/lib/music/track-metadata";
+import { useTrackDetailRows } from "./music/use-track-detail-rows";
 import { musicVideosAvailable } from "@/lib/music/phone-limits";
 import { usesAndroidMpv, isWeb, isWebOsTv } from "@/lib/platform";
 import { MusicPreview } from "./music/music-preview";
@@ -323,6 +325,7 @@ function MusicViewContent({ active }: { active: boolean }) {
     }
   };
   const [detail, setDetail] = useState<MusicDetailState | null>(null);
+  useTrackDetailRows(detail, setDetail);
   const detailRef = useRef(detail);
   detailRef.current = detail;
   const resolveGeneration = useRef(0);
@@ -342,7 +345,7 @@ function MusicViewContent({ active }: { active: boolean }) {
               current ? { ...current, loading: false, error: errorText(cause) } : current,
             );
         });
-    if (snapshot.rowsLoading)
+    if (snapshot.rowsLoading && snapshot.item.kind !== "track")
       void loadDetailRows(snapshot.item)
         .then((result) => {
           if (generation === resolveGeneration.current)
@@ -1102,6 +1105,7 @@ function MusicViewContent({ active }: { active: boolean }) {
           });
         return;
       }
+      const display = effectiveTrack(request.track);
       if (request.kind === "watch") {
         watchFromVideos.current = false;
         setDiscoveryPage(null);
@@ -1116,19 +1120,14 @@ function MusicViewContent({ active }: { active: boolean }) {
           setSimilar(null);
           setDiscoveryPage(null);
           openItem({ ...request.artist, kind: "artist" }, []);
-        } else navigate.goToArtist(request.track.artist, request.track);
+        } else navigate.goToArtist(request.artistName ?? display.artist, display);
       } else if (request.kind === "album") {
         if (request.album) {
           setWatch(null);
           setYtm(false);
           setDiscoveryPage(null);
           openItem({ ...request.album, kind: "album" }, []);
-        } else
-          navigate.goToAlbum(
-            request.track.album ?? request.track.title,
-            request.track.artist,
-            request.track,
-          );
+        } else navigate.goToAlbum(display.album ?? display.title, display.artist, display);
       } else {
         // "Music video" from Up Next opens a source search for that queue
         // entry. Remember the entry, not the search results as a playlist.
@@ -1136,9 +1135,9 @@ function MusicViewContent({ active }: { active: boolean }) {
         videoSelectionTarget.current = getMusicState().queue.some(
           (entry) => queueTrackKey(entry) === requestedKey,
         )
-          ? request.track
+          ? originalTrack(request.track)
           : null;
-        setVideoQuery(`${request.track.artist} ${request.track.title}`);
+        setVideoQuery(`${display.artist} ${display.title}`);
         discoveryOrigin.current = { text: null };
         setDiscoveryPage("videos");
       }
@@ -1522,7 +1521,8 @@ function MusicViewContent({ active }: { active: boolean }) {
                 }
                 onArtistSearch={navigate.goToArtist}
                 onWatch={(track) => {
-                  setVideoQuery(`${track.artist} ${track.title}`);
+                  const display = effectiveTrack(track);
+                  setVideoQuery(`${display.artist} ${display.title}`);
                   openDiscovery("videos");
                 }}
                 onLoadMore={loadMoreTracks}

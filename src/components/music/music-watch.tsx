@@ -1,3 +1,4 @@
+import { useEffectiveTrack } from "@/lib/music/use-track-metadata";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -190,6 +191,7 @@ export function MusicWatch({
   }, [selection, active, retry]);
 
   const playing = readySelection === selection ? (player.current ?? track) : track;
+  const display = useEffectiveTrack(playing);
   const playingId = playing.id;
   const appearance = useMusicAppearance();
   const theatre = playing.mediaKind === "video" && appearance.theatre;
@@ -232,7 +234,7 @@ export function MusicWatch({
     setMoreBusy(false);
     setMoreError(false);
     setSimilarBusy(true);
-    searchMusicVideoPage(`${playing.artist} music videos`, false)
+    searchMusicVideoPage(`${display.artist} music videos`, false)
       .then(({ tracks, next: cursor }) => {
         if (cancelled) return;
         const next = tracks.filter((item) => item.id !== playingId);
@@ -257,7 +259,7 @@ export function MusicWatch({
       cancelled = true;
       if (similarGeneration.current === generation) similarGeneration.current++;
     };
-  }, [playingId, playing.artist, active]);
+  }, [playingId, display.artist, active]);
 
   const loadMoreVideos = useCallback(async () => {
     if (!active || !similarNext || moreLoading.current) return;
@@ -267,7 +269,7 @@ export function MusicWatch({
     setMoreBusy(true);
     setMoreError(false);
     try {
-      const page = await searchMusicVideoPage(`${playing.artist} music videos`, false, cursor);
+      const page = await searchMusicVideoPage(`${display.artist} music videos`, false, cursor);
       if (similarGeneration.current !== generation) return;
       seenPages.current.add(cursor);
       setSimilar((previous) =>
@@ -285,7 +287,7 @@ export function MusicWatch({
         setMoreBusy(false);
       }
     }
-  }, [active, similarNext, playing.artist, playingId]);
+  }, [active, similarNext, display.artist, playingId]);
   useEffect(() => {
     const button = moreButton.current;
     if (!button || similarBusy || moreBusy || moreError || !active) return;
@@ -370,11 +372,11 @@ export function MusicWatch({
           </div>
           {videoShowing && <MusicVideoFullscreen />}
 
-          <h2 className="mt-4 text-[22px] font-medium leading-tight text-ink">{playing.title}</h2>
+          <h2 className="mt-4 text-[22px] font-medium leading-tight text-ink">{display.title}</h2>
           <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
             <MusicArtistLink
-              name={playing.artist}
-              track={playing}
+              name={display.artist}
+              track={display}
               className="text-[14px] text-ink-muted"
             />
             <div className="flex items-center gap-2">
@@ -384,7 +386,7 @@ export function MusicWatch({
                   void openUrl(
                     playing.connectorId === "youtube" && /^[\w-]{11}$/.test(playing.sourceId ?? "")
                       ? `https://www.youtube.com/watch?v=${playing.sourceId}`
-                      : `https://www.youtube.com/results?search_query=${encodeURIComponent(`${playing.artist} ${playing.title} music video`)}`,
+                      : `https://www.youtube.com/results?search_query=${encodeURIComponent(`${display.artist} ${display.title} music video`)}`,
                   )
                 }
                 className="inline-flex items-center gap-2 rounded-md bg-elevated px-3 py-2 text-[13px] text-ink hover:bg-raised"
@@ -441,7 +443,7 @@ export function MusicWatch({
         </aside>
       </section>
       <div className="relative z-10 mt-5">
-        <MusicWhereToBuy item={{ ...playing, kind: "track" }} />
+        <MusicWhereToBuy item={{ ...display, kind: "track" }} />
       </div>
       {(similarBusy || moreVideos.length > 0 || similarNext) && (
         <section className="music-watch-more relative z-10">
@@ -575,6 +577,7 @@ function VideoNext({
     ).catch(() => {});
   };
   const { openPlaylistPicker } = useMusicPlaylistPicker();
+  const credit = useEffectiveTrack(item);
   const menu = useMusicTrackContextMenu(item, {
     onPlay: play,
     onToggleLike: () => toggleMusicLiked(item),
@@ -589,8 +592,8 @@ function VideoNext({
         className="music-watch-next-art"
         aria-label={
           item.mediaKind === "video"
-            ? t("music.videos.watch", { title: item.title })
-            : t("music.playTrack", { title: item.title, artist: item.artist })
+            ? t("music.videos.watch", { title: credit.title })
+            : t("music.playTrack", { title: credit.title, artist: credit.artist })
         }
         onClick={play}
       >
@@ -606,12 +609,12 @@ function VideoNext({
       </button>
       <span className="music-watch-next-label">
         <button type="button" className="text-start" onClick={play}>
-          <strong>{item.title}</strong>
+          <strong>{credit.title}</strong>
         </button>
         <span className="flex min-w-0 items-center gap-2">
           <MusicArtistLink
-            name={item.artist}
-            track={item}
+            name={credit.artist}
+            track={credit}
             className="truncate text-xs text-ink-muted"
           />
           {badge && <MusicMediaBadge kind={item.mediaKind} compact />}

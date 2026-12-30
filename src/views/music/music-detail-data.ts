@@ -1,3 +1,4 @@
+import { effectiveTrack } from "@/lib/music/track-metadata";
 import { artistCreditParts } from "@/lib/music/search-artists";
 import { featuredCreditNames } from "@/lib/music/artist-credit";
 import { artistIdentityKey, identityForRef, resolveArtist } from "@/lib/music/artist-authority";
@@ -186,6 +187,7 @@ export async function loadDetailRows(
     return { rows, rowsError: "" };
   }
   if (item.kind !== "track") return { rows: [], rowsError: "" };
+  item = effectiveTrack(item);
   const connector = item.connectorId === "local" ? undefined : item.connectorId;
   const results = await searchTyped(item.artist, 24, connector);
   const profile = await loadRecordingProfile(item).catch(() => null);

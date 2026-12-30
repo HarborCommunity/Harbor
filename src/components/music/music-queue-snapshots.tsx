@@ -1,3 +1,5 @@
+import { useMetadataRevision } from "@/lib/music/use-track-metadata";
+import { effectiveTrack } from "@/lib/music/track-metadata";
 import { usePlaylistAutoplay, setPlaylistAutoplayEnabled } from "@/lib/music/playlist-autoplay";
 import { useEffect, useId, useRef, useState } from "react";
 import { ListMusic, Save, Trash2, Play, X, LoaderCircle } from "lucide-react";
@@ -49,6 +51,7 @@ export function MusicQueueSnapshotsButton({ compact = false }: { compact?: boole
   );
 }
 function QueueSnapshotsDialog({ onClose }: { onClose: () => void }) {
+  useMetadataRevision();
   const t = useT(),
     id = useId(),
     profile = activeProfileId(),
@@ -168,9 +171,11 @@ function QueueSnapshotsDialog({ onClose }: { onClose: () => void }) {
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-subtle">
                     {t("music.snapshots.current")}
                   </p>
-                  <p className="mt-0.5 truncate text-sm font-semibold">{player.current.title}</p>
+                  <p className="mt-0.5 truncate text-sm font-semibold">
+                    {effectiveTrack(player.current).title}
+                  </p>
                   <p className="truncate text-xs text-ink-muted">
-                    {player.current.artist} ·{" "}
+                    {effectiveTrack(player.current).artist} ·{" "}
                     {t("music.snapshots.trackCount", { count: player.queue.length })}
                   </p>
                 </div>
@@ -230,7 +235,7 @@ function QueueSnapshotsDialog({ onClose }: { onClose: () => void }) {
             ) : (
               <ul className="divide-y divide-edge-soft">
                 {rows.map((row) => {
-                  const track = row.queue[row.index];
+                  const track = effectiveTrack(row.queue[row.index]);
                   const at = Math.floor(Math.max(0, row.position));
                   const position = `${Math.floor(at / 60)}:${String(at % 60).padStart(2, "0")}`;
                   return (

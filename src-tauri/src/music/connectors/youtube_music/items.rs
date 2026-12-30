@@ -217,6 +217,7 @@ pub fn track(
         artwork
     };
     MusicTrack {
+        scrobble: None,
         explicit: None,
         version: None,
         media_kind: None,

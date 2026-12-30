@@ -465,6 +465,7 @@ fn parse(content: &str, base: &Path) -> Result<Vec<MusicTrack>, String> {
             "local"
         };
         tracks.push(MusicTrack {
+            scrobble: None,
             explicit: None,
             version: None,
             media_kind: None,
@@ -629,6 +630,7 @@ mod tests {
     #[test]
     fn renderer_writes_extended_entries_with_stream_urls() {
         let track = MusicTrack {
+            scrobble: None,
             explicit: None,
             version: None,
             media_kind: None,

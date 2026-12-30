@@ -1,3 +1,5 @@
+import "./_localstorage-stub.ts";
+import * as metadata from "../src/lib/music/track-metadata.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -16,6 +18,7 @@ function client(fetcher: typeof fetch): ProfileModule {
   const module = { exports: {} };
   new Function("require", "module", "exports", output)(
     (name: string) => {
+      if (name === "./track-metadata") return metadata;
       assert.equal(name, "@/lib/safe-fetch");
       return { safeFetch: fetcher };
     },
@@ -412,4 +415,26 @@ test("declared and streamed oversized JSON is canceled instead of cached", async
   );
   assert.equal(await declared.loadRecordingProfile(direct), null);
   assert.equal(canceled, 2);
+});
+
+test("recording search uses the same corrected title and artist and invalidates the previous lookup", async () => {
+  const queries: string[] = [];
+  const c = client(async (url) => {
+    queries.push(new URL(String(url)).searchParams.get("q") ?? "");
+    return Response.json({ data: [], total: 0 });
+  });
+  const song = {
+    ...track,
+    title: "Gardenia - Malice Mizer",
+    artist: "Malice Mizer",
+    connectorId: "soundcloud",
+  };
+  await c.loadRecordingProfile(song);
+  try {
+    await metadata.saveTrackMetadata(song, { title: "Band - Other", artist: "Band", album: "New" });
+    await c.loadRecordingProfile(song);
+    assert.deepEqual(queries, ["Malice Mizer gardenia", "Band Band - Other"]);
+  } finally {
+    await metadata.saveTrackMetadata(song, null);
+  }
 });

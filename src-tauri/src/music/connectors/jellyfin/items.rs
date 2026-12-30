@@ -172,6 +172,7 @@ pub fn track(origin: &str, item: &Item) -> Option<MusicTrack> {
     let seconds = item.seconds();
     let album = named_album(item);
     Some(MusicTrack {
+        scrobble: None,
         explicit: None,
         version: None,
         media_kind: None,

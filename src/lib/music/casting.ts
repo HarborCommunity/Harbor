@@ -1,3 +1,4 @@
+import { trackMetadata } from "./track-metadata";
 import { invoke } from "@tauri-apps/api/core";
 import type { CastLoadArgs } from "@/lib/generated/cast-ipc";
 import type { CastDeviceInfo, CastStatus } from "@/lib/cast";
@@ -221,6 +222,7 @@ export async function loadMusicOnSpeaker(
       const start =
         track.durationSeconds > 0 && position >= track.durationSeconds - 0.5 ? 0 : position;
       loading = true;
+      const credit = trackMetadata(track);
       const args: CastLoadArgs = {
         host: device.host,
         port: device.port,
@@ -228,7 +230,7 @@ export async function loadMusicOnSpeaker(
         controlUrl: device.control_url,
         url: stream.url,
         contentType: stream.mimeType,
-        title: `${track.title} — ${track.artist}`,
+        title: `${credit.title} — ${credit.artist}`,
         poster: /^https?:\/\//i.test(track.artwork) ? track.artwork : null,
         // The native cast proxy forwards source-issued headers; the speaker receives its LAN URL.
         startTimeSec: start,

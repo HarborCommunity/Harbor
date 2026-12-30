@@ -1,3 +1,4 @@
+import * as metadata from "../src/lib/music/track-metadata.ts";
 import { NextTrackWarmup } from "../src/lib/music/next-track-warmup.ts";
 import { RecommendationContinuation } from "../src/lib/music/recommendation-continuation.ts";
 import { fillSingleSongQueue } from "../src/lib/music/single-song-queue.ts";
@@ -81,6 +82,7 @@ function loadPlayer() {
         hydrateArtistBlockStore: async () => {},
       };
     if (name === "./liked-artists") return { hydrateLikedArtistStore: async () => {} };
+    if (name === "./track-metadata") return metadata;
     if (name === "./decks") return { engineSnapshot: async () => null };
     if (name === "./queue-source")
       return { adoptRequestedIdentity: (identity: unknown) => identity };

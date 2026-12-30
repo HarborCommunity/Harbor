@@ -125,6 +125,7 @@ fn live_app() -> Result<tauri::AppHandle, String> {
 
 fn track() -> MusicTrack {
     MusicTrack {
+        scrobble: None,
         explicit: None,
         version: None,
         media_kind: None,

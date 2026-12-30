@@ -75,6 +75,7 @@ fn parse_tracks(raw: &str) -> Result<Vec<MusicTrack>, String> {
             let id = entry.track_id?;
             let duration_seconds = entry.track_time_millis.unwrap_or_default() / 1000;
             Some(MusicTrack {
+                scrobble: None,
                 explicit: None,
                 version: None,
                 media_kind: None,

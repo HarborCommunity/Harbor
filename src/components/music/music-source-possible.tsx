@@ -86,7 +86,7 @@ export function MusicSourcePossible({
     return () => {
       live = false;
     };
-  }, [trackKey, covered]);
+  }, [trackKey, covered, track.title, track.artist]);
 
   if (!state) return null;
   if (!onlyOriginal && (state.searching || state.tracks.length === 0)) return null;

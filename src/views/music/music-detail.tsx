@@ -1,3 +1,5 @@
+import { useMetadataRevision } from "@/lib/music/use-track-metadata";
+import { effectiveTrack } from "@/lib/music/track-metadata";
 import { musicVideosAvailable } from "@/lib/music/phone-limits";
 import { MusicActionGlyph, useMusicActionReceipt } from "@/components/music/music-action-feedback";
 import { MusicPlaylistToolbar } from "@/components/music/music-playlist-toolbar";
@@ -18,6 +20,7 @@ import {
   ListMusic,
   ListPlus,
   LoaderCircle,
+  MoreHorizontal,
   Music2,
   Plus,
   Search,
@@ -76,6 +79,7 @@ export type MusicDetailState = {
   loading: boolean;
   error: string;
   rowsLoading?: boolean;
+  rowsKey?: string;
   rowsError?: string;
   nextOffset?: number | null;
   loadingMore?: boolean;
@@ -151,20 +155,22 @@ export function MusicDetail({
   useEffect(() => {
     setShowAllTracks(false);
   }, [detail.item.id, detail.item.connectorId]);
+  useMetadataRevision();
   const { item, tracks, loading, error } = detail;
+  const display = item.kind === "track" ? effectiveTrack(item) : item;
   const queued = useMusicActionReceipt(item.id);
   const artistSaved = useLikedArtist(item.kind === "artist" ? item : null);
   const heroTrack = item.kind === "track" ? item : null;
   const heroMenu = useMusicTrackContextMenu(heroTrack, {
     onPlay: heroTrack ? () => onPlay(heroTrack, [heroTrack]) : undefined,
     onAddToQueue: heroTrack ? () => enqueueMusic(heroTrack) : undefined,
-    onGoToArtist: heroTrack ? () => onArtistSearch(heroTrack.artist) : undefined,
+    onGoToArtist: heroTrack ? () => onArtistSearch(effectiveTrack(heroTrack).artist) : undefined,
   });
   const trackNumbers = useMemo(
     () => new Map(tracks.map((track, index) => [track, index + 1])),
     [tracks],
   );
-  const title = item.kind === "album" || item.kind === "track" ? item.title : item.name;
+  const title = display.kind === "album" || display.kind === "track" ? display.title : display.name;
   const source = musicSourceLink(item);
   const artwork = Array.isArray(item.artwork) ? item.artwork[0] : item.artwork;
   // Only a page the listener actually played from earns a place in Jump back in; merely opening
@@ -198,12 +204,14 @@ export function MusicDetail({
   }, [item.id, item.kind, artwork, language]);
   const visible = useBlockedArtistFilter(tracks, "show");
   const collection = usePlaylistFilters(item.id, item.kind === "playlist" ? visible : undefined);
-  const matched = visible.filter((track) =>
-    `${track.title} ${track.artist} ${track.album ?? ""}`
-      .toLocaleLowerCase()
-      .includes(query.trim().toLocaleLowerCase()),
-  );
-  if (sort === "title") matched.sort((a, b) => a.title.localeCompare(b.title));
+  const term = query.trim().toLocaleLowerCase();
+  const matched = visible.filter((track) => {
+    if (!term) return true;
+    const { title, artist, album } = effectiveTrack(track);
+    return [title, artist, album].join(" ").toLocaleLowerCase().includes(term);
+  });
+  if (sort === "title")
+    matched.sort((a, b) => effectiveTrack(a).title.localeCompare(effectiveTrack(b).title));
   if (sort === "duration") matched.sort((a, b) => a.durationSeconds - b.durationSeconds);
   const filtered = item.kind === "playlist" ? collection.tracks : matched;
   const repeatsHeroTrack =
@@ -360,53 +368,54 @@ export function MusicDetail({
           >
             {title}
           </h1>
-          {item.kind !== "artist" && (
+          {display.kind !== "artist" && (
             <p className="music-detail-meta">
-              {(item.kind === "album" || item.kind === "track") && item.explicit === true && (
-                <span
-                  className="music-detail-explicit"
-                  title={t("music.label.explicit")}
-                  aria-label={t("music.label.explicit")}
-                >
-                  E
-                </span>
-              )}
-              {(item.kind === "album" || item.kind === "track") && (
+              {(display.kind === "album" || display.kind === "track") &&
+                display.explicit === true && (
+                  <span
+                    className="music-detail-explicit"
+                    title={t("music.label.explicit")}
+                    aria-label={t("music.label.explicit")}
+                  >
+                    E
+                  </span>
+                )}
+              {(display.kind === "album" || display.kind === "track") && (
                 <span>
                   <MusicArtistLink
-                    name={item.artist}
-                    track={item.kind === "track" ? item : undefined}
+                    name={display.artist}
+                    track={display.kind === "track" ? display : undefined}
                   />
                 </span>
               )}
-              {item.kind === "album" && item.year ? <span>{item.year}</span> : null}
-              {item.kind !== "track" && !loading && !error ? (
+              {display.kind === "album" && display.year ? <span>{display.year}</span> : null}
+              {display.kind !== "track" && !loading && !error ? (
                 <span>{t("music.trackCount", { count: tracks.length })}</span>
               ) : null}
             </p>
           )}
-          {item.kind === "track" && (
+          {display.kind === "track" && (
             <div className="music-detail-facts text-sm text-ink-muted">
-              {item.album && (
+              {display.album && (
                 <span>
                   <Disc3 size={15} aria-hidden />
                   <button
                     type="button"
-                    onClick={() => goToAlbum(item.album ?? "", item.artist)}
+                    onClick={() => goToAlbum(display.album ?? "", display.artist)}
                     className="text-start underline-offset-4 hover:text-ink hover:underline focus-visible:outline-2 focus-visible:outline-accent"
                   >
-                    {item.album}
+                    {display.album}
                   </button>
                 </span>
               )}
-              {item.durationLabel && (
+              {display.durationLabel && (
                 <span>
                   <Clock3 size={15} aria-hidden />
-                  <span dir="ltr">{item.durationLabel}</span>
+                  <span dir="ltr">{display.durationLabel}</span>
                 </span>
               )}
-              <MusicQualityBadge track={item} />
-              <MusicBillboardRank title={item.title} artist={item.artist} />
+              <MusicQualityBadge track={display} />
+              <MusicBillboardRank title={display.title} artist={display.artist} />
             </div>
           )}
           {item.kind === "artist" && (
@@ -432,6 +441,16 @@ export function MusicDetail({
                   <>
                     {item.kind === "track" && (
                       <>
+                        <button
+                          type="button"
+                          className="music-collection-extra"
+                          aria-haspopup="menu"
+                          aria-expanded={heroMenu.open}
+                          aria-label={t("music.card.moreActions", { title })}
+                          onClick={heroMenu.onContextMenu}
+                        >
+                          <MoreHorizontal size={26} aria-hidden />
+                        </button>
                         <HoverTooltip label={t("music.card.addToQueue")} side="top" align="center">
                           <button
                             type="button"
@@ -503,9 +522,11 @@ export function MusicDetail({
         </div>
         {item.kind === "artist" && <MusicReleaseMetadata item={item} />}
       </header>
-      {item.kind === "track" && <MusicSoundtrackLink title={item.title} album={item.album} />}
+      {display.kind === "track" && (
+        <MusicSoundtrackLink title={display.title} album={display.album} />
+      )}
       {item.kind !== "artist" && <MusicReleaseMetadata item={item} />}
-      {item.kind !== "artist" && <MusicWhereToBuy item={item} />}
+      {item.kind !== "artist" && <MusicWhereToBuy item={display} />}
       {item.kind === "artist" && (
         <div className="music-detail-sections">
           <div className="music-detail-chips">
@@ -594,7 +615,10 @@ export function MusicDetail({
               onPlay={() => onPlay(track, filtered)}
               onAddToQueue={() => enqueueMusic(track)}
               onAddToPlaylist={() => openPlaylistPicker(track)}
-              onGoToArtist={() => onArtistSearch(track.artist, track)}
+              onGoToArtist={() => {
+                const credit = effectiveTrack(track);
+                onArtistSearch(credit.artist, credit);
+              }}
             />
           ))}
         </div>

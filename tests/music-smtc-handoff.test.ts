@@ -1,3 +1,4 @@
+import * as metadata from "../src/lib/music/track-metadata.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -44,6 +45,7 @@ test("a loaded paused music session returns after video releases SMTC ownership"
     (name) => {
       if (name === "@tauri-apps/api/core") return { invoke: async () => {} };
       if (name === "@tauri-apps/api/event") return { listen: async () => () => {} };
+      if (name === "./track-metadata") return metadata;
       if (name === "./liked") return { isMusicLiked: () => false };
       if (name === "@/lib/window-title") return { setMusicWindowTitle: () => {} };
       if (name === "@/lib/media-session") return media;

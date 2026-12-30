@@ -261,6 +261,25 @@ for (const stays of [true, false])
     assert.equal(said() !== null, !stays);
   });
 
+test("saving a recognized song matches edited credits but likes the original track", async (t) => {
+  const house = await atAnnas(t, <SongIdSave song={a} compact />);
+  const { saveTrackMetadata } = await import("@/lib/music/track-metadata");
+  const original = song("other-credit");
+  await act(() => saveTrackMetadata(original, a));
+  const search = native.music_search_typed;
+  t.after(() => (native.music_search_typed = search));
+  native.music_search_typed = () => ({
+    tracks: [{ ...found, artist: "Other artist" }, original],
+    albums: [],
+    artists: [],
+    playlists: [],
+  });
+  await act(() => document.querySelector("button")!.click());
+  await settle(600);
+  assert.deepEqual(house.songs(), [[original.id], []]);
+  assert.equal(library(null).songs[0].title, original.title);
+});
+
 test("a song is saved for whoever saves it where nobody has opened the music", async (t) => {
   function Heard() {
     return <SongIdSave key={useProfiles().activeId} song={a} compact />;

@@ -1,3 +1,5 @@
+import { trackMetadata } from "@/lib/music/track-metadata";
+import { useMetadataRevision } from "@/lib/music/use-track-metadata";
 import {
   useMusicPlaybackOrigin,
   recordMusicLibraryPlayback,
@@ -107,6 +109,7 @@ function JumpBackIn({ ctx, title }: { ctx: MusicBandContext; title: string }) {
   const { goToArtist } = useMusicNavigate();
   const { openPlaylistPicker } = useMusicPlaylistPicker();
   const t = ctx.t;
+  useMetadataRevision();
 
   const openContext = (context: MusicRecentContext, key: string) => {
     if (context.kind === "playlist") {
@@ -244,18 +247,22 @@ function JumpBackIn({ ctx, title }: { ctx: MusicBandContext; title: string }) {
   // were rather than a fixed menu.
   const recent: Tile[] = uniqueMusicRecents(
     [
-      ...destinations.map((entry) => ({
-        key: `${entry.kind}:${entry.id}`,
-        identity: musicDestinationIdentity(entry),
-        at: entry.at,
-        name: entry.name,
-        arts: [entry.artwork],
-        note: noteFor(entry.kind, t, entry.artist),
-        connectorId: named(entry.kind === "liked" ? undefined : entry.connectorId),
-        saved: entry.kind === "liked",
-        open: () => openDestination(entry),
-        source: { kind: "destination", entry } as const,
-      })),
+      ...destinations.map((entry) => {
+        const item = entry.kind === "track" ? itemOfDestination(entry) : null;
+        const credit = item?.kind === "track" ? trackMetadata(item) : null;
+        return {
+          key: `${entry.kind}:${entry.id}`,
+          identity: musicDestinationIdentity(entry),
+          at: entry.at,
+          name: credit?.title ?? entry.name,
+          arts: [entry.artwork],
+          note: noteFor(entry.kind, t, credit?.artist ?? entry.artist),
+          connectorId: named(entry.kind === "liked" ? undefined : entry.connectorId),
+          saved: entry.kind === "liked",
+          open: () => openDestination(entry),
+          source: { kind: "destination", entry } as const,
+        };
+      }),
       ...contexts.map((context) => ({
         key: `${context.kind}:${context.id}`,
         identity: musicRecentContextIdentity(context),

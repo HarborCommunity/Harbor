@@ -3,16 +3,29 @@ use super::super::{
     library, m3u, spotify, MusicState, MusicTrack, ACTIVE_NONE, ACTIVE_SPOTIFY, ACTIVE_STREAM, ACTIVE_MODULE, ACTIVE_MODULE_SPOTIFY, ACTIVE_SOLOIST,
 };
 use super::search::resolve_track;
+use super::super::media::{ScrobbleCredit, TrackCredit};
 use std::sync::atomic::Ordering;
 use tauri::Manager;
+
+#[tauri::command]
+pub fn music_update_track_credit(
+    state: tauri::State<'_, MusicState>,
+    key: String,
+    edit: Option<TrackCredit>,
+) {
+    state.credits.update(&key, edit);
+}
+
 
 #[tauri::command]
 pub async fn music_play_track(
     app: tauri::AppHandle,
     state: tauri::State<'_, MusicState>,
-    track: MusicTrack,
+    mut track: MusicTrack,
     volume: Option<f64>,
+    credit: Option<ScrobbleCredit>,
 ) -> Result<(), String> {
+    track.scrobble = credit.map(|value| state.credits.attach(value));
     let started = std::time::Instant::now();
     let identity = format!(
         "{}:{}",
@@ -552,12 +565,14 @@ pub async fn music_deck_play(
     app: tauri::AppHandle,
     state: tauri::State<'_, MusicState>,
     deck: u8,
-    track: MusicTrack,
+    mut track: MusicTrack,
     volume: Option<f64>,
+    credit: Option<ScrobbleCredit>,
 ) -> Result<(), String> {
     if deck == 0 {
-        return music_play_track(app, state, track, volume).await;
+        return music_play_track(app, state, track, volume, credit).await;
     }
+    track.scrobble = credit.map(|value| state.credits.attach(value));
     if track.connector_id.as_deref() == Some("spotify") {
         return Err("Spotify plays on the main deck only".to_string());
     }

@@ -1,3 +1,4 @@
+import { effectiveTrack } from "./track-metadata";
 import type { MusicTrack } from "./types";
 import type { PlaylistGenreIndex } from "./playlist-genre-index";
 
@@ -57,7 +58,8 @@ export function filterPlaylist(
     if (filters.content !== "all" && track.explicit !== (filters.content === "explicit"))
       return false;
     if (!terms.length) return true;
-    const text = searchKey(`${track.title} ${track.artist} ${track.album ?? ""}`);
+    const display = effectiveTrack(track);
+    const text = searchKey([display.title, display.artist, display.album].join(" "));
     return terms.every((term) => text.includes(term));
   });
   const direction = filters.descending ? -1 : 1;
@@ -78,12 +80,14 @@ export function filterPlaylist(
       return (a.durationSeconds - b.durationSeconds) * direction;
     });
   const field = filters.sort;
-  if (field === "title" || field === "artist" || field === "album")
+  if (field === "title" || field === "artist" || field === "album") {
+    const names = new Map(matches.map((track) => [track, effectiveTrack(track)[field] ?? ""]));
     matches.sort((a, b) => {
-      const left = a[field] ?? "",
-        right = b[field] ?? "";
+      const left = names.get(a),
+        right = names.get(b);
       if (!left || !right) return !left && !right ? 0 : !left ? 1 : -1;
       return textOrder.compare(left, right) * direction;
     });
+  }
   return matches;
 }
