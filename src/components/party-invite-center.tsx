@@ -1,5 +1,5 @@
 import { Loader2, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useT } from "@/lib/i18n";
 import {
@@ -98,7 +98,8 @@ export function PartyInviteCenter() {
 
   useEffect(() => subscribePartyInvitesOpen(() => setOpen(true)), []);
 
-  useEffect(() => {
+  // Set loading before the first paint so an unopened list never flashes as empty.
+  useLayoutEffect(() => {
     if (!open) return;
     const stopPolling = startPartyInvitePolling();
     const onKey = (e: KeyboardEvent) => {
