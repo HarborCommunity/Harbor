@@ -1,4 +1,4 @@
-﻿import { readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { evaluateModule, quietImports } from "./module-dom.ts";
 
 const bigPicture = "src/views/big-picture/bp-library.tsx";

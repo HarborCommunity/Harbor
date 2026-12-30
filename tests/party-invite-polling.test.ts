@@ -1,4 +1,4 @@
-﻿import assert from "node:assert/strict";
+import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import * as jsx from "react/jsx-runtime";
 import { flushPromises, hookHarness } from "./helpers/hook-harness.ts";

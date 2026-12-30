@@ -1,4 +1,4 @@
-﻿import assert from "node:assert/strict";
+import assert from "node:assert/strict";
 import { sortGroups, sortOwned, sortedGroups } from "../tests/helpers/library-sorting.mjs";
 
 function measure(name, run, expected) {
