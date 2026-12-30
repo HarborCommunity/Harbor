@@ -320,6 +320,9 @@ export function parseCatalog(sourceRaw) {
       if (depth === 0) {
         if (importStage === 2 && ident === "from") {
           importStage = 3;
+        } else if (importStage === 3 && importName === "import" && ident === "from") {
+          // An overlapping import can start at the second token in malformed input.
+          importName = "from";
         } else if (importStage === 1 || (importStage === 2 && importName === "import")) {
           importName = ident;
           importStage = 2;
@@ -360,7 +363,18 @@ function placeholderSig(value) {
 function placeholders(value) {
   const str = String(value);
   if (str.indexOf("{") === -1) return [];
+  PLACEHOLDER.lastIndex = 0;
   return [...str.matchAll(PLACEHOLDER)].map((m) => m[1]).sort();
+}
+
+// Callers may remove a temporary catalog as soon as collect rejects. Wait for
+// sibling reads and report the first failure in catalog order.
+async function readBatch(tasks) {
+  const results = await Promise.allSettled(tasks);
+  return results.map((result) => {
+    if (result.status === "rejected") throw result.reason;
+    return result.value;
+  });
 }
 
 async function loadLanguage(lang, io) {
@@ -382,7 +396,7 @@ async function loadLanguage(lang, io) {
     const rel = spec.replace(/^\.\//, "");
     leafSpecs.push(`${rel}.ts`);
   }
-  const leafRaws = await Promise.all(
+  const leafRaws = await readBatch(
     leafSpecs.map((file) => io.limitIo(() => io.fsApi.readFile(join(io.localesDir, file), "utf8"))),
   );
   const files = [{ file: `${lang}.ts`, parsed: barrel }];
@@ -436,11 +450,11 @@ async function orphanLeaves(lang, declared, io) {
 async function collect(options = {}) {
   const io = resolveIoOptions(options);
   const languages = await discoverLanguages(io);
-  const loadedEntries = await Promise.all(
+  const loadedEntries = await readBatch(
     languages.map(async (lang) => [lang, await loadLanguage(lang, io)]),
   );
   const loaded = new Map(loadedEntries);
-  const orphanLists = await Promise.all(
+  const orphanLists = await readBatch(
     languages.map((lang) => orphanLeaves(lang, loaded.get(lang).declared, io)),
   );
   const source = loaded.get(SOURCE_LANG);

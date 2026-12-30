@@ -406,7 +406,9 @@ test("parseCatalog handles malformed syntax, escapes, comments, and edge cases",
   assert.deepEqual(parseCatalog('const x = { "eof\\').entries, []);
   assert.deepEqual(parseCatalog('const x = { /* unclosed comment\n  "a": "b" };').entries, []);
 
-  // Extra closing braces, nested objects, arrays, and comments.
+  assert.equal(parseCatalog('import import from from "./a";').imports.get("from"), "./a");
+
+  // Overlapping imports, nested objects, arrays, and comments.
   const structured = parseCatalog(
     [
       'import import from "./self";',
@@ -442,6 +444,17 @@ test("parseCatalog handles malformed syntax, escapes, comments, and edge cases",
   assert.throws(() => parseCatalog('const x = { "bad": "\\u{zzzz}" };'), RangeError);
 });
 
+test("a failed catalog drains queued reads before returning to its caller", async () => {
+  const files = makeVirtualFs(["en", "de", "fr"], 40);
+  files.files.delete("en/mod_000.ts");
+  const tracked = createTrackedFs(files);
+  const options = { localesDir: tracked.root, fs: tracked.fs };
+  await assert.rejects(collect(options), { code: "ENOENT" });
+  assert.equal(tracked.stats().peakInFlight, DEFAULT_IO_CONCURRENCY);
+  assert.equal(tracked.stats().inFlight, 0);
+  assert.equal(tracked.stats().totalOps, 1 + 3 + 3 * 40);
+});
+
 test("missing leaf import rejects with ENOENT without wedging the global I/O limiter", async () => {
   await withTempLocales(
     {
@@ -462,6 +475,9 @@ test("missing leaf import rejects with ENOENT without wedging the global I/O lim
       const ok = await collect({ localesDir });
       assert.deepEqual(ok.defects, []);
       assert.deepEqual(ok.languages, ["en", "es"]);
+      const json = JSON.parse((await captureRun(["--json"], { localesDir })).stdout);
+      assert.equal(json.duplicates, 0);
+      assert.ok(json.coverage.every((row) => !("keys" in row)));
     },
   );
 });
