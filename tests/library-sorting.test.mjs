@@ -17,10 +17,11 @@ test("library title sort keeps default locale, missing names and stable ties", (
 for (const dir of ["asc", "desc"]) {
   const mul = dir === "asc" ? 1 : -1;
   test("Big Picture owned title order " + dir, () => {
-    const expected = [...entries].sort((a, b) => mul * compare(a.meta.name, b.meta.name));
-    const [section] = sortOwned(entries, "title", dir);
+    const owned = [...entries, { meta: {}, date: 99 }];
+    const expected = [...owned].sort((a, b) => mul * compare(a.meta.name, b.meta.name));
+    const [section] = sortOwned(owned, "title", dir);
     assert.deepEqual(section.items, expected);
-    assert.equal(section.total, entries.length);
+    assert.equal(section.total, owned.length);
   });
 
   test("local title order across movies, shows and missing titles " + dir, () => {

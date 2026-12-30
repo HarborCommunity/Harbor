@@ -90,7 +90,7 @@ function sortOwned(entries: BpLibEntry[], key: LocalSortKey, dir: SortDir): BpLi
   const compare =
     key === "title" ? new Intl.Collator(undefined, { sensitivity: "base" }).compare : null;
   const items = [...entries].sort((a, b) => {
-    if (compare) return mul * compare(a.meta.name, b.meta.name);
+    if (compare) return mul * compare(a.meta.name ?? "", b.meta.name ?? "");
     const av = numericMeta(a, key);
     const bv = numericMeta(b, key);
     if (av == null && bv == null) return 0;
