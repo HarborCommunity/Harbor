@@ -5,7 +5,8 @@ import { act } from "./helpers/picker-dom.tsx";
 
 const { localCwEntry, saveLocalCw } = await import("@/lib/local-cw");
 const { originOf, withSavedOrigin } = await import("@/lib/title-origin");
-const { onlyNameKnown, titleLookupNeeded } = await import("@/lib/streams/title-imdb-lookup");
+const { isAdultTitle, onlyNameKnown, titleLookupNeeded } =
+  await import("@/lib/streams/title-imdb-lookup");
 const { useView } = await import("@/lib/view");
 
 const addonOrigin = { id: "mx", name: "MX" };
@@ -109,4 +110,17 @@ test("a resumed title with a TMDB id keeps its year, so more than its name is kn
   assert.equal(back.addonOrigin, undefined);
   assert.equal(originOf(known), undefined, "there is nothing to keep");
   assert.equal(originOf({ ...known, id: "tvdb:1", releaseInfo: "2024" }), undefined);
+});
+
+test("a resumed title with a TMDB id still names the addon that listed it, which may be an adult one", () => {
+  const known = { id: "tmdb:movie:5", type: "movie" as const, name: "Dune" };
+  const base = "https://mx.example/secret-key";
+  const origin = originOf({ ...known, addonOrigin: { ...addonOrigin, base } });
+  assert.doesNotMatch(JSON.stringify(origin), /secret-key/);
+  saveLocalCw({ ...resumed, type: "movie", id: known.id, name: "Dune", origin });
+  const adult = {
+    transportUrl: `${base}/manifest.json`,
+    manifest: { id: "mx", name: "MX", behaviorHints: { adult: true } },
+  };
+  assert.equal(isAdultTitle(withSavedOrigin(known), [adult]), true);
 });

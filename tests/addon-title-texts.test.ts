@@ -9,6 +9,7 @@ const TEXTS = [
   "No source starts by itself",
   "Sources were found for the next episode, but none that Harbor downloads without asking.",
   "Sources were found, but none that Harbor downloads without asking.",
+  "couldn't load episodes",
   "Cinemeta supplies titles and descriptions. Harbor also looks up titles there that only an addon knows, so that other addons can find sources for them. Turn it off when an installed metadata addon supplies titles and descriptions instead.",
 ];
 

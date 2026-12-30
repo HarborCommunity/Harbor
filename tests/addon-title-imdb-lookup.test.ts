@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import "./_localstorage-stub.ts";
 import type { Addon } from "../src/lib/addons.ts";
-import { setActiveAdultFilter } from "../src/lib/addons-store/adult-filter.ts";
+import { filterAdultAddons, setActiveAdultFilter } from "../src/lib/addons-store/adult-filter.ts";
 import { persistableAddonOrigin, type AddonOrigin, type Meta } from "../src/lib/cinemeta.ts";
 import {
   onlyNameKnown,
@@ -69,6 +69,20 @@ test("the name of an adult title is not searched for", () => {
   } finally {
     setActiveAdultFilter(true);
   }
+});
+
+test("an adult addon that is left out of the list still keeps its titles' names here", () => {
+  const listing = addon("mx-catalog", {
+    resources: ["catalog"],
+    types: ["series"],
+    behaviorHints: { adult: true },
+  });
+  assert.deepEqual(filterAdultAddons([imdbStreams, listing], true), [imdbStreams]);
+  assert.equal(titleLookupNeeded(title(), [imdbStreams]), false);
+  const origin = { id: "other", name: "Other" };
+  assert.equal(titleLookupNeeded(title({ addonOrigin: origin }), [imdbStreams]), true);
+  filterAdultAddons([imdbStreams, catalogOnly], true);
+  assert.equal(titleLookupNeeded(title(), [imdbStreams]), true, "it is no adult one any more");
 });
 
 test("a title whose own id an addon streams keeps that id", () => {
@@ -387,6 +401,9 @@ test("a name matches in the other spellings that catalogs use", () => {
     ["Kill Bill: Vol. 1", "Kill Bill Vol.1"],
     ["M*A*S*H", "MASH"],
     ["Face/Off", "Faceoff"],
+    ["10,000 BC", "10000 BC"],
+    ["1+1", "1 + 1"],
+    ["Romeo + Juliet", "Romeo Juliet"],
     ["WALL\u00b7E", "WallE"],
     ["\u0401\u043b\u043a\u0438", "\u0415\u043b\u043a\u0438"],
   ]) {
@@ -402,6 +419,12 @@ test("names that differ in more than their spelling stay apart", () => {
     ["Alien", "Aliens"],
     ["The Rapist", "Therapist"],
     ["Spider Man", "Spiderman"],
+    ["11", "1+1"],
+    ["1/1", "1+1"],
+    ["X/Y", "X+Y"],
+    ["911", "9/11"],
+    ["444", "4:44"],
+    ["35", "3.5"],
     ["\u304b\u304d", "\u304c\u304e"],
     ["\u041c\u043e\u0439", "\u041c\u043e\u0438"],
     ["\u0407\u0436\u0430", "\u0406\u0436\u0430"],

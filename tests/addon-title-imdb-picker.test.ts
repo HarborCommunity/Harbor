@@ -1651,6 +1651,13 @@ test("the name of a title from an adult addon is not searched for although Harbo
     transportUrl: "https://mx.example/manifest.json",
   } as unknown as Addon;
   const film: Meta = { ...rings, id: "tmdb:movie:5", type: "movie", name: "Dune" };
+  const joins = imdbHook();
+  joins.render(film, { addons: [imdbStreams] });
+  await flushPromises();
+  joins.render(film, { addons: [imdbStreams, listing] });
+  await joins.answer("tt1160419");
+  const left = joins.render(film, { addons: [imdbStreams, listing] });
+  assert.deepEqual([left.id, left.settled], [null, true], "also when that addon joins later");
   const h = imdbHook();
   assert.equal(h.render(film, { addons: null }).settled, false);
   await flushPromises();
@@ -1668,6 +1675,26 @@ test("the name of a title from an adult addon is not searched for although Harbo
   known.render({ ...film, addonOrigin: undefined }, { addons: null });
   await flushPromises();
   assert.equal(known.asked.length, 1, "without an addon there is nothing to wait for");
+});
+
+test("a title that waits for the addons is held until its lookup answers, so it is searched once", async () => {
+  const film: Meta = { ...rings, id: "tmdb:movie:5", type: "movie", name: "Dune" };
+  const h = imdbHook();
+  h.render(film, { addons: null });
+  await flushPromises();
+  assert.deepEqual(h.render(film, { addons: null }), searching);
+  assert.deepEqual(h.render(film, { addons: [imdbStreams] }), searching);
+  await flushPromises();
+  assert.deepEqual(h.render(film, { addons: [imdbStreams] }), searching);
+  await h.answer("tt1160419");
+  assert.deepEqual(h.render(film, { addons: [imdbStreams] }), matched("tt1160419"));
+  h.render(film, { addons: null });
+  await flushPromises();
+  assert.equal(h.render(film, { addons: null }).id, "tt1160419", "a found id stays");
+  const byTmdb = imdbHook("tt15239678");
+  byTmdb.render(film, { addons: null });
+  await flushPromises();
+  assert.equal(byTmdb.render(film, { addons: null }).id, "tt15239678", "TMDB needs no addons");
 });
 
 test("the name of an adult title is not searched for, also before the addons are known", async () => {

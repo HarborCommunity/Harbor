@@ -55,6 +55,7 @@ const pickerWords: Record<string, string> = {
   "Theater Capture": "Sinema çekimi",
   "Show {language} only": "Yalnızca {language} göster",
   "{language} only · +{n}": "Yalnızca {language} · +{n}",
+  "couldn't load episodes": "bölümler yüklenemedi",
   "Sources were found, but none that Harbor downloads without asking.":
     "Kaynaklar bulundu ama Harbor hiçbirini sormadan indirmiyor.",
   "Sources were found for the next episode, but none that Harbor downloads without asking.":

@@ -14,7 +14,7 @@ import {
 } from "@/lib/streams/title-imdb-lookup";
 import type { PlayEpisode } from "@/lib/view";
 
-/** `pending` is true while a title no addon can stream by its own id is being looked up by name. */
+/** `pending` is true while the search has to wait for a lookup by name, or for the addons that decide on it. */
 export type ResolvedImdb = {
   id: string | null;
   verified: boolean;
@@ -66,7 +66,9 @@ export function useImdbId(
     let cancelled = false;
     // A new title or a re-enabled lookup must not expose an earlier result.
     setResolved((now) =>
-      now.key === requestKey && now.value.id ? now : { key: requestKey, value: UNRESOLVED },
+      now.key === requestKey && (now.value.id || now.value.pending)
+        ? now
+        : { key: requestKey, value: UNRESOLVED },
     );
     const set = (r: Pick<ResolvedImdb, "id" | "verified">) => {
       if (cancelled) return;
@@ -120,7 +122,11 @@ export function useImdbId(
         set({ id: named, verified: true });
         return;
       }
-      if (waitsForAddons) return;
+      if (waitsForAddons) {
+        if (!cancelled)
+          setResolved((now) => (now.value.id ? now : { key: requestKey, value: SEARCHING }));
+        return;
+      }
       const type = narrowMediaType(meta.type);
       const loose = meta.id.startsWith("tmdb:");
       if (keepsName || (!loose && !cinemetaEnabled())) {

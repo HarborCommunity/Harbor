@@ -63,7 +63,13 @@ function normalize(e: Partial<AutoDlSeries> & { id: string }): AutoDlSeries {
     airedAt: typeof e.airedAt === "number" ? e.airedAt : null,
     waiting: e.waiting === true,
     imdbId: typeof e.imdbId === "string" ? e.imdbId : null,
-    lastError: typeof e.lastError === "string" ? e.lastError : null,
+    // The translated words start with a capital letter; older entries hold them without it.
+    lastError:
+      e.lastError === "no sources found"
+        ? "No sources found"
+        : typeof e.lastError === "string"
+          ? e.lastError
+          : null,
   };
 }
 

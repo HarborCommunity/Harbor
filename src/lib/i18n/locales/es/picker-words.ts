@@ -56,6 +56,7 @@ const pickerWords: Record<string, string> = {
   "Theater Capture": "Captura de cine",
   "Show {language} only": "Mostrar solo {language}",
   "{language} only · +{n}": "Solo {language} · +{n}",
+  "couldn't load episodes": "no se pudieron cargar los episodios",
   "Sources were found, but none that Harbor downloads without asking.":
     "Se encontraron fuentes, pero ninguna que Harbor descargue sin preguntar.",
   "Sources were found for the next episode, but none that Harbor downloads without asking.":

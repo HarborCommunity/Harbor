@@ -105,7 +105,7 @@ function addon(prefixes = ["kitsu", "tt"], types = ["movie", "series"]) {
   };
 }
 
-function transport(empty = false) {
+function transport(empty = false, formats = []) {
   const urls = [];
   const plugins = [];
   const prepared = [];
@@ -149,6 +149,7 @@ function transport(empty = false) {
     "@/lib/torrent/magnet": { infoHashFromSources: () => null, infoHashFromUrl: () => null },
     "./plugins/addon": {
       ...pluginMocks,
+      pluginsForAddon: () => formats.map((format) => ({ format })),
       runPluginAddon: async (_, req, id) => {
         plugins.push({ req, id });
         return empty ? [] : [{ url: "https://video.example/plugin.mp4" }];
@@ -243,11 +244,11 @@ test("a plugin that was asked is not asked once more when its IMDb id turns out 
   assert.equal(asked.keys[0], asked.keys[1]);
 });
 
-test("a plugin is given the title's own TMDB number, so a guessed IMDb id brought it nothing", async () => {
+test("only a plugin that searches by the title's own TMDB number owes a guessed IMDb id nothing", async () => {
   const { request } = input({ id: "tmdb:tv:1", episode: { season: 1, episode: 1 } });
   const plugin = { ...addon(), transportUrl: "harbor-plugin://fixture" };
-  const marks = async (more, source) => {
-    const streams = await transport().run(
+  const marks = async (more, source, ...formats) => {
+    const streams = await transport(false, formats).run(
       { ...request, ...more },
       source,
       undefined,
@@ -256,9 +257,12 @@ test("a plugin is given the title's own TMDB number, so a guessed IMDb id brough
     );
     return streams.map((s) => s.imdbByTitle);
   };
-  assert.deepEqual(await marks({ imdbGuessed: true }, plugin), [undefined]);
-  assert.deepEqual(await marks({ imdbGuessed: true }, addon()), [true]);
-  assert.deepEqual(await marks({ imdbByTitle: true }, plugin), [true]);
+  const guess = { imdbGuessed: true };
+  assert.deepEqual(await marks(guess, plugin, "provider-script"), [undefined]);
+  assert.deepEqual(await marks(guess, plugin, "harbor"), [true], "it is given the guess as well");
+  assert.deepEqual(await marks(guess, plugin, "provider-script", "harbor"), [true]);
+  assert.deepEqual(await marks(guess, addon()), [true]);
+  assert.deepEqual(await marks({ imdbByTitle: true }, plugin, "provider-script"), [true]);
 });
 
 test("all native anime schemes can prefer a verified movie ID", async () => {

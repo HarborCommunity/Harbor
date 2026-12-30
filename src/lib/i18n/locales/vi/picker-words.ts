@@ -54,6 +54,7 @@ const pickerWords: Record<string, string> = {
   "Theater Capture": "Quay tại rạp",
   "Show {language} only": "Chỉ hiện {language}",
   "{language} only · +{n}": "Chỉ {language} · +{n}",
+  "couldn't load episodes": "không thể tải các tập",
   "Sources were found, but none that Harbor downloads without asking.":
     "Đã tìm thấy nguồn, nhưng không có nguồn nào được Harbor tải xuống mà không hỏi.",
   "Sources were found for the next episode, but none that Harbor downloads without asking.":

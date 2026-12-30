@@ -29,7 +29,7 @@ export type ResolveOptions = {
   debrids: DebridStore[];
   addons: Addon[];
   signal: AbortSignal;
-  /** Told when there were sources that nobody but the person should choose. */
+  /** Told when nothing was taken although there were sources that nobody but the person should choose. */
   onHeldBack?: () => void;
 };
 
@@ -119,7 +119,12 @@ export async function resolveBestDownload(
   const hint: EpisodeHint = { season: episode?.season ?? null, episode: episode?.episode ?? null };
   const streams = result.picker.all.filter((s) => !isStub(s));
   const allowed = ownStreamsOrStandIns(streams, onlyNameKnown(meta));
-  if (allowed.length < streams.length) opts.onHeldBack?.();
+  const none = () => {
+    const isHeldBack = (s: ScoredStream) =>
+      !allowed.includes(s) && passesMaxHeight(s, opts.maxHeight);
+    if (streams.some(isHeldBack)) opts.onHeldBack?.();
+    return null;
+  };
   const candidates = allowed
     .filter((s) => passesMaxHeight(s, opts.maxHeight))
     .sort((a, b) => b.score - a.score);
@@ -142,7 +147,7 @@ export async function resolveBestDownload(
       return { url: r.data.url, headers: r.data.headers, label: labelFor(pick) };
   }
 
-  if (!opts.allowP2p) return null;
+  if (!opts.allowP2p) return none();
 
   const p2p = candidates
     .filter((s) => Boolean(s.infoHash) && !isCached(s, opts.debrids))
@@ -163,5 +168,5 @@ export async function resolveBestDownload(
     if (r.ok && r.data.url)
       return { url: r.data.url, headers: r.data.headers, label: labelFor(pick) };
   }
-  return null;
+  return none();
 }

@@ -1,7 +1,11 @@
 import { idPrefixList } from "@/lib/addon-id-prefixes";
 import { addonBaseUrl } from "@/lib/addon-url";
 import { addonBasesForOrigin, type Addon } from "@/lib/addons";
-import { adultContentHidden, isAdultInstallation } from "@/lib/addons-store/adult-filter";
+import {
+  adultAddonsLeftOut,
+  adultContentHidden,
+  isAdultInstallation,
+} from "@/lib/addons-store/adult-filter";
 import { lruGet, lruSet } from "@/lib/cache";
 import {
   cinemetaEnabled,
@@ -98,7 +102,9 @@ export function namedImdbId(meta: Meta): string | null {
 
 /** Cinemeta lists no adult titles, so it does not get their names. */
 export function isAdultTitle(meta: Meta, addons: readonly Addon[]): boolean {
-  return meta.adult === true || addons.some((a) => isAdultInstallation(a) && listed(a, meta));
+  if (meta.adult === true) return true;
+  const known = [...addons, ...(adultAddonsLeftOut() as Addon[])];
+  return known.some((a) => isAdultInstallation(a) && listed(a, meta));
 }
 
 /** Whether the IMDb id that a title needs has to be found by its name and year. */
@@ -136,6 +142,11 @@ export function releaseOf(meta: Meta): string | undefined {
 
 const nameKey = (name: string): string => name.normalize("NFC").trim().toLowerCase();
 
+// Between letters or numbers a plus belongs to the name: "1+1" is not "1/1".
+const PLUS = /(?<=[\p{L}\p{N}])\+(?=[\p{L}\p{N}])|(?<=\d\s*)\+(?=\s*\d)/gu;
+// Without the sign between them two numbers would read as another one. A thousands separator may go.
+const BETWEEN_NUMBERS = /(?<=\d)(?![.,]\d{3}(?!\d))[^\p{L}\p{M}\p{N}\s]+(?=\d)/gu;
+
 const YEAR_IN_NAME = /\(((?:18|19|20)\d{2})\)/;
 
 // Only these marks are accents. Others, as in Hindi or Japanese, make another letter, as do those of Cyrillic but for \u0451.
@@ -149,6 +160,8 @@ function looseKeys(name: string): string[] {
     .toLowerCase()
     .replace(YEAR_IN_NAME, " ")
     .replace(/&/g, " and ")
+    .replace(PLUS, " plus ")
+    .replace(BETWEEN_NUMBERS, " ")
     .replace(/['\u2018\u2019]/g, "");
   const words = (text: string) => text.replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
   // A sign is left out as often as it is replaced by a space.

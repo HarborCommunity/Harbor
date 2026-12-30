@@ -45,6 +45,7 @@ async function download(
     streams?: object[];
     found?: string | null | Promise<string | null>;
     allowP2p?: boolean;
+    maxHeight?: number;
     signal?: AbortSignal;
   } = {},
 ) {
@@ -79,7 +80,7 @@ async function download(
   });
   const hit = await h.render(meta, episode, {
     allowP2p: over.allowP2p ?? false,
-    maxHeight: null,
+    maxHeight: over.maxHeight ?? null,
     imdbId: over.imdbId ?? null,
     debrids: [{ slug: "rd" }],
     addons: over.addons ?? [imdbStreams],
@@ -138,6 +139,12 @@ test("a scheduled download tells sources it leaves alone from none at all", asyn
   assert.equal((await download(undated)).heldBack, true);
   assert.equal((await download(undated, { streams: [] })).heldBack, false);
   assert.equal((await download(show)).heldBack, false);
+  const both = [stream("found", 9, true), stream("own", 1)];
+  const took = await download(show, { streams: both });
+  assert.deepEqual([took.took, took.heldBack], ["own", false], "one was downloaded");
+  const large = { ...stream("found", 9, true), resolution: "4K" };
+  const capped = await download(undated, { streams: [large], maxHeight: 1080 });
+  assert.equal(capped.heldBack, false, "it is too large to be chosen by hand either");
 });
 
 test("a scheduled download goes by the year of the release date when nothing else names one", async () => {
@@ -155,7 +162,9 @@ test(
     const running = download(show, { found, signal: stop.signal });
     await new Promise((next) => setImmediate(next));
     stop.abort();
-    assert.equal((await running).took, null);
+    const stopped = await running;
+    assert.equal(stopped.took, null);
+    assert.equal(stopped.asked[2], undefined, "nor is any addon asked");
     const late = await download(show, { found, signal: stop.signal });
     assert.deepEqual([late.took, late.lookups], [null, []]);
   },

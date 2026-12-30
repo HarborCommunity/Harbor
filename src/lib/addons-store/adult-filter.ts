@@ -322,11 +322,24 @@ export function isAdultInstallation(addon: Installation): boolean {
   );
 }
 
+const leftOut = new Map<string, Installation>();
+
+/** The adult addons that the filter keeps out of the lists, for what has to know them all the same. */
+export const adultAddonsLeftOut = (): Installation[] => [...leftOut.values()];
+
 export function filterAdultAddons<T extends Installation>(
   addons: T[],
   hideAdult = adultContentHidden(),
 ): T[] {
-  return hideAdult ? addons.filter((addon) => !isAdultInstallation(addon)) : addons;
+  if (!hideAdult) return addons;
+  return addons.filter((addon) => {
+    const isAdult = isAdultInstallation(addon);
+    if (addon.transportUrl) {
+      if (isAdult) leftOut.set(addon.transportUrl, addon);
+      else leftOut.delete(addon.transportUrl);
+    }
+    return !isAdult;
+  });
 }
 
 export function adultMetaVisible(meta: { adult?: boolean } | null | undefined): boolean {

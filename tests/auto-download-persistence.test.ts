@@ -79,3 +79,9 @@ test("failed disable and setting changes retain the confirmed rule and episode r
   assert.equal(rules.isAutoDownloaded(meta.id), true);
   assert.equal(fixture.load().autoDlList()[0].allowP2p, false);
 });
+
+test("what an earlier version wrote down of a check is read in the words that are translated", () => {
+  const fixture = store();
+  fixture.data.set(KEY, JSON.stringify([{ ...meta, lastError: "no sources found" }]));
+  assert.equal(fixture.load().autoDlList()[0].lastError, "No sources found");
+});

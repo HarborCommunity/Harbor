@@ -17,11 +17,11 @@ export function originOf(meta: Meta): TitleOrigin | undefined {
     imdb_id: namedImdbId(meta) ?? undefined,
     adult: meta.adult,
   };
-  if (meta.id.startsWith("tmdb:")) {
-    return Object.values(known).some((value) => value != null) ? known : undefined;
-  }
-  const addonOrigin = isAddonNativeMeta(meta) && persistableAddonOrigin(meta.addonOrigin);
-  return addonOrigin ? { addonOrigin, ...known } : undefined;
+  const hasTmdbId = meta.id.startsWith("tmdb:");
+  if (!hasTmdbId && !isAddonNativeMeta(meta)) return undefined;
+  const addonOrigin = persistableAddonOrigin(meta.addonOrigin);
+  if (addonOrigin) return { addonOrigin, ...known };
+  return hasTmdbId && Object.values(known).some((value) => value != null) ? known : undefined;
 }
 
 /** A card or a download only has a title's id and name; the rest is as it was when it was played. */

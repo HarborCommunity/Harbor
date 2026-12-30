@@ -55,6 +55,7 @@ const pickerWords: Record<string, string> = {
   "Theater Capture": "تصوير من السينما",
   "Show {language} only": "إظهار {language} فقط",
   "{language} only · +{n}": "{language} فقط · +{n}",
+  "couldn't load episodes": "تعذّر تحميل الحلقات",
   "Sources were found, but none that Harbor downloads without asking.":
     "تم العثور على مصادر، لكن ليس بينها ما ينزّله Harbor دون سؤال.",
   "Sources were found for the next episode, but none that Harbor downloads without asking.":

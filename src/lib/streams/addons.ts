@@ -32,6 +32,7 @@ import {
   isPluginAddon,
   PLUGIN_ADDON_PREFIX,
   pluginIdFromCatalogueBase,
+  pluginsForAddon,
   runPluginAddon,
 } from "./plugins/addon";
 import type { StreamRequestContext } from "./plugins/types";
@@ -181,10 +182,8 @@ export async function fetchAddonStreams(
     if (failures.some((f) => f.id === addonId)) return;
     failures.push({ id: addonId, name, code });
   };
-  const broughtBy = (id: string, streams: Stream[], addonPriority: number, isPlugin = false) => {
-    // A plugin searches by the title's own TMDB number when it has one, not by a guessed IMDb id.
-    const isGuess = req.imdbGuessed && !(isPlugin && req.ids.some((i) => i.startsWith("tmdb:")));
-    const isFound = (req.imdbByTitle || isGuess) && isImdbId(id);
+  const broughtBy = (id: string, streams: Stream[], addonPriority: number, byTmdb = false) => {
+    const isFound = (req.imdbByTitle || (req.imdbGuessed && !byTmdb)) && isImdbId(id);
     const mark = isFound ? { imdbByTitle: true } : undefined;
     return streams.map((s, idx) => ({ ...s, ...mark, addonPriority, addonReturnIdx: idx }));
   };
@@ -221,6 +220,10 @@ export async function fetchAddonStreams(
         skipped.push(`${addon.manifest.name}(no-matching-id)`);
         continue;
       }
+      // A provider script gets nothing but the TMDB number, any other plugin the guessed IMDb id too.
+      const byTmdb =
+        req.ids.some((id) => id.startsWith("tmdb:")) &&
+        pluginsForAddon(addon).every((plugin) => plugin.format === "provider-script");
       namedTasks.push({
         addonId: addon.manifest.id,
         name: addon.manifest.name,
@@ -238,7 +241,7 @@ export async function fetchAddonStreams(
           prefetch !== false,
           (sharedSignal) => runPluginAddon(addon, req, pluginId, sharedSignal, timeoutMs),
           (streams) => streams.length > 0,
-        ).then((streams) => broughtBy(pluginId, streams, priority, true)),
+        ).then((streams) => broughtBy(pluginId, streams, priority, byTmdb)),
       });
       continue;
     }
