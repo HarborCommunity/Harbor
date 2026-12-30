@@ -165,8 +165,8 @@ const settingsRefinements: Record<string, string> = {
   "Choose which videos use motion smoothing. Restart playback to apply.":
     "选择哪些视频使用运动平滑。重新开始播放后生效。",
   "Choose your home layout, previews, and language for titles.": "选择主页布局、预览和标题语言。",
-  "Cinemeta supplies titles and descriptions. Turn it off when an installed metadata addon supplies them instead.":
-    "Cinemeta 提供标题和简介。如果已安装的元数据插件提供这些内容，可将其关闭。",
+  "Cinemeta supplies titles and descriptions. Harbor also looks up titles there that only an addon knows, so that other addons can find sources for them. Turn it off when an installed metadata addon supplies titles and descriptions instead.":
+    "Cinemeta 提供标题和简介。Harbor 还会在其中查找只有某个插件认识的作品，以便其他插件为它们找到来源。如果已安装的元数据插件提供标题和简介，可将其关闭。",
   "Claim your @handle, share your themes, and make a profile of your own.":
     "认领你的 @用户名、分享主题，打造自己的个人资料。",
   "Clear code": "清除代码",

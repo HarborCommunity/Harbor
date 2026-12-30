@@ -56,6 +56,8 @@ const pickerWords: Record<string, string> = {
   "Theater Capture": "Captura no cinema",
   "Show {language} only": "Mostrar só {language}",
   "{language} only · +{n}": "Só {language} · +{n}",
+  "Sources were found for the next episode, but none that Harbor downloads without asking.":
+    "Foram encontradas fontes para o próximo episódio, mas nenhuma que o Harbor baixe sem perguntar.",
   "Found by its name, so what is on your home server may be another title.":
     "Encontrado pelo nome, por isso o que está no seu servidor doméstico pode ser outro título.",
   "Found by its name, so these sources may belong to another title.":

@@ -166,7 +166,8 @@ function applyEntry(all: Record<string, LocalCwEntry>, entry: LocalCwEntry): boo
     delete all[entry.id];
     return true;
   }
-  const origin = entry.origin ?? all[entry.id]?.origin;
+  const held = all[entry.id];
+  const origin = entry.origin ?? (held?.type === entry.type ? held.origin : undefined);
   all[entry.id] = origin ? { ...entry, origin } : entry;
   return true;
 }

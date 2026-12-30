@@ -10,7 +10,7 @@ import type { LocalEntry } from "@/lib/local-library";
 import { findLocalEpisodeVersions, findLocalMovieVersions } from "@/lib/local-library/versions";
 import { mediaServerConnections } from "@/lib/media-server/connections";
 import { mediaServerItems } from "@/lib/media-server/index-store";
-import { matchingServerItems, serverPlayableCopies } from "@/lib/media-server/selectors";
+import { serverCopiesOf } from "@/lib/media-server/playback-target";
 import type {
   MediaServerConnection,
   MediaServerItem,
@@ -277,26 +277,17 @@ export function useBpStreams(params: { meta: Meta; episode?: PlayEpisode }): BpS
   useEffect(() => {
     let cancelled = false;
     setHomeServersLoaded(false);
-    const match = meta.id.match(/^tmdb:(?:movie|tv):(\d+)$/);
-    const identity = {
-      tmdbId: match ? Number(match[1]) : undefined,
-      imdbId: resolvedImdb.id ?? (meta.id.startsWith("tt") ? meta.id : undefined),
-    };
     void mediaServerItems().then((indexed) => {
       if (cancelled) return;
       const connections = mediaServerConnections();
-      const items = matchingServerItems(
-        indexed,
-        identity,
-        episode ? "series" : "movie",
-        episode?.season,
-        episode?.episode,
-      );
-      setHomeServerState({
-        copies: serverPlayableCopies(items, connections),
-        connections,
-        items,
+      const { items, copies } = serverCopiesOf(indexed, connections, {
+        metaId: meta.id,
+        imdbId: resolvedImdb.id,
+        series: !!episode,
+        season: episode?.season,
+        episode: episode?.episode,
       });
+      setHomeServerState({ copies, connections, items });
       setHomeServersLoaded(true);
     });
     return () => {
@@ -345,7 +336,7 @@ export function useBpStreams(params: { meta: Meta; episode?: PlayEpisode }): BpS
     imdbId: resolvedImdb.id,
     imdbIdVerified: resolvedImdb.verified,
     titleUnsure: onlyNameKnown(meta),
-    foundByName: shownByName(meta, resolvedImdb, result?.picker.all ?? []),
+    foundByName: shownByName(meta, filters.listed),
     isAnime,
     localFiles,
     homeServerCopies: homeServerState.copies,

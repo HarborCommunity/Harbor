@@ -176,8 +176,8 @@ const settingsRefinements: Record<string, string> = {
     "Pilih video yang menggunakan penghalusan gerak. Mulai ulang pemutaran untuk menerapkan.",
   "Choose your home layout, previews, and language for titles.":
     "Pilih tata letak beranda, pratinjau, dan bahasa judul.",
-  "Cinemeta supplies titles and descriptions. Turn it off when an installed metadata addon supplies them instead.":
-    "Cinemeta menyediakan judul dan deskripsi. Nonaktifkan jika addon metadata yang terpasang menyediakannya.",
+  "Cinemeta supplies titles and descriptions. Harbor also looks up titles there that only an addon knows, so that other addons can find sources for them. Turn it off when an installed metadata addon supplies titles and descriptions instead.":
+    "Cinemeta menyediakan judul dan deskripsi. Harbor juga mencari di sana judul yang hanya dikenal oleh satu addon, agar addon lain bisa menemukan sumbernya. Nonaktifkan jika addon metadata yang terpasang menyediakan judul dan deskripsi.",
   "Claim your @handle, share your themes, and make a profile of your own.":
     "Dapatkan @handle Anda, bagikan tema, dan buat profil Anda sendiri.",
   "Clear code": "Hapus kode",

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Addon } from "@/lib/addons";
-import { narrowMediaType, isAddonNativeMeta, type Meta } from "@/lib/cinemeta";
+import { cinemetaEnabled, isAddonNativeMeta, narrowMediaType, type Meta } from "@/lib/cinemeta";
 import { animeKitsuMeta } from "@/lib/providers/anime-kitsu-addon";
 import { externalToKitsu, kitsuToImdb } from "@/lib/providers/anime-mapping";
 import { tmdbImdbId } from "@/lib/providers/tmdb";
@@ -25,7 +25,7 @@ const UNRESOLVED: ResolvedImdb = { id: null, verified: false, settled: false, pe
 const NOT_FOUND: ResolvedImdb = { id: null, verified: false, settled: true, pending: false };
 const SEARCHING: ResolvedImdb = { id: null, verified: false, settled: false, pending: true };
 
-/** Only a view that passes `addons` has a title looked up by name. */
+/** Only a view that passes `addons` has an addon's title looked up by name. */
 export function useImdbId(
   meta: Meta,
   tmdbKey: string | undefined,
@@ -111,8 +111,18 @@ export function useImdbId(
           return;
         }
       }
+      const named = namedImdbId(meta);
+      if (named) {
+        set({ id: named, verified: true });
+        return;
+      }
       const type = narrowMediaType(meta.type);
       const loose = meta.id.startsWith("tmdb:");
+      // Cinemeta lists no adult titles, so it does not get their names.
+      if (meta.adult === true || (!loose && !cinemetaEnabled())) {
+        set(NOT_FOUND);
+        return;
+      }
       const id = await findImdbByTitle(type, meta.name, meta.releaseInfo, loose);
       set(id ? { id, verified: false } : NOT_FOUND);
     })();

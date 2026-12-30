@@ -381,6 +381,10 @@ test("a name matches in the other spellings that catalogs use", () => {
     ["Grey\u2019s Anatomy", "Grey's Anatomy"],
     ["Kill Bill: Vol. 1", "Kill Bill Vol 1"],
     ["The Matrix", "The Matrix (1999)"],
+    ["Agents of S.H.I.E.L.D.", "Agents of SHIELD"],
+    ["Agents of SHIELD", "Agents of S.H.I.E.L.D."],
+    ["Spider-Man: No Way Home", "Spiderman No Way Home"],
+    ["Kill Bill: Vol. 1", "Kill Bill Vol.1"],
   ]) {
     const metas = [{ id: "tt1", name: listed, releaseInfo: "1999" }];
     assert.equal(pickImdbByTitle(metas, name, "1999"), "tt1", name);
@@ -392,6 +396,8 @@ test("names that differ in more than their spelling stay apart", () => {
   for (const [listed, name] of [
     ["Kill Bill: Vol. 1", "Kill Bill: Vol. 2"],
     ["Alien", "Aliens"],
+    ["The Rapist", "Therapist"],
+    ["Spider Man", "Spiderman"],
     ["\u304b\u304d", "\u304c\u304e"],
     ["\u0939\u093f\u0928\u093e", "\u0939\u0940\u0928\u093e"],
     ["???", "!!!"],
@@ -486,18 +492,14 @@ test("a title is only known by its name when nothing tells its year or IMDb id",
 });
 
 test("a list says that its title was found by name when that brought any of it", () => {
-  const guess = { id: "tt1", verified: false };
-  const none = { id: null, verified: false };
   const found = [{ imdbByTitle: true }, {}];
-  assert.equal(shownByName(title(), guess, found), true);
-  assert.equal(shownByName(title(), none, found), true, "a stored list after a failed lookup");
-  assert.equal(shownByName(title(), guess, [{}]), false, "only the title's own streams");
-  assert.equal(shownByName(title({ imdb_id: "tt1" }), { id: "tt1", verified: true }, found), false);
   const film = title({ id: "tmdb:movie:1", type: "movie", addonOrigin: undefined });
-  assert.equal(shownByName(film, guess, [{}]), true);
-  assert.equal(shownByName(film, guess, []), false);
-  assert.equal(shownByName(film, none, [{}]), false);
-  assert.equal(shownByName(film, { id: "tt1", verified: true }, [{}]), false);
+  for (const shown of [title(), film]) {
+    assert.equal(shownByName(shown, found), true);
+    assert.equal(shownByName(shown, [{}]), false, "only the title's own streams");
+    assert.equal(shownByName(shown, []), false);
+    assert.equal(shownByName({ ...shown, imdb_id: "tt1" }, found), false);
+  }
 });
 
 test("entries without an IMDb id or a name are ignored", () => {

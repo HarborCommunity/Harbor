@@ -26,6 +26,7 @@ import * as prefetchModule from "../src/lib/streams/prefetch-request.ts";
 import * as titleLookup from "../src/lib/streams/title-imdb-lookup.ts";
 import type { PlayEpisode } from "../src/lib/view.tsx";
 import { flushPromises, hookHarness } from "./helpers/hook-harness.ts";
+import { evaluateModule } from "./helpers/module-dom.ts";
 
 const RINGS = "The Lord of the Rings: The Rings of Power";
 
@@ -253,6 +254,49 @@ test("a title without a known IMDb id goes by the same name search", async () =>
   assert.deepEqual(h.render(film), matched("tt1160419"));
 });
 
+test("a title Harbor knows goes by the IMDb id it came with instead of its name", async () => {
+  const film: Meta = { id: "tmdb:movie:1", type: "movie", name: "Dune", imdb_id: "tt1160419" };
+  const h = imdbHook();
+  h.render(film);
+  await flushPromises();
+  assert.deepEqual(h.asked, []);
+  const known = { id: "tt1160419", verified: true, settled: true, pending: false };
+  assert.deepEqual(h.render(film), known);
+  const byTmdb = imdbHook("tt15239678");
+  byTmdb.render(film);
+  await flushPromises();
+  assert.equal(byTmdb.render(film).id, "tt15239678", "TMDB knows it best");
+});
+
+test("with Cinemeta turned off only a title with a TMDB id is still searched for by name", async () => {
+  const asked = async (id: string) => {
+    const h = imdbHook();
+    h.render({ id, type: "movie", name: "Dune" });
+    await flushPromises();
+    return h.asked.length;
+  };
+  assert.deepEqual([await asked("tvdb:1"), await asked("tmdb:movie:1")], [1, 1]);
+  localStorage.setItem("harbor.settings", JSON.stringify({ cinemetaEnabled: false }));
+  try {
+    assert.deepEqual([await asked("tvdb:1"), await asked("tmdb:movie:1")], [0, 1]);
+  } finally {
+    localStorage.removeItem("harbor.settings");
+  }
+});
+
+test("the name of an adult title that Harbor knows is not searched for either", async () => {
+  const film: Meta = { id: "tmdb:movie:1", type: "movie", name: "Dune", adult: true };
+  const h = imdbHook();
+  h.render(film);
+  await flushPromises();
+  assert.deepEqual(h.asked, []);
+  assert.deepEqual(h.render(film), { id: null, verified: false, settled: true, pending: false });
+  const known = imdbHook("tt1160419");
+  known.render(film);
+  await flushPromises();
+  assert.equal(known.render(film).id, "tt1160419", "TMDB is still asked by the title's id");
+});
+
 test("a title that opens without its name is searched for once the name is there", async () => {
   const h = imdbHook();
   const film: Meta = { id: "tmdb:movie:1", type: "movie", name: "", releaseInfo: "2021" };
@@ -323,18 +367,6 @@ const lookupImports = {
   "./plugins/addon": pluginModule,
   "./plugins/extension/detail": pluginDetail,
 };
-
-test("a saved title that names its plugin only by id stays with that plugin", () => {
-  const installed = (id: string) => (id === "plugin-a" ? mxStreams : undefined);
-  const h = hookHarness("src/lib/streams/title-imdb-lookup.ts", "needsImdbId", {
-    ...lookupImports,
-    "./plugins/addon": { ...pluginModule, pluginAddonById: installed },
-  });
-  const from = (id: string) =>
-    h.render({ ...rings, addonOrigin: { id, name: "A" } }, [imdbStreams]);
-  assert.equal(from("plugin-a"), false);
-  assert.equal(from("plugin-gone"), true);
-});
 
 /** The real title search over a scripted network. */
 function titleSearch(reply: (url: string) => Promise<unknown>) {
@@ -480,6 +512,25 @@ test("a title Cinemeta does not know is not asked for again at once", async (t: 
   assert.equal(await s.find("series", RINGS, "2022"), "tt7631058");
 });
 
+test("a title is known not to be on Cinemeta for as long as it is not asked for again", async (t: TestContext) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 5_000_000 });
+  const safeFetch = async () => ({ ok: true, json: async () => ({ metas: [] }) });
+  const lookup = evaluateModule("src/lib/streams/title-imdb-lookup.ts", {
+    ...lookupImports,
+    "@/lib/safe-fetch": { safeFetch },
+  });
+  const isUnknown = (year?: string, type: "movie" | "series" = "movie") =>
+    lookup.isUnknownTitle(type, RINGS, year);
+  assert.equal(isUnknown("2022"), false, "not asked for yet");
+  assert.equal(await lookup.findImdbByTitle("movie", RINGS, "2022"), null);
+  assert.equal(isUnknown("Sep 2022"), true);
+  assert.equal(isUnknown("2021"), false);
+  assert.equal(isUnknown("2022", "series"), false);
+  assert.equal(lookup.isUnknownTitle("movie", 7, "2022"), false, "an addon can send a number");
+  t.mock.timers.tick(61_000);
+  assert.equal(isUnknown("2022"), false);
+});
+
 test("no title is searched for while only addons may give metadata", async () => {
   const s = titleSearch(async () => ({ ok: true, json: async () => ({ metas }) }));
   localStorage.setItem("harbor.settings", JSON.stringify({ addonOnlyMetadata: true }));
@@ -593,11 +644,37 @@ test("such streams are checked and searched with the year that found the title",
   };
   assert.deepEqual(years({ releaseInfo: "2022-2024" }), [2022, 2022, 2022]);
   assert.deepEqual(years({ releaseInfo: "Sep 2022" }), [2022, 2022, 2022]);
+  assert.deepEqual(years({ releaseInfo: "8 episodes, 2022" }), [2022, 2022, 2022]);
   assert.deepEqual(years({ releaseDate: "2022-09-01" }), [2022, 2022, 2022]);
   assert.deepEqual(years({ released: "2022-09-01T00:00:00.000Z" }), [2022, 2022, 2022]);
   assert.deepEqual(years({ name: "Rings (2022)" }), [2022, 2022, 2022]);
   assert.deepEqual(years({}), [null, null, null]);
   assert.deepEqual(years({ releaseDate: "2022-09-01" }, null), [null, null, null], "not looked up");
+});
+
+test("a search with a guessed IMDb id says so, but asks as it does with a known one", () => {
+  const show: Meta = { id: "tmdb:tv:84773", type: "series", name: RINGS, releaseInfo: "2022" };
+  const asked = (meta: Meta, imdbIdVerified?: boolean, imdbId: string | null = "tt7631058") => {
+    const episode = { season: 1, episode: 3 };
+    const { request } = inputBuilder().render({
+      meta,
+      episode,
+      imdbId,
+      imdbIdVerified,
+      streamIds: streamIds.buildStreamIds(meta.id, episode, imdbId),
+      addons: [imdbStreams],
+      debrids: [],
+      settings: DEFAULT,
+      strictMode: false,
+      filterDisabled: false,
+    });
+    return [request.imdbGuessed, request.imdbByTitle];
+  };
+  assert.deepEqual(asked(show, false), [true, false]);
+  assert.deepEqual(asked(show, true), [false, false]);
+  assert.deepEqual(asked(show, undefined), [false, false], "a source saved without the mark");
+  assert.deepEqual(asked(rings, false), [false, true], "this one is asked for with both ids");
+  assert.deepEqual(asked(show, false, null), [false, false], "nothing was guessed");
 });
 
 test("an episode without streams is searched by the title although another one has some", () => {
@@ -705,6 +782,12 @@ test("a source list found through the title is kept when a later lookup fails", 
   assert.deepEqual(await searches([imdbStreams], ["tt7631058", null]), ["tt7631058"]);
 });
 
+test("the source list of a title Harbor knows is renewed as well once its IMDb id is there", async () => {
+  const show: Meta = { id: "tmdb:tv:84773", type: "series", name: RINGS };
+  const opened = [null, "tt7631058", null, "tt7631058"];
+  assert.deepEqual(await searches([imdbStreams], opened, show), [null, "tt7631058"]);
+});
+
 test("a title its own addon streams keeps its source list whatever its IMDb id", async () => {
   assert.deepEqual(await searches([imdbStreams, mxStreams], [null, "tt7631058"]), [null]);
 });
@@ -784,6 +867,10 @@ test("only the streams that came for the looked-up id are marked for the title c
   };
   assert.deepEqual(await marks(bothIds), { own: undefined, imdb: true });
   assert.deepEqual(await marks({ ...bothIds, imdbByTitle: false }), { imdb: undefined });
+  const guessed = { ...bothIds, imdbByTitle: false, imdbGuessed: true };
+  assert.deepEqual(await marks(guessed), { imdb: true }, "asked with one id as usual");
+  const own = { ...guessed, ids: [guessed.ids[0]] };
+  assert.deepEqual(await marks(own), { own: undefined });
 });
 
 test("a search says how long the title's own id is still being asked for", async () => {
@@ -1111,6 +1198,7 @@ function opening(
   host: string,
   reply: (url: string) => Response | Promise<Response>,
   plugins = pluginModule,
+  lookup: Partial<typeof titleLookup> = {},
 ) {
   const at = (addon: Addon, name: string) =>
     ({
@@ -1129,6 +1217,7 @@ function opening(
   const buildEpisodePipelineInput = (params: unknown) => inputBuilder(plugins).render(params);
   const known = { built: 0, ids: Promise.resolve() };
   const h = hookHarness("src/views/play-picker/use-own-id-prefetch.ts", "useOwnIdPrefetch", {
+    "@/lib/cinemeta": cinemeta,
     "@/lib/picker-cache": pickerCache,
     "@/lib/streams/addons": { fetchAddonStreams },
     "@/lib/streams/anime-identity": {
@@ -1146,6 +1235,7 @@ function opening(
     "@/lib/streams/episode-pipeline-input": { buildEpisodePipelineInput },
     "@/lib/streams/prefetch-request": prefetchModule,
     "@/lib/streams/plugins/addon": pluginModule,
+    "@/lib/streams/title-imdb-lookup": { ...titleLookup, ...lookup },
   });
   const episode = { season: 1, episode: 3 };
   const settings = { ...DEFAULT, addonTimeoutSec: 20 };
@@ -1312,6 +1402,56 @@ test("a stored list from before the title was found does not keep addons from be
   } finally {
     pickerCache.clearPickerCache();
     title.close();
+  }
+});
+
+test("a stored list is enough for a title that Cinemeta was just found not to know", async () => {
+  const asked: unknown[][] = [];
+  let isUnknown = true;
+  const title = opening("no-match", withStreams, pluginModule, {
+    isUnknownTitle: (...args) => (asked.push(args), isUnknown),
+  });
+  const result = { picker: { all: [{}] }, rejected: [], raw: { addon: [], library: [] } } as any;
+  const at = { season: 1, episode: 3 };
+  try {
+    pickerCache.setPickerCache(rings, at, result, "hash", true);
+    assert.deepEqual(await title.show(true), []);
+    assert.deepEqual(asked, [["series", RINGS, "2022"]]);
+    await title.show(false);
+    isUnknown = false;
+    assert.deepEqual(await title.show(true), [ownRequest], "the lookup may find it this time");
+    await title.show(false);
+    isUnknown = true;
+    pickerCache.setPickerCache(rings, at, result, "hash", false);
+    const { built } = title.known;
+    await title.show(true, { addons: [...title.addons] });
+    assert.equal(title.known.built, built + 1, "a list that is not complete");
+  } finally {
+    pickerCache.clearPickerCache();
+    title.close();
+  }
+});
+
+test("going to another episode while the title is looked up stops the requests for this one", async () => {
+  for (const other of [
+    { season: 1, episode: 4 },
+    { season: 2, episode: 3 },
+  ]) {
+    const title = opening(`moves-on-${other.season}`, () => new Promise<Response>(() => {}));
+    try {
+      await title.show(true);
+      assert.deepEqual(
+        title.signals.map((signal) => signal.aborted),
+        [false],
+      );
+      await title.show(true, { episode: other });
+      assert.deepEqual(
+        title.signals.map((signal) => signal.aborted),
+        [true, false],
+      );
+    } finally {
+      title.close();
+    }
   }
 });
 

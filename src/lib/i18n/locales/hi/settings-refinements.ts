@@ -169,8 +169,8 @@ const settingsRefinements: Record<string, string> = {
     "चुनें कि किन वीडियो में मोशन स्मूदिंग लागू हो। लागू करने के लिए प्लेबैक फिर से शुरू करें।",
   "Choose your home layout, previews, and language for titles.":
     "होम का लेआउट, प्रीव्यू और शीर्षकों की भाषा चुनें।",
-  "Cinemeta supplies titles and descriptions. Turn it off when an installed metadata addon supplies them instead.":
-    "Cinemeta शीर्षक और विवरण देता है। यदि कोई इंस्टॉल किया हुआ मेटाडेटा ऐडऑन यह जानकारी देता है, तो इसे बंद करें।",
+  "Cinemeta supplies titles and descriptions. Harbor also looks up titles there that only an addon knows, so that other addons can find sources for them. Turn it off when an installed metadata addon supplies titles and descriptions instead.":
+    "Cinemeta शीर्षक और विवरण देता है। Harbor वहाँ वे शीर्षक भी खोजता है जिन्हें सिर्फ़ कोई एक ऐडऑन जानता है, ताकि दूसरे ऐडऑन उनके लिए स्रोत ढूँढ सकें। यदि कोई इंस्टॉल किया हुआ मेटाडेटा ऐडऑन शीर्षक और विवरण देता है, तो इसे बंद करें।",
   "Claim your @handle, share your themes, and make a profile of your own.":
     "अपना @हैंडल लें, अपनी थीम साझा करें और अपनी प्रोफ़ाइल बनाएँ।",
   "Clear code": "कोड साफ़ करें",

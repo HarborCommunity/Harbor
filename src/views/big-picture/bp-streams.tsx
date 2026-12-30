@@ -197,10 +197,14 @@ export function BpStreams({
   const availableHomeServerCopies = homeServerCopies.filter(
     (copy) => copy.connectionId != null && homeServerHealth[copy.connectionId] === "active",
   );
-  const sureCopies = (copies: typeof homeServerCopies) =>
-    autoEligibleServerCopies(copies, s.homeServerItems, meta.id, s.imdbId, s.imdbIdVerified);
-  const autoHomeServerCopies = sureCopies(availableHomeServerCopies);
-  const hasGuessedCopies = sureCopies(homeServerCopies).length < homeServerCopies.length;
+  const autoHomeServerCopies = autoEligibleServerCopies(
+    availableHomeServerCopies,
+    s.homeServerItems,
+    meta.id,
+    s.imdbId,
+    s.imdbIdVerified,
+  );
+  const hasGuessedCopies = !s.imdbIdVerified && homeServerCopies.some((copy) => copy.byImdbOnly);
 
   const playHomeServer = useCallback(
     async (copy: (typeof homeServerCopies)[number]) => {
@@ -603,7 +607,7 @@ export function BpStreams({
           title={meta.name}
           episode={episode}
           triedCount={play.autoTriedCount}
-          foundCount={s.total}
+          foundCount={s.total + homeServerCopies.length}
           onBrowse={play.browseManually}
           onBack={onClose}
         />

@@ -55,10 +55,9 @@ const view = (file: string, name: string, known: Record<string, unknown>, settin
       "@/lib/settings": { useSettings: () => ({ settings: { ...DEFAULT, ...settings } }) },
       "@/lib/title-origin": { withSavedOrigin: (title: unknown) => title },
       "@/lib/named-title": { useNamedTitle: (title: unknown) => title },
-      "@/lib/media-server/selectors": {
-        autoEligibleServerCopies: () => [],
-        matchingServerItems: () => [],
-        serverPlayableCopies: () => [],
+      "@/lib/media-server/selectors": { autoEligibleServerCopies: () => [] },
+      "@/lib/media-server/playback-target": {
+        serverCopiesOf: () => ({ items: [], copies: [] }),
       },
       "./play-picker/use-home-server-copies": {
         useHomeServerCopies: () => ({ loaded: true, copies: [], items: [], connections: [] }),
@@ -290,14 +289,13 @@ async function bigPicture(verified: boolean, ids: string[] | null, id = meta.id)
     },
     "@/lib/media-server/index-store": { mediaServerItems: async () => [] },
     "@/lib/media-server/connections": { mediaServerConnections: () => [] },
-    "@/lib/media-server/selectors": {
-      matchingServerItems: (_items: unknown, identity: { imdbId?: string }) => {
-        asked.server = identity.imdbId;
-        return [];
+    "@/lib/media-server/playback-target": {
+      serverCopiesOf: (_items: unknown, _from: unknown, of: { imdbId?: string }) => {
+        asked.server = of.imdbId;
+        return { items: [], copies: [] };
       },
-      serverPlayableCopies: () => [],
     },
-    "./use-bp-stream-filters": { useBpStreamFilters: () => ({ total: 0 }) },
+    "./bp-stream-filters": { useBpStreamFilters: () => ({ total: 0, listed: [] }) },
     ...listHooks({
       "use-addons": { useAddons: () => ({ addons }) },
       "use-imdb-id": { useImdbId: () => ({ ...guess, verified }) },
@@ -317,6 +315,34 @@ test("Big Picture offers no file under a guessed IMDb id, only home-server copie
   assert.deepEqual([guessed.file, guessed.server], [undefined, "tt9"]);
   const byTmdb = await bigPicture(false, [], "tmdb:tv:7");
   assert.deepEqual([byTmdb.file, byTmdb.server], [null, "tt9"], "its TMDB id still finds files");
+});
+
+test("Big Picture takes the copies on home servers over with what is known of them", async () => {
+  const copies = [{ key: "k", byImdbOnly: true }];
+  const h = view("src/views/big-picture/use-bp-streams.ts", "useBpStreams", {
+    "@/lib/together/provider": { useTogether: () => ({ snapshot: {} }) },
+    "@/lib/local-library/versions": { findLocalEpisodeVersions: () => [] },
+    "@/lib/media-server/index-store": { mediaServerItems: async () => ["indexed"] },
+    "@/lib/media-server/connections": { mediaServerConnections: () => ["server"] },
+    "@/lib/media-server/playback-target": {
+      serverCopiesOf: (items: unknown, connections: unknown, of: unknown) => {
+        const asked = { metaId: meta.id, imdbId: "tt9", series: true, season: 1, episode: 2 };
+        assert.deepEqual(of, asked);
+        return { items, copies: connections[0] === "server" ? copies : [] };
+      },
+    },
+    "./bp-stream-filters": { useBpStreamFilters: () => ({ total: 0, listed: [] }) },
+    ...listHooks({
+      "use-addons": { useAddons: () => ({ addons: installed }) },
+      "use-imdb-id": { useImdbId: () => guess },
+      "use-stream-ids": { useStreamIds: () => [] },
+      "use-pipeline-result": { usePipelineResult: () => ({ pipelineDone: true }) },
+    }),
+  });
+  h.render({ meta, episode });
+  await flushPromises();
+  const { homeServerCopies, homeServerItems } = h.render({ meta, episode });
+  assert.deepEqual([homeServerCopies, homeServerItems], [copies, ["indexed"]]);
 });
 
 test("Big Picture counts the addons it waits for only once they are asked", async () => {
@@ -481,7 +507,8 @@ test("the episode panel says that a title was found by its name", () => {
 
 test("the player's source list says that a title was found by its name", () => {
   const own = { ...foundStream, imdbByTitle: undefined };
-  const noted = (shown: object, stream: object, imdbIdGuessed = false) => {
+  const told: unknown[] = [];
+  const noted = (shown: object, stream: object, imdbIdGuessed = false, kid = false) => {
     const result = { ...foundResult, picker: { all: [stream] } };
     const h = view("src/components/player/stream-switcher.tsx", "StreamSwitcher", {
       "@/lib/streams/title-imdb-lookup": titleLookup,
@@ -500,27 +527,61 @@ test("the player's source list says that a title was found by its name", () => {
         buildAddonOptions: () => [],
         addonInstanceKey: () => "a",
       },
-      "./stream-switcher/use-switcher-refresh": { useSwitcherRefresh: () => ({}) },
+      "./stream-switcher/use-switcher-refresh": {
+        useSwitcherRefresh: (of: { imdbIdGuessed?: boolean }) => (told.push(of.imdbIdGuessed), {}),
+      },
+      "./stream-switcher/kids-switcher": { KidsStreamSwitcher: "KidsStreamSwitcher" },
+      "@/lib/profiles": { useActiveKid: () => (kid ? {} : null) },
     });
     const props = { open: true, meta: shown, episode, debridSlugs: [], imdbId: "tt9" };
-    return find(h.render({ ...props, imdbIdGuessed }), "FoundByNameNote") !== undefined;
+    const tree = h.render({ ...props, imdbIdGuessed });
+    if (kid) return find(tree, "KidsStreamSwitcher")?.props.foundByName;
+    return find(tree, "FoundByNameNote") !== undefined;
   };
   assert.equal(noted(dated, foundStream), true);
   assert.equal(noted(dated, own), false, "the title's own source");
   assert.equal(noted({ ...dated, imdb_id: "tt9" }, foundStream), false);
   const byTmdb = { ...meta, id: "tmdb:tv:7" };
-  assert.equal(noted(byTmdb, own, true), true);
-  assert.equal(noted(byTmdb, own), false, "a source saved without the mark is no guess");
+  assert.equal(noted(byTmdb, foundStream), true);
+  assert.equal(noted(byTmdb, own), false);
+  assert.deepEqual(
+    [noted(dated, foundStream, false, true), noted(dated, own, false, true)],
+    [true, false],
+  );
+  told.length = 0;
+  noted(byTmdb, own, true);
+  noted(byTmdb, own, false);
+  assert.deepEqual(told, [true, false], "its own search marks what a guess brings");
+});
+
+test("a child is told as well that the videos were found by the name of the title", () => {
+  const words = (node: any): string[] => {
+    if (typeof node === "string") return [node];
+    if (Array.isArray(node)) return node.flatMap(words);
+    return node?.props ? words(node.props.children) : [];
+  };
+  const said = (foundByName: boolean, list: object[]) => {
+    const h = view(
+      "src/components/player/stream-switcher/kids-switcher.tsx",
+      "KidsStreamSwitcher",
+      {
+        "./quality": quality,
+        "@/lib/streams/title-imdb-lookup": titleLookup,
+      },
+    );
+    return words(h.render({ foundByName, list })).includes(titleLookup.FOUND_BY_NAME);
+  };
+  assert.deepEqual([said(true, [foundStream]), said(false, [foundStream])], [true, false]);
 });
 
 test("Big Picture knows that a title was found by its name and whether by that alone", () => {
-  const known = (shown: object, imdb: object) => {
+  const known = (shown: object, imdb: object, listed: object[] = [foundStream]) => {
     const h = view("src/views/big-picture/use-bp-streams.ts", "useBpStreams", {
       "@/lib/together/provider": { useTogether: () => ({ snapshot: {} }) },
       "@/lib/local-library/versions": { findLocalEpisodeVersions: () => [] },
       "@/lib/media-server/index-store": { mediaServerItems: async () => [] },
       "@/lib/streams/title-imdb-lookup": titleLookup,
-      "./bp-stream-filters": { useBpStreamFilters: () => ({ total: 1 }) },
+      "./bp-stream-filters": { useBpStreamFilters: () => ({ total: 1, listed }) },
       ...listHooks({
         "use-addons": { useAddons: () => ({ addons: installed }) },
         "use-imdb-id": { useImdbId: () => imdb },
@@ -537,10 +598,51 @@ test("Big Picture knows that a title was found by its name and whether by that a
   assert.deepEqual(known(dated, guess), { titleUnsure: false, foundByName: true });
   const named = known({ ...undated, imdb_id: "tt9" }, { ...guess, verified: true });
   assert.deepEqual(named, { titleUnsure: false, foundByName: false });
+  const own = [{ ...foundStream, imdbByTitle: undefined }];
+  assert.equal(known(dated, guess, own).foundByName, false, "a filter leaves only its own sources");
+});
+
+test("Big Picture lists what its stream mode and its filters leave, whatever chip is picked", () => {
+  const streams = [
+    ["torrent", "4K"],
+    ["addon", "4K"],
+    ["addon", "720p"],
+  ].map(([kind, resolution]) => ({ ...foundStream, kind, resolution, url: resolution }));
+  const settings = {
+    ...DEFAULT,
+    preferredLanguages: [],
+    preferredAudioLangs: [],
+    customStreamFilters: [],
+    streamSort: "harbor",
+  };
+  const h = view("src/views/big-picture/bp-stream-filters.ts", "useBpStreamFilters", {
+    "@/lib/settings": { useSettings: () => ({ settings, update() {} }) },
+    "@/lib/streams/mode": {
+      filterStreamsByMode: (all: typeof streams) => all.filter((s) => s.kind === "addon"),
+    },
+    "@/lib/player/audio-language": { expandOriginalAudioLang: (langs: unknown) => langs },
+    "@/views/play-picker/stream-facets": facets,
+    "@/components/player/stream-switcher/quality": quality,
+    "@/views/play-picker/picker-utils": {
+      buildAddonOptions: () => [],
+      addonInstanceKey: () => "a",
+      isAddonRanked: () => false,
+      isWatchHub: () => false,
+      needsDownload: () => false,
+      hasInstantMarker: () => false,
+    },
+  });
+  const result = { picker: { all: streams } };
+  const of = { result, debrids: [], isCached: () => false, addonLogoFor: () => null };
+  const [, sharp, other] = streams;
+  h.render(of).setQuality(quality.qualityKey(sharp));
+  const { listed, streams: shown } = h.render(of);
+  assert.deepEqual(listed, [sharp, other]);
+  assert.deepEqual(shown, [sharp]);
 });
 
 test("Big Picture shows the note and hands the doubt to the choice of what starts by itself", () => {
-  const shown = (foundByName: boolean) => {
+  const shown = (foundByName: boolean, homeServerCopies: object[] = []) => {
     const h = view("src/views/big-picture/bp-streams.tsx", "BpStreams", {
       "./bp-i18n": { useBpT: () => (key: string) => key },
       "./use-bp-streams": {
@@ -549,7 +651,7 @@ test("Big Picture shows the note and hands the doubt to the choice of what start
           total: 3,
           streams: [],
           localFiles: [],
-          homeServerCopies: [],
+          homeServerCopies,
           homeServerConnections: [],
           homeServerItems: [],
         }),
@@ -571,6 +673,7 @@ test("Big Picture shows the note and hands the doubt to the choice of what start
   };
   assert.deepEqual(shown(true), [[titleLookup.FOUND_BY_NAME], 3]);
   assert.deepEqual(shown(false), [[], 3]);
+  assert.deepEqual(shown(false, [{ key: "k", version: {} }]), [[], 4], "a copy can be picked too");
   for (const titleUnsure of [true, false]) {
     let choice: { titleUnsure?: boolean } = {};
     const h = view("src/views/big-picture/use-bp-stream-play.ts", "useBpStreamPlay", {
@@ -617,7 +720,8 @@ test("Big Picture does not say that sources failed when it started none", async 
 });
 
 test("the automatic download leaves a title alone that only its name led to", async () => {
-  const offered = async (shown: object, source: object | null) => {
+  const said: unknown[] = [];
+  const offered = async (shown: object, source: object | null, result: object = foundResult) => {
     const seen: number[] = [];
     const take = (streams: unknown[]) => (seen.push(streams.length), null);
     const settings = { ...DEFAULT, autoPreDownloadNextEpisode: true };
@@ -646,13 +750,14 @@ test("the automatic download leaves a title alone that only its name led to", as
           "use-imdb-id": { useImdbId: () => guess },
           "use-stream-ids": { useStreamIds: () => null },
           "use-pipeline-result": {
-            usePipelineResult: () => ({ result: foundResult, pipelineDone: true }),
+            usePipelineResult: () => ({ result, pipelineDone: true }),
           },
         }),
       }),
     );
     await withDomPage(async (dom) => {
-      const props = { currentEpisode: episode, currentStreamUrl: "", onToast() {} };
+      const onToast = (_kind: string, message: string) => said.push(message);
+      const props = { currentEpisode: episode, currentStreamUrl: "", onToast };
       await dom.render(
         React.createElement(PreDownloadNextEpisode, { ...props, meta: shown, episode: next }),
       );
@@ -662,6 +767,14 @@ test("the automatic download leaves a title alone that only its name led to", as
   assert.deepEqual(await offered(undated, null), [0]);
   assert.deepEqual(await offered(dated, null), [1]);
   assert.deepEqual(await offered(undated, { infoHash: "x" }), [1], "a release picked by hand");
+  assert.deepEqual(await offered(undated, null, { ...foundResult, picker: { all: [] } }), [0]);
+  const none = "No downloadable next-episode source is available.";
+  assert.deepEqual(said, [
+    "Sources were found for the next episode, but none that Harbor downloads without asking.",
+    none,
+    "No matching release found for the next episode.",
+    none,
+  ]);
 });
 
 test("the picker offers no local file under a guessed IMDb id", () => {
@@ -676,8 +789,13 @@ test("the picker offers no local file under a guessed IMDb id", () => {
 });
 
 /** The picker over a home server with a copy, which may start by itself when `isSure`. */
-function pickerWithServer(verified: boolean, isSure: boolean, opened: Opened[] = []) {
-  const copy = { key: "k", connectionId: "c", itemId: "i", version: { id: "v" } };
+function pickerWithServer(
+  verified: boolean,
+  isSure: boolean,
+  opened: Opened[] = [],
+  byImdbOnly = true,
+) {
+  const copy = { key: "k", connectionId: "c", itemId: "i", version: { id: "v" }, byImdbOnly };
   const found = { loaded: true, copies: [copy], items: [], connections: [{ id: "c" }] };
   const known = {
     "@/lib/remote/phone-playback": { startAsRequested: (src: unknown) => src },
@@ -716,12 +834,13 @@ function pickerWithServer(verified: boolean, isSure: boolean, opened: Opened[] =
 }
 
 test("the picker says that a home-server copy was found by the name of the title", () => {
-  const notes = (isSure: boolean) =>
-    findAll(pickerWithServer(isSure, isSure).render({ meta, episode }), "FoundByNameNote").map(
-      (note) => note.props.ofCopies,
-    );
+  const notes = (verified: boolean, byImdbOnly = true) => {
+    const h = pickerWithServer(verified, false, [], byImdbOnly);
+    return findAll(h.render({ meta, episode }), "FoundByNameNote").map((n) => n.props.ofCopies);
+  };
   assert.deepEqual(notes(false), [true]);
   assert.deepEqual(notes(true), []);
+  assert.deepEqual(notes(false, false), [], "its own id found the copy");
 });
 
 test("the note speaks of the home server when only its copies were found by name", () => {
@@ -735,8 +854,8 @@ test("the note speaks of the home server when only its copies were found by name
 });
 
 test("Big Picture says that a home-server copy was found by the name of the title", () => {
-  const copy = { key: "k", connectionId: "c", itemId: "i", version: { id: "v" } };
-  const notes = (foundByName: boolean, isSure: boolean) => {
+  const notes = (foundByName: boolean, imdbIdVerified: boolean, byImdbOnly = true) => {
+    const copy = { key: "k", connectionId: "c", itemId: "i", version: { id: "v" }, byImdbOnly };
     const h = view("src/views/big-picture/bp-streams.tsx", "BpStreams", {
       "./bp-i18n": { useBpT: () => (key: string) => key },
       "./use-bp-streams": {
@@ -744,6 +863,7 @@ test("Big Picture says that a home-server copy was found by the name of the titl
           foundByName,
           streams: [],
           localFiles: [],
+          imdbIdVerified,
           homeServerCopies: [copy],
           homeServerConnections: [{ id: "c" }],
           homeServerItems: [],
@@ -751,7 +871,7 @@ test("Big Picture says that a home-server copy was found by the name of the titl
       },
       "./use-bp-stream-play": { useBpStreamPlay: () => ({}) },
       "@/lib/streams/title-imdb-lookup": titleLookup,
-      "@/lib/media-server/selectors": { autoEligibleServerCopies: () => (isSure ? [copy] : []) },
+      "@/lib/media-server/selectors": { autoEligibleServerCopies: () => [] },
       "@/hooks/use-media-server-health": { useMediaServerHealth: () => ({ c: "active" }) },
       "@/views/play-picker/use-remote-pick": { useRemotePick: () => ({}), usePlayRemoteMatch() {} },
     });
@@ -760,6 +880,7 @@ test("Big Picture says that a home-server copy was found by the name of the titl
   };
   assert.deepEqual(notes(false, false), [titleLookup.COPY_FOUND_BY_NAME]);
   assert.deepEqual(notes(false, true), []);
+  assert.deepEqual(notes(false, false, false), [], "its own id found the copy");
   assert.deepEqual(notes(true, false), [titleLookup.FOUND_BY_NAME], "once is enough");
 });
 
@@ -949,9 +1070,14 @@ test("a source list prepared by Voyage is marked with the id the title was found
 });
 
 /** Every IMDb id the switcher searched under and what it stored, for lookups that answer in this order. */
-async function switcherSearches(imdbIds: Array<string | null>, shown: object = listed) {
+async function switcherSearches(
+  imdbIds: Array<string | null>,
+  shown: object = listed,
+  mark: object = {},
+) {
   const lists = new Map<string, string | undefined>();
   const ran: unknown[] = [];
+  const verified: unknown[] = [];
   const stored: unknown[][] = [];
   const h = view(
     "src/components/player/stream-switcher/use-switcher-refresh.ts",
@@ -975,11 +1101,12 @@ async function switcherSearches(imdbIds: Array<string | null>, shown: object = l
       "@/lib/streams/episode-pipeline-input": { buildEpisodePipelineInput: (input: any) => input },
       "@/lib/streams/pipeline": {
         runPipeline: async (
-          input: { imdbId: string | null },
+          input: { imdbId: string | null; imdbIdVerified?: boolean },
           _signal: unknown,
           onPartial: (r: unknown) => void,
         ) => {
           ran.push(input.imdbId);
+          verified.push(input.imdbIdVerified);
           const result = { picker: { all: [{}] }, raw: { addon: [] } };
           onPartial(result);
           return result;
@@ -987,13 +1114,20 @@ async function switcherSearches(imdbIds: Array<string | null>, shown: object = l
       },
     },
   );
-  const settings = { meta: shown, episode, imdbIdVerified: false, active: true };
+  const settings = { meta: shown, episode, imdbIdVerified: false, active: true, ...mark };
   for (const imdbId of imdbIds) {
     h.render({ ...settings, imdbId });
     await flushPromises();
   }
-  return { ran, stored };
+  return { ran, stored, verified };
 }
+
+test("the stream switcher calls an IMDb id a guess only when the player knows it as one", async () => {
+  const told = async (mark: object) => (await switcherSearches(["tt9"], listed, mark)).verified;
+  assert.deepEqual(await told({ imdbIdGuessed: true }), [false]);
+  assert.deepEqual(await told({ imdbIdGuessed: false }), [undefined]);
+  assert.deepEqual(await told({ imdbIdGuessed: false, imdbIdVerified: true }), [true]);
+});
 
 test("the stream switcher searches again once the title was found", async () => {
   const { ran, stored } = await switcherSearches([null, null, "tt9", "tt9"]);

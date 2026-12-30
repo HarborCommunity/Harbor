@@ -5,6 +5,7 @@ import { act } from "./helpers/picker-dom.tsx";
 
 const { localCwEntry, saveLocalCw } = await import("@/lib/local-cw");
 const { originOf, withSavedOrigin } = await import("@/lib/title-origin");
+const { titleLookupNeeded } = await import("@/lib/streams/title-imdb-lookup");
 const { useView } = await import("@/lib/view");
 
 const addonOrigin = { id: "mx", name: "MX" };
@@ -45,6 +46,37 @@ test("a later entry that does not know the addon leaves it with the title", () =
   saveLocalCw({ ...resumed, id: shogun.id, name: "Shogun", episode: 4 });
   assert.equal(localCwEntry(shogun.id)?.episode, 4);
   assert.equal(localCwEntry(shogun.id)?.origin?.releaseInfo, "2024");
+});
+
+test("a film gets nothing that was kept of a series with the same id, nor the other way round", () => {
+  const film = { ...shogun, type: "movie" as const };
+  const origin = originOf({ ...listed, imdb_id: "tt2788316" });
+  saveLocalCw({ ...resumed, id: shogun.id, name: "Shogun", origin });
+  assert.equal(withSavedOrigin(film), film);
+  assert.equal(withSavedOrigin({ ...shogun, type: "anime" }).imdb_id, "tt2788316");
+  saveLocalCw({ ...resumed, type: "movie", id: shogun.id, name: "Shogun" });
+  assert.equal(localCwEntry(shogun.id)?.type, "movie");
+  assert.equal(localCwEntry(shogun.id)?.origin, undefined);
+  saveLocalCw({ ...resumed, type: "movie", id: shogun.id, name: "Shogun", origin });
+  assert.equal(withSavedOrigin(shogun), shogun);
+});
+
+test("a resumed title is still known as an adult one, so its name is not searched for", () => {
+  const imdbOnly = {
+    transportUrl: "https://a.example/manifest.json",
+    manifest: { id: "a", name: "A", resources: ["stream"], types: ["series"], idPrefixes: ["tt"] },
+  };
+  const open = (adult?: boolean) => {
+    saveLocalCw({
+      ...resumed,
+      id: shogun.id,
+      name: "Shogun",
+      origin: originOf({ ...listed, adult }),
+    });
+    return titleLookupNeeded(withSavedOrigin(shogun), [imdbOnly]);
+  };
+  assert.equal(open(), true);
+  assert.equal(open(true), false);
 });
 
 test("the picker and the player open a resumed title as the one that was played", async (t) => {

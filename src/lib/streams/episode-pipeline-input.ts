@@ -52,6 +52,7 @@ export function buildEpisodePipelineInput(params: {
   meta: Meta;
   episode: PlayEpisode | undefined;
   imdbId: string | null;
+  /** Only `false` marks a guess. */
   imdbIdVerified?: boolean;
   streamIds: string[];
   addons: Addon[];
@@ -118,7 +119,7 @@ export function buildEpisodePipelineInput(params: {
   const addonNative = isAddonNativeMeta(meta);
   // Streams found through the title's IMDb id come from other addons, so they get the usual title checks.
   const foundByTitle = imdbId != null && needsImdbId(meta, addons, episode);
-  const year = parseInt(meta.releaseInfo ?? "", 10) || (foundByTitle ? titleYear(meta) : null);
+  const year = foundByTitle ? titleYear(meta) : parseInt(meta.releaseInfo ?? "", 10) || null;
   const requestType = addonNative
     ? meta.type
     : episode
@@ -180,6 +181,7 @@ export function buildEpisodePipelineInput(params: {
       preferredAnimeImdbId,
       animeIdUnverified,
       imdbByTitle: foundByTitle,
+      imdbGuessed: imdbId != null && params.imdbIdVerified === false && !foundByTitle,
       context: {
         imdbId: split && (episode?.imdbSeason ?? 0) >= 17 ? null : (imdbId ?? null),
         title: meta.name,

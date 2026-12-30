@@ -19,9 +19,10 @@ export function useSwitcherRefresh(params: {
   episode: PlayEpisode | undefined;
   imdbId: string | null;
   imdbIdVerified: boolean;
+  imdbIdGuessed: boolean;
   active: boolean;
 }) {
-  const { meta, episode, imdbId, imdbIdVerified, active } = params;
+  const { meta, episode, imdbId, imdbIdVerified, imdbIdGuessed, active } = params;
   const { authKey } = useAuth();
   const { settings } = useSettings();
   const debrids = useDebridClients();
@@ -67,7 +68,7 @@ export function useSwitcherRefresh(params: {
         meta,
         episode,
         imdbId,
-        imdbIdVerified,
+        imdbIdVerified: imdbIdVerified || (imdbIdGuessed ? false : undefined),
         streamIds,
         addons,
         debrids,
@@ -95,6 +96,7 @@ export function useSwitcherRefresh(params: {
     episode,
     imdbId,
     imdbIdVerified,
+    imdbIdGuessed,
     settings,
     streamIds,
     configHash,

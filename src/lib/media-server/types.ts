@@ -148,6 +148,8 @@ export type PlayableCopy = {
   progress?: MediaServerProgress;
   connectionId?: string;
   itemId?: string;
+  /** Only the title's IMDb id led to it, not the id Harbor knows the title by. */
+  byImdbOnly?: boolean;
 };
 
 export type MediaServerProgress = {

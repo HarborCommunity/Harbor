@@ -1,6 +1,7 @@
 import { Loader2, X } from "lucide-react";
 import { Play } from "@/components/icons/play-filled";
 import { useT } from "@/lib/i18n";
+import { FOUND_BY_NAME } from "@/lib/streams/title-imdb-lookup";
 import type { ScoredStream } from "@/lib/streams/types";
 import { QUALITY_LABEL, qualityKey } from "./quality";
 import { isCurrentStream, streamKey } from "./switcher-row";
@@ -9,6 +10,7 @@ const BUBBLES = [10, 26, 44, 62, 78, 90];
 
 export function KidsStreamSwitcher({
   list,
+  foundByName,
   onPick,
   onClose,
   resolvingKey,
@@ -17,6 +19,7 @@ export function KidsStreamSwitcher({
   currentFileIdx,
 }: {
   list: ScoredStream[];
+  foundByName: boolean;
   onPick: (stream: ScoredStream) => void;
   onClose: () => void;
   resolvingKey: string | null;
@@ -81,6 +84,11 @@ export function KidsStreamSwitcher({
         <p className="max-w-md text-[19px] font-bold leading-snug text-white/90">
           {t("Tap one until your show plays nice and clear!")}
         </p>
+        {foundByName && (
+          <p className="max-w-md text-[15px] font-bold leading-snug text-white/80">
+            {t(FOUND_BY_NAME)}
+          </p>
+        )}
 
         {options.length === 0 ? (
           <p className="mt-4 text-[17px] font-bold text-white/85">

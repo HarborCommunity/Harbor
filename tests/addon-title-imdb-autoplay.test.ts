@@ -5,6 +5,7 @@ import { bestAvailablePreDownloadStream } from "../src/components/player/episode
 import * as episodeSpan from "../src/lib/episode-span.ts";
 import * as history from "../src/lib/playback-history.ts";
 import * as standIns from "../src/lib/streams/stand-ins.ts";
+import * as titleLookup from "../src/lib/streams/title-imdb-lookup.ts";
 import * as trust from "../src/lib/streams/trust.ts";
 import * as sourceMatch from "../src/lib/together/source-match.ts";
 import { hookHarness } from "./helpers/hook-harness.ts";
@@ -260,7 +261,7 @@ test("the automatic download takes a title's own stream first and none found by 
 });
 
 test("casting swaps a title's own stream for no stream of its looked-up id", async () => {
-  const swapped = async (rows: Row[]) => {
+  const swapped = async (rows: Row[], playing: object = {}, title: object = {}) => {
     const resolve = hookHarness("src/views/player/cast-resolve.ts", "resolveCompatibleCastUrl", {
       "@/lib/streams/selection": { selectionContextForMetaType: () => undefined },
       "@/lib/cast/device-caps": {
@@ -274,14 +275,24 @@ test("casting swaps a title's own stream for no stream of its looked-up id", asy
       "@/lib/debrid/registry": {},
       "@/lib/picker-cache": { peekPickerCache: () => ({ result: { picker: { all: rows } } }) },
       "@/lib/stream-proxy": {},
-      "@/lib/streams/stand-ins": standIns,
+      "@/lib/streams/title-imdb-lookup": titleLookup,
       "@/lib/streams/resolve": {
         resolveStream: async (s: Row) => ({ ok: true, data: { url: s.url } }),
       },
     });
-    const src = { url: "playing", meta: { id: "mx:1", type: "series", name: "Show" } };
+    const known = { id: "mx:1", type: "series", name: "Show", releaseInfo: "2020" };
+    const src = { url: "playing", ...playing, meta: { ...known, ...title } };
     return (await resolve.render(src, { kind: "chromecast" }, [], {})).url;
   };
   assert.equal(await swapped([guessed, own]), "own");
-  assert.equal(await swapped([guessed]), "guessed", "it plays one of them already");
+  assert.equal(await swapped([guessed]), "guessed");
+  const byName = { releaseInfo: undefined };
+  assert.equal(await swapped([guessed], {}, byName), "playing", "nobody chose that title");
+  assert.equal(await swapped([guessed, own], {}, byName), "own");
+  const other = { ...guessed, url: "other" };
+  assert.equal(await swapped([other, guessed], { url: guessed.url }, byName), "other");
+  const torrent = { ...guessed, url: null, infoHash: "AB" } as unknown as Row;
+  const ofTorrent = { streamRef: { infoHash: "ab" } };
+  assert.equal(await swapped([other, torrent], ofTorrent, byName), "other", "one was picked");
+  assert.equal(await swapped([other, torrent], { streamRef: {} }, byName), "playing");
 });

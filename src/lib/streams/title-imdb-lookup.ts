@@ -15,7 +15,7 @@ import { recentFailures } from "@/lib/recent-failures";
 import { safeFetch } from "@/lib/safe-fetch";
 import type { PlayEpisode } from "@/lib/view";
 import { isRetiredTorboxAddon, isStatusOnlyAddon, isStremioLocalAddon } from "./addon-detect";
-import { isPluginAddon, PLUGIN_ADDON_PREFIX, pluginAddonById } from "./plugins/addon";
+import { isPluginAddon, PLUGIN_ADDON_PREFIX } from "./plugins/addon";
 import { isCapstanId } from "./plugins/extension/detail";
 import type { Stream } from "./types";
 
@@ -84,8 +84,6 @@ export function needsImdbId(meta: Meta, addons: readonly Addon[], episode?: Play
   // Anime ids have their own mapping to IMDb; kitsu and mal ones are no addon-native ids.
   if (/^(anilist|anidb):/.test(meta.id)) return false;
   if (isCapstanId(meta.id) || meta.addonOrigin?.base?.startsWith(PLUGIN_ADDON_PREFIX)) return false;
-  // A saved title may have kept only the id of its plugin.
-  if (meta.addonOrigin && pluginAddonById(meta.addonOrigin.id)) return false;
   // The video's own id is asked for as well. It may already be an IMDb one.
   const videoId = episode ? episode.videoId : meta.behaviorHints?.defaultVideoId;
   if (videoId && /^tt\d/.test(videoId)) return false;
@@ -113,14 +111,16 @@ export function titleLookupNeeded(
   return needsImdbId(meta, addons, episode);
 }
 
-/** The IMDb id a title's streams are searched with because its own id streams nowhere. */
+/** The IMDb id that a title's source list needs but its search can start without. */
 export function imdbIdFoundByTitle(
   meta: Meta,
   addons: readonly Addon[] | null,
   imdbId: string | null,
   episode?: PlayEpisode,
 ): string | undefined {
-  return imdbId && addons && needsImdbId(meta, addons, episode) ? imdbId : undefined;
+  if (!imdbId || !addons) return undefined;
+  const counts = meta.id.startsWith("tmdb:") || needsImdbId(meta, addons, episode);
+  return counts ? imdbId : undefined;
 }
 
 /** The year a title came out: a range such as 2017-2020 counts by its first year. */
@@ -138,20 +138,20 @@ const nameKey = (name: string): string => name.normalize("NFC").trim().toLowerCa
 const YEAR_IN_NAME = /\(((?:18|19|20)\d{2})\)/;
 
 /** A name without what catalogs write differently: accents, punctuation, "&" and a year behind it. */
-function looseKey(name: string): string {
+function looseKeys(name: string): string[] {
   // Only these marks are accents. Others, as in Hindi or Japanese, make another letter.
   const plain = name
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
     .normalize("NFC");
-  const words = plain
+  const bare = plain
     .toLowerCase()
     .replace(YEAR_IN_NAME, " ")
     .replace(/&/g, " and ")
-    .replace(/['\u2018\u2019]/g, "")
-    .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")
-    .trim();
-  return words || nameKey(name);
+    .replace(/['\u2018\u2019]/g, "");
+  const words = (text: string) => text.replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
+  // A dot or a hyphen is left out as often as it is replaced by a space.
+  return [words(bare) || nameKey(name), words(bare.replace(/[.\u2010\u2011-]/g, ""))];
 }
 
 /** The letters and signs of a name, accents apart, without spaces and the year behind it. */
@@ -178,12 +178,13 @@ export function pickImdbByTitle(
   name: string,
   releaseInfo: string | undefined,
 ): string | null {
-  const wanted = looseKey(name);
+  const wanted = looseKeys(name).filter(Boolean);
   const fitting = new Set<string>();
   const named = new Map<string, Array<number | null>>();
   for (const entry of entries) {
     if (typeof entry?.id !== "string" || !/^tt\d+$/.test(entry.id)) continue;
-    if (typeof entry.name !== "string" || looseKey(entry.name) !== wanted) continue;
+    if (typeof entry.name !== "string") continue;
+    if (!looseKeys(entry.name).some((key) => wanted.includes(key))) continue;
     const written = [entry.name, entry.name.replace(/&/g, "and")];
     if (written.some((full) => mayBeShortFor(name, full))) fitting.add(entry.id);
     named.set(entry.id, [...(named.get(entry.id) ?? []), yearOf(entry.releaseInfo)]);
@@ -209,14 +210,8 @@ export function onlyNameKnown(meta: Meta): boolean {
 }
 
 /** Whether any of these sources are there because the title was found by its name. */
-export function shownByName(
-  meta: Meta,
-  imdb: { id: string | null; verified: boolean },
-  streams: readonly Pick<Stream, "imdbByTitle">[],
-): boolean {
-  if (namedImdbId(meta)) return false;
-  if (streams.some((s) => s.imdbByTitle)) return true;
-  return streams.length > 0 && !!imdb.id && !imdb.verified && !isAddonNativeMeta(meta);
+export function shownByName(meta: Meta, streams: readonly Pick<Stream, "imdbByTitle">[]): boolean {
+  return !namedImdbId(meta) && streams.some((s) => s.imdbByTitle);
 }
 
 /** The first entry with this very name whose year is unknown or at most one off. */
@@ -253,6 +248,19 @@ async function searchCinemeta(
   return clear ?? (loose ? firstNamed(metas, name, releaseInfo) : null);
 }
 
+// Not by `looseKeys`: an accent can decide which title is meant.
+const searchKey = (type: string, name: string, releaseInfo: string | undefined, loose: boolean) =>
+  JSON.stringify([type, nameKey(name), yearOf(releaseInfo), loose]);
+
+/** Whether Cinemeta was just asked for an addon's title without a clear match. */
+export function isUnknownTitle(
+  type: "movie" | "series",
+  name: string,
+  releaseInfo: string | undefined,
+): boolean {
+  return typeof name === "string" && unknown.has(searchKey(type, name, releaseInfo, false));
+}
+
 /** A title's IMDb id on Cinemeta; `loose` takes the first of several that fit. No match rests for a while, a failed search does not. */
 export async function findImdbByTitle(
   type: "movie" | "series",
@@ -262,8 +270,7 @@ export async function findImdbByTitle(
 ): Promise<string | null> {
   // An addon can send a number as the name, which has no trim().
   if (addonOnlyMetadata() || typeof name !== "string" || !name.trim()) return null;
-  // Not by `looseKey`: an accent can decide which title is meant.
-  const key = JSON.stringify([type, nameKey(name), yearOf(releaseInfo), loose]);
+  const key = searchKey(type, name, releaseInfo, loose);
   const known = lruGet(found, key);
   if (known) return known;
   if (unknown.has(key)) return null;

@@ -77,6 +77,8 @@ export type StreamRequest = {
   animeIdUnverified?: boolean;
   /** The IMDb id only stands in for the title's own id, so an addon that takes both is asked with both. */
   imdbByTitle?: boolean;
+  /** The IMDb id of a title that Harbor knows was found by its name. It changes no question, only the mark. */
+  imdbGuessed?: boolean;
   context?: StreamRequestContext;
 };
 
@@ -180,7 +182,8 @@ export async function fetchAddonStreams(
     failures.push({ id: addonId, name, code });
   };
   const broughtBy = (id: string, streams: Stream[], addonPriority: number): Stream[] => {
-    const mark = req.imdbByTitle && isImdbId(id) ? { imdbByTitle: true } : undefined;
+    const isFound = (req.imdbByTitle || req.imdbGuessed) && isImdbId(id);
+    const mark = isFound ? { imdbByTitle: true } : undefined;
     return streams.map((s, idx) => ({ ...s, ...mark, addonPriority, addonReturnIdx: idx }));
   };
   // Asked with two ids, an addon failed when neither brought streams, unless one is just unknown to it (404).
@@ -222,7 +225,13 @@ export async function fetchAddonStreams(
         plugin: true,
         own: !isImdbId(pluginId),
         p: prefetchRequest(
-          JSON.stringify([addon.transportUrl, req, pluginId, timeoutMs, adultContentHidden()]),
+          JSON.stringify([
+            addon.transportUrl,
+            { ...req, imdbGuessed: undefined },
+            pluginId,
+            timeoutMs,
+            adultContentHidden(),
+          ]),
           signal,
           prefetch !== false,
           (sharedSignal) => runPluginAddon(addon, req, pluginId, sharedSignal, timeoutMs),

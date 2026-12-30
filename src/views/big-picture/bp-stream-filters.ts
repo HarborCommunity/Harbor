@@ -54,6 +54,8 @@ export type BpStreamSort = "harbor" | "addon";
 
 export type BpStreamFilters = {
   streams: ScoredStream[];
+  /** What there is to list, before the chips for quality, addon and the like narrow it. */
+  listed: ScoredStream[];
   total: number;
   quality: QualityKey;
   setQuality: (q: QualityKey) => void;
@@ -310,6 +312,7 @@ export function useBpStreamFilters(params: {
 
   return {
     streams,
+    listed: base.all,
     total: displayStreams.length,
     quality,
     setQuality,

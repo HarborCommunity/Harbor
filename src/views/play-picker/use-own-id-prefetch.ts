@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { Addon } from "@/lib/addons";
-import type { Meta } from "@/lib/cinemeta";
+import { narrowMediaType, type Meta } from "@/lib/cinemeta";
 import { getPickerCache } from "@/lib/picker-cache";
 import type { Settings } from "@/lib/settings";
 import { fetchAddonStreams } from "@/lib/streams/addons";
@@ -8,6 +8,7 @@ import { buildStreamIdsWithIdentity } from "@/lib/streams/anime-identity";
 import { buildEpisodePipelineInput } from "@/lib/streams/episode-pipeline-input";
 import { isPluginAddon } from "@/lib/streams/plugins/addon";
 import { NOT_NEEDED } from "@/lib/streams/prefetch-request";
+import { isUnknownTitle, releaseOf } from "@/lib/streams/title-imdb-lookup";
 import type { PlayEpisode } from "@/lib/view";
 
 /** Asks the addons that take a title's own id while its IMDb id is looked up. The search takes over the answers. */
@@ -37,7 +38,10 @@ export function useOwnIdPrefetch({
     if (!lookingUp || !addons) return;
     const stored = getPickerCache(meta, episode, configHash);
     // A list without the title's IMDb id is searched again once the lookup finds one.
-    if (stored?.complete && stored.foundImdbId) return;
+    const isFinal = () =>
+      !!stored?.foundImdbId ||
+      isUnknownTitle(narrowMediaType(meta.type), meta.name, releaseOf(meta));
+    if (stored?.complete && isFinal()) return;
     const ac = new AbortController();
     void (async () => {
       const streamIds = await buildStreamIdsWithIdentity(

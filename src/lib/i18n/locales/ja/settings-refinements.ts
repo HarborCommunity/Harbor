@@ -173,8 +173,8 @@ const settingsRefinements: Record<string, string> = {
     "動きを滑らかにする動画を選びます。適用するには再生をやり直してください。",
   "Choose your home layout, previews, and language for titles.":
     "ホームのレイアウト、プレビュー、タイトルの言語を選びます。",
-  "Cinemeta supplies titles and descriptions. Turn it off when an installed metadata addon supplies them instead.":
-    "Cinemeta はタイトルと説明を提供します。インストール済みのメタデータアドオンを代わりに使う場合はオフにしてください。",
+  "Cinemeta supplies titles and descriptions. Harbor also looks up titles there that only an addon knows, so that other addons can find sources for them. Turn it off when an installed metadata addon supplies titles and descriptions instead.":
+    "Cinemeta はタイトルと説明を提供します。Harbor は、1つのアドオンしか知らない作品もそこで検索し、ほかのアドオンがソースを見つけられるようにします。インストール済みのメタデータアドオンがタイトルと説明を提供する場合はオフにしてください。",
   "Claim your @handle, share your themes, and make a profile of your own.":
     "@ユーザー名を取得し、テーマを共有して、自分だけのプロフィールを作りましょう。",
   "Clear code": "コードを消去",

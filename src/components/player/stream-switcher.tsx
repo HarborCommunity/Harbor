@@ -133,6 +133,7 @@ export function StreamSwitcher({
     episode,
     imdbId: imdbId ?? null,
     imdbIdVerified,
+    imdbIdGuessed,
     active: open,
   });
 
@@ -431,6 +432,7 @@ export function StreamSwitcher({
     showFlagged: showFiltered,
     setShowFlagged: setShowFiltered,
   };
+  const foundByName = shownByName(meta, list);
   void cache?.meta.name;
   void cache?.episode;
 
@@ -440,6 +442,7 @@ export function StreamSwitcher({
     return (
       <KidsStreamSwitcher
         list={list}
+        foundByName={foundByName}
         onPick={onPick}
         onClose={onClose}
         resolvingKey={resolvingKey}
@@ -502,7 +505,7 @@ export function StreamSwitcher({
         </header>
 
         {hostSource && <HostSourceBanner source={hostSource} compact />}
-        {shownByName(meta, { id: imdbId ?? null, verified: !imdbIdGuessed }, list) && (
+        {foundByName && (
           <div className="px-6 pt-4 max-sm:px-4">
             <FoundByNameNote />
           </div>

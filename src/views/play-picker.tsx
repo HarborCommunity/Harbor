@@ -545,7 +545,9 @@ export function PlayPicker({
     meta.id,
     episode?.season,
   ]);
-  const foundByName = shownByName(meta, resolvedImdb, filteredPicker?.all ?? NO_STREAMS);
+  const foundByName = shownByName(meta, filteredPicker?.all ?? NO_STREAMS);
+  const hasGuessedCopies =
+    !resolvedImdb.verified && homeServerState.copies.some((copy) => copy.byImdbOnly);
 
   const anyAddonRanked = useMemo(() => (addons ?? []).some((a) => isAddonRanked(a)), [addons]);
   const addonOrderMode = settings.streamSort === "addon" || anyAddonRanked;
@@ -1862,9 +1864,7 @@ export function PlayPicker({
           )
         )}
 
-        {(foundByName || autoHomeServerCopies.length < homeServerState.copies.length) && (
-          <FoundByNameNote ofCopies={!foundByName} />
-        )}
+        {(foundByName || hasGuessedCopies) && <FoundByNameNote ofCopies={!foundByName} />}
 
         {debrids.length > 0 && filteredPicker && filteredPicker.all.length > 0 && <CachedTip />}
 

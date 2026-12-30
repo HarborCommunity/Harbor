@@ -77,13 +77,14 @@ function loadTarget() {
     matchingServerItems: (
       all: any[],
       identity: any,
-      _kind: string,
+      kind: string,
       season?: number,
       ep?: number,
     ) => {
       selectors.lastIdentity = identity;
       return all.filter(
         (item) =>
+          (item.kind === "episode") === (kind === "series") &&
           item.identity.season === season &&
           item.identity.episode === ep &&
           ((identity.tmdbId != null && item.identity.tmdbId === identity.tmdbId) ||
@@ -179,6 +180,35 @@ test("findHomeServerMatches passes the title identity and never an episode IMDb 
   });
   assert.deepEqual(selectors.lastIdentity, { tmdbId: undefined, imdbId: "tt-series" });
   assert.equal(byImdb.copies.length, 1);
+});
+
+test("a copy is marked when only the IMDb id led to it, not the title's own id", async () => {
+  const { exports, items, connections } = loadTarget();
+  const marks = async (metaId: string, imdbId: string | null, identity: object) => {
+    items.value[0].identity = { season: 2, episode: 4, ...identity };
+    const args = { metaId, imdbId, episode, series: true, timeoutMs: 100 };
+    const { copies } = await exports.findHomeServerMatches(args);
+    return copies.map((copy: { byImdbOnly?: boolean }) => copy.byImdbOnly);
+  };
+  assert.deepEqual(await marks("mx:1", "tt5", { imdbId: "tt5" }), [true]);
+  assert.deepEqual(await marks("tmdb:tv:42", "tt5", { imdbId: "tt5" }), [true]);
+  assert.deepEqual(await marks("tmdb:tv:42", "tt5", { imdbId: "tt5", tmdbId: 42 }), [undefined]);
+  assert.deepEqual(await marks("tmdb:tv:42", null, { tmdbId: 42 }), [undefined]);
+  assert.deepEqual(await marks("tt5", "tt5", { imdbId: "tt5" }), [undefined]);
+
+  const [here] = items.value;
+  const known = { ...here, connectionId: "plex", identity: { ...here.identity, tmdbId: 42 } };
+  const [connection] = connections.current;
+  connections.current.push({ ...connection, id: "plex", provider: "plex" });
+  items.value = [here, known];
+  assert.deepEqual(await marks("tmdb:tv:42", "tt5", { imdbId: "tt5" }), [true, undefined]);
+});
+
+test("an episode is looked for as one when nobody says that the title is a series", async () => {
+  const { exports, items } = loadTarget();
+  items.value[0].identity = { tmdbId: 42, season: 2, episode: 4 };
+  const args = { metaId: "tmdb:tv:42", episode, timeoutMs: 100 };
+  assert.equal((await exports.findHomeServerMatches(args)).copies.length, 1);
 });
 
 test("a timed-out prepareHomeServerSrc does not start playback when the index answers late", async () => {

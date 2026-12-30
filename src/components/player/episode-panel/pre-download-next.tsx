@@ -52,7 +52,7 @@ function MatchNextEpisodeSource({
   episode: PlayEpisode;
   source: PlayerStreamRef | null;
   onMatch: (stream: ScoredStream) => void;
-  onUnavailable: () => void;
+  onUnavailable: (hasUnsure: boolean) => void;
 }) {
   const { authKey } = useAuth();
   const { settings } = useSettings();
@@ -80,11 +80,13 @@ function MatchNextEpisodeSource({
     if (!pipelineDone || selectedRef.current) return;
     selectedRef.current = true;
     const streams = result?.picker.all ?? [];
-    const match = hasReusableEpisodeSource(source)
-      ? matchingPreDownloadStream(ownStreamsFirst(streams), source, episode)
-      : bestAvailablePreDownloadStream(ownStreamsFirst(streams, onlyNameKnown(meta)), episode);
+    const isRelease = hasReusableEpisodeSource(source);
+    const offered = ownStreamsFirst(streams, !isRelease && onlyNameKnown(meta));
+    const match = isRelease
+      ? matchingPreDownloadStream(offered, source, episode)
+      : bestAvailablePreDownloadStream(offered, episode);
     if (match) onMatch(match);
-    else onUnavailable();
+    else onUnavailable(streams.length > 0 && offered.length === 0);
   }, [pipelineDone, result, source, episode, onMatch, onUnavailable]);
   return null;
 }
@@ -213,13 +215,24 @@ export function PreDownloadNextEpisode({
     [onToast],
   );
 
-  const onUnavailable = useCallback(() => {
-    fail(
-      hasReusableEpisodeSource(source)
-        ? t("No matching release found for the next episode.")
-        : t("No downloadable next-episode source is available."),
-    );
-  }, [fail, source, t]);
+  const onUnavailable = useCallback(
+    (hasUnsure: boolean) => {
+      if (hasUnsure) {
+        fail(
+          t(
+            "Sources were found for the next episode, but none that Harbor downloads without asking.",
+          ),
+        );
+        return;
+      }
+      fail(
+        hasReusableEpisodeSource(source)
+          ? t("No matching release found for the next episode.")
+          : t("No downloadable next-episode source is available."),
+      );
+    },
+    [fail, source, t],
+  );
 
   const stoppedNow = useCallback(
     () =>

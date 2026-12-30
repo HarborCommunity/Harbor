@@ -12,6 +12,7 @@ import { useDebridClients } from "@/lib/debrid/registry";
 import { peekPickerCache } from "@/lib/picker-cache";
 import { registerStreamProxy } from "@/lib/stream-proxy";
 import { resolveStream } from "@/lib/streams/resolve";
+import { onlyNameKnown } from "@/lib/streams/title-imdb-lookup";
 import type { ScoredStream } from "@/lib/streams/types";
 import type { PlayerSrc } from "@/lib/view";
 
@@ -76,6 +77,11 @@ export function previewCastResolution(
   return { kind: "transcode", profile: pickTranscodeProfile(stream, caps) };
 }
 
+function plays(src: PlayerSrc, stream: ScoredStream): boolean {
+  const hash = src.streamRef?.infoHash?.toLowerCase();
+  return stream.infoHash ? stream.infoHash.toLowerCase() === hash : stream.url === src.url;
+}
+
 export async function resolveCompatibleCastUrl(
   src: PlayerSrc,
   device: CastDeviceInfo,
@@ -105,7 +111,9 @@ export async function resolveCompatibleCastUrl(
   const candidates: ScoredStream[] = cached?.result.picker.all ?? [];
   // Nobody chooses here, so a stream of the title's looked-up id only counts without any of its own.
   const own = candidates.filter((s) => !s.imdbByTitle);
-  const alt = pickBestCompatStream(own.length > 0 ? own : candidates, caps);
+  const isChosen = () => candidates.some((s) => plays(src, s));
+  const onlyOwn = own.length > 0 || (onlyNameKnown(src.meta) && !isChosen());
+  const alt = pickBestCompatStream(onlyOwn ? own : candidates, caps);
   if (alt) {
     const ac = new AbortController();
     // The cast path does not pass a legacy episode hint to resolveStream yet;

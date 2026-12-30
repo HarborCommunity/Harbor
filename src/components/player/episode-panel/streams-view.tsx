@@ -175,7 +175,7 @@ export function StreamsView({
                 </span>
               )}
             </div>
-            {shownByName(meta, resolvedImdb, result?.picker.all ?? []) && (
+            {shownByName(meta, result?.picker.all ?? []) && (
               <div className="mb-3">
                 <FoundByNameNote />
               </div>

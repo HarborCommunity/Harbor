@@ -109,6 +109,7 @@ function transport(empty = false) {
   const urls = [];
   const plugins = [];
   const prepared = [];
+  const keys = [];
   const fetch = async (url) => {
     urls.push(url);
     return {
@@ -121,7 +122,8 @@ function transport(empty = false) {
     "@/lib/safe-fetch": { safeFetch: fetch, safeFetchLocal: fetch, safeFetchWithTimeout: fetch },
     "./prefetch-request": {
       clearPrefetchedRequests() {},
-      prefetchRequest: (_key, signal, prefetch, run) => {
+      prefetchRequest: (key, signal, prefetch, run) => {
+        keys.push(key);
         prepared.push(prefetch);
         return run(signal);
       },
@@ -157,6 +159,7 @@ function transport(empty = false) {
     urls,
     plugins,
     prepared,
+    keys,
     api,
     async run(req, source = addon(), forced, prefetch) {
       await api.fetchAddonStreams(
@@ -228,6 +231,15 @@ test("a request that prepares a later one says so for plugins as well", async ()
     assert.equal(asked.plugins.length, 1);
     assert.deepEqual(asked.prepared, [prefetch]);
   }
+});
+
+test("a plugin that was asked is not asked once more when its IMDb id turns out a guess", async () => {
+  const { request } = input({ id: "tmdb:tv:1", episode: { season: 1, episode: 1 } });
+  const plugin = { ...addon(), transportUrl: "harbor-plugin://fixture" };
+  const asked = transport();
+  for (const imdbGuessed of [false, true]) await asked.run({ ...request, imdbGuessed }, plugin);
+  assert.equal(asked.keys.length, 2);
+  assert.equal(asked.keys[0], asked.keys[1]);
 });
 
 test("all native anime schemes can prefer a verified movie ID", async () => {
@@ -338,9 +350,10 @@ test("forced native addon IDs and pinned plugins retain their lookup contract", 
 
 test("the streams of a plugin are marked when it was asked with the looked-up IMDb id", async () => {
   const plugin = { ...addon(["tt"]), transportUrl: "harbor-plugin://fixture" };
-  const marks = async (imdbByTitle, forced) => {
+  const marks = async (imdbByTitle, forced, imdbGuessed) => {
     const h = transport();
-    const req = { type: "series", ids: ["mx:1:1:3", "tt1234567:1:3"], imdbByTitle };
+    const ids = ["mx:1:1:3", "tt1234567:1:3"];
+    const req = { type: "series", ids, imdbByTitle, imdbGuessed };
     const { signal } = new AbortController();
     const none = undefined;
     const streams = await h.api.fetchAddonStreams(
@@ -357,6 +370,7 @@ test("the streams of a plugin are marked when it was asked with the looked-up IM
   };
   assert.deepEqual(await marks(true), [["tt1234567:1:3"], [true]]);
   assert.deepEqual(await marks(false), [["tt1234567:1:3"], [undefined]]);
+  assert.deepEqual(await marks(false, undefined, true), [["tt1234567:1:3"], [true]]);
   const own = [{ base: plugin.transportUrl, id: "mx:1:1:3" }];
   assert.deepEqual(await marks(true, own), [["mx:1:1:3"], [undefined]]);
 });
