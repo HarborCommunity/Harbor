@@ -43,10 +43,14 @@ export function setTheIntroDbApiKey(key: string): void {
   coolingUntil = 0;
 }
 
-function pickId(metaId: string): { tmdb?: string; imdb?: string } | null {
+type MediaId = { tmdb?: string; imdb?: string; anime?: [site: string, id: string] };
+
+function pickId(metaId: string): MediaId | null {
   if (metaId.startsWith("tmdb:movie:")) return { tmdb: metaId.slice("tmdb:movie:".length) };
   if (metaId.startsWith("tmdb:tv:")) return { tmdb: metaId.slice("tmdb:tv:".length) };
   if (metaId.startsWith("tt")) return { imdb: metaId };
+  const anime = /^(mal|anilist|anidb):(\d+)$/.exec(metaId);
+  if (anime) return { anime: [anime[1], anime[2]] };
   return null;
 }
 
@@ -78,7 +82,8 @@ async function fetchRaw(cacheKey: string): Promise<RawResponse | null> {
       key ? { headers: { Authorization: `Bearer ${key}` } } : undefined,
     );
     if (!res.ok) {
-      if (res.status === 404) {
+      // A 400 is about this title alone, such as an episode number its anime entry does not have.
+      if (res.status === 404 || res.status === 400) {
         if (gen === epoch) cache.set(cacheKey, null);
       } else {
         if (gen === epoch) coolingUntil = Date.now() + failureCooldownMs(res.status);
@@ -109,8 +114,10 @@ export async function fetchIntroDbSegments(
   const params = new URLSearchParams();
   if (ids.tmdb) params.set("tmdb_id", ids.tmdb);
   else if (ids.imdb) params.set("imdb_id", ids.imdb);
+  else if (ids.anime) params.set(`${ids.anime[0]}_id`, ids.anime[1]);
   if (episode) {
-    params.set("season", String(episode.season));
+    // An anime id names one season already, so a season with it is refused.
+    if (!ids.anime) params.set("season", String(episode.season));
     params.set("episode", String(episode.episode));
   }
   if (Number.isFinite(durationSec) && durationSec > 0) {

@@ -4,6 +4,7 @@ import type { Chapter } from "../player/bridge";
 import type { PlayEpisode, PlayerStreamRef } from "../view";
 import { animeIdentityEligible, resolveAnimeIdentity } from "../streams/anime-identity";
 import { fetchAdSegments } from "./adcorpus";
+import { animeEntryOf, fetchAnimeIntroDbSegments } from "./anime-entry";
 import { fingerprint } from "./fingerprint";
 import { fetchAniSkipSegments, kitsuToMal } from "./aniskip";
 import { chaptersToSegments } from "./chapters";
@@ -124,6 +125,8 @@ export function useSkipSegments(
       : episode?.imdbId && episode.imdbId.startsWith("tt")
         ? episode.imdbId
         : resolvedExternalId || meta.id;
+  const hasIntroDbId = introDbId.startsWith("tmdb:") || introDbId.startsWith("tt");
+  const animeEntry = hasIntroDbId ? null : animeEntryOf(meta, episode);
   const skipImdbId = meta.id.startsWith("tt")
     ? meta.id
     : episode?.imdbId && episode.imdbId.startsWith("tt")
@@ -155,13 +158,16 @@ export function useSkipSegments(
   useEffect(() => {
     setIntroDb([]);
     if (durationSec <= 0) return;
-    if (!introDbId.startsWith("tmdb:") && !introDbId.startsWith("tt")) return;
+    if (!hasIntroDbId && !animeEntry) return;
     let cancelled = false;
     const ep =
       introSeason != null && introEpisode != null
         ? { season: introSeason, episode: introEpisode }
         : undefined;
-    fetchIntroDbSegments(introDbId, ep, durationSec)
+    const found = animeEntry
+      ? fetchAnimeIntroDbSegments(animeEntry, durationSec)
+      : fetchIntroDbSegments(introDbId, ep, durationSec);
+    found
       .then((segs) => {
         if (!cancelled) setIntroDb(segs);
       })
@@ -169,7 +175,7 @@ export function useSkipSegments(
     return () => {
       cancelled = true;
     };
-  }, [introDbId, introSeason, introEpisode, durationSec, theIntroDbKey]);
+  }, [introDbId, hasIntroDbId, animeEntry, introSeason, introEpisode, durationSec, theIntroDbKey]);
 
   useEffect(() => {
     setSkipDb([]);
@@ -308,5 +314,8 @@ export function prefetchSegments(meta: Meta, episode?: PlayEpisode): void {
           ? resolvedExternalId
           : null;
     if (tt && ep) fetchIntroDbAppSegments(tt, ep).catch(() => {});
+  } else {
+    const animeEntry = animeEntryOf(meta, episode);
+    if (animeEntry) fetchAnimeIntroDbSegments(animeEntry, 0).catch(() => {});
   }
 }

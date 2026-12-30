@@ -6,6 +6,7 @@ import { getLocalCache } from "@/lib/simkl/activities";
 const LOCAL_STORAGE_KEY = "harbor.kitsu-to-mal.cache.v1";
 let kitsuToMalCache: Record<number, number | null> = {};
 const kitsuToMalFailures = recentFailures();
+const kitsuToMalInflight = new Map<number, Promise<number | null>>();
 
 if (typeof window !== "undefined" && typeof localStorage !== "undefined") {
   try {
@@ -38,7 +39,15 @@ const segmentCache = new Map<string, SkipSegment[]>();
 const segmentFailures = recentFailures();
 const inflight = new Map<string, Promise<SkipSegment[]>>();
 
-export async function kitsuToMal(kitsuId: number): Promise<number | null> {
+export function kitsuToMal(kitsuId: number): Promise<number | null> {
+  const pending = kitsuToMalInflight.get(kitsuId);
+  if (pending) return pending;
+  const p = readMalId(kitsuId).finally(() => kitsuToMalInflight.delete(kitsuId));
+  kitsuToMalInflight.set(kitsuId, p);
+  return p;
+}
+
+async function readMalId(kitsuId: number): Promise<number | null> {
   if (kitsuId in kitsuToMalCache) return kitsuToMalCache[kitsuId];
   if (kitsuToMalFailures.has(String(kitsuId))) return null;
 
