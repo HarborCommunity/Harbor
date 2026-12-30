@@ -199,7 +199,7 @@ pub fn run() {
             #[cfg(all(target_os = "android", feature = "phone"))]
             crate::music::music_list_playlists,
             #[cfg(all(target_os = "android", feature = "phone"))]
-            crate::music::music_playlist_tracks,
+            crate::music::music_list_playlist_tracks,
             #[cfg(all(target_os = "android", feature = "phone"))]
             crate::music::music_create_playlist,
             #[cfg(all(target_os = "android", feature = "phone"))]

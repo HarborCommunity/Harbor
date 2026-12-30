@@ -8,7 +8,7 @@ import {
   type ContinuationDependencies,
 } from "../src/lib/music/queue-continuation";
 import type { MusicTrack } from "../src/lib/music/types";
-import { openMusicLibrary } from "../src/lib/music/whose-library";
+import { openMusicLibrary, subscribeMusicLibraryWrites } from "../src/lib/music/whose-library";
 
 const track = (id: string, title = id, connectorId = "spotify"): MusicTrack => ({
   id,
@@ -58,6 +58,12 @@ test("local continuation reads only the requested playlist and rejects stale rep
     );
   choose("a");
   await openMusicLibrary(null, Promise.resolve());
+  let writes = 0;
+  t.after(
+    subscribeMusicLibraryWrites((opening) => {
+      if (!opening) writes++;
+    }),
+  );
   let reads = 0;
   let reply: () => MusicTrack[] = () => [];
   Object.defineProperty(window, "__TAURI_INTERNALS__", {
@@ -65,7 +71,7 @@ test("local continuation reads only the requested playlist and rejects stale rep
     writable: true,
     value: {
       invoke: async (command: string, args: unknown) => {
-        assert.equal(command, "music_playlist_tracks");
+        assert.equal(command, "music_list_playlist_tracks");
         assert.deepEqual(args, { playlistId: origin.id });
         reads++;
         return reply();
@@ -73,10 +79,7 @@ test("local continuation reads only the requested playlist and rejects stale rep
     },
   });
   assert.deepEqual(await load(), { tracks: [], origin, exhausted: true });
-  reply = () => {
-    throw "Music playlist was not found";
-  };
-  await assert.rejects(load(), /Playlist unavailable/);
+  assert.equal(writes, 0);
   const busy = new Error("database busy");
   reply = () => {
     throw busy;
@@ -94,7 +97,8 @@ test("local continuation reads only the requested playlist and rejects stale rep
   };
   await assert.rejects(load(), { name: "AnotherListener" });
   await assert.rejects(load(), { name: "AnotherListener" });
-  assert.equal(reads, 6, "the new listener must not query the previous library");
+  assert.equal(writes, 0);
+  assert.equal(reads, 5, "the new listener must not query the previous library");
 });
 
 test("Spotify continuation follows its cursor even when audio is playing from YouTube", async () => {

@@ -2072,7 +2072,7 @@ pub fn run(make_context: fn() -> tauri::Context<tauri::Wry>) {
             #[cfg(feature = "music")]
             music::music_list_playlists,
             #[cfg(feature = "music")]
-            music::music_playlist_tracks,
+            music::music_list_playlist_tracks,
             #[cfg(feature = "music")]
             music::music_create_playlist,
             #[cfg(feature = "music")]

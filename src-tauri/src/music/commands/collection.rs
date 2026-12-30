@@ -123,12 +123,12 @@ pub fn music_list_playlists(
     library::list_playlists(&state.db)
 }
 
-#[tauri::command]
-pub fn music_playlist_tracks(
+#[tauri::command(async)]
+pub fn music_list_playlist_tracks(
     state: tauri::State<'_, MusicState>,
     playlist_id: String,
 ) -> Result<Vec<MusicTrack>, String> {
-    library::tracks_for_playlist(&state.db, &playlist_id)
+    library::list_playlist_tracks(&state.db, &playlist_id)
 }
 
 #[tauri::command]
