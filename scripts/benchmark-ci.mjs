@@ -23,7 +23,10 @@ function summarize(jobs) {
     // Include queue time and dependencies in user wait, but never in runner usage.
     wallSeconds: Math.max(...executed.map((job) => seconds(run.createdAt, job.completedAt))),
     runnerSeconds: durations.reduce((sum, duration) => sum + duration, 0),
-    roundedMinutes: durations.reduce((sum, duration) => sum + Math.ceil(duration / 60), 0),
+    roundedMinutes: durations.reduce(
+      (sum, duration) => sum + Math.max(1, Math.ceil(duration / 60)),
+      0,
+    ),
   };
 }
 
@@ -31,13 +34,15 @@ const tests = run.jobs.filter((job) => job.name.startsWith("Tests "));
 const native = run.jobs.filter((job) => /^(Native\b|Detect native changes$)/.test(job.name));
 const total = Number(tests[0]?.name.split(" of ")[1]);
 const completeMatrix = tests.length === total;
-const hasNativeJob = native.some((job) => job.name.startsWith("Native"));
+const ran = (name) => native.some((job) => job.name === name && job.conclusion !== "skipped");
+const completeNative =
+  ran("Native") || (ran("Detect native changes") && ran("Native (check)") && ran("Native (test)"));
 console.log(
   JSON.stringify(
     {
       head: run.headSha,
       tests: completeMatrix ? summarize(tests) : null,
-      native: hasNativeJob ? summarize(native) : null,
+      native: completeNative ? summarize(native) : null,
       frontend: summarize(run.jobs.filter((job) => job.name === "Frontend")),
       workflow: run.status === "completed" ? summarize(run.jobs) : null,
     },
