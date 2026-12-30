@@ -20,6 +20,8 @@ const pickerWords: Record<string, string> = {
   "Your debrid subscription may have expired.": "हो सकता है कि आपकी डीब्रिड सदस्यता समाप्त हो गई हो।",
   "Harbor needs at least one streaming source before it can play {title}.":
     "{title} चलाने से पहले Harbor को कम से कम एक स्ट्रीमिंग स्रोत चाहिए।",
+  "Your Nuvio sign-in has expired. Its addons stay in use on this device until you sign out.":
+    "आपका Nuvio साइन-इन समाप्त हो गया है। साइन आउट करने तक उसके ऐडऑन इस डिवाइस पर इस्तेमाल होते रहेंगे।",
   "Your Nuvio sign-in has expired. Sign in again in Settings.":
     "आपका Nuvio साइन-इन समाप्त हो गया है। सेटिंग्स में फिर से साइन इन करें।",
   "No stream addon is installed.": "कोई स्ट्रीम ऐडऑन इंस्टॉल नहीं है।",

@@ -96,25 +96,31 @@ export function UnansweredState({
   down,
   silent,
   signInRanOut,
+  onSignIn,
   onTryAgain,
 }: {
   down: string[];
   silent: string[];
   signInRanOut: boolean;
+  onSignIn: (() => void) | null;
   onTryAgain: () => void;
 }) {
   const t = useT();
   const { headline, words, helps } = unansweredWords(t, { down, silent, signInRanOut });
+  const way =
+    helps === "again"
+      ? { label: t("Try again"), onClick: onTryAgain }
+      : onSignIn && { label: t("Open settings"), onClick: onSignIn };
   return (
     <div className="flex flex-col items-center gap-4 rounded-3xl border border-edge-soft/70 bg-canvas/80 px-9 py-11 text-center">
       <h2 className="font-display text-[28px] leading-tight text-ink">{headline}</h2>
       <p className="max-w-md text-[13.5px] leading-relaxed text-ink-muted">{words}</p>
-      {helps === "again" && (
+      {way && (
         <button
-          onClick={onTryAgain}
+          onClick={way.onClick}
           className="flex h-10 items-center rounded-xl bg-ink px-5 text-[13px] font-semibold text-canvas transition-transform hover:scale-[1.02] active:scale-[0.98]"
         >
-          {t("Try again")}
+          {way.label}
         </button>
       )}
     </div>

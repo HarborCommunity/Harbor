@@ -11,6 +11,7 @@ export function AutoExhaustedModal({
   absoluteEpisode,
   outcome,
   onBrowseAddons,
+  onSignIn,
   onTryAgain,
   onBrowseManually,
   onBack,
@@ -21,6 +22,8 @@ export function AutoExhaustedModal({
   outcome: SearchOutcome;
   /** Null for a person who may not open the addons. */
   onBrowseAddons: (() => void) | null;
+  /** Null for a person who may not open the settings. */
+  onSignIn: (() => void) | null;
   onTryAgain: () => void;
   onBrowseManually: () => void;
   onBack: () => void;
@@ -41,7 +44,9 @@ export function AutoExhaustedModal({
       ? { label: t("Try again"), onClick: onTryAgain }
       : helps === "addons" && onBrowseAddons
         ? { label: t("Browse addons"), onClick: onBrowseAddons }
-        : null;
+        : helps === "signIn" && onSignIn
+          ? { label: t("Open settings"), onClick: onSignIn }
+          : null;
   const reportUrl = `https://github.com/HarborCommunity/Harbor/issues/new?title=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   return (
     <main
@@ -93,7 +98,7 @@ export function AutoExhaustedModal({
           >
             {t("Open the source list")}
           </button>
-          {(outcome.tried > 0 || outcome.found === 0) && (
+          {(outcome.tried > 0 || outcome.found === 0) && helps !== "signIn" && (
             <button
               onClick={() => openUrl(reportUrl)}
               className="flex h-11 items-center justify-center rounded-full bg-elevated text-[13.5px] font-medium text-ink ring-1 ring-edge-soft transition-colors hover:bg-raised"

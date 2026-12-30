@@ -49,6 +49,7 @@ export function PickerEmptyLadder({
   onOpenLibrarySettings,
   onOpenStreamingSettings,
   onBrowseAddons,
+  onSignIn,
   onTryAgain,
   onShowAll,
   onSearchWider,
@@ -75,6 +76,7 @@ export function PickerEmptyLadder({
   onOpenLibrarySettings: () => void;
   onOpenStreamingSettings: () => void;
   onBrowseAddons: (() => void) | null;
+  onSignIn: (() => void) | null;
   onTryAgain: () => void;
   onShowAll: () => void;
   onSearchWider: () => void;
@@ -98,6 +100,7 @@ export function PickerEmptyLadder({
           down={down}
           silent={silent}
           signInRanOut={signInRanOut}
+          onSignIn={onSignIn}
           onTryAgain={onTryAgain}
         />
       )}

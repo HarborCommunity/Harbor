@@ -53,18 +53,25 @@ export function NuvioCard() {
   );
 
   if (!session) {
+    const ranOut = nuvioSignInRanOut();
     return (
       <>
         <SettingRow
           icon={<img src={nuvioIcon} alt="Nuvio" className="h-5 w-5 rounded-md object-contain" />}
           label={t("Not connected")}
-          desc={t("Sign in or link via nuvio.tv/link to sync profiles, watchlist, and addons.")}
+          desc={
+            ranOut
+              ? t(
+                  "Your Nuvio sign-in has expired. Its addons stay in use on this device until you sign out.",
+                )
+              : t("Sign in or link via nuvio.tv/link to sync profiles, watchlist, and addons.")
+          }
         >
           <SButton variant="primary" onClick={() => setShowAuth(true)}>
             {t("Connect Nuvio")}
           </SButton>
         </SettingRow>
-        {nuvioSignInRanOut() && signOutRow}
+        {ranOut && signOutRow}
         {showAuth && (
           <NuvioAuthModal
             onClose={() => setShowAuth(false)}

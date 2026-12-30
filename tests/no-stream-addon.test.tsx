@@ -259,19 +259,23 @@ test("a stream addon that is switched off is not one to install", async (t) => {
   }
 });
 
-test("the source list asks to sign in to Nuvio again when that has expired", async (t) => {
-  const { withNuvio } = await import("./helpers/addon-accounts.ts");
-  const { loadNuvioState, saveNuvioState } = await import("../src/lib/nuvio/nuvio-client.ts");
-  const settings = { instantPlay: false, accountProvider: "nuvio" as const };
-  const harbor = await wholeHarbor(t, {}, settings, { brings: ["meta"] });
-  localStorage.setItem("harbor.account-provider", "nuvio");
-  withNuvio();
-  saveNuvioState({ ...loadNuvioState(), session: null });
-  await harbor.wants(1);
-  await harbor.waits(20);
-  assert.match(harbor.text(), /Your Nuvio sign-in has expired/, harbor.text().slice(-600));
-  assert.doesNotMatch(harbor.text(), /No stream addon|cannot tell whether/);
-});
+for (const instantPlay of [true, false])
+  test(`${instantPlay ? "the popup" : "the source list"} leads to the Nuvio sign-in when that has expired`, async (t) => {
+    const { withNuvio } = await import("./helpers/addon-accounts.ts");
+    const { loadNuvioState, saveNuvioState } = await import("../src/lib/nuvio/nuvio-client.ts");
+    const settings = { instantPlay, accountProvider: "nuvio" as const };
+    const harbor = await wholeHarbor(t, {}, settings, { brings: ["meta"] });
+    localStorage.setItem("harbor.account-provider", "nuvio");
+    withNuvio();
+    saveNuvioState({ ...loadNuvioState(), session: null });
+    await harbor.wants(1);
+    await harbor.waits(20);
+    assert.match(harbor.text(), /Your Nuvio sign-in has expired/, harbor.text().slice(-600));
+    assert.doesNotMatch(harbor.text(), /No stream addon|cannot tell whether/);
+    await harbor.click("Open settings");
+    await harbor.waits(5);
+    assert.ok(offers("Connect Nuvio"), harbor.text().slice(-600));
+  });
 
 test("Try again also asks for the list that the account did not give", async (t) => {
   const harbor = await wholeHarbor(t, {}, { instantPlay: false });
@@ -329,6 +333,7 @@ test("Try again in the popup searches with the list that came and starts what it
   assert.equal(harbor.hasFilm(), true, harbor.text().slice(-400));
 });
 
+let onTv = false;
 /** What the last text of Big Picture called the title. */
 let named = "";
 
@@ -380,7 +385,7 @@ async function dialogsOf(own: object = {}, more: object = {}, tried = 0, props: 
         BpAutoExhaustedDialog: (props: unknown) => (seen.push(["exhausted", props]), null),
         BpNoSourcesDialog: (props: unknown) => (seen.push(["no sources", props]), null),
         useLeaveForAddons: () => () => {},
-        useLeaveForSettings: () => () => {},
+        useLeaveForNuvio: () => (onTv ? null : () => {}),
       },
     }),
   );
@@ -440,6 +445,9 @@ test("Big Picture learns that the Nuvio sign-in ran out", async () => {
   const over = await dialogsOf(ranOut, {}, 0, { mode: "switch" });
   assert.ok(!over.buttons.includes(LEAVE), "nobody is led away from a film that runs");
   assert.equal(seen[0][1].outcome.signInRanOut, true);
+  onTv = true;
+  const tv = await dialogsOf(ranOut).finally(() => (onTv = false));
+  assert.ok(!tv.buttons.includes(LEAVE), "a TV has no other settings");
 });
 
 test("the source list of Big Picture looks on until it knows the home servers", async () => {

@@ -32,7 +32,7 @@ import {
   BpNoSourcesDialog,
   BpP2pDialog,
   useLeaveForAddons,
-  useLeaveForSettings,
+  useLeaveForNuvio,
 } from "./bp-stream-dialogs";
 import { BpHomeServerRow, BpLocalRow, BpStreamRow } from "./bp-stream-row";
 import { BpAutoStep } from "./bp-stream-steps";
@@ -191,7 +191,7 @@ export function BpStreams({
     debridCount: s.debrids.length,
   });
   const leaveForAddons = useLeaveForAddons();
-  const openAccounts = useLeaveForSettings("account");
+  const leaveForNuvio = useLeaveForNuvio();
   const homeServerHealth = useMediaServerHealth(s.homeServerConnections);
   const [homeServerError, setHomeServerError] = useState(false);
   const [sourceKind, setSourceKind] = useState<BpSourceKind>(() => {
@@ -393,8 +393,8 @@ export function BpStreams({
   const ways: { label: string; onPress: () => void }[] = [];
   if (showOnline && helps === "addons" && browseAddons)
     ways.push({ label: t("Browse addons"), onPress: browseAddons });
-  if (showOnline && helps === "signIn" && !switching)
-    ways.push({ label: t("Leave Big Picture and open settings"), onPress: openAccounts });
+  if (showOnline && helps === "signIn" && leaveForNuvio && !switching)
+    ways.push({ label: t("Leave Big Picture and open settings"), onPress: leaveForNuvio });
   if (showOnline && helps === "again") ways.push({ label: t("Try again"), onPress: s.refresh });
   const canLoosen = s.canLoosen && outcome.rawCount > 0;
 

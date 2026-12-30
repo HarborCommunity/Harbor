@@ -117,7 +117,7 @@ import { subscribeMediaServerConnections } from "@/lib/media-server/connections"
 import type { MediaServerConnection, PlayableCopy } from "@/lib/media-server/types";
 import { useAddons } from "./play-picker/use-addons";
 import { useAnimeAltTitles } from "./play-picker/use-anime-alt-titles";
-import { useBrowseAddons } from "./play-picker/use-browse-addons";
+import { useBrowseAddons, useNuvioSignIn } from "./play-picker/use-browse-addons";
 import { useImdbId } from "./play-picker/use-imdb-id";
 import { usePipelineResult } from "./play-picker/use-pipeline-result";
 import { animeAbsoluteFromStreamIds } from "@/lib/streams/anime-identity";
@@ -193,6 +193,7 @@ export function PlayPicker({
   const isSeasonDownload = isDownload && (seasonEpisodes?.length ?? 0) > 0;
   const { goBack, openPlayer, openSettings, exitPickerToDetail } = useView();
   const browseAddons = useBrowseAddons();
+  const signInToNuvio = useNuvioSignIn();
   const backToDetail = () => {
     if (playerActive) void exitWindowFullscreen();
     exitPickerToDetail(meta);
@@ -1632,6 +1633,7 @@ export function PlayPicker({
         absoluteEpisode={animeAbsoluteEpisode}
         outcome={outcome}
         onBrowseAddons={browseAddons}
+        onSignIn={signInToNuvio}
         onTryAgain={askAgain}
         onBack={goBack}
         onBrowseManually={() => {
@@ -1874,6 +1876,7 @@ export function PlayPicker({
                 openSettings("streaming", "services", "Debrid services")
               }
               onBrowseAddons={browseAddons}
+              onSignIn={signInToNuvio}
               onTryAgain={askAgain}
               onShowAll={() => setForceShowAll(true)}
               onSearchWider={() => {

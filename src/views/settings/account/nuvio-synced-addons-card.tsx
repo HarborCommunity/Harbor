@@ -8,7 +8,7 @@ import { requestAddonsTab } from "@/views/addons";
 import { SettingRow } from "../kit";
 import { SButton } from "../ui";
 import nuvioIcon from "@/assets/nuvio.png";
-import { loadNuvioState } from "@/lib/nuvio/nuvio-client";
+import { loadNuvioState, nuvioSignInRanOut } from "@/lib/nuvio/nuvio-client";
 import { fetchNuvioAddons, pullAddonsFromNuvio } from "@/lib/nuvio/nuvio-sync";
 import { noteStremioAddons, useAuth, resolveEffectiveStremioAuthKey } from "@/lib/auth";
 import { useSettings } from "@/lib/settings";
@@ -64,7 +64,13 @@ export function NuvioSyncedAddonsCard() {
       <SettingRow
         icon={<img src={nuvioIcon} alt="Nuvio" className="h-5 w-5 rounded-md object-contain" />}
         label={t("Nuvio collection")}
-        desc={t("Connect your Nuvio account first. Your installed addons sync from there.")}
+        desc={
+          nuvioSignInRanOut()
+            ? t(
+                "Your Nuvio sign-in has expired. Its addons stay in use on this device until you sign out.",
+              )
+            : t("Connect your Nuvio account first. Your installed addons sync from there.")
+        }
       />
     );
   }

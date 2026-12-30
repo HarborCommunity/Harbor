@@ -12,6 +12,7 @@ const UNASKED = "No addon in use can find sources for this title.";
 const LIKELY = "Often it is one of these:";
 const BROWSE = "Browse addons";
 const WIDER = "Show everything anyway";
+const SETTINGS = "Open settings";
 const SIGN_IN = "Your Nuvio sign-in has expired. Sign in again in Settings.";
 const keys = new Set<string>();
 /** What the last text called the title. */
@@ -42,7 +43,7 @@ const load = (file: string, known: Record<string, unknown> = {}) =>
         useView: () => ({
           goBack() {},
           setView: (view: string) => opened.push(view),
-          openSettings: (section: string) => opened.push(`settings: ${section}`),
+          openSettings: (...place: string[]) => opened.push(`settings: ${place.join(" ")}`),
         }),
       },
       "@/lib/parental": {
@@ -161,6 +162,7 @@ async function read(component: any, props: object, press?: string, desktop = tru
 }
 
 const onBrowseAddons = () => opened.push("addons");
+const onSignIn = () => opened.push("sign in");
 const ladder = (more: object = {}) => ({
   meta,
   otherTitles: null,
@@ -178,6 +180,7 @@ const ladder = (more: object = {}) => ({
   allCount: 0,
   rawCount: 0,
   onBrowseAddons,
+  onSignIn,
   ...more,
 });
 const outcome = (more: object = {}) => ({
@@ -196,7 +199,7 @@ const outcome = (more: object = {}) => ({
 /** The popup of the desktop and the dialog of Big Picture. */
 const popups = (more: object = {}) =>
   [
-    [AutoExhaustedModal, { meta, outcome: outcome(more), onBrowseAddons }],
+    [AutoExhaustedModal, { meta, outcome: outcome(more), onBrowseAddons, onSignIn }],
     [BpAutoExhaustedDialog, { title: "Dune", outcome: outcome(more) }],
   ] as const;
 
@@ -314,6 +317,45 @@ test("whoever has to sign in to Nuvio again is told so, not to try again", async
     assert.match(words, /cannot tell whether/);
     assert.equal(helps, "again", "that one may answer");
   }
+});
+
+test("the desktop leads whoever has to sign in to Nuvio again there and not to a report", async () => {
+  const [[popup, props]] = popups({ unread: true, signInRanOut: true });
+  const list = ladder({ unreadAddons: true, signInRanOut: true });
+  for (const [view, given] of [
+    [popup, props],
+    [PickerEmptyLadder, list],
+  ] as const) {
+    opened = [];
+    const { buttons } = await read(view, given, SETTINGS);
+    assert.equal(buttons[0], SETTINGS);
+    assert.ok(!buttons.includes("Report a bug"));
+    assert.deepEqual(opened, ["sign in"]);
+    const barred = await read(view, { ...given, onSignIn: null });
+    assert.ok(!barred.buttons.includes(SETTINGS));
+  }
+  for (const [view, given] of [...popups({ unread: true }), [PickerEmptyLadder, ladder()] as const])
+    assert.ok(!(await read(view, given)).buttons.includes(SETTINGS));
+});
+
+test("who may not open the settings is not led to the sign-in", async () => {
+  const mayGo = () => browse.useNuvioSignIn() !== null;
+  assert.equal(mayGo(), true);
+  await as({ kid: {} }, async () => assert.equal(mayGo(), false));
+  await as({ locked: true, hidden: false }, async () => assert.equal(mayGo(), false));
+});
+
+test("a debrid service that may answer in a moment is one more thing that is missing", () => {
+  const lists = { addons: [], noStreamAddon: false, unreadAddons: true, signInRanOut: true };
+  const counts = { tried: 0, found: 0, addonCount: 1, debridCount: 1 };
+  const helps = (...codes: string[]) => {
+    const debridErrors = codes.map((code) => ({ slug: "one", name: "One", code }));
+    const search = exhausted.searchOutcome(meta, lists, { ...NOTHING_CAME, debridErrors }, counts);
+    return exhausted.exhaustedWords(t, { title: "Dune", ...search }).helps;
+  };
+  for (const code of ["network-error", "rate-limited", "upstream-unavailable"])
+    assert.equal(helps("unauthorized", code), "again", code);
+  assert.equal(helps("unauthorized", "not-premium", "traffic-limit"), "signIn");
 });
 
 test("a search that broke off can be tried again, also without a sign-in", () => {
@@ -545,8 +587,17 @@ test("Big Picture, whose own settings have no accounts, leaves for those of the 
   const { buttons } = await read(...dialog, LEAVE);
   assert.equal(buttons[0], LEAVE);
   await read(BpNoSourcesDialog, { title: "Dune" }, LEAVE);
-  assert.deepEqual(opened, ["settings: account", "settings: streaming"]);
+  assert.deepEqual(opened, ["settings: account nuvio", "settings: streaming"]);
   assert.ok(!(await read(...popup)).buttons.includes(LEAVE));
+  await as({ kid: {} }, async () => {
+    const { buttons } = await read(...dialog);
+    assert.deepEqual(buttons, ["Browse sources", "Back"]);
+  });
+  await as({ tv: true }, async () => {
+    assert.deepEqual((await read(...dialog)).buttons, ["Browse sources", "Back"]);
+    const nothing = await read(BpNoSourcesDialog, { title: "Dune" });
+    assert.deepEqual(nothing.buttons, ["Back"], "a TV has no other settings");
+  });
 });
 
 test("nothing leads to the addons where they cannot be opened", async () => {

@@ -20,6 +20,8 @@ const pickerWords: Record<string, string> = {
   "Your debrid subscription may have expired.": "你的 Debrid 订阅可能已过期。",
   "Harbor needs at least one streaming source before it can play {title}.":
     "Harbor 至少需要一个流媒体源才能播放 {title}。",
+  "Your Nuvio sign-in has expired. Its addons stay in use on this device until you sign out.":
+    "你的 Nuvio 登录已过期。在你退出登录之前，其插件会继续在此设备上使用。",
   "Your Nuvio sign-in has expired. Sign in again in Settings.":
     "你的 Nuvio 登录已过期。请在“设置”中重新登录。",
   "No stream addon is installed.": "未安装视频流插件。",

@@ -3,10 +3,10 @@ import { Users } from "lucide-react";
 import { exitBigPicture, visitFromBigPicture } from "@/lib/big-picture";
 import { SFX } from "@/lib/sfx";
 import type { ScoredStream } from "@/lib/streams/types";
-import { useView, type SettingsSection } from "@/lib/view";
+import { useView } from "@/lib/view";
 import { exhaustedWords, type SearchOutcome } from "@/views/play-picker/exhausted-words";
 import { formatSize, streamSummaryParts } from "@/views/play-picker/picker-utils";
-import { useBrowseAddons } from "@/views/play-picker/use-browse-addons";
+import { useBrowseAddons, useNuvioSignIn } from "@/views/play-picker/use-browse-addons";
 import { pushBpBack } from "./bp-back";
 import { useBpT } from "./bp-i18n";
 import { bpTvShell } from "./bp-logic";
@@ -219,19 +219,22 @@ export function useLeaveForAddons(): (() => void) | null {
   };
 }
 
-/** Big Picture's own settings have no accounts and no addons. */
-export function useLeaveForSettings(section: SettingsSection): () => void {
-  const { openSettings } = useView();
+/** Big Picture's own settings have no accounts and no addons. A TV has no others. */
+function leavesFor(open: (() => void) | null): (() => void) | null {
+  if (!open || bpTvShell()) return null;
   return () => {
     SFX.click();
     exitBigPicture();
-    openSettings(section);
+    open();
   };
 }
 
+export const useLeaveForNuvio = () => leavesFor(useNuvioSignIn());
+
 export function BpNoSourcesDialog({ title, onClose }: { title: string; onClose: () => void }) {
   const t = useBpT();
-  const openSettings = useLeaveForSettings("streaming");
+  const { openSettings } = useView();
+  const leaveForSettings = leavesFor(() => openSettings("streaming"));
   const browseAddons = useLeaveForAddons();
   const seedRef = useRef<HTMLButtonElement | null>(null);
   useSeededFocus(seedRef, onClose);
@@ -276,15 +279,17 @@ export function BpNoSourcesDialog({ title, onClose }: { title: string; onClose: 
       >
         {t("Back")}
       </button>
-      <button
-        type="button"
-        data-bp-focusable
-        data-bp-chip
-        onClick={openSettings}
-        className={BTN_QUIET}
-      >
-        {t("Leave Big Picture and open settings")}
-      </button>
+      {leaveForSettings && (
+        <button
+          type="button"
+          data-bp-focusable
+          data-bp-chip
+          onClick={leaveForSettings}
+          className={BTN_QUIET}
+        >
+          {t("Leave Big Picture and open settings")}
+        </button>
+      )}
     </BpDialogShell>
   );
 }
@@ -308,7 +313,7 @@ export function BpAutoExhaustedDialog({
   useSeededFocus(seedRef, onBrowse);
   const { headline, words, reasons, helps } = exhaustedWords(t, { title, ...outcome });
   const leaveForAddons = useLeaveForAddons();
-  const openAccounts = useLeaveForSettings("account");
+  const leaveForNuvio = useLeaveForNuvio();
   const tryAgain = () => {
     SFX.click();
     onTryAgain();
@@ -318,8 +323,8 @@ export function BpAutoExhaustedDialog({
       ? { label: t("Try again"), onPress: tryAgain }
       : helps === "addons" && leaveForAddons
         ? { label: t("Browse addons"), onPress: leaveForAddons }
-        : helps === "signIn"
-          ? { label: t("Leave Big Picture and open settings"), onPress: openAccounts }
+        : helps === "signIn" && leaveForNuvio
+          ? { label: t("Leave Big Picture and open settings"), onPress: leaveForNuvio }
           : null;
 
   return (

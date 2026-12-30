@@ -67,6 +67,9 @@ export function onlyInCinemas(
   return trash.length >= Math.max(3, Math.floor(rawCount * 0.5));
 }
 
+/** What a debrid service answers when asking again does not help. */
+const NEEDS_SOMEBODY = ["unauthorized", "not-premium", "traffic-limit"];
+
 export function searchOutcome(
   meta: Meta,
   {
@@ -79,10 +82,11 @@ export function searchOutcome(
   counts: Pick<SearchOutcome, "tried" | "found" | "addonCount" | "debridCount">,
 ): SearchOutcome {
   const rawCount = (result?.raw.addon.length ?? 0) + (result?.raw.library.length ?? 0);
+  const mayDebridAnswer = result?.debridErrors?.some((e) => !NEEDS_SOMEBODY.includes(e.code));
   return {
     ...counts,
     noStreamAddon,
-    signInRanOut: signInRanOut && result !== null,
+    signInRanOut: signInRanOut && result !== null && !mayDebridAnswer,
     rawCount,
     down: [...new Set(result?.addonErrors?.map((e) => e.name))],
     unread: unreadAddons || !addons || !result,
