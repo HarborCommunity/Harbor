@@ -169,6 +169,11 @@ export function parseCatalog(sourceRaw) {
   let i = 0;
 
   // Single-pass state machine matching the original token scan without allocating token arrays.
+  // At depth zero, remember how much of a default import matched. A malformed
+  // import may overlap the next one, so keep a possible second start alive.
+  // At depth one, a key waits for a colon and a string, or three dots introduce
+  // a spread. Retain the last three dot positions for its diagnostic line.
+  // Braces reset both partial matches. Nested object entries are ignored.
   let importStage = 0; // 0: none, 1: after "import", 2: after name, 3: after "from"
   let importName = "";
   let keyPending = null; // { value, line, sawColon }
