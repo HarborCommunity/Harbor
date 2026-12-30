@@ -15,12 +15,15 @@ import { recentFailures } from "@/lib/recent-failures";
 import { safeFetch } from "@/lib/safe-fetch";
 import type { PlayEpisode } from "@/lib/view";
 import { isRetiredTorboxAddon, isStatusOnlyAddon, isStremioLocalAddon } from "./addon-detect";
-import { isPluginAddon, PLUGIN_ADDON_PREFIX } from "./plugins/addon";
+import { isPluginAddon, PLUGIN_ADDON_PREFIX, pluginAddonById } from "./plugins/addon";
 import { isCapstanId } from "./plugins/extension/detail";
 import type { Stream } from "./types";
 
 /** Shown beside sources that a title's name led to. */
 export const FOUND_BY_NAME = "Found by its name, so these sources may belong to another title.";
+/** The same where only copies on a home server were found that way. */
+export const COPY_FOUND_BY_NAME =
+  "Found by its name, so what is on your home server may be another title.";
 
 export type TitleSearchEntry = { id?: string; name?: string; releaseInfo?: string };
 
@@ -81,6 +84,8 @@ export function needsImdbId(meta: Meta, addons: readonly Addon[], episode?: Play
   // Anime ids have their own mapping to IMDb; kitsu and mal ones are no addon-native ids.
   if (/^(anilist|anidb):/.test(meta.id)) return false;
   if (isCapstanId(meta.id) || meta.addonOrigin?.base?.startsWith(PLUGIN_ADDON_PREFIX)) return false;
+  // A saved title may have kept only the id of its plugin.
+  if (meta.addonOrigin && pluginAddonById(meta.addonOrigin.id)) return false;
   // The video's own id is asked for as well. It may already be an IMDb one.
   const videoId = episode ? episode.videoId : meta.behaviorHints?.defaultVideoId;
   if (videoId && /^tt\d/.test(videoId)) return false;
@@ -257,6 +262,7 @@ export async function findImdbByTitle(
 ): Promise<string | null> {
   // An addon can send a number as the name, which has no trim().
   if (addonOnlyMetadata() || typeof name !== "string" || !name.trim()) return null;
+  // Not by `looseKey`: an accent can decide which title is meant.
   const key = JSON.stringify([type, nameKey(name), yearOf(releaseInfo), loose]);
   const known = lruGet(found, key);
   if (known) return known;

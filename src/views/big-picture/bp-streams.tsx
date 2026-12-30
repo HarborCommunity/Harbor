@@ -1,4 +1,4 @@
-import { FOUND_BY_NAME } from "@/lib/streams/title-imdb-lookup";
+import { COPY_FOUND_BY_NAME, FOUND_BY_NAME } from "@/lib/streams/title-imdb-lookup";
 import type { PlaybackContinuation } from "@/lib/playback-history";
 import type { RemotePlayback } from "@/lib/remote/protocol";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
@@ -462,7 +462,7 @@ export function BpStreams({
         />
       )}
       {(s.foundByName || hasGuessedCopies) && (
-        <BpStreamsBanner text={t(FOUND_BY_NAME)} tone="info" />
+        <BpStreamsBanner text={t(s.foundByName ? FOUND_BY_NAME : COPY_FOUND_BY_NAME)} tone="info" />
       )}
       {s.filterFellBack && s.activeFilterId != null && (
         <BpStreamsBanner

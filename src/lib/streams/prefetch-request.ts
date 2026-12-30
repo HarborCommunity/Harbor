@@ -15,6 +15,9 @@ const TTL_MS = 90_000;
 // Enough for a title that many addons are asked for early under two ids.
 const MAX_ENTRIES = 64;
 
+/** The reason to cancel with when nobody will take the answer over: the request then stops at once. */
+export const NOT_NEEDED = new DOMException("Not needed any more", "AbortError");
+
 export function clearPrefetchedRequests(): void {
   for (const entry of entries.values()) entry.controller.abort();
   entries.clear();
@@ -95,13 +98,15 @@ export async function prefetchRequest<T>(
     current.users--;
     if (!prefetch && current.settled && entries.get(key) === current) entries.delete(key);
     if (!current.settled && current.users === 0) {
-      // Allow the next picker to adopt a request during player teardown.
-      setTimeout(() => {
+      const stop = () => {
         if (!current.settled && current.users === 0) {
           current.controller.abort();
           if (entries.get(key) === current) entries.delete(key);
         }
-      }, 1000);
+      };
+      // Allow the next picker to adopt a request during player teardown.
+      if (signal.reason === NOT_NEEDED) stop();
+      else setTimeout(stop, 1000);
     }
   }
 }

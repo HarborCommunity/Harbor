@@ -35,7 +35,7 @@ const cache = new Map<string, Entry>();
 const listeners = new Set<() => void>();
 
 function entryKey(meta: Meta, episode?: PlayEpisode): string {
-  if (!episode) return meta.id;
+  if (!episode) return `${meta.id}|${meta.type}`;
   const base = `${meta.id}|s${episode.season}e${episode.episode}`;
   const anime = /^(kitsu|mal|anilist|anidb):/.test(meta.id) || episode.kitsuStreamId != null;
   if (!anime) return base;

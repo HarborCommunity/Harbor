@@ -55,6 +55,8 @@ const pickerWords: Record<string, string> = {
   "Theater Capture": "Sinema çekimi",
   "Show {language} only": "Yalnızca {language} göster",
   "{language} only · +{n}": "Yalnızca {language} · +{n}",
+  "Found by its name, so what is on your home server may be another title.":
+    "Adıyla bulundu, bu yüzden ev sunucunuzdaki başka bir yapım olabilir.",
   "Found by its name, so these sources may belong to another title.":
     "Adıyla bulundu, bu yüzden bu kaynaklar başka bir yapıma ait olabilir.",
 };

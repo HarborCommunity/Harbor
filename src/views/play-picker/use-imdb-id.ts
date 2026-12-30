@@ -52,6 +52,8 @@ export function useImdbId(
       cancelled = true;
     };
   }, [titleKey, meta.type, meta.name, release]);
+  // Such a title can open from a link, with its name still on the way.
+  const isNameless = meta.id.startsWith("tmdb:") && !String(meta.name ?? "").trim();
   useEffect(() => {
     if (!enabled) {
       setResolved({ key: requestKey, value: UNRESOLVED });
@@ -59,7 +61,9 @@ export function useImdbId(
     }
     let cancelled = false;
     // A new title or a re-enabled lookup must not expose an earlier result.
-    setResolved({ key: requestKey, value: UNRESOLVED });
+    setResolved((now) =>
+      now.key === requestKey && now.value.id ? now : { key: requestKey, value: UNRESOLVED },
+    );
     const set = (r: Pick<ResolvedImdb, "id" | "verified">) => {
       if (cancelled) return;
       const { id, verified } = r;
@@ -115,7 +119,7 @@ export function useImdbId(
     return () => {
       cancelled = true;
     };
-  }, [meta.id, meta.type, meta.addonOrigin?.id, tmdbKey, enabled, requestKey]);
+  }, [meta.id, meta.type, meta.addonOrigin?.id, tmdbKey, enabled, requestKey, isNameless]);
   if (enabled && addons && needsImdbId(meta, addons, options?.episode)) {
     const id = namedImdbId(meta);
     if (id) return { id, verified: true, settled: true, pending: false };

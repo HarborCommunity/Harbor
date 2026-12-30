@@ -446,7 +446,9 @@ function pickerOver(shown: object, imdb: object) {
     }),
   });
   const tree = h.render({ meta: shown, episode });
-  return { unsure: choice.titleUnsure, note: find(tree, "FoundByNameNote") !== undefined };
+  const note = find(tree, "FoundByNameNote");
+  assert.notEqual(note?.props.ofCopies, true);
+  return { unsure: choice.titleUnsure, note: note !== undefined };
 }
 
 test("the picker says that a title was found by its name and starts none known by it alone", () => {
@@ -715,9 +717,21 @@ function pickerWithServer(verified: boolean, isSure: boolean, opened: Opened[] =
 
 test("the picker says that a home-server copy was found by the name of the title", () => {
   const notes = (isSure: boolean) =>
-    findAll(pickerWithServer(isSure, isSure).render({ meta, episode }), "FoundByNameNote").length;
-  assert.equal(notes(false), 1);
-  assert.equal(notes(true), 0);
+    findAll(pickerWithServer(isSure, isSure).render({ meta, episode }), "FoundByNameNote").map(
+      (note) => note.props.ofCopies,
+    );
+  assert.deepEqual(notes(false), [true]);
+  assert.deepEqual(notes(true), []);
+});
+
+test("the note speaks of the home server when only its copies were found by name", () => {
+  const { FoundByNameNote } = evaluateModule("src/views/play-picker/found-by-name-note.tsx", {
+    "@/lib/i18n": { useT: () => (key: string) => key },
+    "@/lib/streams/title-imdb-lookup": titleLookup,
+  });
+  const said = (ofCopies?: boolean) => FoundByNameNote({ ofCopies }).props.children;
+  assert.match(said(true), /home server/);
+  assert.equal(said(), titleLookup.FOUND_BY_NAME);
 });
 
 test("Big Picture says that a home-server copy was found by the name of the title", () => {
@@ -742,11 +756,11 @@ test("Big Picture says that a home-server copy was found by the name of the titl
       "@/views/play-picker/use-remote-pick": { useRemotePick: () => ({}), usePlayRemoteMatch() {} },
     });
     const banners = findAll(h.render({ meta, episode, onClose() {} }), "BpStreamsBanner");
-    return banners.filter((b) => b.props.text === titleLookup.FOUND_BY_NAME).length;
+    return banners.map((banner) => banner.props.text);
   };
-  assert.equal(notes(false, false), 1);
-  assert.equal(notes(false, true), 0);
-  assert.equal(notes(true, false), 1, "once is enough");
+  assert.deepEqual(notes(false, false), [titleLookup.COPY_FOUND_BY_NAME]);
+  assert.deepEqual(notes(false, true), []);
+  assert.deepEqual(notes(true, false), [titleLookup.FOUND_BY_NAME], "once is enough");
 });
 
 test("a home-server copy picked in the picker keeps its IMDb id marked as a guess", async () => {

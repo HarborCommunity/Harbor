@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import type { Addon } from "@/lib/addons";
 import type { Meta } from "@/lib/cinemeta";
 import { getPickerCache } from "@/lib/picker-cache";
@@ -7,6 +7,7 @@ import { fetchAddonStreams } from "@/lib/streams/addons";
 import { buildStreamIdsWithIdentity } from "@/lib/streams/anime-identity";
 import { buildEpisodePipelineInput } from "@/lib/streams/episode-pipeline-input";
 import { isPluginAddon } from "@/lib/streams/plugins/addon";
+import { NOT_NEEDED } from "@/lib/streams/prefetch-request";
 import type { PlayEpisode } from "@/lib/view";
 
 /** Asks the addons that take a title's own id while its IMDb id is looked up. The search takes over the answers. */
@@ -25,6 +26,13 @@ export function useOwnIdPrefetch({
   configHash: string;
   lookingUp: boolean;
 }): void {
+  const left = useRef(false);
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+    };
+  }, [meta.id, meta.type, episode?.season, episode?.episode, episode?.videoId]);
   useEffect(() => {
     if (!lookingUp || !addons) return;
     const stored = getPickerCache(meta, episode, configHash);
@@ -39,7 +47,6 @@ export function useOwnIdPrefetch({
         meta.behaviorHints?.defaultVideoId,
         meta.name,
       );
-      if (ac.signal.aborted) return;
       const input = buildEpisodePipelineInput({
         meta,
         episode,
@@ -66,7 +73,8 @@ export function useOwnIdPrefetch({
         "keep-empty",
       );
     })().catch(() => {});
-    return () => ac.abort();
+    // The search of the same title takes over what is still open.
+    return () => ac.abort(left.current ? NOT_NEEDED : undefined);
   }, [
     lookingUp,
     addons,
