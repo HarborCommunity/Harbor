@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { Addon } from "@/lib/addons";
-import { narrowMediaType, type Meta } from "@/lib/cinemeta";
+import { isAddonNativeMeta, narrowMediaType, type Meta } from "@/lib/cinemeta";
 import { getPickerCache } from "@/lib/picker-cache";
 import type { Settings } from "@/lib/settings";
 import { fetchAddonStreams } from "@/lib/streams/addons";
@@ -35,7 +35,8 @@ export function useOwnIdPrefetch({
     };
   }, [meta.id, meta.type, episode?.season, episode?.episode, episode?.videoId]);
   useEffect(() => {
-    if (!lookingUp || !addons) return;
+    // A TMDB title waits as well, but its search asks by the IMDb id where an addon takes both.
+    if (!lookingUp || !addons || !isAddonNativeMeta(meta)) return;
     const stored = getPickerCache(meta, episode, configHash);
     // A list without the title's IMDb id is searched again once the lookup finds one.
     const isFinal = () =>

@@ -142,8 +142,9 @@ export function releaseOf(meta: Meta): string | undefined {
 
 const nameKey = (name: string): string => name.normalize("NFC").trim().toLowerCase();
 
-// Between letters or numbers a plus belongs to the name: "1+1" is not "1/1".
-const PLUS = /(?<=[\p{L}\p{N}])\+(?=[\p{L}\p{N}])|(?<=\d\s*)\+(?=\s*\d)/gu;
+// Between numbers or single letters a plus belongs to the name: "1+1" is not "1/1".
+const PLUS =
+  /(?<=\d\s*|(?<![\p{L}\p{M}\p{N}])\p{L}\s*)\+(?=\s*(?:\d|\p{L}(?![\p{L}\p{M}\p{N}])))/gu;
 // Without the sign between them two numbers would read as another one. A thousands separator may go.
 const BETWEEN_NUMBERS = /(?<=\d)(?![.,]\d{3}(?!\d))[^\p{L}\p{M}\p{N}\s]+(?=\d)/gu;
 

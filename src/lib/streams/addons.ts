@@ -182,9 +182,13 @@ export async function fetchAddonStreams(
     if (failures.some((f) => f.id === addonId)) return;
     failures.push({ id: addonId, name, code });
   };
-  const broughtBy = (id: string, streams: Stream[], addonPriority: number, byTmdb = false) => {
-    const isFound = (req.imdbByTitle || (req.imdbGuessed && !byTmdb)) && isImdbId(id);
-    const mark = isFound ? { imdbByTitle: true } : undefined;
+  const broughtBy = (
+    id: string,
+    streams: Stream[],
+    addonPriority: number,
+    byGuess = req.imdbGuessed && isImdbId(id),
+  ) => {
+    const mark = byGuess || (req.imdbByTitle && isImdbId(id)) ? { imdbByTitle: true } : undefined;
     return streams.map((s, idx) => ({ ...s, ...mark, addonPriority, addonReturnIdx: idx }));
   };
   // Asked with two ids, an addon failed when neither brought streams, unless one is just unknown to it (404).
@@ -241,7 +245,7 @@ export async function fetchAddonStreams(
           prefetch !== false,
           (sharedSignal) => runPluginAddon(addon, req, pluginId, sharedSignal, timeoutMs),
           (streams) => streams.length > 0,
-        ).then((streams) => broughtBy(pluginId, streams, priority, byTmdb)),
+        ).then((streams) => broughtBy(pluginId, streams, priority, req.imdbGuessed && !byTmdb)),
       });
       continue;
     }
@@ -260,20 +264,24 @@ export async function fetchAddonStreams(
     // A catalogue's origin addon is asked by its original base so the item resolves
     // through the addon that listed it. Metadata addons (Cinemeta, say) can be that
     // origin but serve no streams, so the force must never turn into a stream query.
-    const forcedId = declaresStream(addon)
+    const listedId = declaresStream(addon)
       ? forcedBases.get(addonBaseUrl(addon.transportUrl))
       : undefined;
-    const ids =
-      forcedId != null
-        ? [forcedId]
-        : pickIds(
-            addon,
-            req.type,
-            req.ids,
-            req.animeIdUnverified === true,
-            req.preferredAnimeImdbId,
-            req.imdbByTitle === true,
-          );
+    const picked = pickIds(
+      addon,
+      req.type,
+      req.ids,
+      req.animeIdUnverified === true,
+      req.preferredAnimeImdbId,
+      req.imdbByTitle === true,
+    );
+    // An addon can list titles by TMDB id and stream them by IMDb id only.
+    const streamsByOther =
+      listedId?.startsWith("tmdb:") &&
+      picked.length > 0 &&
+      !addonAcceptsId(addon, req.type, listedId);
+    const forcedId = streamsByOther ? undefined : listedId;
+    const ids = forcedId != null ? [forcedId] : picked;
     // Non-anime Stremio addons may only index a series under IMDb OR TMDB.
     // Try other compatible IDs only if the preferred identity has no results.
     const fallbackIds =

@@ -262,7 +262,22 @@ test("only a plugin that searches by the title's own TMDB number owes a guessed 
   assert.deepEqual(await marks(guess, plugin, "harbor"), [true], "it is given the guess as well");
   assert.deepEqual(await marks(guess, plugin, "provider-script", "harbor"), [true]);
   assert.deepEqual(await marks(guess, addon()), [true]);
+  assert.deepEqual(await marks(guess, addon(["tmdb:"])), [undefined], "it was asked by the number");
   assert.deepEqual(await marks({ imdbByTitle: true }, plugin, "provider-script"), [true]);
+  const byNumber = { ...addon(["tmdb:"]), transportUrl: plugin.transportUrl };
+  assert.deepEqual(await marks(guess, byNumber, "harbor"), [true], "also beside the TMDB number");
+  assert.deepEqual(await marks({}, byNumber, "harbor"), [undefined]);
+});
+
+test("an addon that listed a TMDB title is asked by the IMDb id when it streams by no other", async () => {
+  const { request } = input({ id: "tmdb:tv:1", episode: { season: 1, episode: 1 } });
+  const forced = [{ base: "https://addon.example", id: "tmdb:tv:1:1:1" }];
+  const asked = (prefixes, ids = request.ids) =>
+    transport().run({ ...request, ids }, addon(prefixes), forced);
+  assert.deepEqual(await asked(["tt"]), ["tt1234567:1:1"]);
+  assert.deepEqual(await asked(["tt", "tmdb:"]), ["tmdb:tv:1:1:1"]);
+  assert.deepEqual(await asked([]), ["tmdb:tv:1:1:1"], "it names none");
+  assert.deepEqual(await asked(["tt"], ["tmdb:tv:1:1:1"]), ["tmdb:tv:1:1:1"], "it has no other");
 });
 
 test("all native anime schemes can prefer a verified movie ID", async () => {

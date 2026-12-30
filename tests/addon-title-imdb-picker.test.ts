@@ -1315,6 +1315,16 @@ test("an addon that takes any id is asked while the title is looked up and not a
   }
 });
 
+test("a listed title with a TMDB id is not asked for early, as its search needs the IMDb id", async () => {
+  const title = opening("listed-tmdb", withStreams);
+  try {
+    const meta = { id: "tmdb:tv:84773", type: "series", name: "The Rings of Power" };
+    assert.deepEqual(await title.show(true, { meta }), []);
+  } finally {
+    title.close();
+  }
+});
+
 test("a search that starts before the early answer is there waits for that one", async () => {
   let answer!: () => void;
   const ready = new Promise<void>((resolve) => (answer = resolve));
