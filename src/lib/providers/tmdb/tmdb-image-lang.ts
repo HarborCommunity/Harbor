@@ -48,9 +48,12 @@ export function imageLangParam(originalLang?: string | null): string {
 // Resolve the preferences once per result set, including the original
 // language fallback. The next selection will read any settings changes.
 export function imageLangRanker(originalLang?: string | null) {
-  const order = effectiveOrder(originalLang);
+  // TMDB artwork uses ISO 639-1 even for regional preferences such as pt-BR and es-419.
+  const order = effectiveOrder(originalLang).flatMap((code) =>
+    code?.includes("-") ? [code, code.split("-")[0]] : [code],
+  );
   return (iso: string | null | undefined) => {
-    const idx = order.indexOf(iso ?? null);
+    const idx = order.indexOf(iso?.toLowerCase() ?? null);
     return idx === -1 ? -1 : order.length - idx;
   };
 }

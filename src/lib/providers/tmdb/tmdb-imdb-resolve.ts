@@ -287,27 +287,35 @@ export async function tmdbIdFromImdb(
   key: string,
   imdbId: string,
   type?: TitleType,
+  { interactive = false }: { interactive?: boolean } = {},
 ): Promise<string | null> {
   if (!imdbId.startsWith("tt") || !key) return null;
   loadTmdbCache();
   const cached = knownTmdbId(imdbId, type);
   const settled = cached !== undefined && !mayHaveOther(imdbId, type);
-  if (settled || failedLately(imdbId, key)) return cached ?? null;
+  if (settled || (!interactive && failedLately(imdbId, key))) return cached ?? null;
   const request = `${key} ${imdbId}`;
-  const p = inflightTmdb.get(request) ?? findTmdbId(key, imdbId, type);
+  const p = inflightTmdb.get(request) ?? findTmdbId(key, imdbId, type, interactive);
   if (!inflightTmdb.has(request)) {
     inflightTmdb.set(request, p);
     void p.finally(() => inflightTmdb.delete(request));
   }
   await p;
+  // Interactive callers can offer a retry. A successful search with no match is still null.
+  if (interactive && failedLately(imdbId, key)) throw new Error("TMDB lookup failed");
   return knownTmdbId(imdbId, type) ?? null;
 }
 
-async function findTmdbId(key: string, imdbId: string, type?: TitleType): Promise<void> {
+async function findTmdbId(
+  key: string,
+  imdbId: string,
+  type: TitleType | undefined,
+  interactive: boolean,
+): Promise<void> {
   const data = await get<{
     movie_results?: { id: number }[];
     tv_results?: { id: number }[];
-  }>(key, `find/${imdbId}`, { external_source: "imdb_id" });
+  }>(key, `find/${imdbId}`, { external_source: "imdb_id" }, { retryOnError: interactive });
   if (!data) return noAnswer(imdbId, key, notifyTmdb, type);
   answered(imdbId);
   const movieId = data.movie_results?.[0]?.id;

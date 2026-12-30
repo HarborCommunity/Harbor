@@ -17,6 +17,8 @@ export type MediaCachePolicy<T> = {
    * the loader.
    */
   maxAge?: number;
+  /** A user-initiated lookup may retry a failure while still using fresh data. */
+  retryOnError?: boolean;
   stale?: number;
   staleWhileRevalidate?: boolean;
   fallbackOnError?: boolean;
@@ -270,7 +272,7 @@ export function createMediaCache(
     const stale = record;
     // An explicit refresh (maxAge 0) must not be swallowed by the negative
     // retry window that protects ordinary background lookups from storms.
-    if (policy.maxAge !== 0 && (retryAt.get(key) ?? 0) > now()) {
+    if (!policy.retryOnError && policy.maxAge !== 0 && (retryAt.get(key) ?? 0) > now()) {
       return {
         value: policy.fallbackOnError !== false && stale ? clone(stale.value as T) : null,
         storedAt: stale?.storedAt,

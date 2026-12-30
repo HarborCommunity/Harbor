@@ -63,6 +63,20 @@ test("a card on screen gets its id once TMDB answers again", async (t: any) => {
   assert.equal(asked.length, 3, "the title that left the screen is not asked for");
 });
 
+test("interactive poster lookups can retry a failed ID lookup but reuse a confirmed miss", async (t: any) => {
+  const { ids, asked, answers } = await startApp(t);
+  const lookup = (id: string) => ids.tmdbIdFromImdb("key", id, "movie", { interactive: true });
+  await assert.rejects(lookup("tt51"));
+  assert.equal(await ids.tmdbIdFromImdb("key", "tt51", "movie"), null);
+  assert.equal(asked.length, 1);
+  answers["find/tt51"] = { movie_results: [{ id: 51 }] };
+  assert.equal(await lookup("tt51"), "tmdb:movie:51");
+  answers["find/tt52"] = { movie_results: [], tv_results: [] };
+  assert.equal(await lookup("tt52"), null);
+  assert.equal(await lookup("tt52"), null);
+  assert.equal(asked.length, 3);
+});
+
 test("an outage is asked about less and less often", async (t: any) => {
   const { ids, asked } = await startApp(t);
   ids.subscribeImdbTmdb("tt1", () => {});
