@@ -129,7 +129,7 @@ import { MusicDetail, type MusicDetailState } from "./music/music-detail";
 import { registerMusicCatalogOrigin } from "@/lib/music/playback-origin";
 import { searchPlaybackQueue } from "@/lib/music/search-playback-queue";
 import { queueTrackKey } from "@/lib/music/queue-order";
-import { loadDetailRows, loadDetailTracks } from "./music/music-detail-data";
+import { loadArtistReleases, loadDetailRows, loadDetailTracks } from "./music/music-detail-data";
 
 type SearchState = {
   query: string;
@@ -340,6 +340,22 @@ function MusicViewContent({ active }: { active: boolean }) {
           if (generation === resolveGeneration.current)
             setDetail((current) =>
               current ? { ...current, loading: false, error: errorText(cause) } : current,
+            );
+        });
+    if (snapshot.releasesLoading && snapshot.item.kind === "artist")
+      void loadArtistReleases(snapshot.item)
+        .then((result) => {
+          if (generation === resolveGeneration.current)
+            setDetail((current) =>
+              current ? { ...current, ...result, releasesLoading: false } : current,
+            );
+        })
+        .catch((cause) => {
+          if (generation === resolveGeneration.current)
+            setDetail((current) =>
+              current
+                ? { ...current, releasesLoading: false, releasesError: errorText(cause) }
+                : current,
             );
         });
     if (snapshot.rowsLoading)
@@ -701,6 +717,7 @@ function MusicViewContent({ active }: { active: boolean }) {
         loading: item.kind !== "track",
         error: "",
         rowsLoading: item.kind === "artist" || item.kind === "track",
+        releasesLoading: item.kind === "artist" && item.connectorId !== "local",
         rowsError: "",
         view,
         searchQueue:
@@ -801,26 +818,17 @@ function MusicViewContent({ active }: { active: boolean }) {
       value ? { ...value, releasesLoadingMore: true, releasesMoreError: "" } : value,
     );
     try {
-      const page = await artistCatalog(current.item, "albums", current.releaseCursor);
+      const result = await loadArtistReleases(
+        current.item,
+        current.releaseCursor,
+        current.releases,
+      );
       if (generation !== resolveGeneration.current) return;
       setDetail((value) =>
         value
           ? {
               ...value,
-              rows: value.rows.map((row) =>
-                row.id === "artist:releases"
-                  ? {
-                      ...row,
-                      items: [
-                        ...row.items,
-                        ...page.items.filter(
-                          (item) => !row.items.some((existing) => existing.id === item.id),
-                        ),
-                      ],
-                    }
-                  : row,
-              ),
-              releaseCursor: page.nextCursor === current.releaseCursor ? null : page.nextCursor,
+              ...result,
               releasesLoadingMore: false,
             }
           : value,

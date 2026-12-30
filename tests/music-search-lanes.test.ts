@@ -125,3 +125,51 @@ test("a total blackout still throws with every reason", async () => {
     /catalog: request failed[\s\S]*youtube: request failed/,
   );
 });
+
+for (const connector of ["soundcloud", undefined]) {
+  test(`a copied playlist title survives the ${connector ?? "all sources"} cutoff`, async () => {
+    const { searchTyped } = await import("../src/lib/music/catalog");
+    const { musicSearchTop, suggestedArtists } = await import("../src/lib/music/search-ranking");
+    const title = "𝖒𝖆𝖑𝖎𝖈𝖊 𝖒𝖎𝖟𝖊𝖗 ✧ [FULL DISCOGRAPHY]";
+    const queries: unknown[] = [];
+    invalidateMusicHealth();
+    globals.window = {
+      __TAURI_INTERNALS__: {
+        invoke: async (cmd, args) => {
+          if (cmd === "music_health") return [health("youtube"), health("soundcloud")];
+          assert.equal(cmd, "music_search_typed");
+          queries.push(args?.query);
+          const connectorId = String(args?.connector);
+          const playlist = (id: string, name: string) => ({ id, name, connectorId, artwork: [] });
+          const playlists = [playlist("1", "Similar"), playlist("2", "Another")];
+          if (connectorId === "soundcloud") {
+            playlists.push(
+              playlist("3", "Malice Mizer Full Discography"),
+              playlist("4", title),
+              playlist("4", title),
+              playlist("5", title),
+            );
+          }
+          return { ...results(connectorId), playlists };
+        },
+      },
+    };
+    const found = await searchTyped(title, 3, connector);
+    assert.deepEqual(
+      found.playlists.map((item) => item.id),
+      ["4", "5", "3"],
+    );
+    assert.equal(found.playlists[0].sourceRank, 3);
+    assert.equal(musicSearchTop(found, title)?.id, "4");
+    const related = { id: "band", name: "Malice Mizer", connectorId: "soundcloud" };
+    assert.deepEqual(
+      suggestedArtists([...found.artists, related], title, found.playlists[0].name),
+      [related],
+    );
+    found.tracks[0].title = "Malice Mizer Full Discography";
+    assert.equal(musicSearchTop(found, " " + title + " ")?.id, "4");
+    const namesake = { ...found.playlists[0], name: "king von" };
+    assert.equal(musicSearchTop({ ...found, playlists: [namesake] }, "king von")?.kind, "artist");
+    assert.deepEqual(queries, Array(connector ? 1 : 2).fill(title));
+  });
+}

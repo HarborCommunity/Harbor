@@ -155,13 +155,14 @@ pub async fn album_tracks(
     state: &SpotifyState,
     album: &MusicAlbumRef,
 ) -> Result<Vec<MusicTrack>, String> {
-    let id = parse::base62(&album.id).ok_or_else(|| "Spotify album id is invalid".to_string())?;
+    let id = super::library::spotify_id(&album.id, "album")?;
     let token = state.web_token().await?;
-    let body = api::album_tracks(state.http(), &token, id, DETAIL_LIMIT, &state.market()).await?;
-    Ok(parse::list(&body, "/items")
-        .into_iter()
-        .filter_map(|item| parse::album_track(item, album))
-        .collect())
+    let market = state.market();
+    load_track_pages(
+        &[&format!("/albums/{id}/tracks")],
+        |offset| api::album_tracks(state.http(), &token, &id, DETAIL_LIMIT, offset, &market),
+        |item| parse::album_track(item, album),
+    ).await
 }
 
 pub async fn artist_top(
@@ -195,22 +196,36 @@ pub async fn playlist_tracks(
     .await
 }
 
-async fn load_playlist_tracks<F, Fut>(id: &str, mut fetch_page: F) -> Result<Vec<MusicTrack>, String>
+async fn load_playlist_tracks<F, Fut>(id: &str, fetch_page: F) -> Result<Vec<MusicTrack>, String>
 where
     F: FnMut(usize) -> Fut,
     Fut: std::future::Future<Output = Result<Value, api::ApiError>>,
 {
     let paths = [format!("/playlists/{id}/items"), format!("/playlists/{id}/tracks")];
+    load_track_pages(&[&paths[0], &paths[1]], fetch_page, |item| {
+        parse::entry(item).and_then(parse::track)
+    }).await
+}
+
+async fn load_track_pages<F, Fut>(
+    paths: &[&str],
+    mut fetch_page: F,
+    parse_item: impl Fn(&Value) -> Option<MusicTrack>,
+) -> Result<Vec<MusicTrack>, String>
+where
+    F: FnMut(usize) -> Fut,
+    Fut: std::future::Future<Output = Result<Value, api::ApiError>>,
+{
     let mut offset = 0;
     let mut tracks = Vec::new();
     loop {
         let body = fetch_page(offset).await?;
         let items = body.get("items").and_then(Value::as_array)
-            .ok_or_else(|| "Spotify returned an invalid playlist page".to_string())?;
+            .ok_or_else(|| "Spotify returned an invalid track page".to_string())?;
         // Advance using the raw page, including removed tracks, rather than the
-        // parsed track count. Never silently return a partial playlist on error.
-        let next = super::library::next_offset(&body, offset, items.len(), &[&paths[0], &paths[1]])?;
-        tracks.extend(items.iter().filter_map(parse::entry).filter_map(parse::track));
+        // parsed track count. Never silently return a partial collection on error.
+        let next = super::library::next_offset(&body, offset, items.len(), paths)?;
+        tracks.extend(items.iter().filter_map(&parse_item));
         match next {
             Some(next) => offset = next,
             None => return Ok(tracks),
@@ -367,6 +382,24 @@ mod tests {
             assert_eq!(calls, 1);
             assert_eq!(result.len(), expected);
         }
+    }
+
+    #[tokio::test]
+    async fn album_detail_follows_raw_offsets_and_applies_the_album_to_every_page() {
+        let album = parse::album(&json!({"uri":"spotify:album:abc","name":"Release"})).unwrap();
+        let mut offsets = Vec::new();
+        let tracks = load_track_pages(&["/albums/abc/tracks"], |offset| {
+            offsets.push(offset);
+            std::future::ready(Ok(if offset == 0 {
+                json!({"items":[null, {"uri":"spotify:track:a", "name":"One"}],
+                    "next":"https://api.spotify.com/v1/albums/abc/tracks?offset=2"})
+            } else {
+                json!({"items":[{"uri":"spotify:track:b","name":"Two"}],"next":null})
+            }))
+        }, |item| parse::album_track(item, &album)).await.unwrap();
+        assert_eq!(offsets, [0, 2]);
+        assert_eq!(tracks.len(), 2);
+        assert_eq!(tracks[1].album.as_deref(), Some("Release"));
     }
 
     #[test]

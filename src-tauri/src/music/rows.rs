@@ -230,10 +230,7 @@ pub(super) fn merge_typed_results(
             }
         }
         for playlist in value.playlists {
-            let key = (
-                playlist.name.trim().to_lowercase(),
-                playlist.connector_id.clone(),
-            );
+            let key = (playlist.connector_id.clone(), playlist.id.clone());
             if merged.playlists.len() < limit && playlists.insert(key) {
                 merged.playlists.push(playlist);
             }

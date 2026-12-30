@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Disc3, Mic2, Music2 } from "@/components/icons/music-icons";
+import { Disc3, ListMusic, Mic2, Music2 } from "@/components/icons/music-icons";
 import { searchTyped } from "@/lib/music/catalog";
 import { artistIdentityKey, peekArtistIdentity, resolveArtist } from "@/lib/music/artist-authority";
 import { collapseArtistRows } from "@/lib/music/search-artists";
+import { musicSearchTop, suggestedArtists } from "@/lib/music/search-ranking";
+import { normalizeName } from "@/lib/music/search-normalize";
 import type { MusicCatalogItem } from "@/lib/music/types";
 import { useT, useUiLanguage } from "@/lib/i18n";
 import { MusicBillboardRank } from "./music-billboard-rank";
@@ -10,9 +12,9 @@ import { MusicSearchAudience } from "./music-search-audience";
 
 const DEBOUNCE_MS = 200;
 const MIN_CHARS = 2;
-const CAP = { artists: 3, tracks: 5, albums: 3 } as const;
+const CAP = { artists: 3, tracks: 5, albums: 3, playlists: 3 } as const;
 
-type Group = { key: "artists" | "tracks" | "albums"; label: string; items: MusicCatalogItem[] };
+type Group = { key: keyof typeof CAP; label: string; items: MusicCatalogItem[] };
 type Suggest = { query: string; results: Awaited<ReturnType<typeof searchTyped>> };
 
 export function useMusicSuggest(query: string, connector: string | null, enabled: boolean) {
@@ -36,8 +38,12 @@ export function useMusicSuggest(query: string, connector: string | null, enabled
     setLoading(true);
     const timer = window.setTimeout(() => {
       void searchTyped(trimmed, 8, connector ?? undefined)
-        .then((res) => {
+        .then((data) => {
           if (generation.current !== mine) return;
+          const res = {
+            ...data,
+            artists: suggestedArtists(data.artists, trimmed, data.playlists[0]?.name),
+          };
           setFound({ query: trimmed, results: res });
           // Only the visible artist suggestions need audience enrichment; the authority caches probes.
           const visible = [
@@ -105,34 +111,41 @@ export function useMusicSuggest(query: string, connector: string | null, enabled
         items: res.albums.slice(0, CAP.albums).map((a) => ({ kind: "album", ...a })),
       },
     ];
+    const playlists: Group = {
+      key: "playlists",
+      label: t("music.search.playlists"),
+      items: res.playlists.slice(0, CAP.playlists).map((a) => ({ kind: "playlist", ...a })),
+    };
+    const title = normalizeName(found.query);
+    if (
+      title &&
+      normalizeName(res.playlists[0]?.name ?? "") === title &&
+      musicSearchTop(res, found.query)?.kind === "playlist"
+    )
+      next.unshift(playlists);
+    else next.push(playlists);
     return next.filter((g) => g.items.length > 0);
   }, [found, pass, t, language, enabled, query]);
   return { groups, loading };
 }
 
 function artOf(item: MusicCatalogItem): string | null {
-  if (item.kind === "artist") return item.artwork ?? null;
-  if (item.kind === "album" || item.kind === "track") return item.artwork || null;
-  return null;
+  if (item.kind === "playlist") return item.artwork[0] || null;
+  return item.artwork || null;
 }
 
 function titleOf(item: MusicCatalogItem): string {
-  if (item.kind === "artist") return item.name;
-  if (item.kind === "album") return item.title;
-  if (item.kind === "track") return item.title;
-  return "";
+  return item.kind === "album" || item.kind === "track" ? item.title : item.name;
 }
 
 function subtitleOf(item: MusicCatalogItem): string {
-  if (item.kind === "artist") return item.subtitle ?? "";
-  if (item.kind === "album") return item.artist;
-  if (item.kind === "track") return item.artist;
-  return "";
+  return item.kind === "album" || item.kind === "track" ? item.artist : (item.subtitle ?? "");
 }
 
 function GlyphFor({ kind }: { kind: MusicCatalogItem["kind"] }) {
   if (kind === "artist") return <Mic2 size={13} aria-hidden />;
   if (kind === "album") return <Disc3 size={13} aria-hidden />;
+  if (kind === "playlist") return <ListMusic size={13} aria-hidden />;
   return <Music2 size={13} aria-hidden />;
 }
 
@@ -180,7 +193,7 @@ export function MusicSearchSuggest({
             const sub = subtitleOf(item);
             return (
               <button
-                key={`${item.kind}:${item.id}`}
+                key={`${item.kind}:${item.connectorId}:${item.id}`}
                 type="button"
                 role="option"
                 aria-selected={i === activeIndex}

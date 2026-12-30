@@ -271,12 +271,13 @@ export function musicTrackKey(track: { title: string; artist: string }): string 
 
 export type MusicSearchLane = { id: string; results: MusicSearchResults };
 
-type MergedEntry<T> = { item: T; lane: number; rank: number; sources: string[] };
+type MergedEntry<T> = { item: T; lane: number; rank: number; sources: string[]; priority: number };
 
 function mergeBucket<T extends object>(
   lanes: { id: string; items: T[] }[],
   keyOf: (item: T) => string,
   limit: number,
+  priorityOf?: (item: T) => number,
 ): (T & MusicSourceRanked)[] {
   const merged = new Map<string, MergedEntry<T>>();
   lanes.forEach((lane, laneIndex) => {
@@ -285,7 +286,13 @@ function mergeBucket<T extends object>(
       if (!key) return;
       const existing = merged.get(key);
       if (!existing) {
-        merged.set(key, { item, lane: laneIndex, rank: position, sources: [lane.id] });
+        merged.set(key, {
+          item,
+          lane: laneIndex,
+          rank: position,
+          sources: [lane.id],
+          priority: priorityOf?.(item) ?? 0,
+        });
         return;
       }
       existing.rank = Math.min(existing.rank, position);
@@ -293,7 +300,10 @@ function mergeBucket<T extends object>(
     });
   });
   return [...merged.values()]
-    .sort((left, right) => left.rank - right.rank || left.lane - right.lane)
+    .sort(
+      (left, right) =>
+        right.priority - left.priority || left.rank - right.rank || left.lane - right.lane,
+    )
     .slice(0, limit)
     .map((entry) => ({
       ...entry.item,
@@ -311,7 +321,9 @@ function mergeBucket<T extends object>(
 export function mergeMusicSearchLanes(
   lanes: MusicSearchLane[],
   limit: number,
+  query = "",
 ): RankedMusicSearchResults {
+  const normalized = normalizeName(query);
   const bucket = <T>(pick: (results: MusicSearchResults) => T[]) =>
     lanes.map((lane) => ({ id: lane.id, items: pick(lane.results) }));
   return {
@@ -333,8 +345,13 @@ export function mergeMusicSearchLanes(
     ),
     playlists: mergeBucket(
       bucket((results) => results.playlists),
-      (playlist) => `${dedupeName(playlist.name)}|${playlist.connectorId}`,
+      (playlist) => `${playlist.connectorId}:${playlist.id}`,
       limit,
+      // Keep a copied title ahead of namesakes before the per-category cut.
+      (playlist) => {
+        if (query && playlist.name === query) return 2;
+        return normalized && normalizeName(playlist.name) === normalized ? 1 : 0;
+      },
     ),
   };
 }
@@ -364,7 +381,7 @@ export async function searchAcrossMusicSources(
       FALLBACK_FANOUT_TIMEOUT_MS,
     );
     return {
-      ...mergeMusicSearchLanes([{ id: "", results }], limit),
+      ...mergeMusicSearchLanes([{ id: "", results }], limit, query),
       laneOutcomes: [laneOutcome("", results, null)],
     };
   }
@@ -372,7 +389,11 @@ export async function searchAcrossMusicSources(
     ids.map(async (id) => {
       try {
         const results = await withTimeout(
-          invoke<MusicSearchResults>("music_search_typed", { query, limit: pool, connector: id }),
+          invoke<MusicSearchResults>("music_search_typed", {
+            query,
+            limit: pool,
+            connector: id,
+          }),
           SEARCH_LANE_TIMEOUT_MS,
         );
         return { id, results, error: null as string | null };
@@ -391,7 +412,7 @@ export async function searchAcrossMusicSources(
     const reasons = settled.map((lane) => lane.error).filter(Boolean);
     throw new Error(reasons.length > 0 ? reasons.join("; ") : "Music sources are offline");
   }
-  return { ...mergeMusicSearchLanes(live, limit), laneOutcomes: outcomes };
+  return { ...mergeMusicSearchLanes(live, limit, query), laneOutcomes: outcomes };
 }
 
 function laneOutcome(

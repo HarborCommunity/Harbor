@@ -1,3 +1,4 @@
+mod albums;
 mod browse;
 mod client;
 mod fetch;
@@ -7,14 +8,15 @@ mod stream;
 
 use super::super::connector::{ConnectorHealth, HealthCell, MusicConnector};
 use super::super::{
-    MusicArtistRef, MusicCatalogItem, MusicCatalogRow, MusicConnection, MusicPlaylistRef,
-    MusicSearchResults, MusicStream, MusicTrack,
+    MusicAlbumRef, MusicArtistRef, MusicCatalogItem, MusicCatalogKind, MusicCatalogPage,
+    MusicCatalogRow, MusicCatalogScope, MusicConnection, MusicPlaylistRef, MusicSearchResults,
+    MusicStream, MusicTrack,
 };
 use async_trait::async_trait;
 
 const PLAYLIST_LIMIT: usize = 100;
 const TOP_TRACKS: usize = 20;
-const TYPED_LIMIT: usize = 12;
+const ARTIST_SEARCH_LIMIT: usize = 12;
 
 pub struct SoundCloudConnector {
     health: HealthCell,
@@ -96,6 +98,42 @@ impl MusicConnector for SoundCloudConnector {
         result
     }
 
+    async fn artist_catalog(
+        &self,
+        app: &tauri::AppHandle,
+        artist: &MusicArtistRef,
+        kind: MusicCatalogKind,
+        cursor: Option<&str>,
+    ) -> Result<MusicCatalogPage, String> {
+        if kind == MusicCatalogKind::Tracks {
+            if cursor.is_some() {
+                return Err(self.unsupported("artist pagination"));
+            }
+            let tracks = self.artist_top(app, artist).await?;
+            return Ok(MusicCatalogPage {
+                items: tracks.into_iter().map(MusicCatalogItem::Track).collect(),
+                next_cursor: None,
+                total: None,
+                scope: MusicCatalogScope::Limited,
+            });
+        }
+        identity::attach(app).await;
+        let result = albums::page(artist, cursor).await;
+        self.record(&result);
+        result
+    }
+
+    async fn album_tracks(
+        &self,
+        app: &tauri::AppHandle,
+        album: &MusicAlbumRef,
+    ) -> Result<Vec<MusicTrack>, String> {
+        identity::attach(app).await;
+        let result = albums::tracks(album).await;
+        self.record(&result);
+        result
+    }
+
     async fn artist_top(
         &self,
         app: &tauri::AppHandle,
@@ -154,28 +192,44 @@ async fn tracks_matching(query: &str, limit: usize) -> Result<Vec<MusicTrack>, S
 }
 
 async fn typed_search(query: &str, limit: usize) -> Result<MusicSearchResults, String> {
-    let side = limit.min(TYPED_LIMIT);
     let (found, users, playlists) = tokio::join!(
         fetch::search_tracks(query, limit),
-        fetch::search_users(query, side),
-        fetch::search_playlists(query, side),
+        fetch::search_users(query, limit.min(ARTIST_SEARCH_LIMIT)),
+        fetch::search_playlists(query, limit),
     );
-    let mut tracks = parse::to_music_tracks(&found?);
+    let sets = playlists.unwrap_or_default();
+    let mut albums = Vec::new();
+    let mut playlists = Vec::new();
+    for item in sets.iter().filter_map(parse::set_item) {
+        match item {
+            MusicCatalogItem::Album(album) => albums.push(album),
+            MusicCatalogItem::Playlist(playlist) => playlists.push(playlist),
+            _ => unreachable!(),
+        }
+    }
+    let artists: Vec<_> = users
+        .unwrap_or_default()
+        .iter()
+        .filter_map(parse::to_artist_ref)
+        .collect();
+    let mut tracks = match found {
+        Ok(found) => parse::to_music_tracks(&found),
+        Err(_) if !albums.is_empty() || !playlists.is_empty() || !artists.is_empty() => Vec::new(),
+        Err(error) => return Err(error),
+    };
     tracks.truncate(limit);
     Ok(MusicSearchResults {
-        top: tracks.first().cloned().map(MusicCatalogItem::Track),
+        top: tracks
+            .first()
+            .cloned()
+            .map(MusicCatalogItem::Track)
+            .or_else(|| albums.first().cloned().map(MusicCatalogItem::Album))
+            .or_else(|| artists.first().cloned().map(MusicCatalogItem::Artist))
+            .or_else(|| playlists.first().cloned().map(MusicCatalogItem::Playlist)),
         tracks,
-        artists: users
-            .unwrap_or_default()
-            .iter()
-            .filter_map(parse::to_artist_ref)
-            .collect(),
-        playlists: playlists
-            .unwrap_or_default()
-            .iter()
-            .filter_map(parse::to_playlist_ref)
-            .collect(),
-        ..MusicSearchResults::default()
+        artists,
+        playlists,
+        albums,
     })
 }
 

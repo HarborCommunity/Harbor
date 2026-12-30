@@ -82,6 +82,9 @@ export type MusicDetailState = {
   moreError?: string;
   trackCursor?: string | null;
   trackScope?: MusicCatalogPage["scope"];
+  releases?: MusicCatalogItem[];
+  releasesLoading?: boolean;
+  releasesError?: string;
   releaseCursor?: string | null;
   releasesLoadingMore?: boolean;
   releasesMoreError?: string;
@@ -217,6 +220,12 @@ export function MusicDetail({
     item.kind === "artist" && section === "all" && !query && !showAllTracks
       ? filtered.slice(0, 8)
       : filtered;
+  const albumsOnly = item.kind === "artist" && section === "albums";
+  const showReleases = item.kind === "artist" && (section === "all" || albumsOnly);
+  const showRelated = !albumsOnly || item.connectorId === "local";
+  const rowsLoading =
+    (showRelated && detail.rowsLoading) || (showReleases && detail.releasesLoading);
+  const rowsError = (showReleases && detail.releasesError) || (showRelated && detail.rowsError);
   const shownRows = detail.rows.filter(
     (row) =>
       section === "all" ||
@@ -224,6 +233,15 @@ export function MusicDetail({
       (section === "artists" && row.items.some((entry) => entry.kind === "artist")) ||
       (section === "tracks" && row.items.some((entry) => entry.kind === "track")),
   );
+  if (showReleases && detail.releases?.length)
+    shownRows.unshift({
+      id: "artist:releases",
+      title: "music.artist.releases",
+      titleLiteral: false,
+      layout: "covers",
+      source: item.connectorId,
+      items: detail.releases,
+    });
   const trackControls = (
     <div className="music-detail-track-controls">
       <div
@@ -553,7 +571,7 @@ export function MusicDetail({
           {item.kind !== "artist" && trackControls}
         </div>
       )}
-      {loading ? (
+      {!showTracks ? null : loading ? (
         <div className="py-2">
           <MusicTrackRowsSkeleton rows={6} />
         </div>
@@ -580,7 +598,7 @@ export function MusicDetail({
           onPlay={onPlay}
           emptyCopy={t(collection.active ? "music.searchEmpty" : "music.row.emptyRow")}
         />
-      ) : !showTracks ? null : shownTracks.length ? (
+      ) : shownTracks.length ? (
         <div className="music-detail-track-list">
           {shownTracks.map((track, index) => (
             <MusicTrackRow
@@ -610,7 +628,7 @@ export function MusicDetail({
           {t("music.row.viewAll")}
         </button>
       )}
-      {detail.moreError && (
+      {showTracks && detail.moreError && (
         <p role="alert" className="text-sm text-ink-muted">
           {detail.moreError}
         </p>
@@ -636,14 +654,14 @@ export function MusicDetail({
       {showTracks && detail.trackScope === "limited" && (
         <p className="text-sm text-ink-muted">{t("music.artist.limited")}</p>
       )}
-      {detail.rowsLoading && (
+      {rowsLoading && (
         <div className="py-2">
           <MusicCardsSkeleton />
         </div>
       )}
-      {detail.rowsError && (
+      {rowsError && (
         <div className="border-t border-edge-soft py-6 text-ink-muted">
-          <p role="alert">{detail.rowsError}</p>
+          <p role="alert">{rowsError}</p>
           <button
             type="button"
             onClick={onRetry}
@@ -652,6 +670,9 @@ export function MusicDetail({
             {t("common.retry")}
           </button>
         </div>
+      )}
+      {albumsOnly && !rowsLoading && !rowsError && !detail.releaseCursor && !shownRows.length && (
+        <p className="py-8 text-ink-muted">{t("music.row.emptyRow")}</p>
       )}
       {shownRows.map((row) => (
         <MusicCatalogRow
@@ -668,7 +689,10 @@ export function MusicDetail({
           min={160}
           onOpen={(item) => onOpen(item, row.items)}
           onEndReached={
-            row.id === "artist:releases" && detail.releaseCursor && !detail.releasesLoadingMore
+            row.id === "artist:releases" &&
+            detail.releaseCursor &&
+            !detail.releasesLoadingMore &&
+            !detail.releasesMoreError
               ? onLoadMoreReleases
               : undefined
           }
@@ -688,24 +712,27 @@ export function MusicDetail({
           }
         />
       ))}
-      {(section === "all" || section === "albums") && detail.releasesMoreError && (
-        <div className="flex flex-col items-start gap-3">
-          <p role="alert" className="text-sm text-ink-muted">
-            {detail.releasesMoreError}
-          </p>
-          <button
-            type="button"
-            disabled={detail.releasesLoadingMore}
-            onClick={onLoadMoreReleases}
-            className="inline-flex w-fit items-center gap-2 rounded-md bg-elevated px-5 py-3 text-sm text-ink disabled:opacity-50"
-          >
-            {detail.releasesLoadingMore && (
-              <LoaderCircle size={17} className="animate-spin motion-reduce:animate-none" />
+      {showReleases &&
+        (detail.releasesMoreError || (detail.releaseCursor && !detail.releases?.length)) && (
+          <div className="flex flex-col items-start gap-3">
+            {detail.releasesMoreError && (
+              <p role="alert" className="text-sm text-ink-muted">
+                {detail.releasesMoreError}
+              </p>
             )}
-            {t("common.retry")}
-          </button>
-        </div>
-      )}
+            <button
+              type="button"
+              disabled={detail.releasesLoadingMore}
+              onClick={onLoadMoreReleases}
+              className="inline-flex w-fit items-center gap-2 rounded-md bg-elevated px-5 py-3 text-sm text-ink disabled:opacity-50"
+            >
+              {detail.releasesLoadingMore && (
+                <LoaderCircle size={17} className="animate-spin motion-reduce:animate-none" />
+              )}
+              {t(detail.releasesMoreError ? "common.retry" : "music.library.loadMore")}
+            </button>
+          </div>
+        )}
       {item.kind === "artist" && musicVideosAvailable && (
         <>
           {(section === "all" || section === "videos") && (
@@ -727,8 +754,8 @@ export function MusicDetail({
           )}
         </>
       )}
-      {item.kind === "artist" && <MusicArtistFilmography name={item.name} />}
-      {item.kind === "artist" && (
+      {item.kind === "artist" && section === "all" && <MusicArtistFilmography name={item.name} />}
+      {item.kind === "artist" && section === "all" && (
         <MusicArtistOverview
           artist={item}
           onOpen={(artist) => onOpen({ ...artist, kind: "artist" }, [])}

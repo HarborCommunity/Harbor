@@ -244,8 +244,17 @@ function locate(ranking: ArtistRanking, ref: MusicArtistRef): MusicArtistRef {
 
 const verifiedRefs = new Map<string, Promise<MusicArtistRef>>();
 
-export async function identityForRef(ref: MusicArtistRef): Promise<MusicArtistRef> {
-  if (ref.connectorId === "local") return ref;
+export async function identityForRef(
+  ref: MusicArtistRef & { kind?: "artist" },
+): Promise<MusicArtistRef> {
+  // A provider profile is a destination in its own right. Two uploaders can
+  // share both a name and recordings without sharing their discographies.
+  if (
+    ref.connectorId === "local" ||
+    ref.connectorId === "soundcloud" ||
+    (ref.kind === "artist" && (ref.connectorId === "spotify" || ref.connectorId === "youtube"))
+  )
+    return ref;
   const ranking = await resolveArtist(ref.name, { hint: [ref] });
   const located = locate(ranking, ref);
   const canonical = ranking.canonical;

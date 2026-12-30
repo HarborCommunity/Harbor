@@ -42,7 +42,12 @@ async fn request(url: &str, params: &[(&str, String)], id: &str) -> Result<Value
         .query(&[("client_id", id)])
         .send()
         .await
-        .map_err(|error| ApiError::Message(format!("SoundCloud request failed: {error}")))?;
+        .map_err(|error| {
+            ApiError::Message(format!(
+                "SoundCloud request failed: {}",
+                error.without_url()
+            ))
+        })?;
     let status = response.status();
     if status.as_u16() == 401 || status.as_u16() == 403 {
         return Err(ApiError::Unauthorized);

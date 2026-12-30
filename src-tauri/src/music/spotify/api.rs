@@ -375,9 +375,11 @@ pub async fn album_tracks(
     token: &str,
     album: &str,
     limit: usize,
+    offset: usize,
     market: &str,
 ) -> Result<Value, ApiError> {
     let mut query = page(limit);
+    query.push(("offset", offset.to_string()));
     query.push(("market", market.to_string()));
     get(http, token, &format!("/albums/{album}/tracks"), &query).await
 }
