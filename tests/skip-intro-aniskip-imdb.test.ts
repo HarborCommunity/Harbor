@@ -20,17 +20,13 @@ test("the eligibility gate already accepts tt and tmdb series", () => {
 });
 
 test("AniSkip is no longer keyed off the raw kitsu id alone", () => {
-  assert.match(source, /aniSkipKitsuId = kitsuId \?\? mapped\?\.kitsuId/);
-  assert.match(source, /kitsuToMal\(aniSkipKitsuId\)/, "the lookup must use the resolved entry");
-  assert.match(
-    source,
-    /fetchAniSkipSegments\(malId, aniSkipEpisode, durationSec\)/,
-    "AniSkip counts episodes within the entry, not the IMDb season",
-  );
+  assert.match(source, /setMapped\(identity\.streamId\)/, "AniSkip counts within the entry");
+  assert.match(source, /aniSkipEntry = isOwnEnough \? ownEntry : mapped/);
+  assert.match(source, /fetchAnimeAniSkipSegments\(aniSkipEntry, /);
 });
 
 test("prefetch warms the same mapping the player will use", () => {
   const prefetch = source.slice(source.indexOf("export function prefetchSegments"));
   assert.match(prefetch, /animeIdentityEligible\(meta\.id, episode\)/);
-  assert.match(prefetch, /identity\.number/, "prefetch must request the entry-relative episode");
+  assert.match(prefetch, /warm\(identity\.streamId\)/, "with the number in the entry");
 });

@@ -4,9 +4,13 @@ import type { Chapter } from "../player/bridge";
 import type { PlayEpisode, PlayerStreamRef } from "../view";
 import { animeIdentityEligible, resolveAnimeIdentity } from "../streams/anime-identity";
 import { fetchAdSegments } from "./adcorpus";
-import { animeEntryOf, fetchAnimeIntroDbSegments } from "./anime-entry";
+import {
+  animeEntryOf,
+  fetchAnimeAniSkipSegments,
+  fetchAnimeIntroDbSegments,
+  isAniSkipEntry,
+} from "./anime-entry";
 import { fingerprint } from "./fingerprint";
-import { fetchAniSkipSegments, kitsuToMal } from "./aniskip";
 import { chaptersToSegments } from "./chapters";
 import { dropOutvoted, dropSelfContradicting } from "./consensus";
 import { fetchIntroDbAppSegments } from "./introdb-app";
@@ -27,12 +31,6 @@ export {
 
 const MIN_OUTRO_START_FRACTION = 0.5;
 const MAX_SEGMENT_SEC = 360;
-
-function parseKitsuId(id: string): number | null {
-  if (!id.startsWith("kitsu:")) return null;
-  const n = parseInt(id.slice("kitsu:".length).split(":")[0], 10);
-  return Number.isFinite(n) ? n : null;
-}
 
 export function mergeSegments(sourcesInPriority: SkipSegment[][]): SkipSegment[] {
   const merged: SkipSegment[] = [];
@@ -84,9 +82,9 @@ export function useSkipSegments(
   const { settings } = useSettings();
   const theIntroDbKey = readTheIntroDbKey(settings);
   const resolvedExternalId = useMemo(() => resolveAnimeToExternalId(meta.id), [meta.id]);
-  const kitsuId = parseKitsuId(meta.id);
-  const epNum = episode?.episode;
-  // AniSkip answers to MAL ids, which only a kitsu entry reaches. A tt-opened anime already
+  const ownEntry = animeEntryOf(meta, episode);
+  const isOwnEnough = isAniSkipEntry(ownEntry);
+  // AniSkip answers to MAL ids, which only an anime entry reaches. A tt-opened anime already
   // resolves to its entry through AniZip when streams are requested, so reuse that answer
   // rather than leaving every IMDb-opened anime without skip times.
   const coords = useMemo(
@@ -99,24 +97,22 @@ export function useSkipSegments(
     [episode?.season, episode?.episode, episode?.imdbSeason, episode?.imdbEpisode],
   );
   const episodeImdbId = episode?.imdbId ?? null;
-  const [mapped, setMapped] = useState<{ kitsuId: number; number: number } | null>(null);
+  const [mapped, setMapped] = useState<string | null>(null);
   useEffect(() => {
     setMapped(null);
-    if (kitsuId != null || !animeIdentityEligible(meta.id, episode)) return;
+    if (isOwnEnough || !animeIdentityEligible(meta.id, episode)) return;
     let cancelled = false;
     resolveAnimeIdentity(meta.id, episodeImdbId, coords)
       .then((identity) => {
-        if (!cancelled && identity)
-          setMapped({ kitsuId: identity.kitsuId, number: identity.number });
+        if (!cancelled && identity) setMapped(identity.streamId);
       })
       .catch(() => {});
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [meta.id, kitsuId, episodeImdbId, coords]);
-  const aniSkipKitsuId = kitsuId ?? mapped?.kitsuId ?? null;
-  const aniSkipEpisode = kitsuId != null ? epNum : mapped?.number;
+  }, [meta.id, isOwnEnough, episodeImdbId, coords]);
+  const aniSkipEntry = isOwnEnough ? ownEntry : mapped;
   const introSeason = episode?.imdbSeason ?? episode?.season;
   const introEpisode = episode?.imdbEpisode ?? episode?.episode;
   const introDbId =
@@ -126,7 +122,7 @@ export function useSkipSegments(
         ? episode.imdbId
         : resolvedExternalId || meta.id;
   const hasIntroDbId = introDbId.startsWith("tmdb:") || introDbId.startsWith("tt");
-  const animeEntry = hasIntroDbId ? null : animeEntryOf(meta, episode);
+  const animeEntry = hasIntroDbId ? null : (ownEntry ?? mapped);
   const skipImdbId = meta.id.startsWith("tt")
     ? meta.id
     : episode?.imdbId && episode.imdbId.startsWith("tt")
@@ -141,19 +137,17 @@ export function useSkipSegments(
 
   useEffect(() => {
     setAniSkip([]);
-    if (aniSkipKitsuId == null || aniSkipEpisode == null || durationSec <= 0) return;
+    if (!aniSkipEntry || durationSec <= 0) return;
     let cancelled = false;
-    (async () => {
-      const malId = await kitsuToMal(aniSkipKitsuId);
-      if (cancelled || malId == null) return;
-      const segs = await fetchAniSkipSegments(malId, aniSkipEpisode, durationSec);
-      if (cancelled) return;
-      setAniSkip(segs);
-    })().catch(() => {});
+    fetchAnimeAniSkipSegments(aniSkipEntry, { durationSec, isOver: () => cancelled })
+      .then((segs) => {
+        if (!cancelled) setAniSkip(segs);
+      })
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, [aniSkipKitsuId, aniSkipEpisode, durationSec]);
+  }, [aniSkipEntry, durationSec]);
 
   useEffect(() => {
     setIntroDb([]);
@@ -165,7 +159,7 @@ export function useSkipSegments(
         ? { season: introSeason, episode: introEpisode }
         : undefined;
     const found = animeEntry
-      ? fetchAnimeIntroDbSegments(animeEntry, durationSec)
+      ? fetchAnimeIntroDbSegments(animeEntry, { durationSec, isOver: () => cancelled })
       : fetchIntroDbSegments(introDbId, ep, durationSec);
     found
       .then((segs) => {
@@ -269,24 +263,13 @@ export function activeSegment(segments: SkipSegment[], positionSec: number): Ski
 }
 
 export function prefetchSegments(meta: Meta, episode?: PlayEpisode): void {
-  const kitsuId = parseKitsuId(meta.id);
-  const epNum = episode?.episode;
-
-  if (kitsuId != null && epNum != null) {
-    kitsuToMal(kitsuId)
-      .then((malId) => {
-        if (malId != null) return fetchAniSkipSegments(malId, epNum, 0);
-      })
-      .catch(() => {});
+  const ownEntry = animeEntryOf(meta, episode);
+  const warm = (entry: string) => fetchAnimeAniSkipSegments(entry, { durationSec: 0 });
+  if (isAniSkipEntry(ownEntry)) {
+    warm(ownEntry).catch(() => {});
   } else if (animeIdentityEligible(meta.id, episode)) {
     resolveAnimeIdentity(meta.id, episode?.imdbId ?? null, episode)
-      .then((identity) =>
-        identity
-          ? kitsuToMal(identity.kitsuId).then((malId) =>
-              malId == null ? undefined : fetchAniSkipSegments(malId, identity.number, 0),
-            )
-          : undefined,
-      )
+      .then((identity) => (identity ? warm(identity.streamId) : undefined))
       .catch(() => {});
   }
 
@@ -314,8 +297,5 @@ export function prefetchSegments(meta: Meta, episode?: PlayEpisode): void {
           ? resolvedExternalId
           : null;
     if (tt && ep) fetchIntroDbAppSegments(tt, ep).catch(() => {});
-  } else {
-    const animeEntry = animeEntryOf(meta, episode);
-    if (animeEntry) fetchAnimeIntroDbSegments(animeEntry, 0).catch(() => {});
   }
 }

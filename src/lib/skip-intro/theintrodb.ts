@@ -43,6 +43,8 @@ export function setTheIntroDbApiKey(key: string): void {
   coolingUntil = 0;
 }
 
+const ANIME_QUERY = /^(mal|anilist|anidb)_id=/;
+
 type MediaId = { tmdb?: string; imdb?: string; anime?: [site: string, id: string] };
 
 function pickId(metaId: string): MediaId | null {
@@ -82,8 +84,8 @@ async function fetchRaw(cacheKey: string): Promise<RawResponse | null> {
       key ? { headers: { Authorization: `Bearer ${key}` } } : undefined,
     );
     if (!res.ok) {
-      // A 400 is about this title alone, such as an episode number its anime entry does not have.
-      if (res.status === 404 || res.status === 400) {
+      // For an anime id a 400 is about this title alone, such as an episode number it does not have.
+      if (res.status === 404 || (res.status === 400 && ANIME_QUERY.test(cacheKey))) {
         if (gen === epoch) cache.set(cacheKey, null);
       } else {
         if (gen === epoch) coolingUntil = Date.now() + failureCooldownMs(res.status);
