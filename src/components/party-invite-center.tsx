@@ -5,7 +5,6 @@ import { useT } from "@/lib/i18n";
 import {
   acceptInvite,
   declineInvite,
-  refreshPartyInvites,
   startPartyInvitePolling,
   subscribePartyInvitesOpen,
   usePartyInvites,
@@ -99,18 +98,17 @@ export function PartyInviteCenter() {
 
   useEffect(() => subscribePartyInvitesOpen(() => setOpen(true)), []);
 
-  // One poller for the whole app. It is the only thing that discovers an invitation
-  // arriving while nothing else is open, and it stops with the component.
-  useEffect(() => startPartyInvitePolling(), []);
-
   useEffect(() => {
     if (!open) return;
-    void refreshPartyInvites();
+    const stopPolling = startPartyInvitePolling();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      stopPolling();
+      window.removeEventListener("keydown", onKey);
+    };
   }, [open]);
 
   if (!open) return null;
