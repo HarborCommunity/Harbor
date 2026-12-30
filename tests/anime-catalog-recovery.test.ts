@@ -19,12 +19,16 @@ test("an obsolete search releases the catalog queue without affecting the latest
   const started = new Promise<void>((resolve) => {
     markStarted = resolve;
   });
-  const calls: string[] = [];
+  let time = 0;
+  const calls: [string, number][] = [];
   const client = createAnimeCatalogClient({
-    intervalMs: 0,
+    now: () => time,
+    sleep: async (ms) => {
+      time += ms;
+    },
     fetch: async (url, init) => {
       const query = new URL(String(url)).searchParams.get("q") ?? "";
-      calls.push(query);
+      calls.push([query, time]);
       if (query === "old") {
         markStarted();
         await new Promise((_, reject) =>
@@ -41,13 +45,36 @@ test("an obsolete search releases the catalog queue without affecting the latest
     client("/anime?q=queued", old.signal),
   ]);
   await started;
+  time = 300;
   old.abort();
   assert.deepEqual(await client("/anime?q=latest"), { data: [{ mal_id: 1 }] });
   assert.deepEqual(
     (await stale).map(({ status }) => status),
     ["rejected", "rejected"],
   );
-  assert.deepEqual(calls, ["old", "latest"]);
+  assert.deepEqual(calls, [
+    ["old", 0],
+    ["latest", 550],
+  ]);
+});
+
+test("catalog spaces starts and waits for responses longer than the interval", async () => {
+  let time = 0;
+  const starts: number[] = [];
+  const client = createAnimeCatalogClient({
+    now: () => time,
+    sleep: async (ms) => {
+      time += ms;
+    },
+    fetch: async () => {
+      starts.push(time);
+      await Promise.resolve();
+      time += starts.length === 2 ? 850 : 300;
+      return json([]);
+    },
+  });
+  await Promise.all([client("/top/anime"), client("/seasons/now"), client("/anime")]);
+  assert.deepEqual(starts, [0, 550, 1400]);
 });
 
 test("catalog shares concurrent requests and never sends account credentials", async () => {
@@ -96,6 +123,7 @@ test("429 uses fallback immediately, honors Retry-After, then returns to primary
     },
     fetch: async (url) => {
       starts.push([new URL(String(url)).host, time]);
+      time += 300;
       return ++calls === 1
         ? new Response("busy", { status: 429, headers: { "retry-after": "2" } })
         : json([]);
@@ -104,12 +132,14 @@ test("429 uses fallback immediately, honors Retry-After, then returns to primary
   await Promise.all([client("/top/anime"), client("/seasons/now")]);
   assert.deepEqual(starts, [
     ["api.tenrai.org", 0],
-    ["jikanfortheweebs.midnightignite.me", 0],
-    ["jikanfortheweebs.midnightignite.me", 1100],
+    ["jikanfortheweebs.midnightignite.me", 300],
+    ["jikanfortheweebs.midnightignite.me", 1400],
   ]);
-  time = 2000;
+  time = 2299;
+  await client("/anime");
+  assert.deepEqual(starts.at(-1), ["jikanfortheweebs.midnightignite.me", 2500]);
   await client("/top/anime");
-  assert.deepEqual(starts.at(-1), ["api.tenrai.org", 2000]);
+  assert.deepEqual(starts.at(-1), ["api.tenrai.org", 2800]);
   assert.equal(catalogRetryDelay("Thu, 01 Jan 1970 00:00:05 GMT", 1000), 4000);
   assert.equal(catalogRetryDelay("invalid", 0), 2000);
 });
@@ -181,14 +211,18 @@ test("both providers failing rejects promptly and recovers after cooldown", asyn
     },
     fetch: async () => {
       calls++;
-      if (failed) throw new Error("offline");
+      if (failed) {
+        time += 300;
+        throw new Error("offline");
+      }
       return json([]);
     },
   });
   await assert.rejects(client("/top/anime"), /offline/);
+  time = 60299;
   await assert.rejects(client("/seasons/now"), /offline/);
   assert.equal(calls, 2);
-  time = 60000;
+  time = 60300;
   failed = false;
   assert.deepEqual(await client("/top/anime"), { data: [] });
   assert.equal(calls, 3);

@@ -70,6 +70,7 @@ export function createAnimeCatalogClient(
         let retry = cooldown;
         let limited = false;
         try {
+          provider.nextStart = now() + provider.interval;
           const response = await provider.fetch(`${provider.base}${path}`, {
             signal: signal ? AbortSignal.any([controller.signal, signal]) : controller.signal,
             credentials: "omit",
@@ -113,7 +114,6 @@ export function createAnimeCatalogClient(
           provider.limited = limited;
         } finally {
           clearTimeout(timer);
-          provider.nextStart = now() + provider.interval;
         }
       }
       throw lastError;
