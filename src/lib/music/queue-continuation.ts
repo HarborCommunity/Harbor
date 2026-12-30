@@ -18,11 +18,14 @@ export type ContinuationDependencies = {
 };
 
 const dependencies: ContinuationDependencies = {
-  playlist: async (id) => {
-    const { listMusicPlaylists } = await import("./library");
-    const playlist = (await listMusicPlaylists()).find((entry) => entry.id === id);
-    if (!playlist) throw new Error("Playlist unavailable");
-    return playlist.tracks;
+  playlist: async (playlistId) => {
+    const { readMusicLibrary } = await import("./whose-library");
+    try {
+      return await readMusicLibrary<MusicTrack[]>("music_playlist_tracks", { playlistId });
+    } catch (error) {
+      if (error === "Music playlist was not found") throw new Error("Playlist unavailable");
+      throw error;
+    }
   },
   catalog: async (item) => {
     const api = await import("./catalog");

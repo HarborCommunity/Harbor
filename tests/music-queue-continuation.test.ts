@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import "./_localstorage-stub.ts";
 import {
   freshContinuationTracks,
   loadMusicContinuation,
@@ -7,6 +8,7 @@ import {
   type ContinuationDependencies,
 } from "../src/lib/music/queue-continuation";
 import type { MusicTrack } from "../src/lib/music/types";
+import { openMusicLibrary } from "../src/lib/music/whose-library";
 
 const track = (id: string, title = id, connectorId = "spotify"): MusicTrack => ({
   id,
@@ -36,6 +38,64 @@ const api: ContinuationDependencies = {
   },
 };
 const base = { mode: "context" as const, origin: null, current: seed, queue: [seed], history: [] };
+
+test("local continuation reads only the requested playlist and rejects stale replies", async (t) => {
+  const origin = { kind: "playlist" as const, id: "linked-local", name: "Mix" };
+  const load = (current = seed) => loadMusicContinuation({ ...base, current, origin });
+  const native = Object.getOwnPropertyDescriptor(window, "__TAURI_INTERNALS__");
+  const key = "harbor.profiles.v1";
+  const previous = localStorage.getItem(key);
+  t.after(() => {
+    if (native) Object.defineProperty(window, "__TAURI_INTERNALS__", native);
+    else Reflect.deleteProperty(window, "__TAURI_INTERNALS__");
+    if (previous === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, previous);
+  });
+  const choose = (activeId: string) =>
+    localStorage.setItem(
+      key,
+      JSON.stringify({ activeId, profiles: [{ id: "a", isPrimary: true }, { id: "b" }] }),
+    );
+  choose("a");
+  await openMusicLibrary(null, Promise.resolve());
+  let reads = 0;
+  let reply: () => MusicTrack[] = () => [];
+  Object.defineProperty(window, "__TAURI_INTERNALS__", {
+    configurable: true,
+    writable: true,
+    value: {
+      invoke: async (command: string, args: unknown) => {
+        assert.equal(command, "music_playlist_tracks");
+        assert.deepEqual(args, { playlistId: origin.id });
+        reads++;
+        return reply();
+      },
+    },
+  });
+  assert.deepEqual(await load(), { tracks: [], origin, exhausted: true });
+  reply = () => {
+    throw "Music playlist was not found";
+  };
+  await assert.rejects(load(), /Playlist unavailable/);
+  const busy = new Error("database busy");
+  reply = () => {
+    throw busy;
+  };
+  await assert.rejects(load(), (error) => error === busy);
+  const video = { ...track("clip"), mediaKind: "video" as const };
+  const first = track("z");
+  const last = track("a");
+  reply = () => [seed, first, video, first, track("other", "z", "deezer"), last];
+  assert.deepEqual(await load(), { tracks: [first, last], origin, exhausted: false });
+  assert.deepEqual((await load({ ...seed, mediaKind: "video" })).tracks, [first, video, last]);
+  reply = () => {
+    choose("b");
+    return [first];
+  };
+  await assert.rejects(load(), { name: "AnotherListener" });
+  await assert.rejects(load(), { name: "AnotherListener" });
+  assert.equal(reads, 6, "the new listener must not query the previous library");
+});
 
 test("Spotify continuation follows its cursor even when audio is playing from YouTube", async () => {
   const calls: unknown[] = [];

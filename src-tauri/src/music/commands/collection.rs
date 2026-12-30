@@ -124,6 +124,14 @@ pub fn music_list_playlists(
 }
 
 #[tauri::command]
+pub fn music_playlist_tracks(
+    state: tauri::State<'_, MusicState>,
+    playlist_id: String,
+) -> Result<Vec<MusicTrack>, String> {
+    library::tracks_for_playlist(&state.db, &playlist_id)
+}
+
+#[tauri::command]
 pub fn music_create_playlist(
     state: tauri::State<'_, MusicState>,
     name: String,
