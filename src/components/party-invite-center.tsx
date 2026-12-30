@@ -158,7 +158,7 @@ export function PartyInviteCenter() {
         <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-4 pb-4">
           {error && <p className="text-[12px] text-ink-muted">{error}</p>}
           {actionError && <p className="text-[12px] text-ink-muted">{actionError}</p>}
-          {!pending.length && !loading && (
+          {!pending.length && !loading && !error && (
             <p className="py-6 text-center text-[12.5px] text-ink-muted">
               {t("No pending invitations.")}
             </p>

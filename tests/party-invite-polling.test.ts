@@ -5,7 +5,7 @@ import { flushPromises, hookHarness } from "./helpers/hook-harness.ts";
 import { loadSource } from "./helpers/load-source.ts";
 
 function panel(t: TestContext, reply?: () => Promise<unknown>) {
-  t.mock.timers.enable({ apis: ["setInterval"] });
+  t.mock.timers.enable({ apis: ["setInterval", "Date"] });
   const doc = Object.assign(new EventTarget(), { hidden: false, body: {} });
   Object.defineProperty(globalThis, "document", { configurable: true, value: doc });
   const window = new EventTarget();
@@ -172,4 +172,42 @@ test("account changes refresh an active panel and signed-out ticks send nothing"
   await p.hour();
   p.login("anna");
   assert.deepEqual(p.requests, ["ben", "anna"]);
+});
+
+test("reopening keeps valid invitations through a failed refresh and clears them on account change", async (t) => {
+  const invite = (id: string, ms: number) => ({
+    id,
+    expiresAt: new Date(Date.now() + ms).toISOString(),
+  });
+  const valid = invite("valid", 90_000);
+  const retry = Promise.withResolvers<unknown>();
+  const p = panel(t, async () =>
+    p.requests.length === 1
+      ? {
+          pending: [valid, invite("closed", 1000), invite("loading", 3000)],
+          recent: [{ id: "past" }],
+        }
+      : retry.promise,
+  );
+  p.open();
+  await flushPromises();
+  p.close();
+  t.mock.timers.tick(2000);
+  p.open();
+  assert.equal(p.state().loading, true);
+  assert.deepEqual(
+    p.state().pending.map((i) => i.id),
+    ["valid", "loading"],
+  );
+  t.mock.timers.tick(2000);
+  retry.reject(new Error("offline"));
+  await flushPromises();
+  assert.equal(p.state().error, "offline");
+  assert.deepEqual(p.state().pending, [valid]);
+  p.away(true);
+  assert.deepEqual(p.state().pending, [valid]);
+  assert.deepEqual(p.state().recent, [{ id: "past" }]);
+  p.login("ben");
+  assert.deepEqual(p.state().pending, []);
+  assert.deepEqual(p.state().recent, []);
 });

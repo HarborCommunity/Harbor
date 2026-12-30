@@ -57,19 +57,24 @@ export function usePartyInvites(): PartyInviteState {
   return useSyncExternalStore(subscribePartyInvites, getPartyInviteState, getPartyInviteState);
 }
 
+function unexpired(invites: PartyInvite[]): PartyInvite[] {
+  const now = Date.now();
+  return invites.filter((invite) => !invite.expired && !(Date.parse(invite.expiresAt) <= now));
+}
+
 export function refreshPartyInvites(): Promise<void> {
   if (!currentAuthor()) {
     setState({ authed: false, pending: [], recent: [], loading: false });
     return Promise.resolve();
   }
   if (inFlight) return inFlight;
-  setState({ authed: true, loading: true });
+  setState({ authed: true, pending: unexpired(state.pending), loading: true });
   // What comes late for the account before is left out.
   const task: Promise<void> = listPartyInvites()
     .then((data: PartyInviteList) => {
       if (inFlight !== task) return;
       setState({
-        pending: data.pending ?? [],
+        pending: unexpired(data.pending ?? []),
         recent: data.recent ?? [],
         loading: false,
         error: null,
@@ -79,6 +84,7 @@ export function refreshPartyInvites(): Promise<void> {
       if (inFlight !== task) return;
       setState({
         loading: false,
+        pending: unexpired(state.pending),
         error: err instanceof Error ? err.message : "Could not load invitations.",
       });
     })
@@ -136,7 +142,7 @@ export function startPartyInvitePolling(): () => void {
     timer = undefined;
     // A suspended request must neither block a fresh list nor restore expired invitations.
     inFlight = null;
-    setState({ pending: [], recent: [], loading: false, error: null });
+    setState({ pending: unexpired(state.pending), loading: false });
   };
   const syncVisibility = () => {
     if (!isPageVisible()) return pause();
