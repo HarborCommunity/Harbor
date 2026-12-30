@@ -50,15 +50,17 @@ export function NoSourcesState({
 }) {
   const t = useT();
   const isWeb = typeof window !== "undefined" && !("__TAURI_INTERNALS__" in window);
-  const tip = isAnime
-    ? t(
-        "Anime sources are usually richer through a stream addon with an anime config. Make sure one is installed.",
-      )
-    : isWeb
+  // Who may not open the addons is not told to install one.
+  const tip =
+    isAnime && onBrowseAddons
       ? t(
-          "On the web, Harbor can only reach addons that allow browser access. For unreleased titles, no source typically exists yet.",
+          "Anime sources are usually richer through a stream addon with an anime config. Make sure one is installed.",
         )
-      : t("Older or foreign titles often need another stream addon to find anything.");
+      : isWeb
+        ? t(
+            "On the web, Harbor can only reach addons that allow browser access. For unreleased titles, no source typically exists yet.",
+          )
+        : t("Older or foreign titles often need another stream addon to find anything.");
   return (
     <div className="rounded-3xl border border-edge-soft/70 bg-canvas/80 px-9 py-11">
       <div className="flex flex-col items-center gap-5 text-center">

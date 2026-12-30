@@ -22,12 +22,13 @@ export function detectAddonFamily(addon: Pick<Addon, "manifest" | "transportUrl"
   return "other";
 }
 
-/** An addon in the log, which goes into support bundles: its place and kind, as a name can be private. */
-export function addonLogLabel(
-  addon: Pick<Addon, "manifest" | "transportUrl">,
-  index: number,
-): string {
-  return `#${index + 1} ${detectAddonFamily(addon)}`;
+const logNumbers = new Map<string, number>();
+
+/** An addon in the log, which goes into support bundles: a number of its own and its kind, as a name can be private. */
+export function addonLogLabel(addon: Pick<Addon, "manifest" | "transportUrl">): string {
+  const number = logNumbers.get(addon.transportUrl) ?? logNumbers.size + 1;
+  logNumbers.set(addon.transportUrl, number);
+  return `#${number} ${detectAddonFamily(addon)}`;
 }
 
 export function isAddonRanked(addon: Pick<Addon, "manifest" | "transportUrl">): boolean {

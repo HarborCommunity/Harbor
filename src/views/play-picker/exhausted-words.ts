@@ -1,5 +1,8 @@
 import type { Meta } from "@/lib/cinemeta";
+import { parseKitsuId } from "@/lib/providers/kitsu";
+import { splitFranchiseDisplaySeason } from "@/lib/streams/anime-identity-core";
 import type { PipelineResult } from "@/lib/streams/pipeline";
+import type { PlayEpisode } from "@/lib/view";
 import type { useAddons } from "./use-addons";
 
 type Translate = (key: string, vars?: Record<string, string | number>) => string;
@@ -20,6 +23,25 @@ export type SearchOutcome = {
   noStreamAddon: boolean;
   inCinemas: boolean;
 };
+
+/** The title as the help names it, an episode with its number. */
+export function namedTitle(
+  title: string,
+  meta: Meta,
+  episode?: PlayEpisode,
+  absoluteEpisode?: number | null,
+): string {
+  if (!episode) return title;
+  if (absoluteEpisode != null) return `${title} E${absoluteEpisode}`;
+  const partSeason =
+    splitFranchiseDisplaySeason(parseKitsuId(episode.kitsuStreamId ?? "")) ??
+    splitFranchiseDisplaySeason(parseKitsuId(meta.id));
+  const [season, number] =
+    partSeason != null
+      ? [partSeason, episode.episode]
+      : [episode.imdbSeason ?? episode.season, episode.imdbEpisode ?? episode.episode];
+  return `${title} S${season}E${String(number).padStart(2, "0")}`;
+}
 
 /** Whether a film that is just out only came as what the filters throw away. */
 export function onlyInCinemas(
@@ -95,7 +117,12 @@ export function exhaustedWords(
     noStreamAddon,
     inCinemas,
   }: SearchOutcome & { title: string },
-): { headline: string; words: string; reasons: string[]; helps: "addons" | "again" | null } {
+): {
+  headline: string;
+  words: string;
+  reasons: string[];
+  helps: "addons" | "again" | "wider" | null;
+} {
   const plain = { reasons: [], helps: null };
   const noKey = t("No debrid key is set up.");
   if (tried > 0) {
@@ -126,6 +153,7 @@ export function exhaustedWords(
   if (inCinemas) {
     return {
       ...plain,
+      helps: "wider",
       headline: t("Not out yet"),
       words: t(
         "No clean release has surfaced yet. This may be too new. Harbor's filters dropped everything that came back as wrong-movie noise.",
@@ -135,6 +163,7 @@ export function exhaustedWords(
   if (rawCount > 0) {
     return {
       ...plain,
+      helps: "wider",
       headline: t("The filters dropped everything"),
       words: t(
         "Harbor blocks suspicious files and mismatched releases by default. For older shows and unusual titles this is sometimes too tight.",

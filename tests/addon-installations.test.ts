@@ -30,6 +30,7 @@ async function catalog(
   adultsAllowed = false,
   late?: Addon[],
   leavesAtOnce = false,
+  inNuvio = false,
 ) {
   const page = new EventTarget();
   const recorded: string[] = [];
@@ -79,7 +80,7 @@ async function catalog(
     },
     "@/lib/nuvio/nuvio-client": {
       isNuvioSignedIn: () => false,
-      isNuvioProviderActive: () => false,
+      isNuvioProviderActive: () => inNuvio,
     },
     "@/lib/nuvio/nuvio-sync": { fetchNuvioAddons: async () => [] },
   };
@@ -133,6 +134,12 @@ test("same manifest with different configurations remains individually removable
     [one.transportUrl, two.transportUrl],
   );
   assert.equal(result.installedAddons[0].source, "stremio-user");
+});
+
+test("a Stremio account that is not looked at is not noted as an empty one", async () => {
+  const here = addon("https://here.invalid/manifest.json", "here");
+  const { recorded } = await catalog([], [here], false, undefined, false, true);
+  assert.deepEqual(recorded, []);
 });
 
 test("the account's add-ons join the installed ones when they come late", async () => {

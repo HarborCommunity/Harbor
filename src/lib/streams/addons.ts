@@ -175,7 +175,7 @@ export async function fetchAddonStreams(
     const addon = addons[i];
     if (adultContentHidden() && !isPluginAddon(addon) && isAdultInstallation(addon)) continue;
     const priority = ranks ? ranks(i, addon) : i;
-    const label = addonLogLabel(addon, i);
+    const label = addonLogLabel(addon);
     if (isPluginAddon(addon)) {
       if (pinnedPlugin && addon.transportUrl !== pinnedPlugin) {
         skipped.push(`${label}(other-plugin)`);
@@ -249,7 +249,7 @@ export async function fetchAddonStreams(
             : [];
         const name =
           ids.length > 1 ? `${addon.manifest.name}[${idScheme(id)}]` : addon.manifest.name;
-        const asked = ids.length > 1 ? `${label}[${idScheme(id)}]` : label;
+        const asked = ids.length > 1 ? `${label}[${idSchemeInLog(id)}]` : label;
         namedTasks.push({
           addonId: addon.manifest.id,
           label: asked,
@@ -269,7 +269,7 @@ export async function fetchAddonStreams(
                 if (retry.failure) result = retry;
                 if (retry.streams.length > 0) {
                   console.info(
-                    `[addons] ${asked}: ${idScheme(id)} returned empty, ${idScheme(alternate)} matched`,
+                    `[addons] ${asked}: ${idSchemeInLog(id)} returned empty, ${idSchemeInLog(alternate)} matched`,
                   );
                   result = retry;
                   break;
@@ -300,7 +300,7 @@ export async function fetchAddonStreams(
     const { id, types } = anyType;
     namedTasks.push({
       addonId: addon.manifest.id,
-      label: `${label}[${idScheme(id)}]`,
+      label: `${label}[${idSchemeInLog(id)}]`,
       p: fetchOne(addon, types[0], id, signal, timeoutMs, types.slice(1), prefetch).then((r) => {
         if (r.failure && !signal.aborted)
           noteFailure(addon.manifest.id, `${addon.manifest.name}[${idScheme(id)}]`, r.failure);
@@ -404,6 +404,11 @@ const SPECIALS_SCOPED_TT_RX = /^tt\d+:0:\d+$/;
 
 function hasStandardIdScheme(id: string): boolean {
   return STANDARD_ID_SCHEMES.some((p) => id.startsWith(p));
+}
+
+/** An id that only one addon uses can name that addon, or what is watched. */
+function idSchemeInLog(id: string): string {
+  return hasStandardIdScheme(id) ? idScheme(id) : "own id";
 }
 
 function sortedIds(ids: string[], preferredAnimeImdbId?: string): string[] {
@@ -595,11 +600,11 @@ async function fetchOneUncached(
       return { streams };
     } catch (e) {
       if (timedOut) {
-        dwarn(`[addons] ${detectAddonFamily(addon)} timed out after ${limit}ms — dropped`);
+        dwarn(`[addons] ${addonLogLabel(addon)} timed out after ${limit}ms — dropped`);
         return { failure: "timeout" };
       }
       if (!signal.aborted) {
-        dwarn(`[addons] ${detectAddonFamily(addon)} failed: ${failureCodeFor(e)}`);
+        dwarn(`[addons] ${addonLogLabel(addon)} failed: ${failureCodeFor(e)}`);
       }
       return { failure: failureCodeFor(e) };
     } finally {
@@ -607,7 +612,7 @@ async function fetchOneUncached(
       signal.removeEventListener("abort", onParentAbort);
       const elapsed = Math.round(performance.now() - startedAt);
       if (elapsed > 2500 && !timedOut) {
-        dlog(`[addons] ${detectAddonFamily(addon)} took ${elapsed}ms`);
+        dlog(`[addons] ${addonLogLabel(addon)} took ${elapsed}ms`);
       }
     }
   };
@@ -625,7 +630,7 @@ async function fetchOneUncached(
   return { streams: [], failure };
 }
 
-function failureCodeFor(e: unknown): AddonFailureCode {
+export function failureCodeFor(e: unknown): AddonFailureCode {
   const message = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
   if (/blocked internal target/i.test(message)) return "blocked";
   if (/TimeoutError|timed? ?out|deadline/i.test(message)) return "timeout";

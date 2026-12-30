@@ -53,7 +53,15 @@ const markOf = (url: string) => fingerprint(normalizeAddonUrl(url));
 
 /** An addon that could not be read has its address for an id. */
 function noteOf(url: string | undefined, id: string | undefined): AddonNote {
-  return { url: url ? markOf(url) : "", id: id?.includes("://") ? undefined : id };
+  const isAddress = id === url || id?.includes("://");
+  return { url: url ? markOf(url) : "", id: isAddress ? undefined : id };
+}
+
+const textOf = (value: unknown) => (typeof value === "string" ? value : undefined);
+
+/** An account can hold odd entries: what is no text in them is not noted. */
+function notesOf(addons: Array<{ transportUrl: string; manifest?: { id?: string } }>): AddonNote[] {
+  return addons.map((a) => noteOf(textOf(a?.transportUrl), textOf(a?.manifest?.id)));
 }
 
 function saveOriginsToStorage(): void {
@@ -119,11 +127,11 @@ export function recordStremioAddons(
   addons: Array<{ transportUrl: string; manifest?: { id?: string } }>,
   owner?: string,
 ): void {
+  const list = notesOf(addons);
   try {
     if (owner) localStorage.setItem(STORAGE_KEY_STREMIO_OWNER, fingerprint(owner));
     else localStorage.removeItem(STORAGE_KEY_STREMIO_OWNER);
   } catch {}
-  const list: AddonNote[] = addons.map((a) => noteOf(a.transportUrl, a.manifest?.id));
   writeDescriptorList(STORAGE_KEY_STREMIO, list);
   const nuvioList = readDescriptorList(STORAGE_KEY_NUVIO);
   recomputeOrigins(list, nuvioList);
@@ -138,7 +146,7 @@ export function forgetStremioAddons(owner: string): void {
 export function recordNuvioAddons(
   addons: Array<{ transportUrl: string; manifest?: { id?: string } }>,
 ): void {
-  const list: AddonNote[] = addons.map((a) => noteOf(a.transportUrl, a.manifest?.id));
+  const list = notesOf(addons);
   writeDescriptorList(STORAGE_KEY_NUVIO, list);
   const stremioList = readDescriptorList(STORAGE_KEY_STREMIO);
   recomputeOrigins(stremioList, list);
@@ -171,10 +179,11 @@ export function resolveAddonOrigin(identifier?: string | null): AddonOriginTag {
 // Notes of an older version hold the addresses themselves.
 const olderNotes = [STORAGE_KEY_STREMIO, STORAGE_KEY_NUVIO].filter((key) => {
   const noted = readDescriptorList(key) as { url?: unknown; id?: unknown }[];
-  const text = (value: unknown) => (typeof value === "string" ? value : undefined);
-  if (noted.every((addon) => FINGERPRINT.test(text(addon.url) ?? "none"))) return false;
-  const without = noted.map((addon) => noteOf(text(addon.url), text(addon.id)));
+  if (noted.every((addon) => FINGERPRINT.test(textOf(addon.url) ?? "none"))) return false;
+  const without = noted.map((addon) => noteOf(textOf(addon.url), textOf(addon.id)));
   writeDescriptorList(key, without);
+  // That version did not note whose they are.
+  if (key === STORAGE_KEY_STREMIO) localStorage.removeItem(STORAGE_KEY_STREMIO_OWNER);
   return true;
 });
 if (olderNotes.length > 0)

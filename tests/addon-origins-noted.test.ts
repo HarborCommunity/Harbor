@@ -66,6 +66,15 @@ test("an account that two people use stays noted while one of them is signed in"
   assert.equal(origin(), "stremio");
 });
 
+test("nor does it go when the one who is here takes another account", async () => {
+  withTwo("one", "u");
+  await gatherCatalogAddons("made-up");
+  changeSession("one", ben);
+  assert.equal(origin(), "stremio");
+  changeSession("two", null);
+  assert.equal(origin(), "custom");
+});
+
 test("what is noted of somebody goes with their account, also when another person is here", async () => {
   const people = withTwo("two");
   await gatherCatalogAddons("of-two");

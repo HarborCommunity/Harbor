@@ -3,7 +3,12 @@ import { persistCritical } from "./storage-recovery";
 import { purgeGameNotes } from "./games/game-notes";
 import { readDurableItem, removeNames } from "./durable-store";
 import { getAllSecrets, setSecret, subscribeSecretsSettled } from "./secret-store";
-import { stremioAccountOf, stremioSessionKey, writeStremioSession } from "./stremio-session";
+import {
+  isStremioAccountHere,
+  stremioAccountOf,
+  stremioSessionKey,
+  writeStremioSession,
+} from "./stremio-session";
 import {
   createContext,
   useCallback,
@@ -121,13 +126,15 @@ function purgeProfileStorage(id: string): void {
   } catch {
     /* Keep the existing profile cleanup best-effort. */
   }
+  let account = "";
   try {
     const session = JSON.parse(localStorage.getItem(stremioSessionKey(id)) ?? "null");
-    if (session?.authKey) forgetStremioAddons(stremioAccountOf(session));
+    if (session?.authKey) account = stremioAccountOf(session);
   } catch {
     /* A sign-in that cannot be read brought no addons here. */
   }
   removeNames(isTheirs);
+  if (account && !isStremioAccountHere(account)) forgetStremioAddons(account);
   // The Stremio session is mirrored there, so a later WebView wipe would bring it back.
   subscribeSecretsSettled(() => {
     for (const name of Object.keys(getAllSecrets())) if (isTheirs(name)) setSecret(name, null);

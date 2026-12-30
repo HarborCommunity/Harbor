@@ -56,6 +56,7 @@ function load() {
           loadInstalled: () => local,
         };
       if (name === "@/lib/debug") return { dlog: () => {} };
+      if (name === "@/lib/streams/addon-detect") return { addonLogLabel: () => "#1 other" };
       if (name === "./autoload")
         return {
           SUBTITLE_PROVIDER_TIMEOUT_MS: 1_000,

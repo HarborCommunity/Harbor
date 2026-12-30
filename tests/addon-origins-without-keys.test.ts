@@ -16,6 +16,7 @@ const older = (...ids: string[]) => JSON.stringify(ids.map((id) => ({ url: url(i
 localStorage.setItem(`${PREFIX}stremio.v1`, older("films", "shared"));
 const damaged = [null, { url: 7 }, ...JSON.parse(older("shows", "shared"))];
 localStorage.setItem(`${PREFIX}nuvio.v1`, JSON.stringify(damaged));
+localStorage.setItem(`${PREFIX}stremio.owner.v1`, "somebody who was here before that version");
 localStorage.setItem(`${PREFIX}v1`, JSON.stringify({ [url("films")]: "stremio" }));
 
 const { forgetNuvioOrigins, recordNuvioAddons, recordStremioAddons, resolveAddonOrigin } =
@@ -30,6 +31,10 @@ test("notes with the addresses in them are written anew without", () => {
     "both",
     "custom",
   ]);
+});
+
+test("nobody is known to own the notes of an older version, so any sign-out takes them", () => {
+  assert.equal(localStorage.getItem(`${PREFIX}stremio.owner.v1`), null);
 });
 
 test("the note of an addon tells its account by address and by id, never the address", () => {
@@ -48,9 +53,26 @@ test("the note of an addon tells its account by address and by id, never the add
 
 test("an addon that could not be read has its address for an id, which is not noted either", () => {
   recordStremioAddons(listed("films"));
-  recordNuvioAddons([{ transportUrl: url("away"), manifest: { id: url("away") } }]);
-  assert.equal(notes().includes("let-me-in"), false);
-  assert.equal(resolveAddonOrigin(url("away")), "nuvio");
+  for (const away of [url("away"), "away.example/let-me-in/manifest.json"]) {
+    recordNuvioAddons([{ transportUrl: away, manifest: { id: away } }]);
+    assert.equal(notes().includes("let-me-in"), false);
+    assert.equal(resolveAddonOrigin(away), "nuvio");
+  }
+});
+
+test("an odd entry in an account's list does not stop the rest from being noted", () => {
+  const odd = [
+    null,
+    7,
+    {},
+    { transportUrl: 7, manifest: { id: {} } },
+    { transportUrl: url("bare") },
+  ];
+  for (const record of [recordStremioAddons, recordNuvioAddons]) {
+    record([...odd, ...listed("films")] as never);
+    assert.notEqual(resolveAddonOrigin(url("films")), "custom");
+    assert.notEqual(resolveAddonOrigin(url("bare")), "custom");
+  }
 });
 
 test("an older version, which wants a text for every address, can read the notes", () => {

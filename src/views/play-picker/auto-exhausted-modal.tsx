@@ -1,11 +1,9 @@
 import type { Meta } from "@/lib/cinemeta";
 import type { PlayEpisode } from "@/lib/view";
 import { TvMenuKeys } from "@/components/tv-modal-close";
-import { parseKitsuId } from "@/lib/providers/kitsu";
-import { splitFranchiseDisplaySeason } from "@/lib/streams/anime-identity-core";
 import { useT } from "@/lib/i18n";
 import { openUrl } from "@/lib/window";
-import { exhaustedWords, type SearchOutcome } from "./exhausted-words";
+import { exhaustedWords, namedTitle, type SearchOutcome } from "./exhausted-words";
 
 export function AutoExhaustedModal({
   meta,
@@ -28,30 +26,16 @@ export function AutoExhaustedModal({
   onBack: () => void;
 }) {
   const t = useT();
-  const title = meta.name ?? t("this title");
-  const partSeason = episode
-    ? (splitFranchiseDisplaySeason(parseKitsuId(episode.kitsuStreamId ?? "")) ??
-      splitFranchiseDisplaySeason(parseKitsuId(meta.id)))
-    : null;
-  const epSuffix = episode
-    ? absoluteEpisode != null
-      ? ` E${absoluteEpisode}`
-      : partSeason != null
-        ? ` S${partSeason}E${String(episode.episode).padStart(2, "0")}`
-        : ` S${episode.imdbSeason ?? episode.season}E${String(episode.imdbEpisode ?? episode.episode).padStart(2, "0")}`
-    : "";
-  const subject = `Harbor: no working stream for ${title}${epSuffix}`;
+  const title = namedTitle(meta.name ?? t("this title"), meta, episode, absoluteEpisode);
+  const subject = `Harbor: no working stream for ${title}`;
   const body =
-    `Title: ${title}${epSuffix}\n` +
+    `Title: ${title}\n` +
     `IMDb: ${meta.id ?? ""}\n` +
     `Streams found: ${outcome.found}\n` +
     `Streams tried: ${outcome.tried}\n` +
     `\nWhat happened: Harbor could not find a working stream automatically.\n` +
     `\n(Add any extra detail here)`;
-  const { headline, words, reasons, helps } = exhaustedWords(t, {
-    title: `${title}${epSuffix}`,
-    ...outcome,
-  });
+  const { headline, words, reasons, helps } = exhaustedWords(t, { title, ...outcome });
   const first =
     helps === "again"
       ? { label: t("Try again"), onClick: onTryAgain }

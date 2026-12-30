@@ -17,7 +17,7 @@ import { isFilterEmpty, matchesCustomFilter } from "@/lib/streams/custom-filters
 import { sortStreams } from "@/lib/streams/source-sort";
 import type { SourceDescriptor } from "@/lib/together/protocol";
 import { buildMatchScores, matchBadge } from "@/lib/together/source-match";
-import { exhaustedWords } from "@/views/play-picker/exhausted-words";
+import { exhaustedWords, namedTitle } from "@/views/play-picker/exhausted-words";
 import { addonInstanceKey, buildAddonOptions } from "@/views/play-picker/picker-utils";
 import {
   FACET_DIMS,
@@ -43,6 +43,7 @@ import {
   type QualityKey,
 } from "./stream-switcher/quality";
 import { isCurrentStream, streamKey, SwitcherRow } from "./stream-switcher/switcher-row";
+import { NothingFound } from "./nothing-found";
 import { useSwitcherRefresh } from "./stream-switcher/use-switcher-refresh";
 import { runnableStreamPlugins } from "@/lib/streams/plugins";
 import { PLUGIN_ADDON_PREFIX } from "@/lib/streams/plugins/addon";
@@ -124,7 +125,7 @@ export function StreamSwitcher({
     return subscribePickerCache(updateCache);
   }, [meta, episode, settings.animePreferImdbStreams]);
 
-  const { refreshing, refresh, outcome } = useSwitcherRefresh({
+  const { refreshing, refresh, showAll, outcome } = useSwitcherRefresh({
     meta,
     episode,
     imdbId: imdbId ?? null,
@@ -431,7 +432,7 @@ export function StreamSwitcher({
   void cache?.episode;
   const nothing =
     outcome && !refreshing && allStreams.length === 0
-      ? exhaustedWords(t, { title: meta.name, ...outcome })
+      ? exhaustedWords(t, { title: namedTitle(meta.name, meta, episode), ...outcome })
       : null;
 
   if (!open) return null;
@@ -484,9 +485,11 @@ export function StreamSwitcher({
             <span className="text-[13px] font-semibold tracking-[0.01em] text-ink-muted whitespace-nowrap">
               {refreshing
                 ? t("Refreshing…")
-                : cache
-                  ? t("{n} sources", { n: list.length })
-                  : t("No sources")}
+                : nothing
+                  ? null
+                  : cache
+                    ? t("{n} sources", { n: list.length })
+                    : t("No sources")}
             </span>
           </div>
           <div className="flex items-center gap-2">
@@ -506,10 +509,7 @@ export function StreamSwitcher({
         {!cache || list.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-4 px-8 py-12 text-center">
             {nothing ? (
-              <div role="status" className="flex flex-col gap-1.5 text-[13.5px] text-ink-muted">
-                <p className="font-semibold text-ink">{nothing.headline}</p>
-                <p>{nothing.words}</p>
-              </div>
+              <NothingFound said={nothing} />
             ) : (
               <p className="text-[13.5px] text-ink-muted">
                 {refreshing
@@ -527,6 +527,14 @@ export function StreamSwitcher({
               <RefreshCw size={14} strokeWidth={2.2} className={refreshing ? "animate-spin" : ""} />
               {t("Refresh sources")}
             </button>
+            {nothing?.helps === "wider" && showAll && (
+              <button
+                onClick={showAll}
+                className="flex h-10 items-center rounded-md bg-raised px-4 text-[13px] font-semibold text-ink transition-colors hover:bg-elevated"
+              >
+                {t("Show everything anyway")}
+              </button>
+            )}
           </div>
         ) : (
           <ul className="flex-1 overflow-y-auto [&::-webkit-scrollbar]:w-5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-none [&::-webkit-scrollbar-thumb]:border-4 [&::-webkit-scrollbar-thumb]:border-solid [&::-webkit-scrollbar-thumb]:border-transparent [&::-webkit-scrollbar-thumb]:bg-ink/25 [&::-webkit-scrollbar-thumb]:bg-clip-padding [&::-webkit-scrollbar-thumb:hover]:bg-ink/40">

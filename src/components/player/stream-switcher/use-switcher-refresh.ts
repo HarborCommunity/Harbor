@@ -38,8 +38,10 @@ export function useSwitcherRefresh(params: {
     animePreference && streamIds
       ? preferredAnimeImdbStreamId(meta.id, episode, imdbId, imdbIdVerified, streamIds)
       : undefined;
-  const strictMode = settings.streamFilterLevel === "strict";
-  const filterDisabled = settings.streamFilterLevel === "off";
+  const here = `${meta.id}|${episode?.season}|${episode?.episode}`;
+  const [unfiltered, setUnfiltered] = useState("");
+  const filterDisabled = settings.streamFilterLevel === "off" || unfiltered === here;
+  const strictMode = settings.streamFilterLevel === "strict" && !filterDisabled;
   const configHash = useMemo(
     () =>
       buildPickerConfigHash({
@@ -146,5 +148,7 @@ export function useSwitcherRefresh(params: {
       addonCount: empty.asked,
       debridCount: debrids.length,
     });
-  return { refreshing, refresh: askAgain, outcome };
+  /** Searches past the filters, unless they are off. */
+  const showAll = filterDisabled ? null : () => setUnfiltered(here);
+  return { refreshing, refresh: askAgain, showAll, outcome };
 }

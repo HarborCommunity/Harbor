@@ -1,5 +1,5 @@
 import { ChevronLeft, X } from "lucide-react";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { resolveAddonLogo } from "@/components/addon-logo";
 import { HarborLoader } from "@/components/harbor-loader";
 import { useAuth } from "@/lib/auth";
@@ -11,13 +11,14 @@ import { hasCachedMarker } from "@/lib/streams/cached";
 import type { PlayEpisode } from "@/lib/view";
 import { parseKitsuId } from "@/lib/providers/kitsu";
 import { splitFranchiseDisplaySeason } from "@/lib/streams/anime-identity-core";
-import { exhaustedWords, searchOutcome } from "@/views/play-picker/exhausted-words";
+import { exhaustedWords, namedTitle, searchOutcome } from "@/views/play-picker/exhausted-words";
 import { useAddons } from "@/views/play-picker/use-addons";
 import { useAnimeAltTitles } from "@/views/play-picker/use-anime-alt-titles";
 import { useImdbId } from "@/views/play-picker/use-imdb-id";
 import { usePipelineResult } from "@/views/play-picker/use-pipeline-result";
 import { useStreamIds } from "@/views/play-picker/use-stream-ids";
 import { useT } from "@/lib/i18n";
+import { NothingFound } from "../nothing-found";
 import { AddonGroup } from "./addon-group";
 
 export function StreamsView({
@@ -47,6 +48,9 @@ export function StreamsView({
   const imdbId = resolvedImdb.id;
   const streamIds = useStreamIds(meta, episode, imdbId);
   const animeTitles = useAnimeAltTitles(meta);
+  const here = `${meta.id}|${episode.season}|${episode.episode}`;
+  const [unfiltered, setUnfiltered] = useState("");
+  const filterDisabled = settings.streamFilterLevel === "off" || unfiltered === here;
   const { result, loading, pipelineDone, addonQuorum, refresh } = usePipelineResult({
     meta,
     episode,
@@ -56,8 +60,8 @@ export function StreamsView({
     addons,
     debrids,
     settings,
-    strictMode: settings.streamFilterLevel === "strict",
-    filterDisabled: settings.streamFilterLevel === "off",
+    strictMode: settings.streamFilterLevel === "strict" && !filterDisabled,
+    filterDisabled,
     animeTitles,
   });
 
@@ -109,7 +113,7 @@ export function StreamsView({
       : `S${episode.imdbSeason ?? episode.season} · E${String(episode.imdbEpisode ?? episode.episode).padStart(2, "0")}`;
 
   const nothing = exhaustedWords(t, {
-    title: `${meta.name} ${epLabel}`,
+    title: namedTitle(meta.name, meta, episode),
     ...searchOutcome(meta, lists, result, {
       tried: 0,
       found: totalStreams,
@@ -121,6 +125,12 @@ export function StreamsView({
     if (lists.unreadAddons) lists.readAgain();
     refresh();
   };
+  const way =
+    nothing.helps === "again"
+      ? { label: t("Try again"), onClick: askAgain }
+      : nothing.helps === "wider" && !filterDisabled
+        ? { label: t("Show everything anyway"), onClick: () => setUnfiltered(here) }
+        : null;
 
   return (
     <>
@@ -166,18 +176,14 @@ export function StreamsView({
           </div>
         )}
         {!loading && totalStreams === 0 && pipelineDone && (
-          <div
-            role="status"
-            className="flex flex-col items-center gap-2 px-2 py-10 text-center text-[13.5px] text-ink-muted"
-          >
-            <p className="font-semibold text-ink">{nothing.headline}</p>
-            <p>{nothing.words}</p>
-            {nothing.helps === "again" && (
+          <div className="flex flex-col items-center gap-4 px-2 py-10 text-center">
+            <NothingFound said={nothing} />
+            {way && (
               <button
-                onClick={askAgain}
-                className="mt-2 flex h-10 items-center rounded-full bg-elevated px-4 text-[13px] font-semibold text-ink transition-colors hover:bg-raised"
+                onClick={way.onClick}
+                className="flex h-10 items-center rounded-full bg-elevated px-4 text-[13px] font-semibold text-ink transition-colors hover:bg-raised"
               >
-                {t("Try again")}
+                {way.label}
               </button>
             )}
           </div>

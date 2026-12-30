@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { stremioAccountOf } from "../src/lib/stremio-session.ts";
+import { isStremioAccountHere, stremioAccountOf } from "../src/lib/stremio-session.ts";
 import { evaluateModule, quietImports, withDomPage } from "./helpers/module-dom.ts";
 
 type Profiles = {
@@ -55,6 +55,7 @@ async function withTwoProfiles(
           },
           "./stremio-session": {
             stremioSessionKey: (id: string) => `harbor.auth.${id}`,
+            isStremioAccountHere,
             stremioAccountOf,
           },
           "./secret-store": {
@@ -124,6 +125,27 @@ test("what is noted of a Stremio account's addons goes with the profile that was
       await act(() => profiles().deleteProfile(SECOND));
       assert.deepEqual(forgotten, expected);
     });
+});
+
+test("it stays while another profile is signed in to the same account", async () => {
+  await withTwoProfiles(FIRST, async ({ window, forgotten, profiles, act }) => {
+    for (const [id, authKey] of [
+      [FIRST, "one key"],
+      [SECOND, "another key"],
+    ]) {
+      const session = JSON.stringify({ authKey, user: { _id: "anna" } });
+      window.localStorage.setItem(`harbor.auth.${id}`, session);
+    }
+    await act(() => profiles().deleteProfile(SECOND));
+    assert.deepEqual(forgotten, []);
+  });
+  await withTwoProfiles(FIRST, async ({ window, forgotten, profiles, act }) => {
+    // An old sign-in only has its key.
+    for (const id of [FIRST, SECOND])
+      window.localStorage.setItem(`harbor.auth.${id}`, '{"authKey":"a key","user":{}}');
+    await act(() => profiles().deleteProfile(SECOND));
+    assert.deepEqual(forgotten, []);
+  });
 });
 
 test("Harbor hears once who is open now, also when the open profile was removed", async () => {

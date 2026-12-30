@@ -21,6 +21,7 @@ import { clearCwCache } from "./continue-watching";
 import { clearWatchlistCache } from "./watchlist";
 import {
   isMadeUpAccount,
+  isStremioAccountHere,
   stremioAccountOf,
   stremioSessionKey,
   writeStremioSession,
@@ -129,9 +130,8 @@ export function changeSession(profileId: string, next: Session | null): void {
   changeWatchedAccount(profileId, before?.user._id ?? null, next?.user._id ?? null);
 
   // Nothing of an account stays that nobody here uses. The next one's are noted once its list is read.
-  const now = readPrimaryStremioSession();
-  if (before && (!now || stremioAccountOf(now) !== stremioAccountOf(before)))
-    forgetStremioAddons(stremioAccountOf(before));
+  const account = before && stremioAccountOf(before);
+  if (account && !isStremioAccountHere(account)) forgetStremioAddons(account);
 
   // The copies that are left are those of the account before.
   clearStremioFreshWatched(profileId);

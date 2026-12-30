@@ -30,6 +30,8 @@ const {
 const { recordNuvioAddons, recordStremioAddons, resolveAddonOrigin } =
   await import("@/lib/nuvio/nuvio-addon-registry");
 const { changeSession } = await import("@/lib/auth");
+const { signOutNuvio } = await import("@/lib/nuvio/nuvio-auth");
+const { loadNuvioState, saveNuvioState } = await import("@/lib/nuvio/nuvio-client");
 const { changeOfNuvioSlots, clearNuvioSlot } = await import("@/lib/nuvio/nuvio-slot");
 const { useAddons } = await import("@/views/play-picker/use-addons");
 
@@ -71,11 +73,14 @@ const until = async (done: () => boolean, what: string) => {
 async function opens(t: TestContext, authKey: string | null = "made-up") {
   let found: Found = null!;
   let signsIn: (who: string) => void = () => {};
+  let changes: (more: Partial<typeof settings>) => void = () => {};
   const drawn: string[] = [];
   const Picker = () => {
     const [who, setWho] = useState(authKey);
+    const [chosen, setChosen] = useState(settings);
     signsIn = setWho;
-    found = useAddons(who, settings);
+    changes = (more) => setChosen({ ...chosen, ...more });
+    found = useAddons(who, chosen);
     drawn.push(`${whoIsThere()}: ${names() ?? "not read yet"}`);
     return null;
   };
@@ -89,6 +94,9 @@ async function opens(t: TestContext, authKey: string | null = "made-up") {
     drawn,
     knows: () => ({ none: found.noStreamAddon, unread: found.unreadAddons }),
     signsIn: (who: string) => act(() => signsIn(who)),
+    addons: () => found.addons,
+    readsAgain: () => act(() => (found.readAgain(), settled())),
+    changes: (more: Partial<typeof settings>) => act(() => (changes(more), settled())),
     has: (list: string) => until(() => names() === list, `${names()} instead of ${list}`),
   };
 }
@@ -133,6 +141,50 @@ test("a Nuvio account that does not answer is not one without a stream addon", a
   const older = await opens(t);
   assert.equal(older.names(), "streams");
   assert.deepEqual(older.knows(), UNREAD, "also when one of them was asked");
+});
+
+test("nor is one whose sign-in ran out by itself", async (t) => {
+  nuvio(["streams"], ["streams"]);
+  saveNuvioState({ ...loadNuvioState(), session: null });
+  assert.deepEqual((await opens(t)).knows(), UNREAD);
+  localStorage.setItem("harbor.account-provider", "stremio");
+  const other = await opens(t);
+  assert.deepEqual(other.knows(), MISSING, "Stremio is in use and Nuvio not asked");
+  await other.changes({ nuvioAddonMode: "combined" });
+  assert.deepEqual(other.knows(), UNREAD);
+  await signOutNuvio();
+  const picker = await opens(t);
+  await picker.changes({ nuvioAddonMode: "combined" });
+  assert.deepEqual(picker.knows(), MISSING, "after signing out there is no account");
+});
+
+test("a Stremio account that is not asked keeps its notes", async (t) => {
+  t.after(() => recordStremioAddons([]));
+  nuvio([]);
+  recordStremioAddons([addon("films")], "u");
+  await opens(t);
+  assert.equal(resolveAddonOrigin(url("films")), "stremio");
+});
+
+test("lists that are read again start no new search unless something changed", async (t) => {
+  t.after(() => recordStremioAddons([]));
+  signedIn("streams");
+  const picker = await opens(t);
+  let before = picker.addons();
+  const isSame = () => {
+    const now = picker.addons();
+    const same = now === before;
+    before = now;
+    return same;
+  };
+  await picker.readsAgain();
+  assert.equal(isSame(), true);
+  await picker.changes({ tmdbKey: "another" });
+  assert.equal(isSame(), false, "the plugins look with that key");
+  storeHere("one", addon("more"));
+  await picker.readsAgain();
+  await picker.has("streams more");
+  assert.equal(isSame(), false);
 });
 
 test("a Nuvio account that was signed out of has not answered yet when it is back", async (t) => {

@@ -13,7 +13,7 @@ import { dlog } from "@/lib/debug";
 import { addonLogLabel } from "@/lib/streams/addon-detect";
 import { SUBTITLE_PROVIDER_TIMEOUT_MS, withSubtitleTimeout } from "./autoload";
 
-function hasSubtitleResource(a: Addon, index: number): boolean {
+function hasSubtitleResource(a: Addon): boolean {
   const resources = a.manifest?.resources ?? [];
   const hasSubtitles = resources.some((r) =>
     typeof r === "string" ? r === "subtitles" : r.name === "subtitles",
@@ -21,7 +21,7 @@ function hasSubtitleResource(a: Addon, index: number): boolean {
 
   if (!hasSubtitles) {
     dlog(
-      `[addon-source] ${addonLogLabel(a, index)} does NOT have subtitle resource. Resources: ${JSON.stringify(resources.map((r) => (typeof r === "string" ? r : r.name)))}`,
+      `[addon-source] ${addonLogLabel(a)} does NOT have subtitle resource. Resources: ${JSON.stringify(resources.map((r) => (typeof r === "string" ? r : r.name)))}`,
     );
   }
 
@@ -94,8 +94,8 @@ async function collectSubtitleAddons(
   } else {
     cloud = authKey
       ? await withSubtitleTimeout(userAddons(authKey), SUBTITLE_PROVIDER_TIMEOUT_MS, []).catch(
-          (e) => {
-            dlog(`[addon-source] Failed to fetch cloud addons: ${e}`);
+          () => {
+            dlog("[addon-source] Failed to fetch cloud addons");
             return [] as Addon[];
           },
         )

@@ -336,6 +336,9 @@ function closeNuvioAccount(): void {
   clearNuvioCwMemoryCache();
 }
 
+// An older version kept what waited at a sign-out, with its addresses.
+if (loadNuvioState().left) removeNames((name) => name.startsWith("harbor.nuvio.addons.waiting."));
+
 /**
  * Everything that is kept for the people of a Nuvio account, and nothing of anybody else. The note
  * about two who are changing places stays: only with it their account can still be put in order.

@@ -54,6 +54,10 @@ export function stremioSignIns(): { profileId: string; authKey: string; user?: s
   });
 }
 
+/** Whether anybody on this PC is signed in to this account, as `stremioAccountOf` tells it. */
+export const isStremioAccountHere = (account: string): boolean =>
+  stremioSignIns().some(({ authKey, user }) => (user || authKey) === account);
+
 /** Everybody on this PC who has this sign-in. */
 export function stremioProfilesOf(authKey: string): string[] {
   return stremioSignIns()

@@ -12,7 +12,7 @@ import {
 
 const { installFromUrl, uninstallAddon, setAddonEnabled } =
   await import("../src/lib/addon-store.ts");
-const { addAddonToNuvio, pullAddonsFromNuvio, switchNuvioAddon } =
+const { addAddonToNuvio, deleteAddonFromNuvio, pullAddonsFromNuvio, switchNuvioAddon } =
   await import("../src/lib/nuvio/nuvio-sync.ts");
 const { signOutNuvio } = await import("../src/lib/nuvio/nuvio-auth.ts");
 const { loadNuvioState, saveNuvioState } = await import("../src/lib/nuvio/nuvio-client.ts");
@@ -217,6 +217,45 @@ test("nor does a change that had to let another one go first", async () => {
     assert.equal(await second, false, what);
     assert.deepEqual([isKept("first"), isKept("second")], [false, false], what);
   }
+});
+
+test("a change in line stays when the sign-in runs out by itself", async () => {
+  const changes = {
+    added: () => addAddonToNuvio(1, { url: url("second"), name: "second" }),
+    switched: () => switchNuvioAddon(1, url("a"), false),
+  };
+  const expected = { added: ["a", "first", "second"], switched: ["a off", "first"] };
+  for (const [what, change] of Object.entries(changes)) {
+    const account = nuvio(["a"], ["a"]);
+    const push = holds("/rpc/sync_push_addons");
+    const first = addAddonToNuvio(1, { url: url("first"), name: "first" });
+    const second = change();
+    await settled();
+    saveNuvioState({ ...loadNuvioState(), session: null });
+    push.letGo();
+    await first;
+    assert.equal(await second, false, what);
+    withNuvio();
+    await shown();
+    await settled();
+    assert.deepEqual(account.ids(), expected[what as keyof typeof expected]);
+  }
+});
+
+test("a removal that is on its way at a sign-out brings back nothing that waited", async () => {
+  const account = nuvio(["a", "gone"], ["a", "gone"]);
+  account.silent();
+  await installFromUrl(url("new"));
+  const removal = holds("&url=eq.");
+  const removing = deleteAddonFromNuvio(1, url("gone"));
+  await settled();
+  await signOutNuvio();
+  withNuvio();
+  removal.letGo();
+  assert.equal(await removing, false);
+  await settled();
+  assert.deepEqual(account.sent, []);
+  assert.equal(isKept("new"), false);
 });
 
 for (const missing of ["list", "change"]) {

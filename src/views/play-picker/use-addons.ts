@@ -1,5 +1,5 @@
 import { filterAdultAddons } from "@/lib/addons-store/adult-filter";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   fetchInstalledAddons,
   fetchManifestAt,
@@ -8,7 +8,11 @@ import {
 } from "@/lib/addon-store";
 import { cachedUserAddons, withDebridKeys, type Addon } from "@/lib/addons";
 import { noteStremioAddons, resolveEffectiveStremioAuthKey } from "@/lib/auth";
-import { isNuvioSignedIn, isNuvioProviderActive } from "@/lib/nuvio/nuvio-client";
+import {
+  getNuvioAccountId,
+  isNuvioProviderActive,
+  isNuvioSignedIn,
+} from "@/lib/nuvio/nuvio-client";
 import { answeredNuvioAddons, fetchNuvioAddons } from "@/lib/nuvio/nuvio-sync";
 import { applyOrderToItems, loadDisplayOrder } from "@/lib/addons-store/reorder";
 import type { useSettings } from "@/lib/settings";
@@ -87,7 +91,7 @@ export function useAddons(
   readAgain: () => void;
 } {
   const owner = `${authKey ?? ""}|${useWhoIsThere()}`;
-  const [known, setKnown] = useState({ owner: "", ...NOTHING_KNOWN });
+  const [known, setKnown] = useState({ owner: "", setup: {}, ...NOTHING_KNOWN });
   const [pluginTick, setPluginTick] = useState(0);
   const [listTick, setListTick] = useState(0);
   const readAgain = useCallback(() => setListTick((n) => n + 1), []);
@@ -114,6 +118,27 @@ export function useAddons(
       setPluginTick((n) => n + 1);
     });
   }, []);
+  // Another object as soon as anything but the lists changes.
+  const setup = useMemo(
+    () => ({}),
+    [
+      authKey,
+      owner,
+      settings.rdKey,
+      settings.tbKey,
+      settings.adKey,
+      settings.pmKey,
+      settings.dlKey,
+      settings.tmdbKey,
+      settings.pluginsEnabled,
+      settings.pluginsOutsideTab,
+      settings.pluginsGroupByRepo,
+      pluginTick,
+      settings.nuvioAddonMode,
+      settings.accountProvider,
+      settings.hideContent.adult,
+    ],
+  );
   useEffect(() => {
     let cancelled = false;
     const debridKeys = {
@@ -133,10 +158,13 @@ export function useAddons(
           ? await cachedUserAddons(stremioKey).catch(() => null)
           : [];
       const stremioAddons = filterEnabled(answer ?? []);
-      const asksNuvio = (isNuvio || nuvioAddonMode === "combined") && isNuvioSignedIn();
+      const usesNuvio = isNuvio || nuvioAddonMode === "combined";
+      const asksNuvio = usesNuvio && isNuvioSignedIn();
       const allNuvio = asksNuvio ? await fetchNuvioAddons().catch(() => []) : [];
       const nuvioAddons = filterEnabled(allNuvio);
-      const nuvioAnswer = asksNuvio ? answeredNuvioAddons() : [];
+      // With an account but no sign-in, that ran out: nobody can read the list then.
+      const isUnreadable = usesNuvio && !asksNuvio && getNuvioAccountId() !== null;
+      const nuvioAnswer = asksNuvio ? answeredNuvioAddons() : isUnreadable ? null : [];
       const allInstalled = await fetchInstalledAddons().catch(() => []);
       const installed = filterEnabled(allInstalled);
       if (cancelled) return;
@@ -214,29 +242,18 @@ export function useAddons(
         `[picker] final addon list (${list.length}): ${list.map(addonLogLabel).join(", ")}`,
       );
       const noStreamAddon = noneStreams && installedStreamPluginsSync().length === 0;
-      setKnown({ owner, addons: list, noStreamAddon, unreadAddons });
+      setKnown((before) => {
+        // The same addons as another object would start the search over.
+        const isSame =
+          before.setup === setup && JSON.stringify(before.addons) === JSON.stringify(list);
+        const addons = isSame ? before.addons : list;
+        return { owner, setup, addons, noStreamAddon, unreadAddons };
+      });
     })();
     return () => {
       cancelled = true;
     };
-  }, [
-    authKey,
-    owner,
-    settings.rdKey,
-    settings.tbKey,
-    settings.adKey,
-    settings.pmKey,
-    settings.dlKey,
-    settings.tmdbKey,
-    settings.pluginsEnabled,
-    settings.pluginsOutsideTab,
-    settings.pluginsGroupByRepo,
-    pluginTick,
-    listTick,
-    settings.nuvioAddonMode,
-    settings.accountProvider,
-    settings.hideContent.adult,
-  ]);
+  }, [setup, listTick]);
 
   // What is known of one account or person is not said of the next, nor are their addons asked.
   const { addons, noStreamAddon, unreadAddons } = known.owner === owner ? known : NOTHING_KNOWN;

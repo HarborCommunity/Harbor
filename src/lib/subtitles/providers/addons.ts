@@ -3,7 +3,7 @@ import { addonAccepts, type Addon } from "@/lib/addons";
 import { isLocalNetworkUrl } from "@/lib/local-network";
 import { safeFetch as fetch, safeFetchLocal } from "@/lib/safe-fetch";
 import { dlog } from "@/lib/debug";
-import { addonLogLabel, detectAddonFamily } from "@/lib/streams/addon-detect";
+import { addonLogLabel } from "@/lib/streams/addon-detect";
 import type { SubResult, SubSearchQuery } from "../types";
 import { isPlausibleLang, langScore, normalizeLang } from "../language";
 import { withSubtitleTimeout } from "../autoload";
@@ -86,7 +86,7 @@ function pickAddonId(
   const best = candidates.find((id) => id.startsWith("tt")) ?? fallback ?? candidates[0] ?? null;
   if (best) {
     dlog(
-      `[addons] ${detectAddonFamily(addon)} manifest does not advertise ${type}/${best}, asking anyway`,
+      `[addons] ${addonLogLabel(addon)} manifest does not advertise ${type}/${best}, asking anyway`,
     );
   }
   return best;
@@ -149,7 +149,7 @@ async function callOne(
   // themselves opts into local networking, so public addons keep the
   // DNS-rebinding guard.
   const doFetch = isLocalNetworkUrl(base) ? safeFetchLocal : fetch;
-  const label = detectAddonFamily(addon);
+  const label = addonLogLabel(addon);
   const startedAt = Date.now();
   const enough = (rows: RawAddonSub[]) => isEnough(rows, base, langs);
   try {
@@ -217,14 +217,14 @@ export async function searchAddons(
     .map((addon) => ({ addon, id: pickAddonId(addon, type, q, fallbackId) }))
     .filter((t): t is { addon: Addon; id: string } => {
       if (t.id == null) {
-        dlog(`[addons] ${detectAddonFamily(t.addon)} does NOT accept any id for ${type}`);
+        dlog(`[addons] ${addonLogLabel(t.addon)} does NOT accept any id for ${type}`);
       }
       return t.id != null;
     });
   dlog(`[addons] === Filtered subtitle addons: ${targets.length} of ${addons.length} ===`);
   if (targets.length > 0) {
     dlog(
-      `[addons] Accepting addons: ${targets.map((t, i) => `${addonLogLabel(t.addon, i)}→${t.id}`).join(", ")}`,
+      `[addons] Accepting addons: ${targets.map((t) => `${addonLogLabel(t.addon)}→${t.id}`).join(", ")}`,
     );
   }
   if (targets.length === 0) {
@@ -274,7 +274,7 @@ export async function searchAddons(
         if (result.some((row) => isUsable(row, base)))
           deadline = Math.min(deadline, Date.now() + OTHER_IDS_GRACE_MS);
       }
-      dlog(`[addons] ${detectAddonFamily(addon)}: ${result.length} subtitles`);
+      dlog(`[addons] ${addonLogLabel(addon)}: ${result.length} subtitles`);
       return result;
     }),
   );

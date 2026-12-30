@@ -3050,17 +3050,20 @@ export function forgetNuvioAddons(slot: number): void {
 // Rises when somebody signs out: the same person may be back before an answer from then is.
 let signOuts = 0;
 
-/** Says later whether whoever is signed in now has stayed so. When `slot` is given, it must be theirs still. */
-function watchSignIn(slot?: number): () => boolean {
+/** Says later whether the account and, when given, the slot are still theirs. A sign-in that runs out by itself changes neither. */
+function watchOwner(slot?: number): () => boolean {
   const account = getNuvioAccountId();
   const before = signOuts;
   const changes = () => (slot === undefined ? 0 : (slotChanges.get(slot) ?? 0));
   const changesBefore = changes();
   return () =>
-    signOuts === before &&
-    changes() === changesBefore &&
-    isNuvioSignedIn() &&
-    getNuvioAccountId() === account;
+    signOuts === before && changes() === changesBefore && getNuvioAccountId() === account;
+}
+
+/** Says later whether whoever is signed in now has stayed so. When `slot` is given, it must be theirs still. */
+function watchSignIn(slot?: number): () => boolean {
+  const isTheirs = watchOwner(slot);
+  return () => isTheirs() && isNuvioSignedIn();
 }
 
 /** Signing out also lets go of what is still on its way or only in memory: it holds addresses. */
@@ -3400,9 +3403,9 @@ export async function addAddonToNuvio(
   forgetNuvioManifests((item.replaces ?? []).filter((url) => url !== item.url));
   const slot = resolveEffectiveNuvioAddonSlot(harborProfileId);
   const account = getNuvioAccountId();
-  const stillHere = watchSignIn(slot);
+  const isTheirs = watchOwner(slot);
   return addonsInTurn(async () => {
-    if (!stillHere()) return false;
+    if (!isTheirs()) return false;
     const before = readWaitingAddons(slot, account);
     const isBefore = (a: WaitingAddon) => a.url === item.url || !!item.replaces?.includes(a.url);
     const waiting = before.filter((a) => !isBefore(a));
@@ -3431,9 +3434,9 @@ export async function switchNuvioAddon(
   if (!isNuvioSignedIn()) return false;
   const slot = resolveEffectiveNuvioAddonSlot(harborProfileId);
   const account = getNuvioAccountId();
-  const stillHere = watchSignIn(slot);
+  const isTheirs = watchOwner(slot);
   return addonsInTurn(async () => {
-    if (!stillHere()) return false;
+    if (!isTheirs()) return false;
     const waiting = readWaitingAddons(slot, account);
     const switched = waiting.some((a) => a.url === url)
       ? waiting.map((a) => (a.url === url ? { ...a, enabled } : a))
@@ -3456,6 +3459,7 @@ export async function deleteAddonFromNuvio(
   const account = getNuvioAccountId();
   const isNamed = ({ url }: { url: string }) =>
     url === manifestUrl || url.endsWith(manifestUrl) || manifestUrl.endsWith(url);
+  const isTheirs = watchOwner(slot);
   return addonsInTurn(async () => {
     const waiting = readWaitingAddons(slot, account);
     const others = waiting.filter((a) => !isNamed(a));
@@ -3488,10 +3492,12 @@ export async function deleteAddonFromNuvio(
       await nuvioFetch(
         `/rest/v1/addons?profile_id=eq.${slot}&url=eq.${encodeURIComponent(manifestUrl)}`,
         { method: "DELETE" },
-        () => getNuvioAccountId() === account,
+        isTheirs,
       ).catch(() => {});
     } catch {}
 
+    // What waited went with a sign-out: it does not come back with the others.
+    if (!isTheirs()) return false;
     const gone = await pushAddonsToNuvio(slot, withWaiting(remaining, others), account);
     if (gone) forget();
     return gone;
