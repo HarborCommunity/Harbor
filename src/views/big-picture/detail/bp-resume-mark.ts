@@ -1,5 +1,11 @@
 import type { Meta } from "@/lib/cinemeta";
+import { cwProfileScope } from "@/lib/cw-profile";
+import { isMovieWatchedLocal } from "@/lib/movie-watched";
+import { stremioMovieWatched } from "@/lib/stremio-watched";
+import { movieResumeAction, movieResumeFromLibrary } from "@/lib/player/movie-resume";
 import type { KitsuEpisode } from "@/lib/providers/kitsu";
+import { readResumeEntry } from "@/lib/resume";
+import type { Settings } from "@/lib/settings/types";
 import { episodeFromVideoId, isAnimeCwItem, type LibraryItem } from "@/lib/stremio";
 import type { PlayEpisode } from "@/lib/view";
 import { bpPlayEpisode, type BpEpisodeIds } from "../bp-episode-ids";
@@ -7,6 +13,35 @@ import { bpPlayEpisode, type BpEpisodeIds } from "../bp-episode-ids";
 export type BpResumeMark = { ep?: PlayEpisode; resumed: boolean };
 
 type Video = NonNullable<Meta["videos"]>[number];
+
+export function bpMovieResume(
+  meta: Meta | null,
+  item: LibraryItem | null | undefined,
+  settings: Settings,
+) {
+  if (meta?.type !== "movie") return null;
+  const visible =
+    item?.local || item?.external === "nuvio" || !cwProfileScope().private ? item : null;
+  const entry = movieResumeFromLibrary(visible, readResumeEntry(meta.id));
+  const action =
+    !entry && (isMovieWatchedLocal(meta.id) || stremioMovieWatched(visible))
+      ? "replay"
+      : movieResumeAction(
+          entry,
+          settings,
+          {
+            id: meta.id,
+            type: meta.type,
+            runtime: meta.runtime,
+            isAnime: visible?.isAnime,
+          },
+          visible?.state?.duration,
+        );
+  const duration = entry?.durationMs || visible?.state?.duration;
+  const progress =
+    entry?.pct ?? (entry && duration && entry.ms <= duration ? entry.ms / duration : 0);
+  return { action, progress: action === "resume" ? progress : 0 };
+}
 
 /** Anime is often saved by its number in the whole show, "episode 133", next to a season number. */
 function byOverallNumber(

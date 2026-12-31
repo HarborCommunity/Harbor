@@ -8,6 +8,11 @@ import {
   subscribePlaybackClock,
 } from "@/lib/player/playback-clock";
 import { prefetchResumeStart, resolveStartMs } from "@/lib/player/resume-start";
+import {
+  canRecoverMoviePosition,
+  defaultFinishRatio,
+  movieRuntimeMs,
+} from "@/lib/player/movie-resume";
 import type { PlayerSrc } from "@/lib/view";
 import { videoIdFor } from "./use-stremio-sync";
 import { useSettings } from "@/lib/settings";
@@ -17,9 +22,12 @@ import { releaseStreamProxy, retainStreamProxy } from "@/lib/stream-proxy";
 import { playerLoadIdentity } from "@/lib/player/load-identity";
 import { isPlaybackActorCurrent } from "@/lib/playback-history";
 import { initialTrackSelector } from "@/lib/player/track-preferences";
-import { isAnimePlayback, watchedThreshold } from "@/lib/watched-threshold";
+import { configuredWatchedThreshold, isAnimePlayback } from "@/lib/watched-threshold";
 
 const RESUME_PROMPT_MIN_SEC = 30;
+const RECOVERY_WINDOW_SEC = 10;
+
+export type MovieRecovery = { sec: number; dismiss: () => void };
 
 /** Where each opening was last seen: a place handed over is only where its first load starts. */
 const lastPlace = new WeakMap<PlayerSrc, number>();
@@ -32,12 +40,14 @@ export function useBridgeLoad(params: {
   bridgeKey: string;
   src: PlayerSrc;
   androidSrc?: PlayerSrc;
+  durationSec: number;
   transcodedUrl: string | null;
   season: number | undefined;
   episode: number | undefined;
   authKey: string | null;
 }): {
   pendingResumeSec: number | null;
+  recovery: MovieRecovery | null;
   acknowledgeResume: (action: "resume" | "start-over") => void;
   pendingSeekSec: number | null;
   initialSeek: boolean;
@@ -60,7 +70,10 @@ export function useBridgeLoad(params: {
   } = params;
 
   const { settings } = useSettings();
-  const restartThresholdRatio = watchedThreshold(settings, isAnimePlayback(src), 85) / 100;
+  const threshold = configuredWatchedThreshold(settings, isAnimePlayback(src));
+  const restartThresholdRatio = threshold == null ? defaultFinishRatio(src) : threshold / 100;
+  const runtimeMs =
+    !src.episode && src.meta.type === "movie" ? movieRuntimeMs(src.meta.runtime) : undefined;
   const resumePromptRef = useRef(settings.resumePrompt);
   resumePromptRef.current = settings.resumePrompt;
   const resumePlaybackRef = useRef(settings.resumePlayback);
@@ -69,6 +82,7 @@ export function useBridgeLoad(params: {
   const lastLoadedUrlRef = useRef<string | null>(null);
   const firstLoadRef = useRef(true);
   const [pendingResumeSec, setPendingResumeSec] = useState<number | null>(null);
+  const [recovery, setRecovery] = useState<MovieRecovery | null>(null);
   const [pendingSeekSec, setPendingSeekSec] = useState<number | null>(null);
   const [initialSeek, setInitialSeek] = useState(false);
   const [readyLoadKey, setReadyLoadKey] = useState<string | null>(null);
@@ -77,6 +91,17 @@ export function useBridgeLoad(params: {
   srcRef.current = src;
   const sourceIdentity = playerLoadIdentity(src, transcodedUrl ?? src.url, season, episode);
   const sourceKey = `${bridgeKey}|${sourceIdentity}`;
+
+  // Count the opening seconds on the playback clock. A slow load costs no time,
+  // and seeking back to the opening later cannot bring the action back.
+  useEffect(() => {
+    if (!recovery) return;
+    const check = () => {
+      if (getPlaybackPosition() >= RECOVERY_WINDOW_SEC) recovery.dismiss();
+    };
+    check();
+    return subscribePlaybackClock(check, true);
+  }, [recovery]);
 
   const restart = useRef<{ identity: string; seconds: number; paused: boolean } | null>(null);
   const [startPaused, setStartPaused] = useState(src.startPaused === true);
@@ -154,6 +179,7 @@ export function useBridgeLoad(params: {
     const loadKey = sourceKey;
     if (lastLoadedUrlRef.current === loadKey) return;
     setPendingResumeSec(null);
+    setRecovery(null);
     setPendingSeekSec(null);
     setInitialSeek(false);
     ackRef.current = null;
@@ -185,14 +211,15 @@ export function useBridgeLoad(params: {
         src.startPositionMs == null &&
         (resumePlaybackRef.current || resumePromptRef.current);
       if (shouldResolveResume) markPlaybackTrace(src.playbackTraceId, "resume-start");
-      const resumePromise = !shouldResolveResume
+      const resumePromise: ReturnType<typeof resolveStartMs> = !shouldResolveResume
         ? Promise.resolve({ ms: 0, fromRemote: false, finished: false })
         : resolveStartMs({
             ...resumeIdentity,
             season,
             episode,
             openingVid,
-            finishRatio: restartThresholdRatio,
+            movieRuntimeMs: runtimeMs,
+            finishRatio: runtimeMs != null && threshold == null ? undefined : restartThresholdRatio,
           });
       let resolved: Awaited<typeof resumePromise>;
       try {
@@ -263,6 +290,17 @@ export function useBridgeLoad(params: {
       lastLoadedUrlRef.current = loadKey;
       firstLoadRef.current = false;
       setReadyLoadKey(loadKey);
+      if (
+        isFirstLoad &&
+        !isAutoRetry &&
+        !guestInRoom &&
+        resumePlaybackRef.current &&
+        runtimeMs != null &&
+        resolved.finished &&
+        resolved.recoverSec != null
+      ) {
+        setRecovery({ sec: resolved.recoverSec, dismiss: () => setRecovery(null) });
+      }
       if (eligibleForPrompt) {
         bridge.pause("resume-prompt");
         setPendingResumeSec(startSec);
@@ -311,6 +349,8 @@ export function useBridgeLoad(params: {
     episode,
     transcodedUrl,
     authKey,
+    runtimeMs,
+    threshold,
     restartThresholdRatio,
   ]);
 
@@ -326,6 +366,13 @@ export function useBridgeLoad(params: {
 
   return {
     pendingResumeSec: readyLoadKey === sourceKey ? pendingResumeSec : null,
+    recovery:
+      readyLoadKey === sourceKey &&
+      settings.resumePlayback &&
+      recovery &&
+      canRecoverMoviePosition(recovery.sec, params.durationSec)
+        ? recovery
+        : null,
     acknowledgeResume,
     pendingSeekSec: readyLoadKey === sourceKey ? pendingSeekSec : null,
     clearPendingSeek,

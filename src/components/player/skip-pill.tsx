@@ -9,6 +9,7 @@ import { parseKitsuId } from "@/lib/providers/kitsu";
 import { splitFranchiseDisplaySeason } from "@/lib/streams/anime-identity-core";
 import { useT } from "@/lib/i18n";
 import { ThreeLiquidGlassSurface } from "@/components/ThreeLiquidGlassSurface";
+import { fmtTime } from "./transport/transport-utils";
 
 export function SkipPill({
   engine,
@@ -24,6 +25,7 @@ export function SkipPill({
   onNextEpisode,
   onCancelAutoNext,
   onUndo,
+  recoverSec,
   onDismissUndo,
 }: {
   engine: "html5" | "mpv";
@@ -39,6 +41,7 @@ export function SkipPill({
   onNextEpisode: () => void;
   onCancelAutoNext?: () => void;
   onUndo?: () => void;
+  recoverSec?: number;
   onDismissUndo?: () => void;
 }) {
   const t = useT();
@@ -82,6 +85,7 @@ export function SkipPill({
         isMpv={engine === "mpv"}
         visible={visible && undoShown}
         onUndo={onUndo}
+        recoverSec={recoverSec}
         onDismiss={onDismissUndo}
       />
     );
@@ -183,14 +187,17 @@ function UndoSkipPill({
   isMpv,
   visible,
   onUndo,
+  recoverSec,
   onDismiss,
 }: {
   isMpv: boolean;
   visible: boolean;
   onUndo: () => void;
+  recoverSec?: number;
   onDismiss?: () => void;
 }) {
   const t = useT();
+  const dismissLabel = recoverSec == null ? t("Hide Undo skip") : t("Dismiss");
   const glass = {
     radius: "9999px",
     shaderRadius: 0.48,
@@ -225,7 +232,7 @@ function UndoSkipPill({
           className="inline-flex h-full w-full items-center gap-2 rounded-full bg-transparent px-5 pb-[2px] text-[14px] font-semibold text-white transition-transform active:scale-[0.97]"
         >
           <Undo2 size={18} strokeWidth={2.2} />
-          {t("Undo skip")}
+          {recoverSec == null ? t("Undo skip") : t("Jump to {time}", { time: fmtTime(recoverSec) })}
         </button>
       </ThreeLiquidGlassSurface>
       {onDismiss && (
@@ -233,8 +240,8 @@ function UndoSkipPill({
           <button
             type="button"
             onClick={onDismiss}
-            aria-label={t("Hide Undo skip")}
-            title={t("Hide Undo skip")}
+            aria-label={dismissLabel}
+            title={dismissLabel}
             className="flex h-full w-full items-center justify-center rounded-full bg-transparent text-white/70 transition-[color,transform] hover:text-white active:scale-[0.97]"
           >
             <X size={16} strokeWidth={2.4} />

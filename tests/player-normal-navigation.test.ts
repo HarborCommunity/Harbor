@@ -10,6 +10,7 @@ import { createRoot } from "react-dom/client";
 import * as leave from "../src/lib/player/leave-confirm";
 import * as justCame from "../src/lib/player/just-came";
 import * as loadIdentity from "../src/lib/player/load-identity";
+import * as movieResume from "../src/lib/player/movie-resume";
 import * as playbackEnd from "../src/lib/player/playback-end";
 import { stepBack } from "../src/lib/app-back";
 import * as back from "../src/lib/back-intercept";
@@ -86,6 +87,7 @@ function harness() {
     },
     "@/lib/player/just-came": justCame,
     "@/lib/player/load-identity": loadIdentity,
+    "@/lib/player/movie-resume": movieResume,
     "@/lib/player/playback-clock": { getPlaybackPosition: () => 42 },
     "@/lib/player/playback-end": playbackEnd,
     "@/lib/resume": { saveResumeMs: (...args: unknown[]) => calls.push(["resume", ...args]) },
@@ -106,7 +108,10 @@ function harness() {
         settings: { animeWatchedThreshold: 85, nonAnimeWatchedThreshold: 85 },
       }),
     },
-    "@/lib/watched-threshold": { isAnimePlayback: () => false, watchedThreshold: () => 85 },
+    "@/lib/watched-threshold": {
+      isAnimePlayback: () => false,
+      configuredWatchedThreshold: () => 85,
+    },
     "@/lib/nuvio/nuvio-client": {
       getNuvioAccountId: () => null,
       isNuvioProviderActive: () => false,
@@ -1393,6 +1398,8 @@ test("the original close flow saves progress before PiP, casting, fullscreen and
       undefined,
       undefined,
       "fixture-profile",
+      undefined,
+      undefined,
     ]);
     assert.deepEqual(h.calls[1], [
       "playback",

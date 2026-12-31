@@ -12,6 +12,7 @@ import { BpAnimeHeroActions } from "./bp-anime-hero-actions";
 import { BpAnimeHeroAvailability, BpAnimeHeroMeta } from "./bp-anime-hero-meta";
 import type { BpPagePhase } from "./bp-catalog-page";
 import { cwMeta } from "./bp-cw-row";
+import { bpMovieResume } from "./detail/bp-resume-mark";
 import {
   readBpCwItem,
   seedBpMeta,
@@ -128,6 +129,8 @@ export function BpAnimeHero({
       : busCw && busCw._id === subject?.id
         ? busCw
         : null;
+  const movie = bpMovieResume(subject, resume, settings);
+  const action = movie?.action ?? (resume ? "resume" : "play");
 
   const fade = on ? BP_COPY_IN : BP_COPY_OUT;
 
@@ -152,7 +155,7 @@ export function BpAnimeHero({
           <div className="flex min-h-[clamp(88px,13.7vh,160px)] items-end">
             <BpHeroLogo id={subject?.id} title={hero?.name ?? subject?.name ?? ""} logo={logo} />
           </div>
-          <BpAnimeHeroMeta hero={hero} resume={resume} />
+          <BpAnimeHeroMeta hero={hero} resume={action === "resume" ? resume : null} />
           {hero?.description && (
             <p
               data-bp-hero-desc-anime
@@ -167,7 +170,7 @@ export function BpAnimeHero({
           phase={phase}
           subject={subject}
           lead={lead}
-          resume={Boolean(resume)}
+          action={action}
           onSelect={onSelect}
         />
 

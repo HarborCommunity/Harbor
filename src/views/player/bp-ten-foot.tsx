@@ -63,6 +63,7 @@ export type BpTenFootProps = {
   currentFileIdx: number | null;
   onSwitchStream: (stream: ScoredStream) => void | Promise<void>;
   skipSegments: SkipSegment[];
+  recovery: PlayerOverlayLayersProps["recovery"];
   hasNextEpisode: boolean;
   hasNextEpDisplay: boolean;
   nextEp: PlayEpisode | null;
@@ -188,6 +189,7 @@ function BpTenFoot(props: BpTenFootProps) {
           <SkipPillContainer
             tenFoot
             engine={engine}
+            recovery={props.recovery}
             skipSegments={props.skipSegments}
             durationSec={snap.durationSec}
             hasNextEpisode={props.hasNextEpisode}
@@ -412,6 +414,7 @@ export function BpTenFootLayer({ p }: { p: PlayerOverlayLayersProps }) {
       currentFileIdx={p.currentFileIdx ?? null}
       onSwitchStream={p.onSwitchStream}
       skipSegments={p.skipSegments}
+      recovery={p.recovery}
       hasNextEpisode={p.hasNextEpisode}
       hasNextEpDisplay={p.hasNextEpDisplay}
       nextEp={p.nextEp}

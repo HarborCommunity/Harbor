@@ -20,7 +20,7 @@ type RawResponse = {
   };
 };
 
-const cache = new Map<string, SkipSegment[]>();
+const cache = new Map<string, { segments: SkipSegment[]; creditsSec?: number }>();
 const inflight = new Map<string, Promise<SkipSegment[]>>();
 
 let coolingUntil = 0;
@@ -37,11 +37,11 @@ export function toSegment(raw: RawSeg | null | undefined, kind: SkipKind): SkipS
   return { kind, startSec: start / 1000, endSec: end / 1000, source: "skipdb" };
 }
 
-export function fetchSkipDbSegments(
+function lookupKey(
   imdbId: string,
   episode: { season: number; episode: number } | undefined,
   durationSec: number,
-): Promise<SkipSegment[]> {
+) {
   const params = new URLSearchParams();
   params.set("imdb_id", imdbId);
   if (episode) {
@@ -49,9 +49,23 @@ export function fetchSkipDbSegments(
     params.set("episode", String(episode.episode));
   }
   if (durationSec > 0) params.set("duration", String(Math.round(durationSec)));
-  const key = params.toString();
+  return params.toString();
+}
+
+/** Only reuse a matching movie lookup already made for the skip button. */
+export function cachedMovieCreditsSec(imdbId: string, durationSec: number): number | undefined {
+  if (!imdbId.startsWith("tt") || !(durationSec > 0)) return;
+  return cache.get(lookupKey(imdbId, undefined, durationSec))?.creditsSec;
+}
+
+export function fetchSkipDbSegments(
+  imdbId: string,
+  episode: { season: number; episode: number } | undefined,
+  durationSec: number,
+): Promise<SkipSegment[]> {
+  const key = lookupKey(imdbId, episode, durationSec);
   const hit = cache.get(key);
-  if (hit) return Promise.resolve(hit);
+  if (hit) return Promise.resolve(hit.segments);
   if (Date.now() < coolingUntil) return Promise.resolve([]);
   const pending = inflight.get(key);
   if (pending) return pending;
@@ -59,7 +73,7 @@ export function fetchSkipDbSegments(
     const res = await fetch(`https://api.skipdb.tv/api/segments?${key}`);
     if (!res.ok) {
       if (res.status === 404) {
-        cache.set(key, []);
+        cache.set(key, { segments: [] });
       } else {
         coolingUntil = Date.now() + failureCooldownMs(res.status);
         warnProviderFailure("skipdb", res.status, key);
@@ -72,13 +86,17 @@ export function fetchSkipDbSegments(
     const add = (raw: RawSeg | null | undefined, kind: SkipKind) => {
       const seg = toSegment(raw, kind);
       if (seg) out.push(seg);
+      return seg;
     };
     add(s?.intro, "intro");
     add(s?.recap, "recap");
-    add(s?.outro, "outro");
+    const outro = add(s?.outro, "outro");
     add(s?.preview, "outro");
     out.sort((a, b) => a.startSec - b.startSec);
-    cache.set(key, out);
+    // Previews use the same button but may follow a scene after the credits.
+    const creditsSec =
+      !episode && outro && Math.abs(outro.endSec - durationSec) <= 5 ? outro.startSec : undefined;
+    cache.set(key, { segments: out, creditsSec });
     return out;
   })()
     .catch((): SkipSegment[] => [])

@@ -4,6 +4,8 @@ import { cloudLibraryPut, sendOlder } from "@/lib/stremio-write-queue";
 import { decodeWatchedEpisodes, encodeWatchedEpisodes } from "@/lib/stremio-watched";
 import { withItemLock } from "@/lib/stremio-item-lock";
 import { isMovieWatchedLocal } from "@/lib/movie-watched";
+import { finishedMovieForMark, matchingMovieCreditsMs } from "@/lib/player/movie-resume";
+import { readResumeEntry } from "@/lib/resume";
 import { noteUnsent, type WaitingTitle } from "@/lib/stremio-unsent-marks";
 import { detectAnimeForCw, isDetectedAnime } from "@/lib/anime-detect";
 import { readActiveStremioAuthKey } from "@/lib/auth";
@@ -155,7 +157,12 @@ async function putWithState(
       return true;
     const now = new Date().toISOString();
     const before = Date.parse(base?.state?.lastWatched ?? "") || 0;
-    const lastWatched = new Date(Math.max(at, before)).toISOString();
+    // Removing a watched flag must not make an old account pause outrank a newer local rewatch.
+    const keepingPause =
+      change.flaggedWatched === 0 && prev.timeOffset > 0 && change.timeOffset === prev.timeOffset;
+    const lastWatched = keepingPause
+      ? base?.state?.lastWatched || base?._mtime || prev.lastWatched
+      : new Date(Math.max(at, before)).toISOString();
     const state: FullState = { ...prev, ...change, lastWatched };
     const name = (base?.name?.trim() || meta.name || "").trim();
     if (!name) return false;
@@ -196,7 +203,16 @@ const asWatched = (prev: FullState) => ({
   flaggedWatched: 1,
   timesWatched: Math.max(1, prev.timesWatched),
 });
-const asUnwatched = () => ({ flaggedWatched: 0, timesWatched: 0 });
+
+function asUnwatched(authKey: string, meta: Meta, prev: FullState) {
+  const local = isInUse(authKey) ? readResumeEntry(meta.id) : null;
+  const finished = finishedMovieForMark(meta, {
+    ms: prev.timeOffset,
+    durationMs: prev.duration,
+    creditsMs: matchingMovieCreditsMs(local, prev.duration),
+  });
+  return { flaggedWatched: 0, timesWatched: 0, timeOffset: finished ? 0 : prev.timeOffset };
+}
 
 /** Sends what a film was marked as while the account did not answer. */
 export function sendWaitingMovie(
@@ -206,7 +222,7 @@ export function sendWaitingMovie(
   const change = (_base: LibraryItem | null, prev: FullState) => {
     const changedSince = (elsewhereNow()?.at ?? 0) > at;
     // Another device has watched it since.
-    if (!watched) return changedSince ? {} : asUnwatched();
+    if (!watched) return changedSince ? {} : asUnwatched(authKey, meta, prev);
     // Begun once more since, there or here, where the player takes the mark off.
     const isMarked = [meta.id, cid].every((id) => isMovieWatchedLocal(id));
     const playsAgain = prev.timeOffset > 0 && (changedSince || !isMarked);
@@ -225,7 +241,7 @@ export function markMovieWatchedStremio(
   if (isNuvioProviderActive()) return Promise.resolve(true);
   const { sent } = noteUnsent(authKey, meta, canonicalId, watched);
   return putWithState(authKey, meta, canonicalId, (_base, prev) =>
-    watched ? asWatched(prev) : asUnwatched(),
+    watched ? asWatched(prev) : asUnwatched(authKey, meta, prev),
   ).then((ok) => {
     if (ok) sent();
     return ok;

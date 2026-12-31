@@ -7,6 +7,7 @@ import * as React from "react";
 import * as jsxRuntime from "react/jsx-runtime";
 import { createRoot } from "react-dom/client";
 import { playerLoadIdentity } from "../src/lib/player/load-identity";
+import * as movieResume from "../src/lib/player/movie-resume";
 
 test("the actual App picker element forwards continuation and remounts for each context request", () => {
   const source = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
@@ -115,7 +116,11 @@ test("player load preserves an explicit short position and rejects an actor swap
     "@/lib/settings": {
       useSettings: () => ({ settings: { resumePlayback: true, resumePrompt: false } }),
     },
-    "@/lib/watched-threshold": { isAnimePlayback: () => false, watchedThreshold: () => 85 },
+    "@/lib/watched-threshold": {
+      isAnimePlayback: () => false,
+      configuredWatchedThreshold: () => 85,
+    },
+    "@/lib/player/movie-resume": movieResume,
     "@/lib/player/startup-profile": { playbackStartupProfile: () => "local" },
     "@/lib/player/live-src": { isLivePlaybackSrc: () => false },
     "@/lib/player/load-identity": { playerLoadIdentity },

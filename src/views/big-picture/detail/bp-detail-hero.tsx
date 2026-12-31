@@ -14,6 +14,7 @@ import { bpFacts } from "../bp-spotlight";
 import { useBpCardBadges } from "../use-bp-card-badges";
 import type { BpDetailAction } from "../use-bp-detail-actions";
 import { BpHeroMarks, BpTmdbKeyNote } from "./bp-hero-notes";
+import { bpMovieResume } from "./bp-resume-mark";
 import { BpSynopsis, useBpSynopsis } from "./bp-synopsis";
 import type { MediaServerConnection } from "@/lib/media-server/types";
 
@@ -62,15 +63,23 @@ export function BpDetailHero({
   const synopsis = useBpSynopsis(overview);
   const offset = cwEntry?.state?.timeOffset ?? 0;
   const duration = cwEntry?.state?.duration ?? 0;
-  const playLabel =
-    mark.resumed && mark.ep
-      ? t("Resume S{s}:E{e}", {
-          s: mark.ep.imdbSeason ?? mark.ep.season,
-          e: mark.ep.imdbEpisode ?? mark.ep.episode,
-        })
-      : offset > 60000
-        ? t("Resume")
-        : t("Play");
+  const movie = bpMovieResume(meta, cwEntry, settings);
+  let playLabel;
+  if (movie) {
+    playLabel =
+      movie.action === "replay"
+        ? t("Watch again")
+        : movie.action === "resume"
+          ? t("Resume")
+          : t("Play");
+  } else if (mark.resumed && mark.ep) {
+    playLabel = t("Resume S{s}:E{e}", {
+      s: mark.ep.imdbSeason ?? mark.ep.season,
+      e: mark.ep.imdbEpisode ?? mark.ep.episode,
+    });
+  } else {
+    playLabel = offset > 60_000 ? t("Resume") : t("Play");
+  }
 
   return (
     <div className="relative flex min-h-[clamp(420px,58vh,760px)] flex-col justify-end px-[var(--bp-gutter)] pb-[clamp(16px,2.2vh,38px)] [animation:bp-rise_var(--bp-dur-slow)_var(--bp-ease)_both] motion-reduce:[animation:none]">
@@ -121,7 +130,7 @@ export function BpDetailHero({
           playLabel={playLabel}
           onPlay={onPlay}
           actions={actions}
-          progress={duration > 0 ? offset / duration : 0}
+          progress={movie?.progress ?? (duration > 0 ? offset / duration : 0)}
           trailing={
             synopsis.canExpand
               ? {

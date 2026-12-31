@@ -13,6 +13,7 @@ const { isMovieWatchedLocal, setMovieWatchedLocal } = await import("@/lib/movie-
 const { readPlayback } = await import("@/lib/playback-history");
 const { setPlaybackClock } = await import("@/lib/player/playback-clock");
 const { useProfiles } = await import("@/lib/profiles");
+const { readResumeMs } = await import("@/lib/resume");
 const { syncSeriesWatchedToStremio } = await import("@/lib/stremio-episode-watched");
 const { startMarksRetry } = await import("@/lib/stremio-marks-retry");
 const { stremioSessionKey } = await import("@/lib/stremio-session");
@@ -30,6 +31,7 @@ type Item = {
   state: { watched: string | null; timeOffset: number; flaggedWatched?: number };
 };
 type Person = "anna" | "ben";
+type FilmOptions = { byTmdb?: boolean; guess?: boolean; credits?: number; threshold?: number };
 /** Something that happens in the house while a service takes its time to answer. */
 type Meanwhile = () => Promise<unknown>;
 
@@ -42,7 +44,7 @@ let series = 0;
 async function home(
   t: TestContext,
   type: "series" | "movie" = "series",
-  { byTmdb = false, guess = false } = {},
+  { byTmdb = false, guess = false, credits, threshold }: FilmOptions = {},
 ) {
   series += 1;
   const id = `tt900000${series}`;
@@ -101,7 +103,12 @@ async function home(
     const at = status === "playing" ? 600 : 0;
     const playback = {
       src: src as never,
-      snap: { status, positionSec: at, durationSec: at && 3_000 } as never,
+      snap: {
+        status,
+        positionSec: at,
+        durationSec: at && 3_000,
+        chapters: credits ? [{ title: "End Credits", startSec: credits }] : [],
+      } as never,
       resolvedImdbId: id,
       resolvedImdbVerified: !guess,
     };
@@ -140,7 +147,10 @@ async function home(
       isPrimary: name === "anna",
       shareStremioWith: null,
     }));
-    const settings = JSON.stringify({ profilePromptInterval: "never" });
+    const settings = JSON.stringify({
+      profilePromptInterval: "never",
+      nonAnimeWatchedThreshold: threshold,
+    });
     localStorage.setItem("harbor.profiles.v1", JSON.stringify({ profiles, activeId: ids.anna }));
     localStorage.setItem("harbor.settings", settings);
     localStorage.setItem("harbor.settings.shared", settings);
@@ -295,6 +305,7 @@ async function home(
     /** The one who is there has seen the film. */
     seesFilm: () => act(() => setMovieWatchedLocal(id, true)),
     hasSeenFilm: () => isMovieWatchedLocal(id),
+    resumeAt: () => readResumeMs(meta.id) / 1_000,
     /** The same for the page from which it was played. */
     hasSeenItThere: () => isMovieWatchedLocal(meta.id),
     /** Whether the account of somebody says so. */
@@ -505,18 +516,37 @@ test("who comes back to a film that has not moved meanwhile goes on with it", as
   assert.deepEqual(house.places("ben"), [undefined, undefined]);
 });
 
-test("who comes for the last minutes of a film has not seen it, here or in the account", async (t) => {
-  const house = await home(t, "movie");
-  await house.watches(600, 603);
-  await house.watches(2_640, 2_643);
-  assert.equal(house.hasSeenFilm(), true);
+for (const [when, options, stop, finished] of [
+  ["just below 90%", {}, 2_699, false],
+  ["at 90%", {}, 2_700, true],
+  ["at early credits", { credits: 2_640 }, 2_640, true],
+  ["before late credits", { credits: 2_820 }, 2_819, false],
+  ["before a custom threshold", { credits: 2_640, threshold: 95 }, 2_800, false],
+] as const)
+  test(`a film stopped ${when} has the same progress here and in the account`, async (t) => {
+    const house = await home(t, "movie", options);
+    await house.watches(600, 603);
+    await house.watches(stop - 1, stop);
+    await house.closes();
+    assert.equal(house.hasSeenFilm(), finished);
+    assert.equal(house.filmIsSeenBy("anna"), finished);
+    assert.equal(house.resumeAt(), finished ? 0 : stop);
+    assert.equal(house.places("anna")[0], finished ? 0 : stop);
+  });
 
-  await house.opens("ben");
-  await house.watches(2_644, 2_720);
-  await house.closes();
-  assert.equal(house.hasSeenFilm(), false);
-  assert.equal(house.filmIsSeenBy("ben"), false);
-});
+for (const credits of [undefined, 2_640])
+  test(`a viewer joining at 88% ${credits ? "sees only the credits" : "can still finish the film"}`, async (t) => {
+    const house = await home(t, "movie", { credits });
+    await house.watches(600, 603);
+    await house.watches(2_640, 2_643);
+    assert.equal(house.hasSeenFilm(), !!credits);
+
+    await house.opens("ben");
+    await house.watches(2_644, 2_720);
+    await house.closes();
+    assert.equal(house.hasSeenFilm(), !credits);
+    assert.equal(house.filmIsSeenBy("ben"), !credits);
+  });
 
 test("a film that is over by then counts, also when its record is changed on a phone meanwhile", async (t) => {
   const house = await home(t, "movie");

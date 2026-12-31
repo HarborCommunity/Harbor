@@ -18,6 +18,7 @@ import { createHotkeyMatcher, isPlayerHotkeyTarget, isTypingTarget } from "@/lib
 import { isPlayerInteractionLocked } from "@/lib/player/interaction-lock";
 import type { SpoilerMask } from "@/lib/spoilers";
 import type { PlayEpisode } from "@/lib/view";
+import type { MovieRecovery } from "./hooks/use-bridge-load";
 
 const UNDO_SKIP_MS = 4000;
 
@@ -40,6 +41,7 @@ const OUTRO_END_TOLERANCE_SEC = 5;
 
 export function SkipPillContainer({
   engine,
+  recovery,
   skipSegments,
   durationSec,
   hasNextEpisode,
@@ -54,6 +56,7 @@ export function SkipPillContainer({
   onCancelAutoNext,
 }: {
   engine: "html5" | "mpv";
+  recovery?: MovieRecovery | null;
   skipSegments: SkipSegment[];
   durationSec: number;
   hasNextEpisode: boolean;
@@ -75,7 +78,9 @@ export function SkipPillContainer({
     (watchEnd && durationSec - pos <= leadSec) || activeSegment(skipSegments, pos) ? pos : null,
   );
   const positionSec = tick ?? getPlaybackPosition();
-  const realActiveSkip = activeSegment(skipSegments, positionSec);
+  const segment = activeSegment(skipSegments, positionSec);
+  const jump = visible && allowAutoSkip && segment?.kind !== "ad" ? recovery : null;
+  const realActiveSkip = jump ? null : segment;
   // Credits that stop well before the file does are not the end of the episode:
   // jumping to the next one would skip whatever follows (a preview, an epilogue
   // scene). Only an outro that runs into the end may offer the next episode.
@@ -114,12 +119,23 @@ export function SkipPillContainer({
   }, [undo]);
 
   const autoSkippedRef = useRef<SkipSegment | null>(null);
+  const recoveredSecRef = useRef<number | null>(null);
   useEffect(() => {
     autoSkippedRef.current = null;
     setUndo(null);
   }, [skipSegments]);
   useEffect(() => {
+    if (!allowAutoSkip) recoveredSecRef.current = null;
     if (!allowAutoSkip || positionSec <= 0 || !realActiveSkip) return;
+    // Don't undo an explicit return to the credits when auto-skip is enabled.
+    const recovered = recoveredSecRef.current;
+    if (
+      recovered != null &&
+      realActiveSkip.kind === "outro" &&
+      recovered >= realActiveSkip.startSec &&
+      recovered < realActiveSkip.endSec
+    )
+      return;
     const wantSkip =
       (realActiveSkip.kind === "intro" && settings.autoSkipIntro) ||
       (realActiveSkip.kind === "recap" && settings.autoSkipRecap) ||
@@ -259,6 +275,7 @@ export function SkipPillContainer({
 
   const shared = {
     segment: activeSkip,
+    recoverSec: jump?.sec,
     progress,
     hasNextEp: pillOffersUpNext,
     nextEp,
@@ -291,14 +308,22 @@ export function SkipPillContainer({
   };
 
   // Undo brings the segment's Skip button back even if its window had already retired it.
-  const undoSkip = undo
+  const undoSkip = jump
     ? () => {
-        setHiddenKey((prev) => (prev === undo.key ? null : prev));
-        setUndo(null);
-        onSkip(undo.fromSec);
+        // Keep the opening segment from racing the seek before the clock catches up.
+        autoSkippedRef.current = segment;
+        recoveredSecRef.current = jump.sec;
+        jump.dismiss();
+        onSkip(jump.sec);
       }
-    : undefined;
-  const dismissUndo = undo ? () => setUndo(null) : undefined;
+    : undo
+      ? () => {
+          setHiddenKey((prev) => (prev === undo.key ? null : prev));
+          setUndo(null);
+          onSkip(undo.fromSec);
+        }
+      : undefined;
+  const dismissUndo = jump?.dismiss ?? (undo ? () => setUndo(null) : undefined);
 
   const hotkeyActionsRef = useRef({ skip: () => {}, undo: () => {} });
   hotkeyActionsRef.current = {

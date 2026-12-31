@@ -142,8 +142,8 @@ export function useBpDetail(metaId: string): BpDetailData {
       trailerYtId: sourceValues.trailerCandidates?.[0] ?? base.trailerYtId,
     };
   }, [detail, sourceMeta, sourceValues]);
-  const displayMeta = useMemo(
-    () =>
+  const displayMeta = useMemo(() => {
+    const title: Meta | null =
       meta ??
       (displayDetail
         ? {
@@ -158,9 +158,12 @@ export function useBpDetail(metaId: string): BpDetailData {
             imdbRating: displayDetail.rating,
             genres: displayDetail.genres,
           }
-        : null),
-    [meta, displayDetail, id, type],
-  );
+        : null);
+    if (title?.type === "movie" && !title.runtime && displayDetail?.runtime) {
+      return { ...title, runtime: displayDetail.runtime };
+    }
+    return title;
+  }, [meta, displayDetail, id, type]);
 
   useEffect(() => {
     if (meta?.name) rememberMeta(id, meta);

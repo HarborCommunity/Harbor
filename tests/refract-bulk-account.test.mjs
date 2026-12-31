@@ -27,6 +27,9 @@ function harness(initialKey = "rfk_original_fixture") {
     "@/lib/publicmetadb/history": { markPmdbWatched: noop, unmarkPmdbWatched: noop },
     "@/lib/publicmetadb/ids": { stremioIdToPmdbTarget: () => null },
     "@/lib/movie-watched": { setMovieWatchedLocal: noop },
+    "@/lib/player/movie-resume": {
+      updateMovieResumeMark: () => assert.fail("A series must not change a movie's position"),
+    },
     "@/lib/manual-watched": {
       recordManualWatchedMeta: noop,
       setManualWatchedMany: (...args) => local.push(args),

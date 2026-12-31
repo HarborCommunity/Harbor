@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { hookHarness } from "./helpers/hook-harness.ts";
+import { fmtTime } from "../src/components/player/transport/transport-utils.ts";
 import * as back from "../src/views/big-picture/bp-back.ts";
 
 for (const webgl of [false, true])
@@ -209,6 +210,8 @@ test("a panel owns Back and disarms the stage shortcut until it closes", (t) => 
     {
       ...mocks,
       "@/components/icons/adskip-icon": {},
+      "@/components/player/transport/transport-utils": { fmtTime },
+      "../bp-i18n": { useBpT: () => (key, vars) => ({ key, vars }) },
       "@/lib/gamepad/layout": {},
       "@/lib/gamepad/use-pad-buttons": { usePadButtons: () => null },
       "./bp-up-next": {
@@ -242,4 +245,18 @@ test("a panel owns Back and disarms the stage shortcut until it closes", (t) => 
   shell.panel = null;
   assert.equal(render(), true);
   assert.deepEqual([cancelled, skipped], [1, 1]);
+
+  let recovered = 0;
+  const pill = skip.render({
+    visible: true,
+    segment: null,
+    recoverSec: 6264,
+    onUndo: () => recovered++,
+  });
+  const jump = pill.children.children[0];
+  assert.equal(jump["data-bp-focusable"], "");
+  assert.deepEqual(jump.children[1], { key: "Jump to {time}", vars: { time: "1:44:24" } });
+  assert.equal(recovered, 0);
+  jump.onClick();
+  assert.equal(recovered, 1);
 });

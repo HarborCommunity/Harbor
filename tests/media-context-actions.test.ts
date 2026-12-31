@@ -81,6 +81,7 @@ function harness() {
       }),
     },
     "./movie-watched": { setMovieWatchedLocalAcknowledged: step("local-movie") },
+    "./player/movie-resume": { updateMovieResumeMark: () => {} },
     "./watched-flag": { setWatchedFlagAcknowledged: step("flag") },
     "./manual-watched": {
       setManualWatchedManyAcknowledged: step("local-episodes"),

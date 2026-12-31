@@ -45,7 +45,8 @@ function harness(position: { at: number }, settings: Record<string, unknown>) {
       "@/lib/hotkeys": hotkeys,
       "@/lib/player/interaction-lock": interactionLock,
       "@/lib/skip-intro": {
-        activeSegment: (_s: any, at: number) => (at >= 10 && at < 90 ? segment : null),
+        activeSegment: (segments: any[], at: number) =>
+          segments.find((s) => at >= s.startSec && at < s.endSec) ?? null,
         resolveSkipPillProgress,
         resolveSkipPillWindowMs,
         resolveSkipPillWindowProgress,
@@ -89,6 +90,59 @@ function harness(position: { at: number }, settings: Record<string, unknown>) {
   };
   return { h, segment, press };
 }
+
+test("desktop and TV offer the previous movie position ahead of Skip Intro, without jumping past credits", () => {
+  for (const tenFoot of [false, true]) {
+    const position = { at: 4 };
+    const seeks: number[] = [];
+    const { h, segment } = harness(position, { autoSkipIntro: true, autoSkipOutro: true });
+    const args = {
+      tenFoot,
+      visible: true,
+      durationSec: 1800,
+      skipSegments: [
+        { ...segment, startSec: 0 },
+        { ...segment, kind: "outro", startSec: 1700, endSec: 1800 },
+      ],
+      onSkip: (s: number) => seeks.push(s),
+    };
+    let dismissed = false;
+    const recovery = { sec: 1745, dismiss: () => (dismissed = true) };
+    const props = h.render({ ...args, recovery });
+    assert.equal(props.segment, null);
+    assert.equal(props.recoverSec, 1745);
+    assert.deepEqual(seeks, []);
+    props.onUndo();
+    assert.equal(dismissed, true);
+    h.render(args);
+    position.at = 1745;
+    h.render(args);
+    assert.deepEqual(seeks, [1745]);
+    h.unmount();
+  }
+});
+
+test("dismissing movie recovery restores Skip Intro and never hides an ad skip", () => {
+  const position = { at: 4 };
+  const { h, segment } = harness(position, {});
+  const skipSegments = [{ ...segment, startSec: 0 }];
+  const args = {
+    skipSegments,
+    visible: true,
+    durationSec: 1800,
+    onSkip: () => assert.fail("unexpected seek"),
+  };
+  let dismissed = false;
+  const recovery = { sec: 1745, dismiss: () => (dismissed = true) };
+  h.render({ ...args, recovery }).onDismissUndo();
+  assert.equal(dismissed, true);
+  assert.equal(h.render(args).segment, skipSegments[0]);
+  const ad = { ...skipSegments[0], kind: "ad" };
+  const props = h.render({ ...args, skipSegments: [ad], recovery });
+  assert.equal(props.onUndo, undefined);
+  assert.equal(props.segment, ad);
+  h.unmount();
+});
 
 test("a manual skip offers Undo, which seeks back and keeps the Skip button", () => {
   const position = { at: 20 };

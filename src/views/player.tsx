@@ -1534,6 +1534,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
   const onNextEpisode = useCallback(() => playNextRef.current(), [playNextRef]);
   const {
     pendingResumeSec,
+    recovery,
     acknowledgeResume,
     pendingSeekSec,
     initialSeek,
@@ -1543,6 +1544,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     resumeReady,
   } = useBridgeLoad({
     androidSrc: isAndroid() && engine === "mpv" ? activeMediaSrc : undefined,
+    durationSec: snap.durationSec,
     bridgeRef,
     inRoomRef,
     isHostRef,
@@ -1925,6 +1927,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     clearStrokes,
     showWaiting,
     pendingResumeSec,
+    recovery: roomGuest || isSwitchedActive ? null : recovery,
     pendingSeekSec,
     skipSegments,
     hasNextEpisode: hasNextEpisodeNow,

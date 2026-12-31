@@ -40,6 +40,7 @@ type Item = {
     flaggedWatched?: number;
     timesWatched?: number;
     timeOffset?: number;
+    duration?: number;
     lastWatched?: string;
     video_id?: string;
     season?: number;
@@ -272,6 +273,7 @@ export async function home(
     },
     /** The film as a page has it that knows only its IMDb id. */
     imdb,
+    film,
     /** Marks the whole series in a row that has it from TMDB. */
     marksSeriesInARow: async () => {
       const title = { ...series, id: `tmdb:tv:${homes}` } as never;

@@ -57,6 +57,9 @@ import { useMetadataSourceValues } from "@/hooks/use-metadata-source-values";
 import { useEpisodeSource } from "@/hooks/use-episode-source";
 import { useMdblistScores } from "@/lib/providers/mdblist";
 import { adoptRemoteResume, lastPlayedEpisode, readResumeEntry } from "@/lib/resume";
+import { movieResumeAction, movieResumeFromLibrary } from "@/lib/player/movie-resume";
+import { privateCwProfileId } from "@/lib/cw-profile";
+import { isCwDismissed } from "@/lib/cw-dismiss";
 import { advancePastFinished } from "@/lib/detail-resume-advance";
 import { localCwEntry, localCwVersion, subscribeLocalCw } from "@/lib/local-cw";
 import { omdbPrefetch, omdbScores, type OmdbScores } from "@/lib/providers/omdb";
@@ -233,7 +236,6 @@ import { notifyTrackerStatusChanged } from "@/lib/tracker-status-events";
 import { SeriesEpisodes } from "./detail/series-episodes";
 import { nextEpisodeAfter } from "@/lib/series-episodes";
 import { CinemetaEpisodes } from "./detail/cinemeta-episodes";
-import { startsInTheMiddle } from "./detail/left-in-the-middle";
 import { AnimeEpisodes } from "./detail/anime-episodes";
 import { animeSeasonKey } from "./detail/anime-episodes/anime-season-key";
 import { EpisodeHeatmap, type EpisodeHeatmapEpisodeInfo } from "./detail/episode-heatmap";
@@ -1306,7 +1308,14 @@ function DetailContent({
                     t: rowT ?? Date.now(),
                   });
                 } else {
-                  adoptRemoteResume(meta.id, offsetMs, rowT ?? 0);
+                  adoptRemoteResume(
+                    meta.id,
+                    offsetMs,
+                    rowT ?? 0,
+                    undefined,
+                    undefined,
+                    (latest.duration_seconds || 0) * 1000,
+                  );
                 }
               }
             }
@@ -2094,6 +2103,7 @@ function DetailContent({
       // -- and the episode branch is then never reached, which is a silent zero streams. The
       // provider's own word is the one that decides.
       type: capstanMeta ? capstanMeta.kind : meta.type,
+      runtime: meta.runtime ?? runtime ?? cinemetaFull?.runtime,
       logo,
       background: streamBackdrop,
       seasonPosters: detailSeasonPosters ?? meta.seasonPosters,
@@ -2107,6 +2117,8 @@ function DetailContent({
       meta,
       title,
       capstanMeta?.kind,
+      runtime,
+      cinemetaFull?.runtime,
       logo,
       streamBackdrop,
       detail?.releaseDate,
@@ -2819,6 +2831,20 @@ function DetailContent({
     isAnime && lastPlay
       ? animePlayEpisode(animeEpisodes, lastPlay, idAnime, animeCanonicalId)
       : undefined;
+  const movieItem =
+    !isSeries &&
+    libraryItem?.type === "movie" &&
+    !privateCwProfileId() &&
+    !isCwDismissed(libraryItem)
+      ? libraryItem
+      : null;
+  const movieEntry = !isSeries ? movieResumeFromLibrary(movieItem, readResumeEntry(meta.id)) : null;
+  const movieAction = movieResumeAction(
+    movieEntry,
+    settings,
+    { ...playMeta, isAnime },
+    movieItem?.state?.duration,
+  );
   const smartPlayLabel =
     inSession && !liveContext
       ? t("Play Together")
@@ -2830,9 +2856,11 @@ function DetailContent({
               lastPlay.season,
             e: animeResumeTarget?.imdbEpisode ?? lastPlay.episode,
           })
-        : !isSeries && startsInTheMiddle(readResumeEntry(meta.id), settings)
+        : movieAction === "resume"
           ? t("Resume")
-          : t("Play");
+          : movieAction === "replay" || (!movieEntry && watchedMark && !privateCwProfileId())
+            ? t("Watch again")
+            : t("Play");
 
   const isDroppableSeries =
     !liveContext &&

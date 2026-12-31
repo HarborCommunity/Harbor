@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useAuth } from "@/lib/auth";
+import { cwProfileScope } from "@/lib/cw-profile";
+import { resumeLibraryGetOne } from "@/lib/player/resume-start";
+import { takeStremioPlace } from "@/lib/stremio-places";
 import { localToLibraryItem } from "@/lib/continue-watching";
 import { listLocalCwMerged, localCwVersion, subscribeLocalCw } from "@/lib/local-cw";
 import { CLOUD_OK, libraryGetOne, type LibraryItem } from "@/lib/stremio";
@@ -11,8 +14,13 @@ import { useWhoIsThere } from "@/lib/who-is-there";
 // The recency capped Continue Watching list misses anything older than its top
 // slice and is keyed on tt ids, so tmdb metas never match. Resolve per title
 // the way the desktop detail view does.
-export function useBpLibraryItem(metaId: string, imdbId: string | null): LibraryItem | null {
+export function useBpLibraryItem(
+  metaId: string,
+  imdbId: string | null,
+  type?: string,
+): LibraryItem | null {
   const { authKey } = useAuth();
+  const privateMovie = type === "movie" && cwProfileScope().private && !isNuvioProviderActive();
   const person = useWhoIsThere();
   const localVersion = useSyncExternalStore(subscribeLocalCw, localCwVersion);
   // Stremio never stores anime progress, and without an account this device's own history is
@@ -70,14 +78,18 @@ export function useBpLibraryItem(metaId: string, imdbId: string | null): Library
       return;
     }
 
-    if (!authKey) return;
+    if (!authKey || privateMovie) return;
 
     let cancelled = false;
     void (async () => {
       for (const cid of candidates) {
-        const found = await libraryGetOne(authKey, cid).catch(() => null);
+        const found =
+          type === "movie"
+            ? await resumeLibraryGetOne(authKey, cid, true)
+            : await libraryGetOne(authKey, cid).catch(() => null);
         if (cancelled) return;
         if (found) {
+          if (type === "movie") takeStremioPlace(metaId, found, false);
           setItem(found);
           return;
         }
@@ -86,8 +98,9 @@ export function useBpLibraryItem(metaId: string, imdbId: string | null): Library
     return () => {
       cancelled = true;
     };
-  }, [authKey, person, metaId, imdbId]);
+  }, [authKey, person, metaId, imdbId, type, privateMovie]);
 
+  if (privateMovie) return local;
   const newer = local && (!item || Date.parse(local._mtime) > Date.parse(item._mtime));
   return newer ? local : item;
 }

@@ -111,6 +111,7 @@ export type PlayerOverlayLayersProps = {
   clearStrokes: () => void;
   showWaiting: boolean;
   pendingResumeSec: number | null;
+  recovery: Tools["recovery"];
   pendingSeekSec: number | null;
   skipSegments: Tools["skipSegments"];
   hasNextEpisode: boolean;
@@ -363,6 +364,7 @@ export const PlayerOverlayLayers = memo(function PlayerOverlayLayers(p: PlayerOv
         drawMode={p.drawMode}
         showWaiting={p.showWaiting}
         pendingResumeSec={p.pendingResumeSec}
+        recovery={p.recovery}
         pendingSeekSec={p.pendingSeekSec}
         skipSegments={p.skipSegments}
         durationSec={p.snap.durationSec}
