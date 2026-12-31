@@ -79,6 +79,8 @@ function playingKeyOf(
 
 export function SearchSection(
   props: SubtitleMenuProps & {
+    fullFilenames?: boolean;
+    onToggleFullFilenames?: () => void;
     focusLang?: string | null;
     focusLabel?: string | null;
     onClearFocus?: () => void;
@@ -624,6 +626,11 @@ export function SearchSection(
           <FilterChip active={sortBySource} onClick={() => setSortBySource((v) => !v)}>
             {t("Sort by source")}
           </FilterChip>
+          {props.onToggleFullFilenames && (
+            <FilterChip active={!!props.fullFilenames} onClick={props.onToggleFullFilenames}>
+              {t("Full filenames")}
+            </FilterChip>
+          )}
           <span className="ms-auto text-[11px] tabular-nums text-ink-subtle">
             {t("{shown} of {total}", { shown: filtered?.length ?? 0, total: results.length })}
           </span>
@@ -678,6 +685,7 @@ export function SearchSection(
             lang={lang}
             items={items}
             defaultOpen={i === 0}
+            fullFilenames={props.fullFilenames}
             streamHints={resultStreamHints}
             onAdd={(r) =>
               onAddSubtitle(r.url, r.lang, subtitleTitleOf(r), subtitleLoadMetadataOf(r))

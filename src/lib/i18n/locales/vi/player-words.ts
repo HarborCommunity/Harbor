@@ -1,4 +1,5 @@
 const playerWords: Record<string, string> = {
+  "Full filenames": "Tên tệp đầy đủ",
   "Picture subtitles need a paired computer.": "Phụ đề dạng ảnh cần máy tính đã ghép đôi.",
   "Show time left": "Hiện thời gian còn lại",
   "Show total length": "Hiện tổng thời lượng",

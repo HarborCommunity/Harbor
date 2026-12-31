@@ -14,7 +14,12 @@ import { markAddedSub, useAddedSubs } from "@/lib/subtitles/added-subs";
 import { gatherSubtitleAddons } from "@/lib/subtitles/addon-source";
 import { useTranslationJobs } from "@/lib/subtitles/translation-jobs";
 import { languageName } from "@/lib/subtitles/language";
-import { providerLabel, releaseOf, subtitleLoadMetadataOf } from "@/lib/subtitles/provider-label";
+import {
+  providerLabel,
+  releaseOf,
+  subtitleLoadMetadataOf,
+  subtitleResultName,
+} from "@/lib/subtitles/provider-label";
 import {
   MANUAL_SUBTITLE_TIMEOUTS,
   searchSubtitles,
@@ -58,6 +63,8 @@ export type BpSubtitleFindProps = {
   /** What the player published about the playing file, so the search can ask the right addons. */
   playing?: SubtitleContentContext | null;
   hideHI: boolean;
+  fullFilenames?: boolean;
+  onToggleFullFilenames?: () => void;
   forcedOnly: boolean;
   onToggleHideHI: () => void;
   onToggleForcedOnly: () => void;
@@ -347,6 +354,13 @@ export function BpSubtitleFind(props: BpSubtitleFindProps) {
         )}
         <Chip label={t("Hide HI/SDH")} on={hideHI} onPress={props.onToggleHideHI} />
         <Chip label={t("Forced only")} on={forcedOnly} onPress={props.onToggleForcedOnly} />
+        {props.onToggleFullFilenames && (
+          <Chip
+            label={t("Full filenames")}
+            on={props.fullFilenames}
+            onPress={props.onToggleFullFilenames}
+          />
+        )}
       </Row>
       {(searching || pending > 0) && (
         <p className={NOTE}>
@@ -366,12 +380,19 @@ export function BpSubtitleFind(props: BpSubtitleFindProps) {
       {flat.slice(0, visibleCount).map(({ lang, r }, i) => {
         const added = addedUrls.has(r.url);
         const translating = translatingUrls.has(r.url);
+        const name = props.fullFilenames ? subtitleResultName(r) : undefined;
         return (
           <div key={subtitleRowKey(r)} className="contents">
             {(i === 0 || flat[i - 1].lang !== lang) && <p className={LABEL}>{lang}</p>}
             <SubLine
-              title={releaseOf(r) || r.title || lang}
-              detail={resultDetail(r, t)}
+              title={name?.title || releaseOf(r) || r.title || lang}
+              wrap={props.fullFilenames}
+              streamHints={
+                sameTarget(target, home)
+                  ? { release: props.playing?.release ?? props.playing?.filename }
+                  : undefined
+              }
+              detail={resultDetail(r, t, name)}
               badges={
                 translating
                   ? [t("Translating… we'll add it when it's ready")]

@@ -100,7 +100,7 @@ import { MenuSurface, menuItemClass, useMenuExecution } from "./context-menu/men
 import { ActionItems, QuickActions, MenuIcon } from "./context-menu/action-items";
 import type { ActionSource } from "@/lib/context-actions";
 import { contextNavigationFooter, partitionContextActions } from "@/lib/context-quick-actions";
-import { contentActions } from "./context-menu/content-actions";
+import { contentActions, copyContextText } from "./context-menu/content-actions";
 import { parseExternalLink } from "@/lib/social/external-link-policy";
 import { usePageContextTarget } from "@/chrome/context-page-navigation";
 import { isBackgroundMenuTarget, isPageContextBackground } from "@/lib/context-page-background";
@@ -1010,12 +1010,26 @@ export function ContextMenu() {
       );
     }
   } else if (state.target.kind === "subtitle") {
-    const { download, details } = state.target;
+    const { download, details, filename } = state.target;
     if (details) {
       items.push(
         <SubtitleDetailsCard key="subtitle-details" details={details} onBack={close} t={t} />,
       );
       items.push(<Separator key="subtitle-details-separator" />);
+    }
+    if (filename) {
+      items.push(
+        <Item
+          key="copy-subtitle-filename"
+          icon={<Copy size={14} strokeWidth={2} />}
+          label={t("Copy filename")}
+          onClick={async () => {
+            await copyContextText(filename);
+            emitListToast(t("Copied"));
+            close();
+          }}
+        />,
+      );
     }
     items.push(
       <Item

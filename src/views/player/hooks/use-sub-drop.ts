@@ -38,7 +38,12 @@ export function useSubDrop(
               if (ok) {
                 writePlayerPrefs(metaId, { subsOff: false });
                 markImportedSub(title);
-                writeRememberedSub(mediaKey, { source: path, title, imported: true });
+                writeRememberedSub(mediaKey, {
+                  source: path,
+                  title,
+                  rawFilename: name,
+                  imported: true,
+                });
               }
               setToast(ok ? t("Loaded {name}", { name }) : t("Couldn't load {name}", { name }));
               if (timer.current) window.clearTimeout(timer.current);

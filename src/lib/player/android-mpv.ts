@@ -1,12 +1,14 @@
 import { audioFilters } from "./mpv-tuning";
 import type { MpvDiskCache } from "./disk-cache";
 import { SubtitleSelectionCoordinator } from "./subtitle-selection";
+import { subtitleLoadFilename } from "@/lib/subtitles/track-label";
 import { invoke } from "@tauri-apps/api/core";
 import {
   initialPlayerSnapshot,
   type PlayerBridge,
   type PlayerSnapshot,
   type PlayerSource,
+  type TrackInfo,
 } from "./bridge";
 
 export const ANDROID_MPV_STATE = "harbor:mpv-state";
@@ -55,6 +57,13 @@ export function createAndroidMpvBridge(
   let selected = false;
   let revision = 0;
   const subtitles = new SubtitleSelectionCoordinator();
+  // Native downloads can finish in any order, and multiple files can share a title.
+  const subtitleDetails = new Map<string, Partial<TrackInfo>>();
+  function withSubtitleDetails(track: TrackInfo): TrackInfo {
+    const details = track.external && subtitleDetails.get(track.id);
+    if (!details) return track;
+    return { ...track, ...details, forced: track.forced || details.forced };
+  }
   let destroyed = false;
   const listeners = new Set<(state: PlayerSnapshot) => void>();
   const publish = (patch: Partial<PlayerSnapshot>) => {
@@ -80,6 +89,7 @@ export function createAndroidMpvBridge(
         buffering: false,
       });
     const first = state.firstFrameReady && !snap.firstFrameReady;
+    if (state.subtitleTracks) state.subtitleTracks = state.subtitleTracks.map(withSubtitleDetails);
     publish(state);
     if (first) {
       for (const [name, value] of framing) send(name, value);
@@ -97,6 +107,7 @@ export function createAndroidMpvBridge(
     window.removeEventListener(ANDROID_MPV_STATE, receive);
     delete document.documentElement.dataset.mpvEmbed;
     send("stop");
+    subtitleDetails.clear();
     session = "";
   };
   return {
@@ -123,6 +134,7 @@ export function createAndroidMpvBridge(
           ? { ...src, selectInitialTracks: src.selectInitialTracks ?? current.selectInitialTracks }
           : src;
       revision++;
+      subtitleDetails.clear();
       selected = false;
       const id = (session = crypto.randomUUID());
       publish({
@@ -198,13 +210,37 @@ export function createAndroidMpvBridge(
       shaderProps = props;
       applyShaders();
     },
-    async addSubtitle(url, lang, title, select = true, _metadata, origin = "manual") {
+    async addSubtitle(url, lang, title, select = true, metadata, origin = "manual") {
       if (!session || !/^(https?|content):\/\//.test(url)) return false;
       if (select && !subtitles.claim(revision, origin)) return false;
       const active = session;
       try {
-        await androidCommand(active, "sub-add", url, { lang, title, select });
-        return session === active;
+        const reply = (await androidCommand(active, "sub-add", url, { lang, title, select })) as
+          | { trackId?: string }
+          | undefined;
+        if (session !== active) return false;
+        const id = reply?.trackId;
+        if (id && metadata) {
+          subtitleDetails.set(id, {
+            subtitleFilename: subtitleLoadFilename(url, metadata),
+            release: metadata.release,
+            provider: metadata.provider,
+            format: metadata.format,
+            imported: metadata.imported,
+            forced: metadata.forced,
+            hearingImpaired: metadata.hearingImpaired,
+            foreignOnly: metadata.foreignOnly,
+            machineTranslated: metadata.machineTranslated,
+            timingStatus: metadata.timingStatus,
+            matchScore: metadata.matchScore,
+            matchConfidence: metadata.matchConfidence,
+          });
+          // The first track-list event can arrive before the command reply.
+          if (snap.subtitleTracks.some((track) => track.id === id)) {
+            publish({ subtitleTracks: snap.subtitleTracks.map(withSubtitleDetails) });
+          }
+        }
+        return true;
       } catch {
         return false;
       }

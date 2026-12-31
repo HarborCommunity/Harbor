@@ -5,6 +5,7 @@ import type { PlayerSrc } from "../view";
 import type { PlaybackSubtitleChoice } from "./subtitle-choice";
 import type { PlaybackEntry } from "../playback-history";
 import { isLocalUrl } from "./local-url";
+import { subtitleFilename } from "../subtitles/track-label";
 import type { FileIdentity, SelectionContext } from "../streams/selection";
 
 const MAX_URL_ENCODING_DEPTH = 8;
@@ -383,6 +384,7 @@ export function persistablePlaybackSubtitle(
     "subId",
     "provider",
     "release",
+    "rawFilename",
     "format",
     "encoding",
     "downloadAuthKind",
@@ -399,6 +401,7 @@ export function persistablePlaybackSubtitle(
     "fpsOverride",
     "homeServerSubtitleId",
   ]);
+  if (saved.rawFilename) saved.rawFilename = subtitleFilename(saved.rawFilename);
   if (typeof choice.streamKey === "string")
     saved.streamKey = persistablePlaybackIdentity(choice.streamKey);
   const sourceFingerprint =

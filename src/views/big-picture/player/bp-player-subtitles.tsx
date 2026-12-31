@@ -17,12 +17,12 @@ import { pickBestMatch } from "@/components/player/subtitle-menu/best-match";
 import { useSubtitleContext } from "@/components/player/subtitle-menu/subtitle-context-store";
 import { useSubtitleSearch } from "@/components/player/subtitle-menu/subtitle-search-store";
 import type { SubtitleMenuProps } from "@/components/player/subtitle-menu/types";
+import { useListToggle } from "@/components/player/subtitle-menu/use-list-toggle";
 import {
+  fullSubtitleRow,
   groupByLang,
   groupBySource,
-  readBySource,
   variantTitle,
-  writeBySource,
 } from "@/components/player/subtitle-menu/utils";
 import type { TrackInfo } from "@/lib/player/bridge";
 import { externalMpvEnabled } from "@/lib/player/external-mpv";
@@ -77,7 +77,8 @@ export function BpPlayerSubtitles(props: BpPlayerSubtitlesProps) {
   const [source, setSource] = useState<"all" | "embedded" | "external">("all");
   const [hideHI, setHideHI] = useState(false);
   const [forcedOnly, setForcedOnly] = useState(false);
-  const [bySource, setBySource] = useState(readBySource);
+  const [bySource, toggleBySource] = useListToggle("bySource");
+  const [fullFilenames, toggleFullFilenames] = useListToggle("fullFilenames");
   const [localError, setLocalError] = useState<string | null>(null);
   const autoSync = useAutoSyncHandle();
   const search = useSubtitleSearch();
@@ -133,6 +134,11 @@ export function BpPlayerSubtitles(props: BpPlayerSubtitlesProps) {
     : [{ source: "", tracks: visible }];
   const best = useMemo(() => pickBestMatch(visible, search?.hints ?? null), [visible, search]);
   const better = best && best.track.id !== selectedId ? best : null;
+  const fullRowFor = (track: TrackInfo) =>
+    fullFilenames
+      ? fullSubtitleRow(track, isImported(track), activeLang === ALL, t, bySource)
+      : undefined;
+  const trackName = (track: TrackInfo) => fullRowFor(track)?.title ?? variantTitle(track);
   const pickSecondary = props.onSelectSecondary ?? setSecondarySub;
 
   const isSeries = props.season != null && props.episode != null;
@@ -216,8 +222,8 @@ export function BpPlayerSubtitles(props: BpPlayerSubtitlesProps) {
             {t("Subtitles")}
           </h2>
           <p
-            className={`line-clamp-1 ${MUTED}`}
-          >{`${context} · ${selected ? variantTitle(selected) : t("Off")} · ${offset}`}</p>
+            className={`${fullFilenames ? "max-h-[16vh] overflow-y-auto whitespace-normal [overflow-wrap:anywhere]" : "line-clamp-1"} ${MUTED}`}
+          >{`${context} · ${selected ? trackName(selected) : t("Off")} · ${offset}`}</p>
         </header>
 
         <Row>
@@ -279,13 +285,11 @@ export function BpPlayerSubtitles(props: BpPlayerSubtitlesProps) {
                   on={forcedOnly}
                   onPress={() => setForcedOnly((v) => !v)}
                 />
+                <Chip label={t("Sort by source")} on={bySource} onPress={toggleBySource} />
                 <Chip
-                  label={t("Sort by source")}
-                  on={bySource}
-                  onPress={() => {
-                    writeBySource(!bySource);
-                    setBySource(!bySource);
-                  }}
+                  label={t("Full filenames")}
+                  on={fullFilenames}
+                  onPress={toggleFullFilenames}
                 />
                 {search && (
                   <Chip
@@ -317,7 +321,8 @@ export function BpPlayerSubtitles(props: BpPlayerSubtitlesProps) {
                 <Row>
                   <span className={LABEL}>{t("Better match")}</span>
                   <Chip
-                    label={variantTitle(better.track)}
+                    label={trackName(better.track)}
+                    wrap={fullFilenames}
                     onPress={() => onSelect(better.track.id)}
                   />
                 </Row>
@@ -344,15 +349,18 @@ export function BpPlayerSubtitles(props: BpPlayerSubtitlesProps) {
                   )}
                   {section.tracks.map((track) => {
                     const imported = isImported(track);
-                    const badges = tagsOf(track, t);
-                    if (imported) badges.unshift(t("Yours"));
+                    const fullRow = fullRowFor(track);
+                    const badges = fullRow ? [] : tagsOf(track, t);
+                    if (imported && !fullRow) badges.unshift(t("Yours"));
                     if (best?.track.id === track.id) badges.unshift(t("Best match"));
                     const on = track.id === selectedId;
                     return (
                       <SubLine
                         key={track.id}
-                        title={variantTitle(track)}
-                        detail={trackDetail(track, imported, t)}
+                        title={fullRow?.title ?? variantTitle(track)}
+                        detail={fullRow?.detail ?? trackDetail(track, imported, t)}
+                        wrap={!!fullRow}
+                        streamHints={search?.hints}
                         badges={badges}
                         icon={
                           on ? (
@@ -418,6 +426,8 @@ export function BpPlayerSubtitles(props: BpPlayerSubtitlesProps) {
               metaTitle={props.metaTitle}
               metaReleaseDate={props.metaReleaseDate}
               playing={playCtx}
+              fullFilenames={fullFilenames}
+              onToggleFullFilenames={toggleFullFilenames}
               hideHI={hideHI}
               forcedOnly={forcedOnly}
               onToggleHideHI={() => setHideHI((v) => !v)}

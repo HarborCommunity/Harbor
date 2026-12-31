@@ -21,11 +21,13 @@ import { wasPendingSub } from "@/lib/subtitles/pending-subs";
 import { useTranslationJob } from "@/lib/subtitles/translation-jobs";
 import type { SubResult } from "@/lib/subtitles/types";
 import { parseRelease } from "@/lib/subtitles/release-match";
-import { providerLabel } from "@/lib/subtitles/provider-label";
+import { providerLabel, subtitleResultName } from "@/lib/subtitles/provider-label";
 import { useT } from "@/lib/i18n";
 import { subtitleSearchMatchDetails } from "@/lib/subtitles/match-explanation";
 import type { StreamHints } from "@/lib/subtitles/stream-hints";
 import { subtitleClassificationLabels } from "@/lib/subtitles/classification-labels";
+import { subtitleFilename } from "@/lib/subtitles/track-label";
+import { SubtitleName } from "./subtitle-name";
 
 const PAGE_SIZE = 30;
 
@@ -52,6 +54,7 @@ function filenameFromUrl(url: string): string | null {
 
 export function LangGroup({
   lang,
+  fullFilenames,
   items,
   defaultOpen,
   onAdd,
@@ -59,6 +62,7 @@ export function LangGroup({
 }: {
   lang: string;
   items: SubResult[];
+  fullFilenames?: boolean;
   defaultOpen: boolean;
   onAdd: (r: SubResult) => void | Promise<boolean | void>;
   streamHints?: StreamHints;
@@ -135,6 +139,7 @@ export function LangGroup({
           <ResultRow
             key={`${r.source}:${r.id}:${r.url}`}
             result={r}
+            fullFilenames={fullFilenames}
             lang={lang}
             onAdd={() => onAdd(r)}
             streamHints={streamHints}
@@ -146,11 +151,13 @@ export function LangGroup({
 
 function ResultRow({
   result,
+  fullFilenames,
   lang,
   onAdd,
   streamHints,
 }: {
   result: SubResult;
+  fullFilenames?: boolean;
   lang: string;
   onAdd: () => void | Promise<boolean | void>;
   streamHints?: StreamHints;
@@ -248,7 +255,10 @@ function ResultRow({
       subsource: "text-sky-400",
     }[result.source] || "text-ink-subtle";
 
+  const fullName = fullFilenames ? subtitleResultName(result) : undefined;
+  const format = fullName ? fullName.format : result.format;
   const primaryName =
+    fullName?.title ||
     (isMeaningful(result.release) ? result.release : null) ||
     filenameFromUrl(result.url) ||
     result.label ||
@@ -269,6 +279,7 @@ function ResultRow({
   const contextTarget = {
     kind: "subtitle" as const,
     label: primaryName,
+    filename: subtitleFilename(fullName?.title),
     details: {
       language: result.langName || lang,
       source: result.source,
@@ -331,9 +342,13 @@ function ResultRow({
           )}
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="flex items-center gap-2">
-            <span title={primaryName} className="truncate text-[13.5px] text-ink">
-              {primaryName}
+          <span className={`flex items-center gap-2 ${fullName ? "flex-wrap" : ""}`}>
+            <span
+              title={primaryName}
+              dir={fullName ? "auto" : undefined}
+              className={`text-[13.5px] text-ink ${fullName ? "min-w-0 whitespace-normal [overflow-wrap:anywhere]" : "truncate"}`}
+            >
+              {fullName ? <SubtitleName title={primaryName} hints={streamHints} /> : primaryName}
             </span>
             {added && (
               <span className="shrink-0 rounded bg-emerald-400/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-emerald-300 animate-in fade-in slide-in-from-left-1 duration-200">
@@ -358,8 +373,17 @@ function ResultRow({
           </span>
           <span className="flex flex-wrap items-center gap-2 text-[11.5px] text-ink-subtle">
             <Facts as="span">
-              <span className={`truncate font-semibold ${sourceColor}`}>{providerName}</span>
-              {result.format && <span className="uppercase">{result.format}</span>}
+              {(!fullName || providerName !== primaryName) && (
+                <span
+                  className={`font-semibold ${sourceColor} ${fullName ? "[overflow-wrap:anywhere]" : "truncate"}`}
+                >
+                  {providerName}
+                </span>
+              )}
+              {fullName?.release && (
+                <span className="[overflow-wrap:anywhere]">{fullName.release}</span>
+              )}
+              {format && <span className="uppercase">{format}</span>}
               {typeof result.downloads === "number" && result.downloads > 0 && (
                 <span>{t("{count} dl", { count: compactNumber(result.downloads) })}</span>
               )}

@@ -80,6 +80,7 @@ export type ContextMenuTarget = ContentContext & {
     | {
         kind: "subtitle";
         label: string;
+        filename?: string;
         details?: SubtitleContextDetails;
         download?: () => void | Promise<unknown>;
       }

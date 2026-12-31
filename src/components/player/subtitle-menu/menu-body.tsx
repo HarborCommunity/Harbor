@@ -36,13 +36,13 @@ import {
 } from "./menu-body-parts";
 import type { SubtitleMenuProps } from "./types";
 import { subtitleTrackLanguageLabel } from "@/lib/subtitles/track-label";
+import { useListToggle } from "./use-list-toggle";
 import {
+  fullSubtitleRow,
   groupByLang,
   groupBySource,
   isVeryNewRelease,
-  readBySource,
   variantTitle,
-  writeBySource,
 } from "./utils";
 
 type SourceFilter = "all" | "embedded" | "external";
@@ -116,7 +116,8 @@ export function MenuBody(
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
   const [hideHI, setHideHI] = useState(false);
   const [forcedOnly, setForcedOnly] = useState(false);
-  const [bySource, setBySource] = useState(readBySource);
+  const [bySource, toggleBySource] = useListToggle("bySource");
+  const [fullFilenames, toggleFullFilenames] = useListToggle("fullFilenames");
   const [closedSources, setClosedSources] = useState<ReadonlySet<string>>(new Set());
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchFocusLang, setSearchFocusLang] = useState<string | null>(null);
@@ -204,6 +205,10 @@ export function MenuBody(
   );
   const best = useMemo(() => pickBestMatch(bestPool, streamHints), [bestPool, streamHints]);
   const betterMatch = best && best.track.id !== selectedId ? best : null;
+  const fullRowFor = (track: TrackInfo) =>
+    fullFilenames
+      ? fullSubtitleRow(track, isImportedTrack(track), allLangs, tr, bySource)
+      : undefined;
 
   const applyBestMatch = () => {
     if (!best || best.track.id === selectedId) return;
@@ -241,6 +246,8 @@ export function MenuBody(
       <VariantRow
         key={t.id}
         track={t}
+        fullRow={fullRowFor(t)}
+        streamHints={streamHints}
         rank={index + 1}
         compatibilityPercent={verdict?.compatibilityPercent}
         matchReasons={verdict?.reasons}
@@ -440,14 +447,16 @@ export function MenuBody(
               >
                 {tr("External")} <Count value={totalExternal} />
               </Tab>
-              <span className="ms-auto flex items-center gap-1">
+              <span className="ms-auto flex flex-wrap items-center gap-1">
                 <ToggleChip
                   active={bySource}
-                  onClick={() => {
-                    writeBySource(!bySource);
-                    setBySource(!bySource);
-                  }}
+                  onClick={toggleBySource}
                   label={tr("Sort by source")}
+                />
+                <ToggleChip
+                  active={fullFilenames}
+                  onClick={toggleFullFilenames}
+                  label={tr("Full filenames")}
                 />
                 <ToggleChip
                   active={!hideHI}
@@ -466,10 +475,12 @@ export function MenuBody(
 
           {!searchOpen && betterMatch && (
             <div className="flex shrink-0 items-center gap-3 border-b border-edge-soft bg-accent/[0.07] px-3 py-2">
-              <span className="min-w-0 flex-1 truncate text-[12px] text-ink-muted">
+              <span
+                className={`min-w-0 flex-1 text-[12px] text-ink-muted ${fullFilenames ? "max-h-20 overflow-y-auto whitespace-normal [overflow-wrap:anywhere]" : "truncate"}`}
+              >
                 <span className="font-semibold text-ink">{tr("Better match")}</span>
                 <span className="text-ink-subtle"> · </span>
-                {variantTitle(betterMatch.track)}
+                <bdi>{fullRowFor(betterMatch.track)?.title ?? variantTitle(betterMatch.track)}</bdi>
               </span>
               <button
                 type="button"
@@ -535,6 +546,8 @@ export function MenuBody(
             <div className="flex min-h-0 flex-1 flex-col">
               <SearchSection
                 {...props}
+                fullFilenames={fullFilenames}
+                onToggleFullFilenames={toggleFullFilenames}
                 focusLang={searchFocusLang}
                 focusLabel={
                   generatedOptions.find((option) => option.key === searchFocusLang)?.label ?? null

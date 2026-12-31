@@ -1,6 +1,7 @@
 import type { SubResult, SubSearchQuery, SubtitleLoadMetadata } from "./types";
 import { isGeneratedLangLabel } from "./language";
 import { subtitleReleaseLabel } from "./release-label.ts";
+import { subtitleDisplayName, subtitleFilename } from "./track-label";
 
 function meaningfulRelease(value: string | undefined): string | undefined {
   const trimmed = value?.trim();
@@ -88,9 +89,19 @@ export function providerLabel(r: Pick<SubResult, "source" | "title" | "upstreamP
 export function releaseOf(r: Pick<SubResult, "source" | "title" | "release">): string | undefined {
   const rel = meaningfulRelease(r.release);
   if (rel) return rel;
-  if (r.source === "addon") return undefined;
+  if (r.source === "addon" || (r.source === "wyzie" && /^Wyzie #\d+$/i.test(r.title?.trim() ?? "")))
+    return undefined;
   const title = meaningfulRelease(r.title);
   return title || undefined;
+}
+
+export function subtitleResultName(result: SubResult) {
+  return subtitleDisplayName(
+    subtitleFilename(result.rawFilename),
+    releaseOf(result),
+    result.label || result.displayTitle || result.title,
+    result.format,
+  );
 }
 
 function filenameFromUrl(url: string): string | undefined {

@@ -2,6 +2,84 @@ import { mockIPC } from "@tauri-apps/api/mocks";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ANDROID_MPV_STATE, createAndroidMpvBridge } from "../src/lib/player/android-mpv.ts";
+import type { TrackInfo } from "../src/lib/player/bridge.ts";
+
+test("Android binds subtitle details to native ids even when same-title tracks finish out of order", async (t) => {
+  for (const [key, value] of Object.entries({
+    window: new EventTarget(),
+    document: { documentElement: { dataset: {} } },
+  })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { configurable: true, value });
+    t.after(() => {
+      if (previous) Object.defineProperty(globalThis, key, previous);
+      else Reflect.deleteProperty(globalThis, key);
+    });
+  }
+  let session = "";
+  const replies = new Map<string, (reply: { trackId: string }) => void>();
+  mockIPC((_command, args) => {
+    const { request } = args as { request: { session: string; action?: string; value: string } };
+    if (!request.action) session = request.session;
+    if (request.action === "sub-add")
+      return new Promise((resolve) => replies.set(request.value, resolve));
+  });
+  const bridge = createAndroidMpvBridge();
+  bridge.attach({} as HTMLElement);
+  let tracks: TrackInfo[] = [];
+  bridge.subscribe((s) => {
+    tracks = s.subtitleTracks;
+  });
+  const publish = () =>
+    window.dispatchEvent(
+      new CustomEvent(ANDROID_MPV_STATE, {
+        detail: {
+          session,
+          subtitleTracks: ["1", "2"].map((id) => ({
+            id,
+            title: "English",
+            kind: "subtitle",
+            external: true,
+            selected: id === "1",
+          })),
+        },
+      }),
+    );
+  await bridge.load({ url: "https://example.test/movie" });
+  const first = "https://example.test/a.srt";
+  const second = "https://example.test/b.srt";
+  const a = bridge.addSubtitle(first, "en", "English", false, {
+    provider: "SubDL",
+    rawFilename: "dir/First.srt",
+    forced: true,
+  });
+  const b = bridge.addSubtitle(second, "en", "English", false, {
+    provider: "Wyzie",
+    release: "Second",
+    rawFilename: second,
+  });
+  replies.get(second)!({ trackId: "2" });
+  await b;
+  publish();
+  replies.get(first)!({ trackId: "1" });
+  await a;
+  assert.equal(tracks[0].subtitleFilename, "First.srt");
+  assert.equal(tracks[0].forced, true);
+  assert.equal(tracks[1].release, "Second");
+  assert.equal(tracks[1].subtitleFilename, undefined);
+  publish();
+  assert.deepEqual(
+    tracks.map((s) => s.provider),
+    ["SubDL", "Wyzie"],
+  );
+  await bridge.load({ url: "https://example.test/next" });
+  publish();
+  assert.deepEqual(
+    tracks.map((s) => s.provider),
+    [undefined, undefined],
+  );
+  bridge.destroy();
+});
 
 test("Android playback follows mpv, ignores previous loads and releases the surface", async (t) => {
   const events = new EventTarget();

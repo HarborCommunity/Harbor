@@ -5,7 +5,13 @@ import { HoverTooltip } from "@/components/hover-tooltip";
 import { useContextMenu, type ContextMenuTarget } from "@/lib/context-menu";
 import { isImageSubTrack } from "@/lib/player/sub-format";
 import { subtitleReleaseLabel } from "@/lib/subtitles/release-label";
-import { subtitleTrackLanguageLabel, subtitleTrackTitle } from "@/lib/subtitles/track-label";
+import {
+  subtitleFilename,
+  subtitleTrackLanguageLabel,
+  subtitleTrackTitle,
+} from "@/lib/subtitles/track-label";
+import type { StreamHints } from "@/lib/subtitles/stream-hints";
+import { SubtitleName } from "./subtitle-name";
 import { saveSubtitleToDisk } from "@/lib/subtitles/save-to-disk";
 import { useImportedSubs } from "@/lib/player/imported-subs";
 import { useT } from "@/lib/i18n";
@@ -24,6 +30,8 @@ function subExt(track: TrackInfo): string {
 
 export function VariantRow({
   track,
+  fullRow,
+  streamHints,
   rank,
   compatibilityPercent,
   matchReasons,
@@ -33,6 +41,8 @@ export function VariantRow({
   onPickSecondary,
 }: {
   track: TrackInfo;
+  fullRow?: { title: string; detail: string };
+  streamHints?: StreamHints | null;
   rank: number;
   compatibilityPercent?: number;
   matchReasons?: string[];
@@ -80,7 +90,8 @@ export function VariantRow({
   const flags = tags.map((tag) => tag.label);
   const contextTarget: ContextMenuTarget = {
     kind: "subtitle",
-    label: titleText,
+    label: fullRow?.title ?? titleText,
+    filename: subtitleFilename(fullRow?.title),
     details: {
       language: langName,
       source: sourceLabel,
@@ -130,35 +141,48 @@ export function VariantRow({
         >
           {selected ? <Check size={9} strokeWidth={3} /> : null}
         </span>
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <div className="flex min-w-0 items-center gap-1.5">
-            <OverflowMarquee
-              text={titleText}
-              title={realRelease && releaseLabel ? realRelease : undefined}
-            />
+        {fullRow ? (
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5 whitespace-normal [overflow-wrap:anywhere]">
+            <span dir="auto" className="text-[12.5px] font-medium leading-snug text-ink">
+              <SubtitleName title={fullRow.title} hints={streamHints} />
+            </span>
+            {fullRow.detail && (
+              <span className="text-[10.5px] text-ink-subtle">{fullRow.detail}</span>
+            )}
+          </span>
+        ) : (
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <OverflowMarquee
+                text={titleText}
+                title={realRelease && releaseLabel ? realRelease : undefined}
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10.5px] text-ink-subtle">
+              <Facts gap={4}>
+                <span className="font-semibold uppercase tracking-[0.1em]">{langName}</span>
+                <span className={isImported ? "font-semibold text-accent" : ""}>
+                  {detailSource}
+                </span>
+                {codec && <span>{codec}</span>}
+              </Facts>
+              {tags.map((t) => (
+                <span
+                  key={t.label}
+                  className={`rounded px-1 py-px text-[9.5px] font-bold uppercase tracking-[0.1em] ${
+                    t.tone === "warn"
+                      ? "bg-amber-400/15 text-amber-200 ring-1 ring-amber-400/30"
+                      : t.tone === "info"
+                        ? "bg-sky-400/15 text-sky-200 ring-1 ring-sky-400/30"
+                        : "bg-raised text-ink-muted ring-1 ring-edge-soft"
+                  }`}
+                >
+                  {t.label}
+                </span>
+              ))}
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10.5px] text-ink-subtle">
-            <Facts gap={4}>
-              <span className="font-semibold uppercase tracking-[0.1em]">{langName}</span>
-              <span className={isImported ? "font-semibold text-accent" : ""}>{detailSource}</span>
-              {codec && <span>{codec}</span>}
-            </Facts>
-            {tags.map((t) => (
-              <span
-                key={t.label}
-                className={`rounded px-1 py-px text-[9.5px] font-bold uppercase tracking-[0.1em] ${
-                  t.tone === "warn"
-                    ? "bg-amber-400/15 text-amber-200 ring-1 ring-amber-400/30"
-                    : t.tone === "info"
-                      ? "bg-sky-400/15 text-sky-200 ring-1 ring-sky-400/30"
-                      : "bg-raised text-ink-muted ring-1 ring-edge-soft"
-                }`}
-              >
-                {t.label}
-              </span>
-            ))}
-          </div>
-        </div>
+        )}
       </button>
       {onPickSecondary && !selected && (
         <HoverTooltip

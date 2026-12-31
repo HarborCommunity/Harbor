@@ -1,4 +1,5 @@
 const playerWords: Record<string, string> = {
+  "Full filenames": "Tam dosya adları",
   "Picture subtitles need a paired computer.":
     "Görüntü tabanlı altyazılar için eşleştirilmiş bir bilgisayar gerekir.",
   "Show time left": "Kalan süreyi göster",

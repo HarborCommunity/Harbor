@@ -1,5 +1,11 @@
 import type { TrackInfo } from "@/lib/player/bridge";
-import { subtitleTrackLanguageLabel, subtitleTrackTitle } from "@/lib/subtitles/track-label";
+import {
+  subtitleDisplayName,
+  subtitleTrackLanguageLabel,
+  subtitleTrackTitle,
+} from "@/lib/subtitles/track-label";
+import { isImageSubTrack } from "@/lib/player/sub-format";
+import { subtitleClassificationLabels } from "@/lib/subtitles/classification-labels";
 import type { SubtitleContentContext } from "./subtitle-context-store";
 import type { Group, SubtitleMenuProps } from "./types";
 import type { GeneratedSubtitleGroup } from "@/lib/subtitles/types";
@@ -63,23 +69,38 @@ export function groupBySource(
   return [...groups.values()];
 }
 
-const BY_SOURCE_KEY = "harbor.subtitles.bySource";
-
-export function readBySource(): boolean {
-  try {
-    return localStorage.getItem(BY_SOURCE_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-export function writeBySource(on: boolean): void {
-  try {
-    if (on) localStorage.setItem(BY_SOURCE_KEY, "1");
-    else localStorage.removeItem(BY_SOURCE_KEY);
-  } catch {
-    // The choice still applies until the menu closes.
-  }
+export function fullSubtitleRow(
+  track: TrackInfo,
+  imported: boolean,
+  allLanguages: boolean,
+  t: (key: string) => string,
+  grouped = false,
+) {
+  const { title, release, format } = subtitleDisplayName(
+    track.subtitleFilename,
+    track.release,
+    track.external ? track.title : undefined,
+    track.format,
+    track.codecTag ?? track.codec,
+  );
+  if (!title || title === track.lang) return undefined;
+  const provider = track.provider?.trim();
+  const source =
+    provider || (imported ? t("Imported") : track.external ? t("External") : t("Embedded"));
+  const language = allLanguages && !imported && track.lang ? subtitleTrackLanguageLabel(track) : "";
+  const flags = subtitleClassificationLabels(track, t).map(({ label }) => label);
+  if (track.timingStatus === "aligned") flags.push(t("Audio verified"));
+  if (isImageSubTrack(track)) flags.push(t("Position and size only"));
+  const detail = [
+    grouped ? (imported ? provider : undefined) : source,
+    language,
+    release,
+    format,
+    ...flags,
+  ]
+    .filter((part) => part && part !== title)
+    .join(" · ");
+  return { title, detail };
 }
 
 export function variantTitle(t: TrackInfo): string {
