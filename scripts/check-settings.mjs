@@ -7,7 +7,11 @@ const ROOT = path.resolve(process.argv[2] ?? ".");
 const SRC = path.join(ROOT, "src");
 const SETTINGS = path.join(SRC, "views", "settings");
 
-const read = (f) => fs.readFileSync(f, "utf8").split("\r\n").join("\n");
+const files = new Map();
+const read = (f) => {
+  if (!files.has(f)) files.set(f, fs.readFileSync(f, "utf8").replaceAll("\r\n", "\n"));
+  return files.get(f);
+};
 const rel = (f) => path.relative(SRC, f).split(path.sep).join("/");
 
 function tree(dir, ext = ".tsx") {
@@ -204,17 +208,27 @@ const consumerSrc =
     .map(read)
     .join("\n");
 
-const writes = (k) =>
-  new RegExp("[{,]\\s*" + k + "\\s*[:,}]").test(uiSrc) ||
-  new RegExp("[\"'`]" + k + "[\"'`]").test(uiSrc);
-const reads = (k) =>
-  new RegExp("\\.\\s*" + k + "\\b").test(consumerSrc) ||
-  new RegExp("[{,]\\s*" + k + "\\s*[,}=:]").test(consumerSrc) ||
-  new RegExp("[\"'`]" + k + "[\"'`]").test(consumerSrc);
+// Keep trailing delimiters available for the next key in a list.
+function collectTokenSet(source, patterns) {
+  const found = new Set();
+  for (const pattern of patterns) {
+    for (const match of source.matchAll(pattern)) found.add(match[1]);
+  }
+  return found;
+}
+const writtenKeys = collectTokenSet(uiSrc, [
+  /[{,]\s*([a-zA-Z][a-zA-Z0-9_]*)\s*(?=[:,}])/g,
+  /["'`]([a-zA-Z][a-zA-Z0-9_]*)(?=["'`])/g,
+]);
+const readKeys = collectTokenSet(consumerSrc, [
+  /\.\s*([a-zA-Z][a-zA-Z0-9_]*)\b/g,
+  /[{,]\s*([a-zA-Z][a-zA-Z0-9_]*)\s*(?=[,}=:])/g,
+  /["'`]([a-zA-Z][a-zA-Z0-9_]*)(?=["'`])/g,
+]);
 
 report(
   "controls that change nothing",
-  keys.filter((k) => writes(k) && !reads(k)),
+  keys.filter((k) => writtenKeys.has(k) && !readKeys.has(k)),
   "a settings control writes the key and nothing outside settings ever reads it; keys read only to drive the settings UI itself will show here too",
 );
 

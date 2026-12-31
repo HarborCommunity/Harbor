@@ -349,6 +349,15 @@ pub fn list_playlists(database: &MusicDb) -> Result<Vec<MusicPlaylist>, String> 
     })
 }
 
+/// Queue continuation treats a deleted playlist like an empty one. Playback still
+/// requires the playlist to exist.
+pub fn list_playlist_tracks(
+    database: &MusicDb,
+    playlist_id: &str,
+) -> Result<Vec<MusicTrack>, String> {
+    database.with_connection(|connection| playlist_tracks(connection, playlist_id))
+}
+
 pub fn tracks_for_playlist(
     database: &MusicDb,
     playlist_id: &str,
@@ -1469,6 +1478,31 @@ mod tests {
             vec!["three", "one", "two"],
             "the order survives a reread"
         );
+    }
+
+    #[test]
+    fn continuation_reads_only_the_selected_playlist_in_order_until_deleted() {
+        let database = MusicDb::in_memory();
+        let playlist = create_playlist(&database, "Mix").unwrap();
+        let other = create_playlist(&database, "Other").unwrap();
+        let songs = [track("z", "Z", None), track("a", "A", None)];
+        for song in &songs {
+            database.upsert_track(song).unwrap();
+        }
+        add_tracks_to_playlist(&database, &playlist.id, &songs).unwrap();
+        add_to_playlist(&database, &other.id, &songs[0]).unwrap();
+
+        let tracks = list_playlist_tracks(&database, &playlist.id).unwrap();
+        let ids: Vec<_> = tracks.iter().map(|song| song.id.as_str()).collect();
+        assert_eq!(ids, ["z", "a"]);
+
+        delete_playlist(&database, &playlist.id).unwrap();
+        assert!(list_playlist_tracks(&database, &playlist.id)
+            .unwrap()
+            .is_empty());
+        assert!(tracks_for_playlist(&database, &playlist.id).is_err());
+
+        assert!(list_playlist_tracks(&MusicDb::new(), &other.id).is_err());
     }
 
     #[test]
