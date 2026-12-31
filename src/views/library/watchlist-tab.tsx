@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
+import { nameKey } from "@/lib/name-key";
 import { useSettings } from "@/lib/settings";
 import { type Meta } from "@/lib/cinemeta";
 import { CW_FINISHED_RATIO, library, libraryMetaType, type LibraryItem } from "@/lib/stremio";
@@ -604,18 +605,13 @@ export function mergeWatchlist(
   trakt: TraktItem[],
   nuvioItems?: NuvioLibraryItem[],
 ): WatchlistMerged[] {
-  const norm = (s: string) =>
-    s
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "")
-      .trim();
   const byKey = new Map<string, WatchlistMerged>();
   const seenIds = new Set<string>();
   // Year is only known for Trakt items (item.year). Local entries and Stremio
   // library items carry no year, so they get a per-entry unique key and are
   // never collapsed into another card by name alone.
   const dedupKey = (type: string, name: string, year: string | null, id: string) =>
-    `${type}:${norm(name)}:${year ?? `unknown:${id}`}`;
+    `${type}:${nameKey(name)}:${year ?? `unknown:${id}`}`;
   const setOrUpgrade = (key: string, entry: WatchlistMerged, year: string | null): boolean => {
     if (seenIds.has(entry.meta.id)) return false;
     const existing = byKey.get(key);

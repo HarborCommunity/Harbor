@@ -207,14 +207,12 @@ async function fetchLiveTvEvents(
     }
     const byChannel = indexProgramsByChannel(parsed.programs);
     const tvgIdCounts = computeTvgIdCounts(cached.channels);
+    // One for all channels: the index of its names is kept with it.
+    const epg = { byChannel, channelMeta: parsed.channelMeta, fetchedAt: now };
     for (const channel of cached.channels) {
       if (favIds && favIds.size > 0 && !favIds.has(channel.id)) continue;
       if (channelIds && channelIds.length > 0 && !channelIds.includes(channel.id)) continue;
-      const chanPrograms = epgProgramsForChannel(
-        channel,
-        { byChannel, channelMeta: parsed.channelMeta, fetchedAt: now },
-        tvgIdCounts,
-      );
+      const chanPrograms = epgProgramsForChannel(channel, epg, tvgIdCounts);
       if (!chanPrograms) continue;
       for (const p of chanPrograms) {
         if (p.startMs < now) continue;

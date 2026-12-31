@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 // @ts-expect-error Node test types are outside the browser tsconfig.
 import test from "node:test";
 import ts from "typescript";
+import * as nameKey from "../src/lib/name-key.ts";
 import type { LibraryItem } from "../src/lib/stremio.ts";
 
 function loadIdentityHelpers() {
@@ -13,6 +14,7 @@ function loadIdentityHelpers() {
   }).outputText;
   const module = { exports: {} as Record<string, (...args: any[]) => any> };
   const mocks: Record<string, unknown> = {
+    "@/lib/name-key": nameKey,
     "@/lib/anime-cw-ids": {
       getAnimeCanonicalId: () => null,
       getAnimeCwId: () => null,

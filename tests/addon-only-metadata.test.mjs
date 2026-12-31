@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import test from "node:test";
 import ts from "typescript";
+import * as nameKey from "../src/lib/name-key.ts";
 import { recentFailures } from "../src/lib/recent-failures.ts";
 import * as tmdbSeason from "../src/lib/providers/tmdb/tmdb-season.ts";
 
@@ -445,7 +446,7 @@ test("addon Top Match follows metadata priority and matches the configured insta
   const { addonsBeforeTmdb, addonTopMatch, prioritizedTopMatch } = load("search-top-match.ts", {
     "./addon-configuration-key": { addonConfigurationKey: key },
     "./metadata-addons": metadata,
-    "./music/search-normalize": {},
+    "./name-key": nameKey,
     "./search-query": { normalizeSearchQuery: (q) => q.trim().toLowerCase() },
   });
   const first = metaAddon("first"),

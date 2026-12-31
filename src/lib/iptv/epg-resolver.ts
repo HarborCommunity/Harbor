@@ -1,3 +1,4 @@
+import { nameKey } from "@/lib/name-key";
 import { getEpgOverride } from "./epg-map";
 import { hasArabic, normalizeArabic } from "./rtl";
 import { epgOffsetHoursPref } from "./settings-bridge";
@@ -55,25 +56,30 @@ function nameIndexFor(epg: EpgIndex): Map<string, string> {
   const cached = nameIndexCache.get(epg);
   if (cached) return cached;
   const map = new Map<string, string>();
-  if (epg.channelMeta) {
-    for (const [tvgId, meta] of epg.channelMeta) {
-      const name = meta.displayName;
-      if (!name) continue;
-      const key = nameKey(name);
-      if (key && !map.has(key)) map.set(key, tvgId);
-    }
-  }
-  for (const tvgId of epg.byChannel.keys()) {
-    const key = nameKey(tvgId);
-    if (key && !map.has(key)) map.set(key, tvgId);
-  }
+  const latin = new Map<string, string>();
+  const add = (name: string, tvgId: string) => {
+    const [whole, rest] = channelKeys(name);
+    if (whole && !map.has(whole)) map.set(whole, tvgId);
+    if (rest && !latin.has(rest)) latin.set(rest, tvgId);
+  };
+  for (const [tvgId, { displayName }] of epg.channelMeta ?? [])
+    if (displayName) add(displayName, tvgId);
+  for (const tvgId of epg.byChannel.keys()) add(tvgId, tvgId);
+  // A channel that is called just that comes before one of which it is a part.
+  for (const [key, tvgId] of latin) if (!map.has(key)) map.set(key, tvgId);
   nameIndexCache.set(epg, map);
   return map;
 }
 
-function nameKey(s: string): string {
-  if (hasArabic(s)) return normalizeArabic(s).replace(/\s+/g, "");
-  return s.toLowerCase().replace(/[^a-z0-9]/g, "");
+/**
+ * The whole name, and then its Latin letters alone when they say which channel it is: a guide often has
+ * "CCTV1" for "CCTV-1 综合". Of "Россия 24 HD" they do not.
+ */
+function channelKeys(s: string): string[] {
+  if (hasArabic(s)) return [normalizeArabic(s).replace(/\s+/g, "")];
+  const whole = nameKey(s);
+  const latin = alnum(s);
+  return latin !== whole && /[a-z]/.test(tokenize(s).join("")) ? [whole, latin] : [whole];
 }
 
 function shiftHours(channel: IptvChannel, global = epgOffsetHoursPref()): number {
@@ -149,9 +155,9 @@ function nameFallback(
   epg: EpgIndex,
   shift: number,
 ): EpgProgram[] | undefined {
-  const key = nameKey(channel.name);
-  if (!key || key.length < 3) return undefined;
-  const tvgId = nameIndexFor(epg).get(key);
+  const index = nameIndexFor(epg);
+  const keys = channelKeys(channel.name).filter((key) => key.length >= 3);
+  const tvgId = keys.map((key) => index.get(key)).find(Boolean);
   if (!tvgId) return undefined;
   const programs = epg.byChannel.get(tvgId);
   if (!programs || programs.length === 0) return undefined;

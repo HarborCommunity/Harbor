@@ -14,6 +14,7 @@ import { fetchManifestAt, filterEnabled, loadInstalled } from "./addon-store";
 import { isNuvioProviderActive } from "@/lib/active-profile-id";
 import { resolveEffectiveStremioAuthKey } from "@/lib/auth";
 import { readSettingsMirror } from "@/lib/metadata-policy";
+import { titleKey } from "@/lib/name-key";
 import {
   adultContentHidden,
   adultMetaVisible,
@@ -299,11 +300,7 @@ export async function setUserAddonsRaw(authKey: string, addons: Addon[]): Promis
 const STRIP_WORDS = /\b(?:movies?|series|shows?|tv)\b/g;
 
 export function normalizeName(name: string, type: string): string {
-  const n = (name ?? "")
-    .toLowerCase()
-    .replace(STRIP_WORDS, "")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
+  const n = titleKey((name ?? "").toLowerCase().replace(STRIP_WORDS, ""));
   return `${n}::${type ?? ""}`;
 }
 

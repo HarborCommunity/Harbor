@@ -15,6 +15,7 @@ import {
   persistablePlaybackPreference,
 } from "./player/playback-history-source";
 import { isLocalUrl } from "./player/local-url";
+import { nameKey } from "./name-key";
 import { noteNotify } from "./render-cause";
 import { subtitleMediaKey, subtitleStreamKey } from "./subtitles/subtitle-memory";
 import {
@@ -1005,10 +1006,7 @@ export type WatchedSet = { ids: Set<string>; titles: Set<string> };
 
 export function watchTitleKey(name: string | null | undefined): string {
   if (!name) return "";
-  return name
-    .toLowerCase()
-    .replace(/\(\d{4}\)/g, "")
-    .replace(/[^a-z0-9]+/g, "");
+  return nameKey(name.replace(/\(\d{4}\)/g, ""));
 }
 
 // Only the derived membership index is reusable. Playback entries are

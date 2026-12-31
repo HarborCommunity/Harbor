@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 // @ts-expect-error Node test types are intentionally outside the browser-only tsconfig.
 import test from "node:test";
 import ts from "typescript";
+import * as nameKey from "../src/lib/name-key.ts";
 import { localDateTimeFromIso } from "../src/lib/calendar-time.ts";
 import { recentFailures } from "../src/lib/recent-failures.ts";
 
@@ -52,6 +53,7 @@ function load(overrides: Record<string, unknown> = {}): Api {
     { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } },
   ).outputText;
   const mocks: Record<string, unknown> = {
+    "./name-key": nameKey,
     "./cinemeta": { meta: async () => null },
     "./stremio": { library: async () => [] },
     "./watchlist": { readLocalEntries: () => [] },

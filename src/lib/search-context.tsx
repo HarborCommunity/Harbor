@@ -32,6 +32,7 @@ import { getSearchDisplayState } from "@/lib/search-display-state";
 import { searchPaintQueue, settleSearchSource } from "@/lib/search-request-guard";
 import { normalizeSearchQuery } from "@/lib/search-query";
 import { orderedMetadataAddons } from "@/lib/metadata-addons";
+import { titleKey } from "@/lib/name-key";
 import { addonKeyFromSource } from "@/lib/metadata-sources";
 import {
   addonsBeforeTmdb,
@@ -41,7 +42,6 @@ import {
   exactTopMatch,
   prioritizedTopMatch,
   sameSearchTitle,
-  titleKey,
   topMatchWithAnime,
 } from "@/lib/search-top-match";
 import { searchManga } from "@/lib/manga/api";

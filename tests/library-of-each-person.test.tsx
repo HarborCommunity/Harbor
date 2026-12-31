@@ -13,6 +13,7 @@ const { putMediaServerItems } = await import("@/lib/media-server/index-store");
 const { useProfiles } = await import("@/lib/profiles");
 const { RemoteHostMount } = await import("@/lib/remote/host-mount");
 const { buildRemoteSnapshot } = await import("@/lib/remote/session");
+const { addToWatchlist } = await import("@/lib/watchlist");
 const { useBpLibraryFeed } = await import("@/views/big-picture/use-bp-library");
 const { LocalTab } = await import("@/views/library/local-tab");
 const { MediaServersTab } = await import("@/views/library/media-servers-tab");
@@ -182,4 +183,19 @@ test("the phone lists the films on the home server of who is there", async (t) =
   answer();
   await settle(600);
   assert.deepEqual(sent(), ["A film of ben"]);
+});
+
+test("the phone lists every film of the list, also those with names in another alphabet", async (t) => {
+  await household(t, <RemoteHostMount />);
+  const names = ["Анора", "Дюна", "千と千尋の神隠し"];
+  await act(() =>
+    names.forEach((name, i) => addToWatchlist({ id: `tt9${i}`, type: "movie", name })),
+  );
+  await settle(600);
+  assert.deepEqual(
+    buildRemoteSnapshot()
+      .library!.watchlist.map(({ name }) => name)
+      .sort(),
+    names.sort(),
+  );
 });

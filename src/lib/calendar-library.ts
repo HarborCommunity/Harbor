@@ -19,6 +19,7 @@ import { resolveTrackerAnimeEntry } from "./anime-tracker-entry";
 import { franchiseRoot } from "./providers/anime-franchise-root";
 import type { CalendarItem } from "./calendar-core";
 import { localDateTimeFromIso } from "./calendar-time";
+import { nameKey } from "./name-key";
 import { recentFailures } from "./recent-failures";
 
 const SERIES_LIMIT = 80;
@@ -710,15 +711,12 @@ function buildResolvedCalendar(
   const unique: CalendarItem[] = [];
   const episodeOf = (item: CalendarItem) => item.name.match(/\sS(\d+)E(\d+)/i);
   const showKeyOf = (item: CalendarItem, ep: RegExpMatchArray) =>
-    item.name
-      .slice(0, item.name.indexOf(ep[0]))
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "");
+    nameKey(item.name.slice(0, item.name.indexOf(ep[0])));
   for (const item of out) {
     const ep = episodeOf(item);
     const key = ep
       ? `tv|${showKeyOf(item, ep)}|s${Number(ep[1])}e${Number(ep[2])}|${item.releaseDate}`
-      : `movie|${item.name.toLowerCase().replace(/[^a-z0-9]+/g, "")}|${item.releaseDate}`;
+      : `movie|${nameKey(item.name)}|${item.releaseDate}`;
     if (seen.has(key)) continue;
     seen.add(key);
     unique.push(item);

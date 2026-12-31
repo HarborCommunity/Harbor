@@ -11,6 +11,7 @@ import {
   animeDbReadProvider,
   animeDbWriteProvider,
 } from "@/lib/anime-identity-db";
+import { nameKey } from "@/lib/name-key";
 import { resolveAnimeEntry } from "@/lib/providers/anime-entry";
 import { animeKitsuMeta, type AnimeKitsuMeta } from "@/lib/providers/anime-kitsu-addon";
 import { resolveTrackerAnimeEntry } from "@/lib/anime-tracker-entry";
@@ -546,16 +547,16 @@ async function warmMovie(item: CwIdentityItem, tmdbKey: string): Promise<void> {
  */
 async function warmAnilistMalCwAliases(items: CwIdentityItem[]): Promise<void> {
   const malIds = new Set(
-    items
-      .map((item) => item._id ?? item.id ?? "")
-      .filter((id) => /^mal:[1-9]\d*$/.test(id)),
+    items.map((item) => item._id ?? item.id ?? "").filter((id) => /^mal:[1-9]\d*$/.test(id)),
   );
   if (malIds.size === 0) return;
-  const anilistIds = [...new Set(
-    items
-      .map((item) => item._id ?? item.id ?? "")
-      .filter((id) => /^anilist:[1-9]\d*$/.test(id) && !getAnilistMalAlias(id)),
-  )];
+  const anilistIds = [
+    ...new Set(
+      items
+        .map((item) => item._id ?? item.id ?? "")
+        .filter((id) => /^anilist:[1-9]\d*$/.test(id) && !getAnilistMalAlias(id)),
+    ),
+  ];
   if (anilistIds.length === 0) return;
   let cursor = 0;
   await Promise.all(
@@ -571,7 +572,8 @@ async function warmAnilistMalCwAliases(items: CwIdentityItem[]): Promise<void> {
           entry.idMal == null ||
           entry.idMal <= 0 ||
           !malIds.has("mal:" + entry.idMal)
-        ) continue;
+        )
+          continue;
         recordAnilistMalAlias(number, entry.idMal);
       }
     }),
@@ -591,19 +593,26 @@ async function warmNativeCatalogCwProofs(items: CwIdentityItem[]): Promise<void>
     const coords = checkpointCoords(item, id, videoId);
     const imdbId = sourceImdbFor(item, id);
     if (
-      !imdbId || !/^tt\d+$/.test(imdbId) ||
-      !Number.isInteger(coords.season) || coords.season! < 1 ||
-      !Number.isInteger(coords.episode) || coords.episode! < 1 ||
+      !imdbId ||
+      !/^tt\d+$/.test(imdbId) ||
+      !Number.isInteger(coords.season) ||
+      coords.season! < 1 ||
+      !Number.isInteger(coords.episode) ||
+      coords.episode! < 1 ||
       cwAnimeIdentityKey(id, videoId, coords)
-    ) return [];
+    )
+      return [];
     return [{ id, videoId, coords, imdbId }];
   });
   if (catalog.length === 0) return;
-  const nativeIds = [...new Set(
-    items.filter((item) => item.type !== "movie")
-      .map((item) => item._id ?? item.id ?? "")
-      .filter((id) => nativeEntry.test(id) || KITSU_ID.test(id)),
-  )];
+  const nativeIds = [
+    ...new Set(
+      items
+        .filter((item) => item.type !== "movie")
+        .map((item) => item._id ?? item.id ?? "")
+        .filter((id) => nativeEntry.test(id) || KITSU_ID.test(id)),
+    ),
+  ];
   if (nativeIds.length === 0) return;
 
   const metas = await Promise.all(
@@ -743,11 +752,7 @@ function seriesAliasIds(item: CwIdentityItem): string[] {
 export function cwTitleKey(item: CwIdentityItem): string | null {
   const id = item._id ?? item.id ?? "";
   if (item.isAnime || /^(kitsu|mal|anilist|anidb):/.test(id)) return null;
-  const name = (item.name ?? "")
-    .toLowerCase()
-    .replace(/\(\d{4}\)/g, "")
-    .replace(/[^a-z0-9]+/g, "")
-    .trim();
+  const name = nameKey((item.name ?? "").replace(/\(\d{4}\)/g, ""));
   if (!name) return null;
   return `${item.type === "movie" ? "movie" : "series"}|${name}`;
 }

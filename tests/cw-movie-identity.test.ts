@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 // @ts-expect-error Node test types are intentionally outside the browser-only tsconfig.
 import test from "node:test";
 import ts from "typescript";
+import * as nameKey from "../src/lib/name-key.ts";
 import type { LibraryItem } from "../src/lib/stremio";
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -20,6 +21,7 @@ function loadIdentityHelpers(
   }).outputText;
   const module = { exports: {} as Record<string, (...args: any[]) => any> };
   const mocks: Record<string, unknown> = {
+    "@/lib/name-key": nameKey,
     "@/lib/anime-cw-ids": {
       getAnimeCanonicalId: () => null,
       getAnimeCwId: () => null,

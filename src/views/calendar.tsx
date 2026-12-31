@@ -20,6 +20,7 @@ import { CalendarConfigRail } from "./calendar/config/config-rail";
 import { buildActiveCount } from "./calendar/config/rail-sources";
 import { useCalendarData } from "./calendar/use-calendar-data";
 import { useAuth } from "@/lib/auth";
+import { titleKey } from "@/lib/name-key";
 import { useProfiles } from "@/lib/profiles";
 import { library, type LibraryItem } from "@/lib/stremio";
 import { useSettings } from "@/lib/settings";
@@ -46,7 +47,6 @@ import {
   calendarToMeta,
   FILTERS,
   monthTitle,
-  normalizeName,
 } from "./calendar/utils";
 
 export function CalendarView({
@@ -155,7 +155,7 @@ export function CalendarView({
     if (source === "all" && watchlistOnly) {
       out = out.filter((i) => {
         const t = i.type === "tv" ? "tv" : "movie";
-        return libraryNames.has(`${normalizeName(i.name)}::${t}`);
+        return libraryNames.has(`${titleKey(i.name)}::${t}`);
       });
     }
     return out;

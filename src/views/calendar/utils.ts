@@ -1,4 +1,5 @@
 import { type CalendarFilter, type CalendarItem, type CalendarPosterSize } from "@/lib/calendar";
+import { titleKey } from "@/lib/name-key";
 import { type LibraryItem } from "@/lib/stremio";
 import type { Meta } from "@/lib/cinemeta";
 import type { Cell } from "./types";
@@ -66,21 +67,13 @@ function calendarBaseName(name: string): string {
     .replace(/ \(premiere\)$/, "");
 }
 
-export function normalizeName(s: string): string {
-  return s
-    .toLowerCase()
-    .replace(/[’‘“”'"`]/g, "")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-}
-
 export function buildLibraryNameSet(items: LibraryItem[]): Set<string> {
   const out = new Set<string>();
   for (const item of items) {
     if (item.removed && !item.temp) continue;
     if (!item.name) continue;
     const t = item.type === "series" ? "tv" : "movie";
-    out.add(`${normalizeName(item.name)}::${t}`);
+    out.add(`${titleKey(item.name)}::${t}`);
   }
   return out;
 }
