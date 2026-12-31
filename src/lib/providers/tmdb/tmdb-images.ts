@@ -1,7 +1,7 @@
 import { lruSet } from "@/lib/cache";
 import { registerCache } from "@/lib/memory-profiler";
 import { loadStoredSettings } from "@/lib/settings/load";
-import { get } from "./tmdb-client";
+import { get, getPosterImages } from "./tmdb-client";
 import { noteOtherLogos } from "@/lib/logo-look-memory";
 import { tmdbBackdropUrl, tmdbLogoUrl, tmdbPosterUrl } from "./tmdb-image-rungs";
 import { imageLangParam, imageLangPriority, imageLangRanker } from "./tmdb-image-lang";
@@ -20,10 +20,19 @@ export function textlessTmdbBackdrops(
   return entries?.filter((entry) => entry.iso_639_1 === null && !!entry.file_path) ?? [];
 }
 
+export type PosterEntry = {
+  file_path: string;
+  iso_639_1?: string | null;
+  vote_average?: number;
+  vote_count?: number;
+  width?: number;
+  height?: number;
+};
+
 export type RawImages = {
   backdrops?: TmdbBackdropEntry[];
   logos?: LogoEntry[];
-  posters?: Array<{ file_path: string; vote_average?: number; iso_639_1?: string | null }>;
+  posters?: PosterEntry[];
 };
 
 const MOVIE_ASSETS_MAX = 400;
@@ -32,21 +41,59 @@ const movieAssetsInflight = new Map<string, Promise<RawImages | null>>();
 
 registerCache("tmdb:movieAssets", () => movieAssetsCache.size);
 
+function titlePath(metaId: string) {
+  const match = metaId.match(/^tmdb:(movie|tv):(\d+)$/);
+  return match && `${match[1]}/${match[2]}`;
+}
+
+function imagePath(metaId: string) {
+  const path = titlePath(metaId);
+  return path && `${path}/images`;
+}
+
+function assetKey(metaId: string, originalLang?: string | null) {
+  return `${metaId}|${originalLang ?? ""}|${imageLangParam(originalLang)}`;
+}
+
+export function cachedPosterChoices(metaId: string, originalLang?: string | null): PosterEntry[] {
+  const exact = movieAssetsCache.get(assetKey(metaId, originalLang))?.posters;
+  if (exact?.length) return exact;
+  // An add-on card may omit the original language used when caching the same title.
+  for (const [key, assets] of movieAssetsCache) {
+    if (key.startsWith(metaId + "|") && assets.posters?.length) return assets.posters;
+  }
+  return [];
+}
+
+export async function fetchPosterOriginalLanguage(key: string, metaId: string) {
+  const path = titlePath(metaId);
+  if (!path || !key) return undefined;
+  const detail = await get<{ original_language?: string }>(key, path, {}, { retryOnError: true });
+  const lang = detail?.original_language;
+  return typeof lang === "string" ? lang.trim() || undefined : undefined;
+}
+
+/** TMDB filters by language on the server. The picker ranks languages after loading all posters. */
+export async function fetchPosterChoices(key: string, metaId: string, retry = false) {
+  const path = imagePath(metaId);
+  if (!path || !key) return null;
+  return getPosterImages(key, path, retry);
+}
+
 export async function fetchMovieAssets(
   key: string,
   metaId: string,
   originalLang?: string | null,
 ): Promise<RawImages | null> {
   if (!key) return null;
-  const match = metaId.match(/^tmdb:(movie|tv):(\d+)$/);
-  if (!match) return null;
-  const cacheKey = `${metaId}|${originalLang ?? ""}|${imageLangParam(originalLang)}`;
+  const path = imagePath(metaId);
+  if (!path) return null;
+  const cacheKey = assetKey(metaId, originalLang);
   const cached = movieAssetsCache.get(cacheKey);
   if (cached) return cached;
   const inflight = movieAssetsInflight.get(cacheKey);
   if (inflight) return inflight;
-  const [, kind, id] = match;
-  const p = get<RawImages>(key, `${kind}/${id}/images`, {
+  const p = get<RawImages>(key, path, {
     include_image_language: imageLangParam(originalLang),
   }).then((data) => {
     movieAssetsInflight.delete(cacheKey);
@@ -124,12 +171,11 @@ registerCache("tmdb:defaultPoster", () => defaultPosterCache.size);
 
 export async function tmdbDefaultPoster(key: string, metaId: string): Promise<string | undefined> {
   if (!key) return undefined;
-  const match = metaId.match(/^tmdb:(movie|tv):(\d+)$/);
-  if (!match) return undefined;
+  const path = imagePath(metaId);
+  if (!path) return undefined;
   const cached = defaultPosterCache.get(metaId);
   if (cached !== undefined) return cached ?? undefined;
-  const [, kind, id] = match;
-  const data = await get<RawImages>(key, `${kind}/${id}/images`, {
+  const data = await get<RawImages>(key, path, {
     include_image_language: "en,null",
   }).catch(() => null);
   if (!data) return undefined;

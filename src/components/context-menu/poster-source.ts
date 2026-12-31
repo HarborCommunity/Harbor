@@ -145,6 +145,8 @@ export async function posterSource(
     imdb ??= mapping?.mappings?.imdb_id ?? undefined;
   }
   if (!imdb || !/^tt\d+$/.test(imdb)) return null;
-  const id = await tmdbIdFromImdb(key, imdb, kind === "movie" ? "movie" : "series");
+  const id = await tmdbIdFromImdb(key, imdb, kind === "movie" ? "movie" : "series", {
+    interactive: true,
+  });
   return id?.startsWith(`tmdb:${kind}:`) ? { id, language: meta.originalLanguage } : null;
 }

@@ -5,6 +5,7 @@ import { lruSet } from "@/lib/cache";
 import { cachedMedia, metadataCacheTtl, MEDIA_TTL } from "@/lib/media-cache";
 import { noteTmdbAnswer } from "./refused-key";
 import { isSeasonPath, keptOfSeason, type TmdbSeason } from "./tmdb-season";
+import type { PosterEntry } from "./tmdb-images";
 
 export const TMDB = "https://api.themoviedb.org/3";
 export const IMG = "https://image.tmdb.org/t/p";
@@ -122,11 +123,44 @@ function fetchTmdbOnce<T>(
   });
 }
 
+/** The picker uses all languages. Store just its posters under a separate cache key,
+ * since the same URL can also serve a caller that needs logos and backdrops. */
+export async function getPosterImages(key: string, path: string, retry: boolean) {
+  const url = new URL(`${TMDB}/${path}`);
+  url.searchParams.set("api_key", key);
+  const target = url.toString();
+  return cachedMedia<PosterEntry[]>(
+    "tmdb-posters",
+    [target],
+    async () => {
+      const images = await fetchWithRetry<{ posters?: PosterEntry[] }>(target, path);
+      if (!Array.isArray(images?.posters)) return null;
+      const posters: PosterEntry[] = [];
+      for (const item of images.posters) {
+        if (typeof item?.file_path !== "string" || !item.file_path) continue;
+        const poster: PosterEntry = { file_path: item.file_path };
+        if (item.iso_639_1 === null || typeof item.iso_639_1 === "string")
+          poster.iso_639_1 = item.iso_639_1;
+        for (const field of ["width", "height", "vote_count", "vote_average"] as const) {
+          if (Number.isFinite(item[field])) poster[field] = item[field];
+        }
+        posters.push(poster);
+      }
+      return posters.length || images.posters.length === 0 ? posters : null;
+    },
+    {
+      retryOnError: true,
+      maxAge: retry ? 0 : undefined,
+      ttl: (posters) => (posters.length ? MEDIA_TTL.episodes : MEDIA_TTL.recent),
+    },
+  );
+}
+
 export async function get<T>(
   key: string,
   path: string,
   params: Record<string, string> = {},
-  options: { searchTopMatch?: boolean; signal?: AbortSignal } = {},
+  options: { searchTopMatch?: boolean; signal?: AbortSignal; retryOnError?: boolean } = {},
 ): Promise<T | null> {
   if (!key) return null;
   const url = new URL(`${TMDB}/${path}`);
@@ -136,7 +170,7 @@ export async function get<T>(
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
   url.searchParams.sort();
   const target = url.toString();
-  if ((missingResources.get(target) ?? 0) > Date.now()) return null;
+  if (!options.retryOnError && (missingResources.get(target) ?? 0) > Date.now()) return null;
   if (options.signal) {
     // The query owns this request. Keep it on the shared queue without making
     // another view's lookup depend on whether this query is cancelled.
@@ -164,6 +198,7 @@ export async function get<T>(
   };
   const run = metadata
     ? cachedMedia<T>(season ? "tmdb-season" : "tmdb-resource", [target], load, {
+        retryOnError: options.retryOnError,
         ttl: (value) => {
           if (
             path.endsWith("/images") &&
@@ -210,6 +245,7 @@ async function fetchWithRetry<T>(
       // A missing season/image is a normal fallback. Remember it briefly so
       // repeated mounts do not issue the same failing request and warning.
       if (status === 404) lruSet(missingResources, target, Date.now() + 60_000, 200);
+      else if (data) missingResources.delete(target);
       return data;
     } catch (e) {
       signal?.throwIfAborted();

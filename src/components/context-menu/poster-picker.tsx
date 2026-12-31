@@ -1,123 +1,78 @@
-import { Check, Download, X } from "lucide-react";
-import { useEffect, useLayoutEffect, useId, useMemo, useState, useRef } from "react";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useId, useMemo, useState, useRef } from "react";
 import { saveImageToDisk } from "@/lib/download/save-binary";
 import type { Meta } from "@/lib/cinemeta";
-import { t } from "@/lib/i18n";
+import { useT, useUiLanguage } from "@/lib/i18n";
+import { advanceFocus } from "@/lib/keyboard-navigation";
 import { useSettings } from "@/lib/settings";
+import { useDragScroll } from "@/lib/use-drag-scroll";
 import { clearTitlePoster, setTitlePoster, useTitlePoster } from "@/lib/title-poster";
-import { imageLangRanker } from "@/lib/providers/tmdb/tmdb-image-lang";
 import { IMG } from "@/lib/providers/tmdb/tmdb-client";
-import { fetchMovieAssets } from "@/lib/providers/tmdb/tmdb-images";
+import {
+  cachedPosterChoices,
+  fetchPosterChoices,
+  fetchPosterOriginalLanguage,
+  type PosterEntry,
+} from "@/lib/providers/tmdb/tmdb-images";
 import { ModalShell, useModalExit } from "../modal-shell";
+import { posterChoices, type PosterChoice } from "./poster-choices";
+import { PosterGrid, PAGE_SIZE } from "./poster-grid";
 
-async function posterUrls(meta: Meta, key: string, signal: AbortSignal) {
-  if (!key) return [];
-
-  const { posterSource } = await import("./poster-source");
-  const source = await posterSource(meta, key, signal);
-  if (signal.aborted) return [];
-  if (!source) {
-    if (navigator.onLine === false) throw new Error("Offline");
-    return [];
-  }
-  const images = await fetchMovieAssets(key, source.id, source.language);
-  signal.throwIfAborted();
-  if (!images) throw new Error("Poster request failed");
-  const rank = imageLangRanker(source.language);
-  return (images.posters ?? [])
-    .filter((p) => p.file_path)
-    .sort(
-      (a, b) =>
-        rank(b.iso_639_1) - rank(a.iso_639_1) || (b.vote_average ?? 0) - (a.vote_average ?? 0),
-    )
-    .map((p) => IMG + "/w342" + p.file_path);
+function usePosters(meta: Meta, key: string, closing: boolean, attempt: number) {
+  const [posters, setPosters] = useState<PosterEntry[]>(() =>
+    key && meta.id.startsWith("tmdb:") ? cachedPosterChoices(meta.id, meta.originalLanguage) : [],
+  );
+  const [language, setLanguage] = useState(meta.originalLanguage);
+  const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
+  useEffect(() => {
+    if (closing) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    async function load() {
+      if (!key) {
+        setPosters([]);
+        return;
+      }
+      const { posterSource } = await import("./poster-source");
+      const source = await posterSource(meta, key, signal);
+      signal.throwIfAborted();
+      if (!source) {
+        if (navigator.onLine === false) throw new Error("Offline");
+        return;
+      }
+      const cached = cachedPosterChoices(source.id, source.language);
+      if (cached.length) setPosters(cached);
+      // A slow or missing title detail must never block the images request.
+      if (source.language) setLanguage(source.language);
+      else
+        void fetchPosterOriginalLanguage(key, source.id)
+          .then((original) => {
+            if (!signal.aborted && original) setLanguage(original);
+          })
+          .catch(() => {});
+      const result = await fetchPosterChoices(key, source.id, attempt > 0);
+      signal.throwIfAborted();
+      if (!result) throw new Error("Poster request failed");
+      setPosters(result);
+    }
+    setStatus("loading");
+    void load().then(
+      () => {
+        if (!signal.aborted) setStatus("ready");
+      },
+      () => {
+        if (!signal.aborted) setStatus("failed");
+      },
+    );
+    return () => controller.abort();
+  }, [meta, key, closing, attempt]);
+  return { posters, language, status };
 }
-
-const FIRST = 9;
-const PRELOAD = 24;
-const CONCURRENT = 4;
-const WINDOW_MS = 5000;
 
 // TMDB identifies an artwork by its path, regardless of the requested rendition.
 function rendition(url: string, size: "w342" | "original") {
   if (!url.startsWith(IMG + "/")) return url;
   return url.replace(/\/t\/p\/(?:w\d+|original)\//, "/t/p/" + size + "/");
-}
-
-function Preview({
-  url,
-  priority,
-  onLoad,
-  onError,
-}: {
-  url: string;
-  priority: boolean;
-  onLoad: () => void;
-  onError: () => void;
-}) {
-  const ref = useRef<HTMLImageElement>(null);
-  useLayoutEffect(() => {
-    const image = ref.current!;
-    image.src = url;
-    // Detaching an img alone can leave its download running in Chromium.
-    return () => {
-      image.removeAttribute("src");
-    };
-  }, [url]);
-  return (
-    <img
-      ref={ref}
-      alt=""
-      fetchPriority={priority ? "high" : "auto"}
-      className="h-full w-full object-cover"
-      onLoad={onLoad}
-      onError={onError}
-    />
-  );
-}
-
-function usePreviews(all: string[], ready: boolean, closing: boolean) {
-  const grid = useRef<HTMLDivElement>(null);
-  const [requested, request] = useState(() => new Set<string>());
-  const [loaded, setLoaded] = useState(() => new Set<string>());
-  const [failed, setFailed] = useState(() => new Set<string>());
-  const [retry, setRetry] = useState(() => new Set<string>());
-  const deadline = useRef(0);
-  useEffect(() => {
-    const root = grid.current;
-    if (!root || closing || !ready) return;
-    if (!deadline.current) deadline.current = performance.now() + WINDOW_MS;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((e) => e.isIntersecting)
-          .map((e) => (e.target as HTMLElement).dataset.poster!);
-        if (visible.length) request((prev) => new Set([...prev, ...visible]));
-      },
-      { root },
-    );
-    root.querySelectorAll("[data-poster]").forEach((tile) => observer.observe(tile));
-    return () => observer.disconnect();
-  }, [ready, closing, all]);
-  useEffect(() => {
-    if (!ready || closing || performance.now() >= deadline.current) return;
-    const pending = all
-      .slice(FIRST, PRELOAD)
-      .filter((url) => requested.has(url) && !loaded.has(url) && !failed.has(url));
-    const next = all
-      .slice(FIRST, PRELOAD)
-      .filter((url) => !requested.has(url))
-      .slice(0, Math.max(0, CONCURRENT - pending.length));
-    if (next.length) request((prev) => new Set([...prev, ...next]));
-  }, [all, ready, closing, requested, loaded, failed, request, deadline]);
-  function onError(url: string) {
-    if (retry.has(url)) setFailed((prev) => new Set(prev).add(url));
-    else setRetry((prev) => new Set(prev).add(url));
-  }
-  function onLoad(url: string) {
-    setLoaded((prev) => new Set(prev).add(url));
-  }
-  return { grid, requested, loaded, failed, retry, onLoad, onError };
 }
 
 export function PosterPicker({
@@ -139,21 +94,56 @@ export function PosterPicker({
   const fallback = shown || base;
   const current = pinned ? rendition(pinned, "w342") : fallback;
   const [initial] = useState(current);
-  const [loadFailed, setLoadFailed] = useState(false);
-  const [choice, setChoice] = useState<string>();
-  const [urls, setUrls] = useState<string[]>();
-  const all = useMemo(
-    () =>
-      [...new Set([initial, ...(urls ?? []), fallback, base])].filter(
-        (url): url is string => !!url,
-      ),
-    [initial, fallback, base, urls],
-  );
-  const { grid, requested, loaded, failed, retry, onLoad, onError } = usePreviews(
-    all,
-    !!urls,
+  const t = useT();
+  const locale = useUiLanguage();
+  const strip = useDragScroll<HTMLDivElement>();
+  const [selection, setSelection] = useState<{ url: string; keyboard: boolean }>();
+  const choice = selection?.url;
+  const [filter, setFilter] = useState("preferred");
+  const [page, setPage] = useState(0);
+  const [failed, setFailed] = useState(() => new Set<string>());
+  const [attempt, setAttempt] = useState(0);
+  const { posters, language, status } = usePosters(
+    meta,
+    settings.addonOnlyMetadata ? "" : settings.tmdbKey,
     closing,
+    attempt,
   );
+  const { all, preferred, groups } = useMemo(
+    () => posterChoices(posters, language, initial, [fallback, base], failed, locale, t),
+    [posters, language, initial, fallback, base, failed, locale, t],
+  );
+  const filters = [
+    ...(preferred.length
+      ? [{ id: "preferred", language: t("poster.preferred"), items: preferred }]
+      : []),
+    { id: "all", language: t("All"), items: all },
+    ...groups,
+  ];
+  const active = filters.find((group) => group.id === filter) ?? filters[0];
+  const pages = Math.ceil(active.items.length / PAGE_SIZE);
+  const index = Math.max(0, Math.min(page, pages - 1));
+  const items = useMemo(
+    () => active.items.slice(index * PAGE_SIZE, (index + 1) * PAGE_SIZE),
+    [active.items, index],
+  );
+  const changed = choice && choice !== current && all.some((item) => item.url === choice);
+  const confirm = useRef<HTMLButtonElement>(null);
+  const choose = useCallback((url: string, keyboard: boolean) => {
+    setSelection({ url, keyboard });
+  }, []);
+  useLayoutEffect(() => {
+    const button = confirm.current;
+    if (
+      selection?.keyboard &&
+      button &&
+      !button.disabled &&
+      !button.closest("[hidden],[inert],[data-layer-inactive]")
+    ) {
+      advanceFocus(button);
+    }
+  }, [selection]);
+  const onFailed = useCallback((url: string) => setFailed((prev) => new Set(prev).add(url)), []);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   useEffect(() => {
@@ -161,55 +151,40 @@ export function PosterPicker({
     const timer = setTimeout(() => setMessage(""), 2500);
     return () => clearTimeout(timer);
   }, [message, saving]);
-  async function download(url: string, index: number) {
-    setSaving(true);
-    setMessage(t("Downloading..."));
-    try {
-      const result = await saveImageToDisk(
-        rendition(url, "original"),
-        (meta.name.trim() || "media") + "-poster-" + (index + 1),
-      );
-      setMessage(result.saved ? t("Saved to disk") : "");
-    } catch {
-      setMessage(t("Download failed"));
-    } finally {
-      setSaving(false);
-    }
-  }
-  useEffect(() => {
-    if (closing) return;
-    const controller = new AbortController();
-    setLoadFailed(false);
-    void posterUrls(meta, settings.addonOnlyMetadata ? "" : settings.tmdbKey, controller.signal)
-      .catch(() => {
-        if (!controller.signal.aborted) setLoadFailed(true);
-        return [];
-      })
-      .then((result) => {
-        if (!controller.signal.aborted) setUrls(result);
-      });
-    return () => {
-      controller.abort();
-    };
-  }, [meta, settings.tmdbKey, settings.addonOnlyMetadata, closing]);
-  const options = all.filter((url) => !failed.has(url));
-  const changed = choice && choice !== current && options.includes(choice);
+  const download = useCallback(
+    async ({ url, number }: PosterChoice) => {
+      setSaving(true);
+      setMessage(t("Downloading..."));
+      try {
+        const result = await saveImageToDisk(
+          rendition(url, "original"),
+          (meta.name.trim() || "media") + "-poster-" + number,
+        );
+        setMessage(result.saved ? t("Saved to disk") : "");
+      } catch {
+        setMessage(t("Download failed"));
+      } finally {
+        setSaving(false);
+      }
+    },
+    [meta.name, t],
+  );
   function restore() {
     if (!clearTitlePoster(meta.id)) {
       setMessage(t("Could not save changes."));
       return false;
     }
-    setChoice(undefined);
+    setSelection(undefined);
     return true;
   }
   return (
     <ModalShell width={434} closing={closing} onDismiss={close} labelledBy={label}>
-      <div className="flex shrink-0 items-center justify-end px-3 pt-2">
-        <span role="status" className="me-auto text-xs text-ink-muted">
-          {message}
-        </span>
-        <span className="sr-only" id={label}>
+      <div className="flex shrink-0 items-center gap-2 ps-5 pe-3 pt-2">
+        <span className="me-auto min-w-0 truncate text-sm font-semibold text-ink" id={label}>
           {t("poster.change")} – {meta.name}
+        </span>
+        <span role="status" className="shrink-0 text-xs text-ink-muted">
+          {message || (status === "loading" && t("Loading…"))}
         </span>
         <button
           type="button"
@@ -220,65 +195,96 @@ export function PosterPicker({
           <X size={16} />
         </button>
       </div>
-      <div
-        ref={grid}
-        className="mx-3 grid max-h-[394px] min-h-0 grid-cols-3 gap-3 overflow-y-auto overscroll-contain p-2 [@media(min-height:840px)]:max-h-[595px]"
-      >
-        {options.map((url, i) => (
-          <div key={url} data-poster={url} className="group relative aspect-[2/3]">
+      {all.length > 1 && (
+        <div
+          role="group"
+          aria-label={t("poster.languages")}
+          ref={strip.ref}
+          {...strip.handlers}
+          className="harbor-scroll mx-3 flex shrink-0 cursor-grab select-none gap-1.5 overflow-x-auto overscroll-contain p-1.5 text-xs active:cursor-grabbing"
+        >
+          {filters.map(({ id, language, items }) => (
             <button
-              disabled={!loaded.has(url)}
+              key={id}
               type="button"
-              aria-label={meta.name + " " + (i + 1)}
-              aria-current={url === current}
-              aria-pressed={url === (choice ?? current)}
-              onClick={() => setChoice(url)}
-              className={`relative block h-full w-full overflow-hidden rounded-md bg-elevated transition-transform motion-safe:hover:scale-[1.025] ${url === (choice ?? current) ? "ring-2 ring-accent ring-offset-2 ring-offset-surface" : ""}`}
+              aria-pressed={active.id === id}
+              onClick={() => {
+                setFilter(id);
+                setPage(0);
+              }}
+              className="shrink-0 rounded-full bg-elevated px-3 py-1.5 font-medium text-ink-muted hover:text-ink aria-pressed:bg-accent aria-pressed:text-canvas"
             >
-              {(loaded.has(url) || (!closing && (i < FIRST || requested.has(url)))) && (
-                <Preview
-                  key={String(retry.has(url))}
-                  url={url}
-                  priority={i < FIRST}
-                  onLoad={() => onLoad(url)}
-                  onError={() => onError(url)}
-                />
-              )}
-              {url === current && (
-                <Check
-                  size={22}
-                  className="absolute end-2 top-2 rounded-full bg-accent p-1 text-canvas"
-                />
-              )}
+              {language} <span className="tabular-nums opacity-80">{items.length}</span>
             </button>
-            {loaded.has(url) && (
-              <button
-                type="button"
-                aria-label={t("Download")}
-                title={t("Download")}
-                disabled={saving}
-                onClick={() => void download(url, i)}
-                className="absolute bottom-2 end-2 flex h-8 w-8 items-center justify-center rounded-full bg-canvas/80 text-ink opacity-0 shadow-md backdrop-blur-md transition-opacity group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 disabled:cursor-wait"
-              >
-                <Download size={15} strokeWidth={2.2} />
-              </button>
-            )}
-          </div>
-        ))}
-        {(loadFailed || !urls || options.length < 2) && (
-          <p role="status" className="col-span-3 py-4 text-center text-sm text-ink-muted">
-            {!urls && !loadFailed
-              ? t("Loading…")
-              : loadFailed || failed.size > 0
-                ? t("Could not load image.")
-                : t("poster.empty")}
+          ))}
+        </div>
+      )}
+      {status === "failed" || (failed.size > 0 && all.length < 2 && status === "ready") ? (
+        <div
+          role="status"
+          className="flex shrink-0 items-center justify-center gap-3 px-3 py-1 text-xs text-ink-muted"
+        >
+          {t("poster.loadFailed")}
+          <button
+            type="button"
+            className="rounded-md bg-elevated px-3 py-2 font-semibold text-ink"
+            onClick={() => {
+              setFailed(new Set());
+              setAttempt((n) => n + 1);
+            }}
+          >
+            {t("Retry")}
+          </button>
+        </div>
+      ) : (
+        status === "ready" &&
+        all.length < 2 && (
+          <p role="status" className="px-3 py-2 text-center text-sm text-ink-muted">
+            {t("poster.empty")}
           </p>
-        )}
-      </div>
+        )
+      )}
+      <PosterGrid
+        key={active.id + ":" + index}
+        items={items}
+        current={current}
+        selected={choice ?? current}
+        closing={closing}
+        saving={saving}
+        onDownload={download}
+        onChoose={choose}
+        onFailed={onFailed}
+      />
+      {pages > 1 && (
+        <div className="flex shrink-0 items-center justify-center gap-3 text-xs text-ink-muted">
+          <button
+            type="button"
+            className="rounded-md p-2 hover:bg-elevated disabled:opacity-40"
+            aria-label={t("Previous page")}
+            disabled={index === 0}
+            onClick={() => setPage(index - 1)}
+          >
+            <ChevronLeft size={16} className="dir-icon" />
+          </button>
+          <span role="status" dir="ltr" className="tabular-nums">
+            {index + 1} / {pages}
+          </span>
+          <button
+            type="button"
+            className="rounded-md p-2 hover:bg-elevated disabled:opacity-40"
+            aria-label={t("Next page")}
+            disabled={index + 1 === pages}
+            onClick={() => setPage(index + 1)}
+          >
+            <ChevronRight size={16} className="dir-icon" />
+          </button>
+        </div>
+      )}
       <div className="flex shrink-0 flex-wrap justify-center gap-3 p-4 text-[13px] font-semibold">
         <button
           type="button"
           className="rounded-md bg-accent px-4 py-2 text-canvas break-words max-w-full disabled:opacity-40"
+          ref={confirm}
           disabled={!changed || closing}
           onClick={() => {
             if (!choice || !changed) return;
