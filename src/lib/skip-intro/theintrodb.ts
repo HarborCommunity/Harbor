@@ -43,10 +43,25 @@ export function setTheIntroDbApiKey(key: string): void {
   coolingUntil = 0;
 }
 
-function pickId(metaId: string): { tmdb?: string; imdb?: string } | null {
+const ANIME_QUERY = /^(mal|anilist|anidb)_id=/;
+
+/** Whether a refusal is about this title alone, so TheIntroDB can still be asked for others. */
+async function isAboutTitle(res: Response, query: string): Promise<boolean> {
+  if (res.status === 404) return true;
+  // Such as an episode number that the anime does not have.
+  if (res.status === 400) return ANIME_QUERY.test(query);
+  // Its answer for an IMDb id of some anime that it only knows by the anime's own id.
+  return /resolve episode mapping/i.test(await res.text().catch(() => ""));
+}
+
+type MediaId = { tmdb?: string; imdb?: string; anime?: [site: string, id: string] };
+
+function pickId(metaId: string): MediaId | null {
   if (metaId.startsWith("tmdb:movie:")) return { tmdb: metaId.slice("tmdb:movie:".length) };
   if (metaId.startsWith("tmdb:tv:")) return { tmdb: metaId.slice("tmdb:tv:".length) };
   if (metaId.startsWith("tt")) return { imdb: metaId };
+  const anime = /^(mal|anilist|anidb):(\d+)$/.exec(metaId);
+  if (anime) return { anime: [anime[1], anime[2]] };
   return null;
 }
 
@@ -78,7 +93,7 @@ async function fetchRaw(cacheKey: string): Promise<RawResponse | null> {
       key ? { headers: { Authorization: `Bearer ${key}` } } : undefined,
     );
     if (!res.ok) {
-      if (res.status === 404) {
+      if (await isAboutTitle(res, cacheKey)) {
         if (gen === epoch) cache.set(cacheKey, null);
       } else {
         if (gen === epoch) coolingUntil = Date.now() + failureCooldownMs(res.status);
@@ -109,8 +124,10 @@ export async function fetchIntroDbSegments(
   const params = new URLSearchParams();
   if (ids.tmdb) params.set("tmdb_id", ids.tmdb);
   else if (ids.imdb) params.set("imdb_id", ids.imdb);
+  else if (ids.anime) params.set(`${ids.anime[0]}_id`, ids.anime[1]);
   if (episode) {
-    params.set("season", String(episode.season));
+    // An anime id names one season already, so a season with it is refused.
+    if (!ids.anime) params.set("season", String(episode.season));
     params.set("episode", String(episode.episode));
   }
   if (Number.isFinite(durationSec) && durationSec > 0) {
