@@ -9,6 +9,7 @@ import type { PlayEpisode } from "@/lib/view";
 
 const { prefetchSegments, useSkipSegments } = await import("@/lib/skip-intro");
 const { fetchIntroDbSegments, setTheIntroDbApiKey } = await import("@/lib/skip-intro/theintrodb");
+const { useSettings } = await import("@/lib/settings");
 
 const MINUTES_24 = 1_440;
 const INTRO = { intro: [{ start_ms: 60_000, end_ms: 150_000 }] };
@@ -314,4 +315,225 @@ test("a player that is left while Kitsu still answers asks TheIntroDB for nothin
   answer();
   await turns();
   assert.deepEqual(asked, []);
+});
+
+/** What TheIntroDB says to the IMDb id of an anime episode that it only knows by the anime's own id. */
+const unmapped = () =>
+  Response.json({ error: "Failed to resolve episode mapping" }, { status: 500 });
+const BY_IMDB: PlayEpisode = { ...NUMBER_5, imdbId: "tt60", imdbSeason: 2, imdbEpisode: 5 };
+
+test("an episode that TheIntroDB cannot map keeps it there for the next title", async (t) => {
+  const warn = t.mock.method(console, "warn", () => {});
+  const { asked } = databases((query) =>
+    query.get("imdb_id") === "tt61" ? unmapped() : Response.json(INTRO),
+  );
+  const films = ["tt61", "tt61", "tt62"].map((id) => title(id, "movie"));
+  for (const film of films) await plays(t, film);
+  assert.deepEqual(
+    asked.map((query) => query.imdb_id),
+    ["tt61", "tt62"],
+  );
+  assert.equal(warn.mock.callCount(), 0);
+});
+
+test("any other failure of TheIntroDB still leaves it alone for a while", async (t) => {
+  t.mock.method(console, "warn", () => {});
+  const { asked } = databases(() => Response.json({ error: "Internal error" }, { status: 500 }));
+  for (const id of ["tt63", "tt64"]) await plays(t, title(id, "movie"));
+  assert.equal(asked.length, 1);
+});
+
+for (const [what, answer] of [
+  ["cannot map", unmapped],
+  ["does not have", () => new Response("", { status: 404 })],
+  ["has no times for", () => Response.json({ type: "tv" })],
+] as const) {
+  test(`an IMDb id that TheIntroDB ${what} is followed by the anime's own id`, async (t) => {
+    const { asked } = databases((query) =>
+      query.has("imdb_id") ? answer() : Response.json(INTRO),
+    );
+    const segments = await plays(t, title("kitsu:22"), { ...BY_IMDB, kitsuStreamId: "kitsu:22:5" });
+    assert.deepEqual(asked, [
+      { imdb_id: "tt60", season: "2", episode: "5" },
+      { mal_id: "1022", episode: "5" },
+    ]);
+    assert.deepEqual(
+      segments().map((segment) => segment.startSec),
+      [60],
+    );
+  });
+}
+
+test("a title without an anime entry is asked for once", async (t) => {
+  const { asked } = databases(() => new Response("", { status: 404 }));
+  await plays(t, title("tt65"), NUMBER_5);
+  assert.equal(asked.length, 1);
+});
+
+test("the next episode is asked for by its IMDb id again", async (t) => {
+  const { asked } = databases((query) =>
+    query.get("episode") === "5" && query.has("imdb_id") ? unmapped() : Response.json(INTRO),
+  );
+  let next: (number: number) => void = () => {};
+  const Player = () => {
+    const [number, setNumber] = useState(5);
+    next = setNumber;
+    const episode = {
+      ...BY_IMDB,
+      episode: number,
+      imdbEpisode: number,
+      kitsuStreamId: `mal:23:${number}`,
+    };
+    useSkipSegments(title("mal:23"), episode, NO_CHAPTERS, MINUTES_24);
+    return null;
+  };
+  const page = await renderElement(<Player />);
+  t.after(page.unmount);
+  await act(turns);
+  // Outside act, React draws the change later than the hook's first question goes out, as in the app.
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: false });
+  next(6);
+  for (let i = 0; i < 5; i++) await turns();
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  assert.deepEqual(
+    asked.map((query) => [query.imdb_id ?? query.mal_id, query.episode]),
+    [
+      ["tt60", "5"],
+      ["23", "5"],
+      ["tt60", "6"],
+    ],
+  );
+});
+
+test("an anime opened by its IMDb id is asked for as the entry that AniZip knows", async (t) => {
+  const { asked, aniSkip } = databases((query) =>
+    query.has("imdb_id") ? unmapped() : Response.json(INTRO),
+  );
+  const others = globalThis.fetch;
+  const episodes = { 5: { seasonNumber: 2, episodeNumber: 5 } };
+  globalThis.fetch = (async (input: string) =>
+    String(input).includes("api.ani.zip")
+      ? Response.json({ mappings: { kitsu_id: 71 }, episodes })
+      : others(input)) as typeof fetch;
+  const episode = { season: 2, episode: 5, imdbId: "tt71", imdbSeason: 2, imdbEpisode: 5 };
+  const segments = await plays(t, title("tt71"), episode);
+  for (let wait = 0; wait < 200 && asked.length < 2; wait++)
+    await act(() => new Promise<void>((done) => setTimeout(done, 10)));
+  await act(turns);
+  assert.deepEqual(asked, [
+    { imdb_id: "tt71", season: "2", episode: "5" },
+    { mal_id: "1071", episode: "5" },
+  ]);
+  assert.deepEqual(aniSkip, ["1071/5"]);
+  assert.equal(segments().length, 1);
+});
+
+type Playing = { id: string; season: number; minutes: number };
+
+/** A player that stays open while something else starts in it. */
+async function opened(t: TestContext, first: Playing) {
+  let segments: SkipSegment[] = [];
+  let play: (playing: Playing) => void = () => {};
+  const Player = () => {
+    const [{ id, season, minutes }, setPlaying] = useState(first);
+    play = setPlaying;
+    segments = useSkipSegments(title(id), { season, episode: 5 }, NO_CHAPTERS, minutes * 60);
+    return null;
+  };
+  const page = await renderElement(<Player />);
+  t.after(page.unmount);
+  await act(turns);
+  return {
+    segments: () => segments,
+    play: (playing: Playing) => act(() => (play(playing), turns())),
+  };
+}
+
+test("another title, season or length is asked for as well", async (t) => {
+  const { asked } = databases();
+  const first = { id: "tt80", season: 1, minutes: 24 };
+  const player = await opened(t, first);
+  for (const change of [{ id: "tt81" }, { season: 2 }, { minutes: 25 }]) {
+    await player.play({ ...first, ...change });
+    await player.play(first);
+  }
+  assert.deepEqual(
+    asked.map((query) => [query.imdb_id, query.season]),
+    [
+      ["tt80", "1"],
+      ["tt81", "1"],
+      ["tt80", "2"],
+      ["tt80", "1"],
+    ],
+  );
+});
+
+test("a late answer for the title before is not used", async (t) => {
+  databases();
+  const answered = globalThis.fetch;
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  globalThis.fetch = (async (input: string) => {
+    if (String(input).includes("tt82")) await held;
+    if (String(input).includes("tt83")) return new Response("", { status: 404 });
+    return answered(input);
+  }) as typeof fetch;
+  const player = await opened(t, { id: "tt82", season: 1, minutes: 24 });
+  await player.play({ id: "tt83", season: 1, minutes: 24 });
+  await act(() => (answer(), turns()));
+  assert.deepEqual(player.segments(), []);
+});
+
+for (const [what, away] of [
+  ["the file loads again", { minutes: 0, number: 5 }],
+  ["another episode was played", { minutes: 24, number: 6 }],
+] as const) {
+  test(`an IMDb id that got no answer is asked for again when ${what}`, async (t) => {
+    let offline = true;
+    const { asked } = databases((query) => {
+      if (offline) throw new TypeError("Failed to fetch");
+      return query.has("imdb_id") ? Response.json(INTRO) : new Response("", { status: 404 });
+    });
+    let segments: SkipSegment[] = [];
+    let play: (playing: { minutes: number; number: number }) => void = () => {};
+    const Player = () => {
+      const [{ minutes, number }, setPlaying] = useState({ minutes: 24, number: 5 });
+      play = setPlaying;
+      const episode = {
+        ...BY_IMDB,
+        episode: number,
+        imdbEpisode: number,
+        kitsuStreamId: `kitsu:24:${number}`,
+      };
+      segments = useSkipSegments(title("kitsu:24"), episode, NO_CHAPTERS, minutes * 60);
+      return null;
+    };
+    const page = await renderElement(<Player />);
+    t.after(page.unmount);
+    await act(turns);
+    assert.deepEqual(segments, []);
+    offline = false;
+    await act(() => (play(away), turns()));
+    asked.length = 0;
+    await act(() => (play({ minutes: 24, number: 5 }), turns()));
+    assert.deepEqual(asked, [{ imdb_id: "tt60", season: "2", episode: "5" }]);
+    assert.equal(segments.length, 1);
+  });
+}
+
+test("a key of one's own is used for the title that is playing", async (t) => {
+  const { asked } = databases();
+  let update: ReturnType<typeof useSettings>["update"] = () => {};
+  const Player = () => {
+    update = useSettings().update;
+    useSkipSegments(title("tt84"), NUMBER_5, NO_CHAPTERS, MINUTES_24);
+    return null;
+  };
+  const page = await renderElement(<Player />);
+  t.after(page.unmount);
+  await act(turns);
+  assert.equal(asked.length, 1);
+  await act(() => (update({ theIntroDbKey: "made-up" }), turns()));
+  assert.equal(asked.length, 2);
+  await act(() => (update({ theIntroDbKey: "" }), turns()));
 });

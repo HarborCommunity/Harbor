@@ -45,6 +45,15 @@ export function setTheIntroDbApiKey(key: string): void {
 
 const ANIME_QUERY = /^(mal|anilist|anidb)_id=/;
 
+/** Whether a refusal is about this title alone, so TheIntroDB can still be asked for others. */
+async function isAboutTitle(res: Response, query: string): Promise<boolean> {
+  if (res.status === 404) return true;
+  // Such as an episode number that the anime does not have.
+  if (res.status === 400) return ANIME_QUERY.test(query);
+  // Its answer for an IMDb id of some anime that it only knows by the anime's own id.
+  return /resolve episode mapping/i.test(await res.text().catch(() => ""));
+}
+
 type MediaId = { tmdb?: string; imdb?: string; anime?: [site: string, id: string] };
 
 function pickId(metaId: string): MediaId | null {
@@ -84,8 +93,7 @@ async function fetchRaw(cacheKey: string): Promise<RawResponse | null> {
       key ? { headers: { Authorization: `Bearer ${key}` } } : undefined,
     );
     if (!res.ok) {
-      // For an anime id a 400 is about this title alone, such as an episode number it does not have.
-      if (res.status === 404 || (res.status === 400 && ANIME_QUERY.test(cacheKey))) {
+      if (await isAboutTitle(res, cacheKey)) {
         if (gen === epoch) cache.set(cacheKey, null);
       } else {
         if (gen === epoch) coolingUntil = Date.now() + failureCooldownMs(res.status);

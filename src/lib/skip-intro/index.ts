@@ -122,7 +122,10 @@ export function useSkipSegments(
         ? episode.imdbId
         : resolvedExternalId || meta.id;
   const hasIntroDbId = introDbId.startsWith("tmdb:") || introDbId.startsWith("tt");
-  const animeEntry = hasIntroDbId ? null : (ownEntry ?? mapped);
+  const introDbAsk = [introDbId, introSeason, introEpisode, durationSec, theIntroDbKey].join("|");
+  const [unanswered, setUnanswered] = useState<string | null>(null);
+  // TheIntroDB knows some anime episodes only by the anime's own id.
+  const animeEntry = hasIntroDbId && unanswered !== introDbAsk ? null : (ownEntry ?? mapped);
   const skipImdbId = meta.id.startsWith("tt")
     ? meta.id
     : episode?.imdbId && episode.imdbId.startsWith("tt")
@@ -151,6 +154,8 @@ export function useSkipSegments(
 
   useEffect(() => {
     setIntroDb([]);
+    // A later return to this question starts with the IMDb or TMDB id again, since the answer may have failed.
+    setUnanswered((last) => (last === introDbAsk ? last : null));
     if (durationSec <= 0) return;
     if (!hasIntroDbId && !animeEntry) return;
     let cancelled = false;
@@ -163,13 +168,16 @@ export function useSkipSegments(
       : fetchIntroDbSegments(introDbId, ep, durationSec);
     found
       .then((segs) => {
-        if (!cancelled) setIntroDb(segs);
+        if (cancelled) return;
+        setIntroDb(segs);
+        if (!segs.length) setUnanswered(introDbAsk);
       })
       .catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, [introDbId, hasIntroDbId, animeEntry, introSeason, introEpisode, durationSec, theIntroDbKey]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [introDbAsk, hasIntroDbId, animeEntry]);
 
   useEffect(() => {
     setSkipDb([]);
