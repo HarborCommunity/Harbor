@@ -566,10 +566,11 @@ async function fetchOneUncached(
       });
       const { data, failure } = await readAddonJson(res);
       if (failure) return { failure };
-      const list = (data as { streams?: RawStream[] } | null)?.streams;
+      const list = (data as { streams?: (RawStream | null)[] } | null)?.streams;
       if (!Array.isArray(list)) return { failure: "invalid" };
       const ranked = isAddonRanked(addon);
-      const streams = list.map((s) => {
+      const whole = list.filter((s): s is RawStream => s != null);
+      const streams = whole.map((s) => {
         const mapped = {
           ...s,
           infoHash: s.infoHash?.toLowerCase(),

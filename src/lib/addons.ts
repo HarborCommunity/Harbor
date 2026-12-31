@@ -1,4 +1,5 @@
 import { addonBaseUrl, addonResourceUrl } from "@/lib/addon-url";
+import { closeGaps } from "@/lib/close-gaps";
 import {
   addonIssueKey,
   readAddonJson,
@@ -281,7 +282,8 @@ export async function getUserAddonsRaw(authKey: string): Promise<Addon[] | null>
     update: false,
   });
   if (!result || !Array.isArray(result.addons)) return null;
-  return result.addons;
+  // A gap in what one add-on can do, and nobody's sources came.
+  return closeGaps(result.addons);
 }
 
 export async function setUserAddonsRaw(authKey: string, addons: Addon[]): Promise<boolean> {
@@ -579,7 +581,9 @@ async function loadCatalogRow(
   const { data: json } = await fetchJsonWithTimeout(base, "catalog", url, acceptLanguage);
   if (json === undefined) return { value: null, ok: false };
   try {
-    const raw: Meta[] = (json as { metas?: Meta[] }).metas ?? [];
+    const { metas: sent } = json as { metas?: (Meta | null)[] };
+    // An entry can be empty: only that one is missing then.
+    const raw = (sent ?? []).filter((m): m is Meta => !!m?.id);
     if (raw.length === 0) return { value: null, ok: true };
     const origin = {
       id: addon.manifest.id,
@@ -693,8 +697,9 @@ export async function loadAddonCatalogPage(
   // Add-ons answer 404 for a page past the end.
   if (failure) return { metas: [], failed: failure !== "http:404" };
   try {
-    const json = data as { metas?: Meta[] };
-    return { metas: ((json.metas ?? []) as Meta[]).filter(adultMetaVisible), failed: false };
+    const { metas: sent } = data as { metas?: (Meta | null)[] | null };
+    const whole = (sent ?? []).filter((m): m is Meta => !!m?.id);
+    return { metas: whole.filter(adultMetaVisible), failed: false };
   } catch {
     return { metas: [], failed: true };
   }

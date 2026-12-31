@@ -111,8 +111,9 @@ async function fetchAddonSubtitles(
     dlog(`[addons] ${addonName} returned ${res.status}`);
     return [];
   }
-  const data = (await res.json()) as { subtitles?: RawAddonSub[] };
-  const subtitles = Array.isArray(data?.subtitles) ? data.subtitles : [];
+  const data = (await res.json()) as { subtitles?: (RawAddonSub | null)[] };
+  const sent = Array.isArray(data?.subtitles) ? data.subtitles : [];
+  const subtitles = sent.filter((row): row is RawAddonSub => row != null);
   dlog(`[addons] ${addonName} returned ${subtitles.length} subtitles`);
   return subtitles;
 }

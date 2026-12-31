@@ -22,8 +22,8 @@ async function readSearchCatalog(url: string, signal?: AbortSignal): Promise<Met
   signal?.throwIfAborted();
   const res = await safeFetch(url, { headers: { Accept: "application/json" }, signal });
   if (!res.ok) return null;
-  const { metas } = (await res.json()) as { metas?: Meta[] };
-  return (metas ?? []).slice(0, AIOMETADATA_SEARCH_CAP);
+  const { metas } = (await res.json()) as { metas?: (Meta | null)[] };
+  return (metas ?? []).filter((m): m is Meta => !!m?.id).slice(0, AIOMETADATA_SEARCH_CAP);
 }
 
 // Share one parsed response between the combined Movies/Series rows and the

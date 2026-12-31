@@ -1,4 +1,5 @@
 import { adultContentHidden, isAdultInstallation } from "./addons-store/adult-filter";
+import { closeGaps } from "@/lib/close-gaps";
 import { t } from "./i18n/translate";
 import { safeFetch as fetch, safeFetchLocal } from "@/lib/safe-fetch";
 import { isLocalNetworkUrl } from "@/lib/local-network";
@@ -317,7 +318,7 @@ export function loadInstalled(): InstalledAddon[] {
   const raw = localStorage.getItem(storeKey("installed"));
   if (!raw) return [];
   try {
-    return JSON.parse(raw) as InstalledAddon[];
+    return closeGaps(JSON.parse(raw)) as InstalledAddon[];
   } catch {
     return [];
   }
@@ -559,7 +560,7 @@ function validateManifest(
     obj[list] = kept;
     if (isUnusable(given, kept)) unusable.push(list as keyof typeof MANIFEST_LISTS);
   }
-  return { ok: true, manifest: obj as Addon["manifest"], unusable };
+  return { ok: true, manifest: closeGaps(obj) as Addon["manifest"], unusable };
 }
 
 const pendingManifests = new Map<string, Promise<ManifestAnswer>>();
