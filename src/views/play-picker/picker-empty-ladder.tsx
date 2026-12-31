@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import type { Meta } from "@/lib/cinemeta";
 import { useT } from "@/lib/i18n";
 import { titleMatches } from "@/lib/streams/trust";
@@ -10,6 +9,7 @@ import {
   TheatresEmptyState,
   UnansweredState,
 } from "./empty-states";
+import { onlyInCinemas } from "./exhausted-words";
 import { HiddenSources } from "./hidden-sources";
 import { groupRejections } from "./picker-utils";
 import { SourceOutages } from "./source-outages";
@@ -39,12 +39,18 @@ export function PickerEmptyLadder({
   streamIds,
   debridCount,
   addonCount,
+  noStreamAddon,
+  unreadAddons,
+  signInRanOut,
   allCount,
   rawCount,
   strictMode,
   forceShowAll,
   onOpenLibrarySettings,
   onOpenStreamingSettings,
+  onBrowseAddons,
+  onSignIn,
+  onTryAgain,
   onShowAll,
   onSearchWider,
 }: {
@@ -58,46 +64,30 @@ export function PickerEmptyLadder({
   pipelineDone: boolean;
   streamIds: string[] | null;
   debridCount: number;
+  /** How many add-ons were asked. */
   addonCount: number;
+  noStreamAddon: boolean;
+  unreadAddons: boolean;
+  signInRanOut: boolean;
   allCount: number;
   rawCount: number;
   strictMode: boolean;
   forceShowAll: boolean;
   onOpenLibrarySettings: () => void;
   onOpenStreamingSettings: () => void;
+  onBrowseAddons: (() => void) | null;
+  onSignIn: (() => void) | null;
+  onTryAgain: () => void;
   onShowAll: () => void;
   onSearchWider: () => void;
 }) {
   const t = useT();
-  const isStillInTheatres = useMemo(() => {
-    if (!result || meta.type !== "movie") return false;
-    if (allCount > 0) return false;
-    if (rawCount === 0) return false;
-    const recentRelease = (() => {
-      if (meta.releaseDate) {
-        const d = new Date(meta.releaseDate);
-        if (!Number.isNaN(d.getTime())) {
-          const days = (Date.now() - d.getTime()) / (1000 * 60 * 60 * 24);
-          return days >= -30 && days < 90;
-        }
-      }
-      return meta.inTheaters === true;
-    })();
-    if (!recentRelease) return false;
-    const rejected = result.rejected;
-    const trashRejections = rejected.filter(
-      (r) =>
-        r.reason.startsWith("cinema-window-") ||
-        r.reason.startsWith("scam-score-") ||
-        r.reason.startsWith("size-too-small-") ||
-        r.reason === "dead-torrent-zero-seeders" ||
-        r.reason.startsWith("suspicious-extension:"),
-    ).length;
-    return trashRejections >= Math.max(3, Math.floor(rawCount * 0.5));
-  }, [result, meta.type, meta.inTheaters, meta.releaseDate, allCount, rawCount]);
+  const inCinemas = allCount === 0 && onlyInCinemas(meta, result?.rejected, rawCount);
+  const browse = onBrowseAddons ? [{ label: t("Browse addons"), onClick: onBrowseAddons }] : [];
 
   const down = [...new Set(result?.addonErrors?.map((e) => e.name))];
-  const unanswered = rawCount === 0 && down.length + silent.length > 0;
+  const unanswered = rawCount === 0 && (unreadAddons || down.length + silent.length > 0);
+  const unequipped = (noStreamAddon || addonCount === 0) && rawCount === 0 && !unanswered;
   const doubted = allCount <= 2 && streams.some((s) => mayBeAnother(s, meta, otherTitles));
   const rejected = result?.rejected ?? [];
   const hidden = groupRejections(rejected).reduce((sum, group) => sum + group.count, 0);
@@ -106,27 +96,45 @@ export function PickerEmptyLadder({
     <>
       {addonsSettled && allCount === 0 && <SourceOutages />}
       {addonsSettled && !!streamIds?.length && allCount === 0 && unanswered && (
-        <UnansweredState down={down} silent={silent} />
+        <UnansweredState
+          down={down}
+          silent={silent}
+          signInRanOut={signInRanOut}
+          onSignIn={onSignIn}
+          onTryAgain={onTryAgain}
+        />
       )}
       {addonsSettled && (!streamIds || streamIds.length === 0) && (
         <EmptyState
           message={t(
             "Harbor couldn't resolve a usable ID for this title. Add a TMDB key in Library settings or sign in to Stremio to broaden coverage.",
           )}
-          action={{ label: t("Open Library settings"), onClick: onOpenLibrarySettings }}
+          actions={[{ label: t("Open Library settings"), onClick: onOpenLibrarySettings }]}
+        />
+      )}
+      {addonsSettled && !!streamIds?.length && allCount === 0 && unequipped && (
+        <EmptyState
+          message={
+            noStreamAddon
+              ? t("No stream addon is installed.")
+              : t("No addon in use can find sources for this title.")
+          }
+          actions={browse}
         />
       )}
       {addonsSettled &&
         streamIds &&
         streamIds.length > 0 &&
         debridCount === 0 &&
+        rawCount === 0 &&
         !unanswered &&
+        !unequipped &&
         allCount === 0 && (
           <EmptyState
             message={t(
-              "No playable streams turned up, and no debrid is configured. Real-Debrid, TorBox, AllDebrid, Premiumize, or Debrid-Link will unlock raw torrent results. Some addons bake debrid in (Sootio, Comet/ElfHosted, MediaFusion/ElfHosted) and play without your own keys.",
+              "No playable streams turned up and no debrid is configured. Real-Debrid, TorBox, AllDebrid, Premiumize or Debrid-Link will unlock raw torrent results. Some addons bake debrid in and play without your own keys.",
             )}
-            action={{ label: t("Set up a debrid"), onClick: onOpenStreamingSettings }}
+            actions={[{ label: t("Set up a debrid"), onClick: onOpenStreamingSettings }, ...browse]}
           />
         )}
       {addonsSettled &&
@@ -135,8 +143,10 @@ export function PickerEmptyLadder({
         allCount === 0 &&
         debridCount > 0 &&
         rawCount === 0 &&
-        !unanswered && (
+        !unanswered &&
+        !unequipped && (
           <NoSourcesState
+            onBrowseAddons={onBrowseAddons}
             addonCount={addonCount}
             streamIds={streamIds}
             isAnime={meta.id.startsWith("kitsu:") || meta.id.startsWith("mal:")}
@@ -146,22 +156,21 @@ export function PickerEmptyLadder({
         streamIds &&
         streamIds.length > 0 &&
         allCount === 0 &&
-        debridCount > 0 &&
         rawCount > 0 &&
-        isStillInTheatres && (
+        inCinemas && (
           <TheatresEmptyState meta={meta} onShowAll={onShowAll} showingAll={forceShowAll} />
         )}
       {addonsSettled &&
         streamIds &&
         streamIds.length > 0 &&
         allCount === 0 &&
-        debridCount > 0 &&
         rawCount > 0 &&
-        !isStillInTheatres && (
+        !inCinemas && (
           <FilteredOutState
             rawCount={rawCount}
             rejected={rejected}
-            strictMode={strictMode || !forceShowAll}
+            strictMode={strictMode}
+            forceShowAll={forceShowAll}
             onSearchWider={onSearchWider}
           />
         )}

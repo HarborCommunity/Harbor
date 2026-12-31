@@ -637,8 +637,8 @@ const catalogMO: Record<string, string> = {
   "No peers found": "कोई पीयर नहीं मिला",
   "No people found": "कोई व्यक्ति नहीं मिला",
   "No picks loaded. TMDB might be unreachable.": "कोई सुझाव लोड नहीं हुआ। हो सकता है TMDB उपलब्ध न हो।",
-  "No playable streams turned up, and no debrid is configured. Real-Debrid, TorBox, AllDebrid, Premiumize, or Debrid-Link will unlock raw torrent results. Some addons bake debrid in (Sootio, Comet/ElfHosted, MediaFusion/ElfHosted) and play without your own keys.":
-    "चलाने योग्य कोई स्ट्रीम नहीं मिली और कोई डीब्रिड कॉन्फ़िगर नहीं है। Real-Debrid, TorBox, AllDebrid, Premiumize या Debrid-Link रॉ टोरेंट नतीजे अनलॉक करेंगे। कुछ ऐडऑन में डीब्रिड पहले से शामिल होता है (Sootio, Comet/ElfHosted, MediaFusion/ElfHosted) और वे आपकी अपनी कीज़ के बिना भी चलते हैं।",
+  "No playable streams turned up and no debrid is configured. Real-Debrid, TorBox, AllDebrid, Premiumize or Debrid-Link will unlock raw torrent results. Some addons bake debrid in and play without your own keys.":
+    "चलाने योग्य कोई स्ट्रीम नहीं मिली और कोई डीब्रिड कॉन्फ़िगर नहीं है। Real-Debrid, TorBox, AllDebrid, Premiumize या Debrid-Link रॉ टोरेंट नतीजे अनलॉक करेंगे। कुछ ऐडऑन में डीब्रिड पहले से शामिल होता है और वे आपकी अपनी कीज़ के बिना भी चलते हैं।",
   "No playable video file was found in this torrent.":
     "इस टोरेंट में चलाने योग्य कोई वीडियो फ़ाइल नहीं मिली।",
   "No playlist": "कोई प्लेलिस्ट नहीं",
@@ -676,7 +676,6 @@ const catalogMO: Record<string, string> = {
   "No sources": "कोई स्रोत नहीं",
   "No sources cached": "कोई स्रोत कैश में नहीं है",
   "No sources found": "कोई स्रोत नहीं मिला",
-  "No sources found for this episode.": "इस एपिसोड के लिए कोई स्रोत नहीं मिला।",
   "No sources loaded for this title yet.": "इस शीर्षक के लिए अभी कोई स्रोत लोड नहीं हुआ है।",
   "No sources match these filters": "इन फ़िल्टर से मेल खाने वाला कोई स्रोत नहीं",
   "No sources match your filter": "आपके फ़िल्टर से मेल खाने वाला कोई स्रोत नहीं",
@@ -932,8 +931,8 @@ const catalogMO: Record<string, string> = {
     "चालू करने पर टाइटल आपकी मेटाडेटा भाषा में दिखते हैं (डिफ़ॉल्ट रूप से अंग्रेज़ी)। बंद करने पर हर टाइटल अपनी मूल भाषा में रहता है, इसलिए ऐनिमे और विदेशी फ़िल्मों के नाम उनकी अपनी भाषा में दिखते हैं।",
   "On the card": "कार्ड पर",
   "On the taskbar": "टास्कबार पर",
-  "On the web, Harbor can only reach addons that allow browser access (Torrentio, TorBox, Cinemeta). For unreleased titles, no source typically exists yet.":
-    "वेब पर Harbor केवल उन्हीं ऐडऑन तक पहुँच सकता है जो ब्राउज़र एक्सेस की अनुमति देते हैं (Torrentio, TorBox, Cinemeta)। रिलीज़ न हुए शीर्षकों के लिए आम तौर पर अभी कोई सोर्स उपलब्ध नहीं होता।",
+  "On the web, Harbor can only reach addons that allow browser access. For unreleased titles, no source typically exists yet.":
+    "वेब पर Harbor केवल उन्हीं ऐडऑन तक पहुँच सकता है जो ब्राउज़र एक्सेस की अनुमति देते हैं। रिलीज़ न हुए शीर्षकों के लिए आम तौर पर अभी कोई सोर्स उपलब्ध नहीं होता।",
   "On themoviedb.org, open Settings.": "themoviedb.org पर सेटिंग्स खोलें।",
   "On this computer": "इस कंप्यूटर पर",
   "On this device": "इस डिवाइस पर",
@@ -1004,8 +1003,6 @@ const catalogMO: Record<string, string> = {
     "आप जिन लोगों को मेंशन करते हैं, उनमें से केवल पहले {max} लोगों को सूचना मिलेगी।",
   "Only the primary profile can edit other profiles.":
     "केवल प्राथमिक प्रोफ़ाइल अन्य प्रोफ़ाइलों में बदलाव कर सकती है।",
-  "Only turn this off if you already have a metadata addon installed, such as AIOMetadata or AIOStreams. Without one, titles and collections can open completely blank. Cinemeta can go stale and show released episodes as TBA, which is the reason to replace it.":
-    "इसे केवल तभी बंद करें जब आपने AIOMetadata या AIOStreams जैसा कोई मेटाडेटा ऐडऑन पहले से इंस्टॉल किया हो। इसके बिना शीर्षक और कलेक्शन पूरी तरह खाली खुल सकते हैं। Cinemeta का डेटा पुराना हो सकता है और रिलीज़ हो चुके एपिसोड को TBA दिखा सकता है, इसलिए इसे बदलने की ज़रूरत पड़ती है।",
   "Only when I press play": "केवल जब मैं प्ले दबाऊँ",
   "Only you can see your friends, badges, activity, and comments. Your name and avatar stay visible.":
     "केवल आप अपने दोस्तों, बैज, गतिविधि और टिप्पणियों को देख सकते हैं। आपका नाम और अवतार दिखाई देते रहेंगे।",

@@ -747,8 +747,8 @@ const catalog05: Record<string, string> = {
   "No people found": "Nessuna persona trovata",
   "No picks loaded. TMDB might be unreachable.":
     "Nessun suggerimento caricato. TMDB potrebbe non essere raggiungibile.",
-  "No playable streams turned up, and no debrid is configured. Real-Debrid, TorBox, AllDebrid, Premiumize, or Debrid-Link will unlock raw torrent results. Some addons bake debrid in (Sootio, Comet/ElfHosted, MediaFusion/ElfHosted) and play without your own keys.":
-    "Non è stato trovato alcuno stream riproducibile e non è configurato alcun servizio debrid. Real-Debrid, TorBox, AllDebrid, Premiumize o Debrid-Link permettono di accedere ai risultati torrent grezzi. Alcuni Add-on includono già il servizio debrid (Sootio, Comet/ElfHosted, MediaFusion/ElfHosted) e funzionano senza chiavi personali.",
+  "No playable streams turned up and no debrid is configured. Real-Debrid, TorBox, AllDebrid, Premiumize or Debrid-Link will unlock raw torrent results. Some addons bake debrid in and play without your own keys.":
+    "Non è stato trovato alcuno stream riproducibile e non è configurato alcun servizio debrid. Real-Debrid, TorBox, AllDebrid, Premiumize o Debrid-Link permettono di accedere ai risultati torrent grezzi. Alcuni Add-on includono già il servizio debrid e funzionano senza chiavi personali.",
   "No playlist": "Nessuna playlist",
   "No profile": "Nessun profilo",
   "No program info": "Nessuna informazione sul programma",
@@ -786,7 +786,6 @@ const catalog05: Record<string, string> = {
   "No sources": "Nessuna fonte",
   "No sources cached": "Nessuna fonte nella cache",
   "No sources found": "Nessuna fonte trovata",
-  "No sources found for this episode.": "Nessuna fonte trovata per questo episodio.",
   "No sources loaded for this title yet.":
     "Non è stata ancora caricata alcuna fonte per questo titolo.",
   "No sources match these filters": "Nessuna fonte corrisponde a questi filtri",
@@ -1121,8 +1120,6 @@ const catalog05: Record<string, string> = {
     "Solo le prime {max} persone che menzioni riceveranno una notifica.",
   "Only the primary profile can edit other profiles.":
     "Solo il profilo principale può modificare gli altri profili.",
-  "Only turn this off if you already have a metadata addon installed, such as AIOMetadata or AIOStreams. Without one, titles and collections can open completely blank. Cinemeta can go stale and show released episodes as TBA, which is the reason to replace it.":
-    "Disattiva questa opzione solo se hai già installato un Add-on per i metadati, come AIOMetadata o AIOStreams. Senza, titoli e raccolte potrebbero risultare completamente vuoti. Cinemeta può non aggiornarsi e mostrare come TBA episodi già pubblicati, motivo per cui conviene sostituirlo.",
   "Only when I press play": "Solo quando premo Riproduci",
   "Only you can see your friends, badges, activity, and comments. Your name and avatar stay visible.":
     "Solo tu puoi vedere amici, badge, attività e commenti. Il tuo nome e il tuo avatar restano visibili.",

@@ -401,7 +401,6 @@ const catalog: Record<string, string> = {
   "No sources": "Tidak ada sumber",
   "No sources cached": "Tidak ada sumber dalam cache",
   "No sources found": "Sumber tidak ditemukan",
-  "No sources found for this episode.": "Tidak ditemukan sumber untuk episode ini.",
   "No sources loaded for this title yet.": "Belum ada sumber yang dimuat untuk judul ini.",
   "No sources match these filters": "Tidak ada sumber yang cocok dengan filter ini",
   "No sources match your filter": "Tidak ada sumber yang cocok dengan filter Anda",
@@ -660,8 +659,8 @@ const catalog: Record<string, string> = {
   "On the card": "Di kartu",
   "On the poster": "Di poster",
   "On the taskbar": "Di bilah tugas",
-  "On the web, Harbor can only reach addons that allow browser access (Torrentio, TorBox, Cinemeta). For unreleased titles, no source typically exists yet.":
-    "Di web, Harbor hanya dapat mengakses addon yang mengizinkan akses browser (Torrentio, TorBox, Cinemeta). Untuk judul yang belum dirilis, biasanya belum ada sumber yang tersedia.",
+  "On the web, Harbor can only reach addons that allow browser access. For unreleased titles, no source typically exists yet.":
+    "Di web, Harbor hanya dapat mengakses addon yang mengizinkan akses browser. Untuk judul yang belum dirilis, biasanya belum ada sumber yang tersedia.",
   "On themoviedb.org, open Settings.": "Di themoviedb.org, buka Pengaturan.",
   "On this computer": "Di komputer ini",
   "On this device": "Di perangkat ini",
@@ -740,8 +739,6 @@ const catalog: Record<string, string> = {
   "Only the original sum borrowed": "Hanya pokok pinjaman awal",
   "Only the primary profile can edit other profiles.":
     "Hanya profil utama yang dapat mengedit profil lain.",
-  "Only turn this off if you already have a metadata addon installed, such as AIOMetadata or AIOStreams. Without one, titles and collections can open completely blank. Cinemeta can go stale and show released episodes as TBA, which is the reason to replace it.":
-    "Nonaktifkan ini hanya jika Anda sudah memasang addon metadata, seperti AIOMetadata atau AIOStreams. Tanpanya, judul dan koleksi dapat terbuka sepenuhnya kosong. Data Cinemeta bisa kedaluwarsa dan menampilkan episode yang sudah dirilis sebagai TBA, sehingga perlu diganti.",
   "Only when I press play": "Hanya saat saya menekan putar",
   "Only you can see your friends, badges, activity, and comments. Your name and avatar stay visible.":
     "Hanya Anda yang dapat melihat teman, lencana, aktivitas, dan komentar Anda. Nama dan avatar Anda tetap terlihat.",

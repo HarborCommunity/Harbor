@@ -24,7 +24,11 @@ const modules: Record<string, unknown> = {
   },
   "@/lib/profiles": { useProfiles: () => ({}) },
   "@/lib/profiles/privileges": { getSecondaryPrivileges: () => ({}) },
-  "@/lib/nuvio/nuvio-client": { loadNuvioState: () => nuvio, isNuvioSignedIn: () => true },
+  "@/lib/nuvio/nuvio-client": {
+    loadNuvioState: () => nuvio,
+    isNuvioSignedIn: () => true,
+    nuvioSignInRanOut: () => false,
+  },
   "@/lib/auth": { useAuth: () => ({}) },
   "./mobile-remote": { useMobileRemote: () => ({ snapshot: phone }) },
   "./mobile-sheet-lock": { useSheetLock: () => ({}) },

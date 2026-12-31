@@ -14,11 +14,19 @@ const pickerWords: Record<string, string> = {
   "Harbor found sources for {title}, but none that it starts without asking. You can pick one yourself.":
     "Harbor को {title} के लिए स्रोत मिले, पर ऐसा कोई नहीं जिसे वह बिना पूछे चलाए। आप खुद एक चुन सकते हैं।",
   "No addon has a source for {title}.": "किसी ऐडऑन में {title} के लिए स्रोत नहीं है।",
+  "The filters dropped everything": "फ़िल्टरों के कारण सब कुछ हट गया",
   "Often it is one of these:": "अक्सर वजह इनमें से एक होती है:",
-  "A debrid key (TorBox, Real-Debrid and others) is missing or has expired.":
-    "डीब्रिड कुंजी (TorBox, Real-Debrid और अन्य) नहीं है या उसकी अवधि खत्म हो चुकी है।",
-  "No stream addon is installed (Torrentio, Comet, MediaFusion).":
-    "कोई स्ट्रीम ऐडऑन इंस्टॉल नहीं है (Torrentio, Comet, MediaFusion)।",
+  "No debrid key is set up.": "कोई डीब्रिड कुंजी सेट नहीं है।",
+  "Your debrid subscription may have expired.": "हो सकता है कि आपकी डीब्रिड सदस्यता समाप्त हो गई हो।",
+  "Harbor needs at least one streaming source before it can play {title}.":
+    "{title} चलाने से पहले Harbor को कम से कम एक स्ट्रीमिंग स्रोत चाहिए।",
+  "Your Nuvio sign-in has expired. Its addons stay in use on this device until you sign out.":
+    "आपका Nuvio साइन-इन समाप्त हो गया है। साइन आउट करने तक उसके ऐडऑन इस डिवाइस पर इस्तेमाल होते रहेंगे।",
+  "Your Nuvio sign-in has expired. Sign in again in Settings.":
+    "आपका Nuvio साइन-इन समाप्त हो गया है। सेटिंग्स में फिर से साइन इन करें।",
+  "No stream addon is installed.": "कोई स्ट्रीम ऐडऑन इंस्टॉल नहीं है।",
+  "No addon in use can find sources for this title.":
+    "इस्तेमाल हो रहा कोई भी ऐडऑन इस टाइटल के स्रोत नहीं खोज सकता।",
   "The title is too new, and no source has it yet.": "यह शीर्षक बहुत नया है और अभी किसी स्रोत में नहीं है।",
   "Open the source list": "स्रोत सूची खोलें",
   "Searching streams": "स्ट्रीम खोजी जा रही हैं",
@@ -45,8 +53,8 @@ const pickerWords: Record<string, string> = {
   "The resolution is what the addon says it is, and some addons are wrong. 1080p or 4K on a film that is still in cinemas is often a recording from the cinema. Harbor ranks clear mismatches lower. If the first source looks odd, pick another one from the list.":
     "रिज़ॉल्यूशन वही है जो ऐडऑन बताता है, और कुछ ऐडऑन गलत होते हैं। जो फ़िल्म अभी सिनेमाघरों में है, उसका 1080p या 4K अक्सर सिनेमाघर में की गई रिकॉर्डिंग होता है। Harbor साफ़ तौर पर मेल न खाने वालों को नीचे रखता है। अगर पहला स्रोत अजीब लगे, तो सूची से कोई दूसरा चुनें।",
   "{name} could not be reached": "{name} से संपर्क नहीं हो सका",
-  "So Harbor cannot tell whether this title has sources. Try again in a moment.":
-    "इसलिए Harbor नहीं बता सकता कि इस शीर्षक के स्रोत हैं या नहीं। थोड़ी देर में फिर कोशिश करें।",
+  "Harbor cannot tell whether this title has sources. Try again in a moment.":
+    "Harbor नहीं बता सकता कि इस शीर्षक के स्रोत हैं या नहीं। थोड़ी देर में फिर कोशिश करें।",
   "Still waiting for {names}": "अभी भी इनका इंतज़ार है: {names}",
   "wrong title": "गलत शीर्षक",
   "Cam Recording": "सिनेमाघर की रिकॉर्डिंग",

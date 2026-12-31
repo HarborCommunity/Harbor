@@ -21,6 +21,7 @@ import {
   translatePickerError,
   translatePipelineErrorTransport,
 } from "@/views/play-picker/picker-utils";
+import { exhaustedWords, namedTitle, searchOutcome } from "@/views/play-picker/exhausted-words";
 import { usePlayRemoteMatch, useRemotePick } from "@/views/play-picker/use-remote-pick";
 import { pushBpBack } from "./bp-back";
 import { useBpT } from "./bp-i18n";
@@ -30,6 +31,8 @@ import {
   BpDebridDownDialog,
   BpNoSourcesDialog,
   BpP2pDialog,
+  useLeaveForAddons,
+  useLeaveForNuvio,
 } from "./bp-stream-dialogs";
 import { BpHomeServerRow, BpLocalRow, BpStreamRow } from "./bp-stream-row";
 import { BpAutoStep } from "./bp-stream-steps";
@@ -179,6 +182,16 @@ export function BpStreams({
   // offered them either.
   const localFiles = download || switching ? [] : s.localFiles;
   const homeServerCopies = download || switching ? [] : s.homeServerCopies;
+  const hasOwnCopy = localFiles.length > 0 || homeServerCopies.length > 0;
+  const ownCopiesKnown = download || switching || s.homeServersLoaded;
+  const outcome = searchOutcome(meta, s, s.result, {
+    tried: play.autoTriedCount,
+    found: s.result?.picker.all.length ?? 0,
+    addonCount: s.addonQuorum.queriedAddonIds.length,
+    debridCount: s.debrids.length,
+  });
+  const leaveForAddons = useLeaveForAddons();
+  const leaveForNuvio = useLeaveForNuvio();
   const homeServerHealth = useMediaServerHealth(s.homeServerConnections);
   const [homeServerError, setHomeServerError] = useState(false);
   const [sourceKind, setSourceKind] = useState<BpSourceKind>(() => {
@@ -369,10 +382,21 @@ export function BpStreams({
     return () => io.disconnect();
   }, [list.length]);
 
-  const heading = episode
-    ? `${meta.name} · S${episode.imdbSeason ?? episode.season}E${episode.imdbEpisode ?? episode.episode}`
-    : meta.name;
+  const heading = namedTitle(meta.name, meta, episode);
   const debridError = s.result?.debridErrors?.[0];
+  const looking = s.loading || !ownCopiesKnown;
+  const nothingCame = !looking && s.total === 0;
+  const { headline, words, helps } = exhaustedWords(t, { title: heading, ...outcome, tried: 0 });
+
+  // Nobody is led away from a film that runs.
+  const browseAddons = switching ? null : leaveForAddons;
+  const ways: { label: string; onPress: () => void }[] = [];
+  if (showOnline && helps === "addons" && browseAddons)
+    ways.push({ label: t("Browse addons"), onPress: browseAddons });
+  if (showOnline && helps === "signIn" && leaveForNuvio && !switching)
+    ways.push({ label: t("Leave Big Picture and open settings"), onPress: leaveForNuvio });
+  if (showOnline && helps === "again") ways.push({ label: t("Try again"), onPress: s.refresh });
+  const canLoosen = s.canLoosen && outcome.rawCount > 0;
 
   if (play.preselect) {
     return (
@@ -533,7 +557,7 @@ export function BpStreams({
           (!showLocal || localFiles.length === 0) &&
           (!showHomeServers || homeServerCopies.length === 0) && (
             <div className="flex flex-1 flex-col items-center justify-center gap-[clamp(10px,1.2vh,18px)] text-ink-subtle">
-              {s.loading ? (
+              {looking ? (
                 <Loader2
                   size={34}
                   className="animate-spin motion-reduce:[animation-duration:2.4s]"
@@ -543,23 +567,33 @@ export function BpStreams({
                 <PackageX size={34} strokeWidth={1.8} />
               )}
               <p className="text-[clamp(14px,1.95vh,22px)] font-semibold">
-                {s.loading
+                {looking
                   ? t("Looking for sources")
                   : s.total > 0
                     ? t("No sources match these filters")
-                    : t("No sources found")}
+                    : showOnline
+                      ? headline
+                      : t("No sources found")}
               </p>
-              {!s.loading && s.total === 0 && s.canLoosen && (
+              {nothingCame && showOnline && (
+                <p className="max-w-[60ch] text-center text-[clamp(13px,1.8vh,20px)] leading-relaxed">
+                  {words}
+                </p>
+              )}
+              {nothingCame && (ways.length > 0 || canLoosen) && (
                 <div
                   data-bp-row
                   data-bp-scroll-x
                   style={{ paddingInline: 0, marginInline: 0, containIntrinsicSize: "auto 100px" }}
                   className="flex gap-[clamp(9px,0.9vw,16px)] overflow-x-auto py-[26px] -my-[26px] [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                 >
-                  {s.strictMode && (
+                  {ways.map(({ label, onPress }) => (
+                    <BpLadderButton key={label} label={label} onPress={onPress} />
+                  ))}
+                  {canLoosen && s.strictMode && (
                     <BpLadderButton label={t("Search wider")} onPress={s.searchWider} />
                   )}
-                  {!s.forceShowAll && (
+                  {canLoosen && !s.forceShowAll && (
                     <BpLadderButton label={t("Show everything")} onPress={s.showEverything} />
                   )}
                 </div>
@@ -584,18 +618,21 @@ export function BpStreams({
       {play.debridDown && (
         <BpDebridDownDialog onTryAgain={play.dismissDebridDown} onBack={onClose} />
       )}
-      {s.noSources && localFiles.length === 0 && homeServerCopies.length === 0 && (
+      {s.noSources && ownCopiesKnown && !hasOwnCopy && (
         <BpNoSourcesDialog title={meta.name} onClose={onClose} />
       )}
-      {play.autoExhausted && !s.noSources && !play.debridDown && (
-        <BpAutoExhaustedDialog
-          title={meta.name}
-          episode={episode}
-          triedCount={play.autoTriedCount}
-          onBrowse={play.browseManually}
-          onBack={onClose}
-        />
-      )}
+      {play.autoExhausted &&
+        !s.noSources &&
+        !play.debridDown &&
+        (outcome.found > 0 || (ownCopiesKnown && !hasOwnCopy)) && (
+          <BpAutoExhaustedDialog
+            title={heading}
+            outcome={outcome}
+            onTryAgain={s.refresh}
+            onBrowse={play.browseManually}
+            onBack={onClose}
+          />
+        )}
     </div>
   );
 

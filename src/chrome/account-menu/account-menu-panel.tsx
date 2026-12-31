@@ -20,7 +20,7 @@ import { useSettings } from "@/lib/settings";
 import { getSecondaryPrivileges } from "@/lib/profiles/privileges";
 import { ProfileAvatar, SubtitleText } from "./account-menu-parts";
 import type { AccountMenuController } from "./use-account-menu";
-import { loadNuvioState } from "@/lib/nuvio/nuvio-client";
+import { loadNuvioState, nuvioSignInRanOut } from "@/lib/nuvio/nuvio-client";
 import { signOutNuvio } from "@/lib/nuvio/nuvio-auth";
 import { resolveNuvioAvatar } from "@/lib/nuvio/nuvio-profiles";
 import type { NuvioProfile } from "@/lib/nuvio/nuvio-types";
@@ -344,7 +344,7 @@ export function AccountMenuPanel({
             )}
 
             {/* NUVIO SIGN OUT / SIGN IN */}
-            {canSignOutRoot && isNuvio && nuvioState.session && (
+            {canSignOutRoot && isNuvio && (nuvioState.session || nuvioSignInRanOut()) && (
               <button
                 onClick={() => {
                   signOutNuvio();

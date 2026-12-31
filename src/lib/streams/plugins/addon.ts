@@ -172,9 +172,9 @@ export async function runPluginAddon(
     }),
   );
   const out: Stream[] = [];
-  for (const r of results) {
+  results.forEach((r, i) => {
     if (r.status === "fulfilled") out.push(...r.value);
-    else dwarn(`[plugins] ${addon.manifest.name} dropped`, r.reason);
-  }
+    else dwarn(`[plugins] #${i + 1} ${plugins[i].format} dropped`);
+  });
   return out;
 }

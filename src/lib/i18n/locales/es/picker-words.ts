@@ -14,11 +14,20 @@ const pickerWords: Record<string, string> = {
   "Harbor found sources for {title}, but none that it starts without asking. You can pick one yourself.":
     "Harbor encontró fuentes para {title}, pero ninguna que inicie sin preguntar. Puedes elegir una tú mismo.",
   "No addon has a source for {title}.": "Ningún complemento tiene una fuente para {title}.",
+  "The filters dropped everything": "Los filtros descartaron todo",
   "Often it is one of these:": "A menudo se debe a algo de esto:",
-  "A debrid key (TorBox, Real-Debrid and others) is missing or has expired.":
-    "Falta una clave debrid (TorBox, Real-Debrid y otros) o ha caducado.",
-  "No stream addon is installed (Torrentio, Comet, MediaFusion).":
-    "No hay ningún complemento de fuentes instalado (Torrentio, Comet, MediaFusion).",
+  "No debrid key is set up.": "No hay ninguna clave de debrid configurada.",
+  "Your debrid subscription may have expired.":
+    "Es posible que tu suscripción al servicio de debrid haya vencido.",
+  "Harbor needs at least one streaming source before it can play {title}.":
+    "Harbor necesita al menos una fuente de streaming para reproducir {title}.",
+  "Your Nuvio sign-in has expired. Its addons stay in use on this device until you sign out.":
+    "Tu sesión de Nuvio ha caducado. Sus complementos se siguen usando en este dispositivo hasta que cierres la sesión.",
+  "Your Nuvio sign-in has expired. Sign in again in Settings.":
+    "Tu sesión de Nuvio ha caducado. Vuelve a iniciar sesión en Configuración.",
+  "No stream addon is installed.": "No hay ningún complemento de fuentes instalado.",
+  "No addon in use can find sources for this title.":
+    "Ningún complemento en uso puede encontrar fuentes para este título.",
   "The title is too new, and no source has it yet.":
     "El título es demasiado nuevo y ninguna fuente lo tiene todavía.",
   "Open the source list": "Abrir la lista de fuentes",
@@ -47,8 +56,8 @@ const pickerWords: Record<string, string> = {
   "The resolution is what the addon says it is, and some addons are wrong. 1080p or 4K on a film that is still in cinemas is often a recording from the cinema. Harbor ranks clear mismatches lower. If the first source looks odd, pick another one from the list.":
     "La resolución es la que indica el complemento, y algunos se equivocan. 1080p o 4K en una película que sigue en cines suele ser una grabación hecha en el cine. Harbor coloca más abajo las que claramente no encajan. Si la primera fuente parece rara, elige otra de la lista.",
   "{name} could not be reached": "No se pudo acceder a {name}",
-  "So Harbor cannot tell whether this title has sources. Try again in a moment.":
-    "Por eso Harbor no puede saber si este título tiene fuentes. Vuelve a intentarlo en un momento.",
+  "Harbor cannot tell whether this title has sources. Try again in a moment.":
+    "Harbor no puede saber si este título tiene fuentes. Vuelve a intentarlo en un momento.",
   "Still waiting for {names}": "Todavía esperando a {names}",
   "wrong title": "título equivocado",
   "Cam Recording": "Grabación en cine",

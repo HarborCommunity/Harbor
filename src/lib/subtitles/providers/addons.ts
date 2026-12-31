@@ -3,6 +3,7 @@ import { addonAccepts, type Addon } from "@/lib/addons";
 import { isLocalNetworkUrl } from "@/lib/local-network";
 import { safeFetch as fetch, safeFetchLocal } from "@/lib/safe-fetch";
 import { dlog } from "@/lib/debug";
+import { addonLogLabel, idSchemeInLog } from "@/lib/streams/addon-detect";
 import type { SubResult, SubSearchQuery } from "../types";
 import { isPlausibleLang, langScore, normalizeLang } from "../language";
 import { withSubtitleTimeout } from "../autoload";
@@ -85,7 +86,7 @@ function pickAddonId(
   const best = candidates.find((id) => id.startsWith("tt")) ?? fallback ?? candidates[0] ?? null;
   if (best) {
     dlog(
-      `[addons] ${addon.manifest.name} manifest does not advertise ${type}/${best}, asking anyway`,
+      `[addons] ${addonLogLabel(addon)} manifest does not advertise ${type}/${idSchemeInLog(best)}, asking anyway`,
     );
   }
   return best;
@@ -102,18 +103,18 @@ export function extraSegment(q: SubSearchQuery): string {
 
 async function fetchAddonSubtitles(
   url: string,
-  addonName: string,
+  label: string,
   doFetch: typeof fetch = fetch,
 ): Promise<RawAddonSub[]> {
-  dlog(`[addons] Fetching subtitles from ${addonName}`);
+  dlog(`[addons] Fetching subtitles from ${label}`);
   const res = await doFetch(url, { headers: { Accept: "application/json" } });
   if (!res.ok) {
-    dlog(`[addons] ${addonName} returned ${res.status}`);
+    dlog(`[addons] ${label} returned ${res.status}`);
     return [];
   }
   const data = (await res.json()) as { subtitles?: RawAddonSub[] };
   const subtitles = Array.isArray(data?.subtitles) ? data.subtitles : [];
-  dlog(`[addons] ${addonName} returned ${subtitles.length} subtitles`);
+  dlog(`[addons] ${label} returned ${subtitles.length} subtitles`);
   return subtitles;
 }
 
@@ -148,14 +149,15 @@ async function callOne(
   // themselves opts into local networking, so public addons keep the
   // DNS-rebinding guard.
   const doFetch = isLocalNetworkUrl(base) ? safeFetchLocal : fetch;
+  const label = addonLogLabel(addon);
   const startedAt = Date.now();
   const enough = (rows: RawAddonSub[]) => isEnough(rows, base, langs);
   try {
     if (!extra) {
-      return await fetchAddonSubtitles(url, addon.manifest.name, doFetch);
+      return await fetchAddonSubtitles(url, label, doFetch);
     }
 
-    const hinted = fetchAddonSubtitles(url, addon.manifest.name, doFetch).catch(() => []);
+    const hinted = fetchAddonSubtitles(url, label, doFetch).catch(() => []);
     if (!plainFallback) return await hinted;
     const fallbackDelay = Math.min(4_000, Math.max(1_500, Math.floor(timeoutMs / 3)));
     const early = await withSubtitleTimeout(hinted, Math.min(fallbackDelay, timeoutMs), []);
@@ -163,8 +165,8 @@ async function callOne(
 
     // Bare rows wait HINTED_GRACE_MS for the file-matched answer, which replaces them only if it is enough.
     const bareUrl = addonResourceUrl(base, `subtitles/${type}/${id}.json`);
-    dlog(`[addons] ${addon.manifest.name} retrying without stream hints`);
-    const bare = fetchAddonSubtitles(bareUrl, addon.manifest.name, doFetch).catch(() => []);
+    dlog(`[addons] ${label} retrying without stream hints`);
+    const bare = fetchAddonSubtitles(bareUrl, label, doFetch).catch(() => []);
     void hinted.then(keepFallback);
     void bare.then(keepFallback);
     return await Promise.race([
@@ -187,7 +189,7 @@ async function callOne(
       ),
     ]);
   } catch {
-    dlog(`[addons] ${addon.manifest.name} request failed`);
+    dlog(`[addons] ${label} request failed`);
     return [];
   }
 }
@@ -208,21 +210,21 @@ export async function searchAddons(
 
   const type = q.episode != null ? "series" : (q.type ?? "movie");
   dlog(
-    `[addons] Candidate IDs: ${(q.candidateIds ?? []).join(", ") || "(none)"}, fallback: ${fallbackId}, Type: ${type}`,
+    `[addons] Candidate IDs: ${(q.candidateIds ?? []).map(idSchemeInLog).join(", ") || "(none)"}, fallback: ${fallbackId && idSchemeInLog(fallbackId)}, Type: ${type}`,
   );
 
   const targets = addons
     .map((addon) => ({ addon, id: pickAddonId(addon, type, q, fallbackId) }))
     .filter((t): t is { addon: Addon; id: string } => {
       if (t.id == null) {
-        dlog(`[addons] ${t.addon.manifest.name} does NOT accept any id for ${type}`);
+        dlog(`[addons] ${addonLogLabel(t.addon)} does NOT accept any id for ${type}`);
       }
       return t.id != null;
     });
   dlog(`[addons] === Filtered subtitle addons: ${targets.length} of ${addons.length} ===`);
   if (targets.length > 0) {
     dlog(
-      `[addons] Accepting addons: ${targets.map((t) => `${t.addon.manifest.name}→${t.id}`).join(", ")}`,
+      `[addons] Accepting addons: ${targets.map((t) => `${addonLogLabel(t.addon)}→${idSchemeInLog(t.id)}`).join(", ")}`,
     );
   }
   if (targets.length === 0) {
@@ -272,7 +274,7 @@ export async function searchAddons(
         if (result.some((row) => isUsable(row, base)))
           deadline = Math.min(deadline, Date.now() + OTHER_IDS_GRACE_MS);
       }
-      dlog(`[addons] ${addon.manifest.name}: ${result.length} subtitles`);
+      dlog(`[addons] ${addonLogLabel(addon)}: ${result.length} subtitles`);
       return result;
     }),
   );

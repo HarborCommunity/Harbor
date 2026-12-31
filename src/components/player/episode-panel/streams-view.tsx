@@ -1,5 +1,5 @@
 import { ChevronLeft, X } from "lucide-react";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { resolveAddonLogo } from "@/components/addon-logo";
 import { HarborLoader } from "@/components/harbor-loader";
 import { useAuth } from "@/lib/auth";
@@ -11,12 +11,14 @@ import { hasCachedMarker } from "@/lib/streams/cached";
 import type { PlayEpisode } from "@/lib/view";
 import { parseKitsuId } from "@/lib/providers/kitsu";
 import { splitFranchiseDisplaySeason } from "@/lib/streams/anime-identity-core";
+import { exhaustedWords, namedTitle, searchOutcome } from "@/views/play-picker/exhausted-words";
 import { useAddons } from "@/views/play-picker/use-addons";
 import { useAnimeAltTitles } from "@/views/play-picker/use-anime-alt-titles";
 import { useImdbId } from "@/views/play-picker/use-imdb-id";
 import { usePipelineResult } from "@/views/play-picker/use-pipeline-result";
 import { useStreamIds } from "@/views/play-picker/use-stream-ids";
 import { useT } from "@/lib/i18n";
+import { NothingFound } from "../nothing-found";
 import { AddonGroup } from "./addon-group";
 
 export function StreamsView({
@@ -40,12 +42,16 @@ export function StreamsView({
   const { authKey } = useAuth();
   const { settings } = useSettings();
   const debrids = useDebridClients();
-  const { addons } = useAddons(authKey, settings);
+  const lists = useAddons(authKey, settings);
+  const { addons } = lists;
   const resolvedImdb = useImdbId(meta, settings.tmdbKey);
   const imdbId = resolvedImdb.id;
   const streamIds = useStreamIds(meta, episode, imdbId);
   const animeTitles = useAnimeAltTitles(meta);
-  const { result, loading, pipelineDone } = usePipelineResult({
+  const here = `${meta.id}|${episode.season}|${episode.episode}`;
+  const [unfiltered, setUnfiltered] = useState("");
+  const filterDisabled = settings.streamFilterLevel === "off" || unfiltered === here;
+  const { result, loading, pipelineDone, addonQuorum, refresh } = usePipelineResult({
     meta,
     episode,
     imdbId,
@@ -54,8 +60,8 @@ export function StreamsView({
     addons,
     debrids,
     settings,
-    strictMode: settings.streamFilterLevel === "strict",
-    filterDisabled: settings.streamFilterLevel === "off",
+    strictMode: settings.streamFilterLevel === "strict" && !filterDisabled,
+    filterDisabled,
     animeTitles,
   });
 
@@ -106,6 +112,26 @@ export function StreamsView({
       ? `S${partSeason} · E${String(episode.episode).padStart(2, "0")}`
       : `S${episode.imdbSeason ?? episode.season} · E${String(episode.imdbEpisode ?? episode.episode).padStart(2, "0")}`;
 
+  const nothing = exhaustedWords(t, {
+    title: namedTitle(meta.name, meta, episode),
+    ...searchOutcome(meta, lists, result, {
+      tried: 0,
+      found: totalStreams,
+      addonCount: addonQuorum.queriedAddonIds.length,
+      debridCount: debrids.length,
+    }),
+  });
+  const askAgain = () => {
+    if (lists.unreadAddons) lists.readAgain();
+    refresh();
+  };
+  const way =
+    nothing.helps === "again"
+      ? { label: t("Try again"), onClick: askAgain }
+      : nothing.helps === "wider" && !filterDisabled
+        ? { label: t("Show everything anyway"), onClick: () => setUnfiltered(here) }
+        : null;
+
   return (
     <>
       <header className="flex items-center gap-2 px-4 pb-4 pt-7">
@@ -150,9 +176,17 @@ export function StreamsView({
           </div>
         )}
         {!loading && totalStreams === 0 && pipelineDone && (
-          <p className="px-2 py-10 text-center text-[13.5px] text-ink-muted">
-            {t("No sources found for this episode.")}
-          </p>
+          <div className="flex flex-col items-center gap-4 px-2 py-10 text-center">
+            <NothingFound said={nothing} />
+            {way && (
+              <button
+                onClick={way.onClick}
+                className="flex h-10 items-center rounded-full bg-elevated px-4 text-[13px] font-semibold text-ink transition-colors hover:bg-raised"
+              >
+                {way.label}
+              </button>
+            )}
+          </div>
         )}
         {totalStreams > 0 && (
           <>

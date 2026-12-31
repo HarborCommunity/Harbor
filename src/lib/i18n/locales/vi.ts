@@ -11,7 +11,6 @@ import readerTools from "./vi/reader-tools";
 import seekSteps from "./vi/seek-steps";
 import searchShortcuts from "./vi/search-shortcuts";
 import torboxLibrary from "./vi/torbox-library";
-import noSources from "./vi/no-sources";
 import libraryDetails from "./vi/library-details";
 import episodeHeatmap from "./vi/episode-heatmap";
 import screensaver from "./vi/screensaver";
@@ -164,7 +163,6 @@ const vi: Record<string, string> = {
   ...episodeHeatmap,
   ...searchShortcuts,
   ...torboxLibrary,
-  ...noSources,
   ...libraryDetails,
   ...screensaver,
   ...torrentDialog,

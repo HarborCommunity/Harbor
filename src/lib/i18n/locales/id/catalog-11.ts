@@ -42,8 +42,10 @@ const catalog: Record<string, string> = {
   "Try deploy again": "Coba deploy lagi",
   "Try it": "Coba",
   "Try it for ${n}": "Coba seharga ${n}",
-  "Try signing in to Stremio so Harbor can use your addon collection. Older or foreign titles often need Torrentio + a debrid addon to find anything.":
-    "Coba masuk ke Stremio agar Harbor dapat menggunakan koleksi addon Anda. Judul lama atau asing sering kali memerlukan Torrentio + addon debrid untuk menemukan hasil.",
+  "Older or foreign titles often need another stream addon to find anything.":
+    "Judul lama atau asing sering kali memerlukan addon stream lain untuk menemukan hasil.",
+  "{size} · {n} seeders · Addon": "{size} · {n} seeder · Addon",
+  "Sample addon 4K": "Contoh addon 4K",
   "Trying source {n}": "Mencoba sumber {n}",
   Tubi: "Tubi",
   Tue: "Sel",
@@ -461,7 +463,6 @@ const catalog: Record<string, string> = {
   "Watchlist only": "Hanya daftar tontonan",
   "Watchlist shows only saved titles": "Daftar tontonan hanya menampilkan judul tersimpan",
   "Ways to add an eBook source": "Cara menambahkan sumber eBook",
-  "We could not find a working stream": "Kami tidak dapat menemukan stream yang berfungsi",
   "We couldn't find what you were looking for. The wire got snipped: either the page moved, the addon's offline, or something glitched on our end.":
     "Kami tidak dapat menemukan yang Anda cari. Kabelnya terputus: mungkin halamannya dipindahkan, addon sedang offline, atau terjadi gangguan di pihak kami.",
   "We opened {url} in your browser. Enter the code below.":

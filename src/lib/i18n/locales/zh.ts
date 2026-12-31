@@ -11,7 +11,6 @@ import readerTools from "./zh/reader-tools";
 import seekSteps from "./zh/seek-steps";
 import searchShortcuts from "./zh/search-shortcuts";
 import torboxLibrary from "./zh/torbox-library";
-import noSources from "./zh/no-sources";
 import libraryDetails from "./zh/library-details";
 import episodeHeatmap from "./zh/episode-heatmap";
 import screensaver from "./zh/screensaver";
@@ -145,7 +144,6 @@ const zh: Record<string, string> = {
   ...episodeHeatmap,
   ...searchShortcuts,
   ...torboxLibrary,
-  ...noSources,
   ...libraryDetails,
   ...screensaver,
   ...torrentDialog,

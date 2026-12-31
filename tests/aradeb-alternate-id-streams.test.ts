@@ -2,6 +2,7 @@ import * as adultFilter from "../src/lib/addons-store/adult-filter.ts";
 import * as issues from "../src/lib/addon-issues.ts";
 import { streamKey } from "../src/lib/streams/identity.ts";
 import { addonBaseUrl, addonResourceUrl } from "../src/lib/addon-url.ts";
+import { hasStandardIdScheme, idScheme, idSchemeInLog } from "../src/lib/streams/addon-detect.ts";
 // @ts-expect-error Node-only test
 import assert from "node:assert/strict";
 // @ts-expect-error Node-only test
@@ -47,6 +48,10 @@ function harness(successfulScheme: "tmdb" | "imdb") {
     "@/lib/fetch-fallback-policy": { isHarborFetchPolicyError: () => false },
     "@/lib/local-network": { isLocalNetworkUrl: () => false },
     "./addon-detect": {
+      addonLogLabel: () => "#1 other",
+      hasStandardIdScheme,
+      idScheme,
+      idSchemeInLog,
       detectAddonFamily: () => "other",
       isAddonRanked: () => false,
       isRetiredTorboxAddon: () => false,

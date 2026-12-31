@@ -14,11 +14,19 @@ const pickerWords: Record<string, string> = {
   "Harbor found sources for {title}, but none that it starts without asking. You can pick one yourself.":
     "Harbor menemukan sumber untuk {title}, tetapi tidak ada yang dimulai tanpa bertanya. Anda bisa memilih sendiri.",
   "No addon has a source for {title}.": "Tidak ada addon yang punya sumber untuk {title}.",
+  "The filters dropped everything": "Filter menyaring habis semua hasil",
   "Often it is one of these:": "Sering kali penyebabnya salah satu dari ini:",
-  "A debrid key (TorBox, Real-Debrid and others) is missing or has expired.":
-    "Kunci debrid (TorBox, Real-Debrid, dan lainnya) belum ada atau sudah kedaluwarsa.",
-  "No stream addon is installed (Torrentio, Comet, MediaFusion).":
-    "Belum ada addon stream yang terpasang (Torrentio, Comet, MediaFusion).",
+  "No debrid key is set up.": "Belum ada kunci debrid yang diatur.",
+  "Your debrid subscription may have expired.": "Langganan debrid Anda mungkin sudah kedaluwarsa.",
+  "Harbor needs at least one streaming source before it can play {title}.":
+    "Harbor memerlukan setidaknya satu sumber streaming sebelum dapat memutar {title}.",
+  "Your Nuvio sign-in has expired. Its addons stay in use on this device until you sign out.":
+    "Sesi masuk Nuvio Anda telah kedaluwarsa. Addon-nya tetap dipakai di perangkat ini sampai Anda keluar.",
+  "Your Nuvio sign-in has expired. Sign in again in Settings.":
+    "Sesi masuk Nuvio Anda telah kedaluwarsa. Masuk lagi di Pengaturan.",
+  "No stream addon is installed.": "Belum ada addon stream yang terpasang.",
+  "No addon in use can find sources for this title.":
+    "Tidak ada addon aktif yang dapat menemukan sumber untuk judul ini.",
   "The title is too new, and no source has it yet.":
     "Judul ini terlalu baru, dan belum ada sumber yang memilikinya.",
   "Open the source list": "Buka daftar sumber",
@@ -47,8 +55,8 @@ const pickerWords: Record<string, string> = {
   "The resolution is what the addon says it is, and some addons are wrong. 1080p or 4K on a film that is still in cinemas is often a recording from the cinema. Harbor ranks clear mismatches lower. If the first source looks odd, pick another one from the list.":
     "Resolusi adalah yang disebutkan addon, dan sebagian addon keliru. 1080p atau 4K pada film yang masih tayang di bioskop sering kali rekaman dari bioskop. Harbor menempatkan yang jelas tidak cocok lebih rendah. Jika sumber pertama tampak aneh, pilih yang lain dari daftar.",
   "{name} could not be reached": "{name} tidak dapat dijangkau",
-  "So Harbor cannot tell whether this title has sources. Try again in a moment.":
-    "Jadi Harbor tidak tahu apakah judul ini punya sumber. Coba lagi sebentar lagi.",
+  "Harbor cannot tell whether this title has sources. Try again in a moment.":
+    "Harbor tidak tahu apakah judul ini punya sumber. Coba lagi sebentar lagi.",
   "Still waiting for {names}": "Masih menunggu {names}",
   "wrong title": "judul salah",
   "Cam Recording": "Rekaman bioskop",

@@ -8,7 +8,7 @@ import { NuvioAuthModal } from "@/components/nuvio-auth-modal";
 import { activateNuvioAccountProvider } from "@/lib/nuvio/nuvio-auth";
 import { signOutNuvio } from "@/lib/nuvio/nuvio-auth";
 import { pullNuvioProfiles } from "@/lib/nuvio/nuvio-profiles";
-import { loadNuvioState } from "@/lib/nuvio/nuvio-client";
+import { loadNuvioState, nuvioSignInRanOut } from "@/lib/nuvio/nuvio-client";
 import type { NuvioAccountState } from "@/lib/nuvio/nuvio-types";
 
 export function NuvioCard() {
@@ -40,18 +40,38 @@ export function NuvioCard() {
     setRefreshing(false);
   };
 
+  const signOutRow = (
+    <SettingRow
+      icon={<LogOut size={18} strokeWidth={2} />}
+      label={t("Sign out of Nuvio")}
+      desc={t("Stops syncing with your Nuvio account on this device.")}
+    >
+      <SButton variant="danger" onClick={signOutNuvio}>
+        {t("Sign out")}
+      </SButton>
+    </SettingRow>
+  );
+
   if (!session) {
+    const ranOut = nuvioSignInRanOut();
     return (
       <>
         <SettingRow
           icon={<img src={nuvioIcon} alt="Nuvio" className="h-5 w-5 rounded-md object-contain" />}
           label={t("Not connected")}
-          desc={t("Sign in or link via nuvio.tv/link to sync profiles, watchlist, and addons.")}
+          desc={
+            ranOut
+              ? t(
+                  "Your Nuvio sign-in has expired. Its addons stay in use on this device until you sign out.",
+                )
+              : t("Sign in or link via nuvio.tv/link to sync profiles, watchlist, and addons.")
+          }
         >
           <SButton variant="primary" onClick={() => setShowAuth(true)}>
             {t("Connect Nuvio")}
           </SButton>
         </SettingRow>
+        {ranOut && signOutRow}
         {showAuth && (
           <NuvioAuthModal
             onClose={() => setShowAuth(false)}
@@ -90,15 +110,7 @@ export function NuvioCard() {
         </span>
       </SettingRow>
 
-      <SettingRow
-        icon={<LogOut size={18} strokeWidth={2} />}
-        label={t("Sign out of Nuvio")}
-        desc={t("Stops syncing with your Nuvio account on this device.")}
-      >
-        <SButton variant="danger" onClick={signOutNuvio}>
-          {t("Sign out")}
-        </SButton>
-      </SettingRow>
+      {signOutRow}
 
       {showAuth && (
         <NuvioAuthModal

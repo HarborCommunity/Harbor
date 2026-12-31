@@ -14,11 +14,18 @@ const pickerWords: Record<string, string> = {
   "Harbor found sources for {title}, but none that it starts without asking. You can pick one yourself.":
     "Harbor 找到了 {title} 的来源，但没有一个会在不询问的情况下开始播放。你可以自己选择一个。",
   "No addon has a source for {title}.": "没有插件提供 {title} 的来源。",
+  "The filters dropped everything": "筛选已排除所有结果",
   "Often it is one of these:": "常见原因有：",
-  "A debrid key (TorBox, Real-Debrid and others) is missing or has expired.":
-    "Debrid 密钥（TorBox、Real-Debrid 等）缺失或已过期。",
-  "No stream addon is installed (Torrentio, Comet, MediaFusion).":
-    "未安装视频流插件（Torrentio、Comet、MediaFusion）。",
+  "No debrid key is set up.": "尚未设置 Debrid 密钥。",
+  "Your debrid subscription may have expired.": "你的 Debrid 订阅可能已过期。",
+  "Harbor needs at least one streaming source before it can play {title}.":
+    "Harbor 至少需要一个流媒体源才能播放 {title}。",
+  "Your Nuvio sign-in has expired. Its addons stay in use on this device until you sign out.":
+    "你的 Nuvio 登录已过期。在你退出登录之前，其插件会继续在此设备上使用。",
+  "Your Nuvio sign-in has expired. Sign in again in Settings.":
+    "你的 Nuvio 登录已过期。请在“设置”中重新登录。",
+  "No stream addon is installed.": "未安装视频流插件。",
+  "No addon in use can find sources for this title.": "正在使用的插件都无法查找此内容的来源。",
   "The title is too new, and no source has it yet.": "此条目太新，还没有任何来源。",
   "Open the source list": "打开来源列表",
   "Searching streams": "正在搜索视频流",
@@ -45,8 +52,8 @@ const pickerWords: Record<string, string> = {
   "The resolution is what the addon says it is, and some addons are wrong. 1080p or 4K on a film that is still in cinemas is often a recording from the cinema. Harbor ranks clear mismatches lower. If the first source looks odd, pick another one from the list.":
     "分辨率以插件提供的为准，而有些插件会标错。仍在影院上映的电影若标为 1080p 或 4K，往往是影院偷录版。Harbor 会把明显不符的来源排得更靠后。如果第一个来源看起来不对，请从列表中选择另一个。",
   "{name} could not be reached": "无法连接到 {name}",
-  "So Harbor cannot tell whether this title has sources. Try again in a moment.":
-    "因此 Harbor 无法确定此条目是否有来源。请稍后重试。",
+  "Harbor cannot tell whether this title has sources. Try again in a moment.":
+    "Harbor 无法确定此条目是否有来源。请稍后重试。",
   "Still waiting for {names}": "仍在等待 {names}",
   "wrong title": "条目不符",
   "Cam Recording": "影院偷录",

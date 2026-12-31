@@ -7,9 +7,10 @@ import {
   loadInstalled,
   type InstalledAddon,
 } from "@/lib/addon-store";
-import { isNuvioSignedIn, isNuvioProviderActive } from "@/lib/nuvio/nuvio-client";
+import { isNuvioProviderActive } from "@/lib/nuvio/nuvio-client";
 import { fetchNuvioAddons } from "@/lib/nuvio/nuvio-sync";
 import { dlog } from "@/lib/debug";
+import { addonLogLabel } from "@/lib/streams/addon-detect";
 import { SUBTITLE_PROVIDER_TIMEOUT_MS, withSubtitleTimeout } from "./autoload";
 
 function hasSubtitleResource(a: Addon): boolean {
@@ -20,7 +21,7 @@ function hasSubtitleResource(a: Addon): boolean {
 
   if (!hasSubtitles) {
     dlog(
-      `[addon-source] ${a.manifest.name} does NOT have subtitle resource. Resources: ${JSON.stringify(resources.map((r) => (typeof r === "string" ? r : r.name)))}`,
+      `[addon-source] ${addonLogLabel(a)} does NOT have subtitle resource. Resources: ${JSON.stringify(resources.map((r) => (typeof r === "string" ? r : r.name)))}`,
     );
   }
 
@@ -75,11 +76,11 @@ async function collectSubtitleAddons(
 
   let cloud: Addon[] = [];
   if (isNuvio) {
-    const nuvioCloud = isNuvioSignedIn()
-      ? await withSubtitleTimeout(fetchNuvioAddons(), SUBTITLE_PROVIDER_TIMEOUT_MS, []).catch(
-          () => [] as Addon[],
-        )
-      : [];
+    const nuvioCloud = await withSubtitleTimeout(
+      fetchNuvioAddons(),
+      SUBTITLE_PROVIDER_TIMEOUT_MS,
+      [],
+    ).catch(() => [] as Addon[]);
     if (nuvioMode === "combined" && authKey) {
       const stremioCloud = await withSubtitleTimeout(
         userAddons(authKey),
@@ -93,8 +94,8 @@ async function collectSubtitleAddons(
   } else {
     cloud = authKey
       ? await withSubtitleTimeout(userAddons(authKey), SUBTITLE_PROVIDER_TIMEOUT_MS, []).catch(
-          (e) => {
-            dlog(`[addon-source] Failed to fetch cloud addons: ${e}`);
+          () => {
+            dlog("[addon-source] Failed to fetch cloud addons");
             return [] as Addon[];
           },
         )
@@ -103,15 +104,10 @@ async function collectSubtitleAddons(
   cloud = filterEnabled(cloud);
   dlog(`[addon-source] Cloud addons: ${cloud.length}`);
   if (cloud.length > 0) {
-    dlog(`[addon-source] Cloud addon names: ${cloud.map((a) => a.manifest.name).join(", ")}`);
+    dlog(`[addon-source] Cloud addons: ${cloud.map(addonLogLabel).join(", ")}`);
   }
 
   dlog(`[addon-source] Total local installed addons: ${localInstalled.length}`);
-  if (localInstalled.length > 0) {
-    dlog(
-      `[addon-source] Local installed names: ${localInstalled.map((l) => l.manifest?.name || "no-name").join(", ")}`,
-    );
-  }
 
   const seen = new Set(cloud.map((a) => a.transportUrl));
   const localOnly = filterEnabled(localInstalled).filter((l) => !seen.has(l.transportUrl));
@@ -138,9 +134,7 @@ async function collectSubtitleAddons(
   const withSubtitles = merged.filter(hasSubtitleResource);
   dlog(`[addon-source] === RESULT: ${withSubtitles.length} addons with subtitle resource ===`);
   if (withSubtitles.length > 0) {
-    dlog(
-      `[addon-source] Subtitle addon names: ${withSubtitles.map((a) => a.manifest.name).join(", ")}`,
-    );
+    dlog(`[addon-source] Subtitle addons: ${withSubtitles.map(addonLogLabel).join(", ")}`);
   }
 
   return withSubtitles;

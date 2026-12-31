@@ -15,11 +15,19 @@ const pickerWords: Record<string, string> = {
   "Harbor found sources for {title}, but none that it starts without asking. You can pick one yourself.":
     "Harbor found sources for {title}, but none that it starts without asking. You can pick one yourself.",
   "No addon has a source for {title}.": "No addon has a source for {title}.",
+  "The filters dropped everything": "The filters dropped everything",
   "Often it is one of these:": "Often it is one of these:",
-  "A debrid key (TorBox, Real-Debrid and others) is missing or has expired.":
-    "A debrid key (TorBox, Real-Debrid and others) is missing or has expired.",
-  "No stream addon is installed (Torrentio, Comet, MediaFusion).":
-    "No stream addon is installed (Torrentio, Comet, MediaFusion).",
+  "No debrid key is set up.": "No debrid key is set up.",
+  "Your debrid subscription may have expired.": "Your debrid subscription may have expired.",
+  "Harbor needs at least one streaming source before it can play {title}.":
+    "Harbor needs at least one streaming source before it can play {title}.",
+  "Your Nuvio sign-in has expired. Its addons stay in use on this device until you sign out.":
+    "Your Nuvio sign-in has expired. Its addons stay in use on this device until you sign out.",
+  "Your Nuvio sign-in has expired. Sign in again in Settings.":
+    "Your Nuvio sign-in has expired. Sign in again in Settings.",
+  "No stream addon is installed.": "No stream addon is installed.",
+  "No addon in use can find sources for this title.":
+    "No addon in use can find sources for this title.",
   "The title is too new, and no source has it yet.":
     "The title is too new, and no source has it yet.",
   "Open the source list": "Open the source list",
@@ -47,8 +55,8 @@ const pickerWords: Record<string, string> = {
   "The resolution is what the addon says it is, and some addons are wrong. 1080p or 4K on a film that is still in cinemas is often a recording from the cinema. Harbor ranks clear mismatches lower. If the first source looks odd, pick another one from the list.":
     "The resolution is what the addon says it is, and some addons are wrong. 1080p or 4K on a film that is still in cinemas is often a recording from the cinema. Harbor ranks clear mismatches lower. If the first source looks odd, pick another one from the list.",
   "{name} could not be reached": "{name} could not be reached",
-  "So Harbor cannot tell whether this title has sources. Try again in a moment.":
-    "So Harbor cannot tell whether this title has sources. Try again in a moment.",
+  "Harbor cannot tell whether this title has sources. Try again in a moment.":
+    "Harbor cannot tell whether this title has sources. Try again in a moment.",
   "Still waiting for {names}": "Still waiting for {names}",
   "wrong title": "wrong title",
   "Cam Recording": "Cam Recording",

@@ -39,7 +39,6 @@ const detail: Record<string, string> = {
   "No episodes available for this season.": "Aucun épisode disponible pour cette saison.",
   "No episodes found for this season.": "Aucun épisode trouvé pour cette saison.",
   "No filmography on record.": "Aucune filmographie répertoriée.",
-  "No sources found for this episode.": "Aucune source trouvée pour cet épisode.",
   "Open Top 100 {dept}": "Ouvrir le Top 100 {dept}",
   "Origin country": "Pays d’origine",
   "Original language": "Langue d’origine",

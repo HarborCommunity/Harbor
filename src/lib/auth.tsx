@@ -19,8 +19,15 @@ import {
 import { clearStremioFreshWatched } from "./stremio-watched-sync";
 import { clearCwCache } from "./continue-watching";
 import { clearWatchlistCache } from "./watchlist";
-import { isMadeUpAccount, stremioSessionKey, writeStremioSession } from "./stremio-session";
+import {
+  isMadeUpAccount,
+  isStremioAccountHere,
+  stremioAccountOf,
+  stremioSessionKey,
+  writeStremioSession,
+} from "./stremio-session";
 import { noteSignIn, signInOwner } from "./account/secret-edits";
+import { forgetStremioAddons, recordStremioAddons } from "./nuvio/nuvio-addon-registry";
 import { changeWatchedAccount } from "./stremio-watched-accounts";
 
 type Session = { authKey: string; user: User };
@@ -107,11 +114,24 @@ export function resolveEffectiveStremioAuthKey(authKey?: string | null): string 
   return readPrimaryStremioSession()?.authKey ?? null;
 }
 
+/** Notes that these addons are of the account of `authKey`, unless somebody else is here by now, or nobody. */
+export function noteStremioAddons(
+  authKey: string,
+  addons: Parameters<typeof recordStremioAddons>[0],
+): void {
+  const session = readPrimaryStremioSession();
+  if (session?.authKey === authKey) recordStremioAddons(addons, stremioAccountOf(session));
+}
+
 /** Signs `next` in to a profile, or whoever is there out. */
 export function changeSession(profileId: string, next: Session | null): void {
   const before = readProfileSession(profileId);
   writeProfileSession(profileId, next);
   changeWatchedAccount(profileId, before?.user._id ?? null, next?.user._id ?? null);
+
+  // Nothing of an account stays that nobody here uses. The next one's are noted once its list is read.
+  const account = before && stremioAccountOf(before);
+  if (account && !isStremioAccountHere(account)) forgetStremioAddons(account);
 
   // The copies that are left are those of the account before.
   clearStremioFreshWatched(profileId);
@@ -184,6 +204,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("harbor:account-provider-changed", handler);
       window.removeEventListener("storage", handler);
     };
+  }, []);
+
+  // None stay noted while nobody is signed in to Stremio.
+  useEffect(() => {
+    if (!readPrimaryStremioSession()) recordStremioAddons([]);
   }, []);
 
   const isNuvio = isNuvioProviderActive() || provider === "nuvio";

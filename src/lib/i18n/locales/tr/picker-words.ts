@@ -14,11 +14,19 @@ const pickerWords: Record<string, string> = {
   "Harbor found sources for {title}, but none that it starts without asking. You can pick one yourself.":
     "Harbor, {title} için kaynaklar buldu ama hiçbirini sormadan başlatmıyor. Birini kendiniz seçebilirsiniz.",
   "No addon has a source for {title}.": "Hiçbir eklentide {title} için kaynak yok.",
+  "The filters dropped everything": "Filtreler tüm sonuçları eledi",
   "Often it is one of these:": "Nedeni çoğu zaman bunlardan biridir:",
-  "A debrid key (TorBox, Real-Debrid and others) is missing or has expired.":
-    "Bir debrid anahtarı (TorBox, Real-Debrid ve diğerleri) eksik veya süresi dolmuş.",
-  "No stream addon is installed (Torrentio, Comet, MediaFusion).":
-    "Yüklü bir yayın eklentisi yok (Torrentio, Comet, MediaFusion).",
+  "No debrid key is set up.": "Ayarlanmış bir debrid anahtarı yok.",
+  "Your debrid subscription may have expired.": "Debrid aboneliğinizin süresi dolmuş olabilir.",
+  "Harbor needs at least one streaming source before it can play {title}.":
+    "Harbor'ın {title} içeriğini oynatabilmesi için en az bir yayın kaynağı gerekir.",
+  "Your Nuvio sign-in has expired. Its addons stay in use on this device until you sign out.":
+    "Nuvio oturumunuzun süresi doldu. Oturumu kapatana kadar eklentileri bu cihazda kullanılmaya devam eder.",
+  "Your Nuvio sign-in has expired. Sign in again in Settings.":
+    "Nuvio oturumunuzun süresi doldu. Ayarlar'dan yeniden giriş yapın.",
+  "No stream addon is installed.": "Yüklü bir yayın eklentisi yok.",
+  "No addon in use can find sources for this title.":
+    "Kullanılan hiçbir eklenti bu içerik için kaynak bulamaz.",
   "The title is too new, and no source has it yet.":
     "Bu içerik çok yeni ve henüz hiçbir kaynakta yok.",
   "Open the source list": "Kaynak listesini aç",
@@ -46,8 +54,8 @@ const pickerWords: Record<string, string> = {
   "The resolution is what the addon says it is, and some addons are wrong. 1080p or 4K on a film that is still in cinemas is often a recording from the cinema. Harbor ranks clear mismatches lower. If the first source looks odd, pick another one from the list.":
     "Çözünürlük, eklentinin bildirdiği değerdir ve bazı eklentiler yanılır. Hâlâ sinemada olan bir filmde 1080p veya 4K çoğu zaman sinemada yapılmış bir kayıttır. Harbor açık uyuşmazlıkları aşağıda sıralar. İlk kaynak tuhaf görünüyorsa listeden başka birini seçin.",
   "{name} could not be reached": "{name} adlı eklentiye ulaşılamadı",
-  "So Harbor cannot tell whether this title has sources. Try again in a moment.":
-    "Bu yüzden Harbor bu içeriğin kaynağı olup olmadığını bilemiyor. Birazdan yeniden deneyin.",
+  "Harbor cannot tell whether this title has sources. Try again in a moment.":
+    "Harbor bu içeriğin kaynağı olup olmadığını bilemiyor. Birazdan yeniden deneyin.",
   "Still waiting for {names}": "Hâlâ bekleniyor: {names}",
   "wrong title": "yanlış içerik",
   "Cam Recording": "Sinema kaydı",

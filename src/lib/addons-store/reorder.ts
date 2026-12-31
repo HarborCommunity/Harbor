@@ -139,7 +139,7 @@ export function moveItem<T>(list: T[], from: number, to: number): T[] {
   return next;
 }
 
-const accountHere = () => stremioAccountId(stremioProfileId()) ?? undefined;
+export const accountHere = () => stremioAccountId(stremioProfileId()) ?? undefined;
 
 /** The copies of the account that is signed in. */
 export function loadBackups(): AddonOrderBackup[] {
@@ -230,12 +230,13 @@ export async function saveCollectionOrder(
   onStep?: (step: SaveStep) => void,
 ): Promise<SaveResult> {
   onStep?.("checking");
+  const account = accountHere();
   const valid = validateReorder(baseline, next);
   if (!valid.ok) return { ok: false, stage: "validate", reason: valid.reason };
   const fresh = await getUserAddonsRaw(authKey);
   if (fresh == null) return { ok: false, stage: "fetch" };
   if (collectionDrifted(baseline, fresh)) return { ok: false, stage: "stale", current: fresh };
-  if (!alreadyBackedUp) pushBackup(baseline);
+  if (!alreadyBackedUp && accountHere() === account) pushBackup(baseline);
   onStep?.("saving");
   const wrote = await setUserAddonsRaw(authKey, next);
   if (!wrote) return { ok: false, stage: "write" };

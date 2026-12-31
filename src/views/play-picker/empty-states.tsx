@@ -2,27 +2,36 @@ import { ArrowRight } from "lucide-react";
 import type { Meta } from "@/lib/cinemeta";
 import { useT } from "@/lib/i18n";
 import type { Rejection } from "@/lib/streams/trust";
+import { unansweredWords } from "./exhausted-words";
 import { groupRejections } from "./picker-utils";
 import { useRejectionWords } from "./use-rejection-words";
 
 export function EmptyState({
   message,
-  action,
+  actions,
 }: {
   message: string;
-  action?: { label: string; onClick: () => void };
+  /** What helps most comes first. */
+  actions: { label: string; onClick: () => void }[];
 }) {
   return (
     <div className="flex flex-col items-center gap-4 rounded-2xl border border-dashed border-edge bg-canvas/70 px-6 py-12 text-center">
       <p className="text-[14px] text-ink-muted">{message}</p>
-      {action && (
-        <button
-          onClick={action.onClick}
-          className="flex h-10 items-center gap-1.5 rounded-xl bg-ink px-5 text-[13px] font-semibold text-canvas transition-transform hover:scale-[1.02] active:scale-[0.98]"
-        >
-          {action.label}
-          <ArrowRight size={14} strokeWidth={2.2} />
-        </button>
+      {actions.length > 0 && (
+        <div className="flex flex-wrap justify-center gap-3">
+          {actions.map(({ label, onClick }, i) => (
+            <button
+              key={label}
+              onClick={onClick}
+              className={`flex h-10 items-center gap-1.5 rounded-xl px-5 text-[13px] font-semibold transition-transform hover:scale-[1.02] active:scale-[0.98] ${
+                i === 0 ? "bg-ink text-canvas" : "border border-edge text-ink"
+              }`}
+            >
+              {label}
+              <ArrowRight size={14} strokeWidth={2.2} />
+            </button>
+          ))}
+        </div>
       )}
     </div>
   );
@@ -32,24 +41,26 @@ export function NoSourcesState({
   addonCount,
   streamIds,
   isAnime,
+  onBrowseAddons,
 }: {
   addonCount: number;
   streamIds: string[];
   isAnime: boolean;
+  onBrowseAddons: (() => void) | null;
 }) {
   const t = useT();
   const isWeb = typeof window !== "undefined" && !("__TAURI_INTERNALS__" in window);
-  const tip = isAnime
-    ? t(
-        "Anime sources are usually richer through Torrentio's anime config or AIOStreams. Make sure one is installed in Stremio.",
-      )
-    : isWeb
+  // Who may not open the addons is not told to install one.
+  const tip =
+    isAnime && onBrowseAddons
       ? t(
-          "On the web, Harbor can only reach addons that allow browser access (Torrentio, TorBox, Cinemeta). For unreleased titles, no source typically exists yet.",
+          "Anime sources are usually richer through a stream addon with an anime config. Make sure one is installed.",
         )
-      : t(
-          "Try signing in to Stremio so Harbor can use your addon collection. Older or foreign titles often need Torrentio + a debrid addon to find anything.",
-        );
+      : isWeb
+        ? t(
+            "On the web, Harbor can only reach addons that allow browser access. For unreleased titles, no source typically exists yet.",
+          )
+        : t("Older or foreign titles often need another stream addon to find anything.");
   return (
     <div className="rounded-3xl border border-edge-soft/70 bg-canvas/80 px-9 py-11">
       <div className="flex flex-col items-center gap-5 text-center">
@@ -62,6 +73,15 @@ export function NoSourcesState({
             : t("Harbor queried {n} addons and got nothing back", { n: addonCount })}
         </h2>
         <p className="max-w-md text-[13.5px] leading-relaxed text-ink-muted">{tip}</p>
+        {onBrowseAddons && (
+          <button
+            onClick={onBrowseAddons}
+            className="flex h-10 items-center gap-1.5 rounded-xl bg-ink px-5 text-[13px] font-semibold text-canvas transition-transform hover:scale-[1.02] active:scale-[0.98]"
+          >
+            {t("Browse addons")}
+            <ArrowRight size={14} strokeWidth={2.2} />
+          </button>
+        )}
         <p className="text-[10.5px] font-mono uppercase tracking-[0.18em] text-ink-subtle/70">
           {t("Tried IDs: {ids}", { ids: streamIds.slice(0, 3).join(" · ") })}
           {streamIds.length > 3 ? t(" · +{n} more", { n: streamIds.length - 3 }) : ""}
@@ -71,21 +91,38 @@ export function NoSourcesState({
   );
 }
 
-/** Nothing came, and an add-on did not answer: Harbor cannot say that there is nothing. */
-export function UnansweredState({ down, silent }: { down: string[]; silent: string[] }) {
+/** Nothing came while an add-on did not answer or could not be read: Harbor cannot say that there is nothing. */
+export function UnansweredState({
+  down,
+  silent,
+  signInRanOut,
+  onSignIn,
+  onTryAgain,
+}: {
+  down: string[];
+  silent: string[];
+  signInRanOut: boolean;
+  onSignIn: (() => void) | null;
+  onTryAgain: () => void;
+}) {
   const t = useT();
-  const headline =
-    down.length === 1
-      ? t("{name} could not be reached", { name: down[0] })
-      : down.length > 1
-        ? t("{n} sources couldn't be reached", { n: down.length })
-        : t("Still waiting for {names}", { names: silent.join(", ") });
+  const { headline, words, helps } = unansweredWords(t, { down, silent, signInRanOut });
+  const way =
+    helps === "again"
+      ? { label: t("Try again"), onClick: onTryAgain }
+      : onSignIn && { label: t("Open settings"), onClick: onSignIn };
   return (
     <div className="flex flex-col items-center gap-4 rounded-3xl border border-edge-soft/70 bg-canvas/80 px-9 py-11 text-center">
       <h2 className="font-display text-[28px] leading-tight text-ink">{headline}</h2>
-      <p className="max-w-md text-[13.5px] leading-relaxed text-ink-muted">
-        {t("So Harbor cannot tell whether this title has sources. Try again in a moment.")}
-      </p>
+      <p className="max-w-md text-[13.5px] leading-relaxed text-ink-muted">{words}</p>
+      {way && (
+        <button
+          onClick={way.onClick}
+          className="flex h-10 items-center rounded-xl bg-ink px-5 text-[13px] font-semibold text-canvas transition-transform hover:scale-[1.02] active:scale-[0.98]"
+        >
+          {way.label}
+        </button>
+      )}
     </div>
   );
 }
@@ -94,11 +131,13 @@ export function FilteredOutState({
   rawCount,
   rejected,
   strictMode,
+  forceShowAll,
   onSearchWider,
 }: {
   rawCount: number;
   rejected: Rejection[];
   strictMode: boolean;
+  forceShowAll: boolean;
   onSearchWider: () => void;
 }) {
   const t = useT();
@@ -113,7 +152,7 @@ export function FilteredOutState({
             : t("{n} sources · 0 made it through", { n: rawCount })}
         </p>
         <h2 className="font-display text-[34px] font-medium leading-[1.05] tracking-tight text-ink">
-          {t("Strict filters dropped everything")}
+          {t("The filters dropped everything")}
         </h2>
         <p className="max-w-lg text-[14px] leading-relaxed text-ink-muted">
           {t(
@@ -132,15 +171,14 @@ export function FilteredOutState({
             ))}
           </ul>
         )}
-        {strictMode && (
+        {strictMode || !forceShowAll ? (
           <button
             onClick={onSearchWider}
             className="mt-3 inline-flex h-12 items-center gap-2 rounded-full bg-ink px-7 text-[14px] font-semibold tracking-[0.04em] text-canvas shadow-[0_12px_36px_rgba(0,0,0,0.4)] transition-[transform,opacity] duration-200 hover:scale-[1.02] active:scale-[0.98]"
           >
-            {t("Search wider")}
+            {strictMode ? t("Search wider") : t("Show everything anyway")}
           </button>
-        )}
-        {!strictMode && (
+        ) : (
           <p className="text-[11px] font-semibold uppercase tracking-[0.32em] text-ink-subtle">
             {t("Wide search · still empty")}
           </p>
@@ -180,11 +218,13 @@ export function TheatresEmptyState({
         <h2 className="font-display text-[34px] font-medium leading-[1.05] tracking-tight text-ink">
           {meta.name}
         </h2>
-        <p className="max-w-md text-[14px] leading-relaxed text-ink-muted">
-          {t(
-            "No clean release has surfaced yet. This may be too new. Harbor's filters dropped everything that came back as wrong-movie noise.",
-          )}
-        </p>
+        {!showingAll && (
+          <p className="max-w-md text-[14px] leading-relaxed text-ink-muted">
+            {t(
+              "No clean release has surfaced yet. This may be too new. Harbor's filters dropped everything that came back as wrong-movie noise.",
+            )}
+          </p>
+        )}
         {onShowAll && !showingAll && (
           <button
             onClick={onShowAll}

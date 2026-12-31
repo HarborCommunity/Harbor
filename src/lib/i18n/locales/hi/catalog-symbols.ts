@@ -701,16 +701,6 @@ const catalogSymbols: Record<string, string> = {
   "{word} {n} seconds. Hold for options#one": "{word} {n} सेकंड। विकल्पों के लिए दबाकर रखें",
   "{word} {n}s · hold for options": "{word} {n} सेकंड · विकल्पों के लिए दबाकर रखें",
   "{w} wins, {n} nominations": "{w} जीत, {n} नामांकन",
-  "· A debrid key (TorBox, Real-Debrid, etc.) is missing or expired.":
-    "· डीब्रिड कुंजी (TorBox, Real-Debrid, आदि) मौजूद नहीं है या उसकी समय-सीमा खत्म हो गई है।",
-  "· Add a debrid key (TorBox, Real-Debrid, AllDebrid, Premiumize, Debrid-Link).":
-    "· डीब्रिड कुंजी जोड़ें (TorBox, Real-Debrid, AllDebrid, Premiumize, Debrid-Link)।",
-  "· Install a stream addon (Torrentio, Comet, MediaFusion).":
-    "· स्ट्रीम ऐडऑन इंस्टॉल करें (Torrentio, Comet, MediaFusion)।",
-  "· No stream addon is installed yet (Torrentio, MediaFusion, Comet).":
-    "· अभी कोई स्ट्रीम ऐडऑन इंस्टॉल नहीं है (Torrentio, MediaFusion, Comet)।",
-  "· This title is too new and no source has it cached yet.":
-    "· यह टाइटल बहुत नया है और अभी तक किसी स्रोत ने इसे कैश नहीं किया है।",
   "· currently hidden": "· अभी छिपा हुआ",
   "× breadth/recency {mod} = {score}": "× विस्तार/नवीनता {mod} = {score}",
   "التنس (ATP)": "टेनिस (ATP)",

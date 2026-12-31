@@ -11,7 +11,6 @@ import readerTools from "./es/reader-tools";
 import seekSteps from "./es/seek-steps";
 import searchShortcuts from "./es/search-shortcuts";
 import torboxLibrary from "./es/torbox-library";
-import noSources from "./es/no-sources";
 import libraryDetails from "./es/library-details";
 import episodeHeatmap from "./es/episode-heatmap";
 import screensaver from "./es/screensaver";
@@ -159,7 +158,6 @@ const es: Record<string, string> = {
   ...episodeHeatmap,
   ...searchShortcuts,
   ...torboxLibrary,
-  ...noSources,
   ...libraryDetails,
   ...screensaver,
   ...gamePokemon,

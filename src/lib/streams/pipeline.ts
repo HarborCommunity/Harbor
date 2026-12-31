@@ -3,6 +3,7 @@ import type { Addon } from "@/lib/addons";
 import { dlog, dwarn } from "@/lib/debug";
 import type { DebridStore } from "@/lib/debrid/types";
 import {
+  failureCodeFor,
   fetchAddonStreams,
   type AddonFailure,
   type AddonProgress,
@@ -369,7 +370,8 @@ export async function runPipeline(
   signal.removeEventListener("abort", stopPartials);
   if (librarySettled.status === "fulfilled") library = librarySettled.value;
   if (addonSettled.status !== "fulfilled") {
-    dwarn("[pipeline] addon batch failed, no addon streams this round", addonSettled.reason);
+    const code = failureCodeFor(addonSettled.reason);
+    dwarn(`[pipeline] addon batch failed, no addon streams this round: ${code}`);
   }
   const addonStreams = addonSettled.status === "fulfilled" ? addonSettled.value : [];
   const merged = mergeAndDedupe(library, addonStreams);

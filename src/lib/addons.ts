@@ -12,7 +12,7 @@ import { allowDirectHost, safeFetch as fetch } from "@/lib/safe-fetch";
 import type { AddonOrigin, Meta } from "./cinemeta";
 import { fetchManifestAt, filterEnabled, loadInstalled } from "./addon-store";
 import { isNuvioProviderActive } from "@/lib/active-profile-id";
-import { resolveEffectiveStremioAuthKey } from "@/lib/auth";
+import { noteStremioAddons, resolveEffectiveStremioAuthKey } from "@/lib/auth";
 import { readSettingsMirror } from "@/lib/metadata-policy";
 import {
   adultContentHidden,
@@ -216,6 +216,7 @@ export function invalidateUserAddons(): void {
 
 if (typeof window !== "undefined") {
   window.addEventListener("harbor:addons-changed", invalidateUserAddons);
+  window.addEventListener("harbor:stremio-account-changed", invalidateUserAddons);
   // Every page asks anew for the next person.
   window.addEventListener("harbor:active-profile-changed", () => unanswered.clear());
 }
@@ -463,9 +464,8 @@ export async function gatherCatalogAddons(
   const loadNuvio = async (): Promise<Addon[]> => {
     if (!isNuvio && !both) return [];
     try {
-      const { isNuvioSignedIn: checkSignedIn } = await import("@/lib/nuvio/nuvio-client");
       const { fetchNuvioAddons: getNuvioAddons } = await import("@/lib/nuvio/nuvio-sync");
-      if (checkSignedIn()) return await getNuvioAddons();
+      return await getNuvioAddons();
     } catch {
       onFailure?.();
     }
@@ -474,12 +474,12 @@ export async function gatherCatalogAddons(
 
   const effectiveAuthKey = resolveEffectiveStremioAuthKey(authKey);
   // The two account lists are independent, so neither waits for the other.
-  const [nuvioRaw, stremioRaw] = await Promise.all([
+  const [nuvioRaw, answer] = await Promise.all([
     loadNuvio(),
-    shouldStremio && effectiveAuthKey
-      ? cachedUserAddons(effectiveAuthKey).catch(() => [] as Addon[])
-      : Promise.resolve([] as Addon[]),
+    shouldStremio && effectiveAuthKey ? cachedUserAddons(effectiveAuthKey).catch(() => null) : null,
   ]);
+  const stremioRaw = answer ?? [];
+  if (answer && effectiveAuthKey) noteStremioAddons(effectiveAuthKey, answer);
   // The shared list is empty both for an account without addons and for one that did not answer.
   if (
     onFailure &&

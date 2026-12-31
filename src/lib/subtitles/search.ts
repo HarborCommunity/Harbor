@@ -1,5 +1,6 @@
 import type { Addon } from "@/lib/addons";
 import { dinfo, dwarn } from "@/lib/debug";
+import { addonLogLabel } from "@/lib/streams/addon-detect";
 import type { SubResult, SubSearchQuery } from "./types";
 import { searchWyzie } from "./providers/wyzie";
 import { searchAddons } from "./providers/addons";
@@ -101,7 +102,7 @@ export async function searchSubtitles(
   if (addonsOn && opts.addons && opts.addons.length > 0) {
     for (const addon of opts.addons) {
       tasks.push({
-        name: `addon:${addon.manifest.name}`,
+        name: `addon ${addonLogLabel(addon)}`,
         p: searchAddons([addon], q, opts.addonTimeoutMs ?? tmo, opts.plainAddonFallback ?? true),
       });
     }

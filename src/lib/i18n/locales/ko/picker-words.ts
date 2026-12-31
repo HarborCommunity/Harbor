@@ -14,11 +14,19 @@ const pickerWords: Record<string, string> = {
   "Harbor found sources for {title}, but none that it starts without asking. You can pick one yourself.":
     "Harbor가 {title}의 소스를 찾았지만 묻지 않고 시작하는 소스는 없습니다. 직접 하나를 고를 수 있습니다.",
   "No addon has a source for {title}.": "{title}의 소스가 있는 애드온이 없습니다.",
+  "The filters dropped everything": "필터로 모든 결과가 제외됨",
   "Often it is one of these:": "흔한 이유는 다음과 같습니다:",
-  "A debrid key (TorBox, Real-Debrid and others) is missing or has expired.":
-    "debrid 키(TorBox, Real-Debrid 등)가 없거나 만료되었습니다.",
-  "No stream addon is installed (Torrentio, Comet, MediaFusion).":
-    "설치된 스트림 애드온이 없습니다(Torrentio, Comet, MediaFusion).",
+  "No debrid key is set up.": "설정된 debrid 키가 없습니다.",
+  "Your debrid subscription may have expired.": "디브리드 구독이 만료되었을 수 있습니다.",
+  "Harbor needs at least one streaming source before it can play {title}.":
+    "Harbor에서 {title}을(를) 재생하려면 스트리밍 소스가 하나 이상 필요합니다.",
+  "Your Nuvio sign-in has expired. Its addons stay in use on this device until you sign out.":
+    "Nuvio 로그인이 만료되었습니다. 로그아웃할 때까지 해당 애드온은 이 기기에서 계속 사용됩니다.",
+  "Your Nuvio sign-in has expired. Sign in again in Settings.":
+    "Nuvio 로그인이 만료되었습니다. 설정에서 다시 로그인하세요.",
+  "No stream addon is installed.": "설치된 스트림 애드온이 없습니다.",
+  "No addon in use can find sources for this title.":
+    "사용 중인 애드온 중 이 작품의 소스를 찾을 수 있는 것이 없습니다.",
   "The title is too new, and no source has it yet.": "너무 새로운 작품이라 아직 소스가 없습니다.",
   "Open the source list": "소스 목록 열기",
   "Searching streams": "스트림 검색 중",
@@ -45,8 +53,8 @@ const pickerWords: Record<string, string> = {
   "The resolution is what the addon says it is, and some addons are wrong. 1080p or 4K on a film that is still in cinemas is often a recording from the cinema. Harbor ranks clear mismatches lower. If the first source looks odd, pick another one from the list.":
     "해상도는 애드온이 알려 준 값이며 틀린 애드온도 있습니다. 아직 극장에서 상영 중인 영화의 1080p나 4K는 극장에서 촬영한 영상인 경우가 많습니다. Harbor는 분명히 맞지 않는 것을 아래로 내립니다. 첫 번째 소스가 이상해 보이면 목록에서 다른 것을 고르세요.",
   "{name} could not be reached": "{name}에 연결할 수 없습니다",
-  "So Harbor cannot tell whether this title has sources. Try again in a moment.":
-    "그래서 Harbor는 이 작품에 소스가 있는지 알 수 없습니다. 잠시 후 다시 시도하세요.",
+  "Harbor cannot tell whether this title has sources. Try again in a moment.":
+    "Harbor는 이 작품에 소스가 있는지 알 수 없습니다. 잠시 후 다시 시도하세요.",
   "Still waiting for {names}": "아직 응답을 기다리는 중: {names}",
   "wrong title": "다른 작품",
   "Cam Recording": "극장 녹화본",

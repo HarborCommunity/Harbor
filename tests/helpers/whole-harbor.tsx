@@ -5,7 +5,7 @@ import type { Settings } from "../../src/lib/settings/types.ts";
 import { signedIn } from "./addon-accounts.ts";
 import { act, draw } from "./picker-dom.tsx";
 import "./whole-page.tsx";
-import { click, press, settle } from "./window-keys.tsx";
+import { click, later, press, settle } from "./window-keys.tsx";
 
 // What Harbor asks of a browser beyond what jsdom gives.
 const drawsNothing = new Proxy({}, { get: () => () => ({ data: [] }) });
@@ -40,21 +40,27 @@ const EPISODES = [1, 2, 3].map((episode) => ({
   released: "2008-01-20T00:00:00.000Z",
 }));
 
-/**
- * All of Harbor, as its window shows it, for somebody with one series and one add-on that brings
- * its sources when the test says so. `desktop` answers what Harbor asks of the PC. A child has a
- * profile of its own beside the one of a grown-up.
- */
+/** All of Harbor for somebody with one series and one add-on, whose sources come when the test says so. */
 export async function wholeHarbor(
   t: TestContext,
+  /** Answers what Harbor asks of the PC. */
   desktop: Record<string, (asked?: unknown) => unknown>,
   settings: Partial<Settings> = {},
-  { isChild = false } = {},
+  {
+    isChild = false,
+    brings = ["stream"],
+  }: {
+    /** A child has a profile of its own beside the one of a grown-up. */
+    isChild?: boolean;
+    /** What the add-on has to give. Null: there is no add-on. */
+    brings?: string[] | null;
+  } = {},
 ) {
   /** The questions for sources that are still open. Null is no connection. */
-  const asked: ((found: boolean | null) => void)[] = [];
+  const asked: ((found: object | boolean | null) => void)[] = [];
   localStorage.clear();
-  signedIn("streams");
+  if (brings) for (const { manifest } of signedIn("streams").list) manifest.resources = brings;
+  else signedIn();
   if (isChild) {
     const kid = { age: 7, curfewMinutes: null, parentPinHash: null };
     const profiles = [
@@ -76,7 +82,7 @@ export async function wholeHarbor(
       return new Promise((done, fail) =>
         asked.push((found) => {
           if (found === null) fail(new TypeError("Failed to fetch"));
-          else done(Response.json({ streams: found ? [source] : [] }));
+          else done(Response.json({ streams: found ? [found === true ? source : found] : [] }));
         }),
       );
     }
@@ -88,8 +94,13 @@ export async function wholeHarbor(
     return Response.json({});
   }) as typeof fetch;
   const page = await draw(<App />);
+  let open = true;
+  const closes = async () => {
+    if (open) await page.unmount();
+    open = false;
+  };
   t.after(async () => {
-    await page.unmount();
+    await closes();
     // The next test would wait for the same answer.
     asked.splice(0).forEach((tell) => tell(null));
     Reflect.deleteProperty(window, "__TAURI_INTERNALS__");
@@ -108,15 +119,22 @@ export async function wholeHarbor(
     for (const [name, data] of Object.entries(properties))
       await says({ event: "property-change", name, data });
   };
-  const answer = async (found: boolean) => {
+  const answer = async (found: object | boolean) => {
     await act(() => asked.splice(0).forEach((tell) => tell(found)));
     await settle(1_000);
   };
   return {
     /** The phone remote plays an episode: Harbor looks for a source. */
     wants: (episode: number) => remote({ action: "playMeta", ...title, season: 1, episode }),
+    wantsFilm: (metaId: string) =>
+      remote({ action: "playMeta", metaId, metaType: "movie", name: "A film" }),
+    /** For a test that needs Harbor more than once. */
+    closes,
     opensTitle: () => remote({ action: "openMeta", ...title }),
-    finds: () => answer(true),
+    opensFilm: (metaId: string) =>
+      remote({ action: "openMeta", metaId, metaType: "movie", name: "A film" }),
+    /** Something that plays, unless the test has a source of its own. */
+    finds: (own?: object) => answer(own ?? true),
     /** mpv has the film and plays it. */
     runs: async () => {
       await says({ event: "file-loaded" });
@@ -135,6 +153,7 @@ export async function wholeHarbor(
       await settle(1_000);
     },
     findsNothing: () => answer(false),
+    waits: (seconds: number) => later(seconds),
     isLooking: () => asked.length > 0,
     hasFilm: () => document.querySelector("[data-harbor-player]") !== null,
     /** Not while the film has a window of its own. */

@@ -1,16 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Addon } from "@/lib/addons";
-import { useAuth, resolveEffectiveStremioAuthKey } from "@/lib/auth";
+import { noteStremioAddons, useAuth, resolveEffectiveStremioAuthKey } from "@/lib/auth";
 import { userAddons } from "@/lib/addons";
 import { fetchInstalledAddons } from "@/lib/addon-store";
 import { isAdultAddon as isAdultCommunityAddon, listAddons } from "@/lib/providers/stremio-addons";
 import { isAdultInstallation } from "./adult-filter";
 import { fetchCommunityAddons, fetchManifest } from "./community";
 import { CURATED_ADDONS, type CuratedEntry } from "./curated";
-import { isNuvioSignedIn, isNuvioProviderActive } from "@/lib/nuvio/nuvio-client";
+import { isNuvioProviderActive } from "@/lib/nuvio/nuvio-client";
 import { useSettings } from "@/lib/settings";
 import { fetchNuvioAddons } from "@/lib/nuvio/nuvio-sync";
-import { recordStremioAddons, recordNuvioAddons } from "@/lib/nuvio/nuvio-addon-registry";
 
 const ALWAYS_HIDDEN_IDS = new Set<string>(["org.stremio.opensubtitles", "com.opensubtitles.v3"]);
 
@@ -69,15 +68,12 @@ export function useAddonsCatalog(adultsAllowed: boolean): {
           : [];
       const stremio = answer ?? [];
       const nuvio =
-        (isNuvio || nuvioAddonMode === "combined") && isNuvioSignedIn()
+        isNuvio || nuvioAddonMode === "combined"
           ? await fetchNuvioAddons().catch(() => [] as Addon[])
           : [];
       if (cancelled) return;
-
-      if (answer && (!isNuvio || nuvioAddonMode === "combined")) {
-        recordStremioAddons(answer);
-      }
-      if (nuvio.length > 0) recordNuvioAddons(nuvio);
+      if (answer && stremioKey && (!isNuvio || nuvioAddonMode === "combined"))
+        noteStremioAddons(stremioKey, answer);
 
       const installed = new Set<string>([
         ...local.map((a) => a.manifest.id),

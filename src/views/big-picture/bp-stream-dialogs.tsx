@@ -1,12 +1,15 @@
 import { useEffect, useRef } from "react";
 import { Users } from "lucide-react";
-import { exitBigPicture } from "@/lib/big-picture";
+import { exitBigPicture, visitFromBigPicture } from "@/lib/big-picture";
 import { SFX } from "@/lib/sfx";
 import type { ScoredStream } from "@/lib/streams/types";
-import { useView, type PlayEpisode } from "@/lib/view";
+import { useView } from "@/lib/view";
+import { exhaustedWords, type SearchOutcome } from "@/views/play-picker/exhausted-words";
 import { formatSize, streamSummaryParts } from "@/views/play-picker/picker-utils";
+import { useBrowseAddons, useNuvioSignIn } from "@/views/play-picker/use-browse-addons";
 import { pushBpBack } from "./bp-back";
 import { useBpT } from "./bp-i18n";
+import { bpTvShell } from "./bp-logic";
 import { currentBpFocus, setBpFocus } from "./use-bp-focus";
 
 function useSeededFocus(ref: React.RefObject<HTMLButtonElement | null>, onBack: () => void) {
@@ -205,9 +208,34 @@ export function BpDebridDownDialog({
   );
 }
 
+/** Leaves Big Picture for the addons. Null for whoever may not go there and on a TV, which has no such page. */
+export function useLeaveForAddons(): (() => void) | null {
+  const browseAddons = useBrowseAddons();
+  if (!browseAddons || bpTvShell()) return null;
+  return () => {
+    SFX.click();
+    browseAddons();
+    visitFromBigPicture("addons");
+  };
+}
+
+/** Big Picture's own settings have no accounts and no addons. A TV has no others. */
+function leavesFor(open: (() => void) | null): (() => void) | null {
+  if (!open || bpTvShell()) return null;
+  return () => {
+    SFX.click();
+    exitBigPicture();
+    open();
+  };
+}
+
+export const useLeaveForNuvio = () => leavesFor(useNuvioSignIn());
+
 export function BpNoSourcesDialog({ title, onClose }: { title: string; onClose: () => void }) {
   const t = useBpT();
   const { openSettings } = useView();
+  const leaveForSettings = leavesFor(() => openSettings("streaming"));
+  const browseAddons = useLeaveForAddons();
   const seedRef = useRef<HTMLButtonElement | null>(null);
   useSeededFocus(seedRef, onClose);
 
@@ -215,82 +243,132 @@ export function BpNoSourcesDialog({ title, onClose }: { title: string; onClose: 
     <BpDialogShell
       label={t("No streaming sources yet")}
       title={t("No streaming sources yet")}
-      body={t(
-        "Harbor needs at least one streaming source before it can play {title}. Install a stream addon or add a debrid key in settings.",
-        { title },
-      )}
+      body={
+        browseAddons
+          ? t(
+              "Harbor needs at least one streaming source before it can play {title}. Install a stream addon or add a debrid key in settings.",
+              { title },
+            )
+          : t("Harbor needs at least one streaming source before it can play {title}.", { title })
+      }
     >
+      {browseAddons && (
+        <button
+          ref={seedRef}
+          type="button"
+          data-bp-focusable
+          data-bp-chip
+          data-bp-autofocus="true"
+          onClick={browseAddons}
+          className={BTN_LOUD}
+        >
+          {t("Browse addons")}
+        </button>
+      )}
       <button
-        ref={seedRef}
+        ref={browseAddons ? undefined : seedRef}
         type="button"
         data-bp-focusable
         data-bp-chip
-        data-bp-autofocus="true"
+        data-bp-autofocus={browseAddons ? undefined : "true"}
         onClick={() => {
           SFX.close();
           onClose();
         }}
-        className={BTN_LOUD}
+        className={browseAddons ? BTN_QUIET : BTN_LOUD}
       >
         {t("Back")}
       </button>
-      <button
-        type="button"
-        data-bp-focusable
-        data-bp-chip
-        onClick={() => {
-          SFX.click();
-          exitBigPicture();
-          openSettings("streaming");
-        }}
-        className={BTN_QUIET}
-      >
-        {t("Leave Big Picture and open settings")}
-      </button>
+      {leaveForSettings && (
+        <button
+          type="button"
+          data-bp-focusable
+          data-bp-chip
+          onClick={leaveForSettings}
+          className={BTN_QUIET}
+        >
+          {t("Leave Big Picture and open settings")}
+        </button>
+      )}
     </BpDialogShell>
   );
 }
 
 export function BpAutoExhaustedDialog({
   title,
-  episode,
-  triedCount,
+  outcome,
+  onTryAgain,
   onBrowse,
   onBack,
 }: {
+  /** An episode with its number. */
   title: string;
-  episode?: PlayEpisode;
-  triedCount: number;
+  outcome: SearchOutcome;
+  onTryAgain: () => void;
   onBrowse: () => void;
   onBack: () => void;
 }) {
   const t = useBpT();
   const seedRef = useRef<HTMLButtonElement | null>(null);
   useSeededFocus(seedRef, onBrowse);
-  const label = episode
-    ? `${title} S${episode.imdbSeason ?? episode.season}E${String(episode.imdbEpisode ?? episode.episode).padStart(2, "0")}`
-    : title;
+  const { headline, words, reasons, helps } = exhaustedWords(t, { title, ...outcome });
+  const leaveForAddons = useLeaveForAddons();
+  const leaveForNuvio = useLeaveForNuvio();
+  const tryAgain = () => {
+    SFX.click();
+    onTryAgain();
+  };
+  const first =
+    helps === "again"
+      ? { label: t("Try again"), onPress: tryAgain }
+      : helps === "addons" && leaveForAddons
+        ? { label: t("Browse addons"), onPress: leaveForAddons }
+        : helps === "signIn" && leaveForNuvio
+          ? { label: t("Leave Big Picture and open settings"), onPress: leaveForNuvio }
+          : null;
 
   return (
     <BpDialogShell
-      label={t("We could not find a working stream")}
-      title={t("We could not find a working stream")}
-      body={t(
-        "Harbor tried {n} sources for {title} and none of them played. Usually that means a debrid key has expired, no stream addon is installed yet, or nothing has this title cached.",
-        { n: triedCount, title: label },
-      )}
+      label={headline}
+      title={headline}
+      body={words}
+      extra={
+        reasons.length > 0 && (
+          <div className="flex flex-col gap-[clamp(6px,0.8vh,12px)] text-[clamp(13px,1.8vh,20px)] leading-relaxed text-ink-subtle">
+            <p>{t("Often it is one of these:")}</p>
+            <ul className="flex list-disc flex-col gap-[clamp(4px,0.6vh,9px)] ps-[1.2em]">
+              {reasons.map((reason) => (
+                <li key={reason}>{reason}</li>
+              ))}
+            </ul>
+          </div>
+        )
+      }
     >
+      {first && (
+        <button
+          ref={seedRef}
+          type="button"
+          data-bp-focusable
+          data-bp-chip
+          data-bp-autofocus="true"
+          onClick={first.onPress}
+          className={BTN_LOUD}
+        >
+          {first.label}
+        </button>
+      )}
       <button
-        ref={seedRef}
+        ref={first ? undefined : seedRef}
         type="button"
         data-bp-focusable
         data-bp-chip
-        data-bp-autofocus="true"
+        data-bp-autofocus={first ? undefined : "true"}
         onClick={() => {
           SFX.click();
           onBrowse();
         }}
-        className={BTN_LOUD}
+        className={first ? BTN_QUIET : BTN_LOUD}
       >
         {t("Browse sources")}
       </button>

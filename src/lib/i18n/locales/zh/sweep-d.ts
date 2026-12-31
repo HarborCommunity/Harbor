@@ -549,7 +549,6 @@ const sweepD: Record<string, string> = {
   "No sources": "无来源",
   "No sources cached": "暂无缓存的来源",
   "No sources found": "未找到来源",
-  "No sources found for this episode.": "未找到本集的播放源。",
   "No sources match these filters": "没有符合这些筛选条件的来源",
   "No sources match your filter": "没有符合筛选条件的内容源",
   "No sources match your filter. Showing all sources.":
@@ -737,8 +736,8 @@ const sweepD: Record<string, string> = {
   "on the left, then": "左侧的选项，然后",
   "On the poster": "海报上",
   "On the taskbar": "在任务栏上",
-  "On the web, Harbor can only reach addons that allow browser access (Torrentio, TorBox, Cinemeta). For unreleased titles, no source typically exists yet.":
-    "网页版 Harbor 只能访问允许浏览器访问的插件（Torrentio、TorBox、Cinemeta）。尚未发行的条目通常还没有可用来源。",
+  "On the web, Harbor can only reach addons that allow browser access. For unreleased titles, no source typically exists yet.":
+    "网页版 Harbor 只能访问允许浏览器访问的插件。尚未发行的条目通常还没有可用来源。",
   "On this computer": "在此计算机上",
   "On this device": "在此设备上",
   "On this device only": "仅限此设备",

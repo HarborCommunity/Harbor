@@ -26,8 +26,19 @@ const { createRoot } = await import("react-dom/client");
 
 let authKey: string | null = null;
 const none: never[] = [];
-const catalog = { byId: new Map(), installedIds: new Set(), installedAddons: none };
+const catalog = {
+  byId: new Map(),
+  installedIds: new Set(),
+  installedAddons: none,
+  refetch: nothing,
+};
 let installLinks = 0;
+class SignInNeededError extends Error {}
+/** Why an addon cannot be removed. */
+let refusal = new Error("made up");
+let openTab: string | null = null;
+type Removes = { onUninstall: (addon: object) => Promise<void> };
+let list: Removes;
 const modules: Record<string, unknown> = {
   react: React,
   "react-dom": ReactDOM,
@@ -41,7 +52,11 @@ const modules: Record<string, unknown> = {
   },
   "@/lib/addons-store/store": { useAddonsCatalog: () => catalog },
   "@/lib/addons-store/reorder": { loadDisplayOrder: () => none },
-  "@/lib/addon-store": { loadInstalled: () => none },
+  "@/lib/addon-store": {
+    loadInstalled: () => none,
+    SignInNeededError,
+    uninstallAddon: () => Promise.reject(refusal),
+  },
   "@/lib/deep-link": {
     consumePendingDeepLink: () => null,
     clearPendingDeepLink: nothing,
@@ -68,6 +83,9 @@ function screen(path: string) {
   new Function("require", "exports", outputText)((name: string) => modules[name] ?? idle, exports);
   return exports;
 }
+modules["./addons/installed-pane"] = { InstalledPane: (props: Removes) => ((list = props), null) };
+modules["./addons/addons-types"] = { consumeAddonsTab: () => openTab };
+modules["./addons/toaster"] = screen("views/addons/toaster.tsx");
 modules["./sync-nudge"] = screen("views/addons/sync-nudge.tsx");
 modules["./addons/discover-pane"] = screen("views/addons/discover-pane.tsx");
 const { AddonsView } = screen("views/addons.tsx");
@@ -83,6 +101,7 @@ afterEach(async () => {
   await React.act(async () => root?.unmount());
   root = undefined;
   authKey = null;
+  openTab = null;
   localStorage.clear();
 });
 
@@ -124,4 +143,18 @@ test("a page that is gone before it could ask for install links does not ask any
   await React.act(async () => root!.unmount());
   root = undefined;
   assert.equal(installLinks, 0);
+});
+
+test("the page says that an addon needs a new sign-in before it can be removed", async () => {
+  openTab = "installed";
+  await show(true);
+  const removes = () =>
+    React.act(() => list.onUninstall({ manifest: { id: "one" }, transportUrl: "" }));
+  const said = () => document.querySelector("#app")!.textContent ?? "";
+  await removes();
+  assert.match(said(), /Couldn't remove\. Try again\./);
+  refusal = new SignInNeededError("Sign in again.");
+  await removes();
+  assert.match(said(), /Sign in again\./);
+  assert.doesNotMatch(said(), /Couldn't remove/);
 });

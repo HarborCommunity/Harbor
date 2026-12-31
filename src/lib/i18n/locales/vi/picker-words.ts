@@ -14,11 +14,19 @@ const pickerWords: Record<string, string> = {
   "Harbor found sources for {title}, but none that it starts without asking. You can pick one yourself.":
     "Harbor đã tìm thấy nguồn cho {title}, nhưng không có nguồn nào được phát mà không hỏi. Bạn có thể tự chọn một nguồn.",
   "No addon has a source for {title}.": "Không tiện ích bổ sung nào có nguồn cho {title}.",
+  "The filters dropped everything": "Bộ lọc đã loại bỏ tất cả",
   "Often it is one of these:": "Thường là do một trong những lý do sau:",
-  "A debrid key (TorBox, Real-Debrid and others) is missing or has expired.":
-    "Khóa debrid (TorBox, Real-Debrid và các dịch vụ khác) bị thiếu hoặc đã hết hạn.",
-  "No stream addon is installed (Torrentio, Comet, MediaFusion).":
-    "Chưa cài tiện ích bổ sung nguồn phát nào (Torrentio, Comet, MediaFusion).",
+  "No debrid key is set up.": "Chưa thiết lập khóa debrid nào.",
+  "Your debrid subscription may have expired.": "Gói đăng ký debrid của bạn có thể đã hết hạn.",
+  "Harbor needs at least one streaming source before it can play {title}.":
+    "Harbor cần ít nhất một nguồn phát trực tuyến để phát {title}.",
+  "Your Nuvio sign-in has expired. Its addons stay in use on this device until you sign out.":
+    "Phiên đăng nhập Nuvio của bạn đã hết hạn. Các tiện ích bổ sung của tài khoản vẫn được dùng trên thiết bị này cho đến khi bạn đăng xuất.",
+  "Your Nuvio sign-in has expired. Sign in again in Settings.":
+    "Phiên đăng nhập Nuvio của bạn đã hết hạn. Hãy đăng nhập lại trong Cài đặt.",
+  "No stream addon is installed.": "Chưa cài tiện ích bổ sung nguồn phát nào.",
+  "No addon in use can find sources for this title.":
+    "Không tiện ích bổ sung nào đang dùng có thể tìm nguồn cho nội dung này.",
   "The title is too new, and no source has it yet.": "Nội dung này quá mới và chưa nguồn nào có.",
   "Open the source list": "Mở danh sách nguồn",
   "Searching streams": "Đang tìm nguồn phát",
@@ -45,8 +53,8 @@ const pickerWords: Record<string, string> = {
   "The resolution is what the addon says it is, and some addons are wrong. 1080p or 4K on a film that is still in cinemas is often a recording from the cinema. Harbor ranks clear mismatches lower. If the first source looks odd, pick another one from the list.":
     "Độ phân giải là do tiện ích bổ sung cho biết, và một số tiện ích ghi sai. 1080p hoặc 4K của một phim còn đang chiếu rạp thường là bản quay trong rạp. Harbor xếp những nguồn sai rõ ràng xuống thấp hơn. Nếu nguồn đầu tiên trông lạ, hãy chọn nguồn khác trong danh sách.",
   "{name} could not be reached": "Không thể kết nối tới {name}",
-  "So Harbor cannot tell whether this title has sources. Try again in a moment.":
-    "Vì vậy Harbor không biết nội dung này có nguồn hay không. Hãy thử lại sau giây lát.",
+  "Harbor cannot tell whether this title has sources. Try again in a moment.":
+    "Harbor không biết nội dung này có nguồn hay không. Hãy thử lại sau giây lát.",
   "Still waiting for {names}": "Vẫn đang chờ {names}",
   "wrong title": "sai nội dung",
   "Cam Recording": "Bản quay trong rạp",

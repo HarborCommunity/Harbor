@@ -14,11 +14,20 @@ const pickerWords: Record<string, string> = {
   "Harbor found sources for {title}, but none that it starts without asking. You can pick one yourself.":
     "Harbor a trouvé des sources pour {title}, mais aucune qu'il lance sans demander. Vous pouvez en choisir une vous-même.",
   "No addon has a source for {title}.": "Aucune extension n'a de source pour {title}.",
+  "The filters dropped everything": "Les filtres ont tout exclu",
   "Often it is one of these:": "C'est souvent l'une de ces raisons :",
-  "A debrid key (TorBox, Real-Debrid and others) is missing or has expired.":
-    "Une clé de débridage (TorBox, Real-Debrid et autres) manque ou a expiré.",
-  "No stream addon is installed (Torrentio, Comet, MediaFusion).":
-    "Aucune extension de streaming n'est installée (Torrentio, Comet, MediaFusion).",
+  "No debrid key is set up.": "Aucune clé de débridage n’est configurée.",
+  "Your debrid subscription may have expired.":
+    "Votre abonnement au service de débridage a peut-être expiré.",
+  "Harbor needs at least one streaming source before it can play {title}.":
+    "Harbor a besoin d’au moins une source de streaming avant de pouvoir lire {title}.",
+  "Your Nuvio sign-in has expired. Its addons stay in use on this device until you sign out.":
+    "Votre connexion à Nuvio a expiré. Ses extensions restent utilisées sur cet appareil jusqu'à ce que vous vous déconnectiez.",
+  "Your Nuvio sign-in has expired. Sign in again in Settings.":
+    "Votre connexion à Nuvio a expiré. Reconnectez-vous dans les Paramètres.",
+  "No stream addon is installed.": "Aucune extension de streaming n'est installée.",
+  "No addon in use can find sources for this title.":
+    "Aucune extension active ne peut trouver de sources pour ce titre.",
   "The title is too new, and no source has it yet.":
     "Le titre est trop récent, et aucune source ne l'a encore.",
   "Open the source list": "Ouvrir la liste des sources",
@@ -47,8 +56,8 @@ const pickerWords: Record<string, string> = {
   "The resolution is what the addon says it is, and some addons are wrong. 1080p or 4K on a film that is still in cinemas is often a recording from the cinema. Harbor ranks clear mismatches lower. If the first source looks odd, pick another one from the list.":
     "La résolution est celle qu'annonce l'extension, et certaines se trompent. Du 1080p ou de la 4K pour un film encore au cinéma est souvent un enregistrement fait en salle. Harbor classe plus bas les écarts évidents. Si la première source paraît étrange, choisissez-en une autre dans la liste.",
   "{name} could not be reached": "{name} n'a pas pu être joint",
-  "So Harbor cannot tell whether this title has sources. Try again in a moment.":
-    "Harbor ne peut donc pas savoir si ce titre a des sources. Réessayez dans un instant.",
+  "Harbor cannot tell whether this title has sources. Try again in a moment.":
+    "Harbor ne peut pas savoir si ce titre a des sources. Réessayez dans un instant.",
   "Still waiting for {names}": "Encore en attente de {names}",
   "wrong title": "mauvais titre",
   "Cam Recording": "Enregistrement en salle",

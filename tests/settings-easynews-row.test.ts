@@ -2,13 +2,15 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { act, createElement, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { hiccups, signedIn, url } from "./helpers/addon-accounts";
+import { hiccups, inNuvio, signedIn, url } from "./helpers/addon-accounts";
 import { evaluateModule, quietImports } from "./helpers/module-dom";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const store = await import("../src/lib/addon-store.ts");
 
-const { ManualAddonCard } = evaluateModule(
+const { loadNuvioState, saveNuvioState } = await import("../src/lib/nuvio/nuvio-client.ts");
+
+const { ManualAddonCard, RecommendedAddonCard } = evaluateModule(
   "src/views/settings/streaming-panel.tsx",
   quietImports({
     "@/lib/addon-store": store,
@@ -26,17 +28,15 @@ const { ManualAddonCard } = evaluateModule(
 );
 
 /** Settings with the row of an add-on whose maker configures it at `easynews.example`. */
-async function openSettings() {
+async function openSettings(
+  row = createElement(ManualAddonCard, {
+    title: "Easynews+",
+    blurb: "",
+    configureUrl: "https://easynews.example/configure",
+  }),
+) {
   const root = createRoot(document.getElementById("root")!);
-  await act(async () =>
-    root.render(
-      createElement(ManualAddonCard, {
-        title: "Easynews+",
-        blurb: "",
-        configureUrl: "https://easynews.example/configure",
-      }),
-    ),
-  );
+  await act(async () => root.render(row));
   const buttons = () => [...document.querySelectorAll("button")].map((b) => b.textContent);
   return {
     buttons,
@@ -62,4 +62,20 @@ test("the row of an add-on knows it again and takes it out of the account", asyn
   assert.equal(settings.alert(), undefined);
   assert.deepEqual(account.ids(), ["a", "another"]);
   await settings.close();
+});
+
+test("a row says that Nuvio wants a new sign-in before its add-on can be removed", async () => {
+  const easynews = "https://easynews.example/my-login/manifest.json";
+  inNuvio(["easynews"], ["easynews"]);
+  await store.installFromUrl(easynews);
+  await store.installFromUrl(url("comet"));
+  saveNuvioState({ ...loadNuvioState(), session: null });
+  const comet = { id: "comet", title: "Comet", blurb: "", urlBuilder: () => "", settings: {} };
+  for (const row of [undefined, createElement(RecommendedAddonCard, comet)]) {
+    const settings = await openSettings(row);
+    await settings.press("Remove");
+    assert.match(settings.alert() ?? "", /^Your Nuvio sign-in has expired\./);
+    assert.ok(settings.buttons().includes("Remove"));
+    await settings.close();
+  }
 });

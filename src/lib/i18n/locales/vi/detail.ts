@@ -32,7 +32,6 @@ const detail: Record<string, string> = {
   "Previous Episode": "Tập trước",
   "No episodes available for this season.": "Không có tập nào cho mùa này.",
   "No episodes found for this season.": "Không tìm thấy tập nào cho mùa này.",
-  "No sources found for this episode.": "Không tìm thấy nguồn cho tập này.",
   "Episode Not Found": "Không tìm thấy tập",
   "Episode information is not available": "Không có thông tin về tập này.",
   "Unable to connect": "Không thể kết nối",

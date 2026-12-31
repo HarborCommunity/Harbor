@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import test, { beforeEach } from "node:test";
 
 const order = await import("../src/lib/addons-store/reorder.ts");
+const { moveDeviceAddonsToAccount } = await import("../src/lib/addons-store/move-to-account.ts");
 const books = await import("../src/lib/ebook/tracking.ts");
 const anilist = await import("../src/lib/anilist/session.ts");
 
@@ -33,6 +34,29 @@ test("the copies of an add-on order stay with the Stremio account they are of", 
     [["private"]],
     "and those of others do not push them out",
   );
+});
+
+test("no copy of an add-on order is made once its account was left", async (t) => {
+  const list = [addon("one"), addon("two")];
+  const changes = {
+    "a new order": () => order.saveCollectionOrder("key", list, [...list].reverse(), false),
+    "add-ons moved to the account": () => moveDeviceAddonsToAccount("key", [addon("three")]),
+  };
+  for (const [what, change] of Object.entries(changes))
+    for (const leaves of [false, true]) {
+      localStorage.clear();
+      localStorage.setItem("harbor.auth.anna", JSON.stringify({ user: { _id: "stremio-anna" } }));
+      open("anna");
+      const asked = t.mock.method(globalThis, "fetch", async (input: string) => {
+        if (!String(input).includes("strem.io")) return new Response("", { status: 503 });
+        if (leaves) localStorage.removeItem("harbor.auth.anna");
+        return Response.json({ result: { addons: list, success: true } });
+      });
+      await change();
+      asked.mock.restore();
+      const copies = JSON.parse(localStorage.getItem("harbor.addonOrderBackups") ?? "[]");
+      assert.equal(copies.length, leaves ? 0 : 1, `${what}, left meanwhile: ${leaves}`);
+    }
 });
 
 test("a book marked while nobody could be asked goes to nobody else's AniList", async (t) => {

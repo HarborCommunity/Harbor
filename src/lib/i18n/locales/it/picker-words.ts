@@ -14,11 +14,20 @@ const pickerWords: Record<string, string> = {
   "Harbor found sources for {title}, but none that it starts without asking. You can pick one yourself.":
     "Harbor ha trovato fonti per {title}, ma nessuna che avvii senza chiedere. Puoi sceglierne una tu.",
   "No addon has a source for {title}.": "Nessun Add-on ha una fonte per {title}.",
+  "The filters dropped everything": "I filtri hanno escluso tutto",
   "Often it is one of these:": "Spesso è uno di questi motivi:",
-  "A debrid key (TorBox, Real-Debrid and others) is missing or has expired.":
-    "Una chiave debrid (TorBox, Real-Debrid e altri) manca o è scaduta.",
-  "No stream addon is installed (Torrentio, Comet, MediaFusion).":
-    "Non è installato alcun Add-on di streaming (Torrentio, Comet, MediaFusion).",
+  "No debrid key is set up.": "Nessuna chiave debrid è configurata.",
+  "Your debrid subscription may have expired.":
+    "Il tuo abbonamento debrid potrebbe essere scaduto.",
+  "Harbor needs at least one streaming source before it can play {title}.":
+    "Harbor richiede almeno una sorgente streaming prima di poter riprodurre {title}.",
+  "Your Nuvio sign-in has expired. Its addons stay in use on this device until you sign out.":
+    "L'accesso a Nuvio è scaduto. I suoi Add-on restano in uso su questo dispositivo finché non esci.",
+  "Your Nuvio sign-in has expired. Sign in again in Settings.":
+    "L'accesso a Nuvio è scaduto. Accedi di nuovo nelle Impostazioni.",
+  "No stream addon is installed.": "Non è installato alcun Add-on di streaming.",
+  "No addon in use can find sources for this title.":
+    "Nessun Add-on in uso può trovare fonti per questo titolo.",
   "The title is too new, and no source has it yet.":
     "Il titolo è troppo recente e nessuna fonte lo ha ancora.",
   "Open the source list": "Apri l'elenco delle fonti",
@@ -47,8 +56,8 @@ const pickerWords: Record<string, string> = {
   "The resolution is what the addon says it is, and some addons are wrong. 1080p or 4K on a film that is still in cinemas is often a recording from the cinema. Harbor ranks clear mismatches lower. If the first source looks odd, pick another one from the list.":
     "La risoluzione è quella dichiarata dall'Add-on, e alcuni sbagliano. 1080p o 4K per un film ancora al cinema è spesso una registrazione fatta in sala. Harbor mette più in basso quelle chiaramente sbagliate. Se la prima fonte sembra strana, scegline un'altra dall'elenco.",
   "{name} could not be reached": "Impossibile raggiungere {name}",
-  "So Harbor cannot tell whether this title has sources. Try again in a moment.":
-    "Harbor quindi non può sapere se questo titolo ha fonti. Riprova tra un momento.",
+  "Harbor cannot tell whether this title has sources. Try again in a moment.":
+    "Harbor non può sapere se questo titolo ha fonti. Riprova tra un momento.",
   "Still waiting for {names}": "Ancora in attesa di {names}",
   "wrong title": "titolo sbagliato",
   "Cam Recording": "Registrazione in sala",

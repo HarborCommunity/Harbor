@@ -33,7 +33,7 @@ import { useAccountMenu } from "@/chrome/account-menu/use-account-menu";
 import { getUnreadCount, subscribeUnread } from "@/lib/social/unread-bridge";
 import { HarborAccountDialog } from "@/views/account/harbor-account-dialog";
 import { ParentalPinModal } from "@/components/parental-pin-modal";
-import { loadNuvioState } from "@/lib/nuvio/nuvio-client";
+import { loadNuvioState, nuvioSignInRanOut } from "@/lib/nuvio/nuvio-client";
 import { signOutNuvio } from "@/lib/nuvio/nuvio-auth";
 import { resolveNuvioAvatar } from "@/lib/nuvio/nuvio-profiles";
 import { isStremioActivePrimary } from "@/lib/active-profile-id";
@@ -909,7 +909,7 @@ function MidnightAccountPanel({
           )}
 
           {/* 6. Sign Out / Sign In */}
-          {canSignOutRoot && isNuvio && nuvioState.session && (
+          {canSignOutRoot && isNuvio && (nuvioState.session || nuvioSignInRanOut()) && (
             <button
               type="button"
               tabIndex={0}

@@ -411,7 +411,6 @@ const miscC: Record<string, string> = {
   "Stremio library signed in": "Stremio kütüphanesinde oturum açıldı",
   "Stremio link": "Stremio bağlantısı",
   Stretch: "Esnet",
-  "Strict filters dropped everything": "Katı filtreler tüm sonuçları eledi",
   Strikethrough: "Üstü çizili",
   "Strips the source list back to name and size.":
     "Kaynak listesini yalnızca ad ve boyut bilgisine indirger.",
@@ -875,8 +874,10 @@ const miscC: Record<string, string> = {
   "True stories": "Gerçek hikâyeler",
   "TrueHD audio unsupported": "TrueHD ses biçimi desteklenmiyor",
   "Try a genre": "Bir tür deneyin",
-  "Try signing in to Stremio so Harbor can use your addon collection. Older or foreign titles often need Torrentio + a debrid addon to find anything.":
-    "Harbor'ın eklenti koleksiyonunuzu kullanabilmesi için Stremio'da oturum açmayı deneyin. Eski veya yabancı içeriklerde sonuç bulmak için genellikle Torrentio ve bir debrid eklentisi gerekir.",
+  "Older or foreign titles often need another stream addon to find anything.":
+    "Eski veya yabancı içeriklerde sonuç bulmak için genellikle başka bir yayın eklentisi gerekir.",
+  "{size} · {n} seeders · Addon": "{size} · {n} kaynak paylaşan · Eklenti",
+  "Sample addon 4K": "Örnek eklenti 4K",
   Tubi: "Tubi",
   Tue: "Sal",
   "Tune picks": "Önerileri ayarla",
@@ -1059,7 +1060,6 @@ const miscC: Record<string, string> = {
   "Watchlist ({n})": "İzleme Listesi ({n})",
   "Watchlist badge": "İzleme listesi rozeti",
   "Ways to add an eBook source": "eKitap kaynağı ekleme yöntemleri",
-  "We could not find a working stream": "Çalışan bir yayın bulamadık",
   "We need to check your age before you sail ahead. Three quick questions a working adult would know in their sleep. Get them all right and the adult shelf opens.":
     "Devam etmeden önce yaşınızı doğrulamamız gerekiyor. Çalışan her yetişkinin uykusunda bile yanıtlayabileceği üç kısa soru var. Hepsini doğru yanıtladığınızda yetişkin rafı açılır.",
   "We opened {url} in your browser. Enter the code below.":
@@ -1647,16 +1647,6 @@ const miscC: Record<string, string> = {
   "{wins} major award wins, {noms} nominations": "{wins} büyük ödül, {noms} adaylık",
   "{wins} wins": "{wins} ödül",
   "{w} wins, {n} nominations": "{w} ödül, {n} adaylık",
-  "· A debrid key (TorBox, Real-Debrid, etc.) is missing or expired.":
-    "· Bir debrid anahtarı (TorBox, Real-Debrid vb.) eksik veya süresi dolmuş.",
-  "· Add a debrid key (TorBox, Real-Debrid, AllDebrid, Premiumize, Debrid-Link).":
-    "· Bir debrid anahtarı (TorBox, Real-Debrid, AllDebrid, Premiumize, Debrid-Link) ekleyin.",
-  "· Install a stream addon (Torrentio, Comet, MediaFusion).":
-    "· Bir yayın eklentisi (Torrentio, Comet, MediaFusion) yükleyin.",
-  "· No stream addon is installed yet (Torrentio, MediaFusion, Comet).":
-    "· Henüz bir yayın eklentisi (Torrentio, MediaFusion, Comet) yüklenmemiş.",
-  "· This title is too new and no source has it cached yet.":
-    "· Bu içerik çok yeni ve henüz hiçbir kaynakta önbelleğe alınmamış.",
   "· currently hidden": "· şu anda gizli",
   "× breadth/recency {mod} = {score}": "× kapsam/güncellik {mod} = {score}",
   "التنس (ATP)": "Tenis (ATP)",

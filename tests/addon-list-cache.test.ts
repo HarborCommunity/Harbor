@@ -511,3 +511,21 @@ test("settings flags follow every change to the stored settings", () => {
   assert.equal(policy.readSettingsMirror(), null);
   store.delete("harbor.settings");
 });
+
+test("signing out lets go of the list, also of one still on its way", async () => {
+  addons.invalidateUserAddons();
+  const api = mockStremioApi();
+  const signsOut = () => events.dispatchEvent(new Event("harbor:stremio-account-changed"));
+  try {
+    await addons.cachedUserAddons("key");
+    signsOut();
+    const late = addons.cachedUserAddons("key");
+    assert.equal(reads(api.calls), 2);
+    signsOut();
+    await late;
+    await addons.cachedUserAddons("key");
+    assert.equal(reads(api.calls), 3);
+  } finally {
+    api.restore();
+  }
+});

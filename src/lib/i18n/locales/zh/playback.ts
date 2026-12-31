@@ -527,30 +527,23 @@ const playback: Record<string, string> = {
     "在设置中添加 TMDB 密钥，即可在此查看演员阵容、相关影片和预告片。",
   "Last source wasn't actually cached on your debrid yet. Pick another from the list.":
     "上一个来源尚未缓存在你的 Debrid 服务中。请从列表中另选一个。",
-  "No playable streams turned up, and no debrid is configured. Real-Debrid, TorBox, AllDebrid, Premiumize, or Debrid-Link will unlock raw torrent results. Some addons bake debrid in (Sootio, Comet/ElfHosted, MediaFusion/ElfHosted) and play without your own keys.":
-    "未找到可播放的视频流，且尚未配置 Debrid。Real-Debrid、TorBox、AllDebrid、Premiumize 或 Debrid-Link 可解锁原始种子结果。部分插件已内置 Debrid（Sootio、Comet/ElfHosted、MediaFusion/ElfHosted），无需你自己的密钥即可播放。",
+  "No playable streams turned up and no debrid is configured. Real-Debrid, TorBox, AllDebrid, Premiumize or Debrid-Link will unlock raw torrent results. Some addons bake debrid in and play without your own keys.":
+    "未找到可播放的视频流，且尚未配置 Debrid。Real-Debrid、TorBox、AllDebrid、Premiumize 或 Debrid-Link 可解锁原始种子结果。部分插件已内置 Debrid，无需你自己的密钥即可播放。",
   "Set up a debrid": "配置 Debrid",
   "No source returned a stream": "没有任何来源返回视频流",
-  "Try signing in to Stremio so Harbor can use your addon collection. Older or foreign titles often need Torrentio + a debrid addon to find anything.":
-    "请尝试登录 Stremio，以便 Harbor 使用你的插件集合。较老或外语条目通常需要 Torrentio 搭配 Debrid 插件才能找到资源。",
-  "We could not find a working stream": "无法找到可用的视频流",
-  "· A debrid key (TorBox, Real-Debrid, etc.) is missing or expired.":
-    "· Debrid 密钥（TorBox、Real-Debrid 等）缺失或已过期。",
-  "· No stream addon is installed yet (Torrentio, MediaFusion, Comet).":
-    "· 尚未安装视频流插件（Torrentio、MediaFusion、Comet）。",
+  "Older or foreign titles often need another stream addon to find anything.":
+    "较老或外语条目通常需要其他视频流插件才能找到资源。",
+  "{size} · {n} seeders · Addon": "{size} · {n} 个做种用户 · 插件",
+  "Sample addon 4K": "示例插件 4K",
   "Debrid is down": "Debrid 服务不可用",
-  "· Install a stream addon (Torrentio, Comet, MediaFusion).":
-    "· 安装视频流插件（Torrentio、Comet、MediaFusion）。",
-  "· Add a debrid key (TorBox, Real-Debrid, AllDebrid, Premiumize, Debrid-Link).":
-    "· 添加 Debrid 密钥（TorBox、Real-Debrid、AllDebrid、Premiumize、Debrid-Link）。",
   "No debrid configured": "未配置 Debrid",
   "uncached on debrid": "未缓存在 Debrid 中",
   "Play / Pause": "播放/暂停",
   "Switch stream / TV Guide": "切换流/电视指南",
   "Where your video comes from": "视频来源",
   "P2P sources, debrid-ready": "P2P 来源，支持 debrid",
-  "Head to Discover. Cinemeta and OpenSubtitles cover the basics; Torrentio + a debrid key cover almost everything else.":
-    "前往“发现”。Cinemeta 和 OpenSubtitles 可满足基本需求；Torrentio + debrid 密钥几乎可满足其他所有需求。",
+  "Head to Discover. Cinemeta and OpenSubtitles cover the basics; a stream addon + a debrid key cover almost everything else.":
+    "前往“发现”。Cinemeta 和 OpenSubtitles 可满足基本需求；视频流插件 + debrid 密钥几乎可满足其他所有需求。",
   "URLs can carry debrid keys or tokens; reveal when you need to copy":
     "URL 可能包含 debrid 密钥或令牌；需要复制时再显示",
   "Hidden by default. Manifest paths often carry API keys (debrid tokens, OMDB keys, etc.) you don't want over a shoulder.":
@@ -759,8 +752,6 @@ const playback: Record<string, string> = {
     "Harbor 至少需要一个流媒体源才能播放 {title}。请安装流媒体插件或在设置中添加 debrid 密钥。",
   "Harbor reads the speech in the audio, then slides the subtitle track until the two line up.":
     "Harbor 会识别音频中的语音，然后调整字幕轨，直到两者同步。",
-  "Harbor tried {n} sources for {title} and none of them played. Usually that means a debrid key has expired, no stream addon is installed yet, or nothing has this title cached.":
-    "Harbor 已为 {title} 尝试 {n} 个播放源，但均无法播放。通常是因为 debrid 密钥已过期、尚未安装流媒体插件，或没有任何服务缓存该片。",
   "Harbor's built-in HDR to SDR conversion is on. Turn it off in Video tuning to use this instead. Running both double-processes the picture.":
     "Harbor 的内置 HDR 转 SDR 转换已开启。请在视频调校中将其关闭后再使用此功能。同时运行会让画面被处理两次。",
   "High quality": "高画质",

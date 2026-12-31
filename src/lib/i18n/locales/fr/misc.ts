@@ -35,8 +35,8 @@ const misc: Record<string, string> = {
   Alignment: "Alignement",
   AMC: "AMC",
   "AniList Comments": "Commentaires AniList",
-  "Anime sources are usually richer through Torrentio's anime config or AIOStreams. Make sure one is installed in Stremio.":
-    "Les sources d’anime sont généralement plus nombreuses avec la configuration anime de Torrentio ou AIOStreams. Vérifiez que l’un des deux est installé dans Stremio.",
+  "Anime sources are usually richer through a stream addon with an anime config. Make sure one is installed.":
+    "Les sources d’anime sont généralement plus nombreuses avec une extension de streaming dotée d’une configuration anime. Vérifiez qu’une telle extension est installée.",
   "Anyone with the link can open this collection once your Harbor server is live.":
     "Toute personne disposant du lien pourra ouvrir cette collection dès que votre serveur Harbor sera en ligne.",
   "Anything you install in Harbor pushes back to your Stremio account so it shows up on mobile too. Sign in via the avatar in the bottom-left of the sidebar.":
@@ -207,8 +207,8 @@ const misc: Record<string, string> = {
     "Harbor n’a pas trouvé d’identifiant exploitable pour ce titre. Ajoutez une clé TMDB dans les paramètres de la bibliothèque ou connectez-vous à Stremio pour étendre la couverture.",
   "Harbor pulls the most popular titles each service has right now. Toggle off anything you don't subscribe to.":
     "Harbor récupère les titres actuellement les plus populaires de chaque service. Désactivez ceux auxquels vous n’êtes pas abonné.",
-  "Head to Discover. Cinemeta and OpenSubtitles cover the basics; Torrentio + a debrid key cover almost everything else.":
-    "Rendez-vous dans Découvrir. Cinemeta et OpenSubtitles couvrent l’essentiel ; Torrentio avec une clé de débridage couvre presque tout le reste.",
+  "Head to Discover. Cinemeta and OpenSubtitles cover the basics; a stream addon + a debrid key cover almost everything else.":
+    "Rendez-vous dans Découvrir. Cinemeta et OpenSubtitles couvrent l’essentiel ; une extension de streaming avec une clé de débridage couvre presque tout le reste.",
   Hebrew: "Hébreu",
   "Hero, Top 10, Trending, In Theaters, per-service rails. Your addons append underneath.":
     "Bandeau principal, Top 10, Tendances, Au cinéma et rangées par service. Vos extensions sont ajoutés en dessous.",
@@ -299,8 +299,8 @@ const misc: Record<string, string> = {
   "No debrid configured": "Aucun service de débridage configuré",
   "No installed addon matches that.": "Aucune extension installée ne correspond à cette recherche.",
   "No matches.": "Aucun résultat.",
-  "No playable streams turned up, and no debrid is configured. Real-Debrid, TorBox, AllDebrid, Premiumize, or Debrid-Link will unlock raw torrent results. Some addons bake debrid in (Sootio, Comet/ElfHosted, MediaFusion/ElfHosted) and play without your own keys.":
-    "Aucun flux lisible n’a été trouvé et aucun service de débridage n’est configuré. Real-Debrid, TorBox, AllDebrid, Premiumize ou Debrid-Link permettront d’accéder aux résultats torrent bruts. Certains extensions intègrent le débridage (Sootio, Comet/ElfHosted, MediaFusion/ElfHosted) et fonctionnent sans vos propres clés.",
+  "No playable streams turned up and no debrid is configured. Real-Debrid, TorBox, AllDebrid, Premiumize or Debrid-Link will unlock raw torrent results. Some addons bake debrid in and play without your own keys.":
+    "Aucun flux lisible n’a été trouvé et aucun service de débridage n’est configuré. Real-Debrid, TorBox, AllDebrid, Premiumize ou Debrid-Link permettront d’accéder aux résultats torrent bruts. Certaines extensions intègrent le débridage et fonctionnent sans vos propres clés.",
   "No program info": "Aucune information sur le programme",
   "No source returned a stream": "Aucune source n’a renvoyé de flux",
   "No streaming sources yet": "Aucune source de streaming pour le moment",
@@ -315,8 +315,8 @@ const misc: Record<string, string> = {
   Official: "Officiel",
   Oldest: "Les plus anciens",
   "On Stremio-Addons": "Sur Stremio-Addons",
-  "On the web, Harbor can only reach addons that allow browser access (Torrentio, TorBox, Cinemeta). For unreleased titles, no source typically exists yet.":
-    "Sur le Web, Harbor ne peut accéder qu’aux extensions qui autorisent l’accès depuis un navigateur (Torrentio, TorBox, Cinemeta). Pour les titres qui ne sont pas encore sortis, il n’existe généralement aucune source.",
+  "On the web, Harbor can only reach addons that allow browser access. For unreleased titles, no source typically exists yet.":
+    "Sur le Web, Harbor ne peut accéder qu’aux extensions qui autorisent l’accès depuis un navigateur. Pour les titres qui ne sont pas encore sortis, il n’existe généralement aucune source.",
   "Only 1 source after filtering": "Une seule source après filtrage",
   "Only 2 sources after filtering": "Seulement 2 sources après filtrage",
   Opacity: "Opacité",
@@ -466,7 +466,6 @@ const misc: Record<string, string> = {
   Stremio: "Stremio",
   "Stremio link": "Lien Stremio",
   "stremio:// link": "lien stremio://",
-  "Strict filters dropped everything": "Les filtres stricts ont tout exclu",
   Subtitles: "Sous-titres",
   Sundown: "Coucher du soleil",
   "Swapping configuration": "Changement de configuration",
@@ -540,8 +539,10 @@ const misc: Record<string, string> = {
   "Trending, in theaters, what's on every streamer.":
     "Les tendances, les sorties au cinéma et les programmes de chaque plateforme.",
   Troubleshooting: "Dépannage",
-  "Try signing in to Stremio so Harbor can use your addon collection. Older or foreign titles often need Torrentio + a debrid addon to find anything.":
-    "Essayez de vous connecter à Stremio pour que Harbor puisse utiliser votre collection d’extensions. Pour les titres anciens ou étrangers, Torrentio et une extension de débridage sont souvent nécessaires pour trouver des sources.",
+  "Older or foreign titles often need another stream addon to find anything.":
+    "Pour les titres anciens ou étrangers, une autre extension de streaming est souvent nécessaire pour trouver des sources.",
+  "{size} · {n} seeders · Addon": "{size} · {n} sources · Extension",
+  "Sample addon 4K": "Extension d’exemple 4K",
   "Tune picks": "Personnaliser les sélections",
   "Tune your picks": "Personnalisez vos sélections",
   "Tune your Top Picks": "Personnalisez vos meilleures sélections",
@@ -588,7 +589,6 @@ const misc: Record<string, string> = {
   War: "Guerre",
   "Watch Time": "Durée de visionnage",
   "Watched on Trakt": "Vu sur Trakt",
-  "We could not find a working stream": "Nous n’avons trouvé aucun flux fonctionnel",
   "We need to check your age before you sail ahead. Three quick questions a working adult would know in their sleep. Get them all right and the adult shelf opens.":
     "Nous devons vérifier votre âge avant de poursuivre la traversée. Trois petites questions auxquelles tout adulte qui travaille saurait répondre les yeux fermés. Répondez correctement aux trois pour accéder au rayon adulte.",
   "Welcome aboard": "Bienvenue à bord",
@@ -616,17 +616,7 @@ const misc: Record<string, string> = {
   "{count} picks ready": "{count} choix prêts",
   "{name}'s {sub}": "{sub} de {name}",
   "{subtitle} · ranked by current popularity": "{subtitle} · classé selon la popularité actuelle",
-  "· A debrid key (TorBox, Real-Debrid, etc.) is missing or expired.":
-    "· Une clé de débridage (TorBox, Real-Debrid, etc.) est manquante ou a expiré.",
-  "· Add a debrid key (TorBox, Real-Debrid, AllDebrid, Premiumize, Debrid-Link).":
-    "· Ajoutez une clé de débridage (TorBox, Real-Debrid, AllDebrid, Premiumize, Debrid-Link).",
   "· currently hidden": "· actuellement masqué",
-  "· Install a stream addon (Torrentio, Comet, MediaFusion).":
-    "· Installez une extension de streaming (Torrentio, Comet, MediaFusion).",
-  "· No stream addon is installed yet (Torrentio, MediaFusion, Comet).":
-    "· Aucune extension de streaming n’est encore installée (Torrentio, MediaFusion, Comet).",
-  "· This title is too new and no source has it cached yet.":
-    "· Ce titre est trop récent et aucune source ne l’a encore mis en cache.",
 };
 
 export default misc;

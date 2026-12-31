@@ -23,7 +23,6 @@ const catalog10: Record<string, string> = {
   "Stretch the featured hero edge to edge and taller, across every layout.":
     "모든 레이아웃에서 추천 히어로를 화면 양쪽 끝까지 넓히고 더 높게 표시합니다.",
   Strict: "엄격",
-  "Strict filters dropped everything": "엄격한 필터로 모든 결과가 제외됨",
   Strikeouts: "삼진",
   Strikethrough: "취소선",
   "Strips the source list back to name and size.":

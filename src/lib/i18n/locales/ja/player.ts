@@ -183,7 +183,6 @@ const player: Record<string, string> = {
   "No favorites yet. Star a channel to pin it here.":
     "お気に入りはまだありません。チャンネルにスターを付けると、ここに固定できます。",
   "No program info available": "番組情報はありません",
-  "No sources found for this episode.": "このエピソードの配信元が見つかりません。",
   "No subtitles found yet. Try the search at the bottom.":
     "字幕はまだ見つかっていません。下の検索をお試しください。",
   "No tracks match these filters. Try toggling HI/SDH or Forced.":

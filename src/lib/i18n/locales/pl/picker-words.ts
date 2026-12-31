@@ -14,11 +14,19 @@ const pickerWords: Record<string, string> = {
   "Harbor found sources for {title}, but none that it starts without asking. You can pick one yourself.":
     "Harbor znalazł źródła dla {title}, ale żadnego nie uruchamia bez pytania. Możesz wybrać je samodzielnie.",
   "No addon has a source for {title}.": "Żaden dodatek nie ma źródła dla {title}.",
+  "The filters dropped everything": "Filtry odrzuciły wszystkie wyniki",
   "Often it is one of these:": "Często powodem jest jedna z tych rzeczy:",
-  "A debrid key (TorBox, Real-Debrid and others) is missing or has expired.":
-    "Brakuje klucza debrid (TorBox, Real-Debrid i inne) albo klucz wygasł.",
-  "No stream addon is installed (Torrentio, Comet, MediaFusion).":
-    "Nie zainstalowano dodatku do strumieniowania (Torrentio, Comet, MediaFusion).",
+  "No debrid key is set up.": "Nie ustawiono żadnego klucza debrid.",
+  "Your debrid subscription may have expired.": "Twoja subskrypcja usługi debrid mogła wygasnąć.",
+  "Harbor needs at least one streaming source before it can play {title}.":
+    "Harbor potrzebuje co najmniej jednego źródła strumieniowego, aby odtworzyć {title}.",
+  "Your Nuvio sign-in has expired. Its addons stay in use on this device until you sign out.":
+    "Twoje logowanie do Nuvio wygasło. Jego dodatki pozostają w użyciu na tym urządzeniu, dopóki się nie wylogujesz.",
+  "Your Nuvio sign-in has expired. Sign in again in Settings.":
+    "Twoje logowanie do Nuvio wygasło. Zaloguj się ponownie w Ustawieniach.",
+  "No stream addon is installed.": "Nie zainstalowano dodatku do strumieniowania.",
+  "No addon in use can find sources for this title.":
+    "Żaden używany dodatek nie może znaleźć źródeł dla tego tytułu.",
   "The title is too new, and no source has it yet.":
     "Tytuł jest zbyt nowy i żadne źródło jeszcze go nie ma.",
   "Open the source list": "Otwórz listę źródeł",
@@ -47,8 +55,8 @@ const pickerWords: Record<string, string> = {
   "The resolution is what the addon says it is, and some addons are wrong. 1080p or 4K on a film that is still in cinemas is often a recording from the cinema. Harbor ranks clear mismatches lower. If the first source looks odd, pick another one from the list.":
     "Rozdzielczość jest taka, jaką podaje dodatek, a niektóre dodatki się mylą. 1080p lub 4K przy filmie, który jest jeszcze w kinach, to często nagranie z kina. Harbor umieszcza wyraźne niezgodności niżej. Jeśli pierwsze źródło wygląda dziwnie, wybierz z listy inne.",
   "{name} could not be reached": "Nie udało się połączyć z {name}",
-  "So Harbor cannot tell whether this title has sources. Try again in a moment.":
-    "Harbor nie wie więc, czy ten tytuł ma źródła. Spróbuj ponownie za chwilę.",
+  "Harbor cannot tell whether this title has sources. Try again in a moment.":
+    "Harbor nie wie, czy ten tytuł ma źródła. Spróbuj ponownie za chwilę.",
   "Still waiting for {names}": "Wciąż czekamy na {names}",
   "wrong title": "niewłaściwy tytuł",
   "Cam Recording": "Nagranie z kina",

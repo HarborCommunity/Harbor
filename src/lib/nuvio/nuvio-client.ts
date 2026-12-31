@@ -4,10 +4,9 @@
  */
 
 import { safeFetch as fetch } from "@/lib/safe-fetch";
-export {
-  isNuvioProviderActive,
-  nuvioAccountId as getNuvioAccountId,
-} from "@/lib/active-profile-id";
+import { nuvioAccountId as getNuvioAccountId } from "@/lib/active-profile-id";
+export { isNuvioProviderActive } from "@/lib/active-profile-id";
+export { getNuvioAccountId };
 import type { NuvioAccountState, NuvioSession } from "./nuvio-types";
 
 export const NUVIO_DEFAULT_API = "https://api.nuvio.tv";
@@ -133,6 +132,11 @@ export function isNuvioSignedIn(): boolean {
     typeof state.session.access_token === "string" &&
     state.session.access_token.length > 0
   );
+}
+
+/** Whether there is an account that nobody is signed in to any more. Signing out leaves none. */
+export function nuvioSignInRanOut(): boolean {
+  return !isNuvioSignedIn() && getNuvioAccountId() !== null;
 }
 
 /**

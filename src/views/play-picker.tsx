@@ -66,6 +66,7 @@ import { AutoPlayTransition } from "./play-picker/auto-play-transition";
 import { BackdropLayer } from "./play-picker/backdrop-layer";
 import { CinematicLoader } from "./play-picker/cinematic-loader";
 import { DebridDownModal } from "./play-picker/debrid-down-modal";
+import { searchOutcome } from "./play-picker/exhausted-words";
 import { P2pConfirmModal } from "./play-picker/p2p-confirm-modal";
 import { CachedFilterPill, LanguageFilterPill } from "./play-picker/filter-pills";
 import { PickerEmptyLadder } from "./play-picker/picker-empty-ladder";
@@ -116,6 +117,7 @@ import { subscribeMediaServerConnections } from "@/lib/media-server/connections"
 import type { MediaServerConnection, PlayableCopy } from "@/lib/media-server/types";
 import { useAddons } from "./play-picker/use-addons";
 import { useAnimeAltTitles } from "./play-picker/use-anime-alt-titles";
+import { useBrowseAddons, useNuvioSignIn } from "./play-picker/use-browse-addons";
 import { useImdbId } from "./play-picker/use-imdb-id";
 import { usePipelineResult } from "./play-picker/use-pipeline-result";
 import { animeAbsoluteFromStreamIds } from "@/lib/streams/anime-identity";
@@ -190,6 +192,8 @@ export function PlayPicker({
   const isDownload = intent === "download";
   const isSeasonDownload = isDownload && (seasonEpisodes?.length ?? 0) > 0;
   const { goBack, openPlayer, openSettings, exitPickerToDetail } = useView();
+  const browseAddons = useBrowseAddons();
+  const signInToNuvio = useNuvioSignIn();
   const backToDetail = () => {
     if (playerActive) void exitWindowFullscreen();
     exitPickerToDetail(meta);
@@ -245,7 +249,9 @@ export function PlayPicker({
       : findLocalMovieVersions(tmdbId, imdbId);
   }, [meta.id, imdbId, episode]);
   const [downloadMatch, setDownloadMatch] = useState<DownloadItem | null>(null);
+  const [downloadChecked, setDownloadChecked] = useState(false);
   useEffect(() => {
+    setDownloadChecked(isDownload);
     if (isDownload) {
       setDownloadMatch(null);
       return;
@@ -255,7 +261,10 @@ export function PlayPicker({
       .then((item) => {
         if (!cancelled) setDownloadMatch(item);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setDownloadChecked(true);
+      });
     return () => {
       cancelled = true;
     };
@@ -315,7 +324,8 @@ export function PlayPicker({
   const homeServerHealthReady = homeServerRelevantConnections.every(
     (connection) => (homeServerHealth[connection.id] ?? "checking") !== "checking",
   );
-  const { addons } = useAddons(authKey, settings);
+  const known = useAddons(authKey, settings);
+  const { addons } = known;
   const [seasonLogo, setSeasonLogo] = useState<string | undefined>(() =>
     peekCachedLogo(settings.tmdbKey, meta, { preferOwn: true }),
   );
@@ -424,6 +434,7 @@ export function PlayPicker({
   // A refresh that a person asks for. The modern look knows a failed source again on newer objects.
   const askAgain = () => {
     if (modern) setFailedStreams(new Set());
+    if (known.unreadAddons) known.readAgain();
     refresh();
   };
 
@@ -1366,7 +1377,9 @@ export function PlayPicker({
     const t = window.setTimeout(() => setMaxWaitElapsed(true), 30_000);
     return () => window.clearTimeout(t);
   }, [streamIds]);
-  const addonsSettled = pipelineDone || maxWaitElapsed;
+  // A slow disk or home server may take a while to say whether the film is on it.
+  const ownCopiesKnown = (downloadChecked && homeServerState.loaded) || maxWaitElapsed;
+  const addonsSettled = (pipelineDone && ownCopiesKnown) || maxWaitElapsed;
   const silentAddons = useSilentAddons(addons, addonQuorum, pipelineStartedAt, pipelineDone);
 
   const noStreamIds = addonsSettled && (!streamIds || streamIds.length === 0);
@@ -1425,11 +1438,16 @@ export function PlayPicker({
     const t = window.setTimeout(() => setStubBanner(false), 6000);
     return () => window.clearTimeout(t);
   }, [streamIds]);
+  // Before the next effect: a new search may start something, unless one of the last was started.
+  useEffect(() => {
+    if (!autoFiredRef.current) setAutoExhausted(false);
+  }, [pipelineStartedAt]);
   useEffect(() => {
     if (
       !pick.blocked &&
       autoPlay &&
       pipelineDone &&
+      ownCopiesKnown &&
       autoCandidates.length === 0 &&
       !homeServerAutoPending &&
       !autoExhausted &&
@@ -1462,6 +1480,7 @@ export function PlayPicker({
     pick.blocked,
     autoPlay,
     pipelineDone,
+    ownCopiesKnown,
     autoCandidates.length,
     homeServerAutoPending,
     autoExhausted,
@@ -1515,21 +1534,31 @@ export function PlayPicker({
   }, [attempt, episode, meta.id]);
   useScrollMemory(pickerScrollKey, mainRef, !showTransition);
 
+  const outcome = searchOutcome(meta, known, result, {
+    tried: autoCandidates.length,
+    found: allCount,
+    addonCount: addonQuorum.queriedAddonIds.length,
+    debridCount: debrids.length,
+  });
+  // Whoever has the film on this PC needs no source: the list offers it.
+  const onDisk = !isDownload && diskEntries.length > 0;
+  const saysExhausted = autoExhausted && (allCount > 0 || !onDisk);
+
   const condensed = settings.pickerLayout === "condensed" && !isDownload;
   usePickerKeys(
     (allCount > 0 || pipelineDone) &&
       !(condensed && loading) &&
-      !(pendingPreselect || p2pConfirm || showAutoTransition || debridDown || autoExhausted),
+      !(pendingPreselect || p2pConfirm || showAutoTransition || debridDown || saysExhausted),
     pipelineDone,
   );
 
   const noSourcesConfigured =
-    addons !== null &&
-    addons.length === 0 &&
+    addons?.length === 0 &&
+    known.noStreamAddon &&
     debrids.length === 0 &&
-    (isDownload ||
-      inSession ||
-      (homeServerState.loaded && homeServerState.copies.length === 0 && diskEntries.length === 0));
+    ownCopiesKnown &&
+    !onDisk &&
+    homeServerState.copies.length === 0;
   // The next episode may begin in a small window, but whoever has to choose needs the whole one.
   useWholeWindow(!showAutoTransition || !!pendingPreselect || !!p2pConfirm || noSourcesConfigured);
 
@@ -1596,14 +1625,16 @@ export function PlayPicker({
     );
   }
 
-  if (autoExhausted) {
+  if (saysExhausted) {
     return (
       <AutoExhaustedModal
         meta={meta}
         episode={episode}
         absoluteEpisode={animeAbsoluteEpisode}
-        tried={autoCandidates.length}
-        found={allCount}
+        outcome={outcome}
+        onBrowseAddons={browseAddons}
+        onSignIn={signInToNuvio}
+        onTryAgain={askAgain}
         onBack={goBack}
         onBrowseManually={() => {
           setAutoCancelled(true);
@@ -1830,7 +1861,10 @@ export function PlayPicker({
               pipelineDone={pipelineDone}
               streamIds={streamIds}
               debridCount={debrids.length}
-              addonCount={addons?.length ?? 0}
+              addonCount={outcome.addonCount}
+              noStreamAddon={outcome.noStreamAddon}
+              unreadAddons={outcome.unread}
+              signInRanOut={outcome.signInRanOut}
               allCount={allCount}
               rawCount={rawCount}
               strictMode={strictMode}
@@ -1841,6 +1875,9 @@ export function PlayPicker({
               onOpenStreamingSettings={() =>
                 openSettings("streaming", "services", "Debrid services")
               }
+              onBrowseAddons={browseAddons}
+              onSignIn={signInToNuvio}
+              onTryAgain={askAgain}
               onShowAll={() => setForceShowAll(true)}
               onSearchWider={() => {
                 if (strictMode) setStrictMode(false);

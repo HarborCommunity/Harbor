@@ -18,6 +18,10 @@ import { dlog, dwarn } from "@/lib/debug";
 import { isHarborFetchPolicyError } from "@/lib/fetch-fallback-policy";
 import { isLocalNetworkUrl } from "@/lib/local-network";
 import {
+  addonLogLabel,
+  hasStandardIdScheme,
+  idScheme,
+  idSchemeInLog,
   detectAddonFamily,
   isAddonRanked,
   isRetiredTorboxAddon,
@@ -160,7 +164,7 @@ export async function fetchAddonStreams(
   const pinnedPlugin = pinnedPluginUrl(forced, addons);
   const namedTasks: Array<{
     addonId: string;
-    name: string;
+    label: string;
     p: Promise<Stream[]>;
     plugin?: boolean;
   }> = [];
@@ -174,19 +178,20 @@ export async function fetchAddonStreams(
     const addon = addons[i];
     if (adultContentHidden() && !isPluginAddon(addon) && isAdultInstallation(addon)) continue;
     const priority = ranks ? ranks(i, addon) : i;
+    const label = addonLogLabel(addon);
     if (isPluginAddon(addon)) {
       if (pinnedPlugin && addon.transportUrl !== pinnedPlugin) {
-        skipped.push(`${addon.manifest.name}(other-plugin)`);
+        skipped.push(`${label}(other-plugin)`);
         continue;
       }
       const pluginId = pluginQueryId(addon, req, forcedBases.get(addonBaseUrl(addon.transportUrl)));
       if (!pluginId) {
-        skipped.push(`${addon.manifest.name}(no-matching-id)`);
+        skipped.push(`${label}(no-matching-id)`);
         continue;
       }
       namedTasks.push({
         addonId: addon.manifest.id,
-        name: addon.manifest.name,
+        label,
         plugin: true,
         p: prefetchRequest(
           JSON.stringify([addon.transportUrl, req, pluginId, timeoutMs]),
@@ -201,15 +206,15 @@ export async function fetchAddonStreams(
       continue;
     }
     if (isStatusOnlyAddon(addon)) {
-      skipped.push(`${addon.manifest.name}(status-addon)`);
+      skipped.push(`${label}(status-addon)`);
       continue;
     }
     if (isStremioLocalAddon(addon)) {
-      skipped.push(`${addon.manifest.name}(stremio-local)`);
+      skipped.push(`${label}(stremio-local)`);
       continue;
     }
     if (isRetiredTorboxAddon(addon)) {
-      skipped.push(`${addon.manifest.name}(retired)`);
+      skipped.push(`${label}(retired)`);
       continue;
     }
     // A catalogue's origin addon is asked by its original base so the item resolves
@@ -247,9 +252,10 @@ export async function fetchAddonStreams(
             : [];
         const name =
           ids.length > 1 ? `${addon.manifest.name}[${idScheme(id)}]` : addon.manifest.name;
+        const asked = ids.length > 1 ? `${label}[${idSchemeInLog(id)}]` : label;
         namedTasks.push({
           addonId: addon.manifest.id,
-          name,
+          label: asked,
           p: (async () => {
             let result = await fetchOne(addon, req.type, id, signal, timeoutMs, altTypes, prefetch);
             if (!result.failure && result.streams.length === 0 && !signal.aborted) {
@@ -266,7 +272,7 @@ export async function fetchAddonStreams(
                 if (retry.failure) result = retry;
                 if (retry.streams.length > 0) {
                   console.info(
-                    `[addons] ${name}: ${idScheme(id)} returned empty, ${idScheme(alternate)} matched`,
+                    `[addons] ${asked}: ${idSchemeInLog(id)} returned empty, ${idSchemeInLog(alternate)} matched`,
                   );
                   result = retry;
                   break;
@@ -291,13 +297,13 @@ export async function fetchAddonStreams(
     // served under a type the catalog declared. Query those types directly.
     const anyType = pickIdByDeclaredTypes(addon, req.ids, req.preferredAnimeImdbId);
     if (anyType == null) {
-      skipped.push(`${addon.manifest.name}(no-matching-id)`);
+      skipped.push(`${label}(no-matching-id)`);
       continue;
     }
     const { id, types } = anyType;
     namedTasks.push({
       addonId: addon.manifest.id,
-      name: `${addon.manifest.name}[${idScheme(id)}]`,
+      label: `${label}[${idSchemeInLog(id)}]`,
       p: fetchOne(addon, types[0], id, signal, timeoutMs, types.slice(1), prefetch).then((r) => {
         if (r.failure && !signal.aborted)
           noteFailure(addon.manifest.id, `${addon.manifest.name}[${idScheme(id)}]`, r.failure);
@@ -311,7 +317,7 @@ export async function fetchAddonStreams(
   }
   if (skipped.length > 0) console.info(`[addons] skipped: ${skipped.join(", ")}`);
   console.info(
-    `[addons] querying ${namedTasks.length}: ${namedTasks.map((t) => t.name).join(", ")}`,
+    `[addons] querying ${namedTasks.length}: ${namedTasks.map((t) => t.label).join(", ")}`,
   );
 
   const total = namedTasks.filter((task) => !task.plugin).length;
@@ -332,15 +338,15 @@ export async function fetchAddonStreams(
     });
   reportProgress();
   const accumulated: Stream[] = [];
-  const wrapped = namedTasks.map(({ addonId, name, p, plugin }) =>
+  const wrapped = namedTasks.map(({ addonId, label, p, plugin }) =>
     p
       .then((streams) => {
-        console.info(`[addons] ${name}: ${streams.length} streams`);
+        console.info(`[addons] ${label}: ${streams.length} streams`);
         accumulated.push(...streams);
         if (onPartial) onPartial(accumulated.slice());
       })
       .catch((e) => {
-        if (!signal.aborted) dwarn(`[addons] ${name} failed`, e);
+        if (!signal.aborted) dwarn(`[addons] ${label} failed: ${failureCodeFor(e)}`);
       })
       .finally(() => {
         if (!plugin) settled += 1;
@@ -382,26 +388,7 @@ function pickId(addon: Addon, type: string, ids: string[]): string | null {
 
 const ANIME_SCHEMES = ["kitsu", "mal", "anidb", "anilist"];
 
-const STANDARD_ID_SCHEMES = [
-  "tt",
-  "tmdb:",
-  "kitsu:",
-  "mal:",
-  "anidb:",
-  "anilist:",
-  "tvdb:",
-  "simkl:",
-];
-
-function idScheme(id: string): string {
-  return id.startsWith("tt") ? "imdb" : id.split(":")[0];
-}
-
 const SPECIALS_SCOPED_TT_RX = /^tt\d+:0:\d+$/;
-
-function hasStandardIdScheme(id: string): boolean {
-  return STANDARD_ID_SCHEMES.some((p) => id.startsWith(p));
-}
 
 function sortedIds(ids: string[], preferredAnimeImdbId?: string): string[] {
   const priority = (id: string) =>
@@ -592,11 +579,11 @@ async function fetchOneUncached(
       return { streams };
     } catch (e) {
       if (timedOut) {
-        dwarn(`[addons] ${addon.manifest.name} timed out after ${limit}ms — dropped`);
+        dwarn(`[addons] ${addonLogLabel(addon)} timed out after ${limit}ms — dropped`);
         return { failure: "timeout" };
       }
       if (!signal.aborted) {
-        dwarn(`[addons] ${addon.manifest.name} failed`, e);
+        dwarn(`[addons] ${addonLogLabel(addon)} failed: ${failureCodeFor(e)}`);
       }
       return { failure: failureCodeFor(e) };
     } finally {
@@ -604,7 +591,7 @@ async function fetchOneUncached(
       signal.removeEventListener("abort", onParentAbort);
       const elapsed = Math.round(performance.now() - startedAt);
       if (elapsed > 2500 && !timedOut) {
-        dlog(`[addons] ${addon.manifest.name} took ${elapsed}ms`);
+        dlog(`[addons] ${addonLogLabel(addon)} took ${elapsed}ms`);
       }
     }
   };
@@ -622,7 +609,7 @@ async function fetchOneUncached(
   return { streams: [], failure };
 }
 
-function failureCodeFor(e: unknown): AddonFailureCode {
+export function failureCodeFor(e: unknown): AddonFailureCode {
   const message = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
   if (/blocked internal target/i.test(message)) return "blocked";
   if (/TimeoutError|timed? ?out|deadline/i.test(message)) return "timeout";

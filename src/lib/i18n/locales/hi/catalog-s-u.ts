@@ -1264,7 +1264,6 @@ const catalogSU: Record<string, string> = {
   "Stretch the featured hero edge to edge and taller, across every layout.":
     "फ़ीचर्ड हीरो को हर लेआउट में किनारे से किनारे तक फैलाएँ और ऊँचा करें।",
   Strict: "सख्त",
-  "Strict filters dropped everything": "सख्त फ़िल्टरों के कारण सब कुछ हट गया",
   Strikeouts: "स्ट्राइकआउट्स",
   Strikethrough: "स्ट्राइकथ्रू",
   "Strips the source list back to name and size.": "स्रोत सूची को केवल नाम और आकार तक सीमित करता है।",
@@ -2323,8 +2322,10 @@ const catalogSU: Record<string, string> = {
   "Try deploy again": "फिर डिप्लॉय करने की कोशिश करें",
   "Try it": "इसे आज़माएँ",
   "Try it for ${n}": "इसे ${n} में आज़माएँ",
-  "Try signing in to Stremio so Harbor can use your addon collection. Older or foreign titles often need Torrentio + a debrid addon to find anything.":
-    "Stremio में साइन इन करके देखें, ताकि Harbor आपके ऐडऑन संग्रह का इस्तेमाल कर सके। पुराने या विदेशी टाइटल के स्ट्रीम खोजने के लिए अक्सर Torrentio + डीब्रिड ऐडऑन की ज़रूरत पड़ती है।",
+  "Older or foreign titles often need another stream addon to find anything.":
+    "पुराने या विदेशी टाइटल के स्रोत खोजने के लिए अक्सर एक और स्ट्रीम ऐडऑन की ज़रूरत पड़ती है।",
+  "{size} · {n} seeders · Addon": "{size} · {n} सीडर · ऐडऑन",
+  "Sample addon 4K": "नमूना ऐडऑन 4K",
   "Trying source {n}": "स्रोत {n} आज़माया जा रहा है",
   Tubi: "Tubi",
   "Tuck clean, native-looking window buttons into the top corner, with hover labels. On macOS they become traffic-light dots. Blends into Harbor while feeling like your system's own title bar.":
@@ -2369,8 +2370,6 @@ const catalogSU: Record<string, string> = {
     "हर एपिसोड का सारांश उसकी स्टिल इमेज के नीचे दिखाने के लिए चालू करें।",
   "Turn on to show the Trakt comments section on movies, shows, and episodes.":
     "फ़िल्मों, शो और एपिसोड पर Trakt कमेंट सेक्शन दिखाने के लिए चालू करें।",
-  "Turn this off to take Cinemeta out entirely and use only your own metadata addons, such as AIOMetadata or AIOStreams. Cinemeta can go stale and show already released episodes as TBA. Leave it on unless you have a metadata addon installed, or titles will have no details.":
-    "Cinemeta को पूरी तरह हटाने और केवल अपने मेटाडेटा ऐडऑन, जैसे AIOMetadata या AIOStreams, इस्तेमाल करने के लिए इसे बंद करें। Cinemeta पुराना पड़ सकता है और पहले ही रिलीज़ हो चुके एपिसोड को TBA दिखा सकता है। जब तक कोई मेटाडेटा ऐडऑन इंस्टॉल न हो, इसे चालू रखें, वरना शीर्षकों की कोई जानकारी नहीं होगी।",
   "Turn this on to arm the four rules below.": "नीचे दिए गए चार नियम सक्रिय करने के लिए इसे चालू करें।",
   "Turn {name} off": "{name} बंद करें",
   "Turn {name} on": "{name} चालू करें",

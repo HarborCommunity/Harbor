@@ -123,3 +123,26 @@ export const hiccups: Record<string, () => Response> = {
   "half an answer": () => new Response('{"result":{"addons":[{"tra'),
   "an error message": () => Response.json({ error: { message: "busy" } }),
 };
+
+type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
+
+/** Lets `own` answer first; `others` is what would have come without it. */
+export const answersWith = (own: (address: string, others: () => Promise<Response>) => unknown) => {
+  const others = globalThis.fetch as unknown as Fetch;
+  globalThis.fetch = (async (input: string, init?: RequestInit) =>
+    own(String(input), () => others(input, init))) as typeof fetch;
+};
+
+/** Keeps the next answer from such an address back until the test lets it go, or lets it fail. */
+export function holds(part: string) {
+  let tell: (fails: boolean) => void = () => {};
+  const told = new Promise<boolean>((done) => (tell = done));
+  let isFirst = true;
+  answersWith(async (address, others) => {
+    if (!address.includes(part) || !isFirst) return others();
+    isFirst = false;
+    if (await told) throw new TypeError("Failed to fetch");
+    return others();
+  });
+  return { letGo: () => tell(false), fail: () => tell(true) };
+}

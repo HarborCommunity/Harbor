@@ -11,7 +11,6 @@ import readerTools from "./ar/reader-tools";
 import seekSteps from "./ar/seek-steps";
 import searchShortcuts from "./ar/search-shortcuts";
 import torboxLibrary from "./ar/torbox-library";
-import noSources from "./ar/no-sources";
 import libraryDetails from "./ar/library-details";
 import episodeHeatmap from "./ar/episode-heatmap";
 import screensaver from "./ar/screensaver";
@@ -174,7 +173,6 @@ const ar: Record<string, string> = {
   ...episodeHeatmap,
   ...searchShortcuts,
   ...torboxLibrary,
-  ...noSources,
   ...libraryDetails,
   ...screensaver,
   ...torrentDialog,

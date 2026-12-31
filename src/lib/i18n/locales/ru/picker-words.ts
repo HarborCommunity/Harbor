@@ -13,11 +13,20 @@ const pickerWords: Record<string, string> = {
   "Harbor found sources for {title}, but none that it starts without asking. You can pick one yourself.":
     "Harbor нашёл источники для {title}, но ни один не запускает без вопроса. Вы можете выбрать источник сами.",
   "No addon has a source for {title}.": "Ни в одном дополнении нет источника для {title}.",
+  "The filters dropped everything": "Фильтры отсеяли всё",
   "Often it is one of these:": "Часто причина одна из этих:",
-  "A debrid key (TorBox, Real-Debrid and others) is missing or has expired.":
-    "Ключ дебрида (TorBox, Real-Debrid и другие) отсутствует или истёк.",
-  "No stream addon is installed (Torrentio, Comet, MediaFusion).":
-    "Не установлено ни одного дополнения с потоками (Torrentio, Comet, MediaFusion).",
+  "No debrid key is set up.": "Ключ дебрида не настроен.",
+  "Your debrid subscription may have expired.":
+    "Возможно, срок действия подписки на debrid-сервис истёк.",
+  "Harbor needs at least one streaming source before it can play {title}.":
+    "Harbor нужен хотя бы один источник, чтобы воспроизвести {title}.",
+  "Your Nuvio sign-in has expired. Its addons stay in use on this device until you sign out.":
+    "Срок действия входа в Nuvio истёк. Его дополнения используются на этом устройстве, пока вы не выйдете.",
+  "Your Nuvio sign-in has expired. Sign in again in Settings.":
+    "Срок действия входа в Nuvio истёк. Войдите снова в настройках.",
+  "No stream addon is installed.": "Не установлено ни одного дополнения с потоками.",
+  "No addon in use can find sources for this title.":
+    "Ни одно из используемых дополнений не может найти источники для этого названия.",
   "The title is too new, and no source has it yet.":
     "Это слишком новое название, и его ещё нет ни в одном источнике.",
   "Open the source list": "Открыть список источников",
@@ -45,8 +54,8 @@ const pickerWords: Record<string, string> = {
   "The resolution is what the addon says it is, and some addons are wrong. 1080p or 4K on a film that is still in cinemas is often a recording from the cinema. Harbor ranks clear mismatches lower. If the first source looks odd, pick another one from the list.":
     "Разрешение указывает дополнение, и некоторые дополнения ошибаются. 1080p или 4K у фильма, который ещё идёт в кино, часто оказывается записью из кинотеатра. Harbor ставит явные несоответствия ниже. Если первый источник выглядит странно, выберите другой из списка.",
   "{name} could not be reached": "Не удалось связаться с {name}",
-  "So Harbor cannot tell whether this title has sources. Try again in a moment.":
-    "Поэтому Harbor не знает, есть ли источники для этого названия. Попробуйте снова через минуту.",
+  "Harbor cannot tell whether this title has sources. Try again in a moment.":
+    "Harbor не знает, есть ли источники для этого названия. Попробуйте снова через минуту.",
   "Still waiting for {names}": "Всё ещё ждём ответа от {names}",
   "wrong title": "не то название",
   "Cam Recording": "Запись в кинотеатре",

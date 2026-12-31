@@ -34,6 +34,17 @@ document.head.innerHTML = "<style>.hidden, .invisible { display: none }</style>"
 
 stopPage(window);
 
+const NOTHING = {
+  tried: 0,
+  found: 0,
+  rawCount: 0,
+  down: [],
+  unread: false,
+  addonCount: 1,
+  debridCount: 1,
+  noStreamAddon: false,
+};
+
 let left = 0;
 
 function Page({ children }: { children: React.ReactNode }) {
@@ -177,7 +188,13 @@ for (const [what, open, buttons] of [
   [
     "that nothing played",
     (leave: () => void) => (
-      <AutoExhaustedModal meta={FILM} tried={3} found={3} onBrowseManually={none} onBack={leave} />
+      <AutoExhaustedModal
+        meta={FILM}
+        outcome={{ ...NOTHING, tried: 3, found: 3 }}
+        onBrowseAddons={none}
+        onBrowseManually={none}
+        onBack={leave}
+      />
     ),
     3,
   ],
@@ -262,8 +279,8 @@ test("the window says that nothing played only when something was tried", async 
     const view = await show(
       <AutoExhaustedModal
         meta={FILM}
-        tried={tried}
-        found={found}
+        outcome={{ ...NOTHING, tried, found }}
+        onBrowseAddons={none}
         onBrowseManually={none}
         onBack={none}
       />,

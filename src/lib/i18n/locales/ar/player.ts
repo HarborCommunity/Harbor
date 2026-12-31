@@ -169,7 +169,6 @@ const player: Record<string, string> = {
   "Next Episode": "الحلقة التالية",
   "No description available.": "لا يوجد وصف متاح.",
   "No episodes found for this season.": "لم يُعثر على حلقات لهذا الموسم.",
-  "No sources found for this episode.": "لم يُعثر على مصادر لهذه الحلقة.",
   "No subtitles found yet. Try the search at the bottom.":
     "لم يُعثر على ترجمات بعد. جرّب البحث في الأسفل.",
   "No tracks match these filters. Try toggling HI/SDH or Forced.":

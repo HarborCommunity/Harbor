@@ -695,7 +695,6 @@ const catalog12: Record<string, string> = {
   "Stretch the featured hero edge to edge and taller, across every layout.":
     "Rozciągnij wyróżniony baner od krawędzi do krawędzi i zwiększ jego wysokość we wszystkich układach.",
   Strict: "Rygorystyczny",
-  "Strict filters dropped everything": "Ścisłe filtry odrzuciły wszystkie wyniki",
   Strikeouts: "Strikeouty",
   Strikethrough: "Przekreślenie",
   "Strips the source list back to name and size.": "Ogranicza listę źródeł do nazwy i rozmiaru.",

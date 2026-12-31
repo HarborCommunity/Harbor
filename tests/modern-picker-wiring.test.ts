@@ -85,17 +85,21 @@ test("the modern look plays and queues through the page", () => {
 test("every refresh a person asks for forgets what has failed, in the modern look only", () => {
   const [lines] = /const askAgain = \(\) => \{[\s\S]*?\n {2}\};/.exec(picker) ?? [];
   assert.ok(lines, "the page's own lines, which are run here");
-  for (const modern of [true, false]) {
-    const done: string[] = [];
-    const forget = (failed: Set<unknown>) => done.push(`forget ${failed.size}`);
-    const refresh = () => done.push("refresh");
-    new Function("modern", "setFailedStreams", "refresh", `${lines}\naskAgain();`)(
-      modern,
-      forget,
-      refresh,
-    );
-    assert.deepEqual(done, modern ? ["forget 0", "refresh"] : ["refresh"]);
-  }
+  for (const modern of [true, false])
+    for (const unreadAddons of [true, false]) {
+      const done: string[] = [];
+      const forget = (failed: Set<unknown>) => done.push(`forget ${failed.size}`);
+      const refresh = () => done.push("refresh");
+      const known = { unreadAddons, readAgain: () => done.push("read the addon lists") };
+      new Function("modern", "setFailedStreams", "known", "refresh", `${lines}\naskAgain();`)(
+        modern,
+        forget,
+        known,
+        refresh,
+      );
+      const lists = unreadAddons ? ["read the addon lists"] : [];
+      assert.deepEqual(done, [...(modern ? ["forget 0"] : []), ...lists, "refresh"]);
+    }
   assert.match(
     picker,
     /<PickerNav\s+onBack=\{backToDetail\}\s+onRefresh=\{askAgain\}\s+refreshing=\{loading\}\s*\/>/,

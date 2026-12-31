@@ -776,8 +776,8 @@ const audit: Record<string, string> = {
   "No more found for this category.": "Tidak ada lagi yang ditemukan untuk kategori ini.",
   "No other Harbor answered on this network. One shows up here a moment after it starts.":
     "Tidak ada Harbor lain yang merespons di jaringan ini. Harbor akan muncul di sini sesaat setelah aktif.",
-  "No playable streams turned up, and no debrid is configured. Real-Debrid, TorBox, AllDebrid, Premiumize, or Debrid-Link will unlock raw torrent results. Some addons bake debrid in (Sootio, Comet/ElfHosted, MediaFusion/ElfHosted) and play without your own keys.":
-    "Tidak ditemukan stream yang dapat diputar dan debrid belum dikonfigurasi. Real-Debrid, TorBox, AllDebrid, Premiumize, atau Debrid-Link akan membuka hasil torrent mentah. Beberapa addon menyertakan debrid bawaan (Sootio, Comet/ElfHosted, MediaFusion/ElfHosted) dan dapat memutar konten tanpa kunci Anda sendiri.",
+  "No playable streams turned up and no debrid is configured. Real-Debrid, TorBox, AllDebrid, Premiumize or Debrid-Link will unlock raw torrent results. Some addons bake debrid in and play without your own keys.":
+    "Tidak ditemukan stream yang dapat diputar dan debrid belum dikonfigurasi. Real-Debrid, TorBox, AllDebrid, Premiumize, atau Debrid-Link akan membuka hasil torrent mentah. Beberapa addon menyertakan debrid bawaan dan dapat memutar konten tanpa kunci Anda sendiri.",
   "No styling": "Tanpa gaya",
   "No timing change was needed. This subtitle already matches the audio.":
     "Tidak diperlukan penyesuaian waktu. Subtitle ini sudah selaras dengan audio.",
@@ -1250,7 +1250,6 @@ const audit: Record<string, string> = {
     "Stremio tidak mengonfirmasi penyimpanan. Koleksi Anda mungkin tidak berubah. Saat mencoba lagi, sistem akan memeriksa ulang sebelum menulis kembali.",
   "Stretch the featured hero edge to edge and taller, across every layout.":
     "Bentangkan banner unggulan dari tepi ke tepi dan buat lebih tinggi di setiap tata letak.",
-  "Strict filters dropped everything": "Filter ketat menyaring habis semua hasil",
   "Style the timeline at the bottom of the player. Swap the dot for a sticker, change the bar height, recolor it. Settings live-preview right here.":
     "Atur gaya linimasa di bagian bawah pemutar. Ganti titik dengan stiker, ubah tinggi bilah, dan warnai ulang. Pengaturan dipratinjau langsung di sini.",
   "Sub and Dub": "Subtitle dan Sulih Suara",
@@ -1423,8 +1422,6 @@ const audit: Record<string, string> = {
   "Turn off the native window title bar above to use Harbor's hybrid bar instead.":
     "Nonaktifkan bilah judul jendela bawaan di atas untuk menggunakan bilah hibrida Harbor sebagai gantinya.",
   "Turn on network serving": "Aktifkan layanan melalui jaringan",
-  "Turn this off to take Cinemeta out entirely and use only your own metadata addons, such as AIOMetadata or AIOStreams. Cinemeta can go stale and show already released episodes as TBA. Leave it on unless you have a metadata addon installed, or titles will have no details.":
-    "Nonaktifkan ini untuk menghapus Cinemeta sepenuhnya dan hanya menggunakan addon metadata Anda sendiri, seperti AIOMetadata atau AIOStreams. Data Cinemeta dapat menjadi usang dan menampilkan episode yang sudah dirilis sebagai TBA. Biarkan aktif kecuali Anda telah memasang addon metadata, atau judul tidak akan memiliki detail.",
   Turnovers: "Kehilangan bola",
   "Turns your phone into a remote for this computer: play, pause, seek, volume, and casting, all from the couch. Open the Wi-Fi address on your phone's browser.":
     "Mengubah ponsel Anda menjadi kendali jarak jauh untuk komputer ini: putar, jeda, geser posisi pemutaran, atur volume, dan casting, semuanya dari sofa. Buka alamat Wi-Fi di browser ponsel Anda.",

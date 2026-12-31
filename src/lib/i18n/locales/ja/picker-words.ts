@@ -14,11 +14,20 @@ const pickerWords: Record<string, string> = {
   "Harbor found sources for {title}, but none that it starts without asking. You can pick one yourself.":
     "Harborは{title}のソースを見つけましたが、確認なしで再生するものはありません。ご自身で選べます。",
   "No addon has a source for {title}.": "{title}のソースがあるアドオンはありません。",
+  "The filters dropped everything": "フィルターですべて除外されました",
   "Often it is one of these:": "よくある原因：",
-  "A debrid key (TorBox, Real-Debrid and others) is missing or has expired.":
-    "デブリッドのキー（TorBox、Real-Debridなど）がないか、期限が切れています。",
-  "No stream addon is installed (Torrentio, Comet, MediaFusion).":
-    "ストリームアドオン（Torrentio、Comet、MediaFusion）がインストールされていません。",
+  "No debrid key is set up.": "デブリッドのキーが設定されていません。",
+  "Your debrid subscription may have expired.":
+    "デブリッドのサブスクリプションが期限切れの可能性があります。",
+  "Harbor needs at least one streaming source before it can play {title}.":
+    "{title}を再生するには、ストリーミングソースが1つ以上必要です。",
+  "Your Nuvio sign-in has expired. Its addons stay in use on this device until you sign out.":
+    "Nuvioのサインインの有効期限が切れました。サインアウトするまで、そのアドオンはこのデバイスで引き続き使用されます。",
+  "Your Nuvio sign-in has expired. Sign in again in Settings.":
+    "Nuvioのサインインの有効期限が切れました。「設定」でもう一度サインインしてください。",
+  "No stream addon is installed.": "ストリームアドオンがインストールされていません。",
+  "No addon in use can find sources for this title.":
+    "使用中のアドオンには、このタイトルのソースを探せるものがありません。",
   "The title is too new, and no source has it yet.":
     "作品が新しすぎて、まだどのソースにもありません。",
   "Open the source list": "ソース一覧を開く",
@@ -46,8 +55,8 @@ const pickerWords: Record<string, string> = {
   "The resolution is what the addon says it is, and some addons are wrong. 1080p or 4K on a film that is still in cinemas is often a recording from the cinema. Harbor ranks clear mismatches lower. If the first source looks odd, pick another one from the list.":
     "解像度はアドオンが示した値で、間違っているものもあります。まだ劇場公開中の映画で1080pや4Kとあるものは、劇場で録画されたものであることがよくあります。Harborは明らかに合わないものを下位にします。最初のソースがおかしいと思ったら、一覧から別のものを選んでください。",
   "{name} could not be reached": "{name}に接続できませんでした",
-  "So Harbor cannot tell whether this title has sources. Try again in a moment.":
-    "そのため、この作品のソースがあるかどうかを確認できません。しばらくしてからもう一度お試しください。",
+  "Harbor cannot tell whether this title has sources. Try again in a moment.":
+    "この作品のソースがあるかどうかを確認できません。しばらくしてからもう一度お試しください。",
   "Still waiting for {names}": "{names}の応答を待っています",
   "wrong title": "別の作品",
   "Cam Recording": "劇場での録画",

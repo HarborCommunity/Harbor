@@ -1,10 +1,21 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ACCOUNT, hiccups, inNuvio, settled, url, withNuvio } from "./helpers/addon-accounts";
+import {
+  ACCOUNT,
+  answersWith,
+  hiccups,
+  holds,
+  inNuvio,
+  settled,
+  url,
+  withNuvio,
+} from "./helpers/addon-accounts";
 
-const { installFromUrl, uninstallAddon, setAddonEnabled } =
+const { installFromUrl, SignInNeededError, uninstallAddon, setAddonEnabled } =
   await import("../src/lib/addon-store.ts");
-const { addAddonToNuvio, pullAddonsFromNuvio } = await import("../src/lib/nuvio/nuvio-sync.ts");
+const { addAddonToNuvio, deleteAddonFromNuvio, pullAddonsFromNuvio, switchNuvioAddon } =
+  await import("../src/lib/nuvio/nuvio-sync.ts");
+const { signOutNuvio } = await import("../src/lib/nuvio/nuvio-auth.ts");
 const { loadNuvioState, saveNuvioState } = await import("../src/lib/nuvio/nuvio-client.ts");
 
 const aWhile = async () => {
@@ -170,6 +181,178 @@ test("nothing is handed in to an account that somebody signs in to meanwhile", a
   await settled();
   assert.equal(lists, 2);
   assert.deepEqual(account.sent, []);
+});
+
+const isKept = (id: string) =>
+  Object.keys(localStorage).some((name) =>
+    `${name} ${localStorage.getItem(name)}`.includes(`${id}.example`),
+  );
+
+test("what waits does not stay here after signing out: an address can hold a key", async () => {
+  const account = nuvio(["a"], ["a"]);
+  account.silent();
+  await installFromUrl(url("new"));
+  account.silent();
+  setAddonEnabled(url("a"), false);
+  await settled();
+  assert.ok(isKept("new"));
+  await signOutNuvio();
+  localStorage.removeItem("harbor.addons.disabled.nuvio-1");
+  assert.deepEqual([isKept("new"), isKept("a")], [false, false]);
+});
+
+test("nor does a change that had to let another one go first", async () => {
+  const changes = {
+    added: () => addAddonToNuvio(1, { url: url("second"), name: "second" }),
+    switched: () => switchNuvioAddon(1, url("second"), false),
+  };
+  for (const [what, change] of Object.entries(changes)) {
+    nuvio(["a"], ["a"]);
+    const push = holds("/rpc/sync_push_addons");
+    const first = addAddonToNuvio(1, { url: url("first"), name: "first" });
+    const second = change();
+    await settled();
+    await signOutNuvio();
+    push.letGo();
+    await first;
+    assert.equal(await second, false, what);
+    assert.deepEqual([isKept("first"), isKept("second")], [false, false], what);
+  }
+});
+
+test("a change in line stays when the sign-in runs out by itself", async () => {
+  const changes = {
+    added: () => addAddonToNuvio(1, { url: url("second"), name: "second" }),
+    switched: () => switchNuvioAddon(1, url("a"), false),
+  };
+  const expected = { added: ["a", "first", "second"], switched: ["a off", "first"] };
+  for (const [what, change] of Object.entries(changes)) {
+    const account = nuvio(["a"], ["a"]);
+    const push = holds("/rpc/sync_push_addons");
+    const first = addAddonToNuvio(1, { url: url("first"), name: "first" });
+    const second = change();
+    await settled();
+    saveNuvioState({ ...loadNuvioState(), session: null });
+    push.letGo();
+    await first;
+    assert.equal(await second, false, what);
+    withNuvio();
+    await shown();
+    await settled();
+    assert.deepEqual(account.ids(), expected[what as keyof typeof expected]);
+  }
+});
+
+const runsOut = () => saveNuvioState({ ...loadNuvioState(), session: null });
+const signsInAgain = async () => {
+  withNuvio();
+  await shown();
+  await settled();
+};
+
+test("what is changed after the sign-in ran out goes to the account at the next one", async () => {
+  const changes: Record<string, [() => unknown, string[]]> = {
+    removed: [() => uninstallAddon("new", url("new")), ["a"]],
+    switched: [() => setAddonEnabled(url("new"), false), ["a", "new off"]],
+    added: [() => installFromUrl(url("more")), ["a", "new", "more"]],
+    "of the account": [() => setAddonEnabled(url("a"), false), ["a off", "new"]],
+  };
+  for (const [what, [change, expected]] of Object.entries(changes)) {
+    const account = nuvio(["a"], ["a"]);
+    account.silent();
+    await installFromUrl(url("new"));
+    runsOut();
+    await change();
+    await settled();
+    assert.deepEqual(account.onThisPc(), expected, what);
+    assert.deepEqual(account.sent, [], what);
+    await signsInAgain();
+    assert.deepEqual(account.ids(), expected, what);
+  }
+});
+
+test("an add-on that is set up again after the sign-in ran out keeps only its new address", async () => {
+  const account = nuvio(["a"], ["a"]);
+  account.silent();
+  await installFromUrl(url("new"));
+  runsOut();
+  await installFromUrl(again("new", "two"), { replaceUrl: url("new") });
+  await signsInAgain();
+  assert.deepEqual(account.urls(), [url("a"), again("new", "two")]);
+});
+
+test("the change that finds the sign-in gone waits like the one after it", async () => {
+  const account = nuvio(["a"], ["a"]);
+  let isGone = true;
+  answersWith((address, others) => {
+    if (isGone && address.includes("/auth/v1/token")) return new Response("", { status: 400 });
+    if (isGone && address.includes("/rest/v1/addons?")) return new Response("", { status: 401 });
+    return others();
+  });
+  await installFromUrl(url("first"));
+  assert.equal(loadNuvioState().session, null, "nobody is signed in any more");
+  await installFromUrl(url("second"));
+  isGone = false;
+  await signsInAgain();
+  assert.deepEqual(account.ids(), ["a", "first", "second"]);
+});
+
+test("an add-on of the account cannot be removed while the sign-in is gone, any other can", async () => {
+  const account = nuvio(["a"], ["a"]);
+  account.silent();
+  const isAboutSignIn = async () => {
+    const error: Error = await uninstallAddon("a", url("a")).then(assert.fail, (e) => e);
+    return error instanceof SignInNeededError && /sign-in has expired/.test(error.message);
+  };
+  assert.equal(await isAboutSignIn(), false, "it may answer in a moment");
+  runsOut();
+  assert.equal(await isAboutSignIn(), true);
+  assert.deepEqual(account.onThisPc(), ["a"], "it is not said to be gone");
+  assert.equal(await deleteAddonFromNuvio(1, url("only-stremio-has-it")), true);
+});
+
+test("a removal that is held up over a sign-out does not reach the account", async () => {
+  const account = nuvio(["a", "gone"], ["a", "gone"]);
+  const deleted: string[] = [];
+  let letGo: () => void = () => {};
+  const isLetGo = new Promise<void>((done) => (letGo = done));
+  const answers = globalThis.fetch;
+  globalThis.fetch = (async (input: string, init?: RequestInit) => {
+    if (init?.method === "DELETE") deleted.push(String(input));
+    if (String(input).includes("/auth/v1/token") && (await isLetGo, true))
+      return Response.json({ access_token: "newer", refresh_token: "made-up", expires_in: 3600 });
+    const answer = await answers(input, init);
+    // The key expires here, so the next request has to wait for another one.
+    if (String(input).includes("/rest/v1/addons?") && !init?.method) {
+      const state = loadNuvioState();
+      if (state.session) saveNuvioState({ ...state, session: { ...state.session, expires_at: 1 } });
+    }
+    return answer;
+  }) as typeof fetch;
+  const removing = deleteAddonFromNuvio(1, url("gone"));
+  await settled();
+  await signOutNuvio();
+  withNuvio();
+  letGo();
+  assert.equal(await removing, false);
+  await settled();
+  assert.deepEqual([deleted, account.sent], [[], []]);
+});
+
+test("a removal that is on its way at a sign-out brings back nothing that waited", async () => {
+  const account = nuvio(["a", "gone"], ["a", "gone"]);
+  account.silent();
+  await installFromUrl(url("new"));
+  const removal = holds("&url=eq.");
+  const removing = deleteAddonFromNuvio(1, url("gone"));
+  await settled();
+  await signOutNuvio();
+  withNuvio();
+  removal.letGo();
+  assert.equal(await removing, false);
+  await settled();
+  assert.deepEqual(account.sent, []);
+  assert.equal(isKept("new"), false);
 });
 
 for (const missing of ["list", "change"]) {

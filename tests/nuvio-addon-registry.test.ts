@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  forgetNuvioOrigins,
   normalizeAddonUrl,
-  recordAddonOrigins,
   recordNuvioAddons,
   recordStremioAddons,
   resolveAddonOrigin,
@@ -23,33 +23,6 @@ test("normalizeAddonUrl standardizes protocol, host and manifest.json suffixes",
     "https://torrentio.strem.fun/sort=quality",
   );
   assert.equal(normalizeAddonUrl("https://cyberflix.me/"), "https://cyberflix.me");
-});
-
-test("recordAddonOrigins marks stremio, nuvio, and both correctly", () => {
-  const stremio = [
-    "https://torrentio.strem.fun/manifest.json",
-    "https://opensubtitles.org/manifest.json",
-  ];
-  const nuvio = ["https://cyberflix.me/manifest.json", "https://opensubtitles.org/manifest.json"];
-
-  recordAddonOrigins(
-    stremio,
-    nuvio,
-    ["com.stremio.torrentio", "org.opensubtitles"],
-    ["com.cyberflix", "org.opensubtitles"],
-  );
-
-  assert.equal(resolveAddonOrigin("https://torrentio.strem.fun/manifest.json"), "stremio");
-  assert.equal(resolveAddonOrigin("com.stremio.torrentio"), "stremio");
-
-  assert.equal(resolveAddonOrigin("https://cyberflix.me/manifest.json"), "nuvio");
-  assert.equal(resolveAddonOrigin("com.cyberflix"), "nuvio");
-
-  assert.equal(resolveAddonOrigin("https://opensubtitles.org/manifest.json"), "both");
-  assert.equal(resolveAddonOrigin("org.opensubtitles"), "both");
-
-  assert.equal(resolveAddonOrigin("https://unknown.addon/manifest.json"), "custom");
-  assert.equal(resolveAddonOrigin(null), "custom");
 });
 
 test("recordStremioAddons and recordNuvioAddons incrementally update and merge registry", () => {
@@ -77,6 +50,9 @@ test("recordStremioAddons and recordNuvioAddons incrementally update and merge r
 
   assert.equal(resolveAddonOrigin("addon.shared"), "both");
   assert.equal(resolveAddonOrigin("https://addon-shared.strem.fun/manifest.json"), "both");
+
+  assert.equal(resolveAddonOrigin("https://unknown.addon/manifest.json"), "custom");
+  assert.equal(resolveAddonOrigin(null), "custom");
 });
 
 test("Nuvio addons cache isolates profile slots and roundtrips items", () => {
@@ -96,4 +72,18 @@ test("Nuvio addons cache isolates profile slots and roundtrips items", () => {
   clearCachedNuvioAddons();
   assert.deepEqual(readCachedNuvioAddons(1, "acc-test"), []);
   assert.deepEqual(readCachedNuvioAddons(2, "acc-test"), []);
+});
+
+test("addons that are gone from Nuvio take only their own notes along", () => {
+  const url = (id: string) => `https://${id}.example/manifest.json`;
+  const listed = (...ids: string[]) =>
+    ids.map((id) => ({ transportUrl: url(id), manifest: { id } }));
+  recordStremioAddons(listed("shared"));
+  recordNuvioAddons(listed("gone", "stays", "shared"));
+  forgetNuvioOrigins([url("gone"), url("shared")]);
+  assert.deepEqual(["gone", "stays", "shared"].map(resolveAddonOrigin), [
+    "custom",
+    "nuvio",
+    "stremio",
+  ]);
 });

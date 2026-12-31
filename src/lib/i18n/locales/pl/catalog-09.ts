@@ -9,8 +9,8 @@ const catalog09: Record<string, string> = {
   "On the card": "Na karcie",
   "On the poster": "Na plakacie",
   "On the taskbar": "Na pasku zadań",
-  "On the web, Harbor can only reach addons that allow browser access (Torrentio, TorBox, Cinemeta). For unreleased titles, no source typically exists yet.":
-    "W przeglądarce Harbor może łączyć się tylko z dodatkami zezwalającymi na dostęp z przeglądarki (Torrentio, TorBox, Cinemeta). W przypadku tytułów przed premierą źródła zazwyczaj jeszcze nie istnieją.",
+  "On the web, Harbor can only reach addons that allow browser access. For unreleased titles, no source typically exists yet.":
+    "W przeglądarce Harbor może łączyć się tylko z dodatkami zezwalającymi na dostęp z przeglądarki. W przypadku tytułów przed premierą źródła zazwyczaj jeszcze nie istnieją.",
   "On themoviedb.org, open Settings.": "Otwórz Ustawienia w serwisie themoviedb.org.",
   "On this computer": "Na tym komputerze",
   "On this device": "Na tym urządzeniu",
@@ -92,8 +92,6 @@ const catalog09: Record<string, string> = {
     "Powiadomienie otrzyma tylko pierwsze {max} z wymienionych osób.",
   "Only the primary profile can edit other profiles.":
     "Tylko profil główny może edytować inne profile.",
-  "Only turn this off if you already have a metadata addon installed, such as AIOMetadata or AIOStreams. Without one, titles and collections can open completely blank. Cinemeta can go stale and show released episodes as TBA, which is the reason to replace it.":
-    "Wyłącz tę opcję tylko wtedy, gdy masz już zainstalowany dodatek z metadanymi, taki jak AIOMetadata lub AIOStreams. Bez niego tytuły i kolekcje mogą otwierać się jako zupełnie puste. Dane Cinemeta mogą się dezaktualizować i oznaczać wydane odcinki jako TBA, dlatego warto ją zastąpić.",
   "Only when I press play": "Tylko po naciśnięciu przycisku odtwarzania",
   "Only you can see your friends, badges, activity, and comments. Your name and avatar stay visible.":
     "Tylko Ty możesz zobaczyć swoich znajomych, odznaki, aktywność i komentarze. Twoja nazwa i awatar pozostają widoczne.",

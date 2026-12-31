@@ -20,6 +20,8 @@ const {
 } = await import("@/lib/manual-watched");
 const { isMovieWatchedLocal, setMovieWatchedLocal } = await import("@/lib/movie-watched");
 const { dismissEpisodes, isDismissed } = await import("@/lib/new-episodes");
+const { recordNuvioAddons, recordStremioAddons, resolveAddonOrigin } =
+  await import("@/lib/nuvio/nuvio-addon-registry");
 const { readPlayback, savePlayback, subscribePlayback } = await import("@/lib/playback-history");
 const { useProfiles } = await import("@/lib/profiles");
 const { adoptRemoteResume, readResumeMs, saveResumeBatch, saveResumeMs } =
@@ -243,6 +245,29 @@ test("after signing out nothing shows what was watched, and the same account bri
 
   await house.signsIn("anna");
   assert.deepEqual(seen(HERS), ALL);
+});
+
+test("the addresses of an account's addons, which can hold keys, go with the account", async (t) => {
+  const house = await home(t);
+  const addon = (key: string) => ({
+    transportUrl: `https://addon.test/${key}/manifest.json`,
+    manifest: { id: key },
+  });
+  const kept = (key: string) =>
+    Object.keys(localStorage).some((name) => localStorage.getItem(name)!.includes(key));
+  recordNuvioAddons([addon("nuvio-key")]);
+  recordStremioAddons([addon("annas-key")]);
+  assert.ok(kept("annas-key"));
+  await house.signsOut();
+  assert.deepEqual([kept("annas-key"), resolveAddonOrigin("annas-key")], [false, "custom"]);
+  assert.equal(resolveAddonOrigin("nuvio-key"), "nuvio", "those of the other account stay");
+
+  await house.signsIn("anna");
+  recordStremioAddons([addon("annas-key")]);
+  await house.signsIn("anna");
+  assert.equal(resolveAddonOrigin("annas-key"), "stremio", "it is still her account");
+  await house.signsIn("ben");
+  assert.equal(kept("annas-key"), false, "also without signing out first");
 });
 
 test("another account sees nothing of it, and each one finds its own again", async (t) => {
