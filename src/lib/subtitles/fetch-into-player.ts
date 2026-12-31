@@ -56,9 +56,9 @@ const ON_DEMAND_SOURCES = new Set<SubResult["source"]>([
   "subsource",
 ]);
 
-/** Same-origin subtitles of a user-installed local addon bypass the public-only filter. */
+/** Same-origin subtitles of a user-installed local or home addon bypass the public-only filter. */
 const isAllowedSubtitleUrl = (result: SubResult) =>
-  result.localTrusted === true || isSafeProviderSubtitleUrl(result.url);
+  result.homeNetwork || result.localTrusted === true || isSafeProviderSubtitleUrl(result.url);
 
 export type SubFetchParams = {
   bridge: PlayerBridge;
@@ -416,7 +416,7 @@ export async function fetchSubtitlesIntoPlayer(
           requestHeaders: subtitleTrackDownloadHeaders(
             result.downloadAuth,
             result.url,
-            result.localTrusted !== true,
+            result.localTrusted !== true && result.homeNetwork !== true,
           ),
         }),
       AUTO_SELECTION_CANDIDATE_LIMIT,

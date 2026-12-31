@@ -173,7 +173,7 @@ test("mpv only gets subtitles it can open, and provider links must be public", a
   ]);
 });
 
-test("a stream's own subtitles need a public link unless its addon runs locally", async () => {
+test("a stream's own subtitles need a public link unless its addon runs at home", async () => {
   const h = harness();
   await h.bridge.load({
     url: "https://fixture.test/show.mkv",
@@ -181,6 +181,8 @@ test("a stream's own subtitles need a public link unless its addon runs locally"
       { url: "https://subs.fixture.test/public.srt", lang: "eng" },
       { url: "http://192.168.1.20/from-public-addon.srt", lang: "eng" },
       { url: "http://192.168.1.20/from-local-addon.srt", lang: "spa", trustedSource: true },
+      { url: "http://nas.local/from-home-addon.srt", lang: "ell", homeNetwork: true },
+      { url: "http://nas.local/from-another-addon.srt", lang: "ell" },
       { url: "C:\\Videos\\Show.srt", lang: "eng", trustedSource: true },
     ],
   });
@@ -188,6 +190,7 @@ test("a stream's own subtitles need a public link unless its addon runs locally"
   assert.deepEqual(h.subAdds(), [
     ["sub-add", "https://subs.fixture.test/public.srt", "auto", "eng", "eng"],
     ["sub-add", "http://192.168.1.20/from-local-addon.srt", "auto", "spa", "spa"],
+    ["sub-add", "http://nas.local/from-home-addon.srt", "auto", "ell", "ell"],
   ]);
 });
 

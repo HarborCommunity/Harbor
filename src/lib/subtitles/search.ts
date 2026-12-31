@@ -288,7 +288,7 @@ export function deduplicateAndRankSubtitleResults(
 ): SubResult[] {
   const groups = new Map<string, SubResult[]>();
   for (const r of results) {
-    if (!r.localTrusted && !isSafeProviderSubtitleUrl(r.url)) continue;
+    if (!r.localTrusted && !r.homeNetwork && !isSafeProviderSubtitleUrl(r.url)) continue;
     const key = subtitleRowKey(r);
     const group = groups.get(key) ?? [];
     group.push(r);

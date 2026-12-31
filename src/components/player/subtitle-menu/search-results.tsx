@@ -216,6 +216,7 @@ function ResultRow({
         format: result.format,
         downloadAuth: result.downloadAuth,
         localTrusted: result.localTrusted === true,
+        providerDerived: result.homeNetwork ? false : undefined,
         label: t("Subtitle"),
       });
       if (outcome === "ok") {

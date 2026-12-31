@@ -38,6 +38,7 @@ import {
   type ProgressiveHandle,
 } from "@/lib/subtitles/autosync/torrent-sync";
 import { resolveSwapCues, type OsConfig } from "@/lib/subtitles/autosync/opensubtitles";
+import type { SubtitleReach } from "@/lib/subtitles/types";
 import {
   isDelayOnlyTransform,
   type SubtitleFormat,
@@ -2674,7 +2675,7 @@ async function writeSyncedTrack(
 
 async function applySwap(
   b: PlayerBridge,
-  subSwap: { url: string; format: "srt" | "vtt" },
+  subSwap: SubtitleReach & { url: string; format: "srt" | "vtt" },
   os: OsConfig,
   isCurrent: () => boolean,
 ): Promise<boolean> {

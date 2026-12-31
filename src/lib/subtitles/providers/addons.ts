@@ -10,7 +10,11 @@ import {
   classifyProviderSubtitleMetadata,
   type ProviderSubtitleFlags,
 } from "../provider-classification";
-import { isLocalAddonSubtitleUrl, isSafeProviderSubtitleUrl } from "../provider-url";
+import {
+  isHomeAddonSubtitleUrl,
+  isLocalAddonSubtitleUrl,
+  isSafeProviderSubtitleUrl,
+} from "../provider-url";
 import {
   inferSubtitleUpstreamProvider,
   subtitleContextTitle,
@@ -118,8 +122,12 @@ async function fetchAddonSubtitles(
 }
 
 function isUsable(row: RawAddonSub, addonBase: string): boolean {
-  if (!row.url || !isPlausibleLang(row.lang)) return false;
-  return isLocalAddonSubtitleUrl(row.url, addonBase) || isSafeProviderSubtitleUrl(row.url);
+  if (!row.url || typeof row.url !== "string" || !isPlausibleLang(row.lang)) return false;
+  return (
+    isLocalAddonSubtitleUrl(row.url, addonBase) ||
+    isHomeAddonSubtitleUrl(row.url, addonBase) ||
+    isSafeProviderSubtitleUrl(row.url)
+  );
 }
 
 /** A hash, a name or one of several ids can narrow a reply to other languages, so only rows the user can read count. */
@@ -306,6 +314,7 @@ export async function searchAddons(
         author: s.author?.trim() || s.uploader?.trim() || undefined,
         ...classification,
         ...(localTrusted ? { localTrusted: true } : {}),
+        ...(isHomeAddonSubtitleUrl(s.url, addonBase) ? { homeNetwork: true } : {}),
         upstreamProvider: inferSubtitleUpstreamProvider(
           s.provider,
           s.source,

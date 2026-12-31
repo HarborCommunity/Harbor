@@ -105,6 +105,7 @@ export function VariantRow({
             format: track.format ?? subExt(track),
             downloadAuth: track.downloadAuth,
             localTrusted: track.localTrusted === true,
+            providerDerived: track.providerDerived,
             label: tr("Subtitle"),
           })
       : undefined,

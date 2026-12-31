@@ -704,7 +704,7 @@ export async function runExperimentalPivotAutoSync(
             requestHeaders: subtitleTrackDownloadHeaders(
               result.downloadAuth,
               result.url,
-              result.localTrusted !== true,
+              result.localTrusted !== true && result.homeNetwork !== true,
             ),
           });
           cleanups.push(prepared.cleanup);
