@@ -745,8 +745,9 @@ const PosterCard = memo(function PosterCard({
                 style={{ minHeight: captionRoom(settings.cardTitleScale) }}
               >
                 <p
+                  dir="auto"
                   style={captionTitleStyle(settings.cardTitleScale)}
-                  className={`${reason ? "line-clamp-1" : "line-clamp-2"} font-semibold text-ink`}
+                  className={`${reason ? "line-clamp-1" : "line-clamp-2"} font-semibold text-ink [text-align:-webkit-match-parent]`}
                 >
                   {preferredTitle || translatedTitle || meta.name}
                 </p>

@@ -131,6 +131,18 @@ test("never beside the update card", () =>
     assert.equal(state(), "offer");
   }));
 
+test("the card stands above the floating menu of MinUI", async () => {
+  const wearing = (preset: string) => ({ own: { theme: { ...DEFAULT_THEME, preset } } });
+  // The menu ends 108px above the window's edge, whatever else pushes both of them up.
+  const lift = () => 16 * Number(/([\d.]+)rem/.exec(card()!.style.bottom)![1]);
+  await harbor(async () => {
+    assert.ok(lift() > 108);
+    await push("yes");
+    assert.ok(lift() < 40, "the new look has no such menu");
+  }, wearing("minui"));
+  await harbor(async () => assert.ok(lift() < 40), wearing("nord"));
+});
+
 test("not in the TV view, and it waits there", () =>
   harbor(async () => {
     await act(() => enterBigPicture());

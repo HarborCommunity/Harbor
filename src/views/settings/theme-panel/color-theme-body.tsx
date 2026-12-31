@@ -33,6 +33,7 @@ export function ColorThemeBody({
   onSaveCustom: (c: CustomColors) => void;
   onClearCustom: () => void;
 }) {
+  const t = useT();
   const [editing, setEditing] = useState(false);
   const editorRef = useRef<HTMLDivElement>(null);
   const tileRef = useRef<HTMLButtonElement>(null);
@@ -126,7 +127,7 @@ export function ColorThemeBody({
                   className="mt-0.5 text-[15.5px] leading-[22px]"
                   style={{ color: p.swatch[2], opacity: 0.7 }}
                 >
-                  {p.blurb}
+                  {t(p.blurb)}
                 </p>
               </div>
             </button>

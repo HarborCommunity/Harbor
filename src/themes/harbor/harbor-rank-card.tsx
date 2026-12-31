@@ -112,8 +112,9 @@ export const HarborRankCard = memo(function HarborRankCard({
           style={{ ...CAPTION, minHeight: captionRoom(settings.cardTitleScale) }}
         >
           <p
+            dir="auto"
             style={captionTitleStyle(settings.cardTitleScale)}
-            className="line-clamp-2 font-semibold text-ink"
+            className="line-clamp-2 font-semibold text-ink [text-align:-webkit-match-parent]"
           >
             {meta.name}
           </p>

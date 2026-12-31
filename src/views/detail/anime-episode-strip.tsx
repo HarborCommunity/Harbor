@@ -244,7 +244,7 @@ function AnimeEpisodeStripCard({
         )}
 
         {settings.showEpisodeRating && ep.rating != null && ep.rating > 0 && (
-          <span className="absolute start-2 top-2 z-[6] opacity-0 drop-shadow-md transition-opacity duration-200 group-hover:opacity-100">
+          <span className="absolute start-2 top-2 z-[6] rounded-md bg-black/55 px-1.5 py-0.5 opacity-0 drop-shadow-md backdrop-blur-sm transition-opacity duration-200 group-hover:opacity-100">
             <EpisodeRatingBadge value={ep.rating} isImdb={!!ep.ratingIsImdb} />
           </span>
         )}

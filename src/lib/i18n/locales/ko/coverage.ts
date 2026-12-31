@@ -713,7 +713,7 @@ const coverage: Record<string, string> = {
   "Increase the subtitle text size.": "자막 글자 크기를 키웁니다.",
   "Audio: {name}": "오디오: {name}",
   "Subtitle size: {size}": "자막 크기: {size}",
-  "In library": "In library",
+  "In library": "라이브러리에 있음",
   "Maps HDR sources to SDR. Works with embedded playback and SDR displays.":
     "HDR 소스를 SDR로 변환합니다. 내장 재생 및 SDR 디스플레이에서 작동합니다.",
   "Uses mpv's native window and automatic Wayland color management (mpv 0.41 or newer recommended). Requires a compatible GPU driver, compositor and HDR-enabled display. X11 falls back to SDR. Restart playback to apply.":

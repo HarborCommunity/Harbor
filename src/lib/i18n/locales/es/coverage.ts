@@ -929,7 +929,7 @@ const coverage: Record<string, string> = {
   "NYT Books API key": "Clave de API de NYT Books",
   "Choose whether Harbor prefers direct and debrid sources, peer-to-peer torrents, or shows both.":
     "Elige si Harbor prefiere fuentes directas y debrid, torrents entre pares o muestra ambas.",
-  "In library": "In library",
+  "In library": "En la biblioteca",
   "Maps HDR sources to SDR. Works with embedded playback and SDR displays.":
     "Convierte las fuentes HDR a SDR. Funciona con la reproducción integrada y las pantallas SDR.",
   "Uses mpv's native window and automatic Wayland color management (mpv 0.41 or newer recommended). Requires a compatible GPU driver, compositor and HDR-enabled display. X11 falls back to SDR. Restart playback to apply.":

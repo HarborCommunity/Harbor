@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { answerNewLook, goBackToOldLook, tryNewLook } from "@/lib/pick-a-look";
 import { useSettings } from "@/lib/settings";
-import { getThemeById, THEME_PRESETS } from "@/lib/theme";
+import { activeLayout, getThemeById, THEME_PRESETS } from "@/lib/theme";
 import { PreviewImage } from "@/views/settings/preview-image";
 
 /** Offers the new look to people who have Harbor already, and then to keep it or to go back. */
@@ -13,6 +13,9 @@ export function NewLookCard({ trying }: { trying: boolean }) {
   const { settings, update } = useSettings();
   const old = getThemeById(settings.lookBeforeTrying ?? settings.theme.preset)?.name;
   const title = trying ? t("This is the new look") : t("Harbor has a new look");
+
+  // MinUI's floating menu ends 108px above the edge, and its pages keep the same room free.
+  const above = activeLayout(settings.theme) === "minui" ? "7.5rem" : "1.25rem";
 
   const onYes = (e: MouseEvent) => {
     // The buttons stand where the ones before them stood: a double click would answer both.
@@ -26,8 +29,7 @@ export function NewLookCard({ trying }: { trying: boolean }) {
       aria-label={title}
       data-new-look-card={trying ? "trying" : "offer"}
       style={{
-        bottom:
-          "calc(1.25rem + var(--harbor-music-dock, 0px) + var(--harbor-viewport-bottom, 0px))",
+        bottom: `calc(${above} + var(--harbor-music-dock, 0px) + var(--harbor-viewport-bottom, 0px))`,
       }}
       className="fixed end-5 z-40 w-[372px] max-w-[calc(100vw-2.5rem)] overflow-hidden rounded-2xl border border-edge bg-canvas bg-[linear-gradient(var(--color-elevated),var(--color-elevated))] shadow-[0_24px_70px_rgba(0,0,0,0.5)]"
     >

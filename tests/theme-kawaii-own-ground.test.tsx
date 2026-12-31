@@ -33,3 +33,27 @@ for (const [what, page] of [
       style.remove();
     }
   });
+
+test("what lies on Home's picture keeps clear of Kawaii's menu", () => {
+  const style = document.head.appendChild(document.createElement("style"));
+  style.textContent = kawaiiCss;
+  const home = document.body.appendChild(document.createElement("div"));
+  home.innerHTML = `
+    <div data-hero-overlay-slot="notices" style="position:absolute;top:0"></div>
+    <div data-scroll-anchor="hero">
+      <div data-hero-overlay-slot="seasonal" style="position:absolute;top:20px"></div>
+    </div>`;
+  try {
+    const tops = [...home.querySelectorAll("[data-hero-overlay-slot]")].map((e) =>
+      Number.parseFloat(getComputedStyle(e).top),
+    );
+    // The menu is 50px high, and the picture begins at the window's edge behind it.
+    assert.deepEqual(
+      tops.map((top) => top > 50),
+      [true, true],
+    );
+  } finally {
+    style.remove();
+    home.remove();
+  }
+});

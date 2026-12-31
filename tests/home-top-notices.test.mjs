@@ -54,33 +54,38 @@ const { Home } = evaluateModule(
     "@/lib/anime-hide": { useHideAnimeRows: (rows) => rows, useHideAnimeSlides: (all) => all },
     "@/components/nudge": evaluateModule("src/components/nudge.tsx", known(shared)),
     "@/components/row": { Row: () => null, ScrollRootContext: createContext(null) },
+    "./home/customize-bar": {
+      CustomizeBar: ({ onToggleEdit }) => h("button", { "data-edit": "", onClick: onToggleEdit }),
+    },
   }),
 );
 
 /** Where Home lays the TMDB bar and the seasonal box. */
-async function top({ bar = true, homeRows = {}, placement = "small", ...more } = {}) {
+async function top({ bar = true, homeRows = {}, placement = "small", edit = false, ...more } = {}) {
   settings = { ...DEFAULT, tmdbKey: "", ...more, homeRows: { ...DEFAULT.homeRows, ...homeRows } };
   closed = !bar;
   let seen;
-  await withDomPage(async ({ document, window, render }) => {
+  await withDomPage(async ({ document, window, render, act }) => {
     window.HTMLElement.prototype.scrollTo = () => {};
     const seasonalInvitation = h("b", null, "Christmas");
     await render(
       h(Home, { active: false, seasonalInvitation, seasonalInvitationPlacement: placement }),
     );
+    if (edit) await act(() => document.querySelector("[data-edit]").click());
     const [box] = document.querySelectorAll("b");
     const [close] = document.querySelectorAll("[aria-label='Dismiss']");
     // Two things in one layer stand below each other; a layer of its own lies on what is there.
-    const layer = (el) => el.closest(".absolute");
+    const layer = (el) => el?.closest(".absolute");
     seen = {
       boxes: document.querySelectorAll("b").length,
       bar: !!close,
       barLiesOnPage: !!close && !!layer(close),
+      barInSlot: !!close?.closest("[data-hero-overlay-slot='notices']"),
       together: !!close && layer(close) === layer(box),
-      barFirst: !!close && !!(close.compareDocumentPosition(box) & 4),
-      boxOnHero: !!box.closest("[data-scroll-anchor='hero']"),
+      barFirst: !!close && !!box && !!(close.compareDocumentPosition(box) & 4),
+      boxOnHero: !!box?.closest("[data-scroll-anchor='hero']"),
       // The remote's arrows go from the picture's buttons to the box only inside one zone.
-      boxInHeroZone: !!box.closest("[data-tv-hero-zone]"),
+      boxInHeroZone: !!box?.closest("[data-tv-hero-zone]"),
     };
   });
   return seen;
@@ -104,7 +109,10 @@ test("the seasonal box stands under the TMDB bar, not behind it", async () => {
 test("the bar lies on the picture only where the picture comes first", async () => {
   const first = await top();
   assert.deepEqual([first.barLiesOnPage, first.boxInHeroZone], [true, true]);
-  assert.equal((await top({ homeRows: { hidden: ["hero"] } })).barLiesOnPage, false);
+  // By this name a look with a menu over the picture moves it.
+  assert.ok(first.barInSlot);
+  const without = await top({ homeRows: { hidden: ["hero"] } });
+  assert.deepEqual([without.barLiesOnPage, without.barInSlot], [false, false]);
   const below = await top({ homeRows: { cwTop: true } });
   assert.deepEqual([below.barLiesOnPage, below.boxOnHero], [false, true]);
 });
@@ -116,4 +124,11 @@ test("the box is on the picture when there is no bar, and below it when that is 
   }
   const under = await top({ placement: "below-hero" });
   assert.deepEqual([under.boxes, under.boxOnHero, under.together], [1, false, false]);
+});
+
+test("while Home is edited nothing lies on the picture, where the button to hide it is", async () => {
+  for (const given of [{}, { bar: false }]) {
+    const { barLiesOnPage, boxOnHero } = await top({ ...given, edit: true });
+    assert.deepEqual([barLiesOnPage, boxOnHero], [false, false]);
+  }
 });
