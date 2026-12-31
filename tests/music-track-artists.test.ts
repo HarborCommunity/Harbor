@@ -1,6 +1,5 @@
 import { artistCreditParts } from "../src/lib/music/search-artists";
 import { featuredCreditNames } from "../src/lib/music/artist-credit";
-import { withTimeout } from "../src/lib/progressive-rows";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -9,11 +8,6 @@ const source = readFileSync(
   new URL("../src/views/music/music-detail-data.ts", import.meta.url),
   "utf8",
 );
-const bands = ["Simon & Garfunkel", "Earth, Wind & Fire"];
-const resolveDisplayCredits = async (name: string) =>
-  name.includes("Silent")
-    ? new Promise<{ name: string }[]>(() => {})
-    : (bands.includes(name) ? [name] : artistCreditParts(name)).map((part) => ({ name: part }));
 const identityKey = (name: string) =>
   name.normalize("NFKC").trim().toLowerCase().replace(/[ ]+/g, " ");
 function load(profile: any, search: any, authority: any = {}) {
@@ -38,19 +32,14 @@ function load(profile: any, search: any, authority: any = {}) {
       id.includes("search-artists")
         ? { artistCreditParts }
         : id.includes("artist-credit")
-          ? { featuredCreditNames, resolveDisplayCredits }
+          ? { featuredCreditNames }
           : id.includes("artist-authority")
             ? identity
             : id.includes("recording-profile")
               ? { loadRecordingProfile: async () => profile }
               : id.includes("/catalog")
                 ? { searchTyped: search }
-                : id.includes("progressive-rows")
-                  ? {
-                      withTimeout: (work: Promise<unknown>, ms: number) =>
-                        withTimeout(work, ms / 100),
-                    }
-                  : {},
+                : {},
     module,
     module.exports,
   );
@@ -92,39 +81,6 @@ test("collaboration resolves individual artist cards through the one authority",
     people.map((p) => p.id),
   );
   assert.deepEqual(calls, [names.join(" & ")]);
-});
-test("more albums include the joint ones that credit the album's artist among others", async () => {
-  const album = (id: string, artist: string) => ({ id, artist, title: id, connectorId: "catalog" });
-  const more = async (artist: string, found: string[]) => {
-    const albums = found.map((name) => album(name, name));
-    const api = load(null, async () => ({ artists: [], albums, tracks: [] }));
-    const result = await api.loadDetailRows({ ...album("open", artist), kind: "album" } as any);
-    return result.rows.flatMap((row) => row.items.map((item) => item.id));
-  };
-  assert.deepEqual(await more("¥$", ["¥$, Kanye West & Ty Dolla $ign", "¥$pHin", "Kanye West"]), [
-    "¥$, Kanye West & Ty Dolla $ign",
-  ]);
-  assert.deepEqual(
-    await more("Earth, Wind & Fire", ["Earth, Wind & Fire", "Fire & Ice"]),
-    ["Earth, Wind & Fire"],
-    "a part of the band's own name is not another artist",
-  );
-  assert.deepEqual(
-    await more("Simon", ["Simon & Garfunkel", "Simon", "Simon & Milo"]),
-    ["Simon", "Simon & Milo"],
-    "a band is not a joint credit of an artist named like a part of it",
-  );
-  assert.deepEqual(
-    await more("Nas & DJ Premier", ["Nas", "Nas & DJ Premier", "Mobb Deep"]),
-    ["Nas", "Nas & DJ Premier"],
-    "each artist of a joint album still counts",
-  );
-  assert.deepEqual(await more("open", ["open"]), [], "the open album itself is not another one");
-  assert.deepEqual(
-    await more("Simon", ["Simon & Silent", "Simon"]),
-    ["Simon"],
-    "a lookup without an answer costs only its own album",
-  );
 });
 test("verified band names containing ampersands stay intact", async () => {
   const band = person("Simon & Garfunkel", "deezer:artist:9");

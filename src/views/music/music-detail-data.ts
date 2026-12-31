@@ -1,9 +1,8 @@
 import { artistCreditParts } from "@/lib/music/search-artists";
-import { featuredCreditNames, resolveDisplayCredits } from "@/lib/music/artist-credit";
+import { featuredCreditNames } from "@/lib/music/artist-credit";
 import { artistIdentityKey, identityForRef, resolveArtist } from "@/lib/music/artist-authority";
 import { loadRecordingProfile } from "@/lib/music/recording-profile";
 import { loadArtistRarities } from "@/lib/music/artist-rarities";
-import { withTimeout } from "@/lib/progressive-rows";
 import {
   albumTracks,
   artistCatalog,
@@ -18,9 +17,9 @@ import type { MusicArtistRef, MusicCatalogItem, MusicTrack } from "@/lib/music/t
 import type { MusicDetailState } from "./music-detail";
 import { tracksOf } from "./music-band-types";
 
-function creditedTo(entry: { artist: string }, name: string): boolean {
+function creditedTo(track: MusicTrack, name: string): boolean {
   const wanted = artistIdentityKey(name);
-  return [entry.artist, ...artistCreditParts(entry.artist)].some(
+  return [track.artist, ...artistCreditParts(track.artist)].some(
     (part) => artistIdentityKey(part) === wanted,
   );
 }
@@ -169,19 +168,8 @@ export async function loadDetailRows(
     const credits = new Set(
       [item.artist, ...artistCreditParts(item.artist)].map(artistIdentityKey),
     );
-    const wanted = artistIdentityKey(item.artist);
-    const listed = await Promise.all(
-      results.albums.map(async (album) => {
-        if (album.id === item.id) return false;
-        if (credits.has(artistIdentityKey(album.artist))) return true;
-        if (!creditedTo(album, item.artist)) return false;
-        // "Simon & Garfunkel" is one band, not a joint album of an artist called Simon.
-        const parts = await withTimeout(resolveDisplayCredits(album.artist), 4000).catch(() => []);
-        return parts.some((part) => artistIdentityKey(part.name) === wanted);
-      }),
-    );
     const albums = results.albums
-      .filter((_, index) => listed[index])
+      .filter((album) => album.id !== item.id && credits.has(artistIdentityKey(album.artist)))
       .map((album) => ({ ...album, kind: "album" as const }));
     const rows = albums.length
       ? [
