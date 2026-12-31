@@ -55,6 +55,7 @@ import { resolveMeta } from "@/lib/meta-resource";
 import { registerSeasonPosters } from "@/lib/season-poster-registry";
 import { useMetadataSourceValues } from "@/hooks/use-metadata-source-values";
 import { useEpisodeSource } from "@/hooks/use-episode-source";
+import { useMangaLookup } from "@/lib/manga/use-manga-lookup";
 import { useMdblistScores } from "@/lib/providers/mdblist";
 import { adoptRemoteResume, lastPlayedEpisode, readResumeEntry } from "@/lib/resume";
 import { advancePastFinished } from "@/lib/detail-resume-advance";
@@ -512,6 +513,7 @@ function DetailContent({
     openManga,
     metaHasSeasonScroll,
   } = useView();
+  const { look: lookUpManga } = useMangaLookup();
   const detailSeasonPosters = sourceText.seasonPosters ?? detail?.seasonPosters;
   const seasonPosterIds = useMemo(
     () => [
@@ -3816,11 +3818,7 @@ function DetailContent({
                   title={t("Adaptations")}
                   nodes={anilistExtra.adaptations}
                   badgeCollections
-                  onOpen={async (node) => {
-                    const { searchManga } = await import("@/lib/manga/api");
-                    const found = (await searchManga(node.title, 0))[0];
-                    openManga(found?.id);
-                  }}
+                  onOpen={(node) => void lookUpManga(node.title, (found) => openManga(found?.id))}
                 />
               ),
             });

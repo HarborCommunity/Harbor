@@ -324,3 +324,21 @@ test("the adult filter excludes marked extensions from the source picker and dir
     adultFilter.setActiveAdultFilter(true);
   }
 });
+
+for (const mode of ["rest", "graphql"] as const) {
+  test(`${mode}: a title from a list opens from the extensions when the library lacks it`, async () => {
+    const { provider } = setup(mode);
+    const { findMangaByTitle } = load("open-resolve", {
+      "@/lib/manga/api": {
+        searchManga: (query: string) => provider.search(query, 0),
+        searchMangaEverywhere: (query: string) => provider.searchAll(query),
+      },
+      "@/lib/manga/sources/aggregate": {},
+      "@/lib/manga/search-relevance": load("search-relevance", {}),
+      "@/lib/manga/title": load("title", {}),
+    });
+    assert.deepEqual(await provider.search("Source result", 0), [], "only the library");
+    assert.equal((await findMangaByTitle("Source result")).id, "7~99");
+    assert.equal((await findMangaByTitle("Saved 7")).id, "9~7", "the library goes first");
+  });
+}

@@ -17,7 +17,8 @@
  * works for Japanese/Chinese/Korean titles that the latin-only tracker matcher
  * cannot compare. A match is never guessed from the first result.
  */
-import { mangaDetail, searchMangaEverywhere } from "@/lib/manga/api";
+import { mangaDetail, searchManga, searchMangaEverywhere } from "@/lib/manga/api";
+import { rankMangaSearch } from "@/lib/manga/search-relevance";
 import { streamAll } from "@/lib/manga/sources/aggregate";
 import { mangaTitlesMatch } from "@/lib/manga/title";
 import type { MangaSummary } from "@/lib/manga/types";
@@ -64,4 +65,24 @@ export async function resolveMangaOpen(target: MangaOpenTarget): Promise<Resolve
   }
 
   return null;
+}
+
+/**
+ * The manga behind a title that comes from outside the sources: a chart, a related work. A Suwayomi
+ * server's own search only knows its library, so the extensions are asked as well. They send
+ * something else when they lack a title ("Monster Musume" for "Monster"), so of them only the title
+ * itself is taken. A source's own search may know it under a name that it does not list.
+ */
+export async function findMangaByTitle(title: string): Promise<MangaSummary | null> {
+  const plain = title.replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const queries = [...new Set([title.trim(), plain])].filter(Boolean);
+  const own: MangaSummary[] = [];
+  for (const search of [searchManga, searchMangaEverywhere])
+    for (const query of queries) {
+      const hits = await search(query).catch(() => [] as MangaSummary[]);
+      const exact = pick(hits, title);
+      if (exact) return exact;
+      if (search === searchManga) own.push(...hits);
+    }
+  return rankMangaSearch(own, title)[0] ?? null;
 }
