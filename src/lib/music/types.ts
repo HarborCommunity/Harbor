@@ -137,9 +137,13 @@ export type MusicAlbumRef = {
   trackCount?: number;
   /** Undefined where the provider does not say. Only a real false means clean. */
   explicit?: boolean;
+  /** The artist's own page in the same catalog, where the provider names it. */
+  artistId?: string | null;
 };
 
 export type MusicArtistRef = {
+  /** A provider named this very page, so a lookup of the name may not replace it. */
+  exact?: boolean;
   musicBrainzId?: string;
   id: string;
   connectorId: string;

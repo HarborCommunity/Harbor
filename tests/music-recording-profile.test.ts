@@ -85,6 +85,7 @@ test("unique title and artist supply separate catalog/album identities without c
   const profile = await c.loadRecordingProfile(Object.freeze(track));
   assert.equal(profile?.catalogTrack.id, "deezer:track:21");
   assert.equal(profile?.album.id, "deezer:album:8");
+  assert.equal(profile?.album.artistId, "deezer:artist:5");
   assert.equal(profile?.primaryArtist.id, "deezer:artist:5");
   assert.equal(
     profile?.catalogTrack.durationSeconds,

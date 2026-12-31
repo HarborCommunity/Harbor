@@ -38,6 +38,7 @@ pub fn album_ref(client: &SubsonicClient, album: model::AlbumId3) -> MusicAlbumR
         year: album.year,
         track_count: album.song_count,
         explicit: None,
+        artist_id: None,
     }
 }
 

@@ -1001,6 +1001,7 @@ mod tests {
             year: Some(2003),
             track_count: Some(14),
             explicit: None,
+            artist_id: None,
         };
         let bare = items::track(
             "MdVBSHOMWSY",

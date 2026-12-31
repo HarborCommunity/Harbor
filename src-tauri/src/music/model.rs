@@ -27,6 +27,9 @@ pub struct MusicAlbumRef {
     pub track_count: Option<u32>,
     #[serde(default)]
     pub explicit: Option<bool>,
+    /// The artist's own page in the same catalog, where the provider names it.
+    #[serde(default)]
+    pub artist_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -253,6 +256,7 @@ mod tests {
             year: Some(2003),
             track_count: Some(14),
             explicit: None,
+            artist_id: None,
         });
         let value = serde_json::to_value(&album).expect("album item");
         assert_eq!(value["kind"], "album");

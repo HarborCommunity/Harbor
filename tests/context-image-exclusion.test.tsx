@@ -97,6 +97,7 @@ test("music album, artist and playlist menus omit image saving without losing th
     "@/components/music/music-navigate": { useMusicNavigate: () => navigation },
     "@/components/music/music-playlist-picker": {},
     "@/components/music/music-track-menu": {},
+    "@/lib/music/album-artist": {},
     "@/lib/music/player": {},
     "@/lib/music/pinned-playlists": {},
   });

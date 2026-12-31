@@ -19,6 +19,7 @@ import {
 } from "@/components/icons/music-icons";
 import { MusicNowPlayingMark } from "@/components/music/music-now-playing-mark";
 import { useMusicSourcePicker } from "@/components/music/music-source-picker";
+import { albumArtist } from "@/lib/music/album-artist";
 import { nowPlayingMatches } from "@/lib/music/now-playing-key";
 import { useMusicNowPlaying } from "@/lib/music/use-now-playing";
 import { MusicHomeHeroSkeleton } from "@/components/music/music-skeletons";
@@ -177,6 +178,7 @@ export function MusicHomeHero({
                 <MusicArtistLink
                   name={artist}
                   track={feature?.kind === "track" ? feature : undefined}
+                  page={feature && albumArtist(feature)}
                 />
               ) : (
                 t("music.home.body")
@@ -285,6 +287,7 @@ export function MusicHomeHero({
                 <MusicArtistLink
                   name={item.artist}
                   track={item.kind === "track" ? item : undefined}
+                  page={albumArtist(item)}
                   className="music-feature-artist"
                 />
               </div>

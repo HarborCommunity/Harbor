@@ -4,7 +4,23 @@ use crate::music::{
     MusicCatalogPage, MusicCatalogScope, MusicTrack,
 };
 use serde::Deserialize;
+use std::collections::HashMap;
+use std::future::Future;
+use std::sync::Mutex;
+use std::time::Duration;
 
+/// The longest that an artist's releases wait for the names of those who lead them.
+const LEADS_WAIT: Duration = Duration::from_secs(3);
+#[derive(Clone, PartialEq)]
+struct Lead {
+    id: Option<String>,
+    name: String,
+}
+/// Per album the other artist who leads it, or none when the artist of the page does.
+type Leads = HashMap<String, Option<Lead>>;
+/// The artist whose search was answered last and in full, for the further pages of the same artist.
+type KeptLeads = Mutex<Option<(u64, Leads)>>;
+static KEPT_LEADS: KeptLeads = Mutex::new(None);
 const CHART_ALBUMS: &str = "https://api.deezer.com/chart/0/albums?limit=25&index=0";
 const CHART_ARTISTS: &str = "https://api.deezer.com/chart/0/artists?limit=25&index=0";
 const CHART_TRACKS: &str = "https://api.deezer.com/chart/0/tracks?limit=25&index=0";
@@ -227,15 +243,120 @@ pub async fn artist_catalog(
 ) -> Result<MusicCatalogPage, String> {
     let id = super::numeric_id(&artist.id, "deezer:artist:")?;
     let offset = super::page_offset(artist, kind, cursor)?;
-    let path = match kind {
-        MusicCatalogKind::Tracks => "top",
-        MusicCatalogKind::Albums => "albums",
-    };
+    if kind == MusicCatalogKind::Albums {
+        return artist_releases(artist, offset, &KEPT_LEADS, |url| async move {
+            fetch(&url).await
+        })
+        .await;
+    }
     let raw = fetch(&format!(
-        "https://api.deezer.com/artist/{id}/{path}?limit=50&index={offset}"
+        "https://api.deezer.com/artist/{id}/top?limit=50&index={offset}"
     ))
     .await?;
     parse_artist_page(&raw, artist, kind, offset)
+}
+
+async fn artist_releases<F, Fut>(
+    artist: &MusicArtistRef,
+    offset: u64,
+    kept: &KeptLeads,
+    fetch_page: F,
+) -> Result<MusicCatalogPage, String>
+where
+    F: Fn(String) -> Fut,
+    Fut: Future<Output = Result<String, String>>,
+{
+    let id = super::numeric_id(&artist.id, "deezer:artist:")?;
+    let known = (offset > 0)
+        .then(|| kept.lock().ok()?.clone())
+        .flatten()
+        .filter(|(owner, _)| *owner == id);
+    let releases = fetch_page(format!(
+        "https://api.deezer.com/artist/{id}/albums?limit=50&index={offset}"
+    ));
+    let (raw, leads) = tokio::try_join!(releases, async {
+        Ok(match known {
+            Some((_, leads)) => leads,
+            None => release_leads(id, &artist.name, kept, &fetch_page).await,
+        })
+    })?;
+    let mut page = parse_artist_page(&raw, artist, MusicCatalogKind::Albums, offset)?;
+    name_leads(&mut page.items, &leads);
+    Ok(page)
+}
+
+/// Asks the album search who leads the releases this artist shares with others: their list does not say.
+async fn release_leads<F, Fut>(id: u64, name: &str, kept: &KeptLeads, fetch_page: &F) -> Leads
+where
+    F: Fn(String) -> Fut,
+    Fut: Future<Output = Result<String, String>>,
+{
+    let search = |index: &str| {
+        let url = url::Url::parse_with_params(
+            "https://api.deezer.com/search/album",
+            [("q", name.trim()), ("limit", "100"), ("index", index)],
+        );
+        let reply = url.map(|url| fetch_page(url.into()));
+        async move {
+            let body = tokio::time::timeout(LEADS_WAIT, reply.ok()?).await.ok()?;
+            unwrap_envelope::<serde_json::Value>(&body.ok()?).ok()
+        }
+    };
+    // The search ends after about 300 albums.
+    let (first, second, third) = tokio::join!(search("0"), search("100"), search("200"));
+    let pages = [first, second, third];
+    let complete = pages.iter().all(Option::is_some);
+    let leads: Leads = pages
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|entry| {
+            let album = serde_json::from_value::<Album>(entry).ok()?;
+            let lead = album.artist?;
+            let other = match lead.id == Some(id) {
+                true => None,
+                false => Some(Lead {
+                    id: lead.id.map(artist_ref_id),
+                    name: non_empty(lead.name)?,
+                }),
+            };
+            Some((format!("deezer:album:{}", album.id?), other))
+        })
+        .collect();
+    if let (true, Ok(mut kept)) = (complete, kept.lock()) {
+        *kept = Some((id, leads.clone()));
+    }
+    leads
+}
+
+/// The search often knows only the explicit or only the clean cut of a release, so one names the other.
+fn name_leads(items: &mut [MusicCatalogItem], leads: &Leads) {
+    let cut = |album: &MusicAlbumRef, other: bool| {
+        let explicit = album.explicit? != other;
+        Some((album.title.to_lowercase(), album.year?, explicit))
+    };
+    let mut cuts: HashMap<_, Option<&Option<Lead>>> = HashMap::new();
+    for item in items.iter() {
+        if let MusicCatalogItem::Album(album) = item {
+            if let (Some(key), Some(lead)) = (cut(album, false), leads.get(&album.id)) {
+                // Different artists can release the same title in one year, so those name nobody.
+                cuts.entry(key)
+                    .and_modify(|held| *held = held.filter(|held| *held == lead))
+                    .or_insert(Some(lead));
+            }
+        }
+    }
+    for item in items {
+        if let MusicCatalogItem::Album(album) = item {
+            let lead = leads
+                .get(&album.id)
+                .or_else(|| cuts.get(&cut(album, true)?).copied().flatten());
+            if let Some(Some(lead)) = lead {
+                album.artist.clone_from(&lead.name);
+                album.artist_id.clone_from(&lead.id);
+            }
+        }
+    }
 }
 
 fn parse_artist_page(
@@ -363,6 +484,10 @@ fn parse_albums(body: &str, limit: usize) -> Result<Vec<MusicAlbumRef>, String> 
         .collect::<Vec<_>>())
 }
 
+fn artist_ref_id(id: u64) -> String {
+    format!("deezer:artist:{id}")
+}
+
 fn album(entry: Album) -> Option<MusicAlbumRef> {
     let id = entry.id?;
     let title = non_empty(entry.title)?;
@@ -377,6 +502,7 @@ fn album(entry: Album) -> Option<MusicAlbumRef> {
         year: entry.release_date.as_deref().and_then(release_year),
         track_count: entry.nb_tracks,
         explicit: entry.explicit_lyrics,
+        artist_id: credit.id.map(artist_ref_id),
     })
 }
 
@@ -529,6 +655,311 @@ mod tests {
         assert!(cursor.is_none());
         assert_eq!(ids.len(), 133);
         assert_eq!(ids[132], "deezer:album:133");
+    }
+
+    fn releases() -> String {
+        serde_json::json!({"total": 104, "data": (1..=4).map(|id|
+            serde_json::json!({"id": id, "title": format!("Release {id}")})
+        ).collect::<Vec<_>>()})
+        .to_string()
+    }
+
+    fn found(entries: &[(u64, u64, &str)]) -> String {
+        serde_json::json!({"data": entries.iter().map(|(album, id, name)|
+            serde_json::json!({"id": album, "artist": {"id": id, "name": name}})
+        ).collect::<Vec<_>>()})
+        .to_string()
+    }
+
+    fn artist_ids(page: &MusicCatalogPage) -> Vec<Option<&str>> {
+        page.items
+            .iter()
+            .map(|item| match item {
+                MusicCatalogItem::Album(album) => album.artist_id.as_deref(),
+                _ => panic!("album"),
+            })
+            .collect()
+    }
+
+    fn credits(page: &MusicCatalogPage) -> Vec<&str> {
+        page.items
+            .iter()
+            .map(|item| match item {
+                MusicCatalogItem::Album(album) => album.artist.as_str(),
+                _ => panic!("album"),
+            })
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn joint_releases_carry_the_artist_that_leads_them() {
+        let artist = MusicArtistRef {
+            name: " Future ".into(),
+            ..future()
+        };
+        let urls = std::cell::RefCell::new(Vec::new());
+        // Nothing is answered before all four requests are out.
+        let all_sent = tokio::sync::Barrier::new(4);
+        let page = tokio::time::timeout(
+            Duration::from_secs(1),
+            artist_releases(&artist, 50, &Mutex::new(None), |url| {
+                let body = if url.contains("/albums") {
+                    releases()
+                } else if url.contains("index=0") {
+                    found(&[(1, 165930, "FUTURE"), (2, 246791, "Drake")])
+                } else if url.contains("index=100") {
+                    found(&[(3, 7, "Juice WRLD"), (9, 7, "Juice WRLD")])
+                } else {
+                    found(&[(4, 8, "Metro Boomin")])
+                };
+                urls.borrow_mut().push(url);
+                async {
+                    all_sent.wait().await;
+                    Ok(body)
+                }
+            }),
+        )
+        .await
+        .expect("all requests at the same time")
+        .unwrap();
+        assert_eq!(
+            credits(&page),
+            ["Future", "Drake", "Juice WRLD", "Metro Boomin"]
+        );
+        assert_eq!(
+            artist_ids(&page),
+            [
+                Some("deezer:artist:165930"),
+                Some("deezer:artist:246791"),
+                Some("deezer:artist:7"),
+                Some("deezer:artist:8")
+            ]
+        );
+        assert_eq!(page.total, Some(104));
+        assert_eq!(
+            page.next_cursor.as_deref(),
+            Some("catalog|deezer:artist:165930|albums|54")
+        );
+        urls.borrow_mut().sort();
+        assert_eq!(
+            urls.into_inner(),
+            [
+                "https://api.deezer.com/artist/165930/albums?limit=50&index=50",
+                "https://api.deezer.com/search/album?q=Future&limit=100&index=0",
+                "https://api.deezer.com/search/album?q=Future&limit=100&index=100",
+                "https://api.deezer.com/search/album?q=Future&limit=100&index=200",
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn the_other_cut_of_a_release_gets_the_same_artist() {
+        let cut = |id: u64, title: &str, date: &str, explicit: bool| serde_json::json!({"id": id, "title": title, "release_date": date, "explicit_lyrics": explicit});
+        let list = serde_json::json!({"total": 8, "data": [
+            cut(1, "Dim My Light", "2025-10-03", true),
+            cut(2, "dim my light", "2025-10-10", false),
+            cut(3, "Dim My Light", "2019-01-01", false),
+            cut(4, "Dim My Light", "2025-10-03", true),
+            cut(5, "Another", "2025-10-03", false),
+            cut(6, "Mine", "2024-02-02", false),
+            cut(7, "Mine", "2024-02-02", true),
+            {"id": 8, "title": "Dim My Light", "release_date": "2025-10-03"},
+        ]})
+        .to_string();
+        let page = artist_releases(&future(), 0, &Mutex::new(None), |url| {
+            std::future::ready(Ok(if url.contains("/albums") {
+                list.clone()
+            } else {
+                found(&[(1, 9, "JasonMartin"), (6, 165930, "FUTURE")])
+            }))
+        })
+        .await
+        .unwrap();
+        assert_eq!(
+            credits(&page),
+            [
+                "JasonMartin",
+                "JasonMartin",
+                "Future",
+                "Future",
+                "Future",
+                "Future",
+                "Future",
+                "Future"
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn cuts_with_different_artists_do_not_name_another_one() {
+        let cut = |id: u64, title: &str, explicit: bool| serde_json::json!({"id": id, "title": title, "release_date": "2026-01-02", "explicit_lyrics": explicit});
+        let undated = |id: u64, explicit: bool| serde_json::json!({"id": id, "title": "Undated", "explicit_lyrics": explicit});
+        for turned in [false, true] {
+            let mut list = vec![
+                cut(1, "Babalú", true),
+                cut(2, "Babalú", true),
+                cut(3, "Babalú", false),
+                cut(4, "Sapequinha", true),
+                cut(5, "Sapequinha", true),
+                cut(6, "Sapequinha", false),
+                cut(7, "Outro", true),
+                cut(8, "Outro", false),
+                undated(9, true),
+                undated(10, false),
+            ];
+            if turned {
+                list.reverse();
+            }
+            let list = serde_json::json!({"total": 10, "data": list}).to_string();
+            let page = artist_releases(&future(), 0, &Mutex::new(None), |url| {
+                std::future::ready(Ok(if url.contains("/albums") {
+                    list.clone()
+                } else {
+                    found(&[
+                        (1, 11, "X"),
+                        (2, 12, "Y"),
+                        (4, 165930, "FUTURE"),
+                        (5, 13, "Samu"),
+                        (7, 14, "Z"),
+                        (8, 165930, "FUTURE"),
+                        (9, 15, "W"),
+                    ])
+                }))
+            })
+            .await
+            .unwrap();
+            let mut names = credits(&page);
+            if turned {
+                names.reverse();
+            }
+            assert_eq!(
+                names,
+                ["X", "Y", "Future", "Future", "Samu", "Future", "Z", "Future", "W", "Future"]
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn further_pages_of_the_same_artist_do_not_search_again() {
+        let kept = Mutex::new(None);
+        let searches = std::cell::Cell::new(0);
+        let broken = std::cell::Cell::new(None);
+        let open = |artist: MusicArtistRef, offset| {
+            let (kept, searches, broken) = (&kept, &searches, &broken);
+            async move {
+                searches.set(0);
+                let page = artist_releases(&artist, offset, kept, |url| {
+                    std::future::ready(if url.contains("/albums") {
+                        Ok(releases())
+                    } else {
+                        searches.set(searches.get() + 1);
+                        if broken.get().is_some_and(|index| url.ends_with(index)) {
+                            Err("offline".to_string())
+                        } else {
+                            Ok(found(&[(2, 246791, "Drake")]))
+                        }
+                    })
+                })
+                .await
+                .unwrap();
+                assert_eq!(credits(&page)[1], "Drake");
+                searches.get()
+            }
+        };
+        let other = MusicArtistRef {
+            id: "deezer:artist:9".into(),
+            ..future()
+        };
+        assert_eq!(open(future(), 0).await, 3);
+        assert_eq!(open(future(), 50).await, 0);
+        assert_eq!(open(future(), 0).await, 3, "opening the page asks afresh");
+        for index in ["index=100", "index=200"] {
+            broken.set(Some(index));
+            assert_eq!(open(other.clone(), 50).await, 3, "not kept in part");
+        }
+        broken.set(None);
+        assert_eq!(open(other.clone(), 50).await, 3, "not kept in part");
+        assert_eq!(open(other, 100).await, 0);
+    }
+
+    #[tokio::test]
+    async fn releases_are_listed_without_the_names_when_the_search_fails() {
+        for reply in [
+            Err("offline".to_string()),
+            Ok("<html>".to_string()),
+            Ok(r#"{"error":{"code":4,"message":"Quota limit exceeded"}}"#.to_string()),
+            Ok(r#"{"data":[{"id":2,"artist":{"id":7,"name":" "}},{"id":3},{"artist":{"id":7,"name":"Drake"}}]}"#.to_string()),
+        ] {
+            let page = artist_releases(&future(), 0, &Mutex::new(None), |url| {
+                std::future::ready(if url.contains("/albums") {
+                    Ok(releases())
+                } else {
+                    reply.clone()
+                })
+            })
+            .await
+            .unwrap();
+            assert_eq!(credits(&page), ["Future"; 4]);
+        }
+    }
+
+    #[tokio::test]
+    async fn an_unreadable_search_entry_costs_only_its_own_name() {
+        let page = artist_releases(&future(), 0, &Mutex::new(None), |url| {
+            std::future::ready(Ok(if url.contains("/albums") {
+                releases()
+            } else {
+                r#"{"data":[null,{"id":"1","artist":{"id":7,"name":"Drake"}},{"id":2,"artist":{"id":7,"name":"Drake"}}]}"#.into()
+            }))
+        })
+        .await
+        .unwrap();
+        assert_eq!(credits(&page), ["Future", "Drake", "Future", "Future"]);
+    }
+
+    #[tokio::test]
+    async fn a_search_that_never_answers_does_not_hold_the_releases_back() {
+        let answer = |body: Option<Result<String, String>>| async move {
+            match body {
+                Some(body) => body,
+                None => std::future::pending().await,
+            }
+        };
+        let page = tokio::time::timeout(
+            Duration::from_millis(3500),
+            artist_releases(&future(), 0, &Mutex::new(None), |url| {
+                answer(url.contains("/albums").then(|| Ok(releases())))
+            }),
+        )
+        .await
+        .expect("the releases in time")
+        .unwrap();
+        assert_eq!(credits(&page), ["Future"; 4]);
+
+        // The first contact with Deezer can take two seconds and one answer is worth more than none.
+        let page = artist_releases(&future(), 0, &Mutex::new(None), |url| async move {
+            if url.contains("/albums") {
+                return Ok(releases());
+            }
+            if !url.ends_with("index=0") {
+                return std::future::pending().await;
+            }
+            tokio::time::sleep(Duration::from_secs(2)).await;
+            Ok(found(&[(2, 246791, "Drake")]))
+        })
+        .await
+        .unwrap();
+        assert_eq!(credits(&page), ["Future", "Drake", "Future", "Future"]);
+
+        let failed = tokio::time::timeout(
+            Duration::from_millis(500),
+            artist_releases(&future(), 0, &Mutex::new(None), |url| {
+                answer(url.contains("/albums").then(|| Err("offline".to_string())))
+            }),
+        )
+        .await
+        .expect("the error at once");
+        assert_eq!(failed.unwrap_err(), "offline");
     }
 
     #[test]

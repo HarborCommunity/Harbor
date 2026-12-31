@@ -37,12 +37,7 @@ const numericId = (value: unknown) =>
   typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : null;
 const uuid = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
 const nameKey = (value: string) =>
-  value
-    .normalize("NFKC")
-    .toLowerCase()
-    .replace(/[’‘]/g, "'")
-    .replace(/\s+/g, " ")
-    .trim();
+  value.normalize("NFKC").toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, " ").trim();
 const key = (value: string) =>
   nameKey(value)
     .replace(/[^\p{L}\p{N}]+/gu, " ")
@@ -352,6 +347,7 @@ export function parseDeezerRecording(
       title: text(album.title),
       artist: text(artist.name),
       artwork: cover,
+      artistId: `deezer:artist:${artistId}`,
     },
     primaryArtist: {
       id: `deezer:artist:${artistId}`,

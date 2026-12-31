@@ -10,6 +10,7 @@ import {
   resolveBillboardItem,
   type BillboardRanking,
 } from "@/lib/music/discovery-billboard";
+import { albumArtist } from "@/lib/music/album-artist";
 import type { MusicCatalogItem } from "@/lib/music/types";
 import { MusicServiceLogo } from "./music-service-logo";
 import { useMusicItemMenu } from "./music-item-menu";
@@ -228,6 +229,7 @@ export function MusicBillboardPage({
                   <MusicArtistLink
                     name={item.artist}
                     track={item.kind === "track" ? item : undefined}
+                    page={albumArtist(item)}
                   />
                 )}
                 {unmatched === item.id && <span>{t("music.billboard.match")}</span>}

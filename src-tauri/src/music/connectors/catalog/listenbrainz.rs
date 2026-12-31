@@ -136,6 +136,7 @@ fn album(release: FreshRelease) -> Option<MusicAlbumRef> {
         year: release.release_date.as_deref().and_then(release_year),
         track_count: None,
         explicit: None,
+        artist_id: None,
     })
 }
 

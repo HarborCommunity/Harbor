@@ -233,6 +233,30 @@ test("a click on a junk namesake opens the record that dominates its own source"
   assert.ok(resolved.artwork);
 });
 
+test("the page a provider names for an album is never swapped for a namesake", async () => {
+  const { authority } = harness(() => ({
+    data: [
+      { id: 248616612, name: "Jung Kook", nb_fan: 10653, picture_xl: "namesake" },
+      { id: 9172904, name: "Jungkook", nb_fan: 481939, picture_xl: "real" },
+    ],
+  }));
+  const ref = { id: "deezer:artist:9172904", connectorId: "catalog", name: "Jung Kook" };
+  assert.equal((await authority.identityForRef(ref)).id, "deezer:artist:248616612");
+  const opened = await authority.identityForRef({ ...ref, exact: true });
+  assert.equal(opened.id, ref.id);
+  assert.equal(opened.artwork, undefined, "nor does it borrow the namesake's picture");
+
+  const known = await kingVon().authority.identityForRef({
+    id: "deezer:artist:12431462",
+    connectorId: "catalog",
+    name: "King Von",
+    exact: true,
+  });
+  assert.equal(known.id, "deezer:artist:12431462");
+  assert.ok(known.artwork, "the lookup still adds the picture");
+  assert.equal(known.exact, true);
+});
+
 test("a namesake with an audience of its own is never swapped for the bigger name", async () => {
   const { authority } = harness(() => DEEZER_JOHN_WILLIAMS);
   const guitarist = { id: "deezer:artist:5604436", connectorId: "catalog", name: "John Williams" };

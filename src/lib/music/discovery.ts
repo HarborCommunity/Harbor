@@ -89,6 +89,8 @@ export function parseMusicDiscoveryChart(data: unknown[]): MusicDiscoveryChart {
         title: label(album.title),
         artist,
         artwork: image(album.cover_xl, album.cover_big, album.cover_medium),
+        artistId:
+          typeof credit.id === "number" && credit.id > 0 ? `deezer:artist:${credit.id}` : undefined,
       });
     const duration =
       typeof entry.duration === "number" && Number.isFinite(entry.duration)

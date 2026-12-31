@@ -74,3 +74,11 @@ export function uniqueMusicRecents<T extends { at: number }>(
       return true;
     });
 }
+
+/** The same entry of one service is one tile, whatever artist name it was saved with. */
+export function uniqueMusicDestinations(entries: readonly MusicDestination[]): MusicDestination[] {
+  return uniqueMusicRecents(
+    uniqueMusicRecents(entries, (entry) => `${entry.kind}:${entry.connectorId ?? ""}:${entry.id}`),
+    musicDestinationIdentity,
+  );
+}

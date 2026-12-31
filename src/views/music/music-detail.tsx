@@ -56,6 +56,7 @@ import { enqueueMusic } from "@/lib/music/player";
 import { useMusicPlayback } from "@/lib/music/use-music-playback";
 import { useRecordingProfile } from "@/lib/music/use-recording-profile";
 import { useT, useUiLanguage } from "@/lib/i18n";
+import { albumArtist } from "@/lib/music/album-artist";
 import { loadArtistProfile } from "@/lib/music/artist-profile";
 import type {
   MusicCatalogItem,
@@ -376,6 +377,7 @@ export function MusicDetail({
                   <MusicArtistLink
                     name={item.artist}
                     track={item.kind === "track" ? item : undefined}
+                    page={albumArtist(item)}
                   />
                 </span>
               )}

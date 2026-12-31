@@ -114,6 +114,7 @@ pub async fn artist_albums(artist: &MusicArtistRef) -> Result<Vec<MusicAlbumRef>
                     .and_then(super::release_year),
                 track_count: None,
                 explicit: None,
+                artist_id: None,
             })
         })
         .collect())
@@ -183,6 +184,7 @@ fn parse_artist_page(
                             .and_then(super::release_year),
                         track_count: None,
                         explicit: None,
+                        artist_id: None,
                     })
                 })
             }

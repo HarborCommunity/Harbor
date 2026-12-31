@@ -1,9 +1,9 @@
 import { createContext, useContext, type ReactNode } from "react";
-import type { MusicTrack } from "@/lib/music/types";
+import type { MusicArtistRef, MusicTrack } from "@/lib/music/types";
 
 type NavigateValue = {
-  /** Shows everything the sources know about an artist. */
-  goToArtist: (name: string, track?: MusicTrack) => void;
+  /** Shows everything the sources know about an artist, looked up by name unless the page is known. */
+  goToArtist: (name: string, track?: MusicTrack, page?: MusicArtistRef) => void;
   /** Shows an album by name, scoped to its artist so covers of the same title do not collide. */
   goToAlbum: (album: string, artist: string) => void;
 };
