@@ -1,11 +1,10 @@
 import { Loader2, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useT } from "@/lib/i18n";
 import {
   acceptInvite,
   declineInvite,
-  refreshPartyInvites,
   startPartyInvitePolling,
   subscribePartyInvitesOpen,
   usePartyInvites,
@@ -99,18 +98,18 @@ export function PartyInviteCenter() {
 
   useEffect(() => subscribePartyInvitesOpen(() => setOpen(true)), []);
 
-  // One poller for the whole app. It is the only thing that discovers an invitation
-  // arriving while nothing else is open, and it stops with the component.
-  useEffect(() => startPartyInvitePolling(), []);
-
-  useEffect(() => {
+  // Set loading before the first paint so an unopened list never flashes as empty.
+  useLayoutEffect(() => {
     if (!open) return;
-    void refreshPartyInvites();
+    const stopPolling = startPartyInvitePolling();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      stopPolling();
+      window.removeEventListener("keydown", onKey);
+    };
   }, [open]);
 
   if (!open) return null;
@@ -159,7 +158,7 @@ export function PartyInviteCenter() {
         <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-4 pb-4">
           {error && <p className="text-[12px] text-ink-muted">{error}</p>}
           {actionError && <p className="text-[12px] text-ink-muted">{actionError}</p>}
-          {!pending.length && !loading && (
+          {!pending.length && !loading && !error && (
             <p className="py-6 text-center text-[12.5px] text-ink-muted">
               {t("No pending invitations.")}
             </p>

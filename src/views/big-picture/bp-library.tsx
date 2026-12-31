@@ -1,3 +1,4 @@
+import { compareTitles } from "@/lib/compare-titles";
 import { useEffect, useMemo, useState } from "react";
 import { RefreshCw, SlidersHorizontal } from "lucide-react";
 import { Search } from "@/components/icons/search-icon";
@@ -88,8 +89,7 @@ function numericMeta(entry: BpLibEntry, key: LocalSortKey): number | null {
 function sortOwned(entries: BpLibEntry[], key: LocalSortKey, dir: SortDir): BpLibSection[] {
   const mul = dir === "asc" ? 1 : -1;
   const items = [...entries].sort((a, b) => {
-    if (key === "title")
-      return mul * a.meta.name.localeCompare(b.meta.name, undefined, { sensitivity: "base" });
+    if (key === "title") return mul * compareTitles(a.meta.name, b.meta.name);
     const av = numericMeta(a, key);
     const bv = numericMeta(b, key);
     if (av == null && bv == null) return 0;

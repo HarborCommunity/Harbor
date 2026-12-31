@@ -1,3 +1,4 @@
+import { compareTitles } from "@/lib/compare-titles";
 import { Bookmark, RefreshCw } from "lucide-react";
 import { memo, useCallback, type RefObject } from "react";
 import { chosen } from "@/lib/chosen";
@@ -215,9 +216,7 @@ export function sortedGroups<T extends { meta: Meta; date: number | null }>(
   sort: SortKey,
 ): Array<{ label: string; items: T[] }> {
   if (sort === "title") {
-    const items = [...entries].sort((a, b) =>
-      (a.meta.name ?? "").localeCompare(b.meta.name ?? "", undefined, { sensitivity: "base" }),
-    );
+    const items = [...entries].sort((a, b) => compareTitles(a.meta.name, b.meta.name));
     return [{ label: "A to Z", items }];
   }
   if (sort === "year") {

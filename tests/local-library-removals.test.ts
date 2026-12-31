@@ -1,3 +1,4 @@
+import { compareTitles } from "../src/lib/compare-titles";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -188,6 +189,7 @@ function scanHarness(h: ReturnType<typeof harness>, files: LocalEntry[]) {
           ];
         },
       },
+      "@/lib/compare-titles": { compareTitles },
       "@/lib/fs-scope": { allowFsPaths: async () => {}, localLibraryPaths: () => [] },
       "@/lib/local-library": h.library,
       "@/lib/local-library/removals": h.removals,

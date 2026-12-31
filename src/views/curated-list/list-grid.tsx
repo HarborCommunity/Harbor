@@ -1,3 +1,4 @@
+import { compareTitles } from "@/lib/compare-titles";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { CuratedCardBadge } from "@/components/curated-card-badge";
 import { PickCard } from "@/components/pick-card";
@@ -22,7 +23,7 @@ function sortItems(items: readonly CuratedListItem[], sort: ListSort): readonly 
   if (sort === "order") return items;
   const out = [...items];
   if (sort === "title") {
-    out.sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: "base" }));
+    out.sort((a, b) => compareTitles(a.title, b.title));
     return out;
   }
   const dir = sort === "newest" ? -1 : 1;
