@@ -1,5 +1,5 @@
 import { readFile, readdir } from "node:fs/promises";
-import { resolve, join } from "node:path";
+import { resolve, join, posix } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const LOCALES_DIR = resolve("src/lib/i18n/locales");
@@ -157,11 +157,10 @@ function isIdentPart(code) {
   return isIdentStart(code) || (code >= 48 && code <= 57);
 }
 
-export function parseCatalog(sourceRaw) {
+function scanCatalog(sourceRaw) {
   const src = sourceRaw.includes("\r") ? sourceRaw.replaceAll("\r\n", "\n") : sourceRaw;
   const n = src.length;
-  const entries = [];
-  const spreads = [];
+  const members = [];
   const imports = new Map();
 
   let depth = 0;
@@ -257,7 +256,7 @@ export function parseCatalog(sourceRaw) {
       } else if (depth === 1) {
         dotCount = 0;
         if (keyPending && keyPending.sawColon) {
-          entries.push({ key: keyPending.value, value: val, line: keyPending.line });
+          members.push({ key: keyPending.value, value: val, line: keyPending.line });
           keyPending = null;
         } else {
           keyPending = { value: val, line: startLine, sawColon: false };
@@ -339,7 +338,7 @@ export function parseCatalog(sourceRaw) {
         }
       } else if (depth === 1) {
         if (dotCount >= 3) {
-          spreads.push({ name: ident, line: dotLine1 });
+          members.push({ name: ident, line: dotLine1 });
           resetEntry();
         } else {
           dotCount = 0;
@@ -350,7 +349,16 @@ export function parseCatalog(sourceRaw) {
     }
     i += 1;
   }
-  return { entries, spreads, imports };
+  return { members, imports };
+}
+
+export function parseCatalog(sourceRaw) {
+  const { members, imports } = scanCatalog(sourceRaw);
+  return {
+    entries: members.filter((member) => "key" in member),
+    spreads: members.filter((member) => "name" in member),
+    imports,
+  };
 }
 
 function placeholderSig(value) {
@@ -383,45 +391,58 @@ async function readBatch(tasks) {
 }
 
 async function loadLanguage(lang, io) {
-  const barrelRaw = await io.limitIo(() =>
-    io.fsApi.readFile(join(io.localesDir, `${lang}.ts`), "utf8"),
-  );
-  const barrel = parseCatalog(barrelRaw);
+  const root = `${lang}.ts`;
+  const files = new Map();
+  const declared = new Set();
+
+  // Read each module once, without waiting on a previously scheduled ancestor.
+  async function load(file) {
+    if (files.has(file)) return;
+    files.set(file, null);
+    const raw = await io.limitIo(() => io.fsApi.readFile(join(io.localesDir, file), "utf8"));
+    const { members, imports } = scanCatalog(raw);
+    files.set(file, members);
+    const children = [];
+    for (const member of members) {
+      if (!("name" in member)) continue;
+      const spec = imports.get(member.name);
+      if (!spec) continue;
+      const path = posix.join(posix.dirname(file), spec).replace(/\.ts$/, "");
+      declared.add(path);
+      member.target = `${path}.ts`;
+      children.push(load(member.target));
+    }
+    await readBatch(children);
+  }
+  await load(root);
+
+  // Replay every spread at its exact position, including repeated imports.
   const table = new Map();
-  const origin = new Map();
   const duplicates = [];
-  const unresolved = [];
-  const leafSpecs = [];
-  for (const spread of barrel.spreads) {
-    const spec = barrel.imports.get(spread.name);
-    if (!spec) {
-      unresolved.push(spread.name);
-      continue;
+  const unresolved = new Set();
+  const stack = [];
+  function expand(file) {
+    stack.push(file);
+    for (const member of files.get(file)) {
+      if ("name" in member) {
+        const { name, line, target } = member;
+        if (!target) {
+          unresolved.add(`${file}: spread of ${name} has no matching import`);
+        } else if (stack.includes(target)) {
+          const cycle = [...stack.slice(stack.indexOf(target)), target];
+          unresolved.add(`${file}:${line}: cyclic spread: ${cycle.join(" -> ")}`);
+        } else {
+          expand(target);
+        }
+        continue;
+      }
+      const first = table.get(member.key);
+      if (first) duplicates.push({ key: member.key, first: first.file, again: file });
+      table.set(member.key, { ...member, file });
     }
-    const rel = spec.replace(/^\.\//, "");
-    leafSpecs.push(`${rel}.ts`);
+    stack.pop();
   }
-  const leafRaws = await readBatch(
-    leafSpecs.map((file) => io.limitIo(() => io.fsApi.readFile(join(io.localesDir, file), "utf8"))),
-  );
-  const files = [{ file: `${lang}.ts`, parsed: barrel }];
-  for (let idx = 0; idx < leafSpecs.length; idx += 1) {
-    files.push({ file: leafSpecs[idx], parsed: parseCatalog(leafRaws[idx]) });
-  }
-  for (const { file, parsed } of files) {
-    for (const entry of parsed.entries) {
-      if (origin.has(entry.key))
-        duplicates.push({ key: entry.key, first: origin.get(entry.key), again: file });
-      origin.set(entry.key, file);
-      table.set(entry.key, { key: entry.key, value: entry.value, line: entry.line, file });
-    }
-  }
-  const spreadNames = new Set(barrel.spreads.map((s) => s.name));
-  const declared = new Set(
-    [...barrel.imports.entries()]
-      .filter(([name]) => spreadNames.has(name))
-      .map(([, spec]) => spec.replace(/^\.\//, "")),
-  );
+  expand(root);
   return { lang, table, duplicates, declared, unresolved };
 }
 
@@ -477,9 +498,7 @@ async function collect(options = {}) {
   for (let li = 0; li < languages.length; li += 1) {
     const lang = languages[li];
     const state = loaded.get(lang);
-    for (const name of state.unresolved) {
-      defects.push(`${lang}.ts: spread of ${name} has no matching import`);
-    }
+    defects.push(...state.unresolved);
     for (const name of orphanLists[li]) {
       defects.push(`${lang}: ${name}.ts exists on disk but is never spread into ${lang}.ts`);
     }

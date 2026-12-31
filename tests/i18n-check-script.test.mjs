@@ -267,6 +267,43 @@ test("preserves exact ordering, shadowing, and diagnostics under out-of-order as
   ]);
 });
 
+test("expands nested spreads in source order and diagnoses cycles without skipping shared files", async () => {
+  await withTempLocales(
+    {
+      "en.ts": 'import topic from "./en/topic"; export default { ...topic };',
+      "en/topic.ts": 'import leaf from "./leaf"; export default { ...leaf };',
+      "en/leaf.ts": 'export default { "app.title": "Hello {name}" };',
+      "fr.ts": 'import topic from "./fr/topic"; export default { ...topic };',
+      "fr/topic.ts": [
+        'import leaf from "./leaf";',
+        'import unused from "./unused";',
+        'export default { shared: "before", ...leaf, shared: "after", ...leaf, ...unknown };',
+      ].join("\n"),
+      "fr/leaf.ts": [
+        'import topic from "../fr/topic.ts";',
+        'export default { ...topic, shared: "leaf", "app.title": "Salut {wrong}" };',
+      ].join("\n"),
+      "fr/unused.ts": "export default {};",
+    },
+    async (localesDir) => {
+      const result = await collect({ localesDir, concurrency: 1 });
+      assert.equal(result.loaded.get("fr").table.get("shared").value, "leaf");
+      assert.deepEqual(result.hygiene, [
+        'fr: "shared" is defined in fr/topic.ts and again in fr/leaf.ts',
+        'fr: "shared" is defined in fr/leaf.ts and again in fr/topic.ts',
+        'fr: "shared" is defined in fr/topic.ts and again in fr/leaf.ts',
+        'fr: "app.title" is defined in fr/leaf.ts and again in fr/leaf.ts',
+      ]);
+      assert.deepEqual(result.defects, [
+        "fr/leaf.ts:2: cyclic spread: fr/topic.ts -> fr/leaf.ts -> fr/topic.ts",
+        "fr/topic.ts: spread of unknown has no matching import",
+        "fr: fr/unused.ts exists on disk but is never spread into fr.ts",
+        'fr/leaf.ts:2: placeholders [wrong] do not match source [name] for "app.title"',
+      ]);
+    },
+  );
+});
+
 test("reports all defect categories, CLI output modes, and strict/max-missing exit codes", async () => {
   await withTempLocales(
     {
