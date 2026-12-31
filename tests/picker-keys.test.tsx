@@ -68,7 +68,14 @@ afterEach(async () => {
   assert.deepEqual(pageErrors, []);
 });
 
-const settle = (ms = 80) => act(async () => new Promise((done) => setTimeout(done, ms)));
+const frame = () => new Promise((done) => requestAnimationFrame(done));
+/** The list takes the keys in its second frame, which a busy PC can draw later than any fixed time. */
+const settle = (ms = 80) =>
+  act(async () => {
+    await new Promise((done) => setTimeout(done, ms));
+    await frame();
+    await frame();
+  });
 const focused = () => (document.activeElement as HTMLElement).id;
 
 function List({ rows, settled }: { rows: number; settled: boolean }) {
@@ -142,6 +149,8 @@ test("Backspace goes back as Escape does, but not out of a text field", async ()
   await act(async () => press("Backspace"));
   field.remove();
   assert.equal(left, 1);
+  // Harbor looks after the focus for 700 ms after Back, which must not reach into the next test.
+  await settle(700);
 });
 
 test("a list whose last add-on is silent gets the keys after a moment", async () => {
@@ -341,11 +350,11 @@ test("after a window in between the keys are on the source they left", async () 
 
 test("the source is shown after the page has put its old scroll position back", async () => {
   const seen: string[] = [];
-  /** Position memory puts a page back once it is laid out: at the end of its first frame. */
+  /** Position memory puts a page back at the end of its first frame, after all that runs in it. */
   function Reopened() {
     useKeyboardNavigation({ wrap: false });
     React.useEffect(() => {
-      requestAnimationFrame(() => setTimeout(() => seen.push("put back"), 0));
+      requestAnimationFrame(() => queueMicrotask(() => seen.push("put back")));
     }, []);
     usePickerKeys(true, true);
     return (
@@ -354,12 +363,12 @@ test("the source is shown after the page has put its old scroll position back", 
       </main>
     );
   }
-  press("ArrowDown");
+  await draw(0, false);
+  useKeys();
   shape.scrollIntoView = () => void seen.push("shown");
   try {
-    root = createRoot(document.getElementById("root")!);
     await act(async () => root!.render(<Reopened />));
-    await settle(120);
+    await settle();
   } finally {
     shape.scrollIntoView = () => {};
   }
