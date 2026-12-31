@@ -201,6 +201,8 @@ function shouldForward(url: string): boolean {
 // features, self-restarts), redelivering an old install URL on every start.
 const LAUNCH_SEEN_KEY = "harbor.deeplink.launchseen.v1";
 const LAUNCH_SEEN_MAX = 50;
+// The plugin hands out its last link for as long as Harbor runs, also to a page that was loaded again.
+const LAUNCH_ASKED_KEY = "harbor.deeplink.launchasked.v1";
 
 function loadLaunchSeen(): Record<string, number> {
   try {
@@ -368,7 +370,9 @@ export async function startDeepLinkBridge(failed: () => void = () => {}): Promis
       if (typeof pending === "string" && pending) emitOpenLocalFile(pending);
     } catch {}
     try {
-      const initial = await mod.getCurrent();
+      const asked = sessionStorage.getItem(LAUNCH_ASKED_KEY);
+      sessionStorage.setItem(LAUNCH_ASKED_KEY, "1");
+      const initial = asked ? null : await mod.getCurrent();
       if (initial && initial.length > 0) {
         const seen = loadLaunchSeen();
         const now = Date.now();

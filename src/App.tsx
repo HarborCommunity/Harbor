@@ -117,8 +117,7 @@ const MobileShell = lazy(() =>
   import("@/views/mobile/mobile-shell").then((m) => ({ default: m.MobileShell })),
 );
 import { WebhookLoopMount } from "@/components/webhook-loop-mount";
-import { emitListToast, ListToastHost } from "@/components/lists/list-toast";
-import { useT } from "@/lib/i18n";
+import { ListToastHost } from "@/components/lists/list-toast";
 import { DiagnosticsConsentHost } from "@/components/diagnostics/diagnostics-consent-host";
 import { AnnouncementGlobal } from "@/components/announcement-global";
 import { TogetherChatToast } from "@/components/together-chat-toast";
@@ -199,7 +198,8 @@ import {
 } from "@/lib/torrent/local-engine";
 import { findHotkeyMatch, shouldHandleGlobalKeyboardEvent } from "@/lib/hotkeys";
 import { ViewProvider, useView, type Frame, type MetaFilter, type View } from "@/lib/view";
-import { requestOpenProfile, requestEditProfile } from "@/lib/social/open-profile";
+import { requestOpenProfile } from "@/lib/social/open-profile";
+import { useOpenedLinks } from "@/lib/use-opened-links";
 import { openNotificationCenter } from "@/lib/social/notification-open";
 import { anchorFromElement, openAccountMenu } from "@/lib/social/account-menu-open";
 import { getUnreadCount, subscribeUnread } from "@/lib/social/unread-bridge";
@@ -209,7 +209,6 @@ import { DmLauncher } from "@/components/dm/dm-launcher";
 import { UserDiscoveryHost } from "@/components/user-discovery-host";
 import { ShareToDmHost } from "@/components/share-to-dm";
 import { PartyInviteCenter } from "@/components/party-invite-center";
-import type { MetaType } from "@/lib/cinemeta";
 import { profileMediaMeta } from "@/lib/social/profile-media-meta";
 import { useDiscordHotkey } from "@/lib/discord/use-discord-hotkey";
 import { useDiscordPresence } from "@/lib/discord/use-discord-presence";
@@ -238,8 +237,6 @@ import {
   isVisible,
 } from "@/lib/keyboard-navigation";
 import { isEditable } from "@/lib/keyboard-navigation/geometry";
-import { bigPictureOpens } from "@/lib/big-picture-links";
-import { linkRefusal, type LinkTarget } from "@/lib/link-refusal";
 import { enterBigPicture, useBigPictureActive, useBigPictureReturn } from "@/lib/big-picture";
 import { moveMainToMonitor } from "@/lib/monitors";
 import { BpErrorBoundary } from "@/views/big-picture/bp-error-boundary";
@@ -1147,16 +1144,6 @@ function filterReactKey(f: MetaFilter): string {
   return `filter-${f.kind}-${f.mediaType}-${f.id}`;
 }
 
-function parseDeepLinkEpisode(videoId?: string): { season: number; episode: number } | undefined {
-  if (!videoId) return undefined;
-  const parts = videoId.split(":");
-  if (parts.length < 3) return undefined;
-  const season = Number(parts[parts.length - 2]);
-  const episode = Number(parts[parts.length - 1]);
-  if (!Number.isFinite(season) || !Number.isFinite(episode)) return undefined;
-  return { season, episode };
-}
-
 function RevealOnMount({ onReady }: { onReady?: () => void }) {
   useEffect(() => {
     startupMarkOnce("shell.committed");
@@ -1180,7 +1167,6 @@ function Shell({ onReady }: { onReady?: () => void }) {
     groupId,
     listHandle,
     listId,
-    openList,
     collectionId,
     addonCollectionMeta,
     filter,
@@ -1202,9 +1188,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
     openMeta,
     openManga,
     openEBook,
-    openPerson,
     peopleInit,
-    openPlayer,
     openGames,
     openSportsEvent,
     stackKinds,
@@ -1782,108 +1766,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
     );
   }, []);
 
-  const t = useT();
-  const linkPlace = useRef({ kid: false, coveredOnTv: false, t });
-  linkPlace.current = { kid: kid !== null, coveredOnTv: isTvDevice() && bigPicture, t };
-  useEffect(() => {
-    let dispose: (() => void) | null = null;
-    const refuses = (target: LinkTarget): boolean => {
-      const reason = linkRefusal(target, linkPlace.current);
-      if (reason) emitListToast(linkPlace.current.t(reason), "error");
-      return reason !== null;
-    };
-    const failed = () => emitListToast(linkPlace.current.t("Could not open link."), "error");
-    void import("@/lib/deep-link").then(
-      ({
-        startDeepLinkBridge,
-        clearPendingDeepLink,
-        onDeepLinkInstall,
-        onDeepLinkOpen,
-        onDeepLinkOpenList,
-        onDeepLinkOpenMusic,
-        onOpenLocalFile,
-        onOpenProfileEdit,
-        isProfileEditUrl,
-      }) => {
-        void startDeepLinkBridge(failed).then((stopBridge) => {
-          const stopListener = onDeepLinkInstall((rawUrl) => {
-            if (window.__harborInstallerOpen) return;
-            if (isProfileEditUrl(rawUrl)) return;
-            if (refuses("page")) {
-              // Else the page for add-ons would ask about it the next time somebody opens it.
-              clearPendingDeepLink();
-              return;
-            }
-            setView("addons");
-          });
-          const stopOpen = onDeepLinkOpen(({ type, id, videoId }) => {
-            if (refuses(type === "manga" || type === "ebook" ? "page" : "title")) return;
-            if (bigPictureOpens(type)) return;
-            if (type === "person") {
-              const personId = Number(id);
-              if (Number.isInteger(personId) && personId > 0) openPerson(personId);
-              return;
-            }
-            if (type === "manga") {
-              openManga(id);
-              return;
-            }
-            if (type === "ebook") {
-              openEBook(id);
-              return;
-            }
-            const hint = parseDeepLinkEpisode(videoId);
-            openMeta(
-              { id, type: type as MetaType, name: "" },
-              hint ? { episodeHint: hint } : undefined,
-            );
-          });
-          const stopOpenList = onDeepLinkOpenList(({ handle, listId }) => {
-            if (!refuses("page")) openList(handle, listId);
-          });
-          const stopOpenMusic = onDeepLinkOpenMusic((link) => {
-            if (refuses("page")) return;
-            setView("music");
-            void Promise.all([
-              import("@/lib/music/navigation"),
-              import("@/lib/music/deep-link"),
-            ]).then(([{ requestMusicSearch }, { musicDeepLinkQuery }]) =>
-              requestMusicSearch(musicDeepLinkQuery(link)),
-            );
-          });
-          const stopEdit = onOpenProfileEdit(() => {
-            if (refuses("page")) return;
-            const handle = currentAuthor()?.handle;
-            if (handle) requestEditProfile(handle);
-          });
-          const stopFile = onOpenLocalFile((path) => {
-            const name = (path.replace(/\\/g, "/").split("/").pop() || "Video").replace(
-              /\.[^.]+$/,
-              "",
-            );
-            openPlayer({
-              meta: { id: `local:${path}`, type: "movie", name },
-              url: path,
-              title: name,
-              notWebReady: true,
-            });
-          });
-          dispose = () => {
-            stopBridge();
-            stopListener();
-            stopOpen();
-            stopOpenList();
-            stopOpenMusic();
-            stopEdit();
-            stopFile();
-          };
-        });
-      },
-    );
-    return () => {
-      dispose?.();
-    };
-  }, [setView, openMeta, openPlayer, openList, openPerson, openManga, openEBook]);
+  useOpenedLinks({ kid: kid !== null, coveredOnTv: isTvDevice() && bigPicture });
 
   useEffect(() => {
     if (topKind === "anime" && settings.hideContent.anime) setView("home");
