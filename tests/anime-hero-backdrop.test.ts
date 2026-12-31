@@ -64,7 +64,7 @@ test("the anime home hero uses the measured shared hero backdrop", () => {
     SHARED_HERO,
     /rememberHeroArtQuality\(\s*url,\s*suitable \? Math\.max\(width, 1600\) : width,\s*suitable \? Math\.max\(\s*height,\s*800,?\s*\) : height,?\s*\)/,
   );
-  assert.match(SHARED_HERO, /onUnavailable=\{\(\) => advance\(layer\.url\)\}/);
+  assert.match(SHARED_HERO, /onUnavailable=\{\(\) => \{\s*advance\(layer\.url\);/);
 });
 
 test("Big Picture reserves pool art for an empty selection and resolves the focused anime", () => {

@@ -280,6 +280,7 @@ test("mapped anime films use the textless TMDB backdrop and keep their localized
     { file_path: "/localized-logo.png", iso_639_1: "en" },
   ];
   const images = load("src/lib/providers/tmdb/tmdb-images.ts", {
+    "@/lib/hero-art-quality": { isHighQualityHeroArt: () => true },
     "@/lib/cache": cache,
     "@/lib/logo-look-memory": { noteOtherLogos() {} },
     "@/lib/memory-profiler": { registerCache() {} },
@@ -350,6 +351,7 @@ test("a mapped anime TV id skips the search and keeps the original image languag
     },
     "./tmdb-images": {
       pickLogo: (logos) => logos[0]?.file_path,
+      largeBannersFirst: (backdrops) => backdrops,
       textlessTmdbBackdrops: (backdrops) => backdrops.filter((b) => !b.iso_639_1),
     },
     "./tmdb-image-lang": {

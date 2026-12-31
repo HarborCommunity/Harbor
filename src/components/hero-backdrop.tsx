@@ -16,9 +16,12 @@ const MAX_CANDIDATES = 8;
 function Layer({
   url,
   first,
+  replaced,
+  quick,
   openingScene,
   fullQuality,
   fadeMs,
+  mayShow,
   onReady,
   onMeasured,
   onUnavailable,
@@ -26,9 +29,12 @@ function Layer({
 }: {
   url: string;
   first: boolean;
+  replaced: boolean;
+  quick: boolean;
   openingScene: boolean;
   fullQuality: boolean;
   fadeMs: number;
+  mayShow: (suitable: boolean) => boolean;
   onReady: () => void;
   onMeasured: (suitable: boolean) => void;
   onUnavailable: () => void;
@@ -39,10 +45,11 @@ function Layer({
   const canBlurUp = first && lowUrl !== highUrl;
   // An original can take seconds to arrive; a sharp 1280 px copy covers the wait.
   const quickUrl = tmdbBackdropAtSize(url, "w1280");
-  const showQuick = canBlurUp && fullQuality && !openingScene && quickUrl !== highUrl;
+  const showQuick = quick && fullQuality && !openingScene && quickUrl !== highUrl;
   const [quickReady, setQuickReady] = useState(false);
   const [ready, setReady] = useState(false);
   const measured = useRef(false);
+  const refused = useRef(false);
   const done = (width: number, height: number) => {
     if (!measured.current) {
       measured.current = true;
@@ -56,12 +63,18 @@ function Layer({
           height >= 640 &&
           width / height >= 1.45 &&
           width / height <= 2.4);
-      rememberHeroArtQuality(
-        url,
-        suitable ? Math.max(width, 1600) : width,
-        suitable ? Math.max(height, 800) : height,
-      );
-      onMeasured(suitable);
+      // Whoever sees the quick copy already sees this banner; it is not taken away again.
+      const settled = quickReady && !first;
+      if (!settled) {
+        refused.current = !mayShow(suitable);
+        rememberHeroArtQuality(
+          url,
+          suitable ? Math.max(width, 1600) : width,
+          suitable ? Math.max(height, 800) : height,
+        );
+        onMeasured(suitable);
+        if (refused.current) return;
+      }
       setReady(true);
       onReady();
     }
@@ -93,14 +106,18 @@ function Layer({
           alt=""
           aria-hidden="true"
           decoding="async"
-          onLoad={() => setQuickReady(true)}
+          onLoad={() => {
+            if (refused.current) return;
+            setQuickReady(true);
+            onReady();
+          }}
           className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ${quickReady ? "opacity-100" : "opacity-0"}`}
           style={{ objectPosition }}
         />
       )}
       {bitmap ? (
         <span ref={host} className={face} style={faceStyle} aria-hidden="true" />
-      ) : (
+      ) : replaced && quickReady && !ready ? null : (
         <img
           src={highUrl}
           alt=""
@@ -128,6 +145,8 @@ export function HeroBackdrop({
   url,
   fallbacks = [],
   fullQuality = false,
+  keepFirstOf,
+  asked = false,
   cycling = false,
   openingScene = false,
   objectPosition,
@@ -135,6 +154,10 @@ export function HeroBackdrop({
   url: string;
   fallbacks?: string[];
   fullQuality?: boolean;
+  /** For this title the first picture stays once it stands there in full quality, whatever is offered later. */
+  keepFirstOf?: string;
+  /** `url` is the one somebody chose, so it is shown also when it is small. */
+  asked?: boolean;
   cycling?: boolean;
   openingScene?: boolean;
   objectPosition?: string;
@@ -153,24 +176,33 @@ export function HeroBackdrop({
   }, [url, fallbacks, cycling]);
   const candidateKey = candidates.join("\n");
   const [chosen, setChosen] = useState(() => firstUsableHeroBackdrop(candidates) ?? url);
-  const [layers, setLayers] = useState([{ id: 0, url: chosen, ready: false }]);
+  const [layers, setLayers] = useState([{ id: 0, url: chosen, ready: false, gone: false }]);
   const nextId = useRef(1);
+  const goodFirst = useRef<{ url: string; title?: string } | null>(null);
 
   useEffect(() => {
     setChosen((current) =>
-      candidates.includes(current) && knownHeroArtQuality(current) !== false
+      (keepFirstOf !== undefined &&
+        !cycling &&
+        goodFirst.current?.title === keepFirstOf &&
+        goodFirst.current.url === current) ||
+      (candidates.includes(current) && knownHeroArtQuality(current) !== false)
         ? current
         : (firstUsableHeroBackdrop(candidates) ?? candidates[0] ?? url),
     );
-  }, [candidateKey]);
+  }, [candidateKey, keepFirstOf, cycling]);
+
+  useEffect(() => {
+    if (layers.length > 1) goodFirst.current = null;
+  }, [layers.length]);
 
   useEffect(() => {
     const id = nextId.current++;
     setLayers((prev) => {
       if (prev[prev.length - 1]?.url === chosen) return prev;
-      // Discard stalled slides on rotation, keeping the first layer's preview and visible art.
-      const keep = cycling ? prev.filter((layer) => layer.id === 0 || layer.ready) : prev;
-      return [...keep, { id, url: chosen, ready: false }];
+      // Discard pictures that never came to be seen, keeping the first layer's preview and visible art.
+      const keep = prev.filter((layer) => layer.id === 0 || layer.ready);
+      return [...keep, { id, url: chosen, ready: false, gone: false }];
     });
   }, [chosen, cycling]);
 
@@ -183,6 +215,8 @@ export function HeroBackdrop({
     [candidateKey],
   );
 
+  // Whether a picture stands there. From then on only a good one takes its place.
+  const visible = useRef(false);
   const settling = useRef(new Set<number>());
   useEffect(() => {
     const timers = settling.current;
@@ -190,6 +224,7 @@ export function HeroBackdrop({
   }, []);
   const fadeMs = cycling ? 1200 : 700;
   const settle = (id: number) => {
+    visible.current = true;
     if (id === 0) return;
     setLayers((prev) => prev.map((layer) => (layer.id === id ? { ...layer, ready: true } : layer)));
     const timer = window.setTimeout(() => {
@@ -204,19 +239,33 @@ export function HeroBackdrop({
   if (candidates.length === 0) return null;
   return (
     <>
-      {layers.map((layer) => (
+      {layers.map((layer, index) => (
         <Layer
           key={`${layer.id}:${fullQuality}`}
           url={layer.url}
           first={layer.id === 0}
+          replaced={layers.slice(index + 1).some((later) => !later.gone)}
+          quick={!cycling || layer.id === 0}
           openingScene={openingScene}
           fullQuality={fullQuality}
           fadeMs={fadeMs}
+          mayShow={(suitable) =>
+            suitable ||
+            cycling ||
+            layer.id === 0 ||
+            !visible.current ||
+            (asked && layer.url === url)
+          }
           onReady={() => settle(layer.id)}
           onMeasured={(suitable) => {
             if (!suitable) advance(layer.url);
+            else if (layer.id === 0 && layers.length === 1)
+              goodFirst.current = { url: layer.url, title: keepFirstOf };
           }}
-          onUnavailable={() => advance(layer.url)}
+          onUnavailable={() => {
+            advance(layer.url);
+            setLayers((prev) => prev.map((l) => (l.id === layer.id ? { ...l, gone: true } : l)));
+          }}
           objectPosition={objectPosition}
         />
       ))}

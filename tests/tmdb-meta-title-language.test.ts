@@ -51,6 +51,7 @@ function detailMapper(language: string, translateTitles = true) {
     "./tmdb-images": {
       pickLogo: () => undefined,
       fetchMovieAssets: async () => null,
+      largeBannersFirst: (all: unknown[]) => all,
       textlessTmdbBackdrops: () => [],
     },
     "./tmdb-image-lang": {

@@ -1,4 +1,5 @@
 import { lruSet } from "@/lib/cache";
+import { isHighQualityHeroArt } from "@/lib/hero-art-quality";
 import { registerCache } from "@/lib/memory-profiler";
 import { loadStoredSettings } from "@/lib/settings/load";
 import { get } from "./tmdb-client";
@@ -12,12 +13,26 @@ type TmdbBackdropEntry = {
   file_path: string;
   iso_639_1?: string | null;
   vote_average?: number;
+  width?: number;
+  height?: number;
 };
 
+/** TMDB says how large each one is: those too small for a banner come last, unloaded. */
+export function largeBannersFirst<T extends { width?: number; height?: number }>(entries: T[]) {
+  const small = ({ width, height }: T) =>
+    Number(!!width && !!height && !isHighQualityHeroArt(width, height));
+  return [...entries].sort((a, b) => small(a) - small(b));
+}
+
+/** Pictures without words. The title's usual one leads those of its size. */
 export function textlessTmdbBackdrops(
   entries: TmdbBackdropEntry[] | undefined,
+  usual?: string | null,
 ): TmdbBackdropEntry[] {
-  return entries?.filter((entry) => entry.iso_639_1 === null && !!entry.file_path) ?? [];
+  const textless = (entries ?? []).filter((e) => e.iso_639_1 === null && !!e.file_path);
+  return largeBannersFirst(
+    textless.sort((a, b) => Number(b.file_path === usual) - Number(a.file_path === usual)),
+  );
 }
 
 export type RawImages = {
@@ -148,11 +163,12 @@ export async function tmdbMovieImages(key: string, metaId: string): Promise<stri
   const data = await fetchMovieAssets(key, metaId);
   const seen = new Set<string>();
   const out: string[] = [];
-  for (const b of [...(data?.backdrops ?? [])].sort(
+  const byVotes = [...(data?.backdrops ?? [])].sort(
     (a, b) =>
       Number(b.iso_639_1 === null) - Number(a.iso_639_1 === null) ||
       (b.vote_average ?? 0) - (a.vote_average ?? 0),
-  )) {
+  );
+  for (const b of largeBannersFirst(byVotes)) {
     const url = tmdbBackdropUrl(b.file_path);
     if (!url || seen.has(b.file_path)) continue;
     seen.add(b.file_path);

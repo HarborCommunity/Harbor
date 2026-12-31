@@ -188,6 +188,7 @@ import type { DetailSection } from "./detail/content-rails";
 import { DetailLayoutEditor } from "./detail/layout-editor";
 import { EpisodeDownloadButton } from "./detail/episode-download-button";
 import { HeroBackdrop } from "@/components/hero-backdrop";
+import { cardBannerAmong } from "@/lib/hero-art-quality";
 import { isTitleUpcoming } from "./detail/helpers";
 import { AccoladeBadges } from "./detail/accolade-badges";
 import { HeroAwardsCorner } from "./detail/hero-awards";
@@ -1770,7 +1771,10 @@ function DetailContent({
           enrichedBg ??
           animeArt?.bg)
         : firstTextlessBackdrop
-          ? (detail?.backdrop ?? firstTextlessBackdrop)
+          ? // Of those without words the one that is on the page already stays.
+            (cardBannerAmong(stableBackdrop, textlessBackdrops ?? []) ??
+            detail?.backdrop ??
+            firstTextlessBackdrop)
           : stableBackdrop) ||
     (isAnime ? undefined : loading ? undefined : meta.poster) ||
     undefined;
@@ -1785,6 +1789,7 @@ function DetailContent({
     }
     return pool;
   }, [primaryBackdrop, backdrops, textlessBackdrops, settings.heroFullQuality]);
+  const chosenBackdrop = !!(pinnedBackdrop || sourceText.backdrop || seasonArt?.background);
   const reducedMotion = useReducedMotion();
   const carouselOn =
     settings.heroBackdropCarousel && !pinnedBackdrop && backdropPool.length >= 2 && !reducedMotion;
@@ -3073,6 +3078,10 @@ function DetailContent({
               url={backdrop}
               fallbacks={backdropPool}
               fullQuality={settings.heroFullQuality}
+              keepFirstOf={
+                isAnime || prioritizeMetadataAddons || chosenBackdrop ? undefined : meta.id
+              }
+              asked={chosenBackdrop}
               cycling={carouselOn}
             />
           ) : (
