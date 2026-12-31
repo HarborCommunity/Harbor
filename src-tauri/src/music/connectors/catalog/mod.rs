@@ -582,6 +582,7 @@ mod tests {
             year: Some(2022),
             track_count: None,
             explicit: None,
+            artist_id: None,
         }
     }
 

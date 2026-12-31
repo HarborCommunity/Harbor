@@ -108,6 +108,7 @@ pub fn album(config: &PlexConfig, node: &Value) -> Option<MusicAlbumRef> {
         year: count(node, "year").map(|year| year as u32),
         track_count: count(node, "leafCount").map(|value| value as u32),
         explicit: None,
+        artist_id: None,
     })
 }
 

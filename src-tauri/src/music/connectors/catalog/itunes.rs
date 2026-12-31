@@ -141,6 +141,7 @@ fn album(entry: SearchResult) -> Option<MusicAlbumRef> {
         year: entry.release_date.as_deref().and_then(release_year),
         track_count: entry.track_count,
         explicit: None,
+        artist_id: None,
     })
 }
 

@@ -102,6 +102,27 @@ test("every artist entry point in the music views goes through the authority", (
   );
 });
 
+test("every click on an album's artist carries the page its provider names", () => {
+  let links = 0;
+  for (const { path, text } of sourceFiles) {
+    for (const [link] of text.matchAll(
+      /<MusicArtistLink[^>]*?name=\{(?:item\.)?artist\}[\s\S]*?\/>/g,
+    )) {
+      // Without this choice the link belongs to a song.
+      if (!link.includes('.kind === "track" ?')) continue;
+      links++;
+      assert.match(link, /page=\{[^}]*albumArtist\(/, path);
+    }
+    assert.doesNotMatch(text, /goToArtist\((?:item|targetItem)\.artist\)/, path);
+  }
+  assert.ok(links >= 5, `saw ${links} links`);
+  const view = sourceFiles.find((file) => file.path === join("views", "music.tsx"))!;
+  assert.match(
+    view.text,
+    /if \(page\) \{\s*setNotice\(null\);\s*openItem\(\{ \.\.\.page, kind: "artist" \}, \[\]\);/,
+  );
+});
+
 test("the search surfaces never paint an artist row the authority has not ranked", () => {
   const panel = sourceFiles.find(
     (file) => file.path === join("views", "music", "music-search-panel.tsx"),

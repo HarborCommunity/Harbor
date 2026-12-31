@@ -1,7 +1,7 @@
 import { useT } from "@/lib/i18n";
 import { useEffect, useRef, useState } from "react";
 import { marqueeDurationMs } from "@/components/player/subtitle-menu/marquee-motion";
-import type { MusicTrack } from "@/lib/music/types";
+import type { MusicArtistRef, MusicTrack } from "@/lib/music/types";
 import { useArtistCredits } from "./use-artist-credits";
 import { useMusicNavigate } from "./music-navigate";
 
@@ -10,11 +10,13 @@ const SWEEP_SHARE = 0.52;
 export function MusicArtistLink({
   name,
   track,
+  page,
   className = "",
   onArtist,
 }: {
   name: string;
   track?: MusicTrack;
+  page?: MusicArtistRef;
   className?: string;
   onArtist?: (name: string) => void;
 }) {
@@ -81,7 +83,7 @@ export function MusicArtistLink({
               onClick={(event) => {
                 event.stopPropagation();
                 if (onArtist) onArtist(artist.name);
-                else goToArtist(artist.name, track);
+                else goToArtist(artist.name, track, artists.length === 1 ? page : undefined);
               }}
             >
               {artist.name}

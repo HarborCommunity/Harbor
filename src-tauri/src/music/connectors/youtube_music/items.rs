@@ -60,6 +60,7 @@ pub fn catalog_item(value: &Value) -> Option<MusicCatalogItem> {
             year: year_from(&parts),
             track_count: count_from(&parts),
             explicit: None,
+            artist_id: None,
         })),
         "artist" => Some(MusicCatalogItem::Artist(MusicArtistRef {
             id,
@@ -167,6 +168,7 @@ pub fn album_from_list_item(value: &Value) -> Option<MusicAlbumRef> {
         year: year_from(&parts),
         track_count: count_from(&parts),
         explicit: None,
+        artist_id: None,
     })
 }
 

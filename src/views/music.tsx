@@ -99,7 +99,12 @@ import {
 } from "@/lib/music/player";
 import { useMusicPlayback } from "@/lib/music/use-music-playback";
 import { hasUsableMusicSource, useMusicSourceConsent } from "@/lib/music/source-consent";
-import type { MusicCatalogItem, MusicSearchResults, MusicTrack } from "@/lib/music/types";
+import type {
+  MusicArtistRef,
+  MusicCatalogItem,
+  MusicSearchResults,
+  MusicTrack,
+} from "@/lib/music/types";
 import { hasPageRowChanges, resetPageRows, usePageRows } from "@/lib/page-rows";
 import { useScrollMemory } from "@/lib/view";
 import { useSessionState } from "@/lib/session-state";
@@ -943,7 +948,12 @@ function MusicViewContent({ active }: { active: boolean }) {
   // showing everything the connected sources hold for a name.
   const navigate = useMemo(
     () => ({
-      goToArtist: (name: string, track?: MusicTrack) => {
+      goToArtist: (name: string, track?: MusicTrack, page?: MusicArtistRef) => {
+        if (page) {
+          setNotice(null);
+          openItem({ ...page, kind: "artist" }, []);
+          return;
+        }
         const generation = ++resolveGeneration.current;
         setNotice({ kind: "busy", text: t("music.loading") });
         void resolveArtist(name, { track })

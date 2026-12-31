@@ -7,6 +7,7 @@ import { MusicMediaBadge } from "./music-media-badge";
 import { MusicArtistLink } from "./music-artist-link";
 import { HoverTooltip } from "@/components/hover-tooltip";
 import { sourceLabel } from "@/lib/music/source-label";
+import { albumArtist } from "@/lib/music/album-artist";
 import type { AlbumExplicitMark } from "@/lib/music/album-explicit";
 import type { MusicCatalogItem } from "@/lib/music/types";
 import "./music-cover-card.css";
@@ -243,6 +244,7 @@ export function MusicCoverCard({
           <MusicArtistLink
             name={item.artist}
             track={item.kind === "track" ? item : undefined}
+            page={albumArtist(item)}
             className="mt-px text-[13px] text-ink-subtle"
           />
         ) : (

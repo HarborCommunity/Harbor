@@ -62,6 +62,7 @@ pub fn album(item: &Value) -> Option<MusicAlbumRef> {
             .and_then(Value::as_u64)
             .map(|total| total as u32),
         explicit: None,
+        artist_id: None,
     })
 }
 
@@ -220,6 +221,7 @@ mod tests {
             year: Some(2003),
             track_count: Some(14),
             explicit: None,
+            artist_id: None,
         };
         let parsed = album_track(
             &json!({ "uri": "spotify:track:one", "name": "Apocalypse Please", "duration_ms": 137_000 }),

@@ -4,6 +4,7 @@ import {
   legacySingleArtist,
   musicDestinationIdentity,
   musicRecentContextIdentity,
+  uniqueMusicDestinations,
   uniqueMusicRecents,
 } from "../src/lib/music/recent-identity";
 import type { MusicDestination } from "../src/lib/music/recent-destinations";
@@ -123,4 +124,23 @@ test("personal daily editions dedupe by scene while artist editions dedupe acros
     musicRecentContextIdentity({ ...context, id: context.id + ":artist" }),
     musicRecentContextIdentity({ ...context, id: "mix:artist:ynw melly" }),
   );
+});
+
+test("an album whose artist was renamed keeps one tile, the newest", () => {
+  const album = (id: string, by: string, at: number, connectorId = "catalog") => ({
+    ...artist(id, "Watch The Throne", at),
+    kind: "album" as const,
+    artist: by,
+    connectorId,
+  });
+  const before = album("deezer:album:1", "Kanye West", 1);
+  const after = album("deezer:album:1", "JAY-Z", 2);
+  assert.deepEqual(uniqueMusicDestinations([before, after]), [after]);
+  assert.deepEqual(uniqueMusicDestinations([after, before]), [after]);
+  const elsewhere = album("spotify:1", "JAY-Z", 3, "spotify");
+  assert.deepEqual(uniqueMusicDestinations([before, after, elsewhere]), [elsewhere]);
+  const other = album("deezer:album:1", "Kanye West", 4, "jellyfin");
+  assert.deepEqual(uniqueMusicDestinations([after, other]), [other, after]);
+  const song = { ...after, kind: "track" as const, at: 5 };
+  assert.deepEqual(uniqueMusicDestinations([after, song]), [song, after]);
 });

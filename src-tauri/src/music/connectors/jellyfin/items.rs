@@ -208,6 +208,7 @@ pub fn album(origin: &str, item: &Item) -> Option<MusicAlbumRef> {
         year,
         track_count: item.count(),
         explicit: None,
+        artist_id: None,
     })
 }
 

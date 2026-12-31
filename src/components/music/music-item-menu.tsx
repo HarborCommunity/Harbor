@@ -9,6 +9,7 @@ import {
   type MusicTrackMenuItem,
 } from "@/components/music/music-track-menu";
 import { useT } from "@/lib/i18n";
+import { albumArtist } from "@/lib/music/album-artist";
 import { enqueueMusic, toggleMusicLiked } from "@/lib/music/player";
 import {
   pinMusicPlaylist,
@@ -147,7 +148,10 @@ export function useMusicItemMenu(handlers: Handlers) {
             });
           }
         : undefined,
-      onGoToArtist: item.kind === "album" ? () => goToArtist(item.artist) : undefined,
+      onGoToArtist:
+        item.kind === "album"
+          ? () => goToArtist(item.artist, undefined, albumArtist(item))
+          : undefined,
     });
   }
 

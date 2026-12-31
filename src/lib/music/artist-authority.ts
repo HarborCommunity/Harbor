@@ -248,6 +248,7 @@ export async function identityForRef(ref: MusicArtistRef): Promise<MusicArtistRe
   if (ref.connectorId === "local") return ref;
   const ranking = await resolveArtist(ref.name, { hint: [ref] });
   const located = locate(ranking, ref);
+  if (ref.exact) return refKey(located) === refKey(ref) ? located : ref;
   const canonical = ranking.canonical;
   if (
     !canonical ||

@@ -27,6 +27,7 @@ import {
 import { harborPlaylistMenuItems } from "@/components/music/music-playlist-menu-items";
 import { MusicSectionHead } from "@/components/music/music-track-grid";
 import { Poster } from "@/components/poster";
+import { albumArtist } from "@/lib/music/album-artist";
 import { listMusicPlaylists } from "@/lib/music/library";
 import { enqueueMusic, toggleMusicLiked } from "@/lib/music/player";
 import {
@@ -236,7 +237,10 @@ function JumpBackIn({ ctx, title }: { ctx: MusicBandContext; title: string }) {
       t,
       item: targetItem,
       onOpen: () => openDestination(entry),
-      onGoToArtist: targetItem.kind === "album" ? () => goToArtist(targetItem.artist) : undefined,
+      onGoToArtist:
+        targetItem.kind === "album"
+          ? () => goToArtist(targetItem.artist, undefined, albumArtist(targetItem))
+          : undefined,
     });
   })();
 
