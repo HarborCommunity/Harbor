@@ -32,7 +32,7 @@ import {
 import { PageActionsProvider, type PageActionReg } from "./settings/page-actions";
 import { SettingsFooter } from "./settings/settings-footer";
 import { SettingsActiveContext, settingsAnchor, type SectionId } from "./settings/shared";
-import { ApplyPageRow } from "./settings/apply-page-row";
+import { ApplyPageRow, CoreFromComputerNote } from "./settings/apply-page-row";
 import { SectionCards } from "./settings/section-cards";
 import { SharedChangeNotice } from "./settings/shared-change-notice";
 import { LicensesPanel } from "./settings/licenses-panel";
@@ -396,7 +396,7 @@ function PairedSettings({ device, visible }: { device: SettingsDevice; visible: 
     <PairedNavigation.Provider value={true}>
       <SettingsEditorProvider
         settings={editor?.settings ?? DEFAULT}
-        update={editor?.update ?? (() => {})}
+        update={editor?.update ?? (() => false)}
       >
         <SettingsScreen
           visible={visible}
@@ -918,6 +918,9 @@ function SettingsScreen({ visible, remote }: { visible: boolean; remote?: Remote
                       )
                     ) : (
                       <>
+                        {!landingGroup && !chromeHidden && (
+                          <CoreFromComputerNote section={active} />
+                        )}
                         {landingGroup && (
                           <SectionCards
                             sections={landingGroup.children}

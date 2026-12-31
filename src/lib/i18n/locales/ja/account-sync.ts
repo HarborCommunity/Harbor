@@ -1,4 +1,15 @@
 const accountSync: Record<string, string> = {
+  "sync.coreTitle": "基本設定をパソコンで管理",
+  "sync.coreHint":
+    "言語、地域、ネタバレ、視聴済みの基準、トラッカー同期はパソコンの設定に従います。テーマ、レイアウト、プレーヤーの設定はこのスマートフォン独自のままです。",
+  "sync.coreLocked": "これはパソコンで設定されています",
+  "sync.corePage":
+    "このページの一部の設定はパソコンで設定されています。ここで変更するには、アカウントの同期でオフにしてください。",
+  "sync.toComputers": "パソコンに適用",
+  "sync.toComputersTitle": "パソコンに適用しますか？",
+  "sync.toComputersBody":
+    "パソコンがこのスマートフォンの設定を引き継ぎます。アカウントの同期で元に戻せます。",
+  "sync.toComputersDone": "パソコンに適用しました",
   "Bring your profiles, sign-ins and API keys to this TV.":
     "プロフィール、ログイン情報、API キーをこのテレビに引き継ぎます。",
   "Bringing your things over": "データを引き継いでいます",

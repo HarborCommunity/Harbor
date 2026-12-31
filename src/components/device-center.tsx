@@ -1012,7 +1012,10 @@ export function DeviceRoot() {
   const [problem, setProblem] = useState<string>();
   const [dolby, setDolby] = useState<(accept: boolean) => void>();
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => bindDeviceSettings(settings, update), [settings, update]);
+  useEffect(
+    () => bindDeviceSettings(settings, (patch) => update(patch, "byDevice")),
+    [settings, update],
+  );
   useEffect(runDevices, []);
   useEffect(() => {
     const open = (e: Event) => setProblem((e as CustomEvent<string>).detail || "offline");

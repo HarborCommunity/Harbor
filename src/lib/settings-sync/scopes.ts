@@ -94,6 +94,7 @@ export const SETTING_SCOPES: Record<keyof Settings, SettingScope> = {
   serveWebUi: "device",
   remoteControlEnabled: "device",
   androidBackground: "device",
+  coreFromComputer: "device",
   controllerSupportEnabled: "platform",
   controllerBackgroundInput: "platform",
   controllerDeadzone: "platform",

@@ -118,9 +118,12 @@ export function trackPlayback(link: DeviceLink, id: string, active: boolean) {
 }
 const inbound = new Map<number, DeviceLink>();
 let snapshot = { options, links: [...links] };
-let config: { settings: Settings; update: (patch: Partial<Settings>) => void } | undefined;
+let config: { settings: Settings; update: (patch: Partial<Settings>) => boolean } | undefined;
 export const currentSettings = () => config?.settings;
-export function bindDeviceSettings(settings: Settings, update: (patch: Partial<Settings>) => void) {
+export function bindDeviceSettings(
+  settings: Settings,
+  update: (patch: Partial<Settings>) => boolean,
+) {
   config = { settings, update };
   notify();
 }
@@ -317,7 +320,7 @@ function connect(
           !Object.prototype.hasOwnProperty.call(readPreferences(config.settings), input.key)
         )
           throw Error("setting");
-        config.update(patch);
+        if (!config.update(patch)) throw Error("setting");
         config.settings = { ...config.settings, ...patch };
         return readPreferences(config.settings);
       }

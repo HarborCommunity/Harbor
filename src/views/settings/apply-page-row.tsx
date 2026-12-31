@@ -1,17 +1,32 @@
+import { Monitor } from "lucide-react";
 import { useState } from "react";
 import { emitListToast } from "@/components/lists/list-toast";
 import { useT } from "@/lib/i18n";
+import { CORE_BY_PAGE } from "@/lib/settings-sync/core-lock";
 import { useSyncTools } from "@/lib/settings-sync/use-sync-tools";
 import { ApplyToAllDialog } from "./account/sync-tab";
 import { ROW_ACTION, SettingRow } from "./kit";
 import { PAGE_SETTINGS } from "./page-settings";
 import type { SectionId } from "./shared";
 
+/** Says on a phone that follows the computer why some rows of a page do not change. */
+export function CoreFromComputerNote({ section }: { section: SectionId }) {
+  const t = useT();
+  const sync = useSyncTools();
+  if (!sync.computerDecides || !(section in CORE_BY_PAGE)) return null;
+  return (
+    <p className="mb-6 flex items-start gap-3 rounded-2xl bg-elevated px-4 py-3 text-[13.5px] leading-relaxed text-ink-muted">
+      <Monitor size={18} className="mt-0.5 shrink-0" aria-hidden />
+      {t("sync.corePage")}
+    </p>
+  );
+}
+
 /** Ends every settings page whose settings each kind of device keeps for itself. */
 export function ApplyPageRow({ section, title }: { section: SectionId; title: string }) {
   const t = useT();
   const sync = useSyncTools();
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState<"all" | "computers" | null>(null);
   const keys = PAGE_SETTINGS[section];
   if (!keys || !sync.canApply) return null;
   return (
@@ -35,16 +50,24 @@ export function ApplyPageRow({ section, title }: { section: SectionId; title: st
             {t("Undo")}
           </button>
         )}
-        <button type="button" className={ROW_ACTION} onClick={() => setAsking(true)}>
+        {sync.canApplyToComputers && (
+          <button type="button" className={ROW_ACTION} onClick={() => setAsking("computers")}>
+            {t("sync.toComputers")}
+          </button>
+        )}
+        <button type="button" className={ROW_ACTION} onClick={() => setAsking("all")}>
           {t("Apply to all devices")}
         </button>
       </SettingRow>
       <ApplyToAllDialog
-        open={asking}
-        onClose={() => setAsking(false)}
+        open={asking !== null}
+        computers={asking === "computers"}
+        onClose={() => setAsking(null)}
         onApply={() => {
-          setAsking(false);
-          if (sync.applyAll(keys)) emitListToast(t("Applied to all devices"));
+          setAsking(null);
+          if (asking === "computers") {
+            if (sync.applyAll(keys, ["desktop"])) emitListToast(t("sync.toComputersDone"));
+          } else if (sync.applyAll(keys)) emitListToast(t("Applied to all devices"));
         }}
       />
     </div>

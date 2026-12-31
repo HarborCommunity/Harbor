@@ -1,4 +1,13 @@
 const accountSync: Record<string, string> = {
+  "sync.coreTitle": "在电脑上管理核心设置",
+  "sync.coreHint":
+    "语言、地区、剧透、已看阈值和追踪器同步将跟随你的电脑。此手机保留自己的主题、布局和播放器设置。",
+  "sync.coreLocked": "此项在你的电脑上设置",
+  "sync.corePage": "此页面的部分设置由你的电脑决定。要在此处更改，请在“账户”的“同步”中关闭该选项。",
+  "sync.toComputers": "应用到电脑",
+  "sync.toComputersTitle": "应用到你的电脑？",
+  "sync.toComputersBody": "你的电脑将采用此手机上的这些设置。你可以在“账户”的“同步”中撤销。",
+  "sync.toComputersDone": "已应用到你的电脑",
   "Bring your profiles, sign-ins and API keys to this TV.":
     "将你的个人资料、登录状态和 API 密钥带到这台电视上。",
   "Bringing your things over": "正在传输你的数据",

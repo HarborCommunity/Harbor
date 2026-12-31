@@ -23,8 +23,7 @@ export function DisplayLanguageSection() {
               type="button"
               aria-pressed={selected}
               onClick={() => {
-                setUiLanguage(lang.code);
-                update({ uiLanguage: lang.code });
+                if (update({ uiLanguage: lang.code })) setUiLanguage(lang.code);
               }}
               className={`flex min-h-[var(--hset-row-min-h)] items-center gap-3 rounded-[10px] border bg-elevated px-4 py-3 text-start transition-colors ${
                 selected ? "border-accent" : "border-edge-soft hover:bg-raised"

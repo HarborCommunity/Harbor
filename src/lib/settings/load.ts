@@ -511,6 +511,7 @@ export function parseStoredSettings(raw: string | null): {
         : DEFAULT.playerHotkeyTooltipHidden,
       playerHotkeyTooltipsEnabled: parsed.playerHotkeyTooltipsEnabled !== false,
       harborCursor: parsed.harborCursor === true,
+      coreFromComputer: parsed.coreFromComputer === true,
       harborCursorScale: sanitizeHarborCursorScale(parsed.harborCursorScale),
       anilistSyncIndicator:
         typeof parsed.anilistSyncIndicator === "boolean"

@@ -29,8 +29,7 @@ export function LanguageStep() {
   }, [settled]);
 
   const pick = (code: UiLanguage) => {
-    setUiLanguage(code);
-    update({ uiLanguage: code });
+    if (update({ uiLanguage: code })) setUiLanguage(code);
     setPicked(true);
   };
 

@@ -1,4 +1,15 @@
 const accountSync: Record<string, string> = {
+  "sync.coreTitle": "Quản lý cài đặt chính trên máy tính",
+  "sync.coreHint":
+    "Ngôn ngữ, khu vực, tiết lộ nội dung, ngưỡng đã xem và đồng bộ trình theo dõi sẽ theo máy tính của bạn. Điện thoại này giữ giao diện, bố cục và cài đặt trình phát riêng.",
+  "sync.coreLocked": "Mục này được đặt trên máy tính của bạn",
+  "sync.corePage":
+    "Một số cài đặt trên trang này được đặt trên máy tính của bạn. Để đổi tại đây, hãy tắt tùy chọn đó trong Tài khoản, Đồng bộ.",
+  "sync.toComputers": "Áp dụng cho máy tính",
+  "sync.toComputersTitle": "Áp dụng cho các máy tính của bạn?",
+  "sync.toComputersBody":
+    "Các máy tính của bạn sẽ dùng những cài đặt này từ điện thoại này. Bạn có thể hoàn tác trong Tài khoản, Đồng bộ.",
+  "sync.toComputersDone": "Đã áp dụng cho các máy tính của bạn",
   "Bring your profiles, sign-ins and API keys to this TV.":
     "Chuyển hồ sơ, phiên đăng nhập và khóa API của bạn sang TV này.",
   "Bringing your things over": "Đang chuyển dữ liệu của bạn",

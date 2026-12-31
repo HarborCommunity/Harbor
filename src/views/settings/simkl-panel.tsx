@@ -244,13 +244,16 @@ export function SimklPanel() {
                   variant="danger"
                   onClick={() => {
                     if (worn) wear(false);
+                    // Two changes: the computer may decide the second, the first is the phone's own.
                     update({
-                      simklScrobbleEnabled: true,
                       simklEnableUserRatings: true,
                       simklHomeRailsEnabled: false,
                       simklUpNextRailEnabled: false,
                       simklTrendingRailEnabled: false,
                       showSimklBadge: true,
+                    });
+                    update({
+                      simklScrobbleEnabled: true,
                       simklGranularFilters: {
                         movies: { plantowatch: true },
                         shows: { watching: true, plantowatch: true },

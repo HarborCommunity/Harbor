@@ -608,6 +608,20 @@ test("apply to all replaces the other platforms, and undo puts them back", async
   assert.deepEqual(await pc.run("[settings.uiScale, settings.posterRadius]"), [1.1, 5]);
 });
 
+test("a phone can give its settings to the computers alone", async () => {
+  const [phone, pc, tv] = await household("fc", "phone", "desktop", "tv");
+  for (const d of [pc, tv]) {
+    await d.run("set({ uiScale: 2 })");
+    await d.sync();
+  }
+  await phone.run("set({ uiScale: 1.1 })");
+  await phone.sync();
+  await phone.run(`apply.applyToAll(["uiScale"], ["desktop"])`);
+  for (const d of [phone, pc, tv]) await d.sync();
+  assert.equal(await pc.run("settings.uiScale"), 1.1);
+  assert.equal(await tv.run("settings.uiScale"), 2);
+});
+
 test("another profile's Harbor account never receives this household", async () => {
   const [pc] = await household("g", "desktop");
   await pc.run(

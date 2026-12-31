@@ -48,8 +48,7 @@ export function useBpSettingsWriter(): BpSettingsWriter {
         return;
       }
       if (id === "uiLanguage") {
-        setUiLanguage(value as UiLanguage);
-        update({ uiLanguage: value as UiLanguage });
+        if (update({ uiLanguage: value as UiLanguage })) setUiLanguage(value as UiLanguage);
         return;
       }
       if (id === "subSize") {

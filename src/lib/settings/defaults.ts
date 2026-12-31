@@ -139,6 +139,7 @@ export const DEFAULT: Settings = {
   serveWebUi: false,
   remoteControlEnabled: false,
   androidBackground: false,
+  coreFromComputer: false,
   controllerSupportEnabled: true,
   controllerBackgroundInput: false,
   controllerDeadzone: 0.35,

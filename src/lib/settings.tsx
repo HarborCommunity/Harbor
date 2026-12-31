@@ -57,6 +57,9 @@ import { mergeRecoveredSettings, recoveryMatchesSource } from "./settings/recove
 import { markSectionDirty } from "./profile-sync/scheduler";
 import { configureLayoutStore } from "./layout-sync/store";
 import { settingsOwner } from "./layout-sync/owner";
+import { emitListToast } from "@/components/lists/list-toast";
+import { t as translate } from "./i18n/translate";
+import { computerDecides, touchesCore } from "./settings-sync/core-lock";
 import { sectionsForPatch } from "./settings-sync/dirty";
 import { notePaidEdits } from "./account/secret-edits";
 import { noteKeyEdits } from "./settings-sync/synced-keys";
@@ -78,7 +81,11 @@ type SettingsValue = {
   settings: Settings;
   torrentEnginePolicyPending: boolean;
   torrentEnginePolicyError: boolean;
-  update: (patch: Partial<Settings>) => void;
+  /**
+   * False when nothing was changed, because the computer decides or nothing could be stored.
+   * `byDevice` when a paired device that may manage this one asks for it: that is not locked.
+   */
+  update: (patch: Partial<Settings>, byDevice?: "byDevice") => boolean;
   toggleStreaming: (s: StreamingService) => void;
   switchProfile: (profileId: string, linked: boolean) => void;
   setSettingsLinked: (linked: boolean) => void;
@@ -733,8 +740,12 @@ export function SettingsProvider({
   // Whoever a page was drawn for made the change on it, also when somebody else is there by now.
   const [owner, setOwner] = useState(() => sourceRef.current.profileId);
   const update = useCallback(
-    (patch: Partial<Settings>) => {
-      if (!change(owner, patch)) return;
+    (patch: Partial<Settings>, byDevice?: "byDevice") => {
+      if (byDevice !== "byDevice" && computerDecides(settingsRef.current) && touchesCore(patch)) {
+        emitListToast(translate("sync.coreLocked"), "error");
+        return false;
+      }
+      if (!change(owner, patch)) return false;
       // Queues the change for account sync at once. The scheduler also compares every section now
       // and then, which catches the settings written without going through here.
       const profileId = owner === NOBODY_YET ? undefined : settingsOwner(owner);
@@ -742,6 +753,7 @@ export function SettingsProvider({
       noteKeyEdits(target, patch);
       notePaidEdits(target, owner, patch);
       for (const section of sectionsForPatch(patch)) markSectionDirty(section, profileId);
+      return true;
     },
     [change, owner],
   );
@@ -776,6 +788,10 @@ export function SettingsProvider({
   }, [update]);
 
   const toggleStreaming = useCallback((svc: StreamingService) => {
+    if (computerDecides(settingsRef.current)) {
+      emitListToast(translate("sync.coreLocked"), "error");
+      return;
+    }
     setSettings((s) => ({
       ...s,
       streaming: { ...s.streaming, [svc]: !s.streaming[svc] },
