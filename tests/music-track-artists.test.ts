@@ -1,4 +1,3 @@
-import { effectiveTrack } from "../src/lib/music/track-metadata";
 import { artistCreditParts } from "../src/lib/music/search-artists";
 import { featuredCreditNames } from "../src/lib/music/artist-credit";
 import test from "node:test";
@@ -30,19 +29,17 @@ function load(profile: any, search: any, authority: any = {}) {
   };
   new Function("require", "module", "exports", output)(
     (id: string) =>
-      id.includes("track-metadata")
-        ? { effectiveTrack }
-        : id.includes("search-artists")
-          ? { artistCreditParts }
-          : id.includes("artist-credit")
-            ? { featuredCreditNames }
-            : id.includes("artist-authority")
-              ? identity
-              : id.includes("recording-profile")
-                ? { loadRecordingProfile: async () => profile }
-                : id.includes("/catalog")
-                  ? { searchTyped: search }
-                  : {},
+      id.includes("search-artists")
+        ? { artistCreditParts }
+        : id.includes("artist-credit")
+          ? { featuredCreditNames }
+          : id.includes("artist-authority")
+            ? identity
+            : id.includes("recording-profile")
+              ? { loadRecordingProfile: async () => profile }
+              : id.includes("/catalog")
+                ? { searchTyped: search }
+                : {},
     module,
     module.exports,
   );
