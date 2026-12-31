@@ -877,7 +877,7 @@ function handlePlaybackEvent(payload: MpvEvent): void {
     if (resumeAt && state.current && resumeAt.key === queueTrackKey(state.current)) {
       const position = resumeAt.position;
       resumeAt = null;
-      seekMusic(position);
+      moveMusicTo(position);
     }
     return;
   }
@@ -1108,14 +1108,19 @@ export async function activateMusicVideo(trackId: string) {
   };
 }
 
+/** Without internet only a file on this computer can still play: the other songs wait where they are. */
 function skipUnavailableTrack(track: MusicTrack, queue: MusicTrack[]): boolean {
   autoSkipped.add(queueTrackKey(track));
+  const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+  const mayPlay = (item: MusicTrack) =>
+    !autoSkipped.has(queueTrackKey(item)) && (!offline || item.connectorId === "local");
+  if (!queue.some(mayPlay)) return false;
   let index = queue.findIndex((item) => queueTrackKey(item) === queueTrackKey(track));
   for (let attempt = 0; attempt < queue.length; attempt++) {
     const next = musicAdvance(queue, index, false);
     if (!next) return false;
     index = queue.findIndex((item) => queueTrackKey(item) === queueTrackKey(next));
-    if (autoSkipped.has(queueTrackKey(next))) continue;
+    if (!mayPlay(next)) continue;
     void playMusic(next, queue, new Set(), true, true).catch(() => {});
     return true;
   }
@@ -1436,6 +1441,7 @@ export async function playMusic(
   // starting a different song still supersedes every asynchronous step via playRequest.
   const ownsRequest = () => request === playRequest;
   observedPause = null;
+  if (resumeAt?.key !== queueTrackKey(track)) resumeAt = null;
   if (!continuing && !failedAttempts.size) {
     playlistRecommendations = [];
     beginMusicQueue(queue, state.queue);
@@ -1496,7 +1502,8 @@ export async function playMusic(
     volume: clampMusicVolume(state.volume, track.connectorId),
     queue,
     queueIndex,
-    currentTime: 0,
+    // Nothing may be able to play it now, and then the place is still kept.
+    currentTime: resumeAt?.position ?? 0,
     duration: track.durationSeconds,
     error: null,
   });
@@ -1750,7 +1757,7 @@ export async function playMusic(
           current: track,
           queue,
           duration: track.durationSeconds,
-          currentTime: 0,
+          currentTime: resumeAt?.position ?? 0,
           error: null,
           phase: "resolving",
         });
@@ -1989,6 +1996,19 @@ export function ensurePlaylistAutoplayPreview(): void {
     startRecommendationQueue(state.current, playlistAutoplaySeeds ?? playlistSeeds(state.queue));
 }
 
+/** Loads the current song anew, and goes on where it stood. */
+export function retryMusic(): void {
+  const { current, currentTime, duration, queue } = state;
+  if (!current) return;
+  if (current.connectorId === "radio") {
+    void playMusic(current).catch(() => {});
+    return;
+  }
+  const isInside = currentTime > 0 && (!duration || currentTime < duration - 2);
+  resumeAt = isInside ? { key: queueTrackKey(current), position: currentTime } : null;
+  void playMusic(current, queue.length ? queue : [current], new Set(), true).catch(() => {});
+}
+
 export function toggleMusicPlayback(): void {
   pendingRecommendationEnd = null;
   const current = state.current;
@@ -2017,16 +2037,7 @@ export function toggleMusicPlayback(): void {
     return;
   }
   if (!enginePrimed || state.phase === "error") {
-    resumeAt =
-      !enginePrimed &&
-      state.phase === "paused" &&
-      state.currentTime > 0 &&
-      state.currentTime < state.duration - 2
-        ? { key: queueTrackKey(current), position: state.currentTime }
-        : null;
-    void playMusic(current, state.queue.length ? state.queue : [current], new Set(), true).catch(
-      () => {},
-    );
+    retryMusic();
     return;
   }
   void invoke("music_engine_pause", { paused: state.phase === "playing" }).catch(() => {});
@@ -2073,9 +2084,20 @@ export function loopMusic(start: number | null, end: number | null): void {
 }
 
 export function seekMusic(position: number): void {
-  if (state.current?.connectorId === "radio") return;
   if (!Number.isFinite(position)) return;
   pendingRecommendationEnd = null;
+  const isLoaded = state.phase === "playing" || (state.phase === "paused" && enginePrimed);
+  if (state.current && !isLoaded && !getMusicSpeakerState().active && !ownsMusicVideo()) {
+    // No engine holds the song yet, or any more: it begins there as soon as one does.
+    resumeAt = position > 0 ? { key: queueTrackKey(state.current), position } : null;
+    publish({ currentTime: Math.max(0, position) });
+    return;
+  }
+  moveMusicTo(position);
+}
+
+function moveMusicTo(position: number): void {
+  if (state.current?.connectorId === "radio") return;
   if (getMusicSpeakerState().active) {
     void seekMusicSpeaker(position)
       .then(() => refreshMusicSpeakerStatus())
@@ -2526,8 +2548,5 @@ serveDeckCommands((command) => {
       deck: command.deck,
       landed: deckAdoption.adopt(command),
     });
-  else if (command.kind === "retry") {
-    const track = state.current;
-    if (track) void playMusic(track, state.queue).catch(() => {});
-  }
+  else if (command.kind === "retry") retryMusic();
 });

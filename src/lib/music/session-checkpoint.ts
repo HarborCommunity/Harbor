@@ -90,11 +90,52 @@ export function readCheckpointFromDb(whose: string | null): Promise<MusicCheckpo
   });
 }
 
+const hasAName = (track: MusicTrack | null) =>
+  typeof track?.id === "string" && typeof track.title === "string";
+const areWhole = (tracks: unknown) => Array.isArray(tracks) && tracks.every(hasAName);
+
+/** The playlist it came from goes too when a part of it is broken: the music library would not open. */
+function withoutHalfAList(kept: MusicCheckpoint): MusicCheckpoint {
+  const { origin, playlistSeeds: seeds, playlistRecommendations: more } = kept;
+  if (
+    (origin?.kind !== "catalog" || origin.item) &&
+    (!seeds || areWhole(seeds)) &&
+    (!more || areWhole(more.tracks))
+  )
+    return kept;
+  const { origin: _, playlistSeeds: __, playlistRecommendations: ___, ...rest } = kept;
+  return rest;
+}
+
+/**
+ * What was kept, without a song that is only half there: the dock shows it from the start, and Harbor
+ * would fall over it every time. One without an artist or a length still plays.
+ */
+export function wholeCheckpoint(kept: MusicCheckpoint | null): MusicCheckpoint | null {
+  if (!kept || typeof kept !== "object" || Array.isArray(kept)) return null;
+  const whole = withoutHalfAList(kept);
+  const { track, ...rest } = whole;
+  if (track === undefined) return whole;
+  if (!hasAName(track)) return rest;
+  const { artist, durationSeconds } = track;
+  if (typeof artist === "string" && Number.isFinite(durationSeconds)) return whole;
+  return {
+    ...rest,
+    track: {
+      ...track,
+      artist: typeof artist === "string" ? artist : "",
+      durationSeconds: Number(durationSeconds) || 0,
+    },
+  };
+}
+
 /** The newer of the two stores wins, so a stale mirror cannot undo a good checkpoint. */
 export function newerCheckpoint(
-  a: MusicCheckpoint | null,
-  b: MusicCheckpoint | null,
+  one: MusicCheckpoint | null,
+  other: MusicCheckpoint | null,
 ): MusicCheckpoint | null {
+  const a = wholeCheckpoint(one);
+  const b = wholeCheckpoint(other);
   if (!a) return b;
   if (!b) return a;
   const at = Number.isFinite(a.savedAt) ? a.savedAt! : 0;

@@ -42,6 +42,7 @@ function fixture(
         "skipUnavailableTrack",
         "handlePlaybackEvent",
         "toggleMusicPlayback",
+        "retryMusic",
       ].includes(node.name?.text ?? ""),
   );
   const declarations = `let explicitSource=null, playRequest=0, observedPause=null, resumeAt=null,
@@ -81,7 +82,7 @@ function fixture(
   const scope = {
     state,
     ownsMusicVideo: () => false,
-    seekMusic: (position: number) => {
+    moveMusicTo: (position: number) => {
       seeks.push(position);
     },
     queueTrackKey,
