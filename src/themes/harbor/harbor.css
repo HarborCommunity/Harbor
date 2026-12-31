@@ -114,7 +114,7 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"]) [data-harbor-readi
   background: color-mix(in srgb, var(--color-canvas) 62%, transparent);
 }
 html[data-theme-card="harbor"]:not([data-big-picture="true"]) [data-harbor-reading] .uppercase {
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.08em;
 }
 
@@ -122,7 +122,7 @@ html[data-theme-card="harbor"]:not([data-big-picture="true"]) [data-harbor-readi
 html[data-theme-card="harbor"]:not([data-big-picture="true"])
   :is(.harbor-awards-corner .uppercase, [data-harbor-award-line]) {
   color: color-mix(in srgb, var(--color-ink) 90%, transparent);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.1em;
 }
 

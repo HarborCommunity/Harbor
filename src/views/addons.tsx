@@ -360,7 +360,7 @@ export function AddonsView({ active = true }: { active?: boolean }) {
               return <span key={tabId}>{btn}</span>;
             })}
           </nav>
-          <div className="flex min-w-0 flex-1 items-center gap-3">
+          <div className="flex min-w-[min(100%,27rem)] flex-1 items-center gap-3">
             <div className="min-w-0 max-w-72 flex-1">
               <SearchBar value={query} onChange={setQuery} />
             </div>

@@ -5689,16 +5689,41 @@ html[data-scrolling] .harbor-shimmer::after {
   gap: 10px;
 }
 
+/*
+ * A window this narrow is mostly a large one that somebody has zoomed in to be able to read. The
+ * smallest words grow with the zoom but stay the smallest: here those with one of these classes have
+ * 12px. Sizes written in a style sheet of their own are not reached.
+ */
+@media (max-width: 1100px) {
+  html:not([data-harbor-phone-layout], [data-big-picture="true"])
+    :is(
+      .text-\[8px\],
+      .text-\[8\.5px\],
+      .text-\[9px\],
+      .text-\[9\.5px\],
+      .text-\[10px\],
+      .text-\[10\.5px\],
+      .text-\[11px\],
+      .text-\[11\.5px\]
+    ) {
+    font-size: 12px;
+  }
+}
+
 .hset-footer {
   position: sticky;
   /* The settings scrollport already ends above the music dock. */
   inset-block-end: 0;
-  z-index: 5;
+  /* Over the page's own controls, which lie up to 10 high. */
+  z-index: 20;
   display: flex;
   align-items: center;
   gap: 10px;
+  /* The note keeps a readable width; what no longer fits beside it goes below. */
   flex: 0 0 auto;
-  block-size: var(--hset-footer-h);
+  flex-wrap: wrap;
+  min-block-size: var(--hset-footer-h);
+  padding-block: 8px;
   margin-block-start: auto;
   margin-inline: calc(var(--hset-pad-inline) * -1);
   padding-inline: var(--hset-pad-inline);
@@ -5706,8 +5731,14 @@ html[data-scrolling] .harbor-shimmer::after {
   border-block-start: var(--hset-hairline) solid var(--color-edge);
 }
 
-.hset-footer-spacer {
-  flex: 1 1 auto;
+.hset-footer-note {
+  flex: 1 1 15rem;
+  min-inline-size: 0;
+}
+
+.hset-footer-end {
+  display: flex;
+  gap: 10px;
   margin-inline-start: auto;
 }
 
@@ -5928,7 +5959,8 @@ html:not([data-input-modality="pointer"]) [data-settings-search-field]:has(input
 
 @media (max-width: 899px) {
   .harbor-settings-shell {
-    --hset-toolbar-h: 56px;
+    /* The search field, 44px, with the line that explains it below. */
+    --hset-toolbar-h: 72px;
   }
   .hset-tools {
     padding-block: 4px;

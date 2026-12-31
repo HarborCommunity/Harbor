@@ -1640,7 +1640,11 @@ function MusicViewContent({ active }: { active: boolean }) {
                   data-scroll-anchor="tabs"
                   className="music-navigation flex flex-wrap items-center justify-between gap-3"
                 >
-                  <MusicTabs className="min-w-0 flex-1" value={visibleTab} onChange={changeTab} />
+                  <MusicTabs
+                    className="min-w-0 flex-auto"
+                    value={visibleTab}
+                    onChange={changeTab}
+                  />
                   {visibleTab === "forYou" && (
                     <HoverTooltip label={t("music.quickListen.title")}>
                       <button

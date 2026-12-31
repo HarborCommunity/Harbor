@@ -67,7 +67,8 @@ export function LanguageStep() {
       <div
         role="radiogroup"
         aria-label={t("Display language")}
-        className="grid max-h-[min(52vh,468px)] grid-cols-2 gap-2.5 overflow-y-auto pe-1"
+        // A low or zoomed window scrolls the whole step: two bars beside each other are one too many.
+        className="grid max-h-[min(52vh,468px)] grid-cols-2 gap-2.5 overflow-y-auto pe-1 [@media(max-height:700px)]:max-h-none"
       >
         {LANGUAGES.map((lang, i) => {
           const selected = settings.uiLanguage === lang.code;

@@ -192,7 +192,10 @@ export function QueueView() {
   }, [onNext, onPrev, rtl]);
 
   return (
-    <main ref={rootRef} className="harbor-queue-page min-w-0 flex-1 overflow-hidden pb-12 pt-20">
+    <main
+      ref={rootRef}
+      className="harbor-queue-page min-w-0 flex-1 overflow-x-hidden overflow-y-auto pb-12 pt-20"
+    >
       <div className="mx-auto flex h-full min-w-0 max-w-[1180px] flex-col gap-5 px-6 sm:px-12">
         <header className="harbor-queue-head flex shrink-0 items-baseline gap-3">
           <h1 className="font-display text-[20px] font-medium tracking-tight text-ink">
@@ -206,7 +209,7 @@ export function QueueView() {
         </header>
 
         {item ? (
-          <div className="relative flex-1 min-h-[280px] max-h-[600px]">
+          <div className="relative max-h-[600px] flex-1">
             <div className={`${leaveClass} h-full`}>
               <div key={item.meta.id} className={`h-full ${enterClass}`}>
                 <FeedHero
@@ -230,7 +233,7 @@ export function QueueView() {
             />
           </div>
         ) : (
-          <div className="flex-1 min-h-[280px] max-h-[600px]">
+          <div className="max-h-[600px] flex-1">
             <QueueSkeleton loading={loading} hasKey={!!settings.tmdbKey} />
           </div>
         )}
@@ -288,10 +291,12 @@ function Strip({
     const child = el.querySelector<HTMLButtonElement>(`[data-active="true"]`);
     if (child) {
       const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      child.scrollIntoView({
+      const row = el.getBoundingClientRect();
+      const tile = child.getBoundingClientRect();
+      // Only the row moves: scrollIntoView would take a page that can scroll along with it.
+      el.scrollBy({
+        left: tile.left + tile.width / 2 - (row.left + row.width / 2),
         behavior: prefersReduced ? "auto" : "smooth",
-        block: "nearest",
-        inline: "center",
       });
     }
   }, [active]);

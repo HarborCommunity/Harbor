@@ -437,9 +437,9 @@ function arrowKey(button: Element) {
   return new window.KeyboardEvent("keydown", { key, bubbles: true });
 }
 
-test("Discovery Queue keys go where the visible arrows point", async (ctx) => {
+function queueScreen() {
   const identity = (items: unknown) => items;
-  const { QueueView } = screen("views/queue.tsx", {
+  return screen("views/queue.tsx", {
     ...cardStubs,
     "@/lib/feed": { getPool: async () => cards.map((meta) => ({ meta })) },
     "@/lib/feed/rank": { rankByAffinity: identity },
@@ -448,7 +448,28 @@ test("Discovery Queue keys go where the visible arrows point", async (ctx) => {
     "@/components/feed-hero": { FeedHero: nothing },
     "@/components/poster": { Poster: nothing },
   });
-  window.HTMLElement.prototype.scrollIntoView = nothing;
+}
+
+test("the row of the Discovery Queue centres its tile and leaves the page where it is", async (ctx) => {
+  const { QueueView } = queueScreen();
+  const element = window.HTMLElement.prototype;
+  const pageMoves: Element[] = [];
+  const rowMoves: (number | undefined)[] = [];
+  element.scrollIntoView = function (this: Element) {
+    pageMoves.push(this);
+  };
+  element.scrollBy = ((to: ScrollToOptions) => rowMoves.push(to.left)) as typeof element.scrollBy;
+  ctx.mock.method(element, "getBoundingClientRect", function (this: Element) {
+    return this.hasAttribute("data-active") ? { left: 500, width: 200 } : { left: 100, width: 400 };
+  });
+  await render(<QueueView />, "en");
+  assert.equal(pageMoves.length, 0);
+  assert.deepEqual(rowMoves, [300]);
+});
+
+test("Discovery Queue keys go where the visible arrows point", async (ctx) => {
+  const { QueueView } = queueScreen();
+  window.HTMLElement.prototype.scrollBy = nothing;
   ctx.mock.method(window, "setTimeout", (fn: () => void) => {
     fn();
     return 1;

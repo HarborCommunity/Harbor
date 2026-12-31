@@ -99,7 +99,7 @@ export function CreateGroupModal({
         data-tv-focus-scope
         onClick={(e) => e.stopPropagation()}
         style={surfaceStyle}
-        className="animate-modal-in flex w-[min(94vw,460px)] flex-col rounded-2xl border border-edge-soft bg-elevated shadow-[0_30px_80px_-20px_rgba(0,0,0,0.6)]"
+        className="animate-modal-in flex max-h-full w-[min(94vw,460px)] flex-col overflow-y-auto [&>*]:shrink-0 rounded-2xl border border-edge-soft bg-elevated shadow-[0_30px_80px_-20px_rgba(0,0,0,0.6)]"
       >
         <TvMenuKeys onClose={onClose} />
         <div className="flex items-center justify-between px-5 pt-5">

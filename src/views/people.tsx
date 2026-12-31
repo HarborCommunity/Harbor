@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BackToTop } from "@/components/back-to-top";
+import { useMedia } from "@/hooks/use-media";
 import { useT } from "@/lib/i18n";
 import { useSessionState } from "@/lib/session-state";
 import { useScrollMemory, useView } from "@/lib/view";
@@ -46,6 +47,7 @@ function heroHasArt(person: Person, source: RankSource): boolean {
 
 export function PeopleView({ init }: { init: PeopleInit }) {
   const t = useT();
+  const low = useMedia("(max-height: 600px)");
   const { openPerson, openMeta, openSettings, topKind } = useView();
   const scrollRef = useRef<HTMLElement>(null);
 
@@ -168,6 +170,30 @@ export function PeopleView({ init }: { init: PeopleInit }) {
     return presentBands(body.map((p) => p.rank));
   }, [filtered, source, heroShown, heroCandidate]);
 
+  // Stuck to the lower edge, the line would cover a third of a window as low as this.
+  const filters = (
+    <div className={low ? "px-12 pt-5" : "sticky bottom-0 z-30 px-12 pb-4 pt-3"}>
+      <div className="rounded-2xl bg-canvas/95 px-5 shadow-[0_-8px_28px_-16px_rgba(0,0,0,0.55)] ring-1 ring-edge-soft backdrop-blur">
+        <PeopleFilterBar
+          dept={dept}
+          onDept={choose(dept, setDept)}
+          country={country}
+          onCountry={choose(country, setCountry)}
+          genre={genre}
+          onGenre={choose(genre, setGenre)}
+          query={query}
+          onQuery={setQuery}
+          countries={countries}
+          resultCount={
+            query.trim() || genre || country
+              ? { shown: filtered.length, total: people.length }
+              : null
+          }
+        />
+      </div>
+    </div>
+  );
+
   return (
     <main
       ref={scrollRef}
@@ -216,6 +242,7 @@ export function PeopleView({ init }: { init: PeopleInit }) {
 
         {/* A sticky line cannot leave its parent: this box keeps it off the picture and the tabs. */}
         <div>
+          {low && filters}
           <div className="px-12 pb-6 pt-6">
             <PeopleRankList
               key={`${source}:${dept}:${country ?? "all"}:${genre ?? "all"}`}
@@ -239,26 +266,7 @@ export function PeopleView({ init }: { init: PeopleInit }) {
             />
           </div>
 
-          <div className="sticky bottom-0 z-30 px-12 pb-4 pt-3">
-            <div className="rounded-2xl bg-canvas/95 px-5 shadow-[0_-8px_28px_-16px_rgba(0,0,0,0.55)] ring-1 ring-edge-soft backdrop-blur">
-              <PeopleFilterBar
-                dept={dept}
-                onDept={choose(dept, setDept)}
-                country={country}
-                onCountry={choose(country, setCountry)}
-                genre={genre}
-                onGenre={choose(genre, setGenre)}
-                query={query}
-                onQuery={setQuery}
-                countries={countries}
-                resultCount={
-                  query.trim() || genre || country
-                    ? { shown: filtered.length, total: people.length }
-                    : null
-                }
-              />
-            </div>
-          </div>
+          {!low && filters}
         </div>
       </div>
 
