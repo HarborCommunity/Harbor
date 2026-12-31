@@ -1,3 +1,6 @@
+import "./_localstorage-stub.ts";
+import { queueTrackKey } from "../src/lib/music/queue-order";
+import * as metadata from "../src/lib/music/track-metadata";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -44,6 +47,8 @@ function radio(candidates: any[], related: any[]) {
       },
     },
     "@/lib/secret-store": { loadSecrets: async () => {}, getSecret: () => "" },
+    "./track-metadata": metadata,
+    "./queue-order": { queueTrackKey },
     "./lastfm": { LASTFM_API_KEY: "lastfm" },
     "./recording-profile": { loadRecordingProfile: async () => null },
     "./search-artists": {
@@ -118,6 +123,25 @@ test("SoundCloud radio resolves a real YouTube seed, then retains selected song 
   assert.equal(queue[0].id, track.id);
   assert.equal(queue.length, 6);
   assert.equal(new Set(queue.map((entry) => entry.id)).size, queue.length);
+});
+test("radio searches with local credits while retaining the provider entry in the queue", async () => {
+  const edits = { title: "Edited (Live)", artist: "New Artist", album: "New Album" };
+  await metadata.saveTrackMetadata(track, edits);
+  try {
+    const f = radio(
+      [{ connectorId: "youtube_music", health: "healthy", track: yt }],
+      followingTracks,
+    );
+    const queue = await f.api.loadTrackRadio(track);
+    const lookup = f.calls[0].args.track;
+    assert.equal(lookup.title, edits.title);
+    assert.equal(lookup.artist, edits.artist);
+    assert.equal(lookup.album, edits.album);
+    assert.equal(queue[0].title, track.title);
+    assert.equal(queue[0].artist, track.artist);
+  } finally {
+    await metadata.saveTrackMetadata(track, null);
+  }
 });
 test("valid YouTube radio avoids unnecessary lookup; unavailable seeds and empty stations reject visibly", async () => {
   const f = radio([], followingTracks);

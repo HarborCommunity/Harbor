@@ -1,3 +1,4 @@
+import { useEffectiveTrack } from "@/lib/music/use-track-metadata";
 import {
   createContext,
   useCallback,
@@ -101,6 +102,7 @@ export function MusicPlaylistPickerProvider({
 }
 
 function PickerModal({ track, onDismiss }: { track: MusicTrack; onDismiss: () => void }) {
+  const display = useEffectiveTrack(track);
   const t = useT();
   const { closing, close } = useModalExit(onDismiss);
   const [playlists, setPlaylists] = useState<MusicPlaylist[]>([]);
@@ -212,7 +214,7 @@ function PickerModal({ track, onDismiss }: { track: MusicTrack; onDismiss: () =>
               {t("music.playlist.add")}
             </p>
             <h2 id={titleId} className="mt-1 truncate text-[18px] text-ink">
-              {track.title}
+              {display.title}
             </h2>
           </div>
           <button
@@ -271,7 +273,7 @@ function PickerModal({ track, onDismiss }: { track: MusicTrack; onDismiss: () =>
             )}
             {duplicateTarget && (
               <MusicPlaylistDuplicateConfirm
-                title={track.title}
+                title={display.title}
                 playlistName={duplicateTarget.name}
                 busy={busy}
                 onCancel={() => setDuplicateTarget(null)}

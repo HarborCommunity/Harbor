@@ -1,3 +1,5 @@
+import { useMetadataRevision } from "@/lib/music/use-track-metadata";
+import { effectiveTrack } from "@/lib/music/track-metadata";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Check, Loader2, Play, Plus, Search, X } from "@/components/icons/music-icons";
 import { Poster } from "@/components/poster";
@@ -32,6 +34,7 @@ async function fetchSearchMode(value: string, limit: number): Promise<MusicTrack
 }
 
 export function MusicNowSearch({ onClose }: { onClose: () => void }) {
+  useMetadataRevision();
   const t = useT();
   const [query, setQuery] = useState("");
   const [mode, setMode] = useState<NowSearchMode>("songs");
@@ -259,6 +262,7 @@ export function MusicNowSearch({ onClose }: { onClose: () => void }) {
       ) : (
         <ol className="music-now-search-list" id="music-now-search-list" ref={listRef}>
           {results.map((track, index) => {
+            const display = effectiveTrack(track);
             const added = queued.includes(track.id);
             return (
               <li
@@ -271,7 +275,10 @@ export function MusicNowSearch({ onClose }: { onClose: () => void }) {
                   className="music-now-search-row"
                   onClick={() => play(track, index)}
                   onFocus={() => setCursor(index)}
-                  aria-label={t("music.playTrack", { title: track.title, artist: track.artist })}
+                  aria-label={t("music.playTrack", {
+                    title: display.title,
+                    artist: display.artist,
+                  })}
                 >
                   <Poster
                     src={track.artwork}
@@ -283,9 +290,9 @@ export function MusicNowSearch({ onClose }: { onClose: () => void }) {
                     <MusicTrackPlaybackMark track={track} />
                   </Poster>
                   <span className="music-now-search-meta">
-                    <strong>{track.title}</strong>
+                    <strong>{display.title}</strong>
                     <span className="music-now-search-sub">
-                      {track.artist}
+                      {display.artist}
                       <MusicMediaBadge kind={track.mediaKind} compact />
                     </span>
                   </span>

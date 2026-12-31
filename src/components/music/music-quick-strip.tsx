@@ -1,3 +1,5 @@
+import { useMetadataRevision } from "@/lib/music/use-track-metadata";
+import { effectiveTrack } from "@/lib/music/track-metadata";
 import { ListMusic } from "@/components/icons/music-icons";
 import { HoverTooltip } from "@/components/hover-tooltip";
 import { useT } from "@/lib/i18n";
@@ -7,6 +9,7 @@ import { useMusicPlayer } from "@/lib/music/player";
 import { useView } from "@/lib/view";
 
 export function MusicQuickStrip({ onLeave }: { onLeave: () => void }) {
+  useMetadataRevision();
   const t = useT();
   const { setView } = useView();
   const player = useMusicPlayer();
@@ -36,40 +39,48 @@ export function MusicQuickStrip({ onLeave }: { onLeave: () => void }) {
           </button>
         </HoverTooltip>
       </div>
-      {tracks.map((track) => (
-        <div key={`${track.connectorId}:${track.id}`} className="game-dock-row">
-          <HoverTooltip
-            label={track.title}
-            sublabel={track.artist}
-            mark={
-              track.artwork ? (
-                <img className="game-dock-tooltip-art" src={track.artwork} alt="" loading="lazy" />
-              ) : (
-                <ListMusic size={32} />
-              )
-            }
-            large
-            align="end"
-            delayMs={230}
-          >
-            <button
-              className="game-dock-open"
-              aria-label={t("music.quick.play", { name: track.title })}
-              onClick={() => {
-                void resolveAndPlayMusicTrack(track, tracks).then((result) => {
-                  if (!result) window.dispatchEvent(new Event(MUSIC_SOURCE_REQUIRED));
-                });
-              }}
+      {tracks.map((track) => {
+        const display = effectiveTrack(track);
+        return (
+          <div key={`${track.connectorId}:${track.id}`} className="game-dock-row">
+            <HoverTooltip
+              label={display.title}
+              sublabel={display.artist}
+              mark={
+                track.artwork ? (
+                  <img
+                    className="game-dock-tooltip-art"
+                    src={track.artwork}
+                    alt=""
+                    loading="lazy"
+                  />
+                ) : (
+                  <ListMusic size={32} />
+                )
+              }
+              large
+              align="end"
+              delayMs={230}
             >
-              {track.artwork ? (
-                <img src={track.artwork} alt="" loading="lazy" draggable={false} />
-              ) : (
-                <ListMusic size={25} />
-              )}
-            </button>
-          </HoverTooltip>
-        </div>
-      ))}
+              <button
+                className="game-dock-open"
+                aria-label={t("music.quick.play", { name: display.title })}
+                onClick={() => {
+                  void resolveAndPlayMusicTrack(track, tracks).then((result) => {
+                    if (!result) window.dispatchEvent(new Event(MUSIC_SOURCE_REQUIRED));
+                  });
+                }}
+              >
+                {track.artwork ? (
+                  <img src={track.artwork} alt="" loading="lazy" draggable={false} />
+                ) : (
+                  <ListMusic size={25} />
+                )}
+              </button>
+            </HoverTooltip>
+          </div>
+        );
+      })}
       {tracks.length === 0 && (
         <HoverTooltip
           label={t("music.quick.empty")}

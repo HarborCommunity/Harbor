@@ -2092,6 +2092,8 @@ pub fn run(make_context: fn() -> tauri::Context<tauri::Wry>) {
             #[cfg(feature = "music")]
             music::music_play_track,
             #[cfg(feature = "music")]
+            music::music_update_track_credit,
+            #[cfg(feature = "music")]
             music::music_spotify_preload,
             #[cfg(feature = "music")]
             music::music_engine_pause,

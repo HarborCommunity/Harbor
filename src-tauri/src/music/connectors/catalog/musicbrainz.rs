@@ -232,6 +232,7 @@ fn recording_track(entry: &Value, fallback_artist: &str) -> Option<MusicTrack> {
     }
     let duration_seconds = entry["length"].as_u64().unwrap_or_default() / 1000;
     Some(MusicTrack {
+        scrobble: None,
         explicit: None,
         version: None,
         media_kind: None,

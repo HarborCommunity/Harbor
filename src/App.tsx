@@ -263,6 +263,9 @@ const SyncCopyOffer = lazy(() =>
 const MusicDock = lazy(() =>
   import("@/components/music/music-dock").then((m) => ({ default: m.MusicDock })),
 );
+const MusicTrackEditor = lazy(() =>
+  import("@/components/music/music-track-editor").then((m) => ({ default: m.MusicTrackEditor })),
+);
 const MusicSurprisePrompt = lazy(() =>
   import("@/components/music/music-surprise-prompt").then((m) => ({
     default: m.MusicSurprisePrompt,
@@ -306,6 +309,7 @@ function MusicControls({ browsing }: { browsing: boolean }) {
   return (
     <Suspense fallback={null}>
       <MusicDock />
+      <MusicTrackEditor />
       <MusicVideoMini />
       <MusicSurprisePrompt />
     </Suspense>

@@ -112,6 +112,7 @@ pub fn to_music_track(track: &ApiTrack) -> Option<MusicTrack> {
         .as_deref()
         .or_else(|| user.and_then(|user| user.avatar_url.as_deref()));
     Some(MusicTrack {
+        scrobble: None,
         explicit: None,
         version: None,
         media_kind: None,

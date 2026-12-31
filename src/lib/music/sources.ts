@@ -1,3 +1,4 @@
+import { effectiveTrack } from "./track-metadata";
 import { compatibleVocalVersion } from "./source-version";
 import { filterMusicSourceCandidates } from "./source-consent";
 import { invoke } from "@tauri-apps/api/core";
@@ -112,6 +113,7 @@ export function getMusicSourceCandidates(
   track: MusicTrack,
   connector?: string,
 ): Promise<MusicSourceCandidate[]> {
+  track = effectiveTrack(track);
   return invoke<MusicSourceCandidate[]>("music_source_candidates", { track, connector }).then(
     (candidates) =>
       filterMusicSourceCandidates(
@@ -265,6 +267,7 @@ const dedupeTitle = (value: string) => normalizeTitle(value) || value.trim().toL
 
 /** Dedupe keys share the ranking layer's normaliser so a merge never splits what scoring joins. */
 export function musicTrackKey(track: { title: string; artist: string }): string {
+  track = musicTrackCredit(track);
   const primary = artistCreditParts(track.artist)[0] ?? track.artist;
   return `${dedupeTitle(track.title)}|${dedupeName(primary)}`;
 }

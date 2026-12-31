@@ -1,3 +1,4 @@
+import { effectiveTrack } from "./track-metadata";
 import { normalizeName } from "./search-normalize";
 import { artistCreditParts } from "./search-artists";
 import { audienceValue } from "./artist-popularity";
@@ -70,7 +71,7 @@ function buildCorpus(results: MusicSearchResults): Corpus {
     }
   }
   for (const track of results.tracks) {
-    for (const key of creditKeys(track.artist)) reach(standings, key).credits += 1;
+    for (const key of creditKeys(effectiveTrack(track).artist)) reach(standings, key).credits += 1;
   }
   for (const album of results.albums) {
     for (const key of creditKeys(album.artist)) reach(standings, key).credits += 0.5;
@@ -132,8 +133,12 @@ function popularityOf(corpus: Corpus, item: MusicCatalogItem): number {
   return 0.4 * (item.artwork ? 1 : 0);
 }
 
+function displayItem(item: MusicCatalogItem) {
+  return item.kind === "track" ? effectiveTrack(item) : item;
+}
+
 /** A track or album answers to its own title and to the title said together with the artist. */
-function namesOf(item: MusicCatalogItem): string[] {
+function namesOf(source: MusicCatalogItem, item = displayItem(source)): string[] {
   if (item.kind === "track" || item.kind === "album")
     return [item.title, `${item.title} ${item.artist}`];
   return [item.name];
@@ -168,10 +173,11 @@ export type MusicRankedItem = {
 export function rankMusicItems(results: MusicSearchResults, query: string): MusicRankedItem[] {
   const corpus = buildCorpus(results);
   const scored = candidatesOf(results).map((item, index) => {
-    const popularity = popularityOf(corpus, item);
+    const display = displayItem(item);
+    const popularity = popularityOf(corpus, display);
     const sourceRank = sourceRankOf(item);
     let best = { score: 0, relevance: 0 };
-    for (const name of namesOf(item)) {
+    for (const name of namesOf(item, display)) {
       const parts = scoreCandidateParts({ query, name, popularity, kind: item.kind, sourceRank });
       if (parts.total > best.score) best = { score: parts.total, relevance: parts.name };
     }

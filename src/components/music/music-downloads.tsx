@@ -1,3 +1,5 @@
+import { useMetadataRevision } from "@/lib/music/use-track-metadata";
+import { effectiveTrack } from "@/lib/music/track-metadata";
 import { useEffect, useState } from "react";
 import { allowFsPaths } from "@/lib/fs-scope";
 import { FolderOpen, Trash2, X, Plus, RotateCcw, Play } from "@/components/icons/music-icons";
@@ -51,9 +53,14 @@ export function MusicDownloads({ query = "" }: { query?: string }) {
       setError(true);
     }
   };
+  useMetadataRevision();
   const shown = entries
-    .filter((entry) =>
-      `${entry.track.title} ${entry.track.artist} ${entry.track.album ?? ""}`
+    .map((entry) => ({
+      entry,
+      track: effectiveTrack({ ...entry.track, id: `download:${entry.id}`, connectorId: "local" }),
+    }))
+    .filter(({ track }) =>
+      `${track.title} ${track.artist} ${track.album ?? ""}`
         .toLowerCase()
         .includes(query.toLowerCase()),
     )
@@ -78,8 +85,8 @@ export function MusicDownloads({ query = "" }: { query?: string }) {
     const track = await downloadedMusicTrack(entry);
     const rest = await Promise.all(
       shown
-        .filter((item) => item.status === "done" && item.id !== entry.id)
-        .map((item) => downloadedMusicTrack(item).catch(() => null)),
+        .filter(({ entry: item }) => item.status === "done" && item.id !== entry.id)
+        .map(({ entry: item }) => downloadedMusicTrack(item).catch(() => null)),
     );
     await playMusic(track, [track, ...rest.filter((item) => item !== null)]);
   };
@@ -107,25 +114,23 @@ export function MusicDownloads({ query = "" }: { query?: string }) {
       </div>
       {error && <p role="alert">{t("music.download.failed")}</p>}
       {!shown.length && <p className="music-library-empty">{t("music.download.empty")}</p>}
-      {shown.map((entry) => (
+      {shown.map(({ entry, track }) => (
         <div key={entry.id} className="music-download-row">
           <button
             type="button"
             disabled={entry.status !== "done" || !!working}
             onClick={() => void run(entry.id, () => play(entry))}
-            aria-label={`${t("music.play")} · ${entry.track.title}`}
+            aria-label={`${t("music.play")} · ${track.title}`}
           >
             <Poster src={entry.track.artwork} seed={entry.id} ratio="square" className="size-12">
-              <MusicTrackPlaybackMark
-                track={{ ...entry.track, id: `download:${entry.id}`, connectorId: "local" }}
-              />
+              <MusicTrackPlaybackMark track={track} />
             </Poster>
           </button>
           <div className="min-w-0 flex-1">
-            <strong className="block truncate">{entry.track.title}</strong>
+            <strong className="block truncate">{track.title}</strong>
             <small>
-              {entry.track.artist}
-              {entry.track.album ? ` · ${entry.track.album}` : ""}
+              {track.artist}
+              {track.album ? ` · ${track.album}` : ""}
             </small>
             <small className="block">
               {t(

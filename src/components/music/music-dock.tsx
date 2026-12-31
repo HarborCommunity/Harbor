@@ -1,3 +1,5 @@
+import { useEffectiveTrack } from "@/lib/music/use-track-metadata";
+import { artistCreditParts } from "@/lib/music/search-artists";
 import { soundMeterAvailable } from "@/lib/music/phone-limits";
 import { trackViewportBottom } from "@/lib/viewport-bottom";
 import {
@@ -10,7 +12,6 @@ import {
 import { isMusicLiked } from "@/lib/music/liked";
 import { pushBackHandler } from "@/lib/back-intercept";
 import { useModalExit } from "@/components/modal-shell";
-import { artistCreditParts } from "@/lib/music/search-artists";
 import { MusicArtistLink } from "./music-artist-link";
 import { useRecordingProfile } from "@/lib/music/use-recording-profile";
 import {
@@ -322,6 +323,7 @@ export function MusicDock() {
   }, [player.volume]);
 
   const current = player.current;
+  const credit = useEffectiveTrack(current);
   const volumeCeiling = musicVolumeCeiling(current?.connectorId);
   const [ceilingShift, setCeilingShift] = useState(false);
   const lastCeiling = useRef(volumeCeiling);
@@ -574,7 +576,7 @@ export function MusicDock() {
     return () => window.clearTimeout(id);
   }, [scrub, dragging, player.currentTime]);
 
-  const artMenu = useMusicTrackContextMenu(display, {
+  const artMenu = useMusicTrackContextMenu(current, {
     onGoToArtist: () => {
       if (!display) return;
       setLyricsMode((mode) => (mode === "karaoke" ? null : mode));
@@ -590,11 +592,11 @@ export function MusicDock() {
       requestMusicExplore({ kind: "album", track: display, album: recording?.album });
     },
     onMoreLikeThis: () => {
-      if (!display) return;
+      if (!current) return;
       setLyricsMode((mode) => (mode === "karaoke" ? null : mode));
       setExpanded(false);
       setView("music");
-      requestMusicExplore({ kind: "similar", track: display });
+      requestMusicExplore({ kind: "similar", track: current });
     },
   });
 
@@ -602,13 +604,21 @@ export function MusicDock() {
   // would re-render the whole panel, so the catalog identity it needs is read from a ref. They are
   // hooks, and must therefore stay above the early return: closing the player skips the rest of
   // this body, and a render that reaches fewer hooks than the previous one is a React crash.
-  const exploreTarget = useRef<{ track?: MusicTrack | null; album?: MusicAlbumRef }>({
+  const exploreTarget = useRef<{
+    track?: MusicTrack | null;
+    display?: MusicTrack | null;
+    album?: MusicAlbumRef;
+  }>({
     track: null,
   });
-  exploreTarget.current = { track: display, album: recording?.album };
+  exploreTarget.current = { track: current, display, album: recording?.album };
   const exploreFromDock = useCallback(
-    (kind: MusicExploreRequest["kind"], artist?: MusicArtistRef, track?: MusicTrack) => {
-      const target = track ?? exploreTarget.current.track;
+    (kind: MusicExploreRequest["kind"], artist?: MusicArtistRef | string, track?: MusicTrack) => {
+      const target =
+        track ??
+        (kind === "artist" || kind === "album"
+          ? exploreTarget.current.display
+          : exploreTarget.current.track);
       if (!target) return;
       armExpandRestore();
       setExpanded(false);
@@ -617,7 +627,7 @@ export function MusicDock() {
         kind,
         track: target,
         album: track ? undefined : exploreTarget.current.album,
-        artist,
+        ...(typeof artist === "string" ? { artistName: artist } : { artist }),
       });
     },
     [armExpandRestore, setView],
@@ -999,7 +1009,7 @@ export function MusicDock() {
                       if (target.kind === "playlist")
                         requestMusicPlaylist(target.playlistId, display.id);
                       else if (target.kind === "similar")
-                        requestMusicExplore({ kind: "similar", track: display });
+                        requestMusicExplore({ kind: "similar", track: current });
                       else
                         requestMusicExplore({
                           kind: "album",
@@ -1019,11 +1029,11 @@ export function MusicDock() {
                   ) : (
                     <MusicArtistLink
                       name={
-                        artistCreditParts(current.artist).length > 1
-                          ? current.artist
+                        credit && artistCreditParts(credit.artist).length > 1
+                          ? credit.artist
                           : display.artist
                       }
-                      track={current}
+                      track={display}
                       className="text-[12px] text-ink-subtle"
                       onArtist={(name) => {
                         setLyricsMode((mode) => (mode === "karaoke" ? null : mode));
@@ -1031,7 +1041,8 @@ export function MusicDock() {
                         setView("music");
                         requestMusicExplore({
                           kind: "artist",
-                          track: { ...display, artist: name },
+                          track: display,
+                          artistName: name,
                         });
                       }}
                     />

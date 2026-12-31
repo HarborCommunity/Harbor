@@ -117,6 +117,7 @@ function fixture() {
   let toggleCount = 0;
   let closeCount = 0;
   const component = load(karaokeCode, {
+    "@/lib/music/use-track-metadata": { useEffectiveTrack: (track: unknown) => track },
     react: React,
     "react/jsx-runtime": jsx,
     "@/components/icons/music-icons": { Loader2: () => null, MicVocal: () => null, X: () => null },

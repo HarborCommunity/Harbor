@@ -1,3 +1,4 @@
+import { useEffectiveTrack } from "@/lib/music/use-track-metadata";
 import { MusicSourceSearchMotion } from "./music-source-search-motion";
 import { Check, Music2, Play } from "@/components/icons/music-icons";
 import type { MusicSourceCandidate } from "@/lib/music/types";
@@ -18,6 +19,7 @@ export function MusicSourceRow({
   failed?: boolean;
   onSelect: () => void;
 }) {
+  const display = useEffectiveTrack(candidate.track);
   const t = useT();
   const unavailable = candidate.health === "offline";
 
@@ -47,7 +49,7 @@ export function MusicSourceRow({
           )}
         </span>
         <span className="mt-0.5 block truncate text-[11px] text-ink-muted">
-          {candidate.track.title} · {candidate.track.artist}
+          {display.title} · {display.artist}
         </span>
         <MusicQualityBadge track={candidate.track} />
         {failed && (

@@ -1,3 +1,4 @@
+import { useEffectiveTrack } from "@/lib/music/use-track-metadata";
 import type { MouseEvent, ReactNode } from "react";
 import { LoaderCircle, Play, Radio } from "@/components/icons/music-icons";
 import { MusicPlaylistCover } from "@/components/music/music-playlist-cover";
@@ -153,10 +154,11 @@ export function MusicCoverCard({
   className?: string;
 }) {
   const t = useT();
-  const heading = title ?? coverCardTitle(item);
+  const display = useEffectiveTrack(item.kind === "track" ? item : null);
+  const heading = display?.title ?? title ?? coverCardTitle(item);
   const status = useTrackPlaybackState(item.kind === "track" ? item : null);
   const loading = playing || status.loading;
-  const caption = subtitle ?? coverCardSubtitle(item);
+  const caption = display?.artist ?? subtitle ?? coverCardSubtitle(item);
   const seed = coverCardSeed(item);
   const chip = badge === undefined ? autoBadge(item) : badge;
   const activate = onOpen ?? onPlay;
@@ -241,8 +243,8 @@ export function MusicCoverCard({
       {caption &&
         (item.kind === "track" || item.kind === "album" ? (
           <MusicArtistLink
-            name={item.artist}
-            track={item.kind === "track" ? item : undefined}
+            name={display?.artist ?? item.artist}
+            track={display ?? undefined}
             className="mt-px text-[13px] text-ink-subtle"
           />
         ) : (

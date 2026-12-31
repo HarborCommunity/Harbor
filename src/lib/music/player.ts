@@ -1,3 +1,4 @@
+import { effectiveTrack, playbackCredit, subscribeTrackMetadata } from "./track-metadata";
 import { compatibleVocalVersion, shouldResolvePreferredSource } from "./source-version";
 import {
   cancelMusicQueueAutomation,
@@ -191,6 +192,7 @@ function sourcesFor(
   fresh = false,
   connector?: string,
 ): Promise<MusicSourceCandidate[]> {
+  track = effectiveTrack(track);
   const key = `${activeProfile}:${connector ?? "all"}:${track.connectorId}:${track.id}:${track.title}:${track.artist}:${track.album ?? ""}:${track.durationSeconds}`;
   if (fresh) queuedSources.delete(key);
   const saved = queuedSources.get(key);
@@ -677,6 +679,7 @@ function updateMediaSession(track: MusicTrack): void {
   // Windows uses the shared native session, including its focus/ownership rules.
   if (isWindowsDesktop()) return;
   if (!("mediaSession" in navigator)) return;
+  track = effectiveTrack(track);
   navigator.mediaSession.metadata = new MediaMetadata({
     title: track.title,
     artist: track.artist,
@@ -684,6 +687,10 @@ function updateMediaSession(track: MusicTrack): void {
     artwork: track.artwork ? [{ src: track.artwork, sizes: "544x544" }] : [],
   });
 }
+
+subscribeTrackMetadata(() => {
+  if (state.current && !isDeckWindow()) updateMediaSession(state.current);
+});
 
 const deckAdoption = createDeckAdoption({
   read: getMusicState,
@@ -1678,7 +1685,11 @@ export async function playMusic(
       try {
         if (target && !returningToComputer) await loadMusicOnSpeaker(track, target);
         else {
-          await invoke("music_play_track", { track, volume: state.volume });
+          await invoke("music_play_track", {
+            track,
+            volume: state.volume,
+            credit: playbackCredit(track),
+          });
           // The audio engine keeps playing until activateMusicVideo takes ownership.
           // Pausing here races file-loaded and makes a newly opened video inherit a
           // paused state; a failed video resolution would also leave the song silent.

@@ -317,6 +317,7 @@ pub(super) fn track_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<MusicT
         artwork = format!("https://i.ytimg.com/vi/{source_id}/hq720.jpg");
     }
     Ok(MusicTrack {
+        scrobble: None,
         explicit: row.get(10)?,
         version: row.get(11)?,
         media_kind: row.get(9)?,
@@ -355,6 +356,7 @@ mod tests {
 
     fn track() -> MusicTrack {
         MusicTrack {
+            scrobble: None,
             explicit: None,
             version: None,
             media_kind: None,

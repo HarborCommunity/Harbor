@@ -8,6 +8,8 @@ import { loadRecordingProfile } from "./recording-profile";
 import { artistCreditParts } from "./search-artists";
 import { normalizeName, normalizeTitle } from "./search-normalize";
 import { musicSourceAllowed } from "./source-consent";
+import { queueTrackKey } from "./queue-order";
+import { effectiveTrack, trackMetadata } from "./track-metadata";
 import { musicTrackIdentity } from "./track-identity";
 import { searchMusic } from "./sources";
 import type { MusicSourceCandidate, MusicTrack } from "./types";
@@ -97,8 +99,9 @@ async function lastfm(params: Record<string, string>): Promise<Obj | null> {
 }
 
 function trackKey(track: Pick<MusicTrack, "title" | "artist">): string {
-  const lead = artistCreditParts(track.artist)[0] ?? track.artist;
-  return `${normalizeTitle(track.title)}|${normalizeName(lead)}`;
+  const { title, artist } = trackMetadata(track);
+  const lead = artistCreditParts(artist)[0] ?? artist;
+  return `${normalizeTitle(title)}|${normalizeName(lead)}`;
 }
 
 function deezerTrack(entry: Obj): MusicTrack | null {
@@ -161,6 +164,7 @@ async function seedArtistId(
 }
 
 async function resolveSeed(track: MusicTrack): Promise<Seed> {
+  track = effectiveTrack(track);
   const profile = await bounded(loadRecordingProfile(track)).catch(() => null);
   const deezerId = deezerNumeric(profile?.catalogTrack.id ?? track.id, "track");
   const features = deezerId
@@ -426,21 +430,17 @@ async function build(
 const SEED_ARTIST_TARGET = 4;
 
 /** Wanting more of a song usually means wanting a little more of who made it, not a solo mix. */
-async function withSeedArtist(
-  seed: Seed,
-  track: MusicTrack,
-  mix: MusicTrack[],
-): Promise<MusicTrack[]> {
+async function withSeedArtist(seed: Seed, mix: MusicTrack[]): Promise<MusicTrack[]> {
   if (!seed.artistId) return mix;
   const credited = new Set(
-    [track.artist, ...artistCreditParts(track.artist)].map(normalizeName).filter(Boolean),
+    [seed.artist, ...artistCreditParts(seed.artist)].map(normalizeName).filter(Boolean),
   );
   const leadOf = (entry: MusicTrack) =>
     normalizeName(artistCreditParts(entry.artist)[0] ?? entry.artist);
   const held = mix.filter((entry) => credited.has(leadOf(entry))).length;
   const want = SEED_ARTIST_TARGET - held;
   if (want <= 0) return mix;
-  const seen = new Set([trackKey(track), ...mix.map(trackKey)]);
+  const seen = new Set([trackKey(seed), ...mix.map(trackKey)]);
   const page = await deezer(`artist/${seed.artistId}/top?limit=12`).catch(() => ({}) as Obj);
   const extra: MusicTrack[] = [];
   for (const entry of rows(page.data)) {
@@ -509,7 +509,7 @@ export async function loadPlaylistLikeThis(
 export async function loadSimilarTracks(track: MusicTrack): Promise<MusicTrack[]> {
   const seed = await resolveSeed(track);
   const following = await build([seed], new Set([trackKey(track)]), STATION_SIZE);
-  const filled = await withSeedArtist(seed, track, following);
+  const filled = await withSeedArtist(seed, following);
   if (filled.length === 0) throw new Error("music.radio.error");
   return filled;
 }
@@ -527,7 +527,7 @@ export async function loadUnheardMusic(
 export async function loadTrackRadio(track: MusicTrack): Promise<MusicTrack[]> {
   const seed = await resolveSeed(track);
   const following = await build([seed], new Set([trackKey(track)]), STATION_SIZE);
-  const filled = await withSeedArtist(seed, track, following);
+  const filled = await withSeedArtist(seed, following);
   if (filled.length < 5) throw new Error("music.radio.error");
   return [{ ...track, mediaKind: "audio" }, ...filled];
 }
@@ -541,12 +541,12 @@ export function disarmTrackRadio(): void {
 
 export function armTrackRadio(station: MusicTrack[]): void {
   disarmTrackRadio();
-  const seedKey = trackKey(station[0]);
+  const seedKey = queueTrackKey(station[0]);
   const station_ = { seedKey, extending: false, stop: () => {} };
   station_.stop = subscribeMusic(() => {
     const state = getMusicState();
     const queue = state.queue;
-    if (!queue.length || trackKey(queue[0]) !== seedKey) {
+    if (!queue.length || queueTrackKey(queue[0]) !== seedKey) {
       disarmTrackRadio();
       return;
     }
@@ -558,7 +558,12 @@ export function armTrackRadio(station: MusicTrack[]): void {
       .then((seeds) => build(seeds, new Set(queue.map(trackKey)), EXTEND_SIZE))
       .then((more) => {
         const latest = getMusicState().queue;
-        if (armed !== station_ || !latest.length || trackKey(latest[0]) !== seedKey || !more.length)
+        if (
+          armed !== station_ ||
+          !latest.length ||
+          queueTrackKey(latest[0]) !== seedKey ||
+          !more.length
+        )
           return;
         setMusicQueue([...latest, ...more]);
       })

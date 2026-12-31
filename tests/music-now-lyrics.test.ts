@@ -26,7 +26,7 @@ const LOCALES = [
   "zh",
 ];
 
-const GUARD = "if (!current || !display) return null;";
+const GUARD = "if (!original || !current || !display) return null;";
 
 function optionsRow(): string {
   const at = TSX.indexOf('<div className="music-now-options">');

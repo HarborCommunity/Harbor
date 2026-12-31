@@ -1,3 +1,4 @@
+import * as metadata from "../src/lib/music/track-metadata.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -44,6 +45,7 @@ const track = (title: string, artist = "Artist A", id = title) => ({
 });
 function fresh(loadArtistFreshTracks: (artist: string) => Promise<unknown[]>) {
   return load("sources", {
+    "./track-metadata": metadata,
     "./source-version": { compatibleVocalVersion: () => true },
     "./source-consent": { filterMusicSourceCandidates: (candidates: unknown[]) => candidates },
     "@tauri-apps/api/core": {

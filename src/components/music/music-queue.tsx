@@ -1,3 +1,4 @@
+import { useEffectiveTrack } from "@/lib/music/use-track-metadata";
 import { MusicAutoplayPreview } from "./music-autoplay-preview";
 import { MusicQueueSessionActions } from "./music-queue-snapshots";
 import { ListenAlongUpNext } from "./listen-along-up-next";
@@ -81,21 +82,35 @@ function QueueTrack({
   dropTarget: boolean;
 }) {
   const t = useT();
+  const display = useEffectiveTrack(track);
   const [actions, setActions] = useState(false);
   const [sources, setSources] = useState<MusicSourceCandidate[] | null>(null);
-  const [loadingSources, setLoadingSources] = useState(false);
+  const [sourcesOpen, setSourcesOpen] = useState(false);
+  const loadingSources = sourcesOpen && !sources;
   const more = useRef<HTMLButtonElement>(null);
-  const showSources = () => {
-    if (sources || loadingSources) {
-      setSources((value) => (value ? null : value));
-      return;
-    }
-    setLoadingSources(true);
+  useEffect(() => {
+    setSources(null);
+    if (!sourcesOpen || !actions) return;
+    let active = true;
     void getMusicSourceCandidates(track)
-      .then((found) => setSources(selectableSources(found, track)))
-      .catch(() => setSources([]))
-      .finally(() => setLoadingSources(false));
-  };
+      .then((found) => {
+        if (active) setSources(selectableSources(found, track));
+      })
+      .catch(() => {
+        if (active) setSources([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [
+    actions,
+    sourcesOpen,
+    track.connectorId,
+    track.id,
+    display.title,
+    display.artist,
+    display.album,
+  ]);
   const run = (action: () => void) => {
     action();
     setActions(false);
@@ -117,7 +132,7 @@ function QueueTrack({
       <div className="music-queue-track-main">
         <span
           className="music-queue-order"
-          title={draggable ? t("music.queue.reorder", { title: track.title }) : undefined}
+          title={draggable ? t("music.queue.reorder", { title: display.title }) : undefined}
           onPointerDown={draggable ? onGrab : undefined}
         >
           {current ? (
@@ -136,7 +151,7 @@ function QueueTrack({
             aria-label={
               current
                 ? t(playing ? "music.pause" : "music.play")
-                : t("music.playTrack", { title: track.title, artist: track.artist })
+                : t("music.playTrack", { title: display.title, artist: display.artist })
             }
             className="music-queue-cover"
           >
@@ -158,17 +173,17 @@ function QueueTrack({
           </button>
           <span className="music-queue-track-copy">
             <button type="button" className="truncate text-start" onClick={onPlay}>
-              <strong title={track.title}>{track.title}</strong>
+              <strong title={display.title}>{display.title}</strong>
             </button>
             <span className="flex items-center gap-1">
-              <MusicTrackLabels track={track} />
+              <MusicTrackLabels track={display} />
             </span>
             <button
               type="button"
               className="truncate text-start text-xs text-ink-muted hover:text-ink hover:underline"
               onClick={onArtist}
             >
-              {track.artist}
+              {display.artist}
             </button>
           </span>
         </div>
@@ -182,7 +197,7 @@ function QueueTrack({
             type="button"
             className="music-queue-icon"
             aria-expanded={actions}
-            aria-label={t("music.card.moreActions", { title: track.title })}
+            aria-label={t("music.card.moreActions", { title: display.title })}
             onClick={() => setActions((value) => !value)}
           >
             <MoreHorizontal size={19} aria-hidden />
@@ -193,7 +208,7 @@ function QueueTrack({
         <div
           className="music-queue-actions"
           role="group"
-          aria-label={t("music.card.moreActions", { title: track.title })}
+          aria-label={t("music.card.moreActions", { title: display.title })}
           onKeyDown={(event) => {
             if (event.key === "Escape") {
               event.stopPropagation();
@@ -210,8 +225,8 @@ function QueueTrack({
             type="button"
             disabled={!canUp}
             onClick={() => run(() => onMove(-1))}
-            aria-label={t("music.queue.moveUp", { title: track.title })}
-            title={t("music.queue.moveUp", { title: track.title })}
+            aria-label={t("music.queue.moveUp", { title: display.title })}
+            title={t("music.queue.moveUp", { title: display.title })}
           >
             <ChevronUp size={18} aria-hidden />
           </button>
@@ -219,23 +234,23 @@ function QueueTrack({
             type="button"
             disabled={!canDown}
             onClick={() => run(() => onMove(1))}
-            aria-label={t("music.queue.moveDown", { title: track.title })}
-            title={t("music.queue.moveDown", { title: track.title })}
+            aria-label={t("music.queue.moveDown", { title: display.title })}
+            title={t("music.queue.moveDown", { title: display.title })}
           >
             <ChevronDown size={18} aria-hidden />
           </button>
           <button
             type="button"
             onClick={onRemove}
-            aria-label={t("music.queue.remove", { title: track.title })}
-            title={t("music.queue.remove", { title: track.title })}
+            aria-label={t("music.queue.remove", { title: display.title })}
+            title={t("music.queue.remove", { title: display.title })}
           >
             <Trash2 size={17} aria-hidden />
           </button>
           <button
             type="button"
-            aria-expanded={!!sources}
-            onClick={showSources}
+            aria-expanded={sourcesOpen}
+            onClick={() => setSourcesOpen((open) => !open)}
             aria-label={t("music.source.another")}
             title={t("music.source.another")}
           >
@@ -243,7 +258,7 @@ function QueueTrack({
           </button>
         </div>
       )}
-      {actions && (loadingSources || sources) && (
+      {actions && sourcesOpen && (
         <div className="music-queue-sources" role="group" aria-label={t("music.source.another")}>
           {loadingSources && <span className="music-queue-sources-note">{t("music.loading")}</span>}
           {!loadingSources && sources?.length === 0 && (

@@ -932,6 +932,7 @@ mod tests {
     fn test_current() -> Current {
         Current {
             track: MusicTrack {
+                scrobble: None,
                 explicit: None,
                 version: None,
                 media_kind: None,

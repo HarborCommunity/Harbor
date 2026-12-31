@@ -1,3 +1,4 @@
+import { effectiveTrack, subscribeTrackMetadata } from "./track-metadata";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { isMusicLiked } from "./liked";
@@ -88,7 +89,7 @@ function mediaKey(action: string): void {
 function pushSession(): void {
   if (videoOwnsMediaKeys()) return;
   const state = getMusicState();
-  const track = state.current;
+  const track = state.current && effectiveTrack(state.current);
   if (!track || state.phase === "idle" || state.phase === "error") {
     clearMediaControls();
     return;
@@ -113,7 +114,8 @@ function push(): void {
   pushSession();
   const liked = isMusicLiked(state.likedIds, state.current);
   const silent = state.volume <= 0;
-  setMusicWindowTitle(state.current?.title ?? null, state.current?.artist ?? null);
+  const display = state.current && effectiveTrack(state.current);
+  setMusicWindowTitle(display?.title ?? null, display?.artist ?? null);
   pushArtwork(state.current?.artwork ?? null);
   const key = `${playing ? 1 : 0}|${liked ? 1 : 0}|${silent ? 1 : 0}`;
   if (key === lastPushed) return;
@@ -175,6 +177,7 @@ export function startMusicTaskbarButtons(): () => void {
     })
     .catch(() => {});
   const unsubscribe = subscribeMusic(push);
+  const stopMetadata = subscribeTrackMetadata(push);
   // Video takes ownership while its player is mounted. Once it closes,
   // republish any loaded music track after the video cleanup clears SMTC.
   const unsubscribeOwner = subscribeVideoMediaKeyOwner((owns) => {
@@ -186,6 +189,7 @@ export function startMusicTaskbarButtons(): () => void {
   push();
   return () => {
     live = false;
+    stopMetadata();
     unsubscribe();
     unsubscribeOwner();
     setMusicWindowTitle(null, null);

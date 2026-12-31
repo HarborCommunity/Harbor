@@ -687,7 +687,16 @@ function computeBase(): Base {
         paused: music.paused,
         buttons,
       },
-      key: `music:${joinUrl || ""}|${music.title}|${state}|${music.artwork ?? ""}|${live ? "ts" : "nots"}`,
+      key: JSON.stringify([
+        "music",
+        joinUrl,
+        music.title,
+        state,
+        music.album,
+        music.albumUrl,
+        music.artwork,
+        live,
+      ]),
     };
   }
   if (reading && showReading) {

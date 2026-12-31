@@ -8,6 +8,7 @@ export type MusicExploreRequest = {
   queue?: MusicTrack[];
   album?: MusicAlbumRef;
   artist?: MusicArtistRef;
+  artistName?: string;
   label?: string;
   contextId?: string;
 };

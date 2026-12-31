@@ -111,6 +111,7 @@ pub fn read(path: &Path, covers: &Path) -> Result<ScannedTrack, String> {
     let artwork = artwork(tag, path, fields.album_key().as_deref(), covers);
     Ok(ScannedTrack {
         track: MusicTrack {
+            scrobble: None,
             explicit: None,
             version: None,
             media_kind: None,

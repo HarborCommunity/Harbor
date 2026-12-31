@@ -1,3 +1,4 @@
+import { useEffectiveTrack } from "@/lib/music/use-track-metadata";
 import { ChevronDown, Minimize, X } from "@/components/icons/music-icons";
 import { pauseMusicPlayer, useMusicPlayer } from "@/lib/music/player";
 import { musicVideoSessionKey } from "@/lib/music/video-surfaces";
@@ -61,12 +62,14 @@ export function MusicVideoMini() {
     musicVideoSurfaces.getSnapshot,
   );
   const track = player.current;
+  const display = useEffectiveTrack(track);
   if (
     mediaKey ||
     !ui.enabled ||
     ui.watchOpen ||
     ui.hidden ||
     !track ||
+    !display ||
     track.mediaKind !== "video" ||
     surfaces.key !== musicVideoSessionKey(track) ||
     surfaces.status === "idle" ||
@@ -123,15 +126,15 @@ export function MusicVideoMini() {
     >
       {ui.collapsed ? (
         <button type="button" className="music-video-mini-collapsed" onClick={open}>
-          <span>{track.title}</span>
-          <span className="music-video-mini-collapsed-artist">{track.artist}</span>
+          <span>{display.title}</span>
+          <span className="music-video-mini-collapsed-artist">{display.artist}</span>
         </button>
       ) : (
         <div
           role="button"
           tabIndex={0}
           className="music-video-mini-stage"
-          aria-label={t("music.videos.watch", { title: track.title })}
+          aria-label={t("music.videos.watch", { title: display.title })}
           onClick={open}
           onKeyDown={(event) => {
             if (event.key === "Enter" || event.key === " ") {

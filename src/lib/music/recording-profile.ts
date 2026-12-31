@@ -1,3 +1,4 @@
+import { effectiveTrack, playbackCredit } from "./track-metadata";
 import { safeFetch } from "@/lib/safe-fetch";
 import type { MusicAlbumRef, MusicArtistRef, MusicTrack } from "./types";
 
@@ -37,12 +38,7 @@ const numericId = (value: unknown) =>
   typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : null;
 const uuid = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
 const nameKey = (value: string) =>
-  value
-    .normalize("NFKC")
-    .toLowerCase()
-    .replace(/[’‘]/g, "'")
-    .replace(/\s+/g, " ")
-    .trim();
+  value.normalize("NFKC").toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, " ").trim();
 const key = (value: string) =>
   nameKey(value)
     .replace(/[^\p{L}\p{N}]+/gu, " ")
@@ -449,7 +445,7 @@ export function parseMusicBrainzRecordingCredits(
 async function uniqueDeezerMatch(track: MusicTrack, signal: AbortSignal): Promise<Obj | null> {
   const artist = text(track.artist);
   const primary = artistNames(artist)[0];
-  const title = titleIdentity(track.title, artist).title;
+  const title = playbackCredit(track).edit?.title ?? titleIdentity(track.title, artist).title;
   if (!primary || !title) return null;
   const found: Obj[] = [];
   for (let index = 0; index < 200; index += 100) {
@@ -621,6 +617,7 @@ export function loadRecordingProfile(
   signal?: AbortSignal,
 ): Promise<RecordingProfile | null> {
   if (signal?.aborted) return Promise.reject(signal.reason);
+  track = effectiveTrack(track);
   const identity = JSON.stringify([
     track.connectorId,
     track.id,

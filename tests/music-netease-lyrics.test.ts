@@ -1,3 +1,4 @@
+import * as metadata from "../src/lib/music/track-metadata.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
@@ -29,6 +30,7 @@ function build(
   const lyrics = load("../src/lib/music/lyrics.ts", {
     "@/lib/safe-fetch": safeFetch,
     yaml,
+    "./track-metadata": metadata,
     "./native-lyric-alignment": load("../src/lib/music/native-lyric-alignment.ts", {}),
     "./source-version": load("../src/lib/music/source-version.ts", {}),
     "./lyrics-provider-settings": {

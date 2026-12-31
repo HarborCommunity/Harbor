@@ -1,3 +1,6 @@
+import { Pencil } from "lucide-react";
+import { editTrackMetadata } from "./music-track-editor";
+import { useEffectiveTrack } from "@/lib/music/use-track-metadata";
 import {
   useEffect,
   useRef,
@@ -62,7 +65,8 @@ export function useMusicTrackMenuItems(
 ): MusicTrackMenuItem[] {
   const t = useT();
   const { goToArtist, goToAlbum } = useMusicNavigate();
-  const credits = useArtistCredits(track?.artist ?? "", track?.title ?? "");
+  const display = useEffectiveTrack(track);
+  const credits = useArtistCredits(display?.artist ?? "", display?.title ?? "");
   const {
     onPlay,
     onPlayNext,
@@ -77,7 +81,7 @@ export function useMusicTrackMenuItems(
   const listen = useListenTogether();
 
   const items: MusicTrackMenuItem[] = [];
-  if (!track) return items;
+  if (!track || !display) return items;
   if (onPlay)
     items.push({ id: "play", label: t("music.play"), icon: <Play size={14} />, run: onPlay });
   items.push({
@@ -137,17 +141,23 @@ export function useMusicTrackMenuItems(
             ? `${t("music.card.goToArtist")} · ${credit.name}`
             : t("music.card.goToArtist"),
         icon: <UserRound size={14} />,
-        run: credits.length > 1 ? () => goToArtist(credit.name, track) : onGoToArtist,
+        run:
+          credits.length > 1 || display.artist !== track.artist
+            ? () => goToArtist(credit.name, display)
+            : onGoToArtist,
       });
     }
   }
-  if (track.album) {
-    const album = track.album;
+  if (display.album) {
+    const album = display.album;
     items.push({
       id: "album",
       label: t("music.card.goToAlbum"),
       icon: <Disc3 size={14} />,
-      run: onGoToAlbum ?? (() => goToAlbum(album, track.artist)),
+      run:
+        onGoToAlbum && display.album === track.album && display.artist === track.artist
+          ? onGoToAlbum
+          : () => goToAlbum(album, display.artist),
     });
   }
   items.push({
@@ -156,12 +166,19 @@ export function useMusicTrackMenuItems(
     icon: <MoreLikeThisIcon size={14} />,
     run: onMoreLikeThis ?? (() => requestMusicExplore({ kind: "similar", track })),
   });
+  if (track.id && track.connectorId !== "radio")
+    items.push({
+      id: "edit-metadata",
+      label: t("music.metadata.edit"),
+      icon: <Pencil size={14} />,
+      run: () => editTrackMetadata(track),
+    });
   items.push({
     id: "copy",
     label: t("music.card.copyTitle"),
     icon: <Copy size={14} />,
     run: async () => {
-      const text = `${track.title} - ${track.artist}`;
+      const text = `${display.title} - ${display.artist}`;
       try {
         if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
         await navigator.clipboard.writeText(text);
@@ -288,6 +305,7 @@ export function MusicTrackMenu({
             role="menuitem"
             data-music-queue-action={item.id === "queue" || item.id === "next" ? "true" : undefined}
             onClick={() => {
+              if (item.id === "edit-metadata") anchorRef.current?.focus({ preventScroll: true });
               onClose();
               setActionFailed(false);
               void Promise.resolve()

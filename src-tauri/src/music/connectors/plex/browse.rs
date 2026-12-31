@@ -207,6 +207,7 @@ mod tests {
 
     fn track(id: &str, source: Option<&str>) -> MusicTrack {
         MusicTrack {
+            scrobble: None,
             explicit: None,
             version: None,
             media_kind: None,

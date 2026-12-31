@@ -1,3 +1,4 @@
+import * as metadata from "../src/lib/music/track-metadata.ts";
 import { NextTrackWarmup } from "../src/lib/music/next-track-warmup.ts";
 import { RecommendationContinuation } from "../src/lib/music/recommendation-continuation.ts";
 import { fillSingleSongQueue } from "../src/lib/music/single-song-queue.ts";
@@ -101,6 +102,7 @@ function player() {
       hydrateArtistBlockStore: async () => {},
     },
     "./liked-artists": { hydrateLikedArtistStore: async () => {} },
+    "./track-metadata": metadata,
     "./decks": { engineSnapshot: async () => null },
     "./queue-source": { adoptRequestedIdentity: (identity: unknown) => identity },
     "./spotify-startup": {

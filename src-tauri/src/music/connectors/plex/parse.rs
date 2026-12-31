@@ -74,6 +74,7 @@ pub fn track(config: &PlexConfig, node: &Value) -> Option<MusicTrack> {
         .unwrap_or_else(|| "Unknown artist".to_string());
     let duration_seconds = count(node, "duration").unwrap_or(0) / 1000;
     Some(MusicTrack {
+        scrobble: None,
         explicit: None,
         version: None,
         media_kind: None,

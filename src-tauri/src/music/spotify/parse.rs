@@ -12,6 +12,7 @@ pub fn track(item: &Value) -> Option<MusicTrack> {
         .unwrap_or_default()
         / 1000;
     Some(MusicTrack {
+        scrobble: None,
         explicit: item.get("explicit").and_then(Value::as_bool),
         version: None,
         media_kind: None,

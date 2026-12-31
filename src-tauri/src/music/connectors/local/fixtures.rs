@@ -24,6 +24,7 @@ pub fn entry(
         year: Some(2003),
     };
     let track = MusicTrack {
+        scrobble: None,
         explicit: None,
         version: None,
         media_kind: None,

@@ -333,6 +333,7 @@ mod tests {
 
     fn track(playback_url: Option<&str>, source_id: Option<&str>) -> MusicTrack {
         MusicTrack {
+            scrobble: None,
             explicit: None,
             version: None,
             media_kind: None,

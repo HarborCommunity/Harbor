@@ -1,3 +1,5 @@
+import "./_localstorage-stub.ts";
+import * as metadata from "../src/lib/music/track-metadata.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -49,6 +51,7 @@ function build(
   const module = { exports: {} };
   new Function("require", "module", "exports", output)(
     (name: string) => {
+      if (name === "./track-metadata") return metadata;
       if (name === "yaml") return yaml;
       if (name === "./native-lyric-alignment") return { alignNativeLyrics };
       if (name === "./source-version")
@@ -1871,4 +1874,48 @@ test("Hindi alignment splits merged native lyrics without altering source timest
     ),
     null,
   );
+});
+
+test("lyrics queries refresh for the same playing id and use corrected credits instead of stale provenance", async () => {
+  const source = track({
+    connectorId: "soundcloud",
+    title: "Gardenia - Malice Mizer",
+    artist: "Malice Mizer",
+    album: "First",
+    collectionOrigin: {
+      id: "song",
+      connectorId: "catalog",
+      artist: "Malice Mizer",
+      title: "Gardenia - Malice Mizer",
+    },
+  });
+  const { lyrics, calls } = build(async (url) => {
+    const query = new URL(url).searchParams;
+    return ok({
+      trackName: query.get("track_name"),
+      artistName: query.get("artist_name"),
+      duration: 116,
+      syncedLyrics: "[00:01.00]Line one\n[00:02.00]Line two",
+    });
+  });
+  await lyrics.loadTrackLyrics(source);
+  assert.equal(new URL(calls[0]).searchParams.get("track_name"), "Gardenia");
+  calls.length = 0;
+  try {
+    await metadata.saveTrackMetadata(source, {
+      artist: "Band",
+      title: "Band - Other",
+      album: "Second",
+    });
+    await lyrics.loadTrackLyrics(source);
+    const params = new URL(calls[0]).searchParams;
+    assert.equal(params.get("artist_name"), "Band");
+    assert.equal(params.get("track_name"), "Band - Other");
+    assert.equal(params.get("album_name"), "Second");
+    calls.length = 0;
+    await lyrics.prepareLyricTranslation(source, [{ at: 1, text: "Transliteration" }]);
+    assert.equal(new URL(calls[0]).searchParams.get("q"), "band band other");
+  } finally {
+    await metadata.saveTrackMetadata(source, null);
+  }
 });

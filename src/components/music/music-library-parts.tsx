@@ -1,3 +1,4 @@
+import { useEffectiveTrack } from "@/lib/music/use-track-metadata";
 import { usesAndroidMpv } from "@/lib/platform";
 import { useMusicSourceRequest, musicSourceRequestMatches } from "@/lib/music/source-request";
 import type { PlaylistView } from "@/lib/music/playlist-filters";
@@ -243,12 +244,13 @@ function LibraryTrack({
   const { openSourcePicker } = useMusicSourcePicker();
   const { openPlaylistPicker } = useMusicPlaylistPicker();
   const { goToArtist } = useMusicNavigate();
+  const display = useEffectiveTrack(track);
   const shared = useMusicTrackMenuItems(track, {
     onPlay: () => start(track, tracks),
     onToggleLike: () => toggleMusicLiked(track),
     onAddToQueue: () => enqueueMusic(track),
     onAddToPlaylist: () => openPlaylistPicker(track),
-    onGoToArtist: () => goToArtist(track.artist, track),
+    onGoToArtist: () => goToArtist(display.artist, display),
     onMoreLikeThis: () => requestMusicExplore({ kind: "similar", track }),
   });
   const anchor = useRef<HTMLElement | null>(null);
@@ -287,13 +289,13 @@ function LibraryTrack({
     ...(onMove
       ? [
           {
-            label: t("music.playlist.moveUp", { title: track.title }),
+            label: t("music.playlist.moveUp", { title: display.title }),
             icon: <ChevronUp size={16} />,
             disabled: index === 0,
             run: () => onMove(track, index - 1),
           },
           {
-            label: t("music.playlist.moveDown", { title: track.title }),
+            label: t("music.playlist.moveDown", { title: display.title }),
             icon: <ChevronDown size={16} />,
             disabled: index === count - 1,
             run: () => onMove(track, index + 1),
@@ -337,7 +339,7 @@ function LibraryTrack({
           type="button"
           className="music-library-track-art"
           onClick={() => start(track, tracks)}
-          aria-label={t("music.playTrack", { title: track.title, artist: track.artist })}
+          aria-label={t("music.playTrack", { title: display.title, artist: display.artist })}
         >
           <MusicPlaylistCover artwork={[track.artwork]} seed={track.id} />
           {loading && (
@@ -362,13 +364,13 @@ function LibraryTrack({
             onClick={() => start(track, tracks)}
             className="text-start truncate"
           >
-            <strong>{track.title}</strong>
+            <strong>{display.title}</strong>
           </button>
           <span className="flex min-w-0 items-center gap-2">
-            <MusicTrackLabels track={track} />
+            <MusicTrackLabels track={display} />
             <MusicArtistLink
-              name={track.artist}
-              track={track}
+              name={display.artist}
+              track={display}
               className="truncate text-xs text-ink-muted"
             />
             <MusicMediaBadge kind={track.mediaKind} compact />
@@ -376,8 +378,8 @@ function LibraryTrack({
         </span>
       </div>
       {showAlbum && (
-        <span className="music-playlist-album" title={track.album}>
-          {track.album || "—"}
+        <span className="music-playlist-album" title={display.album}>
+          {display.album || "—"}
         </span>
       )}
       <button
@@ -432,7 +434,7 @@ function LibraryTrack({
         className="music-library-track-more"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={t("music.card.moreActions", { title: track.title })}
+        aria-label={t("music.card.moreActions", { title: display.title })}
         onClick={(event) => {
           anchor.current = event.currentTarget;
           setContextPosition(null);

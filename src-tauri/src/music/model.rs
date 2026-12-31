@@ -221,6 +221,7 @@ mod tests {
 
     fn track() -> MusicTrack {
         MusicTrack {
+            scrobble: None,
             explicit: None,
             version: None,
             media_kind: None,

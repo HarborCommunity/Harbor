@@ -1,3 +1,4 @@
+import { trackMetadata } from "./track-metadata";
 import { normalizeName } from "./search-normalize";
 import { artistCreditParts } from "./search-artists";
 import type { MusicTrack } from "./types";
@@ -8,10 +9,8 @@ export function musicTrackCredit(
     collectionOrigin?: { title?: string; artist?: string };
   },
 ): { title: string; artist: string } {
-  return {
-    title: track.collectionOrigin?.title?.trim() || track.title || "",
-    artist: track.collectionOrigin?.artist?.trim() || track.artist || "",
-  };
+  const { title, artist } = trackMetadata(track);
+  return { title, artist };
 }
 
 export function musicTrackIdentity(

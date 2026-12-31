@@ -1,3 +1,4 @@
+import { useEffectiveTrack } from "@/lib/music/use-track-metadata";
 import { memo } from "react";
 import { Play } from "@/components/icons/music-icons";
 import { Poster } from "@/components/poster";
@@ -26,6 +27,7 @@ export const MusicUpNextRow = memo(function MusicUpNextRow({
   onMoreLikeThis?: () => void;
 }) {
   const t = useT();
+  const display = useEffectiveTrack(track);
   const play = () => void playQueuedMusic(track, queue).catch(() => {});
   const menu = useMusicTrackContextMenu(track, {
     onPlay: play,
@@ -42,7 +44,7 @@ export const MusicUpNextRow = memo(function MusicUpNextRow({
         type="button"
         className="music-now-next-art"
         onClick={play}
-        aria-label={t("music.playTrack", { title: track.title, artist: track.artist })}
+        aria-label={t("music.playTrack", { title: display.title, artist: display.artist })}
       >
         <Poster
           src={track.artwork}
@@ -56,14 +58,14 @@ export const MusicUpNextRow = memo(function MusicUpNextRow({
       </button>
       <span className="music-now-next-title">
         <button type="button" onClick={play}>
-          <strong>{track.title}</strong>
+          <strong>{display.title}</strong>
         </button>
         <span className="flex items-center gap-2">
           <button type="button" onClick={() => onArtist(track)}>
-            {track.artist}
+            {display.artist}
           </button>
           <MusicMediaBadge kind={track.mediaKind} compact />
-          <MusicTrackLabels track={track} />
+          <MusicTrackLabels track={display} />
         </span>
       </span>
       <span className="music-now-next-time">{track.durationLabel}</span>

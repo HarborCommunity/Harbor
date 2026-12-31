@@ -429,6 +429,7 @@ mod tests {
     fn context(duration_seconds: u64) -> Arc<RwLock<Option<PlaybackContext>>> {
         Arc::new(RwLock::new(Some(PlaybackContext {
             track: MusicTrack {
+                scrobble: None,
                 explicit: None,
                 version: None,
                 media_kind: None,

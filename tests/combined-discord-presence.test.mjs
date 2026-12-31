@@ -1058,3 +1058,15 @@ test("no badge is described or linked while posters are off", async () => {
   for (const field of ["smallImageUrl", "smallText", "smallUrl"])
     assert.equal(h.last()[field], undefined, field);
 });
+
+test("changing only the album refreshes the listening presence and its destination", async () => {
+  const h = harness();
+  h.api.configureDiscord(h.config);
+  h.api.setMusicPresence({ ...h.song, album: "First", albumUrl: "https://example.test/first" });
+  await h.advance();
+  assert.equal(h.last().largeText, "First");
+  h.api.setMusicPresence({ ...h.song, album: "Second", albumUrl: "https://example.test/second" });
+  await h.advance();
+  assert.equal(h.last().largeText, "Second");
+  assert.equal(h.last().largeUrl, "https://example.test/second");
+});

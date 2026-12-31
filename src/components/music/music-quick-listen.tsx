@@ -27,6 +27,8 @@ import { musicGenre } from "@/lib/music/genre-catalog";
 import { requestMusicGenre, requestMusicExplore } from "@/lib/music/navigation";
 import { useMusicTrackLiked } from "@/lib/music/use-track-liked";
 import { MusicPlaylistCover } from "./music-playlist-cover";
+import { useMetadataRevision } from "@/lib/music/use-track-metadata";
+import { effectiveTrack } from "@/lib/music/track-metadata";
 import { MusicTrackLabels } from "./music-track-labels";
 import { useMusicPlaylistPicker } from "./music-playlist-picker";
 import { useMusicSourcePicker } from "./music-source-picker";
@@ -72,7 +74,7 @@ export function MusicQuickListen({ seeds, onClose }: { seeds: MusicTrack[]; onCl
   const session = useRef<ReturnType<typeof beginSnippetSession> | null>(null);
   const preservePlayback = useRef(true);
   const track = tracks[index];
-  const display = track;
+  useMetadataRevision();
   const failed = useRef(() => {});
   failed.current = () => {
     if (snippet) {
@@ -80,7 +82,7 @@ export function MusicQuickListen({ seeds, onClose }: { seeds: MusicTrack[]; onCl
       setIndex((value) => Math.max(0, Math.min(value, items.length - 2)));
     }
   };
-  const saved = useMusicTrackLiked(display);
+  const saved = useMusicTrackLiked(track);
   const { openPlaylistPicker } = useMusicPlaylistPicker();
   const { openSourcePicker } = useMusicSourcePicker();
   const stopAudio = () => {
@@ -258,32 +260,32 @@ export function MusicQuickListen({ seeds, onClose }: { seeds: MusicTrack[]; onCl
     }
   };
   const playFull = () => {
-    if (!display) return;
+    if (!track) return;
     preservePlayback.current = false;
     stopAudio();
     close();
-    openSourcePicker(display, [display]);
+    openSourcePicker(track, [track]);
   };
-  const menu = useMusicTrackContextMenu(display, {
+  const menu = useMusicTrackContextMenu(track, {
     onPlay: playFull,
-    onAddToQueue: display ? () => enqueueMusic(display) : undefined,
-    onAddToPlaylist: display ? () => openPlaylistPicker(display) : undefined,
-    onMoreLikeThis: display
+    onAddToQueue: track ? () => enqueueMusic(track) : undefined,
+    onAddToPlaylist: track ? () => openPlaylistPicker(track) : undefined,
+    onMoreLikeThis: track
       ? () => {
           close();
-          requestMusicExplore({ kind: "similar", track: display });
+          requestMusicExplore({ kind: "similar", track });
         }
       : undefined,
-    onGoToAlbum: display
+    onGoToAlbum: track
       ? () => {
           close();
-          requestMusicExplore({ kind: "album", track: display });
+          requestMusicExplore({ kind: "album", track });
         }
       : undefined,
-    onGoToArtist: display
+    onGoToArtist: track
       ? () => {
           close();
-          requestMusicExplore({ kind: "artist", track: display });
+          requestMusicExplore({ kind: "artist", track });
         }
       : undefined,
   });
@@ -376,9 +378,9 @@ export function MusicQuickListen({ seeds, onClose }: { seeds: MusicTrack[]; onCl
         className="music-snippet-listen"
         data-playing={status === "playing" || undefined}
       >
-        {display && (
+        {track && (
           <MusicSnippetGlow
-            artwork={display.artwork}
+            artwork={track.artwork}
             audio={audio}
             energy={snippet?.energy}
             frame={artFrame}
@@ -452,7 +454,7 @@ export function MusicQuickListen({ seeds, onClose }: { seeds: MusicTrack[]; onCl
                   />
                 );
               const active = at === index;
-              const song = active ? display! : candidate;
+              const song = effectiveTrack(candidate);
               return (
                 <article
                   key={`${candidate.connectorId}:${candidate.id}`}
@@ -506,11 +508,11 @@ export function MusicQuickListen({ seeds, onClose }: { seeds: MusicTrack[]; onCl
                           className="music-snippet-action"
                           size={25}
                           liked={saved}
-                          onToggle={() => toggleMusicLiked(song)}
+                          onToggle={() => toggleMusicLiked(candidate)}
                         />
                       </HoverTooltip>
                       {iconButton(t("music.card.addToPlaylist"), <ListPlus size={25} />, () =>
-                        openPlaylistPicker(song),
+                        openPlaylistPicker(candidate),
                       )}
                       <HoverTooltip label={t("music.quickListen.more")} align="center">
                         <button

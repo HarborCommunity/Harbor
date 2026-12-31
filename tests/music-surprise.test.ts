@@ -1,3 +1,4 @@
+import * as metadata from "../src/lib/music/track-metadata.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
@@ -713,6 +714,7 @@ function playerEntries() {
     { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } },
   ).outputText;
   const scope = {
+    playbackCredit: metadata.playbackCredit,
     ...automation,
     selectSourceCandidate,
     state,

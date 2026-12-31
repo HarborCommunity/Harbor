@@ -1,3 +1,4 @@
+import { useEffectiveTrack } from "@/lib/music/use-track-metadata";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { Sparkles, LoaderCircle, Heart, Ellipsis, Play, GripVertical } from "lucide-react";
 import { Poster } from "@/components/poster";
@@ -36,6 +37,7 @@ function RecommendedTrack({
   onGrab: (event: PointerEvent<HTMLButtonElement>) => void;
   onMove: (direction: number) => void;
 }) {
+  const display = useEffectiveTrack(track);
   const t = useT(),
     liked = useMusicTrackLiked(track),
     { openPlaylistPicker } = useMusicPlaylistPicker();
@@ -61,8 +63,8 @@ function RecommendedTrack({
       <button
         type="button"
         className="music-autoplay-grip"
-        aria-label={t("music.queue.reorder", { title: track.title })}
-        title={t("music.queue.reorder", { title: track.title })}
+        aria-label={t("music.queue.reorder", { title: display.title })}
+        title={t("music.queue.reorder", { title: display.title })}
         onPointerDown={onGrab}
         onKeyDown={(event) => {
           if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
@@ -76,7 +78,7 @@ function RecommendedTrack({
       <button
         type="button"
         className="music-autoplay-art relative group"
-        aria-label={t("music.playTrack", { title: track.title, artist: track.artist })}
+        aria-label={t("music.playTrack", { title: display.title, artist: display.artist })}
         onClick={play}
       >
         <Poster src={track.artwork} seed={track.id} ratio="square" className="w-full" lazy />
@@ -90,14 +92,14 @@ function RecommendedTrack({
           className="block w-full text-start truncate font-semibold hover:underline"
           onClick={play}
         >
-          {track.title}
+          {display.title}
         </button>
         <button
           type="button"
           className="block w-full text-start truncate text-ink-muted hover:underline"
           onClick={artist}
         >
-          {track.artist}
+          {display.artist}
         </button>
       </span>
       <span className="text-ink-muted shrink-0 music-autoplay-duration">{track.durationLabel}</span>
@@ -113,7 +115,7 @@ function RecommendedTrack({
       <button
         type="button"
         className="music-autoplay-action"
-        aria-label={t("music.card.moreActions", { title: track.title })}
+        aria-label={t("music.card.moreActions", { title: display.title })}
         aria-haspopup="menu"
         aria-expanded={menu.open}
         onClick={menu.onContextMenu}

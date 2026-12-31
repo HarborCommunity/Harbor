@@ -1,10 +1,12 @@
 use super::connector::{ConnectorHealth, MusicConnector};
+use super::media::{ScrobbleCredit, TrackCredit};
 use super::{MusicStream, MusicTrack};
 use async_trait::async_trait;
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
 const LASTFM_API: &str = "https://ws.audioscrobbler.com/2.0/";
@@ -173,6 +175,32 @@ pub fn status(app: &tauri::AppHandle) -> Result<LastFmStatus, String> {
     })
 }
 
+// The engine may still hold an outgoing song while its successor loads. Keep only
+// weak references so neither stopping nor a failed load leaves a recording behind.
+#[derive(Default)]
+pub(super) struct PlaybackCredits(Mutex<Vec<Weak<ScrobbleCredit>>>);
+
+impl PlaybackCredits {
+    pub(super) fn attach(&self, value: ScrobbleCredit) -> Arc<ScrobbleCredit> {
+        let credit = Arc::new(value);
+        let mut live = self.0.lock().unwrap_or_else(|err| err.into_inner());
+        live.retain(|item| item.strong_count() > 0);
+        live.push(Arc::downgrade(&credit));
+        credit
+    }
+
+    pub(super) fn update(&self, key: &str, edit: Option<TrackCredit>) {
+        let live = self.0.lock().unwrap_or_else(|err| err.into_inner());
+        for credit in live
+            .iter()
+            .filter_map(Weak::upgrade)
+            .filter(|c| c.key == key)
+        {
+            *credit.edit.lock().unwrap_or_else(|err| err.into_inner()) = edit.clone();
+        }
+    }
+}
+
 pub async fn scrobble(
     app: &tauri::AppHandle,
     track: &MusicTrack,
@@ -187,17 +215,41 @@ pub async fn scrobble(
     let Some(session_key) = crate::settings_store::secret_value(app, SESSION_KEY_SECRET)? else {
         return Ok(false);
     };
+    let params = scrobble_params(track, started_at, api_key, session_key);
+    post(params, &api_secret).await?;
+    Ok(true)
+}
+
+fn scrobble_params(
+    track: &MusicTrack,
+    started_at: u64,
+    api_key: String,
+    session_key: String,
+) -> BTreeMap<String, String> {
+    let credit = match &track.scrobble {
+        Some(current) => current
+            .edit
+            .lock()
+            .unwrap_or_else(|err| err.into_inner())
+            .clone()
+            .unwrap_or_else(|| current.automatic.clone()),
+        None => TrackCredit {
+            title: track.title.clone(),
+            artist: track.artist.clone(),
+            album: track.album.clone(),
+        },
+    };
     let mut params = BTreeMap::from([
         ("api_key".to_string(), api_key),
-        ("artist".to_string(), track.artist.clone()),
+        ("artist".to_string(), credit.artist),
         ("chosenByUser".to_string(), "1".to_string()),
         ("duration".to_string(), track.duration_seconds.to_string()),
         ("method".to_string(), "track.scrobble".to_string()),
         ("sk".to_string(), session_key),
         ("timestamp".to_string(), started_at.to_string()),
-        ("track".to_string(), track.title.clone()),
+        ("track".to_string(), credit.title),
     ]);
-    if let Some(album) = track
+    if let Some(album) = credit
         .album
         .as_deref()
         .map(str::trim)
@@ -205,8 +257,7 @@ pub async fn scrobble(
     {
         params.insert("album".to_string(), album.to_string());
     }
-    post(params, &api_secret).await?;
-    Ok(true)
+    params
 }
 
 async fn post(mut params: BTreeMap<String, String>, secret: &str) -> Result<Value, String> {
@@ -283,6 +334,51 @@ fn validate_credentials(api_key: &str, api_secret: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pending_scrobble_reads_live_credit_without_mutating_the_provider_track() {
+        let live = PlaybackCredits::default();
+        let mut track: MusicTrack = serde_json::from_value(serde_json::json!({
+            "title":"Gardenia - Malice Mizer", "artist":"Malice Mizer", "id":"123",
+            "connectorId":"soundcloud", "artwork":"", "durationSeconds":240, "durationLabel":"4:00"
+        }))
+        .unwrap();
+        track.scrobble = Some(
+            live.attach(
+                serde_json::from_value(serde_json::json!({
+                    "key":"profile-a:sc:123",
+                    "automatic":{"title":"Gardenia","artist":"Malice Mizer","album":"Original"},
+                    "edit":null
+                }))
+                .unwrap(),
+            ),
+        );
+        let playing = track.clone();
+        let payload = || scrobble_params(&playing, 42, String::new(), String::new());
+        let sent = payload();
+        let edit = TrackCredit {
+            title: "Edited - Band".into(),
+            artist: "Band".into(),
+            album: None,
+        };
+        live.update("profile-b:sc:123", Some(edit.clone()));
+        assert_eq!(payload()["track"], "Gardenia");
+        live.update("profile-a:sc:123", Some(edit));
+        let next = payload();
+        assert_eq!(next["track"], "Edited - Band");
+        assert_eq!(next["artist"], "Band");
+        assert!(!next.contains_key("album"));
+        assert_eq!(next["timestamp"], "42");
+        assert_eq!(sent["track"], "Gardenia");
+        assert_eq!(playing.title, "Gardenia - Malice Mizer");
+        assert!(serde_json::to_value(&playing)
+            .unwrap()
+            .get("scrobble")
+            .is_none());
+        live.update("profile-a:sc:123", None);
+        assert_eq!(payload()["album"], "Original");
+        assert_eq!(payload()["track"], "Gardenia");
+    }
 
     #[test]
     fn api_signature_sorts_parameters_and_appends_secret() {

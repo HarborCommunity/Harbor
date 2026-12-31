@@ -220,6 +220,7 @@ mod tests {
         let error = state
             .play(
                 MusicTrack {
+                    scrobble: None,
                     explicit: None,
                     version: None,
                     media_kind: None,
