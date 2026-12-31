@@ -7,7 +7,7 @@ use serde::de::DeserializeOwned;
 use std::collections::HashMap;
 
 const HYDRATE_CHUNK: usize = 50;
-const PAGE_LIMIT: usize = 50;
+pub(super) const PAGE_LIMIT: usize = 50;
 
 pub async fn search_tracks(query: &str, limit: usize) -> Result<Vec<ApiTrack>, String> {
     collection("/search/tracks", query, limit).await

@@ -1,8 +1,26 @@
 import { normalizeName } from "./search-normalize";
 import { artistCreditParts } from "./search-artists";
 import { audienceValue } from "./artist-popularity";
-import { RELEVANT_NAME_SCORE, popularityFromCount, scoreCandidateParts } from "./search-score";
-import type { MusicCatalogItem, MusicSearchResults } from "./types";
+import {
+  RELEVANT_NAME_SCORE,
+  nameScore,
+  popularityFromCount,
+  scoreCandidateParts,
+} from "./search-score";
+import type { MusicArtistRef, MusicCatalogItem, MusicSearchResults } from "./types";
+
+// Keep the full artist tab intact when a copied playlist title attracts unrelated suggestions.
+export function suggestedArtists(artists: MusicArtistRef[], query: string, playlistName?: string) {
+  const title = normalizeName(query);
+  if (!title || !playlistName || normalizeName(playlistName) !== title) return artists;
+  return artists.filter(({ name }) => {
+    const key = normalizeName(name);
+    return (
+      (key && (" " + title + " ").includes(" " + key + " ")) ||
+      nameScore(query, name) >= RELEVANT_NAME_SCORE
+    );
+  });
+}
 
 /** Stamped by mergeMusicSearchLanes; read inline because sources.ts pulls in the Tauri bridge. */
 type Ranked = { sourceCount?: number; sourceRank?: number };
@@ -185,9 +203,21 @@ export function rankMusicItems(results: MusicSearchResults, query: string): Musi
 function pickTop(
   ranked: MusicRankedItem[],
   results: MusicSearchResults,
+  query: string,
 ): MusicCatalogItem | undefined {
   const best = ranked[0];
   if (!best) return results.top;
+  // A copied title distinguishes playlists that fold to the same words.
+  const typed = query.trim().toLowerCase();
+  if (
+    best.item.kind === "playlist" ||
+    !namesOf(best.item).some((name) => name.toLowerCase() === typed)
+  ) {
+    const literal = ranked.find(
+      ({ item }) => item.kind === "playlist" && item.name === query.trim(),
+    );
+    if (literal) return literal.item;
+  }
   return best.relevance >= RELEVANT_NAME_SCORE ? best.item : results.top;
 }
 
@@ -210,7 +240,7 @@ export function rankMusicSearch(
       .sort((left, right) => left.rank - right.rank || left.index - right.index)
       .map((entry) => entry.item);
   return {
-    top: pickTop(ranked, results),
+    top: pickTop(ranked, results, query),
     tracks: sorted(results.tracks, "track", (track) => `${track.connectorId ?? ""}:${track.id}`),
     albums: sorted(results.albums, "album", (album) => `${album.connectorId}:${album.id}`),
     artists: sorted(results.artists, "artist", (artist) => `${artist.connectorId}:${artist.id}`),
@@ -222,12 +252,12 @@ export function rankMusicSearch(
   };
 }
 
-/** The one result the user meant. Exactness is a weighted signal now, never a winning one. */
+/** Pick the featured result using the same rules as the ranked grids. */
 export function musicSearchTop(
   results: MusicSearchResults | null,
   query: string,
 ): MusicCatalogItem | undefined {
   if (!results) return undefined;
   if (!normalizeName(query)) return results.top;
-  return pickTop(rankMusicItems(results, query), results);
+  return pickTop(rankMusicItems(results, query), results, query);
 }

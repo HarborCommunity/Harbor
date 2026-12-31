@@ -83,9 +83,8 @@ fn selection_row(selection: &ApiSelection) -> Option<MusicCatalogRow> {
         .as_ref()?
         .collection
         .iter()
-        .filter_map(parse::to_playlist_ref)
+        .filter_map(parse::set_item)
         .take(PLAYLISTS_PER_ROW)
-        .map(MusicCatalogItem::Playlist)
         .collect::<Vec<_>>();
     if items.is_empty() {
         return None;

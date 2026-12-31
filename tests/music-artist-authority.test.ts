@@ -118,7 +118,7 @@ test("a later search ref joins the dock's canonical artist only with shared reco
   );
   const dock = await authority.resolveArtist("Kevin Gates");
   const search = await authority.identityForRef({
-    id: "youtube-kevin",
+    id: "UC1234567890123456789012",
     connectorId: "youtube",
     name: "Kevin Gates",
   });
@@ -370,4 +370,17 @@ test("the identity key folds a topic channel and never uses a locale lowercase",
   assert.equal(popularity.artistIdentityKey("King Von - Topic"), "king von");
   assert.equal(popularity.artistIdentityKey("KING VON"), "king von");
   assert.equal(popularity.artistIdentityKey("ISTANBUL"), "istanbul");
+});
+
+test("explicit provider profiles keep their id even if another source has the same recordings", async () => {
+  const { authority, calls } = kingVon();
+  for (const [connectorId, id] of [
+    ["soundcloud", "42"],
+    ["spotify", "spotify:artist:1234567890123456789012"],
+    ["youtube", "UC1234567890123456789012"],
+  ]) {
+    const profile = { kind: "artist" as const, id, connectorId, name: "King Von" };
+    assert.equal(await authority.identityForRef(profile), profile);
+  }
+  assert.equal(calls.length, 0);
 });

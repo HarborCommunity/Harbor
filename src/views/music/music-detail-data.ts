@@ -63,6 +63,11 @@ export async function loadDetailTracks(
     } catch (error) {
       refusal = error;
     }
+    // Searching the display name can substitute another uploader's catalog.
+    if (item.connectorId === "soundcloud") {
+      if (refusal) throw refusal;
+      return { tracks: [], trackScope: "limited" };
+    }
     const padded = await artistTracksElsewhere(item);
     if (padded.length) return { tracks: padded, trackScope: "top" };
     if (refusal) throw refusal;
@@ -86,12 +91,27 @@ export async function loadDetailTracks(
   };
 }
 
+export async function loadArtistReleases(
+  artist: MusicArtistRef,
+  cursor?: string | null,
+  previous: MusicCatalogItem[] = [],
+) {
+  const page = await artistCatalog(artist, "albums", cursor);
+  const seen = new Set(previous.map((item) => item.id));
+  const releases = [...previous];
+  for (const entry of page.items) {
+    if (entry.kind !== "album" || entry.connectorId !== artist.connectorId || seen.has(entry.id))
+      continue;
+    seen.add(entry.id);
+    releases.push(entry);
+  }
+  return { releases, releaseCursor: page.nextCursor === cursor ? null : page.nextCursor };
+}
+
 export async function loadDetailRows(
   item: MusicCatalogItem,
-): Promise<Pick<MusicDetailState, "rows" | "rowsError" | "releaseCursor">> {
+): Promise<Pick<MusicDetailState, "rows" | "rowsError">> {
   if (item.kind === "artist") {
-    const releases =
-      item.connectorId === "local" ? Promise.resolve(null) : artistCatalog(item, "albums");
     const rarities =
       item.connectorId === "local"
         ? Promise.resolve([] as MusicTrack[])
@@ -102,13 +122,11 @@ export async function loadDetailRows(
         : searchTyped(item.name, 24).then((found) =>
             found.playlists.map((playlist) => ({ ...playlist, kind: "playlist" as const })),
           );
-    const [related, albums, rare, lists] = await Promise.allSettled([
+    const [related, rare, lists] = await Promise.allSettled([
       artistRows(item),
-      releases,
       rarities,
       playlists,
     ]);
-    const page = albums.status === "fulfilled" ? albums.value : null;
     const rows =
       related.status === "fulfilled"
         ? related.value
@@ -142,24 +160,9 @@ export async function loadDetailRows(
         source: "",
         items: rareTracks.map((track) => ({ ...track, kind: "track" as const })),
       });
-    if (page)
-      rows.unshift({
-        id: "artist:releases",
-        title: "music.artist.releases",
-        titleLiteral: false,
-        layout: "covers",
-        source: item.connectorId,
-        items: page.items,
-      });
     return {
       rows,
-      releaseCursor: page?.nextCursor,
-      rowsError:
-        albums.status === "rejected"
-          ? errorText(albums.reason)
-          : related.status === "rejected"
-            ? errorText(related.reason)
-            : "",
+      rowsError: related.status === "rejected" ? errorText(related.reason) : "",
     };
   }
   if (item.kind === "album") {

@@ -1,5 +1,5 @@
 import { musicVideosAvailable } from "@/lib/music/phone-limits";
-import { musicSearchTop } from "@/lib/music/search-ranking";
+import { musicSearchTop, suggestedArtists } from "@/lib/music/search-ranking";
 import { searchPlaybackQueue } from "@/lib/music/search-playback-queue";
 import {
   artistIdentityKey,
@@ -209,7 +209,11 @@ export function MusicSearchPanel({
     kind: "album",
     ...album,
   }));
-  const artists: MusicCatalogItem[] = artistResults.map((artist) => ({
+  const visibleArtists =
+    category === "all"
+      ? suggestedArtists(artistResults, query, results?.playlists[0]?.name)
+      : artistResults;
+  const artists: MusicCatalogItem[] = visibleArtists.map((artist) => ({
     kind: "artist",
     ...artist,
   }));
@@ -217,7 +221,8 @@ export function MusicSearchPanel({
     kind: "playlist",
     ...playlist,
   }));
-  const total = tracks.length + albums.length + artists.length + playlists.length + videos.length;
+  const total =
+    tracks.length + albums.length + artistResults.length + playlists.length + videos.length;
   const showVideos = videoSearch && (category === "videos" || (category === "all" && videoAllowed));
   const top = musicSearchTop(results ? { ...results, artists: artistResults } : null, query);
   const categoryCount = (
@@ -281,7 +286,7 @@ export function MusicSearchPanel({
       <div className="flex flex-wrap gap-2" aria-label={t("music.searchResults")}>
         {[
           ["all", "music.filter.all", total, Search],
-          ["artists", "music.search.artists", artists.length, UserRound],
+          ["artists", "music.search.artists", artistResults.length, UserRound],
           ["tracks", "music.search.tracks", tracks.length, Music2],
           ["albums", "music.search.albums", albums.length, Disc3],
           ["playlists", "music.search.playlists", playlists.length, ListMusic],

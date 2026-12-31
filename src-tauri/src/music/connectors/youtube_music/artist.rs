@@ -30,6 +30,7 @@ pub async fn catalog(
     if !valid_id(&artist.id) || !artist.id.starts_with("UC") {
         return Err("Invalid YouTube Music artist identity".into());
     }
+    let mut preview = None;
     let mut state = if let Some(cursor) = cursor {
         read_cursor(cursor, artist, kind)?
     } else {
@@ -46,6 +47,10 @@ pub async fn catalog(
                 scope: MusicCatalogScope::Limited,
             });
         }
+        // A short Albums shelf can coexist with a paged Singles shelf, or vice versa.
+        if kind == MusicCatalogKind::Albums {
+            preview = Some(response);
+        }
         Cursor {
             artist: artist.id.clone(),
             kind,
@@ -59,7 +64,10 @@ pub async fn catalog(
         }
         Request::Continuation { token } => client.browse_continuation(app, token).await?,
     };
-    let (items, continuation) = collection_page(&response, kind, &artist.name)?;
+    let (mut items, continuation) = collection_page(&response, kind, &artist.name)?;
+    if let Some(response) = preview {
+        items = artist_albums(&response, &artist.name, items);
+    }
     if let Some(token) = continuation {
         let next = Request::Continuation { token };
         if next == request {
@@ -170,19 +178,7 @@ fn collection_links(response: &Value, kind: MusicCatalogKind) -> Vec<Request> {
         MusicCatalogKind::Albums => {
             parse::collect(response, "musicCarouselShelfRenderer", &mut shelves);
             for shelf in shelves {
-                let Some(header) = shelf.pointer("/header/musicCarouselShelfBasicHeaderRenderer")
-                else {
-                    continue;
-                };
-                let endpoint = header
-                    .pointer("/moreContentButton/buttonRenderer/navigationEndpoint/browseEndpoint")
-                    .or_else(|| header.pointer("/title/runs/0/navigationEndpoint/browseEndpoint"));
-                let Some(endpoint) = endpoint else { continue };
-                if endpoint.pointer("/browseEndpointContextSupportedConfigs/browseEndpointContextMusicConfig/pageType")
-                    .and_then(Value::as_str) != Some("MUSIC_PAGE_TYPE_ARTIST_DISCOGRAPHY") {
-                    continue;
-                }
-                if let Some(link) = browse_link(endpoint) {
+                if let Some(link) = discography_link(shelf) {
                     if !links.contains(&link) {
                         links.push(link);
                     }
@@ -193,16 +189,47 @@ fn collection_links(response: &Value, kind: MusicCatalogKind) -> Vec<Request> {
     links
 }
 
+fn discography_link(shelf: &Value) -> Option<Request> {
+    let header = shelf.pointer("/header/musicCarouselShelfBasicHeaderRenderer")?;
+    [
+        "/moreContentButton/buttonRenderer/navigationEndpoint/browseEndpoint",
+        "/title/runs/0/navigationEndpoint/browseEndpoint",
+    ]
+    .into_iter()
+    .filter_map(|path| header.pointer(path))
+    .filter(|endpoint| {
+        endpoint
+            .pointer(
+                "/browseEndpointContextSupportedConfigs/browseEndpointContextMusicConfig/pageType",
+            )
+            .and_then(Value::as_str)
+            == Some("MUSIC_PAGE_TYPE_ARTIST_DISCOGRAPHY")
+    })
+    .find_map(browse_link)
+}
+
 fn artist_excerpt(response: &Value, kind: MusicCatalogKind, artist: &str) -> Vec<MusicCatalogItem> {
     if kind == MusicCatalogKind::Tracks {
         return collection_page(response, kind, artist)
             .map(|page| page.0)
             .unwrap_or_default();
     }
+    artist_albums(response, artist, Vec::new())
+}
+
+fn artist_albums(
+    response: &Value,
+    artist: &str,
+    mut page: Vec<MusicCatalogItem>,
+) -> Vec<MusicCatalogItem> {
     let mut shelves = Vec::new();
     parse::collect(response, "musicCarouselShelfRenderer", &mut shelves);
     let mut result = Vec::new();
     for shelf in shelves {
+        if discography_link(shelf).is_some() {
+            result.append(&mut page);
+            continue;
+        }
         let title = shelf
             .pointer("/header/musicCarouselShelfBasicHeaderRenderer/title")
             .and_then(parse::text);
@@ -210,11 +237,15 @@ fn artist_excerpt(response: &Value, kind: MusicCatalogKind, artist: &str) -> Vec
             continue;
         }
         for entry in shelf["contents"].as_array().into_iter().flatten() {
-            if let Some(item) = parse_entry(entry, kind, artist) {
+            if let Some(item) = parse_entry(entry, MusicCatalogKind::Albums, artist) {
                 result.push(item);
             }
         }
     }
+    let mut seen = HashSet::new();
+    result.retain(
+        |item| matches!(item, MusicCatalogItem::Album(album) if seen.insert(album.id.clone())),
+    );
     result
 }
 
@@ -369,6 +400,30 @@ mod tests {
         let releases = collection_links(&response, MusicCatalogKind::Albums);
         assert_eq!(releases.len(), 2);
         assert_ne!(releases[0], releases[1]);
+    }
+
+    #[test]
+    fn short_album_shelf_survives_a_paged_singles_shelf() {
+        let response = json!({"contents":[
+            {"musicCarouselShelfRenderer":{"header":{"musicCarouselShelfBasicHeaderRenderer":{"title":{"runs":[{"text":"Albums"}]}}},"contents":[album(1)]}},
+            discography_shelf("singles"),
+            {"musicCarouselShelfRenderer":{"header":{"musicCarouselShelfBasicHeaderRenderer":{"title":{"runs":[{"text":"Featured on"}]}}},"contents":[album(2)]}}
+        ]});
+        assert_eq!(
+            collection_links(&response, MusicCatalogKind::Albums).len(),
+            1
+        );
+        let page = [album(1), album(3)]
+            .iter()
+            .filter_map(|entry| parse_entry(entry, MusicCatalogKind::Albums, "Example"))
+            .collect();
+        let all = artist_albums(&response, "Example", page);
+        assert_eq!(all.len(), 2);
+        assert!(matches!(&all[0], MusicCatalogItem::Album(album) if album.title == "Release 1"));
+        assert!(matches!(&all[1], MusicCatalogItem::Album(album) if album.title == "Release 3"));
+        let short = artist_excerpt(&response, MusicCatalogKind::Albums, "Example");
+        assert_eq!(short.len(), 1);
+        assert!(matches!(&short[0], MusicCatalogItem::Album(album) if album.title == "Release 1"));
     }
 
     #[test]

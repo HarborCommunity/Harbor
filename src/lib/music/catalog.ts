@@ -113,7 +113,7 @@ export async function searchTyped(
     }),
     SINGLE_SOURCE_TIMEOUT_MS,
   );
-  return mergeMusicSearchLanes([{ id: connector, results }], limit);
+  return mergeMusicSearchLanes([{ id: connector, results }], limit, trimmed);
 }
 
 export function loadConnections(): Promise<MusicConnection[]> {

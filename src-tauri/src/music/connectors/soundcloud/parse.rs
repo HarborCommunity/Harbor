@@ -1,4 +1,6 @@
-use super::super::super::{duration_label, MusicArtistRef, MusicPlaylistRef, MusicTrack};
+use super::super::super::{
+    duration_label, MusicAlbumRef, MusicArtistRef, MusicCatalogItem, MusicPlaylistRef, MusicTrack,
+};
 use serde::Deserialize;
 
 pub const CONNECTOR: &str = "soundcloud";
@@ -69,6 +71,11 @@ pub struct ApiTrack {
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct ApiPlaylist {
+    pub is_album: Option<bool>,
+    pub set_type: Option<String>,
+    pub playlist_type: Option<String>,
+    pub release_date: Option<String>,
+    pub user_id: Option<u64>,
     pub id: Option<u64>,
     pub urn: Option<String>,
     pub title: Option<String>,
@@ -144,6 +151,71 @@ pub fn to_artist_ref(user: &ApiUser) -> Option<MusicArtistRef> {
         artwork: text(user.avatar_url.as_deref()).map(|url| upgrade_artwork(&url)),
         subtitle: None,
     })
+}
+
+pub fn is_album(set: &ApiPlaylist) -> bool {
+    set.is_album == Some(true) || {
+        [set.set_type.as_deref(), set.playlist_type.as_deref()]
+            .into_iter()
+            .flatten()
+            .any(|kind| {
+                matches!(
+                    kind.trim().to_ascii_lowercase().as_str(),
+                    "album" | "ep" | "single" | "compilation"
+                )
+            })
+    }
+}
+
+pub fn to_album_ref(set: &ApiPlaylist, owner: Option<&MusicArtistRef>) -> Option<MusicAlbumRef> {
+    let id = set.id.filter(|id| *id > 0)?;
+    let info = to_playlist_ref(set)?;
+    let artist = match owner {
+        Some(artist) => {
+            let user = numeric_id(&artist.id)?;
+            if [set.user_id, set.user.as_ref().and_then(|user| user.id)]
+                .into_iter()
+                .flatten()
+                .any(|id| id != user)
+            {
+                return None;
+            }
+            artist.name.clone()
+        }
+        None => info
+            .subtitle
+            .or_else(|| {
+                set.tracks.as_ref()?.iter().find_map(|track| {
+                    let user = track.user.as_ref()?;
+                    (user.id? == set.user_id?)
+                        .then(|| text(user.username.as_deref()))
+                        .flatten()
+                })
+            })
+            .unwrap_or_else(|| "Unknown artist".into()),
+    };
+    Some(MusicAlbumRef {
+        id: id.to_string(),
+        connector_id: CONNECTOR.into(),
+        title: info.name,
+        artist,
+        artwork: info.artwork.into_iter().next().unwrap_or_default(),
+        year: set
+            .release_date
+            .as_deref()
+            .and_then(|date| date.get(..4))
+            .and_then(|year| year.parse().ok()),
+        track_count: set.track_count,
+        explicit: None,
+    })
+}
+
+pub fn set_item(set: &ApiPlaylist) -> Option<MusicCatalogItem> {
+    if is_album(set) {
+        to_album_ref(set, None).map(MusicCatalogItem::Album)
+    } else {
+        to_playlist_ref(set).map(MusicCatalogItem::Playlist)
+    }
 }
 
 pub fn to_playlist_ref(playlist: &ApiPlaylist) -> Option<MusicPlaylistRef> {
