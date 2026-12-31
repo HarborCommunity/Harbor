@@ -1,4 +1,4 @@
-﻿import assert from "node:assert/strict";
+import assert from "node:assert/strict";
 import test from "node:test";
 import * as React from "react";
 import * as jsx from "react/jsx-runtime";

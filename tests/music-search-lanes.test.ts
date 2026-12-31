@@ -127,7 +127,12 @@ test("a total blackout still throws with every reason", async () => {
 });
 
 for (const connector of ["soundcloud", undefined]) {
-  test(`a copied playlist title survives the ${connector ?? "all sources"} cutoff`, async () => {
+  test(`a copied playlist title survives the ${connector ?? "all sources"} cutoff`, async (t) => {
+    const previous = globals.window;
+    t.after(() => {
+      globals.window = previous;
+      invalidateMusicHealth();
+    });
     const { searchTyped } = await import("../src/lib/music/catalog");
     const { musicSearchTop, suggestedArtists } = await import("../src/lib/music/search-ranking");
     const title = "𝖒𝖆𝖑𝖎𝖈𝖊 𝖒𝖎𝖟𝖊𝖗 ✧ [FULL DISCOGRAPHY]";
