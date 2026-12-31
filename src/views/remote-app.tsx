@@ -20,7 +20,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type PointerEvent as ReactPointerEvent,
   type ReactNode,
   type RefObject,
 } from "react";
@@ -29,7 +28,9 @@ import { HarborLoader } from "@/components/harbor-loader";
 import { HarborMark } from "@/components/icons/harbor-mark";
 import type { CastDeviceInfo } from "@/lib/cast";
 import { useKeyboardNavigation } from "@/lib/keyboard-navigation";
-import { useRemoteClient } from "@/lib/remote/use-remote-client";
+import type { useRemoteClient } from "@/lib/remote/use-remote-client";
+import { useMobileRemote } from "./mobile/mobile-remote";
+import { TouchpadSurface } from "./mobile/touchpad-surface";
 import { useVolumeSteps } from "@/lib/remote/volume-step";
 import {
   asksBeforeBack,
@@ -37,6 +38,7 @@ import {
   type RemoteNavKey,
   type RemoteSnapshot,
   type RemoteTextEntry,
+  type RemotePointerCommand,
 } from "@/lib/remote/protocol";
 import { useT } from "@/lib/i18n";
 import { ConfirmLeave } from "@/views/mobile/dpad-remote";
@@ -141,8 +143,6 @@ function SeekTen({
   );
 }
 
-const SWIPE_STEP_PX = 56;
-const TAP_SLOP_PX = 16;
 /** Wait before leaving Now Playing so brief idle flashes (episode hop / sticky) don't thrash the UI. */
 const LEAVE_NOW_PLAYING_MS = 120;
 
@@ -162,91 +162,6 @@ function useRemoteSurfaceMode(idle: boolean): RemoteSurfaceMode {
   }, [idle]);
 
   return mode;
-}
-
-/** Apple TV–style touch surface: swipe moves host focus, tap selects. */
-function TouchpadSurface({
-  onNav,
-  className,
-  children,
-  ariaLabel,
-}: {
-  onNav: (key: RemoteNavKey) => void;
-  className?: string;
-  children?: ReactNode;
-  ariaLabel?: string;
-}) {
-  const t = useT();
-  const originRef = useRef<{ x: number; y: number } | null>(null);
-  const lastStepRef = useRef<{ x: number; y: number } | null>(null);
-  const movedRef = useRef(false);
-  const pointerIdRef = useRef<number | null>(null);
-  const lastSwipeTimeRef = useRef<number>(0);
-
-  const fireDir = useCallback(
-    (dx: number, dy: number) => {
-      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
-      const horizontal = Math.abs(dx) >= Math.abs(dy);
-      const key: RemoteNavKey = horizontal ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up";
-      lastSwipeTimeRef.current = Date.now();
-      onNav(key);
-    },
-    [onNav],
-  );
-
-  const onPointerDown = (e: ReactPointerEvent) => {
-    if (pointerIdRef.current != null) return;
-    pointerIdRef.current = e.pointerId;
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    originRef.current = { x: e.clientX, y: e.clientY };
-    lastStepRef.current = { x: e.clientX, y: e.clientY };
-    movedRef.current = false;
-  };
-
-  const onPointerMove = (e: ReactPointerEvent) => {
-    if (pointerIdRef.current !== e.pointerId || !lastStepRef.current || !originRef.current) return;
-    const dx = e.clientX - lastStepRef.current.x;
-    const dy = e.clientY - lastStepRef.current.y;
-    const fromOrigin = Math.hypot(e.clientX - originRef.current.x, e.clientY - originRef.current.y);
-    if (fromOrigin > TAP_SLOP_PX) movedRef.current = true;
-
-    if (Math.hypot(dx, dy) < SWIPE_STEP_PX) return;
-    fireDir(dx, dy);
-    lastStepRef.current = { x: e.clientX, y: e.clientY };
-  };
-
-  const endPointer = (e: ReactPointerEvent) => {
-    if (pointerIdRef.current !== e.pointerId) return;
-    try {
-      (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
-    } catch {
-      /* already released */
-    }
-    if (!movedRef.current) {
-      const timeSinceSwipe = Date.now() - lastSwipeTimeRef.current;
-      if (timeSinceSwipe > 200) {
-        onNav("select");
-      }
-    }
-    pointerIdRef.current = null;
-    originRef.current = null;
-    lastStepRef.current = null;
-    movedRef.current = false;
-  };
-
-  return (
-    <div
-      role="application"
-      aria-label={ariaLabel ?? t("Touchpad. Swipe to move, tap to select.")}
-      className={`relative touch-none select-none overflow-hidden ${className ?? ""}`}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={endPointer}
-      onPointerCancel={endPointer}
-    >
-      {children}
-    </div>
-  );
 }
 
 /** Full-screen text entry when the host has a text field focused. */
@@ -441,6 +356,7 @@ function RendererSheet({
 }
 
 function RemoteBody({
+  active,
   snapshot,
   onToggle,
   onSeekBy,
@@ -452,12 +368,14 @@ function RemoteBody({
   onOpenRenderers,
   onOpenSearch,
   onNav,
+  onPointerCommand,
   onSetText,
   onSubmitText,
   onBlurText,
 }: {
   snapshot: RemoteSnapshot;
-  onToggle: () => void;
+  active: boolean;
+  onToggle: (playing: boolean) => void;
   onSeekBy: (delta: number) => void;
   onVolumeStep: (delta: number) => void;
   onMute: () => void;
@@ -466,6 +384,7 @@ function RemoteBody({
   onBack: () => void;
   onOpenRenderers: () => void;
   onOpenSearch: () => void;
+  onPointerCommand: (cmd: RemotePointerCommand) => void;
   onNav: (key: RemoteNavKey) => void;
   onSetText: (value: string) => void;
   onSubmitText: (value: string) => void;
@@ -506,12 +425,12 @@ function RemoteBody({
   const showEpisodeNav = !!view.episode;
 
   useEffect(() => {
-    if (browsing || textEntryActive || typing) return;
+    if (!active || browsing || textEntryActive || typing) return;
     const play = document.querySelector<HTMLElement>(
       "[data-remote-transport] [data-tv-initial-focus]",
     );
     play?.focus({ preventScroll: true });
-  }, [browsing, textEntryActive, typing]);
+  }, [active, browsing, textEntryActive, typing]);
 
   useEffect(() => {
     return () => {
@@ -564,10 +483,12 @@ function RemoteBody({
     [onSubmitText],
   );
 
-  const showTextOverlay = !textDismissed && (textEntryActive || typing) && !!heldTextEntry.current;
+  const showTextOverlay =
+    active && !textDismissed && (textEntryActive || typing) && !!heldTextEntry.current;
+  useRegisterSheet(showTextOverlay);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-[clamp(0.75rem,2.2vh,1.25rem)] px-4 pb-[calc(env(safe-area-inset-bottom,0px)+96px)] pt-[max(0.75rem,env(safe-area-inset-top))]">
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain landscape:min-[600px]:grid landscape:min-[600px]:grid-cols-[1fr_18rem] landscape:min-[600px]:grid-rows-[auto_1fr] gap-[clamp(0.75rem,2.2vh,1.25rem)] px-4 pb-[calc(env(safe-area-inset-bottom,0px)+96px)] pt-[max(0.75rem,env(safe-area-inset-top))]">
       {showTextOverlay && heldTextEntry.current ? (
         <FullscreenTextEntry
           entry={heldTextEntry.current}
@@ -579,7 +500,7 @@ function RemoteBody({
       ) : null}
 
       {/* Top chrome: logo · device · mute */}
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 landscape:min-[600px]:col-span-2">
         <button
           type="button"
           aria-label={t("Back to home")}
@@ -611,7 +532,12 @@ function RemoteBody({
             <Search size={18} strokeWidth={1.7} />
           </CircleBtn>
         ) : (
-          <CircleBtn label={snapshot.muted ? t("Unmute") : t("Mute")} onClick={onMute} size="sm">
+          <CircleBtn
+            label={snapshot.muted ? t("Unmute") : t("Mute")}
+            onClick={onMute}
+            disabled={snapshot.target.kind === "cast"}
+            size="sm"
+          >
             {snapshot.muted || snapshot.volume === 0 ? (
               <VolumeX size={18} strokeWidth={1.7} />
             ) : (
@@ -623,16 +549,12 @@ function RemoteBody({
 
       {/* One touchpad for both modes — poster is the surface while playing */}
       <TouchpadSurface
-        onNav={onNav}
-        ariaLabel={
-          browsing
-            ? t("Touchpad. Swipe to move, tap to select.")
-            : t("Now playing touchpad. Swipe to move focus on the display, tap to select.")
-        }
+        onPointerCommand={onPointerCommand}
+        onBack={browsing && snapshot.idle && active ? () => onNav("back") : undefined}
         className={
           browsing
-            ? "min-h-0 flex-1 rounded-[1.75rem] bg-white/[0.06] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.1)] active:bg-white/[0.09]"
-            : "min-h-0 flex-1 rounded-[1.35rem] bg-elevated shadow-lg"
+            ? "min-h-36 landscape:min-[600px]:min-h-0 flex-1 rounded-[1.75rem] bg-white/[0.06] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.1)] active:bg-white/[0.09]"
+            : "min-h-36 landscape:min-[600px]:min-h-0 flex-1 rounded-[1.35rem] bg-elevated shadow-lg"
         }
       >
         {!browsing ? (
@@ -642,7 +564,12 @@ function RemoteBody({
                 src={view.posterUrl}
                 alt=""
                 draggable={false}
-                className="pointer-events-none h-full w-full object-cover"
+                className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover"
+                style={{
+                  WebkitTouchCallout: "none",
+                  WebkitUserSelect: "none",
+                  userSelect: "none",
+                }}
               />
             ) : (
               <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-ink-subtle">
@@ -726,7 +653,7 @@ function RemoteBody({
 
           <CircleBtn
             label={view.playing ? t("Pause") : t("Play")}
-            onClick={onToggle}
+            onClick={() => onToggle(view.playing)}
             size="lg"
             initialFocus
           >
@@ -772,20 +699,29 @@ function RemoteBody({
 /** Wait before fullscreen reconnect UI so brief WS blips don't flash. */
 const DISCONNECT_OVERLAY_MS = 1200;
 
-export function RemoteApp() {
-  const client = useRemoteClient();
-  return <RemoteSurface client={client} />;
+export function RemoteApp({ active, onHome }: { active: boolean; onHome: () => void }) {
+  const { connected, snapshot, sendCommand } = useMobileRemote();
+  return (
+    <RemoteSurface
+      active={active}
+      client={{ status: connected ? "connected" : "connecting", snapshot, sendCommand }}
+      onLeave={onHome}
+    />
+  );
 }
 
 export function RemoteSurface({
   client,
+  active = true,
   onLeave,
 }: {
   client: Pick<ReturnType<typeof useRemoteClient>, "status" | "snapshot" | "sendCommand">;
-  onLeave?: () => void;
+  active?: boolean;
+  onLeave: () => void;
 }) {
   const t = useT();
   const { status, snapshot, sendCommand } = client;
+  const connected = status === "connected";
   const [sheetOpen, setSheetOpen] = useState(false);
   const [wasConnected, setWasConnected] = useState(false);
   const [showDisconnected, setShowDisconnected] = useState(false);
@@ -795,10 +731,18 @@ export function RemoteSurface({
     !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const asksFirst = asksBeforeBack(snapshot);
   const stepVolume = useVolumeSteps(snapshot, sendCommand);
-  useRegisterSheet(confirmBack);
+  useRegisterSheet(active && (sheetOpen || confirmBack));
 
   useEffect(() => {
-    if (status === "connected") {
+    if (!active || !connected) return;
+    sendCommand({ action: "pointer", phase: "show" });
+    return () => {
+      sendCommand({ action: "pointer", phase: "hide" });
+    };
+  }, [active, connected, sendCommand]);
+
+  useEffect(() => {
+    if (connected) {
       setWasConnected(true);
       setShowDisconnected(false);
       return;
@@ -806,13 +750,9 @@ export function RemoteSurface({
     if (!wasConnected) return;
     const t = window.setTimeout(() => setShowDisconnected(true), DISCONNECT_OVERLAY_MS);
     return () => window.clearTimeout(t);
-  }, [status, wasConnected]);
+  }, [connected, wasConnected]);
 
   const closeSheet = useCallback(() => setSheetOpen(false), []);
-  const goHome = useCallback(() => {
-    if (onLeave) onLeave();
-    else window.location.assign("/");
-  }, [onLeave]);
 
   const onBack = useCallback(() => {
     if (sheetOpen) {
@@ -833,9 +773,10 @@ export function RemoteSurface({
     [sendCommand, asksFirst],
   );
 
-  useKeyboardNavigation({ wrap: false, onBack });
+  useKeyboardNavigation({ enabled: active, wrap: false, onBack });
 
   useEffect(() => {
+    if (!active) return;
     if (sheetOpen) {
       const first = document.querySelector<HTMLElement>(
         "[data-remote-sheet] [data-tv-initial-focus]",
@@ -847,9 +788,10 @@ export function RemoteSurface({
     if (initial && document.activeElement === document.body) {
       initial.focus({ preventScroll: true });
     }
-  }, [sheetOpen]);
+  }, [active, sheetOpen]);
 
   useEffect(() => {
+    if (!active) return;
     const nodes = [document.documentElement, document.body, document.getElementById("root")];
     for (const el of nodes) {
       el?.style.setProperty("overscroll-behavior", "none");
@@ -861,10 +803,10 @@ export function RemoteSurface({
         el?.style.removeProperty("overscroll-behavior-y");
       }
     };
-  }, []);
+  }, [active]);
 
   return (
-    <div className="flex h-full min-h-[100dvh] flex-col bg-canvas text-ink">
+    <div className="flex h-full min-h-0 flex-col bg-canvas text-ink">
       {showDisconnected ? (
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center bg-black">
           <HarborLoader size="md" caption={t("Connecting")} />
@@ -873,14 +815,15 @@ export function RemoteSurface({
         <>
           <div aria-hidden={sheetOpen || undefined} className="flex min-h-0 flex-1 flex-col">
             <RemoteBody
+              active={active}
               snapshot={snapshot}
-              onBack={goHome}
+              onBack={onLeave}
               onOpenRenderers={() => {
                 sendCommand({ action: "castDiscover" });
                 setSheetOpen(true);
               }}
               onOpenSearch={() => sendCommand({ action: "openSearch" })}
-              onToggle={() => sendCommand({ action: snapshot.playing ? "pause" : "play" })}
+              onToggle={(playing) => sendCommand({ action: playing ? "pause" : "play" })}
               onSeekBy={(delta) =>
                 sendCommand({
                   action: "seek",
@@ -892,6 +835,7 @@ export function RemoteSurface({
               onPrevEpisode={() => sendCommand({ action: "prevEpisode" })}
               onNextEpisode={() => sendCommand({ action: "nextEpisode" })}
               onNav={onNav}
+              onPointerCommand={sendCommand}
               onSetText={(value) => sendCommand({ action: "setText", value })}
               onSubmitText={(value) => sendCommand({ action: "submitText", value })}
               onBlurText={() => sendCommand({ action: "blurText" })}

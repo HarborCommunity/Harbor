@@ -9,6 +9,7 @@ import ts from "typescript";
 import "./_localstorage-stub.ts";
 import * as dockedNavigation from "../src/lib/player/docked-navigation.ts";
 import * as themeJsConsent from "../src/lib/theme-js-consent.ts";
+import * as hoverStyles from "../src/lib/remote/hover-styles.ts";
 
 function load(file: string, dependencies: Record<string, unknown>) {
   const output = ts.transpileModule(
@@ -70,6 +71,7 @@ async function fixture(looks: Look[]) {
       },
     },
     "@/lib/theme-js-consent": themeJsConsent,
+    "@/lib/remote/hover-styles": hoverStyles,
   }) as { CustomCodeMount: React.ComponentType };
   const root = createRoot(document.getElementById("root")!);
   const render = () => React.act(() => root.render(React.createElement(CustomCodeMount)));
@@ -100,6 +102,34 @@ async function fixture(looks: Look[]) {
 const railHtml =
   '<nav id="look-rail"><button data-harbor-nav="home">Home</button><button data-harbor-nav="library">Library</button></nav>';
 const rail = (): Look => ({ id: "user:rail", css: "", js: "", html: railHtml });
+
+test("mounted theme selectors follow remote hover without changing CSS content or escaped names", async () => {
+  const f = await fixture([
+    {
+      ...rail(),
+      css: String.raw`
+    @media (min-width: 0px) {
+      #look-rail:hover button { content: ":hover"; }
+      .badge\:hover:hover { color: red; }
+    }`,
+    },
+  ]);
+  try {
+    const style = document.querySelector<HTMLStyleElement>("#harbor-theme-css")!;
+    const group = style.sheet!.cssRules[0] as CSSMediaRule;
+    const rule = group.cssRules[0] as CSSStyleRule;
+    const nav = f.overlay().querySelector("nav")!;
+    const button = nav.querySelector("button")!;
+    assert.equal(button.matches(rule.selectorText), false);
+    nav.setAttribute("data-remote-hover", "");
+    assert.equal(button.matches(rule.selectorText), true);
+    assert.equal(rule.style.content, '":hover"');
+    nav.className = "badge:hover";
+    assert.ok(nav.matches((group.cssRules[1] as CSSStyleRule).selectorText));
+  } finally {
+    await f.close();
+  }
+});
 const dock = (): Look => ({
   id: "user:dock",
   css: "",

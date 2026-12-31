@@ -105,6 +105,68 @@ let hasTvNavigationIntent = false;
 let lastFocusedEl: HTMLElement | null = null;
 let hoveredEl: HTMLElement | null = null;
 let suppressFocusScroll = false;
+
+const RAPID_NAV_WINDOW_MS = 360;
+const NAV_REPEAT_IDLE_MS = 420;
+let lastNavMoveAt = -Infinity;
+let lastNavMoveDir: Dir | null = null;
+let sameDirStreak = 0;
+let navRepeatTimer: ReturnType<typeof setTimeout> | undefined;
+
+function clearNavRepeating(emitEnd = false) {
+  if (navRepeatTimer !== undefined) {
+    clearTimeout(navRepeatTimer);
+    navRepeatTimer = undefined;
+  }
+  if (typeof document === "undefined") return;
+  const wasRepeating = document.documentElement.getAttribute("data-nav-repeating") === "true";
+  if (!wasRepeating) return;
+  document.documentElement.removeAttribute("data-nav-repeating");
+  if (emitEnd && typeof window !== "undefined") {
+    window.dispatchEvent(new Event("harbor:nav-repeat-end"));
+  }
+}
+
+function resetNavRepeatTracking(emitEnd = false) {
+  lastNavMoveAt = -Infinity;
+  lastNavMoveDir = null;
+  sameDirStreak = 0;
+  clearNavRepeating(emitEnd);
+}
+
+function markNavRepeating() {
+  if (typeof document === "undefined") return;
+  const wasRepeating = document.documentElement.getAttribute("data-nav-repeating") === "true";
+  document.documentElement.setAttribute("data-nav-repeating", "true");
+  if (!wasRepeating && typeof window !== "undefined") {
+    window.dispatchEvent(new Event("harbor:nav-repeat"));
+  }
+  if (navRepeatTimer !== undefined) clearTimeout(navRepeatTimer);
+  navRepeatTimer = setTimeout(() => {
+    navRepeatTimer = undefined;
+    clearNavRepeating(true);
+  }, NAV_REPEAT_IDLE_MS);
+}
+
+function beginDirectionalMove(dir: Dir, repeat: boolean): ScrollBehavior {
+  const now = Date.now();
+  const elapsed = now - lastNavMoveAt;
+  const rapidSameDir = lastNavMoveDir === dir && elapsed >= 0 && elapsed < RAPID_NAV_WINDOW_MS;
+  sameDirStreak = rapidSameDir ? sameDirStreak + 1 : 0;
+  lastNavMoveAt = now;
+  lastNavMoveDir = dir;
+
+  // Explicit hold repeats (phone/keyboard/gamepad) enter repeat mode on the first repeat.
+  // Older remotes that omit `repeat` still switch to instant scroll on rapid same-direction
+  // presses and suppress previews once sustained.
+  const repeating = repeat || sameDirStreak >= 2;
+  if (repeating) {
+    markNavRepeating();
+  } else {
+    clearNavRepeating(false);
+  }
+  return repeating || rapidSameDir ? "instant" : "smooth";
+}
 function reflectCardFocus() {
   if (typeof document === "undefined") return;
   const active = document.activeElement;
@@ -200,10 +262,26 @@ function setKeysModality() {
   window.dispatchEvent(new Event("harbor:input-modality"));
 }
 
-function setPointerModality() {
+let fromTrackpad = false;
+
+// Switch the preview gates without blurring the D-pad selection or starting text entry.
+export function noteTrackpadMove() {
   if (inputModality === "pointer") return;
+  fromTrackpad = true;
+  lastPointerMoveX = null;
   inputModality = "pointer";
   reflectModalityAttr();
+  resetNavRepeatTracking(false);
+  clearTvFocusRing();
+  window.dispatchEvent(new Event("harbor:input-modality"));
+}
+
+function setPointerModality() {
+  if (inputModality === "pointer" && !fromTrackpad) return;
+  fromTrackpad = false;
+  inputModality = "pointer";
+  reflectModalityAttr();
+  resetNavRepeatTracking(false);
 
   // Mouse users get native focus behavior: drop TV rings and un-arm any
   // read-only nav-mode text fields so they type like normal inputs.
@@ -598,6 +676,18 @@ function findClosestByX(from: HTMLElement, candidates: HTMLElement[]): HTMLEleme
     }
   }
   return best;
+}
+
+function firstRowBelow(active: HTMLElement, items: HTMLElement[]) {
+  const y = getRect(active).cy;
+  const below = items
+    .map((el) => ({ el, rect: getRect(el) }))
+    .filter(({ rect }) => rect.cy > y + AXIS_TOLERANCE);
+  const top = below.reduce((min, { rect }) => Math.min(min, rect.top), Infinity);
+  return findClosestByX(
+    active,
+    below.filter(({ rect }) => rect.top <= top + AXIS_TOLERANCE).map(({ el }) => el),
+  );
 }
 
 // Row wraps each card in a cell. Keep ordinary arrow presses independent of
@@ -1075,6 +1165,25 @@ function ensureFocusStyles() {
       transition: box-shadow 120ms ease;
     }
 
+    /* Opaque artwork covers an inset shadow on its parent button. */
+    html:not([data-input-modality="pointer"]) :is([data-continue-card-trigger], [data-media-card])[data-tv-focused="true"] {
+      box-shadow: none !important;
+    }
+
+    html:not([data-input-modality="pointer"]) :is([data-continue-card-trigger], [data-media-card])[data-tv-focused="true"] .harbor-poster {
+      outline: 3px solid var(--color-accent) !important;
+      outline-offset: -3px;
+    }
+
+    html:not([data-input-modality="pointer"]) [data-landscape-card][data-tv-focused="true"] {
+      outline: 3px solid var(--color-accent) !important;
+      outline-offset: -3px;
+    }
+
+    html:not([data-input-modality="pointer"]) [data-harbor-player] .bg-accent[data-tv-focused="true"] {
+      box-shadow: inset 0 0 0 2px var(--color-canvas), 0 0 0 2px var(--color-ink) !important;
+    }
+
     /*
      * Text fields are often nested inside a label/card. Put the TV focus ring
      * on that visible container so Settings search looks like every other item.
@@ -1138,7 +1247,11 @@ function ensureFocusStyles() {
   document.head.appendChild(style);
 }
 
-function scrollNavItemIntoView(el: HTMLElement, mode: "center" | "nearest" = "center") {
+function scrollNavItemIntoView(
+  el: HTMLElement,
+  mode: "center" | "nearest" = "center",
+  behavior: ScrollBehavior = "smooth",
+) {
   const sidebarRoot =
     el.closest<HTMLElement>("[data-harbor-sidebar]") ??
     el.closest<HTMLElement>("[data-tv-nav-zone]");
@@ -1173,7 +1286,7 @@ function scrollNavItemIntoView(el: HTMLElement, mode: "center" | "nearest" = "ce
 
     scroller.scrollTo({
       top: scroller.scrollTop + itemCenter - scrollerCenter,
-      behavior: "smooth",
+      behavior,
     });
     return;
   }
@@ -1183,12 +1296,12 @@ function scrollNavItemIntoView(el: HTMLElement, mode: "center" | "nearest" = "ce
   if (itemRect.top < scrollerRect.top + edgePadding) {
     scroller.scrollBy({
       top: itemRect.top - scrollerRect.top - edgePadding,
-      behavior: "smooth",
+      behavior,
     });
   } else if (itemRect.bottom > scrollerRect.bottom - edgePadding) {
     scroller.scrollBy({
       top: itemRect.bottom - scrollerRect.bottom + edgePadding,
-      behavior: "smooth",
+      behavior,
     });
   }
 }
@@ -1217,16 +1330,19 @@ function markSearchEditingVisual(el: HTMLElement) {
   }
 }
 
-function focusElement(el: HTMLElement, scroll: "center" | "nearest" | "none" = "center") {
+function focusElement(
+  el: HTMLElement,
+  scroll: "center" | "nearest" | "none" = "center",
+  showRing = navEnabled,
+  scrollBehavior: ScrollBehavior = "smooth",
+) {
   measurements = undefined;
   ensureFocusStyles();
 
   // Remove stale TV focus markers while keeping the marker on the new item.
   clearTvFocusRing(el);
 
-  // With navigation off there is no remote to show a ring for, and no modality is
-  // ever recorded, so the ring rules would match on every pointer focus.
-  if (navEnabled) {
+  if (showRing) {
     // Read the unfocused radius before invalidating styles with the marker.
     if (!el.hasAttribute("data-media-card")) borrowRadius(el);
     el.setAttribute("data-tv-focused", "true");
@@ -1264,7 +1380,7 @@ function focusElement(el: HTMLElement, scroll: "center" | "nearest" | "none" = "
     // The page scrolls in its own box, not in the window.
     const page = el.closest("main");
     if (!page || getRect(el).bottom + page.scrollTop <= page.clientHeight) {
-      (page ?? window).scrollTo({ top: 0, left: 0, behavior: "smooth" });
+      (page ?? window).scrollTo({ top: 0, left: 0, behavior: scrollBehavior });
       return;
     }
   }
@@ -1274,7 +1390,7 @@ function focusElement(el: HTMLElement, scroll: "center" | "nearest" | "none" = "
   // Sidebar/nav focus scrolls only its own vertical container, never the page.
   // This still runs for "none" because that option blocks page scroll, not nav scrolling.
   if (isInSidebar(el) || isInNav(el)) {
-    scrollNavItemIntoView(el, scroll === "nearest" ? "nearest" : "center");
+    scrollNavItemIntoView(el, scroll === "nearest" ? "nearest" : "center", scrollBehavior);
     return;
   }
 
@@ -1287,7 +1403,7 @@ function focusElement(el: HTMLElement, scroll: "center" | "nearest" | "none" = "
   el.scrollIntoView({
     block: scroll === "center" ? "center" : "nearest",
     inline: "nearest",
-    behavior: "smooth",
+    behavior: scrollBehavior,
   });
 }
 
@@ -1558,15 +1674,28 @@ function adjacentControl(active: HTMLElement, dir: Dir, root: ParentNode) {
   return findBest(active, [...getFocusable(row), ...getFocusable(next)], dir);
 }
 
-export function moveFocus(dir: Dir, wrap: boolean = true): void {
-  if (!isTvBuild()) return moveFocusInPage(dir, wrap);
+export function moveFocus(dir: Dir, wrap: boolean = true, fromPhone = false, repeat = false): void {
+  const previous = navRepeatTimer !== undefined ? document.activeElement : null;
   try {
-    moveFocusInPage(dir, wrap, true);
+    moveFocusInPage(dir, wrap, fromPhone, true, repeat);
   } finally {
     measurements = undefined;
+    // A blocked move at the edge produces no new focus event to resume previews.
+    if (previous && navRepeatTimer === undefined && previous === document.activeElement) {
+      window.dispatchEvent(new Event("harbor:nav-repeat-end"));
+    }
   }
 }
-function moveFocusInPage(dir: Dir, wrap: boolean, cacheGeometry = false): void {
+function moveFocusInPage(
+  dir: Dir,
+  wrap: boolean,
+  fromPhone: boolean,
+  cacheGeometry = false,
+  repeat = false,
+): void {
+  const scrollBehavior = beginDirectionalMove(dir, repeat);
+  const focusTarget = (el: HTMLElement, scroll: "center" | "nearest" | "none") =>
+    focusElement(el, scroll, fromPhone || navEnabled, scrollBehavior);
   hasTvNavigationIntent = true;
   setKeysModality();
   const rawActive = document.activeElement;
@@ -1577,7 +1706,36 @@ function moveFocusInPage(dir: Dir, wrap: boolean, cacheGeometry = false): void {
     isVisible(rawActive)
       ? rawActive
       : null;
-  const root = movementRoot(active);
+  const scope = movementRoot(active);
+  const playerSelector = '[data-harbor-player]:not([data-docked="true"]):not([inert])';
+  const player = !fromPhone
+    ? null
+    : scope === document
+      ? document.querySelector<HTMLElement>(playerSelector)
+      : scope instanceof HTMLElement && scope.matches(playerSelector)
+        ? scope
+        : null;
+  const root = player && isVisible(player) ? player : scope;
+  if (
+    player &&
+    dir === "up" &&
+    !active?.closest(
+      "[data-player-autosync], [role=menu], [role=listbox], [data-radix-popper-content-wrapper]",
+    )
+  ) {
+    const action = player.querySelector<HTMLElement>(
+      "[data-player-autosync] [data-autosync-primary]:enabled",
+    );
+    if (
+      action &&
+      root.contains(action) &&
+      isVisible(action) &&
+      (!active || !player.contains(active) || getRect(action).cy < getRect(active).cy)
+    ) {
+      focusTarget(action, "none");
+      return;
+    }
+  }
   if (
     active?.dataset?.sceneHome &&
     root.contains(active) &&
@@ -1597,7 +1755,7 @@ function moveFocusInPage(dir: Dir, wrap: boolean, cacheGeometry = false): void {
       const target = findBest(active, previous, dir) ?? previous[previous.length - 1];
       if (target) {
         SFX.navigate(dir, getSoundType(target));
-        focusElement(target, "center");
+        focusTarget(target, "center");
         return;
       }
     }
@@ -1606,7 +1764,7 @@ function moveFocusInPage(dir: Dir, wrap: boolean, cacheGeometry = false): void {
     const target = adjacentControl(active, dir, root);
     if (target) {
       SFX.navigate(dir, getSoundType(target));
-      focusElement(target, dir === "up" || dir === "down" ? "center" : "none");
+      focusTarget(target, dir === "up" || dir === "down" ? "center" : "none");
       return;
     }
   }
@@ -1632,7 +1790,7 @@ function moveFocusInPage(dir: Dir, wrap: boolean, cacheGeometry = false): void {
       (!horizontalDir || isTargetInHorizontalDirection(active, primary, horizontalDir))
     ) {
       SFX.navigate(dir, getSoundType(primary));
-      focusElement(primary, "nearest");
+      focusTarget(primary, "nearest");
       return;
     }
   }
@@ -1644,7 +1802,7 @@ function moveFocusInPage(dir: Dir, wrap: boolean, cacheGeometry = false): void {
     if (adjacent) {
       const target = chosenOf(adjacent, active);
       SFX.navigate(dir, getSoundType(target));
-      focusElement(target, scroll);
+      focusTarget(target, scroll);
       return;
     }
   }
@@ -1653,7 +1811,7 @@ function moveFocusInPage(dir: Dir, wrap: boolean, cacheGeometry = false): void {
     const adjacent = adjacentRowCard(active, horizontalDir, root);
     if (adjacent) {
       SFX.navigate(horizontalDir, getSoundType(adjacent));
-      focusElement(adjacent, scroll);
+      focusTarget(adjacent, scroll);
       return;
     }
     if (rowIsLoading(active, horizontalDir)) return;
@@ -1678,7 +1836,7 @@ function moveFocusInPage(dir: Dir, wrap: boolean, cacheGeometry = false): void {
         : findClosestByY(active, [...menu, ...besideBox]);
       if (targetNav && isTargetInHorizontalDirection(active, targetNav, horizontalDir)) {
         SFX.navigate(horizontalDir, getSoundType(targetNav));
-        focusElement(targetNav, "none");
+        focusTarget(targetNav, "none");
         return;
       }
       // The row ended away from the sidebar (or this layout has none) — stay put.
@@ -1705,7 +1863,7 @@ function moveFocusInPage(dir: Dir, wrap: boolean, cacheGeometry = false): void {
       (targetContent && isTargetInHorizontalDirection(active, targetContent, horizontalDir))
     ) {
       SFX.navigate(horizontalDir, getSoundType(targetContent));
-      focusElement(targetContent, "center");
+      focusTarget(targetContent, "center");
       return;
     }
     // Spatial match failed — force exit to first content, hero, or chrome item.
@@ -1713,14 +1871,14 @@ function moveFocusInPage(dir: Dir, wrap: boolean, cacheGeometry = false): void {
     const firstHero = getInitialFocus(heroItems);
     if (firstHero) {
       SFX.navigate(horizontalDir, getSoundType(firstHero));
-      focusElement(firstHero, "center");
+      focusTarget(firstHero, "center");
       return;
     }
     const allContent = inZone("content");
     const firstContent = getInitialFocus(allContent);
     if (firstContent) {
       SFX.navigate(horizontalDir, getSoundType(firstContent));
-      focusElement(firstContent, "center");
+      focusTarget(firstContent, "center");
       return;
     }
     // No content or hero — stay in sidebar.
@@ -1735,7 +1893,7 @@ function moveFocusInPage(dir: Dir, wrap: boolean, cacheGeometry = false): void {
       const target = findClosestByX(active, topItems) ?? topItems[0];
       if (target) {
         SFX.navigate(dir, getSoundType(target));
-        focusElement(target, "none");
+        focusTarget(target, "none");
         return;
       }
     }
@@ -1748,16 +1906,22 @@ function moveFocusInPage(dir: Dir, wrap: boolean, cacheGeometry = false): void {
       const target = findClosestByX(active, heroItems) ?? getInitialFocus(heroItems);
       if (target) {
         SFX.navigate(dir, getSoundType(target));
-        focusElement(target, "center");
+        focusTarget(target, "center");
         return;
       }
     }
     const contentItems = inZone("content");
-    const nearest = findClosestByX(active, contentItems);
-    const target = nearest ? chosenOf(nearest, active) : getInitialFocus(contentItems);
+    const nearest = fromPhone
+      ? firstRowBelow(active, contentItems)
+      : findClosestByX(active, contentItems);
+    const target = nearest
+      ? chosenOf(nearest, active)
+      : fromPhone
+        ? null
+        : getInitialFocus(contentItems);
     if (target) {
       SFX.navigate(dir, getSoundType(target));
-      focusElement(target, "center");
+      focusTarget(target, "center");
       return;
     }
   }
@@ -1768,7 +1932,7 @@ function moveFocusInPage(dir: Dir, wrap: boolean, cacheGeometry = false): void {
     const nav = getNavFocusTarget();
     if (nav && isVisible(nav)) {
       SFX.navigate(dir, getSoundType(nav));
-      focusElement(nav, isInTopChrome(nav) ? "none" : "center");
+      focusTarget(nav, isInTopChrome(nav) ? "none" : "center");
     }
     return;
   }
@@ -1780,27 +1944,27 @@ function moveFocusInPage(dir: Dir, wrap: boolean, cacheGeometry = false): void {
     const near = left && layer ? nearestOnScreen(layer, left) : null;
     if (near) {
       SFX.navigate(dir, getSoundType(near));
-      focusElement(near, "nearest");
+      focusTarget(near, "nearest");
       return;
     }
     // Prefer page primary CTA over DOM-order (avoids sidebar collapse).
     if (zone === "content") {
       const marked = pagePrimary(root);
       if (marked) {
-        focusElement(marked, "center");
+        focusTarget(marked, "center");
         return;
       }
     }
     const first = getInitialFocus(all);
     if (first) {
       SFX.navigate(dir, getSoundType(first));
-      focusElement(first, "center");
+      focusTarget(first, "center");
       return;
     }
     const nav = getNavFocusTarget();
     if (nav && isVisible(nav)) {
       SFX.navigate(dir, getSoundType(nav));
-      focusElement(nav, isInTopChrome(nav) ? "none" : "center");
+      focusTarget(nav, isInTopChrome(nav) ? "none" : "center");
       return;
     }
     return;
@@ -1810,17 +1974,23 @@ function moveFocusInPage(dir: Dir, wrap: boolean, cacheGeometry = false): void {
     const inside = findBest(active, all, dir);
     if (inside) {
       SFX.navigate(dir, getSoundType(inside));
-      focusElement(inside, scroll);
+      focusTarget(inside, scroll);
       return;
     }
     const src = getRect(active);
     if (dir === "down") {
       const contentItems = inZone("content").filter((el) => getRect(el).cy > src.cy);
-      const nearest = findClosestByX(active, contentItems);
-      const target = nearest ? chosenOf(nearest, active) : getInitialFocus(contentItems);
+      const nearest = fromPhone
+        ? firstRowBelow(active, contentItems)
+        : findClosestByX(active, contentItems);
+      const target = nearest
+        ? chosenOf(nearest, active)
+        : fromPhone
+          ? null
+          : getInitialFocus(contentItems);
       if (target) {
         SFX.navigate(dir, getSoundType(target));
-        focusElement(target, "center");
+        focusTarget(target, "center");
         return;
       }
     }
@@ -1833,7 +2003,7 @@ function moveFocusInPage(dir: Dir, wrap: boolean, cacheGeometry = false): void {
         const target = findClosestByX(active, topItems) ?? topItems[0];
         if (target) {
           SFX.navigate(dir, getSoundType(target));
-          focusElement(target, "none");
+          focusTarget(target, "none");
           return;
         }
       }
@@ -1854,7 +2024,7 @@ function moveFocusInPage(dir: Dir, wrap: boolean, cacheGeometry = false): void {
       }
       if (next && next !== active) {
         SFX.navigate(dir, getSoundType(next));
-        focusElement(next, "none");
+        focusTarget(next, "none");
         return;
       }
     }
@@ -1879,7 +2049,7 @@ function moveFocusInPage(dir: Dir, wrap: boolean, cacheGeometry = false): void {
       lastStep = active.closest("[data-tv-way-back]") ? { from: active, to: best, dir } : null;
     }
     SFX.navigate(dir, getSoundType(best));
-    focusElement(best, scroll);
+    focusTarget(best, scroll);
     return;
   }
 
@@ -1894,7 +2064,7 @@ function moveFocusInPage(dir: Dir, wrap: boolean, cacheGeometry = false): void {
       const target = findClosestByX(active, heroItems) ?? getInitialFocus(heroItems);
       if (target) {
         SFX.navigate(dir, getSoundType(target));
-        focusElement(target, "center");
+        focusTarget(target, "center");
         return;
       }
     }
@@ -1904,7 +2074,7 @@ function moveFocusInPage(dir: Dir, wrap: boolean, cacheGeometry = false): void {
       findBest(active, topItems, "up") ?? findClosestByX(active, topItems) ?? topItems[0];
     if (target) {
       SFX.navigate(dir, getSoundType(target));
-      focusElement(target, "none");
+      focusTarget(target, "none");
       return;
     }
   }
@@ -1920,25 +2090,27 @@ function moveFocusInPage(dir: Dir, wrap: boolean, cacheGeometry = false): void {
       const target = findClosestByX(active, below) ?? below[0];
       if (target) {
         SFX.navigate(dir, getSoundType(target));
-        focusElement(target, "center");
+        focusTarget(target, "center");
         return;
       }
     }
     const scroller =
       root instanceof HTMLElement
         ? scrollerIn(root, active)
-        : (document.querySelector<HTMLElement>("main") ?? document.documentElement);
+        : (active.closest("main") ??
+          Array.from(document.querySelectorAll("main")).find(isVisible) ??
+          document.documentElement);
     if (scroller && scroller.scrollHeight > scroller.scrollTop + scroller.clientHeight + 40) {
       const room = src.top - scroller.getBoundingClientRect().top - TOP_BAR_PX;
       const top = waitsBelow(scroller, src.bottom) ? Math.min(340, room) : 340;
-      if (top > 0) scroller.scrollBy({ top, behavior: "smooth" });
+      if (top > 0) scroller.scrollBy({ top, behavior: scrollBehavior });
       return;
     }
   }
 
   if (floating) {
     SFX.navigate(dir, getSoundType(floating));
-    focusElement(floating, "none");
+    focusTarget(floating, "none");
     return;
   }
 
@@ -1952,7 +2124,7 @@ function moveFocusInPage(dir: Dir, wrap: boolean, cacheGeometry = false): void {
           : (ordered[idx - 1] ?? ordered[ordered.length - 1]);
       if (next) {
         SFX.navigate(dir, getSoundType(next));
-        focusElement(next, scroll);
+        focusTarget(next, scroll);
       }
     }
   }
@@ -2110,7 +2282,17 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
   // Focus styling needs input modality even when TV navigation is disabled.
   useEffect(() => {
     const onPointerDown = () => setPointerModality();
-    const onPointerMove = (e: PointerEvent) => notePointerMove(e.screenX, e.screenY);
+    const onPointerMove = (e: PointerEvent) => {
+      // Only the physical pointer has screen coordinates. A preview's synthetic
+      // (0, 0) would turn the next stationary WebView event into a mouse move.
+      if (!e.isTrusted && e.target instanceof Element && e.target.hasAttribute("data-remote-hover"))
+        return;
+      if (fromTrackpad && e.isTrusted) {
+        if (e.movementX || e.movementY) setPointerModality();
+        return;
+      }
+      notePointerMove(e.screenX, e.screenY);
+    };
     const onWheel = () => setPointerModality();
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Tab") setKeysModality();
@@ -2204,6 +2386,7 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
     remoteBackOwner = owner;
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (["Enter", " ", "Escape", "Tab"].includes(e.key)) resetNavRepeatTracking(false);
       if (e.defaultPrevented || isRelayedEscape(e)) return;
       if (e.altKey || e.ctrlKey || e.metaKey) return;
       // Settings is listening for a new shortcut, and any key may be the one.
@@ -2256,7 +2439,7 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
         active.removeAttribute("data-search-editing");
         activeSearchEditEl = null;
         clearSearchVisualFocus();
-        moveFocus(leaving, wrapRef.current);
+        moveFocus(leaving, wrapRef.current, false, e.repeat);
         return;
       }
 
@@ -2362,7 +2545,7 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
         if ((dir === "left" || dir === "right") && target?.matches(SIDEWAYS_FIELD_SELECTOR)) return;
         e.preventDefault();
         e.stopPropagation();
-        moveFocus(dir, wrapRef.current);
+        moveFocus(dir, wrapRef.current, false, e.repeat);
         return;
       }
 
@@ -2370,7 +2553,7 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
         if (!arrowsRef.current) return;
         e.preventDefault();
         e.stopPropagation();
-        moveFocus(dir, wrapRef.current);
+        moveFocus(dir, wrapRef.current, false, e.repeat);
         return;
       }
 
@@ -2390,7 +2573,7 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
         if (!arrowsRef.current) return;
         e.preventDefault();
         e.stopPropagation();
-        moveFocus(dir, wrapRef.current);
+        moveFocus(dir, wrapRef.current, false, e.repeat);
         return;
       }
 
@@ -2557,6 +2740,7 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
       document.querySelectorAll<HTMLElement>('[data-search-nav-mode="true"]').forEach((field) => {
         clearSearchNavMode(field);
       });
+      resetNavRepeatTracking(false);
     };
     // onBack/onBackToNav are mirrored into refs — omit them so unstable inline
     // callbacks (for example, in the player) do not rebind the capture listener.
@@ -2582,11 +2766,19 @@ const TV_NAV_KEY: Record<Dir | "back" | "prevTab" | "nextTab" | "options", strin
 export function dispatchTvNav(
   action: Dir | "select" | "back" | "home" | "prevTab" | "nextTab" | "options",
   repeat = false,
+  source: "phone" | "gamepad" = "gamepad",
 ): void {
   hasTvNavigationIntent = true;
-  window.dispatchEvent(new Event("harbor:user-activity"));
+  // Let the screensaver consume the wake gesture before navigating behind it.
+  const activity = new Event("harbor:user-activity", { cancelable: true });
+  window.dispatchEvent(activity);
+  if (activity.defaultPrevented) return;
+  // The phone follows the focus ring, independent of the gamepad cursor.
+  if (source === "phone") hoveredEl = null;
   const contextLayer = navigationSurfaces("context")[0];
-  if (contextLayer) {
+  // During playback a hidden Big Picture root can precede the active one.
+  const bigPicture = source === "phone" && Array.from(navigationSurfaces("root")).some(isVisible);
+  if (contextLayer || bigPicture) {
     hoveredEl = null;
     const active = document.activeElement;
     const sink = active instanceof HTMLElement ? active : window;
@@ -2600,6 +2792,10 @@ export function dispatchTvNav(
         repeat,
       });
       sink.dispatchEvent(event);
+      if (bigPicture && !contextLayer) {
+        sink.dispatchEvent(new KeyboardEvent("keyup", { key, code: key, bubbles: true }));
+        return;
+      }
       // Synthetic Enter has no native button activation. Give the owning layer
       // first refusal, then activate its still-focused command exactly once.
       if (
@@ -2617,15 +2813,18 @@ export function dispatchTvNav(
     return;
   }
   if (action === "home") {
+    resetNavRepeatTracking(false);
     const homeNav = document.querySelector('[data-harbor-nav="home"]');
     if (homeNav instanceof HTMLElement) homeNav.click();
     return;
   }
 
   if (action === "select") {
+    resetNavRepeatTracking(false);
     const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const target = hoveredEl ?? active;
 
+    if (source === "phone" && target && !isVisible(target)) return;
     if (target && isSearchLikeField(target)) {
       SFX.open();
       enterSearchEditMode(target);
@@ -2640,6 +2839,7 @@ export function dispatchTvNav(
   }
 
   if (action === "back") {
+    resetNavRepeatTracking(false);
     if (!remoteBackFns.onBack) {
       // Nobody navigates by keys here, as in the player with its TV navigation off. Back still
       // has to work, so it goes the way of the Back button on the screen.
@@ -2665,7 +2865,7 @@ export function dispatchTvNav(
 
   if (action === "up" || action === "down" || action === "left" || action === "right") {
     suppressFocusScroll = fromHover;
-    moveFocus(action, remoteBackFns.wrap ?? true);
+    moveFocus(action, remoteBackFns.wrap ?? source !== "phone", source === "phone", repeat);
     suppressFocusScroll = false;
     return;
   }

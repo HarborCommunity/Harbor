@@ -3,6 +3,7 @@ import { playsInHarbor } from "@/lib/player/docked-navigation";
 import { useSettings } from "@/lib/settings";
 import { getThemeById } from "@/lib/theme";
 import { themeCodeForPhone } from "@/lib/theme-phone";
+import { installHoverStyles } from "@/lib/remote/hover-styles";
 import { useView } from "@/lib/view";
 import { scanTheme } from "@/lib/theme-scan";
 import { subscribeCustomThemes, type CustomTheme } from "@/lib/custom-themes";
@@ -78,7 +79,7 @@ export function CustomCodeMount({ phone = false }: { phone?: boolean }) {
       el.id = STYLE_ID;
       document.head.appendChild(el);
     }
-    el.textContent = settings.customCss ?? "";
+    installHoverStyles(el, settings.customCss ?? "");
     return () => {
       if (el && !settings.customCss) el.textContent = "";
     };
@@ -92,7 +93,7 @@ export function CustomCodeMount({ phone = false }: { phone?: boolean }) {
       el.id = THEME_STYLE_ID;
       document.head.appendChild(el);
     }
-    el.textContent = themeExt?.css ?? "";
+    installHoverStyles(el, themeExt?.css ?? "");
   }, [themeExt?.css]);
 
   useEffect(() => {

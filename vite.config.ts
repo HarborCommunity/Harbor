@@ -6,6 +6,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { olderBrowserStyles } from "./scripts/older-browser-styles.mjs";
 import { leanEnglish } from "./scripts/lean-english.mjs";
 import { sharedKeyframes } from "./scripts/shared-keyframes.mjs";
+import { remoteHoverStyles } from "./scripts/remote-hover.mjs";
 import { packAwards } from "./scripts/webos-awards.mjs";
 import pkg from "./package.json" with { type: "json" };
 
@@ -62,6 +63,7 @@ export default defineConfig(({ mode }) => {
   return {
     ...(webTv ? { base: "./" } : {}),
     staged: { "*": "vp check --fix" },
+    css: { postcss: { plugins: [remoteHoverStyles] } },
     plugins: [
       react(),
       sharedKeyframes(),

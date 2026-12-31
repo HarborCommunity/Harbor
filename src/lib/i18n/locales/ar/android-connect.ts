@@ -1,4 +1,5 @@
 const androidConnect: Record<string, string> = {
+  "remote.touchpadGestures": "اسحب بإصبعين لأعلى أو لأسفل للتمرير، أو إلى اليمين للرجوع.",
   "tvSetup.encrypted": "الاتصال مشفّر. يحتاج هاتفك إلى الإنترنت.",
   "tvSetup.enter": "أدخل الرمز الظاهر على التلفزيون",
   "tvSetup.offline": "تعذّر الاتصال بـ Harbor. ستتم إعادة المحاولة تلقائيًا.",

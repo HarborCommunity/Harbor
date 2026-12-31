@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   mangaRemoteUiUrl,
   parseClientMessage,
+  remotePairingUrl,
   remoteUiUrl,
   remoteWsUrl,
 } from "../src/lib/remote/protocol.ts";
@@ -21,6 +22,17 @@ test("phone remote URLs carry the pairing key", () => {
   assert.equal(remoteUiUrl("192.168.1.5", KEY), `http://192.168.1.5:11471/remote?k=${KEY}`);
   assert.equal(mangaRemoteUiUrl("192.168.1.5", KEY), `http://192.168.1.5:11471/reader?k=${KEY}`);
   assert.equal(remoteWsUrl("10.0.0.2", 11471, KEY), `ws://10.0.0.2:11471/api/remote?k=${KEY}`);
+});
+
+test("phone pairing QR keeps the key out of the page request and authenticates the socket", () => {
+  const url = new URL(remotePairingUrl("192.168.1.5", KEY));
+  assert.equal(url.pathname, "/remote");
+  assert.equal(url.search, "");
+  const key = readRemoteKey(url.search, url.hash);
+  assert.equal(key, KEY);
+  assert.equal(readRemoteKey(""), KEY);
+  assert.equal(remoteWsUrl(url.hostname, 11471, key), `ws://192.168.1.5:11471/api/remote?k=${KEY}`);
+  localStorage.removeItem(REMOTE_KEY_STORAGE);
 });
 
 test("URLs without a key stay bare", () => {

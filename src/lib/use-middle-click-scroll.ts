@@ -1,14 +1,5 @@
 import { useEffect } from "react";
-
-function nearestScrollable(node: EventTarget | null): HTMLElement | null {
-  let el = node instanceof HTMLElement ? node : null;
-  while (el) {
-    const oy = getComputedStyle(el).overflowY;
-    if ((oy === "auto" || oy === "scroll") && el.scrollHeight > el.clientHeight + 4) return el;
-    el = el.parentElement;
-  }
-  return null;
-}
+import { nearestScrollable } from "./nearest-scrollable";
 
 export function useMiddleClickScroll() {
   useEffect(() => {

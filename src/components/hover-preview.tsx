@@ -422,6 +422,7 @@ export function HoverPreview() {
       >
         <div
           ref={panelRef}
+          data-preview-panel
           role="presentation"
           aria-hidden
           onPointerEnter={hoverPreviewPanelEnter}

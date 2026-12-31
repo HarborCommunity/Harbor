@@ -7,7 +7,7 @@ import { Section } from "../shared";
 import { SButton } from "../ui";
 import { DeviceArt, type DeviceKind } from "./device-art";
 
-function Qr({ url }: { url: string }) {
+export function Qr({ url }: { url: string }) {
   const qr = useMemo(() => buildHandoffQr(url), [url]);
   if (!qr) return null;
   return (

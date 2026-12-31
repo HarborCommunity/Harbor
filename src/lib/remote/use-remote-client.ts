@@ -64,6 +64,17 @@ export function useRemoteClient(initialHost?: string, pairingKey?: string) {
   const send = useCallback((msg: RemoteClientMessage) => {
     const ws = wsRef.current;
     if (!ws || ws.readyState !== WebSocket.OPEN) return false;
+    // Drop redundant hold repeats while the socket still has queued bytes so
+    // Wi-Fi hiccups cannot deliver a sudden burst of stale steps.
+    if (
+      msg.t === "cmd" &&
+      msg.command.action === "nav" &&
+      msg.command.repeat &&
+      typeof ws.bufferedAmount === "number" &&
+      ws.bufferedAmount > 0
+    ) {
+      return false;
+    }
     try {
       ws.send(JSON.stringify(msg));
       return true;

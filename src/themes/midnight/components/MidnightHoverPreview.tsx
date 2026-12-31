@@ -396,7 +396,9 @@ export function MidnightHoverPreview() {
   // and the fresh element is still the same card.
   const metaIdRef = useRef<string | null>(null);
   // Where the pointer last rested, so a delayed open can be checked against where it really is.
-  const pointerRef = useRef<{ x: number; y: number } | null>(null);
+  // The phone sends motion only to previews. Its live hover path is authoritative
+  // even after it moves to blank space or disconnects without another move.
+  const pointerRef = useRef<{ x: number; y: number } | "trackpad" | null>(null);
   const dwellTimer = useRef<number | null>(null);
   const closeTimer = useRef<number | null>(null);
   const exitTimer = useRef<number | null>(null);
@@ -478,9 +480,10 @@ export function MidnightHoverPreview() {
     const anchor = anchorRef.current;
     // Without a recorded position only the hover chain can answer - and the pointer can be resting
     // on the frame rather than on the tile it grew out of.
-    if (!at) {
-      if (anchor?.matches(":hover")) return true;
-      return panelRef.current?.matches(":hover") ?? false;
+    if (!at || at === "trackpad") {
+      const selector = at === "trackpad" ? "[data-remote-hover]" : ":hover,[data-remote-hover]";
+      if (anchor?.matches(selector)) return true;
+      return panelRef.current?.matches(selector) ?? false;
     }
     const under = document.elementFromPoint(at.x, at.y);
     if (!under) return false;
@@ -561,7 +564,8 @@ export function MidnightHoverPreview() {
     // chain is the only witness there is.
     const restsOn = (anchor: HTMLElement): boolean => {
       const at = pointerRef.current;
-      if (!at) return anchor.matches(":hover");
+      if (at === "trackpad") return anchor.hasAttribute("data-remote-hover");
+      if (!at) return anchor.matches(":hover,[data-remote-hover]");
       const el = document.elementFromPoint(at.x, at.y);
       return (el?.closest<HTMLElement>("[data-preview-anchor]") ?? null) === anchor;
     };
@@ -585,6 +589,8 @@ export function MidnightHoverPreview() {
     const onOver = (e: PointerEvent) => {
       if (e.pointerType === "touch" || e.buttons !== 0) return;
       const target = e.target as HTMLElement | null;
+      if (!e.isTrusted && target?.hasAttribute("data-remote-hover"))
+        pointerRef.current = "trackpad";
       const anchor = target?.closest<HTMLElement>("[data-preview-anchor]");
       if (!anchor) return;
       if (anchor === suppressedRef.current) return;
@@ -635,11 +641,18 @@ export function MidnightHoverPreview() {
       closeTimer.current = window.setTimeout(closeIfPointerLeft, CLOSE_MS);
     };
 
-    const onFocusIn = (e: FocusEvent) => {
-      const btn = (e.target as HTMLElement | null)?.closest?.("button");
+    const previewFocusedCard = () => {
+      if (document.documentElement.getAttribute("data-nav-repeating") === "true") return;
+      const btn = document.activeElement?.closest("button");
       if (!btn || !btn.matches(":focus-visible")) return;
       const anchor = btn.querySelector<HTMLElement>("[data-preview-anchor]") ?? btn;
       openFor(anchor);
+    };
+
+    const onNavRepeat = () => {
+      clearTimers();
+      pendingRef.current = null;
+      if (anchorRef.current) closeNow();
     };
 
     const onKey = (e: KeyboardEvent) => {
@@ -675,9 +688,12 @@ export function MidnightHoverPreview() {
     // its pointerover — a tile remounted by the row's lazy window, a hover chain rebuilt during
     // a scroll — arms the same dwell the over event would have armed.
     const onMove = (e: PointerEvent) => {
-      pointerRef.current = { x: e.clientX, y: e.clientY };
       const target = e.target as HTMLElement | null;
       if (!target) return;
+      pointerRef.current =
+        !e.isTrusted && target.hasAttribute("data-remote-hover")
+          ? "trackpad"
+          : { x: e.clientX, y: e.clientY };
       if (!anchorRef.current) {
         if (e.pointerType === "touch" || e.buttons !== 0) return;
         const anchor = target.closest<HTMLElement>("[data-preview-anchor]");
@@ -724,7 +740,7 @@ export function MidnightHoverPreview() {
     // gone anywhere, so the position stays.
     const onPointerLeave = (event: Event) => {
       const to = (event as PointerEvent).relatedTarget as Node | null;
-      if (to) return;
+      if (to || pointerRef.current === "trackpad") return;
       pointerRef.current = null;
     };
 
@@ -732,7 +748,9 @@ export function MidnightHoverPreview() {
     document.addEventListener("pointerleave", onPointerLeave, true);
     document.addEventListener("pointerout", onOut, true);
     document.addEventListener("pointermove", onMove, { capture: true, passive: true });
-    document.addEventListener("focusin", onFocusIn);
+    document.addEventListener("focusin", previewFocusedCard);
+    window.addEventListener("harbor:nav-repeat", onNavRepeat);
+    window.addEventListener("harbor:nav-repeat-end", previewFocusedCard);
     // Capture on window: other layers may swallow Escape during the bubble phase.
     window.addEventListener("keydown", onKey, true);
     document.addEventListener("click", onClick, true);
@@ -743,7 +761,9 @@ export function MidnightHoverPreview() {
       document.removeEventListener("pointerleave", onPointerLeave, true);
       document.removeEventListener("pointerout", onOut, true);
       document.removeEventListener("pointermove", onMove, true);
-      document.removeEventListener("focusin", onFocusIn);
+      document.removeEventListener("focusin", previewFocusedCard);
+      window.removeEventListener("harbor:nav-repeat", onNavRepeat);
+      window.removeEventListener("harbor:nav-repeat-end", previewFocusedCard);
       window.removeEventListener("keydown", onKey, true);
       document.removeEventListener("click", onClick, true);
       window.removeEventListener("scroll", onScroll, true);
@@ -905,6 +925,7 @@ export function MidnightHoverPreview() {
       aria-modal="false"
       aria-label={name}
       data-midnight-preview="true"
+      data-preview-panel
       data-midnight-preview-shape={shape}
       data-midnight-preview-art-side={placement?.artSide}
       // The front card is the wide card's look over the row; the shapes differ in where they

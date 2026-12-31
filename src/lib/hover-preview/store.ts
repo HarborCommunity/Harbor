@@ -1,6 +1,6 @@
 import type { Meta } from "../cinemeta";
 import { isTvBuild } from "../platform";
-import { isPageMoving } from "../scroll-activity";
+import { isPageMoving, runAfterScroll } from "../scroll-activity";
 import { createDismissListeners } from "./dismiss-listeners";
 import { assemblePreviewData, type PreviewArt, type PreviewAssembly } from "./preview-data";
 import {
@@ -286,6 +286,12 @@ function keysInUse(): boolean {
   return document.documentElement.getAttribute("data-input-modality") === "keys";
 }
 
+const focusedCards = new WeakMap<HTMLElement, Meta>();
+
+function navRepeating(): boolean {
+  return document.documentElement.getAttribute("data-nav-repeating") === "true";
+}
+
 /** The WebGL rows give a place on their surface, on which no pointer can rest. */
 const isElement = (el: PreviewAnchor): el is HTMLElement => "matches" in el;
 
@@ -298,6 +304,18 @@ if (typeof window !== "undefined") {
       resting = card;
     } else if (card && isElement(card.el) && card.el.matches(":hover"))
       hoverPreviewEnter(card.meta, card.el);
+  });
+  window.addEventListener("harbor:nav-repeat-end", () => {
+    const card = document.activeElement;
+    if (!(card instanceof HTMLElement)) return;
+    runAfterScroll(() => {
+      if (document.activeElement !== card || navRepeating()) return;
+      const meta = focusedCards.get(card);
+      if (meta) hoverPreviewFocus(meta, card);
+    });
+  });
+  window.addEventListener("harbor:nav-repeat", () => {
+    cancelEverything();
   });
 }
 
@@ -365,12 +383,14 @@ export function hoverPreviewLeave(el: PreviewAnchor): void {
 }
 
 export function hoverPreviewFocus(meta: Meta, cardEl: HTMLElement): void {
-  if (!cardEl.matches(":focus-visible")) return;
+  focusedCards.set(cardEl, meta);
+  if (navRepeating() || !cardEl.matches(":focus-visible")) return;
   const anchor = cardEl.querySelector<HTMLElement>("[data-preview-anchor]") ?? cardEl;
   beginDwell(meta, anchor, 0);
 }
 
 export function hoverPreviewBlur(cardEl: HTMLElement): void {
+  focusedCards.delete(cardEl);
   const anchor = cardEl.querySelector<HTMLElement>("[data-preview-anchor]") ?? cardEl;
   hoverPreviewLeave(anchor);
 }

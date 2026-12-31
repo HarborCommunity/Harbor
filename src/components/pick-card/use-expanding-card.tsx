@@ -132,8 +132,16 @@ export function useExpandingCard({
       focusIntentRef.current = false;
       return;
     }
+    if (
+      typeof document !== "undefined" &&
+      document.documentElement.getAttribute("data-nav-repeating") === "true"
+    ) {
+      focusIntentRef.current = false;
+      row?.collapse();
+      return;
+    }
     armFocus();
-  }, [armFocus]);
+  }, [armFocus, row]);
   const onBlur = useCallback(() => {
     focusIntentRef.current = false;
     row?.collapse();
@@ -155,6 +163,31 @@ export function useExpandingCard({
     if (artwork || !enabled || !focusIntentRef.current) return;
     void loadArtwork("high");
   }, [artwork, enabled, loadArtwork]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const onRepeat = () => {
+      if (!focusIntentRef.current && !row?.expanded) return;
+      focusIntentRef.current = false;
+      row?.collapse();
+    };
+    const onRepeatEnd = () => {
+      const card = cardRef.current;
+      if (
+        !card ||
+        document.activeElement !== card ||
+        document.documentElement.getAttribute("data-input-modality") === "pointer"
+      )
+        return;
+      armFocus();
+    };
+    window.addEventListener("harbor:nav-repeat", onRepeat);
+    window.addEventListener("harbor:nav-repeat-end", onRepeatEnd);
+    return () => {
+      window.removeEventListener("harbor:nav-repeat", onRepeat);
+      window.removeEventListener("harbor:nav-repeat-end", onRepeatEnd);
+    };
+  }, [armFocus, cardRef, enabled, row]);
 
   useEffect(() => {
     if (enabled) return;

@@ -160,6 +160,7 @@ export function AutosyncPopover({ handle }: { handle: AutoSyncHandle }) {
   return (
     <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex justify-center px-6 pt-[68px]">
       <div
+        data-player-autosync
         className="pointer-events-auto relative flex flex-col items-center"
         onPointerEnter={() => setHeld(true)}
         onPointerLeave={() => setHeld(false)}
@@ -521,6 +522,7 @@ function PrimaryBtn({
 }) {
   return (
     <button
+      data-autosync-primary
       type="button"
       onClick={onClick}
       disabled={busy}

@@ -1,4 +1,6 @@
 const androidConnect: Record<string, string> = {
+  "remote.touchpadGestures":
+    "À deux doigts, balayez vers le haut ou le bas pour défiler, ou vers la droite pour revenir.",
   "tvSetup.encrypted": "La connexion est chiffrée. Votre téléphone doit avoir accès à Internet.",
   "tvSetup.enter": "Saisissez le code affiché sur le téléviseur",
   "tvSetup.offline": "Harbor est inaccessible. Nouvelle tentative…",

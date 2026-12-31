@@ -72,7 +72,7 @@ export default function PairedRemote({ link, close }: { link: DeviceLink; close:
       void link.request("remote", cmd).then(
         () => {
           onResult?.(true);
-          refresh.current();
+          if (cmd.action !== "pointer" || cmd.phase === "tap") refresh.current();
         },
         () => {
           onResult?.(false);

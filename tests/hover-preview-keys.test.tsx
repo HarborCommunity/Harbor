@@ -22,6 +22,7 @@ Object.assign(globalThis, {
   HTMLTextAreaElement: window.HTMLTextAreaElement,
   Node: window.Node,
   Event: window.Event,
+  MouseEvent: window.MouseEvent,
   MutationObserver: window.MutationObserver,
   getComputedStyle: window.getComputedStyle.bind(window),
   requestAnimationFrame: window.requestAnimationFrame.bind(window),
@@ -145,6 +146,50 @@ test("nothing opens when the pointer moves after the page changed under it", () 
   movePointer();
   rest();
   assert.equal(shown(), null);
+});
+
+test("the first trackpad motion after D-pad opens a preview and releases it without taking focus", async () => {
+  const { handleRemotePointer, hideRemotePointer } =
+    await import("../src/lib/remote/host-pointer.ts");
+  const anchor = card("a");
+  const hit = document.elementFromPoint;
+  document.elementFromPoint = () => anchor;
+  anchor.setAttribute("data-preview-anchor", "");
+  const onEnter = () => store.hoverPreviewEnter(film("a"), anchor);
+  const onLeave = () => store.hoverPreviewLeave(anchor);
+  anchor.addEventListener("pointerenter", onEnter);
+  anchor.addEventListener("pointerleave", onLeave);
+  try {
+    moveFocus("right");
+    card("b").focus();
+    handleRemotePointer({ action: "pointer", phase: "move", dx: 8, dy: 2 }, 7);
+    await new Promise((resolve) => window.requestAnimationFrame(resolve));
+    assert.ok(anchor.hasAttribute("data-remote-hover"));
+    // The first WebView repair event after the synthetic move reports the parked mouse.
+    document.body.dispatchEvent(
+      new window.MouseEvent("pointermove", {
+        bubbles: true,
+        screenX: 500,
+        screenY: 300,
+      }),
+    );
+    assert.equal(document.activeElement, card("b"));
+    assert.ok(anchor.hasAttribute("data-remote-hover"));
+    assert.equal(shown(), null);
+    rest();
+    assert.equal(shown(), "a");
+    assert.equal(document.activeElement, card("b"));
+    hideRemotePointer(7);
+    rest();
+    assert.equal(shown(), null);
+    assert.equal(document.activeElement, card("b"));
+  } finally {
+    hideRemotePointer();
+    anchor.removeEventListener("pointerenter", onEnter);
+    anchor.removeEventListener("pointerleave", onLeave);
+    anchor.removeAttribute("data-preview-anchor");
+    document.elementFromPoint = hit;
+  }
 });
 
 test("a card reached with the keys still opens its big card", () => {

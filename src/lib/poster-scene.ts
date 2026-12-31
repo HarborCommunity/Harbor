@@ -49,7 +49,7 @@ function collect(
         !image.complete ||
         image.naturalWidth < 2 ||
         denied.get(image) === image.src ||
-        box.matches(":hover,:focus-within") ||
+        box.matches(":hover,[data-remote-hover],:focus-within") ||
         box.querySelectorAll(":scope > img").length !== 1
       )
         continue;
