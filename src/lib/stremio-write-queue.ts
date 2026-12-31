@@ -1,5 +1,6 @@
 import {
   libraryGetOneStrict,
+  TitleIsMissing,
   libraryPut,
   resolvedEpisodeCoords,
   StremioRefusal,
@@ -319,7 +320,7 @@ export async function flushTitle(authKey: string, id: string, isNow = false): Pr
 
 /**
  * Sends what waits of one title before a newer change of it, which would make it too old. False when
- * the account is silent. What it refuses does not wait for ever in the way of the newer change.
+ * the account is silent, or lacks the title at the moment. What it refuses does not wait for ever in the way of the newer change.
  */
 export async function sendOlder(authKey: string, id: string): Promise<boolean> {
   load();
@@ -329,18 +330,22 @@ export async function sendOlder(authKey: string, id: string): Promise<boolean> {
   // What is noted meanwhile is older too.
   for (let next = queue.get(key); isAnswered && next && next !== sent; next = queue.get(key)) {
     sent = next;
-    isAnswered = await send(key, next).catch(() => true);
+    isAnswered = await send(key, next).catch((error) => !(error instanceof TitleIsMissing));
   }
   persist();
   return isAnswered;
 }
 
-/** Resolves false when the account does not answer, and fails when it says no to the change. */
+/** Resolves false when the account does not answer, and fails when it says no or lacks a title it had. */
 async function send(key: string, pending: Pending, isNow = false): Promise<boolean> {
   // It was sent while this waited for its turn, or there is more to send by now.
   if (queue.get(key) !== pending) return true;
   const { authKey } = pending;
-  const remote = await libraryGetOneStrict(authKey, idOf(pending)!).catch(() => undefined);
+  const remote = await libraryGetOneStrict(authKey, idOf(pending)!).catch((error) => {
+    // The account does answer: only this title waits, and none of the others behind it.
+    if (error instanceof TitleIsMissing) throw error;
+    return undefined;
+  });
   if (remote === undefined) return false;
   // Nothing is written to Stremio while Nuvio is in use, so it waits on.
   if (queue.get(key) !== pending || isNuvioProviderActive()) return true;

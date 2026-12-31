@@ -4,6 +4,7 @@ import {
   ANIME_CLOUD_ID,
   invalidateLibraryCache,
   libraryGetOneStrict,
+  TitleIsMissing,
   libraryPut,
 } from "@/lib/stremio";
 import { withItemLock } from "@/lib/stremio-item-lock";
@@ -35,7 +36,10 @@ export async function clearStremioTitleHistory(request: {
   };
   await withItemLock(id, async () => {
     validateAccount();
-    const item = await libraryGetOneStrict(authKey, id);
+    const item = await libraryGetOneStrict(authKey, id).catch((error) => {
+      if (error instanceof TitleIsMissing) return null;
+      throw error;
+    });
     validateAccount();
     if (!item) throw new Error("This title is no longer in Stremio history.");
     if (!item.state) throw new Error("This title has no Stremio watch history to clear.");
