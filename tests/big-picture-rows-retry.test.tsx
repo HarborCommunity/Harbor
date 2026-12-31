@@ -120,6 +120,7 @@ const home = (
     addons?: ReturnType<typeof flaky>;
     lastTime?: unknown;
     house?: ReturnType<typeof household>;
+    everyRow?: boolean;
   },
   look: (visit: Visits["visit"], saved: unknown[], page: Visits) => Promise<void>,
 ) => {
@@ -130,10 +131,13 @@ const home = (
       buildTmdbRows: tmdb.fetch,
       buildTmdbSpecs: () => [],
       buildCinemetaRows: async () => more.cinemeta ?? none,
-      isStreamingServiceRow: () => false,
+      isStreamingServiceRow: (name: string) => name === "netflix",
       mergeRows: (base: unknown[], addons: unknown[]) => [...base, ...addons],
     },
-    "@/views/anime": { isAnimeRow: () => false },
+    "@/lib/settings": {
+      useSettings: () => ({ settings: { ...settings, homeShowAllAddonRows: more.everyRow } }),
+    },
+    "@/views/anime": { isAnimeRow: (row: { key: string }) => row.key === "anime" },
     "@/lib/addons": {
       // As the real one it never rejects: it says how many did not answer.
       loadAddonRows: async (_: unknown, opts: { onFailed?: (failed: number) => void }) => {
@@ -246,6 +250,19 @@ test("the rows of the add-ons come back too, and are not lost to a later failure
     assert.equal(await visit(), "a x y");
     assert.equal(addons.asked.length, 3);
   });
+});
+
+test("Show every addon row brings the ones that have a page of their own, too", async (t) => {
+  const own = [row("x"), row("anime"), row("netflix")];
+  for (const [everyRow, rows] of [
+    [false, "a x"],
+    [true, "a x anime netflix"],
+  ] as const)
+    await t.test(rows, (t) =>
+      home(t, flaky(built(["a"])), { addons: flaky(own), everyRow }, async (visit) => {
+        assert.equal(await visit(), rows);
+      }),
+    );
 });
 
 test("a Home that is left before its add-ons have answered gets their rows next time", (t) => {

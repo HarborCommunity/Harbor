@@ -484,7 +484,9 @@ const HomeContent = memo(function HomeContent({
                 });
         const usable = isClassic
           ? classicFiltered
-          : addons.filter((a) => !isAnimeRow(a) && !isStreamingServiceRow(a.name));
+          : settings.homeShowAllAddonRows
+            ? addons
+            : addons.filter((a) => !isAnimeRow(a) && !isStreamingServiceRow(a.name));
         if (!unanswered) finishedAddons = usable;
         return mergeRows(own, usable, { dedup: dedupRows });
       };

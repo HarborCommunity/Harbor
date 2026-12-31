@@ -232,9 +232,10 @@ export function useBpCatalog(): BpCatalog {
         else partial.add(request);
         // Nor is it given up for one that lacks some of its add-ons.
         if (!complete && held?.home.who === who && !held.outdated) return;
-        const usable = classic
-          ? (addons ?? [])
-          : (addons ?? []).filter((a) => !isAnimeRow(a) && !isStreamingServiceRow(a.name));
+        const usable =
+          classic || settings.homeShowAllAddonRows
+            ? (addons ?? [])
+            : (addons ?? []).filter((a) => !isAnimeRow(a) && !isStreamingServiceRow(a.name));
         // The snapshot may have arrived while the add-ons were loading. Keep it off the live cache.
         if (!own.length && snapshot) {
           const rows = mergeRows(snapshot.rows, usable, { dedup });

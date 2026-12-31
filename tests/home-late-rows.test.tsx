@@ -31,7 +31,13 @@ async function home(
     settings = {},
     addons = ADDONS,
     hold = null,
-  }: { settings?: object; addons?: string[]; hold?: (() => Promise<void>) | null } = {},
+    films: has = (list) => list,
+  }: {
+    settings?: object;
+    addons?: string[];
+    hold?: (() => Promise<void>) | null;
+    films?: (list: string) => string;
+  } = {},
 ) {
   const family = { asleep, asked: [] as string[], hold, empty: "" };
   // Rows are kept by their address: nobody gets those of the test before.
@@ -50,7 +56,7 @@ async function home(
       family.asked.push(list);
       await family.hold?.();
       if (family.empty === list) return Response.json({ metas: [] });
-      return family.asleep(list) ? new Response("", { status: 503 }) : films(list);
+      return family.asleep(list) ? new Response("", { status: 503 }) : films(has(list));
     }) as typeof fetch;
   });
   t.after(view.unmount);
@@ -311,4 +317,29 @@ test("a Home that was closed asks for nothing more", async (t) => {
   page.asked.length = 0;
   await later(120);
   assert.deepEqual(page.asked, []);
+});
+
+test("Show every addon row brings the ones that have a page of their own, too", async (t) => {
+  // Rows of anime and of streaming services stand on the Anime page and under the services.
+  const addons = ["one", "anime", "netflix"];
+  const everybody = await home(t, () => false, { addons });
+  assert.deepEqual(everybody.rows(), ["Horror", "Romance", "Adventure", "Row one"]);
+  await everybody.unmount();
+  const page = await home(t, () => false, { addons, settings: { homeShowAllAddonRows: true } });
+  assert.deepEqual(page.rows(), [
+    "Horror",
+    "Romance",
+    "Adventure",
+    "Row one",
+    "Row anime",
+    "Row netflix",
+  ]);
+});
+
+test("nor does it leave one out because its films stand in a row above", async (t) => {
+  const addons = ["one", "anime", "anime2"];
+  const settings = { homeShowAllAddonRows: true };
+  const twin = (list: string) => list.replace("anime2", "anime");
+  const page = await home(t, () => false, { addons, settings, films: twin });
+  assert.deepEqual(page.rows().slice(-3), ["Row one", "Row anime", "Row anime2"]);
 });
