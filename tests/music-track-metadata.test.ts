@@ -3,7 +3,7 @@ import * as metadata from "../src/lib/music/track-metadata";
 import * as gate from "../src/lib/music/presence-gate";
 import * as links from "../src/lib/music/deep-link";
 import { DEFAULT_PLAYLIST_FILTERS, filterPlaylist } from "../src/lib/music/playlist-filters";
-import { rankMusicItems } from "../src/lib/music/search-ranking";
+import { musicSearchTop, rankMusicItems } from "../src/lib/music/search-ranking";
 import "./_localstorage-stub.ts";
 import {
   playbackCredit,
@@ -203,6 +203,14 @@ test("playlist search and result ranking match edited metadata and return provid
     const results = rankMusicItems({ tracks, artists: [], albums: [], playlists: [] }, "New title");
     assert.equal(results[0].item.id, song.id);
     assert.equal(results[0].relevance, 1);
+    const competing = {
+      tracks,
+      artists: [],
+      albums: [],
+      playlists: [{ id: "list", name: edit.title, artwork: [] }],
+    };
+    assert.equal(rankMusicItems(competing, edit.title)[0].item.id, song.id);
+    assert.equal(musicSearchTop(competing, edit.title)?.id, song.id);
     assert.equal(song.title, "Gardenia - Malice Mizer");
   } finally {
     await saveTrackMetadata(song, null);

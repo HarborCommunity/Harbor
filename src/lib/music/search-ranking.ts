@@ -133,8 +133,12 @@ function popularityOf(corpus: Corpus, item: MusicCatalogItem): number {
   return 0.4 * (item.artwork ? 1 : 0);
 }
 
+function displayItem(item: MusicCatalogItem) {
+  return item.kind === "track" ? effectiveTrack(item) : item;
+}
+
 /** A track or album answers to its own title and to the title said together with the artist. */
-function namesOf(item: MusicCatalogItem): string[] {
+function namesOf(source: MusicCatalogItem, item = displayItem(source)): string[] {
   if (item.kind === "track" || item.kind === "album")
     return [item.title, `${item.title} ${item.artist}`];
   return [item.name];
@@ -169,11 +173,11 @@ export type MusicRankedItem = {
 export function rankMusicItems(results: MusicSearchResults, query: string): MusicRankedItem[] {
   const corpus = buildCorpus(results);
   const scored = candidatesOf(results).map((item, index) => {
-    const display = item.kind === "track" ? effectiveTrack(item) : item;
+    const display = displayItem(item);
     const popularity = popularityOf(corpus, display);
     const sourceRank = sourceRankOf(item);
     let best = { score: 0, relevance: 0 };
-    for (const name of namesOf(display)) {
+    for (const name of namesOf(item, display)) {
       const parts = scoreCandidateParts({ query, name, popularity, kind: item.kind, sourceRank });
       if (parts.total > best.score) best = { score: parts.total, relevance: parts.name };
     }
