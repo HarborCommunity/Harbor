@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { emitListToast } from "@/components/lists/list-toast";
 import { useT } from "@/lib/i18n";
+import { filmComesFirst } from "@/lib/player/docked-navigation";
 import { dismissCopyOffer, shouldOfferCopy } from "@/lib/settings-sync/copy-platform";
 import { syncPlatform } from "@/lib/settings-sync/platform";
 import { PLATFORM_NAMES, useSyncTools } from "@/lib/settings-sync/use-sync-tools";
+import { useView } from "@/lib/view";
 import { ModalButton, SettingsModal } from "@/views/settings/kit";
 import { ROW_DESC } from "@/views/settings/shared";
 
@@ -11,6 +13,7 @@ import { ROW_DESC } from "@/views/settings/shared";
 export function SyncCopyOffer() {
   const t = useT();
   const sync = useSyncTools();
+  const waits = filmComesFirst(useView());
   const [open, setOpen] = useState(false);
   const settled = sync.enabled && sync.status.phase === "idle" && sync.status.queued === 0;
   useEffect(() => {
@@ -22,7 +25,7 @@ export function SyncCopyOffer() {
   };
   return (
     <SettingsModal
-      open={open}
+      open={open && !waits}
       onClose={close}
       title={t("Copy settings to this device?")}
       actions={

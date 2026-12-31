@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
 import { useAnnouncement } from "@/lib/announcements";
+import { filmComesFirst } from "@/lib/player/docked-navigation";
+import { useView } from "@/lib/view";
 import { AnnouncementModal } from "./announcement-hero/announcement-modal";
 
 export function AnnouncementGlobal() {
   const { announcement, dismiss } = useAnnouncement("global");
+  const waits = filmComesFirst(useView());
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -12,6 +15,6 @@ export function AnnouncementGlobal() {
     return () => window.clearTimeout(t);
   }, [announcement]);
 
-  if (!announcement || !ready) return null;
+  if (!announcement || !ready || waits) return null;
   return <AnnouncementModal announcement={announcement} onClose={dismiss} />;
 }

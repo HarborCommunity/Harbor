@@ -10,6 +10,8 @@ import {
 } from "@/lib/updater/use-update";
 import { inAppUpdatesSupported, useInAppUpdatesSupported } from "@/lib/updater/in-app-updates";
 import { useT } from "@/lib/i18n";
+import { filmComesFirst } from "@/lib/player/docked-navigation";
+import { useView } from "@/lib/view";
 import { UpdateCard } from "./update-card";
 import { isTvBuild, usesAndroidMpv } from "@/lib/platform";
 import { DeviceUpdateNotice } from "./device-update-notice";
@@ -26,6 +28,8 @@ function DesktopUpdateRoot() {
   const t = useT();
   const u = useUpdate();
   const chromeHidden = useChromeHidden();
+  // An update is found and downloaded during a film as well, but it speaks up after it.
+  const playing = filmComesFirst(useView());
   const [autoHidden, setAutoHidden] = useState<string | null>(null);
 
   const supported = useInAppUpdatesSupported();
@@ -39,6 +43,7 @@ function DesktopUpdateRoot() {
 
   const pillVisible =
     !u.panelOpen &&
+    !playing &&
     updateAvailable(u) &&
     u.version !== u.dismissed &&
     u.version !== autoHidden &&
@@ -50,7 +55,7 @@ function DesktopUpdateRoot() {
     return () => window.clearTimeout(id);
   }, [pillVisible, u.status, u.version]);
 
-  if (!supported) return null;
+  if (!supported || playing) return null;
   // Explicit returns stay in their settings confirmation, never in an
   // "update available" toast with the ordinary retry/manual-download actions.
   if (u.intent === "return-beta" && u.status !== "error") return null;
