@@ -1,3 +1,5 @@
+#[cfg(all(test, windows))]
+mod cache_file_tests;
 mod cache_sweep;
 mod dht_boot;
 #[cfg(test)]
