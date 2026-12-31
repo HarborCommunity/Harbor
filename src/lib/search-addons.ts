@@ -7,7 +7,7 @@ import {
 import { addonBaseUrl, addonResourceUrl } from "@/lib/addon-url";
 import { isCollectionCatalog, type Addon, type CatalogDef } from "./addons";
 import type { Meta } from "./cinemeta";
-import { safeFetch } from "./safe-fetch";
+import { addonFetch } from "./safe-fetch";
 
 const CAP_PER_CATALOG = 20;
 const MAX_CATALOGS = 24;
@@ -20,7 +20,7 @@ type SearchCatalogReader = (url: string) => Promise<Meta[] | null>;
 
 async function readSearchCatalog(url: string, signal?: AbortSignal): Promise<Meta[] | null> {
   signal?.throwIfAborted();
-  const res = await safeFetch(url, { headers: { Accept: "application/json" }, signal });
+  const res = await addonFetch(url, { headers: { Accept: "application/json" }, signal });
   if (!res.ok) return null;
   const { metas } = (await res.json()) as { metas?: Meta[] };
   return (metas ?? []).slice(0, AIOMETADATA_SEARCH_CAP);

@@ -2,7 +2,7 @@ import { addonBaseUrl } from "@/lib/addon-url";
 import { addonAccepts, fetchAddonMeta, type Addon } from "../addons";
 import type { SportsGame } from "./espn-types";
 import { leagueByTag } from "@/lib/sports/espn-leagues";
-import { allowDirectHost, safeFetch } from "../safe-fetch";
+import { addonFetch, allowDirectHost } from "../safe-fetch";
 import { fetchAddonStreams } from "../streams/addons";
 import type { Stream } from "../streams/types";
 import {
@@ -45,7 +45,7 @@ export async function refreshSportsAddonManifests(addons: Addon[], signal: Abort
           }
           try {
             allowDirectHost(addon.transportUrl);
-            const response = await safeFetch(addon.transportUrl, {
+            const response = await addonFetch(addon.transportUrl, {
               signal: controller.signal,
               headers: { Accept: "application/json" },
             });
@@ -74,7 +74,7 @@ export async function loadSportsAddonListings(
   game: SportsGame,
   signal: AbortSignal,
   onPartial: (rows: SportsAddonListing[]) => void,
-  fetcher = safeFetch,
+  fetcher = addonFetch,
 ) {
   const requests = sportsAddonRequests(addons, game, leagueByTag(game.league)?.group);
   const controller = new AbortController();

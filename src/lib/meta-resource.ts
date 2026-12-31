@@ -1,7 +1,7 @@
 import { adultMetaVisible, filterAdultAddons } from "./addons-store/adult-filter";
 import { addonBaseUrl, addonResourceUrl } from "@/lib/addon-url";
 import { cinemetaEnabled, meta as cinemetaMeta, type Meta } from "./cinemeta";
-import { safeFetch as fetch } from "./safe-fetch";
+import { addonFetch } from "./safe-fetch";
 import { addonAccepts, gatherCatalogAddons, cachedUserAddons, type Addon } from "./addons";
 import { filterEnabled, loadInstalled, subscribeInstalledAddons } from "./addon-store";
 import { readActiveStremioAuthKey } from "./auth";
@@ -183,7 +183,6 @@ export function preferredVideoOverview(v: PreferredVideo | undefined): string {
 }
 
 function withOrigin(meta: Meta, addon: Addon): Meta {
-  if (meta.addonOrigin?.base) return meta;
   const base = addonBaseUrl(addon.transportUrl);
   return {
     ...meta,
@@ -222,11 +221,13 @@ async function fetchAddonMeta(
   id: string,
 ): Promise<Meta | null | undefined> {
   const base = addonBaseUrl(addon.transportUrl);
-  const url = addonResourceUrl(base, `meta/${type}/${id}.json`);
+  // The id may come from another add-on, and must not lead out of the folder of this one.
+  const name = id.replace(/[\\/?#]/g, encodeURIComponent);
+  const url = addonResourceUrl(base, `meta/${type}/${name}.json`);
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), ADDON_TIMEOUT_MS);
   try {
-    const res = await fetch(url, { signal: ac.signal });
+    const res = await addonFetch(url, { signal: ac.signal });
     if (res.status === 404) return null;
     if (!res.ok) return undefined;
     const json = (await res.json()) as { meta?: Meta };

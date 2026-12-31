@@ -25,7 +25,7 @@ function provider() {
         "./addons-store/adult-filter": adultFilter,
         "./addons": { isCollectionCatalog: () => false },
         "./safe-fetch": {
-          safeFetch: async () => {
+          addonFetch: async () => {
             calls.fetch++;
             return {
               ok: true,

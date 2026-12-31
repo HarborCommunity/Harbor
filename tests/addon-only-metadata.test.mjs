@@ -84,7 +84,7 @@ function fixture({ only = true, addons = [], results = {}, order = [] } = {}) {
         addonResourceUrl: (base, path) => `${base.replace(/\/$/, "")}/${path.replace(/^\/+/, "")}`,
       },
       "./safe-fetch": {
-        safeFetch: async (url) => {
+        addonFetch: async (url) => {
           requests.push(url);
           return { ok: true, json: async () => ({ meta: results[url] }) };
         },

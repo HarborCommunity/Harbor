@@ -109,3 +109,18 @@ test("saved addon origins match both legacy manifest keys and query-aware base k
     );
   }
 });
+
+test("nothing in a resource path leads out of the folder of the add-on", () => {
+  const url = (path: string) => addonResourceUrl("http://127.0.0.1:7000/mine/manifest.json", path);
+  const inside = "http://127.0.0.1:7000/mine/meta/reset.json";
+  for (const out of ["../../", "..\\..\\", "%2e%2E/.%2e/", "./../", ".\t./.\n./"])
+    assert.equal(url(`meta/${out}reset.json`), inside);
+  assert.equal(
+    url("meta/movie/a..b/.c/...json"),
+    "http://127.0.0.1:7000/mine/meta/movie/a..b/.c/...json",
+  );
+  assert.equal(
+    url("meta/series/kitsu:1:2.json"),
+    "http://127.0.0.1:7000/mine/meta/series/kitsu:1:2.json",
+  );
+});

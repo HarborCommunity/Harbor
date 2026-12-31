@@ -8,7 +8,7 @@ import {
 import { cachedCatalogRow, type CatalogLoad } from "@/lib/addon-catalog-cache";
 import { runLanes } from "@/lib/run-lanes";
 import { addonConfigurationKey } from "@/lib/addon-configuration-key";
-import { allowDirectHost, safeFetch as fetch } from "@/lib/safe-fetch";
+import { addonFetch, allowDirectHost, safeFetch as fetch } from "@/lib/safe-fetch";
 import type { AddonOrigin, Meta } from "./cinemeta";
 import { fetchManifestAt, filterEnabled, loadInstalled } from "./addon-store";
 import { isNuvioProviderActive } from "@/lib/active-profile-id";
@@ -351,19 +351,21 @@ async function fetchJsonWithTimeout(
   });
   const read = (async (): Promise<AddonReply> => {
     allowDirectHost(url);
-    const res = await fetch(url, {
+    const res = await addonFetch(url, {
       signal: ac.signal,
       headers: acceptLanguage ? { "Accept-Language": acceptLanguage } : undefined,
     });
     const reply = await readAddonJson(res);
     if (reply.failure) return reply;
-    const data = reply.data as { metas?: Meta[]; meta?: Meta } | null;
+    const data = reply.data as { metas?: Meta[]; meta?: Meta | null } | null;
     if (
       !data ||
       (resource === "catalog" ? !Array.isArray(data.metas) : !Object.hasOwn(data, "meta"))
     ) {
       return { failure: "invalid" };
     }
+    // Harbor asks the address in there for the title. An add-on elsewhere must not name one on this PC.
+    for (const meta of [data.meta].concat(data.metas ?? [])) delete meta?.addonOrigin;
     return reply;
   })().catch((): AddonReply => ({ failure: "unreachable" }));
   try {
