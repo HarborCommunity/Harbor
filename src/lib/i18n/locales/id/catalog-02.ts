@@ -183,6 +183,7 @@ const catalog: Record<string, string> = {
   "Could not create group.": "Tidak dapat membuat grup.",
   "Could not delete group.": "Tidak dapat menghapus grup.",
   "Could not find this title on AniList.": "Tidak dapat menemukan judul ini di AniList.",
+  "Could not find this title on Simkl.": "Tidak dapat menemukan judul ini di Simkl.",
   "Could not identify this title on Trakt.": "Tidak dapat mengidentifikasi judul ini di Trakt.",
   "Could not join.": "Tidak dapat bergabung.",
   "Could not leave.": "Tidak dapat keluar.",

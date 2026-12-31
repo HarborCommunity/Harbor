@@ -918,6 +918,7 @@ const miscA: Record<string, string> = {
   "Could not cast to {deviceName}.": "{deviceName} cihazına aktarılamadı.",
   "Could not change that role.": "Bu rol değiştirilemedi.",
   "Could not find this title on AniList.": "Bu içerik AniList'te bulunamadı.",
+  "Could not find this title on Simkl.": "Bu içerik Simkl'da bulunamadı.",
   "Could not identify this title on Trakt.": "Bu içerik Trakt'ta tanımlanamadı.",
   "Could not load comments.": "Yorumlar yüklenemedi.",
   "Could not load that eBook extension repository": "Bu eKitap eklentisi deposu yüklenemedi",

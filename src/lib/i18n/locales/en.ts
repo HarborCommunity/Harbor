@@ -303,6 +303,7 @@ const en: Record<string, string> = {
     "Connect your AniList account to see forum threads and comments.",
   "Connect AniList": "Connect AniList",
   "Could not find this title on AniList.": "Could not find this title on AniList.",
+  "Could not find this title on Simkl.": "Could not find this title on Simkl.",
   "New thread": "New thread",
   "Back to threads": "Back to threads",
   "Thread title": "Thread title",

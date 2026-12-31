@@ -1,7 +1,7 @@
 import { activeProfileId } from "@/lib/active-profile-id";
 import { yieldToBrowser } from "@/lib/yield-to-browser";
 import { currentActivitiesAll } from "./activities/gate";
-import { simklRequest } from "./client";
+import { SimklApiError, simklRequest } from "./client";
 import { simklEntryIdKeys, simklEpisodeWatchKeys, simklLookupIds, simklTargetIds } from "./ids";
 import { getSession, subscribeSession } from "./session";
 import type { SimklEpisodeCoords } from "./ids";
@@ -363,22 +363,37 @@ export async function isSimklEpisodeWatched(
   return lookup.some((id) => statusForId(data.statuses, id) === "completed");
 }
 
+/** Keeps the list of this session right without asking for the whole library first. */
+function noteStatus(target: SimklTarget, status: WatchlistStatus | null): void {
+  void cache?.then(
+    ({ statuses }) => {
+      for (const key of targetKeys(target))
+        if (status) statuses.set(key, status);
+        else statuses.delete(key);
+    },
+    () => {},
+  );
+}
+
 export async function setSimklStatus(
   target: SimklTarget,
   status: WatchlistStatus,
 ): Promise<WatchlistStatus> {
   const ids = simklTargetIds(target);
   const bucket = target.kind === "movie" ? "movies" : "shows";
-  const r = await simklRequest<{ added?: Record<string, Array<{ to?: string }>> }>(
-    "/sync/add-to-list",
-    { method: "POST", body: { to: status, [bucket]: [{ to: status, ids }] } },
-  );
+  const r = await simklRequest<{
+    added?: Record<string, Array<{ to?: string }>>;
+    not_found?: Record<string, unknown[]>;
+  }>("/sync/add-to-list", {
+    method: "POST",
+    body: { to: status, [bucket]: [{ to: status, ids }] },
+  });
+  // Simkl also answers a title that it cannot place with a success.
+  if (Object.values(r?.not_found ?? {}).some((items) => items?.length > 0))
+    throw new SimklApiError(404, "Simkl does not know this title.");
   const echoed = r?.added?.[bucket]?.[0]?.to;
   const final = isStatus(echoed) ? echoed : status;
-  const statuses = await loadData()
-    .then((data) => data.statuses)
-    .catch(() => null);
-  if (statuses) for (const k of targetKeys(target)) statuses.set(k, final);
+  noteStatus(target, final);
   return final;
 }
 
@@ -386,8 +401,5 @@ export async function clearSimklStatus(target: SimklTarget): Promise<void> {
   const ids = simklTargetIds(target);
   const bucket = target.kind === "movie" ? "movies" : "shows";
   await simklRequest("/sync/history/remove", { method: "POST", body: { [bucket]: [{ ids }] } });
-  const statuses = await loadData()
-    .then((data) => data.statuses)
-    .catch(() => null);
-  if (statuses) for (const k of targetKeys(target)) statuses.delete(k);
+  noteStatus(target, null);
 }

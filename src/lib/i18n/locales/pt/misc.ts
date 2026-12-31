@@ -191,6 +191,7 @@ const misc: Record<string, string> = {
     "Conecte sua conta do AniList para ver tópicos do fórum e comentários.",
   "Connect AniList": "Conectar AniList",
   "Could not find this title on AniList.": "Não foi possível encontrar este título no AniList.",
+  "Could not find this title on Simkl.": "Não foi possível encontrar este título no Simkl.",
   "New thread": "Novo tópico",
   "Back to threads": "Voltar para os tópicos",
   "Thread title": "Título do tópico",

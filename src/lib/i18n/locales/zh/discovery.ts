@@ -299,6 +299,7 @@ const discovery: Record<string, string> = {
   "Add a TMDB key to browse by this filter.": "添加 TMDB 密钥即可按此条件浏览。",
   "Show adult addons": "显示成人插件",
   "Could not find this title on AniList.": "在 AniList 上找不到此作品。",
+  "Could not find this title on Simkl.": "在 Simkl 上找不到此作品。",
   "Thread title": "主题标题",
   "No threads for this title yet.": "此作品暂无主题。",
   "Browse by category": "按类别浏览",

@@ -258,7 +258,7 @@ test("tracker action buttons broadcast successful membership changes", () => {
   for (const path of [
     "src/components/mal/add-to-mal-button.tsx",
     "src/views/detail/add-to-anilist-button.tsx",
-    "src/views/detail/add-to-simkl-button.tsx",
+    "src/views/detail/use-simkl-entry.ts",
   ]) {
     const body = source(path);
     assert.match(body, /notifyTrackerStatusChanged\(\)/);

@@ -97,6 +97,7 @@ const misc: Record<string, string> = {
   "Connect your AniList account to see forum threads and comments.":
     "フォーラムのスレッドやコメントを見るには、AniListアカウントを連携してください。",
   "Could not find this title on AniList.": "AniListでこの作品が見つかりませんでした。",
+  "Could not find this title on Simkl.": "Simklでこの作品が見つかりませんでした。",
   "New thread": "新しいスレッド",
   "Back to threads": "スレッド一覧に戻る",
   "Thread title": "スレッドのタイトル",

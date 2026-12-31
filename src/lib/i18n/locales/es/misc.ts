@@ -121,6 +121,7 @@ const misc: Record<string, string> = {
   Corner: "Esquina",
   Costs: "Costos",
   "Could not find this title on AniList.": "No se encontró este título en AniList.",
+  "Could not find this title on Simkl.": "No se encontró este título en Simkl.",
   "Couldn't read that font file.": "No se pudo leer ese archivo de fuente.",
   "Create account": "Crear cuenta",
   "Create one": "Crear una",

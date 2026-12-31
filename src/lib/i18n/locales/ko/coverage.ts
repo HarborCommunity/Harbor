@@ -134,6 +134,7 @@ const coverage: Record<string, string> = {
     "포럼 스레드와 댓글을 보려면 AniList 계정을 연결하세요.",
   "Connect AniList": "AniList 연결",
   "Could not find this title on AniList.": "AniList에서 이 작품을 찾을 수 없습니다.",
+  "Could not find this title on Simkl.": "Simkl에서 이 작품을 찾을 수 없습니다.",
   "New thread": "새 스레드",
   "Back to threads": "스레드로 돌아가기",
   "Thread title": "스레드 제목",

@@ -221,6 +221,7 @@ const coverage: Record<string, string> = {
   "Controller navigation": "कंट्रोलर नेविगेशन",
   "Convert your currency": "अपनी मुद्रा बदलें",
   "Could not find this title on AniList.": "यह शीर्षक AniList पर नहीं मिला।",
+  "Could not find this title on Simkl.": "यह शीर्षक Simkl पर नहीं मिला।",
   "Could not queue these episodes.": "इन एपिसोड को कतार में नहीं जोड़ा जा सका।",
   "Could not reach the extension list. Check your server connection and try again.":
     "एक्सटेंशन सूची तक नहीं पहुँचा जा सका। अपना सर्वर कनेक्शन जाँचें और फिर कोशिश करें।",

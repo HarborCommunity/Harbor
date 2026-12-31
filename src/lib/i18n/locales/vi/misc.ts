@@ -93,6 +93,7 @@ const misc: Record<string, string> = {
   "Connect your AniList account to see forum threads and comments.":
     "Kết nối tài khoản AniList để xem các chủ đề và bình luận trên diễn đàn.",
   "Could not find this title on AniList.": "Không tìm thấy tựa phim này trên AniList.",
+  "Could not find this title on Simkl.": "Không tìm thấy tựa phim này trên Simkl.",
   "New thread": "Chủ đề mới",
   "Back to threads": "Quay lại danh sách chủ đề",
   "Thread title": "Tiêu đề chủ đề",

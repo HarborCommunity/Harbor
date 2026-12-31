@@ -213,6 +213,7 @@ const misc: Record<string, string> = {
     "اربط حساب AniList لعرض مواضيع المنتدى والتعليقات.",
   "Connect AniList": "ربط AniList",
   "Could not find this title on AniList.": "تعذّر العثور على هذا العمل على AniList.",
+  "Could not find this title on Simkl.": "تعذّر العثور على هذا العمل على Simkl.",
   "New thread": "موضوع جديد",
   "Back to threads": "العودة للمواضيع",
   "Thread title": "عنوان الموضوع",

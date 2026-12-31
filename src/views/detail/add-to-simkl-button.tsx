@@ -1,38 +1,19 @@
 import { confirmTrackerRemoval } from "@/lib/tracker-removal";
-import { Check, ChevronDown, Plus, Trash2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Check, ChevronDown, Plus, RotateCw, Trash2 } from "lucide-react";
+import { useRef, useState } from "react";
 import simklLogo from "@/assets/simkl.png";
 import { AnchoredMenu } from "@/components/anchored-menu";
 import { HoverTooltip } from "@/components/hover-tooltip";
-import { SimklApiError } from "@/lib/simkl/client";
-import { resolveSimklTarget } from "@/lib/simkl/ids";
-import { useSimkl } from "@/lib/simkl/provider";
 import {
-  clearSimklStatus,
-  loadSimklStatusMap,
   MOVIE_STATUS_ORDER,
-  setSimklStatus,
   SHOW_STATUS_ORDER,
   SIMKL_STATUS_LABELS,
-  statusForId,
   type WatchlistStatus,
 } from "@/lib/simkl/list-status";
-import type { SimklTarget } from "@/lib/simkl/types";
 import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
 import { SimklRatingPicker } from "./simkl-rating-picker";
-import { notifyTrackerStatusChanged, useTrackerStatusVersion } from "@/lib/tracker-status-events";
-
-type Translator = (key: string, vars?: Record<string, string | number>) => string;
-
-function errMsg(t: Translator, e: unknown): string {
-  if (e instanceof SimklApiError) {
-    return e.status === 401
-      ? t("Simkl sign-in expired, reconnect it")
-      : t("Simkl error (HTTP {status})", { status: e.status });
-  }
-  return t("Couldn't reach Simkl");
-}
+import { simklErrorText, simklReadErrorText, useSimklEntry } from "./use-simkl-entry";
 
 export function AddToSimklButton({
   harborId,
@@ -44,53 +25,26 @@ export function AddToSimklButton({
   type: "movie" | "series";
 }) {
   const t = useT();
-  const { isConnected } = useSimkl();
   const { settings } = useSettings();
-  const trackerStatusVersion = useTrackerStatusVersion();
-  const [target, setTarget] = useState<SimklTarget | null>(null);
-  const [status, setStatus] = useState<WatchlistStatus | null>(null);
-  const [ready, setReady] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const { target, status, ready, failure, busy, retry, change } = useSimklEntry(harborId, type);
   const [menuOpen, setMenuOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
-    if (!isConnected) {
-      setTarget(null);
-      return;
-    }
-    let cancelled = false;
-    setReady(false);
-    void (async () => {
-      const tgt = await resolveSimklTarget(harborId, type);
-      if (cancelled) return;
-      if (!tgt) {
-        setTarget(null);
-        return;
-      }
-      setTarget(tgt);
-      const malKey =
-        tgt.kind === "movie" || tgt.kind === "show" || tgt.kind === "anime"
-          ? tgt.ids.mal != null
-            ? `mal:${tgt.ids.mal}`
-            : null
-          : null;
-      try {
-        const map = await loadSimklStatusMap();
-        if (cancelled) return;
-        setStatus(statusForId(map, harborId) ?? (malKey ? statusForId(map, malKey) : null));
-        setReady(true);
-      } catch {
-        if (!cancelled) setReady(true);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [harborId, isConnected, type, trackerStatusVersion]);
-
-  if (!isConnected || !target || !ready) return null;
+  if (!target) return null;
+  if (failure)
+    return (
+      <button
+        type="button"
+        onClick={retry}
+        className="flex h-12 shrink-0 items-center gap-2.5 rounded-full bg-canvas/80 px-5 text-[15px] text-ink-muted transition-colors hover:text-ink"
+      >
+        <img src={simklLogo} alt="" className="h-[18px] w-[18px] rounded-[4px] object-contain" />
+        {simklReadErrorText(t, failure.error)}
+        <RotateCw size={15} strokeWidth={2.2} />
+      </button>
+    );
+  if (!ready) return null;
 
   const order = target.kind === "movie" ? MOVIE_STATUS_ORDER : SHOW_STATUS_ORDER;
 
@@ -99,40 +53,23 @@ export function AddToSimklButton({
     setTimeout(() => setError(null), 5000);
   };
 
-  const setTo = async (next: WatchlistStatus) => {
-    setBusy(true);
+  const save = async (next: WatchlistStatus | null) => {
     setError(null);
-    const prev = status;
-    setStatus(next);
-    setMenuOpen(false);
     try {
-      const saved = await setSimklStatus(target, next);
-      setStatus(saved);
-      notifyTrackerStatusChanged();
+      await change(next);
     } catch (e) {
-      setStatus(prev);
-      flash(errMsg(t, e));
-    } finally {
-      setBusy(false);
+      flash(simklErrorText(t, e));
     }
+  };
+
+  const setTo = (next: WatchlistStatus) => {
+    setMenuOpen(false);
+    return save(next);
   };
 
   const remove = async () => {
     setMenuOpen(false);
-    if (!(await confirmTrackerRemoval(t, title, "Simkl"))) return;
-    setBusy(true);
-    setError(null);
-    const prev = status;
-    setStatus(null);
-    try {
-      await clearSimklStatus(target);
-      notifyTrackerStatusChanged();
-    } catch (e) {
-      setStatus(prev);
-      flash(errMsg(t, e));
-    } finally {
-      setBusy(false);
-    }
+    if (await confirmTrackerRemoval(t, title, "Simkl")) await save(null);
   };
 
   return (
@@ -201,11 +138,7 @@ export function AddToSimklButton({
                     <div className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-ink-subtle">
                       {t("Your rating")}
                     </div>
-                    <SimklRatingPicker
-                      harborId={harborId}
-                      type={type}
-                      simklConnected={isConnected}
-                    />
+                    <SimklRatingPicker harborId={harborId} type={type} simklConnected />
                   </div>
                 </>
               )}

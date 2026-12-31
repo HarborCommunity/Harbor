@@ -113,6 +113,7 @@ const loaded = new Map<string, Record<string, any>>();
 /** The real file; what it does not get from `mocks` or from `real` is empty. */
 const real = [
   "src/lib/tracker-removal.ts",
+  "src/views/detail/use-simkl-entry.ts",
   "src/lib/dialog.ts",
   "src/views/big-picture/bp-confirm.tsx",
   "src/views/big-picture/bp-back.ts",

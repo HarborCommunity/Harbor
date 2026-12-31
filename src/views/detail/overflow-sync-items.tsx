@@ -1,6 +1,6 @@
 import { confirmTrackerRemoval, trackerRemovalError } from "@/lib/tracker-removal";
 import { emitListToast } from "@/components/lists/list-toast";
-import { Check, ChevronDown, Trash2 } from "lucide-react";
+import { Check, ChevronDown, RotateCw, Trash2, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import anilistLogo from "@/assets/anilist.png";
 import malLogo from "@/assets/mal.png";
@@ -23,25 +23,19 @@ import {
 import { useMal } from "@/lib/mal/provider";
 import type { MalListStatus } from "@/lib/mal/types";
 import type { MediaListStatus } from "@/lib/anilist/types";
-import { resolveSimklTarget } from "@/lib/simkl/ids";
 import {
-  clearSimklStatus,
-  loadSimklStatusMap,
   MOVIE_STATUS_ORDER,
-  setSimklStatus,
   SHOW_STATUS_ORDER,
   SIMKL_STATUS_LABELS,
-  statusForId,
   type WatchlistStatus,
 } from "@/lib/simkl/list-status";
-import { useSimkl } from "@/lib/simkl/provider";
-import type { SimklTarget } from "@/lib/simkl/types";
 import traktLogo from "@/assets/trakt.png";
 import publicmetadbLogo from "@/assets/publicmetadb.svg";
 import { useTrakt } from "@/lib/trakt/provider";
 import { pushWatched } from "@/lib/trakt/history";
 import { useT } from "@/lib/i18n";
 import { usePmdbWatchlist } from "./add-to-publicmetadb-button";
+import { simklErrorText, simklReadErrorText, useSimklEntry } from "./use-simkl-entry";
 import { notifyTrackerStatusChanged, useTrackerStatusVersion } from "@/lib/tracker-status-events";
 
 const MAL_LABELS: Record<MalListStatus, string> = {
@@ -75,11 +69,13 @@ const ANILIST_ORDER: MediaListStatus[] = [
 function GroupRow({
   logo,
   label,
+  icon: Icon = ChevronDown,
   open,
   onClick,
 }: {
   logo: string;
   label: string;
+  icon?: LucideIcon;
   open: boolean;
   onClick: () => void;
 }) {
@@ -91,7 +87,7 @@ function GroupRow({
     >
       <img src={logo} alt="" className="h-[14px] w-[14px] rounded-[3px] object-contain" />
       <span className="flex-1 truncate">{label}</span>
-      <ChevronDown
+      <Icon
         size={13}
         className={`text-ink-muted transition-transform ${open ? "rotate-180" : ""}`}
       />
@@ -103,18 +99,22 @@ function StatusRow({
   label,
   active,
   danger,
+  waits,
   onClick,
 }: {
   label: string;
   active?: boolean;
   danger?: boolean;
+  /** A click does nothing now. It keeps the focus, which a disabled button would lose. */
+  waits?: boolean;
   onClick: () => void;
 }) {
   return (
     <button
       role="menuitem"
+      aria-disabled={waits || undefined}
       onClick={onClick}
-      className={`flex h-8 items-center justify-between gap-2 rounded-lg py-1 ps-9 pe-3 text-start text-[12.5px] transition-colors ${
+      className={`flex h-8 items-center justify-between gap-2 rounded-lg py-1 ps-9 pe-3 text-start text-[12.5px] transition-colors aria-disabled:opacity-60 ${
         danger
           ? "text-ink-muted hover:bg-danger/15 hover:text-danger"
           : active
@@ -143,36 +143,28 @@ export function SimklMenuItems({
   onAction: () => void;
 }) {
   const t = useT();
-  const { isConnected } = useSimkl();
-  const trackerStatusVersion = useTrackerStatusVersion();
-  const [target, setTarget] = useState<SimklTarget | null>(null);
-  const [status, setStatus] = useState<WatchlistStatus | null>(null);
-  const [ready, setReady] = useState(false);
+  const { target, status, ready, failure, busy, retry, change } = useSimklEntry(harborId, type);
   const [open, setOpen] = useState(false);
 
-  useEffect(() => {
-    if (!isConnected) return;
-    let cancelled = false;
-    void (async () => {
-      const t = await resolveSimklTarget(harborId, type);
-      if (cancelled || !t) return;
-      setTarget(t);
-      const malKey = "ids" in t && t.ids.mal != null ? `mal:${t.ids.mal}` : null;
-      try {
-        const m = await loadSimklStatusMap();
-        if (cancelled) return;
-        setStatus(statusForId(m, harborId) ?? (malKey ? statusForId(m, malKey) : null));
-        setReady(true);
-      } catch {
-        if (!cancelled) setReady(true);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [harborId, isConnected, type, trackerStatusVersion]);
-
-  if (!isConnected || !target || !ready) return null;
+  if (!target) return null;
+  if (failure)
+    return (
+      <GroupRow
+        logo={simklLogo}
+        label={simklReadErrorText(t, failure.error)}
+        icon={RotateCw}
+        open={false}
+        onClick={retry}
+      />
+    );
+  if (!ready) return null;
+  const setTo = async (next: WatchlistStatus) => {
+    try {
+      if (await change(next)) onAction();
+    } catch (error) {
+      emitListToast(simklErrorText(t, error), "error");
+    }
+  };
   const order = target.kind === "movie" ? MOVIE_STATUS_ORDER : SHOW_STATUS_ORDER;
 
   if (status == null) {
@@ -181,10 +173,7 @@ export function SimklMenuItems({
         logo={simklLogo}
         label={t("Add to Simkl")}
         open={false}
-        onClick={() => {
-          void setSimklStatus(target, "plantowatch").catch(() => {});
-          onAction();
-        }}
+        onClick={() => void setTo("plantowatch")}
       />
     );
   }
@@ -203,20 +192,18 @@ export function SimklMenuItems({
               key={s}
               label={t(SIMKL_STATUS_LABELS[s])}
               active={s === status}
-              onClick={() => {
-                void setSimklStatus(target, s).catch(() => {});
-                onAction();
-              }}
+              waits={busy}
+              onClick={() => void setTo(s)}
             />
           ))}
           <StatusRow
             label={t("Remove from list")}
             danger
+            waits={busy}
             onClick={async () => {
-              if (!(await confirmTrackerRemoval(t, title, "Simkl"))) return;
+              if (busy || !(await confirmTrackerRemoval(t, title, "Simkl"))) return;
               try {
-                await clearSimklStatus(target);
-                onAction();
+                if (await change(null)) onAction();
               } catch {
                 emitListToast(trackerRemovalError(t, "Simkl"), "error");
               }
