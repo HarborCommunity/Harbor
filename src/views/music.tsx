@@ -342,6 +342,20 @@ function MusicViewContent({ active }: { active: boolean }) {
               current ? { ...current, loading: false, error: errorText(cause) } : current,
             );
         });
+    if (snapshot.rowsLoading)
+      void loadDetailRows(snapshot.item)
+        .then((result) => {
+          if (generation === resolveGeneration.current)
+            setDetail((current) =>
+              current ? { ...current, ...result, rowsLoading: false } : current,
+            );
+        })
+        .catch((cause) => {
+          if (generation === resolveGeneration.current)
+            setDetail((current) =>
+              current ? { ...current, rowsLoading: false, rowsError: errorText(cause) } : current,
+            );
+        });
     if (snapshot.releasesLoading && snapshot.item.kind === "artist")
       void loadArtistReleases(snapshot.item)
         .then((result) => {
@@ -356,20 +370,6 @@ function MusicViewContent({ active }: { active: boolean }) {
               current
                 ? { ...current, releasesLoading: false, releasesError: errorText(cause) }
                 : current,
-            );
-        });
-    if (snapshot.rowsLoading)
-      void loadDetailRows(snapshot.item)
-        .then((result) => {
-          if (generation === resolveGeneration.current)
-            setDetail((current) =>
-              current ? { ...current, ...result, rowsLoading: false } : current,
-            );
-        })
-        .catch((cause) => {
-          if (generation === resolveGeneration.current)
-            setDetail((current) =>
-              current ? { ...current, rowsLoading: false, rowsError: errorText(cause) } : current,
             );
         });
   }, []);
