@@ -7,7 +7,7 @@ use serde::Deserialize;
 use std::collections::HashMap;
 use std::future::Future;
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// The longest that an artist's releases wait for the names of those who lead them.
 const LEADS_WAIT: Duration = Duration::from_secs(3);
@@ -18,9 +18,19 @@ struct Lead {
 }
 /// Per album the other artist who leads it, or none when the artist of the page does.
 type Leads = HashMap<String, Option<Lead>>;
-/// The artist whose search was answered last and in full, for the further pages of the same artist.
-type KeptLeads = Mutex<Option<(u64, Leads)>>;
-static KEPT_LEADS: KeptLeads = Mutex::new(None);
+/// How long the further pages do without a new search when a part of the last one was not answered.
+const INCOMPLETE_LEADS_KEPT: Duration = Duration::from_secs(60);
+/// What the search found for one artist.
+struct ArtistLeads {
+    artist: u64,
+    leads: Leads,
+    /// Unset once every part of the search was answered.
+    search_again: Option<Instant>,
+}
+/// The artists who were searched for last, newest first, for the further pages of each.
+type KeptLeads = Mutex<Vec<ArtistLeads>>;
+const ARTISTS_KEPT: usize = 4;
+static KEPT_LEADS: KeptLeads = Mutex::new(Vec::new());
 const CHART_ALBUMS: &str = "https://api.deezer.com/chart/0/albums?limit=25&index=0";
 const CHART_ARTISTS: &str = "https://api.deezer.com/chart/0/artists?limit=25&index=0";
 const CHART_TRACKS: &str = "https://api.deezer.com/chart/0/tracks?limit=25&index=0";
@@ -268,15 +278,19 @@ where
 {
     let id = super::numeric_id(&artist.id, "deezer:artist:")?;
     let known = (offset > 0)
-        .then(|| kept.lock().ok()?.clone())
-        .flatten()
-        .filter(|(owner, _)| *owner == id);
+        .then(|| {
+            let kept = kept.lock().ok()?;
+            let kept = kept.iter().find(|kept| kept.artist == id)?;
+            let outdated = kept.search_again.is_some_and(|at| at <= Instant::now());
+            (!outdated).then(|| kept.leads.clone())
+        })
+        .flatten();
     let releases = fetch_page(format!(
         "https://api.deezer.com/artist/{id}/albums?limit=50&index={offset}"
     ));
     let (raw, leads) = tokio::try_join!(releases, async {
         Ok(match known {
-            Some((_, leads)) => leads,
+            Some(leads) => leads,
             None => release_leads(id, &artist.name, kept, &fetch_page).await,
         })
     })?;
@@ -306,7 +320,7 @@ where
     let (first, second, third) = tokio::join!(search("0"), search("100"), search("200"));
     let pages = [first, second, third];
     let complete = pages.iter().all(Option::is_some);
-    let leads: Leads = pages
+    let mut leads: Leads = pages
         .into_iter()
         .flatten()
         .flatten()
@@ -323,8 +337,19 @@ where
             Some((format!("deezer:album:{}", album.id?), other))
         })
         .collect();
-    if let (true, Ok(mut kept)) = (complete, kept.lock()) {
-        *kept = Some((id, leads.clone()));
+    if let Ok(mut kept) = kept.lock() {
+        let held = kept.iter().position(|kept| kept.artist == id);
+        let earlier = held.map(|at| kept.remove(at)).filter(|_| !complete);
+        for (album, lead) in earlier.into_iter().flat_map(|earlier| earlier.leads) {
+            leads.entry(album).or_insert(lead);
+        }
+        let latest = ArtistLeads {
+            artist: id,
+            leads: leads.clone(),
+            search_again: (!complete).then(|| Instant::now() + INCOMPLETE_LEADS_KEPT),
+        };
+        kept.insert(0, latest);
+        kept.truncate(ARTISTS_KEPT);
     }
     leads
 }
@@ -702,7 +727,7 @@ mod tests {
         let all_sent = tokio::sync::Barrier::new(4);
         let page = tokio::time::timeout(
             Duration::from_secs(1),
-            artist_releases(&artist, 50, &Mutex::new(None), |url| {
+            artist_releases(&artist, 50, &Mutex::default(), |url| {
                 let body = if url.contains("/albums") {
                     releases()
                 } else if url.contains("index=0") {
@@ -766,7 +791,7 @@ mod tests {
             {"id": 8, "title": "Dim My Light", "release_date": "2025-10-03"},
         ]})
         .to_string();
-        let page = artist_releases(&future(), 0, &Mutex::new(None), |url| {
+        let page = artist_releases(&future(), 0, &Mutex::default(), |url| {
             std::future::ready(Ok(if url.contains("/albums") {
                 list.clone()
             } else {
@@ -811,7 +836,7 @@ mod tests {
                 list.reverse();
             }
             let list = serde_json::json!({"total": 10, "data": list}).to_string();
-            let page = artist_releases(&future(), 0, &Mutex::new(None), |url| {
+            let page = artist_releases(&future(), 0, &Mutex::default(), |url| {
                 std::future::ready(Ok(if url.contains("/albums") {
                     list.clone()
                 } else {
@@ -841,11 +866,10 @@ mod tests {
 
     #[tokio::test]
     async fn further_pages_of_the_same_artist_do_not_search_again() {
-        let kept = Mutex::new(None);
+        let kept = Mutex::default();
         let searches = std::cell::Cell::new(0);
-        let broken = std::cell::Cell::new(None);
         let open = |artist: MusicArtistRef, offset| {
-            let (kept, searches, broken) = (&kept, &searches, &broken);
+            let (kept, searches) = (&kept, &searches);
             async move {
                 searches.set(0);
                 let page = artist_releases(&artist, offset, kept, |url| {
@@ -853,11 +877,7 @@ mod tests {
                         Ok(releases())
                     } else {
                         searches.set(searches.get() + 1);
-                        if broken.get().is_some_and(|index| url.ends_with(index)) {
-                            Err("offline".to_string())
-                        } else {
-                            Ok(found(&[(2, 246791, "Drake")]))
-                        }
+                        Ok(found(&[(2, 246791, "Drake")]))
                     })
                 })
                 .await
@@ -873,13 +893,125 @@ mod tests {
         assert_eq!(open(future(), 0).await, 3);
         assert_eq!(open(future(), 50).await, 0);
         assert_eq!(open(future(), 0).await, 3, "opening the page asks afresh");
-        for index in ["index=100", "index=200"] {
-            broken.set(Some(index));
-            assert_eq!(open(other.clone(), 50).await, 3, "not kept in part");
-        }
-        broken.set(None);
-        assert_eq!(open(other.clone(), 50).await, 3, "not kept in part");
+        assert_eq!(open(other.clone(), 50).await, 3);
         assert_eq!(open(other, 100).await, 0);
+    }
+
+    #[tokio::test]
+    async fn a_search_answered_in_part_is_repeated_only_after_a_while() {
+        type Reply = Option<(u64, u64, &'static str)>;
+        async fn open(
+            kept: &KeptLeads,
+            artist: u64,
+            offset: u64,
+            replies: [Reply; 3],
+        ) -> (usize, String) {
+            let artist = MusicArtistRef {
+                id: format!("deezer:artist:{artist}"),
+                name: "Own".into(),
+                ..future()
+            };
+            let searches = std::cell::Cell::new(0);
+            let page = artist_releases(&artist, offset, kept, |url| {
+                std::future::ready(if url.contains("/albums") {
+                    Ok(releases())
+                } else {
+                    let part = searches.replace(searches.get() + 1);
+                    replies[part]
+                        .map(|entry| found(&[entry]))
+                        .ok_or_else(|| "Quota limit exceeded".to_string())
+                })
+            })
+            .await
+            .unwrap();
+            (searches.get(), credits(&page).join(" "))
+        }
+        let a_minute_later = |kept: &KeptLeads| {
+            let mut kept = kept.lock().unwrap();
+            let again = kept[0].search_again.as_mut().unwrap();
+            let left = again.duration_since(Instant::now());
+            assert!(left > Duration::from_secs(50) && left <= Duration::from_secs(60));
+            *again = Instant::now();
+        };
+        let (a, b, c) = (
+            Some((1, 71, "Ada")),
+            Some((2, 72, "Bo")),
+            Some((3, 73, "Cy")),
+        );
+        let nothing = [None; 3];
+
+        for missing in 0..3 {
+            let kept = Mutex::default();
+            let mut replies = [a, b, c];
+            replies[missing] = None;
+            let (searches, shown) = open(&kept, 1, 50, replies).await;
+            assert_eq!(searches, 3);
+            assert_eq!(
+                open(&kept, 1, 100, nothing).await,
+                (0, shown),
+                "the next page asks for nothing"
+            );
+            a_minute_later(&kept);
+            assert_eq!(open(&kept, 1, 100, replies).await.0, 3);
+            assert_eq!(
+                open(&kept, 1, 150, nothing).await.0,
+                0,
+                "another minute without a search"
+            );
+            a_minute_later(&kept);
+            assert_eq!(open(&kept, 1, 150, [a, b, c]).await.0, 3);
+            assert!(kept.lock().unwrap()[0].search_again.is_none());
+            assert_eq!(
+                open(&kept, 1, 200, nothing).await,
+                (0, "Ada Bo Cy Own".into())
+            );
+        }
+
+        let kept = Mutex::default();
+        assert_eq!(
+            open(&kept, 1, 0, [a, None, b]).await,
+            (3, "Ada Bo Own Own".into())
+        );
+        assert_eq!(
+            open(&kept, 1, 0, [Some((1, 74, "Di")), c, None]).await,
+            (3, "Di Bo Cy Own".into()),
+            "opening the page asks afresh and keeps what was found before"
+        );
+        assert_eq!(
+            open(&kept, 1, 0, [a, b, c]).await,
+            (3, "Ada Bo Cy Own".into())
+        );
+        assert_eq!(
+            open(&kept, 1, 0, nothing).await,
+            (3, "Ada Bo Cy Own".into()),
+            "a failed search takes no names away"
+        );
+        a_minute_later(&kept);
+        assert_eq!(
+            open(&kept, 1, 0, [a, a, a]).await,
+            (3, "Ada Own Own Own".into()),
+            "a full answer replaces the old one"
+        );
+        assert_eq!(
+            open(&kept, 2, 0, nothing).await,
+            (3, "Own Own Own Own".into()),
+            "names of another artist's page are not used"
+        );
+        assert_eq!(open(&kept, 2, 50, nothing).await.0, 0);
+        assert_eq!(
+            open(&kept, 1, 50, nothing).await,
+            (0, "Ada Own Own Own".into()),
+            "the artist opened before keeps the names"
+        );
+        for artist in 3..=5 {
+            open(&kept, artist, 0, [a, b, c]).await;
+        }
+        assert_eq!(open(&kept, 2, 50, nothing).await.0, 0);
+        assert_eq!(
+            open(&kept, 1, 50, nothing).await.0,
+            3,
+            "only the last four artists are kept"
+        );
     }
 
     #[tokio::test]
@@ -890,7 +1022,7 @@ mod tests {
             Ok(r#"{"error":{"code":4,"message":"Quota limit exceeded"}}"#.to_string()),
             Ok(r#"{"data":[{"id":2,"artist":{"id":7,"name":" "}},{"id":3},{"artist":{"id":7,"name":"Drake"}}]}"#.to_string()),
         ] {
-            let page = artist_releases(&future(), 0, &Mutex::new(None), |url| {
+            let page = artist_releases(&future(), 0, &Mutex::default(), |url| {
                 std::future::ready(if url.contains("/albums") {
                     Ok(releases())
                 } else {
@@ -905,7 +1037,7 @@ mod tests {
 
     #[tokio::test]
     async fn an_unreadable_search_entry_costs_only_its_own_name() {
-        let page = artist_releases(&future(), 0, &Mutex::new(None), |url| {
+        let page = artist_releases(&future(), 0, &Mutex::default(), |url| {
             std::future::ready(Ok(if url.contains("/albums") {
                 releases()
             } else {
@@ -927,7 +1059,7 @@ mod tests {
         };
         let page = tokio::time::timeout(
             Duration::from_millis(3500),
-            artist_releases(&future(), 0, &Mutex::new(None), |url| {
+            artist_releases(&future(), 0, &Mutex::default(), |url| {
                 answer(url.contains("/albums").then(|| Ok(releases())))
             }),
         )
@@ -937,7 +1069,7 @@ mod tests {
         assert_eq!(credits(&page), ["Future"; 4]);
 
         // The first contact with Deezer can take two seconds and one answer is worth more than none.
-        let page = artist_releases(&future(), 0, &Mutex::new(None), |url| async move {
+        let page = artist_releases(&future(), 0, &Mutex::default(), |url| async move {
             if url.contains("/albums") {
                 return Ok(releases());
             }
@@ -953,7 +1085,7 @@ mod tests {
 
         let failed = tokio::time::timeout(
             Duration::from_millis(500),
-            artist_releases(&future(), 0, &Mutex::new(None), |url| {
+            artist_releases(&future(), 0, &Mutex::default(), |url| {
                 answer(url.contains("/albums").then(|| Err("offline".to_string())))
             }),
         )
